@@ -31,11 +31,19 @@ def build_spec(preset, vloss, extra_turns):
     )
     if preset == "w2_gate_256":
         return [
+            ("p7_txv2_51m_32k@256", "p7-w2-txv2-51m-32k", base256),
             ("p7_txv2_51m_32k_aq@256", "p7-w2-txv2-51m-32k", base256 + "+act_q_fpu=1"),
             ("p7_txv2_51m_4k@256", "p7-w2-txv2-51m", base256),
-            ("p7_txv2_28m_32k_aq@256", "p7-w2-txv2-28m-32k", base256 + "+act_q_fpu=1"),
+            ("p7_txv2_28m_32k@256", "p7-w2-txv2-28m-32k", base256),
             ("p6pre_5m_carddrop@256", "p6pre-5m-carddrop", base256),
-            ("p6_final_10m_soup@256", "phase6-final-10m-v4-soup", base256),
+            ("phase6_10m_soup@256", "phase6-final-10m-v4-soup", base256),
+            ("host@s6", None, None),
+        ]
+    if preset == "w2_base_ab":
+        return [
+            ("p7_txv2_28m_base_32k_aq@256", "p7-w2-txv2-28m-base-32k", base256 + "+act_q_fpu=1"),
+            ("p7_txv2_28m_base_4k@256", "p7-w2-txv2-28m-base", base256),
+            ("p6pre_5m_carddrop@256", "p6pre-5m-carddrop", base256),
             ("host@s6", None, None),
         ]
     if preset == "w2_gate_28m_ab":
@@ -102,7 +110,17 @@ def main():
         "code/rl/infer_server.py", "code/rl/model.py", "code/rl/cardtext.py", "code/rl/train.py", "code/rl/data.py",
         "cardtext/*",
     ] + [f"archbench/{s}/*" for s in suites] + [f"checkpoints/{c}/*" for c in ckpts]
-    snapshot_download(repo_id="nerijs/playmat-ai-checkpoints", repo_type="model", local_dir=work, allow_patterns=patterns, token=tok)
+    ignore_patterns = []
+    if not any("train-" in s for s in suites):
+        ignore_patterns.append("Mage.Server/career-src/train-*/*")
+    snapshot_download(
+        repo_id="nerijs/playmat-ai-checkpoints",
+        repo_type="model",
+        local_dir=work,
+        allow_patterns=patterns,
+        ignore_patterns=ignore_patterns or None,
+        token=tok,
+    )
 
     rl_dir = os.path.join(work, "code", "rl")
     os.makedirs(os.path.join(rl_dir, "data"), exist_ok=True)

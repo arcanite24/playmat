@@ -762,7 +762,7 @@ class TxV2(nn.Module):
 
         # Belief & Threat Heads (compatible with RemoteNet handshake: dim=d_card, trunk=d)
         self.belief = nn.Linear(self.d, self.d_card)
-        nn.init.normal_(self.belief.weight, mean=0.0, std=(self.d * self.d_card) ** -0.5)
+        nn.init.normal_(self.belief.weight, mean=0.0, std=0.5 * (self.d ** -0.5))
         nn.init.zeros_(self.belief.bias)
         self.threat = nn.Linear(self.d, BELIEF_META_F)
 
