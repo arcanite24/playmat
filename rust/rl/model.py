@@ -134,30 +134,36 @@ class CardEmb(nn.Module):
 
     @staticmethod
     def sample_salt(device):
-        return torch.randint(0, 1 << 62, (1,), device=device, dtype=torch.int64)
+        return torch.randint(0, 1 << 30, (1,), device=device, dtype=torch.int32)
 
-    def _drop_scale(self, ids, dtype, salt=None):
-        """Per-example, per-unique-card-ID inverted dropout mask (`E[scale] == 1.0`)."""
-        thresh = int(round(float(self.id_drop) * 16777216.0))
+    @staticmethod
+    def _drop_scale_impl(ids, id_drop, dtype, salt=None):
+        """Per-example, per-unique-card-ID inverted dropout mask (`E[scale] == 1.0`).
+        Uses pure 32-bit Murmur3 fmix32 integer ops so torch.compile / Triton never
+        emits out-of-range int64 scalar literals when fusing with int32 arange."""
+        thresh = int(round(float(id_drop) * 16777216.0))
         if thresh <= 0:
             return None
         if thresh >= 16777216:
             return torch.zeros(ids.shape + (1,), device=ids.device, dtype=dtype)
-        s = self.sample_salt(ids.device) if salt is None else salt.to(device=ids.device, dtype=torch.int64)
-        ids_i64 = ids.to(torch.int64)
-        if ids_i64.ndim >= 2:
-            row_shape = (ids_i64.shape[0],) + (1,) * (ids_i64.ndim - 1)
-            row = torch.arange(ids_i64.shape[0], device=ids.device, dtype=torch.int64).view(row_shape)
+        s = CardEmb.sample_salt(ids.device) if salt is None else salt.to(device=ids.device, dtype=torch.int32)
+        ids_i32 = ids.to(torch.int32)
+        if ids_i32.ndim >= 2:
+            row_shape = (ids_i32.shape[0],) + (1,) * (ids_i32.ndim - 1)
+            row = torch.arange(ids_i32.shape[0], device=ids.device, dtype=torch.int32).view(row_shape)
         else:
             row = 0
-        # 64-bit SplitMix hash of (salt, example_row, card_id) so every occurrence of a card in one state shares one draw
-        x = s ^ (row * -7046029254386353131) ^ (ids_i64 * 5871781006564002453)
-        x = (x ^ ((x >> 30) & 0x3FFFFFFFF)) * -4658895280553007687
-        x = (x ^ ((x >> 27) & 0x1FFFFFFFFF)) * -7723592293110705685
-        x = x ^ ((x >> 31) & 0x1FFFFFFFF)
-        u24 = (x >> 39) & 0xFFFFFF
+        # 32-bit Murmur3 fmix32 hash of (salt, example_row, card_id) so every occurrence of a card in one state shares one draw
+        x = s ^ (row * -1640531527) ^ (ids_i32 * 1597334677)
+        x = (x ^ ((x >> 16) & 0xFFFF)) * -2048144789
+        x = (x ^ ((x >> 13) & 0x7FFFF)) * -1028477387
+        x = x ^ ((x >> 16) & 0xFFFF)
+        u24 = x & 0xFFFFFF
         inv_keep = 16777216.0 / float(16777216 - thresh)
         return (u24 >= thresh).to(dtype).unsqueeze(-1) * inv_keep
+
+    def _drop_scale(self, ids, dtype, salt=None):
+        return self._drop_scale_impl(ids, self.id_drop, dtype, salt=salt)
 
     def table(self):
         return self.weight if self.text is None else self.weight + self.text @ self.proj
@@ -561,25 +567,7 @@ class CardEmbV2(nn.Module):
         return CardEmb.sample_salt(device)
 
     def _drop_scale(self, ids, dtype, salt=None):
-        thresh = int(round(float(self.id_drop) * 16777216.0))
-        if thresh <= 0:
-            return None
-        if thresh >= 16777216:
-            return torch.zeros(ids.shape + (1,), device=ids.device, dtype=dtype)
-        s = self.sample_salt(ids.device) if salt is None else salt.to(device=ids.device, dtype=torch.int64)
-        ids_i64 = ids.to(torch.int64)
-        if ids_i64.ndim >= 2:
-            row_shape = (ids_i64.shape[0],) + (1,) * (ids_i64.ndim - 1)
-            row = torch.arange(ids_i64.shape[0], device=ids.device, dtype=torch.int64).view(row_shape)
-        else:
-            row = 0
-        x = s ^ (row * -7046029254386353131) ^ (ids_i64 * 5871781006564002453)
-        x = (x ^ ((x >> 30) & 0x3FFFFFFFF)) * -4658895280553007687
-        x = (x ^ ((x >> 27) & 0x1FFFFFFFFF)) * -7723592293110705685
-        x = x ^ ((x >> 31) & 0x1FFFFFFFF)
-        u24 = (x >> 39) & 0xFFFFFF
-        inv_keep = 16777216.0 / float(16777216 - thresh)
-        return (u24 >= thresh).to(dtype).unsqueeze(-1) * inv_keep
+        return CardEmb._drop_scale_impl(ids, self.id_drop, dtype, salt=salt)
 
     def projected_text(self):
         if self._frozen or self.text is None:
