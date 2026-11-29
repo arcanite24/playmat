@@ -525,7 +525,9 @@ class Data:
         dev = torch.device(dev)
         where = dev if dev.type == "cuda" and size <= budget_gb else torch.device("cpu")
         self.store = {}
-        pinned_ok = bool(where.type == "cpu" and pin_cpu and dev.type == "cuda")
+        # Never pin >4 GB on CPU: pin_memory() duplicates the entire dataset in unswappable mlock RAM,
+        # which OOMs 53 GB Colab L4 hosts when staging 18+ GB multi-round datasets onto GPU in chunks.
+        pinned_ok = bool(where.type == "cpu" and pin_cpu and dev.type == "cuda" and size <= 4.0)
         for k, a in cols.items():
             t = torch.from_numpy(np.ascontiguousarray(a))
             if where.type == "cuda":
