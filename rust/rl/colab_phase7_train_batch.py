@@ -78,6 +78,55 @@ def main():
         if os.path.exists(src) and not os.path.exists(dst):
             os.symlink(src, dst)
 
+    sys.path.insert(0, rl_dir)
+    os.chdir(rl_dir)
+    from data import Data, N_ENT, N_ACT, N_POOL
+    from model import load_dir, params, ENT_F, ACT_F, GLOB_F, REL_K, BELIEF_META_F
+    import train as rl_train
+
+    # 1b. 15-second upfront VRAM smoke test for the largest job BEFORE downloading 21 GB / caching oracle!
+    if dev.type == "cuda":
+        j0 = jobs[0]
+        bs0 = int(j0.get("bs", 512))
+        print(f"BATCH_TRAIN running upfront VRAM smoke test for {j0['name']} (bs={bs0}, E={N_ENT}, A={N_ACT})...", flush=True)
+        sm_net = load_dir(
+            os.path.join(work, "checkpoints", j0["init_ckpt"]),
+            dev,
+            drop=float(j0.get("drop", 0.10)),
+            upgrade_buckets=int(j0.get("upgrade_buckets", 0)),
+            upgrade_obsv5=bool(j0.get("upgrade_obsv5", False)),
+            cardtext_path=j0.get("cardtext"),
+        ).train()
+        if j0.get("compile", True):
+            sm_fn = torch.compile(sm_net)
+        else:
+            sm_fn = sm_net
+        torch.cuda.reset_peak_memory_stats(dev)
+        dummy_b = {
+            "glob": torch.randn(bs0, GLOB_F, device=dev),
+            "ents": torch.randn(bs0, N_ENT, ENT_F, device=dev),
+            "ent_ids": torch.randint(1, 16000, (bs0, N_ENT), device=dev),
+            "ent_mask": torch.ones(bs0, N_ENT, dtype=torch.bool, device=dev),
+            "ent_rel_idx": torch.full((bs0, N_ENT, REL_K), 255, dtype=torch.long, device=dev),
+            "ent_rel_type": torch.zeros((bs0, N_ENT, REL_K), dtype=torch.long, device=dev),
+            "acts": torch.randn(bs0, N_ACT, ACT_F, device=dev),
+            "act_ids": torch.randint(1, 16000, (bs0, N_ACT), device=dev),
+            "act_mask": torch.ones(bs0, N_ACT, dtype=torch.bool, device=dev),
+            "act_ent_idx": torch.zeros((bs0, N_ACT), dtype=torch.long, device=dev),
+            "pool": torch.randint(1, 16000, (bs0, N_POOL), device=dev),
+        }
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            logits, v, h, vfeat, act_emb, aq = sm_fn(dummy_b, return_act_q_logits=True)
+            bl = sm_net.belief_logits(h, dummy_b["pool"])
+            th = sm_net.threat_logits(h)
+            loss = logits.float().mean() + v.float().mean() + aq.float().mean() + bl.float().mean() + th.float().mean()
+        loss.backward()
+        peak_gb = torch.cuda.max_memory_allocated(dev) / 2**30
+        print(f"BATCH_TRAIN VRAM smoke test PASSED: peak={peak_gb:.2f} GB / {gb:.1f} GB (bs={bs0})", flush=True)
+        del sm_fn, sm_net, dummy_b, logits, v, h, vfeat, act_emb, aq, bl, th, loss
+        gc.collect()
+        torch.cuda.empty_cache()
+
     # 2. Pull compacted self-play rounds from dataset repo
     allow_data = [f"data/{r}/merged.*" for r in args.rounds]
     print(f"BATCH_TRAIN downloading {len(args.rounds)} rounds from {args.dataset_repo}...", flush=True)
@@ -90,12 +139,6 @@ def main():
         token=tok,
     )
     print(f"BATCH_TRAIN downloaded {len(args.rounds)} rounds in {time.time() - t_dl:.1f} s", flush=True)
-
-    sys.path.insert(0, rl_dir)
-    os.chdir(rl_dir)
-    from data import Data
-    from model import load_dir, params
-    import train as rl_train
 
     round_dirs = [os.path.join(work, "data", r) for r in args.rounds]
     need_oracle = bool(args.oracle_ckpt and any(float(j.get("oracle_mix", 0.0)) > 0.0 for j in jobs))
