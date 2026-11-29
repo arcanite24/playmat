@@ -26,6 +26,7 @@ CARDS = os.path.join(HERE, "..", "crates", "playmat-engine", "cards")
 DEFAULT_REGISTRY_32K = os.path.join(HERE, "..", "crates", "playmat-ai", "src", "card_registry_32k.txt")
 BUCKETS = 4096
 BUCKETS_32K = 32768
+LEGACY_4K_BASE_32K = 16484  # 16485..=20579: unused gap below FALLBACK_START_32K for collided legacy 4k buckets
 FALLBACK_START_32K = 24577
 FALLBACK_SPAN_32K = BUCKETS_32K - FALLBACK_START_32K  # 8191 buckets: 24577..=32767
 WIDTH = 1024
@@ -34,6 +35,8 @@ CARD_SCALAR_DIM = 64
 CARDTEXT_V2_DIM = CARDTEXT_V2_BGE_DIM + CARD_SCALAR_DIM  # 1088
 
 _REG_32K_CACHE = {}
+_MAP_32_TO_4_CACHE = {}
+_MAP_4_TO_32_CACHE = {}
 
 
 def load_registry_32k(path=None):
@@ -96,6 +99,69 @@ def card_id_for_buckets(name, buckets=BUCKETS, registry_path=None):
     if b == BUCKETS_32K:
         return card_id_32k(name, registry_path=registry_path)
     return 1 + (fnv1a_64(name.encode("utf-8")) % (b - 1))
+
+
+def _resolve_cardtext_path(filename, explicit_path=None):
+    cands = [explicit_path] if explicit_path else [
+        os.path.join(HERE, "data", filename),
+        os.path.join(HERE, "..", "..", "cardtext", filename),
+    ]
+    for p in cands:
+        if p and os.path.exists(p):
+            return os.path.abspath(p)
+    raise FileNotFoundError(f"{filename} not found in {cands}")
+
+
+def map_32k_to_4k_table(registry_path=None):
+    """Exact deterministic lookup `[32768] uint16` mapping 32k IDs -> 4k FNV-1a buckets.
+    - `0` -> `0`
+    - `1..=16483` -> `card_id(reg_names[i])`
+    - `LEGACY_4K_BASE_32K + b4` (`16485..=20579`) -> `b4`
+    - `24577..=32767` (unverified/token fallback) -> `0`
+    """
+    key = os.path.abspath(registry_path) if registry_path else None
+    if key not in _MAP_32_TO_4_CACHE:
+        names, _ = load_registry_32k(registry_path)
+        tbl = np.zeros(BUCKETS_32K, dtype=np.uint16)
+        for i, nm in enumerate(names):
+            tbl[i + 1] = card_id(nm)
+        for b4 in range(1, BUCKETS):
+            tbl[LEGACY_4K_BASE_32K + b4] = b4
+        _MAP_32_TO_4_CACHE[key] = tbl
+    return _MAP_32_TO_4_CACHE[key]
+
+
+def map_4k_to_32k_table(t4_path=None, t32_path=None, registry_path=None, exact_tol=1e-3):
+    """Lossless hybrid lookup `(map_4_to_32 [4096] uint16, exact_mask [4096] bool)` for 4k -> 32k transfer:
+    - Exact-match 4k buckets (where `cardtext_v2_4k[b4]` matches a unique registry card `c` within `exact_tol`)
+      map directly to that card's exact canonical 32k ID `c in 1..=16483`.
+    - Collided/averaged 4k buckets map to dedicated legacy slots `LEGACY_4K_BASE_32K + b4` (`16485..=20579`),
+      strictly inside the unused gap below `FALLBACK_START_32K = 24577` so unseen/OOD cards are NEVER polluted!
+    """
+    p4 = _resolve_cardtext_path("cardtext_v2_4k.npy", t4_path)
+    p32 = _resolve_cardtext_path("cardtext_v2_32k.npy", t32_path)
+    key = (p4, p32, os.path.abspath(registry_path) if registry_path else None, float(exact_tol))
+    if key not in _MAP_4_TO_32_CACHE:
+        names, _ = load_registry_32k(registry_path)
+        t4 = np.load(p4).astype(np.float32)
+        t32 = np.load(p32).astype(np.float32)
+        by_b4 = {}
+        for i, nm in enumerate(names):
+            by_b4.setdefault(card_id(nm), []).append(i + 1)
+        tbl = np.zeros(BUCKETS, dtype=np.uint16)
+        exact = np.zeros(BUCKETS, dtype=bool)
+        for b4 in range(1, BUCKETS):
+            cands = by_b4.get(b4)
+            if cands:
+                ds = [float(np.linalg.norm(t4[b4] - t32[c])) for c in cands]
+                best_i = int(np.argmin(ds))
+                if ds[best_i] < exact_tol:
+                    tbl[b4] = cands[best_i]
+                    exact[b4] = True
+                    continue
+            tbl[b4] = LEGACY_4K_BASE_32K + b4
+        _MAP_4_TO_32_CACHE[key] = (tbl, exact)
+    return _MAP_4_TO_32_CACHE[key]
 
 
 def fnv(s):

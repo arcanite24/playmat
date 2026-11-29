@@ -1069,6 +1069,7 @@ def load_dir(
     upgrade_buckets=0,
     upgrade_obsv5=False,
     cardtext_path=None,
+    preserve_emb_id=True,
 ):
     """The network in run folder `d` (arch.json or meta.json says which; the first network without one)"""
     import os
@@ -1117,7 +1118,8 @@ def load_dir(
             build_spec["val_bins"] = int(upgrade_val_bins)
             upgraded_vb = True
         upgraded_bk = False
-        if upgrade_buckets and int(upgrade_buckets) > 0 and int(build_spec.get("buckets", BUCKETS_32K)) != int(upgrade_buckets):
+        old_buckets = int(build_spec.get("buckets", BUCKETS_32K))
+        if upgrade_buckets and int(upgrade_buckets) > 0 and old_buckets != int(upgrade_buckets):
             build_spec["buckets"] = int(upgrade_buckets)
             upgraded_bk = True
         net = build(build_spec).to(dev)
@@ -1161,6 +1163,33 @@ def load_dir(
                 raise RuntimeError(f"TxV2 warm-start key mismatch: missing={bad_missing}, unexpected={unexpected}")
         else:
             net.load_state_dict(sd)
+        if (
+            upgraded_bk
+            and preserve_emb_id
+            and old_buckets == BUCKETS
+            and net.buckets == BUCKETS_32K
+            and "emb.emb_id" in sd
+            and "emb.text" in sd
+        ):
+            try:
+                import numpy as _np
+                import cardtext as _ct
+
+                map_4_to_32, exact_mask = _ct.map_4k_to_32k_table(t32_path=cardtext_path)
+                old_id = sd["emb.emb_id"].to(device=net.emb.emb_id.device, dtype=net.emb.emb_id.dtype)
+                old_txt = sd["emb.text"].to(device=net.emb.text.device, dtype=net.emb.text.dtype)
+                with torch.no_grad():
+                    src_idx = torch.arange(1, BUCKETS, device=net.emb.emb_id.device, dtype=torch.long)
+                    dst_idx = torch.as_tensor(map_4_to_32[1:].astype(_np.int64), device=net.emb.emb_id.device, dtype=torch.long)
+                    net.emb.emb_id.data.zero_()
+                    net.emb.emb_id.data[dst_idx] = old_id[src_idx]
+                    legacy_mask = ~exact_mask[1:]
+                    if legacy_mask.any():
+                        leg_src = src_idx[torch.as_tensor(legacy_mask, device=net.emb.text.device)]
+                        leg_dst = dst_idx[torch.as_tensor(legacy_mask, device=net.emb.text.device)]
+                        net.emb.text.data[leg_dst] = old_txt[leg_src]
+            except FileNotFoundError:
+                pass
         return net
 
     upgraded = False
@@ -1208,11 +1237,18 @@ def load_dir(
     return net
 
 
-def upgrade_txv2_to_32k(src_dir, dst_dir, cardtext_path=None, dev="cpu"):
-    """Zero-shot upgrades a 4,096-bucket `TxV2` checkpoint to 32,768 canonical buckets:
+def upgrade_txv2_to_32k(src_dir, dst_dir, cardtext_path=None, dev="cpu", preserve_emb_id=True):
+    """Upgrades a 4,096-bucket `TxV2` checkpoint to 32,768 canonical buckets:
     preserves 100% of `CardAdapter` + Transformer trunk + decoder + heads, swaps `emb.text` to the 32k table,
-    and zero-initializes `emb.emb_id` `[32768, d_card]`."""
-    net = load_dir(src_dir, torch.device(dev), upgrade_buckets=BUCKETS_32K, cardtext_path=cardtext_path)
+    and when `preserve_emb_id=True` transfers all exact-match 4k `emb_id` residuals (zero-initing unseen/collided
+    verified cards and parking legacy collided 4k buckets in `16485..=20579`)."""
+    net = load_dir(
+        src_dir,
+        torch.device(dev),
+        upgrade_buckets=BUCKETS_32K,
+        cardtext_path=cardtext_path,
+        preserve_emb_id=preserve_emb_id,
+    )
     save_dir(net, dst_dir)
     return net
 

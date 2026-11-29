@@ -530,13 +530,42 @@ def evaluate(net, critic, data, idx, dev, bs=1024, q_mix=0.0, pol_min_run=0, ora
     return res
 
 
-def _select_epoch_blocks(data, samples_target, pol_min_run, rng, block_len=512, recency_decay=0.92, recency_half_life=0):
-    """Picks block start indices totaling ~`samples_target` decisions strictly WITHOUT replacement (hard <= 1.0x/epoch
-    pass cap per block) using cumulative-decision-age exponential weighting so multi-sub-dir rounds are not over-decayed."""
+def _select_epoch_blocks(data, samples_target, pol_min_run, rng, block_len=512, recency_decay=0.92, recency_half_life=0, recent_repeat=1):
+    """Picks block start indices totaling ~`samples_target` decisions.
+    Older blocks are always sampled strictly WITHOUT replacement (<= 1.0x/epoch pass cap) using cumulative-decision-age
+    exponential weighting; when `recent_repeat > 1` and `pol_min_run > 0`, recent (`run >= pol_min_run`) blocks are
+    oversampled `recent_repeat` times per epoch so newly generated Obs-v5 / 32k rounds carry strong gradient weight."""
     n_total = len(data)
     n_blocks = max(1, (n_total + block_len - 1) // block_len)
     want_blocks = max(1, min(n_blocks, (samples_target + block_len - 1) // block_len))
     starts = np.arange(0, n_total, block_len)
+
+    if recent_repeat > 1 and pol_min_run > 0:
+        is_rec = data.run[starts] >= pol_min_run
+        rec_starts = starts[is_rec]
+        old_starts = starts[~is_rec]
+        if len(rec_starts) > 0:
+            rec_rep = np.repeat(rec_starts, int(recent_repeat))
+            need_old = max(0, want_blocks - len(rec_rep))
+            if need_old == 0 or len(old_starts) == 0:
+                chosen = rec_rep[:want_blocks] if len(rec_rep) > want_blocks else rec_rep
+            elif need_old >= len(old_starts):
+                chosen = np.concatenate([old_starts, rec_rep])
+            else:
+                centers = np.minimum(old_starts + block_len * 0.5, float(n_total))
+                decisions_newer = np.maximum(0.0, float(n_total) - centers)
+                if recency_half_life > 0:
+                    w = np.power(0.5, decisions_newer / float(recency_half_life))
+                elif 0.0 < recency_decay < 1.0:
+                    w = np.power(recency_decay, decisions_newer / 100_000.0)
+                else:
+                    w = np.ones(len(old_starts), dtype=np.float64)
+                w = w / w.sum()
+                pick_old = rng.choice(old_starts, size=need_old, replace=False, p=w)
+                chosen = np.concatenate([pick_old, rec_rep])
+            chosen.sort()
+            return chosen
+
     if want_blocks >= len(starts):
         return starts
     centers = np.minimum(starts + block_len * 0.5, float(n_total))
@@ -578,7 +607,9 @@ def build_parser():
     ap.add_argument("--q-mix", type=float, default=0.4, help="weight on root search Q-value in value target when present")
     ap.add_argument("--td-lambda", type=float, default=0.0, help="forward-looking TD(lambda) value target across future search Q-values (0 = plain z)")
     ap.add_argument("--policy-recent", type=int, default=0, help="only train policy on the last N --data dirs (0 = all)")
+    ap.add_argument("--recent-repeat", type=int, default=1, help="repeat policy_recent blocks K times per epoch (e.g. 6 for new Obs-v5/32k rounds)")
     ap.add_argument("--pol-old-weight", type=float, default=0.0, help="policy weight for older dirs when --policy-recent > 0 (e.g. 0.25 prevents overfitting)")
+    ap.add_argument("--seed", type=int, default=0, help="RNG seed for data shuffling, block sampling, and dropout diversity")
     ap.add_argument("--oracle-mode", action="store_true", help="train Perfect-Information Oracle Tx/TxV2 seeing opponent hidden hand")
     ap.add_argument("--oracle-dir", default=None, help="frozen Perfect-Information Oracle dir for value & act_q distillation")
     ap.add_argument("--oracle-mix", type=float, default=0.35, help="weight on oracle prediction in value/act_q targets when --oracle-dir is set")
@@ -617,12 +648,30 @@ def build_parser():
 def train_main(argv=None, shared_data=None):
     args = build_parser().parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
+    if args.seed:
+        torch.manual_seed(args.seed)
+        np.random.seed(args.seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(args.seed)
     dev = device()
     t0 = time.time()
     if args.compact:
         for d in args.data:
             if os.path.isdir(d):
                 compact_dir(d)
+    # Determine the model's target card vocabulary (4096 vs 32768) before loading Data so mixed 4k/32k rounds harmonize cleanly
+    target_buckets = 4096
+    if args.upgrade_buckets > 0:
+        target_buckets = int(args.upgrade_buckets)
+    elif args.buckets > 0:
+        target_buckets = int(args.buckets)
+    elif args.init:
+        af = f"{args.init}/arch.json" if os.path.exists(f"{args.init}/arch.json") else (f"{args.init}/meta.json" if os.path.exists(f"{args.init}/meta.json") else None)
+        if af:
+            target_buckets = int(json.load(open(af)).get("buckets", 4096))
+    elif args.arch == "txv2" or args.arch in TXV2_PRESETS:
+        target_buckets = int(tx_sizes(args.tx).get("buckets", 32768))
+
     need_hid = (not args.no_critic) or args.oracle_mode or bool(args.oracle_dir)
     if shared_data is not None:
         data = shared_data
@@ -634,19 +683,24 @@ def train_main(argv=None, shared_data=None):
             max_old_per_dir=args.max_old_per_dir,
             policy_recent=args.policy_recent,
             td_lambda=args.td_lambda,
+            target_buckets=target_buckets,
         )
-        print(f"TRAIN {len(data)} decisions from {len(data.infos)} games, {time.time() - t0:.1f} s to read", flush=True)
+        print(f"TRAIN {len(data)} decisions from {len(data.infos)} games, {time.time() - t0:.1f} s to read (target_buckets={target_buckets})", flush=True)
 
     oracle_net = None
     if args.oracle_dir and args.oracle_mix > 0.0:
         if (getattr(data, "oracle_v", None) is not None or getattr(data, "oracle_probs", None) is not None) and bool(args.cache_oracle):
             print(f"TRAIN reusing pre-cached oracle targets on shared_data (mix={args.oracle_mix})", flush=True)
         else:
-            # Keep the oracle's own saved emb.text buffer so it matches the exact cardtext table it was trained with
-            oracle_net = load_dir(args.oracle_dir, dev).eval()
+            # Keep the oracle's own saved emb.text buffer, or losslessly upgrade 4k -> 32k when training a 32k student on harmonized 32k data
+            oracle_upgrade_bk = 0
+            o_af = f"{args.oracle_dir}/arch.json" if os.path.exists(f"{args.oracle_dir}/arch.json") else None
+            if o_af and target_buckets == 32768 and int(json.load(open(o_af)).get("buckets", 4096)) == 4096:
+                oracle_upgrade_bk = 32768
+            oracle_net = load_dir(args.oracle_dir, dev, upgrade_buckets=oracle_upgrade_bk).eval()
             for p in oracle_net.parameters():
                 p.requires_grad_(False)
-            print(f"TRAIN oracle distillation from {args.oracle_dir} ({params(oracle_net)} params, mix={args.oracle_mix})", flush=True)
+            print(f"TRAIN oracle distillation from {args.oracle_dir} ({params(oracle_net)} params, buckets={getattr(oracle_net, 'buckets', 4096)}, mix={args.oracle_mix})", flush=True)
             if args.cache_oracle:
                 data.oracle_v, data.oracle_probs, data.oracle_act_q = precompute_oracle_targets(
                     oracle_net, data, dev, bs=min(max(args.bs, 512), 1024)
@@ -832,7 +886,7 @@ def train_main(argv=None, shared_data=None):
     opt_ws_ema = torch.tensor(0.01, device=dev, dtype=torch.float32) if args.opt_pol_weight > 0 else None
     all_clip_params = list(net.parameters()) + extra_params
 
-    rng = np.random.default_rng(0)
+    rng = np.random.default_rng(args.seed)
     report = {"decisions": int(len(data)), "held_out": int(len(test_idx)), "epochs": []}
     best_critic = (float("inf"), None)
     value_on, best_value = True, float("inf")
@@ -880,6 +934,7 @@ def train_main(argv=None, shared_data=None):
             blocks = _select_epoch_blocks(
                 data, epoch_samples, pol_min_run, rng,
                 recency_decay=args.recency_decay, recency_half_life=args.recency_half_life,
+                recent_repeat=args.recent_repeat,
             )
             rng.shuffle(blocks)
             chunk_blks = max(1, args.stage_chunk // 512) if args.stage_chunk > 0 else len(blocks)

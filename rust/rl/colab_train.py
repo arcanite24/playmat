@@ -64,7 +64,9 @@ def main():
     ap.add_argument("--td-lambda", type=float, default=0.0)
     ap.add_argument("--ema", type=float, default=0.995)
     ap.add_argument("--policy-recent", type=int, default=1)
+    ap.add_argument("--recent-repeat", type=int, default=1)
     ap.add_argument("--pol-old-weight", type=float, default=0.0)
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--max-old-per-dir", type=int, default=1500000)
     ap.add_argument("--samples-per-epoch", type=int, default=3000000)
     ap.add_argument("--stage-chunk", type=int, default=1500000)
@@ -174,7 +176,9 @@ def main():
         "--td-lambda", str(args.td_lambda),
         "--ema", str(args.ema),
         "--policy-recent", str(args.policy_recent),
+        "--recent-repeat", str(args.recent_repeat),
         "--pol-old-weight", str(args.pol_old_weight),
+        "--seed", str(args.seed),
         "--max-old-per-dir", str(args.max_old_per_dir),
         "--samples-per-epoch", str(args.samples_per_epoch),
         "--stage-chunk", str(args.stage_chunk),

@@ -203,7 +203,19 @@ def main():
         "cardtext/*",
     ] + [f"checkpoints/{c}/*" for c in ckpts]
 
-    snapshot_download(repo_id=args.models_repo, repo_type="model", local_dir=work, allow_patterns=patterns, token=tok)
+    ignore_patterns = []
+    for tdir in ("train-200", "train-450", "train-800"):
+        if tdir not in dl_suite:
+            ignore_patterns.append(f"Mage.Server/career-src/{tdir}/*")
+
+    snapshot_download(
+        repo_id=args.models_repo,
+        repo_type="model",
+        local_dir=work,
+        allow_patterns=patterns,
+        ignore_patterns=ignore_patterns or None,
+        token=tok,
+    )
     rl_dir = os.path.join(work, "code", "rl")
     os.makedirs(os.path.join(rl_dir, "data"), exist_ok=True)
     for fn in ("cardtext.npy", "cardtext_sem.npy", "cardtext_v2_4k.npy", "cardtext_v2_32k.npy", "card_registry_32k.txt"):

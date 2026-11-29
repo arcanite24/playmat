@@ -423,15 +423,33 @@ def _read_one_shard(args):
         if gm.any():
             games, results, turns = games[gm], results[gm], turns[gm]
     d["games"], d["results"], d["turns"] = games, results, turns
+    max_cid = 0
+    for k in ("ent_ids", "act_ids", "pool", "hid_ids"):
+        arr_k = d.get(k)
+        if arr_k is not None and len(arr_k) > 0:
+            max_cid = max(max_cid, int(arr_k.max()))
+    dir_tag = os.path.basename(os.path.dirname(os.path.abspath(base))).lower()
+    d["is_32k"] = bool(max_cid >= 4096 or "32k" in dir_tag)
     return d
 
 
 class Data:
     """Every decision in the shards under `dirs`, with each game's result and derived auxiliary targets."""
 
-    def __init__(self, dirs, load_critic=True, workers=8, max_per_dir=0, max_old_per_dir=0, policy_recent=0, td_lambda=0.0):
+    def __init__(
+        self,
+        dirs,
+        load_critic=True,
+        workers=8,
+        max_per_dir=0,
+        max_old_per_dir=0,
+        policy_recent=0,
+        td_lambda=0.0,
+        target_buckets=0,
+    ):
         self.load_critic = load_critic
         self.num_dirs = len(dirs)
+        self.card_buckets = int(target_buckets)
         pol_min = max(0, len(dirs) - policy_recent) if policy_recent > 0 else 0
         tasks = []
         for r, d in enumerate(dirs):
@@ -447,6 +465,42 @@ class Data:
                 parts = [p for p in ex.map(_read_one_shard, tasks) if p is not None]
         else:
             parts = [p for p in (_read_one_shard(t) for t in tasks) if p is not None]
+
+        # Optional automatic card-ID vocabulary harmonization (4k <-> 32k) across mixed historical + Phase 7 shards
+        if self.card_buckets in (4096, 32768) and parts:
+            id_cols = ["ent_ids", "act_ids", "pool"] + (["hid_ids"] if load_critic else [])
+            if self.card_buckets == 32768:
+                need_4_to_32 = [p for p in parts if not p.get("is_32k", False)]
+                if need_4_to_32:
+                    import cardtext as _ct
+
+                    m4to32, _ = _ct.map_4k_to_32k_table()
+                    for p in need_4_to_32:
+                        for ck in id_cols:
+                            arr = p[ck]
+                            if len(arr) > 0:
+                                p[ck] = m4to32[np.minimum(arr, 4095)]
+                    n_nat = len(parts) - len(need_4_to_32)
+                    print(
+                        f"DATA card-ID harmonize -> 32k: mapped {len(need_4_to_32)} legacy 4k shards, kept {n_nat} native 32k shards",
+                        flush=True,
+                    )
+            elif self.card_buckets == 4096:
+                need_32_to_4 = [p for p in parts if p.get("is_32k", False)]
+                if need_32_to_4:
+                    import cardtext as _ct
+
+                    m32to4 = _ct.map_32k_to_4k_table()
+                    for p in need_32_to_4:
+                        for ck in id_cols:
+                            arr = p[ck]
+                            if len(arr) > 0:
+                                p[ck] = m32to4[np.minimum(arr, 32767)]
+                    n_nat = len(parts) - len(need_32_to_4)
+                    print(
+                        f"DATA card-ID harmonize -> 4k: mapped {len(need_32_to_4)} 32k shards, kept {n_nat} native 4k shards",
+                        flush=True,
+                    )
 
         col_keys = [
             "meta", "logp", "glob", "ents", "ent_ids", "ent_rel_idx", "ent_rel_type",
