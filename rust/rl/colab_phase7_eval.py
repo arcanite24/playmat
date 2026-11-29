@@ -1,5 +1,12 @@
 """Phase 7 Fair (hide=1) Single-Server Multi-Model GPU Evaluation Runner (supports mixed 4k/32k Tx & TxV2 + ActQ FPU)."""
-import argparse, os, socket, subprocess, sys, time
+import argparse, json, os, socket, subprocess, sys, time
+
+STRESS_KEYWORDS = {
+    "stress-bigmana": ("stompy", "landfall", "vigorbloom", "angels", "dragons", "greasefang"),
+    "stress-gowide": ("humans", "company", "weenie", "sacrifice", "vampires", "lizards"),
+    "stress-control": ("control", "spirits", "dimir-midrange"),
+    "stress-burn": ("burn", "prowess", "mono-red", "boros-aggro", "act2-aggro"),
+}
 
 
 def wait_unix(path, timeout=240.0):
@@ -61,6 +68,39 @@ def build_spec(preset, vloss, extra_turns):
             ("p6_final_10m_soup@1024", "phase6-final-10m-v4-soup", base1024),
             ("host@s6", None, None),
         ]
+    if preset == "r27_ab":
+        return [
+            ("p7_r27_51m_v5_32k@256", "p7-r27-txv2-51m-v5-32k", base256),
+            ("p7_r27_51m_v5_32k_aq@256", "p7-r27-txv2-51m-v5-32k", base256 + "+act_q_fpu=1"),
+            ("p7_r27_28m_v5_32k@256", "p7-r27-txv2-28m-v5-32k", base256),
+            ("p7_w2_51m_4k@256", "p7-w2-txv2-51m", base256),
+            ("p6pre_5m_carddrop@256", "p6pre-5m-carddrop", base256),
+            ("host@s6", None, None),
+        ]
+    if preset == "p7_final_256":
+        return [
+            ("p7_final_51m_v5_soup@256", "phase7-final-51m-v5-soup", base256),
+            ("p7_final_51m_v5_soup_aq@256", "phase7-final-51m-v5-soup", base256 + "+act_q_fpu=1"),
+            ("p7_final_28m_v5_soup@256", "phase7-final-28m-v5-soup", base256),
+            ("p7_w2_51m_4k@256", "p7-w2-txv2-51m", base256),
+            ("phase6_10m_soup@256", "phase6-final-10m-v4-soup", base256),
+            ("p6pre_5m_carddrop@256", "p6pre-5m-carddrop", base256),
+            ("host@s6", None, None),
+        ]
+    if preset == "p7_final_1024":
+        return [
+            ("p7_final_51m_v5_soup@1024", "phase7-final-51m-v5-soup", base1024),
+            ("p7_final_28m_v5_soup@1024", "phase7-final-28m-v5-soup", base1024),
+            ("phase6_10m_soup@1024", "phase6-final-10m-v4-soup", base1024),
+            ("host@s6", None, None),
+        ]
+    if preset == "p7_stress":
+        return [
+            ("p7_final_51m_v5_soup@256", "phase7-final-51m-v5-soup", base256),
+            ("p7_final_28m_v5_soup@256", "phase7-final-28m-v5-soup", base256),
+            ("phase6_10m_soup@256", "phase6-final-10m-v4-soup", base256),
+            ("host@s6", None, None),
+        ]
     raise ValueError(f"Unknown preset: {preset}")
 
 
@@ -74,6 +114,7 @@ def main():
     ap.add_argument("--extra-turns", type=int, default=2)
     ap.add_argument("--puzzles", type=int, default=1)
     ap.add_argument("--compile", type=int, default=0)
+    ap.add_argument("--work-dir", default="/content/playmat_p7eval")
     args = ap.parse_args()
 
     suites = [s.strip() for s in args.suite.split(",") if s.strip()]
@@ -85,7 +126,7 @@ def main():
     tok = os.environ["HF_TOKEN"]
     print(f"PHASE7_EVAL preset={args.preset} suites={suites} deals={args.deals} jobs={args.jobs} device={torch.cuda.get_device_name(0)}", flush=True)
 
-    work = "/content/playmat_p7eval"
+    work = os.path.abspath(args.work_dir)
     os.makedirs(os.path.join(work, "rust", "crates", "playmat-ai"), exist_ok=True)
     for base_dir, link_path in [
         ("/home/playmat", "/home/playmat/mage"),
@@ -102,6 +143,7 @@ def main():
 
     spec = build_spec(args.preset, args.vloss, args.extra_turns)
     ckpts = list(dict.fromkeys([c for _, c, _ in spec if c is not None]))
+    dl_suites = list(dict.fromkeys("constructed-2" if s in STRESS_KEYWORDS else s for s in suites))
     patterns = [
         "bin/linux-x86_64/archbench",
         "bin/linux-x86_64/tactics",
@@ -110,7 +152,7 @@ def main():
         "archbench/pro-decisions-1/*",
         "code/rl/infer_server.py", "code/rl/model.py", "code/rl/cardtext.py", "code/rl/train.py", "code/rl/data.py",
         "cardtext/*",
-    ] + [f"archbench/{s}/*" for s in suites] + [f"checkpoints/{c}/*" for c in ckpts]
+    ] + [f"archbench/{s}/*" for s in dl_suites] + [f"checkpoints/{c}/*" for c in ckpts]
     ignore_patterns = []
     if not any("train-" in s for s in suites):
         ignore_patterns.append("Mage.Server/career-src/train-*/*")
@@ -122,6 +164,17 @@ def main():
         ignore_patterns=ignore_patterns or None,
         token=tok,
     )
+    if any(s in STRESS_KEYWORDS for s in suites):
+        c2 = json.load(open(os.path.join(work, "archbench", "constructed-2", "suite.json")))
+        for s in suites:
+            if s in STRESS_KEYWORDS:
+                kws = STRESS_KEYWORDS[s]
+                sdecks = [d for d in c2["decks"] if any(k in d["file"] for k in kws)]
+                sdir = os.path.join(work, "archbench", s)
+                os.makedirs(sdir, exist_ok=True)
+                with open(os.path.join(sdir, "suite.json"), "w") as f:
+                    json.dump(dict(c2, suite=s, decks=sdecks, deals=len(sdecks) * (len(sdecks) - 1), mulligans=True), f, indent=2)
+                print(f"SYNTHESIZED STRESS SUITE {s}: {len(sdecks)} decks", flush=True)
 
     rl_dir = os.path.join(work, "code", "rl")
     os.makedirs(os.path.join(rl_dir, "data"), exist_ok=True)
