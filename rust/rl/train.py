@@ -624,13 +624,14 @@ def train_main(argv=None, shared_data=None):
         if (getattr(data, "oracle_v", None) is not None or getattr(data, "oracle_probs", None) is not None) and bool(args.cache_oracle):
             print(f"TRAIN reusing pre-cached oracle targets on shared_data (mix={args.oracle_mix})", flush=True)
         else:
-            oracle_net = load_dir(args.oracle_dir, dev, cardtext_path=args.cardtext).eval()
+            # Keep the oracle's own saved emb.text buffer so it matches the exact cardtext table it was trained with
+            oracle_net = load_dir(args.oracle_dir, dev).eval()
             for p in oracle_net.parameters():
                 p.requires_grad_(False)
             print(f"TRAIN oracle distillation from {args.oracle_dir} ({params(oracle_net)} params, mix={args.oracle_mix})", flush=True)
             if args.cache_oracle:
                 data.oracle_v, data.oracle_probs, data.oracle_act_q = precompute_oracle_targets(
-                    oracle_net, data, dev, bs=max(args.bs, 2048)
+                    oracle_net, data, dev, bs=min(max(args.bs, 512), 1024)
                 )
                 del oracle_net
                 oracle_net = None
