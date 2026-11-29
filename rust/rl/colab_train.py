@@ -74,6 +74,7 @@ def main():
     ap.add_argument("--compile", action="store_true", help="enable torch.compile on Colab CUDA")
     ap.add_argument("--no-refit-value", action="store_true")
     ap.add_argument("--also-upload-32k", action="store_true", help="also export & upload zero-shot 32k CardAdapter upgrade (<name>-32k)")
+    ap.add_argument("--work-dir", default="/content/playmat")
     args = ap.parse_args()
 
     t0 = time.time()
@@ -92,7 +93,7 @@ def main():
         eff_gpu_gb = min(args.gpu_data_gb, max(0.0, round(gb - 14.0, 1)))
         print(f"COLAB VRAM: {gb:.1f} GB (effective --gpu-data-gb={eff_gpu_gb})", flush=True)
 
-    work = "/content/playmat"
+    work = os.path.abspath(args.work_dir)
     os.makedirs(work, exist_ok=True)
 
     # 1. Pull rl code + cardtext embeddings from models repo
