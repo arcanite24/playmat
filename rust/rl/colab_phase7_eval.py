@@ -132,14 +132,17 @@ def main():
         ("/home/playmat", "/home/playmat/mage"),
         ("/home/brandonalamgarcianeri", "/home/brandonalamgarcianeri/playmat"),
     ]:
-        os.makedirs(base_dir, exist_ok=True)
-        if os.path.islink(link_path) or os.path.exists(link_path):
-            try:
-                os.unlink(link_path)
-            except OSError:
-                pass
-        if not os.path.exists(link_path):
-            os.symlink(work, link_path)
+        try:
+            os.makedirs(base_dir, exist_ok=True)
+            if os.path.islink(link_path) or os.path.exists(link_path):
+                try:
+                    os.unlink(link_path)
+                except OSError:
+                    pass
+            if not os.path.exists(link_path):
+                os.symlink(work, link_path)
+        except OSError:
+            pass
 
     spec = build_spec(args.preset, args.vloss, args.extra_turns)
     ckpts = list(dict.fromkeys([c for _, c, _ in spec if c is not None]))
