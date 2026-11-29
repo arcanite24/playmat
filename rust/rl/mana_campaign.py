@@ -81,7 +81,7 @@ def save_state(path, state):
 
 def load_state(path):
     if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             return json.load(f)
     return None
 
@@ -330,12 +330,14 @@ def publish_sprt_gate(
         "candidate_label": cand_label,
         "baseline_sha": base_sha,
         "baseline_label": base_label,
-        "elo0": elo0,
-        "elo1": elo1,
-        "alpha": 0.05,
-        "beta": 0.05,
-        "max_share": max_share,
-        "auto_promote": True,
+        "sprt": {
+            "elo0": elo0,
+            "elo1": elo1,
+            "alpha": 0.05,
+            "beta": 0.05,
+            "max_share": max_share,
+            "auto_promote": True,
+        },
         "units": units,
     })
 
@@ -415,8 +417,8 @@ def main():
     ap.add_argument("--vloss", type=int, default=8, help="Virtual loss batching for GPU units")
     ap.add_argument("--eval-iters", type=int, default=96, help="ISMCTS iterations for Archbench and SPRT gates")
     ap.add_argument("--bench-games", type=int, default=40)
-    ap.add_argument("--gate-games", type=int, default=160)
-    ap.add_argument("--gate-elo1", type=float, default=25.0)
+    ap.add_argument("--gate-games", type=int, default=240)
+    ap.add_argument("--gate-elo1", type=float, default=45.0)
     ap.add_argument("--gate-max-share", type=float, default=1.0, help="Single-account concentration cap for SPRT auto-promotion")
     ap.add_argument("--replay-window", type=int, default=12, help="Max recent accepted rounds kept in local replay buffer")
     ap.add_argument("--epochs", type=int, default=4)
