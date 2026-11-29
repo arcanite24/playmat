@@ -15,26 +15,36 @@
 //! face-down exile the seat cannot play. `tests/self_play.rs` verifies zero leakage across resampled hidden states.
 
 use crate::fitted;
-use playmat_engine::card::{AbilityDef, CardType, Color, EffectDef};
+use playmat_engine::card::{AbilityDef, CardDef, CardType, Color, CostDef, EffectDef, ManaCost};
 use playmat_engine::decide::{Answer, Query};
 use playmat_engine::state::{Game, ObjId, Seat, StackItem, Step, Target, Zone};
 
-/// Features per entity
-pub const ENT_F: usize = 49;
+/// Legacy v4 features per entity (prefix of `ENT_F` for backward-compatible `.pmnet` & `Obs-v4` models)
+pub const ENT_F_V4: usize = 49;
+/// Features per entity (`Obs-v5`: `0..49` v4 prefix + `49..65` mana pips, stack pos/targets/X, group count, entered/activate/evasion)
+pub const ENT_F: usize = ENT_F_V4 + 16;
 /// Legacy v1 global feature width (prefix of `GLOB_F` for backward-compatible `.pmnet` loading)
 pub const GLOB_F_V1: usize = 17 + 22 + 13 + 13;
 /// Legacy v2 global feature width (prefix of `GLOB_F` for backward-compatible `.pmnet` loading)
 pub const GLOB_F_V2: usize = GLOB_F_V1 + 16;
 /// Legacy v3 global feature width (prefix of `GLOB_F` for backward-compatible `.pmnet` loading)
 pub const GLOB_F_V3: usize = GLOB_F_V2 + 8;
-/// Global features (v3 89 + 8 public pass/action-history & tempo features)
-pub const GLOB_F: usize = GLOB_F_V3 + 8;
+/// Legacy v4 global feature width (`97`, prefix of `GLOB_F` for backward-compatible `Obs-v4` models)
+pub const GLOB_F_V4: usize = GLOB_F_V3 + 8;
+/// Global features (`Obs-v5`: `97` v4 prefix + `16` floating mana, graveyard type counts, stack depth, opp floating mana = `113`)
+pub const GLOB_F: usize = GLOB_F_V4 + 16;
 /// Width of v3 structured public-belief summary vector (`belief_meta.f16`)
 pub const BELIEF_META_F: usize = 8;
-/// Features per action
-pub const ACT_F: usize = 16 + ENT_F;
-/// Most entities in one observation (stack, battlefields, own hand, playable exile, top-K graveyards)
-pub const MAX_ENT: usize = 80;
+/// Legacy v4 features per action (`16 + ENT_F_V4 = 65`, prefix of `ACT_F`)
+pub const ACT_F_V4: usize = 16 + ENT_F_V4;
+/// Features per action (`Obs-v5`: `65` v4 prefix + `12` choice/mode/trigger/block-target/yes-no/tactical-hint features = `77`)
+pub const ACT_F: usize = ACT_F_V4 + 12;
+/// Legacy v4 entity cap (`80`, used when projecting onto `Obs-v4` servers)
+pub const MAX_ENT_V4: usize = 80;
+/// Most entities in one observation (`Obs-v5` Go-Wide priority & basic-land/token grouping)
+pub const MAX_ENT: usize = 96;
+/// Number of relational edge slots stored per entity in `Obs-v5` (`ent_rel_idx` / `ent_rel_type` length = `n_ents * REL_K`)
+pub const REL_K: usize = 3;
 /// Hash buckets for card names (0: no card)
 pub const BUCKETS: u32 = 4096;
 /// Expanded Phase 7 canonical card registry table size (`1..=16483` collision-free verified cards, `24577..=32767` FNV-1a fallback)
@@ -46,8 +56,8 @@ pub const NO_ENT: u8 = 255;
 /// Number of directed relational edge types (1: stack->target, 2: blocker->attacker, 3: aura/equip->attached, 4: stack->source)
 pub const NUM_REL_TYPES: usize = 4;
 
-/// Top-K most recent graveyard cards per player included as entities
-const GY_TOP_K: usize = 6;
+/// Top-K most recent graveyard cards per player included as entities (`Obs-v5`: top-12 per player)
+const GY_TOP_K: usize = 12;
 
 /// One seat's view of a game at a question
 #[derive(Clone, Debug, Default)]
@@ -209,6 +219,7 @@ struct BoardLayerFlags {
     may_lose: bool,
     simple_colors: bool,
     simple_pt_board: bool,
+    avail_mana: [u32; 2],
 }
 
 impl BoardLayerFlags {
@@ -218,6 +229,10 @@ impl BoardLayerFlags {
             may_lose: !game.lost_until_eot.is_empty() || !game.lost_until_turn_of.is_empty(),
             simple_colors: game.color_overrides.is_empty(),
             simple_pt_board: game.base_pt_until_eot.is_empty() && game.base_pt_sets.is_empty(),
+            avail_mana: [
+                game.players.first().map_or(0, |p| p.mana_pool.total()),
+                game.players.get(1).map_or(0, |p| p.mana_pool.total()),
+            ],
         };
         if !game.card_statics.is_empty() {
             flags.may_grant_mask = 0x1fff;
@@ -285,6 +300,16 @@ impl BoardLayerFlags {
                 }
             }
         }
+        for &src in game.battlefield.iter() {
+            let s = game.obj(src);
+            if s.controller < 2
+                && !s.tapped
+                && (!s.is(CardType::Creature) || !s.sick || flags.has_keyword(game, src, s, 6, &AbilityDef::HasteAbility))
+                && s.def.abilities.iter().any(|a| a.mana().is_some())
+            {
+                flags.avail_mana[s.controller] += 1;
+            }
+        }
         flags
     }
 
@@ -331,10 +356,140 @@ impl BoardLayerFlags {
     }
 }
 
+#[inline]
+fn encode_mana_cost_tail(def: &CardDef, f: &mut [f32; ENT_F]) {
+    let cost = def.printed();
+    for ci in 0..5 {
+        f[49 + ci] = cost.symbols_of(Color::ALL[ci]) as f32 / 4.0;
+    }
+    f[54] = cost.colorless as f32 / 4.0;
+    f[55] = (cost.generic + cost.snow) as f32 / 8.0;
+}
+
+#[inline]
+fn is_ward_or_prot(a: &AbilityDef) -> bool {
+    matches!(
+        a,
+        AbilityDef::WardAbility { .. }
+            | AbilityDef::ProtectionAbility { .. }
+            | AbilityDef::ProtectionFromColorAbility { .. }
+            | AbilityDef::ShroudAbility
+            | AbilityDef::HexproofFromAbility { .. }
+    )
+}
+
+#[inline]
+fn is_prowess_or_unblockable(a: &AbilityDef) -> bool {
+    match a {
+        AbilityDef::CantBeBlockedSourceAbility
+        | AbilityDef::CantBeBlockedByAbility { .. }
+        | AbilityDef::DauntAbility
+        | AbilityDef::IslandwalkAbility
+        | AbilityDef::PlainswalkAbility
+        | AbilityDef::SwampwalkAbility
+        | AbilityDef::MountainwalkAbility
+        | AbilityDef::ForestwalkAbility => true,
+        AbilityDef::TriggeredAbility { rule, .. } => {
+            let r = rule.as_bytes();
+            r.windows(7).any(|w| w.eq_ignore_ascii_case(b"prowess"))
+        }
+        _ => false,
+    }
+}
+
+#[inline]
+fn extra_evasion_protection_def(def: &CardDef) -> f32 {
+    let wp = def.abilities.iter().any(is_ward_or_prot);
+    let pu = def.abilities.iter().any(is_prowess_or_unblockable);
+    0.5 * (wp as u8 as f32) + 0.5 * (pu as u8 as f32)
+}
+
+#[inline]
+fn extra_evasion_protection_obj(game: &Game, id: ObjId, o: &playmat_engine::state::Obj) -> f32 {
+    if o.zone == Zone::Battlefield && o.lost_all != 0 {
+        return 0.0;
+    }
+    let mut wp = o.def.abilities.iter().any(is_ward_or_prot);
+    let mut pu = o.def.abilities.iter().any(is_prowess_or_unblockable);
+    if o.zone == Zone::Battlefield && (!wp || !pu) {
+        for g in game.grants.iter() {
+            if g.target == id && g.zcc == o.zcc {
+                wp |= is_ward_or_prot(&g.ability);
+                pu |= is_prowess_or_unblockable(&g.ability);
+            }
+        }
+    }
+    0.5 * (wp as u8 as f32) + 0.5 * (pu as u8 as f32)
+}
+
+#[inline]
+fn can_activate_permanent_now(
+    game: &Game,
+    seat: Seat,
+    id: ObjId,
+    o: &playmat_engine::state::Obj,
+    playable: &[ObjId],
+    flags: &BoardLayerFlags,
+) -> bool {
+    if o.zone != Zone::Battlefield || o.lost_all != 0 || o.lost_abilities.is_some() {
+        return false;
+    }
+    if o.controller == seat && !playable.is_empty() && game.priority == Some(seat) {
+        return playable.contains(&id);
+    }
+    let ctrl = o.controller.min(1);
+    let avail = flags.avail_mana[ctrl];
+    let can_tap = !o.tapped
+        && (!o.is(CardType::Creature) || !o.sick || flags.has_keyword(game, id, o, 6, &AbilityDef::HasteAbility));
+    let sorcery_ok =
+        game.active == Some(o.controller) && game.step.is_some_and(|s| s.is_main()) && game.stack.is_empty();
+    let max_loyalty = if game.players.get(ctrl).and_then(|p| p.loyalty_twice_turn) == Some(game.turn) { 2 } else { 1 };
+    for a in &o.def.abilities {
+        if a.mana().is_some() || a.from_hand() || a.from_graveyard() {
+            continue;
+        }
+        let Some((_, _, _, costs, sorcery)) = a.activated() else {
+            continue;
+        };
+        if sorcery && !sorcery_ok {
+            continue;
+        }
+        if matches!(a, AbilityDef::LoyaltyAbility { .. }) && o.loyalty_used >= max_loyalty {
+            continue;
+        }
+        let mut ok = true;
+        for c in costs {
+            match c {
+                CostDef::TapSourceCost | CostDef::ExertSourceCost if !can_tap => {
+                    ok = false;
+                    break;
+                }
+                CostDef::PayLoyaltyCost { amount } if *amount < 0 && o.counter("loyalty") + *amount < 0 => {
+                    ok = false;
+                    break;
+                }
+                CostDef::ManaCost { cost } => {
+                    if let Ok(mc) = ManaCost::parse(cost) {
+                        if avail < mc.mana_value() {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if ok {
+            return true;
+        }
+    }
+    false
+}
+
 /// An object's features from `seat`'s side (`hidden`: a card the seat can't see, for the critic only)
 pub fn entity(game: &Game, seat: Seat, id: ObjId, playable: &[ObjId], hidden: bool) -> [f32; ENT_F] {
     let flags = BoardLayerFlags::scan(game);
-    entity_with_flags(game, seat, id, playable, hidden, &flags)
+    entity_with_flags(game, seat, id, playable, hidden, &flags, 1)
 }
 
 fn entity_with_flags(
@@ -344,6 +499,7 @@ fn entity_with_flags(
     playable: &[ObjId],
     hidden: bool,
     flags: &BoardLayerFlags,
+    group_count: usize,
 ) -> [f32; ENT_F] {
     let mut f = [0f32; ENT_F];
     let o = game.obj(id);
@@ -418,13 +574,27 @@ fn entity_with_flags(
     f[46] = def.abilities.contains(&AbilityDef::FlashAbility) as u8 as f32;
     f[47] = playable.contains(&id) as u8 as f32;
     f[48] = def.subtypes.iter().any(|s| s == "Aura" || s == "Equipment") as u8 as f32;
+
+    // Obs-v5 entity features [49..65]
+    encode_mana_cost_tail(def, &mut f);
+    f[61] = (group_count.max(1) as f32 / 4.0).clamp(0.0, 4.0);
+    f[62] = (on_field && o.entered_turn == game.turn) as u8 as f32;
+    f[63] = can_activate_permanent_now(game, seat, id, o, playable, flags) as u8 as f32;
+    f[64] = extra_evasion_protection_obj(game, id, o);
     f
 }
 
 /// Features for a distinct stack item (spell or activated/triggered ability on the stack).
 /// Always encodes `Zone::Stack` (`f[3] = 1.0`) and `s.controller == seat` even when `s.card` is on the battlefield.
-fn stack_entity(game: &Game, seat: Seat, s: &StackItem, buckets: usize) -> ([f32; ENT_F], u32) {
+fn stack_entity(
+    game: &Game,
+    seat: Seat,
+    s: &StackItem,
+    pos_from_top: usize,
+    buckets: usize,
+) -> ([f32; ENT_F], u32) {
     let mut f = [0f32; ENT_F];
+    let opp = game.opponent(seat);
     let o = game.obj(s.card);
     let def = s.def.as_deref().unwrap_or(&o.def);
     f[0] = (s.controller == seat) as u8 as f32;
@@ -463,6 +633,22 @@ fn stack_entity(game: &Game, seat: Seat, s: &StackItem, buckets: usize) -> ([f32
     }
     f[46] = def.abilities.contains(&AbilityDef::FlashAbility) as u8 as f32;
     f[48] = def.subtypes.iter().any(|sub| sub == "Aura" || sub == "Equipment") as u8 as f32;
+
+    // Obs-v5 stack entity features [49..65]
+    encode_mana_cost_tail(def, &mut f);
+    f[56] = 1.0 / (1.0 + pos_from_top as f32);
+    f[57] = (pos_from_top == 0) as u8 as f32;
+    let targets_seat = |who: Seat| {
+        s.targets.iter().flatten().any(|t| match *t {
+            Target::Player(p) => p == who,
+            Target::Obj(oid) => (oid.0 as usize) < game.objs.len() && game.obj(oid).controller == who,
+        })
+    };
+    f[58] = targets_seat(seat) as u8 as f32;
+    f[59] = targets_seat(opp) as u8 as f32;
+    f[60] = (s.x.max(0) as f32 / 6.0).clamp(0.0, 1.0);
+    f[61] = 0.25;
+    f[64] = extra_evasion_protection_def(def);
     (f, card_id_for_buckets(&def.name, buckets))
 }
 
@@ -659,6 +845,33 @@ fn global_with_flags(game: &Game, seat: Seat, q: &Query, flags: &BoardLayerFlags
         opp_open_frac,
         tempo_life,
     ]);
+    debug_assert_eq!(g.len(), GLOB_F_V4);
+
+    // Obs v5 additions (indices 97..113): floating mana pool [W,U,B,R,G,C], graveyard type counts, stack depth, opp floating mana
+    for &mc in &me.mana_pool.colored {
+        g.push(mc as f32 / 4.0);
+    }
+    g.push(me.mana_pool.colorless as f32 / 4.0);
+    let gy_counts = |gy: &[ObjId]| -> [f32; 4] {
+        let (mut cr, mut is_cnt, mut ld, mut ot) = (0u32, 0u32, 0u32, 0u32);
+        for &gid in gy {
+            let types = &game.obj(gid).def.types;
+            if types.contains(&CardType::Creature) {
+                cr += 1;
+            } else if types.contains(&CardType::Instant) || types.contains(&CardType::Sorcery) {
+                is_cnt += 1;
+            } else if types.contains(&CardType::Land) {
+                ld += 1;
+            } else {
+                ot += 1;
+            }
+        }
+        [cr as f32 / 8.0, is_cnt as f32 / 8.0, ld as f32 / 8.0, ot as f32 / 8.0]
+    };
+    g.extend(gy_counts(&me.graveyard));
+    g.extend(gy_counts(&them.graveyard));
+    g.push((game.stack.len() as f32 / 6.0).clamp(0.0, 1.0));
+    g.push((them.mana_pool.total() as f32 / 6.0).clamp(0.0, 1.0));
     debug_assert_eq!(g.len(), GLOB_F);
     g
 }
@@ -866,10 +1079,210 @@ fn action_header(seat: Seat, q: &Query, a: &Answer, quick: bool) -> [f32; ACT_F]
     f
 }
 
+#[inline]
+fn parse_wubrgc_choice(s: &str) -> Option<usize> {
+    let t = s.trim().trim_start_matches('{').trim_end_matches('}').trim();
+    if t.eq_ignore_ascii_case("w") || t.eq_ignore_ascii_case("white") {
+        Some(0)
+    } else if t.eq_ignore_ascii_case("u") || t.eq_ignore_ascii_case("blue") {
+        Some(1)
+    } else if t.eq_ignore_ascii_case("b") || t.eq_ignore_ascii_case("black") {
+        Some(2)
+    } else if t.eq_ignore_ascii_case("r") || t.eq_ignore_ascii_case("red") {
+        Some(3)
+    } else if t.eq_ignore_ascii_case("g") || t.eq_ignore_ascii_case("green") {
+        Some(4)
+    } else if t.eq_ignore_ascii_case("c") || t.eq_ignore_ascii_case("colorless") {
+        Some(5)
+    } else {
+        None
+    }
+}
+
+#[inline]
+fn tactical_text_hint(text: &str) -> f32 {
+    if text.is_empty() {
+        return 0.0;
+    }
+    let low = text.to_ascii_lowercase();
+    let pos = low.contains("destroy")
+        || low.contains("exile")
+        || low.contains("damage")
+        || low.contains("counter")
+        || low.contains("draw")
+        || low.contains("gainlife")
+        || ((low.contains("gain ") || low.contains("gains ")) && low.contains("life"));
+    let neg = low.contains("sacrifice")
+        || low.contains("discard")
+        || low.contains("loselife")
+        || ((low.contains("lose ") || low.contains("loses ") || low.contains("pay ")) && low.contains("life"));
+    if pos && !neg {
+        0.5
+    } else if neg && !pos {
+        -0.5
+    } else {
+        0.0
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn encode_action_v5_tail(
+    game: &Game,
+    seat: Seat,
+    q: &Query,
+    a: &Answer,
+    cand_idx: usize,
+    buckets: usize,
+    top_stack_tok: Option<u8>,
+    find_tok: &dyn Fn(ObjId) -> Option<u8>,
+    f: &mut [f32; ACT_F],
+    id: &mut u32,
+    act_ent_idx: &mut u8,
+) {
+    match a {
+        Answer::ManaType(s) => {
+            if let Some(ci) = parse_wubrgc_choice(s) {
+                f[65 + ci] = 1.0;
+            }
+        }
+        Answer::Text(s) => {
+            if let Some(ci) = parse_wubrgc_choice(s) {
+                f[65 + ci] = 1.0;
+            } else {
+                f[71] = 1.0;
+            }
+            f[76] = tactical_text_hint(s);
+        }
+        _ => {}
+    }
+
+    match q {
+        Query::ChooseMode { .. } => {
+            if let Answer::Mode(m) = a {
+                f[72] = (*m as f32 / 4.0).clamp(0.0, 2.0);
+                if let Some(top) = game.stack.last() {
+                    let def = game.item_def(top);
+                    let effects: &[EffectDef] = if let Some((ab_i, _)) = top.ability {
+                        def.abilities
+                            .get(ab_i)
+                            .and_then(|ab| ab.trigger_modes().into_iter().nth(*m).map(|(ef, _)| ef))
+                            .unwrap_or(&[])
+                    } else {
+                        def.spell.mode(*m).0
+                    };
+                    if !effects.is_empty() {
+                        f[76] = tactical_text_hint(&format!("{effects:?}"));
+                    }
+                }
+            }
+            if let Some(top) = game.stack.last() {
+                if *id == 0 {
+                    *id = card_id_for_buckets(&game.item_def(top).name, buckets);
+                }
+                if *act_ent_idx == NO_ENT {
+                    *act_ent_idx = top_stack_tok.or_else(|| find_tok(top.card)).unwrap_or(NO_ENT);
+                }
+            }
+        }
+        Query::ChooseAbility { source, .. } => {
+            let idx_val = match a {
+                Answer::Ability(_, ab_i) => *ab_i,
+                _ => cand_idx,
+            };
+            f[72] = (idx_val as f32 / 4.0).clamp(0.0, 2.0);
+            if (source.0 as usize) < game.objs.len() {
+                let hidden = game.obj(*source).zone == Zone::Hand && game.obj(*source).owner != seat;
+                if !hidden {
+                    if *id == 0 {
+                        *id = card_id_for_buckets(&game.obj(*source).def.name, buckets);
+                    }
+                    if *act_ent_idx == NO_ENT {
+                        *act_ent_idx = find_tok(*source).unwrap_or(NO_ENT);
+                    }
+                    if let Answer::Ability(src, ab_i) = a {
+                        if let Some(ab) = game.obj(*src).def.abilities.get(*ab_i) {
+                            let hint = ab
+                                .activated()
+                                .map(|(rule, ef, _, _, _)| {
+                                    let h = tactical_text_hint(rule);
+                                    if h != 0.0 { h } else { tactical_text_hint(&format!("{ef:?}")) }
+                                })
+                                .unwrap_or(0.0);
+                            f[76] = hint;
+                        }
+                    }
+                }
+            }
+        }
+        Query::Choice { choices, .. } => {
+            let pos = match a {
+                Answer::Text(s) => choices.iter().position(|c| c == s).unwrap_or(cand_idx),
+                _ => cand_idx,
+            };
+            f[72] = (pos as f32 / 4.0).clamp(0.0, 2.0);
+            if let Some(top) = game.stack.last() {
+                if *id == 0 {
+                    *id = card_id_for_buckets(&game.item_def(top).name, buckets);
+                }
+                if *act_ent_idx == NO_ENT {
+                    *act_ent_idx = top_stack_tok.or_else(|| find_tok(top.card)).unwrap_or(NO_ENT);
+                }
+            }
+        }
+        Query::PickTrigger { triggers, .. } => {
+            f[73] = 1.0;
+            if let Answer::Trigger(ti) = a {
+                if let Some((src, rule)) = triggers.get(*ti) {
+                    if (src.0 as usize) < game.objs.len() {
+                        let hidden = game.obj(*src).zone == Zone::Hand && game.obj(*src).owner != seat;
+                        if !hidden {
+                            *id = card_id_for_buckets(&game.obj(*src).def.name, buckets);
+                            *act_ent_idx = find_tok(*src).unwrap_or(NO_ENT);
+                        }
+                    }
+                    f[76] = tactical_text_hint(rule);
+                }
+            }
+        }
+        Query::BlockTarget { .. } => {
+            f[74] = 1.0;
+        }
+        Query::YesNo { message } => {
+            if let Answer::Bool(b) = a {
+                f[75] = if *b { 1.0 } else { -1.0 };
+                if *b {
+                    f[76] = tactical_text_hint(message);
+                }
+            }
+            if let Some(top) = game.stack.last() {
+                if *id == 0 {
+                    *id = card_id_for_buckets(&game.item_def(top).name, buckets);
+                }
+                if *act_ent_idx == NO_ENT {
+                    *act_ent_idx = top_stack_tok.or_else(|| find_tok(top.card)).unwrap_or(NO_ENT);
+                }
+            } else if let Some(&bid) = game
+                .battlefield
+                .iter()
+                .find(|&&bid| !game.obj(bid).def.name.is_empty() && message.contains(game.obj(bid).def.name.as_str()))
+            {
+                if *id == 0 {
+                    *id = card_id_for_buckets(&game.obj(bid).def.name, buckets);
+                }
+                if *act_ent_idx == NO_ENT {
+                    *act_ent_idx = find_tok(bid).unwrap_or(NO_ENT);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 /// One candidate's features (`quick`: it's the quick answers' pick)
 pub fn action(game: &Game, seat: Seat, q: &Query, a: &Answer, quick: bool, playable: &[ObjId]) -> ([f32; ACT_F], u32) {
     let flags = BoardLayerFlags::scan(game);
-    action_with_flags(game, seat, q, a, quick, playable, &flags, BUCKETS as usize)
+    let mut ae = NO_ENT;
+    action_with_flags(game, seat, q, a, 0, quick, playable, &flags, BUCKETS as usize, None, &|_| None, &mut ae)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -878,29 +1291,213 @@ fn action_with_flags(
     seat: Seat,
     q: &Query,
     a: &Answer,
+    cand_idx: usize,
     quick: bool,
     playable: &[ObjId],
     flags: &BoardLayerFlags,
     buckets: usize,
+    top_stack_tok: Option<u8>,
+    find_tok: &dyn Fn(ObjId) -> Option<u8>,
+    act_ent_idx: &mut u8,
 ) -> ([f32; ACT_F], u32) {
     let mut f = action_header(seat, q, a, quick);
     let mut id = 0;
     if let Some(o) = named(a) {
+        if let Some(ei) = find_tok(o) {
+            *act_ent_idx = ei;
+        }
         if (o.0 as usize) < game.objs.len() {
             let hidden = game.obj(o).zone == Zone::Hand && game.obj(o).owner != seat;
             if !hidden {
-                f[16..].copy_from_slice(&entity_with_flags(game, seat, o, playable, false, flags));
+                let ent_f = entity_with_flags(game, seat, o, playable, false, flags, 1);
+                f[16..16 + ENT_F_V4].copy_from_slice(&ent_f[..ENT_F_V4]);
                 id = card_id_for_buckets(&game.obj(o).def.name, buckets);
             }
         }
     }
+    encode_action_v5_tail(game, seat, q, a, cand_idx, buckets, top_stack_tok, find_tok, &mut f, &mut id, act_ent_idx);
     (f, id)
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum EntEntry {
-    Stack(usize), // index into game.stack
+    Stack(usize, usize), // (index into game.stack, pos_from_top where 0 = top)
     Obj(ObjId),
+    Group(ObjId, Vec<ObjId>),
+}
+
+/// Builds the `Obs-v5` prioritized & grouped entity list (capped at `MAX_ENT = 96`):
+/// `Stack (top-first LIFO) -> Own Hand -> Playable Exile -> Non-land Battlefield (own & opp) -> Grouped Basic Lands / Identical Non-Equipped Non-Aura Non-Counter Tokens (+ ungrouped lands, own & opp) -> Top-12 Graveyards (own & opp) -> Other Face-Up Exile`.
+fn build_ent_entries(game: &Game, seat: Seat) -> Vec<EntEntry> {
+    let opp = game.opponent(seat);
+    let mut entries: Vec<EntEntry> = Vec::with_capacity(MAX_ENT);
+
+    // 1. Distinct stack items (top-to-bottom LIFO)
+    for (pos, si) in (0..game.stack.len()).rev().enumerate() {
+        if entries.len() >= MAX_ENT {
+            return entries;
+        }
+        entries.push(EntEntry::Stack(si, pos));
+    }
+
+    // 2. Own hand (never dropped on Go-Wide boards)
+    for &id in &game.player(seat).hand {
+        if entries.len() >= MAX_ENT {
+            return entries;
+        }
+        entries.push(EntEntry::Obj(id));
+    }
+
+    // 3. Playable face-up exile (Impulse draw, Foretell, Plot, Adventure, Escape-like exile)
+    let mut playable_exile: Vec<ObjId> = Vec::new();
+    for &id in game.exile.iter() {
+        let obj = game.obj(id);
+        if !obj.exiled_face_down && game.may_play_now(id, seat) {
+            if entries.len() >= MAX_ENT {
+                return entries;
+            }
+            playable_exile.push(id);
+            entries.push(EntEntry::Obj(id));
+        }
+    }
+
+    // Pre-scan attachments & stack targets so targeted/equipped/enchanted permanents stay ungrouped
+    let mut attached_targets: Vec<ObjId> = Vec::new();
+    for &id in game.battlefield.iter() {
+        if let Some((att, _)) = game.obj(id).attached_to {
+            if !attached_targets.contains(&att) {
+                attached_targets.push(att);
+            }
+        }
+    }
+    let mut stack_targets: Vec<ObjId> = Vec::new();
+    for s in game.stack.iter() {
+        for t in s.targets.iter().flatten() {
+            if let Target::Obj(tid) = *t {
+                if !stack_targets.contains(&tid) {
+                    stack_targets.push(tid);
+                }
+            }
+        }
+    }
+
+    let is_clean = |id: ObjId, o: &playmat_engine::state::Obj| -> bool {
+        o.counters.is_empty()
+            && o.attached_to.is_none()
+            && !attached_targets.contains(&id)
+            && !stack_targets.contains(&id)
+            && o.attacking.is_none()
+            && o.blocking.is_empty()
+            && !o.blocked
+            && o.damage == 0
+    };
+    let is_groupable_token = |id: ObjId, o: &playmat_engine::state::Obj| -> bool {
+        o.token
+            && !o.is(CardType::Land)
+            && is_clean(id, o)
+            && !o.def.subtypes.iter().any(|s| s == "Aura" || s == "Equipment")
+    };
+    let is_groupable_basic_land = |id: ObjId, o: &playmat_engine::state::Obj| -> bool {
+        o.is(CardType::Land)
+            && !o.is(CardType::Creature)
+            && is_clean(id, o)
+            && (o.def.supertypes.iter().any(|s| s.eq_ignore_ascii_case("basic"))
+                || matches!(o.def.name.as_str(), "Plains" | "Island" | "Swamp" | "Mountain" | "Forest" | "Wastes"))
+    };
+
+    // 4. Non-land ungrouped battlefield permanents (own then opponent)
+    for ctrl in [seat, opp] {
+        for &id in game.battlefield.iter() {
+            if entries.len() >= MAX_ENT {
+                return entries;
+            }
+            let o = game.obj(id);
+            if o.controller == ctrl && !o.is(CardType::Land) && !is_groupable_token(id, o) {
+                entries.push(EntEntry::Obj(id));
+            }
+        }
+    }
+
+    // 5. Grouped identical vanilla tokens, non-basic/modified lands, and grouped basic lands (own then opponent)
+    for ctrl in [seat, opp] {
+        let mut tok_groups: Vec<(&str, bool, bool, Vec<ObjId>)> = Vec::new();
+        let mut ungrouped_lands: Vec<ObjId> = Vec::new();
+        let mut land_groups: Vec<(&str, bool, bool, Vec<ObjId>)> = Vec::new();
+
+        for &id in game.battlefield.iter() {
+            let o = game.obj(id);
+            if o.controller != ctrl {
+                continue;
+            }
+            if is_groupable_token(id, o) {
+                let key = (o.def.name.as_str(), o.tapped, o.sick);
+                if let Some(g) = tok_groups.iter_mut().find(|g| (g.0, g.1, g.2) == key) {
+                    g.3.push(id);
+                } else {
+                    tok_groups.push((key.0, key.1, key.2, vec![id]));
+                }
+            } else if o.is(CardType::Land) {
+                if is_groupable_basic_land(id, o) {
+                    let key = (o.def.name.as_str(), o.tapped, o.sick);
+                    if let Some(g) = land_groups.iter_mut().find(|g| (g.0, g.1, g.2) == key) {
+                        g.3.push(id);
+                    } else {
+                        land_groups.push((key.0, key.1, key.2, vec![id]));
+                    }
+                } else {
+                    ungrouped_lands.push(id);
+                }
+            }
+        }
+
+        for (_, _, _, members) in tok_groups {
+            if entries.len() >= MAX_ENT {
+                return entries;
+            }
+            if members.len() > 1 {
+                entries.push(EntEntry::Group(members[0], members));
+            } else {
+                entries.push(EntEntry::Obj(members[0]));
+            }
+        }
+        for id in ungrouped_lands {
+            if entries.len() >= MAX_ENT {
+                return entries;
+            }
+            entries.push(EntEntry::Obj(id));
+        }
+        for (_, _, _, members) in land_groups {
+            if entries.len() >= MAX_ENT {
+                return entries;
+            }
+            if members.len() > 1 {
+                entries.push(EntEntry::Group(members[0], members));
+            } else {
+                entries.push(EntEntry::Obj(members[0]));
+            }
+        }
+    }
+
+    // 6. Top-12 graveyards (own newest-first, then opponent newest-first; public zone, zero leak)
+    for ctrl in [seat, opp] {
+        for &id in game.player(ctrl).graveyard.iter().rev().take(GY_TOP_K) {
+            if entries.len() >= MAX_ENT {
+                return entries;
+            }
+            entries.push(EntEntry::Obj(id));
+        }
+    }
+
+    // 7. Other face-up exile (never includes face-down hidden exiled cards)
+    for &id in game.exile.iter() {
+        if entries.len() >= MAX_ENT {
+            return entries;
+        }
+        if !game.obj(id).exiled_face_down && !playable_exile.contains(&id) {
+            entries.push(EntEntry::Obj(id));
+        }
+    }
+    entries
 }
 
 /// The seat's observation at question `q`, with its candidate answers (`candidates[0]` the quick one),
@@ -916,66 +1513,14 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
         _ => &[],
     };
     let flags = BoardLayerFlags::scan(game);
-    let opp = game.opponent(seat);
-    let mut entries: Vec<EntEntry> = Vec::with_capacity(MAX_ENT);
-    // 1. Distinct stack items (top-first, never merged with battlefield permanents)
-    for si in (0..game.stack.len()).rev() {
-        if entries.len() >= MAX_ENT {
-            break;
-        }
-        entries.push(EntEntry::Stack(si));
-    }
-    // 2. Battlefield (own then opponent)
-    for &id in game.battlefield.iter().filter(|id| game.obj(**id).controller == seat) {
-        if entries.len() >= MAX_ENT {
-            break;
-        }
-        entries.push(EntEntry::Obj(id));
-    }
-    for &id in game.battlefield.iter().filter(|id| game.obj(**id).controller != seat) {
-        if entries.len() >= MAX_ENT {
-            break;
-        }
-        entries.push(EntEntry::Obj(id));
-    }
-    // 3. Own hand
-    for &id in &game.player(seat).hand {
-        if entries.len() >= MAX_ENT {
-            break;
-        }
-        entries.push(EntEntry::Obj(id));
-    }
-    // 4. Playable face-up exile (Impulse draw, Foretell, Plot, Adventure, Escape-like exile)
-    for &id in game.exile.iter() {
-        if entries.len() >= MAX_ENT {
-            break;
-        }
-        let obj = game.obj(id);
-        if !obj.exiled_face_down && game.may_play_now(id, seat) {
-            entries.push(EntEntry::Obj(id));
-        }
-    }
-    // 5. Top-K graveyards (own newest-first, then opponent newest-first; public zone, zero leak)
-    for &id in game.player(seat).graveyard.iter().rev().take(GY_TOP_K) {
-        if entries.len() >= MAX_ENT {
-            break;
-        }
-        entries.push(EntEntry::Obj(id));
-    }
-    for &id in game.player(opp).graveyard.iter().rev().take(GY_TOP_K) {
-        if entries.len() >= MAX_ENT {
-            break;
-        }
-        entries.push(EntEntry::Obj(id));
-    }
-
+    let entries = build_ent_entries(game, seat);
     let n_ent = entries.len();
     let mut o = Obs {
         glob: global_with_flags(game, seat, q, &flags),
         ents: Vec::with_capacity(n_ent * ENT_F),
         ent_ids: Vec::with_capacity(n_ent),
-        ent_rel_idx: vec![NO_ENT; n_ent],
-        ent_rel_type: vec![0; n_ent],
+        ent_rel_idx: vec![NO_ENT; n_ent * REL_K],
+        ent_rel_type: vec![0; n_ent * REL_K],
         acts: Vec::with_capacity(candidates.len() * ACT_F),
         act_ids: Vec::with_capacity(candidates.len()),
         act_ent_idx: vec![NO_ENT; candidates.len()],
@@ -984,21 +1529,36 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
     // Fast ObjId -> entity token index lookup (separate maps for stack spells vs non-stack objects)
     let mut stack_tok: Vec<(ObjId, u8)> = Vec::new();
     let mut obj_tok: Vec<(ObjId, u8)> = Vec::with_capacity(n_ent);
+    let mut top_stack_tok: Option<u8> = None;
     for (idx, entry) in entries.iter().enumerate() {
-        match *entry {
-            EntEntry::Stack(si) => {
-                let s = &game.stack[si];
-                let (feat, cid) = stack_entity(game, seat, s, buckets);
+        match entry {
+            EntEntry::Stack(si, pos) => {
+                let s = &game.stack[*si];
+                let (feat, cid) = stack_entity(game, seat, s, *pos, buckets);
                 o.ents.extend(feat);
                 o.ent_ids.push(cid);
+                if *pos == 0 {
+                    top_stack_tok = Some(idx as u8);
+                }
                 if s.ability.is_none() {
                     stack_tok.push((s.card, idx as u8));
                 }
             }
             EntEntry::Obj(id) => {
-                o.ents.extend(entity_with_flags(game, seat, id, playable, false, &flags));
-                o.ent_ids.push(card_id_for_buckets(&game.obj(id).def.name, buckets));
-                obj_tok.push((id, idx as u8));
+                o.ents.extend(entity_with_flags(game, seat, *id, playable, false, &flags, 1));
+                o.ent_ids.push(card_id_for_buckets(&game.obj(*id).def.name, buckets));
+                obj_tok.push((*id, idx as u8));
+            }
+            EntEntry::Group(rep, members) => {
+                let mut feat = entity_with_flags(game, seat, *rep, playable, false, &flags, members.len());
+                if feat[47] == 0.0 && members.iter().any(|m| playable.contains(m)) {
+                    feat[47] = 1.0;
+                }
+                o.ents.extend(feat);
+                o.ent_ids.push(card_id_for_buckets(&game.obj(*rep).def.name, buckets));
+                for &mid in members {
+                    obj_tok.push((mid, idx as u8));
+                }
             }
         }
     }
@@ -1010,49 +1570,60 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
         }
     };
 
-    // Populate primary sparse relational edge per entity:
-    //   1: stack_item -> targeted entity (spell on stack or permanent on battlefield)
-    //   2: blocker -> attacker
-    //   3: aura/equipment -> attached permanent
-    //   4: stack ability -> source permanent on battlefield (fallback when no object target)
+    let mut push_edge = |idx: usize, ti: u8, etype: u8| {
+        if ti == NO_ENT || ti as usize == idx || etype == 0 {
+            return;
+        }
+        let base = idx * REL_K;
+        for k in 0..REL_K {
+            if o.ent_rel_idx[base + k] == ti {
+                return;
+            }
+            if o.ent_rel_idx[base + k] == NO_ENT {
+                o.ent_rel_idx[base + k] = ti;
+                o.ent_rel_type[base + k] = etype;
+                return;
+            }
+        }
+    };
+
+    // Populate up to `REL_K = 3` sparse relational edges per entity:
+    //   1: stack_item -> targeted entity (multi-target spells/abilities populate up to 3 distinct targets)
+    //   2: blocker -> attacker (multi-blocking creatures populate up to 3 attackers)
+    //   3: aura/equipment/banishing-exile -> attached/exiling permanent
+    //   4: stack ability -> source permanent on battlefield
     for (idx, entry) in entries.iter().enumerate() {
-        match *entry {
-            EntEntry::Stack(si) => {
-                let s = &game.stack[si];
-                let mut linked = false;
+        match entry {
+            EntEntry::Stack(si, _) => {
+                let s = &game.stack[*si];
                 for t in s.targets.iter().flatten() {
                     if let Target::Obj(tid) = *t {
                         if let Some(ti) = find_tok(tid) {
-                            if ti as usize != idx {
-                                o.ent_rel_idx[idx] = ti;
-                                o.ent_rel_type[idx] = 1;
-                                linked = true;
-                                break;
-                            }
+                            push_edge(idx, ti, 1);
                         }
                     }
                 }
-                if !linked {
-                    if let Some(src_i) = obj_tok.iter().find(|(k, _)| *k == s.card).map(|(_, v)| *v) {
-                        if src_i as usize != idx {
-                            o.ent_rel_idx[idx] = src_i;
-                            o.ent_rel_type[idx] = 4;
-                        }
-                    }
+                if let Some(src_i) = obj_tok.iter().find(|(k, _)| *k == s.card).map(|(_, v)| *v) {
+                    push_edge(idx, src_i, 4);
                 }
             }
-            EntEntry::Obj(id) => {
-                let obj = game.obj(id);
+            EntEntry::Obj(id) | EntEntry::Group(id, _) => {
+                let obj = game.obj(*id);
                 if obj.zone == Zone::Battlefield {
-                    if let Some(&atk) = obj.blocking.first() {
+                    for &atk in &obj.blocking {
                         if let Some(ai) = obj_tok.iter().find(|(k, _)| *k == atk).map(|(_, v)| *v) {
-                            o.ent_rel_idx[idx] = ai;
-                            o.ent_rel_type[idx] = 2;
+                            push_edge(idx, ai, 2);
                         }
-                    } else if let Some((att, _)) = obj.attached_to {
+                    }
+                    if let Some((att, _)) = obj.attached_to {
                         if let Some(ai) = obj_tok.iter().find(|(k, _)| *k == att).map(|(_, v)| *v) {
-                            o.ent_rel_idx[idx] = ai;
-                            o.ent_rel_type[idx] = 3;
+                            push_edge(idx, ai, 3);
+                        }
+                    }
+                } else if obj.zone == Zone::Exile {
+                    if let Some((ex_src, _)) = obj.exiled_with {
+                        if let Some(ai) = obj_tok.iter().find(|(k, _)| *k == ex_src).map(|(_, v)| *v) {
+                            push_edge(idx, ai, 3);
                         }
                     }
                 }
@@ -1060,8 +1631,7 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
         }
     }
 
-    // Candidate actions + direct contextual entity pointer (`act_ent_idx`).
-    // Reuse already-encoded entity features from `o.ents` when the action names a non-stack visible entity.
+    // Candidate actions + direct contextual entity pointer (`act_ent_idx`) + Obs-v5 blind-query tail `[65..77]`.
     for (i, a) in candidates.iter().enumerate() {
         if let Some(oid) = named(a) {
             if let Some(ei) = find_tok(oid) {
@@ -1072,15 +1642,43 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
                 if !hidden {
                     if let Some(ei) = obj_tok.iter().find(|(k, _)| *k == oid).map(|(_, v)| *v as usize) {
                         let mut f = action_header(seat, q, a, i == 0);
-                        f[16..].copy_from_slice(&o.ents[ei * ENT_F..(ei + 1) * ENT_F]);
+                        f[16..16 + ENT_F_V4].copy_from_slice(&o.ents[ei * ENT_F..ei * ENT_F + ENT_F_V4]);
+                        f[16 + 47] = playable.contains(&oid) as u8 as f32;
+                        let mut id = o.ent_ids[ei];
+                        encode_action_v5_tail(
+                            game,
+                            seat,
+                            q,
+                            a,
+                            i,
+                            buckets,
+                            top_stack_tok,
+                            &find_tok,
+                            &mut f,
+                            &mut id,
+                            &mut o.act_ent_idx[i],
+                        );
                         o.acts.extend(f);
-                        o.act_ids.push(o.ent_ids[ei]);
+                        o.act_ids.push(id);
                         continue;
                     }
                 }
             }
         }
-        let (f, id) = action_with_flags(game, seat, q, a, i == 0, playable, &flags, buckets);
+        let (f, id) = action_with_flags(
+            game,
+            seat,
+            q,
+            a,
+            i,
+            i == 0,
+            playable,
+            &flags,
+            buckets,
+            top_stack_tok,
+            &find_tok,
+            &mut o.act_ent_idx[i],
+        );
         o.acts.extend(f);
         o.act_ids.push(id);
     }
@@ -1170,31 +1768,59 @@ mod tests {
         f[46] = def.abilities.contains(&AbilityDef::FlashAbility) as u8 as f32;
         f[47] = playable.contains(&id) as u8 as f32;
         f[48] = def.subtypes.iter().any(|s| s == "Aura" || s == "Equipment") as u8 as f32;
+        let flags = BoardLayerFlags::scan(game);
+        encode_mana_cost_tail(def, &mut f);
+        f[61] = 0.25;
+        f[62] = (on_field && o.entered_turn == game.turn) as u8 as f32;
+        f[63] = can_activate_permanent_now(game, seat, id, o, playable, &flags) as u8 as f32;
+        f[64] = extra_evasion_protection_obj(game, id, o);
         f
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn ref_action(
         game: &Game,
         seat: Seat,
         q: &Query,
         a: &Answer,
+        cand_idx: usize,
         quick: bool,
         playable: &[ObjId],
-    ) -> ([f32; ACT_F], u32) {
+        top_stack_tok: Option<u8>,
+        find_tok: &dyn Fn(ObjId) -> Option<u8>,
+    ) -> ([f32; ACT_F], u32, u8) {
         let mut f = action_header(seat, q, a, quick);
         let mut id = 0;
+        let mut ae = NO_ENT;
         if let Some(o) = named(a) {
+            if let Some(ei) = find_tok(o) {
+                ae = ei;
+            }
             if (o.0 as usize) < game.objs.len() {
                 let hidden = game.obj(o).zone == Zone::Hand && game.obj(o).owner != seat;
-                f[16..].copy_from_slice(&ref_entity(game, seat, o, playable, false));
+                let rf = ref_entity(game, seat, o, playable, false);
+                f[16..16 + ENT_F_V4].copy_from_slice(&rf[..ENT_F_V4]);
                 if !hidden {
                     id = card_id(&game.obj(o).def.name);
                 } else {
-                    f[16..].fill(0.0);
+                    f[16..16 + ENT_F_V4].fill(0.0);
                 }
             }
         }
-        (f, id)
+        encode_action_v5_tail(
+            game,
+            seat,
+            q,
+            a,
+            cand_idx,
+            BUCKETS as usize,
+            top_stack_tok,
+            find_tok,
+            &mut f,
+            &mut id,
+            &mut ae,
+        );
+        (f, id, ae)
     }
 
     fn ref_global(game: &Game, seat: Seat, q: &Query) -> Vec<f32> {
@@ -1327,6 +1953,30 @@ mod tests {
             opp_open_frac,
             tempo_life,
         ]);
+        for &mc in &me.mana_pool.colored {
+            g.push(mc as f32 / 4.0);
+        }
+        g.push(me.mana_pool.colorless as f32 / 4.0);
+        let gy_counts = |gy: &[ObjId]| -> [f32; 4] {
+            let (mut cr, mut is_cnt, mut ld, mut ot) = (0u32, 0u32, 0u32, 0u32);
+            for &gid in gy {
+                let types = &game.obj(gid).def.types;
+                if types.contains(&CardType::Creature) {
+                    cr += 1;
+                } else if types.contains(&CardType::Instant) || types.contains(&CardType::Sorcery) {
+                    is_cnt += 1;
+                } else if types.contains(&CardType::Land) {
+                    ld += 1;
+                } else {
+                    ot += 1;
+                }
+            }
+            [cr as f32 / 8.0, is_cnt as f32 / 8.0, ld as f32 / 8.0, ot as f32 / 8.0]
+        };
+        g.extend(gy_counts(&me.graveyard));
+        g.extend(gy_counts(&them.graveyard));
+        g.push((game.stack.len() as f32 / 6.0).clamp(0.0, 1.0));
+        g.push((them.mana_pool.total() as f32 / 6.0).clamp(0.0, 1.0));
         g
     }
 
@@ -1350,64 +2000,60 @@ mod tests {
             Query::Priority { playable } => playable,
             _ => &[],
         };
-        let opp = game.opponent(seat);
-        let mut entries: Vec<EntEntry> = Vec::new();
-        for si in (0..game.stack.len()).rev() {
-            if entries.len() < MAX_ENT {
-                entries.push(EntEntry::Stack(si));
-            }
-        }
-        for &id in game.battlefield.iter().filter(|id| game.obj(**id).controller == seat) {
-            if entries.len() < MAX_ENT {
-                entries.push(EntEntry::Obj(id));
-            }
-        }
-        for &id in game.battlefield.iter().filter(|id| game.obj(**id).controller != seat) {
-            if entries.len() < MAX_ENT {
-                entries.push(EntEntry::Obj(id));
-            }
-        }
-        for &id in &game.player(seat).hand {
-            if entries.len() < MAX_ENT {
-                entries.push(EntEntry::Obj(id));
-            }
-        }
-        for &id in game.exile.iter() {
-            if entries.len() < MAX_ENT && !game.obj(id).exiled_face_down && game.may_play_now(id, seat) {
-                entries.push(EntEntry::Obj(id));
-            }
-        }
-        for &id in game.player(seat).graveyard.iter().rev().take(GY_TOP_K) {
-            if entries.len() < MAX_ENT {
-                entries.push(EntEntry::Obj(id));
-            }
-        }
-        for &id in game.player(opp).graveyard.iter().rev().take(GY_TOP_K) {
-            if entries.len() < MAX_ENT {
-                entries.push(EntEntry::Obj(id));
-            }
-        }
+        let entries = build_ent_entries(game, seat);
         o.ents.clear();
         o.ent_ids.clear();
-        for e in &entries {
-            match *e {
-                EntEntry::Stack(si) => {
-                    let (feat, cid) = stack_entity(game, seat, &game.stack[si], BUCKETS as usize);
+        let mut stack_tok: Vec<(ObjId, u8)> = Vec::new();
+        let mut obj_tok: Vec<(ObjId, u8)> = Vec::new();
+        let mut top_stack_tok: Option<u8> = None;
+        for (idx, e) in entries.iter().enumerate() {
+            match e {
+                EntEntry::Stack(si, pos) => {
+                    let s = &game.stack[*si];
+                    let (feat, cid) = stack_entity(game, seat, s, *pos, BUCKETS as usize);
                     o.ents.extend(feat);
                     o.ent_ids.push(cid);
+                    if *pos == 0 {
+                        top_stack_tok = Some(idx as u8);
+                    }
+                    if s.ability.is_none() {
+                        stack_tok.push((s.card, idx as u8));
+                    }
                 }
                 EntEntry::Obj(id) => {
-                    o.ents.extend(ref_entity(game, seat, id, playable, false));
-                    o.ent_ids.push(card_id(&game.obj(id).def.name));
+                    o.ents.extend(ref_entity(game, seat, *id, playable, false));
+                    o.ent_ids.push(card_id(&game.obj(*id).def.name));
+                    obj_tok.push((*id, idx as u8));
+                }
+                EntEntry::Group(rep, members) => {
+                    let mut feat = ref_entity(game, seat, *rep, playable, false);
+                    feat[61] = (members.len() as f32 / 4.0).clamp(0.0, 4.0);
+                    if feat[47] == 0.0 && members.iter().any(|m| playable.contains(m)) {
+                        feat[47] = 1.0;
+                    }
+                    o.ents.extend(feat);
+                    o.ent_ids.push(card_id(&game.obj(*rep).def.name));
+                    for &mid in members {
+                        obj_tok.push((mid, idx as u8));
+                    }
                 }
             }
         }
+        let find_tok = |oid: ObjId| -> Option<u8> {
+            if (oid.0 as usize) < game.objs.len() && game.obj(oid).zone == Zone::Stack {
+                stack_tok.iter().find(|(k, _)| *k == oid).map(|(_, v)| *v)
+            } else {
+                obj_tok.iter().find(|(k, _)| *k == oid).map(|(_, v)| *v)
+            }
+        };
         o.acts.clear();
         o.act_ids.clear();
+        o.act_ent_idx.clear();
         for (i, a) in cands.iter().enumerate() {
-            let (f, id) = ref_action(game, seat, q, a, i == 0, playable);
+            let (f, id, ae) = ref_action(game, seat, q, a, i, i == 0, playable, top_stack_tok, &find_tok);
             o.acts.extend(f);
             o.act_ids.push(id);
+            o.act_ent_idx.push(ae);
         }
         o
     }
@@ -1551,5 +2197,203 @@ mod tests {
         assert!(o32.ent_ids.iter().all(|&id| (1..=16_483).contains(&id)));
         assert_eq!(o32.act_ids[0], 0);
         assert!((1..=16_483).contains(&o32.act_ids[1]));
+    }
+
+    #[test]
+    fn obsv5_hand_preservation_grouping_k3_edges_and_blind_queries() {
+        use playmat_engine::state::{StackItem, Target};
+
+        let db = playmat_engine::cards();
+        let d0 = Deck::parse("red", "24 Mountain\n36 Shock\n");
+        let d1 = Deck::parse("white", "24 Plains\n36 Grizzly Bears\n");
+        let mut g = new_duel(&db, [&d0, &d1], 11, 0).expect("duel");
+        g.turn = 3;
+        g.step = Some(Step::PrecombatMain);
+        g.active = Some(0);
+        g.priority = Some(0);
+        g.player_mut(0).mana_pool.colored[3] = 2; // 2 floating {R}
+        g.player_mut(1).mana_pool.colored[0] = 3; // 3 opp floating {W}
+
+        // 1. Spawn 90 vanilla 1/1 Soldier tokens (50 untapped, 40 tapped) + 8 basic Mountains + face-down exile card.
+        // Verify hand cards & stack spell are NEVER truncated, tokens/basics group cleanly with group_count/4.0 in
+        // ent[61], face-down exile stays hidden, and K=3 multi-target stack edges populate slots 0..3.
+        let bear_def = db.get("Grizzly Bears").expect("Grizzly Bears CardDef");
+        let mut soldier_def = (*bear_def).clone();
+        soldier_def.name = "Soldier Token".to_string();
+        soldier_def.types = vec![CardType::Creature];
+        soldier_def.subtypes = vec!["Soldier".to_string()];
+        soldier_def.colors = vec![Color::W];
+        soldier_def.power = 1;
+        soldier_def.toughness = 1;
+        soldier_def.abilities.clear();
+        let soldier_arc = std::sync::Arc::new(soldier_def);
+        let mut soldier_ids = Vec::new();
+        for idx in 0..90 {
+            let tid = g.create_obj(std::sync::Arc::clone(&soldier_arc), 1, Zone::Battlefield);
+            let tobj = g.obj_mut(tid);
+            tobj.token = true;
+            tobj.tapped = idx >= 50;
+            tobj.sick = false;
+            tobj.entered_turn = 1;
+            std::sync::Arc::make_mut(&mut g.battlefield).push(tid);
+            soldier_ids.push(tid);
+        }
+
+        let mtn_def = db.get("Mountain").expect("Mountain CardDef");
+        let mut mtn_ids = Vec::new();
+        for _ in 0..8 {
+            let mid = g.create_obj(std::sync::Arc::clone(&mtn_def), 0, Zone::Battlefield);
+            g.obj_mut(mid).entered_turn = 3;
+            std::sync::Arc::make_mut(&mut g.battlefield).push(mid);
+            mtn_ids.push(mid);
+        }
+
+        // Put 3 distinct non-grouped creatures on battlefield to serve as 3 targets of a stack spell
+        let mut target_bears = Vec::new();
+        for i in 0..3 {
+            let bid = g.create_obj(std::sync::Arc::clone(&bear_def), 1, Zone::Battlefield);
+            g.obj_mut(bid).entered_turn = if i == 0 { 3 } else { 1 };
+            std::sync::Arc::make_mut(&mut g.battlefield).push(bid);
+            target_bears.push(bid);
+        }
+
+        // Face-down exiled card owned by opponent: must NOT appear in entities
+        let shock_def = db.get("Shock").expect("Shock CardDef");
+        let fd_exile = g.create_obj(std::sync::Arc::clone(&shock_def), 1, Zone::Exile);
+        g.obj_mut(fd_exile).exiled_face_down = true;
+        std::sync::Arc::make_mut(&mut g.exile).push(fd_exile);
+
+        // Put 1 spell on stack targeting all 3 bears (`K = 3` multi-target edge test) + X=3
+        let stack_card = g.create_obj(std::sync::Arc::clone(&shock_def), 0, Zone::Stack);
+        let mut sp = StackItem::spell(stack_card, 0);
+        sp.x = 3;
+        sp.targets = vec![vec![
+            Target::Obj(target_bears[0]),
+            Target::Obj(target_bears[1]),
+            Target::Obj(target_bears[2]),
+        ]];
+        std::sync::Arc::make_mut(&mut g.stack).push(sp);
+
+        let hand_len = g.player(0).hand.len();
+        assert!(hand_len >= 5);
+        let q_prio = Query::Priority { playable: vec![mtn_ids[0]] };
+        let cands_prio = vec![Answer::Bool(false), Answer::Obj(soldier_ids[10]), Answer::Obj(mtn_ids[5])];
+        let o = observe_for(&g, 0, &q_prio, &cands_prio, BUCKETS_32K);
+
+        assert_eq!(o.glob.len(), GLOB_F);
+        assert_eq!(o.ents.len(), o.n_ents() * ENT_F);
+        assert_eq!(o.acts.len(), o.n_acts() * ACT_F);
+        assert_eq!(o.ent_rel_idx.len(), o.n_ents() * REL_K);
+        assert_eq!(o.ent_rel_type.len(), o.n_ents() * REL_K);
+        assert!(o.n_ents() <= MAX_ENT, "n_ents {} exceeded MAX_ENT {}", o.n_ents(), MAX_ENT);
+
+        // Fast & reference parity on the full 90-token + K=3 + grouped state
+        let o_ref = ref_observe(&g, 0, &q_prio, &cands_prio);
+        let o_4k = observe(&g, 0, &q_prio, &cands_prio);
+        assert_obs_bit_exact(&o_4k, &o_ref, "90-token Go-Wide + K=3 stack edges");
+
+        // Token 0 is the top stack item: stack_pos_from_top=1.0, is_top_of_stack=1.0, targets_opp=1.0, x=3/6=0.5
+        assert_eq!(o.ents[3], 1.0, "token 0 must be stack item");
+        assert_eq!(o.ents[56], 1.0);
+        assert_eq!(o.ents[57], 1.0);
+        assert_eq!(o.ents[58], 0.0);
+        assert_eq!(o.ents[59], 1.0);
+        assert!((o.ents[60] - 0.5).abs() < 1e-6);
+        // K=3 edges on stack token 0 must resolve to the 3 distinct Grizzly Bears entity indices with type 1
+        assert_eq!(&o.ent_rel_type[0..3], &[1, 1, 1]);
+        let b_toks = &o.ent_rel_idx[0..3];
+        assert!(b_toks.iter().all(|&ti| (ti as usize) < o.n_ents()));
+        assert_ne!(b_toks[0], b_toks[1]);
+        assert_ne!(b_toks[1], b_toks[2]);
+        assert_eq!(o.ents[b_toks[0] as usize * ENT_F + 62], 1.0, "first bear entered_this_turn must be 1.0");
+        assert_eq!(o.ents[b_toks[1] as usize * ENT_F + 62], 0.0, "second bear entered earlier turn");
+
+        // All observer hand cards are preserved right after stack
+        let hand_tokens = (0..o.n_ents()).filter(|&i| o.ents[i * ENT_F + 1] == 1.0).count();
+        assert_eq!(hand_tokens, hand_len, "all observer hand cards must survive 90-token Go-Wide board");
+
+        // Face-down exiled card must not leak into entities
+        let exile_tokens = (0..o.n_ents()).filter(|&i| o.ents[i * ENT_F + 5] == 1.0).count();
+        assert_eq!(exile_tokens, 0, "face-down exile card must never appear in Obs entities");
+
+        // Grouped 50 untapped Soldiers -> clamp(50/4, 0, 4) = 4.0; 40 tapped Soldiers -> 4.0; 8 Mountains -> 8/4 = 2.0
+        let soldier_id32 = card_id_for_buckets("Soldier Token", BUCKETS_32K);
+        let mtn_id32 = card_id_for_buckets("Mountain", BUCKETS_32K);
+        let soldier_groups: Vec<usize> = (0..o.n_ents()).filter(|&i| o.ent_ids[i] == soldier_id32).collect();
+        assert_eq!(soldier_groups.len(), 2, "50 untapped + 40 tapped Soldiers must collapse into 2 grouped tokens");
+        assert_eq!(o.ents[soldier_groups[0] * ENT_F + 61], 4.0);
+        assert_eq!(o.ents[soldier_groups[1] * ENT_F + 61], 4.0);
+        let mtn_groups: Vec<usize> =
+            (0..o.n_ents()).filter(|&i| o.ent_ids[i] == mtn_id32 && o.ents[i * ENT_F + 2] == 1.0).collect();
+        assert_eq!(mtn_groups.len(), 1, "8 identical untapped Mountains must collapse into 1 grouped token");
+        assert_eq!(o.ents[mtn_groups[0] * ENT_F + 61], 2.0);
+        // Non-rep member IDs map `act_ent_idx` to their group's representative token!
+        assert!(soldier_groups.contains(&(o.act_ent_idx[1] as usize)));
+        assert_eq!(o.act_ent_idx[2] as usize, mtn_groups[0]);
+
+        // Global tail [97..113]: floating {R}=2 -> glob[97+3]=0.5, stack_len=1 -> glob[111]=1/6, opp_pool=3 -> glob[112]=0.5
+        assert!((o.glob[100] - 0.5).abs() < 1e-6);
+        assert!((o.glob[111] - (1.0 / 6.0)).abs() < 1e-6);
+        assert!((o.glob[112] - 0.5).abs() < 1e-6);
+
+        // 2. Blind query action encodings (`ACT_F` [65..77] + source binding)
+        // (a) Query::Choice with color vs non-color creature type
+        let q_choice = Query::Choice {
+            message: "Choose a color or type".to_string(),
+            choices: vec!["Red".to_string(), "Soldier".to_string()],
+        };
+        let c_choice = vec![Answer::Text("Red".to_string()), Answer::Text("Soldier".to_string())];
+        let o_ch = observe_for(&g, 0, &q_choice, &c_choice, BUCKETS_32K);
+        assert_eq!(o_ch.acts[68], 1.0, "Red must set WUBRGC R one-hot at act[68]");
+        assert_eq!(o_ch.acts[71], 0.0);
+        assert_eq!(o_ch.acts[72], 0.0);
+        assert_eq!(o_ch.acts[ACT_F + 71], 1.0, "non-color Text must set is_choice_text at act[71]");
+        assert_eq!(o_ch.acts[ACT_F + 72], 0.25);
+        assert_eq!(o_ch.act_ent_idx[0], 0, "Choice with open stack item binds act_ent_idx to top stack token 0");
+        assert_eq!(o_ch.act_ids[0], card_id_for_buckets("Shock", BUCKETS_32K));
+
+        // (b) Query::ChooseMode (Shock on top of stack deals damage -> +0.5 tactical hint)
+        let q_mode = Query::ChooseMode { modes: vec![0, 2] };
+        let c_mode = vec![Answer::Mode(0), Answer::Mode(2)];
+        let o_md = observe_for(&g, 0, &q_mode, &c_mode, BUCKETS_32K);
+        assert_eq!(o_md.acts[72], 0.0);
+        assert_eq!(o_md.acts[76], 0.5, "Shock damage effect -> +0.5 tactical hint");
+        assert_eq!(o_md.acts[ACT_F + 72], 0.5);
+        assert_eq!(o_md.act_ids[0], card_id_for_buckets("Shock", BUCKETS_32K));
+        assert_eq!(o_md.act_ent_idx[0], 0);
+
+        // (c) Query::PickTrigger
+        let q_trig = Query::PickTrigger {
+            count: 2,
+            triggers: vec![
+                (target_bears[0], "Draw a card".to_string()),
+                (target_bears[1], "You lose 1 life".to_string()),
+            ],
+        };
+        let c_trig = vec![Answer::Trigger(0), Answer::Trigger(1)];
+        let o_tr = observe_for(&g, 0, &q_trig, &c_trig, BUCKETS_32K);
+        assert_eq!(o_tr.acts[73], 1.0);
+        assert_eq!(o_tr.acts[76], 0.5);
+        assert_eq!(o_tr.act_ent_idx[0], b_toks[0]);
+        assert_eq!(o_tr.acts[ACT_F + 73], 1.0);
+        assert_eq!(o_tr.acts[ACT_F + 76], -0.5);
+        assert_eq!(o_tr.act_ent_idx[1], b_toks[1]);
+
+        // (d) Query::BlockTarget
+        let q_bt = Query::BlockTarget { attackers: vec![target_bears[0], target_bears[2]] };
+        let c_bt = vec![Answer::Obj(target_bears[0]), Answer::Obj(target_bears[2])];
+        let o_bt = observe_for(&g, 0, &q_bt, &c_bt, BUCKETS_32K);
+        assert_eq!(o_bt.acts[74], 1.0);
+        assert_eq!(o_bt.act_ent_idx[0], b_toks[0]);
+        assert_eq!(o_bt.acts[ACT_F + 74], 1.0);
+        assert_eq!(o_bt.act_ent_idx[1], b_toks[2]);
+
+        // (e) Query::YesNo
+        let q_yn = Query::YesNo { message: "Grizzly Bears: Draw a card?".to_string() };
+        let c_yn = vec![Answer::Bool(true), Answer::Bool(false)];
+        let o_yn = observe_for(&g, 0, &q_yn, &c_yn, BUCKETS_32K);
+        assert_eq!(o_yn.acts[75], 1.0);
+        assert_eq!(o_yn.acts[ACT_F + 75], -1.0);
+        assert_eq!(o_yn.acts[76], 0.5);
     }
 }

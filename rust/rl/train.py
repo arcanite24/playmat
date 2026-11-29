@@ -47,9 +47,19 @@ def oracle_batch(b):
     if "hid" not in b or b["hid"].shape[1] == 0:
         return b
     out = dict(b)
-    pad_ri = torch.full_like(b["hid_ids"], NO_ENT)
-    pad_rt = torch.zeros_like(b["hid_ids"])
-    out["ents"] = torch.cat([b["ents"], b["hid"]], dim=1)
+    hid_f = b["hid"]
+    if hid_f.shape[-1] < b["ents"].shape[-1]:
+        hid_f = F.pad(hid_f, (0, b["ents"].shape[-1] - hid_f.shape[-1]))
+    elif hid_f.shape[-1] > b["ents"].shape[-1]:
+        hid_f = hid_f[..., : b["ents"].shape[-1]]
+    if b["ent_rel_idx"].ndim == 3:
+        rk = b["ent_rel_idx"].shape[-1]
+        pad_ri = torch.full(b["hid_ids"].shape + (rk,), NO_ENT, dtype=b["ent_rel_idx"].dtype, device=b["ent_rel_idx"].device)
+        pad_rt = torch.zeros(b["hid_ids"].shape + (rk,), dtype=b["ent_rel_type"].dtype, device=b["ent_rel_type"].device)
+    else:
+        pad_ri = torch.full_like(b["hid_ids"], NO_ENT)
+        pad_rt = torch.zeros_like(b["hid_ids"])
+    out["ents"] = torch.cat([b["ents"], hid_f], dim=1)
     out["ent_ids"] = torch.cat([b["ent_ids"], b["hid_ids"]], dim=1)
     out["ent_mask"] = torch.cat([b["ent_mask"], b["hid_mask"]], dim=1)
     out["ent_rel_idx"] = torch.cat([b["ent_rel_idx"], pad_ri], dim=1)
@@ -581,6 +591,7 @@ def build_parser():
     ap.add_argument("--upgrade-glob-f", type=int, default=0, help="zero-loss expand glob_f on --init warm-start (e.g. 97)")
     ap.add_argument("--upgrade-val-bins", type=int, default=0, help="upgrade scalar value head to HL-Gauss N bins (e.g. 51)")
     ap.add_argument("--upgrade-buckets", type=int, default=0, help="warm-start upgrade TxV2 card table (e.g. 4096 -> 32768) preserving CardAdapter & trunk")
+    ap.add_argument("--upgrade-obsv5", action="store_true", help="zero-loss warm-start upgrade TxV2 from Obs-v4 (49/65/97/1) to Obs-v5 (65/77/113/3)")
     ap.add_argument("--threat-weight", type=float, default=0.0, help="v4 hidden-hand 8-threat BCE auxiliary loss weight")
     ap.add_argument("--opt-pol-weight", type=float, default=0.0, help="KataGo optimistic surprise-weighted policy loss weight")
     ap.add_argument("--opt", default="adamw", choices=["adamw", "muon"], help="optimizer: adamw or muon (2D hidden matrices)")
@@ -670,6 +681,7 @@ def train_main(argv=None, shared_data=None):
             upgrade_val_bins=eff_vb,
             upgrade_threat=(args.threat_weight > 0),
             upgrade_buckets=args.upgrade_buckets,
+            upgrade_obsv5=args.upgrade_obsv5,
             cardtext_path=args.cardtext,
         )
         if critic is not None:

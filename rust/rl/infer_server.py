@@ -27,12 +27,36 @@ import time
 import numpy as np
 import torch
 
-from model import ACT_F, ENT_F, GLOB_F, NO_ENT, Net, Tx, hl_gauss_to_logit, load_dir
+from model import (
+    ACT_F,
+    ACT_F_V4,
+    ENT_F,
+    ENT_F_V4,
+    GLOB_F,
+    GLOB_F_V4,
+    NO_ENT,
+    REL_K,
+    Net,
+    Tx,
+    hl_gauss_to_logit,
+    load_dir,
+)
 from train import device as pick_device
 
 _COMPILE_B_BUCKETS = (16, 64, 192, 512)
-_COMPILE_E_BUCKETS = (80,)
+_COMPILE_E_BUCKETS_V4 = (80,)
+_COMPILE_E_BUCKETS_V5 = (96,)
+_COMPILE_E_BUCKETS = _COMPILE_E_BUCKETS_V5
 _COMPILE_A_BUCKETS = (32,)
+
+
+def is_model_obsv5(net):
+    orig = getattr(net, "_orig_mod", net)
+    return (
+        getattr(orig, "ent_f", ENT_F_V4) == ENT_F
+        or getattr(orig, "glob_f", GLOB_F_V4) == GLOB_F
+        or getattr(orig, "act_f", ACT_F_V4) == ACT_F
+    )
 
 
 def _bucket_up(val, buckets, align):
@@ -147,9 +171,11 @@ def pack_handshake(net):
         tw = torch.zeros(0)
         tb = torch.zeros(0)
 
-    has_act_q = 1 if (hasattr(net, "forward_with_act_q") and callable(net.forward_with_act_q)) else 0
-    # Bit 0x80 advertises Protocol v2 (req_id + f16 features + u16 IDs + need_h + full-duplex); bit 0x04 = f16 act_q
-    flags = (1 if has_bel else 0) | (2 if has_threat else 0) | (4 if has_act_q else 0) | 0x80
+    orig = getattr(net, "_orig_mod", net)
+    has_act_q = 1 if (hasattr(orig, "forward_with_act_q") and callable(orig.forward_with_act_q)) else 0
+    has_obsv5 = 1 if is_model_obsv5(orig) else 0
+    # Bit 0x80 = Protocol v2; bit 0x04 = f16 act_q; bit 0x08 = Obs-v5 (113/65/77 + K=3 rel edges + MAX_ENT=96)
+    flags = (1 if has_bel else 0) | (2 if has_threat else 0) | (4 if has_act_q else 0) | (8 if has_obsv5 else 0) | 0x80
     hdr = struct.pack("<IIIB", dim, buckets, trunk, flags)
     out = hdr
     if has_bel:
@@ -159,24 +185,39 @@ def pack_handshake(net):
     return out
 
 
-def unpack_v2(B, w_e, w_a, mv):
+def wire_payload_bytes(B, w_e, w_a, is_obsv5=False):
+    gf, ef, af, rk = (GLOB_F, ENT_F, ACT_F, REL_K) if is_obsv5 else (GLOB_F_V4, ENT_F_V4, ACT_F_V4, 1)
+    return (
+        B * gf * 2
+        + B * w_e * 2
+        + B * w_e * ef * 2
+        + B * w_e * (1 + 2 * rk)
+        + B * w_a * 2
+        + B * w_a * af * 2
+        + B * w_a * 2
+    )
+
+
+def unpack_v2(B, w_e, w_a, mv, is_obsv5=False):
+    gf, ef, af, rk = (GLOB_F, ENT_F, ACT_F, REL_K) if is_obsv5 else (GLOB_F_V4, ENT_F_V4, ACT_F_V4, 1)
+    rel_shape = (B, w_e, rk) if rk > 1 else (B, w_e)
     off = 0
-    glob = np.frombuffer(mv, dtype=np.float16, count=B * GLOB_F, offset=off).reshape(B, GLOB_F)
-    off += B * GLOB_F * 2
+    glob = np.frombuffer(mv, dtype=np.float16, count=B * gf, offset=off).reshape(B, gf)
+    off += B * gf * 2
     eids = np.frombuffer(mv, dtype=np.uint16, count=B * w_e, offset=off).reshape(B, w_e)
     off += B * w_e * 2
-    ents = np.frombuffer(mv, dtype=np.float16, count=B * w_e * ENT_F, offset=off).reshape(B, w_e, ENT_F)
-    off += B * w_e * ENT_F * 2
+    ents = np.frombuffer(mv, dtype=np.float16, count=B * w_e * ef, offset=off).reshape(B, w_e, ef)
+    off += B * w_e * ef * 2
     em = np.frombuffer(mv, dtype=np.bool_, count=B * w_e, offset=off).reshape(B, w_e)
     off += B * w_e
-    eridx = np.frombuffer(mv, dtype=np.uint8, count=B * w_e, offset=off).reshape(B, w_e)
-    off += B * w_e
-    ertyp = np.frombuffer(mv, dtype=np.uint8, count=B * w_e, offset=off).reshape(B, w_e)
-    off += B * w_e
+    eridx = np.frombuffer(mv, dtype=np.uint8, count=B * w_e * rk, offset=off).reshape(rel_shape)
+    off += B * w_e * rk
+    ertyp = np.frombuffer(mv, dtype=np.uint8, count=B * w_e * rk, offset=off).reshape(rel_shape)
+    off += B * w_e * rk
     aids = np.frombuffer(mv, dtype=np.uint16, count=B * w_a, offset=off).reshape(B, w_a)
     off += B * w_a * 2
-    acts = np.frombuffer(mv, dtype=np.float16, count=B * w_a * ACT_F, offset=off).reshape(B, w_a, ACT_F)
-    off += B * w_a * ACT_F * 2
+    acts = np.frombuffer(mv, dtype=np.float16, count=B * w_a * af, offset=off).reshape(B, w_a, af)
+    off += B * w_a * af * 2
     am = np.frombuffer(mv, dtype=np.bool_, count=B * w_a, offset=off).reshape(B, w_a)
     off += B * w_a
     aent = np.frombuffer(mv, dtype=np.uint8, count=B * w_a, offset=off).reshape(B, w_a)
@@ -199,11 +240,15 @@ class _Req:
 class _PinnedStaging:
     """Reusable host buffers (pinned on CUDA) so `.to(dev, non_blocking=True)` performs true async DMA."""
 
-    def __init__(self, cap_b, cap_e, cap_a, pin):
+    def __init__(self, cap_b, cap_e, cap_a, pin, is_obsv5=False):
         self.cap_b = cap_b
         self.cap_e = cap_e
         self.cap_a = cap_a
         self.pin = pin
+        self.is_obsv5 = bool(is_obsv5)
+        self.gf, self.ef, self.af, self.rk = (
+            (GLOB_F, ENT_F, ACT_F, REL_K) if self.is_obsv5 else (GLOB_F_V4, ENT_F_V4, ACT_F_V4, 1)
+        )
         self._alloc(cap_b, cap_e, cap_a)
 
     def _mk(self, shape, dtype):
@@ -212,14 +257,15 @@ class _PinnedStaging:
 
     def _alloc(self, b, e, a):
         self.cap_b, self.cap_e, self.cap_a = b, e, a
-        self.glob = self._mk((b, GLOB_F), torch.float16)
+        rel_shape = (b, e, self.rk) if self.rk > 1 else (b, e)
+        self.glob = self._mk((b, self.gf), torch.float16)
         self.eids = self._mk((b, e), torch.int32)
-        self.ents = self._mk((b, e, ENT_F), torch.float16)
+        self.ents = self._mk((b, e, self.ef), torch.float16)
         self.em = self._mk((b, e), torch.bool)
-        self.eridx = self._mk((b, e), torch.uint8)
-        self.ertyp = self._mk((b, e), torch.uint8)
+        self.eridx = self._mk(rel_shape, torch.uint8)
+        self.ertyp = self._mk(rel_shape, torch.uint8)
         self.aids = self._mk((b, a), torch.int32)
-        self.acts = self._mk((b, a, ACT_F), torch.float16)
+        self.acts = self._mk((b, a, self.af), torch.float16)
         self.am = self._mk((b, a), torch.bool)
         self.aent = self._mk((b, a), torch.uint8)
 
@@ -242,22 +288,27 @@ def _supports_return_act_q_kw(net):
         return False
 
 
-def _warmup_compiled(net, dev, amp, amp_dtype):
+def _warmup_compiled(net, dev, amp, amp_dtype, is_obsv5=None):
     """Pre-compiles all 4 static shape buckets at startup so mid-game inference never hits Triton stalls."""
     orig = getattr(net, "_orig_mod", net)
+    if is_obsv5 is None:
+        is_obsv5 = is_model_obsv5(orig)
+    gf, ef, af, rk = (GLOB_F, ENT_F, ACT_F, REL_K) if is_obsv5 else (GLOB_F_V4, ENT_F_V4, ACT_F_V4, 1)
+    e_buckets = _COMPILE_E_BUCKETS_V5 if is_obsv5 else _COMPILE_E_BUCKETS_V4
     has_aq = hasattr(orig, "forward_with_act_q") and callable(orig.forward_with_act_q)
     use_kw = has_aq and _supports_return_act_q_kw(net)
     for wb in _COMPILE_B_BUCKETS:
-        for we in _COMPILE_E_BUCKETS:
+        for we in e_buckets:
             for wa in _COMPILE_A_BUCKETS:
+                rel_sh = (wb, we, rk) if rk > 1 else (wb, we)
                 b = {
-                    "glob": torch.zeros((wb, GLOB_F), device=dev, dtype=torch.float32),
-                    "ents": torch.zeros((wb, we, ENT_F), device=dev, dtype=torch.float32),
+                    "glob": torch.zeros((wb, gf), device=dev, dtype=torch.float32),
+                    "ents": torch.zeros((wb, we, ef), device=dev, dtype=torch.float32),
                     "ent_ids": torch.zeros((wb, we), device=dev, dtype=torch.long),
                     "ent_mask": torch.ones((wb, we), device=dev, dtype=torch.bool),
-                    "ent_rel_idx": torch.full((wb, we), NO_ENT, device=dev, dtype=torch.long),
-                    "ent_rel_type": torch.zeros((wb, we), device=dev, dtype=torch.long),
-                    "acts": torch.zeros((wb, wa, ACT_F), device=dev, dtype=torch.float32),
+                    "ent_rel_idx": torch.full(rel_sh, NO_ENT, device=dev, dtype=torch.long),
+                    "ent_rel_type": torch.zeros(rel_sh, device=dev, dtype=torch.long),
+                    "acts": torch.zeros((wb, wa, af), device=dev, dtype=torch.float32),
                     "act_ids": torch.zeros((wb, wa), device=dev, dtype=torch.long),
                     "act_mask": torch.ones((wb, wa), device=dev, dtype=torch.bool),
                     "act_ent_idx": torch.full((wb, wa), NO_ENT, device=dev, dtype=torch.long),
@@ -284,6 +335,8 @@ class InferEngine:
             else torch.float16
         )
         orig = getattr(net, "_orig_mod", net)
+        self.is_obsv5 = is_model_obsv5(orig)
+        self.e_buckets = _COMPILE_E_BUCKETS_V5 if self.is_obsv5 else _COMPILE_E_BUCKETS_V4
         self.has_act_q = bool(hasattr(orig, "forward_with_act_q") and callable(orig.forward_with_act_q))
         self.use_return_act_q_kw = self.has_act_q and _supports_return_act_q_kw(net)
         self.max_batch = max(1, int(max_batch))
@@ -296,7 +349,7 @@ class InferEngine:
         self.reqs = 0
         self.gpu_batches = 0
         self.items = 0
-        self.staging = _PinnedStaging(max(self.max_batch, 512), 96, 64, pin=(dev.type == "cuda"))
+        self.staging = _PinnedStaging(max(self.max_batch, 512), 96, 64, pin=(dev.type == "cuda"), is_obsv5=self.is_obsv5)
         self.worker = threading.Thread(target=self._loop, daemon=True)
         self.worker.start()
 
@@ -305,8 +358,11 @@ class InferEngine:
         self.q.put(None)
         self.worker.join(timeout=2.0)
 
+    def payload_bytes(self, B, w_e, w_a):
+        return wire_payload_bytes(B, w_e, w_a, is_obsv5=self.is_obsv5)
+
     def enqueue_v2(self, req_id, B, w_e, w_a, need_h, mv, send_q):
-        req = _Req(req_id, B, w_e, w_a, bool(need_h), unpack_v2(B, w_e, w_a, mv), send_q)
+        req = _Req(req_id, B, w_e, w_a, bool(need_h), unpack_v2(B, w_e, w_a, mv, is_obsv5=self.is_obsv5), send_q)
         self.q.put(req)
 
     def _run_superbatch(self, group):
@@ -318,7 +374,7 @@ class InferEngine:
         if self.compiled:
             # Static (B, E, A) buckets with dynamic=False prevent all mid-game symbolic-shape recompilations
             pad_B = _bucket_up(tot_B, _COMPILE_B_BUCKETS, 256)
-            max_e = _bucket_up(raw_e, _COMPILE_E_BUCKETS, 16)
+            max_e = _bucket_up(raw_e, self.e_buckets, 16)
             max_a = _bucket_up(raw_a, _COMPILE_A_BUCKETS, 16)
         else:
             pad_B = tot_B
@@ -514,15 +570,7 @@ def handle_client(conn, is_tcp, engine, handshake):
             req_id, B, w_e, w_a, need_h = struct.unpack("<IIHHB3x", hdr)
             if B == 0:
                 break
-            payload_bytes = (
-                B * GLOB_F * 2
-                + B * w_e * 2
-                + B * w_e * ENT_F * 2
-                + B * w_e * 3
-                + B * w_a * 2
-                + B * w_a * ACT_F * 2
-                + B * w_a * 2
-            )
+            payload_bytes = engine.payload_bytes(B, w_e, w_a)
             raw = recv_exact(conn, payload_bytes)
             engine.enqueue_v2(req_id, B, w_e, w_a, need_h, memoryview(raw), send_q)
     except (EOFError, ConnectionResetError, BrokenPipeError, OSError):
@@ -575,6 +623,7 @@ def _bind_unix(path):
 
 
 def _prepare_model(net, dev, amp, do_compile):
+    is_v5 = is_model_obsv5(net)
     handshake = pack_handshake(net)
     if do_compile:
         amp_on = bool(amp) and dev.type == "cuda"
@@ -584,7 +633,7 @@ def _prepare_model(net, dev, amp, do_compile):
             else torch.float16
         )
         net = torch.compile(net, mode="default", dynamic=False)
-        _warmup_compiled(net, dev, amp_on, amp_dtype)
+        _warmup_compiled(net, dev, amp_on, amp_dtype, is_obsv5=is_v5)
     return net, handshake
 
 

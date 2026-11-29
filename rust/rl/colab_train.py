@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--upgrade-glob-f", type=int, default=0)
     ap.add_argument("--upgrade-val-bins", type=int, default=0)
     ap.add_argument("--upgrade-buckets", type=int, default=0)
+    ap.add_argument("--upgrade-obsv5", action="store_true")
     ap.add_argument("--threat-weight", type=float, default=0.0)
     ap.add_argument("--opt-pol-weight", type=float, default=0.0)
     ap.add_argument("--opt", default="adamw")
@@ -204,6 +205,8 @@ def main():
             cmd += ["--upgrade-val-bins", str(args.upgrade_val_bins)]
         if args.upgrade_buckets > 0:
             cmd += ["--upgrade-buckets", str(args.upgrade_buckets)]
+        if args.upgrade_obsv5:
+            cmd += ["--upgrade-obsv5"]
     else:
         cmd += ["--arch", args.arch]
         tx_arg = args.tx

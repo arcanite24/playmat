@@ -48,6 +48,7 @@ def build_spec(preset, vloss, extra_turns):
         ]
     if preset == "w2_gate_28m_ab":
         return [
+            ("p7_txv2_28m_32k@256", "p7-w2-txv2-28m-32k", base256),
             ("p7_txv2_28m_32k_aq@256", "p7-w2-txv2-28m-32k", base256 + "+act_q_fpu=1"),
             ("p7_txv2_28m_4k@256", "p7-w2-txv2-28m", base256),
             ("p6pre_5m_carddrop@256", "p6pre-5m-carddrop", base256),

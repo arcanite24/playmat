@@ -976,6 +976,9 @@ impl<W: Write> Shard<W> {
             debug_assert_eq!(s.obs.glob.len(), GLOB_F);
             debug_assert_eq!(s.obs.ents.len(), s.obs.n_ents() * ENT_F);
             debug_assert_eq!(s.obs.acts.len(), s.obs.n_acts() * ACT_F);
+            debug_assert_eq!(s.obs.ent_rel_idx.len(), s.obs.n_ents() * crate::obs::REL_K);
+            debug_assert_eq!(s.obs.ent_rel_type.len(), s.obs.n_ents() * crate::obs::REL_K);
+            debug_assert_eq!(s.hidden.len(), s.hidden_ids.len() * ENT_F);
             let meta: [i32; META] = [
                 game as i32,
                 s.seat as i32,

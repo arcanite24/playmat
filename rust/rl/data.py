@@ -21,13 +21,27 @@ import time
 import numpy as np
 try:
     import torch
-    from model import ACT_F, BELIEF_META_F, ENT_F, GLOB_F, GLOB_F_V1, GLOB_F_V2, NO_ENT
+    from model import (
+        ACT_F,
+        ACT_F_V4,
+        BELIEF_META_F,
+        ENT_F,
+        ENT_F_V4,
+        GLOB_F,
+        GLOB_F_V1,
+        GLOB_F_V2,
+        GLOB_F_V4,
+        NO_ENT,
+        REL_K,
+    )
 except ImportError:
     torch = None
-    ENT_F, GLOB_F_V1, GLOB_F_V2, GLOB_F_V3, GLOB_F, ACT_F, NO_ENT, BELIEF_META_F = 49, 65, 81, 89, 97, 65, 255, 8
+    ENT_F_V4, ENT_F, GLOB_F_V1, GLOB_F_V2, GLOB_F_V3, GLOB_F_V4, GLOB_F, ACT_F_V4, ACT_F, NO_ENT, BELIEF_META_F, REL_K = (
+        49, 65, 65, 81, 89, 97, 113, 65, 77, 255, 8, 3
+    )
 
 META = 10
-N_ENT, N_ACT, N_HID, N_POOL = 80, 24, 16, 64
+N_ENT, N_ACT, N_HID, N_POOL = 96, 24, 16, 64
 
 # GLOB_F layout in obs.rs: 17 fitted features (index 13 = (me.java - opp.java)/1000 board permanent score),
 # then [turn/10, me.life/20, them.life/20, me.hand/7, them.hand/7, ...]
@@ -121,13 +135,32 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
     if any_v3:
         col_names += ["act_q.f16", "act_n.u16", "belief_meta.f16"]
     max_g_w = GLOB_F_V1
+    max_e_w = ENT_F_V4
+    max_a_w = ACT_F_V4
+    max_h_w = ENT_F_V4
+    max_rk = 1
     for base in bases:
         mp = base + ".meta.i32"
+        if not os.path.exists(mp):
+            continue
+        meta_scan = _read(mp, np.int32).reshape(-1, META)
+        cnt = len(meta_scan)
+        if cnt == 0:
+            continue
         gp = base + ".glob.f16"
-        if os.path.exists(mp) and os.path.exists(gp):
-            cnt = os.path.getsize(mp) // (META * 4)
-            if cnt > 0:
-                max_g_w = max(max_g_w, os.path.getsize(gp) // (2 * cnt))
+        if os.path.exists(gp):
+            max_g_w = max(max_g_w, os.path.getsize(gp) // (2 * cnt))
+        ce = int(meta_scan[:, 4].sum())
+        ca = int(meta_scan[:, 5].sum())
+        ch = int(meta_scan[:, 6].sum())
+        if ce > 0 and os.path.exists(base + ".ents.f16"):
+            max_e_w = max(max_e_w, os.path.getsize(base + ".ents.f16") // (2 * ce))
+        if ca > 0 and os.path.exists(base + ".acts.f16"):
+            max_a_w = max(max_a_w, os.path.getsize(base + ".acts.f16") // (2 * ca))
+        if ch > 0 and os.path.exists(base + ".hid.f16"):
+            max_h_w = max(max_h_w, os.path.getsize(base + ".hid.f16") // (2 * ch))
+        if ce > 0 and os.path.exists(base + ".ent_rel_idx.u8"):
+            max_rk = max(max_rk, max(1, os.path.getsize(base + ".ent_rel_idx.u8") // ce))
     out_files = {ext: open(f"{tmp}.{ext}", "wb") for ext in col_names}
     all_games, all_res, all_turns = [], [], []
     n_steps = 0
@@ -138,18 +171,29 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
                 continue
             n = len(meta)
             n_steps += n
+            c_ent_b = int(meta[:, 4].sum())
+            c_act_b = int(meta[:, 5].sum())
+            c_hid_b = int(meta[:, 6].sum())
+            var_f16_caps = {
+                "glob.f16": (n, max_g_w),
+                "ents.f16": (c_ent_b, max_e_w),
+                "acts.f16": (c_act_b, max_a_w),
+                "hid.f16": (c_hid_b, max_h_w),
+            }
             for ext, _ in FIXED_COLS:
                 p = f"{base}.{ext}"
-                if ext == "glob.f16" and os.path.exists(p):
-                    g_w = os.path.getsize(p) // (2 * n)
-                    if g_w != max_g_w:
-                        ga = _read(p, np.float16, count=n * g_w).reshape(n, g_w)
-                        if g_w < max_g_w:
-                            ga = np.concatenate([ga, np.zeros((n, max_g_w - g_w), dtype=np.float16)], axis=1)
-                        else:
-                            ga = ga[:, :max_g_w]
-                        ga.tofile(out_files[ext])
-                        continue
+                if ext in var_f16_caps and os.path.exists(p):
+                    rows_b, target_w = var_f16_caps[ext]
+                    if rows_b > 0:
+                        cur_w = os.path.getsize(p) // (2 * rows_b)
+                        if cur_w != target_w:
+                            arr_b = _read(p, np.float16, count=rows_b * cur_w).reshape(rows_b, cur_w)
+                            if cur_w < target_w:
+                                arr_b = np.concatenate([arr_b, np.zeros((rows_b, target_w - cur_w), dtype=np.float16)], axis=1)
+                            else:
+                                arr_b = arr_b[:, :target_w]
+                            arr_b.tofile(out_files[ext])
+                            continue
                 if os.path.exists(p):
                     with open(p, "rb") as src:
                         while True:
@@ -165,19 +209,30 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
                 else:
                     np.full(n, np.nan, dtype=np.float16).tofile(out_files["qval.f16"])
             if any_rel:
-                c_ent = int(meta[:, 4].sum())
-                c_act = int(meta[:, 5].sum())
-                for ext, cnt, fill in [
-                    ("ent_rel_idx.u8", c_ent, NO_ENT),
-                    ("ent_rel_type.u8", c_ent, 0),
-                    ("act_ent_idx.u8", c_act, NO_ENT),
-                ]:
+                c_ent = c_ent_b
+                c_act = c_act_b
+                for ext, fill in [("ent_rel_idx.u8", NO_ENT), ("ent_rel_type.u8", 0)]:
                     rp = f"{base}.{ext}"
-                    if os.path.exists(rp):
-                        with open(rp, "rb") as src:
-                            out_files[ext].write(src.read())
-                    else:
-                        np.full(cnt, fill, dtype=np.uint8).tofile(out_files[ext])
+                    if os.path.exists(rp) and c_ent > 0:
+                        rk_cur = max(1, os.path.getsize(rp) // c_ent)
+                        if rk_cur == max_rk:
+                            with open(rp, "rb") as src:
+                                out_files[ext].write(src.read())
+                        else:
+                            ra = _read(rp, np.uint8, count=c_ent * rk_cur).reshape(c_ent, rk_cur)
+                            if rk_cur < max_rk:
+                                ra = np.concatenate([ra, np.full((c_ent, max_rk - rk_cur), fill, dtype=np.uint8)], axis=1)
+                            else:
+                                ra = ra[:, :max_rk]
+                            ra.tofile(out_files[ext])
+                    elif c_ent > 0:
+                        np.full((c_ent, max_rk), fill, dtype=np.uint8).tofile(out_files[ext])
+                aep = f"{base}.act_ent_idx.u8"
+                if os.path.exists(aep):
+                    with open(aep, "rb") as src:
+                        out_files["act_ent_idx.u8"].write(src.read())
+                elif c_act > 0:
+                    np.full(c_act, NO_ENT, dtype=np.uint8).tofile(out_files["act_ent_idx.u8"])
             if any_v3:
                 c_act = int(meta[:, 5].sum())
                 for ext, cnt, dt, fill in [
@@ -281,29 +336,61 @@ def _read_one_shard(args):
         parts_v = [flat[off_f[a] : off_f[b]] for a, b in edges if off_f[b] > off_f[a]]
         return np.concatenate(parts_v, axis=0) if parts_v else flat[:0]
 
-    # Auto-detect v1 (GLOB_F_V1=65) vs v2+ glob.f16 width, padding legacy shards cleanly with zeros
+    def _pad2d(arr, target_w, fill=0):
+        if arr.shape[1] == target_w:
+            return arr
+        if arr.shape[1] > target_w:
+            return arr[:, :target_w]
+        pad = np.full((len(arr), target_w - arr.shape[1]), fill, dtype=arr.dtype)
+        return np.concatenate([arr, pad], axis=1)
+
+    # Auto-detect Obs-v1..v5 feature widths (`glob`, `ents`, `acts`, `hid`, `rel_k`), zero-padding older shards cleanly
     gp = base + ".glob.f16"
     g_w = (os.path.getsize(gp) // (2 * total_n)) if (os.path.exists(gp) and total_n > 0) else GLOB_F
-    glob_arr = _slice_fix(_read(gp, np.float16, count=total_n * g_w).reshape(-1, g_w))
-    if g_w < GLOB_F:
-        pad = np.zeros((len(glob_arr), GLOB_F - g_w), dtype=np.float16)
-        glob_arr = np.concatenate([glob_arr, pad], axis=1)
-    elif g_w > GLOB_F:
-        glob_arr = glob_arr[:, :GLOB_F]
+    glob_arr = _pad2d(_slice_fix(_read(gp, np.float16, count=total_n * g_w).reshape(-1, g_w)), GLOB_F, 0)
+
+    ep = base + ".ents.f16"
+    e_w = (os.path.getsize(ep) // (2 * c_ent_full)) if (os.path.exists(ep) and c_ent_full > 0) else ENT_F
+    ents_raw = _read(ep, np.float16, count=c_ent_full * e_w).reshape(-1, e_w) if c_ent_full > 0 else np.zeros((0, ENT_F), dtype=np.float16)
+    ents_arr = _pad2d(_slice_var(ents_raw, meta_full[:, 4]), ENT_F, 0)
+
+    ap_f = base + ".acts.f16"
+    a_w = (os.path.getsize(ap_f) // (2 * c_act_full)) if (os.path.exists(ap_f) and c_act_full > 0) else ACT_F
+    acts_raw = _read(ap_f, np.float16, count=c_act_full * a_w).reshape(-1, a_w) if c_act_full > 0 else np.zeros((0, ACT_F), dtype=np.float16)
+    acts_arr = _pad2d(_slice_var(acts_raw, meta_full[:, 5]), ACT_F, 0)
+
+    rip = base + ".ent_rel_idx.u8"
+    if os.path.exists(rip) and c_ent_full > 0:
+        rk_i = max(1, os.path.getsize(rip) // c_ent_full)
+        eridx_arr = _pad2d(
+            _slice_var(_read(rip, np.uint8, count=c_ent_full * rk_i).reshape(-1, rk_i), meta_full[:, 4]),
+            REL_K,
+            NO_ENT,
+        )
+    else:
+        eridx_arr = np.full((c_ent, REL_K), NO_ENT, dtype=np.uint8)
+
+    rtp = base + ".ent_rel_type.u8"
+    if os.path.exists(rtp) and c_ent_full > 0:
+        rk_t = max(1, os.path.getsize(rtp) // c_ent_full)
+        ertyp_arr = _pad2d(
+            _slice_var(_read(rtp, np.uint8, count=c_ent_full * rk_t).reshape(-1, rk_t), meta_full[:, 4]),
+            REL_K,
+            0,
+        )
+    else:
+        ertyp_arr = np.zeros((c_ent, REL_K), dtype=np.uint8)
+
     d = {
         "r": r,
         "meta": meta,
         "logp": _slice_fix(_read(base + ".logp.f32", np.float32, count=total_n)),
         "glob": glob_arr,
-        "ents": _slice_var(_read(base + ".ents.f16", np.float16, count=c_ent_full * ENT_F).reshape(-1, ENT_F), meta_full[:, 4]),
+        "ents": ents_arr,
         "ent_ids": _slice_var(_read(base + ".ent_ids.u16", np.uint16, count=c_ent_full), meta_full[:, 4]),
-        "ent_rel_idx": _slice_var(_read(base + ".ent_rel_idx.u8", np.uint8, count=c_ent_full), meta_full[:, 4])
-        if os.path.exists(base + ".ent_rel_idx.u8")
-        else np.full(c_ent, NO_ENT, dtype=np.uint8),
-        "ent_rel_type": _slice_var(_read(base + ".ent_rel_type.u8", np.uint8, count=c_ent_full), meta_full[:, 4])
-        if os.path.exists(base + ".ent_rel_type.u8")
-        else np.zeros(c_ent, dtype=np.uint8),
-        "acts": _slice_var(_read(base + ".acts.f16", np.float16, count=c_act_full * ACT_F).reshape(-1, ACT_F), meta_full[:, 5]),
+        "ent_rel_idx": eridx_arr,
+        "ent_rel_type": ertyp_arr,
+        "acts": acts_arr,
         "act_ids": _slice_var(_read(base + ".act_ids.u16", np.uint16, count=c_act_full), meta_full[:, 5]),
         "act_ent_idx": _slice_var(_read(base + ".act_ent_idx.u8", np.uint8, count=c_act_full), meta_full[:, 5])
         if os.path.exists(base + ".act_ent_idx.u8")
@@ -321,11 +408,14 @@ def _read_one_shard(args):
     bmp = base + ".belief_meta.f16"
     d["belief_meta"] = (
         _slice_fix(_read(bmp, np.float16, count=total_n * BELIEF_META_F).reshape(-1, BELIEF_META_F))
-        if (os.path.exists(bmp) and g_w >= GLOB_F)
+        if (os.path.exists(bmp) and g_w >= GLOB_F_V4)
         else np.full((n, BELIEF_META_F), np.nan, dtype=np.float16)
     )
     if load_critic:
-        d["hid"] = _slice_var(_read(base + ".hid.f16", np.float16, count=c_hid_full * ENT_F).reshape(-1, ENT_F), meta_full[:, 6])
+        hp = base + ".hid.f16"
+        h_w = (os.path.getsize(hp) // (2 * c_hid_full)) if (os.path.exists(hp) and c_hid_full > 0) else ENT_F
+        hid_raw = _read(hp, np.float16, count=c_hid_full * h_w).reshape(-1, h_w) if c_hid_full > 0 else np.zeros((0, ENT_F), dtype=np.float16)
+        d["hid"] = _pad2d(_slice_var(hid_raw, meta_full[:, 6]), ENT_F, 0)
         d["hid_ids"] = _slice_var(_read(base + ".hid_ids.u16", np.uint16, count=c_hid_full), meta_full[:, 6])
     games, results, turns = _read_games_meta(base)
     if kept_games is not None and len(games) > 0:
@@ -666,13 +756,14 @@ class Data:
         ph, _ = self._gather(self.pool_hand, self.pool_off, self.n_pool, idx, N_POOL)
         tgt = np.where(am, tgt.astype(np.float32), 0)
         tgt = tgt / np.maximum(tgt.sum(1, keepdims=True), 1e-6)
+        em_rel = em[..., None] if eridx.ndim == 3 else em
         res_b = {
             "glob": t(self.glob[idx]),
             "ents": t(ents * em[..., None]),
             "ent_ids": t(eids * em, torch.long),
             "ent_mask": t(em, torch.bool),
-            "ent_rel_idx": t(np.where(em, eridx, NO_ENT), torch.long),
-            "ent_rel_type": t(np.where(em, ertyp, 0), torch.long),
+            "ent_rel_idx": t(np.where(em_rel, eridx, NO_ENT), torch.long),
+            "ent_rel_type": t(np.where(em_rel, ertyp, 0), torch.long),
             "acts": t(acts * am[..., None]),
             "act_ids": t(aids * am, torch.long),
             "act_mask": t(am, torch.bool),
@@ -721,13 +812,14 @@ class Data:
         acts, am = self._gather(self.acts, self.act_off, self.n_act, idx, w_a)
         aids, _ = self._gather(self.act_ids, self.act_off, self.n_act, idx, w_a)
         aent, _ = self._gather(self.act_ent_idx, self.act_off, self.n_act, idx, w_a)
+        em_rel = em[..., None] if eridx.ndim == 3 else em
         res_b = {
             "glob": t(self.glob[idx]),
             "ents": t(ents * em[..., None]),
             "ent_ids": t(eids * em, torch.long),
             "ent_mask": t(em, torch.bool),
-            "ent_rel_idx": t(np.where(em, eridx, NO_ENT), torch.long),
-            "ent_rel_type": t(np.where(em, ertyp, 0), torch.long),
+            "ent_rel_idx": t(np.where(em_rel, eridx, NO_ENT), torch.long),
+            "ent_rel_type": t(np.where(em_rel, ertyp, 0), torch.long),
             "acts": t(acts * am[..., None]),
             "act_ids": t(aids * am, torch.long),
             "act_mask": t(am, torch.bool),
@@ -849,6 +941,7 @@ def _batch_from_store(st, s, load_critic, idx, device, trim=None):
         raw = {k: v.to(device, non_blocking=v.is_pinned()) for k, v in raw.items()}
     f, r = torch.float32, raw
     em, am, pm = r["em"], r["am"], r["pm"]
+    em_rel = em.unsqueeze(-1) if r["eridx"].ndim == 3 else em
     u16_long = lambda x: (x.to(torch.int32) & 0xFFFF).long()
     tgt = torch.where(am, r["tgt"].to(f), 0)
     tgt = tgt / tgt.sum(1, keepdim=True).clamp(min=1e-6)
@@ -857,8 +950,8 @@ def _batch_from_store(st, s, load_critic, idx, device, trim=None):
         "ents": r["ents"].to(f) * em[..., None],
         "ent_ids": u16_long(r["eids"]) * em,
         "ent_mask": em,
-        "ent_rel_idx": torch.where(em, r["eridx"].long(), NO_ENT),
-        "ent_rel_type": torch.where(em, r["ertyp"].long(), 0),
+        "ent_rel_idx": torch.where(em_rel, r["eridx"].long(), NO_ENT),
+        "ent_rel_type": torch.where(em_rel, r["ertyp"].long(), 0),
         "acts": r["acts"].to(f) * am[..., None],
         "act_ids": u16_long(r["aids"]) * am,
         "act_mask": am,
