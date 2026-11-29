@@ -706,6 +706,39 @@ class Data:
             res_b["oracle_act_q"] = t(np.where(am, oaq.astype(np.float32), np.nan))
         return res_b
 
+    def batch_np_oracle(self, idx, device):
+        """Lightweight tightly-trimmed batch gather for frozen Oracle target precomputation."""
+        t = lambda a, dt=torch.float32: torch.from_numpy(np.ascontiguousarray(a)).to(device=device, dtype=dt)
+        w_e = max(1, min(N_ENT, int(self.n_ent[idx].max())))
+        w_a = max(1, min(N_ACT, int(self.n_act[idx].max())))
+        w_h = min(N_HID, int(self.n_hid[idx].max())) if self.load_critic and len(self.hid) > 0 else 0
+        ents, em = self._gather(self.ents, self.ent_off, self.n_ent, idx, w_e)
+        eids, _ = self._gather(self.ent_ids, self.ent_off, self.n_ent, idx, w_e)
+        eridx, _ = self._gather(self.ent_rel_idx, self.ent_off, self.n_ent, idx, w_e)
+        ertyp, _ = self._gather(self.ent_rel_type, self.ent_off, self.n_ent, idx, w_e)
+        acts, am = self._gather(self.acts, self.act_off, self.n_act, idx, w_a)
+        aids, _ = self._gather(self.act_ids, self.act_off, self.n_act, idx, w_a)
+        aent, _ = self._gather(self.act_ent_idx, self.act_off, self.n_act, idx, w_a)
+        res_b = {
+            "glob": t(self.glob[idx]),
+            "ents": t(ents * em[..., None]),
+            "ent_ids": t(eids * em, torch.long),
+            "ent_mask": t(em, torch.bool),
+            "ent_rel_idx": t(np.where(em, eridx, NO_ENT), torch.long),
+            "ent_rel_type": t(np.where(em, ertyp, 0), torch.long),
+            "acts": t(acts * am[..., None]),
+            "act_ids": t(aids * am, torch.long),
+            "act_mask": t(am, torch.bool),
+            "act_ent_idx": t(np.where(am, aent, NO_ENT), torch.long),
+        }
+        if w_h > 0:
+            hid, hm = self._gather(self.hid, self.hid_off, self.n_hid, idx, w_h)
+            hids, _ = self._gather(self.hid_ids, self.hid_off, self.n_hid, idx, w_h)
+            res_b["hid"] = t(hid * hm[..., None])
+            res_b["hid_ids"] = t(hids * hm, torch.long)
+            res_b["hid_mask"] = t(hm, torch.bool)
+        return res_b
+
 
 class _View:
     """A GPU-staged subset of `Data`, exposing the same `.batch(idx, dev)` interface."""

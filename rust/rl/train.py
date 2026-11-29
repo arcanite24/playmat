@@ -136,19 +136,28 @@ def refit_value(net, critic, data, train_idx, test_idx, dev, bs, report, q_mix=0
 
 def precompute_oracle_targets(oracle_net, data, dev, bs=2048):
     """Computes frozen Oracle value targets (both scalar mean AND full HL-Gauss K-bin distribution when K > 1)
-    plus omniscient per-action Q predictions (`oracle_act_q`) once across `data`."""
+    plus omniscient per-action Q predictions (`oracle_act_q`) once across `data` (length-sorted + trimmed + frozen)."""
     t0 = time.time()
     oracle_net.eval()
+    emb_or = getattr(oracle_net, "emb", None)
+    if emb_or is not None and hasattr(emb_or, "freeze_for_inference") and callable(emb_or.freeze_for_inference):
+        emb_or.freeze_for_inference()
     n = len(data)
-    out_v = np.empty(n, dtype=np.float16)
+    out_v = np.full(n, np.nan, dtype=np.float16)
     out_probs = None
     has_or_aq = hasattr(oracle_net, "forward_with_act_q")
     out_aq = np.full(len(data.act_q), np.nan, dtype=np.float16) if has_or_aq else None
     amp_or = dev.type == "cuda"
-    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp_or):
-        for i in range(0, n, bs):
-            j = np.arange(i, min(i + bs, n))
-            b = data.batch_np(j, dev) if data.store is None else data.batch(j, dev, trim=False)
+    # Skip held-out split (`game % 10 == 0` is never used for training distillation) & length-sort for tight trimming
+    active = np.nonzero((data.game % 10) != 0)[0]
+    sort_key = (data.n_ent[active].astype(np.int32) + data.n_hid[active].astype(np.int32)) * 256 + data.n_act[active].astype(np.int32)
+    order = active[np.argsort(sort_key, kind="mergesort")]
+    n_act_tot = len(order)
+    next_log = 1_000_000
+    with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp_or):
+        for i in range(0, n_act_tot, bs):
+            j = order[i : min(i + bs, n_act_tot)]
+            b = data.batch_np_oracle(j, dev) if data.store is None else data.batch(j, dev, trim=True)
             ob = oracle_batch(b)
             if has_or_aq:
                 _, v_raw, _, aq_prob = oracle_net.forward_with_act_q(ob)
@@ -157,29 +166,27 @@ def precompute_oracle_targets(oracle_net, data, dev, bs=2048):
                 aq_prob = None
             if v_raw.ndim == 2:
                 if out_probs is None:
-                    out_probs = np.empty((n, v_raw.shape[-1]), dtype=np.float16)
+                    out_probs = np.full((n, v_raw.shape[-1]), np.nan, dtype=np.float16)
                 p_or = F.softmax(v_raw.float(), dim=-1)
-                out_probs[i : i + len(j)] = p_or.cpu().numpy().astype(np.float16)
+                out_probs[j] = p_or.cpu().numpy().astype(np.float16)
             v_or = hl_gauss_mean(v_raw).clamp(0.01, 0.99)
-            out_v[i : i + len(j)] = v_or.float().cpu().numpy().astype(np.float16)
+            out_v[j] = v_or.float().cpu().numpy().astype(np.float16)
             if aq_prob is not None:
                 aq_np = aq_prob.float().cpu().numpy().astype(np.float16)
                 w_a = aq_np.shape[1]
-                c_j = data.n_act[j]
-                c_clamped = np.minimum(c_j, w_a)
-                valid_m = np.arange(w_a)[None, :] < c_clamped[:, None]
-                a0 = int(data.act_off[j[0]])
-                a1 = int(data.act_off[j[-1] + 1])
-                if (a1 - a0) == int(valid_m.sum()):
-                    out_aq[a0:a1] = aq_np[valid_m]
-                else:
-                    for row_k, step_i in enumerate(j):
-                        kc = int(c_clamped[row_k])
-                        s_off = int(data.act_off[step_i])
-                        out_aq[s_off : s_off + kc] = aq_np[row_k, :kc]
+                c_j = np.minimum(data.n_act[j], w_a)
+                ar = np.arange(w_a, dtype=np.int64)[None, :]
+                valid_m = ar < c_j[:, None]
+                pos = data.act_off[j, None] + ar
+                out_aq[pos[valid_m]] = aq_np[valid_m]
+            done = i + len(j)
+            if done >= next_log:
+                dt = max(time.time() - t0, 1e-3)
+                print(f"TRAIN oracle cache: {done}/{n_act_tot} ({100.0 * done / n_act_tot:.0f}%, {dt:.0f}s, {done / dt:.0f} dec/s)", flush=True)
+                next_log += 1_000_000
     kind_s = f"{out_probs.shape[1]}-bin HL-Gauss" if out_probs is not None else "scalar"
     aq_s = "+act_q" if out_aq is not None else ""
-    print(f"TRAIN cached {n} frozen oracle targets ({kind_s}{aq_s}) in {time.time() - t0:.1f} s", flush=True)
+    print(f"TRAIN cached {n_act_tot} frozen oracle targets ({kind_s}{aq_s}) in {time.time() - t0:.1f} s", flush=True)
     return out_v, out_probs, out_aq
 
 
