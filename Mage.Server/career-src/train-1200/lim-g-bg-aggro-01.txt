@@ -1,0 +1,40 @@
+# name: Train1200 lim-g-bg-aggro-01
+# archetype: limited_aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aloe Alchemist
+1 Big Bertha
+1 Bilious Skulldweller
+2 Brooding Saurian
+1 Broodspinner
+1 Darkheart Sliver
+1 Dina, Essence Brewer
+1 Eat to Extinction
+1 Engine Rat
+1 Fathom Fleet Captain
+1 Feast of Dreams
+1 Garenbrig Squire
+1 Hydra Broodmaster
+1 Kona, Rescue Beastie
+2 Might of Murasa
+1 Moopsy
+1 Mutagen Man, Living Ooze
+1 Primal Might
+1 Requiting Hex
+1 Savage Surge
+2 Scion Summoner
+1 Seedship Broodtender
+1 Sorcerer of the Fang
+2 Spirespine
+2 Stalactite Stalker
+1 Steel Leaf Champion
+2 Stonefare Crocodile
+1 The Gitrog, Ravenous Ride
+1 Trystan, Callous Cultivator
+1 Vraska, Golgari Queen
+1 Weaver of Harmony
+2 Bayou
+1 Deathcap Glade
+14 Forest
+2 Strangled Cemetery
+4 Swamp

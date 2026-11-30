@@ -1,0 +1,18 @@
+# name: Train1200 p8-ramp-r-02
+# archetype: bigmana_ramp
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Akki Ronin
+1 Cave-In
+2 Electro, Assaulting Battery
+2 Fable of the Mirror-Breaker
+4 Feed the Flames
+4 Hill Gigas
+1 Murmuring Volume
+2 Olivia's Attendants
+2 Peerless Samurai
+3 Purple Dragon Punks
+4 Reckless Racer
+4 Swarming Goblins
+3 Vault Robber
+26 Mountain

@@ -1,0 +1,19 @@
+# name: Train1200 p8-reanim-b-07
+# archetype: reanimator
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Archon of Cruelty
+2 Bag of Holding
+2 Crow of Dark Tidings
+1 Deadly Embrace
+2 Diresight
+2 Liliana, Death's Majesty
+3 Live or Die
+2 Matzalantli, the Great Door
+3 Resistance Is Futile
+4 Rogue Artificial Intelligence
+1 Scarblade Scout
+4 The Soul Stone
+3 Twilight Diviner
+2 Valgavoth's Faithful
+25 Swamp

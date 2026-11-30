@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-br-mid-03
+# archetype: brawl_mid
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherjacket
+1 Artistic Process
+1 Ashcloud Phoenix
+1 Blazing Firesinger
+1 By Force
+1 Chaos Spewer
+1 Charging Monstrosaur
+1 Clay Revenant
+1 Daring Demolition
+1 Dragonmaster Outcast
+1 Firecannon Blast
+1 Flame Channeler
+1 Get the Point
+1 Graf Reaver
+1 Gruesome Realization
+1 Heirloom Auntie
+1 Horta
+1 Inferno of the Star Mounts
+1 Iron-Fist Pulverizer
+1 Judith, the Scourge Diva
+1 Keldon Warcaller
+1 Lightless Evangel
+1 Mai, Scornful Striker
+1 Marauding Maulhorn
+1 Merry Bards
+1 Morbid Curiosity
+1 Noxious Dragon
+1 Porcuparrot
+1 Ragged Playmate
+1 Ramroller
+1 Riveteers Requisitioner
+1 Roast
+1 Spellrune Painter
+1 The Last Agni Kai
+1 Tome Shredder
+1 Badlands
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Haunted Ridge
+13 Mountain
+1 Qo'noS
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+3 Swamp

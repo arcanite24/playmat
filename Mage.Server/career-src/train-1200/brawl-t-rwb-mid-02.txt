@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-rwb-mid-02
+# archetype: brawl_mid
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ainok Bond-Kin
+1 Amateur Auteur
+1 Baneblade Scoundrel
+1 Bebop, Warthog Warrior
+1 Benalish Missionary
+1 Bishop of Wings
+1 Black Panther, Claws of Bast
+1 Brightfield Mustang
+1 Complete Disregard
+1 Death in the Family
+1 Defiling Daemogoth
+1 Dire Fleet Daredevil
+1 Extraction Specialist
+1 Forge Boss
+1 Guiding Voice
+1 Hei Bai, Spirit of Balance
+1 Herald of Hadar
+1 Inevitable Defeat
+1 Kirk, Commanding Officer
+1 Minotaur Abomination
+1 Oltec Matterweaver
+1 Pirate Peddlers
+1 Precision Bolt
+1 Pugnacious Pugilist
+1 Pyretic Prankster
+1 Rankle and Torbran
+1 Read the Bones
+1 Regathan Firecat
+1 Salt Road Patrol
+1 Searing Light
+1 Squall, SeeD Mercenary
+1 The Duras Sisters
+1 Topan Freeblade
+1 Vampires' Vengeance
+1 Young Pyromancer
+1 Badlands
+1 Battlefield Forge
+1 Caves of Koilos
+1 Clifftop Retreat
+1 Concealed Courtyard
+1 Great Arashin City
+1 Inspiring Vantage
+1 Isolated Chapel
+1 Meticulous Commons
+6 Mountain
+1 Neglected Manor
+1 Nomad Outpost
+2 Plains
+1 Savai Triome
+1 Shattered Sanctum
+4 Swamp

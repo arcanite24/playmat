@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-wb-ctrl-12
+# archetype: limited_ctrl
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anguished Unmaking
+1 Bitter Downfall
+1 Brackish Trudge
+2 Cursed Courtier
+2 Daggerclaw Imp
+2 Dark Salvation
+1 Deal Gone Bad
+1 Delraich
+1 Desiccated Naga
+2 Doomskar Oracle
+1 Dragonback Lancer
+2 Eerie Gravestone
+1 Evolved Sleeper
+1 Grafted Butcher
+2 Hakoda, Selfless Commander
+1 Herald of the Host
+1 Ingenious Leonin
+2 Kaya, Orzhov Usurper
+1 Knight of Malice
+1 Patron of the Valiant
+1 Pharika's Cure
+2 Riot Control
+1 Selfless Spirit
+2 Sengir Vampire
+1 Serene Steward
+1 Sunhome Stalwart
+1 Caves of Koilos
+2 Isolated Chapel
+2 Neglected Manor
+9 Plains
+11 Swamp

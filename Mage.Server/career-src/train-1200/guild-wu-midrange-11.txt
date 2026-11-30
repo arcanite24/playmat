@@ -1,0 +1,23 @@
+# name: Train1200 guild-wu-midrange-11
+# archetype: midrange
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Abhorrent Oculus
+2 Basri's Lieutenant
+1 Dragon Hunter
+1 Galestrike
+3 Glen Elendra Guardian
+2 Heliod, Sun-Crowned
+4 Jace, Mirror Mage
+3 Jace, Unraveler of Secrets
+1 Lion Heart
+2 Loan Shark
+4 Loyal Pegasus
+4 Skaab Goliath
+3 Swooping Lookout
+3 Take the Fall
+4 Fortified Beachhead
+12 Island
+2 Plains
+2 Prairie Stream
+4 Seachrome Coast

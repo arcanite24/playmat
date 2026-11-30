@@ -1,0 +1,26 @@
+# name: Train1200 p8-control-urw-06
+# archetype: hard_control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ancestral Statue
+3 Assimilate Essence
+2 Azorius Charm
+3 Blade Historian
+1 Brutal Cathar
+1 Deny Existence
+3 Exclude
+3 Fuel the Flames
+3 Gluttonous Cyclops
+2 Hovel Hurler
+1 Into the Fire
+2 Mouser Mark III
+4 Mugging
+2 Precognitive Perception
+4 Surgical Skullbomb
+2 Island
+6 Mountain
+4 Mystic Monastery
+2 Peculiar Lighthouse
+3 Plains
+4 Raugrin Triome
+4 Sulfur Falls

@@ -1,0 +1,36 @@
+# name: Train1200 p8-lim-ramp-wu-01
+# archetype: limited_ramp
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agent of Atlas
+1 Appa, Aang's Companion
+2 Assembly Specialist
+1 Auspicious Arrival
+1 Azorius Cluestone
+1 Azorius Locket
+1 Chastise
+2 Crested Sunmare
+1 Divine Smite
+1 Enforcer Griffin
+2 Flicker of Fate
+1 Geistwave
+1 Glitch Ghost Surveyor
+2 Ichorplate Golem
+2 Kytheon's Irregulars
+1 One with the Machine
+2 Potioner's Trove
+2 Prized Griffin
+1 Shoreline Looter
+2 Sphinx of the Final Word
+1 Steadfast Cathar
+1 Sun-Dappled Celebrant
+1 Thieving Otter
+1 Ty Lee, Chi Blocker
+1 Uncomfortable Chill
+1 Water Servant
+2 Abandoned Campground
+1 Adarkar Wastes
+2 Fortified Beachhead
+5 Island
+13 Plains
+2 Unexplored Territory

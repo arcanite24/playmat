@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-rg-09
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Belligerent of the Ball
+1 Bitterthorn, Nissa's Animus
+4 Brambleback Brute
+3 Buried Treasure
+1 Carnivorous Moss-Beast
+4 Cavern Thoctar
+1 Chandra's Flame Wave
+4 Clash of Titans
+2 Cryptolith Rite
+4 Gyre Sage
+3 Hoarding Dragon
+2 Roamer's Routine
+2 Snake of the Golden Grove
+2 Thunderhead Gunner
+2 Cinder Glade
+4 Copperline Gorge
+5 Forest
+11 Mountain
+4 Rootbound Crag

@@ -1,0 +1,27 @@
+# name: Train1200 p8-vehicles-wbg-02
+# archetype: vehicles
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Albino Troll
+2 Chief of the Edge
+1 Debris Beetle
+3 Earthrumbler
+3 Fear of Exposure
+3 Nezumi Prowler
+2 Qarsi Revenant
+1 Renegade Rallier
+3 Ritual of the Returned
+2 Savvy Hunter
+2 Solarium Sentry
+1 Surrak, Elusive Hunter
+2 Thawbringer
+3 Thunderous Velocipede
+1 Turtle Van
+3 Vile Rebirth
+2 Bayou
+4 Forest
+4 Llanowar Wastes
+4 Overgrown Tomb
+4 Plains
+4 Strangled Cemetery
+2 Swamp

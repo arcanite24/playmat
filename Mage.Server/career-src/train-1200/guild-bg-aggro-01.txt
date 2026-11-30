@@ -1,0 +1,26 @@
+# name: Train1200 guild-bg-aggro-01
+# archetype: aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Broodspinner
+1 Camellia, the Seedmiser
+3 Deathrite Shaman
+2 Hapatra, Vizier of Poisons
+2 Ice Cream Kitty
+2 Korozda Guildmage
+4 Kraven the Hunter
+1 Pharika, God of Affliction
+2 Professor Dellian Fel
+4 Seedship Broodtender
+2 Sylvan Advocate
+2 Syndicate Trafficker
+2 Tread Upon
+4 Trystan, Callous Cultivator
+1 Underhanded Designs
+2 Vraska, Golgari Queen
+2 Vraska, the Cutting Glare
+2 Blooming Marsh
+6 Forest
+4 Llanowar Wastes
+6 Swamp
+4 Woodland Cemetery

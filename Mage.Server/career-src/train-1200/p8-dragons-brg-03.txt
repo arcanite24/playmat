@@ -1,0 +1,27 @@
+# name: Train1200 p8-dragons-brg-03
+# archetype: tribal_big (Dragon)
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Acid-Spewer Dragon
+3 Advocate of the Beast
+1 Artistic Process
+2 Blacklance Paragon
+2 Brass Secretary
+1 Dogged Pursuit
+3 Headstrong Brute
+3 Jade Bearer
+1 Leech Gauntlet
+2 Locthwain Paladin
+3 Naga Vitalist
+2 Oblivion's Hunger
+1 Old Gnawbone
+2 Photon Blast Barrage
+3 Ragefire Hellkite
+2 Storm Fleet Pyromancer
+4 Darigaaz's Caldera
+4 Dragonskull Summit
+4 Forest
+5 Mountain
+2 Razortrap Gorge
+2 Swamp
+4 Ziatora's Proving Ground

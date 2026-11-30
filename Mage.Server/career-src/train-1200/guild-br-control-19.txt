@@ -1,0 +1,25 @@
+# name: Train1200 guild-br-control-19
+# archetype: control
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Burn Down the House
+3 Burning-Rune Demon
+2 Chandra's Fury
+2 Channeled Dragonfire
+3 Char
+2 Flamecache Gecko
+4 Garrison Excavator
+1 Inferno Fist
+4 Makeshift Munitions
+1 Olivia, Mobilized for War
+2 Open Fire
+3 Play with Fire
+2 Price of Freedom
+1 Provoke the Trolls
+2 Rile
+2 Underworld Cerberus
+4 Badlands
+4 Haunted Ridge
+13 Mountain
+2 Sulfurous Springs
+2 Swamp

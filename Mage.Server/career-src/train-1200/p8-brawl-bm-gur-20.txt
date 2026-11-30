@@ -1,0 +1,55 @@
+# name: Train1200 p8-brawl-bm-gur-20
+# archetype: brawl_bigmana
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Applied Biomancy
+1 Argent Mutation
+1 Assembled Alphas
+1 Bogardan Rager
+1 Casey Jones, Back Alley Brute
+1 Cast into the Fire
+1 Chaos Terminator Lord
+1 Chishiro, the Shattered Blade
+1 Diamond Pick-Axe
+1 Draconic Intervention
+1 Duel for Dominance
+1 Etali, Primal Conqueror
+1 Friendly Teddy
+1 Fugitive Wizard
+1 Gone Missing
+1 Gruul Cluestone
+1 Hellraiser Goblin
+1 Invasion of Ergamon
+1 Koma, Cosmos Serpent
+1 Mind Meanderer
+1 Mist Intruder
+1 Pitchburn Devils
+1 Rook Turret
+1 Searing Barrage
+1 Silent Hallcreeper
+1 Slavering Branchsnapper
+1 Snowhorn Rider
+1 Stormcaller of Keranos
+1 Svella, Ice Shaper
+1 Temur Tawnyback
+1 The Misty Mountains Cold
+1 Towering Indrik
+1 Trufflesnout
+1 Umara Wizard
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+1 Dreamroot Cascade
+2 Forest
+1 Frontier Bivouac
+1 Frostboil Snarl
+6 Island
+1 Karplusan Forest
+1 Ketria Triome
+1 Los Diablos Missile Base
+4 Mountain
+1 Racers' Ring
+1 Rootbound Crag
+1 Spirebluff Canal
+1 Stomping Ground
+1 Terramorphic Expanse

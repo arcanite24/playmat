@@ -1,0 +1,20 @@
+# name: Train1200 mono-w-aggro-01
+# archetype: aggro
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Antagonist Incorporator
+4 Aura Blast
+3 Blessed Defiance
+3 Brimaz, King of Oreskos
+1 Clarion Conqueror
+1 Command Decision
+2 Guardian of the Great Door
+4 Jolly Gerbils
+3 Moonlit Lamenter
+1 Personify
+4 Ravenous Amulet
+3 Spectacular Spider-Man
+4 Steward of Solidarity
+2 Stiltzkin, Moogle Merchant
+2 Wandering Champion
+21 Plains

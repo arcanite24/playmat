@@ -1,0 +1,26 @@
+# name: Train1200 tri-brg-midrange-06
+# archetype: midrange
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Cactarantula
+2 Crag Saurian
+3 Fire Urchin
+4 Hauntwoods Shrieker
+4 Implement of Combustion
+2 Kami's Flare
+2 Murasa Brute
+3 Pyromancer's Assault
+3 Queen's Bay Soldier
+2 Radha, Heart of Keld
+2 Railway Brawler
+2 Scurrid Colony
+1 Slaying Fire
+2 Soul of Windgrace
+2 Truck Toss
+2 Cinder Glade
+4 Copperline Gorge
+4 Darigaaz's Caldera
+4 Forest
+4 Mountain
+4 Rockfall Vale
+2 Swamp

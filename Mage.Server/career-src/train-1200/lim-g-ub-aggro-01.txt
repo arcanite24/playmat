@@ -1,0 +1,41 @@
+# name: Train1200 lim-g-ub-aggro-01
+# archetype: limited_aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Artificer's Assistant
+1 Aven Heartstabber
+1 Baleful Strix
+2 Biting-Palm Ninja
+1 Black Widow, Deadly Hunter
+1 Breach
+1 Dark Endurance
+1 Desperate Measures
+1 Dungeon Geists
+2 Ephara's Dispersal
+1 Eyetwitch
+1 Galestrike
+1 Graveyard Trespasser
+2 Iridescent Vinelasher
+1 Leech Collector
+1 Lord Skitter's Butcher
+2 Lord Skitter, Sewer King
+1 Maha, Its Feathers Night
+1 Mechan Navigator
+1 Merchant's Dockhand
+1 Most Decrepit Old Bird
+1 Phenax, God of Deception
+1 Sneaky Snacker
+1 Stir Up Trouble
+1 Tattered Haunter
+1 Thran Spider
+1 Vengeful Reaper
+1 Venser, Corpse Puppet
+1 Void Snare
+1 Xerex Strobe-Knight
+2 Yarok's Wavecrasher
+1 Zephyr Winder
+2 Darkslick Shores
+2 Drowned Catacomb
+8 Island
+1 Sunken Hollow
+9 Swamp

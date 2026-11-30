@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-urw-04
+# archetype: hard_control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Behold the Multiverse
+3 Catharsis
+2 Frostcliff Siege
+2 Glacial Dragonhunt
+3 Horribly Awry
+4 Ill-Timed Explosion
+2 Kiora's Dambreaker
+4 Kuldotha Cackler
+2 Mindswipe
+3 Reflector Mage
+2 Skystreak Engineer
+3 Suplex
+2 Syncopate
+1 Volcanic Upheaval
+6 Island
+3 Mountain
+4 Mystic Monastery
+2 Plains
+4 Spirebluff Canal
+2 Stormcarved Coast
+4 Sulfur Falls

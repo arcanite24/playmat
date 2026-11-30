@@ -24,32 +24,49 @@ try:
     from model import (
         ACT_F,
         ACT_F_V4,
+        ACT_F_V5,
         BELIEF_META_F,
+        BELIEF_META_F_V4,
         ENT_F,
         ENT_F_V4,
+        ENT_F_V5,
         GLOB_F,
         GLOB_F_V1,
         GLOB_F_V2,
         GLOB_F_V4,
+        GLOB_F_V5,
         NO_ENT,
         REL_K,
     )
 except ImportError:
     torch = None
-    ENT_F_V4, ENT_F, GLOB_F_V1, GLOB_F_V2, GLOB_F_V3, GLOB_F_V4, GLOB_F, ACT_F_V4, ACT_F, NO_ENT, BELIEF_META_F, REL_K = (
-        49, 65, 65, 81, 89, 97, 113, 65, 77, 255, 8, 3
+    (
+        ENT_F_V4, ENT_F_V5, ENT_F,
+        GLOB_F_V1, GLOB_F_V2, GLOB_F_V3, GLOB_F_V4, GLOB_F_V5, GLOB_F,
+        ACT_F_V4, ACT_F_V5, ACT_F,
+        NO_ENT, BELIEF_META_F_V4, BELIEF_META_F, REL_K,
+    ) = (
+        49, 65, 81,
+        65, 81, 89, 97, 113, 129,
+        65, 77, 93,
+        255, 8, 12, 3,
     )
 
 META = 10
 N_ENT, N_ACT, N_HID, N_POOL = 96, 24, 16, 64
+# 16-byte aligned `(E, A)` buckets (`T = 1 + E in (32, 64, 112)` -> Cutlass/cuDNN Fused Bias SDPA, 0 recompiles!)
+TRAIN_BUCKETS = ((31, 16), (63, 24), (111, 24))
 
 # GLOB_F layout in obs.rs: 17 fitted features (index 13 = (me.java - opp.java)/1000 board permanent score),
-# then [turn/10, me.life/20, them.life/20, me.hand/7, them.hand/7, ...]
+# then [turn/10, me.life/20, them.life/20, me.hand/7, them.hand/7, me.lib/40, them.lib/40, me.gy/10, them.gy/10,
+# seat_untapped/5, opp_untapped/5, seat_total/5, opp_total/5, ...]
 GLOB_BOARD_ADV = 13
 GLOB_LIFE_ME = 17 + 1
 GLOB_LIFE_OPP = 17 + 2
 GLOB_HAND_ME = 17 + 3
 GLOB_HAND_OPP = 17 + 4
+GLOB_LANDS_ME = 17 + 11
+GLOB_LANDS_OPP = 17 + 12
 
 FIXED_COLS = [
     ("meta.i32", np.int32),
@@ -139,6 +156,7 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
     max_a_w = ACT_F_V4
     max_h_w = ENT_F_V4
     max_rk = 1
+    max_bm_w = BELIEF_META_F_V4
     for base in bases:
         mp = base + ".meta.i32"
         if not os.path.exists(mp):
@@ -150,6 +168,9 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
         gp = base + ".glob.f16"
         if os.path.exists(gp):
             max_g_w = max(max_g_w, os.path.getsize(gp) // (2 * cnt))
+        bmp_s = base + ".belief_meta.f16"
+        if os.path.exists(bmp_s):
+            max_bm_w = max(max_bm_w, max(BELIEF_META_F_V4, os.path.getsize(bmp_s) // (2 * cnt)))
         ce = int(meta_scan[:, 4].sum())
         ca = int(meta_scan[:, 5].sum())
         ch = int(meta_scan[:, 6].sum())
@@ -238,7 +259,6 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
                 for ext, cnt, dt, fill in [
                     ("act_q.f16", c_act, np.float16, np.nan),
                     ("act_n.u16", c_act, np.uint16, 0),
-                    ("belief_meta.f16", n * BELIEF_META_F, np.float16, np.nan),
                 ]:
                     vp = f"{base}.{ext}"
                     if os.path.exists(vp):
@@ -246,6 +266,21 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
                             out_files[ext].write(src.read())
                     else:
                         np.full(cnt, fill, dtype=dt).tofile(out_files[ext])
+                bmp_c = f"{base}.belief_meta.f16"
+                if os.path.exists(bmp_c) and n > 0:
+                    cur_bm = max(1, os.path.getsize(bmp_c) // (2 * n))
+                    if cur_bm == max_bm_w:
+                        with open(bmp_c, "rb") as src:
+                            out_files["belief_meta.f16"].write(src.read())
+                    else:
+                        bma = _read(bmp_c, np.float16, count=n * cur_bm).reshape(n, cur_bm)
+                        if cur_bm < max_bm_w:
+                            bma = np.concatenate([bma, np.full((n, max_bm_w - cur_bm), np.nan, dtype=np.float16)], axis=1)
+                        else:
+                            bma = bma[:, :max_bm_w]
+                        bma.tofile(out_files["belief_meta.f16"])
+                elif n > 0:
+                    np.full((n, max_bm_w), np.nan, dtype=np.float16).tofile(out_files["belief_meta.f16"])
             g, r, t = _read_games_meta(base)
             if len(g):
                 all_games.append(g)
@@ -406,11 +441,12 @@ def _read_one_shard(args):
     anp = base + ".act_n.u16"
     d["act_n"] = _slice_var(_read(anp, np.uint16, count=c_act_full), meta_full[:, 5]) if os.path.exists(anp) else np.zeros(c_act, dtype=np.uint16)
     bmp = base + ".belief_meta.f16"
-    d["belief_meta"] = (
-        _slice_fix(_read(bmp, np.float16, count=total_n * BELIEF_META_F).reshape(-1, BELIEF_META_F))
-        if (os.path.exists(bmp) and g_w >= GLOB_F_V4)
-        else np.full((n, BELIEF_META_F), np.nan, dtype=np.float16)
-    )
+    if os.path.exists(bmp) and total_n > 0 and g_w >= GLOB_F_V4:
+        bm_w = max(1, os.path.getsize(bmp) // (2 * total_n))
+        bm_raw = _slice_fix(_read(bmp, np.float16, count=total_n * bm_w).reshape(-1, bm_w))
+        d["belief_meta"] = _pad2d(bm_raw, BELIEF_META_F, np.nan)
+    else:
+        d["belief_meta"] = np.full((n, BELIEF_META_F), np.nan, dtype=np.float16)
     if load_critic:
         hp = base + ".hid.f16"
         h_w = (os.path.getsize(hp) // (2 * c_hid_full)) if (os.path.exists(hp) and c_hid_full > 0) else ENT_F
@@ -446,6 +482,7 @@ class Data:
         policy_recent=0,
         td_lambda=0.0,
         target_buckets=0,
+        cardtext_path=None,
     ):
         self.load_critic = load_critic
         self.num_dirs = len(dirs)
@@ -474,7 +511,7 @@ class Data:
                 if need_4_to_32:
                     import cardtext as _ct
 
-                    m4to32, _ = _ct.map_4k_to_32k_table()
+                    m4to32, _ = _ct.map_4k_to_32k_table(t32_path=cardtext_path)
                     for p in need_4_to_32:
                         for ck in id_cols:
                             arr = p[ck]
@@ -565,10 +602,13 @@ class Data:
         last_life = np.zeros(s_inv.max() + 1, dtype=np.float32)
         last_life[s_inv] = life_diff
         self.final_life_diff = np.clip(last_life[s_inv], -2.0, 2.0).astype(np.float32)
-        # Auxiliary targets 3 & 4 (KataGo-style short-horizon deltas): life swing & hand+board swing to next decision
+        # Auxiliary targets 3..8 (KataGo-style short-horizon deltas + Big-Mana/lethal auxiliary supervision)
         board_adv = (
             self.glob[:, GLOB_HAND_ME].astype(np.float32) - self.glob[:, GLOB_HAND_OPP].astype(np.float32)
         ) + 0.5 * self.glob[:, GLOB_BOARD_ADV].astype(np.float32)
+        lands_me = self.glob[:, GLOB_LANDS_ME].astype(np.float32)
+        lands_opp = self.glob[:, GLOB_LANDS_OPP].astype(np.float32)
+        board_raw = self.glob[:, GLOB_BOARD_ADV].astype(np.float32)
         s_ord = np.argsort(seat_key, kind="mergesort")
         sk_ord = seat_key[s_ord]
         same_n = np.empty(len(sk_ord), dtype=bool)
@@ -576,14 +616,29 @@ class Data:
         same_n[-1] = False
         ld_ord = life_diff[s_ord]
         ba_ord = board_adv[s_ord]
+        lm_ord = lands_me[s_ord]
+        lo_ord = lands_opp[s_ord]
+        br_ord = board_raw[s_ord]
         nld = np.zeros(len(sk_ord), dtype=np.float32)
         nbd = np.zeros(len(sk_ord), dtype=np.float32)
+        nmd = np.zeros(len(sk_ord), dtype=np.float32)
+        omb = np.zeros(len(sk_ord), dtype=np.float32)
         nld[:-1] = np.where(same_n[:-1], ld_ord[1:] - ld_ord[:-1], 0.0)
         nbd[:-1] = np.where(same_n[:-1], ba_ord[1:] - ba_ord[:-1], 0.0)
+        nmd[:-1] = np.where(same_n[:-1], lm_ord[1:] - lm_ord[:-1], 0.0)
+        omb[:-1] = np.where(same_n[:-1], (lo_ord[1:] - lo_ord[:-1]) - 0.5 * (br_ord[1:] - br_ord[:-1]), 0.0)
         self.next_life_delta = np.empty(len(sk_ord), dtype=np.float32)
         self.next_board_delta = np.empty(len(sk_ord), dtype=np.float32)
+        self.next_mana_delta = np.empty(len(sk_ord), dtype=np.float32)
+        self.opp_mana_board_jump = np.empty(len(sk_ord), dtype=np.float32)
         self.next_life_delta[s_ord] = np.clip(nld, -1.0, 1.0)
         self.next_board_delta[s_ord] = np.clip(nbd, -1.0, 1.0)
+        self.next_mana_delta[s_ord] = np.clip(nmd, -1.0, 1.0)
+        self.opp_mana_board_jump[s_ord] = np.clip(omb, -1.0, 1.0)
+        rem_turns = g_turns - self.turn.astype(np.float32)
+        signed_z = 2.0 * self.z - 1.0
+        self.lethal_2t = np.where(rem_turns <= 2.0, signed_z, 0.0).astype(np.float32)
+        self.outcome_margin = (signed_z * (0.5 + 0.5 * np.abs(np.clip(self.final_life_diff, -1.0, 1.0)))).astype(np.float32)
 
         # Forward-looking TD(lambda) value target across each (run, game, seat) trajectory via O(N log L) suffix scan.
         # G_t = (1 - lam) * q_{t+1} + lam * G_{t+1} when next step has finite search Q, else G_{t+1}; G_{T-1} = z.
@@ -649,6 +704,10 @@ class Data:
             "final_life_diff": self.final_life_diff,
             "next_life_delta": self.next_life_delta,
             "next_board_delta": self.next_board_delta,
+            "lethal_2t": self.lethal_2t,
+            "next_mana_delta": self.next_mana_delta,
+            "outcome_margin": self.outcome_margin,
+            "opp_mana_board_jump": self.opp_mana_board_jump,
             "belief_meta": self.belief_meta,
             "val_w": self.val_w,
             "run": self.run,
@@ -744,6 +803,10 @@ class Data:
             "final_life_diff": cat_fixed(self.final_life_diff),
             "next_life_delta": cat_fixed(self.next_life_delta),
             "next_board_delta": cat_fixed(self.next_board_delta),
+            "lethal_2t": cat_fixed(self.lethal_2t),
+            "next_mana_delta": cat_fixed(self.next_mana_delta),
+            "outcome_margin": cat_fixed(self.outcome_margin),
+            "opp_mana_board_jump": cat_fixed(self.opp_mana_board_jump),
             "belief_meta": cat_fixed(self.belief_meta),
             "val_w": cat_fixed(self.val_w),
             "run": cat_fixed(self.run),
@@ -767,11 +830,20 @@ class Data:
         pos, mask, w = _group_index(self.store, k, idx, width, trim=True)
         return _gather_col(self.store, col, pos, len(idx), w), mask
 
-    def batch(self, idx, device, trim=None):
+    def batch(self, idx, device, trim=None, max_e=None, max_a=None, feat_dtype=None):
         """The decisions `idx` as tensors on `device`, padded to fixed static widths on CUDA (0 syncs) or batch max."""
         if self.store is None:
             self.place("cpu")
-        return _batch_from_store(self.store, self.store_dev, self.load_critic, idx, device, trim=trim)
+        elif self.oracle_v is not None and "oracle_v" not in self.store:
+            self.store["oracle_v"] = torch.from_numpy(np.ascontiguousarray(self.oracle_v)).to(self.store_dev)
+            if self.oracle_probs is not None:
+                self.store["oracle_probs"] = torch.from_numpy(np.ascontiguousarray(self.oracle_probs)).to(self.store_dev)
+            if self.oracle_act_q is not None:
+                self.store["oracle_act_q"] = torch.from_numpy(np.ascontiguousarray(self.oracle_act_q)).to(self.store_dev)
+        return _batch_from_store(
+            self.store, self.store_dev, self.load_critic, idx, device,
+            trim=trim, max_e=max_e, max_a=max_a, feat_dtype=feat_dtype,
+        )
 
     @staticmethod
     def _pad(raw):
@@ -840,6 +912,10 @@ class Data:
             "final_life_diff": t(self.final_life_diff[idx]),
             "next_life_delta": t(self.next_life_delta[idx]),
             "next_board_delta": t(self.next_board_delta[idx]),
+            "lethal_2t": t(self.lethal_2t[idx]),
+            "next_mana_delta": t(self.next_mana_delta[idx]),
+            "outcome_margin": t(self.outcome_margin[idx]),
+            "opp_mana_board_jump": t(self.opp_mana_board_jump[idx]),
             "belief_meta": t(self.belief_meta[idx]),
             "val_w": t(self.val_w[idx]),
             "run": t(self.run[idx], torch.long),
@@ -853,12 +929,17 @@ class Data:
             res_b["oracle_act_q"] = t(np.where(am, oaq.astype(np.float32), np.nan))
         return res_b
 
-    def batch_np_oracle(self, idx, device):
-        """Lightweight tightly-trimmed batch gather for frozen Oracle target precomputation."""
+    def batch_np_oracle(self, idx, device, max_tot_e=None, max_a=None):
+        """Lightweight tightly-trimmed (or static-bucketed) batch gather for frozen Oracle target precomputation."""
         t = lambda a, dt=torch.float32: torch.from_numpy(np.ascontiguousarray(a)).to(device=device, dtype=dt)
-        w_e = max(1, min(N_ENT, int(self.n_ent[idx].max())))
-        w_a = max(1, min(N_ACT, int(self.n_act[idx].max())))
-        w_h = min(N_HID, int(self.n_hid[idx].max())) if self.load_critic and len(self.hid) > 0 else 0
+        raw_h = min(N_HID, int(self.n_hid[idx].max())) if self.load_critic and len(self.hid) > 0 else 0
+        if max_tot_e is not None:
+            w_h = min(N_HID, raw_h)
+            w_e = max(1, int(max_tot_e) - w_h)
+        else:
+            w_h = raw_h
+            w_e = max(1, min(N_ENT, int(self.n_ent[idx].max())))
+        w_a = int(max_a) if max_a is not None else max(1, min(N_ACT, int(self.n_act[idx].max())))
         ents, em = self._gather(self.ents, self.ent_off, self.n_ent, idx, w_e)
         eids, _ = self._gather(self.ent_ids, self.ent_off, self.n_ent, idx, w_e)
         eridx, _ = self._gather(self.ent_rel_idx, self.ent_off, self.n_ent, idx, w_e)
@@ -900,8 +981,11 @@ class _View:
     def __len__(self):
         return self.n
 
-    def batch(self, idx, device, trim=None):
-        return _batch_from_store(self.store, self.store_dev, self.load_critic, idx, device, trim=trim)
+    def batch(self, idx, device, trim=None, max_e=None, max_a=None, feat_dtype=None):
+        return _batch_from_store(
+            self.store, self.store_dev, self.load_critic, idx, device,
+            trim=trim, max_e=max_e, max_a=max_a, feat_dtype=feat_dtype,
+        )
 
 
 def _group_index(st, k, idx, width, trim=False):
@@ -944,23 +1028,28 @@ def _pad_raw(raw):
     return out
 
 
-def _batch_from_store(st, s, load_critic, idx, device, trim=None):
+def _batch_from_store(st, s, load_critic, idx, device, trim=None, max_e=None, max_a=None, feat_dtype=None):
     device = torch.device(device)
-    # Default (`trim=None`): static bucket widths on CUDA (0 GPU->CPU syncs, 0 torch.compile recompilations)
-    # and single-pass group trimming on CPU (where `int(c.max())` is a pure host scalar read).
-    do_trim = (s.type != "cuda" and device.type != "cuda") if trim is None else bool(trim)
+    # Default (`trim=None`): static bucket widths when `max_e`/`max_a` set or on CUDA (`0` GPU->CPU syncs, `0` recompiles)
+    # and single-pass group trimming on CPU when `max_e`/`max_a` omitted.
+    if trim is None:
+        do_trim = (max_e is None and max_a is None and s.type != "cuda" and device.type != "cuda")
+    else:
+        do_trim = bool(trim)
     if isinstance(idx, torch.Tensor):
         i = idx.to(device=s, dtype=torch.long)
     else:
         i = torch.as_tensor(np.asarray(idx), dtype=torch.long, device=s)
     bsz = len(i)
-    ent_pos, em, w_e = _group_index(st, "ent", i, N_ENT, trim=do_trim)
+    cap_e = N_ENT if max_e is None else int(max_e)
+    cap_a = N_ACT if max_a is None else int(max_a)
+    ent_pos, em, w_e = _group_index(st, "ent", i, cap_e, trim=do_trim)
     ents = _gather_col(st, "ents", ent_pos, bsz, w_e)
     eids = _gather_col(st, "ent_ids", ent_pos, bsz, w_e)
     eridx = _gather_col(st, "ent_rel_idx", ent_pos, bsz, w_e)
     ertyp = _gather_col(st, "ent_rel_type", ent_pos, bsz, w_e)
 
-    act_pos, am, w_a = _group_index(st, "act", i, N_ACT, trim=do_trim)
+    act_pos, am, w_a = _group_index(st, "act", i, cap_a, trim=do_trim)
     acts = _gather_col(st, "acts", act_pos, bsz, w_a)
     aids = _gather_col(st, "act_ids", act_pos, bsz, w_a)
     aent = _gather_col(st, "act_ent_idx", act_pos, bsz, w_a)
@@ -978,7 +1067,10 @@ def _batch_from_store(st, s, load_critic, idx, device, trim=None):
         "pool": pool, "pm": pm, "ph": ph,
         "chosen": st["chosen"][i], "logp": st["logp"][i], "z": st["z"][i], "z_td": st["z_td"][i],
         "qval": st["qval"][i], "turns_left": st["turns_left"][i],
-        "final_life_diff": st["final_life_diff"][i], "next_life_delta": st["next_life_delta"][i], "next_board_delta": st["next_board_delta"][i], "belief_meta": st["belief_meta"][i], "val_w": st["val_w"][i], "run": st["run"][i],
+        "final_life_diff": st["final_life_diff"][i], "next_life_delta": st["next_life_delta"][i], "next_board_delta": st["next_board_delta"][i],
+        "lethal_2t": st["lethal_2t"][i], "next_mana_delta": st["next_mana_delta"][i],
+        "outcome_margin": st["outcome_margin"][i], "opp_mana_board_jump": st["opp_mana_board_jump"][i],
+        "belief_meta": st["belief_meta"][i], "val_w": st["val_w"][i], "run": st["run"][i],
     }
     if "oracle_v" in st:
         raw["oracle_v"] = st["oracle_v"][i]
@@ -993,27 +1085,29 @@ def _batch_from_store(st, s, load_critic, idx, device, trim=None):
         raw.update({"hid": hid, "hm": hm, "hids": hids})
     if device != s:
         raw = {k: v.to(device, non_blocking=v.is_pinned()) for k, v in raw.items()}
-    f, r = torch.float32, raw
+    f = torch.float32
+    fd = f if feat_dtype is None else feat_dtype
+    r = raw
     em, am, pm = r["em"], r["am"], r["pm"]
     em_rel = em.unsqueeze(-1) if r["eridx"].ndim == 3 else em
     u16_long = lambda x: (x.to(torch.int32) & 0xFFFF).long()
     tgt = torch.where(am, r["tgt"].to(f), 0)
     tgt = tgt / tgt.sum(1, keepdim=True).clamp(min=1e-6)
     out = {
-        "glob": r["glob"].to(f),
-        "ents": r["ents"].to(f) * em[..., None],
+        "glob": r["glob"].to(fd),
+        "ents": r["ents"].to(fd) * em[..., None].to(fd),
         "ent_ids": u16_long(r["eids"]) * em,
         "ent_mask": em,
         "ent_rel_idx": torch.where(em_rel, r["eridx"].long(), NO_ENT),
         "ent_rel_type": torch.where(em_rel, r["ertyp"].long(), 0),
-        "acts": r["acts"].to(f) * am[..., None],
+        "acts": r["acts"].to(fd) * am[..., None].to(fd),
         "act_ids": u16_long(r["aids"]) * am,
         "act_mask": am,
         "act_ent_idx": torch.where(am, r["aent"].long(), NO_ENT),
         "target": tgt,
         "act_q": torch.where(am, r["act_q"].to(f), torch.full_like(r["act_q"].to(f), float("nan"))),
         "act_n": r["act_n"].long() * am,
-        "chosen": r["chosen"].clamp(max=am.shape[1] - 1),
+        "chosen": r["chosen"].clamp(max=max(am.shape[1] - 1, 0)),
         "logp": r["logp"].to(f),
         "pool": u16_long(r["pool"]) * pm,
         "pool_hand": r["ph"].to(f) * pm,
@@ -1025,6 +1119,10 @@ def _batch_from_store(st, s, load_critic, idx, device, trim=None):
         "final_life_diff": r["final_life_diff"].to(f),
         "next_life_delta": r["next_life_delta"].to(f),
         "next_board_delta": r["next_board_delta"].to(f),
+        "lethal_2t": r["lethal_2t"].to(f),
+        "next_mana_delta": r["next_mana_delta"].to(f),
+        "outcome_margin": r["outcome_margin"].to(f),
+        "opp_mana_board_jump": r["opp_mana_board_jump"].to(f),
         "belief_meta": r["belief_meta"].to(f),
         "val_w": r["val_w"].to(f),
         "run": r["run"].long(),
@@ -1039,7 +1137,7 @@ def _batch_from_store(st, s, load_critic, idx, device, trim=None):
     if load_critic:
         hm = r["hm"]
         out.update({
-            "hid": r["hid"].to(f) * hm[..., None],
+            "hid": r["hid"].to(fd) * hm[..., None].to(fd),
             "hid_ids": u16_long(r["hids"]) * hm,
             "hid_mask": hm,
         })

@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-wbg-mid-02
+# archetype: brawl_mid
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aethershield Artificer
+1 Ambassador Oak
+1 Aveline de Grandpre
+1 Bitterbloom Bearer
+1 Candy Trail
+1 Carrion Beetles
+1 Cateran Slaver
+1 Cut Down
+1 Dedicated Martyr
+1 Downwind Ambusher
+1 Dual-Sun Adepts
+1 Expedition Envoy
+1 Gemrazer
+1 Gix's Command
+1 Golgari Findbroker
+1 Inkling Mascot
+1 Inspiring Captain
+1 Kill Shot
+1 Kitsune Ace
+1 Kraul Foragers
+1 Lattice-Blade Mantis
+1 Marshal of the Lost
+1 Mournwillow
+1 Pilgrim of the Fires
+1 Pulse of Murasa
+1 Rip, Spawn Hunter
+1 Serrated Scorpion
+1 Skullclamp
+1 Staunch Shieldmate
+1 Thalia and The Gitrog Monster
+1 The Wanderer
+1 Trained Caracal
+1 Unholy Hunger
+1 Vampire Sovereign
+1 Writhing Necromass
+1 Bayou
+1 Blooming Marsh
+1 Caves of Koilos
+1 Concealed Courtyard
+4 Forest
+1 Great Arashin City
+1 Isolated Chapel
+1 Llanowar Wastes
+1 Meticulous Commons
+1 Neglected Manor
+3 Plains
+1 Sandsteppe Citadel
+1 Shattered Sanctum
+1 Strangled Cemetery
+5 Swamp
+1 Woodland Cemetery

@@ -1,0 +1,40 @@
+# name: Train1200 lim-t-ubr-ctrl-05
+# archetype: limited_ctrl
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alpine Guide
+1 Blood Spatter Analysis
+2 Ceremonial Guard
+1 Combustible Gearhulk
+1 Corpse Appraiser
+1 Cruelty of the Sith
+2 Dark Nourishment
+1 Deathbloom Thallid
+1 Feed the Cycle
+1 Frantic Inventory
+1 Hydro-Channeler
+1 Izzet Charm
+1 Kefka, Court Mage
+1 Majestic Metamorphosis
+2 Marchesa, Dealer of Death
+1 Mischievous Sneakling
+1 Necromaster Dragon
+1 Pumpkin Bombardment
+1 Radiating Lightning
+1 Rakdos, the Showstopper
+1 Shakedown Heavy
+1 Sire of Stagnation
+1 Stark Industries Executive
+2 Summit Intimidator
+2 Survey the Wreckage
+2 Tony Stark
+1 Tragedy Feaster
+1 Underworld Cerberus
+1 Volcanic Fallout
+2 Blackcleave Cliffs
+2 Cinder Marsh
+2 Crosis's Catacombs
+7 Island
+6 Mountain
+2 Razortrap Gorge
+4 Swamp

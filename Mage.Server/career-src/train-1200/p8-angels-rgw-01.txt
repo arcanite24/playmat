@@ -1,0 +1,28 @@
+# name: Train1200 p8-angels-rgw-01
+# archetype: tribal_big (Angel)
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Angel of Renewal
+1 Angelic Captain
+1 Bramblecrush
+3 Cabaretti Initiate
+1 Cackling Flames
+2 Dr. Beverly Crusher
+3 Firemane Avenger
+2 Fleetfoot Dancer
+2 Herald of the Sun
+2 Lightning, Army of One
+1 Llanowar Envoy
+4 Odric, Lunarch Marshal
+3 Priest of Iroas
+2 Rage of Purphoros
+3 Rienne, Angel of Rebirth
+1 Seismic Rupture
+2 Ulvenwald Captive
+4 Battlefield Forge
+4 Dalkovan Encampment
+2 Dedicated Commons
+6 Forest
+4 Jetmir's Garden
+2 Mountain
+3 Plains

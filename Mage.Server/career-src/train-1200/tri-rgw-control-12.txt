@@ -1,0 +1,26 @@
+# name: Train1200 tri-rgw-control-12
+# archetype: control
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Akiri, Fearless Voyager
+3 Arc Trail
+4 Balamb T-Rexaur
+1 Belladonna Took
+3 Blood Rites
+2 Brimstone Volley
+3 Conclave Cavalier
+1 Gigantic Big Bear
+2 Horde Ambusher
+1 Inferno Fist
+4 Lightning Javelin
+2 Sacred Fire
+2 Seismic Rupture
+3 Silverback Shaman
+1 Storm's Wrath
+2 Cinder Glade
+4 Copperline Gorge
+2 Forest
+3 Mountain
+7 Plains
+4 Rockfall Vale
+4 Rootbound Crag

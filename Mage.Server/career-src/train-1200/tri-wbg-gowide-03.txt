@@ -1,0 +1,27 @@
+# name: Train1200 tri-wbg-gowide-03
+# archetype: gowide
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bakersbane Duo
+1 Betor, Kin to All
+3 Cautious Survivor
+2 Corroding Dragonstorm
+4 Death's Shadow
+2 Ghoulcaller's Accomplice
+3 Harrier Naga
+1 Jibbirik Omnivore
+3 Mikey & Leo, Chaos & Order
+3 Olivia's Midnight Ambush
+2 Reaper of the Wilds
+1 Rotten Reunion
+4 Tendril of the Mycotyrant
+1 Twilight Diviner
+1 Vayne's Treachery
+4 Wings of the Cosmos
+2 Blooming Marsh
+1 Forest
+4 Formidable Commons
+4 Overgrown Tomb
+5 Plains
+4 Strangled Cemetery
+1 Swamp

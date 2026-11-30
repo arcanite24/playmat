@@ -1,0 +1,26 @@
+# name: Train1200 p8-dragons-rg-03
+# archetype: tribal_big (Dragon)
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Backwoods Survivalists
+2 Black Tom Cassidy
+2 Bloomvine Regent
+1 Boggart Sprite-Chaser
+1 Elvish Archdruid
+1 Gates Ablaze
+4 Goblin Rabblemaster
+3 Hellkite Tyrant
+3 Herdchaser Dragon
+3 Pet Avengers
+2 Pirate's Pillage
+3 Purifying Dragon
+2 Reckless Cohort
+1 Sarinth Steelseeker
+1 Slaying Fire
+3 Strangle
+2 Traxos, Scourge Eternal
+2 Cinder Glade
+3 Forest
+4 Karplusan Forest
+12 Mountain
+4 Rockfall Vale

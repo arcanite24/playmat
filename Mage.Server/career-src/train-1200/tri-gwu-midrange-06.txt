@@ -1,0 +1,24 @@
+# name: Train1200 tri-gwu-midrange-06
+# archetype: midrange
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Brokers Charm
+3 Dromoka Warrior
+1 Dynavolt Tower
+3 Farsight Adept
+4 Gigantosaurus
+2 Glimmerburst
+2 Guerrilla Gorilla
+4 King Darien XLVIII
+3 Lost in a Labyrinth
+3 Pollen-Shield Hare
+2 Pompous Gadabout
+2 Tezzeret, Artifice Master
+3 Thawbringer
+4 Canopy Vista
+4 Forest
+4 Grove of the Guardian
+4 Island
+2 Plains
+4 Sunpetal Grove
+2 Vigorbloom Annex

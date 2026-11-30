@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-gu-aggro-01
+# archetype: limited_aggro
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aether Theorist
+1 Aim High
+1 Ant-Man, Reformed Rogue
+1 Augur of Bolas
+1 Beetle, Legacy Criminal
+2 Bristling Hydra
+2 Bull Aurochs
+1 Consulate Turret
+1 Deepfathom Echo
+1 Elaborate Firecannon
+2 Expel from Orazca
+1 Genemorph Imago
+1 Genghis Frog
+2 Gnottvold Hermit
+1 High Stride
+1 Inexorable Blob
+1 Into the Flood Maw
+2 Kitsa, Otterball Elite
+1 Knowledge Seeker
+1 Koma, Cosmos Serpent
+1 Metropolis Sprite
+1 Nylea's Huntmaster
+2 Paradox Surveyor
+1 Pelakka Wurm
+2 Serum Snare
+1 Shambleshark
+1 Sharp-Eyed Rookie
+1 Smoke Teller
+1 Staggering Size
+1 Venomsac Lagac
+11 Forest
+2 Hinterland Harbor
+7 Island
+1 Transformative Commons
+2 Yavimaya Coast

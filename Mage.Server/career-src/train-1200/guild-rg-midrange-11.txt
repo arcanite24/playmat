@@ -1,0 +1,24 @@
+# name: Train1200 guild-rg-midrange-11
+# archetype: midrange
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ajani's Comrade
+3 Birgi, God of Storytelling
+3 Boon Satyr
+3 Chandra, Heart of Fire
+1 Channeler Initiate
+2 Koth, Fire of Resistance
+3 Neonate's Rush
+1 Nissa, Vital Force
+1 Old Fat Spider
+2 Old-Growth Troll
+2 Sarkhan's Rage
+3 Saruli Caretaker
+4 Territorial Allosaurus
+3 Vorinclex
+1 Wildfire Howl
+4 Bleeding Woods
+12 Forest
+4 Karplusan Forest
+2 Mountain
+2 Stomping Ground

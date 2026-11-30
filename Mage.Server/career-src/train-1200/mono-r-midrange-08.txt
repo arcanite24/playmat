@@ -1,0 +1,20 @@
+# name: Train1200 mono-r-midrange-08
+# archetype: midrange
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Chandra, the Firebrand
+2 Famished Foragers
+3 Gadrak, the Crown-Scourge
+2 Goblin Patrol
+1 Lathliss, Dragon Queen
+1 Mask of Immolation
+3 Ojer Axonil, Deepest Might
+3 Piggy Bank
+1 Plasma Cascade
+3 Playful Shove
+3 Riveteers Requisitioner
+1 Sarkhan, Fireblood
+3 Slash, Reptile Rampager
+4 Spikefield Hazard
+4 Urabrask
+24 Mountain

@@ -1,0 +1,50 @@
+# name: Train1200 p8-brawl-bm-bg-08
+# archetype: brawl_bigmana
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Assault Drone
+1 Barrier Breach
+1 Bio-Asset Allocator
+1 Bog Initiate
+1 Claws of Wirewood
+1 Conjurer's Bauble
+1 Crested Herdcaller
+1 Cruel Alliance
+1 Culling the Weak
+1 Doctor Doom
+1 Faunsbane Troll
+1 Fleshmad Steed
+1 Golgari Cluestone
+1 Graverobber Spider
+1 Heartless Pillage
+1 Karametra's Favor
+1 Massacre Girl
+1 Moss Viper
+1 Mugato
+1 Mutant Surveyor
+1 Namazu Trader
+1 Pack Guardian
+1 Prey Upon
+1 Ravenous Sailback
+1 Rewrite Regrets
+1 Scuttling Doom Engine
+1 Sire of Seven Deaths
+1 The Chief Warg
+1 Traveling Chocobo
+1 Vampire Sovereign
+1 Vraska's Conquistador
+1 Witherbloom Command
+1 Zagoth Mamba
+1 Zombie Goliath
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+5 Forest
+1 Formidable Commons
+1 Llanowar Wastes
+1 Overgrown Tomb
+1 Promising Vein
+1 Restless Cottage
+1 Strangled Cemetery
+11 Swamp
+1 Woodland Cemetery

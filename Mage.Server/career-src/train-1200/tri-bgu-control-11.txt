@@ -1,0 +1,25 @@
+# name: Train1200 tri-bgu-control-11
+# archetype: control
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ashiok's Reaper
+1 Champion of Dusk
+2 Coerced Confession
+1 Consume the Meek
+4 Feed the Cycle
+3 Get Out
+3 Jace, Memory Adept
+2 Jaddi Offshoot
+3 Lilysplash Mentor
+3 Stingblade Assassin
+1 Summon: Shiva
+2 Trial of Ambition
+4 Underworld Sentinel
+3 Unravel
+2 Darkslick Shores
+4 Drowned Catacomb
+4 Forest
+5 Island
+4 Shipwreck Marsh
+3 Swamp
+4 Underground River

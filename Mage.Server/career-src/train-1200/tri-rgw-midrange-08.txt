@@ -1,0 +1,25 @@
+# name: Train1200 tri-rgw-midrange-08
+# archetype: midrange
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Blade of the Sixth Pride
+3 Cavalier of Thorns
+3 Cemetery Prowler
+3 Cone of Flame
+4 Huatli, Radiant Champion
+3 Jetmir, Nexus of Revels
+4 Lightning Volley
+1 Relentless Raptor
+1 Stormshriek Feral
+3 Svella, Ice Shaper
+2 Thorin Oakenshield
+3 Trostani, Three Whispers
+2 War Screecher
+1 Wild Slash
+4 Brushland
+2 Forest
+4 Jetmir's Garden
+6 Mountain
+2 Plains
+4 Sunpetal Grove
+2 Vigorbloom Annex

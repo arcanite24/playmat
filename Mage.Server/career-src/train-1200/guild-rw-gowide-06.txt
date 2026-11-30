@@ -1,0 +1,23 @@
+# name: Train1200 guild-rw-gowide-06
+# archetype: gowide
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alabaster Host Sanctifier
+3 Bre of Clan Stoutarm
+4 Cerodon Yearling
+2 Command Subadjunct
+2 Commander William Riker
+4 Form a Posse
+3 Haazda Marshal
+2 High Noon
+2 Jor Kadeen, First Goldwarden
+1 Lorehold Command
+4 Odric, Blood-Cursed
+2 Savai Sabertooth
+4 Stensia Uprising
+3 Thorin Oakenshield
+4 Battlefield Forge
+2 Dedicated Commons
+5 Mountain
+7 Plains
+4 Sunbaked Canyon

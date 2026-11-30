@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-brg-ctrl-06
+# archetype: brawl_ctrl
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Angrath's Fury
+1 Arasta of the Endless Web
+1 Breath Weapon
+1 Brood Butcher
+1 Burning-Tree Emissary
+1 Cave-In
+1 Chainweb Aracnir
+1 Deadly Complication
+1 Deathless Ancient
+1 Deem Worthy
+1 Descent of the Dragons
+1 Dread Presence
+1 Duel Tactics
+1 Elvish Vatkeeper
+1 Junkyard Genius
+1 Korvold, Fae-Cursed King
+1 Merciless Executioner
+1 Molten Nursery
+1 Overlord of the Balemurk
+1 Painful Truths
+1 Professor Dellian Fel
+1 Rakdos, Patron of Chaos
+1 Reckoner's Bargain
+1 Return of the Wildspeaker
+1 Riftburst Hellion
+1 Rubblebelt Maaka
+1 Ruric Thar, the Unbowed
+1 Scrabbling Claws
+1 Seismic Wave
+1 Seymour Flux
+1 Shambling Goblin
+1 Skulking Killer
+1 Terrapact Intimidator
+1 Tyrant of Valakut
+1 Vampiric Rites
+1 Badlands
+1 Blackcleave Cliffs
+1 Blooming Marsh
+1 Cinder Marsh
+1 Darigaaz's Caldera
+1 Dragonskull Summit
+4 Forest
+1 Haunted Ridge
+6 Mountain
+1 Overgrown Tomb
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+2 Swamp
+1 Woodland Cemetery
+1 Ziatora's Proving Ground

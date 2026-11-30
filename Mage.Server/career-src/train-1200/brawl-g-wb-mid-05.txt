@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-wb-mid-05
+# archetype: brawl_mid
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Airdrop Aeronauts
+1 Bleeding Edge
+1 Blood Scrivener
+1 Celestial Crusader
+1 Encumbered Reejerey
+1 Fragmentize
+1 Goring Warplow
+1 Gravecrawler
+1 Hired Blade
+1 Hour of Glory
+1 Hunted Nightmare
+1 Intrepid Adversary
+1 Isolation Zone
+1 Jirina, Dauntless General
+1 Kalakscion, Hunger Tyrant
+1 Kingpin's Pet
+1 Kunoros, Hound of Athreos
+1 Mage-Ring Responder
+1 Mardu Shadowspear
+1 Massacre Girl, Known Killer
+1 Monoist Sentry
+1 Mouse Trapper
+1 Necrotic Fumes
+1 Path of Peril
+1 Seal from Existence
+1 Secret Rendezvous
+1 Sidewinder Sliver
+1 Sundial, Dawn Tyrant
+1 Swarm, Being of Bees
+1 Syr Vondam, the Lucent
+1 Tooth Collector
+1 Undercity Dire Rat
+1 Vulpikeet
+1 Wardscale Dragon
+1 Zoraline, Cosmos Caller
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Forsaken Sanctuary
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+7 Plains
+1 Shattered Sanctum
+1 Silverquill Campus
+9 Swamp

@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-bgu-01
+# archetype: hard_control
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agent Frank Horrigan
+2 Blunt the Assault
+1 Bogslither's Embrace
+3 Bone to Ash
+1 Brushwagg
+4 Come Back Wrong
+2 Divert Disaster
+4 Glissa, Herald of Predation
+4 Growth Spiral
+2 Highly Illogical
+3 Silkweaver Elite
+2 Sunbringer's Touch
+4 Wild Instincts
+2 Zephyr Sentinel
+5 Forest
+4 Hinterland Harbor
+2 Island
+4 Lakeside Shack
+4 Swamp
+2 Transformative Commons
+4 Zagoth Triome

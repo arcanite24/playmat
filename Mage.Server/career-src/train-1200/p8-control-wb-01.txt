@@ -1,0 +1,22 @@
+# name: Train1200 p8-control-wb-01
+# archetype: hard_control
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arc Spitter
+2 Bleeding Edge
+4 Chancellor Gorkon
+2 Daring Demolition
+4 Gideon Blackblade
+3 Gravepurge
+2 Imperial Subduer
+4 Merciless Resolve
+4 Path of Peril
+4 Rapier Wit
+1 Sengir Vampire
+2 Sparring Mummy
+2 Stoneforge Mystic
+4 Concealed Courtyard
+2 Isolated Chapel
+5 Plains
+4 Shattered Sanctum
+10 Swamp

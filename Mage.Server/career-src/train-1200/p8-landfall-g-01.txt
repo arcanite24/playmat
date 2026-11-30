@@ -1,0 +1,21 @@
+# name: Train1200 p8-landfall-g-01
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Dancing from Dark to Dawn
+2 Down in the Valley
+2 Earthbender Ascension
+4 Explore
+2 Gala Greeters
+1 Ghirapur Orrery
+2 Moopsy
+2 Nissa's Defeat
+1 Nissa, Vital Force
+1 Primeval Bounty
+3 Prismatic Undercurrents
+2 Saurian Explorer
+2 Scale the Heights
+4 Tomakul Honor Guard
+3 Weather Maker
+22 Forest
+3 Obscura Storefront

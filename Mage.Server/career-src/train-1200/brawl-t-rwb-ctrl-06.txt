@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-rwb-ctrl-06
+# archetype: brawl_ctrl
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avacynian Priest
+1 Baneslayer Angel
+1 Brotherhood's End
+1 Bull Cerodon
+1 Butcher of the Horde
+1 Chosen by Heliod
+1 Concentrated Fire
+1 Corpse Explosion
+1 Cruel Cut
+1 Dauntless Scrapbot
+1 Falkenrath Perforator
+1 Gilded Cerodon
+1 Heart-Piercer Manticore
+1 Hylda's Crown of Winter
+1 Join the Dead
+1 Kellan, the Fae-Blooded
+1 Kolaghan, the Storm's Fury
+1 Kozilek's Channeler
+1 Live Fast
+1 Mardu Roughrider
+1 Molten Blast
+1 Orator of Ojutai
+1 Orcish Vandal
+1 Phyrexian Warhorse
+1 Puncturing Light
+1 Queen Kayla bin-Kroog
+1 Rebel Salvo
+1 Riot Control
+1 Scrapheap Scrounger
+1 Shoot the Sheriff
+1 Shrike Harpy
+1 Star-Crowned Stag
+1 Tiamat's Fanatics
+1 Vengeful Possession
+1 Wedding Invitation
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Dragonskull Summit
+1 Haunted Ridge
+1 Inspiring Vantage
+4 Mountain
+1 Nomad Outpost
+4 Plains
+1 Raucous Carnival
+1 Savai Triome
+1 Smoldering Marsh
+1 Sulfurous Springs
+1 Sunbaked Canyon
+4 Swamp

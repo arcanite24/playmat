@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-gw-05
+# archetype: vehicles
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 70,000 Light-Years from Home
+1 Beastbond Outcaster
+3 Centaur Safeguard
+1 Creeping Mold
+2 Devoted Crop-Mate
+2 Drover Grizzly
+2 Excavation Mole
+2 Legion's Judgment
+4 Marwyn, the Preserver
+1 Mortarpod
+2 Oil-Gorger Troll
+3 Park Heights Pegasus
+2 Skystinger
+3 Spider-Mobile
+4 Stiltzkin, Moogle Merchant
+4 Turtle Van
+4 Canopy Vista
+10 Forest
+2 Horizon Canopy
+3 Plains
+4 Sunpetal Grove

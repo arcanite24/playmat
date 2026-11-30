@@ -1,0 +1,21 @@
+# name: Train1200 p8-ramp-bg-08
+# archetype: bigmana_ramp
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Basal Thrull
+3 Black Market Connections
+2 Blighted Blackthorn
+1 Deadly Embrace
+4 Dread Rider
+2 Esper Origins
+3 Kraul Raider
+4 Ranging Raptors
+4 Seedship Broodtender
+2 Summon: Anima
+2 Tome of the Guildpact
+4 Undercity's Embrace
+4 Blooming Marsh
+2 Forest
+2 Strangled Cemetery
+14 Swamp
+4 Woodland Cemetery

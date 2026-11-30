@@ -1,0 +1,24 @@
+# name: Train1200 p8-landfall-rg-03
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Akoum Hellkite
+1 Ancestors' Aid
+2 Axgard Artisan
+2 Blazing Firesinger
+2 Blitz Hellion
+4 Giantfall
+2 Pathmaker Initiate
+1 Pheres-Band Tromper
+4 Red Herring
+2 Retreat to Kazandu
+1 Rune of Speed
+4 Sarkhan, Dragon Ascendant
+4 Scion Summoner
+3 Tannuk, Memorial Ensign
+2 Cinder Glade
+2 Forest
+10 Mountain
+3 Promising Vein
+4 Rootbound Crag
+4 Stomping Ground

@@ -1,0 +1,22 @@
+# name: Train1200 mono-u-control-12
+# archetype: control
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Argentum Masticore
+1 Asinine Antics
+4 Blink of an Eye
+1 Chrome Host Seedshark
+2 Concerted Defense
+2 Docent of Perfection
+2 Into the Roil
+2 Jwari Disruption
+2 Keep Safe
+3 Mu Yanling, Sky Dancer
+1 Riddlemaster Sphinx
+2 Startle
+2 Technodrome
+2 Teferi, Temporal Pilgrim
+4 Thassa, God of the Sea
+1 Tragic Lesson
+2 Unity of Purpose
+25 Island

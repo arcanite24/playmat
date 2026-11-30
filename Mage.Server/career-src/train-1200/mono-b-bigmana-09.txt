@@ -1,0 +1,18 @@
+# name: Train1200 mono-b-bigmana-09
+# archetype: bigmana
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Black Market Connections
+3 Common Crook
+3 Demon of Catastrophes
+3 Demonlord Belzenlok
+3 Doom Whisperer
+4 Elegy Acolyte
+2 Garruk, Veiled Butcher
+3 Giant's Boulder
+1 Gruesome Fate
+2 Sephiroth, Fabled SOLDIER
+3 Seymour Flux
+2 Sorin the Mirthless
+2 Waste Not
+26 Swamp

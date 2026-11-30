@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rg-mid-05
+# archetype: brawl_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Badgermole Cub
+1 Barbtooth Wurm
+1 Bark-Knuckle Boxer
+1 Battle-Scarred Goblin
+1 Brimstone Volley
+1 Case of the Burning Masks
+1 Chandra's Flame Wave
+1 Colossadactyl
+1 Concord with the Kami
+1 Diversion Specialist
+1 Doomskar Warrior
+1 Dori, Bearer of Friends
+1 Elder Gargaroth
+1 Endrider Catalyzer
+1 Environmental Scientist
+1 Greenbelt Radical
+1 Guy in the Chair
+1 High-Rise Sawjack
+1 Iroas's Blessing
+1 Malamet Battle Glyph
+1 Mogis's Warhound
+1 Obliterating Bolt
+1 Pestbrood Sloth
+1 Pouncing Cheetah
+1 Quilled Charger
+1 Savage Ventmaw
+1 Stadium Headliner
+1 Syr Carah, the Bold
+1 Teachings of the Kirin
+1 Thornfist Striker
+1 Thraben Gargoyle
+1 Thundering Spineback
+1 Ultron, Artificial Malevolence
+1 Venerated Rotpriest
+1 Verdurous Gearhulk
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+11 Forest
+1 Gongaga, Reactor Town
+1 Karplusan Forest
+5 Mountain
+1 Restless Ridgeline
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground

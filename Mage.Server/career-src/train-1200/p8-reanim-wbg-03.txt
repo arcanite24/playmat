@@ -1,0 +1,24 @@
+# name: Train1200 p8-reanim-wbg-03
+# archetype: reanimator
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Crawling Infestation
+2 Dawn of Hope
+3 Deal Broker
+1 Eldrazi Devastator
+3 Hill Giant Herdgorger
+4 Informed Inkwright
+3 Long Road Home
+1 Makindi Aeronaut
+2 Meanders Guide
+4 Old Fat Spider
+3 Recommission
+3 The Restoration of Eiganjo
+3 Yathan Roadwatcher
+4 Brushland
+3 Forest
+4 Horizon Canopy
+5 Plains
+4 Razorverge Thicket
+2 Sunpetal Grove
+3 Swamp

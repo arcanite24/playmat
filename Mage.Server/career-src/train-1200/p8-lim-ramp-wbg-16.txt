@@ -1,0 +1,41 @@
+# name: Train1200 p8-lim-ramp-wbg-16
+# archetype: limited_ramp
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Araba Mothrider
+1 Assembly-Worker
+1 Auriok Transfixer
+1 Bellowing Tanglewurm
+2 Bitter Downfall
+1 Bounding Felidar
+1 Briarpack Alpha
+1 Cave Tiger
+1 Consuming Ashes
+2 Devout Witness
+2 Duskwatch Hunter
+1 Fragmentize
+1 Golgari Locket
+1 Implement of Ferocity
+1 Ivorytusk Fortress
+1 Jewel Thief
+1 Maalfeld Twins
+1 Majestic Auricorn
+1 Master of Pearls
+1 Nissa, Resurgent Animist
+2 Ondu War Cleric
+1 Orzhov Keyrune
+1 Price of Fame
+1 Prizefighter Construct
+1 Skull Raid
+2 Sporemound
+1 Thalia and The Gitrog Monster
+1 Tinybones, the Pickpocket
+2 Whiskervale Forerunner
+2 Brokers Hideout
+2 Brushland
+3 Forest
+2 Grove of the Guardian
+2 Overgrown Farmland
+4 Plains
+2 Razorverge Thicket
+8 Swamp

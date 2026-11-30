@@ -1,0 +1,36 @@
+# name: Train1200 lim-t-gur-aggro-02
+# archetype: limited_aggro
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ashmouth Hound
+2 Ball Lightning
+1 Barbary Apes
+1 Bellows Lizard
+1 Blossoming Defense
+2 Broadside Barrage
+1 Brooding Saurian
+2 Centaur Chieftain
+2 Corellian Gunship
+2 Dakra Mystic
+2 Faerie Duelist
+2 Firemind's Research
+1 Flaring Cinder
+1 Giant Adephage
+2 Kindled Fury
+1 Krenko's Buzzcrusher
+2 Makeshift Munitions
+1 Mouser Foundry
+1 Mowu, Loyal Companion
+2 Sawblade Scamp
+1 Skyship Stalker
+1 Summon: Shiva
+2 Third Path Iconoclast
+1 Umara Entangler
+2 Weftstalker Ardent
+4 Forest
+2 Island
+9 Mountain
+2 Peculiar Lighthouse
+2 Shivan Reef
+2 Spirebluff Canal
+2 Stormcarved Coast

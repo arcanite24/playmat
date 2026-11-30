@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-br-aggro-02
+# archetype: brawl_aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Augmenting Automaton
+1 Blazing Rootwalla
+1 Bludgeoning Pain
+1 Bogslither's Embrace
+1 Brass Gnat
+1 Callous Sell-Sword
+1 Chaos Channeler
+1 Char
+1 Dominating Vampire
+1 Dreadhorde Arcanist
+1 Festering Mummy
+1 Flayer Drone
+1 Go for Blood
+1 Goblin Surveyor
+1 Grand Ball Guest
+1 Grim Repriser
+1 Harried Spearguard
+1 Homing Lightning
+1 Liliana's Scrounger
+1 Masked Meower
+1 Minister of Pain
+1 Moonrager's Slash
+1 Nightfire Giant
+1 Olivia, Mobilized for War
+1 Oreplate Pangolin
+1 Pyromantic Pilgrim
+1 Rakdos Locket
+1 Rakdos, Lord of Riots
+1 Ruinous Gremlin
+1 Seismic Monstrosaur
+1 Storm Strike
+1 Stormclaw Rager
+1 Subira, Tulzidi Caravanner
+1 Tavern Swindler
+1 Thrashing Frontliner
+1 Tinybones, Trinket Thief
+1 Badlands
+1 Blackcleave Cliffs
+1 Canyon Slough
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Haunted Ridge
+13 Mountain
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+2 Swamp

@@ -1,0 +1,19 @@
+# name: Train1200 p8-landfall-g-03
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Attercop
+4 Case of the Locked Hothouse
+1 Chocobo Racetrack
+3 Earthbender Ascension
+3 Enter the Unknown
+3 Ghirapur Orrery
+3 Jake Sisko, War Correspondent
+2 Kazandu Nectarpot
+3 Murasa Ranger
+1 Nissa, Vital Force
+4 Outmuscle
+1 Universal Solvent
+4 Zendikar's Roil
+22 Forest
+3 Promising Vein

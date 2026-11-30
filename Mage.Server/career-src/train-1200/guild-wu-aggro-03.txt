@@ -1,0 +1,24 @@
+# name: Train1200 guild-wu-aggro-03
+# archetype: aggro
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Academic Ascent
+2 Alaborn Grenadier
+1 Apprentice Sorcerer
+1 Auspicious Arrival
+3 Digsite Engineer
+3 Eidolon of Philosophy
+2 Galestrike
+3 Gold-Forged Thopteryx
+2 Mardu Woe-Reaper
+4 Ravenous Amulet
+4 Silverbeak Griffin
+4 Sokka, Lateral Strategist
+3 Tiger-Seal
+2 Watcher of the Spheres
+3 Whoosh!
+4 Abandoned Campground
+4 Cloudcrest Lake
+2 Island
+9 Plains
+2 Seachrome Coast

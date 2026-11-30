@@ -1,0 +1,23 @@
+# name: Train1200 guild-rg-bigmana-16
+# archetype: bigmana
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Burning-Tree Emissary
+4 Coliseum Behemoth
+3 Electro, Assaulting Battery
+3 Explore
+3 Galewind Moose
+2 Letter of Acceptance
+2 Mina and Denn, Wildborn
+1 Mongoose Lizard
+2 Network Terminal
+2 Sudden Shock
+2 Supportive Parents
+2 Tin Street Gossip
+3 Vance's Blasting Cannons
+1 Wildfire Howl
+2 Cinder Glade
+4 Copperline Gorge
+9 Forest
+4 Karplusan Forest
+7 Mountain

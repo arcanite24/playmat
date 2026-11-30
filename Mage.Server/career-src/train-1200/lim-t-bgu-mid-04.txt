@@ -1,0 +1,43 @@
+# name: Train1200 lim-t-bgu-mid-04
+# archetype: limited_mid
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alchemist's Retrieval
+2 Ambush Krotiq
+1 Blood Researcher
+1 Careful Study
+2 Contraband Kingpin
+1 Curious Forager
+1 Dihada's Ploy
+1 Elderleaf Mentor
+1 Ghirapur Guide
+1 Gravelgill Scoundrel
+1 Hollow Scavenger
+1 Inkrise Infiltrator
+2 Korozda Guildmage
+1 Necropolis Regent
+1 Nimbus Naiad
+1 Omega, Heartless Evolution
+1 Oracle's Restoration
+1 Pharika, God of Affliction
+1 Plow Through
+1 Priest of Forgotten Gods
+1 Rampart Hunter
+1 Reaver Ambush
+1 Release to the Wind
+1 Returned Phalanx
+1 Rubblebelt Maverick
+1 Sea-Dasher Octopus
+1 Thief of Sanity
+1 Tidepool Turtle
+2 Vedalken Blademaster
+1 Vines of the Recluse
+1 Wiccan, Rising Magician
+1 Zimone and Dina
+7 Forest
+5 Island
+2 Murky Sewer
+2 Opulent Palace
+2 Shipwreck Marsh
+2 Strangled Cemetery
+4 Swamp

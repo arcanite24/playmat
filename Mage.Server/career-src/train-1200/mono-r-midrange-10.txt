@@ -1,0 +1,20 @@
+# name: Train1200 mono-r-midrange-10
+# archetype: midrange
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Avaricious Dragon
+1 Chandra, Novice Pyromancer
+3 Dismissive Pyromancer
+2 Grabby Giant
+2 Inferno of the Star Mounts
+4 Jaya, Venerated Firemage
+3 Leyline Tyrant
+2 Nova Hellkite
+1 Plasma Cascade
+2 Pyrotechnic Performer
+3 Rescue Leopard
+2 Searing Blaze
+1 Shrapnel Blast
+3 Tweeze
+3 Whiskerquill Scribe
+24 Mountain

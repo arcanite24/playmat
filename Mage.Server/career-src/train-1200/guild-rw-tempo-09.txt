@@ -1,0 +1,25 @@
+# name: Train1200 guild-rw-tempo-09
+# archetype: tempo
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Cackling Flames
+1 Char
+3 Cloudspire Coordinator
+2 Discerning Peddler
+2 Grab the Prize
+1 Incisor Glider
+4 Kirol, History Buff
+2 Lorehold Command
+1 Make Your Mark
+3 Provoke the Trolls
+3 Reality Hemorrhage
+2 Rescue Leopard
+2 Searing Barb
+4 Sun Warriors
+2 Touch of the Void
+3 Vanguard of the Rose
+4 Battlefield Forge
+2 Clifftop Retreat
+4 Inspiring Vantage
+10 Mountain
+2 Plains

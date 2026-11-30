@@ -1,0 +1,25 @@
+# name: Train1200 tri-ubr-midrange-08
+# archetype: midrange
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Anje's Ravager
+4 Ashenmoor Gouger
+3 Blightbelly Rat
+2 Body Dropper
+4 Broadside Barrage
+3 Dragonlord Kolaghan
+2 Exquisite Firecraft
+3 Neheb, Dreadhorde Champion
+1 Niv-Mizzet, Dracogenius
+1 Rakdos Charm
+2 Shrapnel Blast
+3 Tokka & Rahzar, Terrible Twos
+2 Valduk, Keeper of the Flame
+3 Vibrant Outburst
+4 Crosis's Catacombs
+4 Haunted Ridge
+2 Island
+6 Mountain
+2 Razortrap Gorge
+4 Sulfurous Springs
+2 Swamp

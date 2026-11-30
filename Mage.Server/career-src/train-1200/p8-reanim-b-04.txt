@@ -1,0 +1,21 @@
+# name: Train1200 p8-reanim-b-04
+# archetype: reanimator
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Back on Track
+1 Ballista Charger
+1 Bonecaller Cleric
+2 Corroding Dragonstorm
+1 Funeral Rites
+3 Grave Strength
+4 Gravewaker
+2 Huskburster Swarm
+4 Liliana the Repentant
+2 Liliana, Death's Majesty
+2 Live or Die
+2 Resistance Is Futile
+2 Shinra Reinforcements
+3 Skysovereign, Consul Flagship
+2 The Last Ride
+2 Vilis, Broker of Blood
+25 Swamp

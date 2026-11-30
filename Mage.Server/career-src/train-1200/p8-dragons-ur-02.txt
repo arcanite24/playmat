@@ -1,0 +1,24 @@
+# name: Train1200 p8-dragons-ur-02
+# archetype: tribal_big (Dragon)
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Belltoll Dragon
+4 Captive Weird
+3 Clutch of Currents
+1 Corsair Captain
+1 Dalakos, Crafter of Wonders
+3 Dragon Turtle
+3 Ghitu Amplifier
+1 Igneous Inspiration
+1 Marang River Regent
+2 Oculus Whelp
+4 Runescale Stormbrood
+4 Scourge of Valkas
+2 Skyship Plunderer
+1 Splatter Technique
+2 Stingerback Terror
+7 Island
+8 Mountain
+4 Shivan Reef
+2 Stormcarved Coast
+4 Sulfur Falls

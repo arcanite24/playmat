@@ -1,0 +1,19 @@
+# name: Train1200 mono-r-aggro-02
+# archetype: aggro
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archwing Dragon
+4 Ash Zealot
+2 Chandra, Novice Pyromancer
+3 Chandra, Torch of Defiance
+2 Defiler of Instinct
+4 Emeritus of Conflict
+2 Felonious Rage
+3 Flameblade Adept
+2 Flick a Coin
+2 Goblin Blast-Runner
+3 Goldnight Castigator
+4 Misty Knight, Hero for Hire
+2 Reinforced Ronin
+3 Zariel, Archduke of Avernus
+22 Mountain

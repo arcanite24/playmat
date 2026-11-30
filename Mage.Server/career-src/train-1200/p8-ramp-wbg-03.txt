@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-wbg-03
+# archetype: bigmana_ramp
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abzan Banner
+4 Athreos, Shroud-Veiled
+4 Bitter Downfall
+3 Charcoal Diamond
+1 Cleanse
+2 Haliya, Ascendant Cadet
+2 Indatha Crystal
+4 Ketramose, the New Dawn
+1 Oashra Cultivator
+4 Pitiless Pontiff
+2 Selesnya Keyrune
+1 Strike Team Commando
+4 Woolly Loxodon
+4 Caves of Koilos
+4 Concealed Courtyard
+8 Forest
+4 Neglected Manor
+2 Plains
+2 Sandsteppe Citadel
+2 Swamp

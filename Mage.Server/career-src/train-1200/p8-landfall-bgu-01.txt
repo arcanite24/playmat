@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-bgu-01
+# archetype: landfall
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Dark Deed
+2 Dimir Keyrune
+3 Eject the Warp Core
+4 Frilled Oculus
+4 Ghastly Gloomhunter
+3 Guul Draz Overseer
+1 Ingenious Mastery
+1 Kazandu Mammoth
+2 Kheru Goldkeeper
+2 Nimbus of the Isles
+3 Nissa of Shadowed Boughs
+4 Retreat to Coralhelm
+3 Silumgar Monument
+1 Vampire Revenant
+4 Darkslick Shores
+4 Drowned Catacomb
+3 Forest
+1 Island
+2 Murky Sewer
+4 Sunken Hollow
+4 Swamp
+3 Vibrant Cityscape

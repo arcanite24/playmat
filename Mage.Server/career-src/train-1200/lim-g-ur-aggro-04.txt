@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-ur-aggro-04
+# archetype: limited_aggro
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aether Chaser
+1 Aethersquall Ancient
+2 Akroan Crusader
+2 Astonishing Spider-Man
+1 Bloodrage Brawler
+1 Bull Rush
+1 Callous Dismissal
+1 Char
+1 Cunning Coyote
+1 Dance with Devils
+1 Eager Construct
+1 Fearless Swashbuckler
+2 Illvoi Galeblade
+1 Infuriate
+2 Jhoira, Ageless Innovator
+1 Lightning Stormkin
+2 Niblis of Frost
+2 Orazca Raptor
+1 Ray Fillet, Man Ray
+1 Sahagin
+1 Smash to Smithereens
+1 Sweep Away
+1 Thundering Raiju
+1 Treetop Freedom Fighters
+1 Underworld Rage-Hound
+2 Unexplained Disappearance
+1 Unstoppable Ogre
+1 Urabrask, Heretic Praetor
+1 You Come to the Gnoll Camp
+6 Island
+12 Mountain
+2 Peculiar Lighthouse
+1 Spirebluff Canal
+2 Sulfur Falls

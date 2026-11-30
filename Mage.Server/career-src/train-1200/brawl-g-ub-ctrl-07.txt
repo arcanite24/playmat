@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-ub-ctrl-07
+# archetype: brawl_ctrl
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aethertide Whale
+1 Bonepicker Skirge
+1 Cunning Geysermage
+1 Deathless Pilot
+1 Destroy the Evidence
+1 Dimir Cutpurse
+1 Dusk Charger
+1 Eliminate the Competition
+1 Epicure of Blood
+1 Fell
+1 Garruk, Veiled Butcher
+1 Gollum the Abandoned
+1 Liliana's Scorn
+1 Lord Skitter, Sewer King
+1 Mouth of the Storm
+1 Open into Wonder
+1 Out of Air
+1 Prismite
+1 Quicken
+1 Rage-Scarred Berserker
+1 Rampaging Spiketail
+1 Revenge of the Rats
+1 Rewind
+1 Ritual of Soot
+1 Shadowstorm Vizier
+1 Shefet Archfiend
+1 Shinra Reinforcements
+1 Silumgar Butcher
+1 Spreading Rot
+1 Stingblade Assassin
+1 Surgical Skullbomb
+1 Twist Reality
+1 Virulent Silencer
+1 We Say Thee Nay!
+1 Withering Curse
+1 Creeping Tar Pit
+1 Darkslick Shores
+1 Drowned Catacomb
+4 Island
+1 Murky Sewer
+1 Shipwreck Marsh
+1 Submerged Boneyard
+1 Sunken Hollow
+12 Swamp
+1 Temple of Deceit
+1 Underground River

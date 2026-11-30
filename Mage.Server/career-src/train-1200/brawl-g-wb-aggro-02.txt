@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-wb-aggro-02
+# archetype: brawl_aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avian Changeling
+1 Battlewise Aven
+1 Captain America, Skybound
+1 Captain America, Unbowed
+1 Captain Jean-Luc Picard
+1 Chief of the Edge
+1 Collective Brutality
+1 Corpse Knight
+1 Demonlord Belzenlok
+1 Duskwielder
+1 Fleshtaker
+1 Flitting Guerrilla
+1 Frostbridge Guard
+1 Greed's Gambit
+1 Griffin Protector
+1 Guardian of the Great Door
+1 Heir of Falkenrath
+1 Kain, Traitorous Dragoon
+1 Karai's Technique
+1 LAAT Gunship
+1 Luke Cage, Power Man
+1 Paramecia Coloniex
+1 Precinct Captain
+1 Profane Procession
+1 Scales of Shale
+1 Seraph of New Capenna
+1 Silverquill Apprentice
+1 Silverquill Silencer
+1 Sludge Crawler
+1 The Death of Gwen Stacy
+1 Thrill-Kill Assassin
+1 Timid Shieldbearer
+1 Treacherous Greed
+1 Twilight Panther
+1 Vengeful Villagers
+1 Zahur, Glory's Past
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Forlorn Flats
+1 Great Arashin City
+1 Insomnia, Crown City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+9 Plains
+1 Shattered Sanctum
+6 Swamp

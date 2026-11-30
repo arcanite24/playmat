@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-gw-aggro-03
+# archetype: limited_aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherstream Leopard
+1 Arrester's Zeal
+1 Aven Skirmisher
+1 Ballroom Brawlers
+1 Bishop of Wings
+2 Bontu's Monument
+2 Choose Your Weapon
+1 Coeurl
+1 Composer of Spring
+1 Daring Skyjek
+1 Dragonsguard Elite
+2 Expel
+2 Flash Thompson, Spider-Fan
+1 Garruk's Harbinger
+1 Gift of Growth
+1 Gigantoad
+1 Hound Tamer
+1 Howling Galefang
+1 Impassioned Orator
+1 Karn, Argent Defender
+1 Nadaar, Selfless Paladin
+1 Neighborhood Guardian
+1 Rip, Spawn Hunter
+2 Roaring Primadox
+2 Scrapshooter
+2 Skola Grovedancer
+1 Skysnare Spider
+1 Spectacular Tactics
+1 Thwip!
+1 Voice of the Blessed
+2 Brushland
+9 Forest
+1 Grove of the Guardian
+2 Overgrown Farmland
+9 Plains

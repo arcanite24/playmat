@@ -1,0 +1,26 @@
+# name: Train1200 guild-wb-gowide-05
+# archetype: gowide
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ajani's Sunstriker
+2 Cornered by Black Mages
+2 General's Enforcer
+2 Geth, Thane of Contracts
+3 Hopeful Initiate
+2 Kinsbaile Aspirant
+2 Liliana's Steward
+1 Lolth, Spider Queen
+4 Lurking Deadeye
+1 Miner's Guidewing
+4 Phalanx Vanguard
+1 Qutrub Forayer
+1 Rally the Monastery
+3 Soul Separator
+2 Stinging Hivemaster
+2 Survive the Night
+2 Will of the All-Hunter
+2 Caves of Koilos
+4 Neglected Manor
+8 Plains
+4 Shattered Sanctum
+4 Swamp

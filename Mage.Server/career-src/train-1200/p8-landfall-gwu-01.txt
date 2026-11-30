@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-gwu-01
+# archetype: landfall
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Anafenza, Unyielding Lineage
+4 Brokers Charm
+3 Crystalline Sliver
+4 Energy Refractor
+2 Lorescale Coatl
+1 Niambi, Esteemed Speaker
+1 Select for Inspection
+2 Selesnya Cluestone
+4 Stalked Researcher
+1 Survive the Night
+2 The Mighty Thor, Jane Foster
+4 Thunderclap Wyvern
+4 Wakandan Royal Guard
+1 Winternight Stories
+4 Abandoned Campground
+2 Deserted Beach
+5 Forest
+4 Fortified Beachhead
+1 Island
+3 Obscura Storefront
+2 Plains
+4 Prairie Stream

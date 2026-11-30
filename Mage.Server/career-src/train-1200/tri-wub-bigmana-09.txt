@@ -1,0 +1,24 @@
+# name: Train1200 tri-wub-bigmana-09
+# archetype: bigmana
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Darkwater Egg
+1 Depths of Desire
+2 Dimir Locket
+1 Dream Strix
+1 Harmonious Archon
+3 Inquisitive Glimmer
+2 Letter of Acceptance
+4 Lochmere Serpent
+4 Mage's Attendant
+4 Phyrexian Fleshgorger
+4 Pitiless Horde
+4 Sink into Stupor
+1 Warden of the Inner Sky
+4 Cloudcrest Lake
+4 Fortified Beachhead
+4 Glacial Fortress
+4 Island
+2 Plains
+2 Prairie Stream
+6 Swamp

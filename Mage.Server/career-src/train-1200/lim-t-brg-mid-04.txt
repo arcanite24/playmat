@@ -1,0 +1,37 @@
+# name: Train1200 lim-t-brg-mid-04
+# archetype: limited_mid
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Angrath's Fury
+1 Bloodfire Enforcers
+2 Bonded Herdbeast
+2 Braids, Arisen Nightmare
+1 Costly Plunder
+1 Flame-Wreathed Phoenix
+1 Fleshless Gladiator
+1 Giant Cindermaw
+2 Goblin Roughrider
+2 Ob Nixilis, Captive Kingpin
+1 Oblivion's Hunger
+1 Phylath, World Sculptor
+1 Proud Wildbonder
+1 Rankle and Torbran
+1 Rhino's Rampage
+2 Riveteers Initiate
+2 Sarkhan's Rage
+1 Satyr Hedonist
+1 Skulduggery
+1 Smaug, Wicked Worm
+1 Spawn of Mayhem
+2 Storrev, Devkarin Lich
+2 Sugar Rush
+2 Ulvenwald Captive
+2 Vault Robber
+1 Zada's Commando
+2 Blackcleave Cliffs
+2 Cinder Marsh
+2 Darigaaz's Caldera
+4 Forest
+5 Mountain
+2 Razortrap Gorge
+7 Swamp

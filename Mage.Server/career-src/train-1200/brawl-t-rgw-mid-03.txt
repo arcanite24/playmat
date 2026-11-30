@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-rgw-mid-03
+# archetype: brawl_mid
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agrus Kos, Spirit of Justice
+1 Akiri, Fearless Voyager
+1 Alibou, Ancient Witness
+1 Anzrag's Rampage
+1 Benalish Lancer
+1 Chaplain of Alms
+1 Conscripted Infantry
+1 Descendant of Storms
+1 Dr. Beverly Crusher
+1 Fate of the Sun-Cryst
+1 Figure of Fable
+1 Gloom Stalker
+1 Gravestone Strider
+1 Gruul Ragebeast
+1 Jazal Goldmane
+1 Juniper Order Rootweaver
+1 King Darien XLVIII
+1 Legion Guildmage
+1 Liliana the Faultless
+1 Lupine Prototype
+1 Magmaroth
+1 Nylea's Huntmaster
+1 Paladin of the Bloodstained
+1 Patriot, Shield Wielder
+1 Pattern Matcher
+1 Raging Swordtooth
+1 Rhino's Rampage
+1 Ride Down
+1 Rith, Liberated Primeval
+1 Seedship Impact
+1 Shatter
+1 Sun Warriors
+1 Sundering Growth
+1 Tireless Hauler
+1 Wall of Blossoms
+1 Battlefield Forge
+1 Brushland
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+5 Forest
+1 Grove of the Guardian
+1 Inspiring Vantage
+1 Jetmir's Garden
+2 Mountain
+5 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass
+1 Sunpetal Grove

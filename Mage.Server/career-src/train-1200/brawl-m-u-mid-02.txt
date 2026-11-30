@@ -1,0 +1,40 @@
+# name: Train1200 brawl-m-u-mid-02
+# archetype: brawl_mid
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acid Rain
+1 Baral, Chief of Compliance
+1 Blur
+1 Cathartic Adept
+1 Chorus of the Tides
+1 Chrome Prowler
+1 Cloud Manta
+1 Consign to Memory
+1 Covetous Castaway
+1 Cursecatcher
+1 Deep-Sea Terror
+1 Geralf's Masterpiece
+1 Gravity Negator
+1 Living Tempest
+1 Marauding Brinefang
+1 Myr Convert
+1 Network Disruptor
+1 North Pole Patrol
+1 Open Communications
+1 Pirate Hat
+1 Pouncing Shoreshark
+1 Serpent of Yawning Depths
+1 Siren Reaver
+1 Skycoach Conductor
+1 Soaring Drake
+1 Splash Portal
+1 Stonework Packbeast
+1 Take the Fall
+1 Talas Lookout
+1 Temporal Machinations
+1 Three Bowls of Porridge
+1 Veteran Ice Climber
+1 Voltaic Servant
+1 Windrider Wizard
+1 Wizards of Thay
+25 Island

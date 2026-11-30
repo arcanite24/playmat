@@ -1,0 +1,27 @@
+# name: Train1200 p8-vehicles-wbg-01
+# archetype: vehicles
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Angelic Ascension
+2 Bark-Knuckle Boxer
+3 Bladed Ambassador
+1 Boggart Mischief
+3 Capenna Express
+2 Debris Beetle
+1 Glimmer Seeker
+2 Greasefang, Okiba Boss
+2 Lumbering Worldwagon
+4 Lys Alana Informant
+1 Necromancer's Assistant
+2 Orazca Frillback
+3 Pharika, God of Affliction
+4 Rattleback Apothecary
+1 The Masters of Evil
+2 Vivien's Jaguar
+2 Forest
+4 Formidable Commons
+2 Overgrown Tomb
+6 Plains
+4 Strangled Cemetery
+2 Swamp
+4 Woodland Cemetery

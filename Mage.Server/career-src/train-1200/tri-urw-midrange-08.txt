@@ -1,0 +1,26 @@
+# name: Train1200 tri-urw-midrange-08
+# archetype: midrange
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Chandra's Triumph
+1 Countless Gears Renegade
+3 Eidolon of the Great Revel
+3 Garrison Excavator
+1 Halvar, God of Battle
+2 Inti, Seneschal of the Sun
+2 Moorland Drifter
+1 Narset of the Ancient Way
+2 Retraction Helix
+4 Saheeli, Filigree Master
+2 Skewer the Critics
+3 Vraska, Soul of Stone
+2 Warren Warleader
+3 Windrider Wizard
+4 Zahid, Djinn of the Lamp
+2 Island
+2 Mountain
+2 Mystic Monastery
+4 Peculiar Lighthouse
+6 Plains
+4 Shivan Reef
+4 Stormcarved Coast

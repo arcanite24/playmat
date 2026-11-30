@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-ur-aggro-03
+# archetype: limited_aggro
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akki Underling
+2 Armory Veteran
+1 Blizzard Strix
+1 Built to Smash
+1 Chandra, the Firebrand
+1 Cold Case Cracker
+1 Electrify
+2 Enthusiastic Mechanaut
+2 Essence Flux
+1 Firemind's Research
+2 Flummoxed Cyclops
+1 Hotfoot Gnome
+1 Krenko, Baron of Tin Street
+2 Lutri, the Spellchaser
+1 Mist Intruder
+1 Molten Birth
+1 Phoenix Chick
+1 Pteramander
+2 Sarkhan, Soul Aflame
+1 Storm Strike
+2 Summit Prowler
+1 Terror of the Peaks
+1 Thundering Rebuke
+2 Triton Shorethief
+2 Voltaic Servant
+1 Weapon Surge
+2 Welkin Tern
+6 Island
+12 Mountain
+2 Spirebluff Canal
+2 Stormcarved Coast
+1 Sulfur Falls

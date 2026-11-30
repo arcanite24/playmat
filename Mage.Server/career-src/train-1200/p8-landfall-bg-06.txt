@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-bg-06
+# archetype: landfall
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ahriman
+1 Atomize
+3 Banshee of the Dread Choir
+2 Cateran Kidnappers
+2 Cavern Whisperer
+3 City of Death
+1 Deathrite Shaman
+3 Down in the Valley
+3 Eternal Taskmaster
+2 Geth, Thane of Contracts
+3 Gnawing Vermin
+1 Ostrich-Horse
+4 Putrefy
+2 Sanitarium Skeleton
+1 Scourgemark
+2 Stonework Packbeast
+4 Deathcap Glade
+2 Forest
+4 Formidable Commons
+2 Llanowar Wastes
+9 Swamp
+4 Warped Landscape

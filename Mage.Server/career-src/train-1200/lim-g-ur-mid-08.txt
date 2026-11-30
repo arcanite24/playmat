@@ -1,0 +1,34 @@
+# name: Train1200 lim-g-ur-mid-08
+# archetype: limited_mid
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Baxter Stockman
+1 Borderland Minotaur
+2 Crossway Vampire
+2 Dahar Master
+1 Enthusiastic Study
+1 Entity Tracker
+2 Floodpits Drowner
+1 Furious Bellow
+2 General Traag, Heart of Stone
+1 Glint-Nest Crane
+1 Heavyweight Demolisher
+1 Il Mheg Pixie
+1 Improbable Alliance
+1 Keeper of the Quiet Hour
+1 Oin the Brave
+2 Outpost Siege
+2 Peerless Samurai
+2 Piggy Bank
+1 Ruination Guide
+2 Sanctuary Smasher
+2 Slick Imitator
+2 Soulknife Spy
+2 Spireside Infiltrator
+1 Suplex
+1 Warchief Giant
+3 Island
+16 Mountain
+2 Peculiar Lighthouse
+2 Shivan Reef
+1 Stormcarved Coast

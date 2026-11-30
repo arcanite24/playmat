@@ -1,0 +1,27 @@
+# name: Train1200 tri-bgu-gowide-03
+# archetype: gowide
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ana Disciple
+1 Cruel Cut
+3 Desculpting Blast
+1 Duskmantle Guildmage
+3 Inexorable Blob
+3 June, Bounty Hunter
+1 Kiora, Master of the Depths
+2 Mischievous Sneakling
+2 Rankle, Master of Pranks
+2 Tavern Swindler
+3 The Goose Mother
+1 Trading Post
+2 Underhanded Designs
+4 Vampire of the Dire Moon
+4 Warped Physique
+4 Zimone and Dina
+4 Darkslick Shores
+4 Forest
+1 Island
+4 Shipwreck Marsh
+2 Sunken Hollow
+2 Swamp
+4 Underground River

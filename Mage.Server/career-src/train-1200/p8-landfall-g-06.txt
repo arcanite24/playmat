@@ -1,0 +1,22 @@
+# name: Train1200 p8-landfall-g-06
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Azusa's Many Journeys
+3 Balamb T-Rexaur
+2 Bamboo Grove Archer
+1 Bear Trap
+2 Bumbleflower's Sharepot
+2 Down in the Valley
+2 Embodiment of Insight
+3 Enter the Unknown
+1 Gold Rush
+4 Hulking Raptor
+3 Mutagen Man, Living Ooze
+1 Pictures of Spider-Man
+1 Prismatic Undercurrents
+3 Shang-Chi, Master of Kung Fu
+2 Venomsac Lagac
+3 Wild Wanderer
+4 Cabaretti Courtyard
+21 Forest

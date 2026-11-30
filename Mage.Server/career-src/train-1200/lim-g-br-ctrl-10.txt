@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-br-ctrl-10
+# archetype: limited_ctrl
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ashenmoor Gouger
+1 Balduvian Horde
+1 Basalt Gargoyle
+2 Bolg of the North
+1 Breath Weapon
+1 Chain Reaction
+2 Coal Stoker
+1 Dashing Bloodsucker
+1 Deathbellow Raider
+2 Deem Worthy
+1 Deface
+1 Demonlord Belzenlok
+1 Dire Fleet Ravager
+1 Feed the Swarm
+1 Garna, Bloodfist of Keld
+1 Havoc Jester
+1 Impractical Joke
+2 Invasion of Kaldheim
+2 Invoke Despair
+2 Keeper of the Lens
+1 Powerstone Fracture
+1 Rock Soldiers
+1 Spark Harvest
+1 Thunderbreak Regent
+1 Ukud Cobra
+2 Vial Smasher, Gleeful Grenadier
+1 Zodiark, Umbral God
+2 Badlands
+9 Mountain
+2 Smoldering Marsh
+1 Sulfurous Springs
+11 Swamp

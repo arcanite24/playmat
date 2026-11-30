@@ -1,0 +1,19 @@
+# name: Train1200 mono-u-midrange-05
+# archetype: midrange
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Erratic Visionary
+4 Gadwick, the Wizened
+2 Hermitic Nautilus
+4 Hullbreaker Horror
+3 Into the Roil
+4 Jace, Unraveler of Secrets
+2 Kefnet the Mindful
+2 Lyra, Tolarian Archangel
+2 Reservoir Kraken
+1 Rod of Ruin
+4 Siren's Ruse
+2 Skystrike Officer
+3 Technodrome
+2 Vantress Gargoyle
+24 Island

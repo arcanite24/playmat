@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-bgu-04
+# archetype: bigmana_ramp
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Assassin's Trophy
+2 Curate
+1 Darkness Descends
+4 Diligent Excavator
+2 Frilled Sea Serpent
+1 Gilded Pinions
+2 Glarb, Calamity's Augur
+2 Hundred-Battle Veteran
+3 Midnight Clock
+4 Mon Calamari Cruiser
+4 Psychic Symbiont
+2 Skulduggery
+4 The Sackville-Bagginses
+1 Whirler Rogue
+4 Darkslick Shores
+4 Drowned Catacomb
+3 Forest
+7 Island
+4 Shipwreck Marsh
+2 Sunken Hollow
+2 Swamp

@@ -1,0 +1,25 @@
+# name: Train1200 tri-gwu-midrange-07
+# archetype: midrange
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Alert Heedbonder
+3 Arcades, the Strategist
+1 Blasting Station
+1 Colossal Dreadmaw
+1 Fell the Pheasant
+4 Jace, Mirror Mage
+2 Jem Lightfoote, Sky Explorer
+3 Katara, the Fearless
+4 Mechan Shieldmate
+3 Pelakka Wurm
+2 Shepherd of the Flock
+2 Swift Response
+2 Trelasarra, Moon Dancer
+4 Turn into a Pumpkin
+4 Botanical Sanctum
+4 Dreamroot Cascade
+2 Forest
+2 Island
+6 Plains
+4 Spara's Headquarters
+2 Transformative Commons

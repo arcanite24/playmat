@@ -1,0 +1,41 @@
+# name: Train1200 lim-t-rwb-aggro-02
+# archetype: limited_aggro
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Armix, Filigree Thrasher
+2 Auger Spree
+2 Blazing Hellhound
+1 Bolt Hound
+1 Bone-Cairn Butcher
+1 Burn, Burn, Tree and Fern
+1 Death in the Family
+2 Deathgreeter
+1 Fearless Liberator
+1 Final Vengeance
+1 Gearshift Ace
+1 Jecht, Reluctant Guardian
+1 Justiciar's Portal
+1 Koll, the Forgemaster
+2 Mardu Charm
+1 Orzhov Enforcer
+1 Pack Mastiff
+1 Panicked Bystander
+1 Rearing Embermare
+2 Ripchain Razorkin
+1 Rouse the Mob
+2 Shrouded Shepherd
+1 Siege Smash
+2 Skyclave Shade
+1 Starfighter Pilot
+1 Striking Sliver
+1 Sunrise Cavalier
+1 Syr Gwyn, Hero of Ashvale
+1 Taster of Wares
+1 Urborg Scavengers
+2 Badlands
+2 Haunted Ridge
+4 Mountain
+8 Plains
+2 Razortrap Gorge
+2 Smoldering Marsh
+3 Swamp

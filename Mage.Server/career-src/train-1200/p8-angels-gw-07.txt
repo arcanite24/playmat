@@ -1,0 +1,26 @@
+# name: Train1200 p8-angels-gw-07
+# archetype: tribal_big (Angel)
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Adelbert Steiner
+3 Angel of Serenity
+3 Angel of Vitality
+1 Bontu's Monument
+1 Brightblade Stoat
+2 Champion of Arashin
+1 Cleanfall
+2 Herald of the Sun
+2 Keeper of Fables
+2 Ocelot Pride
+1 Rootrider Faun
+2 Steel Seraph
+4 The Fall of Lord Konda
+2 Topple the Statue
+2 Torgal, A Fine Hound
+3 Tuinvale Guide
+1 Victory's Herald
+4 Etched Cornfield
+2 Forest
+2 Overgrown Farmland
+13 Plains
+4 Vigorbloom Annex

@@ -1,0 +1,23 @@
+# name: Train1200 tri-wbg-bigmana-10
+# archetype: bigmana
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abzan Banner
+1 Crowded Crypt
+2 Crowned Ceratok
+4 Drana, Liberator of Malakir
+3 Excalbian Gamemaster
+4 Gnarlroot Trapper
+4 Golgari Locket
+2 Izoni, Center of the Web
+3 Penance Stare
+3 Phlox, Unorthodox Doctor
+2 Set Phasers to . . .
+4 Terra Stomper
+2 Blooming Marsh
+2 Forest
+4 Formidable Commons
+8 Plains
+4 Strangled Cemetery
+2 Swamp
+4 Woodland Cemetery

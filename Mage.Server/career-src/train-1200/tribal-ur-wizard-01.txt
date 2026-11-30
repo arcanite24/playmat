@@ -1,0 +1,24 @@
+# name: Train1200 tribal-ur-wizard-01
+# archetype: tribal (Wizard)
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Adeliz, the Cinder Wind
+2 Archive Dragon
+1 Crackling Triton
+4 Drifter il-Dal
+3 Eruth, Tormented Prophet
+2 Exclusion Mage
+1 Expedition Diviner
+2 Fissure Wizard
+2 Flame Channeler
+3 Frolicking Familiar
+1 Furious Resistance
+2 Ghitu Journeymage
+4 Naru Meha, Master Wizard
+4 Obsessive Astronomer
+4 Oracle of Tragedy
+11 Island
+2 Mountain
+2 Peculiar Lighthouse
+4 Spirebluff Canal
+4 Sulfur Falls

@@ -1,0 +1,23 @@
+# name: Train1200 guild-gw-bigmana-17
+# archetype: bigmana
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Balustrade Wurm
+2 Bridgeworks Battle
+3 Brightcap Badger
+1 Collective Unconscious
+2 Evolved Spinoderm
+3 Nissa, Resurgent Animist
+2 Novice Knight
+2 Savage Land Dinosaur
+4 Selesnya Locket
+3 Sigarda, Heron's Grace
+1 The Celestus
+2 They Went This Way
+2 Xenobotanist
+3 You Find a Cursed Idol
+2 Canopy Vista
+14 Forest
+4 Overgrown Farmland
+2 Plains
+4 Sunpetal Grove

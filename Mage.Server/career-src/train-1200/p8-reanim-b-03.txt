@@ -1,0 +1,19 @@
+# name: Train1200 p8-reanim-b-03
+# archetype: reanimator
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archon of Cruelty
+2 Eerie Gravestone
+3 Forum Necroscribe
+3 Hoarding Broodlord
+4 Liliana, Death's Majesty
+4 Liliana, the Last Hope
+1 Mire Triton
+1 Necromancer's Assistant
+4 Resistance Is Futile
+2 Return Upon the Tide
+1 Revenge of the Rats
+2 Skysovereign, Consul Flagship
+2 Smuggler's Copter
+4 Valgavoth's Faithful
+25 Swamp

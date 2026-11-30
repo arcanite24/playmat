@@ -1,0 +1,19 @@
+# name: Train1200 mono-r-aggro-04
+# archetype: aggro
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Battlefield Scavenger
+2 Charging Strifeknight
+4 Flick a Coin
+4 Goblin Guide
+4 Hired Claw
+1 Lathnu Hellion
+2 Legion Extruder
+1 Oread of Mountain's Blaze
+3 Otherworldly Outburst
+1 Spikefield Hazard
+4 Stingerback Terror
+3 Tibalt, Rakish Instigator
+4 Volatile Wanderglyph
+4 Wayward Guide-Beast
+21 Mountain

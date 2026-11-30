@@ -1,0 +1,25 @@
+# name: Train1200 guild-ub-aggro-03
+# archetype: aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Basim Ibn Ishaq
+4 Brass Man
+2 Contraband Kingpin
+1 Cornered by Black Mages
+3 Desecration Elemental
+3 Desperate Measures
+3 Dimir Charm
+2 Drown in the Loch
+3 Gran-Gran
+1 Grim Wanderer
+4 Intimidation Campaign
+3 Leech Gauntlet
+1 Ravenous Necrotitan
+2 Satoru, the Infiltrator
+2 Skullsnap Nuisance
+3 Starving Revenant
+4 Drowned Catacomb
+2 Island
+2 Murky Sewer
+4 Shipwreck Marsh
+9 Swamp

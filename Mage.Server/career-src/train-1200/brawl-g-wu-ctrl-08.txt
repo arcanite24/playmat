@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-wu-ctrl-08
+# archetype: brawl_ctrl
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aethersnipe
+1 Angel of Renewal
+1 Arctic Aven
+1 Ascendant Dustspeaker
+1 Aura Blast
+1 Battle Menu
+1 Blind Phantasm
+1 Brightblade Stoat
+1 Calculated Dismissal
+1 Cephalid Scout
+1 Congregate
+1 D'Avenant Trapper
+1 Daring Mechanic
+1 Deicide
+1 Depopulate
+1 Divine Verdict
+1 Dreadlight Monstrosity
+1 Eclipsed Merrow
+1 God-Eternal Oketra
+1 Halvar, God of Battle
+1 Hour of Revelation
+1 Illusion Spinners
+1 Oscorp Research Team
+1 Perilous Voyage
+1 Rookie Mistake
+1 Scrollshift
+1 Skyward Spider
+1 Spectral Denial
+1 Spellgyre
+1 Sphinx's Revelation
+1 Spikeshell Harrier
+1 Static Net
+1 Station Monitor
+1 Sunscourge Champion
+1 Tale's End
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Azorius Guildgate
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Fortified Beachhead
+1 Glacial Fortress
+6 Island
+10 Plains
+1 Prairie Stream
+1 Seachrome Coast

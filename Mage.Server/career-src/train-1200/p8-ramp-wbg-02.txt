@@ -1,0 +1,27 @@
+# name: Train1200 p8-ramp-wbg-02
+# archetype: bigmana_ramp
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Athreos, God of Passage
+2 Baleful Mastery
+1 Dark Matter Manipulator
+3 Devoted Caretaker
+3 Dire Fleet Ravager
+2 Disfigure
+4 Dragon's Hoard
+1 End Hostilities
+1 Fanatic of the Harrowing
+3 G'raha Tia
+2 Ghoulsteed
+1 Kabira Takedown
+2 Rot Farm Skeleton
+3 Scale the Heights
+2 Una Chin-Riley, Number One
+2 Village Rites
+2 Concealed Courtyard
+4 Forest
+4 Great Arashin City
+4 Meticulous Commons
+2 Plains
+4 Shattered Sanctum
+5 Swamp

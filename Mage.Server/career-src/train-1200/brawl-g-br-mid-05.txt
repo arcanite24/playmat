@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-br-mid-05
+# archetype: brawl_mid
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acidic Sliver
+1 Axgard Artisan
+1 Barret Wallace
+1 Black Carriage
+1 Blistering Barrier
+1 Blood Age General
+1 Bloodgift Demon
+1 Bone Pit Brute
+1 Bone Splinters
+1 Chandra's Embercat
+1 Chronomancer
+1 Cinder Hellion
+1 Dangerous Wager
+1 Deathbellow Raider
+1 Defiler of Souls
+1 Dread Shade
+1 Fissure Wizard
+1 Grisly Sigil
+1 Halo Scarab
+1 Jarl of the Forsaken
+1 Lavaleaper
+1 Magmatic Hellkite
+1 Mica, Reader of Ruins
+1 Ogre Jailbreaker
+1 Ragefire
+1 Rakdos Roustabout
+1 Rampaging Cyclops
+1 Reaver Drone
+1 Renegade Firebrand
+1 Scorch Spitter
+1 Searing Barrage
+1 Tome Blast
+1 Undead Minotaur
+1 Vampires' Vengeance
+1 Volley Veteran
+1 Badlands
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Haunted Ridge
+10 Mountain
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+6 Swamp
+1 Vector, Imperial Capital

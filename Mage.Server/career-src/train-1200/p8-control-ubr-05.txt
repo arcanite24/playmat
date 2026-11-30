@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-ubr-05
+# archetype: hard_control
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Calculated Dismissal
+2 Cave-In
+4 Finale of Eternity
+1 Invasion of Vryn
+2 Jennika's Technique
+2 Liberating Combustion
+2 Metalhead
+3 Padeem, Consul of Innovation
+3 Sephiroth, Planet's Heir
+4 Spellgyre
+2 Stormfist Crusader
+1 Supreme Will
+3 The Witch's Vanity
+3 Xathrid Slyblade
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+3 Island
+2 Mountain
+2 Murky Sewer
+7 Swamp
+4 Xander's Lounge

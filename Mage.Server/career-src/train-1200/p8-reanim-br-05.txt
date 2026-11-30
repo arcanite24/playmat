@@ -1,0 +1,24 @@
+# name: Train1200 p8-reanim-br-05
+# archetype: reanimator
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Avatar of Slaughter
+4 Bilbo's Deadly Slice
+3 Body Dropper
+2 Carnage Interpreter
+3 Dragonlord Kolaghan
+2 Funeral Rites
+4 Grave Strength
+2 HYDRA Assault Robot
+1 Hazardous Blast
+2 Kami of Industry
+2 Kardur's Vicious Return
+1 Puncturing Blow
+2 Rise Again
+2 Ruin Processor
+2 The Echoverse Fulcrum
+4 Dragonskull Summit
+2 Haunted Ridge
+6 Mountain
+4 Sulfurous Springs
+9 Swamp

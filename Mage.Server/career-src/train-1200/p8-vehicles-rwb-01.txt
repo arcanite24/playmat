@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-rwb-01
+# archetype: vehicles
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agonizing Demise
+4 Air Response Unit
+2 Alesha, Who Smiles at Death
+3 Bedevil
+4 Bladed Ambassador
+3 Celestus Sanctifier
+2 Coalstoke Gearhulk
+2 Combat Celebrant
+4 Deathbloom Thallid
+1 Shakedown Heavy
+3 Skyseer's Chariot
+4 Wojek Halberdiers
+3 Zahur, Glory's Past
+4 Great Arashin City
+1 Isolated Chapel
+6 Mountain
+4 Neglected Manor
+1 Nomad Outpost
+2 Plains
+4 Savai Triome
+1 Swamp

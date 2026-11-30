@@ -1,0 +1,24 @@
+# name: Train1200 tri-urw-tempo-04
+# archetype: tempo
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Anafenza, Kin-Tree Spirit
+4 Censor
+2 Dazzling Denial
+4 Hanweir Militia Captain
+4 Hobgoblin Captain
+2 Jeskai Charm
+3 Narset of the Ancient Way
+2 Ral's Outburst
+4 Ral, Izzet Viceroy
+2 Rapid Hybridization
+1 Traveling Philosopher
+3 Vadrok, Apex of Thunder
+3 Vraska, Soul of Stone
+4 Abandoned Campground
+2 Cloudcrest Lake
+4 Deserted Beach
+2 Island
+5 Mountain
+1 Plains
+4 Raugrin Triome

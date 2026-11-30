@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-brg-mid-03
+# archetype: brawl_mid
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherwind Basker
+1 Archfiend of Ifnir
+1 Balduvian Horde
+1 Bone Miser
+1 Candlelit Cavalry
+1 Cosmotronic Wave
+1 Dead Reveler
+1 Deadly Alliance
+1 Deathcap Cultivator
+1 Dire Fleet Warmonger
+1 Fire Nation Engineer
+1 Fungal Infection
+1 Gixian Skullflayer
+1 Goblin Locksmith
+1 Greta, Sweettooth Scourge
+1 Hajar, Loyal Bodyguard
+1 Insufferable Balladeer
+1 Jaxis, the Troublemaker
+1 Jibbirik Omnivore
+1 Kessig Naturalist
+1 Lluwen, Imperfect Naturalist
+1 Ognis, the Dragon's Lash
+1 Ovalchase Daredevil
+1 Purphoros, God of the Forge
+1 Rampaging Geoderm
+1 Skarrg Guildmage
+1 Skophos Warleader
+1 Slaughter-Priest of Mogis
+1 Stalking Tiger
+1 Titan's Presence
+1 Undercity Uprising
+1 Vile Rebirth
+1 Wild Guess
+1 Wilt
+1 Ziatora, the Incinerator
+1 Blackcleave Cliffs
+1 Bleeding Woods
+1 Cinder Glade
+1 Cinder Marsh
+1 Copperline Gorge
+1 Darigaaz's Caldera
+1 Deathcap Glade
+5 Forest
+1 Karplusan Forest
+3 Mountain
+1 Razortrap Gorge
+1 Rockfall Vale
+1 Smoldering Marsh
+1 Sulfurous Springs
+4 Swamp
+1 Ziatora's Proving Ground

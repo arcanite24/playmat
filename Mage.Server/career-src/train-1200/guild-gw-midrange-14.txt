@@ -1,0 +1,24 @@
+# name: Train1200 guild-gw-midrange-14
+# archetype: midrange
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bast, Panther Goddess
+2 Budding Insurgent
+2 Coordinated Maneuver
+4 Cradle Guard
+3 Dryad of the Ilysian Grove
+2 Elvish Reclaimer
+3 Gigantic Big Bear
+3 Kellan, Daring Traveler
+1 Lion Heart
+2 Orazca Frillback
+1 Risen Sanctuary
+4 Shamanic Revelation
+2 Slice in Twain
+3 Sprouting Renewal
+3 Twitching Doll
+12 Forest
+4 Horizon Canopy
+2 Plains
+2 Sunpetal Grove
+4 Vigorbloom Annex

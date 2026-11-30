@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-ub-mid-05
+# archetype: limited_mid
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agent of the Fates
+2 Agony Warp
+1 Aphemia, the Cacophony
+1 Blood-Chin Fanatic
+1 Bloodgift Demon
+1 Bloodsoaked Champion
+1 Desperate Measures
+1 Dire Fleet Hoarder
+1 Donatello, Turtle Techie
+2 Fatal Fumes
+2 Ghostly Keybearer
+1 Gloom Sower
+2 Malcator's Watcher
+1 Massacre Girl, Known Killer
+2 Midnight Entourage
+1 Noxious Dragon
+2 Nyxathid
+1 Order of Midnight
+1 Rook Turret
+1 Rot Farm Mortipede
+1 Shark Shredder, Killer Clone
+1 Silence the Echo
+2 Skullport Merchant
+1 Skyship Plunderer
+2 The Scarab God
+1 Triton Tactics
+2 Yuriko, Hope from the Shadows
+3 Island
+2 Shipwreck Marsh
+1 Sunken Hollow
+16 Swamp
+2 Underground River

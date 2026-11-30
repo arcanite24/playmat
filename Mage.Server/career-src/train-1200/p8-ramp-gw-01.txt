@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-gw-01
+# archetype: bigmana_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 70,000 Light-Years from Home
+3 Arashin Sovereign
+2 Bloom Tender
+2 Charmed Clothier
+4 Dragonlord Dromoka
+1 Expel the Interlopers
+3 Firdoch Core
+2 Gaea's Protector
+1 Gallant Strike
+2 Jewel Thief
+3 Scout the Wilderness
+4 Shrewd Storyteller
+2 Soldier of the Pantheon
+2 Track Down
+2 Canopy Vista
+8 Forest
+8 Plains
+4 Sunpetal Grove
+4 Vigorbloom Annex

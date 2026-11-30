@@ -1,0 +1,28 @@
+# name: Train1200 p8-dragons-gur-01
+# archetype: tribal_big (Dragon)
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aerid Konstrari
+2 Ashling, Rekindled
+1 Atarka's Command
+2 Avaricious Dragon
+1 General Traag, Heart of Stone
+1 Jokulhaups
+3 Kairi, the Swirling Sky
+2 Karakyk Guardian
+2 Lord of Atlantis
+4 Merfolk Mistbinder
+2 Omnath, Locus of the Roil
+2 Ragefire
+2 Runescale Stormbrood
+1 Summon: Fenrir
+3 Tanazir Quandrix
+1 Time to Feed
+3 Wandering Troubadour
+2 Forest
+3 Frontier Bivouac
+3 Hinterland Harbor
+2 Island
+4 Ketria Triome
+4 Lakeside Shack
+7 Mountain

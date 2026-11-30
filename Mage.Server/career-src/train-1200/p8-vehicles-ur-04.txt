@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-ur-04
+# archetype: vehicles
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arc Runner
+3 Arni, Humble Scribe
+1 Befuddle
+1 Burning Palm Efreet
+1 Into the Fae Court
+2 Irontread Crusher
+4 Lightning Stormkin
+3 Lost in the Spirit World
+3 Mai, Jaded Edge
+3 Midnight Mangler
+2 Najal, the Storm Runner
+4 Oracle of Tragedy
+1 Ral Zarek
+2 Shatterskull Charger
+2 The Lunar Whale
+2 Valduk, Keeper of the Flame
+9 Island
+5 Mountain
+2 Peculiar Lighthouse
+4 Shivan Reef
+4 Stormcarved Coast

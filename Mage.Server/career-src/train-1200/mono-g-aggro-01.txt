@@ -1,0 +1,21 @@
+# name: Train1200 mono-g-aggro-01
+# archetype: aggro
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aloe Alchemist
+2 Avatar of the Resolute
+1 Bee Sting
+3 Bejeweled Warg
+3 Carnivorous Cultivator
+2 Edge Rover
+3 Heritage Reclamation
+3 Luxurious Libation
+2 Nightpack Ambusher
+3 Relic Vial
+1 Ripjaw Raptor
+4 Runic Armasaur
+3 Thorn Lieutenant
+1 Throwing Knife
+2 Verdant Rebirth
+2 Wasteland Viper
+21 Forest

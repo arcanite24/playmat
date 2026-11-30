@@ -1,0 +1,36 @@
+# name: Train1200 lim-t-gur-ctrl-06
+# archetype: limited_ctrl
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Blurred Mongoose
+1 Borborygmos and Fblthp
+2 Briarpack Alpha
+2 Burn Down the House
+1 Clear a Path
+1 Culber and Stamets, Star-Crossed
+1 Culvert Ambusher
+1 Doc Samson, Super Psychiatrist
+2 Drafna, Founder of Lat-Nam
+2 Even the Score
+2 Gore-House Chainwalker
+1 Icefall Regent
+1 Kiora, Behemoth Beckoner
+2 Kolvori, God of Kinship
+1 Longhorn Sharpshooter
+1 Nebula Dragon
+2 Nimble Birdsticker
+2 Pit Fight
+2 Play with Fire
+1 Roaring Primadox
+1 Roxanne, Starfall Savant
+2 Scatter to the Winds
+1 Tin Street Gossip
+1 Valakut Invoker
+1 Wing Snare
+4 Forest
+2 Frontier Bivouac
+2 Hinterland Harbor
+5 Island
+2 Ketria Triome
+8 Mountain
+2 Transformative Commons

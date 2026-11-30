@@ -1,0 +1,23 @@
+# name: Train1200 guild-br-control-20
+# archetype: control
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bonded Construct
+3 Burn Down the House
+2 Call In a Professional
+1 Chandra, the Firebrand
+2 Cleansing Wildfire
+3 Collateral Damage
+3 Demonic Taskmaster
+3 Fateful End
+2 Playful Shove
+4 Rakdos, the Muscle
+2 Smaug the Magnificent
+1 The Scorpion God
+3 Unfriendly Fire
+4 Volt Charge
+4 Dragonskull Summit
+4 Haunted Ridge
+13 Mountain
+2 Razortrap Gorge
+2 Swamp

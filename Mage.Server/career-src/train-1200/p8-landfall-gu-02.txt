@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-gu-02
+# archetype: landfall
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Byway Courier
+4 Cactuar
+1 Decisive Denial
+2 Deep Reconnaissance
+2 Djinni Windseer
+2 Elvish Hydromancer
+2 Evolution Sage
+1 Foreboding Statue
+2 Forecasting Fortune Teller
+1 Linebreaker Baloth
+4 Lys Alana Dignitary
+2 Oracle of Tragedy
+4 Quandrix Charm
+4 Thrun, Breaker of Silence
+1 Triton Tactics
+1 Urban Evolution
+9 Forest
+4 Hinterland Harbor
+2 Island
+2 Lakeside Shack
+4 Terramorphic Expanse
+4 Transformative Commons

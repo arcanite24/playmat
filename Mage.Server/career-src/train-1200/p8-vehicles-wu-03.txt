@@ -1,0 +1,26 @@
+# name: Train1200 p8-vehicles-wu-03
+# archetype: vehicles
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bastion Enforcer
+3 Bazaar Trademage
+2 Brazen Borrower
+2 Cathodion
+4 Devoted Grafkeeper
+2 Divide by Zero
+1 King T'Challa
+3 Midnight Mangler
+2 Mu Yanling, Sky Dancer
+1 Quickling
+4 Senate Guildmage
+2 Sleep-Cursed Faerie
+1 Sorcerer's Wand
+2 Starbreach Whale
+2 Stitched Assistant
+3 Subterranean Schooner
+1 Surgehacker Mech
+4 Cloudcrest Lake
+4 Fortified Beachhead
+11 Island
+2 Plains
+2 Prairie Stream

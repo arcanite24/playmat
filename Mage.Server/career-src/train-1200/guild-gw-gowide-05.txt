@@ -1,0 +1,26 @@
+# name: Train1200 guild-gw-gowide-05
+# archetype: gowide
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Battle Menu
+2 Brigone, Soldier of Meletis
+2 Cheeky House-Mouse
+3 Dryad Militant
+1 Garruk, Curse Breaker
+3 Huatli's Raptor
+2 Lithomancer's Focus
+4 Nettle Sentinel
+2 Phytoburst
+4 Resplendent Angel
+2 Riveteers Decoy
+2 Selesnya Charm
+1 Sigarda, Font of Blessings
+1 Silk, Web Weaver
+4 Steel Leaf Champion
+2 The Black Arrow
+2 Valiant Rescuer
+2 Brushland
+4 Etched Cornfield
+7 Forest
+4 Plains
+4 Sunpetal Grove

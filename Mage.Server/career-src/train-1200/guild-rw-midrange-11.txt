@@ -1,0 +1,23 @@
+# name: Train1200 guild-rw-midrange-11
+# archetype: midrange
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Blindblast
+4 Dain, Lord of the Iron Hills
+1 Destructive Digger
+3 Edgewall Pack
+1 End the Festivities
+4 Herald of Serra
+3 Lorehold Command
+4 Monica Rambeau
+3 Nova Hellkite
+3 Sarkhan's Rage
+4 Sightless Brawler
+2 Spark Jolt
+1 Twinmaw Stormbrood
+2 Unfriendly Fire
+2 Dedicated Commons
+6 Mountain
+8 Plains
+4 Raucous Carnival
+4 Sacred Foundry

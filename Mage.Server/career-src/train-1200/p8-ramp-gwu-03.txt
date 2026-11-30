@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-gwu-03
+# archetype: bigmana_ramp
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Anointer of Valor
+4 Bloodroot Apothecary
+3 Chillerpillar
+1 Cryptex
+3 Elite Guardmage
+1 Hour of Revelation
+1 Ingenious Leonin
+1 Mu Yanling, Wind Rider
+1 Sigardian Savior
+3 Spiked Pit Trap
+2 Swift Response
+2 Teferi, Who Slows the Sunset
+2 Vanish into Eternity
+4 Woodland Mystic
+2 Wormhole Serpent
+4 Abandoned Campground
+2 Adarkar Wastes
+4 Cloudcrest Lake
+5 Forest
+4 Horizon Canopy
+2 Island
+5 Plains

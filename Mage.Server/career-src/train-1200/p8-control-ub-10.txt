@@ -1,0 +1,22 @@
+# name: Train1200 p8-control-ub-10
+# archetype: hard_control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Azure Drake
+4 Bontu's Last Reckoning
+2 Collective Brutality
+4 Counterspell
+2 Dai Li Censor
+2 Garruk, Veiled Butcher
+3 Infernal Grasp
+4 Ob Nixilis, Unshackled
+1 Perigee Beckoner
+2 Ravenform
+3 Scatter to the Winds
+3 Spinal Centipede
+4 Waterbending Scroll
+5 Island
+2 Shipwreck Marsh
+4 Sunken Hollow
+10 Swamp
+4 Underground River

@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-rg-07
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Artistic Process
+1 Burning Hands
+1 Burning-Tree Vandal
+3 Chromatic Lantern
+4 Crash of Rhino Beetles
+1 Emrakul's Influence
+2 Famished Foragers
+1 Found Footage
+2 Goldhound
+2 Open the Omenpaths
+2 She-Hulk, Jade Defender
+3 Sunset Strikemaster
+2 Tunnel Tipster
+3 Vance's Blasting Cannons
+2 Whisperwood Elemental
+4 Wrecking Beast
+4 Cinder Glade
+11 Forest
+4 Karplusan Forest
+5 Mountain
+2 Rockfall Vale

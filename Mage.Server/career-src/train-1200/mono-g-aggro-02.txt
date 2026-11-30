@@ -1,0 +1,21 @@
+# name: Train1200 mono-g-aggro-02
+# archetype: aggro
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bee Sting
+2 Cactuar
+4 Kalonian Tusker
+3 Lion Heart
+3 Lizard, Connors's Curse
+2 Mutagen Man, Living Ooze
+2 Narnam Renegade
+1 Nissa's Defeat
+2 Old-Growth Troll
+2 Outcaster Trailblazer
+4 Pawpatch Formation
+4 Skyway Sniper
+1 The Filigree Sylex
+3 Thoughtweft Charge
+2 Three Tree Scribe
+3 Wren's Run Vanquisher
+21 Forest

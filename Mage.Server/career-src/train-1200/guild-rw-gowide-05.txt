@@ -1,0 +1,23 @@
+# name: Train1200 guild-rw-gowide-05
+# archetype: gowide
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arc Runner
+2 Fateful End
+4 Frontline Rush
+4 Goblin Bombardment
+4 Guardian of the Great Door
+1 Lorehold Command
+4 Mabel, Heir to Cragflame
+2 Martyr of Dusk
+2 Nettle Guard
+1 Sunhome Stalwart
+3 Sunrise Cavalier
+4 Tenth District Legionnaire
+2 Truefire Paladin
+3 Wojek Halberdiers
+4 Clifftop Retreat
+4 Dedicated Commons
+4 Mountain
+8 Plains
+2 Sacred Foundry

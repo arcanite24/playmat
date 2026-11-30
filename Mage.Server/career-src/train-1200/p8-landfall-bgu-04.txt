@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-bgu-04
+# archetype: landfall
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aven Fateshaper
+3 Common Crook
+3 Darkwater Egg
+2 Death-Priest of Myrkul
+4 Desecration Demon
+2 Dimir Spybug
+2 Elegy Acolyte
+1 Kaito, Bane of Nightmares
+3 Olivia's Midnight Ambush
+2 Riverwise Augur
+2 Tear Asunder
+3 Thirsting Shade
+3 Vampire Interloper
+1 Yarok, the Desecrated
+3 Cabaretti Courtyard
+2 Darkslick Shores
+4 Drowned Catacomb
+2 Forest
+1 Island
+4 Shipwreck Marsh
+5 Swamp
+4 Underground River

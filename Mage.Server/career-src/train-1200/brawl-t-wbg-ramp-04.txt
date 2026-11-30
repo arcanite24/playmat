@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-wbg-ramp-04
+# archetype: brawl_ramp
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abzan Charm
+1 Cactarantula
+1 Dance of the Tumbleweeds
+1 Deadly Derision
+1 Deathsprout
+1 Emeria Shepherd
+1 Estwald Shieldbasher
+1 Gargos, Vicious Watcher
+1 Garruk's Packleader
+1 Golgari Cluestone
+1 Guardian Sunmare
+1 Harald, King of Skemfar
+1 Hound Tamer
+1 Izoni, Center of the Web
+1 Kheru Dreadmaw
+1 Ledev Champion
+1 Linvala, the Preserver
+1 Mightform Harmonizer
+1 Mimic
+1 Moonrise Cleric
+1 Mythos of Nethroi
+1 Pitiless Plunderer
+1 Power Word Kill
+1 Putrid Pals
+1 Reclusive Taxidermist
+1 Rhet-Crop Spearmaster
+1 Selesnya Locket
+1 Shang-Chi, Master of Kung Fu
+1 Song of Freyalise
+1 Thalia and The Gitrog Monster
+1 Thornvault Forager
+1 Twisted Fates
+1 Vengeful Warchief
+1 Vinereap Mentor
+1 Warden of the First Tree
+1 Bayou
+1 Blooming Marsh
+1 Canopy Vista
+1 Deathcap Glade
+4 Forest
+1 Formidable Commons
+1 Horizon Canopy
+1 Llanowar Wastes
+1 Overgrown Farmland
+1 Overgrown Tomb
+5 Plains
+1 Promising Vein
+1 Razorverge Thicket
+1 Sandsteppe Citadel
+1 Strangled Cemetery
+2 Swamp
+1 Woodland Cemetery

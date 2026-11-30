@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-rwb-mid-03
+# archetype: brawl_mid
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abyssal Gorestalker
+1 Automatic Librarian
+1 Ballroom Brawlers
+1 Celestial Unicorn
+1 D'Avenant Trapper
+1 Demonic Lore
+1 Explosive Derailment
+1 Explosive Getaway
+1 Headless Rider
+1 Kavaron Harrier
+1 Kethek, Crucible Goliath
+1 Mardu Devotee
+1 Master of the Feast
+1 Mer-Ek Nightblade
+1 Misty Knight, Hero for Hire
+1 Nightfire Giant
+1 Nori, Teller of Tales
+1 Prakhata Pillar-Bug
+1 Professional Face-Breaker
+1 Recruitment Officer
+1 Sandbenders' Storm
+1 Shoulder to Shoulder
+1 Sire of Insanity
+1 Spit Flame
+1 Synapse Necromage
+1 Tibalt's Rager
+1 Vindictive Flamestoker
+1 Vindictive Triumph
+1 Voldaren Duelist
+1 Warehouse Tabby
+1 Wedding Security
+1 Whiplash Wordsmith
+1 Widow's Bite
+1 Winter Soldier, Icy Assassin
+1 Zurgo Helmsmasher
+1 Caves of Koilos
+1 Cinder Marsh
+1 Concealed Courtyard
+1 Dragonskull Summit
+1 Great Arashin City
+1 Haunted Ridge
+1 Isolated Chapel
+1 Meticulous Commons
+5 Mountain
+1 Neglected Manor
+1 Nomad Outpost
+3 Plains
+1 Savai Triome
+1 Smoldering Marsh
+1 Sulfurous Springs
+4 Swamp

@@ -1,0 +1,26 @@
+# name: Train1200 guild-gw-aggro-02
+# archetype: aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Albino Troll
+2 Aloe Alchemist
+1 Bee Sting
+2 Blooming Stinger
+2 Calix, Destiny's Hand
+1 Conclave Guildmage
+1 Cryptolith Fragment
+1 Highspire Infusion
+4 Mary Jane Watson
+2 Omenport Vigilante
+3 Polukranos Reborn
+3 Ravenous Amulet
+3 Selesnya Charm
+3 Spectacular Spider-Man
+1 Steady Aim
+3 Story Seeker
+4 Trostani, Three Whispers
+4 Etched Cornfield
+9 Forest
+4 Horizon Canopy
+3 Plains
+2 Vigorbloom Annex

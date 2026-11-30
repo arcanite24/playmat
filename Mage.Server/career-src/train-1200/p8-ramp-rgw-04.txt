@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-rgw-04
+# archetype: bigmana_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Atalan Jackal
+1 Banishing Slash
+2 Big Score
+3 Boros Locket
+1 Captain of the Watch
+1 Cleansing Nova
+3 Conclave Sledge-Captain
+4 Eagle of the Watch
+3 Invasion of Ergamon
+2 Ire Shaman
+2 Meria's Outrider
+3 Nurturing Bristleback
+3 Pyromancer's Assault
+2 Resilient Roadrunner
+2 Sarkhan, Fireblood
+2 Battlefield Forge
+4 Clifftop Retreat
+5 Forest
+4 Jetmir's Garden
+5 Mountain
+2 Plains
+4 Stomping Ground

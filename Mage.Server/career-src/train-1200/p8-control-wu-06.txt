@@ -1,0 +1,23 @@
+# name: Train1200 p8-control-wu-06
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alchemist's Retrieval
+3 Arrester's Admonition
+4 Blessed Light
+4 Counterspell
+3 Deny Existence
+1 Jeskai Windscout
+1 Living Conundrum
+3 Restore the Peace
+1 Riot Control
+3 Silent Artisan
+2 Teferi's Wavecaster
+3 Thriving Ibex
+2 Tocatli Honor Guard
+3 Wizard Class
+4 Abandoned Campground
+2 Adarkar Wastes
+4 Deserted Beach
+12 Island
+3 Plains

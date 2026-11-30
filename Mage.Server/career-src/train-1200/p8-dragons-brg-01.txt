@@ -1,0 +1,26 @@
+# name: Train1200 p8-dragons-brg-01
+# archetype: tribal_big (Dragon)
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Archers' Parapet
+1 Aurochs
+4 Beledros Witherbloom
+4 Blister Beetle
+2 Blood Aspirant
+3 Crew Captain
+1 Desolation of Smaug
+2 Direct Hit
+2 Embereth Paladin
+2 Herdchaser Dragon
+2 Kolaghan, the Storm's Fury
+2 Korvold, Fae-Cursed King
+4 Kujar Seedsculptor
+3 Meria, Scholar of Antiquity
+2 Scavenger Regent
+2 Bayou
+4 Darigaaz's Caldera
+2 Forest
+7 Mountain
+2 Swamp
+4 Woodland Cemetery
+4 Ziatora's Proving Ground

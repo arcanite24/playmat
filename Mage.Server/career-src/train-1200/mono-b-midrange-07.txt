@@ -1,0 +1,19 @@
+# name: Train1200 mono-b-midrange-07
+# archetype: midrange
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Braids, Arisen Nightmare
+2 Cavalier of Night
+3 Deadly Embrace
+1 Demonic Pact
+4 Demonic Taskmaster
+3 Dire Fleet Poisoner
+4 Erebos, Bleak-Hearted
+4 Garruk, Veiled Butcher
+2 Gas Guzzler
+3 Gifted Aetherborn
+2 Hunted Nightmare
+3 Mirrodin Avenged
+2 The Speed Demon
+1 Vraska's Final Mercy
+24 Swamp

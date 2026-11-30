@@ -1,0 +1,26 @@
+# name: Train1200 p8-vehicles-gw-06
+# archetype: vehicles
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aeolipile
+2 Armory Mice
+2 Ashe, Princess of Dalmasca
+2 Dependable Quinjet
+4 Harvesttide Sentry
+2 High-Speed Hoverbike
+3 Hunting Moa
+2 Lumbering Worldwagon
+2 Lurking Roper
+4 Malfunctioning Holodeck
+2 Reaper of Flight Moonsilver
+2 Silent Dart
+1 Sky Skiff
+2 Soaring Stoneglider
+3 Solarium Sentry
+2 Speaker of the Heavens
+1 Union of the Third Path
+4 Forest
+9 Plains
+4 Razorverge Thicket
+2 Sunpetal Grove
+4 Vigorbloom Annex

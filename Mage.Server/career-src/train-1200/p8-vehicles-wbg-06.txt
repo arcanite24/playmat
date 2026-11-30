@@ -1,0 +1,29 @@
+# name: Train1200 p8-vehicles-wbg-06
+# archetype: vehicles
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Dominator Drone
+2 Geth, Thane of Contracts
+2 Greenbelt Rampager
+2 Inexorable Blob
+2 Irontread Crusher
+2 Ixalan's Binding
+2 Maelstrom Pulse
+2 Moon-Blessed Cleric
+3 Old-Growth Dryads
+1 Pestilent Cauldron
+2 Protective Parents
+2 Redtooth Vanguard
+4 Slaughter Specialist
+3 Sleek Schooner
+1 Spider-Man, To the Rescue
+2 Veloheart Bike
+2 Verdant Outrider
+2 Yargle, Glutton of Urborg
+4 Deathcap Glade
+1 Forest
+4 Formidable Commons
+2 Overgrown Tomb
+6 Plains
+2 Swamp
+4 Woodland Cemetery

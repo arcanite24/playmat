@@ -1,0 +1,38 @@
+# name: Train1200 p8-lim-ramp-rgw-14
+# archetype: limited_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Accomplished Automaton
+1 Aesthir Glider
+1 Amrou Seekers
+1 Aven of Enduring Hope
+2 Barrage Ogre
+1 Bearer of Memory
+2 Cloudcrown Oak
+2 Dire Wolf Prowler
+2 Diviner's Lockbox
+1 Dwarven Provisioner
+1 Firemaw Kavu
+1 Flopsie, Bumi's Buddy
+1 Font of Fertility
+2 Forging the Tyrite Sword
+1 Go Ninja Go
+1 Khenra Charioteer
+1 Martyr for the Cause
+2 Palladia-Mors, the Ruiner
+2 Pouncing Lynx
+2 Raccoon Rallier
+1 Reclusive Taxidermist
+1 Rip Apart
+2 Rootless Yew
+1 Star Charter
+1 Thundering Raiju
+1 Trial of Zeal
+2 Bleeding Woods
+4 Forest
+2 Jetmir's Garden
+4 Mountain
+2 Obscura Storefront
+7 Plains
+2 Rootbound Crag
+2 Stomping Ground

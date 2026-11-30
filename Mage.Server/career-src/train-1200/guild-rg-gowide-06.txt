@@ -1,0 +1,25 @@
+# name: Train1200 guild-rg-gowide-06
+# archetype: gowide
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aerid Konstrari
+2 Aggressive Urge
+4 Boggart Ram-Gang
+2 Chishiro, the Shattered Blade
+4 Fervent Champion
+3 Mardu Scout
+2 Mouser Foundry
+2 Razorkin Needlehead
+2 Seismic Wave
+3 Sprouting Goblin
+2 Tibalt, Rakish Instigator
+3 Venom Connoisseur
+1 Verdant Rebirth
+1 Verix Bladewing
+3 Voracious Varmint
+2 Wildsize
+4 Cinder Glade
+2 Forest
+4 Karplusan Forest
+10 Mountain
+2 Stomping Ground

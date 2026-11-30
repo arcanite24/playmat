@@ -1,0 +1,26 @@
+# name: Train1200 tri-wbg-bigmana-09
+# archetype: bigmana
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Altanak, the Thrice-Called
+1 Become the Avalanche
+2 Blitzball
+2 Greedy Freebooter
+3 Hulking Raptor
+1 Liturgy of Blood
+3 Michelangelo, Mutant BFF
+2 Requiting Hex
+4 Scathing Shadelock
+2 Skirmish Rhino
+3 Spider-Rex, Daring Dino
+2 Swallow Whole
+2 The Celestus
+3 They Went This Way
+2 Unlucky Cabbage Merchant
+4 Bayou
+4 Blooming Marsh
+4 Deathcap Glade
+8 Forest
+2 Llanowar Wastes
+2 Plains
+2 Swamp

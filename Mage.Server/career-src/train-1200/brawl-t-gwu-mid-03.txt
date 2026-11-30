@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-gwu-mid-03
+# archetype: brawl_mid
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ajani's Comrade
+1 Angel of Vitality
+1 Angelic Shield
+1 Archangel of Tithes
+1 Ascended Lawmage
+1 Blur of Heroism
+1 Call to Heel
+1 Chieftain en-Dal
+1 Dennick, Pious Apprentice
+1 Deputy of Detention
+1 Duel for Dominance
+1 Fractal Tender
+1 Freelance Muscle
+1 Frog Butler
+1 Greenside Watcher
+1 Grizzled Outrider
+1 Hypnotic Siren
+1 Jennifer Walters
+1 Kiora of Salt and Sand
+1 Krosan Druid
+1 Origin of Metalbending
+1 Paradoxical Outcome
+1 Pileated Provisioner
+1 Protect the Negotiators
+1 Reality Shift
+1 Rift Sower
+1 Sailor of Means
+1 Sovereign Okinec Ahau
+1 Spring Splasher
+1 Tempest Hawk
+1 Terra Stomper
+1 Time Wipe
+1 Unwelcome Sprite
+1 Vineshaper Prodigy
+1 Wicked Wolf
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Brushland
+1 Canopy Vista
+4 Forest
+1 Glacial Fortress
+1 Grove of the Guardian
+1 Horizon Canopy
+6 Island
+1 Lakeside Shack
+2 Plains
+1 Razorverge Thicket
+1 Spara's Headquarters
+1 Sunpetal Grove
+1 Vigorbloom Annex
+1 Yavimaya Coast

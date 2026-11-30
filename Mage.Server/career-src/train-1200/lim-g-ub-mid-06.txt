@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-ub-mid-06
+# archetype: limited_mid
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ambulatory Edifice
+1 Barrin, Tolarian Archmage
+1 Bonded Construct
+1 Defiling Daemogoth
+2 Desperate Castaways
+1 Easy Prey
+1 Elektra, Daughter of the Hand
+2 Foggy Swamp Spirit Keeper
+1 Geth, Thane of Contracts
+1 Grisly Sigil
+1 Heirloom Mirror
+2 Hobbling Zombie
+2 Knight of the Ebon Legion
+1 Legion's End
+1 Loki, God of Mischief
+2 Merfolk Falconer
+1 Merfolk Windrobber
+1 Moment of Defiance
+1 Nightveil Predator
+1 Overkill
+1 Rabid Attack
+1 Scarab Feast
+1 Shambling Cie'th
+1 Silumgar, the Drifting Death
+1 Sinister Concoction
+2 Skyclave Shadowcat
+1 Summit Sentinel
+2 Syndicate Trafficker
+1 Venom, Evil Unleashed
+4 Island
+2 Murky Sewer
+2 Sunken Hollow
+14 Swamp
+1 Underground River

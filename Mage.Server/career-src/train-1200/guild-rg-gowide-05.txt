@@ -1,0 +1,25 @@
+# name: Train1200 guild-rg-gowide-05
+# archetype: gowide
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Baloth Pup
+3 Bristlebane Battler
+3 Exemplar of Strength
+3 Greenbelt Rampager
+1 Igneous Inspiration
+3 Jibbirik Omnivore
+2 Krenko, Baron of Tin Street
+2 Legion Extruder
+4 Loxodon Surveyor
+2 Mask of Immolation
+4 Mishra's Command
+1 Roil Eruption
+2 Surly Farrier
+3 Wolverine, Fierce Fighter
+2 Yavimaya Iconoclast
+2 Zariel, Archduke of Avernus
+4 Bleeding Woods
+2 Copperline Gorge
+8 Forest
+3 Mountain
+4 Stomping Ground

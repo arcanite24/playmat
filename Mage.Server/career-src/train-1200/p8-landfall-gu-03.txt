@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-gu-03
+# archetype: landfall
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Incubation Druid
+1 Invasion of Ravnica
+1 Kiora, the Crashing Wave
+2 Malamet Battle Glyph
+4 Maraleaf Pixie
+1 Oracle's Restoration
+4 Quandrix Cultivator
+2 Stern Dismissal
+3 Thoughtbound Phantasm
+2 Vantress Transmuter
+2 Wasteland Viper
+3 Wave-Wing Elemental
+2 Wildvine Pummeler
+4 Yavimaya Sapherd
+3 Zephyr Winder
+4 Dreamroot Cascade
+5 Forest
+6 Island
+4 Lakeside Shack
+4 Riveteers Overlook
+2 Transformative Commons

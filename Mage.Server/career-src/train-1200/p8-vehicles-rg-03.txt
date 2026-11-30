@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-rg-03
+# archetype: vehicles
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arc Trail
+4 Bloodrage Brawler
+2 Chained Brute
+2 Cradle Guard
+4 Galvanic Blast
+4 Gilded Assault Cart
+2 Hoard Hauler
+3 Hooded Brawler
+2 Inspired Tethermage
+2 Keeper of the Quiet Hour
+1 Quicksmith Genius
+1 Reality Hemorrhage
+2 Rhino, Barreling Brute
+3 Rimrock Knight
+1 Spire Mechcycle
+2 Viashino Branchrider
+4 Copperline Gorge
+2 Forest
+4 Karplusan Forest
+11 Mountain
+2 Stomping Ground

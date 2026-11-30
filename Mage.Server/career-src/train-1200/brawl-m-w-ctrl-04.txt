@@ -1,0 +1,40 @@
+# name: Train1200 brawl-m-w-ctrl-04
+# archetype: brawl_ctrl
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Banish from Edoras
+1 Banishing Slash
+1 Basilica Skullbomb
+1 Belladonna Took
+1 Bloodtallow Candle
+1 Captain America, Wings of Freedom
+1 Captain Mar-Vell, Space-Born
+1 Citywide Bust
+1 Cleansing Nova
+1 Cloudspire Captain
+1 Command Decision
+1 Confessor
+1 Dawnfeather Eagle
+1 Devoted Crop-Mate
+1 Driftgloom Coyote
+1 Excoriate
+1 Felidar Sovereign
+1 Flamecast Wheel
+1 Flumph
+1 Frontier Seeker
+1 Gideon Blackblade
+1 Harmonious Archon
+1 Legion's Judgment
+1 Leonin Vanguard
+1 Museum Nightwatch
+1 Oltec Archaeologists
+1 Planar Cleansing
+1 Prophet of the Peak
+1 Shatterwing Pegasus
+1 Shepherd of Heroes
+1 Spider-Man, Web-Slinger
+1 Stone Haven Outfitter
+1 Tethmos High Priest
+1 Thousand Moons Crackshot
+1 Trapjaw Tyrant
+25 Plains

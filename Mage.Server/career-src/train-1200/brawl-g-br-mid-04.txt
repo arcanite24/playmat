@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-br-mid-04
+# archetype: brawl_mid
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acceptable Losses
+1 Barrage of Expendables
+1 Bedevil
+1 Bloodsworn Steward
+1 Cutthroat Contender
+1 Emeritus of Woe
+1 Firion, Wild Rose Warrior
+1 Frenzied Raider
+1 Freya Crescent
+1 Garland, Knight of Cornelia
+1 Go-Shintai of Ancient Wars
+1 Gravblade Heavy
+1 Green Goblin, Revenant
+1 Hellhole Flailer
+1 Jaya, Venerated Firemage
+1 Kavaron Skywarden
+1 Kavaron Turbodrone
+1 Kolaghan Aspirant
+1 Lava Coil
+1 Nimana Skydancer
+1 Nutrient Block
+1 Pensive Minotaur
+1 Raccoon Rallier
+1 Reckless Imp
+1 Ripscale Predator
+1 Risky Shortcut
+1 Satyr Hoplite
+1 Scrappy Bruiser
+1 Shatterskull Recruit
+1 Smoldering Werewolf
+1 Sorcerer of the Fang
+1 Stensia Uprising
+1 Storm's Wrath
+1 Twisted Sewer-Witch
+1 Whiskerquill Scribe
+1 Badlands
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Haunted Ridge
+14 Mountain
+1 Rakdos Guildgate
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+2 Swamp

@@ -1,0 +1,55 @@
+# name: Train1200 p8-brawl-bm-rgw-14
+# archetype: brawl_bigmana
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aggressive Mammoth
+1 Battlefront Krushok
+1 Bonethorn Valesk
+1 Book Devourer
+1 Choose Your Weapon
+1 Courier of Comestibles
+1 Dawning Purist
+1 Defiant Khenra
+1 Defiler of Faith
+1 Disruptor Wanderglyph
+1 Dwarven Castle Guard
+1 Felhide Spiritbinder
+1 Flensing Raptor
+1 Foundry Inspector
+1 Hour of Devastation
+1 Idol of the Deep King
+1 Instrument of the Bards
+1 Invasion Tactics
+1 Iroas's Blessing
+1 Prophet of the Peak
+1 Rainveil Rejuvenator
+1 Renegade Krasis
+1 Rith, Liberated Primeval
+1 Rubbleback Rhino
+1 Seize the Spoils
+1 Sidequest: Catch a Fish
+1 Spirited Companion
+1 Syr Carah, the Bold
+1 Tajuru Pathwarden
+1 Tyrranax Atrocity
+1 Vessel of Volatility
+1 Way of the Pyromancer
+1 Wolverine, Fierce Fighter
+1 You Find a Cursed Idol
+1 Bleeding Woods
+1 Canopy Vista
+1 Cinder Glade
+1 Copperline Gorge
+4 Forest
+1 Gruul Guildgate
+1 Horizon Canopy
+1 Jetmir's Garden
+1 Karplusan Forest
+4 Mountain
+1 Orion
+4 Plains
+1 Razorverge Thicket
+1 Rootbound Crag
+1 Savage Mansion
+1 Stomping Ground
+1 Warped Landscape

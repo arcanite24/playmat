@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-bgu-03
+# archetype: landfall
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Abomination of Gudul
+2 Battlefly Swarm
+4 Briarbridge Tracker
+4 Brinebarrow Intruder
+3 Bugenhagen, Wise Elder
+4 Candy Grapple
+1 Dimir Locket
+3 Dire Fleet Hoarder
+2 Gumdrop Poisoner
+1 Might of the Old Ways
+1 Soul Transfer
+4 South Wind Avatar
+2 The Wondrous Wasp
+4 Bayou
+4 Deathcap Glade
+1 Forest
+2 Island
+4 Swamp
+4 Terramorphic Expanse
+4 Underground River
+2 Zagoth Triome

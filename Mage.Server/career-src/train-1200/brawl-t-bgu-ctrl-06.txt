@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-bgu-ctrl-06
+# archetype: brawl_ctrl
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abzan Beastmaster
+1 Aethersquall Ancient
+1 Beastcaller Savant
+1 Blood-Chin Rager
+1 Bloodrite Invoker
+1 Cetacean Ops
+1 Claws of Wirewood
+1 Cremate
+1 Damnation
+1 Failed Fording
+1 Fatal Fumes
+1 Gatebreaker Ram
+1 Iguana Parrot
+1 Koma, Cosmos Serpent
+1 Kura, the Boundless Sky
+1 Liliana's Influence
+1 Lurking Deadeye
+1 Merfolk Trickster
+1 Nessian Game Warden
+1 Neutralize
+1 Nimble Brigand
+1 Nyxbloom Ancient
+1 Reject Imperfection
+1 Savvy Hunter
+1 Seize the Secrets
+1 Sneaky Snacker
+1 Soul of Zendikar
+1 Spectral Interference
+1 Stymied Hopes
+1 Thunder Drake
+1 Tribute to Urborg
+1 Vicious Offering
+1 Winds of Rebuke
+1 Witch's Cauldron
+1 You Are Already Dead
+1 Botanical Sanctum
+1 Darkslick Shores
+1 Dreamroot Cascade
+1 Drowned Catacomb
+4 Forest
+1 Hinterland Harbor
+3 Island
+1 Lakeside Shack
+1 Opulent Palace
+1 Shipwreck Marsh
+1 Sunken Hollow
+5 Swamp
+1 Transformative Commons
+1 Underground River
+1 Yavimaya Coast
+1 Zagoth Triome

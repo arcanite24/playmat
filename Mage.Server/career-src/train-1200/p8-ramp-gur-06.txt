@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-gur-06
+# archetype: bigmana_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ahn-Crop Invader
+2 Ankle Biter
+4 Battle Hymn
+1 Bogardan Firefiend
+4 Cloudpiercer
+2 Contradict
+1 Desolation of Smaug
+1 Draconic Roar
+3 Genesis Effect
+2 Honored Heirloom
+2 Jeskai Elder
+2 Lore Drakkis
+2 Sage-Eye Avengers
+2 Silundi Vision
+4 Soul of Ravnica
+3 Forest
+6 Island
+3 Mountain
+4 Peculiar Lighthouse
+4 Shivan Reef
+4 Stormcarved Coast
+2 Sulfur Falls

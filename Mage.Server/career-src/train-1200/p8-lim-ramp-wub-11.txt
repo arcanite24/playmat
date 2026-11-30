@@ -1,0 +1,44 @@
+# name: Train1200 p8-lim-ramp-wub-11
+# archetype: limited_ramp
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avenging Arrow
+2 Blitzball
+1 Bloodmist Infiltrator
+1 Boneclad Necromancer
+1 Class-F Shuttlecraft
+1 Cruel Celebrant
+1 Culling Drone
+1 Defiant Strike
+1 Defiling Daemogoth
+1 Dimir Signet
+1 Dire Undercurrents
+1 Feed the Cauldron
+1 Glorifier of Dusk
+1 Gyruda, Doom of Depths
+2 Invasion Reinforcements
+1 Mardu Hordechief
+1 Nightmarish End
+1 Nocturnal Hunger
+1 Obscura Interceptor
+2 Pious Evangel
+1 Red Room Recruit
+1 Renet, Temporal Apprentice
+1 Scion of Stygia
+1 Shriekdiver
+1 Sigardian Priest
+1 Slickshot Lockpicker
+1 Soulblade Djinn
+1 The Kenriths' Royal Funeral
+1 Thornmantle Striker
+1 Twisted Sewer-Witch
+1 Wanderwine Distracter
+1 Withering Torment
+2 Arcane Sanctum
+4 Island
+2 Meticulous Commons
+2 Neglected Manor
+3 Plains
+2 Promising Vein
+2 Raffine's Tower
+8 Swamp

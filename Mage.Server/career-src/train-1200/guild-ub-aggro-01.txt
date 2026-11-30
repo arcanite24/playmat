@@ -1,0 +1,26 @@
+# name: Train1200 guild-ub-aggro-01
+# archetype: aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agent Venom
+4 Asylum Visitor
+1 Blood-Chin Rager
+2 Desperate Bloodseeker
+1 Dimir Charm
+2 Dockside Chef
+4 Drown in the Loch
+4 Erebos, God of the Dead
+2 Frost Walker
+2 Golbez, Crystal Collector
+2 Liliana, Untouched by Death
+1 Massacre Girl, Known Killer
+1 Mourner's Surprise
+2 Skull Skaab
+4 Spiteful Hexmage
+2 Sugar Rush
+3 Underhanded Designs
+4 Darkslick Shores
+2 Island
+4 Sunken Hollow
+9 Swamp
+2 Underground River

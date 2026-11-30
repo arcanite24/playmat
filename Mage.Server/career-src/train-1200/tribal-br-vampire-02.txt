@@ -1,0 +1,23 @@
+# name: Train1200 tribal-br-vampire-02
+# archetype: tribal (Vampire)
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anje, Maid of Dishonor
+1 Asylum Visitor
+3 Bloodthirsty Aerialist
+4 Echo of Dusk
+4 Falkenrath Aristocrat
+3 Giantfall
+1 Lash of Thorns
+2 Magma Spray
+2 Markov Crusader
+4 Olivia's Bloodsworn
+2 Sanguinary Mage
+4 Thirsting Bloodlord
+3 Vampire Interloper
+3 Vampire Socialite
+4 Blackcleave Cliffs
+2 Haunted Ridge
+2 Mountain
+4 Razortrap Gorge
+11 Swamp

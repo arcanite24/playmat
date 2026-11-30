@@ -1,0 +1,28 @@
+# name: Train1200 tri-gwu-midrange-08
+# archetype: midrange
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 April O'Neil, Kunoichi Trainee
+2 Bilbo, Thief in the Night
+4 Disenchant
+1 Finneas, Ace Archer
+2 Flutterfox
+1 Frontline Medic
+2 Haliya, Guided by Light
+3 Hero of Iroas
+4 Inga Rune-Eyes
+2 Karametra, God of Harvests
+3 Kellan's Lightblades
+2 Michelangelo, Improviser
+1 Nissa, Voice of Zendikar
+1 Rod of Ruin
+2 Species Gorger
+3 Svyelun of Sea and Sky
+3 Take the Fall
+2 Adarkar Wastes
+4 Deserted Beach
+6 Forest
+4 Fortified Beachhead
+4 Glacial Fortress
+1 Island
+2 Plains

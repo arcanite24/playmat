@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-ub-04
+# archetype: hard_control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Assimilate Essence
+2 Donatello's Technique
+4 Drown in the Loch
+4 Great Ugly-Looking Goblin
+1 Gruesome Fate
+2 Hellish Sideswipe
+1 Mesmerizing Benthid
+2 Rishadan Airship
+3 Rona's Vortex
+2 Scatter Arc
+2 Shambling Ghoul
+3 Singularity Rupture
+2 Syphon Essence
+2 Transcendent Message
+2 Voracious Vermin
+4 Drowned Catacomb
+11 Island
+2 Murky Sewer
+4 Shipwreck Marsh
+4 Swamp

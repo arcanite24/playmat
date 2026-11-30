@@ -1,0 +1,24 @@
+# name: Train1200 p8-angels-wb-04
+# archetype: tribal_big (Angel)
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Alms Beast
+3 Angel of Condemnation
+2 Angelic Overseer
+2 Baron Bertram Graywater
+2 Barrow Naughty
+3 Cabal Trainee
+3 Cleric of Life's Bond
+2 Herald of the Host
+1 Kaya's Wrath
+4 Liesa, Forgotten Archangel
+2 Orzhov Locket
+1 Rat Colony
+2 Scrap Compactor
+4 Seraph of New Capenna
+1 Torment of Hailfire
+4 Concealed Courtyard
+4 Isolated Chapel
+11 Plains
+2 Shattered Sanctum
+4 Swamp

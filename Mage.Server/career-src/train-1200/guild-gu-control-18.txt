@@ -1,0 +1,26 @@
+# name: Train1200 guild-gu-control-18
+# archetype: control
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Abstruse Interference
+2 Aether Spellbomb
+2 Alpine Grizzly
+2 Bone to Ash
+1 Collective Unconscious
+3 Drag Under
+2 Drake Hatcher
+1 Emil, Vastlands Roamer
+1 Glimmerburst
+1 Lofty Denial
+2 Make It So
+2 S.H.I.E.L.D. Deployment Drone
+2 Sokka's Haiku
+4 Surgical Skullbomb
+2 Vastwood Surge
+4 Venus, Torn Between Worlds
+1 Wistfulness
+4 Dreamroot Cascade
+2 Forest
+13 Island
+4 Lakeside Shack
+2 Yavimaya Coast

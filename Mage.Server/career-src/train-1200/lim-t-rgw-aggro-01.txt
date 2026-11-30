@@ -1,0 +1,40 @@
+# name: Train1200 lim-t-rgw-aggro-01
+# archetype: limited_aggro
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aethergeode Miner
+1 Ajani's Sunstriker
+2 Bladed Sentinel
+1 Branching Bolt
+2 Brazen Upstart
+2 Brightfield Glider
+1 Bull Cerodon
+1 Burrog Barrage
+1 Cabaretti Initiate
+2 Cerodon Yearling
+1 Collateral Damage
+1 Conclave Guildmage
+2 Dryad Militant
+1 Ghired, Mirror of the Wilds
+1 Hermit of the Natterknolls
+1 High Noon
+2 Kronch Wrangler
+1 Ledev Champion
+1 Mad Prophet
+1 Moment of Heroism
+1 Phyrexian Vindicator
+1 Quick Draw
+1 Rienne, Angel of Rebirth
+1 Sacred Cat
+1 Seedglaive Mentor
+2 Siegehorn Ceratops
+2 Skycrash
+1 Sunder Shaman
+2 Torch the Tower
+3 Forest
+2 Jetmir's Garden
+5 Mountain
+2 Overgrown Farmland
+6 Plains
+2 Sacred Foundry
+2 Sunpetal Grove

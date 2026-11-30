@@ -1,0 +1,24 @@
+# name: Train1200 guild-bg-midrange-08
+# archetype: midrange
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bontu the Glorified
+1 Borrowed Malevolence
+3 Brambleguard Veteran
+2 Chief Warg's Company
+2 Cradle Guard
+2 Daemogoth Woe-Eater
+3 Deathrite Shaman
+2 Large Bear
+2 Nessian Boar
+4 Relentless Drednok
+3 Tenacious Hunter
+2 The Gitrog Monster
+4 Thornvault Forager
+3 Vraska, Golgari Queen
+2 Witherbloom Charm
+2 Bayou
+4 Blooming Marsh
+12 Forest
+4 Overgrown Tomb
+2 Swamp

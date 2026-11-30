@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-ur-ctrl-11
+# archetype: limited_ctrl
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Argent Mutation
+1 Atarka Pummeler
+2 Barrage of Boulders
+1 Belligerent Guest
+1 Blood Rites
+2 Bomber Corps
+2 Defiler of Instinct
+1 Failed Fording
+1 Glacial Dragonhunt
+1 Halo Hopper
+2 Leyline Phantom
+2 Lightning, Security Sergeant
+1 Makindi Sliderunner
+1 Niv-Mizzet, Dracogenius
+1 Obliterating Bolt
+1 Olivia's Attendants
+1 Pinnacle Emissary
+2 Pyroconvergence
+2 Ratcatcher Trainee
+1 Reckless Air Strike
+1 Scorching Dragonfire
+1 Serum Sovereign
+2 Storm Fleet Spy
+1 Sweatworks Brawler
+1 The Royal Scions
+2 Turn Aside
+5 Island
+15 Mountain
+2 Shivan Reef
+2 Spirebluff Canal
+1 Sulfur Falls

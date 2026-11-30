@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-wu-02
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Angelic Ascension
+2 Chillbringer
+2 Defender of the Order
+2 Flow of Knowledge
+2 Galestrike
+2 It'll Quench Ya!
+3 Nebulon-B Frigate
+3 No Escape
+2 Obyra's Attendants
+4 Revoke Existence
+4 Shatter the Sky
+1 Sly Instigator
+1 Staggering Insight
+2 Survivor of Korlis
+2 Unwind
+1 Verity Circle
+4 Adarkar Wastes
+2 Cloudcrest Lake
+4 Deserted Beach
+5 Island
+11 Plains

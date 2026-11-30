@@ -1,0 +1,23 @@
+# name: Train1200 guild-ub-control-18
+# archetype: control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Annihilate
+2 Archfiend of the Dross
+2 Canoptek Spyder
+3 Deadly Embrace
+2 Deny Entry
+4 Dimir Charm
+2 Dragon Turtle
+2 Duskwielder
+3 Enter the God-Eternals
+3 Indulgent Tormentor
+2 Jace, the Perfected Mind
+1 Kingpin's Enforcers
+4 Rat Out
+2 School Daze
+4 Darkslick Shores
+5 Island
+2 Sunken Hollow
+11 Swamp
+4 Underground River

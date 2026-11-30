@@ -1,0 +1,40 @@
+# name: Train1200 brawl-m-b-mid-02
+# archetype: brawl_mid
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Altar's Reap
+1 Annihilating Glare
+1 Blackbloom Rogue
+1 Body Count
+1 Body Launderer
+1 Bonecache Overseer
+1 Cabal Paladin
+1 Candy Grapple
+1 Demon's Grasp
+1 Desecration Elemental
+1 Desolation Prowler
+1 Director Krennic
+1 Diregraf Colossus
+1 Eater of Hope
+1 Field Creeper
+1 Go-Shintai of Hidden Cruelty
+1 Graveyard Trespasser
+1 Iridescent Vinelasher
+1 Kindly Stranger
+1 Kolaghan Skirmisher
+1 Long-Bodied Grey Dog
+1 Malakir Blood-Priest
+1 Massacre Girl
+1 Monoist Circuit-Feeder
+1 Nullpriest of Oblivion
+1 Persistent Specimen
+1 Pharika's Libation
+1 Ray of Ruin
+1 Reave Soul
+1 Ruin Raider
+1 Sheoldred, the Apocalypse
+1 Tezzeret's Strider
+1 The Masters of Evil
+1 Traxos, Scourge of Kroog
+1 Wight
+25 Swamp

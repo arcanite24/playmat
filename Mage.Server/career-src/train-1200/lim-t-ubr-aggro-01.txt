@@ -1,0 +1,43 @@
+# name: Train1200 lim-t-ubr-aggro-01
+# archetype: limited_aggro
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Brassclaw Orcs
+1 Cabal Initiate
+1 Callous Sell-Sword
+1 Cosmos Charger
+1 Delta Bloodflies
+1 Dreadmaw's Ire
+1 Exava, Rakdos Blood Witch
+2 Fearless Halberdier
+2 Fire Shrine Keeper
+1 Frostburn Weird
+2 Goatnap
+1 Gyruda, Doom of Depths
+1 Hateful Eidolon
+1 Hermitic Nautilus
+1 Infuriate
+1 Lava Serpent
+1 Locke Cole
+1 Maestros Charm
+1 Moment of Craving
+1 Ogre Siegebreaker
+1 Palace Familiar
+1 Ral Zarek
+1 Raze the Effigy
+1 Retched Wretch
+1 Sky Scourer
+1 Snarling Gorehound
+1 The Raven Man
+2 Tibalt's Rager
+1 Totentanz, Swarm Piper
+2 Unscrupulous Contractor
+1 Vayne's Treachery
+1 Wander Off
+2 Badlands
+2 Blackcleave Cliffs
+2 Crosis's Catacombs
+2 Dragonskull Summit
+4 Island
+5 Mountain
+6 Swamp

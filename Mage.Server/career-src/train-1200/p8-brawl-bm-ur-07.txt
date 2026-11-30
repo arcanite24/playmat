@@ -1,0 +1,50 @@
+# name: Train1200 p8-brawl-bm-ur-07
+# archetype: brawl_bigmana
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abstract Paintmage
+1 Bilbo, Thief in the Night
+1 Broadside Bombardiers
+1 Burn, Burn, Tree and Fern
+1 Camera Launcher
+1 Chase Stein, Runaway
+1 Culmination of Studies
+1 Deduce
+1 Desperate Ritual
+1 Guild Globe
+1 Havoc Jester
+1 Iizuka the Ruthless
+1 Ironheart, Clever Champion
+1 Kozilek's Return
+1 Littjara Kinseekers
+1 Messenger Drake
+1 Molten Rebuke
+1 Myr Sire
+1 Offender at Large
+1 Ogre Chitterlord
+1 Orthion, Hero of Lavabrink
+1 Phantom Carriage
+1 Pirate's Prize
+1 Raging Goblinoids
+1 River Herald Scout
+1 Rock Soldiers
+1 Scholar of the Lost Trove
+1 Scrappy Bruiser
+1 Shinestriker
+1 Starting Column
+1 Sun Quan, Lord of Wu
+1 Timely Interference
+1 Torbran, Thane of Red Fell
+1 Waterfall Aerialist
+1 Baron, Airship Kingdom
+1 Highland Lake
+8 Island
+1 Molten Tributary
+8 Mountain
+1 Peculiar Lighthouse
+1 Shivan Reef
+1 Spirebluff Canal
+1 Stark Industries
+1 TCRI Building
+1 Temple of Epiphany
+1 Terramorphic Expanse

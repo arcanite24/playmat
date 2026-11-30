@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-br-ctrl-08
+# archetype: brawl_ctrl
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anchovy & Banana Pizza
+1 Anger of the Gods
+1 Blood Petal Celebrant
+1 Bloodhall Priest
+1 Burning Cloak
+1 Cacophony Scamp
+1 Chaos Imps
+1 Charming Scoundrel
+1 Commander Raffi Musiker
+1 Demon of Dark Schemes
+1 Demon of Loathing
+1 Devastate
+1 Fountain of Renewal
+1 Goremand
+1 Grotag Night-Runner
+1 Hellspur Brute
+1 Highway Robbery
+1 Humble Defector
+1 Iron Fist, Living Weapon
+1 Jennika's Technique
+1 Merciless Javelineer
+1 Power Word Kill
+1 Rage of Purphoros
+1 Ragged Short Spear
+1 Rampaging Ceratops
+1 Scorching Shot
+1 Sear
+1 Seismic Shift
+1 Sheoldred, Whispering One
+1 Spawn of Rix Maadi
+1 Spelleater Wolverine
+1 Tackle Artist
+1 Ulna Alley Shopkeep
+1 Valley Flamecaller
+1 Walk the Plank
+1 Badlands
+1 Blackcleave Cliffs
+1 Boiling Rock Prison
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Haunted Ridge
+11 Mountain
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+5 Swamp

@@ -1,0 +1,19 @@
+# name: Train1200 mono-r-aggro-03
+# archetype: aggro
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Arc Runner
+2 Ball Lightning
+2 Bonecrusher Giant
+3 Fear of Missing Out
+3 Kavaron Harrier
+4 Kessig Wolfrider
+3 Otherworldly Outburst
+3 Plasma Cascade
+4 Red Herring
+2 Reinforced Ronin
+3 Sunset Strikemaster
+4 Tibalt, Rakish Instigator
+1 Tweeze
+2 Zariel, Archduke of Avernus
+21 Mountain

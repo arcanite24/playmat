@@ -1,0 +1,27 @@
+# name: Train1200 tri-bgu-aggro-01
+# archetype: aggro
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ayara, First of Locthwain
+2 Bonecache Overseer
+2 Combine Guildmage
+3 Dream Beavers
+2 Duskmantle Operative
+2 Forsaken Miner
+3 Glowspore Shaman
+4 Grimdancer
+1 Jadzi, Steward of Fate
+2 Johann's Stopgap
+2 Kels, Fight Fixer
+3 Kessig Prowler
+3 Kraul Warrior
+3 Oracle's Restoration
+2 The Raven Man
+3 Winds of Rebuke
+4 Blooming Marsh
+1 Forest
+4 Formidable Commons
+2 Island
+4 Llanowar Wastes
+2 Overgrown Tomb
+4 Swamp

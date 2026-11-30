@@ -15,14 +15,18 @@
 //! face-down exile the seat cannot play. `tests/self_play.rs` verifies zero leakage across resampled hidden states.
 
 use crate::fitted;
+use crate::fm::Fm;
 use playmat_engine::card::{AbilityDef, CardDef, CardType, Color, CostDef, EffectDef, ManaCost};
 use playmat_engine::decide::{Answer, Query};
+use playmat_engine::rules;
 use playmat_engine::state::{Game, ObjId, Seat, StackItem, Step, Target, Zone};
 
 /// Legacy v4 features per entity (prefix of `ENT_F` for backward-compatible `.pmnet` & `Obs-v4` models)
 pub const ENT_F_V4: usize = 49;
-/// Features per entity (`Obs-v5`: `0..49` v4 prefix + `49..65` mana pips, stack pos/targets/X, group count, entered/activate/evasion)
-pub const ENT_F: usize = ENT_F_V4 + 16;
+/// Legacy v5 features per entity (`65`, prefix of `ENT_F` for backward-compatible `Obs-v5` servers)
+pub const ENT_F_V5: usize = ENT_F_V4 + 16;
+/// Features per entity (`Obs-v6`: `0..65` v5 prefix + `65..81` mana production, crew/saga/alt-cast/engine/trample = `81`)
+pub const ENT_F: usize = ENT_F_V5 + 16;
 /// Legacy v1 global feature width (prefix of `GLOB_F` for backward-compatible `.pmnet` loading)
 pub const GLOB_F_V1: usize = 17 + 22 + 13 + 13;
 /// Legacy v2 global feature width (prefix of `GLOB_F` for backward-compatible `.pmnet` loading)
@@ -31,19 +35,25 @@ pub const GLOB_F_V2: usize = GLOB_F_V1 + 16;
 pub const GLOB_F_V3: usize = GLOB_F_V2 + 8;
 /// Legacy v4 global feature width (`97`, prefix of `GLOB_F` for backward-compatible `Obs-v4` models)
 pub const GLOB_F_V4: usize = GLOB_F_V3 + 8;
-/// Global features (`Obs-v5`: `97` v4 prefix + `16` floating mana, graveyard type counts, stack depth, opp floating mana = `113`)
-pub const GLOB_F: usize = GLOB_F_V4 + 16;
-/// Width of v3 structured public-belief summary vector (`belief_meta.f16`)
-pub const BELIEF_META_F: usize = 8;
+/// Legacy v5 global feature width (`113`, prefix of `GLOB_F` for backward-compatible `Obs-v5` servers)
+pub const GLOB_F_V5: usize = GLOB_F_V4 + 16;
+/// Global features (`Obs-v6`: `113` v5 prefix + `16` land-drops/dork-ramp/delirium/GY-reanimate/crew/clock = `129`)
+pub const GLOB_F: usize = GLOB_F_V5 + 16;
+/// Legacy v5 width of structured public-belief summary vector (`8`)
+pub const BELIEF_META_F_V5: usize = 8;
+/// Width of `Obs-v6` structured public-belief summary vector (`belief_meta.f16` = `12`)
+pub const BELIEF_META_F: usize = 12;
 /// Legacy v4 features per action (`16 + ENT_F_V4 = 65`, prefix of `ACT_F`)
 pub const ACT_F_V4: usize = 16 + ENT_F_V4;
-/// Features per action (`Obs-v5`: `65` v4 prefix + `12` choice/mode/trigger/block-target/yes-no/tactical-hint features = `77`)
-pub const ACT_F: usize = ACT_F_V4 + 12;
+/// Legacy v5 features per action (`77`, prefix of `ACT_F` for backward-compatible `Obs-v5` servers)
+pub const ACT_F_V5: usize = ACT_F_V4 + 12;
+/// Features per action (`Obs-v6`: `77` v5 prefix + `16` tutor-mana/omen-face/crew/combat-trade/or-cost/X = `93`)
+pub const ACT_F: usize = ACT_F_V5 + 16;
 /// Legacy v4 entity cap (`80`, used when projecting onto `Obs-v4` servers)
 pub const MAX_ENT_V4: usize = 80;
-/// Most entities in one observation (`Obs-v5` Go-Wide priority & basic-land/token grouping)
+/// Most entities in one observation (`Obs-v6` Go-Wide & smart GY grouping)
 pub const MAX_ENT: usize = 96;
-/// Number of relational edge slots stored per entity in `Obs-v5` (`ent_rel_idx` / `ent_rel_type` length = `n_ents * REL_K`)
+/// Number of relational edge slots stored per entity in `Obs-v5`/`Obs-v6` (`ent_rel_idx` / `ent_rel_type` length = `n_ents * REL_K`)
 pub const REL_K: usize = 3;
 /// Hash buckets for card names (0: no card)
 pub const BUCKETS: u32 = 4096;
@@ -56,8 +66,8 @@ pub const NO_ENT: u8 = 255;
 /// Number of directed relational edge types (1: stack->target, 2: blocker->attacker, 3: aura/equip->attached, 4: stack->source)
 pub const NUM_REL_TYPES: usize = 4;
 
-/// Top-K most recent graveyard cards per player included as entities (`Obs-v5`: top-12 per player)
-const GY_TOP_K: usize = 12;
+/// Top-K distinct prioritized graveyard groups per player included as entities (`Obs-v6`: top-16 per player)
+const GY_TOP_K: usize = 16;
 
 /// One seat's view of a game at a question
 #[derive(Clone, Debug, Default)]
@@ -220,6 +230,8 @@ struct BoardLayerFlags {
     simple_colors: bool,
     simple_pt_board: bool,
     avail_mana: [u32; 2],
+    crew_power: [i32; 2],
+    saddle_power: [i32; 2],
 }
 
 impl BoardLayerFlags {
@@ -233,6 +245,8 @@ impl BoardLayerFlags {
                 game.players.first().map_or(0, |p| p.mana_pool.total()),
                 game.players.get(1).map_or(0, |p| p.mana_pool.total()),
             ],
+            crew_power: [0, 0],
+            saddle_power: [0, 0],
         };
         if !game.card_statics.is_empty() {
             flags.may_grant_mask = 0x1fff;
@@ -302,12 +316,22 @@ impl BoardLayerFlags {
         }
         for &src in game.battlefield.iter() {
             let s = game.obj(src);
-            if s.controller < 2
-                && !s.tapped
-                && (!s.is(CardType::Creature) || !s.sick || flags.has_keyword(game, src, s, 6, &AbilityDef::HasteAbility))
-                && s.def.abilities.iter().any(|a| a.mana().is_some())
-            {
-                flags.avail_mana[s.controller] += 1;
+            if s.controller < 2 && !s.tapped {
+                let is_cr = s.is(CardType::Creature);
+                if !is_cr || !s.sick || flags.has_keyword(game, src, s, 6, &AbilityDef::HasteAbility) {
+                    let y = s.def.abilities.iter().map(crate::policy::single_mana_yield).max().unwrap_or(0);
+                    flags.avail_mana[s.controller] += y;
+                }
+                if is_cr {
+                    let (p, t) = flags.creature_pt(game, src, s);
+                    let cp = if game.has_ability(src, &AbilityDef::CrewSaddleWithToughnessAbility) { t } else { p };
+                    if cp > 0 {
+                        flags.crew_power[s.controller] += cp;
+                    }
+                    if p > 0 {
+                        flags.saddle_power[s.controller] += p;
+                    }
+                }
             }
         }
         flags
@@ -476,6 +500,29 @@ fn can_activate_permanent_now(
                         }
                     }
                 }
+                CostDef::CrewCost { value } => {
+                    let self_cp = if o.is(CardType::Creature) && !o.tapped {
+                        let (p, t) = flags.creature_pt(game, id, o);
+                        (if game.has_ability(id, &AbilityDef::CrewSaddleWithToughnessAbility) { t } else { p }).max(0)
+                    } else {
+                        0
+                    };
+                    if flags.crew_power[ctrl] - self_cp < *value {
+                        ok = false;
+                        break;
+                    }
+                }
+                CostDef::SaddleCost { value } => {
+                    let self_sp = if o.is(CardType::Creature) && !o.tapped {
+                        flags.creature_pt(game, id, o).0.max(0)
+                    } else {
+                        0
+                    };
+                    if flags.saddle_power[ctrl] - self_sp < *value {
+                        ok = false;
+                        break;
+                    }
+                }
                 _ => {}
             }
         }
@@ -484,6 +531,172 @@ fn can_activate_permanent_now(
         }
     }
     false
+}
+
+#[inline]
+fn produced_mana_wubrgc(def: &CardDef) -> [f32; 6] {
+    let mut out = [0.0f32; 6];
+    for ab in &def.abilities {
+        match ab {
+            AbilityDef::AnyColorManaAbility { amount, .. } => {
+                let v = (*amount as f32 / 2.0).min(2.0);
+                for slot in out.iter_mut().take(5) {
+                    *slot = slot.max(v);
+                }
+            }
+            AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
+            | AbilityDef::NykthosShrineToNyxManaAbility { .. } => {
+                for slot in out.iter_mut().take(5) {
+                    *slot = slot.max(0.5);
+                }
+            }
+            other => {
+                if let Some(m) = other.mana() {
+                    for ci in 0..5 {
+                        if m.colored[ci] > 0 {
+                            out[ci] = out[ci].max((m.colored[ci] as f32 / 2.0).min(2.0));
+                        }
+                    }
+                    if m.colorless > 0 {
+                        out[5] = out[5].max((m.colorless as f32 / 2.0).min(2.0));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+#[inline]
+fn is_sac_mana_or_fetch_def(def: &CardDef) -> bool {
+    for ab in &def.abilities {
+        if let Some((_, _, _, costs, _)) = ab.activated() {
+            if costs.iter().any(|c| matches!(c, CostDef::SacrificeSourceCost))
+                && (ab.mana().is_some() || def.types.contains(&CardType::Land))
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[inline]
+fn crew_or_saddle_need_def(def: &CardDef) -> i32 {
+    def.abilities
+        .iter()
+        .filter_map(|a| a.activated())
+        .flat_map(|(_, _, _, costs, _)| costs.iter())
+        .filter_map(|c| match c {
+            CostDef::CrewCost { value } | CostDef::SaddleCost { value } => Some(*value),
+            _ => None,
+        })
+        .min()
+        .unwrap_or(0)
+}
+
+#[inline]
+fn enters_tapped_hint_def(def: &CardDef) -> f32 {
+    let mut cond = false;
+    for ab in &def.abilities {
+        if ab.is_enters_tapped() {
+            return 1.0;
+        }
+        if let AbilityDef::AsEntersBattlefieldAbility { rule, .. } = ab {
+            if rule.to_ascii_lowercase().contains("tapped") {
+                cond = true;
+            }
+        }
+    }
+    if cond { 0.5 } else { 0.0 }
+}
+
+#[inline]
+fn alt_cast_info_def(def: &CardDef, o: Option<&playmat_engine::state::Obj>) -> (bool, f32) {
+    if let Some(obj) = o {
+        if obj.play_free {
+            return (true, 0.0);
+        }
+        if let Some(pc) = obj.play_cost.as_ref() {
+            return (true, (pc.mana_value() as f32 / 6.0).min(2.0));
+        }
+    }
+    let mut has = false;
+    let mut best_mv = u32::MAX;
+    if let Some(adv) = def.adventure.as_ref() {
+        has = true;
+        best_mv = best_mv.min(adv.mana_value());
+    }
+    if let Some(back) = def.back.as_ref() {
+        has = true;
+        best_mv = best_mv.min(back.mana_value());
+    }
+    for ab in &def.abilities {
+        match ab {
+            AbilityDef::FlashbackAbility { cost, .. }
+            | AbilityDef::HarmonizeAbility { cost, .. }
+            | AbilityDef::EscapeAbility { cost, .. }
+            | AbilityDef::MayhemAbility { cost, .. }
+            | AbilityDef::WarpAbility { cost, .. } => {
+                has = true;
+                if let Ok(mc) = ManaCost::parse(cost) {
+                    best_mv = best_mv.min(mc.mana_value());
+                }
+            }
+            other if other.from_graveyard() || other.from_hand() => {
+                has = true;
+                if let Some((_, _, _, costs, _)) = other.activated() {
+                    let mut mv = 0u32;
+                    for c in costs {
+                        if let CostDef::ManaCost { cost } = c {
+                            if let Ok(mc) = ManaCost::parse(cost) {
+                                mv += mc.mana_value();
+                            }
+                        }
+                    }
+                    best_mv = best_mv.min(mv);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mv_f = if best_mv < u32::MAX { (best_mv as f32 / 6.0).min(2.0) } else { 0.0 };
+    (has, mv_f)
+}
+
+#[inline]
+fn is_scaling_or_engine_def(def: &CardDef) -> bool {
+    for ab in &def.abilities {
+        match ab {
+            AbilityDef::TriggeredAbility { .. } => return true,
+            AbilityDef::SimpleStaticAbility { effects, .. }
+                if effects.iter().any(|e| {
+                    matches!(
+                        e,
+                        EffectDef::PlayLandsFromGraveyardControllerEffect | EffectDef::CardStatic { .. }
+                    )
+                }) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+#[inline]
+fn encode_entity_v6_tail_def(def: &CardDef, o: Option<&playmat_engine::state::Obj>, f: &mut [f32; ENT_F]) {
+    let prod = produced_mana_wubrgc(def);
+    f[65..71].copy_from_slice(&prod);
+    f[71] = is_sac_mana_or_fetch_def(def) as u8 as f32;
+    let need = crew_or_saddle_need_def(def);
+    f[72] = (need.max(0) as f32 / 6.0).min(2.0);
+    f[73] = enters_tapped_hint_def(def);
+    let (has_alt, alt_mv) = alt_cast_info_def(def, o);
+    f[76] = has_alt as u8 as f32;
+    f[77] = alt_mv;
+    f[78] = is_scaling_or_engine_def(def) as u8 as f32;
 }
 
 /// An object's features from `seat`'s side (`hidden`: a card the seat can't see, for the critic only)
@@ -532,7 +745,12 @@ fn entity_with_flags(
     }
     f[15] = o.token as u8 as f32;
     f[16] = def.mana_value() as f32 / 5.0;
-    let (p, t) = if on_field && f[8] != 0.0 { flags.creature_pt(game, id, o) } else { (def.power, def.toughness) };
+    let is_veh = def.subtypes.iter().any(|s| s == "Vehicle");
+    let (p, t) = if on_field && (f[8] != 0.0 || is_veh) {
+        flags.creature_pt(game, id, o)
+    } else {
+        (def.power, def.toughness)
+    };
     f[17] = p as f32 / 5.0;
     f[18] = t as f32 / 5.0;
     f[19] = o.damage as f32 / 5.0;
@@ -541,12 +759,16 @@ fn entity_with_flags(
     f[22] = o.attacking.is_some() as u8 as f32;
     f[23] = !o.blocking.is_empty() as u8 as f32;
     f[24] = o.blocked as u8 as f32;
+    let mut p1p1_total = 0i32;
     for (name, n) in &o.counters {
         match name.as_str() {
-            "+1/+1" => f[25] += *n as f32 / 3.0,
+            "+1/+1" => p1p1_total += *n,
             "loyalty" => f[26] += *n as f32 / 5.0,
             _ => f[27] += *n as f32 / 3.0,
         }
+    }
+    if p1p1_total > 0 {
+        f[25] = ((1.0 + p1p1_total as f32).sln() / 4.0f32.sln()).min(4.0);
     }
     let mut mark_color = |c: Color| {
         let i = match c {
@@ -581,6 +803,63 @@ fn entity_with_flags(
     f[62] = (on_field && o.entered_turn == game.turn) as u8 as f32;
     f[63] = can_activate_permanent_now(game, seat, id, o, playable, flags) as u8 as f32;
     f[64] = extra_evasion_protection_obj(game, id, o);
+
+    // Obs-v6 entity features [65..81]
+    encode_entity_v6_tail_def(def, Some(o), &mut f);
+    if on_field {
+        let saga_max = def
+            .abilities
+            .iter()
+            .find_map(|ab| match ab {
+                AbilityDef::SagaAbility { max, .. } => Some(*max),
+                _ => None,
+            })
+            .unwrap_or(0);
+        if saga_max > 0 {
+            f[74] = (o.counter("lore").max(0) as f32 / saga_max.max(1) as f32).min(2.0);
+        } else {
+            let prog = o.counter("time").max(0) + o.counter("level").max(0) + o.counter("quest").max(0);
+            if prog > 0 {
+                f[74] = (prog as f32 / 4.0).min(2.0);
+            }
+        }
+        if f[12] != 0.0 && o.loyalty_used == 0 {
+            let loy = o.counter("loyalty");
+            let ult_ready = def.abilities.iter().any(|ab| {
+                matches!(ab, AbilityDef::LoyaltyAbility { .. })
+                    && ab.activated().is_some_and(|(_, _, _, costs, _)| {
+                        costs.iter().any(|c| matches!(c, CostDef::PayLoyaltyCost { amount } if *amount <= -3 && loy + *amount >= 0))
+                    })
+            });
+            f[75] = if ult_ready { 1.0 } else { 0.5 };
+        }
+        f[79] = (o.chosen_type.is_some() || o.chosen_name.is_some()) as u8 as f32;
+        if o.attacking.is_some() && f[8] != 0.0 {
+            let atk_p = p.max(0);
+            let proj = if !o.blocked {
+                atk_p
+            } else if f[35] != 0.0 {
+                // Trample (+ Deathtouch): subtract lethal damage assigned to blockers blocking `id`
+                let deathtouch = f[34] != 0.0;
+                let mut absorb = 0i32;
+                for &bid in game.battlefield.iter() {
+                    let bo = game.obj(bid);
+                    if bo.blocking.contains(&id) {
+                        if deathtouch {
+                            absorb += 1;
+                        } else {
+                            let bt = flags.creature_pt(game, bid, bo).1 - bo.damage;
+                            absorb += bt.max(1);
+                        }
+                    }
+                }
+                (atk_p - absorb).max(0)
+            } else {
+                0
+            };
+            f[80] = (proj as f32 / 10.0).clamp(0.0, 2.0);
+        }
+    }
     f
 }
 
@@ -649,6 +928,9 @@ fn stack_entity(
     f[60] = (s.x.max(0) as f32 / 6.0).clamp(0.0, 1.0);
     f[61] = 0.25;
     f[64] = extra_evasion_protection_def(def);
+
+    // Obs-v6 stack entity features [65..81]
+    encode_entity_v6_tail_def(def, None, &mut f);
     (f, card_id_for_buckets(&def.name, buckets))
 }
 
@@ -872,8 +1154,194 @@ fn global_with_flags(game: &Game, seat: Seat, q: &Query, flags: &BoardLayerFlags
     g.extend(gy_counts(&them.graveyard));
     g.push((game.stack.len() as f32 / 6.0).clamp(0.0, 1.0));
     g.push((them.mana_pool.total() as f32 / 6.0).clamp(0.0, 1.0));
+    debug_assert_eq!(g.len(), GLOB_F_V5);
+
+    // Obs v6 additions (indices 113..129): Big-Mana ramp, Delirium, GY reanimation/Vehicles, Crew, mid-resolve, clock
+    encode_global_v6_tail(game, seat, opp, flags, &mut g);
     debug_assert_eq!(g.len(), GLOB_F);
     g
+}
+
+fn has_gy_land_permission(game: &Game, seat: Seat) -> bool {
+    for &bid in game.battlefield.iter() {
+        let bo = game.obj(bid);
+        if bo.controller == seat && bo.lost_all == 0 && bo.lost_abilities.is_none() {
+            for ab in &bo.def.abilities {
+                if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {
+                    if effects.iter().any(|e| matches!(e, EffectDef::PlayLandsFromGraveyardControllerEffect)) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    game.player(seat).graveyard.iter().any(|&id| game.obj(id).is(CardType::Land) && game.may_play_now(id, seat))
+}
+
+fn delirium_card_types(game: &Game, gy: &[ObjId]) -> u32 {
+    let mut mask = 0u16;
+    for &gid in gy {
+        for &t in &game.obj(gid).def.types {
+            let bit = match t {
+                CardType::Artifact => 0,
+                CardType::Creature => 1,
+                CardType::Enchantment => 2,
+                CardType::Instant => 3,
+                CardType::Land => 4,
+                CardType::Planeswalker => 5,
+                CardType::Sorcery => 6,
+                CardType::Kindred => 7,
+                CardType::Battle => 8,
+            };
+            mask |= 1 << bit;
+        }
+    }
+    mask.count_ones()
+}
+
+fn evasive_combat_clock(game: &Game, atk_seat: Seat, def_seat: Seat, flags: &BoardLayerFlags) -> f32 {
+    let mut def_fly_reach = 0usize;
+    let mut def_blockers = 0usize;
+    for &id in game.battlefield.iter() {
+        let o = game.obj(id);
+        if o.controller == def_seat && !o.tapped && o.is(CardType::Creature) {
+            def_blockers += 1;
+            if flags.has_keyword(game, id, o, 0, &AbilityDef::FlyingAbility)
+                || flags.has_keyword(game, id, o, 7, &AbilityDef::ReachAbility)
+            {
+                def_fly_reach += 1;
+            }
+        }
+    }
+    let mut fly_pows: Vec<i32> = Vec::new();
+    let mut gnd_pows: Vec<i32> = Vec::new();
+    let mut guaranteed = 0i32;
+    for &id in game.battlefield.iter() {
+        let o = game.obj(id);
+        if o.controller != atk_seat || !o.is(CardType::Creature) {
+            continue;
+        }
+        let can_atk = o.attacking.is_some()
+            || (!o.tapped && (!o.sick || flags.has_keyword(game, id, o, 6, &AbilityDef::HasteAbility)));
+        if !can_atk {
+            continue;
+        }
+        let p = flags.creature_pt(game, id, o).0.max(0);
+        if p == 0 {
+            continue;
+        }
+        if o.attacking.is_some() && !o.blocked && matches!(
+            game.step,
+            Some(Step::DeclareBlockers | Step::FirstCombatDamage | Step::CombatDamage)
+        ) {
+            guaranteed += p;
+            continue;
+        }
+        if flags.has_keyword(game, id, o, 0, &AbilityDef::FlyingAbility) {
+            fly_pows.push(p);
+        } else {
+            gnd_pows.push(p);
+        }
+    }
+    fly_pows.sort_unstable_by(|a, b| b.cmp(a));
+    gnd_pows.sort_unstable_by(|a, b| b.cmp(a));
+    let fly_through: i32 = fly_pows.iter().skip(def_fly_reach).sum();
+    let rem_blk = def_blockers.saturating_sub(fly_pows.len().min(def_fly_reach));
+    let gnd_through: i32 = gnd_pows.iter().skip(rem_blk).sum();
+    let life = game.player(def_seat).life.max(1) as f32;
+    ((guaranteed + fly_through + gnd_through) as f32 / life).min(2.0)
+}
+
+fn encode_global_v6_tail(game: &Game, seat: Seat, opp: Seat, flags: &BoardLayerFlags, g: &mut Vec<f32>) {
+    let me = game.player(seat);
+    let them = game.player(opp);
+    let land_drops_rem = if game.active == Some(seat) {
+        rules::lands_per_turn(game, seat).saturating_sub(me.lands_played)
+    } else {
+        0
+    };
+    let mut my_nonland_now = 0u32;
+    let mut opp_nonland_now = 0u32;
+    let mut my_next_ramp = 0u32;
+    let mut my_sac_mana = 0u32;
+    for &id in game.battlefield.iter() {
+        let o = game.obj(id);
+        let y = o.def.abilities.iter().map(crate::policy::single_mana_yield).max().unwrap_or(0);
+        if y == 0 {
+            continue;
+        }
+        let is_land = o.is(CardType::Land);
+        let is_cr = o.is(CardType::Creature);
+        let sick_no_haste = is_cr && o.sick && !flags.has_keyword(game, id, o, 6, &AbilityDef::HasteAbility);
+        let nonland_bonus = if is_land { y.saturating_sub(1) } else { y };
+        if o.controller == seat {
+            if !o.tapped && !sick_no_haste {
+                my_nonland_now += nonland_bonus;
+            } else if !is_land {
+                my_next_ramp += y;
+            }
+            if !is_land && is_sac_mana_or_fetch_def(&o.def) {
+                my_sac_mana += y;
+            }
+        } else if o.controller == opp && !o.tapped && !sick_no_haste {
+            opp_nonland_now += nonland_bonus;
+        }
+    }
+    let best_gy_mv = me
+        .graveyard
+        .iter()
+        .filter_map(|&gid| {
+            let d = &game.obj(gid).def;
+            (d.types.contains(&CardType::Creature) || d.subtypes.iter().any(|s| s == "Vehicle"))
+                .then(|| d.mana_value())
+        })
+        .max()
+        .unwrap_or(0);
+    let gy_playable = me
+        .graveyard
+        .iter()
+        .filter(|&&gid| {
+            let d = &game.obj(gid).def;
+            game.may_play_now(gid, seat)
+                || d.abilities.iter().any(|ab| {
+                    ab.from_graveyard()
+                        || matches!(
+                            ab,
+                            AbilityDef::FlashbackAbility { .. }
+                                | AbilityDef::HarmonizeAbility { .. }
+                                | AbilityDef::EscapeAbility { .. }
+                                | AbilityDef::MayhemAbility { .. }
+                        )
+                })
+        })
+        .count();
+    let crew_active = game.crewing.is_some() as u8 as f32;
+    let crew_def = game
+        .crewing
+        .as_ref()
+        .map_or(0.0, |c| ((c.need - c.selected_power).max(0) as f32 / 6.0).min(2.0));
+    let resolving_or_pending =
+        (game.resolving.is_some() || game.moding.is_some() || !game.pending.is_empty()) as u8 as f32;
+    let clock_diff =
+        (evasive_combat_clock(game, seat, opp, flags) - evasive_combat_clock(game, opp, seat, flags)).clamp(-2.0, 2.0);
+    g.extend([
+        (land_drops_rem as f32 / 2.0).min(2.0),
+        has_gy_land_permission(game, seat) as u8 as f32,
+        (my_nonland_now as f32 / 5.0).min(2.0),
+        (opp_nonland_now as f32 / 5.0).min(2.0),
+        (my_next_ramp as f32 / 5.0).min(2.0),
+        (my_sac_mana as f32 / 4.0).min(2.0),
+        (me.lands_entered as f32 / 3.0).min(2.0),
+        (me.life_gained.max(0) as f32 / 10.0).min(2.0),
+        (delirium_card_types(game, &me.graveyard) as f32 / 4.0).min(2.0),
+        (delirium_card_types(game, &them.graveyard) as f32 / 4.0).min(2.0),
+        (best_gy_mv as f32 / 8.0).min(1.5),
+        (gy_playable as f32 / 4.0).min(2.0),
+        crew_active,
+        crew_def,
+        resolving_or_pending,
+        clock_diff,
+    ]);
 }
 
 /// 8 opponent archetype & interaction-threat features computed strictly from publicly visible opponent cards:
@@ -953,24 +1421,19 @@ pub fn opponent_archetype_features(game: &Game, seat: Seat) -> [f32; 8] {
     ]
 }
 
-/// 8 binary ground-truth hidden-hand threat labels written to v4 shards (`belief_meta.f16`) for training-time
+/// 12 binary ground-truth hidden-hand threat labels written to shards (`belief_meta.f16`) for training-time
 /// auxiliary supervision ONLY (never passed as input to inference):
-/// [has_counter, has_sweeper, has_spot_removal, has_burn_face, has_combat_trick, has_playable_instant_now, has_creature, has_land]
+/// [has_counter, has_sweeper, has_spot_removal, has_burn_face, has_combat_trick, has_playable_instant_now,
+///  has_creature, has_land, has_ramp_or_dork, has_gy_enabler_or_payoff, has_big_mana_bomb, has_artifact_enchantment_pw]
 pub fn belief_meta(game: &Game, seat: Seat, _unseen_hand_count: usize) -> [f32; BELIEF_META_F] {
     let opp = game.opponent(seat);
-    let opp_untapped_lands = game
-        .battlefield
-        .iter()
-        .filter(|id| {
-            let o = game.obj(**id);
-            o.controller == opp && game.has_type(**id, CardType::Land) && !o.tapped
-        })
-        .count();
-    belief_meta_with_lands(game, seat, opp_untapped_lands)
+    let opp_avail_mana = crate::policy::usable_mana_total(game, opp) as usize;
+    belief_meta_with_lands(game, seat, opp_avail_mana)
 }
 
-/// Fast path for repeated threat scoring over resampled worlds sharing the same battlefield.
-pub fn belief_meta_with_lands(game: &Game, seat: Seat, opp_untapped_lands: usize) -> [f32; BELIEF_META_F] {
+/// Fast path for repeated threat scoring over resampled worlds sharing the same battlefield (`opp_avail_mana` includes
+/// untapped lands, non-sick mana dorks, mana rocks, Lotus Field, and floating mana).
+pub fn belief_meta_with_lands(game: &Game, seat: Seat, opp_avail_mana: usize) -> [f32; BELIEF_META_F] {
     let opp = game.opponent(seat);
     let mut out = [0.0f32; BELIEF_META_F];
     for &id in game.player(opp).hand.iter() {
@@ -982,9 +1445,34 @@ pub fn belief_meta_with_lands(game: &Game, seat: Seat, opp_untapped_lands: usize
         if def.types.contains(&CardType::Creature) {
             out[6] = 1.0;
         }
-        let is_instant = def.types.contains(&CardType::Instant)
-            || def.abilities.contains(&AbilityDef::FlashAbility);
-        if is_instant && (def.mana_value() as usize) <= opp_untapped_lands {
+        if def.types.contains(&CardType::Artifact)
+            || def.types.contains(&CardType::Enchantment)
+            || def.types.contains(&CardType::Planeswalker)
+        {
+            out[11] = 1.0;
+        }
+        if def.mana_value() >= 5 {
+            out[10] = 1.0;
+        }
+        if def.abilities.iter().any(|a| a.mana().is_some()) {
+            out[8] = 1.0;
+        }
+        if def.subtypes.iter().any(|s| s == "Vehicle")
+            || def.abilities.iter().any(|a| {
+                a.from_graveyard()
+                    || matches!(
+                        a,
+                        AbilityDef::FlashbackAbility { .. }
+                            | AbilityDef::HarmonizeAbility { .. }
+                            | AbilityDef::EscapeAbility { .. }
+                            | AbilityDef::MayhemAbility { .. }
+                    )
+            })
+        {
+            out[9] = 1.0;
+        }
+        let is_instant = def.types.contains(&CardType::Instant) || def.abilities.contains(&AbilityDef::FlashAbility);
+        if is_instant && (def.mana_value() as usize) <= opp_avail_mana {
             out[5] = 1.0;
         }
         let k = crate::policy::spell_kind(def);
@@ -1125,6 +1613,11 @@ fn tactical_text_hint(text: &str) -> f32 {
     }
 }
 
+#[inline]
+fn active_stack_top(game: &Game) -> Option<&StackItem> {
+    game.moding.as_ref().or(game.resolving_item.as_ref()).or_else(|| game.stack.last())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn encode_action_v5_tail(
     game: &Game,
@@ -1133,6 +1626,7 @@ fn encode_action_v5_tail(
     a: &Answer,
     cand_idx: usize,
     buckets: usize,
+    flags: &BoardLayerFlags,
     top_stack_tok: Option<u8>,
     find_tok: &dyn Fn(ObjId) -> Option<u8>,
     f: &mut [f32; ACT_F],
@@ -1156,11 +1650,13 @@ fn encode_action_v5_tail(
         _ => {}
     }
 
+    let top_item = active_stack_top(game);
+
     match q {
         Query::ChooseMode { .. } => {
             if let Answer::Mode(m) = a {
                 f[72] = (*m as f32 / 4.0).clamp(0.0, 2.0);
-                if let Some(top) = game.stack.last() {
+                if let Some(top) = top_item {
                     let def = game.item_def(top);
                     let effects: &[EffectDef] = if let Some((ab_i, _)) = top.ability {
                         def.abilities
@@ -1175,7 +1671,7 @@ fn encode_action_v5_tail(
                     }
                 }
             }
-            if let Some(top) = game.stack.last() {
+            if let Some(top) = top_item {
                 if *id == 0 {
                     *id = card_id_for_buckets(&game.item_def(top).name, buckets);
                 }
@@ -1200,7 +1696,14 @@ fn encode_action_v5_tail(
                         *act_ent_idx = find_tok(*source).unwrap_or(NO_ENT);
                     }
                     if let Answer::Ability(src, ab_i) = a {
-                        if let Some(ab) = game.obj(*src).def.abilities.get(*ab_i) {
+                        let sdef = &game.obj(*src).def;
+                        if let Some(adv) = sdef.adventure.as_ref() {
+                            if *ab_i == 0 {
+                                f[76] = tactical_text_hint(&format!("{:?}", adv.spell.effects));
+                            } else if *ab_i == 1 {
+                                f[76] = 0.5;
+                            }
+                        } else if let Some(ab) = sdef.abilities.get(*ab_i) {
                             let hint = ab
                                 .activated()
                                 .map(|(rule, ef, _, _, _)| {
@@ -1220,7 +1723,7 @@ fn encode_action_v5_tail(
                 _ => cand_idx,
             };
             f[72] = (pos as f32 / 4.0).clamp(0.0, 2.0);
-            if let Some(top) = game.stack.last() {
+            if let Some(top) = top_item {
                 if *id == 0 {
                     *id = card_id_for_buckets(&game.item_def(top).name, buckets);
                 }
@@ -1250,11 +1753,13 @@ fn encode_action_v5_tail(
         Query::YesNo { message } => {
             if let Answer::Bool(b) = a {
                 f[75] = if *b { 1.0 } else { -1.0 };
-                if *b {
+                if let Some((left, right)) = game.yes_no_buttons.as_ref() {
+                    f[76] = tactical_text_hint(if *b { left } else { right });
+                } else if *b {
                     f[76] = tactical_text_hint(message);
                 }
             }
-            if let Some(top) = game.stack.last() {
+            if let Some(top) = top_item {
                 if *id == 0 {
                     *id = card_id_for_buckets(&game.item_def(top).name, buckets);
                 }
@@ -1272,6 +1777,188 @@ fn encode_action_v5_tail(
                 if *act_ent_idx == NO_ENT {
                     *act_ent_idx = find_tok(bid).unwrap_or(NO_ENT);
                 }
+            }
+        }
+        _ => {}
+    }
+
+    encode_action_v6_tail(game, seat, q, a, flags, top_item, f);
+}
+
+fn encode_action_v6_tail(
+    game: &Game,
+    seat: Seat,
+    q: &Query,
+    a: &Answer,
+    flags: &BoardLayerFlags,
+    top_item: Option<&StackItem>,
+    f: &mut [f32; ACT_F],
+) {
+    if let Some(oid) = named(a) {
+        if (oid.0 as usize) < game.objs.len() {
+            let o = game.obj(oid);
+            let hidden = o.zone == Zone::Hand && o.owner != seat;
+            if !hidden {
+                let prod = produced_mana_wubrgc(&o.def);
+                f[77..83].copy_from_slice(&prod);
+                if o.def.types.contains(&CardType::Land) {
+                    let et = enters_tapped_hint_def(&o.def);
+                    f[83] = if et >= 0.9 {
+                        -1.0
+                    } else if et > 0.0 {
+                        -0.25
+                    } else {
+                        1.0
+                    };
+                }
+                f[84] = (o.def.mana_value() as f32 / 6.0).min(2.5);
+            }
+        }
+    }
+
+    match q {
+        Query::ChooseAbility { source, .. } => {
+            if (source.0 as usize) < game.objs.len() {
+                let o = game.obj(*source);
+                let hidden = o.zone == Zone::Hand && o.owner != seat;
+                if !hidden {
+                    if let Answer::Ability(_, ab_i) = a {
+                        if let Some(adv) = o.def.adventure.as_ref() {
+                            if *ab_i == 0 {
+                                f[84] = (adv.mana_value() as f32 / 6.0).min(2.5);
+                                f[85] = if adv.omen { -1.0 } else { -0.5 };
+                            } else if *ab_i == 1 {
+                                f[84] = (o.def.mana_value() as f32 / 6.0).min(2.5);
+                                f[85] = 1.0;
+                            }
+                        } else if let Some(ab) = o.def.abilities.get(*ab_i) {
+                            if let Some((_, _, _, costs, _)) = ab.activated() {
+                                let mut mv = 0u32;
+                                for c in costs {
+                                    if let CostDef::ManaCost { cost } = c {
+                                        if let Ok(mc) = ManaCost::parse(cost) {
+                                            mv += mc.mana_value();
+                                        }
+                                    }
+                                }
+                                f[84] = (mv as f32 / 6.0).min(2.5);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Query::Cards { .. } => {
+            if let Some(crew) = game.crewing.as_ref() {
+                let need = crew.need.max(1);
+                let rem = (crew.need - crew.selected_power).max(0);
+                match a {
+                    Answer::Obj(oid) if (oid.0 as usize) < game.objs.len() => {
+                        let o = game.obj(*oid);
+                        let (p, t) = flags.creature_pt(game, *oid, o);
+                        let cp = if !crew.saddle && game.has_ability(*oid, &AbilityDef::CrewSaddleWithToughnessAbility) {
+                            t
+                        } else {
+                            p
+                        };
+                        f[86] = (cp.max(0) as f32 / need as f32).min(2.0);
+                        let sick = o.sick && !flags.has_keyword(game, *oid, o, 6, &AbilityDef::HasteAbility);
+                        f[87] = if rem > 0 && (sick || cp >= rem) { 1.0 } else { -0.5 };
+                    }
+                    Answer::Bool(false) => {
+                        f[86] = if crew.selected_power >= crew.need { 1.0 } else { -1.0 };
+                        f[87] = if crew.selected_power >= crew.need { 1.0 } else { -1.0 };
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Query::Target { .. } => {
+            if let (Answer::Obj(tid), Some(top)) = (a, top_item) {
+                if (tid.0 as usize) < game.objs.len() {
+                    let to = game.obj(*tid);
+                    if to.zone == Zone::Battlefield && to.is(CardType::Creature) {
+                        let (_, tt) = flags.creature_pt(game, *tid, to);
+                        let rem_t = (tt - to.damage).max(0);
+                        let sk = crate::policy::spell_kind(game.item_def(top));
+                        let indest = flags.has_keyword(game, *tid, to, 12, &AbilityDef::IndestructibleAbility);
+                        let kills = (sk.removal && !indest)
+                            || sk.damage.is_some_and(|dmg| !indest && dmg >= rem_t);
+                        if kills {
+                            f[88] = if to.controller != seat { 1.0 } else { -1.0 };
+                        }
+                    }
+                }
+            }
+        }
+        Query::BlockTarget { .. } => {
+            if let Answer::Obj(atk_id) = a {
+                if (atk_id.0 as usize) < game.objs.len() {
+                    let ao = game.obj(*atk_id);
+                    if ao.zone == Zone::Battlefield && ao.is(CardType::Creature) {
+                        let (ap, _) = flags.creature_pt(game, *atk_id, ao);
+                        f[90] = (ap.max(0) as f32 / game.player(seat).life.max(1) as f32).min(2.0);
+                    }
+                }
+            }
+        }
+        Query::Blockers { .. } => {
+            if let Answer::Obj(blk_id) = a {
+                if (blk_id.0 as usize) < game.objs.len() {
+                    let bo = game.obj(*blk_id);
+                    if bo.zone == Zone::Battlefield && bo.is(CardType::Creature) {
+                        let (bp, bt) = flags.creature_pt(game, *blk_id, bo);
+                        let b_dt = flags.has_keyword(game, *blk_id, bo, 1, &AbilityDef::DeathtouchAbility);
+                        let b_ind = flags.has_keyword(game, *blk_id, bo, 12, &AbilityDef::IndestructibleAbility);
+                        let mut can_kill = false;
+                        let mut can_survive = false;
+                        let mut best_saved = 0i32;
+                        for &aid in game.battlefield.iter() {
+                            let ao = game.obj(aid);
+                            if ao.controller == seat || ao.attacking.is_none() || !ao.is(CardType::Creature) {
+                                continue;
+                            }
+                            if flags.has_keyword(game, aid, ao, 0, &AbilityDef::FlyingAbility)
+                                && !flags.has_keyword(game, *blk_id, bo, 0, &AbilityDef::FlyingAbility)
+                                && !flags.has_keyword(game, *blk_id, bo, 7, &AbilityDef::ReachAbility)
+                            {
+                                continue;
+                            }
+                            let (ap, at) = flags.creature_pt(game, aid, ao);
+                            let a_dt = flags.has_keyword(game, aid, ao, 1, &AbilityDef::DeathtouchAbility);
+                            let a_ind = flags.has_keyword(game, aid, ao, 12, &AbilityDef::IndestructibleAbility);
+                            if !a_ind && ((b_dt && bp > 0) || bp >= at - ao.damage) {
+                                can_kill = true;
+                            }
+                            if b_ind || (!a_dt && bt - bo.damage > ap) {
+                                can_survive = true;
+                            }
+                            best_saved = best_saved.max(ap.max(0));
+                        }
+                        f[88] = can_kill as u8 as f32;
+                        f[89] = can_survive as u8 as f32;
+                        f[90] = (best_saved as f32 / game.player(seat).life.max(1) as f32).min(2.0);
+                    }
+                }
+            }
+        }
+        Query::YesNo { message } => {
+            if let Answer::Bool(b) = a {
+                let (tl, fl) = crate::policy::yes_no_lethal_sides(game, seat, message);
+                let this_lethal = if *b { tl } else { fl };
+                if this_lethal {
+                    f[91] = -1.0;
+                } else if let Some((left, right)) = game.yes_no_buttons.as_ref() {
+                    let txt = if *b { left } else { right };
+                    f[91] = if txt.to_ascii_lowercase().contains("life") { -0.25 } else { 0.5 };
+                }
+            }
+        }
+        Query::Amount { min, .. } => {
+            if let Answer::Int(x) = a {
+                let avail = flags.avail_mana[seat.min(1)].max(1) as f32;
+                f[84] = (*x as f32 / 10.0).clamp(0.0, 2.5);
+                f[92] = (((*x - *min).max(0)) as f32 / avail).clamp(0.0, 2.0);
             }
         }
         _ => {}
@@ -1315,29 +2002,53 @@ fn action_with_flags(
             }
         }
     }
-    encode_action_v5_tail(game, seat, q, a, cand_idx, buckets, top_stack_tok, find_tok, &mut f, &mut id, act_ent_idx);
+    encode_action_v5_tail(
+        game,
+        seat,
+        q,
+        a,
+        cand_idx,
+        buckets,
+        flags,
+        top_stack_tok,
+        find_tok,
+        &mut f,
+        &mut id,
+        act_ent_idx,
+    );
     (f, id)
 }
 
 #[derive(Clone)]
 enum EntEntry {
-    Stack(usize, usize), // (index into game.stack, pos_from_top where 0 = top)
+    VirtualStack(bool, usize), // (true = game.moding, false = game.resolving_item; pos_from_top)
+    Stack(usize, usize),       // (index into game.stack, pos_from_top where 0 = top)
     Obj(ObjId),
     Group(ObjId, Vec<ObjId>),
 }
 
-/// Builds the `Obs-v5` prioritized & grouped entity list (capped at `MAX_ENT = 96`):
-/// `Stack (top-first LIFO) -> Own Hand -> Playable Exile -> Non-land Battlefield (own & opp) -> Grouped Basic Lands / Identical Non-Equipped Non-Aura Non-Counter Tokens (+ ungrouped lands, own & opp) -> Top-12 Graveyards (own & opp) -> Other Face-Up Exile`.
+/// Builds the `Obs-v6` prioritized & grouped entity list (capped at `MAX_ENT = 96`):
+/// `VirtualStack (moding/resolving_item) -> Stack (top-first LIFO) -> Own Hand -> Playable Exile -> Non-land Battlefield (own & opp) -> Grouped Basic Lands / Identical Clean Tokens (+ ungrouped lands, own & opp) -> Smart-Priority Grouped Top-16 Graveyards (own & opp) -> Other Face-Up Exile`.
 fn build_ent_entries(game: &Game, seat: Seat) -> Vec<EntEntry> {
     let opp = game.opponent(seat);
     let mut entries: Vec<EntEntry> = Vec::with_capacity(MAX_ENT);
 
-    // 1. Distinct stack items (top-to-bottom LIFO)
-    for (pos, si) in (0..game.stack.len()).rev().enumerate() {
+    // 1. Virtual resolving / moding spell at top of stack, followed by stack items (top-to-bottom LIFO)
+    let mut stack_pos = 0usize;
+    if game.moding.is_some() {
+        entries.push(EntEntry::VirtualStack(true, stack_pos));
+        stack_pos += 1;
+    }
+    if game.resolving_item.is_some() && entries.len() < MAX_ENT {
+        entries.push(EntEntry::VirtualStack(false, stack_pos));
+        stack_pos += 1;
+    }
+    for si in (0..game.stack.len()).rev() {
         if entries.len() >= MAX_ENT {
             return entries;
         }
-        entries.push(EntEntry::Stack(si, pos));
+        entries.push(EntEntry::Stack(si, stack_pos));
+        stack_pos += 1;
     }
 
     // 2. Own hand (never dropped on Go-Wide boards)
@@ -1361,31 +2072,47 @@ fn build_ent_entries(game: &Game, seat: Seat) -> Vec<EntEntry> {
         }
     }
 
-    // Pre-scan attachments & stack targets so targeted/equipped/enchanted permanents stay ungrouped
-    let mut attached_targets: Vec<ObjId> = Vec::new();
+    // O(1) bitset pre-scan of attachments & stack targets so targeted/equipped/enchanted permanents stay ungrouped
+    let mut dirty_bits = [0u64; 8];
+    let mut dirty_extra: Vec<ObjId> = Vec::new();
+    let mut mark_dirty = |oid: ObjId| {
+        let u = oid.0 as usize;
+        if u < 512 {
+            dirty_bits[u >> 6] |= 1u64 << (u & 63);
+        } else if !dirty_extra.contains(&oid) {
+            dirty_extra.push(oid);
+        }
+    };
     for &id in game.battlefield.iter() {
         if let Some((att, _)) = game.obj(id).attached_to {
-            if !attached_targets.contains(&att) {
-                attached_targets.push(att);
-            }
+            mark_dirty(att);
         }
     }
-    let mut stack_targets: Vec<ObjId> = Vec::new();
-    for s in game.stack.iter() {
+    for s in game
+        .stack
+        .iter()
+        .chain(game.moding.iter())
+        .chain(game.resolving_item.iter())
+    {
         for t in s.targets.iter().flatten() {
             if let Target::Obj(tid) = *t {
-                if !stack_targets.contains(&tid) {
-                    stack_targets.push(tid);
-                }
+                mark_dirty(tid);
             }
         }
     }
+    let is_dirty_target = |oid: ObjId| -> bool {
+        let u = oid.0 as usize;
+        if u < 512 {
+            (dirty_bits[u >> 6] & (1u64 << (u & 63))) != 0
+        } else {
+            dirty_extra.contains(&oid)
+        }
+    };
 
     let is_clean = |id: ObjId, o: &playmat_engine::state::Obj| -> bool {
         o.counters.is_empty()
             && o.attached_to.is_none()
-            && !attached_targets.contains(&id)
-            && !stack_targets.contains(&id)
+            && !is_dirty_target(id)
             && o.attacking.is_none()
             && o.blocking.is_empty()
             && !o.blocked
@@ -1478,13 +2205,64 @@ fn build_ent_entries(game: &Game, seat: Seat) -> Vec<EntEntry> {
         }
     }
 
-    // 6. Top-12 graveyards (own newest-first, then opponent newest-first; public zone, zero leak)
+    // 6. Smart-priority grouped Top-16 graveyards (own then opponent; public zone, zero leak):
+    //    Prioritizes GY-castable/activatable cards, Vehicles (Parhelion II), high-MV reanimator targets, and Artifacts,
+    //    while grouping identical clean duplicate copies in GY so self-mill never evicts key targets.
+    let gy_land_ok = has_gy_land_permission(game, seat);
     for ctrl in [seat, opp] {
-        for &id in game.player(ctrl).graveyard.iter().rev().take(GY_TOP_K) {
+        let gy = &game.player(ctrl).graveyard;
+        let mut gy_groups: Vec<(&str, u8, u32, usize, Vec<ObjId>)> = Vec::new();
+        for (pos, &id) in gy.iter().enumerate() {
+            let o = game.obj(id);
+            let d = &o.def;
+            let gy_cast = game.may_play_now(id, ctrl)
+                || d.abilities.iter().any(|ab| {
+                    ab.from_graveyard()
+                        || matches!(
+                            ab,
+                            AbilityDef::FlashbackAbility { .. }
+                                | AbilityDef::HarmonizeAbility { .. }
+                                | AbilityDef::EscapeAbility { .. }
+                                | AbilityDef::MayhemAbility { .. }
+                        )
+                });
+            let is_veh = d.subtypes.iter().any(|s| s == "Vehicle");
+            let is_cr = d.types.contains(&CardType::Creature);
+            let is_art = d.types.contains(&CardType::Artifact);
+            let is_ld = d.types.contains(&CardType::Land);
+            let tier: u8 = if gy_cast || (ctrl == seat && gy_land_ok && is_ld) {
+                3
+            } else if is_veh || (is_cr && d.mana_value() >= 4) {
+                2
+            } else if is_cr || is_art {
+                1
+            } else {
+                0
+            };
+            let clean_gy = o.counters.is_empty() && !o.play_free && o.play_cost.is_none() && !is_dirty_target(id);
+            if clean_gy {
+                if let Some(g) = gy_groups.iter_mut().find(|g| !g.0.is_empty() && g.0 == d.name.as_str()) {
+                    g.1 = g.1.max(tier);
+                    g.3 = pos;
+                    g.4.push(id);
+                    continue;
+                }
+                gy_groups.push((d.name.as_str(), tier, d.mana_value(), pos, vec![id]));
+            } else {
+                gy_groups.push(("", tier, d.mana_value(), pos, vec![id]));
+            }
+        }
+        gy_groups.sort_by_key(|a| std::cmp::Reverse((a.1, a.2, a.3)));
+        for (_, _, _, _, mut members) in gy_groups.into_iter().take(GY_TOP_K) {
             if entries.len() >= MAX_ENT {
                 return entries;
             }
-            entries.push(EntEntry::Obj(id));
+            members.reverse();
+            if members.len() > 1 {
+                entries.push(EntEntry::Group(members[0], members));
+            } else {
+                entries.push(EntEntry::Obj(members[0]));
+            }
         }
     }
 
@@ -1526,12 +2304,51 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
         act_ent_idx: vec![NO_ENT; candidates.len()],
     };
 
-    // Fast ObjId -> entity token index lookup (separate maps for stack spells vs non-stack objects)
-    let mut stack_tok: Vec<(ObjId, u8)> = Vec::new();
-    let mut obj_tok: Vec<(ObjId, u8)> = Vec::with_capacity(n_ent);
+    // O(1) stack-allocated ObjId -> entity token index lookup tables (`[u8; 512]` + rare overflow fallback)
+    let mut stack_lut = [NO_ENT; 512];
+    let mut obj_lut = [NO_ENT; 512];
+    let mut stack_extra: Vec<(ObjId, u8)> = Vec::new();
+    let mut obj_extra: Vec<(ObjId, u8)> = Vec::new();
+    let mut set_stack_tok = |oid: ObjId, tok: u8| {
+        let u = oid.0 as usize;
+        if u < 512 {
+            if stack_lut[u] == NO_ENT {
+                stack_lut[u] = tok;
+            }
+        } else if !stack_extra.iter().any(|(k, _)| *k == oid) {
+            stack_extra.push((oid, tok));
+        }
+    };
+    let mut set_obj_tok = |oid: ObjId, tok: u8| {
+        let u = oid.0 as usize;
+        if u < 512 {
+            if obj_lut[u] == NO_ENT {
+                obj_lut[u] = tok;
+            }
+        } else if !obj_extra.iter().any(|(k, _)| *k == oid) {
+            obj_extra.push((oid, tok));
+        }
+    };
+
     let mut top_stack_tok: Option<u8> = None;
     for (idx, entry) in entries.iter().enumerate() {
         match entry {
+            EntEntry::VirtualStack(is_moding, pos) => {
+                let s = if *is_moding {
+                    game.moding.as_ref().unwrap()
+                } else {
+                    game.resolving_item.as_ref().unwrap()
+                };
+                let (feat, cid) = stack_entity(game, seat, s, *pos, buckets);
+                o.ents.extend(feat);
+                o.ent_ids.push(cid);
+                if *pos == 0 {
+                    top_stack_tok = Some(idx as u8);
+                }
+                if s.ability.is_none() {
+                    set_stack_tok(s.card, idx as u8);
+                }
+            }
             EntEntry::Stack(si, pos) => {
                 let s = &game.stack[*si];
                 let (feat, cid) = stack_entity(game, seat, s, *pos, buckets);
@@ -1541,13 +2358,13 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
                     top_stack_tok = Some(idx as u8);
                 }
                 if s.ability.is_none() {
-                    stack_tok.push((s.card, idx as u8));
+                    set_stack_tok(s.card, idx as u8);
                 }
             }
             EntEntry::Obj(id) => {
                 o.ents.extend(entity_with_flags(game, seat, *id, playable, false, &flags, 1));
                 o.ent_ids.push(card_id_for_buckets(&game.obj(*id).def.name, buckets));
-                obj_tok.push((*id, idx as u8));
+                set_obj_tok(*id, idx as u8);
             }
             EntEntry::Group(rep, members) => {
                 let mut feat = entity_with_flags(game, seat, *rep, playable, false, &flags, members.len());
@@ -1557,16 +2374,34 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
                 o.ents.extend(feat);
                 o.ent_ids.push(card_id_for_buckets(&game.obj(*rep).def.name, buckets));
                 for &mid in members {
-                    obj_tok.push((mid, idx as u8));
+                    set_obj_tok(mid, idx as u8);
                 }
             }
         }
     }
+    let get_obj_tok = |oid: ObjId| -> Option<u8> {
+        let u = oid.0 as usize;
+        let v = if u < 512 {
+            obj_lut[u]
+        } else {
+            obj_extra.iter().find(|(k, _)| *k == oid).map_or(NO_ENT, |(_, v)| *v)
+        };
+        (v != NO_ENT).then_some(v)
+    };
+    let get_stack_tok = |oid: ObjId| -> Option<u8> {
+        let u = oid.0 as usize;
+        let v = if u < 512 {
+            stack_lut[u]
+        } else {
+            stack_extra.iter().find(|(k, _)| *k == oid).map_or(NO_ENT, |(_, v)| *v)
+        };
+        (v != NO_ENT).then_some(v)
+    };
     let find_tok = |oid: ObjId| -> Option<u8> {
         if (oid.0 as usize) < game.objs.len() && game.obj(oid).zone == Zone::Stack {
-            stack_tok.iter().find(|(k, _)| *k == oid).map(|(_, v)| *v)
+            get_stack_tok(oid).or_else(|| get_obj_tok(oid))
         } else {
-            obj_tok.iter().find(|(k, _)| *k == oid).map(|(_, v)| *v)
+            get_obj_tok(oid).or_else(|| get_stack_tok(oid))
         }
     };
 
@@ -1594,6 +2429,23 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
     //   4: stack ability -> source permanent on battlefield
     for (idx, entry) in entries.iter().enumerate() {
         match entry {
+            EntEntry::VirtualStack(is_moding, _) => {
+                let s = if *is_moding {
+                    game.moding.as_ref().unwrap()
+                } else {
+                    game.resolving_item.as_ref().unwrap()
+                };
+                for t in s.targets.iter().flatten() {
+                    if let Target::Obj(tid) = *t {
+                        if let Some(ti) = find_tok(tid) {
+                            push_edge(idx, ti, 1);
+                        }
+                    }
+                }
+                if let Some(src_i) = get_obj_tok(s.card) {
+                    push_edge(idx, src_i, 4);
+                }
+            }
             EntEntry::Stack(si, _) => {
                 let s = &game.stack[*si];
                 for t in s.targets.iter().flatten() {
@@ -1603,7 +2455,7 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
                         }
                     }
                 }
-                if let Some(src_i) = obj_tok.iter().find(|(k, _)| *k == s.card).map(|(_, v)| *v) {
+                if let Some(src_i) = get_obj_tok(s.card) {
                     push_edge(idx, src_i, 4);
                 }
             }
@@ -1611,18 +2463,18 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
                 let obj = game.obj(*id);
                 if obj.zone == Zone::Battlefield {
                     for &atk in &obj.blocking {
-                        if let Some(ai) = obj_tok.iter().find(|(k, _)| *k == atk).map(|(_, v)| *v) {
+                        if let Some(ai) = get_obj_tok(atk) {
                             push_edge(idx, ai, 2);
                         }
                     }
                     if let Some((att, _)) = obj.attached_to {
-                        if let Some(ai) = obj_tok.iter().find(|(k, _)| *k == att).map(|(_, v)| *v) {
+                        if let Some(ai) = get_obj_tok(att) {
                             push_edge(idx, ai, 3);
                         }
                     }
                 } else if obj.zone == Zone::Exile {
                     if let Some((ex_src, _)) = obj.exiled_with {
-                        if let Some(ai) = obj_tok.iter().find(|(k, _)| *k == ex_src).map(|(_, v)| *v) {
+                        if let Some(ai) = get_obj_tok(ex_src) {
                             push_edge(idx, ai, 3);
                         }
                     }
@@ -1631,7 +2483,7 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
         }
     }
 
-    // Candidate actions + direct contextual entity pointer (`act_ent_idx`) + Obs-v5 blind-query tail `[65..77]`.
+    // Candidate actions + direct contextual entity pointer (`act_ent_idx`) + Obs-v5/v6 tail `[65..93]`.
     for (i, a) in candidates.iter().enumerate() {
         if let Some(oid) = named(a) {
             if let Some(ei) = find_tok(oid) {
@@ -1640,7 +2492,7 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
             if (oid.0 as usize) < game.objs.len() {
                 let hidden = game.obj(oid).zone == Zone::Hand && game.obj(oid).owner != seat;
                 if !hidden {
-                    if let Some(ei) = obj_tok.iter().find(|(k, _)| *k == oid).map(|(_, v)| *v as usize) {
+                    if let Some(ei) = get_obj_tok(oid).map(|v| v as usize) {
                         let mut f = action_header(seat, q, a, i == 0);
                         f[16..16 + ENT_F_V4].copy_from_slice(&o.ents[ei * ENT_F..ei * ENT_F + ENT_F_V4]);
                         f[16 + 47] = playable.contains(&oid) as u8 as f32;
@@ -1652,6 +2504,7 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
                             a,
                             i,
                             buckets,
+                            &flags,
                             top_stack_tok,
                             &find_tok,
                             &mut f,
@@ -1726,8 +2579,12 @@ mod tests {
         }
         f[15] = o.token as u8 as f32;
         f[16] = def.mana_value() as f32 / 5.0;
-        let (p, t) =
-            if on_field && has_t(CardType::Creature) { game.power_toughness(id) } else { (def.power, def.toughness) };
+        let is_veh = def.subtypes.iter().any(|s| s == "Vehicle");
+        let (p, t) = if on_field && (has_t(CardType::Creature) || is_veh) {
+            game.power_toughness(id)
+        } else {
+            (def.power, def.toughness)
+        };
         f[17] = p as f32 / 5.0;
         f[18] = t as f32 / 5.0;
         f[19] = o.damage as f32 / 5.0;
@@ -1736,12 +2593,16 @@ mod tests {
         f[22] = o.attacking.is_some() as u8 as f32;
         f[23] = !o.blocking.is_empty() as u8 as f32;
         f[24] = o.blocked as u8 as f32;
+        let mut p1p1_total = 0i32;
         for (name, n) in &o.counters {
             match name.as_str() {
-                "+1/+1" => f[25] += *n as f32 / 3.0,
+                "+1/+1" => p1p1_total += *n,
                 "loyalty" => f[26] += *n as f32 / 5.0,
                 _ => f[27] += *n as f32 / 3.0,
             }
+        }
+        if p1p1_total > 0 {
+            f[25] = ((1.0 + p1p1_total as f32).sln() / 4.0f32.sln()).min(4.0);
         }
         let mut mark_color = |c: Color| {
             let i = match c {
@@ -1774,6 +2635,60 @@ mod tests {
         f[62] = (on_field && o.entered_turn == game.turn) as u8 as f32;
         f[63] = can_activate_permanent_now(game, seat, id, o, playable, &flags) as u8 as f32;
         f[64] = extra_evasion_protection_obj(game, id, o);
+        encode_entity_v6_tail_def(def, Some(o), &mut f);
+        if on_field {
+            let saga_max = def
+                .abilities
+                .iter()
+                .find_map(|ab| match ab {
+                    AbilityDef::SagaAbility { max, .. } => Some(*max),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            if saga_max > 0 {
+                f[74] = (o.counter("lore").max(0) as f32 / saga_max.max(1) as f32).min(2.0);
+            } else {
+                let prog = o.counter("time").max(0) + o.counter("level").max(0) + o.counter("quest").max(0);
+                if prog > 0 {
+                    f[74] = (prog as f32 / 4.0).min(2.0);
+                }
+            }
+            if f[12] != 0.0 && o.loyalty_used == 0 {
+                let loy = o.counter("loyalty");
+                let ult_ready = def.abilities.iter().any(|ab| {
+                    matches!(ab, AbilityDef::LoyaltyAbility { .. })
+                        && ab.activated().is_some_and(|(_, _, _, costs, _)| {
+                            costs.iter().any(|c| matches!(c, CostDef::PayLoyaltyCost { amount } if *amount <= -3 && loy + *amount >= 0))
+                        })
+                });
+                f[75] = if ult_ready { 1.0 } else { 0.5 };
+            }
+            f[79] = (o.chosen_type.is_some() || o.chosen_name.is_some()) as u8 as f32;
+            if o.attacking.is_some() && f[8] != 0.0 {
+                let atk_p = p.max(0);
+                let proj = if !o.blocked {
+                    atk_p
+                } else if f[35] != 0.0 {
+                    let deathtouch = f[34] != 0.0;
+                    let mut absorb = 0i32;
+                    for &bid in game.battlefield.iter() {
+                        let bo = game.obj(bid);
+                        if bo.blocking.contains(&id) {
+                            if deathtouch {
+                                absorb += 1;
+                            } else {
+                                let bt = game.power_toughness(bid).1 - bo.damage;
+                                absorb += bt.max(1);
+                            }
+                        }
+                    }
+                    (atk_p - absorb).max(0)
+                } else {
+                    0
+                };
+                f[80] = (proj as f32 / 10.0).clamp(0.0, 2.0);
+            }
+        }
         f
     }
 
@@ -1789,6 +2704,7 @@ mod tests {
         top_stack_tok: Option<u8>,
         find_tok: &dyn Fn(ObjId) -> Option<u8>,
     ) -> ([f32; ACT_F], u32, u8) {
+        let flags = BoardLayerFlags::scan(game);
         let mut f = action_header(seat, q, a, quick);
         let mut id = 0;
         let mut ae = NO_ENT;
@@ -1814,6 +2730,7 @@ mod tests {
             a,
             cand_idx,
             BUCKETS as usize,
+            &flags,
             top_stack_tok,
             find_tok,
             &mut f,
@@ -1977,6 +2894,8 @@ mod tests {
         g.extend(gy_counts(&them.graveyard));
         g.push((game.stack.len() as f32 / 6.0).clamp(0.0, 1.0));
         g.push((them.mana_pool.total() as f32 / 6.0).clamp(0.0, 1.0));
+        let flags = BoardLayerFlags::scan(game);
+        encode_global_v6_tail(game, seat, opp, &flags, &mut g);
         g
     }
 
@@ -2008,6 +2927,22 @@ mod tests {
         let mut top_stack_tok: Option<u8> = None;
         for (idx, e) in entries.iter().enumerate() {
             match e {
+                EntEntry::VirtualStack(is_moding, pos) => {
+                    let s = if *is_moding {
+                        game.moding.as_ref().unwrap()
+                    } else {
+                        game.resolving_item.as_ref().unwrap()
+                    };
+                    let (feat, cid) = stack_entity(game, seat, s, *pos, BUCKETS as usize);
+                    o.ents.extend(feat);
+                    o.ent_ids.push(cid);
+                    if *pos == 0 {
+                        top_stack_tok = Some(idx as u8);
+                    }
+                    if s.ability.is_none() && !stack_tok.iter().any(|(k, _)| *k == s.card) {
+                        stack_tok.push((s.card, idx as u8));
+                    }
+                }
                 EntEntry::Stack(si, pos) => {
                     let s = &game.stack[*si];
                     let (feat, cid) = stack_entity(game, seat, s, *pos, BUCKETS as usize);
@@ -2016,14 +2951,16 @@ mod tests {
                     if *pos == 0 {
                         top_stack_tok = Some(idx as u8);
                     }
-                    if s.ability.is_none() {
+                    if s.ability.is_none() && !stack_tok.iter().any(|(k, _)| *k == s.card) {
                         stack_tok.push((s.card, idx as u8));
                     }
                 }
                 EntEntry::Obj(id) => {
                     o.ents.extend(ref_entity(game, seat, *id, playable, false));
                     o.ent_ids.push(card_id(&game.obj(*id).def.name));
-                    obj_tok.push((*id, idx as u8));
+                    if !obj_tok.iter().any(|(k, _)| *k == *id) {
+                        obj_tok.push((*id, idx as u8));
+                    }
                 }
                 EntEntry::Group(rep, members) => {
                     let mut feat = ref_entity(game, seat, *rep, playable, false);
@@ -2034,16 +2971,26 @@ mod tests {
                     o.ents.extend(feat);
                     o.ent_ids.push(card_id(&game.obj(*rep).def.name));
                     for &mid in members {
-                        obj_tok.push((mid, idx as u8));
+                        if !obj_tok.iter().any(|(k, _)| *k == mid) {
+                            obj_tok.push((mid, idx as u8));
+                        }
                     }
                 }
             }
         }
         let find_tok = |oid: ObjId| -> Option<u8> {
             if (oid.0 as usize) < game.objs.len() && game.obj(oid).zone == Zone::Stack {
-                stack_tok.iter().find(|(k, _)| *k == oid).map(|(_, v)| *v)
+                stack_tok
+                    .iter()
+                    .find(|(k, _)| *k == oid)
+                    .or_else(|| obj_tok.iter().find(|(k, _)| *k == oid))
+                    .map(|(_, v)| *v)
             } else {
-                obj_tok.iter().find(|(k, _)| *k == oid).map(|(_, v)| *v)
+                obj_tok
+                    .iter()
+                    .find(|(k, _)| *k == oid)
+                    .or_else(|| stack_tok.iter().find(|(k, _)| *k == oid))
+                    .map(|(_, v)| *v)
             }
         };
         o.acts.clear();
@@ -2395,5 +3342,113 @@ mod tests {
         assert_eq!(o_yn.acts[75], 1.0);
         assert_eq!(o_yn.acts[ACT_F + 75], -1.0);
         assert_eq!(o_yn.acts[76], 0.5);
+    }
+
+    #[test]
+    fn obsv6_big_mana_vehicle_pt_moding_gy_priority_log_counters_and_12d_belief_meta() {
+        use playmat_engine::state::StackItem;
+
+        assert_eq!(GLOB_F, 129);
+        assert_eq!(ENT_F, 81);
+        assert_eq!(ACT_F, 93);
+        assert_eq!(BELIEF_META_F, 12);
+
+        let db = playmat_engine::cards();
+        let d0 = Deck::parse("green", "30 Forest\n30 Llanowar Elves\n");
+        let d1 = Deck::parse("blue", "30 Island\n30 Cancel\n");
+        let mut g = new_duel(&db, [&d0, &d1], 29, 0).expect("duel");
+        g.turn = 4;
+        g.step = Some(Step::PrecombatMain);
+        g.active = Some(0);
+        g.priority = Some(0);
+
+        // Put 5 Forests + uncrewed Lumbering Worldwagon + 63-counter Mossborn Hydra + untapped 4/4 bear for Crew 4
+        let forest_def = db.get("Forest").unwrap();
+        for _ in 0..5 {
+            let fid = g.create_obj(forest_def.clone(), 0, Zone::Battlefield);
+            std::sync::Arc::make_mut(&mut g.battlefield).push(fid);
+        }
+        let wagon_def = db.get("Lumbering Worldwagon").expect("Lumbering Worldwagon");
+        let wagon = g.create_obj(wagon_def, 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut g.battlefield).push(wagon);
+
+        let hydra_def = db.get("Mossborn Hydra").expect("Mossborn Hydra");
+        let hydra = g.create_obj(hydra_def, 0, Zone::Battlefield);
+        g.obj_mut(hydra).add_counters("+1/+1", 63);
+        g.obj_mut(hydra).sick = false;
+        std::sync::Arc::make_mut(&mut g.battlefield).push(hydra);
+
+        // Bury Parhelion II under 24 basic Mountains in seat 0's graveyard: smart GY_TOP_K=16 + grouping must retain it!
+        let parhelion_def = db.get("Parhelion II").expect("Parhelion II");
+        let parhelion_gy = g.create_obj(parhelion_def.clone(), 0, Zone::Graveyard);
+        g.player_mut(0).graveyard.push(parhelion_gy);
+        let mtn_def = db.get("Mountain").unwrap();
+        for _ in 0..24 {
+            let mid = g.create_obj(mtn_def.clone(), 0, Zone::Graveyard);
+            g.player_mut(0).graveyard.push(mid);
+        }
+
+        // Active `game.moding` spell: must appear as stack token 0 and bind ChooseMode!
+        let shock_def = db.get("Shock").unwrap();
+        let mod_card = g.create_obj(shock_def, 0, Zone::Stack);
+        g.moding = Some(StackItem::spell(mod_card, 0));
+
+        let q_mode = Query::ChooseMode { modes: vec![0] };
+        let c_mode = vec![Answer::Mode(0)];
+        let o = observe_for(&g, 0, &q_mode, &c_mode, BUCKETS_32K);
+        let o_ref = ref_observe(&g, 0, &q_mode, &c_mode);
+        let o_4k = observe(&g, 0, &q_mode, &c_mode);
+        assert_obs_bit_exact(&o_4k, &o_ref, "obsv6 moding + Worldwagon + Hydra + GY Parhelion");
+
+        // Token 0 is `game.moding` Shock, and ChooseMode action binds to token 0
+        assert_eq!(o.ents[3], 1.0);
+        assert_eq!(o.act_ent_idx[0], 0);
+        assert_eq!(o.act_ids[0], card_id_for_buckets("Shock", BUCKETS_32K));
+
+        // Uncrewed Lumbering Worldwagon sees dynamic power = 5 lands (`5/5 = 1.0`), crew_need = `4/6`, and `can_activate = 1.0`
+        let wagon_id32 = card_id_for_buckets("Lumbering Worldwagon", BUCKETS_32K);
+        let wi = o.ent_ids.iter().position(|&x| x == wagon_id32).expect("Worldwagon entity");
+        assert!((o.ents[wi * ENT_F + 17] - 1.0).abs() < 1e-5, "Worldwagon power with 5 lands must be 5/5=1.0");
+        assert!((o.ents[wi * ENT_F + 72] - (4.0 / 6.0)).abs() < 1e-5);
+        assert_eq!(o.ents[wi * ENT_F + 63], 1.0, "Worldwagon Crew 4 must show activatable when 64/64 Hydra is untapped");
+
+        // Mossborn Hydra with 63 +1/+1 counters is log-clamped (`ln(64)/ln(4) = 3.0`), never unbounded 21.0
+        let hydra_id32 = card_id_for_buckets("Mossborn Hydra", BUCKETS_32K);
+        let hi = o.ent_ids.iter().position(|&x| x == hydra_id32).expect("Hydra entity");
+        assert!((o.ents[hi * ENT_F + 25] - 3.0).abs() < 1e-4, "got {}", o.ents[hi * ENT_F + 25]);
+
+        // Parhelion II survived 24 milled Mountains via GY grouping + Vehicle priority, and glob[123] == 8/8 = 1.0
+        let par_id32 = card_id_for_buckets("Parhelion II", BUCKETS_32K);
+        assert!(o.ent_ids.contains(&par_id32), "Parhelion II must survive smart GY_TOP_K=16 + grouping");
+        assert!((o.glob[123] - 1.0).abs() < 1e-5, "glob[123] must report Parhelion II MV 8/8=1.0");
+
+        // Library tutor `Query::Cards` exposes produced mana colors [W,U,B,R,G,C] in act[77..83] even when card is in library
+        let lib_forest = g.create_obj(forest_def, 0, Zone::Library);
+        let lib_mtn = g.create_obj(mtn_def, 0, Zone::Library);
+        let q_cards = Query::Cards { objs: vec![lib_forest, lib_mtn], required: true };
+        let o_tut = observe_for(&g, 0, &q_cards, &[Answer::Obj(lib_forest), Answer::Obj(lib_mtn)], BUCKETS_32K);
+        assert_eq!(o_tut.acts[77 + 4], 0.5, "Forest tutor candidate must set G mana at act[81]");
+        assert_eq!(o_tut.acts[ACT_F + 77 + 3], 0.5, "Mountain tutor candidate must set R mana at act[80]");
+
+        // 12-dim belief_meta: opponent untapped mana dork + 2 Islands = 3 usable mana -> Cancel (MV 3) is playable instant now!
+        g.player_mut(1).hand.clear();
+        let cancel_id = g.create_obj(db.get("Cancel").unwrap(), 1, Zone::Hand);
+        let opp_par = g.create_obj(parhelion_def, 1, Zone::Hand);
+        let opp_elf_hand = g.create_obj(db.get("Llanowar Elves").unwrap(), 1, Zone::Hand);
+        g.player_mut(1).hand.extend([cancel_id, opp_par, opp_elf_hand]);
+        for _ in 0..2 {
+            let isl = g.create_obj(db.get("Island").unwrap(), 1, Zone::Battlefield);
+            std::sync::Arc::make_mut(&mut g.battlefield).push(isl);
+        }
+        let opp_dork = g.create_obj(db.get("Llanowar Elves").unwrap(), 1, Zone::Battlefield);
+        g.obj_mut(opp_dork).sick = false;
+        std::sync::Arc::make_mut(&mut g.battlefield).push(opp_dork);
+        let bm = belief_meta(&g, 0, 3);
+        assert_eq!(bm[0], 1.0, "has_counter");
+        assert_eq!(bm[5], 1.0, "2 Islands + 1 non-sick Elf = 3 usable mana -> MV-3 Cancel is playable instant now");
+        assert_eq!(bm[8], 1.0, "has_ramp_or_dork");
+        assert_eq!(bm[9], 1.0, "has_gy_or_vehicle (Parhelion II)");
+        assert_eq!(bm[10], 1.0, "has_big_mana_bomb (MV >= 5)");
+        assert_eq!(bm[11], 1.0, "has_artifact_enchantment_pw");
     }
 }

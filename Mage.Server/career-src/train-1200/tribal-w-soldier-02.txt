@@ -1,0 +1,24 @@
+# name: Train1200 tribal-w-soldier-02
+# archetype: tribal (Soldier)
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerie Auxiliary
+3 Ajani's Chosen
+3 Break the Spell
+3 Cenn's Tactician
+1 Command Decision
+2 Descendant of Storms
+2 Drogskol Shieldmate
+2 Flowerfoot Swordmaster
+2 Glory Seeker
+2 Hero of the Pride
+2 Law-Rune Enforcer
+3 Paranoid Parish-Blade
+2 Regent's Authority
+2 Reprisal
+2 Rescue Retriever
+2 Sergeant-at-Arms
+1 Sorcerer's Wand
+3 Staunch Shieldmate
+1 Valiant Veteran
+21 Plains

@@ -1,0 +1,34 @@
+# name: Train1200 lim-g-wb-aggro-02
+# archetype: limited_aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Allied Assault
+2 Antagonist Incorporator
+1 Ao, the Dawn Sky
+2 Arashin Sunshield
+2 Bucky Barnes, Eager Ally
+1 Chief of the Scale
+1 Dalek Squadron
+1 Damn
+1 Encumbered Reejerey
+1 Hardened Tactician
+2 Imperial Lancer
+1 Leech Gauntlet
+1 Loyal Gryff
+1 Murderous Rider
+1 Pardic Wanderer
+1 Revelation of Power
+1 Rite of Oblivion
+2 Ruthless Knave
+2 Seasoned Hallowblade
+2 Sephiroth's Intervention
+2 Silverquill Charm
+1 Silverquill Silencer
+2 Thraben Foulbloods
+2 Two-Headed Zombie
+2 Winter Soldier, Icy Assassin
+2 Caves of Koilos
+1 Isolated Chapel
+2 Meticulous Commons
+10 Plains
+8 Swamp

@@ -1,0 +1,39 @@
+# name: Train1200 p8-lim-ramp-br-03
+# archetype: limited_ramp
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aftershock
+1 Agent of Stromgald
+2 Alena, Kessig Trapper
+1 Bellowing Bruiser
+2 Blade Juggler
+2 Bladewing's Thrall
+2 Carnival of Souls
+1 Caustic Crawler
+1 Duskmantle Operative
+1 Fire Nation Engineer
+1 Five-Alarm Fire
+1 Flesh to Dust
+1 Forever Young
+1 Hellhole Flailer
+1 Herald of Hadar
+1 Judith, the Scourge Diva
+1 Mage Hunter
+1 Pelakka Predation
+1 Purphoros's Emissary
+1 Ripchain Razorkin
+1 Rubblebelt Recluse
+1 Servant of the Stinger
+1 Thriving Grubs
+1 Treacherous Blessing
+1 Twinshot Sniper
+1 Tymaret, the Murder King
+2 Undercity Necrolisk
+2 Volatile Wanderglyph
+1 Voldaren Ambusher
+1 Badlands
+2 Blackcleave Cliffs
+2 Brokers Hideout
+2 Dragonskull Summit
+7 Mountain
+11 Swamp

@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-b-ramp-03
+# archetype: brawl_ramp
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agent of the Fates
+1 All-Fates Scroll
+1 Blightbelly Rat
+1 Bloodghast
+1 Bontu the Glorified
+1 Bontu's Last Reckoning
+1 Canyon Crawler
+1 Caustic Crawler
+1 Changeling Outcast
+1 Chromatic Star
+1 Cut Down
+1 Daily Bugle Newspaper
+1 Danitha, Spear of Agony
+1 Deadly Derision
+1 Deadly Dispute
+1 Dreadwurm
+1 Festive Funeral
+1 Grasping Shadows
+1 Hired Torturer
+1 Insatiable Skittermaw
+1 Liturgy of Blood
+1 Murmuring Volume
+1 Nightmare's Thirst
+1 Phyrexian Fleshgorger
+1 Postmortem Professor
+1 Queen's Bay Soldier
+1 Rot-Tide Gargantua
+1 Scathing Shadelock
+1 Scion of the Swarm
+1 Shimmercreep
+1 Skirsdag Supplicant
+1 Slimy Dualleech
+1 Soulcoil Viper
+1 Spectral Snatcher
+1 Witch's Familiar
+1 Obscura Storefront
+24 Swamp

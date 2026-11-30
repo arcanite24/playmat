@@ -1,0 +1,22 @@
+# name: Train1200 guild-gu-midrange-13
+# archetype: midrange
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bewilder
+2 Bounding Krasis
+3 Branchblight Stalker
+2 Hermitic Herbalist
+3 Howling Galefang
+3 Kellan, Inquisitive Prodigy
+3 Oaken Siren
+3 Oko, the Ringleader
+1 Ravenous Amulet
+1 Tragic Lesson
+4 Verdant Outrider
+4 Whoosh!
+4 Wistfulness
+2 Botanical Sanctum
+8 Forest
+4 Hinterland Harbor
+6 Island
+4 Lakeside Shack

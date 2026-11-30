@@ -1,0 +1,19 @@
+# name: Train1200 mono-u-midrange-07
+# archetype: midrange
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Baboon Spirit
+2 Cavalier of Gales
+1 Explosive Apparatus
+3 Illusory Angel
+2 Jace, Unraveler of Secrets
+3 Kefnet the Mindful
+4 Mu Yanling, Sky Dancer
+4 Proft, Consulting Detective
+2 Runaway Carriage
+2 Sphinx of Magosi
+1 Stalked Researcher
+3 Stormchaser Drake
+3 Test of Priorities
+2 The Theorist, Jace Beleren
+24 Island

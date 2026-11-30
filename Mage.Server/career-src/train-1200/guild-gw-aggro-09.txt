@@ -1,0 +1,23 @@
+# name: Train1200 guild-gw-aggro-09
+# archetype: aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Airbender's Reversal
+1 Bee Sting
+3 Captain's Defense
+3 Citanul Centaurs
+4 Daybreak Charger
+2 Devoted Caretaker
+3 Harvesttide Sentry
+2 Long Road Home
+2 Lys Alana Informant
+2 Park Heights Pegasus
+4 Questing Beast
+3 Reluctant Role Model
+4 Springjaw Trap
+3 Wandering Champion
+2 Brushland
+4 Forest
+4 Grove of the Guardian
+7 Plains
+4 Razorverge Thicket

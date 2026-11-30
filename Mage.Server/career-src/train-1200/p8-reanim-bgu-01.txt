@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-bgu-01
+# archetype: reanimator
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Awaken the Honored Dead
+2 Coiling Rebirth
+2 Cynical Loner
+3 Dazzling Lights
+3 Ebondeath, Dracolich
+3 Golbez, Crystal Collector
+1 Journey to Eternity
+1 Kraken of the Straits
+2 Marang River Regent
+2 Slinn Voda, the Rising Deep
+3 Sphinx's Tutelage
+2 Suspicious Stowaway
+3 Urza, Powerstone Prodigy
+3 Verdant Force
+2 Whip of Erebos
+2 Forest
+6 Island
+4 Opulent Palace
+2 Shipwreck Marsh
+3 Swamp
+4 Underground River
+4 Zagoth Triome

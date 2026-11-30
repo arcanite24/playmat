@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-gw-mid-05
+# archetype: limited_mid
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 70,000 Light-Years from Home
+1 Angelic Overseer
+1 Blooming Stinger
+1 Brood Weaver
+1 Collision Course
+1 Cubwarden
+1 Curious Colossus
+1 Dwarfhold Champion
+2 Eager Glyphmage
+2 Feral Prowler
+2 Glorious Protector
+1 Inkshape Demonstrator
+1 Kitsune Ace
+1 Krotiq Nestguard
+1 Kwia Vigorbloom
+1 Loyal Pegasus
+1 Mothrider Patrol
+2 Ojer Kaslem, Deepest Growth
+1 Pet Sehlat
+1 Predatory Wurm
+2 Relic Golem
+1 Scaled Herbalist
+1 Selesnya Charm
+1 Sentinel Sliver
+1 Skywhaler's Shot
+2 Strength of the Coalition
+2 Wall of Omens
+1 Wilt-Leaf Liege
+2 Etched Cornfield
+6 Forest
+1 Overgrown Farmland
+13 Plains
+2 Vigorbloom Annex

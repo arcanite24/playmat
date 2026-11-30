@@ -11,24 +11,53 @@ import struct
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint as _grad_checkpoint
 
 ENT_F_V4 = 49
-ENT_F = 65
+ENT_F_V5 = 65
+ENT_F = 81
 GLOB_F_V1 = 65
 GLOB_F_V2 = 81
 GLOB_F_V3 = 89
 GLOB_F_V4 = 97
-GLOB_F = 113
-BELIEF_META_F = 8
+GLOB_F_V5 = 113
+GLOB_F = 129
+BELIEF_META_F_V4 = 8
+BELIEF_META_F_V5 = 8
+BELIEF_META_F = 12
 ACT_F_V4 = 65
-ACT_F = 77
+ACT_F_V5 = 77
+ACT_F = 93
+AUX_OUT_DIM = 8
 REL_K = 3
 BUCKETS = 4096
 BUCKETS_32K = 32768
 CARDTEXT_V2_DIM = 1088
+CARDTEXT_V3_DIM = 1152
 NUM_REL_TYPES = 4
 NO_ENT = 255
 _HAS_RMS_NORM = hasattr(F, "rms_norm")
+
+
+def is_model_obsv6(net):
+    orig = getattr(net, "_orig_mod", net)
+    return (
+        getattr(orig, "ent_f", ENT_F_V4) >= ENT_F
+        or getattr(orig, "glob_f", GLOB_F_V4) >= GLOB_F
+        or getattr(orig, "act_f", ACT_F_V4) >= ACT_F
+    )
+
+
+def is_model_obsv5(net):
+    orig = getattr(net, "_orig_mod", net)
+    return (
+        not is_model_obsv6(orig)
+        and (
+            getattr(orig, "ent_f", ENT_F_V4) == ENT_F_V5
+            or getattr(orig, "glob_f", GLOB_F_V4) == GLOB_F_V5
+            or getattr(orig, "act_f", ACT_F_V4) == ACT_F_V5
+        )
+    )
 
 
 def _fit_last_dim(x, target_dim):
@@ -199,23 +228,26 @@ class CardEmb(nn.Module):
 
 class AuxHead(nn.Module):
     """Training-only KataGo-style auxiliary positional head; never exported.
-    Predicts 4 dense targets: [turns_left, final_life_diff, next_life_delta, next_board_delta]."""
+    Predicts up to 8 dense targets: [turns_left, final_life_diff, next_life_delta, next_board_delta,
+    lethal_2t, next_mana_delta, outcome_margin, opp_mana_board_jump]."""
 
-    def __init__(self, in_dim, hidden=128, out_dim=4):
+    def __init__(self, in_dim, hidden=192, out_dim=AUX_OUT_DIM):
         super().__init__()
+        self.out_dim = int(out_dim)
         self.fc1 = nn.Linear(in_dim, hidden)
-        self.fc2 = nn.Linear(hidden, out_dim)
+        self.fc2 = nn.Linear(hidden, self.out_dim)
 
     def forward(self, x):
         return self.fc2(F.gelu(self.fc1(x)))
 
 
 class ThreatHead(nn.Module):
-    """Training-only 8-target hidden-hand threat BCE auxiliary head for v4 shards (`belief_meta.f16`); never exported."""
+    """Training-only hidden-hand threat BCE auxiliary head (`belief_meta.f16`, 8 or 12 targets); never exported."""
 
     def __init__(self, in_f, out_dim=BELIEF_META_F):
         super().__init__()
-        self.net = nn.Sequential(nn.Linear(in_f, 128), nn.GELU(), nn.Linear(128, out_dim))
+        self.out_dim = int(out_dim)
+        self.net = nn.Sequential(nn.Linear(in_f, 128), nn.GELU(), nn.Linear(128, self.out_dim))
 
     def forward(self, h):
         return self.net(h)
@@ -345,7 +377,7 @@ class Tx(nn.Module):
         else:
             self.value = nn.Linear(trunk, 1)
         self.belief = nn.Linear(trunk, dim)
-        self.threat = nn.Linear(trunk, BELIEF_META_F) if threat_head else None
+        self.threat = nn.Linear(trunk, BELIEF_META_F_V4) if threat_head else None
         self.act_in = nn.Linear(dim + ACT_F_V4 + (d if self.act_ent else 0), d)
         self.act_ln = nn.LayerNorm(d)
         self.act_q, self.act_kv, self.act_o = nn.Linear(d, d), nn.Linear(d, 2 * d), nn.Linear(d, d)
@@ -500,10 +532,11 @@ class RMSNorm(nn.Module):
         nn.init.ones_(self.weight)
 
     def forward(self, x):
+        w = self.weight if self.weight.dtype == x.dtype else self.weight.to(x.dtype)
         if _HAS_RMS_NORM:
-            return F.rms_norm(x, (self.dim,), self.weight, self.eps)
+            return F.rms_norm(x, (self.dim,), w, self.eps)
         rms = torch.rsqrt(x.float().pow(2).mean(dim=-1, keepdim=True) + self.eps).to(x.dtype)
-        return x * rms * self.weight
+        return x * rms * w
 
 
 class SwiGLU(nn.Module):
@@ -518,34 +551,74 @@ class SwiGLU(nn.Module):
         return self.drop(self.w3(F.silu(g) * u))
 
 
-def _resolve_cardtext_v2_path(buckets, cardtext_path=None):
+def _resolve_cardtext_v2_path(buckets, cardtext_path=None, text_dim=CARDTEXT_V2_DIM):
     import os
 
     here = os.path.dirname(os.path.abspath(__file__))
     if cardtext_path:
+        base = os.path.basename(cardtext_path)
         cands = [
             cardtext_path,
             os.path.join(here, "data", cardtext_path),
-            os.path.join(here, "..", "..", "cardtext", os.path.basename(cardtext_path)),
+            os.path.join(here, "data", base),
+            os.path.join(here, "..", "..", "cardtext", base),
+            os.path.join("/content/playmat/cardtext", base),
+            os.path.join("/tmp/playmat_train/cardtext", base),
         ]
         for p in cands:
             if os.path.exists(p):
                 return os.path.abspath(p)
-        raise FileNotFoundError(f"cardtext file not found: {cardtext_path}")
-    fname = "cardtext_v2_32k.npy" if int(buckets) == BUCKETS_32K else "cardtext_v2_4k.npy"
+        raise FileNotFoundError(f"cardtext file not found: {cardtext_path} (searched {cands})")
+    ver = "v3" if int(text_dim) == CARDTEXT_V3_DIM else "v2"
+    suf = "32k" if int(buckets) == BUCKETS_32K else "4k"
+    fname = f"cardtext_{ver}_{suf}.npy"
     for p in (
         os.path.join(here, "data", fname),
         os.path.join(here, "..", "..", "cardtext", fname),
         os.path.join("/content/playmat/cardtext", fname),
+        os.path.join("/tmp/playmat_train/cardtext", fname),
     ):
         if os.path.exists(p):
             return os.path.abspath(p)
     return None
 
 
+def _maybe_backfill_legacy_4k_rows(text_t, text_dim, sibling_dir=None):
+    """Ensures `text_t[16485..=20579]` (`LEGACY_4K_BASE_32K + 1..4095`) holds bucket-averaged 4k card-text rows
+    even when loading an older un-backfilled `cardtext_v2_32k.npy` or Phase 7 Wave 3 checkpoint."""
+    import os
+
+    if text_t is None or text_t.shape[0] != BUCKETS_32K:
+        return
+    lo = 16485
+    hi = 16484 + BUCKETS  # 20580
+    if float(text_t[lo:hi].abs().max().item()) > 1e-8:
+        return
+    p4 = None
+    if sibling_dir:
+        fnames = ("cardtext_v3_4k.npy", "cardtext_v2_4k.npy") if int(text_dim) == CARDTEXT_V3_DIM else ("cardtext_v2_4k.npy",)
+        for fn in fnames:
+            cand = os.path.join(sibling_dir, fn)
+            if os.path.exists(cand):
+                p4 = cand
+                break
+    if p4 is None:
+        p4 = _resolve_cardtext_v2_path(BUCKETS, cardtext_path=None, text_dim=text_dim)
+    if p4 is None and int(text_dim) == CARDTEXT_V3_DIM:
+        p4 = _resolve_cardtext_v2_path(BUCKETS, cardtext_path=None, text_dim=CARDTEXT_V2_DIM)
+    if p4 is None:
+        return
+    import numpy as np
+
+    r4 = np.load(p4).astype("float32")
+    w = min(r4.shape[1], text_t.shape[1])
+    with torch.no_grad():
+        text_t[lo:hi, :w].copy_(torch.from_numpy(r4[1:BUCKETS, :w]).to(device=text_t.device, dtype=text_t.dtype))
+
+
 class CardEmbV2(nn.Module):
-    """Phase 7 full-sheet card encoder:
-    2-layer SwiGLU `CardAdapter(text_1088d -> adapter_hidden -> d_card)` + zero-init residual `emb_id [buckets, d_card]`
+    """Full-sheet card encoder (`TxV2` 1088d & `TxV3` 1152d):
+    2-layer SwiGLU `CardAdapter(text -> adapter_hidden -> d_card)` + zero-init residual `emb_id [buckets, d_card]`
     with per-example, per-unique-card-ID inverted dropout (`p=0.50`). `freeze_for_inference()` folds `CardAdapter(text) + emb_id`
     into a static `[buckets, d_card]` lookup table at server startup (`0` runtime adapter FLOPs)."""
 
@@ -568,12 +641,21 @@ class CardEmbV2(nn.Module):
         self.id_drop = float(id_drop)
         self._frozen = False
 
-        resolved = _resolve_cardtext_v2_path(self.buckets, cardtext_path)
+        resolved = _resolve_cardtext_v2_path(self.buckets, cardtext_path, text_dim=self.text_dim)
         if resolved is not None:
             rows = np.load(resolved).astype("float32")
-            if rows.shape != (self.buckets, self.text_dim):
-                raise ValueError(f"cardtext shape {rows.shape} != expected {(self.buckets, self.text_dim)} ({resolved})")
+            if rows.shape[0] != self.buckets:
+                raise ValueError(f"cardtext buckets {rows.shape[0]} != expected {self.buckets} ({resolved})")
+            if rows.shape[1] < self.text_dim:
+                pad_c = np.zeros((self.buckets, self.text_dim - rows.shape[1]), dtype="float32")
+                rows = np.concatenate([rows, pad_c], axis=1)
+            elif rows.shape[1] > self.text_dim:
+                rows = rows[:, : self.text_dim]
             text_t = torch.from_numpy(rows)
+            if self.buckets == BUCKETS_32K:
+                import os as _os
+
+                _maybe_backfill_legacy_4k_rows(text_t, self.text_dim, sibling_dir=_os.path.dirname(_os.path.abspath(resolved)))
         else:
             text_t = torch.zeros((self.buckets, self.text_dim), dtype=torch.float32)
         self.register_buffer("text", text_t)
@@ -589,10 +671,23 @@ class CardEmbV2(nn.Module):
     def _drop_scale(self, ids, dtype, salt=None):
         return CardEmb._drop_scale_impl(ids, self.id_drop, dtype, salt=salt)
 
+    def _norm_text(self):
+        if self.text_dim <= CARDTEXT_V2_DIM:
+            return self.norm(self.text)
+        x_base = self.text[:, :CARDTEXT_V2_DIM]
+        x_ext = self.text[:, CARDTEXT_V2_DIM:]
+        w = self.norm.weight if self.norm.weight.dtype == self.text.dtype else self.norm.weight.to(self.text.dtype)
+        if _HAS_RMS_NORM:
+            nb = F.rms_norm(x_base, (CARDTEXT_V2_DIM,), w[:CARDTEXT_V2_DIM], self.norm.eps)
+        else:
+            rms = torch.rsqrt(x_base.float().pow(2).mean(dim=-1, keepdim=True) + self.norm.eps).to(x_base.dtype)
+            nb = x_base * rms * w[:CARDTEXT_V2_DIM]
+        return torch.cat([nb, x_ext * w[CARDTEXT_V2_DIM:]], dim=-1)
+
     def projected_text(self):
         if self._frozen or self.text is None:
             return None
-        g, u = self.w12(self.norm(self.text)).chunk(2, dim=-1)
+        g, u = self.w12(self._norm_text()).chunk(2, dim=-1)
         return self.w3(F.silu(g) * u)
 
     def table(self):
@@ -631,13 +726,15 @@ TXV2_PRESETS = {
         "layers": 10,
         "ff": 1024,
         "d_card": 256,
+        "text_dim": CARDTEXT_V2_DIM,
         "act_layers": 2,
         "pool_queries": 4,
         "val_bins": 51,
-        "ent_f": ENT_F,
-        "act_f": ACT_F,
-        "glob_f": GLOB_F,
+        "ent_f": ENT_F_V5,
+        "act_f": ACT_F_V5,
+        "glob_f": GLOB_F_V5,
         "rel_k": REL_K,
+        "threat_dim": BELIEF_META_F_V5,
     },
     "txv2-51m": {
         "d": 512,
@@ -645,13 +742,15 @@ TXV2_PRESETS = {
         "layers": 10,
         "ff": 1536,
         "d_card": 256,
+        "text_dim": CARDTEXT_V2_DIM,
         "act_layers": 2,
         "pool_queries": 4,
         "val_bins": 51,
-        "ent_f": ENT_F,
-        "act_f": ACT_F,
-        "glob_f": GLOB_F,
+        "ent_f": ENT_F_V5,
+        "act_f": ACT_F_V5,
+        "glob_f": GLOB_F_V5,
         "rel_k": REL_K,
+        "threat_dim": BELIEF_META_F_V5,
     },
     "oracle-txv2-58m": {
         "d": 512,
@@ -659,13 +758,82 @@ TXV2_PRESETS = {
         "layers": 12,
         "ff": 1536,
         "d_card": 256,
+        "text_dim": CARDTEXT_V2_DIM,
         "act_layers": 2,
         "pool_queries": 4,
+        "val_bins": 51,
+        "ent_f": ENT_F_V5,
+        "act_f": ACT_F_V5,
+        "glob_f": GLOB_F_V5,
+        "rel_k": REL_K,
+        "threat_dim": BELIEF_META_F_V5,
+    },
+}
+
+TXV3_PRESETS = {
+    "txv3-40m": {
+        "d": 384,
+        "heads": 6,
+        "layers": 12,
+        "ff": 1024,
+        "d_card": 256,
+        "text_dim": CARDTEXT_V3_DIM,
+        "act_layers": 2,
+        "pool_queries": 8,
         "val_bins": 51,
         "ent_f": ENT_F,
         "act_f": ACT_F,
         "glob_f": GLOB_F,
         "rel_k": REL_K,
+        "threat_dim": BELIEF_META_F,
+    },
+    "txv3-85m": {
+        "d": 512,
+        "heads": 8,
+        "layers": 16,
+        "ff": 1536,
+        "d_card": 256,
+        "text_dim": CARDTEXT_V3_DIM,
+        "act_layers": 3,
+        "pool_queries": 8,
+        "val_bins": 51,
+        "ent_f": ENT_F,
+        "act_f": ACT_F,
+        "glob_f": GLOB_F,
+        "rel_k": REL_K,
+        "threat_dim": BELIEF_META_F,
+    },
+    "oracle-txv3-92m": {
+        "d": 512,
+        "heads": 8,
+        "layers": 18,
+        "ff": 1536,
+        "d_card": 256,
+        "text_dim": CARDTEXT_V3_DIM,
+        "act_layers": 3,
+        "pool_queries": 8,
+        "val_bins": 51,
+        "ent_f": ENT_F,
+        "act_f": ACT_F,
+        "glob_f": GLOB_F,
+        "rel_k": REL_K,
+        "threat_dim": BELIEF_META_F,
+    },
+    "txv3-99m": {
+        "d": 640,
+        "heads": 10,
+        "layers": 12,
+        "ff": 1792,
+        "d_card": 320,
+        "text_dim": CARDTEXT_V3_DIM,
+        "act_layers": 3,
+        "pool_queries": 8,
+        "val_bins": 51,
+        "ent_f": ENT_F,
+        "act_f": ACT_F,
+        "glob_f": GLOB_F,
+        "rel_k": REL_K,
+        "threat_dim": BELIEF_META_F,
     },
 }
 
@@ -676,7 +844,7 @@ class TxV2(nn.Module):
     - Pre-RMSNorm + per-head QK-Norm + SwiGLU FFN encoder blocks + zero-sync `scatter_add` relational attention bias (`rel_k=1` or `3`)
     - Multi-Query Attention Pooling (`K=4`: `[self_board, opp_board, hand_stack, combat_race]`) -> trunk `h [B, d]`
     - 2-Layer Comparative Action Decoder (Cross-Attn to state + Candidate-to-Candidate Self-Attn + SwiGLU FFN)
-    - Distributional `HL-Gauss` Value Head (`val_bins=51`), `belief` (`Linear(d, d_card)`), `threat` (`Linear(d, 8)`),
+    - Distributional `HL-Gauss` Value Head (`val_bins=51`), `belief` (`Linear(d, d_card)` + `belief_bias`), `threat` (`Linear(d, 8/12)`),
       and exported `act_q_head` (`Linear(d, 1)`) via `forward_with_act_q(b)`."""
 
     def __init__(
@@ -687,7 +855,7 @@ class TxV2(nn.Module):
         ff=1024,
         buckets=BUCKETS_32K,
         d_card=256,
-        text_dim=CARDTEXT_V2_DIM,
+        text_dim=None,
         act_layers=2,
         pool_queries=4,
         val_bins=51,
@@ -697,6 +865,10 @@ class TxV2(nn.Module):
         rel=1,
         rel_k=None,
         act_ent=1,
+        threat_dim=None,
+        dueling_act_q=0,
+        belief_bias_init=-2.725,
+        grad_ckpt=0,
         drop=0.0,
         id_drop=0.0,
         cardtext_path=None,
@@ -715,6 +887,8 @@ class TxV2(nn.Module):
             act_layers = p_cfg["act_layers"]
             pool_queries = p_cfg["pool_queries"]
             val_bins = p_cfg["val_bins"]
+            if text_dim is None:
+                text_dim = p_cfg.get("text_dim", CARDTEXT_V2_DIM)
             if ent_f is None:
                 ent_f = p_cfg["ent_f"]
             if act_f is None:
@@ -723,14 +897,20 @@ class TxV2(nn.Module):
                 glob_f = p_cfg["glob_f"]
             if rel_k is None:
                 rel_k = p_cfg["rel_k"]
+            if threat_dim is None:
+                threat_dim = p_cfg.get("threat_dim")
+        if text_dim is None:
+            text_dim = CARDTEXT_V2_DIM
         if ent_f is None:
-            ent_f = ENT_F
+            ent_f = ENT_F_V5
         if act_f is None:
-            act_f = ACT_F
+            act_f = ACT_F_V5
         if glob_f is None:
-            glob_f = GLOB_F
+            glob_f = GLOB_F_V5
         if rel_k is None:
             rel_k = REL_K
+        if threat_dim is None:
+            threat_dim = BELIEF_META_F if int(ent_f) >= ENT_F else BELIEF_META_F_V5
 
         assert d % heads == 0, f"d={d} must be divisible by heads={heads}"
         self.d = int(d)
@@ -748,6 +928,9 @@ class TxV2(nn.Module):
         self.act_f = int(act_f)
         self.glob_f = int(glob_f)
         self.rel_k = int(rel_k)
+        self.threat_dim = int(threat_dim)
+        self.dueling_act_q = bool(dueling_act_q)
+        self.grad_ckpt = int(grad_ckpt)
         self.use_rel = bool(rel)
         self.act_ent = bool(act_ent)
         self.val_mlp = True
@@ -770,6 +953,10 @@ class TxV2(nn.Module):
             "rel_k": self.rel_k,
             "act_ent": int(self.act_ent),
         }
+        if self.threat_dim != BELIEF_META_F_V5:
+            self.cfg["threat_dim"] = self.threat_dim
+        if self.dueling_act_q:
+            self.cfg["dueling_act_q"] = 1
 
         self.drop = nn.Dropout(drop) if drop > 0 else nn.Identity()
         self.emb = CardEmbV2(
@@ -797,7 +984,7 @@ class TxV2(nn.Module):
             self.blocks.append(blk)
         self.ln_f = RMSNorm(self.d)
 
-        # Multi-Query Attention Pooling (`K=4`: [self_board, opp_board, hand_stack, combat_race]) -> trunk `h [B, d]`
+        # Multi-Query Attention Pooling -> trunk `h [B, d]`
         self.pool_q = nn.Parameter(torch.randn(1, self.pool_queries, self.d) * (self.d ** -0.5))
         self.pool_kv = nn.Linear(self.d, 2 * self.d, bias=False)
         self.pool_q_norm = RMSNorm(self.head_dim)
@@ -817,9 +1004,10 @@ class TxV2(nn.Module):
         self.belief = nn.Linear(self.d, self.d_card)
         nn.init.normal_(self.belief.weight, mean=0.0, std=0.5 * (self.d ** -0.5))
         nn.init.zeros_(self.belief.bias)
-        self.threat = nn.Linear(self.d, BELIEF_META_F)
+        self.belief_bias = nn.Parameter(torch.tensor(float(belief_bias_init), dtype=torch.float32))
+        self.threat = nn.Linear(self.d, self.threat_dim)
 
-        # 2-Layer Comparative Action Decoder (Cross-Attn + Candidate Self-Attn + SwiGLU)
+        # Comparative Action Decoder (Cross-Attn + Candidate Self-Attn + SwiGLU)
         act_in_dim = self.d_card + self.act_f + (self.d if self.act_ent else 0)
         self.act_in = nn.Linear(act_in_dim, self.d)
         ff_act = 2 * self.d
@@ -857,13 +1045,17 @@ class TxV2(nn.Module):
     def _acts(self, a):
         return _fit_last_dim(a, self.act_f)
 
+    @staticmethod
+    def _bool_to_bias(mask, dtype):
+        return torch.zeros(mask.shape, device=mask.device, dtype=dtype).masked_fill(~mask, float("-inf"))
+
     def _build_attn_bias(self, b, mask, dtype):
         if self.rel_bias is None or "ent_rel_idx" not in b or "ent_rel_type" not in b:
-            return mask[:, None, None, :]
+            return self._bool_to_bias(mask[:, None, None, :], dtype)
         B, T = mask.shape
         ne = T - 1
         if ne <= 0:
-            return mask[:, None, None, :]
+            return self._bool_to_bias(mask[:, None, None, :], dtype)
         ri = b["ent_rel_idx"]
         rt = b["ent_rel_type"]
         if ri.ndim == 2:
@@ -914,6 +1106,11 @@ class TxV2(nn.Module):
             proj_text = self.emb.projected_text()
         return drop_salt, proj_text
 
+    def _run_enc_block(self, blk, x, attn_mask):
+        q, k, v = blk.qkv(blk.ln1(x)).chunk(3, -1)
+        x = x + self.drop(blk.out(self._attend_qk(q, k, v, blk.q_norm, blk.k_norm, attn_mask)))
+        return x + blk.ffn(blk.ln2(x))
+
     def tokens(self, b, drop_salt=None, proj_text=None):
         drop_salt, proj_text = self._emb_ctx(b, drop_salt=drop_salt, proj_text=proj_text)
         g = self.glob_in(self._glob(b["glob"])).unsqueeze(1)
@@ -921,17 +1118,20 @@ class TxV2(nn.Module):
         x = torch.cat([g, e], 1)
         mask = torch.cat([torch.ones_like(b["ent_mask"][:, :1]), b["ent_mask"]], 1)
         attn_mask = self._build_attn_bias(b, mask, x.dtype)
-        for blk in self.blocks:
-            q, k, v = blk.qkv(blk.ln1(x)).chunk(3, -1)
-            x = x + self.drop(blk.out(self._attend_qk(q, k, v, blk.q_norm, blk.k_norm, attn_mask)))
-            x = x + blk.ffn(blk.ln2(x))
+        use_ckpt = self.training and self.grad_ckpt > 0 and torch.is_grad_enabled()
+        for li, blk in enumerate(self.blocks):
+            if use_ckpt and (li % self.grad_ckpt == 0):
+                x = _grad_checkpoint(self._run_enc_block, blk, x, attn_mask, use_reentrant=False)
+            else:
+                x = self._run_enc_block(blk, x, attn_mask)
         return self.ln_f(x), mask
 
     def _pool_trunk(self, t, mask, glob):
         B = t.shape[0]
         pq = self.pool_q.to(dtype=t.dtype).expand(B, -1, -1)
         pk, pv = self.pool_kv(t).chunk(2, dim=-1)
-        pooled = self._attend_qk(pq, pk, pv, self.pool_q_norm, self.pool_k_norm, mask[:, None, None, :])
+        mask_bias = self._bool_to_bias(mask[:, None, None, :], pq.dtype)
+        pooled = self._attend_qk(pq, pk, pv, self.pool_q_norm, self.pool_k_norm, mask_bias)
         vfeat = torch.cat([t[:, 0], pooled.reshape(B, self.pool_queries * self.d), self._glob(glob)], dim=-1)
         h = F.silu(self.trunk1(self.trunk_ln(vfeat)))
         return h, vfeat
@@ -944,11 +1144,28 @@ class TxV2(nn.Module):
     def state(self, b):
         return self.state_tokens(b)[0]
 
+    def _compute_act_q_logits(self, a, logits, v, am):
+        adv_raw = self.act_q_head(a).squeeze(-1)
+        if not self.dueling_act_q:
+            return adv_raw
+        if a.shape[1] == 0:
+            return adv_raw.float()
+        col0 = (torch.arange(am.shape[1], device=am.device) == 0).unsqueeze(0)
+        safe_am = am | (~am.any(dim=-1, keepdim=True) & col0)
+        pi_det = torch.where(am, F.softmax(logits.detach().float().masked_fill(~safe_am, -1e9), dim=-1), 0.0)
+        adv_c = adv_raw.float() - (pi_det * adv_raw.float()).sum(dim=-1, keepdim=True)
+        return hl_gauss_to_logit(v.detach()).unsqueeze(-1) + adv_c
+
     def _decode_actions(self, b, t, mask, h, drop_salt, proj_text):
+        B, na = b["act_ids"].shape
+        if na == 0:
+            return (
+                torch.zeros((B, 0), device=t.device, dtype=t.dtype),
+                torch.zeros((B, 0, self.d), device=t.device, dtype=t.dtype),
+            )
         act_emb_in = self.emb(b["act_ids"], salt=drop_salt, proj_text=proj_text)
         act_f_in = self._acts(b["acts"])
         if self.act_ent:
-            B, na = b["act_ids"].shape
             ne = t.shape[1] - 1
             if ne > 0 and "act_ent_idx" in b:
                 ae = b["act_ent_idx"].long()
@@ -964,10 +1181,10 @@ class TxV2(nn.Module):
 
         a = self.act_in(a_feat)
         am = b["act_mask"]
-        col0 = (torch.arange(am.shape[1], device=am.device) == 0).unsqueeze(0)
+        col0 = (torch.arange(na, device=am.device) == 0).unsqueeze(0)
         safe_am = am | (~am.any(dim=-1, keepdim=True) & col0)
-        self_mask = safe_am[:, None, None, :]
-        state_mask = mask[:, None, None, :]
+        self_mask = self._bool_to_bias(safe_am[:, None, None, :], a.dtype)
+        state_mask = self._bool_to_bias(mask[:, None, None, :], a.dtype)
 
         for ab in self.act_blocks:
             xq = ab.x_q(ab.ln_x(a))
@@ -984,6 +1201,12 @@ class TxV2(nn.Module):
         logits = logits.masked_fill(~am, -1e9)
         return logits, a
 
+    def _compute_value(self, vfeat, detach_val=False):
+        vf = vfeat.detach() if detach_val else vfeat
+        vh = self.val_drop(F.silu(self.val_fc1(self.val_ln(vf))))
+        v_raw = self.val_fc2(vh)
+        return v_raw.squeeze(-1) if self.val_bins == 1 else v_raw
+
     def forward(
         self,
         b,
@@ -996,16 +1219,13 @@ class TxV2(nn.Module):
         drop_salt, proj_text = self._emb_ctx(b)
         t, mask = self.tokens(b, drop_salt=drop_salt, proj_text=proj_text)
         h, vfeat = self._pool_trunk(t, mask, b["glob"])
-        vf = vfeat.detach() if detach_val else vfeat
-        vh = self.val_drop(F.silu(self.val_fc1(self.val_ln(vf))))
-        v_raw = self.val_fc2(vh)
-        v = v_raw.squeeze(-1) if self.val_bins == 1 else v_raw
+        v = self._compute_value(vfeat, detach_val=detach_val)
         logits, a = self._decode_actions(b, t, mask, h, drop_salt, proj_text)
         if return_act_q_logits:
-            aq_logits = self.act_q_head(a).squeeze(-1)
+            aq_logits = self._compute_act_q_logits(a, logits, v, b["act_mask"])
             return logits, v, h, vfeat, a, aq_logits
         if return_act_q:
-            aq_logits = self.act_q_head(a).squeeze(-1)
+            aq_logits = self._compute_act_q_logits(a, logits, v, b["act_mask"])
             act_q = torch.where(b["act_mask"], torch.sigmoid(aq_logits.float()), 0.5)
             return logits, v, h, act_q
         if return_act_emb:
@@ -1019,13 +1239,342 @@ class TxV2(nn.Module):
         return self.forward(b, return_act_q=True)
 
     def belief_logits(self, h, pool_ids, drop_salt=None, proj_text=None):
-        return (self.belief(h).unsqueeze(1) * self.emb(pool_ids, salt=drop_salt, proj_text=proj_text)).sum(-1)
+        raw = (self.belief(h).unsqueeze(1) * self.emb(pool_ids, salt=drop_salt, proj_text=proj_text)).sum(-1)
+        return raw + self.belief_bias.to(raw.dtype)
 
     def threat_logits(self, h):
         return self.threat(h)
 
 
+class TxV3(TxV2):
+    """Phase 8 Scaled Relational Transformer (`head_dim = 64`, `Obs-v6` `129/81/93`, `cardtext_v3` `1152d`):
+    - Per-layer encoder `rel_bias` + Set-Equivariant Stack-LIFO relative order bias (`stack_bias`, strictly gated on `Zone::Stack`)
+    - 8-Query Role-Specialized Pooling (`pool_scale` gated for exact `TxV2 -> TxV3` warm-start parity)
+    - 2-Block Residual SwiGLU Trunk & Value Heads (`w3` zero-init)
+    - 3-Layer Comparative Action Decoder with Action-to-Entity 2-Hop Relational Cross-Attention Bias (`act_rel_bias [6, heads]`)
+    - Dueling Zero-Mean Advantage `ActQ` (`v_logit_det + adv - E_pi[adv]`), calibrated `belief_bias`, and 12-dim `threat` head."""
+
+    def __init__(
+        self,
+        d=512,
+        heads=8,
+        layers=16,
+        ff=1536,
+        buckets=BUCKETS_32K,
+        d_card=256,
+        text_dim=None,
+        act_layers=3,
+        pool_queries=8,
+        val_bins=51,
+        ent_f=None,
+        act_f=None,
+        glob_f=None,
+        rel=1,
+        rel_k=None,
+        act_ent=1,
+        threat_dim=None,
+        dueling_act_q=1,
+        belief_bias_init=-2.725,
+        grad_ckpt=0,
+        drop=0.0,
+        id_drop=0.0,
+        cardtext_path=None,
+        preset=None,
+    ):
+        if preset:
+            if preset not in TXV3_PRESETS:
+                raise ValueError(f"unknown TxV3 preset {preset!r}; choices={list(TXV3_PRESETS)}")
+            p_cfg = TXV3_PRESETS[preset]
+            d = p_cfg["d"]
+            heads = p_cfg["heads"]
+            layers = p_cfg["layers"]
+            ff = p_cfg["ff"]
+            d_card = p_cfg["d_card"]
+            act_layers = p_cfg["act_layers"]
+            pool_queries = p_cfg["pool_queries"]
+            val_bins = p_cfg["val_bins"]
+            if text_dim is None:
+                text_dim = p_cfg.get("text_dim", CARDTEXT_V3_DIM)
+            if ent_f is None:
+                ent_f = p_cfg["ent_f"]
+            if act_f is None:
+                act_f = p_cfg["act_f"]
+            if glob_f is None:
+                glob_f = p_cfg["glob_f"]
+            if rel_k is None:
+                rel_k = p_cfg["rel_k"]
+            if threat_dim is None:
+                threat_dim = p_cfg.get("threat_dim", BELIEF_META_F)
+        if text_dim is None:
+            text_dim = CARDTEXT_V3_DIM
+        if ent_f is None:
+            ent_f = ENT_F
+        if act_f is None:
+            act_f = ACT_F
+        if glob_f is None:
+            glob_f = GLOB_F
+        if threat_dim is None:
+            threat_dim = BELIEF_META_F
+
+        super().__init__(
+            d=d,
+            heads=heads,
+            layers=layers,
+            ff=ff,
+            buckets=buckets,
+            d_card=d_card,
+            text_dim=text_dim,
+            act_layers=act_layers,
+            pool_queries=pool_queries,
+            val_bins=val_bins,
+            ent_f=ent_f,
+            act_f=act_f,
+            glob_f=glob_f,
+            rel=rel,
+            rel_k=rel_k,
+            act_ent=act_ent,
+            threat_dim=threat_dim,
+            dueling_act_q=dueling_act_q,
+            belief_bias_init=belief_bias_init,
+            grad_ckpt=grad_ckpt,
+            drop=drop,
+            id_drop=id_drop,
+            cardtext_path=cardtext_path,
+            preset=None,
+        )
+        # Replace shared `self.rel_bias` with per-layer `blk.rel_bias` + Set-Equivariant Stack-LIFO `blk.stack_bias`
+        self.rel_bias = None
+        for blk in self.blocks:
+            blk.rel_bias = nn.Parameter(torch.zeros(2 * NUM_REL_TYPES, self.heads)) if self.use_rel else None
+            blk.stack_bias = nn.Parameter(torch.zeros(9, self.heads))
+
+        # Per-query scale (`1.0` default; queries `4..8` set to `0.0` on TxV2->TxV3 warm-start for exact step-0 parity)
+        self.pool_scale = nn.Parameter(torch.ones(1, self.pool_queries, 1))
+
+        # Residual SwiGLU blocks on Trunk and Value Head (`w3` zero-init -> exact residual identity at step 0)
+        self.trunk_ffn_ln = RMSNorm(self.d)
+        self.trunk_ffn = SwiGLU(self.d, 2 * self.d, drop=drop)
+        nn.init.zeros_(self.trunk_ffn.w3.weight)
+
+        self.val_ffn_ln = RMSNorm(self.d)
+        self.val_ffn = SwiGLU(self.d, 2 * self.d, drop=drop)
+        nn.init.zeros_(self.val_ffn.w3.weight)
+
+        # Per-layer Action-to-Entity 2-hop relational cross-attention bias `[6, heads]` (`0`=glob, `1`=self_ent, `2..5`=rel_types 1..4)
+        for ab in self.act_blocks:
+            ab.act_rel_bias = nn.Parameter(torch.zeros(2 + NUM_REL_TYPES, self.heads))
+
+    def _prep_enc_rel_ctx(self, b, e_feats, mask, dtype):
+        B, T = mask.shape
+        ne = T - 1
+        if ne <= 0:
+            return None
+        em = b["ent_mask"]
+        has_rel = self.use_rel and ("ent_rel_idx" in b) and ("ent_rel_type" in b)
+        cat_idx, r_safe, vmask = None, None, None
+        if has_rel:
+            ri = b["ent_rel_idx"]
+            rt = b["ent_rel_type"]
+            if ri.ndim == 2:
+                ri = ri.unsqueeze(-1)
+                rt = rt.unsqueeze(-1)
+            if ri.shape[-1] > self.rel_k:
+                ri = ri[..., : self.rel_k]
+                rt = rt[..., : self.rel_k]
+            ri = ri.long()
+            rt = rt.long()
+            K = ri.shape[-1]
+            M = ne * K
+            ri_safe = ri.clamp(0, ne - 1)
+            em_tgt = em.gather(1, ri_safe.reshape(B, M)).view(B, ne, K)
+            valid = em.unsqueeze(-1) & (rt >= 1) & (rt <= NUM_REL_TYPES) & (ri >= 0) & (ri < ne) & em_tgt
+            r_safe = (rt - 1).clamp(0, NUM_REL_TYPES - 1).reshape(B, M)
+            vmask = valid.reshape(B, M).to(dtype).unsqueeze(1)
+            ei_idx = torch.arange(1, T, device=mask.device, dtype=torch.long).view(1, ne, 1).expand(B, ne, K).reshape(B, M)
+            ti_idx = (1 + ri_safe).reshape(B, M)
+            flat_fwd = (ei_idx * T + ti_idx).unsqueeze(1).expand(B, self.heads, M)
+            flat_rev = (ti_idx * T + ei_idx).unsqueeze(1).expand(B, self.heads, M)
+            cat_idx = torch.cat([flat_fwd, flat_rev], dim=2)
+
+        # Set-equivariant LIFO stack relative order: active ONLY when both tokens i and j have Zone::Stack (`e[..., 3] > 0.5`)
+        is_stk = (e_feats[..., 3] > 0.5) & em
+        if e_feats.shape[-1] > 56:
+            pos = torch.round(1.0 / e_feats[..., 56].float().clamp(min=0.05) - 1.0).to(torch.long).clamp(0, 16)
+        else:
+            pos = torch.zeros_like(b["ent_ids"], dtype=torch.long)
+        stk_pair = (is_stk.unsqueeze(2) & is_stk.unsqueeze(1)).unsqueeze(1).to(dtype)  # [B, 1, ne, ne]
+        rel_pos = (pos.unsqueeze(2) - pos.unsqueeze(1) + 4).clamp(0, 8)  # [B, ne, ne]
+        return (B, T, ne, mask, cat_idx, r_safe, vmask, rel_pos, stk_pair)
+
+    def _layer_enc_bias(self, blk, rel_ctx, mask, dtype):
+        if rel_ctx is None:
+            return self._bool_to_bias(mask[:, None, None, :], dtype)
+        B, T, ne, mask_b, cat_idx, r_safe, vmask, rel_pos, stk_pair = rel_ctx
+        bias_flat = torch.zeros((B, self.heads, T * T), device=mask_b.device, dtype=dtype)
+        if cat_idx is not None and blk.rel_bias is not None:
+            rb = blk.rel_bias.to(dtype)
+            src_fwd = F.embedding(r_safe, rb[:NUM_REL_TYPES]).permute(0, 2, 1) * vmask
+            src_rev = F.embedding(r_safe, rb[NUM_REL_TYPES:]).permute(0, 2, 1) * vmask
+            bias_flat = bias_flat.scatter_add(2, cat_idx, torch.cat([src_fwd, src_rev], dim=2))
+        bias = bias_flat.view(B, self.heads, T, T)
+        sb = F.embedding(rel_pos, blk.stack_bias.to(dtype)).permute(0, 3, 1, 2) * stk_pair
+        bias[:, :, 1:, 1:] = bias[:, :, 1:, 1:] + sb
+        return bias.masked_fill(~mask_b[:, None, None, :], float("-inf"))
+
+    def _run_enc_block_v3(self, blk, x, rel_ctx, mask):
+        attn_mask = self._layer_enc_bias(blk, rel_ctx, mask, x.dtype)
+        q, k, v = blk.qkv(blk.ln1(x)).chunk(3, -1)
+        x = x + self.drop(blk.out(self._attend_qk(q, k, v, blk.q_norm, blk.k_norm, attn_mask)))
+        return x + blk.ffn(blk.ln2(x))
+
+    def tokens(self, b, drop_salt=None, proj_text=None):
+        drop_salt, proj_text = self._emb_ctx(b, drop_salt=drop_salt, proj_text=proj_text)
+        g = self.glob_in(self._glob(b["glob"])).unsqueeze(1)
+        e_feats = self._ents(b["ents"])
+        e = self.ent_in(torch.cat([self.emb(b["ent_ids"], salt=drop_salt, proj_text=proj_text), e_feats], -1))
+        x = torch.cat([g, e], 1)
+        mask = torch.cat([torch.ones_like(b["ent_mask"][:, :1]), b["ent_mask"]], 1)
+        rel_ctx = self._prep_enc_rel_ctx(b, e_feats, mask, x.dtype)
+        use_ckpt = self.training and self.grad_ckpt > 0 and torch.is_grad_enabled()
+        for li, blk in enumerate(self.blocks):
+            if use_ckpt and (li % self.grad_ckpt == 0):
+                x = _grad_checkpoint(self._run_enc_block_v3, blk, x, rel_ctx, mask, use_reentrant=False)
+            else:
+                x = self._run_enc_block_v3(blk, x, rel_ctx, mask)
+        return self.ln_f(x), mask
+
+    def _pool_trunk(self, t, mask, glob):
+        B = t.shape[0]
+        pq = self.pool_q.to(dtype=t.dtype).expand(B, -1, -1)
+        pk, pv = self.pool_kv(t).chunk(2, dim=-1)
+        mask_bias = self._bool_to_bias(mask[:, None, None, :], pq.dtype)
+        pooled = self._attend_qk(pq, pk, pv, self.pool_q_norm, self.pool_k_norm, mask_bias)
+        pooled = pooled * self.pool_scale.to(dtype=pooled.dtype)
+        vfeat = torch.cat([t[:, 0], pooled.reshape(B, self.pool_queries * self.d), self._glob(glob)], dim=-1)
+        h = F.silu(self.trunk1(self.trunk_ln(vfeat)))
+        h = h + self.trunk_ffn(self.trunk_ffn_ln(h))
+        return h, vfeat
+
+    def _compute_value(self, vfeat, detach_val=False):
+        vf = vfeat.detach() if detach_val else vfeat
+        vh = F.silu(self.val_fc1(self.val_ln(vf)))
+        vh = vh + self.val_ffn(self.val_ffn_ln(vh))
+        v_raw = self.val_fc2(self.val_drop(vh))
+        return v_raw.squeeze(-1) if self.val_bins == 1 else v_raw
+
+    def _prep_act_rel_ctx(self, b, na, T, safe_am, dtype):
+        B = safe_am.shape[0]
+        ne = T - 1
+        a_rows = torch.arange(na, device=safe_am.device, dtype=torch.long).view(1, na, 1)
+        idx_g = (a_rows * T).expand(B, na, 1)
+        type_g = torch.zeros((B, na, 1), device=safe_am.device, dtype=torch.long)
+        val_g = safe_am.unsqueeze(-1)
+        if ne <= 0 or "act_ent_idx" not in b:
+            return (
+                idx_g.reshape(B, na).unsqueeze(1).expand(B, self.heads, na),
+                type_g.reshape(B, na),
+                val_g.reshape(B, na).to(dtype).unsqueeze(1),
+            )
+        em = b["ent_mask"]
+        ae = b["act_ent_idx"].long()
+        ae_safe = ae.clamp(0, ne - 1)
+        ae_valid = (ae >= 0) & (ae < ne) & b["act_mask"] & em.gather(1, ae_safe)
+        idx_e = (a_rows * T + 1 + ae_safe.unsqueeze(-1))
+        type_e = torch.ones((B, na, 1), device=safe_am.device, dtype=torch.long)
+        val_e = ae_valid.unsqueeze(-1)
+
+        parts_i = [idx_g, idx_e]
+        parts_t = [type_g, type_e]
+        parts_v = [val_g, val_e]
+        if self.use_rel and "ent_rel_idx" in b and "ent_rel_type" in b:
+            ri = b["ent_rel_idx"]
+            rt = b["ent_rel_type"]
+            if ri.ndim == 2:
+                ri = ri.unsqueeze(-1)
+                rt = rt.unsqueeze(-1)
+            if ri.shape[-1] > self.rel_k:
+                ri = ri[..., : self.rel_k]
+                rt = rt[..., : self.rel_k]
+            ri = ri.long()
+            rt = rt.long()
+            K = ri.shape[-1]
+            ae_exp = ae_safe.unsqueeze(-1).expand(B, na, K)
+            ri_a = ri.gather(1, ae_exp)
+            rt_a = rt.gather(1, ae_exp)
+            ri_a_safe = ri_a.clamp(0, ne - 1)
+            em_nb = em.gather(1, ri_a_safe.reshape(B, na * K)).view(B, na, K)
+            val_nb = ae_valid.unsqueeze(-1) & (rt_a >= 1) & (rt_a <= NUM_REL_TYPES) & (ri_a >= 0) & (ri_a < ne) & em_nb
+            idx_nb = a_rows * T + 1 + ri_a_safe
+            type_nb = 1 + rt_a.clamp(1, NUM_REL_TYPES)
+            parts_i.append(idx_nb)
+            parts_t.append(type_nb)
+            parts_v.append(val_nb)
+
+        all_i = torch.cat(parts_i, dim=2).reshape(B, -1)
+        all_t = torch.cat(parts_t, dim=2).reshape(B, -1)
+        all_v = torch.cat(parts_v, dim=2).reshape(B, -1).to(dtype).unsqueeze(1)
+        return (all_i.unsqueeze(1).expand(B, self.heads, all_i.shape[1]), all_t, all_v)
+
+    def _decode_actions(self, b, t, mask, h, drop_salt, proj_text):
+        B, na = b["act_ids"].shape
+        if na == 0:
+            return (
+                torch.zeros((B, 0), device=t.device, dtype=t.dtype),
+                torch.zeros((B, 0, self.d), device=t.device, dtype=t.dtype),
+            )
+        act_emb_in = self.emb(b["act_ids"], salt=drop_salt, proj_text=proj_text)
+        act_f_in = self._acts(b["acts"])
+        T = t.shape[1]
+        ne = T - 1
+        if self.act_ent:
+            if ne > 0 and "act_ent_idx" in b:
+                ae = b["act_ent_idx"].long()
+                ae_valid = (ae >= 0) & (ae < ne) & b["act_mask"]
+                ae_safe = ae.clamp(0, ne - 1)
+                ctx = t[:, 1:].gather(1, ae_safe.unsqueeze(-1).expand(-1, -1, self.d))
+                ctx = ctx * ae_valid.unsqueeze(-1).to(ctx.dtype)
+            else:
+                ctx = torch.zeros((B, na, self.d), device=t.device, dtype=t.dtype)
+            a_feat = torch.cat([act_emb_in, act_f_in, ctx], -1)
+        else:
+            a_feat = torch.cat([act_emb_in, act_f_in], -1)
+
+        a = self.act_in(a_feat)
+        am = b["act_mask"]
+        col0 = (torch.arange(na, device=am.device) == 0).unsqueeze(0)
+        safe_am = am | (~am.any(dim=-1, keepdim=True) & col0)
+        self_mask = self._bool_to_bias(safe_am[:, None, None, :], a.dtype)
+        act_idx_exp, act_types, act_val = self._prep_act_rel_ctx(b, na, T, safe_am, a.dtype)
+
+        for ab in self.act_blocks:
+            arb = ab.act_rel_bias.to(a.dtype)
+            src_a = F.embedding(act_types, arb).permute(0, 2, 1) * act_val
+            st_bias = (
+                torch.zeros((B, self.heads, na * T), device=a.device, dtype=a.dtype)
+                .scatter_add(2, act_idx_exp, src_a)
+                .view(B, self.heads, na, T)
+                .masked_fill(~mask[:, None, None, :], float("-inf"))
+            )
+            xq = ab.x_q(ab.ln_x(a))
+            xk, xv = ab.x_kv(t).chunk(2, dim=-1)
+            a = a + self.drop(ab.x_out(self._attend_qk(xq, xk, xv, ab.x_q_norm, ab.x_k_norm, st_bias)))
+            sq, sk, sv = ab.s_qkv(ab.ln_s(a)).chunk(3, dim=-1)
+            a = a + self.drop(ab.s_out(self._attend_qk(sq, sk, sv, ab.s_q_norm, ab.s_k_norm, self_mask)))
+            a = a + ab.ffn(ab.ln_ff(a))
+        a = self.act_ln_f(a)
+
+        pol_q = self.pol_q_ln(self.query(h)).unsqueeze(1)
+        pol_k = self.pol_k_ln(a)
+        logits = (pol_q * pol_k).sum(-1) * (self.d ** -0.5) + self.abias(a).squeeze(-1)
+        logits = logits.masked_fill(~am, -1e9)
+        return logits, a
+
+
 def make(arch, **kw):
+    if arch in TXV3_PRESETS:
+        return TxV3(preset=arch, **kw)
+    if arch == "txv3":
+        return TxV3(**kw)
     if arch in TXV2_PRESETS:
         return TxV2(preset=arch, **kw)
     if arch == "txv2":
@@ -1036,6 +1585,8 @@ def make(arch, **kw):
 
 
 def arch_of(net):
+    if isinstance(net, TxV3):
+        return {"arch": "txv3", **net.cfg}
     if isinstance(net, TxV2):
         return {"arch": "txv2", **net.cfg}
     if isinstance(net, Tx):
@@ -1058,6 +1609,324 @@ def save_dir(net, d):
         json.dump(arch_of(net), f, indent=2)
 
 
+def _transfer_4k_to_32k_emb(net, sd, cardtext_path=None):
+    """Losslessly transfers 4k `emb_id` residuals (`1..4095 -> map_4_to_32`) and backfills collided legacy 4k `emb.text`
+    rows (`16485..=20579`). Fails loud (`FileNotFoundError`) if required cardtext/registry tables are missing."""
+    import numpy as _np
+    import cardtext as _ct
+
+    map_4_to_32, exact_mask = _ct.map_4k_to_32k_table(t32_path=cardtext_path)
+    old_id = sd["emb.emb_id"].to(device=net.emb.emb_id.device, dtype=net.emb.emb_id.dtype)
+    min_dc = min(old_id.shape[1], net.emb.emb_id.shape[1])
+    with torch.no_grad():
+        src_idx = torch.arange(1, BUCKETS, device=net.emb.emb_id.device, dtype=torch.long)
+        dst_idx = torch.as_tensor(map_4_to_32[1:].astype(_np.int64), device=net.emb.emb_id.device, dtype=torch.long)
+        net.emb.emb_id.data.zero_()
+        net.emb.emb_id.data[dst_idx, :min_dc] = old_id[src_idx, :min_dc]
+        if "emb.text" in sd and net.emb.text is not None:
+            old_txt = sd["emb.text"].to(device=net.emb.text.device, dtype=net.emb.text.dtype)
+            min_td = min(old_txt.shape[1], net.emb.text.shape[1])
+            legacy_mask = ~exact_mask[1:]
+            if legacy_mask.any():
+                leg_src = src_idx[torch.as_tensor(legacy_mask, device=net.emb.text.device)]
+                leg_dst = dst_idx[torch.as_tensor(legacy_mask, device=net.emb.text.device)]
+                if float(net.emb.text.data[leg_dst, :min_td].abs().max().item()) < 1e-8:
+                    net.emb.text.data[leg_dst, :min_td] = old_txt[leg_src, :min_td]
+        import os as _os
+
+        _sib = _os.path.dirname(_os.path.abspath(cardtext_path)) if (cardtext_path and _os.path.exists(cardtext_path)) else None
+        _maybe_backfill_legacy_4k_rows(net.emb.text, net.text_dim, sibling_dir=_sib)
+
+
+def _warmstart_txv2_to_txv3(net, old_spec, sd, cardtext_path=None, preserve_emb_id=True):
+    """Function-preserving warm-start from a `TxV2` (or smaller `TxV3`) checkpoint into `net` (`TxV3` or widened `TxV2`),
+    supporting simultaneous upgrades of `Obs-v4/v5 -> Obs-v6`, `4k -> 32k`, `1088d -> 1152d`, `pool_queries 4 -> 8`,
+    `layers 10 -> 12/16/18`, `act_layers 2 -> 3`, `threat_dim 8 -> 12`, and optional width expansion."""
+    import os as _os
+
+    old_d = int(old_spec.get("d", net.d))
+    old_heads = int(old_spec.get("heads", net.heads))
+    old_layers = int(old_spec.get("layers", net.layers))
+    old_ff = int(old_spec.get("ff", net.ff))
+    old_dc = int(old_spec.get("d_card", net.d_card))
+    old_td = int(old_spec.get("text_dim", CARDTEXT_V2_DIM))
+    old_al = int(old_spec.get("act_layers", 2))
+    old_pq = int(old_spec.get("pool_queries", 4))
+    old_ef = int(old_spec.get("ent_f", ENT_F_V4))
+    old_af = int(old_spec.get("act_f", ACT_F_V4))
+    old_gf = int(old_spec.get("glob_f", GLOB_F_V4))
+    old_bk = int(old_spec.get("buckets", BUCKETS_32K))
+    min_d = min(old_d, net.d)
+    min_h = min(old_heads, net.heads)
+    min_ff = min(old_ff, net.ff)
+    min_dc = min(old_dc, net.d_card)
+    min_td = min(old_td, net.text_dim)
+    min_ef = min(old_ef, net.ent_f)
+    min_af = min(old_af, net.act_f)
+    min_gf = min(old_gf, net.glob_f)
+    min_pq = min(old_pq, net.pool_queries)
+
+    def _cp_chunks(dst_w, src_w, k, old_out, new_out, old_in, new_in, zero_new=True):
+        mr = min(old_out, new_out)
+        mc = min(old_in, new_in)
+        if zero_new:
+            dst_w.zero_()
+        else:
+            dst_w.mul_(0.25)
+            for ci in range(k):
+                dst_w[ci * new_out : ci * new_out + mr, :].zero_()
+        for ci in range(k):
+            dst_w[ci * new_out : ci * new_out + mr, :mc] = src_w[ci * old_out : ci * old_out + mr, :mc]
+
+    def _cp_rmsnorm(dst_ln, src_w, old_dim, new_dim):
+        dst_ln.weight.fill_(1.0)
+        m = min(old_dim, new_dim)
+        scale = math.sqrt(float(old_dim) / float(new_dim)) if old_dim != new_dim else 1.0
+        dst_ln.weight[:m] = src_w[:m].to(dst_ln.weight.dtype) * scale
+
+    sib_dir = _os.path.dirname(_os.path.abspath(cardtext_path)) if (cardtext_path and _os.path.exists(cardtext_path)) else None
+    with torch.no_grad():
+        # 1. CardEmbV2 (`emb`)
+        if "emb.norm.weight" in sd:
+            net.emb.norm.weight.fill_(1.0)
+            net.emb.norm.weight[:min_td] = sd["emb.norm.weight"][:min_td].to(net.emb.norm.weight.dtype)
+        if "emb.w12.weight" in sd:
+            old_ah = sd["emb.w12.weight"].shape[0] // 2
+            _cp_chunks(net.emb.w12.weight, sd["emb.w12.weight"], 2, old_ah, net.emb.adapter_hidden, old_td, net.text_dim, zero_new=True)
+        if "emb.w3.weight" in sd:
+            old_ah_w3 = sd["emb.w3.weight"].shape[1]
+            min_ah = min(old_ah_w3, net.emb.adapter_hidden)
+            net.emb.w3.weight.zero_()
+            net.emb.w3.weight[:min_dc, :min_ah] = sd["emb.w3.weight"][:min_dc, :min_ah]
+        if old_bk == BUCKETS and net.buckets == BUCKETS_32K:
+            if preserve_emb_id and "emb.emb_id" in sd:
+                _transfer_4k_to_32k_emb(net, sd, cardtext_path=cardtext_path)
+        elif old_bk == net.buckets:
+            if preserve_emb_id and "emb.emb_id" in sd:
+                net.emb.emb_id.zero_()
+                net.emb.emb_id[:, :min_dc] = sd["emb.emb_id"][:, :min_dc]
+            if cardtext_path is None and "emb.text" in sd and net.emb.text is not None:
+                if float(net.emb.text.abs().max().item()) < 1e-8 or old_td == net.text_dim:
+                    net.emb.text[:, :min_td] = sd["emb.text"][:, :min_td]
+            _maybe_backfill_legacy_4k_rows(net.emb.text, net.text_dim, sibling_dir=sib_dir)
+
+        # 2. Input projections (`ent_in`, `glob_in`)
+        if "ent_in.weight" in sd:
+            net.ent_in.weight.zero_()
+            net.ent_in.bias.zero_()
+            net.ent_in.weight[:min_d, :min_dc] = sd["ent_in.weight"][:min_d, :min_dc]
+            net.ent_in.weight[:min_d, net.d_card : net.d_card + min_ef] = sd["ent_in.weight"][:min_d, old_dc : old_dc + min_ef]
+            net.ent_in.bias[:min_d] = sd["ent_in.bias"][:min_d]
+        if "glob_in.weight" in sd:
+            net.glob_in.weight.zero_()
+            net.glob_in.bias.zero_()
+            net.glob_in.weight[:min_d, :min_gf] = sd["glob_in.weight"][:min_d, :min_gf]
+            net.glob_in.bias[:min_d] = sd["glob_in.bias"][:min_d]
+
+        # 3. Encoder blocks (`0..old_layers-1` copied; `old_layers..net.layers-1` residual zero-init!)
+        for li, blk in enumerate(net.blocks):
+            pfx = f"blocks.{li}."
+            if li < old_layers and (pfx + "qkv.weight") in sd:
+                _cp_rmsnorm(blk.ln1, sd[pfx + "ln1.weight"], old_d, net.d)
+                _cp_chunks(blk.qkv.weight, sd[pfx + "qkv.weight"], 3, old_d, net.d, old_d, net.d, zero_new=(net.d == old_d))
+                if net.d > old_d:
+                    blk.qkv.weight[:, old_d:] = 0.0
+                _cp_rmsnorm(blk.q_norm, sd[pfx + "q_norm.weight"], old_d // old_heads, net.head_dim)
+                _cp_rmsnorm(blk.k_norm, sd[pfx + "k_norm.weight"], old_d // old_heads, net.head_dim)
+                blk.out.weight.zero_()
+                blk.out.weight[:min_d, :min_d] = sd[pfx + "out.weight"][:min_d, :min_d]
+                _cp_rmsnorm(blk.ln2, sd[pfx + "ln2.weight"], old_d, net.d)
+                _cp_chunks(blk.ffn.w12.weight, sd[pfx + "ffn.w12.weight"], 2, old_ff, net.ff, old_d, net.d, zero_new=(net.ff == old_ff))
+                if net.d > old_d:
+                    blk.ffn.w12.weight[:, old_d:] = 0.0
+                blk.ffn.w3.weight.zero_()
+                blk.ffn.w3.weight[:min_d, :min_ff] = sd[pfx + "ffn.w3.weight"][:min_d, :min_ff]
+                if getattr(blk, "rel_bias", None) is not None:
+                    blk.rel_bias.zero_()
+                    if (pfx + "rel_bias") in sd:
+                        blk.rel_bias[:, :min_h] = sd[pfx + "rel_bias"][:, :min_h]
+                    elif "rel_bias" in sd:
+                        blk.rel_bias[:, :min_h] = sd["rel_bias"][:, :min_h]
+                if getattr(blk, "stack_bias", None) is not None:
+                    blk.stack_bias.zero_()
+                    if (pfx + "stack_bias") in sd:
+                        blk.stack_bias[:, :min_h] = sd[pfx + "stack_bias"][:, :min_h]
+            else:
+                blk.out.weight.zero_()
+                blk.ffn.w3.weight.zero_()
+                if getattr(blk, "rel_bias", None) is not None:
+                    blk.rel_bias.zero_()
+                if getattr(blk, "stack_bias", None) is not None:
+                    blk.stack_bias.zero_()
+        if "ln_f.weight" in sd:
+            _cp_rmsnorm(net.ln_f, sd["ln_f.weight"], old_d, net.d)
+        if getattr(net, "rel_bias", None) is not None and "rel_bias" in sd:
+            net.rel_bias.zero_()
+            net.rel_bias[:, :min_h] = sd["rel_bias"][:, :min_h]
+
+        # 4. Multi-Query Pooling + Trunk + Value
+        if "pool_q" in sd:
+            if net.d > old_d:
+                net.pool_q[:, :min_pq, old_d:] = 0.0
+            net.pool_q[:, :min_pq, :min_d] = sd["pool_q"][:, :min_pq, :min_d]
+        if "pool_kv.weight" in sd:
+            _cp_chunks(net.pool_kv.weight, sd["pool_kv.weight"], 2, old_d, net.d, old_d, net.d, zero_new=True)
+        if "pool_q_norm.weight" in sd:
+            _cp_rmsnorm(net.pool_q_norm, sd["pool_q_norm.weight"], old_d // old_heads, net.head_dim)
+            _cp_rmsnorm(net.pool_k_norm, sd["pool_k_norm.weight"], old_d // old_heads, net.head_dim)
+        if hasattr(net, "pool_scale"):
+            net.pool_scale.zero_()
+            if "pool_scale" in sd:
+                net.pool_scale[:, :min_pq, :] = sd["pool_scale"][:, :min_pq, :]
+            else:
+                net.pool_scale[:, :min_pq, :] = 1.0
+
+        old_tin = (1 + old_pq) * old_d + old_gf
+        new_tin = (1 + net.pool_queries) * net.d + net.glob_f
+        rms_s = math.sqrt(float(old_tin) / float(new_tin))
+        for ln_name in ("trunk_ln", "val_ln"):
+            ln_mod = getattr(net, ln_name)
+            ln_mod.weight.fill_(1.0)
+            sw = sd.get(f"{ln_name}.weight")
+            if sw is not None:
+                for qi in range(1 + min_pq):
+                    ln_mod.weight[qi * net.d : qi * net.d + min_d] = sw[qi * old_d : qi * old_d + min_d] * rms_s
+                g_old_off = (1 + old_pq) * old_d
+                g_new_off = (1 + net.pool_queries) * net.d
+                ln_mod.weight[g_new_off : g_new_off + min_gf] = sw[g_old_off : g_old_off + min_gf] * rms_s
+        for fc_name in ("trunk1", "val_fc1"):
+            fc_mod = getattr(net, fc_name)
+            sw = sd.get(f"{fc_name}.weight")
+            sb = sd.get(f"{fc_name}.bias")
+            if sw is not None:
+                # Keep small symmetry-breaking weights on new query slots (`pool_scale==0` makes step-0 output 0.0!)
+                fc_mod.weight.mul_(0.1)
+                for qi in range(1 + min_pq):
+                    fc_mod.weight[:, qi * net.d : (qi + 1) * net.d] = 0.0
+                    fc_mod.weight[:min_d, qi * net.d : qi * net.d + min_d] = sw[:min_d, qi * old_d : qi * old_d + min_d]
+                g_old_off = (1 + old_pq) * old_d
+                g_new_off = (1 + net.pool_queries) * net.d
+                fc_mod.weight[:, g_new_off:] = 0.0
+                fc_mod.weight[:min_d, g_new_off : g_new_off + min_gf] = sw[:min_d, g_old_off : g_old_off + min_gf]
+            if sb is not None:
+                fc_mod.bias.zero_()
+                fc_mod.bias[:min_d] = sb[:min_d]
+
+        if hasattr(net, "trunk_ffn"):
+            if "trunk_ffn.w3.weight" in sd:
+                _cp_rmsnorm(net.trunk_ffn_ln, sd["trunk_ffn_ln.weight"], old_d, net.d)
+                _cp_chunks(net.trunk_ffn.w12.weight, sd["trunk_ffn.w12.weight"], 2, 2 * old_d, 2 * net.d, old_d, net.d, zero_new=True)
+                net.trunk_ffn.w3.weight.zero_()
+                net.trunk_ffn.w3.weight[:min_d, : 2 * min_d] = sd["trunk_ffn.w3.weight"][:min_d, : 2 * min_d]
+            else:
+                net.trunk_ffn.w3.weight.zero_()
+        if hasattr(net, "val_ffn"):
+            if "val_ffn.w3.weight" in sd:
+                _cp_rmsnorm(net.val_ffn_ln, sd["val_ffn_ln.weight"], old_d, net.d)
+                _cp_chunks(net.val_ffn.w12.weight, sd["val_ffn.w12.weight"], 2, 2 * old_d, 2 * net.d, old_d, net.d, zero_new=True)
+                net.val_ffn.w3.weight.zero_()
+                net.val_ffn.w3.weight[:min_d, : 2 * min_d] = sd["val_ffn.w3.weight"][:min_d, : 2 * min_d]
+            else:
+                net.val_ffn.w3.weight.zero_()
+        if "val_fc2.weight" in sd and sd["val_fc2.weight"].shape[0] == net.val_bins:
+            net.val_fc2.weight.zero_()
+            net.val_fc2.bias.zero_()
+            net.val_fc2.weight[:, :min_d] = sd["val_fc2.weight"][:, :min_d]
+            net.val_fc2.bias.copy_(sd["val_fc2.bias"])
+
+        # 5. Comparative Action Decoder (`act_in`, `act_blocks`, policy readout)
+        if "act_in.weight" in sd:
+            net.act_in.weight.zero_()
+            net.act_in.bias.zero_()
+            sw_a = sd["act_in.weight"]
+            net.act_in.weight[:min_d, :min_dc] = sw_a[:min_d, :min_dc]
+            net.act_in.weight[:min_d, net.d_card : net.d_card + min_af] = sw_a[:min_d, old_dc : old_dc + min_af]
+            if net.act_ent and sw_a.shape[1] >= old_dc + old_af + min_d:
+                c_old = old_dc + old_af
+                c_new = net.d_card + net.act_f
+                net.act_in.weight[:min_d, c_new : c_new + min_d] = sw_a[:min_d, c_old : c_old + min_d]
+            net.act_in.bias[:min_d] = sd["act_in.bias"][:min_d]
+
+        for ai, ab in enumerate(net.act_blocks):
+            pfx = f"act_blocks.{ai}."
+            if ai < old_al and (pfx + "x_q.weight") in sd:
+                _cp_rmsnorm(ab.ln_x, sd[pfx + "ln_x.weight"], old_d, net.d)
+                ab.x_q.weight.zero_()
+                ab.x_q.weight[:min_d, :min_d] = sd[pfx + "x_q.weight"][:min_d, :min_d]
+                _cp_chunks(ab.x_kv.weight, sd[pfx + "x_kv.weight"], 2, old_d, net.d, old_d, net.d, zero_new=True)
+                _cp_rmsnorm(ab.x_q_norm, sd[pfx + "x_q_norm.weight"], old_d // old_heads, net.head_dim)
+                _cp_rmsnorm(ab.x_k_norm, sd[pfx + "x_k_norm.weight"], old_d // old_heads, net.head_dim)
+                ab.x_out.weight.zero_()
+                ab.x_out.weight[:min_d, :min_d] = sd[pfx + "x_out.weight"][:min_d, :min_d]
+                _cp_rmsnorm(ab.ln_s, sd[pfx + "ln_s.weight"], old_d, net.d)
+                _cp_chunks(ab.s_qkv.weight, sd[pfx + "s_qkv.weight"], 3, old_d, net.d, old_d, net.d, zero_new=True)
+                _cp_rmsnorm(ab.s_q_norm, sd[pfx + "s_q_norm.weight"], old_d // old_heads, net.head_dim)
+                _cp_rmsnorm(ab.s_k_norm, sd[pfx + "s_k_norm.weight"], old_d // old_heads, net.head_dim)
+                ab.s_out.weight.zero_()
+                ab.s_out.weight[:min_d, :min_d] = sd[pfx + "s_out.weight"][:min_d, :min_d]
+                _cp_rmsnorm(ab.ln_ff, sd[pfx + "ln_ff.weight"], old_d, net.d)
+                _cp_chunks(ab.ffn.w12.weight, sd[pfx + "ffn.w12.weight"], 2, 2 * old_d, 2 * net.d, old_d, net.d, zero_new=True)
+                ab.ffn.w3.weight.zero_()
+                ab.ffn.w3.weight[:min_d, : 2 * min_d] = sd[pfx + "ffn.w3.weight"][:min_d, : 2 * min_d]
+                if getattr(ab, "act_rel_bias", None) is not None:
+                    ab.act_rel_bias.zero_()
+                    if (pfx + "act_rel_bias") in sd:
+                        ab.act_rel_bias[:, :min_h] = sd[pfx + "act_rel_bias"][:, :min_h]
+            else:
+                ab.x_out.weight.zero_()
+                ab.s_out.weight.zero_()
+                ab.ffn.w3.weight.zero_()
+                if getattr(ab, "act_rel_bias", None) is not None:
+                    ab.act_rel_bias.zero_()
+        if "act_ln_f.weight" in sd:
+            _cp_rmsnorm(net.act_ln_f, sd["act_ln_f.weight"], old_d, net.d)
+        if "query.weight" in sd:
+            net.query.weight.zero_()
+            net.query.bias.zero_()
+            net.query.weight[:min_d, :min_d] = sd["query.weight"][:min_d, :min_d]
+            net.query.bias[:min_d] = sd["query.bias"][:min_d]
+            _cp_rmsnorm(net.pol_q_ln, sd["pol_q_ln.weight"], old_d, net.d)
+            _cp_rmsnorm(net.pol_k_ln, sd["pol_k_ln.weight"], old_d, net.d)
+            if net.d != old_d:
+                # `_cp_rmsnorm` already preserves `pol_q[:min_d]` and `pol_k[:min_d]` bit-exact; only `(net.d ** -0.5)` shifts!
+                net.pol_q_ln.weight.mul_(math.sqrt(float(net.d) / float(old_d)))
+        if "abias.0.weight" in sd:
+            mh = min(old_d // 2, net.d // 2)
+            net.abias[0].weight.zero_()
+            net.abias[0].bias.zero_()
+            net.abias[0].weight[:mh, :min_d] = sd["abias.0.weight"][:mh, :min_d]
+            net.abias[0].bias[:mh] = sd["abias.0.bias"][:mh]
+            net.abias[2].weight.zero_()
+            net.abias[2].weight[:, :mh] = sd["abias.2.weight"][:, :mh]
+            net.abias[2].bias.copy_(sd["abias.2.bias"])
+
+        # 6. Belief, Threat & ActQ Heads
+        if "belief.weight" in sd:
+            net.belief.weight.zero_()
+            net.belief.bias.zero_()
+            net.belief.weight[:min_dc, :min_d] = sd["belief.weight"][:min_dc, :min_d]
+            net.belief.bias[:min_dc] = sd["belief.bias"][:min_dc]
+        if "belief_bias" in sd:
+            net.belief_bias.copy_(sd["belief_bias"].reshape_as(net.belief_bias))
+        else:
+            net.belief_bias.zero_()
+        if "threat.weight" in sd:
+            min_th = min(sd["threat.weight"].shape[0], net.threat.weight.shape[0])
+            net.threat.weight.zero_()
+            net.threat.bias.fill_(-2.5)
+            net.threat.weight[:min_th, :min_d] = sd["threat.weight"][:min_th, :min_d]
+            net.threat.bias[:min_th] = sd["threat.bias"][:min_th]
+        old_duel = bool(old_spec.get("dueling_act_q", 0))
+        if net.dueling_act_q and not old_duel:
+            net.act_q_head.weight.zero_()
+            net.act_q_head.bias.zero_()
+        elif "act_q_head.weight" in sd:
+            net.act_q_head.weight.zero_()
+            net.act_q_head.weight[:, :min_d] = sd["act_q_head.weight"][:, :min_d]
+            net.act_q_head.bias.copy_(sd["act_q_head.bias"])
+    return net
+
+
 def load_dir(
     d,
     dev,
@@ -1068,6 +1937,9 @@ def load_dir(
     upgrade_threat=False,
     upgrade_buckets=0,
     upgrade_obsv5=False,
+    upgrade_obsv6=False,
+    upgrade_arch=None,
+    grad_ckpt=0,
     cardtext_path=None,
     preserve_emb_id=True,
 ):
@@ -1078,39 +1950,73 @@ def load_dir(
     spec = json.load(open(arch_file)) if arch_file else {"arch": "mlp"}
     pt_file = f"{d}/net.pt" if os.path.exists(f"{d}/net.pt") else f"{d}/model.pt"
     arch_kind = spec.get("arch", "mlp")
+    is_txv2_family = arch_kind in ("txv2", "txv3") or arch_kind in TXV2_PRESETS or arch_kind in TXV3_PRESETS
 
-    if arch_kind == "txv2" or arch_kind in TXV2_PRESETS:
-        build_spec = dict(spec)
-        # Wave 2 TxV2 checkpoints omit ent_f/act_f/rel_k in arch.json -> default to Obs-v4 (49/65/97/1)
-        build_spec.setdefault("ent_f", ENT_F_V4)
-        build_spec.setdefault("act_f", ACT_F_V4)
-        build_spec.setdefault("glob_f", GLOB_F_V4)
-        build_spec.setdefault("rel_k", 1)
+    if is_txv2_family or upgrade_arch:
+        old_spec = dict(spec)
+        if arch_kind == "txv2" or arch_kind in TXV2_PRESETS:
+            old_spec.setdefault("ent_f", ENT_F_V4)
+            old_spec.setdefault("act_f", ACT_F_V4)
+            old_spec.setdefault("glob_f", GLOB_F_V4)
+            old_spec.setdefault("rel_k", 1)
+            old_spec.setdefault("threat_dim", BELIEF_META_F_V4)
+            old_spec.setdefault("text_dim", CARDTEXT_V2_DIM)
+        else:
+            old_spec.setdefault("ent_f", ENT_F)
+            old_spec.setdefault("act_f", ACT_F)
+            old_spec.setdefault("glob_f", GLOB_F)
+            old_spec.setdefault("rel_k", REL_K)
+            old_spec.setdefault("threat_dim", BELIEF_META_F)
+            old_spec.setdefault("text_dim", CARDTEXT_V3_DIM)
+
+        sd = torch.load(pt_file, map_location=dev)
+
+        # Cross-architecture / depth / width upgrade path (`TxV2 -> TxV3` or preset-to-preset)
+        if upgrade_arch:
+            u_kw = {"drop": drop, "grad_ckpt": grad_ckpt}
+            if cardtext_path:
+                u_kw["cardtext_path"] = cardtext_path
+            if upgrade_buckets and int(upgrade_buckets) > 0:
+                u_kw["buckets"] = int(upgrade_buckets)
+            else:
+                u_kw["buckets"] = int(old_spec.get("buckets", BUCKETS_32K))
+            if upgrade_val_bins and int(upgrade_val_bins) > 0:
+                u_kw["val_bins"] = int(upgrade_val_bins)
+            if upgrade_obsv6:
+                u_kw.update({"ent_f": ENT_F, "act_f": ACT_F, "glob_f": GLOB_F, "rel_k": REL_K, "threat_dim": BELIEF_META_F})
+            elif upgrade_obsv5:
+                u_kw.update({"ent_f": max(int(old_spec["ent_f"]), ENT_F_V5), "act_f": max(int(old_spec["act_f"]), ACT_F_V5), "glob_f": max(int(old_spec["glob_f"]), GLOB_F_V5), "rel_k": REL_K})
+            net = make(upgrade_arch, **u_kw).to(dev)
+            return _warmstart_txv2_to_txv3(net, old_spec, sd, cardtext_path=cardtext_path, preserve_emb_id=preserve_emb_id)
+
+        build_spec = dict(old_spec)
         if drop > 0:
             build_spec["drop"] = drop
+        if grad_ckpt > 0:
+            build_spec["grad_ckpt"] = int(grad_ckpt)
         if cardtext_path:
             build_spec["cardtext_path"] = cardtext_path
+            if "v3" in os.path.basename(str(cardtext_path)):
+                build_spec["text_dim"] = CARDTEXT_V3_DIM
 
-        old_ef = int(build_spec["ent_f"])
-        old_af = int(build_spec["act_f"])
-        old_gf = int(build_spec["glob_f"])
-        delta_ef = 0
-        delta_af = 0
-        delta_gf = 0
+        old_ef = int(old_spec["ent_f"])
+        old_af = int(old_spec["act_f"])
+        old_gf = int(old_spec["glob_f"])
+        old_td = int(old_spec["text_dim"])
+        old_th = int(old_spec.get("threat_dim", BELIEF_META_F_V4))
 
-        if upgrade_obsv5:
-            if ENT_F > old_ef:
-                delta_ef = ENT_F - old_ef
-                build_spec["ent_f"] = ENT_F
-            if ACT_F > old_af:
-                delta_af = ACT_F - old_af
-                build_spec["act_f"] = ACT_F
-            if GLOB_F > old_gf:
-                delta_gf = GLOB_F - old_gf
-                build_spec["glob_f"] = GLOB_F
+        if upgrade_obsv6:
+            build_spec["ent_f"] = max(old_ef, ENT_F)
+            build_spec["act_f"] = max(old_af, ACT_F)
+            build_spec["glob_f"] = max(old_gf, GLOB_F)
+            build_spec["rel_k"] = max(int(build_spec.get("rel_k", 1)), REL_K)
+            build_spec["threat_dim"] = max(old_th, BELIEF_META_F)
+        elif upgrade_obsv5:
+            build_spec["ent_f"] = max(old_ef, ENT_F_V5)
+            build_spec["act_f"] = max(old_af, ACT_F_V5)
+            build_spec["glob_f"] = max(old_gf, GLOB_F_V5)
             build_spec["rel_k"] = max(int(build_spec.get("rel_k", 1)), REL_K)
         elif upgrade_glob_f and int(upgrade_glob_f) > old_gf:
-            delta_gf = int(upgrade_glob_f) - old_gf
             build_spec["glob_f"] = int(upgrade_glob_f)
 
         upgraded_vb = False
@@ -1122,15 +2028,25 @@ def load_dir(
         if upgrade_buckets and int(upgrade_buckets) > 0 and old_buckets != int(upgrade_buckets):
             build_spec["buckets"] = int(upgrade_buckets)
             upgraded_bk = True
+
+        # Use unified warm-start mapper whenever text_dim or threat_dim expanded (`1088 -> 1152` or `8 -> 12`)
+        if int(build_spec["text_dim"]) != old_td or int(build_spec.get("threat_dim", old_th)) != old_th:
+            net = build(build_spec).to(dev)
+            return _warmstart_txv2_to_txv3(net, old_spec, sd, cardtext_path=cardtext_path, preserve_emb_id=preserve_emb_id)
+
+        delta_ef = int(build_spec["ent_f"]) - old_ef
+        delta_af = int(build_spec["act_f"]) - old_af
+        delta_gf = int(build_spec["glob_f"]) - old_gf
+
         net = build(build_spec).to(dev)
-        sd = torch.load(pt_file, map_location=dev)
+        if "belief_bias" not in sd and hasattr(net, "belief_bias"):
+            sd["belief_bias"] = torch.zeros_like(net.belief_bias)
         if delta_ef > 0 and "ent_in.weight" in sd:
             if sd["ent_in.weight"].shape[1] + delta_ef == net.ent_in.weight.shape[1]:
                 sd["ent_in.weight"] = F.pad(sd["ent_in.weight"], (0, delta_ef))
         if delta_af > 0 and "act_in.weight" in sd:
             w_act = sd["act_in.weight"]
             if w_act.shape[1] + delta_af == net.act_in.weight.shape[1]:
-                # act_in takes cat([act_emb(d_card), acts(act_f), ctx(d)]): insert delta_af zeros right after old acts!
                 split_col = net.d_card + old_af
                 z_mid = torch.zeros((w_act.shape[0], delta_af), dtype=w_act.dtype, device=w_act.device)
                 sd["act_in.weight"] = torch.cat([w_act[:, :split_col], z_mid, w_act[:, split_col:]], dim=1)
@@ -1145,7 +2061,6 @@ def load_dir(
                 if nk in sd and sd[nk].shape[0] + delta_gf == mod_ln.weight.shape[0]:
                     old_dim = sd[nk].shape[0]
                     new_dim = mod_ln.weight.shape[0]
-                    # Compensate RMSNorm's 1/sqrt(D) denominator shift so zero-padded Obs-v4 inputs keep exact parity!
                     rms_scale = math.sqrt(float(old_dim) / float(new_dim))
                     sd[nk] = F.pad(sd[nk] * rms_scale, (0, delta_gf), value=1.0)
         skip_keys = set()
@@ -1160,7 +2075,7 @@ def load_dir(
             missing, unexpected = net.load_state_dict(sd_filtered, strict=False)
             bad_missing = [k for k in missing if k not in skip_keys]
             if bad_missing or unexpected:
-                raise RuntimeError(f"TxV2 warm-start key mismatch: missing={bad_missing}, unexpected={unexpected}")
+                raise RuntimeError(f"TxV2/V3 warm-start key mismatch: missing={bad_missing}, unexpected={unexpected}")
         else:
             net.load_state_dict(sd)
         if (
@@ -1169,27 +2084,10 @@ def load_dir(
             and old_buckets == BUCKETS
             and net.buckets == BUCKETS_32K
             and "emb.emb_id" in sd
-            and "emb.text" in sd
         ):
-            try:
-                import numpy as _np
-                import cardtext as _ct
-
-                map_4_to_32, exact_mask = _ct.map_4k_to_32k_table(t32_path=cardtext_path)
-                old_id = sd["emb.emb_id"].to(device=net.emb.emb_id.device, dtype=net.emb.emb_id.dtype)
-                old_txt = sd["emb.text"].to(device=net.emb.text.device, dtype=net.emb.text.dtype)
-                with torch.no_grad():
-                    src_idx = torch.arange(1, BUCKETS, device=net.emb.emb_id.device, dtype=torch.long)
-                    dst_idx = torch.as_tensor(map_4_to_32[1:].astype(_np.int64), device=net.emb.emb_id.device, dtype=torch.long)
-                    net.emb.emb_id.data.zero_()
-                    net.emb.emb_id.data[dst_idx] = old_id[src_idx]
-                    legacy_mask = ~exact_mask[1:]
-                    if legacy_mask.any():
-                        leg_src = src_idx[torch.as_tensor(legacy_mask, device=net.emb.text.device)]
-                        leg_dst = dst_idx[torch.as_tensor(legacy_mask, device=net.emb.text.device)]
-                        net.emb.text.data[leg_dst] = old_txt[leg_src]
-            except FileNotFoundError:
-                pass
+            _transfer_4k_to_32k_emb(net, sd, cardtext_path=cardtext_path)
+        elif net.buckets == BUCKETS_32K and getattr(net.emb, "text", None) is not None:
+            _maybe_backfill_legacy_4k_rows(net.emb.text, net.text_dim)
         return net
 
     upgraded = False

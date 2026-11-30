@@ -1,9 +1,9 @@
-"""Phase 7 Shared-Data Multi-Checkpoint GPU Trainer (`32k` `Obs-v5` `TxV2` + Precomputed Oracle Reuse).
+"""Shared-Data Multi-Checkpoint GPU Trainer (`32k` `Obs-v5/v6` `TxV2/TxV3` + Persistent Oracle Cache).
 
-Loads the multi-million-decision harmonized `32k` dataset ONCE, precomputes frozen `oracle-txv2-58m`
-distillation targets ONCE (auto-upgraded losslessly to `32k`), frees `hid`/`hid_ids` RAM, and then runs
-one or more `train.train_main(..., shared_data=data)` jobs sequentially, uploading each checkpoint
-to Hugging Face immediately on completion.
+Loads the multi-million-decision harmonized `32k` dataset ONCE, loads or computes frozen Oracle
+distillation targets ONCE (syncing per-round `.npz` sidecars with Hugging Face `oracle_cache/<tag>/`),
+frees `hid`/`hid_ids` RAM when no `--oracle-mode` job needs it, and runs one or more
+`train.train_main(..., shared_data=data)` jobs sequentially with 16-byte-aligned bucketed batching.
 """
 
 import argparse
@@ -19,6 +19,8 @@ def main():
     ap.add_argument("--jobs-json", required=True, help="JSON list (or path to .json file) of job specs")
     ap.add_argument("--rounds", nargs="+", required=True, help="data/<round> names in dataset repo (oldest -> newest)")
     ap.add_argument("--oracle-ckpt", default="oracle-txv2-58m")
+    ap.add_argument("--oracle-cache-dir", default=None, help="local dir for persistent per-round oracle .npz sidecars")
+    ap.add_argument("--no-oracle-cache-upload", action="store_true", help="do not upload new oracle .npz sidecars to dataset repo")
     ap.add_argument("--td-lambda", type=float, default=0.50)
     ap.add_argument("--target-buckets", type=int, default=32768)
     ap.add_argument("--models-repo", default="nerijs/playmat-ai-checkpoints")
@@ -72,7 +74,15 @@ def main():
     )
     rl_dir = os.path.join(work, "code", "rl")
     os.makedirs(os.path.join(rl_dir, "data"), exist_ok=True)
-    for fn in ("cardtext.npy", "cardtext_sem.npy", "cardtext_v2_4k.npy", "cardtext_v2_32k.npy", "card_registry_32k.txt"):
+    for fn in (
+        "cardtext.npy",
+        "cardtext_sem.npy",
+        "cardtext_v2_4k.npy",
+        "cardtext_v2_32k.npy",
+        "cardtext_v3_4k.npy",
+        "cardtext_v3_32k.npy",
+        "card_registry_32k.txt",
+    ):
         src = os.path.join(work, "cardtext", fn)
         dst = os.path.join(rl_dir, "data", fn)
         if os.path.exists(src) and not os.path.exists(dst):
@@ -80,49 +90,84 @@ def main():
 
     sys.path.insert(0, rl_dir)
     os.chdir(rl_dir)
-    from data import Data, N_ENT, N_ACT, N_POOL
-    from model import load_dir, params, ENT_F, ACT_F, GLOB_F, REL_K, BELIEF_META_F
+    from data import Data, N_ENT, N_ACT, N_POOL, TRAIN_BUCKETS
+    from model import build, load_dir, params, REL_K, TXV2_PRESETS, TXV3_PRESETS
     import train as rl_train
 
-    # 1b. 15-second upfront VRAM smoke test for the largest job BEFORE downloading 21 GB / caching oracle!
+    # 1b. 15-second upfront VRAM smoke test for the first job BEFORE downloading self-play rounds!
     if dev.type == "cuda":
         j0 = jobs[0]
-        bs0 = int(j0.get("bs", 512))
-        print(f"BATCH_TRAIN running upfront VRAM smoke test for {j0['name']} (bs={bs0}, E={N_ENT}, A={N_ACT})...", flush=True)
-        sm_net = load_dir(
-            os.path.join(work, "checkpoints", j0["init_ckpt"]),
-            dev,
-            drop=float(j0.get("drop", 0.10)),
-            upgrade_buckets=int(j0.get("upgrade_buckets", 0)),
-            upgrade_obsv5=bool(j0.get("upgrade_obsv5", False)),
-            cardtext_path=j0.get("cardtext"),
-        ).train()
-        if j0.get("compile", True):
-            sm_fn = torch.compile(sm_net)
+        bs0 = int(j0.get("bs", 2048))
+        b_batch0 = bool(j0.get("bucket_batch", 1))
+        g_accum0 = int(j0.get("grad_accum", 0))
+        g_ckpt0 = int(j0.get("grad_ckpt", 0))
+        print(
+            f"BATCH_TRAIN running upfront VRAM smoke test for {j0['name']} "
+            f"(bs={bs0}, bucket_batch={b_batch0}, grad_accum={g_accum0}, grad_ckpt={g_ckpt0})...",
+            flush=True,
+        )
+        if j0.get("init_ckpt"):
+            sm_net = load_dir(
+                os.path.join(work, "checkpoints", j0["init_ckpt"]),
+                dev,
+                drop=float(j0.get("drop", 0.10)),
+                upgrade_buckets=int(j0.get("upgrade_buckets", 0)),
+                upgrade_obsv5=bool(j0.get("upgrade_obsv5", False)),
+                upgrade_obsv6=bool(j0.get("upgrade_obsv6", False)),
+                upgrade_arch=j0.get("upgrade_arch"),
+                grad_ckpt=g_ckpt0,
+                cardtext_path=j0.get("cardtext"),
+            ).train()
         else:
-            sm_fn = sm_net
+            arch0 = str(j0.get("arch", "txv3-85m"))
+            kw0 = rl_train.tx_sizes(str(j0.get("tx", "{}")))
+            kw0["drop"] = float(j0.get("drop", 0.10))
+            if j0.get("buckets", 0) > 0:
+                kw0["buckets"] = int(j0["buckets"])
+            if j0.get("cardtext"):
+                kw0["cardtext_path"] = str(j0["cardtext"])
+            if float(j0.get("card_id_drop", 0.50)) > 0:
+                kw0["id_drop"] = float(j0.get("card_id_drop", 0.50))
+            if g_ckpt0 > 0 and (arch0 in ("txv2", "txv3") or arch0 in TXV2_PRESETS or arch0 in TXV3_PRESETS):
+                kw0["grad_ckpt"] = g_ckpt0
+            sm_net = build({"arch": arch0, **kw0}).to(dev).train()
+
+        sm_fn = torch.compile(sm_net, dynamic=False) if j0.get("compile", True) else sm_net
+        sm_glob_f = int(getattr(sm_net, "glob_f", 129))
+        sm_ent_f = int(getattr(sm_net, "ent_f", 81))
+        sm_act_f = int(getattr(sm_net, "act_f", 93))
+        sm_rk = int(getattr(sm_net, "rel_k", REL_K))
+        sm_bk = min(16000, int(getattr(sm_net, "buckets", 32768)))
+        sched0 = rl_train._bucket_step_schedule(bs0, g_accum0, dev) if b_batch0 else None
+        smoke_shapes = (
+            [(m_bs, max_e, max_a) for (max_e, max_a, m_bs, _acc) in sched0]
+            if sched0 is not None
+            else [(bs0, N_ENT, N_ACT)]
+        )
         torch.cuda.reset_peak_memory_stats(dev)
-        dummy_b = {
-            "glob": torch.randn(bs0, GLOB_F, device=dev),
-            "ents": torch.randn(bs0, N_ENT, ENT_F, device=dev),
-            "ent_ids": torch.randint(1, 16000, (bs0, N_ENT), device=dev),
-            "ent_mask": torch.ones(bs0, N_ENT, dtype=torch.bool, device=dev),
-            "ent_rel_idx": torch.full((bs0, N_ENT, REL_K), 255, dtype=torch.long, device=dev),
-            "ent_rel_type": torch.zeros((bs0, N_ENT, REL_K), dtype=torch.long, device=dev),
-            "acts": torch.randn(bs0, N_ACT, ACT_F, device=dev),
-            "act_ids": torch.randint(1, 16000, (bs0, N_ACT), device=dev),
-            "act_mask": torch.ones(bs0, N_ACT, dtype=torch.bool, device=dev),
-            "act_ent_idx": torch.zeros((bs0, N_ACT), dtype=torch.long, device=dev),
-            "pool": torch.randint(1, 16000, (bs0, N_POOL), device=dev),
-        }
-        with torch.autocast("cuda", dtype=torch.bfloat16):
-            logits, v, h, vfeat, act_emb, aq = sm_fn(dummy_b, return_act_q_logits=True)
-            bl = sm_net.belief_logits(h, dummy_b["pool"])
-            th = sm_net.threat_logits(h)
-            loss = logits.float().mean() + v.float().mean() + aq.float().mean() + bl.float().mean() + th.float().mean()
-        loss.backward()
+        for mbs, s_e, s_a in smoke_shapes:
+            dummy_b = {
+                "glob": torch.randn(mbs, sm_glob_f, device=dev, dtype=torch.bfloat16),
+                "ents": torch.randn(mbs, s_e, sm_ent_f, device=dev, dtype=torch.bfloat16),
+                "ent_ids": torch.randint(1, sm_bk, (mbs, s_e), device=dev),
+                "ent_mask": torch.ones(mbs, s_e, dtype=torch.bool, device=dev),
+                "ent_rel_idx": torch.full((mbs, s_e, sm_rk), 255, dtype=torch.long, device=dev) if sm_rk > 1 else torch.full((mbs, s_e), 255, dtype=torch.long, device=dev),
+                "ent_rel_type": torch.zeros((mbs, s_e, sm_rk), dtype=torch.long, device=dev) if sm_rk > 1 else torch.zeros((mbs, s_e), dtype=torch.long, device=dev),
+                "acts": torch.randn(mbs, s_a, sm_act_f, device=dev, dtype=torch.bfloat16),
+                "act_ids": torch.randint(1, sm_bk, (mbs, s_a), device=dev),
+                "act_mask": torch.ones(mbs, s_a, dtype=torch.bool, device=dev),
+                "act_ent_idx": torch.zeros((mbs, s_a), dtype=torch.long, device=dev),
+                "pool": torch.randint(1, sm_bk, (mbs, N_POOL), device=dev),
+            }
+            with torch.autocast("cuda", dtype=torch.bfloat16):
+                logits, v, h, vfeat, act_emb, aq = sm_fn(dummy_b, return_act_q_logits=True)
+                bl = sm_net.belief_logits(h, dummy_b["pool"])
+                th = sm_net.threat_logits(h) if getattr(sm_net, "threat", None) is not None else logits[:, :1]
+                loss = logits.float().mean() + v.float().mean() + aq.float().mean() + bl.float().mean() + th.float().mean()
+            loss.backward()
+            sm_net.zero_grad(set_to_none=True)
         peak_gb = torch.cuda.max_memory_allocated(dev) / 2**30
-        print(f"BATCH_TRAIN VRAM smoke test PASSED: peak={peak_gb:.2f} GB / {gb:.1f} GB (bs={bs0})", flush=True)
+        print(f"BATCH_TRAIN VRAM smoke test PASSED: peak={peak_gb:.2f} GB / {gb:.1f} GB (bs={bs0}, shapes={smoke_shapes})", flush=True)
         del sm_fn, sm_net, dummy_b, logits, v, h, vfeat, act_emb, aq, bl, th, loss
         gc.collect()
         torch.cuda.empty_cache()
@@ -141,23 +186,26 @@ def main():
     print(f"BATCH_TRAIN downloaded {len(args.rounds)} rounds in {time.time() - t_dl:.1f} s", flush=True)
 
     round_dirs = [os.path.join(work, "data", r) for r in args.rounds]
-    need_oracle = bool(args.oracle_ckpt and any(float(j.get("oracle_mix", 0.0)) > 0.0 for j in jobs))
+    need_oracle_distill = bool(args.oracle_ckpt and any(float(j.get("oracle_mix", 0.0)) > 0.0 and not bool(j.get("oracle_mode", False)) for j in jobs))
+    need_oracle_train = any(bool(j.get("oracle_mode", False)) for j in jobs)
+    need_hid = need_oracle_distill or need_oracle_train
     t_rd = time.time()
     data = Data(
         round_dirs,
-        load_critic=need_oracle,
+        load_critic=need_hid,
         td_lambda=args.td_lambda,
         target_buckets=args.target_buckets,
     )
     print(
         f"BATCH_TRAIN loaded {len(data)} decisions from {len(data.infos)} games in {time.time() - t_rd:.1f} s "
-        f"(target_buckets={args.target_buckets})",
+        f"(target_buckets={args.target_buckets}, load_hid={need_hid})",
         flush=True,
     )
 
-    # 3. Precompute frozen Oracle distillation targets ONCE across all jobs!
+    # 3. Load or compute frozen Oracle distillation targets ONCE across all student jobs!
     oracle_dir = os.path.join(work, "checkpoints", args.oracle_ckpt) if args.oracle_ckpt else None
-    if need_oracle and oracle_dir:
+    oracle_cache_dir = os.path.abspath(args.oracle_cache_dir or os.path.join(work, "oracle_cache"))
+    if need_oracle_distill and oracle_dir:
         o_af = os.path.join(oracle_dir, "arch.json")
         o_bk = int(json.load(open(o_af)).get("buckets", 4096)) if os.path.exists(o_af) else 4096
         up_bk = args.target_buckets if (args.target_buckets == 32768 and o_bk == 4096) else 0
@@ -165,19 +213,30 @@ def main():
         for p in oracle_net.parameters():
             p.requires_grad_(False)
         print(
-            f"BATCH_TRAIN precomputing oracle targets once using {args.oracle_ckpt} "
+            f"BATCH_TRAIN loading/computing oracle targets once using {args.oracle_ckpt} "
             f"({params(oracle_net)} params, buckets={getattr(oracle_net, 'buckets', 4096)})...",
             flush=True,
         )
-        data.oracle_v, data.oracle_probs, data.oracle_act_q = rl_train.precompute_oracle_targets(
-            oracle_net, data, dev, bs=1024
+        can_upload_cache = (not args.no_upload) and (not args.no_oracle_cache_upload)
+        data.oracle_v, data.oracle_probs, data.oracle_act_q = rl_train.load_or_compute_oracle_targets(
+            oracle_net,
+            oracle_dir,
+            data,
+            round_dirs,
+            dev,
+            bs=2048,
+            cache_dir=oracle_cache_dir,
+            hf_cache_repo=args.dataset_repo,
+            hf_token=tok,
+            upload_cache=can_upload_cache,
         )
         del oracle_net
-        data.load_critic = False
-        data.hid = np.zeros((0, data.ents.shape[1]), dtype=np.float16)
-        data.hid_ids = np.zeros(0, dtype=np.uint16)
-        data.n_hid = np.zeros_like(data.n_hid)
-        data.hid_off = np.zeros(len(data) + 1, dtype=np.int64)
+        if not need_oracle_train:
+            data.load_critic = False
+            data.hid = np.zeros((0, data.ents.shape[1]), dtype=np.float16)
+            data.hid_ids = np.zeros(0, dtype=np.uint16)
+            data.n_hid = np.zeros_like(data.n_hid)
+            data.hid_off = np.zeros(len(data) + 1, dtype=np.int64)
         gc.collect()
         if dev.type == "cuda":
             torch.cuda.empty_cache()
@@ -188,12 +247,16 @@ def main():
     for idx, j in enumerate(jobs):
         name = j["name"]
         out_dir = os.path.join(work, "out", name)
+        is_oracle_job = bool(j.get("oracle_mode", False))
         print(f"\n================ [{idx + 1}/{len(jobs)}] TRAINING {name} ================", flush=True)
         argv = [
             "--out", out_dir,
             "--no-critic",
-            "--amp", "1",
+            "--amp", str(j.get("amp", 1)),
             "--bs", str(j.get("bs", 2048)),
+            "--bucket-batch", str(int(j.get("bucket_batch", 1))),
+            "--grad-accum", str(int(j.get("grad_accum", 0))),
+            "--grad-ckpt", str(int(j.get("grad_ckpt", 0))),
             "--epochs", str(j.get("epochs", 4)),
             "--lr", str(j.get("lr", 3e-4)),
             "--opt", str(j.get("opt", "muon")),
@@ -207,6 +270,8 @@ def main():
             "--belief-count-weight", str(j.get("belief_count_weight", 0.05)),
             "--aux-weight", str(j.get("aux_weight", 0.15)),
             "--act-q-weight", str(j.get("act_q_weight", 0.20)),
+            "--pruned-q-margin", str(j.get("pruned_q_margin", 0.03)),
+            "--pruned-q-weight", str(j.get("pruned_q_weight", 0.10)),
             "--threat-weight", str(j.get("threat_weight", 0.15)),
             "--opt-pol-weight", str(j.get("opt_pol_weight", 0.10)),
             "--q-mix", str(j.get("q_mix", 0.40)),
@@ -217,29 +282,44 @@ def main():
             "--pol-old-weight", str(j.get("pol_old_weight", 0.50)),
             "--recency-decay", str(j.get("recency_decay", 0.95)),
             "--samples-per-epoch", str(j.get("samples_per_epoch", 2500000)),
-            "--stage-chunk", str(j.get("stage_chunk", 1500000)),
+            "--stage-chunk", str(j.get("stage_chunk", 512000)),
             "--gpu-data-gb", str(eff_gpu_gb),
             "--cache-oracle", "1",
+            "--oracle-cache-dir", oracle_cache_dir,
             "--seed", str(j.get("seed", 701 + idx)),
         ]
+        if not args.no_upload and not args.no_oracle_cache_upload:
+            argv += ["--oracle-cache-repo", args.dataset_repo]
         if j.get("recency_half_life", 0) > 0:
             argv += ["--recency-half-life", str(j["recency_half_life"])]
         if j.get("compile", True):
             argv += ["--compile"]
         if j.get("no_refit_value", True):
             argv += ["--no-refit-value"]
-        if oracle_dir and float(j.get("oracle_mix", 0.35)) > 0.0:
+        if is_oracle_job:
+            argv += ["--oracle-mode", "--oracle-hid-drop", str(j.get("oracle_hid_drop", 0.20))]
+        elif oracle_dir and float(j.get("oracle_mix", 0.35)) > 0.0:
             argv += ["--oracle-dir", oracle_dir, "--oracle-mix", str(j.get("oracle_mix", 0.35))]
         if j.get("cardtext"):
             argv += ["--cardtext", str(j["cardtext"])]
+        if j.get("tx"):
+            argv += ["--tx", json.dumps(j["tx"]) if isinstance(j["tx"], dict) else str(j["tx"])]
+        if j.get("val_bins", 0) > 0:
+            argv += ["--val-bins", str(j["val_bins"])]
         if j.get("init_ckpt"):
             argv += ["--init", os.path.join(work, "checkpoints", j["init_ckpt"])]
             if j.get("upgrade_buckets", 0) > 0:
                 argv += ["--upgrade-buckets", str(j["upgrade_buckets"])]
+            if j.get("upgrade_val_bins", 0) > 0:
+                argv += ["--upgrade-val-bins", str(j["upgrade_val_bins"])]
             if j.get("upgrade_obsv5", False):
                 argv += ["--upgrade-obsv5"]
+            if j.get("upgrade_obsv6", False):
+                argv += ["--upgrade-obsv6"]
+            if j.get("upgrade_arch"):
+                argv += ["--upgrade-arch", str(j["upgrade_arch"])]
         else:
-            argv += ["--arch", str(j.get("arch", "txv2-51m"))]
+            argv += ["--arch", str(j.get("arch", "txv3-85m"))]
             if j.get("buckets", 0) > 0:
                 argv += ["--buckets", str(j["buckets"])]
         for rd in round_dirs:
@@ -258,7 +338,7 @@ def main():
                 repo_id=args.models_repo,
                 repo_type="model",
                 allow_patterns=["*.pt", "*.json", "*.jsonl"],
-                commit_message=f"Phase 7 Wave 3 trained checkpoint: {name}",
+                commit_message=str(j.get("commit_message", f"Trained checkpoint: {name}")),
             )
             print(f"BATCH_TRAIN uploaded {name} OK", flush=True)
 

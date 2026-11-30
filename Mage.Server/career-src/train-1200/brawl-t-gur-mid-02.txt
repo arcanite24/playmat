@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-gur-mid-02
+# archetype: brawl_mid
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aloe Alchemist
+1 Avalanche Tusker
+1 Biotech Specialist
+1 Charging War Boar
+1 Cleon, Merry Champion
+1 Cruel Calculations
+1 Cryptic Cruiser
+1 Cryptic Serpent
+1 Cyclops of One-Eyed Pass
+1 Frenzied Arynx
+1 Frost Bite
+1 Galerider Sliver
+1 Hammerhead Corvette
+1 Hypnotic Sprite
+1 Incendiary Sabotage
+1 Invasion of Kaldheim
+1 Jolrael, Voice of Zhalfir
+1 Judgment Bolt
+1 Karakyk Guardian
+1 Lantern Bearer
+1 Master Pakku
+1 Mine Raider
+1 Ms. Marvel, Kamala Khan
+1 Mythos of Illuna
+1 Nessian Wilds Ravager
+1 Release to the Wind
+1 Research Assistant
+1 Snowhorn Rider
+1 Targ Nar, Demon-Fang Gnoll
+1 Temur Battlecrier
+1 Temur Devotee
+1 Thassa's Intervention
+1 Triton Waverider
+1 Unsubtle Mockery
+1 Yasova Dragonclaw
+1 Botanical Sanctum
+1 Dreamroot Cascade
+2 Forest
+1 Frontier Bivouac
+1 Hinterland Harbor
+4 Island
+1 Ketria Triome
+1 Lakeside Shack
+6 Mountain
+1 Peculiar Lighthouse
+1 Shivan Reef
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Transformative Commons
+1 Yavimaya Coast

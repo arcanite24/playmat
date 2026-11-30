@@ -1,0 +1,18 @@
+# name: Train1200 p8-angels-w-06
+# archetype: tribal_big (Angel)
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Angelic Quartermaster
+4 Apostle of Invasion
+2 Bovine Intervention
+1 Cleanse
+4 Expedition Healer
+2 Herald of Serra
+1 Monument to Endurance
+1 Resplendent Angel
+4 Righteous Valkyrie
+3 Scarecrow Guide
+3 Seraph of the Sword
+4 Stormplain Detainment
+2 Thunderous Orator
+25 Plains

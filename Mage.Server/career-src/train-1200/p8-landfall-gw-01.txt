@@ -1,0 +1,23 @@
+# name: Train1200 p8-landfall-gw-01
+# archetype: landfall
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Alpine Watchdog
+1 Borrowed Time
+1 Confront the Unknown
+4 Emmara, Soul of the Accord
+2 Felidar Retreat
+4 Light the Way
+4 Maja, Bretagard Protector
+2 Mimic
+1 Moonlit Lamenter
+3 Prowling Felidar
+2 Retreat to Emeria
+3 Taranika, Akroan Veteran
+4 Way of the Paradox
+2 Forest
+4 Maestros Theater
+4 Overgrown Farmland
+9 Plains
+2 Razorverge Thicket
+4 Vigorbloom Annex

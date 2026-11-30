@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-wbg-02
+# archetype: reanimator
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Akron Legionnaire
+2 Astelli Reclaimer
+4 Bereaved Survivor
+4 Bludgeoning Pain
+3 Builder's Talent
+1 Doomskar
+4 Eccentric Farmer
+2 Engine Rat
+4 Gate Colossus
+2 Imperious Inkmage
+1 Sandbender Scavengers
+2 Sorin's Thirst
+1 Teshar, Ancestor's Apostle
+1 Whisper, Blood Liturgist
+2 Caves of Koilos
+3 Forest
+4 Great Arashin City
+4 Meticulous Commons
+6 Plains
+4 Shattered Sanctum
+2 Swamp

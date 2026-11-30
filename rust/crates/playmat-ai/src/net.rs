@@ -13,8 +13,8 @@
 
 use crate::fm::Fm;
 use crate::obs::{
-    self, Obs, ACT_F, ACT_F_V4, ENT_F, ENT_F_V4, GLOB_F, GLOB_F_V1, GLOB_F_V2, GLOB_F_V3, GLOB_F_V4, MAX_ENT,
-    MAX_ENT_V4, NO_ENT, NUM_REL_TYPES, REL_K,
+    self, Obs, ACT_F, ACT_F_V4, ACT_F_V5, BELIEF_META_F, BELIEF_META_F_V5, ENT_F, ENT_F_V4, ENT_F_V5, GLOB_F,
+    GLOB_F_V1, GLOB_F_V2, GLOB_F_V3, GLOB_F_V4, GLOB_F_V5, MAX_ENT, MAX_ENT_V4, NO_ENT, NUM_REL_TYPES, REL_K,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -281,14 +281,12 @@ pub fn dot(a: &[f32], b: &[f32]) -> f32 {
 
 #[inline]
 fn obs_ent_stride(o: &Obs) -> usize {
-    let n = o.n_ents();
-    if n > 0 && o.ents.len() == n * ENT_F { ENT_F } else { ENT_F_V4 }
+    o.ents.len().checked_div(o.n_ents()).unwrap_or(ENT_F)
 }
 
 #[inline]
 fn obs_act_stride(o: &Obs) -> usize {
-    let n = o.n_acts();
-    if n > 0 && o.acts.len() == n * ACT_F { ACT_F } else { ACT_F_V4 }
+    o.acts.len().checked_div(o.n_acts()).unwrap_or(ACT_F)
 }
 
 #[inline]
@@ -351,10 +349,10 @@ impl Mlp {
         let dim = es[1];
         let ent_f = ent1.inp.saturating_sub(dim);
         let act_f = act1.inp.saturating_sub(dim);
-        if (ent_f != ENT_F && ent_f != ENT_F_V4)
+        if !matches!(ent_f, ENT_F | ENT_F_V5 | ENT_F_V4)
             || ent1.inp != dim + ent_f
-            || !matches!(glob1.inp, GLOB_F | GLOB_F_V4 | GLOB_F_V3 | GLOB_F_V2 | GLOB_F_V1)
-            || (act_f != ACT_F && act_f != ACT_F_V4)
+            || !matches!(glob1.inp, GLOB_F | GLOB_F_V5 | GLOB_F_V4 | GLOB_F_V3 | GLOB_F_V2 | GLOB_F_V1)
+            || !matches!(act_f, ACT_F | ACT_F_V5 | ACT_F_V4)
             || act1.inp != dim + act_f
         {
             return Err(format!(
@@ -769,10 +767,10 @@ impl Tx {
             query: take_linear(t, "query")?,
             abias: take_linear(t, "abias")?,
         };
-        if (net.ent_f != ENT_F && net.ent_f != ENT_F_V4)
+        if !matches!(net.ent_f, ENT_F | ENT_F_V5 | ENT_F_V4)
             || net.ent_in.inp != net.dim + net.ent_f
-            || !matches!(net.glob_f, GLOB_F | GLOB_F_V4 | GLOB_F_V3 | GLOB_F_V2 | GLOB_F_V1)
-            || (net.act_f != ACT_F && net.act_f != ACT_F_V4)
+            || !matches!(net.glob_f, GLOB_F | GLOB_F_V5 | GLOB_F_V4 | GLOB_F_V3 | GLOB_F_V2 | GLOB_F_V1)
+            || !matches!(net.act_f, ACT_F | ACT_F_V5 | ACT_F_V4)
             || net.act_in.inp != net.dim + net.act_f + ctx_d
         {
             return Err(format!("{name}: made for other features than this build's"));
@@ -838,7 +836,7 @@ impl Tx {
         {
             ws.rel_offs.resize(nt + 1, 0);
             let ne = n_ents.min(nt.saturating_sub(1));
-            let max_rk = if self.ent_f == ENT_F { rel_stride } else { 1 };
+            let max_rk = if self.ent_f >= ENT_F_V5 { rel_stride } else { 1 };
             for qi in 1..nt {
                 let start_edges = ws.rel_edges.len();
                 ws.rel_offs[qi] = start_edges as u32;
@@ -1067,8 +1065,8 @@ impl Tx {
         cards.iter().map(|c| dot(self.embedding(*c), &q)).collect()
     }
 
-    pub fn threat(&self, h: &[f32]) -> [f32; crate::obs::BELIEF_META_F] {
-        let mut out = [0.0f32; crate::obs::BELIEF_META_F];
+    pub fn threat(&self, h: &[f32]) -> [f32; BELIEF_META_F] {
+        let mut out = [f32::NAN; BELIEF_META_F];
         if let Some(th) = &self.threat {
             let mut q = Vec::new();
             th.apply_act(h, &mut q, false, false);
@@ -1086,8 +1084,27 @@ struct BatchReplyState {
 
 type BatchSlot = Arc<(Mutex<BatchReplyState>, Condvar)>;
 
+struct PrepackedObsV2 {
+    ne: usize,
+    na: usize,
+    glob_f16: Vec<u8>,
+    eids_le: Vec<u8>,
+    ents_f16: Vec<u8>,
+    eridx: Vec<u8>,
+    ertyp: Vec<u8>,
+    aids_le: Vec<u8>,
+    acts_f16: Vec<u8>,
+    aent: Vec<u8>,
+}
+
+enum ReqPayload {
+    V2(PrepackedObsV2),
+    V1(Obs),
+}
+
 struct PendingReq {
-    obs: Obs,
+    n_acts: usize,
+    payload: ReqPayload,
     need_h: bool,
     slot: BatchSlot,
     idx: usize,
@@ -1154,12 +1171,113 @@ impl Write for RemoteStream {
     }
 }
 
+#[derive(Clone, Copy)]
+struct WireFormat {
+    proto_v2: bool,
+    has_obsv5: bool,
+    has_obsv6: bool,
+    glob_f: usize,
+    ent_f: usize,
+    act_f: usize,
+    rel_k: usize,
+    max_e: usize,
+}
+
+#[inline(always)]
+fn f16_fast(v: f32) -> u16 {
+    let x = v.to_bits();
+    if x == 0 {
+        return 0;
+    }
+    let sign = ((x >> 16) & 0x8000) as u16;
+    if (x & 0x7fff_ffff) == 0 {
+        return sign;
+    }
+    let exp = ((x >> 23) & 0xff) as i32 - 112;
+    let mant = x & 0x7f_ffff;
+    if (1..31).contains(&exp) {
+        let h = sign as u32 | ((exp as u32) << 10) | (mant >> 13);
+        return (h + ((mant >> 12) & 1)) as u16;
+    }
+    if exp <= 0 {
+        if exp < -10 {
+            return sign;
+        }
+        let m = (mant | 0x80_0000) >> (1 - exp);
+        return sign | ((m + 0x1000) >> 13) as u16;
+    }
+    if (x & 0x7fff_ffff) > 0x7f80_0000 { 0x7e00 } else { sign | 0x7c00 }
+}
+
+fn prepack_obs_v2(o: &Obs, wf: WireFormat) -> PrepackedObsV2 {
+    let mut glob_f16 = vec![0u8; wf.glob_f * 2];
+    for (k, &v) in o.glob.iter().take(wf.glob_f).enumerate() {
+        glob_f16[k * 2..k * 2 + 2].copy_from_slice(&f16_fast(v).to_le_bytes());
+    }
+    let ne = o.n_ents().min(wf.max_e);
+    let mut eids_le = vec![0u8; ne * 2];
+    let mut ents_f16 = vec![0u8; ne * wf.ent_f * 2];
+    let mut eridx = vec![NO_ENT; ne * wf.rel_k];
+    let mut ertyp = vec![0u8; ne * wf.rel_k];
+    if ne > 0 {
+        let ent_stride = obs_ent_stride(o);
+        let rel_stride = obs_rel_stride(o);
+        for k in 0..ne {
+            eids_le[k * 2..k * 2 + 2].copy_from_slice(&(o.ent_ids[k] as u16).to_le_bytes());
+            let erow = &o.ents[k * ent_stride..(k + 1) * ent_stride];
+            let take_e = wf.ent_f.min(erow.len());
+            let dst = &mut ents_f16[k * wf.ent_f * 2..(k + 1) * wf.ent_f * 2];
+            for (col, &v) in erow[..take_e].iter().enumerate() {
+                dst[col * 2..col * 2 + 2].copy_from_slice(&f16_fast(v).to_le_bytes());
+            }
+        }
+        if o.ent_rel_idx.len() >= ne * rel_stride && o.ent_rel_type.len() >= ne * rel_stride {
+            let copy_rk = wf.rel_k.min(rel_stride);
+            for e in 0..ne {
+                for rk in 0..copy_rk {
+                    let src = e * rel_stride + rk;
+                    let ti = o.ent_rel_idx[src];
+                    let tt = o.ent_rel_type[src];
+                    if (ti as usize) < ne && tt != 0 {
+                        let dst = e * wf.rel_k + rk;
+                        eridx[dst] = ti;
+                        ertyp[dst] = tt;
+                    }
+                }
+            }
+        }
+    }
+    let na = o.n_acts();
+    let mut aids_le = vec![0u8; na * 2];
+    let mut acts_f16 = vec![0u8; na * wf.act_f * 2];
+    let mut aent = vec![NO_ENT; na];
+    if na > 0 {
+        let act_stride = obs_act_stride(o);
+        for k in 0..na {
+            aids_le[k * 2..k * 2 + 2].copy_from_slice(&(o.act_ids[k] as u16).to_le_bytes());
+            let arow = &o.acts[k * act_stride..(k + 1) * act_stride];
+            let take_a = wf.act_f.min(arow.len());
+            let dst = &mut acts_f16[k * wf.act_f * 2..(k + 1) * wf.act_f * 2];
+            for (col, &v) in arow[..take_a].iter().enumerate() {
+                dst[col * 2..col * 2 + 2].copy_from_slice(&f16_fast(v).to_le_bytes());
+            }
+        }
+        for k in 0..na.min(o.act_ent_idx.len()) {
+            let ae = o.act_ent_idx[k];
+            if (ae as usize) < ne {
+                aent[k] = ae;
+            }
+        }
+    }
+    PrepackedObsV2 { ne, na, glob_f16, eids_le, ents_f16, eridx, ertyp, aids_le, acts_f16, aent }
+}
+
 /// Full-duplex pipelined client (`tcp://host:port` or `unix:///path/to.sock`) for `rust/rl/infer_server.py`.
 pub struct RemoteNet {
     pub name: String,
     queue: Arc<(Mutex<BatchQueue>, Condvar)>,
     has_wait: bool,
-    has_obsv5: bool,
+    wire: WireFormat,
     buckets: usize,
     emb: Vec<f32>,
     dim: usize,
@@ -1277,7 +1395,36 @@ impl RemoteNet {
         stream.read_exact(&mut has_b).map_err(|e| format!("{url} handshake: {e}"))?;
         let proto_v2 = (has_b[0] & 0x80) != 0;
         let has_act_q = proto_v2 && (has_b[0] & 4) != 0;
-        let has_obsv5 = proto_v2 && (has_b[0] & 0x08) != 0;
+        let has_obsv6 = proto_v2 && (has_b[0] & 0x10) != 0;
+        let has_obsv5 = proto_v2 && ((has_b[0] & 0x08) != 0 || has_obsv6);
+        let wire = WireFormat {
+            proto_v2,
+            has_obsv5,
+            has_obsv6,
+            glob_f: if has_obsv6 {
+                GLOB_F
+            } else if has_obsv5 {
+                GLOB_F_V5
+            } else {
+                GLOB_F_V4
+            },
+            ent_f: if has_obsv6 {
+                ENT_F
+            } else if has_obsv5 {
+                ENT_F_V5
+            } else {
+                ENT_F_V4
+            },
+            act_f: if has_obsv6 {
+                ACT_F
+            } else if has_obsv5 {
+                ACT_F_V5
+            } else {
+                ACT_F_V4
+            },
+            rel_k: if has_obsv5 { REL_K } else { 1 },
+            max_e: if has_obsv5 { MAX_ENT } else { MAX_ENT_V4 },
+        };
         let (emb, belief) = if (has_b[0] & 1) != 0 {
             let emb = read_f32s(&mut stream, buckets * dim).map_err(|e| format!("{url} emb: {e}"))?;
             let bw = read_f32s(&mut stream, dim * trunk).map_err(|e| format!("{url} bw: {e}"))?;
@@ -1287,7 +1434,7 @@ impl RemoteNet {
             (Vec::new(), None)
         };
         let threat = if (has_b[0] & 2) != 0 {
-            let tf = crate::obs::BELIEF_META_F;
+            let tf = if has_obsv6 { BELIEF_META_F } else { BELIEF_META_F_V5 };
             let tw = read_f32s(&mut stream, tf * trunk).map_err(|e| format!("{url} tw: {e}"))?;
             let tb = read_f32s(&mut stream, tf).map_err(|e| format!("{url} tb: {e}"))?;
             Some(Linear::new(tw, tb, tf, trunk))
@@ -1376,7 +1523,7 @@ impl RemoteNet {
                 std::mem::take(&mut g.reqs)
             };
             for r in leftover_q {
-                fail_reply(&r.slot, r.idx, r.obs.n_acts(), r.need_h, trunk);
+                fail_reply(&r.slot, r.idx, r.n_acts, r.need_h, trunk);
             }
             let leftover_inf: Vec<InFlightBatch> =
                 inf_reader.lock().unwrap().drain().map(|(_, v)| v).collect();
@@ -1424,17 +1571,27 @@ impl RemoteNet {
                     g.reqs.drain(..take).collect::<Vec<_>>()
                 };
 
-                let wire_glob_f = if has_obsv5 { GLOB_F } else { GLOB_F_V4 };
-                let wire_ent_f = if has_obsv5 { ENT_F } else { ENT_F_V4 };
-                let wire_act_f = if has_obsv5 { ACT_F } else { ACT_F_V4 };
-                let wire_rel_k = if has_obsv5 { REL_K } else { 1 };
-                let wire_max_e = if has_obsv5 { MAX_ENT } else { MAX_ENT_V4 };
+                let wire_glob_f = wire.glob_f;
+                let wire_ent_f = wire.ent_f;
+                let wire_act_f = wire.act_f;
+                let wire_rel_k = wire.rel_k;
+                let wire_max_e = wire.max_e;
 
                 let b = batch.len();
-                let max_e = batch.iter().map(|r| r.obs.n_ents().min(wire_max_e)).max().unwrap_or(0);
-                let max_a = batch.iter().map(|r| r.obs.n_acts()).max().unwrap_or(0);
-                let w_e = (max_e.div_ceil(8) * 8).max(8).min(wire_max_e);
-                let w_a = (max_a.div_ceil(4) * 4).max(4);
+                let max_e = batch
+                    .iter()
+                    .map(|r| match &r.payload {
+                        ReqPayload::V2(p) => p.ne,
+                        ReqPayload::V1(o) => o.n_ents().min(wire_max_e),
+                    })
+                    .max()
+                    .unwrap_or(0);
+                let max_a = batch.iter().map(|r| r.n_acts).max().unwrap_or(0);
+                let (w_e, w_a) = if wire.has_obsv5 {
+                    (((max_e + 1).div_ceil(8) * 8 - 1), max_a.div_ceil(8) * 8)
+                } else {
+                    ((max_e.div_ceil(8) * 8).max(8).min(wire_max_e), (max_a.div_ceil(4) * 4).max(4))
+                };
                 let need_h = batch.iter().any(|r| r.need_h);
                 let req_id = if proto_v2 {
                     let id = next_req_id;
@@ -1499,91 +1656,105 @@ impl RemoteNet {
 
                 let mut items = Vec::with_capacity(b);
                 for (i, req) in batch.into_iter().enumerate() {
-                    let o = &req.obs;
-                    if proto_v2 {
-                        let gd = &mut payload[o_glob + i * wire_glob_f * 2..o_glob + (i + 1) * wire_glob_f * 2];
-                        for (k, &v) in o.glob.iter().take(wire_glob_f).enumerate() {
-                            gd[k * 2..(k + 1) * 2].copy_from_slice(&crate::selfplay::f16(v).to_le_bytes());
-                        }
-                    } else {
-                        let gd = &mut payload[o_glob + i * wire_glob_f * 4..o_glob + (i + 1) * wire_glob_f * 4];
-                        for (k, &v) in o.glob.iter().take(wire_glob_f).enumerate() {
-                            gd[k * 4..(k + 1) * 4].copy_from_slice(&v.to_le_bytes());
-                        }
-                    }
-                    let ne = o.n_ents().min(w_e);
-                    if ne > 0 {
-                        let ent_stride = obs_ent_stride(o);
-                        let rel_stride = obs_rel_stride(o);
-                        let id_base = o_eids + i * w_e * 2;
-                        for k in 0..ne {
-                            payload[id_base + k * 2..id_base + k * 2 + 2]
-                                .copy_from_slice(&(o.ent_ids[k] as u16).to_le_bytes());
-                            let erow = &o.ents[k * ent_stride..(k + 1) * ent_stride];
-                            let take_e = wire_ent_f.min(erow.len());
-                            if proto_v2 {
-                                let ef_base = o_ents + (i * w_e + k) * wire_ent_f * 2;
-                                for (col, &v) in erow[..take_e].iter().enumerate() {
-                                    payload[ef_base + col * 2..ef_base + col * 2 + 2]
-                                        .copy_from_slice(&crate::selfplay::f16(v).to_le_bytes());
-                                }
-                            } else {
-                                let ef_base = o_ents + (i * w_e + k) * wire_ent_f * 4;
-                                for (col, &v) in erow[..take_e].iter().enumerate() {
-                                    payload[ef_base + col * 4..ef_base + col * 4 + 4].copy_from_slice(&v.to_le_bytes());
-                                }
+                    match req.payload {
+                        ReqPayload::V2(p) => {
+                            payload[o_glob + i * wire_glob_f * 2..o_glob + (i + 1) * wire_glob_f * 2]
+                                .copy_from_slice(&p.glob_f16);
+                            let ne = p.ne.min(w_e);
+                            if ne > 0 {
+                                let id_base = o_eids + i * w_e * 2;
+                                payload[id_base..id_base + ne * 2].copy_from_slice(&p.eids_le[..ne * 2]);
+                                let ef_base = o_ents + i * w_e * wire_ent_f * 2;
+                                let ef_len = ne * wire_ent_f * 2;
+                                payload[ef_base..ef_base + ef_len].copy_from_slice(&p.ents_f16[..ef_len]);
+                                let em_base = o_em + i * w_e;
+                                payload[em_base..em_base + ne].fill(1);
+                                let er_base = i * w_e * wire_rel_k;
+                                let er_len = ne * wire_rel_k;
+                                payload[o_eridx + er_base..o_eridx + er_base + er_len]
+                                    .copy_from_slice(&p.eridx[..er_len]);
+                                payload[o_ertyp + er_base..o_ertyp + er_base + er_len]
+                                    .copy_from_slice(&p.ertyp[..er_len]);
+                            }
+                            let na = p.na.min(w_a);
+                            if na > 0 {
+                                let id_base = o_aids + i * w_a * 2;
+                                payload[id_base..id_base + na * 2].copy_from_slice(&p.aids_le[..na * 2]);
+                                let af_base = o_acts + i * w_a * wire_act_f * 2;
+                                let af_len = na * wire_act_f * 2;
+                                payload[af_base..af_base + af_len].copy_from_slice(&p.acts_f16[..af_len]);
+                                let am_base = o_am + i * w_a;
+                                payload[am_base..am_base + na].fill(1);
+                                let ae_base = o_aent + i * w_a;
+                                payload[ae_base..ae_base + na].copy_from_slice(&p.aent[..na]);
                             }
                         }
-                        let em_base = o_em + i * w_e;
-                        payload[em_base..em_base + ne].fill(1);
-                        if o.ent_rel_idx.len() >= ne * rel_stride && o.ent_rel_type.len() >= ne * rel_stride {
-                            let copy_rk = wire_rel_k.min(rel_stride);
-                            for e in 0..ne {
-                                for rk in 0..copy_rk {
-                                    let src = e * rel_stride + rk;
-                                    let ti = o.ent_rel_idx[src];
-                                    let tt = o.ent_rel_type[src];
-                                    if (ti as usize) < ne && tt != 0 {
-                                        let dst = (i * w_e + e) * wire_rel_k + rk;
-                                        payload[o_eridx + dst] = ti;
-                                        payload[o_ertyp + dst] = tt;
+                        ReqPayload::V1(o) => {
+                            let gd = &mut payload[o_glob + i * wire_glob_f * 4..o_glob + (i + 1) * wire_glob_f * 4];
+                            for (k, &v) in o.glob.iter().take(wire_glob_f).enumerate() {
+                                gd[k * 4..(k + 1) * 4].copy_from_slice(&v.to_le_bytes());
+                            }
+                            let ne = o.n_ents().min(w_e);
+                            if ne > 0 {
+                                let ent_stride = obs_ent_stride(&o);
+                                let rel_stride = obs_rel_stride(&o);
+                                let id_base = o_eids + i * w_e * 2;
+                                for k in 0..ne {
+                                    payload[id_base + k * 2..id_base + k * 2 + 2]
+                                        .copy_from_slice(&(o.ent_ids[k] as u16).to_le_bytes());
+                                    let erow = &o.ents[k * ent_stride..(k + 1) * ent_stride];
+                                    let take_e = wire_ent_f.min(erow.len());
+                                    let ef_base = o_ents + (i * w_e + k) * wire_ent_f * 4;
+                                    for (col, &v) in erow[..take_e].iter().enumerate() {
+                                        payload[ef_base + col * 4..ef_base + col * 4 + 4]
+                                            .copy_from_slice(&v.to_le_bytes());
+                                    }
+                                }
+                                let em_base = o_em + i * w_e;
+                                payload[em_base..em_base + ne].fill(1);
+                                if o.ent_rel_idx.len() >= ne * rel_stride && o.ent_rel_type.len() >= ne * rel_stride {
+                                    let copy_rk = wire_rel_k.min(rel_stride);
+                                    for e in 0..ne {
+                                        for rk in 0..copy_rk {
+                                            let src = e * rel_stride + rk;
+                                            let ti = o.ent_rel_idx[src];
+                                            let tt = o.ent_rel_type[src];
+                                            if (ti as usize) < ne && tt != 0 {
+                                                let dst = (i * w_e + e) * wire_rel_k + rk;
+                                                payload[o_eridx + dst] = ti;
+                                                payload[o_ertyp + dst] = tt;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            let na = o.n_acts().min(w_a);
+                            if na > 0 {
+                                let act_stride = obs_act_stride(&o);
+                                let id_base = o_aids + i * w_a * 2;
+                                for k in 0..na {
+                                    payload[id_base + k * 2..id_base + k * 2 + 2]
+                                        .copy_from_slice(&(o.act_ids[k] as u16).to_le_bytes());
+                                    let arow = &o.acts[k * act_stride..(k + 1) * act_stride];
+                                    let take_a = wire_act_f.min(arow.len());
+                                    let af_base = o_acts + (i * w_a + k) * wire_act_f * 4;
+                                    for (col, &v) in arow[..take_a].iter().enumerate() {
+                                        payload[af_base + col * 4..af_base + col * 4 + 4]
+                                            .copy_from_slice(&v.to_le_bytes());
+                                    }
+                                }
+                                let am_base = o_am + i * w_a;
+                                payload[am_base..am_base + na].fill(1);
+                                for k in 0..na.min(o.act_ent_idx.len()) {
+                                    let ae = o.act_ent_idx[k];
+                                    if (ae as usize) < ne {
+                                        payload[o_aent + i * w_a + k] = ae;
                                     }
                                 }
                             }
                         }
                     }
-                    let na = o.n_acts().min(w_a);
-                    if na > 0 {
-                        let act_stride = obs_act_stride(o);
-                        let id_base = o_aids + i * w_a * 2;
-                        for k in 0..na {
-                            payload[id_base + k * 2..id_base + k * 2 + 2]
-                                .copy_from_slice(&(o.act_ids[k] as u16).to_le_bytes());
-                            let arow = &o.acts[k * act_stride..(k + 1) * act_stride];
-                            let take_a = wire_act_f.min(arow.len());
-                            if proto_v2 {
-                                let af_base = o_acts + (i * w_a + k) * wire_act_f * 2;
-                                for (col, &v) in arow[..take_a].iter().enumerate() {
-                                    payload[af_base + col * 2..af_base + col * 2 + 2]
-                                        .copy_from_slice(&crate::selfplay::f16(v).to_le_bytes());
-                                }
-                            } else {
-                                let af_base = o_acts + (i * w_a + k) * wire_act_f * 4;
-                                for (col, &v) in arow[..take_a].iter().enumerate() {
-                                    payload[af_base + col * 4..af_base + col * 4 + 4].copy_from_slice(&v.to_le_bytes());
-                                }
-                            }
-                        }
-                        let am_base = o_am + i * w_a;
-                        payload[am_base..am_base + na].fill(1);
-                        for k in 0..na.min(o.act_ent_idx.len()) {
-                            let ae = o.act_ent_idx[k];
-                            if (ae as usize) < ne {
-                                payload[o_aent + i * w_a + k] = ae;
-                            }
-                        }
-                    }
-                    items.push(InFlightItem { n_acts: o.n_acts(), need_h: req.need_h, slot: req.slot, idx: req.idx });
+                    items.push(InFlightItem { n_acts: req.n_acts, need_h: req.need_h, slot: req.slot, idx: req.idx });
                 }
 
                 inf_writer.lock().unwrap().insert(req_id, InFlightBatch { w_a, items });
@@ -1602,7 +1773,7 @@ impl RemoteNet {
             name: url.to_string(),
             queue,
             has_wait: wait_us > 0,
-            has_obsv5,
+            wire,
             buckets: buckets.max(obs::BUCKETS as usize),
             emb,
             dim,
@@ -1612,14 +1783,30 @@ impl RemoteNet {
         })
     }
 
-    /// Whether the connected remote server negotiated Protocol v2 `Obs-v5` wire tensors (`flags & 0x08`).
+    /// Whether the connected remote server negotiated Protocol v2 `Obs-v5` or `Obs-v6` wire tensors (`flags & 0x18`).
     #[inline]
     pub fn is_obsv5(&self) -> bool {
-        self.has_obsv5
+        self.wire.has_obsv5
+    }
+
+    /// Whether the connected remote server negotiated Protocol v2 `Obs-v6` wire tensors (`flags & 0x10`).
+    #[inline]
+    pub fn is_obsv6(&self) -> bool {
+        self.wire.has_obsv6
+    }
+
+    #[inline]
+    fn make_req_payload(&self, o: &Obs) -> ReqPayload {
+        if self.wire.proto_v2 {
+            ReqPayload::V2(prepack_obs_v2(o, self.wire))
+        } else {
+            ReqPayload::V1(o.clone())
+        }
     }
 
     fn submit_one(&self, o: &Obs, need_h: bool) -> Output {
-        let obs_cloned = o.clone();
+        let n_acts = o.n_acts();
+        let req_payload = self.make_req_payload(o);
         let slot: BatchSlot =
             Arc::new((Mutex::new(BatchReplyState { rem: 1, outs: vec![Output::default()] }), Condvar::new()));
         {
@@ -1627,14 +1814,14 @@ impl RemoteNet {
             let mut g = lock.lock().unwrap();
             if g.closed {
                 return Output {
-                    logits: vec![0.0; o.n_acts()],
+                    logits: vec![0.0; n_acts],
                     value: 0.0,
                     h: if need_h { vec![0.0; self.trunk] } else { Vec::new() },
                     act_q: Vec::new(),
                 };
             }
             let notify = g.reqs.is_empty() || self.has_wait;
-            g.reqs.push(PendingReq { obs: obs_cloned, need_h, slot: Arc::clone(&slot), idx: 0 });
+            g.reqs.push(PendingReq { n_acts, payload: req_payload, need_h, slot: Arc::clone(&slot), idx: 0 });
             if notify {
                 cv.notify_one();
             }
@@ -1656,8 +1843,8 @@ impl RemoteNet {
         self.submit_one(o, false)
     }
 
-    /// Clones observations outside the queue mutex and appends the wave in O(1) under one shared `BatchSlot`
-    /// so concurrent Rayon threads never serialize on heap allocations or individual per-item Condvar wakeups.
+    /// Pre-packs `f16` wire slices on the caller Rayon worker thread outside the queue mutex and appends the wave
+    /// in O(1) under one shared `BatchSlot` so the single writer thread only performs contiguous `memcpy` + socket write.
     pub fn forward_batch(&self, obs: &[Obs]) -> Vec<Output> {
         if obs.is_empty() {
             return Vec::new();
@@ -1671,7 +1858,13 @@ impl RemoteNet {
         let mut local_reqs: Vec<PendingReq> = obs
             .iter()
             .enumerate()
-            .map(|(i, o)| PendingReq { obs: o.clone(), need_h: false, slot: Arc::clone(&slot), idx: i })
+            .map(|(i, o)| PendingReq {
+                n_acts: o.n_acts(),
+                payload: self.make_req_payload(o),
+                need_h: false,
+                slot: Arc::clone(&slot),
+                idx: i,
+            })
             .collect();
         {
             let (lock, cv) = &*self.queue;
@@ -1715,8 +1908,8 @@ impl RemoteNet {
             .collect()
     }
 
-    pub fn threat(&self, h: &[f32]) -> [f32; crate::obs::BELIEF_META_F] {
-        let mut out = [0.0f32; crate::obs::BELIEF_META_F];
+    pub fn threat(&self, h: &[f32]) -> [f32; BELIEF_META_F] {
+        let mut out = [f32::NAN; BELIEF_META_F];
         if let Some(th) = &self.threat {
             let mut q = Vec::new();
             th.apply_act(h, &mut q, false, false);
@@ -1818,9 +2011,9 @@ impl Net {
         }
     }
 
-    pub fn threat(&self, h: &[f32]) -> [f32; crate::obs::BELIEF_META_F] {
+    pub fn threat(&self, h: &[f32]) -> [f32; BELIEF_META_F] {
         match self {
-            Net::Mlp(_) => [0.0; crate::obs::BELIEF_META_F],
+            Net::Mlp(_) => [f32::NAN; BELIEF_META_F],
             Net::Tx(n) => n.threat(h),
             Net::Remote(n) => n.threat(h),
         }
@@ -2271,17 +2464,19 @@ mod tests {
 
     #[test]
     fn remote_net_v2_obsv5_flag_0x08_and_legacy_v4_wire_projection() {
-        // Construct a 90-entity (> MAX_ENT_V4=80) Obs-v5 observation with K=3 relational edges and v5 tail features
+        // Construct a 90-entity (> MAX_ENT_V4=80) Obs-v6 observation with K=3 relational edges and v5+v6 tail features
         let n_ents = 90usize;
         let n_acts = 3usize;
         let mut glob = vec![0.0f32; GLOB_F];
         glob[0] = 0.5;
         glob[100] = 0.75; // Obs-v5 tail [97..113]
         glob[112] = 0.5;
+        glob[120] = 1.25; // Obs-v6 tail [113..129]
         let mut ents = vec![0.0f32; n_ents * ENT_F];
         for e in 0..n_ents {
             ents[e * ENT_F + 2] = 1.0;
             ents[e * ENT_F + 61] = 0.25 + (e as f32) * 0.01; // Obs-v5 tail [49..65]
+            ents[e * ENT_F + 72] = 0.5; // Obs-v6 tail [65..81]
         }
         let ent_ids: Vec<u32> = (0..n_ents).map(|e| 100 + e as u32).collect();
         let mut ent_rel_idx = vec![NO_ENT; n_ents * REL_K];
@@ -2293,7 +2488,7 @@ mod tests {
         ent_rel_type[1] = 1;
         ent_rel_idx[2] = 85;
         ent_rel_type[2] = 2;
-        // Entity 5 points to entity 88 in primary slot 0 (out of bounds for legacy w_e=80, valid for v5 w_e=96)
+        // Entity 5 points to entity 88 in primary slot 0 (out of bounds for legacy w_e=80, valid for v5/v6 w_e=95)
         ent_rel_idx[5 * REL_K] = 88;
         ent_rel_type[5 * REL_K] = 3;
 
@@ -2301,12 +2496,108 @@ mod tests {
         acts[68] = 1.0; // WUBRGC red one-hot in Obs-v5 tail [65..77]
         acts[ACT_F + 75] = -1.0; // yes_no_sign in Obs-v5 tail
         acts[2 * ACT_F + 76] = 0.5;
+        acts[2 * ACT_F + 85] = -1.0; // Omen face sign in Obs-v6 tail [77..93]
         let act_ids = vec![0, 500, 1200];
         let act_ent_idx = vec![NO_ENT, 2, 85]; // action 2 binds to entity 85 (>= 80)
 
-        let obs_v5 = Obs { glob, ents, ent_ids, ent_rel_idx, ent_rel_type, acts, act_ids, act_ent_idx };
+        let obs_v6 = Obs { glob, ents, ent_ids, ent_rel_idx, ent_rel_type, acts, act_ids, act_ent_idx };
 
-        // 1. Server advertising `flags = 0x80 | 0x08` (`has_obsv5 = true`): receives full 113 / 65 / 77 / w_e=96 / K=3
+        // 0. Server advertising `flags = 0x80 | 0x10` (`has_obsv6 = true`): receives full 129 / 81 / 93 / w_e=95 / w_a=8 + w_a=0 state-only
+        let l_v6 = TcpListener::bind("127.0.0.1:0").expect("bind v6");
+        let addr_v6 = l_v6.local_addr().unwrap();
+        let j_v6 = std::thread::spawn(move || {
+            let (mut s, _) = l_v6.accept().expect("accept v6");
+            let mut hs = Vec::new();
+            hs.extend_from_slice(&16u32.to_le_bytes());
+            hs.extend_from_slice(&(crate::obs::BUCKETS_32K as u32).to_le_bytes());
+            hs.extend_from_slice(&4u32.to_le_bytes());
+            hs.push(0x92u8); // proto_v2 (0x80) | has_obsv6 (0x10) | has_threat (0x02) -> 12-row threat head
+            let tw = [0.0f32; 12 * 4];
+            let mut tb = [0.25f32; 12];
+            tb[11] = 1.5;
+            for v in tw.iter().chain(&tb) {
+                hs.extend_from_slice(&v.to_le_bytes());
+            }
+            s.write_all(&hs).unwrap();
+
+            // Request 1: 90 entities -> w_e = 95 (`1 + 95 = 96` 16-aligned!), 3 actions -> w_a = 8
+            let mut hdr = [0u8; 16];
+            s.read_exact(&mut hdr).unwrap();
+            let req_id = u32::from_le_bytes(hdr[0..4].try_into().unwrap());
+            let b = u32::from_le_bytes(hdr[4..8].try_into().unwrap()) as usize;
+            let w_e = u16::from_le_bytes(hdr[8..10].try_into().unwrap()) as usize;
+            let w_a = u16::from_le_bytes(hdr[10..12].try_into().unwrap()) as usize;
+            assert_eq!(b, 1);
+            assert_eq!(w_e, 95, "90 entities must align to w_e=95 so T=1+w_e=96 is 16-aligned");
+            assert_eq!(w_a, 8, "3 actions must align to w_a=8");
+            let glob_b = b * GLOB_F * 2;
+            let eids_b = b * w_e * 2;
+            let ents_b = b * w_e * ENT_F * 2;
+            let em_b = b * w_e;
+            let eridx_b = b * w_e * REL_K;
+            let ertyp_b = b * w_e * REL_K;
+            let aids_b = b * w_a * 2;
+            let acts_b = b * w_a * ACT_F * 2;
+            let am_b = b * w_a;
+            let aent_b = b * w_a;
+            let mut raw = vec![0u8; glob_b + eids_b + ents_b + em_b + eridx_b + ertyp_b + aids_b + acts_b + am_b + aent_b];
+            s.read_exact(&mut raw).unwrap();
+            let g120 = f16_to_f32(u16::from_le_bytes(raw[120 * 2..120 * 2 + 2].try_into().unwrap()));
+            assert!((g120 - 1.25).abs() < 1e-3);
+            let o_ents = glob_b + eids_b;
+            let e10_c72_off = o_ents + (10 * ENT_F + 72) * 2;
+            let e10_c72 = f16_to_f32(u16::from_le_bytes(raw[e10_c72_off..e10_c72_off + 2].try_into().unwrap()));
+            assert!((e10_c72 - 0.5).abs() < 1e-3);
+            let o_acts = o_ents + ents_b + em_b + eridx_b + ertyp_b + aids_b;
+            let a2_c85_off = o_acts + (2 * ACT_F + 85) * 2;
+            let a2_c85 = f16_to_f32(u16::from_le_bytes(raw[a2_c85_off..a2_c85_off + 2].try_into().unwrap()));
+            assert!((a2_c85 - (-1.0)).abs() < 1e-3);
+
+            let mut resp = Vec::new();
+            resp.extend_from_slice(&req_id.to_le_bytes());
+            resp.extend_from_slice(&1u32.to_le_bytes());
+            resp.extend_from_slice(&0u32.to_le_bytes());
+            resp.extend_from_slice(&2.0f32.to_le_bytes());
+            for ak in 0..w_a {
+                resp.extend_from_slice(&(ak as f32).to_le_bytes());
+            }
+            s.write_all(&resp).unwrap();
+
+            // Request 2: state-only observation (`n_acts == 0`) must send `w_a == 0` so server skips `_decode_actions`!
+            s.read_exact(&mut hdr).unwrap();
+            let req_id2 = u32::from_le_bytes(hdr[0..4].try_into().unwrap());
+            let w_e2 = u16::from_le_bytes(hdr[8..10].try_into().unwrap()) as usize;
+            let w_a2 = u16::from_le_bytes(hdr[10..12].try_into().unwrap()) as usize;
+            assert_eq!(w_a2, 0, "0-action leaf/mulligan query must send w_a=0 on wire");
+            let len2 = GLOB_F * 2 + w_e2 * 2 + w_e2 * ENT_F * 2 + w_e2 + w_e2 * REL_K * 2;
+            let mut raw2 = vec![0u8; len2];
+            s.read_exact(&mut raw2).unwrap();
+            let mut resp2 = Vec::new();
+            resp2.extend_from_slice(&req_id2.to_le_bytes());
+            resp2.extend_from_slice(&1u32.to_le_bytes());
+            resp2.extend_from_slice(&0u32.to_le_bytes());
+            resp2.extend_from_slice(&0.75f32.to_le_bytes());
+            s.write_all(&resp2).unwrap();
+        });
+
+        let r_v6 = RemoteNet::connect(&format!("tcp://{addr_v6}")).expect("connect v6");
+        assert!(r_v6.is_obsv6() && r_v6.is_obsv5());
+        let th_v6 = r_v6.threat(&[0.0; 4]);
+        assert!((th_v6[11] - 1.5).abs() < 1e-5);
+        let out_v6 = r_v6.forward_no_h(&obs_v6);
+        assert!((out_v6.value - 2.0).abs() < 1e-5);
+        assert_eq!(out_v6.logits, vec![0.0, 1.0, 2.0]);
+        let mut obs_no_act = obs_v6.clone();
+        obs_no_act.acts.clear();
+        obs_no_act.act_ids.clear();
+        obs_no_act.act_ent_idx.clear();
+        let out_leaf = r_v6.forward_no_h(&obs_no_act);
+        assert!((out_leaf.value - 0.75).abs() < 1e-5);
+        assert!(out_leaf.logits.is_empty());
+        drop(r_v6);
+        j_v6.join().unwrap();
+
+        // 1. Server advertising `flags = 0x80 | 0x08` (`has_obsv5 = true, has_obsv6 = false`): projects Obs-v6 onto 113 / 65 / 77 / w_e=95 / K=3
         let l_v5 = TcpListener::bind("127.0.0.1:0").expect("bind v5");
         let addr_v5 = l_v5.local_addr().unwrap();
         let j_v5 = std::thread::spawn(move || {
@@ -2325,17 +2616,17 @@ mod tests {
             let w_e = u16::from_le_bytes(hdr[8..10].try_into().unwrap()) as usize;
             let w_a = u16::from_le_bytes(hdr[10..12].try_into().unwrap()) as usize;
             assert_eq!(b, 1);
-            assert_eq!(w_e, 96, "90 entities must pad to w_e=96 on Obs-v5 server");
-            assert_eq!(w_a, 4);
+            assert_eq!(w_e, 95, "90 entities must pad to w_e=95 on Obs-v5 server");
+            assert_eq!(w_a, 8);
 
-            let glob_b = b * GLOB_F * 2;
+            let glob_b = b * GLOB_F_V5 * 2;
             let eids_b = b * w_e * 2;
-            let ents_b = b * w_e * ENT_F * 2;
+            let ents_b = b * w_e * ENT_F_V5 * 2;
             let em_b = b * w_e;
             let eridx_b = b * w_e * REL_K;
             let ertyp_b = b * w_e * REL_K;
             let aids_b = b * w_a * 2;
-            let acts_b = b * w_a * ACT_F * 2;
+            let acts_b = b * w_a * ACT_F_V5 * 2;
             let am_b = b * w_a;
             let aent_b = b * w_a;
             let mut raw = vec![0u8; glob_b + eids_b + ents_b + em_b + eridx_b + ertyp_b + aids_b + acts_b + am_b + aent_b];
@@ -2346,7 +2637,7 @@ mod tests {
             assert!((g100 - 0.75).abs() < 1e-3);
             // Check entity 85 feature [61] arrived intact
             let o_ents = glob_b + eids_b;
-            let e85_c61_off = o_ents + (85 * ENT_F + 61) * 2;
+            let e85_c61_off = o_ents + (85 * ENT_F_V5 + 61) * 2;
             let e85_c61 = f16_to_f32(u16::from_le_bytes(raw[e85_c61_off..e85_c61_off + 2].try_into().unwrap()));
             assert!((e85_c61 - 1.10).abs() < 2e-3, "got {e85_c61}");
             // Check K=3 relational edges for entity 0: (1, 1), (2, 1), (85, 2), and entity 5 slot 0: (88, 3)
@@ -2376,14 +2667,14 @@ mod tests {
         });
 
         let r_v5 = RemoteNet::connect(&format!("tcp://{addr_v5}")).expect("connect v5");
-        assert!(r_v5.is_obsv5());
-        let out_v5 = r_v5.forward_no_h(&obs_v5);
+        assert!(r_v5.is_obsv5() && !r_v5.is_obsv6());
+        let out_v5 = r_v5.forward_no_h(&obs_v6);
         assert!((out_v5.value - 1.25).abs() < 1e-5);
         assert_eq!(out_v5.logits, vec![0.0, 1.0, 2.0]);
         drop(r_v5);
         j_v5.join().unwrap();
 
-        // 2. Legacy server advertising `flags = 0x80` (`has_obsv5 = false`): projects same Obs-v5 onto 97/49/65/w_e=80/K=1
+        // 2. Legacy server advertising `flags = 0x80` (`has_obsv5 = false`): projects same Obs-v6 onto 97/49/65/w_e=80/K=1
         let l_v4 = TcpListener::bind("127.0.0.1:0").expect("bind v4");
         let addr_v4 = l_v4.local_addr().unwrap();
         let j_v4 = std::thread::spawn(move || {
@@ -2441,8 +2732,8 @@ mod tests {
         });
 
         let r_v4 = RemoteNet::connect(&format!("tcp://{addr_v4}")).expect("connect v4");
-        assert!(!r_v4.is_obsv5());
-        let out_v4 = r_v4.forward_no_h(&obs_v5);
+        assert!(!r_v4.is_obsv5() && !r_v4.is_obsv6());
+        let out_v4 = r_v4.forward_no_h(&obs_v6);
         assert!((out_v4.value - (-0.5)).abs() < 1e-5);
         assert_eq!(out_v4.logits, vec![0.0, 0.5, 1.0]);
         drop(r_v4);

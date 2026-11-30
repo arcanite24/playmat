@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-ub-aggro-02
+# archetype: brawl_aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abnormal Endurance
+1 Aphemia, the Cacophony
+1 Balemurk Leech
+1 Beamsaw Prospector
+1 Bile Urchin
+1 Cephalid Sage
+1 Chief of the Foundry
+1 Craven Knight
+1 Cryptbreaker
+1 Deepcavern Imp
+1 Eidolon of Philosophy
+1 Federation Probe
+1 Flunk
+1 Gearsmith Prodigy
+1 Graf Rats
+1 Grim Draugr
+1 Harrier Strix
+1 Joo Dee, One of Many
+1 Kid Loki
+1 Killing Glare
+1 Preening Champion
+1 Raven Eagle
+1 Riverwheel Aerialists
+1 Sanguine Spy
+1 Scholar of Stars
+1 Thirst for Discovery
+1 Tormented Hero
+1 Tragic Lesson
+1 Ulamog's Nullifier
+1 Unburied Earthcarver
+1 Unrooted Ancestor
+1 Unstable Obelisk
+1 Vohar, Vodalian Desecrator
+1 Waterwind Scout
+1 Witch of the Moors
+1 Xande, Dark Mage
+1 Darkslick Shores
+1 Drowned Catacomb
+4 Island
+1 Murky Sewer
+1 Restless Reef
+1 Romulus
+1 Shipwreck Marsh
+1 Sunken Hollow
+11 Swamp
+1 Underground River
+1 Waterfront District

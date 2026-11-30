@@ -1,0 +1,22 @@
+# name: Train1200 guild-ur-gowide-05
+# archetype: gowide
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Battlewing Mystic
+4 Fearless Swashbuckler
+4 Fin Fang Foom
+3 Glimmerbell
+3 Overwhelmed Apprentice
+4 Ral Zarek
+1 Ral, Izzet Viceroy
+4 Reckless Ransacking
+1 Resilient Roadrunner
+1 Shatterskull Charger
+2 Slick Sequence
+4 Storm Fleet Swashbuckler
+4 Zenith Chronicler
+3 Island
+9 Mountain
+4 Shivan Reef
+2 Stormcarved Coast
+4 Sulfur Falls

@@ -1,0 +1,25 @@
+# name: Train1200 tri-brg-aggro-02
+# archetype: aggro
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ambush Viper
+4 Bear Cub
+1 Bloodthirsty Adversary
+2 Char
+3 Collective Defiance
+3 Despoiler of Souls
+4 Ghor-Clan Rampager
+2 Inordinate Rage
+3 Mask of Immolation
+2 Rune-Brand Juggler
+3 Soul of Windgrace
+2 Spicy Oatmeal Pizza
+3 Vadmir, New Blood
+4 Yavimaya Iconoclast
+2 Bleeding Woods
+4 Darigaaz's Caldera
+1 Forest
+4 Karplusan Forest
+2 Mountain
+4 Stomping Ground
+5 Swamp

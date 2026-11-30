@@ -1,0 +1,23 @@
+# name: Train1200 p8-angels-wb-05
+# archetype: tribal_big (Angel)
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Altar's Reap
+2 Angelic Edict
+1 Basal Sliver
+4 Cleaving Reaper
+1 Expel the Interlopers
+4 Glorious Protector
+4 Gnashing of Teeth
+3 Hailstorm Valkyrie
+4 Phyrexian Missionary
+1 Seraph of the Sword
+1 Sinister Monolith
+2 Smitten Swordmaster
+4 Starfield Shepherd
+2 Vizkopa Vampire
+4 Caves of Koilos
+4 Great Arashin City
+2 Isolated Chapel
+7 Plains
+8 Swamp

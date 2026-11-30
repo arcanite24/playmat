@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-br-aggro-03
+# archetype: limited_aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Battle-Scarred Goblin
+2 Blessing of Belzenlok
+1 Body Dropper
+2 Breath of Fire
+2 Carnage, Crimson Chaos
+2 Defense Force Aggressor
+1 Dragonlord Kolaghan
+2 Dust Stalker
+1 Expressive Firedancer
+1 Fervent Champion
+1 Galvanize
+1 Ghoulcaller's Accomplice
+2 Glint-Horn Buccaneer
+2 Gravblade Heavy
+1 Havoc Devils
+2 Hired Blade
+1 Huatli's Spurring
+1 Illustrious Historian
+1 Ominous Parcel
+1 Razorkin Hordecaller
+1 Seismic Wave
+2 Slagdrill Scrapper
+2 Spiteful Hexmage
+2 Thunderdrum Soloist
+1 Transporter Malfunction
+1 Trial of Agony
+1 Truck Toss
+2 Blackcleave Cliffs
+2 Cinder Marsh
+1 Dragonskull Summit
+14 Mountain
+3 Swamp

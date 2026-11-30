@@ -1,0 +1,23 @@
+# name: Train1200 guild-ur-tempo-10
+# archetype: tempo
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Captain Michael Burnham
+3 Chase Stein, Runaway
+3 Culmination of Studies
+4 Cunning Strike
+2 Daring Saboteur
+4 Exclude
+2 Expressive Firedancer
+2 Failed Inspection
+2 Magebane Lizard
+4 Malcolm, the Eyes
+2 Ral Zarek
+2 Ral's Outburst
+3 Shatterskull Charger
+2 Timely Interference
+5 Island
+7 Mountain
+4 Peculiar Lighthouse
+2 Shivan Reef
+4 Stormcarved Coast

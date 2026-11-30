@@ -1,20 +1,23 @@
-"""Phase 7 Deep-Search GPU PFSP Self-Play Runner on Colab A100/L4 (`Obs-v5` + `32k` `TxV2` + `constructed-train-800`).
+"""Deep-Search GPU PFSP Self-Play Runner on GCP/Colab A100/L4 (`Obs-v6`/`Obs-v5`, `32k` `TxV3`/`TxV2`, `constructed-train-1200`).
 
 Features:
-- Downloads Linux `selfplay` binary, `Mage.Server/career-src` (including `train-800`), `archbench/<suite>`,
-  `code/rl/*`, `cardtext/*` (`cardtext_v2_32k.npy`, `cardtext_v2_4k.npy`, `card_registry_32k.txt`), and all
-  referenced PFSP checkpoints from Hugging Face.
-- Launches ONE single-process multi-model `unix://` `infer_server.py` (`--amp 1 --max-batch 512 --wait-ms 0.5`),
-  seamlessly serving `Obs-v5` `TxV2` (`32k`), `Obs-v4` `TxV2`, and Phase 6 `Tx` (`4k`) models simultaneously.
-- Runs `selfplay` with Wave 1/2/3 search enhancements (`+prog_worlds=1`, `+threat_w=500`, `+playout=2`,
-  `+forced_k=200`, `+solver=1`, `+fpu_vnode=1`, `+belief_ms=1`, `+temp=1000+temp_turn=12`, optional `+act_q_fpu=1`).
+- Raises `RLIMIT_NOFILE` to `8192` automatically so `--jobs 48..64` (20 shard files/worker + sockets) never hits `EMFILE`.
+- Downloads Linux `selfplay` binary, `Mage.Server/career-src` (including `train-1200` / `train-800`), `archbench/<suite>`,
+  `code/rl/*`, `cardtext/*` (`cardtext_v3_32k.npy`, `cardtext_v2_32k.npy`, `card_registry_32k.txt`), and all referenced
+  PFSP checkpoints from Hugging Face.
+- Launches ONE single-process multi-model `unix://` `infer_server.py` (`--amp 1 --compile` ON by default), seamlessly
+  serving `Obs-v6` `TxV3`, `Obs-v5` `TxV2` (`32k`), `Obs-v4` `TxV2`, and Phase 6 `Tx` (`4k`) models simultaneously.
+- Supports `+dyn_iters=1`, `+act_q_fpu=1`, `--suite constructed-train-1200`, and `--hardening-v3` (Big-Mana, Ramp,
+  Landfall, Reanimator, Vehicles, Dragons/Angels, and Control heavy).
 - Compacts shards with `data.compact_dir` and uploads `data/<round>/merged.*` to `nerijs/playmat-ai-selfplay`.
 """
 
 import argparse
+import glob
 import json
 import os
 import re
+import resource
 import socket
 import subprocess
 import sys
@@ -22,7 +25,25 @@ import threading
 import time
 
 
-def wait_unix(sock_path: str, timeout: float = 180.0) -> bool:
+def raise_nofile_limit(target: int = 8192):
+    """Raises soft RLIMIT_NOFILE up to `target` so high `--jobs` shard writers never fail with EMFILE."""
+    try:
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        if soft >= target:
+            return soft
+        new_hard = hard if (hard == resource.RLIM_INFINITY or hard >= target) else target
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (target, new_hard))
+        except (ValueError, OSError):
+            capped = target if hard == resource.RLIM_INFINITY else min(target, hard)
+            if capped > soft:
+                resource.setrlimit(resource.RLIMIT_NOFILE, (capped, hard))
+        return resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+    except Exception:
+        return -1
+
+
+def wait_unix(sock_path: str, timeout: float = 240.0) -> bool:
     t0 = time.time()
     while time.time() - t0 < timeout:
         if os.path.exists(sock_path):
@@ -58,6 +79,7 @@ def build_ismcts_cfg(
     act_q_fpu: int,
     temp: int,
     temp_turn: int,
+    dyn_iters: int = 0,
 ) -> str:
     flags = [
         f"net=unix://{sock_path}",
@@ -87,21 +109,87 @@ def build_ismcts_cfg(
         flags.append(f"forced_k={forced_k}")
     if act_q_fpu > 0:
         flags.append(f"act_q_fpu={act_q_fpu}")
+    if dyn_iters > 0:
+        flags.append(f"dyn_iters={dyn_iters}")
     flags.append(f"temp={temp}")
     flags.append(f"temp_turn={temp_turn}")
     return "cfg:policy=ismcts+" + "+".join(flags)
 
 
+def build_hardening_v3_suite(work: str) -> str:
+    """Synthesizes `archbench/hardening-v3/suite.json` (~75% Big-Mana/Ramp/Landfall/Reanimator/Vehicles/Dragons/Control)."""
+    c2_path = os.path.join(work, "archbench", "constructed-2", "suite.json")
+    with open(c2_path) as f:
+        c2 = json.load(f)
+    c2_big_ctrl_kws = (
+        "stompy",
+        "landfall",
+        "vigorbloom",
+        "angels",
+        "dragons",
+        "greasefang",
+        "control",
+        "spirits",
+        "dimir-midrange",
+        "golgari-midrange",
+        "gruul-midrange",
+    )
+    c2_check_kws = ("humans", "company", "mono-red", "prowess")
+    hdecks = [d for d in c2["decks"] if any(k in d["file"] for k in c2_big_ctrl_kws + c2_check_kws)]
+
+    # Pull Phase 8 strategic expansion decks (`p8-*`) from `constructed-train-1200` when available
+    t1200_suite_path = os.path.join(work, "archbench", "constructed-train-1200", "suite.json")
+    if os.path.exists(t1200_suite_path):
+        with open(t1200_suite_path) as f:
+            t1200 = json.load(f)
+        p8_prefixes = (
+            "Mage.Server/career-src/train-1200/p8-ramp-",
+            "Mage.Server/career-src/train-1200/p8-landfall-",
+            "Mage.Server/career-src/train-1200/p8-reanim-",
+            "Mage.Server/career-src/train-1200/p8-vehicles-",
+            "Mage.Server/career-src/train-1200/p8-dragons-",
+            "Mage.Server/career-src/train-1200/p8-angels-",
+            "Mage.Server/career-src/train-1200/p8-control-",
+        )
+        for d in t1200.get("decks", []):
+            fp = d["file"]
+            if fp.startswith(p8_prefixes) and fp.endswith(("-01.txt", "-02.txt")):
+                if os.path.exists(os.path.join(work, fp)):
+                    hdecks.append(d)
+
+    hdir = os.path.join(work, "archbench", "hardening-v3")
+    os.makedirs(hdir, exist_ok=True)
+    suite_obj = dict(
+        c2,
+        suite="hardening@3",
+        decks=hdecks,
+        deals=len(hdecks) * max(1, len(hdecks) - 1),
+        mulligans=True,
+    )
+    with open(os.path.join(hdir, "suite.json"), "w") as f:
+        json.dump(suite_obj, f, indent=2)
+    print(f"HARDENING-V3 SUITE READY: {len(hdecks)} BigMana/Ramp/Landfall/Reanim/Vehicles/Control decks", flush=True)
+    return hdir
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--round", required=True, help="dataset round folder name (e.g. p7-r27-t800)")
+    ap.add_argument("--round", required=True, help="dataset round folder name (e.g. p8-r29-t1200)")
     ap.add_argument(
         "--suite",
-        default="constructed-train-800",
-        choices=["constructed-train-800", "constructed-train-450", "constructed-train-200", "constructed-2", "hardening-v2"],
+        default="constructed-train-1200",
+        choices=[
+            "constructed-train-1200",
+            "constructed-train-800",
+            "constructed-train-450",
+            "constructed-train-200",
+            "constructed-2",
+            "hardening-v2",
+            "hardening-v3",
+        ],
     )
-    ap.add_argument("--learner-ckpt", default="p7-w2-txv2-51m-32k")
-    ap.add_argument("--sib-ckpt", default="p7-w2-txv2-28m-32k", help="sibling checkpoint in PFSP lineup ('' disables)")
+    ap.add_argument("--learner-ckpt", default="phase7-final-51m-v5-soup")
+    ap.add_argument("--sib-ckpt", default="phase7-final-28m-v5-soup", help="sibling checkpoint in PFSP lineup ('' disables)")
     ap.add_argument("--ood-ckpt", default="p6pre-5m-carddrop", help="anchor/prior checkpoint in PFSP lineup ('' disables)")
     ap.add_argument(
         "--opponents",
@@ -114,7 +202,7 @@ def main():
     ap.add_argument("--samples", type=int, default=8)
     ap.add_argument("--cpuct", type=int, default=1000)
     ap.add_argument("--vloss", type=int, default=16)
-    ap.add_argument("--jobs", type=int, default=24)
+    ap.add_argument("--jobs", type=int, default=48)
     ap.add_argument("--keep", type=int, default=400)
     ap.add_argument("--fast-iters", type=int, default=64)
     ap.add_argument("--threat-w", type=int, default=500)
@@ -123,23 +211,35 @@ def main():
     ap.add_argument("--forced-k", type=int, default=200)
     ap.add_argument("--act-q-fpu", type=int, default=0, help="enable +act_q_fpu=1 on learner (0 or 1)")
     ap.add_argument("--opp-act-q-fpu", type=int, default=0, help="enable +act_q_fpu=1 on neural opponents (0 or 1)")
+    ap.add_argument("--dyn-iters", type=int, default=0, help="enable sharpness-guided +dyn_iters=1 on learner (0 or 1)")
+    ap.add_argument("--opp-dyn-iters", type=int, default=0, help="enable +dyn_iters=1 on neural opponents (0 or 1)")
     ap.add_argument("--temp", type=int, default=1000)
     ap.add_argument("--opp-temp", type=int, default=750)
     ap.add_argument("--temp-turn", "--temp-turns", dest="temp_turn", type=int, default=12)
     ap.add_argument("--max-batch", type=int, default=512)
     ap.add_argument("--wait-ms", type=float, default=0.5)
-    ap.add_argument("--compile-server", action="store_true", help="enable static-bucketed torch.compile in infer_server.py")
-    ap.add_argument("--seed", type=int, default=27000)
-    ap.add_argument("--tag", type=int, default=27)
+    ap.add_argument(
+        "--compile-server",
+        nargs="?",
+        const=1,
+        type=int,
+        default=1,
+        help="enable static-bucketed torch.compile in infer_server.py (default: 1 ON)",
+    )
+    ap.add_argument("--no-compile-server", dest="compile_server", action="store_const", const=0)
+    ap.add_argument("--seed", type=int, default=29000)
+    ap.add_argument("--tag", type=int, default=29)
     ap.add_argument("--timeout-secs", type=int, default=360)
     ap.add_argument("--watchdog-secs", type=int, default=10800)
     ap.add_argument("--hardening-v2", action="store_true")
+    ap.add_argument("--hardening-v3", action="store_true")
     ap.add_argument("--models-repo", default="nerijs/playmat-ai-checkpoints")
     ap.add_argument("--dataset-repo", default="nerijs/playmat-ai-selfplay")
-    ap.add_argument("--work-dir", default="/content/playmat_p7sp")
+    ap.add_argument("--work-dir", default="/content/playmat_p8sp")
     ap.add_argument("--no-upload", action="store_true")
     args = ap.parse_args()
 
+    nofile = raise_nofile_limit(8192)
     t0 = time.time()
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "huggingface_hub", "hf_xet"], check=True)
     import torch
@@ -147,16 +247,18 @@ def main():
 
     tok = os.environ.get("HF_TOKEN")
     if not tok and not args.no_upload:
-        sys.exit("PHASE7_SP error: HF_TOKEN env var not set")
+        sys.exit("SELFPLAY error: HF_TOKEN env var not set")
 
-    use_hardening = bool(args.hardening_v2 or args.suite == "hardening-v2")
-    dl_suite = "constructed-2" if args.suite == "hardening-v2" else args.suite
+    use_hardening_v3 = bool(args.hardening_v3 or args.suite == "hardening-v3")
+    use_hardening_v2 = bool((args.hardening_v2 or args.suite == "hardening-v2") and not use_hardening_v3)
+    use_hardening = use_hardening_v2 or use_hardening_v3
+    dl_suite = "constructed-2" if args.suite in ("hardening-v2", "hardening-v3") else args.suite
 
     dev_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
     print(
-        f"PHASE7_SP round={args.round} suite={args.suite} learner={args.learner_ckpt} "
-        f"iters={args.iters} act_q_fpu={args.act_q_fpu} prog_worlds={args.prog_worlds} "
-        f"threat_w={args.threat_w} playout={args.playout} temp_turn={args.temp_turn} "
+        f"SELFPLAY round={args.round} suite={args.suite} learner={args.learner_ckpt} "
+        f"iters={args.iters} dyn_iters={args.dyn_iters} act_q_fpu={args.act_q_fpu} "
+        f"compile_server={bool(args.compile_server)} jobs={args.jobs} rlimit_nofile={nofile} "
         f"device={dev_name} cpus={os.cpu_count()} games={args.games}",
         flush=True,
     )
@@ -203,8 +305,13 @@ def main():
         "cardtext/*",
     ] + [f"checkpoints/{c}/*" for c in ckpts]
 
+    if use_hardening_v3:
+        patterns.append("archbench/constructed-train-1200/*")
+
     ignore_patterns = []
-    for tdir in ("train-200", "train-450", "train-800"):
+    for tdir in ("train-200", "train-450", "train-800", "train-1200"):
+        if tdir == "train-1200" and use_hardening_v3:
+            continue
         if tdir not in dl_suite:
             ignore_patterns.append(f"Mage.Server/career-src/{tdir}/*")
 
@@ -218,10 +325,10 @@ def main():
     )
     rl_dir = os.path.join(work, "code", "rl")
     os.makedirs(os.path.join(rl_dir, "data"), exist_ok=True)
-    for fn in ("cardtext.npy", "cardtext_sem.npy", "cardtext_v2_4k.npy", "cardtext_v2_32k.npy", "card_registry_32k.txt"):
-        src = os.path.join(work, "cardtext", fn)
+    for src in glob.glob(os.path.join(work, "cardtext", "*")):
+        fn = os.path.basename(src)
         dst = os.path.join(rl_dir, "data", fn)
-        if os.path.exists(src) and not os.path.exists(dst):
+        if not os.path.exists(dst):
             os.symlink(src, dst)
 
     sp_bin = os.path.join(work, "bin", "linux-x86_64", "selfplay")
@@ -229,12 +336,11 @@ def main():
     out_dir = os.path.join(work, "shards", args.round)
     os.makedirs(out_dir, exist_ok=True)
 
-    # Single multi-model unix:// infer_server.py sharing one CUDA context across all PFSP checkpoints
     pid = os.getpid()
     socks = {}
     model_specs = []
     for idx, c in enumerate(ckpts):
-        sp = f"/tmp/p7sp_{pid}_{idx}.sock"
+        sp = f"/tmp/p8sp_{pid}_{idx}.sock"
         if os.path.exists(sp):
             try:
                 os.unlink(sp)
@@ -267,7 +373,7 @@ def main():
 
     try:
         for c, sp in socks.items():
-            if not wait_unix(sp, timeout=180.0):
+            if not wait_unix(sp, timeout=240.0):
                 srv_lf.flush()
                 tail = "\n".join(open(srv_log).read().splitlines()[-30:]) if os.path.exists(srv_log) else ""
                 raise RuntimeError(f"infer_server unix socket failed for {c} ({sp}):\n{tail}")
@@ -287,6 +393,7 @@ def main():
             act_q_fpu=args.act_q_fpu,
             temp=args.temp,
             temp_turn=args.temp_turn,
+            dyn_iters=args.dyn_iters,
         )
 
         def opp_cfg_for(ckpt_name: str) -> str:
@@ -303,15 +410,30 @@ def main():
                 act_q_fpu=args.opp_act_q_fpu,
                 temp=args.opp_temp,
                 temp_turn=args.temp_turn,
+                dyn_iters=args.opp_dyn_iters,
             )
 
         suite_path = os.path.join(work, "archbench", dl_suite)
-        if use_hardening:
+        if use_hardening_v3:
+            suite_path = build_hardening_v3_suite(work)
+        elif use_hardening_v2:
             c2 = json.loads(open(os.path.join(work, "archbench", "constructed-2", "suite.json")).read())
             kws = (
-                "control", "spirits", "dimir-midrange",
-                "stompy", "landfall", "vigorbloom", "angels", "dragons", "greasefang",
-                "humans", "company", "weenie", "sacrifice", "vampires", "lizards",
+                "control",
+                "spirits",
+                "dimir-midrange",
+                "stompy",
+                "landfall",
+                "vigorbloom",
+                "angels",
+                "dragons",
+                "greasefang",
+                "humans",
+                "company",
+                "weenie",
+                "sacrifice",
+                "vampires",
+                "lizards",
             )
             hdecks = [d for d in c2["decks"] if any(k in d["file"] for k in kws)]
             hdir = os.path.join(work, "archbench", "hardening-v2")
@@ -344,17 +466,28 @@ def main():
 
         cmd = [
             sp_bin,
-            "--out", out_dir,
-            "--repo", work,
-            "--suite", suite_path,
-            "--learner", learner,
-            "--opponents", opponents,
-            "--games", str(args.games),
-            "--jobs", str(args.jobs),
-            "--keep", str(args.keep),
-            "--fast", f"ismcts:{args.fast_iters}",
-            "--seed", str(args.seed),
-            "--tag", str(args.tag),
+            "--out",
+            out_dir,
+            "--repo",
+            work,
+            "--suite",
+            suite_path,
+            "--learner",
+            learner,
+            "--opponents",
+            opponents,
+            "--games",
+            str(args.games),
+            "--jobs",
+            str(args.jobs),
+            "--keep",
+            str(args.keep),
+            "--fast",
+            f"ismcts:{args.fast_iters}",
+            "--seed",
+            str(args.seed),
+            "--tag",
+            str(args.tag),
         ]
         env = dict(
             os.environ,
@@ -408,9 +541,9 @@ def main():
             repo_id=args.dataset_repo,
             repo_type="dataset",
             allow_patterns=["merged.*"],
-            commit_message=f"Phase 7 Obs-v5 32k PFSP shards on {args.suite}: {args.round}",
+            commit_message=f"Self-play PFSP shards on {args.suite}: {args.round}",
         )
-    print(f"PHASE7_SP ALL DONE ({args.round}) in {time.time() - t0:.1f} s", flush=True)
+    print(f"SELFPLAY ALL DONE ({args.round}) in {time.time() - t0:.1f} s", flush=True)
 
 
 if __name__ == "__main__":

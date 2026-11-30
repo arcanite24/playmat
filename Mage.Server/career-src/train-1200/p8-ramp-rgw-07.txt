@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-rgw-07
+# archetype: bigmana_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Argivian Phalanx
+4 Blade-Blizzard Kitsune
+1 Boiling Seas
+2 Finneas, Ace Archer
+3 Gadrak, the Crown-Scourge
+4 Goldlust Triad
+1 Guan Yu, Sainted Warrior
+3 Improvised Weaponry
+1 Lightning Mare
+3 Seasoned Consultant
+2 Sejiri Shelter
+2 Shattering Blow
+3 Teapot Slinger
+2 Unwanted Remake
+2 Venerable Lammasu
+4 Dalkovan Encampment
+2 Dedicated Commons
+3 Forest
+4 Inspiring Vantage
+3 Mountain
+6 Plains
+4 Sundown Pass

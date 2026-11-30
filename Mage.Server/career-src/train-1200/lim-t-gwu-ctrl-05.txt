@@ -1,0 +1,40 @@
+# name: Train1200 lim-t-gwu-ctrl-05
+# archetype: limited_ctrl
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ancestor Dragon
+1 Ancestral Statue
+1 Angelic Purge
+1 Attentive Sunscribe
+1 Beacon Behemoth
+1 Boromir, Gondor's Hope
+1 Bright Reprisal
+2 Cleanse
+1 Dawnhart Rejuvenator
+1 Demystify
+1 Depart the Realm
+1 Dissipate
+1 Hamlet Glutton
+1 Hungry Graffalon
+2 Leafkin Druid
+1 Lorescale Coatl
+2 Lullmage's Familiar
+1 Metropolis Angel
+1 Nael, Avizoa Aeronaut
+1 Narnam Cobra
+1 Pouncing Lynx
+2 Ray of Dissolution
+1 Resculpt
+2 Rootless Yew
+1 Selfcraft Mechan
+1 Statute of Denial
+2 Urza, Powerstone Prodigy
+1 Wear Down
+1 Woodland Bellower
+2 Brushland
+2 Dreamroot Cascade
+5 Forest
+2 Horizon Canopy
+8 Island
+4 Plains
+2 Razorverge Thicket

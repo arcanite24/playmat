@@ -1,0 +1,24 @@
+# name: Train1200 guild-br-aggro-04
+# archetype: aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Battle Cry Goblin
+2 Ember Hauler
+1 Enthusiastic Study
+2 Galvanic Blast
+3 Gastal Thrillseeker
+4 Goblin Javelineer
+3 Goblin War Buggy
+4 Impetuous Devils
+1 Koth, Fire of Resistance
+4 Legion Extruder
+3 Mask of Immolation
+1 Rimrock Knight
+3 Skizzik
+1 The Chase Is On
+3 The Duras Sisters
+2 Badlands
+4 Dragonskull Summit
+10 Mountain
+4 Smoldering Marsh
+2 Swamp

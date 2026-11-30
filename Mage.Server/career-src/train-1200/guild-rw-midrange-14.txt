@@ -1,0 +1,22 @@
+# name: Train1200 guild-rw-midrange-14
+# archetype: midrange
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Akoum Flameseeker
+2 Aurelia, Exemplar of Justice
+3 Giant Cindermaw
+3 Gloryheath Lynx
+4 Horta
+2 Manhole Missile
+2 Price of Freedom
+4 Punish the Enemy
+1 Sacred Fire
+3 Sea Gate Banneret
+2 Stiltzkin, Moogle Merchant
+3 Survey the Wreckage
+4 Venerable Warsinger
+2 Battlefield Forge
+4 Dedicated Commons
+12 Mountain
+2 Plains
+4 Raucous Carnival

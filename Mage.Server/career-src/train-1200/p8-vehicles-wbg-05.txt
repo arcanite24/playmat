@@ -1,0 +1,28 @@
+# name: Train1200 p8-vehicles-wbg-05
+# archetype: vehicles
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Centaur Peacemaker
+3 Cult Healer
+2 Frontier Mastodon
+4 Funeral Longboat
+1 Glissa Sunslayer
+2 Gnarlbark Elm
+2 Guardian of the Great Door
+3 Maraleaf Rider
+3 Peacewalker Colossus
+2 Persistent Marshstalker
+2 Quake, Agent of S.H.I.E.L.D.
+2 Reaping Willow
+2 Stone Docent
+2 The Gitrog, Ravenous Ride
+2 Toolcraft Exemplar
+2 Transmogrifying Wand
+1 Trystan, Callous Cultivator
+4 Brushland
+1 Forest
+4 Grove of the Guardian
+2 Overgrown Farmland
+2 Plains
+4 Razorverge Thicket
+6 Swamp

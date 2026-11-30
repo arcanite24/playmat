@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-gur-mid-03
+# archetype: brawl_mid
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alluring Suitor
+1 Beluna Grandsquall
+1 Bolrac-Clan Crusher
+1 Bombur, Gentle Dreamer
+1 Bonds of Mortality
+1 Burn the Accursed
+1 Chandra's Fury
+1 Concerted Defense
+1 Crash and Burn
+1 Domri's Nodorog
+1 Fanatic of Xenagos
+1 Illuna, Apex of Wishes
+1 Llanowar Scout
+1 Most Decrepit Old Bird
+1 Mystic Archaeologist
+1 Nael, Avizoa Aeronaut
+1 Nasty Little Rabbit
+1 Oath of Jace
+1 Picnic Ruiner
+1 Polis Crusher
+1 Prickly Marmoset
+1 Radha, Heart of Keld
+1 Shigeki, Jukai Visionary
+1 Shipbreaker Kraken
+1 Shrill Howler
+1 Skewer Slinger
+1 Smelt
+1 Stoic Sphinx
+1 Surrak Dragonclaw
+1 Tattered Haunter
+1 War-Name Aspirant
+1 Wayward Giant
+1 Weaver of Lightning
+1 Witchstalker Frenzy
+1 Yasova Dragonclaw
+1 Bleeding Woods
+1 Botanical Sanctum
+1 Cinder Glade
+1 Copperline Gorge
+2 Forest
+1 Frontier Bivouac
+1 Hinterland Harbor
+4 Island
+1 Karplusan Forest
+1 Ketria Triome
+6 Mountain
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground
+1 Sulfur Falls
+1 Transformative Commons

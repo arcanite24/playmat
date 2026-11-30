@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-gu-ctrl-07
+# archetype: brawl_ctrl
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alandra, Sky Dreamer
+1 Ancient Animus
+1 Annul
+1 Archweaver
+1 Become the Avalanche
+1 Blunt the Assault
+1 Boomerang Basics
+1 Bramblefort Fink
+1 Cloud Elemental
+1 Crushing Vines
+1 Curator Beastie
+1 Deepwood Wolverine
+1 Disperse
+1 Frilled Mystic
+1 Glorious Decay
+1 Heir of the Ancient Fang
+1 Hulking Raptor
+1 Kumena, Tyrant of Orazca
+1 Meeting of Minds
+1 Memory Drain
+1 Mirrorshell Crab
+1 Mist-Cloaked Herald
+1 Omnivorous Flytrap
+1 Quench
+1 Reject
+1 Rewrite History
+1 Ridgescale Tusker
+1 Roadside Blowout
+1 Rope
+1 Self-Assembler
+1 Shredding Winds
+1 Stampeding Elk Herd
+1 Stolen by the Fae
+1 Tough Cookie
+1 Winged Portent
+1 Botanical Sanctum
+1 Dreamroot Cascade
+1 Elvenking's Halls
+9 Forest
+1 Hinterland Harbor
+7 Island
+1 Lakeside Shack
+1 Simic Guildgate
+1 Transformative Commons
+1 Woodland Stream
+1 Yavimaya Coast

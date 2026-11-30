@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-gu-ctrl-11
+# archetype: limited_ctrl
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Academy Wall
+1 Aether Swooper
+2 Architect of the Untamed
+2 Avenger of Zendikar
+2 Beorn, Reluctant Host
+1 Chorus of Might
+1 Consider
+2 Coral Commando
+1 Creeping Peeper
+1 Disallow
+1 Drag Under
+1 Fang of Shigeki
+1 Fleetfeather Cockatrice
+1 Goblin Firebomb
+2 Grazing Whiptail
+1 Hydrolash
+1 Incubator Drone
+1 Nylea, Keen-Eyed
+2 Obyra's Attendants
+1 Pierce the Sky
+1 Renowned Weaver
+1 Snapping Sailback
+1 Sunbringer's Touch
+1 Syncopate
+1 Test of Courage
+1 Titan's Presence
+1 Trygon Predator
+1 Virulent Emissary
+1 Voda Sea Scavenger
+2 Botanical Sanctum
+12 Forest
+1 Hinterland Harbor
+8 Island
+2 Lakeside Shack

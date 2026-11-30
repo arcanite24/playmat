@@ -1,0 +1,22 @@
+# name: Train1200 guild-br-tempo-08
+# archetype: tempo
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bloodrage Brawler
+4 Casey Jones, Vigilante
+2 Decadent Dragon
+2 Flamecache Gecko
+4 Goro-Goro, Disciple of Ryusei
+3 K'un-Lun Warrior
+4 Koth, Fire of Resistance
+2 Manhole Missile
+4 Neonate's Rush
+3 Play with Fire
+2 Reality Hemorrhage
+1 Sudden Breakthrough
+3 Tweeze
+4 Blackcleave Cliffs
+2 Cinder Marsh
+4 Haunted Ridge
+10 Mountain
+2 Swamp

@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-wub-05
+# archetype: reanimator
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Confusticate and Bebother
+4 Cruel Grimnarch
+2 Customs Depot
+3 Eater of Hope
+3 Erratic Visionary
+4 Final Flourish
+1 Graaz, Unstoppable Juggernaut
+2 Jace, Cunning Castaway
+4 Ojutai's Command
+2 Overwhelmed Archivist
+1 Rite of Oblivion
+1 Rousing Read
+2 Senate Guildmage
+3 Shinra Reinforcements
+4 Darkslick Shores
+4 Drowned Catacomb
+3 Island
+4 Murky Sewer
+6 Plains
+2 Sunken Hollow
+2 Swamp

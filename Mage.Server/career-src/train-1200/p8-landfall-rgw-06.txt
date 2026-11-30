@@ -1,0 +1,28 @@
+# name: Train1200 p8-landfall-rgw-06
+# archetype: landfall
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adaptive Gemguard
+3 Alpine Houndmaster
+4 Annie Flash, the Veteran
+1 Auspicious Starrix
+2 Barbarian Lunatic
+2 Breath of Fire
+2 Capricious Sliver
+2 Destroy Evil
+3 Ember Swallower
+1 Expose Evil
+2 Kazuul's Fury
+1 Lay Down Arms
+2 Leonin of the Lost Pride
+2 Primary Unimatrix Adjunct
+4 Redcap Thief
+3 Whisperer of the Wilds
+2 Battlefield Forge
+4 Dalkovan Encampment
+4 Escape Tunnel
+3 Forest
+4 Inspiring Vantage
+3 Mountain
+1 Plains
+4 Sunbaked Canyon

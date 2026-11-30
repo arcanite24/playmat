@@ -1,0 +1,25 @@
+# name: Train1200 tribal-rw-human-02
+# archetype: tribal (Human)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aerial Maneuver
+3 Ballista Watcher
+3 Bounty Agent
+1 Casey Jones, Vigilante
+3 Chandra, Fire of Kaladesh
+3 Deserter's Disciple
+2 Djeru and Hazoret
+1 Emeritus of Conflict
+2 Fervent Paincaster
+3 Frontline Rebel
+3 Haazda Marshal
+3 Harried Spearguard
+3 Lightning, Army of One
+2 Sunrise Cavalier
+2 Valley Dasher
+2 Veteran Survivor
+4 Dedicated Commons
+10 Mountain
+2 Plains
+2 Raucous Carnival
+4 Sundown Pass

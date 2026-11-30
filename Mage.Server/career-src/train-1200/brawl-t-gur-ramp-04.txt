@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-gur-ramp-04
+# archetype: brawl_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aesi, Tyrant of Gyre Strait
+1 Ambling Stormshell
+1 Ashling, Rekindled
+1 Blind Seer
+1 Blisterstick Shaman
+1 Blur of Blades
+1 Calamitous Cave-In
+1 Courser of Kruphix
+1 Font of Fertility
+1 Frontline Devastator
+1 Gigantosaurus
+1 Glittermonger
+1 Gravel-Hide Goblin
+1 Howling Giant
+1 Ill-Tempered Loner
+1 Invasive Maneuvers
+1 Jaddi Offshoot
+1 Jolene, Plundering Pugilist
+1 Kairi, the Swirling Sky
+1 Kaza, Roil Chaser
+1 Kree Sentinel
+1 Laboratory Brute
+1 Nicanzil, Current Conductor
+1 Pillar of Origins
+1 Reckless Velocitaur
+1 Regisaur Alpha
+1 Roxanne, Starfall Savant
+1 Sarkhan Unbroken
+1 Sidequest: Raise a Chocobo
+1 Skycrash
+1 Smash to Smithereens
+1 Smaug the Magnificent
+1 Smoke Teller
+1 Song of Creation
+1 Tanazir Quandrix
+1 Bleeding Woods
+1 Botanical Sanctum
+1 Cinder Glade
+1 Copperline Gorge
+1 Dreamroot Cascade
+3 Forest
+1 Frontier Bivouac
+1 Hinterland Harbor
+3 Island
+1 Karplusan Forest
+1 Ketria Triome
+5 Mountain
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground
+1 Vibrant Cityscape
+1 Yavimaya Coast

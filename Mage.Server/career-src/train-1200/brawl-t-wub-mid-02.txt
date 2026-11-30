@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-wub-mid-02
+# archetype: brawl_mid
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alley Assailant
+1 Ascending Aven
+1 Basilica Bell-Haunt
+1 Blessed Light
+1 Cheeky House-Mouse
+1 Crimestopper Sprite
+1 Curious Obsession
+1 Cyclone Sire
+1 Death Pulse
+1 Deny Entry
+1 Elusive Tormentor
+1 Essence Extraction
+1 Godhunter Octopus
+1 Holy Cow
+1 Krumar Bond-Kin
+1 Make It So
+1 Monk of the Open Hand
+1 Oathsworn Vampire
+1 Obscura Initiate
+1 Practiced Offense
+1 Prizefighter Construct
+1 Reach of Shadows
+1 Repeat Offender
+1 Returned Phalanx
+1 Selfless Glyphweaver
+1 Shambling Ghast
+1 Shroudstomper
+1 Sibsig Icebreakers
+1 Steadfast Sentry
+1 Syndicate Guildmage
+1 Syr Vondam, Sunstar Exemplar
+1 Temmet, Vizier of Naktamun
+1 Those Who Serve
+1 Undercity Eliminator
+1 Voidwalk
+1 Arcane Sanctum
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Drowned Catacomb
+1 Great Arashin City
+3 Island
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+3 Plains
+1 Raffine's Tower
+1 Shattered Sanctum
+1 Shipwreck Marsh
+1 Sunken Hollow
+6 Swamp
+1 Underground River

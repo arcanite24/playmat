@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-wbg-ctrl-06
+# archetype: brawl_ctrl
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aberrant Manawurm
+1 Abzan Falconer
+1 Aerith Gainsborough
+1 Annihilate
+1 Barrier Breach
+1 Bloodline Keeper
+1 Butcher of Malakir
+1 Chittering Harvester
+1 Corpseberry Cultivator
+1 Damning Verdict
+1 Desolation Angel
+1 Devastating Mastery
+1 Dreadmalkin
+1 Dukhara Scavenger
+1 Emmara Tandris
+1 He's Dead, Jim
+1 Infernal Scarring
+1 Isamaru, Hound of Konda
+1 Lake-town Toymaker
+1 Mold Adder
+1 Nethroi, Apex of Death
+1 Practiced Offense
+1 Season of Growth
+1 Soul Warden
+1 Spectacular Tactics
+1 Spinewoods Paladin
+1 Stallion of Ashmouth
+1 Streaking Oilgorger
+1 Treeshaker Chimera
+1 Valeron Wardens
+1 Vivisection Evangelist
+1 Vraska Joins Up
+1 Vraska's Contempt
+1 Witherbloom Charm
+1 Wring Flesh
+1 Bayou
+1 Blooming Marsh
+1 Caves of Koilos
+1 Concealed Courtyard
+4 Forest
+1 Formidable Commons
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+4 Plains
+1 Sandsteppe Citadel
+1 Shattered Sanctum
+1 Strangled Cemetery
+4 Swamp
+1 Woodland Cemetery

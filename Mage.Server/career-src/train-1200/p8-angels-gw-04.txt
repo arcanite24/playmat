@@ -1,0 +1,23 @@
+# name: Train1200 p8-angels-gw-04
+# archetype: tribal_big (Angel)
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Baffling End
+3 Baneslayer Angel
+3 Charmed Stray
+4 Dawnbringer Charioteers
+3 Declaration in Stone
+1 Faith Unbroken
+1 Jayemdae Tome
+3 Mandible Justiciar
+1 Practiced Offense
+3 Sanctum Spirit
+3 Solitary Camel
+3 Transdimensional Bovine
+2 Valkyrie Harbinger
+3 Victory's Herald
+2 Canopy Vista
+2 Forest
+4 Horizon Canopy
+13 Plains
+4 Razorverge Thicket

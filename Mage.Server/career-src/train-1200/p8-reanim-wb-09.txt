@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-wb-09
+# archetype: reanimator
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Against All Odds
+2 Colossus of Akros
+1 Culling Sun
+2 Persuasive Interrogators
+4 Resistance Is Futile
+2 Ribskiff
+2 Risky Research
+4 Sheoldred, Whispering One
+2 Sorin, Vengeful Bloodlord
+2 Squall, SeeD Mercenary
+3 The Restoration of Eiganjo
+1 The Soul Stone
+4 Venomized Cat
+4 Voice of the Blessed
+4 Caves of Koilos
+2 Concealed Courtyard
+4 Meticulous Commons
+5 Plains
+10 Swamp

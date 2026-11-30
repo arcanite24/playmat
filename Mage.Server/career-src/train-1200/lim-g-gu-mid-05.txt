@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-gu-mid-05
+# archetype: limited_mid
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Assault Zeppelid
+1 Augury Raven
+1 D'Vana Tendi, Optimistic Ensign
+1 Defiler of Dreams
+2 Frontier Mastodon
+1 Get a Leg Up
+1 Guy in the Chair
+2 Hermitic Herbalist
+2 Honored Hierarch
+1 Ichor Synthesizer
+1 Jaded Analyst
+1 Karfell Harbinger
+1 Kruphix, God of Horizons
+1 Loxodon Eavesdropper
+1 Might of the Masses
+1 Murasa Brute
+1 Nanoform Sentinel
+1 Ordinary Bear
+1 Prey Upon
+1 Rescue
+1 Return to Nature
+2 Sagu Mauler
+2 Skywarp Skaab
+2 Steelclad Spirit
+1 Stern Dismissal
+1 Tanazir Quandrix
+1 Unsubstantiate
+1 Warden of Evos Isle
+2 Water Servant
+1 Dreamroot Cascade
+7 Forest
+2 Hinterland Harbor
+12 Island
+2 Yavimaya Coast

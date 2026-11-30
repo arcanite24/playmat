@@ -1,0 +1,22 @@
+# name: Train1200 guild-bg-midrange-13
+# archetype: midrange
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agent Frank Horrigan
+4 Atlas, Sizable Stooge
+4 Black Tom Cassidy
+3 Caustic Exhale
+4 Chief Warg's Company
+2 Curious Altisaur
+4 Elder Gargaroth
+1 Mutant's Prey
+3 Nightmare's Thirst
+2 Prowling Serpopard
+2 Slavering Branchsnapper
+1 Starscape Cleric
+4 Swarm Guildmage
+2 Bayou
+4 Deathcap Glade
+12 Forest
+2 Swamp
+4 Woodland Cemetery

@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-wu-ctrl-11
+# archetype: limited_ctrl
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Cerulean Sphinx
+2 Contradict
+1 Dain, Lord of the Iron Hills
+1 Dawn of Hope
+1 Dragonlord Ojutai
+1 End Hostilities
+1 Envoy of Okinec Ahau
+1 Fear of Falling
+2 Gargoyle Sentinel
+2 Holy Cow
+1 Inspiring Roar
+1 Iron Golem
+1 Leave in the Dust
+1 Mirkwood Meditator
+1 Moat Piranhas
+2 Moonlit Lamenter
+1 Mu Yanling, Wind Rider
+1 Network Disruptor
+1 Reasonable Doubt
+1 Relentless X-ATM092
+2 Revoke Existence
+1 Revolutionary Rebuff
+2 Surgical Skullbomb
+2 Unyielding Gatekeeper
+2 Ureni's Rebuff
+1 V'Ger, the Intruder
+2 Abandoned Campground
+2 Fortified Beachhead
+13 Island
+7 Plains
+1 Seachrome Coast

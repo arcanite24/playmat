@@ -1,0 +1,23 @@
+# name: Train1200 guild-wb-control-19
+# archetype: control
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agency Coroner
+2 Blight Pile
+4 Defile
+2 Elenda, Saint of Dusk
+2 Grasp of Darkness
+1 Hundred-Handed One
+2 Hunt for Specimens
+1 Isolate
+4 Realm-Cloaked Giant
+3 Revenge of the Rats
+4 Stomped by the Foot
+4 Sunset Revelry
+3 True Love's Kiss
+2 Wasteland Strangler
+4 Concealed Courtyard
+4 Isolated Chapel
+2 Neglected Manor
+6 Plains
+9 Swamp

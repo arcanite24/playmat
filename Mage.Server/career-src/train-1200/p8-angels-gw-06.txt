@@ -1,0 +1,23 @@
+# name: Train1200 p8-angels-gw-06
+# archetype: tribal_big (Angel)
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Acclaimed Contender
+2 Airbender's Reversal
+4 Angel of Sanctions
+3 Civil Servant
+2 Dawning Angel
+4 Gideon's Company
+2 Holy Cow
+3 Honored Hierarch
+3 Jukai Naturalist
+1 Niveous Wisps
+2 Patron of the Valiant
+1 Planar Cleansing
+4 Seraph of the Suns
+2 Shalai, Voice of Plenty
+2 Forest
+2 Grove of the Guardian
+4 Horizon Canopy
+13 Plains
+4 Razorverge Thicket

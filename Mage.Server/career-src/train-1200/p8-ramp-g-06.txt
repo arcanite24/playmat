@@ -1,0 +1,18 @@
+# name: Train1200 p8-ramp-g-06
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ant-Man's Army
+3 Beneath the Sands
+2 Broken Bond
+1 Cartouche of Strength
+2 Dragon's Hoard
+3 Enduring Vitality
+3 Fecund Greenshell
+1 Fog of War
+4 Lys Alana Dignitary
+2 Omni-Cheese Pizza
+2 Rosethorn Acolyte
+4 Tyrranax Rex
+3 Vigorspore Wurm
+26 Forest

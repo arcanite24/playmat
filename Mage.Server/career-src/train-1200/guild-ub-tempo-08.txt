@@ -1,0 +1,24 @@
+# name: Train1200 guild-ub-tempo-08
+# archetype: tempo
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Accursed Centaur
+3 Ant-Man's Air Force
+2 Black Market Connections
+3 Cremate
+3 Dimir Charm
+3 Drown in the Loch
+3 Elegy Acolyte
+2 Kaito Shizuki
+2 Master of the Feast
+3 Mirrodin Avenged
+1 Presumed Dead
+4 Skyclave Shade
+3 Soul Enervation
+1 Stitched Assistant
+4 Umbral Collar Zealot
+2 Island
+4 Murky Sewer
+2 Sunken Hollow
+9 Swamp
+4 Underground River

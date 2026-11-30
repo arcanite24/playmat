@@ -1,0 +1,20 @@
+# name: Train1200 mono-g-midrange-08
+# archetype: midrange
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Baloth Prime
+2 Battle Mammoth
+3 Budding Insurgent
+1 Carven Caryatid
+2 Elvish Reclaimer
+2 Great Divide Guide
+4 Lys Alana Dignitary
+1 Nissa, Voice of Zendikar
+3 Outcaster Trailblazer
+2 Pelakka Wurm
+3 Root Out
+3 Sentinel of the Nameless City
+3 Sprouting Renewal
+1 The Black Arrow
+4 Unforgiving Aim
+24 Forest

@@ -1,0 +1,24 @@
+# name: Train1200 p8-reanim-wb-02
+# archetype: reanimator
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Against All Odds
+2 Archpriest of Shadows
+3 Ashen Rider
+1 Eldrazi Devastator
+2 Huskburster Swarm
+3 Necropanther
+3 Orzhov Charm
+2 Primary Research
+2 Rat King, Verminister
+2 Reaping Willow
+2 Season of the Burrow
+1 Silverquill Command
+4 Sorin, Vengeful Bloodlord
+3 The Echoverse Fulcrum
+3 Tymaret Calls the Dead
+2 Concealed Courtyard
+4 Great Arashin City
+4 Isolated Chapel
+6 Plains
+9 Swamp

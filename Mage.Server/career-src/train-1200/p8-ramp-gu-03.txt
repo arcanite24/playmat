@@ -1,0 +1,22 @@
+# name: Train1200 p8-ramp-gu-03
+# archetype: bigmana_ramp
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Coliseum Behemoth
+1 Deadeye Rig-Hauler
+2 Golden Hind
+3 Kitsune, Dragon's Daughter
+4 Mana Geode
+3 Pounce
+4 Primordial Wurm
+1 Shamanic Revelation
+2 Shared Roots
+3 Skyswimmer Koi
+4 Tempest Hart
+2 Urban Evolution
+2 Vastwood Fortification
+14 Forest
+4 Hinterland Harbor
+2 Island
+2 Lakeside Shack
+4 Transformative Commons

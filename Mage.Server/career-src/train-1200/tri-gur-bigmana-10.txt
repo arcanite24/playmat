@@ -1,0 +1,25 @@
+# name: Train1200 tri-gur-bigmana-10
+# archetype: bigmana
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ashling, Flame Dancer
+1 Burn Down the House
+2 Contested Game Ball
+4 Defiler of Vigor
+2 Energy Refractor
+1 Explosive Derailment
+3 Heritage Druid
+2 Mina and Denn, Wildborn
+2 Neheb, the Eternal
+1 Overgrown Battlement
+4 Proctor's Gaze
+3 The Thing, Ben Grimm
+2 Urban Evolution
+3 Yasova Dragonclaw
+2 Bleeding Woods
+4 Copperline Gorge
+6 Forest
+4 Island
+2 Mountain
+4 Rockfall Vale
+4 Stomping Ground

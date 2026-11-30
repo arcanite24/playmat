@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-rwb-04
+# archetype: vehicles
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Avatar of Discord
+3 Benalish Sleeper
+2 Blind Zealot
+1 Cemetery Recruitment
+3 Fell Flagship
+4 Inevitable Defeat
+3 Isshin, Two Heavens as One
+3 Magitek Armor
+4 Oketra's Avenger
+4 Radha's Firebrand
+1 Renegade Freighter
+2 Syr Gwyn, Hero of Ashvale
+4 Tajic, Legion's Edge
+1 Clifftop Retreat
+4 Inspiring Vantage
+2 Mountain
+1 Nomad Outpost
+2 Plains
+4 Raucous Carnival
+4 Savai Triome
+6 Swamp

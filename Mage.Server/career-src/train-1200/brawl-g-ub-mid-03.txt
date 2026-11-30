@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-ub-mid-03
+# archetype: brawl_mid
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abhorrent Overlord
+1 Atraxa's Skitterfang
+1 Bearer of Silence
+1 Blood Vassal
+1 Bloodvial Purveyor
+1 Bone Devourer
+1 Cackling Slasher
+1 Champion of the Weird
+1 Common Crook
+1 Compass Gnome
+1 Countervailing Winds
+1 Crypt Creeper
+1 Dinosaur Hunter
+1 Drown in the Loch
+1 Etched Familiar
+1 Faerie Formation
+1 Feed the Swarm
+1 Festerleech
+1 Gruesome Fate
+1 Jace, Unraveler of Secrets
+1 Larder Zombie
+1 Memory Guardian
+1 Nezumi Prowler
+1 Nightmare Sower
+1 Oblivion Strike
+1 Project Deathlok Soldier
+1 Rune of Flight
+1 Sage of the Falls
+1 Scuttling Doom Engine
+1 Skemfar Shadowsage
+1 Slitherwisp
+1 Stomped by the Foot
+1 Tithebearer Giant
+1 Whack
+1 Yue, the Moon Spirit
+1 Contaminated Aquifer
+1 Darkslick Shores
+1 Drowned Catacomb
+2 Island
+1 Murky Sewer
+1 Shipwreck Marsh
+1 Submerged Boneyard
+1 Sunken Hollow
+14 Swamp
+1 Treno, Dark City
+1 Underground River

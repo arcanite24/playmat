@@ -1,0 +1,24 @@
+# name: Train1200 guild-wu-control-20
+# archetype: control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aether Spellbomb
+2 Bone to Ash
+3 Boon-Bringer Valkyrie
+2 Code of Constraint
+3 Crashing Tide
+3 Errant and Giada
+2 Flip the Switch
+2 Harrier Strix
+1 Moogles' Valor
+2 Protect the Negotiators
+2 Rally for the Throne
+4 Roadside Blowout
+2 Ugin's Construct
+2 Valkyrie Harbinger
+4 Whoosh!
+2 Adarkar Wastes
+4 Fortified Beachhead
+11 Island
+4 Plains
+4 Seachrome Coast

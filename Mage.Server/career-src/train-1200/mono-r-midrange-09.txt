@@ -1,0 +1,19 @@
+# name: Train1200 mono-r-midrange-09
+# archetype: midrange
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Chandra, Heart of Fire
+1 Chandra, the Firebrand
+2 Curse-Marred Demon
+4 Flick a Coin
+3 Gilded Ghoda
+1 Goblin Glasswright
+4 Igneous Inspiration
+1 Inferno of the Star Mounts
+1 Longhorn Sharpshooter
+2 Magmatic Hellkite
+4 Moonveil Regent
+4 Scuzzback Scrounger
+3 Summon: G.F. Ifrit
+3 Vaultguard Trooper
+24 Mountain

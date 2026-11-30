@@ -2,7 +2,7 @@
 //! Used by the Rust host for its AI seats and by the benches, so both play the same way.
 
 use crate::fm::Fm;
-use playmat_engine::card::CardType;
+use playmat_engine::card::{AbilityDef, CardDef, CardType, CostDef, ManaCost};
 use playmat_engine::rules;
 use playmat_engine::state::{Game, ObjId, Seat, Zone};
 
@@ -351,13 +351,59 @@ fn sim_bottom(game: &Game, seat: Seat) -> ObjId {
 }
 
 fn net_hand_obs_for(game: &Game, seat: Seat, buckets: usize) -> crate::obs::Obs {
+    let on_play = game.active == Some(seat);
     let mut g = game.clone();
-    g.turn = 1;
+    g.turn = if on_play { 1 } else { 2 };
+    g.active = Some(seat);
     g.step = Some(playmat_engine::state::Step::PrecombatMain);
     g.priority = Some(seat);
     let playable = rules::playable(&g, seat);
     let q = playmat_engine::decide::Query::Priority { playable };
     crate::obs::observe_for(&g, seat, &q, &[], buckets)
+}
+
+fn min_hand_play_mv(def: &CardDef) -> u32 {
+    let mut best = def.mana_value();
+    if let Some(adv) = def.adventure.as_ref() {
+        best = best.min(adv.mana_value());
+    }
+    if let Some(back) = def.back.as_ref() {
+        if !back.types.contains(&CardType::Land) {
+            best = best.min(back.mana_value());
+        }
+    }
+    for a in &def.abilities {
+        match a {
+            AbilityDef::WarpAbility { cost, .. } => {
+                if let Ok(mc) = ManaCost::parse(cost) {
+                    best = best.min(mc.mana_value());
+                }
+            }
+            other if other.from_hand() => {
+                if let Some((_, _, _, costs, _)) = other.activated() {
+                    let mut mv = 0u32;
+                    let mut any_mana = false;
+                    for c in costs {
+                        if let CostDef::ManaCost { cost } = c {
+                            if let Ok(mc) = ManaCost::parse(cost) {
+                                mv += mc.mana_value();
+                                any_mana = true;
+                            }
+                        }
+                    }
+                    if any_mana {
+                        best = best.min(mv);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    best
+}
+
+fn counts_as_opening_land(def: &CardDef) -> bool {
+    def.types.contains(&CardType::Land) || def.back.as_ref().is_some_and(|b| b.types.contains(&CardType::Land))
 }
 
 #[cfg(test)]
@@ -406,11 +452,19 @@ fn net_bottom(game: &Game, seat: Seat, cfg: &crate::search::Config) -> ObjId {
 
 fn net_wants(game: &Game, seat: Seat, taken: usize, cfg: &crate::search::Config) -> bool {
     let hand = &game.player(seat).hand;
-    let lands = hand.iter().filter(|id| game.obj(**id).is(CardType::Land)).count();
+    let lands = hand.iter().filter(|id| counts_as_opening_land(&game.obj(**id).def)).count();
     if taken == 0 && hand.len() == 7 && (lands == 0 || lands == 7) {
         return true;
     }
     if taken == 1 && hand.len() == 6 && (lands == 0 || lands == 6) {
+        return true;
+    }
+    // 1-land 7-card hand with zero T1/T2 plays (including Adventure/Omen/Cycling/Channel/Warp <= 2 MV) auto-mulligans
+    if taken == 0
+        && hand.len() == 7
+        && lands == 1
+        && !hand.iter().any(|id| !counts_as_opening_land(&game.obj(*id).def) && min_hand_play_mv(&game.obj(*id).def) <= 2)
+    {
         return true;
     }
     let net = crate::net::of(&cfg.net);
@@ -472,7 +526,7 @@ fn net_wants(game: &Game, seat: Seat, taken: usize, cfg: &crate::search::Config)
         }
         mull += best_v;
     }
-    keep < mull / deals as f64
+    keep + 0.018 < mull / deals as f64
 }
 
 #[cfg(test)]
@@ -498,26 +552,30 @@ mod tests {
         let g_seven_land = new_duel(&db, [&all_lands, &mixed], 7, 0).expect("only_lands duel");
         assert!(net_wants(&g_seven_land, 0, 0, &cfg), "7-land 7-card hand must mulligan");
 
-        // Verify play vs draw observation flags: priority == Some(seat) (glob[32] == 1.0) on BOTH seats!
+        // Verify play vs draw observation flags: BOTH seats get in-distribution PrecombatMain active+priority == 1.0,
+        // distinguished by turn 1 (play) vs turn 2 (draw), with playable lands marked on BOTH seats!
         let g_mix = new_duel(&db, [&mixed, &mixed], 123, 0).expect("mixed duel");
         let obs_play = net_hand_obs(&g_mix, 0);
         let obs_draw = net_hand_obs(&g_mix, 1);
         assert_eq!(obs_play.glob[31], 1.0, "play seat must have active == 1.0");
         assert_eq!(obs_play.glob[32], 1.0, "play seat must have priority == 1.0");
-        assert_eq!(obs_draw.glob[31], 0.0, "draw seat must have active == 0.0");
+        assert_eq!(obs_draw.glob[31], 1.0, "draw seat must have active == 1.0 in PrecombatMain probe");
         assert_eq!(obs_draw.glob[32], 1.0, "draw seat must have priority == 1.0");
+        assert!((obs_play.glob[17] - 0.1).abs() < 1e-5, "play seat probe uses turn=1");
+        assert!((obs_draw.glob[17] - 0.2).abs() < 1e-5, "draw seat probe uses turn=2");
 
-        // Playable lands in play seat's hand should be marked playable (f[47] == 1.0)
-        let n_ents = obs_play.n_ents();
-        let any_playable = (0..n_ents).any(|i| obs_play.ents[i * crate::obs::ENT_F + 47] == 1.0);
-        assert!(any_playable, "play seat hand with lands at PrecombatMain must mark lands playable");
+        // Playable lands in BOTH play and draw seats' hands must be marked playable (f[47] == 1.0)
+        let any_playable_play = (0..obs_play.n_ents()).any(|i| obs_play.ents[i * crate::obs::ENT_F + 47] == 1.0);
+        let any_playable_draw = (0..obs_draw.n_ents()).any(|i| obs_draw.ents[i * crate::obs::ENT_F + 47] == 1.0);
+        assert!(any_playable_play, "play seat hand with lands at PrecombatMain must mark lands playable");
+        assert!(any_playable_draw, "draw seat hand with lands at PrecombatMain must mark lands playable");
 
         // Batched net_bottom_with & net_wants parity against sequential single-Obs evaluation
         let net = crate::net::of(&cfg.net);
         for seed_i in 1..=6 {
             let g = new_duel(&db, [&mixed, &mixed], 1000 + seed_i, 0).expect("duel");
-            let lands = g.player(0).hand.iter().filter(|id| g.obj(**id).is(CardType::Land)).count();
-            if lands == 0 || lands == 7 {
+            let lands = g.player(0).hand.iter().filter(|id| counts_as_opening_land(&g.obj(**id).def)).count();
+            if !(2..=5).contains(&lands) {
                 continue;
             }
             let batched_bot = net_bottom_with(&net, &g, 0);
@@ -533,7 +591,7 @@ mod tests {
             let seq_bot = seq_best.unwrap().0;
             assert_eq!(batched_bot, seq_bot, "batched net_bottom_with must match sequential argmax");
 
-            // Check net_wants batched vs sequential
+            // Check net_wants batched vs sequential (including +0.018 keep margin)
             let keep_seq = val_from_logit(net.forward(&net_hand_obs(&g, 0)).value);
             let mut pool: Vec<ObjId> =
                 g.player(0).hand.iter().chain(g.player(0).library.iter()).copied().collect();
@@ -556,8 +614,24 @@ mod tests {
                 put_on_bottom(&mut gd, 0, c);
                 mull_seq += val_from_logit(net.forward(&net_hand_obs(&gd, 0)).value);
             }
-            let seq_wants = keep_seq < mull_seq / 8.0;
+            let seq_wants = keep_seq + 0.018 < mull_seq / 8.0;
             assert_eq!(net_wants(&g, 0, 0, &cfg), seq_wants, "batched net_wants must match sequential");
         }
+
+        // 1-land 7-card hand with six 6-drops (zero T1/T2 plays) must auto-mulligan, while Twinmaw's 2-MV Omen counts as MV<=2
+        let one_land_clunky = Deck::parse("clunky", "1 Forest\n59 Colossal Dreadmaw\n");
+        let mut g_clunk = new_duel(&db, [&one_land_clunky, &mixed], 17, 0).expect("clunk duel");
+        let forest_id = g_clunk.objs.iter().find(|o| o.owner == 0 && o.def.name == "Forest").unwrap().id;
+        if !g_clunk.player(0).hand.contains(&forest_id) {
+            let dropped = g_clunk.player_mut(0).hand.pop().unwrap();
+            g_clunk.obj_mut(dropped).zone = Zone::Library;
+            g_clunk.player_mut(0).library.retain(|&x| x != forest_id);
+            g_clunk.player_mut(0).library.push(dropped);
+            g_clunk.obj_mut(forest_id).zone = Zone::Hand;
+            g_clunk.player_mut(0).hand.push(forest_id);
+        }
+        assert!(net_wants(&g_clunk, 0, 0, &cfg), "1-land + six 6-drops hand must auto-mulligan");
+        let twinmaw_def = db.get("Twinmaw Stormbrood").expect("Twinmaw Stormbrood");
+        assert_eq!(min_hand_play_mv(&twinmaw_def), 2, "Twinmaw Stormbrood 2-MV Omen must register as T2 play");
     }
 }

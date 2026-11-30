@@ -1,0 +1,27 @@
+# name: Train1200 tri-ubr-midrange-07
+# archetype: midrange
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abhorrent Overlord
+4 Ballista Watcher
+2 Consuming Sinkhole
+1 Gisa, Glorious Resurrector
+2 Invasion of Tarkir
+3 Juggernaut
+1 Legion Extruder
+2 Mica, Reader of Ruins
+3 Proft, Consulting Detective
+2 Purphoros, Bronze-Blooded
+4 Rix Maadi Reveler
+1 Sinkhole Surveyor
+2 Talion, the Kindly Lord
+3 The Royal Scions
+1 Thopter Spy Network
+3 Volt Charge
+4 Crosis's Catacombs
+4 Dragonskull Summit
+2 Island
+6 Mountain
+4 Shivan Reef
+2 Smoldering Marsh
+2 Swamp

@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-rg-06
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Alena, Kessig Trapper
+2 Angry Rabble
+3 Atarka Monument
+1 Barkhide Mauler
+2 Bitter Reunion
+1 Celestial Prism
+3 Chromatic Star
+2 Crabapple Cohort
+2 Deathbloom Gardener
+2 Firefiend Elemental
+4 Liberating Combustion
+3 Rocksteady, Crash Courser
+1 Svella, Ice Shaper
+1 Weaver of Blossoms
+1 Wildfire Howl
+2 Zhur-Taa Goblin
+4 Bleeding Woods
+2 Cinder Glade
+6 Forest
+10 Mountain
+4 Stomping Ground

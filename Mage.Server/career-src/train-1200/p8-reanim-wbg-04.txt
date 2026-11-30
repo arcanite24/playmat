@@ -1,0 +1,27 @@
+# name: Train1200 p8-reanim-wbg-04
+# archetype: reanimator
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Armageddon
+3 Bartolome del Presidio
+2 Blanchwood Prowler
+2 Bogstomper
+4 Bookwurm
+2 Charge Through
+1 Deathgaze Cockatrice
+4 Erode
+2 Found Footage
+2 Grim Flayer
+1 Journey to Eternity
+2 Obzedat's Aid
+3 Renegade Rallier
+2 Thror's Map
+2 Utter End
+2 Witherbloom, the Balancer
+2 Canopy Vista
+7 Forest
+4 Great Arashin City
+4 Neglected Manor
+2 Plains
+4 Sandsteppe Citadel
+2 Swamp

@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-ubr-03
+# archetype: hard_control
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Atris, Oracle of Half-Truths
+2 Attunement
+4 Auntie's Sentence
+2 Blight Grenade
+3 Broken Concentration
+4 Burn Down the House
+2 Crosis's Charm
+4 Ertai's Scorn
+2 Lord Xander, the Collector
+2 Omenspeaker
+3 Pyroclastic Elemental
+2 Sizzling Changeling
+1 Walk the Plank
+2 Weave Fate
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+8 Island
+2 Mountain
+2 Peculiar Lighthouse
+2 Swamp
+4 Xander's Lounge

@@ -1,0 +1,27 @@
+# name: Train1200 p8-control-gwu-04
+# archetype: hard_control
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Arcane Subtraction
+2 Blossom Dryad
+2 Calix, Destiny's Hand
+1 Cleanse
+2 Devious Cover-Up
+1 Dispelling Exhale
+3 End Hostilities
+4 Infected Defector
+2 Inventive Iteration
+2 Mystical Dispute
+2 Protect the Negotiators
+2 Pulsar Squadron Ace
+2 Quandrix Pledgemage
+1 Steel-Plume Marshal
+2 Way of the Mind Sculptor
+3 Zulaport Duelist
+4 Abandoned Campground
+2 Cloudcrest Lake
+5 Forest
+4 Island
+2 Plains
+4 Prairie Stream
+4 Seachrome Coast

@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-bg-06
+# archetype: reanimator
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Back on Track
+2 Bookwurm
+2 Conqueror's Galleon
+4 Ghalta, Stampede Tyrant
+1 Gix's Command
+4 Grim Flayer
+2 Grim Reaper, Lethal Legionnaire
+3 Harvesttide Sentry
+1 Primal Witchstalker
+3 Prison Break
+3 Scout the City
+2 Su-Chi Cave Guard
+2 Tyvar, Jubilant Brawler
+3 Vraska's Finisher
+4 Bayou
+11 Forest
+4 Strangled Cemetery
+4 Swamp
+2 Woodland Cemetery

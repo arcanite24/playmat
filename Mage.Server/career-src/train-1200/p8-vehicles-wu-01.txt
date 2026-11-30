@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-wu-01
+# archetype: vehicles
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Abhorrent Oculus
+4 Alquist Proft, Master Sleuth
+1 Arni, Humble Scribe
+2 Audacious Infiltrator
+2 Cargo Ship
+1 Claim Jumper
+2 Daring Skyjek
+2 Depower
+3 Dorothea, Vengeful Victim
+1 Goblin Boom Keg
+3 Imperial Recovery Unit
+2 Meanders Guide
+4 Spectacular Spider-Man
+4 Startle
+2 Thopter Fabricator
+2 Adarkar Wastes
+4 Glacial Fortress
+7 Island
+6 Plains
+4 Seachrome Coast

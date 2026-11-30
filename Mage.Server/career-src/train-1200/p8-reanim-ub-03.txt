@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-ub-03
+# archetype: reanimator
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Back on Track
+4 Confusticate and Bebother
+2 Devour in Shadow
+3 Elite Instructor
+4 Ephara's Dispersal
+2 Furtive Courier
+2 Liliana, Death's Majesty
+2 Looter il-Kor
+4 Lord of the Forsaken
+2 Notion Rain
+2 Rangers' Refueler
+2 Research Assistant
+2 Star Whale
+2 Su-Chi Cave Guard
+9 Island
+4 Shipwreck Marsh
+4 Sunken Hollow
+6 Swamp
+2 Underground River

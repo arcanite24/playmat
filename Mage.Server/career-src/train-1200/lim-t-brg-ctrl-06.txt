@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-brg-ctrl-06
+# archetype: limited_ctrl
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agonizing Demise
+2 Allegiant General Pryde
+2 Anzrag's Rampage
+1 Biotech Specialist
+1 Boiling Blood
+2 Burrowing Razormaw
+1 Carnival Hellsteed
+2 Compound Fracture
+1 Consuming Ashes
+1 Cornered Crook
+2 Diresight
+1 Foggy Swamp Vinebender
+1 Grim Bounty
+1 Honored Hydra
+1 Humble Naturalist
+1 Origin of Metalbending
+1 Satyr Rambler
+1 Silverclad Ferocidons
+1 Soul of Shandalar
+1 Strife Scholar
+1 Sylvan Brushstrider
+1 Undead Servant
+2 Vigorspore Wurm
+2 Wasteland Viper
+1 Workshop Warchief
+1 Wrecking Beast
+2 Yavimaya Sapherd
+2 Cinder Glade
+2 Darigaaz's Caldera
+2 Deathcap Glade
+6 Forest
+6 Mountain
+5 Swamp
+2 Ziatora's Proving Ground

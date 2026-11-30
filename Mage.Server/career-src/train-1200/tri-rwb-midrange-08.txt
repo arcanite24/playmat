@@ -1,0 +1,26 @@
+# name: Train1200 tri-rwb-midrange-08
+# archetype: midrange
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Blur of Blades
+2 Captain Jean-Luc Picard
+2 Cruel Administrator
+4 Dominating Vampire
+1 Enduring Tenacity
+3 Human Torch, Johnny Storm
+2 Keldon Warcaller
+1 Neonate's Rush
+2 Purifying Dragon
+2 Ragged Playmate
+2 Scalestorm Summoner
+4 Shambling Ghoul
+1 Shrapnel Blast
+3 Snapdax, Apex of the Hunt
+3 Sonic Shrieker
+4 Blackcleave Cliffs
+2 Cinder Marsh
+6 Mountain
+2 Plains
+4 Razortrap Gorge
+4 Sulfurous Springs
+2 Swamp

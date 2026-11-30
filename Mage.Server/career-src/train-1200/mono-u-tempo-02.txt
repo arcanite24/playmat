@@ -1,0 +1,18 @@
+# name: Train1200 mono-u-tempo-02
+# archetype: tempo
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Exclude
+2 Faerie Mastermind
+3 Failed Inspection
+4 Gran-Gran
+3 Humbling Elder
+4 Kasmina, Enigmatic Mentor
+3 Lyra, Tolarian Archangel
+3 Mu Yanling, Sky Dancer
+4 Slither Blade
+3 Startle
+3 Stoic Sphinx
+1 The Black Arrow
+2 Throwing Knife
+22 Island

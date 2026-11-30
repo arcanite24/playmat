@@ -1,0 +1,24 @@
+# name: Train1200 tribal-br-vampire-01
+# archetype: tribal (Vampire)
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anje, Maid of Dishonor
+4 Bloodhall Priest
+2 Bloodline Necromancer
+1 Crowd's Favor
+2 Falkenrath Pit Fighter
+1 High-Society Hunter
+3 Insatiable Gorgers
+4 Insolent Neonate
+4 Nirkana Assassin
+2 Olivia's Bloodsworn
+1 Ravenous Bloodseeker
+1 Shatter
+4 Stromkirk Bloodthief
+3 Vampire Socialite
+4 Voldaren Bloodcaster
+4 Badlands
+4 Cinder Marsh
+6 Mountain
+2 Sulfurous Springs
+7 Swamp

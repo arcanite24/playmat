@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-wb-08
+# archetype: reanimator
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Accorder Paladin
+3 Ajani, Adversary of Tyrants
+2 Ballista Charger
+2 Blitz Leech
+2 Deal Broker
+4 Grave Strength
+3 Invasion of Tolvada
+3 Necropolis Regent
+2 Primary Research
+1 Rat King, Verminister
+3 Terrus Wurm
+2 Timely Hordemate
+3 Unforgiving One
+1 Wasteland Strangler
+4 Caves of Koilos
+2 Isolated Chapel
+4 Plains
+4 Shattered Sanctum
+11 Swamp

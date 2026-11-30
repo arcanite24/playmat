@@ -1,0 +1,26 @@
+# name: Train1200 guild-gw-aggro-04
+# archetype: aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aeolipile
+1 Anurid Brushhopper
+1 Arachnoid Adaptation
+1 Bee Sting
+3 Devoted Hero
+4 Elite Interceptor
+2 Flaxen Intruder
+2 Joined Researchers
+4 Meltstrider Eulogist
+4 Nissa's Defeat
+2 Pet Avengers
+2 Phalanx Tactics
+3 Rhys, the Evermore
+2 Thraben Inspector
+3 Throwing Knife
+1 Topple the Statue
+3 Voice of Resurgence
+4 Forest
+2 Grove of the Guardian
+4 Horizon Canopy
+4 Overgrown Farmland
+7 Plains

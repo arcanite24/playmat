@@ -1,0 +1,55 @@
+# name: Train1200 p8-brawl-bm-wub-11
+# archetype: brawl_bigmana
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherstorm Roc
+1 Ashes to Ashes
+1 Azorius Signet
+1 Bartizan Bats
+1 Bebop, Warthog Warrior
+1 Boreal Elemental
+1 Burrog Banemaker
+1 Cat-Owl
+1 Child of Night
+1 Dark Salvation
+1 Defiler of Dreams
+1 Dimir Cluestone
+1 Dimir Locket
+1 Disciple of the Ring
+1 Faller's Faithful
+1 Fear of Infinity
+1 Golden Egg
+1 Hive Mind Coprocessor
+1 Liturgy of Blood
+1 Mon Calamari Cruiser
+1 Oaken Siren
+1 Order of the Mirror
+1 Prosperous Pirates
+1 Riot Control
+1 Search Party Captain
+1 Silent Sentinel
+1 Sink into Stupor
+1 Sphinx's Disciple
+1 Stall for Time
+1 Torrential Gearhulk
+1 Tribute to Hunger
+1 Unesh, Criosphinx Sovereign
+1 Voidwing Hybrid
+1 Warden of Geometries
+1 A.I.M. Labs
+1 Arcane Sanctum
+1 Choked Estuary
+1 Cloudcrest Lake
+1 Darkslick Shores
+1 Drowned Catacomb
+1 Escape Tunnel
+6 Island
+1 Murky Sewer
+4 Plains
+1 Raffine's Tower
+1 Romulus
+1 Shipwreck Marsh
+1 Soured Springs
+1 Sunken Hollow
+2 Swamp
+1 Underground River

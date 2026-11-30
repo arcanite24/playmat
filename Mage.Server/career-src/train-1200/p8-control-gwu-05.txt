@@ -1,0 +1,26 @@
+# name: Train1200 p8-control-gwu-05
+# archetype: hard_control
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Amazing Acrobatics
+3 Darkslick Drake
+2 Doc Ock, Sinister Scientist
+1 Dwarven Priest
+3 Keep Safe
+2 Metropolis Sprite
+2 Moment of Valor
+3 Oketra's Attendant
+1 Radical Idea
+4 Restore the Peace
+2 Serum Snare
+1 Shredding Winds
+3 Sphinx's Insight
+2 Thassa's Rebuff
+3 Voidwielder
+4 Abandoned Campground
+4 Cloudcrest Lake
+4 Deserted Beach
+2 Forest
+2 Fortified Beachhead
+8 Island
+2 Plains

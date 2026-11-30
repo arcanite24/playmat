@@ -1,0 +1,17 @@
+# name: Train1200 p8-ramp-g-10
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ayula, Queen Among Bears
+3 Bitterbow Sharpshooters
+2 Bulette
+3 David and Carol Marcus, Creators
+4 Growing Rites of Itlimoc
+3 Hooting Mandrills
+4 Prophetic Prism
+2 Rootrider Faun
+2 Scaleguard Sentinels
+4 Spinewoods Armadillo
+1 Sunbringer's Touch
+2 Trash the Town
+26 Forest

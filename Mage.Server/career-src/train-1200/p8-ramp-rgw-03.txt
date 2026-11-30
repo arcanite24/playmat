@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-rgw-03
+# archetype: bigmana_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Annie Joins Up
+3 Bayek of Siwa
+4 Clarion Conqueror
+3 Dowsing Device
+2 Hellkite Whelp
+1 Incandescent Aria
+2 Jor Kadeen, First Goldwarden
+3 Kindly Ancestor
+2 Pigment Wrangler
+3 Prosperous Innkeeper
+2 Renegade Tactics
+2 Selfless Safewright
+2 Sunshot Militia
+2 Vessel of Volatility
+2 Wrap in Flames
+4 Battlefield Forge
+4 Forest
+4 Inspiring Vantage
+4 Jetmir's Garden
+5 Mountain
+2 Plains
+2 Sunbaked Canyon

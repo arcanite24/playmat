@@ -1,0 +1,24 @@
+# name: Train1200 guild-br-bigmana-17
+# archetype: bigmana
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Armus, Skin of Evil
+3 Bloodhall Priest
+1 Burn Down the House
+2 Chandra, Torch of Defiance
+1 Cryptex
+2 Farid, Enterprising Salvager
+3 Fireforger's Puzzleknot
+4 Gadrak, the Crown-Scourge
+3 Reckless Lackey
+3 Smaug, Wicked Worm
+4 Spikefield Hazard
+1 Sticky Fingers
+1 Sunset Strikemaster
+1 The Bloodsky Massacre
+4 The Scorpion God
+2 Blackcleave Cliffs
+4 Dragonskull Summit
+4 Haunted Ridge
+13 Mountain
+2 Swamp

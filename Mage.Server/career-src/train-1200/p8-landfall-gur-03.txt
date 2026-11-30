@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-gur-03
+# archetype: landfall
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Abomination, Terrifying Titan
+1 Fblthp, Impossibly Lost
+4 Goblin Trailblazer
+1 Invasion of the Giants
+4 Izzet Cluestone
+4 Keldon Raider
+3 Pacesetter Paragon
+2 Purifying Dragon
+2 Redrock Sentinel
+3 Renowned Weaponsmith
+3 Stormwing Entity
+2 Stratosoarer
+3 The Last Agni Kai
+4 Brokers Hideout
+2 Forest
+1 Island
+4 Mountain
+4 Peculiar Lighthouse
+2 Shivan Reef
+4 Spirebluff Canal
+4 Stormcarved Coast

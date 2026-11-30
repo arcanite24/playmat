@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-rg-02
+# archetype: vehicles
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ball Lightning
+4 Boggart Ram-Gang
+2 Boommobile
+1 Chandra, the Firebrand
+1 Charging Strifeknight
+2 Hero of the Games
+2 Rigging Runner
+3 Rocketeer Boostbuggy
+2 Soul of the Harvest
+3 Stensia Uprising
+3 Sudden Shock
+4 Tomakul Honor Guard
+2 Voltaic Brawler
+2 War Balloon
+3 Yuyan Archers
+4 Bleeding Woods
+2 Forest
+11 Mountain
+2 Rockfall Vale
+4 Stomping Ground

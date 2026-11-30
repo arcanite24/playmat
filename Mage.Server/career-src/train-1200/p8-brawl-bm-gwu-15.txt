@@ -1,0 +1,55 @@
+# name: Train1200 p8-brawl-bm-gwu-15
+# archetype: brawl_bigmana
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerith, Last Ancient
+1 Aetherling
+1 Air Servant
+1 Alabaster Kirin
+1 Arcanist's Owl
+1 Argivian Cavalier
+1 Artisan's Sorrow
+1 Assassin Den
+1 Azorius Keyrune
+1 Bilbo Baggins, Burglar
+1 Break Asunder
+1 Bred for the Hunt
+1 Brightspear Zealot
+1 Cradle Clearcutter
+1 Cryptolith Rite
+1 Daughter of the Deep
+1 Drogskol Reaver
+1 Gallant Citizen
+1 Groundshaker Sliver
+1 Into the Flood Maw
+1 Kruphix, God of Horizons
+1 Midnight Clock
+1 Oashra Cultivator
+1 Pledge of Unity
+1 Pond Prophet
+1 Pop Quiz
+1 Rosemane Centaur
+1 Ruthless Predation
+1 Search for Azcanta
+1 Timberland Ancient
+1 Titan's Presence
+1 Trusty Companion
+1 Wingfold Pteron
+1 Wretched Gryff
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Botanical Sanctum
+1 Dreamroot Cascade
+4 Forest
+1 Hinterland Harbor
+2 Island
+1 Lakeside Shack
+1 Lumbering Falls
+6 Plains
+1 Prairie Stream
+1 Riveteers Overlook
+1 Spara's Headquarters
+1 Tangled Islet
+1 Transformative Commons
+1 Vineglimmer Snarl
+1 Yavimaya Coast

@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-gw-10
+# archetype: bigmana_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ao, the Dawn Sky
+3 Caradora, Heart of Alacria
+2 Citanul Hierophants
+2 Citanul Woodreaders
+4 Collision Course
+2 Colossal Dreadmaw
+1 Discerning Financier
+1 Fumigate
+4 Great Forest Druid
+3 Greenwarden of Murasa
+2 Master Skald
+2 Mimic
+1 Prying Blade
+1 Stalwart Valkyrie
+4 Three Tree Scribe
+12 Forest
+4 Grove of the Guardian
+4 Plains
+4 Sunpetal Grove
+2 Vigorbloom Annex

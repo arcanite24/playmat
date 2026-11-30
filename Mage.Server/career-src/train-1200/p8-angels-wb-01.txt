@@ -1,0 +1,24 @@
+# name: Train1200 p8-angels-wb-01
+# archetype: tribal_big (Angel)
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Amalia Benavides Aguirre
+2 Archway Angel
+2 Bloodthirsty Aerialist
+2 Dark Dabbling
+4 Exalted Sunborn
+1 High Priest of Penance
+2 Kunoros, Hound of Athreos
+2 Liesa, Forgotten Archangel
+1 Liliana's Influence
+3 Markov Purifier
+3 Silver Sable, Mercenary Leader
+3 Spreading Rot
+1 Starscape Cleric
+3 The Sackville-Bagginses
+2 Vadmir, New Blood
+2 Caves of Koilos
+4 Concealed Courtyard
+4 Isolated Chapel
+7 Plains
+8 Swamp

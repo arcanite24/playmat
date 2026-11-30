@@ -1,0 +1,19 @@
+# name: Train1200 mono-r-gowide-07
+# archetype: gowide
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Axiom Engraver
+3 Byway Barterer
+2 Chandra, Torch of Defiance
+2 Dreamstalker Manticore
+1 Falkenrath Pit Fighter
+4 Goblin Tomb Raider
+2 Kavaron Harrier
+4 Krenko's Buzzcrusher
+4 Mouser Attack!
+3 Reckless Lackey
+2 Soulbright Seeker
+1 Tweeze
+2 Valley Dasher
+4 Zariel, Archduke of Avernus
+22 Mountain

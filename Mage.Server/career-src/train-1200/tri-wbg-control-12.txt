@@ -1,0 +1,27 @@
+# name: Train1200 tri-wbg-control-12
+# archetype: control
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bone Dragon
+1 Congregate
+2 Crooked Custodian
+3 Divine Smite
+2 Eject the Warp Core
+1 Elite Interceptor
+3 Erebos, Bleak-Hearted
+1 Fierce Retribution
+4 Final Payment
+2 Kinzu of the Bleak Coven
+3 Oblivion Sower
+2 Planar Outburst
+4 Preacher of the Schism
+3 Return to Nature
+1 Scuttling Butler
+2 Shredder, Unrelenting
+4 Caves of Koilos
+4 Forest
+4 Great Arashin City
+2 Neglected Manor
+2 Plains
+4 Shattered Sanctum
+5 Swamp

@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rw-mid-05
+# archetype: brawl_mid
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alaborn Grenadier
+1 Alchemist's Vial
+1 Ampryn Tactician
+1 Aziza, Mage Tower Captain
+1 Bruse Tarl, Roving Rancher
+1 Chandra's Revolution
+1 Crush Contraband
+1 Curious Farm Animals
+1 Daysquad Marshal
+1 Fearful Villager
+1 Fin Fang Foom
+1 Gates Ablaze
+1 Ghirapur Osprey
+1 Gods' Hall Guardian
+1 Graceblade Artisan
+1 Imodane's Recruiter
+1 Impolite Entrance
+1 Joust
+1 Lightning Berserker
+1 Militia Rallier
+1 Nyxborn Brute
+1 Oread of Mountain's Blaze
+1 Pigment Storm
+1 Repeating Barrage
+1 Ritual Guardian
+1 Spirit Mascot
+1 Steel Seraph
+1 Sunhome Stalwart
+1 Surtland Flinger
+1 Swift Kick
+1 Thorin Oakenshield
+1 Transcendent Archaic
+1 Truefire Paladin
+1 Vaultbreaker
+1 Wojek Bodyguard
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Inspiring Vantage
+11 Mountain
+5 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-bgu-02
+# archetype: bigmana_ramp
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Cha'DIch Investigator
+4 Darkwater Egg
+2 Dimir Signet
+1 Disinformation Campaign
+4 Easy Prey
+2 Exdeath, Void Warlock
+2 Gisa and Geralf
+3 Gnarlroot Trapper
+2 Kothophed, Soul Hoarder
+4 Sin, Spira's Punishment
+2 Sultai Devotee
+1 The Ancient One
+3 The Swarmweaver
+1 Villainous Wrath
+4 Deathcap Glade
+2 Forest
+3 Island
+4 Llanowar Wastes
+2 Overgrown Tomb
+4 Strangled Cemetery
+6 Swamp

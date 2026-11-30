@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-gwu-04
+# archetype: bigmana_ramp
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aven Liberator
+3 Azorius Cluestone
+2 Briarhorn
+2 Chart a Course
+1 Daily Bugle Newspaper
+4 Dauntless River Marshal
+1 End Hostilities
+2 Fateful Absence
+3 Fear of Immobility
+2 Giant Adephage
+2 Humble the Brute
+2 Noyan Dar, Roil Shaper
+3 Ojer Taq, Deepest Foundation
+4 They Went This Way
+4 Brushland
+2 Canopy Vista
+2 Forest
+4 Horizon Canopy
+2 Island
+4 Overgrown Farmland
+8 Plains

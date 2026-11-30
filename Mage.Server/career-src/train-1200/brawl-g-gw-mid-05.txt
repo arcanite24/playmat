@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-gw-mid-05
+# archetype: brawl_mid
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alert Heedbonder
+1 Ancient Spider
+1 Archdruid's Charm
+1 Avacyn's Pilgrim
+1 Bastion Enforcer
+1 Battle Mammoth
+1 Black Panther, Vanguard
+1 Blossom Prancer
+1 Cacophodon
+1 Chrome Replicator
+1 Citizen's Arrest
+1 Conifer Strider
+1 Damning Verdict
+1 Dauntless Escort
+1 Devout Decree
+1 Diamond Mare
+1 Divine Gambit
+1 Drannith Healer
+1 Forgotten Sentinel
+1 Harsh Annotation
+1 Kazandu Nectarpot
+1 Loxodon Sergeant
+1 Master Symmetrist
+1 Mindful Biomancer
+1 Mugato
+1 Protective Response
+1 Rishkar, Peema Renegade
+1 Rosemane Centaur
+1 Seeker of Sunlight
+1 Silhana Wayfinder
+1 Spiders-Man, Heroic Horde
+1 Stormbeacon Blade
+1 Suntail Hawk
+1 Surrak and Goreclaw
+1 Wandering Troubadour
+1 Brushland
+1 Canopy Vista
+1 Etched Cornfield
+11 Forest
+1 Grove of the Guardian
+1 Horizon Canopy
+1 Overgrown Farmland
+5 Plains
+1 Razorverge Thicket
+1 Sunpetal Grove
+1 Vigorbloom Annex

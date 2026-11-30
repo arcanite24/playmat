@@ -1,0 +1,25 @@
+# name: Train1200 guild-gw-gowide-07
+# archetype: gowide
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ascendant Packleader
+1 Attuned Hunter
+3 Avatar of the Resolute
+1 Containment Breach
+2 Crocodile of the Crossing
+1 Fungal Plots
+4 Herald of Dromoka
+4 Kami of Transience
+2 Lion Heart
+2 Luxurious Libation
+4 Sigarda, Champion of Light
+2 Skymarcher Aspirant
+3 Solarium Sentry
+2 Sudden Spinnerets
+2 Surrak, the Hunt Caller
+3 Unforgiving Aim
+4 Canopy Vista
+10 Forest
+4 Grove of the Guardian
+2 Plains
+2 Razorverge Thicket

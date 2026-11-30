@@ -143,17 +143,43 @@ fn hand_likelihood(
 }
 
 #[inline]
-fn card_threat_mask(def: &playmat_engine::card::CardDef, opp_untapped_lands: usize) -> u8 {
-    if def.types.contains(&playmat_engine::card::CardType::Land) {
+fn card_threat_mask(def: &playmat_engine::card::CardDef, opp_avail_mana: usize) -> u16 {
+    use playmat_engine::card::{AbilityDef, CardType};
+    if def.types.contains(&CardType::Land) {
         return 1 << 7;
     }
-    let mut m = 0u8;
-    if def.types.contains(&playmat_engine::card::CardType::Creature) {
+    let mut m = 0u16;
+    if def.types.contains(&CardType::Creature) {
         m |= 1 << 6;
     }
-    let is_instant = def.types.contains(&playmat_engine::card::CardType::Instant)
-        || def.abilities.contains(&playmat_engine::card::AbilityDef::FlashAbility);
-    if is_instant && (def.mana_value() as usize) <= opp_untapped_lands {
+    if def.types.contains(&CardType::Artifact)
+        || def.types.contains(&CardType::Enchantment)
+        || def.types.contains(&CardType::Planeswalker)
+    {
+        m |= 1 << 11;
+    }
+    if def.mana_value() >= 5 {
+        m |= 1 << 10;
+    }
+    if def.abilities.iter().any(|a| a.mana().is_some()) {
+        m |= 1 << 8;
+    }
+    if def.subtypes.iter().any(|s| s == "Vehicle")
+        || def.abilities.iter().any(|a| {
+            a.from_graveyard()
+                || matches!(
+                    a,
+                    AbilityDef::FlashbackAbility { .. }
+                        | AbilityDef::HarmonizeAbility { .. }
+                        | AbilityDef::EscapeAbility { .. }
+                        | AbilityDef::MayhemAbility { .. }
+                )
+        })
+    {
+        m |= 1 << 9;
+    }
+    let is_instant = def.types.contains(&CardType::Instant) || def.abilities.contains(&AbilityDef::FlashAbility);
+    if is_instant && (def.mana_value() as usize) <= opp_avail_mana {
         m |= 1 << 5;
     }
     let k = crate::policy::spell_kind(def);
@@ -176,19 +202,19 @@ fn card_threat_mask(def: &playmat_engine::card::CardDef, opp_untapped_lands: usi
 }
 
 #[inline]
-fn mask_to_belief_meta(mask: u8) -> [f32; BELIEF_META_F] {
+fn mask_to_belief_meta(mask: u16) -> [f32; BELIEF_META_F] {
     let mut out = [0.0f32; BELIEF_META_F];
     for (k, slot) in out.iter_mut().enumerate() {
-        if (mask & (1 << k)) != 0 {
+        if (mask & (1u16 << k)) != 0 {
             *slot = 1.0;
         }
     }
     out
 }
 
-/// Applies Bayesian log-odds tilting from the 8-dim auxiliary threat head (`tl`) onto card-belief log-weights
+/// Applies Bayesian log-odds tilting from the 8/12-dim auxiliary threat head (`tl`) onto card-belief log-weights
 /// `base_ll`, subtracting the proposal distribution's empirical log-odds `logit(p0_k)` so rare threats with
-/// `p0_k < P*(y_k) < 0.5` are upweighted instead of penalized.
+/// `p0_k < P*(y_k) < 0.5` are upweighted instead of penalized. Non-finite `tl[k]` slots are skipped cleanly.
 pub(crate) fn apply_threat_tilt(
     base_ll: &mut [f32],
     feats: &[[f32; BELIEF_META_F]],
@@ -209,6 +235,9 @@ pub(crate) fn apply_threat_tilt(
     let inv_q = 1.0 / q_sum.max(1e-12);
     let mut delta = [0.0f32; BELIEF_META_F];
     for k in 0..BELIEF_META_F {
+        if !tl[k].is_finite() {
+            continue;
+        }
         let mut p0 = 0.0f64;
         for (j, y) in feats.iter().enumerate() {
             p0 += q[j] * inv_q * (y[k] as f64);
@@ -275,16 +304,8 @@ pub(crate) fn sample_games_weighted(
             .collect();
         let z = net.belief(state, &pool_cids);
         let mut logit: std::collections::HashMap<u32, f32> = pool_cids.iter().copied().zip(z).collect();
-        let opp_untapped_lands = root
-            .snapshot
-            .battlefield
-            .iter()
-            .filter(|id| {
-                let o = root.snapshot.obj(**id);
-                o.controller == opp && !o.tapped && o.is(playmat_engine::card::CardType::Land)
-            })
-            .count();
-        if d.config.belief_pass && root.snapshot.active != Some(opp) && opp_untapped_lands >= 2 {
+        let opp_avail_mana = crate::policy::usable_mana_total(&root.snapshot, opp) as usize;
+        if d.config.belief_pass && root.snapshot.active != Some(opp) && opp_avail_mana >= 2 {
             for (id, _) in &unseen_list {
                 let def = &root.snapshot.obj(*id).def;
                 let cid = obs::card_id_for_buckets(&def.name, buckets);
@@ -293,9 +314,9 @@ pub(crate) fn sample_games_weighted(
                 let is_creature = def.types.contains(&playmat_engine::card::CardType::Creature) && !is_instant;
                 let mv = def.mana_value() as usize;
                 if let Some(v) = logit.get_mut(&cid) {
-                    if is_instant && mv <= opp_untapped_lands {
+                    if is_instant && mv <= opp_avail_mana {
                         *v += 0.30;
-                    } else if is_creature && mv > 0 && mv <= opp_untapped_lands {
+                    } else if is_creature && mv > 0 && mv <= opp_avail_mana {
                         *v -= 0.20;
                     }
                 }
@@ -303,11 +324,11 @@ pub(crate) fn sample_games_weighted(
         }
         // Build shuffleable unseen pool (ObjId, cid, card_ll, threat_mask) once with zero Game clones.
         let need_threat = (d.config.threat_w > 0 && net.has_threat()) || d.config.belief_ms;
-        let mut fixed_threat_mask = 0u8;
+        let mut fixed_threat_mask = 0u16;
         if need_threat {
             for &id in opp_hand_orig {
                 if fixed_in_hand(&id) {
-                    fixed_threat_mask |= card_threat_mask(&root.snapshot.obj(id).def, opp_untapped_lands);
+                    fixed_threat_mask |= card_threat_mask(&root.snapshot.obj(id).def, opp_avail_mana);
                 }
             }
         }
@@ -316,7 +337,7 @@ pub(crate) fn sample_games_weighted(
             id: ObjId,
             cid: u32,
             ll: f32,
-            tmask: u8,
+            tmask: u16,
         }
         let pool_cards: Vec<PoolCard> = opp_hand_orig
             .iter()
@@ -326,7 +347,7 @@ pub(crate) fn sample_games_weighted(
                 let def = &root.snapshot.obj(id).def;
                 let cid = obs::card_id_for_buckets(&def.name, buckets);
                 let ll = logit.get(&cid).copied().unwrap_or(0.0);
-                let tmask = if need_threat { card_threat_mask(def, opp_untapped_lands) } else { 0 };
+                let tmask = if need_threat { card_threat_mask(def, opp_avail_mana) } else { 0 };
                 PoolCard { id, cid, ll, tmask }
             })
             .collect();
@@ -346,7 +367,7 @@ pub(crate) fn sample_games_weighted(
         let mut my_dummy = vec![0u8; if d.config.belief_ms { 0 } else { my_unseen_lib_len }];
         let mut prop_picks: Vec<Vec<usize>> = Vec::with_capacity(n_draw);
         let mut base_ll: Vec<f32> = Vec::with_capacity(n_draw);
-        let mut prop_masks: Vec<u8> = Vec::with_capacity(n_draw);
+        let mut prop_masks: Vec<u16> = Vec::with_capacity(n_draw);
         let mut prop_feats: Vec<[f32; BELIEF_META_F]> =
             if threat_logits.is_some() { Vec::with_capacity(n_draw) } else { Vec::new() };
 
@@ -426,7 +447,7 @@ pub(crate) fn sample_games_weighted(
             // 1. Sum exact posterior mass per distinct unseen-hand card-ID multiset.
             // 2. Order multisets by threat stratum (playable_instant/counter/sweeper, full threat_mask, cids)
             //    so any threat stratum with posterior mass >= 1/eff_k is guaranteed representation without mode collapse.
-            let mut by_hand: std::collections::HashMap<Vec<u32>, (f64, usize, u8)> = std::collections::HashMap::new();
+            let mut by_hand: std::collections::HashMap<Vec<u32>, (f64, usize, u16)> = std::collections::HashMap::new();
             for (j, chosen) in prop_picks.iter().enumerate() {
                 let mut key: Vec<u32> = chosen.iter().map(|&pi| pool_cards[pi].cid).collect();
                 key.sort_unstable();
@@ -434,7 +455,7 @@ pub(crate) fn sample_games_weighted(
                 let mask = prop_masks[j];
                 by_hand.entry(key).and_modify(|e| e.0 += pj).or_insert((pj, j, mask));
             }
-            let mut strata: Vec<(Vec<u32>, f64, usize, u8)> =
+            let mut strata: Vec<(Vec<u32>, f64, usize, u16)> =
                 by_hand.into_iter().map(|(k_cids, (p, j, mask))| (k_cids, p, j, mask)).collect();
             strata.sort_by(|a, b| {
                 let sa = ((a.3 >> 5) & 1, a.3 & 0x03, a.3);
@@ -783,12 +804,34 @@ impl DecisionPolicy for Recording {
             return self.inner.decide(d);
         }
         self.seen.observe(d.game);
-        if (mix(&mut self.rng) % 1000) as u32 >= self.keep {
+        let eff_keep = if self.keep == 0 || self.keep >= 1000 {
+            self.keep
+        } else {
+            let sharp = !d.game.stack.is_empty()
+                || d.game.moding.is_some()
+                || d.game.resolving_item.is_some()
+                || matches!(
+                    d.game.step,
+                    Some(playmat_engine::state::Step::DeclareAttackers | playmat_engine::state::Step::DeclareBlockers)
+                )
+                || d.candidates.len() >= 4;
+            if sharp {
+                (self.keep + (1000 - self.keep) / 2).min(950)
+            } else if d.candidates.len() <= 2 {
+                (self.keep * 65 / 100).max(150)
+            } else {
+                self.keep
+            }
+        };
+        if (mix(&mut self.rng) % 1000) as u32 >= eff_keep {
             if let Some(fi) = self.fast_iters {
                 let mut cfg = d.config.clone();
                 cfg.iters = fi.max(2);
                 cfg.consider = cfg.consider.min(4);
                 cfg.samples = cfg.samples.min(2);
+                cfg.temp = cfg.temp.min(400);
+                cfg.forced_k = 0;
+                cfg.dyn_iters = false;
                 let df = Decision {
                     game: d.game,
                     seat: d.seat,

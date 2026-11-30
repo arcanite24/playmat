@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-rg-aggro-02
+# archetype: brawl_aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alloy Animist
+1 Baloth Pup
+1 Bathe in Dragonfire
+1 Belligerent Sliver
+1 Bonecrusher Giant
+1 Cheering Crowd
+1 Clan Guildmage
+1 Clear Shot
+1 Conspicuous Snoop
+1 Curse of the Werefox
+1 Fynn, the Fangbearer
+1 Goblin Assault Team
+1 Jake Sisko, War Correspondent
+1 Kickoff Celebrations
+1 Loam Larva
+1 Nervous Gardener
+1 Netcaster Spider
+1 Nettle Sentinel
+1 Plasma Cascade
+1 Quilled Wolf
+1 Radagast of Rhosgobel
+1 Raging Regisaur
+1 Satyr Nyx-Smith
+1 Savage Stomp
+1 Sidewinder Naga
+1 Silverfur Partisan
+1 Slagdrill Scrapper
+1 Slaughterhorn
+1 Sparkhunter Masticore
+1 Spectrum Sentinel
+1 Sprouting Goblin
+1 Stoneshock Giant
+1 Tendril of the Mycotyrant
+1 Truck Toss
+1 Voracious Typhon
+1 Vorinclex, Monstrous Raider
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+10 Forest
+1 Karplusan Forest
+5 Mountain
+1 Racers' Ring
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground
+1 Temple of Abandon

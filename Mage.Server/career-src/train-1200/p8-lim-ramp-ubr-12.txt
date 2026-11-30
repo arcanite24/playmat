@@ -1,0 +1,41 @@
+# name: Train1200 p8-lim-ramp-ubr-12
+# archetype: limited_ramp
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Craterize
+1 Crosis's Attendant
+1 Crowded Crypt
+1 Defiant Salvager
+2 Dokuchi Shadow-Walker
+1 Dowsing Device
+2 Forgeborn Oreads
+1 Get the Point
+2 Gwendlyn Di Corci
+2 Hypersonic Dragon
+1 Kuja, Genome Sorcerer
+2 Lake-town Mariners
+1 Mogis's Warhound
+1 Obyra, Dreaming Duelist
+1 Pestilent Syphoner
+1 Pull from Tomorrow
+1 Runaway Steam-Kin
+1 Scaldkin
+1 Scorch Rider
+1 Shipwreck Singer
+1 Silburlind Snapper
+1 Silumgar Monument
+1 Smelt-Ward Gatekeepers
+1 Starfall
+1 Stromkirk Noble
+1 Sugar Rush
+1 Thirst for Meaning
+2 Tidecaller Mentor
+1 Valakut Predator
+2 Cinder Marsh
+2 Crosis's Catacombs
+2 Crumbling Necropolis
+6 Island
+4 Mountain
+2 Riveteers Overlook
+5 Swamp
+2 Xander's Lounge

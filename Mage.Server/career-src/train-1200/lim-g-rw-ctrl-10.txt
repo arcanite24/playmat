@@ -1,0 +1,33 @@
+# name: Train1200 lim-g-rw-ctrl-10
+# archetype: limited_ctrl
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Airbending Lesson
+1 Archangel Avacyn
+1 Avengers Disassembled
+1 Blessed Spirits
+2 Bolt of Keranos
+1 Burning-Fist Minotaur
+1 Casey Jones, Jury-Rig Justiciar
+1 Clive, Ifrit's Dominant
+2 Clockwork Servant
+2 Crib Swap
+2 Expose Evil
+2 Hanweir Garrison
+2 Makeshift Battalion
+2 Makindi Aeronaut
+1 Nimble-Blade Khenra
+1 Purphoros's Emissary
+2 Release the Gremlins
+1 Shatter
+1 Shattering Blow
+2 Shepherding Spirits
+1 Sozin's Comet
+1 Stand Up for Yourself
+2 Teapot Slinger
+2 Valorous Steed
+2 Clifftop Retreat
+2 Dalkovan Encampment
+1 Dedicated Commons
+11 Mountain
+9 Plains

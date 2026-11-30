@@ -1,0 +1,26 @@
+# name: Train1200 p8-angels-wb-03
+# archetype: tribal_big (Angel)
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alchemist's Assistant
+4 Angel of Suffering
+2 Angelic Skirmisher
+2 Boon-Bringer Valkyrie
+2 Bounty Hunter
+1 Creeping Chill
+3 Danitha Capashen, Paragon
+2 Eradicator Valkyrie
+3 Foggy Swamp Hunters
+2 Foot Mystic
+1 Fumigate
+1 Morlun, Devourer of Spiders
+2 Skullport Merchant
+2 Tragic Trajectory
+3 Vampire of the Dire Moon
+2 Voidforged Titan
+1 Vona, Butcher of Magan
+2 Caves of Koilos
+4 Great Arashin City
+4 Meticulous Commons
+2 Plains
+13 Swamp

@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-bg-aggro-02
+# archetype: limited_aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Assassin's Trophy
+2 Bitterblade Warrior
+1 Blightreaper Thallid
+1 Boneyard Lurker
+1 Cabal Trainee
+1 Cactuar
+1 Catacomb Sifter
+2 Deadbridge Goliath
+1 Drag to the Roots
+1 Faunsbane Troll
+1 Foolish Fate
+1 Hazel's Nocturne
+2 Ice Cream Kitty
+1 Lampad of Death's Vigil
+1 Leech Fanatic
+1 Lurking Lizards
+1 Noose Constrictor
+1 Sorin's Thirst
+1 Starscape Cleric
+2 Surly Farrier
+2 Surrak, Elusive Hunter
+1 Tear Asunder
+1 Thoughtweft Charge
+1 Tifa's Limit Break
+1 Titanic Growth
+2 Trade Route Envoy
+2 Tyrranax Rex
+2 Vraska's Finisher
+1 Zenith Chronicler
+1 Deathcap Glade
+13 Forest
+2 Overgrown Tomb
+2 Strangled Cemetery
+5 Swamp

@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-wu-aggro-02
+# archetype: limited_aggro
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ant-Man, Scott Lang
+1 Archmage's Newt
+1 Attentive Sunscribe
+1 Battlewise Valor
+1 Beaming Defiance
+2 Befuddle
+2 Bubbling Cauldron
+1 Built to Last
+2 Demystify
+1 Deputy of Acquittals
+1 Dream Trawler
+2 Elesh Norn
+1 Elite Guardmage
+1 Expedition Envoy
+1 Fading Hope
+1 Faerie Vandal
+1 King T'Challa
+2 Kinjalli's Sunwing
+1 Lake-town Toymaker
+1 Mavren Fein, Dusk Apostle
+1 Prowling Caracal
+1 Quake, Agent of S.H.I.E.L.D.
+2 Seagraf Skaab
+2 Soulknife Spy
+2 Starfighter Pilot
+1 Steadfast Paladin
+1 Sterling Keykeeper
+1 Sun-Dappled Celebrant
+1 Usher of the Fallen
+2 Abandoned Campground
+2 Adarkar Wastes
+1 Cloudcrest Lake
+4 Island
+14 Plains

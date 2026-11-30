@@ -1,0 +1,28 @@
+# name: Train1200 p8-vehicles-wbg-03
+# archetype: vehicles
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ambulatory Edifice
+2 Creakwood Safewright
+1 Debris Beetle
+2 Demonic Taskmaster
+3 Fire Nation Warship
+2 Fleecemane Lion
+2 Hagra Sharpshooter
+2 Ironclad Slayer
+2 Kalonian Tusker
+3 Keen-Eyed Curator
+1 Meltstrider Eulogist
+4 Night Market Guard
+2 Salt Road Skirmish
+4 Subway Train
+2 Swordwise Centaur
+1 Tooth Collector
+2 Twins of Maurer Estate
+4 Bayou
+5 Forest
+4 Overgrown Tomb
+2 Plains
+2 Strangled Cemetery
+2 Swamp
+4 Woodland Cemetery

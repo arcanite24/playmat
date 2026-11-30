@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-wub-03
+# archetype: hard_control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Abjure
+1 Censor
+2 Confounding Riddle
+2 Devastating Mastery
+3 Excavation Elephant
+2 Immortal Servitude
+2 Lumbering Laundry
+2 Pile On
+3 Plumecreed Mentor
+4 Pressure Point
+3 Stir Up Trouble
+4 Tezzeret's Betrayal
+2 Whiplash, Vengeful Engineer
+1 Wickerfolk Indomitable
+4 Arcane Sanctum
+4 Glacial Fortress
+2 Island
+2 Meticulous Commons
+6 Plains
+4 Raffine's Tower
+3 Swamp

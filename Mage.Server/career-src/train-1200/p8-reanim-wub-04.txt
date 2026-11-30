@@ -1,0 +1,27 @@
+# name: Train1200 p8-reanim-wub-04
+# archetype: reanimator
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Absolute Virtue
+2 Bishop of Rebirth
+3 Chitin Gravestalker
+4 Evangel of Synthesis
+2 Firja's Retribution
+1 Geist of the Moors
+2 Grasp of Darkness
+2 Ojutai's Command
+2 Ormos, Archive Keeper
+2 Rite of the Moth
+2 Stern Lesson
+1 Sultai Skullkeeper
+4 The Ancient One
+2 The Tale of Tamiyo
+1 Time Wipe
+2 Void Rend
+4 Arcane Sanctum
+2 Darkslick Shores
+3 Island
+4 Murky Sewer
+6 Plains
+4 Raffine's Tower
+2 Swamp

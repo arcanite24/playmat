@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-wb-07
+# archetype: vehicles
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Biting-Palm Ninja
+1 Faith of the Devoted
+4 General Kudro of Drannith
+3 Graven Abomination
+1 Greed's Gambit
+2 Isareth the Awakener
+2 Luxurious Locomotive
+2 Mukotai Soulripper
+3 Ovalchase Dragster
+2 Ruin Raider
+4 Seasoned Hallowblade
+4 Silverquill Silencer
+3 Tenacious Underdog
+2 Weigh Down
+2 Caves of Koilos
+4 Great Arashin City
+4 Meticulous Commons
+2 Plains
+11 Swamp

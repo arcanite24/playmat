@@ -1,0 +1,19 @@
+# name: Train1200 mono-w-midrange-08
+# archetype: midrange
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aeolipile
+4 Baneslayer Angel
+1 Battle Menu
+1 Champions from Beyond
+4 Envoy of Okinec Ahau
+2 Heliod, Sun-Crowned
+4 Intrepid Adversary
+4 Leonin Skyhunter
+4 Phyrexian Vindicator
+2 Reluctant Dounguard
+3 Test of Conviction
+3 The Fall of Lord Konda
+1 Throwing Knife
+1 Topple the Statue
+23 Plains

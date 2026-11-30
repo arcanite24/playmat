@@ -1,0 +1,25 @@
+# name: Train1200 tribal-br-goblin-01
+# archetype: tribal (Goblin)
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Akki Ember-Keeper
+4 Boggart Brute
+2 Boggart Cursecrafter
+3 Bolg's Company
+2 Bolg, Erebor's Reckoning
+2 Chaos Spewer
+1 Close Quarters
+3 Dynamite Diver
+2 Front Porch Sentries
+3 Goblin Glory Chaser
+2 Goblin Javelineer
+2 Goblin Maskmaker
+1 Green Goblin, Revenant
+2 Rabid Gnaw
+3 Sourbread Auntie
+2 The Great Goblin
+4 Blackcleave Cliffs
+2 Cinder Marsh
+4 Haunted Ridge
+10 Mountain
+2 Swamp

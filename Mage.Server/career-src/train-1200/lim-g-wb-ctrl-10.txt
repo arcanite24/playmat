@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-wb-ctrl-10
+# archetype: limited_ctrl
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerial Responder
+1 Akroma's Vengeance
+2 Angel of the Ruins
+1 Auntie's Sentence
+1 Baleful Mastery
+1 Battle Brawler
+1 Benalish Sleeper
+1 Bog Naughty
+2 Bone Picker
+1 Boon-Bringer Valkyrie
+2 Caligo Skin-Witch
+1 Deathpact Angel
+1 Divine Verdict
+1 Egon, God of Death
+1 Fiendslayer Paladin
+1 Gibbering Barricade
+1 Liesa, Forgotten Archangel
+1 Malevolent Witchkite
+1 Pactdoll Terror
+2 Pharika's Libation
+2 Renegade Reaper
+1 Savor
+2 Shaile, Dean of Radiance
+1 Spirit of the Labyrinth
+1 Syphon Fuel
+1 The Echoverse Fulcrum
+1 Twisted Fates
+1 Vito's Inquisitor
+1 Weigh Down
+2 Isolated Chapel
+1 Meticulous Commons
+9 Plains
+2 Shattered Sanctum
+11 Swamp

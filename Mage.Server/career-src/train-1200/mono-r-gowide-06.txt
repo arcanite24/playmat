@@ -1,0 +1,22 @@
+# name: Train1200 mono-r-gowide-06
+# archetype: gowide
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Dance with Devils
+4 Draconautics Engineer
+2 Dragonkin Berserker
+2 Dwarven Mauler
+2 Falkenrath Pit Fighter
+2 Farid, Enterprising Salvager
+2 Irreverent Gremlin
+2 Kozilek's Sentinel
+3 Krenko, Baron of Tin Street
+2 Make Mischief
+2 Mask of Immolation
+4 Mouser Attack!
+2 Neheb, Dreadhorde Champion
+3 Reckless Lackey
+1 Sarkhan, Fireblood
+2 Solphim, Mayhem Dominus
+2 Tibalt, Rakish Instigator
+22 Mountain

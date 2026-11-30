@@ -1,0 +1,25 @@
+# name: Train1200 guild-gu-tempo-08
+# archetype: tempo
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Code of Constraint
+3 Constricting Tendrils
+4 Decisive Denial
+3 Explosive Apparatus
+1 Kiora, Behemoth Beckoner
+2 Kiora, Master of the Depths
+3 Lurking Lizards
+1 Myriad Construct
+3 Oblivious Bookworm
+3 Oko, the Ringleader
+2 Quandrix Charm
+2 River Hoopoe
+2 Rogue Refiner
+3 Silvergill Peddler
+4 The Goose Mother
+1 Veteran Ice Climber
+5 Forest
+2 Hinterland Harbor
+7 Island
+4 Lakeside Shack
+4 Transformative Commons

@@ -1,0 +1,36 @@
+# name: Train1200 p8-lim-ramp-ub-02
+# archetype: limited_ramp
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 All-Fates Scroll
+1 Arrogant Vampire
+1 Bone Shards
+1 Candy Grapple
+2 Chandra, Chill of Compliance
+1 Crude Bent Blade
+1 Departed Deckhand
+1 Durable Coilbug
+2 Gloom Sower
+1 Grim Javelineer
+1 Haunting Figment
+2 Hermitic Nautilus
+2 Indulgent Tormentor
+1 Insatiable Hemophage
+2 Jace, Mirror Mage
+1 Lifebane Zombie
+2 Moonstone, Harsh Mistress
+2 Mystic Skyfish
+1 Phyrexian Revoker
+2 Quicksilver Fisher
+1 Replicating Ring
+1 Rimeshield Frost Giant
+1 Sinuous Striker
+1 Skyline Predator
+2 Syndicate Infiltrator
+1 Waker of Waves
+2 Drowned Catacomb
+11 Island
+2 Obscura Storefront
+1 Shipwreck Marsh
+7 Swamp
+2 Underground River

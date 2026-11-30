@@ -1,0 +1,26 @@
+# name: Train1200 tribal-ub-zombie-02
+# archetype: tribal (Zombie)
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Accursed Centaur
+3 Bladestitched Skaab
+3 Cemetery Reaper
+2 Cursed Minotaur
+3 Death Baron
+3 Foulmire Knight
+2 Gutter Skulk
+1 Lamplighter of Selhoff
+1 Lash of Malice
+3 Lord of the Accursed
+1 Plague Belcher
+2 Prized Amalgam
+2 Reality Shift
+1 Rictus Robber
+2 Scourge of Nel Toth
+2 Wailing Ghoul
+3 Zul Ashur, Lich Lord
+2 Island
+2 Murky Sewer
+4 Sunken Hollow
+11 Swamp
+4 Underground River

@@ -1,0 +1,42 @@
+# name: Train1200 lim-t-rwb-ctrl-05
+# archetype: limited_ctrl
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Archangel of Thune
+1 Aurelia, the Warleader
+1 Austere Command
+2 Boros Locket
+1 Child of the Volcano
+1 Cliffside Lookout
+2 Commissar Severina Raine
+2 Death Bomb
+1 Desolation of Smaug
+1 Engulfing Eruption
+1 Falkenrath Celebrants
+1 Fate Unraveler
+1 Footlight Fiend
+1 Frilled Sparkshooter
+1 Grisly Spectacle
+1 Grotag Bug-Catcher
+1 Momentum Rumbler
+1 Ob Nixilis's Cruelty
+1 Persuasive Interrogators
+1 Phyrexian Gargantua
+1 Regal Caracal
+1 Scarab Feast
+1 Serra's Guardian
+2 Silverquill Pledgemage
+1 Thalia's Lancers
+1 Town Gossipmonger
+1 Vampire Noble
+1 Warchanter Skald
+1 Warhost's Frenzy
+1 Wingnut, Bat on the Belfry
+1 Winter's Intervention
+2 Concealed Courtyard
+2 Great Arashin City
+9 Mountain
+2 Neglected Manor
+5 Plains
+2 Shattered Sanctum
+3 Swamp

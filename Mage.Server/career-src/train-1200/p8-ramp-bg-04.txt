@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-bg-04
+# archetype: bigmana_ramp
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Angel of Suffering
+4 Arguel's Blood Fast
+1 Big Bertha
+3 Blightsoil Druid
+1 Bloodline Culling
+2 Bog Naughty
+1 Bontu's Last Reckoning
+3 Flatten
+3 Gibbering Barricade
+2 Long Feng, Grand Secretariat
+3 Pheres-Band Centaurs
+2 Render Inert
+4 Starting Column
+3 Trench Stalker
+2 Deathcap Glade
+2 Forest
+4 Formidable Commons
+4 Strangled Cemetery
+14 Swamp

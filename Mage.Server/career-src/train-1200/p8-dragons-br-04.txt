@@ -1,0 +1,25 @@
+# name: Train1200 p8-dragons-br-04
+# archetype: tribal_big (Dragon)
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Acid-Spewer Dragon
+2 Agent of Stromgald
+1 Anarchy
+4 Archwing Dragon
+2 Butch DeLoria, Tunnel Snake
+1 Carnage Gladiator
+2 Chittering Skitterling
+2 Cruel Edict
+1 Deadly Complication
+3 Decadent Dragon
+1 Let's Play a Game
+3 Mage Hunters' Onslaught
+1 Riveteers Requisitioner
+4 Splinter, Hamato Yoshi
+2 Swift Warkite
+2 Volcanic Dragon
+4 Badlands
+2 Blackcleave Cliffs
+8 Mountain
+4 Sulfurous Springs
+7 Swamp

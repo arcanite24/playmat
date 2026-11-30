@@ -1,0 +1,23 @@
+# name: Train1200 tri-wbg-midrange-08
+# archetype: midrange
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Blisterpod
+4 Daring Mechanic
+3 Dauntless Bodyguard
+4 Fang, Fearless l'Cie
+1 Giant Adephage
+4 Liliana's Reaver
+3 Mage-Ring Responder
+4 Searing Light
+1 Silverquill Apprentice
+1 Vicious Conquistador
+3 Vivisection Evangelist
+4 Wall of Blossoms
+6 Forest
+2 Great Arashin City
+4 Isolated Chapel
+4 Neglected Manor
+2 Plains
+4 Shattered Sanctum
+2 Swamp

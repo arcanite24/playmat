@@ -1,0 +1,22 @@
+# name: Train1200 mono-b-aggro-01
+# archetype: aggro
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Acererak the Archlich
+3 Carnophage
+2 Demonic Pact
+2 Ghoulcaller's Accomplice
+3 Gravecrawler
+2 Liliana, the Last Hope
+2 Mindwrack Demon
+1 Mirrodin Avenged
+3 Mourner's Surprise
+2 Mudbutton Cursetosser
+2 Shakedown Heavy
+3 Sorin the Mirthless
+4 Sunset Saboteur
+2 Tangled Colony
+1 Thraxodemon
+2 Wanted Scoundrels
+2 You Are Already Dead
+21 Swamp

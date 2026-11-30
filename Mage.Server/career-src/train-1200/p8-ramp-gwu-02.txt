@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-gwu-02
+# archetype: bigmana_ramp
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Azorius Locket
+2 Contentious Plan
+3 Dragonlord Ojutai
+2 Humble Naturalist
+1 Micromancer
+3 Ojutai, Soul of Winter
+4 Ordinary Bear
+4 Prismite
+4 Repel Calamity
+1 Restore the Peace
+4 Sunstar Chaplain
+4 Surtland Elementalist
+2 Adarkar Wastes
+6 Forest
+4 Fortified Beachhead
+4 Glacial Fortress
+4 Island
+2 Plains
+4 Prairie Stream

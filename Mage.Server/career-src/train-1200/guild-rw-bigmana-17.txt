@@ -1,0 +1,26 @@
+# name: Train1200 guild-rw-bigmana-17
+# archetype: bigmana
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Angel of Sanctions
+1 Artistic Process
+3 Benalish Marshal
+2 Boros Cluestone
+2 Chandra's Embercat
+2 Chandra, Heart of Fire
+2 Chromatic Star
+1 Gleaming Splendor
+2 God-Eternal Oketra
+2 Hagi Mob
+2 Inferno Hellion
+2 Outpost Siege
+1 Pyroconvergence
+2 Skyclave Cleric
+2 Staff of Compleation
+2 Trapjaw Tyrant
+3 Valakut Invoker
+2 Battlefield Forge
+4 Inspiring Vantage
+4 Mountain
+12 Plains
+4 Sacred Foundry

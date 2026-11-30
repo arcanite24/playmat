@@ -1,0 +1,25 @@
+# name: Train1200 guild-wu-aggro-01
+# archetype: aggro
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Captain's Defense
+1 Defiant Strike
+2 Dorothea, Vengeful Victim
+2 Ephara, God of the Polis
+2 Geistwave
+1 Goldmeadow Nomad
+2 Harbin, Vanguard Aviator
+2 Hemmer, Fixing What Is Broken
+2 Isamaru, Hound of Konda
+3 Jace, the Perfected Mind
+2 Repurposed Enforcer
+4 Rod of Ruin
+1 Skymark Roc
+4 Station Monitor
+4 The Mighty Thor, Jane Foster
+4 Valley Questcaller
+2 Adarkar Wastes
+4 Deserted Beach
+5 Island
+7 Plains
+4 Prairie Stream

@@ -1,0 +1,27 @@
+# name: Train1200 tri-gwu-aggro-02
+# archetype: aggro
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aeolipile
+1 Apprentice Sorcerer
+3 Candlegrove Witch
+3 Chronicler of Heroes
+3 Conclave Mentor
+3 Doorkeeper Thrull
+2 Failed Fording
+4 Furious Forebear
+2 Ice Magic
+4 Kellan, the Kid
+1 Light the Way
+1 Ornamental Courage
+3 Picard, Leading by Example
+2 Synchronized Strike
+3 The Black Arrow
+3 Water Tribe Rallier
+4 Canopy Vista
+2 Etched Cornfield
+2 Forest
+4 Grove of the Guardian
+3 Island
+2 Plains
+4 Vigorbloom Annex

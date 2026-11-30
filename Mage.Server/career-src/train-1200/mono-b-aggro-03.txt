@@ -1,0 +1,19 @@
+# name: Train1200 mono-b-aggro-03
+# archetype: aggro
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Circle of Power
+3 Deathknell Berserker
+4 Dockside Chef
+4 Egon, God of Death
+3 Graveyard Marshal
+4 Hateful Eidolon
+1 Hired Hexblade
+2 Leering Onlooker
+3 Proft, Sinister Mastermind
+3 Rabid Attack
+2 Skittering Heartstopper
+3 Sorin the Mirthless
+2 Test of Loyalty
+3 You Are Already Dead
+21 Swamp

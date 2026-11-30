@@ -1,0 +1,20 @@
+# name: Train1200 mono-u-tempo-03
+# archetype: tempo
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Brazen Borrower
+2 Cobbled Lancer
+3 Cogwork Wrestler
+4 Faerie Impostor
+2 Jace, Cunning Castaway
+4 Keep Safe
+4 Loch Mare
+3 Mu Yanling, Sky Dancer
+3 Multiple Choice
+1 Octopus Form
+3 Ravenous Amulet
+2 Tezzeret, Artifice Master
+1 The Mindskinner
+1 Traxos, Scourge Eternal
+2 You Find the Villains' Lair
+21 Island

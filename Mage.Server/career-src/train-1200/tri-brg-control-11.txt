@@ -1,0 +1,25 @@
+# name: Train1200 tri-brg-control-11
+# archetype: control
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arcane Teachings
+4 Barret, Avalanche Leader
+3 Darkness Descends
+1 Etali, Primal Conqueror
+3 Ghirapur Aether Grid
+3 Goblin Bombardment
+2 Gutterbones
+3 Invasion of Mercadia
+3 Molten Birth
+1 Noggle Robber
+2 Outpost Siege
+4 Rhino, Barreling Brute
+3 Shoot the Sheriff
+1 Wall of Mulch
+4 Cinder Glade
+4 Darigaaz's Caldera
+2 Forest
+8 Mountain
+4 Razortrap Gorge
+2 Stomping Ground
+2 Swamp

@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-ur-mid-05
+# archetype: limited_mid
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Hellkite
+2 Blindblast
+2 Blistering Barrier
+1 Brineborn Cutthroat
+1 Cavalier of Gales
+1 Clear a Path
+1 Colorstorm Stallion
+1 Draconic Visitor
+2 Dragonhawk, Fate's Tempest
+1 Galazeth Prismari
+1 Herald of Kozilek
+2 Jhoira, Weatherlight Captain
+2 Joust
+1 Loan Shark
+1 Matoya, Archon Elder
+1 Might of the Meek
+2 Paranormal Analyst
+2 Rekindling Phoenix
+1 Samut's Sprint
+1 Scuttling Doom Engine
+1 Seifer Almasy
+1 Shipwreck Sentry
+2 Spock, Always Your Friend
+1 Stadium Tidalmage
+1 Stealer of Secrets
+1 Third Path Iconoclast
+2 Vaporkin
+7 Island
+12 Mountain
+2 Peculiar Lighthouse
+1 Shivan Reef
+2 Spirebluff Canal

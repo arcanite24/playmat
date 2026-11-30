@@ -1,0 +1,25 @@
+# name: Train1200 guild-wu-bigmana-15
+# archetype: bigmana
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Captain Marvel, Earth's Protector
+2 Chandra, Chill of Compliance
+2 Claim Jumper
+1 Collective Effort
+3 Crude Rampart
+3 Daily Bugle Newspaper
+4 Depths of Desire
+2 Favored Hoplite
+1 Glorious Protector
+2 Hydraulic Helper
+1 Jace's Scrutiny
+4 Knightfisher
+1 Omni-Cheese Pizza
+3 Ormos, Archive Keeper
+1 Teferi, Master of Time
+2 Welcoming Vampire
+4 Abandoned Campground
+2 Cloudcrest Lake
+4 Deserted Beach
+12 Island
+4 Plains

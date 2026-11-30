@@ -1,0 +1,22 @@
+# name: Train1200 tribal-w-human-01
+# archetype: tribal (Human)
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aang, Air Nomad
+2 Beregond of the Guard
+3 Clarion Cathars
+1 Consulate Turret
+3 Containment Priest
+2 Coppercoat Vanguard
+2 Dauntless Dismantler
+2 Perimeter Sergeant
+4 Red Guardian, Super-Soldier
+1 Resistance Squad
+2 Sunstar Lightsmith
+2 Swordsworn Cavalier
+4 Vampire Slayer
+1 Vizier of Deferment
+3 Worthy Knight
+1 Yip Yip!
+2 Zhalfirin Lancer
+23 Plains

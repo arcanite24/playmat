@@ -1,0 +1,24 @@
+# name: Train1200 guild-rg-bigmana-20
+# archetype: bigmana
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Battle Hymn
+2 Burn, Burn, Tree and Fern
+2 Fireforger's Puzzleknot
+3 Grabby Giant
+3 Gruul Cluestone
+1 Heavyweight Demolisher
+3 Hiveheart Shaman
+2 Jaspera Sentinel
+2 Kessig Naturalist
+3 Lovestruck Beast
+1 Ordeal of Purphoros
+3 Quaketusk Boar
+2 Seize the Spoils
+4 Tovolar's Huntmaster
+1 Wildfire Howl
+4 Bleeding Woods
+7 Forest
+4 Karplusan Forest
+9 Mountain
+2 Stomping Ground

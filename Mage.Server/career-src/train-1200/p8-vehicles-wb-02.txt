@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-wb-02
+# archetype: vehicles
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aethersphere Harvester
+3 Bloodied Ghost
+3 Brotherhood Vertibird
+2 Captain America, Wings of Freedom
+4 Cornered by Black Mages
+2 Devoted Crop-Mate
+1 Egon, God of Death
+2 Exorcise
+4 Famished Paladin
+1 Hunted Bonebrute
+2 Irontread Crusher
+4 Master Trinketeer
+3 Pale Rider of Trostad
+2 Prowling Caracal
+2 Vanguard of the Rose
+4 Concealed Courtyard
+4 Meticulous Commons
+8 Plains
+2 Shattered Sanctum
+5 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-gw-03
+# archetype: vehicles
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ainok Wayfarer
+3 Bastion Protector
+4 Brushstrider
+2 Capenna Express
+4 Coati Scavenger
+2 Devotee of Strength
+3 Getaway Car
+4 Glass Casket
+2 Jeong Jeong's Deserters
+1 Kutzil, Malamet Exemplar
+2 Mobile Garrison
+2 Nav Squad Commandos
+2 Plow Through
+1 Rod of Ruin
+3 Shigeki, Jukai Visionary
+10 Forest
+2 Horizon Canopy
+4 Overgrown Farmland
+3 Plains
+4 Vigorbloom Annex

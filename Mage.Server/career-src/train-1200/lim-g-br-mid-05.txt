@@ -1,0 +1,40 @@
+# name: Train1200 lim-g-br-mid-05
+# archetype: limited_mid
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ayara's Oathsworn
+1 Bedhead Beastie
+2 Boltwing Marauder
+1 Bombur, Gentle Dreamer
+1 Breakneck Rider
+1 Bullseye, Death Dealer
+1 By Force
+1 Cackling Flames
+2 Carrion Imp
+1 Clash of Titans
+2 Edgewall Pack
+1 Enthusiastic Study
+1 Fearless Liberator
+1 Flamebraider
+1 Freya Crescent
+1 Goblin Elite Infantry
+1 Hungry Ridgewolf
+1 Lamplight Phoenix
+1 Leyline Tyrant
+1 Liliana's Steward
+1 Necromancer's Stockpile
+1 Ozai, the Phoenix King
+1 Risk Factor
+1 Shadow Urchin
+2 Skeleton Archer
+1 Skycrash
+1 Smaug, the Great Calamity
+2 Smoldering Efreet
+1 Solphim, Mayhem Dominus
+1 The Chase Is On
+1 Walk the Plank
+2 Blackcleave Cliffs
+1 Dragonskull Summit
+2 Haunted Ridge
+16 Mountain
+3 Swamp

@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-rg-ctrl-10
+# archetype: limited_ctrl
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Axiom Engraver
+1 Bash to Bits
+2 Cactarantula
+1 Cankerbloom
+1 Captain Michael Burnham
+1 Draconic Roar
+1 Elegant Entourage
+1 Elvish Mystic
+1 Exquisite Firecraft
+2 Farideh's Fireball
+2 Full Steam Ahead
+1 Gatstaf Arsonists
+1 Gilgamesh, Master-at-Arms
+1 Gwenna, Eyes of Gaea
+1 Hallar, the Firefletcher
+1 Healer of the Glade
+1 Kura, the Boundless Sky
+1 Lathliss, Dragon Queen
+1 Llanowar Scout
+1 Ornery Kudu
+2 Prowling Serpopard
+1 Raucous Entertainer
+1 Sarinth Greatwurm
+2 Scout the City
+2 Spikewheel Acrobat
+1 Volcanic Spite
+2 Wojek Bodyguard
+1 Copperline Gorge
+11 Forest
+9 Mountain
+2 Rootbound Crag
+2 Stomping Ground

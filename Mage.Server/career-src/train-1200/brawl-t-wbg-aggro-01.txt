@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-wbg-aggro-01
+# archetype: brawl_aggro
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Afflict
+1 Agent of the Iron Throne
+1 Anointer Priest
+1 Apothecary Initiate
+1 Betor, Kin to All
+1 Blood Burglar
+1 Blood-Sport Champion
+1 Bog Badger
+1 Civic Stalwart
+1 Crazed Skirge
+1 Dauntless Dismantler
+1 Devoted Hero
+1 Eye Gouge
+1 Eyetwitch
+1 Feral Prowler
+1 Glissa Sunslayer
+1 Greasefang, Okiba Boss
+1 Ivorytusk Fortress
+1 Jungle Creeper
+1 Leonin Surveyor
+1 Mardu Hateblade
+1 Ravenous Necrotitan
+1 Reaping Willow
+1 Resurrected Cultist
+1 Return to Nature
+1 Rustwing Falcon
+1 Severance Priest
+1 Siege Rhino
+1 Silverquill Charm
+1 Spiteful Hexmage
+1 Sudden Spinnerets
+1 Syndicate Trafficker
+1 Temur Charger
+1 Thalia, Guardian of Thraben
+1 Wandermare
+1 Witherbloom Command
+1 Bayou
+1 Blooming Marsh
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Deathcap Glade
+3 Forest
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+1 Overgrown Tomb
+5 Plains
+1 Sandsteppe Citadel
+1 Shattered Sanctum
+3 Swamp
+1 Woodland Cemetery

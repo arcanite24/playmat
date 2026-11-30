@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-rw-03
+# archetype: vehicles
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bessie, the Doctor's Roadster
+1 Chainbreaker
+1 Champions from Beyond
+3 Cultivator's Caravan
+2 Daring Skyjek
+3 Elite Skirmisher
+4 Glory-Bound Initiate
+3 Hardened Berserker
+1 Implement of Combustion
+2 Longhorn Sharpshooter
+4 Shepherd of the Flock
+2 Slumbering Walker
+3 Unsparing Boltcaster
+3 Volcanic Villain
+1 Weaponize the Monsters
+4 Clifftop Retreat
+2 Dalkovan Encampment
+2 Mountain
+11 Plains
+4 Sunbaked Canyon

@@ -1,0 +1,20 @@
+# name: Train1200 tribal-r-goblin-02
+# archetype: tribal (Goblin)
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akki Ronin
+4 Burnout Bashtronaut
+1 Dropkick Bomber
+3 Dynamite Diver
+3 Goblin Guide
+4 Goblin Trashmaster
+4 Gristle Glutton
+3 Hobgoblin Bandit Lord
+2 Raging Goblinoids
+3 Rigging Runner
+2 Run Amok
+1 Searing Spear
+3 Sting-Slinger
+2 Sudden Shock
+2 Swab Goblin
+22 Mountain

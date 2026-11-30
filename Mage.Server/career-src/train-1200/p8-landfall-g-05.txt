@@ -1,0 +1,23 @@
+# name: Train1200 p8-landfall-g-05
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Azusa's Many Journeys
+4 Chocobo Racetrack
+2 Enter the Unknown
+3 Evolution Sage
+2 Explore
+1 God-Eternal Rhonas
+1 Gold Rush
+1 Kona, Rescue Beastie
+2 Leaf Gilder
+3 Mage Duel
+2 Myr Convert
+2 Pawpatch Formation
+2 Scute Swarm
+4 Seedship Agrarian
+1 Silver Deputy
+1 Warriors' Lesson
+2 Wren's Run Vanquisher
+21 Forest
+4 Warped Landscape

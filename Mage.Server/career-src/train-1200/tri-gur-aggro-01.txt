@@ -1,0 +1,26 @@
+# name: Train1200 tri-gur-aggro-01
+# archetype: aggro
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Barrage of Expendables
+1 Blades of Velis Vel
+2 Bothersome Noisemaker
+4 Crossroads Consecrator
+3 Devkarin Dissident
+2 Distemper of the Blood
+2 Gruul Spellbreaker
+2 Herald of the Pantheon
+4 Oblivious Bookworm
+3 Release the Gremlins
+1 Shaman of the Great Hunt
+4 Slick Sequence
+2 Temur Charm
+4 Tyvar, the Pummeler
+4 Vilespawn Spider
+2 Bleeding Woods
+4 Copperline Gorge
+3 Forest
+3 Island
+4 Ketria Triome
+1 Mountain
+4 Rockfall Vale

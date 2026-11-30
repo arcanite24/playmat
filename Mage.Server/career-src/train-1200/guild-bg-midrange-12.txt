@@ -1,0 +1,24 @@
+# name: Train1200 guild-bg-midrange-12
+# archetype: midrange
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arasta of the Endless Web
+4 Chief Warg's Company
+1 Deathrite Shaman
+4 Devour in Shadow
+3 Grave Bramble
+4 Narnam Renegade
+3 Necromancer's Stockpile
+2 Nightpack Ambusher
+2 Old Fat Spider
+2 Skittering Heartstopper
+1 The Gitrog Monster
+2 Twinblade Assassins
+3 Vash, Freelance Archaeologist
+2 Whiplash, Vengeful Engineer
+3 Winter's Intervention
+4 Bayou
+2 Deathcap Glade
+6 Forest
+4 Overgrown Tomb
+7 Swamp

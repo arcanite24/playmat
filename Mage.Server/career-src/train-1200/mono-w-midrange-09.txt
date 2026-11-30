@@ -1,0 +1,20 @@
+# name: Train1200 mono-w-midrange-09
+# archetype: midrange
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Antagonist Incorporator
+2 Break the Spell
+3 Bright Reprisal
+2 Cubwarden
+2 Explosive Apparatus
+1 Gideon Blackblade
+4 Gisela, the Broken Blade
+3 Harvestrite Host
+3 Maned Serval
+1 Monument to Endurance
+3 Oketra the True
+4 Sephara, Sky's Blade
+2 Speaker of the Heavens
+1 Urn of Godfire
+2 Wedding Announcement
+24 Plains

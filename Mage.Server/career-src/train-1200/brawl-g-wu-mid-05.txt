@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-wu-mid-05
+# archetype: brawl_mid
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Accomplished Automaton
+1 Afterlife
+1 Alloy Myr
+1 Anafenza, Kin-Tree Spirit
+1 Aven Initiate
+1 Bane of Bala Ged
+1 Bridled Bighorn
+1 Clammy Prowler
+1 Collective Effort
+1 Conclave Tribunal
+1 Dragon's Eye Sentry
+1 Envoy of Okinec Ahau
+1 Failed Inspection
+1 Flensing Raptor
+1 Herald of Faith
+1 Hologram Janeway
+1 Hushwing Gryff
+1 Kasmina, Enigmatic Mentor
+1 Leonin Skyhunter
+1 New Prahv Guildmage
+1 Norn's Wellspring
+1 Reluctant Role Model
+1 Runic Shot
+1 Scholar of the Lost Trove
+1 Scion of Glaciers
+1 Selfless Savior
+1 Solitary Camel
+1 Sygg, Wanderwine Wisdom
+1 Take Vengeance
+1 Thought Harvester
+1 Thousand Winds
+1 Thunderclap Wyvern
+1 Universal Solvent
+1 Unnerving Grasp
+1 Usher of the Fallen
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Celestial Colonnade
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Fortified Beachhead
+1 Glacial Fortress
+4 Island
+12 Plains
+1 Prairie Stream
+1 Seachrome Coast

@@ -1,0 +1,28 @@
+# name: Train1200 p8-vehicles-wbg-07
+# archetype: vehicles
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ajani's Sunstriker
+3 Aphetto Exterminator
+3 Aradara Express
+2 Demolition Stomper
+1 Denethor, Ruling Steward
+2 Harrier Naga
+1 Initiate's Companion
+2 Isareth the Awakener
+1 Loxodon Surveyor
+4 Maraleaf Rider
+1 Popular Egotist
+2 Selesnya Charm
+2 Sentinel of the Nameless City
+3 Sungold Sentinel
+2 Unlicensed Hearse
+3 Unscrupulous Contractor
+1 Wasteland Strangler
+4 Canopy Vista
+2 Forest
+4 Grove of the Guardian
+2 Horizon Canopy
+4 Overgrown Farmland
+2 Plains
+6 Swamp

@@ -1,0 +1,40 @@
+# name: Train1200 lim-g-ub-aggro-03
+# archetype: limited_aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bearer of Silence
+2 Callous Inspector
+2 Champion of the Weird
+1 Daring Fiendbonder
+1 Dark Remedy
+1 Eye Collector
+1 Felhide Brawler
+1 Golbez, Crystal Collector
+1 Grotesque Mutation
+1 House Guildmage
+1 Junji, the Midnight Sky
+1 Krydle of Baldur's Gate
+1 Liliana's Devotee
+1 Maximize Altitude
+1 Merchant of Many Hats
+1 Misery's Shadow
+2 Okiba Reckoner Raid
+2 Opal Lake Gatekeepers
+1 Perilous Voyage
+1 Promising Duskmage
+1 Prowler, Clawed Thief
+1 Rakshasa Gravecaller
+1 Ravine Raider
+1 Reaver Drone
+1 Seacoast Drake
+1 Serrated Scorpion
+2 Soul Separator
+1 Startle
+1 Syndicate Infiltrator
+2 Terror of Towashi
+1 The Witch's Vanity
+2 Darkslick Shores
+2 Island
+1 Murky Sewer
+2 Shipwreck Marsh
+16 Swamp

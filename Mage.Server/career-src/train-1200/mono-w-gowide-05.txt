@@ -1,0 +1,21 @@
+# name: Train1200 mono-w-gowide-05
+# archetype: gowide
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Academic Ascent
+1 Acrobatic Maneuver
+2 Belladonna Took
+4 Bishop of Wings
+3 Glimmer Seeker
+1 Gloryheath Lynx
+3 Informed Inkwright
+3 Kitsune Ace
+3 Leonin Surveyor
+3 Leonin Warleader
+1 Ojutai Exemplars
+2 Resplendent Angel
+2 Staff of Compleation
+2 Topple the Statue
+2 Unholy Officiant
+2 Weather Maker
+22 Plains

@@ -1,0 +1,25 @@
+# name: Train1200 guild-wb-control-18
+# archetype: control
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Afflict
+1 Ajani Resolute
+2 Atraxi Warden
+1 Bloodied Ghost
+2 Dark Deed
+2 Defiler of Faith
+3 Desert's Due
+3 Doom Foretold
+1 Eater of Hope
+3 Fungal Infection
+2 Hunted Witness
+3 Kaya, Orzhov Usurper
+2 Mirrodin Avenged
+4 Murderous Rider
+2 The Mightstone and Weakstone
+3 Twisted Fates
+4 Concealed Courtyard
+4 Neglected Manor
+5 Plains
+2 Shattered Sanctum
+10 Swamp

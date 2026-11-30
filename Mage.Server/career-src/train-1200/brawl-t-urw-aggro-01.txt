@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-urw-aggro-01
+# archetype: brawl_aggro
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alabaster Host Sanctifier
+1 Atmosphere Surgeon
+1 Battlewing Mystic
+1 Burnout Bashtronaut
+1 Captain Janeway, Endgame
+1 Collar the Culprit
+1 Collateral Damage
+1 Enshrouding Mist
+1 Fleeting Effigy
+1 Furious Forebear
+1 Ghitu Lavarunner
+1 Heated Debate
+1 Helica Glider
+1 Hunted Witness
+1 Hypersonic Dragon
+1 Imperial Lancer
+1 Jori En, Ruin Diver
+1 Kessig Flamebreather
+1 Lightning, Security Sergeant
+1 Mesa Lynx
+1 Mistral Singer
+1 Nyxborn Shieldmate
+1 Play with Fire
+1 Quaketusk Boar
+1 Savai Sabertooth
+1 Screaming Nemesis
+1 Shorecrasher Elemental
+1 Sigiled Skink
+1 Silvergill Adept
+1 Soul Partition
+1 Spicy Oatmeal Pizza
+1 Stall for Time
+1 Thistledown Players
+1 Threadbind Clique
+1 Vadrok, Apex of Thunder
+1 Viashino Firstblade
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Glacial Fortress
+1 Inspiring Vantage
+6 Island
+3 Mountain
+1 Mystic Monastery
+1 Peculiar Lighthouse
+2 Plains
+1 Raucous Carnival
+1 Raugrin Triome
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

@@ -1,0 +1,25 @@
+# name: Train1200 guild-wb-aggro-02
+# archetype: aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ashnod, Flesh Mechanist
+3 Ayli, Eternal Pilgrim
+4 Beckon Apparition
+2 Defacing Duskmage
+2 Devouring Sugarmaw
+2 Foulmire Knight
+1 Gideon Blackblade
+1 Grim Strider
+1 Lunar Convocation
+3 Rabid Attack
+4 Silverquill Charm
+3 Silverquill Silencer
+4 Tomik, Wielder of Law
+3 Vanguard of Brimaz
+3 Winter Soldier, Icy Assassin
+2 Zahur, Glory's Past
+4 Isolated Chapel
+2 Meticulous Commons
+5 Plains
+4 Shattered Sanctum
+6 Swamp

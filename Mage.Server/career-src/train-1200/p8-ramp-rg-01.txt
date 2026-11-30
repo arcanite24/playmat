@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-rg-01
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Barbarian Horde
+3 Battle Hymn
+2 Bitter Work
+1 Burn, Burn, Tree and Fern
+3 Dual Shot
+1 Dwarven Strike Force
+2 Generous Plunderer
+2 Hydra Broodmaster
+2 Lathliss, Dragon Queen
+2 Reckless Lackey
+3 Red Hulk
+2 Savage Ventmaw
+2 Seize the Spoils
+3 Stark Industries Executive
+1 Storm's Wrath
+3 Transdimensional Bovine
+2 Ulrich's Kindred
+4 Copperline Gorge
+2 Forest
+13 Mountain
+4 Rockfall Vale
+2 Stomping Ground

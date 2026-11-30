@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-gw-02
+# archetype: bigmana_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bovine Intervention
+4 Challenger Troll
+2 Charging Rhino
+4 Laser Screwdriver
+1 Lifespring Druid
+3 Moment of Valor
+4 Nyxborn Courser
+3 Paladin of Predation
+1 Prairie Dog
+1 Silverflame Ritual
+1 Syr Alin, the Lion's Claw
+3 The Mind Stone
+1 The Weatherseed Treaty
+2 Wylie Duke, Atiin Hero
+3 Yotian Frontliner
+4 Canopy Vista
+6 Forest
+4 Grove of the Guardian
+10 Plains
+2 Vigorbloom Annex

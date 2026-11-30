@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-bg-01
+# archetype: landfall
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bleed Dry
+3 Blood Vassal
+3 Consumptive Goo
+2 First Order Dreadnought
+1 Giant Spider
+3 Heaped Harvest
+3 Ixalli's Lorekeeper
+1 Lolth, Spider Queen
+3 Mistmeadow Council
+1 Moment of Defiance
+2 Nightmare's Thirst
+4 Nissa of Shadowed Boughs
+2 Osteomancer Adept
+2 Retreat to Hagra
+2 Returned Reveler
+4 Bayou
+4 Blooming Marsh
+2 Forest
+2 Formidable Commons
+3 Obscura Storefront
+10 Swamp

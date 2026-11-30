@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-gwu-aggro-01
+# archetype: brawl_aggro
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acrobatic Leap
+1 Aetherflux Reservoir
+1 Ardent Recruit
+1 Bartered Cow
+1 Bioessence Hydra
+1 Captain Kirk, Boldly Going
+1 Cursebreak
+1 Dawn Gryff
+1 Dawnbringer Charioteers
+1 Divine Smite
+1 Dryad Militant
+1 Encouraging Aviator
+1 Faerie Vandal
+1 Fate Forgotten
+1 Hemmer, Fixing What Is Broken
+1 Hookhand Mariner
+1 Il Mheg Pixie
+1 Jungle Delver
+1 Moon Girl and Devil Dinosaur
+1 Nylea, God of the Hunt
+1 Quandrix Apprentice
+1 Quandrix Command
+1 Ravenous Amulet
+1 River Hoopoe
+1 Seedpod Squire
+1 Serra Ascendant
+1 Shalai's Acolyte
+1 Shanna, Purifying Blade
+1 Slippery Bogle
+1 Sphinx of New Prahv
+1 Stonebinder's Familiar
+1 Stratus Dancer
+1 Sun Sentinel
+1 Topplegeist
+1 Trelasarra, Moon Dancer
+1 Wicker Witch
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Brushland
+1 Cloudcrest Lake
+1 Deserted Beach
+4 Forest
+1 Fortified Beachhead
+1 Glacial Fortress
+1 Grove of the Guardian
+1 Horizon Canopy
+3 Island
+4 Plains
+1 Prairie Stream
+1 Seachrome Coast
+1 Spara's Headquarters
+1 Vigorbloom Annex

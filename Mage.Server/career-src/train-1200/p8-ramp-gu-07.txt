@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-gu-07
+# archetype: bigmana_ramp
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 April O'Neil, Hacktivist
+1 Asinine Antics
+2 Bumi, Eclectic Earthbender
+2 Cavalier of Gales
+1 Centaur Rootcaster
+2 Citywatch Sphinx
+4 Golden Egg
+2 Illvoi Operative
+4 Loot, the Nexus
+1 Omega, Heartless Evolution
+3 Pouncing Shoreshark
+3 Segmented Krotiq
+4 Simic Keyrune
+2 Tetsuko Umezawa, Fugitive
+1 Unforgiving Aim
+4 Dreamroot Cascade
+5 Forest
+11 Island
+2 Lakeside Shack
+4 Yavimaya Coast

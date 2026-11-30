@@ -149,21 +149,48 @@ impl EvalCache {
     }
 }
 
-/// True when no spell/ability is pending on the stack and we are not mid-combat:
-/// pure value-leaf evaluation waits until the current stack/combat resolves (quiescence search).
+/// True when no spell/ability is pending or mid-resolution on the stack, no cost/crew prompt is open, and we are not
+/// mid-combat: pure value-leaf evaluation waits until the current stack/resolution/crew/combat finishes (quiescence).
 #[inline]
-fn quiescent(game: &Game) -> bool {
+pub(crate) fn quiescent(game: &Game) -> bool {
     game.stack.is_empty()
+        && game.resolving.is_none()
+        && game.resolving_item.is_none()
+        && game.moding.is_none()
+        && game.unpaid.is_none()
+        && game.mana_paid.is_none()
+        && game.crewing.is_none()
+        && game.pending.is_empty()
         && !matches!(
             game.step,
             Some(Step::DeclareAttackers | Step::DeclareBlockers | Step::FirstCombatDamage | Step::CombatDamage)
         )
 }
 
+/// Interleaves sorted determinized worlds by even/odd stride (`0, 2, 4, ..., 1, 3, 5, ...`) after sorting descending
+/// by posterior weight so `prog_worlds` early-round `active_w = w_cnt / 2` covers both high-threat and tap-out strata.
+pub(crate) fn interleave_prog_worlds<T>(items: &mut Vec<(T, f64)>) {
+    items.sort_by(|a, b| b.1.total_cmp(&a.1));
+    if items.len() < 4 {
+        return;
+    }
+    let old = std::mem::take(items);
+    items.reserve(old.len());
+    let mut odd = Vec::with_capacity(old.len() / 2);
+    for (idx, item) in old.into_iter().enumerate() {
+        if idx % 2 == 0 {
+            items.push(item);
+        } else {
+            odd.push(item);
+        }
+    }
+    items.extend(odd);
+}
+
 /// Monotonic Q-value transformation for Gumbel-ISMCTS (`c_visit = 50`, configurable `c_scale`), plus terminal
 /// discipline: proven wins (`q >= 0.999`) and proven losses (`q <= 0.001`) always override a low prior,
 /// while non-terminal moves (`0.02..=0.98`) keep policy-prior regularization against value noise.
-/// Aggregates multi-tree per-world Q values for candidate `i`:
+/// Aggregates multi-tree per-world Q values for candidate `i` weighted strictly by each world's posterior weight `wt`:
 /// - `cfr_root == 0`: standard belief-weighted expectation E_w[Q(w, a)]
 /// - `cfr_root > 0`: blends expectation with entropic counterfactual certainty equivalent
 ///   `-(1/beta) * ln E_w[exp(-beta * Q(w, a))]` (beta = 3.0, alpha = cfr_root / 1000.0), penalizing
@@ -174,9 +201,8 @@ fn aggregate_world_q(trees: &[Tree], weights: &[f64], i: usize, cfr_root: u32, f
     for (tr, &wt) in trees.iter().zip(weights) {
         let k = &tr.nodes[0].kids[i];
         if let Some(eq) = k.eff_q(solver) {
-            let cnt = k.n.max(1) as f64;
-            nw += wt * cnt;
-            sw += wt * cnt * eq;
+            nw += wt;
+            sw += wt * eq;
         }
     }
     if nw <= 0.0 {
@@ -258,28 +284,70 @@ fn state_hash(game: &Game, seat: Seat, q: &Query) -> u64 {
     mix_u64(game.turn as u64);
     mix_u64(game.step.map_or(255, |s| s as u64));
     mix_u64(game.active.map_or(255, |s| s as u64));
+    mix_u64(game.priority.map_or(255, |s| s as u64));
     mix_u64(crate::obs::query_index(q) as u64);
-    mix_u64(game.players[0].life as i64 as u64);
-    mix_u64(game.players[1].life as i64 as u64);
-    mix_u64(game.players[0].hand.len() as u64);
-    mix_u64(game.players[1].hand.len() as u64);
+    for ps in &game.players[..2] {
+        mix_u64(ps.life as i64 as u64);
+        mix_u64(ps.hand.len() as u64);
+        mix_u64(ps.graveyard.len() as u64);
+        mix_u64(((ps.lands_played as u64) << 16) | (ps.lands_entered as u64));
+        let mp = &ps.mana_pool;
+        let mp_pack = (mp.colored[0] as u64)
+            | ((mp.colored[1] as u64) << 8)
+            | ((mp.colored[2] as u64) << 16)
+            | ((mp.colored[3] as u64) << 24)
+            | ((mp.colored[4] as u64) << 32)
+            | ((mp.colorless as u64) << 40);
+        mix_u64(mp_pack);
+    }
+    mix_u64(game.exile.len() as u64);
+    mix_u64(game.resolving.map_or(u64::MAX, |(ri, id)| ((ri as u64) << 32) | (id.0 as u64)));
+    mix_u64(game.crewing.as_ref().map_or(u64::MAX, |c| {
+        ((c.need.max(0) as u64) << 16) | ((c.selected_power.max(0) as u64) << 2) | ((c.saddle as u64) << 1) | (c.confirmed as u64)
+    }));
     mix_u64(game.stack.len() as u64);
-    for s in game.stack.iter() {
-        mix_u64(((s.card.0 as u64) << 8) | (s.controller as u64));
+    for s in game.stack.iter().chain(game.moding.iter()).chain(game.resolving_item.iter()) {
+        let ab = s.ability.map_or(255u64, |(i, _)| i as u64);
+        mix_u64(((s.card.0 as u64) << 16) | ((ab & 0xff) << 8) | (s.controller as u64));
+        for t in s.targets.iter().flatten() {
+            match *t {
+                playmat_engine::state::Target::Player(p) => mix_u64(0x1000_0000 | p as u64),
+                playmat_engine::state::Target::Obj(oid) => mix_u64(0x2000_0000 | oid.0 as u64),
+            }
+        }
     }
     mix_u64(game.battlefield.len() as u64);
     for &id in game.battlefield.iter() {
         let o = game.obj(id);
+        let csum: i32 = o.counters.iter().map(|(_, v)| *v).sum();
         let flags = (o.controller as u64)
             | ((o.tapped as u64) << 2)
             | ((o.attacking.is_some() as u64) << 3)
             | ((o.blocked as u64) << 4)
             | (((o.blocking.len().min(7)) as u64) << 5)
-            | (((o.damage.max(0) as u64) & 0xff) << 8);
-        mix_u64(((id.0 as u64) << 16) | flags);
+            | (((o.damage.max(0) as u64) & 0xff) << 8)
+            | ((o.sick as u64) << 16)
+            | (((o.loyalty_used.min(3)) as u64) << 17)
+            | (((csum.clamp(-64, 191) + 64) as u64) << 19);
+        mix_u64(((id.0 as u64) << 32) | flags);
     }
     for &id in &game.player(seat).hand {
         mix_u64(id.0 as u64);
+    }
+    h
+}
+
+/// Deterministic order-invariant multiset fingerprint of the opponent's hand in a determinized `Game` world,
+/// used strictly to match per-world `multi_tree` subtrees across intra-turn decisions without world mismatch.
+fn opp_hand_signature(game: &Game, seat: Seat) -> u64 {
+    let opp = game.opponent(seat);
+    let mut ids: Vec<u32> =
+        game.player(opp).hand.iter().map(|&id| crate::obs::card_id(&game.obj(id).def.name)).collect();
+    ids.sort_unstable();
+    let mut h = 0x517c_c1b7_2722_0a95u64 ^ (ids.len() as u64);
+    for cid in ids {
+        h ^= cid as u64;
+        h = h.wrapping_mul(0x0100_0000_01b3);
     }
     h
 }
@@ -493,13 +561,21 @@ fn query_allows_fast(game: &Game, seat: Seat, q: &Query, a: &Answer) -> bool {
         (Query::ChooseAbility { source, abilities }, Answer::Ability(src, i)) => {
             src == source && abilities.contains(i)
         }
-        (Query::YesNo { message }, Answer::Bool(_)) => {
-            !message.contains("mana pool") && !crate::policy::declines_in_game(game, seat, message)
+        (Query::PickTrigger { triggers, .. }, Answer::Trigger(k)) => *k < triggers.len(),
+        (Query::Choice { choices, .. }, Answer::Text(s)) => choices.is_empty() || choices.contains(s),
+        (Query::YesNo { message }, Answer::Bool(b)) => {
+            if message.contains("mana pool") || crate::policy::declines(message) {
+                return false;
+            }
+            let (tl, fl) = crate::policy::yes_no_lethal_sides(game, seat, message);
+            if *b { !tl || fl } else { !fl || tl }
         }
         (Query::Amount { min, max }, Answer::Int(v)) => v >= min && v <= max,
         _ => false,
     }
 }
+
+type PendingExpand = (usize, Seat, u64, Vec<Answer>, crate::obs::Obs, (u64, u64));
 
 /// One iteration's way down the tree, carried by the playout (`Root::play_tree`)
 pub struct Walk {
@@ -524,8 +600,8 @@ pub struct Walk {
     /// Phase 3 Virtual-Loss batching: defer cache-miss leaf evaluations into a single batched GPU/CPU forward pass
     defer_eval: bool,
     vloss_applied: bool,
-    pending_expand: Option<(usize, Seat, u64, Vec<Answer>, crate::obs::Obs)>,
-    pending_quiesce: Option<(Seat, crate::obs::Obs)>,
+    pending_expand: Option<PendingExpand>,
+    pending_quiesce: Option<(Seat, crate::obs::Obs, (u64, u64))>,
     solver: bool,
     fpu_vnode: bool,
     cpuct_dyn: bool,
@@ -614,10 +690,11 @@ impl Walk {
             if crate::eval::terminal_outcome(game, seat).is_none() {
                 let q_dummy = Query::Priority { playable: Vec::new() };
                 let obs = crate::obs::observe_for(game, seat, &q_dummy, &[], self.net.buckets());
-                if let Some((_, _, v)) = self.cache.get_cached(obs.hash128()) {
+                let hk = obs.hash128();
+                if let Some((_, _, v)) = self.cache.get_cached(hk) {
                     self.leaf_value = Some((seat, v));
                 } else {
-                    self.pending_quiesce = Some((seat, obs));
+                    self.pending_quiesce = Some((seat, obs, hk));
                 }
             }
         } else {
@@ -630,6 +707,22 @@ impl Walk {
 
     fn select_puct_index(&self, at: usize, filter: impl Fn(&Kid) -> bool) -> Option<usize> {
         let node = &self.tree.nodes[at];
+        if self.solver {
+            if let Some((win_i, _)) = node
+                .kids
+                .iter()
+                .enumerate()
+                .filter(|(_, k)| filter(k) && k.proven > 0)
+                .max_by(|(i, a), (j, b)| {
+                    b.proven_dt
+                        .cmp(&a.proven_dt)
+                        .then_with(|| a.prior.total_cmp(&b.prior))
+                        .then(j.cmp(i))
+                })
+            {
+                return Some(win_i);
+            }
+        }
         let visited: u32 = node.kids.iter().map(|k| k.n).sum();
         let (wsum, p_vis) =
             node.kids.iter().filter(|k| k.n > 0).fold((0.0f64, 0.0f64), |(w, p), k| (w + k.w, p + k.prior as f64));
@@ -640,6 +733,20 @@ impl Walk {
         } else {
             0.5
         };
+        let (q_bar, has_q_bar) = if self.act_q_fpu {
+            let mut p_sum = 0.0f64;
+            let mut pq_sum = 0.0f64;
+            for k in &node.kids {
+                if k.q_init > 0.0 {
+                    let pk = (k.prior as f64).max(1e-4);
+                    p_sum += pk;
+                    pq_sum += pk * (k.q_init as f64);
+                }
+            }
+            if p_sum > 0.0 { (pq_sum / p_sum, true) } else { (0.0, false) }
+        } else {
+            (0.0, false)
+        };
         let eff_cpuct = if self.cpuct_dyn {
             self.cpuct as f64 * (1.0 + ((node.n as f64 + 197.0) / 196.0).sln())
         } else {
@@ -647,9 +754,14 @@ impl Walk {
         };
         let sq = ((node.n + 1) as f64).sqrt();
         let score = |k: &Kid| {
+            if self.solver && k.proven < 0 {
+                // Proven loss: zero exploration bonus and negative score so unproven/surviving moves always take priority
+                return -1.0 + 0.004 * (k.proven_dt.min(4) as f64) + 1e-4 * (k.prior as f64);
+            }
             let q = k.eff_q(self.solver).unwrap_or_else(|| {
-                if self.act_q_fpu && k.q_init > 0.0 {
-                    (0.5 * fpu + 0.5 * k.q_init as f64).clamp(0.02, 0.98)
+                if has_q_bar && k.q_init > 0.0 {
+                    let adv = (k.q_init as f64 - q_bar).clamp(-0.10, 0.10);
+                    (fpu + 0.25 * adv).clamp(0.02, 0.98)
                 } else {
                     fpu
                 }
@@ -762,7 +874,10 @@ impl Walk {
         // Forced root candidate for Gumbel sequential halving
         if at == 0 {
             if let Some(i) = self.root_pick.take() {
-                if i < self.tree.nodes[0].kids.len() && q.accepts(&self.tree.nodes[0].kids[i].answer) {
+                if i < self.tree.nodes[0].kids.len()
+                    && query_allows_fast(game, seat, q, &self.tree.nodes[0].kids[i].answer)
+                    && q.accepts(&self.tree.nodes[0].kids[i].answer)
+                {
                     let child = match self.tree.nodes[0].kids[i].node {
                         Some(c) => c,
                         None => {
@@ -798,7 +913,8 @@ impl Walk {
             let obs = crate::obs::observe_for(game, seat, q, &options, self.net.buckets());
             let h_state = state_hash(game, seat, q);
             if self.defer_eval && self.pure_leaf {
-                if let Some((p, aq, leaf_v)) = self.cache.get_cached(obs.hash128()) {
+                let hk = obs.hash128();
+                if let Some((p, aq, leaf_v)) = self.cache.get_cached(hk) {
                     self.leaf_value = Some((seat, leaf_v));
                     let node = &mut self.tree.nodes[at];
                     node.seat = seat;
@@ -807,7 +923,7 @@ impl Walk {
                     node.kids = make_kids(&options, &p, &aq, self.act_q_fpu);
                 } else {
                     self.expanding_nodes.insert(at);
-                    self.pending_expand = Some((at, seat, h_state, options, obs));
+                    self.pending_expand = Some((at, seat, h_state, options, obs, hk));
                 }
                 self.expanded = true;
                 self.at = None;
@@ -1009,15 +1125,14 @@ fn run_vloss_wave(
     let mut nodes = 0u64;
     let mut completed = 0usize;
 
-    let mut push_dedup = |o: crate::obs::Obs, obs_batch: &mut Vec<crate::obs::Obs>| -> (usize, (u64, u64)) {
-        let hk = o.hash128();
+    let mut push_dedup = |o: crate::obs::Obs, hk: (u64, u64), obs_batch: &mut Vec<crate::obs::Obs>| -> usize {
         if let Some(&idx) = batch_dedup.get(&hk) {
-            (idx, hk)
+            idx
         } else {
             let idx = obs_batch.len();
             obs_batch.push(o);
             batch_dedup.insert(hk, idx);
-            (idx, hk)
+            idx
         }
     };
 
@@ -1084,10 +1199,11 @@ fn run_vloss_wave(
                     {
                         let q_dummy = Query::Priority { playable: Vec::new() };
                         let q_obs = crate::obs::observe_for(&o.game, seat, &q_dummy, &[], net.buckets());
-                        if let Some((_, _, v)) = cache.get_cached(q_obs.hash128()) {
+                        let q_hk = q_obs.hash128();
+                        if let Some((_, _, v)) = cache.get_cached(q_hk) {
                             walk.leaf_value = Some((seat, v));
                         } else {
-                            walk.pending_quiesce = Some((seat, q_obs));
+                            walk.pending_quiesce = Some((seat, q_obs, q_hk));
                         }
                     }
                     (true, t_out, et)
@@ -1098,12 +1214,12 @@ fn run_vloss_wave(
                 }
             };
             walk.apply_vloss();
-            let expand_idx = walk.pending_expand.take().map(|(at, es, eh, opts, o)| {
-                let (idx, hk) = push_dedup(o, &mut obs_batch);
+            let expand_idx = walk.pending_expand.take().map(|(at, es, eh, opts, o, hk)| {
+                let idx = push_dedup(o, hk, &mut obs_batch);
                 (at, es, eh, opts, idx, hk)
             });
-            let quiesce_idx = walk.pending_quiesce.take().map(|(qs, o)| {
-                let (idx, hk) = push_dedup(o, &mut obs_batch);
+            let quiesce_idx = walk.pending_quiesce.take().map(|(qs, o, hk)| {
+                let idx = push_dedup(o, hk, &mut obs_batch);
                 (qs, idx, hk)
             });
             pending.push(PendingWalk {
@@ -1187,14 +1303,45 @@ fn run_vloss_wave(
     (nodes, completed)
 }
 
+pub(crate) fn dynamic_iter_budget(game: &Game, seat: Seat, prior: &[f32], base_iters: u32, time_ms: u32) -> u32 {
+    let n = prior.len();
+    if n <= 1 || base_iters <= 16 {
+        return base_iters;
+    }
+    let max_p = prior.iter().copied().fold(0.0f32, f32::max);
+    let ent: f32 = -prior.iter().filter(|&&p| p > 1e-6).map(|&p| p * p.sln()).sum::<f32>();
+    let in_combat = matches!(
+        game.step,
+        Some(Step::BeginCombat | Step::DeclareAttackers | Step::DeclareBlockers | Step::FirstCombatDamage)
+    );
+    let sharp_board = !game.stack.is_empty()
+        || game.moding.is_some()
+        || game.resolving_item.is_some()
+        || in_combat
+        || game.player(seat).life <= 8
+        || game.player(game.opponent(seat)).life <= 8;
+    if !sharp_board && n == 2 && max_p >= 0.93 {
+        return (base_iters * 35 / 100).max(16);
+    }
+    if !sharp_board && max_p >= 0.90 && ent < 0.38 {
+        return (base_iters / 2).max(24);
+    }
+    if time_ms == 0 && sharp_board && n >= 3 && (ent >= 0.65 || max_p <= 0.62) {
+        return (base_iters * 3 / 2).min(base_iters.saturating_add(512));
+    }
+    base_iters
+}
+
 pub struct Ismcts {
     rng: u64,
     last: Vec<f32>,
     last_val: Option<f32>,
     last_qs: Vec<f32>,
     last_visits: Vec<u32>,
-    /// Warm subtree from the previous decision for state-hash-guarded tree reuse
+    /// Warm subtree from the previous single-tree decision for state-hash-guarded tree reuse
     saved: Option<Tree>,
+    /// Per-world `(opp_hand_sig, turn, seat, tree)` warm subtrees for intra-turn `multi_tree` reuse
+    saved_multi: Vec<(u64, u32, Seat, Tree)>,
     /// Exact neural-evaluation memoization cache shared across worlds and consecutive moves
     cache: Arc<EvalCache>,
     cache_net_ptr: usize,
@@ -1209,6 +1356,7 @@ impl Ismcts {
             last_qs: Vec::new(),
             last_visits: Vec::new(),
             saved: None,
+            saved_multi: Vec::new(),
             cache: Arc::new(EvalCache::new()),
             cache_net_ptr: 0,
         }
@@ -1237,11 +1385,12 @@ impl DecisionPolicy for Ismcts {
             self.cache_net_ptr = net_ptr;
         }
         let root_obs = crate::obs::observe_for(d.game, d.seat, d.query, d.candidates, net.buckets());
+        let root_hk = root_obs.hash128();
         let out = net.forward(&root_obs);
         let prior = net::softmax(&out.logits, 1.0);
         let v_prior = 1.0 / (1.0 + (-out.value as f64).sexp());
         let root_aq: Arc<[f32]> = if out.act_q.is_empty() { Arc::from([]) } else { Arc::from(out.act_q.as_slice()) };
-        self.cache.insert_cached(root_obs.hash128(), Arc::from(prior.as_slice()), root_aq, v_prior.clamp(0.02, 0.98));
+        self.cache.insert_cached(root_hk, Arc::from(prior.as_slice()), root_aq, v_prior.clamp(0.02, 0.98));
         let Some(root) = d.root else {
             self.last = prior;
             self.last_val = Some(v_prior as f32);
@@ -1253,7 +1402,7 @@ impl DecisionPolicy for Ismcts {
         let tree_width = cfg.width.max(2);
         let mut weighted = sample_games_weighted(&mut self.rng, d, root, &net, &out.h, cfg.samples.max(1));
         if cfg.prog_worlds && weighted.len() > 2 {
-            weighted.sort_by(|a, b| b.1.total_cmp(&a.1));
+            interleave_prog_worlds(&mut weighted);
         }
         let (mut games, weights): (Vec<Game>, Vec<f64>) = weighted.into_iter().unzip();
         let root_turn = d.game.turn;
@@ -1261,6 +1410,11 @@ impl DecisionPolicy for Ismcts {
         let per = (cfg.budget / 16).clamp(50, cfg.playout_cap);
         let base = if pure_leaf { 0 } else { crate::eval::score_with(d.game, d.seat, cfg) };
         let cpuct = cfg.cpuct as f32 / 1000.0;
+        let eff_iters = if cfg.dyn_iters {
+            dynamic_iter_budget(d.game, d.seat, &prior, cfg.iters, cfg.time_ms)
+        } else {
+            cfg.iters
+        };
 
         if cfg.gumbel_root {
             let n = d.candidates.len();
@@ -1269,7 +1423,8 @@ impl DecisionPolicy for Ismcts {
             let sel_logp: Vec<f32> = if temp > 0 && cfg.forced_k > 0 && n > 1 {
                 let eps = (cfg.forced_k as f32 / 10000.0).clamp(0.005, 0.08);
                 let uni = 1.0 / n as f32;
-                prior.iter().map(|&p| ((1.0 - eps) * p + eps * uni).max(1e-3).sln()).collect()
+                let soft_p = net::softmax(&out.logits, 1.15);
+                soft_p.iter().map(|&p| ((1.0 - eps) * p + eps * uni).max(1e-3).sln()).collect()
             } else {
                 logp.clone()
             };
@@ -1284,17 +1439,29 @@ impl DecisionPolicy for Ismcts {
             let cur_hash = state_hash(d.game, d.seat, d.query);
             let m = alive.len();
             let rounds = (usize::BITS - (m.max(2) - 1).leading_zeros()).max(1) as usize;
-            let total_iters = (cfg.iters.max(m as u32)) as usize;
+            let total_iters = (eff_iters.max(m as u32)) as usize;
             let started = (cfg.time_ms > 0).then(SearchTimer::start);
             let c_scale = cfg.c_scale as f32 / 1000.0;
 
             if (cfg.par > 1 || cfg.multi_tree) && games.len() > 1 {
                 // Multi-Tree Determinized Gumbel-ISMCTS (sequential when par == 1, root-parallel when par > 1):
                 // Each determinized world owns an independent tree (eliminating cross-world strategy fusion),
-                // aggregated by CRN at the root every halving round.
+                // with intra-turn warm subtree reuse across matching opponent-hand signatures.
                 let w_cnt = games.len();
+                let mut prev_multi = std::mem::take(&mut self.saved_multi);
+                prev_multi.retain(|(_, st, ss, _)| *st == root_turn && *ss == d.seat);
+                let world_sigs: Vec<u64> = games.iter().map(|gw| opp_hand_signature(gw, d.seat)).collect();
                 let mut trees: Vec<Tree> = (0..w_cnt)
-                    .map(|_| {
+                    .map(|wi| {
+                        let sig = world_sigs[wi];
+                        if let Some(pos) = prev_multi.iter().position(|(ps, _, _, _)| *ps == sig) {
+                            let (_, _, _, old_tr) = prev_multi.swap_remove(pos);
+                            if let Some(warm) =
+                                old_tr.reuse_root(d.seat, cur_hash, d.candidates, &prior, &out.act_q, cfg.act_q_fpu)
+                            {
+                                return warm;
+                            }
+                        }
                         let kids = make_kids(d.candidates, &prior, &out.act_q, cfg.act_q_fpu);
                         Tree { nodes: vec![Node { seat: d.seat, hash: cur_hash, kids, n: 0, v_eval: v_prior as f32, proven: 0, proven_dt: 0 }] }
                     })
@@ -1503,6 +1670,23 @@ impl DecisionPolicy for Ismcts {
                         g[i] + logp[i] + sigma_gumbel(q, most, c_scale)
                     };
                     alive.sort_by(|a, b| key(*b).total_cmp(&key(*a)));
+                    if cfg.solver {
+                        // Early exit when a single candidate is proven winning across all determinized worlds
+                        if let Some(&win_ci) = alive
+                            .iter()
+                            .find(|&&ci| trees.iter().all(|tr| tr.nodes[0].kids[ci].proven > 0))
+                        {
+                            alive = vec![win_ci];
+                            break 'par_halving;
+                        }
+                        // Prune candidates proven losing across all worlds when a non-losing alternative remains
+                        if alive.iter().any(|&ci| trees.iter().any(|tr| tr.nodes[0].kids[ci].proven >= 0)) {
+                            alive.retain(|&ci| !trees.iter().all(|tr| tr.nodes[0].kids[ci].proven < 0));
+                        }
+                        if alive.len() <= 1 {
+                            break 'par_halving;
+                        }
+                    }
                     if r + 1 < rounds {
                         alive.truncate(alive.len().div_ceil(2));
                     }
@@ -1545,10 +1729,21 @@ impl DecisionPolicy for Ismcts {
                 } else {
                     v_prior
                 };
+                let most_target = most.min(64);
                 let improved: Vec<f32> = (0..n)
                     .map(|i| {
-                        let q = aggregate_world_q(&trees, &weights, i, cfg.cfr_root, v_mix as f32, cfg.solver);
-                        logp[i] + sigma_gumbel(q, most, c_scale)
+                        let ni = agg_n[i] as f32;
+                        let q = if ni > 0.0 {
+                            let rq = aggregate_world_q(&trees, &weights, i, cfg.cfr_root, v_mix as f32, cfg.solver);
+                            if cfg.solver && !(0.01..=0.99).contains(&rq) {
+                                rq
+                            } else {
+                                (ni * rq + 4.0 * v_mix as f32) / (ni + 4.0)
+                            }
+                        } else {
+                            v_mix as f32
+                        };
+                        logp[i] + sigma_gumbel(q, most_target, c_scale)
                     })
                     .collect();
                 if std::env::var_os("PLAYMAT_AI_TRACE_ROOT").is_some() {
@@ -1568,12 +1763,19 @@ impl DecisionPolicy for Ismcts {
                         );
                     }
                 }
+                let pick_i = alive[0];
                 self.last = net::softmax(&improved, 1.0);
                 self.last_val = Some((v_mix as f32).clamp(0.0, 1.0));
                 self.last_qs = raw_qs;
                 self.last_visits = agg_n;
                 self.saved = None;
-                return Some(Choice { answer: d.candidates[alive[0]].clone(), nodes });
+                self.saved_multi.clear();
+                for (wi, tr) in trees.into_iter().enumerate().take(8) {
+                    if let Some(c) = tr.nodes[0].kids[pick_i].node {
+                        self.saved_multi.push((world_sigs[wi], root_turn, d.seat, tr.extract_subtree(c)));
+                    }
+                }
+                return Some(Choice { answer: d.candidates[pick_i].clone(), nodes });
             }
 
             let mut tree = self
@@ -1652,6 +1854,12 @@ impl DecisionPolicy for Ismcts {
                         g[i] + logp[i] + sigma_gumbel(q, most, c_scale)
                     };
                     alive.sort_by(|a, b| key(*b).total_cmp(&key(*a)));
+                    if one_world && cfg.solver {
+                        if let Some(&win_ci) = alive.iter().find(|&&ci| tree.nodes[0].kids[ci].proven > 0) {
+                            alive = vec![win_ci];
+                            break 'halving;
+                        }
+                    }
                     if r + 1 < rounds {
                         alive.truncate(alive.len().div_ceil(2));
                     }
@@ -1707,6 +1915,12 @@ impl DecisionPolicy for Ismcts {
                     g[i] + logp[i] + sigma_gumbel(q, most, c_scale)
                 };
                 alive.sort_by(|a, b| key(*b).total_cmp(&key(*a)));
+                if one_world && cfg.solver {
+                    if let Some(&win_ci) = alive.iter().find(|&&ci| tree.nodes[0].kids[ci].proven > 0) {
+                        alive = vec![win_ci];
+                        break 'halving;
+                    }
+                }
                 if r + 1 < rounds {
                     alive.truncate(alive.len().div_ceil(2));
                 }
@@ -1736,11 +1950,23 @@ impl DecisionPolicy for Ismcts {
             } else {
                 v_prior
             };
+            let most_target = most.min(64);
             let improved: Vec<f32> = (0..n)
                 .map(|i| {
                     let k = &root_node.kids[i];
-                    let q = k.eff_q(cfg.solver).map(|x| x as f32).unwrap_or(v_mix as f32);
-                    logp[i] + sigma_gumbel(q, most, c_scale)
+                    let q = match k.eff_q(cfg.solver) {
+                        Some(eq) => {
+                            let rq = eq as f32;
+                            if cfg.solver && !(0.01..=0.99).contains(&rq) {
+                                rq
+                            } else {
+                                let ni = k.n as f32;
+                                (ni * rq + 4.0 * v_mix as f32) / (ni + 4.0)
+                            }
+                        }
+                        None => v_mix as f32,
+                    };
+                    logp[i] + sigma_gumbel(q, most_target, c_scale)
                 })
                 .collect();
             if std::env::var_os("PLAYMAT_AI_TRACE_ROOT").is_some() {
@@ -2097,5 +2323,128 @@ mod tests {
         let cfg_off = Config { fpu_vnode: true, act_q_fpu: false, ..Config::default() };
         let walk_off = Walk::new(tree_off, net, cache, 1.0, true, false, 12, None).with_opts(&cfg_off);
         assert_eq!(walk_off.select_puct_index(0, |_| true), Some(0));
+    }
+
+    #[test]
+    fn quiescent_guards_resolving_moding_crewing_unpaid_and_pending() {
+        use crate::duel::{new_duel, Deck};
+        use playmat_engine::state::{CrewPrompt, StackItem};
+        let db = playmat_engine::cards();
+        let d = Deck::parse("d", "20 Mountain\n20 Shock\n");
+        let mut g = new_duel(&db, [&d, &d], 3, 0).unwrap();
+        g.step = Some(Step::PrecombatMain);
+        assert!(quiescent(&g));
+
+        let shock = g.player(0).hand[0];
+        let mut g_res = g.clone();
+        g_res.resolving = Some((0, shock));
+        assert!(!quiescent(&g_res), "mid-resolution spell off stack must NOT be treated as quiescent");
+
+        let mut g_mod = g.clone();
+        g_mod.moding = Some(StackItem::spell(shock, 0));
+        assert!(!quiescent(&g_mod), "modal spell prompt must NOT be treated as quiescent");
+
+        let mut g_crew = g.clone();
+        g_crew.crewing = Some(CrewPrompt {
+            saddle: false,
+            need: 4,
+            selected_power: 2,
+            chosen: vec![],
+            confirmed: false,
+        });
+        assert!(!quiescent(&g_crew), "mid-crew selection prompt must NOT be treated as quiescent");
+    }
+
+    #[test]
+    fn prog_worlds_interleaves_strata_and_aggregate_world_q_uses_posterior_weights_only() {
+        // 8 worlds: first 4 are threat stratum (`true`), last 4 are tap-out stratum (`false`), equal posterior weights
+        let mut worlds: Vec<(bool, f64)> = (0..8).map(|i| (i < 4, 0.125)).collect();
+        interleave_prog_worlds(&mut worlds);
+        let early_threats = worlds[..4].iter().filter(|(is_threat, _)| *is_threat).count();
+        assert_eq!(early_threats, 2, "prog_worlds active_w=4 must cover 50% threat and 50% tap-out strata");
+
+        // World 0 has 9 visits and Q=0.20; World 1 has 6 visits and Q=0.80; equal posterior weight 0.5 each -> exact mean 0.50!
+        let make_tr = |n: u32, q: f64| Tree {
+            nodes: vec![Node {
+                seat: 0,
+                hash: 1,
+                kids: vec![Kid {
+                    answer: Answer::Bool(false),
+                    prior: 1.0,
+                    n,
+                    w: n as f64 * q,
+                    node: None,
+                    proven: 0,
+                    proven_dt: 0,
+                    q_init: -1.0,
+                }],
+                n,
+                v_eval: 0.5,
+                proven: 0,
+                proven_dt: 0,
+            }],
+        };
+        let trees = [make_tr(9, 0.20), make_tr(6, 0.80)];
+        let eq = aggregate_world_q(&trees, &[0.5, 0.5], 0, 0, 0.5, false);
+        assert!((eq - 0.50).abs() < 1e-6, "aggregate_world_q must weight by wt alone (0.50), got {eq}");
+    }
+
+    #[test]
+    fn solver_prunes_proven_losses_in_puct_and_centered_act_q_fpu_preserves_fpu_reduction() {
+        let net = net::of(&None);
+        let cache = Arc::new(EvalCache::new());
+
+        // 1. High-prior (`0.90`) proven loss (`proven = -1, n = 1`) must NEVER beat a `0.10`-prior unproven child!
+        let mut bad = Kid::with_q(Answer::Bool(false), 0.90, 0.95);
+        bad.n = 1;
+        bad.w = 0.0;
+        bad.proven = -1;
+        let ok = Kid::with_q(Answer::Bool(true), 0.10, 0.20);
+        let tree_loss = Tree {
+            nodes: vec![Node { seat: 0, hash: 1, kids: vec![bad, ok], n: 1, v_eval: 0.5, proven: 0, proven_dt: 0 }],
+        };
+        let cfg = Config { solver: true, fpu_vnode: true, act_q_fpu: true, ..Config::default() };
+        let walk_loss =
+            Walk::new(tree_loss, Arc::clone(&net), Arc::clone(&cache), 1.5, true, false, 12, None).with_opts(&cfg);
+        assert_eq!(walk_loss.select_puct_index(0, |_| true), Some(1), "solver must prune proven-loss exploration bonus");
+
+        // 2. Proven win (`proven = +1`) immediately short-circuits over high-exploration siblings
+        let mut win_k = Kid::with_q(Answer::Bool(false), 0.05, 0.5);
+        win_k.n = 10;
+        win_k.w = 10.0;
+        win_k.proven = 1;
+        let shiny_k = Kid::with_q(Answer::Bool(true), 0.95, 0.95);
+        let tree_win = Tree {
+            nodes: vec![Node {
+                seat: 0,
+                hash: 1,
+                kids: vec![win_k, shiny_k],
+                n: 100,
+                v_eval: 0.5,
+                proven: 0,
+                proven_dt: 0,
+            }],
+        };
+        let walk_win =
+            Walk::new(tree_win, Arc::clone(&net), Arc::clone(&cache), 3.0, true, false, 12, None).with_opts(&cfg);
+        assert_eq!(walk_win.select_puct_index(0, |_| true), Some(0), "solver must short-circuit to proven win");
+
+        // 3. Centered zero-mean `act_q_fpu` keeps full `-0.15 * sqrt(p_vis)` FPU reduction against overconfident OOD `act_q=0.95`:
+        // Visited kid[0] has `Q = 0.46, prior = 0.80, n = 20`; unvisited kid[1] has `prior = 0.20, q_init = 0.95` (while kid[0] had `q_init = 0.90`).
+        // Under old `0.5*fpu + 0.5*q_init` (`cpuct = 0.01`), unvisited kid[1] hallucinated `q = 0.66 > 0.46` and stole visits;
+        // under centered `fpu + 0.25 * clamp(q_init - q_bar, -0.10, 0.10)`, `fpu = 0.50 - 0.15*sqrt(0.8) = 0.366`, so `q_unvis <= 0.391 < 0.46`!
+        let mut vis0 = Kid::with_q(Answer::Bool(false), 0.80, 0.90);
+        vis0.n = 20;
+        vis0.w = 20.0 * 0.46;
+        let unvis1 = Kid::with_q(Answer::Bool(true), 0.20, 0.95);
+        let tree_fpu = Tree {
+            nodes: vec![Node { seat: 0, hash: 1, kids: vec![vis0, unvis1], n: 20, v_eval: 0.50, proven: 0, proven_dt: 0 }],
+        };
+        let walk_fpu = Walk::new(tree_fpu, net, cache, 0.05, true, false, 12, None).with_opts(&cfg);
+        assert_eq!(
+            walk_fpu.select_puct_index(0, |_| true),
+            Some(0),
+            "centered act_q_fpu must not hallucinate 0.66 winrate above 0.46 visited child"
+        );
     }
 }

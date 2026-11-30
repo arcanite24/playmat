@@ -1,0 +1,22 @@
+# name: Train1200 guild-br-midrange-13
+# archetype: midrange
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arnim Zola, Bio-Fanatic
+2 Blindblast
+4 Broodrage Mycoid
+2 Chandra, Heart of Fire
+4 Hazoret the Fervent
+2 Mayhem Devil
+2 Omen of the Forge
+4 Piggy Bank
+3 Play with Fire
+4 Project Deathlok Soldier
+4 Rakdos, Patron of Chaos
+2 The Bloodsky Massacre
+1 Wildfire Howl
+4 Badlands
+2 Blackcleave Cliffs
+4 Cinder Marsh
+11 Mountain
+3 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-wu-06
+# archetype: vehicles
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aethersphere Harvester
+3 Amrou Scout
+2 Bellowing Crier
+2 Futurist Sentinel
+1 Geology Enthusiast
+3 Hieromancer's Cage
+3 Phyrexian Censor
+2 Picklock Prankster
+1 Renegade Freighter
+1 Retributive Wand
+4 Shackle Slinger
+2 Slumbering Walker
+2 Subcommander T'Pol
+3 Sultai Skullkeeper
+3 Web Up
+2 Cloudcrest Lake
+4 Fortified Beachhead
+4 Glacial Fortress
+8 Island
+6 Plains

@@ -1,0 +1,24 @@
+# name: Train1200 guild-wb-bigmana-16
+# archetype: bigmana
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Brimaz, King of Oreskos
+4 Daily Bugle Newspaper
+3 Discerning Financier
+2 Gisa, the Hellraiser
+4 Grim Bounty
+1 Guardian Sunmare
+3 Lady of Laughter
+1 Liliana's Standard Bearer
+1 Orzhov Cluestone
+2 Rooftop Assassin
+4 The Sackville-Bagginses
+1 Twisted Fates
+3 Vona, Butcher of Magan
+2 Waste Not
+1 White Auracite
+4 Caves of Koilos
+2 Isolated Chapel
+4 Meticulous Commons
+7 Plains
+9 Swamp

@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-wb-mid-04
+# archetype: brawl_mid
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aegis Angel
+1 Angel of Light
+1 Angelic Overseer
+1 Aron, Benalia's Ruin
+1 Callous Bloodmage
+1 Cleric of the Forward Order
+1 Daggerfang Duo
+1 Drana's Emissary
+1 Elenda, Saint of Dusk
+1 Exosuit Savior
+1 Foot Elite
+1 General Chang, Cold Warrior
+1 Hardened Escort
+1 Hymn of the Faller
+1 Kaya's Wrath
+1 Killian, Ink Duelist
+1 Knight of Dawn's Light
+1 Nesting Bot
+1 Orzhov Locket
+1 Powerstone Fracture
+1 Renegade Reaper
+1 Sea Gate Banneret
+1 Silence the Echo
+1 Skymarch Bloodletter
+1 Starport Security
+1 Starseer Mentor
+1 Sterling Supplier
+1 Toxic Abomination
+1 Trial of Ambition
+1 Unwavering Initiate
+1 Venom's Hunger
+1 Veteran Survivor
+1 Vindictive Triumph
+1 Wingmate Roc
+1 Wispdrinker Vampire
+1 Worthy Cost
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Foot Headquarters
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+9 Plains
+1 Shattered Sanctum
+6 Swamp
+1 Temple of Silence

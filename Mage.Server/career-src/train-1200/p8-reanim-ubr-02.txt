@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-ubr-02
+# archetype: reanimator
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avatar of Slaughter
+4 Breaker of Armies
+3 Broadside Barrage
+1 Hostile Takeover
+2 Improbable Alliance
+1 Launch Party
+3 Maestros Initiate
+3 Nivix Guildmage
+4 Prison Break
+2 Rakdos Joins Up
+3 Rakdos, the Showstopper
+3 The Royal Scions
+3 Traumatic Critique
+2 Unforgiving One
+2 Badlands
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+3 Island
+6 Mountain
+2 Swamp
+4 Xander's Lounge

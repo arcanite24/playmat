@@ -1,0 +1,36 @@
+# name: Train1200 lim-t-wbg-ctrl-06
+# archetype: limited_ctrl
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adventurous Eater
+2 Alpha Tyrranax
+2 Anafenza, the Foremost
+1 Aurora Awakener
+2 Basilica Screecher
+1 Benalish Marshal
+1 Blanchwood Treefolk
+2 Blex, Vexing Pest
+1 Consume Strength
+2 Duskmantle Operative
+1 Erase
+2 Gnarlroot Pallbearer
+2 Grasp of Darkness
+1 Leonin Lightbringer
+1 Liliana's Devotee
+1 Master Piandao
+2 Mortality Spear
+1 Puresteel Paladin
+2 Soul Swallower
+1 Spider-Rex, Daring Dino
+2 Starfall Invocation
+1 Stonerise Spirit
+1 Toxin Analysis
+1 Treacherous Blessing
+1 Utter End
+2 Bayou
+2 Blooming Marsh
+5 Forest
+8 Plains
+2 Sandsteppe Citadel
+4 Swamp
+2 Woodland Cemetery

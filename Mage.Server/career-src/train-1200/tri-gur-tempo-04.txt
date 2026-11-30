@@ -1,0 +1,26 @@
+# name: Train1200 tri-gur-tempo-04
+# archetype: tempo
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abjure
+3 Beluna Grandsquall
+3 Dispelling Exhale
+3 Heartfire
+3 Hypnotic Sprite
+2 Kishla Skimmer
+3 League Guildmage
+3 Magebane Lizard
+2 Mystic Archaeologist
+3 Narset's Reversal
+3 Pestbrood Sloth
+2 Sarkhan Unbroken
+2 Spectral Denial
+2 Steamcore Scholar
+3 Unexplained Disappearance
+2 Forest
+5 Island
+1 Mountain
+4 Shivan Reef
+2 Spirebluff Canal
+4 Stormcarved Coast
+4 Sulfur Falls

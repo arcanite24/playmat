@@ -1,0 +1,22 @@
+# name: Train1200 tribal-b-zombie-02
+# archetype: tribal (Zombie)
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aim for the Head
+2 Archghoul of Thraben
+2 Butcher's Glee
+3 Carnophage
+2 Champion of the Perished
+1 Cryptbreaker
+3 Death Baron
+3 Deathless Pilot
+4 Dreadmalkin
+2 God-Eternal Bontu
+3 Lord of the Accursed
+1 Marauding Boneslasher
+1 Paramecia Coloniex
+1 Plague Belcher
+2 Risen Executioner
+1 Sold Out
+3 Walking Corpse
+22 Swamp

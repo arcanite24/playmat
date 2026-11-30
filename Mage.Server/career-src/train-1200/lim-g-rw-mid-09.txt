@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-rw-mid-09
+# archetype: limited_mid
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aardvark Sloth
+1 Aerial Boost
+1 Ajani's Response
+1 Angel of Serenity
+1 Arabella, Abandoned Doll
+1 Atarka Efreet
+2 Cori Mountain Stalwart
+1 Expedite
+1 Fear of Surveillance
+1 Forgeborn Oreads
+2 Gideon's Company
+1 Golden-Tail Disciple
+1 Grab the Prize
+1 Hexgold Slash
+2 Hurler Cyclops
+1 Imperial Aerosaur
+1 Lassoed by the Law
+1 Practiced Scrollsmith
+2 Relic Sloth
+2 Seized from Slumber
+1 Skewer Slinger
+1 Sunlit Hoplite
+1 Suntail Hawk
+1 Survive the Night
+1 Trusted Pegasus
+1 Urabrask
+2 Warren Elder
+2 Weapons Trainer
+2 Clifftop Retreat
+1 Dalkovan Encampment
+8 Mountain
+11 Plains
+2 Sundown Pass

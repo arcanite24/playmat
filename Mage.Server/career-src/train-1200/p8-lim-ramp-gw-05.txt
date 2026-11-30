@@ -1,0 +1,37 @@
+# name: Train1200 p8-lim-ramp-gw-05
+# archetype: limited_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abzan Skycaptain
+1 Anafenza, Kin-Tree Spirit
+1 Armored Griffin
+1 Battalion Foot Soldier
+2 Benalish Faithbonder
+1 Captain's Defense
+2 Dance of the Tumbleweeds
+1 Defiler of Vigor
+2 Heavy Infantry
+1 Impassioned Orator
+1 Implement of Improvement
+2 Iron-Craw Crusher
+1 Loaming Shaman
+2 Master Piandao
+1 Parish-Blade Trainee
+1 Selesnya Sentry
+2 Soul Swallower
+2 Spectacular Tactics
+1 Spider-Ham, Peter Porker
+1 Spirit of the Spires
+1 Springmane Cervin
+2 Tender Wildguide
+1 Thraben Charm
+1 Treasure Map
+1 Unnatural Aggression
+1 Vanish into Eternity
+1 Verdant Sun's Avatar
+2 Etched Cornfield
+8 Forest
+1 Grove of the Guardian
+2 Maestros Theater
+10 Plains
+2 Razorverge Thicket

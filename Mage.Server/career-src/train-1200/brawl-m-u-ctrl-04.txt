@@ -1,0 +1,40 @@
+# name: Train1200 brawl-m-u-ctrl-04
+# archetype: brawl_ctrl
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acid Rain
+1 Anticausal Vestige
+1 Arm with Aether
+1 Atlantean Cavalry
+1 Attack-in-the-Box
+1 Befuddle
+1 Code of Constraint
+1 Crookclaw Transmuter
+1 Divert Disaster
+1 Frost Augur
+1 Grip of the Roil
+1 Halimar Tidecaller
+1 Into the Roil
+1 Mechanozoa
+1 Merfolk Windrobber
+1 Mm'menon, the Right Hand
+1 Mu Yanling, Sky Dancer
+1 Nephalia Moondrakes
+1 Ooze Spill
+1 Phantom Carriage
+1 Polymorphist's Jest
+1 Prognostic Sphinx
+1 Seafloor Oracle
+1 Seafloor Stalker
+1 Shipwreck Sentry
+1 Silent Dart
+1 Sphinx's Approach
+1 Startle
+1 Stormchaser Drake
+1 Syncopate
+1 Third Path Savant
+1 Thirst for Meaning
+1 Turn Aside
+1 Unity of Purpose
+1 Vial of Dragonfire
+25 Island

@@ -1,0 +1,28 @@
+# name: Train1200 p8-ramp-brg-04
+# archetype: bigmana_ramp
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Black Widow, Daring Operative
+2 Feral Krushok
+3 Fleshpulper Giant
+4 Hidden Herbalists
+2 Horror of the Broken Lands
+1 Jokulhaups
+2 Masked Vandal
+1 Melded Moxite
+4 Ognis, the Dragon's Lash
+2 Rakdos Cackler
+2 Rakdos Cluestone
+2 Rakdos Keyrune
+3 Ready to Rumble
+1 Rune of Mortality
+1 Skarrgan Hellkite
+1 Sonorous Howlbonder
+1 Unleash the Inferno
+4 Blackcleave Cliffs
+2 Bleeding Woods
+4 Darigaaz's Caldera
+2 Forest
+4 Karplusan Forest
+8 Mountain
+2 Swamp

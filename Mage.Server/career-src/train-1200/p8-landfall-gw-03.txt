@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-gw-03
+# archetype: landfall
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Angel of Mercy
+1 Audience with Trostani
+3 Brigid, Clachan's Heart
+3 Elite Interceptor
+2 Felidar Retreat
+2 Flicker of Fate
+2 Gearshift Ace
+4 Legion's Landing
+2 Linden, the Steadfast Queen
+3 Mite Overseer
+1 Orcrist, Goblin-cleaver
+3 Reduce to Memory
+3 Repurposed Enforcer
+2 Sagu Wildling
+1 Shared Roots
+4 Brushland
+2 Forest
+4 Overgrown Farmland
+10 Plains
+3 Promising Vein
+2 Razorverge Thicket

@@ -1,0 +1,26 @@
+# name: Train1200 p8-vehicles-br-02
+# archetype: vehicles
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Acidic Sliver
+2 Apocalypse Runner
+1 Balduvian Atrocity
+3 Bloodtithe Harvester
+1 Bomat Courier
+1 Casey Jones, Vigilante
+2 Cryptcaller Chariot
+4 Desiccated Naga
+4 Frontline Rebel
+2 Mayhem Devil
+3 Phoenix Fleet Airship
+2 Pyrotechnic Performer
+2 Rankle and Torbran
+1 Shadows of the Past
+2 Spike Jester
+1 Sweettooth Witch
+3 Tokka & Rahzar, Terrible Twos
+5 Mountain
+2 Razortrap Gorge
+4 Smoldering Marsh
+4 Sulfurous Springs
+8 Swamp

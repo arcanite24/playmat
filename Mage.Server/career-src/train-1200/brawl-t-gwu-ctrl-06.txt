@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-gwu-ctrl-06
+# archetype: brawl_ctrl
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Absorb
+1 Anurid Brushhopper
+1 Aven Surveyor
+1 Azure Mage
+1 Collective Resistance
+1 David and Carol Marcus, Creators
+1 Defend the Campus
+1 Deny the Divine
+1 Dromoka, the Eternal
+1 Field Research
+1 Galewind Moose
+1 Giant-Sized Flying Ant
+1 Giltgrove Stalker
+1 Highly Illogical
+1 Horizon Scholar
+1 Invasion of Theros
+1 Ironheart, Clever Champion
+1 Kitsune Blademaster
+1 Lifecrafter's Gift
+1 Lotusguard Disciple
+1 Machine Over Matter
+1 Mavren Fein, Dusk Apostle
+1 Primordial Sage
+1 Rumor Gatherer
+1 Run Afoul
+1 Secret Plans
+1 Skyline Scout
+1 Spire Tracer
+1 Starfall Invocation
+1 Supreme Verdict
+1 Thorin's Last Stand
+1 True Love's Kiss
+1 Unauthorized Exit
+1 Void Shatter
+1 Wakeroot Elemental
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Brushland
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Etched Cornfield
+5 Forest
+1 Fortified Beachhead
+1 Glacial Fortress
+5 Island
+1 Overgrown Farmland
+2 Plains
+1 Prairie Stream
+1 Razorverge Thicket
+1 Spara's Headquarters
+1 Sunpetal Grove

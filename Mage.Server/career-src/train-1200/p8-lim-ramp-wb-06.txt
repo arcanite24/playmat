@@ -1,0 +1,36 @@
+# name: Train1200 p8-lim-ramp-wb-06
+# archetype: limited_ramp
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Admonition Angel
+1 Archenemy's Charm
+2 Armix, Filigree Thrasher
+1 Ascendant Dustspeaker
+2 Boneyard Desecrator
+1 Collector's Vault
+2 Commissar Severina Raine
+1 Courageous Outrider
+2 Daggerclaw Imp
+2 Dark Leo & Shredder
+1 Dark Ritual
+1 Dire Fleet Poisoner
+1 Drana, Liberator of Malakir
+2 Drider
+1 Ledev Guardian
+1 Liliana's Scorn
+1 Malakir Soothsayer
+1 Murmuring Volume
+1 Nimraiser Paladin
+1 Pillar of Origins
+2 Ravening Warg
+1 Ravine Raider
+2 Repel the Vile
+1 Scrapwork Rager
+1 Sudden Death
+2 War Behemoth
+2 Great Arashin City
+2 Hobbit Hole
+2 Meticulous Commons
+1 Neglected Manor
+4 Plains
+14 Swamp

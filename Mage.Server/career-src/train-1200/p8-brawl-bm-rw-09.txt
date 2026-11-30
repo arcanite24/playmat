@@ -1,0 +1,50 @@
+# name: Train1200 p8-brawl-bm-rw-09
+# archetype: brawl_bigmana
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ao, the Dawn Sky
+1 Bane of Bala Ged
+1 Blisterspit Gremlin
+1 Boilerbilges Ripper
+1 Bre of Clan Stoutarm
+1 Charging Slateback
+1 Cone of Flame
+1 Danitha, Benalia's Hope
+1 Dwalin, Weaponmaster
+1 Fable of the Mirror-Breaker
+1 Fallaji Vanguard
+1 Fellwar Stone
+1 Flame Lash
+1 Fresh-Faced Recruit
+1 Glory Bearers
+1 Grounded for Life
+1 Hammer Dropper
+1 Hangar Scrounger
+1 Improvised Weaponry
+1 Merry Bards
+1 Mongoose Lizard
+1 Neheb, the Eternal
+1 Overlord of the Mistmoors
+1 Potion of Healing
+1 Provoke the Trolls
+1 Prying Blade
+1 Pyrewild Shaman
+1 Ravenous Cosmozoan
+1 Sea Gate Colossus
+1 Sozin's Comet
+1 Stoneshock Giant
+1 Sweatworks Brawler
+1 Tablet of Discovery
+1 Transcendent Envoy
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Escape Tunnel
+1 Inspiring Vantage
+14 Mountain
+2 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

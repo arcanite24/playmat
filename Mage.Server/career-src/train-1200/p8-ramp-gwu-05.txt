@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-gwu-05
+# archetype: bigmana_ramp
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akroma's Vengeance
+3 Auriok Glaivemaster
+3 Aven Wind Guide
+2 Azorius Keyrune
+2 Azorius Signet
+4 Detention Sphere
+4 Dragoon's Wyvern
+2 Kiora, the Crashing Wave
+4 Leyline Phantom
+4 Noxious Newt
+2 Sagu Mauler
+3 Wistfulness
+4 Abandoned Campground
+4 Adarkar Wastes
+4 Deserted Beach
+8 Forest
+2 Island
+2 Plains
+2 Seachrome Coast

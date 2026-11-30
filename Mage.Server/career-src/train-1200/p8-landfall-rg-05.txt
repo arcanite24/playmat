@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-rg-05
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bristling Hydra
+2 Captain Michael Burnham
+1 Corrupt Eunuchs
+1 Falkenrath Celebrants
+1 Flame-Wreathed Phoenix
+2 Goblin Instigator
+2 Harbinger of the Hunt
+2 Ka-Zar of the Savage Land
+4 Magda, Brazen Outlaw
+4 Raging Battle Mouse
+2 Rubblebelt Raiders
+2 Satyr Hedonist
+2 Scourge Wolf
+4 Searing Blaze
+1 Sixth Sense
+2 Strife Scholar
+4 Cabaretti Courtyard
+4 Copperline Gorge
+2 Forest
+2 Karplusan Forest
+9 Mountain
+4 Rootbound Crag

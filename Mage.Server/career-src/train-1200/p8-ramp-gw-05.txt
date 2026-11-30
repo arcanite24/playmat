@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-gw-05
+# archetype: bigmana_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ajani's Chosen
+2 Bofur, Reliable Guardian
+4 Fabled Hero
+1 Gideon's Triumph
+2 Lita, Little Orphan Amphibian
+2 Loxodon Lifechanter
+3 Path to Exile
+4 Phyrexian Atlas
+2 Realm-Cloaked Giant
+3 Risen Sanctuary
+2 Scout the Wilderness
+1 Shatter the Sky
+2 Song of Freyalise
+2 The First Iroan Games
+2 West Wind Avatar
+1 Zar Ojanen, Scion of Efrava
+2 Forest
+2 Grove of the Guardian
+4 Horizon Canopy
+14 Plains
+4 Sunpetal Grove

@@ -1,0 +1,23 @@
+# name: Train1200 p8-control-wu-01
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Benalish Heralds
+4 Blizzard Strix
+3 Daydream
+2 Distorted Curiosity
+2 Doomskar
+4 Dovin's Veto
+1 Hallowed Respite
+1 Ossification
+3 Psychic Rebuttal
+2 Rain of Revelation
+1 Siege Mastodon
+2 Sky Theater Strix
+2 Time Wipe
+3 Watchful Giant
+2 Adarkar Wastes
+4 Deserted Beach
+4 Glacial Fortress
+6 Island
+10 Plains

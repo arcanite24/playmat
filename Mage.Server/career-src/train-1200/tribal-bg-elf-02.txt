@@ -1,0 +1,26 @@
+# name: Train1200 tribal-bg-elf-02
+# archetype: tribal (Elf)
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ajani's Comrade
+4 Annihilating Glare
+1 Atraxa's Fall
+1 Ayara, First of Locthwain
+1 Canopy Tactician
+2 Diplomatic Relations
+2 Drider
+3 Ezuri, Renegade Leader
+2 Glowspore Shaman
+2 Greenwood Sentinel
+4 High Perfect Morcant
+2 Hired Hexblade
+3 Imperious Perfect
+1 Miara, Thorn of the Glade
+2 Swarm Guildmage
+4 Tajuru Blightblade
+2 Wildborn Preserver
+4 Blooming Marsh
+4 Deathcap Glade
+9 Forest
+2 Strangled Cemetery
+3 Swamp

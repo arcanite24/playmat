@@ -1,0 +1,22 @@
+# name: Train1200 p8-landfall-rg-08
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Arni Slays the Troll
+4 Farid, Enterprising Salvager
+2 Fireforger's Puzzleknot
+4 Ghirapur Orrery
+3 Glacier Godmaw
+4 Leafkin Druid
+4 Magmatic Channeler
+2 Mishra, Excavation Prodigy
+2 Nissa, Vastwood Seer
+3 Sorceress's Schemes
+2 Thunder Brute
+1 Unexpected Windfall
+2 Bleeding Woods
+4 Cinder Glade
+3 Forest
+4 Karplusan Forest
+9 Mountain
+3 Terramorphic Expanse

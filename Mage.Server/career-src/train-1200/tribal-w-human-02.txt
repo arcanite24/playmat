@@ -1,0 +1,21 @@
+# name: Train1200 tribal-w-human-02
+# archetype: tribal (Human)
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aegis of the Heavens
+2 Amateur Auteur
+3 Ardenvale Tactician
+2 Beregond of the Guard
+2 Captain America, Wings of Freedom
+3 Charming Prince
+4 Coppercoat Vanguard
+2 Danitha, Benalia's Hope
+3 Daybreak Chaplain
+4 Gavony Dawnguard
+3 Hidden Dragonslayer
+2 Mardu Woe-Reaper
+1 Resistance Squad
+1 Retributive Wand
+1 Unassuming Sage
+3 Worthy Knight
+22 Plains

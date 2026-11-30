@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-rw-mid-05
+# archetype: limited_mid
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Academic Ascent
+1 Barge In
+1 Burning Sun's Avatar
+1 Cloudpiercer
+2 Concordia Pegasus
+1 Crude Rampart
+1 Direct Current
+1 Fin Fang Foom
+1 Firebending Lesson
+1 Firemane Avenger
+1 Fragmentize
+2 Goldhound
+2 Grim Initiate
+1 Invasion of Mercadia
+2 Karsus Depthguard
+1 Knight of the White Orchid
+1 Legion Warboss
+1 Mai, Jaded Edge
+2 Moonrager's Slash
+1 Pyroclastic Hellion
+1 Regal Leosaur
+2 Rowdy Crew
+1 Seedglaive Mentor
+1 Slash, Reptile Rampager
+1 Spider-Islanders
+2 Terror of the Fairgrounds
+1 Truefire Captain
+2 Wayward Giant
+2 Dedicated Commons
+2 Inspiring Vantage
+16 Mountain
+3 Plains
+1 Sundown Pass

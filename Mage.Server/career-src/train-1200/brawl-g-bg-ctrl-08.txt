@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-bg-ctrl-08
+# archetype: brawl_ctrl
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alacrian Jaguar
+1 Arlinn's Wolf
+1 Battle at the Bridge
+1 Beifong's Bounty Hunters
+1 Bladebrand
+1 Blight Grenade
+1 Boneyard Lurker
+1 Carnage Tyrant
+1 Creeping Corrosion
+1 Crushing Canopy
+1 Daemogoth Titan
+1 Graveyard Marshal
+1 Gravkill
+1 Long Goodbye
+1 Lovestruck Beast
+1 Ninja of the Hand
+1 Nissa's Judgment
+1 Ob Nixilis, the Hate-Twisted
+1 Orc Sureshot
+1 Pendulum of Patterns
+1 Pheres-Band Raiders
+1 Riparian Tiger
+1 Scaled Herbalist
+1 Shadow Alley Denizen
+1 Skeleton Key
+1 Strength of the Pack
+1 Terrian, World Tyrant
+1 The Thing, Ben Grimm
+1 Time to Feed
+1 Tovolar's Huntmaster
+1 Turntimber Ascetic
+1 Up the Beanstalk
+1 Valgavoth's Faithful
+1 Vexing Bauble
+1 Wild Instincts
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+1 Festering Gulch
+12 Forest
+1 Formidable Commons
+1 Llanowar Wastes
+1 Overgrown Tomb
+1 Strangled Cemetery
+4 Swamp
+1 Woodland Cemetery

@@ -1,0 +1,27 @@
+# name: Train1200 p8-landfall-gur-02
+# archetype: landfall
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avatar of the Resolute
+4 Ballista Watcher
+2 Blitzball
+3 Bruce Banner
+4 Dragonback Assault
+1 Dreamstalker Manticore
+1 Emperor's Vanguard
+1 Gigastorm Titan
+1 Mine Raider
+2 Ogre Battledriver
+4 Paradox Surveyor
+4 Seagraf Skaab
+3 Skybeast Tracker
+1 Song of Creation
+3 The Emperor of Palamecia
+3 Escape Tunnel
+5 Forest
+2 Frontier Bivouac
+2 Island
+4 Ketria Triome
+1 Mountain
+4 Shivan Reef
+4 Sulfur Falls

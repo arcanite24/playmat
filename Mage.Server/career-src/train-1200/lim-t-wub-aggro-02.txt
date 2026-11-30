@@ -1,0 +1,44 @@
+# name: Train1200 lim-t-wub-aggro-02
+# archetype: limited_aggro
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alela, Artful Provocateur
+1 Anafenza, Unyielding Lineage
+1 Bogstomper
+1 Bonepicker Skirge
+1 Cavalry Drillmaster
+2 Cavern Harpy
+1 Chancellor Gorkon
+1 Circle of Power
+1 Cliffhaven Vampire
+1 Cloud Spirit
+1 Darkslick Drake
+1 Dirge Bat
+1 Disciple of Deceit
+1 Dromoka Warrior
+1 Edgar, Ancient Bloodlord
+1 Evangel of Synthesis
+2 Famished Paladin
+2 Gideon Blackblade
+1 Harsh Annotation
+1 Isolate
+1 Lunar Convocation
+1 Mabel's Mettle
+1 Maned Serval
+1 Moment of Triumph
+1 Moon-Blessed Cleric
+1 Nezumi Freewheeler
+1 Plumecreed Mentor
+1 Pretending Poxbearers
+1 Protective Response
+1 Righteousness
+1 Silver Sable, Mercenary Leader
+1 Vizkopa Guildmage
+2 Watcher of the Spheres
+2 Caves of Koilos
+2 Concealed Courtyard
+2 Great Arashin City
+6 Island
+2 Isolated Chapel
+7 Plains
+2 Swamp

@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-bg-mid-05
+# archetype: brawl_mid
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Accomplished Alchemist
+1 Adventure Awaits
+1 Bejeweled Warg
+1 Briar Hydra
+1 Cartouche of Strength
+1 Cavalier of Night
+1 Colossal Majesty
+1 Cursed Monstrosity
+1 Dawntreader Elk
+1 Dina, Soul Steeper
+1 Dismember
+1 Eternal Student
+1 Glade Watcher
+1 Grafted Butcher
+1 Hog-Monkey
+1 Impale
+1 Loxodon Surveyor
+1 Oviya Pashiri, Sage Lifecrafter
+1 Ravenous Lindwurm
+1 Reaper of the Wilds
+1 Rootwire Amalgam
+1 Sarulf's Packmate
+1 Shopkeeper's Bane
+1 Sinister Concoction
+1 Soul Transfer
+1 Spined Karok
+1 Thrashing Brontodon
+1 Toadstool Admirer
+1 Twitching Doll
+1 Vivien's Crocodile
+1 Vraska, Golgari Queen
+1 Wickerfolk Thresher
+1 Wild Onslaught
+1 Xenobotanist
+1 Yisan, the Wanderer Bard
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+1 Ferenginar
+11 Forest
+1 Formidable Commons
+1 Llanowar Wastes
+1 Overgrown Tomb
+1 Strangled Cemetery
+5 Swamp
+1 Woodland Cemetery

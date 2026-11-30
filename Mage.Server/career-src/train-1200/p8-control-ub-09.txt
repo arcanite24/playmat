@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-ub-09
+# archetype: hard_control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aquus Steed
+4 Beetle, Legacy Criminal
+2 Deadly Precision
+2 Embrace Oblivion
+3 Etched Host Doombringer
+2 Final Death
+2 Impossible Choice
+3 Learn from the Past
+4 Miscast
+2 Ogre Slumlord
+1 Proft's Eidetic Memory
+2 Singularity Rupture
+3 Spell Rupture
+2 Thundertrap Trainer
+2 Unity of Purpose
+4 Darkslick Shores
+8 Island
+2 Murky Sewer
+4 Sunken Hollow
+7 Swamp

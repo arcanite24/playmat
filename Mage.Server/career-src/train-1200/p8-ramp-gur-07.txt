@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-gur-07
+# archetype: bigmana_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Beamtown Beatstick
+4 Benthic Criminologists
+2 Collector's Vault
+4 Cystbearer
+4 Demanding Dragon
+1 Descent of the Dragons
+2 Elvish Mystic
+2 Heated Argument
+2 Jhoira, Ageless Innovator
+2 Proud Wildbonder
+2 Resonating Lute
+1 Sabertooth Mauler
+2 Scarecrow Guide
+2 Starwinder
+3 Tender Wildguide
+4 Copperline Gorge
+2 Forest
+4 Frontier Bivouac
+3 Island
+4 Ketria Triome
+7 Mountain
+2 Peculiar Lighthouse

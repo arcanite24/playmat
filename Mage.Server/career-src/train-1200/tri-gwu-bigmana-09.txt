@@ -1,0 +1,27 @@
+# name: Train1200 tri-gwu-bigmana-09
+# archetype: bigmana
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Azorius Cluestone
+2 Charisma Bobblehead
+2 Complex Automaton
+3 Explore
+2 Gadwick, the Wizened
+3 High Sentinels of Arashin
+3 Honored Hydra
+2 Intrepid Stablemaster
+2 Lotus Cobra
+1 Origin of Metalbending
+2 Risen Sanctuary
+2 Rocksteady, Crash Courser
+2 Sarkhan's Resolve
+2 Steel Seraph
+2 The Lion-Turtle
+2 You Find a Cursed Idol
+4 Dreamroot Cascade
+7 Forest
+4 Hinterland Harbor
+2 Island
+4 Lakeside Shack
+3 Plains
+2 Yavimaya Coast

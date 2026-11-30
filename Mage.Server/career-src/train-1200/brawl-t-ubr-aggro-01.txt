@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-ubr-aggro-01
+# archetype: brawl_aggro
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arno Dorian
+1 Bladewing, Deathless Tyrant
+1 Bloodtithe Harvester
+1 Carrion Feeder
+1 Consuming Sinkhole
+1 Crosis's Charm
+1 Defiant Khenra
+1 Desperate Bloodseeker
+1 Embereth Shieldbreaker
+1 Fearless Swashbuckler
+1 Fire Urchin
+1 Grim Strider
+1 Hand That Feeds
+1 Heirloom Mirror
+1 Kardur, Doomscourge
+1 Kefka, Court Mage
+1 Khenra Scrapper
+1 Kraum, Ludevic's Opus
+1 Madame Hydra
+1 Maestros Charm
+1 Marchesa, Dealer of Death
+1 Mogis, God of Slaughter
+1 Morbius the Living Vampire
+1 Mourner's Surprise
+1 Mysterio's Phantasm
+1 Prismari Command
+1 Prowcatcher Specialist
+1 Ragemonger
+1 Reinforced Ronin
+1 Rotting Regisaur
+1 Samut, Hazoret's Champion
+1 Scheming Silvertongue
+1 Soaring Thought-Thief
+1 Spike Jester
+1 Trial of Zeal
+1 Triton Shorethief
+1 Badlands
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Crosis's Catacombs
+1 Crumbling Necropolis
+1 Dragonskull Summit
+1 Haunted Ridge
+1 Hell's Kitchen
+4 Island
+4 Mountain
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfur Falls
+1 Sulfurous Springs
+3 Swamp
+1 Xander's Lounge

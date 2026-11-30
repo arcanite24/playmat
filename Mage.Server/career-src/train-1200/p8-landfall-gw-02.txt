@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-gw-02
+# archetype: landfall
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abbey Griffin
+1 Boreal Griffin
+2 Curious Forager
+2 Dromoka's Command
+3 Earthbender Ascension
+3 Felidar Retreat
+3 Hopeful Eidolon
+4 Maja, Bretagard Protector
+3 Penance Stare
+2 Remorseful Cleric
+1 Rent Is Due
+3 Retreat to Emeria
+3 Skyclave Relic
+2 Tragic Poet
+1 Zenith Chronicler
+4 Etched Cornfield
+2 Forest
+2 Overgrown Farmland
+9 Plains
+4 Razorverge Thicket
+4 Warped Landscape

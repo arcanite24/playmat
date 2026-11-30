@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-ub-ctrl-12
+# archetype: limited_ctrl
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adorned Crocodile
+1 Aerial Doombot
+1 Agate-Blade Assassin
+1 Alirios, Enraptured
+1 Anoint with Affliction
+2 Archmage's Charm
+2 Armus, Skin of Evil
+1 Assassin's Ink
+1 Bogslither's Embrace
+1 Cloistered Telepath
+2 Collective Brutality
+1 Deepmuck Desperado
+1 Defiler of Flesh
+1 Elegy Acolyte
+1 Extinguish All Hope
+1 Gix's Command
+1 Grim Strider
+1 Hog-Monkey
+2 Hullbreaker Horror
+1 Kairi, the Swirling Sky
+1 Kraul Raider
+1 Master of the Feast
+1 Mindwrack Demon
+1 Nezumi Prowler
+2 Nullpriest of Oblivion
+1 Rowan's Grim Search
+1 Shocking Grasp
+1 Skyswimmer Koi
+2 Test of Loyalty
+2 Darkslick Shores
+6 Island
+2 Murky Sewer
+14 Swamp
+1 Underground River

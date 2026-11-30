@@ -1,0 +1,41 @@
+# name: Train1200 lim-g-wb-aggro-03
+# archetype: limited_aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Amalia Benavides Aguirre
+1 Archfiend's Vessel
+1 Beckon Apparition
+1 Benalish Cavalry
+1 Blessed Ghoul
+1 Broodrage Mycoid
+1 Cataclysmic Gearhulk
+1 Clockwork Fox
+2 Defacing Duskmage
+1 Destroy Evil
+1 Dune Beetle
+1 Fancy Footwork
+2 Filigree Familiar
+1 Herald of Serra
+1 Imperious Inkmage
+1 Incisor Glider
+1 Interjection
+2 Inventive Wingsmith
+1 Mire Triton
+1 Oketra's Avenger
+1 Prairie Dog
+1 Price of Fame
+1 Pyrrhic Strike
+1 Radiant Strike
+2 Rattleback Apothecary
+1 Resolute Strike
+1 Rotfeaster Maggot
+1 Scheming Aspirant
+1 Skyblade of the Legion
+1 Thirsting Shade
+1 Torment of Hailfire
+1 Victor, Valgavoth's Seneschal
+2 Caves of Koilos
+2 Concealed Courtyard
+1 Neglected Manor
+10 Plains
+8 Swamp

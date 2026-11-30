@@ -1,0 +1,40 @@
+# name: Train1200 brawl-m-g-mid-04
+# archetype: brawl_mid
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ancient Animus
+1 Ancient Silverback
+1 Armorcraft Judge
+1 Bear Trap
+1 Burlfist Oak
+1 Cankerbloom
+1 Citanul Stalwart
+1 Civic Gardener
+1 Coastal Bulwark
+1 Conjurer's Bauble
+1 Creeping Corrosion
+1 Crossroads Consecrator
+1 Devotee of Strength
+1 Edge Rover
+1 Ghastbark Twins
+1 Jadecraft Artisan
+1 Lambholt Pacifist
+1 Lizard, Connors's Curse
+1 Loaming Shaman
+1 Nessian Courser
+1 Nissa's Defeat
+1 Noxious Newt
+1 Nylea's Emissary
+1 Old-Growth Troll
+1 Patchwork Beastie
+1 Root Out
+1 Savage Punch
+1 Scrap Compactor
+1 Segmented Krotiq
+1 Shaman of Forgotten Ways
+1 Sifter Wurm
+1 Varis, Silverymoon Ranger
+1 Venomous Brutalizer
+1 Veteran Adventurer
+1 Wall of Mulch
+25 Forest

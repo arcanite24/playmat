@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-bgu-ramp-04
+# archetype: brawl_ramp
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 All-Fates Scroll
+1 All-Seeing Arbiter
+1 Ancient Holocron
+1 Avid Reclaimer
+1 Beast Within
+1 Beyeen Veil
+1 Bloodghast
+1 Colossodon Yearling
+1 Consume Strength
+1 Corpse Hauler
+1 D'Vana Tendi, Optimistic Ensign
+1 Deadly Derision
+1 Deathrite Shaman
+1 Extinction Event
+1 Howling Galefang
+1 Humble Naturalist
+1 Kessig Dire Swine
+1 Littjara Glade-Warden
+1 Lotuslight Dancers
+1 Marsh Hulk
+1 Murmuring Volume
+1 Ray Fillet, Man Ray
+1 Return to the Earth
+1 Rhox Pummeler
+1 Rooftop Nuisance
+1 Savanti Romero, Time's Exile
+1 Scute Swarm
+1 Sharktocrab
+1 Sword of the Animist
+1 Tainted Treats
+1 Tenured Concocter
+1 Territorial Baloth
+1 Unwilling Ingredient
+1 Urgoros, the Empty One
+1 Yathan Tombguard
+1 Bayou
+1 Blooming Marsh
+1 Botanical Sanctum
+1 Deathcap Glade
+3 Forest
+1 Formidable Commons
+1 Illegitimate Business
+4 Island
+1 Llanowar Wastes
+1 Opulent Palace
+1 Overgrown Tomb
+1 Strangled Cemetery
+4 Swamp
+1 Underground Mortuary
+1 Warped Landscape
+1 Woodland Cemetery
+1 Zagoth Triome

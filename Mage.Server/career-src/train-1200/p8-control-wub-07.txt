@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-wub-07
+# archetype: hard_control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Banish from Edoras
+2 Bone Splinters
+2 Broodrage Mycoid
+3 Citizen's Arrest
+1 Combat Thresher
+3 Consign to Memory
+2 Doomskar
+4 Glidedive Duo
+2 Inkrise Infiltrator
+1 Invasive Surgery
+4 Plunder the Trollshaws
+2 Rally for the Throne
+2 Toluz, Clever Conductor
+3 Unwind
+4 Arcane Sanctum
+4 Cloudcrest Lake
+4 Deserted Beach
+2 Island
+3 Plains
+2 Prairie Stream
+6 Swamp

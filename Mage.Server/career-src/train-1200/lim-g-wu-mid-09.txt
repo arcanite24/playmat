@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-wu-mid-09
+# archetype: limited_mid
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Autonomous Assembler
+1 Benalish Cavalry
+1 Brass Man
+1 Celestial Archon
+1 City Pigeon
+1 Citywatch Sphinx
+2 Cobbled Lancer
+1 Colossal Whale
+2 Compleat Devotion
+1 Depower
+1 Falcon Abomination
+1 Geistwave
+1 Giant-Sized Flying Ant
+1 Heart-Piercer Bow
+2 Hinterland Drake
+1 Iron Spider, Stark Upgrade
+2 Knight of Grace
+2 Linvala, Shield of Sea Gate
+2 Lost in the Spirit World
+1 Moment of Valor
+1 Sailor of Means
+1 Scalding Cauldron
+1 Sphinx of Magosi
+2 Splitskin Doll
+2 The Mindskinner
+2 Vesuvan Drifter
+1 Wakandan Drone Flock
+1 Deserted Beach
+2 Glacial Fortress
+14 Island
+5 Plains
+2 Seachrome Coast

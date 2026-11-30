@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-wu-aggro-03
+# archetype: limited_aggro
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherflux Reservoir
+1 Ant-Man's Air Force
+2 Astrid Peth
+1 Courier Hawk
+1 Daring Leap
+2 Dewdrop Spy
+2 Ephara, God of the Polis
+1 Explosive Apparatus
+1 Frostbridge Guard
+1 Goldmeadow Nomad
+1 Harnessed Snubhorn
+1 Hewed Stone Retainers
+1 Historian of Zhalfir
+1 Hunted Witness
+1 Hypnotic Grifter
+1 Jolly Gerbils
+1 Mabel's Mettle
+1 Nesting Bot
+1 Panther Pounce
+1 Personify
+2 Sage of Lat-Nam
+1 Scorpion Sentinel
+2 Spell Queller
+1 Spider-Man, Web-Slinger
+2 Splash Portal
+1 Stone Docent
+1 The Mighty Thor, Jane Foster
+2 Tolarian Geyser
+1 Windreader Sphinx
+1 Wingmate Roc
+2 Cloudcrest Lake
+2 Deserted Beach
+1 Glacial Fortress
+9 Island
+9 Plains

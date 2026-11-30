@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rg-mid-08
+# archetype: brawl_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akki Scrapchomper
+1 Atalan Jackal
+1 Basking Rootwalla
+1 Bold Impaler
+1 Boreal Centaur
+1 Cenote Scout
+1 Cleansing Wildfire
+1 Command the Storm
+1 Deeproot Wayfinder
+1 Devour in Flames
+1 Endrider Spikespitter
+1 Etali, Primal Conqueror
+1 Full Steam Ahead
+1 Gaea's Revenge
+1 Harried Dronesmith
+1 Hunter's Talent
+1 Kragma Butcher
+1 Longtusk Cub
+1 Malamet Veteran
+1 Meria, Scholar of Antiquity
+1 Molten Vortex
+1 Piggy Bank
+1 Rampart Smasher
+1 Ravenous Leucrocota
+1 Rust Scarab
+1 Seifer Almasy
+1 Snarling Wolf
+1 Soul Separator
+1 Splatter Thug
+1 Tavern Ruffian
+1 The Boulder, Ready to Rumble
+1 Tovolar, Dire Overlord
+1 Tyvar, the Pummeler
+1 Unfriendly Fire
+1 Vulpine Goliath
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+10 Forest
+1 Karplusan Forest
+6 Mountain
+1 Orion
+1 Restless Ridgeline
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground

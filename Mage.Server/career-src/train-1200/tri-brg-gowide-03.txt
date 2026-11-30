@@ -1,0 +1,27 @@
+# name: Train1200 tri-brg-gowide-03
+# archetype: gowide
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Crew Captain
+4 Crossroads Watcher
+4 Fauna Shaman
+1 Gladewalker Ritualist
+3 Gollum the Abandoned
+3 Inferno Fist
+1 Invasion of Kaldheim
+2 Korozda Guildmage
+4 Maximize Velocity
+1 Melded Moxite
+2 Molten Vortex
+1 Shamble Back
+2 Spike Jester
+2 Tannuk, Memorial Ensign
+3 Tunnel Rats
+4 Watchers of the Dead
+2 Cinder Glade
+4 Darigaaz's Caldera
+1 Forest
+1 Mountain
+4 Rockfall Vale
+4 Stomping Ground
+5 Swamp

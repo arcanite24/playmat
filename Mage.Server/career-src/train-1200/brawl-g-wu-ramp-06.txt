@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-wu-ramp-06
+# archetype: brawl_ramp
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Azorius Locket
+1 Barbed Sextant
+1 Blue Dragon
+1 Calcite Snapper
+1 Chandra, Chill of Compliance
+1 Collector's Vault
+1 Depths of Desire
+1 Elven Raft-Steerer
+1 Emeria Shepherd
+1 Fairgrounds Warden
+1 Golden Egg
+1 Hullbreaker Horror
+1 Jem Lightfoote, Sky Explorer
+1 Kykar, Zephyr Awakener
+1 Makindi Ox
+1 Master of Pearls
+1 Nyxborn Seaguard
+1 Ondu Greathorn
+1 Ondu War Cleric
+1 Orphans of the Wheat
+1 Prison Realm
+1 Rally for the Throne
+1 Shimmer Dragon
+1 Skyclave Squid
+1 Solemn Offering
+1 Sunscorch Regent
+1 Terrarion
+1 Torrential Gearhulk
+1 Vassal Soul
+1 Vega, the Watcher
+1 Watercourser
+1 Wave-Wing Elemental
+1 Web Up
+1 Wretched Throng
+1 Zahid, Djinn of the Lamp
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Cabaretti Courtyard
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Fortified Beachhead
+1 Glacial Fortress
+11 Island
+1 Meandering River
+4 Plains
+1 Prairie Stream
+1 Seachrome Coast

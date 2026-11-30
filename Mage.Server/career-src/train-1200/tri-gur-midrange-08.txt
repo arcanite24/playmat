@@ -1,0 +1,27 @@
+# name: Train1200 tri-gur-midrange-08
+# archetype: midrange
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Borborygmos and Fblthp
+2 Broadside Barrage
+2 Goblin Surveyor
+2 Hanweir Garrison
+3 Illuna, Apex of Wishes
+4 Jaya, Venerated Firemage
+2 Noxious Newt
+3 Picnic Ruiner
+1 Primordial Wurm
+2 Rhonas's Stalwart
+4 Rubblebelt Runner
+2 Sarkhan Unbroken
+1 Temur Charm
+1 Towashi Songshaper
+1 Tweeze
+4 Whirler Virtuoso
+4 Cinder Glade
+2 Copperline Gorge
+2 Forest
+6 Island
+2 Mountain
+4 Rockfall Vale
+4 Stomping Ground

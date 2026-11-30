@@ -1,0 +1,26 @@
+# name: Train1200 tri-urw-bigmana-09
+# archetype: bigmana
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Boros Cluestone
+3 Chandra's Embercat
+3 Chandra, Novice Pyromancer
+4 Demanding Dragon
+3 Grabby Giant
+1 Izzet Locket
+1 Master's Councillors
+2 Merchant of the Vale
+2 Narset of the Ancient Way
+2 Resistance Skywarden
+2 Rubble Rouser
+4 Spikefield Hazard
+1 Two-Headed Hunter
+2 Urabrask, Heretic Praetor
+2 Water Tribe Captain
+2 Clifftop Retreat
+4 Dalkovan Encampment
+2 Island
+8 Mountain
+2 Plains
+4 Sacred Foundry
+4 Spirebluff Canal

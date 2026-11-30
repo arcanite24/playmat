@@ -1,0 +1,26 @@
+# name: Train1200 tri-rwb-control-12
+# archetype: control
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Betrayer's Bargain
+2 Crush the Weak
+2 Goblin Glasswright
+3 Gollum, Silent Slinker
+1 Impossible Choice
+3 Lightning Axe
+4 Nyxborn Brute
+1 Ordeal of Purphoros
+4 Perils of the Past
+3 Plasma Cascade
+1 Ripscale Predator
+3 Sear
+3 Shadowborn Demon
+1 Slagstorm
+2 Unrooted Ancestor
+2 Badlands
+4 Cinder Marsh
+7 Mountain
+2 Plains
+4 Razortrap Gorge
+4 Sulfurous Springs
+2 Swamp

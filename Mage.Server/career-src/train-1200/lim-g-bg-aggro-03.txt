@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-bg-aggro-03
+# archetype: limited_aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abrupt Decay
+2 Attendant of Vraska
+1 Briarbridge Tracker
+1 Cabal Evangel
+1 Canopy Spider
+2 Caustic Exhale
+1 Chainweb Aracnir
+1 Crash the Ramparts
+1 Curious Pair
+2 Deathless Knight
+2 Dryad Greenseeker
+2 Ecstatic Awakener
+1 Experimental Confectioner
+2 Gargos, Vicious Watcher
+2 Gemrazer
+1 Greta, Sweettooth Scourge
+1 Hagra Sharpshooter
+1 Intrepid Tenderfoot
+1 June, Bounty Hunter
+1 Killmonger, Scourge of Wakanda
+1 Merciless Enforcers
+2 Northern Air Temple
+1 Overprotect
+1 Ruthless Instincts
+1 Skola Grovedancer
+2 Squirrelanoids
+2 Witherbloom Command
+1 Deathcap Glade
+10 Forest
+2 Llanowar Wastes
+2 Strangled Cemetery
+8 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 p8-reanim-br-04
+# archetype: reanimator
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abomination, World Ravager
+2 Bag of Holding
+4 Carnage, Crimson Chaos
+1 Desert Sandstorm
+2 Evil Reawakened
+2 Faithless Looting
+2 Farid, Enterprising Salvager
+4 Kardur's Vicious Return
+2 Malevolent Witchkite
+2 Matzalantli, the Great Door
+3 Rix Maadi Reveler
+1 Showstopper
+2 Sizzling Barrage
+4 Utvara Hellkite
+2 Wreckage Wickerfolk
+4 Badlands
+2 Dragonskull Summit
+12 Mountain
+4 Razortrap Gorge
+3 Swamp

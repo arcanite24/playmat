@@ -1,0 +1,24 @@
+# name: Train1200 p8-dragons-rg-04
+# archetype: tribal_big (Dragon)
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bhaal's Invoker
+4 Bloomvine Regent
+1 Dragon Whelp
+2 Fiery Intervention
+4 Fight with Fire
+1 Inferno of the Star Mounts
+3 Kura, the Boundless Sky
+4 Overgrowth Elemental
+1 Ravenous Intruder
+3 Runebound Wolf
+2 Swift Warden
+2 Symmetry Matrix
+3 Torgal, A Fine Hound
+1 Vampires' Vengeance
+1 Wall of Forgotten Pharaohs
+2 Copperline Gorge
+11 Forest
+4 Karplusan Forest
+4 Mountain
+4 Rootbound Crag

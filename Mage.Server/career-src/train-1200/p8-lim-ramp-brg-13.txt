@@ -1,0 +1,38 @@
+# name: Train1200 p8-lim-ramp-brg-13
+# archetype: limited_ramp
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Barbtooth Wurm
+2 Boar-q-pine
+2 Borderland Minotaur
+1 Burlfist Oak
+2 Circle of Dreams Druid
+1 Death Cultist
+1 Eaten Alive
+1 Elder Gargaroth
+2 Gingerbread Hunter
+1 Glint-Horn Buccaneer
+1 Green Goblin, Revenant
+1 Hythonia the Cruel
+1 Iridescent Blademaster
+1 Lambholt Raconteur
+2 Mild-Mannered Librarian
+1 Overlord of the Boilerbilges
+2 Pia Nalaar
+1 Prakhata Club Security
+1 Rakdos Locket
+1 Sandworm
+1 Shefet Archfiend
+2 Skittering Heartstopper
+1 Song of Freyalise
+1 Trollbred Guardian
+2 Vraska, Golgari Queen
+2 Worthy Cost
+2 Darigaaz's Caldera
+2 Deathcap Glade
+7 Forest
+2 Llanowar Wastes
+6 Mountain
+2 Swamp
+2 Warped Landscape
+2 Ziatora's Proving Ground

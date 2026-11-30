@@ -1,0 +1,28 @@
+# name: Train1200 p8-landfall-rgw-02
+# archetype: landfall
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Armory Guard
+1 Baylen, the Haymaker
+3 Beneath the Sands
+3 Blade Banish
+1 Bloodhaze Wolverine
+2 Boros Locket
+3 Captivating Unicorn
+2 Daybreak Chimera
+2 Favored Hoplite
+2 Flamewake Phoenix
+2 Geothermal Kami
+3 Hallar, the Firefletcher
+1 Halo Fountain
+2 Munitions Enthusiast
+3 Nettle Guard
+2 Tarkir Duneshaper
+2 Battlefield Forge
+4 Dalkovan Encampment
+4 Dedicated Commons
+4 Forest
+2 Mountain
+2 Plains
+4 Sacred Foundry
+3 Unexplored Territory

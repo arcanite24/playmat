@@ -1,0 +1,23 @@
+# name: Train1200 guild-gw-midrange-12
+# archetype: midrange
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherflux Reservoir
+2 Champion of Dusan
+3 Deadbridge Goliath
+1 Demolisher Spawn
+4 Flowerfoot Swordmaster
+3 Ghalta and Mavren
+4 Glorious Decay
+2 Heritage Reclamation
+1 Keep Out
+4 Ornery Kudu
+4 Patchwork Beastie
+1 Root Out
+3 She-Hulk, Jade Defender
+4 Verdant Rebirth
+2 Brushland
+4 Etched Cornfield
+11 Forest
+2 Plains
+4 Sunpetal Grove

@@ -1,0 +1,24 @@
+# name: Train1200 guild-rg-aggro-01
+# archetype: aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Acridian
+3 Ancestors' Aid
+1 Consuming Sinkhole
+2 Domri, Anarch of Bolas
+1 Emil, Vastlands Roamer
+4 Flame Lash
+3 Gallia of the Endless Dance
+1 Goblin Bombardment
+4 MACO Strike Team
+3 Migloz, Maze Crusher
+4 Mistbreath Elder
+2 Sudden Shock
+2 Thorn Lieutenant
+3 Varis, Silverymoon Ranger
+2 Voltaic Brawler
+4 Cinder Glade
+9 Forest
+2 Mountain
+4 Rockfall Vale
+2 Rootbound Crag

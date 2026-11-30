@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-rg-aggro-01
+# archetype: brawl_aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Axebane Ferox
+1 Bhaal's Invoker
+1 Borborygmos
+1 Bot Bashing Time
+1 Breakneck Berserker
+1 Broken Bond
+1 Deathleaper, Terror Weapon
+1 Delighted Killbot
+1 Dire-Strain Rampage
+1 Dundoolin Weaver
+1 Earth Rumble Wrestlers
+1 Eldrazi Aggressor
+1 Fauna Shaman
+1 Fight with Fire
+1 Font of Ire
+1 Goblin Javelineer
+1 Grand Warlord Radha
+1 Haywire Mite
+1 Hobgoblin Captain
+1 Kalonian Tusker
+1 Life's Legacy
+1 Mardu Heart-Piercer
+1 Quarry Hauler
+1 Rebellious Captives
+1 Run Amok
+1 Speed, Young Avenger
+1 Speedway Fanatic
+1 Steal the Show
+1 Stingerback Terror
+1 Timberpack Wolf
+1 Troublemaker Ouphe
+1 Upriser Renegade
+1 Verix Bladewing
+1 Vigilant Baloth
+1 Warren Torchmaster
+1 Wily Bandar
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+7 Forest
+1 Karplusan Forest
+8 Mountain
+1 Rockfall Vale
+1 Rootbound Crag
+1 Savage Mansion
+1 Sheltered Thicket
+1 Stomping Ground

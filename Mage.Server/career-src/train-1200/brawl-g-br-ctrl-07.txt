@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-br-ctrl-07
+# archetype: brawl_ctrl
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Artist's Talent
+1 Artistic Process
+1 Ashling, Flame Dancer
+1 Blood Spatter Analysis
+1 Bolg of the North
+1 Boulder Salvo
+1 Brawl-Bash Ogre
+1 Bronze Sable
+1 Chandra's Fury
+1 Conduct Electricity
+1 Defeat
+1 Dissection Practice
+1 Drana, Liberator of Malakir
+1 Dross Skullbomb
+1 Electro's Bolt
+1 Enraged Giant
+1 Fathom Fleet Firebrand
+1 Gate to the Afterlife
+1 Gold-Forged Sentinel
+1 Gutsplitter Gang
+1 Identity Echo
+1 Incinerator of the Guilty
+1 Lich's Caress
+1 Mephitic Draught
+1 Offender at Large
+1 Overlord of the Boilerbilges
+1 Prompto Argentum
+1 Qal Sisma Behemoth
+1 Radiant Flames
+1 Rift Bolt
+1 Rune-Brand Juggler
+1 Sawblade Skinripper
+1 Searing Blaze
+1 Shady Informant
+1 Snowslope Hunter
+1 Badlands
+1 Billiard Room
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Haunted Ridge
+14 Mountain
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+2 Swamp

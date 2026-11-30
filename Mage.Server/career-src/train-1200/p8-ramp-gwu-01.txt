@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-gwu-01
+# archetype: bigmana_ramp
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Austere Command
+1 Azorius Locket
+1 Betrayal
+2 Bioessence Hydra
+3 Colossal Whale
+1 Counsel of the Soratami
+3 Hallowed Respite
+3 Hornswoggle
+4 Maze Glider
+4 Ojutai Monument
+4 Pteramander
+3 Scrapwork Cohort
+1 Soul of Emancipation
+2 Spire Winder
+1 Valorous Stance
+2 Deserted Beach
+2 Forest
+4 Fortified Beachhead
+4 Glacial Fortress
+8 Island
+2 Plains
+4 Seachrome Coast

@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-ub-ctrl-08
+# archetype: brawl_ctrl
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ashiok's Reaper
+1 Bone Shards
+1 Boulderborn Dragon
+1 Cartouche of Knowledge
+1 Chain Devil
+1 Come Back Wrong
+1 Crush Dissent
+1 Damnation
+1 Deadly Cover-Up
+1 Deadly Precision
+1 Discordant Piper
+1 Dissolve
+1 Doc Ock, Sinister Scientist
+1 Elspeth's Nightmare
+1 Fallen Askari
+1 Flexible Waterbender
+1 Geralf's Messenger
+1 Grisly Survivor
+1 Gruesome Fate
+1 Iceridge Serpent
+1 Lazotep Behemoth
+1 Liliana's Reaver
+1 Ob Nixilis, Unshackled
+1 Ominous Parcel
+1 Overwhelming Denial
+1 Promising Duskmage
+1 Rescue
+1 Rotfeaster Maggot
+1 Sphinx's Tutelage
+1 Sunset Pyramid
+1 Treasure Dredger
+1 Uchbenbak, the Great Mistake
+1 Valley Rotcaller
+1 Vraska's Final Mercy
+1 You Find the Villains' Lair
+1 Choked Estuary
+1 Darkslick Shores
+1 Drowned Catacomb
+2 Island
+1 Murky Sewer
+1 Restless Reef
+1 Serpent's Pass
+1 Shipwreck Marsh
+1 Sunken Hollow
+14 Swamp
+1 Underground River

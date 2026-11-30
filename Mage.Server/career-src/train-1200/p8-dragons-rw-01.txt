@@ -1,0 +1,25 @@
+# name: Train1200 p8-dragons-rw-01
+# archetype: tribal_big (Dragon)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Binding Mummy
+1 Breath Weapon
+1 Bumi Bash
+1 Champion of the Clachan
+2 Clarion Conqueror
+1 End the Festivities
+3 Goldhound
+3 Prison Realm
+3 Righteous Valkyrie
+2 Ritual of Rejuvenation
+3 Shieldhide Dragon
+3 Stormscale Scion
+2 Stormwing Dragon
+2 Traxos, Scourge Eternal
+3 Venerable Knight
+2 Zhalfirin Lancer
+4 Clifftop Retreat
+4 Mountain
+11 Plains
+4 Raucous Carnival
+2 Sunbaked Canyon

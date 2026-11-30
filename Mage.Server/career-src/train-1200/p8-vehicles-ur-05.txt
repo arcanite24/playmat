@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-ur-05
+# archetype: vehicles
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Atlantean Skirmisher
+2 Breakneck Berserker
+4 Chrome Cat
+2 Dynamite Diver
+1 Grazilaxx, Illithid Scholar
+2 Malcator's Watcher
+1 Mask of Immolation
+3 Mindwhisker
+3 Nef-Crop Entangler
+2 Shatterskull Minotaur
+4 Sonic Assault
+3 Strixhaven Skycoach
+4 Thopter Fabricator
+3 Tiger-Seal
+9 Island
+4 Mountain
+4 Peculiar Lighthouse
+2 Shivan Reef
+4 Sulfur Falls

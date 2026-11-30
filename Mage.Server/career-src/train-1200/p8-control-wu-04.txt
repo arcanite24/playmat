@@ -1,0 +1,21 @@
+# name: Train1200 p8-control-wu-04
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ashiok's Skulker
+4 Barrenton Cragtreads
+3 Defenestrated Phantom
+2 Deputy of Acquittals
+4 Geistlight Snare
+4 Guild Summit
+3 Nullify
+2 Scale Blessing
+2 Secure the Scene
+4 Shocking Grasp
+2 Spectacular Pileup
+3 Splash Portal
+2 Adarkar Wastes
+4 Deserted Beach
+4 Glacial Fortress
+11 Island
+4 Plains

@@ -1,0 +1,23 @@
+# name: Train1200 guild-bg-control-20
+# archetype: control
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Body Count
+4 Carnivorous Plant
+2 Concord with the Kami
+2 Death in the Family
+2 Flesh Burrower
+2 Natural State
+1 Nylea, God of the Hunt
+2 Power Word Kill
+3 Silverback Elder
+2 Terminal Criticism
+4 The Gitrog, Ravenous Ride
+2 Titan of Industry
+2 Vigilant Baloth
+3 Vorinclex
+4 Blooming Marsh
+2 Deathcap Glade
+14 Forest
+2 Swamp
+4 Woodland Cemetery

@@ -3,7 +3,7 @@
 //! the search's answer budget ends any loop).
 
 use crate::eval;
-use playmat_engine::card::{AbilityDef, CardType, ManaCost};
+use playmat_engine::card::{AbilityDef, CardType, CostDef, ManaCost};
 use playmat_engine::decide::{Answer, Query};
 use playmat_engine::rules;
 use playmat_engine::state::{Game, Obj, ObjId, Seat, Step, Zone};
@@ -67,6 +67,65 @@ fn life_payment_amount(message: &str) -> Option<i32> {
     (n > 0 && unit.trim_end_matches(|c: char| !c.is_ascii_alphabetic()).eq_ignore_ascii_case("life")).then_some(n)
 }
 
+fn cost_button_life_payment(game: &Game, text: &str) -> Option<i32> {
+    if let Some(n) = life_payment_amount(text) {
+        return Some(n);
+    }
+    let lower = text.trim().to_ascii_lowercase();
+    if lower.starts_with("pay life equal to its power") {
+        let p = game.stack.last().map_or(0, |t| game.power_toughness(t.card).0);
+        if p > 0 {
+            return Some(p);
+        }
+    }
+    None
+}
+
+/// Returns `(true_is_lethal, false_is_lethal)` for a `Query::YesNo` prompt, accounting for `OrCost` button labels
+/// (`game.yes_no_buttons` where `Answer::Bool(true)` picks `left` and `Answer::Bool(false)` picks `right`).
+pub fn yes_no_lethal_sides(game: &Game, seat: Seat, message: &str) -> (bool, bool) {
+    let life = game.player(seat).life;
+    if let Some((left, right)) = game.yes_no_buttons.as_ref() {
+        let tl = cost_button_life_payment(game, left).is_some_and(|n| life <= n);
+        let fl = cost_button_life_payment(game, right).is_some_and(|n| life <= n);
+        return (tl, fl);
+    }
+    let tl = cost_button_life_payment(game, message).is_some_and(|n| life <= n);
+    (tl, false)
+}
+
+/// Mana yield of a single mana ability (handles `AnyColorManaAbility` storing `[*amount; 5]` across all 5 colors).
+#[inline]
+pub fn single_mana_yield(a: &AbilityDef) -> u32 {
+    match a {
+        AbilityDef::AnyColorManaAbility { amount, .. } => *amount,
+        AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
+        | AbilityDef::NykthosShrineToNyxManaAbility { .. } => 1,
+        other => other.mana().map_or(0, |m| m.colored.iter().copied().max().unwrap_or(0) + m.colorless),
+    }
+}
+
+/// Total usable mana available to `seat` right now (floating mana + untapped permanents, respecting summoning sickness
+/// on mana dorks and multi-mana lands/rocks such as Lotus Field or Gilded Lotus).
+pub fn usable_mana_total(game: &Game, seat: Seat) -> u32 {
+    let untapped: u32 = game
+        .battlefield
+        .iter()
+        .filter_map(|id| {
+            let o = game.obj(*id);
+            if o.controller != seat || o.tapped {
+                return None;
+            }
+            if game.has_type(*id, CardType::Creature) && o.sick && !game.has_ability(*id, &AbilityDef::HasteAbility) {
+                return None;
+            }
+            let y = o.def.abilities.iter().map(single_mana_yield).max().unwrap_or(0);
+            (y > 0).then_some(y)
+        })
+        .sum();
+    untapped + game.player(seat).mana_pool.total()
+}
+
 /// If `message` is a Phyrexian life-replacement prompt ("Pay 2 life instead of {W}?"), return the WUBRG index (0..5).
 fn phyrexian_color_index(message: &str) -> Option<usize> {
     let rest = message.trim_start().strip_prefix("Pay 2 life instead of {")?;
@@ -88,22 +147,19 @@ fn can_pay_color_without_life(game: &Game, seat: Seat, color: usize) -> bool {
         let o = game.obj(*id);
         o.controller == seat
             && !o.tapped
+            && (!game.has_type(*id, CardType::Creature) || !o.sick || game.has_ability(*id, &AbilityDef::HasteAbility))
             && o.def.abilities.iter().any(|a| a.mana().is_some_and(|m| m.colored[color] > 0))
     })
 }
 
 /// Whether the AI should decline a yes/no prompt in the current game state: replicate (always) or any lethal life
-/// payment (such as paying 2 life at 2 life for Norn's Annex, #419).
+/// payment on the `true` branch when `false` is non-lethal (#419).
 pub fn declines_in_game(game: &Game, seat: Seat, message: &str) -> bool {
     if declines(message) {
         return true;
     }
-    if let Some(life_cost) = life_payment_amount(message) {
-        if game.player(seat).life <= life_cost {
-            return true;
-        }
-    }
-    false
+    let (tl, fl) = yes_no_lethal_sides(game, seat, message);
+    tl && !fl
 }
 
 fn progress(game: &Game, seat: Seat) -> Progress {
@@ -152,35 +208,19 @@ impl Policy {
                 Answer::Text(defaults.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(" "))
             }
             Query::ChooseAbility { source, abilities } if self.v2 => loyalty_ability(game, seat, *source, abilities)
-                .or_else(|| {
-                    // activated at priority, not paying for something: an ability that does more than make mana
-                    let paying = game.unpaid.is_some() || game.mana_paid.is_some();
-                    let def = &game.obj(*source).def;
-                    (!paying)
-                        .then(|| {
-                            abilities
-                                .iter()
-                                .copied()
-                                .find(|i| def.abilities.get(*i).is_some_and(|a| a.mana().is_none()))
-                        })
-                        .flatten()
-                        .map(|i| Answer::Ability(*source, i))
-                })
+                .or_else(|| prefer_non_mana_ability(game, seat, *source, abilities).map(|i| Answer::Ability(*source, i)))
                 .unwrap_or_else(|| choose_ability(game, seat, *source, abilities)),
-            Query::ChooseAbility { source, abilities } => {
-                let paying = game.unpaid.is_some() || game.mana_paid.is_some();
-                let def = &game.obj(*source).def;
-                (!paying)
-                    .then(|| {
-                        abilities.iter().copied().find(|i| def.abilities.get(*i).is_some_and(|a| a.mana().is_none()))
-                    })
-                    .flatten()
-                    .map(|i| Answer::Ability(*source, i))
-                    .unwrap_or_else(|| choose_ability(game, seat, *source, abilities))
-            }
+            Query::ChooseAbility { source, abilities } => prefer_non_mana_ability(game, seat, *source, abilities)
+                .map(|i| Answer::Ability(*source, i))
+                .unwrap_or_else(|| choose_ability(game, seat, *source, abilities)),
             Query::PickTrigger { .. } => Answer::Trigger(0),
             Query::YesNo { message } => {
-                let decline = declines_in_game(game, seat, message)
+                let (tl, fl) = yes_no_lethal_sides(game, seat, message);
+                if fl && !tl {
+                    return Answer::Bool(true);
+                }
+                let decline = declines(message)
+                    || (tl && !fl)
                     || phyrexian_color_index(message)
                         .is_some_and(|color| can_pay_color_without_life(game, seat, color));
                 Answer::Bool(!decline)
@@ -620,8 +660,130 @@ fn choose_ability(game: &Game, _seat: Seat, source: ObjId, abilities: &[usize]) 
     Answer::Ability(source, best.or(abilities.first().copied()).unwrap_or(0))
 }
 
+fn prefer_non_mana_ability(game: &Game, seat: Seat, source: ObjId, abilities: &[usize]) -> Option<usize> {
+    if game.unpaid.is_some() || game.mana_paid.is_some() {
+        return None;
+    }
+    let o = game.obj(source);
+    let def = &o.def;
+    // Adventurer / Omen picker (`a0` = Adventure/Omen spell, `a1` = main creature): for Omen cards (such as Twinmaw
+    // Stormbrood, whose Omen shuffles the Dragon back into the library!) or free/alt casts, prefer `1` (the creature)
+    // whenever `1` is offered and payable, unless at critical life needing an Omen removal spell immediately.
+    if let Some(adv) = def.adventure.as_ref() {
+        if abilities.contains(&1) {
+            let can_afford_main =
+                o.play_free || o.play_cost.is_some() || usable_mana_total(game, seat) >= def.mana_value();
+            if !can_afford_main && abilities.contains(&0) {
+                return Some(0);
+            }
+            if can_afford_main && (adv.omen || o.play_free || o.play_cost.is_some()) {
+                let opp = game.opponent(seat);
+                let ak = spell_kind(adv);
+                let opp_has_creatures = game
+                    .battlefield
+                    .iter()
+                    .any(|id| game.obj(*id).controller == opp && game.has_type(*id, CardType::Creature));
+                let emergency_omen =
+                    adv.omen && game.player(seat).life <= 6 && (ak.removal || ak.damage.is_some()) && opp_has_creatures;
+                if !emergency_omen {
+                    return Some(1);
+                }
+            }
+        }
+    }
+    abilities.iter().copied().find(|i| def.abilities.get(*i).is_some_and(|a| a.mana().is_none()))
+}
+
+#[inline]
+fn creature_crew_power(game: &Game, id: ObjId, saddle: bool) -> i32 {
+    let (p, t) = game.power_toughness(id);
+    if !saddle && game.has_ability(id, &AbilityDef::CrewSaddleWithToughnessAbility) {
+        t
+    } else {
+        p
+    }
+}
+
+#[inline]
+pub fn vehicle_crew_need(def: &playmat_engine::card::CardDef) -> Option<i32> {
+    def.abilities
+        .iter()
+        .filter_map(|a| a.activated())
+        .flat_map(|(_, _, _, costs, _)| costs.iter())
+        .filter_map(|c| match c {
+            CostDef::CrewCost { value } => Some(*value),
+            _ => None,
+        })
+        .min()
+}
+
+fn profitable_vehicle_to_crew(game: &Game, seat: Seat, own: &[ObjId]) -> Option<ObjId> {
+    let mut sick_pow = 0i32;
+    let mut healthy_pows: Vec<i32> = Vec::new();
+    for &cid in game.battlefield.iter() {
+        let co = game.obj(cid);
+        if co.controller != seat || co.tapped || !game.has_type(cid, CardType::Creature) {
+            continue;
+        }
+        let cp = creature_crew_power(game, cid, false);
+        if cp <= 0 {
+            continue;
+        }
+        if co.sick && !game.has_ability(cid, &AbilityDef::HasteAbility) {
+            sick_pow += cp;
+        } else {
+            healthy_pows.push(cp);
+        }
+    }
+    healthy_pows.sort_unstable();
+    let healthy_sum: i32 = healthy_pows.iter().sum();
+
+    let mut best: Option<(i32, ObjId)> = None;
+    for &id in own {
+        let o = game.obj(id);
+        if o.zone != Zone::Battlefield
+            || o.tapped
+            || game.has_type(id, CardType::Creature)
+            || !game.has_subtype(id, "Vehicle")
+        {
+            continue;
+        }
+        if o.sick && !game.has_ability(id, &AbilityDef::HasteAbility) {
+            continue;
+        }
+        let Some(need) = vehicle_crew_need(&o.def) else { continue };
+        if sick_pow + healthy_sum < need {
+            continue;
+        }
+        let rem = (need - sick_pow).max(0);
+        let tapped_healthy = if rem == 0 {
+            0
+        } else if let Some(&single) = healthy_pows.iter().find(|&&p| p >= rem) {
+            single
+        } else {
+            let mut acc = 0i32;
+            for &p in healthy_pows.iter().rev() {
+                acc += p;
+                if acc >= rem {
+                    break;
+                }
+            }
+            acc
+        };
+        let (veh_p, _) = game.power_toughness(id);
+        if veh_p > 0 && (veh_p >= tapped_healthy || veh_p >= need) {
+            let net_gain = veh_p * 2 - tapped_healthy;
+            if best.is_none_or(|(b, _)| net_gain > b) {
+                best = Some((net_gain, id));
+            }
+        }
+    }
+    best.map(|(_, id)| id)
+}
+
 /// Cards from the seat's own hand go least valuable first (discards), respecting Playbook discard roles (e.g.
-/// discarding Reanimator targets first!); library/other cards respect tutor priority or go most valuable first.
+/// discarding Reanimator targets first!); crew/saddle prompts stop immediately once `selected_power >= need` and prefer
+/// summoning-sick or minimum-sufficient creatures; library/other cards respect tutor priority or go most valuable first.
 fn cards_with(
     game: &Game,
     seat: Seat,
@@ -629,6 +791,28 @@ fn cards_with(
     required: bool,
     pb: Option<&crate::playbook::Playbook>,
 ) -> Answer {
+    if let Some(crew) = game.crewing.as_ref() {
+        if !required && (crew.confirmed || crew.selected_power >= crew.need || objs.is_empty()) {
+            return Answer::Bool(false);
+        }
+        let rem = (crew.need - crew.selected_power).max(1);
+        let pick = objs
+            .iter()
+            .copied()
+            .filter(|&o| creature_crew_power(game, o, crew.saddle) > 0)
+            .min_by_key(|&o| {
+                let p = creature_crew_power(game, o, crew.saddle);
+                let sick = game.obj(o).sick && !game.has_ability(o, &AbilityDef::HasteAbility);
+                let tier = if p >= rem { (0, p) } else { (1, -p) };
+                (!sick, tier, eval::permanent_score(game, o))
+            });
+        if let Some(o) = pick {
+            return Answer::Obj(o);
+        }
+        if !required {
+            return Answer::Bool(false);
+        }
+    }
     let own_hand = objs.iter().all(|o| game.obj(*o).zone == Zone::Hand && game.obj(*o).owner == seat);
     if !required && own_hand {
         return Answer::Bool(false);
@@ -678,16 +862,12 @@ fn cards_with(
 }
 
 /// X: what the seat's untapped mana sources make beyond the rest of the spell's cost.
+pub fn max_x_amount(game: &Game, seat: Seat) -> i32 {
+    x_amount(game, seat)
+}
+
 fn x_amount(game: &Game, seat: Seat) -> i32 {
-    let sources = game
-        .battlefield
-        .iter()
-        .filter(|id| {
-            let o = game.obj(**id);
-            o.controller == seat && !o.tapped && o.def.abilities.iter().any(|a| a.mana().is_some())
-        })
-        .count() as i32
-        + game.player(seat).mana_pool.total() as i32;
+    let sources = usable_mana_total(game, seat) as i32;
     let rest = game
         .stack
         .last()
@@ -1074,6 +1254,14 @@ impl Policy {
             return Answer::Bool(false);
         }
 
+        // BeginCombat: crew haste/ready Vehicles before DeclareAttackers (e.g. Parhelion II returned by Greasefang)
+        if step == Some(Step::BeginCombat) {
+            if let Some(veh) = profitable_vehicle_to_crew(game, seat, &own) {
+                return Answer::Obj(veh);
+            }
+            return Answer::Bool(false);
+        }
+
         // its own turn, outside combat
         if !step.is_some_and(|s| s.is_main()) {
             return Answer::Bool(false);
@@ -1171,7 +1359,7 @@ impl Policy {
         if let Some(c) = spell {
             return Answer::Obj(c);
         }
-        // permanents' abilities: planeswalkers, equipment, lands that become creatures before combat
+        // permanents' abilities: planeswalkers, equipment, vehicles, lands that become creatures before combat
         for id in own.iter().copied().filter(|id| game.obj(*id).zone == Zone::Battlefield) {
             let o = game.obj(id);
             if o.def.types.contains(&CardType::Planeswalker) && o.loyalty_used == 0 {
@@ -1188,6 +1376,11 @@ impl Policy {
                 && game.turn > o.entered_turn
             {
                 return Answer::Obj(id);
+            }
+        }
+        if step == Some(Step::PrecombatMain) {
+            if let Some(veh) = profitable_vehicle_to_crew(game, seat, &own) {
+                return Answer::Obj(veh);
             }
         }
         Answer::Bool(false)
@@ -1378,5 +1571,110 @@ mod tests {
         let plains = game.objs.iter().find(|o| o.owner == 0 && o.def.name == "Plains").unwrap().id;
         game.move_to(plains, Zone::Battlefield);
         assert_eq!(Policy::default().answer(&game, 0, &q), Answer::Bool(false));
+    }
+
+    #[test]
+    fn crew_cost_stops_once_power_met_and_prefers_sick_or_min_sufficient_creature() {
+        use playmat_engine::state::CrewPrompt;
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Forest\n4 Llanowar Elves\n4 Grizzly Bears\n4 Colossal Dreadmaw\n");
+        let mut game = new_duel(&db, [&deck, &deck], 7, 0).unwrap();
+        let bear_def = db.get("Grizzly Bears").unwrap();
+        let dread_def = db.get("Colossal Dreadmaw").unwrap();
+        let elf_def = db.get("Llanowar Elves").unwrap();
+
+        let sick_bear_1 = game.create_obj(bear_def.clone(), 0, Zone::Battlefield);
+        game.obj_mut(sick_bear_1).sick = true;
+        let sick_bear_2 = game.create_obj(bear_def.clone(), 0, Zone::Battlefield);
+        game.obj_mut(sick_bear_2).sick = true;
+        let healthy_dread = game.create_obj(dread_def, 0, Zone::Battlefield);
+        game.obj_mut(healthy_dread).sick = false;
+        let healthy_elf = game.create_obj(elf_def, 0, Zone::Battlefield);
+        game.obj_mut(healthy_elf).sick = false;
+        std::sync::Arc::make_mut(&mut game.battlefield).extend([sick_bear_1, sick_bear_2, healthy_dread, healthy_elf]);
+
+        // Step 1: Crew 4 withselected_power=0 -> must pick a summoning-sick 2/2 over healthy 6/6 attacker!
+        game.crewing = Some(CrewPrompt {
+            saddle: false,
+            need: 4,
+            selected_power: 0,
+            chosen: vec![],
+            confirmed: false,
+        });
+        let q1 = Query::Cards { objs: vec![healthy_dread, healthy_elf, sick_bear_1, sick_bear_2], required: false };
+        let a1 = Policy::version(2).answer(&game, 0, &q1);
+        assert!(matches!(a1, Answer::Obj(id) if id == sick_bear_1 || id == sick_bear_2), "got {a1:?}");
+
+        // Step 2: selected_power=4 >= need=4 -> must return Answer::Bool(false) instead of tapping remaining creatures!
+        game.crewing = Some(CrewPrompt {
+            saddle: false,
+            need: 4,
+            selected_power: 4,
+            chosen: vec![sick_bear_1, sick_bear_2],
+            confirmed: false,
+        });
+        let q2 = Query::Cards { objs: vec![healthy_dread, healthy_elf], required: false };
+        assert_eq!(Policy::version(2).answer(&game, 0, &q2), Answer::Bool(false));
+
+        // Step 3: confirmation round (`confirmed = true`) -> must also return Answer::Bool(false)
+        game.crewing.as_mut().unwrap().confirmed = true;
+        assert_eq!(Policy::version(2).answer(&game, 0, &q2), Answer::Bool(false));
+    }
+
+    #[test]
+    fn greasefang_begin_combat_and_precombat_crews_haste_vehicle() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n");
+        let mut game = new_duel(&db, [&deck, &deck], 9, 0).unwrap();
+        let parhelion_def = db.get("Parhelion II").expect("Parhelion II");
+        let greasefang_def = db.get("Greasefang, Okiba Boss").expect("Greasefang, Okiba Boss");
+        let parhelion = game.create_obj(parhelion_def, 0, Zone::Battlefield);
+        game.obj_mut(parhelion).sick = false; // haste / ready at BeginCombat
+        let greasefang = game.create_obj(greasefang_def, 0, Zone::Battlefield);
+        game.obj_mut(greasefang).sick = false;
+        std::sync::Arc::make_mut(&mut game.battlefield).extend([parhelion, greasefang]);
+
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::BeginCombat);
+        let q = Query::Priority { playable: vec![parhelion] };
+        assert_eq!(
+            Policy::version(2).answer(&game, 0, &q),
+            Answer::Obj(parhelion),
+            "Greasefang BeginCombat must crew Parhelion II before DeclareAttackers"
+        );
+    }
+
+    #[test]
+    fn omen_dragon_twinmaw_prefers_creature_spell_ability_over_omen_shuffle() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Mountain\n");
+        let mut game = new_duel(&db, [&deck, &deck], 11, 0).unwrap();
+        let twinmaw_def = db.get("Twinmaw Stormbrood").expect("Twinmaw Stormbrood");
+        let twinmaw = game.create_obj(twinmaw_def, 0, Zone::Hand);
+        game.player_mut(0).hand.push(twinmaw);
+
+        // With 6 floating mana, `abilities: [0 (Omen), 1 (Dragon)]` must pick 1 (Dragon), NOT 0 (Omen)!
+        game.player_mut(0).mana_pool.colored[0] = 6;
+        let q = Query::ChooseAbility { source: twinmaw, abilities: vec![0, 1] };
+        assert_eq!(Policy::version(2).answer(&game, 0, &q), Answer::Ability(twinmaw, 1));
+
+        // With only 2 mana (from `cast_allowed_with` offering `[0, 1]`), falls back to 0 (2-MV Omen)
+        game.player_mut(0).mana_pool.colored[0] = 2;
+        assert_eq!(Policy::version(2).answer(&game, 0, &q), Answer::Ability(twinmaw, 0));
+    }
+
+    #[test]
+    fn or_cost_yes_no_buttons_avoids_lethal_right_button_as_well_as_left() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Forest\n");
+        let mut game = new_duel(&db, [&deck, &deck], 13, 0).unwrap();
+        game.player_mut(0).life = 2;
+        game.yes_no_buttons = Some(("Tap an untapped creature".into(), "Pay 2 life".into()));
+        let q = Query::YesNo { message: "Tap an untapped creature or pay 2 life?".into() };
+        let quick = Policy::version(2).answer(&game, 0, &q);
+        assert_eq!(quick, Answer::Bool(true), "must choose non-lethal left button when right button is lethal");
+        let cands = crate::search::candidates(&game, 0, &q, &quick, 8);
+        assert_eq!(cands, vec![Answer::Bool(true)], "search candidates must exclude lethal right button");
     }
 }

@@ -1,0 +1,22 @@
+# name: Train1200 p8-dragons-r-04
+# archetype: tribal_big (Dragon)
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Captain Lannery Storm
+1 Descent of the Dragons
+3 Eidolon of the Great Revel
+1 Furnace Gremlin
+2 Generous Plunderer
+4 Incinerator of the Guilty
+2 Jaded Sell-Sword
+2 Moonveil Regent
+2 Purifying Dragon
+3 Sarkhan's Whelp
+4 Skyship Stalker
+1 Smoldering Egg
+2 Stormscale Scion
+2 Stormwing Dragon
+1 Tectonic Hazard
+2 The One Ring
+2 Thunderbreak Regent
+25 Mountain

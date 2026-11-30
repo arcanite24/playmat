@@ -1,0 +1,26 @@
+# name: Train1200 tri-urw-aggro-02
+# archetype: aggro
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ambush Paratrooper
+4 Baird, Argivian Recruiter
+3 Boros Guildmage
+3 Bulwark Ox
+1 Burning Sun's Fury
+1 Charge the Sanctum
+3 Geistblast
+4 Goldnight Castigator
+2 Jeskai Charm
+1 Kolaghan Warmonger
+3 Lorehold Apprentice
+2 Mantis Rider
+2 Marauding Raptor
+3 Narset of the Ancient Way
+2 Prismari Command
+4 Clifftop Retreat
+4 Dalkovan Encampment
+2 Inspiring Vantage
+4 Island
+3 Mountain
+1 Plains
+4 Sunbaked Canyon

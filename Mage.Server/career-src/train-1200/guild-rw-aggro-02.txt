@@ -1,0 +1,25 @@
+# name: Train1200 guild-rw-aggro-02
+# archetype: aggro
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Boros Charm
+2 Commander William Riker
+1 Daredevil, Man Without Fear
+3 Form a Posse
+4 Hardened Academic
+3 Heartflame Duelist
+4 Lightning Helix
+1 Make Mischief
+2 Ocelot Pride
+4 Pious Wayfarer
+1 Sacred Fire
+3 Savai Thundermane
+2 Screaming Nemesis
+2 Spark Trooper
+2 Warleader's Helix
+3 Wojek Halberdiers
+4 Battlefield Forge
+4 Clifftop Retreat
+5 Mountain
+6 Plains
+2 Sacred Foundry

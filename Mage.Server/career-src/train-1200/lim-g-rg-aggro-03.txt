@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-rg-aggro-03
+# archetype: limited_aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bloodstone Goblin
+1 Bramblefort Fink
+1 Branchblight Stalker
+1 Child of the Pack
+2 Deeproot Warrior
+1 Gaea's Might
+1 Ghor-Clan Rampager
+2 Hellkite Tyrant
+1 Hellspur Posse Boss
+1 Infirmary Healer
+1 Intrepid Tenderfoot
+1 Jukai Trainee
+1 Lavastep Raider
+1 Magma Jet
+2 Malamet Battle Glyph
+2 Mightform Harmonizer
+1 Mugging
+1 Munitions Enthusiast
+2 Nasty Little Rabbit
+1 Nylea, God of the Hunt
+1 Open Fire
+1 Outland Boar
+1 Rending Flame
+2 Renegade Firebrand
+1 Repeating Barrage
+1 Ripjaw Raptor
+1 Territorial Boar
+1 Vaultbreaker
+1 Vine Gecko
+2 Wildsize
+2 Cinder Glade
+11 Forest
+7 Mountain
+1 Rockfall Vale
+2 Rootbound Crag

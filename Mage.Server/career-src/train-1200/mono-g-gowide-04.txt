@@ -1,0 +1,21 @@
+# name: Train1200 mono-g-gowide-04
+# archetype: gowide
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aggressive Urge
+4 Ashcoat Bear
+4 Axebane Ferox
+2 Bugenhagen, Wise Elder
+2 Cemetery Prowler
+2 Champions of the Perfect
+2 Deeproot Wayfinder
+1 Garruk, Curse Breaker
+2 Intrepid Outlander
+3 Kraul Harpooner
+2 MACO Strike Team
+1 Myriad Construct
+2 Teachings of the Kirin
+3 Temur Charger
+2 Verdant Rebirth
+2 Weather Maker
+22 Forest

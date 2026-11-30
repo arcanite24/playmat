@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-wu-ctrl-10
+# archetype: limited_ctrl
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 A.I.M. Bot
+1 Bard, Heir of Girion
+1 Champions from Beyond
+1 Citywide Bust
+2 Cloaked Siren
+1 Code of Constraint
+2 Cunning Survivor
+1 Dawnwing Marshal
+1 Daze
+1 Dimensional Exile
+1 Gloom Stalker
+1 Jace, Wielder of Mysteries
+1 Lucky Offering
+2 Mahamoti Djinn
+2 Mechan Assembler
+1 Moogles' Valor
+1 Overlord of the Mistmoors
+1 Protect the Negotiators
+1 Reality Shift
+1 Silent Dart
+1 Skaab Goliath
+1 Starfleet Spanner Jockey
+1 Temmet, Vizier of Naktamun
+2 Tide Skimmer
+2 Vial of Dragonfire
+2 Wall of Swords
+1 Wax-Wane Witness
+1 Welcoming Vampire
+2 Fortified Beachhead
+12 Island
+8 Plains
+2 Prairie Stream
+1 Seachrome Coast

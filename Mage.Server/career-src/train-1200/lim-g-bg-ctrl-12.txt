@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-bg-ctrl-12
+# archetype: limited_ctrl
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abzan Kin-Guard
+2 Archdemon of Unx
+2 Archfiend of the Dross
+1 Audacious Thief
+2 Black Tom Cassidy
+1 Broodhunter Wurm
+2 Carnage Tyrant
+1 Colossal Rattlewurm
+1 Conifer Wurm
+1 Dakmor Plague
+1 Depressurize
+2 Essenceknit Scholar
+1 Gluttonous Troll
+2 Golden Hind
+1 Hooded Brawler
+2 Lash of the Whip
+1 Lost Legion
+1 Plumb the Forbidden
+1 Shamanic Revelation
+1 Slice in Twain
+1 Territorial Witchstalker
+1 Warg Tactics
+1 Whisper of the Dross
+1 Widow's Bite
+2 Witherbloom Pledgemage
+1 Woolly Loxodon
+1 Zephyr Boots
+2 Bayou
+1 Deathcap Glade
+11 Forest
+2 Llanowar Wastes
+9 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-wub-08
+# archetype: hard_control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Acquisitions Expert
+1 Altar's Light
+2 Bor Gullet
+4 Depopulate
+4 Fathom Fleet Cutthroat
+3 Geyser Leaper
+1 Pilfered Plans
+2 Plunge into Winter
+4 Prowler, Clawed Thief
+1 Sage's Reverie
+4 Scatter Ray
+4 Silence the Echo
+3 Turn Aside
+4 Arcane Sanctum
+4 Drowned Catacomb
+3 Island
+4 Plains
+2 Prairie Stream
+4 Raffine's Tower
+4 Swamp

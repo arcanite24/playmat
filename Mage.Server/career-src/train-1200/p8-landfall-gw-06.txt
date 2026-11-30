@@ -1,0 +1,23 @@
+# name: Train1200 p8-landfall-gw-06
+# archetype: landfall
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ajani's Response
+2 Alley Evasion
+4 Anti-Venom, Horrifying Healer
+3 Arashin Cleric
+2 Butterbur, Bree Innkeeper
+2 Gardenize
+4 Gravestone Strider
+4 Inspiring Overseer
+4 Loporrit Scout
+1 Quarry Colossus
+1 Serene Steward
+4 Soul's Attendant
+1 Sunset Revelry
+4 Etched Cornfield
+2 Forest
+2 Grove of the Guardian
+4 Obscura Storefront
+9 Plains
+4 Sunpetal Grove

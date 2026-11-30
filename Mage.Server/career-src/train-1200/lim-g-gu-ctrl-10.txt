@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-gu-ctrl-10
+# archetype: limited_ctrl
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acquisition Octopus
+1 Alpine Grizzly
+2 Baloth Packhunter
+2 Blunt the Assault
+2 Deathgorge Scavenger
+2 Divide by Zero
+1 Eject
+1 Fell the Pheasant
+1 Joint Exploration
+2 Old Gnawbone
+1 Pirate's Prize
+1 Planar Incision
+2 Platypus-Bear
+1 Revolutionary Rebuff
+1 Ridgescale Tusker
+1 Scatter Ray
+1 Sharktocrab
+1 Springmane Cervin
+1 Tempest Hart
+2 Thousand-Faced Shadow
+2 Thundering Ceratok
+1 Thunderous Snapper
+1 Trollbred Guardian
+1 Void Grafter
+1 Winds of Rebuke
+1 Zoo Escapees
+1 Zuko's Exile
+1 Botanical Sanctum
+2 Dreamroot Cascade
+12 Forest
+8 Island
+2 Lakeside Shack

@@ -1,0 +1,24 @@
+# name: Train1200 guild-rw-control-20
+# archetype: control
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aerial Responder
+3 Arc Trail
+2 Armageddon
+2 Boros Challenger
+1 Cavalier of Flame
+3 Collective Defiance
+2 Deadapult
+1 Fire Prophecy
+3 Fireforger's Puzzleknot
+4 High Noon
+3 Igneous Inspiration
+1 Mishra, Excavation Prodigy
+1 Ordeal of Purphoros
+1 Solar Blaze
+4 Soul of Shandalar
+2 Battlefield Forge
+4 Dalkovan Encampment
+4 Inspiring Vantage
+12 Mountain
+3 Plains

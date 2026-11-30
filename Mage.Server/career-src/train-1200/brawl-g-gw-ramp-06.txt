@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-gw-ramp-06
+# archetype: brawl_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avenger of Zendikar
+1 Baloth Woodcrasher
+1 Beanstalk Wurm
+1 Boughside Wanderers
+1 Captain Jonathan Archer
+1 Captain Kathryn Janeway
+1 Celestial Archon
+1 Contested Game Ball
+1 Courser of Kruphix
+1 Crack Open
+1 Epic Confrontation
+1 Eriette's Lullaby
+1 Giant Killer
+1 Glacier Godmaw
+1 Herd Heirloom
+1 Huatli's Raptor
+1 Jaddi Offshoot
+1 Jaspera Sentinel
+1 Lifecraft Cavalry
+1 Loam Dryad
+1 Loot, Exuberant Explorer
+1 Martyr for the Cause
+1 No Witnesses
+1 Oran-Rief Hydra
+1 Professional Wrestler
+1 Prowling Felidar
+1 Saurian Explorer
+1 Scale the Heights
+1 Scout the Wilderness
+1 Selesnya Cluestone
+1 Struggle for Skemfar
+1 Summon: Fat Chocobo
+1 Territorial Scythecat
+1 The Weatherseed Treaty
+1 Undergrowth Champion
+1 Brushland
+1 Canopy Vista
+1 Etched Cornfield
+13 Forest
+1 Grove of the Guardian
+1 Horizon Canopy
+1 Overgrown Farmland
+2 Plains
+1 Razorverge Thicket
+1 Sunpetal Grove
+1 Vigorbloom Annex
+1 Warped Landscape

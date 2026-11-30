@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-br-01
+# archetype: vehicles
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Carnival Hellsteed
+4 Cultivator's Caravan
+3 Ember Hauler
+2 Falkenrath Forebear
+3 Gastal Thrillroller
+2 Gurmag Swiftwing
+4 Keldon Overseer
+3 Mintstrosity
+1 Necromancer's Stockpile
+1 Shrapnel Blast
+3 The Duras Sisters
+3 Unlicensed Disintegration
+3 Vault Plunderer
+3 Wanted Scoundrels
+4 Blackcleave Cliffs
+4 Cinder Marsh
+7 Mountain
+2 Smoldering Marsh
+6 Swamp

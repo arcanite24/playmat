@@ -1,0 +1,25 @@
+# name: Train1200 p8-angels-rgw-03
+# archetype: tribal_big (Angel)
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Akroan Phalanx
+4 Angel of the Ruins
+4 Bruna, the Fading Light
+1 Call In a Professional
+3 Elspeth Conquers Death
+2 Guardian Automaton
+1 Incandescent Aria
+2 Pia, Determined Rebuilder
+2 Priest of the Wakening Sun
+3 Red Guardian, Super-Soldier
+2 Stalwart Valkyrie
+4 Thoughtweft Lieutenant
+3 Topiary Stomper
+2 Vision of Love
+4 Brushland
+4 Etched Cornfield
+2 Forest
+4 Grove of the Guardian
+2 Mountain
+7 Plains
+2 Vigorbloom Annex

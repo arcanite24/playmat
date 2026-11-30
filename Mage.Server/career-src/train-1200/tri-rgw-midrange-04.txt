@@ -1,0 +1,27 @@
+# name: Train1200 tri-rgw-midrange-04
+# archetype: midrange
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alluring Suitor
+2 Balthier and Fran
+2 Call In a Professional
+1 Colossadactyl
+3 Emeritus of Truce
+2 Hazoret, Godseeker
+1 Hovel Hurler
+1 Lightning Helix
+4 Nahiri, the Harbinger
+2 Relentless Hunter
+3 Rith, Liberated Primeval
+2 Ruin-Lurker Bat
+4 Start from Scratch
+1 Survey the Wreckage
+4 Territorial Witchstalker
+2 Ulvenwald Oddity
+4 Battlefield Forge
+4 Clifftop Retreat
+2 Copperline Gorge
+4 Dalkovan Encampment
+6 Forest
+2 Mountain
+2 Plains

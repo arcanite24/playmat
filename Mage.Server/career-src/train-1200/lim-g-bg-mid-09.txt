@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-bg-mid-09
+# archetype: limited_mid
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Atlas, Sizable Stooge
+1 Baneblade Scoundrel
+2 Cemetery Prowler
+2 Copper Longlegs
+1 Cult Conscript
+1 Dark Banishing
+1 Extinguish the Light
+1 For the Family
+1 Gran Pulse Ochu
+2 Greater Sandwurm
+2 Guardian of the Halls
+1 Hapatra, Vizier of Poisons
+1 Hivespine Wolverine
+1 Horizon Seeker
+1 Infernal Grasp
+2 Lovestruck Beast
+1 Mirrodin Avenged
+1 Mournwillow
+1 Nemata, Primeval Warden
+1 Pestilent Cauldron
+1 Pinion Feast
+1 Setessan Tactics
+2 Thawbringer
+2 Valentin, Dean of the Vein
+2 Vengeful Creeper
+1 Wild Ceratok
+1 Wildsize
+15 Forest
+2 Formidable Commons
+2 Overgrown Tomb
+4 Swamp
+1 Woodland Cemetery

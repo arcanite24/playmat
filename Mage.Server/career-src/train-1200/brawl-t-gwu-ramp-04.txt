@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-gwu-ramp-04
+# archetype: brawl_ramp
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aang and Katara
+1 Autonomous Assembler
+1 Avatar of Burgeoning Echoes
+1 Azorius Cluestone
+1 Bant Charm
+1 Basri's Lieutenant
+1 Beorn, Reluctant Host
+1 Bristly Bill, Spine Sower
+1 Buried Treasure
+1 Choco, Seeker of Paradise
+1 Collector's Vault
+1 Crested Sunmare
+1 Crookclaw Elder
+1 Deep-Sea Serpent
+1 Full Steam Ahead
+1 Grave Bramble
+1 Guardian of the Gateless
+1 Hivespine Wolverine
+1 Kellan, Inquisitive Prodigy
+1 Murdock's Crusade
+1 Nadaar, Selfless Paladin
+1 Proctor's Gaze
+1 Raucous Audience
+1 Scout the Wilderness
+1 Selesnya Locket
+1 Snarespinner
+1 Sowing Mycospawn
+1 Sphinx of Clear Skies
+1 Staff of Compleation
+1 Sunstar Expansionist
+1 Tam, Observant Sequencer
+1 Tatyova, Steward of Tides
+1 Undergrowth Champion
+1 Urban Evolution
+1 White Auracite
+1 Botanical Sanctum
+1 Dreamroot Cascade
+1 Etched Cornfield
+5 Forest
+1 Grove of the Guardian
+1 Hinterland Harbor
+1 Horizon Canopy
+4 Island
+1 Overgrown Farmland
+2 Plains
+1 Razorverge Thicket
+1 Spara's Headquarters
+1 Sunpetal Grove
+1 Terramorphic Expanse
+1 Transformative Commons
+1 Vigorbloom Annex
+1 Yavimaya Coast

@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-gu-mid-07
+# archetype: limited_mid
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aeromunculus
+1 Airship Crash
+1 Attercop
+1 Beastrider Vanguard
+1 Berta, Wise Extrapolator
+1 Blessed Reincarnation
+2 Bosk Banneret
+1 Brackish Blunder
+1 Chittering Dispatcher
+1 Chrome Cat
+1 Donatello, Gadget Master
+1 Dragon Turtle
+1 Druid of the Cowl
+1 Fractal Mascot
+2 Get a Leg Up
+1 Hexhaven Invigorator
+1 Implement of Examination
+2 Long-Finned Skywhale
+2 Maraleaf Pixie
+1 Oran-Rief Hydra
+2 Perimeter Patrol
+1 Quandrix Apprentice
+1 Runewing
+1 Sarkhan's Resolve
+1 Scion of Calamity
+1 Shipwreck Sifters
+1 Suurok-Class Science Vessel
+1 Tangletrap
+2 Undersea Invader
+1 Watchful Naga
+2 Botanical Sanctum
+11 Forest
+2 Hinterland Harbor
+8 Island
+1 Yavimaya Coast

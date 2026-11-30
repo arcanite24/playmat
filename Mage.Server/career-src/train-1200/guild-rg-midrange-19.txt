@@ -1,0 +1,23 @@
+# name: Train1200 guild-rg-midrange-19
+# archetype: midrange
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Annihilating Fire
+4 Boulder Dash
+3 Champions of the Perfect
+2 Chishiro, the Shattered Blade
+3 Druid of the Cowl
+1 Inferno Fist
+3 Klothys, God of Destiny
+1 Pyrewood Gearhulk
+4 Ravenous Giant
+2 Rustvine Cultivator
+3 Salvaged Manaworker
+2 Spicy Oatmeal Pizza
+4 Take Out the Trash
+3 The Thing, Ben Grimm
+3 Forest
+2 Karplusan Forest
+11 Mountain
+4 Rockfall Vale
+4 Rootbound Crag

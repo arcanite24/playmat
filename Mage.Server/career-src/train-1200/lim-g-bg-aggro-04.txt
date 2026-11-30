@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-bg-aggro-04
+# archetype: limited_aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ashcoat Bear
+2 Atomize
+1 Blitzball Shot
+1 Bogwater Lumaret
+2 Boomerang, Blade Flinger
+2 Consumed by Greed
+2 Deathknell Berserker
+1 Diamond Mare
+1 Drudge Beetle
+1 Durable Coilbug
+2 Excavation Mole
+1 Exdeath, Void Warlock
+2 Geothermal Kami
+1 Gixian Puppeteer
+1 Glint-Sleeve Siphoner
+1 Knight of Wundagore
+1 Lord Dregg, Insect Invader
+1 Natural State
+1 Questing Beast
+1 Rakshasa Deathdealer
+2 Savvy Hunter
+1 Scream Puff
+1 Sinister Monolith
+2 Slimefoot, the Stowaway
+2 Tethermage's Advantage
+1 Wary Watchdog
+1 Wolfkin Outcast
+2 Blooming Marsh
+9 Forest
+2 Overgrown Tomb
+9 Swamp
+1 Woodland Cemetery

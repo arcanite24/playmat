@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-ur-03
+# archetype: vehicles
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aethersphere Harvester
+3 Clockwork Droid
+4 Diminisher Witch
+2 Earthshaker Khenra
+3 Flaring Cinder
+2 Glen Elendra Guardian
+4 Great Gilded Boat
+2 Kraum, Ludevic's Opus
+2 Magma Jet
+1 Of One Mind
+1 Plasma Cascade
+4 Screeching Skaab
+4 Spark Jolt
+2 Tyrox, Saurid Tyrant
+8 Island
+5 Mountain
+4 Shivan Reef
+2 Stormcarved Coast
+4 Sulfur Falls

@@ -1,0 +1,20 @@
+# name: Train1200 tribal-g-elf-03
+# archetype: tribal (Elf)
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aether Herder
+1 Awaken the Bear
+2 Carnivorous Cultivator
+1 Cryptolith Fragment
+2 Dwynen's Elite
+4 Elvish Warmaster
+2 Grizzled Outrider
+4 Leaf-Crowned Visionary
+1 Llanowar Visionary
+2 Longstalk Brawl
+3 Mutant's Prey
+3 Safewright Cavalry
+2 Thornfist Striker
+2 Vinebred Brawler
+4 Woodland Champion
+23 Forest

@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-rw-ramp-06
+# archetype: brawl_ramp
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Admonition Angel
+1 Akki Avalanchers
+1 Angelic Guardian
+1 Battlefield Raptor
+1 Boros Cluestone
+1 Boros Locket
+1 Captain America, Liberator
+1 Chandra, Torch of Defiance
+1 Cleansing Nova
+1 Clive, Ifrit's Dominant
+1 Destructive Tampering
+1 Emeria Shepherd
+1 Enforcer Griffin
+1 Ertha Jo, Frontier Mentor
+1 Favored of Iroas
+1 Hagi Mob
+1 Hammerheim Deadeye
+1 Knife
+1 Mystic Skull
+1 Runaway Steam-Kin
+1 Sabotender
+1 Sarkhan, Fireblood
+1 Siege Dragon
+1 Skyclave Geopede
+1 Skywhaler's Shot
+1 Snare Tactician
+1 Storm Herald
+1 Structural Distortion
+1 Sunstar Lightsmith
+1 Swathcutter Giant
+1 Volt Charge
+1 Wall of Swords
+1 Warlord's Elite
+1 Way of the Pyromancer
+1 Wily Goblin
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Inspiring Vantage
+9 Mountain
+6 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass
+1 Terramorphic Expanse

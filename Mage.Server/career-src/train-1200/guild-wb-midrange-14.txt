@@ -1,0 +1,25 @@
+# name: Train1200 guild-wb-midrange-14
+# archetype: midrange
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Arisen Gorgon
+3 Athreos, God of Passage
+3 Boros Mastiff
+1 Doomsday Excruciator
+3 Eye Gouge
+3 Glory-Bound Initiate
+4 Heirloom Mirror
+1 Imperious Inkmage
+3 Moment of Craving
+1 Necrotic Wound
+2 Oketra the True
+2 Priest of Forgotten Gods
+2 Riling Dawnbreaker
+2 Soul of Innistrad
+2 Sunspire Gatekeepers
+1 Vito, Fanatic of Aclazotz
+4 Caves of Koilos
+4 Great Arashin City
+2 Isolated Chapel
+2 Plains
+11 Swamp

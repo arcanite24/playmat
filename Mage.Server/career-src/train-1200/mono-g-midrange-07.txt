@@ -1,0 +1,20 @@
+# name: Train1200 mono-g-midrange-07
+# archetype: midrange
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherflux Reservoir
+4 Groundchuck & Dirtbag
+3 Heritage Reclamation
+3 Inexorable Blob
+3 Jaspera Sentinel
+4 Loam Dryad
+1 Mortarpod
+3 Nissa, Voice of Zendikar
+1 Shamanic Revelation
+1 Skyway Sniper
+1 Soul Separator
+3 Summon: Fenrir
+4 Surrak, Elusive Hunter
+2 Vastlands Scavenger
+2 Vorinclex
+24 Forest

@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-wb-mid-08
+# archetype: limited_mid
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 A.I.M. Synthoids
+2 Agents of S.H.I.E.L.D.
+1 Archdemon of Paliano
+2 Bleed Dry
+1 Blighted Blackthorn
+1 Brightspear Zealot
+2 Collar the Culprit
+2 Crooked Custodian
+1 Desecration Elemental
+1 Doom Foretold
+1 Downwind Ambusher
+2 Drivnod, Carnage Dominus
+1 Essence Channeler
+1 Fathom Fleet Cutthroat
+1 Foul Renewal
+1 Halo Fountain
+2 Iron Giant
+1 Jirina, Dauntless General
+1 Mesa Unicorn
+2 Oketra the True
+1 Sage of the Skies
+1 Scolding Administrator
+2 Shatterwing Pegasus
+1 Smothering Abomination
+1 Story Seeker
+1 Strength of Arms
+1 Umbral Collar Zealot
+1 Unconventional Tactics
+1 Caves of Koilos
+2 Concealed Courtyard
+2 Neglected Manor
+8 Plains
+11 Swamp

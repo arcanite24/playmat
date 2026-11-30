@@ -1,0 +1,23 @@
+# name: Train1200 guild-gw-bigmana-15
+# archetype: bigmana
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Acrobatic Maneuver
+3 Barrels of Blasting Jelly
+1 Beanstalk Wurm
+3 Brightglass Gearhulk
+2 Captain America, Liberator
+2 Explore
+4 Llanowar Loamspeaker
+1 Phlox, Unorthodox Doctor
+4 Selesnya Cluestone
+4 Selvala, Eager Trailblazer
+2 Shefet Monitor
+1 Starting Column
+1 Titania's Command
+4 Warden of the Woods
+13 Forest
+2 Horizon Canopy
+4 Overgrown Farmland
+3 Plains
+4 Vigorbloom Annex

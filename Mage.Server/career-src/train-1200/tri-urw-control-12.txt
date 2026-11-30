@@ -1,0 +1,24 @@
+# name: Train1200 tri-urw-control-12
+# archetype: control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Cast into the Fire
+4 Fireforger's Puzzleknot
+2 Flip the Switch
+1 Linvala, the Preserver
+4 Nahiri, the Harbinger
+3 No Witnesses
+2 Sage of the Skies
+4 Scatter Arc
+1 Sizzling Barrage
+3 Startled Relic Sloth
+4 Thor Odinson
+2 Truefire Paladin
+4 Weaponize the Monsters
+4 Battlefield Forge
+4 Clifftop Retreat
+5 Island
+2 Mountain
+4 Plains
+2 Raucous Carnival
+4 Sunbaked Canyon

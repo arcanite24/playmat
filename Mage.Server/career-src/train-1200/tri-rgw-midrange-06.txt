@@ -1,0 +1,24 @@
+# name: Train1200 tri-rgw-midrange-06
+# archetype: midrange
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aerid Konstrari
+4 Auriok Edgewright
+3 Ember Swallower
+2 Five-Alarm Fire
+4 Flumph
+1 Jolene, Plundering Pugilist
+1 Lightning Helix
+4 Palladia-Mors, the Ruiner
+1 Pierce the Sky
+2 Sarkhan's Dragonfire
+2 Shivan Fire
+4 Silk, Web Weaver
+4 Skyknight Vanguard
+2 Battlefield Forge
+4 Clifftop Retreat
+4 Dalkovan Encampment
+6 Forest
+2 Mountain
+2 Plains
+4 Sacred Foundry

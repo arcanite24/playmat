@@ -1,0 +1,29 @@
+# name: Train1200 p8-vehicles-urw-04
+# archetype: vehicles
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Azor's Elocutors
+2 Despotic Scepter
+1 Dream Strix
+4 Flywheel Racer
+1 Frost Walker
+3 Howlpack Wolf
+2 Incisor Glider
+4 Inquisitive Glimmer
+2 Kami of Industry
+2 Longhorn Sharpshooter
+2 Nahiri's Warcrafting
+3 Narset, Jeskai Waymaster
+3 Prodigy's Prototype
+1 Teferi, Temporal Pilgrim
+2 Thassa, God of the Sea
+1 Vibrant Outburst
+2 Wharf Infiltrator
+1 Abandoned Campground
+4 Adarkar Wastes
+2 Island
+6 Mountain
+4 Mystic Monastery
+1 Plains
+4 Prairie Stream
+1 Raugrin Triome

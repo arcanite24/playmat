@@ -1,0 +1,42 @@
+# name: Train1200 lim-t-rgw-ctrl-06
+# archetype: limited_ctrl
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abomination, Terrifying Titan
+1 Ageless Entity
+1 Alseid of Life's Bounty
+1 Armory Paladin
+1 Chishiro, the Shattered Blade
+1 Creeperhulk
+1 Cult Healer
+1 Dauntless Escort
+1 Devouring Light
+2 Faithless Looting
+1 Flame Sweep
+2 Fleetfoot Dancer
+1 Fuming Effigy
+1 Gates Ablaze
+1 Hardened Academic
+1 Homing Lightning
+1 Jetmir, Nexus of Revels
+1 Keep Out
+1 Naturalize
+1 Overwhelming Surge
+1 Plunge into Winter
+1 Polis Crusher
+2 Rhino, Barreling Brute
+1 Soulbright Seeker
+2 Sundering Growth
+1 Tomakul Honor Guard
+1 Trick Shot
+1 Trusty Companion
+1 Tusked Colossodon
+1 Vibrance
+1 Warden of the Chained
+2 Bleeding Woods
+2 Cinder Glade
+5 Forest
+2 Jetmir's Garden
+5 Mountain
+7 Plains
+2 Stomping Ground

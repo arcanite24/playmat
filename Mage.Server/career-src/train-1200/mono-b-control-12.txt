@@ -1,0 +1,21 @@
+# name: Train1200 mono-b-control-12
+# archetype: control
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Body Count
+3 Circle of Power
+3 Clackbridge Troll
+1 Cremate
+2 Dark Nourishment
+1 Deadly Embrace
+2 Demon Wall
+1 Erebos, Bleak-Hearted
+2 Head of the Hunt
+3 Heirloom Mirror
+1 Hellish Sideswipe
+2 Jecht, Reluctant Guardian
+2 Morkrut Behemoth
+4 Rat Out
+4 Unfortunate Accident
+2 Vile Rebirth
+25 Swamp

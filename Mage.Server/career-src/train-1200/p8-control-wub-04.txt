@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-wub-04
+# archetype: hard_control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ant-Man's Air Force
+2 Chronomancer
+2 Condescend
+2 Didn't Say Please
+1 Essence of Orthodoxy
+2 Expose to Daylight
+4 Font of Fortunes
+2 Launch Party
+3 Lich's Caress
+4 Moonglove Extractor
+4 Polymorphist's Jest
+4 Shepherding Spirits
+3 Thassa's Intervention
+4 Arcane Sanctum
+4 Glacial Fortress
+7 Island
+2 Plains
+4 Raffine's Tower
+2 Seachrome Coast
+2 Swamp

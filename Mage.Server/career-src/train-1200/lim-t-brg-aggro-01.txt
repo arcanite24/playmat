@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-brg-aggro-01
+# archetype: limited_aggro
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ancient Grudge
+1 Atarka's Command
+1 Blitzball Shot
+2 Carapace Forger
+2 Cast Down
+1 Chandra, Pyromaster
+1 Clockwork Percussionist
+2 Crew Captain
+1 Fire Sages
+1 Gladecover Scout
+2 Go for the Throat
+1 Hajar, Loyal Bodyguard
+1 Immolation Shaman
+1 Jolrael, Mwonvuli Recluse
+1 Lash of Malice
+1 Living Twister
+2 Masked Blackguard
+1 Nest Robber
+1 Nyxborn Marauder
+1 Pia Nalaar
+1 Prakhata Club Security
+2 Regisaur Alpha
+2 Riveteers Initiate
+1 Sarulf, Realm Eater
+2 Slave I
+1 Stolen Vitality
+2 Tuskeri Firewalker
+1 Venom Connoisseur
+2 Cinder Marsh
+2 Darigaaz's Caldera
+4 Forest
+2 Karplusan Forest
+7 Mountain
+4 Swamp
+2 Ziatora's Proving Ground

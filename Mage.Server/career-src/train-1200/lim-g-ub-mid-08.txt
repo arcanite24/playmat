@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-ub-mid-08
+# archetype: limited_mid
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Atlantean Cavalry
+1 Bone Devourer
+2 Bone Splinters
+1 Burning-Rune Demon
+1 Common Crook
+1 Deadly Precision
+1 Drowner of Hope
+1 Embrace Oblivion
+1 Faerie Mastermind
+1 Gisa and Geralf
+1 Grave Researcher
+2 Halo Forager
+1 Kefnet the Mindful
+2 Labyrinth Guardian
+1 Lumbering Laundry
+2 Lurking Deadeye
+1 Necrogen Scudder
+1 Pathway Arrows
+1 Slither Blade
+1 Swarm, Being of Bees
+2 Temple Thief
+1 Teo, Spirited Glider
+1 Triton Tactics
+1 Unwilling Ingredient
+2 Valley Rotcaller
+1 Vein Ripper
+1 Vexing Gull
+2 Waker of Waves
+1 Woe Strider
+7 Island
+2 Shipwreck Marsh
+1 Sunken Hollow
+12 Swamp
+2 Underground River

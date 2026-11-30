@@ -1,0 +1,25 @@
+# name: Train1200 tri-gur-control-11
+# archetype: control
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agonasaur Rex
+3 Calamitous Cave-In
+3 Cleansing Wildfire
+1 Crashing Tide
+2 Destructive Revelry
+3 Fractal Mascot
+2 Miscast
+4 Rulik Mons, Warren Chief
+1 Sarkhan's Whelp
+2 Shacklegeist
+4 Silumgar's Scorn
+4 Tears of Valakut
+3 Wilt
+2 Xenagos, God of Revels
+4 Bleeding Woods
+4 Cinder Glade
+2 Forest
+7 Island
+4 Ketria Triome
+2 Mountain
+2 Transformative Commons

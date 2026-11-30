@@ -1,0 +1,21 @@
+# name: Train1200 tribal-g-elf-01
+# archetype: tribal (Elf)
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Carapace Forger
+1 Champions of the Perfect
+4 Dwynen's Elite
+2 Dwynen, Gilt-Leaf Daen
+4 Elvish Warmaster
+1 Ferocious Werefox
+1 Galuf's Final Act
+2 Imperious Perfect
+3 Leaf-Crowned Visionary
+3 Lys Alana Informant
+1 Rod of Ruin
+2 Run Afoul
+3 Safewright Cavalry
+3 Skyway Sniper
+2 Tajuru Pathwarden
+3 Vinebred Brawler
+23 Forest

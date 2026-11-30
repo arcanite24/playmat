@@ -1,0 +1,23 @@
+# name: Train1200 guild-rg-midrange-12
+# archetype: midrange
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bamboo Grove Archer
+4 Blitz Hellion
+2 Bonded Horncrest
+4 Call In a Professional
+3 Colossadactyl
+3 Jolene, Plundering Pugilist
+3 Kessig Prowler
+1 Manhole Missile
+3 Misty Knight, Hero for Hire
+3 Molten Vortex
+1 Open Fire
+4 Runic Armasaur
+1 Tectonic Hazard
+3 Volcanic Spite
+4 Bleeding Woods
+4 Cinder Glade
+7 Forest
+6 Mountain
+2 Rockfall Vale

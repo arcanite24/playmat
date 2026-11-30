@@ -1,0 +1,26 @@
+# name: Train1200 tri-rgw-midrange-07
+# archetype: midrange
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Banishing Slash
+2 Baylen, the Haymaker
+2 Belligerent Hatchling
+3 Black Panther, Vanguard
+1 Boulder Dash
+3 Brazen Upstart
+4 Geist of the Lonely Vigil
+4 Gnottvold Recluse
+4 Knowledge and Power
+3 Overlord of the Hauntwoods
+2 Portcullis Vine
+1 Pyre Spawn
+2 Tarkir Duneshaper
+2 Trusty Companion
+2 Virtue of Courage
+4 Canopy Vista
+4 Etched Cornfield
+2 Forest
+2 Horizon Canopy
+6 Mountain
+2 Plains
+4 Razorverge Thicket

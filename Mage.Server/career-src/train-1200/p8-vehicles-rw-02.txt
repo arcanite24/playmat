@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-rw-02
+# archetype: vehicles
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Anax and Cymede
+2 Captain America's Motorcycle
+1 Fervent Paincaster
+4 Honeymoon Hearse
+1 Lifecraft Engine
+1 Lorehold Command
+2 Mabel, Heir to Cragflame
+1 Make Mischief
+2 Munitions Enthusiast
+1 Null Group Biological Assets
+2 Ori, Keeper of Songs
+3 Rally the Monastery
+4 Roc Hunter
+3 Sundial, Dawn Tyrant
+4 Thorin Oakenshield
+2 Venerable Warsinger
+4 Dedicated Commons
+9 Mountain
+4 Plains
+4 Sacred Foundry
+2 Sunbaked Canyon

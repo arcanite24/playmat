@@ -1,0 +1,24 @@
+# name: Train1200 guild-ub-gowide-05
+# archetype: gowide
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Dirge Bat
+2 Evangel of Synthesis
+1 Kaito Shizuki
+4 Mourner's Surprise
+2 Mu Yanling, Sky Dancer
+2 Nyxathid
+1 Pitiless Horde
+2 Rakish Crew
+3 Scrapheap Scrounger
+4 Selhoff Entomber
+2 Skystreak Engineer
+2 Sorin the Mirthless
+3 Vadmir, New Blood
+2 Voracious Tome-Skimmer
+4 Wasp of the Bitter End
+4 Darkslick Shores
+2 Island
+4 Shipwreck Marsh
+10 Swamp
+2 Underground River

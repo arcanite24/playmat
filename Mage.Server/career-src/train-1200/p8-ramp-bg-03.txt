@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-bg-03
+# archetype: bigmana_ramp
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aetherstream Leopard
+3 Agadeem's Awakening
+2 Beetle-Headed Merchants
+3 Borrowed Malevolence
+1 Darkness Descends
+3 Deadly Dispute
+2 Fanatical Offering
+1 Hailstorm Valkyrie
+4 Mammoth Spider
+1 Price of Fame
+4 Primordial Gnawer
+1 Swift Spinner
+2 Talisman of Resilience
+4 Vampire Cutthroat
+2 Bayou
+4 Blooming Marsh
+2 Forest
+4 Strangled Cemetery
+13 Swamp

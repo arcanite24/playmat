@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-bgu-01
+# archetype: bigmana_ramp
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Briar Hydra
+3 Citanul Stalwart
+3 Darkblade Agent
+3 Dimir Cluestone
+2 Dimir Signet
+3 Doctor Octopus, Master Planner
+3 Drivnod, Carnage Dominus
+4 Essence Flux
+3 Ghost, Spectral Saboteur
+2 Karfell Kennel-Master
+1 Mask of Griselbrand
+1 Out Cold
+4 Sultai Devotee
+1 Withering Curse
+4 Darkslick Shores
+2 Forest
+2 Island
+2 Murky Sewer
+4 Opulent Palace
+7 Swamp
+4 Zagoth Triome

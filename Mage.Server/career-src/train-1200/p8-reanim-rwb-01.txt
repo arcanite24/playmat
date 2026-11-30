@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-rwb-01
+# archetype: reanimator
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alesha, Who Smiles at Death
+2 Battle of Hoover Dam
+4 Bearer of the Heavens
+2 Big Wheel
+2 Blessed Ghoul
+2 Dark Matter Manipulator
+2 Dega Disciple
+1 Hour of Devastation
+2 Kroxa and Kunoros
+4 Mortify
+2 Raptor Companion
+4 Romantic Rendezvous
+2 Sheoldred's Restoration
+4 Tyrannical Pitlord
+2 Blackcleave Cliffs
+2 Mountain
+4 Nomad Outpost
+5 Plains
+4 Razortrap Gorge
+4 Savai Triome
+4 Swamp

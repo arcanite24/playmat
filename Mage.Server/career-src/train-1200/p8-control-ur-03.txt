@@ -1,0 +1,23 @@
+# name: Train1200 p8-control-ur-03
+# archetype: hard_control
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Borderland Marauder
+4 Calamitous Cave-In
+1 Cold-Water Snapper
+3 Deep-Slumber Titan
+2 Expedite
+2 Ghirapur Aether Grid
+1 Go for Blood
+1 Jhoira, Weatherlight Captain
+2 Last Thoughts
+4 Lathnu Sailback
+4 Processor Assault
+2 Ral, Izzet Viceroy
+4 Sinister Sabotage
+3 Unravel
+6 Island
+10 Mountain
+4 Shivan Reef
+4 Spirebluff Canal
+2 Sulfur Falls

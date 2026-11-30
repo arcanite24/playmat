@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-ur-mid-07
+# archetype: limited_mid
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ancestral Anger
+2 Arclight Phoenix
+1 Bladegraft Aspirant
+2 Bloodsworn Steward
+1 Burn the Accursed
+2 Captive Weird
+1 Corridor Monitor
+1 Crystalline Nautilus
+2 Drill Too Deep
+1 Effortless Master
+2 Genasi Enforcers
+2 Heiko Yamazaki, the General
+1 Hulking Devil
+1 Larder Zombie
+1 Lightning Shrieker
+2 Lunar Rejection
+1 Mister Fantastic, Reed Richards
+1 Molten Blast
+1 Niv-Mizzet, Parun
+1 Rampaging Ferocidon
+1 Scourge Wolf
+1 Shipbreaker Kraken
+2 Skyclave Squid
+1 Steal the Show
+1 Suus Mahna Practitioner
+1 The Chase Is On
+2 Tolarian Kraken
+8 Island
+11 Mountain
+2 Peculiar Lighthouse
+2 Shivan Reef
+1 Sulfur Falls

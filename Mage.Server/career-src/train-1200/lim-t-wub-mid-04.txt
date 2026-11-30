@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-wub-mid-04
+# archetype: limited_mid
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherstorm Roc
+1 Arashin Cleric
+2 Bloodied Ghost
+2 Comet Crawler
+2 Dutiful Servants
+1 Fatal Push
+1 Fracture
+2 Guardian of Faith
+2 Haunting Figment
+1 Knight of Dusk's Shadow
+1 Living Conundrum
+1 Mardu Hateblade
+2 Mighty Leap
+1 Myriad Construct
+1 Noctis, Prince of Lucis
+1 Notion Rain
+1 Ob Nixilis, the Hate-Twisted
+1 Risen Necroregent
+1 Scrounging Skyray
+1 Shrouded Shepherd
+2 Soulstinger
+2 Starseer Mentor
+1 Starwinder
+2 Thassa's Oracle
+1 Tribute to Hunger
+1 Urgoros, the Empty One
+1 Valorous Stance
+2 Caves of Koilos
+8 Island
+2 Isolated Chapel
+2 Meticulous Commons
+2 Neglected Manor
+5 Plains
+3 Swamp

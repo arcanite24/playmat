@@ -1,0 +1,23 @@
+# name: Train1200 guild-gw-control-18
+# archetype: control
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Apes of Rath
+3 Auspicious Starrix
+4 Coliseum Behemoth
+1 Dawn of Hope
+3 Dragonlord Dromoka
+2 Dromoka's Command
+2 Drowsing Tyrannodon
+2 Platoon Dispenser
+3 Portcullis Vine
+2 Sagittars' Volley
+2 Sudden Strike
+2 The Wanderer
+1 Titania's Command
+3 Warg Tactics
+4 Brushland
+14 Forest
+2 Plains
+4 Razorverge Thicket
+2 Sunpetal Grove

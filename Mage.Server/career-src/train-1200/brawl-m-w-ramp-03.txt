@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-w-ramp-03
+# archetype: brawl_ramp
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Admonition Angel
+1 Alaborn Trooper
+1 Angel of Glory's Rise
+1 Armored Warhorse
+1 Bandage
+1 Black Panther, Most Dangerous
+1 Bofur, Reliable Guardian
+1 Canyon Jerboa
+1 Chromatic Sphere
+1 Cleanfall
+1 Cryptex
+1 Despotic Scepter
+1 Djeru, With Eyes Open
+1 Dwarven Castle Guard
+1 Elspeth Conquers Death
+1 Falconer Adept
+1 Geist of the Moors
+1 Ghostly Sentinel
+1 Glory Bearers
+1 Haliya, Guided by Light
+1 Legion's Landing
+1 Makindi Ox
+1 Mondrak, Glory Dominus
+1 Ojer Taq, Deepest Foundation
+1 Prized Griffin
+1 Rabaroo Troop
+1 Sejiri Shelter
+1 Slumbering Walker
+1 Soaring Stoneglider
+1 Sunstar Expansionist
+1 Urn of Godfire
+1 Vanish into Eternity
+1 Water Tribe Rallier
+1 White Auracite
+1 Wrench
+1 Escape Tunnel
+24 Plains

@@ -1,0 +1,42 @@
+# name: Train1200 lim-t-ubr-aggro-02
+# archetype: limited_aggro
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Archetype of Aggression
+1 Ardoz, Cobbler of War
+1 Brute Force
+2 Dark Deed
+1 Eldrazi Obligator
+1 Felhide Petrifier
+1 Fire Lord Azula
+1 Footlight Fiend
+1 Gev, Scaled Scorch
+1 Glorybringer
+2 Gravelighter
+1 Gurmag Swiftwing
+2 Hobblefiend
+1 Jace's Sentinel
+1 Maestros Diabolist
+1 Moonshadow
+1 Moonstone, Harsh Mistress
+2 Neheb, Dreadhorde Champion
+1 Prismari Command
+1 Qarsi Sadist
+1 Razorlash Transmogrant
+1 Reverent Howl
+1 Rouse the Mob
+1 Rowan, Scion of War
+1 Serum-Core Chimera
+2 Sinkhole Surveyor
+1 Snooping Newsie
+1 Sol'Kanar the Tainted
+2 Unlicensed Disintegration
+1 Weaponize the Monsters
+1 Wreckage Wickerfolk
+2 Cinder Marsh
+2 Crosis's Catacombs
+3 Island
+7 Mountain
+2 Razortrap Gorge
+2 Smoldering Marsh
+5 Swamp

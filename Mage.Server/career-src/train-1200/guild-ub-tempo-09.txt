@@ -1,0 +1,23 @@
+# name: Train1200 guild-ub-tempo-09
+# archetype: tempo
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abstruse Interference
+2 Death's Shadow
+3 Demonic Pact
+3 Forsaken Miner
+3 Impossible Choice
+2 Labyrinth Guardian
+3 Lord Skitter, Sewer King
+1 Necrogen Scudder
+3 Ritual of the Returned
+2 Ruthless Sniper
+4 Sanitarium Skeleton
+2 Smothering Abomination
+4 Unravel
+4 Vraska's Final Mercy
+4 Darkslick Shores
+2 Island
+2 Murky Sewer
+10 Swamp
+4 Underground River

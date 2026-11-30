@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-wb-mid-07
+# archetype: limited_mid
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aura Blast
+1 Borrowed Malevolence
+1 Buzzard-Wasp Colony
+2 Closing Statement
+1 Deal Broker
+1 Demon of Dark Schemes
+1 Doomwake Giant
+1 Dragon Hunter
+1 Dreadfeast Demon
+2 Fan Bearer
+1 Firja's Retribution
+1 Foggy Swamp Hunters
+2 Foot Elite
+1 Headless Rider
+1 Launch Party
+1 Lawless Broker
+2 Midnight Reaper
+1 Nighthowl Pursuer
+2 Oswald Fiddlebender
+2 Rebellious Strike
+1 Remorseful Cleric
+2 Sadistic Skymarcher
+1 Seraph of the Scales
+1 Siege Veteran
+2 Stagecoach Security
+1 Stormfront Pegasus
+1 Sunset Saboteur
+2 Caves of Koilos
+2 Great Arashin City
+9 Plains
+1 Shattered Sanctum
+10 Swamp

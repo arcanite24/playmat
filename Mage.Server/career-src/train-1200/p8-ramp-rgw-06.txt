@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-rgw-06
+# archetype: bigmana_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ageless Guardian
+2 Bomber Corps
+3 Brazen Upstart
+2 Coordinated Maneuver
+3 Dragonrage
+2 Drill Too Deep
+2 Glittering Stockpile
+3 Gloin, Dwarf Emissary
+3 Herald of the Sun
+2 Rin and Seri, Inseparable
+3 Rok-Tahk, Budding Scientist
+4 Samut, the Driving Force
+1 Slagstorm
+2 Sunder Shaman
+4 Clifftop Retreat
+2 Dedicated Commons
+7 Forest
+4 Jetmir's Garden
+3 Mountain
+2 Plains
+4 Sacred Foundry

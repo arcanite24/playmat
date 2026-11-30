@@ -84,7 +84,9 @@ fn main() {
 
     let deals: usize =
         opt("--deals").and_then(|v| v.parse().ok()).unwrap_or(suite["deals"].as_u64().unwrap_or(84) as usize);
-    let playable: Vec<usize> = (0..deals).filter(usable).collect();
+    let deal_stride: usize = opt("--deal-stride").and_then(|v| v.parse().ok()).unwrap_or(1).max(1);
+    let deal_offset: usize = opt("--deal-offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let playable: Vec<usize> = (0..deals).map(|k| deal_offset + k * deal_stride).filter(usable).collect();
     println!(
         "ARCHBENCH {} ({} decks), {} of {} deals playable, entrants {}{}",
         suite["suite"].as_str().unwrap_or("?"),

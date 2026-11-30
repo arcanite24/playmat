@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-gu-08
+# archetype: bigmana_ramp
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aura Finesse
+1 Blunt the Assault
+2 Canopy Dragon
+4 Constricting Tendrils
+1 Diver Skaab
+4 Geometer's Arthropod
+2 Karfell Harbinger
+2 Oracle of Dust
+2 Pyramid of the Pantheon
+2 Relentless X-ATM092
+1 Renegade Silent
+3 Ruric Thar, Biomagus
+1 Shaman of Spring
+4 Tainted Observer
+4 The Lion-Turtle
+4 Botanical Sanctum
+3 Forest
+2 Hinterland Harbor
+12 Island
+4 Lakeside Shack

@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-rg-mid-07
+# archetype: limited_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Blind-Spot Giant
+1 Boartusk Liege
+2 Chandra, Heart of Fire
+1 Combustion Man
+2 Defiant Khenra
+1 Draconic Roar
+1 Exhibition Magician
+1 Get a Leg Up
+1 Hidden Herbalists
+1 Hulkling, Burgeoning Bruiser
+2 Iridescent Blademaster
+2 Kazandu Stomper
+1 King Harald's Revenge
+1 Leaves from the Vine
+2 Magnigoth Sentry
+1 Oakshade Stalker
+1 Rumbling Baloth
+1 Scuzzback Scrounger
+1 Skewer the Critics
+1 Stone-Giant of High Pass
+1 Stromkirk Occultist
+1 Summon: Titan
+1 Take Out the Trash
+1 Tannuk, Memorial Ensign
+1 Thrashing Brontodon
+2 Twitching Doll
+1 Wear Down
+2 Wildwood Patrol
+1 Yuyan Archers
+11 Forest
+1 Karplusan Forest
+8 Mountain
+2 Rockfall Vale
+2 Rootbound Crag

@@ -1,0 +1,20 @@
+# name: Train1200 p8-reanim-b-06
+# archetype: reanimator
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Corroding Dragonstorm
+2 Daredevil Dragster
+1 Driver of the Dead
+2 Gravewaker
+2 Isareth the Awakener
+4 Liliana, Death's Majesty
+4 Moment of Craving
+1 Ninja's Blades
+2 Paramecia Coloniex
+2 Razaketh, the Foulblooded
+4 Sheoldred, Whispering One
+3 Stitcher's Supplier
+2 Thror's Map
+1 Venomized Cat
+2 Void Beckoner
+25 Swamp

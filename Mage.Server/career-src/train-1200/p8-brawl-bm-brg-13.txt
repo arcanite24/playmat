@@ -1,0 +1,55 @@
+# name: Train1200 p8-brawl-bm-brg-13
+# archetype: brawl_bigmana
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aggressive Mining
+1 Agonasaur Rex
+1 Balthier and Fran
+1 Barrage Tyrant
+1 Barrage of Boulders
+1 Basilica Stalker
+1 Caustic Rain
+1 Crackling Club
+1 Earth Rumble Wrestlers
+1 Elfhame Wurm
+1 Engulfing Eruption
+1 Excavation Explosion
+1 Feed the Infection
+1 Fire Elemental
+1 Fungal Colossus
+1 Ghoulcaller Gisa
+1 Goblin Warchief
+1 Gruul Keyrune
+1 Khalni Ambush
+1 Leyline Prowler
+1 Noxious Gearhulk
+1 Oblivion Sower
+1 Omni-Cheese Pizza
+1 Oran-Rief Ooze
+1 Piper of the Swarm
+1 Porcuparrot
+1 Rakdos Trumpeter
+1 Raven of Fell Omens
+1 Riveteers Initiate
+1 Sanctum Seeker
+1 Scab-Clan Charger
+1 Shady Informant
+1 Sidewinder Naga
+1 Waste Not
+1 Akoum Refuge
+1 Badlands
+1 Blackcleave Cliffs
+1 Cabaretti Courtyard
+1 Cinder Marsh
+1 Darigaaz's Caldera
+1 Dragonskull Summit
+5 Forest
+1 Haunted Ridge
+4 Mountain
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Strangled Cemetery
+1 Sulfurous Springs
+3 Swamp
+1 Woodland Cemetery
+1 Ziatora's Proving Ground

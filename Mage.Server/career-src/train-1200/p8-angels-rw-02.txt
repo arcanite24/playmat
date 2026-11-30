@@ -1,0 +1,24 @@
+# name: Train1200 p8-angels-rw-02
+# archetype: tribal_big (Angel)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Angel of Flight Alabaster
+3 Angel of Fury
+2 Angelic Observer
+3 Angelic Protector
+2 Aurelia, Exemplar of Justice
+3 Brion Stoutarm
+2 Dain's Company
+2 Demand Answers
+4 Firemane Avenger
+1 Gilded Ghoda
+2 Goldnight Castigator
+1 Grab the Prize
+2 Professional Face-Breaker
+1 Radiant Flames
+4 Swordsworn Cavalier
+4 Battlefield Forge
+4 Dalkovan Encampment
+5 Mountain
+10 Plains
+2 Sundown Pass

@@ -1,0 +1,20 @@
+# name: Train1200 mono-g-gowide-03
+# archetype: gowide
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Confront the Unknown
+2 Dynavolt Tower
+4 Frenzied Baloth
+1 Glorious Decay
+3 Hellcat, Undying Vigilante
+2 Luxurious Libation
+2 Marwyn, the Preserver
+1 Nissa, Voice of Zendikar
+2 Old-Growth Troll
+4 Oviya Pashiri, Sage Lifecrafter
+4 Pawpatch Formation
+3 Questing Beast
+2 Redtooth Vanguard
+3 Spiders-Man, Heroic Horde
+4 Surrak, Elusive Hunter
+21 Forest

@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-gwu-mid-02
+# archetype: brawl_mid
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 A.I.M. Synthoids
+1 Angel of Retribution
+1 Arcades, the Strategist
+1 Archon of Falling Stars
+1 Biovisionary
+1 Break Down
+1 Brokers Charm
+1 Brood Weaver
+1 Broodhunter Wurm
+1 Chain to Memory
+1 City Pigeon
+1 Danitha, New Benalia's Light
+1 Death-Hood Cobra
+1 Drogskol Reaver
+1 Dungeon Geists
+1 Enduring Victory
+1 Ephara, God of the Polis
+1 Guardians of Oboro
+1 Jace's Sentinel
+1 Jace, Wielder of Mysteries
+1 Jeskai Student
+1 Lavinia, Azorius Renegade
+1 Mind into Matter
+1 Pollen-Shield Hare
+1 Pugnacious Hammerskull
+1 Rally for the Throne
+1 Repel the Vile
+1 Saw It Coming
+1 Skyclave Aerialist
+1 Spike-Tailed Ceratops
+1 Taunting Arbormage
+1 Tocasia, Dig Site Mentor
+1 Valley Questcaller
+1 Venus, Torn Between Worlds
+1 Warg Tactics
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Botanical Sanctum
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Dreamroot Cascade
+6 Forest
+1 Fortified Beachhead
+1 Glacial Fortress
+2 Island
+4 Plains
+1 Prairie Stream
+1 Seachrome Coast
+1 Spara's Headquarters
+1 Transformative Commons
+1 Yavimaya Coast

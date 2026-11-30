@@ -1,0 +1,44 @@
+# name: Train1200 lim-g-ub-aggro-02
+# archetype: limited_aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ammit Eternal
+1 Arnim Zola, Bio-Fanatic
+1 Assassin Initiate
+1 Bastion of Remembrance
+1 Bellowing Saddlebrute
+1 Bone Shards
+1 Bonebind Orator
+2 Clockwork Droid
+1 Curiosity Crafter
+1 Dazzling Lights
+1 Deadeye Brawler
+1 Decompose
+1 Drake Hatcher
+2 Faerie Dreamthief
+1 Fell Stinger
+1 Fetid Imp
+1 Final Vengeance
+1 Gnarled Scarhide
+1 Hellish Sideswipe
+1 Hunted Nightmare
+1 Iguana Parrot
+1 Join the Dead
+1 Kain, Traitorous Dragoon
+1 Kalakscion, Hunger Tyrant
+1 Loch Mare
+1 Nameless Inversion
+1 Nezumi Linkbreaker
+1 Pilfering Imp
+1 Rakish Crew
+1 Return to Action
+1 Ruthless Sniper
+1 Sanitarium Skeleton
+1 Sela, Tal Shiar Paradox
+2 Toxrill, the Corrosive
+1 Unnatural Endurance
+1 Drowned Catacomb
+2 Island
+2 Murky Sewer
+15 Swamp
+2 Underground River

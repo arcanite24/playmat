@@ -1,0 +1,23 @@
+# name: Train1200 guild-bg-midrange-11
+# archetype: midrange
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bristlepack Sentry
+2 Collation Trimatrix
+2 Excavation Mole
+3 Garruk's Harbinger
+4 Head of the Hunt
+1 Lead Pipe
+2 Osseous Sticktwister
+1 Pestilent Cauldron
+4 Salt Road Skirmish
+3 Sifter of Skulls
+2 The Gitrog Monster
+3 The Gitrog, Ravenous Ride
+2 Tyrranax Rex
+3 Unforgiving Aim
+4 Bayou
+8 Forest
+4 Formidable Commons
+6 Swamp
+2 Woodland Cemetery

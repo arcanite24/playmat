@@ -1,0 +1,21 @@
+# name: Train1200 p8-ramp-g-11
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Abomination, Irradiated Brute
+2 Broodwarden
+2 Carnivorous Canopy
+2 Goldvein Hydra
+1 Hot Dog Cart
+3 Kolvori, God of Kinship
+2 Longstalk Brawl
+3 Natural Connection
+1 Omen of the Hunt
+2 Pelakka Wurm
+3 Potioner's Trove
+2 Saruli Caretaker
+4 Siege Wurm
+2 Stocking the Pantry
+1 Strength of the Pack
+1 Trade Route Envoy
+26 Forest

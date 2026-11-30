@@ -1,0 +1,23 @@
+# name: Train1200 guild-wb-bigmana-15
+# archetype: bigmana
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aang, Air Nomad
+1 Arguel's Blood Fast
+4 Beetle-Headed Merchants
+2 Black Market Connections
+2 Blitzball
+3 Brightspear Zealot
+4 Bucky Barnes, Eager Ally
+2 Chromatic Sphere
+3 Drivnod, Carnage Dominus
+2 Foggy Swamp Hunters
+2 Hagra Mauling
+3 Profane Procession
+3 Rattleback Apothecary
+1 Twisted Fates
+4 Isolated Chapel
+4 Meticulous Commons
+2 Neglected Manor
+5 Plains
+11 Swamp

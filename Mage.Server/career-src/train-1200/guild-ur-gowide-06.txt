@@ -1,0 +1,26 @@
+# name: Train1200 guild-ur-gowide-06
+# archetype: gowide
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bombur, Gentle Dreamer
+2 Broadside Barrage
+1 Brute Strength
+1 Cunning Strike
+4 Dismissive Pyromancer
+2 Flameblade Adept
+4 Goblin Blast-Runner
+3 Intruding Soulrager
+1 Izzet Charm
+2 Khenra Spellspear
+3 Null Group Biological Assets
+2 Prismari Charm
+3 Quicksmith Genius
+1 Rowdy Crew
+2 Slick Sequence
+3 Taxi Driver
+3 Teleportal
+2 Island
+9 Mountain
+2 Peculiar Lighthouse
+4 Spirebluff Canal
+4 Sulfur Falls

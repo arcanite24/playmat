@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-gu-mid-06
+# archetype: limited_mid
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ant-Man, Reformed Rogue
+1 Aven Reedstalker
+1 Battery Bearer
+1 Benthic Criminologists
+1 Confidence from Strength
+1 Confront the Unknown
+2 Drakewing Krasis
+1 Elven Raft-Steerer
+1 Exultant Cultist
+2 Forecasting Fortune Teller
+1 Freestrider Lookout
+1 Glimpse of Freedom
+1 Gnottvold Recluse
+1 Hunting Moa
+2 Intrepid Trufflesnout
+1 Jeskai Elder
+1 Kazandu Mammoth
+2 Lys Alana Dignitary
+1 Out of the Way
+1 Return to the Earth
+2 Scuttlegator
+1 Somberwald Stag
+2 Starfield Vocalist
+2 Sylvan Primordial
+1 Voracious Varmint
+2 Voyage's End
+1 Wanderlight Spirit
+1 Willow Geist
+1 Dreamroot Cascade
+12 Forest
+2 Hinterland Harbor
+7 Island
+2 Transformative Commons

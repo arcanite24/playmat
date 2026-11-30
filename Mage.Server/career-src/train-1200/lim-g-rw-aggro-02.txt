@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-rw-aggro-02
+# archetype: limited_aggro
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adult Gold Dragon
+1 Channeled Dragonfire
+1 Crackling Club
+2 Cunning Maneuver
+1 Devoted Duelist
+2 Drannith Magistrate
+1 Eidolon of Obstruction
+1 Furious Forebear
+1 Goblin Blast-Runner
+1 Imodane's Recruiter
+1 Invigorated Rampage
+2 Iroh, Tea Master
+2 Kirol, Attentive First-Year
+2 Kirol, History Buff
+2 Nyxborn Shieldmate
+1 Old Hob, Alleycat Blues
+1 Rayblade Trooper
+1 Resolute Survivors
+1 Scorching Shot
+1 Seasoned Pyromancer
+1 Shocking Sharpshooter
+1 Sunhome Guildmage
+1 Tears of Valakut
+1 Thorin's Last Stand
+2 Topan Freeblade
+1 Trial of Zeal
+1 Unsubtle Mockery
+1 Veteran Guardmouse
+2 Zirda, the Dawnwaker
+1 Clifftop Retreat
+2 Dedicated Commons
+11 Mountain
+7 Plains
+2 Raucous Carnival

@@ -1,0 +1,24 @@
+# name: Train1200 guild-bg-control-19
+# archetype: control
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aurora Awakener
+2 Eliminate
+3 Extinction Event
+3 God-Eternal Rhonas
+2 Golden Egg
+1 Grizzly Ghoul
+2 Honored Hierarch
+3 Infernal Grasp
+4 Killing Glare
+2 Professional Wrestler
+2 Saber-Tooth Moose-Lion
+2 The Chief Warg
+2 The First Iroan Games
+3 Titanic Brawl
+2 Tragedy Feaster
+2 Blooming Marsh
+9 Forest
+4 Formidable Commons
+6 Swamp
+4 Woodland Cemetery

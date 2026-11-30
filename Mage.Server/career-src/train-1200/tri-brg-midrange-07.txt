@@ -1,0 +1,26 @@
+# name: Train1200 tri-brg-midrange-07
+# archetype: midrange
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Brazen Collector
+1 Carnifex Demon
+3 Dirge Bat
+4 Freestrider Commando
+2 K'un-Lun Warrior
+1 Nemata, Primeval Warden
+2 Ogre Siegebreaker
+2 Old-Growth Troll
+3 Samut, Vizier of Naktamun
+3 Steal the Show
+4 Tattered Ratter
+1 Tibalt, Rakish Instigator
+4 Trial of Zeal
+1 Underworld Charger
+3 Zhur-Taa Ancient
+4 Bleeding Woods
+2 Cinder Glade
+4 Darigaaz's Caldera
+2 Forest
+4 Karplusan Forest
+3 Mountain
+5 Swamp

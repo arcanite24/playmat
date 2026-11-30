@@ -1,0 +1,24 @@
+# name: Train1200 guild-ur-gowide-07
+# archetype: gowide
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Arni Brokenbrow
+1 Ascendant Spirit
+2 Culmination of Studies
+4 Enthusiastic Mechanaut
+2 Lamplight Phoenix
+2 Ledger Shredder
+4 Lightning Mare
+4 Mouser Attack!
+2 Papercraft Decoy
+3 Radha's Firebrand
+2 Ral Zarek
+1 Ral, Izzet Viceroy
+4 Skullknocker Ogre
+2 Threnody Singer
+2 Timely Interference
+2 Island
+10 Mountain
+4 Shivan Reef
+4 Spirebluff Canal
+2 Stormcarved Coast

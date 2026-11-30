@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-gur-03
+# archetype: bigmana_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ancient Cornucopia
+2 Bloodmad Vampire
+4 Boomerang
+2 Dragonkin Berserker
+3 Illuna, Apex of Wishes
+1 Iroh, Grand Lotus
+3 Iron Lad, Diverging Destiny
+2 Jace, Memory Adept
+2 Mechan Shieldmate
+2 Oakhame Adversary
+4 Palani's Hatcher
+3 Rattleclaw Mystic
+1 Shake the Foundations
+3 The First Eruption
+2 Forest
+4 Frontier Bivouac
+7 Island
+4 Ketria Triome
+3 Mountain
+2 Stormcarved Coast
+4 Yavimaya Coast

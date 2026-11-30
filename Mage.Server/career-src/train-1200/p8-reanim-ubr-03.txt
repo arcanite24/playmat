@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-ubr-03
+# archetype: reanimator
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abomination, World Ravager
+1 Crush the Weak
+2 Dimir Informant
+2 Dose of Dawnglow
+2 Early Winter
+4 Ephara's Dispersal
+4 Improbable Alliance
+2 It Doesn't Add Up
+2 Looter il-Kor
+2 Nullpriest of Oblivion
+3 Ob Nixilis, Captive Kingpin
+1 Skaab Wrangler
+4 Terisian Mindbreaker
+2 Traumatic Critique
+2 Walking Skyscraper
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+6 Island
+3 Mountain
+2 Swamp
+2 Underground River
+4 Xander's Lounge

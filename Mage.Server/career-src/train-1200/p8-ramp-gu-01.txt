@@ -1,0 +1,22 @@
+# name: Train1200 p8-ramp-gu-01
+# archetype: bigmana_ramp
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aftermath Analyst
+2 Archive Dragon
+4 Aurochs Herd
+3 Bounding Krasis
+4 Hydro-Channeler
+4 Proctor's Gaze
+2 Simic Locket
+2 Skywarp Skaab
+2 Species Gorger
+4 Troyan, Gutsy Explorer
+1 Vilespawn Spider
+1 Winged Portent
+2 You Find a Cursed Idol
+2 Botanical Sanctum
+6 Forest
+10 Island
+4 Transformative Commons
+4 Yavimaya Coast

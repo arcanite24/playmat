@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-ub-02
+# archetype: hard_control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Chittering Witch
+2 Countersquall
+2 Cynette, Jelly Drover
+2 Dauthi Cutthroat
+3 Demonic Pact
+3 Dimir Charm
+2 Extinction Event
+2 Liliana's Influence
+4 Matoya, Archon Elder
+2 Mindstatic
+2 Niblis of Frost
+1 Pathway Arrows
+2 Ringwarden Owl
+2 Scheming Aspirant
+3 Vulture, Scheming Scavenger
+7 Island
+2 Shipwreck Marsh
+4 Sunken Hollow
+9 Swamp
+4 Underground River

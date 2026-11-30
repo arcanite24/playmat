@@ -1,0 +1,40 @@
+# name: Train1200 brawl-m-b-ctrl-04
+# archetype: brawl_ctrl
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aether Poisoner
+1 Alchemist's Assistant
+1 Aphotic Wisps
+1 Bloated Processor
+1 Cabal Patriarch
+1 Canoptek Spyder
+1 Cast Away Doubt
+1 Cateran Overlord
+1 Cruel Grimnarch
+1 Crumbling Ashes
+1 Crumbling Colossus
+1 Culling Drone
+1 Darkstar Augur
+1 Erebos, Bleak-Hearted
+1 Essence Extraction
+1 Extinguish All Hope
+1 Feed the Cauldron
+1 Gix's Command
+1 Gnashing of Teeth
+1 Hythonia the Cruel
+1 Ichor Shade
+1 Introduction to Prophecy
+1 Liliana's Influence
+1 Madame Masque
+1 Necrotic Wound
+1 Pitiless Horde
+1 Salt Road Skirmish
+1 Slum Reaper
+1 Summon: Primal Odin
+1 Thraben Foulbloods
+1 Three Tree Mascot
+1 Twilight Diviner
+1 Underworld Sentinel
+1 Vile Mutilator
+1 Wicked Guardian
+25 Swamp

@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-gur-ramp-05
+# archetype: brawl_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bandit's Haul
+1 Black Tom Cassidy
+1 Borborygmos
+1 Boughside Wanderers
+1 Bridgeworks Battle
+1 Ceremonial Guard
+1 Containment Breach
+1 Crop Rotation
+1 Crystal Golem
+1 Cult of the Waxing Moon
+1 Durkwood Baloth
+1 Echo Inspector
+1 Enter the Unknown
+1 Fangblade Brigand
+1 Glacial Crasher
+1 Hercules, Prince of Power
+1 Iymrith, Desert Doom
+1 Keen Buccaneer
+1 Khalni Ambush
+1 Lu Meng, Wu General
+1 Magma Spray
+1 Mina and Denn, Wildborn
+1 Planetary Patrol
+1 Plundering Barbarian
+1 Sarinth Greatwurm
+1 Searing Blood
+1 Song of Creation
+1 Spider-Islanders
+1 Summon: Fat Chocobo
+1 Temur Banner
+1 Three Tree Rootweaver
+1 Thunderherd Migration
+1 Unblinking Observer
+1 Volcanic Fallout
+1 Voracious Varmint
+1 Bleeding Woods
+1 Botanical Sanctum
+1 Cinder Glade
+1 Copperline Gorge
+1 Dreamroot Cascade
+5 Forest
+1 Frontier Bivouac
+1 Hinterland Harbor
+2 Island
+1 Karplusan Forest
+1 Ketria Triome
+1 Lakeside Shack
+4 Mountain
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground
+1 Vibrant Cityscape

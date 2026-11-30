@@ -1,0 +1,24 @@
+# name: Train1200 guild-br-gowide-06
+# archetype: gowide
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Akul the Unrepentant
+4 Dance with Devils
+2 Dust Stalker
+1 Enthusiastic Study
+2 Gev, Scaled Scorch
+3 Hobgoblin Captain
+2 Kessig Wolfrider
+3 Might of the Meek
+4 Rakdos, Lord of Riots
+3 Rune-Brand Juggler
+2 Slagdrill Scrapper
+3 Soul-Scar Mage
+2 Stensia Uprising
+3 Syr Ginger, the Meal Ender
+1 Take Out the Trash
+2 Badlands
+4 Cinder Marsh
+10 Mountain
+4 Smoldering Marsh
+2 Swamp

@@ -1,0 +1,25 @@
+# name: Train1200 p8-dragons-gur-02
+# archetype: tribal_big (Dragon)
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Eruth, Tormented Prophet
+2 Golden Ratio
+2 Icefall Regent
+3 Klothys, God of Destiny
+3 Merfolk Mistbinder
+4 Niv-Mizzet, Dracogenius
+3 Oculus Whelp
+2 Protocol Knight
+4 Scalding Cauldron
+3 Sprite Dragon
+2 Stormwing Dragon
+1 Terminal Velocity
+3 Thicket Crasher
+1 Truck Toss
+2 Forest
+4 Frontier Bivouac
+6 Island
+3 Ketria Triome
+3 Mountain
+4 Shivan Reef
+3 Spirebluff Canal

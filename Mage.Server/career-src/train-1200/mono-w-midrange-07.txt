@@ -1,0 +1,18 @@
+# name: Train1200 mono-w-midrange-07
+# archetype: midrange
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Acrobatic Maneuver
+1 Amazing Spider-Girl
+4 Brigone, Soldier of Meletis
+3 Defiler of Faith
+4 Discerning Financier
+3 Emeritus of Truce
+3 Humble the Brute
+3 Meteorite
+4 Ocelot Pride
+4 Oketra the True
+1 Pet Sehlat
+1 Springjaw Trap
+1 True Love's Kiss
+24 Plains

@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-ub-08
+# archetype: hard_control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Coerced Confession
+3 Darkness Descends
+4 Dissipate
+2 Faerie Mastermind
+3 Glimmer of Genius
+3 Gurmag Drowner
+2 Hound of the Farbogs
+3 Kindly Stranger
+1 Mentor's Guidance
+3 Silumgar, the Drifting Death
+2 Stymied Hopes
+1 Thought Harvester
+3 Tyrant's Scorn
+3 Void Snare
+1 We Say Thee Nay!
+4 Darkslick Shores
+12 Island
+2 Murky Sewer
+3 Swamp
+4 Underground River

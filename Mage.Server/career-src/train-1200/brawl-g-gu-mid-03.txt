@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-gu-mid-03
+# archetype: brawl_mid
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aeromunculus
+1 Arcane Investigator
+1 Bloodroot Apothecary
+1 Break Asunder
+1 Fog of War
+1 Fugitive Wizard
+1 Furtive Homunculus
+1 Geistwave
+1 Geyser Drake
+1 Glimmerburst
+1 Hiveheart Shaman
+1 Ice Magic
+1 Maraleaf Pixie
+1 Maritime Guard
+1 Mind Transfer Protocol
+1 Nessian Wanderer
+1 Pothole Mole
+1 Queen of Ice
+1 Radioactive Spider
+1 Rescuer Sphinx
+1 Roalesk, Apex Hybrid
+1 Sab-Sunen, Luxa Embodied
+1 Savage Land Dinosaur
+1 Setessan Skirmisher
+1 Shapers of Nature
+1 Thassa's Rebuff
+1 The Lion-Turtle
+1 Thragtusk
+1 Thranduil, Sindarin Liege
+1 Tide Shaper
+1 Verdant Rebirth
+1 Vexing Gull
+1 Whirlwing Stormbrood
+1 Whoosh!
+1 Wipe Away
+1 Zegana, Utopian Speaker
+1 Botanical Sanctum
+1 Dreamroot Cascade
+6 Forest
+1 Guadosalam, Farplane Gateway
+1 Hinterland Harbor
+9 Island
+1 Lakeside Shack
+1 Quandrix Campus
+1 Transformative Commons
+1 Woodland Stream
+1 Yavimaya Coast

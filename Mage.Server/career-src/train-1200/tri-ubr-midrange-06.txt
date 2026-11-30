@@ -1,0 +1,26 @@
+# name: Train1200 tri-ubr-midrange-06
+# archetype: midrange
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Akul the Unrepentant
+3 Angrath's Fury
+3 Battlefly Swarm
+1 Bhaal's Invoker
+4 Carnage Interpreter
+2 Contraband Kingpin
+2 Demigod of Revenge
+4 Firemind's Research
+1 Goblin Barrage
+3 Pompous Battlemage
+1 Rakdos Charm
+2 Rakdos, the Showstopper
+3 Ral's Outburst
+3 Rot Farm Mortipede
+2 Stadium Tidalmage
+4 Badlands
+4 Blackcleave Cliffs
+2 Cinder Marsh
+4 Crosis's Catacombs
+3 Island
+5 Mountain
+2 Swamp

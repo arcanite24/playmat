@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-wb-mid-03
+# archetype: brawl_mid
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerial Assault
+1 Auntie's Sentence
+1 Barony Vampire
+1 Braids's Frightful Return
+1 Chill to the Bone
+1 Coeurl
+1 Courier Bat
+1 Dawnstrike Vanguard
+1 Deathpact Angel
+1 Decompose
+1 Doom Foretold
+1 Elektra, Daughter of the Hand
+1 Enduring Tenacity
+1 Eradicator Valkyrie
+1 Gloom Sower
+1 Glory-Bound Initiate
+1 Guardian of Ghirapur
+1 Konda's Hatamoto
+1 Lord of the Forsaken
+1 Merchant of Many Hats
+1 Ob Nixilis's Cruelty
+1 Order of Midnight
+1 Pretending Poxbearers
+1 Professor of Symbology
+1 Quake, Agent of S.H.I.E.L.D.
+1 Roving Keep
+1 Spirit of Malevolence
+1 Summoned Dromedary
+1 Suspension Field
+1 Teysa Karlov
+1 Twisted Fates
+1 Vampire Opportunist
+1 Vengeful Reaper
+1 Vengeful Townsfolk
+1 Victor, Valgavoth's Seneschal
+1 Cardassia Prime
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+4 Plains
+1 Shattered Sanctum
+1 Shineshadow Snarl
+12 Swamp

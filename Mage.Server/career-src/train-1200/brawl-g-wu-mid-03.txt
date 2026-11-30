@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-wu-mid-03
+# archetype: brawl_mid
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 April O'Neil, Human Element
+1 Archaeomender
+1 Ballynock Cohort
+1 Blue Marvel, Adam Brashear
+1 Breaching Hippocamp
+1 Companion of the Trials
+1 Countless Gears Renegade
+1 Courier Hawk
+1 Coveted Peacock
+1 Exorcise
+1 Herald of the Host
+1 Hidden Dragonslayer
+1 Illvoi Infiltrator
+1 Ironwright's Cleansing
+1 Jousting Dummy
+1 Law-Rune Enforcer
+1 Machine Over Matter
+1 Marauding Sphinx
+1 Odric, Lunarch Marshal
+1 Pathway Arrows
+1 Resplendent Griffin
+1 Restore the Peace
+1 Scorn Effigy
+1 Selfless Spirit
+1 Shortcut Seeker
+1 Sinew Dancer
+1 Skyclave Cleric
+1 Sleeper Dart
+1 Stormplain Detainment
+1 Stormrider Spirit
+1 Syndic of Tithes
+1 Tameshi, Reality Architect
+1 Teferi, Hero of Dominaria
+1 Territorial Hammerskull
+1 Thassa, God of the Sea
+1 Thought Collapse
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Celestial Colonnade
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Fortified Beachhead
+1 Glacial Fortress
+7 Island
+8 Plains
+1 Prairie Stream
+1 Seachrome Coast

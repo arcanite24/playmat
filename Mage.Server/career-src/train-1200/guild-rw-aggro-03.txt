@@ -1,0 +1,23 @@
+# name: Train1200 guild-rw-aggro-03
+# archetype: aggro
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ash, Party Crasher
+4 Aya of Alexandria
+2 Baird, Argivian Recruiter
+3 Boros Charm
+2 Cerodon Yearling
+1 Commander William Riker
+3 Frontline Rush
+3 Jor Kadeen, First Goldwarden
+2 Joshua, Phoenix's Dominant
+4 Lightning Helix
+4 Maned Serval
+3 Sunhome Guildmage
+2 Trial of Zeal
+1 Truck Toss
+2 Dalkovan Encampment
+6 Mountain
+6 Plains
+4 Sacred Foundry
+4 Sunbaked Canyon

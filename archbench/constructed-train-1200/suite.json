@@ -1,0 +1,4814 @@
+{
+  "suite": "constructed-train@1200",
+  "created": "2026-11-30",
+  "about": "Phase 8 quality-gated training deck pool: 1200 Karsten-manabase 60-card Constructed, Big-Mana/Ramp, Landfall, Reanimator, Vehicles, Dragons/Angels, Control, Tribal, Limited-curve, and Brawl/Singleton decks (10004 distinct verified cards; 0 OOD deck overlap, 0 OOD non-basic card overlap, 0 constructed-2 deck overlap, max OOD Jaccard 0.000).",
+  "deals": 1438800,
+  "turn_cap": 30,
+  "duplicate": true,
+  "anchor": {
+    "random": 1000
+  },
+  "decks": [
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-aggro-01.txt",
+      "fnv64": "92d55e9ef5f16fc1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-aggro-02.txt",
+      "fnv64": "19986bf749f7bfa6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-aggro-03.txt",
+      "fnv64": "1dd852e5bf8dea6b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-gowide-04.txt",
+      "fnv64": "2d1f6d068beaee52"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-gowide-05.txt",
+      "fnv64": "873339d20f87caf3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-gowide-06.txt",
+      "fnv64": "e99226d9933b07db"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-midrange-07.txt",
+      "fnv64": "e8d793b3bc29741e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-midrange-08.txt",
+      "fnv64": "8b67d86eac983fc2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-midrange-09.txt",
+      "fnv64": "1b9ab600cae01ea9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-bigmana-10.txt",
+      "fnv64": "84cc46f070c692b6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-control-11.txt",
+      "fnv64": "6ed24626fed871d9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-w-control-12.txt",
+      "fnv64": "22ec503fe76462ea"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-tempo-01.txt",
+      "fnv64": "6c378d8770727e6f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-tempo-02.txt",
+      "fnv64": "2cc79d007e79ce0a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-tempo-03.txt",
+      "fnv64": "f91b6b7720a8874c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-tempo-04.txt",
+      "fnv64": "186876f403809690"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-midrange-05.txt",
+      "fnv64": "5e9a4da67c0fa480"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-midrange-06.txt",
+      "fnv64": "328b37ef088903ec"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-midrange-07.txt",
+      "fnv64": "07b9f7d8cb253304"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-bigmana-08.txt",
+      "fnv64": "5854eb348260a21b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-control-09.txt",
+      "fnv64": "03d1f80a75ff299b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-control-10.txt",
+      "fnv64": "ce9287226858637f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-control-11.txt",
+      "fnv64": "a71f0c1c719b35f6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-u-control-12.txt",
+      "fnv64": "0ff41c704845340a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-aggro-01.txt",
+      "fnv64": "7cf1519f0c630166"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-aggro-02.txt",
+      "fnv64": "69a2d4c9f3464c28"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-aggro-03.txt",
+      "fnv64": "4c08732e7ba284c6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-midrange-04.txt",
+      "fnv64": "71f4e485f55d3e65"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-midrange-05.txt",
+      "fnv64": "ee74479ed75613b3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-midrange-06.txt",
+      "fnv64": "63ab3cd5622e1d6b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-midrange-07.txt",
+      "fnv64": "d8bd5dd2066f4c1d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-bigmana-08.txt",
+      "fnv64": "a955937909667eab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-bigmana-09.txt",
+      "fnv64": "589f800103043272"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-control-10.txt",
+      "fnv64": "f5888dd6332fbe5a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-control-11.txt",
+      "fnv64": "41dabd643a62a8ed"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-b-control-12.txt",
+      "fnv64": "5d3e4685893fed48"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-aggro-01.txt",
+      "fnv64": "3ffa4c731eaddb55"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-aggro-02.txt",
+      "fnv64": "2d4cd6d0838b3ee3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-aggro-03.txt",
+      "fnv64": "2efbfd74bfd250db"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-aggro-04.txt",
+      "fnv64": "671743212e294af8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-gowide-05.txt",
+      "fnv64": "2b01f50208afe9cc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-gowide-06.txt",
+      "fnv64": "486831f74a784c48"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-gowide-07.txt",
+      "fnv64": "48eb8fadad8b1721"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-midrange-08.txt",
+      "fnv64": "e94caed0bb9aea99"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-midrange-09.txt",
+      "fnv64": "f1d09aeaa04160a6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-midrange-10.txt",
+      "fnv64": "e4ca66d37ee8334c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-bigmana-11.txt",
+      "fnv64": "f17b0c501343e14b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-r-bigmana-12.txt",
+      "fnv64": "ad1d22920a9f0903"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-aggro-01.txt",
+      "fnv64": "83fd3951728da7f0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-aggro-02.txt",
+      "fnv64": "63490a042db7fd7f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-gowide-03.txt",
+      "fnv64": "bb148b8246722aa5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-gowide-04.txt",
+      "fnv64": "f69bfa10fdd85082"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-gowide-05.txt",
+      "fnv64": "0744c35c94671bc6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-midrange-06.txt",
+      "fnv64": "d31b3e286d9a639d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-midrange-07.txt",
+      "fnv64": "fea0e480e550b043"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-midrange-08.txt",
+      "fnv64": "8baf2381de335477"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-bigmana-09.txt",
+      "fnv64": "481beb68dc146824"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-bigmana-10.txt",
+      "fnv64": "7110e5d083c1f81f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-bigmana-11.txt",
+      "fnv64": "8faf60e410302abf"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/mono-g-bigmana-12.txt",
+      "fnv64": "7af50b7e6acaa713"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-aggro-01.txt",
+      "fnv64": "edabfb7bc9501cc7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-aggro-02.txt",
+      "fnv64": "5ca59ba7410f6c42"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-aggro-03.txt",
+      "fnv64": "ed7679901614347e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-aggro-04.txt",
+      "fnv64": "ea85a520db5219ff"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-gowide-05.txt",
+      "fnv64": "5e178b320a23543a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-gowide-06.txt",
+      "fnv64": "188c3052d90baeea"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-gowide-07.txt",
+      "fnv64": "4aee254f918392b9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-tempo-08.txt",
+      "fnv64": "6384f7afad533a9d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-tempo-09.txt",
+      "fnv64": "be3926be7349abac"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-tempo-10.txt",
+      "fnv64": "1cb3d336a9a68414"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-midrange-11.txt",
+      "fnv64": "4240deb61cd6e662"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-midrange-12.txt",
+      "fnv64": "122d8f73cef428d0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-midrange-13.txt",
+      "fnv64": "6f437fcd0941a647"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-midrange-14.txt",
+      "fnv64": "b5f514c091266a70"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-bigmana-15.txt",
+      "fnv64": "45231817af14a49a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-bigmana-16.txt",
+      "fnv64": "7a5ddd170f7b6c7a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-bigmana-17.txt",
+      "fnv64": "6834969c0c3d88a8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-control-18.txt",
+      "fnv64": "4d12367abe1dbf70"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-control-19.txt",
+      "fnv64": "af46efea0bc76599"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wu-control-20.txt",
+      "fnv64": "17810962f243cc0a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-aggro-01.txt",
+      "fnv64": "5bf8fa272fa20da2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-aggro-02.txt",
+      "fnv64": "4db3d601d0e50fb9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-aggro-03.txt",
+      "fnv64": "009c22a33617260c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-aggro-04.txt",
+      "fnv64": "c8c3eeeac8de0fae"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-gowide-05.txt",
+      "fnv64": "83de1285fb01427c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-gowide-06.txt",
+      "fnv64": "cbe6b629f1450fb5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-gowide-07.txt",
+      "fnv64": "09bab6b46ebb1e90"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-tempo-08.txt",
+      "fnv64": "3050e26f89899165"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-tempo-09.txt",
+      "fnv64": "8712c17b5d1fe4e2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-tempo-10.txt",
+      "fnv64": "f85a32ac23005bcf"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-midrange-11.txt",
+      "fnv64": "8089597b889e4cd7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-midrange-12.txt",
+      "fnv64": "931ce80d10d59c82"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-midrange-13.txt",
+      "fnv64": "e5f4379bb23cec0e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-midrange-14.txt",
+      "fnv64": "25b4191f1e85f974"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-bigmana-15.txt",
+      "fnv64": "8c695fa99815a2b0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-bigmana-16.txt",
+      "fnv64": "80acd06d67e53779"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-bigmana-17.txt",
+      "fnv64": "743d179d309231f9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-control-18.txt",
+      "fnv64": "86dcaaea78137b9b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-control-19.txt",
+      "fnv64": "42bc2c1b92eaf806"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ub-control-20.txt",
+      "fnv64": "c10e062c75f20716"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-aggro-01.txt",
+      "fnv64": "86a3035e17794804"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-aggro-02.txt",
+      "fnv64": "c3d53e1ed656c486"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-aggro-03.txt",
+      "fnv64": "506dcc19e2aece78"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-aggro-04.txt",
+      "fnv64": "93777ea494259f3c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-gowide-05.txt",
+      "fnv64": "630999d2984d8981"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-gowide-06.txt",
+      "fnv64": "83bfa303efd1fb38"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-gowide-07.txt",
+      "fnv64": "41fd6069c8ddaa61"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-tempo-08.txt",
+      "fnv64": "00d5cbf7ed391b4a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-tempo-09.txt",
+      "fnv64": "cbf8adcbf729bbdf"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-tempo-10.txt",
+      "fnv64": "e5ab53caf6484692"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-midrange-11.txt",
+      "fnv64": "4b0066188eb5da7b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-midrange-12.txt",
+      "fnv64": "de58f59dc69d2d08"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-midrange-13.txt",
+      "fnv64": "0994fed812661b70"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-midrange-14.txt",
+      "fnv64": "536b3fbb9cc59a86"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-bigmana-15.txt",
+      "fnv64": "ef77c3f8ad603b76"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-bigmana-16.txt",
+      "fnv64": "3283c857a6fd27f0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-bigmana-17.txt",
+      "fnv64": "f563ddc53d24ef9c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-control-18.txt",
+      "fnv64": "4826e681a7c0ea78"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-control-19.txt",
+      "fnv64": "65ce17cfdf228fb7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-br-control-20.txt",
+      "fnv64": "ed09e75535ca8295"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-aggro-01.txt",
+      "fnv64": "730a92aa27a9284d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-aggro-02.txt",
+      "fnv64": "b2b536d39621bde4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-aggro-03.txt",
+      "fnv64": "5ddc30c11e8d0ab4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-aggro-04.txt",
+      "fnv64": "cf096f4aa78c95a1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-gowide-05.txt",
+      "fnv64": "9149e78562db2e9a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-gowide-06.txt",
+      "fnv64": "653c8bbb4bec6210"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-gowide-07.txt",
+      "fnv64": "98272a7b2d512b29"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-tempo-08.txt",
+      "fnv64": "50df90ef43dfb683"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-tempo-09.txt",
+      "fnv64": "3eccd957d070c2d4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-tempo-10.txt",
+      "fnv64": "32865b94a21fedb7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-midrange-11.txt",
+      "fnv64": "a17fe337e411c2fa"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-midrange-12.txt",
+      "fnv64": "47fea90be51b8269"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-midrange-13.txt",
+      "fnv64": "00205cc96f3dce9f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-midrange-14.txt",
+      "fnv64": "90dc919fe8dd4408"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-bigmana-15.txt",
+      "fnv64": "b4d7f93d00fb0024"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-bigmana-16.txt",
+      "fnv64": "6df8981739fafc03"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-bigmana-17.txt",
+      "fnv64": "4ded9fd1c22d160a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-bigmana-18.txt",
+      "fnv64": "2bf8aefd4390729b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-midrange-19.txt",
+      "fnv64": "a0c5fde4cad88c49"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rg-bigmana-20.txt",
+      "fnv64": "a41b8019d98761a2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-aggro-01.txt",
+      "fnv64": "789e1b7d5af12ef4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-aggro-02.txt",
+      "fnv64": "bd29eca7dc57dace"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-aggro-03.txt",
+      "fnv64": "9d02d16f71906b82"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-aggro-04.txt",
+      "fnv64": "9f75fb3551a1cb3f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-gowide-05.txt",
+      "fnv64": "adeb59e052c2cfbb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-gowide-06.txt",
+      "fnv64": "89a9978ab8edeaf6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-gowide-07.txt",
+      "fnv64": "c69d0b16a514fd74"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-midrange-08.txt",
+      "fnv64": "2cc7ca6344604fe9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-aggro-09.txt",
+      "fnv64": "7fdc7f1735e368eb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-midrange-10.txt",
+      "fnv64": "64167ed974509fc5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-midrange-11.txt",
+      "fnv64": "a65bbd1f9b1e297a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-midrange-12.txt",
+      "fnv64": "8629ab4823fc4b85"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-midrange-13.txt",
+      "fnv64": "da9985531b493d1f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-midrange-14.txt",
+      "fnv64": "eb748ee44ce857b3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-bigmana-15.txt",
+      "fnv64": "893b5b7aeb14a430"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-bigmana-16.txt",
+      "fnv64": "da9754982c6d12fe"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-bigmana-17.txt",
+      "fnv64": "e6a1553b21d04dbe"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-control-18.txt",
+      "fnv64": "02832a46e0113736"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-control-19.txt",
+      "fnv64": "7e9bdcb5b2812b35"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gw-control-20.txt",
+      "fnv64": "7a67d2a23161ae12"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-aggro-01.txt",
+      "fnv64": "7c9e11bf520d5f27"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-aggro-02.txt",
+      "fnv64": "84ced5893bfb5e1f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-aggro-03.txt",
+      "fnv64": "54b4a1f6a09b233b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-aggro-04.txt",
+      "fnv64": "203d0893d5eff435"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-gowide-05.txt",
+      "fnv64": "2499551410181028"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-gowide-06.txt",
+      "fnv64": "689ecbce7dbde4dc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-gowide-07.txt",
+      "fnv64": "5c718e99402a89c3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-midrange-08.txt",
+      "fnv64": "811450f4ab0860ae"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-aggro-09.txt",
+      "fnv64": "e757b6480f1b0ea8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-midrange-10.txt",
+      "fnv64": "a84776c8c380bfe1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-midrange-11.txt",
+      "fnv64": "2273437377394501"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-midrange-12.txt",
+      "fnv64": "7433129cd45a2411"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-midrange-13.txt",
+      "fnv64": "0cf24cafd623e566"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-midrange-14.txt",
+      "fnv64": "5636661454a4b63a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-bigmana-15.txt",
+      "fnv64": "8952710af9f0ef6d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-bigmana-16.txt",
+      "fnv64": "c66f5f28c3a67ed6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-bigmana-17.txt",
+      "fnv64": "06782a077175032e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-control-18.txt",
+      "fnv64": "a3b23e29c7f51751"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-control-19.txt",
+      "fnv64": "6a8349a4771223dc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-wb-control-20.txt",
+      "fnv64": "99ec2a37867f7cb8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-aggro-01.txt",
+      "fnv64": "8f6e90a1c7907aef"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-aggro-02.txt",
+      "fnv64": "16b557e5cc0e287d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-aggro-03.txt",
+      "fnv64": "ed5e33fcd2a2eec0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-aggro-04.txt",
+      "fnv64": "a67428079c0544b7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-gowide-05.txt",
+      "fnv64": "52bf0b2503d56c8c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-gowide-06.txt",
+      "fnv64": "ca3a10a8e579f571"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-gowide-07.txt",
+      "fnv64": "f2ce6018863b7e45"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-tempo-08.txt",
+      "fnv64": "37a089e0373e2343"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-tempo-09.txt",
+      "fnv64": "af9819a51ed9e723"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-tempo-10.txt",
+      "fnv64": "13eecbcde2f8d7ab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-midrange-11.txt",
+      "fnv64": "e50471657c13a8b0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-midrange-12.txt",
+      "fnv64": "2a77e83b7e4ebddd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-midrange-13.txt",
+      "fnv64": "cbb8cfa06f63a216"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-midrange-14.txt",
+      "fnv64": "1e6f0b1edca974b9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-bigmana-15.txt",
+      "fnv64": "1fadb93455cd428a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-bigmana-16.txt",
+      "fnv64": "5ab31a3310528dc4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-bigmana-17.txt",
+      "fnv64": "64db1af7d6412399"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-control-18.txt",
+      "fnv64": "ca96ce712645bb40"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-control-19.txt",
+      "fnv64": "b8388fd337784399"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-ur-control-20.txt",
+      "fnv64": "4c3a54f5f5d9847a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-aggro-01.txt",
+      "fnv64": "0f4de5a17127ee4f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-aggro-02.txt",
+      "fnv64": "0d3e91a54126f885"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-aggro-03.txt",
+      "fnv64": "e3f86eebf2d18473"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-aggro-04.txt",
+      "fnv64": "940b1da9e4f5be63"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-gowide-05.txt",
+      "fnv64": "afc839cbcbc5caed"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-gowide-06.txt",
+      "fnv64": "d672a98c3ccb97ea"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-gowide-07.txt",
+      "fnv64": "112e1cb90a27b445"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-midrange-08.txt",
+      "fnv64": "0eedbcd93e5cb28c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-aggro-09.txt",
+      "fnv64": "a948a5cbf1869dda"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-midrange-10.txt",
+      "fnv64": "82274ed34b57e52d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-midrange-11.txt",
+      "fnv64": "952bd1f745cb2441"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-midrange-12.txt",
+      "fnv64": "ce6e124e4d6b57c6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-midrange-13.txt",
+      "fnv64": "0454f6c3b922ae66"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-midrange-14.txt",
+      "fnv64": "5722fe59d77205f6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-bigmana-15.txt",
+      "fnv64": "7091c58f2e0ffdcd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-bigmana-16.txt",
+      "fnv64": "d311910253376d87"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-bigmana-17.txt",
+      "fnv64": "fe5c09d30ae63cf2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-control-18.txt",
+      "fnv64": "739ca1b5c1606acf"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-control-19.txt",
+      "fnv64": "de178ddf66802ca3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-bg-control-20.txt",
+      "fnv64": "994cc1e422706326"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-aggro-01.txt",
+      "fnv64": "2426996844dffa48"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-aggro-02.txt",
+      "fnv64": "a04cf65afee88bfd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-aggro-03.txt",
+      "fnv64": "5c2e5688d822c554"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-aggro-04.txt",
+      "fnv64": "556eb9783b2dfdab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-gowide-05.txt",
+      "fnv64": "3ea29d7d225c4d75"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-gowide-06.txt",
+      "fnv64": "73b96500a99138ca"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-gowide-07.txt",
+      "fnv64": "087f33847c4cb210"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-tempo-08.txt",
+      "fnv64": "b80ea77f57220e63"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-tempo-09.txt",
+      "fnv64": "c33e7f4dd3a8241d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-tempo-10.txt",
+      "fnv64": "84fd0f1e65b94333"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-midrange-11.txt",
+      "fnv64": "f17cd5fb29f794ab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-midrange-12.txt",
+      "fnv64": "52a1193d74c2e9c1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-midrange-13.txt",
+      "fnv64": "93cce8e0baf0e273"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-midrange-14.txt",
+      "fnv64": "03f9d799353a448f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-bigmana-15.txt",
+      "fnv64": "a8aab87fee95b3e4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-bigmana-16.txt",
+      "fnv64": "d943efc85a9ffe0c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-bigmana-17.txt",
+      "fnv64": "5e57437f34eee74e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-control-18.txt",
+      "fnv64": "d46c11d7e624c321"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-control-19.txt",
+      "fnv64": "3bdffbdfd3eb1a6f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-rw-control-20.txt",
+      "fnv64": "be3f43951b8542b9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-aggro-01.txt",
+      "fnv64": "0a1aab28153e47c6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-aggro-02.txt",
+      "fnv64": "5179978d16a45489"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-aggro-03.txt",
+      "fnv64": "e8f0a0c366c1fd90"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-aggro-04.txt",
+      "fnv64": "2ad3b854e2ada470"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-gowide-05.txt",
+      "fnv64": "eb78af0c71d44e96"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-gowide-06.txt",
+      "fnv64": "4e12d7ab47ccea36"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-gowide-07.txt",
+      "fnv64": "e28de2ee2eb4605d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-tempo-08.txt",
+      "fnv64": "a8b980b9d47a41c0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-tempo-09.txt",
+      "fnv64": "f7bafad3be38ec99"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-tempo-10.txt",
+      "fnv64": "858f85095e8e1b89"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-midrange-11.txt",
+      "fnv64": "c2a42f2e1c33b966"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-midrange-12.txt",
+      "fnv64": "fcd331047f9cacf7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-midrange-13.txt",
+      "fnv64": "29f548ed52dcc122"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-midrange-14.txt",
+      "fnv64": "c9ffff50ebbbb7c3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-bigmana-15.txt",
+      "fnv64": "425ac2411e8d9e8c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-bigmana-16.txt",
+      "fnv64": "e5201605ea073b9a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-bigmana-17.txt",
+      "fnv64": "e9274013e3ee1142"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-control-18.txt",
+      "fnv64": "c960ad88571c6f85"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-control-19.txt",
+      "fnv64": "bfaa3d0bdea79e06"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/guild-gu-control-20.txt",
+      "fnv64": "c1bc7f6897f14f05"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-aggro-01.txt",
+      "fnv64": "d9c54b11c2133f7c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-aggro-02.txt",
+      "fnv64": "e33f55ba71a1ebaa"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-gowide-03.txt",
+      "fnv64": "e776b057f6baa05b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-tempo-04.txt",
+      "fnv64": "f4566f9f75b68250"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-midrange-05.txt",
+      "fnv64": "854ad247bd0cf09d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-midrange-06.txt",
+      "fnv64": "12db9b3b728da819"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-midrange-07.txt",
+      "fnv64": "b2283facceca512c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-midrange-08.txt",
+      "fnv64": "732c98a3253e00e2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-bigmana-09.txt",
+      "fnv64": "74a88d5427ccfad0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-bigmana-10.txt",
+      "fnv64": "136c99f96e7fd9a0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-control-11.txt",
+      "fnv64": "b3e6cbdc06ed1b83"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wub-control-12.txt",
+      "fnv64": "e440d55a6d1ce62b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-aggro-01.txt",
+      "fnv64": "f5c9d6f35c7d138c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-aggro-02.txt",
+      "fnv64": "d9d56f375ac2d419"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-gowide-03.txt",
+      "fnv64": "d6928cff7ee88042"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-tempo-04.txt",
+      "fnv64": "71db590c82d30bd6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-midrange-05.txt",
+      "fnv64": "267677b189cab8dc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-midrange-06.txt",
+      "fnv64": "426bf2cbab1cd05d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-midrange-07.txt",
+      "fnv64": "c6e1eaf9f7fdab25"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-midrange-08.txt",
+      "fnv64": "518ff31aa2b13444"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-bigmana-09.txt",
+      "fnv64": "ab3a335e781b55fb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-bigmana-10.txt",
+      "fnv64": "3c87402118ddf783"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-control-11.txt",
+      "fnv64": "b38d668fa38d9624"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-ubr-control-12.txt",
+      "fnv64": "fb3cdfba968cb71c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-aggro-01.txt",
+      "fnv64": "5b51b66de83380d0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-aggro-02.txt",
+      "fnv64": "b4a730ffb46298b2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-gowide-03.txt",
+      "fnv64": "efd320fcb2ccaf3a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-midrange-04.txt",
+      "fnv64": "6e538c7fd4c70b53"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-midrange-05.txt",
+      "fnv64": "9bd87fd463e47869"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-midrange-06.txt",
+      "fnv64": "64cd6cb93753d570"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-midrange-07.txt",
+      "fnv64": "029ba1f37805cf25"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-midrange-08.txt",
+      "fnv64": "01f2f1cc165b7583"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-bigmana-09.txt",
+      "fnv64": "01a4a68a7fd1142c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-bigmana-10.txt",
+      "fnv64": "61de3e2071aecb16"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-control-11.txt",
+      "fnv64": "1d05260c64a32af9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-brg-control-12.txt",
+      "fnv64": "8e7a23fc8a64d8a1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-aggro-01.txt",
+      "fnv64": "46d680ca51f32be6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-aggro-02.txt",
+      "fnv64": "880aadfb969d4df3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-gowide-03.txt",
+      "fnv64": "a4910c95a95b7125"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-midrange-04.txt",
+      "fnv64": "1594e4b04d2439a6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-midrange-05.txt",
+      "fnv64": "c45fe20fef94ace8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-midrange-06.txt",
+      "fnv64": "2bf0d62d04def9d2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-midrange-07.txt",
+      "fnv64": "c63cb781ad4a0be4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-midrange-08.txt",
+      "fnv64": "d6744adf7f4f977f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-bigmana-09.txt",
+      "fnv64": "5a7e9c7c9b73171c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-bigmana-10.txt",
+      "fnv64": "060a6dd9020e0f45"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-control-11.txt",
+      "fnv64": "6959d7d8334a826f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rgw-control-12.txt",
+      "fnv64": "c6aa8d7e5f85a0f1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-aggro-01.txt",
+      "fnv64": "bbad56175e92bb25"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-aggro-02.txt",
+      "fnv64": "60ab8b4bceedc88c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-gowide-03.txt",
+      "fnv64": "9794fa12a4472feb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-tempo-04.txt",
+      "fnv64": "667d9203bc43f37b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-midrange-05.txt",
+      "fnv64": "f294276dfe93750b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-midrange-06.txt",
+      "fnv64": "4f21a2e0987df262"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-midrange-07.txt",
+      "fnv64": "f6c088ccaeabbc55"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-midrange-08.txt",
+      "fnv64": "9507d0969ea18f5b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-bigmana-09.txt",
+      "fnv64": "2d5b2a53942d62ad"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-bigmana-10.txt",
+      "fnv64": "4bd77d57c037088c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-control-11.txt",
+      "fnv64": "ec9bcf3fc1c9acc0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gwu-control-12.txt",
+      "fnv64": "084713d4f0299487"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-aggro-01.txt",
+      "fnv64": "a0045ff61609a8e9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-aggro-02.txt",
+      "fnv64": "927c7c7b858952d9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-gowide-03.txt",
+      "fnv64": "073ff925366a54b4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-midrange-04.txt",
+      "fnv64": "7160ac75bd7f65c9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-midrange-05.txt",
+      "fnv64": "6d5d97207678a8a8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-midrange-06.txt",
+      "fnv64": "0fb03b3cb0c884f7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-midrange-07.txt",
+      "fnv64": "f1ed753416119f93"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-midrange-08.txt",
+      "fnv64": "9a02cf213a47655d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-bigmana-09.txt",
+      "fnv64": "6281b209548b5159"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-bigmana-10.txt",
+      "fnv64": "ab6b7a742be2755d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-control-11.txt",
+      "fnv64": "50ad16a4ce19b044"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-wbg-control-12.txt",
+      "fnv64": "9edd4561049a45ac"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-aggro-01.txt",
+      "fnv64": "d238b51262bb16ab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-aggro-02.txt",
+      "fnv64": "2e204f34ce508854"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-gowide-03.txt",
+      "fnv64": "88b4980d11f20516"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-tempo-04.txt",
+      "fnv64": "009dfb1849e449c7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-midrange-05.txt",
+      "fnv64": "97d85803b99d7486"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-midrange-06.txt",
+      "fnv64": "7fdff623f678d02b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-midrange-07.txt",
+      "fnv64": "29383403d51d8981"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-midrange-08.txt",
+      "fnv64": "615f069473c3861a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-bigmana-09.txt",
+      "fnv64": "31e7ef96e93490a7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-bigmana-10.txt",
+      "fnv64": "38f8d9b32dff46cb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-control-11.txt",
+      "fnv64": "96612b09a8f4980c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-urw-control-12.txt",
+      "fnv64": "8029f32f33ab2f9c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-aggro-01.txt",
+      "fnv64": "8f4e0362fe4b6328"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-aggro-02.txt",
+      "fnv64": "6264ef5415e8cfac"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-gowide-03.txt",
+      "fnv64": "dc6ab2ceb6b761f0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-tempo-04.txt",
+      "fnv64": "7ce82a0c6f20ab3c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-midrange-05.txt",
+      "fnv64": "00f8666f7786d269"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-midrange-06.txt",
+      "fnv64": "7cb71eb1f9f38038"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-midrange-07.txt",
+      "fnv64": "8ec83a74155fa12c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-midrange-08.txt",
+      "fnv64": "2855a3bb285907fc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-bigmana-09.txt",
+      "fnv64": "aa32e6245dc61f51"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-bigmana-10.txt",
+      "fnv64": "6f1691c8b848e2e9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-control-11.txt",
+      "fnv64": "0ebbb6a6b4c9901d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-bgu-control-12.txt",
+      "fnv64": "51015dca86414df2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-aggro-01.txt",
+      "fnv64": "10f3ce036a25a58c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-aggro-02.txt",
+      "fnv64": "5b4fd419c2342897"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-gowide-03.txt",
+      "fnv64": "00be528e97c27e41"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-midrange-04.txt",
+      "fnv64": "41e871e4c14b7f0f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-midrange-05.txt",
+      "fnv64": "af87338edb2a9599"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-midrange-06.txt",
+      "fnv64": "9e9af3d8d6055c9f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-midrange-07.txt",
+      "fnv64": "622f9f71628f912b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-midrange-08.txt",
+      "fnv64": "6c310eec300a4baf"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-bigmana-09.txt",
+      "fnv64": "d26eae255d128f9f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-bigmana-10.txt",
+      "fnv64": "2fe57e07a7ca315b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-control-11.txt",
+      "fnv64": "67c3637555e4dbfa"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-rwb-control-12.txt",
+      "fnv64": "49f745a20db25557"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-aggro-01.txt",
+      "fnv64": "7cc37eb12355c25d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-aggro-02.txt",
+      "fnv64": "75961aae9f17d81e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-gowide-03.txt",
+      "fnv64": "bbe8598d52f7233f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-tempo-04.txt",
+      "fnv64": "f38b261def3ee2d3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-midrange-05.txt",
+      "fnv64": "4297ee4f16e5dad1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-midrange-06.txt",
+      "fnv64": "128a4863f2f4f7bf"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-midrange-07.txt",
+      "fnv64": "41f1c1f3e78d5f10"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-midrange-08.txt",
+      "fnv64": "fa2c1e0d5ad6f9b5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-bigmana-09.txt",
+      "fnv64": "fe11c60d235ca665"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-bigmana-10.txt",
+      "fnv64": "5d538b4c56024212"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-control-11.txt",
+      "fnv64": "407f19b8c0e3374a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tri-gur-control-12.txt",
+      "fnv64": "2b55e6cc41ba6106"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-w-human-01.txt",
+      "fnv64": "381c3f63586778da"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-w-human-02.txt",
+      "fnv64": "5fb4b15cf602f6af"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-w-human-03.txt",
+      "fnv64": "16ffba66e01eb4a5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-gw-human-01.txt",
+      "fnv64": "85ada79aef442396"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-gw-human-02.txt",
+      "fnv64": "d9cf43bea7eae2b9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-gw-human-03.txt",
+      "fnv64": "2b610b1d98093398"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-rw-human-01.txt",
+      "fnv64": "fcef8c04742e0801"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-rw-human-02.txt",
+      "fnv64": "79da48bf5526b002"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-w-soldier-01.txt",
+      "fnv64": "2b6dd477302bda9b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-w-soldier-02.txt",
+      "fnv64": "2a96be9a60d9447e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-wu-soldier-01.txt",
+      "fnv64": "0ac074b222b17556"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-wu-soldier-02.txt",
+      "fnv64": "ce744afb0ac6fdfc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-ur-wizard-01.txt",
+      "fnv64": "5d15d01140d76523"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-ur-wizard-02.txt",
+      "fnv64": "52cf4cba08aa12cc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-ur-wizard-03.txt",
+      "fnv64": "cfb9ad210ed7c573"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-u-wizard-01.txt",
+      "fnv64": "4bece969f9e290cb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-u-wizard-02.txt",
+      "fnv64": "a20bd0dde7f42e4a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-g-elf-01.txt",
+      "fnv64": "6123e7e53acf861d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-g-elf-02.txt",
+      "fnv64": "c44467f94576e5ac"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-g-elf-03.txt",
+      "fnv64": "5fa5ce63db2f4b96"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-bg-elf-01.txt",
+      "fnv64": "314432b041d6618e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-bg-elf-02.txt",
+      "fnv64": "e48249053415852a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-b-vampire-01.txt",
+      "fnv64": "b66b7786f8127204"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-b-vampire-02.txt",
+      "fnv64": "21d0ee1ab4e6bffe"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-wb-vampire-01.txt",
+      "fnv64": "d4d9e3aa9c16e7e8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-wb-vampire-02.txt",
+      "fnv64": "05937a6ee4784091"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-br-vampire-01.txt",
+      "fnv64": "891486a91a595826"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-br-vampire-02.txt",
+      "fnv64": "f59ac099336ee29a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-b-zombie-01.txt",
+      "fnv64": "7b05d81d68743246"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-b-zombie-02.txt",
+      "fnv64": "c454ef005a091072"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-ub-zombie-01.txt",
+      "fnv64": "50e0a1064dd2b444"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-ub-zombie-02.txt",
+      "fnv64": "5015fdf9ed02f03c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-r-goblin-01.txt",
+      "fnv64": "dcef9e87c6f662fe"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-r-goblin-02.txt",
+      "fnv64": "7a562723039804e9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-br-goblin-01.txt",
+      "fnv64": "b9104c334a578747"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-wu-spirit-01.txt",
+      "fnv64": "6ff1e15ead9122c8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-ub-rogue-01.txt",
+      "fnv64": "adbd745c2b9a9f78"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/tribal-rg-warrior-01.txt",
+      "fnv64": "34d7fa73ba060ae0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-aggro-01.txt",
+      "fnv64": "24bfd9687e6933c2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-aggro-02.txt",
+      "fnv64": "6317b3eab6f9c003"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-aggro-03.txt",
+      "fnv64": "06aed5b50c37aac8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-aggro-04.txt",
+      "fnv64": "9ec09bda7f4a9b19"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-mid-05.txt",
+      "fnv64": "86760cc768860e85"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-mid-06.txt",
+      "fnv64": "1eeaa30a785e36dc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-mid-07.txt",
+      "fnv64": "d9ca14ab2bbe39e7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-mid-08.txt",
+      "fnv64": "a110657582201e6c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-mid-09.txt",
+      "fnv64": "6bf85b3b16a406ba"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-ctrl-10.txt",
+      "fnv64": "bb84b6eed1cf7aa7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-ctrl-11.txt",
+      "fnv64": "ffc96f29cb04cdce"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wu-ctrl-12.txt",
+      "fnv64": "fc83dd632518848f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-aggro-01.txt",
+      "fnv64": "9f5d4477249f1f02"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-aggro-02.txt",
+      "fnv64": "673adcd9039e70a4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-aggro-03.txt",
+      "fnv64": "7c8f3eefd24e6095"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-aggro-04.txt",
+      "fnv64": "0eb02c95aaae7788"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-mid-05.txt",
+      "fnv64": "bf38b1260cad783e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-mid-06.txt",
+      "fnv64": "8abb1711c46a6a65"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-mid-07.txt",
+      "fnv64": "a87110fd08021c58"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-mid-08.txt",
+      "fnv64": "b2e82b697694a37f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-mid-09.txt",
+      "fnv64": "c448dec87eebdb83"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-ctrl-10.txt",
+      "fnv64": "6184e666fef12118"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-ctrl-11.txt",
+      "fnv64": "b63709e807029f1d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ub-ctrl-12.txt",
+      "fnv64": "6ecfab3304e54809"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-aggro-01.txt",
+      "fnv64": "5bb214f7c7a7fc58"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-aggro-02.txt",
+      "fnv64": "fa3f1aa3c4d338c2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-aggro-03.txt",
+      "fnv64": "94749a5a5090856e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-aggro-04.txt",
+      "fnv64": "8ddd10ab09a5ffd8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-mid-05.txt",
+      "fnv64": "5378ef79560c03d5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-mid-06.txt",
+      "fnv64": "eb6e69e371bc8919"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-mid-07.txt",
+      "fnv64": "9eb0dcb837524131"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-mid-08.txt",
+      "fnv64": "00164f0f9dcad538"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-mid-09.txt",
+      "fnv64": "9fdb0a278d6ea989"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-ctrl-10.txt",
+      "fnv64": "f542653f2c73ec7d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-ctrl-11.txt",
+      "fnv64": "5e7e1d007635be7f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-br-ctrl-12.txt",
+      "fnv64": "93a6d39e00cde629"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-aggro-01.txt",
+      "fnv64": "9510fe8d8a9711b7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-aggro-02.txt",
+      "fnv64": "04a35e320d52b15c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-aggro-03.txt",
+      "fnv64": "cb7ef0274ffa925d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-aggro-04.txt",
+      "fnv64": "f5459752b6bf9a81"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-mid-05.txt",
+      "fnv64": "9e8d03dd548fbc00"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-mid-06.txt",
+      "fnv64": "651673e671b89d85"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-mid-07.txt",
+      "fnv64": "a94c2b76a006b930"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-mid-08.txt",
+      "fnv64": "1d9bda03f23ae77b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-mid-09.txt",
+      "fnv64": "6d66cc40c6be9159"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-ctrl-10.txt",
+      "fnv64": "f5888b073ca59522"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-ctrl-11.txt",
+      "fnv64": "97b7d6d7f7bc4afd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rg-ctrl-12.txt",
+      "fnv64": "8c18d2e02f35ff8e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-aggro-01.txt",
+      "fnv64": "5416c5a566eded43"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-aggro-02.txt",
+      "fnv64": "fe67c5ffecc64939"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-aggro-03.txt",
+      "fnv64": "4b4d2aa0152a9443"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-aggro-04.txt",
+      "fnv64": "42198d99b75074ab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-mid-05.txt",
+      "fnv64": "bbc6ae27b202062b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-mid-06.txt",
+      "fnv64": "cc03138ff539a9e1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-mid-07.txt",
+      "fnv64": "0587beca630b1fbe"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-mid-08.txt",
+      "fnv64": "1bb3bb6cf40b2a14"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-mid-09.txt",
+      "fnv64": "a58a9888bfaa1e52"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-ctrl-10.txt",
+      "fnv64": "a839a44037d7b11a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-ctrl-11.txt",
+      "fnv64": "5d77585210b5230c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gw-ctrl-12.txt",
+      "fnv64": "8935d3d58981a92a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-aggro-01.txt",
+      "fnv64": "7661bfd3184ce246"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-aggro-02.txt",
+      "fnv64": "7c2aaa1682babe07"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-aggro-03.txt",
+      "fnv64": "0bba50f7b853befc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-aggro-04.txt",
+      "fnv64": "00870b785fd05b73"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-mid-05.txt",
+      "fnv64": "26bdc00b3e6b1acf"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-mid-06.txt",
+      "fnv64": "3c3c1fa01df71561"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-mid-07.txt",
+      "fnv64": "4f6a284ac98438ee"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-mid-08.txt",
+      "fnv64": "2607932140901903"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-mid-09.txt",
+      "fnv64": "fc323326562cac94"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-ctrl-10.txt",
+      "fnv64": "6b4412eda13b5600"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-ctrl-11.txt",
+      "fnv64": "d3b53836c4052ee3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-wb-ctrl-12.txt",
+      "fnv64": "1e3ce54961738c13"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-aggro-01.txt",
+      "fnv64": "aaff0124afee0502"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-aggro-02.txt",
+      "fnv64": "b985d4e99b9c890b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-aggro-03.txt",
+      "fnv64": "fb9fd842731340ab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-aggro-04.txt",
+      "fnv64": "32b5abafb66d3231"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-mid-05.txt",
+      "fnv64": "329779566dcc3258"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-mid-06.txt",
+      "fnv64": "77f1c84e7d5a66fb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-mid-07.txt",
+      "fnv64": "5892064881ebe609"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-mid-08.txt",
+      "fnv64": "75e4d943ec699f49"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-mid-09.txt",
+      "fnv64": "570505adc347ff43"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-ctrl-10.txt",
+      "fnv64": "781af73f7c7cbc6f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-ctrl-11.txt",
+      "fnv64": "3f95acec2b4234e5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-ur-ctrl-12.txt",
+      "fnv64": "1b2cb176cbb4849f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-aggro-01.txt",
+      "fnv64": "15f1206fb63838a8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-aggro-02.txt",
+      "fnv64": "07072297cf8a8e74"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-aggro-03.txt",
+      "fnv64": "24b66c157dff2d58"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-aggro-04.txt",
+      "fnv64": "90d51ba61284f67b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-mid-05.txt",
+      "fnv64": "314c8786ca410698"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-mid-06.txt",
+      "fnv64": "49727365441607d4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-mid-07.txt",
+      "fnv64": "6eddec3544b86431"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-mid-08.txt",
+      "fnv64": "e39f0b3247082220"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-mid-09.txt",
+      "fnv64": "4055e381b36c381c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-ctrl-10.txt",
+      "fnv64": "db9869f30c5f4f12"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-ctrl-11.txt",
+      "fnv64": "9bf87706d89b1eef"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-bg-ctrl-12.txt",
+      "fnv64": "b467a3b3b87708ff"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-aggro-01.txt",
+      "fnv64": "b9c5475cb13b1f36"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-aggro-02.txt",
+      "fnv64": "06d73dfa3f252111"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-aggro-03.txt",
+      "fnv64": "3d7dc1cb5d1236ed"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-aggro-04.txt",
+      "fnv64": "37ef7a9b67f8d89b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-mid-05.txt",
+      "fnv64": "62bc5406e577b4ff"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-mid-06.txt",
+      "fnv64": "d37099943d06e9fc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-mid-07.txt",
+      "fnv64": "762826d0b117ea31"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-mid-08.txt",
+      "fnv64": "a4681dbed519162d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-mid-09.txt",
+      "fnv64": "1b712ea100043315"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-ctrl-10.txt",
+      "fnv64": "5ff555c186f6ad57"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-ctrl-11.txt",
+      "fnv64": "06e5940b68d47b49"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-rw-ctrl-12.txt",
+      "fnv64": "155955be76d6daee"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-aggro-01.txt",
+      "fnv64": "13bd2cfa224ff2a3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-aggro-02.txt",
+      "fnv64": "889a5696745278b2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-aggro-03.txt",
+      "fnv64": "5c30870a76e4c245"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-aggro-04.txt",
+      "fnv64": "9c6fc92d7d4a82a5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-mid-05.txt",
+      "fnv64": "6ae76b98094fa9bd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-mid-06.txt",
+      "fnv64": "f4f1bdaf7e1d1cfa"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-mid-07.txt",
+      "fnv64": "264508d840b9a1b5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-mid-08.txt",
+      "fnv64": "dde74c9bf86d20ee"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-mid-09.txt",
+      "fnv64": "3c5ce1004350ed3b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-ctrl-10.txt",
+      "fnv64": "d8b66a71bb6ae353"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-ctrl-11.txt",
+      "fnv64": "36b9bf21098b44a5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-g-gu-ctrl-12.txt",
+      "fnv64": "7cbe731b9291db3c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wub-aggro-01.txt",
+      "fnv64": "1d56268e3f74e1ac"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wub-aggro-02.txt",
+      "fnv64": "aeb704e1f4a0f2a6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wub-mid-03.txt",
+      "fnv64": "81759e3b69a24719"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wub-mid-04.txt",
+      "fnv64": "65bc0963b56000d1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wub-ctrl-05.txt",
+      "fnv64": "35cb145a78c6c910"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wub-ctrl-06.txt",
+      "fnv64": "6ff3ace9fe0bab95"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-ubr-aggro-01.txt",
+      "fnv64": "f63cf9a785d796d1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-ubr-aggro-02.txt",
+      "fnv64": "f43e1fbfd233f179"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-ubr-mid-03.txt",
+      "fnv64": "c168cb560c63c0e1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-ubr-mid-04.txt",
+      "fnv64": "19f091e7c1c4843f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-ubr-ctrl-05.txt",
+      "fnv64": "3b0388385edb3e8e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-ubr-ctrl-06.txt",
+      "fnv64": "835a5bfd776c9dc0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-brg-aggro-01.txt",
+      "fnv64": "7208d0283d8a1899"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-brg-aggro-02.txt",
+      "fnv64": "ef98504503b3ad27"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-brg-mid-03.txt",
+      "fnv64": "6529a1aeca883bf9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-brg-mid-04.txt",
+      "fnv64": "13aff0dc2b46f741"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-brg-ctrl-05.txt",
+      "fnv64": "468b052adf70d027"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-brg-ctrl-06.txt",
+      "fnv64": "25556df2417cc352"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rgw-aggro-01.txt",
+      "fnv64": "05018e12a296da42"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rgw-aggro-02.txt",
+      "fnv64": "20f6c5b64d38b2ef"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rgw-mid-03.txt",
+      "fnv64": "de7f248b201b2d31"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rgw-mid-04.txt",
+      "fnv64": "a1a102e1dbf47df2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rgw-ctrl-05.txt",
+      "fnv64": "1e47311885da26ad"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rgw-ctrl-06.txt",
+      "fnv64": "8491aa8b5a253237"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gwu-aggro-01.txt",
+      "fnv64": "2eb8e0af92f6b3c8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gwu-aggro-02.txt",
+      "fnv64": "faab589ac684f83e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gwu-mid-03.txt",
+      "fnv64": "9a9822ea2391a178"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gwu-mid-04.txt",
+      "fnv64": "a7a1e8fec133d9dc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gwu-ctrl-05.txt",
+      "fnv64": "37cefde95d37c3cb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gwu-ctrl-06.txt",
+      "fnv64": "a3bf631aaf1a5164"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wbg-aggro-01.txt",
+      "fnv64": "a581f12582a54e2e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wbg-aggro-02.txt",
+      "fnv64": "cd0a422cf7c16d52"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wbg-mid-03.txt",
+      "fnv64": "6cd504779acaa5cb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wbg-mid-04.txt",
+      "fnv64": "544ff49035667a8f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wbg-ctrl-05.txt",
+      "fnv64": "3aafe804f8f2a0e7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-wbg-ctrl-06.txt",
+      "fnv64": "a57359a9428d3200"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-urw-aggro-01.txt",
+      "fnv64": "e54306141fe9ecf5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-urw-aggro-02.txt",
+      "fnv64": "c733df5d2084aa0b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-urw-mid-03.txt",
+      "fnv64": "0fc50e46628f7d69"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-urw-mid-04.txt",
+      "fnv64": "d2e53fa2b1f0da11"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-urw-ctrl-05.txt",
+      "fnv64": "82845e0d0561f69b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-urw-ctrl-06.txt",
+      "fnv64": "b48aca46cd1d499a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-bgu-aggro-01.txt",
+      "fnv64": "5e341c7af89a1231"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-bgu-aggro-02.txt",
+      "fnv64": "29a1502e7b5fcf15"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-bgu-mid-03.txt",
+      "fnv64": "5cb91190cba9c2dd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-bgu-mid-04.txt",
+      "fnv64": "d097663ea3d9ead9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-bgu-ctrl-05.txt",
+      "fnv64": "e179812f2980aec1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-bgu-ctrl-06.txt",
+      "fnv64": "cf6bf3f9192292dd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rwb-aggro-01.txt",
+      "fnv64": "205b6874c293a77c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rwb-aggro-02.txt",
+      "fnv64": "403acb7c249c9be7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rwb-mid-03.txt",
+      "fnv64": "c300b4fb190fe042"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rwb-mid-04.txt",
+      "fnv64": "6d615789c38effc1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rwb-ctrl-05.txt",
+      "fnv64": "2cffcda995c0004d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-rwb-ctrl-06.txt",
+      "fnv64": "69cd88c8fcde4adc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gur-aggro-01.txt",
+      "fnv64": "ef6a5757923814d3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gur-aggro-02.txt",
+      "fnv64": "500bcf26219921a7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gur-mid-03.txt",
+      "fnv64": "5726943c7b1f8883"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gur-mid-04.txt",
+      "fnv64": "2ec0c134287fb041"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gur-ctrl-05.txt",
+      "fnv64": "4f78c4b3dad0ec66"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/lim-t-gur-ctrl-06.txt",
+      "fnv64": "cd1f52fbc0456a62"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-w-aggro-01.txt",
+      "fnv64": "f9e8991723a56c8f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-w-mid-02.txt",
+      "fnv64": "9d92b19ecec827e4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-w-ramp-03.txt",
+      "fnv64": "91b655e9c443c338"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-w-ctrl-04.txt",
+      "fnv64": "df613afde328c653"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-u-aggro-01.txt",
+      "fnv64": "a3de668a39b5c12c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-u-mid-02.txt",
+      "fnv64": "8babe499c64011b9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-u-ramp-03.txt",
+      "fnv64": "30c2473e095d07ff"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-u-ctrl-04.txt",
+      "fnv64": "c09dd3699143a9d6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-b-aggro-01.txt",
+      "fnv64": "bed840756ae03bf6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-b-mid-02.txt",
+      "fnv64": "677bdb77c589c88b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-b-ramp-03.txt",
+      "fnv64": "38a40607bf510ea6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-b-ctrl-04.txt",
+      "fnv64": "3a24963a4d6326fa"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-r-aggro-01.txt",
+      "fnv64": "f0d136ce33c46716"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-r-mid-02.txt",
+      "fnv64": "0bbd85c30686d2cd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-r-ramp-03.txt",
+      "fnv64": "2883dbc479177b95"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-r-mid-04.txt",
+      "fnv64": "fc30eeb709859ed2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-g-aggro-01.txt",
+      "fnv64": "ba4a17357f236d8f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-g-mid-02.txt",
+      "fnv64": "e3b8175efbcea36e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-g-ramp-03.txt",
+      "fnv64": "f046ccd6958bda2e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-m-g-mid-04.txt",
+      "fnv64": "c860e2200712aa84"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wu-aggro-01.txt",
+      "fnv64": "caeaddb5f96d9c4b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wu-aggro-02.txt",
+      "fnv64": "6ae91933184040d7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wu-mid-03.txt",
+      "fnv64": "ba8676405b4ca9cf"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wu-mid-04.txt",
+      "fnv64": "e609b143c8b02908"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wu-mid-05.txt",
+      "fnv64": "f182c22df8961aa9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wu-ramp-06.txt",
+      "fnv64": "ca6dadecaaaffaef"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wu-ctrl-07.txt",
+      "fnv64": "e88355223a9c3853"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wu-ctrl-08.txt",
+      "fnv64": "19f0c218a55fa832"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ub-aggro-01.txt",
+      "fnv64": "f729ee78fd55ad97"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ub-aggro-02.txt",
+      "fnv64": "2e774d90b4d2d1f2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ub-mid-03.txt",
+      "fnv64": "329bc31b7ecdda08"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ub-mid-04.txt",
+      "fnv64": "76f46f75b1129fab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ub-mid-05.txt",
+      "fnv64": "668ef1b4994b20b2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ub-ramp-06.txt",
+      "fnv64": "058ce801a7fcaf73"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ub-ctrl-07.txt",
+      "fnv64": "2fac8779a9d3cc29"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ub-ctrl-08.txt",
+      "fnv64": "613f1180e6bcef97"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-br-aggro-01.txt",
+      "fnv64": "fd6d03492645d991"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-br-aggro-02.txt",
+      "fnv64": "3b97568e9b1d177e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-br-mid-03.txt",
+      "fnv64": "a44a5923e8ad7986"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-br-mid-04.txt",
+      "fnv64": "a9fc7eaa9a7337f7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-br-mid-05.txt",
+      "fnv64": "7f8a81767843d895"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-br-ramp-06.txt",
+      "fnv64": "bfd7b431b61b123c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-br-ctrl-07.txt",
+      "fnv64": "253c562b2d1ab9ea"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-br-ctrl-08.txt",
+      "fnv64": "35a178b4a93d2140"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rg-aggro-01.txt",
+      "fnv64": "9b28c282f6756b3e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rg-aggro-02.txt",
+      "fnv64": "39aa22a568230af5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rg-mid-03.txt",
+      "fnv64": "c50375ae62d101c0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rg-mid-04.txt",
+      "fnv64": "ff7d9b6cf69ffd99"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rg-mid-05.txt",
+      "fnv64": "eb75cd5b43d709cc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rg-ramp-06.txt",
+      "fnv64": "8962da5b902b73d5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rg-mid-07.txt",
+      "fnv64": "5a878109feb51fac"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rg-mid-08.txt",
+      "fnv64": "2e2ef41fa318c5e2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gw-aggro-01.txt",
+      "fnv64": "81312025868c9c88"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gw-aggro-02.txt",
+      "fnv64": "cc188856cf11bb39"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gw-mid-03.txt",
+      "fnv64": "1702a50a6b465fae"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gw-mid-04.txt",
+      "fnv64": "9acc9ccad1907269"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gw-mid-05.txt",
+      "fnv64": "f30824521da4c86d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gw-ramp-06.txt",
+      "fnv64": "2ef7fa3a556822b0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gw-ctrl-07.txt",
+      "fnv64": "380ac7ced8f0b49a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gw-ctrl-08.txt",
+      "fnv64": "197640b288f65941"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wb-aggro-01.txt",
+      "fnv64": "fa94f94e73959d6d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wb-aggro-02.txt",
+      "fnv64": "4b1a3cc749aa5f26"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wb-mid-03.txt",
+      "fnv64": "f127b5ddc1e09e24"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wb-mid-04.txt",
+      "fnv64": "98b595db97e26702"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wb-mid-05.txt",
+      "fnv64": "592ceca57bc66c00"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wb-ramp-06.txt",
+      "fnv64": "dbec906938cc9c49"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wb-ctrl-07.txt",
+      "fnv64": "6b975b4546eb8831"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-wb-ctrl-08.txt",
+      "fnv64": "a35d6d3b401ca815"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ur-aggro-01.txt",
+      "fnv64": "c44afcdaf815bc59"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ur-aggro-02.txt",
+      "fnv64": "3a0c99a0a840c68c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ur-mid-03.txt",
+      "fnv64": "8579db886294fce9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ur-mid-04.txt",
+      "fnv64": "f9de30d350135fa4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ur-mid-05.txt",
+      "fnv64": "3a04cd67104aa06a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ur-ramp-06.txt",
+      "fnv64": "56840998b2ef96b8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ur-ctrl-07.txt",
+      "fnv64": "c172dd3b37821ca5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-ur-ctrl-08.txt",
+      "fnv64": "ae593123403669b5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-bg-aggro-01.txt",
+      "fnv64": "59d79ef582d57d9e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-bg-aggro-02.txt",
+      "fnv64": "43a10019e2621831"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-bg-mid-03.txt",
+      "fnv64": "dc6a9064b56878e7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-bg-mid-04.txt",
+      "fnv64": "5d092b0a532d4e54"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-bg-mid-05.txt",
+      "fnv64": "559ce5b538628e38"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-bg-ramp-06.txt",
+      "fnv64": "3277c2bf2fc7b519"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-bg-ctrl-07.txt",
+      "fnv64": "fdfd16a88c0d0b24"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-bg-ctrl-08.txt",
+      "fnv64": "3a764094422b03db"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rw-aggro-01.txt",
+      "fnv64": "41ca9a3ebbe16655"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rw-aggro-02.txt",
+      "fnv64": "cb17e62a3b3591de"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rw-mid-03.txt",
+      "fnv64": "fc97740d544057d6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rw-mid-04.txt",
+      "fnv64": "4d1a4349344a9f44"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rw-mid-05.txt",
+      "fnv64": "29afc10dc88baf34"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rw-ramp-06.txt",
+      "fnv64": "b706d4108f3dd703"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rw-ctrl-07.txt",
+      "fnv64": "9be313e1cae29b0f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-rw-ctrl-08.txt",
+      "fnv64": "6da4a693129f6f1b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gu-aggro-01.txt",
+      "fnv64": "618d99bdea01204e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gu-aggro-02.txt",
+      "fnv64": "3acfd46544c09c3f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gu-mid-03.txt",
+      "fnv64": "dd7af6d1c65960d4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gu-mid-04.txt",
+      "fnv64": "472a82457dde659e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gu-mid-05.txt",
+      "fnv64": "e8b73ec0fd35db5b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gu-ramp-06.txt",
+      "fnv64": "9ac85cfba911b4c7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gu-ctrl-07.txt",
+      "fnv64": "a66e80f132f77af7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-g-gu-ctrl-08.txt",
+      "fnv64": "ee4800f14a86a53f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wub-aggro-01.txt",
+      "fnv64": "466eb2b99f2aa332"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wub-mid-02.txt",
+      "fnv64": "d0383fbf2be23c8b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wub-mid-03.txt",
+      "fnv64": "2f93b17db548db31"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wub-ramp-04.txt",
+      "fnv64": "d6a63f3721d9557c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wub-ramp-05.txt",
+      "fnv64": "06d0ccf25ed4119c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wub-ctrl-06.txt",
+      "fnv64": "9482a84737f0ca39"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-ubr-aggro-01.txt",
+      "fnv64": "6e092b59315a60c8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-ubr-mid-02.txt",
+      "fnv64": "7784d213d2f30b64"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-ubr-mid-03.txt",
+      "fnv64": "a711b67adc5a9ede"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-ubr-ramp-04.txt",
+      "fnv64": "a9e780882ed195ef"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-ubr-ramp-05.txt",
+      "fnv64": "325e15236379e01e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-ubr-ctrl-06.txt",
+      "fnv64": "6d81383d4bf705d0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-brg-aggro-01.txt",
+      "fnv64": "7ecc68c34ef551e7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-brg-mid-02.txt",
+      "fnv64": "56209c1a6a881afc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-brg-mid-03.txt",
+      "fnv64": "d929bcdf0a1757dd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-brg-ramp-04.txt",
+      "fnv64": "b908498ef7ad364a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-brg-ramp-05.txt",
+      "fnv64": "1ef0c700b5c0ece8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-brg-ctrl-06.txt",
+      "fnv64": "39e613d4a76954ed"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rgw-aggro-01.txt",
+      "fnv64": "5f8a76b496321c4d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rgw-mid-02.txt",
+      "fnv64": "925ca00cd2c5803f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rgw-mid-03.txt",
+      "fnv64": "2e50abc9166361db"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rgw-ramp-04.txt",
+      "fnv64": "17b54a4e514144d4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rgw-ramp-05.txt",
+      "fnv64": "b3a7f3415dee63b1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rgw-ctrl-06.txt",
+      "fnv64": "d2d88f47bbd01ddb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gwu-aggro-01.txt",
+      "fnv64": "8288d5d815a9cfc2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gwu-mid-02.txt",
+      "fnv64": "e7491b188192a16d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gwu-mid-03.txt",
+      "fnv64": "56dbd6a54f928209"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gwu-ramp-04.txt",
+      "fnv64": "2fdae6d79be3766b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gwu-ramp-05.txt",
+      "fnv64": "6f6805b517c1c335"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gwu-ctrl-06.txt",
+      "fnv64": "03df465bde8f625a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wbg-aggro-01.txt",
+      "fnv64": "6c51cf5650133136"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wbg-mid-02.txt",
+      "fnv64": "4846a4ab82bad414"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wbg-mid-03.txt",
+      "fnv64": "7fa38bedcfc79b32"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wbg-ramp-04.txt",
+      "fnv64": "b8ef48569df77595"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wbg-ramp-05.txt",
+      "fnv64": "17b5344c84039d91"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-wbg-ctrl-06.txt",
+      "fnv64": "17af2433fd5175ec"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-urw-aggro-01.txt",
+      "fnv64": "8fd2eb89681e58ca"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-urw-mid-02.txt",
+      "fnv64": "f6e68f209546d80a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-urw-mid-03.txt",
+      "fnv64": "cb3ac1f4236759f7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-urw-ramp-04.txt",
+      "fnv64": "93b11c90c7972c35"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-urw-ramp-05.txt",
+      "fnv64": "b6efde025b29a618"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-urw-ctrl-06.txt",
+      "fnv64": "2d6ab65e2edbf4b0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-bgu-aggro-01.txt",
+      "fnv64": "9a38aa2a53e27574"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-bgu-mid-02.txt",
+      "fnv64": "08170b324d2c450a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-bgu-mid-03.txt",
+      "fnv64": "9704629ad3c6d73f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-bgu-ramp-04.txt",
+      "fnv64": "cf54e109b07e38ce"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-bgu-ramp-05.txt",
+      "fnv64": "36bec41a99db317a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-bgu-ctrl-06.txt",
+      "fnv64": "cd10749c28c92c49"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rwb-aggro-01.txt",
+      "fnv64": "bee3378f53cf004b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rwb-mid-02.txt",
+      "fnv64": "5554edf2bd7cf1fb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rwb-mid-03.txt",
+      "fnv64": "e768c8464110865f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rwb-ramp-04.txt",
+      "fnv64": "be07ba85839f33ac"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rwb-ramp-05.txt",
+      "fnv64": "4006b4f3c4ce151c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-rwb-ctrl-06.txt",
+      "fnv64": "d5e0c09b4e58ea10"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gur-aggro-01.txt",
+      "fnv64": "492301a89bb643f1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gur-mid-02.txt",
+      "fnv64": "947f99130c316b18"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gur-mid-03.txt",
+      "fnv64": "dcb87f34df99430e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gur-ramp-04.txt",
+      "fnv64": "f1259db38644056a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gur-ramp-05.txt",
+      "fnv64": "9d48b2a15d040e14"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/brawl-t-gur-ctrl-06.txt",
+      "fnv64": "136ed9ddd689a0df"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-01.txt",
+      "fnv64": "06dbcdd9f8029721"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-02.txt",
+      "fnv64": "3a7045fd61f52092"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-03.txt",
+      "fnv64": "1ca02bd16440c61c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-04.txt",
+      "fnv64": "fa2ca14651d920ed"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-05.txt",
+      "fnv64": "73a74a7c988045fe"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-06.txt",
+      "fnv64": "960c89a6a9a835dd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-07.txt",
+      "fnv64": "7f45c282cbdb6dd8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-08.txt",
+      "fnv64": "fd0e9b1d173dca08"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-09.txt",
+      "fnv64": "56142a56e156eb15"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-10.txt",
+      "fnv64": "f3829b571e19c780"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-11.txt",
+      "fnv64": "5a02795b4173fe55"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-g-12.txt",
+      "fnv64": "48b7ae3ee17276b8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-01.txt",
+      "fnv64": "5e51d5d7ca6f2659"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-02.txt",
+      "fnv64": "f50cc418478ee306"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-03.txt",
+      "fnv64": "4067a572cf70946c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-04.txt",
+      "fnv64": "b789afdecceb42f5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-05.txt",
+      "fnv64": "30590c39bac8fda4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-06.txt",
+      "fnv64": "0e5bbe5d3b6b4b83"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-07.txt",
+      "fnv64": "be3d8d4758eb352e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-08.txt",
+      "fnv64": "d207d28b22dedc8d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-09.txt",
+      "fnv64": "b39ad3160fe3a47b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rg-10.txt",
+      "fnv64": "daff7b445fc84a9f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-01.txt",
+      "fnv64": "d75aaabbc47be354"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-02.txt",
+      "fnv64": "14edfd7f94e849d5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-03.txt",
+      "fnv64": "1ad9683c31095612"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-04.txt",
+      "fnv64": "de687a7de2193011"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-05.txt",
+      "fnv64": "3cdff58f12fa0e03"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-06.txt",
+      "fnv64": "8d8f05aee54d0572"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-07.txt",
+      "fnv64": "07d3658cace1e8a1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-08.txt",
+      "fnv64": "8e1bfaf872ff7d2b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-09.txt",
+      "fnv64": "5f777a6c7a48c9d4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gw-10.txt",
+      "fnv64": "94e92122e3fe7b4e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-01.txt",
+      "fnv64": "566e87cd2cf6959b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-02.txt",
+      "fnv64": "d0b68f13905d5cc6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-03.txt",
+      "fnv64": "8e87003a0f130f51"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-04.txt",
+      "fnv64": "552f74e15584b3be"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-05.txt",
+      "fnv64": "c69441799d755ea2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-06.txt",
+      "fnv64": "b879342e32ee1702"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-07.txt",
+      "fnv64": "d44306b19f00c1d0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-08.txt",
+      "fnv64": "797ac3c5198d7d3e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-09.txt",
+      "fnv64": "c3fbfbff078a38c5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gu-10.txt",
+      "fnv64": "fdfa2400ab32be95"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bg-01.txt",
+      "fnv64": "4402cc20c2296f74"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bg-02.txt",
+      "fnv64": "0a08f260dcb38fc8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bg-03.txt",
+      "fnv64": "6c92dac178b52f8d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bg-04.txt",
+      "fnv64": "2e14388e98a9b7ba"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bg-05.txt",
+      "fnv64": "a1d297e7a1f8f0a5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bg-06.txt",
+      "fnv64": "67c2a83bcf55fb7b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bg-07.txt",
+      "fnv64": "bebc36eb075f9bd6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bg-08.txt",
+      "fnv64": "b131009e7231f659"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rgw-01.txt",
+      "fnv64": "572b97c1bf07f142"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rgw-02.txt",
+      "fnv64": "0034e8bac714704f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rgw-03.txt",
+      "fnv64": "9882952b4a5e0673"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rgw-04.txt",
+      "fnv64": "909c12e2a09e504a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rgw-05.txt",
+      "fnv64": "ebf4d7d528baf605"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rgw-06.txt",
+      "fnv64": "fdbf0ee7095128cc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-rgw-07.txt",
+      "fnv64": "929a00193f9cb242"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gur-01.txt",
+      "fnv64": "5a5b8ea38f0c927b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gur-02.txt",
+      "fnv64": "104f5c3d34d5c861"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gur-03.txt",
+      "fnv64": "e0b635ff688d9b76"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gur-04.txt",
+      "fnv64": "0d53dfa26c9f8dd7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gur-05.txt",
+      "fnv64": "b3c7379c198ce46a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gur-06.txt",
+      "fnv64": "533dcce4a3140600"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gur-07.txt",
+      "fnv64": "b12e858352adea3c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gwu-01.txt",
+      "fnv64": "cd0094e235220259"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gwu-02.txt",
+      "fnv64": "6af207aa6286c81d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gwu-03.txt",
+      "fnv64": "8532093d47b77699"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gwu-04.txt",
+      "fnv64": "f9d456c1cc99780c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gwu-05.txt",
+      "fnv64": "cb090fb8bde4aa37"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-gwu-06.txt",
+      "fnv64": "451feb61137cb22b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bgu-01.txt",
+      "fnv64": "cecdf0552360f958"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bgu-02.txt",
+      "fnv64": "dcbdb39ed6535d85"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bgu-03.txt",
+      "fnv64": "c736dd848e4875f4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bgu-04.txt",
+      "fnv64": "c182de6906a75ac8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bgu-05.txt",
+      "fnv64": "9a3ea4b0f71fc32c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-bgu-06.txt",
+      "fnv64": "feec63be55fdc14b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-brg-01.txt",
+      "fnv64": "1c648b3e8d772216"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-brg-02.txt",
+      "fnv64": "f941630086adc1a6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-brg-03.txt",
+      "fnv64": "3cfb11b67cd91c00"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-brg-04.txt",
+      "fnv64": "7c7e5ca7a5f9ba67"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-brg-05.txt",
+      "fnv64": "332187ed03671ac8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-brg-06.txt",
+      "fnv64": "56e7f1054e32adda"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-wbg-01.txt",
+      "fnv64": "e18434195fae9e8b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-wbg-02.txt",
+      "fnv64": "fd328c98727cd5ee"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-wbg-03.txt",
+      "fnv64": "de63e81aeefee3bc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-wbg-04.txt",
+      "fnv64": "aa7844ae88f65d20"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-r-01.txt",
+      "fnv64": "50ae3e208612dec6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-r-02.txt",
+      "fnv64": "a3419ee2ba788476"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-b-01.txt",
+      "fnv64": "06fbf78dd0984b24"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-ramp-b-02.txt",
+      "fnv64": "e28c529d8dd126b2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-01.txt",
+      "fnv64": "7f73920098b3ad44"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-02.txt",
+      "fnv64": "18dc57effe28f244"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-03.txt",
+      "fnv64": "de1061c4bcdb09c8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-04.txt",
+      "fnv64": "74115b2888aa2afc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-05.txt",
+      "fnv64": "86b5773c0754adfb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-06.txt",
+      "fnv64": "3b7349bd8ca756b9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-07.txt",
+      "fnv64": "38c3646a7706b207"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-08.txt",
+      "fnv64": "e45e126ad26906dd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-09.txt",
+      "fnv64": "b98a8a49632a00f9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-g-10.txt",
+      "fnv64": "d7d1db464250bcf9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-01.txt",
+      "fnv64": "5c89c4725048ed5b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-02.txt",
+      "fnv64": "92c6564a49e909f1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-03.txt",
+      "fnv64": "4a13c8ccb242bbd3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-04.txt",
+      "fnv64": "aaeb63ed40a55eeb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-05.txt",
+      "fnv64": "7bc4b1187928de35"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-06.txt",
+      "fnv64": "79520182b58a3c46"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-07.txt",
+      "fnv64": "85de344dc567d880"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-08.txt",
+      "fnv64": "1dff87c4367425d2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-09.txt",
+      "fnv64": "53ea2c776986caec"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-10.txt",
+      "fnv64": "433eff40a09a57b1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rg-11.txt",
+      "fnv64": "8cc52a8db9e8f0e7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gw-01.txt",
+      "fnv64": "1c07c4b7eb100087"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gw-02.txt",
+      "fnv64": "e0e24093d9337fa9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gw-03.txt",
+      "fnv64": "fd76eb1393092ff9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gw-04.txt",
+      "fnv64": "a13a68ef826e6959"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gw-05.txt",
+      "fnv64": "fc22e498788006b3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gw-06.txt",
+      "fnv64": "2748c8f3d0c86079"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gw-07.txt",
+      "fnv64": "da5d49a0caa25230"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gw-08.txt",
+      "fnv64": "e86fc26d6b7085c5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gw-09.txt",
+      "fnv64": "ef209c53d5d6fe19"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gu-01.txt",
+      "fnv64": "b960cb5b6ade8c09"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gu-02.txt",
+      "fnv64": "bbdbad0e061c910b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gu-03.txt",
+      "fnv64": "b4e376394bc1aecb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gu-04.txt",
+      "fnv64": "905a40a084ad1509"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gu-05.txt",
+      "fnv64": "4d0a1a49df44c4a3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gu-06.txt",
+      "fnv64": "432bd5238c61b65e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gu-07.txt",
+      "fnv64": "136c9be3577d6faa"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gu-08.txt",
+      "fnv64": "01ff1961fbf3de13"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gu-09.txt",
+      "fnv64": "1b73cedd2806f06f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bg-01.txt",
+      "fnv64": "f9bd0aab1c857bb2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bg-02.txt",
+      "fnv64": "e2dd35f0d6126361"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bg-03.txt",
+      "fnv64": "721df0938ac86a2d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bg-04.txt",
+      "fnv64": "4b0ca05e6b93093d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bg-05.txt",
+      "fnv64": "bf5177210add9115"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bg-06.txt",
+      "fnv64": "811289a25067532b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rgw-01.txt",
+      "fnv64": "8b909deccb2145cb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rgw-02.txt",
+      "fnv64": "07393eeed7038a15"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rgw-03.txt",
+      "fnv64": "6f2d7f6fdca6c457"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rgw-04.txt",
+      "fnv64": "36ae1d5117271fab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rgw-05.txt",
+      "fnv64": "34852dfe6adb4e6d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-rgw-06.txt",
+      "fnv64": "bb5d45fc4b47d4e4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gur-01.txt",
+      "fnv64": "85a2deb73063f813"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gur-02.txt",
+      "fnv64": "3fa1093d996ffed9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gur-03.txt",
+      "fnv64": "303f93c5c030f259"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gur-04.txt",
+      "fnv64": "e2b3073c8e7c83e2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gur-05.txt",
+      "fnv64": "37b01e27f7157c34"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gur-06.txt",
+      "fnv64": "d95b0614ad1d4a70"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gwu-01.txt",
+      "fnv64": "d8df24444a145b62"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gwu-02.txt",
+      "fnv64": "4f0d26986dcb79d8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gwu-03.txt",
+      "fnv64": "ac2a72496cafbc33"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-gwu-04.txt",
+      "fnv64": "d7b375ac4c7a6808"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bgu-01.txt",
+      "fnv64": "cb000c99ed2c832d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bgu-02.txt",
+      "fnv64": "b763e87d3f5f1293"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bgu-03.txt",
+      "fnv64": "772b9a5ab44b15ca"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-landfall-bgu-04.txt",
+      "fnv64": "968e8fd44b67900c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-b-01.txt",
+      "fnv64": "77f83c1597078d2b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-b-02.txt",
+      "fnv64": "c6e1f00f04a41cc6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-b-03.txt",
+      "fnv64": "31c3ba76b5f4c4c1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-b-04.txt",
+      "fnv64": "fced661c9e191f0b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-b-05.txt",
+      "fnv64": "f5f83ae6f753a1e3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-b-06.txt",
+      "fnv64": "56a29d5b787e9fb2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-b-07.txt",
+      "fnv64": "6d1a1ae9621c8d59"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wb-01.txt",
+      "fnv64": "17cd598fe264e3db"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wb-02.txt",
+      "fnv64": "4cf5694ec70b987c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wb-03.txt",
+      "fnv64": "1d985a7af188b3d6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wb-04.txt",
+      "fnv64": "ab2c3e7c1ea32167"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wb-05.txt",
+      "fnv64": "2892241d83089e2a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wb-06.txt",
+      "fnv64": "9873c1c3ba5d93a6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wb-07.txt",
+      "fnv64": "3bdcec2d6089e5b3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wb-08.txt",
+      "fnv64": "ba996fc5035b552a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wb-09.txt",
+      "fnv64": "5fe459bf021ca438"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bg-01.txt",
+      "fnv64": "c6fed246266e9e6d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bg-02.txt",
+      "fnv64": "44de6436ddee87ec"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bg-03.txt",
+      "fnv64": "ad1ca089730abe3c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bg-04.txt",
+      "fnv64": "8607e38d86866283"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bg-05.txt",
+      "fnv64": "3e4369c31e4f7b70"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bg-06.txt",
+      "fnv64": "7331f193ef326e33"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bg-07.txt",
+      "fnv64": "09930b7035120f67"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bg-08.txt",
+      "fnv64": "94223d9fedf385c2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bg-09.txt",
+      "fnv64": "8adaa316f2a78dad"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ub-01.txt",
+      "fnv64": "8fa7b2fc261a5dde"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ub-02.txt",
+      "fnv64": "9e13ade972a64bbb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ub-03.txt",
+      "fnv64": "55d1662ad9cf6f64"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ub-04.txt",
+      "fnv64": "ba42fde51fcfc0aa"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ub-05.txt",
+      "fnv64": "84652de6c20d1653"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ub-06.txt",
+      "fnv64": "910383a72117f6da"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ub-07.txt",
+      "fnv64": "bc0ddfab62a9eb20"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-br-01.txt",
+      "fnv64": "98c76516ad1e0ce4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-br-02.txt",
+      "fnv64": "c28468ea7dd87ca5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-br-03.txt",
+      "fnv64": "32448fac6a67b322"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-br-04.txt",
+      "fnv64": "e22eae9a200d8946"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-br-05.txt",
+      "fnv64": "86283162eb7b1403"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-br-06.txt",
+      "fnv64": "a4818faec336d562"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-br-07.txt",
+      "fnv64": "254590821a85f6fc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wbg-01.txt",
+      "fnv64": "21d18e79567434eb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wbg-02.txt",
+      "fnv64": "57a2592a8947794f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wbg-03.txt",
+      "fnv64": "de67150141c12150"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wbg-04.txt",
+      "fnv64": "655db758a7a3296f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wbg-05.txt",
+      "fnv64": "0ddfdf96710f4931"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wbg-06.txt",
+      "fnv64": "6759b17d7f027e0d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wbg-07.txt",
+      "fnv64": "c28da97d865faa85"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wbg-08.txt",
+      "fnv64": "610d5677e702b3f5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wub-01.txt",
+      "fnv64": "7ff1c831394bc50c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wub-02.txt",
+      "fnv64": "4a82bcad954309f5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wub-03.txt",
+      "fnv64": "96d92f514abb47a4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wub-04.txt",
+      "fnv64": "36f1b8d5cb12ae5c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-wub-05.txt",
+      "fnv64": "3dfdcc69f3885450"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bgu-01.txt",
+      "fnv64": "c0886329f6b594ba"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bgu-02.txt",
+      "fnv64": "d84f3a9a731f6317"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bgu-03.txt",
+      "fnv64": "8f45fa088839c69d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bgu-04.txt",
+      "fnv64": "041eac8bda32b812"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-bgu-05.txt",
+      "fnv64": "75851f7753ab1819"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ubr-01.txt",
+      "fnv64": "1ee9d11534282d26"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ubr-02.txt",
+      "fnv64": "91abe5eb84b9c8f3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ubr-03.txt",
+      "fnv64": "2b2427fcde5ceb5a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-ubr-04.txt",
+      "fnv64": "bb633b0968dd88bc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-rwb-01.txt",
+      "fnv64": "7050d28b108b060b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-rwb-02.txt",
+      "fnv64": "886e4c44a1e2bce0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-rwb-03.txt",
+      "fnv64": "10b9d82db69cbc08"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-reanim-rwb-04.txt",
+      "fnv64": "450a30ee714b2f69"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rw-01.txt",
+      "fnv64": "3c029f405005234c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rw-02.txt",
+      "fnv64": "25aadd09feae830a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rw-03.txt",
+      "fnv64": "47f20f3ce3f6e8c1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rw-04.txt",
+      "fnv64": "2dcb010202e22a1c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rw-05.txt",
+      "fnv64": "8bf54da64da822a0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rw-06.txt",
+      "fnv64": "409f41389ba83be6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rw-07.txt",
+      "fnv64": "b268379a0f1c6a62"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rw-08.txt",
+      "fnv64": "7ade775d291193b8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wb-01.txt",
+      "fnv64": "1f39d5c80f8b4b51"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wb-02.txt",
+      "fnv64": "7b1cfea0883f2cfe"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wb-03.txt",
+      "fnv64": "7dc5b69bc6c59762"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wb-04.txt",
+      "fnv64": "3ae1700be53ba8f5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wb-05.txt",
+      "fnv64": "e4068b1db010eb9e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wb-06.txt",
+      "fnv64": "c38bae3fb39ab0e7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wb-07.txt",
+      "fnv64": "7f3fe274199b4ca9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wb-08.txt",
+      "fnv64": "4cf88c75fe64fcb9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wbg-01.txt",
+      "fnv64": "d230b8656479978d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wbg-02.txt",
+      "fnv64": "b8636596fe399720"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wbg-03.txt",
+      "fnv64": "64abb6112c41aded"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wbg-04.txt",
+      "fnv64": "694375c0b4eb6727"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wbg-05.txt",
+      "fnv64": "23b822783b437e8d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wbg-06.txt",
+      "fnv64": "7c29c81cf101e1ae"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wbg-07.txt",
+      "fnv64": "597af7eca3417b07"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wbg-08.txt",
+      "fnv64": "afcb60a5db59781b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wu-01.txt",
+      "fnv64": "0350cd9e156c3769"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wu-02.txt",
+      "fnv64": "9a6aa2524939bdb9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wu-03.txt",
+      "fnv64": "f25b2045ece5e02e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wu-04.txt",
+      "fnv64": "801b7a2520921a02"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wu-05.txt",
+      "fnv64": "78b2a39f7ce5d1e2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-wu-06.txt",
+      "fnv64": "cb4730a39259a3b0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-gw-01.txt",
+      "fnv64": "53b1a41e2059d6c7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-gw-02.txt",
+      "fnv64": "ca9e35fc0f8ef870"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-gw-03.txt",
+      "fnv64": "7a1dd9f07ef801e6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-gw-04.txt",
+      "fnv64": "e8dbec5764a9b6e9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-gw-05.txt",
+      "fnv64": "b74edf240525646f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-gw-06.txt",
+      "fnv64": "ee19050fec7dbc4f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rg-01.txt",
+      "fnv64": "ef64451c5fa3121f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rg-02.txt",
+      "fnv64": "df8f4444dc2cfe10"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rg-03.txt",
+      "fnv64": "b64bce8815acd00e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rg-04.txt",
+      "fnv64": "87bc7f230d24f6b4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rg-05.txt",
+      "fnv64": "434f6df9cb972366"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rg-06.txt",
+      "fnv64": "7de931dda384ddb8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-br-01.txt",
+      "fnv64": "fd46f489b4c6abf1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-br-02.txt",
+      "fnv64": "443ecbfa19ea6c20"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-br-03.txt",
+      "fnv64": "6a67e1098b61c21a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-br-04.txt",
+      "fnv64": "316919393ce9cdeb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-br-05.txt",
+      "fnv64": "ec28d8214c405fa3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-ur-01.txt",
+      "fnv64": "85e5691aaef93f24"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-ur-02.txt",
+      "fnv64": "dea0dd7ff8256673"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-ur-03.txt",
+      "fnv64": "23f12c5af15f011c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-ur-04.txt",
+      "fnv64": "42473166e28f8e8a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-ur-05.txt",
+      "fnv64": "6cb5bbfabca836b0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rwb-01.txt",
+      "fnv64": "0469f2ee72dce617"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rwb-02.txt",
+      "fnv64": "0f711ddecbb5951d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rwb-03.txt",
+      "fnv64": "a88bff3bf3958773"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-rwb-04.txt",
+      "fnv64": "f4781743ff322ebd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-urw-01.txt",
+      "fnv64": "5981491b2c0c468a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-urw-02.txt",
+      "fnv64": "ab72f4d0a2032394"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-urw-03.txt",
+      "fnv64": "857b5165d601511a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-vehicles-urw-04.txt",
+      "fnv64": "9f2ba3b7baa95e5d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-r-01.txt",
+      "fnv64": "c7779583d29caecc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-r-02.txt",
+      "fnv64": "edadf87d35c1bb88"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-r-03.txt",
+      "fnv64": "b33b97744e2e8097"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-r-04.txt",
+      "fnv64": "f44fe22cdeeeecfd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-r-05.txt",
+      "fnv64": "cef510f235cff476"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rw-01.txt",
+      "fnv64": "0a979cf8a5be0c8e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rw-02.txt",
+      "fnv64": "23eacc1f1bbc1c50"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rw-03.txt",
+      "fnv64": "794f697666b8423e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rw-04.txt",
+      "fnv64": "8089a1cbe42c2087"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rw-05.txt",
+      "fnv64": "eefeabe62095a64e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rw-06.txt",
+      "fnv64": "dcdd6d60d33f154e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-br-01.txt",
+      "fnv64": "f93f32647b50ca44"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-br-02.txt",
+      "fnv64": "24920e408b24537d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-br-03.txt",
+      "fnv64": "35167b10689f4508"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-br-04.txt",
+      "fnv64": "6a26cb719323013d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-br-05.txt",
+      "fnv64": "ee3e9c81c913bcfc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rg-01.txt",
+      "fnv64": "004a9dadb70bc908"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rg-02.txt",
+      "fnv64": "9c330067f4aee4d2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rg-03.txt",
+      "fnv64": "5f88157a8eb5f2ae"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rg-04.txt",
+      "fnv64": "c46f03584f769d7d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rg-05.txt",
+      "fnv64": "fa4cbff63ab8056a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-ur-01.txt",
+      "fnv64": "58c43af9c35fe1ab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-ur-02.txt",
+      "fnv64": "60e2dbb835a0a0f3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-ur-03.txt",
+      "fnv64": "07e59ed2566d3990"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-brg-01.txt",
+      "fnv64": "917457022433b95d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-brg-02.txt",
+      "fnv64": "3ecfd0d82a1065b2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-brg-03.txt",
+      "fnv64": "43f0320701e160b9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rwb-01.txt",
+      "fnv64": "bbd225afe427fe83"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rwb-02.txt",
+      "fnv64": "aad087cf82ea9372"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-rwb-03.txt",
+      "fnv64": "b9158ba3743478d7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-gur-01.txt",
+      "fnv64": "9d1ab458277eed84"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-dragons-gur-02.txt",
+      "fnv64": "b690b179b5b38eb6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-w-01.txt",
+      "fnv64": "9bdc0710a3e4af3d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-w-02.txt",
+      "fnv64": "08c6fb27b3d67ae7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-w-03.txt",
+      "fnv64": "7e85a879649df254"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-w-04.txt",
+      "fnv64": "ef29e684d23d4119"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-w-05.txt",
+      "fnv64": "ae1ed25c35287761"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-w-06.txt",
+      "fnv64": "60c1fb79c571609d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-gw-01.txt",
+      "fnv64": "a829414c48f474a2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-gw-02.txt",
+      "fnv64": "667e34f3138f916b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-gw-03.txt",
+      "fnv64": "3886317cafb51d48"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-gw-04.txt",
+      "fnv64": "b824c51f22d22f48"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-gw-05.txt",
+      "fnv64": "90498f14fbe3f4be"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-gw-06.txt",
+      "fnv64": "004999450336f196"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-gw-07.txt",
+      "fnv64": "df7c3c3fb2c215a7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wb-01.txt",
+      "fnv64": "beb219cc1f064ec1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wb-02.txt",
+      "fnv64": "b4d63b7b72b30949"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wb-03.txt",
+      "fnv64": "d0b5c8daf1f9b3af"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wb-04.txt",
+      "fnv64": "977fb5f57a80165b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wb-05.txt",
+      "fnv64": "d2c5d8ef416ac9cf"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wb-06.txt",
+      "fnv64": "32b95f1085be85c1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-rw-01.txt",
+      "fnv64": "fb7ca0e16a86a016"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-rw-02.txt",
+      "fnv64": "d0ab459e9bb55575"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-rw-03.txt",
+      "fnv64": "8b1ae58c65bb5c88"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-rw-04.txt",
+      "fnv64": "424ac665c75493fa"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wbg-01.txt",
+      "fnv64": "f394021f1b7a3e10"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wbg-02.txt",
+      "fnv64": "c8b5a857e322d3e0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wbg-03.txt",
+      "fnv64": "6a1ae6a9dd14d4d1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-wbg-04.txt",
+      "fnv64": "9e96a3e0443a5ab7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-rgw-01.txt",
+      "fnv64": "3ebd1af70913e974"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-rgw-02.txt",
+      "fnv64": "e36e7ff44e27b558"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-angels-rgw-03.txt",
+      "fnv64": "92cc39fa751b2ee3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-01.txt",
+      "fnv64": "852f6cd54d20274b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-02.txt",
+      "fnv64": "0af66801259b0626"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-03.txt",
+      "fnv64": "a1fe964566320f53"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-04.txt",
+      "fnv64": "6f24819eca569dc9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-05.txt",
+      "fnv64": "805f019b85df9f57"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-06.txt",
+      "fnv64": "8eb54ac36128563f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-07.txt",
+      "fnv64": "681037c78945e155"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-08.txt",
+      "fnv64": "bf9c53b7b96b45b8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-09.txt",
+      "fnv64": "66dfb6418cdebd13"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wu-10.txt",
+      "fnv64": "e222cec608a5c929"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-01.txt",
+      "fnv64": "a64c41d253d9638c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-02.txt",
+      "fnv64": "a2bcc3fd06a4a2e9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-03.txt",
+      "fnv64": "f6ef40448dd53543"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-04.txt",
+      "fnv64": "0ab8159ef7f8dbd2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-05.txt",
+      "fnv64": "532ae1ca1b567951"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-06.txt",
+      "fnv64": "a53129067f3969c6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-07.txt",
+      "fnv64": "d638ccc526c29598"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-08.txt",
+      "fnv64": "da1c2d85745d3334"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-09.txt",
+      "fnv64": "9e8146febf1c1ba8"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ub-10.txt",
+      "fnv64": "6ec1651875431263"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wub-01.txt",
+      "fnv64": "c856b7753ee0d5e6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wub-02.txt",
+      "fnv64": "24ec0f07b324dc07"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wub-03.txt",
+      "fnv64": "23e4b14db43edcab"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wub-04.txt",
+      "fnv64": "f4b9b8dadff8bb0d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wub-05.txt",
+      "fnv64": "04136a56b437750b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wub-06.txt",
+      "fnv64": "f6a3e09bf3b8acfc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wub-07.txt",
+      "fnv64": "81083ce4b539c63a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wub-08.txt",
+      "fnv64": "6b6c4654664c1b31"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-urw-01.txt",
+      "fnv64": "d2b615301ae15c94"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-urw-02.txt",
+      "fnv64": "315b185ebb85f9b9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-urw-03.txt",
+      "fnv64": "746089c907393998"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-urw-04.txt",
+      "fnv64": "8e4d2d68842a7b8f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-urw-05.txt",
+      "fnv64": "345de1b5e9f54f52"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-urw-06.txt",
+      "fnv64": "31ae805b2389a4eb"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-urw-07.txt",
+      "fnv64": "6577301bc666e418"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-urw-08.txt",
+      "fnv64": "dff947e0e498e7a0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ubr-01.txt",
+      "fnv64": "973f8ecdec8da410"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ubr-02.txt",
+      "fnv64": "3062d5047a4b44e1"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ubr-03.txt",
+      "fnv64": "a3658c08da8736e9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ubr-04.txt",
+      "fnv64": "0883e7fb01bb0122"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ubr-05.txt",
+      "fnv64": "6bc1317a89d4b0e2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ubr-06.txt",
+      "fnv64": "8ce25df2b1a24220"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ubr-07.txt",
+      "fnv64": "0492061ab62d6940"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-bgu-01.txt",
+      "fnv64": "ea274a027a97b17d"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-bgu-02.txt",
+      "fnv64": "efa61075d5c32546"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-bgu-03.txt",
+      "fnv64": "57f4c800fd76d6dc"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-bgu-04.txt",
+      "fnv64": "3954a2afda78d291"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-bgu-05.txt",
+      "fnv64": "74f63a120a1ff67c"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-bgu-06.txt",
+      "fnv64": "55b93c7b7f070350"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-gwu-01.txt",
+      "fnv64": "2228752ea155c4e2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-gwu-02.txt",
+      "fnv64": "9f4180eef8917cca"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-gwu-03.txt",
+      "fnv64": "70d0b9b14b61703f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-gwu-04.txt",
+      "fnv64": "2321009205de365b"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-gwu-05.txt",
+      "fnv64": "6ef1f03f338015b4"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wb-01.txt",
+      "fnv64": "3d77a2fece22d4e2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wb-02.txt",
+      "fnv64": "4d5434b4782254e3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-wb-03.txt",
+      "fnv64": "6e0b59d0b315fdd6"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ur-01.txt",
+      "fnv64": "923dc6e655dc9906"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ur-02.txt",
+      "fnv64": "e9adc089aacf4b28"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-control-ur-03.txt",
+      "fnv64": "8b1639cda49ce9dd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-wu-01.txt",
+      "fnv64": "c92df500081cc140"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-ub-02.txt",
+      "fnv64": "45405ab761bfa2f0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-br-03.txt",
+      "fnv64": "cf049a8fc2ec81b5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-rg-04.txt",
+      "fnv64": "901153f10c41c61e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-gw-05.txt",
+      "fnv64": "a4e07011160a5c3a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-wb-06.txt",
+      "fnv64": "e82ce4bd76b081dd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-ur-07.txt",
+      "fnv64": "fcb35de8c7dcb2c0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-bg-08.txt",
+      "fnv64": "0a40a774b0266c00"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-rw-09.txt",
+      "fnv64": "52b951300933861e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-gu-10.txt",
+      "fnv64": "122cb11f8c808157"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-wub-11.txt",
+      "fnv64": "2b02661604145395"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-ubr-12.txt",
+      "fnv64": "7f60949e02ecf7a5"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-brg-13.txt",
+      "fnv64": "6bcf76c9e16a0f7e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-rgw-14.txt",
+      "fnv64": "0f5302be8fef3821"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-gwu-15.txt",
+      "fnv64": "b71f4b7ce2bee316"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-wbg-16.txt",
+      "fnv64": "c3c46286e7ba10e7"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-urw-17.txt",
+      "fnv64": "7eb027c5fd202e2e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-bgu-18.txt",
+      "fnv64": "680086061bf227e0"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-rwb-19.txt",
+      "fnv64": "763b11d0548a34b9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-brawl-bm-gur-20.txt",
+      "fnv64": "cee75489abe78827"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-wu-01.txt",
+      "fnv64": "1bf85b471e080233"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-ub-02.txt",
+      "fnv64": "c186dcbb36e96f21"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-br-03.txt",
+      "fnv64": "a05fca30faf10a7e"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-rg-04.txt",
+      "fnv64": "14e16b21a7d86575"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-gw-05.txt",
+      "fnv64": "ce9135962e0b445a"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-wb-06.txt",
+      "fnv64": "f5a51b2ed95e3d29"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-ur-07.txt",
+      "fnv64": "0d99c9685e9de907"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-bg-08.txt",
+      "fnv64": "eacdbe2130129381"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-rw-09.txt",
+      "fnv64": "ffcab74542bc5a17"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-gu-10.txt",
+      "fnv64": "b9fa3361a31f1052"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-wub-11.txt",
+      "fnv64": "28dd2c34d94d1660"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-ubr-12.txt",
+      "fnv64": "b719c24599734894"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-brg-13.txt",
+      "fnv64": "56658c89086212dd"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-rgw-14.txt",
+      "fnv64": "1572e483d49e4678"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-gwu-15.txt",
+      "fnv64": "aac9e0d6aecb37c2"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-wbg-16.txt",
+      "fnv64": "6d0894bbad8b84f9"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-urw-17.txt",
+      "fnv64": "f49e0ed3c9723d76"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-bgu-18.txt",
+      "fnv64": "bf410b855e9a9a3f"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-rwb-19.txt",
+      "fnv64": "9921c34a8da38ad3"
+    },
+    {
+      "file": "Mage.Server/career-src/train-1200/p8-lim-ramp-gur-20.txt",
+      "fnv64": "8168c3a17a5b86ed"
+    }
+  ],
+  "mulligans": true
+}

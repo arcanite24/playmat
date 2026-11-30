@@ -1,0 +1,23 @@
+# name: Train1200 guild-wu-gowide-07
+# archetype: gowide
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arni, Humble Scribe
+3 Curiosity Crafter
+4 Desculpting Blast
+4 Duelist of Deep Faith
+2 Ephara, God of the Polis
+4 Gremlin Tamer
+2 Hanweir Militia Captain
+2 Jem Lightfoote, Sky Explorer
+1 Law-Rune Enforcer
+3 Merfolk Trickster
+2 Mortarpod
+4 Shattered Acolyte
+4 Spontaneous Flight
+1 Teferi, Hero of Dominaria
+4 Adarkar Wastes
+2 Fortified Beachhead
+4 Glacial Fortress
+6 Island
+6 Plains

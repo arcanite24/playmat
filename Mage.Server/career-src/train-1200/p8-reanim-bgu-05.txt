@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-bgu-05
+# archetype: reanimator
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Back on Track
+1 Barricade Breaker
+3 Conjurer's Closet
+1 Deadly Cover-Up
+3 Defossilize
+2 Does Machines
+2 Don't Make a Sound
+2 Enter the Enigma
+2 House Guildmage
+2 Nightdrinker Moroii
+2 Nylea's Disciple
+3 Pilfering Hawk
+2 Rewrite History
+4 Spectral Snatcher
+3 Topiary Panther
+4 Darkslick Shores
+4 Drowned Catacomb
+7 Forest
+2 Island
+2 Opulent Palace
+4 Sunken Hollow
+2 Swamp

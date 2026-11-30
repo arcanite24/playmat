@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-gwu-aggro-01
+# archetype: limited_aggro
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aegis Angel
+2 Aerial Volley
+1 Angelic Shield
+1 Aspect of Hydra
+1 Civil Servant
+1 Crystalline Sliver
+2 Cudgel Troll
+1 Dathon and Picard at El-Adrel
+2 Dynavolt Tower
+2 Emperor's Vanguard
+1 Fanatical Strength
+1 Gladewalker Ritualist
+2 Glorifier of Suffering
+2 Judge's Familiar
+1 Keruga, the Macrosage
+2 Lifecreed Duo
+1 Muse Seeker
+1 Narnam Renegade
+1 New Prahv Guildmage
+1 Noose Constrictor
+2 Private Eye
+1 Satyr Enchanter
+1 Sheer Drop
+2 Tarkir Duneshaper
+1 Tenth District Guard
+1 Trueheart Duelist
+1 Verdant Outrider
+2 You're Ambushed on the Road
+2 Canopy Vista
+3 Forest
+2 Grove of the Guardian
+6 Island
+2 Overgrown Farmland
+5 Plains
+2 Razorverge Thicket

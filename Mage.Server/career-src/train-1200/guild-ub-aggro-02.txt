@@ -1,0 +1,23 @@
+# name: Train1200 guild-ub-aggro-02
+# archetype: aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 A Good Day to Die
+3 Evangel of Synthesis
+3 Frost Augur
+2 Fungal Infection
+2 Grimdancer
+3 Hunted Bonebrute
+4 Knight of Malice
+2 Lead Pipe
+3 Out of the Way
+2 Satoru, the Infiltrator
+4 Scorpion Sentinel
+3 Soaring Thought-Thief
+3 Sorin the Mirthless
+2 Spawn of Mayhem
+2 Darkslick Shores
+4 Drowned Catacomb
+2 Island
+4 Murky Sewer
+9 Swamp

@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-rw-08
+# archetype: vehicles
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Astelli Reclaimer
+4 Blade of the Sixth Pride
+4 Honeymoon Hearse
+3 Honored Crop-Captain
+2 Hurloon Battle Hymn
+1 Koth, Fire of Resistance
+3 Lathnu Hellion
+2 Minecart Daredevil
+2 Pillar of Flame
+2 Resistance Skywarden
+1 Ribskiff
+4 Risona, Asari Commander
+3 Skyseer's Chariot
+4 Veteran Motorist
+4 Clifftop Retreat
+9 Mountain
+4 Plains
+4 Raucous Carnival
+2 Sacred Foundry

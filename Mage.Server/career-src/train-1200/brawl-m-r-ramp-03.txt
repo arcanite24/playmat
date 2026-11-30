@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-r-ramp-03
+# archetype: brawl_ramp
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Firebird
+1 Akoum Hellkite
+1 Akoum Stonewaker
+1 Ashen Monstrosity
+1 Balefire Dragon
+1 Belligerent Whiptail
+1 Burn, Burn, Tree and Fern
+1 Captain Michael Burnham
+1 Chained Brute
+1 Chaos Maw
+1 Energy Refractor
+1 Fable of the Mirror-Breaker
+1 Flick a Coin
+1 Gilded Ghoda
+1 Goldspan Dragon
+1 Immortal Phoenix
+1 Incendiary Sabotage
+1 Koth, the Geomancer
+1 Network Terminal
+1 Omni-Cheese Pizza
+1 Planetary Patrol
+1 Sabotender
+1 Sea Gate Colossus
+1 Season of the Bold
+1 Skyclave Geopede
+1 Smashing Success
+1 Spikefield Hazard
+1 Sticky Fingers
+1 Summon: G.F. Ifrit
+1 Territorial Bruntar
+1 Terror of Mount Velus
+1 Tunneling Geopede
+1 Unsparing Boltcaster
+1 Valakut Predator
+1 Vance's Blasting Cannons
+24 Mountain
+1 Terramorphic Expanse

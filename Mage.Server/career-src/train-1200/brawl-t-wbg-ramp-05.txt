@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-wbg-ramp-05
+# archetype: brawl_ramp
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abzan Banner
+1 Abzan Devotee
+1 Airbender's Reversal
+1 Amanda Grayson, Logic's Link
+1 Appetite for the Unnatural
+1 Architect of the Untamed
+1 Basilica Shepherd
+1 Black Market Connections
+1 Cloak and Dagger, Entwined
+1 Commander Greven il-Vec
+1 Culling the Weak
+1 Dawnhart Rejuvenator
+1 Dire Fleet Hoarder
+1 Finale of Eternity
+1 Great Divide Guide
+1 Heritage Druid
+1 Immortal Servitude
+1 Inspiring Bard
+1 Invoke Despair
+1 Ironscale Hydra
+1 Joraga Auxiliary
+1 Korozda Gorgon
+1 Llanowar Visionary
+1 Malakir Soothsayer
+1 Mothrider Patrol
+1 Ojer Kaslem, Deepest Growth
+1 Oran-Rief Hydra
+1 Prying Blade
+1 Slitherhead
+1 Taborax, Hope's Demise
+1 Thalia and The Gitrog Monster
+1 Topiary Panther
+1 Vorstclaw
+1 Woodland Bellower
+1 Wrenn and Realmbreaker
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+1 Festering Gulch
+4 Forest
+1 Formidable Commons
+1 Hissing Quagmire
+1 Llanowar Wastes
+1 Mirkwood
+1 Overgrown Tomb
+5 Plains
+1 Sandsteppe Citadel
+1 Strangled Cemetery
+2 Swamp
+1 Unexplored Territory
+1 Witherbloom Campus
+1 Woodland Cemetery

@@ -1,0 +1,40 @@
+# name: Train1200 brawl-m-w-mid-02
+# archetype: brawl_mid
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ardenvale Tactician
+1 Barricade Breaker
+1 Benalish Faithbonder
+1 Brimaz, King of Oreskos
+1 Captain America, Super-Soldier
+1 Caregiver
+1 Cathodion
+1 Convalescent Care
+1 Daydream
+1 Depopulate
+1 Devilthorn Fox
+1 Dovin's Automaton
+1 Elite Spellbinder
+1 Enduring Innocence
+1 Faith Unbroken
+1 Food Coma
+1 Glorifier of Dusk
+1 Guardian of Pilgrims
+1 Hinterland Sanctifier
+1 Light the Way
+1 Loyal Warhound
+1 Ojutai Exemplars
+1 Oltec Cloud Guard
+1 Optimistic Scavenger
+1 Personify
+1 Rally the Monastery
+1 Reito Sentinel
+1 Reluctant Dounguard
+1 Resolute Watchdog
+1 Savior of the Small
+1 Soul of Theros
+1 Spiritcall Enthusiast
+1 Sunblade Samurai
+1 Syr Alin, the Lion's Claw
+1 Trained Arynx
+25 Plains

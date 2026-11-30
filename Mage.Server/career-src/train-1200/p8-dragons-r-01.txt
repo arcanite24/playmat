@@ -1,0 +1,20 @@
+# name: Train1200 p8-dragons-r-01
+# archetype: tribal_big (Dragon)
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archwing Dragon
+1 Chandra's Fury
+1 End the Festivities
+3 Gadrak, the Crown-Scourge
+3 Magmatic Hellkite
+2 Moonveil Regent
+1 Reckless Cohort
+2 Sarkhan's Whelp
+4 Scourge of Valkas
+3 Smaug the Magnificent
+3 Smoldering Egg
+3 Sparktongue Dragon
+1 Stormscale Scion
+3 Stormwing Dragon
+3 Technodrome
+25 Mountain

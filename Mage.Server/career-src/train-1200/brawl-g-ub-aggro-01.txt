@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-ub-aggro-01
+# archetype: brawl_aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Accursed Marauder
+1 Aerial Formation
+1 Angrath's Ambusher
+1 Aquamoeba
+1 Archpriest of Shadows
+1 Arrogant Vampire
+1 Blood Operative
+1 Blood-Chin Fanatic
+1 Co-Option Adjutant
+1 Coffin Purge
+1 Containment Construct
+1 Dark Confidant
+1 Dauthi Horror
+1 Death's Shadow
+1 Deliberate
+1 Dream Seizer
+1 Eldrazi Mimic
+1 Escaped Experiment
+1 Faerie Dreamthief
+1 Fathom Fleet Captain
+1 Forsaken Drifters
+1 Intimidation Campaign
+1 Kill-Zone Acrobat
+1 Liliana, the Last Hope
+1 Mine Worker
+1 Mistcaller
+1 Nightveil Predator
+1 Nimana Skitter-Sneak
+1 Obyra, Dreaming Duelist
+1 Plague Wight
+1 Roaming Throne
+1 Rona's Vortex
+1 Sepulcher Ghoul
+1 Tyrant's Scorn
+1 Venomous Hierophant
+1 Walking Corpse
+1 Darkslick Shores
+1 Dimir Guildgate
+1 Drowned Catacomb
+2 Island
+1 Murky Sewer
+1 Shipwreck Marsh
+1 Sinister Hideout
+1 Soured Springs
+1 Sunken Hollow
+13 Swamp
+1 Underground River

@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-bg-05
+# archetype: bigmana_ramp
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bankrupt in Blood
+4 Carnifex Demon
+1 Dragon's Prey
+1 Extinguish All Hope
+2 Golgari Cluestone
+4 Golgari Keyrune
+3 Grotesque Demise
+2 Gulping Scraptrap
+1 Lampad of Death's Vigil
+2 Paradise Druid
+3 Relentless Drednok
+3 Sifter of Skulls
+3 Stonefare Crocodile
+3 Yargle and Multani
+4 Bayou
+4 Deathcap Glade
+2 Forest
+14 Swamp
+2 Woodland Cemetery

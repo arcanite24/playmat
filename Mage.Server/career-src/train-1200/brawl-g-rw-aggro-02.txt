@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-rw-aggro-02
+# archetype: brawl_aggro
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abzan Battle Priest
+1 Aegis of the Gods
+1 Akki Coalflinger
+1 Anep, Vizier of Hazoret
+1 Boros Charm
+1 Careless Celebrant
+1 Chocobo Knights
+1 Cloudshift
+1 Crash Through
+1 Craterize
+1 Crowd of True Believers
+1 Cunning Coyote
+1 Deadeye Duelist
+1 Disposal Mummy
+1 Dragon Mage
+1 Genasi Enforcers
+1 Goblin War Buggy
+1 Greasewrench Goblin
+1 Gristle Glutton
+1 Highspire Mantis
+1 Joshua, Phoenix's Dominant
+1 Kirol, History Buff
+1 Kolaghan Stormsinger
+1 Minotaur Skullcleaver
+1 Paranoid Parish-Blade
+1 Price of Loyalty
+1 Savai Thundermane
+1 Silverflame Squire
+1 Spite of Mogis
+1 Steampath Charger
+1 Story Seeker
+1 Suq'Ata Lancer
+1 The Scarlet Witch
+1 Tweeze
+1 Underworld Rage-Hound
+1 Velomachus Lorehold
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Inspiring Vantage
+13 Mountain
+2 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

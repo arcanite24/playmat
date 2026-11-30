@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-bg-04
+# archetype: landfall
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aphetto Exterminator
+4 Azula Always Lies
+2 Deadbridge Shaman
+3 Gravebreaker Lamia
+4 Greedy Freebooter
+4 Knight of the Ebon Legion
+2 Leering Onlooker
+2 Mabel, Bitter Recluse
+2 Mana Geode
+1 Momentous Fall
+1 Rabid Attack
+2 Retreat to Hagra
+3 Skitterskin
+2 Stoic Grove-Guide
+1 Strangling Spores
+2 Forest
+4 Overgrown Tomb
+3 Riveteers Overlook
+4 Strangled Cemetery
+10 Swamp
+2 Woodland Cemetery

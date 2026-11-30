@@ -1,0 +1,24 @@
+# name: Train1200 tri-wub-midrange-07
+# archetype: midrange
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ashiok, Nightmare Muse
+4 Black Widow, Double Agent
+4 Data, Professor of Humanities
+2 Ecstatic Awakener
+3 Eternal Taskmaster
+2 Just the Wind
+4 Kaito, Bane of Nightmares
+1 Mardu Strike Leader
+4 Nezahal, Primal Tide
+3 Ravening Warg
+2 Roadside Blowout
+3 Sheoldred, the Apocalypse
+1 Vito, Fanatic of Aclazotz
+4 Darkslick Shores
+2 Island
+2 Murky Sewer
+4 Plains
+4 Shipwreck Marsh
+4 Sunken Hollow
+4 Swamp

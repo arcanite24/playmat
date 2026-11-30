@@ -1,0 +1,23 @@
+# name: Train1200 guild-rg-bigmana-17
+# archetype: bigmana
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 All-Fates Scroll
+3 Altanak, the Thrice-Called
+3 Arc Trail
+2 Barbed Sextant
+1 Crack Open
+3 Hugs, Grisly Guardian
+3 Hulk, Gamma Goliath
+2 Jiang Yanggu, Wildcrafter
+3 Muerra, Trash Tactician
+3 Ojer Axonil, Deepest Might
+1 Radiating Lightning
+4 Shang-Chi, Master of Kung Fu
+2 Vance's Blasting Cannons
+2 West Wind Avatar
+4 Cinder Glade
+2 Copperline Gorge
+10 Forest
+6 Mountain
+4 Stomping Ground

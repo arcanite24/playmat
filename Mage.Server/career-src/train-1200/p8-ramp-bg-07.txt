@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-bg-07
+# archetype: bigmana_ramp
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alley Strangler
+4 Charisma Bobblehead
+4 Consuming Ashes
+1 Drowsing Tyrannodon
+3 Feral Deathgorger
+1 Gruesome Fate
+3 Oroku Saki, Shredder Rising
+3 Raucous Audience
+2 Rootwise Survivor
+2 Rottenmouth Viper
+3 Skull Prophet
+2 Solve for Disappointment
+3 Soulstinger
+1 Thieves' Tools
+1 Verdurous Gearhulk
+3 Forest
+4 Formidable Commons
+2 Llanowar Wastes
+4 Overgrown Tomb
+13 Swamp

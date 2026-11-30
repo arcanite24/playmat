@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-wb-07
+# archetype: reanimator
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Audacious Infiltrator
+2 Bomat Bazaar Barge
+2 Builder's Talent
+4 Cast Down
+2 Cityscape Leveler
+2 Commander Greven il-Vec
+2 Corroding Dragonstorm
+2 Dark Matter Manipulator
+4 Goremand
+2 Season of the Burrow
+4 Soulcoil Viper
+4 The Restoration of Eiganjo
+2 Victor, Valgavoth's Seneschal
+1 Zoraline, Cosmos Caller
+4 Caves of Koilos
+2 Concealed Courtyard
+4 Great Arashin City
+2 Plains
+13 Swamp

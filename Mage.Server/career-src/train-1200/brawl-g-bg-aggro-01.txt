@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-bg-aggro-01
+# archetype: brawl_aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akawalli, the Seething Tower
+1 Ashcoat Bear
+1 Attended Socialite
+1 Bitterblade Warrior
+1 Bogwater Lumaret
+1 Bramblewood Paragon
+1 Charnel Troll
+1 Clash of the Eikons
+1 Cursed Wombat
+1 Dalek Squadron
+1 Gnoll Hunter
+1 Kami of Transience
+1 Kraul Whipcracker
+1 Kraven the Hunter
+1 Lead Pipe
+1 Leafcrown Dryad
+1 Magnigoth Sentry
+1 Masked Blackguard
+1 Mukotai Ambusher
+1 Nyxathid
+1 Oakheart Dryads
+1 Outmuscle
+1 Pale Rider of Trostad
+1 Rakshasa Deathdealer
+1 Rush of Vitality
+1 Shadow Rider
+1 Snare Thopter
+1 Sorin the Mirthless
+1 Specter of the Fens
+1 Spider Food
+1 Tainted Treats
+1 Thornhide Wolves
+1 Twinblade Assassins
+1 Void Attendant
+1 Vraska's Conquistador
+1 Zagoth Mamba
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+7 Forest
+1 Formidable Commons
+1 Llanowar Wastes
+1 Overgrown Tomb
+1 Restless Cottage
+1 Strangled Cemetery
+8 Swamp
+1 Woodland Cemetery

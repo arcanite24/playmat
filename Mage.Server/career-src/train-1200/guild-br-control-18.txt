@@ -1,0 +1,24 @@
+# name: Train1200 guild-br-control-18
+# archetype: control
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Artistic Process
+2 Ashling, Flame Dancer
+2 Burn Down the House
+3 Chandra, Heart of Fire
+3 Cling to Dust
+3 Dance with Devils
+2 Jaya, Venerated Firemage
+3 Molten Vortex
+2 Norin, Swift Survivalist
+3 Scavenger Regent
+1 Take Out the Trash
+1 Thunderhead Gunner
+3 Tome Blast
+4 Transcendent Archaic
+1 Weapons Manufacturing
+2 Dragonskull Summit
+14 Mountain
+4 Razortrap Gorge
+4 Sulfurous Springs
+2 Swamp

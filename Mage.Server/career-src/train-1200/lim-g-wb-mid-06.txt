@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-wb-mid-06
+# archetype: limited_mid
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aron, Benalia's Ruin
+1 Avacyn, Guardian Angel
+1 Avenger of the Fallen
+1 Chief of the Edge
+1 Chittering Skitterling
+1 Cruel Edict
+2 Desolation Angel
+1 Disfigure
+2 Dread Wanderer
+1 Dutiful Griffin
+1 Eaten Alive
+1 Ebondeath, Dracolich
+1 Fang, Fearless l'Cie
+1 Fell
+2 General Chang, Cold Warrior
+2 Gollum, Silent Slinker
+1 Jazal Goldmane
+2 Killian's Confidence
+2 Rhys, the Evermore
+1 Rufus Shinra
+2 Shoot the Sheriff
+1 Shroudstomper
+2 Swiftwing Assailant
+1 Syndicate Guildmage
+1 Twilight Panther
+2 Watcher of the Wayside
+1 Wild Pack Squad
+2 Concealed Courtyard
+2 Meticulous Commons
+1 Neglected Manor
+8 Plains
+10 Swamp

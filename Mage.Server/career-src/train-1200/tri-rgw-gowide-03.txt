@@ -1,0 +1,28 @@
+# name: Train1200 tri-rgw-gowide-03
+# archetype: gowide
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Artillerize
+2 Audacious Infiltrator
+2 Baylen, the Haymaker
+3 Compleat Devotion
+2 Conclave Guildmage
+3 Ferocious Tigorilla
+2 Hopeful Initiate
+2 Intrepid Adversary
+2 Kraven's Cats
+1 Mammoth Growth
+1 Mouser Foundry
+4 Nervous Gardener
+2 Raptor Companion
+2 Stensia Uprising
+2 Vitu-Ghazi Guildmage
+1 Voja, Jaws of the Conclave
+4 Yenna, Redtooth Regent
+4 Brushland
+2 Canopy Vista
+4 Etched Cornfield
+2 Forest
+5 Mountain
+4 Overgrown Farmland
+1 Plains

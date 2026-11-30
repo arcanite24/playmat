@@ -127,8 +127,10 @@ pub struct Config {
     pub threat_w: u32,
     /// Progressive determinization schedule across sequential halving rounds (half worlds in early rounds, full worlds in final half)
     pub prog_worlds: bool,
-    /// Per-action neural Q initialization (`TxV2` `act_q`) blended 50/50 with node FPU on unvisited children
+    /// Per-action neural Q initialization (`TxV2` `act_q`) centered zero-mean advantage added to node FPU on unvisited children
     pub act_q_fpu: bool,
+    /// Sharpness-guided dynamic iteration budgeting across trivial vs tactical/stack/combat decisions
+    pub dyn_iters: bool,
 }
 
 impl Default for Config {
@@ -189,6 +191,7 @@ impl Default for Config {
             threat_w: 0,
             prog_worlds: false,
             act_q_fpu: false,
+            dyn_iters: false,
         }
     }
 }
@@ -674,8 +677,9 @@ pub fn candidates(game: &Game, seat: Seat, q: &Query, quick: &Answer, width: usi
     match q {
         Query::Priority { playable } => {
             add(Answer::Bool(false));
-            // one card of each name (two copies in hand are the same choice)
-            let mut seen: Vec<(&str, Zone)> = Vec::new();
+            // Deduplicate identical clean cards in hand/graveyard/exile and clean identical permanents (e.g. Treasures)
+            let mut seen_off: Vec<(&str, Zone)> = Vec::new();
+            let mut seen_perm: Vec<(&str, Seat, bool, bool, bool, bool, u8)> = Vec::new();
             for id in playable {
                 let o = game.obj(*id);
                 if o.controller != seat && o.owner != seat {
@@ -685,11 +689,39 @@ pub fn candidates(game: &Game, seat: Seat, q: &Query, quick: &Answer, width: usi
                 if o.zone == Zone::Battlefield && o.def.abilities.iter().all(|a| a.mana().is_some()) {
                     continue;
                 }
-                let key = (o.name(), o.zone);
-                if o.zone == Zone::Hand && seen.contains(&key) {
-                    continue;
+                if o.zone == Zone::Battlefield {
+                    let clean_perm = o.counters.is_empty()
+                        && o.damage == 0
+                        && o.attached_to.is_none()
+                        && !game.battlefield.iter().any(|x| game.attached(*x) == Some(*id))
+                        && !game.boosts.iter().any(|b| b.target == *id && b.zcc == o.zcc);
+                    if clean_perm {
+                        let pkey = (
+                            o.name(),
+                            o.controller,
+                            o.tapped,
+                            o.sick && game.has_type(*id, playmat_engine::card::CardType::Creature),
+                            o.attacking.is_some(),
+                            !o.blocking.is_empty(),
+                            o.loyalty_used,
+                        );
+                        if seen_perm.contains(&pkey) {
+                            continue;
+                        }
+                        seen_perm.push(pkey);
+                    }
+                } else if matches!(o.zone, Zone::Hand | Zone::Graveyard | Zone::Exile)
+                    && o.counters.is_empty()
+                    && !o.on_adventure
+                    && !o.play_free
+                    && o.play_cost.is_none()
+                {
+                    let key = (o.name(), o.zone);
+                    if seen_off.contains(&key) {
+                        continue;
+                    }
+                    seen_off.push(key);
                 }
-                seen.push(key);
                 add(Answer::Obj(*id));
             }
         }
@@ -761,16 +793,33 @@ pub fn candidates(game: &Game, seat: Seat, q: &Query, quick: &Answer, width: usi
                 }
             }
         }
-        Query::YesNo { message }
-            if !message.contains("mana pool") && !crate::policy::declines_in_game(game, seat, message) =>
-        {
-            add(Answer::Bool(true));
-            add(Answer::Bool(false));
+        Query::YesNo { message } if !message.contains("mana pool") && !crate::policy::declines(message) => {
+            let (tl, fl) = crate::policy::yes_no_lethal_sides(game, seat, message);
+            if !tl || fl {
+                add(Answer::Bool(true));
+            }
+            if !fl || tl {
+                add(Answer::Bool(false));
+            }
         }
         Query::Amount { min, max } => {
-            let top = (*max).min(*min + 8);
-            for x in *min..=top {
-                add(Answer::Int(x));
+            let eff_max = if *max > *min + 64 {
+                (*min + crate::policy::max_x_amount(game, seat).max(0) + 1).min(*max)
+            } else {
+                *max
+            };
+            if eff_max >= *min {
+                let span = (eff_max - *min) as usize;
+                if span >= width.max(2) {
+                    for x in (*min..=eff_max).rev().take(width.max(2) - 1) {
+                        add(Answer::Int(x));
+                    }
+                    add(Answer::Int(*min));
+                } else {
+                    for x in (*min..=eff_max).rev() {
+                        add(Answer::Int(x));
+                    }
+                }
             }
         }
         _ => {}

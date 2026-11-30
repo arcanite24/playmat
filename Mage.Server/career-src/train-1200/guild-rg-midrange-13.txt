@@ -1,0 +1,21 @@
+# name: Train1200 guild-rg-midrange-13
+# archetype: midrange
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Dawntreader Elk
+3 Emeritus of Abundance
+4 Gangly Stompling
+1 Goblin Bombardment
+4 Heartfire
+3 Hexhaven Invigorator
+2 Hidden Herbalists
+2 Pestbrood Sloth
+3 Pillar of Flame
+4 Shake the Foundations
+4 Titan of Industry
+2 Traveling Botanist
+4 Bleeding Woods
+2 Copperline Gorge
+12 Forest
+2 Mountain
+4 Rootbound Crag

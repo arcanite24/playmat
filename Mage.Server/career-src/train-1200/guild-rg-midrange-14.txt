@@ -1,0 +1,23 @@
+# name: Train1200 guild-rg-midrange-14
+# archetype: midrange
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Cleansing Wildfire
+3 Disciple of the Old Ways
+1 End the Festivities
+2 Eumidian Terrabotanist
+2 Farideh's Fireball
+2 Fire Prophecy
+2 Flame Lash
+4 Klothys, God of Destiny
+3 Living Twister
+3 Migloz, Maze Crusher
+3 Punish the Enemy
+4 Rhino, Barreling Brute
+3 Servant of the Conduit
+2 Tovolar, Dire Overlord
+4 Copperline Gorge
+5 Forest
+9 Mountain
+2 Rockfall Vale
+4 Stomping Ground

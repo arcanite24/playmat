@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-ur-mid-05
+# archetype: brawl_mid
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Archive Arbiter
+1 Birgi, God of Storytelling
+1 Blindblast
+1 Brackwater Elemental
+1 Cache Raiders
+1 Cancel
+1 Cleric of Chill Depths
+1 Crystalline Nautilus
+1 Cunning Strike
+1 Defense Force Aggressor
+1 Desolation of Smaug
+1 Eyes of Gitaxias
+1 Fateful End
+1 Ferocious Tigorilla
+1 Goblin Glasswright
+1 Howlsquad Heavy
+1 Item Shopkeep
+1 Khenra Spellspear
+1 Lamplight Phoenix
+1 Marauding Raptor
+1 Minotaur Sureshot
+1 Mischievous Chimera
+1 Mongoose Lizard
+1 Ogre Errant
+1 Prismari Pledgemage
+1 Puncturing Blow
+1 Raphael, Ninja Destroyer
+1 Repulsor Blast
+1 Stegron the Dinosaur Man
+1 Storyteller Pixie
+1 Stromkirk Noble
+1 Thirst for Identity
+1 Tiger-Tribe Hunter
+1 Whirler Virtuoso
+1 Wrap in Flames
+1 Baron, Airship Kingdom
+2 Island
+14 Mountain
+1 Peculiar Lighthouse
+1 Shivan Reef
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sulfur Falls
+1 TCRI Building
+1 Temple of Epiphany
+1 Wandering Fumarole

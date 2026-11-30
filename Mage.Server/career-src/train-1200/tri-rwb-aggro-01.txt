@@ -1,0 +1,27 @@
+# name: Train1200 tri-rwb-aggro-01
+# archetype: aggro
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Armored Warhorse
+2 Charforger
+2 Defiling Tears
+1 Electrickery
+3 Garland, Knight of Cornelia
+4 Graf Reaver
+2 Grim Repriser
+1 Heightened Reflexes
+4 Invasive Maneuvers
+3 Kaalia, Zenith Seeker
+4 Mardu Charm
+2 Mardu Devotee
+2 Neriv, Heart of the Storm
+1 Plasma Bolt
+2 Red Herring
+2 Volatile Wanderglyph
+2 Inspiring Vantage
+2 Mountain
+4 Plains
+4 Razortrap Gorge
+4 Savai Triome
+4 Sulfurous Springs
+1 Swamp

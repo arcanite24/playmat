@@ -1,0 +1,27 @@
+# name: Train1200 p8-angels-wbg-04
+# archetype: tribal_big (Angel)
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Austere Command
+4 Bloodbond Vampire
+3 Deathpact Angel
+4 Enduring Tenacity
+4 Grisly Sigil
+1 Killian, Ink Duelist
+2 Kogla, the Titan Ape
+2 Leech Fanatic
+3 Merciless Enforcers
+2 Militia Bugler
+2 Stinging Cave Crawler
+2 Storrev, Devkarin Lich
+2 Sunblade Angel
+1 Syr Vondam, the Lucent
+1 Tangled Florahedron
+1 Warlock Class
+4 Concealed Courtyard
+2 Forest
+4 Formidable Commons
+2 Llanowar Wastes
+2 Plains
+4 Strangled Cemetery
+7 Swamp

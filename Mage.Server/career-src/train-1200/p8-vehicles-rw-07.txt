@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-rw-07
+# archetype: vehicles
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aethergeode Miner
+2 Anti-Venom, Horrifying Healer
+3 Armory Paladin
+3 Atarka Efreet
+1 Chain Lightning
+1 Commander William Riker
+3 Cultivator's Caravan
+3 Encumbered Reejerey
+4 Flywheel Racer
+3 Monica Rambeau
+3 Seedglaive Mentor
+2 Spirit of the Labyrinth
+2 Trained Arynx
+2 Victory's Herald
+2 Dalkovan Encampment
+2 Mountain
+12 Plains
+4 Sacred Foundry
+4 Sunbaked Canyon

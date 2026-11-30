@@ -1,0 +1,28 @@
+# name: Train1200 p8-reanim-wbg-01
+# archetype: reanimator
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Abhorrent Overlord
+3 Ajani, Adversary of Tyrants
+2 Altanak, the Thrice-Called
+2 Citadel Castellan
+1 Crawling Infestation
+2 Fear of Surveillance
+2 Gargos, Vicious Watcher
+2 Grapple with the Past
+1 Immortal Servitude
+3 Invasion of Tolvada
+3 Orzhov Charm
+1 Primary Research
+2 Say Its Name
+3 Silverquill Command
+1 Timely Hordemate
+2 Yathan Roadwatcher
+1 Zephyr Boots
+4 Brushland
+2 Forest
+4 Horizon Canopy
+2 Plains
+4 Sandsteppe Citadel
+7 Swamp
+2 Vigorbloom Annex

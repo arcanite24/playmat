@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-bg-ctrl-07
+# archetype: brawl_ctrl
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Altanak, the Thrice-Called
+1 Apes of Rath
+1 Ascendant Packleader
+1 Become the Avalanche
+1 Bushy Bodyguard
+1 Catacomb Sifter
+1 Chorus of Might
+1 Compost
+1 Cruel Edict
+1 Cruel Truths
+1 Decimator Beetle
+1 Drag to the Underworld
+1 Edgar, Moonlit Sovereign
+1 Garruk's Warsteed
+1 Grunn, the Lonely King
+1 Key to the City
+1 King Macar, the Gold-Cursed
+1 Lord Dregg, Insect Invader
+1 Malevolent Chandelier
+1 Millennium Falcon
+1 Murderous Compulsion
+1 Pointed Discussion
+1 Prey Upon
+1 Prowling Serpopard
+1 Ramunap Excavator
+1 Requiting Hex
+1 Sela, Tal Shiar Paradox
+1 Slimefoot, the Stowaway
+1 Supply Drop
+1 Syr Faren, the Hengehammer
+1 Test of Loyalty
+1 Titania's Command
+1 Torgal, A Fine Hound
+1 Troll Negotiations
+1 Yawgmoth's Vile Offering
+1 Bayou
+1 Blooming Marsh
+1 Darkmoss Bridge
+1 Deathcap Glade
+14 Forest
+1 Formidable Commons
+1 Llanowar Wastes
+1 Overgrown Tomb
+1 Strangled Cemetery
+2 Swamp
+1 Woodland Cemetery

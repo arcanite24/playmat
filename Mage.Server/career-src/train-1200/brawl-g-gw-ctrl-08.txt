@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-gw-ctrl-08
+# archetype: brawl_ctrl
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aang, A Lot to Learn
+1 Armageddon
+1 Artisan's Sorrow
+1 Bequeathal
+1 Brainstone
+1 Centaur Healer
+1 Clear
+1 Cloudthresher
+1 Crash of Rhino Beetles
+1 Declaration in Stone
+1 Decommission
+1 Epic Fight
+1 Gaea's Blessing
+1 Green Dragon
+1 Hazoret's Monument
+1 Imposing Vantasaur
+1 Inspiring Roar
+1 Journey to Oblivion
+1 Lifecrafter's Bestiary
+1 Michelangelo, Mutant BFF
+1 Pledge of Unity
+1 Polukranos Reborn
+1 Potion of Healing
+1 Prosperity Tycoon
+1 Samite Herbalist
+1 Sigarda, Font of Blessings
+1 Skyscythe Engulfer
+1 Slice in Twain
+1 Stoic Builder
+1 Stonewise Fortifier
+1 Studious First-Year
+1 The Mightstone and Weakstone
+1 Unswerving Sloth
+1 Ursine Champion
+1 White Dragon
+1 Brushland
+1 Canopy Vista
+1 Etched Cornfield
+11 Forest
+1 Grove of the Guardian
+1 Horizon Canopy
+1 Overgrown Farmland
+5 Plains
+1 Razorverge Thicket
+1 Sunpetal Grove
+1 Vigorbloom Annex

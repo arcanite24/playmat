@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-wu-mid-07
+# archetype: limited_mid
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abhorrent Oculus
+1 Academic Ascent
+1 Bane's Invoker
+1 Cloud Pirates
+1 Deanna Troi, Psychic Counsel
+1 Expedition Lookout
+2 Fear of Impostors
+2 Flight-Deck Coordinator
+1 Gallant Fowlknight
+1 Gisela, the Broken Blade
+1 Hologram Janeway
+2 Jace, Unraveler of Secrets
+1 Jace, the Perfected Mind
+1 Kinsbaile Aspirant
+2 Long-Bodied Grey Dog
+1 Pearl Lake Ancient
+1 Realm-Cloaked Giant
+2 Runed Servitor
+1 Skymark Roc
+2 Soul of Theros
+1 Sphinx Mindbreaker
+2 Sungrace Pegasus
+1 Swiftwing Assailant
+2 Take the Fall
+2 The Wanderer
+1 Triton Tactics
+1 Adarkar Wastes
+2 Cloudcrest Lake
+10 Island
+9 Plains
+2 Seachrome Coast

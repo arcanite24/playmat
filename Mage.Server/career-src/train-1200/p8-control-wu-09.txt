@@ -1,0 +1,22 @@
+# name: Train1200 p8-control-wu-09
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aether Spellbomb
+4 Clash of Wills
+2 Conclave Tribunal
+2 Eidolon of Obstruction
+4 Kree Commandos
+3 Lofty Denial
+3 Murk Strider
+3 Muse Drake
+4 Shatter the Sky
+3 Sky-Blessed Samurai
+2 Soul of New Phyrexia
+2 Stone by Sunlight
+1 Stratus Walk
+4 Adarkar Wastes
+2 Deserted Beach
+4 Fortified Beachhead
+4 Island
+11 Plains

@@ -1,0 +1,21 @@
+# name: Train1200 p8-ramp-b-01
+# archetype: bigmana_ramp
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alhammarret's Archive
+3 Arguel's Blood Fast
+3 Carnival of Souls
+3 Crossway Troublemakers
+2 Cryptolith Fragment
+2 Demonlord Belzenlok
+2 Lazotep Behemoth
+2 Oriq Loremage
+3 Phyrexian Debaser
+1 Reno and Rude
+1 Roxxon Brutes
+3 Shamble Back
+3 Snarling Gorehound
+1 Terminal Criticism
+2 Terror Ballista
+1 Withering Curse
+26 Swamp

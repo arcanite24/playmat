@@ -1,0 +1,22 @@
+# name: Train1200 guild-ub-midrange-14
+# archetype: midrange
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anticausal Vestige
+4 Ashiok, Nightmare Muse
+3 Baleful Ammit
+1 Bastion of Remembrance
+4 Expedition Lookout
+4 Grave Birthing
+1 Gutsplitter Gang
+2 Herald of Torment
+4 Lazav, Wearer of Faces
+2 Liliana's Reaver
+3 Lochmere Serpent
+3 Silumgar's Command
+4 Slitherwisp
+2 Drowned Catacomb
+2 Island
+4 Shipwreck Marsh
+4 Sunken Hollow
+12 Swamp

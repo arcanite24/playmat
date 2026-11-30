@@ -1,0 +1,25 @@
+# name: Train1200 tri-ubr-midrange-05
+# archetype: midrange
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Benthic Criminologists
+4 Bloodthirsty Aerialist
+2 Demon Wall
+3 Ember Hauler
+3 Experimental Confectioner
+3 Garna, Bloodfist of Keld
+3 Hypothesizzle
+4 Ill-Timed Explosion
+2 Nicol Bolas, the Ravager
+1 Olivia's Dragoon
+1 Pillar of Flame
+4 Ral Zarek
+2 Stalked Researcher
+2 Thor, God of Thunder
+4 Cinder Marsh
+4 Crosis's Catacombs
+3 Island
+5 Mountain
+4 Sulfurous Springs
+2 Swamp
+2 Xander's Lounge

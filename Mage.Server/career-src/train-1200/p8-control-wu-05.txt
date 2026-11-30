@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-wu-05
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Absolving Lammasu
+1 Absorb
+3 Aerial Caravan
+1 Curator's Ward
+1 Dematerialize
+2 Dispel
+4 Gallant Pie-Wielder
+2 Gideon's Battle Cry
+1 Military Intelligence
+2 Rakshasa's Disdain
+2 Sewer-veillance Cam
+2 Sinister Sabotage
+4 Siren's Ruse
+2 Supreme Verdict
+4 Take the Fall
+2 War Screecher
+4 Abandoned Campground
+4 Fortified Beachhead
+13 Island
+2 Plains
+2 Seachrome Coast

@@ -1,0 +1,27 @@
+# name: Train1200 tri-gwu-control-12
+# archetype: control
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Chain to Memory
+1 Dawnhart Wardens
+2 Deceive the Messenger
+3 Defabricate
+3 Depart the Realm
+1 Expel the Interlopers
+3 Huatli, Radiant Champion
+3 Nyxborn Colossus
+3 Protect the Negotiators
+2 Raff Capashen, Ship's Mage
+2 Sauroform Hybrid
+2 Slumbering Walker
+2 Sunbringer's Touch
+2 Teferi's Time Twist
+1 Temporal Machinations
+3 Wingblade Disciple
+4 Botanical Sanctum
+2 Forest
+2 Island
+2 Lakeside Shack
+7 Plains
+4 Transformative Commons
+4 Yavimaya Coast

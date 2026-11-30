@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-brg-03
+# archetype: bigmana_ramp
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archdemon of Unx
+3 Atarka, World Render
+2 Chomping Kavu
+1 Corpse Explosion
+1 Dauthi Marauder
+1 Defile
+4 Greenwood Sentinel
+2 Gruul Keyrune
+4 Ishkanah, Grafwidow
+3 Living Twister
+2 Ruthless Negotiation
+4 Spikefield Hazard
+2 Stromkirk Occultist
+2 The Bloodsky Massacre
+1 Tiger-Tribe Hunter
+4 Bleeding Woods
+4 Darigaaz's Caldera
+3 Forest
+7 Mountain
+2 Sulfurous Springs
+2 Swamp
+4 Ziatora's Proving Ground

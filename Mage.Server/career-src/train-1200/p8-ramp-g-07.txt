@@ -1,0 +1,21 @@
+# name: Train1200 p8-ramp-g-07
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bashful Beastie
+3 Benjamin Sisko, Besieged
+2 Blooming Stinger
+1 Claws of Wirewood
+3 Contested Game Ball
+2 Final Frontier
+2 Gnarlroot Pallbearer
+3 Jukai Preserver
+2 Naturalize
+2 Nissa, Voice of Zendikar
+2 Overgrown Battlement
+2 Prishe's Wanderings
+2 Prizefight
+3 Purple Worm
+1 Spinning Wheel
+2 World Shaper
+26 Forest

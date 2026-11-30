@@ -1,0 +1,24 @@
+# name: Train1200 p8-reanim-bg-07
+# archetype: reanimator
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Back for More
+2 Bomat Bazaar Barge
+2 Cauldron of Essence
+1 Collective Unconscious
+1 Crawling Infestation
+2 Doom Blade
+3 End-Raze Forerunners
+3 Gas Guzzler
+2 Gate Colossus
+2 Goldenhide Ox
+3 Liliana, the Last Hope
+4 Malevolent Rumble
+1 Ninja's Blades
+2 Shigeki, Jukai Visionary
+3 Soulcoil Viper
+4 Bayou
+9 Forest
+4 Llanowar Wastes
+2 Strangled Cemetery
+6 Swamp

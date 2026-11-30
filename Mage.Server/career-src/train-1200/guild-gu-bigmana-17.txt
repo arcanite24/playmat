@@ -1,0 +1,23 @@
+# name: Train1200 guild-gu-bigmana-17
+# archetype: bigmana
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Crack Open
+2 Frontier Siege
+2 Gaea's Courser
+4 Hiveheart Shaman
+2 Hornswoggle
+2 Kiora, the Crashing Wave
+3 Mossbeard Ancient
+3 Obyra's Attendants
+4 Overgrown Zealot
+3 Ranging Raptors
+2 Shapers of Nature
+2 Simic Locket
+3 Urn of Godfire
+1 Winged Portent
+4 Dreamroot Cascade
+14 Forest
+4 Hinterland Harbor
+2 Island
+2 Yavimaya Coast

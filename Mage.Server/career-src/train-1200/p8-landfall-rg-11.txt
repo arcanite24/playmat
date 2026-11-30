@@ -1,0 +1,23 @@
+# name: Train1200 p8-landfall-rg-11
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Akroan Sergeant
+3 Avenger of Zendikar
+2 Bandit's Haul
+3 Call the Mountain Chocobo
+2 Draconic Visitor
+1 Epiphany Storm
+4 Howlsquad Heavy
+2 Makindi Sliderunner
+4 Molten-Core Maestro
+3 Mouser Foundry
+4 Pompous Gadabout
+2 Release the Gremlins
+2 Torch Fiend
+4 Copperline Gorge
+2 Forest
+3 Hobbit Hole
+10 Mountain
+2 Rootbound Crag
+4 Stomping Ground

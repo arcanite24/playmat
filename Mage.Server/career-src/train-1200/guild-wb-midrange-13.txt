@@ -1,0 +1,23 @@
+# name: Train1200 guild-wb-midrange-13
+# archetype: midrange
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Alms Beast
+3 Bloodline Keeper
+1 Dark Matter Manipulator
+3 Erase
+3 Feast of Dreams
+2 First Order Dreadnought
+1 Gruesome Fate
+4 Invoke Despair
+2 Ketramose, the New Dawn
+4 Lupine Prototype
+2 Necropolis Regent
+4 Phyrexian Vindicator
+3 Stoneforge Acolyte
+1 Unfortunate Accident
+2 Concealed Courtyard
+4 Great Arashin City
+4 Meticulous Commons
+3 Plains
+11 Swamp

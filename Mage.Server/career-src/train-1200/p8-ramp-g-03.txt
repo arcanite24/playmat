@@ -1,0 +1,21 @@
+# name: Train1200 p8-ramp-g-03
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arbor Adherent
+4 Bristlebane Outrider
+1 Collective Unconscious
+2 Goobbue Gardener
+2 Ilysian Caryatid
+2 Instrument of the Bards
+2 Kazandu Stomper
+2 Llanowar Loamspeaker
+1 Orcrist, Goblin-cleaver
+2 Saber-Tooth Moose-Lion
+2 Setessan Champion
+4 Spider-Man, Brooklyn Visionary
+3 Springleaf Drum
+3 Unnatural Aggression
+2 Vigilant Baloth
+1 Vorinclex
+26 Forest

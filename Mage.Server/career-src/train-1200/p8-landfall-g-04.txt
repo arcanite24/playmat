@@ -1,0 +1,21 @@
+# name: Train1200 p8-landfall-g-04
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Attuned Hunter
+2 Case of the Locked Hothouse
+4 Composer of Spring
+4 Down in the Valley
+2 Earthbender Ascension
+4 Eusocial Engineering
+1 Explore
+2 Intrepid Stablemaster
+1 Nissa, Vital Force
+2 Prismatic Undercurrents
+3 Root Out
+2 Sidequest: Raise a Chocobo
+2 Unlucky Cabbage Merchant
+2 Vial of Dragonfire
+2 Way of the Paradox
+22 Forest
+3 Obscura Storefront

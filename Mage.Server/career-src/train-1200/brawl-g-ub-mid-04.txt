@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-ub-mid-04
+# archetype: brawl_mid
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agency Coroner
+1 Agents of HYDRA
+1 Alpharael, Dreaming Acolyte
+1 Carrion Wall
+1 Caustic Bronco
+1 Conduit of Ruin
+1 Dazzling Lights
+1 Dream Beavers
+1 Drownyard Amalgam
+1 Embrace Oblivion
+1 Enter the God-Eternals
+1 Fleshmad Steed
+1 Foul Play
+1 Homicide Investigator
+1 Horribly Awry
+1 Jadzi, Steward of Fate
+1 Merfolk Coralsmith
+1 Mind Drill Assailant
+1 Nightveil Specter
+1 Orazca Relic
+1 Picklock Prankster
+1 Reflective Golem
+1 Revenge of the Rats
+1 Ruthless Deathfang
+1 Scuttling Butler
+1 Sedgemoor Witch
+1 Siren Stormtamer
+1 Skullsnap Nuisance
+1 Sphinx of the Final Word
+1 Terminal Criticism
+1 Thassa, Deep-Dwelling
+1 Tribute to Urborg
+1 Tyrannical Pitlord
+1 Vengeful Rebel
+1 Wolfbat
+1 A.I.M. Labs
+1 Darkslick Shores
+1 Drowned Catacomb
+1 Fetid Pools
+5 Island
+1 Murky Sewer
+1 Shipwreck Marsh
+1 Sinister Hideout
+1 Sunken Hollow
+11 Swamp
+1 Underground River

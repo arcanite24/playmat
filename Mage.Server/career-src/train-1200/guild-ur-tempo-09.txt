@@ -1,0 +1,22 @@
+# name: Train1200 guild-ur-tempo-09
+# archetype: tempo
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Defiler of Instinct
+3 Elvenking's Harper
+2 Friendly Teddy
+3 Geistblast
+4 Izzet Charm
+2 Keep Safe
+4 Kitsa, Otterball Elite
+3 Prismari Charm
+3 Ral, Izzet Viceroy
+1 Saheeli, Filigree Master
+3 Sourbread Auntie
+3 Vibrant Outburst
+4 Village Messenger
+3 Island
+9 Mountain
+2 Shivan Reef
+4 Spirebluff Canal
+4 Sulfur Falls

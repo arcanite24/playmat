@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-wbg-mid-04
+# archetype: limited_mid
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agent of Acquisitions
+1 Ant-Man, Scott Lang
+2 Azula, On the Hunt
+1 Cavalier of Thorns
+1 Charge Through
+2 Charismatic Vanguard
+2 Chief Warg's Company
+2 Darwin, Adaptive Mutant
+2 Felothar, Dawn of the Abzan
+1 Gravebreaker Lamia
+1 Gutter Skulk
+1 Infestation Expert
+1 Lightfoot Rogue
+2 Long Goodbye
+1 Morkrut Necropod
+1 Mortify
+1 Murasa Rootgrazer
+1 Phyrexian Debaser
+2 Pride Sovereign
+1 Quarry Beetle
+1 Rapier Wit
+1 Ravening Warg
+2 Rebellious Strike
+1 Sigarda, Champion of Light
+1 Valentin, Dean of the Vein
+2 Vine Mare
+1 Vivisection Evangelist
+2 Blooming Marsh
+5 Forest
+2 Formidable Commons
+2 Overgrown Tomb
+9 Plains
+2 Swamp
+2 Woodland Cemetery

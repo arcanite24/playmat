@@ -1,0 +1,27 @@
+# name: Train1200 p8-vehicles-wbg-08
+# archetype: vehicles
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Assassinate
+3 Bessie, the Doctor's Roadster
+1 Boon Satyr
+4 Cathar's Companion
+3 Dawnhart Geist
+2 Elspeth's Nightmare
+1 Esika's Chariot
+2 Glowspore Shaman
+2 Heron-Blessed Geist
+4 Llanowar Greenwidow
+2 Prowling Caracal
+2 Spear of Heliod
+4 Sunlit Hoplite
+1 Trading Post
+3 Untethered Express
+2 Zoraline, Cosmos Caller
+4 Canopy Vista
+4 Etched Cornfield
+1 Forest
+2 Grove of the Guardian
+4 Plains
+4 Swamp
+4 Vigorbloom Annex

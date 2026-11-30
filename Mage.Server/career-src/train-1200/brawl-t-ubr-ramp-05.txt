@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-ubr-ramp-05
+# archetype: brawl_ramp
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akki Ember-Keeper
+1 Ares, God of War
+1 Barktooth Warbeard
+1 Battle Hymn
+1 Brazen Freebooter
+1 Captain Lannery Storm
+1 Charisma Bobblehead
+1 Cult Guildmage
+1 Decadent Dragon
+1 Dimir Locket
+1 Djinn of the Fountain
+1 Embermaw Hellion
+1 Grim Bounty
+1 Hoarding Ogre
+1 Inaction Injunction
+1 Kolaghan's Command
+1 Lochmere Serpent
+1 Oath of Chandra
+1 Purphoros, Bronze-Blooded
+1 Radiating Lightning
+1 Rile
+1 Rooting Moloch
+1 Smelt-Ward Ignus
+1 Sorceress's Schemes
+1 Sticky Fingers
+1 Subterranean Scout
+1 Summon: G.F. Ifrit
+1 The Misty Mountains Cold
+1 Thought-Stalker Warlock
+1 Tolarian Kraken
+1 Tunneling Geopede
+1 Two-Headed Hunter
+1 V'Ger, the Intruder
+1 Zell Dincht
+1 Zookeeper Mechan
+1 Badlands
+1 Blackcleave Cliffs
+1 Brokers Hideout
+1 Cinder Marsh
+1 Crosis's Catacombs
+1 Crumbling Necropolis
+1 Dragonskull Summit
+2 Island
+7 Mountain
+1 Razortrap Gorge
+1 Shivan Reef
+1 Smoldering Marsh
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Sulfurous Springs
+2 Swamp
+1 Xander's Lounge

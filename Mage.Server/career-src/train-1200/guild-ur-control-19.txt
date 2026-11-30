@@ -1,0 +1,24 @@
+# name: Train1200 guild-ur-control-19
+# archetype: control
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Brimstone Volley
+3 Chandra's Flame Wave
+2 Excavation Explosion
+3 Glacial Dragonhunt
+3 It'll Quench Ya!
+3 Izzet Charm
+2 Jaded Analyst
+3 Lightning Shrieker
+1 Omen of the Forge
+3 Ral, Izzet Viceroy
+1 Saheeli, Filigree Master
+2 Seismic Monstrosaur
+2 Stolen by the Fae
+3 Strife Scholar
+2 Superior Foes of Spider-Man
+4 Island
+11 Mountain
+4 Shivan Reef
+2 Spirebluff Canal
+4 Sulfur Falls

@@ -1,0 +1,40 @@
+# name: Train1200 lim-t-gur-mid-04
+# archetype: limited_mid
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anthousa, Setessan Hero
+1 Bag End Porter
+2 Brushstrider
+1 Crush
+1 Curse-Marred Demon
+1 Daybreak Ranger
+2 Disciple of the Old Ways
+1 Enthusiastic Study
+2 Falkenrath Reaver
+1 Feral Krushok
+2 Furyblade Vampire
+1 Joraga Visionary
+1 Leafkin Avenger
+1 Loporrit Scout
+1 Might of the Meek
+2 Migratory Greathorn
+1 Mutant Chain Reaction
+2 Nadir Kraken
+1 Najal, the Storm Runner
+1 Primordial Wurm
+1 Rimrock Knight
+2 Rubblebelt Runner
+1 Song of Creation
+1 Stress Dream
+1 Subcommander T'Pol
+1 Surrak Dragonclaw
+1 Teferi's Tutelage
+1 Wild Wanderer
+1 Winterflame
+2 Bleeding Woods
+5 Forest
+8 Island
+2 Karplusan Forest
+3 Mountain
+2 Rootbound Crag
+2 Stomping Ground

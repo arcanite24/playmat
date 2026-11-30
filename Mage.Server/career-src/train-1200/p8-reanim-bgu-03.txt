@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-bgu-03
+# archetype: reanimator
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acid Rain
+2 Awaken the Honored Dead
+3 Bilbo, Luckwearer
+2 Customs Depot
+2 Dirge Bat
+4 End-Raze Forerunners
+2 Gravewaker
+3 Ice Flan
+1 Lord of the Void
+3 Nyx Weaver
+4 Platypus-Bear
+4 Return Upon the Tide
+2 Teferi's Tutelage
+2 Yuriko, Hope from the Shadows
+4 Botanical Sanctum
+2 Deathcap Glade
+2 Forest
+4 Island
+4 Opulent Palace
+5 Swamp
+4 Zagoth Triome

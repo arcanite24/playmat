@@ -1,0 +1,23 @@
+# name: Train1200 mono-u-control-09
+# archetype: control
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Acid Rain
+1 Beluna's Gatekeeper
+4 Blink of an Eye
+1 Chilling Trap
+3 Concerted Defense
+1 Confusticate and Bebother
+2 Deny Entry
+2 Divide by Zero
+3 Geralf's Masterpiece
+2 Illvoi Galeblade
+3 Kasmina, Enigmatic Mentor
+1 Polymorphist's Jest
+2 Riptide Chimera
+1 Sire of Seven Deaths
+2 Startle
+1 The Theorist, Jace Beleren
+3 The Vision
+1 Whoosh!
+25 Island

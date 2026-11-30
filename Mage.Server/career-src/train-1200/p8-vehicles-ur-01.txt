@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-ur-01
+# archetype: vehicles
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Augur of Bolas
+3 Balduvian Barbarians
+1 Cut In
+2 Dragon Turtle
+4 Great Gilded Boat
+3 Malcolm, the Eyes
+2 Misty Knight, Hero for Hire
+1 Molten Vortex
+2 Oggyar Battle-Seer
+2 Onakke Ogre
+3 S.H.I.E.L.D. Flying Car
+1 Saheeli, Filigree Master
+4 Seeker of Insight
+4 Serum-Core Chimera
+2 Spireside Infiltrator
+8 Island
+6 Mountain
+4 Peculiar Lighthouse
+4 Spirebluff Canal
+2 Stormcarved Coast

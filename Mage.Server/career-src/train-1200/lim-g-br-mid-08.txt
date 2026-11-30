@@ -1,0 +1,40 @@
+# name: Train1200 lim-g-br-mid-08
+# archetype: limited_mid
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Charming Scoundrel
+1 Combat Celebrant
+1 Command the Storm
+1 Commander Greven il-Vec
+1 Crash
+1 Cynical Loner
+1 Despoiler of Souls
+1 Dynacharge
+2 Early Winter
+1 Endrider Catalyzer
+1 Gravestone Strider
+1 Kolaghan, the Storm's Fury
+1 Kuja, Genome Sorcerer
+1 Maelstrom Artisan
+1 Mayhem Devil
+1 Mindsparker
+1 Molten-Core Maestro
+1 Monstrous Rage
+1 Ogre Jailbreaker
+1 Purphoros, Bronze-Blooded
+1 Reckless Racer
+1 Sawblade Skinripper
+2 Shocker, Unshakable
+1 Skemfar Avenger
+2 Skitterskin
+1 Smitten Swordmaster
+1 Strangling Spores
+1 Valduk, Keeper of the Flame
+1 Venomized Cat
+2 Verix Bladewing
+1 Zoyowa Lava-Tongue
+2 Badlands
+1 Blackcleave Cliffs
+2 Dragonskull Summit
+12 Mountain
+7 Swamp

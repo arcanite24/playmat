@@ -1,0 +1,50 @@
+# name: Train1200 p8-brawl-bm-ub-02
+# archetype: brawl_bigmana
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alchemist's Apprentice
+1 Ancient Holocron
+1 Anowon, the Ruin Sage
+1 Barony Vampire
+1 Bone Miser
+1 Chakra Meditation
+1 Chasm Drake
+1 Clattering Augur
+1 Crumbling Colossus
+1 Daring Sleuth
+1 Deadly Dispute
+1 Delta Bloodflies
+1 Desert's Due
+1 Dire Mimic
+1 Faerie Formation
+1 Foul Renewal
+1 Gavony Unhallowed
+1 Heirloom Mirror
+1 Hoard Robber
+1 Kill-Zone Acrobat
+1 Kinzu of the Bleak Coven
+1 Laser Screwdriver
+1 Mechan Assembler
+1 Moseo, Vein's New Dean
+1 Oildeep Gearhulk
+1 Replication Specialist
+1 Rictus Robber
+1 Ritual of Soot
+1 Scholar of Stars
+1 Test of Loyalty
+1 The Scarab God
+1 Uchbenbak, the Great Mistake
+1 Visions of Villainy
+1 Windrider Patrol
+1 Creeping Tar Pit
+1 Drowned Catacomb
+1 Ice Tunnel
+3 Island
+1 Maestros Theater
+1 Murky Sewer
+1 Shipwreck Marsh
+1 Sunken Hollow
+13 Swamp
+1 Temple of Deceit
+1 Treno, Dark City
+1 Underground River

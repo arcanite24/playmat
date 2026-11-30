@@ -1,0 +1,23 @@
+# name: Train1200 tri-ubr-tempo-04
+# archetype: tempo
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Adroit Hateflayer
+4 Corpse Appraiser
+3 Cruelty of the Sith
+4 Cunning Strike
+2 Dimir Guildmage
+3 Five-Alarm Fire
+4 Forge Devil
+3 Galvanic Blast
+4 Hobgoblin, Mantled Marauder
+4 Spellgyre
+3 Stormfist Crusader
+2 Stymied Hopes
+4 Crosis's Catacombs
+2 Island
+3 Mountain
+4 Peculiar Lighthouse
+4 Spirebluff Canal
+2 Stormcarved Coast
+3 Swamp

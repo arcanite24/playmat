@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-wb-06
+# archetype: vehicles
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Black Widow, Double Agent
+2 Cryptcaller Chariot
+3 Daybreak Charger
+3 Flywheel Racer
+2 Greasefang, Okiba Boss
+3 Inspiring Cleric
+3 Intrepid Adversary
+3 Lagonna-Band Elder
+2 Pile On
+4 Proft, Sinister Mastermind
+2 Raiders' Karve
+1 Rakish Crew
+1 Repurposed Enforcer
+4 Sunset Saboteur
+1 The Master of Lake-town
+2 Concealed Courtyard
+4 Meticulous Commons
+6 Plains
+4 Shattered Sanctum
+7 Swamp

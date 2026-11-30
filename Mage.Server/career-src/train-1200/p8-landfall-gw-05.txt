@@ -1,0 +1,23 @@
+# name: Train1200 p8-landfall-gw-05
+# archetype: landfall
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Collision Course
+2 DOT-7 Repair Squad
+4 Elvish Reclaimer
+2 Final Frontier
+2 Knight of the White Orchid
+1 Not on My Watch
+4 Rabaroo Troop
+1 Rampaging Brontodon
+3 Sentinel Sliver
+4 Sigiled Sentinel
+4 Summon: Primal Garuda
+1 Thoughtweft Charge
+3 Triceraton Commander
+4 Canopy Vista
+2 Etched Cornfield
+2 Forest
+4 Grove of the Guardian
+10 Plains
+3 Warped Landscape

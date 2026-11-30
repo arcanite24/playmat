@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-ur-mid-06
+# archetype: limited_mid
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Baral and Kari Zev
+1 Belligerent Yearling
+1 Catalog
+1 Diversion Unit
+2 Fervent Strike
+1 Geistblast
+1 Hoarding Dragon
+1 Hydraulic Helper
+1 Ice Magic
+2 Illusory Angel
+2 Kuldotha Cackler
+1 Kurkesh, Onakke Ancient
+1 Light 'Em Up
+1 Maritime Guard
+1 Nephalia Seakite
+1 Ojer Axonil, Deepest Might
+1 Oracle of Dust
+1 Prismari Pledgemage
+1 Ral's Outburst
+1 Scalding Viper
+1 Smaug, the Great Calamity
+2 Snaremaster Sprite
+1 Sphinx of Clear Skies
+1 Spicy Oatmeal Pizza
+2 Stoic Sphinx
+2 Thassa, God of the Sea
+1 The Locust God
+1 Thunder Brute
+1 Vantress Gargoyle
+10 Island
+9 Mountain
+2 Peculiar Lighthouse
+1 Spirebluff Canal
+2 Sulfur Falls

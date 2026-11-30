@@ -1,0 +1,27 @@
+# name: Train1200 p8-dragons-rwb-03
+# archetype: tribal_big (Dragon)
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ashcoat of the Shadow Swarm
+2 Badgey, Malicious Glitch
+3 Cleric of Life's Bond
+1 Crackling Doom
+3 Draconic Visitor
+3 Dragon's Disciple
+2 Gravpack Monoist
+2 Mardu Devotee
+1 Path of Peril
+2 Scrollshift
+2 Sheer Drop
+3 Shivan Branch-Burner
+1 Ultimate Green Goblin
+3 Verix Bladewing
+2 Wanderer's Strike
+2 Wardscale Dragon
+4 Dedicated Commons
+3 Mountain
+3 Nomad Outpost
+3 Plains
+4 Savai Triome
+3 Sunbaked Canyon
+5 Swamp

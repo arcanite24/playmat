@@ -1,0 +1,19 @@
+# name: Train1200 p8-ramp-g-01
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Boulderbranch Golem
+3 Brightcap Badger
+4 Canopy Gorger
+4 Daily Bugle Newspaper
+1 Fade from History
+1 Fell the Pheasant
+2 Glorious Sunrise
+1 Goreclaw, Terror of Qal Sisma
+2 Honored Hydra
+2 Manaweft Sliver
+3 Plummet
+3 Sample Collector
+4 Vastwood Fortification
+2 Workshop Warchief
+26 Forest

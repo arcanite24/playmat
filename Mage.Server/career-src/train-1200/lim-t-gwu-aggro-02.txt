@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-gwu-aggro-02
+# archetype: limited_aggro
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Act of Heroism
+1 Adamant Will
+1 Aerie Bowmasters
+1 Barkhide Troll
+1 Biomechan Engineer
+1 Black Bolt, Inhuman King
+1 Choco, Seeker of Paradise
+1 Cylian Elf
+2 Disruptor Wanderglyph
+1 Dwarven Provisioner
+2 Edgewall Innkeeper
+1 Fortifying Draught
+1 Garrison Cat
+1 Genghis Frog
+2 Gnottvold Hermit
+2 Jennifer Walters
+2 Kellan's Lightblades
+2 Knight of New Benalia
+2 Lagonna-Band Elder
+1 Mortarpod
+2 Murk Strider
+1 Retributive Wand
+1 Rimekin Recluse
+1 Ruthless Predation
+2 Soul of the Harvest
+2 Spider-Woman, Stunning Savior
+1 Tocasia, Dig Site Mentor
+6 Forest
+2 Grove of the Guardian
+6 Island
+2 Overgrown Farmland
+3 Plains
+2 Razorverge Thicket
+2 Sunpetal Grove

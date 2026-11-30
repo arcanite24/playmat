@@ -1,0 +1,23 @@
+# name: Train1200 guild-br-bigmana-15
+# archetype: bigmana
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Barbed Sextant
+3 Blistering Barrier
+1 Burn Down the House
+4 Decadent Dragon
+2 Improvised Weaponry
+2 Jiang Yanggu, Alone
+4 Neheb, the Eternal
+3 Sarkhan, Fireblood
+1 Slash, Reptile Rampager
+2 Spikefield Hazard
+4 Stark Industries Executive
+2 Tyrannical Pitlord
+2 Ultimate Green Goblin
+3 Vance's Blasting Cannons
+2 Blackcleave Cliffs
+13 Mountain
+4 Razortrap Gorge
+4 Sulfurous Springs
+2 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 guild-rg-aggro-02
+# archetype: aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ash Zealot
+2 Ayula, Queen Among Bears
+1 Barrage of Expendables
+3 Beastbond Outcaster
+2 Blistering Firecat
+2 Crossroads Consecrator
+3 Defense Force Aggressor
+3 Gold Rush
+3 Horned Stoneseeker
+2 Living Twister
+3 Magma Jet
+2 Plasma Bolt
+4 Venerated Rotpriest
+3 Wildborn Preserver
+4 Wizard's Lightning
+2 Copperline Gorge
+2 Forest
+4 Karplusan Forest
+9 Mountain
+4 Rockfall Vale

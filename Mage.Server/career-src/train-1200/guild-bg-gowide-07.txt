@@ -1,0 +1,25 @@
+# name: Train1200 guild-bg-gowide-07
+# archetype: gowide
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agonizing Syphon
+2 Caldaia Guardian
+2 Compelled Duel
+3 Discordant Piper
+4 Duskwatch Recruiter
+1 Garruk, Veiled Butcher
+3 Gifted Aetherborn
+2 Intrepid Trufflesnout
+3 Nasty Little Rabbit
+2 Nylea, Keen-Eyed
+4 Professor Dellian Fel
+3 Swarmborn Giant
+2 Tough Cookie
+2 Trystan, Callous Cultivator
+1 Unburied Earthcarver
+2 Vines of the Recluse
+4 Bayou
+9 Forest
+2 Formidable Commons
+4 Strangled Cemetery
+3 Swamp

@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-ubr-04
+# archetype: reanimator
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aether Adept
+2 Boosted Sloop
+3 Charming Scoundrel
+2 Covetous Castaway
+1 Draconic Intervention
+2 Dreamshaper Shaman
+4 Forum Necroscribe
+2 Grizzled Angler
+2 Kardur's Vicious Return
+4 Marauding Brinefang
+2 Molten Monstrosity
+3 Rafter Demon
+4 Roiling Dragonstorm
+1 Rousing Read
+1 Sphinx's Tutelage
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+7 Island
+2 Mountain
+2 Peculiar Lighthouse
+2 Swamp
+4 Xander's Lounge

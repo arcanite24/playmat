@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-rg-04
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Gruul Locket
+1 Hour of Devastation
+2 Kird Chieftain
+1 Mask of Immolation
+3 Muerra, Trash Tactician
+3 Mutant's Prey
+4 Neheb, the Eternal
+2 Orb of Dragonkind
+4 Pyrewood Gearhulk
+3 Raphael, Tough Turtle
+4 Replicating Ring
+1 Sedge Scorpion
+2 Sontaran General
+2 Stable Wormhole
+4 Cinder Glade
+2 Copperline Gorge
+3 Forest
+13 Mountain
+4 Rockfall Vale

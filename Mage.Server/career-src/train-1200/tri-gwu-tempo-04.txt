@@ -1,0 +1,25 @@
+# name: Train1200 tri-gwu-tempo-04
+# archetype: tempo
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bant Charm
+4 Biomechan Engineer
+3 Bontu's Monument
+4 Brokers Charm
+2 Exclude
+1 Exemplar of Strength
+2 Jace, Wielder of Mysteries
+3 Kutzil, Malamet Exemplar
+2 Oran-Rief Invoker
+2 Perilous Voyage
+2 Senate Guildmage
+2 Stone Haven Outfitter
+4 Unholy Officiant
+3 Vastlands Scavenger
+4 Botanical Sanctum
+2 Forest
+4 Hinterland Harbor
+1 Island
+2 Lakeside Shack
+5 Plains
+4 Spara's Headquarters

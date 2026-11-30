@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-urw-mid-04
+# archetype: limited_mid
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Academic Ascent
+2 Ashling, Rekindled
+1 Azorius Charm
+1 Candlestick
+2 Cathartic Pyre
+1 Daredevil, Man Without Fear
+1 Explosive Derailment
+1 Felhide Spiritbinder
+1 Geist of the Lonely Vigil
+1 Ghitu Amplifier
+1 Glen Elendra Guardian
+2 Gremlin Tamer
+1 Hallowed Respite
+2 Isperia, Supreme Judge
+1 Jeskai Shrinekeeper
+2 Kor Sky Climber
+1 Militia Bugler
+1 Nef-Crop Entangler
+1 Resistance Skywarden
+1 Sage-Eye Avengers
+1 Scalestorm Summoner
+2 Shu Yun, the Silent Tempest
+1 Taxi Driver
+2 Threnody Singer
+1 Thunder Strike
+2 Vraska, Soul of Stone
+2 Wavebreak Hippocamp
+1 You Find Some Prisoners
+2 Abandoned Campground
+2 Adarkar Wastes
+4 Island
+9 Mountain
+2 Mystic Monastery
+2 Plains
+2 Prairie Stream

@@ -1,0 +1,19 @@
+# name: Train1200 tribal-b-zombie-01
+# archetype: tribal (Zombie)
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Jarl of the Forsaken
+3 Khenra Eternal
+4 Lord of the Accursed
+4 Marauding Boneslasher
+4 Miasmic Mummy
+1 Mindleech Ghoul
+2 Morkrut Behemoth
+1 Plague Belcher
+2 Qutrub Forayer
+3 Risen Executioner
+1 Silversmote Ghoul
+4 Toxic Abomination
+1 Unnatural Endurance
+4 Zul Ashur, Lich Lord
+23 Swamp

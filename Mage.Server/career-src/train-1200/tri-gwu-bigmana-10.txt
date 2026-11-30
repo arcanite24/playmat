@@ -1,0 +1,26 @@
+# name: Train1200 tri-gwu-bigmana-10
+# archetype: bigmana
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Arcades, the Strategist
+1 Brambleweft Behemoth
+3 Enraged Ceratok
+1 Gene Pollinator
+1 Golden Egg
+4 Mm'menon, the Right Hand
+4 Omega, Heartless Evolution
+2 Proctor's Gaze
+4 Selesnya Locket
+1 Selvala, Eager Trailblazer
+3 Seraphic Steed
+1 Shamanic Revelation
+2 Soul Partition
+2 Starting Column
+1 Stone by Sunlight
+2 Botanical Sanctum
+3 Forest
+4 Hinterland Harbor
+2 Island
+4 Lakeside Shack
+7 Plains
+4 Yavimaya Coast

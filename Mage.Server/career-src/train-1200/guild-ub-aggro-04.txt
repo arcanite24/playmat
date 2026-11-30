@@ -1,0 +1,24 @@
+# name: Train1200 guild-ub-aggro-04
+# archetype: aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Archfiend of the Dross
+2 Bloodsoaked Champion
+1 Cogwork Wrestler
+2 Decode Transmissions
+2 Emet-Selch, Unsundered
+3 Glint
+4 Illvoi Galeblade
+3 Leech Collector
+3 Liliana, Untouched by Death
+2 Liliana, the Last Hope
+3 Moonshadow
+3 Pale Rider of Trostad
+2 Qarsi Revenant
+3 Rat Out
+3 Satoru, the Infiltrator
+4 Drowned Catacomb
+2 Island
+2 Murky Sewer
+4 Shipwreck Marsh
+9 Swamp

@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-br-01
+# archetype: reanimator
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Abomination, World Ravager
+1 Agate-Blade Assassin
+2 Alesha, Who Laughs at Fate
+3 Bearer of the Heavens
+2 Big Wheel
+1 Breaker of Armies
+1 Burn Down the House
+2 Carnage, Crimson Chaos
+1 Herald of Torment
+4 Jaya's Greeting
+2 Kami of Industry
+2 Kardur's Vicious Return
+4 Rix Maadi Reveler
+2 Romantic Rendezvous
+2 Seasoned Pyromancer
+2 Vanquish the Weak
+4 Blackcleave Cliffs
+4 Cinder Marsh
+13 Mountain
+2 Sulfurous Springs
+2 Swamp

@@ -1,0 +1,25 @@
+# name: Train1200 tri-wub-midrange-06
+# archetype: midrange
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arcane Investigator
+3 Armory Mice
+3 Baleful Ammit
+4 Bounce Off
+3 Carrier Thrall
+2 Cavalier of Dawn
+1 Darkslick Drake
+2 Ezrim, Agency Chief
+4 Greasefang, Okiba Boss
+1 Postmortem Professor
+3 Select for Inspection
+4 Spellbook Seeker
+1 Teferi, Who Slows the Sunset
+4 The Legend of Kuruk
+4 Adarkar Wastes
+4 Deserted Beach
+4 Fortified Beachhead
+2 Island
+2 Plains
+2 Seachrome Coast
+5 Swamp

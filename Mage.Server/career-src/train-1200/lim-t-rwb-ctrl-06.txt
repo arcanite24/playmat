@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-rwb-ctrl-06
+# archetype: limited_ctrl
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adorned Crocodile
+1 Anger of the Gods
+1 Betrayer's Bargain
+1 Clandestine Meddler
+1 Colleen Wing, Street Samurai
+1 Combat Professor
+1 Descent of the Dragons
+1 Douser of Lights
+1 Dreadbore
+2 Falthis, Shadowcat Familiar
+1 Feed the Serpent
+2 Guul Draz Mucklord
+1 Immersturm Predator
+1 Invasion of Tarkir
+1 Investigator's Journal
+2 Jaya's Greeting
+2 Luminate Primordial
+1 Plundering Pirate
+1 Ride Down
+2 Scampering Surveyor
+2 Servant of the Stinger
+1 Shamble Back
+1 Sonic Shrieker
+1 Spell Satchel
+1 Succumb to Temptation
+2 Terror of the Peaks
+1 Tin Street Dodger
+1 Traveling Philosopher
+2 Badlands
+2 Haunted Ridge
+6 Mountain
+7 Plains
+2 Razortrap Gorge
+2 Sulfurous Springs
+4 Swamp

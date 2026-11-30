@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-rgw-ramp-05
+# archetype: brawl_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ancient Hellkite
+1 Astelli Reclaimer
+1 Beanstalk Wurm
+1 Bombard
+1 Circle of Dreams Druid
+1 Dal R'El, Augment Orphan
+1 Dauntless Bodyguard
+1 Fable of the Mirror-Breaker
+1 Farseek
+1 Flourishing Hunter
+1 Frillscare Mentor
+1 Gene Pollinator
+1 Gladiolus Amicitia
+1 Heroes of the Revel
+1 Jaya's Firenado
+1 Klothys, God of Destiny
+1 Minsc, Beloved Ranger
+1 Nissa, Vastwood Seer
+1 Return from the Wilds
+1 Rydia, Summoner of Mist
+1 Sami, Wildcat Captain
+1 Samut, Voice of Dissent
+1 Scale Blessing
+1 Seedship Agrarian
+1 Selvala, Eager Trailblazer
+1 Skymarcher Aspirant
+1 Smashing Success
+1 Snapping Gnarlid
+1 Soul Sear
+1 Spirit of the Hunt
+1 Take Out the Trash
+1 The Mind Stone
+1 Ulvenwald Observer
+1 Vitu-Ghazi Guildmage
+1 Wayward Swordtooth
+1 Bleeding Woods
+1 Brushland
+1 Canopy Vista
+1 Cinder Glade
+1 Copperline Gorge
+1 Etched Cornfield
+5 Forest
+1 Hobbit Hole
+1 Horizon Canopy
+1 Jetmir's Garden
+1 Karplusan Forest
+4 Mountain
+2 Plains
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground
+1 Vigorbloom Annex

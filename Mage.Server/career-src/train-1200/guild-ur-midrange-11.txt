@@ -1,0 +1,22 @@
+# name: Train1200 guild-ur-midrange-11
+# archetype: midrange
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Blind-Spot Giant
+1 Chandra's Pyreling
+4 Charging Monstrosaur
+1 Cunning Strike
+4 Generous Plunderer
+3 Piston-Fist Cyclops
+4 Prismari Command
+2 Ral, Izzet Viceroy
+3 Selfcraft Mechan
+4 Stadium Tidalmage
+1 Steal the Show
+4 The Royal Scions
+3 Tiger-Dillo
+3 Island
+11 Mountain
+4 Peculiar Lighthouse
+2 Spirebluff Canal
+4 Stormcarved Coast

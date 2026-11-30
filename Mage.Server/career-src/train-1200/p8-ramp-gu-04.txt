@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-gu-04
+# archetype: bigmana_ramp
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Anaconda
+1 Fog of War
+2 Ghastbark Twins
+2 Interstellar Effigy
+3 Map the Wastes
+2 Migratory Greathorn
+1 Nature's Embrace
+3 Rift Sower
+4 Screaming Swarm
+2 Slip Through Space
+2 Storm the Citadel
+4 Terrarion
+2 Unexplained Disappearance
+2 Vaporkin
+2 Waker of Waves
+4 Botanical Sanctum
+4 Dreamroot Cascade
+8 Forest
+8 Island
+2 Lakeside Shack

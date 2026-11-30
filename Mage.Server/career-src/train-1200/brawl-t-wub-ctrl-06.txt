@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-wub-ctrl-06
+# archetype: brawl_ctrl
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Absorb Identity
+1 Angelic Skirmisher
+1 Buy Your Silence
+1 Cleanfall
+1 Comet Crawler
+1 Confusticate and Bebother
+1 Dark Salvation
+1 Deny the Witch
+1 Eirdu, Carrier of Dawn
+1 End Hostilities
+1 Fear of the Dark
+1 Gideon's Battle Cry
+1 Grisly Transformation
+1 Harvest Hand
+1 Heliod, the Radiant Dawn
+1 Invasion of Dominaria
+1 Kyoshi Warriors
+1 Malevolent Hermit
+1 Massacre Wurm
+1 Maze Abomination
+1 Miscast
+1 Noctis, Prince of Lucis
+1 Phyrexian Revoker
+1 Recover
+1 Rotten Reunion
+1 Shambling Cie'th
+1 Skymark Roc
+1 Smite the Monstrous
+1 The Scarab God
+1 Vizkopa Vampire
+1 Void Rend
+1 Wail of the Forgotten
+1 Wetland Sambar
+1 Wild Unraveling
+1 Yuan-Ti Malison
+1 Abandoned Campground
+1 Arcane Sanctum
+1 Cloudcrest Lake
+1 Concealed Courtyard
+1 Deserted Beach
+1 Glacial Fortress
+1 Great Arashin City
+4 Island
+1 Meticulous Commons
+1 Neglected Manor
+2 Plains
+1 Prairie Stream
+1 Raffine's Tower
+1 Seachrome Coast
+1 Shattered Sanctum
+6 Swamp

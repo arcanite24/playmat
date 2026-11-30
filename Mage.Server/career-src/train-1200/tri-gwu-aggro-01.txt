@@ -1,0 +1,23 @@
+# name: Train1200 tri-gwu-aggro-01
+# archetype: aggro
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bant Charm
+3 Brokers Charm
+3 Deputy of Acquittals
+2 Dwarfhold Champion
+3 Fleecemane Lion
+3 Jump Scare
+3 Kellan, the Kid
+4 Niambi, Esteemed Speaker
+4 Predation Steward
+4 Retributive Wand
+4 Shanna, Purifying Blade
+3 Spirit of the Labyrinth
+4 Abandoned Campground
+4 Forest
+4 Glacial Fortress
+1 Island
+3 Plains
+4 Razorverge Thicket
+2 Spara's Headquarters

@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-gwu-mid-03
+# archetype: limited_mid
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aang and Katara
+2 Agent 13, Sharon Carter
+2 Amateur Hero
+1 April O'Neil, Kunoichi Trainee
+1 Benalish Heralds
+1 Chill of the Grave
+1 Chulane, Teller of Tales
+1 Dirgur Nemesis
+1 Dorothea, Vengeful Victim
+2 Dromoka's Command
+1 Enduring Vitality
+1 Frondland Felidar
+1 Garnet, Princess of Alexandria
+1 Grounded for Life
+2 Katara, the Fearless
+1 Kellan, the Kid
+1 Mary Jane Watson
+1 Oreskos Swiftclaw
+1 Piranha Fly
+1 Rimeshield Frost Giant
+2 Spider-Man, To the Rescue
+1 Sporecrown Thallid
+1 Sterling Hound
+2 Strength of the Coalition
+1 Tail Swipe
+2 Trained Caracal
+1 Turn into a Pumpkin
+2 Victory's Herald
+2 Brushland
+2 Forest
+2 Grove of the Guardian
+7 Island
+7 Plains
+2 Razorverge Thicket
+2 Vigorbloom Annex

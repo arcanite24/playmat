@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-brg-mid-02
+# archetype: brawl_mid
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alicia Masters, Skilled Sculptor
+1 Artifist Acumen
+1 Atarka, World Render
+1 Cinderslash Ravager
+1 Crash
+1 Creeping Mold
+1 Cruel Deceiver
+1 Cruel Finality
+1 Dakmor Scorpion
+1 Deadshot Minotaur
+1 Extinguish the Light
+1 Eye Collector
+1 Firefist Striker
+1 Flame Sweep
+1 Flamecache Gecko
+1 Fry
+1 Goblin Motivator
+1 Hidetsugu, Devouring Chaos
+1 Honor Troll
+1 Intrepid Stablemaster
+1 Killmonger, Scourge of Wakanda
+1 Laughing Jasper Flint
+1 Michelangelo, Improviser
+1 Migrating Ketradon
+1 Necrogen Scudder
+1 Old Rutstein
+1 Outland Boar
+1 Rampaging Ferocidon
+1 Redtooth Genealogist
+1 Rix Maadi Reveler
+1 Scion of Calamity
+1 Terror of the Fairgrounds
+1 Teyo, Diamondblade Mage
+1 Unleash the Inferno
+1 Voltaic Brawler
+1 Bleeding Woods
+1 Blooming Marsh
+1 Cinder Glade
+1 Copperline Gorge
+1 Darigaaz's Caldera
+2 Forest
+1 Formidable Commons
+1 Karplusan Forest
+1 Llanowar Wastes
+5 Mountain
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground
+1 Sulfurous Springs
+5 Swamp
+1 Ziatora's Proving Ground

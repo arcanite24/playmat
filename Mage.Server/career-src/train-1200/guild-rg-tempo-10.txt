@@ -1,0 +1,25 @@
+# name: Train1200 guild-rg-tempo-10
+# archetype: tempo
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bark-Knuckle Boxer
+4 Chain Lightning
+3 Gladewalker Ritualist
+2 Incendiary Flow
+3 Insidious Fungus
+2 Inventor's Apprentice
+2 Lathnu Hellion
+2 Marauding Raptor
+4 Plasma Cascade
+2 Reality Hemorrhage
+4 Spark Jolt
+1 Thunderbreak Regent
+1 Tome Blast
+1 Unnatural Moonrise
+4 Vindictive Flamestoker
+3 Wild Slash
+4 Bleeding Woods
+4 Cinder Glade
+2 Copperline Gorge
+2 Forest
+8 Mountain

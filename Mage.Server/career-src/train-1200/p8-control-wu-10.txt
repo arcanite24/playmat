@@ -1,0 +1,23 @@
+# name: Train1200 p8-control-wu-10
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Acid Rain
+2 Benalish Knight
+3 Boomerang Basics
+2 Brineborn Cutthroat
+2 Devoted Paladin
+4 Disruption Protocol
+4 Divination
+2 Diviner of Victory
+4 In the Trenches
+2 Mourning Patrol
+2 No Witnesses
+1 Rooftop Percher
+2 Sentinel of the Pearl Trident
+3 Test of Talents
+2 Abandoned Campground
+11 Island
+4 Plains
+4 Prairie Stream
+4 Seachrome Coast

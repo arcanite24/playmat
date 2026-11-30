@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-rgw-aggro-01
+# archetype: brawl_aggro
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Artillerize
+1 Auriok Edgewright
+1 Break the Spell
+1 Burning Prophet
+1 Burning-Fist Minotaur
+1 Centaur Peacemaker
+1 Chandra's Triumph
+1 Codespell Cleric
+1 Dain's Company
+1 Dragon Bell Monk
+1 Embereth Veteran
+1 Gallia, the Merrymaker
+1 Goblin Chainwhirler
+1 Growth Cycle
+1 Grumgully, the Generous
+1 Hellcat, Undying Vigilante
+1 Herald of Dromoka
+1 Leonin Snarecaster
+1 Lightning Phoenix
+1 Lorehold Pledgemage
+1 Phlox, Unorthodox Doctor
+1 Regal Leosaur
+1 Rite of Harmony
+1 Saheeli's Silverwing
+1 Samut, Vizier of Naktamun
+1 Samut, the Driving Force
+1 Seraphic Steed
+1 Shattered Wings
+1 Skyknight Legionnaire
+1 Tajuru Blightblade
+1 Territorial Boar
+1 Tibalt, Rakish Instigator
+1 Transmogrify
+1 Vanguard of Brimaz
+1 Voja, Jaws of the Conclave
+1 Wary Farmer
+1 Battlefield Forge
+1 Brushland
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+6 Forest
+1 Inspiring Vantage
+1 Jetmir's Garden
+3 Mountain
+1 Overgrown Farmland
+2 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass
+1 Sunpetal Grove

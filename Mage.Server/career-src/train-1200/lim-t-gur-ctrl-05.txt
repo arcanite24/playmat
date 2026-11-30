@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-gur-ctrl-05
+# archetype: limited_ctrl
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ancient Greenwarden
+1 Ardent Electromancer
+1 Bar the Gate
+1 Bearer of Memory
+2 Cave-In
+1 Cavern Stomper
+1 Chandra's Incinerator
+1 Coruscation Mage
+1 Countermand
+1 Curate
+1 Duel for Dominance
+1 Equilibrium Adept
+1 Fireforger's Puzzleknot
+2 Introduction to Annihilation
+2 Kami's Flare
+1 Kitsune, Dragon's Daughter
+2 Koth, the Geomancer
+1 Master of Winds
+1 Multiple Choice
+1 Pestered Wellguard
+1 Plundering Barbarian
+2 Radioactive Spider
+2 Ravenous Daggertooth
+1 Read the Runes
+1 Rubblebelt Recluse
+1 Runescale Stormbrood
+1 Stratosoarer
+2 Watchers of the Dead
+2 Bleeding Woods
+5 Forest
+7 Island
+5 Mountain
+2 Rootbound Crag
+2 Spirebluff Canal
+2 Sulfur Falls

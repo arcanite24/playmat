@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-rg-02
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alicia Masters, Skilled Sculptor
+4 Call the Mountain Chocobo
+2 Escape to the Wilds
+1 Garruk, Curse Breaker
+3 Gene Pollinator
+4 Grove Rumbler
+2 Hugs, Grisly Guardian
+2 Nimble-Blade Khenra
+2 Ruination Wurm
+2 Scythe Leopard
+3 Searing Blaze
+2 Season of the Bold
+1 Spider-Rex, Daring Dino
+1 Sudden Breakthrough
+3 Sylvan Caryatid
+1 Teething Wurmlet
+4 Bleeding Woods
+3 Brokers Hideout
+4 Forest
+4 Karplusan Forest
+8 Mountain
+2 Rockfall Vale

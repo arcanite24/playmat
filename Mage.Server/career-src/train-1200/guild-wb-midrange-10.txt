@@ -1,0 +1,24 @@
+# name: Train1200 guild-wb-midrange-10
+# archetype: midrange
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aron, Benalia's Ruin
+3 Azula Always Lies
+2 Chief of the Edge
+4 Dark Nourishment
+1 Greed's Gambit
+3 Ketramose, the New Dawn
+2 Liesa, Forgotten Archangel
+3 Monoist Sentry
+2 Morkrut Necropod
+1 Oreskos Swiftclaw
+3 Rehearsed Debater
+4 Signpost Scarecrow
+2 Silverquill Silencer
+3 Taranika, Akroan Veteran
+1 Treacherous Greed
+4 Caves of Koilos
+2 Great Arashin City
+8 Plains
+4 Shattered Sanctum
+6 Swamp

@@ -1,0 +1,41 @@
+# name: Train1200 lim-g-wb-mid-09
+# archetype: limited_mid
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alms Beast
+1 Archon of Sun's Grace
+1 Blood-Sport Champion
+1 Bloodcrazed Socialite
+1 Canoptek Spyder
+1 Captain's Defense
+1 Cha'DIch Investigator
+1 Declaration in Stone
+1 Final Reward
+1 Grim Reaper, Lethal Legionnaire
+2 Huatli's Snubhorn
+1 Inspiring Overseer
+2 Jeskai Student
+1 Kambal, Profiteering Mayor
+1 Kytheon's Irregulars
+1 Leonardo, Sewer Samurai
+1 Mardu Strike Leader
+2 Master of Pearls
+2 Miasma Demon
+1 Necropanther
+1 Nocturnal Hunger
+1 Organic Avulsion Unit
+1 Osseous Sticktwister
+1 Rabid Attack
+1 Severed Strands
+1 Spin Out
+1 Splendor Mare
+1 Summon: Anima
+1 Sunpearl Kirin
+1 Syr Konrad, the Grim
+1 Thornplate Intimidator
+1 Yathan Tombguard
+2 Caves of Koilos
+1 Great Arashin City
+2 Meticulous Commons
+8 Plains
+11 Swamp

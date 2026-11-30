@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-bg-aggro-02
+# archetype: brawl_aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Argothian Pixies
+1 Assassin Initiate
+1 Assassin's Trophy
+1 Blightreaper Thallid
+1 Canopy Gorger
+1 Cauldron Familiar
+1 Cheerful Osteomancer
+1 Chelonian Tackle
+1 Chevill, Bane of Monsters
+1 Chronomaton
+1 Deadbridge Goliath
+1 Demonic Gifts
+1 Diligent Zookeeper
+1 Dina, Essence Brewer
+1 Embermouth Sentinel
+1 Fade into Antiquity
+1 Feed the Serpent
+1 Greenwheel Liberator
+1 Guerrilla Gorilla
+1 Kenrith's Transformation
+1 Knight of Dusk's Shadow
+1 Mintstrosity
+1 Mudbutton Cursetosser
+1 Razorlash Transmogrant
+1 Sauroform Hybrid
+1 Skyclave Shadowcat
+1 Skyfisher Spider
+1 Stoic Grove-Guide
+1 Sunbathing Rootwalla
+1 Tezzeret's Simulacrum
+1 Thornplate Intimidator
+1 Titania, Rugged Rumbler
+1 Vicious Rumors
+1 Walking Sarcophagus
+1 Wary Okapi
+1 Wasteland Scorpion
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+1 Foggy Bottom Swamp
+8 Forest
+1 Formidable Commons
+1 Llanowar Wastes
+1 Overgrown Tomb
+1 Strangled Cemetery
+7 Swamp
+1 Woodland Cemetery

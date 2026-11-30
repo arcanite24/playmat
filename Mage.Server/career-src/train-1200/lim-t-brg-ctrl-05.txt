@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-brg-ctrl-05
+# archetype: limited_ctrl
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Beledros Witherbloom
+2 Bombard
+2 Chaos Charm
+1 Draconic Disciple
+1 Finishing Blow
+1 Gastal Thrillseeker
+1 Goobbue Gardener
+1 Hackrobat
+1 Hazardous Blast
+1 Honest Rutstein
+1 Ishkanah, Grafwidow
+1 Kazuul's Toll Collector
+2 Kuja, Genome Sorcerer
+1 Lithobraking
+2 Melded Moxite
+1 Nylea's Forerunner
+2 Old Rutstein
+1 Palani's Hatcher
+1 Radha, Heart of Keld
+1 Ran and Shaw
+2 Ravenous Lindwurm
+2 Riveteers Charm
+1 Skittering Heartstopper
+1 Squash
+1 Temur Sabertooth
+1 Trash the Town
+2 Underdark Basilisk
+2 Copperline Gorge
+2 Darigaaz's Caldera
+6 Forest
+5 Mountain
+2 Rootbound Crag
+2 Stomping Ground
+6 Swamp

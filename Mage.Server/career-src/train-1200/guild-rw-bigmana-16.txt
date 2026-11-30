@@ -1,0 +1,25 @@
+# name: Train1200 guild-rw-bigmana-16
+# archetype: bigmana
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ardent Electromancer
+1 Dain of the Ancient Halls
+2 Digsite Engineer
+2 Flick a Coin
+1 Gleaming Barrier
+3 Goldhound
+3 Goldlust Triad
+2 Koth, the Geomancer
+2 Ojutai Exemplars
+1 Radiating Lightning
+3 Sarkhan, Fireblood
+2 Sire of Seven Deaths
+2 Sorceress's Schemes
+2 Supply Caravan
+2 The Misty Mountains Cold
+3 Weaponize the Monsters
+4 Clifftop Retreat
+4 Dalkovan Encampment
+2 Dedicated Commons
+14 Mountain
+2 Plains

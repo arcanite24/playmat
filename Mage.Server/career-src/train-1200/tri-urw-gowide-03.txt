@@ -1,0 +1,26 @@
+# name: Train1200 tri-urw-gowide-03
+# archetype: gowide
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abandon Reason
+2 Battle Menu
+2 Battlefield Raptor
+2 Firebending Lesson
+2 Form a Posse
+3 Goblin War Buggy
+3 Kykar, Wind's Fury
+4 Mage-Ring Bully
+2 Narset of the Ancient Way
+1 Raze to the Ground
+4 Selhoff Entomber
+3 Speedway Fanatic
+3 Stingerback Terror
+3 Ultron Drone
+2 Yavimaya Steelcrusher
+2 Battlefield Forge
+4 Clifftop Retreat
+4 Dedicated Commons
+4 Inspiring Vantage
+3 Island
+4 Mountain
+1 Plains

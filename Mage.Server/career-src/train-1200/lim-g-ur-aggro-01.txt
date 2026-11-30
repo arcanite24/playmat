@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-ur-aggro-01
+# archetype: limited_aggro
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bazaar Trademage
+1 Blistering Firecat
+2 Breath of Fire
+1 Bronzeplate Boar
+1 Chief Engineer
+1 Dragonkin Berserker
+1 Elusive Spellfist
+1 Energize
+1 Felonious Rage
+1 Frostbite Pyromental
+1 Hypersonic Dragon
+2 Intruding Soulrager
+1 Master Pakku
+1 Mouth of the Storm
+1 Norin, Swift Survivalist
+2 Phoenix of Ash
+1 Planetary Bombardment
+2 Ravenous Giant
+1 Reckless Ransacking
+1 Rift Bolt
+1 Roc Hunter
+2 Rotisserie Elemental
+1 Runaway Carriage
+1 Sky Theater Strix
+2 Slick Sequence
+1 Spelleater Wolverine
+2 Trailblazing Historian
+1 Village Messenger
+1 Wild Ride
+3 Island
+15 Mountain
+1 Shivan Reef
+2 Spirebluff Canal
+2 Stormcarved Coast

@@ -1,0 +1,22 @@
+# name: Train1200 guild-ur-control-20
+# archetype: control
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Artillerize
+3 Assimilate Essence
+2 Captive Weird
+3 Chandra's Flame Wave
+1 Chandra's Incinerator
+3 Deny Entry
+3 Eruth, Tormented Prophet
+4 Improbable Alliance
+2 Overwhelmed Archivist
+4 Pyromancer's Assault
+4 Shocker, Unshakable
+3 Sudden Shock
+2 Test of Priorities
+4 Island
+11 Mountain
+4 Spirebluff Canal
+4 Stormcarved Coast
+2 Sulfur Falls

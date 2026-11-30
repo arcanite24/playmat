@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-bg-mid-03
+# archetype: brawl_mid
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anara, Wolvid Familiar
+1 Arisen Gorgon
+1 Autumn Willow, Harmony
+1 Bamboo Grove Archer
+1 Blightsoil Druid
+1 Dark Nourishment
+1 Dauthi Slayer
+1 Deadly Recluse
+1 Destructor Dragon
+1 Essenceknit Scholar
+1 Gingerbread Hunter
+1 Gloomwidow
+1 Glowstone Recluse
+1 Gnarlroot Trapper
+1 Hauntwoods Shrieker
+1 Hoard Robber
+1 Insectoid Exterminator
+1 Nightpack Ambusher
+1 Pitiless Gorgon
+1 Poison Dart Frog
+1 Primal Druid
+1 Ramunap Hydra
+1 Ranging Raptors
+1 Realmwalker
+1 Rune of Might
+1 Skull Prophet
+1 Stir Up Trouble
+1 Territorial Witchstalker
+1 Tribute to the World Tree
+1 Vastwood Gorger
+1 Vengeful Creeper
+1 Vraska, the Cutting Glare
+1 Wander Off
+1 Warden of the Woods
+1 Wild Onslaught
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+13 Forest
+1 Formidable Commons
+1 Llanowar Wastes
+1 Overgrown Tomb
+1 Strangled Cemetery
+3 Swamp
+1 Titan's Grave
+1 Woodland Cemetery

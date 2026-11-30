@@ -1,0 +1,25 @@
+# name: Train1200 tri-rwb-bigmana-09
+# archetype: bigmana
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Black Market Connections
+2 Butcher of the Horde
+4 Cleaving Reaper
+1 Crested Sunmare
+4 Doom Whisperer
+2 Gleeful Demolition
+1 Guild Globe
+4 J. Jonah Jameson
+2 Magda, Brazen Outlaw
+2 Mardu Banner
+2 Mardu Devotee
+3 Mardu Siegebreaker
+2 Seize the Spoils
+3 Sorceress's Schemes
+2 Cinder Marsh
+4 Haunted Ridge
+2 Mountain
+7 Plains
+4 Razortrap Gorge
+4 Sulfurous Springs
+3 Swamp

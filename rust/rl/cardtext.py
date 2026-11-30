@@ -33,6 +33,9 @@ WIDTH = 1024
 CARDTEXT_V2_BGE_DIM = 1024
 CARD_SCALAR_DIM = 64
 CARDTEXT_V2_DIM = CARDTEXT_V2_BGE_DIM + CARD_SCALAR_DIM  # 1088
+CARD_SCALAR_V3_EXTRA_DIM = 64
+CARD_SCALAR_V3_DIM = CARD_SCALAR_DIM + CARD_SCALAR_V3_EXTRA_DIM  # 128
+CARDTEXT_V3_DIM = CARDTEXT_V2_BGE_DIM + CARD_SCALAR_V3_DIM  # 1152
 
 _REG_32K_CACHE = {}
 _MAP_32_TO_4_CACHE = {}
@@ -102,14 +105,28 @@ def card_id_for_buckets(name, buckets=BUCKETS, registry_path=None):
 
 
 def _resolve_cardtext_path(filename, explicit_path=None):
-    cands = [explicit_path] if explicit_path else [
-        os.path.join(HERE, "data", filename),
-        os.path.join(HERE, "..", "..", "cardtext", filename),
-    ]
+    cands = []
+    if explicit_path:
+        base = os.path.basename(explicit_path)
+        cands.extend([
+            explicit_path,
+            os.path.join(HERE, "data", explicit_path),
+            os.path.join(HERE, "data", base),
+            os.path.join(HERE, "..", "..", "cardtext", base),
+            os.path.join("/content/playmat/cardtext", base),
+            os.path.join("/tmp/playmat_train/cardtext", base),
+        ])
+    else:
+        cands.extend([
+            os.path.join(HERE, "data", filename),
+            os.path.join(HERE, "..", "..", "cardtext", filename),
+            os.path.join("/content/playmat/cardtext", filename),
+            os.path.join("/tmp/playmat_train/cardtext", filename),
+        ])
     for p in cands:
         if p and os.path.exists(p):
             return os.path.abspath(p)
-    raise FileNotFoundError(f"{filename} not found in {cands}")
+    raise FileNotFoundError(f"{explicit_path or filename} not found in {cands}")
 
 
 def map_32k_to_4k_table(registry_path=None):
@@ -133,18 +150,50 @@ def map_32k_to_4k_table(registry_path=None):
 
 def map_4k_to_32k_table(t4_path=None, t32_path=None, registry_path=None, exact_tol=1e-3):
     """Lossless hybrid lookup `(map_4_to_32 [4096] uint16, exact_mask [4096] bool)` for 4k -> 32k transfer:
-    - Exact-match 4k buckets (where `cardtext_v2_4k[b4]` matches a unique registry card `c` within `exact_tol`)
-      map directly to that card's exact canonical 32k ID `c in 1..=16483`.
+    - Exact-match 4k buckets (where `cardtext_v2_4k[b4]` matches a unique registry card `c` within `exact_tol`,
+      or when `b4` has a single collision-free registry card and 32k table is unavailable) map directly to `c in 1..=16483`.
     - Collided/averaged 4k buckets map to dedicated legacy slots `LEGACY_4K_BASE_32K + b4` (`16485..=20579`),
       strictly inside the unused gap below `FALLBACK_START_32K = 24577` so unseen/OOD cards are NEVER polluted!
     """
-    p4 = _resolve_cardtext_path("cardtext_v2_4k.npy", t4_path)
-    p32 = _resolve_cardtext_path("cardtext_v2_32k.npy", t32_path)
+    want_v3 = bool((t32_path and "v3" in os.path.basename(str(t32_path))) or (t4_path and "v3" in os.path.basename(str(t4_path))))
+    default_32 = "cardtext_v3_32k.npy" if want_v3 else "cardtext_v2_32k.npy"
+    default_4 = "cardtext_v3_4k.npy" if want_v3 else "cardtext_v2_4k.npy"
+    eff_t4 = t4_path
+    if eff_t4 is None and t32_path and os.path.exists(t32_path):
+        sib_dir = os.path.dirname(os.path.abspath(t32_path))
+        for fn4 in (default_4, "cardtext_v2_4k.npy"):
+            cand4 = os.path.join(sib_dir, fn4)
+            if os.path.exists(cand4):
+                eff_t4 = cand4
+                break
+    eff_t32 = t32_path
+    if eff_t32 is None and t4_path and os.path.exists(t4_path):
+        sib_dir = os.path.dirname(os.path.abspath(t4_path))
+        for fn32 in (default_32, "cardtext_v2_32k.npy"):
+            cand32 = os.path.join(sib_dir, fn32)
+            if os.path.exists(cand32):
+                eff_t32 = cand32
+                break
+    try:
+        p4 = _resolve_cardtext_path(default_4, eff_t4)
+    except FileNotFoundError:
+        if want_v3 and eff_t4 is None:
+            p4 = _resolve_cardtext_path("cardtext_v2_4k.npy", None)
+        else:
+            raise
+    try:
+        p32 = _resolve_cardtext_path(default_32, eff_t32)
+    except FileNotFoundError:
+        if want_v3 and eff_t32 is None:
+            p32 = _resolve_cardtext_path("cardtext_v2_32k.npy", None)
+        else:
+            raise
     key = (p4, p32, os.path.abspath(registry_path) if registry_path else None, float(exact_tol))
     if key not in _MAP_4_TO_32_CACHE:
         names, _ = load_registry_32k(registry_path)
         t4 = np.load(p4).astype(np.float32)
         t32 = np.load(p32).astype(np.float32)
+        cmp_dim = min(t4.shape[1], t32.shape[1], CARDTEXT_V2_DIM)
         by_b4 = {}
         for i, nm in enumerate(names):
             by_b4.setdefault(card_id(nm), []).append(i + 1)
@@ -153,7 +202,7 @@ def map_4k_to_32k_table(t4_path=None, t32_path=None, registry_path=None, exact_t
         for b4 in range(1, BUCKETS):
             cands = by_b4.get(b4)
             if cands:
-                ds = [float(np.linalg.norm(t4[b4] - t32[c])) for c in cands]
+                ds = [float(np.linalg.norm(t4[b4, :cmp_dim] - t32[c, :cmp_dim])) for c in cands]
                 best_i = int(np.argmin(ds))
                 if ds[best_i] < exact_tol:
                     tbl[b4] = cands[best_i]
@@ -542,6 +591,301 @@ def build_v2_tables(
     table_4k[used_4k] /= cnt_4k[used_4k, None]
     norms_4k = np.linalg.norm(table_4k[used_4k, :CARDTEXT_V2_BGE_DIM], axis=1, keepdims=True)
     table_4k[used_4k, :CARDTEXT_V2_BGE_DIM] /= np.maximum(norms_4k, 1e-8)
+    table_32k[LEGACY_4K_BASE_32K + 1 : LEGACY_4K_BASE_32K + BUCKETS] = table_4k[1:BUCKETS]
+    return table_32k, table_4k
+
+
+_CREW_SADDLE_RE = re.compile(r"\b(?:crew|saddle)\s+(\d+)\b")
+_DEALS_DMG_RE = re.compile(r"\bdeals?\s+(\d+)\s+damage\b")
+_ADD_MANA_RE = re.compile(r"add\s+((?:\{[wubrgc0-9]+\}\s*(?:,\s*|\s+or\s+|\s+and\s+)?)+)")
+_ALT_COST_RE = re.compile(r"\b(?:flashback|warp|escape|unearth|harmonize|disturb|madness)[^\{]{0,16}(\{[^.]+\})")
+
+
+def sheet_scalars_v3_extra_64(name, view):
+    """Extracts 64 Phase 8 structured MTG scalars (`[64..128]` -> columns `1088..1152` after `* 0.25`):
+    Big-Mana/ramp/Lotus/dorks, Vehicle/Crew/Greasefang/reanimation, Landfall/Lifegain/ETB/dies/attack triggers,
+    Adventure/Omen/Warp/Flashback alt-casts, taplands/manlands, sweepers/counters/removal, and major tribes.
+    Purely inspects each card's own static view (zero OOD leakage, 0 NaNs)."""
+    v = view if isinstance(view, dict) else {}
+    out = np.zeros(CARD_SCALAR_V3_EXTRA_DIM, dtype=np.float32)
+    ctypes = {t.upper() for t in (v.get("cardTypes") or [])}
+    subs = {s.upper() for s in (v.get("subTypes") or [])}
+    full_rules = (
+        _clean_rules(v.get("rules") or [], name)
+        + " "
+        + _clean_rules(v.get("rightSplitRules") or [], name)
+    ).lower()
+    if isinstance(v.get("secondCardFace"), dict):
+        full_rules += " " + _clean_rules(v["secondCardFace"].get("rules") or [], name).lower()
+
+    is_land = "LAND" in ctypes
+    is_creat = "CREATURE" in ctypes
+    is_veh = "VEHICLE" in subs
+    mv = max(float(v.get("manaValue") or 0), 0.0)
+
+    # [0..6]: Produced mana colors [W, U, B, R, G, C]
+    any_col = bool(re.search(r"add (?:one|two|three|\w+) mana of any (?:one )?color", full_rules))
+    basic_map = (("PLAINS", 0), ("ISLAND", 1), ("SWAMP", 2), ("MOUNTAIN", 3), ("FOREST", 4))
+    for sub_nm, ci in basic_map:
+        if sub_nm in subs:
+            out[ci] = 1.0
+    for m_add in _ADD_MANA_RE.finditer(full_rules):
+        chunk = m_add.group(1)
+        for sym, ci in (("{w}", 0), ("{u}", 1), ("{b}", 2), ("{r}", 3), ("{g}", 4), ("{c}", 5)):
+            if sym in chunk:
+                out[ci] = 1.0
+        if re.search(r"\{[1-9]\}", chunk):
+            out[5] = 1.0
+    if any_col:
+        out[0:5] = 1.0
+    prod_any = bool(out[0:6].sum() > 0.0 or re.search(r"\badd \{", full_rules) or any_col)
+
+    # [6..13]: Ramp, multi-mana, Treasure/Lotus, extra land drops, cost reduction
+    out[6] = 1.0 if ((not is_land) and prod_any and ("CREATURE" in ctypes or "ARTIFACT" in ctypes or "ENCHANTMENT" in ctypes)) else 0.0
+    out[7] = 1.0 if re.search(r"add (?:two|three|four|\{[wubrgc]\}\{[wubrgc]\}|\{[2-9]\})|for each .* you control|devotion to", full_rules) else 0.0
+    out[8] = 1.0 if re.search(r"create .* (?:treasure|lotus|powerstone|eldrazi spawn|eldrazi scion)|sacrifice \{this\}: add", full_rules) else 0.0
+    out[9] = 1.0 if re.search(r"search your library for (?:a|up to \w+) .*land .* onto the battlefield|put a land card .* onto the battlefield", full_rules) else 0.0
+    out[10] = 1.0 if re.search(r"search your library for a .*land .* into your hand|\bcycling\b|\blandcycling\b", full_rules) else 0.0
+    out[11] = 1.0 if re.search(r"play an additional land|play lands from your graveyard", full_rules) else 0.0
+    out[12] = 1.0 if re.search(r"costs? \{[^}]+\} less to cast|\bconvoke\b|\bdelve\b|\bimprovise\b|\baffinity\b", full_rules) else 0.0
+
+    # [13..19]: Vehicles, Crew/Saddle, Greasefang/Reanimation, Cheat-into-play, Self-mill
+    out[13] = 1.0 if is_veh else 0.0
+    m_cr = _CREW_SADDLE_RE.search(full_rules)
+    out[14] = min(float(int(m_cr.group(1))) / 6.0, 2.0) if m_cr else 0.0
+    out[15] = 1.0 if re.search(r"return target .*(?:vehicle|artifact).* from your graveyard to the battlefield", full_rules) else 0.0
+    out[16] = 1.0 if re.search(r"return target .*(?:creature|permanent).* from (?:your|a) graveyard to the battlefield|put .* creature .* from a graveyard onto the battlefield", full_rules) else 0.0
+    out[17] = 1.0 if re.search(r"put (?:a|up to \w+) .*(?:creature|permanent|artifact).* from (?:your hand|among them|your library) onto the battlefield", full_rules) else 0.0
+    out[18] = 1.0 if re.search(r"\bmill (?:\w+) cards?|put the rest into your graveyard|search your library .* into your graveyard", full_rules) else 0.0
+
+    # [19..25]: Major triggered engine categories
+    out[19] = 1.0 if re.search(r"\blandfall\b|whenever a land (?:you control )?enters", full_rules) else 0.0
+    out[20] = 1.0 if re.search(r"whenever you gain life|if you gained (?:\d+|\w+) or more life", full_rules) else 0.0
+    out[21] = 1.0 if re.search(r"when \{this\} enters", full_rules) else 0.0
+    out[22] = 1.0 if re.search(r"when \{this\} dies|whenever (?:a|another) .* dies|leaves the battlefield", full_rules) else 0.0
+    out[23] = 1.0 if re.search(r"whenever \{this\} attacks|whenever .* deals combat damage", full_rules) else 0.0
+    out[24] = 1.0 if re.search(r"whenever you cast|\bprowess\b|\bmagecraft\b|\bflurry\b", full_rules) else 0.0
+
+    # [25..29]: Saga/Class, Adventure/Omen/Warp/Split, Alt-cast MV, Graveyard castability
+    out[25] = 1.0 if ("SAGA" in subs or "CLASS" in subs) else 0.0
+    has_split_adv = bool(v.get("isSplitCard") or v.get("rightSplitName") or v.get("rightSplitRules"))
+    has_warp_omen = bool("OMEN" in subs or "ADVENTURE" in subs or re.search(r"\bwarp\b|\badventure\b|\bomen\b", full_rules))
+    out[26] = 1.0 if (has_split_adv or has_warp_omen) else 0.0
+    alt_mv = 0.0
+    r_cost_list = v.get("manaCostRightStr") or ([v["rightSplitCostsStr"]] if v.get("rightSplitCostsStr") else [])
+    if r_cost_list:
+        apips, agen, _, _ = _parse_mana_symbols(r_cost_list)
+        alt_mv = float(apips.sum() + agen)
+    else:
+        m_alt = _ALT_COST_RE.search(full_rules)
+        if m_alt:
+            apips, agen, _, _ = _parse_mana_symbols([m_alt.group(1)])
+            alt_mv = float(apips.sum() + agen)
+    out[27] = min(alt_mv / 6.0, 2.5)
+    out[28] = 1.0 if re.search(r"\bflashback\b|\bescape\b|\bunearth\b|\bharmonize\b|\bdisturb\b|\bjump-start\b", full_rules) else 0.0
+
+    # [29..33]: Land tempo & utility classes
+    enters_tapped = bool(is_land and re.search(r"\{this\} enters (?:the battlefield )?tapped", full_rules))
+    cond_untap = bool(enters_tapped and re.search(r"unless you|pay \d+ life|if you control", full_rules))
+    out[29] = 1.0 if (enters_tapped and not cond_untap) else 0.0
+    out[30] = 1.0 if cond_untap else 0.0
+    out[31] = 1.0 if (is_land and re.search(r"becomes? a \d+/\d+ .*creature", full_rules)) else 0.0
+    out[32] = 1.0 if (is_land and re.search(r"\bchannel\b|sacrifice \{this\}: (?!search)", full_rules)) else 0.0
+
+    # [33..45]: Interaction & card-advantage precision
+    out[33] = 1.0 if re.search(r"(?:destroy|exile) all (?:creatures|nonland permanents)|all creatures get -[3-9]/-[3-9]", full_rules) else 0.0
+    out[34] = 1.0 if re.search(r"deals? (?:\d+|x) damage to each creature|destroy all creatures with mana value", full_rules) else 0.0
+    out[35] = 1.0 if re.search(r"(?:destroy|exile) target (?:creature|nonland permanent)(?! with mana value [1-3])", full_rules) else 0.0
+    out[36] = 1.0 if re.search(r"target planeswalker|damage to any target|destroy target permanent", full_rules) else 0.0
+    out[37] = 1.0 if (re.search(r"counter target spell", full_rules) and not re.search(r"unless its controller pays", full_rules)) else 0.0
+    out[38] = 1.0 if re.search(r"counter target (?:creature|noncreature|instant|sorcery)? ?spell .*unless|counter target (?:creature|noncreature) spell", full_rules) else 0.0
+    out[39] = 1.0 if re.search(r"target (?:opponent|player) reveals their hand|target (?:opponent|player) discards", full_rules) else 0.0
+    out[40] = 1.0 if re.search(r"exile (?:target|up to \w+|all) .*from (?:a|target player's) graveyard|exile target player's graveyard", full_rules) else 0.0
+    out[41] = 1.0 if re.search(r"whenever .* draw a card|at the beginning of .* draw a card", full_rules) else 0.0
+    if "draw three" in full_rules or "draw 3" in full_rules:
+        out[42] = 1.0
+    elif "draw two" in full_rules or "draw 2" in full_rules:
+        out[42] = 2.0 / 3.0
+    elif "draw a card" in full_rules or "draw x" in full_rules:
+        out[42] = 1.0 / 3.0
+    m_dmg = _DEALS_DMG_RE.search(full_rules)
+    out[43] = min(float(int(m_dmg.group(1))) / 5.0, 2.5) if m_dmg else 0.0
+    out[44] = 1.0 if re.search(r"any target|target player|target opponent|each opponent loses", full_rules) else 0.0
+
+    # [45..52]: Scaling, lords, bombs, protection, P/T efficiency
+    out[45] = 1.0 if re.search(r"other .* you control get \+\d+/\+\d+|creatures you control get \+\d+/\+\d+", full_rules) else 0.0
+    out[46] = 1.0 if re.search(r"double the number of|put (?:a|\w+) \+1/\+1 counters? on \{this\}", full_rules) else 0.0
+    out[47] = 1.0 if re.search(r"create .* (?:angel|dragon|4/4|5/5|flying .* token)", full_rules) else 0.0
+    if re.search(r"\bhexproof\b|\bindestructible\b", full_rules):
+        out[48] = 1.0
+    elif re.search(r"\bward\b|\bprotection from\b", full_rules):
+        out[48] = 0.6
+    out[49] = 1.0 if "can't be countered" in full_rules else 0.0
+    p_num, _ = _parse_stat_num(v.get("power")) if (is_creat or is_veh) else (0.0, False)
+    t_num, _ = _parse_stat_num(v.get("toughness")) if (is_creat or is_veh) else (0.0, False)
+    out[50] = 1.0 if (mv >= 5.0 and (is_creat or is_veh or "PLANESWALKER" in ctypes or "ENCHANTMENT" in ctypes)) else 0.0
+    out[51] = float(np.clip((p_num + t_num) / max(mv, 1.0) / 3.0, 0.0, 2.0)) if (is_creat or is_veh) else 0.0
+
+    # [52..64]: 12 major tribal & synergy families
+    tribe_groups = (
+        {"ANGEL"},
+        {"DRAGON"},
+        {"ELF", "DRUID"},
+        {"HUMAN"},
+        {"GOBLIN"},
+        {"VAMPIRE", "BAT"},
+        {"SPIRIT", "ROGUE", "FAERIE"},
+        {"MERFOLK", "WIZARD", "OTTER"},
+        {"WARRIOR", "KNIGHT", "SOLDIER", "SAMURAI"},
+        {"DINOSAUR", "BEAST", "ELEMENTAL", "HYDRA"},
+        {"ZOMBIE", "SKELETON", "CLERIC", "DEMON"},
+    )
+    for ti, tset in enumerate(tribe_groups):
+        out[52 + ti] = 1.0 if (subs & tset) else 0.0
+    out[63] = 1.0 if re.search(r"\bdelirium\b|artifact you control|enchantment you control|\bconstellation\b|\bmetalcraft\b", full_rules) else 0.0
+    return out
+
+
+def sheet_scalars_128(name, view):
+    """128d structured card-sheet vector: `[0:64]` exact `sheet_scalars_64` prefix + `[64:128]` Phase 8 v3 mechanics."""
+    return np.concatenate([sheet_scalars_64(name, view), sheet_scalars_v3_extra_64(name, view)], axis=0)
+
+
+def _assemble_32k_and_4k_tables(reg_names, extra_names, vecs):
+    """Shared deterministic table builder `(table_32k, table_4k)` with `16485..=20579` legacy 4k backfill."""
+    dim = vecs.shape[1]
+    n_reg = len(reg_names)
+    table_32k = np.zeros((BUCKETS_32K, dim), dtype=np.float32)
+    for idx in range(n_reg):
+        table_32k[idx + 1] = vecs[idx]
+    if extra_names:
+        fb_cnt = np.zeros(BUCKETS_32K, dtype=np.int32)
+        for j, nm in enumerate(extra_names):
+            cid = FALLBACK_START_32K + (fnv1a_64(nm.encode("utf-8")) % FALLBACK_SPAN_32K)
+            table_32k[cid] += vecs[n_reg + j]
+            fb_cnt[cid] += 1
+        fb_used = fb_cnt > 0
+        table_32k[fb_used] /= fb_cnt[fb_used, None]
+        fb_norms = np.linalg.norm(table_32k[fb_used, :CARDTEXT_V2_BGE_DIM], axis=1, keepdims=True)
+        table_32k[fb_used, :CARDTEXT_V2_BGE_DIM] /= np.maximum(fb_norms, 1e-8)
+
+    table_4k = np.zeros((BUCKETS, dim), dtype=np.float32)
+    cnt_4k = np.zeros(BUCKETS, np.int32)
+    for idx, nm in enumerate(reg_names):
+        cid4 = card_id(nm)
+        table_4k[cid4] += vecs[idx]
+        cnt_4k[cid4] += 1
+    used_4k = cnt_4k > 0
+    table_4k[used_4k] /= cnt_4k[used_4k, None]
+    norms_4k = np.linalg.norm(table_4k[used_4k, :CARDTEXT_V2_BGE_DIM], axis=1, keepdims=True)
+    table_4k[used_4k, :CARDTEXT_V2_BGE_DIM] /= np.maximum(norms_4k, 1e-8)
+
+    table_32k[LEGACY_4K_BASE_32K + 1 : LEGACY_4K_BASE_32K + BUCKETS] = table_4k[1:BUCKETS]
+    return table_32k, table_4k
+
+
+def build_v3_tables(
+    views,
+    registry_path=None,
+    model_name="BAAI/bge-large-en-v1.5",
+    batch_size=256,
+    max_length=512,
+    device=None,
+    encode_fn=None,
+):
+    """Builds `(table_32k [32768, 1152], table_4k [4096, 1152])` in float32 using BGE-large (1024d) + 128d scalars.
+    Strictly extends `cardtext_v2` (`[0:1088]` identical) with `+64` Big-Mana/Vehicle/Reanimation/Trigger scalars
+    and populates `16485..=20579` legacy 4k buckets cleanly."""
+    reg_names, reg_map = load_registry_32k(registry_path)
+    extra_names = sorted(
+        k for k, v in views.items()
+        if isinstance(v, dict) and not k.startswith("abilities:") and k not in reg_map
+    )
+    all_names = list(reg_names) + extra_names
+    sheets = [format_card_sheet(n, views.get(n)) for n in all_names]
+    scalars = np.stack([sheet_scalars_128(n, views.get(n)) for n in all_names], axis=0) * 0.25
+
+    if encode_fn is not None:
+        bge = np.asarray(encode_fn(sheets), dtype=np.float32)
+    else:
+        import torch
+        from transformers import AutoModel, AutoTokenizer
+
+        if device is None:
+            dev = torch.device("cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu"))
+        else:
+            dev = torch.device(device)
+        tok = AutoTokenizer.from_pretrained(model_name)
+        enc = AutoModel.from_pretrained(model_name).to(dev).eval()
+        amp_cuda = dev.type == "cuda"
+        amp_dtype = torch.bfloat16 if (amp_cuda and torch.cuda.is_bf16_supported()) else torch.float16
+
+        embs = []
+        with torch.inference_mode():
+            for i in range(0, len(sheets), batch_size):
+                inp = tok(
+                    sheets[i : i + batch_size],
+                    padding=True,
+                    truncation=True,
+                    max_length=max_length,
+                    return_tensors="pt",
+                ).to(dev)
+                with torch.autocast("cuda", dtype=amp_dtype, enabled=amp_cuda):
+                    out = enc(**inp).last_hidden_state[:, 0]
+                out = torch.nn.functional.normalize(out.float(), p=2, dim=-1)
+                embs.append(out.cpu().numpy())
+        bge = np.concatenate(embs, axis=0).astype(np.float32)
+    assert bge.shape == (len(all_names), CARDTEXT_V2_BGE_DIM), f"expected 1024d BGE, got {bge.shape}"
+    vecs = np.concatenate([bge, scalars], axis=1).astype(np.float32)
+    assert vecs.shape[1] == CARDTEXT_V3_DIM and np.isfinite(vecs).all()
+    return _assemble_32k_and_4k_tables(reg_names, extra_names, vecs)
+
+
+def build_v3_from_v2(views, v2_32k_path=None, registry_path=None):
+    """Fast CPU-only (~1.5 s) builder for `(table_32k [32768, 1152], table_4k [4096, 1152])` that reuses the exact
+    1024d BGE embeddings already stored in `cardtext_v2_32k.npy` (`1..=16483` and `24577..=32767`), appends the
+    128d v3 structured scalars (`[0:64]` v2 + `[64:128]` v3 extra), recomputes `table_4k`, and backfills `16485..=20579`."""
+    p32_v2 = _resolve_cardtext_path("cardtext_v2_32k.npy", v2_32k_path)
+    t32_v2 = np.load(p32_v2).astype(np.float32)
+    assert t32_v2.shape == (BUCKETS_32K, CARDTEXT_V2_DIM), f"unexpected v2_32k shape: {t32_v2.shape}"
+    reg_names, reg_map = load_registry_32k(registry_path)
+    n_reg = len(reg_names)
+
+    bge_reg = t32_v2[1 : n_reg + 1, :CARDTEXT_V2_BGE_DIM].copy()
+    sc_reg = np.stack([sheet_scalars_128(n, views.get(n)) for n in reg_names], axis=0) * 0.25
+    vecs_reg = np.concatenate([bge_reg, sc_reg], axis=1).astype(np.float32)
+
+    table_32k = np.zeros((BUCKETS_32K, CARDTEXT_V3_DIM), dtype=np.float32)
+    table_32k[1 : n_reg + 1] = vecs_reg
+
+    table_32k[FALLBACK_START_32K:, :CARDTEXT_V2_DIM] = t32_v2[FALLBACK_START_32K:, :CARDTEXT_V2_DIM]
+    extra_names = sorted(
+        k for k, v in views.items()
+        if isinstance(v, dict) and not k.startswith("abilities:") and k not in reg_map
+    )
+    if extra_names:
+        fb_cnt = np.zeros(BUCKETS_32K, dtype=np.int32)
+        fb_sc = np.zeros((BUCKETS_32K, CARD_SCALAR_V3_DIM), dtype=np.float32)
+        for nm in extra_names:
+            cid = FALLBACK_START_32K + (fnv1a_64(nm.encode("utf-8")) % FALLBACK_SPAN_32K)
+            fb_sc[cid] += sheet_scalars_128(nm, views.get(nm)) * 0.25
+            fb_cnt[cid] += 1
+        fb_used = fb_cnt > 0
+        table_32k[fb_used, CARDTEXT_V2_BGE_DIM:] = fb_sc[fb_used] / fb_cnt[fb_used, None]
+
+    table_4k = np.zeros((BUCKETS, CARDTEXT_V3_DIM), dtype=np.float32)
+    cnt_4k = np.zeros(BUCKETS, np.int32)
+    for idx, nm in enumerate(reg_names):
+        cid4 = card_id(nm)
+        table_4k[cid4] += vecs_reg[idx]
+        cnt_4k[cid4] += 1
+    used_4k = cnt_4k > 0
+    table_4k[used_4k] /= cnt_4k[used_4k, None]
+    norms_4k = np.linalg.norm(table_4k[used_4k, :CARDTEXT_V2_BGE_DIM], axis=1, keepdims=True)
+    table_4k[used_4k, :CARDTEXT_V2_BGE_DIM] /= np.maximum(norms_4k, 1e-8)
+
+    table_32k[LEGACY_4K_BASE_32K + 1 : LEGACY_4K_BASE_32K + BUCKETS] = table_4k[1:BUCKETS]
+    assert np.isfinite(table_32k).all() and np.isfinite(table_4k).all()
     return table_32k, table_4k
 
 
@@ -563,6 +907,50 @@ def main():
             m = re.match(r"\s*(?:SB:\s*)?\d+\s+(.+?)\s*$", line)
             if m and m.group(1) in views:
                 played.add(m.group(1))
+
+    if "--v3-from-v2" in sys.argv:
+        out_dir = os.path.join(HERE, "data")
+        if "--out-dir" in sys.argv:
+            out_dir = sys.argv[sys.argv.index("--out-dir") + 1]
+        reg_path = None
+        if "--registry" in sys.argv:
+            reg_path = sys.argv[sys.argv.index("--registry") + 1]
+        v2_path = None
+        if "--v2-32k" in sys.argv:
+            v2_path = sys.argv[sys.argv.index("--v2-32k") + 1]
+        os.makedirs(out_dir, exist_ok=True)
+        t32, t4 = build_v3_from_v2(views, v2_32k_path=v2_path, registry_path=reg_path)
+        p32 = os.path.join(out_dir, "cardtext_v3_32k.npy")
+        p4 = os.path.join(out_dir, "cardtext_v3_4k.npy")
+        np.save(p32, t32.astype(np.float16))
+        np.save(p4, t4.astype(np.float16))
+        # Also heal v2_32k legacy 4k rows in-place if requested
+        if "--heal-v2" in sys.argv:
+            p32_v2 = _resolve_cardtext_path("cardtext_v2_32k.npy", v2_path)
+            t32_v2 = np.load(p32_v2).astype(np.float32)
+            t32_v2[LEGACY_4K_BASE_32K + 1 : LEGACY_4K_BASE_32K + BUCKETS] = t4[1:BUCKETS, :CARDTEXT_V2_DIM]
+            np.save(os.path.join(out_dir, "cardtext_v2_32k.npy"), t32_v2.astype(np.float16))
+        print(f"CARDTEXT_V3_FROM_V2 wrote {p32} {t32.shape} and {p4} {t4.shape}", flush=True)
+        return
+
+    if "--v3" in sys.argv:
+        model_name = "BAAI/bge-large-en-v1.5"
+        if "--model" in sys.argv:
+            model_name = sys.argv[sys.argv.index("--model") + 1]
+        out_dir = os.path.join(HERE, "data")
+        if "--out-dir" in sys.argv:
+            out_dir = sys.argv[sys.argv.index("--out-dir") + 1]
+        reg_path = None
+        if "--registry" in sys.argv:
+            reg_path = sys.argv[sys.argv.index("--registry") + 1]
+        os.makedirs(out_dir, exist_ok=True)
+        t32, t4 = build_v3_tables(views, registry_path=reg_path, model_name=model_name)
+        p32 = os.path.join(out_dir, "cardtext_v3_32k.npy")
+        p4 = os.path.join(out_dir, "cardtext_v3_4k.npy")
+        np.save(p32, t32.astype(np.float16))
+        np.save(p4, t4.astype(np.float16))
+        print(f"CARDTEXT_V3 wrote {p32} {t32.shape} and {p4} {t4.shape} (model={model_name})", flush=True)
+        return
 
     if "--v2" in sys.argv:
         model_name = "BAAI/bge-large-en-v1.5"

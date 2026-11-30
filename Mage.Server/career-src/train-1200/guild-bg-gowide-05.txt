@@ -1,0 +1,24 @@
+# name: Train1200 guild-bg-gowide-05
+# archetype: gowide
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ahriman
+1 Aspect of Hydra
+4 Charnel Troll
+2 Circle of Power
+2 Feral Prowler
+2 Greenwood Sentinel
+4 Hellcat, Undying Vigilante
+4 Mutagen Man, Living Ooze
+3 Skemfar Avenger
+1 Stromkirk Condemned
+1 The Gitrog, Ravenous Ride
+3 Unlikely Aid
+3 Vraska, the Cutting Glare
+2 Wasteland Viper
+4 Witherbloom Charm
+4 Deathcap Glade
+9 Forest
+2 Formidable Commons
+4 Llanowar Wastes
+3 Swamp

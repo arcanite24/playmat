@@ -1,0 +1,41 @@
+# name: Train1200 lim-t-bgu-aggro-01
+# archetype: limited_aggro
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aven Heartstabber
+1 Cateran Persuader
+2 Daring Sleuth
+2 Daughter of the Deep
+1 Drifter il-Dal
+2 Flatten
+1 Glint
+1 Gnawing Zombie
+1 Harald, King of Skemfar
+2 Herbology Instructor
+1 Jukai Trainee
+1 Kiora's Dambreaker
+1 Locust Spray
+2 Malevolent Noble
+1 Mortal's Resolve
+1 Phytoburst
+2 Rotted Hulk
+1 Sarulf, Realm Eater
+1 Scout the City
+1 Select for Inspection
+1 Shaman of the Pack
+1 Social Climber
+1 Sultai Flayer
+1 Tatsunari, Toad Rider
+1 Uchbenbak, the Great Mistake
+1 Vicious Rumors
+1 Vivien's Jaguar
+1 Wickerfolk Indomitable
+2 Yahenni, Undying Partisan
+1 Zameck Guildmage
+2 Forest
+8 Island
+2 Llanowar Wastes
+2 Overgrown Tomb
+2 Strangled Cemetery
+5 Swamp
+2 Woodland Cemetery

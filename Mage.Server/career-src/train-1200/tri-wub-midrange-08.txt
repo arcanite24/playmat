@@ -1,0 +1,25 @@
+# name: Train1200 tri-wub-midrange-08
+# archetype: midrange
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ambulatory Edifice
+4 Ayli, Eternal Pilgrim
+2 Contradict
+2 Etrata, the Silencer
+2 Geistwave
+2 Kitsune, Dragon's Daughter
+1 Lunar Convocation
+3 Ob Nixilis, the Hate-Twisted
+2 Ruthless Lawbringer
+4 Shadowstorm Vizier
+2 Soul of New Phyrexia
+2 Teferi, Who Slows the Sunset
+2 The Scarab God
+4 Vraska's Finisher
+4 Darkslick Shores
+2 Drowned Catacomb
+2 Island
+4 Murky Sewer
+5 Plains
+3 Swamp
+4 Underground River

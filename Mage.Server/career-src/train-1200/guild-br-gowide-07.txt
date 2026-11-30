@@ -1,0 +1,26 @@
+# name: Train1200 guild-br-gowide-07
+# archetype: gowide
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bloodthirsty Adversary
+4 Chained Brute
+2 Embereth Veteran
+2 Felonious Rage
+3 Firedrinker Satyr
+2 Galvanic Blast
+4 Glint-Horn Buccaneer
+2 Invasion of Tarkir
+2 Laughing Jasper Flint
+1 Make Mischief
+2 Mask of Immolation
+1 Ogre-Head Helm
+2 Razorlash Transmogrant
+3 Resilient Roadrunner
+1 Sarkhan, Fireblood
+2 Sazacap's Brew
+3 Scalestorm Summoner
+2 Cinder Marsh
+9 Mountain
+4 Razortrap Gorge
+4 Sulfurous Springs
+2 Swamp

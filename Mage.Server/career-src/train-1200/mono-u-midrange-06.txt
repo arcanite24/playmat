@@ -1,0 +1,19 @@
+# name: Train1200 mono-u-midrange-06
+# archetype: midrange
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Arcane Subtraction
+3 Brackwater Elemental
+2 Hydraulic Helper
+4 Jace, Cunning Castaway
+3 Kefnet the Mindful
+3 Kitsa, Otterball Elite
+1 Larder Zombie
+2 Lunar Rejection
+2 Mu Yanling, Sky Dancer
+3 Relic Golem
+3 Reservoir Kraken
+4 Soul of Ravnica
+1 Springjaw Trap
+2 Threnody Singer
+24 Island

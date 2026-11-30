@@ -1,0 +1,20 @@
+# name: Train1200 tribal-b-vampire-02
+# archetype: tribal (Vampire)
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 A Good Day to Die
+1 Bloodline Keeper
+1 Ichor Drinker
+4 Indulgent Aristocrat
+4 Kalastria Highborn
+4 Leering Onlooker
+1 Malakir Soothsayer
+4 Markov Baron
+2 Queen's Bay Paladin
+3 Rooftop Assassin
+3 Slaughter Specialist
+2 Stromkirk Bloodthief
+4 Stromkirk Mentor
+2 Unfortunate Accident
+1 Vraan, Executioner Thane
+23 Swamp

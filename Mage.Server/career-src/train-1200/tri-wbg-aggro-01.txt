@@ -1,0 +1,25 @@
+# name: Train1200 tri-wbg-aggro-01
+# archetype: aggro
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abzan Charm
+3 Civil Servant
+1 Decode Transmissions
+2 Devoted Caretaker
+4 Environmental Scientist
+4 Grim Flayer
+3 Inkling Mascot
+4 Meltstrider Eulogist
+2 Mighty Leap
+1 Seedship Impact
+3 Servant of the Stinger
+4 Skirmish Rhino
+2 Slice from the Shadows
+3 Thalia and The Gitrog Monster
+2 Blooming Marsh
+1 Forest
+4 Formidable Commons
+5 Plains
+4 Sandsteppe Citadel
+4 Strangled Cemetery
+2 Swamp

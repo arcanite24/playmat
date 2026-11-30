@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-gur-05
+# archetype: landfall
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Academy Journeymage
+2 Alluring Suitor
+2 Bot Bashing Time
+3 Cruel Witness
+2 Dancing from Dark to Dawn
+3 Dreamdew Entrancer
+3 Dwarven Forge-Chanter
+3 Forgotten Creation
+3 Grim Initiate
+1 Inverted Iceberg
+4 Lullmage's Familiar
+1 Merfolk Cave-Diver
+3 Merfolk Falconer
+2 Persistent Petitioners
+4 Dreamroot Cascade
+2 Forest
+2 Frontier Bivouac
+3 Hobbit Hole
+5 Island
+4 Ketria Triome
+4 Lakeside Shack
+1 Mountain

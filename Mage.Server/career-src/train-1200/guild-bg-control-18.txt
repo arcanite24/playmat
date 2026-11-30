@@ -1,0 +1,24 @@
+# name: Train1200 guild-bg-control-18
+# archetype: control
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ancient Animus
+2 Ashnod's Intervention
+3 Audience with Trostani
+2 Cavern Stomper
+4 Cirith Ungol Patrol
+2 Hercules, Prince of Power
+3 Icecave Crasher
+2 Liliana's Influence
+3 Old Gnawbone
+2 Risen Necroregent
+4 Ritual of the Returned
+2 Rootrider Faun
+1 Sagittars' Volley
+1 Savor
+1 Seymour Flux
+11 Forest
+4 Llanowar Wastes
+4 Overgrown Tomb
+2 Strangled Cemetery
+5 Swamp

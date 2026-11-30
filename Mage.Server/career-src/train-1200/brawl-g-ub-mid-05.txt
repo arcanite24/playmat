@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-ub-mid-05
+# archetype: brawl_mid
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherblade Agent
+1 Ambush Gigapede
+1 Archfiend of Depravity
+1 Bat Whisperer
+1 Blight Pile
+1 Bloodbond Vampire
+1 Brackish Trudge
+1 Bushmeat Poacher
+1 Canal Monitor
+1 Cleaving Reaper
+1 Darkness Descends
+1 Deduce
+1 Desculpting Blast
+1 Embraal Bruiser
+1 Energize
+1 Friendly Teddy
+1 Galestrike
+1 Hobbling Zombie
+1 Indulgent Tormentor
+1 Melancholic Poet
+1 Mindleech Ghoul
+1 Naiad of Hidden Coves
+1 Phenax, God of Deception
+1 Ral's Dispersal
+1 Screaming Phantom
+1 Selhoff Entomber
+1 Slickshot Lockpicker
+1 Snowmelt Stag
+1 Subtle Strike
+1 Teferi's Protege
+1 The Theorist, Jace Beleren
+1 Ugin's Construct
+1 Umbral Collar Zealot
+1 Wingshield Agent
+1 Wizard's Retort
+1 Creeping Tar Pit
+1 Darkslick Shores
+1 Drowned Catacomb
+5 Island
+1 Murky Sewer
+1 Shipwreck Marsh
+1 Sinister Hideout
+1 Submerged Boneyard
+1 Sunken Hollow
+11 Swamp
+1 Underground River

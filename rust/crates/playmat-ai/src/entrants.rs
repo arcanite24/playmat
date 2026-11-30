@@ -124,6 +124,7 @@ pub fn with(mut c: Config, settings: &str) -> Result<Config, String> {
             "threat_w" => c.threat_w = n()? as u32,
             "prog_worlds" => c.prog_worlds = b()?,
             "act_q_fpu" => c.act_q_fpu = b()?,
+            "dyn_iters" => c.dyn_iters = b()?,
             _ => return Err(format!("unknown config key {k}")),
         }
     }
@@ -136,7 +137,7 @@ pub fn with(mut c: Config, settings: &str) -> Result<Config, String> {
 }
 
 /// The settings `label` names only where they differ from their defaults, in its order
-pub const LATER: [&str; 23] = [
+pub const LATER: [&str; 24] = [
     "playbook",
     "leaf_blend",
     "gumbel_root",
@@ -159,6 +160,7 @@ pub const LATER: [&str; 23] = [
     "threat_w",
     "prog_worlds",
     "act_q_fpu",
+    "dyn_iters",
     "external",
 ];
 
@@ -191,7 +193,7 @@ pub fn label(c: &Config) -> String {
     if let Some(pb) = c.playbook.as_deref() {
         s.push_str(&format!("+playbook={pb}"));
     }
-    let later: [(u64, u64); 21] = [
+    let later: [(u64, u64); 22] = [
         (c.leaf_blend as u64, 0),
         (c.gumbel_root as u64, 0),
         (c.temp_turn as u64, 0),
@@ -213,8 +215,9 @@ pub fn label(c: &Config) -> String {
         (c.threat_w as u64, 0),
         (c.prog_worlds as u64, 0),
         (c.act_q_fpu as u64, 0),
+        (c.dyn_iters as u64, 0),
     ];
-    for (k, (v, default)) in LATER[1..22].iter().zip(later) {
+    for (k, (v, default)) in LATER[1..23].iter().zip(later) {
         if v != default {
             s.push_str(&format!("+{k}={v}"));
         }

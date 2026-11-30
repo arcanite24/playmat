@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-wbg-04
+# archetype: bigmana_ramp
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Blood Pet
+4 Burning-Rune Demon
+1 Citywide Bust
+2 Dark Prophecy
+2 Elspeth's Devotee
+2 Epitaph Golem
+2 Gixian Infiltrator
+2 Groundchuck & Dirtbag
+1 Llanowar Loamspeaker
+2 Loam Dryad
+2 Orzhov Keyrune
+3 Restoration Gearsmith
+2 Ruthless Sniper
+2 Vein Ripper
+4 Withering Torment
+2 Concealed Courtyard
+2 Forest
+4 Isolated Chapel
+4 Meticulous Commons
+2 Plains
+4 Shattered Sanctum
+8 Swamp

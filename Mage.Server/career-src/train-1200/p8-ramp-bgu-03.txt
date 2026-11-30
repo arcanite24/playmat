@@ -1,0 +1,27 @@
+# name: Train1200 p8-ramp-bgu-03
+# archetype: bigmana_ramp
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aether Theorist
+2 Bog Initiate
+2 Confirm Suspicions
+2 Dashing Bloodsucker
+3 Font of Fertility
+2 Giant Dustwasp
+2 Hagra Mauling
+4 Insidious Roots
+2 Moonlit Scavengers
+1 Nessian Game Warden
+2 Notion Thief
+2 Noxious Grasp
+3 Sangromancer
+1 Singularity Rupture
+3 Ultimecia, Time Sorceress
+1 Zagoth Crystal
+2 Forest
+2 Island
+4 Llanowar Wastes
+2 Murky Sewer
+4 Opulent Palace
+8 Swamp
+4 Zagoth Triome
