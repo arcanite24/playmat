@@ -497,9 +497,10 @@ fn play_verify(api: &Api, o: &Opts, nets_dir: &str, lease: Lease) -> Result<usiz
 }
 
 /// Canonicalizes `net=<host-path>/<64-hex>.pmnet` and `rollout=<host-path>/<64-hex>.pmnet` tokens
-/// back to `net=@<64-hex>` / `rollout=@<64-hex>`. Pre-v0.1.4 workers wrote host-local `--nets` paths
-/// into `w.games.jsonl`'s `opponent` field while `v0.1.4+` writes canonical `@<sha256>` specs.
+/// back to `net=@<64-hex>` / `rollout=@<64-hex>` and strips the trailing `+threads=1+par=1` suffix
+/// that pre-v0.1.4 workers appended to `Entrant.name` in `w.games.jsonl`.
 fn canonicalize_net_paths(cfg: &str) -> String {
+    let cfg = cfg.strip_suffix("+threads=1+par=1").unwrap_or(cfg);
     cfg.split('+')
         .map(|part| {
             for prefix in ["net=", "rollout="] {
@@ -654,10 +655,10 @@ mod tests {
     #[test]
     fn canonicalizes_unix_and_windows_net_paths() {
         let canonical = format!("cfg:ismcts+iters=192+net=@{SHA}+leaf_blend=300");
-        assert_eq!(canonicalize_net_paths(&format!("cfg:ismcts+iters=192+net=/work/nets/{SHA}.pmnet+leaf_blend=300")), canonical);
+        assert_eq!(canonicalize_net_paths(&format!("cfg:ismcts+iters=192+net=/work/nets/{SHA}.pmnet+leaf_blend=300+threads=1+par=1")), canonical);
         assert_eq!(
             canonicalize_net_paths(&format!(
-                r"cfg:ismcts+iters=192+net=C:\Users\arcan\AppData\Local\ManaAtHome\work\nets\{SHA}.pmnet+leaf_blend=300"
+                r"cfg:ismcts+iters=192+net=C:\Users\arcan\AppData\Local\ManaAtHome\work\nets\{SHA}.pmnet+leaf_blend=300+threads=1+par=1"
             )),
             canonical
         );
@@ -674,7 +675,7 @@ mod tests {
         let b = dir.join("rerun.jsonl");
 
         let line_unix = format!(
-            r#"{{"deal":1,"decks":["a","b"],"first":0,"game":1,"learner":0,"opponent":"cfg:ismcts+net=/work/nets/{SHA}.pmnet","result":1,"tag":1,"turns":12,"unit":"u1"}}"#
+            r#"{{"deal":1,"decks":["a","b"],"first":0,"game":1,"learner":0,"opponent":"cfg:ismcts+net=/work/nets/{SHA}.pmnet+threads=1+par=1","result":1,"tag":1,"turns":12,"unit":"u1"}}"#
         );
         let line_canon = format!(
             r#"{{"deal":1,"decks":["a","b"],"first":0,"game":1,"learner":0,"opponent":"cfg:ismcts+net=@{SHA}","result":1,"tag":1,"turns":12,"unit":"u1"}}"#

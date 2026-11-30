@@ -583,12 +583,15 @@ def _step(args, client, state, state_path, train_suite, eval_suite):
             except Exception as exc:
                 log(f"HF archive skipped (non-fatal): {exc}")
         if not args.no_purge_r2:
-            purged = client.call("POST", f"/admin/rounds/{rid}/purge-intake", {
-                "force": False,
-                "include_rejected": True,
-                "archive_ref": archive_ref or f"local:{state['data_dirs'][-1]}",
-            })
-            log(f"Purged R2 intake for round #{rid}: {purged}")
+            try:
+                purged = client.call("POST", f"/admin/rounds/{rid}/purge-intake", {
+                    "force": False,
+                    "include_rejected": True,
+                    "archive_ref": archive_ref or f"local:{state['data_dirs'][-1]}",
+                })
+                log(f"Purged R2 intake for round #{rid}: {purged}")
+            except Exception as exc:
+                log(f"Purge R2 intake for round #{rid} skipped (non-fatal): {exc}")
 
         state["cand_dir"] = cand_dir
         state["cand_pmnet"] = cand_pmnet

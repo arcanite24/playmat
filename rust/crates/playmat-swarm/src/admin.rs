@@ -6,6 +6,7 @@ use crate::{bad, caller, conflict, spawn_verify_unit, ApiError, Res, Shared};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
+use futures_util::StreamExt;
 use playmat_swarm_proto::api::*;
 use playmat_swarm_proto::VerifyMode;
 use serde::Deserialize;
@@ -313,8 +314,7 @@ pub(crate) async fn purge_round_intake(
     .fetch_all(&s.db)
     .await?;
 
-    let mut units_purged = 0u32;
-    let mut files_deleted = 0u32;
+    let mut to_delete: Vec<(String, String)> = Vec::new();
     for row in rows {
         let uid: String = row.get("id");
         let state: String = row.get("state");
@@ -325,18 +325,29 @@ pub(crate) async fn purge_round_intake(
         let Ok(manifest) = serde_json::from_str::<playmat_swarm_proto::ResultManifest>(&manifest_str) else {
             continue;
         };
-        let mut unit_removed = false;
         for file in manifest.files.keys() {
-            let key = format!("intake/{id}/{uid}/{file}");
-            if s.store.delete(&key).await? {
-                files_deleted += 1;
-                unit_removed = true;
-            }
-        }
-        if unit_removed {
-            units_purged += 1;
+            to_delete.push((uid.clone(), format!("intake/{id}/{uid}/{file}")));
         }
     }
+    let store = &s.store;
+    let results: Vec<Result<(String, bool), ApiError>> = futures_util::stream::iter(to_delete)
+        .map(|(uid, key)| async move {
+            let deleted = store.delete(&key).await?;
+            Ok((uid, deleted))
+        })
+        .buffer_unordered(32)
+        .collect()
+        .await;
+    let mut purged_units = std::collections::HashSet::new();
+    let mut files_deleted = 0u32;
+    for res in results {
+        let (uid, deleted) = res?;
+        if deleted {
+            files_deleted += 1;
+            purged_units.insert(uid);
+        }
+    }
+    let units_purged = purged_units.len() as u32;
     sqlx::query("UPDATE rounds SET archived = 1 WHERE id = ?").bind(id).execute(&s.db).await?;
     let detail = if req.archive_ref.trim().is_empty() {
         format!("round {id}: purged {files_deleted} files across {units_purged} units")
