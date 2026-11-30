@@ -307,7 +307,7 @@
             "you": {
               "life": 8,
               "hand": ["Konstrari Charm"],
-              "battlefield": ["Tarmogoyf", "Stomping Ground", "Rockfall Vale", "Forest", "Mountain"],
+              "battlefield": ["Tarmogoyf", "Stomping Ground", "Stomping Ground", "Forest", "Mountain"],
               "graveyard": ["Forest", "Lightning Strike", "Bear Cub"],
               "library": ["Forest", "Mountain", "Lightning Strike"]
             },
