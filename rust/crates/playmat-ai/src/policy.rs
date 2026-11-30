@@ -73,7 +73,12 @@ fn cost_button_life_payment(game: &Game, text: &str) -> Option<i32> {
     }
     let lower = text.trim().to_ascii_lowercase();
     if lower.starts_with("pay life equal to its power") {
-        let p = game.stack.last().map_or(0, |t| game.power_toughness(t.card).0);
+        let p = game
+            .unpaid
+            .and_then(|i| game.stack.get(i))
+            .or(game.resolving_item.as_ref())
+            .or_else(|| game.stack.last())
+            .map_or(0, |t| game.power_toughness(t.card).0);
         if p > 0 {
             return Some(p);
         }
@@ -81,13 +86,156 @@ fn cost_button_life_payment(game: &Game, text: &str) -> Option<i32> {
     None
 }
 
-/// Returns `(true_is_lethal, false_is_lethal)` for a `Query::YesNo` prompt, accounting for `OrCost` button labels
-/// (`game.yes_no_buttons` where `Answer::Bool(true)` picks `left` and `Answer::Bool(false)` picks `right`).
+fn is_cost_phrase(s: &str) -> bool {
+    let l = s.trim().to_ascii_lowercase();
+    l.starts_with("pay ")
+        || l.starts_with("discard ")
+        || l.starts_with("sacrifice ")
+        || l.starts_with("exile ")
+        || l.starts_with("behold ")
+        || l.starts_with("blight ")
+        || l == "forage"
+        || l.starts_with("forage ")
+        || l.starts_with("collect evidence ")
+        || l.starts_with("tap ")
+        || l.starts_with("untap ")
+        || l.starts_with("reveal ")
+        || l.starts_with("mill ")
+        || l.starts_with("waterbend ")
+        || l.starts_with("return ")
+}
+
+fn cost_def_summary(c: &CostDef) -> String {
+    match c {
+        CostDef::ManaCost { cost } => format!("pay {cost}"),
+        CostDef::PayLifeCost { amount } => format!("pay {amount} life"),
+        CostDef::PayLifeSourcePowerCost => "pay life equal to its power".to_string(),
+        CostDef::PayEnergyCost { amount } => format!("pay {amount} energy"),
+        CostDef::DiscardCardCost { .. } | CostDef::DiscardSourceCost | CostDef::DiscardHandCost => {
+            "discard a card".to_string()
+        }
+        CostDef::SacrificeTargetCost { .. } | CostDef::SacrificeSourceCost => "sacrifice a permanent".to_string(),
+        CostDef::ExileFromGraveCost { .. }
+        | CostDef::ExileFromHandCost { .. }
+        | CostDef::ExileTargetCost { .. }
+        | CostDef::ExileSourceCost
+        | CostDef::ExileSourceFromGraveCost => "exile a card".to_string(),
+        CostDef::TapSourceCost | CostDef::TapTargetCost { .. } => "tap an untapped permanent".to_string(),
+        CostDef::UntapTargetCost { .. } => "untap a permanent".to_string(),
+        CostDef::CollectEvidenceCost { amount } => format!("collect evidence {amount}"),
+        CostDef::ForageCost => "forage".to_string(),
+        CostDef::MillCardsCost { amount } => format!("mill {amount} cards"),
+        CostDef::ReturnToHandChosenControlledPermanentCost { .. } => "return a permanent to your hand".to_string(),
+        _ => "pay the cost".to_string(),
+    }
+}
+
+fn or_cost_option_payable(game: &Game, seat: Seat, src: ObjId, c: &CostDef) -> bool {
+    let me = game.player(seat);
+    match c {
+        CostDef::PayLifeCost { amount } => me.life >= *amount,
+        CostDef::PayLifeSourcePowerCost => me.life >= game.power_toughness(src).0,
+        CostDef::DiscardCardCost { filter, amount, .. } => {
+            me.hand.iter().filter(|&&cid| game.filter_matches(filter, seat, Some(src), cid)).count() >= *amount
+        }
+        CostDef::ExileFromGraveCost { amount, filter } => {
+            me.graveyard
+                .iter()
+                .filter(|&&cid| cid != src && game.filter_matches(filter, seat, Some(src), cid))
+                .count()
+                >= *amount
+        }
+        CostDef::ExileFromHandCost { filter } => {
+            me.hand.iter().any(|&cid| game.filter_matches(filter, seat, Some(src), cid))
+        }
+        CostDef::SacrificeTargetCost { filter, amount }
+        | CostDef::TapTargetCost { filter, amount }
+        | CostDef::UntapTargetCost { filter, amount }
+        | CostDef::ReturnToHandChosenControlledPermanentCost { filter, amount } => {
+            game.battlefield
+                .iter()
+                .filter(|&&bid| game.obj(bid).controller == seat && game.filter_matches(filter, seat, Some(src), bid))
+                .count()
+                >= *amount
+        }
+        CostDef::MillCardsCost { amount } => me.library.len() >= *amount,
+        _ => true,
+    }
+}
+
+fn find_active_or_cost(costs: &[CostDef]) -> Option<&[CostDef]> {
+    for c in costs {
+        if let CostDef::OrCost { costs: inner } = c {
+            if inner.len() >= 2 {
+                return Some(inner);
+            }
+        }
+    }
+    None
+}
+
+fn active_or_cost_texts(game: &Game, seat: Seat) -> Option<(String, String)> {
+    let item = game
+        .unpaid
+        .and_then(|i| game.stack.get(i))
+        .or(game.resolving_item.as_ref())
+        .or_else(|| game.stack.last())?;
+    let src = item.card;
+    let def = game.item_def(item);
+    let found: Option<&[CostDef]> = if let Some((ab_i, _)) = item.ability {
+        def.abilities
+            .get(ab_i)
+            .and_then(|a| a.activated())
+            .and_then(|(_, _, _, cs, _)| find_active_or_cost(cs))
+    } else {
+        find_active_or_cost(&def.spell.costs).or_else(|| {
+            def.abilities.iter().find_map(|a| match a {
+                AbilityDef::EvokeAbility { costs, .. } | AbilityDef::KickerAbility { costs, .. } => {
+                    find_active_or_cost(costs)
+                }
+                AbilityDef::WardAbility { effects, .. } => effects.iter().find_map(|e| match e {
+                    playmat_engine::card::EffectDef::CounterUnlessPaysEffect { cost, .. } => find_active_or_cost(cost),
+                    _ => None,
+                }),
+                _ => None,
+            })
+        })
+    };
+    let inner = found?;
+    let usable: Vec<&CostDef> = inner.iter().filter(|c| or_cost_option_payable(game, seat, src, c)).collect();
+    if usable.len() >= 2 {
+        Some((cost_def_summary(usable[0]), cost_def_summary(usable[1])))
+    } else {
+        Some((cost_def_summary(&inner[0]), cost_def_summary(&inner[1])))
+    }
+}
+
+/// Extracts `(left_text, right_text)` for binary `OrCost` `Query::YesNo` prompts (`Answer::Bool(true)` = `left`,
+/// `Answer::Bool(false)` = `right`) across both `HEAD` (`"pay which cost?"`) and formatted `"{First} or {second}?"`
+/// prompts using only committed `HEAD` fields of `Game`.
+pub fn yes_no_choice_texts(game: &Game, seat: Seat, message: &str) -> Option<(String, String)> {
+    let trimmed = message.trim();
+    if trimmed.eq_ignore_ascii_case("pay which cost?") {
+        return active_or_cost_texts(game, seat);
+    }
+    let body = trimmed.strip_suffix('?')?;
+    if body.to_ascii_lowercase().contains(" to avoid ") {
+        return None;
+    }
+    let (left, right) = body.split_once(" or ")?;
+    if is_cost_phrase(left) && is_cost_phrase(right) {
+        return Some((left.trim().to_string(), right.trim().to_string()));
+    }
+    None
+}
+
+/// Returns `(true_is_lethal, false_is_lethal)` for a `Query::YesNo` prompt, accounting for both branches of `OrCost`
+/// (`Answer::Bool(true)` picks the first cost and `Answer::Bool(false)` picks the second cost).
 pub fn yes_no_lethal_sides(game: &Game, seat: Seat, message: &str) -> (bool, bool) {
     let life = game.player(seat).life;
-    if let Some((left, right)) = game.yes_no_buttons.as_ref() {
-        let tl = cost_button_life_payment(game, left).is_some_and(|n| life <= n);
-        let fl = cost_button_life_payment(game, right).is_some_and(|n| life <= n);
+    if let Some((left, right)) = yes_no_choice_texts(game, seat, message) {
+        let tl = cost_button_life_payment(game, &left).is_some_and(|n| life <= n);
+        let fl = cost_button_life_payment(game, &right).is_some_and(|n| life <= n);
         return (tl, fl);
     }
     let tl = cost_button_life_payment(game, message).is_some_and(|n| life <= n);
@@ -695,12 +843,102 @@ fn prefer_non_mana_ability(game: &Game, seat: Seat, source: ObjId, abilities: &[
 }
 
 #[inline]
-fn creature_crew_power(game: &Game, id: ObjId, saddle: bool) -> i32 {
+pub fn creature_crew_power(game: &Game, id: ObjId, saddle: bool) -> i32 {
     let (p, t) = game.power_toughness(id);
-    if !saddle && game.has_ability(id, &AbilityDef::CrewSaddleWithToughnessAbility) {
+    if game.has_ability(id, &AbilityDef::CrewSaddleWithToughnessAbility)
+        || (!saddle && game.has_ability(id, &AbilityDef::CrewWithToughnessAbility))
+    {
         t
+    } else if game.has_ability(id, &AbilityDef::CrewSaddleIncreasedPowerAbility)
+        || (!saddle && game.has_ability(id, &AbilityDef::CrewIncreasedPowerAbility))
+    {
+        p + 2
     } else {
         p
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ActiveCrewState {
+    pub source: ObjId,
+    pub saddle: bool,
+    pub need: i32,
+    pub selected_power: i32,
+}
+
+fn find_crew_or_saddle_cost(costs: &[CostDef]) -> Option<(i32, bool)> {
+    for c in costs {
+        match c {
+            CostDef::CrewCost { value } => return Some((*value, false)),
+            CostDef::SaddleCost { value } => return Some((*value, true)),
+            CostDef::OrCost { costs: inner } => {
+                if let Some(found) = find_crew_or_saddle_cost(inner) {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+pub fn active_crew_state_slices(game: &Game, seat: Seat, objs: &[ObjId], required: bool) -> Option<ActiveCrewState> {
+    if required {
+        return None;
+    }
+    let unpaid_idx = game.unpaid?;
+    if game.mana_paid != Some(unpaid_idx) {
+        return None;
+    }
+    let item = game.stack.get(unpaid_idx)?;
+    if item.controller != seat {
+        return None;
+    }
+    let def = game.item_def(item);
+    let (need, saddle) = if let Some((ab_i, _)) = item.ability {
+        let (_, _, _, costs, _) = def.abilities.get(ab_i)?.activated()?;
+        find_crew_or_saddle_cost(costs)?
+    } else {
+        find_crew_or_saddle_cost(&def.spell.costs).or_else(|| {
+            if item.kicked {
+                def.abilities.iter().find_map(|a| match a {
+                    AbilityDef::TeamworkAbility { n, .. } => Some((*n, false)),
+                    _ => None,
+                })
+            } else {
+                None
+            }
+        })?
+    };
+    if !objs.iter().all(|&o| {
+        o != item.card
+            && (o.0 as usize) < game.objs.len()
+            && game.obj(o).zone == Zone::Battlefield
+            && game.obj(o).controller == seat
+    }) {
+        return None;
+    }
+    let selected_power: i32 = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&c| {
+            c != item.card
+                && game.obj(c).controller == seat
+                && !game.obj(c).tapped
+                && game.has_type(c, CardType::Creature)
+                && !objs.contains(&c)
+        })
+        .map(|c| creature_crew_power(game, c, saddle))
+        .sum();
+    Some(ActiveCrewState { source: item.card, saddle, need, selected_power })
+}
+
+#[inline]
+pub fn active_crew_state(game: &Game, seat: Seat, q: &Query) -> Option<ActiveCrewState> {
+    match q {
+        Query::Cards { objs, required } => active_crew_state_slices(game, seat, objs, *required),
+        _ => None,
     }
 }
 
@@ -791,8 +1029,8 @@ fn cards_with(
     required: bool,
     pb: Option<&crate::playbook::Playbook>,
 ) -> Answer {
-    if let Some(crew) = game.crewing.as_ref() {
-        if !required && (crew.confirmed || crew.selected_power >= crew.need || objs.is_empty()) {
+    if let Some(crew) = active_crew_state_slices(game, seat, objs, required) {
+        if crew.selected_power >= crew.need || objs.is_empty() {
             return Answer::Bool(false);
         }
         let rem = (crew.need - crew.selected_power).max(1);
@@ -809,9 +1047,7 @@ fn cards_with(
         if let Some(o) = pick {
             return Answer::Obj(o);
         }
-        if !required {
-            return Answer::Bool(false);
-        }
+        return Answer::Bool(false);
     }
     let own_hand = objs.iter().all(|o| game.obj(*o).zone == Zone::Hand && game.obj(*o).owner == seat);
     if !required && own_hand {
@@ -1575,49 +1811,61 @@ mod tests {
 
     #[test]
     fn crew_cost_stops_once_power_met_and_prefers_sick_or_min_sufficient_creature() {
-        use playmat_engine::state::CrewPrompt;
+        use playmat_engine::state::StackItem;
         let db = playmat_engine::cards();
         let deck = Deck::parse("d", "20 Forest\n4 Llanowar Elves\n4 Grizzly Bears\n4 Colossal Dreadmaw\n");
         let mut game = new_duel(&db, [&deck, &deck], 7, 0).unwrap();
+        let parhelion_def = db.get("Parhelion II").expect("Parhelion II");
         let bear_def = db.get("Grizzly Bears").unwrap();
         let dread_def = db.get("Colossal Dreadmaw").unwrap();
         let elf_def = db.get("Llanowar Elves").unwrap();
 
+        let parhelion = game.create_obj(parhelion_def.clone(), 0, Zone::Battlefield);
         let sick_bear_1 = game.create_obj(bear_def.clone(), 0, Zone::Battlefield);
         game.obj_mut(sick_bear_1).sick = true;
-        let sick_bear_2 = game.create_obj(bear_def.clone(), 0, Zone::Battlefield);
+        let sick_bear_2 = game.create_obj(bear_def, 0, Zone::Battlefield);
         game.obj_mut(sick_bear_2).sick = true;
         let healthy_dread = game.create_obj(dread_def, 0, Zone::Battlefield);
         game.obj_mut(healthy_dread).sick = false;
         let healthy_elf = game.create_obj(elf_def, 0, Zone::Battlefield);
         game.obj_mut(healthy_elf).sick = false;
-        std::sync::Arc::make_mut(&mut game.battlefield).extend([sick_bear_1, sick_bear_2, healthy_dread, healthy_elf]);
+        std::sync::Arc::make_mut(&mut game.battlefield).extend([
+            parhelion,
+            sick_bear_1,
+            sick_bear_2,
+            healthy_dread,
+            healthy_elf,
+        ]);
 
-        // Step 1: Crew 4 withselected_power=0 -> must pick a summoning-sick 2/2 over healthy 6/6 attacker!
-        game.crewing = Some(CrewPrompt {
-            saddle: false,
-            need: 4,
-            selected_power: 0,
-            chosen: vec![],
-            confirmed: false,
+        let crew_ab_idx = parhelion_def
+            .abilities
+            .iter()
+            .position(|a| {
+                a.activated().is_some_and(|(_, _, _, cs, _)| {
+                    cs.iter().any(|c| matches!(c, CostDef::CrewCost { .. }))
+                })
+            })
+            .expect("Parhelion II Crew ability");
+        let zcc = game.obj(parhelion).zcc;
+        std::sync::Arc::make_mut(&mut game.stack).push(StackItem {
+            ability: Some((crew_ab_idx, zcc)),
+            def: Some(parhelion_def),
+            ..StackItem::spell(parhelion, 0)
         });
+        game.unpaid = Some(0);
+        game.mana_paid = Some(0);
+
+        // Step 1: Crew 4 with selected_power=0 -> must pick a summoning-sick 2/2 over healthy 6/6 attacker!
         let q1 = Query::Cards { objs: vec![healthy_dread, healthy_elf, sick_bear_1, sick_bear_2], required: false };
         let a1 = Policy::version(2).answer(&game, 0, &q1);
         assert!(matches!(a1, Answer::Obj(id) if id == sick_bear_1 || id == sick_bear_2), "got {a1:?}");
 
-        // Step 2: selected_power=4 >= need=4 -> must return Answer::Bool(false) instead of tapping remaining creatures!
-        game.crewing = Some(CrewPrompt {
-            saddle: false,
-            need: 4,
-            selected_power: 4,
-            chosen: vec![sick_bear_1, sick_bear_2],
-            confirmed: false,
-        });
-        let q2 = Query::Cards { objs: vec![healthy_dread, healthy_elf], required: false };
-        assert_eq!(Policy::version(2).answer(&game, 0, &q2), Answer::Bool(false));
+        // Step 2: sick_bear_1 already chosen (`!objs.contains`) -> selected_power=2, picks sick_bear_2
+        let q1b = Query::Cards { objs: vec![healthy_dread, healthy_elf, sick_bear_2], required: false };
+        assert_eq!(Policy::version(2).answer(&game, 0, &q1b), Answer::Obj(sick_bear_2));
 
-        // Step 3: confirmation round (`confirmed = true`) -> must also return Answer::Bool(false)
-        game.crewing.as_mut().unwrap().confirmed = true;
+        // Step 3: both sick 2/2s chosen (`selected_power=4 >= need=4`) -> must return Answer::Bool(false)!
+        let q2 = Query::Cards { objs: vec![healthy_dread, healthy_elf], required: false };
         assert_eq!(Policy::version(2).answer(&game, 0, &q2), Answer::Bool(false));
     }
 
@@ -1666,15 +1914,34 @@ mod tests {
 
     #[test]
     fn or_cost_yes_no_buttons_avoids_lethal_right_button_as_well_as_left() {
+        use playmat_engine::state::StackItem;
         let db = playmat_engine::cards();
         let deck = Deck::parse("d", "20 Forest\n");
         let mut game = new_duel(&db, [&deck, &deck], 13, 0).unwrap();
         game.player_mut(0).life = 2;
-        game.yes_no_buttons = Some(("Tap an untapped creature".into(), "Pay 2 life".into()));
+
+        // 1. Formatted OrCost prompt ("{First} or {second}?")
         let q = Query::YesNo { message: "Tap an untapped creature or pay 2 life?".into() };
         let quick = Policy::version(2).answer(&game, 0, &q);
-        assert_eq!(quick, Answer::Bool(true), "must choose non-lethal left button when right button is lethal");
+        assert_eq!(quick, Answer::Bool(true), "must choose non-lethal left option when right option is lethal");
         let cands = crate::search::candidates(&game, 0, &q, &quick, 8);
-        assert_eq!(cands, vec![Answer::Bool(true)], "search candidates must exclude lethal right button");
+        assert_eq!(cands, vec![Answer::Bool(true)], "search candidates must exclude lethal right option");
+
+        // 2. Committed HEAD OrCost prompt ("pay which cost?") backed by `game.unpaid` + `CostDef::OrCost`
+        let mut custom_def = (*db.get("Forest").unwrap()).clone();
+        custom_def.spell.costs.push(CostDef::OrCost {
+            costs: vec![
+                CostDef::TapSourceCost,
+                CostDef::PayLifeCost { amount: 2 },
+            ],
+        });
+        let src = game.create_obj(std::sync::Arc::new(custom_def), 0, Zone::Stack);
+        std::sync::Arc::make_mut(&mut game.stack).push(StackItem::spell(src, 0));
+        game.unpaid = Some(0);
+        let q_head = Query::YesNo { message: "pay which cost?".into() };
+        let quick_head = Policy::version(2).answer(&game, 0, &q_head);
+        assert_eq!(quick_head, Answer::Bool(true), "HEAD OrCost must also avoid lethal right branch");
+        let cands_head = crate::search::candidates(&game, 0, &q_head, &quick_head, 8);
+        assert_eq!(cands_head, vec![Answer::Bool(true)]);
     }
 }

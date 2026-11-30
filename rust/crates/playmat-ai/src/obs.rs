@@ -1157,7 +1157,7 @@ fn global_with_flags(game: &Game, seat: Seat, q: &Query, flags: &BoardLayerFlags
     debug_assert_eq!(g.len(), GLOB_F_V5);
 
     // Obs v6 additions (indices 113..129): Big-Mana ramp, Delirium, GY reanimation/Vehicles, Crew, mid-resolve, clock
-    encode_global_v6_tail(game, seat, opp, flags, &mut g);
+    encode_global_v6_tail(game, seat, opp, q, flags, &mut g);
     debug_assert_eq!(g.len(), GLOB_F);
     g
 }
@@ -1252,7 +1252,7 @@ fn evasive_combat_clock(game: &Game, atk_seat: Seat, def_seat: Seat, flags: &Boa
     ((guaranteed + fly_through + gnd_through) as f32 / life).min(2.0)
 }
 
-fn encode_global_v6_tail(game: &Game, seat: Seat, opp: Seat, flags: &BoardLayerFlags, g: &mut Vec<f32>) {
+fn encode_global_v6_tail(game: &Game, seat: Seat, opp: Seat, q: &Query, flags: &BoardLayerFlags, g: &mut Vec<f32>) {
     let me = game.player(seat);
     let them = game.player(opp);
     let land_drops_rem = if game.active == Some(seat) {
@@ -1315,11 +1315,9 @@ fn encode_global_v6_tail(game: &Game, seat: Seat, opp: Seat, flags: &BoardLayerF
                 })
         })
         .count();
-    let crew_active = game.crewing.is_some() as u8 as f32;
-    let crew_def = game
-        .crewing
-        .as_ref()
-        .map_or(0.0, |c| ((c.need - c.selected_power).max(0) as f32 / 6.0).min(2.0));
+    let crew = crate::policy::active_crew_state(game, seat, q);
+    let crew_active = crew.is_some() as u8 as f32;
+    let crew_def = crew.map_or(0.0, |c| ((c.need - c.selected_power).max(0) as f32 / 6.0).min(2.0));
     let resolving_or_pending =
         (game.resolving.is_some() || game.moding.is_some() || !game.pending.is_empty()) as u8 as f32;
     let clock_diff =
@@ -1753,8 +1751,8 @@ fn encode_action_v5_tail(
         Query::YesNo { message } => {
             if let Answer::Bool(b) = a {
                 f[75] = if *b { 1.0 } else { -1.0 };
-                if let Some((left, right)) = game.yes_no_buttons.as_ref() {
-                    f[76] = tactical_text_hint(if *b { left } else { right });
+                if let Some((left, right)) = crate::policy::yes_no_choice_texts(game, seat, message) {
+                    f[76] = tactical_text_hint(if *b { &left } else { &right });
                 } else if *b {
                     f[76] = tactical_text_hint(message);
                 }
@@ -1849,18 +1847,13 @@ fn encode_action_v6_tail(
             }
         }
         Query::Cards { .. } => {
-            if let Some(crew) = game.crewing.as_ref() {
+            if let Some(crew) = crate::policy::active_crew_state(game, seat, q) {
                 let need = crew.need.max(1);
                 let rem = (crew.need - crew.selected_power).max(0);
                 match a {
                     Answer::Obj(oid) if (oid.0 as usize) < game.objs.len() => {
                         let o = game.obj(*oid);
-                        let (p, t) = flags.creature_pt(game, *oid, o);
-                        let cp = if !crew.saddle && game.has_ability(*oid, &AbilityDef::CrewSaddleWithToughnessAbility) {
-                            t
-                        } else {
-                            p
-                        };
+                        let cp = crate::policy::creature_crew_power(game, *oid, crew.saddle);
                         f[86] = (cp.max(0) as f32 / need as f32).min(2.0);
                         let sick = o.sick && !flags.has_keyword(game, *oid, o, 6, &AbilityDef::HasteAbility);
                         f[87] = if rem > 0 && (sick || cp >= rem) { 1.0 } else { -0.5 };
@@ -1948,8 +1941,8 @@ fn encode_action_v6_tail(
                 let this_lethal = if *b { tl } else { fl };
                 if this_lethal {
                     f[91] = -1.0;
-                } else if let Some((left, right)) = game.yes_no_buttons.as_ref() {
-                    let txt = if *b { left } else { right };
+                } else if let Some((left, right)) = crate::policy::yes_no_choice_texts(game, seat, message) {
+                    let txt = if *b { &left } else { &right };
                     f[91] = if txt.to_ascii_lowercase().contains("life") { -0.25 } else { 0.5 };
                 }
             }
@@ -2895,7 +2888,7 @@ mod tests {
         g.push((game.stack.len() as f32 / 6.0).clamp(0.0, 1.0));
         g.push((them.mana_pool.total() as f32 / 6.0).clamp(0.0, 1.0));
         let flags = BoardLayerFlags::scan(game);
-        encode_global_v6_tail(game, seat, opp, &flags, &mut g);
+        encode_global_v6_tail(game, seat, opp, q, &flags, &mut g);
         g
     }
 

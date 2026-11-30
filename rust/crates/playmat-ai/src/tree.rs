@@ -159,7 +159,6 @@ pub(crate) fn quiescent(game: &Game) -> bool {
         && game.moding.is_none()
         && game.unpaid.is_none()
         && game.mana_paid.is_none()
-        && game.crewing.is_none()
         && game.pending.is_empty()
         && !matches!(
             game.step,
@@ -302,9 +301,37 @@ fn state_hash(game: &Game, seat: Seat, q: &Query) -> u64 {
     }
     mix_u64(game.exile.len() as u64);
     mix_u64(game.resolving.map_or(u64::MAX, |(ri, id)| ((ri as u64) << 32) | (id.0 as u64)));
-    mix_u64(game.crewing.as_ref().map_or(u64::MAX, |c| {
-        ((c.need.max(0) as u64) << 16) | ((c.selected_power.max(0) as u64) << 2) | ((c.saddle as u64) << 1) | (c.confirmed as u64)
-    }));
+    mix_u64(game.unpaid.map_or(u64::MAX, |u| u as u64));
+    mix_u64(game.mana_paid.map_or(u64::MAX, |u| u as u64));
+    match q {
+        Query::Cards { objs, required } => {
+            mix_u64(((objs.len() as u64) << 1) | (*required as u64));
+            for &oid in objs {
+                let is_opp_hand = (oid.0 as usize) < game.objs.len() && {
+                    let o = game.obj(oid);
+                    o.zone == playmat_engine::state::Zone::Hand && o.owner != seat
+                };
+                mix_u64(if is_opp_hand { 0xdead_beef } else { oid.0 as u64 });
+            }
+        }
+        Query::Target { objs, players, required } => {
+            mix_u64(((objs.len() as u64) << 8) | ((players.len() as u64) << 1) | (*required as u64));
+            for &oid in objs {
+                let is_opp_hand = (oid.0 as usize) < game.objs.len() && {
+                    let o = game.obj(oid);
+                    o.zone == playmat_engine::state::Zone::Hand && o.owner != seat
+                };
+                mix_u64(if is_opp_hand { 0xdead_beef } else { oid.0 as u64 });
+            }
+        }
+        Query::ChooseMode { modes } => {
+            mix_u64(modes.len() as u64);
+            for &m in modes {
+                mix_u64(m as u64);
+            }
+        }
+        _ => {}
+    }
     mix_u64(game.stack.len() as u64);
     for s in game.stack.iter().chain(game.moding.iter()).chain(game.resolving_item.iter()) {
         let ab = s.ability.map_or(255u64, |(i, _)| i as u64);
@@ -2328,7 +2355,7 @@ mod tests {
     #[test]
     fn quiescent_guards_resolving_moding_crewing_unpaid_and_pending() {
         use crate::duel::{new_duel, Deck};
-        use playmat_engine::state::{CrewPrompt, StackItem};
+        use playmat_engine::state::StackItem;
         let db = playmat_engine::cards();
         let d = Deck::parse("d", "20 Mountain\n20 Shock\n");
         let mut g = new_duel(&db, [&d, &d], 3, 0).unwrap();
@@ -2345,14 +2372,9 @@ mod tests {
         assert!(!quiescent(&g_mod), "modal spell prompt must NOT be treated as quiescent");
 
         let mut g_crew = g.clone();
-        g_crew.crewing = Some(CrewPrompt {
-            saddle: false,
-            need: 4,
-            selected_power: 2,
-            chosen: vec![],
-            confirmed: false,
-        });
-        assert!(!quiescent(&g_crew), "mid-crew selection prompt must NOT be treated as quiescent");
+        g_crew.unpaid = Some(0);
+        g_crew.mana_paid = Some(0);
+        assert!(!quiescent(&g_crew), "mid-crew/cost selection prompt must NOT be treated as quiescent");
     }
 
     #[test]
