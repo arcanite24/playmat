@@ -8,6 +8,7 @@
   `hardening-v3`, strided C2 deals, and Phase 8 presets
 """
 
+import inspect
 import json
 import math
 import os
@@ -19,10 +20,12 @@ import sys
 import tempfile
 import threading
 import unittest
+import warnings
 from pathlib import Path
 
 import numpy as np
 import torch
+import torch._dynamo
 import torch.nn as nn
 
 RL_DIR = Path(__file__).resolve().parents[1]
@@ -138,7 +141,8 @@ class TestPhase8DiagInfra(unittest.TestCase):
         for wa in infer_server._COMPILE_A_BUCKETS:
             self.assertEqual(wa % 16, 0)
         self.assertEqual(infer_server._bucket_up_e(1, infer_server._COMPILE_E_BUCKETS_V56), 31)
-        self.assertEqual(infer_server._bucket_up_e(90, infer_server._COMPILE_E_BUCKETS_V56), 95)
+        self.assertEqual(infer_server._bucket_up_e(50, infer_server._COMPILE_E_BUCKETS_V56), 63)
+        self.assertEqual(infer_server._bucket_up_e(90, infer_server._COMPILE_E_BUCKETS_V56), 111)
         self.assertEqual(infer_server._bucket_up_e(96, infer_server._COMPILE_E_BUCKETS_V56), 111)
 
         ct4k = str(RL_DIR / "data/cardtext_v2_4k.npy")
@@ -391,6 +395,8 @@ class TestPhase8DiagInfra(unittest.TestCase):
         np.testing.assert_allclose(v_after.numpy(), (v_before / tau_val).numpy(), atol=1e-4)
 
     def test_selfplay_and_eval_phase8_configs_and_presets(self):
+        self.assertEqual(inspect.signature(colab_phase7_selfplay.wait_unix).parameters["timeout"].default, 360.0)
+        self.assertEqual(inspect.signature(colab_phase7_eval.wait_unix).parameters["timeout"].default, 360.0)
         self.assertGreaterEqual(colab_phase7_selfplay.raise_nofile_limit(4096), 4096)
         cfg = colab_phase7_selfplay.build_ismcts_cfg(
             sock_path="/tmp/t.sock",
@@ -650,6 +656,86 @@ class TestPhase8DiagInfra(unittest.TestCase):
                 for sp in (sock_v6, sock_v5):
                     if os.path.exists(sp):
                         os.unlink(sp)
+
+    def test_compiled_infer_engine_zero_recompiles_and_no_warnings(self):
+        ct4k = str(RL_DIR / "data/cardtext_v2_4k.npy")
+        rng = np.random.default_rng(2026)
+        torch._dynamo.reset()
+        infer_server._configure_dynamo_for_server()
+        self.assertGreaterEqual(torch._dynamo.config.recompile_limit, 256)
+        self.assertGreaterEqual(torch._dynamo.config.cache_size_limit, 256)
+        self.assertFalse(torch._dynamo.config.automatic_dynamic_shapes)
+
+        # Count exact Dynamo graph compilations across 3 distinct models (TxV2 v5, TxV3 v6, Tx v4)
+        comp_cnt = {"n": 0}
+        orig_compile = torch.compile
+
+        def _counting_compile(mod, *args, **kwargs):
+            self.assertEqual(kwargs.get("mode", "default"), "default")
+
+            def _backend(gm, ex):
+                comp_cnt["n"] += 1
+                return gm.forward
+
+            return orig_compile(mod, backend=_backend, dynamic=kwargs.get("dynamic", None))
+
+        models = [
+            rl_model.TxV2(
+                d=64, heads=4, layers=2, ff=128, act_layers=1, buckets=4096,
+                glob_f=113, ent_f=65, act_f=77, threat_dim=8, cardtext_path=ct4k,
+            ).eval(),
+            rl_model.TxV3(
+                d=64, heads=4, layers=2, ff=128, act_layers=1, buckets=4096,
+                text_dim=1088, glob_f=129, ent_f=81, act_f=93, threat_dim=12, cardtext_path=ct4k,
+            ).eval(),
+            rl_model.Tx(
+                d=64, heads=4, layers=2, ff=128, dim=32, trunk=64,
+                val_mlp=1, val_bins=51, gelu=1, glob_f=97, rel=1, act_ent=1, threat_head=1,
+            ).eval(),
+        ]
+        for m in models:
+            infer_server.freeze_card_emb(m)
+
+        engines = []
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            torch.compile = _counting_compile
+            try:
+                for idx, m in enumerate(models):
+                    c_m, _, s_m = infer_server._prepare_model(m, torch.device("cpu"), amp=0, do_compile=True)
+                    engines.append(
+                        infer_server.InferEngine(
+                            c_m, torch.device("cpu"), amp=False, max_batch=512, wait_ms=0.0,
+                            compiled=True, label=f"cm{idx}", state_net=s_m,
+                        )
+                    )
+            finally:
+                torch.compile = orig_compile
+
+            try:
+                # 6 graphs (TxV2 v5) + 6 graphs (TxV3 v6) + 4 graphs (Tx v4) = 16 warmup graphs total
+                self.assertEqual(comp_cnt["n"], 16)
+
+                # Sweep B in (1..512), w_e in (1..96), w_a in (0..32) across all 3 compiled engines -> 0 new compiles!
+                for eng, ver in zip(engines, (5, 6, 4)):
+                    we_list = (7, 31, 63, 79) if ver == 4 else (1, 15, 31, 55, 63, 95)
+                    for B in (1, 5, 8, 16, 42, 128, 256, 512):
+                        for we in we_list:
+                            for wa in (0, 8, 16, 32):
+                                _, p_bytes, _ = _make_wire_request(1, B, we, wa, 0, ver, rng)
+                                rq = queue.Queue()
+                                eng.enqueue_v2(1, B, we, wa, 0, memoryview(p_bytes), rq)
+                                fr = rq.get(timeout=5.0)
+                                self.assertFalse(isinstance(fr, Exception))
+                                _, got_b, _ = struct.unpack("<III", fr[:12])
+                                self.assertEqual(got_b, B)
+
+                self.assertEqual(comp_cnt["n"], 16, "must incur 0 post-warmup recompiles across B=1..512")
+                recomp_warns = [str(w.message) for w in caught if "recompile" in str(w.message).lower()]
+                self.assertEqual(recomp_warns, [])
+            finally:
+                for eng in engines:
+                    eng.stop()
 
 
 if __name__ == "__main__":

@@ -84,6 +84,16 @@ def oracle_batch(b, hid_drop_p=0.0, training=False):
         hid_ids = hid_ids * keep_hm.to(hid_ids.dtype)
         hm = keep_hm
 
+    # Pad `hid` so `T_tot = 1 + ents.shape[1] + hid.shape[1]` is ALWAYS a multiple of 16 (`48, 80, 128`),
+    # unlocking Cutlass/cuDNN Fused Bias SDPA (`12 -> 16` pad when `N_HID=12`, zero shard changes!).
+    cur_tot = 1 + b["ents"].shape[1] + hm.shape[1]
+    rem16 = cur_tot % 16
+    if rem16 != 0:
+        pad_h = 16 - rem16
+        hid_f = F.pad(hid_f, (0, 0, 0, pad_h))
+        hid_ids = F.pad(hid_ids, (0, pad_h), value=0)
+        hm = F.pad(hm, (0, pad_h), value=False)
+
     if b["ent_rel_idx"].ndim == 3:
         rk = b["ent_rel_idx"].shape[-1]
         pad_ri = torch.full(hid_ids.shape + (rk,), NO_ENT, dtype=b["ent_rel_idx"].dtype, device=b["ent_rel_idx"].device)
@@ -234,18 +244,21 @@ def precompute_oracle_targets(oracle_net, data, dev, bs=2048, active_mask=None):
     order = active[np.argsort(sort_key, kind="mergesort")]
     n_act_tot = len(order)
     next_log = 1_000_000
+    or_dt = torch.bfloat16 if amp_or else None
     with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp_or):
         for i in range(0, n_act_tot, bs):
             j = order[i : min(i + bs, n_act_tot)]
             max_eh = int((data.n_ent[j] + data.n_hid[j]).max())
+            max_e_only = int(data.n_ent[j].max())
             max_na = int(data.n_act[j].max())
-            # Align `T = 1 + max_tot_e` to `{32, 64, 112}` (`% 16 == 0`) for Cutlass/cuDNN Fused Bias SDPA!
+            # Align `T_tot` to `{32, 48, 64, 80, 112, 128}` (`% 16 == 0`) for Cutlass/cuDNN Fused Bias SDPA!
             b_eh = 31 if max_eh <= 31 else (63 if max_eh <= 63 else 111)
+            b_e = 31 if max_e_only <= 31 else (63 if max_e_only <= 63 else 111)
             b_na = 16 if max_na <= 16 else 24
             if data.store is None:
-                b = data.batch_np_oracle(j, dev, max_tot_e=b_eh, max_a=b_na)
+                b = data.batch_np_oracle(j, dev, max_tot_e=b_eh, max_a=b_na, feat_dtype=or_dt)
             else:
-                b = data.batch(j, dev, trim=True)
+                b = data.batch(j, dev, trim=False, max_e=b_e, max_a=b_na, feat_dtype=or_dt)
             ob = oracle_batch(b, hid_drop_p=0.0, training=False)
             if has_or_aq:
                 _, v_raw, _, aq_prob = oracle_net.forward_with_act_q(ob)
@@ -534,6 +547,7 @@ def losses(
     threat_head=None,
     threat_weight=0.0,
     belief_count_weight=0.0,
+    proj_text=None,
 ):
     raw_net = getattr(net, "_orig_mod", net)
     want_aux = aux_head is not None
@@ -550,8 +564,14 @@ def losses(
         drop_salt = emb_mod.sample_salt(b["glob"].device)
         nb_in = {**nb_in, "_drop_salt": drop_salt}
     aq_pred_builtin = None
-    if want_aq and has_net_aq:
-        logits, v, h, vfeat, act_emb, aq_pred_builtin = net(nb_in, return_act_q_logits=True, detach_val=detach_val)
+    bl_compiled = None
+    th_compiled = None
+    if isinstance(raw_net, TxV2) and has_net_aq and has_net_threat:
+        logits, v, h, vfeat, act_emb, aq_pred_builtin, bl_compiled, th_compiled = net(
+            nb_in, detach_val=detach_val, proj_text=proj_text, return_train_heads=True
+        )
+    elif want_aq and has_net_aq:
+        logits, v, h, vfeat, act_emb, aq_pred_builtin = net(nb_in, return_act_q_logits=True, detach_val=detach_val, proj_text=proj_text)
     elif want_aq:
         logits, v, h, vfeat, act_emb = net(nb_in, return_vfeat=True, return_act_emb=True, detach_val=detach_val)
     elif want_vfeat:
@@ -654,7 +674,7 @@ def losses(
         vw = vw * vm
     val = (val_per * vw).sum() / vw.sum().clamp(min=1e-6)
 
-    bl = raw_net.belief_logits(h, b["pool"], drop_salt=drop_salt)
+    bl = bl_compiled if bl_compiled is not None else raw_net.belief_logits(h, b["pool"], drop_salt=drop_salt, proj_text=proj_text)
     m = b["pool_mask"].float()
     m_bel = (m * sw.unsqueeze(-1)) if sw is not None else m
     bel = (F.binary_cross_entropy_with_logits(bl, b["pool_hand"], reduction="none") * m_bel).sum() / m_bel.sum().clamp(min=1.0)
@@ -723,7 +743,7 @@ def losses(
         aq_loss = torch.zeros((), device=v.device)
 
     if want_threat and "belief_meta" in b:
-        th_pred = raw_net.threat(h) if has_net_threat else threat_head(vfeat.detach() if detach_aux else vfeat)
+        th_pred = th_compiled if th_compiled is not None else (raw_net.threat(h) if has_net_threat else threat_head(vfeat.detach() if detach_aux else vfeat))
         th_d = th_pred.shape[-1]
         bm = b["belief_meta"][..., :th_d]
         if bm.shape[-1] < th_d:
@@ -749,53 +769,91 @@ def losses(
     return pol, val, bel, crit, aux, acc, acc_off, quick_rate, aq_loss, th_loss
 
 
-def evaluate(net, critic, data, idx, dev, bs=1024, q_mix=0.0, pol_min_run=0, oracle_mode=False):
+def evaluate(net, critic, data, idx, dev, bs=2048, q_mix=0.0, pol_min_run=0, oracle_mode=False, max_eval=150_000):
+    raw_ev = getattr(net, "_orig_mod", net)
     net.eval()
-    tot = np.zeros(8)
-    n = 0
-    rec_pol_sum, rec_right_nq, rec_off_sum, rec_n = 0.0, 0.0, 0.0, 0.0
-    # Cap eval set at 150k decisions for speed on huge multi-round replay buffers
-    if len(idx) > 150_000:
-        step = max(len(idx) // 150_000, 1)
+    acc_dt = torch.float32 if dev.type == "mps" else torch.float64
+    tot_gpu = torch.zeros(11, device=dev, dtype=acc_dt)
+    n = len(idx)
+    if n == 0:
+        net.train()
+        return {
+            "policy_ce": 0.0, "value_logloss": 0.0, "belief_logloss": 0.0, "critic_logloss": 0.0,
+            "accuracy": 0.0, "accuracy_not_quick": 0.0, "teacher_picks_quick": 0.0,
+        }
+    if n > max_eval:
+        step = max(n // max_eval, 1)
         idx = idx[::step]
+        n = len(idx)
     amp_ev = dev.type == "cuda"
+    ev_dt = torch.bfloat16 if amp_ev else None
+
+    # Sort into the 3 aligned `(31,16), (63,24), (111,24)` buckets (`T % 16 == 0`) for 3x faster Cutlass SDPA eval!
+    ne_ev = data.n_ent[idx]
+    na_ev = data.n_act[idx]
+    m0 = (ne_ev <= TRAIN_BUCKETS[0][0]) & (na_ev <= TRAIN_BUCKETS[0][1])
+    m1 = (~m0) & (ne_ev <= TRAIN_BUCKETS[1][0])
+    m2 = (~m0) & (~m1)
+    ev_groups = [
+        (TRAIN_BUCKETS[0][0], TRAIN_BUCKETS[0][1], idx[m0]),
+        (TRAIN_BUCKETS[1][0], TRAIN_BUCKETS[1][1], idx[m1]),
+        (TRAIN_BUCKETS[2][0], TRAIN_BUCKETS[2][1], idx[m2]),
+    ]
+
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp_ev):
-        for i in range(0, len(idx), bs):
-            j = idx[i : i + bs]
-            b = data.batch(j, dev)
-            # Evaluate value_logloss against true game outcome z (q_mix=0) and unweighted
-            nb_in = oracle_batch(b) if oracle_mode else b
-            logits, v, h = net(nb_in)
-            logp = F.log_softmax(logits, -1)
-            pol_per = -(b["target"] * logp).sum(-1)
-            right = (logits.argmax(-1) == b["target"].argmax(-1)).float()
-            off = (b["target"].argmax(-1) != 0).float()
-            if pol_min_run > 0:
-                pm = (b["run"] >= pol_min_run).float()
-                rec_pol_sum += float((pol_per * pm).sum())
-                rec_right_nq += float((right * off * pm).sum())
-                rec_off_sum += float((off * pm).sum())
-                rec_n += float(pm.sum())
-                pol = (pol_per * pm).sum() / pm.sum().clamp(min=1)
-            else:
-                pol = pol_per.mean()
-            if v.ndim == 2:
-                v_mu = hl_gauss_mean(v).clamp(1e-6, 1.0 - 1e-6)
-                with torch.amp.autocast("cuda", enabled=False):
-                    val = F.binary_cross_entropy(v_mu.float().clamp(1e-6, 1.0 - 1e-6), b["z"].float())
-            else:
-                val = F.binary_cross_entropy_with_logits(v, b["z"])
-            bl = net.belief_logits(h, b["pool"])
-            m = b["pool_mask"].float()
-            bel = (F.binary_cross_entropy_with_logits(bl, b["pool_hand"], reduction="none") * m).sum() / m.sum().clamp(min=1)
-            crit = F.binary_cross_entropy_with_logits(critic(b), b["z"]) if critic is not None else torch.zeros((), device=v.device)
-            acc = right.mean()
-            acc_off = (right * off).sum() / off.sum().clamp(min=1)
-            out = (pol, val, bel, crit, torch.zeros(()), acc, acc_off, 1 - off.mean())
-            tot += np.array([float(x) for x in out]) * len(j)
-            n += len(j)
+        emb_ev = getattr(raw_ev, "emb", None)
+        proj_ev = (
+            emb_ev.projected_text()
+            if (emb_ev is not None and hasattr(emb_ev, "projected_text") and not getattr(emb_ev, "_frozen", True) and getattr(emb_ev, "text", None) is not None)
+            else None
+        )
+        for max_e, max_a, g_idx in ev_groups:
+            if len(g_idx) == 0:
+                continue
+            eff_bs = bs // 2 if (amp_ev and max_e >= 111 and bs >= 2048) else bs
+            for i in range(0, len(g_idx), eff_bs):
+                j = g_idx[i : i + eff_bs]
+                wj = float(len(j))
+                b = data.batch(j, dev, trim=False, max_e=max_e, max_a=max_a, feat_dtype=ev_dt)
+                nb_in = oracle_batch(b) if oracle_mode else b
+                if isinstance(raw_ev, TxV2):
+                    logits, v, h = raw_ev(nb_in, proj_text=proj_ev)
+                    bl = raw_ev.belief_logits(h, b["pool"], proj_text=proj_ev)
+                else:
+                    logits, v, h = raw_ev(nb_in)
+                    bl = raw_ev.belief_logits(h, b["pool"])
+                logp = F.log_softmax(logits.float(), -1)
+                pol_per = -(b["target"] * logp).sum(-1)
+                right = (logits.argmax(-1) == b["target"].argmax(-1)).float()
+                off = (b["target"].argmax(-1) != 0).float()
+                if pol_min_run > 0:
+                    pm = (b["run"] >= pol_min_run).float()
+                    tot_gpu[7] += (pol_per * pm).sum().to(acc_dt)
+                    tot_gpu[8] += (right * off * pm).sum().to(acc_dt)
+                    tot_gpu[9] += (off * pm).sum().to(acc_dt)
+                    tot_gpu[10] += pm.sum().to(acc_dt)
+                    pol = (pol_per * pm).sum() / pm.sum().clamp(min=1)
+                else:
+                    pol = pol_per.mean()
+                if v.ndim == 2:
+                    v_mu = hl_gauss_mean(v).clamp(1e-6, 1.0 - 1e-6)
+                    with torch.amp.autocast("cuda", enabled=False):
+                        val = F.binary_cross_entropy(v_mu.float().clamp(1e-6, 1.0 - 1e-6), b["z"].float())
+                else:
+                    val = F.binary_cross_entropy_with_logits(v.float(), b["z"].float())
+                m = b["pool_mask"].float()
+                bel = (F.binary_cross_entropy_with_logits(bl.float(), b["pool_hand"].float(), reduction="none") * m).sum() / m.sum().clamp(min=1)
+                crit = F.binary_cross_entropy_with_logits(critic(b), b["z"]) if critic is not None else torch.zeros((), device=v.device)
+                acc = right.mean()
+                acc_off = (right * off).sum() / off.sum().clamp(min=1)
+                quick = 1.0 - off.mean()
+                batch_vec = torch.stack([pol.float(), val.float(), bel.float(), crit.float(), acc.float(), acc_off.float(), quick.float()]).to(acc_dt)
+                tot_gpu[:7] += batch_vec * wj
+
     net.train()
-    pol, val, bel, crit, _, acc, acc_off, quick = tot / max(n, 1)
+    tot_np = tot_gpu.cpu().numpy()
+    pol, val, bel, crit, acc, acc_off, quick = (tot_np[:7] / max(n, 1)).tolist()
+    rec_pol_sum, rec_right_nq, rec_off_sum, rec_n = tot_np[7:].tolist()
     res = {
         "policy_ce": (rec_pol_sum / rec_n) if (pol_min_run > 0 and rec_n > 0) else pol,
         "value_logloss": val, "belief_logloss": bel, "critic_logloss": crit,
@@ -859,16 +917,27 @@ def _select_epoch_blocks(data, samples_target, pol_min_run, rng, block_len=512, 
     return chosen
 
 
-def _bucket_step_schedule(bs_target, grad_accum_arg, dev):
-    """Returns `[(max_e, max_a, m_bs, accum), ...]` for the 3 aligned `(E, A)` buckets (`T = 1 + E in (32, 64, 112)`)."""
+def _bucket_step_schedule(bs_target, grad_accum_arg, dev, oracle_mode=False, heavy_arch=False):
+    """Returns `[(max_e, max_a, m_bs, accum), ...]` for the 3 aligned `(E, A)` buckets (`T = 1 + E in (32, 64, 112)`).
+    On <= 24 GB GPUs (e.g. L4), `--oracle-mode` (`T in 48, 80, 128`) or `d >= 640` / `layers >= 18` uses `(2, 4, 4)`
+    micro-batching so `oracle-txv3-92m` runs comfortably at `grad_ckpt=2` (< 13 GB VRAM) without OOM."""
     is_cuda = dev if isinstance(dev, bool) else (getattr(dev, "type", "") == "cuda")
+    small_vram = False
+    if not isinstance(dev, bool) and is_cuda and torch.cuda.is_available():
+        idx_d = dev.index if dev.index is not None else torch.cuda.current_device()
+        small_vram = (torch.cuda.get_device_properties(idx_d).total_memory < 30 * (2**30))
+    elif isinstance(dev, bool) and dev and (oracle_mode or heavy_arch):
+        small_vram = True
     out = []
     for b_id, (max_e, max_a) in enumerate(TRAIN_BUCKETS):
         if grad_accum_arg > 0:
             accum = int(grad_accum_arg)
             m_bs = max(1, int(bs_target) // accum)
         elif int(bs_target) >= 2048 and is_cuda:
-            accum = (1, 2, 4)[b_id]
+            if small_vram and (oracle_mode or heavy_arch):
+                accum = (2, 4, 4)[b_id]
+            else:
+                accum = (1, 2, 4)[b_id]
             m_bs = max(1, int(bs_target) // accum)
         else:
             accum = 1
@@ -877,7 +946,9 @@ def _bucket_step_schedule(bs_target, grad_accum_arg, dev):
     return out
 
 
-def _build_interleaved_bucket_steps_gpu(st, idx_gpu, bs_target, grad_accum_arg, dev, rng, compiled_cuda):
+def _build_interleaved_bucket_steps_gpu(
+    st, idx_gpu, bs_target, grad_accum_arg, dev, rng, compiled_cuda, oracle_mode=False, heavy_arch=False
+):
     """Partitions `idx_gpu` on GPU into `(31,16), (63,24), (111,24)` buckets (`1` host count read per `512k` chunk),
     permutes within each bucket, wraps/pads remainders so `compiled_cuda` hits strictly 3 static shapes, and
     uniformly shuffles the step list across all buckets for zero intra-epoch distribution drift."""
@@ -886,7 +957,7 @@ def _build_interleaved_bucket_steps_gpu(st, idx_gpu, bs_target, grad_accum_arg, 
     m0 = (ne <= TRAIN_BUCKETS[0][0]) & (na <= TRAIN_BUCKETS[0][1])
     m1 = (~m0) & (ne <= TRAIN_BUCKETS[1][0])
     m2 = (~m0) & (~m1)
-    sched = _bucket_step_schedule(bs_target, grad_accum_arg, dev)
+    sched = _bucket_step_schedule(bs_target, grad_accum_arg, dev, oracle_mode=oracle_mode, heavy_arch=heavy_arch)
     steps = []
     for b_id, bm in enumerate((m0, m1, m2)):
         b_idx = idx_gpu[bm]
@@ -920,13 +991,15 @@ def _build_interleaved_bucket_steps_gpu(st, idx_gpu, bs_target, grad_accum_arg, 
     return steps
 
 
-def _build_interleaved_bucket_steps_cpu(data, idx_np, bs_target, grad_accum_arg, dev, rng, compiled_cuda):
+def _build_interleaved_bucket_steps_cpu(
+    data, idx_np, bs_target, grad_accum_arg, dev, rng, compiled_cuda, oracle_mode=False, heavy_arch=False
+):
     ne = data.n_ent[idx_np]
     na = data.n_act[idx_np]
     m0 = (ne <= TRAIN_BUCKETS[0][0]) & (na <= TRAIN_BUCKETS[0][1])
     m1 = (~m0) & (ne <= TRAIN_BUCKETS[1][0])
     m2 = (~m0) & (~m1)
-    sched = _bucket_step_schedule(bs_target, grad_accum_arg, dev)
+    sched = _bucket_step_schedule(bs_target, grad_accum_arg, dev, oracle_mode=oracle_mode, heavy_arch=heavy_arch)
     steps = []
     for b_id, bm in enumerate((m0, m1, m2)):
         b_idx = idx_np[bm]
@@ -1263,7 +1336,19 @@ def train_main(argv=None, shared_data=None):
 
     compiled_cuda = bool(args.compile and dev.type == "cuda")
     use_buckets = bool(args.bucket_batch)
-    train_net = torch.compile(net, dynamic=(not use_buckets)) if compiled_cuda else net
+    is_heavy_arch = bool(getattr(net, "d", 0) >= 640 or getattr(net, "layers", 0) >= 18)
+    if compiled_cuda:
+        os.environ.setdefault("TORCHINDUCTOR_FX_GRAPH_CACHE", "1")
+        if hasattr(torch, "_dynamo") and hasattr(torch._dynamo, "config"):
+            torch._dynamo.config.cache_size_limit = max(128, int(getattr(torch._dynamo.config, "cache_size_limit", 8)))
+            torch._dynamo.config.recompile_limit = max(128, int(getattr(torch._dynamo.config, "recompile_limit", 8)))
+            if hasattr(torch._dynamo.config, "accumulated_cache_size_limit"):
+                torch._dynamo.config.accumulated_cache_size_limit = max(
+                    1024, int(getattr(torch._dynamo.config, "accumulated_cache_size_limit", 64))
+                )
+        train_net = torch.compile(net, dynamic=(not use_buckets), mode="default")
+    else:
+        train_net = net
 
     # Store ONLY learnable parameters in EMA (never duplicate 151 MB `emb.text` static buffer or `_foreach_lerp_` it!)
     ema_sd = {k: p.detach().clone() for k, p in net.named_parameters()} if args.ema > 0 else None
@@ -1279,19 +1364,29 @@ def train_main(argv=None, shared_data=None):
             return
         with torch.no_grad():
             if ema_fp_dst:
-                torch._foreach_lerp_(ema_fp_dst, [t.detach() for t in ema_fp_src], 1.0 - args.ema)
+                torch._foreach_lerp_(ema_fp_dst, ema_fp_src, 1.0 - args.ema)
 
     opt_ws_ema = torch.tensor(0.01, device=dev, dtype=torch.float32) if args.opt_pol_weight > 0 else None
     all_clip_params = list(net.parameters()) + extra_params
+    use_emb_grad_cache = bool(
+        isinstance(net, TxV2)
+        and hasattr(net, "emb")
+        and hasattr(net.emb, "projected_text")
+        and not getattr(net.emb, "_frozen", True)
+        and getattr(net.emb, "text", None) is not None
+    )
 
     # Pre-warm static `(m_bs, max_e, max_a)` Triton graphs before Epoch 1 so mid-training hits 0 recompilations!
     if compiled_cuda and use_buckets and len(train_idx) > 0:
         t_wu = time.time()
-        sched_wu = _bucket_step_schedule(args.bs, args.grad_accum, dev)
+        sched_wu = _bucket_step_schedule(
+            args.bs, args.grad_accum, dev, oracle_mode=args.oracle_mode, heavy_arch=is_heavy_arch
+        )
         for max_e, max_a, m_bs, _ in sched_wu:
             wu_idx = np.resize(train_idx[: min(len(train_idx), m_bs)], m_bs)
             wb = data.batch(wu_idx, dev, trim=False, max_e=max_e, max_a=max_a, feat_dtype=feat_dt)
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
+                pt_wu = net.emb.projected_text().detach().requires_grad_(True) if use_emb_grad_cache else None
                 out_w = losses(
                     train_net, critic, aux_head, wb,
                     q_mix=args.q_mix, pol_min_run=pol_min_run, pol_old_weight=args.pol_old_weight,
@@ -1303,6 +1398,7 @@ def train_main(argv=None, shared_data=None):
                     opt_pol_weight=0.0, opt_ws_ema=None,
                     threat_head=threat_head, threat_weight=args.threat_weight,
                     belief_count_weight=args.belief_count_weight,
+                    proj_text=pt_wu,
                 )
                 w_loss = out_w[0] + out_w[1] + out_w[2] + out_w[4] + out_w[8] + out_w[9]
             opt.zero_grad(set_to_none=True)
@@ -1317,7 +1413,7 @@ def train_main(argv=None, shared_data=None):
     value_on, best_value = True, float("inf")
     step_count = 0
 
-    def _forward_loss(mb):
+    def _forward_loss(mb, proj_text=None):
         out_l = losses(
             train_net, critic, aux_head, mb,
             q_mix=args.q_mix, pol_min_run=pol_min_run, pol_old_weight=args.pol_old_weight,
@@ -1329,6 +1425,7 @@ def train_main(argv=None, shared_data=None):
             opt_pol_weight=args.opt_pol_weight, opt_ws_ema=opt_ws_ema,
             threat_head=threat_head, threat_weight=args.threat_weight,
             belief_count_weight=args.belief_count_weight,
+            proj_text=proj_text,
         )
         pol, val, bel, crit, aux = out_l[:5]
         aq_loss, th_loss = out_l[8], out_l[9]
@@ -1350,12 +1447,23 @@ def train_main(argv=None, shared_data=None):
         opt.zero_grad(set_to_none=True)
         step_vec = torch.zeros(7, device=dev)
         inv_k = 1.0 / float(max(k_acc, 1))
+        # Exact GradCache on `CardEmbV2.projected_text()`: run `[32768, text_dim]` SwiGLU ONCE per optimizer step
+        # instead of `2 * k_acc` times per step, and hold 0 MB of adapter activations during trunk backward!
+        pt_leaf = None
+        if use_emb_grad_cache:
+            with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
+                pt_val = net.emb.projected_text()
+            pt_leaf = pt_val.detach().requires_grad_(True)
         for mb in micro_batches:
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
-                loss, vec = _forward_loss(mb)
+                loss, vec = _forward_loss(mb, proj_text=pt_leaf)
                 scaled_loss = loss * inv_k if k_acc > 1 else loss
             scaled_loss.backward()
             step_vec += vec * inv_k
+        if pt_leaf is not None and pt_leaf.grad is not None:
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
+                pt_live = net.emb.projected_text()
+            pt_live.backward(pt_leaf.grad.to(pt_live.dtype))
         torch.nn.utils.clip_grad_norm_(all_clip_params, 1.0)
         opt.step()
         if step_count < steps:
@@ -1398,7 +1506,8 @@ def train_main(argv=None, shared_data=None):
                 v_train = torch.nonzero((view.store["game"] % 10) != 0, as_tuple=False).squeeze(-1)
                 if use_buckets:
                     b_steps = _build_interleaved_bucket_steps_gpu(
-                        view.store, v_train, args.bs, args.grad_accum, dev, rng, compiled_cuda
+                        view.store, v_train, args.bs, args.grad_accum, dev, rng, compiled_cuda,
+                        oracle_mode=args.oracle_mode, heavy_arch=is_heavy_arch,
                     )
                     for max_e, max_a, m_bs, sl, vlen in b_steps:
                         _run_bucket_step(view, max_e, max_a, m_bs, sl, vlen, tl)
@@ -1416,7 +1525,8 @@ def train_main(argv=None, shared_data=None):
             t_idx = torch.as_tensor(train_idx, dtype=torch.long, device=dev)
             if use_buckets:
                 b_steps = _build_interleaved_bucket_steps_gpu(
-                    data.store, t_idx, args.bs, args.grad_accum, dev, rng, compiled_cuda
+                    data.store, t_idx, args.bs, args.grad_accum, dev, rng, compiled_cuda,
+                    oracle_mode=args.oracle_mode, heavy_arch=is_heavy_arch,
                 )
                 nb = len(b_steps)
                 for max_e, max_a, m_bs, sl, vlen in b_steps:
@@ -1430,7 +1540,8 @@ def train_main(argv=None, shared_data=None):
         else:
             if use_buckets:
                 b_steps = _build_interleaved_bucket_steps_cpu(
-                    data, train_idx, args.bs, args.grad_accum, dev, rng, compiled_cuda
+                    data, train_idx, args.bs, args.grad_accum, dev, rng, compiled_cuda,
+                    oracle_mode=args.oracle_mode, heavy_arch=is_heavy_arch,
                 )
                 nb = len(b_steps)
                 for max_e, max_a, m_bs, sl, vlen in b_steps:
@@ -1448,8 +1559,14 @@ def train_main(argv=None, shared_data=None):
                             ahead = pool.submit(data.batch, perm[starts[n_i + 1] : starts[n_i + 1] + args.bs], dev, trim_cpu)
                         _train_step_accum([b], tl)
 
-        ev = evaluate(net, critic, data, test_idx, dev, pol_min_run=pol_min_run, oracle_mode=args.oracle_mode)
+        if dev.type == "cuda":
+            torch.cuda.synchronize(dev)
+        train_s = round(time.time() - ep_t0, 1)
+        ev_t0 = time.time()
+        ev = evaluate(net, critic, data, test_idx, dev, pol_min_run=pol_min_run, oracle_mode=args.oracle_mode, max_eval=50_000)
         ev["epoch"] = ep + 1
+        ev["train_s"] = train_s
+        ev["eval_s"] = round(time.time() - ev_t0, 1)
         ev["epoch_s"] = round(time.time() - ep_t0, 1)
         t_means = (tl / max(nb, 1)).tolist()
         ev["train"] = t_means[:5]

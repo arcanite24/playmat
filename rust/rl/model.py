@@ -271,9 +271,25 @@ def _gelu(x):
 
 
 
+_HL_EDGES_CACHE = {}
+_HL_CENTERS_CACHE = {}
+
+
+def _is_compiling():
+    comp = getattr(torch, "compiler", None)
+    return bool(comp is not None and hasattr(comp, "is_compiling") and comp.is_compiling())
+
+
 def hl_gauss_targets(z, n_bins=21, sigma_ratio=0.75):
     """Exact HL-Gauss categorical target distribution over [0, 1] via Gaussian CDF differences (Stop Regressing, ICML 2024)."""
-    edges = torch.linspace(0.0, 1.0, n_bins + 1, device=z.device, dtype=torch.float32)
+    if _is_compiling():
+        edges = torch.linspace(0.0, 1.0, n_bins + 1, device=z.device, dtype=torch.float32)
+    else:
+        key = (z.device, int(n_bins))
+        edges = _HL_EDGES_CACHE.get(key)
+        if edges is None:
+            edges = torch.linspace(0.0, 1.0, n_bins + 1, device=z.device, dtype=torch.float32)
+            _HL_EDGES_CACHE[key] = edges
     sigma = float(sigma_ratio) / float(n_bins - 1)
     zc = z.float().clamp(0.0, 1.0).unsqueeze(-1)
     cdf = 0.5 * (1.0 + torch.erf((edges.unsqueeze(0) - zc) / (sigma * (2.0 ** 0.5))))
@@ -286,7 +302,14 @@ def hl_gauss_mean(v_logits):
     if v_logits.ndim == 1:
         return torch.sigmoid(v_logits.float())
     k = v_logits.shape[-1]
-    centers = torch.linspace(0.0, 1.0, k, device=v_logits.device, dtype=torch.float32)
+    if _is_compiling():
+        centers = torch.linspace(0.0, 1.0, k, device=v_logits.device, dtype=torch.float32)
+    else:
+        key = (v_logits.device, int(k))
+        centers = _HL_CENTERS_CACHE.get(key)
+        if centers is None:
+            centers = torch.linspace(0.0, 1.0, k, device=v_logits.device, dtype=torch.float32)
+            _HL_CENTERS_CACHE[key] = centers
     probs = F.softmax(v_logits.float(), dim=-1)
     return (probs * centers).sum(dim=-1)
 
@@ -671,23 +694,30 @@ class CardEmbV2(nn.Module):
     def _drop_scale(self, ids, dtype, salt=None):
         return CardEmb._drop_scale_impl(ids, self.id_drop, dtype, salt=salt)
 
-    def _norm_text(self):
+    def _norm_text(self, dtype=None):
+        dt = dtype
+        if dt is None:
+            if self.text.is_cuda and torch.is_autocast_enabled():
+                dt = torch.get_autocast_gpu_dtype()
+            else:
+                dt = self.text.dtype
+        txt = self.text if self.text.dtype == dt else self.text.to(dt)
         if self.text_dim <= CARDTEXT_V2_DIM:
-            return self.norm(self.text)
-        x_base = self.text[:, :CARDTEXT_V2_DIM]
-        x_ext = self.text[:, CARDTEXT_V2_DIM:]
-        w = self.norm.weight if self.norm.weight.dtype == self.text.dtype else self.norm.weight.to(self.text.dtype)
+            return self.norm(txt)
+        x_base = txt[:, :CARDTEXT_V2_DIM]
+        x_ext = txt[:, CARDTEXT_V2_DIM:]
+        w = self.norm.weight if self.norm.weight.dtype == dt else self.norm.weight.to(dt)
         if _HAS_RMS_NORM:
             nb = F.rms_norm(x_base, (CARDTEXT_V2_DIM,), w[:CARDTEXT_V2_DIM], self.norm.eps)
         else:
-            rms = torch.rsqrt(x_base.float().pow(2).mean(dim=-1, keepdim=True) + self.norm.eps).to(x_base.dtype)
+            rms = torch.rsqrt(x_base.float().pow(2).mean(dim=-1, keepdim=True) + self.norm.eps).to(dt)
             nb = x_base * rms * w[:CARDTEXT_V2_DIM]
         return torch.cat([nb, x_ext * w[CARDTEXT_V2_DIM:]], dim=-1)
 
-    def projected_text(self):
+    def projected_text(self, dtype=None):
         if self._frozen or self.text is None:
             return None
-        g, u = self.w12(self._norm_text()).chunk(2, dim=-1)
+        g, u = self.w12(self._norm_text(dtype=dtype)).chunk(2, dim=-1)
         return self.w3(F.silu(g) * u)
 
     def table(self):
@@ -1047,13 +1077,22 @@ class TxV2(nn.Module):
 
     @staticmethod
     def _bool_to_bias(mask, dtype):
-        return torch.zeros(mask.shape, device=mask.device, dtype=dtype).masked_fill(~mask, float("-inf"))
+        return torch.zeros(mask.shape, device=mask.device, dtype=dtype).masked_fill(~mask, float("-inf")).contiguous()
+
+    @staticmethod
+    def _align_cuda_seq(x, mask, align=16):
+        if x.is_cuda and (x.shape[1] % align) != 0:
+            pad_t = align - (x.shape[1] % align)
+            x = F.pad(x, (0, 0, 0, pad_t))
+            mask = F.pad(mask, (0, pad_t), value=False)
+        return x, mask
 
     def _build_attn_bias(self, b, mask, dtype):
         if self.rel_bias is None or "ent_rel_idx" not in b or "ent_rel_type" not in b:
             return self._bool_to_bias(mask[:, None, None, :], dtype)
         B, T = mask.shape
-        ne = T - 1
+        em = b["ent_mask"]
+        ne = em.shape[1]
         if ne <= 0:
             return self._bool_to_bias(mask[:, None, None, :], dtype)
         ri = b["ent_rel_idx"]
@@ -1068,7 +1107,6 @@ class TxV2(nn.Module):
         rt = rt.long()
         K = ri.shape[-1]
         M = ne * K
-        em = b["ent_mask"]
         ri_safe = ri.clamp(0, ne - 1)
         em_tgt = em.gather(1, ri_safe.reshape(B, M)).view(B, ne, K)
         valid = em.unsqueeze(-1) & (rt >= 1) & (rt <= NUM_REL_TYPES) & (ri >= 0) & (ri < ne) & em_tgt
@@ -1077,13 +1115,13 @@ class TxV2(nn.Module):
         vmask = valid.reshape(B, M).to(dtype).unsqueeze(1)
         src_fwd = F.embedding(r_safe, rb[:NUM_REL_TYPES]).permute(0, 2, 1) * vmask
         src_rev = F.embedding(r_safe, rb[NUM_REL_TYPES:]).permute(0, 2, 1) * vmask
-        ei_idx = torch.arange(1, T, device=mask.device, dtype=torch.long).view(1, ne, 1).expand(B, ne, K).reshape(B, M)
+        ei_idx = torch.arange(1, 1 + ne, device=mask.device, dtype=torch.long).view(1, ne, 1).expand(B, ne, K).reshape(B, M)
         ti_idx = (1 + ri_safe).reshape(B, M)
         flat_fwd = (ei_idx * T + ti_idx).unsqueeze(1).expand(B, self.heads, M)
         flat_rev = (ti_idx * T + ei_idx).unsqueeze(1).expand(B, self.heads, M)
         bias_flat = torch.zeros((B, self.heads, T * T), device=mask.device, dtype=dtype)
         bias_flat = bias_flat.scatter_add(2, torch.cat([flat_fwd, flat_rev], dim=2), torch.cat([src_fwd, src_rev], dim=2))
-        return bias_flat.view(B, self.heads, T, T).masked_fill(~mask[:, None, None, :], float("-inf"))
+        return bias_flat.view(B, self.heads, T, T).masked_fill(~mask[:, None, None, :], float("-inf")).contiguous()
 
     def _attend_qk(self, q, k, v, q_norm, k_norm, attn_mask):
         B, Q, D = q.shape
@@ -1092,8 +1130,15 @@ class TxV2(nn.Module):
         q = q_norm(q.view(B, Q, h, hd).transpose(1, 2))
         k = k_norm(k.view(B, T, h, hd).transpose(1, 2))
         v = v.view(B, T, h, hd).transpose(1, 2)
-        if attn_mask is not None and attn_mask.is_floating_point() and attn_mask.dtype != q.dtype:
-            attn_mask = attn_mask.to(q.dtype)
+        if k.dtype != q.dtype:
+            k = k.to(q.dtype)
+        if v.dtype != q.dtype:
+            v = v.to(q.dtype)
+        if attn_mask is not None:
+            if attn_mask.is_floating_point() and attn_mask.dtype != q.dtype:
+                attn_mask = attn_mask.to(q.dtype)
+            if not attn_mask.is_contiguous():
+                attn_mask = attn_mask.contiguous()
         out = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask)
         return out.transpose(1, 2).reshape(B, Q, D)
 
@@ -1117,6 +1162,7 @@ class TxV2(nn.Module):
         e = self.ent_in(torch.cat([self.emb(b["ent_ids"], salt=drop_salt, proj_text=proj_text), self._ents(b["ents"])], -1))
         x = torch.cat([g, e], 1)
         mask = torch.cat([torch.ones_like(b["ent_mask"][:, :1]), b["ent_mask"]], 1)
+        x, mask = self._align_cuda_seq(x, mask, align=16)
         attn_mask = self._build_attn_bias(b, mask, x.dtype)
         use_ckpt = self.training and self.grad_ckpt > 0 and torch.is_grad_enabled()
         for li, blk in enumerate(self.blocks):
@@ -1166,12 +1212,12 @@ class TxV2(nn.Module):
         act_emb_in = self.emb(b["act_ids"], salt=drop_salt, proj_text=proj_text)
         act_f_in = self._acts(b["acts"])
         if self.act_ent:
-            ne = t.shape[1] - 1
+            ne = b["ent_mask"].shape[1]
             if ne > 0 and "act_ent_idx" in b:
                 ae = b["act_ent_idx"].long()
                 ae_valid = (ae >= 0) & (ae < ne) & b["act_mask"]
                 ae_safe = ae.clamp(0, ne - 1)
-                ctx = t[:, 1:].gather(1, ae_safe.unsqueeze(-1).expand(-1, -1, self.d))
+                ctx = t[:, 1 : 1 + ne].gather(1, ae_safe.unsqueeze(-1).expand(-1, -1, self.d))
                 ctx = ctx * ae_valid.unsqueeze(-1).to(ctx.dtype)
             else:
                 ctx = torch.zeros((B, na, self.d), device=t.device, dtype=t.dtype)
@@ -1183,17 +1229,18 @@ class TxV2(nn.Module):
         am = b["act_mask"]
         col0 = (torch.arange(na, device=am.device) == 0).unsqueeze(0)
         safe_am = am | (~am.any(dim=-1, keepdim=True) & col0)
-        self_mask = self._bool_to_bias(safe_am[:, None, None, :], a.dtype)
-        state_mask = self._bool_to_bias(mask[:, None, None, :], a.dtype)
+        a_pad, safe_am_pad = self._align_cuda_seq(a, safe_am, align=8)
+        self_mask = self._bool_to_bias(safe_am_pad[:, None, None, :], a_pad.dtype)
+        state_mask = self._bool_to_bias(mask[:, None, None, :], a_pad.dtype)
 
         for ab in self.act_blocks:
-            xq = ab.x_q(ab.ln_x(a))
+            xq = ab.x_q(ab.ln_x(a_pad))
             xk, xv = ab.x_kv(t).chunk(2, dim=-1)
-            a = a + self.drop(ab.x_out(self._attend_qk(xq, xk, xv, ab.x_q_norm, ab.x_k_norm, state_mask)))
-            sq, sk, sv = ab.s_qkv(ab.ln_s(a)).chunk(3, dim=-1)
-            a = a + self.drop(ab.s_out(self._attend_qk(sq, sk, sv, ab.s_q_norm, ab.s_k_norm, self_mask)))
-            a = a + ab.ffn(ab.ln_ff(a))
-        a = self.act_ln_f(a)
+            a_pad = a_pad + self.drop(ab.x_out(self._attend_qk(xq, xk, xv, ab.x_q_norm, ab.x_k_norm, state_mask)))
+            sq, sk, sv = ab.s_qkv(ab.ln_s(a_pad)).chunk(3, dim=-1)
+            a_pad = a_pad + self.drop(ab.s_out(self._attend_qk(sq, sk, sv, ab.s_q_norm, ab.s_k_norm, self_mask)))
+            a_pad = a_pad + ab.ffn(ab.ln_ff(a_pad))
+        a = self.act_ln_f(a_pad[:, :na] if a_pad.shape[1] != na else a_pad)
 
         pol_q = self.pol_q_ln(self.query(h)).unsqueeze(1)
         pol_k = self.pol_k_ln(a)
@@ -1215,12 +1262,19 @@ class TxV2(nn.Module):
         detach_val=False,
         return_act_q_logits=False,
         return_act_q=False,
+        proj_text=None,
+        return_train_heads=False,
     ):
-        drop_salt, proj_text = self._emb_ctx(b)
+        drop_salt, proj_text = self._emb_ctx(b, proj_text=proj_text)
         t, mask = self.tokens(b, drop_salt=drop_salt, proj_text=proj_text)
         h, vfeat = self._pool_trunk(t, mask, b["glob"])
         v = self._compute_value(vfeat, detach_val=detach_val)
         logits, a = self._decode_actions(b, t, mask, h, drop_salt, proj_text)
+        if return_train_heads:
+            aq_logits = self._compute_act_q_logits(a, logits, v, b["act_mask"])
+            bl = self.belief_logits(h, b["pool"], drop_salt=drop_salt, proj_text=proj_text)
+            th = self.threat_logits(h)
+            return logits, v, h, vfeat, a, aq_logits, bl, th
         if return_act_q_logits:
             aq_logits = self._compute_act_q_logits(a, logits, v, b["act_mask"])
             return logits, v, h, vfeat, a, aq_logits
@@ -1364,12 +1418,17 @@ class TxV3(TxV2):
         for ab in self.act_blocks:
             ab.act_rel_bias = nn.Parameter(torch.zeros(2 + NUM_REL_TYPES, self.heads))
 
-    def _prep_enc_rel_ctx(self, b, e_feats, mask, dtype):
+    def _build_v3_enc_biases(self, b, e_feats, mask, dtype):
+        """Builds 2 stage-shared `[B, heads, T, T]` encoder biases (`early` for `0..L//2-1`, `late` for `L//2..L-1`)
+        OUTSIDE activation checkpointing, fusing entity relations AND sparse `K_STK <= 8` LIFO stack relative order
+        into a single `scatter_add` per stage (0 dense `[B, ne, ne, H]` allocations, 0 `slice_scatter` clones)."""
         B, T = mask.shape
-        ne = T - 1
-        if ne <= 0:
-            return None
         em = b["ent_mask"]
+        ne = em.shape[1]
+        if ne <= 0:
+            base = self._bool_to_bias(mask[:, None, None, :], dtype)
+            return base, base
+
         has_rel = self.use_rel and ("ent_rel_idx" in b) and ("ent_rel_type" in b)
         cat_idx, r_safe, vmask = None, None, None
         if has_rel:
@@ -1390,42 +1449,46 @@ class TxV3(TxV2):
             valid = em.unsqueeze(-1) & (rt >= 1) & (rt <= NUM_REL_TYPES) & (ri >= 0) & (ri < ne) & em_tgt
             r_safe = (rt - 1).clamp(0, NUM_REL_TYPES - 1).reshape(B, M)
             vmask = valid.reshape(B, M).to(dtype).unsqueeze(1)
-            ei_idx = torch.arange(1, T, device=mask.device, dtype=torch.long).view(1, ne, 1).expand(B, ne, K).reshape(B, M)
+            ei_idx = torch.arange(1, 1 + ne, device=mask.device, dtype=torch.long).view(1, ne, 1).expand(B, ne, K).reshape(B, M)
             ti_idx = (1 + ri_safe).reshape(B, M)
             flat_fwd = (ei_idx * T + ti_idx).unsqueeze(1).expand(B, self.heads, M)
             flat_rev = (ti_idx * T + ei_idx).unsqueeze(1).expand(B, self.heads, M)
             cat_idx = torch.cat([flat_fwd, flat_rev], dim=2)
 
-        # Set-equivariant LIFO stack relative order: active ONLY when both tokens i and j have Zone::Stack (`e[..., 3] > 0.5`)
+        # Sparse set-equivariant LIFO stack relative order on up to K_STK=8 stack entities (64 pairs vs 12,321!)
         is_stk = (e_feats[..., 3] > 0.5) & em
+        k_s = min(8, ne)
+        _, stk_i = torch.topk(is_stk.to(torch.int32), k=k_s, dim=1)
+        val_s = is_stk.gather(1, stk_i)
         if e_feats.shape[-1] > 56:
-            pos = torch.round(1.0 / e_feats[..., 56].float().clamp(min=0.05) - 1.0).to(torch.long).clamp(0, 16)
+            pos_s = torch.round(1.0 / e_feats[..., 56].gather(1, stk_i).float().clamp(min=0.05) - 1.0).to(torch.long).clamp(0, 16)
         else:
-            pos = torch.zeros_like(b["ent_ids"], dtype=torch.long)
-        stk_pair = (is_stk.unsqueeze(2) & is_stk.unsqueeze(1)).unsqueeze(1).to(dtype)  # [B, 1, ne, ne]
-        rel_pos = (pos.unsqueeze(2) - pos.unsqueeze(1) + 4).clamp(0, 8)  # [B, ne, ne]
-        return (B, T, ne, mask, cat_idx, r_safe, vmask, rel_pos, stk_pair)
+            pos_s = torch.zeros_like(stk_i, dtype=torch.long)
+        ks2 = k_s * k_s
+        rel_pos_s = (pos_s.unsqueeze(2) - pos_s.unsqueeze(1) + 4).clamp(0, 8).reshape(B, ks2)
+        pair_vmask = (val_s.unsqueeze(2) & val_s.unsqueeze(1)).reshape(B, 1, ks2).to(dtype)
+        ti_s = 1 + stk_i
+        stk_flat_idx = (ti_s.unsqueeze(2) * T + ti_s.unsqueeze(1)).reshape(B, 1, ks2).expand(B, self.heads, ks2)
 
-    def _layer_enc_bias(self, blk, rel_ctx, mask, dtype):
-        if rel_ctx is None:
-            return self._bool_to_bias(mask[:, None, None, :], dtype)
-        B, T, ne, mask_b, cat_idx, r_safe, vmask, rel_pos, stk_pair = rel_ctx
-        bias_flat = torch.zeros((B, self.heads, T * T), device=mask_b.device, dtype=dtype)
-        if cat_idx is not None and blk.rel_bias is not None:
-            rb = blk.rel_bias.to(dtype)
-            src_fwd = F.embedding(r_safe, rb[:NUM_REL_TYPES]).permute(0, 2, 1) * vmask
-            src_rev = F.embedding(r_safe, rb[NUM_REL_TYPES:]).permute(0, 2, 1) * vmask
-            bias_flat = bias_flat.scatter_add(2, cat_idx, torch.cat([src_fwd, src_rev], dim=2))
-        bias = bias_flat.view(B, self.heads, T, T)
-        sb = F.embedding(rel_pos, blk.stack_bias.to(dtype)).permute(0, 3, 1, 2) * stk_pair
-        bias[:, :, 1:, 1:] = bias[:, :, 1:, 1:] + sb
-        return bias.masked_fill(~mask_b[:, None, None, :], float("-inf"))
-
-    def _run_enc_block_v3(self, blk, x, rel_ctx, mask):
-        attn_mask = self._layer_enc_bias(blk, rel_ctx, mask, x.dtype)
-        q, k, v = blk.qkv(blk.ln1(x)).chunk(3, -1)
-        x = x + self.drop(blk.out(self._attend_qk(q, k, v, blk.q_norm, blk.k_norm, attn_mask)))
-        return x + blk.ffn(blk.ln2(x))
+        half = max(1, len(self.blocks) // 2)
+        grp_slices = (self.blocks[:half], self.blocks[half:] if len(self.blocks) > half else self.blocks[:half])
+        not_mask = ~mask[:, None, None, :]
+        out_biases = []
+        for g_blks in grp_slices:
+            sb_g = torch.stack([blk.stack_bias for blk in g_blks], dim=0).mean(dim=0).to(dtype)
+            stk_src = F.embedding(rel_pos_s, sb_g).permute(0, 2, 1) * pair_vmask
+            if cat_idx is not None and g_blks[0].rel_bias is not None:
+                rb_g = torch.stack([blk.rel_bias for blk in g_blks], dim=0).mean(dim=0).to(dtype)
+                src_fwd = F.embedding(r_safe, rb_g[:NUM_REL_TYPES]).permute(0, 2, 1) * vmask
+                src_rev = F.embedding(r_safe, rb_g[NUM_REL_TYPES:]).permute(0, 2, 1) * vmask
+                idx_all = torch.cat([cat_idx, stk_flat_idx], dim=2)
+                src_all = torch.cat([src_fwd, src_rev, stk_src], dim=2)
+            else:
+                idx_all = stk_flat_idx
+                src_all = stk_src
+            bias_flat = torch.zeros((B, self.heads, T * T), device=mask.device, dtype=dtype).scatter_add(2, idx_all, src_all)
+            out_biases.append(bias_flat.view(B, self.heads, T, T).masked_fill(not_mask, float("-inf")).contiguous())
+        return out_biases[0], out_biases[1]
 
     def tokens(self, b, drop_salt=None, proj_text=None):
         drop_salt, proj_text = self._emb_ctx(b, drop_salt=drop_salt, proj_text=proj_text)
@@ -1434,13 +1497,16 @@ class TxV3(TxV2):
         e = self.ent_in(torch.cat([self.emb(b["ent_ids"], salt=drop_salt, proj_text=proj_text), e_feats], -1))
         x = torch.cat([g, e], 1)
         mask = torch.cat([torch.ones_like(b["ent_mask"][:, :1]), b["ent_mask"]], 1)
-        rel_ctx = self._prep_enc_rel_ctx(b, e_feats, mask, x.dtype)
+        x, mask = self._align_cuda_seq(x, mask, align=16)
+        bias_early, bias_late = self._build_v3_enc_biases(b, e_feats, mask, x.dtype)
+        half = max(1, len(self.blocks) // 2)
         use_ckpt = self.training and self.grad_ckpt > 0 and torch.is_grad_enabled()
         for li, blk in enumerate(self.blocks):
+            attn_mask = bias_early if li < half else bias_late
             if use_ckpt and (li % self.grad_ckpt == 0):
-                x = _grad_checkpoint(self._run_enc_block_v3, blk, x, rel_ctx, mask, use_reentrant=False)
+                x = _grad_checkpoint(self._run_enc_block, blk, x, attn_mask, use_reentrant=False)
             else:
-                x = self._run_enc_block_v3(blk, x, rel_ctx, mask)
+                x = self._run_enc_block(blk, x, attn_mask)
         return self.ln_f(x), mask
 
     def _pool_trunk(self, t, mask, glob):
@@ -1462,25 +1528,30 @@ class TxV3(TxV2):
         v_raw = self.val_fc2(self.val_drop(vh))
         return v_raw.squeeze(-1) if self.val_bins == 1 else v_raw
 
-    def _prep_act_rel_ctx(self, b, na, T, safe_am, dtype):
-        B = safe_am.shape[0]
-        ne = T - 1
-        a_rows = torch.arange(na, device=safe_am.device, dtype=torch.long).view(1, na, 1)
-        idx_g = (a_rows * T).expand(B, na, 1)
-        type_g = torch.zeros((B, na, 1), device=safe_am.device, dtype=torch.long)
-        val_g = safe_am.unsqueeze(-1)
+    def _prep_act_rel_ctx(self, b, na_pad, T, safe_am_pad, dtype):
+        B = safe_am_pad.shape[0]
+        em = b["ent_mask"]
+        ne = em.shape[1]
+        na_raw = b["act_ids"].shape[1]
+        a_rows = torch.arange(na_pad, device=safe_am_pad.device, dtype=torch.long).view(1, na_pad, 1)
+        idx_g = (a_rows * T).expand(B, na_pad, 1)
+        type_g = torch.zeros((B, na_pad, 1), device=safe_am_pad.device, dtype=torch.long)
+        val_g = safe_am_pad.unsqueeze(-1)
         if ne <= 0 or "act_ent_idx" not in b:
             return (
-                idx_g.reshape(B, na).unsqueeze(1).expand(B, self.heads, na),
-                type_g.reshape(B, na),
-                val_g.reshape(B, na).to(dtype).unsqueeze(1),
+                idx_g.reshape(B, na_pad).unsqueeze(1).expand(B, self.heads, na_pad),
+                type_g.reshape(B, na_pad),
+                val_g.reshape(B, na_pad).to(dtype).unsqueeze(1),
             )
-        em = b["ent_mask"]
         ae = b["act_ent_idx"].long()
+        am_raw = b["act_mask"]
+        if na_pad > na_raw:
+            ae = F.pad(ae, (0, na_pad - na_raw), value=NO_ENT)
+            am_raw = F.pad(am_raw, (0, na_pad - na_raw), value=False)
         ae_safe = ae.clamp(0, ne - 1)
-        ae_valid = (ae >= 0) & (ae < ne) & b["act_mask"] & em.gather(1, ae_safe)
+        ae_valid = (ae >= 0) & (ae < ne) & am_raw & em.gather(1, ae_safe)
         idx_e = (a_rows * T + 1 + ae_safe.unsqueeze(-1))
-        type_e = torch.ones((B, na, 1), device=safe_am.device, dtype=torch.long)
+        type_e = torch.ones((B, na_pad, 1), device=safe_am_pad.device, dtype=torch.long)
         val_e = ae_valid.unsqueeze(-1)
 
         parts_i = [idx_g, idx_e]
@@ -1498,11 +1569,11 @@ class TxV3(TxV2):
             ri = ri.long()
             rt = rt.long()
             K = ri.shape[-1]
-            ae_exp = ae_safe.unsqueeze(-1).expand(B, na, K)
+            ae_exp = ae_safe.unsqueeze(-1).expand(B, na_pad, K)
             ri_a = ri.gather(1, ae_exp)
             rt_a = rt.gather(1, ae_exp)
             ri_a_safe = ri_a.clamp(0, ne - 1)
-            em_nb = em.gather(1, ri_a_safe.reshape(B, na * K)).view(B, na, K)
+            em_nb = em.gather(1, ri_a_safe.reshape(B, na_pad * K)).view(B, na_pad, K)
             val_nb = ae_valid.unsqueeze(-1) & (rt_a >= 1) & (rt_a <= NUM_REL_TYPES) & (ri_a >= 0) & (ri_a < ne) & em_nb
             idx_nb = a_rows * T + 1 + ri_a_safe
             type_nb = 1 + rt_a.clamp(1, NUM_REL_TYPES)
@@ -1525,13 +1596,13 @@ class TxV3(TxV2):
         act_emb_in = self.emb(b["act_ids"], salt=drop_salt, proj_text=proj_text)
         act_f_in = self._acts(b["acts"])
         T = t.shape[1]
-        ne = T - 1
+        ne = b["ent_mask"].shape[1]
         if self.act_ent:
             if ne > 0 and "act_ent_idx" in b:
                 ae = b["act_ent_idx"].long()
                 ae_valid = (ae >= 0) & (ae < ne) & b["act_mask"]
                 ae_safe = ae.clamp(0, ne - 1)
-                ctx = t[:, 1:].gather(1, ae_safe.unsqueeze(-1).expand(-1, -1, self.d))
+                ctx = t[:, 1 : 1 + ne].gather(1, ae_safe.unsqueeze(-1).expand(-1, -1, self.d))
                 ctx = ctx * ae_valid.unsqueeze(-1).to(ctx.dtype)
             else:
                 ctx = torch.zeros((B, na, self.d), device=t.device, dtype=t.dtype)
@@ -1543,25 +1614,28 @@ class TxV3(TxV2):
         am = b["act_mask"]
         col0 = (torch.arange(na, device=am.device) == 0).unsqueeze(0)
         safe_am = am | (~am.any(dim=-1, keepdim=True) & col0)
-        self_mask = self._bool_to_bias(safe_am[:, None, None, :], a.dtype)
-        act_idx_exp, act_types, act_val = self._prep_act_rel_ctx(b, na, T, safe_am, a.dtype)
+        a_pad, safe_am_pad = self._align_cuda_seq(a, safe_am, align=8)
+        na_pad = a_pad.shape[1]
+        self_mask = self._bool_to_bias(safe_am_pad[:, None, None, :], a_pad.dtype)
+        act_idx_exp, act_types, act_val = self._prep_act_rel_ctx(b, na_pad, T, safe_am_pad, a_pad.dtype)
+        arb_shared = torch.stack([ab.act_rel_bias for ab in self.act_blocks], dim=0).mean(dim=0).to(a_pad.dtype)
+        src_a = F.embedding(act_types, arb_shared).permute(0, 2, 1) * act_val
+        st_bias = (
+            torch.zeros((B, self.heads, na_pad * T), device=a_pad.device, dtype=a_pad.dtype)
+            .scatter_add(2, act_idx_exp, src_a)
+            .view(B, self.heads, na_pad, T)
+            .masked_fill(~mask[:, None, None, :], float("-inf"))
+            .contiguous()
+        )
 
         for ab in self.act_blocks:
-            arb = ab.act_rel_bias.to(a.dtype)
-            src_a = F.embedding(act_types, arb).permute(0, 2, 1) * act_val
-            st_bias = (
-                torch.zeros((B, self.heads, na * T), device=a.device, dtype=a.dtype)
-                .scatter_add(2, act_idx_exp, src_a)
-                .view(B, self.heads, na, T)
-                .masked_fill(~mask[:, None, None, :], float("-inf"))
-            )
-            xq = ab.x_q(ab.ln_x(a))
+            xq = ab.x_q(ab.ln_x(a_pad))
             xk, xv = ab.x_kv(t).chunk(2, dim=-1)
-            a = a + self.drop(ab.x_out(self._attend_qk(xq, xk, xv, ab.x_q_norm, ab.x_k_norm, st_bias)))
-            sq, sk, sv = ab.s_qkv(ab.ln_s(a)).chunk(3, dim=-1)
-            a = a + self.drop(ab.s_out(self._attend_qk(sq, sk, sv, ab.s_q_norm, ab.s_k_norm, self_mask)))
-            a = a + ab.ffn(ab.ln_ff(a))
-        a = self.act_ln_f(a)
+            a_pad = a_pad + self.drop(ab.x_out(self._attend_qk(xq, xk, xv, ab.x_q_norm, ab.x_k_norm, st_bias)))
+            sq, sk, sv = ab.s_qkv(ab.ln_s(a_pad)).chunk(3, dim=-1)
+            a_pad = a_pad + self.drop(ab.s_out(self._attend_qk(sq, sk, sv, ab.s_q_norm, ab.s_k_norm, self_mask)))
+            a_pad = a_pad + ab.ffn(ab.ln_ff(a_pad))
+        a = self.act_ln_f(a_pad[:, :na] if na_pad != na else a_pad)
 
         pol_q = self.pol_q_ln(self.query(h)).unsqueeze(1)
         pol_k = self.pol_k_ln(a)

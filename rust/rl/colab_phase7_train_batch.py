@@ -132,19 +132,33 @@ def main():
                 kw0["grad_ckpt"] = g_ckpt0
             sm_net = build({"arch": arch0, **kw0}).to(dev).train()
 
-        sm_fn = torch.compile(sm_net, dynamic=False) if j0.get("compile", True) else sm_net
+        if j0.get("compile", True):
+            os.environ.setdefault("TORCHINDUCTOR_FX_GRAPH_CACHE", "1")
+            if hasattr(torch, "_dynamo") and hasattr(torch._dynamo, "config"):
+                torch._dynamo.config.cache_size_limit = max(128, int(getattr(torch._dynamo.config, "cache_size_limit", 8)))
+                torch._dynamo.config.recompile_limit = max(128, int(getattr(torch._dynamo.config, "recompile_limit", 8)))
+                if hasattr(torch._dynamo.config, "accumulated_cache_size_limit"):
+                    torch._dynamo.config.accumulated_cache_size_limit = max(
+                        1024, int(getattr(torch._dynamo.config, "accumulated_cache_size_limit", 64))
+                    )
+            sm_fn = torch.compile(sm_net, dynamic=False, mode="default")
+        else:
+            sm_fn = sm_net
         sm_glob_f = int(getattr(sm_net, "glob_f", 129))
         sm_ent_f = int(getattr(sm_net, "ent_f", 81))
         sm_act_f = int(getattr(sm_net, "act_f", 93))
         sm_rk = int(getattr(sm_net, "rel_k", REL_K))
         sm_bk = min(16000, int(getattr(sm_net, "buckets", 32768)))
-        sched0 = rl_train._bucket_step_schedule(bs0, g_accum0, dev) if b_batch0 else None
+        sm_or = bool(j0.get("oracle_mode", False))
+        sm_heavy = bool(getattr(sm_net, "d", 0) >= 640 or getattr(sm_net, "layers", 0) >= 18)
+        sched0 = rl_train._bucket_step_schedule(bs0, g_accum0, dev, oracle_mode=sm_or, heavy_arch=sm_heavy) if b_batch0 else None
         smoke_shapes = (
-            [(m_bs, max_e, max_a) for (max_e, max_a, m_bs, _acc) in sched0]
+            [(m_bs, max_e + (16 if sm_or else 0), max_a) for (max_e, max_a, m_bs, _acc) in sched0]
             if sched0 is not None
-            else [(bs0, N_ENT, N_ACT)]
+            else [(bs0, N_ENT + (15 if sm_or else 0), N_ACT)]
         )
         torch.cuda.reset_peak_memory_stats(dev)
+        has_tr_heads = hasattr(sm_net, "act_q_head") and getattr(sm_net, "act_q_head", None) is not None and getattr(sm_net, "threat", None) is not None
         for mbs, s_e, s_a in smoke_shapes:
             dummy_b = {
                 "glob": torch.randn(mbs, sm_glob_f, device=dev, dtype=torch.bfloat16),
@@ -160,11 +174,20 @@ def main():
                 "pool": torch.randint(1, sm_bk, (mbs, N_POOL), device=dev),
             }
             with torch.autocast("cuda", dtype=torch.bfloat16):
-                logits, v, h, vfeat, act_emb, aq = sm_fn(dummy_b, return_act_q_logits=True)
-                bl = sm_net.belief_logits(h, dummy_b["pool"])
-                th = sm_net.threat_logits(h) if getattr(sm_net, "threat", None) is not None else logits[:, :1]
+                if has_tr_heads:
+                    pt_sm = sm_net.emb.projected_text().detach().requires_grad_(True) if hasattr(sm_net, "emb") and hasattr(sm_net.emb, "projected_text") else None
+                    logits, v, h, vfeat, act_emb, aq, bl, th = sm_fn(dummy_b, proj_text=pt_sm, return_train_heads=True)
+                else:
+                    pt_sm = None
+                    logits, v, h, vfeat, act_emb, aq = sm_fn(dummy_b, return_act_q_logits=True)
+                    bl = sm_net.belief_logits(h, dummy_b["pool"])
+                    th = sm_net.threat_logits(h) if getattr(sm_net, "threat", None) is not None else logits[:, :1]
                 loss = logits.float().mean() + v.float().mean() + aq.float().mean() + bl.float().mean() + th.float().mean()
             loss.backward()
+            if pt_sm is not None and pt_sm.grad is not None:
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    pt_live = sm_net.emb.projected_text()
+                pt_live.backward(pt_sm.grad.to(pt_live.dtype))
             sm_net.zero_grad(set_to_none=True)
         peak_gb = torch.cuda.max_memory_allocated(dev) / 2**30
         print(f"BATCH_TRAIN VRAM smoke test PASSED: peak={peak_gb:.2f} GB / {gb:.1f} GB (bs={bs0}, shapes={smoke_shapes})", flush=True)

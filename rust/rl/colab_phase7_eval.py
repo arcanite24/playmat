@@ -45,7 +45,7 @@ def raise_nofile_limit(target: int = 8192):
         return -1
 
 
-def wait_unix(path, timeout=240.0):
+def wait_unix(path, timeout=360.0):
     t0 = time.time()
     while time.time() - t0 < timeout:
         if os.path.exists(path):
@@ -399,7 +399,7 @@ def main():
 
     try:
         for c, sp in socks.items():
-            assert wait_unix(sp, 240.0), f"infer_server failed to bind {sp} for {c}"
+            assert wait_unix(sp, 360.0), f"infer_server failed to bind {sp} for {c}"
         print(f"MULTI-MODEL UNIX SERVER READY ({len(ckpts)} models)", flush=True)
 
         entrants = []

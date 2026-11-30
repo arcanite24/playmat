@@ -43,7 +43,7 @@ def raise_nofile_limit(target: int = 8192):
         return -1
 
 
-def wait_unix(sock_path: str, timeout: float = 240.0) -> bool:
+def wait_unix(sock_path: str, timeout: float = 360.0) -> bool:
     t0 = time.time()
     while time.time() - t0 < timeout:
         if os.path.exists(sock_path):
@@ -373,7 +373,7 @@ def main():
 
     try:
         for c, sp in socks.items():
-            if not wait_unix(sp, timeout=240.0):
+            if not wait_unix(sp, timeout=360.0):
                 srv_lf.flush()
                 tail = "\n".join(open(srv_log).read().splitlines()[-30:]) if os.path.exists(srv_log) else ""
                 raise RuntimeError(f"infer_server unix socket failed for {c} ({sp}):\n{tail}")

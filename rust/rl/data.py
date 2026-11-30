@@ -929,9 +929,10 @@ class Data:
             res_b["oracle_act_q"] = t(np.where(am, oaq.astype(np.float32), np.nan))
         return res_b
 
-    def batch_np_oracle(self, idx, device, max_tot_e=None, max_a=None):
+    def batch_np_oracle(self, idx, device, max_tot_e=None, max_a=None, feat_dtype=None):
         """Lightweight tightly-trimmed (or static-bucketed) batch gather for frozen Oracle target precomputation."""
-        t = lambda a, dt=torch.float32: torch.from_numpy(np.ascontiguousarray(a)).to(device=device, dtype=dt)
+        fd = torch.float32 if feat_dtype is None else feat_dtype
+        t = lambda a, dt=fd: torch.from_numpy(np.ascontiguousarray(a)).to(device=device, dtype=dt)
         raw_h = min(N_HID, int(self.n_hid[idx].max())) if self.load_critic and len(self.hid) > 0 else 0
         if max_tot_e is not None:
             w_h = min(N_HID, raw_h)
