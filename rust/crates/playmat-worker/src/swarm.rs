@@ -478,6 +478,8 @@ fn play_verify(api: &Api, o: &Opts, nets_dir: &str, lease: Lease) -> Result<usiz
                 file_mismatches,
                 spec.target_unit.clone(),
                 started.elapsed().as_millis() as u64,
+                Some(&orig_dir),
+                Some(&rerun_dir),
             )
         }
     };
@@ -494,12 +496,66 @@ fn play_verify(api: &Api, o: &Opts, nets_dir: &str, lease: Lease) -> Result<usiz
     Ok(games)
 }
 
+/// Canonicalizes `net=<host-path>/<64-hex>.pmnet` and `rollout=<host-path>/<64-hex>.pmnet` tokens
+/// back to `net=@<64-hex>` / `rollout=@<64-hex>`. Pre-v0.1.4 workers wrote host-local `--nets` paths
+/// into `w.games.jsonl`'s `opponent` field while `v0.1.4+` writes canonical `@<sha256>` specs.
+fn canonicalize_net_paths(cfg: &str) -> String {
+    cfg.split('+')
+        .map(|part| {
+            for prefix in ["net=", "rollout="] {
+                if let Some(val) = part.strip_prefix(prefix) {
+                    if let Some(stem) = val.strip_suffix(".pmnet") {
+                        let base = stem.rsplit(['/', '\\']).next().unwrap_or(stem);
+                        if base.len() == 64 && base.bytes().all(|b| b.is_ascii_hexdigit()) {
+                            return format!("{prefix}@{base}");
+                        }
+                    }
+                }
+            }
+            part.to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+/// Checks whether two `w.games.jsonl` files are identical once host-local `.pmnet` paths in
+/// `"opponent"` are canonicalized to `@<sha256>`. Every other field (deal, decks, learner,
+/// turns, first, unit, game, result, tag, and exact net sha256) must still match identically.
+fn games_jsonl_equiv(orig_path: &str, rerun_path: &str) -> bool {
+    let (Ok(a), Ok(b)) = (std::fs::read_to_string(orig_path), std::fs::read_to_string(rerun_path)) else {
+        return false;
+    };
+    let la: Vec<&str> = a.lines().collect();
+    let lb: Vec<&str> = b.lines().collect();
+    if la.len() != lb.len() {
+        return false;
+    }
+    for (sa, sb) in la.iter().zip(lb.iter()) {
+        let (Ok(mut va), Ok(mut vb)) =
+            (serde_json::from_str::<serde_json::Value>(sa), serde_json::from_str::<serde_json::Value>(sb))
+        else {
+            return false;
+        };
+        for v in [&mut va, &mut vb] {
+            if let Some(opp) = v.get_mut("opponent").and_then(|x| x.as_str()).map(canonicalize_net_paths) {
+                v["opponent"] = serde_json::Value::String(opp);
+            }
+        }
+        if va != vb {
+            return false;
+        }
+    }
+    true
+}
+
 fn compare_rerun(
     claimed: &ResultManifest,
     rerun: &ResultManifest,
     mut file_mismatches: Vec<String>,
     target_unit: String,
     elapsed_ms: u64,
+    orig_dir: Option<&str>,
+    rerun_dir: Option<&str>,
 ) -> VerifyReport {
     let mut problems: Vec<String> = Vec::new();
     let mut mismatches: Vec<u64> = Vec::new();
@@ -549,6 +605,12 @@ fn compare_rerun(
     for (name, r_sha) in &rerun.files {
         match claimed.files.get(name) {
             Some(c_sha) if c_sha == r_sha => {}
+            Some(_)
+                if name == "w.games.jsonl"
+                    && !file_mismatches.contains(name)
+                    && orig_dir.zip(rerun_dir).is_some_and(|(od, rd)| {
+                        games_jsonl_equiv(&format!("{od}/{name}"), &format!("{rd}/{name}"))
+                    }) => {}
             _ => {
                 problems.push(format!("file {name}: hash differs from rerun"));
                 if !file_mismatches.contains(name) {
@@ -580,4 +642,61 @@ fn compare_rerun(
         problems.iter().take(5).cloned().collect::<Vec<_>>().join("; ")
     };
     VerifyReport { mode: VerifyMode::Rerun, target_unit, passed, reason, mismatches, file_mismatches, elapsed_ms }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SHA: &str = "8994d563d3d71bf6f2583807129c8a612a22438e93e56af90d57e569bb600a8c";
+    const OTHER_SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    #[test]
+    fn canonicalizes_unix_and_windows_net_paths() {
+        let canonical = format!("cfg:ismcts+iters=192+net=@{SHA}+leaf_blend=300");
+        assert_eq!(canonicalize_net_paths(&format!("cfg:ismcts+iters=192+net=/work/nets/{SHA}.pmnet+leaf_blend=300")), canonical);
+        assert_eq!(
+            canonicalize_net_paths(&format!(
+                r"cfg:ismcts+iters=192+net=C:\Users\arcan\AppData\Local\ManaAtHome\work\nets\{SHA}.pmnet+leaf_blend=300"
+            )),
+            canonical
+        );
+        assert_eq!(canonicalize_net_paths(&canonical), canonical);
+        assert_eq!(canonicalize_net_paths("host@s4"), "host@s4");
+    }
+
+    #[test]
+    fn games_jsonl_equiv_tolerates_host_net_paths_only() {
+        let dir = std::env::temp_dir().join(format!("mana-jsonl-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("orig.jsonl");
+        let b = dir.join("rerun.jsonl");
+
+        let line_unix = format!(
+            r#"{{"deal":1,"decks":["a","b"],"first":0,"game":1,"learner":0,"opponent":"cfg:ismcts+net=/work/nets/{SHA}.pmnet","result":1,"tag":1,"turns":12,"unit":"u1"}}"#
+        );
+        let line_canon = format!(
+            r#"{{"deal":1,"decks":["a","b"],"first":0,"game":1,"learner":0,"opponent":"cfg:ismcts+net=@{SHA}","result":1,"tag":1,"turns":12,"unit":"u1"}}"#
+        );
+        std::fs::write(&a, format!("{line_unix}\n")).unwrap();
+        std::fs::write(&b, format!("{line_canon}\n")).unwrap();
+        assert!(games_jsonl_equiv(a.to_str().unwrap(), b.to_str().unwrap()));
+
+        // Different network hash must fail
+        let line_wrong_sha = format!(
+            r#"{{"deal":1,"decks":["a","b"],"first":0,"game":1,"learner":0,"opponent":"cfg:ismcts+net=/work/nets/{OTHER_SHA}.pmnet","result":1,"tag":1,"turns":12,"unit":"u1"}}"#
+        );
+        std::fs::write(&a, format!("{line_wrong_sha}\n")).unwrap();
+        assert!(!games_jsonl_equiv(a.to_str().unwrap(), b.to_str().unwrap()));
+
+        // Different game result must fail
+        let line_wrong_res = format!(
+            r#"{{"deal":1,"decks":["a","b"],"first":0,"game":1,"learner":0,"opponent":"cfg:ismcts+net=/work/nets/{SHA}.pmnet","result":-1,"tag":1,"turns":12,"unit":"u1"}}"#
+        );
+        std::fs::write(&a, format!("{line_wrong_res}\n")).unwrap();
+        assert!(!games_jsonl_equiv(a.to_str().unwrap(), b.to_str().unwrap()));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
