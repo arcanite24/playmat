@@ -278,7 +278,11 @@ fn resolve(config: &str, nets: &BTreeMap<String, String>) -> Result<Entrant, Str
     for (sha, path) in nets {
         c = c.replace(&format!("@{sha}"), path);
     }
-    entrant(&c)
+    let mut e = entrant(&c)?;
+    // Keep the canonical @<sha256> unit spec in `w.games.jsonl` rather than host-local --nets paths or tcp:// URLs
+    // so cross-host strict reruns produce bit-identical `w.games.jsonl` hashes regardless of workdir layout.
+    e.name = config.to_string();
+    Ok(e)
 }
 
 /// Mean Shannon entropy of recorded policy targets (with > 1 candidate) in a game, for S2 statistical checks.

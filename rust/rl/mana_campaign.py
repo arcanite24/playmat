@@ -237,7 +237,7 @@ def publish_eval_bench(client, project, run_name, gen, pmnet_path, label, eval_s
     for i, start in enumerate(range(0, games, unit_games)):
         units.append({
             "protocol": swarm.PROTOCOL,
-            "id": f"{project}-bench-g{gen}-u{i:03d}",
+            "id": f"{project}-{run_name}-bench-g{gen}-u{i:03d}",
             "project": f"{project}-bench",
             "run": run_name,
             "round": gen,
@@ -305,7 +305,7 @@ def publish_sprt_gate(
     for i, start in enumerate(range(0, games, unit_games)):
         units.append({
             "protocol": swarm.PROTOCOL,
-            "id": f"{project}-gate-g{gen}-u{i:03d}",
+            "id": f"{project}-{run_name}-gate-g{gen}-u{i:03d}",
             "project": f"{project}-gate",
             "run": run_name,
             "round": gen,
@@ -366,14 +366,16 @@ def train_candidate(args, init_dir, data_dirs, out_dir):
         "--act-q-weight", "0.50",
         "--threat-weight", "0.15",
         "--opt-pol-weight", "0.20",
-        "--recency-decay", "0.93",
-        "--policy-recent", str(min(len(data_dirs), 8)),
+        "--recency-decay", "0.94",
+        "--policy-recent", str(min(len(data_dirs), 12)),
         "--pol-old-weight", "0.25",
         "--ema", "0.995",
         "--gpu-data-gb", str(args.gpu_data_gb),
         "--stage-chunk", str(args.stage_chunk),
         "--compact",
     ]
+    if args.text > 0 and args.card_id_drop > 0:
+        cmd += ["--card-id-drop", str(args.card_id_drop)]
     for d in data_dirs:
         cmd += ["--data", d]
     log(f"Running local training -> {out_dir} ({len(data_dirs)} replay rounds)")
@@ -405,27 +407,30 @@ def main():
     ap.add_argument("--work-dir", required=True, help="Isolated campaign directory (checkpoints, replay data, state.json)")
     ap.add_argument("--repo", default=REPO)
     ap.add_argument("--project", default="mana-zero")
-    ap.add_argument("--run", default="tx-v1")
+    ap.add_argument("--run", default="tx-v2")
+    ap.add_argument("--text", type=int, default=2, help="CardEmb text mode (0=none, 1=cardtext.npy, 2=cardtext_sem.npy)")
+    ap.add_argument("--card-id-drop", type=float, default=0.15, help="Card-ID residual dropout when --text > 0")
     ap.add_argument("--train-suite", default="constructed-train-200", help="Training deck suite under archbench/")
     ap.add_argument("--eval-suite", default="constructed-2", help="Held-out evaluation suite under archbench/")
-    ap.add_argument("--cpu-units", type=int, default=8, help="CPU strict-1 units per round")
-    ap.add_argument("--gpu-units", type=int, default=4, help="GPU selfplay-gpu units per round")
-    ap.add_argument("--unit-games", type=int, default=25, help="Games per self-play unit")
-    ap.add_argument("--iters", type=int, default=128, help="ISMCTS iterations per full-search move")
-    ap.add_argument("--fast-iters", type=int, default=32, help="KataGo fast-search iterations for non-recorded moves")
+    ap.add_argument("--cpu-units", type=int, default=20, help="CPU strict-1 units per round")
+    ap.add_argument("--gpu-units", type=int, default=10, help="GPU selfplay-gpu units per round")
+    ap.add_argument("--unit-games", type=int, default=20, help="Games per self-play unit")
+    ap.add_argument("--iters", type=int, default=192, help="ISMCTS iterations per full-search move")
+    ap.add_argument("--fast-iters", type=int, default=48, help="KataGo fast-search iterations for non-recorded moves")
     ap.add_argument("--keep", type=int, default=400, help="KataGo playout-cap keep rate per 1000")
     ap.add_argument("--vloss", type=int, default=8, help="Virtual loss batching for GPU units")
-    ap.add_argument("--eval-iters", type=int, default=96, help="ISMCTS iterations for Archbench and SPRT gates")
-    ap.add_argument("--bench-games", type=int, default=40)
+    ap.add_argument("--eval-every", type=int, default=2, help="Run Archbench + SPRT gate every N generations")
+    ap.add_argument("--eval-iters", type=int, default=128, help="ISMCTS iterations for Archbench and SPRT gates")
+    ap.add_argument("--bench-games", type=int, default=60)
     ap.add_argument("--gate-games", type=int, default=240)
     ap.add_argument("--gate-elo1", type=float, default=45.0)
     ap.add_argument("--gate-max-share", type=float, default=1.0, help="Single-account concentration cap for SPRT auto-promotion")
-    ap.add_argument("--replay-window", type=int, default=12, help="Max recent accepted rounds kept in local replay buffer")
-    ap.add_argument("--epochs", type=int, default=4)
+    ap.add_argument("--replay-window", type=int, default=24, help="Max recent accepted rounds kept in local replay buffer")
+    ap.add_argument("--epochs", type=int, default=2)
     ap.add_argument("--bs", type=int, default=1024)
-    ap.add_argument("--lr", type=float, default=5e-4)
-    ap.add_argument("--muon-lr", type=float, default=0.004)
-    ap.add_argument("--val-prob", type=float, default=0.20)
+    ap.add_argument("--lr", type=float, default=2.5e-4)
+    ap.add_argument("--muon-lr", type=float, default=0.002)
+    ap.add_argument("--val-prob", type=float, default=0.15)
     ap.add_argument("--gpu-data-gb", type=float, default=6.0)
     ap.add_argument("--stage-chunk", type=int, default=600_000)
     ap.add_argument("--poll", type=int, default=30)
@@ -446,7 +451,9 @@ def main():
 
     state = load_state(state_path)
     if state is None:
-        g0_dir, g0_pmnet = init_gen0(args.work_dir, args.project, args.run, DEFAULT_TX_CFG)
+        tx_cfg = dict(DEFAULT_TX_CFG)
+        tx_cfg["text"] = int(args.text)
+        g0_dir, g0_pmnet = init_gen0(args.work_dir, args.project, args.run, tx_cfg)
         g0_sha = swarm.sha256_file(g0_pmnet)
         # Rate Gen 0 baseline on held-out constructed-2 so /swarm/networks starts from Gen 0
         bench0 = publish_eval_bench(
@@ -455,7 +462,7 @@ def main():
             args.run,
             0,
             g0_pmnet,
-            f"{args.project}-g0",
+            f"{args.project}-{args.run}-g0",
             eval_suite,
             games=args.bench_games,
             unit_games=20,
@@ -586,12 +593,23 @@ def _step(args, client, state, state_path, train_suite, eval_suite):
         state["cand_dir"] = cand_dir
         state["cand_pmnet"] = cand_pmnet
         state["latest_dir"] = cand_dir
-        state["phase"] = "publish_eval"
+        eval_every = max(1, int(args.eval_every))
+        should_eval = (gen == 1) or (gen % eval_every == 0)
+        if should_eval:
+            state["phase"] = "publish_eval"
+        else:
+            log(f"Trained Gen {gen} continuously (skipping eval; eval_every={eval_every})")
+            state["gen"] = gen + 1
+            state["rounds_completed"] += 1
+            state["active_round_id"] = None
+            state["cand_dir"] = None
+            state["cand_pmnet"] = None
+            state["phase"] = "publish_selfplay"
         save_state(state_path, state)
 
     elif phase == "publish_eval":
-        cand_label = f"{args.project}-g{gen}"
-        base_label = f"{args.project}-g{state['best_gen']}"
+        cand_label = f"{args.project}-{args.run}-g{gen}"
+        base_label = f"{args.project}-{args.run}-g{state['best_gen']}"
         bench = publish_eval_bench(
             client,
             args.project,
