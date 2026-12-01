@@ -22,7 +22,7 @@ export function ReconnectScrim({ offline, onLeave, leaveLabel }: { offline: bool
         <h2 id="reconnect-title" className={styles.title}>{offline ? 'Reconnecting…' : 'Rejoining the game…'}</h2>
         <p id="reconnect-detail" className={styles.detail}>
           {offline
-            ? 'The connection to the server dropped. Your game is kept on the server; you will be back at the table as soon as it returns.'
+            ? 'The connection to the server dropped. If the server is still up, you will return to the table once it comes back; if it restarted for an update, active games end.'
             : 'Getting the table back from the server.'}
         </p>
         {canLeave && <Button variant="quiet" size="sm" onClick={onLeave}>{leaveLabel}</Button>}

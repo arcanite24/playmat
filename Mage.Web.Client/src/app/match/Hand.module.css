@@ -78,7 +78,7 @@
   border-radius: var(--card-radius) / calc(var(--card-radius) * 63 / 88);
   transform-origin: 50% 120%;
   transform: translateY(var(--drop, 0)) rotate(var(--rotate, 0deg));
-  transition: transform var(--dur-place) var(--ease-place);
+  transition: left var(--dur-place) var(--ease-place), transform var(--dur-place) var(--ease-place);
   cursor: default;
   touch-action: none;
   outline: none;
@@ -139,6 +139,11 @@
   filter: brightness(0.5) saturate(0.6);
 }
 
+/* an off-zone card held in the hand bar for the step, but currently uncastable (e.g. missing an additional cost) */
+.fromZoneLocked {
+  filter: brightness(0.62) saturate(0.65);
+}
+
 /* played, and the server hasn't answered yet: already on its way out of the hand */
 .pending,
 .card.pending {
@@ -188,6 +193,28 @@
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* a card in your own hand that opponents have seen revealed */
+.revealedTag {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(var(--mat-rgb) / 0.88);
+  box-shadow: inset 0 0 0 1px rgb(var(--brass-rgb) / 0.55);
+  color: var(--brass-ink);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   white-space: nowrap;
   pointer-events: none;
 }

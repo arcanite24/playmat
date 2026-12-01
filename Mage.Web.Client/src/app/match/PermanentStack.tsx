@@ -31,6 +31,8 @@ export interface PermanentStackProps {
   /** a target is being chosen: the candidates stand out from merely playable cards */
   targeting?: boolean;
   onClick(id: string): void;
+  /** queue multiple target clicks in sequence (batch selecting stacked tokens/permanents) */
+  onBatchSelect?(ids: readonly string[]): void;
   /** the permanent just clicked, drawn pressed until the server answers */
   pending?: string | null;
   /** while blockers are declared: a creature dropped on an attacker blocks it (false when nothing was sent) */
@@ -97,6 +99,12 @@ export const PermanentStack = memo(function PermanentStack(props: PermanentStack
   const t = useT();
   const badge = stackBadge(group);
   const count = badge && (badge.open === undefined ? t('match.stack.count', badge) : t('match.stack.open', badge));
+  const { clickable, selected, targeting, onBatchSelect } = props;
+  const eligible = targeting && onBatchSelect && group.members.length > 1
+    ? group.members.filter((member) => member.id && clickable.has(member.id))
+    : [];
+  const chosenInStack = eligible.filter((member) => selected.has(member.id!));
+  const unselectedInStack = eligible.filter((member) => !selected.has(member.id!));
 
   return (
     <div className={styles.slot} style={{ width: width * units.width, height: width * units.height }}>
@@ -121,6 +129,61 @@ export const PermanentStack = memo(function PermanentStack(props: PermanentStack
           count={index === reversed.length - 1 ? count : null}
         />
       ))}
+      {eligible.length >= 2 && onBatchSelect && (
+        <div
+          className={styles.batchBar}
+          role="group"
+          aria-label={`Select multiple ${group.members[0]?.name ?? 'permanents'}`}
+          onMouseDown={preventMatchObjectMouseFocus}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            className={styles.batchBtn}
+            disabled={chosenInStack.length === 0}
+            aria-label="Deselect one"
+            onClick={() => {
+              const last = chosenInStack[chosenInStack.length - 1]?.id;
+              if (last) onBatchSelect([last]);
+            }}
+          >
+            −
+          </button>
+          <span className={styles.batchCount}>{chosenInStack.length}/{eligible.length}</span>
+          <button
+            type="button"
+            className={styles.batchBtn}
+            disabled={unselectedInStack.length === 0}
+            aria-label="Select one"
+            onClick={() => {
+              const next = unselectedInStack[0]?.id;
+              if (next) onBatchSelect([next]);
+            }}
+          >
+            +
+          </button>
+          {unselectedInStack.length >= 5 && (
+            <button
+              type="button"
+              className={styles.batchBtn}
+              aria-label="Select five"
+              onClick={() => onBatchSelect(unselectedInStack.slice(0, 5).map((member) => member.id!))}
+            >
+              +5
+            </button>
+          )}
+          <button
+            type="button"
+            className={styles.batchBtn}
+            disabled={unselectedInStack.length === 0}
+            aria-label="Select all in stack"
+            onClick={() => onBatchSelect(unselectedInStack.map((member) => member.id!))}
+          >
+            All
+          </button>
+        </div>
+      )}
     </div>
   );
 });

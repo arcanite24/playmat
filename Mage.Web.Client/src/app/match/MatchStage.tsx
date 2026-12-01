@@ -4,15 +4,22 @@ import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef
 import { useNavigate } from 'react-router-dom';
 import type { GameSession, GameSessionState } from '../../core/game/gameSession';
 import type { Command } from '../../core/game/interaction';
-import { commanderDamageTo, commandersByPlayer, type CommanderStatus } from '../../core/game/commander';
+import {
+  commanderDamageTo,
+  commandersByPlayer,
+  NO_COMMANDER_DAMAGE_MEMORY,
+  rememberCommanderDamage,
+  type CommanderDamageMemory,
+  type CommanderStatus,
+} from '../../core/game/commander';
 import { askedAttacker, defenderChoice, inRange } from '../../core/game/multiplayer';
 import { playerDungeon } from '../../core/game/dungeon';
 import { keepDefenders } from '../../core/game/combatStrikes';
 import { parsePayment } from '../../core/game/payment';
 import { xLimit } from '../../core/game/announceX';
-import { sortHand } from '../../core/game/handOrder';
+import { applyHandOrder, reorderHandIds, sortHand } from '../../core/game/handOrder';
 import { askedAboutCards } from '../../core/game/reveals';
-import { revealedInHand } from '../../core/game/revealedHand';
+import { revealedHandKeySet, revealedInHand } from '../../core/game/revealedHand';
 import { delayLabel, isBroadcastDelay } from '../../core/game/broadcastDelay';
 import { spectatorHand } from '../../core/game/spectatorHand';
 import { controlledTurn } from '../../core/game/turnControl';
@@ -78,6 +85,7 @@ import { useAttackTarget } from './useAttackTarget';
 import { useAttackGroups } from './useAttackGroups';
 import { defaultDefender } from '../../core/game/attackTarget';
 import { useAutoPay } from './useAutoPay';
+import { useBatchTarget } from './useBatchTarget';
 import { useAutoPass } from './useAutoPass';
 import { useBlockDrag } from './useBlockDrag';
 import { useAutoOrder } from './useAutoOrder';
@@ -267,10 +275,25 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     () => (acting ? board.opponents.find((one) => one.player.playerId === acting.player.playerId) ?? null : board.me?.isMe ? board.me : null),
     [acting, board.opponents, board.me],
   );
+  const [handOrder, setHandOrder] = useState<readonly string[]>([]);
+  const [lastSortedHand, setLastSortedHand] = useState(sortedHand);
+  if (sortedHand !== lastSortedHand) {
+    setLastSortedHand(sortedHand);
+    if (sortedHand && handOrder.length > 0) setHandOrder([]);
+  }
   const hand = useMemo(() => {
     const cards = acting ? acting.hand : Object.values(view?.myHand ?? {});
-    return sortedHand ? sortHand(cards) : cards;
-  }, [acting, view?.myHand, sortedHand]);
+    const base = sortedHand ? sortHand(cards) : cards;
+    return acting ? base : applyHandOrder(base, handOrder);
+  }, [acting, view?.myHand, sortedHand, handOrder]);
+  const onReorderHand = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (acting) return;
+      const ids = hand.map((card) => card.id!).filter(Boolean);
+      setHandOrder(reorderHandIds(ids, fromIndex, toIndex));
+    },
+    [acting, hand],
+  );
   // cards played from exile or a graveyard (an adventurer, flashback) join the hand while they can be played
   const liveOffZone = useMemo(() => (interaction.mode === 'priority' ? offZonePlayables(view, clickable) : null), [interaction.mode, view, clickable]);
   const [lastOffZone, setLastOffZone] = useState<OffZoneHold>(NO_OFF_ZONE_HOLD);
@@ -280,6 +303,10 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const handAndPlayables = useMemo(() => (offZone.length > 0 ? [...hand, ...offZone.map((entry) => entry.card)] : hand), [hand, offZone]);
   const fromZone = useMemo(() => new Map(offZone.map((entry) => [entry.card.id!, entry.zone])), [offZone]);
   const offZoneInHand = useMemo(() => new Set(offZone.map((entry) => cardKey(entry.card))), [offZone]);
+  const myRevealedKeys = useMemo(
+    () => revealedHandKeySet(revealedHands, acting ? acting.player.playerId : board.me?.player.playerId),
+    [revealedHands, acting, board.me?.player.playerId],
+  );
   // watching: the seat's hand, if its player lets us see it, and only backs while hands are hidden for the broadcast
   // (a replay of one's own game shows the hand that was held, as before)
   const seatHand = useMemo(
@@ -351,18 +378,22 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   }, [blockDrop]);
 
   const myId = board.me?.player.playerId ?? null;
+  const onBatchSelect = useBatchTarget(session, state, mode === 'play');
   usePickIdentical(session, state, automation.pickIdentical && mode === 'play');
   useSmartPreselect(session, state, myId, automation.smartPreselect && mode === 'play');
   const attackDrop = useAttackTarget(session, state, myId, automation.attackPlayerByDefault && mode === 'play');
   const attackMany = useAttackGroups(session, state, mode === 'play' && !state.gameOver);
   const commanders = useMemo(() => commandersByPlayer(view), [view]);
-  const hasCommanders = commanders.size > 0;
+  const [cmdrMemory, setCmdrMemory] = useState<CommanderDamageMemory>(NO_COMMANDER_DAMAGE_MEMORY);
+  const nextCmdrMemory = useMemo(() => rememberCommanderDamage(cmdrMemory, commanders), [cmdrMemory, commanders]);
+  if (nextCmdrMemory !== cmdrMemory) setCmdrMemory(nextCmdrMemory);
+  const hasCommanders = commanders.size > 0 || nextCmdrMemory.size > 0;
   // commander damage breakdown toggle (starts collapsed in multiplayer so left-column plates stay clear of creatures)
   const [cmdrExpanded, setCmdrExpanded] = useState<boolean | undefined>(undefined);
   const cmdrShown = cmdrExpanded ?? board.opponents.length <= 1;
   const damageTaken = useCallback(
-    (player: PlayerView) => commanderDamageTo(player, commanders).map((hit) => ({ name: hit.commander.name, amount: hit.amount })),
-    [commanders],
+    (player: PlayerView) => commanderDamageTo(player, commanders, nextCmdrMemory).map((hit) => ({ name: hit.commander.name, amount: hit.amount })),
+    [commanders, nextCmdrMemory],
   );
   useWarmImages(view);
   useAutoPay(session, state, actingBoard, autoPay && !fullControl && mode === 'play', {
@@ -640,25 +671,42 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
         // the stage widens with the window and the field takes the extra width; a portrait window gets the tall layout
         // "Match size" grows the creatures and the hand for a laptop screen (#147)
         const layout = matchLayout(stage, matchSize);
+        // in multiplayer, eliminated opponents stop taking battlefield space so surviving opponents share the full width
+        const livingOpponents = board.opponents.length > 1
+          ? board.opponents.filter((opponent) => !opponent.player.hasLeft)
+          : board.opponents;
+        const collapseDead = board.opponents.length > 1 && livingOpponents.length > 0;
+        const fieldSlotOf = (opponent: PlayerBoard, seatIndex: number): { index: number; count: number } | null => {
+          if (!collapseDead) return { index: seatIndex, count: board.opponents.length };
+          const activeIndex = livingOpponents.indexOf(opponent);
+          return activeIndex >= 0 ? { index: activeIndex, count: livingOpponents.length } : null;
+        };
         return (
           <div className={styles.layout} style={{ ['--seam' as string]: `${layout.seam}px`, ['--hand-raise' as string]: `${layout.handRaise}px` }}>
             {/* an opponent's own cloth dyes their half of the table (B295); several opponents dye their columns */}
-            {theirCloths.map((cloth, index) => cloth && (
-              <div
-                key={board.opponents[index]?.player.playerId ?? index}
-                className={theirCloths.length === 1 ? styles.theirCloth : styles.theirClothColumn}
-                style={theirClothBox(cloth, theirCloths.length === 1 ? null : layout.them(index, theirCloths.length))}
-                aria-hidden="true"
-              />
-            ))}
+            {theirCloths.map((cloth, index) => {
+              const opponent = board.opponents[index];
+              const slot = opponent ? fieldSlotOf(opponent, index) : null;
+              if (!cloth || !slot) return null;
+              return (
+                <div
+                  key={opponent?.player.playerId ?? index}
+                  className={slot.count === 1 ? styles.theirCloth : styles.theirClothColumn}
+                  style={theirClothBox(cloth, slot.count === 1 ? null : layout.them(slot.index, slot.count))}
+                  aria-hidden="true"
+                />
+              );
+            })}
             <div className={styles.mat} aria-hidden="true" />
             {/* each half carries its player's deck art, printed faintly into the mat (in their cloth's dye) */}
             {board.opponents.map((opponent, index) => {
-              const column = layout.them(index, board.opponents.length);
+              const slot = fieldSlotOf(opponent, index);
+              if (!slot) return null;
+              const column = layout.them(slot.index, slot.count);
               return (
                 <div key={opponent.player.playerId} className={styles.printTheirs} style={{
                   ...(theirCloths[index] ? clothStyle(theirCloths[index]) : {}),
-                  ...(board.opponents.length > 1 ? { left: column.left, width: column.width, right: 'auto' } : {}),
+                  ...(slot.count > 1 ? { left: column.left, width: column.width, right: 'auto' } : {}),
                 }}>
                   <MatPrint cloth={theirCloths[index]} card={opponentArt[index]} enabled={matArt !== 'none'} />
                 </div>
@@ -675,6 +723,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 board={opponent}
                 index={index}
                 count={board.opponents.length}
+                fieldSlot={fieldSlotOf(opponent, index)}
                 sleeve={theirSleeves.get(opponent.player.playerId!) ?? sleeves.theirs}
                 look={lookOf(opponent.player)}
                 handCount={opponent.player.handCount ?? 0}
@@ -687,6 +736,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 targeting={targeting}
                 blocking={blocking}
                 onClick={onClick}
+                onBatchSelect={onBatchSelect}
                 pending={pending}
                 deciding={!!opponent.player.hasPriority && interaction.mode === 'waiting'}
                 layout={layout}
@@ -699,7 +749,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
 
             {board.me && (
               <>
-                <Battlefield board={board.me} sleeve={sleeves.mine} clickable={clickable} selected={chosen} attacking={attacking} blocking={blocking} targeting={targeting} onClick={onClick} pending={pending} onBlockDrop={interaction.mode === 'declareBlockers' && canAct ? onBlockDrop : interaction.mode === 'declareAttackers' && canAct ? attackDrop.onDrop : undefined} dropTargets={interaction.mode === 'declareAttackers' ? attackDrop.targets : undefined} place={layout.me} />
+                <Battlefield board={board.me} sleeve={sleeves.mine} clickable={clickable} selected={chosen} attacking={attacking} blocking={blocking} targeting={targeting} onClick={onClick} onBatchSelect={onBatchSelect} pending={pending} onBlockDrop={interaction.mode === 'declareBlockers' && canAct ? onBlockDrop : interaction.mode === 'declareAttackers' && canAct ? attackDrop.onDrop : undefined} dropTargets={interaction.mode === 'declareAttackers' ? attackDrop.targets : undefined} place={layout.me} />
                 <div ref={plateRef} className={styles.myPlate} style={layout.myPlate}>
                   <PlayerPlate
                     player={board.me.player}
@@ -775,12 +825,15 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 cards={handAndPlayables}
                 label={acting ? t('match.hand.controlled', { name: acting.player.name ?? '' }) : undefined}
                 fromZone={fromZone}
+                revealedKeys={myRevealedKeys}
                 choosing={choosingInHand}
                 clickable={overlayOpen ? EMPTY : clickable}
                 selected={interaction.selected}
                 pending={pending}
                 sleeve={sleeves.mine}
                 onPlay={onClick}
+                onReorder={acting ? undefined : onReorderHand}
+                reorderCount={hand.length}
                 playLine={layout.playLine}
                 libraryOrigin={`library:${board.me.player.playerId}`}
                 cardWidth={layout.handCard}
@@ -944,6 +997,7 @@ interface RowProps {
   blocking: ReadonlySet<string>;
   targeting: boolean;
   onClick(id: string): void;
+  onBatchSelect?(ids: readonly string[]): void;
   pending: string | null;
   onBlockDrop?(blockerId: string, attackerId: string): boolean;
   dropTargets?: ReadonlySet<string>;
@@ -1024,12 +1078,14 @@ function Row({ groups, left, width, top, ideal, min, forward, label, flip, ...re
 }
 
 /** An opponent's half: their rows mirrored above the seam, their seat, piles and hidden hand. */
-function OpponentSide({ board, index, count, sleeve, handCount, revealed, deciding, layout, commanders, commanderDamage, commanderDamageExpanded, outOfRange, look, ...row }: RowProps & {
+function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revealed, deciding, layout, commanders, commanderDamage, commanderDamageExpanded, outOfRange, look, ...row }: RowProps & {
   layout: MatchLayout;
   look: PlayerLook | undefined;
   board: PlayerBoard;
   index: number;
   count: number;
+  /** active battlefield column slot (null when an eliminated multiplayer opponent is collapsed off the board) */
+  fieldSlot: { index: number; count: number } | null;
   handCount: number;
   /** cards revealed from this hand and still in it */
   revealed: CardView[];
@@ -1039,48 +1095,54 @@ function OpponentSide({ board, index, count, sleeve, handCount, revealed, decidi
   commanderDamageExpanded?: boolean;
   outOfRange: boolean;
 }) {
-  const place = layout.them(index, count);
+  const place = fieldSlot ? layout.them(fieldSlot.index, fieldSlot.count) : null;
   const player = board.player;
   const setHoveredDefender = useMatchUi((state) => state.setHoveredDefender);
   const onHoverDefender = useCallback((hovering: boolean) => {
     setHoveredDefender(hovering ? (player.playerId ?? null) : null);
   }, [setHoveredDefender, player.playerId]);
+  // in tall layout plates sit across the top of each column, so a collapsed opponent hides its plate too
+  const plateStyle = layout.tall
+    ? (fieldSlot ? layout.theirPlate(fieldSlot.index, fieldSlot.count) : null)
+    : layout.theirPlate(index, count);
   return (
     <>
-      <Battlefield board={board} sleeve={sleeve} place={place} {...row} />
-      <div className={[styles.theirPlate, count > 1 ? styles.seat : '', look?.pet && count === 1 ? styles.withPet : ''].join(' ')} style={layout.theirPlate(index, count)}>
-        <PlayerPlate
-          player={player}
-          isMe={false}
-          sleeve={sleeve}
-          compact={count > 1}
-          targetable={row.clickable.has(player.playerId!)}
-          selected={row.selected.has(player.playerId!)}
-          deciding={deciding}
-          onClick={() => row.onClick(player.playerId!)}
-          commanderDamage={commanderDamage}
-          commanderDamageExpanded={commanderDamageExpanded}
-          onHoverChange={count > 1 ? onHoverDefender : undefined}
-          outOfRange={outOfRange}
-          look={look}
-        />
-        {look?.pet && count === 1 && (
-          <div className={styles.theirPet}>
-            <PetSpot pet={look.pet} owner={player.name ?? ''} isMe={false} tier={look.petTier} style={look.petStyle} />
-          </div>
-        )}
-        {count > 1 && (
-          <div className={styles.theirMini}>
-            <MiniPiles player={player} sleeve={sleeve} commanders={commanders} commandFrame={look?.commandFrame} />
-          </div>
-        )}
-      </div>
+      {place && <Battlefield board={board} sleeve={sleeve} place={place} {...row} />}
+      {plateStyle && (
+        <div className={[styles.theirPlate, count > 1 ? styles.seat : '', look?.pet && count === 1 ? styles.withPet : ''].join(' ')} style={plateStyle}>
+          <PlayerPlate
+            player={player}
+            isMe={false}
+            sleeve={sleeve}
+            compact={count > 1}
+            targetable={row.clickable.has(player.playerId!)}
+            selected={row.selected.has(player.playerId!)}
+            deciding={deciding}
+            onClick={() => row.onClick(player.playerId!)}
+            commanderDamage={commanderDamage}
+            commanderDamageExpanded={commanderDamageExpanded}
+            onHoverChange={count > 1 ? onHoverDefender : undefined}
+            outOfRange={outOfRange}
+            look={look}
+          />
+          {look?.pet && count === 1 && (
+            <div className={styles.theirPet}>
+              <PetSpot pet={look.pet} owner={player.name ?? ''} isMe={false} tier={look.petTier} style={look.petStyle} />
+            </div>
+          )}
+          {count > 1 && (
+            <div className={styles.theirMini}>
+              <MiniPiles player={player} sleeve={sleeve} commanders={commanders} commandFrame={look?.commandFrame} />
+            </div>
+          )}
+        </div>
+      )}
       {count === 1 && (
         <div className={styles.theirPiles} style={layout.theirPiles}>
           <Piles player={player} sleeve={sleeve} isMe={false} commanders={commanders} commandFrame={look?.commandFrame} />
         </div>
       )}
-      {count > 1 && !layout.tall && (
+      {place && fieldSlot && fieldSlot.count > 1 && !layout.tall && (
         <span
           className={[styles.seatName, player.isActive ? styles.seatNameActive : ''].join(' ')}
           style={{ left: place.left + 8, top: Math.max(10, place.backTop - 38), maxWidth: place.width - 16 }}
@@ -1091,7 +1153,9 @@ function OpponentSide({ board, index, count, sleeve, handCount, revealed, decidi
           {player.name}
         </span>
       )}
-      <HiddenHand playerId={player.playerId!} count={handCount} revealed={revealed} sleeve={sleeve} left={layout.hiddenHandX(index, count)} />
+      {fieldSlot && (
+        <HiddenHand playerId={player.playerId!} count={handCount} revealed={revealed} sleeve={sleeve} left={layout.hiddenHandX(fieldSlot.index, fieldSlot.count)} />
+      )}
     </>
   );
 }

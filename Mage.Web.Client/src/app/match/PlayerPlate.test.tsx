@@ -41,17 +41,21 @@ describe('player plate life', () => {
 describe('player plate hud', () => {
   const props = { targetable: false, selected: false, onClick: () => undefined };
 
-  it('counts how long an AI opponent has been thinking', () => {
+  it('counts how long an AI opponent has been thinking once past a second', () => {
     vi.useFakeTimers();
     try {
       const { rerender } = render(<PlayerPlate {...props} isMe={false} deciding player={{ name: 'AI Opponent', life: 20, isHuman: false }} />);
-      act(() => void vi.advanceTimersByTime(3100));
+      act(() => void vi.advanceTimersByTime(500));
+      expect(screen.queryByRole('status')).toBeNull();
+      act(() => void vi.advanceTimersByTime(2600));
       expect(screen.getByRole('status').textContent).toBe('Thinking… 3s');
       rerender(<PlayerPlate {...props} isMe={false} deciding={false} player={{ name: 'AI Opponent', life: 20, isHuman: false }} />);
       expect(screen.queryByRole('status')).toBeNull();
       act(() => void vi.advanceTimersByTime(1000)); // past the gap between two decisions: a new count
       rerender(<PlayerPlate {...props} isMe={false} deciding player={{ name: 'AI Opponent', life: 20, isHuman: false }} />);
-      expect(screen.getByRole('status').textContent).toBe('Thinking… 0s');
+      expect(screen.queryByRole('status')).toBeNull();
+      act(() => void vi.advanceTimersByTime(1100));
+      expect(screen.getByRole('status').textContent).toBe('Thinking… 1s');
     } finally {
       vi.useRealTimers();
     }

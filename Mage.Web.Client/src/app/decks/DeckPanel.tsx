@@ -6,6 +6,7 @@ import {
 import { useId, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import type { CardView } from '../../protocol/generated/views';
 import { BASIC_FOR, MANA_LETTERS, suggestLands, type ManaLetter } from '../../core/decks/analysis';
+import { summarizeCommanderPower } from '../../core/decks/commanderPower';
 import { canCommand, formatRules, type FormatRules } from '../../core/decks/formats';
 import { appendDeckCardLists } from '../../core/decks/merge';
 import type { DeckCardInfo, DeckCardLists } from '../../core/decks/types';
@@ -98,7 +99,9 @@ export function DeckPanel(props: DeckPanelProps) {
   const total = commandZone ? mainCount + sideCount : mainCount;
   const validation = useValidation(deck, format);
   const [problemsOpen, setProblemsOpen] = useState(false);
+  const [powerOpen, setPowerOpen] = useState(false);
   const problems = validation.data?.errors ?? [];
+  const commanderPower = useMemo(() => summarizeCommanderPower(validation.data, !!commandZone), [validation.data, commandZone]);
   const listed = formats.some((group) => group.types.includes(format));
 
   const entries = zoneList(deck, zone);
@@ -231,6 +234,21 @@ export function DeckPanel(props: DeckPanelProps) {
               <TriangleAlert size={15} aria-hidden="true" /> {problems.length} {problems.length === 1 ? 'problem' : 'problems'}
             </button>
           ))}
+          {commanderPower && (
+            <button
+              type="button"
+              className={[styles.chip, styles.chipPower].join(' ')}
+              onClick={() => setPowerOpen((open) => !open)}
+              aria-expanded={powerOpen}
+              title="Commander bracket and XMage EDH power level breakdown"
+            >
+              <Crown size={14} aria-hidden="true" />
+              {[
+                commanderPower.bracket !== null ? `Bracket ${commanderPower.bracket}` : null,
+                commanderPower.powerLevel !== null ? `Power ${commanderPower.powerLevel}` : null,
+              ].filter(Boolean).join(' · ')}
+            </button>
+          )}
           <span className={panel.saved} aria-live="polite">{saving ? 'Saving…' : 'Saved'}</span>
         </div>
       </header>
@@ -241,6 +259,40 @@ export function DeckPanel(props: DeckPanelProps) {
             <li key={index}><b>{problem.group}</b> {problem.message}</li>
           ))}
         </ul>
+      )}
+      {powerOpen && commanderPower && (
+        <div className={styles.powerPanel} role="region" aria-label="Commander power level and bracket">
+          {commanderPower.bracket !== null && (
+            <div className={styles.powerSection}>
+              <strong>Commander Bracket {commanderPower.bracket}</strong>
+              {commanderPower.groups.length > 0 ? (
+                <ul className={styles.powerList}>
+                  {commanderPower.groups.map((group) => (
+                    <li key={group.name}>
+                      <b>{group.name}</b> ({group.count}{group.max !== null ? `/${group.max}` : ''}): {group.cards.join(', ')}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.powerNote}>No bracket-limiting cards detected.</p>
+              )}
+            </div>
+          )}
+          {commanderPower.powerLevel !== null && (
+            <div className={styles.powerSection}>
+              <strong>EDH Power Level: {commanderPower.powerLevel}</strong>
+              {commanderPower.powerDetails.length > 0 ? (
+                <ul className={styles.powerList}>
+                  {commanderPower.powerDetails.slice(0, 16).map((detail, index) => (
+                    <li key={index}>{detail}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.powerNote}>No high-power flags detected.</p>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       <div className={panel.toolbar}>

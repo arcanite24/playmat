@@ -440,40 +440,52 @@
 
 /*
  * an AI opponent thinking (the game waits on it): perched on the plate's top edge so it never changes the plate's
- * size; delayed fade-in/out keeps rapid back-to-back decisions from flickering
+ * size; only appears after a second and holds briefly across back-to-back decisions so it never flickers
  */
 .thinking {
   position: absolute;
   top: 0;
   right: 14px;
-  transform: translateY(-50%);
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transform: translateY(calc(-50% + 2px));
+  padding: 2px 9px 2px 7px;
   border-radius: 999px;
   background: rgb(var(--mat-rgb) / 0.94);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
-  color: rgb(var(--decision-rgb) / 0.8);
-  box-shadow: inset 0 0 0 1px rgb(var(--decision-rgb) / 0.38);
+  color: rgb(var(--decision-rgb) / 0.85);
+  box-shadow: inset 0 0 0 1px rgb(var(--decision-rgb) / 0.36);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 220ms ease-out 180ms;
+  transition: opacity 220ms ease-out 180ms, transform 220ms ease-out 180ms;
 }
 
 .thinkingActive {
   opacity: 1;
-  transition: opacity 240ms ease-in 260ms;
+  transform: translateY(-50%);
+  transition: opacity 240ms ease-out, transform 240ms ease-out;
 }
 
-.thinkingActive > span {
-  animation: thinking 2.8s ease-in-out infinite;
+.thinkingDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--decision);
+  opacity: 0.85;
 }
 
-@keyframes thinking {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
+.thinkingActive .thinkingDot {
+  animation: thinkingDot 2s ease-in-out infinite;
+}
+
+@keyframes thinkingDot {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50% { opacity: 0.3; transform: scale(0.75); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -481,7 +493,7 @@
     transition: none;
   }
 
-  .thinkingActive > span {
+  .thinkingActive .thinkingDot {
     animation: none;
   }
 }

@@ -173,10 +173,11 @@ export function PlayerPlate({
     return () => clearTimeout(timer);
   }, [delta]);
 
-  // an AI opponent the game waits on says so, with how long it has been thinking
+  // an AI opponent the game waits on says so once it has been thinking for at least a second
   const aiOpponent = !isMe && player.isHuman === false && !out;
   const thinking = aiOpponent && deciding;
   const thinkingFor = useSecondsWhile(thinking);
+  const showThinking = thinking && thinkingFor >= 1;
   // your untapped mana sources plus your pool, an estimate ("about") when a source can't be read for sure
   const mana = isMe && !out ? availableMana(player) : null;
 
@@ -288,10 +289,11 @@ export function PlayerPlate({
       </div>
       {aiOpponent && (
         <div
-          className={[styles.thinking, thinking ? styles.thinkingActive : ''].join(' ')}
-          role={thinking ? 'status' : undefined}
-          aria-hidden={!thinking || undefined}
+          className={[styles.thinking, showThinking ? styles.thinkingActive : ''].join(' ')}
+          role={showThinking ? 'status' : undefined}
+          aria-hidden={!showThinking || undefined}
         >
+          <span className={styles.thinkingDot} aria-hidden="true" />
           <span>{t('match.plate.thinking', { seconds: thinkingFor })}</span>
         </div>
       )}

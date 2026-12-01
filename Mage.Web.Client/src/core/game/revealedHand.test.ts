@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CardView, GameView, PlayerView } from '../../protocol/generated/views';
-import { NO_REVEALED_HANDS, rememberRevealedHands, revealedInHand, type RevealedHands } from './revealedHand';
+import { NO_REVEALED_HANDS, rememberRevealedHands, revealedHandKeySet, revealedInHand, type RevealedHands } from './revealedHand';
 
 
 const ME = 'me';
@@ -85,5 +85,33 @@ describe('rememberRevealedHands', () => {
     const start = rememberRevealedHands(NO_REVEALED_HANDS, view(player(THEM, 2), { revealed: revealed({ ...pool, zone: 'HAND' }, { ...bolt, zone: 'HAND' }) }));
     expect(names(rememberRevealedHands(start, view(player(THEM, 1, 30))))).toEqual([]);
     expect(names(rememberRevealedHands(start, view(player(THEM, 0, 37))))).toEqual([]);
+  });
+
+  it('tracks exact revealed cards in your own hand using myHand even when another card returns to library', () => {
+    const plainsA: CardView = { id: 'p1', cardId: 'phys1', ownerId: ME, name: 'Plains', zone: 'HAND' };
+    const plainsB: CardView = { id: 'p2', cardId: 'phys2', ownerId: ME, name: 'Plains', zone: 'HAND' };
+    const first = rememberRevealedHands(NO_REVEALED_HANDS, {
+      myPlayerId: ME,
+      myHand: { p1: plainsA, p2: plainsB },
+      players: [player(ME, 2)],
+      revealed: revealed(plainsA),
+    } as GameView);
+    expect([...revealedHandKeySet(first, ME)]).toEqual(['phys1']);
+
+    // plainsB returns to library: plainsA is still in myHand, so we still know it is revealed
+    const afterBrainstorm = rememberRevealedHands(first, {
+      myPlayerId: ME,
+      myHand: { p1: plainsA },
+      players: [player(ME, 1, 31)],
+    } as GameView);
+    expect([...revealedHandKeySet(afterBrainstorm, ME)]).toEqual(['phys1']);
+
+    // once plainsA leaves myHand, it is immediately forgotten
+    const afterPlay = rememberRevealedHands(afterBrainstorm, {
+      myPlayerId: ME,
+      myHand: {},
+      players: [player(ME, 0, 32)],
+    } as GameView);
+    expect([...revealedHandKeySet(afterPlay, ME)]).toEqual([]);
   });
 });

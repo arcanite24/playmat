@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import type { PlayableZone } from '../../core/game/offZonePlayables';
 import type { CardView } from '../../protocol/generated/views';
 import { useT } from '../i18n';
@@ -34,6 +34,12 @@ export interface HandProps {
   label?: string;
   /** cards shown with the hand that are played from another zone (an adventurer in exile, flashback), by id */
   fromZone?: ReadonlyMap<string, PlayableZone>;
+  /** physical card ids (cardId ?? id) of cards in this hand that opponents have seen revealed */
+  revealedKeys?: ReadonlySet<string>;
+  /** drag a card sideways within the hand (below playLine) to reorder your own hand cards */
+  onReorder?(fromIndex: number, toIndex: number): void;
+  /** how many leading cards in `cards` belong to the real hand (excludes trailing off-zone playables) */
+  reorderCount?: number;
   /** stage x the fan keeps right of (your seat), and how far it keeps from the stage's right edge (the decision corner) */
   clearLeft?: number;
   clearRight?: number;
@@ -52,7 +58,7 @@ const REVEAL_MARGIN = 24;
 const WHEEL_LINE = 40;
 
 /** The player's hand, fanned along the bottom edge. Hover lifts a card; drag it up (or click it) to play it. */
-export function Hand({ cards, choosing = false, clickable, selected, pending = null, sleeve, onPlay, playLine, libraryOrigin, faceDown = false, label = 'Your hand', fromZone, clearLeft = 0, clearRight = 0, cardWidth = HAND_CARD_WIDTH }: HandProps) {
+export function Hand({ cards, choosing = false, clickable, selected, pending = null, sleeve, onPlay, onReorder, reorderCount, playLine, libraryOrigin, faceDown = false, label = 'Your hand', fromZone, revealedKeys, clearLeft = 0, clearRight = 0, cardWidth = HAND_CARD_WIDTH }: HandProps) {
   const t = useT();
   const stage = useStage();
   const hints = useKeyboardHints();
@@ -111,6 +117,17 @@ export function Hand({ cards, choosing = false, clickable, selected, pending = n
   // the card a mouse rests on, by key. It's found from the pointer's x along the fan, not from what's under the
   // pointer: a lifted card is wider than the slice each card gets in a big hand, and would swallow its neighbours
   const [hovered, setHovered] = useState<string | null>(null);
+  // live slot preview while dragging a hand card sideways to reorder it
+  const [reorderPreview, setReorderPreview] = useState<{ from: number; to: number } | null>(null);
+  const maxReorder = Math.min(count, reorderCount ?? count);
+  const canReorder = !!onReorder && !faceDown && maxReorder > 1;
+
+  function slotForClientX(clientX: number): number {
+    const rect = viewport.current?.getBoundingClientRect();
+    if (!rect || maxReorder <= 1) return 0;
+    const x = (clientX - rect.left) / stage.scale;
+    return Math.max(0, Math.min(maxReorder - 1, Math.floor((x + scroll) / spread)));
+  }
 
   function onPointerDown(event: ReactPointerEvent) {
     if (maxScroll === 0 || event.button !== 0) return;
@@ -169,14 +186,21 @@ export function Hand({ cards, choosing = false, clickable, selected, pending = n
     >
       <div className={styles.fan} style={{ width, transform: scroll ? `translateX(${-scroll}px)` : undefined }} role="list" aria-label={t('match.cards', { label, count })}>
       {cards.map((card, index) => {
-        const offset = index - edge;
+        const visualIndex = reorderPreview && index < maxReorder && index !== reorderPreview.from
+          ? (reorderPreview.from < reorderPreview.to && index > reorderPreview.from && index <= reorderPreview.to
+            ? index - 1
+            : reorderPreview.from > reorderPreview.to && index >= reorderPreview.to && index < reorderPreview.from
+              ? index + 1
+              : index)
+          : index;
+        const offset = visualIndex - edge;
         return (
           <HandCard
             key={keys[index]}
             card={card}
             index={index}
             hints={hints}
-            left={index * spread}
+            left={visualIndex * spread}
             rotate={offset * arc}
             drop={edge > 0 ? curve * (offset / edge) ** 2 : 0}
             lifted={!dragging && keys[index] === hovered}
@@ -186,10 +210,15 @@ export function Hand({ cards, choosing = false, clickable, selected, pending = n
             pending={pending === card.id}
             sleeve={sleeve}
             onPlay={onPlay}
+            canReorder={canReorder && index < maxReorder && !fromZone?.has(card.id!)}
+            slotForClientX={slotForClientX}
+            onReorderPreview={setReorderPreview}
+            onReorder={onReorder}
             playLine={playLine}
             libraryOrigin={libraryOrigin}
             faceDown={faceDown}
             fromZone={fromZone?.get(card.id!)}
+            revealed={!faceDown && !fromZone?.has(card.id!) && !!revealedKeys?.has(card.cardId ?? card.id ?? '')}
             shift={scroll}
             sweeps={maxScroll > 0}
             onFocus={reveal}
@@ -233,10 +262,16 @@ interface HandCardProps {
   pending: boolean;
   sleeve: string;
   onPlay(id: string): void;
+  canReorder: boolean;
+  slotForClientX(clientX: number): number;
+  onReorderPreview(preview: { from: number; to: number } | null): void;
+  onReorder?(fromIndex: number, toIndex: number): void;
   playLine: number;
   libraryOrigin: string;
   faceDown: boolean;
   fromZone?: PlayableZone;
+  /** opponents have seen this card in your hand */
+  revealed: boolean;
   /** how far the fan is scrolled */
   shift: number;
   /** the fan scrolls: a sideways drag sweeps it instead of lifting the card */
@@ -244,7 +279,8 @@ interface HandCardProps {
   onFocus(index: number): void;
 }
 
-function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, clickable, selected, pending, sleeve, onPlay, playLine, libraryOrigin, faceDown, fromZone, shift, sweeps, onFocus }: HandCardProps) {
+function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, clickable, selected, pending, sleeve, onPlay, canReorder, slotForClientX, onReorderPreview, onReorder, playLine, libraryOrigin, faceDown, fromZone, revealed, shift, sweeps, onFocus }: HandCardProps) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const stage = useStage();
   const setZoom = useMatchUi((state) => state.setZoom);
@@ -255,7 +291,7 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
   useFlip(card.cardId ?? card.id, ref, { rotation: rotate, fallbackOrigin: libraryOrigin, shift, posed: lifted });
 
   function onPointerDown(event: ReactPointerEvent) {
-    if (!clickable || event.button !== 0) return;
+    if ((!clickable && !canReorder) || event.button !== 0) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = { startX: event.clientX, startY: event.clientY, moved: false };
   }
@@ -275,7 +311,18 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
       setDragging(card.id!);
       setZoom(null);
     }
-    if (current.moved) setDrag({ dx, dy, moved: true });
+    if (current.moved) {
+      setDrag({ dx, dy, moved: true });
+      if (canReorder) {
+        const stageTop = stage.element?.getBoundingClientRect().top ?? 0;
+        const pointerY = (event.clientY - stageTop) / stage.scale;
+        if (!clickable || pointerY >= playLine) {
+          onReorderPreview({ from: index, to: slotForClientX(event.clientX) });
+        } else {
+          onReorderPreview(null);
+        }
+      }
+    }
   }
 
   function onPointerUp(event: ReactPointerEvent) {
@@ -287,9 +334,21 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
     const releaseY = (event.clientY - stageTop) / stage.scale;
     setDrag(null);
     setDragging(null);
+    onReorderPreview(null);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
     if (current.sweeping) return;
-    if (!current.moved || releaseY < playLine) onPlay(card.id!);
+    if (!current.moved) {
+      if (clickable) onPlay(card.id!);
+      return;
+    }
+    if (clickable && releaseY < playLine) {
+      onPlay(card.id!);
+      return;
+    }
+    if (canReorder && onReorder && (!clickable || releaseY >= playLine)) {
+      const targetIndex = slotForClientX(event.clientX);
+      if (targetIndex !== index) onReorder(index, targetIndex);
+    }
   }
 
   const style: CSSProperties = drag?.moved
@@ -300,12 +359,12 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
     <div
       ref={ref}
       role="listitem"
-      className={[styles.card, lifted ? styles.lifted : '', faceDown ? styles.faceDown : '', clickable ? (choosing ? styles.choosable : styles.playable) : choosing ? styles.unchoosable : '', selected ? styles.selected : '', pending && !selected ? styles.pending : '', drag?.moved ? styles.dragging : ''].join(' ')}
+      className={[styles.card, lifted ? styles.lifted : '', faceDown ? styles.faceDown : '', clickable ? (choosing ? styles.choosable : styles.playable) : choosing ? styles.unchoosable : fromZone ? styles.fromZoneLocked : '', selected ? styles.selected : '', pending && !selected ? styles.pending : '', drag?.moved ? styles.dragging : ''].join(' ')}
       style={style}
       tabIndex={clickable ? 0 : -1}
       onMouseDown={preventMatchObjectMouseFocus}
       onFocus={() => onFocus(index)}
-      aria-label={`${faceDown ? 'Hidden card' : card.name ?? 'Card'}${fromZone ? `, ${ZONE_TAG[fromZone].toLowerCase()}` : ''}${clickable ? ', playable' : ''}${selected ? ', chosen' : ''}`}
+      aria-label={`${faceDown ? 'Hidden card' : card.name ?? 'Card'}${fromZone ? `, ${ZONE_TAG[fromZone].toLowerCase()}` : ''}${revealed ? `, ${t('match.hand.revealed').toLowerCase()}` : ''}${clickable ? ', playable' : ''}${selected ? ', chosen' : ''}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -313,6 +372,7 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
         gesture.current = null;
         setDrag(null);
         setDragging(null);
+        onReorderPreview(null);
       }}
       onKeyDown={(event) => {
         if (clickable && !pending && isMatchObjectKey(event.nativeEvent)) {
@@ -330,6 +390,12 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
       <CardFace card={card} sleeve={sleeve} hidden={faceDown} />
       {!faceDown && clickable && index < 10 && <kbd className={[styles.keyHint, hints ? styles.keyHintShown : ''].join(' ')} aria-hidden="true">{(index + 1) % 10}</kbd>}
       {fromZone && <span className={styles.fromZone} aria-hidden="true">{ZONE_TAG[fromZone]}</span>}
+      {revealed && (
+        <span className={styles.revealedTag} title="Opponents have seen this card in your hand" aria-hidden="true">
+          <Eye size={12} aria-hidden="true" />
+          {t('match.hand.revealed')}
+        </span>
+      )}
     </div>
   );
 }

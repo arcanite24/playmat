@@ -8,6 +8,7 @@ import { RichText } from '../i18n/RichText';
 import type { InviteCheck, ServerInfo } from '../../protocol/generated/views';
 import type { StarterDeck } from '../stores/decks';
 import { useSession } from '../stores/session';
+import { notify } from '../stores/toasts';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
 import { Field } from '../ui/Field';
@@ -103,8 +104,14 @@ export function LoginScreen() {
   useEffect(() => {
     if (resumed.current || invite || backFromGithub || backFromOidc) return;
     resumed.current = true;
-    void session.resume().then((ok) => ok && navigate(destination, { replace: true }));
-  }, [session, navigate, destination, invite, backFromGithub, backFromOidc]);
+    void session.resume().then((ok) => {
+      if (!ok) return;
+      if (restarted) {
+        notify('Server restarted', 'The server restarted while you were connected, so active games could not be restored.', 'info');
+      }
+      navigate(destination, { replace: true });
+    });
+  }, [session, navigate, destination, invite, backFromGithub, backFromOidc, restarted]);
 
   // the invite seeded registration, but the server signs in with the provider only: the sign-in screen says so
   useEffect(() => {

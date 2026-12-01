@@ -51,12 +51,17 @@ export function rememberRevealedHands(previous: RevealedHands, view: GameView): 
   }
   const listed = new Set(revealed.map(({ key }) => key));
 
+  const myHandKeys = view.myPlayerId && view.myHand
+    ? new Set(Object.entries(view.myHand).map(([id, card]) => physicalId(card, id)))
+    : null;
+
   const next = new Map<string, RevealedHand>();
   for (const player of view.players ?? []) {
     const playerId = player.playerId;
     if (!playerId) continue;
     const before = previous.get(playerId);
     const handCount = player.handCount ?? 0;
+    const exactHand = playerId === view.myPlayerId ? myHandKeys : null;
     const inPublic = new Set([...seen].filter(([, owner]) => owner === playerId).map(([key]) => key));
     const forgotten = new Set([...before?.forgotten ?? []].filter((key) => listed.has(key)));
     const cards = new Map(before?.cards ?? []);
@@ -65,6 +70,22 @@ export function rememberRevealedHands(previous: RevealedHands, view: GameView): 
       for (const { key, card } of revealed) if (card.ownerId === playerId && card.zone === 'HAND') forgotten.add(key);
       cards.clear();
     };
+
+    if (exactHand) {
+      // for our own hand we see the exact physical cards still there, so drops to hidden zones don't blur the rest
+      for (const key of cards.keys()) {
+        if (!exactHand.has(key)) {
+          cards.delete(key);
+          forgotten.add(key);
+        }
+      }
+      for (const { key, card } of revealed) {
+        if (card.ownerId !== playerId || card.zone !== 'HAND' || !exactHand.has(key) || forgotten.has(key)) continue;
+        if (!cards.has(key)) cards.set(key, card);
+      }
+      next.set(playerId, { cards, handCount, inPublic, forgotten });
+      continue;
+    }
 
     // the hand lost more cards than showed up in public: some left for a hidden zone, which ones is unknown
     if (before) {
@@ -95,3 +116,11 @@ export function revealedInHand(hands: RevealedHands, playerId: string | undefine
   const hand = playerId ? hands.get(playerId) : undefined;
   return hand ? [...hand.cards.values()] : [];
 }
+
+/** Physical card ids of a player's cards that are currently known to opponents in their hand. */
+export function revealedHandKeySet(hands: RevealedHands, playerId: string | undefined): ReadonlySet<string> {
+  const hand = playerId ? hands.get(playerId) : undefined;
+  return hand && hand.cards.size > 0 ? new Set(hand.cards.keys()) : EMPTY_KEYS;
+}
+
+const EMPTY_KEYS: ReadonlySet<string> = new Set();

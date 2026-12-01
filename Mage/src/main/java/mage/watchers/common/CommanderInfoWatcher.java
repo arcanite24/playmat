@@ -106,9 +106,14 @@ public class CommanderInfoWatcher extends Watcher {
     }
 
     private void addInfoToObject(MageObject object, String key, String value, Game game) {
-        ((Card) object).addInfo(key, value, game);
         if (object instanceof Permanent) {
-            ((Permanent) object).addInfo(key, value, game);
+            // PermanentImpl.addInfo writes to a separate map that PermanentImpl.getRules appends after
+            // CardState.info; updating CardState directly keeps both the permanent and its underlying card
+            // in sync so stale earlier totals cannot sit ahead of the current one.
+            game.getState().getCardState(object.getId()).addInfo(key, value);
+            ((Permanent) object).addInfo(key, null, game);
+        } else {
+            ((Card) object).addInfo(key, value, game);
         }
     }
 

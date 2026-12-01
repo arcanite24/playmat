@@ -179,6 +179,8 @@ const COMMANDER_ZONE_LABEL = {
   battlefield: 'on the battlefield',
   graveyard: 'in the graveyard',
   exile: 'in exile',
+  stack: 'on the stack',
+  hand: 'in hand',
 } as const;
 
 /**
