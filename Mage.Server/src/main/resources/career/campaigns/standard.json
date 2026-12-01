@@ -294,7 +294,7 @@
           "id": "standard-3t2",
           "type": "trial",
           "name": "Pay the ward",
-          "text": "Your opponent attacks first with a 6/6 flier and two ground creatures. You're at 8. Survive until your turn.",
+          "text": "Your opponent attacks first with a 6/6 flier and two ground creatures. You're at 4. Survive until your turn.",
           "hint": "Konstrari Charm can kill the flier, but Kwia Vigorbloom has ward {2}: keep two more mana untapped to pay it. Tarmogoyf blocks on the ground.",
           "requires": ["standard-3a"],
           "lesson": {
@@ -305,9 +305,9 @@
           "trial": {
             "objective": "survive",
             "you": {
-              "life": 8,
+              "life": 4,
               "hand": ["Konstrari Charm"],
-              "battlefield": ["Tarmogoyf", "Stomping Ground", "Stomping Ground", "Forest", "Mountain"],
+              "battlefield": ["Tarmogoyf", "Forest", "Forest", "Mountain", "Mountain"],
               "graveyard": ["Forest", "Lightning Strike", "Bear Cub"],
               "library": ["Forest", "Mountain", "Lightning Strike"]
             },
