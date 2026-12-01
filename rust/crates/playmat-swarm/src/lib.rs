@@ -513,8 +513,12 @@ async fn lease(State(s): State<Shared>, headers: HeaderMap, Json(req): Json<Leas
 
         let mut unit: WorkUnit =
             serde_json::from_str(row.get::<String, _>("unit").as_str()).map_err(|e| bad(e.to_string()))?;
+        let uses_gpu = proto::unit_uses_gpu(kind, &unit.pins);
+        if uses_gpu && gpu.is_none() {
+            continue;
+        }
         let needs_strict_match =
-            kind != UnitKind::SelfplayGpu && !(kind == UnitKind::Verify && verify_mode_s.as_deref() == Some("replay"));
+            !uses_gpu && !(kind == UnitKind::Verify && verify_mode_s.as_deref() == Some("replay"));
         if (needs_strict_match && unit.pins.strict != strict)
             || !(unit.pins.builds.is_empty() || unit.pins.builds.contains(&build))
         {
@@ -792,7 +796,9 @@ async fn complete(
     let hrow = sqlx::query("SELECT probation_passed FROM hosts WHERE id = ?").bind(host).fetch_one(&s.db).await?;
     let host_probation_passed = hrow.get::<i64, _>("probation_passed") != 0;
 
-    let mode = if trust::should_rerun(current_trust, host_probation_passed, flagged, unit.kind, trust::random_roll()) {
+    let mode = if !proto::unit_uses_gpu(unit.kind, &unit.pins)
+        && trust::should_rerun(current_trust, host_probation_passed, flagged, unit.kind, trust::random_roll())
+    {
         VerifyMode::Rerun
     } else {
         VerifyMode::Replay

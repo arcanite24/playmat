@@ -5,7 +5,7 @@
 //! so `playmat-ai`'s `RemoteNet` batches concurrent virtual-loss waves onto the GPU while units stay pure data.
 
 use playmat_ai::net::Net;
-use playmat_ai::obs::{Obs, ACT_F, BUCKETS, ENT_F, GLOB_F, NO_ENT};
+use playmat_ai::obs::{Obs, ACT_F, BUCKETS, ENT_F, GLOB_F, NO_ENT, REL_K};
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 
@@ -102,8 +102,8 @@ fn synthetic_obs(seed: u64, n_ents: usize, n_acts: usize) -> Obs {
     let glob = (0..GLOB_F).map(|_| lcg(&mut s)).collect();
     let ents = (0..n_ents * ENT_F).map(|_| lcg(&mut s)).collect();
     let ent_ids = (0..n_ents).map(|_| 1 + ((lcg(&mut s) * (BUCKETS - 1) as f32) as u32) % (BUCKETS - 1)).collect();
-    let ent_rel_idx = vec![NO_ENT; n_ents];
-    let ent_rel_type = vec![0u8; n_ents];
+    let ent_rel_idx = vec![NO_ENT; n_ents * REL_K];
+    let ent_rel_type = vec![0u8; n_ents * REL_K];
     let acts = (0..n_acts * ACT_F).map(|_| lcg(&mut s)).collect();
     let act_ids = (0..n_acts).map(|_| 1 + ((lcg(&mut s) * (BUCKETS - 1) as f32) as u32) % (BUCKETS - 1)).collect();
     let act_ent_idx = (0..n_acts).map(|i| if n_ents > 0 { (i % n_ents) as u8 } else { NO_ENT }).collect();

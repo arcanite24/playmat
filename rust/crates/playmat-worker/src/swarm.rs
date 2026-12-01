@@ -276,7 +276,7 @@ fn play(
 
     let mut sidecars = Vec::new();
     let mut infer_urls = BTreeMap::new();
-    if lease.unit.kind == UnitKind::SelfplayGpu {
+    if proto::unit_uses_gpu(lease.unit.kind, &lease.unit.pins) {
         for n in &lease.unit.nets {
             if infer_urls.contains_key(&n.sha256) {
                 continue;

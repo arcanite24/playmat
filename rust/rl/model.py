@@ -664,6 +664,15 @@ class CardEmbV2(nn.Module):
         self.id_drop = float(id_drop)
         self._frozen = False
 
+        if cardtext_path == "__frozen__":
+            self.text = None
+            self.norm = None
+            self.w12 = None
+            self.w3 = None
+            self.emb_id = nn.Parameter(torch.zeros(self.buckets, self.d_card))
+            self._frozen = True
+            return
+
         resolved = _resolve_cardtext_v2_path(self.buckets, cardtext_path, text_dim=self.text_dim)
         if resolved is not None:
             rows = np.load(resolved).astype("float32")
@@ -2249,6 +2258,72 @@ def export(net, path, meta=None):
         f.write(json.dumps(header).encode() + b"\n")
         for k in names:
             f.write(sd[k].contiguous().view(-1).numpy().astype("<f4", copy=False).tobytes())
+
+
+def export_bundle(net, path, meta=None, fp16=True):
+    """Writes a self-contained single-file `pmpt-v1` inference bundle (`TxV3`, `TxV2`, or `Tx`) with folded card
+    embeddings so GPU workers (`infer_server.py --pmnet`) need zero external cardtext `.npy` files and stay well
+    under Mana@Home's 256 MB R2 object cap (`~65 MB` for 34M, `~81 MB` for 40M, `~168 MB` for 85M)."""
+    spec = arch_of(net)
+    raw_sd = net.state_dict()
+    sd = {}
+    skip_keys = set()
+    emb = getattr(net, "emb", None)
+    if isinstance(emb, CardEmbV2):
+        with torch.no_grad():
+            folded = emb.table().detach().float().cpu()
+        sd["emb.emb_id"] = folded.to(torch.float16) if fp16 else folded
+        skip_keys.update({"emb.emb_id", "emb.text", "emb.norm.weight", "emb.w12.weight", "emb.w3.weight"})
+    elif isinstance(emb, CardEmb) and getattr(emb, "text", None) is not None:
+        with torch.no_grad():
+            folded = emb.table().detach().float().cpu()
+        sd["emb.weight"] = folded.to(torch.float16) if fp16 else folded
+        skip_keys.update({"emb.weight", "emb.text", "emb.proj"})
+        spec = {k: v for k, v in spec.items() if k != "text"}
+
+    for k, v in raw_sd.items():
+        if k in skip_keys or k.startswith("emb.norm.") or k.startswith("emb.w12.") or k.startswith("emb.w3."):
+            continue
+        t = v.detach().cpu()
+        if fp16 and t.is_floating_point() and t.ndim >= 2:
+            t = t.to(torch.float16)
+        elif t.is_floating_point():
+            t = t.float()
+        sd[k] = t
+
+    payload = {
+        "format": "pmpt-v1",
+        "arch": spec,
+        "state_dict": sd,
+        "meta": meta or {},
+    }
+    tmp = f"{path}.part"
+    torch.save(payload, tmp)
+    import os as _os
+
+    _os.replace(tmp, path)
+
+
+def load_bundle(path, dev=None):
+    """Loads a single-file `pmpt-v1` inference bundle exported by `export_bundle` without requiring external cardtext."""
+    map_loc = dev if dev is not None else "cpu"
+    payload = torch.load(path, map_location=map_loc, weights_only=False)
+    if not isinstance(payload, dict) or payload.get("format") != "pmpt-v1":
+        raise ValueError(f"{path}: not a pmpt-v1 bundle")
+    spec = dict(payload["arch"])
+    arch_kind = spec.get("arch", "txv2")
+    if arch_kind in ("txv2", "txv3") or arch_kind in TXV2_PRESETS or arch_kind in TXV3_PRESETS:
+        spec["cardtext_path"] = "__frozen__"
+    else:
+        spec["text"] = 0
+    net = build(spec)
+    if dev is not None:
+        net = net.to(dev)
+    sd = {k: (v.float() if v.is_floating_point() else v) for k, v in payload["state_dict"].items()}
+    if "belief_bias" not in sd and hasattr(net, "belief_bias"):
+        sd["belief_bias"] = torch.zeros_like(net.belief_bias)
+    net.load_state_dict(sd, strict=True)
+    return net.eval()
 
 
 def params(net):

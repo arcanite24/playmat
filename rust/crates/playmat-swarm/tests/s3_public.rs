@@ -20,7 +20,7 @@ fn make_unit(id: &str, seed: u64) -> WorkUnit {
             obs: 3,
             suite: "constructed-2".into(),
             suite_sha256: "0".repeat(64),
-            strict: true,
+            strict: true, gpu: false,
         },
         nets: vec![],
         learner: "cfg:policy=ismcts+net=builtin+iters=4".into(),

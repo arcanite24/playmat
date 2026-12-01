@@ -22,7 +22,7 @@ fn test_unit(id: &str) -> WorkUnit {
         run: "drain".into(),
         round: 1,
         kind: UnitKind::Selfplay,
-        pins: Pins { builds: vec![], obs: 3, suite: "std".into(), suite_sha256: "a".repeat(64), strict: true },
+        pins: Pins { builds: vec![], obs: 3, suite: "std".into(), suite_sha256: "a".repeat(64), strict: true , gpu: false},
         nets: vec![],
         learner: "cfg:policy=quick".into(),
         opponents: vec![Opponent { config: "self".into(), weight: 1 }],

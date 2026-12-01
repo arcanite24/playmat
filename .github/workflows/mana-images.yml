@@ -11,6 +11,7 @@ on:
       - "!rust/rl/**"
       - "rust/rl/infer_server.py"
       - "rust/rl/model.py"
+      - "rust/rl/cardtext.py"
       - "rust/rl/train.py"
       - "rust/rl/data.py"
       - "archbench/**"

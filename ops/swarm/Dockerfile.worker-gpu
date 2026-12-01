@@ -22,7 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=build /usr/local/bin/playmat-worker /usr/local/bin/playmat-worker
 COPY archbench/ /opt/repo/archbench/
 COPY Mage.Server/career-src/ /opt/repo/Mage.Server/career-src/
-COPY rust/rl/infer_server.py rust/rl/model.py rust/rl/train.py rust/rl/data.py /opt/repo/rust/rl/
+COPY rust/rl/infer_server.py rust/rl/model.py rust/rl/cardtext.py rust/rl/train.py rust/rl/data.py /opt/repo/rust/rl/
 
 ENV MANA_REPO=/opt/repo MANA_WORK=/work MANA_WHEN=always MANA_GPU=auto MANA_INFER_PY=python3
 RUN mkdir /work && chown 65534:65534 /work

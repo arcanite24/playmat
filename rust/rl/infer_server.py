@@ -236,6 +236,10 @@ def freeze_card_emb(net):
 
 def load_pmnet(path, dev):
     with open(path, "rb") as f:
+        magic = f.read(4)
+    if magic == b"PK\x03\x04":
+        return freeze_card_emb(_model_mod.load_bundle(path, dev).eval())
+    with open(path, "rb") as f:
         raw = f.read()
     nl = raw.index(b"\n")
     header = json.loads(raw[:nl])

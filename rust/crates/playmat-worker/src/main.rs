@@ -337,7 +337,7 @@ pub fn run_unit_with_infer(
 ) -> Result<(), String> {
     let unit: WorkUnit = read_json(unit_path)?;
     proto::check_unit(&unit)?;
-    if unit.kind != UnitKind::SelfplayGpu && unit.pins.strict != STRICT {
+    if !proto::unit_uses_gpu(unit.kind, &unit.pins) && unit.pins.strict != STRICT {
         let build = if unit.pins.strict {
             "cargo build --release -p playmat-worker --features strict"
         } else {

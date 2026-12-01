@@ -23,7 +23,7 @@ fn sample_unit(id: &str) -> WorkUnit {
             obs: 3,
             suite: "constructed-2".into(),
             suite_sha256: "0".repeat(64),
-            strict: true,
+            strict: true, gpu: false,
         },
         nets: vec![],
         learner: "cfg:policy=quick".into(),

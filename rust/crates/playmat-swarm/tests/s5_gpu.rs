@@ -26,7 +26,7 @@ fn gpu_unit(id: &str) -> WorkUnit {
             obs: 3,
             suite: "constructed-2".into(),
             suite_sha256: "0".repeat(64),
-            strict: false,
+            strict: false, gpu: false,
         },
         nets: vec![],
         learner: "cfg:policy=ismcts+net=builtin+iters=16+vloss=8".into(),
@@ -55,6 +55,7 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
     let cpu_tok = s.new_token_with_trust(Role::Worker, "cpu-vol", Some(TrustLevel::Normal)).await.unwrap().token;
     let gpu_tok = s.new_token_with_trust(Role::Worker, "gpu-vol", Some(TrustLevel::Probation)).await.unwrap().token;
     let ver_tok = s.new_token_with_trust(Role::Worker, "verifier", Some(TrustLevel::Trusted)).await.unwrap().token;
+    let gpu_trusted_tok = s.new_token_with_trust(Role::Worker, "gpu-trusted", Some(TrustLevel::Trusted)).await.unwrap().token;
     tokio::spawn(playmat_swarm::serve(listener, s));
 
     let http = reqwest::Client::new();
@@ -253,5 +254,73 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
         http.get(api("/contributors/gpu-vol")).send().await.unwrap().json().await.unwrap();
     assert_eq!(profile.accepted_units, 1);
     assert!(profile.credit > 0.0);
+
+    // Phase 8 GPU Bench unit (`kind=Bench, pins.gpu=true`) also leases only to GPU hosts and verifies via Replay
+    let mut bench = gpu_unit("gpu-bench-u000");
+    bench.project = "phase8-bench".into();
+    bench.run = "txv3".into();
+    bench.round = 0;
+    bench.kind = UnitKind::Bench;
+    bench.pins.obs = 6;
+    bench.pins.gpu = true;
+    bench.learner = "cfg:policy=ismcts+net=builtin+iters=16+vloss=16+act_q_fpu=1+prog_worlds=1".into();
+    assert_eq!(
+        http.post(api("/rounds"))
+            .bearer_auth(&trainer)
+            .json(&NewRound {
+                project: "phase8-bench".into(),
+                run: "txv3".into(),
+                round: 0,
+                priority: 15,
+                units: vec![bench],
+            })
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        http.post(api("/lease"))
+            .bearer_auth(&cpu_tok)
+            .json(&LeaseRequest { host: cpu_h.host })
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    // Trusted GPU host leases the GPU Bench unit (while Normal CPU host above got 204)
+    let gtrust_h: HelloReply = http
+        .post(api("/hello"))
+        .bearer_auth(&gpu_trusted_tok)
+        .json(&Hello {
+            name: "rtx-trusted".into(),
+            build: "dev".into(),
+            class: "strict-1".into(),
+            strict: true,
+            threads: 16,
+            os: "linux-x86_64".into(),
+            gpu: Some("cuda:RTX 4080".into()),
+        })
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let blease: Lease = http
+        .post(api("/lease"))
+        .bearer_auth(&gpu_trusted_tok)
+        .json(&LeaseRequest { host: gtrust_h.host })
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(blease.unit.kind, UnitKind::Bench);
+    assert!(blease.unit.pins.gpu);
+
     let _ = std::fs::remove_dir_all(&tmp);
 }

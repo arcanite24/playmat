@@ -59,6 +59,9 @@ pub struct Pins {
     /// default (decided after S0, docs/swarm/S0.md): a unit that doesn't say is strict
     #[serde(default = "strict_by_default")]
     pub strict: bool,
+    /// when true, this unit must run on a GPU host via `infer_server.py` (enables GPU `Match` / `Bench` for TxV2/TxV3)
+    #[serde(default)]
+    pub gpu: bool,
 }
 
 fn strict_by_default() -> bool {
@@ -208,11 +211,26 @@ pub const ALLOWED_KEYS: &[&str] = &[
     "belief_pass",
     "forced_k",
     "threat_w",
+    "prog_worlds",
+    "act_q_fpu",
+    "dyn_iters",
 ];
+
+/// True when a unit executes its neural networks through the GPU inference sidecar (`infer_server.py`)
+/// rather than the strict-math CPU `.pmnet` evaluator.
+pub fn unit_uses_gpu(kind: UnitKind, pins: &Pins) -> bool {
+    kind == UnitKind::SelfplayGpu || (matches!(kind, UnitKind::Match | UnitKind::Bench) && pins.gpu)
+}
 
 /// Checks a learner or opponent config for a unit of `kind`: `self`, a named entrant (`host@s6`), or `cfg:k=v+...`
 /// with allowlisted keys, networks named by sha256, and nothing machine-dependent.
 pub fn check_config(config: &str, kind: UnitKind) -> Result<(), String> {
+    check_config_for_gpu(config, kind, kind == UnitKind::SelfplayGpu)
+}
+
+/// Same as [`check_config`], taking explicit `gpu` routing so GPU `Match` and `Bench` units (`pins.gpu = true`)
+/// can use virtual-loss batching (`vloss > 1`).
+pub fn check_config_for_gpu(config: &str, kind: UnitKind, gpu: bool) -> Result<(), String> {
     if config == "self" || !config.starts_with("cfg:") {
         return if config.chars().all(|c| c.is_ascii_alphanumeric() || "@-_.".contains(c)) && !config.is_empty() {
             Ok(())
@@ -220,6 +238,7 @@ pub fn check_config(config: &str, kind: UnitKind) -> Result<(), String> {
             Err(format!("{config:?}: not an entrant name"))
         };
     }
+    let gpu_batched = gpu || matches!(kind, UnitKind::SelfplayGpu | UnitKind::Verify);
     for part in config["cfg:".len()..].split('+').filter(|p| !p.is_empty()) {
         let (k, v) = part.split_once('=').ok_or_else(|| format!("{part:?}: expected key=value"))?;
         if !ALLOWED_KEYS.contains(&k) {
@@ -229,7 +248,7 @@ pub fn check_config(config: &str, kind: UnitKind) -> Result<(), String> {
         match k {
             "time_ms" if n()? > 0 => return Err("time_ms: a wall-clock cap makes games depend on the machine".into()),
             "threads" | "par" if n()? > 1 => return Err(format!("{k}={v}: more than one thread per game")),
-            "vloss" if !matches!(kind, UnitKind::SelfplayGpu | UnitKind::Verify) && n()? > 1 => {
+            "vloss" if !gpu_batched && n()? > 1 => {
                 return Err("vloss: only GPU-batched units use virtual loss".into())
             }
             "net" | "rollout" if v == "builtin" || (k == "rollout" && v == "-") => {}
@@ -263,9 +282,10 @@ pub fn check_unit(u: &WorkUnit) -> Result<(), String> {
     if u.keep > 1000 {
         return Err(format!("keep {}: per thousand", u.keep));
     }
-    check_config(&u.learner, u.kind)?;
+    let uses_gpu = unit_uses_gpu(u.kind, &u.pins);
+    check_config_for_gpu(&u.learner, u.kind, uses_gpu)?;
     for o in &u.opponents {
-        check_config(&o.config, u.kind)?;
+        check_config_for_gpu(&o.config, u.kind, uses_gpu)?;
     }
     if u.opponents.iter().map(|o| o.weight).sum::<u64>() == 0 {
         return Err("opponents: no weight".into());
@@ -361,7 +381,7 @@ mod tests {
                 obs: 3,
                 suite: "constructed-2".into(),
                 suite_sha256: "x".into(),
-                strict: true,
+                strict: true, gpu: false,
             },
             nets: vec![NetRef { role: NetRole::Learner, sha256: SHA.into(), url: "https://example.invalid/n".into() }],
             learner: format!("cfg:policy=ismcts+net=@{SHA}+hide=1+iters=384+multi_tree=1+belief_ms=1"),
@@ -426,6 +446,35 @@ mod tests {
         let mut u = unit();
         u.learner = u.learner.replace(SHA, &"0".repeat(64));
         assert!(check_unit(&u).is_err());
+    }
+
+    #[test]
+    fn phase8_keys_and_gpu_bench_match_routing_pass() {
+        let mut u = unit();
+        u.kind = UnitKind::Bench;
+        u.pins.obs = 6;
+        u.pins.strict = false;
+        u.pins.gpu = true;
+        u.learner = format!(
+            "cfg:policy=ismcts+net=@{SHA}+hide=1+iters=512+vloss=16+act_q_fpu=1+prog_worlds=1+dyn_iters=1+multi_tree=1"
+        );
+        assert!(unit_uses_gpu(u.kind, &u.pins));
+        check_unit(&u).unwrap();
+
+        // Without pins.gpu, vloss>1 on Bench/Match must be rejected
+        u.pins.gpu = false;
+        assert!(!unit_uses_gpu(u.kind, &u.pins));
+        assert!(check_unit(&u).is_err());
+
+        // Match with pins.gpu=true passes with vloss=16
+        u.kind = UnitKind::Match;
+        u.pins.gpu = true;
+        check_unit(&u).unwrap();
+
+        // Missing `gpu` field in legacy JSON defaults to false
+        let mut v = serde_json::to_value(&u).unwrap();
+        v["pins"].as_object_mut().unwrap().remove("gpu");
+        assert!(!serde_json::from_value::<WorkUnit>(v).unwrap().pins.gpu);
     }
 
     #[test]
