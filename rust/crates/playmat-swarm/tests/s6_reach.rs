@@ -85,7 +85,7 @@ async fn credits_bridge_redeems_matured_once_and_live_watch_serves_answer_log() 
             strict: true,
             threads: 4,
             os: "linux-x86_64".into(),
-            gpu: None,
+            gpu: None, max_obs: 0,
         })
         .send()
         .await

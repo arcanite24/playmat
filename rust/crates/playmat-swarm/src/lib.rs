@@ -138,6 +138,7 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE units ADD COLUMN quarantined INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE hosts ADD COLUMN gpu TEXT",
     "ALTER TABLE rounds ADD COLUMN archived INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE hosts ADD COLUMN max_obs INTEGER NOT NULL DEFAULT 0",
 ];
 
 impl Swarm {
@@ -425,11 +426,11 @@ async fn hello(State(s): State<Shared>, headers: HeaderMap, Json(h): Json<Hello>
     let probation_passed = i64::from(c.trust == TrustLevel::Trusted);
     let gpu = h.gpu.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
     let id: i64 = sqlx::query(
-        "INSERT INTO hosts (token, name, build, class, strict, threads, os, gpu, seen, probation_passed) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+        "INSERT INTO hosts (token, name, build, class, strict, threads, os, gpu, max_obs, seen, probation_passed) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
          ON CONFLICT(token, name) DO UPDATE SET build = excluded.build, class = excluded.class, \
          strict = excluded.strict, threads = excluded.threads, os = excluded.os, gpu = excluded.gpu, \
-         seen = excluded.seen RETURNING id",
+         max_obs = excluded.max_obs, seen = excluded.seen RETURNING id",
     )
     .bind(c.token)
     .bind(&h.name)
@@ -439,6 +440,7 @@ async fn hello(State(s): State<Shared>, headers: HeaderMap, Json(h): Json<Hello>
     .bind(h.threads as i64)
     .bind(&h.os)
     .bind(&gpu)
+    .bind(h.max_obs as i64)
     .bind(now() as i64)
     .bind(probation_passed)
     .fetch_one(&s.db)
@@ -447,22 +449,22 @@ async fn hello(State(s): State<Shared>, headers: HeaderMap, Json(h): Json<Hello>
     Ok(Json(HelloReply { host: id, poll_secs: POLL_SECS }))
 }
 
-/// A host of the caller's token: (build, strict, gpu)
-async fn own_host(s: &Swarm, c: &Caller, host: i64) -> Res<(String, bool, Option<String>)> {
-    let row = sqlx::query("SELECT build, strict, gpu FROM hosts WHERE id = ? AND token = ?")
+/// A host of the caller's token: (build, strict, gpu, max_obs)
+async fn own_host(s: &Swarm, c: &Caller, host: i64) -> Res<(String, bool, Option<String>, u32)> {
+    let row = sqlx::query("SELECT build, strict, gpu, max_obs FROM hosts WHERE id = ? AND token = ?")
         .bind(host)
         .bind(c.token)
         .fetch_optional(&s.db)
         .await?
         .ok_or_else(|| bad("no such host on this token: say hello first"))?;
     sqlx::query("UPDATE hosts SET seen = ? WHERE id = ?").bind(now() as i64).bind(host).execute(&s.db).await?;
-    Ok((row.get("build"), row.get::<i64, _>("strict") != 0, row.get("gpu")))
+    Ok((row.get("build"), row.get::<i64, _>("strict") != 0, row.get("gpu"), row.get::<i64, _>("max_obs").max(0) as u32))
 }
 
 async fn lease(State(s): State<Shared>, headers: HeaderMap, Json(req): Json<LeaseRequest>) -> Res<Response> {
     let c = caller(&s, &headers, &[Role::Worker, Role::Trainer, Role::Admin]).await?;
     require_not_banned(&c)?;
-    let (build, strict, gpu) = own_host(&s, &c, req.host).await?;
+    let (build, strict, gpu, max_obs) = own_host(&s, &c, req.host).await?;
     let _one = s.lease.lock().await;
     let t = now() as i64;
     // expired leases go back to the queue, or fail after MAX_ATTEMPTS
@@ -513,6 +515,9 @@ async fn lease(State(s): State<Shared>, headers: HeaderMap, Json(req): Json<Leas
 
         let mut unit: WorkUnit =
             serde_json::from_str(row.get::<String, _>("unit").as_str()).map_err(|e| bad(e.to_string()))?;
+        if unit.pins.obs >= 6 && max_obs < unit.pins.obs {
+            continue;
+        }
         let uses_gpu = proto::unit_uses_gpu(kind, &unit.pins);
         if uses_gpu && gpu.is_none() {
             continue;

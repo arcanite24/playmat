@@ -93,6 +93,9 @@ pub struct Hello {
     /// Optional GPU accelerator label (e.g. "cuda:RTX 4080" or "mps"); enables `UnitKind::SelfplayGpu` leases
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gpu: Option<String>,
+    /// Highest observation schema version this worker supports (`0` = legacy `<= 5`, `6` = Phase 8 `Obs-v6` + `pmpt-v1`)
+    #[serde(default)]
+    pub max_obs: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

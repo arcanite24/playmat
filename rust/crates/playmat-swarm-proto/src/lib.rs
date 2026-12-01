@@ -13,6 +13,9 @@ use std::collections::BTreeMap;
 /// Bumped whenever a unit or manifest changes shape; a worker refuses units of another version
 pub const PROTOCOL: u32 = 1;
 
+/// Highest observation schema / Phase 8 feature level advertised by workers built from this codebase (`Obs-v6` + `pmpt-v1`)
+pub const MAX_OBS: u32 = 6;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum UnitKind {

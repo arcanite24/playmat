@@ -101,7 +101,7 @@ async fn public_tracker_teams_profiles_transparency_and_cors() {
             strict: true,
             threads: 8,
             os: "macos-aarch64".into(),
-            gpu: None,
+            gpu: None, max_obs: 0,
         })
         .send()
         .await
@@ -263,7 +263,7 @@ async fn public_tracker_teams_profiles_transparency_and_cors() {
                 strict: true,
                 threads: 2,
                 os: "linux-x86_64".into(),
-                gpu: None,
+                gpu: None, max_obs: 0,
             })
             .send()
             .await

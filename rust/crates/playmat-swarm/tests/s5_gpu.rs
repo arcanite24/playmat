@@ -90,7 +90,7 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
             strict: true,
             threads: 8,
             os: "linux-x86_64".into(),
-            gpu: None,
+            gpu: None, max_obs: 0,
         })
         .send()
         .await
@@ -121,6 +121,7 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
             threads: 16,
             os: "linux-x86_64".into(),
             gpu: Some("cuda:RTX 4080".into()),
+            max_obs: 0,
         })
         .send()
         .await
@@ -210,7 +211,7 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
             strict: true,
             threads: 4,
             os: "linux-x86_64".into(),
-            gpu: None,
+            gpu: None, max_obs: 0,
         })
         .send()
         .await
@@ -290,7 +291,36 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
             .status(),
         StatusCode::NO_CONTENT
     );
-    // Trusted GPU host leases the GPU Bench unit (while Normal CPU host above got 204)
+    // Trusted GPU host with legacy max_obs=0 gets 204 on obs=6 Bench; after upgrading to max_obs=6 it leases it
+    let gtrust_old: HelloReply = http
+        .post(api("/hello"))
+        .bearer_auth(&gpu_trusted_tok)
+        .json(&Hello {
+            name: "rtx-trusted".into(),
+            build: "dev".into(),
+            class: "strict-1".into(),
+            strict: true,
+            threads: 16,
+            os: "linux-x86_64".into(),
+            gpu: Some("cuda:RTX 4080".into()),
+            max_obs: 0,
+        })
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        http.post(api("/lease"))
+            .bearer_auth(&gpu_trusted_tok)
+            .json(&LeaseRequest { host: gtrust_old.host })
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NO_CONTENT
+    );
     let gtrust_h: HelloReply = http
         .post(api("/hello"))
         .bearer_auth(&gpu_trusted_tok)
@@ -302,6 +332,7 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
             threads: 16,
             os: "linux-x86_64".into(),
             gpu: Some("cuda:RTX 4080".into()),
+            max_obs: 6,
         })
         .send()
         .await

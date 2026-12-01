@@ -99,6 +99,7 @@ pub fn run_with_all_options(
         threads: o.jobs as u32,
         os: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
         gpu: gpu_label.clone(),
+        max_obs: proto::MAX_OBS,
     };
     // the coordinator may be down or restarting: keep asking, up to every five minutes (a refused token still stops)
     let mut wait = 5;

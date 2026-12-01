@@ -87,7 +87,7 @@ async fn root_redirects_to_tracker_and_purge_intake_deletes_trained_files() {
             strict: true,
             threads: 2,
             os: "linux".into(),
-            gpu: None,
+            gpu: None, max_obs: 0,
         })
         .send()
         .await
