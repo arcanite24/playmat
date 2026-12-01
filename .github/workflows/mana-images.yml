@@ -4,20 +4,6 @@ name: Mana@Home images
 # for amd64 and arm64, each built natively on its own runner (no emulation: the worker's strict build must be the
 # real thing on both). Tags: sha-<7> always, latest for master's latest commit.
 on:
-  push:
-    branches: [ "master" ]
-    paths:
-      - "rust/**"
-      - "!rust/rl/**"
-      - "rust/rl/infer_server.py"
-      - "rust/rl/model.py"
-      - "rust/rl/cardtext.py"
-      - "rust/rl/train.py"
-      - "rust/rl/data.py"
-      - "archbench/**"
-      - "Mage.Server/career-src/**"
-      - "ops/swarm/**"
-      - ".github/workflows/mana-images.yml"
   workflow_dispatch:
 
 concurrency:

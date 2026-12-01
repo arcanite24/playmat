@@ -5,16 +5,6 @@ name: Self-play image
 # master for master's latest commit. Branches under rust-ai/ build too, so a training branch can run on the box
 # before it is merged; the worker always runs an image by digest.
 on:
-  push:
-    branches: [ "master", "rust-ai/**" ]
-    paths:
-      - "rust/**"
-      - "!rust/rl/**"
-      - "archbench/constructed-2/**"
-      - "Mage.Server/career-src/pioneer/**"
-      - "Mage.Server/career-src/standard/**"
-      - "ops/web/Dockerfile.selfplay"
-      - ".github/workflows/selfplay-image.yml"
   workflow_dispatch:
 
 concurrency:

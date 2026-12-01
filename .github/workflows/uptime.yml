@@ -6,8 +6,6 @@ name: Uptime
 # schedule, and UPTIME_DISCORD_WEBHOOK (a repository secret, optional) gets a message too. The host's own watchdog
 # (ops/web/host/watchdog.sh) covers what can only be seen from inside: container health, disk and memory.
 on:
-  schedule:
-    - cron: "7,22,37,52 * * * *"
   workflow_dispatch: {}
 
 permissions:
