@@ -9,11 +9,13 @@ Protocol v2 (negotiated via handshake flag `0x80`):
   * neither: `Obs-v4` (`97/49/65`, `REL_K=1`, `MAX_ENT_V4=80`, `BELIEF_META_F=8` threat head)
 - `need_h` flag per batch (`0` on MCTS leaf waves / mulligans so `B * trunk * 4` state bytes skip GPU->CPU DMA and socket write).
 - `raw_a == 0` state-only fast-path: skips `_decode_actions` & `act_q_head` on leaf quiescence / mulligan waves.
-- Native `bfloat16` (`amp_dtype`) frozen inference weights + direct `amp_dtype` H2D staging casts on CUDA.
-- 16-byte aligned static `torch.compile(dynamic=False)` `(B, E, A)` buckets (`T = 1 + E in {32, 64, 96, 112}`, `A in {16, 32}`)
-  so Cutlass/cuDNN Fused Bias SDPA dispatches on 100% of attention calls with zero mid-game recompiles.
-- Double-buffered pinned staging (`[slot 0, slot 1]`) + per-engine `torch.cuda.Stream` + `cuda.Event` releasing `gpu_lock`
-  immediately after kernel enqueue and synchronizing DMA asynchronously outside `gpu_lock`.
+- Native `bfloat16` (`amp_dtype`) frozen inference weights + direct `amp_dtype` H2D staging casts + 16-byte aligned
+  `(1 + E) % 8 == 0` Cutlass/cuDNN Fused Bias SDPA (`0s` startup overhead in default eager mode).
+- Opt-in `--compile`: pure `dynamic=False` static `(B, E, A)` buckets (`B in {64, 512}`, `T = 1 + E in {32, 64, 112}`,
+  `A in {0, 32}`) with automatic eager fallback on out-of-bucket shapes (`raw_a > 32`, `raw_e > max_e`, `tot_B > 512`)
+  so hot-path recompilation is impossible.
+- Flat-1D double-buffered pinned staging (`[slot 0, slot 1]`) + per-engine `torch.cuda.Stream` + `cuda.Event` releasing
+  `gpu_lock` immediately after kernel enqueue and synchronizing DMA asynchronously outside `gpu_lock`.
 """
 
 import argparse
@@ -60,10 +62,11 @@ ACT_F_V6 = getattr(_model_mod, "ACT_F_V6", 93)
 BELIEF_META_F_V5 = 8
 BELIEF_META_F_V6 = 12
 
-# Dynamic `B` (`mark_dynamic` on dim 0, runtime `pad_B = max(8, ceil_8(tot_B))`) + static 16-byte-aligned `(E, A)`:
-# `T = 1 + E in {32, 64, 112}` (`{32, 80}` on v4) and `A = 32` (`0` on state-only waves) => ONLY 6 graphs per model
-# (down from 48), compiling in ~6-10s/model on L4 with 0 mid-game recompiles and 100% Cutlass/cuDNN Fused Bias SDPA.
-_COMPILE_WARMUP_B = 16
+# Opt-in `--compile` static `dynamic=False` buckets (zero symbolic-shape guards):
+# `B in {64, 512}`, `T = 1 + E in {32, 64, 112}` (`{32, 80}` on v4), `A = 32` (`0` on state-only waves) =>
+# 12 static graphs on Obs-v5/v6 (8 on Obs-v4). Any outlier (`raw_a > 32`, `raw_e > max_e`, `tot_B > 512`)
+# routes directly to uncompiled `eager_net` / `eager_state_net` so hot-path recompiles can never happen.
+_COMPILE_B_BUCKETS = (64, 512)
 _COMPILE_E_BUCKETS_V4 = (31, 79)
 _COMPILE_E_BUCKETS_V56 = (31, 63, 111)
 _COMPILE_E_BUCKETS = _COMPILE_E_BUCKETS_V56
@@ -504,7 +507,7 @@ def _supports_return_act_q_kw(net):
 
 
 def _warmup_compiled(net, state_net, dev, amp, amp_dtype, obs_ver=None):
-    """Pre-compiles dynamic-`B` (`dim=0` symbolic) x static `(E, A)` buckets (`6` graphs total; `0` mid-game recompiles)."""
+    """Pre-compiles concrete `dynamic=False` `(B, E, A)` buckets (`12` graphs on v5/v6, `8` on v4; `0` symbolic guards)."""
     orig = getattr(net, "_orig_mod", net)
     if obs_ver is None:
         obs_ver = model_obs_ver(orig)
@@ -513,50 +516,46 @@ def _warmup_compiled(net, state_net, dev, amp, amp_dtype, obs_ver=None):
     in_dtype = amp_dtype if amp else torch.float32
     has_aq = hasattr(orig, "forward_with_act_q") and callable(orig.forward_with_act_q)
     use_kw = has_aq and _supports_return_act_q_kw(net)
-    wb = _COMPILE_WARMUP_B
     n_graphs = 0
 
-    for we in e_buckets:
-        rel_sh = (wb, we, rk) if rk > 1 else (wb, we)
-        base_b = {
-            "glob": torch.zeros((wb, gf), device=dev, dtype=in_dtype),
-            "ents": torch.zeros((wb, we, ef), device=dev, dtype=in_dtype),
-            "ent_ids": torch.zeros((wb, we), device=dev, dtype=torch.long),
-            "ent_mask": torch.ones((wb, we), device=dev, dtype=torch.bool),
-            "ent_rel_idx": torch.full(rel_sh, NO_ENT, device=dev, dtype=torch.long),
-            "ent_rel_type": torch.zeros(rel_sh, device=dev, dtype=torch.long),
-        }
-        if state_net is not None:
-            b0 = {k: v.clone() for k, v in base_b.items()}
-            b0.update(
-                acts=torch.zeros((wb, 0, af), device=dev, dtype=in_dtype),
-                act_ids=torch.zeros((wb, 0), device=dev, dtype=torch.long),
-                act_mask=torch.zeros((wb, 0), device=dev, dtype=torch.bool),
-                act_ent_idx=torch.zeros((wb, 0), device=dev, dtype=torch.long),
-            )
-            for t in b0.values():
-                torch._dynamo.mark_dynamic(t, 0)
-            with torch.inference_mode(), torch.autocast("cuda", dtype=amp_dtype, enabled=amp):
-                _ = state_net(b0)
-            n_graphs += 1
-        for wa in _COMPILE_A_BUCKETS:
-            b = {k: v.clone() for k, v in base_b.items()}
-            b.update(
-                acts=torch.zeros((wb, wa, af), device=dev, dtype=in_dtype),
-                act_ids=torch.zeros((wb, wa), device=dev, dtype=torch.long),
-                act_mask=torch.ones((wb, wa), device=dev, dtype=torch.bool),
-                act_ent_idx=torch.full((wb, wa), NO_ENT, device=dev, dtype=torch.long),
-            )
-            for t in b.values():
-                torch._dynamo.mark_dynamic(t, 0)
-            with torch.inference_mode(), torch.autocast("cuda", dtype=amp_dtype, enabled=amp):
-                if use_kw:
-                    _ = net(b, return_act_q=True)
-                elif has_aq:
-                    _ = net.forward_with_act_q(b)
-                else:
-                    _ = net(b)
-            n_graphs += 1
+    for wb in _COMPILE_B_BUCKETS:
+        for we in e_buckets:
+            rel_sh = (wb, we, rk) if rk > 1 else (wb, we)
+            base_b = {
+                "glob": torch.zeros((wb, gf), device=dev, dtype=in_dtype),
+                "ents": torch.zeros((wb, we, ef), device=dev, dtype=in_dtype),
+                "ent_ids": torch.zeros((wb, we), device=dev, dtype=torch.long),
+                "ent_mask": torch.ones((wb, we), device=dev, dtype=torch.bool),
+                "ent_rel_idx": torch.full(rel_sh, NO_ENT, device=dev, dtype=torch.long),
+                "ent_rel_type": torch.zeros(rel_sh, device=dev, dtype=torch.long),
+            }
+            if state_net is not None:
+                b0 = dict(
+                    base_b,
+                    acts=torch.zeros((wb, 0, af), device=dev, dtype=in_dtype),
+                    act_ids=torch.zeros((wb, 0), device=dev, dtype=torch.long),
+                    act_mask=torch.zeros((wb, 0), device=dev, dtype=torch.bool),
+                    act_ent_idx=torch.zeros((wb, 0), device=dev, dtype=torch.long),
+                )
+                with torch.inference_mode(), torch.autocast("cuda", dtype=amp_dtype, enabled=amp):
+                    _ = state_net(b0)
+                n_graphs += 1
+            for wa in _COMPILE_A_BUCKETS:
+                b = dict(
+                    base_b,
+                    acts=torch.zeros((wb, wa, af), device=dev, dtype=in_dtype),
+                    act_ids=torch.zeros((wb, wa), device=dev, dtype=torch.long),
+                    act_mask=torch.ones((wb, wa), device=dev, dtype=torch.bool),
+                    act_ent_idx=torch.full((wb, wa), NO_ENT, device=dev, dtype=torch.long),
+                )
+                with torch.inference_mode(), torch.autocast("cuda", dtype=amp_dtype, enabled=amp):
+                    if use_kw:
+                        _ = net(b, return_act_q=True)
+                    elif has_aq:
+                        _ = net.forward_with_act_q(b)
+                    else:
+                        _ = net(b)
+                n_graphs += 1
     if dev.type == "cuda":
         torch.cuda.synchronize(dev)
     return n_graphs
@@ -586,7 +585,10 @@ class InferEngine:
         )
         self.in_dtype = self.amp_dtype if self.amp else torch.float32
         orig = getattr(net, "_orig_mod", net)
-        self.state_net = state_net if state_net is not None else _StateOnlyWrapper(orig)
+        self.eager_net = orig
+        orig_state = getattr(state_net, "_orig_mod", state_net) if state_net is not None else None
+        self.eager_state_net = orig_state if orig_state is not None else _StateOnlyWrapper(orig).eval()
+        self.state_net = state_net if state_net is not None else self.eager_state_net
         self.obs_ver = model_obs_ver(orig)
         self.is_obsv5 = self.obs_ver == 5
         self.is_obsv6 = self.obs_ver >= 6
@@ -601,6 +603,7 @@ class InferEngine:
         self.label = label
         self.stream = torch.cuda.Stream(device=dev) if dev.type == "cuda" else None
         self.q = queue.Queue()
+        self._pending_req = None
         self._finish_q = queue.Queue(maxsize=1)
         self.stop_ev = threading.Event()
         self.reqs = 0
@@ -647,11 +650,19 @@ class InferEngine:
         raw_a = max(r.w_a for r in group)
         state_only = raw_a == 0
 
-        if self.compiled:
-            # Pad `B` to >=8 multiple of 8 so Dynamo's `s0 != 1` symbolic guard always holds and TensorCore M-tiles align
-            pad_B = max(8, ((tot_B + 7) // 8) * 8)
+        max_b_bkt = _COMPILE_B_BUCKETS[-1]
+        max_e_bkt = self.e_buckets[-1]
+        max_a_bkt = _COMPILE_A_BUCKETS[-1]
+        use_compiled = (
+            self.compiled
+            and tot_B <= max_b_bkt
+            and raw_e <= max_e_bkt
+            and raw_a <= max_a_bkt
+        )
+        if use_compiled:
+            pad_B = _bucket_up(tot_B, _COMPILE_B_BUCKETS, max_b_bkt)
             max_e = _bucket_up_e(raw_e, self.e_buckets)
-            max_a = 0 if state_only else _bucket_up(raw_a, _COMPILE_A_BUCKETS, 16)
+            max_a = 0 if state_only else _COMPILE_A_BUCKETS[0]
         elif nb:
             pad_B = tot_B
             max_e = _align_e_bf16(raw_e)
@@ -738,17 +749,19 @@ class InferEngine:
                     "act_mask": am_t.to(dev, non_blocking=nb),
                     "act_ent_idx": ae_t.to(dev, dtype=torch.long, non_blocking=nb),
                 }
+                run_state = self.state_net if use_compiled else self.eager_state_net
+                run_net = self.net if use_compiled else self.eager_net
                 with torch.inference_mode(), torch.autocast("cuda", dtype=self.amp_dtype, enabled=self.amp):
                     if state_only:
-                        v, h = self.state_net(b)
+                        v, h = run_state(b)
                         logits = None
                         act_q = None
                     elif self.use_return_act_q_kw:
-                        logits, v, h, act_q = self.net(b, return_act_q=True)
+                        logits, v, h, act_q = run_net(b, return_act_q=True)
                     elif self.has_act_q:
-                        logits, v, h, act_q = self.net.forward_with_act_q(b)
+                        logits, v, h, act_q = run_net.forward_with_act_q(b)
                     else:
-                        logits, v, h = self.net(b)
+                        logits, v, h = run_net(b)
                         act_q = None
 
                 v_gpu = hl_gauss_to_logit(v[:tot_B])
@@ -839,7 +852,11 @@ class InferEngine:
     def _loop(self):
         coalesce_target = min(self.max_batch, 192)
         while not self.stop_ev.is_set():
-            first = self.q.get()
+            if self._pending_req is not None:
+                first = self._pending_req
+                self._pending_req = None
+            else:
+                first = self.q.get()
             if first is None:
                 break
             group = [first]
@@ -852,9 +869,12 @@ class InferEngine:
                 if nxt is None:
                     self.stop_ev.set()
                     break
+                if tot_B + nxt.B > self.max_batch:
+                    self._pending_req = nxt
+                    break
                 group.append(nxt)
                 tot_B += nxt.B
-            if self.wait_s > 0.0 and not self.stop_ev.is_set() and tot_B < coalesce_target:
+            if self.wait_s > 0.0 and not self.stop_ev.is_set() and self._pending_req is None and tot_B < coalesce_target:
                 deadline = time.perf_counter() + self.wait_s
                 while tot_B < self.max_batch:
                     rem = deadline - time.perf_counter()
@@ -866,6 +886,9 @@ class InferEngine:
                         break
                     if nxt is None:
                         self.stop_ev.set()
+                        break
+                    if tot_B + nxt.B > self.max_batch:
+                        self._pending_req = nxt
                         break
                     group.append(nxt)
                     tot_B += nxt.B
@@ -978,17 +1001,19 @@ def _prepare_model(net, dev, amp, do_compile):
     else:
         net = net.to(device=dev).eval()
     orig = getattr(net, "_orig_mod", net)
-    state_net = _StateOnlyWrapper(orig).eval()
+    eager_state_net = _StateOnlyWrapper(orig).eval()
     if do_compile:
         _configure_dynamo_for_server()
         t_c0 = time.perf_counter()
-        net = torch.compile(net, mode="default", dynamic=None)
-        state_net = torch.compile(state_net, mode="default", dynamic=None)
+        net = torch.compile(orig, mode="default", dynamic=False)
+        state_net = torch.compile(eager_state_net, mode="default", dynamic=False)
         n_graphs = _warmup_compiled(net, state_net, dev, amp_on, amp_dtype, obs_ver=obs_ver)
         print(
-            f"INFER_SERVER compiled {n_graphs} dynamic-B/static-(E,A) graphs (obs_v{obs_ver}) in {time.perf_counter() - t_c0:.2f}s",
+            f"INFER_SERVER compiled {n_graphs} static (B,E,A) graphs (obs_v{obs_ver}) in {time.perf_counter() - t_c0:.2f}s",
             flush=True,
         )
+    else:
+        state_net = eager_state_net
     return net, handshake, state_net
 
 
@@ -1011,7 +1036,7 @@ def main():
     ap.add_argument(
         "--compile",
         action="store_true",
-        help="dynamic-B / static-(E,A) torch.compile(mode='default') with 6-graph startup warmup",
+        help="opt-in static (B in {64,512}, E, A) torch.compile(dynamic=False) with eager outlier fallback",
     )
     args = ap.parse_args()
 

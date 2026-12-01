@@ -814,13 +814,13 @@ impl DecisionPolicy for Recording {
                     d.game.step,
                     Some(playmat_engine::state::Step::DeclareAttackers | playmat_engine::state::Step::DeclareBlockers)
                 )
-                || d.candidates.len() >= 4;
+                || d.candidates.len() >= 8;
             if sharp {
-                (self.keep + (1000 - self.keep) / 2).min(950)
+                (self.keep * 145 / 100).min(850)
             } else if d.candidates.len() <= 2 {
-                (self.keep * 65 / 100).max(150)
+                (self.keep * 45 / 100).max(120)
             } else {
-                self.keep
+                (self.keep * 85 / 100).max(150)
             }
         };
         if (mix(&mut self.rng) % 1000) as u32 >= eff_keep {

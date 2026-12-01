@@ -5,8 +5,9 @@ Features:
 - Downloads Linux `selfplay` binary, `Mage.Server/career-src` (including `train-1200` / `train-800`), `archbench/<suite>`,
   `code/rl/*`, `cardtext/*` (`cardtext_v3_32k.npy`, `cardtext_v2_32k.npy`, `card_registry_32k.txt`), and all referenced
   PFSP checkpoints from Hugging Face.
-- Launches ONE single-process multi-model `unix://` `infer_server.py` (`--amp 1 --compile` ON by default), seamlessly
-  serving `Obs-v6` `TxV3`, `Obs-v5` `TxV2` (`32k`), `Obs-v4` `TxV2`, and Phase 6 `Tx` (`4k`) models simultaneously.
+- Launches ONE single-process multi-model `unix://` `infer_server.py` (`--amp 1` native `bfloat16` eager by default;
+  opt-in `--compile-server`), seamlessly serving `Obs-v6` `TxV3`, `Obs-v5` `TxV2` (`32k`), `Obs-v4` `TxV2`, and
+  Phase 6 `Tx` (`4k`) models simultaneously.
 - Supports `+dyn_iters=1`, `+act_q_fpu=1`, `--suite constructed-train-1200`, and `--hardening-v3` (Big-Mana, Ramp,
   Landfall, Reanimator, Vehicles, Dragons/Angels, and Control heavy).
 - Compacts shards with `data.compact_dir` and uploads `data/<round>/merged.*` to `nerijs/playmat-ai-selfplay`.
@@ -172,7 +173,7 @@ def build_hardening_v3_suite(work: str) -> str:
     return hdir
 
 
-def main():
+def build_arg_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser()
     ap.add_argument("--round", required=True, help="dataset round folder name (e.g. p8-r29-t1200)")
     ap.add_argument(
@@ -223,8 +224,8 @@ def main():
         nargs="?",
         const=1,
         type=int,
-        default=1,
-        help="enable static-bucketed torch.compile in infer_server.py (default: 1 ON)",
+        default=0,
+        help="opt-in static-bucketed torch.compile in infer_server.py (default: 0 OFF)",
     )
     ap.add_argument("--no-compile-server", dest="compile_server", action="store_const", const=0)
     ap.add_argument("--seed", type=int, default=29000)
@@ -237,6 +238,11 @@ def main():
     ap.add_argument("--dataset-repo", default="nerijs/playmat-ai-selfplay")
     ap.add_argument("--work-dir", default="/content/playmat_p8sp")
     ap.add_argument("--no-upload", action="store_true")
+    return ap
+
+
+def main():
+    ap = build_arg_parser()
     args = ap.parse_args()
 
     nofile = raise_nofile_limit(8192)

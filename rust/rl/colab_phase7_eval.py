@@ -2,7 +2,7 @@
 
 Features:
 - Raises `RLIMIT_NOFILE` to `8192` automatically for high-concurrency `--jobs 32..64` runs.
-- Enables static-bucketed `torch.compile` (`--compile 1`) ON by default in `infer_server.py`.
+- Uses native `bfloat16` eager inference by default in `infer_server.py` (`0s` startup; opt-in `--compile 1`).
 - Supports `+dyn_iters=1` and strided `constructed-2` deal sampling (`--deal-stride 5`, coprime to `42` and `1722`)
   so 15-deal gates cover both Pioneer and Standard decks evenly instead of only Pioneer indices `0..15`.
 - Provides all Phase 7 and Phase 8 presets (`p8_gate1`, `p8_gate2b`, `p8_final_256`, `p8_final_1024`, `p8_stress`),
@@ -226,7 +226,7 @@ def build_spec(
     raise ValueError(f"Unknown preset: {preset}")
 
 
-def main():
+def build_arg_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser()
     ap.add_argument("--preset", required=True)
     ap.add_argument("--suite", default="constructed-2,constructed-ood-1")
@@ -250,8 +250,8 @@ def main():
         nargs="?",
         const=1,
         type=int,
-        default=1,
-        help="enable static-bucketed torch.compile in infer_server.py (default: 1 ON)",
+        default=0,
+        help="opt-in static-bucketed torch.compile in infer_server.py (default: 0 OFF)",
     )
     ap.add_argument("--no-compile", dest="compile", action="store_const", const=0)
     ap.add_argument("--ckpt-85m", default="txv3-85m")
@@ -260,6 +260,11 @@ def main():
     ap.add_argument("--ckpt-40m-soup", default="phase8-final-40m-v6-soup")
     ap.add_argument("--models-repo", default="nerijs/playmat-ai-checkpoints")
     ap.add_argument("--work-dir", default="/content/playmat_p8eval")
+    return ap
+
+
+def main():
+    ap = build_arg_parser()
     args = ap.parse_args()
 
     nofile = raise_nofile_limit(8192)

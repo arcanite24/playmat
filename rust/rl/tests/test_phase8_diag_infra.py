@@ -134,6 +134,9 @@ class TestPhase8DiagInfra(unittest.TestCase):
         self.assertEqual(len(t1200_nonbasic & ood_nonbasic), 0)
 
     def test_infer_server_bucket_alignment_and_obsv6_handshakes(self):
+        self.assertEqual(infer_server._COMPILE_B_BUCKETS, (64, 512))
+        for wb in infer_server._COMPILE_B_BUCKETS:
+            self.assertEqual(wb % 64, 0)
         for we in infer_server._COMPILE_E_BUCKETS_V56:
             self.assertEqual((1 + we) % 16, 0)
         for we in infer_server._COMPILE_E_BUCKETS_V4:
@@ -398,6 +401,23 @@ class TestPhase8DiagInfra(unittest.TestCase):
         self.assertEqual(inspect.signature(colab_phase7_selfplay.wait_unix).parameters["timeout"].default, 360.0)
         self.assertEqual(inspect.signature(colab_phase7_eval.wait_unix).parameters["timeout"].default, 360.0)
         self.assertGreaterEqual(colab_phase7_selfplay.raise_nofile_limit(4096), 4096)
+
+        # Verify `--compile-server` / `--compile` defaults to 0 (opt-in) in both runners
+        sp_ap = colab_phase7_selfplay.build_arg_parser()
+        self.assertEqual(sp_ap.parse_args(["--round", "r29"]).compile_server, 0)
+        self.assertEqual(sp_ap.parse_args(["--round", "r29", "--compile-server"]).compile_server, 1)
+        self.assertEqual(sp_ap.parse_args(["--round", "r29", "--compile-server", "1"]).compile_server, 1)
+        self.assertEqual(sp_ap.parse_args(["--round", "r29", "--compile-server", "0"]).compile_server, 0)
+        self.assertEqual(sp_ap.parse_args(["--round", "r29", "--no-compile-server"]).compile_server, 0)
+
+        ev_ap = colab_phase7_eval.build_arg_parser()
+        self.assertEqual(ev_ap.parse_args(["--preset", "p8_gate1"]).compile, 0)
+        self.assertEqual(ev_ap.parse_args(["--preset", "p8_gate1", "--compile"]).compile, 1)
+        self.assertEqual(ev_ap.parse_args(["--preset", "p8_gate1", "--compile", "1"]).compile, 1)
+        self.assertEqual(ev_ap.parse_args(["--preset", "p8_gate1", "--compile-server"]).compile, 1)
+        self.assertEqual(ev_ap.parse_args(["--preset", "p8_gate1", "--compile", "0"]).compile, 0)
+        self.assertEqual(ev_ap.parse_args(["--preset", "p8_gate1", "--no-compile"]).compile, 0)
+
         cfg = colab_phase7_selfplay.build_ismcts_cfg(
             sock_path="/tmp/t.sock",
             iters=512,
@@ -658,6 +678,8 @@ class TestPhase8DiagInfra(unittest.TestCase):
                         os.unlink(sp)
 
     def test_compiled_infer_engine_zero_recompiles_and_no_warnings(self):
+        from torch._dynamo.backends.common import aot_autograd
+
         ct4k = str(RL_DIR / "data/cardtext_v2_4k.npy")
         rng = np.random.default_rng(2026)
         torch._dynamo.reset()
@@ -666,18 +688,21 @@ class TestPhase8DiagInfra(unittest.TestCase):
         self.assertGreaterEqual(torch._dynamo.config.cache_size_limit, 256)
         self.assertFalse(torch._dynamo.config.automatic_dynamic_shapes)
 
-        # Count exact Dynamo graph compilations across 3 distinct models (TxV2 v5, TxV3 v6, Tx v4)
+        # Count exact AOTAutograd graph compilations across 3 distinct models (TxV2 v5, TxV3 v6, Tx v4)
+        # and verify `dynamic=False` (zero SymInts / zero symbolic_shapes relational guard warnings!).
         comp_cnt = {"n": 0}
         orig_compile = torch.compile
 
+        def _fw_compiler(gm, ex):
+            comp_cnt["n"] += 1
+            return gm.forward
+
+        aot_be = aot_autograd(fw_compiler=_fw_compiler)
+
         def _counting_compile(mod, *args, **kwargs):
             self.assertEqual(kwargs.get("mode", "default"), "default")
-
-            def _backend(gm, ex):
-                comp_cnt["n"] += 1
-                return gm.forward
-
-            return orig_compile(mod, backend=_backend, dynamic=kwargs.get("dynamic", None))
+            self.assertIs(kwargs.get("dynamic"), False)
+            return orig_compile(mod, backend=aot_be, dynamic=False)
 
         models = [
             rl_model.TxV2(
@@ -713,13 +738,13 @@ class TestPhase8DiagInfra(unittest.TestCase):
                 torch.compile = orig_compile
 
             try:
-                # 6 graphs (TxV2 v5) + 6 graphs (TxV3 v6) + 4 graphs (Tx v4) = 16 warmup graphs total
-                self.assertEqual(comp_cnt["n"], 16)
+                # 12 static graphs (TxV2 v5) + 12 static graphs (TxV3 v6) + 8 static graphs (Tx v4) = 32 warmup graphs
+                self.assertEqual(comp_cnt["n"], 32)
 
-                # Sweep B in (1..512), w_e in (1..96), w_a in (0..32) across all 3 compiled engines -> 0 new compiles!
+                # 1. Sweep in-bucket B in (1..512), w_e in (1..95), w_a in (0..32) across all 3 compiled engines -> 0 new compiles!
                 for eng, ver in zip(engines, (5, 6, 4)):
                     we_list = (7, 31, 63, 79) if ver == 4 else (1, 15, 31, 55, 63, 95)
-                    for B in (1, 5, 8, 16, 42, 128, 256, 512):
+                    for B in (1, 5, 16, 64, 128, 256, 512):
                         for we in we_list:
                             for wa in (0, 8, 16, 32):
                                 _, p_bytes, _ = _make_wire_request(1, B, we, wa, 0, ver, rng)
@@ -730,9 +755,68 @@ class TestPhase8DiagInfra(unittest.TestCase):
                                 _, got_b, _ = struct.unpack("<III", fr[:12])
                                 self.assertEqual(got_b, B)
 
-                self.assertEqual(comp_cnt["n"], 16, "must incur 0 post-warmup recompiles across B=1..512")
-                recomp_warns = [str(w.message) for w in caught if "recompile" in str(w.message).lower()]
-                self.assertEqual(recomp_warns, [])
+                self.assertEqual(comp_cnt["n"], 32, "must incur 0 post-warmup recompiles across in-bounds B=1..512")
+
+                # 2. Sweep OUT-OF-BUCKET outlier requests (`max_a > 32`, `raw_e > max_e`, `tot_B > 512`) on compiled TxV3:
+                # must route to uncompiled `eager_net` / `eager_state_net` with 0 recompiles AND exact numerical parity!
+                eng_v6 = engines[1]
+                ref_v6 = models[1]
+                for req_id, B, we, wa, need_h in [
+                    (901, 6, 20, 40, 0),    # raw_a = 40 > 32
+                    (902, 4, 31, 48, 1),    # raw_a = 48 > 32 + trunk hidden states
+                    (903, 3, 120, 16, 0),   # raw_e = 120 > 111
+                    (904, 3, 120, 0, 1),    # raw_e = 120 > 111 on state_only wave
+                    (905, 520, 15, 8, 0),   # tot_B = 520 > 512
+                    (906, 520, 15, 0, 0),   # tot_B = 520 > 512 on state_only wave
+                ]:
+                    _, p_bytes, b_ref = _make_wire_request(req_id, B, we, wa, need_h, 6, rng)
+                    rq = queue.Queue()
+                    eng_v6.enqueue_v2(req_id, B, we, wa, need_h, memoryview(p_bytes), rq)
+                    fr = rq.get(timeout=5.0)
+                    self.assertFalse(isinstance(fr, Exception))
+                    rid_got, b_got, trk_got = struct.unpack("<III", fr[:12])
+                    self.assertEqual((rid_got, b_got, trk_got), (req_id, B, 64 if need_h else 0))
+                    v_got = np.frombuffer(fr, dtype="<f4", count=B, offset=12)
+                    if wa > 0:
+                        l_got = np.frombuffer(fr, dtype="<f4", count=B * wa, offset=12 + B * 4).reshape(B, wa)
+                        with torch.no_grad():
+                            l_exp, v_bins_exp, _, _ = ref_v6.forward_with_act_q(b_ref)
+                            v_exp = rl_model.hl_gauss_to_logit(v_bins_exp).numpy()
+                        np.testing.assert_allclose(v_got, v_exp, atol=1e-4)
+                        np.testing.assert_allclose(l_got, l_exp.numpy(), atol=1e-4)
+                    else:
+                        b0_dummy = dict(
+                            b_ref,
+                            acts=torch.zeros((B, 1, 93)),
+                            act_ids=torch.zeros((B, 1), dtype=torch.long),
+                            act_mask=torch.ones((B, 1), dtype=torch.bool),
+                            act_ent_idx=torch.full((B, 1), 255, dtype=torch.long),
+                        )
+                        with torch.no_grad():
+                            _, v_bins_exp, _ = ref_v6(b0_dummy)[:3]
+                            v_exp = rl_model.hl_gauss_to_logit(v_bins_exp).numpy()
+                        np.testing.assert_allclose(v_got, v_exp, atol=1e-4)
+
+                self.assertEqual(comp_cnt["n"], 32, "outlier shapes (max_a > 32, raw_e > 111, B > 512) must fall back to eager with 0 compiles")
+
+                # 3. Verify coalescing cap `_pending_req`: two concurrent B=300 requests stay <= max_batch=512 (2 static B=512 batches)
+                gb_before = eng_v6.gpu_batches
+                _, p300_a, _ = _make_wire_request(910, 300, 15, 8, 0, 6, rng)
+                _, p300_b, _ = _make_wire_request(911, 300, 15, 8, 0, 6, rng)
+                qa, qb = queue.Queue(), queue.Queue()
+                eng_v6.enqueue_v2(910, 300, 15, 8, 0, memoryview(p300_a), qa)
+                eng_v6.enqueue_v2(911, 300, 15, 8, 0, memoryview(p300_b), qb)
+                self.assertEqual(struct.unpack("<III", qa.get(timeout=5.0)[:12])[1], 300)
+                self.assertEqual(struct.unpack("<III", qb.get(timeout=5.0)[:12])[1], 300)
+                self.assertGreaterEqual(eng_v6.gpu_batches - gb_before, 2)
+                self.assertEqual(comp_cnt["n"], 32)
+
+                bad_warns = [
+                    str(w.message)
+                    for w in caught
+                    if any(k in str(w.message).lower() for k in ("recompile", "_maybe_guard_rel", "symbolic_shapes"))
+                ]
+                self.assertEqual(bad_warns, [])
             finally:
                 for eng in engines:
                     eng.stop()
