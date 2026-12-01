@@ -9,8 +9,8 @@ use crate::card::{
 use crate::decide::{Answer, Decider, Query};
 use crate::log;
 use crate::state::{
-    Boost, Delayed, EventKind, Game, GameEvent, Grant, ObjId, Requirement, RequirementKind, Seat, StackItem, Step,
-    Target, TriggerCause, Zone,
+    Boost, CrewPrompt, Delayed, EventKind, Game, GameEvent, Grant, ObjId, Requirement, RequirementKind, Seat,
+    StackItem, Step, Target, TriggerCause, Zone,
 };
 use std::sync::Arc;
 
@@ -7843,7 +7843,7 @@ fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost
         if !can_pay_cost(game, payer, id, c) {
             return Some(false);
         }
-        let q = Query::YesNo { message: "pay the or-cost?".into() };
+        let q = Query::YesNo { message: format!("{}?", capitalize(&cost_text(c))) };
         let yes = loop {
             match ask(game, d, payer, &q) {
                 Answer::Bool(b) => break b,
@@ -7858,7 +7858,7 @@ fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost
         return Some(paid);
     }
     // ward—discard a card: a non-mana cost's message has no "Pay " (`DiscardTargetCost` text "discard a card")
-    if let Some(CostDef::DiscardCardCost { filter, .. }) =
+    if let Some(c @ CostDef::DiscardCardCost { filter, .. }) =
         cost.iter().find(|c| matches!(c, CostDef::DiscardCardCost { .. }))
     {
         let hand = game.player(payer).hand.clone();
@@ -7867,7 +7867,7 @@ fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost
         if possible.is_empty() {
             return Some(false);
         }
-        let q = Query::YesNo { message: "discard a card?".into() };
+        let q = Query::YesNo { message: format!("{}?", capitalize(&cost_text(c))) };
         let yes = loop {
             match ask(game, d, payer, &q) {
                 Answer::Bool(b) => break b,
@@ -7889,13 +7889,13 @@ fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost
         return Some(!chosen.is_empty());
     }
     // ward—sacrifice three nonland permanents: `canPay` first (too few: countered, nothing asked), then "<cost>?"
-    if let Some(c @ CostDef::SacrificeTargetCost { amount, .. }) =
+    if let Some(c @ CostDef::SacrificeTargetCost { .. }) =
         cost.iter().find(|c| matches!(c, CostDef::SacrificeTargetCost { .. }))
     {
         if !can_pay_cost(game, payer, id, c) {
             return Some(false);
         }
-        let q = Query::YesNo { message: format!("sacrifice {} permanents?", amount) };
+        let q = Query::YesNo { message: format!("{}?", capitalize(&cost_text(c))) };
         let yes = loop {
             match ask(game, d, payer, &q) {
                 Answer::Bool(b) => break b,
@@ -7915,7 +7915,7 @@ fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost
         if !can_pay_cost(game, payer, id, c) {
             return Some(false);
         }
-        let q = Query::YesNo { message: format!("collect evidence {}?", amount) };
+        let q = Query::YesNo { message: format!("Collect evidence {}?", amount) };
         let yes = loop {
             match ask(game, d, payer, &q) {
                 Answer::Bool(b) => break b,
@@ -8118,14 +8118,22 @@ fn behold_one(
         (false, true) => true,
         (true, false) => false,
         (false, false) => {
-            let q = Query::YesNo { message: format!("Choose a {} you control or reveal one from your hand?", subtype) };
-            loop {
-                match ask(game, d, seat, &q) {
-                    Answer::Bool(b) => break b,
-                    Answer::Stop => return None,
-                    _ => {}
-                }
-            }
+            let article = if matches!(subtype.chars().next(), Some('A' | 'E' | 'I' | 'O' | 'U' | 'a' | 'e' | 'i' | 'o' | 'u')) {
+                "an"
+            } else {
+                "a"
+            };
+            let Some(b) = ask_choice_bool(
+                game,
+                d,
+                seat,
+                format!("Choose {article} {subtype} you control or reveal one from your hand?"),
+                format!("Choose {article} {subtype}"),
+                "Reveal from hand",
+            ) else {
+                return None;
+            };
+            b
         }
     };
     if use_permanent {
@@ -8418,20 +8426,9 @@ fn pay_cost(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, c: &Cos
         CostDef::CrewCost { value } | CostDef::SaddleCost { value } => {
             let saddle = matches!(c, CostDef::SaddleCost { .. });
             let possible = crew_candidates(game, seat, id);
-            let Some(mut chosen) = choose_cards(game, d, seat, &possible, &possible, 0, usize::MAX, "tap") else {
+            let Some(chosen) = choose_crew(game, d, seat, &possible, *value, saddle) else {
                 return false;
             };
-            // `TargetImpl.choose`: a round that ended with Done after choosing something asks again
-            while !chosen.is_empty() && chosen.len() < possible.len() {
-                let left: Vec<ObjId> = possible.iter().copied().filter(|c| !chosen.contains(c)).collect();
-                let Some(more) = choose_cards(game, d, seat, &left, &left, 0, usize::MAX, "tap") else {
-                    return false;
-                };
-                if more.is_empty() {
-                    break;
-                }
-                chosen.extend(more);
-            }
             let mut power = 0;
             let mut crew = Vec::new();
             for o in chosen {
@@ -8851,17 +8848,24 @@ fn pay_cost(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, c: &Cos
             let Ok(m) = ManaCost::parse(cost) else { return false };
             return pay_mana(game, d, seat, &m);
         }
-        // `OrCost.pay`: one payable cost is paid; with two, ASK (yes: the first)
+        // `OrCost.pay`: one payable cost is paid; with two, ASK (yes: the first) with each cost as its button label
         CostDef::OrCost { costs } => {
             let usable: Vec<&CostDef> = costs.iter().filter(|c| or_cost_payable(game, seat, id, c)).collect();
             let chosen = match usable.len() {
                 0 => return false,
                 1 => usable[0],
-                _ => match ask(game, d, seat, &Query::YesNo { message: "pay which cost?".into() }) {
-                    Answer::Bool(true) => usable[0],
-                    Answer::Stop => return false,
-                    _ => usable[1],
-                },
+                _ => {
+                    let first = cost_text(usable[0]);
+                    let second = cost_text(usable[1]);
+                    let first_cap = capitalize(&first);
+                    let second_cap = capitalize(&second);
+                    let message = format!("{first_cap} or {second}?");
+                    match ask_yes_no_buttons(game, d, seat, message, first_cap, second_cap) {
+                        Answer::Bool(true) => usable[0],
+                        Answer::Stop => return false,
+                        _ => usable[1],
+                    }
+                }
             };
             return pay_cost(game, d, seat, id, chosen);
         }
@@ -8879,6 +8883,212 @@ fn pay_cost(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, c: &Cos
         }
     }
     true
+}
+
+fn capitalize(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(c) => c.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
+
+fn article_for(word: &str) -> &'static str {
+    if matches!(word.chars().next(), Some('A' | 'E' | 'I' | 'O' | 'U' | 'a' | 'e' | 'i' | 'o' | 'u')) {
+        "an"
+    } else {
+        "a"
+    }
+}
+
+fn card_type_word(t: CardType) -> &'static str {
+    match t {
+        CardType::Artifact => "artifact",
+        CardType::Battle => "battle",
+        CardType::Creature => "creature",
+        CardType::Enchantment => "enchantment",
+        CardType::Instant => "instant",
+        CardType::Kindred => "kindred",
+        CardType::Land => "land",
+        CardType::Planeswalker => "planeswalker",
+        CardType::Sorcery => "sorcery",
+    }
+}
+
+/// Short human-readable phrase for a cost's filter ("a card", "a creature", "an artifact or creature", "2 permanents").
+fn filter_phrase(filter: &crate::card::Filter, amount: usize, card: bool) -> String {
+    let mut nonland = false;
+    let mut types: Vec<String> = Vec::new();
+    let mut subtype: Option<String> = None;
+    for p in &filter.0 {
+        match p {
+            Pred::Type { t } => types.push(card_type_word(*t).into()),
+            Pred::Subtype { s } => subtype = Some(s.clone()),
+            Pred::Not { x } if matches!(**x, Pred::Type { t: CardType::Land }) => nonland = true,
+            Pred::Or { xs } => {
+                for x in xs {
+                    match x {
+                        Pred::Type { t } => types.push(card_type_word(*t).into()),
+                        Pred::Subtype { s } => types.push(s.clone()),
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut noun = if let Some(s) = subtype {
+        if card { format!("{s} card") } else { s }
+    } else if !types.is_empty() {
+        let joined = types.join(" or ");
+        if card { format!("{joined} card") } else { joined }
+    } else if nonland {
+        if card { "nonland card".into() } else { "nonland permanent".into() }
+    } else if card {
+        "card".into()
+    } else {
+        "permanent".into()
+    };
+    if amount == 1 {
+        format!("{} {noun}", article_for(&noun))
+    } else {
+        if !noun.ends_with('s') {
+            noun.push('s');
+        }
+        format!("{amount} {noun}")
+    }
+}
+
+/// Plain-English description of a `CostDef` for `OrCost` and `pay_unless` prompts (`Cost.getText`).
+fn cost_text(c: &CostDef) -> String {
+    match c {
+        CostDef::ManaCost { cost } => format!("pay {cost}"),
+        CostDef::PayLifeCost { amount } => format!("pay {amount} life"),
+        CostDef::PayLifeSourcePowerCost => "pay life equal to its power".into(),
+        CostDef::PayEnergyCost { amount } => format!("pay {amount} energy"),
+        CostDef::DiscardCardCost { filter, amount, random, .. } => {
+            let what = filter_phrase(filter, *amount, true);
+            if *random { format!("discard {what} at random") } else { format!("discard {what}") }
+        }
+        CostDef::DiscardSourceCost => "discard it".into(),
+        CostDef::DiscardHandCost => "discard your hand".into(),
+        CostDef::SacrificeTargetCost { filter, amount } => {
+            format!("sacrifice {}", filter_phrase(filter, *amount, false))
+        }
+        CostDef::SacrificeSourceCost => "sacrifice it".into(),
+        CostDef::ExileFromGraveCost { amount, filter } => {
+            format!("exile {} from your graveyard", filter_phrase(filter, *amount, true))
+        }
+        CostDef::ExileFromHandCost { filter } => format!("exile {} from your hand", filter_phrase(filter, 1, true)),
+        CostDef::ExileTargetCost { filter } => format!("exile {}", filter_phrase(filter, 1, false)),
+        CostDef::ExileSourceCost => "exile it".into(),
+        CostDef::ExileSourceFromGraveCost => "exile it from your graveyard".into(),
+        CostDef::BeholdCost { subtype } => format!("behold {} {subtype}", article_for(subtype)),
+        CostDef::BeholdAndExileCost { subtype } => format!("behold {} {subtype} and exile it", article_for(subtype)),
+        CostDef::BlightCost { amount } => format!("blight {amount}"),
+        CostDef::ForageCost => "forage".into(),
+        CostDef::CollectEvidenceCost { amount } => format!("collect evidence {amount}"),
+        CostDef::TapSourceCost => "tap it".into(),
+        CostDef::TapTargetCost { filter, amount } => format!("tap {}", filter_phrase(filter, *amount, false)),
+        CostDef::UntapTargetCost { filter, amount } => format!("untap {}", filter_phrase(filter, *amount, false)),
+        CostDef::RevealTargetFromHandCost { filter, min, .. } => {
+            format!("reveal {} from your hand", filter_phrase(filter, (*min).max(1), true))
+        }
+        CostDef::MillCardsCost { amount } => {
+            format!("mill {amount} card{}", if *amount == 1 { "" } else { "s" })
+        }
+        CostDef::WaterbendCost { amount } => format!("waterbend {{{amount}}}"),
+        CostDef::ReturnToHandChosenControlledPermanentCost { filter, amount } => {
+            format!("return {} to your hand", filter_phrase(filter, *amount, false))
+        }
+        CostDef::OrCost { costs } => costs.iter().map(cost_text).collect::<Vec<_>>().join(" or "),
+        _ => "pay the cost".into(),
+    }
+}
+
+fn ask_yes_no_buttons(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    message: String,
+    left: impl Into<String>,
+    right: impl Into<String>,
+) -> Answer {
+    game.yes_no_buttons = Some((left.into(), right.into()));
+    let ans = ask(game, d, seat, &Query::YesNo { message });
+    game.yes_no_buttons = None;
+    ans
+}
+
+fn ask_choice_bool(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    message: String,
+    left: impl Into<String>,
+    right: impl Into<String>,
+) -> Option<bool> {
+    let q = Query::YesNo { message };
+    game.yes_no_buttons = Some((left.into(), right.into()));
+    let out = loop {
+        match ask(game, d, seat, &q) {
+            Answer::Bool(b) => break Some(b),
+            Answer::Stop => break None,
+            _ => {}
+        }
+    };
+    game.yes_no_buttons = None;
+    out
+}
+
+/// `CrewCost` / `SaddleCost` (`TargetImpl.choose` + `HumanPlayer.choose`): tracks the selected creatures and total
+/// crew/saddle power across rounds in `game.crewing` so the host renders Java's battlefield crew prompt.
+fn choose_crew(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    possible: &[ObjId],
+    need: i32,
+    saddle: bool,
+) -> Option<Vec<ObjId>> {
+    let mut chosen: Vec<ObjId> = Vec::new();
+    let mut round = 0usize;
+    loop {
+        let before = chosen.len();
+        loop {
+            let left: Vec<ObjId> = possible.iter().copied().filter(|c| !chosen.contains(c)).collect();
+            let selected_power: i32 = chosen.iter().map(|c| crew_power(game, *c, saddle)).sum();
+            game.crewing = Some(CrewPrompt {
+                saddle,
+                need,
+                selected_power,
+                chosen: chosen.clone(),
+                confirmed: round > 0,
+            });
+            let ans = ask(game, d, seat, &Query::Cards { objs: left.clone(), required: false });
+            game.crewing = None;
+            match ans {
+                Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
+                Answer::Obj(o) if left.contains(&o) => {
+                    chosen.push(o);
+                    if possible.iter().all(|c| chosen.contains(c)) {
+                        return Some(chosen);
+                    }
+                }
+                Answer::Stop => return None,
+                Answer::Obj(_) | Answer::Player(_) | Answer::Unknown => {}
+                _ => break,
+            }
+            if d.stopped() {
+                return None;
+            }
+        }
+        // `TargetImpl.choose`: a round that ended with Done after choosing something asks again
+        if chosen.is_empty() || chosen.len() == before || chosen.len() >= possible.len() {
+            return Some(chosen);
+        }
+        round += 1;
+    }
 }
 
 /// `PlayerImpl.discard`: with no more cards than asked for, all of them; else the player chooses, and they're
@@ -9277,6 +9487,7 @@ fn choose_target_in(
             return Some(chosen);
         }
         if min == max
+            && !game.player(asker).auto_target_off
             && players.len() + objs.len() + usize::from(counts_itself) == min - chosen.len()
             && !rule.contains("search")
         {
@@ -9650,7 +9861,15 @@ fn scry(game: &mut Game, d: &mut dyn Decider, seat: Seat, amount: i32, rule: &st
         scried(game, seat, amount, false);
         return true;
     }
-    let Some(bottom) = choose_cards(game, d, seat, &cards, &cards, 0, cards.len(), rule) else {
+    let msg = if cards.len() == 1 {
+        "Select card to PUT on the BOTTOM of your library (Scry)"
+    } else {
+        "Select cards to PUT on the BOTTOM of your library (Scry)"
+    };
+    game.set_card_prompt(msg, &cards);
+    let bottom = choose_cards(game, d, seat, &cards, &cards, 0, cards.len(), rule);
+    game.card_prompt = None;
+    let Some(bottom) = bottom else {
         return false;
     };
     let top: Vec<ObjId> = cards.iter().copied().filter(|c| !bottom.contains(c)).collect();
@@ -15581,13 +15800,8 @@ fn apply_each_effect(
                 }
             }
             EffectDef::ExtinctionEventEffect => {
-                let q = Query::YesNo { message: "Odd or even?".to_string() };
-                let odd = loop {
-                    match ask(game, d, controller, &q) {
-                        Answer::Bool(b) => break b,
-                        Answer::Stop => return,
-                        _ => {}
-                    }
+                let Some(odd) = ask_choice_bool(game, d, controller, "Odd or even?".into(), "Odd", "Even") else {
+                    return;
                 };
                 let exiled: Vec<ObjId> = game
                     .battlefield
@@ -17577,8 +17791,10 @@ fn apply_each_effect(
                         // (an empty graveyard: nothing asked; one without a match is still asked)
                         if !grave.is_empty() {
                             let rule_text = item_rule(game, item);
-                            let Some(chosen) = choose_cards(game, d, controller, &grave, &possible, 0, 1, &rule_text)
-                            else {
+                            game.set_card_prompt("Select a card from your graveyard", &grave);
+                            let chosen = choose_cards(game, d, controller, &grave, &possible, 0, 1, &rule_text);
+                            game.card_prompt = None;
+                            let Some(chosen) = chosen else {
                                 return;
                             };
                             found = chosen.first().copied();
@@ -17824,7 +18040,15 @@ fn apply_each_effect(
                     game.player(controller).library.iter().take(*amount as usize).copied().collect();
                 if !cards.is_empty() {
                     let rule = item_rule(game, item);
-                    let Some(yard) = choose_cards(game, d, controller, &cards, &cards, 0, cards.len(), &rule) else {
+                    let msg = if cards.len() == 1 {
+                        "Select card to PUT into your GRAVEYARD (Surveil)"
+                    } else {
+                        "Select cards to PUT into your GRAVEYARD (Surveil)"
+                    };
+                    game.set_card_prompt(msg, &cards);
+                    let yard = choose_cards(game, d, controller, &cards, &cards, 0, cards.len(), &rule);
+                    game.card_prompt = None;
+                    let Some(yard) = yard else {
                         return;
                     };
                     for c in &yard {
@@ -19737,13 +19961,16 @@ fn apply_each_effect(
                 // `FabricateEffect`: "Fabricate N" (counters, or tokens), while the card still exists
                 let (o, zcc) = source;
                 if game.obj(o).zcc == zcc || game.obj(o).zone == Zone::Battlefield {
-                    let q = Query::YesNo { message: format!("Fabricate {amount}") };
-                    let counters = loop {
-                        match ask(game, d, controller, &q) {
-                            Answer::Bool(b) => break b,
-                            Answer::Stop => return,
-                            _ => {}
-                        }
+                    let s = if *amount == 1 { "" } else { "s" };
+                    let Some(counters) = ask_choice_bool(
+                        game,
+                        d,
+                        controller,
+                        format!("Fabricate {amount}"),
+                        format!("Put {amount} +1/+1 counter{s}"),
+                        format!("Create {amount} Servo token{s}"),
+                    ) else {
+                        return;
                     };
                     if counters {
                         if game.obj(o).zone == Zone::Battlefield && game.obj(o).zcc == zcc {
@@ -19761,26 +19988,28 @@ fn apply_each_effect(
                 if n >= 1 {
                     let here = game.obj(o).zone == Zone::Battlefield && game.obj(o).zcc == zcc;
                     let counters = here && {
-                        let q = Query::YesNo {
-                            message: format!(
-                                "Put {} +1/+1 counter{} on {} or create a {n}/{n} Spirit token?",
-                                match n {
-                                    1 => "a".to_string(),
-                                    2 => "two".to_string(),
-                                    3 => "three".to_string(),
-                                    _ => n.to_string(),
-                                },
-                                if n > 1 { "s" } else { "" },
-                                game.obj(o).name()
-                            ),
+                        let msg = format!(
+                            "Put {} +1/+1 counter{} on {} or create a {n}/{n} Spirit token?",
+                            match n {
+                                1 => "a".to_string(),
+                                2 => "two".to_string(),
+                                3 => "three".to_string(),
+                                _ => n.to_string(),
+                            },
+                            if n > 1 { "s" } else { "" },
+                            game.obj(o).name()
+                        );
+                        let Some(b) = ask_choice_bool(
+                            game,
+                            d,
+                            controller,
+                            msg,
+                            format!("+1/+1 counter{}", if n > 1 { "s" } else { "" }),
+                            format!("{n}/{n} Spirit token"),
+                        ) else {
+                            return;
                         };
-                        loop {
-                            match ask(game, d, controller, &q) {
-                                Answer::Bool(b) => break b,
-                                Answer::Stop => return,
-                                _ => {}
-                            }
-                        }
+                        b
                     };
                     if counters {
                         put_counters(game, o, "+1/+1", n, controller);
@@ -20299,7 +20528,7 @@ fn apply_each_effect(
                         Arc::make_mut(&mut game.stack).remove(at);
                         continue;
                     }
-                    let q = Query::YesNo { message: "pay life equal to {this}'s power?".into() };
+                    let q = Query::YesNo { message: format!("Pay {life} life?") };
                     let yes = loop {
                         match ask(game, d, payer, &q) {
                             Answer::Bool(b) => break b,
@@ -21036,7 +21265,12 @@ fn choose_cards_rounds_rule(
             }
             let left: Vec<ObjId> = possible.iter().copied().filter(|c| !chosen.contains(c)).collect();
             // `TargetImpl.tryToAutoChoose`: exactly the cards needed
-            if min == max && left.len() == min - chosen.len() && !left.is_empty() && !rule.contains("search") {
+            if min == max
+                && !game.player(seat).auto_target_off
+                && left.len() == min - chosen.len()
+                && !left.is_empty()
+                && !rule.contains("search")
+            {
                 let all = game.player(seat).auto_target_all;
                 if let Some(c) = left.iter().copied().find(|c| all || !(feel_bad && owns_target(game, seat, *c))) {
                     chosen.push(c);
@@ -21122,7 +21356,7 @@ fn choose_cards_with(
             return Some(chosen);
         }
         let left: Vec<ObjId> = possible.iter().copied().filter(|c| !chosen.contains(c)).collect();
-        if min == max && left.len() == min - chosen.len() && !rule.contains("search") {
+        if min == max && !game.player(seat).auto_target_off && left.len() == min - chosen.len() && !rule.contains("search") {
             let all = game.player(seat).auto_target_all;
             if let Some(c) = left.iter().copied().find(|c| all || !(feel_bad && owns_target(game, seat, *c))) {
                 chosen.push(c);
@@ -21130,6 +21364,9 @@ fn choose_cards_with(
             }
         }
         let required = chosen.len() < min && !left.is_empty();
+        if let Some(cp) = &mut game.card_prompt {
+            cp.chosen.clone_from(&chosen);
+        }
         match ask(game, d, seat, &Query::Cards { objs: left.clone(), required }) {
             Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
             Answer::Obj(o) if left.contains(&o) => {
@@ -21170,7 +21407,12 @@ fn choose_in_rounds(
         // one `HumanPlayer.choose`: picks until the target is complete or "done"
         loop {
             let left: Vec<ObjId> = possible.iter().copied().filter(|c| !chosen.contains(c)).collect();
-            if min == max && left.len() == min - chosen.len() && !left.is_empty() && !rule.contains("search") {
+            if min == max
+                && !game.player(seat).auto_target_off
+                && left.len() == min - chosen.len()
+                && !left.is_empty()
+                && !rule.contains("search")
+            {
                 let all = game.player(seat).auto_target_all;
                 if let Some(c) = left.iter().copied().find(|c| all || !(feel_bad && owns_target(game, seat, *c))) {
                     chosen.push(c);
@@ -21240,14 +21482,24 @@ fn put_on_library(
     if cards.len() >= 2 {
         game.rng.next_int_bound(cards.len() as i32);
     }
+    let order_msg = if top {
+        "Select card ORDER to put on the TOP of your library (last one chosen will be topmost)"
+    } else {
+        "Select card ORDER to put on the BOTTOM of your library (last one chosen will be bottommost)"
+    };
     while cards.len() > 1 {
+        game.set_card_prompt(order_msg, &cards);
         let picked = loop {
             match ask(game, d, seat, &Query::Cards { objs: cards.clone(), required: true }) {
                 Answer::Obj(o) if cards.contains(&o) => break o,
-                Answer::Stop => return false,
+                Answer::Stop => {
+                    game.card_prompt = None;
+                    return false;
+                }
                 _ => {}
             }
         };
+        game.card_prompt = None;
         cards.retain(|c| *c != picked);
         to_library(game, picked, top);
     }
@@ -23902,9 +24154,11 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     if !possible {
                         Arc::make_mut(&mut game.stack).pop();
                     } else if !targets.is_empty() {
+                        game.targeting_trigger = true;
                         game.targeting_optional_trigger = optional;
                         let chosen = choose_targets(game, d, seat, targets, None, rule, false);
                         game.targeting_optional_trigger = false;
+                        game.targeting_trigger = false;
                         if !chosen {
                             if d.stopped() {
                                 return happened;
@@ -28653,5 +28907,166 @@ mod tests {
         game.move_to(bear, Zone::Graveyard);
         assert_eq!(game.obj(bear).zone, Zone::Graveyard);
         assert_eq!(game.value(&amount, 0, bear, 0), 5);
+    }
+
+    #[test]
+    fn bitter_triumph_or_cost_names_both_options_and_buttons() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Swamp", 10)]);
+        let bt = game.create_obj(db.get("Bitter Triumph").unwrap(), 0, Zone::Hand);
+        let extra = game.create_obj(db.get("Swamp").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(bt);
+        game.player_mut(0).hand.push(extra);
+        let or_cost = game.obj(bt).def.spell.costs[0].clone();
+
+        struct CaptureAsk {
+            seen: Vec<(String, Option<(String, String)>, serde_json::Value)>,
+        }
+        impl Decider for CaptureAsk {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                if let Query::YesNo { message } = query {
+                    let view = crate::prompt::prompt_view(game, seat, query).unwrap();
+                    self.seen.push((message.clone(), game.yes_no_buttons.clone(), view));
+                    // choose second cost: pay 3 life
+                    return Answer::Bool(false);
+                }
+                Passer.answer(game, seat, query)
+            }
+        }
+
+        let mut d = CaptureAsk { seen: Vec::new() };
+        assert!(pay_cost(&mut game, &mut d, 0, bt, &or_cost));
+        assert_eq!(d.seen.len(), 1);
+        assert_eq!(d.seen[0].0, "Discard a card or pay 3 life?");
+        assert_eq!(d.seen[0].1, Some(("Discard a card".into(), "Pay 3 life".into())));
+        assert_eq!(d.seen[0].2["data"]["options"]["UI.left.btn.text"], "Discard a card");
+        assert_eq!(d.seen[0].2["data"]["options"]["UI.right.btn.text"], "Pay 3 life");
+        assert_eq!(game.yes_no_buttons, None);
+        assert_eq!(game.player(0).life, 17);
+    }
+
+    #[test]
+    fn crew_tracks_selected_power_and_creatures_across_rounds() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        let vehicle = on_battlefield(&mut game, &db, "Parhelion II", 0);
+        let greasefang = on_battlefield(&mut game, &db, "Greasefang, Okiba Boss", 0);
+        let speaker = on_battlefield(&mut game, &db, "Formidable Speaker", 0);
+
+        struct CrewPicker {
+            steps: Vec<Answer>,
+            seen: Vec<(Vec<ObjId>, Option<CrewPrompt>)>,
+        }
+        impl Decider for CrewPicker {
+            fn answer(&mut self, game: &Game, _seat: Seat, query: &Query) -> Answer {
+                if let Query::Cards { objs, .. } = query {
+                    self.seen.push((objs.clone(), game.crewing.clone()));
+                    return self.steps.remove(0);
+                }
+                Answer::Stop
+            }
+        }
+
+        let mut d = CrewPicker {
+            steps: vec![
+                Answer::Obj(greasefang), // select 4/3
+                Answer::Bool(false),     // Done round 1
+                Answer::Bool(false),     // Done round 2 (TargetImpl.choose)
+            ],
+            seen: Vec::new(),
+        };
+        assert!(pay_cost(&mut game, &mut d, 0, vehicle, &CostDef::CrewCost { value: 4 }));
+        assert_eq!(d.seen.len(), 3);
+        // Prompt 1: 0 of 4, both candidates offered
+        assert_eq!(d.seen[0].0, vec![greasefang, speaker]);
+        assert_eq!(
+            d.seen[0].1,
+            Some(CrewPrompt { saddle: false, need: 4, selected_power: 0, chosen: vec![], confirmed: false })
+        );
+        // Prompt 2: 4 of 4, greasefang chosen, speaker left
+        assert_eq!(d.seen[1].0, vec![speaker]);
+        assert_eq!(
+            d.seen[1].1,
+            Some(CrewPrompt {
+                saddle: false,
+                need: 4,
+                selected_power: 4,
+                chosen: vec![greasefang],
+                confirmed: false,
+            })
+        );
+        // Prompt 3 (Round 2): still shows greasefang chosen and 4 of 4, with confirmed = true
+        assert_eq!(d.seen[2].0, vec![speaker]);
+        assert_eq!(
+            d.seen[2].1,
+            Some(CrewPrompt {
+                saddle: false,
+                need: 4,
+                selected_power: 4,
+                chosen: vec![greasefang],
+                confirmed: true,
+            })
+        );
+        assert_eq!(game.crewing, None);
+        assert!(game.obj(greasefang).tapped);
+        assert!(!game.obj(speaker).tapped);
+    }
+
+    #[test]
+    fn greasefang_asks_which_vehicle_when_multiple_are_in_graveyard() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        let _gf = on_battlefield(&mut game, &db, "Greasefang, Okiba Boss", 0);
+        let parhelion = game.create_obj(db.get("Parhelion II").unwrap(), 0, Zone::Hand);
+        game.move_to(parhelion, Zone::Graveyard);
+        let chariot = game.create_obj(db.get("Esika's Chariot").unwrap(), 0, Zone::Hand);
+        game.move_to(chariot, Zone::Graveyard);
+        let broodwagon = game.create_obj(db.get("Thundering Broodwagon").unwrap(), 0, Zone::Hand);
+        game.move_to(broodwagon, Zone::Graveyard);
+
+        struct PickSecond {
+            offered: Vec<Vec<ObjId>>,
+            targeting_trigger: Vec<bool>,
+            pick: ObjId,
+        }
+        impl Decider for PickSecond {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Target { objs, .. } => {
+                        self.offered.push(objs.clone());
+                        self.targeting_trigger.push(game.targeting_trigger);
+                        Answer::Obj(self.pick)
+                    }
+                    Query::PickTrigger { .. } => Answer::Trigger(0),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+
+        game.active = Some(0);
+        game.step = Some(Step::BeginCombat);
+        let mut d = PickSecond { offered: Vec::new(), targeting_trigger: Vec::new(), pick: chariot };
+        begin_step(&mut game, &mut d, Step::BeginCombat);
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(d.offered, vec![vec![parhelion, chariot, broodwagon]]);
+        assert_eq!(d.targeting_trigger, vec![true]);
+        assert!(!game.targeting_trigger);
+        let views = crate::view::cards_view(&game, &[parhelion, chariot, broodwagon]);
+        let names: Vec<&str> =
+            views.as_object().unwrap().values().filter_map(|v| v.get("name").and_then(|n| n.as_str())).collect();
+        assert_eq!(names, vec!["Parhelion II", "Esika's Chariot", "Thundering Broodwagon"]);
+        // Resolve the trigger on the stack
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(chariot).zone, Zone::Battlefield);
+        assert_eq!(game.obj(parhelion).zone, Zone::Graveyard);
+        assert_eq!(game.obj(broodwagon).zone, Zone::Graveyard);
+
+        // With auto_target_off (`UserData.autoTargetLevel == 0`), even a single legal vehicle prompts
+        game.move_to(broodwagon, Zone::Exile);
+        game.player_mut(0).auto_target_off = true;
+        let mut d2 = PickSecond { offered: Vec::new(), targeting_trigger: Vec::new(), pick: parhelion };
+        begin_step(&mut game, &mut d2, Step::BeginCombat);
+        check_state_and_triggered(&mut game, &mut d2);
+        assert_eq!(d2.offered, vec![vec![parhelion]]);
     }
 }

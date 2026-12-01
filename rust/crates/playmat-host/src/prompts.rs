@@ -18,9 +18,13 @@ fn refs(game: &Game, ids: &[ObjId]) -> Vec<String> {
     ids.iter().map(|i| reference(game, *i)).collect()
 }
 
-/// What the question is about: the spell or ability being cast or resolving
+/// What the question is about: the spell or ability being cast, put on the stack, or resolving
 fn about(game: &Game) -> String {
-    let item = game.unpaid.and_then(|at| game.stack.get(at)).or(game.resolving_item.as_ref());
+    let item = game
+        .unpaid
+        .and_then(|at| game.stack.get(at))
+        .or(game.resolving_item.as_ref())
+        .or_else(|| game.targeting_trigger.then(|| game.stack.last()).flatten());
     match item {
         Some(item) => format!(" ({})", object_html(game, item.card)),
         None => String::new(),
@@ -117,6 +121,30 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 "options": options}})
         }
         Query::Cards { objs, required } => {
+            // `CrewCost` / `SaddleCost`: pick untapped creatures right on the battlefield, showing selected power as
+            // Java's `CrewAbility` / `SaddleAbility` does (the client's `autoCrew` reads "(selected power X of N)")
+            if let Some(crew) = &game.crewing {
+                let extra = format!("(selected power {} of {})", crew.selected_power, crew.need);
+                let extra = if crew.selected_power >= crew.need {
+                    format!("<font color='#208020'>{extra}</font>")
+                } else {
+                    extra
+                };
+                let text = format!("Select another untapped creature you control {extra}{}", about(game));
+                let targets = refs(game, objs);
+                let mut options = Map::new();
+                options.insert("queryType".into(), json!("PICK_TARGET"));
+                options.insert("targetZone".into(), json!("BATTLEFIELD"));
+                options.insert("possibleTargets".into(), json!(targets.clone()));
+                options.insert("chosenTargets".into(), json!(refs(game, &crew.chosen)));
+                if !crew.chosen.is_empty() {
+                    let btn = if crew.selected_power >= crew.need { "Done" } else { "Cancel" };
+                    options.insert("UI.right.btn.text".into(), json!(btn));
+                }
+                return json!({"method": "GAME_TARGET", "data": {
+                    "message": text, "flag": required, "targets": targets, "min": 0, "max": 0,
+                    "options": options}});
+            }
             let text = if game.step == Some(playmat_engine::state::Step::Cleanup) {
                 "Select a card to discard".to_string()
             } else {
@@ -130,12 +158,33 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 let mut options = Map::new();
                 options.insert("queryType".into(), json!("PICK_TARGET"));
                 options.insert("chosenTargets".into(), json!(refs(game, chosen)));
-                if !possible.is_empty() {
-                    options.insert("possibleTargets".into(), json!(refs(game, &possible)));
+                // always send `possibleTargets` (even when empty) so the client knows 0 cards match instead of
+                // falling back to treating every card in the library as clickable (#489)
+                options.insert("possibleTargets".into(), json!(refs(game, &possible)));
+                if !*required {
+                    options.insert("UI.right.btn.text".into(), json!("Done"));
                 }
                 return json!({"method": "GAME_TARGET", "data": {
                     "message": text, "flag": required, "cardsView1": cards_view(game, shown),
                     "targets": refs(game, &possible), "min": 0, "max": 0, "options": options}});
+            }
+            // Surveil, Scry, library-order, and graveyard-search prompts: explicit instructions + all shown cards
+            // visible with chosen cards highlighted and toggleable (#581, #489)
+            if let Some(cp) = &game.card_prompt {
+                let shown: &[ObjId] = if cp.shown.is_empty() { objs } else { &cp.shown };
+                let possible: Vec<ObjId> =
+                    shown.iter().copied().filter(|c| objs.contains(c) || cp.chosen.contains(c)).collect();
+                let mut options = Map::new();
+                options.insert("queryType".into(), json!("PICK_TARGET"));
+                options.insert("chosenTargets".into(), json!(refs(game, &cp.chosen)));
+                options.insert("possibleTargets".into(), json!(refs(game, &possible)));
+                if !*required {
+                    options.insert("UI.right.btn.text".into(), json!("Done"));
+                }
+                return json!({"method": "GAME_TARGET", "data": {
+                    "message": format!("{}{}", cp.message, about(game)), "flag": required,
+                    "cardsView1": cards_view(game, shown), "targets": refs(game, &possible),
+                    "min": 0, "max": 0, "options": options}});
             }
             // cards in the asker's own hand are picked in the hand, not shown in a chooser (`TargetCardInHand` goes
             // through `HumanPlayer.chooseTarget`: no cards, the target's zone)
@@ -145,6 +194,20 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 return json!({"method": "GAME_TARGET", "data": {
                     "message": text, "flag": required, "targets": targets, "min": 0, "max": 0,
                     "options": {"queryType": "PICK_TARGET", "targetZone": "HAND", "possibleTargets": targets.clone()}}});
+            }
+            // permanents on the battlefield are picked on the battlefield, not in a modal chooser (`TargetPermanent`)
+            if !objs.is_empty() && objs.iter().all(|o| game.obj(*o).zone == Zone::Battlefield) {
+                let kind = if objs.iter().all(|o| game.has_type(*o, playmat_engine::card::CardType::Creature)) {
+                    "a creature"
+                } else {
+                    "a permanent"
+                };
+                let targets = refs(game, objs);
+                return json!({"method": "GAME_TARGET", "data": {
+                    "message": format!("Select {kind}{}", about(game)), "flag": required, "targets": targets,
+                    "min": 0, "max": 0,
+                    "options": {"queryType": "PICK_TARGET", "targetZone": "BATTLEFIELD",
+                                "possibleTargets": targets.clone()}}});
             }
             json!({"method": "GAME_TARGET", "data": {
                 "message": text, "flag": required, "cardsView1": cards_view(game, objs),
@@ -434,5 +497,125 @@ mod tests {
         assert!(prompt(&game, 0, &q)["data"]["options"].get("optionalTrigger").is_none());
         game.targeting_optional_trigger = true;
         assert_eq!(prompt(&game, 0, &q)["data"]["options"]["optionalTrigger"], true);
+    }
+
+    /// Crew picks creatures on the battlefield (no modal chooser) and shows `(selected power X of N)` for auto-crew
+    #[test]
+    fn crew_is_picked_on_the_battlefield_with_selected_power() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+        let elves: Vec<ObjId> = game.players[0]
+            .library
+            .iter()
+            .copied()
+            .filter(|c| game.obj(*c).name() == "Llanowar Elves")
+            .take(2)
+            .collect();
+        for &e in &elves {
+            game.move_to(e, Zone::Battlefield);
+        }
+        game.crewing = Some(playmat_engine::state::CrewPrompt {
+            saddle: false,
+            need: 4,
+            selected_power: 0,
+            chosen: vec![],
+            confirmed: false,
+        });
+        let p = prompt(&game, 0, &Query::Cards { objs: elves.clone(), required: false });
+        assert!(p["data"].get("cardsView1").is_none(), "{p}");
+        assert_eq!(p["data"]["options"]["targetZone"], "BATTLEFIELD");
+        assert!(p["data"]["message"].as_str().unwrap().contains("(selected power 0 of 4)"));
+        assert!(p["data"]["options"].get("UI.right.btn.text").is_none());
+
+        game.crewing = Some(playmat_engine::state::CrewPrompt {
+            saddle: false,
+            need: 4,
+            selected_power: 1,
+            chosen: vec![elves[0]],
+            confirmed: false,
+        });
+        let p = prompt(&game, 0, &Query::Cards { objs: vec![elves[1]], required: false });
+        assert!(p["data"]["message"].as_str().unwrap().contains("(selected power 1 of 4)"));
+        assert_eq!(p["data"]["options"]["UI.right.btn.text"], "Cancel");
+
+        game.crewing = Some(playmat_engine::state::CrewPrompt {
+            saddle: false,
+            need: 4,
+            selected_power: 4,
+            chosen: vec![elves[0]],
+            confirmed: false,
+        });
+        let p = prompt(&game, 0, &Query::Cards { objs: vec![elves[1]], required: false });
+        assert!(p["data"]["message"].as_str().unwrap().contains("(selected power 4 of 4)"));
+        assert_eq!(p["data"]["options"]["chosenTargets"], json!([reference(&game, elves[0])]));
+        assert_eq!(p["data"]["options"]["UI.right.btn.text"], "Done");
+    }
+
+    /// Other battlefield card choices (sacrifice, tap, blight) stay on the battlefield instead of opening a chooser
+    #[test]
+    fn battlefield_card_choice_stays_on_battlefield() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+        let elf = *game.players[0].library.iter().find(|c| game.obj(**c).name() == "Llanowar Elves").unwrap();
+        game.move_to(elf, Zone::Battlefield);
+        let p = prompt(&game, 0, &Query::Cards { objs: vec![elf], required: true });
+        assert!(p["data"].get("cardsView1").is_none(), "{p}");
+        assert_eq!(p["data"]["options"]["targetZone"], "BATTLEFIELD");
+        assert_eq!(p["data"]["message"], "Select a creature");
+    }
+
+    /// Surveil and library-order prompts carry explicit instructions, keep all shown cards visible with chosen
+    /// highlighted, and set Done whenever optional (#581)
+    #[test]
+    fn surveil_and_library_order_prompts_explain_the_choice_and_keep_done() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+        let top2: Vec<ObjId> = game.players[0].library.iter().take(2).copied().collect();
+
+        game.card_prompt = Some(Box::new(playmat_engine::state::CardPrompt {
+            message: "Select cards to PUT into your GRAVEYARD (Surveil)".into(),
+            shown: top2.clone(),
+            chosen: vec![top2[0]],
+        }));
+        let p = prompt(&game, 0, &Query::Cards { objs: vec![top2[1]], required: false });
+        assert!(p["data"]["message"].as_str().unwrap().contains("PUT into your GRAVEYARD (Surveil)"));
+        assert_eq!(p["data"]["cardsView1"].as_object().unwrap().len(), 2);
+        assert_eq!(p["data"]["options"]["chosenTargets"], json!([reference(&game, top2[0])]));
+        assert_eq!(p["data"]["options"]["possibleTargets"].as_array().unwrap().len(), 2);
+        assert_eq!(p["data"]["options"]["UI.right.btn.text"], "Done");
+
+        game.set_card_prompt(
+            "Select card ORDER to put on the TOP of your library (last one chosen will be topmost)",
+            &top2,
+        );
+        let p = prompt(&game, 0, &Query::Cards { objs: top2.clone(), required: true });
+        assert!(p["data"]["message"].as_str().unwrap().contains("card ORDER to put on the TOP"));
+        assert_eq!(p["data"]["flag"], true);
+        assert!(p["data"]["options"].get("UI.right.btn.text").is_none());
+    }
+
+    /// When a library or graveyard search matches zero cards, possibleTargets is explicitly empty (#489)
+    #[test]
+    fn empty_search_sends_empty_possible_targets() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+        let shown: Vec<ObjId> = game.players[0].library.iter().take(4).copied().collect();
+
+        game.searching = Some((shown.clone(), Vec::new()));
+        let p = prompt(&game, 0, &Query::Cards { objs: Vec::new(), required: false });
+        assert_eq!(p["data"]["cardsView1"].as_object().unwrap().len(), 4);
+        assert_eq!(p["data"]["options"]["possibleTargets"], json!([]));
+        assert_eq!(p["data"]["options"]["UI.right.btn.text"], "Done");
+        game.searching = None;
+
+        game.set_card_prompt("Select a card from your graveyard", &shown);
+        let p = prompt(&game, 0, &Query::Cards { objs: Vec::new(), required: false });
+        assert_eq!(p["data"]["cardsView1"].as_object().unwrap().len(), 4);
+        assert_eq!(p["data"]["options"]["possibleTargets"], json!([]));
+        assert_eq!(p["data"]["options"]["UI.right.btn.text"], "Done");
     }
 }

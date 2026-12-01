@@ -742,6 +742,8 @@ impl Host {
                 // the host decides when a human is asked
                 game.player_mut(seat).every_priority = true;
                 game.player_mut(seat).no_pool_check = !p.settings.confirm_empty_mana_pool;
+                game.player_mut(seat).auto_target_off = p.settings.auto_target_level == 0;
+                game.player_mut(seat).auto_target_all = p.settings.auto_target_level >= 2;
                 pool_payment(&game, seat, &p.settings);
             }
         }
@@ -1604,6 +1606,8 @@ impl Host {
             p.settings = Settings::parse(s.user_data.as_ref());
             p.passing = Passing::default();
             self.game.player_mut(seat).no_pool_check = !p.settings.confirm_empty_mana_pool;
+            self.game.player_mut(seat).auto_target_off = p.settings.auto_target_level == 0;
+            self.game.player_mut(seat).auto_target_all = p.settings.auto_target_level >= 2;
             pool_payment(&self.game, seat, &p.settings);
         }
         self.log_seen = self.game.log.as_ref().map_or(0, Vec::len);
@@ -2242,6 +2246,13 @@ impl Decider for HostDecider<'_> {
         // a question with nothing to choose (`settle_owed`: which of several replacement effects applies first, when
         // they all do the same): the answer changes nothing, so the player isn't shown an empty dialog
         if is_owed_choice(q) {
+            let a = Answer::Bool(false);
+            h.table.record(game, q, &a);
+            return a;
+        }
+        // `CrewCost` / `SaddleCost` (`TargetImpl.choose`): after Done with creatures chosen, Java's target loop asks
+        // one more round for the replay log; confirm it here so the human only clicks Done once
+        if matches!(q, Query::Cards { .. }) && game.crewing.as_ref().is_some_and(|c| c.confirmed) {
             let a = Answer::Bool(false);
             h.table.record(game, q, &a);
             return a;

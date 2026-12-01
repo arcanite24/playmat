@@ -84,7 +84,7 @@ fn oubliette(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
             break;
         }
         // `tryToAutoChoose`: exactly the ones still needed, and none of them yours to feel bad about ("sacrifice")
-        if possible.len() == n - chosen.len() && !rule.contains("search") {
+        if !game.player(you).auto_target_off && possible.len() == n - chosen.len() && !rule.contains("search") {
             let auto = game.player(you).auto_target_all;
             if let Some(c) = possible.iter().copied().find(|c| auto || game.obj(*c).controller != you) {
                 chosen.push(c);

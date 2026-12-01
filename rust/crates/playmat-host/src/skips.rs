@@ -79,6 +79,8 @@ pub struct Settings {
     pub pool_restricted: bool,
     /// `useFirstManaAbility`: a land with several mana abilities uses its first
     pub use_first_mana_ability: bool,
+    /// `autoTargetLevel`: 0 never auto-picks targets, 1 auto-picks obvious non-feel-bad single targets, 2 picks all
+    pub auto_target_level: u8,
 }
 
 impl Settings {
@@ -113,6 +115,7 @@ impl Settings {
             pool_automatic: b(Some(&u), "manaPoolAutomatic", true),
             pool_restricted: b(Some(&u), "manaPoolAutomaticRestricted", true),
             use_first_mana_ability: b(Some(&u), "useFirstManaAbility", false),
+            auto_target_level: u.get("autoTargetLevel").and_then(Value::as_u64).unwrap_or(1).min(2) as u8,
         }
     }
 }

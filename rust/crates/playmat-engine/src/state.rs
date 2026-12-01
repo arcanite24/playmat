@@ -524,6 +524,8 @@ impl Obj {
 pub struct Player {
     /// `UserData.autoTargetLevel` 2 (Java's AI players): auto-choice picks any target, feel-bad or not
     pub auto_target_all: bool,
+    /// `UserData.autoTargetLevel` 0: never auto-choose targets even when only one is legal
+    pub auto_target_off: bool,
     /// asked at every priority, in every step: a seat whose skip settings aren't the default ones (Java logs its passes)
     pub every_priority: bool,
     /// `UserData.confirmEmptyManaPool` off: passes with mana in the pool without being asked
@@ -1052,6 +1054,39 @@ impl GameEvent {
 }
 
 /// A game: everything the rules look at. Cloning one is cheap (see the module docs).
+/// Context of an open `CrewCost` / `SaddleCost` choice, for the host's prompt (`CrewAbility` / `SaddleAbility`):
+/// the creatures selected so far, their crew/saddle power, the power needed, and whether the player already clicked
+/// Done once (`TargetImpl.choose`'s second round).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CrewPrompt {
+    pub saddle: bool,
+    pub need: i32,
+    pub selected_power: i32,
+    pub chosen: Vec<ObjId>,
+    pub confirmed: bool,
+}
+
+/// Transient context for an off-board `Query::Cards` prompt (`Surveil`, `Scry`, `put_on_library`, graveyard search),
+/// so `playmat-host` can show clear instructions and keep all `shown` cards visible with `chosen` highlighted.
+#[derive(Clone, Debug, Default)]
+pub struct CardPrompt {
+    pub message: String,
+    pub shown: Vec<ObjId>,
+    pub chosen: Vec<ObjId>,
+}
+
+impl Game {
+    /// Sets transient instructions and shown cards for the next off-board `Query::Cards` prompt.
+    #[inline(never)]
+    pub fn set_card_prompt(&mut self, message: &str, shown: &[ObjId]) {
+        self.card_prompt = Some(Box::new(CardPrompt {
+            message: message.to_string(),
+            shown: shown.to_vec(),
+            chosen: Vec::new(),
+        }));
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Game {
     pub rng: JavaRandom,
@@ -1258,6 +1293,17 @@ pub struct Game {
     /// choosing the targets of an optional ("you may") triggered ability as it goes on the stack: the host tells the
     /// player the "may" is asked when it resolves (`HumanPlayer.chooseTarget`'s `optionalTrigger` option)
     pub targeting_optional_trigger: bool,
+    /// choosing the targets of a triggered ability as it goes on the stack (`put_triggers`): the host names the
+    /// trigger's source in the prompt
+    pub targeting_trigger: bool,
+    /// custom button labels for the open `Query::YesNo` (`UI.left.btn.text`, `UI.right.btn.text`): `OrCost`'s two
+    /// costs ("Discard a card", "Pay 3 life"), "Odd"/"Even", etc.
+    pub yes_no_buttons: Option<(String, String)>,
+    /// while choosing creatures for `CrewCost` or `SaddleCost`: selected creatures, their power, the power needed,
+    /// and whether Done was already pressed once
+    pub crewing: Option<CrewPrompt>,
+    /// transient instructions and shown/chosen cards for off-board `Query::Cards` prompts (Surveil, Scry, library order)
+    pub card_prompt: Option<Box<CardPrompt>>,
     /// a melded permanent's two cards put into a graveyard or library (`move_to`): Java's owner orders them
     /// (`ZonesHandler.chooseOrder`), asked like `owed_choices`. The cards as `move_to` put them there, in order
     pub owed_meld_orders: Vec<(Seat, ObjId, ObjId)>,
@@ -1768,6 +1814,10 @@ impl Game {
             owed_choices: Vec::new(),
             asking_defender: false,
             targeting_optional_trigger: false,
+            targeting_trigger: false,
+            yes_no_buttons: None,
+            crewing: None,
+            card_prompt: None,
             owed_meld_orders: Vec::new(),
             owed_replacement_choices: Default::default(),
             trigger_cause: None,

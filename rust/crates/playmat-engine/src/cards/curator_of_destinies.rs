@@ -25,7 +25,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let opponent = game.opponent(you);
     let message = format!("Choose a pile to put into {}'s hand.", log::player(you));
-    let down_to_hand = choose_use(game, d, opponent, &message)?;
+    game.yes_no_buttons = Some((format!("Face-down ({})", down.len()), format!("Face-up ({})", up.len())));
+    let down_to_hand = choose_use(game, d, opponent, &message);
+    game.yes_no_buttons = None;
+    let down_to_hand = down_to_hand?;
     let (hand, graveyard) = if down_to_hand { (P::Hand, P::Graveyard) } else { (P::Graveyard, P::Hand) };
     if !put_cards(game, d, you, &down, hand) || !put_cards(game, d, you, &up, graveyard) {
         return None;
