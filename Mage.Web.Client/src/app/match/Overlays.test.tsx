@@ -311,6 +311,18 @@ describe('ChoicePanel', () => {
     expect(sent).toEqual([{ type: 'boolean', value: false }, { type: 'boolean', value: true }]);
   });
 
+  test('face-down/face-up ask (Curator of Destinies, #485): shows both piles and answers true/false', () => {
+    const { sent, onCommand } = answers();
+    const prompt = parsePrompt('GAME_ASK', {
+      message: "Choose a pile to put into Alice's hand.",
+      options: { 'UI.left.btn.text': 'Face-down (3)', 'UI.right.btn.text': 'Face-up (2)' },
+    });
+    render(<ChoicePanel prompt={prompt} revealedCards={[card('a', 'Bolt'), card('b', 'Opt')]} onCommand={onCommand} />);
+    fireEvent.click(button(/Face-up pile · 2 cards/));
+    fireEvent.click(button(/Face-down pile · 3 cards/));
+    expect(sent).toEqual([{ type: 'boolean', value: false }, { type: 'boolean', value: true }]);
+  });
+
   test('amount: steps within the bounds and sends the number', () => {
     const { sent, onCommand } = answers();
     const prompt = parsePrompt('GAME_GET_AMOUNT', { message: 'Choose X', min: 1, max: 3 });

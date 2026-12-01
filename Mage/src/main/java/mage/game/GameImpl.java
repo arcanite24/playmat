@@ -1039,9 +1039,11 @@ public abstract class GameImpl implements Game {
             }
         }
 
-        // a game set up to end with its humans (a Career pod): the AI players left don't play it out
+        // a game set up to end with its humans (a Career pod or solo multiplayer game, #519): the AI players left don't play it out
         GameSetup setup = gameOptions == null ? null : gameOptions.setup;
-        if (setup != null && setup.endsWhenHumansAreOut() && humansAreOut()) {
+        boolean endWithoutHumans = (gameOptions != null && gameOptions.endWhenHumansAreOut)
+                || (setup != null && setup.endsWhenHumansAreOut());
+        if (endWithoutHumans && humansAreOut()) {
             end();
             Player leader = null;
             for (Player player : state.getPlayers().values()) {

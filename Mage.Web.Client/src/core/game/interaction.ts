@@ -65,6 +65,19 @@ function uuid(id: string | null): Command {
   return { type: 'uuid', id };
 }
 
+/** A "Face-down" / "Face-up" pile choice asked via GAME_ASK (Curator of Destinies, #485). */
+export function faceDownPileChoice(prompt: Prompt | null | undefined): { faceDownCount: number | null; faceUpCount: number | null } | null {
+  if (prompt?.kind !== 'ask' || prompt.isMulligan) return null;
+  const down = /^face-down(?:\s*\((\d+)\))?$/i.exec(prompt.yesLabel.trim());
+  const up = /^face-up(?:\s*\((\d+)\))?$/i.exec(prompt.noLabel.trim());
+  if (!down || !up) return null;
+  const second = typeof prompt.options.secondMessage === 'string' ? prompt.options.secondMessage.replace(/<[^>]*>/g, '') : '';
+  const downFromSecond = /(\d+)\s+cards?\s+in\s+the\s+face-down\s+pile/i.exec(second)?.[1];
+  const faceDownCount = down[1] !== undefined ? Number(down[1]) : downFromSecond !== undefined ? Number(downFromSecond) : null;
+  const faceUpCount = up[1] !== undefined ? Number(up[1]) : null;
+  return { faceDownCount, faceUpCount };
+}
+
 /** Note added to an optional trigger's target prompt (a target is required here; the "may" comes on resolution) */
 export const OPTIONAL_TRIGGER_NOTE = 'Optional: you can still decline when it resolves.';
 
@@ -241,8 +254,8 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
     }
 
     case 'ask':
-      // which dungeon room next: a panel that shows what each room does
-      if (!prompt.isMulligan && roomChoice(prompt, null)) return panel(prompt);
+      // which dungeon room next, or a face-down vs face-up pile choice (Curator of Destinies): a dedicated panel
+      if (!prompt.isMulligan && (roomChoice(prompt, null) || faceDownPileChoice(prompt))) return panel(prompt);
       return {
         mode: prompt.isMulligan ? 'mulligan' : 'question',
         prompt,

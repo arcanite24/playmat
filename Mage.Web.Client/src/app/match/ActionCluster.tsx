@@ -71,6 +71,7 @@ export function ActionCluster({
 }: ActionClusterProps) {
   const t = useT();
   const openViewer = useMatchUi((state) => state.openViewer);
+  const setZoom = useMatchUi((state) => state.setZoom);
   const main = interaction.mainButton;
   const primaryShortcut = interaction.mode !== 'question' || main?.shortcut === 'Space';
   const hints = useKeyboardHints();
@@ -177,7 +178,17 @@ export function ActionCluster({
           aria-label={`${t('match.ask.cards', { count: cards.length })}. ${t('match.ask.open')}`}
         >
           {cards.map((card, index) => (
-            <span key={card.id ?? index} className={styles.cardThumb}><CardFace card={card} size="small" /></span>
+            <span
+              key={card.id ?? index}
+              className={styles.cardThumb}
+              data-card-id={card.id}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== 'touch') setZoom({ card, x: event.clientX, y: event.clientY, anchor: event.currentTarget });
+              }}
+              onPointerLeave={() => setZoom(null)}
+            >
+              <CardFace card={card} size="small" />
+            </span>
           ))}
         </button>
       )}

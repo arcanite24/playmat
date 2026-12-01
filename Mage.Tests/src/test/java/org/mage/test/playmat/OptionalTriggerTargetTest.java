@@ -43,6 +43,13 @@ public class OptionalTriggerTargetTest extends CardTestPlayerBase {
     }
 
     @Test
+    public void test_RoilElemental_TargetOfOptionalTrigger() {
+        TriggeredAbility ability = targetedTrigger("Roil Elemental");
+        Assert.assertTrue(ability.isOptional());
+        Assert.assertTrue(TriggeredAbility.isOptionalTriggerTarget(ability, ability.getTargets().get(0)));
+    }
+
+    @Test
     public void test_AcidicSlime_MandatoryTriggerNotMarked() {
         TriggeredAbility ability = targetedTrigger("Acidic Slime");
         Assert.assertFalse(ability.isOptional());

@@ -1,6 +1,7 @@
 import { Eye, MessageSquare } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Command, Interaction } from '../../core/game/interaction';
+import { faceDownPileChoice } from '../../core/game/interaction';
 import type { Prompt } from '../../core/game/prompt';
 import { abilityChooserSource, stripMarkup } from '../../core/game/prompt';
 import { parseManaAbility, parseManaColor } from '../../core/game/manaChoices';
@@ -173,11 +174,14 @@ interface PeekProps {
 }
 
 /** Choices that don't live on the board: modes, named choices, piles, numbers. */
-export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = false, sourceId, dungeon = null, peeking, onPeekChange }: {
+export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = false, sourceId, dungeon = null, revealedCards = null, sleeve, peeking, onPeekChange }: {
   prompt: Prompt;
   sourceId?: string | null;
   /** the player's dungeon, for the "which room next" question */
   dungeon?: Dungeon | null;
+  /** revealed cards for a face-up/face-down pile question (Curator of Destinies, #485) */
+  revealedCards?: CardView[] | null;
+  sleeve?: string;
   onCommand(command: Command): void;
   /** announcing X: the most the player could pay (see xLimit), when the server sets no real limit */
   xLimit?: number | null;
@@ -242,7 +246,36 @@ export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = f
       return <MultiAmountChooser prompt={prompt} onCommand={onCommand} {...peek} />;
     case 'ask': {
       const choice = roomChoice(prompt, dungeon);
-      return choice ? <RoomChooser choice={choice} dungeon={dungeon} onCommand={onCommand} {...peek} /> : null;
+      if (choice) return <RoomChooser choice={choice} dungeon={dungeon} onCommand={onCommand} {...peek} />;
+      const pile = faceDownPileChoice(prompt);
+      if (pile) {
+        const faceUp = revealedCards ?? [];
+        const faceDownCount = pile.faceDownCount ?? Math.max(0, 5 - faceUp.length);
+        const faceUpCount = pile.faceUpCount ?? faceUp.length;
+        return (
+          <PanelShell title={prompt.text || 'Choose a pile'} wide {...peek}>
+            <div className={styles.piles}>
+              <button data-choice type="button" className={styles.pileChoice} onClick={() => onCommand({ type: 'boolean', value: true })}>
+                <span className={styles.pileLabel}>Face-down pile · {faceDownCount} {faceDownCount === 1 ? 'card' : 'cards'}</span>
+                <div className={styles.pileCards}>
+                  {Array.from({ length: faceDownCount }, (_, index) => (
+                    <div key={index} className={styles.pileCard}><CardFace card={{}} hidden sleeve={sleeve} size="small" /></div>
+                  ))}
+                </div>
+              </button>
+              <button data-choice type="button" className={styles.pileChoice} onClick={() => onCommand({ type: 'boolean', value: false })}>
+                <span className={styles.pileLabel}>Face-up pile · {faceUpCount} {faceUpCount === 1 ? 'card' : 'cards'}</span>
+                <div className={styles.pileCards}>
+                  {faceUp.map((card, index) => (
+                    <div key={card.id ?? index} className={styles.pileCard} data-card-id={card.id} {...zoom(card)}><CardFace card={card} sleeve={sleeve} size="small" /></div>
+                  ))}
+                </div>
+              </button>
+            </div>
+          </PanelShell>
+        );
+      }
+      return null;
     }
     default:
       return null;

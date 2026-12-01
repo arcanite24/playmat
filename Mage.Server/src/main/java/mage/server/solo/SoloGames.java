@@ -100,6 +100,9 @@ public final class SoloGames {
         volatile boolean kept;
         /** the game's line (its table, for what-ifs) is stored */
         volatile boolean lined;
+        /** whether this table started as a "What if" branch, and which turn it started from (#519) */
+        volatile boolean whatIf;
+        volatile int resumedFromTurn;
 
         Live(UUID tableId, SavedTable info) {
             this.tableId = tableId;
@@ -227,6 +230,8 @@ public final class SoloGames {
             Live entry = new Live(tableId, info);
             entry.gameId = match.getGame() == null ? null : match.getGame().getId();
             if (resume != null) {
+                entry.whatIf = info.title != null && info.title.startsWith("What if");
+                entry.resumedFromTurn = resume.fromTurn;
                 // Seed latest immediately so "Try this turn again" / "Save and leave" work right after a fork or resume (#482)
                 if (resume.line != null) {
                     entry.latestLine = resume.line;
@@ -239,6 +244,8 @@ public final class SoloGames {
             if (resume != null && entry.gameId != null) {
                 seedResumedTurns(entry, resume, savedToNew, gameOptions.resumeFrom);
             }
+            // End multiplayer solo tables as soon as the sole human leaves so branching or leaving never leaves zombie AI tables (#519)
+            gameOptions.endWhenHumansAreOut = true;
             gameOptions.turnSnapshots = snapshot -> snapshotTaken(entry, snapshot);
         } catch (RuntimeException e) {
             // saving is a convenience: never stop a game over it
@@ -269,6 +276,21 @@ public final class SoloGames {
     /** whether a table is a solo table running now */
     public boolean isSolo(UUID tableId) {
         return tableId != null && live.containsKey(tableId);
+    }
+
+    /**
+     * Whether a running table is a "What if" branch still on the exact turn it started from (no new turns played yet).
+     * Re-branching again from such a table shouldn't pile up duplicate kept saves (#519).
+     */
+    public boolean isUnchangedWhatIf(UUID tableId) {
+        Live entry = tableId == null ? null : live.get(tableId);
+        if (entry == null || !entry.whatIf || entry.resumedFromTurn <= 0) {
+            return false;
+        }
+        int currentTurn = entry.latestLine != null
+                ? entry.latestLineTurn
+                : (entry.latest != null ? entry.latest.getTurnNum() : entry.resumedFromTurn);
+        return currentTurn <= entry.resumedFromTurn;
     }
 
     public boolean isRunning(String saveId) {
@@ -551,18 +573,28 @@ public final class SoloGames {
         return info;
     }
 
-    private static Map<UUID, UUID> applyResume(Resume resume, Match match, GameOptions gameOptions, SavedTable now) {
+    static Map<UUID, UUID> mapSeats(List<SavedSeat> savedSeats, List<SavedSeat> newSeats) {
         Map<UUID, UUID> savedToNew = new HashMap<>();
-        Map<String, UUID> byName = new HashMap<>();
-        for (SavedSeat seat : now.seats) {
-            byName.put(seat.name, seat.playerId);
+        // Queue per name so multiplayer games with identically named AI seats still map 1-to-1 (#519)
+        Map<String, java.util.Deque<UUID>> byName = new HashMap<>();
+        for (SavedSeat seat : newSeats) {
+            byName.computeIfAbsent(seat.name, k -> new java.util.ArrayDeque<>()).addLast(seat.playerId);
         }
-        for (SavedSeat seat : resume.info.seats) {
-            UUID newId = byName.get(seat.name);
+        for (SavedSeat seat : savedSeats) {
+            java.util.Deque<UUID> ids = byName.get(seat.name);
+            UUID newId = ids == null ? null : ids.pollFirst();
             if (newId == null) {
                 throw new IllegalStateException("The resumed table has no seat for " + seat.name);
             }
             savedToNew.put(seat.playerId, newId);
+        }
+        return savedToNew;
+    }
+
+    private static Map<UUID, UUID> applyResume(Resume resume, Match match, GameOptions gameOptions, SavedTable now) {
+        Map<UUID, UUID> savedToNew = mapSeats(resume.info.seats, now.seats);
+        for (SavedSeat seat : resume.info.seats) {
+            UUID newId = savedToNew.get(seat.playerId);
             MatchPlayer matchPlayer = match.getPlayer(newId);
             // match wins from the games before this one
             if (matchPlayer != null) {

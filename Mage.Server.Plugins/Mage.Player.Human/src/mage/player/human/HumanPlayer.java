@@ -1007,9 +1007,9 @@ public class HumanPlayer extends PlayerImpl {
             if (responseId == null) {
                 Map<String, Serializable> options = getOptions(target, null);
                 options.put("chosenTargets", new HashSet<>(target.getTargets()));
-                if (!possibleTargets.isEmpty()) {
-                    options.put("possibleTargets", (Serializable) possibleTargets);
-                }
+                // Playmat: always include possibleTargets (even when empty) so the web client knows 0 cards match
+                // instead of falling back to marking every shown card clickable (#489)
+                options.put("possibleTargets", (Serializable) possibleTargets);
 
                 prepareForResponse(game);
                 if (!isExecutingMacro()) {
@@ -1100,10 +1100,8 @@ public class HumanPlayer extends PlayerImpl {
                 Map<String, Serializable> options = getOptions(target, null);
                 options.put("chosenTargets", new HashSet<>(target.getTargets()));
                 markOptionalTrigger(options, target, source);
-
-                if (!possibleTargets.isEmpty()) {
-                    options.put("possibleTargets", (Serializable) possibleTargets);
-                }
+                // Playmat: always include possibleTargets (even when empty) so the web client knows 0 cards match (#489)
+                options.put("possibleTargets", (Serializable) possibleTargets);
 
                 prepareForResponse(game);
                 if (!isExecutingMacro()) {

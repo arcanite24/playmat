@@ -168,7 +168,8 @@ final class SoloApi {
                             } catch (IllegalArgumentException e) {
                                 throw RpcException.invalidParams(e.getMessage());
                             }
-                            if (liveTable != null) {
+                            boolean keepLive = liveTable != null && !SoloGames.get().isUnchangedWhatIf(liveTable);
+                            if (keepLive) {
                                 // validate before starting the new table so a start failure never detaches the live game (#423)
                                 String problem = SoloGames.get().canKeep(liveTable, user);
                                 if (problem != null) {
@@ -177,10 +178,12 @@ final class SoloApi {
                             }
                             SoloViews.SoloTable table = start(ctx, call, user, line);
                             if (liveTable != null) {
-                                // the game it branches from stays as it was: kept, to resume later
-                                String problem = SoloGames.get().keep(liveTable, user);
-                                if (problem != null) {
-                                    logger.warn("Solo: the game a what-if branched from couldn't be kept: " + problem);
+                                if (keepLive) {
+                                    // the game it branches from stays as it was: kept, to resume later
+                                    String problem = SoloGames.get().keep(liveTable, user);
+                                    if (problem != null) {
+                                        logger.warn("Solo: the game a what-if branched from couldn't be kept: " + problem);
+                                    }
                                 }
                                 try {
                                     leave(ctx, call, gameId);

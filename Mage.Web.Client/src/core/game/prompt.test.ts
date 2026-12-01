@@ -108,6 +108,17 @@ describe('parsePrompt', () => {
     expect(parsePrompt('GAME_TARGET', fixtures.targetFromOptions)).toMatchObject({ targets: ['p1'], cards: null });
   });
 
+  test('GAME_TARGET honours an explicit empty possibleTargets array instead of marking every shown card clickable (#489)', () => {
+    const emptySearch = parsePrompt('GAME_TARGET', {
+      message: 'Select a Tezzeret, Master of Metal',
+      cardsView1: { c1: card('c1', 'Island'), c2: card('c2', 'Swamp') },
+      flag: false,
+      options: { possibleTargets: [] },
+    } as unknown as GameClientMessage);
+    expect(emptySearch).toMatchObject({ kind: 'target', targets: [], required: false });
+    expect(emptySearch.kind === 'target' && Object.keys(emptySearch.cards ?? {})).toEqual(['c1', 'c2']);
+  });
+
   test('GAME_ASK detects the mulligan question by its button labels', () => {
     expect(parsePrompt('GAME_ASK', fixtures.mulligan)).toMatchObject({
       kind: 'ask',

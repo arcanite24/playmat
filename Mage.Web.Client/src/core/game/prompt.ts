@@ -201,12 +201,15 @@ export function parsePrompt<M extends PromptEventName>(method: M, data: Callback
       const message = data as GameClientMessage;
       const common = base(message);
       const cards = message.cardsView1 && Object.keys(message.cardsView1).length > 0 ? message.cardsView1 : null;
+      // when the server explicitly supplies possibleTargets (including an empty array, e.g. a search that found no
+      // matching card), honour it instead of falling back to making every shown card clickable (#489)
+      const hasExplicitPossible = Array.isArray(common.options.possibleTargets);
       return {
         ...common,
         kind: 'target',
         targets: idList(message.targets).length > 0
           ? idList(message.targets)
-          : idList(common.options.possibleTargets).length > 0
+          : hasExplicitPossible
             ? idList(common.options.possibleTargets)
             : Object.keys(cards ?? {}),
         cards,

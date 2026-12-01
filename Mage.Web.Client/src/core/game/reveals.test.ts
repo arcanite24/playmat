@@ -78,6 +78,41 @@ describe('askedAboutCards', () => {
     expect(askedAboutCards(ask(), revealGroups(view))).toBeNull();
     expect(askedAboutCards({ kind: 'target', options: { secondMessage: 'Elvish Rejuvenator [1a2]' } }, revealGroups(view))).toBeNull();
   });
+
+  test('finds explored card via object_id or revealed card name (#569)', () => {
+    const exploredView = {
+      revealed: [{ name: 'Explored card', cards: { r1: { id: 'r1', name: 'Rubblebelt Maverick', expansionSetCode: 'MKM', cardNumber: '174' } } }],
+    } as unknown as GameView;
+    const groups = revealGroups(exploredView);
+    const withId = {
+      kind: 'ask',
+      message: "Put <font color='#90EE90' object_id='r1'>Rubblebelt Maverick</font> [r1] in your graveyard?",
+      text: 'Put Rubblebelt Maverick [r1] in your graveyard?',
+      options: {},
+    };
+    expect(askedAboutCards(withId, groups, exploredView)?.cards.map((c) => c.name)).toEqual(['Rubblebelt Maverick']);
+
+    const byName = {
+      kind: 'ask',
+      message: 'Put Rubblebelt Maverick in your graveyard?',
+      text: 'Put Rubblebelt Maverick in your graveyard?',
+      options: {},
+    };
+    expect(askedAboutCards(byName, groups, exploredView)?.cards.map((c) => c.name)).toEqual(['Rubblebelt Maverick']);
+  });
+
+  test('finds cascaded exiled card via object_id in exile (#569)', () => {
+    const cascadeView = {
+      players: [{ playerId: 'me', exile: { c1: { id: 'c1', name: 'Lightning Bolt', expansionSetCode: 'M11', cardNumber: '149' } } }],
+    } as unknown as GameView;
+    const prompt = {
+      kind: 'ask',
+      message: "Cast <font color='#FF6347' object_id='c1'>Lightning Bolt</font> without paying its mana cost?",
+      text: 'Cast Lightning Bolt without paying its mana cost?',
+      options: {},
+    };
+    expect(askedAboutCards(prompt, [], cascadeView)?.cards.map((c) => c.name)).toEqual(['Lightning Bolt']);
+  });
 });
 
 describe('rememberReveals', () => {

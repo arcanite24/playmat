@@ -241,6 +241,31 @@ public class SoloFoundationsTest {
     }
 
     @Test
+    public void mapSeatsHandlesDuplicateAiNamesWithoutCollisions() {
+        List<SoloGames.SavedSeat> saved = new java.util.ArrayList<>();
+        List<SoloGames.SavedSeat> resumed = new java.util.ArrayList<>();
+        String[] names = {"Ana", "Computer", "Computer", "Computer"};
+        for (String name : names) {
+            SoloGames.SavedSeat s = new SoloGames.SavedSeat();
+            s.name = name;
+            s.playerId = java.util.UUID.randomUUID();
+            saved.add(s);
+
+            SoloGames.SavedSeat n = new SoloGames.SavedSeat();
+            n.name = name;
+            n.playerId = java.util.UUID.randomUUID();
+            resumed.add(n);
+        }
+
+        java.util.Map<java.util.UUID, java.util.UUID> mapped = SoloGames.mapSeats(saved, resumed);
+        assertEquals(4, mapped.size());
+        assertEquals(4, new java.util.HashSet<>(mapped.values()).size(), "every seat maps to a distinct player id (#519)");
+        for (int i = 0; i < 4; i++) {
+            assertEquals(resumed.get(i).playerId, mapped.get(saved.get(i).playerId));
+        }
+    }
+
+    @Test
     public void aMatchupKeepsOnlyTheClosestGamesReplays() throws Exception {
         BatchRunner runner = BatchRunner.get();
         runner.use((spec, n, seed, owner) -> {

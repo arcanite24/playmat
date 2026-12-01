@@ -90,6 +90,12 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
     public String hostedLine = null;
 
     /**
+     * End a multiplayer game as soon as no human players remain in the game, instead of letting AI players finish it
+     * out (solo multiplayer games, #519).
+     */
+    public boolean endWhenHumansAreOut = false;
+
+    /**
      * Receives the game as it stands at the start of every turn (on the game thread), to save it or fork it later;
      * null for none. Not part of a saved game.
      */
@@ -133,6 +139,7 @@ public class GameOptions implements Serializable, Copyable<GameOptions> {
         this.seed = options.seed;
         this.resumeFrom = options.resumeFrom;
         this.hostedLine = options.hostedLine;
+        this.endWhenHumansAreOut = options.endWhenHumansAreOut;
         this.turnSnapshots = options.turnSnapshots;
         this.trace = options.trace;
         this.decisions = options.decisions;

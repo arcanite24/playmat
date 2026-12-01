@@ -35,6 +35,7 @@ function knownCards(view: GameView): Map<string, CardView> {
     add(player.exile);
     add(player.battlefield);
   }
+  for (const zone of view.exiles ?? []) add(zone.cards);
   for (const revealed of view.revealed ?? []) add(revealed.cards);
   return known;
 }
@@ -122,16 +123,57 @@ export function revealSeat(group: RevealGroup, seats: ReadonlySet<string>, myPla
 }
 
 /**
- * The cards a yes/no question is about, when an effect looked at or revealed them just before asking ("look at the
- * top five cards; you may put a land..."): the server names the source in the question (options.secondMessage,
- * "Elvish Rejuvenator [1a2]") and in the looked-at window ("Elvish Rejuvenator [1a2] [3]"). The newest such group,
- * or null.
+ * The cards a yes/no question is about:
+ * 1) cards directly named via `object_id='...'` in the prompt's message (Explore, Cascade, Discover, Miracle...),
+ * 2) the group revealed/looked at by the source in `options.secondMessage` (Elvish Rejuvenator, Curator of Destinies),
+ * 3) a revealed/looked-at card whose name appears in the prompt's plain text (fallback when no object_id is embedded).
  */
-export function askedAboutCards(prompt: { kind: string; options: Record<string, unknown> } | null | undefined, groups: readonly RevealGroup[]): RevealGroup | null {
+export function askedAboutCards(
+  prompt: { kind: string; message?: string; text?: string; options: Record<string, unknown> } | null | undefined,
+  groups: readonly RevealGroup[],
+  view?: GameView | null,
+): RevealGroup | null {
   if (prompt?.kind !== 'ask') return null;
+
+  const message = typeof prompt.message === 'string' ? prompt.message : '';
+  const ids = [...message.matchAll(/object_id=['"]([^'"]+)['"]/gi)].map((match) => match[1]);
+  if (ids.length > 0) {
+    const byId = new Map<string, CardView>();
+    if (view) {
+      for (const [id, card] of knownCards(view)) byId.set(id, card);
+    }
+    for (const group of groups) {
+      for (const card of group.cards) if (card.id) byId.set(card.id, card);
+    }
+    const found: CardView[] = [];
+    const seen = new Set<string>();
+    for (const id of ids) {
+      const card = byId.get(id);
+      if (card && !seen.has(id)) {
+        seen.add(id);
+        found.push(card);
+      }
+    }
+    if (found.length > 0) {
+      return { key: `asked|${found.map((c) => c.id).join(',')}`, kind: 'revealed', title: '', source: '', ownerId: found[0].ownerId ?? null, cards: found };
+    }
+  }
+
   const source = typeof prompt.options.secondMessage === 'string' ? prompt.options.secondMessage.replace(/<[^>]*>/g, '') : '';
   const objectId = /\[([0-9a-f]{3})\]/i.exec(source)?.[1]?.toLowerCase();
-  if (!objectId) return null;
-  const matching = groups.filter((group) => group.source.toLowerCase().includes(`[${objectId}]`));
-  return matching[matching.length - 1] ?? null;
+  if (objectId) {
+    const matching = groups.filter((group) => group.source.toLowerCase().includes(`[${objectId}]`));
+    if (matching.length > 0) return matching[matching.length - 1];
+  }
+
+  const text = (prompt.text ?? message.replace(/<[^>]*>/g, '')).toLowerCase();
+  if (text) {
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const group = groups[i];
+      if (group.cards.length === 1 && group.cards[0].name && text.includes(group.cards[0].name.toLowerCase())) {
+        return group;
+      }
+    }
+  }
+  return null;
 }

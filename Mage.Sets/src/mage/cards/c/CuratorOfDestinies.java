@@ -105,7 +105,17 @@ class CuratorOfDestiniesEffect extends OneShotEffect {
         if (opponent == null) {
             return false;
         }
-        boolean choice = opponent.chooseUse(outcome, "Choose a pile to put into " + controller.getLogName() + "'s hand.", null, "Face-down", "Face-up", source, game);
+        String secondMessage = faceDownPile.size() + (faceDownPile.size() == 1 ? " card" : " cards")
+                + " in the face-down pile (" + sourceObject.getIdName() + ")";
+        boolean choice = opponent.chooseUse(
+                outcome,
+                "Choose a pile to put into " + controller.getLogName() + "'s hand.",
+                secondMessage,
+                "Face-down (" + faceDownPile.size() + ")",
+                "Face-up (" + cards.size() + ")",
+                source,
+                game
+        );
         controller.moveCards(faceDownPile, choice ? Zone.HAND : Zone.GRAVEYARD, source, game);
         controller.moveCards(cards, choice ? Zone.GRAVEYARD : Zone.HAND, source, game);
         return true;

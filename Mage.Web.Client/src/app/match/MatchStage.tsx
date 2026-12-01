@@ -495,7 +495,19 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const cornerInteraction = useMemo(() => {
     if (damageSplit) return damageCorner(interaction, damageSplit);
     if (payment?.cost && !(prompt?.kind === 'playMana' && prompt.isX)) {
-      return { ...interaction, headline: payment.sourceName ? `Pay ${payment.cost} for ${payment.sourceName}` : `Pay ${payment.cost}` };
+      const base = payment.sourceName ? `Pay ${payment.cost} for ${payment.sourceName}` : `Pay ${payment.cost}`;
+      const special = prompt?.kind === 'playMana' ? prompt.specialLabel : null;
+      // Improvise/Convoke/Delve lock mana abilities once used (MTG 601.2g/h, #488): guide the order
+      if (special) {
+        const hint = interaction.clickable.size > 0
+          ? ` — tap mana sources first, then use ${special}`
+          : ` — use ${special} or Cancel to tap lands first`;
+        return { ...interaction, headline: `${base}${hint}` };
+      }
+      if (interaction.clickable.size === 0 && payment.sourceId && view?.stack?.[payment.sourceId]?.rules?.some((rule) => /\b(improvise|convoke|delve)\b/i.test(rule))) {
+        return { ...interaction, headline: `${base} — mana abilities are locked; Cancel to tap lands first` };
+      }
+      return { ...interaction, headline: base };
     }
     // attackers go at the player on a click, so say how to send one at a planeswalker or battle instead
     if (interaction.mode === 'declareAttackers' && automation.attackPlayerByDefault && attackDrop.targets.size > 0) {
@@ -504,7 +516,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     if (interaction.mode !== 'target' || !/attacker to block/i.test(prompt?.text ?? '') || !lastBlocker) return interaction;
     const blocker = board.me?.front.flatMap((group) => group.members).find((card) => card.id === lastBlocker);
     return blocker ? { ...interaction, headline: `Which attacker does ${blocker.name} block?` } : interaction;
-  }, [interaction, prompt, board.me, lastBlocker, damageSplit, payment, automation.attackPlayerByDefault, attackDrop.targets]);
+  }, [interaction, prompt, board.me, lastBlocker, damageSplit, payment, automation.attackPlayerByDefault, attackDrop.targets, view?.stack]);
   const pregame = !view?.step;
   const handIds = useMemo(() => new Set(hand.map((card) => card.id!)), [hand]);
   // the server names the pre-game choices (who starts, the London mulligan's bottom cards); older servers are recognized
@@ -532,8 +544,14 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     // the creature the question is about: the one just clicked, or one put onto the battlefield attacking
     return defenders ? askedAttacker(view, myId, lastAttacker)?.name ?? null : null;
   }, [prompt, defenders, view, myId, lastAttacker]);
-  // a yes/no question about cards an effect just looked at ("you may put a land from among them..."): show them
-  const askCards = useMemo(() => (canAct ? askedAboutCards(prompt, reveals)?.cards ?? null : null), [canAct, prompt, reveals]);
+  // a yes/no question about cards an effect just looked at or revealed (Explore, Cascade, Curator of Destinies...)
+  const askCards = useMemo(() => (canAct ? askedAboutCards(prompt, reveals, view)?.cards ?? null : null), [canAct, prompt, reveals, view]);
+  // face-up pile for Curator of Destinies (#485): falls back to the latest face-up pile reveal if secondMessage lacked an id
+  const panelCards = useMemo(() => {
+    if (askCards) return askCards;
+    const faceUp = [...reveals].reverse().find((group) => /face-up pile|curator of destinies/i.test(group.source) || /face-up pile|curator of destinies/i.test(group.title));
+    return faceUp?.cards ?? null;
+  }, [askCards, reveals]);
   // announcing X: what the player could pay, when the server sets no limit
   const announceLimit = useMemo(() => (prompt?.kind === 'amount' ? xLimit(prompt, view, myId) : null), [prompt, view, myId]);
   // a concession takes effect when the player holding priority passes: name them while it is pending
@@ -870,7 +888,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 onCommand={onCommand}
               />
             )}
-            {interaction.mode === 'panel' && prompt && !awaitingServer && <ChoicePanel prompt={prompt} sourceId={choiceSource} dungeon={myDungeon} peeking={peeking} onPeekChange={setPeeking} onCommand={onCommand} xLimit={announceLimit} startAtLimit={automation.xDefaultsToMax} />}
+            {interaction.mode === 'panel' && prompt && !awaitingServer && <ChoicePanel prompt={prompt} sourceId={choiceSource} dungeon={myDungeon} revealedCards={panelCards} sleeve={sleeves.theirs} peeking={peeking} onPeekChange={setPeeking} onCommand={onCommand} xLimit={announceLimit} startAtLimit={automation.xDefaultsToMax} />}
             {viewer && <ZoneViewer {...viewer} onClose={() => openViewer(null)} />}
             {shownDungeon && shownDungeonPlayer && (
               <DungeonViewer
