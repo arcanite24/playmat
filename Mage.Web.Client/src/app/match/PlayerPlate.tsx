@@ -102,7 +102,7 @@ function useSecondsWhile(active: boolean): number {
       clearInterval(timer);
     };
   }, [active]);
-  return active && since !== null ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
+  return since !== null ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
 }
 
 /** The player's priority time left, counted down locally between the server's reports. */
@@ -174,7 +174,8 @@ export function PlayerPlate({
   }, [delta]);
 
   // an AI opponent the game waits on says so, with how long it has been thinking
-  const thinking = deciding && !isMe && player.isHuman === false && !out;
+  const aiOpponent = !isMe && player.isHuman === false && !out;
+  const thinking = aiOpponent && deciding;
   const thinkingFor = useSecondsWhile(thinking);
   // your untapped mana sources plus your pool, an estimate ("about") when a source can't be read for sure
   const mana = isMe && !out ? availableMana(player) : null;
@@ -279,13 +280,21 @@ export function PlayerPlate({
             </span>
           )}
         </div>
-        {thinking && <div className={styles.thinking} role="status">{t('match.plate.thinking', { seconds: thinkingFor })}</div>}
         {mana && (
           <div className={styles.manaAvailable} title={t('match.plate.manaTitle')}>
             {t(mana.exact ? 'match.plate.mana' : 'match.plate.manaAbout', { count: mana.count })}
           </div>
         )}
       </div>
+      {aiOpponent && (
+        <div
+          className={[styles.thinking, thinking ? styles.thinkingActive : ''].join(' ')}
+          role={thinking ? 'status' : undefined}
+          aria-hidden={!thinking || undefined}
+        >
+          <span>{t('match.plate.thinking', { seconds: thinkingFor })}</span>
+        </div>
+      )}
       {hasExtras && (
         // what's on the seat besides life, in short columns beside it: a crowded seat grows sideways, not off the stage
         <div className={styles.extras}>
