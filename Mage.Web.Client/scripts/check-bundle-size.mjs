@@ -184,10 +184,13 @@ import { gzipSync } from 'node:zlib';
 // app raised 2026-11-27 from 992 kB for gamepad controller support (#480): lazy gamepad chunk loaded on first
 // controller connection plus match shortcuts strings (en/es) and focus markers. Measured entry 83.7 kB, initial
 // 220.4 kB (both under budget), app 992.4 kB
+// app raised 2026-12-01 from 996 kB for match/deckbuilder QOL and the redesigned /swarm tracker with interactive
+// EloChart (lineage filtering, split 0-win floor lane, CI95 readout), all in lazy screen chunks. Measured entry
+// 84.2 kB, initial 221.0 kB (both under budget), app 1002.9 kB
 const BUDGET_KB = {
   entry: 86,
   initial: 221,
-  app: 996,
+  app: 1010,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;

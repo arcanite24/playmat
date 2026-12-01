@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { APP_NAME } from '../brand';
 import { Mark } from '../ui/Mark';
+import { Stitch } from '../ui/Stitch';
+import { EloChart } from './EloChart';
 import {
   DEFAULT_SWARM_URL,
   formatCredit,
@@ -12,7 +14,6 @@ import {
   swarmPublic,
   type GateStatus,
   type LeaderboardWindow,
-  type NetworkInfo,
   type PublicRound,
   type ReplayedTrace,
   type SwarmStatus,
@@ -91,83 +92,86 @@ export function SwarmScreen() {
   }, [queryClient]);
 
   return (
-    <main className={styles.page}>
-      <div className={styles.shell}>
-        <header className={styles.header}>
-          <Link to="/" className={styles.back}>
-            <ArrowLeft size={16} aria-hidden="true" /> {APP_NAME}
-          </Link>
-          <div className={styles.brand}>
-            <Mark size={30} />
-            <div className={styles.brandText}>
-              <h1 className={styles.title}>Mana@Home</h1>
-              <p className={styles.subtitle}>Community self-play swarm for Playmat&apos;s open Magic AI</p>
-            </div>
-          </div>
-          <span className={styles.liveBadge} aria-live="polite">
-            <span className={sseConnected ? styles.liveDot : styles.liveDotOffline} aria-hidden="true" />
-            {sseConnected ? 'Live stream' : 'Polling'}
-          </span>
-        </header>
-
-        <nav className={styles.nav} aria-label="Swarm sections">
-          {NAV_ITEMS.map((item) => {
-            const active = !name && activeSection === item.id;
-            return (
-              <Link
-                key={item.id}
-                to={item.to}
-                className={active ? `${styles.navLink} ${styles.navLinkActive}` : styles.navLink}
-                aria-current={active ? 'page' : undefined}
-              >
-                {item.label}
+    <div className={styles.mat}>
+      <Stitch />
+      <main className={styles.page}>
+        <div className={styles.shell}>
+          <div className={styles.topBlock}>
+            <header className={styles.header}>
+              <Link to="/" className={styles.back}>
+                <ArrowLeft size={16} aria-hidden="true" /> {APP_NAME}
               </Link>
-            );
-          })}
-        </nav>
+              <span className={styles.headerDivider} aria-hidden="true" />
+              <div className={styles.brand}>
+                <Mark size={28} />
+                <div className={styles.brandText}>
+                  <h1 className={styles.title}>Mana@Home</h1>
+                  <p className={styles.subtitle}>Community self-play swarm for Playmat&apos;s open Magic AI</p>
+                </div>
+              </div>
+              <span className={styles.liveBadge} aria-live="polite">
+                <span className={sseConnected ? styles.liveDot : styles.liveDotOffline} aria-hidden="true" />
+                {sseConnected ? 'Live stream' : 'Polling'}
+              </span>
+            </header>
 
-        {name ? (
-          <ContributorView account={name} />
-        ) : activeSection === 'overview' ? (
-          <OverviewView />
-        ) : activeSection === 'projects' ? (
-          <ProjectsView />
-        ) : activeSection === 'networks' ? (
-          <NetworksView />
-        ) : activeSection === 'watch' ? (
-          <WatchView />
-        ) : activeSection === 'leaderboard' ? (
-          <LeaderboardView />
-        ) : activeSection === 'transparency' ? (
-          <TransparencyView />
-        ) : (
-          <ContributeView />
-        )}
-      </div>
-    </main>
+            <nav className={styles.nav} aria-label="Swarm sections">
+              {NAV_ITEMS.map((item) => {
+                const active = !name && activeSection === item.id;
+                return (
+                  <Link
+                    key={item.id}
+                    to={item.to}
+                    className={active ? `${styles.navLink} ${styles.navLinkActive}` : styles.navLink}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          {name ? (
+            <ContributorView account={name} />
+          ) : activeSection === 'overview' ? (
+            <OverviewView />
+          ) : activeSection === 'projects' ? (
+            <ProjectsView />
+          ) : activeSection === 'networks' ? (
+            <NetworksView />
+          ) : activeSection === 'watch' ? (
+            <WatchView />
+          ) : activeSection === 'leaderboard' ? (
+            <LeaderboardView />
+          ) : activeSection === 'transparency' ? (
+            <TransparencyView />
+          ) : (
+            <ContributeView />
+          )}
+        </div>
+      </main>
+    </div>
   );
 }
 
 function rankClass(index: number): string {
-  if (index === 0) return `${styles.rankCell} ${styles.rank1}`;
-  if (index === 1) return `${styles.rankCell} ${styles.rank2}`;
-  if (index === 2) return `${styles.rankCell} ${styles.rank3}`;
-  return styles.rankCell;
+  return index < 3 ? `${styles.rankCell} ${styles.rankTop}` : styles.rankCell;
 }
 
 const HOW_IT_WORKS = [
   {
-    num: '01',
+    step: 'Step 1',
     title: 'Play in the background',
     body: 'Use a browser tab, desktop app, spare Android phone, or Docker container. Workers run at lowest priority and stay out of the way while you use your machine.',
   },
   {
-    num: '02',
+    step: 'Step 2',
     title: 'Independently verified',
     body: 'Every submitted game is checked from its complete move log, and sampled work is replayed bit-for-bit on another contributor\'s machine before entering training.',
   },
   {
-    num: '03',
+    step: 'Step 3',
     title: 'Trained and tested openly',
     body: 'Verified games train the next neural network generation. A new model only promotes after beating the current champion in an open head-to-head match.',
   },
@@ -198,17 +202,17 @@ const EXPERIMENT_KPIS = [
 
 const EXPERIMENT_PHASES = [
   {
-    num: 'Phase 3-6',
+    stage: 'Phase 3-6',
     title: 'Fair hidden-info foundation',
     body: 'Built the hide=1 Gumbel-ISMCTS search stack, Perfect-Information Oracle distillation, and card-ID dropout up to 10M-param Obs-v4 Transformer soups.',
   },
   {
-    num: 'Phase 7',
+    stage: 'Phase 7',
     title: '34M & 55M TxV2 scaling',
     body: 'Scaled to a 32k card registry, Obs-v5, and 3-basin soups; swept constructed@2 and unseen constructed-ood@1 at @1024 across 4,440 fair games with 0 failures.',
   },
   {
-    num: 'Phase 8',
+    stage: 'Phase 8',
     title: 'Moving to Mana@Home + Colab',
     body: 'Landed Obs-v6 (129/81/93), TxV3 (40M/85M + 92M Oracle), cardtext_v3 (1152d), constructed-train-1200 (0% OOD overlap), and Gate 1 search fixes (+35 Elo zero-retrain). R29+ continues here via Mana@Home workers, Colab, and homelabs.',
   },
@@ -252,12 +256,6 @@ function OverviewView() {
     <>
       <section className={styles.hero} aria-labelledby="swarm-hero-title">
         <div className={styles.heroCopy}>
-          <span className={styles.eyebrow}>
-            <span className={st && st.hosts > 0 ? styles.liveDot : styles.liveDotOffline} aria-hidden="true" />
-            {st && st.hosts > 0
-              ? `${st.hosts} ${st.hosts === 1 ? 'machine' : 'machines'} playing right now`
-              : 'Open community self-play'}
-          </span>
           <h2 id="swarm-hero-title" className={styles.heroTitle}>
             Help train Playmat&apos;s Magic AI
           </h2>
@@ -279,7 +277,17 @@ function OverviewView() {
           </div>
         </div>
 
-        <div className={styles.heroAside}>
+        <div className={styles.heroLedger}>
+          <div className={styles.ledgerStatus}>
+            <span className={styles.ledgerStatusLeft}>
+              <span className={st && st.hosts > 0 ? styles.liveDot : styles.liveDotOffline} aria-hidden="true" />
+              {st && st.hosts > 0
+                ? `${st.hosts} ${st.hosts === 1 ? 'machine' : 'machines'} playing now`
+                : 'Swarm telemetry'}
+            </span>
+            {st && <span className={styles.kpiNote}>{st.threads} threads</span>}
+          </div>
+
           {statusQ.isError ? (
             <p className={styles.error} role="alert">Could not reach coordinator: {String(statusQ.error)}</p>
           ) : !st ? (
@@ -313,130 +321,25 @@ function OverviewView() {
 
       {st?.active_round && <RoundCard round={st.active_round} heading="Active round" />}
 
-      <section className={styles.subSection} aria-labelledby="swarm-how-title">
-        <div className={styles.sectionHead}>
-          <h2 id="swarm-how-title" className={styles.sectionTitle}>How it works</h2>
-          <Link to="/swarm/transparency" className={styles.sectionLink}>
-            Verification and open data <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </div>
-        <div className={styles.stepsGrid}>
-          {HOW_IT_WORKS.map((item) => (
-            <article key={item.num} className={styles.stepCard}>
-              <span className={styles.stepNum}>{item.num}</span>
-              <h3 className={styles.stepTitle}>{item.title}</h3>
-              <p className={styles.stepBody}>{item.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className={styles.subSection} aria-labelledby="swarm-experiment-title">
-        <div className={styles.sectionHead}>
-          <h2 id="swarm-experiment-title" className={styles.sectionTitle}>Scaling experiment &amp; next stage</h2>
-          <a
-            href="https://huggingface.co/nerijs/playmat-ai-checkpoints"
-            target="_blank"
-            rel="noreferrer"
-            className={styles.sectionLink}
-          >
-            Checkpoints &amp; model card <ArrowRight size={14} aria-hidden="true" />
-          </a>
-        </div>
-        <dl className={styles.kpiGrid}>
-          {EXPERIMENT_KPIS.map((item) => (
-            <div key={item.label} className={styles.kpi}>
-              <dt>{item.label}</dt>
-              <dd>{item.value}</dd>
-              <span className={styles.kpiNote}>{item.note}</span>
-            </div>
-          ))}
-        </dl>
-        <div className={styles.stepsGrid}>
-          {EXPERIMENT_PHASES.map((phase) => (
-            <article key={phase.num} className={styles.stepCard}>
-              <span className={styles.stepNum}>{phase.num}</span>
-              <h3 className={styles.stepTitle}>{phase.title}</h3>
-              <p className={styles.stepBody}>{phase.body}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className={styles.subSection} aria-labelledby="swarm-ways-title">
-        <div className={styles.sectionHead}>
-          <h2 id="swarm-ways-title" className={styles.sectionTitle}>Pick how you want to help</h2>
-          <Link to="/swarm/contribute" className={styles.sectionLink}>
-            All setup options <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </div>
-        <div className={styles.waysGrid}>
-          <article className={styles.wayCard}>
-            <div className={styles.wayTop}>
-              <span className={styles.wayIcon} aria-hidden="true"><Globe size={18} /></span>
-              <span className={styles.chip}>Zero install</span>
-            </div>
-            <h3 className={styles.wayTitle}>In this browser</h3>
-            <p className={styles.wayDesc}>
-              Pick a handle and run the strict Rust engine inside a background Web Worker while a tab stays open.
-            </p>
-            <Link to="/swarm/contribute" className={styles.wayAction}>
-              Open browser worker <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </article>
-
-          <article className={styles.wayCard}>
-            <div className={styles.wayTop}>
-              <span className={styles.wayIcon} aria-hidden="true"><Laptop size={18} /></span>
-              <span className={styles.chip}>Set and forget</span>
-            </div>
-            <h3 className={styles.wayTitle}>Windows, Mac &amp; Linux</h3>
-            <p className={styles.wayDesc}>
-              One-line signed installer with an idle-only background service, local pause/thread panel, and verified
-              auto-updates.
-            </p>
-            <Link to="/swarm/contribute" className={styles.wayAction}>
-              Get desktop installer <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </article>
-
-          <article className={styles.wayCard}>
-            <div className={styles.wayTop}>
-              <span className={styles.wayIcon} aria-hidden="true"><Server size={18} /></span>
-              <span className={styles.chip}>CPU or NVIDIA GPU</span>
-            </div>
-            <h3 className={styles.wayTitle}>Docker &amp; Homelabs</h3>
-            <p className={styles.wayDesc}>
-              Multi-arch CPU container or CUDA GPU container for fast batched self-play on desktops and servers.
-            </p>
-            <Link to="/swarm/contribute" className={styles.wayAction}>
-              Copy Docker command <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </article>
-
-          <article className={styles.wayCard}>
-            <div className={styles.wayTop}>
-              <span className={styles.wayIcon} aria-hidden="true"><Smartphone size={18} /></span>
-              <span className={styles.chip}>Charger + Wi-Fi</span>
-            </div>
-            <h3 className={styles.wayTitle}>Android</h3>
-            <p className={styles.wayDesc}>
-              Signed arm64 APK for a spare phone. Runs strictly while plugged in and on unmetered Wi-Fi.
-            </p>
-            <a
-              href="https://github.com/arcanite24/mana-at-home/releases/latest"
-              target="_blank"
-              rel="noreferrer"
-              className={styles.wayAction}
-            >
-              Download latest APK <ArrowRight size={14} aria-hidden="true" />
-            </a>
-          </article>
-        </div>
-      </section>
-
       <div className={styles.split}>
-        <section className={styles.card} aria-labelledby="swarm-top-contributors">
+        <section className={styles.zone} aria-labelledby="swarm-strength-snapshot">
+          <div className={styles.cardHead}>
+            <h2 id="swarm-strength-snapshot" className={styles.cardTitle}>AI strength progress</h2>
+            <Link to="/swarm/networks" className={styles.sectionLink}>
+              Networks &amp; gates <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+          {!latestRated && (
+            <p className={styles.quiet}>
+              {netsQ.isPending
+                ? 'Loading network ratings...'
+                : 'Networks are rated against fixed opponents on held-out decks after every generation.'}
+            </p>
+          )}
+          {ratedNetworks.length > 0 && <EloChart networks={networks} compact />}
+        </section>
+
+        <section className={styles.zone} aria-labelledby="swarm-top-contributors">
           <div className={styles.cardHead}>
             <h2 id="swarm-top-contributors" className={styles.cardTitle}>Top contributors</h2>
             <Link to="/swarm/leaderboard" className={styles.sectionLink}>
@@ -474,43 +377,139 @@ function OverviewView() {
             </div>
           )}
         </section>
-
-        <section className={styles.card} aria-labelledby="swarm-strength-snapshot">
-          <div className={styles.cardHead}>
-            <h2 id="swarm-strength-snapshot" className={styles.cardTitle}>AI strength progress</h2>
-            <Link to="/swarm/networks" className={styles.sectionLink}>
-              Networks &amp; gates <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-          {latestRated ? (
-            <p className={styles.quiet}>
-              Latest rated: <strong>{latestRated.label}</strong> ·{' '}
-              {Math.round(latestRated.bench_elo as number)} +/- {Math.round(latestRated.bench_ci95 ?? 0)} Elo (
-              {latestRated.bench_games} games vs host@s6 = 1000)
-            </p>
-          ) : (
-            <p className={styles.quiet}>
-              {netsQ.isPending
-                ? 'Loading network ratings...'
-                : 'Networks are rated against fixed opponents on held-out decks after every generation.'}
-            </p>
-          )}
-          {ratedNetworks.length > 0 && <EloChart networks={networks} />}
-        </section>
       </div>
 
-      {platforms.length > 0 && (
-        <section className={styles.card} aria-labelledby="swarm-platforms">
-          <h2 id="swarm-platforms" className={styles.cardTitle}>Platform mix (last 10 min)</h2>
-          <div className={styles.chips}>
-            {platforms.map(([os, count]) => (
-              <span key={os} className={styles.chip}>{os}: {count}</span>
-            ))}
-          </div>
-        </section>
-      )}
+      <section className={styles.subSection} aria-labelledby="swarm-how-title">
+        <div className={styles.sectionHead}>
+          <h2 id="swarm-how-title" className={styles.sectionTitle}>How it works</h2>
+          <Link to="/swarm/transparency" className={styles.sectionLink}>
+            Verification and open data <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+        <div className={styles.ledgerColumns}>
+          {HOW_IT_WORKS.map((item) => (
+            <article key={item.step} className={styles.ledgerCol}>
+              <span className={styles.ledgerMeta}>{item.step}</span>
+              <h3 className={styles.ledgerHeading}>{item.title}</h3>
+              <p className={styles.ledgerBody}>{item.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
 
-      <section className={styles.card} aria-labelledby="swarm-feed">
+      <section className={styles.zone} aria-labelledby="swarm-experiment-title">
+        <div className={styles.cardHead}>
+          <h2 id="swarm-experiment-title" className={styles.cardTitle}>Scaling experiment &amp; next stage</h2>
+          <a
+            href="https://huggingface.co/nerijs/playmat-ai-checkpoints"
+            target="_blank"
+            rel="noreferrer"
+            className={styles.sectionLink}
+          >
+            Checkpoints &amp; model card <ArrowRight size={14} aria-hidden="true" />
+          </a>
+        </div>
+        <dl className={styles.metricStrip}>
+          {EXPERIMENT_KPIS.map((item) => (
+            <div key={item.label} className={styles.metricCell}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+              <span className={styles.kpiNote}>{item.note}</span>
+            </div>
+          ))}
+        </dl>
+        <div className={styles.ledgerColumns}>
+          {EXPERIMENT_PHASES.map((phase) => (
+            <article key={phase.stage} className={styles.ledgerCol}>
+              <span className={styles.ledgerMeta}>{phase.stage}</span>
+              <h3 className={styles.ledgerHeading}>{phase.title}</h3>
+              <p className={styles.ledgerBody}>{phase.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className={styles.subSection} aria-labelledby="swarm-ways-title">
+        <div className={styles.sectionHead}>
+          <h2 id="swarm-ways-title" className={styles.sectionTitle}>Pick how you want to help</h2>
+          <Link to="/swarm/contribute" className={styles.sectionLink}>
+            All setup options <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+        <div className={styles.waysList}>
+          <article className={styles.wayRow}>
+            <span className={styles.wayIconPlain} aria-hidden="true"><Globe size={18} /></span>
+            <div className={styles.wayBody}>
+              <div className={styles.wayHeader}>
+                <h3 className={styles.wayTitle}>In this browser</h3>
+                <span className={styles.wayTag}>Zero install</span>
+              </div>
+              <p className={styles.wayDesc}>
+                Pick a handle and run the strict Rust engine inside a background Web Worker while a tab stays open.
+              </p>
+              <Link to="/swarm/contribute" className={styles.wayAction}>
+                Open browser worker <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </article>
+
+          <article className={styles.wayRow}>
+            <span className={styles.wayIconPlain} aria-hidden="true"><Laptop size={18} /></span>
+            <div className={styles.wayBody}>
+              <div className={styles.wayHeader}>
+                <h3 className={styles.wayTitle}>Windows, Mac &amp; Linux</h3>
+                <span className={styles.wayTag}>Set and forget</span>
+              </div>
+              <p className={styles.wayDesc}>
+                One-line signed installer with an idle-only background service, local pause/thread panel, and verified
+                auto-updates.
+              </p>
+              <Link to="/swarm/contribute" className={styles.wayAction}>
+                Get desktop installer <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </article>
+
+          <article className={styles.wayRow}>
+            <span className={styles.wayIconPlain} aria-hidden="true"><Server size={18} /></span>
+            <div className={styles.wayBody}>
+              <div className={styles.wayHeader}>
+                <h3 className={styles.wayTitle}>Docker &amp; Homelabs</h3>
+                <span className={styles.wayTag}>CPU or NVIDIA GPU</span>
+              </div>
+              <p className={styles.wayDesc}>
+                Multi-arch CPU container or CUDA GPU container for fast batched self-play on desktops and servers.
+              </p>
+              <Link to="/swarm/contribute" className={styles.wayAction}>
+                Copy Docker command <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </div>
+          </article>
+
+          <article className={styles.wayRow}>
+            <span className={styles.wayIconPlain} aria-hidden="true"><Smartphone size={18} /></span>
+            <div className={styles.wayBody}>
+              <div className={styles.wayHeader}>
+                <h3 className={styles.wayTitle}>Android</h3>
+                <span className={styles.wayTag}>Charger + Wi-Fi</span>
+              </div>
+              <p className={styles.wayDesc}>
+                Signed arm64 APK for a spare phone. Runs strictly while plugged in and on unmetered Wi-Fi.
+              </p>
+              <a
+                href="https://github.com/arcanite24/mana-at-home/releases/latest"
+                target="_blank"
+                rel="noreferrer"
+                className={styles.wayAction}
+              >
+                Download latest APK <ArrowRight size={14} aria-hidden="true" />
+              </a>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section className={styles.zone} aria-labelledby="swarm-feed">
         <div className={styles.cardHead}>
           <h2 id="swarm-feed" className={styles.cardTitle}>Recently accepted units</h2>
           <span className={styles.quiet}>Replay and re-run verified</span>
@@ -538,7 +537,7 @@ function OverviewView() {
               <tbody>
                 {feedQ.data.map((item) => (
                   <tr key={item.unit}>
-                    <td className={styles.mono}>{item.unit}</td>
+                    <td className={styles.codeText}>{item.unit}</td>
                     <td>{item.project}/{item.run} r{item.round}</td>
                     <td><Link to={`/swarm/contributors/${encodeURIComponent(item.account)}`}>{item.account}</Link></td>
                     <td className={styles.quiet}>{item.host}</td>
@@ -549,6 +548,16 @@ function OverviewView() {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+        {platforms.length > 0 && (
+          <div className={styles.platformRow} aria-label="Platform mix last 10 minutes">
+            <span>Platform mix (10m):</span>
+            <div className={styles.chips}>
+              {platforms.map(([os, count]) => (
+                <span key={os} className={styles.chip}>{os}: {count}</span>
+              ))}
+            </div>
           </div>
         )}
       </section>
@@ -574,8 +583,12 @@ function OverviewView() {
 
 function RoundCard({ round, heading }: { round: PublicRound; heading?: string }) {
   const { done, total, pct } = roundProgress(round.units);
+  const unitSummary = Object.entries(round.units)
+    .map(([state, count]) => `${state}: ${count}`)
+    .join(' · ');
+
   return (
-    <section className={styles.card}>
+    <section className={styles.zone}>
       <div className={styles.cardHead}>
         <h2 className={styles.cardTitle}>
           {heading ? `${heading}: ` : ''}{round.project}/{round.run} round {round.round}
@@ -588,16 +601,21 @@ function RoundCard({ round, heading }: { round: PublicRound; heading?: string })
           )}
         </div>
       </div>
-      <div className={styles.progressTrack} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${round.project}/${round.run} round ${round.round} progress`}>
+      <div
+        className={styles.progressTrack}
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={`${round.project}/${round.run} round ${round.round} progress`}
+      >
         <div className={styles.progressFill} style={{ width: `${pct}%` }} />
       </div>
       <div className={styles.toolbar}>
-        <span className={styles.quiet}>{done} / {total} units ({pct}%) · {round.games.toLocaleString()} games</span>
-        <div className={styles.chips}>
-          {Object.entries(round.units).map(([state, count]) => (
-            <span key={state} className={styles.chip}>{state}: {count}</span>
-          ))}
-        </div>
+        <span className={styles.quiet}>
+          <strong>{done} / {total} units ({pct}%)</strong> · {round.games.toLocaleString()} games
+        </span>
+        <span className={styles.quiet}>{unitSummary}</span>
       </div>
     </section>
   );
@@ -631,77 +649,20 @@ function statusChipClass(status: string): string {
   return styles.chip;
 }
 
-function EloChart({ networks }: { networks: NetworkInfo[] }) {
-  const rated = [...networks]
-    .filter((n) => n.bench_elo !== null && n.bench_games > 0)
-    .sort((a, b) => a.created - b.created);
-
-  if (rated.length === 0) {
-    return <p className={styles.quiet}>No Archbench ratings recorded yet.</p>;
-  }
-
-  const w = 680;
-  const h = 196;
-  const padL = 56;
-  const padR = 24;
-  const padT = 18;
-  const padB = 34;
-  const elos = rated.map((n) => n.bench_elo as number);
-  const minElo = Math.floor((Math.min(...elos, 1000) - 25) / 25) * 25;
-  const maxElo = Math.ceil((Math.max(...elos, 1050) + 25) / 25) * 25;
-  const span = Math.max(50, maxElo - minElo);
-  const xFor = (i: number) =>
-    rated.length === 1 ? padL + (w - padL - padR) / 2 : padL + (i / (rated.length - 1)) * (w - padL - padR);
-  const yFor = (elo: number) => padT + ((maxElo - elo) / span) * (h - padT - padB);
-  const points = rated.map((n, i) => `${xFor(i).toFixed(1)},${yFor(n.bench_elo as number).toFixed(1)}`).join(' ');
-  const ticks = [minElo, Math.round((minElo + maxElo) / 2), maxElo];
-
-  return (
-    <svg viewBox={`0 0 ${w} ${h}`} className={styles.chartSvg} role="img" aria-label="Archbench Elo over network generations">
-      {ticks.map((t) => {
-        const y = yFor(t);
-        return (
-          <g key={t}>
-            <line x1={padL} x2={w - padR} y1={y} y2={y} stroke="var(--ink-faint)" strokeDasharray="3 3" />
-            <text x={padL - 8} y={y + 4} textAnchor="end" fill="var(--ink-soft)" fontSize="12">
-              {t}
-            </text>
-          </g>
-        );
-      })}
-      {rated.length > 1 && (
-        <polyline fill="none" stroke="var(--sage)" strokeWidth="2.5" points={points} />
-      )}
-      {rated.map((n, i) => {
-        const cx = xFor(i);
-        const cy = yFor(n.bench_elo as number);
-        const anchor = rated.length === 1 ? 'middle' : i === 0 ? 'start' : i === rated.length - 1 ? 'end' : 'middle';
-        return (
-          <g key={n.sha256}>
-            <circle cx={cx} cy={cy} r="4.5" fill="var(--decision)" />
-            <text x={cx} y={h - 10} textAnchor={anchor} fill="var(--ink-soft)" fontSize="12">
-              {n.label}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
-function GateCard({ gate }: { gate: GateStatus }) {
+function GateRow({ gate }: { gate: GateStatus }) {
   const games = gate.wins + gate.draws + gate.losses;
   const bound = Math.max(Math.abs(gate.lower_bound), Math.abs(gate.upper_bound), 1);
   const clamped = Math.max(-bound, Math.min(bound, gate.llr));
   const halfPct = (Math.abs(clamped) / bound) * 50;
-  const barStyle = clamped >= 0
-    ? { left: '50%', width: `${halfPct}%` }
-    : { left: `${50 - halfPct}%`, width: `${halfPct}%` };
+  const barStyle =
+    clamped >= 0
+      ? { left: '50%', width: `${halfPct}%` }
+      : { left: `${50 - halfPct}%`, width: `${halfPct}%` };
 
   return (
-    <section className={styles.card}>
+    <article className={styles.gateRow}>
       <div className={styles.cardHead}>
-        <h3 className={styles.cardTitle}>
+        <h3 className={styles.gateTitle}>
           Gate #{gate.id}: {gate.candidate_label} vs {gate.baseline_label}
         </h3>
         <div className={styles.chips}>
@@ -713,33 +674,40 @@ function GateCard({ gate }: { gate: GateStatus }) {
         </div>
       </div>
 
-      <div
-        className={styles.llrTrack}
-        role="progressbar"
-        aria-valuenow={Number(gate.llr.toFixed(2))}
-        aria-valuemin={Number(gate.lower_bound.toFixed(2))}
-        aria-valuemax={Number(gate.upper_bound.toFixed(2))}
-        aria-label={`Gate ${gate.id} SPRT log-likelihood ratio`}
-      >
-        <div className={styles.llrMid} />
+      <div className={styles.llrWrap}>
         <div
-          className={clamped < 0 ? `${styles.llrBar} ${styles.llrBarNeg}` : styles.llrBar}
-          style={barStyle}
-        />
+          className={styles.llrTrack}
+          role="progressbar"
+          aria-valuenow={Number(gate.llr.toFixed(2))}
+          aria-valuemin={Number(gate.lower_bound.toFixed(2))}
+          aria-valuemax={Number(gate.upper_bound.toFixed(2))}
+          aria-label={`Gate ${gate.id} SPRT log-likelihood ratio`}
+        >
+          <div className={styles.llrMid} />
+          <div
+            className={clamped < 0 ? `${styles.llrBar} ${styles.llrBarNeg}` : styles.llrBar}
+            style={barStyle}
+          />
+        </div>
+        <div className={styles.llrScale}>
+          <span>Reject ({gate.lower_bound.toFixed(2)})</span>
+          <span>LLR {gate.llr >= 0 ? '+' : ''}{gate.llr.toFixed(2)}</span>
+          <span>Promote (+{gate.upper_bound.toFixed(2)})</span>
+        </div>
       </div>
 
       <div className={styles.toolbar}>
         <span className={styles.quiet}>
-          {gate.wins}W-{gate.draws}D-{gate.losses}L ({games} games) · {gate.elo >= 0 ? '+' : ''}
-          {gate.elo.toFixed(1)} +/- {gate.elo_ci95.toFixed(1)} Elo · LLR {gate.llr >= 0 ? '+' : ''}
-          {gate.llr.toFixed(2)} ({gate.lower_bound.toFixed(2)} .. {gate.upper_bound.toFixed(2)})
+          <strong>{gate.wins}W-{gate.draws}D-{gate.losses}L</strong> ({games} games) ·{' '}
+          {gate.elo >= 0 ? '+' : ''}
+          {gate.elo.toFixed(1)} +/- {gate.elo_ci95.toFixed(1)} Elo
         </span>
         <span className={styles.quiet}>
           Top account share: {(gate.top_account_share * 100).toFixed(0)}% (limit {(gate.max_share * 100).toFixed(0)}%)
         </span>
       </div>
       {gate.decision_reason && <p className={styles.quiet}>{gate.decision_reason}</p>}
-    </section>
+    </article>
   );
 }
 
@@ -763,19 +731,19 @@ function NetworksView() {
 
   return (
     <>
-      <section className={styles.card} aria-labelledby="swarm-elo-chart">
+      <section className={styles.zone} aria-labelledby="swarm-elo-chart">
         <div className={styles.cardHead}>
           <h2 id="swarm-elo-chart" className={styles.cardTitle}>Archbench strength over generations</h2>
           <span className={styles.quiet}>Anchored to host@s6 = 1000 Elo</span>
         </div>
-        <p className={styles.quiet}>
+        <p className={styles.prose}>
           Archbench ratings against fixed non-evolving anchor opponents are the headline strength measure. Self-play
           gate Elo only compares adjacent generations and can drift.
         </p>
         {!netsQ.data ? <p className={styles.quiet}>Loading network ratings...</p> : <EloChart networks={networks} />}
       </section>
 
-      <section className={styles.card} aria-labelledby="swarm-gates-heading">
+      <section className={styles.zone} aria-labelledby="swarm-gates-heading">
         <div className={styles.cardHead}>
           <h2 id="swarm-gates-heading" className={styles.cardTitle}>SPRT promotion gates</h2>
           <span className={styles.quiet}>Reputable and trusted workers · cross-account concentration guard</span>
@@ -785,12 +753,19 @@ function NetworksView() {
         ) : gates.length === 0 ? (
           <p className={styles.quiet}>No SPRT gates published yet.</p>
         ) : (
-          gates.map((gate) => <GateCard key={gate.id} gate={gate} />)
+          <div className={styles.gatesList}>
+            {gates.map((gate) => (
+              <GateRow key={gate.id} gate={gate} />
+            ))}
+          </div>
         )}
       </section>
 
-      <section className={styles.card} aria-labelledby="swarm-lineage">
-        <h2 id="swarm-lineage" className={styles.cardTitle}>Network lineage</h2>
+      <section className={styles.zone} aria-labelledby="swarm-lineage">
+        <div className={styles.cardHead}>
+          <h2 id="swarm-lineage" className={styles.cardTitle}>Network lineage</h2>
+          {netsQ.data && <span className={styles.quiet}>{networks.length} registered</span>}
+        </div>
         {!netsQ.data ? (
           <p className={styles.quiet}>Loading networks...</p>
         ) : networks.length === 0 ? (
@@ -813,7 +788,7 @@ function NetworksView() {
                   <tr key={n.sha256}>
                     <td>
                       <div><strong>{n.label}</strong></div>
-                      <div className={`${styles.mono} ${styles.quiet}`}>{n.sha256.slice(0, 12)}</div>
+                      <div className={`${styles.codeText} ${styles.quiet}`}>{n.sha256.slice(0, 12)}</div>
                     </td>
                     <td><span className={statusChipClass(n.status)}>{n.status}</span></td>
                     <td className={styles.quiet}>
@@ -936,7 +911,7 @@ function WatchView() {
   return (
     <>
       {selected && (
-        <section className={styles.card} aria-labelledby="swarm-watch-replay">
+        <section className={styles.zoneFilled} aria-labelledby="swarm-watch-replay">
           <div className={styles.cardHead}>
             <h2 id="swarm-watch-replay" className={styles.cardTitle}>
               Replay: {selected.unit} · Deal #{selected.deal}
@@ -945,7 +920,7 @@ function WatchView() {
               {tokens.length > 0 && !trace && (
                 <button
                   type="button"
-                  className={styles.copyBtn}
+                  className={styles.smallBtn}
                   onClick={decodeBoardReplay}
                   disabled={traceBusy}
                   aria-label="Decode board state with WASM"
@@ -953,7 +928,7 @@ function WatchView() {
                   {traceBusy ? 'Decoding...' : 'Decode board state (WASM)'}
                 </button>
               )}
-              <button type="button" className={styles.copyBtn} onClick={() => setSelected(null)}>
+              <button type="button" className={styles.smallBtn} onClick={() => setSelected(null)}>
                 Close
               </button>
             </div>
@@ -976,7 +951,7 @@ function WatchView() {
                 <div className={styles.chips}>
                   <button
                     type="button"
-                    className={styles.copyBtn}
+                    className={styles.smallBtn}
                     disabled={activeStep <= 0}
                     onClick={() => setStep((s) => Math.max(0, s - 1))}
                   >
@@ -984,7 +959,7 @@ function WatchView() {
                   </button>
                   <button
                     type="button"
-                    className={styles.copyBtn}
+                    className={styles.smallBtn}
                     disabled={activeStep >= totalSteps - 1}
                     onClick={() => setStep((s) => Math.min(totalSteps - 1, s + 1))}
                   >
@@ -999,12 +974,13 @@ function WatchView() {
                     </span>
                   )}
                 </div>
-                <strong className={styles.mono}>
+                <strong className={styles.codeText}>
                   {activeFrame ? activeFrame.action : describeAnswerToken(tokens[activeStep])}
                 </strong>
               </div>
               <input
                 type="range"
+                className={styles.rangeInput}
                 aria-label="Replay step"
                 min={0}
                 max={Math.max(0, totalSteps - 1)}
@@ -1012,19 +988,19 @@ function WatchView() {
                 onChange={(e) => setStep(Number(e.target.value))}
               />
               {activeFrame && trace ? (
-                <div className={styles.split}>
+                <div className={styles.seatsGrid}>
                   {[0, 1].map((seat) => (
-                    <div key={seat} className={styles.kpi}>
-                      <dt>
+                    <div key={seat} className={styles.seatBox}>
+                      <h3 className={styles.seatLabel}>
                         P{seat}: {trace.decks[seat]} {seat === selected.learner_seat ? '(Learner)' : '(Opponent)'}
-                      </dt>
-                      <dd>
+                      </h3>
+                      <p className={styles.seatStats}>
                         {activeFrame.life[seat]} life · {activeFrame.hands[seat]} in hand
-                      </dd>
-                      <span className={styles.kpiNote}>
+                      </p>
+                      <p className={styles.kpiNote}>
                         Board:{' '}
                         {activeFrame.board[seat].length > 0 ? activeFrame.board[seat].join(', ') : '(empty)'}
-                      </span>
+                      </p>
                     </div>
                   ))}
                 </div>
@@ -1041,7 +1017,7 @@ function WatchView() {
         </section>
       )}
 
-      <section className={styles.card} aria-labelledby="swarm-watch-list">
+      <section className={styles.zone} aria-labelledby="swarm-watch-list">
         <div className={styles.cardHead}>
           <h2 id="swarm-watch-list" className={styles.cardTitle}>Live swarm games</h2>
           <span className={styles.quiet}>Recent verified games across self-play, SPRT gates, and Archbench</span>
@@ -1068,7 +1044,7 @@ function WatchView() {
               <tbody>
                 {games.map((g) => (
                   <tr key={`${g.unit}-${g.deal}`}>
-                    <td className={styles.mono}>{g.unit} #{g.deal}</td>
+                    <td className={styles.codeText}>{g.unit} #{g.deal}</td>
                     <td><span className={styles.chip}>{g.kind}</span></td>
                     <td className={styles.quiet}>{g.opponent}</td>
                     <td>
@@ -1084,7 +1060,7 @@ function WatchView() {
                     <td>
                       <button
                         type="button"
-                        className={styles.copyBtn}
+                        className={styles.smallBtn}
                         onClick={() => openGame(g)}
                         aria-label={`Inspect deal ${g.deal} from ${g.unit}`}
                       >
@@ -1120,7 +1096,7 @@ function LeaderboardView() {
   });
 
   return (
-    <section className={styles.card} aria-labelledby="swarm-lb-title">
+    <section className={styles.zone} aria-labelledby="swarm-lb-title">
       <div className={styles.toolbar}>
         <h2 id="swarm-lb-title" className={styles.cardTitle}>
           {mode === 'accounts' ? 'Contributor leaderboard' : 'Team leaderboard'}
@@ -1182,7 +1158,7 @@ function LeaderboardView() {
               <tbody>
                 {accountsQ.data.map((e, i) => (
                   <tr key={e.account}>
-                    <td>{i + 1}</td>
+                    <td className={rankClass(i)}>{i + 1}</td>
                     <td><Link to={`/swarm/contributors/${encodeURIComponent(e.account)}`}>{e.account}</Link></td>
                     <td><span className={trustChipClass(e.trust)}>{e.trust}</span></td>
                     <td className={styles.quiet}>{e.team ?? '-'}</td>
@@ -1219,7 +1195,7 @@ function LeaderboardView() {
             <tbody>
               {teamsQ.data.map((team, i) => (
                 <tr key={team.id}>
-                  <td>{i + 1}</td>
+                  <td className={rankClass(i)}>{i + 1}</td>
                   <td>{team.name}</td>
                   <td className={styles.quiet}>{team.description || '-'}</td>
                   <td className={styles.num}>{team.members}</td>
@@ -1247,7 +1223,7 @@ function ContributorView({ account }: { account: string }) {
 
   return (
     <>
-      <section className={styles.card}>
+      <section className={styles.zone}>
         <div className={styles.cardHead}>
           <h2 className={styles.cardTitle}>{p.account}</h2>
           <div className={styles.chips}>
@@ -1258,20 +1234,20 @@ function ContributorView({ account }: { account: string }) {
             ))}
           </div>
         </div>
-        <dl className={styles.kpiGrid}>
-          <div className={styles.kpi}>
+        <dl className={styles.metricStrip}>
+          <div className={styles.metricCell}>
             <dt>Total credit</dt>
             <dd>{formatCredit(p.credit)}</dd>
             <span className={styles.kpiNote}>
               {formatCredit(p.credit_matured)} matured · {formatCredit(p.credit_pending)} pending
             </span>
           </div>
-          <div className={styles.kpi}>
+          <div className={styles.metricCell}>
             <dt>Accepted units</dt>
             <dd>{p.accepted_units.toLocaleString()}</dd>
             <span className={styles.kpiNote}>{p.verified_units.toLocaleString()} verifications completed</span>
           </div>
-          <div className={styles.kpi}>
+          <div className={styles.metricCell}>
             <dt>Games played</dt>
             <dd>{p.games.toLocaleString()}</dd>
             <span className={styles.kpiNote}>Joined {formatUnixAge(p.created)}</span>
@@ -1280,7 +1256,7 @@ function ContributorView({ account }: { account: string }) {
       </section>
 
       <div className={styles.split}>
-        <section className={styles.card}>
+        <section className={styles.zone}>
           <h3 className={styles.cardTitle}>Hosts ({p.hosts.length})</h3>
           {p.hosts.length === 0 ? (
             <p className={styles.quiet}>No hosts reported yet.</p>
@@ -1312,7 +1288,7 @@ function ContributorView({ account }: { account: string }) {
           )}
         </section>
 
-        <section className={styles.card}>
+        <section className={styles.zone}>
           <h3 className={styles.cardTitle}>Recent accepted units</h3>
           {p.recent.length === 0 ? (
             <p className={styles.quiet}>No accepted units yet.</p>
@@ -1330,7 +1306,7 @@ function ContributorView({ account }: { account: string }) {
                 <tbody>
                   {p.recent.map((u) => (
                     <tr key={u.unit}>
-                      <td className={styles.mono}>{u.unit}</td>
+                      <td className={styles.codeText}>{u.unit}</td>
                       <td className={styles.num}>{u.games}</td>
                       <td className={styles.num}>{formatCredit(u.credit)}</td>
                       <td className={styles.num}>{formatUnixAge(u.done_at)}</td>
@@ -1358,36 +1334,38 @@ function TransparencyView() {
 
   return (
     <>
-      <dl className={styles.kpiGrid}>
-        <div className={styles.kpi}>
-          <dt>Accepted units</dt>
-          <dd>{data.accepted_units.toLocaleString()}</dd>
-        </div>
-        <div className={styles.kpi}>
-          <dt>Verifications passed</dt>
-          <dd>{data.verified_units.toLocaleString()}</dd>
-        </div>
-        <div className={styles.kpi}>
-          <dt>Rejected units</dt>
-          <dd>{data.rejected_units.toLocaleString()}</dd>
-        </div>
-        <div className={styles.kpi}>
-          <dt>Quarantined units</dt>
-          <dd>{data.quarantined_units.toLocaleString()}</dd>
-        </div>
-      </dl>
-
-      <section className={styles.card} aria-labelledby="swarm-transparency-links">
+      <section className={styles.zone} aria-labelledby="swarm-transparency-links">
         <h2 id="swarm-transparency-links" className={styles.cardTitle}>Open data and protocol</h2>
-        <p className={styles.quiet}>
+        <p className={styles.prose}>
           Every accepted game is replayed from its full answer log, and sampled units are re-run bit-for-bit across
           accounts under the strict math build. Public networks and datasets are published on Hugging Face under{' '}
           <a href="https://huggingface.co/nerijs" target="_blank" rel="noreferrer">huggingface.co/nerijs</a>.
         </p>
+        <dl className={styles.metricStrip}>
+          <div className={styles.metricCell}>
+            <dt>Accepted units</dt>
+            <dd>{data.accepted_units.toLocaleString()}</dd>
+          </div>
+          <div className={styles.metricCell}>
+            <dt>Verifications passed</dt>
+            <dd>{data.verified_units.toLocaleString()}</dd>
+          </div>
+          <div className={styles.metricCell}>
+            <dt>Rejected units</dt>
+            <dd>{data.rejected_units.toLocaleString()}</dd>
+          </div>
+          <div className={styles.metricCell}>
+            <dt>Quarantined units</dt>
+            <dd>{data.quarantined_units.toLocaleString()}</dd>
+          </div>
+        </dl>
       </section>
 
-      <section className={styles.card} aria-labelledby="swarm-public-audit">
-        <h2 id="swarm-public-audit" className={styles.cardTitle}>Public run and verification log</h2>
+      <section className={styles.zone} aria-labelledby="swarm-public-audit">
+        <div className={styles.cardHead}>
+          <h2 id="swarm-public-audit" className={styles.cardTitle}>Public run and verification log</h2>
+          <span className={styles.quiet}>{data.events.length} events</span>
+        </div>
         {data.events.length === 0 ? (
           <p className={styles.quiet}>No public run decisions recorded yet.</p>
         ) : (
@@ -1407,7 +1385,7 @@ function TransparencyView() {
                     <td className={styles.quiet}>{formatUnixAge(ev.at)}</td>
                     <td>{ev.actor}</td>
                     <td><span className={styles.chip}>{ev.action}</span></td>
-                    <td className={styles.mono}>{ev.detail}</td>
+                    <td className={styles.codeText}>{ev.detail}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1433,7 +1411,7 @@ function CopyableCode({ label, code }: { label: string; code: string }) {
   return (
     <div className={styles.codeBlock}>
       <pre>{code}</pre>
-      <button type="button" className={styles.copyBtn} onClick={() => void copy()} aria-label={`Copy ${label}`}>
+      <button type="button" className={styles.smallBtn} onClick={() => void copy()} aria-label={`Copy ${label}`}>
         {copied ? <><Check size={12} aria-hidden="true" /> Copied</> : <><Copy size={12} aria-hidden="true" /> Copy</>}
       </button>
     </div>
@@ -1521,6 +1499,8 @@ function ContributeView() {
 
   const tokenDisplay = minted ? minted.token : 'YOUR_WORKER_TOKEN';
   const hostDisplay = minted ? `${minted.account}-pc` : 'my-pc';
+  // Enforce Playmat's One Amber Button Rule: minting is the decision until a token is ready, then starting the worker is.
+  const hasReadyToken = browserToken.trim().length >= 10;
 
   const unixInstallCmd = `curl -fsSL https://raw.githubusercontent.com/arcanite24/mana-at-home/main/scripts/install.sh | sh
 mkdir -p ~/.config/mana && printf '%s\\n' '${tokenDisplay}' > ~/.config/mana/worker.token
@@ -1555,15 +1535,15 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
 
   return (
     <>
-      <section className={styles.card} aria-labelledby="swarm-signup-title">
+      <section className={styles.zoneFilled} aria-labelledby="swarm-signup-title">
         <h2 id="swarm-signup-title" className={styles.cardTitle}>Step 1: Get a volunteer worker token</h2>
-        <p className={styles.quiet}>
+        <p className={styles.prose}>
           Choose a contributor handle (3-32 characters of letters, digits, dot, hyphen, underscore) to mint a one-time
           worker token. No Playmat account or login is required; your handle appears on the leaderboard.
         </p>
         <form onSubmit={(e) => void onRegister(e)} className={styles.formRow}>
-          <label className={styles.quiet}>
-            Contributor handle{' '}
+          <label className={styles.fieldGroup}>
+            <span className={styles.fieldLabel}>Contributor handle</span>
             <input
               type="text"
               className={styles.textInput}
@@ -1577,7 +1557,7 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
           </label>
           <button
             type="submit"
-            className={styles.btnPrimary}
+            className={hasReadyToken ? styles.btnSecondary : styles.btnPrimary}
             aria-label="Create worker token"
             disabled={submitting || handle.trim().length < 3}
           >
@@ -1596,14 +1576,14 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
         )}
       </section>
 
-      <section className={styles.card} aria-labelledby="swarm-browser-worker">
+      <section className={styles.zone} aria-labelledby="swarm-browser-worker">
         <div className={styles.cardHead}>
-          <h2 id="swarm-browser-worker" className={styles.cardTitle}>Easiest: Contribute in this browser (WASM)</h2>
-          <span className={styles.chip}>
+          <h2 id="swarm-browser-worker" className={styles.cardTitle}>Contribute in this browser (WASM)</h2>
+          <span className={browserRunning ? `${styles.chip} ${styles.chipTrusted}` : styles.chip}>
             {browserStatus} · {browserUnits} units
           </span>
         </div>
-        <p className={styles.quiet}>
+        <p className={styles.prose}>
           Zero installation. Runs the exact strict-1 Rust worker inside a background Web Worker while this tab stays
           open. Close the tab whenever you want to stop.
         </p>
@@ -1621,8 +1601,8 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
           {!browserRunning ? (
             <button
               type="button"
-              className={styles.btnPrimary}
-              disabled={browserToken.trim().length < 10}
+              className={hasReadyToken ? styles.btnPrimary : styles.btnSecondary}
+              disabled={!hasReadyToken}
               onClick={startBrowserWorker}
               aria-label="Start browser worker"
             >
@@ -1648,7 +1628,7 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
       </section>
 
       <div className={styles.contributeGrid}>
-        <section className={styles.card}>
+        <section className={styles.zone}>
           <h2 className={styles.cardTitle}>Desktop app: macOS &amp; Linux</h2>
           <p className={styles.quiet}>
             Downloads the signed strict binary and pinned card suites, installs an idle-only background service, opens a
@@ -1657,7 +1637,7 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
           <CopyableCode label="macOS and Linux installer" code={unixInstallCmd} />
         </section>
 
-        <section className={styles.card}>
+        <section className={styles.zone}>
           <h2 className={styles.cardTitle}>Desktop app: Windows (PowerShell)</h2>
           <p className={styles.quiet}>
             Same signed background service and local control panel for Windows 10/11, with pinned suites bundled
@@ -1666,7 +1646,7 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
           <CopyableCode label="Windows installer" code={winInstallCmd} />
         </section>
 
-        <section className={styles.card}>
+        <section className={styles.zone}>
           <h2 className={styles.cardTitle}>Docker worker (CPU)</h2>
           <p className={styles.quiet}>
             Multi-arch (amd64 and arm64), built with strict deterministic math and pinned card suites.
@@ -1674,7 +1654,7 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
           <CopyableCode label="Docker worker command" code={dockerCmd} />
         </section>
 
-        <section className={styles.card}>
+        <section className={styles.zone}>
           <h2 className={styles.cardTitle}>Docker worker (NVIDIA CUDA GPU)</h2>
           <p className={styles.quiet}>
             Batches neural network evaluations onto an NVIDIA GPU for fast self-play rounds. Requires the NVIDIA
@@ -1683,7 +1663,7 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
           <CopyableCode label="Docker GPU worker command" code={dockerGpuCmd} />
         </section>
 
-        <section className={styles.card}>
+        <section className={styles.zone}>
           <h2 className={styles.cardTitle}>Android (arm64 APK)</h2>
           <p className={styles.quiet}>
             Use a spare Android phone as a quiet worker. Runs strictly while charging on unmetered Wi-Fi and pauses if
@@ -1695,7 +1675,7 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
           </p>
         </section>
 
-        <section className={styles.card}>
+        <section className={styles.zone}>
           <h2 className={styles.cardTitle}>How trust and credit work</h2>
           <p className={styles.quiet}>
             New accounts and hosts start in probation (100% re-run audit on the first 20 accepted units), then move to

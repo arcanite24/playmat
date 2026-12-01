@@ -359,4 +359,56 @@ describe('SwarmScreen public tracker', () => {
     expect(await screen.findByText('homelab')).toBeTruthy();
     expect((await screen.findAllByText('mana-zero-g1')).length).toBeGreaterThanOrEqual(1);
   });
+
+  it('thins x-axis labels, splits 0-win -600 floor, and supports lineage filtering on dense Elo charts', async () => {
+    const denseNetworks = Array.from({ length: 40 }, (_, i) => {
+      const isTx = i >= 34;
+      const label = isTx ? `mana-zero-tx-v2-g${i - 34}` : `mana-zero-g${i}`;
+      const isFloor = i < 10 && i % 2 === 0;
+      return {
+        sha256: i.toString(16).padStart(64, '0'),
+        label,
+        parent_sha: null,
+        status: i === 39 ? 'promoted' : 'candidate',
+        created: 1795800000 + i * 1000,
+        promoted_at: i === 39 ? 1795850000 : null,
+        download_url: `https://mana.deimos.studio/api/v1/nets/${i}`,
+        gate_id: null,
+        gate_status: null,
+        gate_elo: null,
+        gate_llr: null,
+        bench_elo: isFloor ? -600.0 : 500 + i * 15,
+        bench_ci95: isFloor ? 0.0 : 90.0,
+        bench_games: 40,
+        anchors: [],
+      };
+    });
+
+    mockFetch({
+      '/api/v1/networks': denseNetworks,
+      '/api/v1/gates': [],
+    });
+
+    renderAt('/swarm/networks');
+    const svg = await screen.findByRole('img', { name: /Archbench Elo over network generations/ });
+    // Thinned x-axis labels: must not render all 40 generation labels on top of each other
+    const xLabels = Array.from(svg.querySelectorAll('text')).filter((el) =>
+      /^(mz-|txv2-)/.test(el.textContent ?? ''),
+    );
+    expect(xLabels.length).toBeGreaterThanOrEqual(2);
+    expect(xLabels.length).toBeLessThanOrEqual(8);
+
+    // Anchor line and split floor lane appear for dense data containing -600 0-win points
+    expect(screen.getByText('host@s6 = 1000')).toBeTruthy();
+    expect(screen.getByText('0-win floor')).toBeTruthy();
+
+    // Switching to Linear scale collapses the split floor lane
+    fireEvent.click(screen.getByRole('button', { name: 'Linear scale' }));
+    expect(screen.queryByText('0-win floor')).toBeNull();
+
+    // Lineage filter narrows points to the chosen series (6 tx-v2 nets + 1 active ring = 7 circles)
+    fireEvent.click(screen.getByRole('button', { name: /mana-zero-tx-v2/ }));
+    expect(screen.getAllByText('mana-zero-tx-v2-g5').length).toBeGreaterThanOrEqual(1);
+    expect(svg.querySelectorAll('circle').length).toBe(7);
+  });
 });
