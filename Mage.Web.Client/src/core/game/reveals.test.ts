@@ -103,7 +103,7 @@ describe('askedAboutCards', () => {
 
   test('finds cascaded exiled card via object_id in exile (#569)', () => {
     const cascadeView = {
-      players: [{ playerId: 'me', exile: { c1: { id: 'c1', name: 'Lightning Bolt', expansionSetCode: 'M11', cardNumber: '149' } } }],
+      exiles: [{ c1: { id: 'c1', name: 'Lightning Bolt', expansionSetCode: 'M11', cardNumber: '149' } }],
     } as unknown as GameView;
     const prompt = {
       kind: 'ask',

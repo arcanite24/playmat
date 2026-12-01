@@ -26,7 +26,9 @@ export function cleanRevealTitle(name: string | undefined): string {
 function knownCards(view: GameView): Map<string, CardView> {
   const known = new Map<string, CardView>();
   const add = (cards: Record<string, CardView> | undefined) => {
-    for (const [id, card] of Object.entries(cards ?? {})) known.set(card.id ?? id, card);
+    for (const [id, card] of Object.entries(cards ?? {})) {
+      if (card && typeof card === 'object') known.set(card.id ?? id, card);
+    }
   };
   add(view.myHand);
   add(view.stack);
@@ -35,7 +37,7 @@ function knownCards(view: GameView): Map<string, CardView> {
     add(player.exile);
     add(player.battlefield);
   }
-  for (const zone of view.exiles ?? []) add(zone.cards);
+  for (const zone of view.exiles ?? []) add(zone);
   for (const revealed of view.revealed ?? []) add(revealed.cards);
   return known;
 }
