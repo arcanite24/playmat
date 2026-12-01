@@ -1,14 +1,18 @@
-import { Check, Minus, Plus, Sparkles } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Check, Minus, Plus, Sparkles, ZoomIn } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { CardView } from '../../protocol/generated/views';
 import { api } from '../connection';
+import { CardInspect } from '../decks/CardInspect';
 import { useCardInfo } from '../decks/cardInfo';
 import { groupOf } from '../decks/deckModel';
 import { MatchScore } from '../match/MatchScore';
+import { useLongPress } from '../match/useLongPress';
 import { lessonsFor, useCareerLessons } from '../stores/careerLessons';
 import { useEvents, type ConstructState } from '../stores/events';
-import { useT } from '../i18n';
+import { registerMessages, useT } from '../i18n';
+import eventMessages from '../i18n/en/events';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
 import { BASICS, countBasics, initialMain, isBasic, toDeckLists, type BasicName } from './buildDeck';
@@ -16,6 +20,8 @@ import { applyPlan } from '../../core/decks/sideboardPlans';
 import { curveColumns, faceOf, poolEntry, poolKey, type PoolCard } from './pool';
 import { SideboardPlanBar } from './SideboardPlanBar';
 import styles from './Build.module.css';
+
+registerMessages(eventMessages);
 
 /** Deck building for an event: after a draft or with a sealed pool, and sideboarding between games. */
 export function BuildScreen() {
@@ -52,8 +58,39 @@ function Builder({ construct }: { construct: ConstructState }) {
   };
   const [colors, setColors] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ card: CardView; anchor: DOMRect } | null>(null);
+  const [inspected, setInspected] = useState<CardView | null>(null);
+  const [screenEl, setScreenEl] = useState<HTMLDivElement | null>(null);
   const entries = useMemo(() => pool.map(poolEntry), [pool]);
   const info = useCardInfo(entries);
+  const cardsById = useMemo(() => {
+    const map = new Map<string, PoolCard>();
+    for (const card of pool) if (card.id) map.set(card.id, card);
+    return map;
+  }, [pool]);
+
+  const openInspect = useCallback((card: CardView) => {
+    setPreview(null);
+    setInspected(card);
+  }, []);
+
+  const showPreview = useCallback((card: CardView, event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'touch' || event.pointerType === 'pen') return;
+    setPreview({ card, anchor: event.currentTarget.getBoundingClientRect() });
+  }, []);
+
+  // touch has no hover and no right-click: a long press on any card opens it up close (#593)
+  useLongPress(screenEl, {
+    onLongPress: (target) => {
+      if (inspected) return false;
+      const el = target.closest<HTMLElement>('[data-build-card-id]');
+      const id = el?.dataset.buildCardId;
+      const raw = id ? cardsById.get(id) : undefined;
+      if (!raw) return false;
+      openInspect(faceOf(raw, info));
+      return true;
+    },
+  });
 
   const inDeck = useMemo(() => pool.filter((card) => main.has(card.id!)), [pool, main]);
   const inPool = useMemo(() => pool.filter((card) => !main.has(card.id!) && !(construct.limited && isBasic(card)) && matchesColors(card, info, colors)), [pool, main, construct.limited, info, colors]);
@@ -79,6 +116,7 @@ function Builder({ construct }: { construct: ConstructState }) {
 
   const toggle = (card: PoolCard) => {
     if (construct.submitted) return;
+    setPreview(null);
     setTouched(true);
     setMain((current) => {
       const next = new Set(current);
@@ -89,7 +127,7 @@ function Builder({ construct }: { construct: ConstructState }) {
   };
 
   return (
-    <div className={[styles.screen, lesson ? styles.screenLesson : ''].join(' ')}>
+    <div ref={setScreenEl} className={[styles.screen, lesson ? styles.screenLesson : ''].join(' ')}>
       <header className={styles.top}>
         <div>
           <h1 className={styles.title}>{construct.kind === 'construct' ? 'Build your deck' : 'Adjust your deck'}</h1>
@@ -154,7 +192,15 @@ function Builder({ construct }: { construct: ConstructState }) {
           </div>
           <p className={styles.tip}>Click a card to move it between the pool and your deck.</p>
         </div>
-        <Columns columns={poolColumns} info={info} onClick={toggle} empty="Every card is in your deck." />
+        <Columns
+          columns={poolColumns}
+          info={info}
+          onClick={toggle}
+          onPreview={showPreview}
+          onLeave={() => setPreview(null)}
+          onInspect={openInspect}
+          empty="Every card is in your deck."
+        />
       </section>
 
       <section className={[styles.zone, styles.deckZone].join(' ')} aria-label={`Deck, ${inDeck.length} cards`}>
@@ -176,18 +222,33 @@ function Builder({ construct }: { construct: ConstructState }) {
             </div>
           )}
         </div>
-        <Columns columns={deckColumns} info={info} onClick={toggle} empty="Click cards in the pool to add them." />
+        <Columns
+          columns={deckColumns}
+          info={info}
+          onClick={toggle}
+          onPreview={showPreview}
+          onLeave={() => setPreview(null)}
+          onInspect={openInspect}
+          empty="Click cards in the pool to add them."
+        />
       </section>
+
+      {preview && !inspected && <BuildPreview card={preview.card} anchor={preview.anchor} />}
+      <CardInspect card={inspected} onClose={() => setInspected(null)} />
     </div>
   );
 }
 
-function Columns({ columns, info, onClick, empty }: {
+function Columns({ columns, info, onClick, onPreview, onLeave, onInspect, empty }: {
   columns: { label: string; cards: PoolCard[] }[];
   info: ReadonlyMap<string, CardView>;
   onClick(card: PoolCard): void;
+  onPreview(card: CardView, event: React.PointerEvent<HTMLElement>): void;
+  onLeave(): void;
+  onInspect(card: CardView): void;
   empty: string;
 }) {
+  const t = useT();
   if (columns.length === 0) return <p className={styles.note}>{empty}</p>;
   return (
     <div className={styles.columns}>
@@ -195,22 +256,70 @@ function Columns({ columns, info, onClick, empty }: {
         <div key={column.label} className={styles.column}>
           <span className={styles.columnLabel}>{column.label} <small>{column.cards.length}</small></span>
           <div className={styles.columnCards} style={{ height: 176 + (column.cards.length - 1) * 30 }}>
-            {column.cards.map((card, index) => (
-              <button
-                key={card.id}
-                type="button"
-                className={styles.card}
-                style={{ top: index * 30, zIndex: index }}
-                onClick={() => onClick(card)}
-                aria-label={card.name}
-              >
-                <CardFace card={faceOf(card, info)} size="small" />
-              </button>
-            ))}
+            {column.cards.map((card, index) => {
+              const face = faceOf(card, info);
+              const inspectLabel = card.name ? t('events.draft.inspect', { name: card.name }) : t('events.draft.inspectFallback');
+              return (
+                <div
+                  key={card.id}
+                  className={styles.cardWrap}
+                  data-build-card-id={card.id}
+                  style={{ top: index * 30, zIndex: index }}
+                  onPointerEnter={(event) => onPreview(face, event)}
+                  onPointerLeave={onLeave}
+                >
+                  <button
+                    type="button"
+                    className={styles.card}
+                    onClick={() => onClick(card)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      onInspect(face);
+                    }}
+                    aria-label={card.name}
+                  >
+                    <CardFace card={face} size="small" />
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.inspectButton}
+                    aria-label={inspectLabel}
+                    title={inspectLabel}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onInspect(face);
+                    }}
+                  >
+                    <ZoomIn size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       ))}
     </div>
+  );
+}
+
+/** Floating desktop hover preview beside a hovered sealed/build card (#593). */
+function BuildPreview({ card, anchor }: { card: CardView; anchor: DOMRect }) {
+  const width = 300;
+  const height = width * (88 / 63);
+  const gap = 16;
+  const back = card.transformable ? card.secondCardFace : undefined;
+  const span = back ? width * 1.62 + 12 : width;
+  const fitsRight = anchor.right + gap + span <= window.innerWidth - gap;
+  const left = fitsRight ? anchor.right + gap : Math.max(gap, anchor.left - gap - span);
+  const top = Math.max(12, Math.min(window.innerHeight - height - 12, anchor.top + anchor.height / 2 - height / 2));
+  return createPortal(
+    <div className={styles.preview} style={{ left, top, width: span }} aria-hidden="true">
+      <div className={styles.previewFaces}>
+        <CardFace card={card} size="large" style={{ width }} />
+        {back && <CardFace card={back} face="back" size="normal" style={{ width: width * 0.62 }} />}
+      </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -37,7 +37,6 @@ export const DESKTOP_NOTES_MARKER = '<!-- desktop-downloads -->';
 /** Sections that speak to contributors, not players. */
 const SKIPPED = /^(new contributors|full changelog)/i;
 const MAX_ITEMS = 12;
-const MAX_ITEM_LENGTH = 200;
 
 /** One change, as players should read it: GitHub's "by @someone in https://…/pull/12" and Markdown dropped. */
 export function cleanItem(line: string): string {
@@ -47,8 +46,7 @@ export function cleanItem(line: string): string {
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
     .replace(/[*_`]+/g, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_ITEM_LENGTH);
+    .trim();
 }
 
 /**

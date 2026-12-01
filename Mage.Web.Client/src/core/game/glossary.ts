@@ -113,6 +113,8 @@ const KEYWORDS: Entry[] = [
   { name: 'Miracle', text: 'If it is the first card you drew this turn, you may reveal it and cast it for its miracle cost.' },
   { name: 'Foretell', text: 'During your turn, pay {2} to exile it face down; cast it on a later turn for its foretell cost.' },
   { name: 'Plot', text: 'Pay the plot cost to exile it; on a later turn you may cast it for free as a sorcery.' },
+  // Edge of Eternities
+  { name: 'Warp', text: 'You may cast it from your hand for its warp cost. Exile it at the beginning of the next end step; you may cast it from exile on a later turn.', forms: ['warped'] },
   // Duskmourn
   { name: 'Impending', text: "You may cast it for its impending cost instead. Then it enters with that many time counters and isn't a creature while it has any. At the beginning of your end step, remove one of them." },
   { name: 'Suspend', text: 'Pay the suspend cost to exile it with time counters. At your upkeep remove one; when the last is removed, cast it for free.' },

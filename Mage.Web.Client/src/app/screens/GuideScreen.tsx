@@ -65,6 +65,7 @@ export function GuideScreen() {
 
   return (
     <div className={styles.page}>
+      <div className={styles.inner}>
       <header className={styles.header}>
         <h1 className={styles.title}>{t('guide.title')}</h1>
         <p className={styles.lede}>{t('guide.lede')}</p>
@@ -211,6 +212,7 @@ export function GuideScreen() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -239,10 +239,19 @@
   position: relative;
 }
 
-.card {
+.cardWrap {
   position: absolute;
   left: 0;
   width: 126px;
+}
+
+.cardWrap:hover {
+  z-index: var(--z-overlay) !important;
+}
+
+.card {
+  display: block;
+  width: 100%;
   padding: 0;
   border: 0;
   border-radius: var(--card-radius);
@@ -251,14 +260,75 @@
   transition: transform var(--dur-quick) var(--ease-lift);
 }
 
-.card:hover {
-  z-index: var(--z-overlay) !important;
+.cardWrap:hover .card {
   transform: translateY(-6px) scale(1.04);
 }
 
 .card:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
+}
+
+.inspectButton {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--mat-rgb) / 0.88);
+  box-shadow: inset 0 0 0 1px var(--ink-faint);
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-quick) linear, transform var(--dur-quick) var(--ease-lift);
+}
+
+.cardWrap:hover .inspectButton {
+  opacity: 1;
+  transform: translateY(-6px);
+}
+
+.inspectButton:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--ink-strong);
+  outline-offset: 2px;
+}
+
+.inspectButton:hover {
+  box-shadow: inset 0 0 0 1.5px var(--ink-soft);
+}
+
+:global([data-touch]) .inspectButton {
+  opacity: 1;
+  min-width: var(--touch-target, 28px);
+  min-height: var(--touch-target, 28px);
+}
+
+.preview {
+  position: fixed;
+  z-index: var(--z-overlay);
+  pointer-events: none;
+  filter: drop-shadow(0 24px 40px rgb(var(--shade-rgb) / 0.6));
+  animation: lift var(--dur-quick) var(--ease-lift);
+}
+
+.previewFaces {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .note {

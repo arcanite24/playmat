@@ -40,6 +40,19 @@ describe('deck library', () => {
     expect(roster[0]).toMatchObject({ id, name: 'Red Starter', fromStarter: true });
   });
 
+  test('materializing a starter deck repeatedly or concurrently does not create duplicates (#518)', async () => {
+    await useDecks.getState().refresh();
+    const [first, second] = await Promise.all([
+      useDecks.getState().loadForPlay(STARTER_PREFIX + STARTER.file),
+      useDecks.getState().loadForPlay(STARTER_PREFIX + STARTER.file),
+    ]);
+    expect(first.id).toBe(second.id);
+    const third = await useDecks.getState().loadForPlay(STARTER_PREFIX + STARTER.file);
+    expect(third.id).toBe(first.id);
+    expect(await deckStorage.listDecks()).toHaveLength(1);
+    expect(rosterOf(useDecks.getState())).toHaveLength(1);
+  });
+
   test('a random format deck plays in its format without a copy in the library', async () => {
     await useDecks.getState().refresh();
     const { deck, id, meta } = await useDecks.getState().loadForPlay(RANDOM_META_PREFIX + 'Constructed - Modern');

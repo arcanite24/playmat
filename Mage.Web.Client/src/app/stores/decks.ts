@@ -159,6 +159,26 @@ function starterFormat(starters: StarterDeck[], id: string): string {
   return starters.find((starter) => STARTER_PREFIX + starter.file === id)?.format ?? 'Constructed - Freeform';
 }
 
+/**
+ * Deterministic UUID for a starter deck's saved library copy (#518): if two browsers play the same starter before
+ * syncing, both save under the same id so deck sync merges them instead of duplicating every starter.
+ */
+function starterCopyId(file: string): string {
+  const hash = (seed: number) => {
+    let h = seed >>> 0;
+    for (let i = 0; i < file.length; i++) h = Math.imul(h ^ file.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  };
+  const a = hash(0x811c9dc5);
+  const b = hash(0x27d4eb2f);
+  const c = hash(0x165667b1);
+  const d = hash(0x9e3779b1);
+  return `${a}-${b.slice(0, 4)}-4${b.slice(5, 8)}-${((parseInt(c.slice(0, 2), 16) & 0x3f) | 0x80).toString(16).padStart(2, '0')}${c.slice(2, 4)}-${c.slice(4, 8)}${d}`;
+}
+
+/** In-flight starter materializations so concurrent clicks or React StrictMode effects never save twice (#518). */
+const savingStarters = new Map<string, Promise<{ deck: DeckCardLists; id: string }>>();
+
 export const useDecks = create<DeckLibraryState>((set, get) => ({
   saved: [],
   starters: [],
@@ -211,14 +231,39 @@ export const useDecks = create<DeckLibraryState>((set, get) => ({
       return { deck: await shippedDeck('meta-decks', meta), id, meta };
     }
     if (id.startsWith(STARTER_PREFIX)) {
-      const deck = await get().loadList(id);
-      deck.format = starterFormat(get().starters, id);
-      const savedId = await deckStorage.saveDeck(deck, { forceNew: true });
-      const sleeve = get().sleeves[id];
-      await get().refresh();
-      if (sleeve) get().setSleeve(savedId, sleeve);
-      get().select(savedId);
-      return { deck, id: savedId };
+      const inflight = savingStarters.get(id);
+      if (inflight) return inflight;
+      const work = (async () => {
+        const file = id.slice(STARTER_PREFIX.length);
+        const copyId = starterCopyId(file);
+        const starter = get().starters.find((candidate) => STARTER_PREFIX + candidate.file === id);
+        const existing = (await deckStorage.listDecks()).find(
+          (candidate) => candidate.id === copyId || (starter && candidate.name === starter.name),
+        );
+        if (existing) {
+          const saved = await deckStorage.loadDeck(existing.id);
+          if (saved) {
+            await get().refresh();
+            get().select(existing.id);
+            return { deck: saved, id: existing.id };
+          }
+        }
+        const deck = await get().loadList(id);
+        deck.format = starterFormat(get().starters, id);
+        deck.id = copyId;
+        const savedId = await deckStorage.saveDeck(deck);
+        const sleeve = get().sleeves[id];
+        await get().refresh();
+        if (sleeve) get().setSleeve(savedId, sleeve);
+        get().select(savedId);
+        return { deck, id: savedId };
+      })();
+      savingStarters.set(id, work);
+      try {
+        return await work;
+      } finally {
+        savingStarters.delete(id);
+      }
     }
     const deck = await deckStorage.loadDeck(id);
     if (!deck) throw new Error('That deck is no longer saved.');

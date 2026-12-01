@@ -50,10 +50,11 @@ describe('release notes', () => {
     expect(parseReleaseNotes('**Full Changelog**: https://github.com/a/b/compare/v1...v2', 'v2').sections).toEqual([]);
   });
 
-  test('items lose authors, links and markup', () => {
+  test('items lose authors, links and markup without truncating long descriptions (#568)', () => {
     expect(cleanItem('Fix `x` by @dependabot[bot] in https://github.com/a/b/pull/9')).toBe('Fix x');
     expect(cleanItem('Fix y in https://github.com/a/b/pull/10')).toBe('Fix y');
-    expect(cleanItem('x'.repeat(500))).toHaveLength(200);
+    const long = 'x'.repeat(320);
+    expect(cleanItem(long)).toBe(long);
   });
 
   test('only well-formed notes are read', () => {

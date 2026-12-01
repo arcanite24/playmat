@@ -175,10 +175,27 @@ describe('termSpans', () => {
     expect(termSpans('Exiled cards stay. Exile deals 1 damage.', exile).filter((span) => span.term).map((span) => span.text)).toEqual(['Exiled']);
   });
 
-  it('marks ability words only before their dash, and the DSK mechanics', () => {
+  it('marks ability words only before their dash, and the DSK and EOE mechanics', () => {
     expect(marked('Eerie — Whenever you fully unlock a Room, draw a card.')).toEqual([['Eerie', 'Eerie'], ['fully unlock', 'Room']]);
     expect(marked('The eerie silence.')).toEqual([]);
     expect(marked('Impending 4—{1}{U}{U}')).toEqual([['Impending', 'Impending']]);
     expect(marked('Put a stun counter on it.')).toEqual([['stun counter', 'Stun counter']]);
+    expect(marked('Warp {1}{U}')).toEqual([['Warp', 'Warp']]);
+  });
+
+  it('explains Warp on Quantum Riddler (#487)', () => {
+    const riddler = {
+      name: 'Quantum Riddler',
+      cardTypes: ['CREATURE'],
+      rules: [
+        'Flying',
+        'When {this} enters, draw a card.',
+        'As long as you have one or fewer cards in hand, if you would draw one or more cards, you draw that many cards plus one instead.',
+        'Warp {1}{U}',
+      ],
+    } as CardView;
+    const { terms, lines } = explainCard(riddler);
+    expect(terms.map((term) => term.name)).toEqual(['Flying', 'Warp']);
+    expect(lines[3].kind).toBe('keyword');
   });
 });
