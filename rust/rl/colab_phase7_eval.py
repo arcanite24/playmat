@@ -288,6 +288,7 @@ def main():
     for base_dir, link_path in [
         ("/home/playmat", "/home/playmat/mage"),
         ("/home/brandonalamgarcianeri", "/home/brandonalamgarcianeri/playmat"),
+        ("/tmp", "/tmp/build_mage"),
     ]:
         try:
             os.makedirs(base_dir, exist_ok=True)
