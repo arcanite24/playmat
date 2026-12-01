@@ -56,6 +56,31 @@
           upload them; the trainer replays every game before it trains on it, so a broken or dishonest worker can only
           waste its own time. This is early: it runs on a LAN, and the public coordinator isn't up yet.</p>
 
+        <h2 id="experiment">Current baseline &amp; Phase 8 handoff</h2>
+        <p>Before moving ongoing self-play onto Mana@Home, Phases 3 through 7 trained fair hidden-information
+          (<code>hide=1</code>) Transformer models across <code>94</code> open self-play rounds
+          (<code>255,800+</code> games / <code>6.31M+</code> decisions):</p>
+        <ul>
+          <li><strong>Phase 7 champions (<code>TxV2</code>, <code>Obs-v5</code>, <code>32k</code> vocab):</strong>
+            <code>phase7-final-28m-v5-soup</code> (<code>33.8M</code>) and <code>phase7-final-51m-v5-soup</code>
+            (<code>55.6M</code>) swept both <code>constructed@2</code> and strictly unseen
+            <code>constructed-ood@1</code> at <code>@1024</code> (<code>+99 Elo</code> over omniscient
+            <code>host@s6</code>), finished <code>#1</code> in the unseen-deck rematch against frontier LLMs at
+            <code>$0/game</code>, and scored <code>60/64</code> on fair <code>tactics@4</code> and <code>52/64</code> on
+            <code>pro-decisions@1</code>.</li>
+          <li><strong>Phase 8 Wave 1 ready for Mana@Home:</strong> The engine, <code>Obs-v6</code>
+            (<code>129/81/93</code>, <code>12</code>-dim threat head), <code>TxV3</code> (<code>40M</code>/<code>85M</code>
+            + <code>92M</code> Oracle), <code>cardtext_v3_32k.npy</code> (<code>1152d</code>),
+            <code>constructed-train-1200</code> (<code>0.0%</code> OOD overlap), and Gate 1 search upgrades
+            (<code>+7</code> to <code>+35 Elo</code> zero-retrain from centered <code>act_q_fpu</code>) are verified and
+            published.</li>
+          <li><strong>Next stage:</strong> Rounds <code>R29+</code> and <code>TxV3</code> training now shift to
+            <strong>Mana@Home workers</strong> (community + homelabs) paired with Google Colab GPUs. Weights and rounds
+            are published openly at
+            <a href="https://huggingface.co/nerijs/playmat-ai-checkpoints">nerijs/playmat-ai-checkpoints</a> and
+            <a href="https://huggingface.co/datasets/nerijs/playmat-ai-selfplay">nerijs/playmat-ai-selfplay</a>.</li>
+        </ul>
+
         <h2 id="how">How it works</h2>
         <ul>
           <li><strong>A coordinator hands out work units.</strong> A unit is about a hundred games: which decks, which networks, which deals. It keeps only the metadata; the games go straight to storage (an R2 bucket, or a folder on the coordinator for a LAN).</li>

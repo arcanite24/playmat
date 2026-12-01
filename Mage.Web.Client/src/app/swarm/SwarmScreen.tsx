@@ -173,6 +173,47 @@ const HOW_IT_WORKS = [
   },
 ];
 
+const EXPERIMENT_KPIS = [
+  {
+    label: 'Training corpus',
+    value: '255,800+',
+    note: '6.31M+ decisions across 94 open rounds',
+  },
+  {
+    label: 'Peak fair Elo',
+    value: '+99 Elo',
+    note: 'phase7-final-28m-v5-soup@1024 vs host@s6',
+  },
+  {
+    label: 'Fair puzzles',
+    value: '60 / 64',
+    note: '93.8% tactics@4 · 52/64 pro-decisions@1',
+  },
+  {
+    label: 'Unseen OOD',
+    value: '#1 overall',
+    note: 'Beat host@s6 & frontier LLMs at $0/game',
+  },
+];
+
+const EXPERIMENT_PHASES = [
+  {
+    num: 'Phase 3-6',
+    title: 'Fair hidden-info foundation',
+    body: 'Built the hide=1 Gumbel-ISMCTS search stack, Perfect-Information Oracle distillation, and card-ID dropout up to 10M-param Obs-v4 Transformer soups.',
+  },
+  {
+    num: 'Phase 7',
+    title: '34M & 55M TxV2 scaling',
+    body: 'Scaled to a 32k card registry, Obs-v5, and 3-basin soups; swept constructed@2 and unseen constructed-ood@1 at @1024 across 4,440 fair games with 0 failures.',
+  },
+  {
+    num: 'Phase 8',
+    title: 'Moving to Mana@Home + Colab',
+    body: 'Landed Obs-v6 (129/81/93), TxV3 (40M/85M + 92M Oracle), cardtext_v3 (1152d), constructed-train-1200 (0% OOD overlap), and Gate 1 search fixes (+35 Elo zero-retrain). R29+ continues here via Mana@Home workers, Colab, and homelabs.',
+  },
+];
+
 function OverviewView() {
   const statusQ = useQuery({
     queryKey: ['swarm', 'status'],
@@ -285,6 +326,38 @@ function OverviewView() {
               <span className={styles.stepNum}>{item.num}</span>
               <h3 className={styles.stepTitle}>{item.title}</h3>
               <p className={styles.stepBody}>{item.body}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className={styles.subSection} aria-labelledby="swarm-experiment-title">
+        <div className={styles.sectionHead}>
+          <h2 id="swarm-experiment-title" className={styles.sectionTitle}>Scaling experiment &amp; next stage</h2>
+          <a
+            href="https://huggingface.co/nerijs/playmat-ai-checkpoints"
+            target="_blank"
+            rel="noreferrer"
+            className={styles.sectionLink}
+          >
+            Checkpoints &amp; model card <ArrowRight size={14} aria-hidden="true" />
+          </a>
+        </div>
+        <dl className={styles.kpiGrid}>
+          {EXPERIMENT_KPIS.map((item) => (
+            <div key={item.label} className={styles.kpi}>
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+              <span className={styles.kpiNote}>{item.note}</span>
+            </div>
+          ))}
+        </dl>
+        <div className={styles.stepsGrid}>
+          {EXPERIMENT_PHASES.map((phase) => (
+            <article key={phase.num} className={styles.stepCard}>
+              <span className={styles.stepNum}>{phase.num}</span>
+              <h3 className={styles.stepTitle}>{phase.title}</h3>
+              <p className={styles.stepBody}>{phase.body}</p>
             </article>
           ))}
         </div>
@@ -486,8 +559,11 @@ function OverviewView() {
           <a href="https://github.com/arcanite24/mana-at-home" target="_blank" rel="noreferrer">
             Client releases (GitHub)
           </a>
-          <a href="https://huggingface.co/nerijs" target="_blank" rel="noreferrer">
-            Open weights (Hugging Face)
+          <a href="https://huggingface.co/nerijs/playmat-ai-checkpoints" target="_blank" rel="noreferrer">
+            Open checkpoints (Hugging Face)
+          </a>
+          <a href="https://huggingface.co/datasets/nerijs/playmat-ai-selfplay" target="_blank" rel="noreferrer">
+            Self-play dataset (Hugging Face)
           </a>
           <Link to="/swarm/transparency">Public audit log</Link>
         </div>

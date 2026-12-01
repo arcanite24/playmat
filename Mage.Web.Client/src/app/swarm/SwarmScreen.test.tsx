@@ -81,6 +81,9 @@ describe('SwarmScreen public tracker', () => {
     expect(screen.getByText('69,181')).toBeTruthy();
     expect(screen.getByText(/Active round: mana\/s1-gate round 1/)).toBeTruthy();
     expect(screen.getByText('linux-x86_64: 2')).toBeTruthy();
+    expect(screen.getByText('Scaling experiment & next stage')).toBeTruthy();
+    expect(screen.getByText('+99 Elo')).toBeTruthy();
+    expect(screen.getByText('Moving to Mana@Home + Colab')).toBeTruthy();
     expect(await screen.findByText('mana-r1-u000')).toBeTruthy();
     expect(screen.getByText('brandon')).toBeTruthy();
   });
