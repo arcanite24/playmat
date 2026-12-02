@@ -10,14 +10,18 @@
 //! 2. SHA-256 of the downloaded binary against the signed entry in `SHA256SUMS.txt`.
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use flate2::read::GzDecoder;
 use playmat_swarm_proto::sha256_hex;
 use reqwest::blocking::Client;
 use serde::Deserialize;
-use std::path::{Path, PathBuf};
+use std::io::Read;
+use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 pub const DEFAULT_UPDATE_REPO: &str = "arcanite24/mana-at-home";
 pub const DEFAULT_RELEASE_PUBKEY_HEX: &str = "6f6dfe3870e00761d4af3bed5a4f658d4f6f3fd99aec687096593912dec1c298";
+pub const REPO_SUITES_ASSET: &str = "mana-repo-suites.tar.gz";
+const SUITES_TAG_FILE: &str = ".mana-suites-tag";
 
 pub fn current_release_tag() -> &'static str {
     option_env!("MANA_RELEASE_TAG").unwrap_or("dev")
@@ -109,7 +113,18 @@ pub enum UpdateOutcome {
     Updated { tag: String, path: PathBuf },
 }
 
+#[allow(dead_code)]
 pub fn check_or_apply(repo: &str, pubkey_hex: &str, apply: bool, force: bool) -> Result<UpdateOutcome, String> {
+    check_or_apply_with_repo(repo, pubkey_hex, apply, force, None)
+}
+
+pub fn check_or_apply_with_repo(
+    repo: &str,
+    pubkey_hex: &str,
+    apply: bool,
+    force: bool,
+    repo_dir: Option<&Path>,
+) -> Result<UpdateOutcome, String> {
     let asset = platform_asset_name()?;
     let http = Client::builder()
         .timeout(Duration::from_secs(120))
@@ -179,9 +194,197 @@ pub fn check_or_apply(repo: &str, pubkey_hex: &str, apply: bool, force: bool) ->
         return Err(format!("sha256 mismatch for {asset}: expected {expected_sha}, got {actual_sha}"));
     }
 
+    if let Some(dir) = repo_dir {
+        if let (Ok(suites_url), Some(suites_sha)) =
+            (find(REPO_SUITES_ASSET), parse_sha256_for_asset(sums_str, REPO_SUITES_ASSET))
+        {
+            if let Err(e) = download_and_extract_suites(&http, suites_url, &suites_sha, dir, &rel.tag_name) {
+                eprintln!("SUITES sync skipped during update: {e}");
+            }
+        }
+    }
+
     let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
     replace_executable(&exe, &bin_bytes)?;
     Ok(UpdateOutcome::Updated { tag: rel.tag_name, path: exe })
+}
+
+/// Ensures `repo_dir` has the latest Ed25519-signed `mana-repo-suites.tar.gz` extracted. Skips the network download
+/// when `.mana-suites-tag` already matches the current release tag and `required_suite` (if any) is present on disk.
+pub fn sync_suites(
+    repo: &str,
+    pubkey_hex: &str,
+    repo_dir: &Path,
+    required_suite: Option<&str>,
+) -> Result<Option<(String, usize)>, String> {
+    let cur = current_release_tag();
+    let tag_path = repo_dir.join(SUITES_TAG_FILE);
+    let synced_tag = std::fs::read_to_string(&tag_path).ok().map(|s| s.trim().to_string());
+    let suite_ok = required_suite
+        .is_none_or(|s| repo_dir.join("archbench").join(s).join("suite.json").is_file());
+    if cur != "dev" && synced_tag.as_deref() == Some(cur) && suite_ok {
+        return Ok(None);
+    }
+    let http = Client::builder()
+        .timeout(Duration::from_secs(120))
+        .user_agent(concat!("playmat-worker/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let rel_url = format!("https://api.github.com/repos/{repo}/releases/latest");
+    let rel: GhRelease = http
+        .get(&rel_url)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .map_err(|e| format!("release lookup ({rel_url}): {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("release lookup ({rel_url}): {e}"))?
+        .json()
+        .map_err(|e| format!("release json: {e}"))?;
+    if synced_tag.as_deref() == Some(rel.tag_name.as_str()) && suite_ok {
+        return Ok(None);
+    }
+    let find = |name: &str| -> Result<&str, String> {
+        rel.assets
+            .iter()
+            .find(|a| a.name == name)
+            .map(|a| a.browser_download_url.as_str())
+            .ok_or_else(|| format!("release {} is missing asset {name}", rel.tag_name))
+    };
+    let sums_bytes = http
+        .get(find("SHA256SUMS.txt")?)
+        .send()
+        .and_then(|r| r.error_for_status())
+        .and_then(|r| r.bytes())
+        .map_err(|e| format!("download SHA256SUMS.txt: {e}"))?;
+    let sig_text = http
+        .get(find("SHA256SUMS.txt.sig")?)
+        .send()
+        .and_then(|r| r.error_for_status())
+        .and_then(|r| r.text())
+        .map_err(|e| format!("download SHA256SUMS.txt.sig: {e}"))?;
+    verify_signature(&sums_bytes, &sig_text, pubkey_hex)?;
+    let sums_str = std::str::from_utf8(&sums_bytes).map_err(|e| format!("SHA256SUMS.txt utf8: {e}"))?;
+    let expected_sha = parse_sha256_for_asset(sums_str, REPO_SUITES_ASSET)
+        .ok_or_else(|| format!("SHA256SUMS.txt has no entry for {REPO_SUITES_ASSET}"))?;
+    let count = download_and_extract_suites(&http, find(REPO_SUITES_ASSET)?, &expected_sha, repo_dir, &rel.tag_name)?;
+    Ok(Some((rel.tag_name, count)))
+}
+
+fn download_and_extract_suites(
+    http: &Client,
+    url: &str,
+    expected_sha: &str,
+    repo_dir: &Path,
+    tag: &str,
+) -> Result<usize, String> {
+    let bytes = http
+        .get(url)
+        .send()
+        .and_then(|r| r.error_for_status())
+        .and_then(|r| r.bytes())
+        .map_err(|e| format!("download {REPO_SUITES_ASSET}: {e}"))?;
+    let actual_sha = sha256_hex(&bytes);
+    if actual_sha != expected_sha {
+        return Err(format!("sha256 mismatch for {REPO_SUITES_ASSET}: expected {expected_sha}, got {actual_sha}"));
+    }
+    let count = extract_tar_gz(&bytes, repo_dir)?;
+    let _ = std::fs::write(repo_dir.join(SUITES_TAG_FILE), format!("{tag}\n"));
+    Ok(count)
+}
+
+fn parse_tar_octal(field: &[u8]) -> Result<u64, String> {
+    let s = std::str::from_utf8(field)
+        .map_err(|_| "tar header octal field is not utf8".to_string())?
+        .trim_matches(|c: char| c == '\0' || c == ' ');
+    if s.is_empty() {
+        return Ok(0);
+    }
+    u64::from_str_radix(s, 8).map_err(|e| format!("tar header octal {s:?}: {e}"))
+}
+
+fn trim_nul_str(field: &[u8]) -> String {
+    let end = field.iter().position(|&b| b == 0).unwrap_or(field.len());
+    String::from_utf8_lossy(&field[..end]).into_owned()
+}
+
+fn safe_rel_path(raw: &str) -> Result<Option<PathBuf>, String> {
+    let cleaned = raw.trim_start_matches("./");
+    if cleaned.is_empty() || cleaned == "." {
+        return Ok(None);
+    }
+    let mut out = PathBuf::new();
+    for comp in Path::new(cleaned).components() {
+        match comp {
+            Component::Normal(p) => out.push(p),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(format!("unsafe archive path {raw:?}"));
+            }
+        }
+    }
+    Ok((!out.as_os_str().is_empty()).then_some(out))
+}
+
+/// Safely extracts a POSIX ustar / GNU tar.gz archive into `dest`, rejecting path traversal and absolute paths.
+pub fn extract_tar_gz(bytes: &[u8], dest: &Path) -> Result<usize, String> {
+    std::fs::create_dir_all(dest).map_err(|e| format!("mkdir {}: {e}", dest.display()))?;
+    let mut gz = GzDecoder::new(bytes);
+    let mut tar = Vec::new();
+    gz.read_to_end(&mut tar).map_err(|e| format!("gunzip suites archive: {e}"))?;
+
+    let mut pos = 0usize;
+    let mut files = 0usize;
+    let mut gnu_long_name: Option<String> = None;
+    while pos + 512 <= tar.len() {
+        let hdr = &tar[pos..pos + 512];
+        pos += 512;
+        if hdr.iter().all(|&b| b == 0) {
+            break;
+        }
+        let size = parse_tar_octal(&hdr[124..136])? as usize;
+        let typeflag = hdr[156];
+        let end = pos.checked_add(size).ok_or("tar entry size overflow")?;
+        if end > tar.len() {
+            return Err("truncated tar archive".into());
+        }
+        let data = &tar[pos..end];
+        let padded = (size + 511) & !511;
+        pos = (pos + padded).min(tar.len());
+
+        if typeflag == b'L' {
+            gnu_long_name = Some(trim_nul_str(data));
+            continue;
+        }
+        let raw_name = if let Some(long) = gnu_long_name.take() {
+            long
+        } else {
+            let name = trim_nul_str(&hdr[0..100]);
+            let prefix = trim_nul_str(&hdr[345..500]);
+            if prefix.is_empty() {
+                name
+            } else {
+                format!("{prefix}/{name}")
+            }
+        };
+        let Some(rel) = safe_rel_path(&raw_name)? else {
+            continue;
+        };
+        let target = dest.join(rel);
+        match typeflag {
+            b'5' => {
+                std::fs::create_dir_all(&target).map_err(|e| format!("mkdir {}: {e}", target.display()))?;
+            }
+            0 | b'0' => {
+                if let Some(parent) = target.parent() {
+                    std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {}: {e}", parent.display()))?;
+                }
+                std::fs::write(&target, data).map_err(|e| format!("write {}: {e}", target.display()))?;
+                files += 1;
+            }
+            _ => {}
+        }
+    }
+    Ok(files)
 }
 
 fn replace_executable(exe: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -252,5 +455,58 @@ mod tests {
             Some("2222222222222222222222222222222222222222222222222222222222222222")
         );
         assert!(parse_sha256_for_asset(sums, "playmat-worker-macos-arm64").is_none());
+    }
+
+    fn tar_entry(name: &str, body: &[u8]) -> Vec<u8> {
+        let mut hdr = [0u8; 512];
+        hdr[..name.len()].copy_from_slice(name.as_bytes());
+        hdr[100..107].copy_from_slice(b"0000644");
+        let sz = format!("{:011o}", body.len());
+        hdr[124..135].copy_from_slice(sz.as_bytes());
+        hdr[156] = b'0';
+        hdr[257..263].copy_from_slice(b"ustar\0");
+        hdr[263..265].copy_from_slice(b"00");
+        let mut out = hdr.to_vec();
+        out.extend_from_slice(body);
+        while out.len() % 512 != 0 {
+            out.push(0);
+        }
+        out
+    }
+
+    #[test]
+    fn extract_tar_gz_extracts_nested_files_and_rejects_traversal() {
+        use flate2::write::GzEncoder;
+        use flate2::Compression;
+        use std::io::Write;
+
+        let mut tar = Vec::new();
+        tar.extend_from_slice(&tar_entry("./archbench/constructed-train-1200/suite.json", b"{\"decks\":[]}"));
+        tar.extend_from_slice(&tar_entry("Mage.Server/career-src/train-1200/a.txt", b"4 Mountain\n"));
+        tar.extend_from_slice(&[0u8; 1024]);
+        let mut enc = GzEncoder::new(Vec::new(), Compression::default());
+        enc.write_all(&tar).unwrap();
+        let gz = enc.finish().unwrap();
+
+        let tmp = std::env::temp_dir().join(format!("mana-suites-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let n = extract_tar_gz(&gz, &tmp).unwrap();
+        assert_eq!(n, 2);
+        assert_eq!(
+            std::fs::read_to_string(tmp.join("archbench/constructed-train-1200/suite.json")).unwrap(),
+            "{\"decks\":[]}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(tmp.join("Mage.Server/career-src/train-1200/a.txt")).unwrap(),
+            "4 Mountain\n"
+        );
+        let _ = std::fs::remove_dir_all(&tmp);
+
+        let mut bad_tar = tar_entry("../escape.txt", b"nope");
+        bad_tar.extend_from_slice(&[0u8; 1024]);
+        let mut bad_enc = GzEncoder::new(Vec::new(), Compression::default());
+        bad_enc.write_all(&bad_tar).unwrap();
+        let bad_gz = bad_enc.finish().unwrap();
+        assert!(extract_tar_gz(&bad_gz, &tmp).is_err());
     }
 }

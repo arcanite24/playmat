@@ -649,3 +649,178 @@ async fn s1_database_migrates_cleanly_to_s2() {
     assert_eq!(trust, "trusted");
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[tokio::test]
+async fn cross_build_rerun_falls_back_to_replay_when_no_matching_verifier() {
+    let tmp = std::env::temp_dir().join(format!("mana-s2-xbuild-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let store = Store::Local(Local::new(tmp.join("store"), base.clone()));
+    let s = Swarm::open(tmp.join("swarm.db").to_str().unwrap(), store, &base).await.unwrap();
+    let trainer = s.new_token(Role::Trainer, "trainer").await.unwrap();
+    let alice = s.new_token_with_trust(Role::Worker, "alice", Some(TrustLevel::Probation)).await.unwrap();
+    let ver_new = s.new_token_with_trust(Role::Worker, "ver-new", Some(TrustLevel::Trusted)).await.unwrap();
+    tokio::spawn(playmat_swarm::serve(listener, s));
+
+    let http = reqwest::Client::new();
+    let api = |p: &str| format!("{base}/api/v1{p}");
+
+    // Publish 1 selfplay unit and play it on an older build ("old-sha")
+    assert_eq!(
+        http.post(api("/rounds"))
+            .bearer_auth(&trainer.token)
+            .json(&NewRound {
+                project: "test".into(),
+                run: "s2".into(),
+                round: 1,
+                priority: 10,
+                units: vec![make_unit("xb-u000", 1, UnitKind::Selfplay, 1, 4, 10.0)],
+            })
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+
+    let alice_h: HelloReply = http
+        .post(api("/hello"))
+        .bearer_auth(&alice.token)
+        .json(&Hello {
+            name: "alice-old".into(),
+            build: "old-sha".into(),
+            class: "strict-1".into(),
+            strict: true,
+            threads: 4,
+            os: "linux-x86_64".into(),
+            gpu: None,
+            max_obs: 0,
+        })
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let lease: Lease = http
+        .post(api("/lease"))
+        .bearer_auth(&alice.token)
+        .json(&LeaseRequest { host: alice_h.host })
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+
+    // Complete unit with manifest.build = "old-sha"
+    let body = b"{\"deal\":1}\n".to_vec();
+    let sha = sha256_hex(&body);
+    let urls: Urls = http
+        .post(api(&format!("/units/{}/uploads", lease.unit.id)))
+        .bearer_auth(&alice.token)
+        .json(&UploadRequest {
+            files: vec![FileInfo { path: "answers.jsonl".into(), size: body.len() as u64, sha256: sha.clone() }],
+        })
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(http.put(&urls.urls["answers.jsonl"]).body(body).send().await.unwrap().status().is_success());
+    let games = (0..4)
+        .map(|i| GameSummary {
+            deal: lease.unit.seed + i,
+            winner: Some(0),
+            learner: 0,
+            opponent: 0,
+            turns: 12,
+            answers: 40,
+            recorded: 8,
+            policy_entropy: Some(0.85),
+            log_sha256: "a".repeat(64),
+            steps_sha256: "b".repeat(64),
+        })
+        .collect();
+    assert_eq!(
+        http.post(api(&format!("/units/{}/complete", lease.unit.id)))
+            .bearer_auth(&alice.token)
+            .json(&Complete {
+                manifest: ResultManifest {
+                    protocol: PROTOCOL,
+                    unit: lease.unit.id.clone(),
+                    worker: "alice-old".into(),
+                    build: "old-sha".into(),
+                    class: "strict-1".into(),
+                    nets: vec![],
+                    games,
+                    failed: vec![],
+                    files: BTreeMap::from([("answers.jsonl".into(), sha)]),
+                    elapsed_ms: 1000,
+                },
+            })
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    // Only a newer verifier ("new-sha") is online: coordinator must downgrade Rerun -> Replay
+    let ver_h: HelloReply = http
+        .post(api("/hello"))
+        .bearer_auth(&ver_new.token)
+        .json(&Hello {
+            name: "ver-new".into(),
+            build: "new-sha".into(),
+            class: "strict-1".into(),
+            strict: true,
+            threads: 4,
+            os: "linux-x86_64".into(),
+            gpu: None,
+            max_obs: 6,
+        })
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let vlease: Lease = http
+        .post(api("/lease"))
+        .bearer_auth(&ver_new.token)
+        .json(&LeaseRequest { host: ver_h.host })
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(vlease.unit.kind, UnitKind::Verify);
+    assert_eq!(vlease.unit.verify.as_ref().unwrap().mode, VerifyMode::Replay);
+
+    // Verify-complete with Replay succeeds and accepts the unit without mismatch
+    assert_eq!(
+        http.post(api(&format!("/units/{}/verify-complete", vlease.unit.id)))
+            .bearer_auth(&ver_new.token)
+            .json(&VerifyReport {
+                mode: VerifyMode::Replay,
+                target_unit: lease.unit.id,
+                passed: true,
+                reason: "replayed cleanly across builds".into(),
+                mismatches: vec![],
+                file_mismatches: vec![],
+                elapsed_ms: 40,
+            })
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
+}

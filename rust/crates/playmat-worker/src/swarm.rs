@@ -128,10 +128,23 @@ pub fn run_with_all_options(
         std::time::Instant::now().checked_sub(Duration::from_secs(6 * 3600)).unwrap_or_else(std::time::Instant::now);
     let update_pubkey =
         std::env::var("MANA_UPDATE_PUBKEY").unwrap_or_else(|_| crate::update::DEFAULT_RELEASE_PUBKEY_HEX.into());
+    if auto_update {
+        match crate::update::sync_suites(&update_repo, &update_pubkey, std::path::Path::new(&o.repo), None) {
+            Ok(Some((tag, n))) => log(format!("SUITES synced {n} files ({tag}) into {}", o.repo)),
+            Ok(None) => {}
+            Err(e) => log(format!("SUITES startup sync skipped: {e}")),
+        }
+    }
     loop {
         if auto_update && last_update_check.elapsed() >= Duration::from_secs(6 * 3600) {
             last_update_check = std::time::Instant::now();
-            match crate::update::check_or_apply(&update_repo, &update_pubkey, true, false) {
+            match crate::update::check_or_apply_with_repo(
+                &update_repo,
+                &update_pubkey,
+                true,
+                false,
+                Some(std::path::Path::new(&o.repo)),
+            ) {
                 Ok(crate::update::UpdateOutcome::Updated { tag, .. }) => {
                     log(format!("UPDATE installed signed release {tag}; restarting worker"));
                     return Ok(());
@@ -187,6 +200,25 @@ pub fn run_with_all_options(
         waiting = false;
         let lease: Lease = res.json().map_err(|e| e.to_string())?;
         let id = lease.unit.id.clone();
+        if auto_update {
+            let suite_file =
+                std::path::Path::new(&o.repo).join("archbench").join(&lease.unit.pins.suite).join("suite.json");
+            if !suite_file.is_file() {
+                match crate::update::sync_suites(
+                    &update_repo,
+                    &update_pubkey,
+                    std::path::Path::new(&o.repo),
+                    Some(&lease.unit.pins.suite),
+                ) {
+                    Ok(Some((tag, n))) => log(format!(
+                        "SUITES synced {n} files ({tag}) for missing suite {}",
+                        lease.unit.pins.suite
+                    )),
+                    Ok(None) => {}
+                    Err(e) => log(format!("SUITES on-demand sync skipped: {e}")),
+                }
+            }
+        }
         if let Some(c) = &control {
             c.set_status("working", Some(id.clone()));
             c.log(format!("LEASE {id} ({} games)", lease.unit.games));

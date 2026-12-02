@@ -530,6 +530,34 @@ async fn lease(State(s): State<Shared>, headers: HeaderMap, Json(req): Json<Leas
             continue;
         }
 
+        // Never run bit-exact Rerun across different git builds: if another active verifier shares the player's build,
+        // let that verifier take it; otherwise downgrade to deterministic Replay so honest volunteers on older builds
+        // are not falsely flagged when verifiers upgrade ahead of them.
+        let mut downgraded_to_replay = false;
+        if kind == UnitKind::Verify && verify_mode_s.as_deref() == Some("rerun") {
+            let source_build = unit.verify.as_ref().map(|v| v.manifest.build.as_str()).unwrap_or("");
+            if !source_build.is_empty() && source_build != build {
+                let matching_verifiers: i64 = sqlx::query(
+                    "SELECT COUNT(*) AS n FROM hosts h JOIN tokens t ON t.id = h.token \
+                     WHERE t.revoked = 0 AND t.trust IN ('reputable', 'trusted') \
+                     AND h.token != ? AND h.build = ? AND h.seen >= ?",
+                )
+                .bind(source_token.unwrap_or(-1))
+                .bind(source_build)
+                .bind(t - 3600)
+                .fetch_one(&s.db)
+                .await?
+                .get("n");
+                if matching_verifiers > 0 {
+                    continue;
+                }
+                if let Some(ref mut spec) = unit.verify {
+                    spec.mode = VerifyMode::Replay;
+                    downgraded_to_replay = true;
+                }
+            }
+        }
+
         // populate fresh presigned GET URLs for verify units so URLs never expire while queued
         if kind == UnitKind::Verify {
             let round: i64 = row.get("round");
@@ -549,16 +577,30 @@ async fn lease(State(s): State<Shared>, headers: HeaderMap, Json(req): Json<Leas
 
         let until = t + LEASE_SECS as i64;
         unit.deadline = until as u64;
-        sqlx::query(
-            "UPDATE units SET state = 'leased', host = ?, lease_until = ?, leased_at = ?, attempts = attempts + 1 \
-             WHERE id = ?",
-        )
-        .bind(req.host)
-        .bind(until)
-        .bind(t)
-        .bind(&unit.id)
-        .execute(&s.db)
-        .await?;
+        if downgraded_to_replay {
+            sqlx::query(
+                "UPDATE units SET state = 'leased', host = ?, lease_until = ?, leased_at = ?, attempts = attempts + 1, \
+                 verify_mode = 'replay', unit = ? WHERE id = ?",
+            )
+            .bind(req.host)
+            .bind(until)
+            .bind(t)
+            .bind(serde_json::to_string(&unit).unwrap())
+            .bind(&unit.id)
+            .execute(&s.db)
+            .await?;
+        } else {
+            sqlx::query(
+                "UPDATE units SET state = 'leased', host = ?, lease_until = ?, leased_at = ?, attempts = attempts + 1 \
+                 WHERE id = ?",
+            )
+            .bind(req.host)
+            .bind(until)
+            .bind(t)
+            .bind(&unit.id)
+            .execute(&s.db)
+            .await?;
+        }
         sqlx::query("DELETE FROM uploads WHERE unit = ?").bind(&unit.id).execute(&s.db).await?;
         return Ok(Json(Lease { unit, lease_secs: LEASE_SECS }).into_response());
     }

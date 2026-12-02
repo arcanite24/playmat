@@ -72,8 +72,18 @@ fn main() {
             let pubkey = opt("--pubkey").unwrap_or_else(|| update::DEFAULT_RELEASE_PUBKEY_HEX.into());
             let check_only = args.iter().any(|a| a == "--check");
             let force = args.iter().any(|a| a == "--force");
-            match update::check_or_apply(&update_repo, &pubkey, !check_only, force)? {
-                update::UpdateOutcome::UpToDate { tag } => println!("UP TO DATE ({tag})"),
+            let suites_dir = opt("--repo").map(std::path::PathBuf::from);
+            match update::check_or_apply_with_repo(&update_repo, &pubkey, !check_only, force, suites_dir.as_deref())? {
+                update::UpdateOutcome::UpToDate { tag } => {
+                    println!("UP TO DATE ({tag})");
+                    if !check_only {
+                        if let Some(dir) = suites_dir.as_deref() {
+                            if let Ok(Some((stag, n))) = update::sync_suites(&update_repo, &pubkey, dir, None) {
+                                println!("SUITES synced {n} files ({stag}) into {}", dir.display());
+                            }
+                        }
+                    }
+                }
                 update::UpdateOutcome::Available { tag, asset } => {
                     println!("UPDATE AVAILABLE: {tag} ({asset}, signature verified)")
                 }
