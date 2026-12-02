@@ -1649,7 +1649,8 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
         <section className={styles.zone}>
           <h2 className={styles.cardTitle}>Docker worker (CPU)</h2>
           <p className={styles.quiet}>
-            Multi-arch (amd64 and arm64), built with strict deterministic math and pinned card suites.
+            Multi-arch (amd64 and arm64), built with strict deterministic math and pinned card suites. Auto-updates
+            in-place with Ed25519 verification on /work so you do not need to re-pull images.
           </p>
           <CopyableCode label="Docker worker command" code={dockerCmd} />
         </section>
@@ -1658,7 +1659,7 @@ Set-Content -NoNewline "$env:USERPROFILE\\.config\\mana\\worker.token" "${tokenD
           <h2 className={styles.cardTitle}>Docker worker (NVIDIA CUDA GPU)</h2>
           <p className={styles.quiet}>
             Batches neural network evaluations onto an NVIDIA GPU for fast self-play rounds. Requires the NVIDIA
-            Container Toolkit.
+            Container Toolkit. Auto-updates the worker binary, card suites, and GPU inference scripts in-place on /work.
           </p>
           <CopyableCode label="Docker GPU worker command" code={dockerGpuCmd} />
         </section>

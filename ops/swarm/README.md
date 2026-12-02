@@ -7,6 +7,9 @@ runs its two server-side pieces:
   keeps the metadata in SQLite. The game data goes straight from the workers to an R2 bucket through presigned URLs,
   so the coordinator stays small (256 MB, one core).
 - `Dockerfile.worker`: `playmat-worker run` built strict, with the deck suites. amd64 and arm64.
+- `Dockerfile.worker-gpu`: NVIDIA CUDA 12.4 runtime image (`amd64`) bundling `playmat-worker`, Python/PyTorch, and the GPU inference sidecar (`rust/rl/infer_server.py`).
+
+Both worker images default to `MANA_AUTO_UPDATE=1` and run from a writable overlay on `/work` (`/work/bin/playmat-worker` and `/work/repo`), seeded from the image on first boot. When a newer Ed25519-signed release ships on `arcanite24/mana-at-home`, the container verifies and installs the new binary, pinned card suites, and GPU RL sidecar scripts into `/work` and restarts in-place via Unix `exec` without needing `docker pull` or a container restart. Set `MANA_AUTO_UPDATE=0` to pin to the image build.
 
 The trainer (`rust/rl/swarm.py`, `pfsp_league.py --swarm`) publishes rounds, then replays every result with
 `playmat-worker verify` before it trains on it.
@@ -59,11 +62,23 @@ and gives the public numbers: hosts, threads, units by state, games accepted.
 
 ## Run a worker
 
+CPU worker (amd64 and arm64):
+
 ```bash
 docker run -d --name mana --restart unless-stopped --cpus 4 \
   -e MANA_COORDINATOR=https://mana.deimos.studio -e MANA_NAME=my-pc -e MANA_TOKEN=... -e MANA_JOBS=4 \
-  -v mana-work:/work ghcr.io/arcanite24/mana-worker
+  -v mana-work:/work ghcr.io/arcanite24/mana-worker:latest
 ```
+
+NVIDIA CUDA GPU worker (requires NVIDIA Container Toolkit):
+
+```bash
+docker run -d --name mana-gpu --restart unless-stopped --gpus all --cpus 8 \
+  -e MANA_COORDINATOR=https://mana.deimos.studio -e MANA_NAME=my-gpu -e MANA_TOKEN=... -e MANA_JOBS=8 -e MANA_GPU=auto \
+  -v mana-work-gpu:/work ghcr.io/arcanite24/mana-worker-gpu:latest
+```
+
+Keep the `/work` volume mounted so self-updated binaries, card suites, and cached models persist across container restarts.
 
 Or without Docker: `playmat-worker run --coordinator URL --name HOST --token-file F [--jobs N] [--when idle]`,
 built with `cargo build --release -p playmat-worker --features strict`. Outside a container it plays only

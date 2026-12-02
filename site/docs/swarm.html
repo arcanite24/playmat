@@ -103,8 +103,11 @@ docker compose -f ops/swarm/docker-compose.yml run --rm coordinator \
         <h2 id="worker">Run a worker</h2>
         <pre><code>docker run -d --name mana --restart unless-stopped --cpus 4 \
   -e MANA_COORDINATOR=https://your-coordinator -e MANA_NAME=my-pc \
-  -e MANA_TOKEN=... -e MANA_JOBS=4 -v mana-work:/work ghcr.io/arcanite24/mana-worker</code></pre>
-        <p>Or build it (<code>cargo build --release -p playmat-worker --features strict</code>) and run
+  -e MANA_TOKEN=... -e MANA_JOBS=4 -v mana-work:/work ghcr.io/arcanite24/mana-worker:latest</code></pre>
+        <p>Docker workers keep a writable overlay on <code>/work</code> and auto-update their signed binary, card
+          suites, and GPU inference scripts in-place every 2 hours without requiring <code>docker pull</code> (set
+          <code>MANA_AUTO_UPDATE=0</code> to opt out). Or build it
+          (<code>cargo build --release -p playmat-worker --features strict</code>) and run
           <code>playmat-worker run --coordinator URL --name HOST --token-file F</code>. Outside Docker it plays only
           while the machine is idle and hands a unit back the moment you come back to it. It always runs at the lowest
           priority.</p>

@@ -22,6 +22,8 @@ The coordinator stores only its SHA-256 hash and never displays it again.
 
 ### Option A: Docker (recommended for servers and background hosts)
 
+CPU worker (amd64 and arm64):
+
 ```bash
 docker run -d --name mana --restart unless-stopped --cpus 4 \
   -e MANA_COORDINATOR=https://mana.deimos.studio \
@@ -31,6 +33,21 @@ docker run -d --name mana --restart unless-stopped --cpus 4 \
   -v mana-work:/work \
   ghcr.io/arcanite24/mana-worker:latest
 ```
+
+NVIDIA CUDA GPU worker (requires the NVIDIA Container Toolkit):
+
+```bash
+docker run -d --name mana-gpu --restart unless-stopped --gpus all --cpus 8 \
+  -e MANA_COORDINATOR=https://mana.deimos.studio \
+  -e MANA_NAME=my-gpu \
+  -e MANA_TOKEN=YOUR_WORKER_TOKEN \
+  -e MANA_JOBS=8 \
+  -e MANA_GPU=auto \
+  -v mana-work-gpu:/work \
+  ghcr.io/arcanite24/mana-worker-gpu:latest
+```
+
+Both Docker images enable verified in-place auto-updates (`MANA_AUTO_UPDATE=1`) by default: every 2 hours the worker checks for signed releases on `arcanite24/mana-at-home`, verifies the Ed25519 signature and SHA-256 checksums, updates the binary, card suites, and GPU inference scripts inside the `/work` volume, and re-execs in-place without needing `docker pull`. Pass `-e MANA_AUTO_UPDATE=0` to disable automatic updates.
 
 ### Option B: Prebuilt desktop worker (`playmat-worker ui` + background service)
 
