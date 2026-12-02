@@ -515,7 +515,77 @@ def train_phase8_candidate(args, init_dir, data_dirs, out_dir, cardtext_v3_path,
     return bundle_path
 
 
-def wait_gate(client, gate_id, poll=30):
+def needs_arch_upgrade(init_dir, target_arch):
+    """Returns True whenever init_dir is not already at target_arch + Obs-v6 (129/81/93) + 32k buckets."""
+    p = os.path.join(init_dir, "arch.json")
+    if not os.path.exists(p):
+        return True
+    try:
+        with open(p, encoding="utf-8") as f:
+            a = json.load(f)
+    except Exception:
+        return True
+    want_layers = 12 if target_arch == "txv3-40m" else 16
+    want_d = 384 if target_arch == "txv3-40m" else 512
+    return (
+        a.get("arch") != "txv3"
+        or int(a.get("d", 0)) < want_d
+        or int(a.get("layers", 0)) < want_layers
+        or int(a.get("glob_f", 0)) < 129
+        or int(a.get("ent_f", 0)) < 81
+        or int(a.get("act_f", 0)) < 93
+        or int(a.get("buckets", 0)) < 32768
+    )
+
+
+def wait_round_guarded(client, rid, poll=20, wait_verify=True, stall_cancel_secs=1800, min_done_frac=0.80):
+    """Like swarm.wait(), but cancels stranded unleased queued units if >= min_done_frac of the round is
+    already accepted and zero progress occurs for stall_cancel_secs (prevents single-GPU host failures
+    from stalling an unattended campaign)."""
+    last_sig = None
+    last_progress = time.time()
+    while True:
+        st = client.call("GET", f"/rounds/{rid}")
+        u = st.get("units", {})
+        queued = int(u.get("queued", 0))
+        leased = int(u.get("leased", 0))
+        accepted = int(u.get("accepted", 0))
+        complete = int(u.get("complete", 0))
+        vp = int(st.get("verify_pending", 0))
+        print(f"SWARM round {rid}: {json.dumps(u, sort_keys=True)}, {st.get('games', 0)} games, verify_pending={vp}", flush=True)
+        if queued == 0 and leased == 0 and (not wait_verify or vp == 0):
+            return st
+        sig = (queued, leased, accepted, complete, vp)
+        if sig != last_sig:
+            last_sig = sig
+            last_progress = time.time()
+        total = sum(int(v) for v in u.values())
+        if (
+            stall_cancel_secs > 0
+            and queued > 0
+            and leased == 0
+            and vp == 0
+            and total > 0
+            and (accepted + complete) >= max(1, int(total * min_done_frac))
+            and (time.time() - last_progress) >= stall_cancel_secs
+        ):
+            log(
+                f"Round #{rid} stalled for {int(time.time() - last_progress)}s with {queued} unleased queued "
+                f"units ({accepted + complete}/{total} done); cancelling stranded units"
+            )
+            client.call(
+                "POST",
+                f"/rounds/{rid}/cancel",
+                {"include_leased": False, "reason": "auto-cancel stranded queued units after stall timeout"},
+            )
+            last_progress = time.time()
+            continue
+        time.sleep(poll)
+
+
+def wait_gate(client, gate_id, poll=30, stall_cancel_secs=1800):
+    last_sig = None
+    last_progress = time.time()
     while True:
         g = client.call("GET", f"/gates/{gate_id}")
         st = g["status"]
@@ -523,12 +593,39 @@ def wait_gate(client, gate_id, poll=30):
             f"Gate #{gate_id} ({g['candidate_label']}): status={st} "
             f"W/D/L={g['wins']}/{g['draws']}/{g['losses']} elo={g['elo']:+.1f} llr={g['llr']:.2f}"
         )
-        if st in ("passed", "failed", "promoted", "rejected"):
+        if st in ("passed", "failed", "promoted", "rejected", "inconclusive"):
             return g
         rd = client.call("GET", f"/rounds/{g['round_id']}")
-        u = rd["units"]
-        if not u.get("queued") and not u.get("leased") and rd.get("verify_pending", 0) == 0:
+        u = rd.get("units", {})
+        queued = int(u.get("queued", 0))
+        leased = int(u.get("leased", 0))
+        vp = int(rd.get("verify_pending", 0))
+        if queued == 0 and leased == 0 and vp == 0:
             return client.call("GET", f"/gates/{gate_id}")
+        sig = (queued, leased, g["wins"], g["draws"], g["losses"], vp)
+        if sig != last_sig:
+            last_sig = sig
+            last_progress = time.time()
+        played = int(g["wins"]) + int(g["draws"]) + int(g["losses"])
+        if (
+            stall_cancel_secs > 0
+            and queued > 0
+            and leased == 0
+            and vp == 0
+            and played >= 100
+            and (time.time() - last_progress) >= stall_cancel_secs
+        ):
+            log(
+                f"Gate #{gate_id} round #{g['round_id']} stalled for {int(time.time() - last_progress)}s "
+                f"with {queued} stranded queued units ({played} games played); cancelling stranded units"
+            )
+            client.call(
+                "POST",
+                f"/rounds/{g['round_id']}/cancel",
+                {"include_leased": False, "reason": "auto-cancel stranded gate units after stall timeout"},
+            )
+            last_progress = time.time()
+            continue
         time.sleep(poll)
 
 
@@ -594,6 +691,7 @@ def main():
     ap.add_argument("--oracle-mix", type=float, default=0.35)
     ap.add_argument("--priority", type=int, default=25, help="Round priority (> mana-zero's 15 so Phase 8 runs first)")
     ap.add_argument("--poll", type=int, default=20)
+    ap.add_argument("--stall-cancel-secs", type=int, default=1800, help="Auto-cancel stranded queued units after N stalled seconds (0 disables)")
     ap.add_argument("--no-purge-r2", action="store_true")
     ap.add_argument("--max-rounds", type=int, default=0)
     args = ap.parse_args()
@@ -706,7 +804,7 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
 
     elif phase == "wait_selfplay":
         rid = state["active_round_id"]
-        swarm.wait(client, rid, poll=args.poll, wait_verify=True)
+        wait_round_guarded(client, rid, poll=args.poll, wait_verify=True, stall_cancel_secs=args.stall_cancel_secs)
         out_dir = os.path.join(args.work_dir, "data", f"r{gen:03d}")
         ms = swarm.pull_accepted(client, rid, out_dir)
         if not ms:
@@ -728,7 +826,9 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
         init_dir = state.get("latest_dir") or state["best_dir"]
         if not (os.path.exists(os.path.join(init_dir, "net.pt")) or os.path.exists(os.path.join(init_dir, "model.pt"))):
             init_dir = state["best_dir"]
-        first_up = not bool(state.get("upgraded_to_txv3", False))
+        first_up = needs_arch_upgrade(init_dir, args.arch)
+        if first_up:
+            log(f"Upgrading {init_dir} -> {args.arch} (Obs-v6, 32k buckets)")
         cand_bundle = train_phase8_candidate(args, init_dir, state["data_dirs"], cand_dir, ct_v3, is_first_upgrade=first_up)
         rid = state["active_round_id"]
         client.call("POST", f"/admin/rounds/{rid}/trained", {})
@@ -817,9 +917,16 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
         save_state(state_path, state)
 
     elif phase == "wait_eval":
-        gate_res = wait_gate(client, state["active_gate_id"], poll=args.poll)
+        gate_res = wait_gate(client, state["active_gate_id"], poll=args.poll, stall_cancel_secs=args.stall_cancel_secs)
         if state.get("active_bench_round_id"):
-            swarm.wait(client, state["active_bench_round_id"], poll=args.poll, wait_verify=True)
+            wait_round_guarded(
+                client,
+                state["active_bench_round_id"],
+                poll=args.poll,
+                wait_verify=True,
+                stall_cancel_secs=args.stall_cancel_secs,
+                min_done_frac=0.50,
+            )
         sprt_passed = gate_res["status"] in ("passed", "promoted")
         diverged = (
             gate_res["status"] in ("failed", "rejected")
