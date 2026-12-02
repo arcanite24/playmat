@@ -114,8 +114,12 @@ async function handleRequest(req: WorkerRequest): Promise<unknown> {
       }
       let gpuVramBytes = 0;
       if (webgpu.isReady) {
-        const gpuInfo = webgpu.uploadModel(req.modelKey, modelBytes);
-        if (gpuInfo) gpuVramBytes = gpuInfo.vramBytes;
+        try {
+          const gpuInfo = webgpu.uploadModel(req.modelKey, modelBytes);
+          if (gpuInfo) gpuVramBytes = gpuInfo.vramBytes;
+        } catch {
+          activeBackend = 'wasm-simd';
+        }
       }
       return { ...parsed, backend: activeBackend, gpuVramBytes };
     }

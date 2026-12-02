@@ -77,15 +77,17 @@ rpc.onEvent((event) => {
   const method = event.method as string;
   if (browserAiBridgeReady || (method !== 'AI_EVAL_REQ' && method !== 'AI_EVAL_FALLBACK')) return;
   browserAiBridgeReady = true;
-  void import('../core/ai/browserAiManager').then(({ attachBrowserAiBridge }) => {
-    attachBrowserAiBridge(rpc, ({ reason }) => {
+  void import('../core/ai/browserAiManager').then(({ attachBrowserAiBridge, handleBrowserAiEvent }) => {
+    const onFallback = ({ reason }: { reason: string }) => {
       notify(
         reason === 'timeout'
           ? 'Browser AI timed out; switched to server AI for the rest of this game.'
           : 'Browser AI unavailable; switched to server AI for the rest of this game.',
         'info',
       );
-    });
+    };
+    attachBrowserAiBridge(rpc, onFallback);
+    handleBrowserAiEvent(rpc, event, onFallback);
   });
 });
 // and sent to the game server too, while connected (the admin console lists them)

@@ -12,7 +12,7 @@ export interface PmWebTensorMeta {
   shape: number[];
   offset: number;
   bytes: number;
-  scales_offset?: number;
+  scalesOffset?: number;
 }
 
 export interface PmWebParsedHeader {
@@ -95,7 +95,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 /** Zero-copy PMWB v1 header parser matching rust/crates/playmat-infer/src/format.rs. */
 export function parsePmWebHeader(bytes: Uint8Array): { header: PmWebParsedHeader; dataOffset: number } {
-  if (bytes.byteLength < 12) {
+  if (bytes.byteLength < 16) {
     throw new Error('pmweb buffer too short');
   }
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4d || bytes[2] !== 0x57 || bytes[3] !== 0x42) {
@@ -107,11 +107,12 @@ export function parsePmWebHeader(bytes: Uint8Array): { header: PmWebParsedHeader
     throw new Error(`unsupported pmweb version ${version}`);
   }
   const headerLen = view.getUint32(8, true);
-  const headerEnd = 12 + headerLen;
+  // bytes [12..16] are u32 LE flags (0)
+  const headerEnd = 16 + headerLen;
   if (headerEnd > bytes.byteLength) {
     throw new Error('truncated pmweb header');
   }
-  const headerText = new TextDecoder().decode(bytes.subarray(12, headerEnd));
+  const headerText = new TextDecoder().decode(bytes.subarray(16, headerEnd));
   const header = JSON.parse(headerText) as PmWebParsedHeader;
   const dataOffset = (headerEnd + 15) & ~15;
   return { header, dataOffset };

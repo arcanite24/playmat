@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_BROWSER_MODELS,
@@ -39,21 +41,32 @@ describe('browser AI catalog and format parser', () => {
     expect(formatBytes(36_700_000)).toBe('35.0 MB');
   });
 
-  it('parses PMWB v1 headers with 16-byte aligned data offsets', () => {
+  it('parses PMWB v1 headers with 16-byte prefix and aligned data offsets', () => {
     const headerJson = JSON.stringify({ arch: 'txv2', quant: 'q8_0', cfg: { d: 384 }, tensors: [] });
     const hBytes = new TextEncoder().encode(headerJson);
-    const pad = (16 - ((12 + hBytes.byteLength) % 16)) % 16;
-    const buf = new Uint8Array(12 + hBytes.byteLength + pad);
+    const pad = (16 - ((16 + hBytes.byteLength) % 16)) % 16;
+    const buf = new Uint8Array(16 + hBytes.byteLength + pad);
     buf.set([0x50, 0x4d, 0x57, 0x42], 0);
     const dv = new DataView(buf.buffer);
     dv.setUint32(4, 1, true);
     dv.setUint32(8, hBytes.byteLength, true);
-    buf.set(hBytes, 12);
+    dv.setUint32(12, 0, true);
+    buf.set(hBytes, 16);
 
     const parsed = parsePmWebHeader(buf);
     expect(parsed.header.arch).toBe('txv2');
     expect(parsed.header.quant).toBe('q8_0');
-    expect(parsed.dataOffset).toBe(12 + hBytes.byteLength + pad);
+    expect(parsed.dataOffset).toBe(16 + hBytes.byteLength + pad);
+    expect(parsed.dataOffset % 16).toBe(0);
+  });
+
+  it('parses a real Rust-exported PMWB v1 fixture file', () => {
+    const fixturePath = resolve(__dirname, '../../../../rust/crates/playmat-infer/tests/fixtures/txv2_q8_0.pmweb');
+    const bytes = new Uint8Array(readFileSync(fixturePath));
+    const parsed = parsePmWebHeader(bytes);
+    expect(parsed.header.arch).toBe('txv2');
+    expect(parsed.header.quant).toBe('q8_0');
+    expect(parsed.header.tensors.length).toBeGreaterThan(10);
     expect(parsed.dataOffset % 16).toBe(0);
   });
 });

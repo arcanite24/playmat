@@ -371,6 +371,68 @@ export const useBrowserAi = create<BrowserAiState>((set, get) => ({
  */
 const attachedRpcs = new WeakSet<RpcClient>();
 
+export function handleBrowserAiEvent(
+  rpc: RpcClient,
+  event: ServerEvent,
+  onFallback?: (info: { modelId: string; reason: string }) => void,
+): void {
+  const method = event.method as string;
+  if (method === 'AI_EVAL_FALLBACK') {
+    const data = (event.data ?? {}) as { modelId?: string; reason?: string };
+    useBrowserAi.setState({ activeMatchAi: null });
+    onFallback?.({
+      modelId: data.modelId ?? 'browser-ai',
+      reason: data.reason ?? 'timeout',
+    });
+    return;
+  }
+  if (method !== 'AI_EVAL_REQ') return;
+  const gameId = event.objectId;
+  const data = (event.data ?? {}) as {
+    requestId?: number;
+    modelId?: string;
+    quant?: ModelQuant;
+    needH?: boolean;
+    obs?: unknown[];
+  };
+  const requestId = data.requestId ?? 0;
+  const modelId = data.modelId ?? 'builtin';
+  const quant = data.quant ?? 'q8_0';
+  const needH = Boolean(data.needH);
+  const obs = Array.isArray(data.obs) ? data.obs : [];
+
+  void (async () => {
+    try {
+      const key = await useBrowserAi.getState().ensureModelLoaded(modelId, quant);
+      const res = await callWorker<{ outputs: unknown[]; backend: 'webgpu' | 'wasm-simd' | 'wasm' }>({
+        type: 'evalBatch',
+        modelKey: key,
+        needH,
+        obs,
+      });
+      const model = findModel(useBrowserAi.getState().catalog, modelId);
+      if (model) {
+        useBrowserAi.setState({
+          activeMatchAi: {
+            modelId: model.id,
+            modelName: model.name,
+            version: model.version,
+            quant,
+            backend: res.backend,
+            offline: false,
+          },
+        });
+      }
+      const rawRpc = rpc as unknown as { call(method: string, params: unknown[]): Promise<unknown> };
+      await rawRpc.call('aiEvalReply', [gameId, requestId, res.outputs, null]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const rawRpc = rpc as unknown as { call(method: string, params: unknown[]): Promise<unknown> };
+      await rawRpc.call('aiEvalReply', [gameId, requestId, null, msg]).catch(() => undefined);
+    }
+  })();
+}
+
 export function attachBrowserAiBridge(
   rpc: RpcClient,
   onFallback?: (info: { modelId: string; reason: string }) => void,
@@ -378,61 +440,7 @@ export function attachBrowserAiBridge(
   if (attachedRpcs.has(rpc)) return () => undefined;
   attachedRpcs.add(rpc);
   return rpc.onEvent((event: ServerEvent) => {
-    const method = event.method as string;
-    if (method === 'AI_EVAL_FALLBACK') {
-      const data = (event.data ?? {}) as { modelId?: string; reason?: string };
-      useBrowserAi.setState({ activeMatchAi: null });
-      onFallback?.({
-        modelId: data.modelId ?? 'browser-ai',
-        reason: data.reason ?? 'timeout',
-      });
-      return;
-    }
-    if (method !== 'AI_EVAL_REQ') return;
-    const gameId = event.objectId;
-    const data = (event.data ?? {}) as {
-      requestId?: number;
-      modelId?: string;
-      quant?: ModelQuant;
-      needH?: boolean;
-      obs?: unknown[];
-    };
-    const requestId = data.requestId ?? 0;
-    const modelId = data.modelId ?? 'builtin';
-    const quant = data.quant ?? 'q8_0';
-    const needH = Boolean(data.needH);
-    const obs = Array.isArray(data.obs) ? data.obs : [];
-
-    void (async () => {
-      try {
-        const key = await useBrowserAi.getState().ensureModelLoaded(modelId, quant);
-        const res = await callWorker<{ outputs: unknown[]; backend: 'webgpu' | 'wasm-simd' | 'wasm' }>({
-          type: 'evalBatch',
-          modelKey: key,
-          needH,
-          obs,
-        });
-        const model = findModel(useBrowserAi.getState().catalog, modelId);
-        if (model) {
-          useBrowserAi.setState({
-            activeMatchAi: {
-              modelId: model.id,
-              modelName: model.name,
-              version: model.version,
-              quant,
-              backend: res.backend,
-              offline: false,
-            },
-          });
-        }
-        const rawRpc = rpc as unknown as { call(method: string, params: unknown[]): Promise<unknown> };
-        await rawRpc.call('aiEvalReply', [gameId, requestId, res.outputs, null]);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        const rawRpc = rpc as unknown as { call(method: string, params: unknown[]): Promise<unknown> };
-        await rawRpc.call('aiEvalReply', [gameId, requestId, null, msg]).catch(() => undefined);
-      }
-    })();
+    handleBrowserAiEvent(rpc, event, onFallback);
   });
 }
 
