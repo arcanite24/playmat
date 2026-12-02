@@ -9,6 +9,7 @@
     "dev:all": "bash scripts/dev-with-server.sh",
     "dev:kill": "bash scripts/kill-dev-servers.sh",
     "build": "tsc -b && vite build",
+    "build:browser-ai-wasm": "bash scripts/build-browser-ai-wasm.sh",
     "android:build": "tsc -b && vite build --mode android && cap sync android",
     "android": "npm run android:build && cd android && ./gradlew assembleRelease",
     "size": "node scripts/check-bundle-size.mjs",

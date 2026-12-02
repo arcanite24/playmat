@@ -16,6 +16,9 @@ import { warmDeck } from '../ui/imageCache';
 import { Zone } from '../ui/Zone';
 import { formatMenu, formatRules, gameTypesFor, isCommanderFormat } from '../../core/decks/formats';
 import { DEFAULT_ADVANCED, matchOptions, type TableAdvanced } from '../../core/game/tableSetup';
+import { DEFAULT_BROWSER_MODELS, findModel, type ModelQuant } from '../../core/ai/catalog';
+import { useBrowserAi } from '../../core/ai/browserAiManager';
+import { BrowserAiPicker } from './BrowserAiPicker';
 import { inviteLink } from '../../core/social/chatLine';
 import { ChatPanel } from '../social/ChatPanel';
 import { NameLevel } from '../social/LevelBadge';
@@ -257,6 +260,10 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
   const [seats, setSeats] = useState(2);
   const [wins, setWins] = useState(2);
   const [aiSeats, setAiSeats] = useState(0);
+  const [useBrowserNeural, setUseBrowserNeural] = useState(false);
+  const [browserModelId, setBrowserModelId] = useState('spellweaver-v1');
+  const [browserQuant, setBrowserQuant] = useState<ModelQuant>('q8_0');
+  const [browserIters, setBrowserIters] = useState(128);
   const [password, setPassword] = useState('');
   const [advanced, setAdvanced] = useState<TableAdvanced>(DEFAULT_ADVANCED);
   const [busy, setBusy] = useState(false);
@@ -294,6 +301,12 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
       // the pictures download while the table fills, so the first hand lands with its art
       warmDeck(deck);
       const playerTypes = Array.from({ length: seatCount }, (_, index) => (index > 0 && index <= aiSeats ? 'COMPUTER_MAD' : 'HUMAN'));
+      const activeBrowserModel = useBrowserNeural && seatCount === 2 && aiSeats === 1 && !commander
+        ? (findModel(useBrowserAi.getState().catalog, browserModelId) ?? DEFAULT_BROWSER_MODELS[1])
+        : null;
+      if (activeBrowserModel) {
+        await useBrowserAi.getState().ensureModelLoaded(activeBrowserModel.id, browserQuant);
+      }
       const table = await api.roomCreateTable(roomId, matchOptions({
         name: name.trim() || `${userName}'s table`,
         gameType: chosenGame,
@@ -305,6 +318,14 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
         advanced,
         // players you ignore can't sit at your table or watch it
         bannedUsers: useSocial.getState().ignored,
+        localAi: activeBrowserModel
+          ? {
+              modelId: activeBrowserModel.id,
+              quant: browserQuant,
+              iters: browserIters,
+              buckets: activeBrowserModel.buckets,
+            }
+          : undefined,
       }));
       if (!table?.tableId) throw new Error('The server did not create the table.');
       const wire = toWire(deck);
@@ -317,8 +338,9 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
         rivals.forEach(warmDeck);
         for (let seat = 1; seat <= aiSeats; seat++) {
           const rival = rivals[seat - 1] ? toWire(rivals[seat - 1]) : wire;
-          const joined = await api.roomJoinTable(roomId, table.tableId, `AI ${seat}`, 'COMPUTER_MAD', 4, rival, password);
-          if (!joined && rival !== wire) await api.roomJoinTable(roomId, table.tableId, `AI ${seat}`, 'COMPUTER_MAD', 4, wire, password);
+          const aiSeatName = activeBrowserModel && seat === 1 ? activeBrowserModel.name : `AI ${seat}`;
+          const joined = await api.roomJoinTable(roomId, table.tableId, aiSeatName, 'COMPUTER_MAD', 4, rival, password);
+          if (!joined && rival !== wire) await api.roomJoinTable(roomId, table.tableId, aiSeatName, 'COMPUTER_MAD', 4, wire, password);
         }
       }
       refreshTables();
@@ -390,6 +412,31 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
             </select>
           </label>
         </div>
+        {seatCount === 2 && aiSeats === 1 && !commander && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={useBrowserNeural}
+                onChange={(e) => setUseBrowserNeural(e.target.checked)}
+              />
+              Use Browser Neural AI (Mana@Home model running on your device)
+            </label>
+            {useBrowserNeural && (
+              <BrowserAiPicker
+                compact
+                modelId={browserModelId}
+                quant={browserQuant}
+                iters={browserIters}
+                onChange={(patch) => {
+                  if (patch.modelId !== undefined) setBrowserModelId(patch.modelId);
+                  if (patch.quant !== undefined) setBrowserQuant(patch.quant);
+                  if (patch.iters !== undefined) setBrowserIters(patch.iters);
+                }}
+              />
+            )}
+          </div>
+        )}
         <Field label="Password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} hint="Leave empty for an open table." />
         <TableAdvancedFields
           value={advanced}

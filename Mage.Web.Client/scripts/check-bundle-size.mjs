@@ -187,10 +187,13 @@ import { gzipSync } from 'node:zlib';
 // app raised 2026-12-01 from 996 kB for match/deckbuilder QOL and the redesigned /swarm tracker with interactive
 // EloChart (lineage filtering, split 0-win floor lane, CI95 readout), all in lazy screen chunks. Measured entry
 // 84.2 kB, initial 221.0 kB (both under budget), app 1002.9 kB
+// budgets raised 2026-12-01 for in-browser Mana@Home neural AI (catalog, OPFS model store, WebGPU/WASM worker,
+// pure-local offline solo transport, model picker, settings benchmark tab, and login/solo offline entry).
+// Measured entry 86.1 kB, initial 222.9 kB, app 1017.5 kB
 const BUDGET_KB = {
-  entry: 86,
-  initial: 221,
-  app: 1010,
+  entry: 88,
+  initial: 225,
+  app: 1025,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;

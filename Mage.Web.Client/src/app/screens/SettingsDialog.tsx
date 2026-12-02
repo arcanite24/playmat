@@ -28,6 +28,8 @@ import { TokenArtPicker } from '../ui/TokenArtPicker';
 import { useTokenArt } from '../stores/tokenArt';
 import { useServerInfo } from '../queries';
 import { AccountSettings } from './AccountSettings';
+
+const BrowserAiSettingsTab = lazy(() => import('./BrowserAiSettingsTab').then((m) => ({ default: m.BrowserAiSettingsTab })));
 import { useSupportPerks } from '../support/supportData';
 import { LockedSwatch } from '../support/SupporterPicks';
 import { owns } from '../support/supportModel';
@@ -103,6 +105,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           <Tabs.Trigger value="sound" className={styles.trigger}>{t('settings.tab.sound')}</Tabs.Trigger>
           <Tabs.Trigger value="alerts" className={styles.trigger}>{t('settings.tab.alerts')}</Tabs.Trigger>
           <Tabs.Trigger value="import" className={styles.trigger}>{t('settings.tab.import')}</Tabs.Trigger>
+          <Tabs.Trigger value="browserAi" className={styles.trigger}>Browser AI</Tabs.Trigger>
           <Tabs.Trigger value="language" className={styles.trigger}>{t('settings.tab.language')}</Tabs.Trigger>
           {accounts && <Tabs.Trigger value="cosmetics" className={styles.trigger}>{t('settings.tab.cosmetics')}</Tabs.Trigger>}
           {accounts && <Tabs.Trigger value="account" className={styles.trigger}>{t('settings.tab.account')}</Tabs.Trigger>}
@@ -366,6 +369,12 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
 
         <Tabs.Content value="import" className={styles.panel}>
           <Bookmarklet />
+        </Tabs.Content>
+
+        <Tabs.Content value="browserAi" className={styles.panel}>
+          <Suspense fallback={null}>
+            <BrowserAiSettingsTab />
+          </Suspense>
         </Tabs.Content>
 
         <Tabs.Content value="language" className={styles.panel}>

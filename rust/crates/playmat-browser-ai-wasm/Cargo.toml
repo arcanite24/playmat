@@ -1,0 +1,18 @@
+[package]
+name = "playmat-browser-ai-wasm"
+description = "In-browser Mana@Home neural AI runtime (WASM SIMD128) and pure-local offline solo host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+playmat-ai = { path = "../playmat-ai" }
+playmat-engine = { path = "../playmat-engine" }
+playmat-host = { path = "../playmat-host" }
+playmat-infer = { path = "../playmat-infer" }
+serde.workspace = true
+serde_json.workspace = true

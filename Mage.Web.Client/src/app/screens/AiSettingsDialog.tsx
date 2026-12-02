@@ -14,8 +14,10 @@ import {
   adaptiveSentence, adaptiveFormatFor, ghostOpponentId, ghostRecord, normalizeGhostCode, opponentSource,
 } from '../solo/freePlay';
 import type { GhostOpponent } from '../../protocol/generated/views';
+import { useNavigate } from 'react-router-dom';
 import { DEFAULT_AI_OPTIONS, usePlay } from '../stores/play';
 import { AI_TYPES, DIFFICULTIES, difficultyOf, offeredAiTypes } from './aiSetup';
+import { BrowserAiPicker } from './BrowserAiPicker';
 import { buildAiDeckEntries, countRandomPool } from './aiDeckPool';
 import { AiDeckPicker, GHOST_CHOICE } from './AiDeckPicker';
 import { useServerState } from '../queries';
@@ -62,8 +64,12 @@ function Segmented<T extends string | number>({ label, value, options, onChange 
  * game plays the format's rules, so the deck, pool, rules and pod-deck rows are left out (the rest still applies).
  */
 export function AiSettingsDialog({ open, onOpenChange, formatDeck = false }: { open: boolean; onOpenChange(open: boolean): void; formatDeck?: boolean }) {
+  const navigate = useNavigate();
   const options = usePlay((state) => state.aiOptions);
   const setOptions = usePlay((state) => state.setAiOptions);
+  const playOfflineVsAi = usePlay((state) => state.playOfflineVsAi);
+  const activeDeckId = usePlay((state) => state.deckId);
+  const [startingOffline, setStartingOffline] = useState(false);
   const decks = useDecks();
   const roster = useDeckRoster();
   // decks other players share on this server (#137)
@@ -140,11 +146,64 @@ export function AiSettingsDialog({ open, onOpenChange, formatDeck = false }: { o
             setGhostPicked(false);
             setOptions(DEFAULT_AI_OPTIONS);
           }}>{t('ai.restore')}</Button>
+          {options.aiSource === 'browser' && options.opponents === 1 && (
+            <Button
+              variant="quiet"
+              busy={startingOffline}
+              onClick={async () => {
+                setStartingOffline(true);
+                try {
+                  const id = await playOfflineVsAi(activeDeckId);
+                  if (id) {
+                    onOpenChange(false);
+                    navigate(`/game/${id}`);
+                  }
+                } finally {
+                  setStartingOffline(false);
+                }
+              }}
+            >
+              Play Offline
+            </Button>
+          )}
           <Button variant="print" onClick={() => onOpenChange(false)}>{t('ai.done')}</Button>
         </>
       )}
     >
       <div className={styles.form}>
+        <section className={styles.row}>
+          <h3 className={styles.label}>AI Engine</h3>
+          <Segmented
+            label="AI Engine"
+            value={options.aiSource ?? 'server'}
+            options={[
+              { value: 'server' as const, label: 'Server AI' },
+              { value: 'browser' as const, label: 'Browser Neural AI' },
+            ]}
+            onChange={(aiSource) => setOptions({ aiSource })}
+          />
+          <p className={styles.detail}>
+            {options.aiSource === 'browser'
+              ? 'Run Mana@Home neural models directly on your GPU or CPU (works online in Solo / Custom Tables and 100% offline).'
+              : 'Run the standard Playmat AI on the game server.'}
+          </p>
+        </section>
+
+        {options.aiSource === 'browser' && options.opponents === 1 ? (
+          <section className={styles.row}>
+            <h3 className={styles.label}>Neural Model</h3>
+            <BrowserAiPicker
+              modelId={options.browserModelId ?? 'spellweaver-v1'}
+              quant={options.browserQuant ?? 'q8_0'}
+              iters={options.browserIters ?? 128}
+              onChange={(patch) => setOptions({
+                ...(patch.modelId !== undefined ? { browserModelId: patch.modelId } : {}),
+                ...(patch.quant !== undefined ? { browserQuant: patch.quant } : {}),
+                ...(patch.iters !== undefined ? { browserIters: patch.iters } : {}),
+              })}
+            />
+          </section>
+        ) : (
         <section className={styles.row}>
           <h3 className={styles.label}>{t('ai.difficulty')}</h3>
           {!options.adaptive && (
@@ -164,6 +223,7 @@ export function AiSettingsDialog({ open, onOpenChange, formatDeck = false }: { o
           </label>
           {options.adaptive && <AdaptiveNote open={open} />}
         </section>
+        )}
 
         {!formatDeck && (
           <>

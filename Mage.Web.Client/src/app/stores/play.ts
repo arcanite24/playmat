@@ -17,6 +17,7 @@ import { useCoach } from './coach';
 import { t } from '../i18n';
 import { loadCareerMessages } from '../solo/careerMessages';
 import { adaptiveFormatFor, adaptiveSkill, looksCommander, opponentSource, tableMarkArgs, type OpponentSource } from '../solo/freePlay';
+import type { ModelQuant } from '../../core/ai/catalog';
 
 /** the smallest deck worth a game (limited size; constructed formats are checked by the server) */
 export const MIN_DECK_SIZE = 40;
@@ -26,6 +27,7 @@ const FREEFORM_COMMANDER = 'Variant Magic - Freeform Commander';
 export type PlayPhase = 'idle' | 'starting' | 'waitingForGame';
 
 export type AiType = 'COMPUTER_MAD' | 'COMPUTER_MONTE_CARLO';
+export type AiSource = 'server' | 'browser';
 
 /** Where a random AI deck comes from: the starter decks (a format game's own decks first), or every deck there is. */
 export type RandomPool = 'starters' | 'every';
@@ -66,6 +68,14 @@ export interface AiOptions {
   rules: 'casual' | 'deck';
   /** AI players at the table: one is a duel, more is a free-for-all pod */
   opponents: 1 | 2 | 3;
+  /** Where the AI runs: on the server or locally in this browser with Mana@Home neural models */
+  aiSource: AiSource;
+  /** Selected versioned browser neural model id (e.g. 'grand-artificer-v1') */
+  browserModelId: string;
+  /** Selected weight precision for browser neural model */
+  browserQuant: ModelQuant;
+  /** MCTS thinking depth (iterations per decision) for browser neural AI */
+  browserIters: number;
 }
 
 const AI_OPTIONS_KEY = 'playmat.aiOptions';
@@ -86,6 +96,10 @@ export const DEFAULT_AI_OPTIONS: AiOptions = {
   freeMulligans: 0,
   rules: 'casual',
   opponents: 1,
+  aiSource: 'server',
+  browserModelId: 'spellweaver-v1',
+  browserQuant: 'q8_0',
+  browserIters: 128,
 };
 
 /** One game's changes to the saved AI setup; `practice` is a goldfish game against an AI that only has lands. */
@@ -116,6 +130,8 @@ interface PlayState {
   aiOptions: AiOptions;
   setAiOptions(patch: Partial<AiOptions>): void;
   playVsAi(deckId: string, options?: PlayOverrides): Promise<void>;
+  /** Starts a 100% pure-local offline solo duel against the selected browser neural AI model. */
+  playOfflineVsAi(deckId?: string | null): Promise<string | null>;
   cancel(): Promise<void>;
 }
 
@@ -236,13 +252,41 @@ export const usePlay = create<PlayState>((set, get) => ({
       }));
       // table setup is only needed here; keep it out of the entry chunk
       const { matchOptions } = await import('../../core/game/tableSetup');
+      const useBrowserModel = !practice && !guided && !commander && opponents === 1 && options.aiSource === 'browser';
+      let browserModel: { id: string; name: string; buckets: 4096 | 32768 } | null = null;
+      if (useBrowserModel) {
+        const [{ DEFAULT_BROWSER_MODELS, findModel }, { useBrowserAi, attachBrowserAiBridge }] = await Promise.all([
+          import('../../core/ai/catalog'),
+          import('../../core/ai/browserAiManager'),
+        ]);
+        const { rpc } = await import('../connection');
+        attachBrowserAiBridge(rpc, ({ reason }) => {
+          notify(
+            reason === 'timeout'
+              ? 'Browser AI timed out; switched to server AI for the rest of this game.'
+              : 'Browser AI unavailable; switched to server AI for the rest of this game.',
+            'info',
+          );
+        });
+        const picked = findModel(useBrowserAi.getState().catalog, options.browserModelId) ?? DEFAULT_BROWSER_MODELS[1];
+        await useBrowserAi.getState().ensureModelLoaded(picked.id, options.browserQuant);
+        browserModel = picked;
+      }
       const table = await api.roomCreateTable(roomId, matchOptions({
-        name: practice ? `${userName} practice` : `${userName} vs AI`,
+        name: practice ? `${userName} practice` : browserModel ? `${userName} vs ${browserModel.name}` : `${userName} vs AI`,
         gameType,
         deckType,
         winsNeeded: options.winsNeeded,
         playerTypes: ['HUMAN', ...rivals.map(() => seatableAiType(options.aiType, queryClient.getQueryData<ServerState>(['serverState'])?.playerTypes))],
         advanced: { startingLife: options.startingLife, freeMulligans: options.freeMulligans },
+        localAi: browserModel
+          ? {
+              modelId: browserModel.id,
+              quant: options.browserQuant,
+              iters: options.browserIters,
+              buckets: browserModel.buckets,
+            }
+          : undefined,
       }));
       // no table: the server doesn't know us any more (the session store sends us to sign in)
       const tableId = table?.tableId;
@@ -257,7 +301,7 @@ export const usePlay = create<PlayState>((set, get) => ({
       }
       const seatedOpponentDecks: Record<string, string> = {};
       for (const [index, rival] of rivals.entries()) {
-        const name = practice ? 'Goldfish' : rivals.length === 1 ? 'AI Opponent' : `AI ${index + 1}`;
+        const name = practice ? 'Goldfish' : browserModel ? browserModel.name : rivals.length === 1 ? 'AI Opponent' : `AI ${index + 1}`;
         if (!await api.roomJoinTable(roomId, tableId, name, options.aiType, skill, rival)) {
           throw new Error('The AI could not take its seat.');
         }
@@ -270,6 +314,95 @@ export const usePlay = create<PlayState>((set, get) => ({
       const tableId = get().tableId;
       set({ phase: 'idle', error: error instanceof Error ? error.message : String(error), tableId: null });
       if (tableId && roomId) api.tableRemove(roomId, tableId).catch(() => undefined);
+    }
+  },
+
+  async playOfflineVsAi(deckId) {
+    const options = get().aiOptions;
+    const [{ DEFAULT_BROWSER_MODELS, findModel }, { useBrowserAi }, { createOfflineSoloTransport }] = await Promise.all([
+      import('../../core/ai/catalog'),
+      import('../../core/ai/browserAiManager'),
+      import('../../core/ai/offlineSoloTransport'),
+    ]);
+    const browserAi = useBrowserAi.getState();
+    if (!browserAi.initialized) await browserAi.initialize();
+    const model = findModel(useBrowserAi.getState().catalog, options.browserModelId) ?? DEFAULT_BROWSER_MODELS[0];
+    set({ phase: 'starting', error: null, deckId: deckId ?? null, returnPath: '/' });
+    try {
+      const expandCards = (list: DeckCardLists['cards']): string[] => {
+        const out: string[] = [];
+        for (const c of list) {
+          for (let i = 0; i < c.amount; i++) out.push(c.cardName);
+        }
+        return out;
+      };
+      // Built-in engine-verified offline duel decks if no compatible saved deck is picked
+      const fallbackRed = [
+        ...Array(24).fill('Mountain'),
+        ...Array(4).fill('Lightning Bolt'),
+        ...Array(4).fill('Shock'),
+        ...Array(4).fill('Monastery Swiftspear'),
+        ...Array(4).fill('Goblin Guide'),
+        ...Array(4).fill('Lava Spike'),
+        ...Array(4).fill('Searing Blaze'),
+        ...Array(4).fill('Rift Bolt'),
+        ...Array(4).fill('Eidolon of the Great Revel'),
+        ...Array(4).fill('Skullcrack'),
+      ];
+      const fallbackGreen = [
+        ...Array(24).fill('Forest'),
+        ...Array(4).fill('Llanowar Elves'),
+        ...Array(4).fill('Elvish Mystic'),
+        ...Array(4).fill('Giant Growth'),
+        ...Array(4).fill('Leatherback Baloth'),
+        ...Array(4).fill('Strangleroot Geist'),
+        ...Array(4).fill('Steel Leaf Champion'),
+        ...Array(4).fill('Rancor'),
+        ...Array(4).fill('Vines of Vastwood'),
+        ...Array(4).fill('Aspect of Hydra'),
+      ];
+      let humanDeck = fallbackRed;
+      const aiDeck = fallbackGreen;
+      if (deckId) {
+        try {
+          const { deck } = await useDecks.getState().loadForPlay(deckId);
+          const expanded = expandCards(deck.cards);
+          if (expanded.length >= MIN_DECK_SIZE && formatRules(deck.format).commandZone === null) {
+            humanDeck = expanded;
+          }
+        } catch {
+          // Use fallback deck if saved deck cannot be loaded offline
+        }
+      }
+      const userName = useSession.getState().userName || 'You';
+      const gameId = `offline-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const seed = Math.floor(Math.random() * 0x7fffffff);
+      const handle = await createOfflineSoloTransport(
+        {
+          gameId,
+          seed,
+          startingLife: options.startingLife ?? 20,
+          freeMulligans: options.freeMulligans,
+          humanId: 'local-human',
+          humanName: userName,
+          humanDeck,
+          aiId: 'local-ai',
+          aiName: model.name,
+          aiDeck,
+          modelKey: model.id,
+          iters: options.browserIters,
+        },
+        options.browserQuant,
+      );
+      const { useGames } = await import('./games');
+      useGames.getState().openOffline(handle);
+      set({ phase: 'idle', error: null });
+      return gameId;
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      set({ phase: 'idle', error: msg });
+      notify('Could not start offline game', msg, 'error');
+      return null;
     }
   },
 

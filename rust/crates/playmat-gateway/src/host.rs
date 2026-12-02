@@ -7,7 +7,7 @@
 //! (`hostGameEnded`), which ends the game and carries on with the table.
 
 use playmat_engine::card::CardDb;
-use playmat_host::{Call, Event, HostedGame, SeatStart, Start, Timer};
+use playmat_host::{AiEvalInbox, Call, Event, HostedGame, SeatStart, Start, Timer};
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::collections::{BTreeMap, HashMap};
@@ -49,12 +49,20 @@ pub struct Hosted {
     pub chat_id: String,
     /// what `hostGameTurn` and `hostGameEnded` carry to Java
     token: String,
+    /// direct inbox for `aiEvalReply` RPCs when a seat uses browser neural AI
+    ai_eval_inbox: Mutex<Option<AiEvalInbox>>,
 }
 
 impl Hosted {
     /// A call from a seat's player
     pub fn call(&self, seat: usize, call: Call) {
         let _ = self.calls.lock().unwrap().send((seat, call));
+    }
+
+    /// Delivers a browser neural evaluation reply directly to the waiting `BrowserRemoteNet`.
+    pub fn ai_eval_reply(&self, request_id: u64, outputs: &Value, error: Option<&str>) -> bool {
+        let inbox = self.ai_eval_inbox.lock().unwrap().clone();
+        inbox.is_some_and(|i| i.deliver_json(request_id, outputs, error))
     }
 
     /// The seat of a user's player: the human seat of that name. A connection whose user isn't known yet (it calls
@@ -427,6 +435,7 @@ impl Hosts {
             human,
             chat_id: chat_id.clone(),
             token: token.clone(),
+            ai_eval_inbox: Mutex::new(None),
         };
         if let Some(seat) = hosted.seat_of(user.as_deref()) {
             hosted.subscribers = Mutex::new(vec![(seat, subscriber.clone())]);
@@ -463,6 +472,7 @@ impl Hosts {
                         return;
                     }
                 };
+                *hosted.ai_eval_inbox.lock().unwrap() = Some(game.ai_eval_inbox());
                 let (_, events, thread) = game.split();
                 info!("Rust host: game {game_id} started");
                 while let Ok(e) = events.recv() {
@@ -586,7 +596,7 @@ pub fn game_param(method: &str) -> Option<usize> {
     Some(match method {
         "gameJoin" | "gameResync" | "gameStateResync" | "matchQuit" | "sendPlayerUUID" | "sendPlayerString"
         | "sendPlayerBoolean" | "sendPlayerInteger" | "sendPlayerManaType" | "chatFindByGame" | "gameWatchStart"
-        | "gameWatchStop" | "gameWatchers" | "gameAdvise" | "gamePractice" => 0,
+        | "gameWatchStop" | "gameWatchers" | "gameAdvise" | "gamePractice" | "aiEvalReply" => 0,
         "sendPlayerAction" => 1,
         _ => return None,
     })
@@ -682,6 +692,7 @@ mod tests {
             human: String::new(),
             chat_id: String::new(),
             token: String::new(),
+            ai_eval_inbox: Mutex::new(None),
         }
     }
 

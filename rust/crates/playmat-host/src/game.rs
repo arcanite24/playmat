@@ -14,11 +14,192 @@ use playmat_engine::rules;
 use playmat_engine::state::{EventKind, Game, ObjId, Seat, Step, Target, Zone};
 use playmat_engine::view::game_view;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
+
+/// Configuration for an in-browser neural AI seat (Solo Play and Custom Tables only; blocked on Ranked/Career).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LocalAiConfig {
+    pub model_id: String,
+    pub quant: String,
+    pub iters: u32,
+    pub buckets: usize,
+    pub owner_user: String,
+}
+
+impl LocalAiConfig {
+    pub fn of(v: &Value) -> Option<Self> {
+        if !v.is_object() {
+            return None;
+        }
+        let model_id = v["modelId"].as_str()?.trim();
+        if model_id.is_empty() || model_id.len() > 64 {
+            return None;
+        }
+        let quant = v["quant"].as_str().unwrap_or("q8_0").to_string();
+        let iters = (v["iters"].as_u64().unwrap_or(128) as u32).clamp(1, 512);
+        let buckets = match v["buckets"].as_u64() {
+            Some(32768) => 32768,
+            _ => 4096,
+        };
+        let owner_user = v["ownerUser"].as_str().unwrap_or("").to_string();
+        Some(Self { model_id: model_id.to_string(), quant, iters, buckets, owner_user })
+    }
+
+    pub fn json(&self) -> Value {
+        json!({
+            "modelId": self.model_id,
+            "quant": self.quant,
+            "iters": self.iters,
+            "buckets": self.buckets,
+            "ownerUser": self.owner_user,
+        })
+    }
+}
+
+/// Thread-safe inbox allowing the gateway to deliver `aiEvalReply` directly to a waiting `BrowserRemoteNet`.
+pub type AiEvalPending = Arc<Mutex<HashMap<u64, Sender<Result<Vec<playmat_ai::net::Output>, String>>>>>;
+
+#[derive(Clone, Debug, Default)]
+pub struct AiEvalInbox {
+    pending: AiEvalPending,
+}
+
+impl AiEvalInbox {
+    pub fn new() -> Self {
+        Self { pending: Arc::new(Mutex::new(HashMap::new())) }
+    }
+
+    pub fn deliver(&self, request_id: u64, reply: Result<Vec<playmat_ai::net::Output>, String>) -> bool {
+        let tx = self.pending.lock().unwrap().remove(&request_id);
+        match tx {
+            Some(tx) => tx.send(reply).is_ok(),
+            None => false,
+        }
+    }
+
+    pub fn deliver_json(&self, request_id: u64, outputs: &Value, error: Option<&str>) -> bool {
+        if let Some(err) = error.filter(|e| !e.is_empty()) {
+            return self.deliver(request_id, Err(err.to_string()));
+        }
+        match serde_json::from_value::<Vec<playmat_ai::net::Output>>(outputs.clone()) {
+            Ok(parsed) => self.deliver(request_id, Ok(parsed)),
+            Err(e) => self.deliver(request_id, Err(format!("bad aiEvalReply outputs: {e}"))),
+        }
+    }
+}
+
+struct RegisteredNetGuard(Option<String>);
+
+impl Drop for RegisteredNetGuard {
+    fn drop(&mut self) {
+        if let Some(key) = self.0.take() {
+            playmat_ai::net::unregister(&key);
+        }
+    }
+}
+
+#[derive(Debug)]
+struct BrowserRemoteNet {
+    name: String,
+    game_id: String,
+    model_id: String,
+    quant: String,
+    buckets: usize,
+    owner_seat: Option<Seat>,
+    events: Sender<Event>,
+    pending: AiEvalPending,
+    next_id: AtomicU64,
+    fallback: Arc<playmat_ai::net::Net>,
+    fallen_back: AtomicBool,
+}
+
+impl BrowserRemoteNet {
+    const TIMEOUT: Duration = Duration::from_secs(10);
+
+    fn trigger_fallback(&self, reason: &str) {
+        if !self.fallen_back.swap(true, Ordering::SeqCst) {
+            let _ = self.events.send(Event {
+                method: "AI_EVAL_FALLBACK".into(),
+                object_id: self.game_id.clone(),
+                data: json!({
+                    "modelId": self.model_id,
+                    "reason": reason,
+                }),
+                to: self.owner_seat,
+            });
+        }
+    }
+}
+
+impl playmat_ai::net::CustomNet for BrowserRemoteNet {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn buckets(&self) -> usize {
+        if self.fallen_back.load(Ordering::Relaxed) {
+            self.fallback.buckets()
+        } else {
+            self.buckets
+        }
+    }
+
+    fn forward_batch(&self, obs: &[playmat_ai::obs::Obs], need_h: bool) -> Vec<playmat_ai::net::Output> {
+        if obs.is_empty() {
+            return Vec::new();
+        }
+        if self.fallen_back.load(Ordering::Relaxed) {
+            return self.fallback.forward_batch(obs);
+        }
+        let req_id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let (tx, rx) = channel();
+        self.pending.lock().unwrap().insert(req_id, tx);
+        let send_res = self.events.send(Event {
+            method: "AI_EVAL_REQ".into(),
+            object_id: self.game_id.clone(),
+            data: json!({
+                "requestId": req_id,
+                "modelId": self.model_id,
+                "quant": self.quant,
+                "needH": need_h,
+                "obs": obs,
+            }),
+            to: self.owner_seat,
+        });
+        if send_res.is_err() {
+            self.pending.lock().unwrap().remove(&req_id);
+            self.trigger_fallback("disconnected");
+            return self.fallback.forward_batch(obs);
+        }
+        match rx.recv_timeout(Self::TIMEOUT) {
+            Ok(Ok(outputs))
+                if outputs.len() == obs.len()
+                    && outputs.iter().zip(obs).all(|(out, o)| out.logits.len() == o.n_acts()) =>
+            {
+                outputs
+            }
+            Ok(Ok(_)) => {
+                self.trigger_fallback("invalid_output");
+                self.fallback.forward_batch(obs)
+            }
+            Ok(Err(err)) => {
+                self.trigger_fallback(&err);
+                self.fallback.forward_batch(obs)
+            }
+            Err(_) => {
+                self.pending.lock().unwrap().remove(&req_id);
+                self.trigger_fallback("timeout");
+                self.fallback.forward_batch(obs)
+            }
+        }
+    }
+}
 
 /// Where a game's log lines go as they're written, with their turn
 pub type LogSink = Arc<std::sync::Mutex<Vec<(u32, String)>>>;
@@ -62,6 +243,8 @@ pub struct TableRules {
     pub hints_left: Option<u32>,
     /// a Career table's setup (`setup`: `CareerSetup.hostSetup`), as Java's `CareerSetup.apply` plays it
     pub setup: Option<CareerSetup>,
+    /// optional in-browser neural AI config (Solo Play & Custom Tables only; blocked on Ranked/Career)
+    pub local_ai: Option<LocalAiConfig>,
 }
 
 /// A side's edge: its life set, then a life bonus, extra cards, permanents and an emblem (`CareerSetup.edge`), and
@@ -278,6 +461,7 @@ impl Default for TableRules {
             no_practice: None,
             hints_left: None,
             setup: None,
+            local_ai: None,
         }
     }
 }
@@ -297,6 +481,7 @@ impl TableRules {
             no_practice: v["noPractice"].as_str().map(String::from),
             hints_left: v["hintsLeft"].as_u64().map(|n| n as u32),
             setup: CareerSetup::of(&v["setup"]),
+            local_ai: LocalAiConfig::of(&v["localAi"]),
         }
     }
 
@@ -321,6 +506,9 @@ impl TableRules {
         }
         if let Some(setup) = &self.setup {
             v["setup"] = setup.json();
+        }
+        if let Some(local_ai) = &self.local_ai {
+            v["localAi"] = local_ai.json();
         }
         v
     }
@@ -452,6 +640,7 @@ pub struct HostedGame {
     pub chat_id: String,
     calls: Sender<(Seat, Call)>,
     pub events: Receiver<Event>,
+    pub ai_eval_inbox: AiEvalInbox,
     thread: Option<JoinHandle<Ended>>,
     /// the first human's seat, whose calls `call` sends
     seat: Seat,
@@ -491,12 +680,14 @@ impl HostedGame {
         let chat_id = Ids::chat_of(&start.game_id);
         let (calls, calls_in) = calls;
         let (events_out, events) = channel();
+        let ai_eval_inbox = AiEvalInbox::new();
+        let ai_eval_pending = Arc::clone(&ai_eval_inbox.pending);
         let game_id = start.game_id.clone();
         let chat = chat_id.clone();
         let thread = std::thread::Builder::new()
             .name(format!("host {}", start.game_id))
             .spawn(move || {
-                let mut host = Host::new(start, &db, chat, calls_in, events_out);
+                let mut host = Host::new(start, &db, chat, calls_in, events_out, ai_eval_pending);
                 let run = catch_unwind(AssertUnwindSafe(|| host.play(&db)));
                 let ended = match run {
                     Ok(ended) => ended,
@@ -530,13 +721,18 @@ impl HostedGame {
                 ended
             })
             .map_err(|e| e.to_string())?;
-        Ok(HostedGame { game_id, chat_id, calls, events, thread: Some(thread), seat })
+        Ok(HostedGame { game_id, chat_id, calls, events, ai_eval_inbox, thread: Some(thread), seat })
     }
 
     /// Its parts, for a host that keeps the calls and the events apart: where calls go, the events, the thread
     pub fn split(mut self) -> (Sender<(Seat, Call)>, Receiver<Event>, JoinHandle<Ended>) {
         let thread = self.thread.take().expect("a started game");
         (self.calls, self.events, thread)
+    }
+
+    /// Delivers a browser neural evaluation reply directly to the waiting `BrowserRemoteNet`.
+    pub fn ai_eval_inbox(&self) -> AiEvalInbox {
+        self.ai_eval_inbox.clone()
     }
 
     /// A call from the first human
@@ -678,10 +874,19 @@ struct Host {
     line_players: Vec<String>,
     /// the last turn whose start was seen
     turn_seen: u32,
+    /// unregisters per-game `BrowserRemoteNet` from `playmat_ai::net` cache when this host exits
+    _net_guard: RegisteredNetGuard,
 }
 
 impl Host {
-    fn new(start: Start, db: &CardDb, chat_id: String, calls: Receiver<(Seat, Call)>, events: Sender<Event>) -> Host {
+    fn new(
+        start: Start,
+        db: &CardDb,
+        chat_id: String,
+        calls: Receiver<(Seat, Call)>,
+        events: Sender<Event>,
+        ai_eval_pending: AiEvalPending,
+    ) -> Host {
         // a prelude's game is the line's first one, played again: its seed, decks, rules and settings
         let first = start.prelude.as_ref().map(|p| (*p.start).clone()).unwrap_or_else(|| start.clone());
         let mut game = Game::new(2, JavaRandom::new(first.seed).state());
@@ -749,8 +954,43 @@ impl Host {
         }
         let ai = seats.iter().position(|p| !p.human);
         let mut ai_seats = vec![None, None];
+        let mut net_guard = RegisteredNetGuard(None);
         if let Some(ai) = ai {
-            ai_seats[ai] = first.rules.ai_config();
+            if let Some(ref local_ai) = start.rules.local_ai {
+                let owner_seat = start
+                    .seats
+                    .iter()
+                    .enumerate()
+                    .find(|(_, s)| s.human && s.name.eq_ignore_ascii_case(&local_ai.owner_user))
+                    .map(|(i, _)| i)
+                    .or_else(|| start.seats.iter().position(|s| s.human));
+                let fallback = playmat_ai::net::of(&None);
+                let key = format!("browser:{}:{}", start.game_id, ai);
+                let remote = Arc::new(BrowserRemoteNet {
+                    name: local_ai.model_id.clone(),
+                    game_id: start.game_id.clone(),
+                    model_id: local_ai.model_id.clone(),
+                    quant: local_ai.quant.clone(),
+                    buckets: local_ai.buckets,
+                    owner_seat,
+                    events: events.clone(),
+                    pending: ai_eval_pending,
+                    next_id: AtomicU64::new(1),
+                    fallback,
+                    fallen_back: AtomicBool::new(false),
+                });
+                playmat_ai::net::register_custom(&key, remote);
+                net_guard = RegisteredNetGuard(Some(key.clone()));
+                let mut cfg = playmat_ai::entrants::seat(Some(10), None).unwrap_or_default();
+                cfg.net = Some(key);
+                cfg.iters = local_ai.iters.clamp(1, 512);
+                cfg.par = 16;
+                cfg.threads = 1;
+                cfg.time_ms = 0;
+                ai_seats[ai] = Some(cfg);
+            } else {
+                ai_seats[ai] = first.rules.ai_config();
+            }
         }
         let record = start.record.as_ref().and_then(|path| match crate::record::Recorder::create(path, &start) {
             Ok(r) => Some(r),
@@ -830,6 +1070,7 @@ impl Host {
             players,
             line_players,
             turn_seen: 0,
+            _net_guard: net_guard,
         }
     }
 
@@ -2542,7 +2783,7 @@ mod tests {
         let (events_out, events) = channel::<Event>();
         let thread = std::thread::spawn(move || {
             let db = playmat_engine::cards();
-            let mut h = Host::new(start, &db, "chat".into(), calls_in, events_out);
+            let mut h = Host::new(start, &db, "chat".into(), calls_in, events_out, Default::default());
             let mut game = h.game.clone();
             let spell = game.create_obj(db.get("Call of the Conclave").unwrap().clone(), 1, Zone::Hand);
             game.player_mut(1).hand.push(spell);

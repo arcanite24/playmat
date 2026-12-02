@@ -8,6 +8,7 @@ publish.workspace = true
 
 [dependencies]
 playmat-engine = { path = "../playmat-engine" }
+playmat-infer = { path = "../playmat-infer" }
 matrixmultiply = "0.3"
 sha2 = "0.10"
 libm = { version = "0.2", optional = true }

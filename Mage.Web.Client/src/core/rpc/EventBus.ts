@@ -57,6 +57,11 @@ export class EventBus {
 
   /** @returns false when the event was skipped as outdated */
   dispatch(event: ServerEvent): boolean {
+    const method = event.method as string;
+    // Internal browser-AI bridge events are handled directly on RpcClient.onEvent
+    if (method === 'AI_EVAL_REQ' || method === 'AI_EVAL_FALLBACK') {
+      return false;
+    }
     const delivery = CALLBACK_DELIVERY[event.method];
     if (delivery === undefined) {
       console.warn(`[events] Unknown server event ${event.method}`);

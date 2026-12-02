@@ -8,6 +8,7 @@ import { RichText } from '../i18n/RichText';
 import type { InviteCheck, ServerInfo } from '../../protocol/generated/views';
 import type { StarterDeck } from '../stores/decks';
 import { useSession } from '../stores/session';
+import { usePlay } from '../stores/play';
 import { notify } from '../stores/toasts';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
@@ -559,6 +560,24 @@ export function LoginScreen() {
           <button type="button" className={styles.linkButton} onClick={() => switchMode('sit')}>
             <ArrowLeft size={15} aria-hidden="true" /> {t('login.back')}
           </button>
+        )}
+        {mode === 'sit' && (
+          <Button
+            type="button"
+            variant="quiet"
+            busy={working}
+            onClick={async () => {
+              setWorking(true);
+              try {
+                const gameId = await usePlay.getState().playOfflineVsAi();
+                if (gameId) navigate(`/game/${gameId}`);
+              } finally {
+                setWorking(false);
+              }
+            }}
+          >
+            Play Offline vs Browser AI
+          </Button>
         )}
         <nav className={styles.legal} aria-label={t('shell.about')}>
           <Link to="/about" className={styles.about}>{t('shell.about')}</Link>

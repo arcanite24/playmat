@@ -163,8 +163,18 @@ final class LobbyApi {
                         .params(of("sessionId", STRING), of("roomId", UUID), object("options", "WebMatchOptions"))
                         .returns("TableView")
                         .doc("Create a match table. The creator still has to join a seat.")
-                        .handler(call -> ctx.server.roomCreateTable(call.string(0), call.uuid(1),
-                                OptionsMapper.toMatchOptions(call.jsonObject(2)))),
+                        .handler(call -> {
+                            com.google.gson.JsonObject raw = call.jsonObject(2);
+                            mage.view.TableView table = ctx.server.roomCreateTable(call.string(0), call.uuid(1),
+                                    OptionsMapper.toMatchOptions(raw));
+                            if (table != null && raw != null && raw.has("localAi") && raw.get("localAi").isJsonObject()) {
+                                com.google.gson.JsonObject localAi = sanitizeLocalAi(ctx, call.string(0), raw.getAsJsonObject("localAi"));
+                                if (localAi != null) {
+                                    mage.server.RustHost.registerLocalAi(table.getTableId(), localAi);
+                                }
+                            }
+                            return table;
+                        }),
 
                 RpcMethod.named("roomJoinTable")
                         .session(0)
@@ -300,5 +310,31 @@ final class LobbyApi {
                         .doc("Chat of a room.")
                         .handler(call -> ctx.server.chatFindByRoom(call.uuid(0)))
         );
+    }
+
+    private static com.google.gson.JsonObject sanitizeLocalAi(ApiContext ctx, String sessionId, com.google.gson.JsonObject raw) {
+        if (raw == null || !raw.has("modelId") || !raw.get("modelId").isJsonPrimitive()) {
+            return null;
+        }
+        String modelId = raw.get("modelId").getAsString().trim();
+        if (!modelId.matches("[a-z0-9-]{2,48}")) {
+            return null;
+        }
+        String quant = raw.has("quant") && raw.get("quant").isJsonPrimitive() ? raw.get("quant").getAsString().trim() : "q8_0";
+        if (!"q8_0".equals(quant) && !"q4_0".equals(quant) && !"f32".equals(quant)) {
+            quant = "q8_0";
+        }
+        int iters = raw.has("iters") && raw.get("iters").isJsonPrimitive() ? raw.get("iters").getAsInt() : 128;
+        iters = Math.max(1, Math.min(512, iters));
+        int buckets = raw.has("buckets") && raw.get("buckets").isJsonPrimitive() && raw.get("buckets").getAsInt() == 32768
+                ? 32768 : 4096;
+        String ownerUser = ctx.sessions.userName(sessionId).orElse("");
+        com.google.gson.JsonObject out = new com.google.gson.JsonObject();
+        out.addProperty("modelId", modelId);
+        out.addProperty("quant", quant);
+        out.addProperty("iters", iters);
+        out.addProperty("buckets", buckets);
+        out.addProperty("ownerUser", ownerUser);
+        return out;
     }
 }

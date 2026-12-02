@@ -24,6 +24,13 @@ export interface EmblemCardOption {
   amount?: number;
 }
 
+export interface LocalAiOption {
+  modelId: string;
+  quant: 'q8_0' | 'q4_0' | 'f32';
+  iters: number;
+  buckets: 4096 | 32768;
+}
+
 export interface WebMatchOptions {
   name?: string;
   gameType?: string;
@@ -56,6 +63,8 @@ export interface WebMatchOptions {
   playerTypes?: (PlayerType | string)[];
   perPlayerEmblemCards?: EmblemCardOption[];
   globalEmblemCards?: EmblemCardOption[];
+  /** Optional in-browser neural AI configuration (Solo and Custom Tables only; blocked server-side on Ranked/Career). */
+  localAi?: LocalAiOption;
 }
 
 export interface WebLimitedOptions {

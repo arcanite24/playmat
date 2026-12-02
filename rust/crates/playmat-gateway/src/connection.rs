@@ -770,6 +770,12 @@ fn hosted_call(
             });
             return Some(HostReply::Later(answer));
         }
+        "aiEvalReply" => {
+            let request_id = request.params.get(1).and_then(Value::as_u64).unwrap_or(0);
+            let outputs = request.params.get(2).unwrap_or(&Value::Null);
+            let error = request.params.get(3).and_then(Value::as_str);
+            return Some(Now(Value::Bool(hosted.ai_eval_reply(request_id, outputs, error))));
+        }
         "gameStateResync" => {
             let state = shared.states.lock().unwrap().resync(game_id);
             if let Some(state) = state {

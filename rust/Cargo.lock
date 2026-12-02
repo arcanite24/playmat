@@ -1690,11 +1690,24 @@ dependencies = [
  "libm",
  "matrixmultiply",
  "playmat-engine",
+ "playmat-infer",
  "pollster",
  "serde",
  "serde_json",
  "sha2",
  "wgpu",
+]
+
+[[package]]
+name = "playmat-browser-ai-wasm"
+version = "0.1.0"
+dependencies = [
+ "playmat-ai",
+ "playmat-engine",
+ "playmat-host",
+ "playmat-infer",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1737,6 +1750,14 @@ dependencies = [
  "flate2",
  "playmat-ai",
  "playmat-engine",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "playmat-infer"
+version = "0.1.0"
+dependencies = [
  "serde",
  "serde_json",
 ]

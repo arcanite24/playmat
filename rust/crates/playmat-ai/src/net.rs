@@ -317,7 +317,7 @@ pub struct Mlp {
 }
 
 /// The network's outputs for one observation
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Output {
     /// one logit per action
     pub logits: Vec<f32>,
@@ -1920,19 +1920,124 @@ impl RemoteNet {
     }
 }
 
-/// A network: the first, pooled one, the transformer, or a GPU-batched remote server (`tcp://...`)
+/// A `.pmweb` quantized / native-precision browser & CPU neural model (`Rel-Tx`, `TxV2`, `TxV3`).
+#[derive(Clone, Debug)]
+pub struct PmWebNet {
+    pub name: String,
+    pub model: playmat_infer::PmWebModel,
+}
+
+#[derive(Default)]
+struct PmWebScratch {
+    ws: playmat_infer::Workspace,
+    rel_idx: Vec<i32>,
+    rel_type: Vec<i32>,
+    act_ent: Vec<i32>,
+}
+
+thread_local! {
+    static PMWEB_SCRATCH: RefCell<PmWebScratch> = RefCell::new(PmWebScratch::default());
+}
+
+impl PmWebNet {
+    pub fn parse(name: &str, bytes: &[u8]) -> Result<Self, String> {
+        let model = playmat_infer::PmWebModel::from_bytes(bytes)?;
+        Ok(Self { name: name.to_string(), model })
+    }
+
+    pub fn forward(&self, o: &Obs) -> Output {
+        PMWEB_SCRATCH.with(|cell| {
+            let mut sc = cell.borrow_mut();
+            let ent_stride = obs_ent_stride(o);
+            let act_stride = obs_act_stride(o);
+            let rel_k = obs_rel_stride(o);
+            sc.rel_idx.clear();
+            sc.rel_idx.extend(o.ent_rel_idx.iter().map(|&v| if v == NO_ENT { -1 } else { v as i32 }));
+            sc.rel_type.clear();
+            sc.rel_type.extend(o.ent_rel_type.iter().map(|&v| v as i32));
+            sc.act_ent.clear();
+            sc.act_ent.extend(o.act_ent_idx.iter().map(|&v| if v == NO_ENT { -1 } else { v as i32 }));
+
+            let PmWebScratch { ws, rel_idx, rel_type, act_ent } = &mut *sc;
+            let sample = playmat_infer::SampleInput {
+                glob: &o.glob,
+                ent_ids: &o.ent_ids,
+                ents: &o.ents,
+                ent_stride,
+                ent_rel_idx: rel_idx,
+                ent_rel_type: rel_type,
+                rel_k,
+                act_ids: &o.act_ids,
+                acts: &o.acts,
+                act_stride,
+                act_ent_idx: act_ent,
+            };
+            let out = self.model.eval_sample(&sample, ws);
+            Output { logits: out.logits, value: out.value_logit, h: out.trunk_h, act_q: out.act_q }
+        })
+    }
+
+    pub fn state(&self, o: &Obs) -> (Vec<f32>, f32) {
+        let out = self.forward(o);
+        (out.h, out.value)
+    }
+
+    pub fn belief(&self, h: &[f32], cards: &[u32]) -> Vec<f32> {
+        PMWEB_SCRATCH.with(|cell| {
+            let mut sc = cell.borrow_mut();
+            self.model.belief(h, cards, &mut sc.ws)
+        })
+    }
+
+    pub fn threat(&self, h: &[f32]) -> [f32; BELIEF_META_F] {
+        let mut out = [f32::NAN; BELIEF_META_F];
+        let raw = PMWEB_SCRATCH.with(|cell| {
+            let mut sc = cell.borrow_mut();
+            self.model.threat(h, &mut sc.ws)
+        });
+        let n = out.len().min(raw.len());
+        out[..n].copy_from_slice(&raw[..n]);
+        out
+    }
+}
+
+/// Custom pluggable neural evaluator (used by remote browser AI bridges and async WebGPU batch runners).
+pub trait CustomNet: Send + Sync + std::fmt::Debug {
+    fn name(&self) -> &str;
+    fn buckets(&self) -> usize;
+    fn forward_batch(&self, obs: &[Obs], need_h: bool) -> Vec<Output>;
+    fn has_belief(&self) -> bool {
+        false
+    }
+    fn belief(&self, _h: &[f32], cards: &[u32]) -> Vec<f32> {
+        vec![0.0; cards.len()]
+    }
+    fn has_threat(&self) -> bool {
+        false
+    }
+    fn threat(&self, _h: &[f32]) -> [f32; BELIEF_META_F] {
+        [f32::NAN; BELIEF_META_F]
+    }
+}
+
+/// A network: the first, pooled one, the transformer, a `.pmweb` bundle, a custom evaluator, or a remote server (`tcp://...`)
 // `Tx` is large, but a game holds one `Arc<Net>`, so boxing it buys nothing
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
 pub enum Net {
     Mlp(Mlp),
     Tx(Tx),
+    PmWeb(Arc<PmWebNet>),
+    Custom(Arc<dyn CustomNet>),
     Remote(Arc<RemoteNet>),
 }
 
 impl Net {
-    /// Reads a `.pmnet` file's bytes (the header's `arch` says which network)
+    /// Reads a `.pmnet` or `.pmweb` file's bytes (auto-detects `PMWB` magic for `.pmweb`)
     pub fn parse(name: &str, bytes: &[u8]) -> Result<Net, String> {
+        if bytes.starts_with(playmat_infer::PMWEB_MAGIC) {
+            return Ok(Net::PmWeb(Arc::new(PmWebNet::parse(name, bytes)?)));
+        }
         let (header, _) = read(bytes)?;
         if header["arch"].as_str() == Some("tx") {
             Ok(Net::Tx(Tx::parse(name, bytes)?))
@@ -1945,6 +2050,8 @@ impl Net {
         match self {
             Net::Mlp(n) => &n.name,
             Net::Tx(n) => &n.name,
+            Net::PmWeb(n) => &n.name,
+            Net::Custom(n) => n.name(),
             Net::Remote(n) => &n.name,
         }
     }
@@ -1955,6 +2062,8 @@ impl Net {
         match self {
             Net::Mlp(n) => (n.emb.len() / n.dim.max(1)).max(obs::BUCKETS as usize),
             Net::Tx(n) => (n.emb.len() / n.dim.max(1)).max(obs::BUCKETS as usize),
+            Net::PmWeb(n) => n.model.buckets().max(obs::BUCKETS as usize),
+            Net::Custom(n) => n.buckets().max(obs::BUCKETS as usize),
             Net::Remote(n) => n.buckets.max(obs::BUCKETS as usize),
         }
     }
@@ -1964,6 +2073,11 @@ impl Net {
         match self {
             Net::Mlp(n) => n.state(o),
             Net::Tx(n) => n.state(o),
+            Net::PmWeb(n) => n.state(o),
+            Net::Custom(n) => {
+                let out = n.forward_batch(std::slice::from_ref(o), true).into_iter().next().unwrap_or_default();
+                (out.h, out.value)
+            }
             Net::Remote(n) => n.state(o),
         }
     }
@@ -1973,6 +2087,8 @@ impl Net {
         match self {
             Net::Mlp(n) => n.forward(o),
             Net::Tx(n) => n.forward(o),
+            Net::PmWeb(n) => n.forward(o),
+            Net::Custom(n) => n.forward_batch(std::slice::from_ref(o), true).into_iter().next().unwrap_or_default(),
             Net::Remote(n) => n.forward(o),
         }
     }
@@ -1981,6 +2097,8 @@ impl Net {
     pub fn forward_batch(&self, obs: &[Obs]) -> Vec<Output> {
         match self {
             Net::Remote(n) => n.forward_batch(obs),
+            Net::Custom(n) => n.forward_batch(obs, false),
+            Net::PmWeb(n) => obs.iter().map(|o| n.forward(o)).collect(),
             Net::Tx(n) => obs.iter().map(|o| n.forward(o)).collect(),
             Net::Mlp(n) => obs.iter().map(|o| n.forward(o)).collect(),
         }
@@ -1990,6 +2108,8 @@ impl Net {
         match self {
             Net::Mlp(n) => n.belief.is_some(),
             Net::Tx(_) => true,
+            Net::PmWeb(n) => n.model.has_belief(),
+            Net::Custom(n) => n.has_belief(),
             Net::Remote(n) => n.belief.is_some(),
         }
     }
@@ -1999,6 +2119,8 @@ impl Net {
         match self {
             Net::Mlp(n) => n.belief(h, cards),
             Net::Tx(n) => n.belief(h, cards),
+            Net::PmWeb(n) => n.belief(h, cards),
+            Net::Custom(n) => n.belief(h, cards),
             Net::Remote(n) => n.belief(h, cards),
         }
     }
@@ -2007,6 +2129,8 @@ impl Net {
         match self {
             Net::Mlp(_) => false,
             Net::Tx(n) => n.threat.is_some(),
+            Net::PmWeb(n) => n.model.has_threat(),
+            Net::Custom(n) => n.has_threat(),
             Net::Remote(n) => n.threat.is_some(),
         }
     }
@@ -2015,6 +2139,8 @@ impl Net {
         match self {
             Net::Mlp(_) => [f32::NAN; BELIEF_META_F],
             Net::Tx(n) => n.threat(h),
+            Net::PmWeb(n) => n.threat(h),
+            Net::Custom(n) => n.threat(h),
             Net::Remote(n) => n.threat(h),
         }
     }
@@ -2031,16 +2157,34 @@ pub fn softmax(logits: &[f32], temp: f32) -> Vec<f32> {
 
 static CACHE: OnceLock<Mutex<HashMap<String, Arc<Net>>>> = OnceLock::new();
 
-/// Registers raw `.pmnet` bytes in the process network cache under `key` (used by WASM / in-memory workers).
+/// Registers raw `.pmnet` or `.pmweb` bytes in the process network cache under `key` (replaces any existing entry).
 pub fn register_bytes(key: &str, bytes: &[u8]) -> Result<Arc<Net>, String> {
+    let net = Arc::new(Net::parse(key, bytes)?);
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let mut map = cache.lock().unwrap();
-    if let Some(n) = map.get(key) {
-        return Ok(Arc::clone(n));
-    }
-    let net = Arc::new(Net::parse(key, bytes)?);
     map.insert(key.to_string(), Arc::clone(&net));
     Ok(net)
+}
+
+/// Registers a custom neural evaluator under `key` (used by remote browser AI seats and async WebGPU batchers).
+pub fn register_custom(key: &str, custom: Arc<dyn CustomNet>) -> Arc<Net> {
+    let net = Arc::new(Net::Custom(custom));
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut map = cache.lock().unwrap();
+    map.insert(key.to_string(), Arc::clone(&net));
+    net
+}
+
+/// Removes a dynamic network entry from the process cache (call on game drop to prevent leaks).
+pub fn unregister(key: &str) {
+    if let Some(cache) = CACHE.get() {
+        cache.lock().unwrap().remove(key);
+    }
+}
+
+/// Looks up an already-registered network by key without hitting the filesystem.
+pub fn get_cached(key: &str) -> Option<Arc<Net>> {
+    CACHE.get().and_then(|c| c.lock().unwrap().get(key).cloned())
 }
 
 /// The network at `path`, read once per process (`builtin`: shipped net; `tcp://host:port`: GPU inference server)
@@ -2106,7 +2250,7 @@ mod tests {
                     let bl = mlp.belief.as_ref().unwrap();
                     (mlp.dim as u32, mlp.trunk2.out as u32, mlp.emb.clone(), bl.w.clone(), bl.b.clone(), None)
                 }
-                Net::Remote(_) => unreachable!(),
+                Net::PmWeb(_) | Net::Custom(_) | Net::Remote(_) => unreachable!(),
             };
             let flags: u8 = 1 | (if tw_opt.is_some() { 2 } else { 0 }) | 0x80;
             let mut hs = Vec::new();

@@ -70,7 +70,7 @@ pub const NUM_REL_TYPES: usize = 4;
 const GY_TOP_K: usize = 16;
 
 /// One seat's view of a game at a question
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Obs {
     pub glob: Vec<f32>,
     /// `ENT_F` features per entity, flat

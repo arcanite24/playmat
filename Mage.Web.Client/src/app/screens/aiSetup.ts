@@ -2,6 +2,14 @@ import type { MessageKey, Translate } from '../i18n';
 import type { AiOptions, AiType } from '../stores/play';
 import { opponentSource } from '../solo/freePlay';
 
+const BROWSER_MODEL_LABELS: Record<string, string> = {
+  'sparkthopter-v1': 'Sparkthopter v1',
+  'spellweaver-v1': 'Spellweaver v1',
+  'riftmage-v1': 'Riftmage v1',
+  'grand-artificer-v1': 'Grand Artificer v1',
+  'astral-wyrm-v1': 'Astral Wyrm v1',
+};
+
 /** The server AI's skill (1-10) behind each difficulty. */
 export const DIFFICULTIES: { label: MessageKey; skill: number; detail: MessageKey }[] = [
   { label: 'ai.difficulty.easy', skill: 1, detail: 'ai.difficulty.easy.detail' },
@@ -44,7 +52,14 @@ export function aiDeckLabel(t: Translate, options: AiOptions, rosterName: string
 
 /** One line describing the AI setup, for the Play zone; `adaptiveLabel` stands in for the difficulty when adaptive. */
 export function describeAi(t: Translate, options: AiOptions, deckName: string | null, adaptiveLabel?: string): string {
-  const difficulty = options.adaptive && adaptiveLabel ? adaptiveLabel : t(difficultyOf(options.skill).label);
+  const browserLabel = options.aiSource === 'browser' && options.opponents === 1
+    ? (BROWSER_MODEL_LABELS[options.browserModelId] ?? options.browserModelId)
+    : null;
+  const difficulty = browserLabel
+    ? browserLabel
+    : options.adaptive && adaptiveLabel
+      ? adaptiveLabel
+      : t(difficultyOf(options.skill).label);
   const parts = [
     options.opponents > 1 ? t('ai.summary.many', { count: options.opponents, difficulty }) : t('ai.summary.one', { difficulty }),
     deckName ?? t(options.rules === 'deck' ? 'ai.summary.metaDeck' : 'ai.summary.randomDeck'),

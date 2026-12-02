@@ -1,4 +1,4 @@
-import type { WebMatchOptions } from '../../protocol/options';
+import type { LocalAiOption, WebMatchOptions } from '../../protocol/options';
 import type {
   MatchBufferTime, MatchTimeLimit, MulliganType, MultiplayerAttackOption, RangeOfInfluence, SkillLevel,
 } from '../../protocol/generated/views';
@@ -119,6 +119,8 @@ export function matchOptions(input: {
   advanced?: Partial<TableAdvanced>;
   /** players kept off the table and out of its games */
   bannedUsers?: string[];
+  /** optional in-browser neural AI config for Solo or Custom Tables */
+  localAi?: LocalAiOption;
 }): WebMatchOptions {
   const advanced = { ...DEFAULT_ADVANCED, ...input.advanced };
   const multiplayer = input.playerTypes.length > 2;
@@ -142,6 +144,7 @@ export function matchOptions(input: {
     planeChase: advanced.planeChase,
   };
   if (input.bannedUsers?.length) options.bannedUsers = input.bannedUsers;
+  if (input.localAi) options.localAi = input.localAi;
   if (multiplayer) {
     options.attackOption = advanced.attackOption;
     options.range = advanced.range;

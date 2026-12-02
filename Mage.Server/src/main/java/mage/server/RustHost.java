@@ -81,6 +81,22 @@ public final class RustHost {
     }
 
     private static final Map<UUID, Hosted> HOSTED = new ConcurrentHashMap<>();
+    /** optional in-browser neural AI configs registered when a player creates a Solo or Custom table */
+    private static final Map<UUID, JsonObject> LOCAL_AI = new ConcurrentHashMap<>();
+
+    /**
+     * Associates a validated browser neural AI config with a newly created table.
+     * Ranked, Career, and Tournament tables always ignore this at host time.
+     */
+    public static void registerLocalAi(UUID tableId, JsonObject config) {
+        if (tableId == null || config == null) {
+            return;
+        }
+        if (LOCAL_AI.size() > 2048) {
+            LOCAL_AI.clear();
+        }
+        LOCAL_AI.put(tableId, config.deepCopy());
+    }
     /**
      * the Career tables the host plays (docs/rust/GameHost.md, Career tables): the roster's duels, campaign nodes,
      * gauntlet fights and the weekly challenge. What a run carries between fights (wounds, relics, levels) reaches the
@@ -338,6 +354,14 @@ public final class RustHost {
             data.addProperty("bufferTime", match.getOptions().getMatchBufferTime().getBufferSecs());
             // a solo table's game saves itself at each turn's start: the host sends its line (hostGameTurn)
             data.addProperty("lines", mage.server.solo.SoloGames.get().isSolo(tableId));
+            // Browser neural AI (Solo Play and Custom Tables only; blocked server-side on Ranked, Career, Tournament)
+            JsonObject localAi = LOCAL_AI.get(tableId);
+            if (localAi != null
+                    && !mage.server.ladder.RankedService.isRanked(tableId)
+                    && career == null
+                    && !isTournamentTable(managers, tableId)) {
+                data.add("localAi", localAi.deepCopy());
+            }
             if (line != null) {
                 data.add("prelude", line);
             }

@@ -22,6 +22,7 @@ import { motionAllowed } from './flip';
 import { changeIn } from './beats';
 import { useCountedNumber } from './useCountedNumber';
 import { useSettings } from '../stores/settings';
+import { useBrowserAi } from '../../core/ai/browserAiManager';
 import styles from './PlayerPlate.module.css';
 
 export interface PlayerPlateProps {
@@ -199,6 +200,10 @@ export function PlayerPlate({
   ) : <span aria-hidden="true">{sigil ? <SigilIcon sigil={sigil} size="1em" /> : initial}</span>;
   // the supporter ring, when worn, is the plate's frame; otherwise an earned one (B296) is drawn round the disc
   const supporterRing = look?.frame === 'supporter-ring';
+  const activeMatchAi = useBrowserAi((s) => s.activeMatchAi);
+  const browserAiTag = !isMe && aiOpponent && activeMatchAi
+    ? `v${activeMatchAi.version} · ${activeMatchAi.offline ? 'Offline' : 'Browser'} ${activeMatchAi.backend === 'webgpu' ? 'WebGPU' : 'CPU'}`
+    : null;
 
   return (
     <div
@@ -259,10 +264,11 @@ export function PlayerPlate({
           )}
           {outOfRange && !out && <span className={styles.range} title="Outside your range of influence">Out of range</span>}
         </div>
-        {(look?.title || !!look?.badges?.length) && (
+        {(look?.title || !!look?.badges?.length || browserAiTag) && (
           // the title in its rarity's colour (B299), then the badges the player shows off
           <div className={styles.titleRow}>
             {look?.title && <span className={styles.title} style={{ color: titleColor(look.title) }}>{titleName(look.title)}</span>}
+            {!look?.title && browserAiTag && <span className={styles.title}>{browserAiTag}</span>}
             <ShowcaseBadges badges={look?.badges} />
           </div>
         )}

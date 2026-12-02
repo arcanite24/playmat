@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api, events, rpc } from '../connection';
 import { GameSession, type GameSessionMode } from '../../core/game/gameSession';
+import type { OfflineSoloHandle } from '../../core/ai/offlineSoloTransport';
 import { leaveRequest, type LeaveRequest } from '../../core/game/leave';
 import { stripMarkup } from '../../core/game/prompt';
 import { attention } from './attention';
@@ -35,6 +36,8 @@ interface GamesState {
   latestGameId: string | null;
   tables: Record<string, GameTable>;
   open(gameId: string, playerId: string | null, mode: GameSessionMode, table?: GameTable): GameSession;
+  /** Opens a 100% pure-local offline solo game backed by the in-browser WASM host. */
+  openOffline(handle: OfflineSoloHandle): GameSession;
   /** Leave a game: tells the server (stop watching, quit the match...) and drops the local session. */
   close(gameId: string): void;
   /** Drops the local session only (the server has moved on, e.g. to the next game of the match). */
@@ -44,6 +47,7 @@ interface GamesState {
 /** A question the player leaves open this long (auto-pass would have answered it) calls them back to the tab. */
 const ATTENTION_DELAY_MS = 1500;
 const stopWatching = new Map<string, () => void>();
+const offlineHandles = new Map<string, OfflineSoloHandle>();
 
 /**
  * The way back (usePlay's return path) when it belongs to a game opening at this table: a start is still on its way
@@ -128,7 +132,33 @@ export const useGames = create<GamesState>((set, get) => ({
     return session;
   },
 
+  openOffline(handle) {
+    const existing = get().sessions[handle.gameId];
+    if (existing) return existing;
+    const session = new GameSession(handle.api, handle.events, {
+      gameId: handle.gameId,
+      playerId: handle.playerId,
+      mode: 'play',
+    });
+    offlineHandles.set(handle.gameId, handle);
+    set((state) => ({
+      sessions: { ...state.sessions, [handle.gameId]: session },
+      latestGameId: handle.gameId,
+    }));
+    void handle.api.gameJoin(handle.gameId).catch((error) => {
+      notify('Could not start offline game', String(error?.message ?? error), 'error');
+    });
+    return session;
+  },
+
   close(gameId) {
+    const offline = offlineHandles.get(gameId);
+    if (offline) {
+      offlineHandles.delete(gameId);
+      void offline.dispose().catch(() => undefined);
+      get().forget(gameId);
+      return;
+    }
     const session = get().sessions[gameId];
     if (session) {
       const { mode, gameOver, endInfo } = session.getState();

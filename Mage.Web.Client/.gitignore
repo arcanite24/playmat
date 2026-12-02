@@ -32,3 +32,6 @@ coverage
 
 # the GitHub release's notes, written by the image workflow for a release build (scripts/release-notes-plugin.ts)
 release-notes.md
+
+# compiled in-browser neural AI WASM runtime (built by scripts/build-browser-ai-wasm.sh or Dockerfile.web)
+public/wasm/*.wasm

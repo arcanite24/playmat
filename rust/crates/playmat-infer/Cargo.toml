@@ -1,0 +1,11 @@
+[package]
+name = "playmat-infer"
+description = "High-performance browser & native neural inference runtime for Playmat (.pmweb Q8_0/Q4_0/F32, WASM SIMD128, and WebGPU WGSL)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

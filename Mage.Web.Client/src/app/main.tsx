@@ -23,6 +23,7 @@ import './stores/lobby';
 import './stores/settings';
 import './stores/social';
 import './stores/toasts';
+import { notify } from './stores/toasts';
 import './career/progressionEvents';
 import { NATIVE_APP } from './brand';
 import { imageResolver } from '../core/images/useCardImage';
@@ -48,8 +49,10 @@ function SignedIn() {
     navigate(redirect);
   }, [redirect, navigate]);
 
-  // come back here after signing in
-  if (phase !== 'signedIn') return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
+  // come back here after signing in (pure-local offline solo games bypass server sign-in)
+  const sessions = useGames((state) => state.sessions);
+  const isOfflineGame = location.pathname.startsWith('/game/offline-') && Boolean(sessions[location.pathname.slice(6)]);
+  if (phase !== 'signedIn' && !isOfflineGame) return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
   return (
     <>
       <Outlet />
@@ -68,6 +71,23 @@ useSession.subscribe((state) => {
 
 // uncaught errors and unhandled rejections are reported (to the console by default) and kept for debugging
 installGlobalErrorHandlers();
+// lazy-attach online Browser Neural AI bridge on the first AI_EVAL_REQ event so entry bundle stays lean
+let browserAiBridgeReady = false;
+rpc.onEvent((event) => {
+  const method = event.method as string;
+  if (browserAiBridgeReady || (method !== 'AI_EVAL_REQ' && method !== 'AI_EVAL_FALLBACK')) return;
+  browserAiBridgeReady = true;
+  void import('../core/ai/browserAiManager').then(({ attachBrowserAiBridge }) => {
+    attachBrowserAiBridge(rpc, ({ reason }) => {
+      notify(
+        reason === 'timeout'
+          ? 'Browser AI timed out; switched to server AI for the rest of this game.'
+          : 'Browser AI unavailable; switched to server AI for the rest of this game.',
+        'info',
+      );
+    });
+  });
+});
 // and sent to the game server too, while connected (the admin console lists them)
 setReporter(serverReporter(
   (payload) => (rpc.getStatus() === 'open' ? api.clientReportError(payload) : Promise.resolve(false)),
