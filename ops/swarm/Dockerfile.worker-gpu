@@ -20,14 +20,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && pip3 install --no-cache-dir --index-url https://download.pytorch.org/whl/cu124 torch numpy
 
 COPY --from=build /usr/local/bin/playmat-worker /usr/local/bin/playmat-worker
+COPY ops/swarm/docker-entrypoint.sh /usr/local/bin/mana-entrypoint.sh
+RUN chmod 755 /usr/local/bin/mana-entrypoint.sh
 COPY archbench/ /opt/repo/archbench/
 COPY Mage.Server/career-src/ /opt/repo/Mage.Server/career-src/
 COPY rust/rl/infer_server.py rust/rl/model.py rust/rl/cardtext.py rust/rl/train.py rust/rl/data.py /opt/repo/rust/rl/
 
-ENV MANA_REPO=/opt/repo MANA_WORK=/work MANA_WHEN=always MANA_GPU=auto MANA_INFER_PY=python3
+ENV MANA_REPO=/work/repo MANA_WORK=/work MANA_WHEN=always MANA_GPU=auto MANA_INFER_PY=python3 MANA_AUTO_UPDATE=1
 RUN mkdir /work && chown 65534:65534 /work
 USER 65534:65534
 VOLUME /work
 WORKDIR /work
-ENTRYPOINT ["/usr/local/bin/playmat-worker"]
+ENTRYPOINT ["/usr/local/bin/mana-entrypoint.sh"]
 CMD ["run"]

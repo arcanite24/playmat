@@ -19,13 +19,15 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates procps && rm -rf /var/lib/apt/lists/*
 COPY --from=build /usr/local/bin/playmat-worker /usr/local/bin/playmat-worker
+COPY ops/swarm/docker-entrypoint.sh /usr/local/bin/mana-entrypoint.sh
+RUN chmod 755 /usr/local/bin/mana-entrypoint.sh
 # the suites and their decks at their paths in the repository (suite.json names them from its root)
 COPY archbench/ /opt/repo/archbench/
 COPY Mage.Server/career-src/ /opt/repo/Mage.Server/career-src/
-ENV MANA_REPO=/opt/repo MANA_WORK=/work MANA_WHEN=always
+ENV MANA_REPO=/work/repo MANA_WORK=/work MANA_WHEN=always MANA_AUTO_UPDATE=1
 RUN mkdir /work && chown 65534:65534 /work
 USER 65534:65534
 VOLUME /work
 WORKDIR /work
-ENTRYPOINT ["/usr/local/bin/playmat-worker"]
+ENTRYPOINT ["/usr/local/bin/mana-entrypoint.sh"]
 CMD ["run"]

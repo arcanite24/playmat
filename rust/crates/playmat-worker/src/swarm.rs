@@ -125,7 +125,7 @@ pub fn run_with_all_options(
     let mut done = 0;
     let mut waiting = false;
     let mut last_update_check =
-        std::time::Instant::now().checked_sub(Duration::from_secs(6 * 3600)).unwrap_or_else(std::time::Instant::now);
+        std::time::Instant::now().checked_sub(Duration::from_secs(2 * 3600)).unwrap_or_else(std::time::Instant::now);
     let update_pubkey =
         std::env::var("MANA_UPDATE_PUBKEY").unwrap_or_else(|_| crate::update::DEFAULT_RELEASE_PUBKEY_HEX.into());
     if auto_update {
@@ -136,7 +136,7 @@ pub fn run_with_all_options(
         }
     }
     loop {
-        if auto_update && last_update_check.elapsed() >= Duration::from_secs(6 * 3600) {
+        if auto_update && last_update_check.elapsed() >= Duration::from_secs(2 * 3600) {
             last_update_check = std::time::Instant::now();
             match crate::update::check_or_apply_with_repo(
                 &update_repo,
@@ -145,8 +145,16 @@ pub fn run_with_all_options(
                 false,
                 Some(std::path::Path::new(&o.repo)),
             ) {
-                Ok(crate::update::UpdateOutcome::Updated { tag, .. }) => {
+                Ok(crate::update::UpdateOutcome::Updated { tag, path }) => {
                     log(format!("UPDATE installed signed release {tag}; restarting worker"));
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::process::CommandExt;
+                        let err = std::process::Command::new(&path).args(std::env::args_os().skip(1)).exec();
+                        log(format!("UPDATE in-place exec failed ({err}); exiting for supervisor restart"));
+                    }
+                    #[cfg(not(unix))]
+                    let _ = &path;
                     return Ok(());
                 }
                 Ok(crate::update::UpdateOutcome::UpToDate { .. }) => {}
