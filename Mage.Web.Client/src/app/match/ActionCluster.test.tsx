@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, test, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import type { Command, Interaction } from '../../core/game/interaction';
 import { ActionCluster } from './ActionCluster';
@@ -176,5 +176,50 @@ describe('ActionCluster shortcuts', () => {
     render(<ActionCluster interaction={interaction({ mode: 'declareBlockers', mainButton: main })} awaiting={false} status={null} canAct special={false} holdingPriority={false} warning="Fear of Being Hunted must be blocked if able." onCommand={() => undefined} />);
     expect(screen.getByRole('alert').textContent).toBe('Fear of Being Hunted must be blocked if able.');
     expect(screen.getByRole('button', { name: 'OK' })).toBeTruthy();
+  });
+
+  test('holding Space keeps passing priority across prompts, without double-passing on a quick tap or answering non-priority prompts', () => {
+    vi.useFakeTimers();
+    try {
+      const pass = { label: 'Pass', command: { type: 'boolean', value: false } as Command, tone: 'primary' as const, shortcut: 'Space' };
+      const sent: Command[] = [];
+      const baseProps = { awaiting: false, status: null, canAct: true, special: false, holdingPriority: false, onCommand: (command: Command) => sent.push(command) };
+
+      // 1) Quick tap sends exactly one pass even if the next priority prompt arrives right away
+      const { rerender } = render(<ActionCluster {...baseProps} interaction={interaction({ mode: 'priority', mainButton: pass })} />);
+      fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+      expect(sent).toEqual([pass.command]);
+      act(() => void vi.advanceTimersByTime(100));
+      fireEvent.keyUp(window, { key: ' ', code: 'Space' });
+      act(() => void vi.advanceTimersByTime(500));
+      expect(sent).toEqual([pass.command]);
+
+      // 2) Holding Space while waiting engages hold-to-pass and automatically passes once priority arrives
+      sent.length = 0;
+      rerender(<ActionCluster {...baseProps} interaction={interaction({ mode: 'waiting', mainButton: null })} />);
+      fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+      act(() => void vi.advanceTimersByTime(300));
+      expect(screen.getByRole('status').textContent).toMatch(/Holding Space/);
+
+      // first priority prompt arrives -> auto-passes after the beat
+      rerender(<ActionCluster {...baseProps} interaction={interaction({ mode: 'priority', prompt: { kind: 'priority', message: '1', text: '1', options: {} }, mainButton: pass })} />);
+      act(() => void vi.advanceTimersByTime(150));
+      expect(sent).toEqual([pass.command]);
+
+      // non-priority prompt (declareAttackers / question) is NEVER auto-answered while Space stays held
+      const attack = { label: 'Attack All', command: { type: 'string', value: 'special' } as Command, tone: 'attack' as const, shortcut: 'Space' };
+      rerender(<ActionCluster {...baseProps} interaction={interaction({ mode: 'declareAttackers', mainButton: attack })} />);
+      act(() => void vi.advanceTimersByTime(400));
+      expect(sent).toEqual([pass.command]);
+
+      // releasing Space stops hold-to-pass immediately
+      fireEvent.keyUp(window, { key: ' ', code: 'Space' });
+      expect(screen.queryByRole('status')).toBeNull();
+      rerender(<ActionCluster {...baseProps} interaction={interaction({ mode: 'priority', prompt: { kind: 'priority', message: '2', text: '2', options: {} }, mainButton: pass })} />);
+      act(() => void vi.advanceTimersByTime(400));
+      expect(sent).toEqual([pass.command]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

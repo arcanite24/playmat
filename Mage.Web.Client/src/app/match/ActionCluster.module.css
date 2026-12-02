@@ -172,6 +172,25 @@
   background: rgb(var(--decision-rgb) / 0.15);
 }
 
+.holdPass {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgb(var(--mat-rgb) / 0.88);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--decision-rgb) / 0.7);
+  font-family: var(--font-print);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-print-wide);
+  text-transform: uppercase;
+  color: var(--decision);
+}
+
+.holdingSpace {
+  box-shadow: inset 0 0 0 1.5px rgb(var(--decision-rgb) / 0.6);
+  color: var(--decision);
+}
+
 /* Arena's pass turn: a quiet chip when off, lit amber while the turn is being passed */
 .passTurn {
   display: grid;

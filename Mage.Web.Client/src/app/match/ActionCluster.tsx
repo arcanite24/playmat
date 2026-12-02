@@ -1,6 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ChevronsRight, ChevronUp } from 'lucide-react';
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Command, Interaction, PromptButton } from '../../core/game/interaction';
 import type { CardView, PlayerAction } from '../../protocol/generated/views';
 import { useT } from '../i18n';
@@ -62,6 +62,10 @@ function secondaryKeys(button: PromptButton, index: number, isCancel: boolean): 
 }
 
 const UNDO: PromptButton = { label: 'Undo tap', command: { type: 'action', action: 'UNDO' }, tone: 'secondary', shortcut: 'Ctrl+Z' };
+/** How long Space must stay down before hold-to-pass engages (so quick taps never double-pass). */
+const HOLD_SPACE_MS = 280;
+/** Beat between consecutive priority passes while holding Space. */
+const HOLD_PASS_BEAT_MS = 120;
 
 /** The decision corner: what the game is asking, and the one big button that answers it. */
 export function ActionCluster({
@@ -86,6 +90,85 @@ export function ActionCluster({
     return buttons;
   }, [interaction.secondaryButtons, interaction.mode, special, undo]);
   const cancel = secondary.find((button) => button.label === 'Cancel');
+  const [holdingSpace, setHoldingSpace] = useState(false);
+  const modeRef = useRef(interaction.mode);
+  useEffect(() => {
+    modeRef.current = interaction.mode;
+  }, [interaction.mode]);
+
+  // Holding Space keeps passing priority until released (never auto-answers questions, targets, or combat).
+  useEffect(() => {
+    if (!canAct) return;
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
+    let armed = false;
+
+    const isBareSpace = (event: KeyboardEvent) =>
+      (event.code === 'Space' || event.key === ' ') && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+
+    const release = () => {
+      armed = false;
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+      setHoldingSpace(false);
+    };
+
+    function onDown(event: KeyboardEvent) {
+      if (!isBareSpace(event)) {
+        if (armed) release();
+        return;
+      }
+      if (event.repeat) {
+        if (armed) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        return;
+      }
+      if (event.defaultPrevented || event.isComposing || isEditableEventTarget(event.target) || matchKeysBlocked() || keyboardFocusedControl(event.target)) return;
+      if (modeRef.current !== 'priority' && modeRef.current !== 'waiting') return;
+      armed = true;
+      if (modeRef.current === 'waiting') event.preventDefault();
+      holdTimer = setTimeout(() => {
+        holdTimer = null;
+        if (!armed || matchKeysBlocked()) {
+          release();
+          return;
+        }
+        setHoldingSpace(true);
+      }, HOLD_SPACE_MS);
+    }
+
+    function onUp(event: KeyboardEvent) {
+      if (event.code === 'Space' || event.key === ' ') release();
+    }
+
+    function onVisibility() {
+      if (document.hidden) release();
+    }
+
+    window.addEventListener('keydown', onDown, true);
+    window.addEventListener('keyup', onUp, true);
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      release();
+      window.removeEventListener('keydown', onDown, true);
+      window.removeEventListener('keyup', onUp, true);
+      window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [canAct]);
+
+  useEffect(() => {
+    if (!holdingSpace || !canAct || awaiting || autoPassing) return;
+    if (interaction.mode !== 'priority' || !main || matchKeysBlocked()) return;
+    const timer = setTimeout(() => {
+      if (!matchKeysBlocked()) onCommand(main.command);
+    }, HOLD_PASS_BEAT_MS);
+    return () => clearTimeout(timer);
+  }, [holdingSpace, canAct, awaiting, autoPassing, interaction.mode, interaction.prompt, main, onCommand]);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -163,6 +246,11 @@ export function ActionCluster({
             Full control
           </button>
         </KeyTip>
+      )}
+      {holdingSpace && canAct && (
+        <p className={styles.holdPass} role="status">
+          {t('match.holdSpace.active')}
+        </p>
       )}
       {conceding && (
         <p className={styles.conceding} role="status">
@@ -282,7 +370,7 @@ export function ActionCluster({
             </Button>
           </KeyTip>
         ) : deciding ? null : (
-          <div className={styles.waiting}>{awaiting ? 'Sending…' : 'Waiting'}</div>
+          <div className={[styles.waiting, holdingSpace ? styles.holdingSpace : ''].join(' ')}>{awaiting ? 'Sending…' : 'Waiting'}</div>
         )}
         {onPassTurn && canAct && (
           <KeyTip keys="Shift+Enter" label={passTurn ? 'Passing this turn: click to stop' : 'Pass turn: skip to the end of this turn'}>

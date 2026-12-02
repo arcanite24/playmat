@@ -25,6 +25,7 @@ export function KeyboardShortcuts({ open, onOpenChange }: { open: boolean; onOpe
     <Dialog width="lg" open={open} onOpenChange={onOpenChange} title={t('match.shortcuts.title')} description={t('match.shortcuts.note')}>
       <dl className={styles.shortcuts}>
         <div><dt><kbd>{t('match.shortcuts.primaryKeys')}</kbd></dt><dd>{t('match.shortcuts.primary')}</dd></div>
+        <div><dt><kbd>{t('match.shortcuts.holdSpaceKeys')}</kbd></dt><dd>{t('match.shortcuts.holdSpace')}</dd></div>
         {SHORTCUTS.map(({ keys, label }) => <div key={label}><dt><kbd>{keys}</kbd></dt><dd>{t(label)}</dd></div>)}
       </dl>
     </Dialog>
