@@ -331,3 +331,96 @@ async fn rounds_can_be_reprioritized_and_units_cancelled() {
     assert_eq!(lease().await.unwrap().status(), StatusCode::NO_CONTENT);
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[tokio::test]
+async fn failure_cooldown_allows_sole_host_retry() {
+    let tmp = std::env::temp_dir().join(format!("mana-api-cooldown-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(&tmp).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let store = Store::Local(Local::new(tmp.join("store"), base.clone()));
+    let swarm = Swarm::open(&tmp.join("swarm.db").to_string_lossy(), store, &base).await.unwrap();
+    let trainer = swarm.new_token(Role::Trainer, "tr").await.unwrap().token;
+    let worker = swarm.new_token(Role::Worker, "wk").await.unwrap().token;
+    let swarm_db = swarm.db.clone();
+    tokio::spawn(playmat_swarm::serve(listener, swarm));
+
+    let http = reqwest::Client::new();
+    let api = |p: &str| format!("{base}/api/v1{p}");
+    let net_bytes = b"cooldown-net".to_vec();
+    let net_sha = sha256_hex(&net_bytes);
+    let urls: Urls = http
+        .post(api(&format!("/nets/{net_sha}?size={}", net_bytes.len())))
+        .bearer_auth(&trainer)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let put = http.put(&urls.urls[&format!("{net_sha}.pmnet")]).body(net_bytes).send().await.unwrap();
+    assert!(put.status().is_success());
+
+    let u0 = unit(&net_sha);
+    let mut u1 = unit(&net_sha);
+    u1.id = "t-r1-u001".into();
+    http.post(api("/rounds"))
+        .bearer_auth(&trainer)
+        .json(&NewRound { project: "test".into(), run: "api".into(), round: 1, priority: 0, units: vec![u0, u1] })
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+
+    let host: HelloReply = http
+        .post(api("/hello"))
+        .bearer_auth(&worker)
+        .json(&Hello {
+            name: "solo".into(),
+            build: "dev".into(),
+            class: "strict-1".into(),
+            strict: true,
+            threads: 1,
+            os: "test".into(),
+            gpu: None,
+            max_obs: 6,
+        })
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let lease = || http.post(api("/lease")).bearer_auth(&worker).json(&LeaseRequest { host: host.host }).send();
+
+    // Fail u000: immediately excluded during cooldown, so u001 is leased next.
+    let l0: Lease = lease().await.unwrap().json().await.unwrap();
+    assert_eq!(l0.unit.id, "t-r1-u000");
+    http.post(api("/units/t-r1-u000/fail"))
+        .bearer_auth(&worker)
+        .json(&Fail { reason: "transient 500".into() })
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+
+    // Release u001 so both u000 (failed) and u001 (fresh) sit in queue.
+    let l1: Lease = lease().await.unwrap().json().await.unwrap();
+    assert_eq!(l1.unit.id, "t-r1-u001");
+    http.post(api("/units/t-r1-u001/release")).bearer_auth(&worker).send().await.unwrap().error_for_status().unwrap();
+
+    // Age u000's failure past FAILURE_COOLDOWN_SECS: fresh u001 must still win first, then u000 retries!
+    sqlx::query("UPDATE failures SET failed_at = failed_at - ? WHERE unit = 't-r1-u000'")
+        .bind(playmat_swarm::FAILURE_COOLDOWN_SECS + 1)
+        .execute(&swarm_db)
+        .await
+        .unwrap();
+    let next1: Lease = lease().await.unwrap().json().await.unwrap();
+    assert_eq!(next1.unit.id, "t-r1-u001");
+    let next2: Lease = lease().await.unwrap().json().await.unwrap();
+    assert_eq!(next2.unit.id, "t-r1-u000");
+    let _ = std::fs::remove_dir_all(&tmp);
+}

@@ -43,6 +43,47 @@ impl Api {
             .map_err(|e| format!("{path}: {e}"))?;
         check(path, res)
     }
+
+    fn post_retry<B: serde::Serialize>(&self, path: &str, body: &B) -> Result<(), String> {
+        retry_http(path, || {
+            self.post(path, body)?;
+            Ok(())
+        })
+    }
+
+    fn post_json_retry<B: serde::Serialize, T: serde::de::DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<T, String> {
+        retry_http(path, || self.post(path, body)?.json().map_err(|e| format!("{path}: {e}")))
+    }
+}
+
+/// Returns true for client 4xx HTTP errors that should not be retried (excluding 408 Timeout and 429 Too Many Requests).
+fn is_permanent_http_err(err: &str) -> bool {
+    let Some((_, rest)) = err.split_once(": ") else {
+        return false;
+    };
+    let code = rest.split_whitespace().next().unwrap_or("");
+    code.len() == 3 && code.starts_with('4') && code != "408" && code != "429"
+}
+
+fn retry_http<T>(what: &str, mut f: impl FnMut() -> Result<T, String>) -> Result<T, String> {
+    let waits = [2u64, 5, 10];
+    let mut attempt = 0usize;
+    loop {
+        match f() {
+            Ok(v) => return Ok(v),
+            Err(e) if attempt < waits.len() && !is_permanent_http_err(&e) => {
+                let wait = waits[attempt];
+                attempt += 1;
+                eprintln!("RETRY {what} ({attempt}/{}): {e} (waiting {wait}s)", waits.len());
+                std::thread::sleep(Duration::from_secs(wait));
+            }
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 fn check(what: &str, res: reqwest::blocking::Response) -> Result<reqwest::blocking::Response, String> {
@@ -280,12 +321,15 @@ fn fetch_net(api: &Api, nets_dir: &str, n: &proto::NetRef) -> Result<(), String>
         return Ok(());
     }
     // the coordinator redirects to the store; reqwest drops the bearer token on a redirect to another host
-    let res = api.http.get(&n.url).bearer_auth(&api.token).send().map_err(|e| format!("{}: {e}", n.url))?;
-    let bytes = check(&n.url, res)?.bytes().map_err(|e| e.to_string())?;
-    let sha = proto::sha256_hex(&bytes);
-    if sha != n.sha256 {
-        return Err(format!("network {}: the download is {sha}", n.sha256));
-    }
+    let bytes = retry_http(&format!("network {}", &n.sha256[..12.min(n.sha256.len())]), || {
+        let res = api.http.get(&n.url).bearer_auth(&api.token).send().map_err(|e| format!("{}: {e}", n.url))?;
+        let bytes = check(&n.url, res)?.bytes().map_err(|e| format!("{}: {e}", n.url))?;
+        let sha = proto::sha256_hex(&bytes);
+        if sha != n.sha256 {
+            return Err(format!("network {}: the download is {sha}", n.sha256));
+        }
+        Ok(bytes)
+    })?;
     let tmp = format!("{path}.part");
     std::fs::write(&tmp, &bytes).map_err(|e| format!("{tmp}: {e}"))?;
     std::fs::rename(&tmp, &path).map_err(|e| format!("{path}: {e}"))
@@ -344,8 +388,7 @@ fn play(
         let size = std::fs::metadata(format!("{out}/{path}")).map_err(|e| format!("{path}: {e}"))?.len();
         files.push(FileInfo { path: path.clone(), size, sha256: sha.clone() });
     }
-    let urls: Urls =
-        api.post(&format!("/units/{id}/uploads"), &UploadRequest { files })?.json().map_err(|e| e.to_string())?;
+    let urls: Urls = api.post_json_retry(&format!("/units/{id}/uploads"), &UploadRequest { files })?;
     for (path, url) in &urls.urls {
         let body = std::fs::read(format!("{out}/{path}")).map_err(|e| format!("{path}: {e}"))?;
         let mut tries = 0;
@@ -363,7 +406,7 @@ fn play(
         }
     }
     let games = manifest.games.len();
-    api.post(&format!("/units/{id}/complete"), &Complete { manifest })?;
+    api.post_retry(&format!("/units/{id}/complete"), &Complete { manifest })?;
     Ok(games)
 }
 
@@ -454,8 +497,10 @@ fn play_verify(api: &Api, o: &Opts, nets_dir: &str, lease: Lease) -> Result<usiz
             file_mismatches.push(path.clone());
             continue;
         };
-        let res = api.http.get(url).send().map_err(|e| format!("download {path}: {e}"))?;
-        let bytes = check(path, res)?.bytes().map_err(|e| e.to_string())?;
+        let bytes = retry_http(&format!("download {path}"), || {
+            let res = api.http.get(url).send().map_err(|e| format!("download {path}: {e}"))?;
+            check(path, res)?.bytes().map_err(|e| format!("download {path}: {e}"))
+        })?;
         let got_sha = proto::sha256_hex(&bytes);
         if got_sha != *expected_sha {
             file_mismatches.push(path.clone());
@@ -526,7 +571,7 @@ fn play_verify(api: &Api, o: &Opts, nets_dir: &str, lease: Lease) -> Result<usiz
     };
 
     let games = lease.unit.games as usize;
-    api.post(&format!("/units/{id}/verify-complete"), &report)?;
+    api.post_retry(&format!("/units/{id}/verify-complete"), &report)?;
     println!(
         "VERIFIED {id} ({:?} of {}): {} ({})",
         report.mode,
@@ -740,5 +785,17 @@ mod tests {
         assert!(!games_jsonl_equiv(a.to_str().unwrap(), b.to_str().unwrap()));
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn retries_transient_http_errors_only() {
+        assert!(!is_permanent_http_err("w.ent_rel_type.u8: 500 Internal Server Error"));
+        assert!(!is_permanent_http_err("/units/u1/uploads: 502 Bad Gateway"));
+        assert!(!is_permanent_http_err("/units/u1/uploads: 429 Too Many Requests"));
+        assert!(!is_permanent_http_err("/units/u1/uploads: 408 Request Timeout"));
+        assert!(!is_permanent_http_err("/units/u1/uploads: error decoding response body"));
+        assert!(is_permanent_http_err("/units/u1/complete: 409 Conflict"));
+        assert!(is_permanent_http_err("/units/u1/complete: 400 Bad Request"));
+        assert!(is_permanent_http_err("/hello: 401 Unauthorized"));
     }
 }

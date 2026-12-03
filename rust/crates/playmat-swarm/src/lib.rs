@@ -35,6 +35,9 @@ pub const LEASE_SECS: u64 = 900;
 pub const POLL_SECS: u64 = 60;
 /// Leases a unit gets before it's marked failed
 pub const MAX_ATTEMPTS: i64 = 5;
+/// Cooldown before a host that failed a unit may retry it (so other hosts always get first crack,
+/// while a sole eligible GPU or verifier host recovers automatically from transient R2/HTTP errors)
+pub const FAILURE_COOLDOWN_SECS: i64 = 600;
 /// Presigned URLs' lifetime
 const URL_SECS: u64 = 3600;
 /// The largest file a worker may upload (a 100-game unit's biggest column is a few MB)
@@ -75,8 +78,10 @@ const SCHEMA: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS units_state ON units(state, round)",
     "CREATE TABLE IF NOT EXISTS uploads (unit TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, \
      sha256 TEXT NOT NULL, PRIMARY KEY(unit, path))",
-    // a host that gave a unit back never gets it again: a broken host can't use up a unit's attempts alone
-    "CREATE TABLE IF NOT EXISTS failures (unit TEXT NOT NULL, host INTEGER NOT NULL, PRIMARY KEY(unit, host))",
+    // a host that failed a unit sits out for FAILURE_COOLDOWN_SECS so other hosts get first crack,
+    // then becomes eligible to retry so a sole GPU/verifier host cannot permanently deadlock a round
+    "CREATE TABLE IF NOT EXISTS failures (unit TEXT NOT NULL, host INTEGER NOT NULL, \
+     failed_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(unit, host))",
     "CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, actor TEXT NOT NULL, \
      action TEXT NOT NULL, detail TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS unit_stats (unit TEXT PRIMARY KEY, round INTEGER NOT NULL, token INTEGER NOT NULL, \
@@ -139,6 +144,7 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE hosts ADD COLUMN gpu TEXT",
     "ALTER TABLE rounds ADD COLUMN archived INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE hosts ADD COLUMN max_obs INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE failures ADD COLUMN failed_at INTEGER NOT NULL DEFAULT 0",
 ];
 
 impl Swarm {
@@ -477,14 +483,19 @@ async fn lease(State(s): State<Shared>, headers: HeaderMap, Json(req): Json<Leas
         .bind(t)
         .execute(&s.db)
         .await?;
-    // verify units go first for eligible verifiers, then by round priority
+    // verify units go first for eligible verifiers, then by round priority; never-failed units always
+    // come before units this host previously failed (which become retryable after FAILURE_COOLDOWN_SECS)
+    let retry_before = t - FAILURE_COOLDOWN_SECS;
     let rows = sqlx::query(
         "SELECT u.id, u.round, u.unit, u.kind, u.source_unit, u.verify_mode, u.source_token \
-         FROM units u JOIN rounds r ON r.id = u.round WHERE u.state = 'queued' \
-         AND NOT EXISTS (SELECT 1 FROM failures f WHERE f.unit = u.id AND f.host = ?) \
-         ORDER BY CASE WHEN u.kind = 'verify' THEN 1 ELSE 0 END DESC, r.priority DESC, r.id, u.id LIMIT 200",
+         FROM units u JOIN rounds r ON r.id = u.round \
+         LEFT JOIN failures f ON f.unit = u.id AND f.host = ? \
+         WHERE u.state = 'queued' AND (f.host IS NULL OR f.failed_at <= ?) \
+         ORDER BY CASE WHEN f.host IS NULL THEN 0 ELSE 1 END, \
+                  CASE WHEN u.kind = 'verify' THEN 1 ELSE 0 END DESC, r.priority DESC, r.id, u.id LIMIT 200",
     )
     .bind(req.host)
+    .bind(retry_before)
     .fetch_all(&s.db)
     .await?;
     for row in rows {
@@ -980,11 +991,15 @@ async fn fail(
 ) -> Res<StatusCode> {
     let c = caller(&s, &headers, &[Role::Worker, Role::Trainer, Role::Admin]).await?;
     let (_, _, host, _) = leased(&s, &c, &id).await?;
-    sqlx::query("INSERT OR IGNORE INTO failures (unit, host) VALUES (?, ?)")
-        .bind(&id)
-        .bind(host)
-        .execute(&s.db)
-        .await?;
+    sqlx::query(
+        "INSERT INTO failures (unit, host, failed_at) VALUES (?, ?, ?) \
+         ON CONFLICT(unit, host) DO UPDATE SET failed_at = excluded.failed_at",
+    )
+    .bind(&id)
+    .bind(host)
+    .bind(now() as i64)
+    .execute(&s.db)
+    .await?;
     let state = sqlx::query("SELECT attempts FROM units WHERE id = ?").bind(&id).fetch_one(&s.db).await?;
     let next = if state.get::<i64, _>("attempts") >= MAX_ATTEMPTS { "failed" } else { "queued" };
     sqlx::query("UPDATE units SET state = ?, host = NULL WHERE id = ?").bind(next).bind(&id).execute(&s.db).await?;
