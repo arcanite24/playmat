@@ -2782,10 +2782,10 @@ mod tests {
             prelude: None,
             lines: false,
         };
+        let db = playmat_engine::cards();
         let (calls, calls_in) = channel();
         let (events_out, events) = channel::<Event>();
         let thread = std::thread::spawn(move || {
-            let db = playmat_engine::cards();
             let mut h = Host::new(start, &db, "chat".into(), calls_in, events_out, Default::default());
             let mut game = h.game.clone();
             let spell = game.create_obj(db.get("Call of the Conclave").unwrap().clone(), 1, Zone::Hand);
