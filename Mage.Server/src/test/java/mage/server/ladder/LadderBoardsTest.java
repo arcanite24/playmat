@@ -137,7 +137,7 @@ public class LadderBoardsTest {
     @Test
     void badBoardsAndWritesAreRefused() throws Exception {
         assertThrows(IllegalArgumentException.class, () -> board(LadderBoards.PEAK, "league.standard.9", null), "a season not started yet");
-        assertThrows(IllegalArgumentException.class, () -> board(LadderBoards.PEAK, "league.legacy.0", null));
+        assertThrows(IllegalArgumentException.class, () -> board(LadderBoards.PEAK, "league.vintage.0", null));
         assertThrows(IllegalArgumentException.class, () -> board(LadderBoards.PEAK, "ranked.standard.0", null));
         assertThrows(IllegalArgumentException.class, () -> board(LadderBoards.PEAK, "league.standard.x", null));
         assertThrows(IllegalArgumentException.class, () -> Leaderboards.get().submit(LadderBoards.PEAK, "league.standard.0", "ana", 80, null, null));

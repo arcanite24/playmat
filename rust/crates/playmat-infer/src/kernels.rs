@@ -490,9 +490,9 @@ pub fn multi_head_attn_qk(
                 continue;
             }
             let mut denom = 0.0f32;
-            for ki in 0..kv_len {
-                let w = if scores_buf[ki] == f32::NEG_INFINITY { 0.0 } else { (scores_buf[ki] - max_s).exp() };
-                scores_buf[ki] = w;
+            for score in &mut scores_buf[..kv_len] {
+                let w = if *score == f32::NEG_INFINITY { 0.0 } else { (*score - max_s).exp() };
+                *score = w;
                 denom += w;
             }
             let inv_d = if denom > 0.0 { 1.0 / denom } else { 0.0 };

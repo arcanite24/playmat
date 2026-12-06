@@ -189,8 +189,8 @@ pub fn parse_pmweb(bytes: &[u8]) -> Result<ParsedPmWeb, String> {
                     return Err(format!("f32 tensor {} byte count mismatch", meta.name));
                 }
                 let mut out = Vec::with_capacity(numel);
-                for chunk in slice.chunks_exact(4) {
-                    out.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+                for chunk in slice.as_chunks::<4>().0 {
+                    out.push(f32::from_le_bytes(*chunk));
                 }
                 TensorData::F32(out)
             }
@@ -203,8 +203,8 @@ pub fn parse_pmweb(bytes: &[u8]) -> Result<ParsedPmWeb, String> {
                 }
                 let quants: Vec<i8> = slice[..q_len].iter().map(|&b| b as i8).collect();
                 let mut scales = Vec::with_capacity(n_blocks);
-                for chunk in slice[s_off..s_off + n_blocks * 2].chunks_exact(2) {
-                    scales.push(f16_to_f32(u16::from_le_bytes([chunk[0], chunk[1]])));
+                for chunk in slice[s_off..s_off + n_blocks * 2].as_chunks::<2>().0 {
+                    scales.push(f16_to_f32(u16::from_le_bytes(*chunk)));
                 }
                 TensorData::Q8_0 { quants, scales }
             }
@@ -217,8 +217,8 @@ pub fn parse_pmweb(bytes: &[u8]) -> Result<ParsedPmWeb, String> {
                 }
                 let quants = slice[..q_len].to_vec();
                 let mut scales = Vec::with_capacity(n_blocks);
-                for chunk in slice[s_off..s_off + n_blocks * 2].chunks_exact(2) {
-                    scales.push(f16_to_f32(u16::from_le_bytes([chunk[0], chunk[1]])));
+                for chunk in slice[s_off..s_off + n_blocks * 2].as_chunks::<2>().0 {
+                    scales.push(f16_to_f32(u16::from_le_bytes(*chunk)));
                 }
                 TensorData::Q4_0 { quants, scales }
             }

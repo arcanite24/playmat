@@ -42,10 +42,7 @@ fn player_target_outcome(game: &Game) -> Option<&'static str> {
     let effects: &[EffectDef] = if let Some(d) = &item.delayed {
         &d.effects
     } else if let Some((k, _)) = item.ability {
-        match def.abilities.get(k).and_then(|a| a.triggered().map(|t| t.1).or_else(|| a.activated().map(|t| t.1))) {
-            Some(effs) => effs,
-            None => return None,
-        }
+        def.abilities.get(k).and_then(|a| a.triggered().map(|t| t.1).or_else(|| a.activated().map(|t| t.1)))?
     } else {
         let spell = &def.spell;
         if !item.modes.is_empty() && !spell.modes.is_empty() {
@@ -60,7 +57,7 @@ fn player_target_outcome(game: &Game) -> Option<&'static str> {
     for e in effects {
         match e {
             EffectDef::DamageTargetEffect { .. }
-            | EffectDef::DamageMultiEffect { .. }
+            | EffectDef::DamageMultiEffect
             | EffectDef::LoseLifeTargetEffect { .. }
             | EffectDef::DiscardTargetEffect { .. }
             | EffectDef::SacrificeEffect { .. }

@@ -6026,14 +6026,8 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                     break;
                 }
                 let can_end = modes.len() >= min && (max_paws == 0 || paws_used <= max_paws);
-                game.mode_prompt = Some(crate::state::ModePrompt {
-                    selected: modes.len(),
-                    min,
-                    max,
-                    can_end,
-                    max_paws,
-                    paws_used,
-                });
+                game.mode_prompt =
+                    Some(crate::state::ModePrompt { selected: modes.len(), min, max, can_end, max_paws, paws_used });
                 let answer = ask(game, d, seat, &Query::ChooseMode { modes: available.clone() });
                 game.mode_prompt = None;
                 match answer {
@@ -8243,17 +8237,14 @@ fn behold_one(
                 } else {
                     "a"
                 };
-            let Some(b) = ask_choice_bool(
+            ask_choice_bool(
                 game,
                 d,
                 seat,
                 format!("Choose {article} {subtype} you control or reveal one from your hand?"),
                 format!("Choose {article} {subtype}"),
                 "Reveal from hand",
-            ) else {
-                return None;
-            };
-            b
+            )?
         }
     };
     if use_permanent {
@@ -9660,7 +9651,10 @@ fn choose_target_in(
         let prev_progress = game.target_progress.take();
         game.targeting_single = min == 1 && max == 1;
         game.target_progress = Some(crate::state::TargetProgress {
-            chosen_players: chosen.iter().filter_map(|t| if let Target::Player(s) = t { Some(*s) } else { None }).collect(),
+            chosen_players: chosen
+                .iter()
+                .filter_map(|t| if let Target::Player(s) = t { Some(*s) } else { None })
+                .collect(),
             chosen_objs: chosen.iter().filter_map(|t| if let Target::Obj(o) = t { Some(*o) } else { None }).collect(),
             can_done: chosen.len() >= min,
         });
@@ -24418,6 +24412,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
 /// its holder, a copy of the source's face with just `ability`, waits in `game.delayed_triggers`; its controller is
 /// the creating ability's, its source that ability's (603.7e), and it points at what that ability points at
 /// (`copyTargets`)
+#[allow(clippy::too_many_arguments)]
 fn create_delayed_trigger(
     game: &mut Game,
     item: &StackItem,
@@ -29158,8 +29153,9 @@ mod tests {
         game.player_mut(0).hand.push(extra);
         let or_cost = game.obj(bt).def.spell.costs[0].clone();
 
+        type SeenAsk = (String, Option<(String, String)>, serde_json::Value);
         struct CaptureAsk {
-            seen: Vec<(String, Option<(String, String)>, serde_json::Value)>,
+            seen: Vec<SeenAsk>,
         }
         impl Decider for CaptureAsk {
             fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {

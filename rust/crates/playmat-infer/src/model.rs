@@ -120,6 +120,7 @@ impl SwiGluBlock {
         Ok(Self { w12, w3, ff })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn forward_add(
         &self,
         x_norm: &[f32],
@@ -1135,6 +1136,7 @@ impl RelTxModel {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn attn_plain(
         &self,
         q: &[f32],
@@ -1166,9 +1168,9 @@ impl RelTxModel {
                     }
                 }
                 let mut denom = 0.0f32;
-                for ki in 0..kv_len {
-                    let e = (scores[ki] - max_s).exp();
-                    scores[ki] = e;
+                for score in &mut scores[..kv_len] {
+                    let e = (*score - max_s).exp();
+                    *score = e;
                     denom += e;
                 }
                 let inv = if denom > 0.0 { 1.0 / denom } else { 0.0 };
@@ -1426,7 +1428,7 @@ impl RelTxModel {
 /// Unified loaded browser/native `.pmweb` neural model (`Rel-Tx`, `TxV2`, or `TxV3`).
 #[derive(Clone, Debug)]
 pub enum PmWebModel {
-    RelTx(RelTxModel),
+    RelTx(Box<RelTxModel>),
     TxV2(Box<TxV23Model>),
     TxV3(Box<TxV23Model>),
 }
@@ -1437,7 +1439,7 @@ impl PmWebModel {
         match parsed.header.arch.as_str() {
             "txv3" => Ok(PmWebModel::TxV3(Box::new(TxV23Model::from_parsed(parsed, true)?))),
             "txv2" => Ok(PmWebModel::TxV2(Box::new(TxV23Model::from_parsed(parsed, false)?))),
-            "tx" => Ok(PmWebModel::RelTx(RelTxModel::from_parsed(parsed)?)),
+            "tx" => Ok(PmWebModel::RelTx(Box::new(RelTxModel::from_parsed(parsed)?))),
             other => Err(format!("unsupported pmweb arch {other:?}")),
         }
     }
