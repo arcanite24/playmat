@@ -113,7 +113,7 @@ def ensure_bootstrap_assets(args):
         args.sib_ckpt,
         args.anc_ckpt,
     ]
-    if args.cpu_ckpt:
+    if args.cpu_units > 0 and args.cpu_ckpt:
         need_ckpts.append(args.cpu_ckpt)
     need_ckpts = [c for c in dict.fromkeys(need_ckpts) if c]
 
@@ -174,7 +174,7 @@ def ensure_bootstrap_assets(args):
         bundles[c] = (cdir, bpath)
 
     cpu_pmnet = None
-    if args.cpu_ckpt:
+    if args.cpu_units > 0 and args.cpu_ckpt:
         cdir = os.path.join(ckpts_dir, args.cpu_ckpt)
         cand_pm = os.path.join(cdir, "net.pmnet")
         if not os.path.exists(cand_pm):
@@ -230,53 +230,119 @@ def make_phase8_selfplay_units(
     act_q_fpu,
     dyn_iters,
     seed_base,
+    latest_bundle=None,
     obs=6,
 ):
     nets = {}
     gsc = search_gpu_common(vloss=vloss, act_q_fpu=act_q_fpu, dyn_iters=dyn_iters)
-    gpu_learner = swarm.swarm_spec(
+    opp_gpu_iters = max(256, gpu_iters // 2)
+    best_learner = swarm.swarm_spec(
         f"cfg:policy=ismcts+net={best_bundle}+iters={gpu_iters}{gsc}+forced_k=200+temp=1000+temp_turn=12",
         client,
         nets,
     )
-    opp_gpu_iters = max(256, gpu_iters // 2)
-    gpu_opps = [{"config": "self", "weight": 4}]
-    valid_ancs = [a for a in ancestors[-3:] if a and os.path.exists(a) and os.path.abspath(a) != os.path.abspath(best_bundle)]
-    for idx, anc_path in enumerate(valid_ancs[:2]):
-        anc_spec = swarm.swarm_spec(
-            f"cfg:policy=ismcts+net={anc_path}+iters={opp_gpu_iters}{gsc}+temp=750+temp_turn=12",
-            client,
-            nets,
-        )
-        gpu_opps.append({"config": anc_spec, "weight": 3 if idx == 0 else 2})
-    gpu_opps.append({"config": "host@s6", "weight": 1})
-    gpu_refs = swarm.net_refs(client, gpu_learner, [o["config"] for o in gpu_opps], nets)
+    has_distinct_latest = bool(
+        latest_bundle
+        and os.path.exists(latest_bundle)
+        and os.path.abspath(latest_bundle) != os.path.abspath(best_bundle)
+    )
+    valid_ancs = [
+        a
+        for a in ancestors[-3:]
+        if a
+        and os.path.exists(a)
+        and os.path.abspath(a) != os.path.abspath(best_bundle)
+        and (not has_distinct_latest or os.path.abspath(a) != os.path.abspath(latest_bundle))
+    ]
 
     suite, suite_sha = swarm.suite_pin(train_suite_dir)
     units = []
     deal_cursor = seed_base
     fast_spec = f"ismcts:{fast_iters}" if fast_iters > 0 else None
 
-    for i in range(gpu_units):
-        units.append({
-            "protocol": swarm.PROTOCOL,
-            "id": f"{project}-{run_name}-r{rnd}-gpu{i:03d}",
-            "project": project,
-            "run": run_name,
-            "round": rnd,
-            "kind": "selfplay-gpu",
-            "pins": {"builds": [], "obs": obs, "suite": suite, "suite_sha256": suite_sha, "strict": False, "gpu": True},
-            "nets": gpu_refs,
-            "learner": gpu_learner,
-            "opponents": gpu_opps,
-            "seed": deal_cursor,
-            "games": unit_games,
-            "keep": keep,
-            "fast": fast_spec,
-            "deadline": 0,
-            "cost": 2.5,
-        })
-        deal_cursor += unit_games
+    if has_distinct_latest and gpu_units >= 2:
+        cand_learner = swarm.swarm_spec(
+            f"cfg:policy=ismcts+net={latest_bundle}+iters={gpu_iters}{gsc}+forced_k=200+temp=1000+temp_turn=12",
+            client,
+            nets,
+        )
+        best_opp = swarm.swarm_spec(
+            f"cfg:policy=ismcts+net={best_bundle}+iters={opp_gpu_iters}{gsc}+temp=750+temp_turn=12",
+            client,
+            nets,
+        )
+        cand_opp = swarm.swarm_spec(
+            f"cfg:policy=ismcts+net={latest_bundle}+iters={opp_gpu_iters}{gsc}+temp=750+temp_turn=12",
+            client,
+            nets,
+        )
+        cand_opps = [{"config": "self", "weight": 4}, {"config": best_opp, "weight": 4}]
+        best_opps = [{"config": "self", "weight": 4}, {"config": cand_opp, "weight": 3}]
+        if valid_ancs:
+            anc_spec = swarm.swarm_spec(
+                f"cfg:policy=ismcts+net={valid_ancs[-1]}+iters={opp_gpu_iters}{gsc}+temp=750+temp_turn=12",
+                client,
+                nets,
+            )
+            cand_opps.append({"config": anc_spec, "weight": 1})
+            best_opps.append({"config": anc_spec, "weight": 2})
+        cand_opps.append({"config": "host@s6", "weight": 1})
+        best_opps.append({"config": "host@s6", "weight": 1})
+        cand_refs = swarm.net_refs(client, cand_learner, [o["config"] for o in cand_opps], nets)
+        best_refs = swarm.net_refs(client, best_learner, [o["config"] for o in best_opps], nets)
+        n_cand_units = gpu_units // 2
+        for i in range(gpu_units):
+            use_cand = i < n_cand_units
+            units.append({
+                "protocol": swarm.PROTOCOL,
+                "id": f"{project}-{run_name}-r{rnd}-gpu{i:03d}",
+                "project": project,
+                "run": run_name,
+                "round": rnd,
+                "kind": "selfplay-gpu",
+                "pins": {"builds": [], "obs": obs, "suite": suite, "suite_sha256": suite_sha, "strict": False, "gpu": True},
+                "nets": cand_refs if use_cand else best_refs,
+                "learner": cand_learner if use_cand else best_learner,
+                "opponents": cand_opps if use_cand else best_opps,
+                "seed": deal_cursor,
+                "games": unit_games,
+                "keep": keep,
+                "fast": fast_spec,
+                "deadline": 0,
+                "cost": 2.5,
+            })
+            deal_cursor += unit_games
+    else:
+        gpu_opps = [{"config": "self", "weight": 4}]
+        for idx, anc_path in enumerate(valid_ancs[:2]):
+            anc_spec = swarm.swarm_spec(
+                f"cfg:policy=ismcts+net={anc_path}+iters={opp_gpu_iters}{gsc}+temp=750+temp_turn=12",
+                client,
+                nets,
+            )
+            gpu_opps.append({"config": anc_spec, "weight": 3 if idx == 0 else 2})
+        gpu_opps.append({"config": "host@s6", "weight": 1})
+        gpu_refs = swarm.net_refs(client, best_learner, [o["config"] for o in gpu_opps], nets)
+        for i in range(gpu_units):
+            units.append({
+                "protocol": swarm.PROTOCOL,
+                "id": f"{project}-{run_name}-r{rnd}-gpu{i:03d}",
+                "project": project,
+                "run": run_name,
+                "round": rnd,
+                "kind": "selfplay-gpu",
+                "pins": {"builds": [], "obs": obs, "suite": suite, "suite_sha256": suite_sha, "strict": False, "gpu": True},
+                "nets": gpu_refs,
+                "learner": best_learner,
+                "opponents": gpu_opps,
+                "seed": deal_cursor,
+                "games": unit_games,
+                "keep": keep,
+                "fast": fast_spec,
+                "deadline": 0,
+                "cost": 2.5,
+            })
+            deal_cursor += unit_games
 
     if cpu_units > 0 and cpu_pmnet and os.path.exists(cpu_pmnet):
         csc = search_cpu_common()
@@ -390,7 +456,9 @@ def publish_gpu_sprt_gate(
     act_q_fpu,
     seed_base,
     elo0=0.0,
-    elo1=25.0,
+    elo1=18.0,
+    alpha=0.10,
+    beta=0.10,
     max_share=1.0,
     obs=6,
 ):
@@ -442,8 +510,8 @@ def publish_gpu_sprt_gate(
         "sprt": {
             "elo0": elo0,
             "elo1": elo1,
-            "alpha": 0.05,
-            "beta": 0.05,
+            "alpha": alpha,
+            "beta": beta,
             "max_share": max_share,
             "auto_promote": True,
         },
@@ -451,8 +519,73 @@ def publish_gpu_sprt_gate(
     })
 
 
-def train_phase8_candidate(args, init_dir, data_dirs, out_dir, cardtext_v3_path, is_first_upgrade=False):
+def blend_checkpoint_ema(cand_dir, parent_dir, parent_weight, cardtext_v3_path):
+    """Blends `cand_dir` weights with compatible `parent_dir` weights (`(1 - w) * cand + w * parent`)
+    for cross-generation SWA/EMA variance reduction."""
+    if parent_weight <= 0.0 or not parent_dir or os.path.abspath(cand_dir) == os.path.abspath(parent_dir):
+        return False
+    ca_f = os.path.join(cand_dir, "arch.json")
+    pa_f = os.path.join(parent_dir, "arch.json")
+    if not (os.path.exists(ca_f) and os.path.exists(pa_f)):
+        return False
+    ca = json.load(open(ca_f, encoding="utf-8"))
+    pa = json.load(open(pa_f, encoding="utf-8"))
+    if ca != pa:
+        return False
+    import torch
+
+    c_pt = os.path.join(cand_dir, "net.pt") if os.path.exists(os.path.join(cand_dir, "net.pt")) else os.path.join(cand_dir, "model.pt")
+    p_pt = os.path.join(parent_dir, "net.pt") if os.path.exists(os.path.join(parent_dir, "net.pt")) else os.path.join(parent_dir, "model.pt")
+    if not (os.path.exists(c_pt) and os.path.exists(p_pt)):
+        return False
+    csd = torch.load(c_pt, map_location="cpu")
+    psd = torch.load(p_pt, map_location="cpu")
+    w = float(parent_weight)
+    for k, v in csd.items():
+        if k in psd and v.shape == psd[k].shape and v.is_floating_point() and k != "emb.text":
+            csd[k] = ((1.0 - w) * v.float() + w * psd[k].float()).to(v.dtype)
+    tmp_pt = c_pt + ".blend_tmp"
+    torch.save(csd, tmp_pt)
+    os.replace(tmp_pt, c_pt)
+    log(f"Applied cross-generation weight EMA: {1.0 - w:.2f} * {os.path.basename(cand_dir)} + {w:.2f} * {os.path.basename(parent_dir)}")
+    return True
+
+
+def _in_full_power_window(spec):
+    if not spec or "-" not in spec:
+        return True
+    try:
+        s_raw, e_raw = spec.strip().split("-", 1)
+        start, end = int(s_raw.strip()), int(e_raw.strip()) % 24
+    except ValueError:
+        return True
+    if not (0 <= start <= 23 and 0 <= end <= 23 and start != end):
+        return True
+    hour = time.localtime().tm_hour
+    return (start <= hour < end) if start < end else (hour >= start or hour < end)
+
+
+def _set_self_priority(day_low):
+    if os.name == "nt":
+        try:
+            import ctypes
+            cls = 0x00000040 if day_low else 0x00004000
+            ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), cls)
+        except Exception:
+            pass
+
+
+def train_phase8_candidate(args, init_dir, data_dirs, out_dir, cardtext_v3_path, is_first_upgrade=False, off_policy=False):
     os.makedirs(out_dir, exist_ok=True)
+    day_low = bool(args.full_power_hours) and not _in_full_power_window(args.full_power_hours)
+    _set_self_priority(day_low)
+    eff_accum = max(8, int(args.grad_accum)) if day_low else int(args.grad_accum)
+    eff_gpu_gb = 0.0 if day_low else float(args.gpu_data_gb)
+    eff_stage = min(90_000, int(args.stage_chunk)) if day_low else int(args.stage_chunk)
+    eff_opt_pol = "0.0" if off_policy else "0.10"
+    # Count recent Phase 8 rounds (outside seed_data) so historical Phase 6/7 seed rounds always get pol_old_weight
+    n_p8_dirs = sum(1 for d in data_dirs if "seed_data" not in os.path.normpath(d).split(os.sep))
+    eff_pol_recent = max(1, min(len(data_dirs), n_p8_dirs if n_p8_dirs > 0 else args.policy_recent, args.policy_recent))
     cmd = [
         sys.executable,
         "-u",
@@ -463,13 +596,17 @@ def train_phase8_candidate(args, init_dir, data_dirs, out_dir, cardtext_v3_path,
         "--buckets", "32768",
         "--epochs", str(args.epochs),
         "--bs", str(args.bs),
-        "--grad-accum", str(args.grad_accum),
+        "--grad-accum", str(eff_accum),
         "--grad-ckpt", str(args.grad_ckpt),
         "--bucket-batch", "1",
         "--opt", "muon",
         "--muon-lr", str(args.muon_lr),
         "--lr", str(args.lr),
+        "--nodc-lr-mult", "1.5",
         "--drop", "0.08",
+        "--val-drop", str(args.val_drop),
+        "--val-trunk-scale", str(args.val_trunk_scale),
+        "--unfreeze-pool",
         "--card-id-drop", str(args.card_id_drop),
         "--no-critic",
         "--val-bins", "51",
@@ -482,30 +619,44 @@ def train_phase8_candidate(args, init_dir, data_dirs, out_dir, cardtext_v3_path,
         "--pruned-q-margin", "0.03",
         "--pruned-q-weight", "0.10",
         "--threat-weight", "0.15",
-        "--opt-pol-weight", "0.15",
+        "--opt-pol-weight", eff_opt_pol,
         "--recency-decay", "0.94",
-        "--policy-recent", str(min(len(data_dirs), 10)),
+        "--policy-recent", str(eff_pol_recent),
         "--recent-repeat", "2",
         "--pol-old-weight", "0.35",
         "--ema", "0.995",
         "--no-refit-value",
-        "--gpu-data-gb", str(args.gpu_data_gb),
-        "--stage-chunk", str(args.stage_chunk),
+        "--gpu-data-gb", str(eff_gpu_gb),
+        "--stage-chunk", str(eff_stage),
+        "--samples-per-epoch", str(args.samples_per_epoch),
         "--compact",
     ]
+    if day_low:
+        cmd += ["--low-priority", "--vram-frac", "0.45", "--micro-sleep-ms", "25.0"]
+    else:
+        cmd += ["--vram-frac", "0.74", "--micro-sleep-ms", "0.0"]
     if args.compile_train:
         cmd.append("--compile")
     if is_first_upgrade:
         cmd += ["--upgrade-arch", args.arch, "--upgrade-obsv6", "--upgrade-buckets", "32768"]
-    if args.oracle_dir and os.path.isdir(args.oracle_dir):
+    if args.oracle_dir and os.path.isdir(args.oracle_dir) and args.oracle_mix > 0.0:
         cmd += ["--oracle-dir", args.oracle_dir, "--oracle-mix", str(args.oracle_mix)]
+        if args.teacher_no_hid:
+            cmd.append("--teacher-no-hid")
         if args.oracle_cache_dir:
             cmd += ["--oracle-cache-dir", args.oracle_cache_dir]
     for d in data_dirs:
         cmd += ["--data", d]
 
-    log(f"Training Phase 8 candidate ({args.arch}, Obs-v6, 32k) -> {out_dir} ({len(data_dirs)} rounds)")
-    subprocess.run(cmd, cwd=HERE, check=True)
+    mode_tag = "DAY-LOW-PRIO (IDLE, m_bs=256, sleep=25ms)" if day_low else "NIGHT-FULL-POWER"
+    log(f"Training Phase 8 candidate [{mode_tag}] ({args.arch}, Obs-v6, 32k, policy_recent={eff_pol_recent}/{len(data_dirs)}) -> {out_dir}")
+    run_kw = {"cwd": HERE, "check": True}
+    if os.name == "nt":
+        run_kw["creationflags"] = 0x08000040 if day_low else 0x08004000
+    subprocess.run(cmd, **run_kw)
+
+    if not is_first_upgrade and args.ckpt_ema > 0.0:
+        blend_checkpoint_ema(out_dir, init_dir, args.ckpt_ema, cardtext_v3_path)
 
     bundle_path = os.path.join(out_dir, "bundle.pmnet")
     net = model_mod.load_dir(out_dir, "cpu", cardtext_path=cardtext_v3_path)
@@ -583,9 +734,10 @@ def wait_round_guarded(client, rid, poll=20, wait_verify=True, stall_cancel_secs
         time.sleep(poll)
 
 
-def wait_gate(client, gate_id, poll=30, stall_cancel_secs=1800):
+def wait_gate(client, gate_id, poll=30, stall_cancel_secs=43200):
     last_sig = None
     last_progress = time.time()
+    gate_stall = max(stall_cancel_secs, 43200) if stall_cancel_secs > 0 else 0
     while True:
         g = client.call("GET", f"/gates/{gate_id}")
         st = g["status"]
@@ -608,12 +760,12 @@ def wait_gate(client, gate_id, poll=30, stall_cancel_secs=1800):
             last_progress = time.time()
         played = int(g["wins"]) + int(g["draws"]) + int(g["losses"])
         if (
-            stall_cancel_secs > 0
+            gate_stall > 0
             and queued > 0
             and leased == 0
             and vp == 0
             and played >= 100
-            and (time.time() - last_progress) >= stall_cancel_secs
+            and (time.time() - last_progress) >= gate_stall
         ):
             log(
                 f"Gate #{gate_id} round #{g['round_id']} stalled for {int(time.time() - last_progress)}s "
@@ -643,11 +795,21 @@ def main():
     ap.add_argument("--init-ckpt", default="phase7-final-28m-v5-soup")
     ap.add_argument("--sib-ckpt", default="p7-w2-txv2-51m")
     ap.add_argument("--anc-ckpt", default="phase7-final-51m-v5-soup")
-    ap.add_argument("--cpu-ckpt", default="p6pre-5m-carddrop", help="CPU-strict .pmnet companion ('' disables CPU units)")
+    ap.add_argument("--cpu-ckpt", default="", help="CPU-strict .pmnet companion ('' disables CPU units)")
     ap.add_argument(
         "--seed-rounds",
         nargs="*",
         default=[
+            "phase6-r25a-5m-train450-colab",
+            "phase6-r25b-10m-train450-colab",
+            "phase6-r25d-hardening-v2-gcp",
+            "phase6-r25e-5m-train450-gcp",
+            "phase6-r26a-5m-train450-colab",
+            "phase6-r26b-10m-train450-colab",
+            "phase6-r26d-hardening-v2-gcp",
+            "phase7-r27a-51m-32k-train800-gcp",
+            "phase7-r27b-51m-32k-hardening-gcp",
+            "phase7-r27c-51m-32k-train800-colab",
             "phase7-r28a-51m-v5-32k-train800-gcp",
             "phase7-r28b-51m-v5-32k-hardening-gcp",
             "phase7-r28c-51m-v5-32k-train800-colab",
@@ -659,39 +821,48 @@ def main():
     ap.add_argument("--train-suite", default="constructed-train-1200")
     ap.add_argument("--eval-suite", default="constructed-2")
     ap.add_argument("--gpu-units", type=int, default=40, help="GPU selfplay-gpu units per round (40 x 20 = 800 games)")
-    ap.add_argument("--cpu-units", type=int, default=20, help="CPU strict-1 companion units per round")
+    ap.add_argument("--cpu-units", type=int, default=0, help="CPU strict-1 companion units per round (0 = pure 32k GPU)")
     ap.add_argument("--unit-games", type=int, default=20)
     ap.add_argument("--gpu-iters", type=int, default=512)
     ap.add_argument("--cpu-iters", type=int, default=192)
-    ap.add_argument("--fast-iters", type=int, default=64)
+    ap.add_argument("--fast-iters", type=int, default=24)
     ap.add_argument("--keep", type=int, default=400)
     ap.add_argument("--vloss", type=int, default=16)
     ap.add_argument("--act-q-fpu", type=int, default=1)
-    ap.add_argument("--dyn-iters", type=int, default=0)
-    ap.add_argument("--eval-every", type=int, default=1, help="Run GPU Archbench + SPRT gate every N generations")
+    ap.add_argument("--dyn-iters", type=int, default=1)
+    ap.add_argument("--eval-every", type=int, default=2, help="Run GPU Archbench + SPRT gate every N generations")
     ap.add_argument("--eval-iters", type=int, default=256)
-    ap.add_argument("--bench-games", type=int, default=80)
-    ap.add_argument("--gate-games", type=int, default=200)
-    ap.add_argument("--gate-elo1", type=float, default=25.0)
+    ap.add_argument("--bench-games", type=int, default=120)
+    ap.add_argument("--gate-games", type=int, default=400)
+    ap.add_argument("--gate-elo1", type=float, default=18.0)
+    ap.add_argument("--gate-alpha", type=float, default=0.10)
+    ap.add_argument("--gate-beta", type=float, default=0.10)
     ap.add_argument("--gate-max-share", type=float, default=1.0)
-    ap.add_argument("--replay-window", type=int, default=24)
-    ap.add_argument("--epochs", type=int, default=3)
+    ap.add_argument("--replay-window", type=int, default=36)
+    ap.add_argument("--policy-recent", type=int, default=6)
+    ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--bs", type=int, default=2048)
     ap.add_argument("--grad-accum", type=int, default=0)
     ap.add_argument("--grad-ckpt", type=int, default=2)
-    ap.add_argument("--lr", type=float, default=2.0e-4)
-    ap.add_argument("--muon-lr", type=float, default=0.008)
+    ap.add_argument("--lr", type=float, default=8.0e-5)
+    ap.add_argument("--muon-lr", type=float, default=0.0025)
+    ap.add_argument("--val-drop", type=float, default=0.25)
+    ap.add_argument("--val-trunk-scale", type=float, default=0.25)
+    ap.add_argument("--ckpt-ema", type=float, default=0.20, help="Cross-generation weight EMA blend with parent checkpoint (0 disables)")
     ap.add_argument("--card-id-drop", type=float, default=0.50)
     ap.add_argument("--val-prob", type=float, default=0.50)
-    ap.add_argument("--gpu-data-gb", type=float, default=3.5)
-    ap.add_argument("--stage-chunk", type=int, default=350_000)
+    ap.add_argument("--gpu-data-gb", type=float, default=2.0)
+    ap.add_argument("--stage-chunk", type=int, default=180_000)
+    ap.add_argument("--samples-per-epoch", type=int, default=900_000)
     ap.add_argument("--compile-train", action="store_true", help="Enable torch.compile during local training")
-    ap.add_argument("--oracle-dir", default="", help="Optional frozen Oracle TxV3 checkpoint dir")
-    ap.add_argument("--oracle-cache-dir", default="", help="Optional local Oracle cache dir")
-    ap.add_argument("--oracle-mix", type=float, default=0.35)
+    ap.add_argument("--oracle-dir", default="auto", help="Frozen teacher/oracle checkpoint dir ('auto' uses --anc-ckpt; '' disables)")
+    ap.add_argument("--oracle-cache-dir", default="", help="Optional local Oracle cache dir (defaults to <work_dir>/oracle_cache)")
+    ap.add_argument("--oracle-mix", type=float, default=0.20)
+    ap.add_argument("--teacher-no-hid", type=int, default=1, help="1: evaluate --oracle-dir as imperfect-info teacher without hidden hand")
     ap.add_argument("--priority", type=int, default=25, help="Round priority (> mana-zero's 15 so Phase 8 runs first)")
     ap.add_argument("--poll", type=int, default=20)
-    ap.add_argument("--stall-cancel-secs", type=int, default=1800, help="Auto-cancel stranded queued units after N stalled seconds (0 disables)")
+    ap.add_argument("--stall-cancel-secs", type=int, default=43200, help="Auto-cancel stranded queued units after N stalled seconds (0 disables)")
+    ap.add_argument("--full-power-hours", default="", help="Local wall-clock window for full-power training (e.g. '1-9'; outside runs IDLE-priority gentle mode)")
     ap.add_argument("--no-purge-r2", action="store_true")
     ap.add_argument("--max-rounds", type=int, default=0)
     args = ap.parse_args()
@@ -707,7 +878,20 @@ def main():
     assert os.path.exists(os.path.join(eval_suite, "suite.json")), f"Missing {eval_suite}/suite.json"
 
     bundles, cpu_pmnet, ct_v3, seed_dirs = ensure_bootstrap_assets(args)
+    if args.oracle_dir == "auto":
+        args.oracle_dir = bundles[args.anc_ckpt][0] if args.anc_ckpt in bundles else ""
+    if args.oracle_dir and not args.oracle_cache_dir:
+        args.oracle_cache_dir = os.path.join(args.work_dir, "oracle_cache")
+
     state = load_state(state_path)
+    if state is not None and seed_dirs:
+        existing_norm = {os.path.normcase(os.path.abspath(p)) for p in state.get("data_dirs", [])}
+        missing_seeds = [p for p in seed_dirs if os.path.normcase(os.path.abspath(p)) not in existing_norm]
+        if missing_seeds:
+            merged_dirs = (missing_seeds + list(state.get("data_dirs", [])))[-args.replay_window :]
+            state["data_dirs"] = merged_dirs
+            save_state(state_path, state)
+            log(f"Backfilled {len(missing_seeds)} historical HF seed rounds into replay buffer (total {len(merged_dirs)} dirs)")
     if state is None:
         g0_dir, g0_bundle = bundles[args.init_ckpt]
         g0_sha = swarm.sha256_file(g0_bundle)
@@ -753,6 +937,7 @@ def main():
         save_state(state_path, state)
 
     while True:
+        _set_self_priority(bool(args.full_power_hours) and not _in_full_power_window(args.full_power_hours))
         if args.max_rounds > 0 and state["rounds_completed"] >= args.max_rounds:
             log(f"Reached --max-rounds={args.max_rounds}; exiting cleanly.")
             return
@@ -772,6 +957,17 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
 
     if phase == "publish_selfplay":
         seed_base = 29_000_000 + gen * 100_000
+        lat_dir = state.get("latest_dir") or ""
+        lat_bundle = None
+        if lat_dir and os.path.isdir(lat_dir) and os.path.abspath(lat_dir) != os.path.abspath(state["best_dir"]):
+            cand_b = os.path.join(lat_dir, "bundle.pmnet")
+            if not os.path.exists(cand_b) and (
+                os.path.exists(os.path.join(lat_dir, "net.pt")) or os.path.exists(os.path.join(lat_dir, "model.pt"))
+            ):
+                net_tmp = model_mod.load_dir(lat_dir, "cpu", cardtext_path=ct_v3)
+                model_mod.export_bundle(net_tmp, cand_b, meta={"arch": args.arch, "project": args.project, "run": args.run})
+            if os.path.exists(cand_b):
+                lat_bundle = cand_b
         units = make_phase8_selfplay_units(
             client,
             args.project,
@@ -792,14 +988,16 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
             act_q_fpu=args.act_q_fpu,
             dyn_iters=args.dyn_iters,
             seed_base=seed_base,
+            latest_bundle=lat_bundle,
         )
         st = swarm.publish(client, args.project, args.run, gen, units, priority=args.priority)
         state["active_round_id"] = st["id"]
         state["phase"] = "wait_selfplay"
         save_state(state_path, state)
+        mix_tag = f"50/50 {os.path.basename(lat_dir)}+g{state['best_gen']}" if lat_bundle else f"100% g{state['best_gen']}"
         log(
             f"Published Phase 8 R{gen} self-play round #{st['id']} "
-            f"({args.gpu_units} GPU @ {args.gpu_iters} iters + {args.cpu_units} CPU @ {args.cpu_iters} iters, prio={args.priority})"
+            f"({args.gpu_units} GPU @ {args.gpu_iters} iters [{mix_tag}] + {args.cpu_units} CPU, prio={args.priority})"
         )
 
     elif phase == "wait_selfplay":
@@ -829,7 +1027,10 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
         first_up = needs_arch_upgrade(init_dir, args.arch)
         if first_up:
             log(f"Upgrading {init_dir} -> {args.arch} (Obs-v6, 32k buckets)")
-        cand_bundle = train_phase8_candidate(args, init_dir, state["data_dirs"], cand_dir, ct_v3, is_first_upgrade=first_up)
+        off_pol = int(state.get("best_gen", 0)) == 0
+        cand_bundle = train_phase8_candidate(
+            args, init_dir, state["data_dirs"], cand_dir, ct_v3, is_first_upgrade=first_up, off_policy=off_pol
+        )
         rid = state["active_round_id"]
         client.call("POST", f"/admin/rounds/{rid}/trained", {})
 
@@ -861,7 +1062,8 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
         state["cand_bundle"] = cand_bundle
         state["latest_dir"] = cand_dir
         state["upgraded_to_txv3"] = True
-        should_eval = ((state["rounds_completed"] + 1) % max(1, args.eval_every)) == 0
+        last_ev_gen = int(state.get("last_eval_gen", 34 if gen >= 35 else 0))
+        should_eval = (gen - last_ev_gen) >= max(1, args.eval_every)
         if should_eval:
             state["phase"] = "publish_eval"
         else:
@@ -876,6 +1078,7 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
     elif phase == "publish_eval":
         cand_label = f"{args.project}-{args.run}-r{gen}"
         base_label = f"{args.project}-{args.run}-g{state['best_gen']}"
+        # Use fixed seed_base=28_000_000 on Archbench so every generation plays identical paired deals as g0
         bench = publish_gpu_bench(
             client,
             args.project,
@@ -889,7 +1092,7 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
             iters=args.eval_iters,
             vloss=args.vloss,
             act_q_fpu=args.act_q_fpu,
-            seed_base=28_100_000 + gen * 1000,
+            seed_base=28_000_000,
         )
         gate = publish_gpu_sprt_gate(
             client,
@@ -908,11 +1111,14 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
             act_q_fpu=args.act_q_fpu,
             seed_base=28_500_000 + gen * 1000,
             elo1=args.gate_elo1,
+            alpha=args.gate_alpha,
+            beta=args.gate_beta,
             max_share=args.gate_max_share,
         )
         log(f"Published GPU eval for {cand_label}: bench #{bench['id']} + SPRT gate #{gate['id']} vs {base_label}")
         state["active_bench_round_id"] = bench["round_id"]
         state["active_gate_id"] = gate["id"]
+        state["last_eval_gen"] = gen
         state["phase"] = "wait_eval"
         save_state(state_path, state)
 
@@ -944,6 +1150,7 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
             state["best_dir"] = state["cand_dir"]
             state["best_bundle"] = state["cand_bundle"]
             state["best_sha"] = swarm.sha256_file(state["cand_bundle"])
+            state["best_txv3_dir"] = state["cand_dir"]
             state["latest_dir"] = state["cand_dir"]
             state["promotions"] = int(state.get("promotions", 0)) + 1
             # Upload promoted checkpoint to HF model repo
@@ -964,9 +1171,15 @@ def _step(args, client, state, state_path, train_suite, eval_suite, cpu_pmnet, c
             except Exception as exc:
                 log(f"HF checkpoint upload skipped (non-fatal): {exc}")
         elif diverged:
-            log(f"RESET latest_dir -> best g{state['best_gen']} after regression ({gate_res['elo']:+.1f} Elo)")
-            state["latest_dir"] = state["best_dir"]
+            fb_dir = state["best_dir"]
+            if int(state.get("best_gen", 0)) == 0 and state.get("best_txv3_dir") and os.path.isdir(state["best_txv3_dir"]):
+                fb_dir = state["best_txv3_dir"]
+            log(f"RESET latest_dir -> {os.path.basename(fb_dir)} after regression ({gate_res['elo']:+.1f} Elo)")
+            state["latest_dir"] = fb_dir
         else:
+            played_g = int(gate_res["wins"]) + int(gate_res["draws"]) + int(gate_res["losses"])
+            if played_g >= 100 and float(gate_res["elo"]) >= 0.0 and state.get("cand_dir"):
+                state["best_txv3_dir"] = state["cand_dir"]
             log(f"KEPT best=g{state['best_gen']}, continuing from r{gen} ({gate_res['status']} {gate_res['elo']:+.1f} Elo)")
 
         state["gen"] = gen + 1

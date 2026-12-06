@@ -909,6 +909,8 @@ class TxV2(nn.Module):
         belief_bias_init=-2.725,
         grad_ckpt=0,
         drop=0.0,
+        val_drop=0.10,
+        val_trunk_scale=1.0,
         id_drop=0.0,
         cardtext_path=None,
         preset=None,
@@ -1035,7 +1037,8 @@ class TxV2(nn.Module):
         # Distributional HL-Gauss Value Head
         self.val_ln = RMSNorm(trunk_in)
         self.val_fc1 = nn.Linear(trunk_in, self.d)
-        self.val_drop = nn.Dropout(0.10)
+        self.val_drop = nn.Dropout(float(val_drop)) if float(val_drop) > 0.0 else nn.Identity()
+        self.val_trunk_scale = float(val_trunk_scale)
         self.val_fc2 = nn.Linear(self.d, self.val_bins)
         self.value = None
 
@@ -1340,6 +1343,8 @@ class TxV3(TxV2):
         belief_bias_init=-2.725,
         grad_ckpt=0,
         drop=0.0,
+        val_drop=0.10,
+        val_trunk_scale=1.0,
         id_drop=0.0,
         cardtext_path=None,
         preset=None,
@@ -1401,6 +1406,8 @@ class TxV3(TxV2):
             belief_bias_init=belief_bias_init,
             grad_ckpt=grad_ckpt,
             drop=drop,
+            val_drop=val_drop,
+            val_trunk_scale=val_trunk_scale,
             id_drop=id_drop,
             cardtext_path=cardtext_path,
             preset=None,
@@ -1531,7 +1538,13 @@ class TxV3(TxV2):
         return h, vfeat
 
     def _compute_value(self, vfeat, detach_val=False):
-        vf = vfeat.detach() if detach_val else vfeat
+        if detach_val:
+            vf = vfeat.detach()
+        elif self.training and getattr(self, "val_trunk_scale", 1.0) < 1.0:
+            s = max(0.0, float(self.val_trunk_scale))
+            vf = vfeat.detach() * (1.0 - s) + vfeat * s
+        else:
+            vf = vfeat
         vh = F.silu(self.val_fc1(self.val_ln(vf)))
         vh = vh + self.val_ffn(self.val_ffn_ln(vh))
         v_raw = self.val_fc2(self.val_drop(vh))
@@ -1852,13 +1865,20 @@ def _warmstart_txv2_to_txv3(net, old_spec, sd, cardtext_path=None, preserve_emb_
             if net.d > old_d:
                 net.pool_q[:, :min_pq, old_d:] = 0.0
             net.pool_q[:, :min_pq, :min_d] = sd["pool_q"][:, :min_pq, :min_d]
+            if net.pool_queries > min_pq:
+                # Seed new query slots with orthogonal perturbations around existing queries so attention diversifies at step 1
+                extra_q = net.pool_queries - min_pq
+                base_q = net.pool_q[:, :min_pq, :][0, torch.arange(extra_q, device=net.pool_q.device) % max(min_pq, 1)]
+                ortho = torch.randn_like(base_q) * (0.5 * (net.d ** -0.5))
+                net.pool_q[:, min_pq:, :] = (base_q + ortho).unsqueeze(0)
         if "pool_kv.weight" in sd:
             _cp_chunks(net.pool_kv.weight, sd["pool_kv.weight"], 2, old_d, net.d, old_d, net.d, zero_new=True)
         if "pool_q_norm.weight" in sd:
             _cp_rmsnorm(net.pool_q_norm, sd["pool_q_norm.weight"], old_d // old_heads, net.head_dim)
             _cp_rmsnorm(net.pool_k_norm, sd["pool_k_norm.weight"], old_d // old_heads, net.head_dim)
         if hasattr(net, "pool_scale"):
-            net.pool_scale.zero_()
+            # Initialize expanded query scales to 0.25 (never 0.0, which traps pool_q[min_pq:] with exact zero gradient!)
+            net.pool_scale.fill_(0.25)
             if "pool_scale" in sd:
                 net.pool_scale[:, :min_pq, :] = sd["pool_scale"][:, :min_pq, :]
             else:
@@ -1882,8 +1902,8 @@ def _warmstart_txv2_to_txv3(net, old_spec, sd, cardtext_path=None, preserve_emb_
             sw = sd.get(f"{fc_name}.weight")
             sb = sd.get(f"{fc_name}.bias")
             if sw is not None:
-                # Keep small symmetry-breaking weights on new query slots (`pool_scale==0` makes step-0 output 0.0!)
-                fc_mod.weight.mul_(0.1)
+                # Pair 0.25 pool_scale on new query slots with 0.02 downstream weights (~0.005 step-0 RMS delta, live step-1 grad)
+                fc_mod.weight.mul_(0.02)
                 for qi in range(1 + min_pq):
                     fc_mod.weight[:, qi * net.d : (qi + 1) * net.d] = 0.0
                     fc_mod.weight[:min_d, qi * net.d : qi * net.d + min_d] = sw[:min_d, qi * old_d : qi * old_d + min_d]
@@ -2010,11 +2030,40 @@ def _warmstart_txv2_to_txv3(net, old_spec, sd, cardtext_path=None, preserve_emb_
     return net
 
 
+def unfreeze_dead_pool_queries(net, min_active_pq=4, target_scale=0.08, dead_thresh=0.04):
+    """Wakes up near-zero TxV3 attention pool queries (`pool_scale[:, min_active_pq:, :]` trapped near 0 from older
+    warm-starts) while rescaling `trunk_ln`/`val_ln` weights on those slots to preserve forward outputs."""
+    ps = getattr(net, "pool_scale", None)
+    if ps is None or ps.shape[1] <= min_active_pq:
+        return False
+    with torch.no_grad():
+        tail = ps[:, min_active_pq:, :]
+        if float(tail.abs().max()) >= dead_thresh:
+            return False
+        d = net.d
+        for qi in range(min_active_pq, ps.shape[1]):
+            old_s = float(ps[0, qi, 0])
+            sign = -1.0 if old_s < 0.0 else 1.0
+            new_s = sign * float(target_scale)
+            col_a = (1 + qi) * d
+            col_b = (2 + qi) * d
+            ratio = (old_s / new_s) if abs(old_s) > 1e-6 else 0.05
+            for ln_name in ("trunk_ln", "val_ln"):
+                ln_m = getattr(net, ln_name, None)
+                if ln_m is not None and ln_m.weight.shape[0] >= col_b:
+                    ln_m.weight[col_a:col_b].mul_(ratio)
+            ps[0, qi, 0] = new_s
+    return True
+
+
 def load_dir(
     d,
     dev,
     upgrade_val_mlp=False,
     drop=0.0,
+    val_drop=None,
+    val_trunk_scale=None,
+    unfreeze_pool=False,
     upgrade_glob_f=0,
     upgrade_val_bins=0,
     upgrade_threat=False,
@@ -2057,6 +2106,10 @@ def load_dir(
         # Cross-architecture / depth / width upgrade path (`TxV2 -> TxV3` or preset-to-preset)
         if upgrade_arch:
             u_kw = {"drop": drop, "grad_ckpt": grad_ckpt}
+            if val_drop is not None:
+                u_kw["val_drop"] = float(val_drop)
+            if val_trunk_scale is not None:
+                u_kw["val_trunk_scale"] = float(val_trunk_scale)
             if cardtext_path:
                 u_kw["cardtext_path"] = cardtext_path
             if upgrade_buckets and int(upgrade_buckets) > 0:
@@ -2075,6 +2128,10 @@ def load_dir(
         build_spec = dict(old_spec)
         if drop > 0:
             build_spec["drop"] = drop
+        if val_drop is not None:
+            build_spec["val_drop"] = float(val_drop)
+        if val_trunk_scale is not None:
+            build_spec["val_trunk_scale"] = float(val_trunk_scale)
         if grad_ckpt > 0:
             build_spec["grad_ckpt"] = int(grad_ckpt)
         if cardtext_path:
@@ -2171,6 +2228,8 @@ def load_dir(
             _transfer_4k_to_32k_emb(net, sd, cardtext_path=cardtext_path)
         elif net.buckets == BUCKETS_32K and getattr(net.emb, "text", None) is not None:
             _maybe_backfill_legacy_4k_rows(net.emb.text, net.text_dim)
+        if unfreeze_pool:
+            unfreeze_dead_pool_queries(net)
         return net
 
     upgraded = False

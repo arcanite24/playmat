@@ -165,6 +165,8 @@ pub fn run_with_all_options(
     std::fs::create_dir_all(&nets_dir).map_err(|e| format!("{nets_dir}: {e}"))?;
     let mut done = 0;
     let mut waiting = false;
+    let mut gpu_pool: Option<(Vec<String>, bool, gpu::InferSidecarPool)> = None;
+    let mut prev_day_low: Option<bool> = None;
     let mut last_update_check =
         std::time::Instant::now().checked_sub(Duration::from_secs(2 * 3600)).unwrap_or_else(std::time::Instant::now);
     let update_pubkey =
@@ -187,6 +189,7 @@ pub fn run_with_all_options(
                 Some(std::path::Path::new(&o.repo)),
             ) {
                 Ok(crate::update::UpdateOutcome::Updated { tag, path }) => {
+                    drop(gpu_pool.take());
                     log(format!("UPDATE installed signed release {tag}; restarting worker"));
                     #[cfg(unix)]
                     {
@@ -205,6 +208,7 @@ pub fn run_with_all_options(
         }
         if let Some(c) = &control {
             if c.paused.load(Ordering::Relaxed) {
+                gpu_pool = None;
                 c.set_status("paused", None);
                 std::thread::sleep(Duration::from_secs(1));
                 continue;
@@ -213,6 +217,7 @@ pub fn run_with_all_options(
         let idle_only = control.as_ref().map_or(o.idle, |c| c.idle_only.load(Ordering::Relaxed));
         if idle_only {
             if let Some(why) = idle::busy(false) {
+                gpu_pool = None;
                 if let Some(c) = &control {
                     c.set_status("waiting (machine busy)", None);
                 }
@@ -233,6 +238,8 @@ pub fn run_with_all_options(
             }
         };
         if res.status() == StatusCode::NO_CONTENT {
+            // Release VRAM whenever the queue empties (e.g. while local trainer runs train.py)
+            gpu_pool = None;
             if let Some(c) = &control {
                 c.set_status("waiting for work", None);
             }
@@ -268,11 +275,22 @@ pub fn run_with_all_options(
                 }
             }
         }
+        let day_low = idle::is_day_low_priority();
+        idle::apply_schedule_priority(day_low);
+        let base_jobs = control.as_ref().map_or(o.jobs, |c| c.jobs.load(Ordering::Relaxed));
+        let active_jobs = idle::scheduled_jobs(base_jobs);
+        if idle::has_power_schedule() && prev_day_low != Some(day_low) {
+            prev_day_low = Some(day_low);
+            if day_low {
+                log(format!("POWER MODE day low-priority ({active_jobs} jobs, IDLE priority, yield_ms=10)"));
+            } else {
+                log(format!("POWER MODE night full-power ({active_jobs} jobs, full GPU batching)"));
+            }
+        }
         if let Some(c) = &control {
             c.set_status("working", Some(id.clone()));
-            c.log(format!("LEASE {id} ({} games)", lease.unit.games));
+            c.log(format!("LEASE {id} ({} games, {active_jobs} jobs)", lease.unit.games));
         }
-        let active_jobs = control.as_ref().map_or(o.jobs, |c| c.jobs.load(Ordering::Relaxed));
         let active_o = Opts {
             coordinator: o.coordinator.clone(),
             token: o.token.clone(),
@@ -283,7 +301,7 @@ pub fn run_with_all_options(
             idle: idle_only,
             units: o.units,
         };
-        match play(&api, &active_o, &nets_dir, lease, control.as_ref(), &infer_py) {
+        match play(&api, &active_o, &nets_dir, lease, control.as_ref(), &infer_py, day_low, &mut gpu_pool) {
             Ok(games) => {
                 log(format!("DONE {id}: {games} games"));
                 if let Some(c) = &control {
@@ -292,6 +310,7 @@ pub fn run_with_all_options(
             }
             // stopped for the host's sake (not idle, paused, or the lease moved on): hand it back without counting a failure
             Err(e) if e.starts_with("stopped:") => {
+                gpu_pool = None;
                 log(format!("RELEASE {id}: {e}"));
                 if let Some(c) = &control {
                     c.set_status("paused", None);
@@ -299,6 +318,7 @@ pub fn run_with_all_options(
                 let _ = api.post(&format!("/units/{id}/release"), &serde_json::json!({}));
             }
             Err(e) => {
+                gpu_pool = None;
                 eprintln!("FAIL {id}: {e}");
                 if let Some(c) = &control {
                     c.log(format!("FAIL {id}: {e}"));
@@ -342,9 +362,11 @@ fn play(
     lease: Lease,
     control: Option<&Arc<crate::ui::Control>>,
     infer_py: &str,
+    day_low: bool,
+    gpu_pool: &mut Option<(Vec<String>, bool, gpu::InferSidecarPool)>,
 ) -> Result<usize, String> {
     if lease.unit.kind == UnitKind::Verify {
-        return play_verify(api, o, nets_dir, lease);
+        return play_verify(api, o, nets_dir, lease, day_low, control);
     }
     let id = lease.unit.id.clone();
     proto::check_unit(&lease.unit)?;
@@ -357,26 +379,45 @@ fn play(
     std::fs::create_dir_all(&dir).map_err(|e| format!("{dir}: {e}"))?;
     let unit_path = format!("{dir}/unit.json");
     std::fs::write(&unit_path, serde_json::to_string_pretty(&lease.unit).unwrap()).map_err(|e| e.to_string())?;
-    println!("PLAY {id}: {} games from deal {}", lease.unit.games, lease.unit.seed);
+    println!("PLAY {id}: {} games from deal {} ({} jobs)", lease.unit.games, lease.unit.seed, o.jobs);
 
-    let mut sidecars = Vec::new();
     let mut infer_urls = BTreeMap::new();
     if proto::unit_uses_gpu(lease.unit.kind, &lease.unit.pins) {
+        let mut entries = Vec::new();
+        let mut seen = BTreeMap::new();
         for n in &lease.unit.nets {
-            if infer_urls.contains_key(&n.sha256) {
-                continue;
+            if seen.insert(n.sha256.clone(), ()).is_none() {
+                entries.push((n.sha256.clone(), format!("{nets_dir}/{}.pmnet", n.sha256)));
             }
-            let path = format!("{nets_dir}/{}.pmnet", n.sha256);
-            let sc = gpu::InferSidecar::spawn(infer_py, &o.repo, &path, "auto", true)?;
-            println!("GPU SIDECAR {} -> {}", &n.sha256[..12.min(n.sha256.len())], sc.url);
-            infer_urls.insert(n.sha256.clone(), sc.url.clone());
-            sidecars.push(sc);
         }
+        let want_key: Vec<String> = seen.into_keys().collect();
+        let reuse = gpu_pool
+            .as_mut()
+            .is_some_and(|(k, lp, pool)| *k == want_key && *lp == day_low && pool.is_alive());
+        if reuse {
+            let (_, _, pool) = gpu_pool.as_ref().unwrap();
+            infer_urls = pool.urls.clone();
+            println!("GPU SIDECAR POOL reused ({} models, low_prio={day_low})", infer_urls.len());
+        } else {
+            *gpu_pool = None;
+            if !entries.is_empty() {
+                let compile = std::env::var("MANA_INFER_COMPILE")
+                    .map_or(cfg!(target_os = "linux"), |v| v == "1" || v.eq_ignore_ascii_case("true"));
+                let pool =
+                    gpu::InferSidecarPool::spawn_multi(infer_py, &o.repo, &entries, "auto", true, compile, day_low)?;
+                for (sha, url) in &pool.urls {
+                    println!("GPU SIDECAR {} -> {}", &sha[..12.min(sha.len())], url);
+                }
+                infer_urls = pool.urls.clone();
+                *gpu_pool = Some((want_key, day_low, pool));
+            }
+        }
+    } else {
+        *gpu_pool = None;
     }
 
-    let watcher = spawn_watcher(api, o.idle, &id, lease.lease_secs, control.cloned());
+    let watcher = spawn_watcher(api, o.idle, &id, lease.lease_secs, day_low, control.cloned());
     let played = run_unit_with_infer(&unit_path, &out, nets_dir, &o.repo, o.jobs, &watcher.stop, &infer_urls);
-    drop(sidecars);
     if let Some(w) = watcher.finish() {
         return Err(format!("stopped: {w}"));
     }
@@ -430,6 +471,7 @@ fn spawn_watcher(
     idle_rules: bool,
     id: &str,
     lease_secs: u64,
+    started_day_low: bool,
     control: Option<Arc<crate::ui::Control>>,
 ) -> Watcher {
     let stop = Arc::new(AtomicBool::new(false));
@@ -439,6 +481,7 @@ fn spawn_watcher(
         let (stop, finished, why) = (stop.clone(), finished.clone(), why.clone());
         let (http, base, token, id) = (api.http.clone(), api.base.clone(), api.token.clone(), id.to_string());
         let beat = Duration::from_secs((lease_secs / 3).clamp(15, 300));
+        let idle_poll = Duration::from_secs(if cfg!(windows) { 2 } else { 15 });
         std::thread::spawn(move || {
             let (mut beat_at, mut check_at) = (std::time::Instant::now(), std::time::Instant::now());
             while !finished.load(Ordering::Relaxed) {
@@ -450,7 +493,12 @@ fn spawn_watcher(
                         return;
                     }
                 }
-                if idle_rules && check_at.elapsed() >= Duration::from_secs(15) {
+                if !started_day_low && idle::is_day_low_priority() {
+                    *why.lock().unwrap() = Some("entered daytime low-priority window".into());
+                    stop.store(true, Ordering::Relaxed);
+                    return;
+                }
+                if idle_rules && check_at.elapsed() >= idle_poll {
                     check_at = std::time::Instant::now();
                     if let Some(w) = idle::busy(true) {
                         *why.lock().unwrap() = Some(w);
@@ -474,7 +522,14 @@ fn spawn_watcher(
 }
 
 /// Executes a `UnitKind::Verify` unit (either `Replay` or `Rerun`) and posts its `VerifyReport`.
-fn play_verify(api: &Api, o: &Opts, nets_dir: &str, lease: Lease) -> Result<usize, String> {
+fn play_verify(
+    api: &Api,
+    o: &Opts,
+    nets_dir: &str,
+    lease: Lease,
+    day_low: bool,
+    control: Option<&Arc<crate::ui::Control>>,
+) -> Result<usize, String> {
     let id = lease.unit.id.clone();
     proto::check_unit(&lease.unit)?;
     let spec = lease.unit.verify.clone().ok_or("verify unit missing spec")?;
@@ -550,7 +605,7 @@ fn play_verify(api: &Api, o: &Opts, nets_dir: &str, lease: Lease) -> Result<usiz
             std::fs::write(&target_unit_path, serde_json::to_string_pretty(&target_unit).unwrap())
                 .map_err(|e| e.to_string())?;
 
-            let watcher = spawn_watcher(api, o.idle, &id, lease.lease_secs, None);
+            let watcher = spawn_watcher(api, o.idle, &id, lease.lease_secs, day_low, control.cloned());
             let played = run_unit(&target_unit_path, &rerun_dir, nets_dir, &o.repo, o.jobs, &watcher.stop);
             if let Some(w) = watcher.finish() {
                 return Err(format!("stopped: {w}"));

@@ -6,8 +6,12 @@
 
 use playmat_ai::net::Net;
 use playmat_ai::obs::{Obs, ACT_F, BUCKETS, ENT_F, GLOB_F, NO_ENT, REL_K};
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static POOL_SEQ: AtomicUsize = AtomicUsize::new(0);
 
 pub struct InferSidecar {
     pub url: String,
@@ -66,6 +70,125 @@ impl Drop for InferSidecar {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+/// Persistent single-process multi-model GPU inference server (`infer_server.py --model-entry ...`),
+/// sharing one CUDA context across learner + ancestor models and reused across consecutive units.
+pub struct InferSidecarPool {
+    pub urls: BTreeMap<String, String>,
+    child: Child,
+    sock_paths: Vec<String>,
+}
+
+impl InferSidecarPool {
+    pub fn spawn_multi(
+        python: &str,
+        repo: &str,
+        models: &[(String, String)],
+        device: &str,
+        amp: bool,
+        compile: bool,
+        low_priority: bool,
+    ) -> Result<Self, String> {
+        if models.is_empty() {
+            return Err("InferSidecarPool::spawn_multi called with empty model list".into());
+        }
+        let script = format!("{repo}/rust/rl/infer_server.py");
+        let seq = POOL_SEQ.fetch_add(1, Ordering::Relaxed);
+        let pid = std::process::id();
+        let mut cmd = Command::new(python);
+        cmd.arg(&script);
+
+        let mut ordered_shas = Vec::with_capacity(models.len());
+        let mut sock_paths = Vec::new();
+        for (idx, (sha, path)) in models.iter().enumerate() {
+            if ordered_shas.contains(sha) {
+                continue;
+            }
+            ordered_shas.push(sha.clone());
+            #[cfg(unix)]
+            let ep = {
+                let sp = format!("/tmp/mana_infer_{pid}_{seq}_{idx}.sock");
+                sock_paths.push(sp.clone());
+                format!("unix:{sp}")
+            };
+            #[cfg(not(unix))]
+            let ep = {
+                let _ = (pid, seq, idx, &mut sock_paths);
+                "127.0.0.1:0".to_string()
+            };
+            cmd.arg("--model-entry").arg(format!("{ep}={path}"));
+        }
+
+        cmd.arg("--device")
+            .arg(device)
+            .arg("--amp")
+            .arg(if amp { "1" } else { "0" })
+            .arg("--wait-ms")
+            .arg(if low_priority { "4.0" } else { "1.0" });
+        if low_priority {
+            cmd.arg("--yield-ms").arg("10.0").arg("--low-priority");
+        }
+        if compile {
+            cmd.arg("--compile");
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            const BELOW_NORMAL: u32 = 0x0000_4000;
+            const IDLE_PRIO: u32 = 0x0000_0040;
+            cmd.creation_flags(CREATE_NO_WINDOW | if low_priority { IDLE_PRIO } else { BELOW_NORMAL });
+        }
+        let mut child = cmd
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .map_err(|e| format!("spawn {python} {script}: {e}"))?;
+
+        let stdout = child.stdout.take().ok_or("infer_server stdout not piped")?;
+        let mut reader = BufReader::new(stdout);
+        let mut line = String::new();
+        let mut urls = BTreeMap::new();
+        while urls.len() < ordered_shas.len() {
+            line.clear();
+            let n = reader.read_line(&mut line).map_err(|e| format!("infer_server stdout: {e}"))?;
+            if n == 0 {
+                let _ = child.wait();
+                for sp in &sock_paths {
+                    let _ = std::fs::remove_file(sp);
+                }
+                return Err("infer_server exited before reporting all models ready".into());
+            }
+            if let Some(rest) = line.trim().strip_prefix("INFER_SERVER ready ") {
+                if let Some(addr) = rest.split_whitespace().next() {
+                    let sha = ordered_shas[urls.len()].clone();
+                    urls.insert(sha, addr.to_string());
+                }
+            }
+        }
+        std::thread::spawn(move || {
+            let mut sink = String::new();
+            while reader.read_line(&mut sink).unwrap_or(0) > 0 {
+                sink.clear();
+            }
+        });
+        Ok(Self { urls, child, sock_paths })
+    }
+
+    pub fn is_alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+}
+
+impl Drop for InferSidecarPool {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        for sp in &self.sock_paths {
+            let _ = std::fs::remove_file(sp);
+        }
     }
 }
 
