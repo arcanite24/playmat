@@ -30,8 +30,11 @@ export default {
   'match.shortcuts.control': "Press and release together to toggle full control.",
   'match.shortcuts.passTurn': "Pass the turn (the » button): skip every stop until this turn ends. Press again to stop.",
   'match.shortcuts.ahead': "Pass to end of turn / next turn / your next turn / resolve the stack.",
+  'match.shortcuts.inspect': "Open full card details for the hovered or focused card.",
   'match.shortcuts.mute': "Toggle game sounds.",
-  'match.shortcuts.controller': "Controller: A is Enter, B is Esc, X is Alt+Enter, Y passes the turn, RT opens the focused card, Start opens settings. The D-pad moves to the nearest card or button that way; the bumpers step through them in order.",
+  'match.shortcuts.zoom': "Make the board larger, smaller, or reset to fit.",
+  'match.shortcuts.controller': "Controller buttons follow your configured Controls bindings. The D-pad moves to the nearest card or button; bumpers step through them in order.",
+  'match.shortcuts.customize': "Customize controls",
   'match.shortcuts.note': "Shortcuts pause while typing or using menus. Tab reaches cards beyond the first ten.",
 
   // a count of cards after a pile's name ("Your graveyard, 1 card")
@@ -133,6 +136,8 @@ export default {
   // the combat estimate while declaring attackers or blockers
   'match.combat.title': 'Combat estimate',
   'match.combat.attackTitle': 'Attack estimate',
+  'match.combat.collapse': 'Collapse combat estimate',
+  'match.combat.expand': 'Expand combat estimate',
   'match.combat.markDies': 'Dies',
   'match.combat.markSurvives': 'Survives',
   'match.combat.faceDownName': 'Face-down creature',

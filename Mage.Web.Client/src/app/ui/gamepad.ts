@@ -1,10 +1,16 @@
 /** Controller support: buttons send the keys the app already handles. Pure decisions first, DOM shell last. */
+import { KEYBIND_ACTIONS, type ActionBinding, type BindActionId, type KeyBind, type KeybindMap } from '../../core/input/keybinds';
+import { dispatchBindAction, getKeybinds } from '../stores/keybinds';
 import { useShellUi } from '../stores/shellUi';
 
 type Direction = 'up' | 'down' | 'left' | 'right';
 type TabDirection = 'next' | 'previous';
-type ButtonAction = Readonly<{
+export type ButtonAction = Readonly<{
+  actionId?: BindActionId;
   key?: string;
+  code?: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
   altKey?: boolean;
   shiftKey?: boolean;
   nav?: TabDirection | Direction;
@@ -12,7 +18,50 @@ type ButtonAction = Readonly<{
   settings?: true;
 }>;
 
-// standard layout indices
+const NAV_BUTTON_ACTIONS: Partial<Record<BindActionId, ButtonAction>> = {
+  navPrev: { actionId: 'navPrev', key: 'Tab', code: 'Tab', shiftKey: true, nav: 'previous' },
+  navNext: { actionId: 'navNext', key: 'Tab', code: 'Tab', nav: 'next' },
+  navUp: { actionId: 'navUp', key: 'ArrowUp', code: 'ArrowUp', nav: 'up' },
+  navDown: { actionId: 'navDown', key: 'ArrowDown', code: 'ArrowDown', nav: 'down' },
+  navLeft: { actionId: 'navLeft', key: 'ArrowLeft', code: 'ArrowLeft', nav: 'left' },
+  navRight: { actionId: 'navRight', key: 'ArrowRight', code: 'ArrowRight', nav: 'right' },
+  inspect: { actionId: 'inspect', menu: true },
+  openSettings: { actionId: 'openSettings', settings: true },
+};
+
+function firstKeyBind(binding: ActionBinding): KeyBind | null {
+  if (binding.secondary?.kind === 'key') return binding.secondary;
+  if (binding.primary?.kind === 'key') return binding.primary;
+  return null;
+}
+
+/** Converts a unified action binding into a controller action payload. */
+export function actionForBindId(actionId: BindActionId, binding: ActionBinding): ButtonAction {
+  const fixed = NAV_BUTTON_ACTIONS[actionId];
+  if (fixed) return fixed;
+  const keyBind = firstKeyBind(binding);
+  if (!keyBind) return { actionId };
+  return {
+    actionId,
+    key: keyBind.key,
+    code: keyBind.code,
+    ctrlKey: Boolean(keyBind.mod || keyBind.ctrl),
+    metaKey: Boolean(keyBind.meta),
+    altKey: Boolean(keyBind.alt),
+    shiftKey: Boolean(keyBind.shift),
+  };
+}
+
+/** Reads the active controller button -> action mapping from unified keybinds. */
+export function readGamepadBindings(binds: KeybindMap = getKeybinds()): ReadonlyArray<{ button: number; action: ButtonAction }> {
+  const list: { button: number; action: ButtonAction }[] = [];
+  for (const meta of KEYBIND_ACTIONS) {
+    const button = binds[meta.id].gamepad;
+    if (button === null || button === undefined) continue;
+    list.push({ button, action: actionForBindId(meta.id, binds[meta.id]) });
+  }
+  return list;
+}
 export const BUTTON_ACTIONS: Readonly<Record<number, ButtonAction>> = {
   0: { key: 'Enter' }, // A
   1: { key: 'Escape' }, // B
@@ -180,14 +229,20 @@ function navigate(nav: TabDirection | Direction) {
 }
 
 // synthetic keys don't click either
-function sendKey(target: Element, { nav, ...key }: ButtonAction) {
+function sendKey(target: Element, { nav, actionId, ...key }: ButtonAction) {
+  if (!key.key) {
+    if (nav) navigate(nav);
+    else if (actionId) dispatchBindAction(actionId);
+    return;
+  }
   const keydown = new KeyboardEvent('keydown', { ...key, bubbles: true, cancelable: true, composed: true });
   target.dispatchEvent(keydown);
   // clears held-key UI such as the Alt hints
-  target.dispatchEvent(new KeyboardEvent('keyup', { key: key.key, bubbles: true, cancelable: true }));
+  target.dispatchEvent(new KeyboardEvent('keyup', { key: key.key, code: key.code, bubbles: true, cancelable: true }));
   if (keydown.defaultPrevented) return;
   if (nav) navigate(nav);
-  else if (isPlainEnter(key) && isActivatable(target)) target.click();
+  else if ((isPlainEnter(key) || actionId === 'primary') && isActivatable(target)) target.click();
+  else if (actionId) dispatchBindAction(actionId);
 }
 
 function toggleSettings() {
@@ -238,12 +293,67 @@ function keepFocus() {
   }
 }
 
+type GamepadCaptureHandler = (buttonIndex: number) => void;
+let captureHandler: GamepadCaptureHandler | null = null;
+let captureBaseline = new Set<string>();
+
+function ensurePolling() {
+  if (padState.polling) return;
+  padState = { ...padState, polling: true };
+  requestAnimationFrame(pollPads);
+}
+
+/**
+ * Intercepts the next fresh button press (0..15) on any connected gamepad instead of triggering actions.
+ * Pass `null` to cancel capture mode.
+ */
+export function setGamepadCapture(handler: GamepadCaptureHandler | null): void {
+  captureHandler = handler;
+  captureBaseline = new Set<string>();
+  if (!handler || typeof navigator === 'undefined' || !navigator.getGamepads) return;
+  try {
+    const pads = navigator.getGamepads().filter((pad): pad is Gamepad => !!pad);
+    for (const pad of pads) {
+      pad.buttons.forEach((btn, index) => {
+        if (index < 16 && btn?.pressed) captureBaseline.add(`${pad.index}:${index}`);
+      });
+    }
+    if (pads.length > 0) ensurePolling();
+  } catch {
+    // restricted browsing contexts can refuse getGamepads()
+  }
+}
+
 function pollPads(now: number) {
   keepFocus();
   // pads with mapping "" (the AYN Thor) are read as standard
   const pads = navigator.getGamepads().filter((pad): pad is Gamepad => !!pad);
+  if (captureHandler) {
+    for (const pad of pads) {
+      for (let index = 0; index < Math.min(16, pad.buttons.length); index++) {
+        const key = `${pad.index}:${index}`;
+        const pressed = !!pad.buttons[index]?.pressed;
+        if (!pressed) {
+          captureBaseline.delete(key);
+        } else if (!captureBaseline.has(key)) {
+          const cb = captureHandler;
+          captureHandler = null;
+          captureBaseline = new Set();
+          padState = { ...padState, holds: new Map([...padState.holds, [key, now + REPEAT_DELAY_MS]]) };
+          cb(index);
+          padState = { ...padState, polling: pads.length > 0 };
+          if (padState.polling) requestAnimationFrame(pollPads);
+          return;
+        }
+      }
+    }
+    padState = { ...padState, polling: pads.length > 0 };
+    if (padState.polling) requestAnimationFrame(pollPads);
+    return;
+  }
+  const bindings = readGamepadBindings();
   pads
-    .flatMap((pad) => Object.entries(BUTTON_ACTIONS).map(([index, action]) => ({ holdKey: `${pad.index}:${index}`, action, pressed: !!pad.buttons[Number(index)]?.pressed })))
+    .flatMap((pad) => bindings.map(({ button, action }) => ({ holdKey: `${pad.index}:${button}`, action, pressed: !!pad.buttons[button]?.pressed })))
     .forEach(({ holdKey, action, pressed }) => readButton(holdKey, action, pressed, now));
   padState = { ...padState, polling: pads.length > 0 };
   if (padState.polling) requestAnimationFrame(pollPads);
@@ -255,11 +365,7 @@ export function startGamepad() {
   const leaveControllerMode = () => { delete document.documentElement.dataset.input; };
   window.addEventListener('pointerdown', leaveControllerMode, true);
   window.addEventListener('keydown', (event) => { if (event.isTrusted) leaveControllerMode(); }, true);
-  const startPolling = () => {
-    if (padState.polling) return;
-    padState = { ...padState, polling: true };
-    requestAnimationFrame(pollPads);
-  };
+  const startPolling = () => ensurePolling();
   window.addEventListener('gamepadconnected', startPolling);
   try {
     if (navigator.getGamepads().some(Boolean)) startPolling();

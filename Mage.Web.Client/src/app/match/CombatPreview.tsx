@@ -1,5 +1,5 @@
-import { Shield, Skull } from 'lucide-react';
-import { useMemo } from 'react';
+import { ChevronDown, ChevronUp, Shield, Skull } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { combatPreview, type CombatPreview as Preview, type Fighter, type PairPreview } from '../../core/game/combatPreview';
 import type { Interaction } from '../../core/game/interaction';
 import type { GameView } from '../../protocol/generated/views';
@@ -95,6 +95,8 @@ export function CombatPreview({ view, mode, defenderColors }: {
   const hoveredDefender = useMatchUi((state) => state.hoveredDefender);
   const active = mode === 'declareBlockers' || mode === 'declareAttackers';
   const preview = useMemo(() => (active ? combatPreview(view) : null), [active, view]);
+  const [collapsed, setCollapsed] = useState(false);
+  if (!active && collapsed) setCollapsed(false);
   const blocking = mode === 'declareBlockers';
   // blocked attackers and their blockers: an unblocked attacker always survives combat, so it carries no mark
   const fates = useMemo(() => new Map(blocking && preview
@@ -140,37 +142,52 @@ export function CombatPreview({ view, mode, defenderColors }: {
           </div>
         );
       })}
-      <section className={styles.panel} aria-live="polite" aria-label={title}>
-        <h3 className={styles.title}>{title}</h3>
-        {attackBreakdown.length > 0 && (
-          <ul className={styles.defenders}>
-            {attackBreakdown.map((group) => (
-              <li
-                key={group.id}
-                className={[styles.defenderRow, hoveredDefender === group.id ? styles.defenderActive : ''].join(' ')}
-                onPointerEnter={() => setHoveredDefender(group.id)}
-                onPointerLeave={() => setHoveredDefender(null)}
-              >
-                <span className={styles.defenderHead}>
-                  {group.color && <span className={styles.swatch} style={{ background: group.color }} aria-hidden="true" />}
-                  <b>{group.name}</b>
-                  <span className={styles.defenderDmg}>{group.damage}</span>
-                </span>
-                <span className={styles.defenderList}>{group.attackers.join(', ')}</span>
-              </li>
-            ))}
-          </ul>
+      <section className={[styles.panel, collapsed ? styles.panelCollapsed : ''].join(' ')} aria-live="polite" aria-label={title}>
+        <div className={styles.header}>
+          <h3 className={styles.title}>{title}</h3>
+          <button
+            type="button"
+            className={styles.toggle}
+            aria-expanded={!collapsed}
+            aria-label={t(collapsed ? 'match.combat.expand' : 'match.combat.collapse')}
+            onClick={() => setCollapsed((current) => !current)}
+          >
+            {collapsed ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+          </button>
+        </div>
+        {!collapsed && (
+          <>
+            {attackBreakdown.length > 0 && (
+              <ul className={styles.defenders}>
+                {attackBreakdown.map((group) => (
+                  <li
+                    key={group.id}
+                    className={[styles.defenderRow, hoveredDefender === group.id ? styles.defenderActive : ''].join(' ')}
+                    onPointerEnter={() => setHoveredDefender(group.id)}
+                    onPointerLeave={() => setHoveredDefender(null)}
+                  >
+                    <span className={styles.defenderHead}>
+                      {group.color && <span className={styles.swatch} style={{ background: group.color }} aria-hidden="true" />}
+                      <b>{group.name}</b>
+                      <span className={styles.defenderDmg}>{group.damage}</span>
+                    </span>
+                    <span className={styles.defenderList}>{group.attackers.join(', ')}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {rows.length > 0 && (
+              <ul className={styles.rows}>
+                {rows.slice(0, MAX_ROWS).map((row, index) => <li key={index}>{row}</li>)}
+                {rows.length > MAX_ROWS && <li>{t('match.combat.more', { count: rows.length - MAX_ROWS })}</li>}
+              </ul>
+            )}
+            {lifeLines(t, preview, !blocking).map((line, index) => <p key={index} className={styles.life}>{line}</p>)}
+            {gains.map((line, index) => <p key={index} className={styles.gain}>{line}</p>)}
+            {notes.map((note, index) => <p key={index} className={styles.warn}>{note}</p>)}
+            <p className={styles.caveat}>{t(preview.assumedSplit ? 'match.combat.caveatSplit' : 'match.combat.caveat')}</p>
+          </>
         )}
-        {rows.length > 0 && (
-          <ul className={styles.rows}>
-            {rows.slice(0, MAX_ROWS).map((row, index) => <li key={index}>{row}</li>)}
-            {rows.length > MAX_ROWS && <li>{t('match.combat.more', { count: rows.length - MAX_ROWS })}</li>}
-          </ul>
-        )}
-        {lifeLines(t, preview, !blocking).map((line, index) => <p key={index} className={styles.life}>{line}</p>)}
-        {gains.map((line, index) => <p key={index} className={styles.gain}>{line}</p>)}
-        {notes.map((note, index) => <p key={index} className={styles.warn}>{note}</p>)}
-        <p className={styles.caveat}>{t(preview.assumedSplit ? 'match.combat.caveatSplit' : 'match.combat.caveat')}</p>
       </section>
     </div>
   );

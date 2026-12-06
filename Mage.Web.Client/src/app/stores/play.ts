@@ -227,7 +227,7 @@ export const usePlay = create<PlayState>((set, get) => ({
           commander,
           {
             format,
-            avoid: meta?.file ?? null,
+            avoid: deckId.startsWith(RANDOM_META_PREFIX) ? (meta?.file ?? null) : null,
             pool: options.randomPool,
             own: deckId,
             poolTiers: options.poolTiers,

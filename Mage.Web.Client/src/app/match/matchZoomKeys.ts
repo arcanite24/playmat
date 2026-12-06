@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { matchesActionKey, matchesActionMouse, type BindActionId } from '../../core/input/keybinds';
+import { BIND_ACTION_EVENT, getKeybinds } from '../stores/keybinds';
 import { useT } from '../i18n';
 import { useSettings } from '../stores/settings';
 import { useToasts } from '../stores/toasts';
@@ -6,12 +8,20 @@ import type { MatchSize } from './matchLayout';
 
 const SIZES: readonly MatchSize[] = ['fit', 'larger', 'largest'];
 
-/** Ctrl or Cmd with +, - or 0: the browser's zoom keys. */
-export function zoomStep(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>): 1 | -1 | 0 | null {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
-  if (event.key === '=' || event.key === '+') return 1;
-  if (event.key === '-' || event.key === '_') return -1;
-  if (event.key === '0') return 0;
+/** Browser zoom keys by default (Ctrl/Cmd with +, - or 0), customizable via keybinds. */
+export function zoomStep(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'> & Partial<Pick<KeyboardEvent, 'code' | 'shiftKey'>>,
+): 1 | -1 | 0 | null {
+  const binds = getKeybinds();
+  const normalized = { code: '', shiftKey: false, ...event };
+  if (matchesActionKey(binds, 'zoomIn', normalized)) return 1;
+  if (matchesActionKey(binds, 'zoomOut', normalized)) return -1;
+  if (matchesActionKey(binds, 'zoomReset', normalized)) return 0;
+  // '+' and '_' often arrive with Shift held when typing shifted '=' or '-'
+  if (normalized.ctrlKey || normalized.metaKey) {
+    if (!normalized.altKey && normalized.key === '+' && matchesActionKey(binds, 'zoomIn', { ...normalized, key: '=', shiftKey: false })) return 1;
+    if (!normalized.altKey && normalized.key === '_' && matchesActionKey(binds, 'zoomOut', { ...normalized, key: '-', shiftKey: false })) return -1;
+  }
   return null;
 }
 
@@ -48,6 +58,26 @@ export function useMatchZoomKeys(enabled: boolean) {
       event.preventDefault();
       apply(step);
     };
+    const onMouseDown = (event: MouseEvent) => {
+      if (event.defaultPrevented) return;
+      const binds = getKeybinds();
+      const step = matchesActionMouse(binds, 'zoomIn', event)
+        ? 1
+        : matchesActionMouse(binds, 'zoomOut', event)
+          ? -1
+          : matchesActionMouse(binds, 'zoomReset', event)
+            ? 0
+            : null;
+      if (step === null) return;
+      event.preventDefault();
+      apply(step);
+    };
+    const onBindAction = (event: Event) => {
+      const actionId = (event as CustomEvent<BindActionId>).detail;
+      if (actionId === 'zoomIn') apply(1);
+      else if (actionId === 'zoomOut') apply(-1);
+      else if (actionId === 'zoomReset') apply(0);
+    };
     let pinch = 0;
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
@@ -58,9 +88,13 @@ export function useMatchZoomKeys(enabled: boolean) {
       pinch = 0;
     };
     window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener(BIND_ACTION_EVENT, onBindAction);
     window.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener(BIND_ACTION_EVENT, onBindAction);
       window.removeEventListener('wheel', onWheel);
     };
   }, [enabled, t]);

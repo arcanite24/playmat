@@ -42,6 +42,7 @@ const RANKED_PATH = '/career/ranked';
 const LEAGUE_PATH = '/career/league';
 
 export const META_FORMAT_KEY = 'playmat.metaFormat';
+export const META_DECK_KEY = 'playmat.metaDeck';
 
 // open tables and events have their own pages in the rail; here the only question is who you play: Ranked (on
 // servers with Career), free play against the AI, or a friend
@@ -83,13 +84,16 @@ export function HomeScreen() {
   const selected = roster.find((deck) => deck.id === decks.selectedId) ?? roster[0] ?? null;
   const sleeve = sleeveFor(decks.sleeves, selected);
   const busy = play.phase !== 'idle';
-  // Format deck: the AI and the player each draw a different list from one format's pool (public/meta-decks)
+  // Format deck: the player can pick a format list or draw randomly from the pool (public/meta-decks)
   const metaFormats = useMemo(() => [...new Set(decks.metaDecks.map((deck) => deck.format))], [decks.metaDecks]);
   const [metaFormat, setMetaFormat] = useState(() => readJson<string | null>(META_FORMAT_KEY, null));
   const pickedFormat = metaFormat && metaFormats.includes(metaFormat) ? metaFormat : metaFormats[0] ?? null;
+  const formatDecks = useMemo(() => (pickedFormat ? metaDecksFor(decks.metaDecks, pickedFormat) : []), [decks.metaDecks, pickedFormat]);
+  const [metaDeckFile, setMetaDeckFile] = useState(() => readJson<string | null>(META_DECK_KEY, null));
+  const pickedMetaDeck = mode === 'meta' && metaDeckFile ? formatDecks.find((deck) => deck.file === metaDeckFile) ?? null : null;
   const ready = mode === 'ranked' || mode === 'league' || (mode === 'meta' ? !!pickedFormat : !!selected);
-  // the mat previews the first list by recorded share while Format deck is chosen
-  const metaTop = mode === 'meta' ? metaDecksFor(decks.metaDecks, pickedFormat)[0] : undefined;
+  // the mat previews the picked deck, or the first list by recorded share while Random deck is chosen
+  const metaTop = mode === 'meta' ? (pickedMetaDeck ?? formatDecks[0]) : undefined;
   const firstGameDone = useCoach((state) => state.firstGameDone);
   const skipFirstGame = useCoach((state) => state.finish);
   // Career is offered by servers with accounts; it is opt-in, and its screen explains it first
@@ -131,7 +135,7 @@ export function HomeScreen() {
       return;
     }
     if (mode === 'meta') {
-      if (pickedFormat) void play.playVsAi(RANDOM_META_PREFIX + pickedFormat);
+      if (pickedFormat) void play.playVsAi(pickedMetaDeck ? META_PREFIX + pickedMetaDeck.file : RANDOM_META_PREFIX + pickedFormat);
       return;
     }
     if (!selected) return;
@@ -186,7 +190,7 @@ export function HomeScreen() {
         <div className={styles.deckTitle}>
           {mode === 'meta' ? (
             <>
-              <h1 className={styles.deckName}>{soloReady ? t('solo.metaDeck.title') : ' '}</h1>
+              <h1 className={styles.deckName}>{pickedMetaDeck ? pickedMetaDeck.name : soloReady ? t('solo.metaDeck.title') : ' '}</h1>
               <p className={styles.deckNote}>{pickedFormat ? formatRules(pickedFormat).label : ' '}</p>
             </>
           ) : (
@@ -281,7 +285,19 @@ export function HomeScreen() {
               <span className={styles.aiSetupAction}>{t('home.change')}</span>
             </button>
           )}
-          {mode === 'meta' && soloReady && <Suspense fallback={null}><MetaFormatPicker formats={metaFormats} value={pickedFormat} disabled={busy} onChange={setMetaFormat} /></Suspense>}
+          {mode === 'meta' && soloReady && (
+            <Suspense fallback={null}>
+              <MetaFormatPicker
+                formats={metaFormats}
+                value={pickedFormat}
+                decks={formatDecks}
+                deckFile={pickedMetaDeck?.file ?? null}
+                disabled={busy}
+                onChange={setMetaFormat}
+                onDeckChange={setMetaDeckFile}
+              />
+            </Suspense>
+          )}
           {mode === 'practice' && <p className={styles.modeNote}>{t('home.practiceNote')}</p>}
           {mode === 'friend' && <p className={styles.modeNote}>{t('home.friendNote')}</p>}
           {mode === 'ranked' && <p className={styles.modeNote}>{t('home.rankedNote')}</p>}

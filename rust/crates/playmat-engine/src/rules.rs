@@ -25462,6 +25462,26 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                     }
                 }
             }
+            Answer::Text(s) if s == "clear" => {
+                if game.stack.is_empty() {
+                    let attacking: Vec<ObjId> = game
+                        .battlefield
+                        .iter()
+                        .copied()
+                        .filter(|id| game.obj(*id).attacking.is_some() && !game.must_attack(*id))
+                        .collect();
+                    for id in attacking {
+                        let vigilance = game.has_ability(id, &AbilityDef::VigilanceAbility);
+                        let o = game.obj_mut(id);
+                        o.attacking = None;
+                        o.attacking_pw = None;
+                        if !vigilance {
+                            o.tapped = false;
+                        }
+                        game.combat_groups.retain(|g| !(g.attacker == id && g.left.is_none()));
+                    }
+                }
+            }
             Answer::Obj(id) => {
                 if creatures.contains(&id) {
                     let Some(pw) = choose_defender(game, d, seat, defender) else { return };
@@ -29068,5 +29088,52 @@ mod tests {
         begin_step(&mut game, &mut d2, Step::BeginCombat);
         check_state_and_triggered(&mut game, &mut d2);
         assert_eq!(d2.offered, vec![vec![parhelion]]);
+    }
+
+    #[test]
+    fn declare_attackers_clear_undoes_all_attackers() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        let bear = on_battlefield(&mut game, &db, "Grizzly Bears", 0);
+        let lion = on_battlefield(&mut game, &db, "Savannah Lions", 0);
+        game.turn = 3;
+        game.active = Some(0);
+        game.step = Some(Step::DeclareAttackers);
+        for id in [bear, lion] {
+            game.obj_mut(id).sick = false;
+        }
+
+        struct AllThenClear {
+            step: usize,
+            saw_tapped_after_all: bool,
+        }
+        impl Decider for AllThenClear {
+            fn answer(&mut self, game: &Game, _seat: Seat, query: &Query) -> Answer {
+                if let Query::Attackers { .. } = query {
+                    self.step += 1;
+                    match self.step {
+                        1 => Answer::Text("special".into()),
+                        2 => {
+                            self.saw_tapped_after_all = game.battlefield.iter().all(|id| {
+                                let o = game.obj(*id);
+                                !o.is(CardType::Creature) || (o.tapped && o.attacking.is_some())
+                            });
+                            Answer::Text("clear".into())
+                        }
+                        _ => Answer::Bool(true),
+                    }
+                } else {
+                    Answer::Bool(false)
+                }
+            }
+        }
+
+        let mut d = AllThenClear { step: 0, saw_tapped_after_all: false };
+        declare_attackers(&mut game, &mut d, 0);
+        assert!(d.saw_tapped_after_all);
+        assert_eq!(d.step, 3);
+        assert!(game.combat_groups.is_empty());
+        assert!(!game.obj(bear).tapped && game.obj(bear).attacking.is_none());
+        assert!(!game.obj(lion).tapped && game.obj(lion).attacking.is_none());
     }
 }

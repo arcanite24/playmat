@@ -1975,6 +1975,10 @@ public class HumanPlayer extends PlayerImpl {
             }
             waitForResponse(game);
 
+            if (game.executingRollback()) {
+                return;
+            }
+
             UUID responseId = getFixedResponseUUID(game);
             if (response.getString() != null
                     && response.getString().equals("special")) { // All attack
@@ -2000,6 +2004,16 @@ public class HumanPlayer extends PlayerImpl {
                     }
                     // attack selected default defender
                     declareAttacker(attacker.getId(), attackedDefender, game, false);
+                }
+            } else if (response.getString() != null
+                    && response.getString().equals("clear")) { // Undo declared attackers
+                if (game.getStack().isEmpty()) {
+                    for (UUID attackerId : new ArrayList<>(game.getCombat().getAttackers())) {
+                        Permanent attacker = game.getPermanent(attackerId);
+                        if (attacker != null && filterAttack.match(attacker, playerId, null, game)) {
+                            removeAttackerIfPossible(game, attacker);
+                        }
+                    }
                 }
             } else if (response.getInteger() != null) { // F-Key
                 if (checkIfAttackersValid(game)) {

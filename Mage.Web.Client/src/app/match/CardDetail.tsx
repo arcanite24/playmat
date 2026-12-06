@@ -13,6 +13,9 @@ import { useCardStyle } from '../ui/cardStyles';
 import { ManaCost } from '../ui/ManaCost';
 import { PromptText } from '../ui/PromptText';
 import { TermText } from '../ui/TermText';
+import { matchesActionKey, matchesActionMouse, type BindActionId } from '../../core/input/keybinds';
+import { BIND_ACTION_EVENT, getKeybinds } from '../stores/keybinds';
+import { isEditableEventTarget } from '../ui/keys';
 import { useMatchUi } from './matchUi';
 import { useStage } from './stageContext';
 import { useLongPress } from './useLongPress';
@@ -122,18 +125,82 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
   useEffect(() => {
     const element = stage.element;
     if (!element) return;
-    const onContextMenu = (event: MouseEvent) => {
-      event.preventDefault();
-      // a finger held on a card opened it already (Android also calls that a context menu)
-      if ((event as PointerEvent).pointerType === 'touch' || (event as PointerEvent).pointerType === 'pen') return;
-      const found = cardAt(event.target);
-      if (!found) return;
+    let hovered: EventTarget | null = null;
+    let suppressAuxButton: number | null = null;
+    const openFound = (found: { id: string; card: CardView }) => {
       setBackFace(false);
       setAsPrinted(false);
       openDetail(found);
     };
+    const onPointerOver = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') hovered = event.target;
+    };
+    const onPointerLeave = () => {
+      hovered = null;
+    };
+    const onContextMenu = (event: MouseEvent) => {
+      // a finger held on a card opened it already (Android also calls that a context menu)
+      if ((event as PointerEvent).pointerType === 'touch' || (event as PointerEvent).pointerType === 'pen') {
+        event.preventDefault();
+        return;
+      }
+      // Synthetic contextmenu events come from gamepad/keyboard inspect fallback; trusted ones follow the user's inspect bind.
+      if (event.isTrusted && !matchesActionMouse(getKeybinds(), 'inspect', event)) return;
+      event.preventDefault();
+      const found = cardAt(event.target);
+      if (found) openFound(found);
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.button === 2 && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) return;
+      if (!matchesActionMouse(getKeybinds(), 'inspect', event)) return;
+      const found = cardAt(event.target);
+      if (!found) return;
+      event.preventDefault();
+      event.stopPropagation();
+      suppressAuxButton = event.button;
+      openFound(found);
+    };
+    const onAuxClick = (event: MouseEvent) => {
+      if (suppressAuxButton === null || event.button !== suppressAuxButton) return;
+      event.preventDefault();
+      event.stopPropagation();
+      suppressAuxButton = null;
+    };
+    const openFocusedOrHovered = () => {
+      const ui = useMatchUi.getState();
+      if (ui.detail || ui.viewer) return false;
+      const found = cardAt(document.activeElement) ?? cardAt(hovered);
+      if (!found) return false;
+      openFound(found);
+      return true;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.isComposing || isEditableEventTarget(event.target)) return;
+      if (!matchesActionKey(getKeybinds(), 'inspect', event)) return;
+      if (!openFocusedOrHovered()) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const onBindAction = (event: Event) => {
+      if ((event as CustomEvent<BindActionId>).detail === 'inspect') openFocusedOrHovered();
+    };
+    element.addEventListener('pointerover', onPointerOver);
+    element.addEventListener('pointerleave', onPointerLeave);
     element.addEventListener('contextmenu', onContextMenu);
-    return () => element.removeEventListener('contextmenu', onContextMenu);
+    element.addEventListener('mousedown', onMouseDown, true);
+    element.addEventListener('auxclick', onAuxClick, true);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener(BIND_ACTION_EVENT, onBindAction);
+    return () => {
+      element.removeEventListener('pointerover', onPointerOver);
+      element.removeEventListener('pointerleave', onPointerLeave);
+      element.removeEventListener('contextmenu', onContextMenu);
+      element.removeEventListener('mousedown', onMouseDown, true);
+      element.removeEventListener('auxclick', onAuxClick, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener(BIND_ACTION_EVENT, onBindAction);
+    };
   }, [stage.element, cardAt, openDetail]);
 
   // touch has no hover and no right button: a finger held on a card opens it (one dragged from hand, or onto an attacker, isn't)

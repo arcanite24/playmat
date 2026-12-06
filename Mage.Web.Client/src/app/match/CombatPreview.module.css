@@ -57,7 +57,45 @@
   color: var(--ink-soft);
   font-size: 19px;
   line-height: 1.3;
+  /* clicks and drags pass through to battlefield creatures underneath (#486 / blocking selection) */
+  pointer-events: none;
+}
+
+.panelCollapsed {
+  width: auto;
+  padding: 6px 10px 6px 12px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.panelCollapsed .header {
+  margin-bottom: 0;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-dim);
+  cursor: pointer;
   pointer-events: auto;
+}
+
+.toggle:hover {
+  background: rgb(var(--ink-rgb) / 0.12);
+  color: var(--ink-strong);
 }
 
 :global([data-layout='tall']) .panel {
@@ -66,7 +104,7 @@
 }
 
 .title {
-  margin: 0 0 4px;
+  margin: 0;
   font-family: var(--font-print);
   font-size: 20px;
   font-weight: 700;
@@ -102,6 +140,7 @@
   border-radius: 8px;
   background: rgb(var(--ink-rgb) / 0.05);
   transition: background-color var(--dur-quick) linear;
+  pointer-events: auto;
 }
 
 .defenderRow:hover,

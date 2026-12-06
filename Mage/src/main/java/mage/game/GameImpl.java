@@ -4511,7 +4511,7 @@ public abstract class GameImpl implements Game {
                 executingRollback = true;
                 turnToGoToForRollback = turnToGoTo;
                 for (Player playerObject : getPlayers().values()) {
-                    if (playerObject.isHuman() && playerObject.canRespond()) {
+                    if ((playerObject.isHuman() || !playerObject.isGameUnderControl()) && playerObject.canRespond()) {
                         playerObject.resetStoredBookmark(this);
                         playerObject.resetPlayerPassedActions();
                         playerObject.abort();

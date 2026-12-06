@@ -11,6 +11,7 @@ import { resetCommand, type AutoRule, type AutoRuleKind } from '../../core/game/
 import { notificationsSupported, requestNotifications } from '../stores/attention';
 import { useAutoAnswers } from '../stores/autoAnswers';
 import { useGames } from '../stores/games';
+import { useShellUi } from '../stores/shellUi';
 import { AI_ACTION_DELAY_MAX, clampAiActionDelay, DEFAULT_NOTIFY_ON, DEFAULT_SETTINGS, FULL_CONTROL, STREAMLINED, useSettings, type NotificationKind, type PlaySettings } from '../stores/settings';
 
 const NOTIFICATION_KINDS: readonly NotificationKind[] = ['whispers', 'turn', 'gameStart', 'draft', 'tableJoins'];
@@ -30,6 +31,7 @@ import { useServerInfo } from '../queries';
 import { AccountSettings } from './AccountSettings';
 
 const BrowserAiSettingsTab = lazy(() => import('./BrowserAiSettingsTab').then((m) => ({ default: m.BrowserAiSettingsTab })));
+const ControlsSettingsTab = lazy(() => import('./ControlsSettingsTab').then((m) => ({ default: m.ControlsSettingsTab })));
 import { useSupportPerks } from '../support/supportData';
 import { LockedSwatch } from '../support/SupporterPicks';
 import { owns } from '../support/supportModel';
@@ -50,6 +52,11 @@ const PLAY_STYLES = [
 export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
   const settings = useSettings((state) => state.settings);
   const update = useSettings((state) => state.update);
+  const requestedTab = useShellUi((state) => state.settingsTab);
+  const [tab, setTab] = useState(requestedTab ?? 'play');
+  useEffect(() => {
+    if (open && requestedTab) setTab(requestedTab);
+  }, [open, requestedTab]);
   const t = useT();
   // the Account tab: servers with accounts only
   const accounts = useServerInfo().data?.accounts === true;
@@ -94,9 +101,10 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           </Button>
         </>
       )}>
-      <Tabs.Root defaultValue="play" className={styles.tabs} orientation="vertical">
+      <Tabs.Root value={tab} onValueChange={setTab} className={styles.tabs} orientation="vertical">
         <Tabs.List className={styles.list} aria-label={t('settings.sections')}>
           <Tabs.Trigger value="play" className={styles.trigger}>{t('settings.tab.play')}</Tabs.Trigger>
+          <Tabs.Trigger value="controls" className={styles.trigger}>{t('settings.tab.controls')}</Tabs.Trigger>
           <Tabs.Trigger value="stops" className={styles.trigger}>{t('settings.tab.stops')}</Tabs.Trigger>
           <Tabs.Trigger value="answers" className={styles.trigger}>{t('settings.tab.answers')}</Tabs.Trigger>
           <Tabs.Trigger value="display" className={styles.trigger}>{t('settings.tab.display')}</Tabs.Trigger>
@@ -389,6 +397,12 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
               {LOCALES.map((locale) => <option key={locale.code} value={locale.code} lang={locale.code}>{locale.name}</option>)}
             </select>
           </Row>
+        </Tabs.Content>
+
+        <Tabs.Content value="controls" className={styles.panel}>
+          <Suspense fallback={null}>
+            <ControlsSettingsTab />
+          </Suspense>
         </Tabs.Content>
 
         {accounts && (

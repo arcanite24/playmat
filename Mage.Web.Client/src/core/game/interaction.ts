@@ -190,6 +190,7 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
     case 'declareAttackers': {
       const selected = new Set(myAttackers(view));
       const noAttacks: PromptButton = { label: 'No Attacks', command: { type: 'boolean', value: true }, tone: 'secondary' };
+      const clearAttacks: PromptButton = { label: 'Undo attackers', command: { type: 'string', value: 'clear' }, tone: 'secondary', shortcut: 'Ctrl+Z' };
       // with nothing chosen yet, the big button (and Space) attacks with everything, as on Arena: skipping the attack
       // takes a deliberate click on the smaller "No Attacks"
       const allAttack = !!prompt.allAttackLabel && prompt.possibleAttackers.length > 0;
@@ -198,6 +199,13 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
         : allAttack
           ? { label: prompt.allAttackLabel!, command: { type: 'string', value: 'special' }, tone: 'attack', shortcut: 'Space' }
           : { ...noAttacks, tone: 'primary', shortcut: 'Space' };
+      const secondaryButtons: PromptButton[] = [];
+      if (selected.size > 0) {
+        secondaryButtons.push(clearAttacks);
+        if (allAttack) secondaryButtons.push({ label: prompt.allAttackLabel!, command: { type: 'string', value: 'special' }, tone: 'attack' });
+      } else if (allAttack) {
+        secondaryButtons.push(noAttacks);
+      }
       return {
         mode: 'declareAttackers',
         prompt,
@@ -205,10 +213,7 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
         clickable: clickMap(new Set([...prompt.possibleAttackers, ...selected])),
         selected,
         mainButton,
-        // once some are chosen, "No Attacks" would confirm them: un-choosing is done on the cards
-        secondaryButtons: !allAttack ? [] : selected.size > 0
-          ? [{ label: prompt.allAttackLabel!, command: { type: 'string', value: 'special' }, tone: 'attack' }]
-          : [noAttacks],
+        secondaryButtons,
       };
     }
 

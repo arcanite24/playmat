@@ -7,6 +7,7 @@ import { refreshTables, useServerState, useTables } from '../queries';
 import { useDecks } from '../stores/decks';
 import { useDeckRoster } from '../stores/useDeckRoster';
 import { useSession } from '../stores/session';
+import { SHARED_PREFIX, sharedDeckId, useSharedDecks, useSharingOn } from '../stores/sharedDecks';
 import { notify } from '../stores/toasts';
 import type { TableView } from '../../protocol/generated/views';
 import { Button, IconButton } from '../ui/Button';
@@ -260,6 +261,7 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
   const [seats, setSeats] = useState(2);
   const [wins, setWins] = useState(2);
   const [aiSeats, setAiSeats] = useState(0);
+  const [aiDeckChoice, setAiDeckChoice] = useState('default');
   const [useBrowserNeural, setUseBrowserNeural] = useState(false);
   const [browserModelId, setBrowserModelId] = useState('spellweaver-v1');
   const [browserQuant, setBrowserQuant] = useState<ModelQuant>('q8_0');
@@ -289,6 +291,15 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
   const maxSeats = Math.min(type?.maxPlayers ?? 2, 6);
   const seatCount = Math.min(maxSeats, Math.max(minSeats, seats));
   const commander = isCommanderFormat(deckType);
+  const sharingOn = useSharingOn();
+  const sharedDecks = useSharedDecks(open && aiSeats > 0).data ?? [];
+  const fittingShared = useMemo(() => {
+    const freeform = deckType === FREEFORM || deckType === 'Variant Magic - Freeform Commander';
+    return sharedDecks.filter((deck) =>
+      deck.owner && deck.deckId
+      && isCommanderFormat(deck.format) === commander
+      && (freeform || !deck.format || deck.format === deckType));
+  }, [sharedDecks, commander, deckType]);
   const menu = formatMenu(serverState?.deckTypes ?? []);
   const listed = menu.some((group) => group.types.includes(deckType));
 
@@ -333,8 +344,14 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
         throw new Error(`Your deck is not legal in ${formatRules(deckType).label}.`);
       }
       if (aiSeats > 0) {
-        // the AI brings the format's own decks, or starter decks of the right kind; a deck that doesn't fit gets a copy of yours
-        const rivals = await (await import('../stores/aiDecks')).aiDecks([], aiSeats, commander, { format: deckType }).catch(() => []);
+        // the AI brings the format's own decks, or starter decks of the right kind (plus shared decks if chosen); a deck that doesn't fit gets a copy of yours
+        const chosen = aiDeckChoice.startsWith(SHARED_PREFIX) ? [aiDeckChoice] : [];
+        const sharedPool = aiDeckChoice === 'onlyShared' ? 'only' : aiDeckChoice === 'includeShared' ? 'include' : 'off';
+        const rivals = await (await import('../stores/aiDecks')).aiDecks(chosen, aiSeats, commander, {
+          format: deckType,
+          sharedPool,
+          sharedDecks,
+        }).catch(() => []);
         rivals.forEach(warmDeck);
         for (let seat = 1; seat <= aiSeats; seat++) {
           const rival = rivals[seat - 1] ? toWire(rivals[seat - 1]) : wire;
@@ -412,6 +429,25 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
             </select>
           </label>
         </div>
+        {aiSeats > 0 && sharingOn && (
+          <label className={styles.selectField}>
+            <span>AI decks</span>
+            <select value={aiDeckChoice} onChange={(event) => setAiDeckChoice(event.target.value)}>
+              <option value="default">Random (format / starter decks)</option>
+              <option value="includeShared">Random (include shared decks)</option>
+              <option value="onlyShared">Random (shared decks first)</option>
+              {fittingShared.length > 0 && (
+                <optgroup label="Shared on this server">
+                  {fittingShared.map((deck) => (
+                    <option key={sharedDeckId(deck.owner!, deck.deckId!)} value={sharedDeckId(deck.owner!, deck.deckId!)}>
+                      {deck.name} · {deck.owner}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
+        )}
         {seatCount === 2 && aiSeats === 1 && !commander && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>

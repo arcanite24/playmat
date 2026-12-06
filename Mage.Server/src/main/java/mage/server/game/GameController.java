@@ -666,7 +666,9 @@ public class GameController implements GameCallback {
                     turnsToRollback = (Integer) data;
                     if (game.canRollbackTurns(turnsToRollback)) {
                         UUID playerId = getPlayerId(userId);
-                        if (game.getPriorityPlayerId().equals(playerId)) {
+                        UUID priorityPlayerId = game.getPriorityPlayerId();
+                        Player priorityPlayer = priorityPlayerId != null ? game.getPlayer(priorityPlayerId) : null;
+                        if (priorityPlayer != null && priorityPlayer.getTurnControlledBy().equals(playerId)) {
                             // rollback request on own priority - can stop current choose dialog
                             // TODO: make it async on any priority like concede
                             requestsOpen = requestPermissionToRollback(userId, turnsToRollback);

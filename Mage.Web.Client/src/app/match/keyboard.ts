@@ -1,4 +1,6 @@
 import type { MouseEvent } from 'react';
+import { matchesActionKey } from '../../core/input/keybinds';
+import { getKeybinds } from '../stores/keybinds';
 import { isEditableEventTarget } from '../ui/keys';
 import { useMatchUi } from './matchUi';
 
@@ -19,13 +21,16 @@ export function matchKeysBlocked(): boolean {
 }
 
 export function promptKey(event: KeyboardEvent): 'primary' | 'cancel' | { secondary: number } | null {
-  if (ignoreMatchKey(event) || event.ctrlKey || event.metaKey || event.shiftKey) return null;
+  if (ignoreMatchKey(event)) return null;
+  const binds = getKeybinds();
+  if (matchesActionKey(binds, 'cancel', event)) return 'cancel';
+  if (matchesActionKey(binds, 'primary', event)) return 'primary';
+  if (matchesActionKey(binds, 'secondary1', event)) return { secondary: 0 };
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return null;
   if (event.altKey) {
-    const index = event.key === 'Enter' ? 0 : numberKeyIndex(event);
+    const index = numberKeyIndex(event);
     return index === null ? null : { secondary: index };
   }
-  if (event.key === 'Escape') return 'cancel';
-  if (event.key === 'Enter' || event.code === 'Space' || event.key === ' ') return 'primary';
   return null;
 }
 

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
+import { useKeybinds } from '../stores/keybinds';
 import { ignoreMatchKey, isMatchObjectKey, numberKeyIndex, promptKey } from './keyboard';
 
 const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', { cancelable: true, ...init });
@@ -45,5 +46,19 @@ describe('match key mapping', () => {
     const event = key({ key: '1' });
     field.dispatchEvent(event);
     expect(ignoreMatchKey(event)).toBe(true);
+  });
+
+  describe('custom keybinds', () => {
+    afterEach(() => useKeybinds.getState().resetAll());
+
+    test('reads rebound primary and cancel keys from useKeybinds', () => {
+      useKeybinds.getState().setBinding('primary', 'primary', { kind: 'key', code: 'KeyQ', key: 'q' });
+      useKeybinds.getState().setBinding('primary', 'secondary', null);
+      useKeybinds.getState().setBinding('cancel', 'primary', { kind: 'key', code: 'Backspace', key: 'Backspace' });
+      expect(promptKey(key({ code: 'KeyQ', key: 'q' }))).toBe('primary');
+      expect(promptKey(key({ code: 'Space', key: ' ' }))).toBeNull();
+      expect(promptKey(key({ code: 'Backspace', key: 'Backspace' }))).toBe('cancel');
+      expect(promptKey(key({ code: 'Escape', key: 'Escape' }))).toBeNull();
+    });
   });
 });

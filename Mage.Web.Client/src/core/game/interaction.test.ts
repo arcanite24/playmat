@@ -109,7 +109,8 @@ describe('interaction model', () => {
     }), prompt);
     expect(attacking.selected.has('bear')).toBe(true);
     expect(attacking.mainButton?.label).toBe('Attack (1)');
-    expect(attacking.secondaryButtons.map((button) => button.label)).toEqual(['All attack']);
+    expect(attacking.secondaryButtons.map((button) => button.label)).toEqual(['Undo attackers', 'All attack']);
+    expect(attacking.secondaryButtons[0]).toMatchObject({ command: { type: 'string', value: 'clear' }, shortcut: 'Ctrl+Z' });
   });
 
   test('targets: players are clickable on the board, finishing needs enough targets', () => {

@@ -190,10 +190,13 @@ import { gzipSync } from 'node:zlib';
 // budgets raised 2026-12-01 for in-browser Mana@Home neural AI (catalog, OPFS model store, WebGPU/WASM worker,
 // pure-local offline solo transport, model picker, settings benchmark tab, and login/solo offline entry).
 // Measured entry 86.1 kB, initial 222.9 kB, app 1017.5 kB
+// app raised 2026-12-06 from 1025 kB for unified customizable keyboard, mouse, and gamepad controls (keybind model
+// and store, lazy Controls settings tab, gamepad capture hook, live shortcuts dialog, and en/es messages).
+// Measured entry 86.4 kB, initial 223.1 kB, app 1027.5 kB
 const BUDGET_KB = {
   entry: 88,
   initial: 225,
-  app: 1025,
+  app: 1032,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;
