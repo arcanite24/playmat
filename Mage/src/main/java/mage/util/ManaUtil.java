@@ -463,6 +463,8 @@ public final class ManaUtil {
             if (baseObject == null) {
                 baseObject = mageObject;
             }
+        } else if (baseObject == null && mageObject != null) {
+            baseObject = mageObject;
         }
         if (baseObject != null) {
             return unpaid.getText() + "<div style='font-size:11pt'>" + baseObject.getLogName() + "</div>";

@@ -64,7 +64,7 @@ class RhysticStudyDrawEffect extends OneShotEffect {
         if (controller != null && opponent != null && sourceObject != null) {
             if (controller.chooseUse(Outcome.DrawCard, "Draw a card (" + sourceObject.getLogName() + ')', source, game)) {
                 Cost cost = ManaUtil.createManaCost(1, false);
-                if (opponent.chooseUse(Outcome.Benefit, "Pay {1}?", source, game)
+                if (opponent.chooseUse(Outcome.Benefit, "Pay {1} to prevent " + controller.getName() + " from drawing a card?", source, game)
                         && cost.pay(source, game, source, opponent.getId(), false, null)) {
                     return true;
                 }

@@ -62,6 +62,10 @@ public class LeagueBudgetDecksTest {
         mage.cards.decks.DeckValidatorFactory.instance.addDeckType("Constructed - Standard", mage.deck.Standard.class);
         mage.cards.decks.DeckValidatorFactory.instance.addDeckType("Constructed - Pioneer", mage.deck.Pioneer.class);
         mage.cards.decks.DeckValidatorFactory.instance.addDeckType("Constructed - Modern", mage.deck.Modern.class);
+        mage.cards.decks.DeckValidatorFactory.instance.addDeckType("Constructed - Pauper", mage.deck.Pauper.class);
+        mage.cards.decks.DeckValidatorFactory.instance.addDeckType("Constructed - Legacy", mage.deck.Legacy.class);
+        mage.cards.decks.DeckValidatorFactory.instance.addDeckType("Variant Magic - Commander", mage.deck.Commander.class);
+        mage.cards.decks.DeckValidatorFactory.instance.addDeckType("Variant Magic - Brawl", mage.deck.Brawl.class);
     }
 
     /**
@@ -127,18 +131,22 @@ public class LeagueBudgetDecksTest {
                 continue;
             }
             DeckCardLists deck = BotRoster.get().deck(bot);
+            boolean rustHosted = "standard".equals(bot.format) || "pioneer".equals(bot.format) || "modern".equals(bot.format);
             int main = deck.getCards().stream().mapToInt(DeckCardInfo::getAmount).sum();
-            if (main < 60) {
+            int minCards = "commander".equals(bot.format) ? 99 : "brawl".equals(bot.format) ? 59 : 60;
+            if (main < minCards) {
                 problems.add(bot.deck + ": " + main + " cards");
             }
             for (String problem : DeckLegality.problems(RankedService.deckType(bot.format), deck)) {
                 problems.add(bot.deck + ": " + problem);
             }
-            List<DeckCardInfo> all = new ArrayList<>(deck.getCards());
-            all.addAll(deck.getSideboard());
-            for (DeckCardInfo card : all) {
-                if (!verified.contains(card.getCardName())) {
-                    problems.add(bot.deck + ": " + card.getCardName() + " isn't on the Rust host");
+            if (rustHosted) {
+                List<DeckCardInfo> all = new ArrayList<>(deck.getCards());
+                all.addAll(deck.getSideboard());
+                for (DeckCardInfo card : all) {
+                    if (!verified.contains(card.getCardName())) {
+                        problems.add(bot.deck + ": " + card.getCardName() + " isn't on the Rust host");
+                    }
                 }
             }
         }
@@ -168,6 +176,10 @@ public class LeagueBudgetDecksTest {
                 if ("modern".equals(bot.format)) {
                     // Modern has no League (#435)
                     assertTrue(bot.plays(RankedService.OPEN) && !bot.plays(RankedService.LEAGUE), bot.id);
+                    continue;
+                }
+                if (!"standard".equals(bot.format) && !"pioneer".equals(bot.format)) {
+                    assertTrue(bot.plays(RankedService.OPEN), bot.id);
                     continue;
                 }
                 boolean special = "budget".equals(bot.kind)

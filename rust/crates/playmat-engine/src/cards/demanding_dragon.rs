@@ -17,7 +17,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .filter(|b| game.obj(*b).controller == p && game.has_type(*b, CardType::Creature))
         .collect();
     if !creatures.is_empty()
-        && choose_use(game, d, p, "Pay Sacrifice a creature to prevent (it deals 5 damage to target opponent)?")?
+        && choose_use(game, d, p, "Sacrifice a creature to prevent (it deals 5 damage to target opponent)?")?
     {
         let chosen = choose_cards(game, d, p, &creatures, &creatures, 1, 1, &item_rule(game, cx.item))?;
         if let Some(c) = chosen.first().copied() {

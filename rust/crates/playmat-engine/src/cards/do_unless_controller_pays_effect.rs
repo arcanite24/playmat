@@ -18,7 +18,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let name = game.obj(src).name().to_string();
     // (`game.getPermanent(source.getSourceId())`: whatever object it is now)
     if game.obj(src).zone == Zone::Battlefield &&game.obj(src).counter("oil") >= 2 {
-        let message = format!("Pay remove two oil counters from {name} to prevent (return {name} to its owner's hand)?");
+        let message = format!("Remove two oil counters from {name} to prevent (return {name} to its owner's hand)?");
         if choose_use(game, d, you, &message)? {
             game.obj_mut(src).add_counters("oil", -2);
             return Some(());

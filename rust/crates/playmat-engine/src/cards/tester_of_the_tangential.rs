@@ -14,7 +14,7 @@ pub const HANDLERS: &[Handler] = &[
 /// "Pay {X}?", `announceX(0, MAX)` and the cost paid; paid, `fireReflexiveTriggeredAbility` with X
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    if !choose_use(game, d, you, "Pay {X}?")? {
+    if !choose_use(game, d, you, "Pay {X} to move X +1/+1 counters onto another target creature?")? {
         return Some(());
     }
     let x = loop {

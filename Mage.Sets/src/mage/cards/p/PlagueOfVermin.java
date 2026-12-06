@@ -77,7 +77,7 @@ class PlagueOfVerminEffect extends OneShotEffect {
                 if (currentPlayer != null && currentPlayer.canRespond() && game.getState().getPlayersInRange(controller.getId(), game).contains(currentPlayer.getId())) {
                     currentLifePaid = 0;
                     totalPaidLife = 0;
-                    if (currentPlayer.chooseUse(Outcome.AIDontUseIt, "Pay life?", source, game)) {
+                    if (currentPlayer.chooseUse(Outcome.AIDontUseIt, "Pay life to create that many 1/1 Rat tokens?", source, game)) {
                         totalPaidLife = currentPlayer.getAmount(0, controller.getLife(), "Pay how many life?", source, game);
                         if (totalPaidLife > 0) {
                             currentPlayer.loseLife(totalPaidLife, game, source, false);

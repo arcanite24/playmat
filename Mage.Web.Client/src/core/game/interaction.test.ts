@@ -154,17 +154,58 @@ describe('interaction model', () => {
   test('mana payment never offers a boolean that would cancel by accident', () => {
     const interaction = deriveInteraction(view(), parsePrompt('GAME_PLAY_MANA', { message: 'Pay {R}' }));
     expect(interaction.mode).toBe('payMana');
+    expect(interaction.headline).toBe('Pay {R}');
     expect(interaction.mainButton).toBeNull();
     expect(interaction.secondaryButtons).toEqual([
       { label: 'Cancel', command: { type: 'boolean', value: false }, tone: 'danger' },
     ]);
   });
 
-  test('yes/no questions have no keyboard default', () => {
+  test('mana payment formats source card cleanly and falls back to stack top', () => {
+    const withDiv = deriveInteraction(view(), parsePrompt('GAME_PLAY_MANA', {
+      message: "Pay {2}{G}<div style='font-size:11pt'><font object_id='c1'>Llanowar Elves</font> [1a2]</div>",
+    }));
+    expect(withDiv.headline).toBe('Pay {2}{G} for Llanowar Elves');
+
+    const withStack = deriveInteraction(view({
+      stack: { s1: { id: 's1', name: 'Lightning Bolt' } } as GameView['stack'],
+    }), parsePrompt('GAME_PLAY_MANA', { message: 'Pay {R}' }));
+    expect(withStack.headline).toBe('Pay {R} for Lightning Bolt');
+
+    const barePay = deriveInteraction(view({
+      stack: { s1: { id: 's1', name: 'Sol Ring' } } as GameView['stack'],
+    }), parsePrompt('GAME_PLAY_MANA', { message: 'Pay ' }));
+    expect(barePay.headline).toBe('Pay mana for Sol Ring');
+  });
+
+  test('yes/no questions have no keyboard default and enrich generic Pay prompts', () => {
     const interaction = deriveInteraction(view(), parsePrompt('GAME_ASK', { message: 'Pay {1}?' }));
     expect(interaction.mode).toBe('question');
     expect(interaction.mainButton?.shortcut).toBeUndefined();
     expect(interaction.secondaryButtons[0].shortcut).toBeUndefined();
+
+    const enriched = deriveInteraction(view({
+      stack: {
+        s1: {
+          id: 's1',
+          name: 'Ability',
+          sourceCard: { id: 'rs1', name: 'Rhystic Study' },
+          rules: ['Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.'],
+        },
+      } as GameView['stack'],
+    }), parsePrompt('GAME_ASK', {
+      message: 'Pay {1}?',
+      options: { secondMessage: "<font object_id='rs1'>Rhystic Study</font> [3f1]" },
+    }));
+    expect(enriched.headline).toContain('Whenever an opponent casts a spell');
+    expect(enriched.sourceLabel).toBe('Rhystic Study');
+
+    const withNameOnly = deriveInteraction(view(), parsePrompt('GAME_ASK', {
+      message: 'Pay {2}?',
+      options: { secondMessage: "<font object_id='w1'>Ghostly Prison</font> [a1b]" },
+    }));
+    expect(withNameOnly.headline).toBe('Pay {2} for Ghostly Prison?');
+    expect(withNameOnly.sourceLabel).toBeNull();
   });
 
   test('no prompt means waiting', () => {

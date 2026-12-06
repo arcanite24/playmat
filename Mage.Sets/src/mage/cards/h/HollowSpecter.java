@@ -67,7 +67,7 @@ class HollowSpecterEffect extends OneShotEffect {
 
         Player targetPlayer = game.getPlayer(this.getTargetPointer().getFirst(game, source));
         Player controller = game.getPlayer(source.getControllerId());
-        if (targetPlayer != null && controller != null && controller.chooseUse(Outcome.Benefit, "Pay {X}?", source, game)) {
+        if (targetPlayer != null && controller != null && controller.chooseUse(Outcome.Benefit, "Pay {X} to look at " + targetPlayer.getName() + "'s hand and make them discard X cards?", source, game)) {
             int payCount = ManaUtil.playerPaysXGenericMana(true, "Hollow Specter", controller, source, game);
             if (payCount > 0) {
                 return new DiscardCardYouChooseTargetEffect(payCount).setTargetPointer(this.getTargetPointer().copy()).apply(game, source);

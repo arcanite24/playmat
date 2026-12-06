@@ -37,12 +37,44 @@ public class DoWhenCostPaid extends OneShotEffect {
         this.optional = effect.optional;
     }
 
+    private static final java.util.regex.Pattern GENERIC_PAY_PROMPT = java.util.regex.Pattern.compile(
+            "^pay(?:\\s+(?:the\\s+cost|\\{[^?]+}|\\d+\\s+life|x\\s+life|life|mana))?\\s*\\?$",
+            java.util.regex.Pattern.CASE_INSENSITIVE
+    );
+
+    private String makeChooseText(Game game, Ability source) {
+        String sourceName = CardUtil.getSourceName(game, source);
+        String text = chooseUseText == null ? "" : chooseUseText.trim();
+        if (text.isEmpty() || GENERIC_PAY_PROMPT.matcher(text).matches()) {
+            String costPrompt;
+            if (text.isEmpty() || text.equalsIgnoreCase("pay?") || text.equalsIgnoreCase("pay the cost?")) {
+                costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(cost.getText()));
+            } else {
+                costPrompt = text.substring(0, text.length() - 1).trim();
+            }
+            String rule = ability.getRule();
+            if (rule != null) {
+                rule = rule.replaceAll("(?is)<i>.*?</i>", "")
+                        .replaceAll("<[^>]*>", " ")
+                        .replaceAll("\\s+", " ")
+                        .trim();
+                if (rule.endsWith(".")) {
+                    rule = rule.substring(0, rule.length() - 1).trim();
+                }
+            }
+            if (rule != null && !rule.isEmpty()) {
+                text = costPrompt + " to " + CardUtil.getTextWithFirstCharLowerCase(rule) + "?";
+            } else {
+                text = costPrompt + "?";
+            }
+        }
+        return CardUtil.replaceSourceName(text, sourceName);
+    }
+
     private boolean checkOptional(Player player, Game game, Ability source) {
         return optional && !player.chooseUse(
                 ability.getEffects().getOutcome(source, this.outcome),
-                CardUtil.replaceSourceName(
-                        chooseUseText, CardUtil.getSourceName(game, source)
-                ), source, game
+                makeChooseText(game, source), source, game
         );
     }
 

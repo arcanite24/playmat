@@ -61,8 +61,10 @@ class SmotheringTitheEffect extends OneShotEffect {
         if (player == null) {
             return false;
         }
+        Player controller = game.getPlayer(source.getControllerId());
+        String controllerName = controller != null ? controller.getName() : "opponent";
         Cost cost = ManaUtil.createManaCost(2, false);
-        if (!player.chooseUse(Outcome.Detriment, "Pay {2} to prevent this effect?", source, game)
+        if (!player.chooseUse(Outcome.Detriment, "Pay {2} to prevent " + controllerName + " from creating a Treasure token?", source, game)
                 || !cost.pay(source, game, source, player.getId(), false)) {
             return new TreasureToken().putOntoBattlefield(1, game, source, source.getControllerId());
         }

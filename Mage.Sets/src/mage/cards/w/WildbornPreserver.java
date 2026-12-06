@@ -91,7 +91,7 @@ class WildbornPreserverCreateReflexiveTriggerEffect extends OneShotEffect {
         if (player == null) {
             return false;
         }
-        if (!player.chooseUse(outcome, "Pay " + cost.getText() + "?", source, game)) {
+        if (!player.chooseUse(outcome, "Pay " + cost.getText() + " to put X +1/+1 counters on Wildborn Preserver?", source, game)) {
             return false;
         }
         int costX = player.announceX(0, Integer.MAX_VALUE, "Announce the value for {X} (pay for counters)", game, source, true);

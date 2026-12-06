@@ -103,7 +103,7 @@ pub fn scheduled_jobs(configured: usize) -> usize {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 fn sh(cmd: &str, args: &[&str]) -> String {
     Command::new(cmd).args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
 }
@@ -272,7 +272,7 @@ pub fn busy(playing: bool) -> Option<String> {
         if !playing && load / cores > LOAD_MAX {
             return Some(format!("load {load:.1} on {cores} cores"));
         }
-        return None;
+        None
     }
     #[cfg(windows)]
     {
@@ -316,7 +316,7 @@ pub fn busy(playing: bool) -> Option<String> {
         if other > max_other {
             return Some(format!("other processes use {other:.0}% CPU"));
         }
-        return None;
+        None
     }
     #[cfg(all(not(target_os = "macos"), not(windows)))]
     {

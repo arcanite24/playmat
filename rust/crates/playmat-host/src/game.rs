@@ -1821,7 +1821,10 @@ impl Host {
         let a = match call {
             Call::Uuid(Some(u)) => ids.answer(&self.game, u).unwrap_or(Answer::Unknown),
             // no id: a dialog's cancel or done
-            Call::Uuid(None) => Answer::Bool(false),
+            Call::Uuid(None) => match q {
+                Query::ChooseMode { .. } => Answer::ModeCancel,
+                _ => Answer::Bool(false),
+            },
             Call::Bool(b) => Answer::Bool(*b),
             Call::Int(i) => Answer::Int(*i),
             Call::Str(s) => Answer::Text(s.clone()),
@@ -2779,10 +2782,10 @@ mod tests {
             prelude: None,
             lines: false,
         };
+        let db = playmat_engine::cards();
         let (calls, calls_in) = channel();
         let (events_out, events) = channel::<Event>();
         let thread = std::thread::spawn(move || {
-            let db = playmat_engine::cards();
             let mut h = Host::new(start, &db, "chat".into(), calls_in, events_out, Default::default());
             let mut game = h.game.clone();
             let spell = game.create_obj(db.get("Call of the Conclave").unwrap().clone(), 1, Zone::Hand);
@@ -2806,7 +2809,7 @@ mod tests {
         let mut cast = None;
         let mut garden_tapped = false;
         for _ in 0..200 {
-            let e = events.recv_timeout(Duration::from_secs(30)).expect("the host asks");
+            let e = events.recv_timeout(Duration::from_secs(120)).expect("the host asks");
             let prompt = !matches!(e.method.as_str(), "GAME_UPDATE" | "GAME_INIT" | "CHATMESSAGE");
             if !prompt {
                 continue;

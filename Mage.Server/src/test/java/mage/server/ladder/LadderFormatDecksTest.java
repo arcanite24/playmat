@@ -157,17 +157,10 @@ public class LadderFormatDecksTest {
     }
 
     /**
-     * Pauper's school decks are too far from the Rust host for a ladder (#435): fewer than {@link #MIN_DECKS} of them
-     * miss at most {@link #MAX_SWAPS} cards. When this fails, the host has caught up: give Pauper its ladder copies as
-     * Modern's, add it to RankedService and the roster.
+     * Pauper joined RankedService in Phase 4 (running on Java while its cards catch up on the Rust host).
      */
     @Test
-    void pauperIsNotCoveredYet() throws Exception {
-        int close = 0;
-        for (Set<String> names : missing("pauper", LeagueBudgetDecksTest.verified()).values()) {
-            close += names.size() <= MAX_SWAPS ? 1 : 0;
-        }
-        assertTrue(close < MIN_DECKS, close + " Pauper decks are close to the Rust host now: Pauper can join the ladder");
-        assertTrue(!RankedService.isFormat("pauper"));
+    void pauperIsRegisteredAsRankedFormat() {
+        assertTrue(RankedService.isFormat("pauper"));
     }
 }

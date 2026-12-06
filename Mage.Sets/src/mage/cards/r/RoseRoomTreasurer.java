@@ -77,7 +77,7 @@ class RoseRoomTreasurerEffect extends OneShotEffect {
             return false;
         }
         ManaCosts<ManaCost> cost = new ManaCostsImpl<>("{X}");
-        if (!player.chooseUse(Outcome.BoostCreature, "Pay {X}?", source, game)) {
+        if (!player.chooseUse(Outcome.BoostCreature, "Pay {X} to deal X damage to any target?", source, game)) {
             return false;
         }
         int costX = player.announceX(0, Integer.MAX_VALUE, "Announce the value for {X} (pay to damage)", game, source, true);

@@ -53,6 +53,8 @@ import java.io.Serializable;
 import java.util.List;
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static mage.constants.PlayerAction.REQUEST_AUTO_ANSWER_RESET_ALL;
@@ -527,6 +529,9 @@ public class HumanPlayer extends PlayerImpl {
         if (message == null) {
             throw new IllegalArgumentException("Wrong code usage: main message is null");
         }
+        if (source != null) {
+            message = enrichGenericPayMessage(message, source, game);
+        }
 
         MessageToClient messageToClient = new MessageToClient(message, secondMessage);
         Map<String, Serializable> options = new HashMap<>(2);
@@ -586,6 +591,42 @@ public class HumanPlayer extends PlayerImpl {
             return getRelatedObjectName(source.getSourceId(), game);
         }
         return null;
+    }
+
+    private static final Pattern GENERIC_PAY_PROMPT = Pattern.compile(
+            "^pay(?:\\s+(?:the\\s+cost|\\{[^?]+}|\\d+\\s+life|x\\s+life|life|mana))?\\s*\\?$",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    /**
+     * Playmat: fallback enrichment for cards that still pass bare "Pay {N}?" / "Pay?" to chooseUse.
+     * Pulls the concise outcome from the source ability's rule text so the player sees why they are paying.
+     */
+    private static String enrichGenericPayMessage(String message, Ability source, Game game) {
+        String trimmed = message.trim();
+        if (!GENERIC_PAY_PROMPT.matcher(trimmed).matches()) {
+            return message;
+        }
+        String rule = source.getRule();
+        if (rule == null || rule.trim().isEmpty()) {
+            return message;
+        }
+        String sourceName = CardUtil.getSourceName(game, source);
+        rule = CardUtil.replaceSourceName(rule, sourceName)
+                .replaceAll("(?is)<i>.*?</i>", "")
+                .replaceAll("<[^>]*>", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if (rule.isEmpty()) {
+            return message;
+        }
+        // Prefer the clause explaining what happens if paid or not paid
+        Matcher outcome = Pattern.compile("(?i)(?:if you do,|when you do,|if they don't,|if you don't,|otherwise,)\\s*(.+)$").matcher(rule);
+        String detail = outcome.find() ? outcome.group(0).trim() : rule;
+        if (detail.length() > 140) {
+            detail = detail.substring(0, 137).trim() + "...";
+        }
+        return trimmed + " (" + detail + ")";
     }
 
     private String getRelatedObjectName(UUID sourceId, Game game) {
@@ -823,6 +864,7 @@ public class HumanPlayer extends PlayerImpl {
             // manual choice
             if (responseId == null) {
                 options.put("chosenTargets", new HashSet<>(target.getTargets()));
+                markTargetOutcome(options, outcome, target);
 
                 prepareForResponse(game);
                 if (!isExecutingMacro()) {
@@ -901,6 +943,7 @@ public class HumanPlayer extends PlayerImpl {
             if (responseId == null) {
                 options.put("chosenTargets", new HashSet<>(target.getTargets()));
                 markOptionalTrigger(options, target, source);
+                markTargetOutcome(options, outcome, target);
 
                 prepareForResponse(game);
                 if (!isExecutingMacro()) {
@@ -950,6 +993,26 @@ public class HumanPlayer extends PlayerImpl {
         if (TriggeredAbility.isOptionalTriggerTarget(source, target)) {
             options.put("optionalTrigger", true);
         }
+    }
+
+    /**
+     * Playmat: expose whether a single-target prompt is beneficial or harmful to its target so the client's
+     * 1v1 auto-target-player option can distinguish self vs opponent.
+     */
+    private static void markTargetOutcome(Map<String, Serializable> options, Outcome outcome, Target target) {
+        if (outcome == null || target == null) {
+            return;
+        }
+        if (target.getMinNumberOfTargets() != 1 || target.getMaxNumberOfTargets() != 1) {
+            return;
+        }
+        if (outcome.anyTargetHasSameValue()
+                || outcome == Outcome.Neutral
+                || outcome == Outcome.Vote
+                || outcome == Outcome.Transform) {
+            return;
+        }
+        options.put("targetOutcome", outcome.isGood() ? "good" : "bad");
     }
 
     private Map<String, Serializable> getOptions(Target target, Map<String, Serializable> options) {

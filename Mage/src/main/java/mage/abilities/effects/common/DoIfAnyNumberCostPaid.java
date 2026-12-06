@@ -8,6 +8,7 @@ import mage.abilities.effects.OneShotEffect;
 import mage.constants.Outcome;
 import mage.game.Game;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 public class DoIfAnyNumberCostPaid extends OneShotEffect {
 
@@ -37,15 +38,27 @@ public class DoIfAnyNumberCostPaid extends OneShotEffect {
         if (controller == null) {
             return false;
         }
-        String costText = cost.getText();
+        String costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(cost.getText()));
+        String effectText = executingEffect.getText(source.getModes().getMode());
+        if (effectText != null) {
+            effectText = CardUtil.replaceSourceName(effectText, CardUtil.getSourceName(game, source))
+                    .replaceAll("<[^>]*>", " ")
+                    .replaceAll("\\s+", " ")
+                    .trim();
+            if (effectText.endsWith(".")) {
+                effectText = effectText.substring(0, effectText.length() - 1).trim();
+            }
+        }
         int timesPaid = 0;
         while (controller.canRespond()) {
             cost.clearPaid();
+            String prompt = (effectText != null && !effectText.isEmpty())
+                    ? costPrompt + " to " + CardUtil.getTextWithFirstCharLowerCase(effectText)
+                            + "? You have paid this cost " + timesPaid + " time" + (timesPaid != 1 ? "s" : "")
+                    : costPrompt + "? You have paid this cost " + timesPaid + " time" + (timesPaid != 1 ? "s" : "");
             if (cost.canPay(source, source, source.getControllerId(), game)
-                    && controller.chooseUse(
-                    outcome, "Pay " + costText + "? You have paid this cost " +
-                            timesPaid + " time" + (timesPaid != 1 ? "s" : ""), source, game
-            ) && cost.pay(source, game, source, source.getControllerId(), false)) {
+                    && controller.chooseUse(outcome, prompt, source, game)
+                    && cost.pay(source, game, source, source.getControllerId(), false)) {
                 timesPaid++;
                 continue;
             }

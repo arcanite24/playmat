@@ -35,7 +35,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     .max(0);
     let cost = ManaCost { generic: power as u32, ..ManaCost::default() };
-    if choose_use(game, d, opponent, &format!("Pay {{{power}}}?"))? {
+    let msg = format!("Pay {{{power}}} to prevent {} from drawing a card?", log::player(you));
+    if choose_use(game, d, opponent, &msg)? {
         let paid = pay_mana(game, d, opponent, &cost);
         if d.stopped() {
             return None;

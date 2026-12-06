@@ -401,13 +401,13 @@ impl LocalSoloSession {
                 | "PASS_PRIORITY_UNTIL_NEXT_MAIN_PHASE"
                 | "PASS_PRIORITY_UNTIL_NEXT_TURN_SKIP_STACK" => {
                     let game = self.replay_to_current(db);
-                    if self.passing.press(action.as_str(), &game) {
-                        if matches!(self.open_kind, Some(OpenKind::Engine(Query::Priority { .. }))) {
-                            self.human_answers.push(Answer::Bool(false));
-                            self.open_kind = None;
-                            self.open_prompt = None;
-                            self.step(db);
-                        }
+                    if self.passing.press(action.as_str(), &game)
+                        && matches!(self.open_kind, Some(OpenKind::Engine(Query::Priority { .. })))
+                    {
+                        self.human_answers.push(Answer::Bool(false));
+                        self.open_kind = None;
+                        self.open_prompt = None;
+                        self.step(db);
                     }
                 }
                 _ => {}

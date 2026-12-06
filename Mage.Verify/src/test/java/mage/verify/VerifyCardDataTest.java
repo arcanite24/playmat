@@ -1218,8 +1218,8 @@ public class VerifyCardDataTest {
                     // Wizards released this in lieu of SPM due to licensing issues. Almost mechannically identical, but with unique card names/art.
                     return;
                 }
-                if (jsonSet.code.equals("BCHR")) {
-                    // Chronicles Foreign Black Border: non-English reprints, unsupported like FBB and 4BB
+                if (jsonSet.code.equals("BCHR") || jsonSet.code.equals("FBB") || jsonSet.code.equals("4BB")) {
+                    // Foreign Black Border sets: non-English reprints, unsupported
                     return;
                 }
                 // how-to fix: it's miss promo sets with boosters, so just add/generate it in most use cases

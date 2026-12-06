@@ -6025,7 +6025,12 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 if available.is_empty() {
                     break;
                 }
-                match ask(game, d, seat, &Query::ChooseMode { modes: available.clone() }) {
+                let can_end = modes.len() >= min && (max_paws == 0 || paws_used <= max_paws);
+                game.mode_prompt =
+                    Some(crate::state::ModePrompt { selected: modes.len(), min, max, can_end, max_paws, paws_used });
+                let answer = ask(game, d, seat, &Query::ChooseMode { modes: available.clone() });
+                game.mode_prompt = None;
+                match answer {
                     Answer::Mode(k) if available.contains(&k) => {
                         modes.push(k);
                         paws_used += def.spell.modes[k].paw_print;
@@ -7001,7 +7006,7 @@ fn choose_ability_modes(
     let unused: Vec<usize> = (0..modes.len()).filter(|k| !used.contains(k)).collect();
     if unused.is_empty() {
         // (nothing asked)
-    } else if modes.len() == count.min {
+    } else if modes.len() == count.min && !count.none {
         // "UX: check if all modes can be activated automatically"
         selected = unused.iter().copied().filter(|k| possible(game, *k)).collect();
     } else {
@@ -7015,7 +7020,17 @@ fn choose_ability_modes(
                     break 'choose;
                 }
                 let can_end = selected.len() >= count.min || (count.none && selected.is_empty());
-                match ask(game, d, seat, &Query::ChooseMode { modes: available.clone() }) {
+                game.mode_prompt = Some(crate::state::ModePrompt {
+                    selected: selected.len(),
+                    min: count.min,
+                    max: count.max,
+                    can_end,
+                    max_paws: 0,
+                    paws_used: 0,
+                });
+                let answer = ask(game, d, seat, &Query::ChooseMode { modes: available.clone() });
+                game.mode_prompt = None;
+                match answer {
                     Answer::Mode(k) if available.contains(&k) => {
                         selected.push(k);
                         break;
@@ -7833,13 +7848,112 @@ fn pay_costs_then_mana(
     }
 }
 
-fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost: &[CostDef]) -> Option<bool> {
+fn with_pay_reason(cost_phrase: String, reason: Option<&str>) -> String {
+    match reason {
+        Some(r) if !r.is_empty() => format!("{cost_phrase} {r}?"),
+        _ => format!("{cost_phrase}?"),
+    }
+}
+
+fn costs_prompt(costs: &[CostDef]) -> String {
+    let mana = ability_mana_cost(costs);
+    let mut parts: Vec<String> = Vec::new();
+    if !mana.text.is_empty() {
+        parts.push(format!("pay {}", mana.text));
+    }
+    for c in costs {
+        if !matches!(c, CostDef::ManaCost { .. }) {
+            parts.push(cost_text(c));
+        }
+    }
+    if parts.is_empty() {
+        "Pay the cost".into()
+    } else {
+        capitalize(&parts.join(" and "))
+    }
+}
+
+fn strip_html_rule(rule: &str, source_name: &str) -> String {
+    let mut s = rule.replace("{this}", source_name);
+    // strip <i>...</i> reminder text first
+    while let (Some(start), Some(end_rel)) = (s.find("<i>"), s.find("<i>").and_then(|i| s[i..].find("</i>"))) {
+        s.replace_range(start..start + end_rel + 4, "");
+    }
+    // strip remaining HTML tags
+    let mut out = String::with_capacity(s.len());
+    let mut in_tag = false;
+    for ch in s.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                out.push(' ');
+            }
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    let collapsed = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    collapsed.trim_end_matches('.').trim().to_string()
+}
+
+fn lowercase_first(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_uppercase() => format!("{}{}", c.to_ascii_lowercase(), chars.as_str()),
+        _ => s.to_string(),
+    }
+}
+
+fn extract_pay_outcome(rule: &str) -> Option<String> {
+    if rule.is_empty() {
+        return None;
+    }
+    let lower = rule.to_ascii_lowercase();
+    for marker in ["if you do, ", "when you do, ", "if you don't, ", "if they don't, ", "otherwise, "] {
+        if let Some(idx) = lower.find(marker) {
+            let tail = rule[idx + marker.len()..].trim().trim_end_matches('.');
+            if !tail.is_empty() {
+                return Some(if marker.starts_with("if you do") || marker.starts_with("when you do") {
+                    format!("to {}", lowercase_first(tail))
+                } else {
+                    format!("(otherwise {})", lowercase_first(tail))
+                });
+            }
+        }
+    }
+    let summary = if rule.len() > 140 { format!("{}...", rule[..137].trim()) } else { rule.to_string() };
+    Some(format!("({summary})"))
+}
+
+fn is_generic_pay_prompt(msg: &str) -> bool {
+    let t = msg.trim();
+    if !t.ends_with('?') {
+        return false;
+    }
+    let lower = t.to_ascii_lowercase();
+    if !(lower == "pay?" || lower == "pay ?" || lower.starts_with("pay ")) {
+        return false;
+    }
+    ![" to ", " for ", " and ", " or ", " instead ", " otherwise", " prevent", " unless", " keep", " avoid"]
+        .iter()
+        .any(|kw| lower.contains(kw))
+}
+
+fn pay_unless(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    payer: Seat,
+    id: ObjId,
+    cost: &[CostDef],
+    reason: Option<&str>,
+) -> Option<bool> {
     // ward—discard a card or pay {2} (Titania, Rugged Rumbler): "<cost>?", then `OrCost.pay` asks which
     if let [c @ CostDef::OrCost { .. }] = cost {
         if !can_pay_cost(game, payer, id, c) {
             return Some(false);
         }
-        let q = Query::YesNo { message: format!("{}?", capitalize(&cost_text(c))) };
+        let q = Query::YesNo { message: with_pay_reason(capitalize(&cost_text(c)), reason) };
         let yes = loop {
             match ask(game, d, payer, &q) {
                 Answer::Bool(b) => break b,
@@ -7863,7 +7977,7 @@ fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost
         if possible.is_empty() {
             return Some(false);
         }
-        let q = Query::YesNo { message: format!("{}?", capitalize(&cost_text(c))) };
+        let q = Query::YesNo { message: with_pay_reason(capitalize(&cost_text(c)), reason) };
         let yes = loop {
             match ask(game, d, payer, &q) {
                 Answer::Bool(b) => break b,
@@ -7891,7 +8005,7 @@ fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost
         if !can_pay_cost(game, payer, id, c) {
             return Some(false);
         }
-        let q = Query::YesNo { message: format!("{}?", capitalize(&cost_text(c))) };
+        let q = Query::YesNo { message: with_pay_reason(capitalize(&cost_text(c)), reason) };
         let yes = loop {
             match ask(game, d, payer, &q) {
                 Answer::Bool(b) => break b,
@@ -7911,7 +8025,7 @@ fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost
         if !can_pay_cost(game, payer, id, c) {
             return Some(false);
         }
-        let q = Query::YesNo { message: format!("Collect evidence {}?", amount) };
+        let q = Query::YesNo { message: with_pay_reason(format!("Collect evidence {}", amount), reason) };
         let yes = loop {
             match ask(game, d, payer, &q) {
                 Answer::Bool(b) => break b,
@@ -7932,13 +8046,16 @@ fn pay_unless(game: &mut Game, d: &mut dyn Decider, payer: Seat, id: ObjId, cost
     }
     // ward—{2}, pay 2 life (Gisa, the Hellraiser's `CompositeCost`): the mana, then the life
     let both = life > 0 && cost.iter().any(|c| matches!(c, CostDef::ManaCost { .. }));
-    let message = if both {
-        format!("Pay {}, Pay {} life?", mana.text, life)
+    let base = if both {
+        format!("Pay {}, Pay {} life", mana.text, life)
     } else if life > 0 {
-        format!("Pay {} life?", life)
+        format!("Pay {} life", life)
+    } else if !mana.text.is_empty() {
+        format!("Pay {}", mana.text)
     } else {
-        format!("Pay {}?", mana.text)
+        costs_prompt(cost)
     };
+    let message = with_pay_reason(base, reason);
     let q = Query::YesNo { message };
     let yes = loop {
         match ask(game, d, payer, &q) {
@@ -8120,17 +8237,14 @@ fn behold_one(
                 } else {
                     "a"
                 };
-            let Some(b) = ask_choice_bool(
+            ask_choice_bool(
                 game,
                 d,
                 seat,
                 format!("Choose {article} {subtype} you control or reveal one from your hand?"),
                 format!("Choose {article} {subtype}"),
                 "Reveal from hand",
-            ) else {
-                return None;
-            };
-            b
+            )?
         }
     };
     if use_permanent {
@@ -9533,7 +9647,21 @@ fn choose_target_in(
         let nothing = players.is_empty() && objs.is_empty();
         let required = !cancellable && !nothing && chosen.len() < min;
         let q = Query::Target { players: players.clone(), objs: objs.clone(), required };
-        match ask(game, d, asker, &q) {
+        let prev_single = game.targeting_single;
+        let prev_progress = game.target_progress.take();
+        game.targeting_single = min == 1 && max == 1;
+        game.target_progress = Some(crate::state::TargetProgress {
+            chosen_players: chosen
+                .iter()
+                .filter_map(|t| if let Target::Player(s) = t { Some(*s) } else { None })
+                .collect(),
+            chosen_objs: chosen.iter().filter_map(|t| if let Target::Obj(o) = t { Some(*o) } else { None }).collect(),
+            can_done: chosen.len() >= min,
+        });
+        let answer = ask(game, d, asker, &q);
+        game.targeting_single = prev_single;
+        game.target_progress = prev_progress;
+        match answer {
             Answer::Player(s) if players.contains(&s) => {
                 chosen.push(Target::Player(s));
                 selected = true;
@@ -10370,14 +10498,22 @@ fn pick_objects(
     min: usize,
     max: usize,
 ) -> Option<Vec<ObjId>> {
-    if min == 1 && objs.len() == 1 {
+    if min == 1 && max == 1 && objs.len() == 1 && !game.player(seat).auto_target_off {
         return Some(objs.to_vec());
     }
     let mut chosen: Vec<ObjId> = Vec::new();
     loop {
         let required = chosen.len() < min;
         let q = Query::Target { players: Vec::new(), objs: objs.to_vec(), required };
-        match ask(game, d, seat, &q) {
+        let prev_progress = game.target_progress.take();
+        game.target_progress = Some(crate::state::TargetProgress {
+            chosen_players: Vec::new(),
+            chosen_objs: chosen.clone(),
+            can_done: chosen.len() >= min,
+        });
+        let answer = ask(game, d, seat, &q);
+        game.target_progress = prev_progress;
+        match answer {
             Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
             Answer::Obj(o) if objs.contains(&o) => {
                 chosen.push(o);
@@ -14782,8 +14918,9 @@ fn apply_each_effect(
                 loop {
                     let q = Query::YesNo {
                         message: format!(
-                            "Pay {}? You have paid this cost {} time{}",
+                            "Pay {} to put a +1/+1 counter on {}? You have paid this cost {} time{}",
                             cost,
+                            game.obj(source.0).name(),
                             times,
                             if times != 1 { "s" } else { "" }
                         ),
@@ -15204,7 +15341,21 @@ fn apply_each_effect(
                 let others: Vec<&CostDef> = cost.iter().filter(|c| !matches!(c, CostDef::ManaCost { .. })).collect();
                 let mut paid = false;
                 if others.iter().all(|c| can_pay_cost(game, controller, source.0, c)) {
-                    let q = Query::YesNo { message: format!("Pay {}?", ability_mana_cost(cost).text) };
+                    let cost_phrase = costs_prompt(cost);
+                    let src_name = game.obj(source.0).name().to_string();
+                    let raw_rule = crate::view::item_rule(game, item);
+                    let raw_rule = if raw_rule.is_empty() {
+                        game.item_def(item).spell.rule.clone()
+                    } else {
+                        raw_rule
+                    };
+                    let clean_rule = strip_html_rule(&raw_rule, &src_name);
+                    let msg = match extract_pay_outcome(&clean_rule) {
+                        Some(detail) if detail.starts_with("to ") => format!("{cost_phrase} {detail}?"),
+                        Some(detail) => format!("{cost_phrase}? {detail}"),
+                        None => format!("{cost_phrase} ({src_name})?"),
+                    };
+                    let q = Query::YesNo { message: msg };
                     let pay = !*optional
                         || loop {
                             match ask(game, d, controller, &q) {
@@ -15613,7 +15764,10 @@ fn apply_each_effect(
                 if game.obj(source.0).zone != Zone::Battlefield || game.obj(source.0).zcc != source.1 {
                     return;
                 }
-                let paid = pay_unless(game, d, controller, source.0, std::slice::from_ref(cost)).unwrap_or(false);
+                let reason = format!("for echo (otherwise sacrifice {})", game.obj(source.0).name());
+                let paid =
+                    pay_unless(game, d, controller, source.0, std::slice::from_ref(cost), Some(&reason))
+                        .unwrap_or(false);
                 if d.stopped() {
                     return;
                 }
@@ -16095,7 +16249,25 @@ fn apply_each_effect(
                 if !others.iter().all(|c| can_pay_cost(game, controller, source.0, c)) {
                     return;
                 }
-                let q = Query::YesNo { message: message.clone() };
+                let prompt_msg = if message.trim().is_empty() || is_generic_pay_prompt(message) {
+                    let prefix = if message.trim().is_empty()
+                        || message.trim().eq_ignore_ascii_case("pay?")
+                        || message.trim().eq_ignore_ascii_case("pay the cost?")
+                    {
+                        costs_prompt(cost)
+                    } else {
+                        message.trim().trim_end_matches('?').trim().to_string()
+                    };
+                    let clean = strip_html_rule(rule, game.obj(source.0).name());
+                    if clean.is_empty() {
+                        format!("{prefix}?")
+                    } else {
+                        format!("{prefix} to {}?", lowercase_first(&clean))
+                    }
+                } else {
+                    message.clone()
+                };
+                let q = Query::YesNo { message: prompt_msg };
                 let pay = !*optional
                     || loop {
                         match ask(game, d, controller, &q) {
@@ -17863,11 +18035,19 @@ fn apply_each_effect(
             // the effects with X the times paid, as a reflexive trigger when it has a rule
             EffectDef::DoIfAnyNumberCostPaid { cost, effects, reflexive } => {
                 let mana = ability_mana_cost(cost);
+                let cost_phrase = costs_prompt(cost);
+                let reason = reflexive
+                    .as_deref()
+                    .map(|r| strip_html_rule(r, game.obj(source.0).name()))
+                    .filter(|r| !r.is_empty());
                 let mut times = 0;
                 loop {
+                    let head = match &reason {
+                        Some(r) => format!("{cost_phrase} to {}?", lowercase_first(r)),
+                        None => format!("{cost_phrase}?"),
+                    };
                     let message = format!(
-                        "Pay {}? You have paid this cost {} time{}",
-                        mana.text,
+                        "{head} You have paid this cost {} time{}",
                         times,
                         if times != 1 { "s" } else { "" }
                     );
@@ -20535,7 +20715,9 @@ fn apply_each_effect(
                         Arc::make_mut(&mut game.stack).remove(at);
                         continue;
                     }
-                    let q = Query::YesNo { message: format!("Pay {life} life?") };
+                    let q = Query::YesNo {
+                        message: format!("Pay {life} life to prevent countering {}?", game.obj(paying).name()),
+                    };
                     let yes = loop {
                         match ask(game, d, payer, &q) {
                             Answer::Bool(b) => break b,
@@ -20552,7 +20734,8 @@ fn apply_each_effect(
                 } else {
                     cost
                 };
-                let Some(paid) = pay_unless(game, d, payer, paying, cost) else { return };
+                let reason = format!("to prevent countering {}", game.obj(paying).name());
+                let Some(paid) = pay_unless(game, d, payer, paying, cost, Some(&reason)) else { return };
                 if !paid {
                     Arc::make_mut(&mut game.stack).remove(at);
                 }
@@ -20579,16 +20762,18 @@ fn apply_each_effect(
                         // the ability targeted itself (Java pushes an activated ability before its targets are
                         // chosen, and `TargetStackObject` doesn't skip it): its controller is still asked to pay,
                         // and countering what's resolving changes nothing
+                        let reason = format!("to prevent countering {}", game.obj(spell).name());
                         if spell == item.card
                             && game.resolving.is_some_and(|(_, c)| c == spell)
-                            && pay_unless(game, d, item.controller, spell, cost).is_none()
+                            && pay_unless(game, d, item.controller, spell, cost, Some(&reason)).is_none()
                         {
                             return;
                         }
                         continue;
                     };
                     let payer = game.stack[at].controller;
-                    let Some(paid) = pay_unless(game, d, payer, spell, cost) else { return };
+                    let reason = format!("to prevent countering {}", game.obj(spell).name());
+                    let Some(paid) = pay_unless(game, d, payer, spell, cost, Some(&reason)) else { return };
                     if !paid {
                         if let Some(at) = game
                             .stack
@@ -20602,7 +20787,9 @@ fn apply_each_effect(
                 }
                 let payer = game.stack.iter().find(|i| i.card == spell && i.ability.is_none()).map(|i| i.controller);
                 let Some(payer) = payer else { continue };
-                let Some(paid) = pay_unless(game, d, payer, spell, cost) else { return };
+                let action = if *exile { "countering and exiling" } else { "countering" };
+                let reason = format!("to prevent {action} {}", game.obj(spell).name());
+                let Some(paid) = pay_unless(game, d, payer, spell, cost, Some(&reason)) else { return };
                 if !paid && !cant_be_countered(game, spell) {
                     note_countered(game, spell, item.card, item.controller);
                     Arc::make_mut(&mut game.stack)
@@ -21287,7 +21474,15 @@ fn choose_cards_rounds_rule(
             }
             asked = true;
             let required = chosen.len() < min && !left.is_empty();
-            match ask(game, d, seat, &Query::Cards { objs: left.clone(), required }) {
+            let prev_progress = game.target_progress.take();
+            game.target_progress = Some(crate::state::TargetProgress {
+                chosen_players: Vec::new(),
+                chosen_objs: chosen.clone(),
+                can_done: chosen.len() >= min,
+            });
+            let answer = ask(game, d, seat, &Query::Cards { objs: left.clone(), required });
+            game.target_progress = prev_progress;
+            match answer {
                 Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
                 Answer::Obj(o) if left.contains(&o) => chosen.push(o),
                 Answer::Stop => return None,
@@ -21378,7 +21573,15 @@ fn choose_cards_with(
         if let Some(cp) = &mut game.card_prompt {
             cp.chosen.clone_from(&chosen);
         }
-        match ask(game, d, seat, &Query::Cards { objs: left.clone(), required }) {
+        let prev_progress = game.target_progress.take();
+        game.target_progress = Some(crate::state::TargetProgress {
+            chosen_players: Vec::new(),
+            chosen_objs: chosen.clone(),
+            can_done: chosen.len() >= min,
+        });
+        let answer = ask(game, d, seat, &Query::Cards { objs: left.clone(), required });
+        game.target_progress = prev_progress;
+        match answer {
             Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
             Answer::Obj(o) if left.contains(&o) => {
                 chosen.push(o);
@@ -21434,7 +21637,15 @@ fn choose_in_rounds(
                 }
             }
             let required = chosen.len() < min && !left.is_empty();
-            match ask(game, d, seat, &Query::Cards { objs: left.clone(), required }) {
+            let prev_progress = game.target_progress.take();
+            game.target_progress = Some(crate::state::TargetProgress {
+                chosen_players: Vec::new(),
+                chosen_objs: chosen.clone(),
+                can_done: chosen.len() >= min,
+            });
+            let answer = ask(game, d, seat, &Query::Cards { objs: left.clone(), required });
+            game.target_progress = prev_progress;
+            match answer {
                 Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
                 Answer::Obj(o) if left.contains(&o) => {
                     chosen.push(o);
@@ -24201,6 +24412,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
 /// its holder, a copy of the source's face with just `ability`, waits in `game.delayed_triggers`; its controller is
 /// the creating ability's, its source that ability's (603.7e), and it points at what that ability points at
 /// (`copyTargets`)
+#[allow(clippy::too_many_arguments)]
 fn create_delayed_trigger(
     game: &mut Game,
     item: &StackItem,
@@ -28941,8 +29153,9 @@ mod tests {
         game.player_mut(0).hand.push(extra);
         let or_cost = game.obj(bt).def.spell.costs[0].clone();
 
+        type SeenAsk = (String, Option<(String, String)>, serde_json::Value);
         struct CaptureAsk {
-            seen: Vec<(String, Option<(String, String)>, serde_json::Value)>,
+            seen: Vec<SeenAsk>,
         }
         impl Decider for CaptureAsk {
             fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {

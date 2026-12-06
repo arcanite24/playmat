@@ -80,7 +80,7 @@ import { useGameCues } from './useGameCues';
 import { useWarmImages } from './useWarmImages';
 import { useAutoCrew } from './useAutoCrew';
 import { useAutoDamage } from './useAutoDamage';
-import { usePickIdentical, useSkipSingleChoice, useSmartPreselect } from './useAutoChoices';
+import { useAutoTargetPlayer, usePickIdentical, useSkipSingleChoice, useSmartPreselect } from './useAutoChoices';
 import { useAttackTarget } from './useAttackTarget';
 import { useAttackGroups } from './useAttackGroups';
 import { defaultDefender } from '../../core/game/attackTarget';
@@ -386,6 +386,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const myId = board.me?.player.playerId ?? null;
   const onBatchSelect = useBatchTarget(session, state, mode === 'play');
   usePickIdentical(session, state, automation.pickIdentical && mode === 'play');
+  useAutoTargetPlayer(session, state, myId, automation.autoTargetPlayer && mode === 'play');
   useSmartPreselect(session, state, myId, automation.smartPreselect && mode === 'play');
   const attackDrop = useAttackTarget(session, state, myId, automation.attackPlayerByDefault && mode === 'play');
   const attackMany = useAttackGroups(session, state, mode === 'play' && !state.gameOver);

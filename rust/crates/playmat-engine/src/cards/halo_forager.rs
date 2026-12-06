@@ -15,7 +15,7 @@ const RULE: &str = "When you do, you may cast target instant or sorcery card wit
 /// targeting an instant or sorcery card with mana value X in any graveyard
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    if !choose_use(game, d, you, "Pay {X}?")? {
+    if !choose_use(game, d, you, "Pay {X} to cast an instant or sorcery card with mana value X from a graveyard?")? {
         return Some(());
     }
     let x = loop {

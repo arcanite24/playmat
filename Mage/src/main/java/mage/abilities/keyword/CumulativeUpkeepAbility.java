@@ -82,7 +82,9 @@ class CumulativeUpkeepEffect extends OneShotEffect {
                 for (int i = 0; i < ageCounter; i++) {
                     totalCost.add((ManaCost) cumulativeCost.copy());
                 }
-                if (player.chooseUse(Outcome.Benefit, "Pay " + totalCost.getText() + '?', source, game)) {
+                if (player.chooseUse(Outcome.Benefit,
+                        "Pay " + totalCost.getText() + " for cumulative upkeep (otherwise sacrifice " + permanent.getName() + ")?",
+                        source, game)) {
                     totalCost.clearPaid();
                     if (totalCost.payOrRollback(source, game, source, source.getControllerId())) {
                         game.fireEvent(new ManaEvent(EventType.PAID_CUMULATIVE_UPKEEP, permanent.getId(), source, player.getId(), totalCost.getUsedManaToPay()));
@@ -99,7 +101,10 @@ class CumulativeUpkeepEffect extends OneShotEffect {
                 for (int i = 0; i < ageCounter; i++) {
                     totalCost.add(cumulativeCost.copy());
                 }
-                if (player.chooseUse(Outcome.Benefit, totalCost.getText() + '?', source, game)) {
+                String costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(totalCost.getText()));
+                if (player.chooseUse(Outcome.Benefit,
+                        costPrompt + " for cumulative upkeep (otherwise sacrifice " + permanent.getName() + ")?",
+                        source, game)) {
                     totalCost.clearPaid();
                     int bookmark = game.bookmarkState();
                     if (totalCost.pay(source, game, source, source.getControllerId(), false, null)) {

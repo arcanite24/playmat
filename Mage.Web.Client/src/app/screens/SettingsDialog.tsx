@@ -188,6 +188,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           <Row label={t('settings.smartPreselect')} detail={t('settings.smartPreselect.detail')}>{toggle('smartPreselect')}</Row>
           <Row label={t('settings.autoCrew')} detail={t('settings.autoCrew.detail')}>{toggle('autoCrew')}</Row>
           <Row label={t('settings.attackPlayer')} detail={t('settings.attackPlayer.detail')}>{toggle('attackPlayerByDefault')}</Row>
+          <Row label={t('settings.autoTargetPlayer')} detail={t('settings.autoTargetPlayer.detail')}>{toggle('autoTargetPlayer')}</Row>
           <Row label={t('settings.autoAssignDamage')} detail={t('settings.autoAssignDamage.detail')}>{toggle('autoAssignDamage')}</Row>
           <Row label={t('settings.autoAssignTrample')} detail={t('settings.autoAssignTrample.detail')}>{toggle('autoAssignTrample')}</Row>
         </Tabs.Content>

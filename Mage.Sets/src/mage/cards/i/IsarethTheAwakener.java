@@ -82,7 +82,7 @@ class IsarethTheAwakenerCreateReflexiveTriggerEffect extends OneShotEffect {
         Player player = game.getPlayer(source.getControllerId());
         ManaCosts cost = new ManaCostsImpl<>("{X}");
         if (player == null
-                || !player.chooseUse(Outcome.BoostCreature, "Pay " + cost.getText() + "?", source, game)) {
+                || !player.chooseUse(Outcome.BoostCreature, "Pay " + cost.getText() + " to return a creature card with mana value X from your graveyard to the battlefield?", source, game)) {
             return false;
         }
         int costX = player.announceX(0, Integer.MAX_VALUE, "Announce the value for {X} (pay to return due mana value)", game, source, true);

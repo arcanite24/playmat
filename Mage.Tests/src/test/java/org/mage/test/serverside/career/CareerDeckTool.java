@@ -354,7 +354,7 @@ public final class CareerDeckTool {
                 continue;
             }
             JsonObject campaign = JsonParser.parseString(read(root.resolve(id + ".json"))).getAsJsonObject();
-            if (!campaign.has("school")) {
+            if (!campaign.has("school") || !campaign.get("school").getAsBoolean()) {
                 continue;
             }
             List<String> found = new ArrayList<>();

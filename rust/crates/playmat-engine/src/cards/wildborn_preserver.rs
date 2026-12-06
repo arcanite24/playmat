@@ -11,7 +11,7 @@ pub const HANDLERS: &[Handler] =
 /// `AddCountersSourceEffect(P1P1 X)` ("Put X +1/+1 counters on {this}.")
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    if !choose_use(game, d, you, "Pay {X}?")? {
+    if !choose_use(game, d, you, "Pay {X} to put X +1/+1 counters on Wildborn Preserver?")? {
         return Some(());
     }
     let x = loop {

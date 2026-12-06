@@ -454,6 +454,8 @@ const es: Catalog = {
   'settings.smartPreselect.detail': "Preguntas como proliferar empiezan con las respuestas obvias marcadas. Igual confirmas tú.",
   'settings.attackPlayer': "Atacar al jugador por defecto",
   'settings.attackPlayer.detail': "Los atacantes van a tu oponente salvo que los mandes a un planeswalker o batalla.",
+  'settings.autoTargetPlayer': "Elegir jugador objetivo automáticamente en 1c1",
+  'settings.autoTargetPlayer.detail': "En una partida de dos jugadores, cuando solo se puede elegir jugadores, elige al oponente para efectos dañinos y a ti para los beneficiosos.",
   'settings.autoAssignDamage': "Asignar el daño de combate por mí",
   'settings.autoAssignDamage.detail': "Cuando solo un reparto de daño tiene sentido, se asigna sin preguntar.",
   'settings.autoAssignTrample': "Asignar el daño de arrollar por mí",

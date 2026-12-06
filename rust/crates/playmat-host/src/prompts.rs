@@ -19,15 +19,59 @@ fn refs(game: &Game, ids: &[ObjId]) -> Vec<String> {
 }
 
 /// What the question is about: the spell or ability being cast, put on the stack, or resolving
-fn about(game: &Game) -> String {
-    let item = game
-        .unpaid
+fn active_item(game: &Game) -> Option<&playmat_engine::state::StackItem> {
+    game.unpaid
         .and_then(|at| game.stack.get(at))
         .or(game.resolving_item.as_ref())
-        .or_else(|| game.targeting_trigger.then(|| game.stack.last()).flatten());
-    match item {
+        .or_else(|| game.targeting_trigger.then(|| game.stack.last()).flatten())
+}
+
+fn about(game: &Game) -> String {
+    match active_item(game) {
         Some(item) => format!(" ({})", object_html(game, item.card)),
         None => String::new(),
+    }
+}
+
+/// Whether a single-target player prompt is beneficial ("good") or harmful ("bad") to the target player,
+/// mirroring Java's `HumanPlayer.markTargetOutcome`.
+fn player_target_outcome(game: &Game) -> Option<&'static str> {
+    use playmat_engine::card::EffectDef;
+    let item = active_item(game)?;
+    let def = game.item_def(item);
+    let effects: &[EffectDef] = if let Some(d) = &item.delayed {
+        &d.effects
+    } else if let Some((k, _)) = item.ability {
+        def.abilities.get(k).and_then(|a| a.triggered().map(|t| t.1).or_else(|| a.activated().map(|t| t.1)))?
+    } else {
+        let spell = &def.spell;
+        if !item.modes.is_empty() && !spell.modes.is_empty() {
+            let m = item.modes[0];
+            spell.modes.get(m).map(|mode| mode.effects.as_slice()).unwrap_or(&spell.effects)
+        } else {
+            &spell.effects
+        }
+    };
+    let mut good = false;
+    let mut bad = false;
+    for e in effects {
+        match e {
+            EffectDef::DamageTargetEffect { .. }
+            | EffectDef::DamageMultiEffect
+            | EffectDef::LoseLifeTargetEffect { .. }
+            | EffectDef::DiscardTargetEffect { .. }
+            | EffectDef::SacrificeEffect { .. }
+            | EffectDef::MillCardsTargetEffect { .. } => bad = true,
+            EffectDef::DrawCardTargetEffect { .. }
+            | EffectDef::GainLifeTargetEffect { .. }
+            | EffectDef::PreventDamageToTargetEffect { .. } => good = true,
+            _ => {}
+        }
+    }
+    match (good, bad) {
+        (true, false) => Some("good"),
+        (false, true) => Some("bad"),
+        _ => None,
     }
 }
 
@@ -115,6 +159,21 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             if game.targeting_optional_trigger {
                 options.insert("optionalTrigger".into(), json!(true));
             }
+            if game.targeting_single && objs.is_empty() && !players.is_empty() && !game.asking_defender {
+                if let Some(outcome) = player_target_outcome(game) {
+                    options.insert("targetOutcome".into(), json!(outcome));
+                }
+            }
+            if let Some(tp) = &game.target_progress {
+                let mut chosen: Vec<String> = tp.chosen_players.iter().map(|p| format!("P{p}")).collect();
+                chosen.extend(refs(game, &tp.chosen_objs));
+                if !chosen.is_empty() {
+                    options.insert("chosenTargets".into(), json!(chosen));
+                }
+                if tp.can_done {
+                    options.insert("UI.right.btn.text".into(), json!("Done"));
+                }
+            }
             json!({"method": "GAME_TARGET", "data": {
                 "message": format!("Select {kind}{}", about(game)), "flag": required,
                 "cardsView1": cards_view(game, &off), "targets": targets, "min": 0, "max": 0,
@@ -191,9 +250,21 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             let hand = &game.player(seat).hand;
             if !objs.is_empty() && objs.iter().all(|o| hand.contains(o)) {
                 let targets = refs(game, objs);
+                let mut options = Map::new();
+                options.insert("queryType".into(), json!("PICK_TARGET"));
+                options.insert("targetZone".into(), json!("HAND"));
+                options.insert("possibleTargets".into(), json!(targets.clone()));
+                if let Some(tp) = &game.target_progress {
+                    if !tp.chosen_objs.is_empty() {
+                        options.insert("chosenTargets".into(), json!(refs(game, &tp.chosen_objs)));
+                    }
+                    if tp.can_done {
+                        options.insert("UI.right.btn.text".into(), json!("Done"));
+                    }
+                }
                 return json!({"method": "GAME_TARGET", "data": {
                     "message": text, "flag": required, "targets": targets, "min": 0, "max": 0,
-                    "options": {"queryType": "PICK_TARGET", "targetZone": "HAND", "possibleTargets": targets.clone()}}});
+                    "options": options}});
             }
             // permanents on the battlefield are picked on the battlefield, not in a modal chooser (`TargetPermanent`)
             if !objs.is_empty() && objs.iter().all(|o| game.obj(*o).zone == Zone::Battlefield) {
@@ -203,15 +274,36 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                     "a permanent"
                 };
                 let targets = refs(game, objs);
+                let mut options = Map::new();
+                options.insert("queryType".into(), json!("PICK_TARGET"));
+                options.insert("targetZone".into(), json!("BATTLEFIELD"));
+                options.insert("possibleTargets".into(), json!(targets.clone()));
+                if let Some(tp) = &game.target_progress {
+                    if !tp.chosen_objs.is_empty() {
+                        options.insert("chosenTargets".into(), json!(refs(game, &tp.chosen_objs)));
+                    }
+                    if tp.can_done {
+                        options.insert("UI.right.btn.text".into(), json!("Done"));
+                    }
+                }
                 return json!({"method": "GAME_TARGET", "data": {
                     "message": format!("Select {kind}{}", about(game)), "flag": required, "targets": targets,
                     "min": 0, "max": 0,
-                    "options": {"queryType": "PICK_TARGET", "targetZone": "BATTLEFIELD",
-                                "possibleTargets": targets.clone()}}});
+                    "options": options}});
+            }
+            let mut options = Map::new();
+            options.insert("queryType".into(), json!("PICK_TARGET"));
+            if let Some(tp) = &game.target_progress {
+                if !tp.chosen_objs.is_empty() {
+                    options.insert("chosenTargets".into(), json!(refs(game, &tp.chosen_objs)));
+                }
+                if tp.can_done {
+                    options.insert("UI.right.btn.text".into(), json!("Done"));
+                }
             }
             json!({"method": "GAME_TARGET", "data": {
                 "message": text, "flag": required, "cardsView1": cards_view(game, objs),
-                "targets": refs(game, objs), "min": 0, "max": 0, "options": {"queryType": "PICK_TARGET"}}})
+                "targets": refs(game, objs), "min": 0, "max": 0, "options": options}})
         }
         Query::BlockTarget { attackers } => json!({"method": "GAME_TARGET", "data": {
             "message": "Select an attacker to block", "flag": true, "targets": refs(game, attackers),
@@ -251,7 +343,20 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 let text = texts.get(*k).cloned().unwrap_or_else(|| format!("Mode {}", k + 1));
                 choices.insert(format!("{r}sm{k}"), json!(text));
             }
-            json!({"method": "GAME_CHOOSE_ABILITY", "data": {"choices": choices, "message": "Choose mode"}})
+            let message = match &game.mode_prompt {
+                Some(mp) => {
+                    if mp.can_end {
+                        choices.insert("MD".into(), json!("Done"));
+                    }
+                    if mp.max_paws > 0 {
+                        format!("Choose mode (selected {} of {} {{P}})", mp.paws_used, mp.max_paws)
+                    } else {
+                        format!("Choose mode (selected {} of {}, min {})", mp.selected, mp.max, mp.min)
+                    }
+                }
+                None => "Choose mode".into(),
+            };
+            json!({"method": "GAME_CHOOSE_ABILITY", "data": {"choices": choices, "message": message}})
         }
         Query::Amount { min, max } => json!({"method": "GAME_GET_AMOUNT", "data": {
             "message": format!("Announce the value for X{}", about(game)), "flag": false, "min": min, "max": max,
@@ -617,5 +722,37 @@ mod tests {
         assert_eq!(p["data"]["cardsView1"].as_object().unwrap().len(), 4);
         assert_eq!(p["data"]["options"]["possibleTargets"], json!([]));
         assert_eq!(p["data"]["options"]["UI.right.btn.text"], "Done");
+    }
+
+    #[test]
+    fn choose_mode_offers_done_once_minimum_met_and_target_progress_exposes_done() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+
+        game.mode_prompt = Some(playmat_engine::state::ModePrompt {
+            selected: 1,
+            min: 1,
+            max: 2,
+            can_end: true,
+            max_paws: 0,
+            paws_used: 0,
+        });
+        let p = prompt(&game, 0, &Query::ChooseMode { modes: vec![1] });
+        assert_eq!(p["data"]["message"], "Choose mode (selected 1 of 2, min 1)");
+        assert_eq!(p["data"]["choices"]["MD"], "Done");
+        assert_eq!(p["data"]["choices"].as_object().unwrap().len(), 2);
+        game.mode_prompt = None;
+
+        let elf = *game.players[0].library.iter().find(|c| game.obj(**c).name() == "Llanowar Elves").unwrap();
+        game.move_to(elf, Zone::Battlefield);
+        game.target_progress = Some(playmat_engine::state::TargetProgress {
+            chosen_players: Vec::new(),
+            chosen_objs: vec![elf],
+            can_done: true,
+        });
+        let t = prompt(&game, 0, &Query::Target { players: Vec::new(), objs: vec![elf], required: false });
+        assert_eq!(t["data"]["options"]["UI.right.btn.text"], "Done");
+        assert_eq!(t["data"]["options"]["chosenTargets"].as_array().unwrap().len(), 1);
     }
 }

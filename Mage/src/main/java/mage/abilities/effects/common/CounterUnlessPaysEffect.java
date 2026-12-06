@@ -12,6 +12,7 @@ import mage.constants.PutCards;
 import mage.game.Game;
 import mage.game.stack.StackObject;
 import mage.players.Player;
+import mage.util.CardUtil;
 import mage.util.ManaUtil;
 
 /**
@@ -90,11 +91,9 @@ public class CounterUnlessPaysEffect extends OneShotEffect {
             costToPay = ManaUtil.createManaCost(genericMana, game, source, this);
             costValueMessage = "{" + genericMana.calculate(game, source, this) + "}";
         }
-        String message = "";
-        if (costToPay instanceof ManaCost) {
-            message += "Pay ";
-        }
-        message += costValueMessage + '?';
+        String costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(costValueMessage));
+        String action = exile ? "countering and exiling " : "countering ";
+        String message = costPrompt + " to prevent " + action + spell.getName() + "?";
 
         costToPay.clearPaid();
         if (!(costToPay.canPay(source, source, player.getId(), game)

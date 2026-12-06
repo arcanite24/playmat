@@ -74,7 +74,7 @@ class SquealingDevilEffect extends OneShotEffect {
     @Override
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
-        if (player == null || !player.chooseUse(Outcome.BoostCreature, "Pay {X}?", source, game)) {
+        if (player == null || !player.chooseUse(Outcome.BoostCreature, "Pay {X} to give target creature +X/+0 until end of turn?", source, game)) {
             return false;
         }
         int xValue = player.announceX(0, Integer.MAX_VALUE, "Announce the value for {X} (pay to boost)", game, source, true);

@@ -1066,6 +1066,27 @@ pub struct CrewPrompt {
     pub confirmed: bool,
 }
 
+/// Transient context for an open `Query::ChooseMode` prompt so `playmat-host` can show selection progress
+/// and offer the "Done" (`MD`) choice once enough modes are picked.
+#[derive(Clone, Debug, Default)]
+pub struct ModePrompt {
+    pub selected: usize,
+    pub min: usize,
+    pub max: usize,
+    pub can_end: bool,
+    pub max_paws: u32,
+    pub paws_used: u32,
+}
+
+/// Transient progress for an open `Query::Target` or `Query::Cards` prompt so `playmat-host` can expose
+/// `chosenTargets` and `"UI.right.btn.text": "Done"` when the player has met the minimum and may stop.
+#[derive(Clone, Debug, Default)]
+pub struct TargetProgress {
+    pub chosen_players: Vec<Seat>,
+    pub chosen_objs: Vec<ObjId>,
+    pub can_done: bool,
+}
+
 /// Transient context for an off-board `Query::Cards` prompt (`Surveil`, `Scry`, `put_on_library`, graveyard search),
 /// so `playmat-host` can show clear instructions and keep all `shown` cards visible with `chosen` highlighted.
 #[derive(Clone, Debug, Default)]
@@ -1293,6 +1314,8 @@ pub struct Game {
     /// choosing the targets of a triggered ability as it goes on the stack (`put_triggers`): the host names the
     /// trigger's source in the prompt
     pub targeting_trigger: bool,
+    /// choosing a single required target (`min == 1 && max == 1`), so the host can expose `targetOutcome`
+    pub targeting_single: bool,
     /// custom button labels for the open `Query::YesNo` (`UI.left.btn.text`, `UI.right.btn.text`): `OrCost`'s two
     /// costs ("Discard a card", "Pay 3 life"), "Odd"/"Even", etc.
     pub yes_no_buttons: Option<(String, String)>,
@@ -1301,6 +1324,10 @@ pub struct Game {
     pub crewing: Option<CrewPrompt>,
     /// transient instructions and shown/chosen cards for off-board `Query::Cards` prompts (Surveil, Scry, library order)
     pub card_prompt: Option<Box<CardPrompt>>,
+    /// transient progress for an open `Query::ChooseMode` prompt (selected count, min/max, can_end)
+    pub mode_prompt: Option<ModePrompt>,
+    /// transient progress for an open `Query::Target` or `Query::Cards` prompt (chosen ids, can_done)
+    pub target_progress: Option<TargetProgress>,
     /// a melded permanent's two cards put into a graveyard or library (`move_to`): Java's owner orders them
     /// (`ZonesHandler.chooseOrder`), asked like `owed_choices`. The cards as `move_to` put them there, in order
     pub owed_meld_orders: Vec<(Seat, ObjId, ObjId)>,
@@ -1812,9 +1839,12 @@ impl Game {
             asking_defender: false,
             targeting_optional_trigger: false,
             targeting_trigger: false,
+            targeting_single: false,
             yes_no_buttons: None,
             crewing: None,
             card_prompt: None,
+            mode_prompt: None,
+            target_progress: None,
             owed_meld_orders: Vec::new(),
             owed_replacement_choices: Default::default(),
             trigger_cause: None,

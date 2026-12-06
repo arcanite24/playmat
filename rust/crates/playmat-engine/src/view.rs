@@ -1,7 +1,7 @@
 //! Views (docs/rust/Views.md): what the web client sees, as Java's `JsonCodec` writes a `GameView`, with ids as
 //! decision-log references, and the field-by-field comparison with Java's.
 
-use crate::card::{Amount, CardDb, CardDef, CardType, HintDef};
+use crate::card::{Amount, CardDef, CardType, HintDef};
 use crate::replay::reference;
 use crate::state::{Game, ObjId, Seat, Step, Zone};
 use serde_json::{json, Map, Value};
@@ -13,11 +13,32 @@ use std::sync::OnceLock;
 /// `-Dxmage.cardFacts.views`), by name, without its ids: what the engine's card views start from (gzip-compressed).
 pub const VIEWS_JSON_GZ: &[u8] = include_bytes!("../cards/views.json.gz");
 
+fn load_templates() -> HashMap<String, Value> {
+    use std::io::Read;
+    let mut raw = Vec::new();
+    let mut dec = flate2::read::GzDecoder::new(VIEWS_JSON_GZ);
+    if dec.read_to_end(&mut raw).is_err() {
+        return HashMap::new();
+    }
+    serde_json::from_slice(&raw).unwrap_or_default()
+}
+
 fn templates() -> &'static HashMap<String, Value> {
     static T: OnceLock<HashMap<String, Value>> = OnceLock::new();
     T.get_or_init(|| {
-        let dec = flate2::read::GzDecoder::new(VIEWS_JSON_GZ);
-        serde_json::from_reader(dec).unwrap_or_default()
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            std::thread::Builder::new()
+                .stack_size(8 * 1024 * 1024)
+                .spawn(load_templates)
+                .ok()
+                .and_then(|h| h.join().ok())
+                .unwrap_or_else(load_templates)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            load_templates()
+        }
     })
 }
 
@@ -1207,7 +1228,7 @@ fn printed(name: &str) -> Option<Arc<CardDef>> {
     static DB: OnceLock<HashMap<String, Arc<CardDef>>> = OnceLock::new();
     DB.get_or_init(|| {
         let mut m = HashMap::new();
-        let Ok((db, _)) = CardDb::load_json(crate::CARDS_JSON) else { return m };
+        let db = crate::cards();
         fn add(m: &mut HashMap<String, Arc<CardDef>>, d: &Arc<CardDef>) {
             m.entry(d.name.clone()).or_insert_with(|| d.clone());
             for f in [&d.adventure, &d.back, &d.transform_back, &d.prepare].into_iter().flatten() {

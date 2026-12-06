@@ -35,12 +35,11 @@ public class ExileSourceUnlessPaysEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
         Permanent sourcePermanent = game.getPermanentOrLKIBattlefield(source.getSourceId());
         if (controller != null && sourcePermanent != null) {
-            StringBuilder sb = new StringBuilder(cost.getText()).append('?');
-            if (!sb.toString().toLowerCase(Locale.ENGLISH).startsWith("exile ") && !sb.toString().toLowerCase(Locale.ENGLISH).startsWith("return ")) {
-                sb.insert(0, "Pay ");
-            }
-            String message = CardUtil.replaceSourceName(sb.toString(), sourcePermanent.getLogName());
-            message = Character.toUpperCase(message.charAt(0)) + message.substring(1);
+            String costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(cost.getText()));
+            String message = CardUtil.replaceSourceName(
+                    costPrompt + " to keep " + sourcePermanent.getName() + " (otherwise exile it)?",
+                    sourcePermanent.getName()
+            );
             if (controller.chooseUse(Outcome.Benefit, message, source, game)) {
                 cost.clearPaid();
                 if (cost.pay(source, game, source, source.getControllerId(), false, null)) {

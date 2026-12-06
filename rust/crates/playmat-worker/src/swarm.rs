@@ -354,6 +354,7 @@ fn fetch_net(api: &Api, nets_dir: &str, n: &proto::NetRef) -> Result<(), String>
     std::fs::rename(&tmp, &path).map_err(|e| format!("{path}: {e}"))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn play(
     api: &Api,
     o: &Opts,

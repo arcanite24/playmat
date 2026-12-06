@@ -23,7 +23,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     };
     let cost = [CostDef::ManaCost { cost: "{2}".into() }];
-    if pay_unless(game, d, opponent, cx.source_id(), &cost)? {
+    let reason = format!("to prevent {} from copying {}", log::player(cx.controller()), game.obj(spell).name());
+    if pay_unless(game, d, opponent, cx.source_id(), &cost, Some(&reason))? {
         return Some(());
     }
     let you = cx.controller();

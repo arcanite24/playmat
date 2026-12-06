@@ -97,6 +97,8 @@ export default {
   'settings.smartPreselect.detail': "Prompts like proliferate start with the obvious answers ticked. You still confirm.",
   'settings.attackPlayer': "Attack the player by default",
   'settings.attackPlayer.detail': "Attackers go at your opponent unless you send them at a planeswalker or battle.",
+  'settings.autoTargetPlayer': "Auto-select target player in 1v1",
+  'settings.autoTargetPlayer.detail': "In a two-player game, when only players can be targeted, picks your opponent for harmful effects and you for helpful ones.",
   'settings.autoAssignDamage': "Assign combat damage for me",
   'settings.autoAssignDamage.detail': "When only one damage split makes sense, it is assigned without asking.",
   'settings.autoAssignTrample': "Assign trample damage for me",

@@ -66,7 +66,8 @@ public class SacrificeOpponentsUnlessPayEffect extends OneShotEffect {
 
             Cost costToPay = cost.copy();
             String costValueMessage = costToPay.getText();
-            String message = ((costToPay instanceof ManaCost) ? "Pay " : "") + costValueMessage + '?';
+            String costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(costValueMessage));
+            String message = costPrompt + " to avoid sacrificing " + CardUtil.addArticle(filter.getMessage()) + "?";
 
             costToPay.clearPaid();
             if (!(player.chooseUse(Outcome.Benefit, message, source, game)
