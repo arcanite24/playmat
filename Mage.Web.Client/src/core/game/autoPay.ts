@@ -89,52 +89,79 @@ type ManaPermanent = Pick<PermanentView, 'rules' | 'subTypes' | 'cardTypes'>;
 const PAINFUL = /damage to you|you lose \d+ life/i;
 
 /** What a permanent's mana abilities add, and at what price; null when beyond auto-pay, undefined when there are none. */
-function readMana(permanent: ManaPermanent): { colors: ManaColor[]; anyColor: boolean; painful: boolean; identity: boolean; amount: number } | null | undefined {
+function readMana(permanent: ManaPermanent): {
+  colors: ManaColor[];
+  painlessColors: ManaColor[];
+  anyColor: boolean;
+  painlessAnyColor: boolean;
+  painful: boolean;
+  identity: boolean;
+  amount: number;
+} | null | undefined {
   const rules = (permanent.rules ?? []).map((rule) => rule.replace(/<[^>]*>/g, ''));
-  const kinds = new Set<ManaColor>();
+  const painlessKinds = new Set<ManaColor>();
+  const painfulKinds = new Set<ManaColor>();
   // the least any one of its abilities adds: "{T}: Add {C}{C}" is two, a choice of abilities counts its smallest
   let amount = Number.POSITIVE_INFINITY;
   let anyColor = false;
-  let painful = false;
+  let painlessAnyColor = false;
+  let tapPainful = false;
   let identity = false;
   for (const rule of rules) {
     // City of Brass: "Whenever City of Brass becomes tapped, it deals 1 damage to you."
-    if (/becomes tapped/i.test(rule) && PAINFUL.test(rule)) painful = true;
+    if (/becomes tapped/i.test(rule) && PAINFUL.test(rule)) tapPainful = true;
+    // a cost besides tapping: life ("{T}, Pay 1 life: Add {B}") is a price, the rest a choice
+    if (/^[^:]*(sacrifice|discard|counter)[^:]*:\s*Add/i.test(rule)) return null;
+    const costPainful = /^[^:]*life[^:]*:\s*Add/i.test(rule);
     for (const match of rule.matchAll(/Add ([^.]*)\.?(.*)/gi)) {
       const [, clause, rest] = match;
       const rider = rest.replace(/\)$/, '');
       if (/any type/i.test(clause)) return null;
+      const rulePainful = costPainful || PAINFUL.test(rider);
+      const target = rulePainful ? painfulKinds : painlessKinds;
       if (/any color|of any/i.test(clause)) {
         // "Spend this mana only to cast creature spells": a restriction auto-pay can't weigh
         if (/\S/.test(rider) && !PAINFUL.test(rider)) return null;
         anyColor = true;
+        if (!rulePainful) painlessAnyColor = true;
         amount = 1;
         if (/color identity/i.test(clause)) identity = true;
-        for (const color of COLORS.slice(0, 5)) kinds.add(color);
+        for (const color of COLORS.slice(0, 5)) target.add(color);
       }
       const symbols = [...clause.matchAll(/\{([WUBRGC])\}/g)].map((symbol) => symbol[1] as ManaColor);
-      if (PAINFUL.test(rider)) painful = true;
       // a choice of colors with another rider costs more than mana
-      else if (new Set(symbols).size > 1 && /\S/.test(rider)) return null;
-      for (const symbol of symbols) kinds.add(symbol);
+      if (!rulePainful && new Set(symbols).size > 1 && /\S/.test(rider)) return null;
+      for (const symbol of symbols) target.add(symbol);
       // "Add {C}{C}" makes both; "Add {W} or {U}" one of them
       if (symbols.length > 0) amount = Math.min(amount, new Set(symbols).size === 1 && !/\bor\b/i.test(clause) ? symbols.length : 1);
     }
-    // a cost besides tapping: life ("{T}, Pay 1 life: Add {B}") is a price, the rest a choice
-    if (/^[^:]*(sacrifice|discard|counter)[^:]*:\s*Add/i.test(rule)) return null;
-    if (/^[^:]*life[^:]*:\s*Add/i.test(rule)) painful = true;
   }
   for (const type of permanent.subTypes ?? []) {
     const color = BASIC_TYPES[type];
     if (color) {
-      kinds.add(color);
+      painlessKinds.add(color);
       amount = 1;
     }
   }
-  if (kinds.size === 0) return undefined; // no mana ability we can read
+  if (tapPainful) {
+    for (const color of painlessKinds) painfulKinds.add(color);
+    painlessKinds.clear();
+    painlessAnyColor = false;
+  }
+  const allKinds = new Set([...painlessKinds, ...painfulKinds]);
+  if (allKinds.size === 0) return undefined; // no mana ability we can read
+  const painful = tapPainful || painfulKinds.size > 0;
   // colorless next to colors: fine for a painland ({C} free, colors hurt) or an any-color source, not otherwise
-  if (kinds.size > 1 && kinds.has('C') && !painful && !anyColor) return null;
-  return { colors: COLORS.filter((color) => kinds.has(color)), anyColor, painful, identity, amount: Number.isFinite(amount) ? amount : 1 };
+  if (allKinds.size > 1 && allKinds.has('C') && !painful && !anyColor) return null;
+  return {
+    colors: COLORS.filter((color) => allKinds.has(color)),
+    painlessColors: COLORS.filter((color) => painlessKinds.has(color)),
+    anyColor,
+    painlessAnyColor,
+    painful,
+    identity,
+    amount: Number.isFinite(amount) ? amount : 1,
+  };
 }
 
 /**
@@ -145,9 +172,14 @@ function readMana(permanent: ManaPermanent): { colors: ManaColor[]; anyColor: bo
 export function manaOf(permanent: ManaPermanent, reach: ManaReach = {}): ManaColor[] | null | undefined {
   const mana = readMana(permanent);
   if (!mana) return mana;
-  if ((mana.painful && !reach.painful) || (mana.anyColor && !reach.anyColor)) return null;
   // without a commander, "any color in your commander's color identity" makes nothing
   if (mana.identity && !reach.commander) return null;
+  if (!reach.painful) {
+    // A painland like Sulfurous Springs still has a free {T}: Add {C} ability that auto-pay can use without damage.
+    if (mana.painlessAnyColor && !reach.anyColor) return null;
+    if (mana.painful) return mana.painlessColors.length > 0 ? mana.painlessColors : null;
+  }
+  if (mana.anyColor && !reach.anyColor) return null;
   return mana.colors;
 }
 
@@ -170,9 +202,24 @@ export function manaAmount(permanent: ManaPermanent): number {
 }
 
 /** The ManaSource tier of a permanent (see ManaSource.tier). */
-export function manaTier(permanent: ManaPermanent): number {
+export function manaTier(permanent: ManaPermanent, reach?: ManaReach): number {
   const mana = readMana(permanent);
-  return mana?.painful ? 2 : mana?.anyColor ? 1 : 0;
+  if (!mana) return 0;
+  if (reach && !reach.painful && mana.painful && mana.painlessColors.length > 0) {
+    return mana.painlessAnyColor ? 1 : 0;
+  }
+  return mana.painful ? 2 : mana.anyColor ? 1 : 0;
+}
+
+/** Whether tapping this permanent can prompt the server's any-color `chooseChoice` dialog. */
+export function canAskColorChoice(permanent: ManaPermanent): boolean {
+  return Boolean(readMana(permanent)?.anyColor);
+}
+
+/** Whether tapping this permanent can prompt the server's multi-ability `chooseAbility` dialog. */
+export function canAskAbilityChoice(permanent: ManaPermanent): boolean {
+  const mana = readMana(permanent);
+  return Boolean(mana && mana.colors.length > 1);
 }
 
 /**

@@ -61,12 +61,19 @@ function stackSignature(permanent: PermanentView): string | null {
 }
 
 const MAX_STACK = 4;
+/** Up to this many creatures in a player's front row unstack completely while mapping blockers (#599). */
+export const MAX_UNSTACK_COMBAT = 20;
 
-function groupRow(permanents: PermanentView[], attachmentsByHost: Map<string, PermanentView[]>): PermanentGroup[] {
+export interface BuildBoardOptions {
+  /** Lay out front-row creature tokens individually (when <= MAX_UNSTACK_COMBAT) so blockers and attackers are easy to map. */
+  unstackCombat?: boolean;
+}
+
+function groupRow(permanents: PermanentView[], attachmentsByHost: Map<string, PermanentView[]>, unstack = false): PermanentGroup[] {
   const groups: PermanentGroup[] = [];
   const bySignature = new Map<string, PermanentGroup>();
   for (const permanent of permanents) {
-    const signature = stackSignature(permanent);
+    const signature = unstack ? null : stackSignature(permanent);
     const existing = signature ? bySignature.get(signature) : undefined;
     if (existing && existing.members.length < MAX_STACK) {
       existing.members.push(permanent);
@@ -105,7 +112,7 @@ export function stackBadge(group: PermanentGroup): { count: number; open?: numbe
  * Board rows keep the order in which permanents arrived (the server's order), so nothing reshuffles
  * when a new permanent enters; lands are pulled to the left of the back row.
  */
-export function buildPlayerBoard(player: PlayerView, isMe: boolean): PlayerBoard {
+export function buildPlayerBoard(player: PlayerView, isMe: boolean, options: BuildBoardOptions = {}): PlayerBoard {
   const permanents = Object.values(player.battlefield ?? {});
   const ids = new Set(permanents.map((permanent) => permanent.id));
   const attachmentsByHost = new Map<string, PermanentView[]>();
@@ -124,10 +131,11 @@ export function buildPlayerBoard(player: PlayerView, isMe: boolean): PlayerBoard
   const front = standalone.filter(isFront);
   const lands = standalone.filter((permanent) => !isFront(permanent) && isLand(permanent));
   const others = standalone.filter((permanent) => !isFront(permanent) && !isLand(permanent));
+  const unstackFront = Boolean(options.unstackCombat && front.length <= MAX_UNSTACK_COMBAT);
   return {
     player,
     isMe,
-    front: groupRow(front, attachmentsByHost),
+    front: groupRow(front, attachmentsByHost, unstackFront),
     back: [...groupRow(lands, attachmentsByHost), ...groupRow(others, attachmentsByHost)],
   };
 }
@@ -145,7 +153,7 @@ export function turnOrderAfter<T>(players: readonly T[], meIndex: number): T[] {
 }
 
 /** The local player sits at the bottom; opponents across, clockwise: left to right in turn order starting after us. */
-export function buildBoard(view: GameView | null | undefined, myPlayerId: string | null): BoardModel {
+export function buildBoard(view: GameView | null | undefined, myPlayerId: string | null, options: BuildBoardOptions = {}): BoardModel {
   const players = view?.players ?? [];
   const meIndex = players.findIndex((player) => player.playerId === myPlayerId);
   const me = meIndex >= 0 ? players[meIndex] : null;
@@ -153,8 +161,8 @@ export function buildBoard(view: GameView | null | undefined, myPlayerId: string
   // watching: whoever is listed first takes the bottom seat, the rest sit round from them
   const opponents = players.length > 0 ? turnOrderAfter(players, Math.max(meIndex, 0)) : [];
   return {
-    me: bottom ? buildPlayerBoard(bottom, !!me) : null,
-    opponents: opponents.map((player) => buildPlayerBoard(player, false)),
+    me: bottom ? buildPlayerBoard(bottom, !!me, options) : null,
+    opponents: opponents.map((player) => buildPlayerBoard(player, false, options)),
     players: new Map(players.map((player) => [player.playerId!, player])),
   };
 }
@@ -178,8 +186,9 @@ export function zoneKeys(cards: readonly Pick<CardView, 'id' | 'cardId'>[]): str
   });
 }
 
-/** Offset between members of a stack, as a share of card width: wider once some are tapped so they stay readable. */
-export function stackOffsetRatio(group: PermanentGroup): number {
+/** Offset between members of a stack, as a share of card width: wider once some are tapped or while mapping blockers. */
+export function stackOffsetRatio(group: PermanentGroup, spread = false): number {
+  if (spread) return 0.42;
   return group.members.some((member) => member.tapped) ? 0.3 : 0.12;
 }
 
@@ -195,10 +204,10 @@ export const ROW_FLOOR = 36;
 const MAX_LINES = 4;
 
 /** A group's footprint in card widths: tapped cards take their height in width; stacks and attachments fan out. */
-export function groupUnits(group: PermanentGroup): { width: number; height: number } {
+export function groupUnits(group: PermanentGroup, spread = false): { width: number; height: number } {
   const anyTapped = group.members.some((member) => member.tapped);
   return {
-    width: (anyTapped ? CARD_RATIO : 1) + (group.members.length - 1) * stackOffsetRatio(group) + group.attachments.length * ATTACHMENT_OFFSET_RATIO,
+    width: (anyTapped ? CARD_RATIO : 1) + (group.members.length - 1) * stackOffsetRatio(group, spread) + group.attachments.length * ATTACHMENT_OFFSET_RATIO,
     height: CARD_RATIO + (group.attachments.length > 0 ? ATTACHMENT_OFFSET_RATIO : 0),
   };
 }
@@ -243,10 +252,10 @@ function wrapAt(units: { width: number; height: number }[], cardWidth: number, a
  * while they stay at least `min`; a crowded row then wraps into more lines of smaller cards; past `ROW_FLOOR` the
  * cards overlap, fanned like a hand, so a huge board still stays inside its own seat.
  */
-export function fitRow(groups: PermanentGroup[], available: number, height: number, ideal: number, min: number): RowFit {
+export function fitRow(groups: PermanentGroup[], available: number, height: number, ideal: number, min: number, spread = false): RowFit {
   const oneLine = (cardWidth: number): RowFit => ({ cardWidth, gap: cardWidth * GAP_RATIO, lineGap: 0, breaks: [] });
   if (groups.length === 0) return oneLine(ideal);
-  const units = groups.map(groupUnits);
+  const units = groups.map((group) => groupUnits(group, spread));
   const heightUnits = Math.max(...units.map((unit) => unit.height));
   const widthUnits = units.reduce((sum, unit) => sum + unit.width, 0) + (groups.length - 1) * GAP_RATIO;
   const single = Math.min(ideal, available / widthUnits, height / heightUnits);
