@@ -208,6 +208,12 @@ test('reads custom controller bindings and dispatches bind-action events when ke
   const onBind = (event: Event) => events.push((event as CustomEvent<string>).detail);
   window.addEventListener(BIND_ACTION_EVENT, onBind);
   press(lt!.action);
+
+  // An action WITH a keyboard key dispatches the key and does not double-fire BIND_ACTION_EVENT
+  const cancelEntry = mapping.find((item) => item.button === 1);
+  expect(cancelEntry?.action.key).toBe('Escape');
+  press(cancelEntry!.action);
+
   window.removeEventListener(BIND_ACTION_EVENT, onBind);
   expect(events).toEqual(['fullControl']);
   useKeybinds.getState().resetAll();

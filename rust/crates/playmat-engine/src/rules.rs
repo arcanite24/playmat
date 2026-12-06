@@ -25450,6 +25450,16 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     if possible(game).is_empty() {
         return;
     }
+    let remove_attacker = |game: &mut Game, id: ObjId| {
+        let vigilance = game.has_ability(id, &AbilityDef::VigilanceAbility);
+        let o = game.obj_mut(id);
+        o.attacking = None;
+        o.attacking_pw = None;
+        if !vigilance {
+            o.tapped = false;
+        }
+        game.combat_groups.retain(|g| !(g.attacker == id && g.left.is_none()));
+    };
     loop {
         let creatures = possible(game);
         match ask(game, d, seat, &Query::Attackers { creatures: creatures.clone() }) {
@@ -25471,14 +25481,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                         .filter(|id| game.obj(*id).attacking.is_some() && !game.must_attack(*id))
                         .collect();
                     for id in attacking {
-                        let vigilance = game.has_ability(id, &AbilityDef::VigilanceAbility);
-                        let o = game.obj_mut(id);
-                        o.attacking = None;
-                        o.attacking_pw = None;
-                        if !vigilance {
-                            o.tapped = false;
-                        }
-                        game.combat_groups.retain(|g| !(g.attacker == id && g.left.is_none()));
+                        remove_attacker(game, id);
                     }
                 }
             }
@@ -25490,14 +25493,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                         attack(game, id, defender, pw);
                     }
                 } else if game.obj(id).attacking.is_some() && game.stack.is_empty() && !game.must_attack(id) {
-                    let vigilance = game.has_ability(id, &AbilityDef::VigilanceAbility);
-                    let o = game.obj_mut(id);
-                    o.attacking = None;
-                    o.attacking_pw = None;
-                    if !vigilance {
-                        o.tapped = false;
-                    }
-                    game.combat_groups.retain(|g| !(g.attacker == id && g.left.is_none()));
+                    remove_attacker(game, id);
                 }
             }
             _ => break,

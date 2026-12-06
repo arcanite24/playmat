@@ -6,13 +6,14 @@ import type { CardView, PlayerAction } from '../../protocol/generated/views';
 import {
   ariaKeyShortcuts,
   formatActionKeyboard,
+  formatBind,
   matchesActionKey,
   matchesActionMouse,
   matchesKeyBind,
   type BindActionId,
   type KeybindMap,
 } from '../../core/input/keybinds';
-import { BIND_ACTION_EVENT, useKeybinds } from '../stores/keybinds';
+import { BIND_ACTION_EVENT, suppressMouseGesture, useKeybinds } from '../stores/keybinds';
 import { useT } from '../i18n';
 import { isEditableEventTarget } from '../ui/keys';
 import { Button } from '../ui/Button';
@@ -283,21 +284,14 @@ export function ActionCluster({
       }
     }
 
-    let suppressButton: number | null = null;
     function onMouseDown(event: MouseEvent) {
       if (!canAct || event.defaultPrevented || isEditableEventTarget(event.target) || matchKeysBlocked()) return;
       const matched = MATCH_ACTIONS.find((id) => matchesActionMouse(binds, id, event));
       if (!matched) return;
       event.preventDefault();
       event.stopPropagation();
-      suppressButton = event.button;
+      suppressMouseGesture(event.button);
       runBoundAction(matched);
-    }
-    function onAuxOrContext(event: MouseEvent) {
-      if (suppressButton === null || event.button !== suppressButton) return;
-      event.preventDefault();
-      event.stopPropagation();
-      suppressButton = null;
     }
     function onBindAction(event: Event) {
       const actionId = (event as CustomEvent<BindActionId>).detail;
@@ -306,14 +300,10 @@ export function ActionCluster({
 
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('mousedown', onMouseDown, true);
-    window.addEventListener('auxclick', onAuxOrContext, true);
-    window.addEventListener('contextmenu', onAuxOrContext, true);
     window.addEventListener(BIND_ACTION_EVENT, onBindAction);
     return () => {
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('mousedown', onMouseDown, true);
-      window.removeEventListener('auxclick', onAuxOrContext, true);
-      window.removeEventListener('contextmenu', onAuxOrContext, true);
       window.removeEventListener(BIND_ACTION_EVENT, onBindAction);
     };
   }, [binds, main, primaryShortcut, secondary, cancel, ctrlZ, awaiting, autoPassing, canAct, interaction.mode, onCommand, passTurn, onPassTurn, fullControl, onFullControl]);
@@ -370,7 +360,9 @@ export function ActionCluster({
       )}
       {holdingSpace && canAct && (
         <p className={styles.holdPass} role="status">
-          {t('match.holdSpace.active')}
+          {binds.primary.primary?.kind === 'key' && binds.primary.primary.code !== 'Space'
+            ? t('match.holdPrimary.active', { key: formatBind(binds.primary.primary) })
+            : t('match.holdSpace.active')}
         </p>
       )}
       {conceding && (

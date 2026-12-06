@@ -110,4 +110,22 @@ describe('aiDecks', () => {
     const decks = await aiDecks([], 1, false, { format: MODERN, sharedPool: 'only', sharedDecks });
     expect(decks.map((deck) => deck.name)).toEqual(['Shared Burn']);
   });
+
+  test('sharedPool include mixes shared decks alongside meta decks and handles unloadable shared decks', async () => {
+    const MODERN = 'Constructed - Modern';
+    library({ starters: [starter('s1')], metaDecks: [meta('m1', MODERN)] });
+    const sharedDecks = [
+      { owner: 'alice', deckId: 'd1', name: 'Untyped Shared', format: '', data: JSON.stringify({ name: 'Untyped Shared', format: '', cards: [{ cardName: 'Mountain', amount: 60 }], sideboard: [] }) },
+      { owner: 'broken', deckId: 'd2', name: 'Broken Shared', format: MODERN, data: '' },
+    ];
+    const { api } = await import('../connection');
+    vi.spyOn(api, 'deckSharedGet').mockImplementation(async (owner, deckId) => {
+      if (owner === 'broken') return null;
+      return sharedDecks.find((entry) => entry.owner === owner && entry.deckId === deckId) ?? null;
+    });
+    // Math.random = 0 selects the shared branch first; Untyped Shared (empty format) is accepted alongside meta decks
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const decks = await aiDecks([], 3, false, { format: MODERN, sharedPool: 'include', sharedDecks });
+    expect(decks.map((deck) => deck.name)).toEqual(['Untyped Shared', 'm1', 's1']);
+  });
 });

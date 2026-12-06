@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Shield, Skull } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { combatPreview, type CombatPreview as Preview, type Fighter, type PairPreview } from '../../core/game/combatPreview';
 import type { Interaction } from '../../core/game/interaction';
 import type { GameView } from '../../protocol/generated/views';
@@ -96,7 +96,9 @@ export function CombatPreview({ view, mode, defenderColors }: {
   const active = mode === 'declareBlockers' || mode === 'declareAttackers';
   const preview = useMemo(() => (active ? combatPreview(view) : null), [active, view]);
   const [collapsed, setCollapsed] = useState(false);
-  if (!active && collapsed) setCollapsed(false);
+  useEffect(() => {
+    if (!active) setCollapsed(false);
+  }, [active]);
   const blocking = mode === 'declareBlockers';
   // blocked attackers and their blockers: an unblocked attacker always survives combat, so it carries no mark
   const fates = useMemo(() => new Map(blocking && preview

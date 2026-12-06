@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ACTION_META,
   GAMEPAD_BUTTON_OPTIONS,
@@ -8,11 +8,13 @@ import {
   formatBind,
   formatGamepadButton,
   isSameBind,
+  modifierChordFromEvent,
   type BindActionId,
   type BindCategory,
+  type ModifierChordBind,
 } from '../../core/input/keybinds';
 import { useT, type MessageKey } from '../i18n';
-import { useKeybinds } from '../stores/keybinds';
+import { setKeybindCapturing, suppressMouseGesture, useKeybinds } from '../stores/keybinds';
 import { Button } from '../ui/Button';
 import { setGamepadCapture } from '../ui/gamepad';
 import styles from './ControlsSettingsTab.module.css';
@@ -44,6 +46,8 @@ function actionLabelKey(actionId: BindActionId): MessageKey {
   return `settings.controls.action.${actionId}` as MessageKey;
 }
 
+const MODIFIER_KEY_NAMES = new Set(['Control', 'Shift', 'Alt', 'Meta']);
+
 export function ControlsSettingsTab() {
   const t = useT();
   const binds = useKeybinds((state) => state.binds);
@@ -54,11 +58,17 @@ export function ControlsSettingsTab() {
 
   const [capture, setCapture] = useState<CaptureTarget | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const activeCaptureRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    setKeybindCapturing(capture !== null);
+    return () => setKeybindCapturing(false);
+  }, [capture]);
 
   useEffect(() => {
     if (!capture || capture.kind !== 'pointerOrKey') return;
     const { actionId, slot } = capture;
-    let suppressButton: number | null = null;
+    let armedChord: ModifierChordBind | null = null;
 
     const finish = (displaced: BindActionId | null) => {
       setNotice(displaced ? t('settings.controls.displaced', { action: t(actionLabelKey(displaced)) }) : null);
@@ -69,42 +79,55 @@ export function ControlsSettingsTab() {
       event.preventDefault();
       event.stopPropagation();
       if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey) {
+        armedChord = null;
         setCapture(null);
         return;
       }
       const next = bindFromKeyboardEvent(event);
-      if (!next) return;
-      finish(setBinding(actionId, slot, next));
+      if (next) {
+        armedChord = null;
+        finish(setBinding(actionId, slot, next));
+        return;
+      }
+      const chord = modifierChordFromEvent(event);
+      if (chord) armedChord = chord;
+    };
+
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (!armedChord || !MODIFIER_KEY_NAMES.has(event.key)) return;
+      const chord = armedChord;
+      armedChord = null;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(setBinding(actionId, slot, chord));
     };
 
     const onMouseDown = (event: MouseEvent) => {
       const next = bindFromMouseEvent(event);
       if (!next) {
-        if (event.button === 0) setCapture(null);
+        if (event.button === 0) {
+          if (activeCaptureRef.current?.contains(event.target as Node)) {
+            event.preventDefault();
+            event.stopPropagation();
+            suppressMouseGesture(0);
+          }
+          setCapture(null);
+        }
         return;
       }
       event.preventDefault();
       event.stopPropagation();
-      suppressButton = event.button;
+      suppressMouseGesture(event.button);
       finish(setBinding(actionId, slot, next));
     };
 
-    const onAuxOrContext = (event: MouseEvent) => {
-      if (suppressButton === null || event.button !== suppressButton) return;
-      event.preventDefault();
-      event.stopPropagation();
-      suppressButton = null;
-    };
-
     window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('mousedown', onMouseDown, true);
-    window.addEventListener('auxclick', onAuxOrContext, true);
-    window.addEventListener('contextmenu', onAuxOrContext, true);
     return () => {
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('mousedown', onMouseDown, true);
-      window.removeEventListener('auxclick', onAuxOrContext, true);
-      window.removeEventListener('contextmenu', onAuxOrContext, true);
     };
   }, [capture, setBinding, t]);
 
@@ -186,6 +209,7 @@ export function ControlsSettingsTab() {
                 <div className={styles.slots}>
                   <div className={styles.slotGroup}>
                     <button
+                      ref={isPrimaryCapturing ? activeCaptureRef : undefined}
                       type="button"
                       className={[
                         styles.bindButton,
@@ -217,6 +241,7 @@ export function ControlsSettingsTab() {
                   {meta.hasSecondary && (
                     <div className={styles.slotGroup}>
                       <button
+                        ref={isSecondaryCapturing ? activeCaptureRef : undefined}
                         type="button"
                         className={[
                           styles.bindButton,

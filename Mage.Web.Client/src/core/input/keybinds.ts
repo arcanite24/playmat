@@ -422,6 +422,21 @@ export function isSameBind(a: PointerOrKeyBind | null | undefined, b: PointerOrK
 
 const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta']);
 
+/** Builds a ModifierChordBind when at least two modifier keys are held together (e.g. Ctrl+Shift). */
+export function modifierChordFromEvent(
+  event: Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>,
+): ModifierChordBind | null {
+  const count = Number(event.ctrlKey) + Number(event.altKey) + Number(event.shiftKey) + Number(event.metaKey);
+  if (count < 2) return null;
+  return {
+    kind: 'modifiers',
+    ...(event.ctrlKey ? { ctrl: true } : {}),
+    ...(event.altKey ? { alt: true } : {}),
+    ...(event.shiftKey ? { shift: true } : {}),
+    ...(event.metaKey ? { meta: true } : {}),
+  };
+}
+
 /** Builds a KeyBind from a KeyboardEvent, returning null for lone modifier keys. */
 export function bindFromKeyboardEvent(
   event: Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>,
