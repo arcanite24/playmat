@@ -103,7 +103,7 @@ pub fn scheduled_jobs(configured: usize) -> usize {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 fn sh(cmd: &str, args: &[&str]) -> String {
     Command::new(cmd).args(args).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
 }
