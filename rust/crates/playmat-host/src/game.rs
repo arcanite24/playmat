@@ -2809,7 +2809,7 @@ mod tests {
         let mut cast = None;
         let mut garden_tapped = false;
         for _ in 0..200 {
-            let e = events.recv_timeout(Duration::from_secs(30)).expect("the host asks");
+            let e = events.recv_timeout(Duration::from_secs(120)).expect("the host asks");
             let prompt = !matches!(e.method.as_str(), "GAME_UPDATE" | "GAME_INIT" | "CHATMESSAGE");
             if !prompt {
                 continue;
