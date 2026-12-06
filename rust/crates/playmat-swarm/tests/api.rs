@@ -20,7 +20,8 @@ fn unit(net: &str) -> WorkUnit {
             obs: 3,
             suite: "constructed-2".into(),
             suite_sha256: "0".repeat(64),
-            strict: true, gpu: false,
+            strict: true,
+            gpu: false,
         },
         nets: vec![NetRef { role: NetRole::Learner, sha256: net.into(), url: "http://127.0.0.1:1/elsewhere".into() }],
         learner: format!("cfg:policy=ismcts+net=@{net}+iters=4"),
@@ -76,7 +77,8 @@ async fn leases_follow_the_rules() {
         strict: true,
         threads: 1,
         os: "test".into(),
-        gpu: None, max_obs: 0,
+        gpu: None,
+        max_obs: 0,
     };
     let laptop: HelloReply = http
         .post(api("/hello"))
@@ -138,7 +140,8 @@ fn plain_unit(id: &str, round: u32, seed: u64) -> WorkUnit {
             obs: 3,
             suite: "constructed-2".into(),
             suite_sha256: "0".repeat(64),
-            strict: true, gpu: false,
+            strict: true,
+            gpu: false,
         },
         nets: vec![],
         learner: "cfg:policy=ismcts+net=builtin+iters=4".into(),
@@ -252,7 +255,8 @@ async fn rounds_can_be_reprioritized_and_units_cancelled() {
             strict: true,
             threads: 1,
             os: "test".into(),
-            gpu: None, max_obs: 0,
+            gpu: None,
+            max_obs: 0,
         })
         .send()
         .await

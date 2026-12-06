@@ -117,11 +117,7 @@ impl LocalSoloSession {
         let players = vec![start.human_id.clone(), start.ai_id.clone()];
         let names = vec![start.human_name.clone(), start.ai_name.clone()];
         let settings = Settings::parse(start.user_data.as_ref());
-        let user_data = start
-            .user_data
-            .clone()
-            .filter(Value::is_object)
-            .unwrap_or_else(|| json!({"avatarId": 0}));
+        let user_data = start.user_data.clone().filter(Value::is_object).unwrap_or_else(|| json!({"avatarId": 0}));
 
         // Build neural MCTS config referencing the registered .pmweb (or builtin) model.
         let mut ai_config = playmat_ai::entrants::seat(Some(10), None).unwrap_or_default();
@@ -190,7 +186,8 @@ impl LocalSoloSession {
         for seat in 0..2 {
             game.player_mut(seat).life = self.start.starting_life;
         }
-        let decks = [(&self.start.human_deck, &self.start.human_printings), (&self.start.ai_deck, &self.start.ai_printings)];
+        let decks =
+            [(&self.start.human_deck, &self.start.human_printings), (&self.start.ai_deck, &self.start.ai_printings)];
         for (seat, (deck, printings)) in decks.iter().enumerate() {
             let mut library = Vec::with_capacity(deck.len());
             for (i, name) in deck.iter().enumerate() {
@@ -317,7 +314,11 @@ impl LocalSoloSession {
             }
             out.push(v);
         }
-        if out.is_empty() { None } else { Some(Value::Array(out)) }
+        if out.is_empty() {
+            None
+        } else {
+            Some(Value::Array(out))
+        }
     }
 
     fn flush_logs(&mut self, game: &Game) {
@@ -384,35 +385,33 @@ impl LocalSoloSession {
                 self.conceded = Some(self.human_seat);
                 self.step(db);
             }
-            LocalCall::Action { action, .. } => {
-                match action.as_str() {
-                    "CONCEDE" | "QUIT" => {
-                        self.conceded = Some(self.human_seat);
-                        self.step(db);
-                    }
-                    "PASS_PRIORITY_CANCEL_ALL_ACTIONS" => {
-                        self.passing = Passing::default();
-                    }
-                    "PASS_PRIORITY_UNTIL_NEXT_TURN"
-                    | "PASS_PRIORITY_UNTIL_TURN_END_STEP"
-                    | "PASS_PRIORITY_UNTIL_MY_NEXT_TURN"
-                    | "PASS_PRIORITY_UNTIL_END_OF_TURN"
-                    | "PASS_PRIORITY_UNTIL_STACK_RESOLVED"
-                    | "PASS_PRIORITY_UNTIL_NEXT_MAIN_PHASE"
-                    | "PASS_PRIORITY_UNTIL_NEXT_TURN_SKIP_STACK" => {
-                        let game = self.replay_to_current(db);
-                        if self.passing.press(action.as_str(), &game) {
-                            if matches!(self.open_kind, Some(OpenKind::Engine(Query::Priority { .. }))) {
-                                self.human_answers.push(Answer::Bool(false));
-                                self.open_kind = None;
-                                self.open_prompt = None;
-                                self.step(db);
-                            }
+            LocalCall::Action { action, .. } => match action.as_str() {
+                "CONCEDE" | "QUIT" => {
+                    self.conceded = Some(self.human_seat);
+                    self.step(db);
+                }
+                "PASS_PRIORITY_CANCEL_ALL_ACTIONS" => {
+                    self.passing = Passing::default();
+                }
+                "PASS_PRIORITY_UNTIL_NEXT_TURN"
+                | "PASS_PRIORITY_UNTIL_TURN_END_STEP"
+                | "PASS_PRIORITY_UNTIL_MY_NEXT_TURN"
+                | "PASS_PRIORITY_UNTIL_END_OF_TURN"
+                | "PASS_PRIORITY_UNTIL_STACK_RESOLVED"
+                | "PASS_PRIORITY_UNTIL_NEXT_MAIN_PHASE"
+                | "PASS_PRIORITY_UNTIL_NEXT_TURN_SKIP_STACK" => {
+                    let game = self.replay_to_current(db);
+                    if self.passing.press(action.as_str(), &game) {
+                        if matches!(self.open_kind, Some(OpenKind::Engine(Query::Priority { .. }))) {
+                            self.human_answers.push(Answer::Bool(false));
+                            self.open_kind = None;
+                            self.open_prompt = None;
+                            self.step(db);
                         }
                     }
-                    _ => {}
                 }
-            }
+                _ => {}
+            },
             other => {
                 let game = self.replay_to_current(db);
                 if let Some(ans) = self.decode_call(&game, &other) {
@@ -630,7 +629,11 @@ impl LocalSoloSession {
             Some(1 - loser)
         } else if game.over {
             let alive: Vec<Seat> = (0..2).filter(|s| !game.player(*s).lost).collect();
-            if alive.len() == 1 { Some(alive[0]) } else { None }
+            if alive.len() == 1 {
+                Some(alive[0])
+            } else {
+                None
+            }
         } else {
             None
         };
@@ -706,7 +709,12 @@ impl LocalSoloSession {
                     m_idx += 1;
                     cached
                 } else {
-                    let b = playmat_ai::mulligan::wants(&game, seat, taken[seat].saturating_sub(free), Some(&self.ai_config));
+                    let b = playmat_ai::mulligan::wants(
+                        &game,
+                        seat,
+                        taken[seat].saturating_sub(free),
+                        Some(&self.ai_config),
+                    );
                     self.ai_mulligan_wants.push(b);
                     m_idx += 1;
                     b
@@ -739,7 +747,11 @@ impl LocalSoloSession {
                             }
                             _ => {
                                 let h = game.player(seat).hand.clone();
-                                self.emit_prompt(&game, OpenKind::MulliganBottom(h), prompts::mulligan_bottom(&game, seat, more));
+                                self.emit_prompt(
+                                    &game,
+                                    OpenKind::MulliganBottom(h),
+                                    prompts::mulligan_bottom(&game, seat, more),
+                                );
                                 return;
                             }
                         }

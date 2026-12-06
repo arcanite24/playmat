@@ -279,13 +279,8 @@ pub(crate) fn sample_games_weighted(
             keep_ids.push(*id);
         }
     }
-    let looked_ids: Vec<ObjId> = root
-        .snapshot
-        .looked_at
-        .iter()
-        .filter(|l| l.viewer == h.seat)
-        .flat_map(|l| l.cards.iter().copied())
-        .collect();
+    let looked_ids: Vec<ObjId> =
+        root.snapshot.looked_at.iter().filter(|l| l.viewer == h.seat).flat_map(|l| l.cards.iter().copied()).collect();
     let opp_hand_orig = &root.snapshot.player(opp).hand;
     let opp_lib_orig = &root.snapshot.player(opp).library;
     let fixed_in_hand = |id: &ObjId| h.seat_saw(*id) || keep_ids.contains(id);
@@ -357,13 +352,7 @@ pub(crate) fn sample_games_weighted(
         let n_draw = if d.config.belief_ms { (eff_k * 32).max(256) } else { eff_k * 3 };
         let threat_logits = if d.config.threat_w > 0 && net.has_threat() { Some(net.threat(state)) } else { None };
         let mut scratch: Vec<usize> = (0..pool_cards.len()).collect();
-        let my_unseen_lib_len = root
-            .snapshot
-            .player(h.seat)
-            .library
-            .iter()
-            .filter(|id| !fixed_in_lib(id))
-            .count();
+        let my_unseen_lib_len = root.snapshot.player(h.seat).library.iter().filter(|id| !fixed_in_lib(id)).count();
         let mut my_dummy = vec![0u8; if d.config.belief_ms { 0 } else { my_unseen_lib_len }];
         let mut prop_picks: Vec<Vec<usize>> = Vec::with_capacity(n_draw);
         let mut base_ll: Vec<f32> = Vec::with_capacity(n_draw);
@@ -425,13 +414,12 @@ pub(crate) fn sample_games_weighted(
                 in_hand_flag[pi] = true;
             }
             let mut hand_iter = chosen_pool_indices.iter().map(|&pi| pool_cards[pi].id);
-            let new_opp_hand: Vec<ObjId> =
-                opp_hand_orig.iter().map(|id| if fixed_in_hand(id) { *id } else { hand_iter.next().unwrap() }).collect();
-            let mut rem_pool: Vec<ObjId> = pool_cards
+            let new_opp_hand: Vec<ObjId> = opp_hand_orig
                 .iter()
-                .enumerate()
-                .filter_map(|(pi, pc)| (!in_hand_flag[pi]).then_some(pc.id))
+                .map(|id| if fixed_in_hand(id) { *id } else { hand_iter.next().unwrap() })
                 .collect();
+            let mut rem_pool: Vec<ObjId> =
+                pool_cards.iter().enumerate().filter_map(|(pi, pc)| (!in_hand_flag[pi]).then_some(pc.id)).collect();
             let mut jrng = playmat_engine::rng::JavaRandom::new((mat_seed ^ 0x5851_f42d_4c95_7f2d) as i64);
             if rem_pool.len() >= 2 {
                 jrng.shuffle(&mut rem_pool);
@@ -857,7 +845,10 @@ impl DecisionPolicy for Recording {
             _ => (0..k).map(|i| (i == chosen) as u8 as f32).collect(),
         };
         let rec_buckets = if d.config.net.is_some()
-            || matches!(d.config.policy, PolicyKind::Net | PolicyKind::NetSearch | PolicyKind::Gumbel | PolicyKind::Ismcts)
+            || matches!(
+                d.config.policy,
+                PolicyKind::Net | PolicyKind::NetSearch | PolicyKind::Gumbel | PolicyKind::Ismcts
+            )
             || d.config.eval >= 3
         {
             net::of(&d.config.net).buckets()
@@ -1158,7 +1149,11 @@ mod tests {
             let on_play_0 = p0.me == p0.first;
             let on_play_1 = p1.me == p1.first;
             assert_ne!(on_play_0, on_play_1, "learner must be on play once and on draw once per pair");
-            assert_ne!(crate::play::seed(2 * k), crate::play::seed(2 * k + 1), "deals must not share identical RNG seeds");
+            assert_ne!(
+                crate::play::seed(2 * k),
+                crate::play::seed(2 * k + 1),
+                "deals must not share identical RNG seeds"
+            );
         }
     }
 }

@@ -16,7 +16,9 @@ pub mod tally;
 pub mod timer;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use game::{AiEvalInbox, Call, Calls, Ended, Event, HostedGame, LocalAiConfig, Prelude, SeatStart, Start, TableRules};
+pub use game::{
+    AiEvalInbox, Call, Calls, Ended, Event, HostedGame, LocalAiConfig, Prelude, SeatStart, Start, TableRules,
+};
 pub use local::{LocalCall, LocalSoloSession, LocalSoloStart};
 #[cfg(not(target_arch = "wasm32"))]
 pub use timer::Timer;

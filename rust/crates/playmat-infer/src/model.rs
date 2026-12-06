@@ -332,10 +332,8 @@ impl TxV23Model {
         let val_fc2 = take_linear(map, "val_fc2", true)?;
 
         let belief = take_linear(map, "belief", true)?;
-        let belief_bias = map
-            .remove("belief_bias")
-            .and_then(|t| t.as_f32().ok().and_then(|s| s.first().copied()))
-            .unwrap_or(-2.725);
+        let belief_bias =
+            map.remove("belief_bias").and_then(|t| t.as_f32().ok().and_then(|s| s.first().copied())).unwrap_or(-2.725);
         let threat = take_linear(map, "threat", true)?;
         let threat_dim = cfg.threat_dim.unwrap_or(threat.out_dim);
 
@@ -543,8 +541,20 @@ impl TxV23Model {
         ws.mask_t.fill(true);
         let half = (self.blocks.len() / 2).max(1);
         if self.is_v3 {
-            self.build_enc_bias(sample, t_len, self.rel_bias_early.as_deref(), self.stack_bias_early.as_deref(), &mut ws.bias);
-            self.build_enc_bias(sample, t_len, self.rel_bias_late.as_deref(), self.stack_bias_late.as_deref(), &mut ws.bias_late);
+            self.build_enc_bias(
+                sample,
+                t_len,
+                self.rel_bias_early.as_deref(),
+                self.stack_bias_early.as_deref(),
+                &mut ws.bias,
+            );
+            self.build_enc_bias(
+                sample,
+                t_len,
+                self.rel_bias_late.as_deref(),
+                self.stack_bias_late.as_deref(),
+                &mut ws.bias_late,
+            );
         } else if self.rel_bias_v2.is_some() {
             self.build_enc_bias(sample, t_len, self.rel_bias_v2.as_deref(), None, &mut ws.bias);
         }
@@ -575,16 +585,36 @@ impl TxV23Model {
                 None
             };
             multi_head_attn_qk(
-                &ws.q_buf, &ws.k_buf, &ws.v_buf, &blk.q_norm, &blk.k_norm,
-                t_len, t_len, self.heads, self.head_dim,
-                bias_opt, &ws.mask_t, &mut ws.attn_out, &mut ws.scores, &mut ws.qn, &mut ws.kn,
+                &ws.q_buf,
+                &ws.k_buf,
+                &ws.v_buf,
+                &blk.q_norm,
+                &blk.k_norm,
+                t_len,
+                t_len,
+                self.heads,
+                self.head_dim,
+                bias_opt,
+                &ws.mask_t,
+                &mut ws.attn_out,
+                &mut ws.scores,
+                &mut ws.qn,
+                &mut ws.kn,
             );
             blk.out.forward_rows(&ws.attn_out, t_len, &mut ws.proj_out, &mut ws.q);
             for i in 0..t_len * d {
                 ws.x[i] += ws.proj_out[i];
             }
             rmsnorm_rows(&ws.x, &blk.ln2, t_len, d, &mut ws.x_norm);
-            blk.ffn.forward_add(&ws.x_norm, t_len, &mut ws.x, &mut ws.ffn_mid, &mut ws.ffn_act, &mut ws.proj_out, &mut ws.q);
+            blk.ffn.forward_add(
+                &ws.x_norm,
+                t_len,
+                &mut ws.x,
+                &mut ws.ffn_mid,
+                &mut ws.ffn_act,
+                &mut ws.proj_out,
+                &mut ws.q,
+            );
         }
         rmsnorm_rows(&ws.x, &self.ln_f, t_len, d, &mut ws.x_norm);
         // `tokens` now lives in `ws.x`
@@ -600,9 +630,21 @@ impl TxV23Model {
         }
         ws.pool_out.resize(self.pool_queries * d, 0.0);
         multi_head_attn_qk(
-            &self.pool_q, &ws.k_buf, &ws.v_buf, &self.pool_q_norm, &self.pool_k_norm,
-            self.pool_queries, t_len, self.heads, self.head_dim,
-            None, &ws.mask_t, &mut ws.pool_out, &mut ws.scores, &mut ws.qn, &mut ws.kn,
+            &self.pool_q,
+            &ws.k_buf,
+            &ws.v_buf,
+            &self.pool_q_norm,
+            &self.pool_k_norm,
+            self.pool_queries,
+            t_len,
+            self.heads,
+            self.head_dim,
+            None,
+            &ws.mask_t,
+            &mut ws.pool_out,
+            &mut ws.scores,
+            &mut ws.qn,
+            &mut ws.kn,
         );
         if let Some(ref ps) = self.pool_scale {
             for qi in 0..self.pool_queries {
@@ -630,7 +672,15 @@ impl TxV23Model {
         if let (Some(ref ln), Some(ref ffn)) = (&self.trunk_ffn_ln, &self.trunk_ffn) {
             ws.pol_q.resize(d, 0.0);
             rmsnorm_rows(&ws.trunk_h, ln, 1, d, &mut ws.pol_q);
-            ffn.forward_add(&ws.pol_q, 1, &mut ws.trunk_h, &mut ws.ffn_mid, &mut ws.ffn_act, &mut ws.proj_out, &mut ws.q);
+            ffn.forward_add(
+                &ws.pol_q,
+                1,
+                &mut ws.trunk_h,
+                &mut ws.ffn_mid,
+                &mut ws.ffn_act,
+                &mut ws.proj_out,
+                &mut ws.q,
+            );
         }
 
         // Value head
@@ -707,7 +757,11 @@ impl TxV23Model {
                         ws.act_bias[(hi * na + ai) * t_len + 1 + ae_u] += arb[h + hi];
                     }
                     // type 2..5 -> 1-hop neighbors of self entity
-                    if self.use_rel && !sample.ent_rel_idx.is_empty() && !sample.ent_rel_type.is_empty() && sample.rel_k > 0 {
+                    if self.use_rel
+                        && !sample.ent_rel_idx.is_empty()
+                        && !sample.ent_rel_type.is_empty()
+                        && sample.rel_k > 0
+                    {
                         let k_use = sample.rel_k.min(self.rel_k);
                         for kk in 0..k_use {
                             let off = ae_u * sample.rel_k + kk;
@@ -746,10 +800,21 @@ impl TxV23Model {
             }
             ws.attn_out.resize(na * d, 0.0);
             multi_head_attn_qk(
-                &ws.q_buf, &ws.k_buf, &ws.v_buf, &ab.x_q_norm, &ab.x_k_norm,
-                na, t_len, self.heads, self.head_dim,
+                &ws.q_buf,
+                &ws.k_buf,
+                &ws.v_buf,
+                &ab.x_q_norm,
+                &ab.x_k_norm,
+                na,
+                t_len,
+                self.heads,
+                self.head_dim,
                 if has_act_bias { Some(ws.act_bias.as_slice()) } else { None },
-                &ws.mask_t, &mut ws.attn_out, &mut ws.scores, &mut ws.qn, &mut ws.kn,
+                &ws.mask_t,
+                &mut ws.attn_out,
+                &mut ws.scores,
+                &mut ws.qn,
+                &mut ws.kn,
             );
             ws.proj_out.resize(na * d, 0.0);
             ab.x_out.forward_rows(&ws.attn_out, na, &mut ws.proj_out, &mut ws.q);
@@ -771,9 +836,21 @@ impl TxV23Model {
                 ws.v_buf[ai * d..(ai + 1) * d].copy_from_slice(&src[2 * d..3 * d]);
             }
             multi_head_attn_qk(
-                &ws.q_buf, &ws.k_buf, &ws.v_buf, &ab.s_q_norm, &ab.s_k_norm,
-                na, na, self.heads, self.head_dim,
-                None, &ws.mask_a, &mut ws.attn_out, &mut ws.scores, &mut ws.qn, &mut ws.kn,
+                &ws.q_buf,
+                &ws.k_buf,
+                &ws.v_buf,
+                &ab.s_q_norm,
+                &ab.s_k_norm,
+                na,
+                na,
+                self.heads,
+                self.head_dim,
+                None,
+                &ws.mask_a,
+                &mut ws.attn_out,
+                &mut ws.scores,
+                &mut ws.qn,
+                &mut ws.kn,
             );
             ab.s_out.forward_rows(&ws.attn_out, na, &mut ws.proj_out, &mut ws.q);
             for i in 0..na * d {
@@ -782,7 +859,15 @@ impl TxV23Model {
 
             // SwiGLU FFN
             rmsnorm_rows(&ws.act_state, &ab.ln_ff, na, d, &mut ws.act_norm);
-            ab.ffn.forward_add(&ws.act_norm, na, &mut ws.act_state, &mut ws.ffn_mid, &mut ws.ffn_act, &mut ws.proj_out, &mut ws.q);
+            ab.ffn.forward_add(
+                &ws.act_norm,
+                na,
+                &mut ws.act_state,
+                &mut ws.ffn_mid,
+                &mut ws.ffn_act,
+                &mut ws.proj_out,
+                &mut ws.q,
+            );
         }
 
         rmsnorm_rows(&ws.act_state, &self.act_ln_f, na, d, &mut ws.act_norm);
@@ -988,7 +1073,8 @@ impl RelTxModel {
         };
 
         let act_in = take_linear(map, "act_in", true)?;
-        let act_f = cfg.act_f.unwrap_or_else(|| act_in.in_dim.saturating_sub(dim + if cfg.act_ent != 0 { cfg.d } else { 0 }));
+        let act_f =
+            cfg.act_f.unwrap_or_else(|| act_in.in_dim.saturating_sub(dim + if cfg.act_ent != 0 { cfg.d } else { 0 }));
         let act_ln_w = take_f32(map, "act_ln.weight")?;
         let act_ln_b = take_f32(map, "act_ln.bias")?;
         let act_q = take_linear(map, "act_q", true)?;
@@ -997,16 +1083,8 @@ impl RelTxModel {
         let act_ff = take_linear(map, "act_ff", true)?;
         let query = take_linear(map, "query", true)?;
         let abias = take_linear(map, "abias", true)?;
-        let belief = if map.contains_key("belief.weight") {
-            Some(take_linear(map, "belief", true)?)
-        } else {
-            None
-        };
-        let threat = if map.contains_key("threat.weight") {
-            Some(take_linear(map, "threat", true)?)
-        } else {
-            None
-        };
+        let belief = if map.contains_key("belief.weight") { Some(take_linear(map, "belief", true)?) } else { None };
+        let threat = if map.contains_key("threat.weight") { Some(take_linear(map, "threat", true)?) } else { None };
 
         Ok(Self {
             d: cfg.d,
@@ -1050,7 +1128,11 @@ impl RelTxModel {
 
     #[inline(always)]
     fn act(&self, v: f32) -> f32 {
-        if self.gelu { gelu_tanh(v) } else { v.max(0.0) }
+        if self.gelu {
+            gelu_tanh(v)
+        } else {
+            v.max(0.0)
+        }
     }
 
     fn attn_plain(
@@ -1145,7 +1227,8 @@ impl RelTxModel {
                             let dst = 1 + (ri as usize);
                             for hi in 0..self.heads {
                                 ws.bias[(hi * t_len + src) * t_len + dst] += rb[r_idx * self.heads + hi];
-                                ws.bias[(hi * t_len + dst) * t_len + src] += rb[(NUM_REL_TYPES + r_idx) * self.heads + hi];
+                                ws.bias[(hi * t_len + dst) * t_len + src] +=
+                                    rb[(NUM_REL_TYPES + r_idx) * self.heads + hi];
                             }
                         }
                     }
@@ -1171,9 +1254,14 @@ impl RelTxModel {
                 ws.v_buf[ti * d..(ti + 1) * d].copy_from_slice(&src[2 * d..3 * d]);
             }
             self.attn_plain(
-                &ws.q_buf, &ws.k_buf, &ws.v_buf, t_len, t_len,
+                &ws.q_buf,
+                &ws.k_buf,
+                &ws.v_buf,
+                t_len,
+                t_len,
                 if has_rel { Some(ws.bias.as_slice()) } else { None },
-                &mut ws.attn_out, &mut ws.scores,
+                &mut ws.attn_out,
+                &mut ws.scores,
             );
             blk.out.forward_rows(&ws.attn_out, t_len, &mut ws.proj_out, &mut ws.q);
             for i in 0..t_len * d {
@@ -1242,7 +1330,11 @@ impl RelTxModel {
             }
             let mut vout = vec![0.0f32; fc2.out_dim];
             fc2.forward_rows(&vh, 1, &mut vout, &mut ws.q);
-            if fc2.out_dim == 1 { vout[0] } else { hl_gauss_to_logit(&vout) }
+            if fc2.out_dim == 1 {
+                vout[0]
+            } else {
+                hl_gauss_to_logit(&vout)
+            }
         } else if let Some(ref val) = self.value {
             let mut vout = vec![0.0f32; val.out_dim];
             val.forward_rows(&ws.trunk_h, 1, &mut vout, &mut ws.q);
@@ -1260,7 +1352,13 @@ impl RelTxModel {
         };
 
         if na == 0 {
-            return SampleOutput { logits: Vec::new(), value_logit, threat, act_q: Vec::new(), trunk_h: ws.trunk_h.clone() };
+            return SampleOutput {
+                logits: Vec::new(),
+                value_logit,
+                threat,
+                act_q: Vec::new(),
+                trunk_h: ws.trunk_h.clone(),
+            };
         }
 
         let ain_dim = self.act_in.in_dim;

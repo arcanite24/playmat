@@ -28,7 +28,8 @@ fn make_unit(id: &str, round: u32, kind: UnitKind, seed: u64, games: u32, cost: 
             obs: 3,
             suite: "constructed-2".into(),
             suite_sha256: "0".repeat(64),
-            strict: true, gpu: false,
+            strict: true,
+            gpu: false,
         },
         nets: vec![],
         learner: "cfg:policy=ismcts+net=builtin+iters=4".into(),
@@ -53,7 +54,8 @@ async fn hello(http: &reqwest::Client, api: &impl Fn(&str) -> String, token: &st
             strict: true,
             threads: 4,
             os: "test".into(),
-            gpu: None, max_obs: 0,
+            gpu: None,
+            max_obs: 0,
         })
         .send()
         .await

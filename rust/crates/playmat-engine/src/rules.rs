@@ -2086,11 +2086,9 @@ fn unlock_cost(game: &Game, seat: Seat, id: ObjId, index: usize) -> Option<ManaC
 }
 
 fn split_second_on_stack(game: &Game) -> bool {
-    game.stack.iter().any(|s| {
-        s.ability.is_none()
-            && s.delayed.is_none()
-            && game.item_def(s).has(&AbilityDef::SplitSecondAbility)
-    })
+    game.stack
+        .iter()
+        .any(|s| s.ability.is_none() && s.delayed.is_none() && game.item_def(s).has(&AbilityDef::SplitSecondAbility))
 }
 
 fn step_in_phase(step: Step, phase: &str) -> bool {
@@ -5555,9 +5553,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         let fired = game.triggers(sources, |g, src, you, t| match t {
             Trigger::SyrKonrad => owner == you && g.has_type(id, CardType::Creature),
             Trigger::CardLeavesYourGraveyard { filter, your_turn } => {
-                owner == you
-                    && (!*your_turn || g.active == Some(you))
-                    && g.filter_matches(filter, you, Some(src), id)
+                owner == you && (!*your_turn || g.active == Some(you)) && g.filter_matches(filter, you, Some(src), id)
             }
             _ => false,
         });
@@ -8118,11 +8114,12 @@ fn behold_one(
         (false, true) => true,
         (true, false) => false,
         (false, false) => {
-            let article = if matches!(subtype.chars().next(), Some('A' | 'E' | 'I' | 'O' | 'U' | 'a' | 'e' | 'i' | 'o' | 'u')) {
-                "an"
-            } else {
-                "a"
-            };
+            let article =
+                if matches!(subtype.chars().next(), Some('A' | 'E' | 'I' | 'O' | 'U' | 'a' | 'e' | 'i' | 'o' | 'u')) {
+                    "an"
+                } else {
+                    "a"
+                };
             let Some(b) = ask_choice_bool(
                 game,
                 d,
@@ -8938,12 +8935,24 @@ fn filter_phrase(filter: &crate::card::Filter, amount: usize, card: bool) -> Str
         }
     }
     let mut noun = if let Some(s) = subtype {
-        if card { format!("{s} card") } else { s }
+        if card {
+            format!("{s} card")
+        } else {
+            s
+        }
     } else if !types.is_empty() {
         let joined = types.join(" or ");
-        if card { format!("{joined} card") } else { joined }
+        if card {
+            format!("{joined} card")
+        } else {
+            joined
+        }
     } else if nonland {
-        if card { "nonland card".into() } else { "nonland permanent".into() }
+        if card {
+            "nonland card".into()
+        } else {
+            "nonland permanent".into()
+        }
     } else if card {
         "card".into()
     } else {
@@ -8968,7 +8977,11 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::PayEnergyCost { amount } => format!("pay {amount} energy"),
         CostDef::DiscardCardCost { filter, amount, random, .. } => {
             let what = filter_phrase(filter, *amount, true);
-            if *random { format!("discard {what} at random") } else { format!("discard {what}") }
+            if *random {
+                format!("discard {what} at random")
+            } else {
+                format!("discard {what}")
+            }
         }
         CostDef::DiscardSourceCost => "discard it".into(),
         CostDef::DiscardHandCost => "discard your hand".into(),
@@ -9058,13 +9071,8 @@ fn choose_crew(
         loop {
             let left: Vec<ObjId> = possible.iter().copied().filter(|c| !chosen.contains(c)).collect();
             let selected_power: i32 = chosen.iter().map(|c| crew_power(game, *c, saddle)).sum();
-            game.crewing = Some(CrewPrompt {
-                saddle,
-                need,
-                selected_power,
-                chosen: chosen.clone(),
-                confirmed: round > 0,
-            });
+            game.crewing =
+                Some(CrewPrompt { saddle, need, selected_power, chosen: chosen.clone(), confirmed: round > 0 });
             let ans = ask(game, d, seat, &Query::Cards { objs: left.clone(), required: false });
             game.crewing = None;
             match ans {
@@ -12377,8 +12385,7 @@ fn refresh_land_types(game: &mut Game) {
                         {
                             let you = game.obj(*id).controller;
                             for to in game.battlefield.iter() {
-                                if !(*exclude_source && *to == *id)
-                                    && game.filter_matches(filter, you, Some(*id), *to)
+                                if !(*exclude_source && *to == *id) && game.filter_matches(filter, you, Some(*id), *to)
                                 {
                                     granted.push((*to, (**ability).clone()));
                                 }
@@ -21356,7 +21363,11 @@ fn choose_cards_with(
             return Some(chosen);
         }
         let left: Vec<ObjId> = possible.iter().copied().filter(|c| !chosen.contains(c)).collect();
-        if min == max && !game.player(seat).auto_target_off && left.len() == min - chosen.len() && !rule.contains("search") {
+        if min == max
+            && !game.player(seat).auto_target_off
+            && left.len() == min - chosen.len()
+            && !rule.contains("search")
+        {
             let all = game.player(seat).auto_target_all;
             if let Some(c) = left.iter().copied().find(|c| all || !(feel_bad && owns_target(game, seat, *c))) {
                 chosen.push(c);
@@ -26191,18 +26202,13 @@ fn block_triggers(game: &mut Game) {
             }
             // flanking (702.25): each instance on `a` triggers when blocked by a creature without flanking
             if !game.has_ability(b, &AbilityDef::FlankingAbility) {
-                let count = game
-                    .obj(a)
-                    .def
-                    .abilities
-                    .iter()
-                    .filter(|ab| matches!(ab, AbilityDef::FlankingAbility))
-                    .count()
-                    + game
-                        .granted_abilities(a)
-                        .iter()
-                        .filter(|ab| matches!(ab, AbilityDef::FlankingAbility))
-                        .count();
+                let count =
+                    game.obj(a).def.abilities.iter().filter(|ab| matches!(ab, AbilityDef::FlankingAbility)).count()
+                        + game
+                            .granted_abilities(a)
+                            .iter()
+                            .filter(|ab| matches!(ab, AbilityDef::FlankingAbility))
+                            .count();
                 let a_ctrl = game.obj(a).controller;
                 let a_zcc = game.obj(a).zcc;
                 for _ in 0..count {
@@ -29003,25 +29009,13 @@ mod tests {
         assert_eq!(d.seen[1].0, vec![speaker]);
         assert_eq!(
             d.seen[1].1,
-            Some(CrewPrompt {
-                saddle: false,
-                need: 4,
-                selected_power: 4,
-                chosen: vec![greasefang],
-                confirmed: false,
-            })
+            Some(CrewPrompt { saddle: false, need: 4, selected_power: 4, chosen: vec![greasefang], confirmed: false })
         );
         // Prompt 3 (Round 2): still shows greasefang chosen and 4 of 4, with confirmed = true
         assert_eq!(d.seen[2].0, vec![speaker]);
         assert_eq!(
             d.seen[2].1,
-            Some(CrewPrompt {
-                saddle: false,
-                need: 4,
-                selected_power: 4,
-                chosen: vec![greasefang],
-                confirmed: true,
-            })
+            Some(CrewPrompt { saddle: false, need: 4, selected_power: 4, chosen: vec![greasefang], confirmed: true })
         );
         assert_eq!(game.crewing, None);
         assert!(game.obj(greasefang).tapped);

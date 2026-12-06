@@ -513,11 +513,8 @@ fn can_activate_permanent_now(
                     }
                 }
                 CostDef::SaddleCost { value } => {
-                    let self_sp = if o.is(CardType::Creature) && !o.tapped {
-                        flags.creature_pt(game, id, o).0.max(0)
-                    } else {
-                        0
-                    };
+                    let self_sp =
+                        if o.is(CardType::Creature) && !o.tapped { flags.creature_pt(game, id, o).0.max(0) } else { 0 };
                     if flags.saddle_power[ctrl] - self_sp < *value {
                         ok = false;
                         break;
@@ -608,7 +605,11 @@ fn enters_tapped_hint_def(def: &CardDef) -> f32 {
             }
         }
     }
-    if cond { 0.5 } else { 0.0 }
+    if cond {
+        0.5
+    } else {
+        0.0
+    }
 }
 
 #[inline]
@@ -671,10 +672,7 @@ fn is_scaling_or_engine_def(def: &CardDef) -> bool {
             AbilityDef::TriggeredAbility { .. } => return true,
             AbilityDef::SimpleStaticAbility { effects, .. }
                 if effects.iter().any(|e| {
-                    matches!(
-                        e,
-                        EffectDef::PlayLandsFromGraveyardControllerEffect | EffectDef::CardStatic { .. }
-                    )
+                    matches!(e, EffectDef::PlayLandsFromGraveyardControllerEffect | EffectDef::CardStatic { .. })
                 }) =>
             {
                 return true;
@@ -746,11 +744,8 @@ fn entity_with_flags(
     f[15] = o.token as u8 as f32;
     f[16] = def.mana_value() as f32 / 5.0;
     let is_veh = def.subtypes.iter().any(|s| s == "Vehicle");
-    let (p, t) = if on_field && (f[8] != 0.0 || is_veh) {
-        flags.creature_pt(game, id, o)
-    } else {
-        (def.power, def.toughness)
-    };
+    let (p, t) =
+        if on_field && (f[8] != 0.0 || is_veh) { flags.creature_pt(game, id, o) } else { (def.power, def.toughness) };
     f[17] = p as f32 / 5.0;
     f[18] = t as f32 / 5.0;
     f[19] = o.damage as f32 / 5.0;
@@ -828,7 +823,9 @@ fn entity_with_flags(
             let ult_ready = def.abilities.iter().any(|ab| {
                 matches!(ab, AbilityDef::LoyaltyAbility { .. })
                     && ab.activated().is_some_and(|(_, _, _, costs, _)| {
-                        costs.iter().any(|c| matches!(c, CostDef::PayLoyaltyCost { amount } if *amount <= -3 && loy + *amount >= 0))
+                        costs.iter().any(
+                            |c| matches!(c, CostDef::PayLoyaltyCost { amount } if *amount <= -3 && loy + *amount >= 0),
+                        )
                     })
             });
             f[75] = if ult_ready { 1.0 } else { 0.5 };
@@ -865,13 +862,7 @@ fn entity_with_flags(
 
 /// Features for a distinct stack item (spell or activated/triggered ability on the stack).
 /// Always encodes `Zone::Stack` (`f[3] = 1.0`) and `s.controller == seat` even when `s.card` is on the battlefield.
-fn stack_entity(
-    game: &Game,
-    seat: Seat,
-    s: &StackItem,
-    pos_from_top: usize,
-    buckets: usize,
-) -> ([f32; ENT_F], u32) {
+fn stack_entity(game: &Game, seat: Seat, s: &StackItem, pos_from_top: usize, buckets: usize) -> ([f32; ENT_F], u32) {
     let mut f = [0f32; ENT_F];
     let opp = game.opponent(seat);
     let o = game.obj(s.card);
@@ -1111,12 +1102,13 @@ fn global_with_flags(game: &Game, seat: Seat, q: &Query, flags: &BoardLayerFlags
 
     // Obs v4 public pass/action-history & tempo features (indices 89..97):
     // Strictly public game state (zero hidden-information leakage).
-    let opp_draw_go = (game.active != Some(opp)
-        && opp_untapped >= 2.0
-        && them.spells_cast_last_turn == 0
-        && !them.hand.is_empty()) as u8 as f32;
+    let opp_draw_go =
+        (game.active != Some(opp) && opp_untapped >= 2.0 && them.spells_cast_last_turn == 0 && !them.hand.is_empty())
+            as u8 as f32;
     let opp_open_frac = if opp_total > 0.0 { opp_untapped / opp_total } else { 0.0 };
-    let tempo_life = (((them.life_lost + them.life_lost_last_turn) - (me.life_lost + me.life_lost_last_turn)) as f32 / 10.0).clamp(-2.0, 2.0);
+    let tempo_life = (((them.life_lost + them.life_lost_last_turn) - (me.life_lost + me.life_lost_last_turn)) as f32
+        / 10.0)
+        .clamp(-2.0, 2.0);
     g.extend([
         (me.spells_cast as f32 / 3.0).min(2.0),
         (them.spells_cast as f32 / 3.0).min(2.0),
@@ -1230,10 +1222,10 @@ fn evasive_combat_clock(game: &Game, atk_seat: Seat, def_seat: Seat, flags: &Boa
         if p == 0 {
             continue;
         }
-        if o.attacking.is_some() && !o.blocked && matches!(
-            game.step,
-            Some(Step::DeclareBlockers | Step::FirstCombatDamage | Step::CombatDamage)
-        ) {
+        if o.attacking.is_some()
+            && !o.blocked
+            && matches!(game.step, Some(Step::DeclareBlockers | Step::FirstCombatDamage | Step::CombatDamage))
+        {
             guaranteed += p;
             continue;
         }
@@ -1255,11 +1247,8 @@ fn evasive_combat_clock(game: &Game, atk_seat: Seat, def_seat: Seat, flags: &Boa
 fn encode_global_v6_tail(game: &Game, seat: Seat, opp: Seat, q: &Query, flags: &BoardLayerFlags, g: &mut Vec<f32>) {
     let me = game.player(seat);
     let them = game.player(opp);
-    let land_drops_rem = if game.active == Some(seat) {
-        rules::lands_per_turn(game, seat).saturating_sub(me.lands_played)
-    } else {
-        0
-    };
+    let land_drops_rem =
+        if game.active == Some(seat) { rules::lands_per_turn(game, seat).saturating_sub(me.lands_played) } else { 0 };
     let mut my_nonland_now = 0u32;
     let mut opp_nonland_now = 0u32;
     let mut my_next_ramp = 0u32;
@@ -1292,8 +1281,7 @@ fn encode_global_v6_tail(game: &Game, seat: Seat, opp: Seat, q: &Query, flags: &
         .iter()
         .filter_map(|&gid| {
             let d = &game.obj(gid).def;
-            (d.types.contains(&CardType::Creature) || d.subtypes.iter().any(|s| s == "Vehicle"))
-                .then(|| d.mana_value())
+            (d.types.contains(&CardType::Creature) || d.subtypes.iter().any(|s| s == "Vehicle")).then(|| d.mana_value())
         })
         .max()
         .unwrap_or(0);
@@ -1706,7 +1694,11 @@ fn encode_action_v5_tail(
                                 .activated()
                                 .map(|(rule, ef, _, _, _)| {
                                     let h = tactical_text_hint(rule);
-                                    if h != 0.0 { h } else { tactical_text_hint(&format!("{ef:?}")) }
+                                    if h != 0.0 {
+                                        h
+                                    } else {
+                                        tactical_text_hint(&format!("{ef:?}"))
+                                    }
                                 })
                                 .unwrap_or(0.0);
                             f[76] = hint;
@@ -1875,8 +1867,7 @@ fn encode_action_v6_tail(
                         let rem_t = (tt - to.damage).max(0);
                         let sk = crate::policy::spell_kind(game.item_def(top));
                         let indest = flags.has_keyword(game, *tid, to, 12, &AbilityDef::IndestructibleAbility);
-                        let kills = (sk.removal && !indest)
-                            || sk.damage.is_some_and(|dmg| !indest && dmg >= rem_t);
+                        let kills = (sk.removal && !indest) || sk.damage.is_some_and(|dmg| !indest && dmg >= rem_t);
                         if kills {
                             f[88] = if to.controller != seat { 1.0 } else { -1.0 };
                         }
@@ -2081,12 +2072,7 @@ fn build_ent_entries(game: &Game, seat: Seat) -> Vec<EntEntry> {
             mark_dirty(att);
         }
     }
-    for s in game
-        .stack
-        .iter()
-        .chain(game.moding.iter())
-        .chain(game.resolving_item.iter())
-    {
+    for s in game.stack.iter().chain(game.moding.iter()).chain(game.resolving_item.iter()) {
         for t in s.targets.iter().flatten() {
             if let Target::Obj(tid) = *t {
                 mark_dirty(tid);
@@ -2327,11 +2313,7 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
     for (idx, entry) in entries.iter().enumerate() {
         match entry {
             EntEntry::VirtualStack(is_moding, pos) => {
-                let s = if *is_moding {
-                    game.moding.as_ref().unwrap()
-                } else {
-                    game.resolving_item.as_ref().unwrap()
-                };
+                let s = if *is_moding { game.moding.as_ref().unwrap() } else { game.resolving_item.as_ref().unwrap() };
                 let (feat, cid) = stack_entity(game, seat, s, *pos, buckets);
                 o.ents.extend(feat);
                 o.ent_ids.push(cid);
@@ -2374,11 +2356,8 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
     }
     let get_obj_tok = |oid: ObjId| -> Option<u8> {
         let u = oid.0 as usize;
-        let v = if u < 512 {
-            obj_lut[u]
-        } else {
-            obj_extra.iter().find(|(k, _)| *k == oid).map_or(NO_ENT, |(_, v)| *v)
-        };
+        let v =
+            if u < 512 { obj_lut[u] } else { obj_extra.iter().find(|(k, _)| *k == oid).map_or(NO_ENT, |(_, v)| *v) };
         (v != NO_ENT).then_some(v)
     };
     let get_stack_tok = |oid: ObjId| -> Option<u8> {
@@ -2423,11 +2402,7 @@ pub fn observe_for(game: &Game, seat: Seat, q: &Query, candidates: &[Answer], bu
     for (idx, entry) in entries.iter().enumerate() {
         match entry {
             EntEntry::VirtualStack(is_moding, _) => {
-                let s = if *is_moding {
-                    game.moding.as_ref().unwrap()
-                } else {
-                    game.resolving_item.as_ref().unwrap()
-                };
+                let s = if *is_moding { game.moding.as_ref().unwrap() } else { game.resolving_item.as_ref().unwrap() };
                 for t in s.targets.iter().flatten() {
                     if let Target::Obj(tid) = *t {
                         if let Some(ti) = find_tok(tid) {
@@ -2746,9 +2721,8 @@ mod tests {
                 })
                 .count() as f32
         };
-        let poison = |s: Seat| {
-            game.player(s).counters.iter().filter(|(n, _)| n == "poison").map(|(_, v)| *v).sum::<i32>()
-        };
+        let poison =
+            |s: Seat| game.player(s).counters.iter().filter(|(n, _)| n == "poison").map(|(_, v)| *v).sum::<i32>();
         let (me, them) = (game.player(seat), game.player(opp));
         let pool = |s: Seat| game.player(s).mana_pool.total() as f32;
         g.extend([
@@ -2788,8 +2762,7 @@ mod tests {
                 if o.controller != s || o.tapped {
                     continue;
                 }
-                if game.has_type(id, CardType::Creature) && o.sick && !game.has_ability(id, &AbilityDef::HasteAbility)
-                {
+                if game.has_type(id, CardType::Creature) && o.sick && !game.has_ability(id, &AbilityDef::HasteAbility) {
                     continue;
                 }
                 let mut can = [false; 6];
@@ -2817,11 +2790,7 @@ mod tests {
             let mut p = 0i32;
             for &id in game.battlefield.iter() {
                 let o = game.obj(id);
-                if o.controller == atk
-                    && o.attacking.is_some()
-                    && !o.blocked
-                    && game.has_type(id, CardType::Creature)
-                {
+                if o.controller == atk && o.attacking.is_some() && !o.blocked && game.has_type(id, CardType::Creature) {
                     p += game.power_toughness(id).0.max(0);
                 }
             }
@@ -2849,10 +2818,9 @@ mod tests {
             && them.spells_cast_last_turn == 0
             && !them.hand.is_empty()) as u8 as f32;
         let opp_open_frac = if opp_total > 0.0 { opp_untapped / opp_total } else { 0.0 };
-        let tempo_life = (((them.life_lost + them.life_lost_last_turn) - (me.life_lost + me.life_lost_last_turn))
-            as f32
-            / 10.0)
-            .clamp(-2.0, 2.0);
+        let tempo_life =
+            (((them.life_lost + them.life_lost_last_turn) - (me.life_lost + me.life_lost_last_turn)) as f32 / 10.0)
+                .clamp(-2.0, 2.0);
         g.extend([
             (me.spells_cast as f32 / 3.0).min(2.0),
             (them.spells_cast as f32 / 3.0).min(2.0),
@@ -2921,11 +2889,8 @@ mod tests {
         for (idx, e) in entries.iter().enumerate() {
             match e {
                 EntEntry::VirtualStack(is_moding, pos) => {
-                    let s = if *is_moding {
-                        game.moding.as_ref().unwrap()
-                    } else {
-                        game.resolving_item.as_ref().unwrap()
-                    };
+                    let s =
+                        if *is_moding { game.moding.as_ref().unwrap() } else { game.resolving_item.as_ref().unwrap() };
                     let (feat, cid) = stack_entity(game, seat, s, *pos, BUCKETS as usize);
                     o.ents.extend(feat);
                     o.ent_ids.push(cid);
@@ -3207,11 +3172,8 @@ mod tests {
         let stack_card = g.create_obj(std::sync::Arc::clone(&shock_def), 0, Zone::Stack);
         let mut sp = StackItem::spell(stack_card, 0);
         sp.x = 3;
-        sp.targets = vec![vec![
-            Target::Obj(target_bears[0]),
-            Target::Obj(target_bears[1]),
-            Target::Obj(target_bears[2]),
-        ]];
+        sp.targets =
+            vec![vec![Target::Obj(target_bears[0]), Target::Obj(target_bears[1]), Target::Obj(target_bears[2])]];
         std::sync::Arc::make_mut(&mut g.stack).push(sp);
 
         let hand_len = g.player(0).hand.len();
@@ -3403,7 +3365,11 @@ mod tests {
         let wi = o.ent_ids.iter().position(|&x| x == wagon_id32).expect("Worldwagon entity");
         assert!((o.ents[wi * ENT_F + 17] - 1.0).abs() < 1e-5, "Worldwagon power with 5 lands must be 5/5=1.0");
         assert!((o.ents[wi * ENT_F + 72] - (4.0 / 6.0)).abs() < 1e-5);
-        assert_eq!(o.ents[wi * ENT_F + 63], 1.0, "Worldwagon Crew 4 must show activatable when 64/64 Hydra is untapped");
+        assert_eq!(
+            o.ents[wi * ENT_F + 63],
+            1.0,
+            "Worldwagon Crew 4 must show activatable when 64/64 Hydra is untapped"
+        );
 
         // Mossborn Hydra with 63 +1/+1 counters is log-clamped (`ln(64)/ln(4) = 3.0`), never unbounded 21.0
         let hydra_id32 = card_id_for_buckets("Mossborn Hydra", BUCKETS_32K);

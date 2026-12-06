@@ -22,7 +22,14 @@ fn test_unit(id: &str) -> WorkUnit {
         run: "drain".into(),
         round: 1,
         kind: UnitKind::Selfplay,
-        pins: Pins { builds: vec![], obs: 3, suite: "std".into(), suite_sha256: "a".repeat(64), strict: true , gpu: false},
+        pins: Pins {
+            builds: vec![],
+            obs: 3,
+            suite: "std".into(),
+            suite_sha256: "a".repeat(64),
+            strict: true,
+            gpu: false,
+        },
         nets: vec![],
         learner: "cfg:policy=quick".into(),
         opponents: vec![Opponent { config: "self".into(), weight: 1 }],
@@ -87,7 +94,8 @@ async fn root_redirects_to_tracker_and_purge_intake_deletes_trained_files() {
             strict: true,
             threads: 2,
             os: "linux".into(),
-            gpu: None, max_obs: 0,
+            gpu: None,
+            max_obs: 0,
         })
         .send()
         .await

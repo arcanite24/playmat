@@ -87,11 +87,8 @@ pub fn eval_batch(req: EvalBatchRequest) -> Result<EvalBatchReply, String> {
     let net = net::get_cached(&req.model_key)
         .or_else(|| if req.model_key == "builtin" { net::load("builtin").ok() } else { None })
         .ok_or_else(|| format!("model {:?} is not loaded in browser worker", req.model_key))?;
-    let mut outputs = if req.need_h {
-        req.obs.iter().map(|o| net.forward(o)).collect()
-    } else {
-        net.forward_batch(&req.obs)
-    };
+    let mut outputs =
+        if req.need_h { req.obs.iter().map(|o| net.forward(o)).collect() } else { net.forward_batch(&req.obs) };
     if !req.need_h {
         for out in &mut outputs {
             out.h.clear();
@@ -323,11 +320,8 @@ mod tests {
         .unwrap();
         assert_eq!(started["ok"], true);
 
-        let joined = local_game_call(LocalGameCallRequest {
-            game_id: "offline-test-1".into(),
-            call: LocalCall::Join,
-        })
-        .unwrap();
+        let joined =
+            local_game_call(LocalGameCallRequest { game_id: "offline-test-1".into(), call: LocalCall::Join }).unwrap();
         let events = joined["events"].as_array().unwrap();
         assert!(events.len() >= 2, "expected GAME_INIT + first prompt, got {events:?}");
         assert_eq!(events[0]["method"], "GAME_INIT");

@@ -292,7 +292,11 @@ fn obs_act_stride(o: &Obs) -> usize {
 #[inline]
 fn obs_rel_stride(o: &Obs) -> usize {
     let n = o.n_ents();
-    if n > 0 && o.ent_rel_idx.len() == n * REL_K && o.ent_rel_type.len() == n * REL_K { REL_K } else { 1 }
+    if n > 0 && o.ent_rel_idx.len() == n * REL_K && o.ent_rel_type.len() == n * REL_K {
+        REL_K
+    } else {
+        1
+    }
 }
 
 /// The first network (#390): entities pooled by mean and max
@@ -1206,7 +1210,11 @@ fn f16_fast(v: f32) -> u16 {
         let m = (mant | 0x80_0000) >> (1 - exp);
         return sign | ((m + 0x1000) >> 13) as u16;
     }
-    if (x & 0x7fff_ffff) > 0x7f80_0000 { 0x7e00 } else { sign | 0x7c00 }
+    if (x & 0x7fff_ffff) > 0x7f80_0000 {
+        0x7e00
+    } else {
+        sign | 0x7c00
+    }
 }
 
 fn prepack_obs_v2(o: &Obs, wf: WireFormat) -> PrepackedObsV2 {
@@ -1525,8 +1533,7 @@ impl RemoteNet {
             for r in leftover_q {
                 fail_reply(&r.slot, r.idx, r.n_acts, r.need_h, trunk);
             }
-            let leftover_inf: Vec<InFlightBatch> =
-                inf_reader.lock().unwrap().drain().map(|(_, v)| v).collect();
+            let leftover_inf: Vec<InFlightBatch> = inf_reader.lock().unwrap().drain().map(|(_, v)| v).collect();
             for b in leftover_inf {
                 for it in b.items {
                     fail_reply(&it.slot, it.idx, it.n_acts, it.need_h, trunk);
@@ -2684,7 +2691,8 @@ mod tests {
             let acts_b = b * w_a * ACT_F * 2;
             let am_b = b * w_a;
             let aent_b = b * w_a;
-            let mut raw = vec![0u8; glob_b + eids_b + ents_b + em_b + eridx_b + ertyp_b + aids_b + acts_b + am_b + aent_b];
+            let mut raw =
+                vec![0u8; glob_b + eids_b + ents_b + em_b + eridx_b + ertyp_b + aids_b + acts_b + am_b + aent_b];
             s.read_exact(&mut raw).unwrap();
             let g120 = f16_to_f32(u16::from_le_bytes(raw[120 * 2..120 * 2 + 2].try_into().unwrap()));
             assert!((g120 - 1.25).abs() < 1e-3);
@@ -2773,7 +2781,8 @@ mod tests {
             let acts_b = b * w_a * ACT_F_V5 * 2;
             let am_b = b * w_a;
             let aent_b = b * w_a;
-            let mut raw = vec![0u8; glob_b + eids_b + ents_b + em_b + eridx_b + ertyp_b + aids_b + acts_b + am_b + aent_b];
+            let mut raw =
+                vec![0u8; glob_b + eids_b + ents_b + em_b + eridx_b + ertyp_b + aids_b + acts_b + am_b + aent_b];
             s.read_exact(&mut raw).unwrap();
 
             // Check glob[100] = 0.75
@@ -2850,7 +2859,8 @@ mod tests {
             let acts_b = b * w_a * ACT_F_V4 * 2;
             let am_b = b * w_a;
             let aent_b = b * w_a;
-            let mut raw = vec![0u8; glob_b + eids_b + ents_b + em_b + eridx_b + ertyp_b + aids_b + acts_b + am_b + aent_b];
+            let mut raw =
+                vec![0u8; glob_b + eids_b + ents_b + em_b + eridx_b + ertyp_b + aids_b + acts_b + am_b + aent_b];
             s.read_exact(&mut raw).unwrap();
 
             let o_eridx = glob_b + eids_b + ents_b + em_b;

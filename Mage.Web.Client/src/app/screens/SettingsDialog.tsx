@@ -53,10 +53,12 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
   const settings = useSettings((state) => state.settings);
   const update = useSettings((state) => state.update);
   const requestedTab = useShellUi((state) => state.settingsTab);
-  const [tab, setTab] = useState(requestedTab ?? 'play');
-  useEffect(() => {
-    if (open && requestedTab) setTab(requestedTab);
-  }, [open, requestedTab]);
+  const [localTab, setLocalTab] = useState('play');
+  const tab = requestedTab ?? localTab;
+  const onTabChange = (next: string) => {
+    setLocalTab(next);
+    if (requestedTab) useShellUi.setState({ settingsTab: null });
+  };
   const t = useT();
   // the Account tab: servers with accounts only
   const accounts = useServerInfo().data?.accounts === true;
@@ -101,7 +103,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           </Button>
         </>
       )}>
-      <Tabs.Root value={tab} onValueChange={setTab} className={styles.tabs} orientation="vertical">
+      <Tabs.Root value={tab} onValueChange={onTabChange} className={styles.tabs} orientation="vertical">
         <Tabs.List className={styles.list} aria-label={t('settings.sections')}>
           <Tabs.Trigger value="play" className={styles.trigger}>{t('settings.tab.play')}</Tabs.Trigger>
           <Tabs.Trigger value="controls" className={styles.trigger}>{t('settings.tab.controls')}</Tabs.Trigger>

@@ -266,10 +266,9 @@ pub fn run_with_all_options(
                     std::path::Path::new(&o.repo),
                     Some(&lease.unit.pins.suite),
                 ) {
-                    Ok(Some((tag, n))) => log(format!(
-                        "SUITES synced {n} files ({tag}) for missing suite {}",
-                        lease.unit.pins.suite
-                    )),
+                    Ok(Some((tag, n))) => {
+                        log(format!("SUITES synced {n} files ({tag}) for missing suite {}", lease.unit.pins.suite))
+                    }
                     Ok(None) => {}
                     Err(e) => log(format!("SUITES on-demand sync skipped: {e}")),
                 }
@@ -391,9 +390,7 @@ fn play(
             }
         }
         let want_key: Vec<String> = seen.into_keys().collect();
-        let reuse = gpu_pool
-            .as_mut()
-            .is_some_and(|(k, lp, pool)| *k == want_key && *lp == day_low && pool.is_alive());
+        let reuse = gpu_pool.as_mut().is_some_and(|(k, lp, pool)| *k == want_key && *lp == day_low && pool.is_alive());
         if reuse {
             let (_, _, pool) = gpu_pool.as_ref().unwrap();
             infer_urls = pool.urls.clone();
@@ -796,7 +793,12 @@ mod tests {
     #[test]
     fn canonicalizes_unix_and_windows_net_paths() {
         let canonical = format!("cfg:ismcts+iters=192+net=@{SHA}+leaf_blend=300");
-        assert_eq!(canonicalize_net_paths(&format!("cfg:ismcts+iters=192+net=/work/nets/{SHA}.pmnet+leaf_blend=300+threads=1+par=1")), canonical);
+        assert_eq!(
+            canonicalize_net_paths(&format!(
+                "cfg:ismcts+iters=192+net=/work/nets/{SHA}.pmnet+leaf_blend=300+threads=1+par=1"
+            )),
+            canonical
+        );
         assert_eq!(
             canonicalize_net_paths(&format!(
                 r"cfg:ismcts+iters=192+net=C:\Users\arcan\AppData\Local\ManaAtHome\work\nets\{SHA}.pmnet+leaf_blend=300+threads=1+par=1"

@@ -220,8 +220,7 @@ pub fn sync_suites(
     let cur = current_release_tag();
     let tag_path = repo_dir.join(SUITES_TAG_FILE);
     let synced_tag = std::fs::read_to_string(&tag_path).ok().map(|s| s.trim().to_string());
-    let suite_ok = required_suite
-        .is_none_or(|s| repo_dir.join("archbench").join(s).join("suite.json").is_file());
+    let suite_ok = required_suite.is_none_or(|s| repo_dir.join("archbench").join(s).join("suite.json").is_file());
     if cur != "dev" && synced_tag.as_deref() == Some(cur) && suite_ok {
         return Ok(None);
     }

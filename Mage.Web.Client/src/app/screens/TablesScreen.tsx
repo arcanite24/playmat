@@ -292,7 +292,8 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
   const seatCount = Math.min(maxSeats, Math.max(minSeats, seats));
   const commander = isCommanderFormat(deckType);
   const sharingOn = useSharingOn();
-  const sharedDecks = useSharedDecks(open && aiSeats > 0).data ?? [];
+  const sharedQuery = useSharedDecks(open && aiSeats > 0);
+  const sharedDecks = useMemo(() => sharedQuery.data ?? [], [sharedQuery.data]);
   const fittingShared = useMemo(() => {
     const freeform = deckType === FREEFORM || deckType === 'Variant Magic - Freeform Commander';
     return sharedDecks.filter((deck) =>

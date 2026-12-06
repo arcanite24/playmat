@@ -533,8 +533,7 @@ async fn lease(State(s): State<Shared>, headers: HeaderMap, Json(req): Json<Leas
         if uses_gpu && gpu.is_none() {
             continue;
         }
-        let needs_strict_match =
-            !uses_gpu && !(kind == UnitKind::Verify && verify_mode_s.as_deref() == Some("replay"));
+        let needs_strict_match = !uses_gpu && !(kind == UnitKind::Verify && verify_mode_s.as_deref() == Some("replay"));
         if (needs_strict_match && unit.pins.strict != strict)
             || !(unit.pins.builds.is_empty() || unit.pins.builds.contains(&build))
         {

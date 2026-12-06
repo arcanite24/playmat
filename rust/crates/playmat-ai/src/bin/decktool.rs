@@ -31,11 +31,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let db = playmat_engine::cards();
     if args.iter().any(|a| a == "--check-career") {
-        let root = args
-            .windows(2)
-            .find(|w| w[0] == "--root")
-            .map(|w| w[1].as_str())
-            .unwrap_or("/home/playmat/mage");
+        let root = args.windows(2).find(|w| w[0] == "--root").map(|w| w[1].as_str()).unwrap_or("/home/playmat/mage");
         let career = Path::new(root).join("Mage.Server/career-src");
         let mut ok = 0usize;
         let mut total = 0usize;
@@ -109,7 +105,8 @@ fn main() {
                         land_cols.push(ch);
                     }
                 }
-                for (sub, ch) in [("Plains", "W"), ("Island", "U"), ("Swamp", "B"), ("Mountain", "R"), ("Forest", "G")] {
+                for (sub, ch) in [("Plains", "W"), ("Island", "U"), ("Swamp", "B"), ("Mountain", "R"), ("Forest", "G")]
+                {
                     if def.subtypes.iter().any(|s| s == sub) && !land_cols.contains(&ch) {
                         land_cols.push(ch);
                     }

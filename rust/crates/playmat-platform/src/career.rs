@@ -524,7 +524,13 @@ impl AdminStores {
                     return Err(crate::admin::invalid("That cosmetic isn't sold for coins."));
                 }
                 let now = crate::admin::now_millis();
-                let price = effective_cosmetic_price(cosmetics.as_array().map(Vec::as_slice).unwrap_or(&[]), kind, id, base_price, now);
+                let price = effective_cosmetic_price(
+                    cosmetics.as_array().map(Vec::as_slice).unwrap_or(&[]),
+                    kind,
+                    id,
+                    base_price,
+                    now,
+                );
                 sqlx::query("INSERT OR IGNORE INTO profile (user, created, starter, coins) VALUES (?, ?, '', 0)")
                     .bind(&user)
                     .bind(now)

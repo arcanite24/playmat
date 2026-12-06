@@ -128,12 +128,10 @@ export function ActionCluster({
   }, [interaction.mode]);
 
   // Holding the primary key keeps passing priority until released (never auto-answers questions, targets, or combat).
+  const canHoldPrimary = canAct && binds.primary.primary?.kind === 'key';
   useEffect(() => {
     const holdBind = binds.primary.primary;
-    if (!canAct || holdBind?.kind !== 'key') {
-      setHoldingSpace(false);
-      return;
-    }
+    if (!canAct || holdBind?.kind !== 'key') return;
     const keyBind = holdBind;
     let holdTimer: ReturnType<typeof setTimeout> | null = null;
     let armed = false;
@@ -195,14 +193,16 @@ export function ActionCluster({
     };
   }, [canAct, binds.primary.primary]);
 
+  const activeHoldingSpace = holdingSpace && canHoldPrimary;
+
   useEffect(() => {
-    if (!holdingSpace || !canAct || awaiting || autoPassing) return;
+    if (!activeHoldingSpace || awaiting || autoPassing) return;
     if (interaction.mode !== 'priority' || !main || matchKeysBlocked()) return;
     const timer = setTimeout(() => {
       if (!matchKeysBlocked()) onCommand(main.command);
     }, HOLD_PASS_BEAT_MS);
     return () => clearTimeout(timer);
-  }, [holdingSpace, canAct, awaiting, autoPassing, interaction.mode, interaction.prompt, main, onCommand]);
+  }, [activeHoldingSpace, awaiting, autoPassing, interaction.mode, interaction.prompt, main, onCommand]);
 
   useEffect(() => {
     const runBoundAction = (actionId: BindActionId): boolean => {
@@ -358,7 +358,7 @@ export function ActionCluster({
           </button>
         </KeyTip>
       )}
-      {holdingSpace && canAct && (
+      {activeHoldingSpace && (
         <p className={styles.holdPass} role="status">
           {binds.primary.primary?.kind === 'key' && binds.primary.primary.code !== 'Space'
             ? t('match.holdPrimary.active', { key: formatBind(binds.primary.primary) })
@@ -492,7 +492,7 @@ export function ActionCluster({
             </Button>
           </KeyTip>
         ) : deciding ? null : (
-          <div className={[styles.waiting, holdingSpace ? styles.holdingSpace : ''].join(' ')}>{awaiting ? 'Sending…' : 'Waiting'}</div>
+          <div className={[styles.waiting, activeHoldingSpace ? styles.holdingSpace : ''].join(' ')}>{awaiting ? 'Sending…' : 'Waiting'}</div>
         )}
         {onPassTurn && canAct && (
           <KeyTip keys={formatActionKeyboard(binds.passTurn) || null} label={passTurn ? 'Passing this turn: click to stop' : 'Pass turn: skip to the end of this turn'}>

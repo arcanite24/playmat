@@ -1079,11 +1079,8 @@ impl Game {
     /// Sets transient instructions and shown cards for the next off-board `Query::Cards` prompt.
     #[inline(never)]
     pub fn set_card_prompt(&mut self, message: &str, shown: &[ObjId]) {
-        self.card_prompt = Some(Box::new(CardPrompt {
-            message: message.to_string(),
-            shown: shown.to_vec(),
-            chosen: Vec::new(),
-        }));
+        self.card_prompt =
+            Some(Box::new(CardPrompt { message: message.to_string(), shown: shown.to_vec(), chosen: Vec::new() }));
     }
 }
 
@@ -3283,13 +3280,15 @@ impl Game {
             }
             EffectDef::AttacksIfAbleAttachedEffect => g.attached(src) == Some(id),
             _ => false,
-        }) || self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc) || self.eot_effects.iter().any(|(e, you, src)| match e {
-            // "attack this turn if able" (Bident of Thassa): `AttackedThisTurnWatcher`'s creatures are done
-            EffectDef::AttacksIfAbleAllEffect { filter, this_turn: true } => {
-                self.filter_matches(filter, *you, Some(*src), id) && !self.attacked_this_turn.contains(&(id, o.zcc))
-            }
-            _ => false,
-        }) || self.requirements.iter().any(|r| r.kind == RequirementKind::Attacks && r.obj == (id, self.obj(id).zcc))
+        }) || self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
+            || self.eot_effects.iter().any(|(e, you, src)| match e {
+                // "attack this turn if able" (Bident of Thassa): `AttackedThisTurnWatcher`'s creatures are done
+                EffectDef::AttacksIfAbleAllEffect { filter, this_turn: true } => {
+                    self.filter_matches(filter, *you, Some(*src), id) && !self.attacked_this_turn.contains(&(id, o.zcc))
+                }
+                _ => false,
+            })
+            || self.requirements.iter().any(|r| r.kind == RequirementKind::Attacks && r.obj == (id, self.obj(id).zcc))
             || self
                 .attacks_if_able_next
                 .iter()
@@ -4015,7 +4014,8 @@ impl Game {
             }
             Condition::CastFromHand => {
                 let o = self.obj(source);
-                o.cast_from == Some(Zone::Hand) && (o.zone == Zone::Stack || o.cast || (o.zone != Zone::Battlefield && o.cast_lki))
+                o.cast_from == Some(Zone::Hand)
+                    && (o.zone == Zone::Stack || o.cast || (o.zone != Zone::Battlefield && o.cast_lki))
             }
             Condition::Raid => self.player(you).attacked,
             Condition::CitysBlessing => self.player(you).citys_blessing,
@@ -4034,18 +4034,11 @@ impl Game {
                 self.active == Some(you)
                     && matches!(
                         self.step,
-                        Some(
-                            Step::Untap
-                                | Step::Upkeep
-                                | Step::Draw
-                                | Step::PrecombatMain
-                                | Step::BeginCombat
-                        )
+                        Some(Step::Untap | Step::Upkeep | Step::Draw | Step::PrecombatMain | Step::BeginCombat)
                     )
             }
             Condition::IsStep { step, only_yours } => {
-                self.step.is_some_and(|st| st.name() == step.as_str())
-                    && (!*only_yours || self.active == Some(you))
+                self.step.is_some_and(|st| st.name() == step.as_str()) && (!*only_yours || self.active == Some(you))
             }
             Condition::InstantsSorceriesCast { n } => self.player(you).instants_sorceries_cast >= *n,
             // `getStackObject`: the spell is still on the stack as it resolves, and its targets are as they last were

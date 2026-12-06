@@ -463,7 +463,9 @@ fn net_wants(game: &Game, seat: Seat, taken: usize, cfg: &crate::search::Config)
     if taken == 0
         && hand.len() == 7
         && lands == 1
-        && !hand.iter().any(|id| !counts_as_opening_land(&game.obj(*id).def) && min_hand_play_mv(&game.obj(*id).def) <= 2)
+        && !hand
+            .iter()
+            .any(|id| !counts_as_opening_land(&game.obj(*id).def) && min_hand_play_mv(&game.obj(*id).def) <= 2)
     {
         return true;
     }
@@ -593,8 +595,7 @@ mod tests {
 
             // Check net_wants batched vs sequential (including +0.018 keep margin)
             let keep_seq = val_from_logit(net.forward(&net_hand_obs(&g, 0)).value);
-            let mut pool: Vec<ObjId> =
-                g.player(0).hand.iter().chain(g.player(0).library.iter()).copied().collect();
+            let mut pool: Vec<ObjId> = g.player(0).hand.iter().chain(g.player(0).library.iter()).copied().collect();
             let mut mix = Mix(seed(&g, 0) ^ 0x4E45_544D);
             let mut mull_seq = 0.0;
             for _ in 0..8 {

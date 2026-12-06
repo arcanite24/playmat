@@ -26,7 +26,8 @@ fn gpu_unit(id: &str) -> WorkUnit {
             obs: 3,
             suite: "constructed-2".into(),
             suite_sha256: "0".repeat(64),
-            strict: false, gpu: false,
+            strict: false,
+            gpu: false,
         },
         nets: vec![],
         learner: "cfg:policy=ismcts+net=builtin+iters=16+vloss=8".into(),
@@ -55,7 +56,8 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
     let cpu_tok = s.new_token_with_trust(Role::Worker, "cpu-vol", Some(TrustLevel::Normal)).await.unwrap().token;
     let gpu_tok = s.new_token_with_trust(Role::Worker, "gpu-vol", Some(TrustLevel::Probation)).await.unwrap().token;
     let ver_tok = s.new_token_with_trust(Role::Worker, "verifier", Some(TrustLevel::Trusted)).await.unwrap().token;
-    let gpu_trusted_tok = s.new_token_with_trust(Role::Worker, "gpu-trusted", Some(TrustLevel::Trusted)).await.unwrap().token;
+    let gpu_trusted_tok =
+        s.new_token_with_trust(Role::Worker, "gpu-trusted", Some(TrustLevel::Trusted)).await.unwrap().token;
     tokio::spawn(playmat_swarm::serve(listener, s));
 
     let http = reqwest::Client::new();
@@ -90,7 +92,8 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
             strict: true,
             threads: 8,
             os: "linux-x86_64".into(),
-            gpu: None, max_obs: 0,
+            gpu: None,
+            max_obs: 0,
         })
         .send()
         .await
@@ -211,7 +214,8 @@ async fn gpu_units_lease_only_to_gpu_hosts_and_verify_via_replay() {
             strict: true,
             threads: 4,
             os: "linux-x86_64".into(),
-            gpu: None, max_obs: 0,
+            gpu: None,
+            max_obs: 0,
         })
         .send()
         .await

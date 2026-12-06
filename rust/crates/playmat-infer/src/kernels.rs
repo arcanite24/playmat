@@ -335,15 +335,7 @@ pub fn dot_f32(a: &[f32], b: &[f32]) -> f32 {
     }
 }
 
-fn matmul_f32(
-    x: &[f32],
-    rows: usize,
-    in_dim: usize,
-    w: &[f32],
-    bias: Option<&[f32]>,
-    out_dim: usize,
-    y: &mut [f32],
-) {
+fn matmul_f32(x: &[f32], rows: usize, in_dim: usize, w: &[f32], bias: Option<&[f32]>, out_dim: usize, y: &mut [f32]) {
     for r in 0..rows {
         let xr = &x[r * in_dim..(r + 1) * in_dim];
         let yr = &mut y[r * out_dim..(r + 1) * out_dim];
@@ -499,11 +491,7 @@ pub fn multi_head_attn_qk(
             }
             let mut denom = 0.0f32;
             for ki in 0..kv_len {
-                let w = if scores_buf[ki] == f32::NEG_INFINITY {
-                    0.0
-                } else {
-                    (scores_buf[ki] - max_s).exp()
-                };
+                let w = if scores_buf[ki] == f32::NEG_INFINITY { 0.0 } else { (scores_buf[ki] - max_s).exp() };
                 scores_buf[ki] = w;
                 denom += w;
             }

@@ -20,7 +20,8 @@ fn make_unit(id: &str, seed: u64) -> WorkUnit {
             obs: 3,
             suite: "constructed-2".into(),
             suite_sha256: "0".repeat(64),
-            strict: true, gpu: false,
+            strict: true,
+            gpu: false,
         },
         nets: vec![],
         learner: "cfg:policy=ismcts+net=builtin+iters=4".into(),
@@ -101,7 +102,8 @@ async fn public_tracker_teams_profiles_transparency_and_cors() {
             strict: true,
             threads: 8,
             os: "macos-aarch64".into(),
-            gpu: None, max_obs: 0,
+            gpu: None,
+            max_obs: 0,
         })
         .send()
         .await
@@ -263,7 +265,8 @@ async fn public_tracker_teams_profiles_transparency_and_cors() {
                 strict: true,
                 threads: 2,
                 os: "linux-x86_64".into(),
-                gpu: None, max_obs: 0,
+                gpu: None,
+                max_obs: 0,
             })
             .send()
             .await

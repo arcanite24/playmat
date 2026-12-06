@@ -251,9 +251,7 @@ pub fn check_config_for_gpu(config: &str, kind: UnitKind, gpu: bool) -> Result<(
         match k {
             "time_ms" if n()? > 0 => return Err("time_ms: a wall-clock cap makes games depend on the machine".into()),
             "threads" | "par" if n()? > 1 => return Err(format!("{k}={v}: more than one thread per game")),
-            "vloss" if !gpu_batched && n()? > 1 => {
-                return Err("vloss: only GPU-batched units use virtual loss".into())
-            }
+            "vloss" if !gpu_batched && n()? > 1 => return Err("vloss: only GPU-batched units use virtual loss".into()),
             "net" | "rollout" if v == "builtin" || (k == "rollout" && v == "-") => {}
             "net" | "rollout" => {
                 let sha = v.strip_prefix('@').ok_or_else(|| format!("{k}={v}: networks are named @<sha256>"))?;
@@ -384,7 +382,8 @@ mod tests {
                 obs: 3,
                 suite: "constructed-2".into(),
                 suite_sha256: "x".into(),
-                strict: true, gpu: false,
+                strict: true,
+                gpu: false,
             },
             nets: vec![NetRef { role: NetRole::Learner, sha256: SHA.into(), url: "https://example.invalid/n".into() }],
             learner: format!("cfg:policy=ismcts+net=@{SHA}+hide=1+iters=384+multi_tree=1+belief_ms=1"),

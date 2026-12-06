@@ -23,11 +23,7 @@ fn items(machine: &Value) -> impl Iterator<Item = (&Value, &Value)> {
 
 /// `CareerCapsules.itemKind`
 fn item_kind<'a>(machine: &'a Value, item: &'a Value) -> &'a str {
-    item["kind"]
-        .as_str()
-        .filter(|s| !s.is_empty())
-        .or_else(|| machine["kind"].as_str())
-        .unwrap_or_default()
+    item["kind"].as_str().filter(|s| !s.is_empty()).or_else(|| machine["kind"].as_str()).unwrap_or_default()
 }
 
 /// `CareerCapsules.owned`: every machine item the account has, as unlocks of its item's kind, in their order

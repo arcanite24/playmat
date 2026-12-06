@@ -139,10 +139,7 @@ fn or_cost_option_payable(game: &Game, seat: Seat, src: ObjId, c: &CostDef) -> b
             me.hand.iter().filter(|&&cid| game.filter_matches(filter, seat, Some(src), cid)).count() >= *amount
         }
         CostDef::ExileFromGraveCost { amount, filter } => {
-            me.graveyard
-                .iter()
-                .filter(|&&cid| cid != src && game.filter_matches(filter, seat, Some(src), cid))
-                .count()
+            me.graveyard.iter().filter(|&&cid| cid != src && game.filter_matches(filter, seat, Some(src), cid)).count()
                 >= *amount
         }
         CostDef::ExileFromHandCost { filter } => {
@@ -175,18 +172,12 @@ fn find_active_or_cost(costs: &[CostDef]) -> Option<&[CostDef]> {
 }
 
 fn active_or_cost_texts(game: &Game, seat: Seat) -> Option<(String, String)> {
-    let item = game
-        .unpaid
-        .and_then(|i| game.stack.get(i))
-        .or(game.resolving_item.as_ref())
-        .or_else(|| game.stack.last())?;
+    let item =
+        game.unpaid.and_then(|i| game.stack.get(i)).or(game.resolving_item.as_ref()).or_else(|| game.stack.last())?;
     let src = item.card;
     let def = game.item_def(item);
     let found: Option<&[CostDef]> = if let Some((ab_i, _)) = item.ability {
-        def.abilities
-            .get(ab_i)
-            .and_then(|a| a.activated())
-            .and_then(|(_, _, _, cs, _)| find_active_or_cost(cs))
+        def.abilities.get(ab_i).and_then(|a| a.activated()).and_then(|(_, _, _, cs, _)| find_active_or_cost(cs))
     } else {
         find_active_or_cost(&def.spell.costs).or_else(|| {
             def.abilities.iter().find_map(|a| match a {
@@ -356,7 +347,9 @@ impl Policy {
                 Answer::Text(defaults.iter().map(|d| d.to_string()).collect::<Vec<_>>().join(" "))
             }
             Query::ChooseAbility { source, abilities } if self.v2 => loyalty_ability(game, seat, *source, abilities)
-                .or_else(|| prefer_non_mana_ability(game, seat, *source, abilities).map(|i| Answer::Ability(*source, i)))
+                .or_else(|| {
+                    prefer_non_mana_ability(game, seat, *source, abilities).map(|i| Answer::Ability(*source, i))
+                })
                 .unwrap_or_else(|| choose_ability(game, seat, *source, abilities)),
             Query::ChooseAbility { source, abilities } => prefer_non_mana_ability(game, seat, *source, abilities)
                 .map(|i| Answer::Ability(*source, i))
@@ -645,11 +638,8 @@ fn attack_with(game: &Game, seat: Seat, creatures: &[ObjId], pb: Option<&crate::
             o.controller == opp && !o.tapped && game.has_type(*b, CardType::Creature)
         })
         .collect();
-    let mut atk_powers: Vec<i32> = creatures
-        .iter()
-        .chain(rules::attackers(game).iter())
-        .map(|c| game.power_toughness(*c).0.max(0))
-        .collect();
+    let mut atk_powers: Vec<i32> =
+        creatures.iter().chain(rules::attackers(game).iter()).map(|c| game.power_toughness(*c).0.max(0)).collect();
     let power: i32 = atk_powers.iter().sum();
     atk_powers.sort_unstable_by(|a, b| b.cmp(a));
     // Guaranteed unblocked damage even if opponent blocks the largest attackers (ignoring flying/evasion, conservative).
@@ -1034,16 +1024,12 @@ fn cards_with(
             return Answer::Bool(false);
         }
         let rem = (crew.need - crew.selected_power).max(1);
-        let pick = objs
-            .iter()
-            .copied()
-            .filter(|&o| creature_crew_power(game, o, crew.saddle) > 0)
-            .min_by_key(|&o| {
-                let p = creature_crew_power(game, o, crew.saddle);
-                let sick = game.obj(o).sick && !game.has_ability(o, &AbilityDef::HasteAbility);
-                let tier = if p >= rem { (0, p) } else { (1, -p) };
-                (!sick, tier, eval::permanent_score(game, o))
-            });
+        let pick = objs.iter().copied().filter(|&o| creature_crew_power(game, o, crew.saddle) > 0).min_by_key(|&o| {
+            let p = creature_crew_power(game, o, crew.saddle);
+            let sick = game.obj(o).sick && !game.has_ability(o, &AbilityDef::HasteAbility);
+            let tier = if p >= rem { (0, p) } else { (1, -p) };
+            (!sick, tier, eval::permanent_score(game, o))
+        });
         if let Some(o) = pick {
             return Answer::Obj(o);
         }
@@ -1436,11 +1422,8 @@ impl Policy {
                     (mine && o.blocked) || (!mine && !o.blocked_by.is_empty())
                 });
                 let has_unblocked = mine && attackers.iter().any(|a| !game.obj(*a).blocked);
-                let unblocked_dmg: i32 = if has_unblocked {
-                    attackers.iter().map(|a| incoming_player_damage(game, *a)).sum()
-                } else {
-                    0
-                };
+                let unblocked_dmg: i32 =
+                    if has_unblocked { attackers.iter().map(|a| incoming_player_damage(game, *a)).sum() } else { 0 };
                 let opp_life = game.player(opp).life;
                 if let Some(c) = castable.iter().copied().find(|c| {
                     if !instant_speed(*c) {
@@ -1684,7 +1667,9 @@ impl Policy {
                     let mult = if game.has_ability(*o, &AbilityDef::DoubleStrikeAbility) { 2 } else { 1 };
                     unblocked_dmg + boost * mult >= opp_life
                 })
-                .max_by_key(|o| (game.has_ability(*o, &AbilityDef::DoubleStrikeAbility), eval::permanent_score(game, *o)));
+                .max_by_key(|o| {
+                    (game.has_ability(*o, &AbilityDef::DoubleStrikeAbility), eval::permanent_score(game, *o))
+                });
             if let Some(o) = lethal_unblocked {
                 return Some(Answer::Obj(o));
             }
@@ -1841,9 +1826,7 @@ mod tests {
             .abilities
             .iter()
             .position(|a| {
-                a.activated().is_some_and(|(_, _, _, cs, _)| {
-                    cs.iter().any(|c| matches!(c, CostDef::CrewCost { .. }))
-                })
+                a.activated().is_some_and(|(_, _, _, cs, _)| cs.iter().any(|c| matches!(c, CostDef::CrewCost { .. })))
             })
             .expect("Parhelion II Crew ability");
         let zcc = game.obj(parhelion).zcc;
@@ -1929,12 +1912,10 @@ mod tests {
 
         // 2. Committed HEAD OrCost prompt ("pay which cost?") backed by `game.unpaid` + `CostDef::OrCost`
         let mut custom_def = (*db.get("Forest").unwrap()).clone();
-        custom_def.spell.costs.push(CostDef::OrCost {
-            costs: vec![
-                CostDef::TapSourceCost,
-                CostDef::PayLifeCost { amount: 2 },
-            ],
-        });
+        custom_def
+            .spell
+            .costs
+            .push(CostDef::OrCost { costs: vec![CostDef::TapSourceCost, CostDef::PayLifeCost { amount: 2 }] });
         let src = game.create_obj(std::sync::Arc::new(custom_def), 0, Zone::Stack);
         std::sync::Arc::make_mut(&mut game.stack).push(StackItem::spell(src, 0));
         game.unpaid = Some(0);

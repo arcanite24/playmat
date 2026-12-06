@@ -23,7 +23,8 @@ fn sample_unit(id: &str) -> WorkUnit {
             obs: 3,
             suite: "constructed-2".into(),
             suite_sha256: "0".repeat(64),
-            strict: true, gpu: false,
+            strict: true,
+            gpu: false,
         },
         nets: vec![],
         learner: "cfg:policy=quick".into(),
@@ -85,7 +86,8 @@ async fn credits_bridge_redeems_matured_once_and_live_watch_serves_answer_log() 
             strict: true,
             threads: 4,
             os: "linux-x86_64".into(),
-            gpu: None, max_obs: 0,
+            gpu: None,
+            max_obs: 0,
         })
         .send()
         .await

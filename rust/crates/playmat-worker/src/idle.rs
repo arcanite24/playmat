@@ -75,18 +75,12 @@ pub fn local_hour() -> Option<u32> {
 }
 
 pub fn has_power_schedule() -> bool {
-    std::env::var("MANA_FULL_POWER_HOURS")
-        .ok()
-        .and_then(|s| parse_hour_window(&s))
-        .is_some()
+    std::env::var("MANA_FULL_POWER_HOURS").ok().and_then(|s| parse_hour_window(&s)).is_some()
 }
 
 /// True when `MANA_FULL_POWER_HOURS` (e.g. `"1-9"`) is set and current local wall-clock hour falls inside it.
 pub fn is_night_full_power() -> bool {
-    let Some((start, end)) = std::env::var("MANA_FULL_POWER_HOURS")
-        .ok()
-        .and_then(|s| parse_hour_window(&s))
-    else {
+    let Some((start, end)) = std::env::var("MANA_FULL_POWER_HOURS").ok().and_then(|s| parse_hour_window(&s)) else {
         return false;
     };
     local_hour().is_some_and(|h| in_hour_window(h, start, end))
@@ -103,17 +97,9 @@ pub fn scheduled_jobs(configured: usize) -> usize {
         return configured.max(1);
     }
     if is_night_full_power() {
-        std::env::var("MANA_NIGHT_JOBS")
-            .ok()
-            .and_then(|v| v.trim().parse().ok())
-            .unwrap_or(configured)
-            .max(1)
+        std::env::var("MANA_NIGHT_JOBS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(configured).max(1)
     } else {
-        std::env::var("MANA_DAY_JOBS")
-            .ok()
-            .and_then(|v| v.trim().parse().ok())
-            .unwrap_or(2)
-            .max(1)
+        std::env::var("MANA_DAY_JOBS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(2).max(1)
     }
 }
 
@@ -193,10 +179,7 @@ mod win_idle {
 
     pub fn input_idle_secs() -> Option<u64> {
         unsafe {
-            let mut lii = LASTINPUTINFO {
-                cb_size: std::mem::size_of::<LASTINPUTINFO>() as u32,
-                dw_time: 0,
-            };
+            let mut lii = LASTINPUTINFO { cb_size: std::mem::size_of::<LASTINPUTINFO>() as u32, dw_time: 0 };
             if GetLastInputInfo(&mut lii) != 0 {
                 let elapsed_ms = GetTickCount().wrapping_sub(lii.dw_time);
                 Some((elapsed_ms / 1000) as u64)
@@ -212,12 +195,8 @@ mod win_idle {
             if GetSystemTimes(&mut idle, &mut kern, &mut user) == 0 {
                 return None;
             }
-            let (mut c, mut e, mut pk, mut pu) = (
-                FILETIME::default(),
-                FILETIME::default(),
-                FILETIME::default(),
-                FILETIME::default(),
-            );
+            let (mut c, mut e, mut pk, mut pu) =
+                (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
             let self_tot = if GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut pk, &mut pu) != 0 {
                 pk.to_u64().saturating_add(pu.to_u64())
             } else {
@@ -304,7 +283,11 @@ pub fn busy(playing: bool) -> Option<String> {
         let night_turbo = is_night_full_power();
         if let Some(idle_s) = win_idle::input_idle_secs() {
             let min_idle_s = if night_turbo {
-                if playing { 20 } else { 120 }
+                if playing {
+                    20
+                } else {
+                    120
+                }
             } else if playing {
                 15
             } else {
@@ -316,9 +299,17 @@ pub fn busy(playing: bool) -> Option<String> {
         }
         let other = win_idle::other_cpu_pct();
         let max_other = if day_low {
-            if playing { 25.0 } else { 20.0 }
+            if playing {
+                25.0
+            } else {
+                20.0
+            }
         } else if night_turbo {
-            if playing { 60.0 } else { 45.0 }
+            if playing {
+                60.0
+            } else {
+                45.0
+            }
         } else {
             CPU_OTHER_MAX
         };

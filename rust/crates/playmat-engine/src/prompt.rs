@@ -150,11 +150,8 @@ pub fn prompt_view(game: &Game, seat: Seat, query: &Query) -> Option<Value> {
                 options.insert("originalId".into(), json!(original));
                 options.insert("secondMessage".into(), json!(html));
             }
-            let (left, right) = game
-                .yes_no_buttons
-                .as_ref()
-                .map(|(l, r)| (l.as_str(), r.as_str()))
-                .unwrap_or(("Yes", "No"));
+            let (left, right) =
+                game.yes_no_buttons.as_ref().map(|(l, r)| (l.as_str(), r.as_str())).unwrap_or(("Yes", "No"));
             options.insert("autoAnswerMessage".into(), json!(auto));
             options.insert("UI.left.btn.text".into(), json!(left));
             options.insert("UI.right.btn.text".into(), json!(right));

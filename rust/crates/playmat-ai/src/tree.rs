@@ -61,10 +61,7 @@ struct ShardGen {
 
 impl ShardGen {
     fn new() -> Self {
-        Self {
-            curr: HashMap::with_capacity(256),
-            prev: HashMap::new(),
-        }
+        Self { curr: HashMap::with_capacity(256), prev: HashMap::new() }
     }
 }
 
@@ -231,7 +228,13 @@ fn aggregate_world_q(trees: &[Tree], weights: &[f64], i: usize, cfr_root: u32, f
 }
 
 /// Phase 3 RM+ / saddle-point belief tilting: KL-regularized worst-case weights over determinized worlds.
-fn tilted_world_weights(trees: &[Tree], base_weights: &[f64], alive: &[usize], prior: &[f32], solver: bool) -> Vec<f64> {
+fn tilted_world_weights(
+    trees: &[Tree],
+    base_weights: &[f64],
+    alive: &[usize],
+    prior: &[f32],
+    solver: bool,
+) -> Vec<f64> {
     if trees.len() <= 1 || alive.is_empty() {
         return base_weights.to_vec();
     }
@@ -411,7 +414,11 @@ impl Kid {
             let dt = self.proven_dt.min(4) as f64;
             return Some(if self.proven > 0 { 1.0 - 0.004 * dt } else { 0.004 * dt });
         }
-        if self.n > 0 { Some(self.w / self.n as f64) } else { None }
+        if self.n > 0 {
+            Some(self.w / self.n as f64)
+        } else {
+            None
+        }
     }
 }
 
@@ -488,7 +495,15 @@ impl Tree {
                     q_init: k.q_init,
                 });
             }
-            out[new_i] = Node { seat: src.seat, hash: src.hash, kids, n: src.n, v_eval: src.v_eval, proven: src.proven, proven_dt: src.proven_dt };
+            out[new_i] = Node {
+                seat: src.seat,
+                hash: src.hash,
+                kids,
+                n: src.n,
+                v_eval: src.v_eval,
+                proven: src.proven,
+                proven_dt: src.proven_dt,
+            };
         }
         Tree { nodes: out }
     }
@@ -585,9 +600,7 @@ fn query_allows_fast(game: &Game, seat: Seat, q: &Query, a: &Answer) -> bool {
         (Query::Cards { objs, .. }, Answer::Obj(o)) => objs.contains(o),
         (Query::Cards { required, .. }, Answer::Bool(false)) => !*required,
         (Query::ChooseMode { modes }, Answer::Mode(m)) => modes.contains(m),
-        (Query::ChooseAbility { source, abilities }, Answer::Ability(src, i)) => {
-            src == source && abilities.contains(i)
-        }
+        (Query::ChooseAbility { source, abilities }, Answer::Ability(src, i)) => src == source && abilities.contains(i),
         (Query::PickTrigger { triggers, .. }, Answer::Trigger(k)) => *k < triggers.len(),
         (Query::Choice { choices, .. }, Answer::Text(s)) => choices.is_empty() || choices.contains(s),
         (Query::YesNo { message }, Answer::Bool(b)) => {
@@ -595,7 +608,11 @@ fn query_allows_fast(game: &Game, seat: Seat, q: &Query, a: &Answer) -> bool {
                 return false;
             }
             let (tl, fl) = crate::policy::yes_no_lethal_sides(game, seat, message);
-            if *b { !tl || fl } else { !fl || tl }
+            if *b {
+                !tl || fl
+            } else {
+                !fl || tl
+            }
         }
         (Query::Amount { min, max }, Answer::Int(v)) => v >= min && v <= max,
         _ => false,
@@ -735,16 +752,9 @@ impl Walk {
     fn select_puct_index(&self, at: usize, filter: impl Fn(&Kid) -> bool) -> Option<usize> {
         let node = &self.tree.nodes[at];
         if self.solver {
-            if let Some((win_i, _)) = node
-                .kids
-                .iter()
-                .enumerate()
-                .filter(|(_, k)| filter(k) && k.proven > 0)
-                .max_by(|(i, a), (j, b)| {
-                    b.proven_dt
-                        .cmp(&a.proven_dt)
-                        .then_with(|| a.prior.total_cmp(&b.prior))
-                        .then(j.cmp(i))
+            if let Some((win_i, _)) =
+                node.kids.iter().enumerate().filter(|(_, k)| filter(k) && k.proven > 0).max_by(|(i, a), (j, b)| {
+                    b.proven_dt.cmp(&a.proven_dt).then_with(|| a.prior.total_cmp(&b.prior)).then(j.cmp(i))
                 })
             {
                 return Some(win_i);
@@ -770,7 +780,11 @@ impl Walk {
                     pq_sum += pk * (k.q_init as f64);
                 }
             }
-            if p_sum > 0.0 { (pq_sum / p_sum, true) } else { (0.0, false) }
+            if p_sum > 0.0 {
+                (pq_sum / p_sum, true)
+            } else {
+                (0.0, false)
+            }
         } else {
             (0.0, false)
         };
@@ -847,7 +861,10 @@ impl Walk {
             && self.tree.nodes[at].kids.len() >= 2
             && self.tree.nodes[at].seat == seat
             && self.tree.nodes[at].hash == state_hash(game, seat, q)
-            && self.tree.nodes[at].kids.iter().all(|k| query_allows_fast(game, seat, q, &k.answer) && q.accepts(&k.answer))
+            && self.tree.nodes[at]
+                .kids
+                .iter()
+                .all(|k| query_allows_fast(game, seat, q, &k.answer) && q.accepts(&k.answer))
         {
             if let Some(i) = self.select_puct_index(at, |_| true) {
                 let child = match self.tree.nodes[at].kids[i].node {
@@ -1076,7 +1093,15 @@ fn backup_path(
     }
 }
 
-fn eval_iteration(game: &Game, walk: &Walk, seat: Seat, root_turn: u32, base: i64, cfg: &Config, net: &Net) -> (f64, i8, u8) {
+fn eval_iteration(
+    game: &Game,
+    walk: &Walk,
+    seat: Seat,
+    root_turn: u32,
+    base: i64,
+    cfg: &Config,
+    net: &Net,
+) -> (f64, i8, u8) {
     // Fastest-win / longest-survival discipline: immediate lethal (1.000) beats slow wins (0.996..0.984)
     // while staying strictly separated from non-terminal clamped leaves [0.020, 0.980].
     if let Some(won) = crate::eval::terminal_outcome(game, seat) {
@@ -1091,7 +1116,11 @@ fn eval_iteration(game: &Game, walk: &Walk, seat: Seat, root_turn: u32, base: i6
     }
     if cfg.leaf_blend >= 1000 {
         let v = if let Some((ls, lv)) = walk.leaf_value {
-            if ls == seat { lv } else { 1.0 - lv }
+            if ls == seat {
+                lv
+            } else {
+                1.0 - lv
+            }
         } else {
             walk.cache.quiesce_value(net, game, seat)
         };
@@ -1182,9 +1211,11 @@ fn run_vloss_wave(
                     deferred.push(ci);
                     continue;
                 }
-                let d1_unexpanded = cur_tree.nodes.first().and_then(|r| r.kids.get(ci)).is_some_and(|k| {
-                    k.node.is_none_or(|c| cur_tree.nodes[c].kids.is_empty())
-                });
+                let d1_unexpanded = cur_tree
+                    .nodes
+                    .first()
+                    .and_then(|r| r.kids.get(ci))
+                    .is_some_and(|k| k.node.is_none_or(|c| cur_tree.nodes[c].kids.is_empty()));
                 if d1_unexpanded {
                     if fresh_d1_claimed[ci] {
                         blocked_ci[ci] = true;
@@ -1275,11 +1306,8 @@ fn run_vloss_wave(
         let outputs = net.forward_batch(&obs_batch);
         for out in &outputs {
             let lv = (1.0 / (1.0 + (-out.value as f64).sexp())).clamp(0.02, 0.98);
-            let p: Arc<[f32]> = if out.logits.is_empty() {
-                Arc::from([])
-            } else {
-                Arc::from(net::softmax(&out.logits, 1.0))
-            };
+            let p: Arc<[f32]> =
+                if out.logits.is_empty() { Arc::from([]) } else { Arc::from(net::softmax(&out.logits, 1.0)) };
             let aq: Arc<[f32]> = if out.act_q.is_empty() { Arc::from([]) } else { Arc::from(out.act_q.as_slice()) };
             eval_priors.push((p, aq, lv));
         }
@@ -1437,11 +1465,8 @@ impl DecisionPolicy for Ismcts {
         let per = (cfg.budget / 16).clamp(50, cfg.playout_cap);
         let base = if pure_leaf { 0 } else { crate::eval::score_with(d.game, d.seat, cfg) };
         let cpuct = cfg.cpuct as f32 / 1000.0;
-        let eff_iters = if cfg.dyn_iters {
-            dynamic_iter_budget(d.game, d.seat, &prior, cfg.iters, cfg.time_ms)
-        } else {
-            cfg.iters
-        };
+        let eff_iters =
+            if cfg.dyn_iters { dynamic_iter_budget(d.game, d.seat, &prior, cfg.iters, cfg.time_ms) } else { cfg.iters };
 
         if cfg.gumbel_root {
             let n = d.candidates.len();
@@ -1457,7 +1482,9 @@ impl DecisionPolicy for Ismcts {
             };
             let temp_scale = if temp == 0 { 0.0 } else { temp as f32 / 1000.0 };
             let g: Vec<f32> = (0..n)
-                .map(|_| if temp == 0 { 0.0 } else { temp_scale * (-(-(uniform(&mut self.rng).max(1e-9)).sln()).sln()) })
+                .map(
+                    |_| if temp == 0 { 0.0 } else { temp_scale * (-(-(uniform(&mut self.rng).max(1e-9)).sln()).sln()) },
+                )
                 .collect();
             let mut alive: Vec<usize> = (0..n).collect();
             alive.sort_by(|a, b| (g[*b] + sel_logp[*b]).total_cmp(&(g[*a] + sel_logp[*a])));
@@ -1490,7 +1517,17 @@ impl DecisionPolicy for Ismcts {
                             }
                         }
                         let kids = make_kids(d.candidates, &prior, &out.act_q, cfg.act_q_fpu);
-                        Tree { nodes: vec![Node { seat: d.seat, hash: cur_hash, kids, n: 0, v_eval: v_prior as f32, proven: 0, proven_dt: 0 }] }
+                        Tree {
+                            nodes: vec![Node {
+                                seat: d.seat,
+                                hash: cur_hash,
+                                kids,
+                                n: 0,
+                                v_eval: v_prior as f32,
+                                proven: 0,
+                                proven_dt: 0,
+                            }],
+                        }
                     })
                     .collect();
                 let mut nodes = 0u64;
@@ -1514,7 +1551,9 @@ impl DecisionPolicy for Ismcts {
                     if cfg.vloss > 1 && pure_leaf && !quiesce_net {
                         let per_tree_total = each_per_world * alive.len();
                         let has_fresh_d1 = trees[..active_w].iter().any(|tr| {
-                            alive.iter().any(|&ci| tr.nodes[0].kids[ci].node.is_none_or(|c| tr.nodes[c].kids.is_empty()))
+                            alive
+                                .iter()
+                                .any(|&ci| tr.nodes[0].kids[ci].node.is_none_or(|c| tr.nodes[c].kids.is_empty()))
                         });
                         // Cap re-queue waves to nominal_waves + warmup + 1 so narrow 2-action spines never fragment
                         // into dozens of tiny B=1..4 tail round-trips at iters=1024.
@@ -1600,7 +1639,8 @@ impl DecisionPolicy for Ismcts {
                                     match res {
                                         Ok(o) => {
                                             nodes += o.nodes.max(1);
-                                            let (v, tp, tdt) = eval_iteration(&o.game, &walk, seat, root_turn, base, cfg, &net);
+                                            let (v, tp, tdt) =
+                                                eval_iteration(&o.game, &walk, seat, root_turn, base, cfg, &net);
                                             walk.backup(v, seat, tp, tdt);
                                         }
                                         Err(x) => nodes += x.max(1),
@@ -1637,9 +1677,7 @@ impl DecisionPolicy for Ismcts {
                                             }
                                             for &ci in alive_ref {
                                                 if let Some(t0) = started_ref {
-                                                    if (r > 0 || rep > 0)
-                                                        && t0.elapsed_ms() >= cfg.time_ms as u128
-                                                    {
+                                                    if (r > 0 || rep > 0) && t0.elapsed_ms() >= cfg.time_ms as u128 {
                                                         break 'wrep;
                                                     }
                                                 }
@@ -1699,9 +1737,8 @@ impl DecisionPolicy for Ismcts {
                     alive.sort_by(|a, b| key(*b).total_cmp(&key(*a)));
                     if cfg.solver {
                         // Early exit when a single candidate is proven winning across all determinized worlds
-                        if let Some(&win_ci) = alive
-                            .iter()
-                            .find(|&&ci| trees.iter().all(|tr| tr.nodes[0].kids[ci].proven > 0))
+                        if let Some(&win_ci) =
+                            alive.iter().find(|&&ci| trees.iter().all(|tr| tr.nodes[0].kids[ci].proven > 0))
                         {
                             alive = vec![win_ci];
                             break 'par_halving;
@@ -1811,7 +1848,17 @@ impl DecisionPolicy for Ismcts {
                 .and_then(|old| old.reuse_root(d.seat, cur_hash, d.candidates, &prior, &out.act_q, cfg.act_q_fpu))
                 .unwrap_or_else(|| {
                     let kids = make_kids(d.candidates, &prior, &out.act_q, cfg.act_q_fpu);
-                    Tree { nodes: vec![Node { seat: d.seat, hash: cur_hash, kids, n: 0, v_eval: v_prior as f32, proven: 0, proven_dt: 0 }] }
+                    Tree {
+                        nodes: vec![Node {
+                            seat: d.seat,
+                            hash: cur_hash,
+                            kids,
+                            n: 0,
+                            v_eval: v_prior as f32,
+                            proven: 0,
+                            proven_dt: 0,
+                        }],
+                    }
                 });
 
             let mut nodes = 0u64;
@@ -1822,8 +1869,9 @@ impl DecisionPolicy for Ismcts {
                 let each = (total_iters / (rounds * alive.len())).max(1);
                 if cfg.vloss > 1 && pure_leaf && !quiesce_net {
                     let per_tree_total = each * alive.len();
-                    let has_fresh_d1 =
-                        alive.iter().any(|&ci| tree.nodes[0].kids[ci].node.is_none_or(|c| tree.nodes[c].kids.is_empty()));
+                    let has_fresh_d1 = alive
+                        .iter()
+                        .any(|&ci| tree.nodes[0].kids[ci].node.is_none_or(|c| tree.nodes[c].kids.is_empty()));
                     let max_requeue_waves = per_tree_total.div_ceil(cfg.vloss) + usize::from(has_fresh_d1);
                     let mut q_one: std::collections::VecDeque<usize> =
                         std::collections::VecDeque::with_capacity(per_tree_total);
@@ -2042,7 +2090,17 @@ impl DecisionPolicy for Ismcts {
             .and_then(|old| old.reuse_root(d.seat, cur_hash, d.candidates, &root_prior, &out.act_q, cfg.act_q_fpu))
             .unwrap_or_else(|| {
                 let kids = make_kids(d.candidates, &root_prior, &out.act_q, cfg.act_q_fpu);
-                Tree { nodes: vec![Node { seat: d.seat, hash: cur_hash, kids, n: 0, v_eval: v_prior as f32, proven: 0, proven_dt: 0 }] }
+                Tree {
+                    nodes: vec![Node {
+                        seat: d.seat,
+                        hash: cur_hash,
+                        kids,
+                        n: 0,
+                        v_eval: v_prior as f32,
+                        proven: 0,
+                        proven_dt: 0,
+                    }],
+                }
             });
         let mut nodes = 0u64;
         let started = (cfg.time_ms > 0).then(SearchTimer::start);
@@ -2057,7 +2115,8 @@ impl DecisionPolicy for Ismcts {
                 }
             }
             let mut walk =
-                Walk::new(tree, net.clone(), self.cache.clone(), cpuct, pure_leaf, quiesce_net, tree_width, None).with_opts(cfg);
+                Walk::new(tree, net.clone(), self.cache.clone(), cpuct, pure_leaf, quiesce_net, tree_width, None)
+                    .with_opts(cfg);
             walk.fixed_world = one_world;
             let (res, mut walk) = root.play_tree(games[it % games.len()].clone(), walk, per, stop);
             match res {
@@ -2073,12 +2132,7 @@ impl DecisionPolicy for Ismcts {
         let mut visits: Vec<f32> = tree.nodes[0].kids.iter().map(|k| k.n as f32).collect();
         // KataGo policy target pruning for PUCT when temp > 0 && forced_k > 0
         if temp > 0 && cfg.forced_k > 0 && visits.len() > 1 {
-            let best_i = visits
-                .iter()
-                .enumerate()
-                .max_by(|a, b| a.1.total_cmp(b.1))
-                .map(|(i, _)| i)
-                .unwrap_or(0);
+            let best_i = visits.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map(|(i, _)| i).unwrap_or(0);
             let root_n = tree.nodes[0].n.max(1) as f64;
             let best_k = &tree.nodes[0].kids[best_i];
             let best_q = best_k.eff_q(cfg.solver).unwrap_or(0.5);
@@ -2332,7 +2386,8 @@ mod tests {
             }],
         };
         let cfg_on = Config { fpu_vnode: true, act_q_fpu: true, ..Config::default() };
-        let walk_on = Walk::new(tree_on, Arc::clone(&net), Arc::clone(&cache), 1.0, true, false, 12, None).with_opts(&cfg_on);
+        let walk_on =
+            Walk::new(tree_on, Arc::clone(&net), Arc::clone(&cache), 1.0, true, false, 12, None).with_opts(&cfg_on);
         assert_eq!(walk_on.select_puct_index(0, |_| true), Some(1));
 
         // With `act_q_fpu = false` (default), `q_init` is ignored and legacy first-index tie-break picks kid[0]
@@ -2428,7 +2483,11 @@ mod tests {
         let cfg = Config { solver: true, fpu_vnode: true, act_q_fpu: true, ..Config::default() };
         let walk_loss =
             Walk::new(tree_loss, Arc::clone(&net), Arc::clone(&cache), 1.5, true, false, 12, None).with_opts(&cfg);
-        assert_eq!(walk_loss.select_puct_index(0, |_| true), Some(1), "solver must prune proven-loss exploration bonus");
+        assert_eq!(
+            walk_loss.select_puct_index(0, |_| true),
+            Some(1),
+            "solver must prune proven-loss exploration bonus"
+        );
 
         // 2. Proven win (`proven = +1`) immediately short-circuits over high-exploration siblings
         let mut win_k = Kid::with_q(Answer::Bool(false), 0.05, 0.5);
@@ -2460,7 +2519,15 @@ mod tests {
         vis0.w = 20.0 * 0.46;
         let unvis1 = Kid::with_q(Answer::Bool(true), 0.20, 0.95);
         let tree_fpu = Tree {
-            nodes: vec![Node { seat: 0, hash: 1, kids: vec![vis0, unvis1], n: 20, v_eval: 0.50, proven: 0, proven_dt: 0 }],
+            nodes: vec![Node {
+                seat: 0,
+                hash: 1,
+                kids: vec![vis0, unvis1],
+                n: 20,
+                v_eval: 0.50,
+                proven: 0,
+                proven_dt: 0,
+            }],
         };
         let walk_fpu = Walk::new(tree_fpu, net, cache, 0.05, true, false, 12, None).with_opts(&cfg);
         assert_eq!(
