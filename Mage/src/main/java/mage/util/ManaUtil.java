@@ -77,6 +77,11 @@ public final class ManaUtil {
                     return useableAbilities;
                 }
             }
+            // abilities with extra effects (e.g. painlands dealing damage) or extra costs (e.g. pay life)
+            // must not be auto-chosen without asking the player
+            if (ability.getEffects().size() > 1 || ability.getCosts().size() > 1) {
+                return useableAbilities;
+            }
         }
 
         if (unpaid != null) {

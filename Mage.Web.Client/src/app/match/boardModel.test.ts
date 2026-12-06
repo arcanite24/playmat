@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameView, PermanentView, PlayerView } from '../../protocol/generated/views';
-import { buildBoard, buildPlayerBoard, cardKey, fitRow, ROW_FLOOR, splitOpenFirst, stackBadge, zoneKeys, type PermanentGroup, type RowFit } from './boardModel';
+import { buildBoard, buildPlayerBoard, cardKey, fitRow, ROW_FLOOR, splitOpenFirst, stackBadge, stackOffsetRatio, zoneKeys, type PermanentGroup, type RowFit } from './boardModel';
 
 function permanent(id: string, overrides: Partial<PermanentView> = {}): PermanentView {
   return { id, name: 'Forest', expansionSetCode: 'M21', cardTypes: ['LAND'], ...overrides };
@@ -183,5 +183,34 @@ describe('land stacks: open first, and how many are open', () => {
 
   it('splitOpenFirst is stable within each half', () => {
     expect(splitOpenFirst([permanent('x', { tapped: true }), permanent('y'), permanent('z')]).map((p) => p.id)).toEqual(['y', 'z', 'x']);
+  });
+});
+
+describe('combat blocker unstacking (#599)', () => {
+  it('unstacks creature token stacks into individual cards while mapping blockers, leaving lands stacked', () => {
+    const soldier: Partial<PermanentView> = { name: 'Soldier', cardTypes: ['CREATURE'], isToken: true, power: '1', toughness: '1' };
+    const p = player('me', [
+      permanent('s1', soldier), permanent('s2', soldier), permanent('s3', soldier),
+      permanent('l1', { name: 'Plains' }), permanent('l2', { name: 'Plains' }),
+    ]);
+
+    const normal = buildPlayerBoard(p, true);
+    expect(normal.front).toHaveLength(1);
+    expect(normal.front[0].members).toHaveLength(3);
+    expect(normal.back).toHaveLength(1);
+
+    const blocking = buildPlayerBoard(p, true, { unstackCombat: true });
+    expect(blocking.front).toHaveLength(3);
+    expect(blocking.front.every((group) => group.members.length === 1)).toBe(true);
+    expect(blocking.back).toHaveLength(1);
+  });
+
+  it('fans large (>20) token stacks wider while mapping blockers', () => {
+    const soldier: Partial<PermanentView> = { name: 'Soldier', cardTypes: ['CREATURE'], isToken: true, power: '1', toughness: '1' };
+    const many = Array.from({ length: 24 }, (_, i) => permanent(`s${i}`, soldier));
+    const blocking = buildPlayerBoard(player('me', many), true, { unstackCombat: true });
+    expect(blocking.front.length).toBe(6);
+    expect(stackOffsetRatio(blocking.front[0], false)).toBe(0.12);
+    expect(stackOffsetRatio(blocking.front[0], true)).toBe(0.42);
   });
 });

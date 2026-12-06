@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { commandersByPlayer } from '../../core/game/commander';
-import { abilityFor, colorChoiceFor, handNeeds, landsPartOf, manaAmount, manaOf, manaTier, nextTap, orderReadings, parseCostOptions, type ManaCostParts, type ManaReach, type ManaSource, type ManaTap } from '../../core/game/autoPay';
+import { abilityFor, canAskAbilityChoice, canAskColorChoice, colorChoiceFor, handNeeds, landsPartOf, manaAmount, manaOf, manaTier, nextTap, orderReadings, parseCostOptions, type ManaCostParts, type ManaReach, type ManaSource, type ManaTap } from '../../core/game/autoPay';
 import { parsePayment } from '../../core/game/payment';
 import type { GameSession, GameSessionState } from '../../core/game/gameSession';
 import type { PlayerBoard } from './boardModel';
@@ -22,7 +22,7 @@ export interface AutoPayOptions extends ManaReach {
 
 export function useAutoPay(session: GameSession, state: GameSessionState, me: PlayerBoard | null, enabled: boolean, options: AutoPayOptions = {}) {
   const lastAsk = useRef<{ text: string; tries: number } | null>(null);
-  const lastTap = useRef<(ManaTap & { answered?: boolean }) | null>(null);
+  const lastTap = useRef<(ManaTap & { answered?: boolean; expectAbilityChoice: boolean; expectColorChoice: boolean }) | null>(null);
   /** the player announced X for the spell being paid */
   const xAnnounced = useRef(false);
   const { interaction, awaitingServer, view } = state;
@@ -34,14 +34,14 @@ export function useAutoPay(session: GameSession, state: GameSessionState, me: Pl
     if (prompt?.kind === 'amount' && /announce the value for/i.test(prompt.text)) xAnnounced.current = true;
     else if (interaction.mode === 'priority') xAnnounced.current = false;
     // the server asks which mana ability of the land we just tapped: the one making the planned color
-    if (enabled && !awaitingServer && prompt?.kind === 'chooseAbility' && lastTap.current && !lastTap.current.answered) {
+    if (enabled && !awaitingServer && prompt?.kind === 'chooseAbility' && lastTap.current?.expectAbilityChoice && !lastTap.current.answered) {
       const ability = abilityFor(prompt.choices, lastTap.current.color);
       lastTap.current = ability ? { ...lastTap.current, answered: true } : null;
       if (ability) void session.respond({ type: 'uuid', id: ability }).catch(() => undefined);
       return;
     }
-    // ...or which color an any-color source should make
-    if (enabled && !awaitingServer && prompt?.kind === 'chooseChoice' && prompt.choice.manaColorChoice && lastTap.current) {
+    // ...or which color an any-color source should make (never hijack another source's color choice like Three Tree City)
+    if (enabled && !awaitingServer && prompt?.kind === 'chooseChoice' && prompt.choice.manaColorChoice && lastTap.current?.expectColorChoice) {
       const color = colorChoiceFor(prompt.choice.choices ?? [], lastTap.current.color);
       lastTap.current = null;
       if (color) void session.respond({ type: 'string', value: color }).catch(() => undefined);
@@ -76,9 +76,10 @@ export function useAutoPay(session: GameSession, state: GameSessionState, me: Pl
     for (const id of interaction.clickable.keys()) {
       const permanent = permanents.get(id);
       if (!permanent || permanent.tapped || id === payingFor) continue;
-      const colors = manaOf(permanent, { anyColor, painful, commander });
+      const reach = { anyColor, painful, commander };
+      const colors = manaOf(permanent, reach);
       if (colors === undefined) continue;
-      sources.push({ id, colors, isLand: (permanent.cardTypes ?? []).includes('LAND'), tier: manaTier(permanent), amount: manaAmount(permanent) });
+      sources.push({ id, colors, isLand: (permanent.cardTypes ?? []).includes('LAND'), tier: manaTier(permanent, reach), amount: manaAmount(permanent) });
     }
     // generic mana leaves untapped the colors the rest of the hand still needs this turn
     const handCosts = Object.values(view?.myHand ?? {}).map((card) => (card.manaCostLeftStr ?? []).join(''));
@@ -96,10 +97,13 @@ export function useAutoPay(session: GameSession, state: GameSessionState, me: Pl
     }
     if (!next) return;
     const tap = next;
+    const tappedPermanent = permanents.get(tap.id);
+    const expectAbilityChoice = tappedPermanent ? canAskAbilityChoice(tappedPermanent) : false;
+    const expectColorChoice = tappedPermanent ? canAskColorChoice(tappedPermanent) : false;
 
     const timer = setTimeout(() => {
       lastAsk.current = { text, tries: lastAsk.current?.text === text ? lastAsk.current.tries + 1 : 1 };
-      lastTap.current = tap;
+      lastTap.current = { ...tap, expectAbilityChoice, expectColorChoice };
       session.click(tap.id);
     }, TAP_DELAY_MS);
     return () => clearTimeout(timer);

@@ -38,7 +38,7 @@ export function CardZoom({ large = false, big = false, view, attackTargets }: {
   attackTargets?: ReadonlyMap<string, string>;
 }) {
   const zoom = useMatchUi((state) => state.zoom);
-  const dragging = useMatchUi((state) => state.dragging);
+  const dragging = useMatchUi((state) => Boolean(state.dragging || state.blockDrag));
   const detailOpen = useMatchUi((state) => !!state.detail);
   const t = useT();
   const stage = useStage();

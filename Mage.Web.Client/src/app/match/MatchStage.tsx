@@ -242,8 +242,14 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   // a new game starts with a clean table
   useEffect(() => () => useMatchUi.setState({ zoom: null, dragging: null, viewer: null, logOpen: false, detail: null, sourceHover: null, promptSource: null, hoveredDefender: null, hoveredStackId: null }), []);
 
+  // while mapping blockers, unstack front-row creature tokens (or fan large stacks wider) so every blocker/attacker is easy to click or drag (#599)
+  const mappingBlockers = interaction.mode === 'declareBlockers'
+    || (interaction.mode === 'target' && /attacker to block/i.test(interaction.prompt?.text ?? ''));
   // a click's likely outcome (a land tapped for mana) shows at once; the server's next view replaces it
-  const board = useMemo(() => buildBoard(withPrediction(view, prediction), playerId), [view, prediction, playerId]);
+  const board = useMemo(
+    () => buildBoard(withPrediction(view, prediction), playerId, { unstackCombat: mappingBlockers }),
+    [view, prediction, playerId, mappingBlockers],
+  );
   // the dungeons players venture into: the "which room next" panel reads mine, the dungeon pile opens anyone's
   const myDungeon = useMemo(() => playerDungeon(board.me?.player), [board.me?.player]);
   const dungeonOf = useMatchUi((ui) => ui.dungeonOf);
@@ -735,6 +741,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 attacking={attacking}
                 targeting={targeting}
                 blocking={blocking}
+                spreadStacks={mappingBlockers}
                 onClick={onClick}
                 onBatchSelect={onBatchSelect}
                 pending={pending}
@@ -749,7 +756,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
 
             {board.me && (
               <>
-                <Battlefield board={board.me} sleeve={sleeves.mine} clickable={clickable} selected={chosen} attacking={attacking} blocking={blocking} targeting={targeting} onClick={onClick} onBatchSelect={onBatchSelect} pending={pending} onBlockDrop={interaction.mode === 'declareBlockers' && canAct ? onBlockDrop : interaction.mode === 'declareAttackers' && canAct ? attackDrop.onDrop : undefined} dropTargets={interaction.mode === 'declareAttackers' ? attackDrop.targets : undefined} place={layout.me} />
+                <Battlefield board={board.me} sleeve={sleeves.mine} clickable={clickable} selected={chosen} attacking={attacking} blocking={blocking} targeting={targeting} spreadStacks={mappingBlockers} onClick={onClick} onBatchSelect={onBatchSelect} pending={pending} onBlockDrop={interaction.mode === 'declareBlockers' && canAct ? onBlockDrop : interaction.mode === 'declareAttackers' && canAct ? attackDrop.onDrop : undefined} dropTargets={interaction.mode === 'declareAttackers' ? attackDrop.targets : undefined} place={layout.me} />
                 <div ref={plateRef} className={styles.myPlate} style={layout.myPlate}>
                   <PlayerPlate
                     player={board.me.player}
@@ -1002,6 +1009,7 @@ interface RowProps {
   pending: string | null;
   onBlockDrop?(blockerId: string, attackerId: string): boolean;
   dropTargets?: ReadonlySet<string>;
+  spreadStacks?: boolean;
 }
 
 /** "Smaller cards on the battlefield": rows cap their cards at this share of the usual size. */
@@ -1036,7 +1044,7 @@ const Battlefield = memo(function Battlefield({ board, place, ...row }: RowProps
     <>
       {board.player.isActive && <ActiveBoardFrame place={place} />}
       <Row groups={board.front} left={left} width={width} top={place.frontTop} ideal={place.frontIdeal} min={58} forward={forward} label="Creatures" flip={!board.isMe} {...row} />
-      <Row groups={board.back} left={left} width={width} top={place.backTop} ideal={place.backIdeal} min={50} forward={forward} label="Lands & permanents" flip={!board.isMe} {...row} />
+      <Row groups={board.back} left={left} width={width} top={place.backTop} ideal={place.backIdeal} min={50} forward={forward} label="Lands & permanents" flip={!board.isMe} {...row} spreadStacks={false} />
     </>
   );
 });
@@ -1056,9 +1064,10 @@ function Row({ groups, left, width, top, ideal, min, forward, label, flip, ...re
 }) {
   const compact = useSettings((settings) => settings.settings.compactBoard);
   const height = ideal * (88 / 63);
+  const spread = Boolean(rest.spreadStacks);
   const fit = useMemo(
-    () => fitRow(groups, width - 24, height, compact ? Math.round(ideal * COMPACT_SCALE) : ideal, compact ? Math.round(min * COMPACT_SCALE) : min),
-    [groups, width, height, ideal, min, compact],
+    () => fitRow(groups, width - 24, height, compact ? Math.round(ideal * COMPACT_SCALE) : ideal, compact ? Math.round(min * COMPACT_SCALE) : min, spread),
+    [groups, width, height, ideal, min, compact, spread],
   );
   const overlap = fit.gap < 0;
   const breaks = new Set(fit.breaks);

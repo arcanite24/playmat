@@ -72,6 +72,11 @@ public class ManaUtilTest extends CardTestPlayerBase {
         testManaToPayVsLand("{W/R}{W}{R}", "Sacred Foundry", 2, 2);
 
         testManaToPayVsLand("{W/R}{R/G}", "Sacred Foundry", 2, 2); // can't auto choose to pay
+
+        // painlands deal damage on colored abilities: always let the player choose (or pick colorless)
+        testManaToPayVsLand("{2}{B}", "Sulfurous Springs", 3, 3);
+        testManaToPayVsLand("{1}{R}", "Sulfurous Springs", 3, 3);
+        testManaToPayVsLand("{3}",    "Sulfurous Springs", 3, 3);
     }
 
     /**
