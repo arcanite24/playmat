@@ -39,6 +39,8 @@ export interface PermanentStackProps {
   onBlockDrop?(blockerId: string, attackerId: string): boolean;
   /** what a dragged creature can be dropped on (attackers by default; planeswalkers and battles while attacking) */
   dropTargets?: ReadonlySet<string>;
+  /** fan stacked cards wider (used when >20 creatures stay stacked during blocker mapping, #599) */
+  spreadStacks?: boolean;
 }
 
 const CARD_RATIO = 88 / 63;
@@ -91,11 +93,11 @@ const FX_CLASS: Record<KeywordEffect, string> = {
 
 /** A permanent (or a stack of identical lands/tokens) placed on the mat, with its attachments tucked behind. */
 export const PermanentStack = memo(function PermanentStack(props: PermanentStackProps) {
-  const { group, width } = props;
+  const { group, width, spreadStacks = false } = props;
   // members turn individually; the slot keeps room for a turned card so nothing shifts when one taps
-  const stackOffset = width * stackOffsetRatio(group);
+  const stackOffset = width * stackOffsetRatio(group, spreadStacks);
   const attachOffset = width * ATTACHMENT_OFFSET_RATIO;
-  const units = groupUnits(group);
+  const units = groupUnits(group, spreadStacks);
   const t = useT();
   const badge = stackBadge(group);
   const count = badge && (badge.open === undefined ? t('match.stack.count', badge) : t('match.stack.open', badge));
@@ -319,7 +321,10 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
           onClick(id);
         }
       }}
-      onPointerEnter={(event) => !gesture.current?.moved && setZoom({ card: permanent, x: event.clientX, y: event.clientY, sleeve })}
+      onPointerEnter={(event) => {
+        const ui = useMatchUi.getState();
+        if (!gesture.current?.moved && !ui.blockDrag && !ui.dragging) setZoom({ card: permanent, x: event.clientX, y: event.clientY, sleeve });
+      }}
       onPointerLeave={() => setZoom(null)}
       data-object-id={id}
     >

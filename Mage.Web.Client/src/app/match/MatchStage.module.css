@@ -131,6 +131,12 @@
   z-index: var(--z-seat);
 }
 
+.myPlate {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
 .myPiles,
 .theirPiles {
   position: absolute;
@@ -144,13 +150,21 @@
   position: relative;
 }
 
-/* a pet sits by its player's plate: mine on the cloth just above it, an opponent's beside theirs */
+/* a pet sits beside its player's plate in wide layout so it never covers the commander or piles above (#596) */
 .myPet {
+  position: relative;
+  flex: none;
+  width: 104px;
+  height: 104px;
+}
+
+/* tall: piles sit to the right of your plate, so the pet stays tucked above your plate instead */
+:global([data-layout='tall']) .myPet {
   position: absolute;
   left: 8px;
   bottom: calc(100% - 4px);
-  width: 128px;
-  height: 128px;
+  width: 96px;
+  height: 96px;
 }
 
 .withPet {

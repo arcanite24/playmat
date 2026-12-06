@@ -316,7 +316,8 @@ function JobProgress({ job: last, lost }: { job?: UpdateJob; lost: boolean }) {
 function JobResult({ job, current, now }: { job: UpdateJob; current?: string; now: number }) {
   const ok = job.state === 'ok';
   // the browser still runs the web client it loaded before the update
-  const stale = ok && job.action === 'update' && !!current && current === job.tag && APP_VERSION !== current && APP_VERSION !== 'dev';
+  const matchesCurrent = !!current && (APP_VERSION === current || (current.startsWith('sha-') && APP_VERSION.endsWith(`+${current.slice(4)}`)));
+  const stale = ok && job.action === 'update' && !!current && current === job.tag && !matchesCurrent && APP_VERSION !== 'dev';
   return (
     <div className={styles.block}>
       <p className={ok ? undefined : styles.error}>

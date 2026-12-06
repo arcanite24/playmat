@@ -30,9 +30,10 @@ describe('manaOf', () => {
     expect(manaOf({ subTypes: ['MOUNTAIN', 'PLAINS'], rules: ['({T}: Add {R} or {W}.)', 'As Sacred Foundry enters, you may pay 2 life. If you don\'t, it enters tapped.'] })).toEqual(['W', 'R']);
     expect(manaOf({ subTypes: ['ISLAND', 'MOUNTAIN', 'PLAINS'] })).toEqual(['W', 'U', 'R']);
   });
-  it('leaves choices with a price, any color, and unreadable sources to the player', () => {
-    expect(manaOf({ rules: ['{T}: Add {C}.', '{T}: Add {W} or {U}. Adarkar Wastes deals 1 damage to you.'] })).toBeNull();
-    expect(manaOf({ rules: ['{T}: Add {G}.', '{T}, Pay 1 life: Add {B}.'] })).toBeNull();
+  it('leaves choices with a price, any color, and unreadable sources to the player while keeping painless abilities', () => {
+    expect(manaOf({ rules: ['{T}: Add {C}.', '{T}: Add {W} or {U}. Adarkar Wastes deals 1 damage to you.'] })).toEqual(['C']);
+    expect(manaOf({ rules: ['{T}: Add {G}.', '{T}, Pay 1 life: Add {B}.'] })).toEqual(['G']);
+    expect(manaOf({ rules: ['{T}, Pay 1 life: Add {B}.'] })).toBeNull();
     expect(manaOf({ rules: ['{T}: Add one mana of any color.'] })).toBeNull();
     expect(manaOf({ rules: ['Flying'] })).toBeUndefined();
   });
@@ -218,8 +219,9 @@ describe('any-color and painful sources', () => {
     expect(manaOf(signet, { anyColor: true })).toEqual(['W', 'U', 'B', 'R', 'G']);
     expect(manaOf(tower, { anyColor: true })).toBeNull();
     expect(manaOf(tower, { anyColor: true, commander: true })).toEqual(['W', 'U', 'B', 'R', 'G']);
-    expect(manaOf(painland, { anyColor: true })).toBeNull();
+    expect(manaOf(painland, { anyColor: true })).toEqual(['C']);
     expect(manaOf(painland, { painful: true })).toEqual(['W', 'U', 'C']);
+    expect(manaTier(painland, { painful: false })).toBe(0);
     expect(manaOf(confluence, { anyColor: true, painful: true })).toEqual(['W', 'U', 'B', 'R', 'G']);
     expect(manaOf(cityOfBrass, { anyColor: true })).toBeNull();
     expect(manaOf({ rules: ['{T}: Add one mana of any color. Spend this mana only to cast creature spells.'] }, { anyColor: true })).toBeNull();
