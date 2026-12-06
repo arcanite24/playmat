@@ -62,7 +62,7 @@ class InterrogationEffect extends OneShotEffect {
         if (player != null) {
             Cost cost = new PayLifeCost(3);
             if (!cost.canPay(source, source, player.getId(), game)
-                    || !player.chooseUse(Outcome.LoseLife, "Pay 3 life?", source, game)
+                    || !player.chooseUse(Outcome.LoseLife, "Pay 3 life to avoid discarding a card?", source, game)
                     || !cost.pay(source, game, source, player.getId(), false, null)) {
                 player.discardOne(false, false, source, game);
             }

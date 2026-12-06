@@ -350,7 +350,12 @@ export function ActionCluster({
 
   return (
     <section className={styles.cluster} aria-label="Your decision" aria-live="polite" data-pad data-turn>
-      {headline && <p className={[styles.headline, deciding ? styles.deciding : ''].join(' ')}><PromptText text={headline} /></p>}
+      {headline && (
+        <p className={[styles.headline, deciding ? styles.deciding : ''].join(' ')}>
+          {deciding && interaction.sourceLabel && <span className={styles.source}>{interaction.sourceLabel}</span>}
+          <PromptText text={headline} />
+        </p>
+      )}
       {fullControl && canAct && (
         <KeyTip keys={formatActionKeyboard(binds.fullControl) || null} label="Turn full control off">
           <button type="button" className={styles.fullControl} onClick={() => onFullControl?.(false)}>

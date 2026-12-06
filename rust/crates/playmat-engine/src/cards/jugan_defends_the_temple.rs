@@ -15,7 +15,7 @@ const NUMBERS: [&str; 21] = [
 /// +1/+1 counters on the creature that entered (`permanentEnteringBattlefield`, a `FixedTarget`)
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    if !choose_use(game, d, you, "Pay {X}?")? {
+    if !choose_use(game, d, you, "Pay {X} to put X +1/+1 counters on that creature?")? {
         return Some(());
     }
     let x = loop {

@@ -146,17 +146,37 @@ public class DoIfCostPaid extends OneShotEffect {
         }
     }
 
+    private static final java.util.regex.Pattern GENERIC_PAY_PROMPT = java.util.regex.Pattern.compile(
+            "^pay(?:\\s+(?:the\\s+cost|\\{[^?]+}|\\d+\\s+life|x\\s+life|life|mana))?\\s*\\?$",
+            java.util.regex.Pattern.CASE_INSENSITIVE
+    );
+
     private String makeChooseText(Game game, Ability source) {
         // static
         String res = chooseUseText;
 
-        // dynamic
-        if (res == null || res.isEmpty()) {
+        // dynamic (also enrich bare generic "Pay {N}?" prompts with what the effect does)
+        if (res == null || res.isEmpty() || GENERIC_PAY_PROMPT.matcher(res.trim()).matches()) {
             String effectText = executingEffects.getText(source.getModes().getMode());
-            if (!effectText.isEmpty() && effectText.charAt(effectText.length() - 1) == '.') {
+            if (effectText != null && !effectText.isEmpty() && effectText.charAt(effectText.length() - 1) == '.') {
                 effectText = effectText.substring(0, effectText.length() - 1);
             }
-            res = CardUtil.addCostVerb(cost.getText()) + (effectText.isEmpty() ? "" : " and " + effectText) + "?";
+            String otherwiseSummary = otherwiseEffects.getText(source.getModes().getMode());
+            if (otherwiseSummary != null && !otherwiseSummary.isEmpty() && otherwiseSummary.charAt(otherwiseSummary.length() - 1) == '.') {
+                otherwiseSummary = otherwiseSummary.substring(0, otherwiseSummary.length() - 1);
+            }
+            String costPrompt = (res != null && !res.trim().isEmpty()
+                    && !res.trim().equalsIgnoreCase("pay?")
+                    && !res.trim().equalsIgnoreCase("pay the cost?"))
+                    ? res.trim().substring(0, res.trim().length() - 1).trim()
+                    : CardUtil.addCostVerb(cost.getText());
+            if (effectText != null && !effectText.isEmpty()) {
+                res = costPrompt + " and " + effectText + "?";
+            } else if (otherwiseSummary != null && !otherwiseSummary.isEmpty()) {
+                res = costPrompt + "? (otherwise " + otherwiseSummary + ")";
+            } else {
+                res = costPrompt + "?";
+            }
             res = Character.toUpperCase(res.charAt(0)) + res.substring(1);
         }
 

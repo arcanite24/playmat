@@ -1,6 +1,8 @@
 import type { CardView, GameView, PermanentView } from '../../protocol/generated/views';
 import type { Command } from './interaction';
-import type { Prompt } from './prompt';
+import { stripMarkup, type Prompt } from './prompt';
+import { promptSourceId } from './promptSource';
+import { actingPlayerId } from './turnControl';
 
 /**
  * Choices the client makes, or starts, for the player when nothing is really being decided: a menu of one option, a
@@ -104,4 +106,128 @@ export function proliferatePicks(prompt: Prompt | null | undefined, view: GameVi
     }
   }
   return prompt.targets.filter((id) => picks.has(id));
+}
+
+const OBJECT_ID_RE = /object_id='([^']+)'/;
+const OPTIONAL_OR_MULTI_TARGET = /\b(up to|any number|or more|or fewer|two target|three target|four target|each)\b/i;
+const ATTACK_OR_BLOCK_PROMPT = /\b(to attack|attacker to block)\b/i;
+
+const HARMFUL_PLAYER_RULES = [
+  /\bdeals?\b[^.]*\bdamage to (?:any target|target player|target opponent|that player)\b/i,
+  /\b(?:target|that) (?:player|opponent)\b[^.]*\bloses?\b[^.]*\blife\b/i,
+  /\b(?:target|that) (?:player|opponent)\b[^.]*\bdiscards?\b/i,
+  /\b(?:target|that) (?:player|opponent)\b[^.]*\bsacrifices?\b/i,
+  /\b(?:target|that) (?:player|opponent)\b[^.]*\bmills?\b/i,
+  /\b(?:target|that) (?:player|opponent) reveals? their hand\b/i,
+  /\blook at target (?:player|opponent)'s hand\b/i,
+  /\b(?:target|that) (?:player|opponent) exiles?\b/i,
+  /\bexile\b[^.]*\b(?:from )?target (?:player|opponent)'s (?:graveyard|hand|library)\b/i,
+  /\b(?:target|that) (?:player|opponent)\b[^.]*\b(?:gets?\b[^.]*\bpoison|skips?\b|can't gain life|can't cast)\b/i,
+  /\bcontrol target (?:player|opponent)\b/i,
+  /\b(?:destroy|exile|tap)\b[^.]*\btarget (?:player|opponent) controls\b/i,
+];
+
+const BENEFICIAL_PLAYER_RULES = [
+  /\b(?:target|that) player draws?\b/i,
+  /\b(?:target|that) player gains?\b[^.]*\blife\b/i,
+  /\bprevent\b[^.]*\bdamage\b[^.]*\b(?:any target|target player)\b/i,
+  /\b(?:target|that) player\b[^.]*\b(?:creates?\b|untaps?\b|takes? an extra turn|adds?\s*\{|gets?\s*\{E\}|searches? their library|shuffles? their graveyard into their library)\b/i,
+  /\b(?:target|that) player returns?\b[^.]*\bto their (?:hand|battlefield)\b/i,
+];
+
+function findSourceCard(prompt: Prompt, view: GameView | null | undefined): CardView | null {
+  if (!view) return null;
+  const sourceId = promptSourceId(prompt) ?? OBJECT_ID_RE.exec(prompt.message)?.[1] ?? null;
+  const stackItems = Object.values(view.stack ?? {});
+  if (sourceId) {
+    const onStack = view.stack?.[sourceId]
+      ?? stackItems.find((item) => (item as CardView & { sourceCard?: CardView }).sourceCard?.id === sourceId);
+    if (onStack) return onStack;
+    for (const player of view.players ?? []) {
+      const hit = player.battlefield?.[sourceId] ?? player.graveyard?.[sourceId] ?? player.exile?.[sourceId];
+      if (hit) return hit;
+    }
+    if (view.myHand?.[sourceId]) return view.myHand[sourceId];
+  }
+  return stackItems.length > 0 ? stackItems[stackItems.length - 1] : null;
+}
+
+/** Strips parenthetical reminder text so keywords do not confuse rules-text classification. */
+function cleanRules(card: CardView | null): string {
+  if (!card) return '';
+  const sourceCard = (card as CardView & { sourceCard?: CardView }).sourceCard;
+  const raw = (card.rules?.length ? card.rules : sourceCard?.rules ?? []).map(stripMarkup).join(' ');
+  return raw.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export type PlayerTargetDirection = 'self' | 'opponent' | null;
+
+/** Classifies whether a player-targeting spell or ability wants yourself or your opponent. */
+export function classifyPlayerTargetDirection(
+  rulesText: string,
+  serverOutcome?: unknown,
+  opponentLife?: number,
+): PlayerTargetDirection {
+  const isPreventDamage = /\bprevent\b[^.]*\bdamage\b/i.test(rulesText);
+  const harmful = HARMFUL_PLAYER_RULES.some((re, idx) => (idx === 0 && isPreventDamage ? false : re.test(rulesText)));
+  const beneficial = BENEFICIAL_PLAYER_RULES.some((re) => re.test(rulesText));
+
+  // Sign in Blood / Night's Whisper style ("target player draws ... and loses ... life"):
+  // leave manual when the opponent is low enough that targeting them could be lethal.
+  const drawAndLoseLife = /\b(?:target|that) player draws?\b/i.test(rulesText)
+    && /\bloses?\b[^.]*\blife\b/i.test(rulesText);
+  if (drawAndLoseLife) {
+    return opponentLife !== undefined && opponentLife <= 4 ? null : 'self';
+  }
+
+  if (serverOutcome === 'good') {
+    return harmful && !beneficial ? null : 'self';
+  }
+  if (serverOutcome === 'bad') {
+    return beneficial && !harmful ? null : 'opponent';
+  }
+  if (harmful && !beneficial) return 'opponent';
+  if (beneficial && !harmful) return 'self';
+  return null;
+}
+
+/**
+ * In a 1v1 (two-player) game, when a single-target prompt can only target players, auto-picks the opponent for
+ * harmful effects (or "target opponent") and yourself for helpful effects. Returns null whenever the choice is
+ * ambiguous, optional, multiplayer, or includes non-player targets.
+ */
+export function autoPlayerTargetPick(
+  prompt: Prompt | null | undefined,
+  view: GameView | null | undefined,
+  myId: string | null,
+): string | null {
+  if (prompt?.kind !== 'target' || prompt.cards !== null || !myId) return null;
+  if (prompt.marker === 'startingPlayer') return null;
+  if (prompt.chosen.length > 0 || prompt.doneLabel !== null) return null;
+  if (isProliferate(prompt as Prompt) || ATTACK_OR_BLOCK_PROMPT.test(prompt.text) || OPTIONAL_OR_MULTI_TARGET.test(prompt.text)) {
+    return null;
+  }
+  // Do not auto-target while controlling another player's turn (Mindslaver / Dominion Bracelet)
+  const acting = actingPlayerId(view);
+  if (acting && acting !== myId) return null;
+
+  const players = view?.players ?? [];
+  if (players.length !== 2) return null;
+  const opponent = players.find((player) => player.playerId && player.playerId !== myId);
+  const opponentId = opponent?.playerId ?? null;
+  if (!opponentId) return null;
+
+  const playerIds = new Set([myId, opponentId]);
+  if (prompt.targets.length === 0 || !prompt.targets.every((id) => playerIds.has(id))) return null;
+
+  // "target opponent" in 1v1 has only one legal target: the opponent
+  if (prompt.targets.length === 1 && prompt.targets[0] === opponentId && /\bopponent\b/i.test(prompt.text)) {
+    return opponentId;
+  }
+
+  const rules = cleanRules(findSourceCard(prompt, view));
+  const direction = classifyPlayerTargetDirection(rules, prompt.options.targetOutcome, opponent?.life);
+  if (direction === 'opponent') return prompt.targets.includes(opponentId) ? opponentId : null;
+  if (direction === 'self') return prompt.targets.includes(myId) ? myId : null;
+  return null;
 }

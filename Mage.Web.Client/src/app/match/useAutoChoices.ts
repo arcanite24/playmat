@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { crewNeed } from '../../core/game/autoCrew';
-import { identicalPick, proliferatePicks, singleChoice } from '../../core/game/autoChoice';
+import { autoPlayerTargetPick, identicalPick, proliferatePicks, singleChoice } from '../../core/game/autoChoice';
 import type { GameSession, GameSessionState } from '../../core/game/gameSession';
 
 const ANSWER_DELAY_MS = 200;
@@ -95,5 +95,32 @@ export function useSmartPreselect(session: GameSession, state: GameSessionState,
       session.click(next);
     }, ANSWER_DELAY_MS);
     return () => clearTimeout(timer);
+  }, [enabled, awaitingServer, interaction, prompt, view, myId, session]);
+}
+
+/**
+ * Auto-select target player in 1v1: when a single-target prompt can only target players in a two-player game,
+ * clicks the opponent for harmful effects or yourself for beneficial ones.
+ */
+export function useAutoTargetPlayer(session: GameSession, state: GameSessionState, myId: string | null, enabled: boolean) {
+  const acted = useRef<string | null>(null);
+  const { interaction, awaitingServer, view } = state;
+  const prompt = interaction.prompt;
+  useEffect(() => {
+    if (prompt?.kind !== 'target' || interaction.mode !== 'target') {
+      acted.current = null;
+      return;
+    }
+    if (!enabled || awaitingServer) return;
+    const key = promptKey(state);
+    if (key === acted.current) return;
+    const pick = autoPlayerTargetPick(prompt, view, myId);
+    if (!pick) return;
+    const timer = setTimeout(() => {
+      acted.current = key;
+      session.click(pick);
+    }, ANSWER_DELAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key is read from the interaction
   }, [enabled, awaitingServer, interaction, prompt, view, myId, session]);
 }

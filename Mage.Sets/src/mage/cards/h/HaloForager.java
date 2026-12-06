@@ -75,7 +75,7 @@ class HaloForagerPayEffect extends OneShotEffect {
     public boolean apply(Game game, Ability source) {
         Player player = game.getPlayer(source.getControllerId());
         ManaCosts cost = new ManaCostsImpl<>("{X}");
-        if (player == null || !player.chooseUse(outcome, "Pay " + cost.getText() + "?", source, game)) {
+        if (player == null || !player.chooseUse(outcome, "Pay " + cost.getText() + " to cast an instant or sorcery card with mana value X from a graveyard?", source, game)) {
             return false;
         }
         int costX = player.announceX(0, Integer.MAX_VALUE, "Announce the value for {X} (pay to free cast)", game, source, true);

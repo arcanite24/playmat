@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameView, PermanentView } from '../../protocol/generated/views';
-import { identicalPick, proliferatePicks, singleChoice } from './autoChoice';
+import { autoPlayerTargetPick, identicalPick, proliferatePicks, singleChoice } from './autoChoice';
 import type { Prompt } from './prompt';
 
 const base = { message: '', options: {} };
@@ -57,5 +57,62 @@ describe('proliferatePicks', () => {
       ],
     } as unknown as GameView;
     expect(proliferatePicks(prompt, view, 'me')).toEqual(['opp', 'walker', 'hydra']);
+  });
+});
+
+describe('autoPlayerTargetPick', () => {
+  const duelView = (stackRules: string[], extra: Partial<GameView> = {}, oppLife = 20) => ({
+    myPlayerId: 'me',
+    players: [
+      { playerId: 'me', life: 20, battlefield: {} },
+      { playerId: 'opp', life: oppLife, battlefield: {} },
+    ],
+    stack: stackRules.length ? { s1: { id: 's1', name: 'Spell', rules: stackRules } } : {},
+    ...extra,
+  }) as unknown as GameView;
+
+  it('picks opponent for harmful spells and target opponent in 1v1', () => {
+    const bolt = target(['me', 'opp'], { text: 'Select any target', required: false });
+    expect(autoPlayerTargetPick(bolt, duelView(['{this} deals 3 damage to any target.']), 'me')).toBe('opp');
+
+    const thoughtseize = target(['me', 'opp'], { text: 'Select target player', required: false });
+    expect(autoPlayerTargetPick(thoughtseize, duelView(['Target player reveals their hand. You choose a nonland card from it. That player discards that card.']), 'me')).toBe('opp');
+
+    const duress = target(['opp'], { text: 'Select target opponent', required: false });
+    expect(autoPlayerTargetPick(duress, duelView([]), 'me')).toBe('opp');
+  });
+
+  it('picks yourself for beneficial spells in 1v1', () => {
+    const draw = target(['me', 'opp'], { text: 'Select target player', required: false });
+    expect(autoPlayerTargetPick(draw, duelView(['Target player draws three cards.']), 'me')).toBe('me');
+
+    const gain = target(['me', 'opp'], { text: 'Select target player', required: false });
+    expect(autoPlayerTargetPick(gain, duelView(['Target player gains 4 life.']), 'me')).toBe('me');
+  });
+
+  it('honours server targetOutcome metadata (including modal spells)', () => {
+    const modalGood = target(['me', 'opp'], { text: 'Select target player', required: false, options: { targetOutcome: 'good' } });
+    expect(autoPlayerTargetPick(modalGood, duelView([]), 'me')).toBe('me');
+
+    const modalBad = target(['me', 'opp'], { text: 'Select target player', required: false, options: { targetOutcome: 'bad' } });
+    expect(autoPlayerTargetPick(modalBad, duelView([]), 'me')).toBe('opp');
+  });
+
+  it('stays manual for non-player targets, multiplayer, optional targets, starting player, hexproof mismatches, and lethal Sign in Blood', () => {
+    // Creature also legal
+    expect(autoPlayerTargetPick(target(['me', 'opp', 'c1'], { text: 'Select any target', required: false }), duelView(['{this} deals 3 damage to any target.']), 'me')).toBeNull();
+    // Multiplayer (3 players)
+    const multi = { myPlayerId: 'me', players: [{ playerId: 'me' }, { playerId: 'o1' }, { playerId: 'o2' }], stack: { s1: { rules: ['Target player discards a card.'] } } } as unknown as GameView;
+    expect(autoPlayerTargetPick(target(['me', 'o1', 'o2'], { text: 'Select target player', required: false }), multi, 'me')).toBeNull();
+    // Optional "up to one" target (doneLabel set)
+    expect(autoPlayerTargetPick(target(['me', 'opp'], { text: 'Select up to one target player', required: false, doneLabel: 'Done' }), duelView(['Target player draws a card.']), 'me')).toBeNull();
+    // Pre-game play/draw choice
+    expect(autoPlayerTargetPick(target(['me', 'opp'], { text: 'Choose who goes first', marker: 'startingPlayer' }), duelView([]), 'me')).toBeNull();
+    // Opponent has hexproof so only self is legal for a harmful spell: never auto-target yourself!
+    expect(autoPlayerTargetPick(target(['me'], { text: 'Select target player', required: false }), duelView(['{this} deals 3 damage to any target.']), 'me')).toBeNull();
+    // Sign in Blood: picks self normally, stays manual if opponent could die to the life loss
+    const sib = target(['me', 'opp'], { text: 'Select target player', required: false });
+    expect(autoPlayerTargetPick(sib, duelView(['Target player draws two cards and loses 2 life.']), 'me')).toBe('me');
+    expect(autoPlayerTargetPick(sib, duelView(['Target player draws two cards and loses 2 life.'], {}, 2), 'me')).toBeNull();
   });
 });

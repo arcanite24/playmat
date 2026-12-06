@@ -89,7 +89,7 @@ class WanderingArchaicEffect extends OneShotEffect {
         }
         Cost cost = ManaUtil.createManaCost(2, false);
         if (cost.canPay(source, source, opponent.getId(), game)
-                && opponent.chooseUse(outcome, "Pay {2}?", source, game)
+                && opponent.chooseUse(outcome, "Pay {2} to prevent " + controller.getName() + " from copying " + spell.getName() + "?", source, game)
                 && cost.pay(source, game, source, opponent.getId(), false)) {
             return true;
         }

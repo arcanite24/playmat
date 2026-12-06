@@ -121,7 +121,7 @@ class EsperSentinelEffect extends OneShotEffect {
         Permanent permanent = game.getPermanentOrLKIBattlefield(source.getSourceId());
         if (controller != null && opponent != null && permanent != null) {
             Cost cost = ManaUtil.createManaCost(permanent.getPower().getValue(), false);
-            if (!opponent.chooseUse(Outcome.Benefit, "Pay " + cost.getText() + "?", source, game)
+            if (!opponent.chooseUse(Outcome.Benefit, "Pay " + cost.getText() + " to prevent " + controller.getName() + " from drawing a card?", source, game)
                     || !cost.pay(source, game, source, opponent.getId(), false)) {
                 controller.drawCards(1, source, game);
             }

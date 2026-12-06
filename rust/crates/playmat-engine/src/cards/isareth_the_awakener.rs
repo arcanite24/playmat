@@ -18,7 +18,7 @@ const RULE: &str = "return target creature card with mana value X from your grav
 /// card in your graveyard with mana value X
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    if !choose_use(game, d, you, "Pay {X}?")? {
+    if !choose_use(game, d, you, "Pay {X} to return a creature card with mana value X from your graveyard to the battlefield?")? {
         return Some(());
     }
     let x = loop {

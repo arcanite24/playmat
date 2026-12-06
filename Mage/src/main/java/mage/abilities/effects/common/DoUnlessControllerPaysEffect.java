@@ -53,7 +53,13 @@ public class DoUnlessControllerPaysEffect extends OneShotEffect {
             String message;
             if (chooseUseText == null) {
                 String effectText = executingEffects.getText(source.getModes().getMode());
-                message = "Pay " + cost.getText() + " to prevent (" + effectText.substring(0, effectText.length() - 1) + ")?";
+                if (effectText != null && effectText.endsWith(".")) {
+                    effectText = effectText.substring(0, effectText.length() - 1);
+                }
+                String costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(cost.getText()));
+                message = (effectText != null && !effectText.isEmpty())
+                        ? costPrompt + " to prevent (" + effectText + ")?"
+                        : costPrompt + "?";
             } else {
                 message = chooseUseText;
             }

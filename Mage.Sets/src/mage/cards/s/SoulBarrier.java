@@ -64,7 +64,7 @@ class SoulBarrierEffect extends OneShotEffect {
 
         if (player != null && permanent != null) {
             Cost cost = ManaUtil.createManaCost(2, false);
-            if (!(player.chooseUse(Outcome.Benefit, "Pay {2}?", source, game)
+            if (!(player.chooseUse(Outcome.Benefit, "Pay {2} to prevent Soul Barrier from dealing 2 damage to you?", source, game)
                     && cost.pay(source, game, source, player.getId(), false, null))) {
                 player.damage(2, source.getSourceId(), source, game);
             }

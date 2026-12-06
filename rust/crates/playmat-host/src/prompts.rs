@@ -19,15 +19,62 @@ fn refs(game: &Game, ids: &[ObjId]) -> Vec<String> {
 }
 
 /// What the question is about: the spell or ability being cast, put on the stack, or resolving
-fn about(game: &Game) -> String {
-    let item = game
-        .unpaid
+fn active_item(game: &Game) -> Option<&playmat_engine::state::StackItem> {
+    game.unpaid
         .and_then(|at| game.stack.get(at))
         .or(game.resolving_item.as_ref())
-        .or_else(|| game.targeting_trigger.then(|| game.stack.last()).flatten());
-    match item {
+        .or_else(|| game.targeting_trigger.then(|| game.stack.last()).flatten())
+}
+
+fn about(game: &Game) -> String {
+    match active_item(game) {
         Some(item) => format!(" ({})", object_html(game, item.card)),
         None => String::new(),
+    }
+}
+
+/// Whether a single-target player prompt is beneficial ("good") or harmful ("bad") to the target player,
+/// mirroring Java's `HumanPlayer.markTargetOutcome`.
+fn player_target_outcome(game: &Game) -> Option<&'static str> {
+    use playmat_engine::card::EffectDef;
+    let item = active_item(game)?;
+    let def = game.item_def(item);
+    let effects: &[EffectDef] = if let Some(d) = &item.delayed {
+        &d.effects
+    } else if let Some((k, _)) = item.ability {
+        match def.abilities.get(k).and_then(|a| a.triggered().map(|t| t.1).or_else(|| a.activated().map(|t| t.1))) {
+            Some(effs) => effs,
+            None => return None,
+        }
+    } else {
+        let spell = &def.spell;
+        if !item.modes.is_empty() && !spell.modes.is_empty() {
+            let m = item.modes[0];
+            spell.modes.get(m).map(|mode| mode.effects.as_slice()).unwrap_or(&spell.effects)
+        } else {
+            &spell.effects
+        }
+    };
+    let mut good = false;
+    let mut bad = false;
+    for e in effects {
+        match e {
+            EffectDef::DamageTargetEffect { .. }
+            | EffectDef::DamageMultiEffect { .. }
+            | EffectDef::LoseLifeTargetEffect { .. }
+            | EffectDef::DiscardTargetEffect { .. }
+            | EffectDef::SacrificeEffect { .. }
+            | EffectDef::MillCardsTargetEffect { .. } => bad = true,
+            EffectDef::DrawCardTargetEffect { .. }
+            | EffectDef::GainLifeTargetEffect { .. }
+            | EffectDef::PreventDamageToTargetEffect { .. } => good = true,
+            _ => {}
+        }
+    }
+    match (good, bad) {
+        (true, false) => Some("good"),
+        (false, true) => Some("bad"),
+        _ => None,
     }
 }
 
@@ -114,6 +161,11 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             // an optional ("you may") trigger's targets: its "may" is asked when it resolves (`HumanPlayer`)
             if game.targeting_optional_trigger {
                 options.insert("optionalTrigger".into(), json!(true));
+            }
+            if game.targeting_single && objs.is_empty() && !players.is_empty() && !game.asking_defender {
+                if let Some(outcome) = player_target_outcome(game) {
+                    options.insert("targetOutcome".into(), json!(outcome));
+                }
             }
             json!({"method": "GAME_TARGET", "data": {
                 "message": format!("Select {kind}{}", about(game)), "flag": required,

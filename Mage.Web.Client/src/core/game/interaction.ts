@@ -1,8 +1,9 @@
-import type { GameView, ManaType, PlayerAction } from '../../protocol/generated/views';
+import type { CardView, GameView, ManaType, PlayerAction } from '../../protocol/generated/views';
 import { assignmentAnswer, lethalFirst, parseDamageAssignment } from './damageAssignment';
-import { poolId, poolTypes } from './payment';
+import { parsePayment, poolId, poolTypes } from './payment';
 import { roomChoice } from './dungeon';
-import type { Prompt } from './prompt';
+import { stripMarkup, type AskPrompt, type PlayManaPrompt, type Prompt } from './prompt';
+import { promptSourceId } from './promptSource';
 import { actingPlayerId } from './turnControl';
 
 /** An answer to the server, independent of how the UI produced it. */
@@ -48,6 +49,8 @@ export interface Interaction {
   prompt: Prompt | null;
   /** short instruction for the prompt bar */
   headline: string;
+  /** source card name for context when not already named in the headline (e.g. Rhystic Study) */
+  sourceLabel?: string | null;
   /** ids (cards, permanents, players, stack objects) the player may click, and what a click sends */
   clickable: ReadonlyMap<string, Command>;
   /** ids currently chosen in this prompt (targets, attackers, blockers) */
@@ -90,6 +93,88 @@ export function optionalTriggerHeadline(text: string): string {
   const base = text.trim();
   if (!base) return OPTIONAL_TRIGGER_NOTE;
   return `${/[.!?]$/.test(base) ? base : `${base}.`} ${OPTIONAL_TRIGGER_NOTE}`;
+}
+
+const SHORT_ID_TAG = /\s*\[[0-9a-z]+\]\s*$/i;
+const GENERIC_PAY_ASK = /^pay(?:\s+(?:the\s+cost|\{[^?]+}|\d+\s+life|x\s+life|life|mana))?\s*\?$/i;
+
+function cardDisplayName(card: CardView | undefined | null): string {
+  if (!card) return '';
+  const sourceCard = (card as CardView & { sourceCard?: CardView }).sourceCard;
+  const raw = sourceCard?.name || card.name || '';
+  return raw === 'Ability' ? '' : raw.trim();
+}
+
+function findPromptSourceCard(prompt: Prompt, view: GameView | null | undefined): CardView | null {
+  if (!view) return null;
+  const sourceId = promptSourceId(prompt);
+  const stackItems = Object.values(view.stack ?? {});
+  if (sourceId) {
+    const onStack = view.stack?.[sourceId]
+      ?? stackItems.find((item) => (item as CardView & { sourceCard?: CardView }).sourceCard?.id === sourceId);
+    if (onStack) return onStack;
+    for (const player of view.players ?? []) {
+      const hit = player.battlefield?.[sourceId] ?? player.graveyard?.[sourceId] ?? player.exile?.[sourceId];
+      if (hit) return hit;
+    }
+    if (view.myHand?.[sourceId]) return view.myHand[sourceId];
+  }
+  return stackItems.length > 0 ? stackItems[stackItems.length - 1] : null;
+}
+
+/** Clean card name from `options.secondMessage` (HTML and short id tag removed), ignoring dungeon/pile metadata. */
+export function promptSourceLabel(prompt: Prompt, headline: string): string | null {
+  const raw = prompt.options?.secondMessage;
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const clean = stripMarkup(raw).replace(SHORT_ID_TAG, '').trim();
+  if (!clean || /^dungeon:/i.test(clean) || /\bface-down pile\b/i.test(clean)) return null;
+  if (headline.toLowerCase().includes(clean.toLowerCase())) return null;
+  return clean;
+}
+
+/** Formats a mana payment prompt cleanly as "Pay {2}{G} for Llanowar Elves" (never bare "Pay" or ugly "[1a2]"). */
+export function paymentHeadline(prompt: PlayManaPrompt, view: GameView | null | undefined): string {
+  const { cost, sourceName } = parsePayment(prompt);
+  const stackTop = Object.values(view?.stack ?? {}).at(-1);
+  const name = sourceName || cardDisplayName(stackTop);
+  if (cost && name) return `Pay ${cost} for ${name}`;
+  if (cost) return `Pay ${cost}`;
+  if (name) return `Pay mana for ${name}`;
+  const fallback = prompt.text.replace(SHORT_ID_TAG, '').trim();
+  return !fallback || /^pay$/i.test(fallback) ? 'Pay mana' : fallback;
+}
+
+/** Enriches bare generic "Pay {N}?" / "Pay?" ask prompts using the source card's rules text or name. */
+export function askHeadline(prompt: AskPrompt, view: GameView | null | undefined): string {
+  const base = prompt.text.trim();
+  if (!GENERIC_PAY_ASK.test(base)) return prompt.text;
+  const sourceCard = findPromptSourceCard(prompt, view);
+  const second = typeof prompt.options?.secondMessage === 'string'
+    ? stripMarkup(prompt.options.secondMessage).replace(SHORT_ID_TAG, '').trim()
+    : '';
+  const sourceName = second && !/^dungeon:/i.test(second) ? second : cardDisplayName(sourceCard);
+  const rawRules = sourceCard
+    ? ((sourceCard.rules?.length ? sourceCard.rules : (sourceCard as CardView & { sourceCard?: CardView }).sourceCard?.rules) ?? [])
+    : [];
+  const cleanedRules = rawRules
+    .map((line) => stripMarkup(line.replace(/<i>[\s\S]*?<\/i>/gi, '')))
+    .join(' ')
+    .replace(/\{this\}/gi, sourceName || 'this')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleanedRules) {
+    const outcome = /(?:if you do,|when you do,|if they don't,|if you don't,|otherwise,)\s*(.+)$/i.exec(cleanedRules);
+    const detail = (outcome ? outcome[0] : cleanedRules).trim().replace(/\.$/, '');
+    if (detail) {
+      const clipped = detail.length > 140 ? `${detail.slice(0, 137).trim()}...` : detail;
+      return `${base} (${clipped})`;
+    }
+  }
+  if (sourceName) {
+    const stem = base.replace(/\?$/, '').trim();
+    return `${stem} for ${sourceName}?`;
+  }
+  return base;
 }
 
 function clickMap(ids: Iterable<string>): Map<string, Command> {
@@ -258,19 +343,22 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
       };
     }
 
-    case 'ask':
+    case 'ask': {
       // which dungeon room next, or a face-down vs face-up pile choice (Curator of Destinies): a dedicated panel
       if (!prompt.isMulligan && (roomChoice(prompt, null) || faceDownPileChoice(prompt))) return panel(prompt);
+      const headline = askHeadline(prompt, view);
       return {
         mode: prompt.isMulligan ? 'mulligan' : 'question',
         prompt,
-        headline: prompt.text,
+        headline,
+        sourceLabel: prompt.isMulligan ? null : promptSourceLabel(prompt, headline),
         clickable: EMPTY_MAP,
         selected: EMPTY_SET,
         // the main button is the negative answer; the affirmative stays secondary
         mainButton: { label: prompt.noLabel, command: { type: 'boolean', value: false }, tone: 'primary' },
         secondaryButtons: [{ label: prompt.yesLabel, command: { type: 'boolean', value: true }, tone: 'secondary' }],
       };
+    }
 
     case 'playMana': {
       const secondary: PromptButton[] = [];
@@ -283,7 +371,7 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
       return {
         mode: 'payMana',
         prompt,
-        headline: prompt.text,
+        headline: paymentHeadline(prompt, view),
         clickable,
         selected: EMPTY_SET,
         // X costs finish with any boolean; for normal costs any boolean cancels the spell

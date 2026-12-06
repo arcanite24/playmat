@@ -67,7 +67,7 @@ class ForceOfNatureEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
         if (controller != null) {
             Cost cost = new ManaCostsImpl<>("{G}{G}{G}{G}");
-            if (!(controller.chooseUse(Outcome.Benefit, "Pay {G}{G}{G}{G}?", source, game)
+            if (!(controller.chooseUse(Outcome.Benefit, "Pay {G}{G}{G}{G} to prevent Force of Nature from dealing 8 damage to you?", source, game)
                     && cost.pay(source, game, source, controller.getId(), false, null))) {
                 controller.damage(8, source.getSourceId(), source, game);
             }

@@ -16,7 +16,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if energy(game, you) <= 7 {
         return Some(());
     }
-    if !choose_use(game, d, you, "Pay eight {E} to use this? ")? {
+    if !choose_use(game, d, you, "Pay eight {E} to untap all creatures you control and take an additional combat phase?")? {
         return Some(());
     }
     add_energy(game, you, -8);

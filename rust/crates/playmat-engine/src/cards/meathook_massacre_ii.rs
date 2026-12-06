@@ -15,7 +15,9 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("MeathookMassacreII.MeathookM
 /// counter
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some((died, player)) = cx.item.died else { return Some(()) };
-    if choose_use(game, d, player, "Pay 3 life to prevent this effect?")?
+    let card_name = game.obj(died).name().to_string();
+    let msg = format!("Pay 3 life to prevent {} from returning {card_name} under their control?", log::player(cx.controller()));
+    if choose_use(game, d, player, &msg)?
         && game.player(player).life >= 3
         && pay_cost(game, d, player, cx.source_id(), &CostDef::PayLifeCost { amount: 3 })
     {

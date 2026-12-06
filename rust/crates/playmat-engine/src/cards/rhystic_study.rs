@@ -14,7 +14,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if !choose_use(game, d, you, &format!("Draw a card ({name})"))? {
         return Some(());
     }
-    if choose_use(game, d, opponent, "Pay {1}?")? {
+    let msg = format!("Pay {{1}} to prevent {} from drawing a card?", log::player(you));
+    if choose_use(game, d, opponent, &msg)? {
         let paid = pay_mana(game, d, opponent, &ManaCost::parse("{1}").ok()?);
         if d.stopped() {
             return None;

@@ -97,7 +97,13 @@ public class DoUnlessTargetPlayerOrTargetsControllerPaysEffect extends OneShotEf
             String message;
             if (chooseUseText == null) {
                 String effectText = executingEffects.getText(source.getModes().getMode());
-                message = "Pay " + costValueMessage + " to prevent (" + effectText.substring(0, effectText.length() - 1) + ")?";
+                if (effectText != null && effectText.endsWith(".")) {
+                    effectText = effectText.substring(0, effectText.length() - 1);
+                }
+                String costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(costValueMessage));
+                message = (effectText != null && !effectText.isEmpty())
+                        ? costPrompt + " to prevent (" + effectText + ")?"
+                        : costPrompt + "?";
             } else {
                 message = chooseUseText;
             }

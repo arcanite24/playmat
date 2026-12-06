@@ -15,7 +15,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let cost = CostDef::SacrificeTargetCost { filter: cx.filters[0].clone(), amount: 2 };
     let mut paid = false;
     if can_pay_cost(game, player, cx.source_id(), &cost)
-        && choose_use(game, d, player, "Pay sacrifice two nonland, nontoken permanents to prevent (you draw two cards)?")?
+        && choose_use(game, d, player, "Sacrifice two nonland, nontoken permanents to prevent (you draw two cards)?")?
     {
         paid = pay_cost(game, d, player, cx.source_id(), &cost);
         if d.stopped() {

@@ -78,7 +78,7 @@ class NumaJoragaChieftainEffect extends OneShotEffect {
             return false;
         }
         ManaCosts cost = new ManaCostsImpl<>("{X}{X}");
-        if (!player.chooseUse(Outcome.BoostCreature, "Pay " + cost.getText() + "?", source, game)) {
+        if (!player.chooseUse(Outcome.BoostCreature, "Pay " + cost.getText() + " to distribute X +1/+1 counters among Elves?", source, game)) {
             return false;
         }
         // TODO: add some AI hints by min/max values

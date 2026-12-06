@@ -17,7 +17,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let name = game.obj(src).name().to_string();
     let mut paid = false;
     if can_pay_cost(game, player, src, &cost)
-        && choose_use(game, d, player, &format!("Pay sacrifice a creature to prevent ({name} deals 2 damage to that player)?"))?
+        && choose_use(game, d, player, &format!("Sacrifice a creature to prevent ({name} deals 2 damage to that player)?"))?
     {
         paid = pay_cost(game, d, player, src, &cost);
         if d.stopped() {

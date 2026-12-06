@@ -12,6 +12,7 @@ import mage.game.Game;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
+import mage.util.CardUtil;
 
 import java.util.Locale;
 
@@ -46,9 +47,10 @@ public class EchoEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
         if (controller != null
                 && source.getSourceObjectIfItStillExists(game) != null) {
+            String sourceName = source.getSourceObjectIfItStillExists(game).getName();
             if (!game.getContinuousEffects().asThough(source.getSourceId(), AsThoughEffectType.PAY_0_ECHO, source, source.getControllerId(), game).isEmpty()) {
                 Cost altCost = new GenericManaCost(0);
-                if (controller.chooseUse(Outcome.Benefit, "Pay {0} instead of the echo cost?", source, game)) {
+                if (controller.chooseUse(Outcome.Benefit, "Pay {0} instead of the echo cost for " + sourceName + "?", source, game)) {
                     altCost.clearPaid();
                     if (altCost.pay(source, game, source, source.getControllerId(), false, null)) {
                         game.fireEvent(GameEvent.getEvent(GameEvent.EventType.ECHO_PAID, source.getSourceId(), source, source.getControllerId()));
@@ -56,7 +58,8 @@ public class EchoEffect extends OneShotEffect {
                     }
                 }
             }
-            if (controller.chooseUse(Outcome.Benefit, "Pay " + cost.getText() + '?', source, game)) {
+            String costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(cost.getText()));
+            if (controller.chooseUse(Outcome.Benefit, costPrompt + " for echo (otherwise sacrifice " + sourceName + ")?", source, game)) {
                 cost.clearPaid();
                 if (cost.pay(source, game, source, source.getControllerId(), false, null)) {
                     game.fireEvent(GameEvent.getEvent(GameEvent.EventType.ECHO_PAID, source.getSourceId(), source, source.getControllerId()));

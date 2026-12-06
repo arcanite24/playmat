@@ -132,7 +132,7 @@ class RemnantOfTheRisingStarEffect extends OneShotEffect {
         Player player = game.getPlayer(source.getControllerId());
         ManaCosts<ManaCost> cost = new ManaCostsImpl<>("{X}");
         if (player == null || !player.chooseUse(
-                Outcome.BoostCreature, "Pay " + cost.getText() + "?", source, game
+                Outcome.BoostCreature, "Pay " + cost.getText() + " to put X +1/+1 counters on that creature?", source, game
         )) {
             return false;
         }

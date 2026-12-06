@@ -62,7 +62,7 @@ class HasranOgressEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
         if (controller != null) {
             Cost cost = new ManaCostsImpl<>("{2}");
-            if (!(controller.chooseUse(Outcome.Benefit, "Pay {2}?", source, game)
+            if (!(controller.chooseUse(Outcome.Benefit, "Pay {2} to prevent Hasran Ogress from dealing 3 damage to you?", source, game)
                     && cost.pay(source, game, source, controller.getId(), false, null))) {
                 controller.damage(3, source.getSourceId(), source, game);
             }

@@ -56,16 +56,14 @@ public class SacrificeSourceUnlessPaysEffect extends OneShotEffect {
                 costToPay = ManaUtil.createManaCost(genericMana, game, source, this);
                 costValueMessage = "{" + genericMana.calculate(game, source, this) + "}";
             }
-            String message = "";
-            String logMessage = "";
+            String logMessage;
             if (costToPay instanceof ManaCost) {
-                message += "Pay " + costValueMessage;
-                logMessage += "pay " + costValueMessage;
-            } else if (costValueMessage.length() > 1) {
-                message += CardUtil.getTextWithFirstCharUpperCase(costValueMessage);
-                logMessage += costValueMessage;
+                logMessage = "pay " + costValueMessage;
+            } else {
+                logMessage = costValueMessage;
             }
-            message += '?';
+            String costPrompt = CardUtil.getTextWithFirstCharUpperCase(CardUtil.addCostVerb(costValueMessage));
+            String message = costPrompt + " to keep " + sourcePermanent.getName() + " (otherwise sacrifice it)?";
 
             costToPay.clearPaid();
             if (costToPay.canPay(source, source, source.getControllerId(), game)

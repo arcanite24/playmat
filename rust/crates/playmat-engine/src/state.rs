@@ -1293,6 +1293,8 @@ pub struct Game {
     /// choosing the targets of a triggered ability as it goes on the stack (`put_triggers`): the host names the
     /// trigger's source in the prompt
     pub targeting_trigger: bool,
+    /// choosing a single required target (`min == 1 && max == 1`), so the host can expose `targetOutcome`
+    pub targeting_single: bool,
     /// custom button labels for the open `Query::YesNo` (`UI.left.btn.text`, `UI.right.btn.text`): `OrCost`'s two
     /// costs ("Discard a card", "Pay 3 life"), "Odd"/"Even", etc.
     pub yes_no_buttons: Option<(String, String)>,
@@ -1812,6 +1814,7 @@ impl Game {
             asking_defender: false,
             targeting_optional_trigger: false,
             targeting_trigger: false,
+            targeting_single: false,
             yes_no_buttons: None,
             crewing: None,
             card_prompt: None,
