@@ -171,7 +171,7 @@ def refit_value(net, critic, data, train_idx, test_idx, dev, bs, report, q_mix=0
     rng = np.random.default_rng(1)
     blocks = _select_epoch_blocks(data, min(len(train_idx), 250_000), 0, rng, recency_decay=recency_decay, recency_half_life=recency_half_life)
     cand = np.concatenate([np.arange(s, min(s + 512, len(data))) for s in blocks]) if len(blocks) else train_idx
-    cand = cand[(data.game[cand] % 10) != 0]
+    cand = cand[((data.game[cand] // 2) % 10) != 0]
     perm = rng.permutation(cand)[:200_000]
     # Keep trunk & val_drop deterministic during frozen-trunk linear/MLP value refit
     net.eval()
@@ -217,9 +217,9 @@ def oracle_ckpt_fingerprint(oracle_dir):
     return f"or_{base}_{h.hexdigest()[:12]}"
 
 
-def precompute_oracle_targets(oracle_net, data, dev, bs=2048, active_mask=None):
-    """Computes frozen Oracle value targets (both scalar mean AND full HL-Gauss K-bin distribution when K > 1)
-    plus omniscient per-action Q predictions (`oracle_act_q`) across `data` (16-byte aligned buckets + frozen)."""
+def precompute_oracle_targets(oracle_net, data, dev, bs=2048, active_mask=None, use_hid=True):
+    """Computes frozen Oracle/Teacher value targets (both scalar mean AND full HL-Gauss K-bin distribution when K > 1)
+    plus per-action Q predictions (`oracle_act_q`) across `data` (16-byte aligned buckets + frozen)."""
     t0 = time.time()
     oracle_net.eval()
     orig_or = getattr(oracle_net, "_orig_mod", oracle_net)
@@ -233,13 +233,13 @@ def precompute_oracle_targets(oracle_net, data, dev, bs=2048, active_mask=None):
     has_or_aq = hasattr(orig_or, "forward_with_act_q")
     out_aq = np.full(len(data.act_q), np.nan, dtype=np.float16) if has_or_aq else None
     amp_or = dev.type == "cuda"
-    elig = (data.game % 10) != 0
+    elig = ((data.game // 2) % 10) != 0
     if active_mask is not None:
         elig = elig & np.asarray(active_mask, dtype=bool)
     active = np.nonzero(elig)[0]
     if len(active) == 0:
         return out_v, out_probs, out_aq
-    tot_eh = data.n_ent[active].astype(np.int32) + data.n_hid[active].astype(np.int32)
+    tot_eh = data.n_ent[active].astype(np.int32) + (data.n_hid[active].astype(np.int32) if use_hid else 0)
     sort_key = tot_eh * 256 + data.n_act[active].astype(np.int32)
     order = active[np.argsort(sort_key, kind="mergesort")]
     n_act_tot = len(order)
@@ -248,7 +248,7 @@ def precompute_oracle_targets(oracle_net, data, dev, bs=2048, active_mask=None):
     with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp_or):
         for i in range(0, n_act_tot, bs):
             j = order[i : min(i + bs, n_act_tot)]
-            max_eh = int((data.n_ent[j] + data.n_hid[j]).max())
+            max_eh = int((data.n_ent[j] + (data.n_hid[j] if use_hid else 0)).max())
             max_e_only = int(data.n_ent[j].max())
             max_na = int(data.n_act[j].max())
             # Align `T_tot` to `{32, 48, 64, 80, 112, 128}` (`% 16 == 0`) for Cutlass/cuDNN Fused Bias SDPA!
@@ -256,10 +256,10 @@ def precompute_oracle_targets(oracle_net, data, dev, bs=2048, active_mask=None):
             b_e = 31 if max_e_only <= 31 else (63 if max_e_only <= 63 else 111)
             b_na = 16 if max_na <= 16 else 24
             if data.store is None:
-                b = data.batch_np_oracle(j, dev, max_tot_e=b_eh, max_a=b_na, feat_dtype=or_dt)
+                b = data.batch_np_oracle(j, dev, max_tot_e=(b_eh if use_hid else b_e), max_a=b_na, feat_dtype=or_dt)
             else:
                 b = data.batch(j, dev, trim=False, max_e=b_e, max_a=b_na, feat_dtype=or_dt)
-            ob = oracle_batch(b, hid_drop_p=0.0, training=False)
+            ob = oracle_batch(b, hid_drop_p=0.0, training=False) if use_hid else b
             if has_or_aq:
                 _, v_raw, _, aq_prob = oracle_net.forward_with_act_q(ob)
             else:
@@ -303,15 +303,17 @@ def load_or_compute_oracle_targets(
     hf_token=None,
     upload_cache=True,
     allow_subsampled=False,
+    use_hid=True,
 ):
-    """Per-round persistent Oracle target cache (`<cache_dir>/<oracle_tag>/<round>.npz` + optional HF dataset sync).
+    """Per-round persistent Oracle/Teacher target cache (`<cache_dir>/<oracle_tag>/<round>.npz` + optional HF sync).
     Loads pre-cached historical rounds in seconds and computes ONLY uncached delta rounds."""
     if not cache_dir and not hf_cache_repo:
-        return precompute_oracle_targets(oracle_net, data, dev, bs=bs)
+        return precompute_oracle_targets(oracle_net, data, dev, bs=bs, use_hid=use_hid)
     if not allow_subsampled and len(round_dirs) != data.num_dirs:
-        return precompute_oracle_targets(oracle_net, data, dev, bs=bs)
+        return precompute_oracle_targets(oracle_net, data, dev, bs=bs, use_hid=use_hid)
 
-    tag = oracle_ckpt_fingerprint(oracle_dir)
+    mode_suf = "" if use_hid else "_nohid"
+    tag = oracle_ckpt_fingerprint(oracle_dir) + mode_suf
     root_cache = os.path.abspath(cache_dir or os.path.join(os.path.dirname(os.path.abspath(round_dirs[0])), "_oracle_cache"))
     tag_dir = os.path.join(root_cache, tag)
     os.makedirs(tag_dir, exist_ok=True)
@@ -386,7 +388,7 @@ def load_or_compute_oracle_targets(
         print(f"TRAIN loaded persistent oracle cache ({tag}) for {loaded_rounds}/{len(round_names)} rounds in {time.time() - t_ld:.1f} s", flush=True)
 
     if uncached_r_indices:
-        dv, dp, daq = precompute_oracle_targets(oracle_net, data, dev, bs=bs, active_mask=uncached_mask)
+        dv, dp, daq = precompute_oracle_targets(oracle_net, data, dev, bs=bs, active_mask=uncached_mask, use_hid=use_hid)
         out_v[uncached_mask] = dv[uncached_mask]
         if out_probs is not None and dp is not None:
             out_probs[uncached_mask] = dp[uncached_mask]
@@ -773,13 +775,13 @@ def evaluate(net, critic, data, idx, dev, bs=2048, q_mix=0.0, pol_min_run=0, ora
     raw_ev = getattr(net, "_orig_mod", net)
     net.eval()
     acc_dt = torch.float32 if dev.type == "mps" else torch.float64
-    tot_gpu = torch.zeros(11, device=dev, dtype=acc_dt)
+    tot_gpu = torch.zeros(13, device=dev, dtype=acc_dt)
     n = len(idx)
     if n == 0:
         net.train()
         return {
-            "policy_ce": 0.0, "value_logloss": 0.0, "belief_logloss": 0.0, "critic_logloss": 0.0,
-            "accuracy": 0.0, "accuracy_not_quick": 0.0, "teacher_picks_quick": 0.0,
+            "policy_ce": 0.0, "value_logloss": 0.0, "step_value_logloss": 0.0, "belief_logloss": 0.0,
+            "critic_logloss": 0.0, "accuracy": 0.0, "accuracy_not_quick": 0.0, "teacher_picks_quick": 0.0,
         }
     if n > max_eval:
         step = max(n // max_eval, 1)
@@ -838,26 +840,37 @@ def evaluate(net, critic, data, idx, dev, bs=2048, q_mix=0.0, pol_min_run=0, ora
                 if v.ndim == 2:
                     v_mu = hl_gauss_mean(v).clamp(1e-6, 1.0 - 1e-6)
                     with torch.amp.autocast("cuda", enabled=False):
-                        val = F.binary_cross_entropy(v_mu.float().clamp(1e-6, 1.0 - 1e-6), b["z"].float())
+                        val_per = F.binary_cross_entropy(v_mu.float().clamp(1e-6, 1.0 - 1e-6), b["z"].float(), reduction="none")
                 else:
-                    val = F.binary_cross_entropy_with_logits(v.float(), b["z"].float())
+                    val_per = F.binary_cross_entropy_with_logits(v.float(), b["z"].float(), reduction="none")
+                val_step = val_per.mean()
+                gvw = b.get("game_val_w")
+                if gvw is not None:
+                    tot_gpu[11] += (val_per * gvw.float()).sum().to(acc_dt)
+                    tot_gpu[12] += gvw.float().sum().to(acc_dt)
                 m = b["pool_mask"].float()
                 bel = (F.binary_cross_entropy_with_logits(bl.float(), b["pool_hand"].float(), reduction="none") * m).sum() / m.sum().clamp(min=1)
                 crit = F.binary_cross_entropy_with_logits(critic(b), b["z"]) if critic is not None else torch.zeros((), device=v.device)
                 acc = right.mean()
                 acc_off = (right * off).sum() / off.sum().clamp(min=1)
                 quick = 1.0 - off.mean()
-                batch_vec = torch.stack([pol.float(), val.float(), bel.float(), crit.float(), acc.float(), acc_off.float(), quick.float()]).to(acc_dt)
+                batch_vec = torch.stack([pol.float(), val_step.float(), bel.float(), crit.float(), acc.float(), acc_off.float(), quick.float()]).to(acc_dt)
                 tot_gpu[:7] += batch_vec * wj
 
     net.train()
     tot_np = tot_gpu.cpu().numpy()
-    pol, val, bel, crit, acc, acc_off, quick = (tot_np[:7] / max(n, 1)).tolist()
-    rec_pol_sum, rec_right_nq, rec_off_sum, rec_n = tot_np[7:].tolist()
+    pol, val_step, bel, crit, acc, acc_off, quick = (tot_np[:7] / max(n, 1)).tolist()
+    rec_pol_sum, rec_right_nq, rec_off_sum, rec_n, gval_sum, gval_w = tot_np[7:].tolist()
+    val_game = (gval_sum / gval_w) if gval_w > 0 else val_step
     res = {
         "policy_ce": (rec_pol_sum / rec_n) if (pol_min_run > 0 and rec_n > 0) else pol,
-        "value_logloss": val, "belief_logloss": bel, "critic_logloss": crit,
-        "accuracy": acc, "accuracy_not_quick": acc_off, "teacher_picks_quick": quick,
+        "value_logloss": val_game,
+        "step_value_logloss": val_step,
+        "belief_logloss": bel,
+        "critic_logloss": crit,
+        "accuracy": acc,
+        "accuracy_not_quick": acc_off,
+        "teacher_picks_quick": quick,
     }
     if pol_min_run > 0 and rec_off_sum > 0:
         res["recent_acc_nq"] = rec_right_nq / rec_off_sum
@@ -923,9 +936,12 @@ def _bucket_step_schedule(bs_target, grad_accum_arg, dev, oracle_mode=False, hea
     micro-batching so `oracle-txv3-92m` runs comfortably at `grad_ckpt=2` (< 13 GB VRAM) without OOM."""
     is_cuda = dev if isinstance(dev, bool) else (getattr(dev, "type", "") == "cuda")
     small_vram = False
+    vram_16g = False
     if not isinstance(dev, bool) and is_cuda and torch.cuda.is_available():
         idx_d = dev.index if dev.index is not None else torch.cuda.current_device()
-        small_vram = (torch.cuda.get_device_properties(idx_d).total_memory < 30 * (2**30))
+        tot_mem = torch.cuda.get_device_properties(idx_d).total_memory
+        small_vram = (tot_mem < 30 * (2**30))
+        vram_16g = (tot_mem < 18 * (2**30))
     elif isinstance(dev, bool) and dev and (oracle_mode or heavy_arch):
         small_vram = True
     out = []
@@ -934,7 +950,7 @@ def _bucket_step_schedule(bs_target, grad_accum_arg, dev, oracle_mode=False, hea
             accum = int(grad_accum_arg)
             m_bs = max(1, int(bs_target) // accum)
         elif int(bs_target) >= 2048 and is_cuda:
-            if small_vram and (oracle_mode or heavy_arch):
+            if vram_16g or (small_vram and (oracle_mode or heavy_arch)):
                 accum = (2, 4, 4)[b_id]
             else:
                 accum = (1, 2, 4)[b_id]
@@ -1062,8 +1078,9 @@ def build_parser():
     ap.add_argument("--seed", type=int, default=0, help="RNG seed for data shuffling, block sampling, and dropout diversity")
     ap.add_argument("--oracle-mode", action="store_true", help="train Perfect-Information Oracle Tx/TxV2/TxV3 seeing opponent hidden hand")
     ap.add_argument("--oracle-hid-drop", type=float, default=0.20, help="stochastic hidden-hand card masking probability during --oracle-mode training")
-    ap.add_argument("--oracle-dir", default=None, help="frozen Perfect-Information Oracle dir for value & act_q distillation")
+    ap.add_argument("--oracle-dir", default=None, help="frozen Perfect-Information Oracle or Teacher dir for value & act_q distillation")
     ap.add_argument("--oracle-mix", type=float, default=0.35, help="weight on oracle prediction in value/act_q targets when --oracle-dir is set")
+    ap.add_argument("--teacher-no-hid", action="store_true", help="evaluate --oracle-dir as an imperfect-information teacher (skip hidden hand concat)")
     ap.add_argument("--cache-oracle", nargs="?", const=1, type=int, default=1, help="precompute frozen --oracle-dir targets once before epoch 1 (1=on, 0=off)")
     ap.add_argument("--oracle-cache-dir", default=None, help="local directory for persistent per-round Oracle target .npz sidecars")
     ap.add_argument("--oracle-cache-repo", default=None, help="optional HF dataset repo for persistent per-round Oracle target .npz sidecars")
@@ -1082,7 +1099,11 @@ def build_parser():
     ap.add_argument("--opt-pol-weight", type=float, default=0.0, help="KataGo optimistic surprise-weighted policy loss weight")
     ap.add_argument("--opt", default="adamw", choices=["adamw", "muon"], help="optimizer: adamw or muon (2D hidden matrices)")
     ap.add_argument("--muon-lr", type=float, default=0.012, help="max lr for Muon 2D matrix group")
+    ap.add_argument("--nodc-lr-mult", type=float, default=1.5, help="LR multiplier on 1D/bias/pool_q/pool_scale parameters under MuonHybrid")
     ap.add_argument("--drop", type=float, default=0.0, help="training-only dropout inside Tx blocks")
+    ap.add_argument("--val-drop", type=float, default=-1.0, help="override value-head dropout probability (>= 0 overrides arch 0.10 default)")
+    ap.add_argument("--val-trunk-scale", type=float, default=1.0, help="scale value gradient entering shared trunk (1.0=full, 0.25=damped)")
+    ap.add_argument("--unfreeze-pool", action="store_true", help="wake up dormant TxV3 pool_scale[4:] queries stuck near 0 on warm-start")
     ap.add_argument("--card-id-drop", type=float, default=0.0, help="training-only probability of dropping learned card-ID residual while keeping BGE card-text projection")
     ap.add_argument("--val-wd", type=float, default=5e-2, help="weight decay on value head parameters")
     ap.add_argument("--val-prob", type=float, default=0.50, help="per-decision probability of including value/aux loss")
@@ -1098,6 +1119,9 @@ def build_parser():
     ap.add_argument("--gpu-data-gb", type=float, default=5.0, help="keep whole dataset on GPU when <= this many GB")
     ap.add_argument("--pin-cpu", type=int, default=1, help="1: pin CPU dataset tensors on CUDA when not staging")
     ap.add_argument("--stage-chunk", type=int, default=512_000, help="max decisions staged to GPU at once (~2.47 GB VRAM)")
+    ap.add_argument("--vram-frac", type=float, default=0.0, help="explicit CUDA per-process VRAM fraction cap (0 = auto)")
+    ap.add_argument("--micro-sleep-ms", type=float, default=0.0, help="sleep after each microbatch backward to keep desktop WDDM smooth")
+    ap.add_argument("--low-priority", action="store_true", help="run at IDLE_PRIORITY_CLASS / nice 19 with capped CPU threads")
     ap.add_argument("--compile", action="store_true", help="use static-bucketed torch.compile(dynamic=False) on CUDA")
     ap.add_argument("--compact", action="store_true", help="compact multi-shard --data dirs before reading")
     return ap
@@ -1106,17 +1130,42 @@ def build_parser():
 def train_main(argv=None, shared_data=None):
     args = build_parser().parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
+    if args.low_priority:
+        if os.name == "nt":
+            try:
+                import ctypes
+                ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00000040)
+            except Exception:
+                pass
+        elif hasattr(os, "nice"):
+            try:
+                os.nice(19)
+            except OSError:
+                pass
+        torch.set_num_threads(2)
     if args.seed:
         torch.manual_seed(args.seed)
         np.random.seed(args.seed)
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(args.seed)
     dev = device()
+    if dev.type == "cuda" and torch.cuda.is_available():
+        idx_d = dev.index if dev.index is not None else torch.cuda.current_device()
+        if args.vram_frac > 0.0:
+            try:
+                torch.cuda.set_per_process_memory_fraction(min(max(float(args.vram_frac), 0.15), 0.95), idx_d)
+            except Exception:
+                pass
+        elif os.name == "nt" and torch.cuda.get_device_properties(idx_d).total_memory < 18 * (2**30):
+            try:
+                torch.cuda.set_per_process_memory_fraction(0.74, idx_d)
+            except Exception:
+                pass
     t0 = time.time()
     if args.compact:
         for d in args.data:
             if os.path.isdir(d):
-                compact_dir(d)
+                compact_dir(d, cardtext_path=args.cardtext)
     # Determine the model's target card vocabulary (4096 vs 32768) before loading Data so mixed 4k/32k rounds harmonize cleanly
     target_buckets = 4096
     if args.upgrade_buckets > 0:
@@ -1130,7 +1179,7 @@ def train_main(argv=None, shared_data=None):
     elif args.arch in ("txv2", "txv3") or args.arch in TXV2_PRESETS or args.arch in TXV3_PRESETS:
         target_buckets = int(tx_sizes(args.tx).get("buckets", 32768))
 
-    need_hid = (not args.no_critic) or args.oracle_mode or bool(args.oracle_dir)
+    need_hid = (not args.no_critic) or args.oracle_mode or (bool(args.oracle_dir) and not args.teacher_no_hid)
     if shared_data is not None:
         data = shared_data
     else:
@@ -1158,7 +1207,7 @@ def train_main(argv=None, shared_data=None):
             oracle_net = load_dir(args.oracle_dir, dev, upgrade_buckets=oracle_upgrade_bk).eval()
             for p in oracle_net.parameters():
                 p.requires_grad_(False)
-            print(f"TRAIN oracle distillation from {args.oracle_dir} ({params(oracle_net)} params, buckets={getattr(oracle_net, 'buckets', 4096)}, mix={args.oracle_mix})", flush=True)
+            print(f"TRAIN oracle distillation from {args.oracle_dir} ({params(oracle_net)} params, buckets={getattr(oracle_net, 'buckets', 4096)}, mix={args.oracle_mix}, hid={not args.teacher_no_hid})", flush=True)
             if args.cache_oracle:
                 can_persist = (args.max_per_dir == 0 and args.max_old_per_dir == 0)
                 data.oracle_v, data.oracle_probs, data.oracle_act_q = load_or_compute_oracle_targets(
@@ -1171,6 +1220,7 @@ def train_main(argv=None, shared_data=None):
                     cache_dir=args.oracle_cache_dir if can_persist else None,
                     hf_cache_repo=args.oracle_cache_repo if can_persist else None,
                     hf_token=os.environ.get("HF_TOKEN"),
+                    use_hid=(not args.teacher_no_hid),
                 )
                 del oracle_net
                 oracle_net = None
@@ -1189,9 +1239,10 @@ def train_main(argv=None, shared_data=None):
     feat_dt = torch.bfloat16 if amp else None
     pol_min_run = max(0, len(args.data) - args.policy_recent) if args.policy_recent > 0 else 0
 
-    held = (data.game % 10) == 0
+    held = ((data.game // 2) % 10) == 0
     train_idx, test_idx = np.nonzero(~held)[0], np.nonzero(held)[0]
     critic = None if args.no_critic else Critic().to(dev)
+    eff_vdrop = args.val_drop if args.val_drop >= 0.0 else None
     if args.init:
         eff_vb = args.upgrade_val_bins if args.upgrade_val_bins > 0 else args.val_bins
         net = load_dir(
@@ -1199,6 +1250,9 @@ def train_main(argv=None, shared_data=None):
             dev,
             upgrade_val_mlp=args.upgrade_val_mlp,
             drop=args.drop,
+            val_drop=eff_vdrop,
+            val_trunk_scale=args.val_trunk_scale,
+            unfreeze_pool=bool(args.unfreeze_pool),
             upgrade_glob_f=args.upgrade_glob_f,
             upgrade_val_bins=eff_vb,
             upgrade_threat=(args.threat_weight > 0),
@@ -1226,6 +1280,10 @@ def train_main(argv=None, shared_data=None):
             if args.arch == "tx":
                 kw["val_mlp"] = 1
         if is_v23:
+            if eff_vdrop is not None:
+                kw["val_drop"] = float(eff_vdrop)
+            if args.val_trunk_scale < 1.0:
+                kw["val_trunk_scale"] = float(args.val_trunk_scale)
             if args.buckets > 0:
                 kw["buckets"] = args.buckets
             if args.cardtext:
@@ -1237,6 +1295,7 @@ def train_main(argv=None, shared_data=None):
         net = build({"arch": args.arch, **kw}).to(dev)
 
     aux_head = None
+    aux_loaded = False
     if args.aux_weight > 0:
         if isinstance(net, TxV2):
             aux_in = (1 + net.pool_queries) * net.d + net.glob_f
@@ -1245,6 +1304,16 @@ def train_main(argv=None, shared_data=None):
         else:
             aux_in = net.trunk2.out_features
         aux_head = AuxHead(aux_in, out_dim=AUX_OUT_DIM).to(dev)
+        if args.init:
+            apath = os.path.join(args.init, "aux_head.pt")
+            if os.path.exists(apath):
+                try:
+                    asd = torch.load(apath, map_location=dev)
+                    if all( k in asd and asd[k].shape == v.shape for k, v in aux_head.state_dict().items() ):
+                        aux_head.load_state_dict(asd)
+                        aux_loaded = True
+                except Exception:
+                    aux_loaded = False
     act_q_head = None
     if args.act_q_weight > 0 and getattr(net, "act_q_head", None) is None:
         aq_in = net.d if isinstance(net, (Tx, TxV2)) else net.act2.out_features
@@ -1304,18 +1373,19 @@ def train_main(argv=None, shared_data=None):
                     chunk_map[id(p)] = 2
             else:
                 adam_base.append(p)
+        nodc_lr = args.lr * max(1.0, float(args.nodc_lr_mult))
         param_groups = [
             {"params": muon_p, "lr": args.muon_lr, "weight_decay": 1e-4, "is_muon": True},
             {"params": adam_base + extra_params, "lr": args.lr, "weight_decay": 1e-4, "is_muon": False},
-            {"params": adam_nodc, "lr": args.lr, "weight_decay": 0.0, "is_muon": False},
+            {"params": adam_nodc, "lr": nodc_lr, "weight_decay": 0.0, "is_muon": False},
             {"params": vh_params, "lr": args.lr, "weight_decay": args.val_wd, "is_muon": False},
         ]
-        max_lrs = [args.muon_lr, args.lr, args.lr, args.lr]
+        max_lrs = [args.muon_lr, args.lr, nodc_lr, args.lr]
         if cid_params:
             param_groups.append({"params": cid_params, "lr": args.lr, "weight_decay": 1e-2, "is_muon": False})
             max_lrs.append(args.lr)
         opt = MuonHybrid(param_groups, chunk_map=chunk_map)
-        print(f"TRAIN optimizer=MuonHybrid (muon_2d={len(muon_p)} tensors, split_proj={len(chunk_map)} @ lr={args.muon_lr}, adamw @ lr={args.lr})", flush=True)
+        print(f"TRAIN optimizer=MuonHybrid (muon_2d={len(muon_p)} tensors, split_proj={len(chunk_map)} @ lr={args.muon_lr}, adamw @ lr={args.lr}, nodc_lr={nodc_lr:.6g})", flush=True)
     else:
         base_params = [p for p in net.parameters() if id(p) not in vh_ids and id(p) not in cid_ids]
         param_groups = [
@@ -1329,8 +1399,27 @@ def train_main(argv=None, shared_data=None):
 
     # Decide per-epoch decision budget (auto-stage onto GPU when data spilled to CPU on CUDA!)
     use_staging = (dev.type == "cuda" and where.type == "cpu")
-    epoch_samples = args.samples_per_epoch if args.samples_per_epoch > 0 else (2_000_000 if use_staging else len(train_idx))
-    est_train_per_ep = min(len(train_idx), int(epoch_samples * 0.91)) if (use_staging or args.samples_per_epoch > 0) else len(train_idx)
+    use_block_sampling = bool(
+        (0.0 < args.recency_decay < 1.0)
+        or args.recency_half_life > 0
+        or (args.recent_repeat > 1 and pol_min_run > 0)
+        or args.samples_per_epoch > 0
+    )
+    rng_est = np.random.default_rng(args.seed + 7919)
+    if use_staging:
+        epoch_samples = args.samples_per_epoch if args.samples_per_epoch > 0 else 2_000_000
+        est_train_per_ep = min(len(train_idx), int(epoch_samples * 0.91))
+    elif use_block_sampling:
+        epoch_samples = args.samples_per_epoch if args.samples_per_epoch > 0 else len(data)
+        est_blks = _select_epoch_blocks(
+            data, epoch_samples, pol_min_run, rng_est,
+            recency_decay=args.recency_decay, recency_half_life=args.recency_half_life,
+            recent_repeat=args.recent_repeat,
+        )
+        est_train_per_ep = max(args.bs, int(len(est_blks) * 512 * 0.90))
+    else:
+        epoch_samples = len(train_idx)
+        est_train_per_ep = len(train_idx)
     steps = max(1, args.epochs * math.ceil(est_train_per_ep / args.bs))
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=max_lrs, total_steps=steps + args.epochs * 8, pct_start=0.1)
 
@@ -1413,6 +1502,42 @@ def train_main(argv=None, shared_data=None):
     value_on, best_value = True, float("inf")
     step_count = 0
 
+    # Pre-fit freshly initialized AuxHead on frozen trunk (<0.5 s) when continuing from a checkpoint without aux_head.pt
+    # so random AuxHead weights never shock the pretrained encoder on Epoch 1!
+    if args.init and aux_head is not None and not aux_loaded and len(train_idx) > 0:
+        orig_req = [(p, p.requires_grad) for p in net.parameters()]
+        for p, _ in orig_req:
+            p.requires_grad_(False)
+        aux_opt = torch.optim.AdamW(aux_head.parameters(), lr=3e-3, weight_decay=1e-4)
+        net.eval()
+        wu_perm = rng.permutation(train_idx)[: min(len(train_idx), 20 * 512)]
+        for wi in range(0, len(wu_perm), 512):
+            wb_a = data.batch(wu_perm[wi : wi + 512], dev, trim=False, max_e=63, max_a=24, feat_dtype=feat_dt)
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
+                aux_l = losses(
+                    net, None, aux_head, wb_a,
+                    q_mix=args.q_mix, val_prob=1.0, detach_val=True, detach_aux=True,
+                )[4]
+            aux_opt.zero_grad(set_to_none=True)
+            aux_l.backward()
+            aux_opt.step()
+        for p, req in orig_req:
+            p.requires_grad_(req)
+        net.train()
+        print("TRAIN pre-warmed fresh AuxHead on frozen trunk (20 steps)", flush=True)
+    elif aux_loaded:
+        print(f"TRAIN loaded AuxHead state from {args.init}/aux_head.pt", flush=True)
+
+    # Evaluate parent checkpoint on the exact current held-out split so cross-generation value drift cannot bypass val_stop_tol
+    if args.init and not args.upgrade_arch and len(test_idx) > 0:
+        ev_init = evaluate(net, critic, data, test_idx, dev, pol_min_run=pol_min_run, oracle_mode=args.oracle_mode, max_eval=50_000)
+        report["init_eval"] = ev_init
+        best_value = ev_init["value_logloss"]
+        print(
+            f"TRAIN init eval: held out {json.dumps({k: round(v, 4) if isinstance(v, float) else v for k, v in ev_init.items()})}",
+            flush=True,
+        )
+
     def _forward_loss(mb, proj_text=None):
         out_l = losses(
             train_net, critic, aux_head, mb,
@@ -1454,12 +1579,17 @@ def train_main(argv=None, shared_data=None):
             with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
                 pt_val = net.emb.projected_text()
             pt_leaf = pt_val.detach().requires_grad_(True)
+        micro_sleep_s = max(0.0, float(args.micro_sleep_ms)) / 1000.0
         for mb in micro_batches:
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
                 loss, vec = _forward_loss(mb, proj_text=pt_leaf)
                 scaled_loss = loss * inv_k if k_acc > 1 else loss
             scaled_loss.backward()
             step_vec += vec * inv_k
+            if micro_sleep_s > 0.0:
+                if dev.type == "cuda":
+                    torch.cuda.synchronize(dev)
+                time.sleep(micro_sleep_s)
         if pt_leaf is not None and pt_leaf.grad is not None:
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
                 pt_live = net.emb.projected_text()
@@ -1502,8 +1632,8 @@ def train_main(argv=None, shared_data=None):
             chunk_blks = max(1, args.stage_chunk // 512) if args.stage_chunk > 0 else len(blocks)
             for ci in range(0, len(blocks), chunk_blks):
                 view = data.stage_blocks(blocks[ci : ci + chunk_blks], 512, dev)
-                # Filter out held-out games on GPU cleanly (zero leakage!)
-                v_train = torch.nonzero((view.store["game"] % 10) != 0, as_tuple=False).squeeze(-1)
+                # Filter out held-out duplicate pairs on GPU cleanly (zero leakage!)
+                v_train = torch.nonzero(((view.store["game"] // 2) % 10) != 0, as_tuple=False).squeeze(-1)
                 if use_buckets:
                     b_steps = _build_interleaved_bucket_steps_gpu(
                         view.store, v_train, args.bs, args.grad_accum, dev, rng, compiled_cuda,
@@ -1522,7 +1652,20 @@ def train_main(argv=None, shared_data=None):
                 if dev.type == "cuda":
                     torch.cuda.empty_cache()
         elif where.type == "cuda":
-            t_idx = torch.as_tensor(train_idx, dtype=torch.long, device=dev)
+            if use_block_sampling:
+                blocks = _select_epoch_blocks(
+                    data, epoch_samples, pol_min_run, rng,
+                    recency_decay=args.recency_decay, recency_half_life=args.recency_half_life,
+                    recent_repeat=args.recent_repeat,
+                )
+                if len(blocks) > 0:
+                    cand_np = np.concatenate([np.arange(s, min(s + 512, len(data)), dtype=np.int64) for s in blocks])
+                    cand_np = cand_np[((data.game[cand_np] // 2) % 10) != 0]
+                    t_idx = torch.as_tensor(cand_np, dtype=torch.long, device=dev)
+                else:
+                    t_idx = torch.as_tensor(train_idx, dtype=torch.long, device=dev)
+            else:
+                t_idx = torch.as_tensor(train_idx, dtype=torch.long, device=dev)
             if use_buckets:
                 b_steps = _build_interleaved_bucket_steps_gpu(
                     data.store, t_idx, args.bs, args.grad_accum, dev, rng, compiled_cuda,
@@ -1587,7 +1730,7 @@ def train_main(argv=None, shared_data=None):
 
     if ema_sd is not None:
         net.load_state_dict(ema_sd, strict=False)
-        ev_ema = evaluate(net, critic, data, test_idx, dev, pol_min_run=pol_min_run, oracle_mode=args.oracle_mode)
+        ev_ema = evaluate(net, critic, data, test_idx, dev, pol_min_run=pol_min_run, oracle_mode=args.oracle_mode, max_eval=50_000)
         report["ema_eval"] = ev_ema
         print(f"TRAIN EMA eval: {json.dumps({k: round(v, 4) if isinstance(v, float) else v for k, v in ev_ema.items()})}", flush=True)
 
@@ -1612,6 +1755,8 @@ def train_main(argv=None, shared_data=None):
     r = ph.mean()
     report["belief_base_logloss"] = float(-(r * math.log(r) + (1 - r) * math.log(1 - r)))
     save_dir(net, args.out)
+    if aux_head is not None:
+        torch.save(aux_head.state_dict(), os.path.join(args.out, "aux_head.pt"))
     if critic is not None and best_critic[1] is not None:
         critic.load_state_dict(best_critic[1])
         report["critic_best_logloss"] = best_critic[0]

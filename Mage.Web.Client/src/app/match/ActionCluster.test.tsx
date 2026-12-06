@@ -53,6 +53,13 @@ describe('ActionCluster undo', () => {
     cluster({ interaction: interaction({}), undoable: false });
     expect(screen.queryByRole('button', { name: /Undo tap/ })).toBeNull();
   });
+
+  test('Ctrl+Z triggers secondary button with Ctrl+Z shortcut (e.g. Undo attackers)', () => {
+    const clear = { label: 'Undo attackers', command: { type: 'string', value: 'clear' } as Command, tone: 'secondary' as const, shortcut: 'Ctrl+Z' };
+    const sent = cluster({ interaction: interaction({ mode: 'declareAttackers', secondaryButtons: [clear] }), undoable: false });
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(sent).toEqual([clear.command]);
+  });
 });
 
 describe('ActionCluster shortcuts', () => {

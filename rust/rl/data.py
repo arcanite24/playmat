@@ -128,8 +128,9 @@ def _read_games_meta(base):
     )
 
 
-def compact_dir(d, delete_chunks=True, min_shards=4):
+def compact_dir(d, delete_chunks=True, min_shards=4, cardtext_path=None):
     """Merges many small shards in `d` into one `merged.*` shard + binary `merged.games.npz`.
+    Harmonizes mixed 4k + 32k chunk card IDs before concatenation so 4k CPU chunks are never treated as raw 32k IDs.
     Safe to re-run: if `d` already has <= `min_shards` shards (and `.games.npz` when single), does nothing."""
     bases = _shard_bases(d)
     if not bases:
@@ -157,6 +158,8 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
     max_h_w = ENT_F_V4
     max_rk = 1
     max_bm_w = BELIEF_META_F_V4
+    base_is_32k = {}
+    id_exts = ("ent_ids.u16", "act_ids.u16", "pool.u16", "hid_ids.u16")
     for base in bases:
         mp = base + ".meta.i32"
         if not os.path.exists(mp):
@@ -182,6 +185,28 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
             max_h_w = max(max_h_w, os.path.getsize(base + ".hid.f16") // (2 * ch))
         if ce > 0 and os.path.exists(base + ".ent_rel_idx.u8"):
             max_rk = max(max_rk, max(1, os.path.getsize(base + ".ent_rel_idx.u8") // ce))
+        max_cid_b = 0
+        for id_ext in id_exts:
+            ip = f"{base}.{id_ext}"
+            if os.path.exists(ip) and os.path.getsize(ip) > 0:
+                arr_i = _read(ip, np.uint16)
+                if len(arr_i) > 0:
+                    max_cid_b = max(max_cid_b, int(arr_i.max()))
+        bname = os.path.basename(base).lower()
+        base_is_32k[base] = bool(max_cid_b >= 4096 or "32k" in bname)
+
+    m4to32 = None
+    if base_is_32k and any(base_is_32k.values()) and not all(base_is_32k.values()):
+        import cardtext as _ct
+
+        m4to32, _ = _ct.map_4k_to_32k_table(t32_path=cardtext_path)
+        n_4k_b = sum(1 for v in base_is_32k.values() if not v)
+        n_32k_b = sum(1 for v in base_is_32k.values() if v)
+        print(
+            f"COMPACT {d}: harmonizing {n_4k_b} legacy 4k chunk(s) -> 32k alongside {n_32k_b} native 32k chunk(s)",
+            flush=True,
+        )
+
     out_files = {ext: open(f"{tmp}.{ext}", "wb") for ext in col_names}
     all_games, all_res, all_turns = [], [], []
     n_steps = 0
@@ -195,6 +220,7 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
             c_ent_b = int(meta[:, 4].sum())
             c_act_b = int(meta[:, 5].sum())
             c_hid_b = int(meta[:, 6].sum())
+            remap_4k = (m4to32 is not None) and (not base_is_32k.get(base, True))
             var_f16_caps = {
                 "glob.f16": (n, max_g_w),
                 "ents.f16": (c_ent_b, max_e_w),
@@ -203,6 +229,11 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
             }
             for ext, _ in FIXED_COLS:
                 p = f"{base}.{ext}"
+                if remap_4k and ext in id_exts and os.path.exists(p):
+                    if os.path.getsize(p) > 0:
+                        arr_id = _read(p, np.uint16)
+                        m4to32[np.minimum(arr_id, 4095)].astype(np.uint16).tofile(out_files[ext])
+                    continue
                 if ext in var_f16_caps and os.path.exists(p):
                     rows_b, target_w = var_f16_caps[ext]
                     if rows_b > 0:
@@ -313,6 +344,79 @@ def compact_dir(d, delete_chunks=True, min_shards=4):
         os.replace(f"{tmp}.{ext}", f"{merged_base}.{ext}")
     print(f"COMPACT {d}: {len(bases)} shards -> 1 ({n_steps} decisions) in {time.time() - t0:.1f} s", flush=True)
     return True
+
+
+def repair_mixed_merged_shard(
+    d,
+    cpu_game_min=29_000_000,
+    cpu_mod=100_000,
+    cpu_offset=800,
+    cardtext_path=None,
+):
+    """Repairs an already-compacted `merged.*` shard where CPU companion deals (`(game % cpu_mod) >= cpu_offset`)
+    recorded 4k FNV-1a card IDs alongside 32k GPU deals (`(game % cpu_mod) < cpu_offset`).
+    Idempotent: skips any CPU row that already contains card IDs >= 4096."""
+    base = os.path.join(d, "merged")
+    mp = base + ".meta.i32"
+    if not os.path.exists(mp):
+        return 0
+    meta = _read(mp, np.int32).reshape(-1, META)
+    if len(meta) == 0:
+        return 0
+    games = meta[:, 0]
+    cpu_rows = (games >= int(cpu_game_min)) & ((games % int(cpu_mod)) >= int(cpu_offset))
+    if not np.any(cpu_rows):
+        return 0
+
+    col_specs = [
+        ("ent_ids.u16", meta[:, 4]),
+        ("act_ids.u16", meta[:, 5]),
+        ("pool.u16", meta[:, 7]),
+        ("hid_ids.u16", meta[:, 6]),
+    ]
+    loaded = {}
+    for ext, counts in col_specs:
+        p = f"{base}.{ext}"
+        if os.path.exists(p) and os.path.getsize(p) > 0:
+            arr = _read(p, np.uint16).copy()
+            off = _offsets(counts)
+            loaded[ext] = (p, arr, off, counts)
+
+    if "ent_ids.u16" not in loaded:
+        return 0
+
+    _, ent_arr, ent_off, ent_cnt = loaded["ent_ids.u16"]
+    need_rows = np.zeros(len(meta), dtype=bool)
+    for i in np.flatnonzero(cpu_rows):
+        a, b = int(ent_off[i]), int(ent_off[i + 1])
+        if b > a and int(ent_arr[a:b].max()) >= 4096:
+            continue
+        need_rows[i] = True
+
+    n_fix = int(need_rows.sum())
+    if n_fix == 0:
+        return 0
+
+    import cardtext as _ct
+
+    m4to32, _ = _ct.map_4k_to_32k_table(t32_path=cardtext_path)
+    padded = np.empty(len(meta) + 2, dtype=bool)
+    padded[0] = False
+    padded[1:-1] = need_rows
+    padded[-1] = False
+    edges = np.flatnonzero(padded[1:] != padded[:-1]).reshape(-1, 2)
+
+    for ext, (p, arr, off, _) in loaded.items():
+        for r0, r1 in edges:
+            s0, s1 = int(off[r0]), int(off[r1])
+            if s1 > s0:
+                arr[s0:s1] = m4to32[np.minimum(arr[s0:s1], 4095)].astype(np.uint16)
+        tmp_p = p + ".repair_tmp"
+        arr.tofile(tmp_p)
+        os.replace(tmp_p, p)
+
+    print(f"REPAIR {d}: mapped 4k -> 32k card IDs across {n_fix}/{len(meta)} CPU decisions", flush=True)
+    return n_fix
 
 
 def _read_one_shard(args):
@@ -589,10 +693,14 @@ class Data:
         g_turns = u_turns[inv]
         self.turns_left = np.clip((g_turns - self.turn.astype(np.float32)) / 15.0, 0.0, 2.0).astype(np.float32)
 
-        # Inverse-sqrt game-length weights for value loss (prevents long games from overfitting)
+        # Inverse-sqrt game-length weights for value loss, capped at 8.0 total weight per game (sqrt(64))
+        # so pathological 400+ step combo/stall loops never dominate training or evaluation
         counts = np.bincount(inv).astype(np.float32)
-        w = 1.0 / np.sqrt(np.maximum(counts[inv], 1.0))
+        c_row = np.maximum(counts[inv], 1.0)
+        w = np.minimum(1.0 / np.sqrt(c_row), 8.0 / c_row)
         self.val_w = (w / w.mean()).astype(np.float32)
+        gw = 1.0 / c_row
+        self.game_val_w = (gw / gw.mean()).astype(np.float32)
 
         # Auxiliary target 2: seat's life differential at the final recorded step of the game
         # Last step per (run, game, seat): overwrite in forward order (within each shard games are chronological)
@@ -710,7 +818,9 @@ class Data:
             "opp_mana_board_jump": self.opp_mana_board_jump,
             "belief_meta": self.belief_meta,
             "val_w": self.val_w,
+            "game_val_w": self.game_val_w,
             "run": self.run,
+            "game": self.game,
         }
         if self.oracle_v is not None:
             cols["oracle_v"] = self.oracle_v
@@ -809,6 +919,7 @@ class Data:
             "opp_mana_board_jump": cat_fixed(self.opp_mana_board_jump),
             "belief_meta": cat_fixed(self.belief_meta),
             "val_w": cat_fixed(self.val_w),
+            "game_val_w": cat_fixed(self.game_val_w),
             "run": cat_fixed(self.run),
             "game": cat_fixed(self.game),
         }
@@ -918,6 +1029,7 @@ class Data:
             "opp_mana_board_jump": t(self.opp_mana_board_jump[idx]),
             "belief_meta": t(self.belief_meta[idx]),
             "val_w": t(self.val_w[idx]),
+            "game_val_w": t(self.game_val_w[idx]),
             "run": t(self.run[idx], torch.long),
         }
         if self.oracle_v is not None:
@@ -1071,7 +1183,9 @@ def _batch_from_store(st, s, load_critic, idx, device, trim=None, max_e=None, ma
         "final_life_diff": st["final_life_diff"][i], "next_life_delta": st["next_life_delta"][i], "next_board_delta": st["next_board_delta"][i],
         "lethal_2t": st["lethal_2t"][i], "next_mana_delta": st["next_mana_delta"][i],
         "outcome_margin": st["outcome_margin"][i], "opp_mana_board_jump": st["opp_mana_board_jump"][i],
-        "belief_meta": st["belief_meta"][i], "val_w": st["val_w"][i], "run": st["run"][i],
+        "belief_meta": st["belief_meta"][i], "val_w": st["val_w"][i],
+        "game_val_w": st["game_val_w"][i] if "game_val_w" in st else st["val_w"][i],
+        "run": st["run"][i],
     }
     if "oracle_v" in st:
         raw["oracle_v"] = st["oracle_v"][i]
@@ -1126,6 +1240,7 @@ def _batch_from_store(st, s, load_critic, idx, device, trim=None, max_e=None, ma
         "opp_mana_board_jump": r["opp_mana_board_jump"].to(f),
         "belief_meta": r["belief_meta"].to(f),
         "val_w": r["val_w"].to(f),
+        "game_val_w": r["game_val_w"].to(f),
         "run": r["run"].long(),
     }
     if "oracle_v" in r:
@@ -1148,7 +1263,11 @@ def _batch_from_store(st, s, load_critic, idx, device, trim=None, max_e=None, ma
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--compact", "--merge", dest="compact", nargs="+", help="merge fleet chunk shards in each dir into one merged.* shard")
+    ap.add_argument("--repair-mixed-cpu", nargs="+", help="repair already-compacted merged.* shards with 4k CPU rows")
+    ap.add_argument("--cardtext", default=None, help="optional 32k cardtext .npy path for 4k->32k harmonization")
     ap.add_argument("--keep-chunks", action="store_true")
     args = ap.parse_args()
     for d in args.compact or []:
-        compact_dir(d, delete_chunks=not args.keep_chunks)
+        compact_dir(d, delete_chunks=not args.keep_chunks, cardtext_path=args.cardtext)
+    for d in args.repair_mixed_cpu or []:
+        repair_mixed_merged_shard(d, cardtext_path=args.cardtext)

@@ -96,4 +96,18 @@ describe('aiDecks', () => {
     });
     expect(decks.map((deck) => deck.name).sort()).toEqual(['keep-starter', 'std-deck']);
   });
+
+  test('sharedPool lets AI table fills draw from shared decks', async () => {
+    const MODERN = 'Constructed - Modern';
+    library({ starters: [starter('s1')], metaDecks: [] });
+    const sharedDecks = [
+      { owner: 'alice', deckId: 'd1', name: 'Shared Burn', format: MODERN, data: JSON.stringify({ name: 'Shared Burn', format: MODERN, cards: [{ cardName: 'Mountain', amount: 60 }], sideboard: [] }) },
+      { owner: 'bob', deckId: 'd2', name: 'Shared Cmdr', format: COMMANDER, data: JSON.stringify({ name: 'Shared Cmdr', format: COMMANDER, cards: [{ cardName: 'Forest', amount: 99 }], sideboard: [{ cardName: 'Ghalta, Primal Hunger', amount: 1 }] }) },
+    ];
+    const { api } = await import('../connection');
+    vi.spyOn(api, 'deckSharedGet').mockImplementation(async (owner, deckId) =>
+      sharedDecks.find((entry) => entry.owner === owner && entry.deckId === deckId) ?? null);
+    const decks = await aiDecks([], 1, false, { format: MODERN, sharedPool: 'only', sharedDecks });
+    expect(decks.map((deck) => deck.name)).toEqual(['Shared Burn']);
+  });
 });

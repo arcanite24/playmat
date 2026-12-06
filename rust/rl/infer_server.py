@@ -573,6 +573,7 @@ class InferEngine:
         amp,
         max_batch=512,
         wait_ms=0.5,
+        yield_ms=0.0,
         compiled=False,
         gpu_lock=None,
         label="",
@@ -602,6 +603,7 @@ class InferEngine:
         self.use_return_act_q_kw = self.has_act_q and _supports_return_act_q_kw(net)
         self.max_batch = max(1, int(max_batch))
         self.wait_s = max(0.0, float(wait_ms)) / 1000.0
+        self.yield_s = max(0.0, float(yield_ms)) / 1000.0
         self.compiled = bool(compiled)
         self.gpu_lock = gpu_lock
         self.label = label
@@ -900,6 +902,8 @@ class InferEngine:
                         break
             try:
                 self._run_superbatch(group)
+                if self.yield_s > 0.0:
+                    time.sleep(self.yield_s)
             except Exception as e:
                 import traceback
                 traceback.print_exc()
@@ -1007,6 +1011,15 @@ def _prepare_model(net, dev, amp, do_compile):
     orig = getattr(net, "_orig_mod", net)
     eager_state_net = _StateOnlyWrapper(orig).eval()
     if do_compile:
+        import importlib.util
+
+        if importlib.util.find_spec("triton") is None:
+            print(
+                "INFER_SERVER compile skipped (triton not available on this platform); using aligned BF16 SDPA eager",
+                flush=True,
+            )
+            do_compile = False
+    if do_compile:
         _configure_dynamo_for_server()
         t_c0 = time.perf_counter()
         net = torch.compile(orig, mode="default", dynamic=False)
@@ -1030,6 +1043,11 @@ def main():
         "--models",
         help="multi-model single-process spec: '18600=/path/ckpt0,18601=/path/ckpt1' or 'unix:/tmp/m0.sock=/path/ckpt0'",
     )
+    src.add_argument(
+        "--model-entry",
+        action="append",
+        help="repeatable multi-model endpoint=path entry (safe for Windows/spaces paths)",
+    )
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=18400, help="TCP port (-1 to disable TCP when --unix is set)")
     ap.add_argument("--unix", default="", help="optional Unix domain socket path for zero-TCP-overhead IPC")
@@ -1037,12 +1055,27 @@ def main():
     ap.add_argument("--amp", type=int, default=1)
     ap.add_argument("--max-batch", type=int, default=512, help="max super-batch items across concurrent threads")
     ap.add_argument("--wait-ms", type=float, default=0.5, help="micro-batch coalescing window in ms")
+    ap.add_argument("--yield-ms", type=float, default=0.0, help="sleep after each GPU superbatch to leave desktop GPU headroom")
+    ap.add_argument("--low-priority", action="store_true", help="lower OS scheduling priority (IDLE_PRIORITY_CLASS / nice 19)")
     ap.add_argument(
         "--compile",
         action="store_true",
         help="opt-in static (B in {64,512}, E, A) torch.compile(dynamic=False) with eager outlier fallback",
     )
     args = ap.parse_args()
+
+    if args.low_priority:
+        if os.name == "nt":
+            try:
+                import ctypes
+                ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00000040)
+            except Exception:
+                pass
+        elif hasattr(os, "nice"):
+            try:
+                os.nice(19)
+            except OSError:
+                pass
 
     torch.set_num_threads(1)
 
@@ -1055,10 +1088,13 @@ def main():
     unix_paths = []
     t0 = time.time()
 
-    if args.models:
-        specs = [s.strip() for s in args.models.replace(";", ",").split(",") if s.strip()]
+    if args.models or args.model_entry:
+        if args.model_entry:
+            specs = [s.strip() for s in args.model_entry if s and s.strip()]
+        else:
+            specs = [s.strip() for s in args.models.replace(";", ",").split(",") if s.strip()]
         if not specs:
-            raise ValueError("--models requires at least one endpoint=path entry")
+            raise ValueError("--models / --model-entry requires at least one endpoint=path entry")
         gpu_lock = threading.Lock() if len(specs) > 1 else None
         for idx, entry in enumerate(specs):
             ep, path = entry.split("=", 1)
@@ -1072,6 +1108,7 @@ def main():
                 bool(args.amp),
                 max_batch=args.max_batch,
                 wait_ms=args.wait_ms,
+                yield_ms=args.yield_ms,
                 compiled=do_compile,
                 gpu_lock=gpu_lock,
                 label=f"m{idx}",
@@ -1085,7 +1122,7 @@ def main():
                 listeners.append((srv, False, eng, handshake))
                 print(
                     f"INFER_SERVER ready unix://{upath} model={path} obs_v{eng.obs_ver} device={dev} amp={eng.amp} "
-                    f"max_batch={args.max_batch} wait_ms={args.wait_ms} compile={do_compile}",
+                    f"max_batch={args.max_batch} wait_ms={args.wait_ms} yield_ms={args.yield_ms} compile={do_compile}",
                     flush=True,
                 )
             else:
@@ -1094,7 +1131,7 @@ def main():
                 listeners.append((srv, True, eng, handshake))
                 print(
                     f"INFER_SERVER ready tcp://{host}:{actual_port} model={path} obs_v{eng.obs_ver} device={dev} amp={eng.amp} "
-                    f"max_batch={args.max_batch} wait_ms={args.wait_ms} compile={do_compile}",
+                    f"max_batch={args.max_batch} wait_ms={args.wait_ms} yield_ms={args.yield_ms} compile={do_compile}",
                     flush=True,
                 )
     else:
@@ -1107,6 +1144,7 @@ def main():
             bool(args.amp),
             max_batch=args.max_batch,
             wait_ms=args.wait_ms,
+            yield_ms=args.yield_ms,
             compiled=do_compile,
             state_net=state_net,
         )

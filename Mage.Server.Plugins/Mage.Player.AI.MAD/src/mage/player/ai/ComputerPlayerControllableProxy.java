@@ -382,7 +382,9 @@ public class ComputerPlayerControllableProxy extends ComputerPlayer7 {
 
     @Override
     public void abort() {
-        // TODO: need research, is it require real player call? Concede/leave/timeout works by default
+        if (this.lastControllingPlayer != null) {
+            this.lastControllingPlayer.abort();
+        }
         super.abort();
     }
 

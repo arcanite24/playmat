@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { GameSessionState } from '../../core/game/gameSession';
+import { formatActionKeyboard, matchesActionKey, matchesActionMouse, type BindActionId } from '../../core/input/keybinds';
+import { BIND_ACTION_EVENT, getKeybinds } from '../stores/keybinds';
 import { useSettings } from '../stores/settings';
 import { notify } from '../stores/toasts';
 import { ignoreMatchKey, matchKeysBlocked } from './keyboard';
@@ -24,15 +26,35 @@ export function useGameCues(state: GameSessionState, myId: string | null, autoPa
   }, [state, myId, autoPassing]);
 
   useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key !== 'm' && event.key !== 'M') return;
-      if (event.metaKey || event.ctrlKey || event.altKey || ignoreMatchKey(event) || matchKeysBlocked()) return;
+    const toggleSound = () => {
       const { settings, update } = useSettings.getState();
       update({ sound: !settings.sound });
-      notify(settings.sound ? 'Sound off' : 'Sound on', 'Press M to switch it back.');
+      const keyLabel = formatActionKeyboard(getKeybinds().mute);
+      notify(settings.sound ? 'Sound off' : 'Sound on', keyLabel ? `Press ${keyLabel} to switch it back.` : '');
+    };
+    function onKey(event: KeyboardEvent) {
+      if (ignoreMatchKey(event) || matchKeysBlocked()) return;
+      if (!matchesActionKey(getKeybinds(), 'mute', event)) return;
+      event.preventDefault();
+      toggleSound();
+    }
+    function onMouseDown(event: MouseEvent) {
+      if (event.defaultPrevented || matchKeysBlocked()) return;
+      if (!matchesActionMouse(getKeybinds(), 'mute', event)) return;
+      event.preventDefault();
+      toggleSound();
+    }
+    function onBindAction(event: Event) {
+      if ((event as CustomEvent<BindActionId>).detail === 'mute') toggleSound();
     }
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('mousedown', onMouseDown, true);
+    window.addEventListener(BIND_ACTION_EVENT, onBindAction);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
+      window.removeEventListener(BIND_ACTION_EVENT, onBindAction);
+    };
   }, []);
 }
 

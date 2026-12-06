@@ -194,3 +194,51 @@ test('a non-match role=list grid keeps horizontal moves on the same row', async 
   press(BUTTON_ACTIONS[BUTTON.RIGHT]);
   expect(focusedId()).toBe('r1c1');
 });
+
+test('reads custom controller bindings and dispatches bind-action events when keyboard bind is absent', async () => {
+  const { useKeybinds, BIND_ACTION_EVENT } = await import('../stores/keybinds');
+  const { readGamepadBindings, press } = await loadGamepad();
+  useKeybinds.getState().resetAll();
+  useKeybinds.getState().setGamepadBinding('fullControl', 6); // LT
+  const mapping = readGamepadBindings(useKeybinds.getState().binds);
+  const lt = mapping.find((item) => item.button === 6);
+  expect(lt?.action.actionId).toBe('fullControl');
+
+  const events: string[] = [];
+  const onBind = (event: Event) => events.push((event as CustomEvent<string>).detail);
+  window.addEventListener(BIND_ACTION_EVENT, onBind);
+  press(lt!.action);
+  window.removeEventListener(BIND_ACTION_EVENT, onBind);
+  expect(events).toEqual(['fullControl']);
+  useKeybinds.getState().resetAll();
+});
+
+test('setGamepadCapture intercepts a fresh button press on connected pads', async () => {
+  const rafQueue: FrameRequestCallback[] = [];
+  const originalRaf = globalThis.requestAnimationFrame;
+  const originalGetGamepads = navigator.getGamepads;
+  globalThis.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    rafQueue.push(cb);
+    return rafQueue.length;
+  }) as typeof requestAnimationFrame;
+
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 }));
+  Object.defineProperty(navigator, 'getGamepads', {
+    configurable: true,
+    value: () => [{ index: 0, buttons }],
+  });
+
+  try {
+    const { setGamepadCapture } = await loadGamepad();
+    const captured: number[] = [];
+    setGamepadCapture((index) => captured.push(index));
+    buttons[4].pressed = true; // LB
+    const frame = rafQueue.shift();
+    expect(frame).toBeDefined();
+    frame!(100);
+    expect(captured).toEqual([4]);
+  } finally {
+    globalThis.requestAnimationFrame = originalRaf;
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: originalGetGamepads });
+  }
+});

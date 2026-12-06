@@ -727,7 +727,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 sleeve={theirSleeves.get(opponent.player.playerId!) ?? sleeves.theirs}
                 look={lookOf(opponent.player)}
                 handCount={opponent.player.handCount ?? 0}
-                revealed={control && !control.acting && control.player.playerId === opponent.player.playerId
+                revealed={control && control.player.playerId === opponent.player.playerId
                   ? control.hand
                   : revealedInHand(revealedHands, opponent.player.playerId)}
                 clickable={clickable}
@@ -824,6 +824,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
               <Hand
                 cards={handAndPlayables}
                 label={acting ? t('match.hand.controlled', { name: acting.player.name ?? '' }) : undefined}
+                controlledLabel={acting ? t('match.hand.controlled', { name: acting.player.name ?? '' }) : undefined}
                 fromZone={fromZone}
                 revealedKeys={myRevealedKeys}
                 choosing={choosingInHand}
