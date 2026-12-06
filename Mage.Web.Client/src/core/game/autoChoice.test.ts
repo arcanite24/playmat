@@ -14,9 +14,13 @@ describe('singleChoice', () => {
     expect(singleChoice({ ...base, text: '', kind: 'chooseChoice', choice: { required: true, choices: ['Red'] } })).toEqual({ type: 'string', value: 'Red' });
     expect(singleChoice({ ...base, text: '', kind: 'chooseChoice', choice: { required: true, keyChoices: { k: 'Label' } } })).toEqual({ type: 'string', value: 'k' });
   });
-  it('leaves real menus and optional ones alone', () => {
+  it('leaves real menus, optional ones, and mode choosers alone', () => {
     expect(singleChoice({ ...base, text: '', kind: 'chooseAbility', choices: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }] })).toBeNull();
     expect(singleChoice({ ...base, text: '', kind: 'chooseChoice', choice: { required: false, choices: ['Red'] } })).toBeNull();
+    // "Choose one or more" with 1 mode left must never auto-pick the last mode
+    expect(singleChoice({ ...base, text: 'Choose mode (selected 1 of 2, min 1)', kind: 'chooseAbility', choices: [{ id: 'm2', text: 'Exile all graveyards' }] })).toBeNull();
+    expect(singleChoice({ ...base, text: 'Choose mode', kind: 'chooseAbility', choices: [{ id: 'm2', text: 'Exile all graveyards' }] })).toBeNull();
+    expect(singleChoice({ ...base, text: 'Choose one or more', kind: 'chooseChoice', choice: { required: true, choices: ['Last option'] } })).toBeNull();
   });
 });
 
@@ -30,10 +34,15 @@ describe('identicalPick', () => {
     expect(identicalPick(target(['t1', 't2']), view({ t1: treasure(), t2: treasure(true) }))).toBeNull();
     expect(identicalPick(target(['t1', 'opp']), view({ t1: treasure() }))).toBeNull();
   });
-  it('leaves optional choices, and stops once enough are chosen', () => {
+  it('leaves optional choices, single remaining options, and stops once enough are chosen', () => {
     expect(identicalPick(target(['t1', 't2'], { required: false }), view({ t1: treasure(), t2: treasure() }))).toBeNull();
     expect(identicalPick(target(['t1', 't2'], { chosen: ['t1'], doneLabel: 'Done' }), view({ t1: treasure(), t2: treasure() }))).toBeNull();
+    expect(identicalPick(target(['t1', 't2'], { doneLabel: 'Done' }), view({ t1: treasure(), t2: treasure() }))).toBeNull();
+    // Single remaining option (e.g. "choose 1 or more" with 1 left, or server feel-bad guard) must NOT auto-pick
+    expect(identicalPick(target(['t1']), view({ t1: treasure() }))).toBeNull();
+    expect(identicalPick(target(['t1', 't2'], { chosen: ['t1'] }), view({ t1: treasure(), t2: treasure() }))).toBeNull();
     expect(identicalPick(target(['t1', 't2', 't3'], { chosen: ['t1'] }), view({ t1: treasure(), t2: treasure(), t3: treasure() }))).toBe('t2');
+    expect(identicalPick(target(['t1', 't2', 't3'], { text: 'Choose one or more creatures', chosen: ['t1'] }), view({ t1: treasure(), t2: treasure(), t3: treasure() }))).toBeNull();
   });
   it('compares library cards by name and printing', () => {
     const forest = (set: string) => ({ name: 'Forest', expansionSetCode: set });

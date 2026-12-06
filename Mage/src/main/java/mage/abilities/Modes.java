@@ -417,7 +417,10 @@ public class Modes extends LinkedHashMap<UUID, Mode> implements Copyable<Modes> 
             }
 
             // UX: check if all modes can be activated automatically
-            if (this.size() == this.getMinModes() && !isMayChooseSameModeMoreThanOnce()) {
+            if (this.size() == this.getMinModes()
+                    && !isMayChooseSameModeMoreThanOnce()
+                    && !isMayChooseNone()
+                    && maxPawPrints == 0) {
                 Set<UUID> onceSelectedModes = null;
                 if (isLimitUsageByOnce()) {
                     onceSelectedModes = getAlreadySelectedModes(source, game, true);

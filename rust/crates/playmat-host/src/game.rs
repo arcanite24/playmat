@@ -1821,7 +1821,10 @@ impl Host {
         let a = match call {
             Call::Uuid(Some(u)) => ids.answer(&self.game, u).unwrap_or(Answer::Unknown),
             // no id: a dialog's cancel or done
-            Call::Uuid(None) => Answer::Bool(false),
+            Call::Uuid(None) => match q {
+                Query::ChooseMode { .. } => Answer::ModeCancel,
+                _ => Answer::Bool(false),
+            },
             Call::Bool(b) => Answer::Bool(*b),
             Call::Int(i) => Answer::Int(*i),
             Call::Str(s) => Answer::Text(s.clone()),

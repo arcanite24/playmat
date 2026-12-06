@@ -9,13 +9,22 @@ import { actingPlayerId } from './turnControl';
  * pick among interchangeable objects, and the obvious answers to proliferate.
  */
 
+const MULTI_OR_OPTIONAL_TEXT = /\b(up to|or more|any number|optional)\b/i;
+const CONTROL_CHOICE = /^(done|cancel|none|pass)$/i;
+
 /** The answer to a menu with a single option that must be taken, or null. */
 export function singleChoice(prompt: Prompt | null | undefined): Command | null {
-  if (prompt?.kind === 'chooseAbility' && prompt.choices.length === 1) return { type: 'uuid', id: prompt.choices[0].id };
+  if (prompt?.kind === 'chooseAbility' && prompt.choices.length === 1) {
+    // Never auto-pick modal menus ("Choose mode", "Choose one or more", Spree, pawprints) or control buttons
+    if (/^choose mode\b/i.test(prompt.text.trim())) return null;
+    if (CONTROL_CHOICE.test(prompt.choices[0].text.trim())) return null;
+    return { type: 'uuid', id: prompt.choices[0].id };
+  }
   if (prompt?.kind === 'chooseChoice' && prompt.choice.required) {
+    if (MULTI_OR_OPTIONAL_TEXT.test(prompt.text)) return null;
     const keyed = Object.keys(prompt.choice.keyChoices ?? {});
     const values = keyed.length > 0 ? keyed : prompt.choice.choices ?? [];
-    if (values.length === 1) return { type: 'string', value: values[0] };
+    if (values.length === 1 && !CONTROL_CHOICE.test(values[0].trim())) return { type: 'string', value: values[0] };
   }
   return null;
 }
@@ -62,10 +71,12 @@ function kinds(prompt: Extract<Prompt, { kind: 'target' }>, view: GameView | nul
  * objects, a player or a spell among them, an optional choice, or enough already chosen to stop.
  */
 export function identicalPick(prompt: Prompt | null | undefined, view: GameView | null | undefined): string | null {
-  if (prompt?.kind !== 'target' || !prompt.required) return null;
-  if (prompt.chosen.length > 0 && prompt.doneLabel) return null;
+  if (prompt?.kind !== 'target' || !prompt.required || prompt.doneLabel) return null;
+  if (prompt.chosen.length > 0 && MULTI_OR_OPTIONAL_TEXT.test(prompt.text)) return null;
   const open = prompt.targets.filter((id) => !prompt.chosen.includes(id));
-  if (open.length === 0) return null;
+  // Picking among identical options requires at least two choices; a single remaining option must stay manual
+  // (e.g. "choose 1 or more" with 1 left, autoTargetLevel=0, or server feel-bad guards like sacrifice/discard).
+  if (open.length < 2) return null;
   const known = kinds(prompt, view);
   const first = known.get(open[0]);
   if (!first || open.some((id) => known.get(id) !== first)) return null;

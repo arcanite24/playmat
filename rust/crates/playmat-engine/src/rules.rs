@@ -6025,7 +6025,18 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 if available.is_empty() {
                     break;
                 }
-                match ask(game, d, seat, &Query::ChooseMode { modes: available.clone() }) {
+                let can_end = modes.len() >= min && (max_paws == 0 || paws_used <= max_paws);
+                game.mode_prompt = Some(crate::state::ModePrompt {
+                    selected: modes.len(),
+                    min,
+                    max,
+                    can_end,
+                    max_paws,
+                    paws_used,
+                });
+                let answer = ask(game, d, seat, &Query::ChooseMode { modes: available.clone() });
+                game.mode_prompt = None;
+                match answer {
                     Answer::Mode(k) if available.contains(&k) => {
                         modes.push(k);
                         paws_used += def.spell.modes[k].paw_print;
@@ -7001,7 +7012,7 @@ fn choose_ability_modes(
     let unused: Vec<usize> = (0..modes.len()).filter(|k| !used.contains(k)).collect();
     if unused.is_empty() {
         // (nothing asked)
-    } else if modes.len() == count.min {
+    } else if modes.len() == count.min && !count.none {
         // "UX: check if all modes can be activated automatically"
         selected = unused.iter().copied().filter(|k| possible(game, *k)).collect();
     } else {
@@ -7015,7 +7026,17 @@ fn choose_ability_modes(
                     break 'choose;
                 }
                 let can_end = selected.len() >= count.min || (count.none && selected.is_empty());
-                match ask(game, d, seat, &Query::ChooseMode { modes: available.clone() }) {
+                game.mode_prompt = Some(crate::state::ModePrompt {
+                    selected: selected.len(),
+                    min: count.min,
+                    max: count.max,
+                    can_end,
+                    max_paws: 0,
+                    paws_used: 0,
+                });
+                let answer = ask(game, d, seat, &Query::ChooseMode { modes: available.clone() });
+                game.mode_prompt = None;
+                match answer {
                     Answer::Mode(k) if available.contains(&k) => {
                         selected.push(k);
                         break;
@@ -9636,9 +9657,16 @@ fn choose_target_in(
         let required = !cancellable && !nothing && chosen.len() < min;
         let q = Query::Target { players: players.clone(), objs: objs.clone(), required };
         let prev_single = game.targeting_single;
+        let prev_progress = game.target_progress.take();
         game.targeting_single = min == 1 && max == 1;
+        game.target_progress = Some(crate::state::TargetProgress {
+            chosen_players: chosen.iter().filter_map(|t| if let Target::Player(s) = t { Some(*s) } else { None }).collect(),
+            chosen_objs: chosen.iter().filter_map(|t| if let Target::Obj(o) = t { Some(*o) } else { None }).collect(),
+            can_done: chosen.len() >= min,
+        });
         let answer = ask(game, d, asker, &q);
         game.targeting_single = prev_single;
+        game.target_progress = prev_progress;
         match answer {
             Answer::Player(s) if players.contains(&s) => {
                 chosen.push(Target::Player(s));
@@ -10476,14 +10504,22 @@ fn pick_objects(
     min: usize,
     max: usize,
 ) -> Option<Vec<ObjId>> {
-    if min == 1 && objs.len() == 1 {
+    if min == 1 && max == 1 && objs.len() == 1 && !game.player(seat).auto_target_off {
         return Some(objs.to_vec());
     }
     let mut chosen: Vec<ObjId> = Vec::new();
     loop {
         let required = chosen.len() < min;
         let q = Query::Target { players: Vec::new(), objs: objs.to_vec(), required };
-        match ask(game, d, seat, &q) {
+        let prev_progress = game.target_progress.take();
+        game.target_progress = Some(crate::state::TargetProgress {
+            chosen_players: Vec::new(),
+            chosen_objs: chosen.clone(),
+            can_done: chosen.len() >= min,
+        });
+        let answer = ask(game, d, seat, &q);
+        game.target_progress = prev_progress;
+        match answer {
             Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
             Answer::Obj(o) if objs.contains(&o) => {
                 chosen.push(o);
@@ -21444,7 +21480,15 @@ fn choose_cards_rounds_rule(
             }
             asked = true;
             let required = chosen.len() < min && !left.is_empty();
-            match ask(game, d, seat, &Query::Cards { objs: left.clone(), required }) {
+            let prev_progress = game.target_progress.take();
+            game.target_progress = Some(crate::state::TargetProgress {
+                chosen_players: Vec::new(),
+                chosen_objs: chosen.clone(),
+                can_done: chosen.len() >= min,
+            });
+            let answer = ask(game, d, seat, &Query::Cards { objs: left.clone(), required });
+            game.target_progress = prev_progress;
+            match answer {
                 Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
                 Answer::Obj(o) if left.contains(&o) => chosen.push(o),
                 Answer::Stop => return None,
@@ -21535,7 +21579,15 @@ fn choose_cards_with(
         if let Some(cp) = &mut game.card_prompt {
             cp.chosen.clone_from(&chosen);
         }
-        match ask(game, d, seat, &Query::Cards { objs: left.clone(), required }) {
+        let prev_progress = game.target_progress.take();
+        game.target_progress = Some(crate::state::TargetProgress {
+            chosen_players: Vec::new(),
+            chosen_objs: chosen.clone(),
+            can_done: chosen.len() >= min,
+        });
+        let answer = ask(game, d, seat, &Query::Cards { objs: left.clone(), required });
+        game.target_progress = prev_progress;
+        match answer {
             Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
             Answer::Obj(o) if left.contains(&o) => {
                 chosen.push(o);
@@ -21591,7 +21643,15 @@ fn choose_in_rounds(
                 }
             }
             let required = chosen.len() < min && !left.is_empty();
-            match ask(game, d, seat, &Query::Cards { objs: left.clone(), required }) {
+            let prev_progress = game.target_progress.take();
+            game.target_progress = Some(crate::state::TargetProgress {
+                chosen_players: Vec::new(),
+                chosen_objs: chosen.clone(),
+                can_done: chosen.len() >= min,
+            });
+            let answer = ask(game, d, seat, &Query::Cards { objs: left.clone(), required });
+            game.target_progress = prev_progress;
+            match answer {
                 Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
                 Answer::Obj(o) if left.contains(&o) => {
                     chosen.push(o);
