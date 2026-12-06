@@ -67,3 +67,57 @@ export const BIND_ACTION_EVENT = 'playmat:bind-action';
 export function dispatchBindAction(actionId: BindActionId): void {
   window.dispatchEvent(new CustomEvent<BindActionId>(BIND_ACTION_EVENT, { detail: actionId }));
 }
+
+/**
+ * Suppresses native browser follow-up events (`click`, `auxclick`, `contextmenu`) for a mouse
+ * gesture already consumed on `mousedown` by a custom mouse binding.
+ */
+let suppressedMouse: { button: number; expires: number } | null = null;
+let mouseSuppressInstalled = false;
+
+function ensureMouseSuppressListeners(): void {
+  if (mouseSuppressInstalled || typeof window === 'undefined') return;
+  mouseSuppressInstalled = true;
+  const clearExpired = () => {
+    if (suppressedMouse && Date.now() > suppressedMouse.expires) suppressedMouse = null;
+  };
+  const swallow = (event: MouseEvent) => {
+    clearExpired();
+    if (!suppressedMouse || event.button !== suppressedMouse.button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.type === 'click') suppressedMouse = null;
+  };
+  const onUp = (event: MouseEvent) => {
+    clearExpired();
+    if (!suppressedMouse || event.button !== suppressedMouse.button) return;
+    // Keep suppression active briefly so both auxclick and contextmenu (whose ordering differs by OS) are caught.
+    const current = suppressedMouse;
+    setTimeout(() => {
+      if (suppressedMouse === current) suppressedMouse = null;
+    }, 50);
+  };
+  window.addEventListener('click', swallow, true);
+  window.addEventListener('auxclick', swallow, true);
+  window.addEventListener('contextmenu', swallow, true);
+  window.addEventListener('mouseup', onUp, true);
+}
+
+export function suppressMouseGesture(button: number): void {
+  ensureMouseSuppressListeners();
+  suppressedMouse = { button, expires: Date.now() + 500 };
+}
+
+export function clearSuppressedMouseGesture(): void {
+  suppressedMouse = null;
+}
+
+let capturingKeybind = false;
+
+export function setKeybindCapturing(active: boolean): void {
+  capturingKeybind = active;
+}
+
+export function isKeybindCapturing(): boolean {
+  return capturingKeybind;
+}

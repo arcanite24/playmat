@@ -69,6 +69,8 @@ export async function aiDecks(
   const freeform = !format || format === FREEFORM || format === FREEFORM_COMMANDER;
   const fits = (deckFormat: string | null | undefined, inFormat: string | null) =>
     isCommanderFormat(deckFormat) === commander && (!inFormat || inFormat === FREEFORM || inFormat === FREEFORM_COMMANDER || deckFormat === inFormat);
+  const fitsShared = (deckFormat: string | null | undefined, inFormat: string | null) =>
+    isCommanderFormat(deckFormat) === commander && (!inFormat || inFormat === FREEFORM || inFormat === FREEFORM_COMMANDER || !deckFormat || deckFormat === inFormat);
   const excluded = new Set(excludedIds ?? []);
   const allowedFormats = poolFormats && poolFormats.length > 0 ? new Set(poolFormats) : null;
   const metaAllowed = (deck: MetaDeck) =>
@@ -77,12 +79,13 @@ export async function aiDecks(
     && (!allowedFormats || allowedFormats.has(deck.format));
   // roster ids already dealt; the player's own format deck isn't dealt to the AI too
   const taken = new Set<string>(avoid ? [META_PREFIX + avoid] : []);
+  const failed = new Set<string>();
   const sharedList = sharedPool === 'off'
     ? []
     : (sharedDecks ?? await api.deckSharedList().catch(() => []));
   const sharedIds = sharedList
     .filter((deck): deck is SharedDeck & { owner: string; deckId: string } =>
-      Boolean(deck.owner && deck.deckId && fits(deck.format, freeform ? null : format) && !excluded.has(sharedDeckId(deck.owner, deck.deckId))))
+      Boolean(deck.owner && deck.deckId && fitsShared(deck.format, freeform ? null : format) && !excluded.has(sharedDeckId(deck.owner, deck.deckId))))
     .map((deck) => sharedDeckId(deck.owner, deck.deckId));
 
   async function load(id: string, inFormat: string | null, random: boolean): Promise<DeckCardLists | null> {
@@ -97,7 +100,7 @@ export async function aiDecks(
     if (id.startsWith(SHARED_PREFIX)) {
       // a deck shared on the server (#137): its owner's latest version
       const shared = await loadSharedDeck(id).catch(() => null);
-      return shared && fits(shared.format, inFormat) ? shared : null;
+      return shared && fitsShared(shared.format, inFormat) ? shared : null;
     }
     const saved = await deckStorage.loadDeck(id);
     // a draft stays out of random picks: it's still being built
@@ -106,42 +109,67 @@ export async function aiDecks(
 
   async function randomSharedOnly(): Promise<DeckCardLists | null> {
     for (;;) {
-      const open = sharedIds.filter((id) => !taken.has(id));
+      const open = sharedIds.filter((id) => !taken.has(id) && !failed.has(id));
       if (open.length === 0) return null;
       const id = open[Math.floor(Math.random() * open.length)];
       taken.add(id);
       const deck = await load(id, format, true);
       if (deck) return deck;
+      failed.add(id);
     }
   }
 
   async function randomStarter(): Promise<DeckCardLists> {
-    const metaTaken = new Set([...taken].filter((id) => id.startsWith(META_PREFIX)).map((id) => id.slice(META_PREFIX.length)));
     const allowedMeta = state.metaDecks.filter(metaAllowed);
-    const meta = !freeform && format ? pickMetaDeck(allowedMeta, format, metaTaken) : null;
-    if (meta) {
-      taken.add(META_PREFIX + meta.file);
-      return metaDeck(meta.file, meta.name);
-    }
     const fitting = state.starters.filter((starter) => fits(starter.format, null));
     const allowedStarters = fitting.filter((starter) => !excluded.has(STARTER_PREFIX + starter.file));
     const usable = allowedStarters.length > 0 ? allowedStarters : fitting;
-    const starterCandidates = usable.map((starter) => ({ kind: 'starter' as const, id: STARTER_PREFIX + starter.file, starter }));
-    const sharedCandidates = sharedPool === 'include'
-      ? sharedIds.map((id) => ({ kind: 'shared' as const, id }))
-      : [];
-    const combined = [...starterCandidates, ...sharedCandidates];
-    const fresh = combined.filter((entry) => !taken.has(entry.id));
-    const candidates = fresh.length > 0 ? fresh : combined;
-    if (candidates.length === 0) throw new Error(commander ? 'No commander deck is available for the AI.' : 'No deck available for the AI.');
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    taken.add(picked.id);
-    if (picked.kind === 'shared') {
-      const shared = await load(picked.id, format, true);
-      if (shared) return shared;
-      return randomStarter();
+
+    for (;;) {
+      const metaTaken = new Set([...taken].filter((id) => id.startsWith(META_PREFIX)).map((id) => id.slice(META_PREFIX.length)));
+      const openMetaCount = !freeform && format
+        ? allowedMeta.filter((deck) => deck.format === format && !metaTaken.has(deck.file)).length
+        : 0;
+      const openShared = sharedPool === 'include'
+        ? sharedIds.filter((id) => !taken.has(id) && !failed.has(id))
+        : [];
+
+      if (!freeform && format && (openMetaCount > 0 || openShared.length > 0)) {
+        const pickShared = openShared.length > 0
+          && (openMetaCount === 0 || Math.random() < openShared.length / (openShared.length + openMetaCount));
+        if (pickShared) {
+          const id = openShared[Math.floor(Math.random() * openShared.length)];
+          taken.add(id);
+          const shared = await load(id, format, true);
+          if (shared) return shared;
+          failed.add(id);
+          continue;
+        }
+        const meta = pickMetaDeck(allowedMeta, format, metaTaken);
+        if (meta) {
+          taken.add(META_PREFIX + meta.file);
+          return metaDeck(meta.file, meta.name);
+        }
+      }
+
+      const starterCandidates = usable.map((starter) => ({ kind: 'starter' as const, id: STARTER_PREFIX + starter.file, starter }));
+      const sharedCandidates = sharedPool === 'include'
+        ? sharedIds.filter((id) => !failed.has(id)).map((id) => ({ kind: 'shared' as const, id }))
+        : [];
+      const combined = [...starterCandidates, ...sharedCandidates];
+      const fresh = combined.filter((entry) => !taken.has(entry.id));
+      const candidates = fresh.length > 0 ? fresh : combined;
+      if (candidates.length === 0) throw new Error(commander ? 'No commander deck is available for the AI.' : 'No deck available for the AI.');
+      const picked = candidates[Math.floor(Math.random() * candidates.length)];
+      taken.add(picked.id);
+      if (picked.kind === 'shared') {
+        const shared = await load(picked.id, format, true);
+        if (shared) return shared;
+        failed.add(picked.id);
+        continue;
+      }
+      return starterDeck(picked.starter.file, picked.starter.name);
     }
-    return starterDeck(picked.starter.file, picked.starter.name);
   }
 
   const everyIds = pool === 'every'
@@ -153,12 +181,13 @@ export async function aiDecks(
     : [];
   async function randomAny(): Promise<DeckCardLists> {
     for (;;) {
-      const open = everyIds.filter((id) => !taken.has(id));
+      const open = everyIds.filter((id) => !taken.has(id) && !failed.has(id));
       if (open.length === 0) return randomStarter();
       const id = open[Math.floor(Math.random() * open.length)];
       taken.add(id);
       const deck = await load(id, format, true);
       if (deck) return deck;
+      failed.add(id);
     }
   }
 

@@ -382,7 +382,10 @@ public class ComputerPlayerControllableProxy extends ComputerPlayer7 {
 
     @Override
     public void abort() {
-        if (this.lastControllingPlayer != null) {
+        if (!this.isGameUnderControl()
+                && this.lastControllingPlayer != null
+                && this.lastControllingPlayer != this
+                && !(this.lastControllingPlayer instanceof ComputerPlayerControllableProxy)) {
             this.lastControllingPlayer.abort();
         }
         super.abort();

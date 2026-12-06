@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { matchesActionKey, matchesActionMouse, type BindActionId } from '../../core/input/keybinds';
-import { BIND_ACTION_EVENT, getKeybinds } from '../stores/keybinds';
+import { BIND_ACTION_EVENT, getKeybinds, isKeybindCapturing, suppressMouseGesture } from '../stores/keybinds';
 import { useT } from '../i18n';
 import { useSettings } from '../stores/settings';
 import { useToasts } from '../stores/toasts';
@@ -53,13 +53,14 @@ export function useMatchZoomKeys(enabled: boolean) {
       useToasts.getState().push({ title, message: t(next === 'fit' ? 'settings.matchSize.fit' : next === 'larger' ? 'settings.matchSize.larger' : 'settings.matchSize.largest'), tone: 'info' });
     };
     const onKey = (event: KeyboardEvent) => {
+      if (isKeybindCapturing()) return;
       const step = zoomStep(event);
       if (step === null) return;
       event.preventDefault();
       apply(step);
     };
     const onMouseDown = (event: MouseEvent) => {
-      if (event.defaultPrevented) return;
+      if (isKeybindCapturing() || event.defaultPrevented) return;
       const binds = getKeybinds();
       const step = matchesActionMouse(binds, 'zoomIn', event)
         ? 1
@@ -70,6 +71,8 @@ export function useMatchZoomKeys(enabled: boolean) {
             : null;
       if (step === null) return;
       event.preventDefault();
+      event.stopPropagation();
+      suppressMouseGesture(event.button);
       apply(step);
     };
     const onBindAction = (event: Event) => {

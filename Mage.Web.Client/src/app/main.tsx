@@ -206,7 +206,9 @@ if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'functi
   }
 }
 
-void Promise.all([i18nReady, pictureLinks]).then(() => createRoot(document.getElementById('root')!).render(
+void Promise.all([i18nReady, pictureLinks]).then(() => {
+  void import('./ui/globalKeybinds').then((module) => module.startGlobalKeybinds());
+  createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <Tooltip.Provider delayDuration={300}>
@@ -214,4 +216,5 @@ void Promise.all([i18nReady, pictureLinks]).then(() => createRoot(document.getEl
       </Tooltip.Provider>
     </QueryClientProvider>
   </StrictMode>,
-));
+);
+});

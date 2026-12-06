@@ -14,7 +14,7 @@ import { ManaCost } from '../ui/ManaCost';
 import { PromptText } from '../ui/PromptText';
 import { TermText } from '../ui/TermText';
 import { matchesActionKey, matchesActionMouse, type BindActionId } from '../../core/input/keybinds';
-import { BIND_ACTION_EVENT, getKeybinds } from '../stores/keybinds';
+import { BIND_ACTION_EVENT, getKeybinds, suppressMouseGesture } from '../stores/keybinds';
 import { isEditableEventTarget } from '../ui/keys';
 import { useMatchUi } from './matchUi';
 import { useStage } from './stageContext';
@@ -126,7 +126,6 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
     const element = stage.element;
     if (!element) return;
     let hovered: EventTarget | null = null;
-    let suppressAuxButton: number | null = null;
     const openFound = (found: { id: string; card: CardView }) => {
       setBackFace(false);
       setAsPrinted(false);
@@ -158,14 +157,8 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
       if (!found) return;
       event.preventDefault();
       event.stopPropagation();
-      suppressAuxButton = event.button;
+      suppressMouseGesture(event.button);
       openFound(found);
-    };
-    const onAuxClick = (event: MouseEvent) => {
-      if (suppressAuxButton === null || event.button !== suppressAuxButton) return;
-      event.preventDefault();
-      event.stopPropagation();
-      suppressAuxButton = null;
     };
     const openFocusedOrHovered = () => {
       const ui = useMatchUi.getState();
@@ -189,7 +182,6 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
     element.addEventListener('pointerleave', onPointerLeave);
     element.addEventListener('contextmenu', onContextMenu);
     element.addEventListener('mousedown', onMouseDown, true);
-    element.addEventListener('auxclick', onAuxClick, true);
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener(BIND_ACTION_EVENT, onBindAction);
     return () => {
@@ -197,7 +189,6 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
       element.removeEventListener('pointerleave', onPointerLeave);
       element.removeEventListener('contextmenu', onContextMenu);
       element.removeEventListener('mousedown', onMouseDown, true);
-      element.removeEventListener('auxclick', onAuxClick, true);
       window.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener(BIND_ACTION_EVENT, onBindAction);
     };

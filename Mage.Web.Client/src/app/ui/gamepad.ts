@@ -216,7 +216,7 @@ function flipDetail(direction: Direction) {
 }
 
 // synthetic keys don't move focus, so do it ourselves
-function navigate(nav: TabDirection | Direction) {
+export function navigate(nav: TabDirection | Direction) {
   if (!isTabDirection(nav) && topDialog()?.matches('[data-card-detail]')) {
     flipDetail(nav);
     return;
@@ -242,10 +242,9 @@ function sendKey(target: Element, { nav, actionId, ...key }: ButtonAction) {
   if (keydown.defaultPrevented) return;
   if (nav) navigate(nav);
   else if ((isPlainEnter(key) || actionId === 'primary') && isActivatable(target)) target.click();
-  else if (actionId) dispatchBindAction(actionId);
 }
 
-function toggleSettings() {
+export function toggleSettings() {
   const { settingsOpen, setSettingsOpen } = useShellUi.getState();
   setSettingsOpen(!settingsOpen);
 }

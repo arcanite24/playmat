@@ -300,6 +300,10 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
       && isCommanderFormat(deck.format) === commander
       && (freeform || !deck.format || deck.format === deckType));
   }, [sharedDecks, commander, deckType]);
+  const validAiDeckChoice = !aiDeckChoice.startsWith(SHARED_PREFIX)
+    || fittingShared.some((deck) => sharedDeckId(deck.owner!, deck.deckId!) === aiDeckChoice)
+    ? aiDeckChoice
+    : 'default';
   const menu = formatMenu(serverState?.deckTypes ?? []);
   const listed = menu.some((group) => group.types.includes(deckType));
 
@@ -345,8 +349,8 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
       }
       if (aiSeats > 0) {
         // the AI brings the format's own decks, or starter decks of the right kind (plus shared decks if chosen); a deck that doesn't fit gets a copy of yours
-        const chosen = aiDeckChoice.startsWith(SHARED_PREFIX) ? [aiDeckChoice] : [];
-        const sharedPool = aiDeckChoice === 'onlyShared' ? 'only' : aiDeckChoice === 'includeShared' ? 'include' : 'off';
+        const chosen = validAiDeckChoice.startsWith(SHARED_PREFIX) ? [validAiDeckChoice] : [];
+        const sharedPool = validAiDeckChoice === 'onlyShared' ? 'only' : validAiDeckChoice === 'includeShared' ? 'include' : 'off';
         const rivals = await (await import('../stores/aiDecks')).aiDecks(chosen, aiSeats, commander, {
           format: deckType,
           sharedPool,
@@ -432,7 +436,7 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
         {aiSeats > 0 && sharingOn && (
           <label className={styles.selectField}>
             <span>AI decks</span>
-            <select value={aiDeckChoice} onChange={(event) => setAiDeckChoice(event.target.value)}>
+            <select value={validAiDeckChoice} onChange={(event) => setAiDeckChoice(event.target.value)}>
               <option value="default">Random (format / starter decks)</option>
               <option value="includeShared">Random (include shared decks)</option>
               <option value="onlyShared">Random (shared decks first)</option>

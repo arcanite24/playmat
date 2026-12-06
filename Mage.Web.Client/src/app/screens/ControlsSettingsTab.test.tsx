@@ -54,4 +54,28 @@ describe('ControlsSettingsTab', () => {
     fireEvent.click(screen.getByRole('button', { name: /Reset all controls/i }));
     expect(useKeybinds.getState().binds.undo.gamepad).toBeNull();
   });
+
+  test('clicking an active capture slot cancels cleanly and supports modifier-only chord capture', () => {
+    render(<ControlsSettingsTab />);
+
+    const fcSlot = screen.getByRole('button', { name: /Full control: Primary key or mouse button/i });
+    fireEvent.click(fcSlot);
+    expect(fcSlot.textContent).toContain('Press key or click');
+
+    // Clicking the same active capture slot cancels instead of immediately re-entering capture
+    fireEvent.mouseDown(fcSlot, { button: 0 });
+    fireEvent.click(fcSlot);
+    expect(fcSlot.textContent).toBe('Ctrl+Shift');
+
+    // Re-open capture and record Alt+Shift modifier-only chord on keyup
+    fireEvent.click(fcSlot);
+    fireEvent.keyDown(window, { key: 'Alt', altKey: true });
+    fireEvent.keyDown(window, { key: 'Shift', altKey: true, shiftKey: true });
+    fireEvent.keyUp(window, { key: 'Shift', altKey: true, shiftKey: false });
+    expect(useKeybinds.getState().binds.fullControl.primary).toEqual({
+      kind: 'modifiers',
+      alt: true,
+      shift: true,
+    });
+  });
 });

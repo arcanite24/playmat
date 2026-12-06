@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { GameSessionState } from '../../core/game/gameSession';
 import { formatActionKeyboard, matchesActionKey, matchesActionMouse, type BindActionId } from '../../core/input/keybinds';
-import { BIND_ACTION_EVENT, getKeybinds } from '../stores/keybinds';
+import { BIND_ACTION_EVENT, getKeybinds, suppressMouseGesture } from '../stores/keybinds';
 import { useSettings } from '../stores/settings';
 import { notify } from '../stores/toasts';
 import { ignoreMatchKey, matchKeysBlocked } from './keyboard';
@@ -42,6 +42,8 @@ export function useGameCues(state: GameSessionState, myId: string | null, autoPa
       if (event.defaultPrevented || matchKeysBlocked()) return;
       if (!matchesActionMouse(getKeybinds(), 'mute', event)) return;
       event.preventDefault();
+      event.stopPropagation();
+      suppressMouseGesture(event.button);
       toggleSound();
     }
     function onBindAction(event: Event) {
