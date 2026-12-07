@@ -205,7 +205,7 @@ impl playmat_ai::net::CustomNet for BrowserRemoteNet {
 pub type LogSink = Arc<std::sync::Mutex<Vec<(u32, String)>>>;
 
 /// A seat as Java's table gives it
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct SeatStart {
     pub player_id: String,
     pub name: String,
@@ -214,6 +214,14 @@ pub struct SeatStart {
     pub deck: Vec<String>,
     /// each deck card's printing (`SET:number:imageNumber`), in the deck's order; empty: the engine's own
     pub printings: Vec<String>,
+    /// the player's commanders (1, or 2 for Partner/Background/Oathbreaker + Signature Spell), placed in Zone::Command
+    pub commanders: Vec<String>,
+    /// each commander's printing, matching `commanders`
+    pub commander_printings: Vec<String>,
+    /// the player's sideboard cards, placed in Zone::Outside (for Companions and Learn/Wish)
+    pub sideboard: Vec<String>,
+    /// each sideboard card's printing, matching `sideboard`
+    pub sideboard_printings: Vec<String>,
     /// the player's `UserData` as JSON (skip settings, pass after casting…)
     pub user_data: Option<Value>,
 }
@@ -245,6 +253,14 @@ pub struct TableRules {
     pub setup: Option<CareerSetup>,
     /// optional in-browser neural AI config (Solo Play & Custom Tables only; blocked on Ranked/Career)
     pub local_ai: Option<LocalAiConfig>,
+    /// XMage game type name (e.g. "Two Player Duel", "Commander Two Player Duel", "Commander Free For All", "Brawl", "Oathbreaker")
+    pub game_type: Option<String>,
+    /// multiplayer attack direction ("LEFT", "RIGHT", "MULTIPLE")
+    pub attack_option: Option<String>,
+    /// end the game once all human seats have lost (multiplayer vs AI)
+    pub ends_when_humans_out: bool,
+    /// optional team assignment per seat (empty = FFA / 2P; equal team ids = allies, e.g. Two-Headed Giant)
+    pub ally_teams: Vec<u8>,
 }
 
 /// A side's edge: its life set, then a life bonus, extra cards, permanents and an emblem (`CareerSetup.edge`), and
@@ -462,6 +478,10 @@ impl Default for TableRules {
             hints_left: None,
             setup: None,
             local_ai: None,
+            game_type: None,
+            attack_option: None,
+            ends_when_humans_out: false,
+            ally_teams: Vec::new(),
         }
     }
 }
@@ -482,6 +502,13 @@ impl TableRules {
             hints_left: v["hintsLeft"].as_u64().map(|n| n as u32),
             setup: CareerSetup::of(&v["setup"]),
             local_ai: LocalAiConfig::of(&v["localAi"]),
+            game_type: v["gameType"].as_str().filter(|s| !s.is_empty()).map(String::from),
+            attack_option: v["attackOption"].as_str().filter(|s| !s.is_empty()).map(String::from),
+            ends_when_humans_out: v["endsWhenHumansOut"].as_bool().unwrap_or(false),
+            ally_teams: v["allyTeams"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|x| x.as_u64().map(|n| n as u8)).collect())
+                .unwrap_or_default(),
         }
     }
 
@@ -509,6 +536,18 @@ impl TableRules {
         }
         if let Some(local_ai) = &self.local_ai {
             v["localAi"] = local_ai.json();
+        }
+        if let Some(gt) = &self.game_type {
+            v["gameType"] = json!(gt);
+        }
+        if let Some(ao) = &self.attack_option {
+            v["attackOption"] = json!(ao);
+        }
+        if self.ends_when_humans_out {
+            v["endsWhenHumansOut"] = json!(true);
+        }
+        if !self.ally_teams.is_empty() {
+            v["allyTeams"] = json!(self.ally_teams);
         }
         v
     }
@@ -625,7 +664,7 @@ pub struct Ended {
     /// who conceded, quit or timed out is the loser.
     pub reason: String,
     /// each seat's priority time left in seconds, for the match's next game; none without a timer
-    pub time_left: [Option<u32>; 2],
+    pub time_left: Vec<Option<u32>>,
     /// what Java needs of the game's end besides the result: each seat's life and poison (`players`, by seat), the
     /// first human's Career tally (`tally`, `tally.rs`) and every human's (`tallies`, by player id); null when the
     /// game never started
@@ -654,23 +693,25 @@ impl HostedGame {
 
     /// The same, with the channel its calls come in on (made before the game, so no call is lost while it starts)
     pub fn start_with(start: Start, db: Arc<CardDb>, calls: Calls) -> Result<HostedGame, String> {
-        if start.seats.len() != 2 {
-            return Err("the host plays duels only".into());
+        if start.seats.len() < 2 {
+            return Err("a game needs at least two seats".into());
         }
         if !start.seats.iter().any(|s| s.human) {
             return Err("nobody to play the game for".into());
         }
         for s in start.seats.iter().chain(start.prelude.iter().flat_map(|p| p.start.seats.iter())) {
-            if let Some(c) = s.deck.iter().find(|c| db.get(c).is_none()) {
-                return Err(format!("card not in the engine: {c}"));
-            }
-            // a card the engine has but that isn't checked against Java yet keeps the game on Java
-            if let Some(c) = s.deck.iter().find(|c| !playmat_engine::is_verified(c)) {
-                return Err(format!("card not verified: {c}"));
+            for c in s.deck.iter().chain(s.commanders.iter()).chain(s.sideboard.iter()) {
+                if db.get(c).is_none() {
+                    return Err(format!("card not in the engine: {c}"));
+                }
+                // a card the engine has but that isn't checked against Java yet keeps the game on Java
+                if !playmat_engine::is_verified(c) {
+                    return Err(format!("card not verified: {c}"));
+                }
             }
         }
         if let Some(p) = &start.prelude {
-            let same = p.start.seats.len() == 2
+            let same = p.start.seats.len() == start.seats.len()
                 && p.start.seats.iter().zip(&start.seats).all(|(a, b)| a.human == b.human && a.deck == b.deck);
             if !same {
                 return Err("the saved game's seats or decks aren't this table's".into());
@@ -889,9 +930,27 @@ impl Host {
     ) -> Host {
         // a prelude's game is the line's first one, played again: its seed, decks, rules and settings
         let first = start.prelude.as_ref().map(|p| (*p.start).clone()).unwrap_or_else(|| start.clone());
-        let mut game = Game::new(2, JavaRandom::new(first.seed).state());
+        let n_seats = first.seats.len();
+        let mut game = Game::new(n_seats, JavaRandom::new(first.seed).state());
         game.starting_life = first.rules.starting_life;
-        for seat in 0..2 {
+        if let Some(gt) = &first.rules.game_type {
+            game.commander_rules = playmat_engine::state::CommanderRules::from_game_type(gt);
+        }
+        if first.seats.iter().any(|s| !s.commanders.is_empty()) && !game.commander_rules.enabled {
+            game.commander_rules.enabled = true;
+            game.commander_rules.check_commander_damage = true;
+        }
+        if let Some(ao) =
+            first.rules.attack_option.as_deref().and_then(playmat_engine::state::MultiplayerAttackOption::parse)
+        {
+            game.attack_option = ao;
+        } else if n_seats > 2 {
+            game.attack_option = playmat_engine::state::MultiplayerAttackOption::Multiple;
+        }
+        game.ends_when_humans_out = first.rules.ends_when_humans_out;
+        game.human_seats = (0..n_seats).filter(|s| first.seats[*s].human).collect();
+        game.ally_teams = first.rules.ally_teams.clone();
+        for seat in 0..n_seats {
             game.player_mut(seat).life = first.rules.starting_life;
         }
         for (seat, s) in first.seats.iter().enumerate() {
@@ -906,6 +965,25 @@ impl Host {
             }
             game.rng.shuffle(&mut library);
             game.player_mut(seat).library = library;
+            for (i, name) in s.commanders.iter().enumerate() {
+                let def = db.get(name).expect("checked");
+                let is_sig =
+                    game.commander_rules.is_oathbreaker && (def.is(CardType::Instant) || def.is(CardType::Sorcery));
+                let id = game.create_obj(def, seat, Zone::Command);
+                if let Some(p) = start.seats[seat].commander_printings.get(i).filter(|p| !p.is_empty()) {
+                    game.set_printing(id, p);
+                }
+                game.register_commander(seat, id, is_sig);
+            }
+            for (i, name) in s.sideboard.iter().enumerate() {
+                let def = db.get(name).expect("checked");
+                let id = game.create_obj(def, seat, Zone::Outside);
+                if let Some(p) = start.seats[seat].sideboard_printings.get(i).filter(|p| !p.is_empty()) {
+                    game.set_printing(id, p);
+                }
+                game.player_mut(seat).outside.push(id);
+            }
+            game.player_mut(seat).sideboard = s.sideboard.len();
         }
         game.log = Some(Vec::new());
         // the views carry the game's events, as `GameEventRecorder` feeds Java's (the client's effects play them)
@@ -953,44 +1031,49 @@ impl Host {
             }
         }
         let ai = seats.iter().position(|p| !p.human);
-        let mut ai_seats = vec![None, None];
+        let mut ai_seats = vec![None; n_seats];
         let mut net_guard = RegisteredNetGuard(None);
-        if let Some(ai) = ai {
-            if let Some(ref local_ai) = start.rules.local_ai {
-                let owner_seat = start
-                    .seats
-                    .iter()
-                    .enumerate()
-                    .find(|(_, s)| s.human && s.name.eq_ignore_ascii_case(&local_ai.owner_user))
-                    .map(|(i, _)| i)
-                    .or_else(|| start.seats.iter().position(|s| s.human));
-                let fallback = playmat_ai::net::of(&None);
-                let key = format!("browser:{}:{}", start.game_id, ai);
-                let remote = Arc::new(BrowserRemoteNet {
-                    name: local_ai.model_id.clone(),
-                    game_id: start.game_id.clone(),
-                    model_id: local_ai.model_id.clone(),
-                    quant: local_ai.quant.clone(),
-                    buckets: local_ai.buckets,
-                    owner_seat,
-                    events: events.clone(),
-                    pending: ai_eval_pending,
-                    next_id: AtomicU64::new(1),
-                    fallback,
-                    fallen_back: AtomicBool::new(false),
-                });
-                playmat_ai::net::register_custom(&key, remote);
-                net_guard = RegisteredNetGuard(Some(key.clone()));
-                let mut cfg = playmat_ai::entrants::seat(Some(10), None).unwrap_or_default();
-                cfg.net = Some(key);
-                cfg.iters = local_ai.iters.clamp(1, 512);
-                cfg.par = 16;
-                cfg.threads = 1;
-                cfg.time_ms = 0;
-                ai_seats[ai] = Some(cfg);
-            } else {
-                ai_seats[ai] = first.rules.ai_config();
+        for (seat_idx, p) in seats.iter().enumerate() {
+            if p.human {
+                continue;
             }
+            if Some(seat_idx) == ai {
+                if let Some(ref local_ai) = start.rules.local_ai {
+                    let owner_seat = start
+                        .seats
+                        .iter()
+                        .enumerate()
+                        .find(|(_, s)| s.human && s.name.eq_ignore_ascii_case(&local_ai.owner_user))
+                        .map(|(i, _)| i)
+                        .or_else(|| start.seats.iter().position(|s| s.human));
+                    let fallback = playmat_ai::net::of(&None);
+                    let key = format!("browser:{}:{}", start.game_id, seat_idx);
+                    let remote = Arc::new(BrowserRemoteNet {
+                        name: local_ai.model_id.clone(),
+                        game_id: start.game_id.clone(),
+                        model_id: local_ai.model_id.clone(),
+                        quant: local_ai.quant.clone(),
+                        buckets: local_ai.buckets,
+                        owner_seat,
+                        events: events.clone(),
+                        pending: ai_eval_pending.clone(),
+                        next_id: AtomicU64::new(1),
+                        fallback,
+                        fallen_back: AtomicBool::new(false),
+                    });
+                    playmat_ai::net::register_custom(&key, remote);
+                    net_guard = RegisteredNetGuard(Some(key.clone()));
+                    let mut cfg = playmat_ai::entrants::seat(Some(10), None).unwrap_or_default();
+                    cfg.net = Some(key);
+                    cfg.iters = local_ai.iters.clamp(1, 512);
+                    cfg.par = 16;
+                    cfg.threads = 1;
+                    cfg.time_ms = 0;
+                    ai_seats[seat_idx] = Some(cfg);
+                    continue;
+                }
+            }
+            ai_seats[seat_idx] = first.rules.ai_config();
         }
         let record = start.record.as_ref().and_then(|path| match crate::record::Recorder::create(path, &start) {
             Ok(r) => Some(r),
@@ -1045,7 +1128,7 @@ impl Host {
             open_triggers: Vec::new(),
             open_query: None,
             // a prelude plays without the clock; the game's own starts when it goes live
-            clock: Clock::new(if replaying.is_some() { Timer::default() } else { start.timer }),
+            clock: Clock::new_for(if replaying.is_some() { Timer::default() } else { start.timer }, n_seats),
             asking: None,
             timed_out: None,
             turn_starts: std::collections::BTreeMap::new(),
@@ -1839,7 +1922,7 @@ impl Host {
     fn go_live(&mut self) {
         let Some(r) = self.replaying.take() else { return };
         let live = r.live;
-        self.clock = Clock::new(live.timer);
+        self.clock = Clock::new_for(live.timer, self.seats.len());
         self.drop_stale = live.drop_stale;
         for (seat, s) in live.seats.iter().enumerate() {
             let p = &mut self.seats[seat];
@@ -1919,7 +2002,7 @@ impl Host {
             return advice_none("Ask while the game waits for you to act.");
         };
         let rules = TableRules { ai_skill: Some(skill), ..TableRules::default() };
-        let mut seats = vec![None, None];
+        let mut seats = vec![None; self.seats.len()];
         seats[for_seat] = rules.ai_config();
         let mut advisor = Table::new(seats);
         let began = Instant::now();
@@ -1981,15 +2064,20 @@ impl Host {
         if self.replaying.is_none() && !self.wait_joined() {
             return self.finish();
         }
+        let n = self.seats.len();
         let Some(first) = self.choose_starting_player() else { return self.finish() };
-        for seat in [first, 1 - first] {
+        if !self.choose_companions(first) {
+            return self.finish();
+        }
+        for k in 0..n {
+            let seat = (first + k) % n;
             rules::draw(&mut self.game, seat, 7);
         }
         if !self.mulligans(first) {
             return self.finish();
         }
         self.apply_setup(db);
-        for seat in 0..2 {
+        for seat in 0..n {
             self.game.player_mut(seat).drawn = 0;
         }
         self.game.turn = 1;
@@ -2037,7 +2125,7 @@ impl Host {
         let human = self.humans().first().copied();
         let mut game = self.game.clone();
         // in the game's player order, as Java's loop over the players
-        for seat in 0..2 {
+        for seat in 0..self.seats.len() {
             let edge = if Some(seat) == human { &setup.you } else { &setup.opponent };
             let Some(edge) = edge else { continue };
             let mut d = HostDecider { host: self };
@@ -2057,21 +2145,35 @@ impl Host {
         }
         let summary = self.summary();
         self.log();
+        let n = self.seats.len();
         let (winner, reason) = if let Some(loser) = self.conceded {
             self.inform(format!("<font color='#20B2AA'>{}</font> has conceded.", self.names[loser]));
+            let other = (0..n).find(|s| *s != loser && !self.game.player(*s).lost);
             if self.timed_out == Some(loser) {
                 let line = format!(
                     "<font color='#20B2AA'>{}</font> has run out of time, losing the match.",
                     self.names[loser]
                 );
                 self.inform(line);
-                (Some(1 - loser), "timed out".to_string())
+                (other, "timed out".to_string())
             } else {
-                (Some(1 - loser), if self.quit { "quit" } else { "conceded" }.to_string())
+                (other, if self.quit { "quit" } else { "conceded" }.to_string())
             }
         } else if self.game.over {
-            let alive: Vec<Seat> = (0..2).filter(|s| !self.game.player(*s).lost).collect();
-            (if alive.len() == 1 { Some(alive[0]) } else { None }, "over".to_string())
+            let alive: Vec<Seat> = (0..n).filter(|s| !self.game.player(*s).lost).collect();
+            let winner = if alive.len() == 1 {
+                Some(alive[0])
+            } else if !self.game.ally_teams.is_empty() && !alive.is_empty() {
+                let first_team = self.game.ally_teams.get(alive[0]);
+                if alive.iter().all(|s| self.game.ally_teams.get(*s) == first_team) {
+                    Some(alive[0])
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            (winner, "over".to_string())
         } else {
             (None, "stopped".to_string())
         };
@@ -2082,7 +2184,7 @@ impl Host {
         self.over(winner, &message);
         let now = Instant::now();
         self.clock.pause(now);
-        let time_left = [self.clock.left_secs(0, now), self.clock.left_secs(1, now)];
+        let time_left: Vec<Option<u32>> = (0..n).map(|s| self.clock.left_secs(s, now)).collect();
         let mut summary = summary;
         // the replay is complete: Java lists it
         summary["replayEvents"] = json!(self.replay.as_mut().map(|r| r.finish()).unwrap_or(0));
@@ -2123,7 +2225,7 @@ impl Host {
             }
             tallies.insert(self.players[seat].clone(), report);
         }
-        let players: Vec<Value> = (0..2)
+        let players: Vec<Value> = (0..self.seats.len())
             .map(|s| {
                 let p = self.game.player(s);
                 let poison: i32 = p.counters.iter().filter(|(n, _)| n == "poison").map(|(_, k)| *k).sum();
@@ -2154,9 +2256,10 @@ impl Host {
     /// `GameImpl.init`: the table's chooser (a match's last loser), else a random player, chooses who goes first; the
     /// AI always starts itself
     fn choose_starting_player(&mut self) -> Option<Seat> {
+        let n = self.seats.len();
         let choosing = match self.chooser {
-            Some(seat) => seat,
-            None => self.game.rng.next_int_bound(2) as Seat,
+            Some(seat) if seat < n => seat,
+            _ => self.game.rng.next_int_bound(n as i32) as Seat,
         };
         if !self.seats[choosing].human {
             let line =
@@ -2164,9 +2267,10 @@ impl Host {
             self.inform(line);
             return Some(choosing);
         }
-        let prompt = prompts::starting_player(2);
+        let prompt = prompts::starting_player(n);
+        let all_players: Vec<Seat> = (0..n).collect();
         let a = self.ask(choosing, prompt, &|h, c| match h
-            .answer_of(&Query::Target { players: vec![0, 1], objs: vec![], required: true }, c)
+            .answer_of(&Query::Target { players: all_players.clone(), objs: vec![], required: true }, c)
         {
             Some(Answer::Player(p)) => Some(Answer::Player(p)),
             _ => None,
@@ -2184,16 +2288,64 @@ impl Host {
         Some(first)
     }
 
+    /// Pre-game Companion reveal (CR 103.2b): each player with a companion card in their sideboard may reveal one.
+    fn choose_companions(&mut self, first: Seat) -> bool {
+        let n = self.seats.len();
+        for k in 0..n {
+            let seat = (first + k) % n;
+            let candidates: Vec<ObjId> = self
+                .game
+                .player(seat)
+                .outside
+                .iter()
+                .copied()
+                .filter(|id| {
+                    self.game
+                        .obj(*id)
+                        .def
+                        .abilities
+                        .iter()
+                        .any(|a| matches!(a, playmat_engine::card::AbilityDef::CompanionAbility))
+                })
+                .collect();
+            for cid in candidates {
+                let cname = self.game.obj(cid).def.name.clone();
+                let reveal = if self.seats[seat].human {
+                    let q = Query::YesNo { message: format!("Reveal {cname} as your companion?") };
+                    let prompt = prompts::prompt(&self.game, seat, &q);
+                    match self.ask(seat, prompt, &|_, c| match c {
+                        Call::Bool(b) => Some(Answer::Bool(*b)),
+                        _ => None,
+                    }) {
+                        Some(Answer::Bool(b)) => b,
+                        _ => return false,
+                    }
+                } else {
+                    true
+                };
+                if reveal {
+                    self.game.player_mut(seat).companion = Some(cid);
+                    let pname = self.names[seat].clone();
+                    self.inform(format!("<font color='#20B2AA'>{pname}</font> reveals {cname} as their companion"));
+                    break;
+                }
+            }
+        }
+        true
+    }
+
     /// The London mulligan, starting player first; false when a player left
     fn mulligans(&mut self, first: Seat) -> bool {
-        let mut kept = [false, false];
-        let mut taken = [0usize, 0usize];
+        let n = self.seats.len();
+        let mut kept = vec![false; n];
+        let mut taken = vec![0usize; n];
         // `LondonMulligan`: the first free ones keep the hand's size
         let free = self.free_mulligans as usize;
         let size_after = |taken: usize| 7usize.saturating_sub(taken.saturating_sub(free));
-        while !(kept[0] && kept[1]) {
+        while !kept.iter().all(|&k| k) {
             let mut going = Vec::new();
-            for seat in [first, 1 - first] {
+            for offset in 0..n {
+                let seat = (first + offset) % n;
                 if kept[seat] {
                     continue;
                 }
@@ -2767,6 +2919,7 @@ mod tests {
             deck: vec!["Forest".to_string(); 20],
             printings: Vec::new(),
             user_data: None,
+            ..SeatStart::default()
         };
         let start = Start {
             game_id: "c0n7r01d-0000-0000-0000-000000000000".into(),

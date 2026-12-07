@@ -216,8 +216,8 @@ pub fn is_ref(s: &str) -> bool {
         (n > 0).then_some(from + n)
     };
     let end = match b[0] {
-        b'P' | b'B' | b'S' | b'E' | b'?' => digits(1),
-        b'H' | b'L' | b'G' | b'T' => digits(1).filter(|&i| b.get(i) == Some(&b'.')).and_then(|i| digits(i + 1)),
+        b'P' | b'B' | b'S' | b'E' | b'C' | b'?' => digits(1),
+        b'H' | b'L' | b'G' | b'O' | b'T' => digits(1).filter(|&i| b.get(i) == Some(&b'.')).and_then(|i| digits(i + 1)),
         _ => None,
     };
     let Some(mut i) = end else { return false };

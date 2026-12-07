@@ -59,9 +59,20 @@ pub fn start_json(s: &Start) -> Value {
     let mut v = json!({
         "gameId": s.game_id,
         "seed": s.seed,
-        "seats": s.seats.iter().map(|p| json!({
-            "playerId": p.player_id, "name": p.name, "human": p.human, "deck": p.deck, "printings": p.printings, "userData": p.user_data,
-        })).collect::<Vec<_>>(),
+        "seats": s.seats.iter().map(|p| {
+            let mut o = json!({
+                "playerId": p.player_id, "name": p.name, "human": p.human, "deck": p.deck, "printings": p.printings, "userData": p.user_data,
+            });
+            if !p.commanders.is_empty() {
+                o["commanders"] = json!(p.commanders);
+                o["commanderPrintings"] = json!(p.commander_printings);
+            }
+            if !p.sideboard.is_empty() {
+                o["sideboard"] = json!(p.sideboard);
+                o["sideboardPrintings"] = json!(p.sideboard_printings);
+            }
+            o
+        }).collect::<Vec<_>>(),
         "timer": {"prioritySecs": s.timer.priority_secs, "bufferSecs": s.timer.buffer_secs, "left": s.timer.left},
         "chooser": s.chooser,
         "rules": s.rules.json(),
@@ -92,7 +103,11 @@ pub fn prelude_of(v: &Value) -> Option<Prelude> {
 
 pub fn start_of(v: &Value) -> Option<Start> {
     let t = &v["timer"];
-    let left = |i: usize| t["left"][i].as_u64().map(|n| n as u32);
+    let left: Vec<Option<u32>> =
+        t["left"].as_array().map(|a| a.iter().map(|x| x.as_u64().map(|n| n as u32)).collect()).unwrap_or_default();
+    let strs = |val: &Value| -> Vec<String> {
+        val.as_array().map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()).unwrap_or_default()
+    };
     Some(Start {
         game_id: v["gameId"].as_str()?.to_string(),
         seed: v["seed"].as_i64()?,
@@ -103,21 +118,19 @@ pub fn start_of(v: &Value) -> Option<Start> {
                 player_id: p["playerId"].as_str().unwrap_or("").to_string(),
                 name: p["name"].as_str().unwrap_or("").to_string(),
                 human: p["human"].as_bool().unwrap_or(false),
-                deck: p["deck"]
-                    .as_array()
-                    .map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
-                    .unwrap_or_default(),
-                printings: p["printings"]
-                    .as_array()
-                    .map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
-                    .unwrap_or_default(),
+                deck: strs(&p["deck"]),
+                printings: strs(&p["printings"]),
+                commanders: strs(&p["commanders"]),
+                commander_printings: strs(&p["commanderPrintings"]),
+                sideboard: strs(&p["sideboard"]),
+                sideboard_printings: strs(&p["sideboardPrintings"]),
                 user_data: p.get("userData").filter(|u| !u.is_null()).cloned(),
             })
             .collect(),
         timer: Timer {
             priority_secs: t["prioritySecs"].as_u64().unwrap_or(0) as u32,
             buffer_secs: t["bufferSecs"].as_u64().unwrap_or(0) as u32,
-            left: [left(0), left(1)],
+            left,
         },
         chooser: v["chooser"].as_str().map(str::to_string),
         rules: TableRules::of(&v["rules"]),
@@ -328,6 +341,7 @@ mod tests {
                     deck: vec!["Mountain".into()],
                     printings: vec![],
                     user_data: None,
+                    ..SeatStart::default()
                 },
                 SeatStart {
                     player_id: "p1".into(),
@@ -336,6 +350,7 @@ mod tests {
                     deck: vec!["Mountain".into()],
                     printings: vec![],
                     user_data: None,
+                    ..SeatStart::default()
                 },
             ],
             rules: TableRules::default(),

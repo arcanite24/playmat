@@ -405,6 +405,7 @@ pub fn resolve(game: &Game, r: &str) -> Option<Answer> {
             Some(Answer::Obj(stack[n - 1 - index]))
         }
         "E" => exile_order(game).get(rest.parse::<usize>().ok()?).copied().map(Answer::Obj),
+        "C" => game.command.get(rest.parse::<usize>().ok()?).copied().map(Answer::Obj),
         // a waiting trigger: its seat, then its place among that seat's
         "T" => rest.split_once('.').and_then(|(_, i)| i.parse().ok()).map(Answer::Trigger),
         _ => None,
@@ -435,7 +436,7 @@ pub fn reference(game: &Game, id: ObjId) -> String {
         }
     }
     for (s, p) in game.players.iter().enumerate() {
-        for (prefix, zone) in [("H", &p.hand), ("L", &p.library), ("G", &p.graveyard)] {
+        for (prefix, zone) in [("H", &p.hand), ("L", &p.library), ("G", &p.graveyard), ("O", &p.outside)] {
             if let Some(i) = zone.iter().position(|x| *x == id) {
                 return format!("{}{}.{}", prefix, s, i);
             }
@@ -454,6 +455,9 @@ pub fn reference(game: &Game, id: ObjId) -> String {
     }
     if let Some(i) = exile_order(game).iter().position(|x| *x == id) {
         return format!("E{}", i);
+    }
+    if let Some(i) = game.command.iter().position(|x| *x == id) {
+        return format!("C{}", i);
     }
     format!("?{}", id.0)
 }

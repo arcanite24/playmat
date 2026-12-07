@@ -135,6 +135,76 @@ pub struct ControlChange {
     pub until: ControlUntil,
 }
 
+/// Who a player may attack in multiplayer (`MultiplayerAttackOption`)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MultiplayerAttackOption {
+    #[default]
+    Left,
+    Right,
+    Multiple,
+}
+
+impl MultiplayerAttackOption {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MultiplayerAttackOption::Left => "LEFT",
+            MultiplayerAttackOption::Right => "RIGHT",
+            MultiplayerAttackOption::Multiple => "MULTIPLE",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_uppercase().as_str() {
+            "LEFT" => Some(MultiplayerAttackOption::Left),
+            "RIGHT" => Some(MultiplayerAttackOption::Right),
+            "MULTIPLE" => Some(MultiplayerAttackOption::Multiple),
+            _ => None,
+        }
+    }
+}
+
+/// Format-specific command-zone rules (Commander, Brawl, Oathbreaker, Freeform Commander)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CommanderRules {
+    pub enabled: bool,
+    /// 21 combat damage from a single commander causes a player to lose (CR 903.10a; false in Brawl/Oathbreaker)
+    pub check_commander_damage: bool,
+    /// Commander Freeform / Canadian variants or special flags
+    pub cast_only_one_per_game: bool,
+    /// Oathbreaker: signature spell can only be cast from command zone while controller controls their Oathbreaker
+    pub is_oathbreaker: bool,
+}
+
+impl CommanderRules {
+    pub fn from_game_type(name: &str) -> Self {
+        let lower = name.trim().to_ascii_lowercase();
+        if lower.contains("oathbreaker") {
+            CommanderRules {
+                enabled: true,
+                check_commander_damage: false,
+                cast_only_one_per_game: false,
+                is_oathbreaker: true,
+            }
+        } else if lower.contains("brawl") {
+            CommanderRules {
+                enabled: true,
+                check_commander_damage: false,
+                cast_only_one_per_game: false,
+                is_oathbreaker: false,
+            }
+        } else if lower.contains("commander") || lower.contains("tiny leaders") {
+            CommanderRules {
+                enabled: true,
+                check_commander_damage: true,
+                cast_only_one_per_game: false,
+                is_oathbreaker: false,
+            }
+        } else {
+            CommanderRules::default()
+        }
+    }
+}
+
 /// A card in some zone, or a permanent.
 #[derive(Clone, Debug)]
 pub struct Obj {
@@ -436,6 +506,12 @@ pub struct Obj {
     pub echo_paid: Option<Seat>,
     /// creature cast from suspend gains haste as it enters (702.62a)
     pub suspended_haste: bool,
+    /// CR 903.3: commander designation persists across all zones
+    pub is_commander: bool,
+    /// Oathbreaker signature spell in the command zone
+    pub is_signature_spell: bool,
+    /// CR 903.9a/b: zcc at which this commander moved to graveyard/exile/hand/library and awaits return-to-command-zone choice
+    pub commander_zone_pending: Option<u32>,
 }
 
 impl Obj {
@@ -641,6 +717,18 @@ pub struct Player {
     /// may activate the loyalty abilities of planeswalkers they control twice during this turn (Urza Assembles the
     /// Titans' chapter III)
     pub loyalty_twice_turn: Option<u32>,
+    /// this seat's commanders (1, or 2 for Partner/Background/Oathbreaker + Signature Spell)
+    pub commanders: Vec<ObjId>,
+    /// number of times each commander has been cast from the command zone this game (for +{2} commander tax)
+    pub commander_casts: Vec<(ObjId, u32)>,
+    /// cumulative combat damage dealt to this player by each commander (CR 903.10a: 21 = loss)
+    pub commander_damage: Vec<(ObjId, i32)>,
+    /// WUBRG color identity derived from this player's commanders (for Command Tower / Arcane Signet)
+    pub color_identity: [bool; 5],
+    /// chosen companion card in `Zone::Outside` (revealed before game start)
+    pub companion: Option<ObjId>,
+    /// whether this player has already used the {3} companion special action this game
+    pub companion_used: bool,
 }
 
 impl Player {
@@ -1528,6 +1616,16 @@ pub struct Game {
     pub first_strikers: Vec<ObjId>,
     /// the game is over (a player lost, or it reached its last turn)
     pub over: bool,
+    /// multiplayer attack direction (`LEFT`, `RIGHT`, `MULTIPLE`)
+    pub attack_option: MultiplayerAttackOption,
+    /// Commander / Brawl / Oathbreaker command-zone rules
+    pub commander_rules: CommanderRules,
+    /// end the game once all human seats have lost (multiplayer vs AI)
+    pub ends_when_humans_out: bool,
+    /// seats controlled by human players (used with `ends_when_humans_out`)
+    pub human_seats: Vec<Seat>,
+    /// optional team id per seat (empty = FFA / 2P; equal ids = allies, e.g. Two-Headed Giant)
+    pub ally_teams: Vec<u8>,
     /// what Java's per-turn watchers saw this turn (`TurnWatch`), cleared as each turn begins
     pub watch: TurnWatch,
 }
@@ -1927,6 +2025,11 @@ impl Game {
             first_strike_step: false,
             first_strikers: Vec::new(),
             over: false,
+            attack_option: MultiplayerAttackOption::Left,
+            commander_rules: CommanderRules::default(),
+            ends_when_humans_out: false,
+            human_seats: Vec::new(),
+            ally_teams: Vec::new(),
             watch: TurnWatch::default(),
         }
     }
@@ -2007,8 +2110,203 @@ impl Game {
         &mut Arc::make_mut(&mut self.players)[seat]
     }
 
+    pub fn is_ally(&self, a: Seat, b: Seat) -> bool {
+        a == b || (self.ally_teams.get(a).is_some() && self.ally_teams.get(a) == self.ally_teams.get(b))
+    }
+
+    /// Living seats in seat order
+    pub fn living_seats(&self) -> Vec<Seat> {
+        (0..self.seats()).filter(|s| !self.player(*s).lost).collect()
+    }
+
+    /// Next living seat in turn order after `after` (wraps around; falls back to `(after + 1) % seats`)
+    pub fn next_living_seat(&self, after: Seat) -> Seat {
+        let n = self.seats();
+        if n == 0 {
+            return 0;
+        }
+        for offset in 1..=n {
+            let s = (after + offset) % n;
+            if !self.player(s).lost {
+                return s;
+            }
+        }
+        (after + 1) % n
+    }
+
+    /// All living opponents of `seat` in turn order starting after `seat`
+    pub fn opponents_of(&self, seat: Seat) -> Vec<Seat> {
+        let n = self.seats();
+        let mut out = Vec::new();
+        for offset in 1..n {
+            let s = (seat + offset) % n;
+            if !self.player(s).lost && !self.is_ally(seat, s) {
+                out.push(s);
+            }
+        }
+        out
+    }
+
+    /// Opponents `seat` may attack under `self.attack_option`
+    pub fn attackable_opponents(&self, seat: Seat) -> Vec<Seat> {
+        let opps = self.opponents_of(seat);
+        if opps.len() <= 1 {
+            return opps;
+        }
+        match self.attack_option {
+            MultiplayerAttackOption::Multiple => opps,
+            MultiplayerAttackOption::Left => vec![opps[0]],
+            MultiplayerAttackOption::Right => vec![*opps.last().unwrap()],
+        }
+    }
+
     pub fn opponent(&self, seat: Seat) -> Seat {
-        (seat + 1) % self.seats()
+        if self.seats() <= 2 {
+            return (seat + 1) % self.seats();
+        }
+        self.opponents_of(seat).first().copied().unwrap_or((seat + 1) % self.seats())
+    }
+
+    /// Computes the WUBRG color identity of a card (CR 903.4)
+    pub fn card_color_identity(def: &CardDef) -> [bool; 5] {
+        fn collect_mc(mc: &crate::card::ManaCost, ci: &mut [bool; 5]) {
+            for k in 0..5 {
+                if mc.colored[k] > 0 || mc.phyrexian[k] > 0 {
+                    ci[k] = true;
+                }
+            }
+            for &(a, b) in &mc.hybrid {
+                if a < 5 {
+                    ci[a] = true;
+                }
+                if b < 5 {
+                    ci[b] = true;
+                }
+            }
+            for &c in &mc.mono {
+                if c < 5 {
+                    ci[c] = true;
+                }
+            }
+        }
+        fn collect(def: &CardDef, ci: &mut [bool; 5]) {
+            for c in &def.colors {
+                ci[c.index()] = true;
+            }
+            collect_mc(&def.cost, ci);
+            // Also inspect mana costs and fixed mana symbols in abilities
+            for a in &def.abilities {
+                if let Some(m) = a.mana() {
+                    if !matches!(
+                        a,
+                        AbilityDef::AnyColorManaAbility { .. }
+                            | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
+                            | AbilityDef::NykthosShrineToNyxManaAbility { .. }
+                            | AbilityDef::CommanderColorIdentityManaAbility { .. }
+                            | AbilityDef::AnyColorPermanentTypesManaAbility { .. }
+                            | AbilityDef::AnyColorLandsProduceManaAbility { .. }
+                            | AbilityDef::AddEachControlledColorManaAbility { .. }
+                            | AbilityDef::CardManaAbility { .. }
+                            | AbilityDef::ManaAbility {
+                                make: crate::card::ManaMake::AnyOneColor { .. } | crate::card::ManaMake::TwoDifferent,
+                                ..
+                            }
+                            | AbilityDef::ConditionalManaAbility { color: None, mana: None, .. }
+                    ) {
+                        for k in 0..5 {
+                            if m.colored[k] > 0 {
+                                ci[k] = true;
+                            }
+                        }
+                    }
+                }
+                if let Some(mc_text) = a.mana_ability_mana_cost() {
+                    if let Ok(mc) = crate::card::ManaCost::parse(mc_text) {
+                        collect_mc(&mc, ci);
+                    }
+                }
+                if let Some((_, _, _, costs, _)) = a.activated() {
+                    for cost in costs {
+                        if let crate::card::CostDef::ManaCost { cost: text } = cost {
+                            if let Ok(mc) = crate::card::ManaCost::parse(text) {
+                                collect_mc(&mc, ci);
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some(back) = &def.back {
+                collect(back, ci);
+            }
+            if let Some(tb) = &def.transform_back {
+                collect(tb, ci);
+            }
+            if let Some(adv) = &def.adventure {
+                collect(adv, ci);
+            }
+            for half in &def.room {
+                collect(half, ci);
+            }
+        }
+        let mut ci = [false; 5];
+        collect(def, &mut ci);
+        ci
+    }
+
+    /// Registers an object in `Zone::Command` as a commander (or Oathbreaker signature spell) for `seat`
+    pub fn register_commander(&mut self, seat: Seat, id: ObjId, is_signature_spell: bool) {
+        let ci = Self::card_color_identity(&self.obj(id).def);
+        {
+            let o = self.obj_mut(id);
+            o.is_commander = true;
+            o.is_signature_spell = is_signature_spell;
+            o.zone = Zone::Command;
+            o.controller = seat;
+            o.owner = seat;
+        }
+        if !self.command.contains(&id) {
+            Arc::make_mut(&mut self.command).push(id);
+        }
+        let p = self.player_mut(seat);
+        if !p.commanders.contains(&id) {
+            p.commanders.push(id);
+        }
+        for k in 0..5 {
+            p.color_identity[k] |= ci[k];
+        }
+    }
+
+    /// Additional generic mana cost (`+{2}` per prior cast from the command zone, CR 903.8)
+    pub fn commander_tax(&self, seat: Seat, id: ObjId) -> u32 {
+        let casts = self.player(seat).commander_casts.iter().find(|(c, _)| *c == id).map_or(0, |(_, n)| *n);
+        casts * 2
+    }
+
+    /// Increments the command-zone cast counter for `id`
+    pub fn record_commander_cast(&mut self, seat: Seat, id: ObjId) {
+        let p = self.player_mut(seat);
+        match p.commander_casts.iter_mut().find(|(c, _)| *c == id) {
+            Some((_, n)) => *n += 1,
+            None => p.commander_casts.push((id, 1)),
+        }
+    }
+
+    /// Records combat damage dealt by `commander` to `victim` and returns the new cumulative total
+    pub fn record_commander_damage(&mut self, victim: Seat, commander: ObjId, amount: i32) -> i32 {
+        if amount <= 0 {
+            return 0;
+        }
+        let p = self.player_mut(victim);
+        match p.commander_damage.iter_mut().find(|(c, _)| *c == commander) {
+            Some((_, total)) => {
+                *total += amount;
+                *total
+            }
+            None => {
+                p.commander_damage.push((commander, amount));
+                amount
+            }
+        }
     }
 
     /// Who makes the seat's decisions: the player controlling its turn (Emrakul, the Promised End), else itself
@@ -2158,6 +2456,9 @@ impl Game {
             delved_cards: Vec::new(),
             echo_paid: None,
             suspended_haste: false,
+            is_commander: false,
+            is_signature_spell: false,
+            commander_zone_pending: None,
         }));
         id
     }
@@ -5675,6 +5976,17 @@ impl Game {
             Zone::Command => Arc::make_mut(&mut self.command).push(id),
             Zone::Stack => {}
             Zone::Outside => self.player_mut(owner).outside.push(id),
+        }
+        // CR 903.9a/b: when a commander moves to graveyard, exile, hand, or library from elsewhere, its owner may
+        // put it into the command zone. We record the zcc here and ask at the next SBA check (or immediately when
+        // moving to hand/library via check_state_and_triggered).
+        if self.commander_rules.enabled && self.obj(id).is_commander {
+            let zcc = self.obj(id).zcc;
+            if from != Zone::Command && matches!(zone, Zone::Graveyard | Zone::Exile | Zone::Hand | Zone::Library) {
+                self.obj_mut(id).commander_zone_pending = Some(zcc);
+            } else {
+                self.obj_mut(id).commander_zone_pending = None;
+            }
         }
     }
 }

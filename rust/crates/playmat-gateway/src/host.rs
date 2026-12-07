@@ -350,6 +350,9 @@ impl Hosts {
         let data = &event["data"];
         let token = data["token"].as_str().unwrap_or("").to_string();
         let seed = data["seed"].as_i64().unwrap_or(0);
+        let strs = |v: &Value| -> Vec<String> {
+            v.as_array().map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()).unwrap_or_default()
+        };
         let seats: Vec<SeatStart> = data["seats"]
             .as_array()
             .map(|a| {
@@ -358,14 +361,12 @@ impl Hosts {
                         player_id: s["playerId"].as_str().unwrap_or("").to_string(),
                         name: s["name"].as_str().unwrap_or("").to_string(),
                         human: s["human"].as_bool().unwrap_or(false),
-                        deck: s["deck"]
-                            .as_array()
-                            .map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
-                            .unwrap_or_default(),
-                        printings: s["printings"]
-                            .as_array()
-                            .map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
-                            .unwrap_or_default(),
+                        deck: strs(&s["deck"]),
+                        printings: strs(&s["printings"]),
+                        commanders: strs(&s["commanders"]),
+                        commander_printings: strs(&s["commanderPrintings"]),
+                        sideboard: strs(&s["sideboard"]),
+                        sideboard_printings: strs(&s["sideboardPrintings"]),
                         user_data: s.get("userData").cloned(),
                     })
                     .collect()
@@ -373,15 +374,13 @@ impl Hosts {
             .unwrap_or_default();
         let players: Vec<String> = seats.iter().map(|s| s.player_id.clone()).collect();
         let secs = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
-        let mut timer = Timer {
+        let left: Vec<Option<u32>> =
+            data["seats"].as_array().into_iter().flatten().map(|s| secs(&s["priorityTimeLeft"])).collect();
+        let timer = Timer {
             priority_secs: secs(&data["priorityTime"]).unwrap_or(0),
             buffer_secs: secs(&data["bufferTime"]).unwrap_or(0),
-            ..Timer::default()
+            left,
         };
-        // a match's later game: each seat's time left from the earlier ones
-        for (seat, s) in data["seats"].as_array().into_iter().flatten().take(2).enumerate() {
-            timer.left[seat] = secs(&s["priorityTimeLeft"]);
-        }
         // a match's next game: its last loser chooses who plays first
         let chooser = data["chooser"].as_str().filter(|c| !c.is_empty()).map(str::to_string);
         let record = self.records.as_ref().map(|dir| {
@@ -503,7 +502,7 @@ impl Hosts {
 }
 
 /// Each player's priority time left, by player id, for the match's next game; null without a timer
-fn time_left(players: &[String], left: &[Option<u32>; 2]) -> Value {
+fn time_left(players: &[String], left: &[Option<u32>]) -> Value {
     let map: serde_json::Map<String, Value> =
         players.iter().zip(left).filter_map(|(id, l)| l.map(|secs| (id.clone(), json!(secs)))).collect();
     if map.is_empty() {
