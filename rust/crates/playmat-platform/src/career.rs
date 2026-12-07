@@ -280,22 +280,6 @@ impl AdminStores {
                     if let Some(game) = ranked {
                         key = format!("{game}/{user}");
                     }
-                    // a payout the gateway makes lands a moment after the game (CareerPayouts.awaitPayout)
-                    let event = key.split('/').next().unwrap_or_default().to_string();
-                    let until = std::time::Instant::now() + std::time::Duration::from_millis(5000);
-                    while std::time::Instant::now() < until {
-                        let pending: Option<i64> =
-                            sqlx::query_scalar("SELECT 1 FROM payout_events WHERE key = ? AND state = 'pending'")
-                                .bind(&event)
-                                .fetch_optional(&mut *db)
-                                .await
-                                .ok()
-                                .flatten();
-                        if pending.is_none() {
-                            break;
-                        }
-                        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-                    }
                 }
                 let details: Option<String> = if key.is_empty() {
                     sqlx::query_scalar(
@@ -819,12 +803,40 @@ impl AdminStores {
                         problems.join("; ")
                     )));
                 }
+                let now = crate::admin::now_millis();
+                let deck_json = deck.to_string();
                 sqlx::query("INSERT OR REPLACE INTO decks (user, deck, updated) VALUES (?, ?, ?)")
                     .bind(&user)
-                    .bind(deck.to_string())
-                    .bind(crate::admin::now_millis())
+                    .bind(&deck_json)
+                    .bind(now)
                     .execute(&mut *db)
                     .await?;
+                // Mirror into active career_decks row if multi-deck storage exists (CareerService.saveDeck)
+                if let Ok(Some((id, existing_name))) = sqlx::query_as::<_, (String, String)>(
+                    "SELECT id, name FROM career_decks WHERE user = ? AND active = 1 LIMIT 1",
+                )
+                .bind(&user)
+                .fetch_optional(&mut *db)
+                .await
+                {
+                    let cleaned = deck
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .map(|s| s.trim())
+                        .filter(|s| !s.is_empty())
+                        .map(|s| s.chars().take(60).collect::<String>())
+                        .unwrap_or(existing_name);
+                    let _ = sqlx::query(
+                        "UPDATE career_decks SET name = ?, deck = ?, updated = ? WHERE user = ? AND id = ?",
+                    )
+                    .bind(cleaned)
+                    .bind(&deck_json)
+                    .bind(now)
+                    .bind(&user)
+                    .bind(id)
+                    .execute(&mut *db)
+                    .await;
+                }
                 Ok(json!(true))
             }
             "careerLevels" => {

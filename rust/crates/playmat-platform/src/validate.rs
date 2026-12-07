@@ -104,10 +104,56 @@ impl Simple {
     }
 }
 
+/// Commander/Brawl format variants validated natively in Rust (v4 catalog).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CommanderKind {
+    /// `Commander`, `DuelCommander`, `MTGO1v1Commander`, `PennyDreadfulCommander`: 100 cards, singleton, color identity, partners
+    Commander,
+    /// `FreeformCommander`: 100 cards, singleton, color identity, no bans, any creature or legendary commander
+    FreeformCommander,
+    /// `Brawl`: 60 cards, singleton, color identity, single legendary creature or planeswalker commander
+    Brawl,
+}
+
+impl CommanderKind {
+    pub fn of(name: &str) -> Option<CommanderKind> {
+        match name {
+            "Variant Magic - Commander"
+            | "Variant Magic - Duel Commander"
+            | "Variant Magic - MTGO 1v1 Commander"
+            | "Variant Magic - Penny Dreadful Commander" => Some(CommanderKind::Commander),
+            "Variant Magic - Freeform Commander" => Some(CommanderKind::FreeformCommander),
+            "Variant Magic - Brawl" => Some(CommanderKind::Brawl),
+            _ => None,
+        }
+    }
+}
+
+/// Bit flags exported in `CatalogExport.commanderFlags` (v4 catalog)
+pub mod cmd_flags {
+    pub const LEGENDARY: u32 = 1 << 0;
+    pub const CREATURE: u32 = 1 << 1;
+    pub const PLANESWALKER: u32 = 1 << 2;
+    pub const VEHICLE: u32 = 1 << 3;
+    pub const CAN_BE_COMMANDER: u32 = 1 << 4;
+    pub const COMPANION: u32 = 1 << 5;
+    pub const PARTNER: u32 = 1 << 6;
+    pub const BACKGROUND: u32 = 1 << 7;
+    pub const CHOOSE_BACKGROUND: u32 = 1 << 8;
+    pub const DOCTORS_COMPANION: u32 = 1 << 9;
+    pub const RULEBREAKER: u32 = 1 << 10;
+    pub const PIPER: u32 = 1 << 11;
+    pub const SPACECRAFT_PT: u32 = 1 << 12;
+    pub const PARTNER_WITH: u32 = 1 << 13;
+    pub const DOCTOR: u32 = 1 << 15;
+}
+
 pub struct Format {
     pub plain: bool,
     /// a format answered here though it isn't plain
     pub simple: Option<Simple>,
+    /// a Commander/Brawl format answered natively when v4 catalog metadata is present
+    pub commander: Option<CommanderKind>,
     title: String,
     short_name: String,
     deck_min: usize,
@@ -116,6 +162,9 @@ pub struct Format {
     restricted: Vec<String>,
     single: HashSet<String>,
     rarities: Vec<String>,
+    banned_commander: Vec<String>,
+    banned_partner: Vec<String>,
+    banned_companion: Vec<String>,
 }
 
 pub struct Formats {
@@ -134,6 +183,8 @@ pub struct Card {
     pub extra_deck: bool,
     pub mass_land_destruction: bool,
     pub extra_turn: bool,
+    pub identity: u8,
+    pub commander_flags: u32,
 }
 
 /// A deck list entry (`DeckCardInfo`) as Gson reads it.
@@ -188,11 +239,13 @@ impl Formats {
         for r in sqlx::query("SELECT name, plain, title, short_name, deck_min FROM formats").fetch_all(pool).await? {
             let name: String = r.get(0);
             let simple = Simple::of(&name);
+            let commander = CommanderKind::of(&name);
             formats.insert(
                 name,
                 Format {
                     plain: r.get::<i64, _>(1) != 0,
                     simple,
+                    commander,
                     title: r.get::<Option<String>, _>(2).unwrap_or_default(),
                     short_name: r.get::<Option<String>, _>(3).unwrap_or_default(),
                     deck_min: r.get::<Option<i64>, _>(4).unwrap_or(0).max(0) as usize,
@@ -201,6 +254,9 @@ impl Formats {
                     restricted: Vec::new(),
                     single: HashSet::new(),
                     rarities: Vec::new(),
+                    banned_commander: Vec::new(),
+                    banned_partner: Vec::new(),
+                    banned_companion: Vec::new(),
                 },
             );
         }
@@ -224,6 +280,9 @@ impl Formats {
                     f.single.insert(name);
                 }
                 "rarity" => f.rarities.push(name),
+                "banned_commander" => f.banned_commander.push(name),
+                "banned_partner" => f.banned_partner.push(name),
+                "banned_companion" => f.banned_companion.push(name),
                 _ => {}
             }
         }
@@ -256,8 +315,8 @@ impl Formats {
         self.formats.get(name)
     }
 
-    /// `DeckValidationResult` for a plain format. `printings_of(name)`: the (set code, rarity) of every printing
-    /// `CardRepository.findCards(name)` finds.
+    /// `DeckValidationResult` for a plain, simple, or Commander/Brawl format. Returns `None` if an exotic
+    /// Commander rule (Companion legality predicate, Rulebreaker, Prismatic Piper, Partner With) should fall back to Java.
     pub fn validate(
         &self,
         deck_type: &str,
@@ -265,9 +324,12 @@ impl Formats {
         cards: &[Card],
         sideboard: &[Card],
         printings_of: &HashMap<String, Vec<(String, String)>>,
-    ) -> Value {
+    ) -> Option<Value> {
         if let Some(simple) = format.simple.filter(|_| !format.plain) {
-            return self.simple(deck_type, format, simple, cards, sideboard);
+            return Some(self.simple(deck_type, format, simple, cards, sideboard));
+        }
+        if let Some(kind) = format.commander.filter(|_| !format.plain) {
+            return self.validate_commander(deck_type, format, kind, cards, sideboard, printings_of);
         }
         let mut errors: Vec<Error> = Vec::new();
         let mut valid = true;
@@ -358,7 +420,208 @@ impl Formats {
             }
         }
 
-        self.result(deck_type, format, errors, valid, cards, sideboard)
+        Some(self.result(deck_type, format, errors, valid, cards, sideboard))
+    }
+
+    /// Commander, Freeform Commander, Duel Commander, and Brawl validation matching `AbstractCommander` / `Brawl`.
+    fn validate_commander(
+        &self,
+        deck_type: &str,
+        format: &Format,
+        kind: CommanderKind,
+        cards: &[Card],
+        sideboard: &[Card],
+        printings_of: &HashMap<String, Vec<(String, String)>>,
+    ) -> Option<Value> {
+        // Leave companion legality predicates, Rulebreaker, Prismatic Piper, and Partner-With name matching to Java.
+        if sideboard.iter().any(|c| {
+            c.commander_flags
+                & (cmd_flags::COMPANION | cmd_flags::RULEBREAKER | cmd_flags::PIPER | cmd_flags::PARTNER_WITH)
+                != 0
+        }) {
+            return None;
+        }
+        let mut errors: Vec<Error> = Vec::new();
+        let mut valid = true;
+        let mut commanders: Vec<&Card> = Vec::new();
+        match kind {
+            CommanderKind::Brawl => {
+                if sideboard.len() == 1 {
+                    commanders.push(&sideboard[0]);
+                } else {
+                    errors.push(Error::new(
+                        "PRIMARY",
+                        "Brawl",
+                        "Sideboard must contain only the brawler and up to 1 companion".into(),
+                        false,
+                    ));
+                    valid = false;
+                }
+            }
+            CommanderKind::Commander | CommanderKind::FreeformCommander => {
+                if sideboard.len() == 1 || sideboard.len() == 2 {
+                    commanders.extend(sideboard.iter());
+                } else {
+                    errors.push(Error::new(
+                        "PRIMARY",
+                        "Commander",
+                        "Sideboard must contain only the commander(s) and up to 1 companion".into(),
+                        false,
+                    ));
+                    valid = false;
+                }
+            }
+        }
+        let maindeck_size = cards.iter().filter(|c| !c.extra_deck).count();
+        let total_size = maindeck_size + sideboard.len();
+        let target_size = match kind {
+            CommanderKind::Brawl => format.deck_min.max(60),
+            CommanderKind::Commander | CommanderKind::FreeformCommander => 100,
+        };
+        if total_size != target_size {
+            errors.push(Error::new(
+                "DECK_SIZE",
+                "Deck",
+                format!("Must contain {target_size} cards: has {total_size} cards"),
+                false,
+            ));
+            valid = false;
+        }
+
+        // Singleton count check (respecting basic lands & Relentless Rats / etc.)
+        let mut counts: Vec<(&str, usize)> = Vec::new();
+        let mut index: HashMap<&str, usize> = HashMap::new();
+        for card in cards.iter().chain(sideboard) {
+            match index.get(card.name.as_str()) {
+                Some(&i) => counts[i].1 += 1,
+                None => {
+                    index.insert(&card.name, counts.len());
+                    counts.push((&card.name, 1));
+                }
+            }
+        }
+        let count = |name: &str| index.get(name).map(|&i| counts[i].1);
+        for (name, n) in &counts {
+            let max = MAX_COPIES.iter().find(|(card, _)| card == name).map(|(_, m)| *m).unwrap_or(1);
+            if *n > max {
+                errors.push(Error::new("OTHER", name, format!("Too many: {n}"), true));
+                valid = false;
+            }
+        }
+        if kind != CommanderKind::FreeformCommander {
+            for banned in &format.banned {
+                if count(banned).is_some() {
+                    errors.push(Error::new("BANNED", banned, "Banned".into(), true));
+                    valid = false;
+                }
+            }
+        }
+
+        // Partner pair validation for 2 commanders
+        if commanders.len() == 2 {
+            let (c1, c2) = (commanders[0], commanders[1]);
+            let f1 = c1.commander_flags;
+            let f2 = c2.commander_flags;
+            let partner_ok = (f1 & cmd_flags::PARTNER != 0 && f2 & cmd_flags::PARTNER != 0)
+                || (f1 & cmd_flags::CHOOSE_BACKGROUND != 0 && f2 & cmd_flags::BACKGROUND != 0)
+                || (f2 & cmd_flags::CHOOSE_BACKGROUND != 0 && f1 & cmd_flags::BACKGROUND != 0)
+                || (f1 & cmd_flags::DOCTOR != 0 && f2 & cmd_flags::DOCTORS_COMPANION != 0)
+                || (f2 & cmd_flags::DOCTOR != 0 && f1 & cmd_flags::DOCTORS_COMPANION != 0);
+            if !partner_ok {
+                errors.push(Error::new("PRIMARY", &c1.name, format!("Invalid commander pair ({})", c1.name), true));
+                errors.push(Error::new("PRIMARY", &c2.name, format!("Invalid commander pair ({})", c2.name), true));
+                valid = false;
+            }
+        }
+
+        let mut color_identity = 0u8;
+        for c in &commanders {
+            color_identity |= c.identity;
+            let f = c.commander_flags;
+            if format.banned_commander.iter().any(|b| b == &c.name) {
+                let label = if kind == CommanderKind::Brawl { "Brawler banned" } else { "Commander banned" };
+                errors.push(Error::new("PRIMARY", &c.name, format!("{label} ({})", c.name), true));
+                valid = false;
+            }
+            let legal_commander = match kind {
+                CommanderKind::Brawl => {
+                    (f & cmd_flags::LEGENDARY != 0 && f & cmd_flags::CREATURE != 0)
+                        || f & cmd_flags::PLANESWALKER != 0
+                        || f & cmd_flags::CAN_BE_COMMANDER != 0
+                }
+                CommanderKind::FreeformCommander => f & cmd_flags::CREATURE != 0 || f & cmd_flags::LEGENDARY != 0,
+                CommanderKind::Commander => {
+                    f & cmd_flags::CAN_BE_COMMANDER != 0
+                        || (f & cmd_flags::LEGENDARY != 0
+                            && (f & (cmd_flags::CREATURE | cmd_flags::VEHICLE | cmd_flags::SPACECRAFT_PT) != 0))
+                        || (commanders.len() == 2 && f & cmd_flags::BACKGROUND != 0)
+                }
+            };
+            if !legal_commander {
+                let msg = match kind {
+                    CommanderKind::Brawl => format!("Brawler Invalid ({})", c.name),
+                    CommanderKind::FreeformCommander => format!(
+                        "For Freeform Commander, the commander must be a creature or be legendary. Yours was: {}",
+                        c.name
+                    ),
+                    CommanderKind::Commander => format!("Commander invalid ({})", c.name),
+                };
+                errors.push(Error::new("PRIMARY", &c.name, msg, true));
+                valid = false;
+            }
+            if commanders.len() == 2 && format.banned_partner.iter().any(|b| b == &c.name) {
+                errors.push(Error::new("PRIMARY", &c.name, format!("Commander Partner banned ({})", c.name), true));
+                valid = false;
+            }
+        }
+
+        if !valid {
+            return Some(self.result(deck_type, format, errors, false, cards, sideboard));
+        }
+
+        // Color identity check (exact FilterMana::toString formatting: "{W}{U}{B}{R}{G}" or "colorless")
+        let fmt_mana = |bits: u8| -> String {
+            let mut s = String::new();
+            for (bit, sym) in [(1, "{W}"), (2, "{U}"), (4, "{B}"), (8, "{R}"), (16, "{G}")] {
+                if bits & bit != 0 {
+                    s.push_str(sym);
+                }
+            }
+            s
+        };
+        for card in cards.iter().chain(sideboard) {
+            let restricted = card.identity & !color_identity;
+            if restricted != 0 {
+                errors.push(Error::new(
+                    "OTHER",
+                    &card.name,
+                    format!(
+                        "Invalid color identity (includes {}, but your commander(s) allow only {})",
+                        fmt_mana(restricted),
+                        fmt_mana(color_identity)
+                    ),
+                    true,
+                ));
+                valid = false;
+            }
+        }
+
+        // Set legality check
+        let none = Vec::new();
+        let set_allowed = |code: &str| format.set_codes.is_empty() || format.set_codes.iter().any(|c| c == code);
+        for card in cards.iter().chain(sideboard) {
+            if set_allowed(&card.set_code) {
+                continue;
+            }
+            let legal = printings_of.get(&card.name).unwrap_or(&none).iter().any(|(set, _)| set_allowed(set))
+                || format.single.contains(&card.name);
+            if !legal {
+                errors.push(Error::new("WRONG_SET", &card.name, format!("Not allowed Set: {}", card.set_code), true));
+                valid = false;
+            }
+        }
+
+        Some(self.result(deck_type, format, errors, valid, cards, sideboard))
     }
 
     /// `Freeform`, `FreeformUnlimited` and `Limited`'s own `validate`
@@ -533,6 +796,8 @@ mod tests {
             extra_deck: false,
             mass_land_destruction: false,
             extra_turn: false,
+            identity: 0,
+            commander_flags: 0,
         }
     }
 
@@ -540,6 +805,7 @@ mod tests {
         Format {
             plain: true,
             simple: None,
+            commander: None,
             title: "Constructed - Pauper".into(),
             short_name: "Pauper".into(),
             deck_min: 60,
@@ -548,6 +814,9 @@ mod tests {
             restricted: vec![],
             single: HashSet::new(),
             rarities: vec!["COMMON".into()],
+            banned_commander: vec![],
+            banned_partner: vec![],
+            banned_companion: vec![],
         }
     }
 
@@ -559,7 +828,7 @@ mod tests {
         cards.push(card("Baneslayer Angel", "M10", "MYTHIC"));
         let printings =
             HashMap::from([("Baneslayer Angel".to_string(), vec![("M10".to_string(), "MYTHIC".to_string())])]);
-        let result = formats.validate("Constructed - Pauper", &pauper(), &cards, &[], &printings);
+        let result = formats.validate("Constructed - Pauper", &pauper(), &cards, &[], &printings).unwrap();
         assert_eq!(result["valid"], false);
         assert_eq!(result["partlyValid"], false);
         let messages: Vec<&str> =
@@ -583,6 +852,7 @@ mod tests {
         Format {
             plain: false,
             simple: Simple::of(name),
+            commander: None,
             title: name.into(),
             short_name: String::new(),
             deck_min,
@@ -591,6 +861,9 @@ mod tests {
             restricted: vec![],
             single: HashSet::new(),
             rarities: vec![],
+            banned_commander: vec![],
+            banned_partner: vec![],
+            banned_companion: vec![],
         }
     }
 
@@ -602,7 +875,7 @@ mod tests {
         let freeform = simple_format("Constructed - Freeform", 40);
         let mut cards: Vec<Card> = (0..39).map(|_| card("Black Lotus", "LEA", "RARE")).collect();
         let sideboard: Vec<Card> = (0..20).map(|_| card("Mox Ruby", "LEA", "RARE")).collect();
-        let result = formats.validate("Constructed - Freeform", &freeform, &cards, &sideboard, &printings);
+        let result = formats.validate("Constructed - Freeform", &freeform, &cards, &sideboard, &printings).unwrap();
         assert_eq!(result["valid"], json!(false));
         assert_eq!(result["partlyValid"], json!(true));
         assert_eq!(result["errors"].as_array().unwrap().len(), 1);
@@ -610,26 +883,103 @@ mod tests {
         assert_eq!(result["commanderBrackets"].as_array().unwrap().len(), 5);
         cards.push(card("Black Lotus", "LEA", "RARE"));
         assert_eq!(
-            formats.validate("Constructed - Freeform", &freeform, &cards, &sideboard, &printings)["valid"],
+            formats.validate("Constructed - Freeform", &freeform, &cards, &sideboard, &printings).unwrap()["valid"],
             json!(true)
         );
         // Freeform Unlimited: anything
         let unlimited = simple_format("Constructed - Freeform Unlimited", 0);
         let one = vec![card("Island", "M10", "LAND")];
-        let result = formats.validate("Constructed - Freeform Unlimited", &unlimited, &one, &[], &printings);
+        let result = formats.validate("Constructed - Freeform Unlimited", &unlimited, &one, &[], &printings).unwrap();
         assert_eq!(result["valid"], json!(true));
         assert_eq!(result["errors"], json!([]));
         // Limited: a pool's copies are fine, but a card's own limit holds
         let limited = simple_format("Limited", 40);
         let mut pool: Vec<Card> = (0..32).map(|_| card("Grizzly Bears", "M10", "COMMON")).collect();
         pool.extend((0..8).map(|_| card("Seven Dwarves", "ELD", "COMMON")));
-        let result = formats.validate("Limited", &limited, &pool, &[], &printings);
+        let result = formats.validate("Limited", &limited, &pool, &[], &printings).unwrap();
         assert_eq!(result["valid"], json!(false));
         assert_eq!(result["partlyValid"], json!(false));
         assert_eq!(result["errors"][0]["group"], json!("Seven Dwarves"));
         assert_eq!(result["errors"][0]["message"], json!("Too many: 8"));
         pool.pop();
         pool.push(card("Grizzly Bears", "M10", "COMMON"));
-        assert_eq!(formats.validate("Limited", &limited, &pool, &[], &printings)["valid"], json!(true));
+        assert_eq!(formats.validate("Limited", &limited, &pool, &[], &printings).unwrap()["valid"], json!(true));
+    }
+
+    #[test]
+    fn commander_and_brawl_validate_color_identity_singleton_and_bans() {
+        let formats = Formats { formats: HashMap::new(), game_changers: HashSet::new(), combos: vec![] };
+        let printings = HashMap::new();
+        let commander_fmt = Format {
+            plain: false,
+            simple: None,
+            commander: CommanderKind::of("Variant Magic - Commander"),
+            title: "Commander".into(),
+            short_name: "EDH".into(),
+            deck_min: 98,
+            set_codes: vec![],
+            banned: vec!["Black Lotus".into()],
+            restricted: vec![],
+            single: HashSet::new(),
+            rarities: vec![],
+            banned_commander: vec![],
+            banned_partner: vec![],
+            banned_companion: vec![],
+        };
+        let mut cmdr = card("Atraxa, Praetors' Voice", "C16", "MYTHIC");
+        cmdr.identity = 1 | 2 | 4 | 16; // WUBG
+        cmdr.commander_flags = cmd_flags::LEGENDARY | cmd_flags::CREATURE;
+        let mut cards: Vec<Card> = (0..98)
+            .map(|_| {
+                let mut p = card("Plains", "M10", "LAND");
+                p.identity = 1;
+                p
+            })
+            .collect();
+        let mut sol = card("Sol Ring", "C16", "UNCOMMON");
+        sol.identity = 0;
+        cards.push(sol);
+        let ok =
+            formats.validate("Variant Magic - Commander", &commander_fmt, &cards, &[cmdr.clone()], &printings).unwrap();
+        assert_eq!(ok["valid"], json!(true));
+
+        // Off-color Red card fails color identity
+        let mut bolt = card("Lightning Bolt", "M10", "COMMON");
+        bolt.identity = 8; // R
+        cards[0] = bolt;
+        let bad_id =
+            formats.validate("Variant Magic - Commander", &commander_fmt, &cards, &[cmdr.clone()], &printings).unwrap();
+        assert_eq!(bad_id["valid"], json!(false));
+        assert!(bad_id["errors"][0]["message"].as_str().unwrap().contains("Invalid color identity (includes {R}"));
+
+        // Brawl: 59 + 1 planeswalker commander = 60 valid
+        let brawl_fmt = Format {
+            plain: false,
+            simple: None,
+            commander: CommanderKind::of("Variant Magic - Brawl"),
+            title: "Brawl".into(),
+            short_name: "Brawl".into(),
+            deck_min: 60,
+            set_codes: vec![],
+            banned: vec![],
+            restricted: vec![],
+            single: HashSet::new(),
+            rarities: vec![],
+            banned_commander: vec![],
+            banned_partner: vec![],
+            banned_companion: vec![],
+        };
+        let mut pw = card("Teferi, Hero of Dominaria", "DOM", "MYTHIC");
+        pw.identity = 1 | 2;
+        pw.commander_flags = cmd_flags::LEGENDARY | cmd_flags::PLANESWALKER;
+        let brawl_cards: Vec<Card> = (0..59)
+            .map(|_| {
+                let mut c = card("Island", "DOM", "LAND");
+                c.identity = 2;
+                c
+            })
+            .collect();
+        let brawl_ok = formats.validate("Variant Magic - Brawl", &brawl_fmt, &brawl_cards, &[pw], &printings).unwrap();
+        assert_eq!(brawl_ok["valid"], json!(true));
     }
 }

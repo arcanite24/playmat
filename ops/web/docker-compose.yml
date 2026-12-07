@@ -73,6 +73,7 @@ services:
       XMAGE_GATEWAY_TOTALS: ${XMAGE_GATEWAY_TOTALS:-}
       XMAGE_ENGINE: ${XMAGE_ENGINE:-}
       # where the gateway sends each group of calls: java (default), shadow or rust (ops/web/README.md "Rust gateway")
+      XMAGE_ROUTES_FILE: ${XMAGE_ROUTES_FILE:-}
       XMAGE_ROUTE_DEFAULT: ${XMAGE_ROUTE_DEFAULT:-}
       XMAGE_ROUTE_CATALOG: ${XMAGE_ROUTE_CATALOG:-}
       XMAGE_ROUTE_ACCOUNT: ${XMAGE_ROUTE_ACCOUNT:-}

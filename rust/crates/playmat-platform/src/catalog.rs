@@ -9,7 +9,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 /// the export format this reads (`CatalogExport.VERSION`)
-pub const VERSION: &str = "3";
+pub const VERSION: &str = "4";
+const COMPAT_VERSION: &str = "3";
 /// `CardSearchService.MAX_LOOKUP`
 pub const MAX_LOOKUP: usize = 500;
 
@@ -30,6 +31,8 @@ pub struct Catalog {
     cards: crate::search::Cards,
     /// the formats' rules, for `deckValidate`
     formats: crate::validate::Formats,
+    /// whether `printings` has the v4 `identity` and `commander_flags` columns
+    has_commander_cols: bool,
     pub stamp: String,
     pub printings: u64,
 }
@@ -68,9 +71,15 @@ impl Catalog {
             .collect();
         let text = |key: &str| meta.get(key).map(|v| String::from_utf8_lossy(v).into_owned()).unwrap_or_default();
         let stamp = text("stamp");
-        if stamp.split(':').next() != Some(VERSION) {
-            anyhow::bail!("catalog format {stamp:?}, this reads {VERSION}");
+        let ver = stamp.split(':').next();
+        if ver != Some(VERSION) && ver != Some(COMPAT_VERSION) {
+            anyhow::bail!("catalog format {stamp:?}, this reads {VERSION} or {COMPAT_VERSION}");
         }
+        let has_commander_cols = sqlx::query("PRAGMA table_info(printings)")
+            .fetch_all(&pool)
+            .await?
+            .iter()
+            .any(|row| row.get::<String, _>(1) == "commander_flags");
         let dictionary = meta.get("viewDictionary").cloned().unwrap_or_default();
         let sets = sqlx::query("SELECT code, standard_legal, release_date FROM sets")
             .fetch_all(&pool)
@@ -104,6 +113,7 @@ impl Catalog {
             basic_land_sets,
             cards,
             formats,
+            has_commander_cols,
             stamp,
             printings: printings as u64,
         })
@@ -240,7 +250,7 @@ impl Catalog {
         let Some(format) = self.formats.get(deck_type) else {
             return Ok(Err(format!("Unknown deck type: {deck_type}")));
         };
-        if !format.plain && format.simple.is_none() {
+        if !format.plain && format.simple.is_none() && (format.commander.is_none() || !self.has_commander_cols) {
             return Ok(Ok(None));
         }
         let Some((main, side)) = deck_lists(deck) else { return Ok(Ok(None)) };
@@ -293,11 +303,12 @@ impl Catalog {
         unique.dedup();
         let mut info: HashMap<i64, Card> = HashMap::new();
         for chunk in unique.chunks(500) {
-            let sql = format!(
-                "SELECT id, name, set_code, rarity, extra_deck, mass_land_destruction, extra_turn FROM printings \
-                 WHERE id IN ({})",
-                vec!["?"; chunk.len()].join(", ")
-            );
+            let cols = if self.has_commander_cols {
+                "id, name, set_code, rarity, extra_deck, mass_land_destruction, extra_turn, identity, commander_flags"
+            } else {
+                "id, name, set_code, rarity, extra_deck, mass_land_destruction, extra_turn, 0, 0"
+            };
+            let sql = format!("SELECT {cols} FROM printings WHERE id IN ({})", vec!["?"; chunk.len()].join(", "));
             let mut query = sqlx::query(&sql);
             for id in chunk {
                 query = query.bind(id);
@@ -312,6 +323,8 @@ impl Catalog {
                         extra_deck: row.get::<i64, _>(4) != 0,
                         mass_land_destruction: row.get::<i64, _>(5) != 0,
                         extra_turn: row.get::<i64, _>(6) != 0,
+                        identity: row.get::<i64, _>(7) as u8,
+                        commander_flags: row.get::<i64, _>(8) as u32,
                     },
                 );
             }
@@ -353,7 +366,7 @@ impl Catalog {
                 }
             }
         }
-        Ok(Ok(Some(self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of))))
+        Ok(Ok(self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of)))
     }
 
     /// `CardRepository.findCard(set, number)` for the Career: the printing's name, set, number, rarity (the

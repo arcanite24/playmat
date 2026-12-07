@@ -767,7 +767,9 @@ public final class CareerService {
             if (result == null && !CareerPayouts.waitsForRust(event)) {
                 return null;
             }
-            if (!"puzzle".equals(table.kind) && !"trial".equals(table.kind) && turns >= CareerRewards.get().turnFloor()) {
+            if (!CareerPayouts.waitsForRust(event)
+                    && !"puzzle".equals(table.kind) && !"trial".equals(table.kind)
+                    && turns >= CareerRewards.get().turnFloor()) {
                 boolean commanderCast = counted.counters().getOrDefault("commanders_cast", 0) > 0;
                 boolean prestigeMode = "horde".equals(table.kind) || "gauntlet".equals(table.kind)
                         || "archenemy".equals(table.kind) || "commander".equals(table.kind);
@@ -1085,7 +1087,7 @@ public final class CareerService {
                     }
                 }
             }
-            if (finished.turns >= CareerRewards.get().turnFloor()) {
+            if (!CareerPayouts.waitsForRust(event) && finished.turns >= CareerRewards.get().turnFloor()) {
                 long bondNow = System.currentTimeMillis();
                 for (CareerPayoutEvent.Seat seat : event.finished.seats) {
                     if (!seat.counted) {
