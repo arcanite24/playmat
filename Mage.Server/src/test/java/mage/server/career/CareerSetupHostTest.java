@@ -100,16 +100,20 @@ public class CareerSetupHostTest {
 
     @Test
     public void setupsTheHostLacksStayOnJava() {
-        // an emblem of a card the host hasn't checked from the command zone (the gauntlet's drum relic)
+        // the five Career emblems (including Fervor) are now supported by the Rust host
+        CareerSetup.CareerTwists fervor = new CareerSetup.CareerTwists();
+        fervor.emblem = "Fervor";
+        Assert.assertNull(CareerSetup.ofTwists(fervor).hostProblem());
+        // an emblem of a card the host hasn't checked from the command zone stays on Java
         CareerSetup.CareerTwists emblem = new CareerSetup.CareerTwists();
-        emblem.emblem = "Fervor";
-        Assert.assertEquals("a Career emblem the host lacks (Fervor)", CareerSetup.ofTwists(emblem).hostProblem());
+        emblem.emblem = "Doubling Season";
+        Assert.assertEquals("a Career emblem the host lacks (Doubling Season)", CareerSetup.ofTwists(emblem).hostProblem());
         // and one a timed twist brings in
         CareerSetup.CareerTwists later = new CareerSetup.CareerTwists();
         CareerSetup.TimedTwist twist = timed(CareerSetup.TimedTwist.LIFE, 6, null);
         twist.then = emblem;
         later.timed = Collections.singletonList(twist);
-        Assert.assertEquals("a Career emblem the host lacks (Fervor)", CareerSetup.ofTwists(later).hostProblem());
+        Assert.assertEquals("a Career emblem the host lacks (Doubling Season)", CareerSetup.ofTwists(later).hostProblem());
         // a card a timed twist puts in play must be verified for Rust, as the starting permanents are
         CareerSetup.CareerTwists crusher = new CareerSetup.CareerTwists();
         CareerSetup.TimedTwist spawn = timed(CareerSetup.TimedTwist.LIFE, 50, null);

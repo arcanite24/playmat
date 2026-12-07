@@ -679,11 +679,7 @@ impl EventManager {
 
     pub fn tournament_chat_id(&self, id: &str) -> Option<String> {
         let st = self.state.lock().unwrap();
-        let tid = st
-            .by_table
-            .get(id)
-            .cloned()
-            .or_else(|| st.tournaments.contains_key(id).then(|| id.to_string()))?;
+        let tid = st.by_table.get(id).cloned().or_else(|| st.tournaments.contains_key(id).then(|| id.to_string()))?;
         Some(format!("tourney-chat-{tid}"))
     }
 

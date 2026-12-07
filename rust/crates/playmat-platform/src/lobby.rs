@@ -5,9 +5,7 @@
 use crate::event::EventManager;
 use crate::session::{now_ms, SessionManager};
 use playmat_protocol::handlers::Caller;
-use playmat_protocol::jsonrpc::{
-    Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED,
-};
+use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
 use serde_json::{json, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
@@ -160,10 +158,7 @@ struct LobbyState {
 impl LobbyState {
     fn new() -> Self {
         let mut chats = HashMap::new();
-        chats.insert(
-            MAIN_ROOM_CHAT_ID.to_string(),
-            ChatRoom { members: HashSet::new(), history: Vec::new() },
-        );
+        chats.insert(MAIN_ROOM_CHAT_ID.to_string(), ChatRoom { members: HashSet::new(), history: Vec::new() });
         Self {
             tables: HashMap::new(),
             game_to_table: HashMap::new(),
@@ -202,10 +197,7 @@ async fn open_pool(path: Option<&Path>, schema: &[&str]) -> anyhow::Result<Sqlit
             if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
                 std::fs::create_dir_all(dir)?;
             }
-            SqliteConnectOptions::new()
-                .filename(p)
-                .create_if_missing(true)
-                .busy_timeout(Duration::from_secs(10))
+            SqliteConnectOptions::new().filename(p).create_if_missing(true).busy_timeout(Duration::from_secs(10))
         }
         None => SqliteConnectOptions::new().in_memory(true).shared_cache(false),
     };
@@ -225,14 +217,7 @@ impl LobbyManager {
         let presence_db = open_pool(db_dir.map(|d| d.join("web_presence.db")).as_deref(), PRESENCE_SCHEMA).await?;
         let records_db = open_pool(db_dir.map(|d| d.join("table_record.db")).as_deref(), RECORDS_SCHEMA).await?;
         let stats_db = open_pool(db_dir.map(|d| d.join("user_stats.db")).as_deref(), STATS_SCHEMA).await?;
-        Ok(Arc::new(Self {
-            sessions,
-            events,
-            presence_db,
-            records_db,
-            stats_db,
-            state: Mutex::new(LobbyState::new()),
-        }))
+        Ok(Arc::new(Self { sessions, events, presence_db, records_db, stats_db, state: Mutex::new(LobbyState::new()) }))
     }
 
     pub async fn in_memory(sessions: Arc<SessionManager>, events: Arc<EventManager>) -> anyhow::Result<Arc<Self>> {
@@ -270,11 +255,7 @@ impl LobbyManager {
             tid.and_then(|t| st.tables.remove(&t))
         };
         let Some(table) = entry else { return };
-        let players: Vec<String> = table
-            .seats
-            .iter()
-            .filter_map(|s| s.player_name.clone())
-            .collect();
+        let players: Vec<String> = table.seats.iter().filter_map(|s| s.player_name.clone()).collect();
         let players_str = players.join(", ");
         let result = match winner {
             Some(w) if !w.is_empty() => format!("{w} won ({reason})"),
@@ -367,11 +348,7 @@ impl LobbyManager {
             .ok()
             .flatten()
             .unwrap_or_else(|| "online".into());
-        self.state
-            .lock()
-            .unwrap()
-            .presence_cache
-            .insert(user.to_lowercase(), st.clone());
+        self.state.lock().unwrap().presence_cache.insert(user.to_lowercase(), st.clone());
         st
     }
 
@@ -422,23 +399,18 @@ impl LobbyManager {
         if !matches!(status.as_str(), "online" | "hidden" | "looking") {
             return Outcome::error(INVALID_PARAMS, "The status is online, hidden or looking");
         }
-        if let Err(e) = sqlx::query(
-            "INSERT OR REPLACE INTO `web_presence` (`name`, `status`, `updatedAt`) VALUES (?, ?, ?)",
-        )
-        .bind(user)
-        .bind(&status)
-        .bind(now_ms())
-        .execute(&self.presence_db)
-        .await
+        if let Err(e) =
+            sqlx::query("INSERT OR REPLACE INTO `web_presence` (`name`, `status`, `updatedAt`) VALUES (?, ?, ?)")
+                .bind(user)
+                .bind(&status)
+                .bind(now_ms())
+                .execute(&self.presence_db)
+                .await
         {
             warn!("presenceSet failed: {e}");
             return Outcome::error(INTERNAL_ERROR, "Could not store presence");
         }
-        self.state
-            .lock()
-            .unwrap()
-            .presence_cache
-            .insert(user.to_lowercase(), status.clone());
+        self.state.lock().unwrap().presence_cache.insert(user.to_lowercase(), status.clone());
         Outcome::Result(json!({"status": status}))
     }
 
@@ -497,15 +469,7 @@ impl LobbyManager {
     }
 
     async fn rpc_room_get_finished_matches(&self) -> Outcome {
-        let mem: Vec<Value> = self
-            .state
-            .lock()
-            .unwrap()
-            .finished
-            .iter()
-            .take(50)
-            .map(FinishedMatch::to_view)
-            .collect();
+        let mem: Vec<Value> = self.state.lock().unwrap().finished.iter().take(50).map(FinishedMatch::to_view).collect();
         if !mem.is_empty() {
             return Outcome::Result(Value::Array(mem));
         }
@@ -541,48 +505,26 @@ impl LobbyManager {
         if self.sessions.is_maintenance_active() {
             return Outcome::error(INVALID_PARAMS, "Maintenance is scheduled; new tables are paused");
         }
-        let room_id = params
-            .get(1)
-            .and_then(Value::as_str)
-            .unwrap_or(MAIN_ROOM_ID)
-            .to_string();
+        let room_id = params.get(1).and_then(Value::as_str).unwrap_or(MAIN_ROOM_ID).to_string();
         let options = params.get(2).cloned().unwrap_or_else(|| json!({}));
-        let name = options
-            .get("name")
-            .and_then(Value::as_str)
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or("Match")
-            .to_string();
-        let game_type = options
-            .get("gameType")
-            .and_then(Value::as_str)
-            .unwrap_or("Two Player Duel")
-            .to_string();
-        let deck_type = options
-            .get("deckType")
-            .and_then(Value::as_str)
-            .unwrap_or("Constructed - Standard")
-            .to_string();
-        let password = options
-            .get("password")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
+        let name =
+            options.get("name").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("Match").to_string();
+        let game_type = options.get("gameType").and_then(Value::as_str).unwrap_or("Two Player Duel").to_string();
+        let deck_type = options.get("deckType").and_then(Value::as_str).unwrap_or("Constructed - Standard").to_string();
+        let password = options.get("password").and_then(Value::as_str).unwrap_or("").to_string();
         let num_seats = options
             .get("playerTypes")
             .and_then(Value::as_array)
             .map(|a| a.len())
             .or_else(|| options.get("numPlayers").and_then(Value::as_u64).map(|n| n as usize))
-            .unwrap_or_else(|| if game_type.contains("Commander") || game_type.contains("Free For All") { 4 } else { 2 })
+            .unwrap_or_else(
+                || if game_type.contains("Commander") || game_type.contains("Free For All") { 4 } else { 2 },
+            )
             .clamp(2, 8);
         let player_types: Vec<String> = options
             .get("playerTypes")
             .and_then(Value::as_array)
-            .map(|a| {
-                a.iter()
-                    .map(|v| v.as_str().unwrap_or("Human").to_string())
-                    .collect()
-            })
+            .map(|a| a.iter().map(|v| v.as_str().unwrap_or("Human").to_string()).collect())
             .unwrap_or_else(|| vec!["Human".into(); num_seats]);
 
         let table_id = uuid::Uuid::new_v4().to_string();
@@ -640,7 +582,11 @@ impl LobbyManager {
             return Outcome::error(INVALID_PARAMS, "Table already started");
         }
         let is_ai = player_type.to_lowercase().contains("computer") || player_type.to_lowercase().contains("ai");
-        if !is_ai && !table.password.is_empty() && table.password != password && !table.owner.eq_ignore_ascii_case(caller_user) {
+        if !is_ai
+            && !table.password.is_empty()
+            && table.password != password
+            && !table.owner.eq_ignore_ascii_case(caller_user)
+        {
             return Outcome::error(NOT_AUTHORIZED, "Wrong table password");
         }
         let Some(seat) = table.seats.iter_mut().find(|s| s.player_name.is_none()) else {
@@ -849,10 +795,7 @@ impl LobbyManager {
         };
         let table_id = params.get(2).and_then(Value::as_str).unwrap_or("");
         let st = self.state.lock().unwrap();
-        let is_owner = st
-            .tables
-            .get(table_id)
-            .is_some_and(|t| t.owner.eq_ignore_ascii_case(user));
+        let is_owner = st.tables.get(table_id).is_some_and(|t| t.owner.eq_ignore_ascii_case(user));
         Outcome::Result(Value::Bool(is_owner))
     }
 
@@ -865,10 +808,7 @@ impl LobbyManager {
         // Route into EventManager if this table belongs to a tournament in construction
         let main_names = extract_card_names(Some(&deck), "cards");
         let side_names = extract_card_names(Some(&deck), "sideboard");
-        if matches!(
-            self.events.submit_limited_deck(table_id, user, &main_names, &side_names),
-            Ok(true)
-        ) {
+        if matches!(self.events.submit_limited_deck(table_id, user, &main_names, &side_names), Ok(true)) {
             return Outcome::Result(Value::Bool(true));
         }
         let mut st = self.state.lock().unwrap();
@@ -962,11 +902,7 @@ impl LobbyManager {
             let members: Vec<String> = room.members.iter().cloned().collect();
             let recipients: Vec<String> = members
                 .into_iter()
-                .filter(|m| {
-                    !st.ignored
-                        .get(&m.to_lowercase())
-                        .is_some_and(|set| set.contains(&user_lc))
-                })
+                .filter(|m| !st.ignored.get(&m.to_lowercase()).is_some_and(|set| set.contains(&user_lc)))
                 .collect();
             (recipients, event)
         };
@@ -1011,11 +947,7 @@ impl LobbyManager {
     fn rpc_chat_find_by_table(&self, params: &[Value]) -> Outcome {
         let tid = params.first().and_then(Value::as_str).unwrap_or("");
         let st = self.state.lock().unwrap();
-        let chat = st
-            .tables
-            .get(tid)
-            .map(|t| Value::String(t.chat_id.clone()))
-            .unwrap_or(Value::Null);
+        let chat = st.tables.get(tid).map(|t| Value::String(t.chat_id.clone())).unwrap_or(Value::Null);
         Outcome::Result(chat)
     }
 
@@ -1069,12 +1001,8 @@ mod tests {
 
         let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
         let bob = Caller { user: Some("Bob".into()), ip: "127.0.0.2".into(), connection: 2, ..Caller::default() };
-        sessions
-            .call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")]))
-            .await;
-        sessions
-            .call(&bob, &req("connectUser", vec![json!("Bob"), json!(""), json!("s2")]))
-            .await;
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+        sessions.call(&bob, &req("connectUser", vec![json!("Bob"), json!(""), json!("s2")])).await;
 
         // Presence hidden hides Alice from Bob in roomGetUsers
         let res = lobby.call(&alice, &req("presenceSet", vec![json!("hidden")])).await;
@@ -1082,12 +1010,8 @@ mod tests {
         let Outcome::Result(rooms) = lobby.call(&bob, &req("roomGetUsers", vec![json!(MAIN_ROOM_ID)])).await else {
             panic!("expected rooms");
         };
-        let names: Vec<&str> = rooms[0]["usersView"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|u| u["userName"].as_str())
-            .collect();
+        let names: Vec<&str> =
+            rooms[0]["usersView"].as_array().unwrap().iter().filter_map(|u| u["userName"].as_str()).collect();
         assert_eq!(names, vec!["Bob"]);
 
         // Create table, join both seats, start match
@@ -1100,19 +1024,49 @@ mod tests {
         let tid = tv["tableId"].as_str().unwrap().to_string();
         assert_eq!(
             lobby
-                .call(&alice, &req("roomJoinTable", vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid), json!("Alice"), json!("Human"), json!(6), json!({})]))
+                .call(
+                    &alice,
+                    &req(
+                        "roomJoinTable",
+                        vec![
+                            json!("s1"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!("Alice"),
+                            json!("Human"),
+                            json!(6),
+                            json!({})
+                        ]
+                    )
+                )
                 .await,
             Outcome::Result(json!(true))
         );
         assert_eq!(
             lobby
-                .call(&bob, &req("roomJoinTable", vec![json!("s2"), json!(MAIN_ROOM_ID), json!(tid), json!("Bob"), json!("Human"), json!(6), json!({})]))
+                .call(
+                    &bob,
+                    &req(
+                        "roomJoinTable",
+                        vec![
+                            json!("s2"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!("Bob"),
+                            json!("Human"),
+                            json!(6),
+                            json!({})
+                        ]
+                    )
+                )
                 .await,
             Outcome::Result(json!(true))
         );
 
         // Chat with ignore
-        let Outcome::Result(Value::String(chat_id)) = lobby.call(&alice, &req("chatFindByTable", vec![json!(tid)])).await else {
+        let Outcome::Result(Value::String(chat_id)) =
+            lobby.call(&alice, &req("chatFindByTable", vec![json!(tid)])).await
+        else {
             panic!("expected chat id");
         };
         lobby.call(&bob, &req("chatSetIgnored", vec![json!(["Alice"])])).await;

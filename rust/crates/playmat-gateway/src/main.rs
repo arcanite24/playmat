@@ -89,20 +89,15 @@ async fn main() {
     let sessions = playmat_platform::session::SessionManager::from_env().await;
     let accounts_enabled = sessions.accounts_enabled();
     let events = playmat_platform::event::EventManager::new();
-    let db_dir = std::env::var("XMAGE_PLATFORM_DB_DIR")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .map(std::path::PathBuf::from);
+    let db_dir =
+        std::env::var("XMAGE_PLATFORM_DB_DIR").ok().filter(|v| !v.trim().is_empty()).map(std::path::PathBuf::from);
     let lobby = playmat_platform::lobby::LobbyManager::open_dir(db_dir.as_deref(), sessions.clone(), events.clone())
         .await
         .expect("lobby manager");
     let games = playmat_platform::game_api::GameManager::from_env(sessions.clone(), lobby.clone());
     let solo = playmat_platform::solo::SoloManager::open(
         db_dir.as_ref().map(|d| d.join("solo.db")).as_deref(),
-        db_dir
-            .as_ref()
-            .map(|d| d.join("content_packs"))
-            .unwrap_or_else(|| std::path::PathBuf::from("content_packs")),
+        db_dir.as_ref().map(|d| d.join("content_packs")).unwrap_or_else(|| std::path::PathBuf::from("content_packs")),
         sessions.clone(),
         lobby.clone(),
         games.clone(),
@@ -380,8 +375,7 @@ async fn watch_server_info(app: Arc<App>) {
     let Some(java_url) = app.config.java_url.clone() else { return };
     loop {
         let result: anyhow::Result<bool> = async {
-            let mut java =
-                yawc::WebSocket::connect(java_url.clone()).with_options(Options::default()).await?;
+            let mut java = yawc::WebSocket::connect(java_url.clone()).with_options(Options::default()).await?;
             java.send(yawc::Frame::text(r#"{"jsonrpc":"2.0","id":1,"method":"serverInfo","params":[]}"#)).await?;
             while let Some(frame) = java.next().await {
                 if frame.opcode() == yawc::OpCode::Text {

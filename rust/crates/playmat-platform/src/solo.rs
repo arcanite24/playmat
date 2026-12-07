@@ -6,9 +6,7 @@ use crate::game_api::GameManager;
 use crate::lobby::LobbyManager;
 use crate::session::{base64_decode, now_ms, SessionManager};
 use playmat_protocol::handlers::Caller;
-use playmat_protocol::jsonrpc::{
-    Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED,
-};
+use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
 use serde_json::{json, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
@@ -104,10 +102,7 @@ impl SoloManager {
                 if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
                     std::fs::create_dir_all(dir)?;
                 }
-                SqliteConnectOptions::new()
-                    .filename(p)
-                    .create_if_missing(true)
-                    .busy_timeout(Duration::from_secs(10))
+                SqliteConnectOptions::new().filename(p).create_if_missing(true).busy_timeout(Duration::from_secs(10))
             }
             None => SqliteConnectOptions::new().in_memory(true).shared_cache(false),
         };
@@ -116,14 +111,7 @@ impl SoloManager {
         for s in SOLO_SCHEMA {
             sqlx::query(s).execute(&pool).await?;
         }
-        Ok(Arc::new(Self {
-            pool,
-            sessions,
-            lobby,
-            games,
-            packs_dir,
-            runtime: Mutex::new(SoloRuntime::default()),
-        }))
+        Ok(Arc::new(Self { pool, sessions, lobby, games, packs_dir, runtime: Mutex::new(SoloRuntime::default()) }))
     }
 
     pub async fn in_memory(
@@ -151,16 +139,14 @@ impl SoloManager {
 
     /// Writes a key/value entry to `solo_state`.
     pub async fn set_state(&self, user: &str, key: &str, value: &str) -> bool {
-        sqlx::query(
-            "INSERT OR REPLACE INTO `solo_state` (`user`, `key`, `value`, `updatedAt`) VALUES (?, ?, ?, ?)",
-        )
-        .bind(user)
-        .bind(key)
-        .bind(value)
-        .bind(now_ms())
-        .execute(&self.pool)
-        .await
-        .is_ok()
+        sqlx::query("INSERT OR REPLACE INTO `solo_state` (`user`, `key`, `value`, `updatedAt`) VALUES (?, ?, ?, ?)")
+            .bind(user)
+            .bind(key)
+            .bind(value)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await
+            .is_ok()
     }
 
     pub async fn recent_activity(&self, user: &str, limit: i64) -> Vec<Value> {
@@ -509,14 +495,15 @@ impl SoloManager {
         };
         let job_id = params.first().and_then(Value::as_str).unwrap_or("");
         self.runtime.lock().unwrap().cancelled_jobs.insert(job_id.to_string());
-        let changed = sqlx::query("UPDATE `solo_jobs` SET `status` = 'cancelled', `updatedAt` = ? WHERE `id` = ? AND `user` = ?")
-            .bind(now_ms())
-            .bind(job_id)
-            .bind(user)
-            .execute(&self.pool)
-            .await
-            .map(|r| r.rows_affected() > 0)
-            .unwrap_or(false);
+        let changed =
+            sqlx::query("UPDATE `solo_jobs` SET `status` = 'cancelled', `updatedAt` = ? WHERE `id` = ? AND `user` = ?")
+                .bind(now_ms())
+                .bind(job_id)
+                .bind(user)
+                .execute(&self.pool)
+                .await
+                .map(|r| r.rows_affected() > 0)
+                .unwrap_or(false);
         Outcome::Result(Value::Bool(changed))
     }
 
@@ -722,12 +709,8 @@ impl SoloManager {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
-        let name = params
-            .first()
-            .and_then(Value::as_str)
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or("Ghost Deck")
-            .to_string();
+        let name =
+            params.first().and_then(Value::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("Ghost Deck").to_string();
         let deck = params.get(1).cloned().unwrap_or_else(|| json!({}));
         let code = format!("G-{}", uuid::Uuid::new_v4().to_string()[..6].to_uppercase());
         let now = now_ms();
@@ -800,12 +783,13 @@ impl SoloManager {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         }
         let code = params.first().and_then(Value::as_str).unwrap_or("").trim();
-        let row = sqlx::query("SELECT `code`, `owner`, `name`, `deck`, `wins`, `losses` FROM `solo_ghosts` WHERE `code` = ?")
-            .bind(code)
-            .fetch_optional(&self.pool)
-            .await
-            .ok()
-            .flatten();
+        let row =
+            sqlx::query("SELECT `code`, `owner`, `name`, `deck`, `wins`, `losses` FROM `solo_ghosts` WHERE `code` = ?")
+                .bind(code)
+                .fetch_optional(&self.pool)
+                .await
+                .ok()
+                .flatten();
         let Some(r) = row else {
             return Outcome::error(INVALID_PARAMS, "Ghost deck code not found");
         };
@@ -840,13 +824,14 @@ impl SoloManager {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
         let format = params.first().and_then(Value::as_str).unwrap_or("constructed").trim().to_lowercase();
-        let row = sqlx::query("SELECT `rating`, `games`, `skill` FROM `solo_adaptive` WHERE `user` = ? AND `format` = ?")
-            .bind(user)
-            .bind(&format)
-            .fetch_optional(&self.pool)
-            .await
-            .ok()
-            .flatten();
+        let row =
+            sqlx::query("SELECT `rating`, `games`, `skill` FROM `solo_adaptive` WHERE `user` = ? AND `format` = ?")
+                .bind(user)
+                .bind(&format)
+                .fetch_optional(&self.pool)
+                .await
+                .ok()
+                .flatten();
         let (rating, games, skill) = match row {
             Some(r) => (
                 r.try_get::<f64, _>(0).unwrap_or(1200.0),
@@ -875,10 +860,7 @@ impl SoloManager {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
-        let _ = sqlx::query("UPDATE `solo_inbox` SET `seen` = 1 WHERE `user` = ?")
-            .bind(user)
-            .execute(&self.pool)
-            .await;
+        let _ = sqlx::query("UPDATE `solo_inbox` SET `seen` = 1 WHERE `user` = ?").bind(user).execute(&self.pool).await;
         Outcome::Result(Value::Bool(true))
     }
 }
@@ -923,9 +905,8 @@ mod tests {
         let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
 
         // Ghost share -> fetch -> unshare
-        let Outcome::Result(g) = solo
-            .call(&alice, &req("ghostShare", vec![json!("Mono Red"), json!({"cards": []})]))
-            .await
+        let Outcome::Result(g) =
+            solo.call(&alice, &req("ghostShare", vec![json!("Mono Red"), json!({"cards": []})])).await
         else {
             panic!("expected ghost");
         };
@@ -937,9 +918,8 @@ mod tests {
         assert_eq!(solo.call(&alice, &req("ghostUnshare", vec![json!(code)])).await, Outcome::Result(json!(true)));
 
         // Batch submit -> fetch -> cancel
-        let Outcome::Result(job) = solo
-            .call(&alice, &req("soloBatchSubmit", vec![json!({"games": 4, "seed": 42})]))
-            .await
+        let Outcome::Result(job) =
+            solo.call(&alice, &req("soloBatchSubmit", vec![json!({"games": 4, "seed": 42})])).await
         else {
             panic!("expected batch job");
         };

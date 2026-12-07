@@ -669,7 +669,14 @@ mod tests {
     use playmat_protocol::jsonrpc::Outcome;
 
     fn caller(user: &str) -> Caller {
-        Caller { user: Some(user.into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1, ..Caller::default() }
+        Caller {
+            user: Some(user.into()),
+            admin: false,
+            account: true,
+            ip: "127.0.0.1".into(),
+            connection: 1,
+            ..Caller::default()
+        }
     }
 
     fn request(method: &str, params: Value) -> Request {

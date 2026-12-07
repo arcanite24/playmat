@@ -7,9 +7,7 @@ use crate::lobby::LobbyManager;
 use crate::session::{now_ms, SessionManager};
 use crate::solo::SoloManager;
 use playmat_protocol::handlers::Caller;
-use playmat_protocol::jsonrpc::{
-    Outcome, Request, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED,
-};
+use playmat_protocol::jsonrpc::{Outcome, Request, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
 use serde_json::{json, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
@@ -88,10 +86,7 @@ impl LadderManager {
                 if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
                     std::fs::create_dir_all(dir)?;
                 }
-                SqliteConnectOptions::new()
-                    .filename(p)
-                    .create_if_missing(true)
-                    .busy_timeout(Duration::from_secs(10))
+                SqliteConnectOptions::new().filename(p).create_if_missing(true).busy_timeout(Duration::from_secs(10))
             }
             None => SqliteConnectOptions::new().in_memory(true).shared_cache(false),
         };
@@ -266,11 +261,7 @@ impl LadderManager {
             .iter()
             .map(|f| {
                 let packs = started.get(*f).copied();
-                let f_decks: Vec<Value> = decks
-                    .iter()
-                    .filter(|d| d["format"].as_str() == Some(*f))
-                    .cloned()
-                    .collect();
+                let f_decks: Vec<Value> = decks.iter().filter(|d| d["format"].as_str() == Some(*f)).cloned().collect();
                 json!({
                     "format": f,
                     "started": packs.is_some(),
@@ -326,7 +317,8 @@ impl LadderManager {
             .bind(now)
             .execute(&self.pool)
             .await;
-            created_decks.push(json!({"id": id, "name": s, "format": format, "valid": true, "missing": [], "errors": []}));
+            created_decks
+                .push(json!({"id": id, "name": s, "format": format, "valid": true, "missing": [], "errors": []}));
         }
         Outcome::Result(json!({
             "format": format,
@@ -370,13 +362,12 @@ impl LadderManager {
         };
         let format = params.first().and_then(Value::as_str).unwrap_or("standard").to_lowercase();
         let set_code = params.get(1).and_then(Value::as_str).unwrap_or("FDN");
-        let _ = sqlx::query(
-            "UPDATE `league_formats` SET `packs` = MAX(0, `packs` - 1) WHERE `user` = ? AND `format` = ?",
-        )
-        .bind(user)
-        .bind(&format)
-        .execute(&self.pool)
-        .await;
+        let _ =
+            sqlx::query("UPDATE `league_formats` SET `packs` = MAX(0, `packs` - 1) WHERE `user` = ? AND `format` = ?")
+                .bind(user)
+                .bind(&format)
+                .execute(&self.pool)
+                .await;
         let mut cards_json = Vec::new();
         if let Some(cat) = catalog {
             if let Ok((info, pool)) = cat.booster_pool(set_code).await {
@@ -780,7 +771,15 @@ impl LadderManager {
         };
         let (new_r, new_rd) = update_glicko2(r, rd, opp_rating, 150.0, if won { 1.0 } else { 0.0 });
         let new_streak = if won { streak + 1 } else { 0 };
-        let delta = if won { if new_streak >= 3 && step < MYTHIC_STEP { 2 } else { 1 } } else { -1 };
+        let delta = if won {
+            if new_streak >= 3 && step < MYTHIC_STEP {
+                2
+            } else {
+                1
+            }
+        } else {
+            -1
+        };
         let floor = (step / (4 * PIPS_PER_TIER)) * (4 * PIPS_PER_TIER);
         let new_step = (step + delta).max(floor).min(MYTHIC_STEP);
         let new_peak = peak.max(new_step);
@@ -893,23 +892,33 @@ mod tests {
         let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
 
         // Home layout roundtrip
-        let layout = json!({"v": 1, "preset": "casual", "items": [{"key": "w1", "id": "recent", "size": "md"}]}).to_string();
-        assert!(matches!(ladder.call(&alice, &req("homeLayoutSet", vec![json!(layout)]), None).await, Outcome::Result(_)));
-        assert!(matches!(ladder.call(&alice, &req("homeLayoutGet", vec![]), None).await, Outcome::Result(Value::String(_))));
+        let layout =
+            json!({"v": 1, "preset": "casual", "items": [{"key": "w1", "id": "recent", "size": "md"}]}).to_string();
+        assert!(matches!(
+            ladder.call(&alice, &req("homeLayoutSet", vec![json!(layout)]), None).await,
+            Outcome::Result(_)
+        ));
+        assert!(matches!(
+            ladder.call(&alice, &req("homeLayoutGet", vec![]), None).await,
+            Outcome::Result(Value::String(_))
+        ));
 
         // League start & deck save
         assert!(matches!(
             ladder.call(&alice, &req("leagueStart", vec![json!("standard"), json!(["standard-aggro"])]), None).await,
             Outcome::Result(_)
         ));
-        let Outcome::Result(decks) = ladder.call(&alice, &req("leagueDecks", vec![json!("standard")]), None).await else {
+        let Outcome::Result(decks) = ladder.call(&alice, &req("leagueDecks", vec![json!("standard")]), None).await
+        else {
             panic!("expected decks");
         };
         assert_eq!(decks.as_array().unwrap().len(), 1);
 
         // Glicko-2 rating update + ladderState
         ladder.record_ranked_outcome("Alice", "open", "standard", true, 1550.0).await;
-        let Outcome::Result(st) = ladder.call(&alice, &req("ladderState", vec![json!("standard"), json!("open")]), None).await else {
+        let Outcome::Result(st) =
+            ladder.call(&alice, &req("ladderState", vec![json!("standard"), json!("open")]), None).await
+        else {
             panic!("expected ladder state");
         };
         assert_eq!(st["won"].as_i64(), Some(1));

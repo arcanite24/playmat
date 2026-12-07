@@ -3,7 +3,9 @@
 //! uses `limited.rs` for booster packs & draft coaching, and pushes `GAME_EMOTE` via `SessionManager`.
 
 use crate::catalog::Catalog;
-use crate::limited::{auto_build_limited_deck, bot_pick_index, generate_booster, score_draft_pick, LimitedCard, SeededRng};
+use crate::limited::{
+    auto_build_limited_deck, bot_pick_index, generate_booster, score_draft_pick, LimitedCard, SeededRng,
+};
 use crate::session::{now_ms, SessionManager};
 use playmat_protocol::handlers::Caller;
 use playmat_protocol::jsonrpc::{Outcome, Request, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
@@ -138,10 +140,7 @@ impl CareerModesManager {
                 if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
                     std::fs::create_dir_all(dir)?;
                 }
-                SqliteConnectOptions::new()
-                    .filename(p)
-                    .create_if_missing(true)
-                    .busy_timeout(Duration::from_secs(10))
+                SqliteConnectOptions::new().filename(p).create_if_missing(true).busy_timeout(Duration::from_secs(10))
             }
             None => SqliteConnectOptions::new().in_memory(true).shared_cache(false),
         };
@@ -208,10 +207,16 @@ impl CareerModesManager {
             "careerImport" => self.rpc_career_import(user, p).await,
 
             // --- CareerProgress (11) ---
-            "careerDaily" => Outcome::Result(json!({"claimed": false, "streak": 1, "rewardCoins": 100, "rewardXp": 50})),
-            "careerWeekly" => Outcome::Result(json!({"week": "current", "games": 0, "target": 15, "claimed": false, "rewardTokens": 1})),
+            "careerDaily" => {
+                Outcome::Result(json!({"claimed": false, "streak": 1, "rewardCoins": 100, "rewardXp": 50}))
+            }
+            "careerWeekly" => Outcome::Result(
+                json!({"week": "current", "games": 0, "target": 15, "claimed": false, "rewardTokens": 1}),
+            ),
             "careerMasteries" => Outcome::Result(json!([])),
-            "careerHall" => Outcome::Result(json!({"trophies": [], "stats": {"wins": 0, "games": 0, "puzzlesSolved": 0}})),
+            "careerHall" => {
+                Outcome::Result(json!({"trophies": [], "stats": {"wins": 0, "games": 0, "puzzlesSolved": 0}}))
+            }
             "careerPets" => self.rpc_career_pets(user).await,
             "careerSetPetStyle" => self.rpc_career_set_pet_style(user, p).await,
             "careerProfileOf" => self.rpc_career_profile_of(p).await,
@@ -236,22 +241,32 @@ impl CareerModesManager {
                 {"id": "ravnica", "name": "Streets of Ravnica", "nodes": [{"id": "n1", "kind": "battle", "title": "Guildgate Skirmish", "unlocked": true}]}
             ])),
             "careerCampaignDeck" => Outcome::Result(json!({"name": "Campaign Deck", "cards": [], "sideboard": []})),
-            "careerCampaignChoose" => Outcome::Result(json!({"xp": 25, "coins": 25, "nodeId": p.get(1).cloned().unwrap_or(Value::Null)})),
+            "careerCampaignChoose" => {
+                Outcome::Result(json!({"xp": 25, "coins": 25, "nodeId": p.get(1).cloned().unwrap_or(Value::Null)}))
+            }
             "careerPuzzles" => Outcome::Result(json!([
                 {"id": "puz-bolt", "name": "Lethal Spark", "text": "Win this turn.", "objective": "win", "solved": false}
             ])),
-            "careerDailyPuzzle" => Outcome::Result(json!({"id": "daily-1", "name": "Daily Puzzle", "text": "Win this turn.", "objective": "win", "solved": false})),
+            "careerDailyPuzzle" => Outcome::Result(
+                json!({"id": "daily-1", "name": "Daily Puzzle", "text": "Win this turn.", "objective": "win", "solved": false}),
+            ),
             "careerMinedPuzzles" => Outcome::Result(json!([])),
             "careerHordes" => Outcome::Result(json!([
                 {"id": "zombie-horde", "name": "Undead Tide", "difficulty": "normal", "prepTurns": 3}
             ])),
-            "careerArchenemy" => Outcome::Result(json!({"encounters": [{"id": "nicol-bolas", "name": "Nicol Bolas", "life": 40}]})),
-            "careerThg" => Outcome::Result(json!({"pairs": [{"id": "thg-1", "name": "Guild Champions"}], "partners": [{"id": "partner-1", "name": "Gideon"}]})),
+            "careerArchenemy" => {
+                Outcome::Result(json!({"encounters": [{"id": "nicol-bolas", "name": "Nicol Bolas", "life": 40}]}))
+            }
+            "careerThg" => Outcome::Result(
+                json!({"pairs": [{"id": "thg-1", "name": "Guild Champions"}], "partners": [{"id": "partner-1", "name": "Gideon"}]}),
+            ),
             "metaLibrary" => Outcome::Result(json!([
                 {"format": "Standard", "decks": [{"file": "mono-red.dck", "name": "Mono-Red Aggro", "colors": "R"}]},
                 {"format": "Modern", "decks": [{"file": "burn.dck", "name": "Boros Burn", "colors": "RW"}]}
             ])),
-            "careerChallenge" => Outcome::Result(json!({"week": "current", "name": "Weekly Trial", "description": "Win with a singleton deck", "completed": false})),
+            "careerChallenge" => Outcome::Result(
+                json!({"week": "current", "name": "Weekly Trial", "description": "Win with a singleton deck", "completed": false}),
+            ),
             "careerCampaignPlay"
             | "careerPuzzlePlay"
             | "careerDailyPuzzlePlay"
@@ -541,7 +556,9 @@ impl CareerModesManager {
             if let Ok((info, pool)) = cat.booster_pool(set_code).await {
                 let mut rng = SeededRng::new(now_ms() as u64);
                 for c in generate_booster(&info, &pool, &mut rng) {
-                    cards.push(json!({"name": c.name, "setCode": c.set_code, "cardNumber": c.card_number, "rarity": c.rarity}));
+                    cards.push(
+                        json!({"name": c.name, "setCode": c.set_code, "cardNumber": c.card_number, "rarity": c.rarity}),
+                    );
                 }
             }
         }
@@ -651,7 +668,14 @@ impl CareerModesManager {
                         name: format!("Sample Card {}-{}", p + 1, i + 1),
                         set_code: set_code.clone(),
                         card_number: format!("{}", i + 1),
-                        rarity: if i == 0 { "RARE" } else if i < 4 { "UNCOMMON" } else { "COMMON" }.into(),
+                        rarity: if i == 0 {
+                            "RARE"
+                        } else if i < 4 {
+                            "UNCOMMON"
+                        } else {
+                            "COMMON"
+                        }
+                        .into(),
                         mana_value: i % 5 + 1,
                         colors: 8,
                         is_creature: i % 2 == 0,
@@ -787,7 +811,14 @@ mod tests {
 
         // Named deck save & select
         let Outcome::Result(d) = cm
-            .call(&alice, &req("careerSaveNamedDeck", vec![json!(""), json!("Red Deck"), json!({"cards": []}), json!(true), json!("standard")]), None)
+            .call(
+                &alice,
+                &req(
+                    "careerSaveNamedDeck",
+                    vec![json!(""), json!("Red Deck"), json!({"cards": []}), json!(true), json!("standard")],
+                ),
+                None,
+            )
             .await
         else {
             panic!("expected deck");
@@ -796,7 +827,10 @@ mod tests {
         assert!(matches!(cm.call(&alice, &req("careerSelectDeck", vec![json!(did)]), None).await, Outcome::Result(_)));
 
         // Gauntlet start -> move -> pick -> abandon
-        assert!(matches!(cm.call(&alice, &req("careerGauntletStart", vec![json!({})]), None).await, Outcome::Result(_)));
+        assert!(matches!(
+            cm.call(&alice, &req("careerGauntletStart", vec![json!({})]), None).await,
+            Outcome::Result(_)
+        ));
         let Outcome::Result(moved) = cm.call(&alice, &req("careerGauntletMove", vec![json!("n2")]), None).await else {
             panic!("expected moved");
         };
@@ -804,7 +838,9 @@ mod tests {
         assert!(matches!(cm.call(&alice, &req("careerGauntletAbandon", vec![]), None).await, Outcome::Result(_)));
 
         // Career Limited start -> coach -> pick
-        let Outcome::Result(lim) = cm.call(&alice, &req("careerLimitedStart", vec![json!("draft"), json!("FDN")]), None).await else {
+        let Outcome::Result(lim) =
+            cm.call(&alice, &req("careerLimitedStart", vec![json!("draft"), json!("FDN")]), None).await
+        else {
             panic!("expected limited run");
         };
         assert_eq!(lim["pack"].as_array().unwrap().len(), 15);
@@ -812,7 +848,8 @@ mod tests {
             panic!("expected coach");
         };
         let pick_idx = coach["recommendedIndex"].as_u64().unwrap();
-        let Outcome::Result(after) = cm.call(&alice, &req("careerLimitedPick", vec![json!(pick_idx)]), None).await else {
+        let Outcome::Result(after) = cm.call(&alice, &req("careerLimitedPick", vec![json!(pick_idx)]), None).await
+        else {
             panic!("expected pick");
         };
         assert_eq!(after["pool"].as_array().unwrap().len(), 1);

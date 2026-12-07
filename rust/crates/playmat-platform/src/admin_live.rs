@@ -149,13 +149,10 @@ impl AdminLiveManager {
                     return o;
                 }
                 let tid = p.get(1).and_then(Value::as_str).unwrap_or("");
-                let table = self
-                    .lobby
-                    .active_tables()
-                    .into_iter()
-                    .find(|t| t["tableId"].as_str() == Some(tid));
-                let gid = table
-                    .and_then(|t| t["games"].as_array().and_then(|g| g.first()).and_then(Value::as_str).map(str::to_string));
+                let table = self.lobby.active_tables().into_iter().find(|t| t["tableId"].as_str() == Some(tid));
+                let gid = table.and_then(|t| {
+                    t["games"].as_array().and_then(|g| g.first()).and_then(Value::as_str).map(str::to_string)
+                });
                 Outcome::Result(gid.map(Value::String).unwrap_or(Value::Null))
             }
             "adminSendBroadcastMessage" => {

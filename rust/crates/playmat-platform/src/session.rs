@@ -3,9 +3,7 @@
 //! player reports, client error reports, support status/looks, and payment webhooks.
 
 use playmat_protocol::handlers::Caller;
-use playmat_protocol::jsonrpc::{
-    Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED,
-};
+use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
@@ -197,12 +195,10 @@ impl ServerConfig {
     pub fn from_env() -> Self {
         let env = |k: &str| std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
         let env_bool = |k: &str, default: bool| {
-            env(k)
-                .map(|v| matches!(v.to_ascii_lowercase().as_str(), "true" | "1" | "on" | "yes"))
-                .unwrap_or(default)
+            env(k).map(|v| matches!(v.to_ascii_lowercase().as_str(), "true" | "1" | "on" | "yes")).unwrap_or(default)
         };
-        let career_env_off = env("XMAGE_CAREER")
-            .is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "off" | "false" | "0"));
+        let career_env_off =
+            env("XMAGE_CAREER").is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "off" | "false" | "0"));
         let mail_configured = env("XMAGE_MAIL_HOST").is_some() || env("XMAGE_MAILGUN_API_KEY").is_some();
         Self {
             accounts: env_bool("XMAGE_AUTH", false),
@@ -374,11 +370,10 @@ const ADMIN_SCHEMA: &[&str] = &[
      `resolvedBy` VARCHAR, `resolvedAt` BIGINT, `regressed` BOOLEAN)",
 ];
 
-const REPORTS_SCHEMA: &[&str] = &[
-    "CREATE TABLE IF NOT EXISTS `player_report` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `reporter` VARCHAR, \
+const REPORTS_SCHEMA: &[&str] =
+    &["CREATE TABLE IF NOT EXISTS `player_report` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `reporter` VARCHAR, \
      `reported` VARCHAR, `reason` VARCHAR, `details` VARCHAR, `gameId` VARCHAR, `createdAt` BIGINT, `open` BOOLEAN, \
-     `resolution` VARCHAR, `closedAt` BIGINT)",
-];
+     `resolution` VARCHAR, `closedAt` BIGINT)"];
 
 const DECKS_SCHEMA: &[&str] = &[
     "CREATE TABLE IF NOT EXISTS `web_deck` (`key` VARCHAR PRIMARY KEY, `owner` VARCHAR, `deckId` VARCHAR, \
@@ -410,10 +405,7 @@ async fn open_sqlite(path: &Path, schema: &[&str]) -> anyhow::Result<SqlitePool>
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
     }
-    let opts = SqliteConnectOptions::new()
-        .filename(path)
-        .create_if_missing(true)
-        .busy_timeout(Duration::from_secs(10));
+    let opts = SqliteConnectOptions::new().filename(path).create_if_missing(true).busy_timeout(Duration::from_secs(10));
     let pool = SqlitePoolOptions::new().max_connections(2).connect_with(opts).await?;
     for stmt in schema {
         sqlx::query(stmt).execute(&pool).await?;
@@ -441,11 +433,7 @@ impl SessionManager {
         let career = if career_path.is_file() {
             SqlitePoolOptions::new()
                 .max_connections(1)
-                .connect_with(
-                    SqliteConnectOptions::new()
-                        .filename(&career_path)
-                        .busy_timeout(Duration::from_secs(10)),
-                )
+                .connect_with(SqliteConnectOptions::new().filename(&career_path).busy_timeout(Duration::from_secs(10)))
                 .await
                 .ok()
         } else {
@@ -524,8 +512,7 @@ impl SessionManager {
 
     pub fn register_connection(&self, conn_id: u64, _ip: &str, tx: mpsc::UnboundedSender<PushEvent>) {
         let mut live = self.live.lock().unwrap();
-        live.connections
-            .insert(conn_id, ConnectionEntry { tx, capabilities: Vec::new() });
+        live.connections.insert(conn_id, ConnectionEntry { tx, capabilities: Vec::new() });
     }
 
     pub fn unregister_connection(&self, conn_id: u64) {
@@ -555,9 +542,7 @@ impl SessionManager {
 
     pub fn push_to_connection(&self, conn_id: u64, event: Value) -> bool {
         let live = self.live.lock().unwrap();
-        live.connections
-            .get(&conn_id)
-            .is_some_and(|c| c.tx.send(PushEvent::Event(event)).is_ok())
+        live.connections.get(&conn_id).is_some_and(|c| c.tx.send(PushEvent::Event(event)).is_ok())
     }
 
     pub fn push_to_user(&self, user: &str, event: Value) -> bool {
@@ -568,9 +553,7 @@ impl SessionManager {
         let Some(sess) = live.sessions.get(sid) else {
             return false;
         };
-        live.connections
-            .get(&sess.info.connection_id)
-            .is_some_and(|c| c.tx.send(PushEvent::Event(event)).is_ok())
+        live.connections.get(&sess.info.connection_id).is_some_and(|c| c.tx.send(PushEvent::Event(event)).is_ok())
     }
 
     pub fn broadcast(&self, event: Value) {
@@ -697,10 +680,7 @@ impl SessionManager {
 
     pub fn user_data_of(&self, user: &str) -> Value {
         let live = self.live.lock().unwrap();
-        live.user_data
-            .get(&user.to_lowercase())
-            .cloned()
-            .unwrap_or_else(|| json!({}))
+        live.user_data.get(&user.to_lowercase()).cloned().unwrap_or_else(|| json!({}))
     }
 
     pub fn maintenance_plan(&self) -> Option<MaintenancePlan> {
@@ -885,11 +865,8 @@ impl SessionManager {
 
     fn rpc_ping(&self, caller: &Caller, params: &[Value]) -> Outcome {
         let mut live = self.live.lock().unwrap();
-        if let Some(sid) = params
-            .first()
-            .and_then(Value::as_str)
-            .filter(|s| !s.is_empty())
-            .or(caller.session_id.as_deref())
+        if let Some(sid) =
+            params.first().and_then(Value::as_str).filter(|s| !s.is_empty()).or(caller.session_id.as_deref())
         {
             if let Some(sess) = live.sessions.get_mut(sid) {
                 sess.info.last_activity = now_ms();
@@ -961,14 +938,12 @@ impl SessionManager {
         else if !restore_id.is_empty() {
             let restored = {
                 let mut live = self.live.lock().unwrap();
-                live.restore_tokens
-                    .get(&restore_id)
-                    .filter(|(_, exp)| *exp > now)
-                    .map(|(u, _)| u.clone())
-                    .or_else(|| {
+                live.restore_tokens.get(&restore_id).filter(|(_, exp)| *exp > now).map(|(u, _)| u.clone()).or_else(
+                    || {
                         live.restore_tokens.retain(|_, (_, exp)| *exp > now);
                         None
-                    })
+                    },
+                )
             };
             let Some(user) = restored else {
                 return Outcome::Result(Value::Bool(false));
@@ -1040,11 +1015,7 @@ impl SessionManager {
             .execute(&self.accounts)
             .await;
 
-        let sid = if client_sid.is_empty() {
-            uuid::Uuid::new_v4().to_string()
-        } else {
-            client_sid
-        };
+        let sid = if client_sid.is_empty() { uuid::Uuid::new_v4().to_string() } else { client_sid };
         self.establish_session(caller, sid, canonical_name, false, self.config.accounts, now);
         Outcome::Result(Value::Bool(true))
     }
@@ -1068,24 +1039,12 @@ impl SessionManager {
             return Outcome::Result(Value::Bool(false));
         }
         self.record_login_success(&ip_key, &ip_key);
-        let sid = if client_sid.is_empty() {
-            uuid::Uuid::new_v4().to_string()
-        } else {
-            client_sid
-        };
+        let sid = if client_sid.is_empty() { uuid::Uuid::new_v4().to_string() } else { client_sid };
         self.establish_session(caller, sid, "Admin".to_string(), true, false, now);
         Outcome::Result(Value::Bool(true))
     }
 
-    fn establish_session(
-        &self,
-        caller: &Caller,
-        sid: String,
-        user_name: String,
-        admin: bool,
-        account: bool,
-        now: i64,
-    ) {
+    fn establish_session(&self, caller: &Caller, sid: String, user_name: String, admin: bool, account: bool, now: i64) {
         let mut live = self.live.lock().unwrap();
         let key = user_name.to_lowercase();
         // Evict any existing session for this user on another connection (CloseCode 4001)
@@ -1094,10 +1053,7 @@ impl SessionManager {
                 live.by_connection.remove(&old_sess.info.connection_id);
                 if old_sess.info.connection_id != caller.connection {
                     if let Some(conn) = live.connections.get(&old_sess.info.connection_id) {
-                        let _ = conn.tx.send(PushEvent::Close {
-                            code: 4001,
-                            reason: "Signed in elsewhere".into(),
-                        });
+                        let _ = conn.tx.send(PushEvent::Close { code: 4001, reason: "Signed in elsewhere".into() });
                     }
                 }
             }
@@ -1110,11 +1066,7 @@ impl SessionManager {
         let restore_token = random_hex(24);
         live.restore_tokens.insert(restore_token.clone(), (user_name.clone(), now + RESTORE_TTL_MS));
         let user_data = live.user_data.get(&key).cloned().unwrap_or_else(|| json!({}));
-        let capabilities = live
-            .connections
-            .get(&caller.connection)
-            .map(|c| c.capabilities.clone())
-            .unwrap_or_default();
+        let capabilities = live.connections.get(&caller.connection).map(|c| c.capabilities.clone()).unwrap_or_default();
 
         let info = OnlineSessionInfo {
             session_id: sid.clone(),
@@ -1132,10 +1084,7 @@ impl SessionManager {
         };
         live.by_user.insert(key, sid.clone());
         live.by_connection.insert(caller.connection, sid.clone());
-        live.sessions.insert(
-            sid,
-            ActiveSession { info, restore_token, oidc_token: None, oidc_exp: 0 },
-        );
+        live.sessions.insert(sid, ActiveSession { info, restore_token, oidc_token: None, oidc_exp: 0 });
     }
 
     fn rpc_session_get_restore_token(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -1271,14 +1220,13 @@ impl SessionManager {
             }
         }
 
-        let exists: Option<String> =
-            sqlx::query_scalar("SELECT name FROM authorized_user WHERE name = ? OR email = ?")
-                .bind(&name)
-                .bind(&email)
-                .fetch_optional(&self.accounts)
-                .await
-                .ok()
-                .flatten();
+        let exists: Option<String> = sqlx::query_scalar("SELECT name FROM authorized_user WHERE name = ? OR email = ?")
+            .bind(&name)
+            .bind(&email)
+            .fetch_optional(&self.accounts)
+            .await
+            .ok()
+            .flatten();
         if exists.is_some() {
             return Outcome::error(INVALID_PARAMS, "That user name or email is already registered");
         }
@@ -1311,11 +1259,10 @@ impl SessionManager {
         if email.is_empty() {
             return Outcome::error(INVALID_PARAMS, "Email is required");
         }
-        if let Ok(Some(name)) =
-            sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE email = ?")
-                .bind(&email)
-                .fetch_optional(&self.accounts)
-                .await
+        if let Ok(Some(name)) = sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE email = ?")
+            .bind(&email)
+            .fetch_optional(&self.accounts)
+            .await
         {
             let code = random_six_digits();
             self.live.lock().unwrap().reset_codes.insert(
@@ -1494,16 +1441,12 @@ impl SessionManager {
     // -------------------------------------------------------------------------
 
     async fn rpc_server_info(&self, caller: &Caller) -> Outcome {
-        let access_mode = if self.config.accounts {
-            self.current_access_mode().await
-        } else {
-            "open".to_string()
-        };
+        let access_mode = if self.config.accounts { self.current_access_mode().await } else { "open".to_string() };
         let notice = self.current_notice().await;
         let reg = self.setting_value("registration").await.unwrap_or_else(|| "open".into());
         let shared_decks_on = self.setting_value("sharedDecks").await.unwrap_or_else(|| "on".into()) != "off";
-        let career_on = !self.config.career_env_off
-            && self.setting_value("career").await.unwrap_or_else(|| "on".into()) != "off";
+        let career_on =
+            !self.config.career_env_off && self.setting_value("career").await.unwrap_or_else(|| "on".into()) != "off";
         let support_on = self.setting_value("support.enabled").await.unwrap_or_else(|| "on".into()) != "off";
         let kofi_url = self.setting_value("support.kofiUrl").await.unwrap_or_default();
         let sponsors_url = self.setting_value("support.sponsorsUrl").await.unwrap_or_default();
@@ -1562,10 +1505,7 @@ impl SessionManager {
         obj.insert("oidcOnly".into(), json!(oidc && self.config.oidc_only));
         obj.insert("registration".into(), json!(reg));
         obj.insert("maintenanceAt".into(), json!(maint.as_ref().map(|m| m.starts_at).unwrap_or(0)));
-        obj.insert(
-            "maintenanceMessage".into(),
-            json!(maint.as_ref().map(|m| m.message.as_str()).unwrap_or("")),
-        );
+        obj.insert("maintenanceMessage".into(), json!(maint.as_ref().map(|m| m.message.as_str()).unwrap_or("")));
         obj.insert("gamesRunning".into(), json!(0));
         obj.insert("maxGames".into(), json!(64));
         obj.insert("gamesWaiting".into(), json!(0));
@@ -1600,19 +1540,15 @@ impl SessionManager {
         let owner_lc = owner.to_lowercase();
         let key = format!("{owner_lc}/{deck_id}");
         if !shared {
-            let _ = sqlx::query("DELETE FROM `web_deck_share` WHERE `key` = ?")
-                .bind(&key)
-                .execute(&self.decks)
-                .await;
+            let _ = sqlx::query("DELETE FROM `web_deck_share` WHERE `key` = ?").bind(&key).execute(&self.decks).await;
             return Outcome::Result(Value::Bool(false));
         }
-        let exists: Option<i64> =
-            sqlx::query_scalar("SELECT 1 FROM `web_deck` WHERE `key` = ? AND `deleted` = 0")
-                .bind(&key)
-                .fetch_optional(&self.decks)
-                .await
-                .ok()
-                .flatten();
+        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM `web_deck` WHERE `key` = ? AND `deleted` = 0")
+            .bind(&key)
+            .fetch_optional(&self.decks)
+            .await
+            .ok()
+            .flatten();
         if exists.is_none() {
             return Outcome::error(INVALID_PARAMS, "Deck is not synced to your account");
         }
@@ -1866,10 +1802,11 @@ impl SessionManager {
             return Outcome::error(RATE_LIMITED, "Too many verification codes sent. Wait an hour.");
         }
         let code = random_six_digits();
-        self.live.lock().unwrap().email_codes.insert(
-            name.to_lowercase(),
-            CodeEntry { code, email, expires_at: now + CODE_TTL_MS, tries: 0 },
-        );
+        self.live
+            .lock()
+            .unwrap()
+            .email_codes
+            .insert(name.to_lowercase(), CodeEntry { code, email, expires_at: now + CODE_TTL_MS, tries: 0 });
         Outcome::Result(Value::Bool(true))
     }
 
@@ -1899,14 +1836,12 @@ impl SessionManager {
             }
         };
         if matched {
-            let _ = sqlx::query(
-                "INSERT OR REPLACE INTO email_verified (name, email, verifiedAt) VALUES (?, ?, ?)",
-            )
-            .bind(&name)
-            .bind(&email)
-            .bind(now)
-            .execute(&self.accounts)
-            .await;
+            let _ = sqlx::query("INSERT OR REPLACE INTO email_verified (name, email, verifiedAt) VALUES (?, ?, ?)")
+                .bind(&name)
+                .bind(&email)
+                .bind(now)
+                .execute(&self.accounts)
+                .await;
         }
         Outcome::Result(Value::Bool(matched))
     }
@@ -1925,7 +1860,10 @@ impl SessionManager {
             Err(o) => return o,
         };
         if !self.config.owner.is_empty() && name.eq_ignore_ascii_case(&self.config.owner) {
-            return Outcome::error(INVALID_PARAMS, "The server's owner (XMAGE_OWNER) can't delete their own account here.");
+            return Outcome::error(
+                INVALID_PARAMS,
+                "The server's owner (XMAGE_OWNER) can't delete their own account here.",
+            );
         }
         let password = p_str(params, 0);
         let confirm = p_str(params, 1).trim();
@@ -2094,11 +2032,8 @@ impl SessionManager {
         if target.is_empty() {
             return Outcome::error(INVALID_PARAMS, "nameOrEmail is required");
         }
-        let (name, email) = if target.contains('@') {
-            (None, Some(target.to_lowercase()))
-        } else {
-            (Some(target.to_string()), None)
-        };
+        let (name, email) =
+            if target.contains('@') { (None, Some(target.to_lowercase())) } else { (Some(target.to_string()), None) };
         let now = now_ms();
         let res = sqlx::query(
             "INSERT INTO `allow_entry` (`name`, `email`, `note`, `addedBy`, `addedAt`) VALUES (?, ?, ?, ?, ?)",
@@ -2142,10 +2077,7 @@ impl SessionManager {
             return Outcome::error(INVALID_PARAMS, "reason is required");
         }
         let outsiders = self.entry_outsiders(id).await;
-        let _ = sqlx::query("DELETE FROM `allow_entry` WHERE `id` = ?")
-            .bind(id)
-            .execute(&self.admin)
-            .await;
+        let _ = sqlx::query("DELETE FROM `allow_entry` WHERE `id` = ?").bind(id).execute(&self.admin).await;
         self.record_audit(&actor, "access.disallow", Some(&id.to_string()), None, Some(reason)).await;
         for u in &outsiders {
             self.evict_user(u, 4000, "Removed from allowlist");
@@ -2236,15 +2168,14 @@ impl SessionManager {
         let created_at: i64 = row.try_get(4).unwrap_or(0);
         let now = now_ms();
         let new_status = if approve { "approved" } else { "declined" };
-        let _ = sqlx::query(
-            "UPDATE `access_request` SET `status` = ?, `decidedBy` = ?, `decidedAt` = ? WHERE `id` = ?",
-        )
-        .bind(new_status)
-        .bind(&actor)
-        .bind(now)
-        .bind(req_id)
-        .execute(&self.admin)
-        .await;
+        let _ =
+            sqlx::query("UPDATE `access_request` SET `status` = ?, `decidedBy` = ?, `decidedAt` = ? WHERE `id` = ?")
+                .bind(new_status)
+                .bind(&actor)
+                .bind(now)
+                .bind(req_id)
+                .execute(&self.admin)
+                .await;
         if approve && !email.is_empty() {
             let _ = sqlx::query(
                 "INSERT INTO `allow_entry` (`name`, `email`, `note`, `addedBy`, `addedAt`) VALUES (?, ?, ?, ?, ?)",
@@ -2257,8 +2188,7 @@ impl SessionManager {
             .execute(&self.admin)
             .await;
         }
-        self.record_audit(&actor, &format!("access.request.{new_status}"), Some(&email), None, None)
-            .await;
+        self.record_audit(&actor, &format!("access.request.{new_status}"), Some(&email), None, None).await;
         Outcome::Result(json!({
             "id": req_id,
             "name": name,
@@ -2302,13 +2232,19 @@ impl SessionManager {
         let uses: i64 = row.try_get(2).unwrap_or(0);
         let revoked: bool = row.try_get(3).unwrap_or(false);
         if revoked {
-            return Outcome::Result(json!({"valid": false, "reason": "This invite was revoked", "expiresAt": expires_at}));
+            return Outcome::Result(
+                json!({"valid": false, "reason": "This invite was revoked", "expiresAt": expires_at}),
+            );
         }
         if expires_at > 0 && expires_at < now_ms() {
-            return Outcome::Result(json!({"valid": false, "reason": "This invite has expired", "expiresAt": expires_at}));
+            return Outcome::Result(
+                json!({"valid": false, "reason": "This invite has expired", "expiresAt": expires_at}),
+            );
         }
         if uses >= max_uses {
-            return Outcome::Result(json!({"valid": false, "reason": "This invite has already been used", "expiresAt": expires_at}));
+            return Outcome::Result(
+                json!({"valid": false, "reason": "This invite has already been used", "expiresAt": expires_at}),
+            );
         }
         Outcome::Result(json!({"valid": true, "reason": Value::Null, "expiresAt": expires_at}))
     }
@@ -2444,16 +2380,15 @@ impl SessionManager {
         let cached = {
             let live = self.live.lock().unwrap();
             live.oauth_states.get(state).and_then(|s| {
-                s.verified_id
-                    .clone()
-                    .map(|id| (id, s.verified_login.clone().unwrap_or_default(), s.verified_email.clone().unwrap_or_default()))
+                s.verified_id.clone().map(|id| {
+                    (id, s.verified_login.clone().unwrap_or_default(), s.verified_email.clone().unwrap_or_default())
+                })
             })
         };
         let Some((sub, display, email)) = cached else {
             return Outcome::error(INVALID_PARAMS, "OIDC token exchange requires configured discovery endpoint");
         };
-        self.finish_external_link("oidc", 0, &display, &email, chosen_name.as_deref().or(Some(&sub)))
-            .await
+        self.finish_external_link("oidc", 0, &display, &email, chosen_name.as_deref().or(Some(&sub))).await
     }
 
     async fn finish_external_link(
@@ -2486,11 +2421,7 @@ impl SessionManager {
             let salt = random_bytes(16);
             let pw = random_hex(16);
             let digest = shiro_hash(&pw, &salt, SHIRO_ITERATIONS);
-            let mail = if email.is_empty() {
-                format!("{name}@oauth.local")
-            } else {
-                email.to_string()
-            };
+            let mail = if email.is_empty() { format!("{name}@oauth.local") } else { email.to_string() };
             let _ = sqlx::query(
                 "INSERT OR IGNORE INTO authorized_user (name, password, salt, hashAlgorithm, hashIterations, email, active) \
                  VALUES (?, ?, ?, 'SHA-256', ?, ?, 1)",
@@ -2642,8 +2573,7 @@ impl SessionManager {
         .bind(now)
         .execute(&self.admin)
         .await;
-        self.record_audit(&actor, "staff.grant", Some(&canonical), Some(&role), reason.as_deref())
-            .await;
+        self.record_audit(&actor, "staff.grant", Some(&canonical), Some(&role), reason.as_deref()).await;
         Outcome::Result(json!({
             "name": canonical,
             "role": role,
@@ -2690,10 +2620,7 @@ impl SessionManager {
         let offset = params.get(1).and_then(Value::as_i64).unwrap_or(0).max(0);
         let pattern = format!("%{search}%");
         let total: i64 = if search.is_empty() {
-            sqlx::query_scalar("SELECT COUNT(*) FROM authorized_user")
-                .fetch_one(&self.accounts)
-                .await
-                .unwrap_or(0)
+            sqlx::query_scalar("SELECT COUNT(*) FROM authorized_user").fetch_one(&self.accounts).await.unwrap_or(0)
         } else {
             sqlx::query_scalar("SELECT COUNT(*) FROM authorized_user WHERE LOWER(name) LIKE ? OR LOWER(email) LIKE ?")
                 .bind(&pattern)
@@ -2775,13 +2702,12 @@ impl SessionManager {
             .fetch_one(&self.decks)
             .await
             .unwrap_or(0);
-        let github_login: Option<String> =
-            sqlx::query_scalar("SELECT `login` FROM `github_link` WHERE `account` = ?")
-                .bind(&name)
-                .fetch_optional(&self.admin)
-                .await
-                .ok()
-                .flatten();
+        let github_login: Option<String> = sqlx::query_scalar("SELECT `login` FROM `github_link` WHERE `account` = ?")
+            .bind(&name)
+            .fetch_optional(&self.admin)
+            .await
+            .ok()
+            .flatten();
         let oidc_name: Option<String> =
             sqlx::query_scalar("SELECT COALESCE(`displayName`, `sub`) FROM `oidc_link` WHERE `account` = ?")
                 .bind(&name)
@@ -2828,12 +2754,12 @@ impl SessionManager {
         let email: String = row.try_get(1).unwrap_or_default();
         let code = random_six_digits();
         let expires_at = now_ms() + CODE_TTL_MS;
-        self.live.lock().unwrap().reset_codes.insert(
-            email.to_lowercase(),
-            CodeEntry { code: code.clone(), email: name.clone(), expires_at, tries: 0 },
-        );
-        self.record_audit(&actor, "user.resetcode", Some(&name), Some("shown"), reason.as_deref())
-            .await;
+        self.live
+            .lock()
+            .unwrap()
+            .reset_codes
+            .insert(email.to_lowercase(), CodeEntry { code: code.clone(), email: name.clone(), expires_at, tries: 0 });
+        self.record_audit(&actor, "user.resetcode", Some(&name), Some("shown"), reason.as_deref()).await;
         Outcome::Result(json!({
             "code": code,
             "email": email,
@@ -2884,8 +2810,7 @@ impl SessionManager {
         if !self.config.owner.is_empty() && name.eq_ignore_ascii_case(&self.config.owner) {
             return Outcome::error(INVALID_PARAMS, format!("{name} is the server's owner (XMAGE_OWNER)"));
         }
-        self.delete_account_data(&name, "This account was deleted by the server's staff.")
-            .await;
+        self.delete_account_data(&name, "This account was deleted by the server's staff.").await;
         self.record_audit(&actor, "user.delete", Some(&name), None, Some(reason)).await;
         Outcome::Result(Value::Bool(true))
     }
@@ -2898,14 +2823,12 @@ impl SessionManager {
         let Some(career) = &self.career else {
             return Outcome::Result(Value::Null);
         };
-        let row = sqlx::query(
-            "SELECT xp, level, coins, renown FROM career_profile WHERE LOWER(player) = ?",
-        )
-        .bind(target.to_lowercase())
-        .fetch_optional(career)
-        .await
-        .ok()
-        .flatten();
+        let row = sqlx::query("SELECT xp, level, coins, renown FROM career_profile WHERE LOWER(player) = ?")
+            .bind(target.to_lowercase())
+            .fetch_optional(career)
+            .await
+            .ok()
+            .flatten();
         let Some(row) = row else {
             return Outcome::Result(Value::Null);
         };
@@ -2983,8 +2906,7 @@ impl SessionManager {
         .bind(target.to_lowercase())
         .execute(career)
         .await;
-        self.record_audit(&actor, "career.revoke", Some(target), Some(game_key), Some(reason))
-            .await;
+        self.record_audit(&actor, "career.revoke", Some(target), Some(game_key), Some(reason)).await;
         Outcome::Result(Value::Bool(true))
     }
 
@@ -3049,8 +2971,14 @@ impl SessionManager {
         let Some(row) = row else {
             return Outcome::error(INVALID_PARAMS, "Feedback entry not found");
         };
-        self.record_audit(&actor, &format!("feedback.{status}"), Some(&format!("feedback {id}")), note.as_deref(), None)
-            .await;
+        self.record_audit(
+            &actor,
+            &format!("feedback.{status}"),
+            Some(&format!("feedback {id}")),
+            note.as_deref(),
+            None,
+        )
+        .await;
         Outcome::Result(feedback_row_json(&row))
     }
 
@@ -3082,16 +3010,11 @@ impl SessionManager {
             return Outcome::error(INVALID_PARAMS, "Career is off in the server's environment (XMAGE_CAREER=off)");
         }
         if value.is_empty() {
-            let _ = sqlx::query("DELETE FROM `admin_setting` WHERE `name` = ?")
-                .bind(name)
-                .execute(&self.admin)
-                .await;
-            self.record_audit(&actor, &format!("setting.{name}"), None, Some("config"), reason.as_deref())
-                .await;
+            let _ = sqlx::query("DELETE FROM `admin_setting` WHERE `name` = ?").bind(name).execute(&self.admin).await;
+            self.record_audit(&actor, &format!("setting.{name}"), None, Some("config"), reason.as_deref()).await;
         } else {
             self.set_setting_raw(name, value, &actor).await;
-            self.record_audit(&actor, &format!("setting.{name}"), None, Some(value), reason.as_deref())
-                .await;
+            self.record_audit(&actor, &format!("setting.{name}"), None, Some(value), reason.as_deref()).await;
         }
         Outcome::Result(self.build_settings_json().await)
     }
@@ -3123,8 +3046,7 @@ impl SessionManager {
         };
         self.live.lock().unwrap().maintenance = Some(plan.clone());
         let detail = format!("in {minutes} min{}", if restart { ", restart when idle" } else { "" });
-        self.record_audit(&actor, "maintenance.announce", None, Some(&detail), Some(&message))
-            .await;
+        self.record_audit(&actor, "maintenance.announce", None, Some(&detail), Some(&message)).await;
         self.broadcast(json!({
             "method": "SERVER_MESSAGE",
             "data": format!("Server maintenance scheduled in {minutes} minutes. {message}"),
@@ -3156,11 +3078,7 @@ impl SessionManager {
         let channel = p_str(params, 0).trim();
         let webhook = match channel {
             "lobby" => self.config.discord_lobby_webhook.as_deref(),
-            "staff" => self
-                .config
-                .discord_staff_webhook
-                .as_deref()
-                .or(self.config.discord_lobby_webhook.as_deref()),
+            "staff" => self.config.discord_staff_webhook.as_deref().or(self.config.discord_lobby_webhook.as_deref()),
             _ => return Outcome::error(INVALID_PARAMS, "The channel is lobby or staff"),
         };
         let Some(url) = webhook else {
@@ -3175,8 +3093,7 @@ impl SessionManager {
         match res {
             Ok(resp) => {
                 let status = resp.status().as_u16();
-                self.record_audit(&actor, "discord.test", Some(channel), Some(&format!("HTTP {status}")), None)
-                    .await;
+                self.record_audit(&actor, "discord.test", Some(channel), Some(&format!("HTTP {status}")), None).await;
                 let msg = if (200..300).contains(&status) {
                     format!("Posted: Discord answered {status}")
                 } else {
@@ -3205,7 +3122,8 @@ impl SessionManager {
         let Some(look) = params.first().and_then(Value::as_object) else {
             return Outcome::error(INVALID_PARAMS, "look object is required");
         };
-        let get = |k: &str| look.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+        let get =
+            |k: &str| look.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
         let sleeve = get("sleeve");
         let cloth = get("cloth");
         let avatar = get("avatar");
@@ -3304,10 +3222,7 @@ impl SessionManager {
             .unwrap_or(DEFAULT_SUPPORT_GOAL_CENTS);
         let kofi_url = self.setting_value("support.kofiUrl").await.unwrap_or_default();
         let sponsors_url = self.setting_value("support.sponsorsUrl").await.unwrap_or_default();
-        let costs = self
-            .setting_value("support.costs")
-            .await
-            .unwrap_or_else(|| DEFAULT_SUPPORT_COSTS.to_string());
+        let costs = self.setting_value("support.costs").await.unwrap_or_else(|| DEFAULT_SUPPORT_COSTS.to_string());
         let month_start = current_utc_month_start_ms();
         let row = sqlx::query(
             "SELECT COALESCE(SUM(amount_cents), 0), COUNT(DISTINCT COALESCE(account, from_name, provider_id)) \
@@ -3378,11 +3293,7 @@ impl SessionManager {
         if !ct_eq(token.as_bytes(), self.config.kofi_token.as_bytes()) {
             return (401, json!({"error": "unauthorized"}));
         }
-        let tx_id = payload
-            .get("kofi_transaction_id")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .trim();
+        let tx_id = payload.get("kofi_transaction_id").and_then(Value::as_str).unwrap_or("").trim();
         if tx_id.is_empty() {
             return (400, json!({"error": "missing kofi_transaction_id"}));
         }
@@ -3565,11 +3476,10 @@ impl SessionManager {
     }
 
     async fn ensure_sso_account(&self, name: &str) -> String {
-        if let Ok(Some(existing)) =
-            sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE name = ?")
-                .bind(name)
-                .fetch_optional(&self.accounts)
-                .await
+        if let Ok(Some(existing)) = sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE name = ?")
+            .bind(name)
+            .fetch_optional(&self.accounts)
+            .await
         {
             return existing;
         }
@@ -3653,7 +3563,11 @@ impl SessionManager {
         let a = live.throttle.get(ip_key).map(|t| t.locked_until - now).unwrap_or(0);
         let b = live.throttle.get(name_key).map(|t| t.locked_until - now).unwrap_or(0);
         let wait = a.max(b);
-        if wait > 0 { Some(wait) } else { None }
+        if wait > 0 {
+            Some(wait)
+        } else {
+            None
+        }
     }
 
     fn record_login_success(&self, ip_key: &str, name_key: &str) {
@@ -3665,10 +3579,7 @@ impl SessionManager {
     fn record_login_failure(&self, ip_key: &str, name_key: &str, now: i64) {
         let mut live = self.live.lock().unwrap();
         for key in [ip_key, name_key] {
-            let entry = live
-                .throttle
-                .entry(key.to_string())
-                .or_insert(ThrottleEntry { failures: 0, locked_until: 0 });
+            let entry = live.throttle.entry(key.to_string()).or_insert(ThrottleEntry { failures: 0, locked_until: 0 });
             entry.failures += 1;
             if entry.failures >= 3 {
                 let secs = (1i64 << (entry.failures - 3).min(9)).min(300);
@@ -3729,14 +3640,13 @@ impl SessionManager {
     }
 
     async fn is_listed_name_or_email(&self, name: &str, email: &str) -> bool {
-        let count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM `allow_entry` WHERE LOWER(`name`) = ? OR LOWER(`email`) = ?",
-        )
-        .bind(name.to_lowercase())
-        .bind(email.to_lowercase())
-        .fetch_one(&self.admin)
-        .await
-        .unwrap_or(0);
+        let count: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM `allow_entry` WHERE LOWER(`name`) = ? OR LOWER(`email`) = ?")
+                .bind(name.to_lowercase())
+                .bind(email.to_lowercase())
+                .fetch_one(&self.admin)
+                .await
+                .unwrap_or(0);
         count > 0
     }
 
@@ -3755,14 +3665,13 @@ impl SessionManager {
     }
 
     async fn consume_invite(&self, code: &str, user: &str, now: i64) -> Result<(), String> {
-        let row = sqlx::query(
-            "SELECT `expiresAt`, `maxUses`, `uses`, `revoked`, `usedBy` FROM `invite` WHERE `code` = ?",
-        )
-        .bind(code)
-        .fetch_optional(&self.admin)
-        .await
-        .ok()
-        .flatten();
+        let row =
+            sqlx::query("SELECT `expiresAt`, `maxUses`, `uses`, `revoked`, `usedBy` FROM `invite` WHERE `code` = ?")
+                .bind(code)
+                .fetch_optional(&self.admin)
+                .await
+                .ok()
+                .flatten();
         let Some(row) = row else {
             return Err("Invite code not found".into());
         };
@@ -3780,11 +3689,7 @@ impl SessionManager {
         if uses >= max_uses {
             return Err("Invite code has no uses left".into());
         }
-        let next_used = if used_by.is_empty() {
-            user.to_string()
-        } else {
-            format!("{used_by}, {user}")
-        };
+        let next_used = if used_by.is_empty() { user.to_string() } else { format!("{used_by}, {user}") };
         let _ = sqlx::query("UPDATE `invite` SET `uses` = ?, `usedBy` = ? WHERE `code` = ?")
             .bind(uses + 1)
             .bind(&next_used)
@@ -3827,7 +3732,8 @@ impl SessionManager {
         let eemail: Option<String> = row.try_get(1).ok().flatten();
         let mut out = Vec::new();
         for sess in self.online_sessions() {
-            if sess.admin || (!self.config.owner.is_empty() && sess.user_name.eq_ignore_ascii_case(&self.config.owner)) {
+            if sess.admin || (!self.config.owner.is_empty() && sess.user_name.eq_ignore_ascii_case(&self.config.owner))
+            {
                 continue;
             }
             let matches_name = ename.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(&sess.user_name));
@@ -3938,16 +3844,17 @@ impl SessionManager {
         let last_connection = last_conn.as_deref().and_then(parse_date).unwrap_or(0);
         let verified = self.is_email_verified(&name, &email).await;
         let allowlisted = self.is_listed_name_or_email(&name, &email).await;
-        let staff_role: Option<String> = if !self.config.owner.is_empty() && name.eq_ignore_ascii_case(&self.config.owner) {
-            Some("owner".into())
-        } else {
-            sqlx::query_scalar("SELECT `role` FROM `admin_staff` WHERE `key` = ?")
-                .bind(name.to_lowercase())
-                .fetch_optional(&self.admin)
-                .await
-                .ok()
-                .flatten()
-        };
+        let staff_role: Option<String> =
+            if !self.config.owner.is_empty() && name.eq_ignore_ascii_case(&self.config.owner) {
+                Some("owner".into())
+            } else {
+                sqlx::query_scalar("SELECT `role` FROM `admin_staff` WHERE `key` = ?")
+                    .bind(name.to_lowercase())
+                    .fetch_optional(&self.admin)
+                    .await
+                    .ok()
+                    .flatten()
+            };
         let career = if let Some(c) = &self.career {
             sqlx::query_scalar::<_, i64>("SELECT 1 FROM career_profile WHERE LOWER(player) = ?")
                 .bind(name.to_lowercase())
@@ -4052,29 +3959,25 @@ impl SessionManager {
         .await
         .ok()
         .flatten();
-        let email = acc
-            .as_ref()
-            .and_then(|r| r.try_get::<String, _>(1).ok())
-            .unwrap_or_default();
+        let email = acc.as_ref().and_then(|r| r.try_get::<String, _>(1).ok()).unwrap_or_default();
         let verified = self.is_email_verified(name, &email).await;
-        let decks: Vec<Value> = sqlx::query(
-            "SELECT `deckId`, `name`, `updatedAt`, `deleted`, `data` FROM `web_deck` WHERE `owner` = ?",
-        )
-        .bind(name.to_lowercase())
-        .fetch_all(&self.decks)
-        .await
-        .unwrap_or_default()
-        .iter()
-        .map(|r| {
-            json!({
-                "deckId": r.try_get::<String, _>(0).unwrap_or_default(),
-                "name": r.try_get::<String, _>(1).unwrap_or_default(),
-                "updatedAt": r.try_get::<i64, _>(2).unwrap_or(0),
-                "deleted": r.try_get::<bool, _>(3).unwrap_or(false),
-                "data": r.try_get::<Option<String>, _>(4).ok().flatten(),
-            })
-        })
-        .collect();
+        let decks: Vec<Value> =
+            sqlx::query("SELECT `deckId`, `name`, `updatedAt`, `deleted`, `data` FROM `web_deck` WHERE `owner` = ?")
+                .bind(name.to_lowercase())
+                .fetch_all(&self.decks)
+                .await
+                .unwrap_or_default()
+                .iter()
+                .map(|r| {
+                    json!({
+                        "deckId": r.try_get::<String, _>(0).unwrap_or_default(),
+                        "name": r.try_get::<String, _>(1).unwrap_or_default(),
+                        "updatedAt": r.try_get::<i64, _>(2).unwrap_or(0),
+                        "deleted": r.try_get::<bool, _>(3).unwrap_or(false),
+                        "data": r.try_get::<Option<String>, _>(4).ok().flatten(),
+                    })
+                })
+                .collect();
         let reports = self.reports_involving(name, 500).await;
         let feedback = self.feedback_from(name, 500).await;
         let out = json!({
@@ -4101,9 +4004,13 @@ impl SessionManager {
         let _ = sqlx::query("DELETE FROM `web_deck_share` WHERE `owner` = ?").bind(&lc).execute(&self.decks).await;
         let _ = sqlx::query("DELETE FROM `admin_staff` WHERE `key` = ?").bind(&lc).execute(&self.admin).await;
         let _ = sqlx::query("DELETE FROM `allow_entry` WHERE LOWER(`name`) = ?").bind(&lc).execute(&self.admin).await;
-        let _ = sqlx::query("DELETE FROM `github_link` WHERE LOWER(`account`) = ?").bind(&lc).execute(&self.admin).await;
+        let _ =
+            sqlx::query("DELETE FROM `github_link` WHERE LOWER(`account`) = ?").bind(&lc).execute(&self.admin).await;
         let _ = sqlx::query("DELETE FROM `oidc_link` WHERE LOWER(`account`) = ?").bind(&lc).execute(&self.admin).await;
-        let _ = sqlx::query("DELETE FROM `admin_feedback` WHERE LOWER(`userName`) = ?").bind(&lc).execute(&self.admin).await;
+        let _ = sqlx::query("DELETE FROM `admin_feedback` WHERE LOWER(`userName`) = ?")
+            .bind(&lc)
+            .execute(&self.admin)
+            .await;
         let _ = sqlx::query("DELETE FROM `player_report` WHERE LOWER(`reporter`) = ? OR LOWER(`reported`) = ?")
             .bind(&lc)
             .bind(&lc)
@@ -4115,10 +4022,8 @@ impl SessionManager {
         let _ = sqlx::query("DELETE FROM prefs WHERE account = ?").bind(name).execute(&self.support).await;
         let _ = sqlx::query("DELETE FROM notices WHERE account = ?").bind(name).execute(&self.support).await;
         // Payments stay in ledger, anonymized
-        let _ = sqlx::query("UPDATE payments SET account = NULL WHERE account = ?")
-            .bind(name)
-            .execute(&self.support)
-            .await;
+        let _ =
+            sqlx::query("UPDATE payments SET account = NULL WHERE account = ?").bind(name).execute(&self.support).await;
         self.evict_user(name, 4000, reason);
     }
 
@@ -4348,10 +4253,7 @@ fn random_six_digits() -> String {
 }
 
 pub fn now_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
 fn current_utc_month_start_ms() -> i64 {
@@ -4455,12 +4357,7 @@ fn p_str(params: &[Value], idx: usize) -> &str {
 }
 
 fn p_opt_str(params: &[Value], idx: usize) -> Option<String> {
-    params
-        .get(idx)
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
+    params.get(idx).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
 }
 
 fn url_encode(s: &str) -> String {
@@ -4540,26 +4437,30 @@ mod tests {
 
         let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
         let res = mgr
-            .call(&c1, &req("authRegister", vec![json!("s1"), json!("Alice"), json!("password123"), json!("alice@example.com")]))
+            .call(
+                &c1,
+                &req(
+                    "authRegister",
+                    vec![json!("s1"), json!("Alice"), json!("password123"), json!("alice@example.com")],
+                ),
+            )
             .await;
         assert_eq!(res, Outcome::Result(json!(true)));
 
         // Login on conn 1
-        let res = mgr
-            .call(&c1, &req("connectUser", vec![json!("Alice"), json!("password123"), json!("s1")]))
-            .await;
+        let res = mgr.call(&c1, &req("connectUser", vec![json!("Alice"), json!("password123"), json!("s1")])).await;
         assert_eq!(res, Outcome::Result(json!(true)));
 
-        let c1_authed = Caller {
-            user: Some("Alice".into()),
-            account: true,
-            session_id: Some("s1".into()),
-            ..c1.clone()
-        };
-        let Outcome::Result(Value::String(remember)) = mgr.call(&c1_authed, &req("authRememberLogin", vec![json!("s1")])).await else {
+        let c1_authed =
+            Caller { user: Some("Alice".into()), account: true, session_id: Some("s1".into()), ..c1.clone() };
+        let Outcome::Result(Value::String(remember)) =
+            mgr.call(&c1_authed, &req("authRememberLogin", vec![json!("s1")])).await
+        else {
             panic!("expected remember token");
         };
-        let Outcome::Result(Value::String(restore)) = mgr.call(&c1_authed, &req("sessionGetRestoreToken", vec![json!("s1")])).await else {
+        let Outcome::Result(Value::String(restore)) =
+            mgr.call(&c1_authed, &req("sessionGetRestoreToken", vec![json!("s1")])).await
+        else {
             panic!("expected restore token");
         };
 
@@ -4582,9 +4483,8 @@ mod tests {
         }
 
         // Restore session token works on conn 1 again
-        let res = mgr
-            .call(&c1, &req("connectUser", vec![json!("Alice"), json!(""), json!("s3"), json!(restore)]))
-            .await;
+        let res =
+            mgr.call(&c1, &req("connectUser", vec![json!("Alice"), json!(""), json!("s3"), json!(restore)])).await;
         assert_eq!(res, Outcome::Result(json!(true)));
     }
 
@@ -4599,12 +4499,17 @@ mod tests {
             ..ServerConfig::default()
         };
         let mgr = SessionManager::in_memory(cfg).await.unwrap();
-        let owner = Caller { user: Some("Alice".into()), account: true, ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let owner = Caller {
+            user: Some("Alice".into()),
+            account: true,
+            ip: "127.0.0.1".into(),
+            connection: 1,
+            ..Caller::default()
+        };
 
         // Maintenance announce & cancel
-        let Outcome::Result(v) = mgr
-            .call(&owner, &req("adminMaintenance", vec![json!(5), json!("Upgrading"), json!(true)]))
-            .await
+        let Outcome::Result(v) =
+            mgr.call(&owner, &req("adminMaintenance", vec![json!(5), json!("Upgrading"), json!(true)])).await
         else {
             panic!("expected settings");
         };

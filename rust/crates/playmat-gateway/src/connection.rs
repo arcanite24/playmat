@@ -127,12 +127,7 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
     let trusted = app.config.trusted_proxies.iter().any(|proxy| proxy.contains(peer));
     let signed_on = if trusted {
         app.sessions.config.trusted_header.as_deref().and_then(|hdr| {
-            headers
-                .get(hdr)
-                .and_then(|v| v.to_str().ok())
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_string)
+            headers.get(hdr).and_then(|v| v.to_str().ok()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
         })
     } else {
         None
@@ -158,12 +153,7 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
     app.sessions.register_connection(conn_id, &ip.to_string(), hub_tx);
     let shared = Arc::new(Shared {
         host_events,
-        caller: Mutex::new(Caller {
-            ip: ip.to_string(),
-            connection: conn_id,
-            signed_on,
-            ..Caller::default()
-        }),
+        caller: Mutex::new(Caller { ip: ip.to_string(), connection: conn_id, signed_on, ..Caller::default() }),
         identified: tokio::sync::watch::Sender::new(true),
         states: Mutex::new(GameStates::new()),
         pending: Mutex::new(HashMap::new()),
@@ -947,9 +937,7 @@ async fn answer(
                     Metrics::add(&app.metrics.requests_java, 1);
                     let _ = to_java.send(Frame::text(Bytes::from(text)));
                 } else if let Some(id) = &request.id {
-                    send_client(
-                        Outcome::error(playmat_protocol::jsonrpc::INVALID_PARAMS, "Invalid request").reply(id),
-                    );
+                    send_client(Outcome::error(playmat_protocol::jsonrpc::INVALID_PARAMS, "Invalid request").reply(id));
                 }
                 return;
             }
@@ -1021,12 +1009,7 @@ fn truncate(text: &str, max: usize) -> String {
 }
 
 pub fn log_start(app: &App) {
-    let upstream = app
-        .config
-        .java_url
-        .as_ref()
-        .map(ToString::to_string)
-        .unwrap_or_else(|| "standalone (Rust)".into());
+    let upstream = app.config.java_url.as_ref().map(ToString::to_string).unwrap_or_else(|| "standalone (Rust)".into());
     info!(
         "Gateway on {} for {}; state patches made {}; routes: {}; shadow for {}",
         app.config.listen,

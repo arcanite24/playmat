@@ -7,9 +7,7 @@ use crate::lobby::LobbyManager;
 use crate::session::SessionManager;
 use flate2::read::GzDecoder;
 use playmat_protocol::handlers::Caller;
-use playmat_protocol::jsonrpc::{
-    Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED,
-};
+use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader};
@@ -87,12 +85,7 @@ impl GameManager {
     }
 
     pub fn recorded_turns(&self, game_id: &str) -> Vec<Value> {
-        self.turn_lines
-            .lock()
-            .unwrap()
-            .get(game_id)
-            .cloned()
-            .unwrap_or_default()
+        self.turn_lines.lock().unwrap().get(game_id).cloned().unwrap_or_default()
     }
 
     pub async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
@@ -133,17 +126,8 @@ impl GameManager {
             "hostGameAssisted" => Outcome::Result(Value::Bool(true)),
             "gameWatchers" => Outcome::Result(json!([])),
             "gameResync" | "gameStateResync" => Outcome::Result(Value::Bool(false)),
-            "gameJoin"
-            | "matchQuit"
-            | "gameWatchStart"
-            | "gameWatchStop"
-            | "sendPlayerUUID"
-            | "sendPlayerString"
-            | "sendPlayerBoolean"
-            | "sendPlayerInteger"
-            | "sendPlayerManaType"
-            | "sendPlayerAction"
-            | "cheatShow"
+            "gameJoin" | "matchQuit" | "gameWatchStart" | "gameWatchStop" | "sendPlayerUUID" | "sendPlayerString"
+            | "sendPlayerBoolean" | "sendPlayerInteger" | "sendPlayerManaType" | "sendPlayerAction" | "cheatShow"
             | "gamePractice" => {
                 if caller.user.is_none() {
                     return Outcome::error(NOT_AUTHORIZED, "Log in first");
@@ -334,9 +318,8 @@ mod tests {
         let games = GameManager::new(dir.clone(), sessions, lobby);
         let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
 
-        let Outcome::Result(list) = games
-            .call(&alice, &Request { id: Some(json!(1)), method: "replayList".into(), params: vec![] })
-            .await
+        let Outcome::Result(list) =
+            games.call(&alice, &Request { id: Some(json!(1)), method: "replayList".into(), params: vec![] }).await
         else {
             panic!("expected list");
         };
@@ -345,7 +328,11 @@ mod tests {
         let Outcome::Result(page) = games
             .call(
                 &alice,
-                &Request { id: Some(json!(2)), method: "replayPage".into(), params: vec![json!(gid), json!(0), json!(10)] },
+                &Request {
+                    id: Some(json!(2)),
+                    method: "replayPage".into(),
+                    params: vec![json!(gid), json!(0), json!(10)],
+                },
             )
             .await
         else {
