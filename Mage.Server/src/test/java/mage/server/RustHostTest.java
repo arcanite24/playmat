@@ -11,12 +11,10 @@ import org.junit.jupiter.api.Test;
 class RustHostTest {
 
     @Test
-    void hostsTheCareerKindsWhoseGamesAreDuelsFromTheStart() {
-        for (String kind : new String[]{"duel", "campaign", "gauntlet", "challenge"}) {
+    void hostsAllCareerKindsIncludingPuzzlesHordeArchenemyThgAndLimited() {
+        for (String kind : new String[]{
+                "duel", "campaign", "gauntlet", "challenge", "trial", "puzzle", "horde", "archenemy", "thg", "limited"}) {
             assertTrue(RustHost.HOSTED_CAREER_KINDS.contains(kind), kind);
-        }
-        for (String kind : new String[]{"trial", "puzzle", "horde", "limited"}) {
-            assertFalse(RustHost.HOSTED_CAREER_KINDS.contains(kind), kind);
         }
     }
 
@@ -37,5 +35,22 @@ class RustHostTest {
         assertFalse(RustHost.quitsMatch(null));
         // running out of time loses the match, as in Java (PlayerImpl.timerTimeout)
         assertTrue(RustHost.quitsMatch("timed out"));
+    }
+
+    @Test
+    void supportsCommanderBrawlOathbreakerAndMultiplayerGameTypes() {
+        for (String gt : new String[]{
+                "Two Player Duel", "Free For All",
+                "Commander Two Player Duel", "Commander Free For All", "Commander One vs One",
+                "Freeform Commander Two Player Duel", "Freeform Commander Free For All",
+                "Brawl", "Two Player Brawl",
+                "Oathbreaker Two Player Duel", "Oathbreaker Free For All"}) {
+            assertTrue(RustHost.SUPPORTED_GAME_TYPES.contains(gt), gt);
+        }
+        assertTrue(RustHost.isCommanderGameType("Commander Free For All"));
+        assertTrue(RustHost.isCommanderGameType("Brawl"));
+        assertTrue(RustHost.isCommanderGameType("Oathbreaker Two Player Duel"));
+        assertFalse(RustHost.isCommanderGameType("Two Player Duel"));
+        assertFalse(RustHost.isCommanderGameType("Free For All"));
     }
 }

@@ -17,6 +17,10 @@ pub struct Caller {
     pub ip: String,
     /// the gateway's number for the connection, which outlives its logins (Java's per-session limits)
     pub connection: u64,
+    /// active session identifier on this connection when managed in Rust
+    pub session_id: Option<String>,
+    /// trusted proxy single sign-on username, when configured and present
+    pub signed_on: Option<String>,
 }
 
 #[async_trait]

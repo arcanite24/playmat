@@ -180,6 +180,8 @@ impl Call {
                 // a deletion keeps the name it had (none for a deck the server never saw)
                 let name = existing.as_ref().and_then(|(name, _, _)| name.as_deref());
                 store(db, existing.is_some(), &key, owner, &deck, name, deleted_at, true, None).await?;
+                // Remove any active deck share row to match Java DeckStore.delete
+                let _ = sqlx::query("DELETE FROM `web_deck_share` WHERE `key` = ?").bind(&key).execute(&mut *db).await;
                 Ok(put_result(true, deleted_at))
             }
         }
@@ -328,7 +330,14 @@ mod tests {
     use super::*;
 
     fn caller(user: &str) -> Caller {
-        Caller { user: Some(user.into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1 }
+        Caller {
+            user: Some(user.into()),
+            admin: false,
+            account: true,
+            ip: "127.0.0.1".into(),
+            connection: 1,
+            ..Caller::default()
+        }
     }
 
     fn request(method: &str, params: Vec<Value>) -> Request {

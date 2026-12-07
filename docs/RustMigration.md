@@ -118,7 +118,21 @@ browser ── wss /ws ──► Caddy ──► gateway (Rust)  ─── routi
 
 Sizes are rough calendar estimates for one developer with agents, measured against the harness at each gate.
 
-### Where it stands (11 Nov 2026)
+### Where it stands (7 Dec 2026: Stages 1, 2, and 3 complete)
+
+Stages 1, 2, and 3 are complete across the Rust workspace (`playmat-protocol`, `playmat-platform`, `playmat-engine`, `playmat-host`, `playmat-gateway`). Only the card-porting backlog remains before Java can be retired completely:
+
+- **Stage 1 (Platform parity and production cutover):** Fixed `careerGameResult` SQLite lock contention, shadow timestamp tolerance, `careerSaveDeck` mirroring, `deckSyncDelete` shared-deck cleanup, Career payout weekly goal and pet-bond parity, and upgraded `CatalogExport` to v4/v5 with native Commander/Brawl deck validation, MDFC/rules search, booster set metadata, and Draft cubes.
+- **Stage 2A (Multiplayer, Commander, Brawl, Oathbreaker, Companion):** Generalized `playmat-engine`, `playmat-host`, and `playmat-gateway` to N seats (`MultiplayerAttackOption`, CR 103.8a turn-1 draw rule, CR 903 command zone / tax / 21 commander damage / color identity mana, CR 702.139 Companion special action, CR 800.4a player elimination, `endsWhenHumansOut`).
+- **Stage 2B (Career setups, mulligans, spectator scrubbing):** Implemented all 5 Career emblems (`Impact Tremors`, `Garruk's Uprising`, `Fervor`, `Intangible Virtue`, `Glorious Anthem`), Puzzle/Horde/Archenemy/Two-Headed Giant setups, all 5 mulligan kinds (London, Smoothed London, Vancouver, Paris, Canadian Highlander), hand-watching permissions, trigger auto-ordering, and face-down card scrubbing for spectators.
+- **Stage 2C (Limited, Draft, and Tournament engine):** Implemented booster/cube/jumpstart pack generation (`limited.rs`), draft bot heuristics, 40-card Limited auto-builder, and full Draft/Sealed/Constructed Swiss & Single Elimination tournament lifecycle (`event.rs`, all 12 `Event` RPCs).
+- **Stage 3A/3B/3C (Full 304/304 RPC control plane & standalone Rust gateway):**
+  - `session.rs`: Shiro SHA-256 1024-iteration auth, remembered/restored logins, CloseCode 4001 duplicate-login eviction, staff roles, allowlist/invites/access requests, OAuth/OIDC/SSO hooks, runtime settings, maintenance mode, deck sharing, player reports, client error reports, support status/looks, and Ko-fi/GitHub Sponsors webhooks (`POST /hooks/kofi`, `POST /hooks/github-sponsors`, `GET /public/support.json`, `GET /maintenance`).
+  - `lobby.rs`, `game_api.rs`, `solo.rs`: Catalog metadata, Lobby rooms/tables/seats/chat/presence/records/stats, native `.ndjson.gz` replay reader & player, direct Rust-hosted game launching, and all 30 Solo RPCs (saves, what-if, assists, puzzle export, batch runner, leaderboards, content packs, ghost decks, adaptive skill, inbox).
+  - `ladder.rs`, `career_modes.rs`, `admin_live.rs`: Home layout/activity, Career League, Ranked Ladder with Glicko-2 ratings and seasons, all remaining Career/CareerProgress/CareerModes RPCs (including Gauntlet and Career Limited), and all live Admin moderation/stats/updater/self-play RPCs.
+  - Standalone gateway mode: set `XMAGE_GATEWAY_JAVA_URL=none` to run `playmat-gateway` with zero Java upstream (`all_304_protocol_methods_are_covered_in_rust` verifies 304/304 RPC coverage).
+
+### Earlier checkpoint (11 Nov 2026)
 
 | Phase | Built | Gate |
 |---|---|---|

@@ -92,6 +92,9 @@ impl Tally {
                     if game.obj(spell).cast_from == Some(Zone::Graveyard) {
                         self.add("cast_from_graveyard", 1);
                     }
+                    if game.obj(spell).is_commander {
+                        self.add("commanders_cast", 1);
+                    }
                 }
                 EventKind::Countered => {
                     if let Some(src) = e.source {
@@ -136,6 +139,9 @@ impl Tally {
                             if let Some(src) = e.source.filter(|_| e.combat) {
                                 if game.has_type(src, CardType::Creature) {
                                     self.max("max_attacker_power", game.power_toughness(src).0);
+                                }
+                                if game.obj(src).is_commander {
+                                    self.moment("commander_hit", e.amount, e.turn);
                                 }
                             }
                         }

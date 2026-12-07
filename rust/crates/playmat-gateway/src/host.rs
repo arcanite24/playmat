@@ -155,15 +155,40 @@ impl Hosted {
     }
 }
 
+/// Strips hidden face-down card identities (`secondCardFace`, `original`, controller-revealed names) for spectators.
+fn scrub_face_down_map(map: &mut Value) {
+    let Some(objs) = map.as_object_mut() else { return };
+    for card in objs.values_mut() {
+        let Some(c) = card.as_object_mut() else { continue };
+        let face_down = c.get("faceDown").and_then(Value::as_bool).unwrap_or(false)
+            || c.get("isFaceDown").and_then(Value::as_bool).unwrap_or(false);
+        if face_down {
+            c.remove("secondCardFace");
+            c.remove("original");
+            if let Some(prefix) =
+                c.get("name").and_then(Value::as_str).and_then(|name| name.split_once(": ")).map(|(p, _)| p.to_string())
+            {
+                c.insert("name".into(), json!(prefix));
+                c.insert("displayName".into(), json!(prefix));
+                c.insert("displayFullName".into(), json!(prefix));
+            }
+        }
+    }
+}
+
 /// The board as a spectator sees it (`GameSessionWatcher`: a view for no player): no hand, nothing to play, nothing
-/// looked at, and the human's draws hidden
+/// looked at, the human's draws hidden, and face-down card identities scrubbed
 fn watcher_view(human: &str, mut view: Value) -> Value {
     if let Some(v) = view.as_object_mut() {
         v.insert("myHand".into(), json!({}));
         v.insert("myPlayerId".into(), Value::Null);
         v.insert("special".into(), json!(false));
         v.insert("lookedAt".into(), json!([]));
+        v.insert("opponentHands".into(), json!({}));
         v.remove("canPlayObjects");
+        if let Some(stack) = v.get_mut("stack") {
+            scrub_face_down_map(stack);
+        }
         if let Some(Value::Array(events)) = v.get_mut("events") {
             for e in events.iter_mut() {
                 if e["kind"] == "DRAW" && e["playerId"] == human {
@@ -176,6 +201,9 @@ fn watcher_view(human: &str, mut view: Value) -> Value {
         if let Some(Value::Array(players)) = v.get_mut("players") {
             for p in players {
                 p["controlled"] = json!(false);
+                if let Some(bf) = p.get_mut("battlefield") {
+                    scrub_face_down_map(bf);
+                }
             }
         }
     }
@@ -330,7 +358,13 @@ impl Hosts {
     /// Java's `HOST_GAME`, on the connection of `user` (each human player's in a game between people): starts the
     /// game once; its callbacks for that user's seat go to `subscriber`. The game's lines and its end are reported to
     /// Java at `java_url`.
-    pub fn start(self: &Arc<Self>, event: &Value, subscriber: Subscriber, user: Option<String>, java_url: url::Url) {
+    pub fn start(
+        self: &Arc<Self>,
+        event: &Value,
+        subscriber: Subscriber,
+        user: Option<String>,
+        java_url: Option<url::Url>,
+    ) {
         let Some(game_id) = event["objectId"].as_str().map(str::to_string) else { return };
         {
             let mut seen = self.seen.lock().unwrap();
@@ -350,6 +384,9 @@ impl Hosts {
         let data = &event["data"];
         let token = data["token"].as_str().unwrap_or("").to_string();
         let seed = data["seed"].as_i64().unwrap_or(0);
+        let strs = |v: &Value| -> Vec<String> {
+            v.as_array().map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()).unwrap_or_default()
+        };
         let seats: Vec<SeatStart> = data["seats"]
             .as_array()
             .map(|a| {
@@ -358,14 +395,12 @@ impl Hosts {
                         player_id: s["playerId"].as_str().unwrap_or("").to_string(),
                         name: s["name"].as_str().unwrap_or("").to_string(),
                         human: s["human"].as_bool().unwrap_or(false),
-                        deck: s["deck"]
-                            .as_array()
-                            .map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
-                            .unwrap_or_default(),
-                        printings: s["printings"]
-                            .as_array()
-                            .map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
-                            .unwrap_or_default(),
+                        deck: strs(&s["deck"]),
+                        printings: strs(&s["printings"]),
+                        commanders: strs(&s["commanders"]),
+                        commander_printings: strs(&s["commanderPrintings"]),
+                        sideboard: strs(&s["sideboard"]),
+                        sideboard_printings: strs(&s["sideboardPrintings"]),
                         user_data: s.get("userData").cloned(),
                     })
                     .collect()
@@ -373,15 +408,13 @@ impl Hosts {
             .unwrap_or_default();
         let players: Vec<String> = seats.iter().map(|s| s.player_id.clone()).collect();
         let secs = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
-        let mut timer = Timer {
+        let left: Vec<Option<u32>> =
+            data["seats"].as_array().into_iter().flatten().map(|s| secs(&s["priorityTimeLeft"])).collect();
+        let timer = Timer {
             priority_secs: secs(&data["priorityTime"]).unwrap_or(0),
             buffer_secs: secs(&data["bufferTime"]).unwrap_or(0),
-            ..Timer::default()
+            left,
         };
-        // a match's later game: each seat's time left from the earlier ones
-        for (seat, s) in data["seats"].as_array().into_iter().flatten().take(2).enumerate() {
-            timer.left[seat] = secs(&s["priorityTimeLeft"]);
-        }
         // a match's next game: its last loser chooses who plays first
         let chooser = data["chooser"].as_str().filter(|c| !c.is_empty()).map(str::to_string);
         let record = self.records.as_ref().map(|dir| {
@@ -503,7 +536,7 @@ impl Hosts {
 }
 
 /// Each player's priority time left, by player id, for the match's next game; null without a timer
-fn time_left(players: &[String], left: &[Option<u32>; 2]) -> Value {
+fn time_left(players: &[String], left: &[Option<u32>]) -> Value {
     let map: serde_json::Map<String, Value> =
         players.iter().zip(left).filter_map(|(id, l)| l.map(|secs| (id.clone(), json!(secs)))).collect();
     if map.is_empty() {
@@ -523,7 +556,8 @@ struct Report {
 }
 
 /// `hostGameEnded` to Java, on a connection of its own (the player's may be gone); a few tries
-async fn report(java_url: url::Url, game_id: String, token: String, end: Report) {
+async fn report(java_url: Option<url::Url>, game_id: String, token: String, end: Report) {
+    let Some(java_url) = java_url else { return };
     let Report { winner, turns, reason, time_left, summary } = end;
     let request = json!({"jsonrpc": "2.0", "id": 1, "method": "hostGameEnded",
         "params": [game_id, token, winner.unwrap_or_default(), turns, reason, time_left, summary]});
@@ -531,14 +565,16 @@ async fn report(java_url: url::Url, game_id: String, token: String, end: Report)
 }
 
 /// `hostGameTurn` to Java: a solo table's game is at a turn's start, its line to it (the host's `HOST_TURN`)
-async fn turn(java_url: url::Url, game_id: String, token: String, data: Value) {
+async fn turn(java_url: Option<url::Url>, game_id: String, token: String, data: Value) {
+    let Some(java_url) = java_url else { return };
     let request = json!({"jsonrpc": "2.0", "id": 1, "method": "hostGameTurn",
         "params": [game_id, token, data["turn"], data["activePlayerId"], data["line"]]});
     tell_java(java_url, request, 2).await;
 }
 
 /// `hostGameAssisted` to Java: the host gave a Career game's player a hint, counted at once (`AdviceService`)
-pub async fn assisted(java_url: url::Url, game_id: String, token: String, what: &str) {
+pub async fn assisted(java_url: Option<url::Url>, game_id: String, token: String, what: &str) {
+    let Some(java_url) = java_url else { return };
     let request = json!({"jsonrpc": "2.0", "id": 1, "method": "hostGameAssisted", "params": [game_id, token, what]});
     tell_java(java_url, request, 3).await;
 }
@@ -755,5 +791,41 @@ mod tests {
         let (late, mut late_rx) = tokio::sync::mpsc::unbounded_channel();
         assert!(game.watch("g", Subscriber { connection: 4, events: late }, "zed".into()));
         assert_eq!(late_rx.try_recv().unwrap()["method"], "GAME_INIT");
+    }
+
+    #[test]
+    fn a_spectator_cannot_see_face_down_card_identities() {
+        let view = json!({
+            "myHand": {},
+            "myPlayerId": "h",
+            "players": [{
+                "playerId": "h",
+                "controlled": true,
+                "battlefield": {
+                    "b1": {
+                        "name": "Morph: Secret Dragon",
+                        "displayName": "Morph: Secret Dragon",
+                        "faceDown": true,
+                        "secondCardFace": {"name": "Secret Dragon"},
+                        "original": {"name": "Secret Dragon"}
+                    }
+                }
+            }],
+            "stack": {
+                "s1": {
+                    "name": "Disguise: Hidden Card",
+                    "faceDown": true,
+                    "secondCardFace": {"name": "Hidden Card"}
+                }
+            }
+        });
+        let scrubbed = watcher_view("h", view);
+        let perm = &scrubbed["players"][0]["battlefield"]["b1"];
+        assert!(perm.get("secondCardFace").is_none());
+        assert!(perm.get("original").is_none());
+        assert_eq!(perm["name"], "Morph");
+        let spell = &scrubbed["stack"]["s1"];
+        assert!(spell.get("secondCardFace").is_none());
+        assert_eq!(spell["name"], "Disguise");
     }
 }

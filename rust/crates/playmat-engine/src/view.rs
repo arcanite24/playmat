@@ -76,7 +76,7 @@ pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
         // controller)
         "special": game.special_mana && game.priority.is_some_and(|p| game.turn_controller(p) == seat),
         "rollbackTurnsAllowed": false,
-        "attackOption": "LEFT",
+        "attackOption": game.attack_option.as_str(),
         "rangeOfInfluence": "ALL",
         "myHand": cards_view(game, &game.player(seat).hand),
         "myHelperEmblems": helper_emblems(game),
@@ -87,7 +87,7 @@ pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
         "combat": combat_view(game, names),
         "revealed": revealed_view(game),
         "lookedAt": looked_at_view(game, seat),
-        "companion": [],
+        "companion": companion_view(game, names),
     });
     // `GameSessionPlayer.prepareGameView`: what the priority player can play, to whoever makes their decisions
     if let (Some(_), Some(p)) = (game.step, game.priority.filter(|p| game.turn_controller(*p) == seat)) {
@@ -97,6 +97,13 @@ pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
     for (p, _) in game.controlled_by.iter().filter(|(p, c)| *c == seat && *p != seat) {
         let name = names.get(*p).map(|n| n.to_string()).unwrap_or_default();
         v["opponentHands"][name] = cards_view(game, &game.player(*p).hand);
+    }
+    // `watchedHands`: hands another player granted permission to see (`ADD_PERMISSION_TO_SEE_HAND_CARDS`)
+    for (viewer, owner) in &game.watched_hands {
+        if *viewer == seat && *owner != seat {
+            let owner_name = names.get(*owner).map(|n| n.to_string()).unwrap_or_default();
+            v["watchedHands"][owner_name] = cards_view(game, &game.player(*owner).hand);
+        }
     }
     face_down_exiles(game, seat, &mut v);
     face_down_objects(game, seat, &mut v);
@@ -643,7 +650,7 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
         "handCount": pl.hand.len(),
         "isActive": game.active == Some(p),
         "hasPriority": game.priority == Some(p),
-        "hasLeft": false,
+        "hasLeft": pl.lost,
         "manaPool": {
             "white": pool.colored[0], "blue": pool.colored[1], "black": pool.colored[2],
             "red": pool.colored[3], "green": pool.colored[4], "colorless": pool.colorless,
@@ -2069,7 +2076,24 @@ fn dungeon_rules(game: &Game, id: ObjId, d: &crate::card::DungeonDef) -> Vec<Str
     rules
 }
 
-/// `PlayerView.commandList`: the emblems seat `p` controls (`EmblemView`), `M` and their index in the command zone
+/// `GameView.companion`: each player's revealed companion card still outside the game (`RevealedView`)
+fn companion_view(game: &Game, names: &[&str]) -> Vec<Value> {
+    let mut out = Vec::new();
+    for (s, p) in game.players.iter().enumerate() {
+        if let Some(cid) = p.companion {
+            if game.obj(cid).zone == Zone::Outside {
+                let player_name = names.get(s).copied().unwrap_or("");
+                out.push(json!({
+                    "name": format!("Companion - {player_name}"),
+                    "cards": cards_view(game, &[cid]),
+                }));
+            }
+        }
+    }
+    out
+}
+
+/// `PlayerView.commandList`: the commanders (`CommanderView`), dungeons (`DungeonView`), and emblems (`EmblemView`) seat `p` controls
 fn command_view(game: &Game, p: Seat) -> Vec<Value> {
     game.command
         .iter()
@@ -2078,6 +2102,22 @@ fn command_view(game: &Game, p: Seat) -> Vec<Value> {
         .filter(|(_, c)| game.obj(**c).controller == p && !Arc::ptr_eq(&game.obj(**c).def, &crate::rules::speed_def()))
         .map(|(i, c)| {
             let o = game.obj(*c);
+            // a commander (`CommanderView` extends `CardView`)
+            if o.is_commander {
+                let r = format!("C{}", i);
+                let mut v = card_view(game, *c, &r, true);
+                if let Some(obj) = v.as_object_mut() {
+                    obj.insert("mageObjectType".into(), json!("COMMANDER"));
+                    obj.insert("isCommander".into(), json!(true));
+                    if !obj.contains_key("playableStats") {
+                        obj.insert(
+                            "playableStats".into(),
+                            json!({"basicManaAbilities": [], "basicPlayAbilities": [], "basicCastAbilities": [], "other": []}),
+                        );
+                    }
+                }
+                return v;
+            }
             // a dungeon (`DungeonView`)
             if let Some(d) = crate::card::dungeon(&o.def.name) {
                 return json!({

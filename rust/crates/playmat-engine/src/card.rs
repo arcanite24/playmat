@@ -4550,6 +4550,11 @@ pub enum EffectDef {
         #[serde(skip)]
         twist: Arc<crate::career::Twist>,
     },
+    /// a Career mode emblem or delayed objective effect (Horde flip, Archenemy scheme, Puzzle/Trial objective, THG)
+    CareerModeEffect {
+        #[serde(skip)]
+        action: Arc<crate::career::ModeAction>,
+    },
     /// the target player sacrifices `amount` permanents of the filter
     SacrificeEffect {
         filter: Filter,

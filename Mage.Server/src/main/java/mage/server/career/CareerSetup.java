@@ -985,27 +985,23 @@ public final class CareerSetup implements GameSetup {
     }
 
     /**
-     * The emblems the Rust host plays (an {@code EmblemOfCard} with the card's static abilities, checked there by
-     * playmat-host's tests): another card's emblem keeps the game on Java.
+     * The emblems the Rust host plays (an {@code EmblemOfCard} with the card's static and triggered abilities):
+     * covers all Career emblems (Glorious Anthem, Fervor, Intangible Virtue, Impact Tremors, Garruk's Uprising).
      */
     static final java.util.Set<String> HOST_EMBLEMS = java.util.Collections.unmodifiableSet(
-            new java.util.HashSet<>(Collections.singletonList("Glorious Anthem")));
+            new java.util.HashSet<>(java.util.Arrays.asList(
+                    "Glorious Anthem",
+                    "Fervor",
+                    "Intangible Virtue",
+                    "Impact Tremors",
+                    "Garruk's Uprising"
+            )));
 
     /**
      * What keeps the Rust host from playing this setup (docs/rust/GameHost.md, Career tables), or null when it plays
-     * it: life, extra cards, permanents, an emblem of {@link #HOST_EMBLEMS} and timed twists for either side, and the
-     * opponent's personality.
+     * it: edges, timed twists, puzzles/trials, hordes, archenemy, two-headed giant, pods, and personalities.
      */
     public String hostProblem() {
-        if (puzzle != null) {
-            return "a Career puzzle or trial";
-        }
-        if (horde != null) {
-            return "a horde";
-        }
-        if (pod) {
-            return "a pod";
-        }
         for (CareerTwists t : new CareerTwists[]{twists, you}) {
             if (t == null) {
                 continue;
@@ -1057,7 +1053,39 @@ public final class CareerSetup implements GameSetup {
                 }
             }
         }
+        if (puzzle != null) {
+            puzzleSideCards(puzzle.you, names);
+            puzzleSideCards(puzzle.opponent, names);
+        }
+        if (archenemy != null && archenemy.schemes != null) {
+            for (SchemeSpec s : archenemy.schemes) {
+                if (s.permanents != null) {
+                    s.permanents.forEach(entry -> names.add(name(entry)));
+                }
+                if (s.emblem != null && !s.emblem.isEmpty()) {
+                    names.add(s.emblem);
+                }
+            }
+        }
         return names;
+    }
+
+    private static void puzzleSideCards(CareerPuzzleSide side, List<String> names) {
+        if (side == null) {
+            return;
+        }
+        if (side.hand != null) {
+            side.hand.forEach(entry -> names.add(name(entry)));
+        }
+        if (side.library != null) {
+            side.library.forEach(entry -> names.add(name(entry)));
+        }
+        if (side.battlefield != null) {
+            side.battlefield.forEach(entry -> names.add(name(entry)));
+        }
+        if (side.graveyard != null) {
+            side.graveyard.forEach(entry -> names.add(name(entry)));
+        }
     }
 
     private static void cards(CareerTwists t, List<String> names) {
@@ -1089,7 +1117,129 @@ public final class CareerSetup implements GameSetup {
             p.addProperty("patience", personality.patience);
             json.add("personality", p);
         }
+        if (puzzle != null) {
+            com.google.gson.JsonObject pz = new com.google.gson.JsonObject();
+            if (puzzle.name != null) {
+                pz.addProperty("name", puzzle.name);
+            }
+            if (puzzle.text != null) {
+                pz.addProperty("text", puzzle.text);
+            }
+            pz.addProperty("opponentFirst", puzzle.opponentFirst());
+            pz.addProperty("goal", puzzle.protecting() ? "protect" : (puzzle.survive() ? "survive" : "win"));
+            if (puzzle.protect != null) {
+                pz.addProperty("protect", puzzle.protect);
+            }
+            pz.add("you", hostPuzzleSide(puzzle.you));
+            pz.add("opponent", hostPuzzleSide(puzzle.opponent));
+            json.add("puzzle", pz);
+        }
+        if (horde != null) {
+            com.google.gson.JsonObject h = new com.google.gson.JsonObject();
+            if (horde.name != null) {
+                h.addProperty("name", horde.name);
+            }
+            h.addProperty("survive", horde.survive);
+            h.addProperty("flip", horde.flip);
+            h.addProperty("rampEvery", horde.rampEvery);
+            if (horde.life != null) {
+                h.addProperty("life", horde.life);
+            }
+            if (horde.playerLife != null) {
+                h.addProperty("playerLife", horde.playerLife);
+            }
+            json.add("horde", h);
+        }
+        if (archenemy != null) {
+            com.google.gson.JsonObject a = new com.google.gson.JsonObject();
+            if (archenemy.name != null) {
+                a.addProperty("name", archenemy.name);
+            }
+            a.addProperty("playerIsArchenemy", archenemy.playerIsArchenemy);
+            a.addProperty("archenemyLife", archenemy.archenemyLife);
+            a.addProperty("challengerLife", archenemy.challengerLife);
+            com.google.gson.JsonArray schemes = new com.google.gson.JsonArray();
+            if (archenemy.schemes != null) {
+                for (SchemeSpec s : archenemy.schemes) {
+                    com.google.gson.JsonObject sj = new com.google.gson.JsonObject();
+                    sj.addProperty("name", s.name == null ? "Scheme" : s.name);
+                    sj.addProperty("text", s.text == null ? "" : s.text);
+                    sj.addProperty("damageOpponents", s.damageOpponents);
+                    sj.addProperty("lifeLossOpponents", s.lifeLossOpponents);
+                    sj.addProperty("gainLife", s.gainLife);
+                    sj.addProperty("drawCards", s.drawCards);
+                    sj.addProperty("opponentsDiscard", s.opponentsDiscard);
+                    com.google.gson.JsonArray perms = new com.google.gson.JsonArray();
+                    if (s.permanents != null) {
+                        for (String entry : s.permanents) {
+                            com.google.gson.JsonObject card = new com.google.gson.JsonObject();
+                            card.addProperty("name", name(entry));
+                            card.addProperty("tapped", entry.endsWith("|tapped"));
+                            perms.add(card);
+                        }
+                    }
+                    sj.add("permanents", perms);
+                    if (s.emblem != null && !s.emblem.isEmpty()) {
+                        sj.addProperty("emblem", s.emblem);
+                    }
+                    schemes.add(sj);
+                }
+            }
+            a.add("schemes", schemes);
+            json.add("archenemy", a);
+        }
+        if (thg != null) {
+            com.google.gson.JsonObject t = new com.google.gson.JsonObject();
+            if (thg.name != null) {
+                t.addProperty("name", thg.name);
+            }
+            if (thg.partnerName != null) {
+                t.addProperty("partnerName", thg.partnerName);
+            }
+            t.addProperty("teamLife", thg.teamLife);
+            t.addProperty("commander", thg.commander);
+            json.add("thg", t);
+        }
+        if (pod) {
+            json.addProperty("pod", true);
+        }
         return json;
+    }
+
+    private static com.google.gson.JsonObject hostPuzzleSide(CareerPuzzleSide side) {
+        com.google.gson.JsonObject obj = new com.google.gson.JsonObject();
+        if (side == null) {
+            return obj;
+        }
+        if (side.life != null) {
+            obj.addProperty("life", side.life);
+        }
+        com.google.gson.JsonArray hand = new com.google.gson.JsonArray();
+        if (side.hand != null) {
+            side.hand.forEach(c -> hand.add(name(c)));
+        }
+        obj.add("hand", hand);
+        com.google.gson.JsonArray lib = new com.google.gson.JsonArray();
+        if (side.library != null) {
+            side.library.forEach(c -> lib.add(name(c)));
+        }
+        obj.add("library", lib);
+        com.google.gson.JsonArray bf = new com.google.gson.JsonArray();
+        if (side.battlefield != null) {
+            for (String entry : side.battlefield) {
+                com.google.gson.JsonObject card = new com.google.gson.JsonObject();
+                card.addProperty("name", name(entry));
+                card.addProperty("tapped", entry.endsWith("|tapped"));
+                bf.add(card);
+            }
+        }
+        obj.add("battlefield", bf);
+        com.google.gson.JsonArray gy = new com.google.gson.JsonArray();
+        if (side.graveyard != null) {
+            side.graveyard.forEach(c -> gy.add(name(c)));
+        }
+        obj.add("graveyard", gy);
+        return obj;
     }
 
     private static com.google.gson.JsonObject hostEdge(CareerTwists t, String what) {

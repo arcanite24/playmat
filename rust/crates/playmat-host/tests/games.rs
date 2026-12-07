@@ -193,6 +193,7 @@ fn start(human_deck: &Deck, ai_deck: &Deck, seed: i64, chooser: Option<&str>) ->
                 deck: human_deck.cards.clone(),
                 printings: Vec::new(),
                 user_data: None,
+                ..SeatStart::default()
             },
             SeatStart {
                 player_id: AI.into(),
@@ -201,6 +202,7 @@ fn start(human_deck: &Deck, ai_deck: &Deck, seed: i64, chooser: Option<&str>) ->
                 deck: ai_deck.cards.clone(),
                 printings: Vec::new(),
                 user_data: None,
+                ..SeatStart::default()
             },
         ],
         timer: Timer::default(),
@@ -340,7 +342,7 @@ fn the_chooser_picks_who_plays_first() {
 #[test]
 fn a_match_keeps_the_time_left() {
     let (company, zombies) = (deck("gw-company.txt"), deck("b-zombies.txt"));
-    let timer = Timer { priority_secs: 600, buffer_secs: 0, left: [Some(42), None] };
+    let timer = Timer { priority_secs: 600, buffer_secs: 0, left: vec![Some(42), None] };
     let start = Start { timer, ..start(&company, &zombies, 1, Some(HUMAN)) };
     let game = HostedGame::start(start, Arc::new(playmat_engine::cards())).unwrap();
     game.call(Call::Join);
@@ -691,6 +693,7 @@ fn people(a: &Deck, b: &Deck, seed: i64) -> Start {
         deck: b.cards.clone(),
         printings: Vec::new(),
         user_data: None,
+        ..SeatStart::default()
     };
     s
 }

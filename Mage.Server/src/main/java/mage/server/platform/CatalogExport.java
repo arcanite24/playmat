@@ -51,7 +51,7 @@ public final class CatalogExport {
     private static final Logger logger = Logger.getLogger(CatalogExport.class);
 
     public static final String PROP = "xmage.catalog.export";
-    public static final int VERSION = 3;
+    public static final int VERSION = 5;
 
     private CatalogExport() {
     }
@@ -75,6 +75,12 @@ public final class CatalogExport {
                 for (String list : new String[]{"banned", "restricted", "singleCards", "rarities"}) {
                     List<String> names = new java.util.ArrayList<>();
                     field(constructed, list).forEach(name -> names.add(String.valueOf(name)));
+                    java.util.Collections.sort(names);
+                    all.append('|').append(names);
+                }
+                for (String list : new String[]{"bannedCommander", "bannedPartner", "bannedCompanion"}) {
+                    List<String> names = new java.util.ArrayList<>();
+                    optionalField(constructed, list).forEach(name -> names.add(String.valueOf(name)));
                     java.util.Collections.sort(names);
                     all.append('|').append(names);
                 }
@@ -155,7 +161,8 @@ public final class CatalogExport {
                 // extra turns): what deck validation needs of a card
                 ddl.execute("CREATE TABLE printings (id INTEGER PRIMARY KEY, set_code TEXT NOT NULL, card_number TEXT NOT NULL,"
                         + " name TEXT NOT NULL, view BLOB NOT NULL, rarity TEXT NOT NULL, extra_deck INTEGER NOT NULL,"
-                        + " mass_land_destruction INTEGER NOT NULL, extra_turn INTEGER NOT NULL)");
+                        + " mass_land_destruction INTEGER NOT NULL, extra_turn INTEGER NOT NULL,"
+                        + " identity INTEGER NOT NULL, commander_flags INTEGER NOT NULL)");
                 ddl.execute("CREATE TABLE exact (set_code TEXT NOT NULL, card_number TEXT NOT NULL, printing INTEGER NOT NULL,"
                         + " PRIMARY KEY (set_code, card_number))");
                 ddl.execute("CREATE TABLE names (query TEXT NOT NULL, kind INTEGER NOT NULL, position INTEGER NOT NULL,"
@@ -183,6 +190,11 @@ public final class CatalogExport {
                         + " name TEXT NOT NULL, PRIMARY KEY (format, list, position))");
                 // Commander brackets: the Game Changers and the two-card combos ("card1@card2")
                 ddl.execute("CREATE TABLE brackets (list TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (list, value))");
+                // Limited / Draft booster set metadata and registered draft cubes (v5)
+                ddl.execute("CREATE TABLE booster_sets (code TEXT PRIMARY KEY, name TEXT NOT NULL, has_boosters INTEGER NOT NULL,"
+                        + " num_common INTEGER NOT NULL, num_uncommon INTEGER NOT NULL, num_rare INTEGER NOT NULL,"
+                        + " num_land INTEGER NOT NULL, ratio_mythic REAL NOT NULL, has_basic_lands INTEGER NOT NULL)");
+                ddl.execute("CREATE TABLE cubes (name TEXT PRIMARY KEY, cards_json TEXT NOT NULL)");
             }
             db.setAutoCommit(false);
             List<CardInfo> all = CardRepository.instance.findCards(new CardCriteria().stableOrder());
@@ -190,7 +202,7 @@ public final class CatalogExport {
             // by lower case: the database finds the same printings whatever the case
             Map<String, String> queries = new java.util.LinkedHashMap<>();
             Printings printings;
-            try (PreparedStatement insert = db.prepareStatement("INSERT INTO printings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            try (PreparedStatement insert = db.prepareStatement("INSERT INTO printings VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 printings = new Printings(insert, dictionary);
                 for (CardInfo info : all) {
                     printings.id(info);
@@ -257,6 +269,7 @@ public final class CatalogExport {
             cards(db, printings, all);
             enums(db);
             formats(db);
+            boostersAndCubes(db);
             CardSearchService search = new CardSearchService();
             try (PreparedStatement results = db.prepareStatement("INSERT INTO results VALUES (?, ?)")) {
                 results.setString(1, "getExpansionSets");
@@ -264,6 +277,12 @@ public final class CatalogExport {
                 results.addBatch();
                 results.setString(1, "getBasicLandSets");
                 results.setString(2, JsonCodec.GSON.toJson(search.basicLandSets()));
+                results.addBatch();
+                results.setString(1, "getDeckTypes");
+                results.setString(2, JsonCodec.GSON.toJson(DeckValidatorFactory.instance.getDeckTypes()));
+                results.addBatch();
+                results.setString(1, "getDraftCubes");
+                results.setString(2, JsonCodec.GSON.toJson(mage.server.draft.CubeFactory.instance.getDraftCubes()));
                 results.addBatch();
                 results.executeBatch();
             }
@@ -283,6 +302,73 @@ public final class CatalogExport {
             db.commit();
             return printings.count();
         }
+    }
+
+    private static void boostersAndCubes(Connection db) throws SQLException {
+        try (PreparedStatement ps = db.prepareStatement("INSERT OR REPLACE INTO booster_sets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            for (mage.cards.ExpansionSet set : mage.cards.Sets.getInstance().values()) {
+                ps.setString(1, set.getCode());
+                ps.setString(2, set.getName());
+                ps.setInt(3, set.hasBoosters() ? 1 : 0);
+                ps.setInt(4, intField(set, "numBoosterCommon", 10));
+                ps.setInt(5, intField(set, "numBoosterUncommon", 3));
+                ps.setInt(6, intField(set, "numBoosterRare", 1));
+                ps.setInt(7, intField(set, "numBoosterLands", 1));
+                ps.setDouble(8, doubleField(set, "ratioBoosterMythic", 8.0));
+                ps.setInt(9, set.hasBasicLands() ? 1 : 0);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+        try (PreparedStatement ps = db.prepareStatement("INSERT OR REPLACE INTO cubes VALUES (?, ?)")) {
+            for (String cubeName : mage.server.draft.CubeFactory.instance.getDraftCubes()) {
+                try {
+                    mage.game.draft.DraftCube cube = mage.server.draft.CubeFactory.instance.createDraftCube(cubeName);
+                    if (cube == null) {
+                        continue;
+                    }
+                    List<String> names = new java.util.ArrayList<>();
+                    for (mage.game.draft.DraftCube.CardIdentity ci : cube.getCubeCards()) {
+                        if (ci != null && ci.getName() != null) {
+                            names.add(ci.getName());
+                        }
+                    }
+                    ps.setString(1, cubeName);
+                    ps.setString(2, JsonCodec.GSON.toJson(names));
+                    ps.addBatch();
+                } catch (RuntimeException ignore) {
+                }
+            }
+            ps.executeBatch();
+        }
+    }
+
+    private static int intField(Object target, String name, int fallback) {
+        for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.getInt(target);
+            } catch (NoSuchFieldException ignored) {
+            } catch (IllegalAccessException e) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private static double doubleField(Object target, String name, double fallback) {
+        for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.getDouble(target);
+            } catch (NoSuchFieldException ignored) {
+            } catch (IllegalAccessException e) {
+                return fallback;
+            }
+        }
+        return fallback;
     }
 
     /**
@@ -418,16 +504,17 @@ public final class CatalogExport {
                     sets.setString(3, code);
                     sets.addBatch();
                 }
-                if (plain) {
-                    formatCards(cards, format, "banned", field(constructed, "banned"));
-                    formatCards(cards, format, "restricted", field(constructed, "restricted"));
-                    formatCards(cards, format, "single", field(constructed, "singleCards"));
-                    List<String> rarities = new java.util.ArrayList<>();
-                    for (Object rarity : field(constructed, "rarities")) {
-                        rarities.add(((Rarity) rarity).name());
-                    }
-                    formatCards(cards, format, "rarity", rarities);
+                formatCards(cards, format, "banned", field(constructed, "banned"));
+                formatCards(cards, format, "restricted", field(constructed, "restricted"));
+                formatCards(cards, format, "single", field(constructed, "singleCards"));
+                List<String> rarities = new java.util.ArrayList<>();
+                for (Object rarity : field(constructed, "rarities")) {
+                    rarities.add(((Rarity) rarity).name());
                 }
+                formatCards(cards, format, "rarity", rarities);
+                formatCards(cards, format, "banned_commander", optionalField(constructed, "bannedCommander"));
+                formatCards(cards, format, "banned_partner", optionalField(constructed, "bannedPartner"));
+                formatCards(cards, format, "banned_companion", optionalField(constructed, "bannedCompanion"));
             }
             formats.executeBatch();
             sets.executeBatch();
@@ -489,6 +576,46 @@ public final class CatalogExport {
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static java.util.Collection<?> optionalField(Object target, String name) {
+        for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                Object v = f.get(target);
+                return v instanceof java.util.Collection<?> ? (java.util.Collection<?>) v : java.util.Collections.emptyList();
+            } catch (NoSuchFieldException ignored) {
+                // continue walking superclasses
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return java.util.Collections.emptyList();
+    }
+
+    private static int commanderFlags(Card card) {
+        int flags = 0;
+        if (card.isLegendary()) flags |= 1;
+        if (card.hasCardTypeForDeckbuilding(CardType.CREATURE)) flags |= 1 << 1;
+        if (card.hasCardTypeForDeckbuilding(CardType.PLANESWALKER)) flags |= 1 << 2;
+        if (card.hasSubTypeForDeckbuilding(SubType.VEHICLE)) flags |= 1 << 3;
+        if (card.getAbilities().contains(mage.abilities.common.CanBeYourCommanderAbility.getInstance())) flags |= 1 << 4;
+        if (card.getAbilities().stream().anyMatch(mage.abilities.keyword.CompanionAbility.class::isInstance)) flags |= 1 << 5;
+        if (card.getAbilities().stream().anyMatch(mage.abilities.keyword.PartnerAbility.class::isInstance)) flags |= 1 << 6;
+        if (card.hasSubTypeForDeckbuilding(SubType.BACKGROUND)) flags |= 1 << 7;
+        if (card.getAbilities().stream().anyMatch(mage.abilities.common.ChooseABackgroundAbility.class::isInstance)) flags |= 1 << 8;
+        if (card.getAbilities().stream().anyMatch(mage.abilities.keyword.DoctorsCompanionAbility.class::isInstance)) flags |= 1 << 9;
+        if (card.getAbilities().stream().anyMatch(mage.abilities.keyword.RulebreakerAbility.class::isInstance)) flags |= 1 << 10;
+        if (mage.abilities.common.CommanderChooseColorAbility.checkCard(card)) flags |= 1 << 11;
+        if (card.hasSubTypeForDeckbuilding(SubType.SPACECRAFT)
+                && mage.util.CardUtil.castStream(card.getAbilities(), mage.abilities.keyword.StationLevelAbility.class)
+                        .anyMatch(mage.abilities.keyword.StationLevelAbility::hasPT)) flags |= 1 << 12;
+        if (card.getAbilities().stream().anyMatch(a -> a instanceof mage.abilities.keyword.PartnerWithAbility
+                || "PartnerVariantAbility".equals(a.getClass().getSimpleName()))) flags |= 1 << 13;
+        if (card.hasCardTypeForDeckbuilding(CardType.INSTANT) || card.hasCardTypeForDeckbuilding(CardType.SORCERY)) flags |= 1 << 14;
+        if (card.hasSubTypeForDeckbuilding(SubType.TIME_LORD) && card.hasSubTypeForDeckbuilding(SubType.DOCTOR)) flags |= 1 << 15;
+        return flags;
     }
 
     private static void formatCards(PreparedStatement cards, String format, String list, java.util.Collection<?> names)
@@ -564,6 +691,12 @@ public final class CatalogExport {
             }
             insert.setInt(8, massLandDestruction ? 1 : 0);
             insert.setInt(9, extraTurn ? 1 : 0);
+            Card mock = info.createMockCard();
+            FilterMana identity = mock.getColorIdentity();
+            int idBits = (identity.isWhite() ? 1 : 0) | (identity.isBlue() ? 2 : 0) | (identity.isBlack() ? 4 : 0)
+                    | (identity.isRed() ? 8 : 0) | (identity.isGreen() ? 16 : 0);
+            insert.setInt(10, idBits);
+            insert.setInt(11, commanderFlags(mock));
             insert.addBatch();
             if (ids.size() % 2000 == 0) {
                 insert.executeBatch();

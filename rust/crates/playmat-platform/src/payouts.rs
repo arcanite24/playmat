@@ -681,7 +681,7 @@ impl Pay<'_, '_> {
                 let xp = self.scale_xp(WEEKLY_GOAL_XP);
                 self.add_profile_int(user, "xp", xp).await?;
                 result.xp += xp;
-                let tokens = self.capsule("weeklyGoalTokens", 3);
+                let tokens = self.capsule("weeklyGoalTokens", 1);
                 if tokens > 0 {
                     self.add_tokens(user, tokens, "weekly goal", crate::admin::now_millis()).await?;
                     result.tokens += tokens;
@@ -1697,6 +1697,11 @@ impl crate::admin::AdminStores {
                     } else {
                         pay(&mut db, &book, &mut nemeses, &event).await
                     };
+                    if let Ok(true) = &outcome {
+                        if let Some((support_pool, _)) = &self.support {
+                            award_pet_bond_for_event(&mut db, support_pool, content, &event).await;
+                        }
+                    }
                     let marked = match &outcome {
                         Ok(_) => sqlx::query(
                             "UPDATE payout_events SET state = 'paid', paid_by = 'rust', paid_at = ? WHERE key = ?",
@@ -1773,6 +1778,155 @@ impl crate::admin::AdminStores {
             }
         }
         pass
+    }
+}
+
+/// Awards pet bond XP on `PayoutRoute::Rust`, matching `CareerPets.recordGame` and `CareerService.awardPetBond`.
+async fn award_pet_bond_for_event(
+    db: &mut SqliteConnection,
+    support: &sqlx::SqlitePool,
+    content: &CareerContent,
+    event: &Event,
+) {
+    const TIER_XP: [i64; 5] = [0, 100, 250, 600, 1200];
+    const MAX_TIER: i64 = 5;
+    let turn_floor = content.rewards.get("turnFloor").and_then(Value::as_i64).unwrap_or(MIN_TURN_FOR_REWARD);
+
+    let mut targets: Vec<(String, String, bool, bool, bool)> = Vec::new();
+    if event.event == "matchEnded" {
+        if let Some(table) = &event.career {
+            if table.kind != "puzzle" && table.kind != "trial" && event.turns >= turn_floor {
+                let commander_cast = event.counters.get("commanders_cast").copied().unwrap_or(0) > 0;
+                let prestige = matches!(table.kind.as_str(), "horde" | "gauntlet" | "archenemy" | "commander");
+                targets.push((table.user.clone(), event.key.clone(), event.won, commander_cast, prestige));
+            }
+        }
+    } else if event.event == "gameEnded" {
+        if let Some(finished) = &event.finished {
+            if finished.turns >= turn_floor {
+                let prestige = matches!(finished.kind.as_str(), "event" | "pod");
+                for seat in &finished.seats {
+                    if !seat.counted {
+                        continue;
+                    }
+                    let commander_cast = seat.counters.get("commanders_cast").copied().unwrap_or(0) > 0;
+                    let game_key = format!("{}/{}", event.key, key(&seat.user));
+                    targets.push((seat.user.clone(), game_key, seat.won, commander_cast, prestige));
+                }
+            }
+        }
+    }
+    if targets.is_empty() {
+        return;
+    }
+    let has_table: Option<i64> =
+        sqlx::query_scalar("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pet_progress'")
+            .fetch_optional(&mut *db)
+            .await
+            .ok()
+            .flatten();
+    if has_table.is_none() {
+        return;
+    }
+
+    let now = event.at;
+    for (user, game_key, won, commander_cast, prestige) in targets {
+        let raw_pet: Option<Option<String>> =
+            sqlx::query_scalar("SELECT pet FROM looks WHERE account = ? COLLATE NOCASE")
+                .bind(&user)
+                .fetch_optional(support)
+                .await
+                .ok()
+                .flatten();
+        let Some(pet_id) = raw_pet.flatten().map(|s| s.trim().to_ascii_lowercase()).filter(|s| {
+            !s.is_empty()
+                && s.len() <= 40
+                && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        }) else {
+            continue;
+        };
+        let ukey = key(&user);
+        let xp_delta = 10 + i64::from(won) * 10 + i64::from(commander_cast) * 5 + i64::from(prestige && won) * 10;
+        let existing: Option<(i64, i64, i64, i64, Option<String>)> =
+            sqlx::query_as("SELECT xp, tier, games, wins, style FROM pet_progress WHERE user = ? AND pet_id = ?")
+                .bind(&ukey)
+                .bind(&pet_id)
+                .fetch_optional(&mut *db)
+                .await
+                .ok()
+                .flatten();
+        let (xp_before, tier_before, games_before, wins_before, style) = existing.unwrap_or((0, 1, 0, 0, None));
+        let tier_before = tier_before.max(1);
+        let xp = xp_before + xp_delta;
+        let mut tier = 1i64;
+        for (i, threshold) in TIER_XP.iter().enumerate().skip(1) {
+            if xp >= *threshold {
+                tier = (i + 1) as i64;
+            }
+        }
+        let next_tier_xp = if tier >= MAX_TIER { 0 } else { TIER_XP[tier.max(1) as usize] };
+        let games = games_before + 1;
+        let wins = wins_before + i64::from(won);
+        if sqlx::query(
+            "INSERT INTO pet_progress (user, pet_id, xp, tier, games, wins, style, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
+             ON CONFLICT (user, pet_id) DO UPDATE SET xp = excluded.xp, tier = excluded.tier, games = excluded.games, \
+             wins = excluded.wins, style = excluded.style, updated = excluded.updated",
+        )
+        .bind(&ukey)
+        .bind(&pet_id)
+        .bind(xp)
+        .bind(tier)
+        .bind(games)
+        .bind(wins)
+        .bind(style)
+        .bind(now)
+        .execute(&mut *db)
+        .await
+        .is_err()
+        {
+            continue;
+        }
+        let mut unlocked_title: Option<&str> = None;
+        if tier >= MAX_TIER && tier_before < MAX_TIER {
+            let _ = sqlx::query(
+                "INSERT OR IGNORE INTO unlocks (user, kind, item, at) VALUES (?, 'title', 'mythic-bond', ?)",
+            )
+            .bind(&ukey)
+            .bind(now)
+            .execute(&mut *db)
+            .await;
+            unlocked_title = Some("mythic-bond");
+        }
+        let mut bond = Map::new();
+        bond.insert("petId".into(), json!(pet_id));
+        bond.insert("xpGained".into(), json!(xp_delta));
+        bond.insert("xp".into(), json!(xp));
+        bond.insert("tier".into(), json!(tier));
+        bond.insert("nextTierXp".into(), json!(next_tier_xp));
+        bond.insert("tieredUp".into(), json!(tier > tier_before));
+        if let Some(title) = unlocked_title {
+            bond.insert("unlockedTitle".into(), json!(title));
+        }
+        if let Ok(Some(Some(details_str))) = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT details FROM progress_games WHERE game_key = ? AND user = ?",
+        )
+        .bind(&game_key)
+        .bind(&ukey)
+        .fetch_optional(&mut *db)
+        .await
+        {
+            if let Ok(mut parsed) = serde_json::from_str::<Value>(&details_str) {
+                if let Some(obj) = parsed.as_object_mut() {
+                    obj.insert("petBond".into(), Value::Object(bond));
+                    let _ = sqlx::query("UPDATE progress_games SET details = ? WHERE game_key = ? AND user = ?")
+                        .bind(parsed.to_string())
+                        .bind(&game_key)
+                        .bind(&ukey)
+                        .execute(&mut *db)
+                        .await;
+                }
+            }
+        }
     }
 }
 

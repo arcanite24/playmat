@@ -9,7 +9,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 /// the export format this reads (`CatalogExport.VERSION`)
-pub const VERSION: &str = "3";
+pub const VERSION: &str = "5";
+const COMPAT_VERSIONS: [&str; 2] = ["3", "4"];
 /// `CardSearchService.MAX_LOOKUP`
 pub const MAX_LOOKUP: usize = 500;
 
@@ -30,6 +31,8 @@ pub struct Catalog {
     cards: crate::search::Cards,
     /// the formats' rules, for `deckValidate`
     formats: crate::validate::Formats,
+    /// whether `printings` has the v4 `identity` and `commander_flags` columns
+    has_commander_cols: bool,
     pub stamp: String,
     pub printings: u64,
 }
@@ -68,9 +71,15 @@ impl Catalog {
             .collect();
         let text = |key: &str| meta.get(key).map(|v| String::from_utf8_lossy(v).into_owned()).unwrap_or_default();
         let stamp = text("stamp");
-        if stamp.split(':').next() != Some(VERSION) {
-            anyhow::bail!("catalog format {stamp:?}, this reads {VERSION}");
+        let ver = stamp.split(':').next();
+        if ver != Some(VERSION) && !ver.is_some_and(|v| COMPAT_VERSIONS.contains(&v)) {
+            anyhow::bail!("catalog format {stamp:?}, this reads {VERSION} or {COMPAT_VERSIONS:?}");
         }
+        let has_commander_cols = sqlx::query("PRAGMA table_info(printings)")
+            .fetch_all(&pool)
+            .await?
+            .iter()
+            .any(|row| row.get::<String, _>(1) == "commander_flags");
         let dictionary = meta.get("viewDictionary").cloned().unwrap_or_default();
         let sets = sqlx::query("SELECT code, standard_legal, release_date FROM sets")
             .fetch_all(&pool)
@@ -104,6 +113,7 @@ impl Catalog {
             basic_land_sets,
             cards,
             formats,
+            has_commander_cols,
             stamp,
             printings: printings as u64,
         })
@@ -115,6 +125,112 @@ impl Catalog {
 
     pub fn basic_land_sets(&self) -> Value {
         self.basic_land_sets.clone()
+    }
+
+    /// Reads an optional precomputed static RPC response from the catalog `results` table (e.g. `getDeckTypes`, `getDraftCubes`).
+    pub async fn static_result(&self, method: &str) -> Option<Value> {
+        let json: String = sqlx::query_scalar("SELECT json FROM results WHERE method = ?")
+            .bind(method)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()??;
+        serde_json::from_str::<Value>(&json).ok()
+    }
+
+    /// Loads booster layout metadata and card pool for an expansion set from `catalog.sqlite`.
+    pub async fn booster_pool(
+        &self,
+        set_code: &str,
+    ) -> anyhow::Result<(crate::limited::BoosterSetInfo, Vec<crate::limited::LimitedCard>)> {
+        let mut info = crate::limited::BoosterSetInfo {
+            code: set_code.to_string(),
+            name: set_code.to_string(),
+            ..Default::default()
+        };
+        if let Ok(Some(row)) = sqlx::query(
+            "SELECT code, name, has_boosters, num_common, num_uncommon, num_rare, num_land, ratio_mythic, has_basic_lands
+             FROM booster_sets WHERE lower(code) = lower(?)",
+        )
+        .bind(set_code)
+        .fetch_optional(&self.pool)
+        .await
+        {
+            info = crate::limited::BoosterSetInfo {
+                code: row.get(0),
+                name: row.get(1),
+                has_boosters: row.get::<i64, _>(2) != 0,
+                num_common: row.get::<i64, _>(3).max(0) as usize,
+                num_uncommon: row.get::<i64, _>(4).max(0) as usize,
+                num_rare: row.get::<i64, _>(5).max(0) as usize,
+                num_land: row.get::<i64, _>(6).max(0) as usize,
+                ratio_mythic: row.get::<f64, _>(7),
+                has_basic_lands: row.get::<i64, _>(8) != 0,
+            };
+        }
+        let rows = sqlx::query(
+            "SELECT name, set_code, card_number, rarity, mana_value, colors, COALESCE(types, '')
+             FROM cards WHERE lower(set_code) = lower(?)",
+        )
+        .bind(set_code)
+        .fetch_all(&self.pool)
+        .await?;
+        let cards = rows
+            .into_iter()
+            .map(|r| {
+                let types: String = r.get(6);
+                let types_lower = types.to_ascii_lowercase();
+                crate::limited::LimitedCard {
+                    id: String::new(),
+                    name: r.get(0),
+                    set_code: r.get(1),
+                    card_number: r.get(2),
+                    rarity: r.get(3),
+                    mana_value: r.get::<i64, _>(4) as i32,
+                    colors: r.get::<i64, _>(5) as u8,
+                    is_land: types_lower.contains("land"),
+                    is_creature: types_lower.contains("creature"),
+                }
+            })
+            .collect();
+        Ok((info, cards))
+    }
+
+    /// Loads the card list for a registered DraftCube from `catalog.sqlite` v5.
+    pub async fn cube_pool(&self, cube_name: &str) -> anyhow::Result<Vec<crate::limited::LimitedCard>> {
+        let json: Option<String> = sqlx::query_scalar("SELECT cards_json FROM cubes WHERE lower(name) = lower(?)")
+            .bind(cube_name)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten();
+        let Some(json) = json else { return Ok(Vec::new()) };
+        let names: Vec<String> = serde_json::from_str(&json).unwrap_or_default();
+        let mut out = Vec::with_capacity(names.len());
+        for name in names {
+            if let Ok(Some(r)) = sqlx::query(
+                "SELECT name, set_code, card_number, rarity, mana_value, colors, COALESCE(types, '')
+                 FROM cards WHERE lower(name) = lower(?) LIMIT 1",
+            )
+            .bind(&name)
+            .fetch_optional(&self.pool)
+            .await
+            {
+                let types: String = r.get(6);
+                let types_lower = types.to_ascii_lowercase();
+                out.push(crate::limited::LimitedCard {
+                    id: String::new(),
+                    name: r.get(0),
+                    set_code: r.get(1),
+                    card_number: r.get(2),
+                    rarity: r.get(3),
+                    mana_value: r.get::<i64, _>(4) as i32,
+                    colors: r.get::<i64, _>(5) as u8,
+                    is_land: types_lower.contains("land"),
+                    is_creature: types_lower.contains("creature"),
+                });
+            }
+        }
+        Ok(out)
     }
 
     /// `CardSearchService.lookup`: a view per entry, in order, null for unknown cards; at most 500. The lookups
@@ -240,7 +356,7 @@ impl Catalog {
         let Some(format) = self.formats.get(deck_type) else {
             return Ok(Err(format!("Unknown deck type: {deck_type}")));
         };
-        if !format.plain && format.simple.is_none() {
+        if !format.plain && format.simple.is_none() && (format.commander.is_none() || !self.has_commander_cols) {
             return Ok(Ok(None));
         }
         let Some((main, side)) = deck_lists(deck) else { return Ok(Ok(None)) };
@@ -293,11 +409,12 @@ impl Catalog {
         unique.dedup();
         let mut info: HashMap<i64, Card> = HashMap::new();
         for chunk in unique.chunks(500) {
-            let sql = format!(
-                "SELECT id, name, set_code, rarity, extra_deck, mass_land_destruction, extra_turn FROM printings \
-                 WHERE id IN ({})",
-                vec!["?"; chunk.len()].join(", ")
-            );
+            let cols = if self.has_commander_cols {
+                "id, name, set_code, rarity, extra_deck, mass_land_destruction, extra_turn, identity, commander_flags"
+            } else {
+                "id, name, set_code, rarity, extra_deck, mass_land_destruction, extra_turn, 0, 0"
+            };
+            let sql = format!("SELECT {cols} FROM printings WHERE id IN ({})", vec!["?"; chunk.len()].join(", "));
             let mut query = sqlx::query(&sql);
             for id in chunk {
                 query = query.bind(id);
@@ -312,6 +429,8 @@ impl Catalog {
                         extra_deck: row.get::<i64, _>(4) != 0,
                         mass_land_destruction: row.get::<i64, _>(5) != 0,
                         extra_turn: row.get::<i64, _>(6) != 0,
+                        identity: row.get::<i64, _>(7) as u8,
+                        commander_flags: row.get::<i64, _>(8) as u32,
                     },
                 );
             }
@@ -353,7 +472,7 @@ impl Catalog {
                 }
             }
         }
-        Ok(Ok(Some(self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of))))
+        Ok(Ok(self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of)))
     }
 
     /// `CardRepository.findCard(set, number)` for the Career: the printing's name, set, number, rarity (the

@@ -67,7 +67,7 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
         if d.stop_after(game, step) {
             return;
         }
-        if step == Step::Upkeep && game.turn == 1 && game.log.is_some() {
+        if step == Step::Upkeep && game.turn == 1 && game.seats() == 2 && game.log.is_some() {
             // the starting player's draw (Java's turn mod for it)
             let line = format!("{} skips Draw step", log::player(game.active.unwrap_or(0)));
             log::inform(game, line);
@@ -88,14 +88,21 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                 // the extra turns first, then the normal order from the player whose turn they came after (an
                 // opponent's extra turn after yours: theirs, then their own turn too, Karn's Temporal Sundering)
                 let after = game.extra_turns_after.unwrap_or(ended);
-                game.active = Some(match game.extra_turns.pop() {
+                let next_extra = loop {
+                    match game.extra_turns.pop() {
+                        Some(s) if !game.player(s).lost => break Some(s),
+                        Some(_) => continue,
+                        None => break None,
+                    }
+                };
+                game.active = Some(match next_extra {
                     Some(s) => {
                         game.extra_turns_after = Some(after);
                         s
                     }
                     None => {
                         game.extra_turns_after = None;
-                        game.opponent(after)
+                        game.next_living_seat(after)
                     }
                 });
                 let now = game.active.unwrap_or(0);
@@ -172,7 +179,7 @@ fn advance(game: &mut Game, step: Step) -> Option<Step> {
 fn next_step(game: &Game, step: Step) -> Option<Step> {
     Some(match step {
         Step::Untap => Step::Upkeep,
-        Step::Upkeep if game.turn == 1 => Step::PrecombatMain,
+        Step::Upkeep if game.turn == 1 && game.seats() == 2 => Step::PrecombatMain,
         Step::Upkeep => Step::Draw,
         Step::Draw => Step::PrecombatMain,
         Step::PrecombatMain => Step::BeginCombat,
@@ -783,31 +790,58 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     .map(|a| (*a, game.obj(*a).zcc))
                     .collect();
                 if !at_player.is_empty() {
-                    let defender = game.opponent(active);
-                    for (s, item) in game.attacks_opponent.clone() {
-                        if s != defender {
-                            let mut item = item;
-                            if let Some(dl) = item.delayed.as_mut() {
-                                Arc::make_mut(dl).fixed = at_player.clone();
-                            }
-                            game.pending.push(item);
+                    let mut defenders: Vec<Seat> = Vec::new();
+                    for k in 1..game.seats() {
+                        let s = (active + k) % game.seats();
+                        if !game.player(s).lost && at_player.iter().any(|(a, _)| game.obj(*a).attacking == Some(s)) {
+                            defenders.push(s);
                         }
                     }
-                    // a card's own "whenever one or more creatures attack you" (`AttacksYou`): those creatures
-                    let sources = game.trigger_sources();
-                    let fired =
-                        game.triggers(sources, |_, _, you, t| matches!(t, Trigger::AttacksYou) && you == defender);
-                    for mut t in fired {
-                        t.targets = vec![at_player.iter().map(|(a, _)| Target::Obj(*a)).collect()];
-                        t.target_zcc = vec![at_player.iter().map(|(_, z)| *z).collect()];
-                        game.pending.push(t);
+                    for defender in defenders {
+                        let at_def: Vec<(ObjId, u32)> = at_player
+                            .iter()
+                            .copied()
+                            .filter(|(a, _)| game.obj(*a).attacking == Some(defender))
+                            .collect();
+                        for (s, item) in game.attacks_opponent.clone() {
+                            if !game.is_ally(s, defender) {
+                                let mut item = item;
+                                if let Some(dl) = item.delayed.as_mut() {
+                                    Arc::make_mut(dl).fixed = at_def.clone();
+                                }
+                                game.pending.push(item);
+                            }
+                        }
+                        // a card's own "whenever one or more creatures attack you" (`AttacksYou`): those creatures
+                        let sources = game.trigger_sources();
+                        let fired =
+                            game.triggers(sources, |_, _, you, t| matches!(t, Trigger::AttacksYou) && you == defender);
+                        for mut t in fired {
+                            t.targets = vec![at_def.iter().map(|(a, _)| Target::Obj(*a)).collect()];
+                            t.target_zcc = vec![at_def.iter().map(|(_, z)| *z).collect()];
+                            game.pending.push(t);
+                        }
                     }
                 }
             }
             game.trigger_cause = None;
         }
         Step::DeclareBlockers => {
-            declare_blockers(game, d, game.opponent(active));
+            let mut defenders: Vec<Seat> = Vec::new();
+            for k in 1..game.seats() {
+                let s = (active + k) % game.seats();
+                if !game.player(s).lost
+                    && attackers(game).iter().any(|a| game.obj(*a).attacking.is_some_and(|def| game.is_ally(def, s)))
+                {
+                    defenders.push(s);
+                }
+            }
+            for defender in defenders {
+                declare_blockers(game, d, defender);
+                if d.stopped() {
+                    break;
+                }
+            }
             if !d.stopped() {
                 unblocked_triggers(game);
                 block_triggers(game);
@@ -1303,18 +1337,26 @@ fn priority_round(game: &mut Game, d: &mut dyn Decider, mut resume: bool) {
             game.over = true;
             return;
         }
-        let mut seat = active;
+        let mut seat = if game.player(active).lost { game.next_living_seat(active) } else { active };
         if std::mem::take(&mut resume) {
-            seat = game.priority.unwrap_or(active);
+            let p = game.priority.unwrap_or(seat);
+            seat = if game.player(p).lost { game.next_living_seat(p) } else { p };
         } else {
             for s in 0..game.seats() {
-                game.player_mut(s).passed = false;
+                game.player_mut(s).passed = game.player(s).lost;
             }
         }
         loop {
+            if game.players.iter().all(|p| p.passed || p.lost) {
+                break;
+            }
+            if game.player(seat).lost {
+                seat = game.next_living_seat(seat);
+                continue;
+            }
             game.priority = Some(seat);
             let mut seat_iters: u32 = 0;
-            while !game.player(seat).passed {
+            while !game.player(seat).passed && !game.player(seat).lost {
                 seat_iters += 1;
                 if seat_iters > 500 {
                     game.over = true;
@@ -1323,6 +1365,9 @@ fn priority_round(game: &mut Game, d: &mut dyn Decider, mut resume: bool) {
                 check_state_and_triggered(game, d);
                 if game.over || d.stopped() {
                     return;
+                }
+                if game.player(seat).lost {
+                    break;
                 }
                 // `resetLKI` with the stack empty: the loop count and its sources start again (Wandering
                 // Fumarole's {0} switch, activated and resolved again and again, is no loop)
@@ -1339,10 +1384,10 @@ fn priority_round(game: &mut Game, d: &mut dyn Decider, mut resume: bool) {
                     return;
                 }
             }
-            if game.players.iter().all(|p| p.passed) {
+            if game.players.iter().all(|p| p.passed || p.lost) {
                 break;
             }
-            seat = game.opponent(seat);
+            seat = game.next_living_seat(seat);
         }
         if game.stack.is_empty() {
             return;
@@ -1484,7 +1529,8 @@ pub fn devourer_first_upkeep(game: &mut Game, card: ObjId, seat: Seat) {
 /// on when there are several, then whether to (Devourer of Destiny's reveal, a leyline, Gemstone Caverns for the
 /// player going second). False: the decider stopped.
 pub fn opening_hand_actions(game: &mut Game, d: &mut dyn Decider, first: Seat) -> bool {
-    for seat in [first, game.opponent(first)] {
+    let order: Vec<Seat> = (0..game.seats()).map(|k| (first + k) % game.seats()).collect();
+    for seat in order {
         let mut cards: Vec<ObjId> = game
             .player(seat)
             .hand
@@ -1827,12 +1873,77 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
             out.push(top);
         }
     }
+    // commanders castable from the command zone (Commander, Brawl, Oathbreaker)
+    if game.commander_rules.enabled {
+        for &id in game.command.iter() {
+            if can_cast_commander(game, seat, id) {
+                out.push(id);
+            }
+        }
+    }
+    // companion {3} special action from outside the game (once per game, sorcery speed)
+    if let Some(cid) = game.player(seat).companion {
+        if can_activate_companion(game, seat, cid) {
+            out.push(cid);
+        }
+    }
     for id in game.battlefield.iter() {
         if !activatable(game, seat, *id).is_empty() {
             out.push(*id);
         }
     }
     out
+}
+
+/// Whether `seat` can cast (or play) commander `id` from the command zone now.
+fn can_cast_commander(game: &Game, seat: Seat, id: ObjId) -> bool {
+    let o = game.obj(id);
+    if !game.commander_rules.enabled || o.zone != Zone::Command || !o.is_commander || o.owner != seat {
+        return false;
+    }
+    if game.commander_rules.cast_only_one_per_game
+        && game.player(seat).commander_casts.iter().any(|(c, n)| *c == id && *n > 0)
+    {
+        return false;
+    }
+    if o.is_signature_spell && game.commander_rules.is_oathbreaker {
+        // Oathbreaker rule: signature spell can only be cast from command zone if you control your Oathbreaker
+        let controls_oathbreaker = game.battlefield.iter().any(|&p| {
+            let po = game.obj(p);
+            po.is_commander && !po.is_signature_spell && po.owner == seat && po.controller == seat
+        });
+        if !controls_oathbreaker {
+            return false;
+        }
+    }
+    if o.is(CardType::Land) {
+        can_play_land(game, seat)
+    } else {
+        castable(game, seat, id, &o.def)
+            || o.def.back.as_ref().is_some_and(|b| {
+                if b.is(CardType::Land) {
+                    can_play_land(game, seat)
+                } else {
+                    castable(game, seat, id, b)
+                }
+            })
+    }
+}
+
+/// Whether `seat` can take the {3} sorcery-speed special action to put their companion into hand (CR 702.139a).
+fn can_activate_companion(game: &Game, seat: Seat, id: ObjId) -> bool {
+    let p = game.player(seat);
+    if p.companion != Some(id) || p.companion_used || game.obj(id).zone != Zone::Outside {
+        return false;
+    }
+    if !sorcery_speed(game, seat) || split_second_on_stack(game) {
+        return false;
+    }
+    let cost = ManaCost { generic: 3, ..ManaCost::default() };
+    game.paying_for.set(Some(ANY_SPELL));
+    let ok = can_pay_extra(game, seat, &cost, Vec::new());
+    game.paying_for.set(None);
+    ok
 }
 
 /// How the client groups a playable ability (`PlayableObjectStats`)
@@ -2032,6 +2143,22 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                     }
                 }
                 out.extend(activatable(game, seat, id).into_iter().map(|k| (id, k, PlayKind::Other, None)));
+            }
+            Zone::Command => {
+                if can_cast_commander(game, seat, id) {
+                    if o.is(CardType::Land) {
+                        if let Some(k) = index(def, &AbilityDef::PlayLandAbility) {
+                            out.push((id, k, PlayKind::Land, None));
+                        }
+                    } else if let Some(k) = index(def, &AbilityDef::SpellAbility) {
+                        out.push((id, k, PlayKind::Cast, None));
+                    } else {
+                        out.push((id, 0, PlayKind::Cast, None));
+                    }
+                }
+            }
+            Zone::Outside if can_activate_companion(game, seat, id) => {
+                out.push((id, 0, PlayKind::Other, None));
             }
             _ => {}
         }
@@ -3326,11 +3453,12 @@ fn alternative_mana_sources(game: &Game, seat: Seat) -> Vec<(ObjId, Vec<usize>)>
                 let a = &game.obj(id).def.abilities[*i];
                 a.taps_source()
                     && a.mana_ability_mana_cost().is_none()
-                    && !matches!(
+                    && (!matches!(
                         a,
                         AbilityDef::NykthosShrineToNyxManaAbility { .. }
                             | AbilityDef::CommanderColorIdentityManaAbility { .. }
-                    )
+                    ) || (matches!(a, AbilityDef::CommanderColorIdentityManaAbility { .. })
+                        && game.player(seat).color_identity.iter().any(|&c| c)))
             })
             .collect();
         let amount = |m: &Mana| m.colored.iter().copied().max().unwrap_or(0).max(m.colorless).max(1);
@@ -3525,6 +3653,16 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                         let mut m = Mana::default();
                         for c in Color::ALL {
                             m.colored[c.index()] = devotion(game, seat, c);
+                        }
+                        (i, m, a.mana_kind())
+                    }
+                    AbilityDef::CommanderColorIdentityManaAbility { .. } => {
+                        let mut m = Mana::default();
+                        let ci = game.player(seat).color_identity;
+                        for k in 0..5 {
+                            if ci[k] {
+                                m.colored[k] = 1;
+                            }
                         }
                         (i, m, a.mana_kind())
                     }
@@ -3904,11 +4042,10 @@ fn mana_options(
                 let a = &game.obj(id).def.abilities[*i];
                 // (one with a mana cost is counted by `can_pay_extra`, with what pays for it)
                 // (Command Tower's, with no commander, makes nothing: `getNetMana` is empty)
-                !matches!(
-                    a,
-                    AbilityDef::NykthosShrineToNyxManaAbility { .. }
-                        | AbilityDef::CommanderColorIdentityManaAbility { .. }
-                ) && a.mana_ability_mana_cost().is_none()
+                (!matches!(a, AbilityDef::NykthosShrineToNyxManaAbility { .. })
+                    && (!matches!(a, AbilityDef::CommanderColorIdentityManaAbility { .. })
+                        || game.player(seat).color_identity.iter().any(|&c| c)))
+                    && a.mana_ability_mana_cost().is_none()
             })
             .collect();
         // (one of its tapping abilities at a time: `alternative_mana_sources`)
@@ -4463,6 +4600,52 @@ fn any_color_owed(
 fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
     if game.obj(id).zone == Zone::Library {
         play_from_library(game, d, seat, id);
+        return;
+    }
+    // Companion {3} special action from outside the game (CR 702.139a)
+    if game.obj(id).zone == Zone::Outside && can_activate_companion(game, seat, id) {
+        let before = game.clone();
+        let cost = ManaCost { generic: 3, ..ManaCost::default() };
+        game.paying_for.set(Some(id));
+        let paid = pay_mana(game, d, seat, &cost);
+        game.paying_for.set(None);
+        if !paid {
+            *game = before;
+            return;
+        }
+        game.player_mut(seat).companion_used = true;
+        let name = game.obj(id).def.name.clone();
+        game.move_to(id, Zone::Hand);
+        if log::kept(game) {
+            let line = format!("{} puts {} into their hand from outside the game", log::player(seat), name);
+            log::inform(game, line);
+        }
+        for s in 0..game.seats() {
+            game.player_mut(s).passed = game.player(s).lost;
+        }
+        return;
+    }
+    // Commander cast/play from the command zone (CR 903.8)
+    if game.obj(id).zone == Zone::Command && can_cast_commander(game, seat, id) {
+        let before = game.clone();
+        if game.obj(id).is(CardType::Land) {
+            if can_play_land(game, seat) {
+                enter_battlefield(game, d, id, seat, false);
+                game.player_mut(seat).lands_played += 1;
+                note(game, EventKind::Land, Some(seat), Some(id), None, 0);
+                if log::kept(game) {
+                    let line = format!("{} plays {}", log::player(seat), log::object(game, id));
+                    log::inform(game, line);
+                }
+                for s in 0..game.seats() {
+                    game.player_mut(s).passed = game.player(s).lost;
+                }
+            }
+            return;
+        }
+        if !cast(game, d, seat, id) {
+            *game = before;
+        }
         return;
     }
     if game.obj(id).zone == Zone::Battlefield {
@@ -6408,6 +6591,10 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             game.obj_mut(spell).uncounterable = true;
         }
     }
+    if game.commander_rules.enabled && game.obj(spell).is_commander && game.obj(spell).cast_from == Some(Zone::Command)
+    {
+        game.record_commander_cast(seat, spell);
+    }
     note(game, EventKind::Cast, Some(seat), None, Some(Target::Obj(spell)), 0);
     // TARGETED's valiant, ward and Surrak triggers: `processAction` handles them before SPELL_CAST
     ward(game);
@@ -6811,6 +6998,12 @@ fn face_matches(game: &Game, filter: &crate::card::Filter, you: Seat, src: ObjId
 
 fn modified_cost_of(game: &Game, seat: Seat, id: ObjId, face: &CardDef, mut cost: ManaCost) -> ManaCost {
     cost.generic += game.obj(id).play_tax;
+    if game.commander_rules.enabled && game.obj(id).is_commander {
+        let o = game.obj(id);
+        if o.zone == Zone::Command || (o.zone == Zone::Stack && o.cast_from == Some(Zone::Command)) {
+            cost.generic += game.commander_tax(seat, id);
+        }
+    }
     // reductions after increases (`CostModificationType`)
     let mut reduce = 0;
     for src in game.battlefield.iter() {
@@ -9215,7 +9408,7 @@ fn choose_crew(
 
 /// `PlayerImpl.discard`: with no more cards than asked for, all of them; else the player chooses, and they're
 /// discarded in the order chosen.
-fn discard(game: &mut Game, d: &mut dyn Decider, seat: Seat, amount: i32) -> Vec<ObjId> {
+pub(crate) fn discard(game: &mut Game, d: &mut dyn Decider, seat: Seat, amount: i32) -> Vec<ObjId> {
     let hand = game.player(seat).hand.clone();
     let amount = amount.max(0) as usize;
     let chosen = if hand.len() <= amount {
@@ -10807,6 +11000,16 @@ fn activate_mana_paying(
             }
         };
         m = Mana::of(c, devotion(game, seat, c));
+    }
+    // Command Tower / Arcane Signet: one mana of any color in controller's commander's color identity
+    if let AbilityDef::CommanderColorIdentityManaAbility { .. } = def.abilities[i] {
+        let ci = game.player(seat).color_identity;
+        let allowed: Vec<Color> = Color::ALL.into_iter().filter(|c| ci[c.index()]).collect();
+        m = Mana::default();
+        if !allowed.is_empty() {
+            let Some(c) = color_among(game, d, seat, choosing, &allowed) else { return false };
+            m = Mana::of(c, 1);
+        }
     }
     // Mox Amber: one of the colors among them (`AnyColorPermanentTypesManaEffect.produceMana`); none, no mana
     if let AbilityDef::AnyColorPermanentTypesManaAbility { filter, .. } = def.abilities[i].clone() {
@@ -18402,6 +18605,7 @@ fn apply_each_effect(
                 }
             }
             EffectDef::CareerTwistEffect { twist } => crate::career::resolve(game, d, controller, twist),
+            EffectDef::CareerModeEffect { action } => crate::career::resolve_mode(game, d, controller, source.0, action),
             EffectDef::GetEmblemEffect { emblem } | EffectDef::GetEmblemTargetPlayerEffect { emblem } => {
                 // `GetEmblemTargetPlayerEffect`: the target player gets it (none still legal: no emblem)
                 let to = if matches!(e, EffectDef::GetEmblemTargetPlayerEffect { .. }) {
@@ -24169,6 +24373,41 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
             game.pending.extend(later);
         }
         happened |= state_based_actions(game);
+        // CR 903.9a/b: commanders that moved to graveyard/exile/hand/library may return to the command zone
+        if game.commander_rules.enabled {
+            let moved: Vec<ObjId> = game
+                .objs
+                .iter()
+                .filter(|o| o.is_commander && o.zone != Zone::Command && o.commander_zone_pending == Some(o.zcc))
+                .map(|o| o.id)
+                .collect();
+            for cid in moved {
+                game.obj_mut(cid).commander_zone_pending = None;
+                let owner = game.obj(cid).owner;
+                if game.player(owner).lost {
+                    continue;
+                }
+                let sig = game.obj(cid).is_signature_spell;
+                let name = game.obj(cid).def.name.clone();
+                let to_cmd = if sig {
+                    true
+                } else {
+                    match ask(game, d, owner, &Query::YesNo { message: format!("Move {name} to the command zone?") }) {
+                        Answer::Bool(b) => b,
+                        Answer::Stop => return happened,
+                        _ => false,
+                    }
+                };
+                if to_cmd {
+                    game.move_to(cid, Zone::Command);
+                    if log::kept(game) {
+                        let line = format!("{} moves {} to the command zone", log::player(owner), name);
+                        log::inform(game, line);
+                    }
+                    happened = true;
+                }
+            }
+        }
         // a batch the state-based actions made ("whenever one or more creatures die"): with this pass's triggers
         if !game.batch_pending.is_empty() {
             let batch = take_batch(game);
@@ -24873,7 +25112,7 @@ fn note_combat_damage_source(game: &mut Game, source: ObjId, combat: bool) {
     }
 }
 
-fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bool) -> i32 {
+pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bool) -> i32 {
     let applied = game.damage_applied.take().unwrap_or_default();
     if amount <= 0 {
         return 0;
@@ -25144,6 +25383,9 @@ fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: 
             }
             if combat && amount > 0 && !game.combat_damaged_players.contains(&(source, s)) {
                 game.combat_damaged_players.push((source, s));
+            }
+            if combat && amount > 0 && game.commander_rules.enabled && game.obj(source).is_commander {
+                game.record_commander_damage(s, source, amount);
             }
             if amount > 0 {
                 let zcc = game.obj(source).zcc;
@@ -25660,14 +25902,19 @@ pub fn can_attack(game: &Game, seat: Seat, id: ObjId) -> bool {
 /// the All attack button, a creature toggles it, any other answer is done.
 fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.attack_taps.clear();
-    let defender = game.opponent(seat);
+    let attackable = game.attackable_opponents(seat);
+    if attackable.is_empty() {
+        return;
+    }
     let possible =
         |g: &Game| -> Vec<ObjId> { g.battlefield.iter().copied().filter(|id| can_attack(g, seat, *id)).collect() };
     // `checkAttackRequirements`, before the player is asked: what must attack does (not with a cost to attack)
     for id in possible(game) {
-        if game.must_attack(id) && attack_taxes(game, id, defender, None).is_empty() {
-            let Some(pw) = choose_defender(game, d, seat, defender) else { return };
-            attack(game, id, defender, pw);
+        if game.must_attack(id) && attack_taxes(game, id, attackable[0], None).is_empty() {
+            let Some((defender, pw)) = choose_attack_defender(game, d, seat) else { return };
+            if attack_taxes(game, id, defender, pw).is_empty() {
+                attack(game, id, defender, pw);
+            }
         }
     }
     if possible(game).is_empty() {
@@ -25687,7 +25934,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         let creatures = possible(game);
         match ask(game, d, seat, &Query::Attackers { creatures: creatures.clone() }) {
             Answer::Text(s) if s == "special" => {
-                let Some(pw) = choose_defender(game, d, seat, defender) else { return };
+                let Some((defender, pw)) = choose_attack_defender(game, d, seat) else { return };
                 // the All button leaves out what has a cost to attack (`checkIfThereArePayCostToAttackBlockEffects`)
                 for id in creatures {
                     if attack_taxes(game, id, defender, pw).is_empty() {
@@ -25710,7 +25957,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             }
             Answer::Obj(id) => {
                 if creatures.contains(&id) {
-                    let Some(pw) = choose_defender(game, d, seat, defender) else { return };
+                    let Some((defender, pw)) = choose_attack_defender(game, d, seat) else { return };
                     let Some(paid) = pay_attack_taxes(game, d, seat, id, defender, pw) else { return };
                     if paid {
                         attack(game, id, defender, pw);
@@ -25920,8 +26167,51 @@ fn join_combat(game: &mut Game, id: ObjId) {
     game.combat_groups.push(crate::state::CombatGroup { attacker: id, left: None });
 }
 
-/// `HumanPlayer.selectDefender`: with the defending player the only defender there's no question; with their
-/// planeswalkers too, PICK_TARGET (required: anything else asks again). Some(None): the player; None: stopped.
+/// `HumanPlayer.selectDefender`: with one defending player and no planeswalkers/battles there's no question;
+/// otherwise PICK_TARGET across all attackable opponents and their planeswalkers/battles. None: stopped.
+fn choose_attack_defender(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> Option<(Seat, Option<(ObjId, u32)>)> {
+    let attackable = game.attackable_opponents(seat);
+    if attackable.is_empty() {
+        return None;
+    }
+    let mut pws: Vec<ObjId> = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|p| attackable.contains(&game.obj(*p).controller) && game.has_type(*p, CardType::Planeswalker))
+        .collect();
+    // battles an attackable opponent protects (`Combat.setDefenders`: after the players and planeswalkers)
+    pws.extend(game.battlefield.iter().copied().filter(|b| {
+        game.has_type(*b, CardType::Battle) && game.obj(*b).protector.is_some_and(|p| attackable.contains(&p))
+    }));
+    if attackable.len() == 1 && pws.is_empty() {
+        return Some((attackable[0], None));
+    }
+    loop {
+        game.asking_defender = true;
+        let answer =
+            ask(game, d, seat, &Query::Target { players: attackable.clone(), objs: pws.clone(), required: true });
+        game.asking_defender = false;
+        match answer {
+            Answer::Player(p) if attackable.contains(&p) => return Some((p, None)),
+            Answer::Obj(o) if pws.contains(&o) => {
+                let def = if game.has_type(o, CardType::Battle) {
+                    game.obj(o).protector.unwrap_or(attackable[0])
+                } else {
+                    game.obj(o).controller
+                };
+                return Some((def, Some((o, game.obj(o).zcc))));
+            }
+            Answer::Stop => return None,
+            _ => {}
+        }
+        if d.stopped() {
+            return None;
+        }
+    }
+}
+
+/// Choose a planeswalker/battle controlled/protected by a specific `defender`, or `defender` themselves.
 fn choose_defender(game: &mut Game, d: &mut dyn Decider, seat: Seat, defender: Seat) -> Option<Option<(ObjId, u32)>> {
     let mut pws: Vec<ObjId> = game
         .battlefield
@@ -25929,7 +26219,6 @@ fn choose_defender(game: &mut Game, d: &mut dyn Decider, seat: Seat, defender: S
         .copied()
         .filter(|p| game.obj(*p).controller == defender && game.has_type(*p, CardType::Planeswalker))
         .collect();
-    // battles an opponent of the attacker protects (`Combat.setDefenders`: after the players and planeswalkers)
     pws.extend(
         game.battlefield
             .iter()
@@ -26053,6 +26342,11 @@ fn tap_as(game: &mut Game, id: ObjId, attacking: bool) {
 }
 
 pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
+    if let Some(defender) = game.obj(attacker).attacking {
+        if !game.is_ally(defender, game.obj(blocker).controller) {
+            return false;
+        }
+    }
     if game.has_ability(attacker, &AbilityDef::CantBeBlockedSourceAbility)
         || game.cant_attack_or_block(blocker)
         || game.has_ability(blocker, &AbilityDef::CantBlockAbility)
@@ -26220,7 +26514,11 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             return;
         }
         let mut legal = true;
-        for a in attackers(game) {
+        let seat_attackers: Vec<ObjId> = attackers(game)
+            .into_iter()
+            .filter(|a| game.obj(*a).attacking.is_some_and(|def| game.is_ally(def, seat)))
+            .collect();
+        for a in seat_attackers.iter().copied() {
             // "can't be blocked by more than one creature" (an Aura's static): every blocker is removed
             if max_blocked_by_one(game, a) && live_blockers(game, a).len() > 1 {
                 for b in live_blockers(game, a) {
@@ -26263,7 +26561,7 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         // (a player that never makes the block gets its blocks after many tries, rather than asked forever)
         // "must be blocked if able": unblocked though one of the player's creatures could block it, asked again
         if legal && tries < 100 {
-            for a in attackers(game) {
+            for a in seat_attackers.iter().copied() {
                 if (has_static(game, a, |e| matches!(e, EffectDef::MustBeBlockedByAtLeastOneSourceEffect))
                     || game.has_ability(a, &AbilityDef::MustBeBlockedIfAbleAbility))
                     && live_blockers(game, a).is_empty()
@@ -26277,7 +26575,7 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             }
         }
         if legal && tries < 100 {
-            let attacking = attackers(game);
+            let attacking = &seat_attackers;
             legal = !game.battlefield.iter().any(|b| {
                 let o = game.obj(*b);
                 o.controller == seat
@@ -26362,7 +26660,8 @@ fn unblocked_triggers(game: &mut Game) {
         let fired = game.triggers(sources, |_, src, _, t| matches!(t, Trigger::AttacksUnblocked) && src == a);
         for mut t in fired {
             if set_target_pointer_player(game, &t) {
-                t.targets = vec![vec![Target::Player(game.opponent(game.obj(a).controller))]];
+                let def = game.obj(a).attacking.unwrap_or_else(|| game.opponent(game.obj(a).controller));
+                t.targets = vec![vec![Target::Player(def)]];
                 t.target_zcc = vec![vec![0]];
             }
             game.pending.push(t);
@@ -27963,6 +28262,83 @@ pub fn storied_filter() -> crate::card::Filter {
     .clone()
 }
 
+/// Number of remaining living sides (distinct teams if `ally_teams` is set, otherwise living players)
+fn living_sides_count(game: &Game) -> usize {
+    if game.ally_teams.is_empty() {
+        return (0..game.seats()).filter(|s| !game.player(*s).lost).count();
+    }
+    let mut teams: Vec<u8> = Vec::new();
+    for s in 0..game.seats() {
+        if !game.player(s).lost {
+            let t = game.ally_teams.get(s).copied().unwrap_or(s as u8);
+            if !teams.contains(&t) {
+                teams.push(t);
+            }
+        }
+    }
+    teams.len()
+}
+
+/// CR 800.4a: when a player leaves a multiplayer game that continues, all objects they own leave the game,
+/// all spells/abilities they control are removed from the stack, and control-change effects giving them control end.
+pub fn eliminate_player(game: &mut Game, seat: Seat) {
+    // 1. Remove permanents owned by `seat` from battlefield and phased; return permanents controlled by `seat`
+    let bf: Vec<ObjId> = game.battlefield.iter().copied().chain(game.phased.iter().copied()).collect();
+    for id in bf {
+        let owner = game.obj(id).owner;
+        let controller = game.obj(id).controller;
+        if owner == seat {
+            Arc::make_mut(&mut game.battlefield).retain(|x| *x != id);
+            Arc::make_mut(&mut game.phased).retain(|x| *x != id);
+            let o = game.obj_mut(id);
+            o.attacking = None;
+            o.attacking_pw = None;
+            o.blocking.clear();
+            o.blocked_by.clear();
+            o.attached_to = None;
+            o.zone = Zone::Outside;
+        } else if controller == seat {
+            game.control_changes.retain(|c| !(c.target == id && c.to == seat));
+            let prev = game
+                .control_changes
+                .iter()
+                .rev()
+                .find(|c| c.target == id && c.zcc == game.obj(id).zcc)
+                .map(|c| c.to)
+                .unwrap_or(owner);
+            if prev == seat || game.player(prev).lost {
+                Arc::make_mut(&mut game.battlefield).retain(|x| *x != id);
+                Arc::make_mut(&mut game.phased).retain(|x| *x != id);
+                game.obj_mut(id).zone = Zone::Exile;
+                Arc::make_mut(&mut game.exile).push(id);
+            } else {
+                game.obj_mut(id).controller = prev;
+            }
+        }
+    }
+    // 2. Remove stack items and pending triggers controlled by `seat`
+    let drop_cards: Vec<ObjId> = game
+        .stack
+        .iter()
+        .filter(|item| item.controller == seat || game.obj(item.card).owner == seat)
+        .map(|item| item.card)
+        .collect();
+    Arc::make_mut(&mut game.stack).retain(|item| item.controller != seat && !drop_cards.contains(&item.card));
+    game.pending.retain(|item| item.controller != seat);
+    // 3. Remove owned cards from exile and command zone
+    let exiled_owned: Vec<ObjId> = game.exile.iter().copied().filter(|id| game.obj(*id).owner == seat).collect();
+    Arc::make_mut(&mut game.exile).retain(|id| !exiled_owned.contains(id));
+    let cmd_owned: Vec<ObjId> = game.command.iter().copied().filter(|id| game.obj(*id).owner == seat).collect();
+    Arc::make_mut(&mut game.command).retain(|id| !cmd_owned.contains(id));
+    // 4. Clear zones owned by `seat`
+    let p = game.player_mut(seat);
+    p.hand.clear();
+    p.library.clear();
+    p.graveyard.clear();
+    p.outside.clear();
+    p.passed = true;
+}
+
 /// True: one was performed.
 pub fn state_based_actions(game: &mut Game) -> bool {
     refresh_becomes(game);
@@ -27979,10 +28355,10 @@ pub fn state_based_actions(game: &mut Game) -> bool {
             any = true;
         }
         for s in 0..game.seats() {
-            // the game is over once one player is left (`PlayerImpl.lostForced` concedes the loser, and
+            // the game is over once one player (or team) is left (`PlayerImpl.lostForced` concedes the loser, and
             // `checkIfGameIsOver` makes the one left the winner): when both are at 0 life the first in seat order
             // loses and the other wins, as in Java, though 704.5a and 104.4a would make it a draw
-            if (0..game.seats()).filter(|t| !game.player(*t).lost).count() <= 1 {
+            if living_sides_count(game) <= 1 {
                 break;
             }
             let poisoned = poison(game, s) >= 10;
@@ -27991,10 +28367,16 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                 && !game.any_static(|g, src, e| {
                     matches!(e, EffectDef::DontLoseByZeroOrLessLifeEffect) && g.obj(src).controller == s
                 });
+            // CR 903.10a: 21 or more combat damage from a single commander
+            let by_commander_damage = game.commander_rules.check_commander_damage
+                && game.player(s).commander_damage.iter().any(|(_, dmg)| *dmg >= 21);
             let p = game.player(s);
-            // 704.5a-c: 0 or less life, drawing from an empty library, ten or more poison counters
+            // 704.5a-c: 0 or less life, drawing from an empty library, ten or more poison counters, 21 commander damage
             // "you can't lose the game" (`PlayerImpl.canLose`: `LOSES` replaced); the empty library stays drawn from
-            if !p.lost && (by_life || p.drew_from_empty || poisoned) && !cards::cant_lose_or_win(game, s, false) {
+            if !p.lost
+                && (by_life || p.drew_from_empty || poisoned || by_commander_damage)
+                && !cards::cant_lose_or_win(game, s, false)
+            {
                 // `LOSES` replaced: they stay in (and the next check sees them again)
                 if cards::any_replacement(game, cards::EventType::Loses) {
                     let mut ev = cards::Event::new(cards::EventType::Loses, s);
@@ -28005,7 +28387,9 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                 let p = game.player(s);
                 if log::kept(game) {
                     // `GameImpl.checkStateBasedActions`, `PlayerImpl.lost`: the last reason that holds is logged
-                    let why = if poisoned {
+                    let why = if by_commander_damage {
+                        "to taking 21 or more combat damage from a single commander"
+                    } else if poisoned {
                         "to having 10 or more poison counters"
                     } else if p.drew_from_empty {
                         "drawing from an empty library"
@@ -28020,11 +28404,25 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                 let p = game.player_mut(s);
                 p.lost = true;
                 p.drew_from_empty = false;
+                // In team games (THG), losing causes teammates to lose simultaneously (CR 810.8a)
+                if !game.ally_teams.is_empty() {
+                    for ally in 0..game.seats() {
+                        if ally != s && game.is_ally(s, ally) && !game.player(ally).lost {
+                            game.player_mut(ally).lost = true;
+                        }
+                    }
+                }
+                if game.seats() > 2 && living_sides_count(game) > 1 {
+                    eliminate_player(game, s);
+                }
                 any = true;
             }
         }
         let alive: Vec<Seat> = (0..game.seats()).filter(|s| !game.player(*s).lost).collect();
-        if alive.len() <= 1 && !game.over && alive.len() < game.seats() {
+        let humans_out = game.ends_when_humans_out
+            && !game.human_seats.is_empty()
+            && game.human_seats.iter().all(|s| game.player(*s).lost);
+        if (living_sides_count(game) <= 1 || humans_out) && !game.over && alive.len() < game.seats() {
             // nobody is marked as the winner yet; the fingerprint hides the loser's cards. The game is over before
             // the permanents' checks: a Saga past its last chapter stays (Summon: Anima's IV taking the last life)
             if let (Some(w), true) = (alive.first(), log::kept(game)) {
@@ -29070,7 +29468,8 @@ mod tests {
         assert!(!state_based_actions(&mut game));
 
         // 702.102e: a bestowed Aura on a non-creature detaches and reports SBA progress
-        let bestow_def = db.iter().find(|d| d.has_bestow()).cloned();
+        // Use a deterministic bestow creature (not Trickster's Elk, which animates the attached permanent into a creature)
+        let bestow_def = db.get("Boon Satyr");
         if let Some(bestow_def) = bestow_def {
             let mut aura_def = (*bestow_def).clone();
             aura_def.become_aura();
@@ -29338,5 +29737,160 @@ mod tests {
         assert!(game.combat_groups.is_empty());
         assert!(!game.obj(bear).tapped && game.obj(bear).attacking.is_none());
         assert!(!game.obj(lion).tapped && game.obj(lion).attacking.is_none());
+    }
+
+    #[test]
+    fn four_player_commander_rules_tax_command_tower_and_elimination() {
+        let db = crate::cards();
+        let mut game = Game::new(4, 1);
+        game.starting_life = 40;
+        for s in 0..4 {
+            game.player_mut(s).life = 40;
+            for _ in 0..10 {
+                let id = game.create_obj(db.get("Forest").unwrap().clone(), s, Zone::Library);
+                game.player_mut(s).library.push(id);
+            }
+        }
+        game.commander_rules = crate::state::CommanderRules::from_game_type("Commander Free For All");
+        game.attack_option = crate::state::MultiplayerAttackOption::Multiple;
+
+        // Turn 1 starting player draws in multiplayer (CR 103.8a), unlike 2-player
+        game.turn = 1;
+        game.active = Some(0);
+        assert_eq!(next_step(&game, Step::Upkeep), Some(Step::Draw));
+
+        // Register a green creature as seat 0's commander (Grizzly Bears costs {1}{G})
+        let cmdr = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Command);
+        game.register_commander(0, cmdr, false);
+        assert_eq!(game.player(0).color_identity, [false, false, false, false, true]);
+
+        // Command Tower taps for G (commander's color identity)
+        let tower = on_battlefield(&mut game, &db, "Command Tower", 0);
+        let forest = on_battlefield(&mut game, &db, "Forest", 0);
+        let _ = (tower, forest);
+        game.step = Some(Step::PrecombatMain);
+        game.priority = Some(0);
+        assert!(
+            playable(&game, 0).contains(&cmdr),
+            "commander should be castable from command zone with Command Tower + Forest"
+        );
+
+        // Cast commander from command zone (decider taps Command Tower + Forest to pay {1}{G})
+        struct AutoPay;
+        impl Decider for AutoPay {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { .. } => Answer::Bool(true),
+                    Query::PlayMana { sources, .. } => {
+                        sources.first().copied().map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    Query::Choice { choices, .. } => Answer::Text(choices[0].clone()),
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = AutoPay;
+        play(&mut game, &mut d, 0, cmdr);
+        assert_eq!(game.obj(cmdr).zone, Zone::Stack);
+        assert_eq!(game.commander_tax(0, cmdr), 2, "second cast must cost +2 commander tax");
+
+        // Resolve commander onto battlefield, then destroy it -> prompted to move back to Command zone
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(cmdr).zone, Zone::Battlefield);
+        game.move_to(cmdr, Zone::Graveyard);
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(
+            game.obj(cmdr).zone,
+            Zone::Command,
+            "commander should return to command zone when owner chooses yes"
+        );
+
+        // With only 2 mana (tower + forest untapped), commander now costs {3}{G} so it is NOT castable
+        for &id in game.battlefield.clone().iter() {
+            game.obj_mut(id).tapped = false;
+        }
+        assert!(!playable(&game, 0).contains(&cmdr), "commander with +2 tax should not be castable on 2 mana");
+        on_battlefield(&mut game, &db, "Forest", 0);
+        on_battlefield(&mut game, &db, "Forest", 0);
+        assert!(playable(&game, 0).contains(&cmdr), "commander with +2 tax should be castable on 4 mana");
+
+        // 21 commander combat damage eliminates seat 1 and cleans up seat 1's permanents while game continues for 3 seats
+        let p1_perm = on_battlefield(&mut game, &db, "Savannah Lions", 1);
+        game.record_commander_damage(1, cmdr, 21);
+        state_based_actions(&mut game);
+        assert!(game.player(1).lost, "21 commander combat damage must eliminate player 1");
+        assert!(!game.over, "4-player game continues when 3 players remain");
+        assert!(!game.battlefield.contains(&p1_perm), "eliminated player's permanents must leave the game (CR 800.4a)");
+        assert_eq!(game.next_living_seat(0), 2, "turn order must skip eliminated seat 1");
+    }
+
+    #[test]
+    fn companion_special_action_moves_from_outside_to_hand_once() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        let comp = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Outside);
+        game.player_mut(0).outside.push(comp);
+        game.player_mut(0).companion = Some(comp);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        on_battlefield(&mut game, &db, "Forest", 0);
+        on_battlefield(&mut game, &db, "Forest", 0);
+        assert!(!playable(&game, 0).contains(&comp), "companion needs 3 mana");
+        on_battlefield(&mut game, &db, "Forest", 0);
+        assert!(playable(&game, 0).contains(&comp), "companion should be activatable at sorcery speed with 3 mana");
+
+        struct PayCompanion;
+        impl Decider for PayCompanion {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::PlayMana { sources, .. } => {
+                        sources.first().copied().map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = PayCompanion;
+        play(&mut game, &mut d, 0, comp);
+        assert!(game.player(0).companion_used);
+        assert_eq!(game.obj(comp).zone, Zone::Hand);
+        assert!(game.player(0).hand.contains(&comp));
+    }
+
+    #[test]
+    fn oathbreaker_signature_spell_requires_oathbreaker_and_returns_to_command_zone() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.commander_rules = crate::state::CommanderRules::from_game_type("Oathbreaker Two Player Duel");
+        let ob = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Command);
+        let sig = game.create_obj(db.get("Lightning Bolt").unwrap().clone(), 0, Zone::Command);
+        game.register_commander(0, ob, false);
+        game.register_commander(0, sig, true);
+        on_battlefield(&mut game, &db, "Mountain", 0);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Signature spell cannot be cast while Oathbreaker is in command zone
+        assert!(!playable(&game, 0).contains(&sig));
+        // Move Oathbreaker to battlefield -> signature spell becomes castable
+        game.move_to(ob, Zone::Battlefield);
+        assert!(playable(&game, 0).contains(&sig));
+
+        // Signature spell automatically returns to command zone when leaving stack to graveyard
+        game.move_to(sig, Zone::Stack);
+        game.move_to(sig, Zone::Graveyard);
+        struct Decline;
+        impl Decider for Decline {
+            fn answer(&mut self, _game: &Game, _seat: Seat, _query: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+        }
+        let mut d = Decline;
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.obj(sig).zone, Zone::Command);
     }
 }

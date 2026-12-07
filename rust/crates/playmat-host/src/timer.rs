@@ -7,45 +7,55 @@ use playmat_engine::state::Seat;
 use std::time::{Duration, Instant};
 
 /// The table's timer settings (`MatchTimeLimit`, `MatchBufferTime`); 0 seconds: no timer
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Timer {
     pub priority_secs: u32,
     pub buffer_secs: u32,
     /// each seat's time left from the match's earlier games (`MatchImpl.initGame`: "2+ games must keep times");
-    /// none: the whole priority time
-    pub left: [Option<u32>; 2],
+    /// none or missing: the whole priority time
+    pub left: Vec<Option<u32>>,
 }
 
 /// Java's `priorityTimeLeft` for a game without a timer
 pub const NO_TIME_LIMIT: i64 = i32::MAX as i64;
 
-/// Both players' clocks
+/// All players' clocks
 #[derive(Clone, Debug)]
 pub struct Clock {
     timer: Timer,
-    left: [Duration; 2],
-    buffer: [Duration; 2],
+    left: Vec<Duration>,
+    buffer: Vec<Duration>,
     /// the seat whose clock runs, since when
     running: Option<(Seat, Instant)>,
 }
 
 impl Clock {
     pub fn new(timer: Timer) -> Clock {
-        let left = |seat: usize| Duration::from_secs(timer.left[seat].unwrap_or(timer.priority_secs).into());
-        Clock { timer, left: [left(0), left(1)], buffer: [Duration::ZERO; 2], running: None }
+        let seats = timer.left.len().max(2);
+        Self::new_for(timer, seats)
+    }
+
+    pub fn new_for(timer: Timer, seats: usize) -> Clock {
+        let seats = seats.max(1);
+        let left = (0..seats)
+            .map(|seat| {
+                Duration::from_secs(timer.left.get(seat).copied().flatten().unwrap_or(timer.priority_secs).into())
+            })
+            .collect();
+        Clock { timer, left, buffer: vec![Duration::ZERO; seats], running: None }
     }
 
     pub fn on(&self) -> bool {
         self.timer.priority_secs > 0
     }
 
-    pub fn timer(&self) -> Timer {
-        self.timer
+    pub fn timer(&self) -> &Timer {
+        &self.timer
     }
 
     /// The seat's clock starts (and any other stops), with its buffer full again
     pub fn resume(&mut self, seat: Seat, now: Instant) {
-        if !self.on() {
+        if !self.on() || seat >= self.left.len() {
             return;
         }
         self.pause(now);
@@ -64,11 +74,17 @@ impl Clock {
 
     /// The seat's buffer and time left after `spent` more
     fn at(&self, seat: Seat, spent: Duration) -> (Duration, Duration) {
+        if seat >= self.left.len() {
+            return (Duration::ZERO, Duration::ZERO);
+        }
         let from_buffer = spent.min(self.buffer[seat]);
         (self.buffer[seat] - from_buffer, self.left[seat].saturating_sub(spent - from_buffer))
     }
 
     fn now_of(&self, seat: Seat, now: Instant) -> (Duration, Duration) {
+        if seat >= self.left.len() {
+            return (Duration::ZERO, Duration::ZERO);
+        }
         match self.running {
             Some((s, since)) if s == seat => self.at(seat, now.saturating_duration_since(since)),
             _ => (self.buffer[seat], self.left[seat]),
@@ -158,7 +174,7 @@ mod tests {
     #[test]
     fn a_match_keeps_the_time_left() {
         // the match's second game: seat 0 has 40 of the 60 seconds left from the first
-        let c = Clock::new(Timer { priority_secs: 60, buffer_secs: 5, left: [Some(40), None] });
+        let c = Clock::new(Timer { priority_secs: 60, buffer_secs: 5, left: vec![Some(40), None] });
         let t = Instant::now();
         assert_eq!(c.view_secs(0, t), (40, 0));
         assert_eq!(c.view_secs(1, t), (60, 0));

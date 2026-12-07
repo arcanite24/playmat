@@ -120,9 +120,11 @@ pub struct AdminStores {
     admin: SqlitePool,
     reports: Option<SqlitePool>,
     /// db/support.db and the accounts (db/authorized_user.db), for the support calls
-    support: Option<(SqlitePool, PathBuf)>,
+    pub(crate) support: Option<(SqlitePool, PathBuf)>,
     /// db/career.db, for the Career's records
     pub(crate) career: Option<SqlitePool>,
+    /// read-only pool on db/career.db so `careerGameResult` can wait for pending payouts without holding the write lock
+    career_read: Option<SqlitePool>,
     /// the Career's content, for the calls that need it
     pub(crate) career_content: Option<crate::career::CareerContent>,
     /// the content views Java writes
@@ -162,6 +164,7 @@ impl AdminStores {
             reports,
             support: None,
             career: None,
+            career_read: None,
             career_content: None,
             career_views: None,
             solo: None,
@@ -191,6 +194,9 @@ impl AdminStores {
     pub async fn add_career(&mut self, career: &Path, content: Option<&Path>) -> anyhow::Result<()> {
         let options = SqliteConnectOptions::new().filename(career).busy_timeout(Duration::from_secs(10));
         self.career = Some(SqlitePoolOptions::new().max_connections(1).connect_with(options).await?);
+        let read_options =
+            SqliteConnectOptions::new().filename(career).read_only(true).busy_timeout(Duration::from_secs(10));
+        self.career_read = SqlitePoolOptions::new().max_connections(4).connect_with(read_options).await.ok();
         self.solo = Some(career.with_file_name("solo.db"));
         self.career_content = match content {
             Some(dir) => Some(crate::career::CareerContent::load(dir)?),
@@ -212,6 +218,37 @@ impl AdminStores {
         // session calls: before login, Java says so
         if method != "inviteCheck" && caller.user.is_none() {
             return Outcome::Declined;
+        }
+        // Wait for any pending Rust payout outside the write lock so `payouts_pass` and Java writers are never starved.
+        if method == "careerGameResult" {
+            if let (Some(pool), Some(raw_key)) =
+                (&self.career_read, request.params.first().and_then(Value::as_str).filter(|k| !k.is_empty()))
+            {
+                let mut key = raw_key.to_string();
+                if let Ok(Some(game_id)) =
+                    sqlx::query_scalar::<_, String>("SELECT game_id FROM ranked_games WHERE table_id = ?")
+                        .bind(&key)
+                        .fetch_optional(pool)
+                        .await
+                {
+                    key = game_id;
+                }
+                let event = key.split('/').next().unwrap_or_default().to_string();
+                let until = std::time::Instant::now() + Duration::from_millis(5000);
+                while std::time::Instant::now() < until {
+                    let pending: Option<i64> =
+                        sqlx::query_scalar("SELECT 1 FROM payout_events WHERE key = ? AND state = 'pending'")
+                            .bind(&event)
+                            .fetch_optional(pool)
+                            .await
+                            .ok()
+                            .flatten();
+                    if pending.is_none() {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+            }
         }
         let mut admin = match self.admin.acquire().await {
             Ok(connection) => connection,
@@ -714,7 +751,9 @@ pub fn difference(method: &str, java: &Value, rust: &Value) -> Option<String> {
         "adminInviteCreate" => (&["createdAt", "expiresAt"], true),
         "adminClientErrorResolve" => (&["resolvedAt"], false),
         "adminFeedbackMark" => (&["handledAt"], false),
-        "careerShowProgress" => return crate::career::difference(java, rust),
+        "careerShowProgress" | "careerStart" | "careerBuyTokens" | "careerBuyCosmetic" => {
+            return crate::career::difference(java, rust)
+        }
         _ if crate::support::SUPPORT_METHODS.contains(&method) => {
             return crate::support::difference(method, java, rust)
         }
@@ -995,11 +1034,25 @@ mod tests {
     use super::*;
 
     fn caller(user: &str) -> Caller {
-        Caller { user: Some(user.into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1 }
+        Caller {
+            user: Some(user.into()),
+            admin: false,
+            account: true,
+            ip: "127.0.0.1".into(),
+            connection: 1,
+            ..Caller::default()
+        }
     }
 
     fn console() -> Caller {
-        Caller { user: Some("Admin".into()), admin: true, account: false, ip: "127.0.0.1".into(), connection: 2 }
+        Caller {
+            user: Some("Admin".into()),
+            admin: true,
+            account: false,
+            ip: "127.0.0.1".into(),
+            connection: 2,
+            ..Caller::default()
+        }
     }
 
     fn request(method: &str, params: Value) -> Request {

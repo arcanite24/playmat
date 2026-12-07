@@ -47,6 +47,7 @@ pub struct Row {
     identity: u8,
     various_art: bool,
     double_faced: bool,
+    modal_double_faced: bool,
 }
 
 /// An enum constant searchCards' JSON names (`CardType`, `SuperType`, `SubType`, `Rarity`).
@@ -90,8 +91,8 @@ impl Cards {
             use futures_util::TryStreamExt;
             let mut stream = sqlx::query(
                 "SELECT printing, name_rank, name, set_code, card_number_int, rarity, types, subtypes, supertypes, \
-                 mana_value, colors, identity, various_art, double_faced, search_names, search_rules, search_types \
-                 FROM cards ORDER BY ord",
+                 mana_value, colors, identity, various_art, double_faced, modal_double_faced, search_names, \
+                 search_rules, search_types FROM cards ORDER BY ord",
             )
             .fetch(pool);
             while let Some(r) = stream.try_next().await? {
@@ -110,9 +111,10 @@ impl Cards {
                     identity: r.get::<i64, _>(11) as u8,
                     various_art: r.get::<i64, _>(12) != 0,
                     double_faced: r.get::<i64, _>(13) != 0,
-                    search_names: put(r.get(14)),
-                    search_rules: put(r.get(15)),
-                    search_types: put(r.get(16)),
+                    modal_double_faced: r.get::<i64, _>(14) != 0,
+                    search_names: put(r.get(15)),
+                    search_rules: put(r.get(16)),
+                    search_types: put(r.get(17)),
                 });
             }
         }
@@ -215,8 +217,11 @@ impl Cards {
         };
 
         let mut rows: Vec<&Row> = self.rows.iter().filter(|r| query.matches(self, r)).collect();
-        if c.sort_by.is_some() {
-            rows.sort_by_key(|r| r.name_rank);
+        match c.sort_by.as_deref() {
+            Some("name") => rows.sort_by_key(|r| r.name_rank),
+            Some("manaValue") => rows.sort_by_key(|r| (r.mana_value, r.name_rank)),
+            Some("rarity") => rows.sort_by_key(|r| (self.str(r.rarity), r.name_rank)),
+            _ => {}
         }
         if !refinements {
             return Found::Printings(
@@ -298,6 +303,8 @@ struct Criteria {
     web_excluded_colors: Vec<Option<String>>,
     various_art: Option<bool>,
     double_faced: Option<bool>,
+    modal_double_faced: Option<bool>,
+    rules: Option<String>,
     black: bool,
     blue: bool,
     green: bool,
@@ -388,15 +395,9 @@ impl Criteria {
         if o.get("nightCard") != Some(&Value::Bool(false)) && o.contains_key("nightCard") {
             return Err("nightCard other than false (night faces aren't exported)");
         }
-        if o.get("modalDoubleFaced").is_some_and(|v| !v.is_null()) {
-            return Err("modalDoubleFaced (its column isn't in the database)");
-        }
-        if o.get("rules").is_some_and(|v| !v.is_null()) {
-            return Err("rules (the rules column isn't kept)");
-        }
         let sort_by = string("sortBy")?;
-        if sort_by.as_deref().is_some_and(|s| s != "name") {
-            return Err("a sort other than by name");
+        if sort_by.as_deref().is_some_and(|s| !matches!(s, "name" | "manaValue" | "rarity")) {
+            return Err("an unsupported sortBy column");
         }
         Ok(Criteria {
             name_contains: string("nameContains")?,
@@ -414,6 +415,8 @@ impl Criteria {
             web_excluded_colors: optional_texts("webExcludedColors")?,
             various_art: boolean("variousArt")?,
             double_faced: boolean("doubleFaced")?,
+            modal_double_faced: boolean("modalDoubleFaced")?,
+            rules: string("rules")?,
             black: flag("black", true)?,
             blue: flag("blue", true)?,
             green: flag("green", true)?,
@@ -480,6 +483,8 @@ impl Criteria {
             name: c.name,
             various_art: c.various_art,
             double_faced: c.double_faced,
+            modal_double_faced: c.modal_double_faced,
+            rules: c.rules.filter(|r| !r.is_empty()).map(|t| like_pattern(&format!("%{}%", t.to_lowercase()))),
             rarities: c.rarities,
             set_codes: c.set_codes,
             ignore_set_codes: c.ignore_set_codes,
@@ -504,6 +509,8 @@ struct Query {
     name: Option<String>,
     various_art: Option<bool>,
     double_faced: Option<bool>,
+    modal_double_faced: Option<bool>,
+    rules: Option<Vec<Like>>,
     rarities: Vec<String>,
     set_codes: Vec<String>,
     ignore_set_codes: Vec<String>,
@@ -539,8 +546,14 @@ impl Query {
         }
         if self.various_art.is_some_and(|v| v != r.various_art)
             || self.double_faced.is_some_and(|v| v != r.double_faced)
+            || self.modal_double_faced.is_some_and(|v| v != r.modal_double_faced)
         {
             return false;
+        }
+        if let Some(p) = &self.rules {
+            if !like_matches(p, cards.str(r.search_rules)) {
+                return false;
+            }
         }
         if !self.rarities.is_empty() && !self.rarities.iter().any(|x| equals_ignore_case(cards.str(r.rarity), x)) {
             return false;

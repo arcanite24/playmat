@@ -8,8 +8,8 @@ use std::net::SocketAddr;
 pub struct Config {
     /// where browsers connect (`XMAGE_GATEWAY_LISTEN`, default 0.0.0.0:17180)
     pub listen: SocketAddr,
-    /// the Java bridge (`XMAGE_GATEWAY_JAVA_URL`, default ws://127.0.0.1:17172)
-    pub java_url: url::Url,
+    /// the Java bridge (`XMAGE_GATEWAY_JAVA_URL`, default ws://127.0.0.1:17172; set to `none`/`off`/`standalone` to run standalone in Rust)
+    pub java_url: Option<url::Url>,
     /// proxies whose X-Forwarded-For / X-Real-IP are believed (`XMAGE_GATEWAY_TRUSTED_PROXIES`, default loopback)
     pub trusted_proxies: Vec<Cidr>,
     /// make game-state patches here instead of in Java (`XMAGE_GATEWAY_STATE_DIFFS`, default true)
@@ -61,10 +61,12 @@ impl Config {
             .unwrap_or_else(|| "0.0.0.0:17180".into())
             .parse()
             .map_err(|e| format!("XMAGE_GATEWAY_LISTEN: {e}"))?;
-        let java_url = var("XMAGE_GATEWAY_JAVA_URL")
-            .unwrap_or_else(|| "ws://127.0.0.1:17172".into())
-            .parse()
-            .map_err(|e| format!("XMAGE_GATEWAY_JAVA_URL: {e}"))?;
+        let java_url = match var("XMAGE_GATEWAY_JAVA_URL") {
+            Some(v) if matches!(v.to_ascii_lowercase().as_str(), "none" | "off" | "standalone" | "disabled") => None,
+            Some(v) => Some(v.parse().map_err(|e| format!("XMAGE_GATEWAY_JAVA_URL: {e}"))?),
+            None => Some("ws://127.0.0.1:17172".parse().expect("valid default url")),
+        };
+        let standalone = java_url.is_none();
         let trusted_proxies =
             parse_list(&var("XMAGE_GATEWAY_TRUSTED_PROXIES").unwrap_or_else(|| "127.0.0.1,::1".into()))
                 .map_err(|e| format!("XMAGE_GATEWAY_TRUSTED_PROXIES: {e}"))?;
@@ -79,7 +81,11 @@ impl Config {
                 RouteTable::from_toml(&text).map_err(|e| format!("XMAGE_ROUTES_FILE {path}: {e}"))?
             }
         };
-        let routes = routes.with_env(std::env::vars())?;
+        let mut env_vars: Vec<(String, String)> = std::env::vars().collect();
+        if standalone && !env_vars.iter().any(|(k, v)| k == "XMAGE_ROUTE_DEFAULT" && !v.trim().is_empty()) {
+            env_vars.push(("XMAGE_ROUTE_DEFAULT".into(), "rust".into()));
+        }
+        let routes = routes.with_env(env_vars.into_iter())?;
         Ok(Config {
             listen,
             java_url,
@@ -89,7 +95,7 @@ impl Config {
             max_message_bytes: 4 * 1024 * 1024,
             routes,
             shadow_users: var("XMAGE_SHADOW_USERS").map(|v| names(&v)),
-            rust_host: flag("XMAGE_RUST_HOST", false)?,
+            rust_host: flag("XMAGE_RUST_HOST", standalone)?,
         })
     }
 }
@@ -101,7 +107,7 @@ mod tests {
     fn config(shadow_users: Option<&str>) -> Config {
         Config {
             listen: "127.0.0.1:1".parse().unwrap(),
-            java_url: "ws://127.0.0.1:2".parse().unwrap(),
+            java_url: Some("ws://127.0.0.1:2".parse().unwrap()),
             trusted_proxies: vec![],
             state_diffs: true,
             max_outgoing_bytes: 1,

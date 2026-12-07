@@ -102,7 +102,31 @@ public final class RustHost {
      * gauntlet fights and the weekly challenge. What a run carries between fights (wounds, relics, levels) reaches the
      * game as its setup, and the challenge's board reads the tally the host sends.
      */
-    static final Set<String> HOSTED_CAREER_KINDS = new java.util.HashSet<>(java.util.Arrays.asList("duel", "campaign", "gauntlet", "challenge"));
+    static final Set<String> SUPPORTED_GAME_TYPES = new java.util.HashSet<>(java.util.Arrays.asList(
+            "Two Player Duel",
+            "Free For All",
+            "Commander Two Player Duel",
+            "Commander Free For All",
+            "Commander One vs One",
+            "Freeform Commander Two Player Duel",
+            "Freeform Commander Free For All",
+            "Brawl",
+            "Two Player Brawl",
+            "Oathbreaker Two Player Duel",
+            "Oathbreaker Free For All",
+            "Tiny Leaders Two Player Duel"
+    ));
+
+    static boolean isCommanderGameType(String gameType) {
+        if (gameType == null) {
+            return false;
+        }
+        String lower = gameType.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("commander") || lower.contains("brawl") || lower.contains("oathbreaker") || lower.contains("tiny leaders");
+    }
+
+    static final Set<String> HOSTED_CAREER_KINDS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "duel", "campaign", "gauntlet", "challenge", "trial", "puzzle", "horde", "archenemy", "thg", "limited"));
 
     /**
      * A game whose human has been gone, or connected without a hosting gateway, this long ends as their loss (as a
@@ -190,7 +214,7 @@ public final class RustHost {
                         GameOptions options, UUID chooser, java.util.function.Function<UUID, Integer> skillOf) {
         try {
             Game game = match.getGame();
-            if (!enabled() || game == null || userPlayerMap.isEmpty() || userPlayerMap.size() > 2) {
+            if (!enabled() || game == null || userPlayerMap.isEmpty()) {
                 return false;
             }
             // a saved hosted game carried on goes to the host whoever plays it: Java has no game to carry on
@@ -214,10 +238,9 @@ public final class RustHost {
             mage.server.career.CareerSetup careerSetup = career != null && options.setup instanceof mage.server.career.CareerSetup
                     ? (mage.server.career.CareerSetup) options.setup : null;
             String gameType = match.getOptions().getGameType();
-            if (match.getPlayers().size() != 2) {
-                why = "not a duel";
-            } else if (gameType != null && !gameType.equals("Two Player Duel")) {
-                // before the save: a Commander game carried on from a save stays on Java for its game type
+            if (match.getPlayers().size() < 2) {
+                why = "fewer than two players";
+            } else if (gameType != null && !SUPPORTED_GAME_TYPES.contains(gameType)) {
                 why = "its game type (" + gameType + ")";
             } else if (options.resumeFrom != null) {
                 why = "it carries on a game Java saved";
@@ -228,13 +251,10 @@ public final class RustHost {
                 why = "a Career " + career.kind + " table";
             } else if (careerSetup != null && careerSetup.hostProblem() != null) {
                 why = careerSetup.hostProblem();
-            } else if (isTournamentTable(managers, tableId)) {
-                // tournaments and drafts play limited pools, which need more cards in the engine first
-                why = "a tournament's table";
             } else if (users.stream().anyMatch(u -> !u.hostsGames())) {
                 why = "a player isn't connected through a gateway that hosts games";
-            } else if (users.size() == 2 && (users.get(0).gameHostId() == null
-                    || !users.get(0).gameHostId().equals(users.get(1).gameHostId()))) {
+            } else if (users.size() >= 2 && (users.get(0).gameHostId() == null
+                    || users.stream().anyMatch(u -> !users.get(0).gameHostId().equals(u.gameHostId())))) {
                 why = "the players aren't connected through the same gateway";
             } else {
                 why = unplayedOption(match, game);
@@ -273,11 +293,33 @@ public final class RustHost {
                     cards.add(c.getName());
                 }
                 seat.add("deck", deck);
+                boolean commanderFormat = isCommanderGameType(gameType);
+                JsonArray commanders = new JsonArray();
+                JsonArray commanderPrintings = new JsonArray();
+                JsonArray sideboard = new JsonArray();
+                JsonArray sideboardPrintings = new JsonArray();
                 for (Card c : p.getDeck().getSideboard()) {
-                    if (c.getAbilities().stream().anyMatch(a -> a instanceof mage.abilities.keyword.CompanionAbility)) {
-                        logger.info("Rust host: " + names + "'s game stays on Java: a companion (" + c.getName() + ")");
-                        return false;
+                    String printing = c.getExpansionSetCode() + ":" + c.getCardNumber() + ":" + c.getImageNumber();
+                    boolean isCompanion = c.getAbilities().stream().anyMatch(a -> a instanceof mage.abilities.keyword.CompanionAbility);
+                    if (commanderFormat && !isCompanion) {
+                        commanders.add(c.getName());
+                        commanderPrintings.add(printing);
+                        cards.add(c.getName());
+                    } else if (isCompanion || RustAiBridge.missing(java.util.Collections.singletonList(c.getName())).isEmpty()) {
+                        sideboard.add(c.getName());
+                        sideboardPrintings.add(printing);
+                        if (isCompanion) {
+                            cards.add(c.getName());
+                        }
                     }
+                }
+                if (commanders.size() > 0) {
+                    seat.add("commanders", commanders);
+                    seat.add("commanderPrintings", commanderPrintings);
+                }
+                if (sideboard.size() > 0) {
+                    seat.add("sideboard", sideboard);
+                    seat.add("sideboardPrintings", sideboardPrintings);
                 }
                 if (!isHuman && skillOf != null && skillOf.apply(player.getId()) != null) {
                     aiSkill = skillOf.apply(player.getId());
@@ -301,6 +343,12 @@ public final class RustHost {
             if (careerSetup != null) {
                 cards.addAll(careerSetup.hostCards());
             }
+            for (mage.cards.decks.DeckCardInfo ci : match.getOptions().getPerPlayerEmblemCards()) {
+                cards.add(ci.getCardName());
+            }
+            for (mage.cards.decks.DeckCardInfo ci : match.getOptions().getGlobalEmblemCards()) {
+                cards.add(ci.getCardName());
+            }
             Set<String> missing = RustAiBridge.missing(cards);
             if (!missing.isEmpty()) {
                 logger.info("Rust host: " + names + "'s game doesn't qualify, not verified for Rust ("
@@ -321,6 +369,29 @@ public final class RustHost {
             data.addProperty("startingLife", game.getStartingLife());
             data.addProperty("freeMulligans", game.getMulligan().getFreeMulligans());
             data.addProperty("rollbackTurns", options.rollbackTurnsAllowed);
+            if (match.getOptions().isCustomStartHandSizeEnabled()) {
+                data.addProperty("startHandSize", match.getOptions().getCustomStartHandSize());
+            }
+            data.addProperty("mulliganKind", mulliganKind(game.getMulligan()));
+            if (!match.getOptions().getPerPlayerEmblemCards().isEmpty()) {
+                JsonArray arr = new JsonArray();
+                match.getOptions().getPerPlayerEmblemCards().forEach(ci -> arr.add(ci.getCardName()));
+                data.add("perPlayerEmblems", arr);
+            }
+            if (!match.getOptions().getGlobalEmblemCards().isEmpty()) {
+                JsonArray arr = new JsonArray();
+                match.getOptions().getGlobalEmblemCards().forEach(ci -> arr.add(ci.getCardName()));
+                data.add("globalEmblems", arr);
+            }
+            if (gameType != null) {
+                data.addProperty("gameType", gameType);
+            }
+            if (match.getOptions().getAttackOption() != null) {
+                data.addProperty("attackOption", match.getOptions().getAttackOption().name());
+            }
+            if (match.getPlayers().size() > 2 && users.size() < match.getPlayers().size()) {
+                data.addProperty("endsWhenHumansOut", true);
+            }
             if (aiSkill != null) {
                 data.addProperty("aiSkill", aiSkill);
             }
@@ -401,26 +472,32 @@ public final class RustHost {
         }
     }
 
+    static String mulliganKind(mage.game.mulligan.Mulligan mulligan) {
+        if (mulligan instanceof mage.game.mulligan.SmoothedLondonMulligan) {
+            return "SmoothedLondon";
+        }
+        if (mulligan instanceof mage.game.mulligan.VancouverMulligan) {
+            return "Vancouver";
+        }
+        if (mulligan instanceof mage.game.mulligan.ParisMulligan) {
+            return "Paris";
+        }
+        if (mulligan instanceof mage.game.mulligan.CanadianHighlanderMulligan) {
+            return "CanadianHighlander";
+        }
+        return "London";
+    }
+
     /**
-     * Why a game stays on Java for an option the host doesn't play, or null: another game type than a plain duel
-     * (Commander, Brawl… have a command zone), a mulligan other than London, another starting hand size, emblems or
-     * planes the table adds.
+     * Why a game stays on Java for an option the host doesn't play, or null.
      */
     static String unplayedOption(Match match, Game game) {
         mage.game.match.MatchOptions o = match.getOptions();
-        if (o.getGameType() != null && !o.getGameType().equals("Two Player Duel")) {
+        if (o.getGameType() != null && !SUPPORTED_GAME_TYPES.contains(o.getGameType())) {
             return "its game type (" + o.getGameType() + ")";
         }
-        mage.game.mulligan.Mulligan mulligan = game.getMulligan();
-        if (!(mulligan instanceof mage.game.mulligan.LondonMulligan)
-                || mulligan instanceof mage.game.mulligan.SmoothedLondonMulligan) {
-            return "its mulligan (" + (mulligan == null ? "none" : mulligan.getClass().getSimpleName()) + ")";
-        }
-        if (o.isCustomStartHandSizeEnabled() && o.getCustomStartHandSize() != 7) {
-            return "its starting hand size";
-        }
-        if (o.isPlaneChase() || !o.getPerPlayerEmblemCards().isEmpty() || !o.getGlobalEmblemCards().isEmpty()) {
-            return "its planes or emblems";
+        if (o.isPlaneChase()) {
+            return "planechase";
         }
         return null;
     }
