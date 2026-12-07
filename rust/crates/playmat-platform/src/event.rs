@@ -650,6 +650,43 @@ impl EventManager {
         std::mem::take(&mut self.state.lock().unwrap().callbacks)
     }
 
+    /// Returns `TableView`-shaped summaries for all active tournaments (for `roomGetAllTables`).
+    pub fn list_tables(&self) -> Value {
+        let st = self.state.lock().unwrap();
+        let list: Vec<Value> = st
+            .tournaments
+            .values()
+            .map(|t| {
+                json!({
+                    "tableId": t.table_id,
+                    "tournamentId": t.tournament_id,
+                    "roomId": t.room_id,
+                    "name": t.name,
+                    "controllerName": t.owner,
+                    "gameType": t.tournament_type,
+                    "deckType": "Limited",
+                    "tableState": format!("{:?}", t.state),
+                    "tableStateText": format!("{:?}", t.state),
+                    "seatsCount": t.max_players,
+                    "filledSeats": t.players.len(),
+                    "createTime": t.created_ms,
+                    "tournament": true,
+                })
+            })
+            .collect();
+        Value::Array(list)
+    }
+
+    pub fn tournament_chat_id(&self, id: &str) -> Option<String> {
+        let st = self.state.lock().unwrap();
+        let tid = st
+            .by_table
+            .get(id)
+            .cloned()
+            .or_else(|| st.tournaments.contains_key(id).then(|| id.to_string()))?;
+        Some(format!("tourney-chat-{tid}"))
+    }
+
     /// Submits a constructed Limited deck for `user` in a tournament (`deckSubmit` / `submitDeck`).
     pub fn submit_limited_deck(
         &self,

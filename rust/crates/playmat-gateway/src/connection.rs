@@ -278,6 +278,15 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
             while let Some(push) = hub_rx.recv().await {
                 match push {
                     playmat_platform::session::PushEvent::Event(event) => {
+                        if app.hosts.enabled && event.get("method").and_then(Value::as_str) == Some("HOST_GAME") {
+                            let (connection, user) = {
+                                let caller = shared.caller.lock().unwrap();
+                                (caller.connection, caller.user.clone())
+                            };
+                            let subscriber = crate::host::Subscriber { connection, events: shared.host_events.clone() };
+                            app.hosts.start(&event, subscriber, user, app.config.java_url.clone());
+                            continue;
+                        }
                         let Value::Object(mut event) = event else { continue };
                         let text = {
                             let mut states = shared.states.lock().unwrap();

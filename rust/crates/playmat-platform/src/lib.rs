@@ -15,10 +15,13 @@ pub mod deckimport;
 pub mod decks;
 pub mod dice;
 pub mod event;
+pub mod game_api;
 pub mod limited;
+pub mod lobby;
 pub mod payouts;
 pub mod search;
 pub mod session;
+pub mod solo;
 pub mod support;
 pub mod validate;
 
@@ -38,6 +41,18 @@ use tracing::{debug, info, warn};
 const CATALOG_METHODS: [&str; 5] =
     ["lookupCards", "getExpansionSets", "getBasicLandSets", "searchCards", "deckValidate"];
 
+const CATALOG_META_METHODS: [&str; 9] = [
+    "serverGetMainRoomId",
+    "serverGetPromotionMessages",
+    "getServerState",
+    "getGameTypes",
+    "getTournamentGameTypes",
+    "getTournamentTypes",
+    "getPlayerTypes",
+    "getDeckTypes",
+    "getDraftCubes",
+];
+
 pub struct Platform {
     catalog_path: Option<PathBuf>,
     /// None until the file exists (the server writes it after its first start): the methods stay with Java
@@ -52,6 +67,12 @@ pub struct Platform {
     pub events: Arc<event::EventManager>,
     /// Session hub, auth, account lifecycle, staff, settings, and webhooks (Stage 3A)
     pub sessions: Option<Arc<session::SessionManager>>,
+    /// Lobby rooms, tables, seats, chat, and presence (Stage 3B)
+    pub lobby: Option<Arc<lobby::LobbyManager>>,
+    /// Replays and game fallback/host accounting (Stage 3B)
+    pub games: Option<Arc<game_api::GameManager>>,
+    /// Solo saves, what-if, batches, ghosts, content packs, leaderboards, and inbox (Stage 3B)
+    pub solo: Option<Arc<solo::SoloManager>>,
 }
 
 impl Platform {
@@ -66,19 +87,117 @@ impl Platform {
         admin: Option<AdminStores>,
         sessions: Option<Arc<session::SessionManager>>,
     ) -> Arc<Platform> {
+        Self::with_services(catalog, decks, admin, event::EventManager::new(), sessions, None, None, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn with_services(
+        catalog: Option<PathBuf>,
+        decks: Option<DeckStore>,
+        admin: Option<AdminStores>,
+        events: Arc<event::EventManager>,
+        sessions: Option<Arc<session::SessionManager>>,
+        lobby: Option<Arc<lobby::LobbyManager>>,
+        games: Option<Arc<game_api::GameManager>>,
+        solo: Option<Arc<solo::SoloManager>>,
+    ) -> Arc<Platform> {
         Arc::new(Platform {
             catalog_path: catalog,
             catalog: RwLock::new(None),
             decks,
             imports: DeckImports::new(),
             admin,
-            events: event::EventManager::new(),
+            events,
             sessions,
+            lobby,
+            games,
+            solo,
         })
     }
 
     pub fn catalog(&self) -> Option<Arc<Catalog>> {
         self.catalog.read().unwrap().clone()
+    }
+
+    async fn catalog_meta_call(&self, method: &str) -> Outcome {
+        use serde_json::json;
+        if method == "serverGetMainRoomId" {
+            return Outcome::Result(Value::String(lobby::MAIN_ROOM_ID.to_string()));
+        }
+        if method == "serverGetPromotionMessages" {
+            return Outcome::Result(json!([]));
+        }
+        let cat = self.catalog();
+        if let Some(c) = cat.as_deref() {
+            if let Some(val) = c.static_result(method).await {
+                return Outcome::Result(val);
+            }
+        }
+        let game_types = json!([
+            {"name": "Two Player Duel", "minPlayers": 2, "maxPlayers": 2, "useAttackOption": false, "useRange": false},
+            {"name": "Commander Two Player Duel", "minPlayers": 2, "maxPlayers": 2, "useAttackOption": false, "useRange": false},
+            {"name": "Commander Free For All", "minPlayers": 3, "maxPlayers": 6, "useAttackOption": true, "useRange": true},
+            {"name": "Brawl Two Player Duel", "minPlayers": 2, "maxPlayers": 2, "useAttackOption": false, "useRange": false},
+            {"name": "Brawl Free For All", "minPlayers": 3, "maxPlayers": 6, "useAttackOption": true, "useRange": true},
+            {"name": "Oathbreaker Two Player Duel", "minPlayers": 2, "maxPlayers": 2, "useAttackOption": false, "useRange": false},
+            {"name": "Oathbreaker Free For All", "minPlayers": 3, "maxPlayers": 6, "useAttackOption": true, "useRange": true},
+            {"name": "Free For All", "minPlayers": 3, "maxPlayers": 6, "useAttackOption": true, "useRange": true},
+            {"name": "Tiny Leaders Two Player Duel", "minPlayers": 2, "maxPlayers": 2, "useAttackOption": false, "useRange": false},
+            {"name": "Two Headed Giant Duel", "minPlayers": 4, "maxPlayers": 4, "useAttackOption": false, "useRange": false}
+        ]);
+        let tourney_types = json!([
+            {"name": "Booster Draft Elimination", "limited": true, "draft": true, "cubeBooster": false, "elimination": true, "numBoosters": 3},
+            {"name": "Booster Draft Swiss", "limited": true, "draft": true, "cubeBooster": false, "elimination": false, "numBoosters": 3},
+            {"name": "Booster Draft Swiss (Cube)", "limited": true, "draft": true, "cubeBooster": true, "elimination": false, "numBoosters": 3},
+            {"name": "Sealed Elimination", "limited": true, "draft": false, "cubeBooster": false, "elimination": true, "numBoosters": 6},
+            {"name": "Sealed Swiss", "limited": true, "draft": false, "cubeBooster": false, "elimination": false, "numBoosters": 6},
+            {"name": "Constructed Elimination", "limited": false, "draft": false, "cubeBooster": false, "elimination": true, "numBoosters": 0},
+            {"name": "Constructed Swiss", "limited": false, "draft": false, "cubeBooster": false, "elimination": false, "numBoosters": 0}
+        ]);
+        let player_types = json!(["Human", "Computer - mad", "Computer - draftbot"]);
+        let deck_types = match cat.as_deref() {
+            Some(c) => c.static_result("getDeckTypes").await,
+            None => None,
+        }
+        .unwrap_or_else(|| {
+            json!([
+                "Constructed - Standard",
+                "Constructed - Pioneer",
+                "Constructed - Modern",
+                "Constructed - Legacy",
+                "Constructed - Vintage",
+                "Constructed - Pauper",
+                "Constructed - Commander",
+                "Constructed - Brawl",
+                "Constructed - Oathbreaker",
+                "Constructed - Tiny Leaders",
+                "Constructed - Freeform",
+                "Limited"
+            ])
+        });
+        let draft_cubes = match cat.as_deref() {
+            Some(c) => c.static_result("getDraftCubes").await,
+            None => None,
+        }
+        .unwrap_or_else(|| json!(["Vintage Cube", "Legacy Cube", "Modern Cube", "Pauper Cube"]));
+        match method {
+            "getGameTypes" | "getTournamentGameTypes" => Outcome::Result(game_types),
+            "getTournamentTypes" => Outcome::Result(tourney_types),
+            "getPlayerTypes" => Outcome::Result(player_types),
+            "getDeckTypes" => Outcome::Result(deck_types),
+            "getDraftCubes" => Outcome::Result(draft_cubes),
+            "getServerState" => Outcome::Result(json!({
+                "serverVersion": "playmat-rust-1.0",
+                "gameTypes": game_types,
+                "tournamentGameTypes": game_types,
+                "tournamentTypes": tourney_types,
+                "playerTypes": player_types,
+                "deckTypes": deck_types,
+                "draftCubes": draft_cubes,
+                "testMode": self.sessions.as_ref().is_some_and(|s| s.config.test_mode),
+            })),
+            _ => Outcome::error(playmat_protocol::jsonrpc::METHOD_NOT_FOUND, "Unknown catalog method"),
+        }
     }
 
     /// Career payouts from Java's `payout_events` (docs/rust/Payouts.md): on `rust` pays what Java leaves pending, on
@@ -141,11 +260,15 @@ impl Platform {
 impl Handlers for Platform {
     fn handles(&self, method: &str) -> bool {
         (CATALOG_METHODS.contains(&method) && self.catalog.read().unwrap().is_some())
+            || CATALOG_META_METHODS.contains(&method)
             || (decks::METHODS.contains(&method) && self.decks.is_some())
             || deckimport::METHODS.contains(&method)
             || self.events.handles(method)
             || self.admin.as_ref().is_some_and(|admin| admin.handles(method))
             || self.sessions.as_ref().is_some_and(|sessions| sessions.handles(method))
+            || self.lobby.as_ref().is_some_and(|lobby| lobby.handles(method))
+            || self.games.as_ref().is_some_and(|games| games.handles(method))
+            || self.solo.as_ref().is_some_and(|solo| solo.handles(method))
     }
 
     fn difference(&self, method: &str, java: &Value, rust: &Value) -> Option<String> {
@@ -157,6 +280,9 @@ impl Handlers for Platform {
     }
 
     async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
+        if CATALOG_META_METHODS.contains(&request.method.as_str()) {
+            return self.catalog_meta_call(&request.method).await;
+        }
         if let (Some(decks), true) = (&self.decks, decks::METHODS.contains(&request.method.as_str())) {
             return decks.call(caller, request, true).await;
         }
@@ -169,6 +295,15 @@ impl Handlers for Platform {
         }
         if let Some(sessions) = self.sessions.as_ref().filter(|s| s.handles(&request.method)) {
             return sessions.call(caller, request).await;
+        }
+        if let Some(lobby) = self.lobby.as_ref().filter(|l| l.handles(&request.method)) {
+            return lobby.call(caller, request).await;
+        }
+        if let Some(games) = self.games.as_ref().filter(|g| g.handles(&request.method)) {
+            return games.call(caller, request).await;
+        }
+        if let Some(solo) = self.solo.as_ref().filter(|s| s.handles(&request.method)) {
+            return solo.call(caller, request).await;
         }
         match request.method.as_str() {
             "deckImportSources" => return Outcome::Result(self.imports.sources()),

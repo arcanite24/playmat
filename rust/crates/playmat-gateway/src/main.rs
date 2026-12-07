@@ -88,11 +88,36 @@ async fn main() {
     // the platform service's calls (phase 2 & stage 3); which of them Rust answers is the routing table's choice
     let sessions = playmat_platform::session::SessionManager::from_env().await;
     let accounts_enabled = sessions.accounts_enabled();
-    let platform = playmat_platform::Platform::with_sessions(
+    let events = playmat_platform::event::EventManager::new();
+    let db_dir = std::env::var("XMAGE_PLATFORM_DB_DIR")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .map(std::path::PathBuf::from);
+    let lobby = playmat_platform::lobby::LobbyManager::open_dir(db_dir.as_deref(), sessions.clone(), events.clone())
+        .await
+        .expect("lobby manager");
+    let games = playmat_platform::game_api::GameManager::from_env(sessions.clone(), lobby.clone());
+    let solo = playmat_platform::solo::SoloManager::open(
+        db_dir.as_ref().map(|d| d.join("solo.db")).as_deref(),
+        db_dir
+            .as_ref()
+            .map(|d| d.join("content_packs"))
+            .unwrap_or_else(|| std::path::PathBuf::from("content_packs")),
+        sessions.clone(),
+        lobby.clone(),
+        games.clone(),
+    )
+    .await
+    .expect("solo manager");
+    let platform = playmat_platform::Platform::with_services(
         app_catalog(),
         app_decks().await,
         app_admin().await,
+        events,
         Some(sessions.clone()),
+        Some(lobby),
+        Some(games),
+        Some(solo),
     );
     tokio::spawn(platform.clone().watch());
     let hosts = Arc::new(host::Hosts::new(config.rust_host));
