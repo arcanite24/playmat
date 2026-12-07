@@ -29468,7 +29468,8 @@ mod tests {
         assert!(!state_based_actions(&mut game));
 
         // 702.102e: a bestowed Aura on a non-creature detaches and reports SBA progress
-        let bestow_def = db.iter().find(|d| d.has_bestow()).cloned();
+        // Use a deterministic bestow creature (not Trickster's Elk, which animates the attached permanent into a creature)
+        let bestow_def = db.get("Boon Satyr");
         if let Some(bestow_def) = bestow_def {
             let mut aura_def = (*bestow_def).clone();
             aura_def.become_aura();
