@@ -109,7 +109,22 @@ async fn main() {
     )
     .await
     .expect("solo manager");
-    let platform = playmat_platform::Platform::with_services(
+    let ladder = playmat_platform::ladder::LadderManager::open(
+        db_dir.as_ref().map(|d| d.join("ladder.db")).as_deref(),
+        sessions.clone(),
+        lobby.clone(),
+        solo.clone(),
+    )
+    .await
+    .expect("ladder manager");
+    let career_modes = playmat_platform::career_modes::CareerModesManager::open(
+        db_dir.as_ref().map(|d| d.join("career.db")).as_deref(),
+        sessions.clone(),
+    )
+    .await
+    .expect("career modes manager");
+    let admin_live = playmat_platform::admin_live::AdminLiveManager::new(sessions.clone(), lobby.clone());
+    let platform = playmat_platform::Platform::with_all_services(
         app_catalog(),
         app_decks().await,
         app_admin().await,
@@ -118,6 +133,9 @@ async fn main() {
         Some(lobby),
         Some(games),
         Some(solo),
+        Some(ladder),
+        Some(career_modes),
+        Some(admin_live),
     );
     tokio::spawn(platform.clone().watch());
     let hosts = Arc::new(host::Hosts::new(config.rust_host));
