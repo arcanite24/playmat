@@ -125,7 +125,8 @@ public final class RustHost {
         return lower.contains("commander") || lower.contains("brawl") || lower.contains("oathbreaker") || lower.contains("tiny leaders");
     }
 
-    static final Set<String> HOSTED_CAREER_KINDS = new java.util.HashSet<>(java.util.Arrays.asList("duel", "campaign", "gauntlet", "challenge"));
+    static final Set<String> HOSTED_CAREER_KINDS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "duel", "campaign", "gauntlet", "challenge", "trial", "puzzle", "horde", "archenemy", "thg", "limited"));
 
     /**
      * A game whose human has been gone, or connected without a hosting gateway, this long ends as their loss (as a
@@ -345,6 +346,12 @@ public final class RustHost {
             if (careerSetup != null) {
                 cards.addAll(careerSetup.hostCards());
             }
+            for (mage.cards.decks.DeckCardInfo ci : match.getOptions().getPerPlayerEmblemCards()) {
+                cards.add(ci.getCardName());
+            }
+            for (mage.cards.decks.DeckCardInfo ci : match.getOptions().getGlobalEmblemCards()) {
+                cards.add(ci.getCardName());
+            }
             Set<String> missing = RustAiBridge.missing(cards);
             if (!missing.isEmpty()) {
                 logger.info("Rust host: " + names + "'s game doesn't qualify, not verified for Rust ("
@@ -365,6 +372,20 @@ public final class RustHost {
             data.addProperty("startingLife", game.getStartingLife());
             data.addProperty("freeMulligans", game.getMulligan().getFreeMulligans());
             data.addProperty("rollbackTurns", options.rollbackTurnsAllowed);
+            if (match.getOptions().isCustomStartHandSizeEnabled()) {
+                data.addProperty("startHandSize", match.getOptions().getCustomStartHandSize());
+            }
+            data.addProperty("mulliganKind", mulliganKind(game.getMulligan()));
+            if (!match.getOptions().getPerPlayerEmblemCards().isEmpty()) {
+                JsonArray arr = new JsonArray();
+                match.getOptions().getPerPlayerEmblemCards().forEach(ci -> arr.add(ci.getCardName()));
+                data.add("perPlayerEmblems", arr);
+            }
+            if (!match.getOptions().getGlobalEmblemCards().isEmpty()) {
+                JsonArray arr = new JsonArray();
+                match.getOptions().getGlobalEmblemCards().forEach(ci -> arr.add(ci.getCardName()));
+                data.add("globalEmblems", arr);
+            }
             if (gameType != null) {
                 data.addProperty("gameType", gameType);
             }
@@ -454,26 +475,32 @@ public final class RustHost {
         }
     }
 
+    static String mulliganKind(mage.game.mulligan.Mulligan mulligan) {
+        if (mulligan instanceof mage.game.mulligan.SmoothedLondonMulligan) {
+            return "SmoothedLondon";
+        }
+        if (mulligan instanceof mage.game.mulligan.VancouverMulligan) {
+            return "Vancouver";
+        }
+        if (mulligan instanceof mage.game.mulligan.ParisMulligan) {
+            return "Paris";
+        }
+        if (mulligan instanceof mage.game.mulligan.CanadianHighlanderMulligan) {
+            return "CanadianHighlander";
+        }
+        return "London";
+    }
+
     /**
-     * Why a game stays on Java for an option the host doesn't play, or null: another game type than a plain duel
-     * (Commander, Brawl… have a command zone), a mulligan other than London, another starting hand size, emblems or
-     * planes the table adds.
+     * Why a game stays on Java for an option the host doesn't play, or null.
      */
     static String unplayedOption(Match match, Game game) {
         mage.game.match.MatchOptions o = match.getOptions();
         if (o.getGameType() != null && !SUPPORTED_GAME_TYPES.contains(o.getGameType())) {
             return "its game type (" + o.getGameType() + ")";
         }
-        mage.game.mulligan.Mulligan mulligan = game.getMulligan();
-        if (!(mulligan instanceof mage.game.mulligan.LondonMulligan)
-                || mulligan instanceof mage.game.mulligan.SmoothedLondonMulligan) {
-            return "its mulligan (" + (mulligan == null ? "none" : mulligan.getClass().getSimpleName()) + ")";
-        }
-        if (o.isCustomStartHandSizeEnabled() && o.getCustomStartHandSize() != 7) {
-            return "its starting hand size";
-        }
-        if (o.isPlaneChase() || !o.getPerPlayerEmblemCards().isEmpty() || !o.getGlobalEmblemCards().isEmpty()) {
-            return "its planes or emblems";
+        if (o.isPlaneChase()) {
+            return "planechase";
         }
         return null;
     }

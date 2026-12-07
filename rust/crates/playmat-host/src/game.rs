@@ -261,6 +261,14 @@ pub struct TableRules {
     pub ends_when_humans_out: bool,
     /// optional team assignment per seat (empty = FFA / 2P; equal team ids = allies, e.g. Two-Headed Giant)
     pub ally_teams: Vec<u8>,
+    /// custom starting hand size (default 7)
+    pub start_hand_size: usize,
+    /// mulligan rule ("London", "SmoothedLondon", "Vancouver", "Paris", "CanadianHighlander")
+    pub mulligan_kind: String,
+    /// per-player table emblem card names (`MatchOptions.perPlayerEmblemCards`)
+    pub per_player_emblems: Vec<String>,
+    /// global table emblem card names (`MatchOptions.globalEmblemCards`)
+    pub global_emblems: Vec<String>,
 }
 
 /// A side's edge: its life set, then a life bonus, extra cards, permanents and an emblem (`CareerSetup.edge`), and
@@ -367,12 +375,371 @@ pub struct Personality {
     pub patience: i32,
 }
 
-/// What a Career table starts with: the human's edge (`you`), the opponent's, and the opponent's personality
+/// One side of a fixed Career Puzzle/Trial setup
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct PuzzleSideSetup {
+    pub life: Option<i32>,
+    pub hand: Vec<String>,
+    pub library: Vec<String>,
+    pub battlefield: Vec<(String, bool)>,
+    pub graveyard: Vec<String>,
+}
+
+impl PuzzleSideSetup {
+    fn of(v: &Value) -> Self {
+        let strs = |x: &Value| -> Vec<String> {
+            x.as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect()).unwrap_or_default()
+        };
+        let battlefield = v["battlefield"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|p| {
+                        if let Some(s) = p.as_str() {
+                            let (name, tapped) = s.split_once('|').map_or((s, false), |(n, f)| (n, f == "tapped"));
+                            Some((name.trim().to_string(), tapped))
+                        } else {
+                            Some((p["name"].as_str()?.to_string(), p["tapped"].as_bool().unwrap_or(false)))
+                        }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self {
+            life: v["life"].as_i64().map(|n| n as i32),
+            hand: strs(&v["hand"]),
+            library: strs(&v["library"]),
+            battlefield,
+            graveyard: strs(&v["graveyard"]),
+        }
+    }
+
+    fn json(&self) -> Value {
+        let mut v = json!({
+            "hand": self.hand,
+            "library": self.library,
+            "battlefield": self.battlefield.iter().map(|(n, t)| json!({"name": n, "tapped": t})).collect::<Vec<_>>(),
+            "graveyard": self.graveyard,
+        });
+        if let Some(l) = self.life {
+            v["life"] = json!(l);
+        }
+        v
+    }
+
+    fn engine(&self, db: &CardDb) -> playmat_engine::career::PuzzleSide {
+        playmat_engine::career::PuzzleSide {
+            life: self.life,
+            hand: self.hand.iter().filter_map(|n| db.get(n)).collect(),
+            library: self.library.iter().filter_map(|n| db.get(n)).collect(),
+            battlefield: self.battlefield.iter().filter_map(|(n, t)| Some((db.get(n)?, *t))).collect(),
+            graveyard: self.graveyard.iter().filter_map(|n| db.get(n)).collect(),
+        }
+    }
+}
+
+/// Career Puzzle or Trial setup (`CareerSetup.Puzzle`)
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct PuzzleSetup {
+    pub name: Option<String>,
+    pub text: Option<String>,
+    pub opponent_first: bool,
+    pub goal: String,
+    pub protect: Option<String>,
+    pub you: PuzzleSideSetup,
+    pub opponent: PuzzleSideSetup,
+}
+
+impl PuzzleSetup {
+    fn of(v: &Value) -> Option<Self> {
+        if !v.is_object() {
+            return None;
+        }
+        Some(Self {
+            name: v["name"].as_str().map(String::from),
+            text: v["text"].as_str().map(String::from),
+            opponent_first: v["opponentFirst"].as_bool().unwrap_or(false),
+            goal: v["goal"].as_str().unwrap_or("win").to_string(),
+            protect: v["protect"].as_str().map(String::from),
+            you: PuzzleSideSetup::of(&v["you"]),
+            opponent: PuzzleSideSetup::of(&v["opponent"]),
+        })
+    }
+
+    fn json(&self) -> Value {
+        let mut v = json!({
+            "opponentFirst": self.opponent_first,
+            "goal": self.goal,
+            "you": self.you.json(),
+            "opponent": self.opponent.json(),
+        });
+        if let Some(n) = &self.name {
+            v["name"] = json!(n);
+        }
+        if let Some(t) = &self.text {
+            v["text"] = json!(t);
+        }
+        if let Some(p) = &self.protect {
+            v["protect"] = json!(p);
+        }
+        v
+    }
+
+    fn engine(&self, db: &CardDb) -> playmat_engine::career::PuzzleSpec {
+        let goal = if let Some(card) = self.protect.as_ref().filter(|s| !s.is_empty()) {
+            playmat_engine::career::PuzzleGoal::Protect(card.clone())
+        } else if self.goal.eq_ignore_ascii_case("survive") {
+            playmat_engine::career::PuzzleGoal::Survive
+        } else {
+            playmat_engine::career::PuzzleGoal::WinThisTurn
+        };
+        playmat_engine::career::PuzzleSpec {
+            name: self.name.clone(),
+            text: self.text.clone(),
+            opponent_first: self.opponent_first,
+            goal,
+            you: self.you.engine(db),
+            opponent: self.opponent.engine(db),
+        }
+    }
+}
+
+/// Career Horde setup (`CareerSetup.HordeRules`)
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct HordeSetup {
+    pub name: Option<String>,
+    pub survive: i32,
+    pub flip: i32,
+    pub ramp_every: i32,
+    pub life: Option<i32>,
+    pub player_life: Option<i32>,
+}
+
+impl HordeSetup {
+    fn of(v: &Value) -> Option<Self> {
+        if !v.is_object() {
+            return None;
+        }
+        Some(Self {
+            name: v["name"].as_str().map(String::from),
+            survive: v["survive"].as_i64().unwrap_or(8) as i32,
+            flip: v["flip"].as_i64().unwrap_or(1) as i32,
+            ramp_every: v["rampEvery"].as_i64().unwrap_or(2) as i32,
+            life: v["life"].as_i64().map(|n| n as i32),
+            player_life: v["playerLife"].as_i64().map(|n| n as i32),
+        })
+    }
+
+    fn json(&self) -> Value {
+        let mut v = json!({"survive": self.survive, "flip": self.flip, "rampEvery": self.ramp_every});
+        if let Some(n) = &self.name {
+            v["name"] = json!(n);
+        }
+        if let Some(l) = self.life {
+            v["life"] = json!(l);
+        }
+        if let Some(l) = self.player_life {
+            v["playerLife"] = json!(l);
+        }
+        v
+    }
+
+    fn engine(&self) -> playmat_engine::career::HordeSpec {
+        playmat_engine::career::HordeSpec {
+            name: self.name.clone(),
+            survive: self.survive,
+            flip: self.flip,
+            ramp_every: self.ramp_every,
+            life: self.life,
+            player_life: self.player_life,
+        }
+    }
+}
+
+/// One Career Archenemy Scheme (`CareerSetup.SchemeSpec`)
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct SchemeSetup {
+    pub name: String,
+    pub text: String,
+    pub damage_opponents: i32,
+    pub life_loss_opponents: i32,
+    pub gain_life: i32,
+    pub draw_cards: i32,
+    pub opponents_discard: i32,
+    pub permanents: Vec<(String, bool)>,
+    pub emblem: Option<String>,
+}
+
+impl SchemeSetup {
+    fn of(v: &Value) -> Option<Self> {
+        if !v.is_object() {
+            return None;
+        }
+        let permanents = v["permanents"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .filter_map(|p| {
+                        if let Some(s) = p.as_str() {
+                            let (name, tapped) = s.split_once('|').map_or((s, false), |(n, f)| (n, f == "tapped"));
+                            Some((name.trim().to_string(), tapped))
+                        } else {
+                            Some((p["name"].as_str()?.to_string(), p["tapped"].as_bool().unwrap_or(false)))
+                        }
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        Some(Self {
+            name: v["name"].as_str().unwrap_or("Scheme").to_string(),
+            text: v["text"].as_str().unwrap_or("").to_string(),
+            damage_opponents: v["damageOpponents"].as_i64().unwrap_or(0) as i32,
+            life_loss_opponents: v["lifeLossOpponents"].as_i64().unwrap_or(0) as i32,
+            gain_life: v["gainLife"].as_i64().unwrap_or(0) as i32,
+            draw_cards: v["drawCards"].as_i64().unwrap_or(0) as i32,
+            opponents_discard: v["opponentsDiscard"].as_i64().unwrap_or(0) as i32,
+            permanents,
+            emblem: v["emblem"].as_str().filter(|s| !s.is_empty()).map(String::from),
+        })
+    }
+
+    fn json(&self) -> Value {
+        let mut v = json!({
+            "name": self.name,
+            "text": self.text,
+            "damageOpponents": self.damage_opponents,
+            "lifeLossOpponents": self.life_loss_opponents,
+            "gainLife": self.gain_life,
+            "drawCards": self.draw_cards,
+            "opponentsDiscard": self.opponents_discard,
+            "permanents": self.permanents.iter().map(|(n, t)| json!({"name": n, "tapped": t})).collect::<Vec<_>>(),
+        });
+        if let Some(e) = &self.emblem {
+            v["emblem"] = json!(e);
+        }
+        v
+    }
+
+    fn engine(&self, db: &CardDb) -> playmat_engine::career::SchemeSpec {
+        playmat_engine::career::SchemeSpec {
+            name: self.name.clone(),
+            text: self.text.clone(),
+            damage_opponents: self.damage_opponents,
+            life_loss_opponents: self.life_loss_opponents,
+            gain_life: self.gain_life,
+            draw_cards: self.draw_cards,
+            opponents_discard: self.opponents_discard,
+            permanents: self.permanents.iter().filter_map(|(n, t)| Some((db.get(n)?, *t))).collect(),
+            emblem: self.emblem.as_ref().and_then(|n| db.get(n)),
+        }
+    }
+}
+
+/// Career Archenemy setup (`CareerSetup.ArchenemyRules`)
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct ArchenemySetup {
+    pub name: Option<String>,
+    pub player_is_archenemy: bool,
+    pub archenemy_life: i32,
+    pub challenger_life: i32,
+    pub schemes: Vec<SchemeSetup>,
+}
+
+impl ArchenemySetup {
+    fn of(v: &Value) -> Option<Self> {
+        if !v.is_object() {
+            return None;
+        }
+        Some(Self {
+            name: v["name"].as_str().map(String::from),
+            player_is_archenemy: v["playerIsArchenemy"].as_bool().unwrap_or(false),
+            archenemy_life: v["archenemyLife"].as_i64().unwrap_or(60) as i32,
+            challenger_life: v["challengerLife"].as_i64().unwrap_or(20) as i32,
+            schemes: v["schemes"]
+                .as_array()
+                .map(|a| a.iter().filter_map(SchemeSetup::of).collect())
+                .unwrap_or_default(),
+        })
+    }
+
+    fn json(&self) -> Value {
+        let mut v = json!({
+            "playerIsArchenemy": self.player_is_archenemy,
+            "archenemyLife": self.archenemy_life,
+            "challengerLife": self.challenger_life,
+            "schemes": self.schemes.iter().map(SchemeSetup::json).collect::<Vec<_>>(),
+        });
+        if let Some(n) = &self.name {
+            v["name"] = json!(n);
+        }
+        v
+    }
+
+    fn engine(&self, db: &CardDb) -> playmat_engine::career::ArchenemySpec {
+        playmat_engine::career::ArchenemySpec {
+            name: self.name.clone(),
+            player_is_archenemy: self.player_is_archenemy,
+            archenemy_life: self.archenemy_life,
+            challenger_life: self.challenger_life,
+            schemes: self.schemes.iter().map(|s| s.engine(db)).collect(),
+        }
+    }
+}
+
+/// Career Two-Headed Giant setup (`CareerSetup.TwoHeadedGiantSpec`)
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct ThgSetup {
+    pub name: Option<String>,
+    pub partner_name: Option<String>,
+    pub team_life: i32,
+    pub commander: bool,
+}
+
+impl ThgSetup {
+    fn of(v: &Value) -> Option<Self> {
+        if !v.is_object() {
+            return None;
+        }
+        Some(Self {
+            name: v["name"].as_str().map(String::from),
+            partner_name: v["partnerName"].as_str().map(String::from),
+            team_life: v["teamLife"].as_i64().unwrap_or(30) as i32,
+            commander: v["commander"].as_bool().unwrap_or(false),
+        })
+    }
+
+    fn json(&self) -> Value {
+        let mut v = json!({"teamLife": self.team_life, "commander": self.commander});
+        if let Some(n) = &self.name {
+            v["name"] = json!(n);
+        }
+        if let Some(p) = &self.partner_name {
+            v["partnerName"] = json!(p);
+        }
+        v
+    }
+
+    fn engine(&self) -> playmat_engine::career::ThgSpec {
+        playmat_engine::career::ThgSpec {
+            name: self.name.clone(),
+            partner_name: self.partner_name.clone(),
+            team_life: self.team_life,
+            commander: self.commander,
+        }
+    }
+}
+
+/// What a Career table starts with: the human's edge (`you`), the opponent's, personality, and special modes
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct CareerSetup {
     pub you: Option<Edge>,
     pub opponent: Option<Edge>,
     pub personality: Option<Personality>,
+    pub puzzle: Option<PuzzleSetup>,
+    pub horde: Option<HordeSetup>,
+    pub archenemy: Option<ArchenemySetup>,
+    pub thg: Option<ThgSetup>,
+    pub pod: bool,
 }
 
 impl Edge {
@@ -446,6 +813,11 @@ impl CareerSetup {
                 risk: lean("risk"),
                 patience: lean("patience"),
             }),
+            puzzle: PuzzleSetup::of(&v["puzzle"]),
+            horde: HordeSetup::of(&v["horde"]),
+            archenemy: ArchenemySetup::of(&v["archenemy"]),
+            thg: ThgSetup::of(&v["thg"]),
+            pod: v["pod"].as_bool().unwrap_or(false),
         })
     }
 
@@ -459,6 +831,21 @@ impl CareerSetup {
         }
         if let Some(p) = &self.personality {
             v["personality"] = json!({"aggression": p.aggression, "risk": p.risk, "patience": p.patience});
+        }
+        if let Some(pz) = &self.puzzle {
+            v["puzzle"] = pz.json();
+        }
+        if let Some(h) = &self.horde {
+            v["horde"] = h.json();
+        }
+        if let Some(a) = &self.archenemy {
+            v["archenemy"] = a.json();
+        }
+        if let Some(t) = &self.thg {
+            v["thg"] = t.json();
+        }
+        if self.pod {
+            v["pod"] = json!(true);
         }
         v
     }
@@ -482,6 +869,10 @@ impl Default for TableRules {
             attack_option: None,
             ends_when_humans_out: false,
             ally_teams: Vec::new(),
+            start_hand_size: 7,
+            mulligan_kind: "London".into(),
+            per_player_emblems: Vec::new(),
+            global_emblems: Vec::new(),
         }
     }
 }
@@ -490,6 +881,9 @@ impl TableRules {
     /// The JSON `HOST_GAME` carries them as (`startingLife`, `freeMulligans`, `aiSkill`); a missing one is the default
     pub fn of(v: &Value) -> TableRules {
         let d = TableRules::default();
+        let strs = |x: &Value| -> Vec<String> {
+            x.as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(String::from)).collect()).unwrap_or_default()
+        };
         TableRules {
             starting_life: v["startingLife"].as_i64().map(|n| n as i32).unwrap_or(d.starting_life),
             free_mulligans: v["freeMulligans"].as_u64().map(|n| n as u32).unwrap_or(d.free_mulligans),
@@ -509,6 +903,17 @@ impl TableRules {
                 .as_array()
                 .map(|a| a.iter().filter_map(|x| x.as_u64().map(|n| n as u8)).collect())
                 .unwrap_or_default(),
+            start_hand_size: v["startHandSize"]
+                .as_u64()
+                .map(|n| (n as usize).clamp(1, 20))
+                .unwrap_or(d.start_hand_size),
+            mulligan_kind: v["mulliganKind"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .unwrap_or(d.mulligan_kind),
+            per_player_emblems: strs(&v["perPlayerEmblems"]),
+            global_emblems: strs(&v["globalEmblems"]),
         }
     }
 
@@ -548,6 +953,18 @@ impl TableRules {
         }
         if !self.ally_teams.is_empty() {
             v["allyTeams"] = json!(self.ally_teams);
+        }
+        if self.start_hand_size != 7 {
+            v["startHandSize"] = json!(self.start_hand_size);
+        }
+        if self.mulligan_kind != "London" {
+            v["mulliganKind"] = json!(self.mulligan_kind);
+        }
+        if !self.per_player_emblems.is_empty() {
+            v["perPlayerEmblems"] = json!(self.per_player_emblems);
+        }
+        if !self.global_emblems.is_empty() {
+            v["globalEmblems"] = json!(self.global_emblems);
         }
         v
     }
@@ -827,6 +1244,10 @@ struct Player {
     /// what the player last did at priority (`PlayerImpl.justActivatedType`): the object they played and the stack's
     /// size then, for "pass priority after casting / activating"
     just_played: Option<(ObjId, usize)>,
+    /// whether this player allows others to request permission to see their hand
+    permission_requests_allowed: bool,
+    /// pending hand-view permission requester seat
+    hand_permission_requester: Option<Seat>,
     /// the seat's `UserData` as Java's `PlayerView.userData` shows it (the avatar); the AI's is the default
     user_data: Value,
 }
@@ -905,6 +1326,10 @@ struct Host {
     /// the asked player is being asked at priority
     at_priority: bool,
     free_mulligans: u32,
+    start_hand_size: usize,
+    mulligan_kind: String,
+    per_player_emblems: Vec<String>,
+    global_emblems: Vec<String>,
     /// the prelude being played (no client sees it); none once the game is live
     replaying: Option<Replaying>,
     /// the line so far, for `HOST_TURN`: its first start, and every call since by seat (the first start's ids)
@@ -1012,6 +1437,8 @@ impl Host {
                     order_last: Vec::new(),
                     undo_point: None,
                     just_played: None,
+                    permission_requests_allowed: true,
+                    hand_permission_requester: None,
                     user_data: start.seats[seat]
                         .user_data
                         .clone()
@@ -1147,6 +1574,10 @@ impl Host {
             lean_queue: std::collections::VecDeque::new(),
             at_priority: false,
             free_mulligans: first.rules.free_mulligans,
+            start_hand_size: first.rules.start_hand_size.max(1),
+            mulligan_kind: first.rules.mulligan_kind.clone(),
+            per_player_emblems: first.rules.per_player_emblems.clone(),
+            global_emblems: first.rules.global_emblems.clone(),
             replaying,
             line_start,
             line_calls,
@@ -1619,10 +2050,24 @@ impl Host {
                     self.inform_seat(from, "You can only request a rollback if you have priority.");
                 }
                 "UNDO" => {}
-                a if a.starts_with("REQUEST_AUTO_ANSWER_") => self.auto_answer(from, a, data.as_ref()),
-                a if a.starts_with("TRIGGER_AUTO_ORDER_") && !a.starts_with("TRIGGER_AUTO_ORDER_ABILITY_") => {
-                    self.trigger_order(from, a, data.as_ref())
+                "REQUEST_PERMISSION_TO_SEE_HAND_CARDS" => self.request_hand_permission(from, data.as_ref()),
+                "ADD_PERMISSION_TO_SEE_HAND_CARDS" => self.grant_hand_permission(from, data.as_ref()),
+                "REVOKE_PERMISSIONS_TO_SEE_HAND_CARDS" => self.revoke_hand_permissions(from),
+                "PERMISSION_REQUESTS_ALLOWED_ON" => {
+                    self.seats[from].permission_requests_allowed = true;
+                    self.inform_seat(from, "Permission requests to see your hand cards are now allowed.");
                 }
+                "PERMISSION_REQUESTS_ALLOWED_OFF" => {
+                    self.seats[from].permission_requests_allowed = false;
+                    self.inform_seat(from, "Permission requests to see your hand cards are now disabled.");
+                }
+                "VIEW_LIMITED_DECK" | "VIEW_SIDEBOARD" => self.show_sideboard(from),
+                "RESET_AUTO_SELECT_REPLACEMENT_EFFECTS" => {
+                    self.seats[from].auto_answers.clear();
+                    self.inform_seat(from, "Reset auto-selected replacement effects.");
+                }
+                a if a.starts_with("REQUEST_AUTO_ANSWER_") => self.auto_answer(from, a, data.as_ref()),
+                a if a.starts_with("TRIGGER_AUTO_ORDER_") => self.trigger_order(from, a, data.as_ref()),
                 a if self.seats[from].settings.press(a) => pool_payment(&self.game, from, &self.seats[from].settings),
                 a => {
                     let game = &self.game;
@@ -1769,6 +2214,37 @@ impl Host {
                         self.trigger_order(seat, a, data.as_ref());
                         continue;
                     }
+                    "REQUEST_PERMISSION_TO_SEE_HAND_CARDS" => {
+                        self.request_hand_permission(seat, data.as_ref());
+                        continue;
+                    }
+                    "ADD_PERMISSION_TO_SEE_HAND_CARDS" => {
+                        self.grant_hand_permission(seat, data.as_ref());
+                        continue;
+                    }
+                    "REVOKE_PERMISSIONS_TO_SEE_HAND_CARDS" => {
+                        self.revoke_hand_permissions(seat);
+                        continue;
+                    }
+                    "PERMISSION_REQUESTS_ALLOWED_ON" => {
+                        self.seats[seat].permission_requests_allowed = true;
+                        self.inform_seat(seat, "Permission requests to see your hand cards are now allowed.");
+                        continue;
+                    }
+                    "PERMISSION_REQUESTS_ALLOWED_OFF" => {
+                        self.seats[seat].permission_requests_allowed = false;
+                        self.inform_seat(seat, "Permission requests to see your hand cards are now disabled.");
+                        continue;
+                    }
+                    "VIEW_LIMITED_DECK" | "VIEW_SIDEBOARD" => {
+                        self.show_sideboard(seat);
+                        continue;
+                    }
+                    "RESET_AUTO_SELECT_REPLACEMENT_EFFECTS" => {
+                        self.seats[seat].auto_answers.clear();
+                        self.inform_seat(seat, "Reset auto-selected replacement effects.");
+                        continue;
+                    }
                     a if self.seats[seat].settings.press(a) => {
                         // `GameImpl.setManaPaymentMode` (the engine's game shares it with this copy)
                         pool_payment(&self.game, seat, &self.seats[seat].settings);
@@ -1846,6 +2322,86 @@ impl Host {
         let data = json!({"username": "", "message": line, "time": now_ms(), "turnInfo": turn,
                "color": "BLACK", "messageType": "GAME"});
         self.send(Some(seat), "CHATMESSAGE", &self.chat_id.clone(), data);
+    }
+
+    /// `REQUEST_PERMISSION_TO_SEE_HAND_CARDS`: asks the target player (or auto-grants if target is AI)
+    fn request_hand_permission(&mut self, from: Seat, data: Option<&Value>) {
+        let target_id = data.and_then(Value::as_str).unwrap_or("");
+        let target =
+            self.players.iter().position(|p| p == target_id).or_else(|| (0..self.seats.len()).find(|s| *s != from));
+        let Some(target) = target.filter(|t| *t != from) else { return };
+        if !self.seats[target].human {
+            if !self.game.watched_hands.contains(&(from, target)) {
+                self.game.watched_hands.push((from, target));
+            }
+            let name = self.names[target].clone();
+            self.inform_seat(from, &format!("{name} granted you permission to see their hand cards."));
+            self.update();
+            return;
+        }
+        if !self.seats[target].permission_requests_allowed {
+            let name = self.names[target].clone();
+            self.inform_seat(from, &format!("{name} does not allow requests to see hand cards."));
+            return;
+        }
+        self.seats[target].hand_permission_requester = Some(from);
+        let req_name = self.names[from].clone();
+        let data = json!({
+            "title": format!("Request by {req_name}"),
+            "message": format!("{req_name} asks for permission to see your hand cards. Allow?"),
+            "relatedUserId": self.players.get(from),
+            "relatedUserName": req_name,
+            "gameId": self.game_id,
+            "button1Text": "Allow",
+            "button1Action": "ADD_PERMISSION_TO_SEE_HAND_CARDS",
+            "button2Text": "Deny",
+            "button2Action": "NONE",
+        });
+        self.send(Some(target), "USER_REQUEST_DIALOG", &self.game_id.clone(), data);
+    }
+
+    /// `ADD_PERMISSION_TO_SEE_HAND_CARDS`: owner grants a viewer access to see their hand
+    fn grant_hand_permission(&mut self, owner: Seat, data: Option<&Value>) {
+        let viewer = data
+            .and_then(Value::as_str)
+            .and_then(|id| self.players.iter().position(|p| p == id))
+            .or_else(|| self.seats[owner].hand_permission_requester.take());
+        let Some(viewer) = viewer.filter(|v| *v != owner) else { return };
+        if !self.game.watched_hands.contains(&(viewer, owner)) {
+            self.game.watched_hands.push((viewer, owner));
+        }
+        let owner_name = self.names[owner].clone();
+        let viewer_name = self.names[viewer].clone();
+        self.inform(format!(
+            "<font color='#20B2AA'>{owner_name}</font> granted <font color='#20B2AA'>{viewer_name}</font> permission to see their hand cards."
+        ));
+        self.update();
+    }
+
+    /// `REVOKE_PERMISSIONS_TO_SEE_HAND_CARDS`: owner revokes all hand-view permissions
+    fn revoke_hand_permissions(&mut self, owner: Seat) {
+        self.game.watched_hands.retain(|(_, o)| *o != owner);
+        let owner_name = self.names[owner].clone();
+        self.inform(format!("<font color='#20B2AA'>{owner_name}</font> revoked permissions to see their hand cards."));
+        self.update();
+    }
+
+    /// `VIEW_SIDEBOARD` / `VIEW_LIMITED_DECK`: shows the player's sideboard cards in a client dialog
+    fn show_sideboard(&mut self, seat: Seat) {
+        let outside = self.game.player(seat).outside.clone();
+        if outside.is_empty() {
+            self.inform_seat(seat, "Your sideboard is empty.");
+            return;
+        }
+        let cards = playmat_engine::view::cards_view(&self.game, &outside);
+        let cards = self.seats[seat].ids.map(&self.game, cards);
+        let view = self.view(seat);
+        let data = json!({
+            "title": "Sideboard",
+            "cards": cards,
+            "gameView": self.timed(view),
+        });
+        self.send(Some(seat), "SHOW_CARDS", &self.game_id.clone(), data);
     }
 
     /// `PlayerImpl.timerTimeout`: the seat's time ran out, it loses
@@ -2065,17 +2621,37 @@ impl Host {
             return self.finish();
         }
         let n = self.seats.len();
-        let Some(first) = self.choose_starting_player() else { return self.finish() };
-        if !self.choose_companions(first) {
-            return self.finish();
+        let is_puzzle = self.setup.as_ref().and_then(|s| s.puzzle.as_ref()).is_some();
+        let first = if let Some(pz) = self.setup.as_ref().and_then(|s| s.puzzle.as_ref()) {
+            let human = self.humans().first().copied().unwrap_or(0);
+            if pz.opponent_first {
+                (0..n).find(|s| *s != human).unwrap_or(human)
+            } else {
+                human
+            }
+        } else {
+            let Some(f) = self.choose_starting_player() else { return self.finish() };
+            f
+        };
+        if !is_puzzle {
+            if !self.choose_companions(first) {
+                return self.finish();
+            }
+            let hand_size = self.start_hand_size;
+            let smoothed = self.mulligan_kind.eq_ignore_ascii_case("SmoothedLondon");
+            for k in 0..n {
+                let seat = (first + k) % n;
+                if smoothed {
+                    self.draw_smoothed_opening_hand(seat, hand_size);
+                } else {
+                    rules::draw(&mut self.game, seat, hand_size);
+                }
+            }
+            if !self.mulligans(first) {
+                return self.finish();
+            }
         }
-        for k in 0..n {
-            let seat = (first + k) % n;
-            rules::draw(&mut self.game, seat, 7);
-        }
-        if !self.mulligans(first) {
-            return self.finish();
-        }
+        self.apply_table_emblems(db);
         self.apply_setup(db);
         for seat in 0..n {
             self.game.player_mut(seat).drawn = 0;
@@ -2118,20 +2694,83 @@ impl Host {
         self.finish()
     }
 
-    /// A Career table's edges, after the mulligans (`GameImpl.init` runs `CareerSetup.apply` there): each side's life,
-    /// life bonus, extra cards, permanents and emblem, its log line, then the "Emblem Twist" with its timed twists
+    /// `SmoothedLondonMulligan`: compares two candidate opening hands and keeps the one whose land ratio is closer to the deck's
+    fn draw_smoothed_opening_hand(&mut self, seat: Seat, hand_size: usize) {
+        let lib = self.game.player(seat).library.clone();
+        if lib.len() < hand_size || hand_size == 0 {
+            rules::draw(&mut self.game, seat, hand_size);
+            return;
+        }
+        let total_lands = lib.iter().filter(|id| self.game.obj(**id).is(CardType::Land)).count() as f64;
+        let target_lands = (total_lands / lib.len() as f64) * hand_size as f64;
+        let mut alt = lib.clone();
+        self.game.rng.shuffle(&mut alt);
+        let lands_in = |deck: &[ObjId]| {
+            deck.iter().take(hand_size).filter(|id| self.game.obj(**id).is(CardType::Land)).count() as f64
+        };
+        let d1 = (lands_in(&lib) - target_lands).abs();
+        let d2 = (lands_in(&alt) - target_lands).abs();
+        if d2 < d1 {
+            self.game.player_mut(seat).library = alt;
+        }
+        rules::draw(&mut self.game, seat, hand_size);
+    }
+
+    /// Table-level emblems (`MatchOptions.perPlayerEmblemCards` / `globalEmblemCards`)
+    fn apply_table_emblems(&mut self, db: &CardDb) {
+        for name in &self.per_player_emblems {
+            if let Some(card) = db.get(name) {
+                for seat in 0..self.seats.len() {
+                    playmat_engine::career::emblem_of_card(&mut self.game, seat, &card);
+                }
+            }
+        }
+        for name in &self.global_emblems {
+            if let Some(card) = db.get(name) {
+                playmat_engine::career::emblem_of_card(&mut self.game, 0, &card);
+            }
+        }
+    }
+
+    /// A Career table's edges, puzzle/trial position, Horde, Archenemy, or Two-Headed Giant setup (`CareerSetup.apply`)
     fn apply_setup(&mut self, db: &CardDb) {
         let Some(setup) = self.setup.clone() else { return };
-        let human = self.humans().first().copied();
+        let human = self.humans().first().copied().unwrap_or(0);
         let mut game = self.game.clone();
-        // in the game's player order, as Java's loop over the players
-        for seat in 0..self.seats.len() {
-            let edge = if Some(seat) == human { &setup.you } else { &setup.opponent };
-            let Some(edge) = edge else { continue };
+        if setup.pod {
+            game.ends_when_humans_out = true;
+        }
+        if let Some(pz) = &setup.puzzle {
+            let opp = (0..self.seats.len()).find(|s| *s != human).unwrap_or(1.min(self.seats.len() - 1));
+            let spec = pz.engine(db);
             let mut d = HostDecider { host: self };
-            playmat_engine::career::edge(&mut game, &mut d, seat, &edge.engine(db));
-            let twists: Vec<_> = edge.timed.iter().filter_map(|t| t.engine(db, human, seat)).collect();
-            playmat_engine::career::twists_emblem(&mut game, seat, &twists);
+            playmat_engine::career::apply_puzzle(&mut game, &mut d, human, opp, &spec);
+        } else {
+            // in the game's player order, as Java's loop over the players
+            for seat in 0..self.seats.len() {
+                let edge = if seat == human { &setup.you } else { &setup.opponent };
+                let Some(edge) = edge else { continue };
+                let mut d = HostDecider { host: self };
+                playmat_engine::career::edge(&mut game, &mut d, seat, &edge.engine(db));
+                let twists: Vec<_> = edge.timed.iter().filter_map(|t| t.engine(db, Some(human), seat)).collect();
+                playmat_engine::career::twists_emblem(&mut game, seat, &twists);
+            }
+        }
+        if let Some(horde) = &setup.horde {
+            let spec = horde.engine();
+            for seat in 0..self.seats.len() {
+                if seat != human {
+                    playmat_engine::career::apply_horde(&mut game, human, seat, &spec);
+                }
+            }
+        }
+        if let Some(ae) = &setup.archenemy {
+            let spec = ae.engine(db);
+            playmat_engine::career::apply_archenemy(&mut game, human, &spec);
+        }
+        if let Some(thg) = &setup.thg {
+            let spec = thg.engine();
+            playmat_engine::career::apply_thg(&mut game, human, &self.names, &spec);
         }
         self.game = game;
         self.log();
@@ -2334,14 +2973,18 @@ impl Host {
         true
     }
 
-    /// The London mulligan, starting player first; false when a player left
+    /// Mulligans (London, SmoothedLondon, Vancouver, Paris, CanadianHighlander), starting player first; false when a player left
     fn mulligans(&mut self, first: Seat) -> bool {
         let n = self.seats.len();
+        let hand_size = self.start_hand_size;
+        let kind = self.mulligan_kind.clone();
+        let is_london = kind.eq_ignore_ascii_case("London") || kind.eq_ignore_ascii_case("SmoothedLondon");
+        let is_vancouver = kind.eq_ignore_ascii_case("Vancouver");
         let mut kept = vec![false; n];
         let mut taken = vec![0usize; n];
-        // `LondonMulligan`: the first free ones keep the hand's size
-        let free = self.free_mulligans as usize;
-        let size_after = |taken: usize| 7usize.saturating_sub(taken.saturating_sub(free));
+        // `LondonMulligan` / `CanadianHighlander`: the first free ones keep the hand's size
+        let free = self.free_mulligans as usize + usize::from(kind.eq_ignore_ascii_case("CanadianHighlander"));
+        let size_after = |taken: usize| hand_size.saturating_sub(taken.saturating_sub(free));
         while !kept.iter().all(|&k| k) {
             let mut going = Vec::new();
             for offset in 0..n {
@@ -2389,7 +3032,8 @@ impl Host {
                 library.extend(hand);
                 self.game.rng.shuffle(&mut library);
                 self.game.player_mut(seat).library = library;
-                rules::draw(&mut self.game, seat, 7);
+                let draw_count = if is_london { hand_size } else { size };
+                rules::draw(&mut self.game, seat, draw_count);
                 let name = self.names[seat].clone();
                 if for_free {
                     self.inform(format!("<font color='#20B2AA'>{name}</font> mulligans for free."));
@@ -2397,8 +3041,8 @@ impl Host {
                     let cards = if size == 1 { "card" } else { "cards" };
                     self.inform(format!("<font color='#20B2AA'>{name}</font> mulligans down to {size} {cards}"));
                 }
-                // the cards over the new size go to the bottom, one at a time
-                while self.game.player(seat).hand.len() > size {
+                // London mulligan: put cards over the new size on the bottom, one at a time
+                while is_london && self.game.player(seat).hand.len() > size {
                     let more = self.game.player(seat).hand.len() - size;
                     let card = if self.seats[seat].human {
                         let prompt = prompts::mulligan_bottom(&self.game, seat, more);
@@ -2421,6 +3065,37 @@ impl Host {
                     self.game.obj_mut(card).zone = Zone::Library;
                 }
                 self.update();
+            }
+        }
+        // Vancouver mulligan: each player who kept fewer than starting hand size scries 1
+        if is_vancouver {
+            for offset in 0..n {
+                let seat = (first + offset) % n;
+                if self.game.player(seat).hand.len() < hand_size {
+                    if let Some(&top) = self.game.player(seat).library.first() {
+                        let card_name = self.game.obj(top).def.name.clone();
+                        let put_bottom = if self.seats[seat].human {
+                            let q = Query::YesNo {
+                                message: format!("Scry 1: Put {card_name} on the bottom of your library?"),
+                            };
+                            let prompt = prompts::prompt(&self.game, seat, &q);
+                            match self.ask(seat, prompt, &|_, c| match c {
+                                Call::Bool(b) => Some(Answer::Bool(*b)),
+                                _ => None,
+                            }) {
+                                Some(Answer::Bool(b)) => b,
+                                _ => return false,
+                            }
+                        } else {
+                            false
+                        };
+                        if put_bottom {
+                            let lib = &mut self.game.player_mut(seat).library;
+                            let c = lib.remove(0);
+                            lib.push(c);
+                        }
+                    }
+                }
             }
         }
         true

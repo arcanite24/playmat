@@ -9408,7 +9408,7 @@ fn choose_crew(
 
 /// `PlayerImpl.discard`: with no more cards than asked for, all of them; else the player chooses, and they're
 /// discarded in the order chosen.
-fn discard(game: &mut Game, d: &mut dyn Decider, seat: Seat, amount: i32) -> Vec<ObjId> {
+pub(crate) fn discard(game: &mut Game, d: &mut dyn Decider, seat: Seat, amount: i32) -> Vec<ObjId> {
     let hand = game.player(seat).hand.clone();
     let amount = amount.max(0) as usize;
     let chosen = if hand.len() <= amount {
@@ -18605,6 +18605,7 @@ fn apply_each_effect(
                 }
             }
             EffectDef::CareerTwistEffect { twist } => crate::career::resolve(game, d, controller, twist),
+            EffectDef::CareerModeEffect { action } => crate::career::resolve_mode(game, d, controller, source.0, action),
             EffectDef::GetEmblemEffect { emblem } | EffectDef::GetEmblemTargetPlayerEffect { emblem } => {
                 // `GetEmblemTargetPlayerEffect`: the target player gets it (none still legal: no emblem)
                 let to = if matches!(e, EffectDef::GetEmblemTargetPlayerEffect { .. }) {
@@ -25111,7 +25112,7 @@ fn note_combat_damage_source(game: &mut Game, source: ObjId, combat: bool) {
     }
 }
 
-fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bool) -> i32 {
+pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bool) -> i32 {
     let applied = game.damage_applied.take().unwrap_or_default();
     if amount <= 0 {
         return 0;

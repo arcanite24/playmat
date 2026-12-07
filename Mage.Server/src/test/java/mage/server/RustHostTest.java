@@ -11,12 +11,10 @@ import org.junit.jupiter.api.Test;
 class RustHostTest {
 
     @Test
-    void hostsTheCareerKindsWhoseGamesAreDuelsFromTheStart() {
-        for (String kind : new String[]{"duel", "campaign", "gauntlet", "challenge"}) {
+    void hostsAllCareerKindsIncludingPuzzlesHordeArchenemyThgAndLimited() {
+        for (String kind : new String[]{
+                "duel", "campaign", "gauntlet", "challenge", "trial", "puzzle", "horde", "archenemy", "thg", "limited"}) {
             assertTrue(RustHost.HOSTED_CAREER_KINDS.contains(kind), kind);
-        }
-        for (String kind : new String[]{"trial", "puzzle", "horde", "limited"}) {
-            assertFalse(RustHost.HOSTED_CAREER_KINDS.contains(kind), kind);
         }
     }
 

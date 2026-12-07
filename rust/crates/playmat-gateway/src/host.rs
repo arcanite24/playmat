@@ -155,15 +155,40 @@ impl Hosted {
     }
 }
 
+/// Strips hidden face-down card identities (`secondCardFace`, `original`, controller-revealed names) for spectators.
+fn scrub_face_down_map(map: &mut Value) {
+    let Some(objs) = map.as_object_mut() else { return };
+    for card in objs.values_mut() {
+        let Some(c) = card.as_object_mut() else { continue };
+        let face_down = c.get("faceDown").and_then(Value::as_bool).unwrap_or(false)
+            || c.get("isFaceDown").and_then(Value::as_bool).unwrap_or(false);
+        if face_down {
+            c.remove("secondCardFace");
+            c.remove("original");
+            if let Some(prefix) =
+                c.get("name").and_then(Value::as_str).and_then(|name| name.split_once(": ")).map(|(p, _)| p.to_string())
+            {
+                c.insert("name".into(), json!(prefix));
+                c.insert("displayName".into(), json!(prefix));
+                c.insert("displayFullName".into(), json!(prefix));
+            }
+        }
+    }
+}
+
 /// The board as a spectator sees it (`GameSessionWatcher`: a view for no player): no hand, nothing to play, nothing
-/// looked at, and the human's draws hidden
+/// looked at, the human's draws hidden, and face-down card identities scrubbed
 fn watcher_view(human: &str, mut view: Value) -> Value {
     if let Some(v) = view.as_object_mut() {
         v.insert("myHand".into(), json!({}));
         v.insert("myPlayerId".into(), Value::Null);
         v.insert("special".into(), json!(false));
         v.insert("lookedAt".into(), json!([]));
+        v.insert("opponentHands".into(), json!({}));
         v.remove("canPlayObjects");
+        if let Some(stack) = v.get_mut("stack") {
+            scrub_face_down_map(stack);
+        }
         if let Some(Value::Array(events)) = v.get_mut("events") {
             for e in events.iter_mut() {
                 if e["kind"] == "DRAW" && e["playerId"] == human {
@@ -176,6 +201,9 @@ fn watcher_view(human: &str, mut view: Value) -> Value {
         if let Some(Value::Array(players)) = v.get_mut("players") {
             for p in players {
                 p["controlled"] = json!(false);
+                if let Some(bf) = p.get_mut("battlefield") {
+                    scrub_face_down_map(bf);
+                }
             }
         }
     }
@@ -754,5 +782,41 @@ mod tests {
         let (late, mut late_rx) = tokio::sync::mpsc::unbounded_channel();
         assert!(game.watch("g", Subscriber { connection: 4, events: late }, "zed".into()));
         assert_eq!(late_rx.try_recv().unwrap()["method"], "GAME_INIT");
+    }
+
+    #[test]
+    fn a_spectator_cannot_see_face_down_card_identities() {
+        let view = json!({
+            "myHand": {},
+            "myPlayerId": "h",
+            "players": [{
+                "playerId": "h",
+                "controlled": true,
+                "battlefield": {
+                    "b1": {
+                        "name": "Morph: Secret Dragon",
+                        "displayName": "Morph: Secret Dragon",
+                        "faceDown": true,
+                        "secondCardFace": {"name": "Secret Dragon"},
+                        "original": {"name": "Secret Dragon"}
+                    }
+                }
+            }],
+            "stack": {
+                "s1": {
+                    "name": "Disguise: Hidden Card",
+                    "faceDown": true,
+                    "secondCardFace": {"name": "Hidden Card"}
+                }
+            }
+        });
+        let scrubbed = watcher_view("h", view);
+        let perm = &scrubbed["players"][0]["battlefield"]["b1"];
+        assert!(perm.get("secondCardFace").is_none());
+        assert!(perm.get("original").is_none());
+        assert_eq!(perm["name"], "Morph");
+        let spell = &scrubbed["stack"]["s1"];
+        assert!(spell.get("secondCardFace").is_none());
+        assert_eq!(spell["name"], "Disguise");
     }
 }

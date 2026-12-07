@@ -98,6 +98,13 @@ pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
         let name = names.get(*p).map(|n| n.to_string()).unwrap_or_default();
         v["opponentHands"][name] = cards_view(game, &game.player(*p).hand);
     }
+    // `watchedHands`: hands another player granted permission to see (`ADD_PERMISSION_TO_SEE_HAND_CARDS`)
+    for (viewer, owner) in &game.watched_hands {
+        if *viewer == seat && *owner != seat {
+            let owner_name = names.get(*owner).map(|n| n.to_string()).unwrap_or_default();
+            v["watchedHands"][owner_name] = cards_view(game, &game.player(*owner).hand);
+        }
+    }
     face_down_exiles(game, seat, &mut v);
     face_down_objects(game, seat, &mut v);
     v

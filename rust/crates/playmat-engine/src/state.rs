@@ -1626,6 +1626,12 @@ pub struct Game {
     pub human_seats: Vec<Seat>,
     /// optional team id per seat (empty = FFA / 2P; equal ids = allies, e.g. Two-Headed Giant)
     pub ally_teams: Vec<u8>,
+    /// Career Horde wave counter
+    pub horde_turns: i32,
+    /// Career Archenemy next scheme index
+    pub archenemy_index: usize,
+    /// (viewer, owner) pairs granted permission to see `owner`'s hand (`watchedHands`)
+    pub watched_hands: Vec<(Seat, Seat)>,
     /// what Java's per-turn watchers saw this turn (`TurnWatch`), cleared as each turn begins
     pub watch: TurnWatch,
 }
@@ -2030,6 +2036,9 @@ impl Game {
             ends_when_humans_out: false,
             human_seats: Vec::new(),
             ally_teams: Vec::new(),
+            horde_turns: 0,
+            archenemy_index: 0,
+            watched_hands: Vec::new(),
             watch: TurnWatch::default(),
         }
     }
