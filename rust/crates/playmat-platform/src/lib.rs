@@ -14,6 +14,8 @@ pub mod catalog;
 pub mod deckimport;
 pub mod decks;
 pub mod dice;
+pub mod event;
+pub mod limited;
 pub mod payouts;
 pub mod search;
 pub mod support;
@@ -45,6 +47,8 @@ pub struct Platform {
     /// db/web_admin.db and db/web_reports.db (`XMAGE_PLATFORM_ADMIN`, `XMAGE_PLATFORM_REPORTS`); None leaves the staff
     /// console to Java
     admin: Option<AdminStores>,
+    /// Draft, Sealed, and Tournament event engine (`EventApi` 12 RPCs)
+    pub events: Arc<event::EventManager>,
 }
 
 impl Platform {
@@ -56,6 +60,7 @@ impl Platform {
             decks,
             imports: DeckImports::new(),
             admin,
+            events: event::EventManager::new(),
         })
     }
 
@@ -125,6 +130,7 @@ impl Handlers for Platform {
         (CATALOG_METHODS.contains(&method) && self.catalog.read().unwrap().is_some())
             || (decks::METHODS.contains(&method) && self.decks.is_some())
             || deckimport::METHODS.contains(&method)
+            || self.events.handles(method)
             || self.admin.as_ref().is_some_and(|admin| admin.handles(method))
     }
 
@@ -139,6 +145,10 @@ impl Handlers for Platform {
     async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
         if let (Some(decks), true) = (&self.decks, decks::METHODS.contains(&request.method.as_str())) {
             return decks.call(caller, request, true).await;
+        }
+        if self.events.handles(&request.method) {
+            let cat = self.catalog();
+            return self.events.call(caller, request, cat.as_deref()).await;
         }
         if let Some(admin) = self.admin.as_ref().filter(|admin| admin.handles(&request.method)) {
             return admin.call(caller, request, true).await;

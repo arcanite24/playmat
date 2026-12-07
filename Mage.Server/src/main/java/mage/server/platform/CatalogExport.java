@@ -51,7 +51,7 @@ public final class CatalogExport {
     private static final Logger logger = Logger.getLogger(CatalogExport.class);
 
     public static final String PROP = "xmage.catalog.export";
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
 
     private CatalogExport() {
     }
@@ -190,6 +190,11 @@ public final class CatalogExport {
                         + " name TEXT NOT NULL, PRIMARY KEY (format, list, position))");
                 // Commander brackets: the Game Changers and the two-card combos ("card1@card2")
                 ddl.execute("CREATE TABLE brackets (list TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (list, value))");
+                // Limited / Draft booster set metadata and registered draft cubes (v5)
+                ddl.execute("CREATE TABLE booster_sets (code TEXT PRIMARY KEY, name TEXT NOT NULL, has_boosters INTEGER NOT NULL,"
+                        + " num_common INTEGER NOT NULL, num_uncommon INTEGER NOT NULL, num_rare INTEGER NOT NULL,"
+                        + " num_land INTEGER NOT NULL, ratio_mythic REAL NOT NULL, has_basic_lands INTEGER NOT NULL)");
+                ddl.execute("CREATE TABLE cubes (name TEXT PRIMARY KEY, cards_json TEXT NOT NULL)");
             }
             db.setAutoCommit(false);
             List<CardInfo> all = CardRepository.instance.findCards(new CardCriteria().stableOrder());
@@ -264,6 +269,7 @@ public final class CatalogExport {
             cards(db, printings, all);
             enums(db);
             formats(db);
+            boostersAndCubes(db);
             CardSearchService search = new CardSearchService();
             try (PreparedStatement results = db.prepareStatement("INSERT INTO results VALUES (?, ?)")) {
                 results.setString(1, "getExpansionSets");
@@ -271,6 +277,12 @@ public final class CatalogExport {
                 results.addBatch();
                 results.setString(1, "getBasicLandSets");
                 results.setString(2, JsonCodec.GSON.toJson(search.basicLandSets()));
+                results.addBatch();
+                results.setString(1, "getDeckTypes");
+                results.setString(2, JsonCodec.GSON.toJson(DeckValidatorFactory.instance.getDeckTypes()));
+                results.addBatch();
+                results.setString(1, "getDraftCubes");
+                results.setString(2, JsonCodec.GSON.toJson(mage.server.draft.CubeFactory.instance.getDraftCubes()));
                 results.addBatch();
                 results.executeBatch();
             }
@@ -290,6 +302,73 @@ public final class CatalogExport {
             db.commit();
             return printings.count();
         }
+    }
+
+    private static void boostersAndCubes(Connection db) throws SQLException {
+        try (PreparedStatement ps = db.prepareStatement("INSERT OR REPLACE INTO booster_sets VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+            for (mage.cards.ExpansionSet set : mage.cards.Sets.getInstance().values()) {
+                ps.setString(1, set.getCode());
+                ps.setString(2, set.getName());
+                ps.setInt(3, set.hasBoosters() ? 1 : 0);
+                ps.setInt(4, intField(set, "numBoosterCommon", 10));
+                ps.setInt(5, intField(set, "numBoosterUncommon", 3));
+                ps.setInt(6, intField(set, "numBoosterRare", 1));
+                ps.setInt(7, intField(set, "numBoosterLands", 1));
+                ps.setDouble(8, doubleField(set, "ratioBoosterMythic", 8.0));
+                ps.setInt(9, set.hasBasicLands() ? 1 : 0);
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+        try (PreparedStatement ps = db.prepareStatement("INSERT OR REPLACE INTO cubes VALUES (?, ?)")) {
+            for (String cubeName : mage.server.draft.CubeFactory.instance.getDraftCubes()) {
+                try {
+                    mage.game.draft.DraftCube cube = mage.server.draft.CubeFactory.instance.createDraftCube(cubeName);
+                    if (cube == null) {
+                        continue;
+                    }
+                    List<String> names = new java.util.ArrayList<>();
+                    for (mage.game.draft.DraftCube.CardIdentity ci : cube.getCubeCards()) {
+                        if (ci != null && ci.getName() != null) {
+                            names.add(ci.getName());
+                        }
+                    }
+                    ps.setString(1, cubeName);
+                    ps.setString(2, JsonCodec.GSON.toJson(names));
+                    ps.addBatch();
+                } catch (RuntimeException ignore) {
+                }
+            }
+            ps.executeBatch();
+        }
+    }
+
+    private static int intField(Object target, String name, int fallback) {
+        for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.getInt(target);
+            } catch (NoSuchFieldException ignored) {
+            } catch (IllegalAccessException e) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private static double doubleField(Object target, String name, double fallback) {
+        for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.getDouble(target);
+            } catch (NoSuchFieldException ignored) {
+            } catch (IllegalAccessException e) {
+                return fallback;
+            }
+        }
+        return fallback;
     }
 
     /**

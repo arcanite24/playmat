@@ -251,9 +251,6 @@ public final class RustHost {
                 why = "a Career " + career.kind + " table";
             } else if (careerSetup != null && careerSetup.hostProblem() != null) {
                 why = careerSetup.hostProblem();
-            } else if (isTournamentTable(managers, tableId)) {
-                // tournaments and drafts play limited pools, which need more cards in the engine first
-                why = "a tournament's table";
             } else if (users.stream().anyMatch(u -> !u.hostsGames())) {
                 why = "a player isn't connected through a gateway that hosts games";
             } else if (users.size() >= 2 && (users.get(0).gameHostId() == null
