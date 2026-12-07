@@ -18,6 +18,7 @@ pub mod event;
 pub mod limited;
 pub mod payouts;
 pub mod search;
+pub mod session;
 pub mod support;
 pub mod validate;
 
@@ -49,11 +50,22 @@ pub struct Platform {
     admin: Option<AdminStores>,
     /// Draft, Sealed, and Tournament event engine (`EventApi` 12 RPCs)
     pub events: Arc<event::EventManager>,
+    /// Session hub, auth, account lifecycle, staff, settings, and webhooks (Stage 3A)
+    pub sessions: Option<Arc<session::SessionManager>>,
 }
 
 impl Platform {
     /// `catalog`: the file `-Dxmage.catalog.export` names (`XMAGE_PLATFORM_CATALOG`)
     pub fn new(catalog: Option<PathBuf>, decks: Option<DeckStore>, admin: Option<AdminStores>) -> Arc<Platform> {
+        Self::with_sessions(catalog, decks, admin, None)
+    }
+
+    pub fn with_sessions(
+        catalog: Option<PathBuf>,
+        decks: Option<DeckStore>,
+        admin: Option<AdminStores>,
+        sessions: Option<Arc<session::SessionManager>>,
+    ) -> Arc<Platform> {
         Arc::new(Platform {
             catalog_path: catalog,
             catalog: RwLock::new(None),
@@ -61,6 +73,7 @@ impl Platform {
             imports: DeckImports::new(),
             admin,
             events: event::EventManager::new(),
+            sessions,
         })
     }
 
@@ -132,6 +145,7 @@ impl Handlers for Platform {
             || deckimport::METHODS.contains(&method)
             || self.events.handles(method)
             || self.admin.as_ref().is_some_and(|admin| admin.handles(method))
+            || self.sessions.as_ref().is_some_and(|sessions| sessions.handles(method))
     }
 
     fn difference(&self, method: &str, java: &Value, rust: &Value) -> Option<String> {
@@ -139,7 +153,7 @@ impl Handlers for Platform {
     }
 
     fn slow(&self, method: &str) -> bool {
-        method == "deckImportFromUrl"
+        matches!(method, "deckImportFromUrl" | "githubFinish" | "oidcFinish" | "adminDiscordTest")
     }
 
     async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
@@ -152,6 +166,9 @@ impl Handlers for Platform {
         }
         if let Some(admin) = self.admin.as_ref().filter(|admin| admin.handles(&request.method)) {
             return admin.call(caller, request, true).await;
+        }
+        if let Some(sessions) = self.sessions.as_ref().filter(|s| s.handles(&request.method)) {
+            return sessions.call(caller, request).await;
         }
         match request.method.as_str() {
             "deckImportSources" => return Outcome::Result(self.imports.sources()),

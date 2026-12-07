@@ -329,7 +329,7 @@ mod tests {
             stores.add_career(&dir.join("career.db"), Some(&content)).await.unwrap();
             stores.add_career_views(&dir.join("career-views.json"));
             let ana =
-                Caller { user: Some("Ana".into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1 };
+                Caller { user: Some("Ana".into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
             let request = Request {
                 id: Some(json!(1)),
                 method: call["method"].as_str().unwrap().into(),

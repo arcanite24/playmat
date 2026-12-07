@@ -12,11 +12,12 @@ mod metrics;
 mod net;
 mod states;
 mod totals;
+mod webhooks;
 
 use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::Router;
 use config::Config;
 use metrics::Metrics;
@@ -32,6 +33,8 @@ pub struct App {
     pub config: Config,
     pub metrics: Metrics,
     pub handlers: Arc<dyn Handlers>,
+    /// Rust session hub, auth, settings, and webhooks (Stage 3A)
+    pub sessions: Arc<playmat_platform::session::SessionManager>,
     /// the server has accounts on (serverInfo.accounts), so a logged in user is signed in to one
     pub accounts: AtomicBool,
     /// the games the Rust host plays (`XMAGE_RUST_HOST`)
@@ -82,8 +85,15 @@ async fn main() {
             std::process::exit(2);
         }
     };
-    // the platform service's calls (phase 2); which of them Rust answers is the routing table's choice
-    let platform = playmat_platform::Platform::new(app_catalog(), app_decks().await, app_admin().await);
+    // the platform service's calls (phase 2 & stage 3); which of them Rust answers is the routing table's choice
+    let sessions = playmat_platform::session::SessionManager::from_env().await;
+    let accounts_enabled = sessions.accounts_enabled();
+    let platform = playmat_platform::Platform::with_sessions(
+        app_catalog(),
+        app_decks().await,
+        app_admin().await,
+        Some(sessions.clone()),
+    );
     tokio::spawn(platform.clone().watch());
     let hosts = Arc::new(host::Hosts::new(config.rust_host));
     let counters = Metrics::default();
@@ -100,7 +110,8 @@ async fn main() {
         config,
         metrics: counters,
         handlers: platform.clone(),
-        accounts: AtomicBool::new(false),
+        sessions,
+        accounts: AtomicBool::new(accounts_enabled),
         totals,
     });
     if app.totals.is_some() {
@@ -115,7 +126,9 @@ async fn main() {
         });
     }
     connection::log_start(&app);
-    tokio::spawn(watch_server_info(app.clone()));
+    if app.config.java_url.is_some() {
+        tokio::spawn(watch_server_info(app.clone()));
+    }
     // who pays finished games (XMAGE_ROUTE_CAREERPAYOUTS, docs/rust/Payouts.md)
     let payouts = match app.config.routes.event_route("CareerPayouts") {
         playmat_protocol::routes::Route::Java => playmat_platform::payouts::PayoutRoute::Java,
@@ -132,6 +145,10 @@ async fn main() {
         .route("/healthz", get(health))
         .route("/metrics", get(metrics))
         .route("/totals", get(totals_report))
+        .route("/maintenance", get(webhooks::maintenance_status))
+        .route("/public/support.json", get(webhooks::public_support))
+        .route("/hooks/kofi", post(webhooks::kofi_hook))
+        .route("/hooks/github-sponsors", post(webhooks::github_sponsors_hook))
         .fallback(upgrade)
         .with_state(app.clone());
     let listener = match tokio::net::TcpListener::bind(app.config.listen).await {
@@ -274,7 +291,11 @@ async fn upgrade(
 }
 
 async fn health(State(app): State<Arc<App>>) -> Response {
-    let java = app.config.java_url.socket_addrs(|| Some(80)).ok().and_then(|a| a.first().copied());
+    let open = app.metrics.connections_open.load(Ordering::Relaxed);
+    let Some(java_url) = &app.config.java_url else {
+        return (StatusCode::OK, format!("ok standalone {open} connections\n")).into_response();
+    };
+    let java = java_url.socket_addrs(|| Some(80)).ok().and_then(|a| a.first().copied());
     let reachable = match java {
         Some(addr) => tokio::time::timeout(Duration::from_secs(2), tokio::net::TcpStream::connect(addr))
             .await
@@ -282,7 +303,6 @@ async fn health(State(app): State<Arc<App>>) -> Response {
             .unwrap_or(false),
         None => false,
     };
-    let open = app.metrics.connections_open.load(Ordering::Relaxed);
     if reachable {
         (StatusCode::OK, format!("ok {open} connections\n")).into_response()
     } else {
@@ -314,10 +334,11 @@ async fn totals_report(State(app): State<Arc<App>>) -> Response {
 /// keeps `accounts` in step with the server (it can change with the admin console's settings)
 async fn watch_server_info(app: Arc<App>) {
     use futures_util::{SinkExt, StreamExt};
+    let Some(java_url) = app.config.java_url.clone() else { return };
     loop {
         let result: anyhow::Result<bool> = async {
             let mut java =
-                yawc::WebSocket::connect(app.config.java_url.clone()).with_options(Options::default()).await?;
+                yawc::WebSocket::connect(java_url.clone()).with_options(Options::default()).await?;
             java.send(yawc::Frame::text(r#"{"jsonrpc":"2.0","id":1,"method":"serverInfo","params":[]}"#)).await?;
             while let Some(frame) = java.next().await {
                 if frame.opcode() == yawc::OpCode::Text {

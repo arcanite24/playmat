@@ -125,22 +125,45 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
     let bucket = bucket_of(&ip, metrics.connections_total.load(Ordering::Relaxed));
 
     let trusted = app.config.trusted_proxies.iter().any(|proxy| proxy.contains(peer));
-    let java = match connect_java(&app, &headers, ip, trusted).await {
-        Ok(java) => java,
-        Err(error) => {
-            Metrics::add(&metrics.upstream_failures, 1);
-            warn!("Java bridge unreachable for {ip}: {error}");
-            let mut client = client;
-            let _ = client.send(Frame::close(CloseCode::Again, "Server not ready")).await;
-            metrics.connections_open.fetch_sub(1, Ordering::Relaxed);
-            return;
-        }
+    let signed_on = if trusted {
+        app.sessions.config.trusted_header.as_deref().and_then(|hdr| {
+            headers
+                .get(hdr)
+                .and_then(|v| v.to_str().ok())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        })
+    } else {
+        None
+    };
+    let java = match &app.config.java_url {
+        Some(url) => match connect_java(url, &headers, ip, trusted).await {
+            Ok(java) => Some(java),
+            Err(error) => {
+                Metrics::add(&metrics.upstream_failures, 1);
+                warn!("Java bridge unreachable for {ip}: {error}");
+                let mut client = client;
+                let _ = client.send(Frame::close(CloseCode::Again, "Server not ready")).await;
+                metrics.connections_open.fetch_sub(1, Ordering::Relaxed);
+                return;
+            }
+        },
+        None => None,
     };
 
+    let conn_id = next_connection();
     let (host_events, mut host_queue) = mpsc::unbounded_channel::<Value>();
+    let (hub_tx, mut hub_rx) = mpsc::unbounded_channel::<playmat_platform::session::PushEvent>();
+    app.sessions.register_connection(conn_id, &ip.to_string(), hub_tx);
     let shared = Arc::new(Shared {
         host_events,
-        caller: Mutex::new(Caller { ip: ip.to_string(), connection: next_connection(), ..Caller::default() }),
+        caller: Mutex::new(Caller {
+            ip: ip.to_string(),
+            connection: conn_id,
+            signed_on,
+            ..Caller::default()
+        }),
         identified: tokio::sync::watch::Sender::new(true),
         states: Mutex::new(GameStates::new()),
         pending: Mutex::new(HashMap::new()),
@@ -149,7 +172,6 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
     });
 
     let (mut client_tx, mut client_rx) = client.split();
-    let (mut java_tx, mut java_rx) = java.split();
     // frames for the client and for Java go through queues, so replies from Rust handlers, Java's frames and the
     // gateway's own messages are written by one task each
     let (to_client, mut client_queue) = mpsc::unbounded_channel::<Frame>();
@@ -175,15 +197,6 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
             let _ = client_tx.close().await;
         })
     };
-    let java_writer = tokio::spawn(async move {
-        while let Some(frame) = java_queue.recv().await {
-            let close = frame.opcode() == OpCode::Close;
-            if java_tx.send(frame).await.is_err() || close {
-                break;
-            }
-        }
-        let _ = java_tx.close().await;
-    });
 
     let send_client = {
         let shared = shared.clone();
@@ -202,17 +215,92 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
         }
     };
 
-    // the gateway hosts games: Java hands them over on this connection (a client that never sets capabilities too)
-    if app.hosts.enabled {
-        shared.pending.lock().unwrap().insert(id_key(&Value::from(CAPS_ID)), Pending::Ignore);
-        let caps = Request {
-            id: Some(Value::from(CAPS_ID)),
-            method: "setCapabilities".into(),
-            // with this gateway's own id: Java hosts a game between people only when both come through one gateway
-            params: vec![json!(["gameHost", format!("gameHost:{}", app.hosts.instance)])],
-        };
-        let _ = to_java.send(Frame::text(Bytes::from(caps.to_text())));
-    }
+    let (java_writer, from_java) = if let Some(java) = java {
+        let (mut java_tx, mut java_rx) = java.split();
+        let jw = tokio::spawn(async move {
+            while let Some(frame) = java_queue.recv().await {
+                let close = frame.opcode() == OpCode::Close;
+                if java_tx.send(frame).await.is_err() || close {
+                    break;
+                }
+            }
+            let _ = java_tx.close().await;
+        });
+        // the gateway hosts games: Java hands them over on this connection (a client that never sets capabilities too)
+        if app.hosts.enabled {
+            shared.pending.lock().unwrap().insert(id_key(&Value::from(CAPS_ID)), Pending::Ignore);
+            let caps = Request {
+                id: Some(Value::from(CAPS_ID)),
+                method: "setCapabilities".into(),
+                // with this gateway's own id: Java hosts a game between people only when both come through one gateway
+                params: vec![json!(["gameHost", format!("gameHost:{}", app.hosts.instance)])],
+            };
+            let _ = to_java.send(Frame::text(Bytes::from(caps.to_text())));
+        }
+        let shared = shared.clone();
+        let app = app.clone();
+        let to_client = to_client.clone();
+        let to_java = to_java.clone();
+        let send_client = send_client.clone();
+        let fj = tokio::spawn(async move {
+            while let Some(frame) = java_rx.next().await {
+                match frame.opcode() {
+                    OpCode::Text => {
+                        let text = frame.as_str().to_string();
+                        if !on_java_text(&app, &shared, &to_java, &send_client, text) {
+                            break;
+                        }
+                    }
+                    OpCode::Close => {
+                        let code = frame.close_code().unwrap_or(CloseCode::Normal);
+                        let reason = frame.close_reason().ok().flatten().unwrap_or("").to_string();
+                        debug!("Java closed {ip}'s connection: {} {reason}", u16::from(code));
+                        let _ = to_client.send(Frame::close(code, reason));
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+            let _ = to_client.send(Frame::close(CloseCode::Away, "Server connection lost"));
+        });
+        (Some(jw), Some(fj))
+    } else {
+        (None, None)
+    };
+
+    // the Rust session hub -> client (push callbacks and CloseCode 4001 duplicate-login eviction)
+    let from_hub = {
+        let shared = shared.clone();
+        let app = app.clone();
+        let to_client = to_client.clone();
+        let send_client = send_client.clone();
+        tokio::spawn(async move {
+            while let Some(push) = hub_rx.recv().await {
+                match push {
+                    playmat_platform::session::PushEvent::Event(event) => {
+                        let Value::Object(mut event) = event else { continue };
+                        let text = {
+                            let mut states = shared.states.lock().unwrap();
+                            let id = states.next_message_id();
+                            event.insert("messageId".into(), Value::from(id));
+                            let diffs = app.config.state_diffs && states.is_enabled();
+                            match diffs.then(|| states.encode(&event)).flatten() {
+                                Some(encoded) => encoded.json,
+                                None => Value::Object(event).to_string(),
+                            }
+                        };
+                        if !send_client(text) {
+                            break;
+                        }
+                    }
+                    playmat_platform::session::PushEvent::Close { code, reason } => {
+                        let _ = to_client.send(Frame::close(CloseCode::from(code), reason));
+                        break;
+                    }
+                }
+            }
+        })
+    };
 
     // the Rust host -> client: each callback numbered after Java's last, patched as Java's are
     let from_host = {
@@ -239,36 +327,6 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
         })
     };
 
-    // Java -> client
-    let from_java = {
-        let shared = shared.clone();
-        let app = app.clone();
-        let to_client = to_client.clone();
-        let to_java = to_java.clone();
-        let send_client = send_client.clone();
-        tokio::spawn(async move {
-            while let Some(frame) = java_rx.next().await {
-                match frame.opcode() {
-                    OpCode::Text => {
-                        let text = frame.as_str().to_string();
-                        if !on_java_text(&app, &shared, &to_java, &send_client, text) {
-                            break;
-                        }
-                    }
-                    OpCode::Close => {
-                        let code = frame.close_code().unwrap_or(CloseCode::Normal);
-                        let reason = frame.close_reason().ok().flatten().unwrap_or("").to_string();
-                        debug!("Java closed {ip}'s connection: {} {reason}", u16::from(code));
-                        let _ = to_client.send(Frame::close(code, reason));
-                        return;
-                    }
-                    _ => {}
-                }
-            }
-            let _ = to_client.send(Frame::close(CloseCode::Away, "Server connection lost"));
-        })
-    };
-
     // client -> Java or Rust
     while let Some(frame) = client_rx.next().await {
         match frame.opcode() {
@@ -292,9 +350,15 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
     }
     let _ = to_java.send(Frame::close(CloseCode::Normal, ""));
     drop(to_java);
-    let _ = java_writer.await;
-    from_java.abort();
+    if let Some(jw) = java_writer {
+        let _ = jw.await;
+    }
+    if let Some(fj) = from_java {
+        fj.abort();
+    }
+    from_hub.abort();
     from_host.abort();
+    app.sessions.unregister_connection(conn_id);
     // send_client and the Java reader hold senders too: a close frame ends the writer whoever still holds one
     let _ = to_client.send(Frame::close(CloseCode::Normal, ""));
     drop(send_client);
@@ -321,7 +385,7 @@ fn bucket_of(ip: &IpAddr, serial: u64) -> u8 {
 const UNTRUSTED_HEADERS: [&str; 3] = ["origin", "user-agent", "accept-language"];
 
 async fn connect_java(
-    app: &App,
+    java_url: &url::Url,
     headers: &HeaderMap,
     ip: IpAddr,
     trusted: bool,
@@ -341,7 +405,7 @@ async fn connect_java(
     request = request.header("X-Forwarded-For", ip.to_string()).header("X-Real-IP", ip.to_string());
     let options =
         Options::default().without_compression().with_limits(64 * 1024 * 1024, 64 * 1024 * 1024).with_no_delay();
-    let java = WebSocket::connect(app.config.java_url.clone()).with_options(options).with_request(request).await?;
+    let java = WebSocket::connect(java_url.clone()).with_options(options).with_request(request).await?;
     Ok(java)
 }
 
@@ -511,13 +575,25 @@ async fn on_client_text<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
     text: String,
 ) -> bool {
     if text.len() > app.config.max_message_bytes {
-        // Java answers it (too large); pass it on so the error is the same
-        let _ = to_java.send(Frame::text(Bytes::from(text)));
+        if app.config.java_url.is_some() {
+            // Java answers it (too large); pass it on so the error is the same
+            let _ = to_java.send(Frame::text(Bytes::from(text)));
+        } else {
+            send_client(
+                json!({"jsonrpc": "2.0", "error": {"code": -32600, "message": "Message too large"}}).to_string(),
+            );
+        }
         return true;
     }
     let Some(request) = Request::parse(&text) else {
-        // not JSON, a batch, no method: the Java bridge gives the error
-        let _ = to_java.send(Frame::text(Bytes::from(text)));
+        if app.config.java_url.is_some() {
+            // not JSON, a batch, no method: the Java bridge gives the error
+            let _ = to_java.send(Frame::text(Bytes::from(text)));
+        } else {
+            send_client(
+                json!({"jsonrpc": "2.0", "error": {"code": -32700, "message": "Invalid JSON-RPC request"}}).to_string(),
+            );
+        }
         return true;
     };
     {
@@ -549,15 +625,28 @@ async fn handle_request<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
     let info = playmat_protocol::method(&request.method);
     let gateway_diffs = app.config.state_diffs;
 
-    // calls the gateway takes part in, whatever the route
-    if let Some(id) = &request.id {
-        if info.map(|m| m.access == Access::Establish).unwrap_or(false) {
-            shared.pending.lock().unwrap().insert(id_key(id), Pending::Login { method: request.method.clone() });
+    let standalone = app.config.java_url.is_none();
+    let route = if standalone {
+        Route::Rust
+    } else {
+        match app.config.routes.route(&request.method, bucket) {
+            Route::Java => Route::Java,
+            _ if !app.handlers.handles(&request.method) => Route::Java,
+            route => route,
+        }
+    };
+
+    // calls the gateway takes part in when proxying to Java
+    if route != Route::Rust {
+        if let Some(id) = &request.id {
+            if info.map(|m| m.access == Access::Establish).unwrap_or(false) {
+                shared.pending.lock().unwrap().insert(id_key(id), Pending::Login { method: request.method.clone() });
+            }
         }
     }
     // the games the Rust host plays take their calls here
     if app.hosts.enabled {
-        if request.method == "hostGameEnded" {
+        if request.method == "hostGameEnded" && !standalone {
             // the gateway's call to Java, never a client's
             if let Some(id) = &request.id {
                 send_client(
@@ -593,6 +682,20 @@ async fn handle_request<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
         }
     }
     match request.method.as_str() {
+        "setCapabilities" if route == Route::Rust => {
+            let asked: Vec<Value> = request.params.first().and_then(Value::as_array).cloned().unwrap_or_default();
+            let wanted_diffs = gateway_diffs && asked.iter().any(|c| c.as_str() == Some("stateDiffs"));
+            shared.states.lock().unwrap().set_enabled(wanted_diffs);
+            let mut enabled = Vec::new();
+            if wanted_diffs {
+                enabled.push(Value::from("stateDiffs"));
+            }
+            Metrics::add(&app.metrics.requests_rust, 1);
+            if let Some(id) = &request.id {
+                send_client(json!({"jsonrpc": "2.0", "id": id, "result": enabled}).to_string());
+            }
+            return;
+        }
         "setCapabilities" if gateway_diffs || app.hosts.enabled => {
             let asked: Vec<Value> = request.params.first().and_then(Value::as_array).cloned().unwrap_or_default();
             let wanted_diffs = gateway_diffs && asked.iter().any(|c| c.as_str() == Some("stateDiffs"));
@@ -619,6 +722,20 @@ async fn handle_request<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
             let _ = to_java.send(Frame::text(Bytes::from(forwarded.to_text())));
             return;
         }
+        "gameStateResync" if route == Route::Rust => {
+            let game_id = request.params.first().and_then(Value::as_str).unwrap_or_default().to_string();
+            let resync = shared.states.lock().unwrap().resync(&game_id);
+            let had_state = resync.is_some();
+            if let Some(state) = resync {
+                Metrics::add(&app.metrics.state_resyncs, 1);
+                send_client(state);
+            }
+            Metrics::add(&app.metrics.requests_rust, 1);
+            if let Some(id) = &request.id {
+                send_client(json!({"jsonrpc": "2.0", "id": id, "result": had_state}).to_string());
+            }
+            return;
+        }
         "gameStateResync" if gateway_diffs && shared.states.lock().unwrap().is_enabled() => {
             let game_id = request.params.first().and_then(Value::as_str).unwrap_or_default().to_string();
             let resync = shared.states.lock().unwrap().resync(&game_id);
@@ -643,8 +760,8 @@ async fn handle_request<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
         "disconnectSession" | "playerLogout" => {
             let caller = {
                 let mut current = shared.caller.lock().unwrap();
-                let (ip, connection) = (current.ip.clone(), current.connection);
-                std::mem::replace(&mut *current, Caller { ip, connection, ..Caller::default() })
+                let (ip, connection, signed_on) = (current.ip.clone(), current.connection, current.signed_on.clone());
+                std::mem::replace(&mut *current, Caller { ip, connection, signed_on, ..Caller::default() })
             };
             if caller.user.is_some() {
                 app.handlers.session_ended(&caller);
@@ -653,11 +770,6 @@ async fn handle_request<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
         _ => {}
     }
 
-    let route = match app.config.routes.route(&request.method, bucket) {
-        Route::Java => Route::Java,
-        _ if !app.handlers.handles(&request.method) => Route::Java,
-        route => route,
-    };
     if route == Route::Java {
         Metrics::add(&app.metrics.requests_java, 1);
         let _ = to_java.send(Frame::text(Bytes::from(text)));
@@ -807,12 +919,43 @@ async fn answer(
         }
         Route::Rust => {
             let caller = identified_caller(shared).await;
+            if app.config.java_url.is_none() {
+                if let Some(info) = playmat_protocol::method(&request.method) {
+                    if info.access == Access::Session && caller.user.is_none() {
+                        if let Some(id) = &request.id {
+                            send_client(
+                                Outcome::error(playmat_protocol::jsonrpc::NOT_AUTHORIZED, "Log in first").reply(id),
+                            );
+                        }
+                        return;
+                    }
+                }
+            }
             let outcome = app.handlers.call(&caller, &request).await;
             if outcome == Outcome::Declined {
-                app.metrics.declined(&request.method);
-                Metrics::add(&app.metrics.requests_java, 1);
-                let _ = to_java.send(Frame::text(Bytes::from(text)));
+                if app.config.java_url.is_some() {
+                    app.metrics.declined(&request.method);
+                    Metrics::add(&app.metrics.requests_java, 1);
+                    let _ = to_java.send(Frame::text(Bytes::from(text)));
+                } else if let Some(id) = &request.id {
+                    send_client(
+                        Outcome::error(playmat_protocol::jsonrpc::INVALID_PARAMS, "Invalid request").reply(id),
+                    );
+                }
                 return;
+            }
+            // When login succeeded in Rust, synchronize connection Caller & reset state diff cache
+            if matches!(request.method.as_str(), "connectUser" | "connectAdmin")
+                && outcome == Outcome::Result(Value::Bool(true))
+            {
+                if let Some((user, admin, account, sid)) = app.sessions.caller_for_connection(caller.connection) {
+                    shared.states.lock().unwrap().new_session();
+                    let mut c = shared.caller.lock().unwrap();
+                    c.user = user;
+                    c.admin = admin;
+                    c.account = account;
+                    c.session_id = sid;
+                }
             }
             Metrics::add(&app.metrics.requests_rust, 1);
             if let Some(id) = &request.id {
@@ -869,10 +1012,16 @@ fn truncate(text: &str, max: usize) -> String {
 }
 
 pub fn log_start(app: &App) {
+    let upstream = app
+        .config
+        .java_url
+        .as_ref()
+        .map(ToString::to_string)
+        .unwrap_or_else(|| "standalone (Rust)".into());
     info!(
-        "Gateway on {} for the Java bridge at {}; state patches made {}; routes: {}; shadow for {}",
+        "Gateway on {} for {}; state patches made {}; routes: {}; shadow for {}",
         app.config.listen,
-        app.config.java_url,
+        upstream,
         if app.config.state_diffs { "here" } else { "by Java" },
         app.config.routes.describe(),
         app.config.shadow_users.as_ref().map(|u| u.join(", ")).unwrap_or_else(|| "everyone".into())

@@ -358,7 +358,13 @@ impl Hosts {
     /// Java's `HOST_GAME`, on the connection of `user` (each human player's in a game between people): starts the
     /// game once; its callbacks for that user's seat go to `subscriber`. The game's lines and its end are reported to
     /// Java at `java_url`.
-    pub fn start(self: &Arc<Self>, event: &Value, subscriber: Subscriber, user: Option<String>, java_url: url::Url) {
+    pub fn start(
+        self: &Arc<Self>,
+        event: &Value,
+        subscriber: Subscriber,
+        user: Option<String>,
+        java_url: Option<url::Url>,
+    ) {
         let Some(game_id) = event["objectId"].as_str().map(str::to_string) else { return };
         {
             let mut seen = self.seen.lock().unwrap();
@@ -550,7 +556,8 @@ struct Report {
 }
 
 /// `hostGameEnded` to Java, on a connection of its own (the player's may be gone); a few tries
-async fn report(java_url: url::Url, game_id: String, token: String, end: Report) {
+async fn report(java_url: Option<url::Url>, game_id: String, token: String, end: Report) {
+    let Some(java_url) = java_url else { return };
     let Report { winner, turns, reason, time_left, summary } = end;
     let request = json!({"jsonrpc": "2.0", "id": 1, "method": "hostGameEnded",
         "params": [game_id, token, winner.unwrap_or_default(), turns, reason, time_left, summary]});
@@ -558,14 +565,16 @@ async fn report(java_url: url::Url, game_id: String, token: String, end: Report)
 }
 
 /// `hostGameTurn` to Java: a solo table's game is at a turn's start, its line to it (the host's `HOST_TURN`)
-async fn turn(java_url: url::Url, game_id: String, token: String, data: Value) {
+async fn turn(java_url: Option<url::Url>, game_id: String, token: String, data: Value) {
+    let Some(java_url) = java_url else { return };
     let request = json!({"jsonrpc": "2.0", "id": 1, "method": "hostGameTurn",
         "params": [game_id, token, data["turn"], data["activePlayerId"], data["line"]]});
     tell_java(java_url, request, 2).await;
 }
 
 /// `hostGameAssisted` to Java: the host gave a Career game's player a hint, counted at once (`AdviceService`)
-pub async fn assisted(java_url: url::Url, game_id: String, token: String, what: &str) {
+pub async fn assisted(java_url: Option<url::Url>, game_id: String, token: String, what: &str) {
+    let Some(java_url) = java_url else { return };
     let request = json!({"jsonrpc": "2.0", "id": 1, "method": "hostGameAssisted", "params": [game_id, token, what]});
     tell_java(java_url, request, 3).await;
 }

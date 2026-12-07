@@ -1426,7 +1426,7 @@ mod tests {
         let views = dir.join("career-views.json");
         stores.add_career_views(&views);
         let neri =
-            Caller { user: Some("Neri".into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1 };
+            Caller { user: Some("Neri".into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
         let call = async |method: &str, params: Value| match stores.call(&neri, &request(method, params), true).await {
             Outcome::Result(value) => value,
             other => panic!("{method}: {other:?}"),
@@ -1663,7 +1663,7 @@ mod tests {
             crate::catalog::Catalog::open(std::path::Path::new(&catalog)).await.unwrap(),
         ));
         let neri =
-            Caller { user: Some("Neri".into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1 };
+            Caller { user: Some("Neri".into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
         let craft = async |set: &str, number: &str| {
             stores.call(&neri, &request("careerCraft", json!([set, number])), true).await
         };
@@ -1750,7 +1750,7 @@ mod tests {
         .unwrap();
         stores.add_career_views(&views);
         let neri =
-            Caller { user: Some("Neri".into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1 };
+            Caller { user: Some("Neri".into()), admin: false, account: true, ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
         let outcome = async |method: &str, params: Value| stores.call(&neri, &request(method, params), true).await;
         let refused = async |method: &str, params: Value| match outcome(method, params).await {
             Outcome::Error { message, .. } => message,
