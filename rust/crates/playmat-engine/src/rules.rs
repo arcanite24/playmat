@@ -3,14 +3,14 @@
 //! `HumanPlayer` with the client's default settings, so a shadow game replays answer for answer.
 
 use crate::card::{
-    AbilityDef, Amount, CardDef, CardType, Cmp, Color, Condition, CostDef, Duration, EffectDef, Mana, ManaCost,
-    ManaKind, ManaMake, ModeCount, Pred, TargetDef, Trigger,
+    AbilityDef, Amount, CardDef, CardType, Cmp, Color, Condition, CostDef, Duration, EffectDef, LandBecomesDuration,
+    Mana, ManaCost, ManaKind, ManaMake, ModeCount, Pred, TargetDef, Trigger,
 };
 use crate::decide::{Answer, Decider, Query};
 use crate::log;
 use crate::state::{
-    Boost, CrewPrompt, Delayed, EventKind, Game, GameEvent, Grant, ObjId, Requirement, RequirementKind, Seat,
-    StackItem, Step, Target, TriggerCause, Zone,
+    Boost, CrewPrompt, Delayed, EventKind, Game, GameEvent, Grant, LandBecomes, ObjId, Requirement, RequirementKind,
+    Seat, StackItem, Step, Target, TriggerCause, Zone,
 };
 use std::sync::Arc;
 
@@ -12997,13 +12997,37 @@ fn refresh_land_types(game: &mut Game) {
             granted.push((*land, a.clone()));
         }
     }
-    // Tide Shaper's: kept while its source and the land are still those objects
+    // Tide Shaper / BecomesBasicLandTargetEffect: kept while the land (and optional source) stay on the battlefield
+    const BASIC_LAND_TYPES: &[&str] = &["Plains", "Island", "Swamp", "Mountain", "Forest"];
+    const LAND_SUBTYPES: &[&str] = &[
+        "Plains",
+        "Island",
+        "Swamp",
+        "Mountain",
+        "Forest",
+        "Cave",
+        "Desert",
+        "Gate",
+        "Lair",
+        "Locus",
+        "Mine",
+        "Planet",
+        "Power-Plant",
+        "Sphere",
+        "Tower",
+        "Town",
+        "Urza's",
+    ];
     let here = |g: &Game, o: ObjId, z: u32| g.obj(o).zone == Zone::Battlefield && g.obj(o).zcc == z;
-    if game.land_becomes.iter().any(|(l, lz, s, sz, _)| !here(game, *l, *lz) || !here(game, *s, *sz)) {
+    if game
+        .land_becomes
+        .iter()
+        .any(|b| !here(game, b.land, b.land_zcc) || !b.source.is_none_or(|(s, sz)| here(game, s, sz)))
+    {
         let kept: Vec<_> = game
             .land_becomes
             .iter()
-            .filter(|(l, lz, s, sz, _)| here(game, *l, *lz) && here(game, *s, *sz))
+            .filter(|b| here(game, b.land, b.land_zcc) && b.source.is_none_or(|(s, sz)| here(game, s, sz)))
             .cloned()
             .collect();
         game.land_becomes = kept;
@@ -13026,17 +13050,26 @@ fn refresh_land_types(game: &mut Game) {
         }
         let o = game.obj(id);
         let base = o.land_type_base.as_ref().map(|(b, _, _)| b.clone()).unwrap_or_else(|| o.def.clone());
-        let mut given: Vec<String> = if base.types.contains(&CardType::Land) { types.clone() } else { Vec::new() };
+        let has_becomes = game.land_becomes.iter().any(|b| b.land == id);
+        let is_land = base.types.contains(&CardType::Land) || has_becomes;
+        let mut given: Vec<String> = if is_land { types.clone() } else { Vec::new() };
         // Blood Moon: nonbasic lands lose their subtypes/abilities and become Mountains (layer 4)
-        if blood_moon && base.types.contains(&CardType::Land) && !base.supertypes.iter().any(|s| s == "BASIC") {
+        if blood_moon && is_land && !base.supertypes.iter().any(|s| s == "BASIC") {
             given.insert(0, "=Mountain".into());
             given.insert(1, "Mountain".into());
         }
-        // the latest "becomes", marked `=Type`: it replaces the land's types and abilities first
-        if let Some((_, _, _, _, t)) = game.land_becomes.iter().rev().find(|(l, _, _, _, _)| *l == id) {
-            if base.types.contains(&CardType::Land) {
-                given.insert(0, format!("={t}"));
-                given.insert(1, t.clone());
+        // "becomes" entries in timestamp order: `lose_other` replaces prior types and abilities first
+        for b in game.land_becomes.iter().filter(|b| b.land == id) {
+            if b.lose_other {
+                given.retain(|x| !x.starts_with('=') && !BASIC_LAND_TYPES.contains(&x.as_str()));
+                if let Some(first) = b.land_types.first() {
+                    given.push(format!("={first}"));
+                    given.extend(b.land_types.iter().cloned());
+                } else {
+                    given.push("=".into());
+                }
+            } else {
+                given.extend(b.land_types.iter().cloned());
             }
         }
         // (a keyword that's a `MageSingleton` is one ability however many times it's given, or printed: a second
@@ -13070,6 +13103,9 @@ fn refresh_land_types(game: &mut Game) {
             // what the types and effects gave it goes, what it became since stays (Mutavault animated after Urborg
             // came, when Urborg leaves)
             let mut def = (*o.def).clone();
+            if !base.types.contains(&CardType::Land) {
+                def.types.retain(|x| *x != CardType::Land);
+            }
             for t in &types {
                 let a = land_type_mana(t);
                 if !base.abilities.contains(&a) {
@@ -13088,12 +13124,15 @@ fn refresh_land_types(game: &mut Game) {
             continue;
         }
         let mut land = (*base).clone();
+        if has_becomes && !land.types.contains(&CardType::Land) {
+            land.types.push(CardType::Land);
+        }
         // the land types' mana abilities come before what effects gave it (Java's layer 4 before layer 6: Urza's
         // Saga's chapter abilities follow Yavimaya's {T}: Add {G})
         let mut at = o.printed_def.as_ref().map(|p| p.abilities.len()).filter(|n| *n <= land.abilities.len());
         for t in &given {
             if t.starts_with('=') {
-                land.subtypes.retain(|s| !["Plains", "Island", "Swamp", "Mountain", "Forest"].contains(&s.as_str()));
+                land.subtypes.retain(|s| !LAND_SUBTYPES.contains(&s.as_str()));
                 land.abilities.clear();
                 at = None;
                 continue;
@@ -19520,7 +19559,53 @@ fn apply_each_effect(
                 for o in &objs {
                     if game.obj(*o).zone == Zone::Battlefield && game.obj(*o).is(CardType::Land) {
                         let lz = game.obj(*o).zcc;
-                        game.land_becomes.push((*o, lz, src, zcc, "Island".into()));
+                        game.land_becomes.push(LandBecomes {
+                            land: *o,
+                            land_zcc: lz,
+                            source: Some((src, zcc)),
+                            until_eot: false,
+                            lose_other: true,
+                            land_types: vec!["Island".into()],
+                        });
+                    }
+                }
+                refresh_land_types(game);
+            }
+            EffectDef::BecomesBasicLandTargetEffect { duration, choose_land_type, lose_other, land_types } => {
+                let (src, zcc) = source;
+                if *duration == LandBecomesDuration::UntilSourceLeavesBattlefield
+                    && (game.obj(src).zone != Zone::Battlefield || game.obj(src).zcc != zcc)
+                {
+                    continue;
+                }
+                let chosen_types = if *choose_land_type {
+                    let choices: Vec<String> =
+                        ["Forest", "Island", "Mountain", "Plains", "Swamp"].iter().map(|c| c.to_string()).collect();
+                    let q = Query::Choice { message: "Choose a basic land type".into(), choices: choices.clone() };
+                    let chosen = loop {
+                        match ask(game, d, controller, &q) {
+                            Answer::Text(t) if choices.contains(&t) => break t,
+                            Answer::Stop => return,
+                            _ => {}
+                        }
+                    };
+                    vec![chosen]
+                } else {
+                    land_types.clone()
+                };
+                let src_ref = (*duration == LandBecomesDuration::UntilSourceLeavesBattlefield).then_some((src, zcc));
+                let until_eot = *duration == LandBecomesDuration::EndOfTurn;
+                for &o in &objs {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        let lz = game.obj(o).zcc;
+                        game.land_becomes.push(LandBecomes {
+                            land: o,
+                            land_zcc: lz,
+                            source: src_ref,
+                            until_eot,
+                            lose_other: *lose_other,
+                            land_types: chosen_types.clone(),
+                        });
                     }
                 }
                 refresh_land_types(game);
@@ -27904,6 +27989,10 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         game.all_basics_until_eot.clear();
         game.update_guildpact();
     }
+    if game.land_becomes.iter().any(|b| b.until_eot) {
+        game.land_becomes.retain(|b| !b.until_eot);
+        refresh_land_types(game);
+    }
     game.subtypes_until_eot.clear();
     // `Duration.EndOfTurn` and `Duration.UntilEndOfYourNextTurn` delayed triggered abilities end
     let active = game.active;
@@ -30878,5 +30967,222 @@ mod tests {
         copy_spell(&mut game, &mut d, &original, 0);
         resolve_top(&mut game, &mut d);
         assert_eq!(game.player(0).hand.iter().filter(|id| game.obj(**id).token).count(), 0);
+    }
+
+    fn becomes_land_source(game: &mut Game, seat: Seat, effect: serde_json::Value) -> ObjId {
+        let def = Arc::new(
+            CardDef::from_json(
+                serde_json::from_value(serde_json::json!({
+                    "name": "Test Land Changer",
+                    "cost": "{1}",
+                    "types": ["ARTIFACT"],
+                    "abilities": [
+                        { "class": "SpellAbility" },
+                        {
+                            "class": "SimpleActivatedAbility",
+                            "cost": [{ "class": "TapSourceCost" }],
+                            "effects": [effect],
+                            "targets": [{ "class": "TargetPermanent", "filter": [] }],
+                            "rule": "{T}: Change target land."
+                        }
+                    ]
+                }))
+                .expect("valid test card json"),
+            )
+            .expect("valid test card"),
+        );
+        let id = game.create_obj(def, seat, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(id);
+        id
+    }
+
+    fn resolve_becomes(game: &mut Game, d: &mut dyn Decider, source: ObjId, target: ObjId) {
+        let zcc = game.obj(source).zcc;
+        let tzcc = game.obj(target).zcc;
+        Arc::make_mut(&mut game.stack).push(StackItem {
+            ability: Some((1, zcc)),
+            targets: vec![vec![Target::Obj(target)]],
+            target_zcc: vec![vec![tzcc]],
+            ..StackItem::spell(source, 0)
+        });
+        resolve_top(game, d);
+    }
+
+    #[test]
+    fn becomes_basic_land_lose_other_eot_replaces_and_reverts_at_cleanup() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let dryad = on_battlefield(&mut game, &db, "Dryad Arbor", 0);
+        let desert = on_battlefield(&mut game, &db, "Desert", 0);
+        let src = becomes_land_source(
+            &mut game,
+            0,
+            serde_json::json!({
+                "class": "BecomesBasicLandTargetEffect",
+                "duration": "EndOfTurn",
+                "land_types": ["Island"]
+            }),
+        );
+        let mut d = Passer;
+
+        // Dryad Arbor loses Forest and green mana ability, keeps Dryad and Creature, becomes Island
+        resolve_becomes(&mut game, &mut d, src, dryad);
+        assert!(game.has_type(dryad, CardType::Land));
+        assert!(game.has_type(dryad, CardType::Creature));
+        assert!(game.has_subtype(dryad, "Dryad"));
+        assert!(game.has_subtype(dryad, "Island"));
+        assert!(!game.has_subtype(dryad, "Forest"));
+        assert!(game.obj(dryad).def.abilities.iter().any(|a| matches!(a, AbilityDef::BlueManaAbility { .. })));
+        assert!(!game.obj(dryad).def.abilities.iter().any(|a| matches!(a, AbilityDef::GreenManaAbility { .. })));
+
+        // Desert loses Desert subtype and printed abilities, becomes Island
+        resolve_becomes(&mut game, &mut d, src, desert);
+        assert!(!game.has_subtype(desert, "Desert"));
+        assert!(game.has_subtype(desert, "Island"));
+        assert_eq!(game.obj(desert).def.abilities.len(), 1);
+        assert!(matches!(game.obj(desert).def.abilities[0], AbilityDef::BlueManaAbility { .. }));
+
+        // Cleanup reverts both lands
+        cleanup(&mut game, &mut d, 0);
+        assert!(game.land_becomes.is_empty());
+        assert!(game.has_subtype(dryad, "Forest"));
+        assert!(game.has_subtype(dryad, "Dryad"));
+        assert!(!game.has_subtype(dryad, "Island"));
+        assert!(game.obj(dryad).def.abilities.iter().any(|a| matches!(a, AbilityDef::GreenManaAbility { .. })));
+        assert!(game.has_subtype(desert, "Desert"));
+        assert!(!game.has_subtype(desert, "Island"));
+        assert!(!game.obj(desert).def.abilities.iter().any(|a| matches!(a, AbilityDef::BlueManaAbility { .. })));
+    }
+
+    #[test]
+    fn becomes_basic_land_keep_other_adds_type_and_mana_preserving_abilities() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let tower = on_battlefield(&mut game, &db, "Reliquary Tower", 0);
+        let original_ability_count = game.obj(tower).def.abilities.len();
+        let src = becomes_land_source(
+            &mut game,
+            0,
+            serde_json::json!({
+                "class": "BecomesBasicLandTargetEffect",
+                "duration": "EndOfTurn",
+                "choose_land_type": true,
+                "lose_other": false
+            }),
+        );
+
+        struct ChooseSwamp;
+        impl Decider for ChooseSwamp {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Choice { message, choices } if message == "Choose a basic land type" => {
+                        assert!(choices.contains(&"Swamp".to_string()));
+                        Answer::Text("Swamp".into())
+                    }
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = ChooseSwamp;
+        resolve_becomes(&mut game, &mut d, src, tower);
+
+        assert!(game.has_subtype(tower, "Swamp"));
+        assert_eq!(game.obj(tower).def.abilities.len(), original_ability_count + 1);
+        assert!(game.obj(tower).def.abilities.iter().any(|a| matches!(a, AbilityDef::BlackManaAbility { .. })));
+        assert!(game.obj(tower).def.abilities.iter().any(|a| matches!(a, AbilityDef::ColorlessManaAbility { .. })));
+
+        cleanup(&mut game, &mut d, 0);
+        assert!(game.land_becomes.is_empty());
+        assert!(!game.has_subtype(tower, "Swamp"));
+        assert_eq!(game.obj(tower).def.abilities.len(), original_ability_count);
+        assert!(!game.obj(tower).def.abilities.iter().any(|a| matches!(a, AbilityDef::BlackManaAbility { .. })));
+    }
+
+    #[test]
+    fn becomes_basic_land_until_source_leaves_reverts_when_source_leaves() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Island", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let island = on_battlefield(&mut game, &db, "Island", 1);
+        let src = becomes_land_source(
+            &mut game,
+            0,
+            serde_json::json!({
+                "class": "BecomesBasicLandTargetEffect",
+                "duration": "UntilSourceLeavesBattlefield",
+                "land_types": ["Forest"]
+            }),
+        );
+        let mut d = Passer;
+        resolve_becomes(&mut game, &mut d, src, island);
+
+        assert!(game.has_subtype(island, "Forest"));
+        assert!(!game.has_subtype(island, "Island"));
+        assert!(game.obj(island).def.abilities.iter().any(|a| matches!(a, AbilityDef::GreenManaAbility { .. })));
+
+        // Survives cleanup
+        cleanup(&mut game, &mut d, 0);
+        assert_eq!(game.land_becomes.len(), 1);
+        assert!(game.has_subtype(island, "Forest"));
+
+        // Reverts once source leaves the battlefield
+        game.move_to(src, Zone::Graveyard);
+        refresh_land_types(&mut game);
+        assert!(game.land_becomes.is_empty());
+        assert!(game.has_subtype(island, "Island"));
+        assert!(!game.has_subtype(island, "Forest"));
+        assert!(game.obj(island).def.abilities.iter().any(|a| matches!(a, AbilityDef::BlueManaAbility { .. })));
+        assert!(!game.obj(island).def.abilities.iter().any(|a| matches!(a, AbilityDef::GreenManaAbility { .. })));
+    }
+
+    #[test]
+    fn becomes_basic_land_nonland_permanent_gains_land_type_and_reverts() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let bears = on_battlefield(&mut game, &db, "Grizzly Bears", 0);
+        let src = becomes_land_source(
+            &mut game,
+            0,
+            serde_json::json!({
+                "class": "BecomesBasicLandTargetEffect",
+                "duration": "EndOfTurn",
+                "lose_other": false,
+                "land_types": ["Island"]
+            }),
+        );
+        let mut d = Passer;
+        resolve_becomes(&mut game, &mut d, src, bears);
+
+        assert!(game.has_type(bears, CardType::Land));
+        assert!(game.has_type(bears, CardType::Creature));
+        assert!(game.has_subtype(bears, "Bear"));
+        assert!(game.has_subtype(bears, "Island"));
+        assert!(game.obj(bears).def.abilities.iter().any(|a| matches!(a, AbilityDef::BlueManaAbility { .. })));
+
+        cleanup(&mut game, &mut d, 0);
+        assert!(!game.has_type(bears, CardType::Land));
+        assert!(game.has_type(bears, CardType::Creature));
+        assert!(game.has_subtype(bears, "Bear"));
+        assert!(!game.has_subtype(bears, "Island"));
+        assert!(!game.obj(bears).def.abilities.iter().any(|a| matches!(a, AbilityDef::BlueManaAbility { .. })));
     }
 }

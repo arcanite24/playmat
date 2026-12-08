@@ -3540,6 +3540,38 @@ class Translator:
             return {'class': cls, 'token': token(m.group(1).title().replace('_', '') + 'RoleToken')}
         if cls == 'LoseAllAbilitiesTargetEffect' and [a.strip() for a in args] == ['Duration.UntilSourceLeavesBattlefield']:
             return {'class': 'LoseAllAbilitiesUntilSourceLeavesEffect'}
+        if cls == 'BecomesBasicLandTargetEffect' and args:
+            aa = [a.strip() for a in args]
+            land_durations = {
+                'Duration.EndOfTurn': 'EndOfTurn',
+                'Duration.EndOfGame': 'EndOfGame',
+                'Duration.WhileOnBattlefield': 'EndOfGame',
+                'Duration.UntilSourceLeavesBattlefield': 'UntilSourceLeavesBattlefield',
+            }
+            if (dur := land_durations.get(aa[0])) is not None:
+                rest = aa[1:]
+                choose = False
+                lose_other = True
+                if not rest:
+                    choose = True
+                else:
+                    if rest[0] in ('true', 'false'):
+                        choose = rest[0] == 'true'
+                        rest = rest[1:]
+                        if rest and rest[0] in ('true', 'false'):
+                            lose_other = rest[0] == 'true'
+                            rest = rest[1:]
+                basic_subtypes = ('SubType.PLAINS', 'SubType.ISLAND', 'SubType.SWAMP', 'SubType.MOUNTAIN', 'SubType.FOREST')
+                if all(a in basic_subtypes for a in rest) and (choose or rest):
+                    out = {'class': cls, 'duration': dur}
+                    if choose:
+                        out['choose_land_type'] = True
+                    if not lose_other:
+                        out['lose_other'] = False
+                    if rest:
+                        names = subtype_names()
+                        out['land_types'] = [names[a[8:]] for a in rest]
+                    return out
         if cls == 'AddManaOfAnyColorEffect' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
             return {'class': cls, 'amount': int(args[0])}
         if cls == 'AddManaOfAnyColorEffect' and not args:

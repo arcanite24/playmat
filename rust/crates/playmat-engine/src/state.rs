@@ -1611,9 +1611,8 @@ pub struct Game {
     /// while a player is chosen, not targeted (`TargetPlayer.withNotTarget(true)`: `PromiseGiftCost`'s opponent):
     /// hexproof and protection don't leave a player out
     pub choosing_player: bool,
-    /// lands that are a basic land type instead of their own for as long as a permanent stays (Tide Shaper): the land
-    /// and its zone change count, the source and its count, the type
-    pub land_becomes: Vec<(ObjId, u32, ObjId, u32, String)>,
+    /// lands that are a basic land type (`TideShaperEffect` and `BecomesBasicLandTargetEffect`)
+    pub land_becomes: Vec<LandBecomes>,
     /// `GiveManaAbilityAndCastSourceAbility`: (land, land_zcc, card, card_zcc, granted mana abilities)
     pub exile_mana_grants: Vec<(ObjId, u32, ObjId, u32, Vec<AbilityDef>)>,
     /// cards exiled until something leaves that go back to their owner's hand, not the battlefield (Kitesail
@@ -1673,6 +1672,18 @@ pub struct BasePtSet {
     pub x: i32,
     pub at: u64,
     pub until_eot: bool,
+}
+
+/// A resolved `BecomesBasicLandTargetEffect` or `TideShaperEffect` on `land` (`land_zcc`): kept while `land` is on
+/// the battlefield (`source`, if set, must also stay), cleared at cleanup when `until_eot` is true.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LandBecomes {
+    pub land: ObjId,
+    pub land_zcc: u32,
+    pub source: Option<(ObjId, u32)>,
+    pub until_eot: bool,
+    pub lose_other: bool,
+    pub land_types: Vec<String>,
 }
 
 /// An object as it was: its id and zone-change count (Java's `MageObjectReference`)

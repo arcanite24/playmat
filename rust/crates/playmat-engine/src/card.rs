@@ -388,6 +388,14 @@ pub enum Duration {
     UntilYourNextTurn,
 }
 
+/// How long a `BecomesBasicLandTargetEffect` lasts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum LandBecomesDuration {
+    EndOfTurn,
+    EndOfGame,
+    UntilSourceLeavesBattlefield,
+}
+
 /// `ComparisonType`
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -4461,6 +4469,16 @@ pub enum EffectDef {
     /// the target land becomes an Island (losing its other land types and abilities) for as long as the source
     /// remains on the battlefield
     TideShaperEffect,
+    /// target permanent(s) become basic land type(s) (`BecomesBasicLandTargetEffect`)
+    BecomesBasicLandTargetEffect {
+        duration: LandBecomesDuration,
+        #[serde(default)]
+        choose_land_type: bool,
+        #[serde(default = "yes")]
+        lose_other: bool,
+        #[serde(default)]
+        land_types: Vec<String>,
+    },
     /// you may put a creature card with mana value equal to the source's charge counters from your hand onto the
     /// battlefield
     AetherVialEffect,
