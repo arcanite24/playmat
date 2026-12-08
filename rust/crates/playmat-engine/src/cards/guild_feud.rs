@@ -48,6 +48,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             deal_damage(game, b, Target::Obj(a), pb, false);
             let pa = pa.min(fight_lethal(game, b, a));
             deal_damage(game, a, Target::Obj(b), pa, false);
+            fire_fight_triggers(game, a, b);
         }
     }
     Some(())

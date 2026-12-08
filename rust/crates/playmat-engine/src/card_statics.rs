@@ -1476,21 +1476,22 @@ fn each_static_left(
 /// How many replacement handlers apply to `ev` as it is (to count Java's "which first" questions with the engine's
 /// own replacements of the event)
 pub(crate) fn replacements_applying(game: &Game, ev: &Event) -> usize {
-    let mut n = 0;
-    let mut count = |h: &'static Hook, cx: &StaticCx, _: &EffectDef| {
+    let mut keys: Vec<(ObjId, EffectDef)> = Vec::new();
+    let mut count = |h: &'static Hook, cx: &StaticCx, e: &EffectDef| {
         if let Hook::Replacement(Replacement { events, applies, .. }) = h {
             if events.contains(&ev.kind)
                 && !ev.applied.contains(&cx.source)
                 && !own_entering(ev, cx)
                 && applies(game, cx, ev)
+                && !keys.iter().any(|(s, eff)| *s == cx.source && eff == e)
             {
-                n += 1;
+                keys.push((cx.source, e.clone()));
             }
         }
     };
     each_static(game, &mut count);
     each_static_left(game, ev.kind, ev.from, &mut count);
-    n
+    keys.len()
 }
 
 /// A permanent's own statics don't see it entering (Java's aren't active until it's on the battlefield). An effect
@@ -1550,7 +1551,13 @@ pub(crate) fn replace_event(game: &mut Game, ev: &mut Event, others: usize) -> b
         if found.is_empty() {
             return false;
         }
-        if found.len() + others > 1 {
+        let mut distinct: Vec<(ObjId, &EffectDef)> = Vec::new();
+        for (e, src, _, _, _) in &found {
+            if !distinct.iter().any(|(s, eff)| *s == *src && *eff == e) {
+                distinct.push((*src, e));
+            }
+        }
+        if distinct.len() + others > 1 {
             game.owed_replacement_choices.borrow_mut().push(ev.player);
         }
         let (e, source, controller, timestamp, targets) = found.swap_remove(0);

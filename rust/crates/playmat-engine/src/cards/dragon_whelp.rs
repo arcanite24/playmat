@@ -15,6 +15,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             effects: vec![EffectDef::SacrificeSourceEffect],
             rule: "At the beginning of the next end step, sacrifice {this}.".into(),
             fixed_targets: false,
+            your_next_end_step: false,
         }],
     };
     cx.run(game, d, &[e]);

@@ -29,7 +29,7 @@ const MAX_LOOKS: usize = 16;
 const FEEDBACK_PER_HOUR: usize = 5;
 const REGISTER_PER_HOUR: usize = 5;
 const DELETE_TRIES_PER_HOUR: usize = 5;
-const MAX_MAINTENANCE_MINUTES: i64 = 24 * 60;
+pub const MAX_MAINTENANCE_MINUTES: i64 = 24 * 60;
 const MAX_NOTICE_CHARS: usize = 300;
 const DEFAULT_SUPPORT_GOAL_CENTS: i64 = 4000;
 const DEFAULT_SUPPORT_COSTS: &str = "Server hosting, domain, and backups";
@@ -199,7 +199,11 @@ impl ServerConfig {
         };
         let career_env_off =
             env("XMAGE_CAREER").is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "off" | "false" | "0"));
-        let mail_configured = env("XMAGE_MAIL_HOST").is_some() || env("XMAGE_MAILGUN_API_KEY").is_some();
+        let mail_configured = env("XMAGE_MAIL_SMTP_HOST").or_else(|| env("XMAGE_MAIL_HOST")).is_some()
+            || env("XMAGE_MAILGUN_API_KEY").is_some();
+        let passwords_off = env("XMAGE_PASSWORD_SIGNIN")
+            .map(|v| matches!(v.to_ascii_lowercase().as_str(), "false" | "0" | "no" | "off"))
+            .unwrap_or_else(|| env_bool("XMAGE_PASSWORDS_OFF", false));
         Self {
             accounts: env_bool("XMAGE_AUTH", false),
             admin_password: env("XMAGE_ADMIN_PASSWORD").unwrap_or_default(),
@@ -216,13 +220,13 @@ impl ServerConfig {
             github_client_id: env("XMAGE_GITHUB_CLIENT_ID"),
             github_client_secret: env("XMAGE_GITHUB_CLIENT_SECRET"),
             github_repo: env("XMAGE_GITHUB_REPO").unwrap_or_default(),
-            oidc_issuer: env("XMAGE_OIDC_ISSUER"),
+            oidc_issuer: env("XMAGE_OIDC_DISCOVERY").or_else(|| env("XMAGE_OIDC_ISSUER")),
             oidc_client_id: env("XMAGE_OIDC_CLIENT_ID"),
             oidc_client_secret: env("XMAGE_OIDC_CLIENT_SECRET"),
-            oidc_name: env("XMAGE_OIDC_NAME").unwrap_or_else(|| "OIDC".into()),
+            oidc_name: env("XMAGE_OIDC_LABEL").or_else(|| env("XMAGE_OIDC_NAME")).unwrap_or_else(|| "OIDC".into()),
             oidc_only: env_bool("XMAGE_OIDC_ONLY", false),
-            trusted_header: env("XMAGE_TRUSTED_HEADER"),
-            passwords_off: env_bool("XMAGE_PASSWORDS_OFF", false),
+            trusted_header: env("XMAGE_AUTH_TRUSTED_HEADER").or_else(|| env("XMAGE_TRUSTED_HEADER")),
+            passwords_off,
             discord_lobby_webhook: env("XMAGE_DISCORD_WEBHOOK"),
             discord_staff_webhook: env("XMAGE_DISCORD_STAFF_WEBHOOK"),
             kofi_token: env("XMAGE_KOFI_TOKEN").unwrap_or_default(),
@@ -691,6 +695,7 @@ impl SessionManager {
         match self.maintenance_plan() {
             Some(plan) => json!({
                 "active": true,
+                "maintenanceAt": plan.starts_at,
                 "startsAt": plan.starts_at,
                 "message": plan.message,
                 "restartWhenIdle": plan.restart_when_idle,
@@ -699,6 +704,52 @@ impl SessionManager {
             }),
             None => json!({"active": false}),
         }
+    }
+
+    /// Schedules server maintenance, records an audit entry, and broadcasts a notice.
+    pub async fn start_maintenance(
+        &self,
+        minutes: i64,
+        message: &str,
+        restart_when_idle: bool,
+        actor: &str,
+    ) -> Result<MaintenancePlan, String> {
+        if !(0..=MAX_MAINTENANCE_MINUTES).contains(&minutes) {
+            return Err(format!("Maintenance starts within 0 to {MAX_MAINTENANCE_MINUTES} minutes"));
+        }
+        let message = message.trim().to_string();
+        if message.chars().count() > 300 {
+            return Err("The message is 300 characters at most".to_string());
+        }
+        let now = now_ms();
+        let plan = MaintenancePlan {
+            starts_at: now + minutes * 60_000,
+            message: message.clone(),
+            restart_when_idle,
+            announced_by: actor.to_string(),
+            announced_at: now,
+        };
+        self.live.lock().unwrap().maintenance = Some(plan.clone());
+        let detail = format!("in {minutes} min{}", if restart_when_idle { ", restart when idle" } else { "" });
+        self.record_audit(actor, "maintenance.announce", None, Some(&detail), Some(&message)).await;
+        self.broadcast(json!({
+            "method": "SERVER_MESSAGE",
+            "data": format!("Server maintenance scheduled in {minutes} minutes. {message}"),
+        }));
+        Ok(plan)
+    }
+
+    /// Cancels any planned maintenance and returns whether maintenance had been active.
+    pub async fn cancel_maintenance(&self, actor: &str) -> bool {
+        let had = self.live.lock().unwrap().maintenance.take().is_some();
+        if had {
+            self.record_audit(actor, "maintenance.cancel", None, None, None).await;
+            self.broadcast(json!({
+                "method": "SERVER_MESSAGE",
+                "data": "Planned maintenance has been cancelled.",
+            }));
+        }
+        had
     }
 
     pub fn is_maintenance_active(&self) -> bool {
@@ -3025,32 +3076,11 @@ impl SessionManager {
             Err(o) => return o,
         };
         let minutes = params.first().and_then(Value::as_i64).unwrap_or(-1);
-        if !(0..=MAX_MAINTENANCE_MINUTES).contains(&minutes) {
-            return Outcome::error(
-                INVALID_PARAMS,
-                format!("Maintenance starts within 0 to {MAX_MAINTENANCE_MINUTES} minutes"),
-            );
-        }
-        let message = p_str(params, 1).trim().to_string();
-        if message.chars().count() > 300 {
-            return Outcome::error(INVALID_PARAMS, "The message is 300 characters at most");
-        }
+        let message = p_str(params, 1);
         let restart = params.get(2).and_then(Value::as_bool).unwrap_or(false);
-        let now = now_ms();
-        let plan = MaintenancePlan {
-            starts_at: now + minutes * 60_000,
-            message: message.clone(),
-            restart_when_idle: restart,
-            announced_by: actor.clone(),
-            announced_at: now,
-        };
-        self.live.lock().unwrap().maintenance = Some(plan.clone());
-        let detail = format!("in {minutes} min{}", if restart { ", restart when idle" } else { "" });
-        self.record_audit(&actor, "maintenance.announce", None, Some(&detail), Some(&message)).await;
-        self.broadcast(json!({
-            "method": "SERVER_MESSAGE",
-            "data": format!("Server maintenance scheduled in {minutes} minutes. {message}"),
-        }));
+        if let Err(err) = self.start_maintenance(minutes, message, restart, &actor).await {
+            return Outcome::error(INVALID_PARAMS, err);
+        }
         Outcome::Result(self.build_settings_json().await)
     }
 
@@ -3059,14 +3089,7 @@ impl SessionManager {
             Ok(a) => a,
             Err(o) => return o,
         };
-        let had = self.live.lock().unwrap().maintenance.take().is_some();
-        if had {
-            self.record_audit(&actor, "maintenance.cancel", None, None, None).await;
-            self.broadcast(json!({
-                "method": "SERVER_MESSAGE",
-                "data": "Planned maintenance has been cancelled.",
-            }));
-        }
+        self.cancel_maintenance(&actor).await;
         Outcome::Result(self.build_settings_json().await)
     }
 
@@ -4534,5 +4557,81 @@ mod tests {
         assert_eq!(st, 200);
         let pub_json = mgr.public_support_json().await;
         assert_eq!(pub_json["raisedCents"].as_i64(), Some(1500));
+    }
+
+    #[test]
+    fn server_config_canonical_and_fallback_env_vars() {
+        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        struct EnvGuard(Vec<(&'static str, Option<String>)>);
+        impl Drop for EnvGuard {
+            fn drop(&mut self) {
+                for (k, v) in self.0.drain(..) {
+                    match v {
+                        Some(val) => std::env::set_var(k, val),
+                        None => std::env::remove_var(k),
+                    }
+                }
+            }
+        }
+
+        let _lock = ENV_LOCK.lock().unwrap();
+        let keys = [
+            "XMAGE_MAIL_SMTP_HOST",
+            "XMAGE_MAIL_HOST",
+            "XMAGE_MAILGUN_API_KEY",
+            "XMAGE_OIDC_DISCOVERY",
+            "XMAGE_OIDC_ISSUER",
+            "XMAGE_OIDC_LABEL",
+            "XMAGE_OIDC_NAME",
+            "XMAGE_AUTH_TRUSTED_HEADER",
+            "XMAGE_TRUSTED_HEADER",
+            "XMAGE_PASSWORD_SIGNIN",
+            "XMAGE_PASSWORDS_OFF",
+        ];
+        let saved = keys.iter().map(|&k| (k, std::env::var(k).ok())).collect();
+        let _guard = EnvGuard(saved);
+        for k in keys {
+            std::env::remove_var(k);
+        }
+
+        // Canonical env var names
+        std::env::set_var("XMAGE_MAIL_SMTP_HOST", "smtp.example.com");
+        std::env::set_var("XMAGE_OIDC_DISCOVERY", "https://idp.example/.well-known/openid-configuration");
+        std::env::set_var("XMAGE_OIDC_LABEL", "Pocket ID");
+        std::env::set_var("XMAGE_AUTH_TRUSTED_HEADER", "Remote-User");
+        std::env::set_var("XMAGE_PASSWORD_SIGNIN", "false");
+        let cfg = ServerConfig::from_env();
+        assert!(cfg.mail_configured);
+        assert_eq!(cfg.oidc_issuer.as_deref(), Some("https://idp.example/.well-known/openid-configuration"));
+        assert_eq!(cfg.oidc_name, "Pocket ID");
+        assert_eq!(cfg.trusted_header.as_deref(), Some("Remote-User"));
+        assert!(cfg.passwords_off);
+
+        // Canonical XMAGE_PASSWORD_SIGNIN=true overrides fallback XMAGE_PASSWORDS_OFF=true
+        std::env::set_var("XMAGE_PASSWORD_SIGNIN", "true");
+        std::env::set_var("XMAGE_PASSWORDS_OFF", "true");
+        assert!(!ServerConfig::from_env().passwords_off);
+
+        // Canonical XMAGE_PASSWORD_SIGNIN supports "0" and "no"
+        for off_val in ["0", "no"] {
+            std::env::set_var("XMAGE_PASSWORD_SIGNIN", off_val);
+            assert!(ServerConfig::from_env().passwords_off);
+        }
+
+        // Fallback env var names when canonical ones are unset
+        for k in keys {
+            std::env::remove_var(k);
+        }
+        std::env::set_var("XMAGE_MAIL_HOST", "legacy-smtp.example.com");
+        std::env::set_var("XMAGE_OIDC_ISSUER", "https://legacy-idp.example/");
+        std::env::set_var("XMAGE_OIDC_NAME", "Legacy OIDC");
+        std::env::set_var("XMAGE_TRUSTED_HEADER", "X-Legacy-User");
+        std::env::set_var("XMAGE_PASSWORDS_OFF", "true");
+        let fallback = ServerConfig::from_env();
+        assert!(fallback.mail_configured);
+        assert_eq!(fallback.oidc_issuer.as_deref(), Some("https://legacy-idp.example/"));
+        assert_eq!(fallback.oidc_name, "Legacy OIDC");
+        assert_eq!(fallback.trusted_header.as_deref(), Some("X-Legacy-User"));
+        assert!(fallback.passwords_off);
     }
 }

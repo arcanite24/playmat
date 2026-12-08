@@ -756,7 +756,7 @@ async fn handle_request<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
                 shared.states.lock().unwrap().forget(game_id);
             }
         }
-        "disconnectSession" | "playerLogout" => {
+        "disconnectSession" | "playerLogout" if route != Route::Rust => {
             let caller = {
                 let mut current = shared.caller.lock().unwrap();
                 let (ip, connection, signed_on) = (current.ip.clone(), current.connection, current.signed_on.clone());
@@ -923,7 +923,11 @@ async fn answer(
                     if info.access == Access::Session && caller.user.is_none() {
                         if let Some(id) = &request.id {
                             send_client(
-                                Outcome::error(playmat_protocol::jsonrpc::NOT_AUTHORIZED, "Log in first").reply(id),
+                                Outcome::error(
+                                    playmat_protocol::jsonrpc::NOT_AUTHORIZED,
+                                    "Not connected. Log in first",
+                                )
+                                .reply(id),
                             );
                         }
                         return;
@@ -952,6 +956,17 @@ async fn answer(
                     c.admin = admin;
                     c.account = account;
                     c.session_id = sid;
+                }
+            }
+            if matches!(request.method.as_str(), "disconnectSession" | "playerLogout") {
+                let ended = {
+                    let mut current = shared.caller.lock().unwrap();
+                    let (ip, connection, signed_on) =
+                        (current.ip.clone(), current.connection, current.signed_on.clone());
+                    std::mem::replace(&mut *current, Caller { ip, connection, signed_on, ..Caller::default() })
+                };
+                if ended.user.is_some() {
+                    app.handlers.session_ended(&ended);
                 }
             }
             Metrics::add(&app.metrics.requests_rust, 1);

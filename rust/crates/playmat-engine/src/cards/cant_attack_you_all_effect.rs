@@ -1,6 +1,6 @@
-//! `CantAttackYouAllEffect(WhileOnBattlefield, filter, true)`: "Creatures with flying can't attack you or planeswalkers
-//! you control." (Sandwurm Convergence). In a duel every defender an opponent's creature can attack is you or a
-//! planeswalker of yours, so a creature of the filter an opponent controls can't attack at all.
+//! `CantAttackYouAllEffect(WhileOnBattlefield[, filter[, true]])`: "Creatures [matching filter] can't attack you
+//! [or planeswalkers you control]." (Blazing Archon, Sandwurm Convergence). In a duel every defender an opponent's
+//! creature can attack is you or a planeswalker of yours, so a matching creature an opponent controls can't attack at all.
 
 use super::*;
 
@@ -12,7 +12,11 @@ pub const HANDLERS: &[Handler] =
     ])];
 
 fn applies(game: &Game, cx: &StaticCx, attacker: ObjId) -> bool {
-    cx.opponent(game.obj(attacker).controller) && cx.matches(game, 0, attacker)
+    cx.opponent(game.obj(attacker).controller)
+        && match cx.filters.first() {
+            Some(f) => game.filter_matches(f, cx.controller, Some(cx.source), attacker),
+            None => game.has_type(attacker, CardType::Creature),
+        }
 }
 
 fn no_attack(_: &Game, _: &StaticCx, _: ObjId) -> bool {

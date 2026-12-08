@@ -26,9 +26,12 @@ fn exile_and_search(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opti
 /// the target spell countered (or left there, if it can't be), then its name searched for among its controller's
 /// cards, drawing for each card exiled from the hand with `drawForEachHandCard`
 fn counter_and_search(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    if cx.args.len() != 4 {
-        return Some(());
-    }
+    let (graveyard_optional, draw_for_hand) = match cx.args {
+        [] => (false, false),
+        [opt, _, _] => (opt.as_str() == "true", false),
+        [opt, _, _, draw] => (opt.as_str() == "true", draw.as_str() == "true"),
+        _ => return Some(()),
+    };
     let Some(o) = cx.obj(0) else { return Some(()) };
     let Some(spell) = game.stack.iter().find(|i| i.card == o && i.ability.is_none() && i.delayed.is_none()) else {
         return Some(());
@@ -36,5 +39,16 @@ fn counter_and_search(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Op
     let controller = spell.controller;
     let name = game.obj(o).def.name.clone();
     cx.run(game, d, &[EffectDef::CounterTargetEffect]);
-    search_and_exile_named(game, d, cx.controller(), controller, &name, usize::MAX, cx.args[3] == "true")
+    if !graveyard_optional {
+        let grave = game.player(controller).graveyard.clone();
+        let in_grave: Vec<ObjId> = grave.iter().copied().filter(|c| game.obj(*c).def.name == name).collect();
+        if !in_grave.is_empty() {
+            let n = in_grave.len();
+            let chosen = choose_cards(game, d, cx.controller(), &grave, &in_grave, n, n, "exile")?;
+            for c in chosen {
+                game.move_to(c, Zone::Exile);
+            }
+        }
+    }
+    search_and_exile_named(game, d, cx.controller(), controller, &name, usize::MAX, draw_for_hand)
 }

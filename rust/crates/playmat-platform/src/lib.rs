@@ -37,7 +37,7 @@ use playmat_protocol::handlers::{Caller, Handlers};
 use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS};
 use serde_json::Value;
 use std::path::PathBuf;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, SystemTime};
 use tracing::{debug, info, warn};
 
@@ -60,6 +60,7 @@ pub struct Platform {
     catalog_path: Option<PathBuf>,
     /// None until the file exists (the server writes it after its first start): the methods stay with Java
     catalog: RwLock<Option<Arc<Catalog>>>,
+    catalog_modified: Mutex<Option<SystemTime>>,
     /// db/web_decks.db (`XMAGE_PLATFORM_DECKS`); None leaves deck sync to Java
     decks: Option<DeckStore>,
     imports: DeckImports,
@@ -130,6 +131,7 @@ impl Platform {
         Arc::new(Platform {
             catalog_path: catalog,
             catalog: RwLock::new(None),
+            catalog_modified: Mutex::new(None),
             decks,
             imports: DeckImports::new(),
             admin,
@@ -183,7 +185,7 @@ impl Platform {
             {"name": "Constructed Elimination", "limited": false, "draft": false, "cubeBooster": false, "elimination": true, "numBoosters": 0},
             {"name": "Constructed Swiss", "limited": false, "draft": false, "cubeBooster": false, "elimination": false, "numBoosters": 0}
         ]);
-        let player_types = json!(["Human", "Computer - mad", "Computer - draftbot"]);
+        let player_types = json!(["HUMAN", "COMPUTER_MAD", "COMPUTER_DRAFT_BOT", "COMPUTER_MONTE_CARLO"]);
         let deck_types = match cat.as_deref() {
             Some(c) => c.static_result("getDeckTypes").await,
             None => None,
@@ -217,6 +219,15 @@ impl Platform {
             "getDraftCubes" => Outcome::Result(draft_cubes),
             "getServerState" => Outcome::Result(json!({
                 "serverVersion": "playmat-rust-1.0",
+                "version": {
+                    "major": 1,
+                    "minor": 4,
+                    "release": 63,
+                    "releaseInfo": "V2",
+                    "buildTime": "standalone",
+                },
+                "cardsContentVersion": 1,
+                "expansionsContentVersion": 1,
                 "gameTypes": game_types,
                 "tournamentGameTypes": game_types,
                 "tournamentTypes": tourney_types,
@@ -254,32 +265,41 @@ impl Platform {
         }
     }
 
+    /// Loads the catalog from `catalog_path` if the file exists and has changed since the last load.
+    pub async fn load_catalog(&self) {
+        let Some(path) = self.catalog_path.as_ref() else { return };
+        let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok();
+        let already_loaded = modified.is_some() && modified == *self.catalog_modified.lock().unwrap();
+        if modified.is_none() || already_loaded {
+            return;
+        }
+        match Catalog::open(path).await {
+            Ok(catalog) => {
+                info!(
+                    "Catalog {}: {} printings, {} card rows ({})",
+                    path.display(),
+                    catalog.printings,
+                    catalog.card_rows(),
+                    catalog.stamp
+                );
+                let catalog = Arc::new(catalog);
+                if let Some(admin) = &self.admin {
+                    admin.set_catalog(catalog.clone());
+                }
+                *self.catalog.write().unwrap() = Some(catalog);
+                *self.catalog_modified.lock().unwrap() = modified;
+            }
+            Err(e) => warn!("Catalog {} can't be read: {e}", path.display()),
+        }
+    }
+
     /// Opens the catalog, and opens it again whenever the server writes a new one (it replaces the file whole).
     pub async fn watch(self: Arc<Platform>) {
-        let Some(path) = self.catalog_path.clone() else { return };
-        let mut loaded: Option<SystemTime> = None;
+        if self.catalog_path.is_none() {
+            return;
+        }
         loop {
-            let modified = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-            if modified.is_some() && modified != loaded {
-                match Catalog::open(&path).await {
-                    Ok(catalog) => {
-                        info!(
-                            "Catalog {}: {} printings, {} card rows ({})",
-                            path.display(),
-                            catalog.printings,
-                            catalog.card_rows(),
-                            catalog.stamp
-                        );
-                        let catalog = Arc::new(catalog);
-                        if let Some(admin) = &self.admin {
-                            admin.set_catalog(catalog.clone());
-                        }
-                        *self.catalog.write().unwrap() = Some(catalog);
-                        loaded = modified;
-                    }
-                    Err(e) => warn!("Catalog {} can't be read: {e}", path.display()),
-                }
-            }
+            self.load_catalog().await;
             tokio::time::sleep(Duration::from_secs(30)).await;
         }
     }
@@ -326,7 +346,15 @@ impl Handlers for Platform {
             return admin.call(caller, request, true).await;
         }
         if let Some(sessions) = self.sessions.as_ref().filter(|s| s.handles(&request.method)) {
-            return sessions.call(caller, request).await;
+            let mut outcome = sessions.call(caller, request).await;
+            if request.method == "serverInfo" {
+                if let (Outcome::Result(Value::Object(ref mut obj)), Some(lobby)) = (&mut outcome, &self.lobby) {
+                    let (running, waiting) = lobby.game_counts();
+                    obj.insert("gamesRunning".into(), serde_json::json!(running));
+                    obj.insert("gamesWaiting".into(), serde_json::json!(waiting));
+                }
+            }
+            return outcome;
         }
         if let Some(lobby) = self.lobby.as_ref().filter(|l| l.handles(&request.method)) {
             return lobby.call(caller, request).await;
@@ -468,5 +496,133 @@ mod coverage_tests {
             missing
         );
         assert_eq!(playmat_protocol::methods().len(), 304);
+    }
+
+    #[tokio::test]
+    async fn server_state_and_player_types_match_web_client_schema() {
+        let p = Platform::new(None, None, None);
+        let caller = Caller::default();
+        let Outcome::Result(pt) = p
+            .call(&caller, &Request { id: Some(serde_json::json!(1)), method: "getPlayerTypes".into(), params: vec![] })
+            .await
+        else {
+            panic!("expected result");
+        };
+        assert_eq!(pt, serde_json::json!(["HUMAN", "COMPUTER_MAD", "COMPUTER_DRAFT_BOT", "COMPUTER_MONTE_CARLO"]));
+
+        let Outcome::Result(ss) = p
+            .call(&caller, &Request { id: Some(serde_json::json!(2)), method: "getServerState".into(), params: vec![] })
+            .await
+        else {
+            panic!("expected result");
+        };
+        assert_eq!(ss["playerTypes"], pt);
+        assert!(ss["version"]["major"].is_number());
+        assert!(ss["cardsContentVersion"].is_number());
+        assert!(ss["expansionsContentVersion"].is_number());
+    }
+
+    #[tokio::test]
+    async fn server_info_reports_live_lobby_game_counts() {
+        let sessions = session::SessionManager::in_memory(session::ServerConfig::default()).await.unwrap();
+        let events = event::EventManager::new();
+        let lobby = lobby::LobbyManager::in_memory(sessions.clone(), events.clone()).await.unwrap();
+        let platform =
+            Platform::with_services(None, None, None, events, Some(sessions.clone()), Some(lobby.clone()), None, None);
+
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions
+            .call(
+                &alice,
+                &Request {
+                    id: Some(serde_json::json!(1)),
+                    method: "connectUser".into(),
+                    params: vec![serde_json::json!("Alice"), serde_json::json!(""), serde_json::json!("s1")],
+                },
+            )
+            .await;
+
+        let Outcome::Result(info0) = platform
+            .call(&alice, &Request { id: Some(serde_json::json!(2)), method: "serverInfo".into(), params: vec![] })
+            .await
+        else {
+            panic!("expected serverInfo");
+        };
+        assert_eq!(info0["gamesRunning"], 0);
+        assert_eq!(info0["gamesWaiting"], 0);
+
+        let Outcome::Result(tv) = lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(serde_json::json!(3)),
+                    method: "roomCreateTable".into(),
+                    params: vec![
+                        serde_json::json!("s1"),
+                        serde_json::json!(lobby::MAIN_ROOM_ID),
+                        serde_json::json!({"name": "Test Table"}),
+                    ],
+                },
+            )
+            .await
+        else {
+            panic!("expected table");
+        };
+        let tid = tv["tableId"].as_str().unwrap().to_string();
+
+        let Outcome::Result(info1) = platform
+            .call(&alice, &Request { id: Some(serde_json::json!(4)), method: "serverInfo".into(), params: vec![] })
+            .await
+        else {
+            panic!("expected serverInfo");
+        };
+        assert_eq!(info1["gamesRunning"], 0);
+        assert_eq!(info1["gamesWaiting"], 1);
+
+        for (name, pt) in [("Alice", "HUMAN"), ("Bot", "COMPUTER_MAD")] {
+            lobby
+                .call(
+                    &alice,
+                    &Request {
+                        id: Some(serde_json::json!(5)),
+                        method: "roomJoinTable".into(),
+                        params: vec![
+                            serde_json::json!("s1"),
+                            serde_json::json!(lobby::MAIN_ROOM_ID),
+                            serde_json::json!(tid),
+                            serde_json::json!(name),
+                            serde_json::json!(pt),
+                            serde_json::json!(6),
+                            serde_json::json!({}),
+                        ],
+                    },
+                )
+                .await;
+        }
+        lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(serde_json::json!(6)),
+                    method: "matchStart".into(),
+                    params: vec![
+                        serde_json::json!("s1"),
+                        serde_json::json!(lobby::MAIN_ROOM_ID),
+                        serde_json::json!(tid),
+                    ],
+                },
+            )
+            .await;
+
+        let Outcome::Result(info2) = platform
+            .call(&alice, &Request { id: Some(serde_json::json!(7)), method: "serverInfo".into(), params: vec![] })
+            .await
+        else {
+            panic!("expected serverInfo");
+        };
+        assert_eq!(info2["gamesRunning"], 1);
+        assert_eq!(info2["gamesWaiting"], 0);
     }
 }

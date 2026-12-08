@@ -1014,6 +1014,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                             | EffectDef::DrawCardTargetEffect { .. }
                             | EffectDef::DiscardTargetEffect { .. }
                             | EffectDef::LoseLifeTargetEffect { .. }
+                            | EffectDef::GainLifeTargetEffect { .. }
                             // (Sorin, Solemn Visitor's emblem: "that player sacrifices a creature of their choice")
                             | EffectDef::SacrificeEffect { .. } => true,
                             EffectDef::CardEffect { handler, .. } => handler.java() == "LoseHalfLifeTargetEffect",
@@ -2416,6 +2417,7 @@ fn can_pay_cost(game: &Game, seat: Seat, id: ObjId, c: &CostDef) -> bool {
         CostDef::SacrificeSourceCost | CostDef::ExileSourceCost => true,
         CostDef::ReturnToHandFromBattlefieldSourceCost => o.zone == Zone::Battlefield,
         CostDef::ExileSourceFromGraveCost => o.zone == Zone::Graveyard,
+        CostDef::ExileSourceFromHandCost => o.zone == Zone::Hand,
         CostDef::ExileOpponentsCardFromExileToGraveyardCost => game.exile.iter().any(|c| game.obj(*c).owner != seat),
         CostDef::ExileFromGraveCost { amount, filter } => {
             game.player(seat)
@@ -3821,7 +3823,7 @@ fn can_pay_extra(game: &Game, seat: Seat, cost: &ManaCost, extra: Vec<Vec<Mana>>
         return can_pay_extra(game, seat, &cost.snow_as_generic(), extra);
     }
     // a phyrexian symbol can be paid with 2 life
-    if game.player(seat).life >= 2 && cost.phyrexian.iter().any(|n| *n > 0) {
+    if cost.phyrexian.iter().any(|n| *n > 0) {
         let mut c = cost.clone();
         for k in 0..5 {
             c.colored[k] -= c.phyrexian[k];
@@ -4060,38 +4062,32 @@ fn mana_options(
         // "tap an untapped legendary creature"), the ones that tap it one source between them
         let (taps, own): (Vec<_>, Vec<_>) =
             a.into_iter().partition(|(i, _)| game.obj(id).def.abilities[*i].taps_source());
+        let push_split_mana = |options: &mut Vec<Vec<Mana>>, m: Mana| {
+            for c in Color::ALL {
+                options.extend((0..m.colored[c.index()]).map(|_| vec![Mana::of(c, 1)]));
+            }
+            options.extend((0..m.colorless).map(|_| vec![Mana { colorless: 1, ..Mana::default() }]));
+        };
         // the source's one ability making several kinds at once ({W}{U}{B}{R}{G}): a source for each mana; two
         // mana of different colors, two of any
+        let mut handled_taps = false;
         if let [(i, m)] = taps[..] {
             match &game.obj(id).def.abilities[i] {
                 AbilityDef::ManaAbility { make: ManaMake::Fixed { .. }, .. }
                 | AbilityDef::AddEachControlledColorManaAbility { .. }
                 | AbilityDef::ConditionalManaAbility { mana: Some(_), .. } => {
-                    for c in Color::ALL {
-                        options.extend((0..m.colored[c.index()]).map(|_| vec![Mana::of(c, 1)]));
-                    }
-                    options.extend((0..m.colorless).map(|_| vec![Mana { colorless: 1, ..Mana::default() }]));
-                    for (_, m) in own {
-                        options.push(vec![m]);
-                    }
-                    continue;
+                    push_split_mana(&mut options, m);
+                    handled_taps = true;
                 }
                 AbilityDef::ManaAbility { make: ManaMake::TwoDifferent, .. } => {
                     options.extend([vec![m], vec![m]]);
-                    for (_, m) in own {
-                        options.push(vec![m]);
-                    }
-                    continue;
+                    handled_taps = true;
                 }
                 _ => {}
             }
         }
-        let groups = std::iter::once(taps.into_iter().map(|(_, m)| m).collect::<Vec<Mana>>())
-            .chain(own.into_iter().map(|(_, m)| vec![m]));
-        for a in groups {
-            if a.is_empty() {
-                continue;
-            }
+        if !handled_taps && !taps.is_empty() {
+            let a: Vec<Mana> = taps.into_iter().map(|(_, m)| m).collect();
             // an ability making several mana (a Lotus's three of one color, Sunken Citadel's two): a source for each
             let n = a
                 .iter()
@@ -4100,6 +4096,16 @@ fn mana_options(
                 .unwrap_or(1);
             for _ in 0..n {
                 options.push(a.clone());
+            }
+        }
+        for (i, m) in own {
+            if matches!(&game.obj(id).def.abilities[i], AbilityDef::ManaAbility { make: ManaMake::Fixed { .. }, .. }) {
+                push_split_mana(&mut options, m);
+            } else {
+                let n = m.colored.iter().copied().max().unwrap_or(0).max(m.colorless).max(1);
+                for _ in 0..n {
+                    options.push(vec![m]);
+                }
             }
         }
     }
@@ -5927,6 +5933,46 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             }
         }
     }
+    // entwine: `EntwineAbility.addOptionalAdditionalCosts` asks before targets; paying it chooses all modes
+    let mut entwined = false;
+    let mut entwine_costs: Vec<CostDef> = Vec::new();
+    for a in &def.abilities {
+        if let AbilityDef::EntwineAbility { cost: mana, costs, rule } = a {
+            if !costs.is_empty() {
+                if !costs.iter().all(|c| can_pay_cost(game, seat, id, c)) {
+                    continue;
+                }
+                let text = rule.split(" <i>").next().unwrap_or("").trim();
+                let label = if text.is_empty() { "Entwine" } else { text };
+                let q = Query::YesNo { message: format!("Pay {label} ?") };
+                let pay = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return false,
+                        _ => {}
+                    }
+                };
+                if pay {
+                    entwine_costs.extend(costs.iter().cloned());
+                    entwined = true;
+                }
+            } else if !mana.is_empty() {
+                let q = Query::YesNo { message: format!("Pay Entwine {mana} ?") };
+                let pay = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return false,
+                        _ => {}
+                    }
+                };
+                if pay {
+                    let Ok(k) = ManaCost::parse(mana) else { return false };
+                    cost = cost.plus(&k);
+                    entwined = true;
+                }
+            }
+        }
+    }
     // replicate: `ReplicateAbility.addOptionalAdditionalCosts` asks again after each payment
     for a in &def.abilities {
         if let AbilityDef::ReplicateAbility { cost: more, .. } = a {
@@ -6179,11 +6225,13 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     let mut modes: Vec<usize> = Vec::new();
     let n = def.spell.modes.len();
     if n > 1 {
-        let (min, mut max) = (def.spell.min_modes, def.spell.max_modes);
+        let (min, mut max) = if entwined { (n, n) } else { (def.spell.min_modes, def.spell.max_modes) };
         // `Modes.getMaxModes`: more modes while the condition holds
-        if let Some((more, c)) = &def.spell.more_modes {
-            if game.condition_holds(Some(c), seat, id) {
-                max = (*more).min(n);
+        if !entwined {
+            if let Some((more, c)) = &def.spell.more_modes {
+                if game.condition_holds(Some(c), seat, id) {
+                    max = (*more).min(n);
+                }
             }
         }
         // (an X-count target is an adjuster's, added after the mode is chosen: Heliod's Intervention's mode has none
@@ -6483,7 +6531,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             game.move_to(c, Zone::Exile);
         }
     }
-    for c in kicker_costs.iter().chain(&casualty).chain(&teamwork).chain(&bargain) {
+    for c in kicker_costs.iter().chain(&entwine_costs).chain(&casualty).chain(&teamwork).chain(&bargain) {
         if !pay_cost(game, d, seat, id, c) {
             return false;
         }
@@ -7263,6 +7311,7 @@ fn spell_rule_with_costs(rule: &str, costs: &[CostDef]) -> String {
             | CostDef::SacrificeXTargetCost { .. } => Some("sacrifice"),
             CostDef::ExileSourceCost
             | CostDef::ExileSourceFromGraveCost
+            | CostDef::ExileSourceFromHandCost
             | CostDef::ExileFromGraveCost { .. }
             | CostDef::ExileFromHandCost { .. }
             | CostDef::BeholdAndExileCost { .. } => Some("exile"),
@@ -8538,6 +8587,16 @@ fn pay_cost(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, c: &Cos
             }
             game.move_to(id, Zone::Exile);
         }
+        CostDef::ExileSourceFromHandCost => {
+            if game.obj(id).zone != Zone::Hand {
+                return false;
+            }
+            game.move_to(id, Zone::Exile);
+            let zcc = game.obj(id).zcc;
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.exiled_hand_zcc = Some(zcc);
+            }
+        }
         // `chooseTarget` of a `TargetCardInExile` an opponent owns (one to choose is auto-chosen), then to its
         // owner's graveyard
         CostDef::ExileOpponentsCardFromExileToGraveyardCost => {
@@ -9303,6 +9362,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::ExileTargetCost { filter } => format!("exile {}", filter_phrase(filter, 1, false)),
         CostDef::ExileSourceCost => "exile it".into(),
         CostDef::ExileSourceFromGraveCost => "exile it from your graveyard".into(),
+        CostDef::ExileSourceFromHandCost => "exile it from your hand".into(),
         CostDef::BeholdCost { subtype } => format!("behold {} {subtype}", article_for(subtype)),
         CostDef::BeholdAndExileCost { subtype } => format!("behold {} {subtype} and exile it", article_for(subtype)),
         CostDef::BlightCost { amount } => format!("blight {amount}"),
@@ -10691,7 +10751,7 @@ fn pick_objects(
     min: usize,
     max: usize,
 ) -> Option<Vec<ObjId>> {
-    if min == 1 && max == 1 && objs.len() == 1 && !game.player(seat).auto_target_off {
+    if min >= objs.len() && !objs.is_empty() && !game.player(seat).auto_target_off {
         return Some(objs.to_vec());
     }
     let mut chosen: Vec<ObjId> = Vec::new();
@@ -11596,7 +11656,7 @@ fn resolve_top(game: &mut Game, d: &mut dyn Decider) {
         // (a spell too, Approach of the Second Sun's "you win the game": it's still on the stack, not yet put into
         // its owner's graveyard)
         let ended = |i: &StackItem| {
-            (i.ability.is_some() || i.delayed.is_none() && game.obj(i.card).zone == Zone::Stack)
+            (i.ability.is_some() || i.delayed.is_some() || game.obj(i.card).zone == Zone::Stack)
                 && (game.player(i.controller).lost || game.player(i.controller).won)
         };
         if let Some(item) = game.resolving_item.clone().filter(ended) {
@@ -12659,9 +12719,16 @@ fn refresh_land_types(game: &mut Game) {
                         }
                         // The World Tree: as long as you control six or more lands, lands you control have "{T}: Add
                         // one mana of any color."
+                        // Bladeback Sliver: Hellbent - Sliver creatures you control have "{T}: ..."
                         EffectDef::ConditionalContinuousEffect { effect, condition }
                             if matches!(&**effect, EffectDef::GainAbilityControlledEffect { ability, .. }
-                                if ability.mana().is_some()) =>
+                            if ability.mana().is_some()
+                                || matches!(
+                                    **ability,
+                                    AbilityDef::SimpleActivatedAbility { .. }
+                                        | AbilityDef::LoyaltyAbility { .. }
+                                        | AbilityDef::TriggeredAbility { .. }
+                                )) =>
                         {
                             let you = game.obj(*id).controller;
                             if let EffectDef::GainAbilityControlledEffect { ability, filter, exclude_source, .. } =
@@ -12685,7 +12752,8 @@ fn refresh_land_types(game: &mut Game) {
                             if matches!(&**effect, EffectDef::GainAbilitySourceEffect { ability, .. }
                                 if ability.mana().is_some()
                                     || matches!(**ability, AbilityDef::SimpleActivatedAbility { .. }
-                                        | AbilityDef::ActivateAsSorceryActivatedAbility { .. })) =>
+                                        | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                        | AbilityDef::TriggeredAbility { .. })) =>
                         {
                             let you = game.obj(*id).controller;
                             if let EffectDef::GainAbilitySourceEffect { ability, .. } = &**effect {
@@ -12701,7 +12769,8 @@ fn refresh_land_types(game: &mut Game) {
                             if matches!(&**effect, EffectDef::GainAbilityAttachedEffect { ability }
                                 if ability.mana().is_some()
                                     || matches!(**ability, AbilityDef::SimpleActivatedAbility { .. }
-                                        | AbilityDef::ActivateAsSorceryActivatedAbility { .. })) =>
+                                        | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                        | AbilityDef::TriggeredAbility { .. })) =>
                         {
                             let you = game.obj(*id).controller;
                             if let (EffectDef::GainAbilityAttachedEffect { ability }, Some(to)) =
@@ -12719,7 +12788,9 @@ fn refresh_land_types(game: &mut Game) {
                             if ability.mana().is_some()
                                 || matches!(
                                     **ability,
-                                    AbilityDef::SimpleActivatedAbility { .. } | AbilityDef::TriggeredAbility { .. }
+                                    AbilityDef::SimpleActivatedAbility { .. }
+                                        | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                        | AbilityDef::TriggeredAbility { .. }
                                 ) =>
                         {
                             let you = game.obj(*id).controller;
@@ -12835,6 +12906,31 @@ fn refresh_land_types(game: &mut Game) {
             if a.mana().is_some() && !granted.iter().any(|(t, x)| *t == id && *x == a) {
                 granted.push((id, a));
             }
+        }
+    }
+    // GiveManaAbilityAndCastSourceAbility: kept while the land is on the battlefield and the card is in exile
+    if game.exile_mana_grants.iter().any(|(land, lz, card, cz, _)| {
+        game.obj(*land).zone != Zone::Battlefield
+            || game.obj(*land).zcc != *lz
+            || game.obj(*card).zone != Zone::Exile
+            || game.obj(*card).zcc != *cz
+    }) {
+        let kept: Vec<_> = game
+            .exile_mana_grants
+            .iter()
+            .filter(|(land, lz, card, cz, _)| {
+                game.obj(*land).zone == Zone::Battlefield
+                    && game.obj(*land).zcc == *lz
+                    && game.obj(*card).zone == Zone::Exile
+                    && game.obj(*card).zcc == *cz
+            })
+            .cloned()
+            .collect();
+        game.exile_mana_grants = kept;
+    }
+    for (land, _, _, _, abilities) in &game.exile_mana_grants {
+        for a in abilities {
+            granted.push((*land, a.clone()));
         }
     }
     // Tide Shaper's: kept while its source and the land are still those objects
@@ -14189,13 +14285,13 @@ fn apply_each_effect(
                 attach_source,
             } => {
                 let def = Arc::new(token.card());
-                let amount = &(v!(amount) * token_copies(game, controller, &def) as i32);
+                let n = v!(amount) * token_copies(game, controller, &def) as i32;
                 // `TokenImpl.putOntoBattlefield`: none to make, no image picked
-                if *amount > 0 {
+                if n > 0 {
                     token_image(game, token, source.0);
                 }
                 let mut created = Vec::new();
-                for _ in 0..*amount {
+                for _ in 0..n {
                     let token_def = made_token(game, controller, def.clone());
                     let id = game.create_obj(token_def, controller, Zone::Library);
                     let o = game.obj_mut(id);
@@ -14278,7 +14374,7 @@ fn apply_each_effect(
                 if let Some(t) = also {
                     let e = EffectDef::CreateTokenEffect {
                         token: t.clone(),
-                        amount: Amount::Fixed(1),
+                        amount: amount.clone(),
                         tapped_and_attacking: false,
                         tapped: false,
                         attacking: false,
@@ -15524,7 +15620,7 @@ fn apply_each_effect(
                     sacrifice(game, o);
                 }
             }
-            EffectDef::DoIfCostPaid { effect, cost, also, otherwise, optional, mana_first } => {
+            EffectDef::DoIfCostPaid { effect, cost, also, otherwise, optional, mana_first, rollback } => {
                 // a waterbend cost here is paid as the generic mana it is (`WaterbendCost` is a `GenericManaCost`:
                 // `DoIfCostPaid` asks for the mana only, with no permanents to tap: Waterbending Lesson)
                 let as_mana: Vec<CostDef>;
@@ -15568,7 +15664,7 @@ fn apply_each_effect(
                             }
                         };
                     if pay {
-                        let before = game.clone();
+                        let before = rollback.then(|| game.clone());
                         if pay_costs_then_mana(game, d, controller, source.0, cost, *mana_first) {
                             paid = true;
                             // `TriggeredAbility.setDidThisTurn`: a "do this only once each turn" trigger whose cost
@@ -15589,7 +15685,7 @@ fn apply_each_effect(
                             apply_effects(game, d, item, also, legal, source);
                         } else if d.stopped() {
                             return;
-                        } else {
+                        } else if let Some(before) = before {
                             // `DoIfCostPaid` undoes a payment that was cancelled
                             *game = before;
                         }
@@ -15860,6 +15956,7 @@ fn apply_each_effect(
                         // `fightWithExcess`: the second creature is dealt only lethal damage (`damageWithExcess`)
                         let pa = pa.min(fight_lethal(game, b, a));
                         deal_damage(game, a, Target::Obj(b), pa, false);
+                        fire_fight_triggers(game, a, b);
                     }
                 }
             }
@@ -15875,6 +15972,7 @@ fn apply_each_effect(
                         deal_damage(game, b, Target::Obj(a), pb, false);
                         let pa = pa.min(fight_lethal(game, b, a));
                         deal_damage(game, a, Target::Obj(b), pa, false);
+                        fire_fight_triggers(game, a, b);
                     }
                 }
             }
@@ -16047,6 +16145,7 @@ fn apply_each_effect(
                         deal_damage(game, b, Target::Obj(a), pb, false);
                         let pa = pa.min(fight_lethal(game, b, a));
                         deal_damage(game, a, Target::Obj(b), pa, false);
+                        fire_fight_triggers(game, a, b);
                     }
                 }
             }
@@ -16522,6 +16621,8 @@ fn apply_each_effect(
                                 delayed: Some(Arc::new(delayed)),
                                 targets: pointed,
                                 target_zcc: pointed_zcc,
+                                lki_power: item.lki_power,
+                                lki_toughness: item.lki_toughness,
                                 ..StackItem::spell(source.0, controller)
                             },
                         );
@@ -16799,7 +16900,8 @@ fn apply_each_effect(
                     .iter()
                     .find_map(|a| match a {
                         AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().find_map(|e| match e {
-                            EffectDef::SetBasePowerToughnessAmountSourceEffect { amount } => {
+                            EffectDef::SetBasePowerToughnessAmountSourceEffect { amount }
+                            | EffectDef::SetBasePowerSourceEffect { amount } => {
                                 Some(game.value(amount, o.owner, source.0, 0))
                             }
                             _ => None,
@@ -17501,6 +17603,31 @@ fn apply_each_effect(
                     return;
                 }
             }
+            EffectDef::ReturnFromGraveyardAtRandomEffect { filter, to, amount } => {
+                let mut pool: Vec<ObjId> = game
+                    .player(controller)
+                    .graveyard
+                    .iter()
+                    .copied()
+                    .filter(|c| game.filter_matches(filter, controller, Some(source.0), *c))
+                    .collect();
+                let mut chosen = Vec::new();
+                for _ in 0..(*amount).max(0) as usize {
+                    if pool.is_empty() {
+                        break;
+                    }
+                    let i = if pool.len() < 2 { 0 } else { game.rng.next_int_bound(pool.len() as i32) as usize };
+                    chosen.push(pool.remove(i));
+                }
+                let dest = if to == "battlefield" {
+                    crate::card::PutCards::Battlefield
+                } else {
+                    crate::card::PutCards::Hand
+                };
+                if !put_cards(game, d, controller, &chosen, dest) {
+                    return;
+                }
+            }
             EffectDef::ExileCardsFromTopOfLibraryTargetEffect { amount } => {
                 let n = v!(amount).max(0) as usize;
                 let Some(Target::Player(p)) = target else { continue };
@@ -18037,7 +18164,8 @@ fn apply_each_effect(
                     && !*battlefield_only
                     && matches!(z, Zone::Graveyard | Zone::Exile);
                 if (game.obj(o).zcc == zcc || next && game.obj(o).zcc == zcc + 1)
-                    && (z == Zone::Battlefield || !*battlefield_only && matches!(z, Zone::Graveyard | Zone::Exile))
+                    && (z == Zone::Battlefield
+                        || !*battlefield_only && matches!(z, Zone::Graveyard | Zone::Exile | Zone::Stack))
                 {
                     game.move_to(o, Zone::Hand);
                 }
@@ -18395,6 +18523,7 @@ fn apply_each_effect(
                     deal_damage(game, me, Target::Obj(creature), pm, false);
                     let pc = game.power_toughness(creature).0.min(fight_lethal(game, me, creature));
                     deal_damage(game, creature, Target::Obj(me), pc, false);
+                    fire_fight_triggers(game, me, creature);
                 }
             }
             EffectDef::EnlightenedConfidantEffect => {
@@ -19716,7 +19845,77 @@ fn apply_each_effect(
                     *once,
                 );
             }
-            EffectDef::CreateNextEndStepDelayedEffect { effects, rule, fixed_targets } => {
+            EffectDef::GiveManaAbilityAndCastSourceEffect { colors } => {
+                let cur_zcc = game.obj(source.0).zcc;
+                if game.obj(source.0).zone == Zone::Exile && item.exiled_hand_zcc == Some(cur_zcc) {
+                    let o = game.obj_mut(source.0);
+                    o.may_play = Some((controller, u32::MAX));
+                    o.may_play_end_step = false;
+                    o.may_play_while = None;
+                    o.cast_only = true;
+                    if let Some(Target::Obj(land)) = target {
+                        if game.obj(land).zone == Zone::Battlefield {
+                            let mut counts: Vec<(char, u32)> = Vec::new();
+                            for ch in colors.chars() {
+                                if let Some((_, n)) = counts.iter_mut().find(|(c, _)| *c == ch) {
+                                    *n += 1;
+                                } else {
+                                    counts.push((ch, 1));
+                                }
+                            }
+                            let abilities: Vec<AbilityDef> = counts
+                                .into_iter()
+                                .filter_map(|(ch, amount)| {
+                                    let sym = format!("{{{ch}}}").repeat(amount as usize);
+                                    let rule = format!("{{T}}: Add {sym}.");
+                                    if ch == 'C' {
+                                        Some(AbilityDef::ColorlessManaAbility {
+                                            effects: Vec::new(),
+                                            cost: Vec::new(),
+                                            no_tap: false,
+                                            amount,
+                                            two_if_exiled: false,
+                                            any_color_with: None,
+                                            rule,
+                                        })
+                                    } else {
+                                        let color = match ch {
+                                            'W' => Color::W,
+                                            'U' => Color::U,
+                                            'B' => Color::B,
+                                            'R' => Color::R,
+                                            'G' => Color::G,
+                                            _ => return None,
+                                        };
+                                        Some(AbilityDef::ColoredManaAbility {
+                                            color,
+                                            amount,
+                                            effects: Vec::new(),
+                                            cost: Vec::new(),
+                                            no_tap: false,
+                                            creature_spell_haste: false,
+                                            net: None,
+                                            simple: true,
+                                            rule,
+                                        })
+                                    }
+                                })
+                                .collect();
+                            if !abilities.is_empty() {
+                                let land_zcc = game.obj(land).zcc;
+                                game.exile_mana_grants.push((land, land_zcc, source.0, cur_zcc, abilities));
+                                refresh_land_types(game);
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                if game.condition_holds(Some(condition), controller, source.0) {
+                    apply_effects(game, d, item, std::slice::from_ref(&**effect), legal, source);
+                }
+            }
+            EffectDef::CreateNextEndStepDelayedEffect { effects, rule, fixed_targets, your_next_end_step } => {
                 let fixed: Vec<(ObjId, u32)> = if *fixed_targets {
                     legal
                         .iter()
@@ -19737,8 +19936,9 @@ fn apply_each_effect(
                     targets: Vec::new(),
                     condition: None,
                 };
-                game.at_next_end_step
-                    .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
+                let queue =
+                    if *your_next_end_step { &mut game.at_your_next_end_step } else { &mut game.at_next_end_step };
+                queue.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
             }
             EffectDef::CreateNextUpkeepDelayedEffect { effects, rule } => {
                 let delayed = Delayed {
@@ -21073,7 +21273,6 @@ fn apply_each_effect(
             EffectDef::BoostControlledEffect { .. }
             | EffectDef::GainAbilityAllEffect { .. }
             | EffectDef::GainAbilityControlledEffect { .. }
-            | EffectDef::ConditionalContinuousEffect { .. }
             | EffectDef::SetBasePowerToughnessSourceEffect { .. }
             | EffectDef::SetBasePowerToughnessAmountSourceEffect { .. }
             | EffectDef::CantBeCounteredSourceEffect
@@ -23531,7 +23730,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         if let AbilityDef::AsEntersBattlefieldAbility { effects, .. } = a {
             for e in effects {
                 // a card's own "as this enters" class (Heraldic Banner's choice of a color), as the permanent enters
-                if let EffectDef::CardEffect { .. } = e {
+                if matches!(e, EffectDef::CardEffect { .. } | EffectDef::DiscardHandControllerEffect) {
                     let item = StackItem::spell(id, controller);
                     apply_effects(game, d, &item, std::slice::from_ref(e), &[], (id, zcc));
                     if d.stopped() {
@@ -24942,8 +25141,8 @@ fn token_image(game: &mut Game, token: &crate::card::TokenDef, source: ObjId) {
 /// the damaged player (the permanent's controller) is asked which applies first (`chooseReplacementEffect`); the
 /// ones that prevent all of it make that answer change nothing.
 fn prevented(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bool) -> i32 {
-    let (all, shields) = preventions(game, source, to, combat);
-    if all + shields.len() >= 2 {
+    let (all, shields, distinct) = preventions(game, source, to, combat);
+    if distinct >= 2 {
         let chooser = match to {
             Target::Player(p) => p,
             Target::Obj(o) => game.obj(o).controller,
@@ -24968,9 +25167,21 @@ fn prevented(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bo
     amount
 }
 
-/// The engine's prevention effects that apply to damage from `source` to `to`: how many prevent all of it, and the
-/// shields on the target (`prevent_to_target`'s indexes)
-fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, Vec<usize>) {
+/// The engine's prevention effects that apply to damage from `source` to `to`: how many prevent all of it, the
+/// shields on the target (`prevent_to_target`'s indexes), and the number of distinct `(source, effect)` choices
+/// (`HumanPlayer.chooseReplacementEffect` auto-picks when all applicable choices have the same object and rule).
+fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, Vec<usize>, usize) {
+    #[derive(PartialEq)]
+    enum PrevKey {
+        Effect(ObjId, Box<EffectDef>),
+        Shield(ObjId, bool),
+    }
+    let mut keys: Vec<PrevKey> = Vec::new();
+    let mut push_key = |k: PrevKey| {
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    };
     let on_battlefield = |g: &Game, o: ObjId| g.obj(o).zone == Zone::Battlefield;
     let applies = |g: &Game, e: &EffectDef, you: Seat, src: ObjId| match e {
         EffectDef::PreventAllDamageByAllPermanentsEffect { filter, combat_only } => {
@@ -24991,7 +25202,13 @@ fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, 
         EffectDef::PreventCombatDamageToSourceEffect { by: true, .. } => combat && source == src,
         _ => false,
     };
-    let mut all = game.eot_effects.iter().filter(|(e, you, src)| applies(game, e, *you, *src)).count();
+    let mut all = 0usize;
+    for (e, you, src) in &game.eot_effects {
+        if applies(game, e, *you, *src) {
+            all += 1;
+            push_key(PrevKey::Effect(*src, Box::new(e.clone())));
+        }
+    }
     game.any_static(|g, src, e| {
         if matches!(
             e,
@@ -25000,6 +25217,7 @@ fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, 
         ) && applies(g, e, g.obj(src).controller, src)
         {
             all += 1;
+            push_key(PrevKey::Effect(src, Box::new(e.clone())));
         }
         // `ConditionalPreventionEffect(new PreventAllDamageToSourceEffect(WhileOnBattlefield), condition)`: all damage
         // to it while the condition holds (Gideon Blackblade, during your turn)
@@ -25009,6 +25227,7 @@ fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, 
                 && g.condition_holds(Some(condition), g.obj(src).controller, src)
             {
                 all += 1;
+                push_key(PrevKey::Effect(src, Box::new(e.clone())));
             }
         }
         false
@@ -25019,11 +25238,15 @@ fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, 
     };
     let shields: Vec<usize> = (0..game.prevent_to_target.len())
         .filter(|i| {
-            let (t, z, left, combat_only, _) = game.prevent_to_target[*i];
-            t == to && z == zcc_of(game, to) && left > 0 && (combat || !combat_only)
+            let (t, z, left, combat_only, src) = game.prevent_to_target[*i];
+            let ok = t == to && z == zcc_of(game, to) && left > 0 && (combat || !combat_only);
+            if ok {
+                push_key(PrevKey::Shield(src, combat_only));
+            }
+            ok
         })
         .collect();
-    (all, shields)
+    (all, shields, keys.len())
 }
 
 /// The `ModifyDamageEffect`s that apply to damage from `source` to `to`: (times, plus) for each, in battlefield order
@@ -25197,12 +25420,7 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
             preventable: !unpreventable,
             ..cards::Event::new(kind, player)
         };
-        let others = if unpreventable {
-            0
-        } else {
-            let (all, shields) = preventions(game, source, to, combat);
-            all + shields.len()
-        };
+        let others = if unpreventable { 0 } else { preventions(game, source, to, combat).2 };
         if cards::replace_event(game, &mut ev, others) {
             return 0;
         }
@@ -25604,6 +25822,15 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
             t.x = amount;
             damage_to_player.push(t);
         }
+        let holders: Vec<ObjId> = game.delayed_holders().collect();
+        for mut t in game.triggers(holders, |_, _, _, t| matches!(t, Trigger::CombatDamageToPlayerOrPlaneswalker)) {
+            t.entering = Some(source);
+            t.x = amount;
+            if game.trigger_check_holds(&t) {
+                damage_to_player.push(t);
+            }
+        }
+        damage_to_player.sort_by_key(|t| game.trigger_key(t));
     }
     if combat && (matches!(to, Target::Player(_)) || matches!(to, Target::Obj(o) if game.has_type(o, CardType::Battle)))
     {
@@ -26562,8 +26789,7 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         // "must be blocked if able": unblocked though one of the player's creatures could block it, asked again
         if legal && tries < 100 {
             for a in seat_attackers.iter().copied() {
-                if (has_static(game, a, |e| matches!(e, EffectDef::MustBeBlockedByAtLeastOneSourceEffect))
-                    || game.has_ability(a, &AbilityDef::MustBeBlockedIfAbleAbility))
+                if must_be_blocked(game, a)
                     && live_blockers(game, a).is_empty()
                     && game.battlefield.iter().any(|b| {
                         let o = game.obj(*b);
@@ -26610,13 +26836,10 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                             && live_blockers(game, *a).len() + 1 < min_blocked_by(game, *a)
                     })
                 } else {
-                    game.obj(*b).blocking.iter().any(|a| {
-                        forcing.contains(a)
-                            || live_blockers(game, *a).len() == 1
-                                && (has_static(game, *a, |e| {
-                                    matches!(e, EffectDef::MustBeBlockedByAtLeastOneSourceEffect)
-                                }) || game.has_ability(*a, &AbilityDef::MustBeBlockedIfAbleAbility))
-                    })
+                    game.obj(*b)
+                        .blocking
+                        .iter()
+                        .any(|a| forcing.contains(a) || live_blockers(game, *a).len() == 1 && must_be_blocked(game, *a))
                 };
                 if !valid {
                     legal = false;
@@ -26684,6 +26907,7 @@ fn block_triggers(game: &mut Game) {
         t.targets = vec![vec![Target::Obj(o)]];
         t.target_zcc = vec![vec![game.obj(o).zcc]];
     };
+    let mut blocked_controllers: Vec<Seat> = Vec::new();
     for a in groups {
         let blockers = live_blockers(game, a);
         for b in blockers.iter().copied() {
@@ -26747,6 +26971,10 @@ fn block_triggers(game: &mut Game) {
         if blockers.is_empty() {
             continue;
         }
+        let ctrl = game.obj(a).controller;
+        if !blocked_controllers.contains(&ctrl) {
+            blocked_controllers.push(ctrl);
+        }
         let sources = game.trigger_sources();
         let fired = game.triggers(sources, |g, src, you, t| match t {
             Trigger::BecomesBlocked | Trigger::BlocksOrBecomesBlocked => src == a,
@@ -26783,6 +27011,30 @@ fn block_triggers(game: &mut Game) {
             game.pending.push(t);
         }
     }
+    if !blocked_controllers.is_empty() {
+        let sources = game.trigger_sources();
+        let fired = game.triggers(sources, |_, _, you, t| {
+            matches!(t, Trigger::FightOrBecomesBlocked) && blocked_controllers.contains(&you)
+        });
+        game.pending.extend(fired);
+    }
+}
+
+fn must_be_blocked(game: &Game, a: ObjId) -> bool {
+    let zcc = game.obj(a).zcc;
+    has_static(game, a, |e| matches!(e, EffectDef::MustBeBlockedByAtLeastOneSourceEffect))
+        || game.has_ability(a, &AbilityDef::MustBeBlockedIfAbleAbility)
+        || game.requirements.iter().any(|r| r.kind == RequirementKind::MustBeBlockedByAtLeastOne && r.obj == (a, zcc))
+}
+
+/// Fires `Trigger::FightOrBecomesBlocked` once per fight when either fighting creature is controlled by `you`.
+pub fn fire_fight_triggers(game: &mut Game, a: ObjId, b: ObjId) {
+    let ca = game.obj(a).controller;
+    let cb = game.obj(b).controller;
+    let sources = game.trigger_sources();
+    let fired =
+        game.triggers(sources, |_, _, you, t| matches!(t, Trigger::FightOrBecomesBlocked) && (ca == you || cb == you));
+    game.pending.extend(fired);
 }
 
 /// The attackers whose requirements force `b` to block them (`RequirementEffect.mustBlock`): lures (all creatures
@@ -29892,5 +30144,431 @@ mod tests {
         let mut d = Decline;
         check_state_and_triggered(&mut game, &mut d);
         assert_eq!(game.obj(sig).zone, Zone::Command);
+    }
+
+    #[test]
+    fn ghoulraiser_returns_random_zombie_from_graveyard() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Swamp", 10)]);
+        assert!(db.get("Moldgraf Monstrosity").is_some());
+        let zombie = game.create_obj(db.get("Gravecrawler").unwrap(), 0, Zone::Graveyard);
+        game.player_mut(0).graveyard.push(zombie);
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap(), 0, Zone::Graveyard);
+        game.player_mut(0).graveyard.push(bear);
+
+        let ghoul = game.create_obj(db.get("Ghoulraiser").unwrap(), 0, Zone::Hand);
+        let mut d = Passer;
+        enter_battlefield(&mut game, &mut d, ghoul, 0, false);
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        resolve_top(&mut game, &mut d);
+
+        assert_eq!(game.obj(zombie).zone, Zone::Hand);
+        assert_eq!(game.obj(bear).zone, Zone::Graveyard);
+
+        let bear2 = game.create_obj(db.get("Bear Cub").unwrap(), 0, Zone::Graveyard);
+        game.player_mut(0).graveyard.push(bear2);
+        let eff = EffectDef::ReturnFromGraveyardAtRandomEffect {
+            filter: crate::card::Filter::of(vec![crate::card::Pred::Type { t: CardType::Creature }]),
+            to: "battlefield".into(),
+            amount: 2,
+        };
+        let item = StackItem::spell(ghoul, 0);
+        let ghoul_zcc = game.obj(ghoul).zcc;
+        apply_effects(&mut game, &mut d, &item, &[eff], &[], (ghoul, ghoul_zcc));
+        assert_eq!(game.obj(bear).zone, Zone::Battlefield);
+        assert_eq!(game.obj(bear2).zone, Zone::Battlefield);
+    }
+
+    #[test]
+    fn hunters_insight_draws_on_targeted_combat_damage_only() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        let bears = on_battlefield(&mut game, &db, "Grizzly Bears", 0);
+        let lions = on_battlefield(&mut game, &db, "Savannah Lions", 0);
+        let insight = game.create_obj(db.get("Hunter's Insight").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(insight);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        game.player_mut(0).mana_pool.colorless = 2;
+        game.player_mut(0).mana_pool.colored[Color::G.index()] = 1;
+
+        struct ChooseBears {
+            target: ObjId,
+            picked: bool,
+        }
+        impl Decider for ChooseBears {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Target { .. } if !self.picked => {
+                        self.picked = true;
+                        Answer::Obj(self.target)
+                    }
+                    Query::Cards { objs, .. } => objs.first().copied().map_or(Answer::Stop, Answer::Obj),
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = ChooseBears { target: bears, picked: false };
+        play(&mut game, &mut d, 0, insight);
+        assert_eq!(game.stack.len(), 1);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.delayed_triggers.len(), 1);
+
+        game.step = Some(Step::DeclareAttackers);
+        attack(&mut game, bears, 1, None);
+        attack(&mut game, lions, 1, None);
+        game.step = Some(Step::CombatDamage);
+        let hand_before = game.player(0).hand.len();
+        combat_damage(&mut game, &mut d, false);
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1, "only the targeted creature should trigger Hunter's Insight");
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(0).hand.len(), hand_before + 2);
+
+        cleanup(&mut game, &mut d, 0);
+        assert!(game.delayed_triggers.is_empty());
+    }
+
+    #[test]
+    fn neyith_of_the_dire_hunt_combat_boost_must_block_and_triggers() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        let neyith = on_battlefield(&mut game, &db, "Neyith of the Dire Hunt", 0);
+        let bears = on_battlefield(&mut game, &db, "Centaur Courser", 0);
+        let lions = on_battlefield(&mut game, &db, "Savannah Lions", 1);
+
+        // Fight triggers Neyith once and draws a card
+        let hand_before = game.player(0).hand.len();
+        let fight_item = StackItem::spell(neyith, 0);
+        let mut d = Passer;
+        let neyith_zcc = game.obj(neyith).zcc;
+        apply_effects(
+            &mut game,
+            &mut d,
+            &fight_item,
+            &[EffectDef::FightTargetsEffect],
+            &[vec![Target::Obj(bears)], vec![Target::Obj(lions)]],
+            (neyith, neyith_zcc),
+        );
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1, "fight should trigger Neyith once");
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(0).hand.len(), hand_before + 1);
+        assert_eq!(game.obj(bears).damage, 2);
+        assert_eq!(game.obj(lions).zone, Zone::Graveyard);
+
+        // Beginning of combat: pay {2}{R/G}, double target creature's power, require block, and trigger on block
+        game.obj_mut(bears).damage = 0;
+        let blocker = on_battlefield(&mut game, &db, "Bear Cub", 1);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.player_mut(0).mana_pool.colorless = 2;
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+
+        struct NeyithCombatDecider {
+            target: ObjId,
+            blocker: ObjId,
+            attacker: ObjId,
+            block_asks: usize,
+        }
+        impl Decider for NeyithCombatDecider {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Target { .. } => Answer::Obj(self.target),
+                    Query::YesNo { .. } => Answer::Bool(true),
+                    Query::Blockers { .. } => {
+                        self.block_asks += 1;
+                        if self.block_asks == 1 {
+                            // First try passing without blocking: declare_blockers must reject it
+                            Answer::Bool(false)
+                        } else if self.block_asks == 2 {
+                            Answer::Obj(self.blocker)
+                        } else {
+                            Answer::Bool(false)
+                        }
+                    }
+                    Query::BlockTarget { .. } => Answer::Obj(self.attacker),
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut cd = NeyithCombatDecider { target: bears, blocker, attacker: bears, block_asks: 0 };
+        let zcc = game.obj(neyith).zcc;
+        let trig_idx = game
+            .obj(neyith)
+            .def
+            .abilities
+            .iter()
+            .position(|a| matches!(a.trigger(), Some(Trigger::StepBegins { step, .. }) if step == "combat"))
+            .unwrap();
+        let boc = StackItem {
+            ability: Some((trig_idx, zcc)),
+            targets: vec![vec![Target::Obj(bears)]],
+            target_zcc: vec![vec![game.obj(bears).zcc]],
+            ..StackItem::spell(neyith, 0)
+        };
+        Arc::make_mut(&mut game.stack).push(boc);
+        resolve_top(&mut game, &mut cd);
+        assert_eq!(game.power_toughness(bears), (6, 3));
+        assert!(game.requirements.iter().any(|r| {
+            r.kind == RequirementKind::MustBeBlockedByAtLeastOne && r.obj == (bears, game.obj(bears).zcc)
+        }));
+
+        game.step = Some(Step::DeclareAttackers);
+        attack(&mut game, bears, 1, None);
+        game.step = Some(Step::DeclareBlockers);
+        declare_blockers(&mut game, &mut cd, 1);
+        assert!(cd.block_asks >= 3, "declare_blockers must reject empty blocks and re-ask");
+        assert!(game.obj(bears).blocked_by.contains(&blocker));
+
+        let hand_before_block = game.player(0).hand.len();
+        block_triggers(&mut game);
+        check_state_and_triggered(&mut game, &mut cd);
+        assert_eq!(game.stack.len(), 1, "becoming blocked should trigger Neyith once");
+        resolve_top(&mut game, &mut cd);
+        assert_eq!(game.player(0).hand.len(), hand_before_block + 1);
+    }
+
+    #[test]
+    fn selvala_heart_of_the_wilds_enters_draw_and_mana_ability() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        let selvala = on_battlefield(&mut game, &db, "Selvala, Heart of the Wilds", 0);
+        let mut d = Passer;
+
+        // Equal power (2 vs 2): not strictly greater, no draw prompt
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap(), 1, Zone::Hand);
+        let seat1_hand_before = game.player(1).hand.len();
+        enter_battlefield(&mut game, &mut d, bear, 1, false);
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(1).hand.len(), seat1_hand_before);
+
+        // Strictly greater power (3 > 2): creature's controller (seat 1) may draw a card
+        struct DrawYes {
+            asked: Option<Seat>,
+        }
+        impl Decider for DrawYes {
+            fn answer(&mut self, _game: &Game, seat: Seat, query: &Query) -> Answer {
+                if let Query::YesNo { message } = query {
+                    if message == "Draw a card?" {
+                        self.asked = Some(seat);
+                        return Answer::Bool(true);
+                    }
+                }
+                Answer::Bool(false)
+            }
+        }
+        let courser = game.create_obj(db.get("Centaur Courser").unwrap(), 1, Zone::Hand);
+        let mut dy = DrawYes { asked: None };
+        enter_battlefield(&mut game, &mut dy, courser, 1, false);
+        check_state_and_triggered(&mut game, &mut dy);
+        assert_eq!(game.stack.len(), 1);
+        resolve_top(&mut game, &mut dy);
+        assert_eq!(dy.asked, Some(1));
+        assert_eq!(game.player(1).hand.len(), seat1_hand_before + 1);
+
+        // Activate Selvala's {G}, {T} mana ability with a 3-power creature controlled by seat 0
+        let _my_courser = on_battlefield(&mut game, &db, "Centaur Courser", 0);
+        let mana_idx =
+            game.obj(selvala).def.abilities.iter().position(|a| matches!(a, AbilityDef::ManaAbility { .. })).unwrap();
+        let mana_kind = game.obj(selvala).def.abilities[mana_idx].mana_kind();
+        game.player_mut(0).mana_pool.colored[Color::G.index()] = 1;
+        struct PickWub;
+        impl Decider for PickWub {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::MultiAmount { .. } => Answer::Text("1 1 1 0 0".into()),
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut pw = PickWub;
+        assert!(activate_mana(
+            &mut game,
+            &mut pw,
+            0,
+            selvala,
+            mana_idx,
+            Mana::default(),
+            mana_kind,
+            &ManaCost::default(),
+        ));
+        assert!(game.obj(selvala).tapped);
+        assert_eq!(game.player(0).mana_pool.colored, [1, 1, 1, 0, 0]);
+    }
+
+    #[test]
+    fn give_mana_ability_and_cast_source_grants_mana_and_allows_cast_from_exile() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let forest = on_battlefield(&mut game, &db, "Forest", 0);
+        let bandits = game.create_obj(db.get("Masked Bandits").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(bandits);
+        game.player_mut(0).mana_pool.colorless = 2;
+
+        let ab_idx = game
+            .obj(bandits)
+            .def
+            .abilities
+            .iter()
+            .position(|a| matches!(a, AbilityDef::GiveManaAbilityAndCastSourceAbility { .. }))
+            .unwrap();
+        assert!(playable(&game, 0).contains(&bandits));
+
+        struct BanditsDecider {
+            ab_idx: usize,
+            land: ObjId,
+        }
+        impl Decider for BanditsDecider {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::ChooseAbility { source, abilities } if abilities.contains(&self.ab_idx) => {
+                        Answer::Ability(*source, self.ab_idx)
+                    }
+                    Query::Target { objs, .. } if objs.contains(&self.land) => Answer::Obj(self.land),
+                    Query::PlayMana { sources, .. } => {
+                        sources.first().copied().map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = BanditsDecider { ab_idx, land: forest };
+        play(&mut game, &mut d, 0, bandits);
+        assert_eq!(game.obj(bandits).zone, Zone::Exile);
+        assert_eq!(game.stack.len(), 1);
+
+        resolve_top(&mut game, &mut d);
+        assert!(game.may_play_now(bandits, 0));
+        assert!(game.obj(bandits).cast_only);
+        assert_eq!(game.exile_mana_grants.len(), 1);
+        let granted_mana_count = game
+            .obj(forest)
+            .def
+            .abilities
+            .iter()
+            .filter(|a| matches!(a, AbilityDef::ColoredManaAbility { .. }))
+            .count();
+        assert_eq!(granted_mana_count, 3);
+
+        // With {3}{B}{R} in pool + Forest able to tap for {G}, Masked Bandits is castable from exile
+        game.player_mut(0).mana_pool.colorless = 3;
+        game.player_mut(0).mana_pool.colored[Color::B.index()] = 1;
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+        assert!(playable(&game, 0).contains(&bandits));
+
+        // Tap Forest for {G} using one of the granted abilities, then cast Masked Bandits from exile
+        let g_idx = game
+            .obj(forest)
+            .def
+            .abilities
+            .iter()
+            .position(|a| matches!(a, AbilityDef::ColoredManaAbility { color: Color::G, .. }))
+            .unwrap();
+        let g_kind = game.obj(forest).def.abilities[g_idx].mana_kind();
+        assert!(activate_mana(
+            &mut game,
+            &mut d,
+            0,
+            forest,
+            g_idx,
+            Mana::of(Color::G, 1),
+            g_kind,
+            &ManaCost::default(),
+        ));
+        play(&mut game, &mut d, 0, bandits);
+        assert_eq!(game.obj(bandits).zone, Zone::Stack);
+
+        refresh_land_types(&mut game);
+        assert!(game.exile_mana_grants.is_empty());
+        assert_eq!(
+            game.obj(forest)
+                .def
+                .abilities
+                .iter()
+                .filter(|a| matches!(a, AbilityDef::ColoredManaAbility { .. }))
+                .count(),
+            0
+        );
+    }
+
+    #[test]
+    fn entwine_ability_pays_additional_cost_and_selects_all_modes() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let opp_bear = on_battlefield(&mut game, &db, "Bear Cub", 1);
+        let opp_card = game.create_obj(db.get("Plains").unwrap(), 1, Zone::Graveyard);
+        game.player_mut(1).graveyard.push(opp_card);
+
+        let guile = game.create_obj(db.get("Kaya's Guile").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(guile);
+        game.player_mut(0).mana_pool.colorless = 4;
+        game.player_mut(0).mana_pool.colored[Color::W.index()] = 1;
+        game.player_mut(0).mana_pool.colored[Color::B.index()] = 1;
+
+        struct PayEntwine;
+        impl Decider for PayEntwine {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.contains("Entwine") => Answer::Bool(true),
+                    Query::Cards { objs, .. } | Query::Target { objs, .. } if !objs.is_empty() => Answer::Obj(objs[0]),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = PayEntwine;
+        assert!(cast(&mut game, &mut d, 0, guile));
+        assert_eq!(game.stack.last().unwrap().modes, vec![0, 1, 2, 3]);
+        assert_eq!(game.player(0).mana_pool.colorless, 0);
+
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(opp_bear).zone, Zone::Exile);
+        assert_eq!(game.obj(opp_card).zone, Zone::Exile);
+        assert_eq!(game.player(0).life, 24);
+        assert!(game.battlefield.iter().any(|id| game.obj(*id).controller == 0 && game.obj(*id).token));
+    }
+
+    #[test]
+    fn at_the_begin_of_next_end_step_your_next_end_step_waits_for_controller_end_step() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.turn = 2;
+        game.active = Some(1);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let glorious = game.create_obj(db.get("Glorious End").unwrap(), 0, Zone::Stack);
+        Arc::make_mut(&mut game.stack).push(StackItem::spell(glorious, 0));
+        let mut d = Passer;
+        resolve_top(&mut game, &mut d);
+
+        assert_eq!(game.at_your_next_end_step.len(), 1);
+        assert!(game.at_next_end_step.is_empty());
+
+        // Seat 1's end step does not trigger seat 0's "your next end step" delayed trigger
+        begin_step(&mut game, &mut d, Step::EndTurn);
+        assert_eq!(game.at_your_next_end_step.len(), 1);
+        assert!(game.pending.is_empty());
+
+        // Seat 0's end step drains it to pending
+        game.active = Some(0);
+        begin_step(&mut game, &mut d, Step::EndTurn);
+        assert!(game.at_your_next_end_step.is_empty());
+        assert_eq!(game.pending.len(), 1);
     }
 }
