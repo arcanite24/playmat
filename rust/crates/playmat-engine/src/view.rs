@@ -1282,9 +1282,16 @@ fn changed_rules(game: &Game, id: ObjId, rules: &mut Vec<Value>) {
             }
         }
         // (an ability rewritten in place, Sunken Citadel's for its chosen color, keeps its line)
-        for a in o.def.abilities.iter().filter(|a| !p.abilities.contains(a)) {
-            if let Some(r) = ability_rule(a).filter(|r| !rules.iter().any(|x| x.as_str() == Some(r))) {
-                rules.push(Value::String(r));
+        for (k, a) in o.def.abilities.iter().enumerate() {
+            if !p.abilities.contains(a) {
+                if let Some(mut r) = ability_rule(a) {
+                    if let Some(&(_, att, _)) = o.granted_attachments.iter().find(|(i, _, _)| *i == k) {
+                        r = r.replace("{attached}", game.obj(att).name());
+                    }
+                    if !rules.iter().any(|x| x.as_str() == Some(&r)) {
+                        rules.push(Value::String(r));
+                    }
+                }
             }
         }
     }
@@ -2035,7 +2042,7 @@ pub fn item_rule(game: &Game, item: &crate::state::StackItem) -> String {
                 .or_else(|| ability_rules(game, item.card).and_then(|r| r.get(k).cloned()))
                 .or_else(|| ability.and_then(ability_rule))
                 .unwrap_or_default();
-            game.that_player_rule(item, &rule)
+            game.stack_rule(item, &rule)
         }
         _ => String::new(),
     }

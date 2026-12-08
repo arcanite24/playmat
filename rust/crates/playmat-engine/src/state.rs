@@ -2987,7 +2987,9 @@ impl Game {
             add(&g.ability, &mut out);
         }
         let lost_at = self.abilities_lost_at(id);
-        for src in self.battlefield.iter().chain(self.command.iter()) {
+        let mut static_sources: Vec<ObjId> = self.battlefield.iter().chain(self.command.iter()).copied().collect();
+        static_sources.sort_by_key(|src| (self.obj(*src).zone != Zone::Battlefield, self.static_at(*src), src.0));
+        for src in &static_sources {
             let s = self.obj(*src);
             if lost_at.is_some_and(|at| self.static_at(*src) < at) {
                 continue;
@@ -4767,7 +4769,18 @@ impl Game {
             });
         for a in o.def.abilities.iter().filter(|_| !ensouled) {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
-                for e in effects {
+                for mut e in effects {
+                    let mut active = true;
+                    while let EffectDef::ConditionalContinuousEffect { effect, condition } = e {
+                        if !self.condition_holds(Some(condition), o.controller, id) {
+                            active = false;
+                            break;
+                        }
+                        e = effect;
+                    }
+                    if !active {
+                        continue;
+                    }
                     if let EffectDef::SetBasePowerSourceEffect { amount } = e {
                         p = self.value(amount, o.controller, id, 0);
                     }
@@ -5044,11 +5057,23 @@ impl Game {
                         .map_or(String::new(), |f| f(self, item)),
                     _ => String::new(),
                 };
-                format!("stack ability ({}{info})", self.that_player_rule(item, rule))
+                format!("stack ability ({}{info})", self.stack_rule(item, rule))
             }
             // a face-down spell is still named by its card on the stack (`Spell.getName`)
             None => card.face_up.as_ref().map_or(card.name(), |f| f.name.as_str()).to_string(),
         }
+    }
+
+    /// Resolves stack-only rule placeholders (`ThatPlayerControlsTargetAdjuster` and `{attached}` for
+    /// `GainAbilityWithAttachmentEffect`).
+    pub fn stack_rule(&self, item: &StackItem, rule: &str) -> String {
+        let rule = self.that_player_rule(item, rule);
+        if let Some((att, _)) = item.attached_source {
+            if rule.contains("{attached}") {
+                return rule.replace("{attached}", self.obj(att).name());
+            }
+        }
+        rule
     }
 
     /// `ThatPlayerControlsTargetAdjuster`: on the stack, the target's name gains the player it's about, "… that

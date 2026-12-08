@@ -5953,9 +5953,6 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     for a in &def.abilities {
         if let AbilityDef::BuybackAbility { cost: mana, costs, rule } = a {
             if !costs.is_empty() {
-                if !costs.iter().all(|c| can_pay_cost(game, seat, id, c)) {
-                    continue;
-                }
                 let text = rule.split(" <i>").next().unwrap_or("").trim();
                 let label = if text.is_empty() { "Buyback" } else { text };
                 let q = Query::YesNo { message: format!("Pay {label} ?") };
@@ -12156,6 +12153,15 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
     }
     // (not once its effects ended the game: Java's game ends with the spell still on the stack)
     if game.obj(id).zone == Zone::Stack && !game.over {
+        if !fizzled
+            && game.obj(id).flashback
+            && def.abilities.iter().any(|a| matches!(a, AbilityDef::BuybackAbility { .. }))
+        {
+            // Java's BuybackEffect.applies returns true whenever a non-fizzled spell with buyback
+            // leaves the stack to the graveyard, even if buyback wasn't paid; together with
+            // Flashback's replacement effect, Java asks which applies first before exiling.
+            game.owed_choices.push(item.controller);
+        }
         // an adventure goes on an adventure: exiled, its creature castable from there
         if game.obj(id).adventurer.as_ref().is_some_and(|f| f.adventure.is_some())
             && !game.obj(id).flashback
@@ -12771,7 +12777,9 @@ fn refresh_land_types(game: &mut Game) {
     let mut blood_moon = false;
     let mut granted: Vec<GrantedAbility> = Vec::new();
     // (and an emblem's: Mu Yanling, Sky Dancer's "Islands you control have '{T}: Draw a card.'")
-    for id in game.battlefield.iter().chain(game.command.iter()) {
+    let mut static_sources: Vec<ObjId> = game.battlefield.iter().chain(game.command.iter()).copied().collect();
+    static_sources.sort_by_key(|id| (game.obj(*id).zone != Zone::Battlefield, game.static_at(*id), id.0));
+    for id in &static_sources {
         for a in &game.obj(*id).def.abilities {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
                 // an Aura that gives a keyword and an activated ability (Prophetic Ravings' haste and "{T}, Discard
@@ -13008,7 +13016,7 @@ fn refresh_land_types(game: &mut Game) {
         kept
     };
     let mut firsts: Vec<(ObjId, usize, u64)> = Vec::new();
-    for id in game.battlefield.iter() {
+    for id in &static_sources {
         let s = game.obj(*id);
         let Some(to) = game.attached(*id) else { continue };
         let gives = s.def.abilities.iter().any(|a| {
@@ -31126,7 +31134,8 @@ mod tests {
         assert_eq!(game.obj(reaping).zone, Zone::Hand);
         assert!(game.player(0).hand.contains(&reaping));
 
-        // Unpayable sacrifice buyback cost (no lands left): not asked, goes to graveyard
+        // Unpayable sacrifice buyback cost (no lands left): Java still asks, declining casts normally,
+        // accepting fails to pay and rolls back.
         let mut saw_buyback_prompt = false;
         struct CheckPrompt<'a>(&'a mut bool);
         impl Decider for CheckPrompt<'_> {
@@ -31142,11 +31151,27 @@ mod tests {
         game.player_mut(0).mana_pool.colored[Color::W.index()] = 1;
         let mut checker = CheckPrompt(&mut saw_buyback_prompt);
         assert!(cast(&mut game, &mut checker, 0, reaping));
-        assert!(!*checker.0);
+        assert!(*checker.0);
         assert!(!game.stack.last().unwrap().buyback);
         resolve_top(&mut game, &mut checker);
         assert_eq!(game.player(0).life, 24);
         assert_eq!(game.obj(reaping).zone, Zone::Graveyard);
+
+        struct AcceptUnpayableBuyback;
+        impl Decider for AcceptUnpayableBuyback {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.contains("Buyback") => Answer::Bool(true),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let reaping_id = game.obj(reaping).zone;
+        assert_eq!(reaping_id, Zone::Graveyard);
+        let hand_reaping = game.create_obj(db.get("Reaping the Rewards").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(hand_reaping);
+        game.player_mut(0).mana_pool.colored[Color::W.index()] = 1;
+        assert!(!cast(&mut game, &mut AcceptUnpayableBuyback, 0, hand_reaping));
     }
 
     #[test]
@@ -31194,6 +31219,8 @@ mod tests {
         });
         resolve_top(&mut game, &mut d);
         assert_eq!(game.player(1).life, 18);
+        assert_eq!(game.owed_choices, vec![0]);
+        game.owed_choices.clear();
         assert_eq!(game.obj(blast).zone, Zone::Exile);
         assert!(!game.player(0).hand.contains(&blast));
 
@@ -32053,5 +32080,42 @@ mod tests {
         }
         resolve_top(&mut game, &mut d);
         assert_eq!(game.player(1).life, 19);
+    }
+
+    #[test]
+    fn stack_name_resolves_attached_placeholder_and_gaeas_liege_pt() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let f0a = on_battlefield(&mut game, &db, "Forest", 0);
+        let f0b = on_battlefield(&mut game, &db, "Forest", 0);
+        let _f1a = on_battlefield(&mut game, &db, "Forest", 1);
+        let liege = on_battlefield(&mut game, &db, "Gaea's Liege", 0);
+        assert_eq!(game.power_toughness(liege), (2, 2));
+        game.obj_mut(liege).attacking = Some(1);
+        assert_eq!(game.power_toughness(liege), (1, 1));
+        game.obj_mut(liege).attacking = None;
+        let _ = (f0a, f0b);
+
+        let bear = on_battlefield(&mut game, &db, "Bear Cub", 0);
+        game.obj_mut(bear).sick = false;
+        let kunai = game.create_obj(db.get("Ninja's Kunai").unwrap(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(kunai);
+        game.obj_mut(kunai).attached_to = Some((bear, game.obj(bear).zcc));
+        refresh_becomes(&mut game);
+
+        game.player_mut(0).mana_pool.colorless = 1;
+        let acts = activatable(&game, 0, bear);
+        assert_eq!(acts.len(), 1);
+        let mut d = PickPlayerOrFirst { target: Target::Player(1) };
+        assert!(activate(&mut game, &mut d, 0, bear, acts[0]));
+        assert_eq!(
+            game.stack_name(game.stack.last().unwrap()),
+            "stack ability ({1}, {T}, Sacrifice Ninja's Kunai: Ninja's Kunai deals 3 damage to any target.)"
+        );
     }
 }

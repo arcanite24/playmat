@@ -304,6 +304,7 @@ CUSTOM = {
     ]},
     'SpareDaggerEffect': lambda: {
         'class': 'GainAbilityAttachedEffect',
+        'with_attachment': True,
         'ability': {
             'class': 'TriggeredAbility', 'java': 'AttacksTriggeredAbility',
             'on': {'e': 'attacks'}, 'optional': False,
@@ -311,7 +312,7 @@ CUSTOM = {
                 'class': 'DoWhenCostPaid',
                 'cost': [{'class': 'SacrificeAttachmentCost'}],
                 'message': 'Sacrifice {this}?',
-                'rule': 'This creature deals 1 damage to any target',
+                'rule': 'This creature deals 1 damage to any target.',
                 'targets': [{'class': 'TargetAnyTarget'}],
                 'effects': [{'class': 'DamageTargetEffect', 'amount': 1}],
             }],
@@ -319,6 +320,7 @@ CUSTOM = {
     },
     'SunfireTorchEffect': lambda: {
         'class': 'GainAbilityAttachedEffect',
+        'with_attachment': True,
         'ability': {
             'class': 'TriggeredAbility', 'java': 'AttacksTriggeredAbility',
             'on': {'e': 'attacks'}, 'optional': False,
@@ -326,7 +328,7 @@ CUSTOM = {
                 'class': 'DoWhenCostPaid',
                 'cost': [{'class': 'SacrificeAttachmentCost'}],
                 'message': 'Sacrifice {this}?',
-                'rule': 'this creature deals 2 damage to any target',
+                'rule': 'this creature deals 2 damage to any target.',
                 'targets': [{'class': 'TargetAnyTarget'}],
                 'effects': [{'class': 'DamageTargetEffect', 'amount': 2}],
             }],
@@ -334,6 +336,7 @@ CUSTOM = {
     },
     'TrickstersTalismanEffect': lambda: {
         'class': 'GainAbilityAttachedEffect',
+        'with_attachment': True,
         'ability': {
             'class': 'TriggeredAbility', 'java': 'DealsCombatDamageToAPlayerTriggeredAbility',
             'on': {'e': 'combat_damage_to_player'}, 'optional': False, 'set_target_pointer': False,
@@ -4839,6 +4842,7 @@ class Translator:
                     costs.append(self.cost(c_expr))
             ab_cls = 'ActivateAsSorceryActivatedAbility' if sorcery else 'SimpleActivatedAbility'
             return {'class': 'GainAbilityAttachedEffect',
+                    'with_attachment': True,
                     'ability': {'class': ab_cls, 'effects': effects, 'cost': costs, 'targets': targets}}
         # "{this} can attack (this turn) as though it didn't have defender"
         if cls == 'CanAttackAsThoughItDidntHaveDefenderSourceEffect' and len(args) in (1, 2) \
@@ -11113,7 +11117,7 @@ def fixed_get_rule(source, cls):
 def granted_rules(card):
     """a granted ability without its own rule text: the quoted part of the granting ability's or spell's (a ward,
     "ward {N}"), wherever it is (a spell, a face, a token's ability); one it can't be read from blocks the card"""
-    def one(g, rule, nth):
+    def one(g, rule, nth, with_attachment=False):
         # a keyword's text is its class's `getRule`, not quoted (firebending, extort, afflict, crew)
         if (kw := granted_keyword_rule(g)) is not None:
             g['rule'] = kw
@@ -11140,6 +11144,13 @@ def granted_rules(card):
             # an activated ability's rule ends with its effect's sentence; its costs read as the cost classes
             # write them (`SacrificeSourceCost`: "Sacrifice {this}")
             g['rule'] = quoted.group(1).rstrip('.,') + '.'
+            if with_attachment:
+                # `GainAbilityWithAttachmentEffect`: `{this}` in the attachment's static rule refers to the
+                # attachment permanent itself (`{attached}`), and custom damage-from-attached effects say
+                # "{attached} deals ..." instead of "It deals ..."
+                g['rule'] = g['rule'].replace('{this}', '{attached}')
+                if any(e.get('class') == 'DamageTargetFromAttachedEffect' for e in g.get('effects', [])):
+                    g['rule'] = re.sub(r': [Ii]t deals ', ': {attached} deals ', g['rule'], count=1)
             # (a cost given its own text keeps it: Compulsory Rest's `cost.setText("Sacrifice this creature")`)
             if any(c.get('class') == 'SacrificeSourceCost' for c in g.get('cost', [])) \
                     and not re.search(r'setText\("[Ss]acrifice this ', card_source(card.get('name'))):
@@ -11204,6 +11215,13 @@ def granted_rules(card):
             # a trigger class whose `getRule` returns a fixed string: that's its text, as written (Sixth Sense's
             # "Whenever this creature deals combat damage to a player, you may draw a card.")
             g['rule'] = fixed
+        elif g.get('class') == 'TriggeredAbility' and quoted and with_attachment:
+            # `GainAbilityWithAttachmentEffect` triggered subclasses keep "this creature" for the equipped creature
+            # while substituting the attachment permanent's name for `{this}` (`{attached}`)
+            text = quoted.group(1).replace('{this}', '{attached}')
+            if not text.endswith(('.', '!', ')', '>', '"')) and card.get('name') not in UNENDED_GRANTED_TEXT:
+                text = text.rstrip(',') + '.'
+            g['rule'] = spaced_and(card, text)
         elif g.get('class') == 'TriggeredAbility' and quoted:
             # Java writes the granted trigger's own text, where the creature is {this}, unless the card set the
             # trigger phrase itself (`setTriggerPhrase("Whenever this creature attacks, ")`): that's kept as written
@@ -11360,6 +11378,7 @@ def granted_rules(card):
                 for g in x.get('abilities', []):
                     if isinstance(g, dict) and 'rule' not in g and (rule or '').startswith('\u221e &mdash; '):
                         g['rule'] = rule[len('\u221e &mdash; '):]
+            with_attachment = bool(x.pop('with_attachment', False))
             g = x.get('ability')
             # a static handler given to the permanents "with flying" (Jubilant Skybonder): the engine reads which
             # permanents it's given to through their abilities, which read the statics again (Java orders them by
@@ -11376,7 +11395,7 @@ def granted_rules(card):
             if isinstance(g, dict):
                 g.pop('delayed_phrase', None)
             if isinstance(g, dict) and 'rule' not in g:
-                one(g, rule, seen[0])
+                one(g, rule, seen[0], with_attachment=with_attachment)
                 # (a keyword's text isn't quoted)
                 if g.get('class') in ('SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility', 'LoyaltyAbility',
                                       'ExhaustAbility', 'TriggeredAbility', 'SimpleStaticAbility'):
