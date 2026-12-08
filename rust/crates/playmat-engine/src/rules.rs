@@ -490,6 +490,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             // "during your next untap step": used up by this one (`UntapStep` applies effects after untapping)
             let turn = game.turn;
             game.dont_untap_next.retain(|(you, _, _, _, at)| !(*you == active && *at < turn));
+            refresh_control(game);
         }
         Step::DeclareAttackers => {
             declare_attackers(game, d, active);
@@ -8295,6 +8296,29 @@ fn pay_unless(
     cost: &[CostDef],
     reason: Option<&str>,
 ) -> Option<bool> {
+    pay_unless_inner(game, d, payer, id, cost, reason, false)
+}
+
+fn pay_unless_rollback(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    payer: Seat,
+    id: ObjId,
+    cost: &[CostDef],
+    reason: Option<&str>,
+) -> Option<bool> {
+    pay_unless_inner(game, d, payer, id, cost, reason, true)
+}
+
+fn pay_unless_inner(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    payer: Seat,
+    id: ObjId,
+    cost: &[CostDef],
+    reason: Option<&str>,
+    rollback: bool,
+) -> Option<bool> {
     // ward—discard a card or pay {2} (Titania, Rugged Rumbler): "<cost>?", then `OrCost.pay` asks which
     if let [c @ CostDef::OrCost { .. }] = cost {
         if !can_pay_cost(game, payer, id, c) {
@@ -8388,7 +8412,7 @@ fn pay_unless(
     }
     let life: i32 = cost.iter().map(|c| if let CostDef::PayLifeCost { amount } = c { *amount } else { 0 }).sum();
     let mana = ability_mana_cost(cost);
-    if game.player(payer).life < life {
+    if !rollback && game.player(payer).life < life {
         return Some(false);
     }
     // ward—{2}, pay 2 life (Gisa, the Hellraiser's `CompositeCost`): the mana, then the life
@@ -8411,20 +8435,30 @@ fn pay_unless(
             _ => {}
         }
     };
+    let before = if rollback && yes { Some(game.clone()) } else { None };
     let paid = yes
         && if both {
-            pay_mana(game, d, payer, &mana) && {
+            pay_mana(game, d, payer, &mana) && game.player(payer).life >= life && {
                 lose_life(game, payer, life);
                 true
             }
         } else if life > 0 {
-            lose_life(game, payer, life);
-            true
+            if game.player(payer).life < life {
+                false
+            } else {
+                lose_life(game, payer, life);
+                true
+            }
         } else {
             pay_mana(game, d, payer, &mana)
         };
     if d.stopped() {
         return None;
+    }
+    if !paid {
+        if let Some(prev) = before {
+            *game = prev;
+        }
     }
     Some(paid)
 }
@@ -16394,7 +16428,7 @@ fn apply_each_effect(
                 let ages = game.obj(source.0).counters.iter().find(|(n, _)| n == "age").map_or(0, |(_, n)| *n);
                 let total: Vec<CostDef> = (0..ages.max(0)).map(|_| cost.clone()).collect();
                 let reason = format!("for cumulative upkeep (otherwise sacrifice {})", game.obj(source.0).name());
-                let paid = pay_unless(game, d, controller, source.0, &total, Some(&reason)).unwrap_or(false);
+                let paid = pay_unless_rollback(game, d, controller, source.0, &total, Some(&reason)).unwrap_or(false);
                 if d.stopped() {
                     return;
                 }
@@ -17198,7 +17232,7 @@ fn apply_each_effect(
                     }
                 }
                 let delayed = Delayed {
-                    rule: "At the beginning of the next end step, sacrifice the token copies.".into(),
+                    rule: "At the beginning of the next end step, sacrifice those tokens.".into(),
                     sacrifice: made.iter().map(|t| (*t, game.obj(*t).zcc)).collect(),
                     warp_exile: Vec::new(),
                     effects: Vec::new(),
@@ -22987,9 +23021,11 @@ fn counters_put_triggers(game: &mut Game, o: ObjId, name: &str, n: i32, by: Opti
             t.target_zcc = vec![vec![game.obj(o).zcc]];
         }
     }
-    for _ in 0..n {
-        game.pending.extend(each.iter().cloned());
-        game.pending.extend(each_all.iter().cloned());
+    if !each.is_empty() || !each_all.is_empty() {
+        for _ in 0..n {
+            game.pending.extend(each.iter().cloned());
+            game.pending.extend(each_all.iter().cloned());
+        }
     }
     // (the counter that makes it `threshold`: `hourCounters - amountAdded < 12 && 12 <= hourCounters` of each one)
     let after = game.obj(o).counter(name);
@@ -32410,12 +32446,13 @@ mod tests {
         assert_eq!(game.player(0).mana_pool.colorless, 0);
         assert_eq!(game.obj(wall).zone, Zone::Battlefield);
 
-        // second upkeep: two age counters cost {1}{1}; one mana is not enough, so it's sacrificed
+        // second upkeep: two age counters cost {1}{1}; one mana is not enough, so partial payment rolls back and it's sacrificed
         game.player_mut(0).mana_pool = Mana::default();
         upkeep(&mut game, &mut d);
         game.player_mut(0).mana_pool.colorless = 1;
         resolve_top(&mut game, &mut d);
         assert_eq!(game.obj(wall).zone, Zone::Graveyard);
+        assert_eq!(game.player(0).mana_pool.colorless, 1);
     }
 
     #[test]
@@ -32537,6 +32574,10 @@ mod tests {
         let zcc = game.obj(t).zcc;
         assert!(game.requirements.iter().any(|r| r.kind == RequirementKind::Attacks && r.obj == (t, zcc)));
         assert_eq!(game.at_next_end_step.len(), 1);
+        assert_eq!(
+            game.at_next_end_step[0].delayed.as_ref().unwrap().rule,
+            "At the beginning of the next end step, sacrifice those tokens."
+        );
 
         // sacrificed at the beginning of the next end step
         game.step = Some(Step::EndTurn);
@@ -32867,12 +32908,12 @@ mod tests {
         apply_effects(&mut game, &mut d, &item, std::slice::from_ref(&tapped_eff), &legal, (src, src_zcc));
         assert_eq!(game.obj(victim).controller, 1);
 
-        // Tap source -> gains control; untap source -> immediately returns control
+        // Tap source -> gains control; untap step untaps source -> immediately returns control before upkeep
         game.obj_mut(src).tapped = true;
         apply_effects(&mut game, &mut d, &item, std::slice::from_ref(&tapped_eff), &legal, (src, src_zcc));
         assert_eq!(game.obj(victim).controller, 0);
-        game.obj_mut(src).tapped = false;
-        refresh_becomes(&mut game);
+        begin_step(&mut game, &mut d, Step::Untap);
+        assert!(!game.obj(src).tapped);
         assert_eq!(game.obj(victim).controller, 1);
 
         // 2. UntilSourceLeaves: gains control while source on battlefield, returns when source leaves
