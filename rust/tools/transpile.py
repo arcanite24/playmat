@@ -6052,6 +6052,32 @@ class Translator:
                     if hint else "myriad")
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'attacks'},
                     'effects': [{'class': 'MyriadEffect'}], 'rule': rule}
+        # cumulative upkeep: an age counter, then pay the cost once for each age counter or sacrifice it
+        if cls == 'CumulativeUpkeepAbility' and len(args) == 1:
+            a = canonical(args[0].strip())
+            if (m := re.fullmatch(r'new ManaCostsImpl<>\("(\{[^"]*\})"\)', a)):
+                cc = {'class': 'ManaCost', 'cost': m.group(1)}
+            elif (m := re.fullmatch(r'new GenericManaCost\((\d+)\)', a)):
+                cc = {'class': 'ManaCost', 'cost': '{%s}' % m.group(1)}
+            elif (m := re.fullmatch(r'new PayLifeCost\((\d+)\)', a)):
+                cc = {'class': 'PayLifeCost', 'amount': int(m.group(1))}
+            else:
+                raise Unsupported('ability ' + cls + ' ' + a)
+            return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'you'},
+                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': 'age', 'amount': 1}},
+                                {'class': 'CumulativeUpkeepEffect', 'cost': cc}]}
+        # "when you control no Islands, sacrifice this": a state trigger on the number of permanents you control
+        if cls == 'ControlsPermanentsControllerTriggeredAbility' and len(args) in (2, 4):
+            if len(args) == 2:
+                cmp_, n = 'MORE_THAN', 0
+            elif (m := re.fullmatch(r'ComparisonType\.(\w+)', args[1].strip())) and m.group(1) in COMPARISONS \
+                    and re.fullmatch(r'\d+', args[2].strip()):
+                cmp_, n = m.group(1), int(args[2].strip())
+            else:
+                raise Unsupported('ability ' + cls)
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'controls_permanents', 'filter': self.filter(args[0].strip()), 'cmp': cmp_, 'n': n},
+                    'effects': self.expand_effects(args[-1])}
         if cls == 'EchoAbility' and len(args) == 1:
             a = args[0].strip()
             if re.fullmatch(r'"[^"]*"', a):
@@ -6832,6 +6858,11 @@ class Translator:
             if a0.startswith('new '):
                 return {'class': 'EntwineAbility', 'java': 'EntwineAbility', 'costs': [self.cost(args[0])]}
             raise Unsupported(cls + ' ' + args[0])
+        # bloodthirst N: it enters with N +1/+1 counters if an opponent was dealt damage this turn
+        if cls == 'BloodthirstAbility' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
+            n = int(args[0].strip())
+            return {'class': 'EntersBattlefieldAbility', 'java': cls, 'condition': {'c': 'opponent_dealt_damage'},
+                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': n}}]}
         if cls == 'BuybackAbility' and len(args) == 1:
             a0 = canonical(args[0].strip())
             if (m := re.fullmatch(r'"(\{[^"]*\})"', a0)):
@@ -7341,6 +7372,18 @@ class Translator:
             if cls == 'EternalizeAbility':
                 e['eternalize'] = True
             return {'class': 'GraveyardActivatedAbility', 'java': cls, 'effects': [e],
+                    'cost': [cost, {'class': 'ExileSourceFromGraveCost'}], 'sorcery': True, 'targets': []}
+        # encore: {cost}, exile this from your graveyard: for each opponent, a hasty token copy that must attack them,
+        # sacrificed at the next end step; as a sorcery
+        if cls == 'EncoreAbility' and n == 1:
+            a0 = canonical(args[0].strip())
+            if (m := re.fullmatch(r'new ManaCostsImpl<>\("(\{[^"]*\})"\)', a0)):
+                cost = {'class': 'ManaCost', 'cost': m.group(1)}
+            elif (m := re.fullmatch(r'new GenericManaCost\((\d+)\)', a0)):
+                cost = {'class': 'ManaCost', 'cost': '{%s}' % m.group(1)}
+            else:
+                raise Unsupported(cls + ' cost ' + args[0])
+            return {'class': 'GraveyardActivatedAbility', 'java': cls, 'effects': [{'class': 'EncoreEffect'}],
                     'cost': [cost, {'class': 'ExileSourceFromGraveCost'}], 'sorcery': True, 'targets': []}
         # scavenge: {cost}, exile this from your graveyard: +1/+1 counters equal to its power on target creature
         if cls == 'ScavengeAbility' and n == 1:

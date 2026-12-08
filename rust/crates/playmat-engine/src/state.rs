@@ -4568,6 +4568,7 @@ impl Game {
             Condition::CompletedDungeon => !self.player(you).completed_dungeons.is_empty(),
             Condition::Landfall => self.player(you).lands_entered > 0,
             Condition::PlayedLand => self.player(you).lands_played > 0,
+            Condition::OpponentDealtDamage => self.damaged_players.iter().any(|(_, _, p)| *p != you),
             Condition::CardsInExile { n } => self.exile.len() >= *n,
             Condition::Delirium => {
                 self.value(&Amount::Of(crate::card::Value::CardTypesInYourGraveyard), you, source, 0) >= 4

@@ -16319,6 +16319,26 @@ fn apply_each_effect(
                     sacrifice(game, source.0);
                 }
             }
+            EffectDef::CumulativeUpkeepEffect { cost } => {
+                if game.obj(source.0).zone != Zone::Battlefield || game.obj(source.0).zcc != source.1 {
+                    return;
+                }
+                let ages = game.obj(source.0).counters.iter().find(|(n, _)| n == "age").map_or(0, |(_, n)| *n);
+                let total: Vec<CostDef> = (0..ages.max(0)).map(|_| cost.clone()).collect();
+                let reason = format!("for cumulative upkeep (otherwise sacrifice {})", game.obj(source.0).name());
+                let paid = pay_unless(game, d, controller, source.0, &total, Some(&reason)).unwrap_or(false);
+                if d.stopped() {
+                    return;
+                }
+                // `permanent.sacrifice` only while its controller still controls it
+                if !paid
+                    && game.obj(source.0).zone == Zone::Battlefield
+                    && game.obj(source.0).zcc == source.1
+                    && game.obj(source.0).controller == controller
+                {
+                    sacrifice(game, source.0);
+                }
+            }
             EffectDef::BecomesColorTargetEffect { color, retain, duration } => {
                 let chosen = match color {
                     Some(c) => *c,
@@ -17086,6 +17106,42 @@ fn apply_each_effect(
                     }
                 };
                 token_copy_modified(game, d, of, owner, 1, &mods);
+            }
+            // `EncoreEffect`: one token copy of the card for each opponent, with haste, each attacking if able
+            // (`EncoreRequirementEffect`), and sacrificed at the beginning of the next end step
+            EffectDef::EncoreEffect => {
+                let opponents = game.opponents_of(controller).len();
+                if opponents < 1 {
+                    return;
+                }
+                let mut made = Vec::new();
+                for _ in 0..opponents {
+                    made.extend(token_copy_with(game, d, source.0, controller, None, true));
+                }
+                for t in &made {
+                    if game.obj(*t).zone == Zone::Battlefield {
+                        let obj = (*t, game.obj(*t).zcc);
+                        game.requirements.push(Requirement {
+                            kind: RequirementKind::Attacks,
+                            obj,
+                            attacker: None,
+                            end_of_combat: false,
+                        });
+                    }
+                }
+                let delayed = Delayed {
+                    rule: "At the beginning of the next end step, sacrifice the token copies.".into(),
+                    sacrifice: made.iter().map(|t| (*t, game.obj(*t).zcc)).collect(),
+                    warp_exile: Vec::new(),
+                    effects: Vec::new(),
+                    source_zcc: 0,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.at_next_end_step
+                    .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
             }
             EffectDef::CastFromHandForFreeEffect { filter } => {
                 if !cast_one_for_free(game, d, controller, source.0, filter) {
@@ -24774,8 +24830,16 @@ fn counters_added_triggers(game: &mut Game) {
 /// `StateTriggeredAbility`: it triggers while its state holds, once until it has resolved (or left the stack)
 fn state_triggers(game: &mut Game) {
     let sources: Vec<ObjId> = game.battlefield.to_vec();
-    let fired = game.triggers(sources, |g, src, _, t| match t {
+    let fired = game.triggers(sources, |g, src, you, t| match t {
         Trigger::SourceCountersAtLeast { counter, n } => g.obj(src).counter(counter) >= *n,
+        Trigger::ControlsPermanents { filter, cmp, n } => {
+            let count = g
+                .battlefield
+                .iter()
+                .filter(|b| g.obj(**b).controller == you && g.filter_matches(filter, you, Some(src), **b))
+                .count() as i32;
+            cmp.holds(count, *n)
+        }
         _ => false,
     });
     for t in fired {
@@ -32117,5 +32181,232 @@ mod tests {
             game.stack_name(game.stack.last().unwrap()),
             "stack ability ({1}, {T}, Sacrifice Ninja's Kunai: Ninja's Kunai deals 3 damage to any target.)"
         );
+    }
+
+    fn full_pool_mechanics_db() -> crate::card::CardDb {
+        let (db, errors) = crate::card::CardDb::load_json(
+            r#"[
+                {"name":"Forest","cost":"","types":["LAND"],"subtypes":["Forest"],"abilities":[{"class":"GreenManaAbility"}]},
+                {"name":"Island","cost":"","types":["LAND"],"subtypes":["Island"],"abilities":[{"class":"BlueManaAbility"}]},
+                {"name":"Blood Ogre","cost":"{2}{R}","types":["CREATURE"],"subtypes":["Ogre"],"power":2,"toughness":2,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"EntersBattlefieldAbility","condition":{"c":"opponent_dealt_damage"},"effects":[{"class":"AddCountersSourceEffect","counter":{"name":"+1/+1","amount":2}}],"rule":"Bloodthirst 2"}]},
+                {"name":"Aging Wall","cost":"{1}","types":["CREATURE"],"subtypes":["Wall"],"power":0,"toughness":4,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"TriggeredAbility","rule":"cumulative upkeep","on":{"e":"step_begins","step":"upkeep","who":"you"},"effects":[
+                        {"class":"AddCountersSourceEffect","counter":{"name":"age","amount":1}},
+                        {"class":"CumulativeUpkeepEffect","cost":{"class":"ManaCost","cost":"{1}"}}]}]},
+                {"name":"Bleeding Wall","cost":"{1}","types":["CREATURE"],"subtypes":["Wall"],"power":0,"toughness":4,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"TriggeredAbility","rule":"cumulative upkeep","on":{"e":"step_begins","step":"upkeep","who":"you"},"effects":[
+                        {"class":"AddCountersSourceEffect","counter":{"name":"age","amount":1}},
+                        {"class":"CumulativeUpkeepEffect","cost":{"class":"PayLifeCost","amount":2}}]}]},
+                {"name":"Dandan Fish","cost":"{U}{U}","types":["CREATURE"],"subtypes":["Fish"],"power":4,"toughness":1,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"TriggeredAbility","rule":"When you control no Islands, sacrifice this.","optional":false,"on":{"e":"controls_permanents","filter":[{"p":"type","t":"LAND"},{"p":"subtype","s":"Island"}],"cmp":"EQUAL_TO","n":0},"effects":[{"class":"SacrificeSourceEffect"}]}]},
+                {"name":"Encore Elf","cost":"{3}{G}","types":["CREATURE"],"subtypes":["Elf"],"power":3,"toughness":3,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"GraveyardActivatedAbility","effects":[{"class":"EncoreEffect"}],"cost":[{"class":"ManaCost","cost":"{2}{G}"},{"class":"ExileSourceFromGraveCost"}],"sorcery":true,"targets":[],"rule":"Encore {2}{G}"}]}
+            ]"#,
+        )
+        .unwrap();
+        assert!(errors.is_empty(), "test db errors: {errors:?}");
+        db
+    }
+
+    #[test]
+    fn bloodthirst_counters_only_if_an_opponent_was_dealt_damage() {
+        let db = full_pool_mechanics_db();
+        let mut d = Passer;
+        for (damaged, seat_hit, expected) in [(false, 0, 0), (true, 1, 2), (true, 0, 0)] {
+            let mut game = Game::new(2, 42);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            if damaged {
+                // `BloodthirstWatcher`: the damage dealt to an opponent of the controller (seat 1), not to them
+                let src = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Battlefield);
+                let zcc = game.obj(src).zcc;
+                game.damaged_players.push((src, zcc, seat_hit));
+            }
+            let ogre = game.create_obj(db.get("Blood Ogre").unwrap(), 0, Zone::Hand);
+            enter_battlefield(&mut game, &mut d, ogre, 0, false);
+            assert_eq!(game.obj(ogre).zone, Zone::Battlefield);
+            assert_eq!(game.obj(ogre).counter("+1/+1"), expected, "damaged {damaged}, seat hit {seat_hit}");
+        }
+    }
+
+    /// Answers yes to every question, and pays from the pool
+    struct SayYes;
+
+    impl Decider for SayYes {
+        fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+            match query {
+                Query::YesNo { .. } => Answer::Bool(true),
+                _ => Passer.answer(game, seat, query),
+            }
+        }
+    }
+
+    fn upkeep(game: &mut Game, d: &mut dyn Decider) {
+        game.step = Some(Step::Upkeep);
+        begin_step(game, d, Step::Upkeep);
+        check_state_and_triggered(game, d);
+    }
+
+    #[test]
+    fn cumulative_upkeep_grows_with_age_counters_and_sacrifices_when_unpaid() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        let wall = game.create_obj(db.get("Aging Wall").unwrap(), 0, Zone::Hand);
+        game.move_to(wall, Zone::Battlefield);
+        let mut d = SayYes;
+
+        // first upkeep: one age counter, {1} paid
+        upkeep(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        game.player_mut(0).mana_pool.colorless = 1;
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(wall).counter("age"), 1);
+        assert_eq!(game.player(0).mana_pool.colorless, 0);
+        assert_eq!(game.obj(wall).zone, Zone::Battlefield);
+
+        // second upkeep: two age counters cost {1}{1}; one mana is not enough, so it's sacrificed
+        game.player_mut(0).mana_pool = Mana::default();
+        upkeep(&mut game, &mut d);
+        game.player_mut(0).mana_pool.colorless = 1;
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(wall).zone, Zone::Graveyard);
+    }
+
+    #[test]
+    fn cumulative_upkeep_paid_twice_keeps_it_and_declining_sacrifices() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        let wall = game.create_obj(db.get("Aging Wall").unwrap(), 0, Zone::Hand);
+        game.move_to(wall, Zone::Battlefield);
+        game.obj_mut(wall).add_counters("age", 1);
+        let mut d = SayYes;
+        upkeep(&mut game, &mut d);
+        game.player_mut(0).mana_pool.colorless = 2;
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(wall).counter("age"), 2);
+        assert_eq!(game.player(0).mana_pool.colorless, 0);
+        assert_eq!(game.obj(wall).zone, Zone::Battlefield);
+
+        // declining sacrifices it
+        let mut no = Passer;
+        upkeep(&mut game, &mut no);
+        game.player_mut(0).mana_pool.colorless = 3;
+        resolve_top(&mut game, &mut no);
+        assert_eq!(game.obj(wall).zone, Zone::Graveyard);
+        assert_eq!(game.player(0).mana_pool.colorless, 3);
+    }
+
+    #[test]
+    fn cumulative_upkeep_life_cost_multiplies_by_age() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        let wall = game.create_obj(db.get("Bleeding Wall").unwrap(), 0, Zone::Hand);
+        game.move_to(wall, Zone::Battlefield);
+        game.obj_mut(wall).add_counters("age", 2);
+        let mut d = SayYes;
+        upkeep(&mut game, &mut d);
+        resolve_top(&mut game, &mut d);
+        // three age counters: pay 2 life three times
+        assert_eq!(game.obj(wall).counter("age"), 3);
+        assert_eq!(game.player(0).life, 20 - 6);
+        assert_eq!(game.obj(wall).zone, Zone::Battlefield);
+
+        // too little life: can't pay, sacrificed
+        game.player_mut(0).life = 7;
+        upkeep(&mut game, &mut d);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(0).life, 7);
+        assert_eq!(game.obj(wall).zone, Zone::Graveyard);
+    }
+
+    #[test]
+    fn controls_permanents_state_trigger_fires_once_when_the_count_matches() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let fish = game.create_obj(db.get("Dandan Fish").unwrap(), 0, Zone::Hand);
+        game.move_to(fish, Zone::Battlefield);
+        // an Island an opponent controls doesn't count: you control no Islands
+        let theirs = game.create_obj(db.get("Island").unwrap(), 1, Zone::Hand);
+        game.move_to(theirs, Zone::Battlefield);
+        let mut d = Passer;
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        // held back while it waits on the stack: checking again doesn't add another
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(fish).zone, Zone::Graveyard);
+
+        // with an Island of its own, it doesn't trigger
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let fish = game.create_obj(db.get("Dandan Fish").unwrap(), 0, Zone::Hand);
+        game.move_to(fish, Zone::Battlefield);
+        let island = game.create_obj(db.get("Island").unwrap(), 0, Zone::Hand);
+        game.move_to(island, Zone::Battlefield);
+        check_state_and_triggered(&mut game, &mut d);
+        assert!(game.stack.is_empty());
+        assert_eq!(game.obj(fish).zone, Zone::Battlefield);
+    }
+
+    #[test]
+    fn encore_makes_a_hasty_token_copy_that_must_attack_and_is_sacrificed_at_end_step() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let elf = game.create_obj(db.get("Encore Elf").unwrap(), 0, Zone::Hand);
+        game.move_to(elf, Zone::Graveyard);
+        game.player_mut(0).mana_pool.colorless = 2;
+        game.player_mut(0).mana_pool.colored[Color::G.index()] = 1;
+        let acts = activatable(&game, 0, elf);
+        assert_eq!(acts.len(), 1, "activatable from the graveyard");
+        let mut d = Passer;
+        assert!(activate(&mut game, &mut d, 0, elf, acts[0]));
+        // the card was exiled as the cost, the mana paid
+        assert_eq!(game.obj(elf).zone, Zone::Exile);
+        assert_eq!(game.player(0).mana_pool.colorless, 0);
+        resolve_top(&mut game, &mut d);
+        let tokens: Vec<ObjId> =
+            game.battlefield.iter().copied().filter(|b| game.obj(*b).token && game.obj(*b).controller == 0).collect();
+        assert_eq!(tokens.len(), 1, "one token for the one opponent");
+        let t = tokens[0];
+        assert_eq!(game.obj(t).name(), "Encore Elf");
+        assert!(game.obj(t).def.abilities.contains(&AbilityDef::HasteAbility));
+        let zcc = game.obj(t).zcc;
+        assert!(game.requirements.iter().any(|r| r.kind == RequirementKind::Attacks && r.obj == (t, zcc)));
+        assert_eq!(game.at_next_end_step.len(), 1);
+
+        // sacrificed at the beginning of the next end step
+        game.step = Some(Step::EndTurn);
+        begin_step(&mut game, &mut d, Step::EndTurn);
+        check_state_and_triggered(&mut game, &mut d);
+        resolve_top(&mut game, &mut d);
+        assert!(!game.battlefield.contains(&t));
     }
 }

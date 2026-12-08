@@ -1140,6 +1140,13 @@ pub enum Trigger {
         counter: String,
         n: i32,
     },
+    /// a state trigger: the number of permanents of the filter its controller controls compares with `n`
+    /// (`ControlsPermanentsControllerTriggeredAbility`: "when you control no Islands")
+    ControlsPermanents {
+        filter: Filter,
+        cmp: Cmp,
+        n: i32,
+    },
     /// you gain life for the first time each turn (`GainLifeFirstTimeTriggeredAbility`)
     YouGainLifeFirstTime {
         /// it triggers from its owner's graveyard instead of the battlefield (`Zone.GRAVEYARD`: Deathless Knight)
@@ -1436,6 +1443,8 @@ pub enum Condition {
     Delirium,
     /// `PlayLandCondition`: you played a land this turn
     PlayedLand,
+    /// `BloodthirstWatcher`: an opponent was dealt damage this turn
+    OpponentDealtDamage,
     /// `CardsInExileCondition`: at least `n` cards in exile
     CardsInExile {
         n: usize,
@@ -2264,6 +2273,9 @@ pub enum EffectDef {
         #[serde(default)]
         eternalize: bool,
     },
+    /// encore: for each opponent, a token copy of the source card (exiled as the cost) that gains haste and attacks
+    /// that opponent this turn if able; they're sacrificed at the beginning of the next end step
+    EncoreEffect,
     /// scavenge: +1/+1 counters equal to the source card's power on the target creature
     ScavengeEffect,
     /// roll a d`sides` (`RollDieWithResultTableEffect`): the result is `RandomUtil.nextInt(sides) + 1` from the
@@ -4925,6 +4937,11 @@ pub enum EffectDef {
     MyriadEffect,
     /// `EchoEffect`: sacrifice source unless controller pays `cost`
     EchoEffect {
+        cost: CostDef,
+    },
+    /// `CumulativeUpkeepEffect`: the controller may pay `cost` once for each age counter on the source (a mana
+    /// or life cost); if they don't, they sacrifice it
+    CumulativeUpkeepEffect {
         cost: CostDef,
     },
     /// `BecomesColorTargetEffect`: target permanent or spell becomes `color` (or chosen color if None)
