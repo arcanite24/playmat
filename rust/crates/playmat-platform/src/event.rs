@@ -802,6 +802,100 @@ impl EventManager {
         Ok(true)
     }
 
+    /// Records the final result of a tournament pairing match and emits `TOURNAMENT_UPDATE`.
+    pub fn record_match_result(
+        &self,
+        tournament_id: Option<&str>,
+        match_id: &str,
+        winner: Option<&str>,
+        p1_wins: i32,
+        p2_wins: i32,
+    ) -> bool {
+        if match_id.is_empty() {
+            return false;
+        }
+        let mut st = self.state.lock().unwrap();
+        let tid = match tournament_id.filter(|s| !s.is_empty()) {
+            Some(tid) => {
+                st.by_table.get(tid).cloned().or_else(|| st.tournaments.contains_key(tid).then(|| tid.to_string()))
+            }
+            None => st
+                .tournaments
+                .iter()
+                .find(|(_, t)| {
+                    t.rounds.last().is_some_and(|r| r.pairings.iter().any(|p| p.match_id == match_id && !p.finished))
+                })
+                .map(|(k, _)| k.clone()),
+        };
+        let Some(tid) = tid else { return false };
+        let Some(t) = st.tournaments.get_mut(&tid) else { return false };
+        let winner_id = winner.filter(|w| !w.is_empty()).and_then(|w| {
+            t.players.iter().find(|p| p.player_id == w || p.name.eq_ignore_ascii_case(w)).map(|p| p.player_id.clone())
+        });
+        if !t.record_match_result(match_id, winner_id.as_deref(), p1_wins, p2_wins) {
+            return false;
+        }
+        let view = t.tournament_view();
+        let tid_c = t.tournament_id.clone();
+        st.callbacks.push(EventCallback {
+            user: None,
+            method: "TOURNAMENT_UPDATE".into(),
+            object_id: tid_c,
+            data: view,
+        });
+        true
+    }
+
+    /// Records a tournament pairing match result using per-seat `(player_name, wins)` scores.
+    pub fn record_match_result_by_names(
+        &self,
+        tournament_id: Option<&str>,
+        match_id: &str,
+        winner: Option<&str>,
+        seat_wins: &[(String, i32)],
+    ) -> bool {
+        if match_id.is_empty() {
+            return false;
+        }
+        let (p1_wins, p2_wins) = {
+            let st = self.state.lock().unwrap();
+            let tid = match tournament_id.filter(|s| !s.is_empty()) {
+                Some(tid) => {
+                    st.by_table.get(tid).cloned().or_else(|| st.tournaments.contains_key(tid).then(|| tid.to_string()))
+                }
+                None => st
+                    .tournaments
+                    .iter()
+                    .find(|(_, t)| {
+                        t.rounds
+                            .last()
+                            .is_some_and(|r| r.pairings.iter().any(|p| p.match_id == match_id && !p.finished))
+                    })
+                    .map(|(k, _)| k.clone()),
+            };
+            let Some(tid) = tid else { return false };
+            let Some(t) = st.tournaments.get(&tid) else { return false };
+            let Some(pair) =
+                t.rounds.last().and_then(|r| r.pairings.iter().find(|p| p.match_id == match_id && !p.finished))
+            else {
+                return false;
+            };
+            let wins_for_id = |pid: &str| -> i32 {
+                t.players
+                    .iter()
+                    .find(|p| p.player_id == pid)
+                    .and_then(|p| {
+                        seat_wins.iter().find(|(name, _)| name.eq_ignore_ascii_case(&p.name)).map(|(_, w)| *w)
+                    })
+                    .unwrap_or(0)
+            };
+            let p1w = wins_for_id(&pair.player1);
+            let p2w = pair.player2.as_deref().map(wins_for_id).unwrap_or(0);
+            (p1w, p2w)
+        };
+        self.record_match_result(tournament_id, match_id, winner, p1_wins, p2_wins)
+    }
+
     pub async fn call(&self, caller: &Caller, request: &Request, catalog: Option<&Catalog>) -> Outcome {
         let p = |i: usize| request.params.get(i).cloned().unwrap_or(Value::Null);
         let str_p = |i: usize| request.params.get(i).and_then(Value::as_str).unwrap_or("").to_string();

@@ -290,6 +290,9 @@ pub struct Obj {
     pub becomes_over_eot: bool,
     /// lands given basic land types by a static (Urborg): the land without them, and the types given
     pub land_type_base: Option<(Arc<CardDef>, Vec<String>, Vec<AbilityDef>)>,
+    /// abilities granted by attached Auras or Equipment (`GainAbilityAttachedEffect`): `(ability_index, attachment_id,
+    /// attachment_zcc)`
+    pub granted_attachments: Vec<(usize, ObjId, u32)>,
     /// the creature type chosen as it entered (Cavern of Souls)
     pub chosen_type: Option<String>,
     /// the card name chosen as it entered (Petrified Hamlet), while it's on the battlefield
@@ -862,6 +865,8 @@ pub struct StackItem {
     pub ability: Option<(usize, u32)>,
     /// a spell cast with its kicker paid
     pub kicked: bool,
+    /// a spell cast with its buyback cost paid
+    pub buyback: bool,
     /// the source's power as it last was on the battlefield, for an ability whose cost sacrificed it
     pub lki_power: Option<i32>,
     /// the source's toughness as it last was on the battlefield, for its own leave triggers
@@ -923,6 +928,8 @@ pub struct StackItem {
     pub batch: Vec<(ObjId, u32, Zone)>,
     /// `ExileSourceFromHandCost`: the card's zcc in exile once its cost moved it there
     pub exiled_hand_zcc: Option<u32>,
+    /// the attachment (and its zone-change count) that granted this ability (`GainAbilityWithAttachmentEffect`)
+    pub attached_source: Option<(ObjId, u32)>,
 }
 
 /// An ability a resolved effect gave one object.
@@ -1017,6 +1024,7 @@ impl StackItem {
             target_zcc: Vec::new(),
             ability: None,
             kicked: false,
+            buyback: false,
             lki_power: None,
             lki_toughness: None,
             sacrificed_toughness: None,
@@ -1045,6 +1053,7 @@ impl StackItem {
             batch: Vec::new(),
             exiled_hand_zcc: None,
             from_delayed: None,
+            attached_source: None,
         }
     }
 }
@@ -1608,9 +1617,8 @@ pub struct Game {
     /// while a player is chosen, not targeted (`TargetPlayer.withNotTarget(true)`: `PromiseGiftCost`'s opponent):
     /// hexproof and protection don't leave a player out
     pub choosing_player: bool,
-    /// lands that are a basic land type instead of their own for as long as a permanent stays (Tide Shaper): the land
-    /// and its zone change count, the source and its count, the type
-    pub land_becomes: Vec<(ObjId, u32, ObjId, u32, String)>,
+    /// lands that are a basic land type (`TideShaperEffect` and `BecomesBasicLandTargetEffect`)
+    pub land_becomes: Vec<LandBecomes>,
     /// `GiveManaAbilityAndCastSourceAbility`: (land, land_zcc, card, card_zcc, granted mana abilities)
     pub exile_mana_grants: Vec<(ObjId, u32, ObjId, u32, Vec<AbilityDef>)>,
     /// cards exiled until something leaves that go back to their owner's hand, not the battlefield (Kitesail
@@ -1670,6 +1678,18 @@ pub struct BasePtSet {
     pub x: i32,
     pub at: u64,
     pub until_eot: bool,
+}
+
+/// A resolved `BecomesBasicLandTargetEffect` or `TideShaperEffect` on `land` (`land_zcc`): kept while `land` is on
+/// the battlefield (`source`, if set, must also stay), cleared at cleanup when `until_eot` is true.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LandBecomes {
+    pub land: ObjId,
+    pub land_zcc: u32,
+    pub source: Option<(ObjId, u32)>,
+    pub until_eot: bool,
+    pub lose_other: bool,
+    pub land_types: Vec<String>,
 }
 
 /// An object as it was: its id and zone-change count (Java's `MageObjectReference`)
@@ -2377,6 +2397,7 @@ impl Game {
             becomes_auras: Vec::new(),
             becomes_over_eot: false,
             land_type_base: None,
+            granted_attachments: Vec::new(),
             chosen_type: None,
             info: Vec::new(),
             chosen_name: None,
@@ -2665,6 +2686,7 @@ impl Game {
                 o.def.abilities.iter().any(named)
                     || (o.zone == Zone::Battlefield
                         && self.grants.iter().any(|g| g.target == id && g.zcc == o.zcc && named(&g.ability)))
+                    || (o.zone == Zone::Stack && self.spell_grants(id).iter().any(named))
             }
             Pred::Name { n } => o.name() == n,
             Pred::PermanentCard => o.def.is_permanent_card(),
@@ -2747,13 +2769,13 @@ impl Game {
                 "triggered" => {
                     item.delayed.is_some()
                         || item.ability.is_some_and(|(k, _)| {
-                            matches!(self.item_def(item).abilities.get(k), Some(AbilityDef::TriggeredAbility { .. }))
+                            self.item_def(item).abilities.get(k).is_some_and(|a| a.triggered().is_some())
                         })
                 }
                 _ => {
                     item.delayed.is_none()
                         && item.ability.is_some_and(|(k, _)| {
-                            !matches!(self.item_def(item).abilities.get(k), Some(AbilityDef::TriggeredAbility { .. }))
+                            self.item_def(item).abilities.get(k).is_none_or(|a| a.triggered().is_none())
                         })
                 }
             },
@@ -2965,7 +2987,9 @@ impl Game {
             add(&g.ability, &mut out);
         }
         let lost_at = self.abilities_lost_at(id);
-        for src in self.battlefield.iter().chain(self.command.iter()) {
+        let mut static_sources: Vec<ObjId> = self.battlefield.iter().chain(self.command.iter()).copied().collect();
+        static_sources.sort_by_key(|src| (self.obj(*src).zone != Zone::Battlefield, self.static_at(*src), src.0));
+        for src in &static_sources {
             let s = self.obj(*src);
             if lost_at.is_some_and(|at| self.static_at(*src) < at) {
                 continue;
@@ -2988,7 +3012,7 @@ impl Game {
     }
 
     /// The abilities statics give a card outside the battlefield and a spell (`GainAbilityControlledSpellsEffect`, as
-    /// `GameState.addOtherAbility`: after its own, by source)
+    /// `GameState.addOtherAbility`: after its own, by source; `WhileOnStack` self-grants on the stack too)
     pub fn spell_grants(&self, id: ObjId) -> Vec<AbilityDef> {
         let o = self.obj(id);
         let mut out: Vec<AbilityDef> = Vec::new();
@@ -2997,6 +3021,32 @@ impl Game {
             return out;
         }
         SPELL_GRANTS_BUSY.with(|b| b.set(true));
+        let push_grant = |ability: &AbilityDef, out: &mut Vec<AbilityDef>| {
+            // MTG 702.84c: each instance of cascade triggers separately, so never deduplicate CascadeAbility.
+            let is_cascade = matches!(ability, AbilityDef::CascadeAbility { .. });
+            if is_cascade || (!o.has(ability) && !out.contains(ability)) {
+                out.push(ability.clone());
+            }
+        };
+        if o.zone == Zone::Stack {
+            for a in &o.def.abilities {
+                let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+                for e in effects {
+                    let e = match e {
+                        EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                            if !self.condition_holds(Some(condition), o.controller, id) {
+                                continue;
+                            }
+                            &**effect
+                        }
+                        _ => e,
+                    };
+                    if let EffectDef::GainAbilitySourceEffect { ability, duration: Duration::WhileOnStack } = e {
+                        push_grant(ability, &mut out);
+                    }
+                }
+            }
+        }
         for src in self.battlefield.iter() {
             let s = self.obj(*src);
             let seat = s.controller;
@@ -3011,12 +3061,20 @@ impl Game {
             for a in &s.def.abilities {
                 let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
                 for e in effects {
-                    if let EffectDef::GainAbilityControlledSpellsEffect { ability, filter } = e {
-                        if !o.has(ability)
-                            && !out.contains(ability)
-                            && self.filter_matches(filter, seat, Some(*src), id)
+                    let e = match e {
+                        EffectDef::ConditionalContinuousEffect { effect, condition }
+                            if matches!(**effect, EffectDef::GainAbilityControlledSpellsEffect { .. }) =>
                         {
-                            out.push((**ability).clone());
+                            if !self.condition_holds(Some(condition), seat, *src) {
+                                continue;
+                            }
+                            &**effect
+                        }
+                        _ => e,
+                    };
+                    if let EffectDef::GainAbilityControlledSpellsEffect { ability, filter } = e {
+                        if self.filter_matches(filter, seat, Some(*src), id) {
+                            push_grant(ability, &mut out);
                         }
                     }
                 }
@@ -3240,7 +3298,14 @@ impl Game {
                             });
                             continue;
                         }
-                        fired.push(StackItem { ability: Some((i, o.zcc)), def, ..StackItem::spell(src, o.controller) });
+                        let attached_source =
+                            o.granted_attachments.iter().find(|(k, _, _)| *k == i).map(|&(_, s, z)| (s, z));
+                        fired.push(StackItem {
+                            ability: Some((i, o.zcc)),
+                            def,
+                            attached_source,
+                            ..StackItem::spell(src, o.controller)
+                        });
                     }
                 }
             }
@@ -3762,6 +3827,9 @@ impl Game {
             if *o == id {
                 *i = moved(*i);
             }
+        }
+        for (i, _, _) in self.obj_mut(id).granted_attachments.iter_mut() {
+            *i = moved(*i);
         }
     }
 
@@ -4658,7 +4726,9 @@ impl Game {
                     && self.obj(id).controller == you
                     && self.filter_matches(filter, you, Some(src), id)
             }
-            EffectDef::GainAbilitySourceEffect { ability: given, .. } => **given == *ability && id == src,
+            EffectDef::GainAbilitySourceEffect { ability: given, duration } => {
+                *duration != Duration::WhileOnStack && **given == *ability && id == src
+            }
             EffectDef::GainAbilityAttachedEffect { ability: given } => {
                 **given == *ability && self.attached(src) == Some(id)
             }
@@ -4699,7 +4769,31 @@ impl Game {
             });
         for a in o.def.abilities.iter().filter(|_| !ensouled) {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
-                for e in effects {
+                for mut e in effects {
+                    let mut inner = e;
+                    while let EffectDef::ConditionalContinuousEffect { effect, .. } = inner {
+                        inner = effect;
+                    }
+                    if !matches!(
+                        inner,
+                        EffectDef::SetBasePowerSourceEffect { .. }
+                            | EffectDef::SetBasePowerToughnessPlusOneSourceEffect { .. }
+                            | EffectDef::SetBasePowerToughnessAmountSourceEffect { .. }
+                            | EffectDef::SetBasePowerToughnessSourceEffect { .. }
+                    ) {
+                        continue;
+                    }
+                    let mut active = true;
+                    while let EffectDef::ConditionalContinuousEffect { effect, condition } = e {
+                        if !self.condition_holds(Some(condition), o.controller, id) {
+                            active = false;
+                            break;
+                        }
+                        e = effect;
+                    }
+                    if !active {
+                        continue;
+                    }
                     if let EffectDef::SetBasePowerSourceEffect { amount } = e {
                         p = self.value(amount, o.controller, id, 0);
                     }
@@ -4976,11 +5070,23 @@ impl Game {
                         .map_or(String::new(), |f| f(self, item)),
                     _ => String::new(),
                 };
-                format!("stack ability ({}{info})", self.that_player_rule(item, rule))
+                format!("stack ability ({}{info})", self.stack_rule(item, rule))
             }
             // a face-down spell is still named by its card on the stack (`Spell.getName`)
             None => card.face_up.as_ref().map_or(card.name(), |f| f.name.as_str()).to_string(),
         }
+    }
+
+    /// Resolves stack-only rule placeholders (`ThatPlayerControlsTargetAdjuster` and `{attached}` for
+    /// `GainAbilityWithAttachmentEffect`).
+    pub fn stack_rule(&self, item: &StackItem, rule: &str) -> String {
+        let rule = self.that_player_rule(item, rule);
+        if let Some((att, _)) = item.attached_source {
+            if rule.contains("{attached}") {
+                return rule.replace("{attached}", self.obj(att).name());
+            }
+        }
+        rule
     }
 
     /// `ThatPlayerControlsTargetAdjuster`: on the stack, the target's name gains the player it's about, "… that
@@ -5717,6 +5823,9 @@ impl Game {
                 if let Some((def, _, _)) = o.land_type_base.take() {
                     o.def = def;
                 }
+                if from != Zone::Battlefield {
+                    o.granted_attachments.clear();
+                }
                 if let Some(def) = o.becomes_base.take() {
                     o.def = def;
                 }
@@ -5768,6 +5877,7 @@ impl Game {
             // the zone it entered the battlefield from (`EntersTheBattlefieldEvent.getFromZone`)
             if zone == Zone::Battlefield {
                 o.entered_from = Some(from);
+                o.granted_attachments.clear();
             }
             o.zone = zone;
             o.zcc += 1;

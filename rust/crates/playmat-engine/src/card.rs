@@ -385,7 +385,16 @@ fn one() -> usize {
 pub enum Duration {
     EndOfTurn,
     WhileOnBattlefield,
+    WhileOnStack,
     UntilYourNextTurn,
+}
+
+/// How long a `BecomesBasicLandTargetEffect` lasts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum LandBecomesDuration {
+    EndOfTurn,
+    EndOfGame,
+    UntilSourceLeavesBattlefield,
 }
 
 /// `ComparisonType`
@@ -1796,6 +1805,12 @@ pub enum CostDef {
     /// exert this: it doesn't untap during its controller's next untap step
     ExertSourceCost,
     SacrificeSourceCost,
+    /// sacrifice the Aura or Equipment granting this ability (`SacrificeAttachmentCost`)
+    SacrificeAttachmentCost,
+    /// unattach the Equipment granting this ability (`UnattachCost`)
+    UnattachCost,
+    /// exile the Aura or Equipment granting this ability (`ExileAttachmentCost`)
+    ExileAttachmentCost,
     /// return this permanent to its owner's hand (`ReturnToHandFromBattlefieldSourceCost`)
     ReturnToHandFromBattlefieldSourceCost,
     /// put (or remove) loyalty counters on the source
@@ -2294,6 +2309,11 @@ pub enum EffectDef {
     /// deals `amount` damage to the ability's target
     DamageTargetEffect {
         amount: Amount,
+    },
+    /// deals `amount` damage from the attachment granting this ability (`NinjasKunaiEffect`, `BlazingTorchEffect`,
+    /// `RazorBoomerangEffect`) to the ability's target
+    DamageTargetFromAttachedEffect {
+        amount: i32,
     },
     /// the controller draws `amount` cards
     DrawCardSourceControllerEffect {
@@ -3964,6 +3984,9 @@ pub enum EffectDef {
     DiscoverEffect {
         amount: i32,
     },
+    /// cascade: exile cards from the top of your library until a nonland card with mana value less than the source
+    /// spell's mana value; you may cast it without paying its mana cost; the rest on the bottom in a random order
+    CascadeEffect,
     /// a static: this assigns combat damage equal to its toughness rather than its power
     CombatDamageByToughnessSourceEffect {
         duration: Duration,
@@ -4192,6 +4215,9 @@ pub enum EffectDef {
         #[serde(default)]
         battlefield_only: bool,
     },
+    /// returns the attachment granting this ability to its owner's hand (`TrustyBoomerangEffect`,
+    /// `RazorBoomerangEffect`)
+    ReturnAttachedToHandEffect,
     TapTargetEffect,
     UntapTargetEffect,
     /// taps the source
@@ -4461,6 +4487,16 @@ pub enum EffectDef {
     /// the target land becomes an Island (losing its other land types and abilities) for as long as the source
     /// remains on the battlefield
     TideShaperEffect,
+    /// target permanent(s) become basic land type(s) (`BecomesBasicLandTargetEffect`)
+    BecomesBasicLandTargetEffect {
+        duration: LandBecomesDuration,
+        #[serde(default)]
+        choose_land_type: bool,
+        #[serde(default = "yes")]
+        lose_other: bool,
+        #[serde(default)]
+        land_types: Vec<String>,
+    },
     /// you may put a creature card with mana value equal to the source's charge counters from your hand onto the
     /// battlefield
     AetherVialEffect,
@@ -5535,6 +5571,16 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// "Buyback <cost>": as you cast it, you may pay an additional cost; if you do, put it into your hand instead
+    /// of your graveyard as it resolves
+    BuybackAbility {
+        #[serde(default)]
+        cost: String,
+        #[serde(default)]
+        costs: Vec<CostDef>,
+        #[serde(default)]
+        rule: String,
+    },
     /// "as an additional cost to cast this spell, you may behold a <subtype>" (`BeholdAbility`): asked only when it
     /// can be paid, and the spell is then kicked (`BeheldDragonCondition`)
     BeholdAbility {
@@ -5819,6 +5865,13 @@ pub enum AbilityDef {
     /// (its effect, a `CounterUnlessPaysEffect`)
     WardAbility {
         effects: Vec<EffectDef>,
+        rule: String,
+    },
+    /// cascade: when you cast this spell, exile cards from the top of your library until you exile a nonland card
+    /// whose mana value is less than this spell's; you may cast it without paying its mana cost; put the rest on the
+    /// bottom in a random order (`CascadeAbility`)
+    CascadeAbility {
+        #[serde(default)]
         rule: String,
     },
     /// this can't block
@@ -6255,6 +6308,11 @@ impl AbilityDef {
                 Some((rule, effects, targets, *optional))
             }
             AbilityDef::WardAbility { effects, rule } => Some((rule, effects, &[], false)),
+            AbilityDef::CascadeAbility { rule } => {
+                const CASCADE: &[EffectDef] = &[EffectDef::CascadeEffect];
+                let rule = if rule.is_empty() { "cascade" } else { rule.as_str() };
+                Some((rule, CASCADE, &[], false))
+            }
             _ => None,
         }
     }

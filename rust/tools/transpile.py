@@ -235,7 +235,8 @@ EFFECTS = {
 }
 
 # the abilities `GainAbilityControlledSpellsEffect` can give that the engine reads through `Game::spell_grants`
-SPELL_GRANTED = {'ConvokeAbility', 'ImproviseAbility', 'DelveAbility', 'LifelinkAbility', 'DeathtouchAbility'}
+SPELL_GRANTED = {'ConvokeAbility', 'ImproviseAbility', 'DelveAbility', 'LifelinkAbility', 'DeathtouchAbility',
+                 'CascadeAbility'}
 
 COUNTS = {'CreaturesYouControlCount.PLURAL': 'creatures_you_control',
           'CreaturesYouControlCount.SINGULAR': 'creatures_you_control',
@@ -289,6 +290,64 @@ CUSTOM = {
     # ability, as for `CanAttackAsThoughItDidntHaveDefenderSourceEffect`)
     'WarmongersChariotEffect': lambda: {'class': 'GainAbilityAttachedEffect',
                                         'ability': {'class': 'CanAttackAsThoughNoDefenderAbility'}},
+    # GainAbilityWithAttachmentEffect inner effects and custom subclasses
+    'NinjasKunaiEffect': lambda: {'class': 'DamageTargetFromAttachedEffect', 'amount': 3},
+    'BlazingTorchEffect': lambda: {'class': 'DamageTargetFromAttachedEffect', 'amount': 2},
+    'TrustyBoomerangEffect': lambda: {'class': 'ReturnAttachedToHandEffect'},
+    'RazorBoomerangEffect': lambda: {'class': 'Effects', 'effects': [
+        {'class': 'DamageTargetFromAttachedEffect', 'amount': 1},
+        {'class': 'ReturnAttachedToHandEffect'},
+    ]},
+    'ToralfsHammerEffect': lambda: {'class': 'Effects', 'effects': [
+        {'class': 'DamageTargetFromAttachedEffect', 'amount': 3},
+        {'class': 'ReturnAttachedToHandEffect'},
+    ]},
+    'SpareDaggerEffect': lambda: {
+        'class': 'GainAbilityAttachedEffect',
+        'with_attachment': True,
+        'ability': {
+            'class': 'TriggeredAbility', 'java': 'AttacksTriggeredAbility',
+            'on': {'e': 'attacks'}, 'optional': False,
+            'effects': [{
+                'class': 'DoWhenCostPaid',
+                'cost': [{'class': 'SacrificeAttachmentCost'}],
+                'message': 'Sacrifice {this}?',
+                'rule': 'This creature deals 1 damage to any target.',
+                'targets': [{'class': 'TargetAnyTarget'}],
+                'effects': [{'class': 'DamageTargetEffect', 'amount': 1}],
+            }],
+        },
+    },
+    'SunfireTorchEffect': lambda: {
+        'class': 'GainAbilityAttachedEffect',
+        'with_attachment': True,
+        'ability': {
+            'class': 'TriggeredAbility', 'java': 'AttacksTriggeredAbility',
+            'on': {'e': 'attacks'}, 'optional': False,
+            'effects': [{
+                'class': 'DoWhenCostPaid',
+                'cost': [{'class': 'SacrificeAttachmentCost'}],
+                'message': 'Sacrifice {this}?',
+                'rule': 'this creature deals 2 damage to any target.',
+                'targets': [{'class': 'TargetAnyTarget'}],
+                'effects': [{'class': 'DamageTargetEffect', 'amount': 2}],
+            }],
+        },
+    },
+    'TrickstersTalismanEffect': lambda: {
+        'class': 'GainAbilityAttachedEffect',
+        'with_attachment': True,
+        'ability': {
+            'class': 'TriggeredAbility', 'java': 'DealsCombatDamageToAPlayerTriggeredAbility',
+            'on': {'e': 'combat_damage_to_player'}, 'optional': False, 'set_target_pointer': False,
+            'effects': [{
+                'class': 'DoIfCostPaid',
+                'effect': {'class': 'CreateTokenCopySourceEffect', 'number': 1, 'tapped': False},
+                'cost': [{'class': 'SacrificeAttachmentCost'}],
+                'optional': True,
+            }],
+        },
+    },
     # "untap this land during each other player's untap step": the framework's (Urban Burgeoning's copy of it)
     'UrbanBurgeoningUntapEffect': lambda: {'class': 'UntapSourceDuringEachOtherPlayersUntapStepEffect'},
     # "and loses all abilities": the creature the Aura is attached to (`getPermanentSourceAttachedToIfItStillExists`)
@@ -721,6 +780,7 @@ ABILITIES = {
     'EntersBattlefieldTappedAbility': [(None, 'string')],
     'SkipUntapOptionalAbility': [],
     'KickerAbility': [('cost', 'cost_text')],
+    'BuybackAbility': [('cost', 'cost_text')],
     'BlightAbility': [('amount', 'int')],
     # "as an additional cost to cast this spell, you may behold a <subtype>" (the spell is then kicked)
     'BeholdAbility': [('subtype', 'subtype')],
@@ -1014,7 +1074,8 @@ TOKENS = os.path.join(ROOT, 'Mage', 'src', 'main', 'java', 'mage', 'game', 'perm
 
 # an emblem's static effect lasts the game: as long as its source is there, like a permanent's
 DURATIONS = {'Duration.EndOfTurn': 'EndOfTurn', 'Duration.WhileOnBattlefield': 'WhileOnBattlefield',
-             'Duration.EndOfGame': 'WhileOnBattlefield', 'Duration.UntilYourNextTurn': 'UntilYourNextTurn'}
+             'Duration.WhileOnStack': 'WhileOnStack', 'Duration.EndOfGame': 'WhileOnBattlefield',
+             'Duration.UntilYourNextTurn': 'UntilYourNextTurn'}
 
 STATIC_FILTERS = os.path.join(ROOT, 'Mage', 'src', 'main', 'java', 'mage', 'filter', 'StaticFilters.java')
 
@@ -1205,7 +1266,7 @@ def predicate(text, subtypes):
     if (m := re.fullmatch(r'new AbilityPredicate\((\w+)\.class\)', text)) and m.group(1) in KEYWORDS:
         return {'p': 'ability', 'a': {'class': m.group(1)}}
     # one with parameters: any of that class (the engine's ability of that name)
-    if (m := re.fullmatch(r'new AbilityPredicate\((Toxic|Kicker|Cycling|Awaken|Disturb|Flashback)Ability\.class\)', text)):
+    if (m := re.fullmatch(r'new AbilityPredicate\((Toxic|Kicker|Cycling|Awaken|Disturb|Flashback|Cascade)Ability\.class\)', text)):
         return {'p': 'ability_class', 'class': m.group(1) + 'Ability'}
     if (m := re.fullmatch(r'new NamePredicate\("([^"]*)"\)', text)):
         return {'p': 'name', 'n': m.group(1)}
@@ -2461,7 +2522,7 @@ class Translator:
         if cls == 'GenericManaCost' and len(args) == 1 and re.fullmatch(r'\d+', args[0]):
             return {'class': 'ManaCost', 'cost': '{' + args[0] + '}'}
         if cls in ('TapSourceCost', 'SacrificeSourceCost', 'ExileSourceCost', 'ExileSourceFromGraveCost', 'ForageCost', 'ExertSourceCost', 'DiscardSourceCost',
-                   'ReturnToHandFromBattlefieldSourceCost') and not args:
+                   'ReturnToHandFromBattlefieldSourceCost', 'SacrificeAttachmentCost', 'UnattachCost', 'ExileAttachmentCost') and not args:
             return {'class': cls}
         if cls == 'ExileOpponentsCardFromExileToGraveyardCost' and len(args) == 1 and args[0].strip() in ('true', 'false'):
             return {'class': cls}
@@ -3539,6 +3600,38 @@ class Translator:
             return {'class': cls, 'token': token(m.group(1).title().replace('_', '') + 'RoleToken')}
         if cls == 'LoseAllAbilitiesTargetEffect' and [a.strip() for a in args] == ['Duration.UntilSourceLeavesBattlefield']:
             return {'class': 'LoseAllAbilitiesUntilSourceLeavesEffect'}
+        if cls == 'BecomesBasicLandTargetEffect' and args:
+            aa = [a.strip() for a in args]
+            land_durations = {
+                'Duration.EndOfTurn': 'EndOfTurn',
+                'Duration.EndOfGame': 'EndOfGame',
+                'Duration.WhileOnBattlefield': 'EndOfGame',
+                'Duration.UntilSourceLeavesBattlefield': 'UntilSourceLeavesBattlefield',
+            }
+            if (dur := land_durations.get(aa[0])) is not None:
+                rest = aa[1:]
+                choose = False
+                lose_other = True
+                if not rest:
+                    choose = True
+                else:
+                    if rest[0] in ('true', 'false'):
+                        choose = rest[0] == 'true'
+                        rest = rest[1:]
+                        if rest and rest[0] in ('true', 'false'):
+                            lose_other = rest[0] == 'true'
+                            rest = rest[1:]
+                basic_subtypes = ('SubType.PLAINS', 'SubType.ISLAND', 'SubType.SWAMP', 'SubType.MOUNTAIN', 'SubType.FOREST')
+                if all(a in basic_subtypes for a in rest) and (choose or rest):
+                    out = {'class': cls, 'duration': dur}
+                    if choose:
+                        out['choose_land_type'] = True
+                    if not lose_other:
+                        out['lose_other'] = False
+                    if rest:
+                        names = subtype_names()
+                        out['land_types'] = [names[a[8:]] for a in rest]
+                    return out
         if cls == 'AddManaOfAnyColorEffect' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
             return {'class': cls, 'amount': int(args[0])}
         if cls == 'AddManaOfAnyColorEffect' and not args:
@@ -3939,6 +4032,9 @@ class Translator:
                 canonical(args[0].strip())):
             return {'class': 'ConditionalAsThoughEffect', 'effect': {'class': 'CastAsThoughItHadFlashSourceEffect'},
                     'condition': self.condition(args[1].strip())}
+        if cls == 'GainAbilitySourceEffect' and len(args) == 3 and args[1].strip() == 'Duration.WhileOnStack' \
+                and args[2].strip() == 'true':
+            return {'class': 'GainAbilitySourceEffect', 'ability': self.ability(args[0]), 'duration': 'WhileOnStack'}
         # (the engine's enchanted-loses-all is unconditional)
         if cls == 'ConditionalContinuousEffect' and args and 'LoseAllAbilitiesAttachedEffect' in args[0]:
             raise Unsupported('conditional LoseAllAbilitiesAttachedEffect')
@@ -4693,6 +4789,61 @@ class Translator:
         if cls == 'GainAbilityAttachedEffect' and len(args) == 5 and args[1] in attachment \
                 and args[2] == 'Duration.WhileOnBattlefield' and args[3] == 'null' and text(args[4]):
             return gains('GainAbilityAttachedEffect', self.ability(args[0]))
+        # `GainAbilityWithAttachmentEffect(rule, effect|effects, target|targets, attachedCost, [consumer,] costs...)`:
+        # an Equipment or Aura granting an activated ability whose cost references the attachment itself
+        if cls == 'GainAbilityWithAttachmentEffect' and len(args) >= 4 and plain(args[0]):
+            eff_arg, tgt_arg, att_cost_arg, rest = args[1], args[2], args[3], args[4:]
+            consumer = None
+            if rest and ('->' in rest[0] or rest[0] == 'null'):
+                if rest[0] != 'null':
+                    consumer = rest[0]
+                rest = rest[1:]
+            sorcery = False
+            if consumer:
+                if 'TimingRule.SORCERY' in consumer:
+                    sorcery = True
+                cleaned = re.sub(r'\w+\.setTiming\(TimingRule\.SORCERY\)\s*;?', '', consumer)
+                cleaned = re.sub(r'^\w+\s*->\s*\{?\s*\}?$', '', cleaned.strip(), flags=re.S)
+                if cleaned.strip():
+                    raise Unsupported('GainAbilityWithAttachmentEffect consumer ' + consumer)
+            eff_exprs = []
+            if eff_arg != 'null':
+                eff_stripped = self.strip_setters(eff_arg)
+                m_effs = re.fullmatch(r'new Effects\((.*)\)', eff_stripped, re.S)
+                if m_effs and balanced(eff_stripped):
+                    eff_exprs = split_args(m_effs.group(1))
+                else:
+                    eff_exprs = [eff_arg]
+            effects = []
+            for e_expr in eff_exprs:
+                e_stripped = self.strip_setters(e_expr.strip())
+                if re.fullmatch(r'new InfoEffect\((?:[^()]|\([^()]*\))*\)', e_stripped, re.S):
+                    continue
+                parsed_e = self.effect(e_expr)
+                if parsed_e.get('class') == 'Effects' and 'effects' in parsed_e and set(parsed_e) <= {'class', 'effects'}:
+                    effects.extend(x for x in parsed_e['effects'] if x.get('class') != 'InfoEffect')
+                elif parsed_e.get('class') != 'InfoEffect':
+                    effects.append(parsed_e)
+            targets = []
+            if tgt_arg != 'null':
+                tgt_stripped = self.strip_setters(tgt_arg)
+                m_tgts = re.fullmatch(r'new Targets\((.*)\)', tgt_stripped, re.S)
+                if m_tgts and balanced(tgt_stripped):
+                    for t_expr in split_args(m_tgts.group(1)):
+                        if t_expr.strip() != 'null':
+                            targets.append(self.target(t_expr))
+                else:
+                    targets.append(self.target(tgt_arg))
+            costs = []
+            if att_cost_arg != 'null':
+                costs.append(self.cost(att_cost_arg))
+            for c_expr in rest:
+                if c_expr != 'null':
+                    costs.append(self.cost(c_expr))
+            ab_cls = 'ActivateAsSorceryActivatedAbility' if sorcery else 'SimpleActivatedAbility'
+            return {'class': 'GainAbilityAttachedEffect',
+                    'with_attachment': True,
+                    'ability': {'class': ab_cls, 'effects': effects, 'cost': costs, 'targets': targets}}
         # "{this} can attack (this turn) as though it didn't have defender"
         if cls == 'CanAttackAsThoughItDidntHaveDefenderSourceEffect' and len(args) in (1, 2) \
                 and args[0] in ('Duration.EndOfTurn', 'Duration.WhileOnBattlefield') and (len(args) == 1 or text(args[1])):
@@ -5990,7 +6141,7 @@ class Translator:
             return {'class': cls}
         if cls == 'SimpleStaticAbility' and args == ['Zone.HAND', 'new DiscardOntoBattlefieldEffect()']:
             args = args[1:]
-        if cls == 'SimpleStaticAbility' and len(args) == 2 and (args[0] in ('Zone.ALL', 'Zone.BATTLEFIELD', 'Zone.COMMAND') or (args[0] == 'Zone.STACK' and ('CantBeCounteredSourceEffect' in args[1] or args[1].strip() == 'new BanefireCantCounterEffect()' or(self.vars.get(args[1].strip()) or {}).get('class') == 'CantBeCounteredSourceEffect' or ((self.vars.get(args[1].strip()) or {}).get('effect') or {}).get('class') == 'CantBeCounteredSourceEffect'))):
+        if cls == 'SimpleStaticAbility' and len(args) == 2 and (args[0] in ('Zone.ALL', 'Zone.BATTLEFIELD', 'Zone.COMMAND') or (args[0] == 'Zone.STACK' and ('CantBeCounteredSourceEffect' in args[1] or 'CascadeAbility' in args[1] or args[1].strip() == 'new BanefireCantCounterEffect()' or(self.vars.get(args[1].strip()) or {}).get('class') == 'CantBeCounteredSourceEffect' or ((self.vars.get(args[1].strip()) or {}).get('effect') or {}).get('class') == 'CantBeCounteredSourceEffect'))):
             args = args[1:]
         # "you may cast this from exile / your graveyard" (`Zone.EXILED`, `Zone.GRAVEYARD`): an as-though handler of
         # the card's own, which checks the zone itself (`.in_any_zone()`)
@@ -6680,6 +6831,15 @@ class Translator:
                 return {'class': 'EntwineAbility', 'java': 'EntwineAbility', 'cost': m.group(1)}
             if a0.startswith('new '):
                 return {'class': 'EntwineAbility', 'java': 'EntwineAbility', 'costs': [self.cost(args[0])]}
+            raise Unsupported(cls + ' ' + args[0])
+        if cls == 'BuybackAbility' and len(args) == 1:
+            a0 = canonical(args[0].strip())
+            if (m := re.fullmatch(r'"(\{[^"]*\})"', a0)):
+                return {'class': 'BuybackAbility', 'java': 'BuybackAbility', 'cost': m.group(1)}
+            if (m := re.fullmatch(r'new ManaCostsImpl<>\("(\{[^"]*\})"\)', a0)):
+                return {'class': 'BuybackAbility', 'java': 'BuybackAbility', 'cost': m.group(1)}
+            if a0.startswith('new '):
+                return {'class': 'BuybackAbility', 'java': 'BuybackAbility', 'costs': [self.cost(args[0])]}
             raise Unsupported(cls + ' ' + args[0])
         t = self.keyword_ability(cls, [x.strip() for x in args])
         if t is not None:
@@ -7500,6 +7660,12 @@ class Translator:
         if cls == 'WardAbility' and n in (1, 2) and (n == 1 or args[1] in ('true', 'false')):
             return {'class': 'WardAbility', 'java': cls, 'hint': n == 1 or args[1] == 'true',
                     'effects': [{'class': 'CounterUnlessPaysEffect', 'cost': [self.cost(args[0])]}]}
+        if cls == 'CascadeAbility' and args in ([], ['false'], ['true']):
+            with_reminder = not args or args[0] == 'true'
+            rule = ('cascade <i>(When you cast this spell, exile cards from the top of your library until you exile a'
+                    ' nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards'
+                    ' on the bottom of your library in a random order.)</i>') if with_reminder else 'cascade'
+            return {'class': 'CascadeAbility', 'java': cls, 'rule': rule}
         if cls == 'ChannelAbility' and n == 2 and re.fullmatch(r'"(\{[^"]*\})"', args[0]):
             return {'class': 'ChannelAbility', 'java': cls, 'cost': [{'class': 'ManaCost', 'cost': args[0][1:-1]},
                                                                      {'class': 'DiscardSourceCost'}],
@@ -9953,8 +10119,9 @@ def ability_statement(t, st, added):
                 holder.setdefault('effects', []).extend(t.expand_effects(m.group(3)))
         elif m.group(2) == 'Target':
             holder.setdefault('targets', []).append(t.target(m.group(3)))
-        elif holder['class'] == 'AlternativeCostSourceAbility':
-            holder['costs'].append(t.cost(m.group(3)))
+        elif holder['class'] == 'AlternativeCostSourceAbility' or (
+                holder['class'] == 'BuybackAbility' and not holder.get('cost')):
+            holder.setdefault('costs', []).append(t.cost(m.group(3)))
         else:
             if not isinstance(holder.setdefault('cost', []), list):
                 # a keyword's own mana cost (flashback "{2}{R}") with another cost added
@@ -10950,7 +11117,7 @@ def fixed_get_rule(source, cls):
 def granted_rules(card):
     """a granted ability without its own rule text: the quoted part of the granting ability's or spell's (a ward,
     "ward {N}"), wherever it is (a spell, a face, a token's ability); one it can't be read from blocks the card"""
-    def one(g, rule, nth):
+    def one(g, rule, nth, with_attachment=False):
         # a keyword's text is its class's `getRule`, not quoted (firebending, extort, afflict, crew)
         if (kw := granted_keyword_rule(g)) is not None:
             g['rule'] = kw
@@ -10977,6 +11144,13 @@ def granted_rules(card):
             # an activated ability's rule ends with its effect's sentence; its costs read as the cost classes
             # write them (`SacrificeSourceCost`: "Sacrifice {this}")
             g['rule'] = quoted.group(1).rstrip('.,') + '.'
+            if with_attachment:
+                # `GainAbilityWithAttachmentEffect`: `{this}` in the attachment's static rule refers to the
+                # attachment permanent itself (`{attached}`), and custom damage-from-attached effects say
+                # "{attached} deals ..." instead of "It deals ..."
+                g['rule'] = g['rule'].replace('{this}', '{attached}')
+                if any(e.get('class') == 'DamageTargetFromAttachedEffect' for e in g.get('effects', [])):
+                    g['rule'] = re.sub(r': [Ii]t deals ', ': {attached} deals ', g['rule'], count=1)
             # (a cost given its own text keeps it: Compulsory Rest's `cost.setText("Sacrifice this creature")`)
             if any(c.get('class') == 'SacrificeSourceCost' for c in g.get('cost', [])) \
                     and not re.search(r'setText\("[Ss]acrifice this ', card_source(card.get('name'))):
@@ -11041,6 +11215,13 @@ def granted_rules(card):
             # a trigger class whose `getRule` returns a fixed string: that's its text, as written (Sixth Sense's
             # "Whenever this creature deals combat damage to a player, you may draw a card.")
             g['rule'] = fixed
+        elif g.get('class') == 'TriggeredAbility' and quoted and with_attachment:
+            # `GainAbilityWithAttachmentEffect` triggered subclasses keep "this creature" for the equipped creature
+            # while substituting the attachment permanent's name for `{this}` (`{attached}`)
+            text = quoted.group(1).replace('{this}', '{attached}')
+            if not text.endswith(('.', '!', ')', '>', '"')) and card.get('name') not in UNENDED_GRANTED_TEXT:
+                text = text.rstrip(',') + '.'
+            g['rule'] = spaced_and(card, text)
         elif g.get('class') == 'TriggeredAbility' and quoted:
             # Java writes the granted trigger's own text, where the creature is {this}, unless the card set the
             # trigger phrase itself (`setTriggerPhrase("Whenever this creature attacks, ")`): that's kept as written
@@ -11197,6 +11378,7 @@ def granted_rules(card):
                 for g in x.get('abilities', []):
                     if isinstance(g, dict) and 'rule' not in g and (rule or '').startswith('\u221e &mdash; '):
                         g['rule'] = rule[len('\u221e &mdash; '):]
+            with_attachment = bool(x.pop('with_attachment', False))
             g = x.get('ability')
             # a static handler given to the permanents "with flying" (Jubilant Skybonder): the engine reads which
             # permanents it's given to through their abilities, which read the statics again (Java orders them by
@@ -11213,7 +11395,7 @@ def granted_rules(card):
             if isinstance(g, dict):
                 g.pop('delayed_phrase', None)
             if isinstance(g, dict) and 'rule' not in g:
-                one(g, rule, seen[0])
+                one(g, rule, seen[0], with_attachment=with_attachment)
                 # (a keyword's text isn't quoted)
                 if g.get('class') in ('SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility', 'LoyaltyAbility',
                                       'ExhaustAbility', 'TriggeredAbility', 'SimpleStaticAbility'):

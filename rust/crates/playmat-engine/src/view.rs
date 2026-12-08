@@ -1143,6 +1143,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::IndestructibleAbility => "Indestructible",
             A::FlashAbility => "Flash",
             A::WardAbility { rule, .. }
+            | A::CascadeAbility { rule }
             | A::ColoredManaAbility { rule, .. }
             | A::SimpleActivatedAbility { rule, .. }
             | A::GiveManaAbilityAndCastSourceAbility { rule, .. }
@@ -1162,8 +1163,15 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::AnyColorManaAbility { amount: 1, effects, cost, .. } if effects.is_empty() && cost.is_empty() => {
                 "{T}: Add one mana of any color."
             }
+            A::CascadeAbility { .. } => "Cascade",
             A::ProtectionFromColorAbility { c } => {
                 return Some(format!("Protection from {}", color_name(*c)));
+            }
+            A::BuybackAbility { cost, rule, .. } => {
+                if !rule.is_empty() {
+                    return Some(upper_first(rule));
+                }
+                return (!cost.is_empty()).then(|| format!("Buyback {}", cost));
             }
             _ => return None,
         }
@@ -1274,9 +1282,16 @@ fn changed_rules(game: &Game, id: ObjId, rules: &mut Vec<Value>) {
             }
         }
         // (an ability rewritten in place, Sunken Citadel's for its chosen color, keeps its line)
-        for a in o.def.abilities.iter().filter(|a| !p.abilities.contains(a)) {
-            if let Some(r) = ability_rule(a).filter(|r| !rules.iter().any(|x| x.as_str() == Some(r))) {
-                rules.push(Value::String(r));
+        for (k, a) in o.def.abilities.iter().enumerate() {
+            if !p.abilities.contains(a) {
+                if let Some(mut r) = ability_rule(a) {
+                    if let Some(&(_, att, _)) = o.granted_attachments.iter().find(|(i, _, _)| *i == k) {
+                        r = r.replace("{attached}", game.obj(att).name());
+                    }
+                    if !rules.iter().any(|x| x.as_str() == Some(&r)) {
+                        rules.push(Value::String(r));
+                    }
+                }
             }
         }
     }
@@ -1669,7 +1684,7 @@ fn stack_view(game: &Game, names: &[&str]) -> Value {
             let def = game.item_def(item);
             let ability = item.ability.and_then(|(k, _)| def.abilities.get(k));
             let rule = item_rule(game, item).replace("{this}", &o.def.name);
-            let triggered = item.delayed.is_some() || ability.is_some_and(|a| a.trigger().is_some());
+            let triggered = item.delayed.is_some() || ability.is_some_and(|a| a.triggered().is_some());
             let kind = if o.token { "ABILITY_STACK_FROM_TOKEN" } else { "ABILITY_STACK_FROM_CARD" };
             // (the decision log places a spell on the stack, not an ability's source; a token gone is nowhere)
             let source_ref = match reference(game, item.card) {
@@ -2025,8 +2040,9 @@ pub fn item_rule(game: &Game, item: &crate::state::StackItem) -> String {
                 .filter(|r| !r.is_empty())
                 .map(str::to_string)
                 .or_else(|| ability_rules(game, item.card).and_then(|r| r.get(k).cloned()))
+                .or_else(|| ability.and_then(ability_rule))
                 .unwrap_or_default();
-            game.that_player_rule(item, &rule)
+            game.stack_rule(item, &rule)
         }
         _ => String::new(),
     }
