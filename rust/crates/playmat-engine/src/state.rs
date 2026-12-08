@@ -4770,6 +4770,19 @@ impl Game {
         for a in o.def.abilities.iter().filter(|_| !ensouled) {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
                 for mut e in effects {
+                    let mut inner = e;
+                    while let EffectDef::ConditionalContinuousEffect { effect, .. } = inner {
+                        inner = effect;
+                    }
+                    if !matches!(
+                        inner,
+                        EffectDef::SetBasePowerSourceEffect { .. }
+                            | EffectDef::SetBasePowerToughnessPlusOneSourceEffect { .. }
+                            | EffectDef::SetBasePowerToughnessAmountSourceEffect { .. }
+                            | EffectDef::SetBasePowerToughnessSourceEffect { .. }
+                    ) {
+                        continue;
+                    }
                     let mut active = true;
                     while let EffectDef::ConditionalContinuousEffect { effect, condition } = e {
                         if !self.condition_holds(Some(condition), o.controller, id) {
