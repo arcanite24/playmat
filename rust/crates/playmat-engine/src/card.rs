@@ -1140,6 +1140,13 @@ pub enum Trigger {
         counter: String,
         n: i32,
     },
+    /// a state trigger: the number of permanents of the filter its controller controls compares with `n`
+    /// (`ControlsPermanentsControllerTriggeredAbility`: "when you control no Islands")
+    ControlsPermanents {
+        filter: Filter,
+        cmp: Cmp,
+        n: i32,
+    },
     /// you gain life for the first time each turn (`GainLifeFirstTimeTriggeredAbility`)
     YouGainLifeFirstTime {
         /// it triggers from its owner's graveyard instead of the battlefield (`Zone.GRAVEYARD`: Deathless Knight)
@@ -1436,12 +1443,20 @@ pub enum Condition {
     Delirium,
     /// `PlayLandCondition`: you played a land this turn
     PlayedLand,
+    /// `BloodthirstWatcher`: an opponent was dealt damage this turn
+    OpponentDealtDamage,
     /// `CardsInExileCondition`: at least `n` cards in exile
     CardsInExile {
         n: usize,
     },
     /// `KickedCondition`: the spell was kicked (only a spell or what it put on the battlefield knows)
     Kicked,
+    /// `KickedCondition.TWICE`: the spell was kicked at least twice
+    KickedTwice,
+    /// `KickedCostCondition`: the spell was kicked with the specific kicker cost string (e.g. "{R}")
+    KickedCost {
+        cost: String,
+    },
     /// `OffspringCondition`: the permanent's offspring cost was paid
     Offspring,
     /// `EvokedCondition`: cast for its evoke cost
@@ -1896,13 +1911,17 @@ pub enum CostDef {
     PutCountersSourceCost {
         counter: CounterDef,
     },
-    /// `RemoveCounterCost(TargetControlledCreaturePermanent(1, max), …, amount)`: remove `amount` counters of the
-    /// kind from among up to `max` permanents of the filter you control
+    /// `RemoveCounterCost(target, counter, amount)`: remove `amount` counters (of `counter`, or any kind when empty)
+    /// from among up to `max` permanents matching `filter`
     RemoveCountersFromAmongCost {
         filter: Filter,
+        #[serde(default)]
         counter: String,
         amount: i32,
         max: usize,
+        /// when false (default), restricts to permanents controlled by the paying player; when true, `filter` decides
+        #[serde(default)]
+        any_controller: bool,
     },
     /// return an unblocked attacker you control to its owner's hand (ninjutsu)
     ReturnAttackerToHandTargetCost,
@@ -2066,6 +2085,8 @@ pub enum Value {
     ColorsSpent,
     /// the mana spent to cast the source (`ManaSpentToCastCount`: the spell, or the permanent it became)
     ManaSpent,
+    /// the number of times the source was kicked (`MultikickerCount`)
+    KickedCount,
     /// for each two mana of this color spent to cast the source (`EachTwoManaSpentToCastValue`)
     EachTwoSpent {
         color: Color,
@@ -2264,6 +2285,9 @@ pub enum EffectDef {
         #[serde(default)]
         eternalize: bool,
     },
+    /// encore: for each opponent, a token copy of the source card (exiled as the cost) that gains haste and attacks
+    /// that opponent this turn if able; they're sacrificed at the beginning of the next end step
+    EncoreEffect,
     /// scavenge: +1/+1 counters equal to the source card's power on the target creature
     ScavengeEffect,
     /// roll a d`sides` (`RollDieWithResultTableEffect`): the result is `RandomUtil.nextInt(sides) + 1` from the
@@ -4927,6 +4951,11 @@ pub enum EffectDef {
     EchoEffect {
         cost: CostDef,
     },
+    /// `CumulativeUpkeepEffect`: the controller may pay `cost` once for each age counter on the source (a mana
+    /// or life cost); if they don't, they sacrifice it
+    CumulativeUpkeepEffect {
+        cost: CostDef,
+    },
     /// `BecomesColorTargetEffect`: target permanent or spell becomes `color` (or chosen color if None)
     BecomesColorTargetEffect {
         #[serde(default)]
@@ -5555,6 +5584,9 @@ pub enum AbilityDef {
     KickerAbility {
         cost: String,
         rule: String,
+        /// additional mana kicker costs (`kickerAbility.addKickerCost(...)`), asked in order after `cost`
+        #[serde(default)]
+        extra_costs: Vec<String>,
         /// a kicker that isn't mana (`KickerAbility(Cost)`): these costs, paid with the spell's other additional
         /// costs; `cost` is empty then
         #[serde(default)]

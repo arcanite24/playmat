@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc;
@@ -142,6 +142,9 @@ pub struct ServerConfig {
     pub oidc_client_secret: Option<String>,
     pub oidc_name: String,
     pub oidc_only: bool,
+    pub oidc_admin_group: Option<String>,
+    pub oidc_scope: String,
+    pub oidc_groups_claim: String,
     pub trusted_header: Option<String>,
     pub passwords_off: bool,
     pub discord_lobby_webhook: Option<String>,
@@ -152,6 +155,12 @@ pub struct ServerConfig {
     pub career_env_off: bool,
     pub public_url: String,
     pub mail_configured: bool,
+    pub mail_smtp_host: Option<String>,
+    pub mail_smtp_port: Option<u16>,
+    pub mail_user: Option<String>,
+    pub mail_password: Option<String>,
+    pub mail_from: Option<String>,
+    pub mail_smtp_starttls: bool,
 }
 
 impl Default for ServerConfig {
@@ -177,6 +186,9 @@ impl Default for ServerConfig {
             oidc_client_secret: None,
             oidc_name: "OIDC".into(),
             oidc_only: false,
+            oidc_admin_group: None,
+            oidc_scope: "openid profile email".into(),
+            oidc_groups_claim: "groups".into(),
             trusted_header: None,
             passwords_off: false,
             discord_lobby_webhook: None,
@@ -187,6 +199,12 @@ impl Default for ServerConfig {
             career_env_off: false,
             public_url: "http://localhost:5173".into(),
             mail_configured: false,
+            mail_smtp_host: None,
+            mail_smtp_port: None,
+            mail_user: None,
+            mail_password: None,
+            mail_from: None,
+            mail_smtp_starttls: false,
         }
     }
 }
@@ -199,8 +217,13 @@ impl ServerConfig {
         };
         let career_env_off =
             env("XMAGE_CAREER").is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "off" | "false" | "0"));
-        let mail_configured = env("XMAGE_MAIL_SMTP_HOST").or_else(|| env("XMAGE_MAIL_HOST")).is_some()
-            || env("XMAGE_MAILGUN_API_KEY").is_some();
+        let mail_smtp_host = env("XMAGE_MAIL_SMTP_HOST").or_else(|| env("XMAGE_MAIL_HOST"));
+        let mail_smtp_port = env("XMAGE_MAIL_SMTP_PORT").and_then(|v| v.parse::<u16>().ok());
+        let mail_user = env("XMAGE_MAIL_USER");
+        let mail_password = env("XMAGE_MAIL_PASSWORD");
+        let mail_from = env("XMAGE_MAIL_FROM");
+        let mail_smtp_starttls = env_bool("XMAGE_MAIL_SMTP_STARTTLS", false);
+        let mail_configured = mail_smtp_host.is_some() || env("XMAGE_MAILGUN_API_KEY").is_some();
         let passwords_off = env("XMAGE_PASSWORD_SIGNIN")
             .map(|v| matches!(v.to_ascii_lowercase().as_str(), "false" | "0" | "no" | "off"))
             .unwrap_or_else(|| env_bool("XMAGE_PASSWORDS_OFF", false));
@@ -225,6 +248,9 @@ impl ServerConfig {
             oidc_client_secret: env("XMAGE_OIDC_CLIENT_SECRET"),
             oidc_name: env("XMAGE_OIDC_LABEL").or_else(|| env("XMAGE_OIDC_NAME")).unwrap_or_else(|| "OIDC".into()),
             oidc_only: env_bool("XMAGE_OIDC_ONLY", false),
+            oidc_admin_group: env("XMAGE_OIDC_ADMIN_GROUP"),
+            oidc_scope: env("XMAGE_OIDC_SCOPE").unwrap_or_else(|| "openid profile email".into()),
+            oidc_groups_claim: env("XMAGE_OIDC_GROUPS_CLAIM").unwrap_or_else(|| "groups".into()),
             trusted_header: env("XMAGE_AUTH_TRUSTED_HEADER").or_else(|| env("XMAGE_TRUSTED_HEADER")),
             passwords_off,
             discord_lobby_webhook: env("XMAGE_DISCORD_WEBHOOK"),
@@ -235,6 +261,12 @@ impl ServerConfig {
             career_env_off,
             public_url: env("XMAGE_PUBLIC_URL").unwrap_or_else(|| "http://localhost:5173".into()),
             mail_configured,
+            mail_smtp_host,
+            mail_smtp_port,
+            mail_user,
+            mail_password,
+            mail_from,
+            mail_smtp_starttls,
         }
     }
 }
@@ -281,6 +313,29 @@ struct ActiveSession {
     restore_token: String,
     oidc_token: Option<String>,
     oidc_exp: i64,
+    oidc_admin: bool,
+}
+
+#[derive(Debug, Clone)]
+struct OidcDiscovery {
+    discovery_url: String,
+    issuer: String,
+    authorization_endpoint: String,
+    token_endpoint: String,
+    jwks_uri: Option<String>,
+    userinfo_endpoint: Option<String>,
+    end_session_endpoint: Option<String>,
+    algs: Vec<String>,
+    fetched_at: i64,
+}
+
+#[derive(Debug, Clone)]
+struct OidcTokenEntry {
+    raw: String,
+    exp: i64,
+    sub: String,
+    admin: bool,
+    expires_at: i64,
 }
 
 #[derive(Clone)]
@@ -304,9 +359,15 @@ struct CodeEntry {
 struct OAuthState {
     provider: String,
     created_at: i64,
+    nonce: Option<String>,
+    resume_secret: Option<String>,
     verified_id: Option<String>,
     verified_login: Option<String>,
     verified_email: Option<String>,
+    verified_email_verified: bool,
+    verified_groups: Vec<String>,
+    verified_id_token: Option<String>,
+    verified_id_token_exp: i64,
 }
 
 #[derive(Default)]
@@ -321,6 +382,9 @@ struct LiveState {
     email_codes: HashMap<String, CodeEntry>,
     reset_codes: HashMap<String, CodeEntry>,
     oauth_states: HashMap<String, OAuthState>,
+    oidc_discovery: Option<OidcDiscovery>,
+    oidc_jwks: Option<(Value, i64)>,
+    oidc_token_refs: HashMap<String, OidcTokenEntry>,
     maintenance: Option<MaintenancePlan>,
     user_data: HashMap<String, Value>,
     access_mode: Option<String>,
@@ -332,6 +396,7 @@ struct LiveState {
 /// Process-wide session, auth, access, account, settings, and webhook manager.
 pub struct SessionManager {
     pub config: ServerConfig,
+    db_dir: Option<PathBuf>,
     accounts: SqlitePool,
     admin: SqlitePool,
     reports: SqlitePool,
@@ -417,6 +482,14 @@ async fn open_sqlite(path: &Path, schema: &[&str]) -> anyhow::Result<SqlitePool>
     Ok(pool)
 }
 
+async fn open_existing_sqlite(path: &Path) -> Option<SqlitePool> {
+    if !path.is_file() {
+        return None;
+    }
+    let opts = SqliteConnectOptions::new().filename(path).create_if_missing(false).busy_timeout(Duration::from_secs(5));
+    SqlitePoolOptions::new().max_connections(1).connect_with(opts).await.ok()
+}
+
 async fn open_memory(schema: &[&str]) -> anyhow::Result<SqlitePool> {
     let opts = SqliteConnectOptions::new().in_memory(true).shared_cache(false);
     let pool = SqlitePoolOptions::new().max_connections(1).connect_with(opts).await?;
@@ -445,6 +518,7 @@ impl SessionManager {
         };
         Ok(Arc::new(Self {
             config,
+            db_dir: Some(db_dir.to_path_buf()),
             accounts,
             admin,
             reports,
@@ -458,6 +532,7 @@ impl SessionManager {
     pub async fn in_memory(config: ServerConfig) -> anyhow::Result<Arc<Self>> {
         Ok(Arc::new(Self {
             config,
+            db_dir: None,
             accounts: open_memory(ACCOUNTS_SCHEMA).await?,
             admin: open_memory(ADMIN_SCHEMA).await?,
             reports: open_memory(REPORTS_SCHEMA).await?,
@@ -500,6 +575,10 @@ impl SessionManager {
             }
         }
         Self::in_memory(config).await.expect("in-memory sqlite")
+    }
+
+    pub fn db_dir(&self) -> Option<&Path> {
+        self.db_dir.as_deref()
     }
 
     pub fn set_career(&self, pool: SqlitePool) {
@@ -775,6 +854,16 @@ impl SessionManager {
         if !caller.account && !self.config.accounts {
             return None;
         }
+        // Session signed in via OIDC with the configured admin group gets owner role for the session's life
+        let is_oidc_admin = {
+            let live = self.live.lock().unwrap();
+            let sid =
+                caller.session_id.as_deref().or_else(|| live.by_connection.get(&caller.connection).map(String::as_str));
+            sid.and_then(|s| live.sessions.get(s)).is_some_and(|sess| sess.oidc_admin)
+        };
+        if is_oidc_admin {
+            return Some(("owner", user.to_string()));
+        }
         let role: Option<String> = sqlx::query_scalar("SELECT `role` FROM `admin_staff` WHERE `key` = ?")
             .bind(user.to_lowercase())
             .fetch_optional(&self.admin)
@@ -805,7 +894,7 @@ impl SessionManager {
         Ok(actor)
     }
 
-    async fn record_audit(
+    pub(crate) async fn record_audit(
         &self,
         actor: &str,
         action: &str,
@@ -881,7 +970,7 @@ impl SessionManager {
             "inviteCheck" => self.rpc_invite_check(p).await,
             "githubStart" => self.rpc_github_start(),
             "githubFinish" => self.rpc_github_finish(p).await,
-            "oidcStart" => self.rpc_oidc_start(),
+            "oidcStart" => self.rpc_oidc_start().await,
             "oidcFinish" => self.rpc_oidc_finish(p).await,
             "accessRequest" => self.rpc_access_request(caller, p).await,
 
@@ -972,6 +1061,7 @@ impl SessionManager {
         let client_sid = p_str(params, 2).trim().to_string();
         let restore_id = p_str(params, 3).trim().to_string();
         let remember_token = p_str(params, 6).trim().to_string();
+        let id_token_ref = p_str(params, 7).trim().to_string();
 
         if raw_name.is_empty() && restore_id.is_empty() {
             return Outcome::error(INVALID_PARAMS, "userName is required");
@@ -1075,7 +1165,10 @@ impl SessionManager {
             .await;
 
         let sid = if client_sid.is_empty() { uuid::Uuid::new_v4().to_string() } else { client_sid };
-        self.establish_session(caller, sid, canonical_name, false, self.config.accounts, now);
+        self.establish_session(caller, sid.clone(), canonical_name.clone(), false, self.config.accounts, now);
+        if !id_token_ref.is_empty() {
+            self.bind_oidc_token_ref(&sid, &canonical_name, &id_token_ref, now).await;
+        }
         Outcome::Result(Value::Bool(true))
     }
 
@@ -1143,7 +1236,46 @@ impl SessionManager {
         };
         live.by_user.insert(key, sid.clone());
         live.by_connection.insert(caller.connection, sid.clone());
-        live.sessions.insert(sid, ActiveSession { info, restore_token, oidc_token: None, oidc_exp: 0 });
+        live.sessions
+            .insert(sid, ActiveSession { info, restore_token, oidc_token: None, oidc_exp: 0, oidc_admin: false });
+    }
+
+    async fn bind_oidc_token_ref(&self, sid: &str, account: &str, token_ref: &str, now: i64) {
+        let entry = {
+            let mut live = self.live.lock().unwrap();
+            live.oidc_token_refs.retain(|_, v| v.expires_at > now);
+            live.oidc_token_refs.remove(token_ref)
+        };
+        let Some(token) = entry else {
+            return;
+        };
+        let linked_sub: Option<String> = sqlx::query_scalar("SELECT `sub` FROM `oidc_link` WHERE `account` = ?")
+            .bind(account)
+            .fetch_optional(&self.admin)
+            .await
+            .ok()
+            .flatten();
+        if linked_sub.as_deref() != Some(token.sub.as_str()) {
+            return;
+        }
+        {
+            let mut live = self.live.lock().unwrap();
+            if let Some(sess) = live.sessions.get_mut(sid) {
+                if !token.raw.is_empty() {
+                    sess.oidc_token = Some(token.raw.clone());
+                    sess.oidc_exp = token.exp;
+                }
+                sess.oidc_admin = token.admin;
+            }
+        }
+        if !token.raw.is_empty() {
+            let _ = sqlx::query("UPDATE `oidc_link` SET `lastToken` = ?, `lastTokenExp` = ? WHERE `sub` = ?")
+                .bind(&token.raw)
+                .bind(token.exp)
+                .bind(&token.sub)
+                .execute(&self.admin)
+                .await;
+        }
     }
 
     fn rpc_session_get_restore_token(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -1326,8 +1458,22 @@ impl SessionManager {
             let code = random_six_digits();
             self.live.lock().unwrap().reset_codes.insert(
                 email.to_lowercase(),
-                CodeEntry { code, email: name, expires_at: now_ms() + CODE_TTL_MS, tries: 0 },
+                CodeEntry { code: code.clone(), email: name.clone(), expires_at: now_ms() + CODE_TTL_MS, tries: 0 },
             );
+            let server = self.config.server_name.trim();
+            let subject = if server.is_empty() {
+                "Password reset code".to_string()
+            } else {
+                format!("Password reset code for {server}")
+            };
+            let body = format!(
+                "Use this code to reset {name}'s password: {code}\n\
+                 It works for {} minutes and {MAX_CODE_TRIES} tries. If you didn't ask for it, ignore this email.",
+                CODE_TTL_MS / 60_000
+            );
+            if let Err(err) = self.send_email(&email, &subject, &body).await {
+                warn!("authSendTokenToEmail SMTP delivery failed for {name}: {err}");
+            }
         }
         // Always succeed so email addresses cannot be probed
         Outcome::Result(Value::Bool(true))
@@ -1436,13 +1582,30 @@ impl SessionManager {
         let Some((raw, exp)) = token_opt else {
             return Outcome::Result(Value::Null);
         };
+        let end_session = match self.fetch_oidc_discovery().await {
+            Ok(disc) => match disc.end_session_endpoint {
+                Some(ep) => ep,
+                None => return Outcome::Result(Value::Null),
+            },
+            Err(_) => {
+                if issuer.contains(".well-known/openid-configuration") {
+                    return Outcome::Result(Value::Null);
+                }
+                format!("{}/logout", issuer.trim_end_matches('/'))
+            }
+        };
         let state = random_hex(16);
+        let sep = if end_session.contains('?') { '&' } else { '?' };
+        let client_part = self
+            .config
+            .oidc_client_id
+            .as_deref()
+            .map(|cid| format!("&client_id={}", url_encode(cid)))
+            .unwrap_or_default();
         let url = format!(
-            "{}/logout?id_token_hint={}&post_logout_redirect_uri={}&state={}",
-            issuer.trim_end_matches('/'),
+            "{end_session}{sep}id_token_hint={}{client_part}&post_logout_redirect_uri={}&state={state}",
             url_encode(&raw),
             url_encode(&self.config.public_url),
-            state
         );
         Outcome::Result(json!({
             "url": url,
@@ -1861,11 +2024,27 @@ impl SessionManager {
             return Outcome::error(RATE_LIMITED, "Too many verification codes sent. Wait an hour.");
         }
         let code = random_six_digits();
-        self.live
-            .lock()
-            .unwrap()
-            .email_codes
-            .insert(name.to_lowercase(), CodeEntry { code, email, expires_at: now + CODE_TTL_MS, tries: 0 });
+        self.live.lock().unwrap().email_codes.insert(
+            name.to_lowercase(),
+            CodeEntry { code: code.clone(), email: email.clone(), expires_at: now + CODE_TTL_MS, tries: 0 },
+        );
+        let server = self.config.server_name.trim();
+        let subject = if server.is_empty() {
+            "Confirm your email".to_string()
+        } else {
+            format!("Confirm your email on {server}")
+        };
+        let body = format!(
+            "To confirm this is {name}'s email address, enter this code under Settings, Account: {code}\n\
+             It works for {} minutes and {MAX_CODE_TRIES} tries.",
+            CODE_TTL_MS / 60_000
+        );
+        if let Err(err) = self.send_email(&email, &subject, &body).await {
+            warn!("accountEmailVerifyStart SMTP delivery failed for {name}: {err}");
+            if !self.config.test_mode {
+                return Outcome::error(INTERNAL_ERROR, "The server couldn't send the email. Try again later.");
+            }
+        }
         Outcome::Result(Value::Bool(true))
     }
 
@@ -2038,7 +2217,15 @@ impl SessionManager {
             "githubProblem": Value::Null,
             "oidc": self.config.oidc_issuer.is_some() && self.config.oidc_client_id.is_some(),
             "oidcName": self.config.oidc_name,
-            "oidcIssuer": self.config.oidc_issuer.clone().unwrap_or_default(),
+            "oidcIssuer": self
+                .live
+                .lock()
+                .unwrap()
+                .oidc_discovery
+                .as_ref()
+                .map(|d| d.issuer.clone())
+                .or_else(|| self.config.oidc_issuer.clone())
+                .unwrap_or_default(),
             "oidcOnly": self.config.oidc_only,
         }))
     }
@@ -2321,9 +2508,15 @@ impl SessionManager {
             OAuthState {
                 provider: "github".into(),
                 created_at: now_ms(),
+                nonce: None,
+                resume_secret: None,
                 verified_id: None,
                 verified_login: None,
                 verified_email: None,
+                verified_email_verified: false,
+                verified_groups: Vec::new(),
+                verified_id_token: None,
+                verified_id_token_exp: 0,
             },
         );
         let url = format!(
@@ -2396,58 +2589,670 @@ impl SessionManager {
         self.finish_external_link("github", gh_id, &login, &email, chosen_name.as_deref()).await
     }
 
-    fn rpc_oidc_start(&self) -> Outcome {
+    fn oidc_discovery_url(&self) -> Option<String> {
+        let issuer = self.config.oidc_issuer.as_deref()?.trim();
+        if issuer.is_empty() {
+            return None;
+        }
+        if issuer.contains(".well-known/openid-configuration") {
+            Some(issuer.to_string())
+        } else {
+            Some(format!("{}/.well-known/openid-configuration", issuer.trim_end_matches('/')))
+        }
+    }
+
+    fn oidc_authorization_scope(&self) -> String {
+        let base = self.config.oidc_scope.trim();
+        let base = if base.is_empty() { "openid profile email" } else { base };
+        let needs_groups = self.config.oidc_admin_group.as_deref().is_some_and(|g| !g.trim().is_empty());
+        if needs_groups && !base.split_whitespace().any(|w| w.eq_ignore_ascii_case("groups")) {
+            format!("{base} groups")
+        } else {
+            base.to_string()
+        }
+    }
+
+    fn oidc_matches_admin_group(&self, groups: &[String]) -> bool {
+        let Some(admin_group) = self.config.oidc_admin_group.as_deref().map(str::trim).filter(|g| !g.is_empty()) else {
+            return false;
+        };
+        groups.iter().any(|g| g.trim().eq_ignore_ascii_case(admin_group))
+    }
+
+    async fn fetch_oidc_discovery(&self) -> Result<OidcDiscovery, String> {
+        const DISCOVERY_TTL_MS: i64 = 24 * 60 * 60 * 1000;
+        let Some(url) = self.oidc_discovery_url() else {
+            return Err("OIDC discovery URL is not configured".into());
+        };
+        let now = now_ms();
+        {
+            let live = self.live.lock().unwrap();
+            if let Some(cached) = &live.oidc_discovery {
+                if cached.discovery_url == url && now - cached.fetched_at < DISCOVERY_TTL_MS {
+                    return Ok(cached.clone());
+                }
+            }
+        }
+        let client = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(10))
+            .build()
+            .map_err(|e| format!("HTTP client error: {e}"))?;
+        let resp = client
+            .get(&url)
+            .header("Accept", "application/json")
+            .header("User-Agent", "playmat-gateway")
+            .send()
+            .await
+            .map_err(|e| format!("Could not fetch OIDC discovery document: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(format!("OIDC discovery endpoint returned HTTP {}", resp.status().as_u16()));
+        }
+        let body = resp.text().await.map_err(|e| format!("Could not read OIDC discovery response: {e}"))?;
+        let doc: Value = serde_json::from_str(&body).map_err(|e| format!("Invalid OIDC discovery JSON: {e}"))?;
+        let issuer = doc.get("issuer").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+        let auth_ep = doc
+            .get("authorization_endpoint")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|ep| resolve_oidc_endpoint(&url, ep));
+        let token_ep = doc
+            .get("token_endpoint")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|ep| resolve_oidc_endpoint(&url, ep));
+        let (Some(issuer), Some(authorization_endpoint), Some(token_endpoint)) = (issuer, auth_ep, token_ep) else {
+            return Err("OIDC discovery document is missing required endpoints".into());
+        };
+        let jwks_uri = doc
+            .get("jwks_uri")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|ep| resolve_oidc_endpoint(&url, ep));
+        let userinfo_endpoint = doc
+            .get("userinfo_endpoint")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|ep| resolve_oidc_endpoint(&url, ep));
+        let end_session_endpoint = doc
+            .get("end_session_endpoint")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|ep| resolve_oidc_endpoint(&url, ep));
+        let algs = doc
+            .get("id_token_signing_alg_values_supported")
+            .and_then(Value::as_array)
+            .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect())
+            .unwrap_or_default();
+        let disc = OidcDiscovery {
+            discovery_url: url,
+            issuer: issuer.to_string(),
+            authorization_endpoint,
+            token_endpoint,
+            jwks_uri,
+            userinfo_endpoint,
+            end_session_endpoint,
+            algs,
+            fetched_at: now,
+        };
+        self.live.lock().unwrap().oidc_discovery = Some(disc.clone());
+        Ok(disc)
+    }
+
+    async fn fetch_oidc_jwks(
+        &self,
+        client: &reqwest::Client,
+        jwks_uri: &str,
+        force_refresh: bool,
+    ) -> Result<Value, String> {
+        const JWKS_TTL_MS: i64 = 24 * 60 * 60 * 1000;
+        const JWKS_REFRESH_COOLDOWN_MS: i64 = 60 * 1000;
+        let now = now_ms();
+        {
+            let live = self.live.lock().unwrap();
+            if let Some((jwks, fetched_at)) = &live.oidc_jwks {
+                let age = now - *fetched_at;
+                if (!force_refresh && age < JWKS_TTL_MS) || (force_refresh && age < JWKS_REFRESH_COOLDOWN_MS) {
+                    return Ok(jwks.clone());
+                }
+            }
+        }
+        let resp = client
+            .get(jwks_uri)
+            .header("Accept", "application/json")
+            .header("User-Agent", "playmat-gateway")
+            .send()
+            .await
+            .map_err(|e| format!("Could not fetch OIDC JWKS: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(format!("OIDC JWKS endpoint returned HTTP {}", resp.status().as_u16()));
+        }
+        let body = resp.text().await.map_err(|e| format!("Could not read OIDC JWKS: {e}"))?;
+        let jwks: Value = serde_json::from_str(&body).map_err(|e| format!("Invalid OIDC JWKS JSON: {e}"))?;
+        self.live.lock().unwrap().oidc_jwks = Some((jwks.clone(), now));
+        Ok(jwks)
+    }
+
+    async fn rpc_oidc_start(&self) -> Outcome {
         let (Some(issuer), Some(client_id)) = (&self.config.oidc_issuer, &self.config.oidc_client_id) else {
             return Outcome::error(INVALID_PARAMS, "OIDC sign-in is not configured");
         };
+        let auth_endpoint = match self.fetch_oidc_discovery().await {
+            Ok(disc) => disc.authorization_endpoint,
+            Err(err) => {
+                if self.config.oidc_client_secret.is_some() || issuer.contains(".well-known/openid-configuration") {
+                    return Outcome::error(
+                        INTERNAL_ERROR,
+                        format!("{} cannot be reached right now: {err}", self.config.oidc_name),
+                    );
+                }
+                format!("{}/authorize", issuer.trim_end_matches('/'))
+            }
+        };
         let state = random_hex(16);
+        let nonce = random_hex(16);
         self.live.lock().unwrap().oauth_states.insert(
             state.clone(),
             OAuthState {
                 provider: "oidc".into(),
                 created_at: now_ms(),
+                nonce: Some(nonce.clone()),
+                resume_secret: None,
                 verified_id: None,
                 verified_login: None,
                 verified_email: None,
+                verified_email_verified: false,
+                verified_groups: Vec::new(),
+                verified_id_token: None,
+                verified_id_token_exp: 0,
             },
         );
         let redirect = format!("{}/auth/oidc", self.config.public_url.trim_end_matches('/'));
+        let scope = self.oidc_authorization_scope();
+        let sep = if auth_endpoint.contains('?') { '&' } else { '?' };
         let url = format!(
-            "{}/authorize?client_id={}&response_type=code&scope=openid%20profile%20email&redirect_uri={}&state={}",
-            issuer.trim_end_matches('/'),
+            "{auth_endpoint}{sep}client_id={}&response_type=code&scope={}&redirect_uri={}&state={state}&nonce={nonce}",
             url_encode(client_id),
+            url_encode(&scope),
             url_encode(&redirect),
-            state
         );
         Outcome::Result(Value::String(url))
     }
 
     async fn rpc_oidc_finish(&self, params: &[Value]) -> Outcome {
         let state = p_str(params, 0).trim();
-        let _code = p_str(params, 1).trim();
+        let code = p_str(params, 1).trim();
         let chosen_name = p_opt_str(params, 2);
-        let has_state = self
-            .live
-            .lock()
-            .unwrap()
-            .oauth_states
-            .get(state)
-            .is_some_and(|s| s.provider == "oidc" && now_ms() - s.created_at < CODE_TTL_MS);
-        if !has_state {
-            return Outcome::error(INVALID_PARAMS, "OIDC sign-in session expired. Try again.");
+        let now = now_ms();
+
+        enum StateSnap {
+            Cached {
+                sub: String,
+                display: String,
+                email: String,
+                email_verified: bool,
+                groups: Vec<String>,
+                id_token: Option<String>,
+                id_token_exp: i64,
+                resume_secret: Option<String>,
+            },
+            Pending {
+                nonce: Option<String>,
+            },
         }
-        let cached = {
+
+        let snap = {
             let live = self.live.lock().unwrap();
-            live.oauth_states.get(state).and_then(|s| {
-                s.verified_id.clone().map(|id| {
-                    (id, s.verified_login.clone().unwrap_or_default(), s.verified_email.clone().unwrap_or_default())
-                })
-            })
+            let Some(st) = live.oauth_states.get(state) else {
+                return Outcome::error(INVALID_PARAMS, "OIDC sign-in session expired. Try again.");
+            };
+            if st.provider != "oidc" || now - st.created_at >= CODE_TTL_MS {
+                return Outcome::error(INVALID_PARAMS, "OIDC sign-in session expired. Try again.");
+            }
+            if let Some(sub) = &st.verified_id {
+                StateSnap::Cached {
+                    sub: sub.clone(),
+                    display: st.verified_login.clone().unwrap_or_default(),
+                    email: st.verified_email.clone().unwrap_or_default(),
+                    email_verified: st.verified_email_verified,
+                    groups: st.verified_groups.clone(),
+                    id_token: st.verified_id_token.clone(),
+                    id_token_exp: st.verified_id_token_exp,
+                    resume_secret: st.resume_secret.clone(),
+                }
+            } else {
+                StateSnap::Pending { nonce: st.nonce.clone() }
+            }
         };
-        let Some((sub, display, email)) = cached else {
-            return Outcome::error(INVALID_PARAMS, "OIDC token exchange requires configured discovery endpoint");
+
+        let (sub, display, email, email_verified, groups, id_token_raw, id_token_exp) = match snap {
+            StateSnap::Cached {
+                sub,
+                display,
+                email,
+                email_verified,
+                groups,
+                id_token,
+                id_token_exp,
+                resume_secret,
+            } => {
+                if let Some(expected_resume) = resume_secret {
+                    if !ct_eq(expected_resume.as_bytes(), code.as_bytes()) {
+                        return Outcome::error(INVALID_PARAMS, "OIDC sign-in session expired. Try again.");
+                    }
+                }
+                (sub, display, email, email_verified, groups, id_token, id_token_exp)
+            }
+            StateSnap::Pending { nonce } => {
+                let (Some(client_id), Some(_issuer)) = (&self.config.oidc_client_id, &self.config.oidc_issuer) else {
+                    return Outcome::error(
+                        INVALID_PARAMS,
+                        "OIDC token exchange requires configured discovery endpoint",
+                    );
+                };
+                if code.is_empty() {
+                    return Outcome::error(INVALID_PARAMS, "OIDC authorization code is required");
+                }
+                let discovery = match self.fetch_oidc_discovery().await {
+                    Ok(d) => d,
+                    Err(e) => return Outcome::error(INTERNAL_ERROR, e),
+                };
+                let client = match reqwest::Client::builder()
+                    .connect_timeout(Duration::from_secs(5))
+                    .timeout(Duration::from_secs(10))
+                    .build()
+                {
+                    Ok(c) => c,
+                    Err(e) => return Outcome::error(INTERNAL_ERROR, format!("HTTP client error: {e}")),
+                };
+
+                // 1. Exchange authorization code at token_endpoint
+                let redirect = format!("{}/auth/oidc", self.config.public_url.trim_end_matches('/'));
+                let mut form = format!(
+                    "grant_type=authorization_code&code={}&redirect_uri={}&client_id={}",
+                    url_encode(code),
+                    url_encode(&redirect),
+                    url_encode(client_id),
+                );
+                if let Some(secret) = self.config.oidc_client_secret.as_deref().filter(|s| !s.is_empty()) {
+                    form.push_str("&client_secret=");
+                    form.push_str(&url_encode(secret));
+                }
+                let tok_res = client
+                    .post(&discovery.token_endpoint)
+                    .header("Accept", "application/json")
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .header("User-Agent", "playmat-gateway")
+                    .body(form)
+                    .send()
+                    .await;
+                let Ok(tok_resp) = tok_res else {
+                    return Outcome::error(INTERNAL_ERROR, "Could not reach OIDC token endpoint");
+                };
+                if !tok_resp.status().is_success() {
+                    return Outcome::error(INVALID_PARAMS, "OIDC authorization code rejected");
+                }
+                let tok_text = tok_resp.text().await.unwrap_or_default();
+                let tok_json: Value = serde_json::from_str(&tok_text).unwrap_or(Value::Null);
+                if tok_json.get("error").is_some() {
+                    return Outcome::error(INVALID_PARAMS, "OIDC authorization code rejected");
+                }
+                let id_token =
+                    tok_json.get("id_token").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+                let access_token =
+                    tok_json.get("access_token").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+
+                // 2. Extract and verify claims from ID token (and/or userinfo_endpoint fallback)
+                let mut sub = String::new();
+                let mut email = String::new();
+                let mut email_verified = false;
+                let mut preferred_username = String::new();
+                let mut full_name = String::new();
+                let mut groups: Vec<String> = Vec::new();
+                let mut exp_secs: i64 = 0;
+
+                if let Some(raw_jwt) = id_token {
+                    let (header, claims, signing_input, sig_bytes) = match parse_jwt_parts(raw_jwt) {
+                        Ok(v) => v,
+                        Err(e) => return Outcome::error(INVALID_PARAMS, e),
+                    };
+                    let alg = header.get("alg").and_then(Value::as_str).unwrap_or("");
+                    if alg.is_empty() || alg.eq_ignore_ascii_case("none") || alg.starts_with("HS") {
+                        return Outcome::error(INVALID_PARAMS, "OIDC ID token uses an unsupported algorithm");
+                    }
+                    if !discovery.algs.is_empty() && !discovery.algs.iter().any(|a| a == alg) {
+                        return Outcome::error(INVALID_PARAMS, "OIDC ID token algorithm is not advertised by provider");
+                    }
+                    if let Some(jwks_uri) = &discovery.jwks_uri {
+                        let kid = header.get("kid").and_then(Value::as_str);
+                        let mut jwks = match self.fetch_oidc_jwks(&client, jwks_uri, false).await {
+                            Ok(j) => j,
+                            Err(e) => return Outcome::error(INTERNAL_ERROR, e),
+                        };
+                        let mut verified = verify_jws_with_jwks(alg, kid, &signing_input, &sig_bytes, &jwks);
+                        if !verified && kid.is_some() {
+                            if let Ok(fresh) = self.fetch_oidc_jwks(&client, jwks_uri, true).await {
+                                jwks = fresh;
+                                verified = verify_jws_with_jwks(alg, kid, &signing_input, &sig_bytes, &jwks);
+                            }
+                        }
+                        if !verified {
+                            return Outcome::error(INVALID_PARAMS, "OIDC ID token signature verification failed");
+                        }
+                    }
+                    // Validate standard OIDC claims
+                    let iss = claims.get("iss").and_then(Value::as_str).unwrap_or("");
+                    if iss.trim_end_matches('/') != discovery.issuer.trim_end_matches('/') {
+                        return Outcome::error(INVALID_PARAMS, "OIDC ID token issuer mismatch");
+                    }
+                    let aud_ok = match claims.get("aud") {
+                        Some(Value::String(a)) => a == client_id,
+                        Some(Value::Array(arr)) => arr.iter().any(|v| v.as_str() == Some(client_id.as_str())),
+                        _ => false,
+                    };
+                    if !aud_ok {
+                        return Outcome::error(INVALID_PARAMS, "OIDC ID token audience mismatch");
+                    }
+                    exp_secs = claims.get("exp").and_then(Value::as_i64).unwrap_or(0);
+                    if exp_secs <= 0 || exp_secs * 1000 <= now - 60_000 {
+                        return Outcome::error(INVALID_PARAMS, "OIDC ID token has expired");
+                    }
+                    if let Some(expected_nonce) = nonce.as_deref().filter(|n| !n.is_empty()) {
+                        let got_nonce = claims.get("nonce").and_then(Value::as_str).unwrap_or("");
+                        if !ct_eq(got_nonce.as_bytes(), expected_nonce.as_bytes()) {
+                            return Outcome::error(INVALID_PARAMS, "OIDC ID token nonce mismatch");
+                        }
+                    }
+                    sub = claims.get("sub").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                    email = claims.get("email").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                    email_verified = claims.get("email_verified").and_then(Value::as_bool).unwrap_or(false);
+                    preferred_username =
+                        claims.get("preferred_username").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                    full_name = claims.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                    groups = extract_oidc_groups(&claims, &self.config.oidc_groups_claim);
+                }
+
+                // Fallback or enrichment from userinfo_endpoint using the access token
+                let needs_userinfo = sub.is_empty()
+                    || email.is_empty()
+                    || (preferred_username.is_empty() && full_name.is_empty())
+                    || (groups.is_empty() && self.config.oidc_admin_group.is_some());
+                if needs_userinfo {
+                    if let (Some(ui_ep), Some(at)) = (&discovery.userinfo_endpoint, access_token) {
+                        if let Ok(ui_resp) = client
+                            .get(ui_ep)
+                            .header("Accept", "application/json")
+                            .header("User-Agent", "playmat-gateway")
+                            .bearer_auth(at)
+                            .send()
+                            .await
+                        {
+                            if ui_resp.status().is_success() {
+                                let ui_text = ui_resp.text().await.unwrap_or_default();
+                                if let Ok(profile) = serde_json::from_str::<Value>(&ui_text) {
+                                    let ui_sub =
+                                        profile.get("sub").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                                    if !sub.is_empty() && !ui_sub.is_empty() && ui_sub != sub {
+                                        return Outcome::error(
+                                            INVALID_PARAMS,
+                                            "OIDC userinfo subject does not match ID token",
+                                        );
+                                    }
+                                    if sub.is_empty() {
+                                        sub = ui_sub;
+                                    }
+                                    if email.is_empty() {
+                                        email = profile
+                                            .get("email")
+                                            .and_then(Value::as_str)
+                                            .unwrap_or("")
+                                            .trim()
+                                            .to_string();
+                                        email_verified =
+                                            profile.get("email_verified").and_then(Value::as_bool).unwrap_or(false);
+                                    }
+                                    if preferred_username.is_empty() {
+                                        preferred_username = profile
+                                            .get("preferred_username")
+                                            .and_then(Value::as_str)
+                                            .unwrap_or("")
+                                            .trim()
+                                            .to_string();
+                                    }
+                                    if full_name.is_empty() {
+                                        full_name = profile
+                                            .get("name")
+                                            .and_then(Value::as_str)
+                                            .unwrap_or("")
+                                            .trim()
+                                            .to_string();
+                                    }
+                                    if groups.is_empty() {
+                                        groups = extract_oidc_groups(&profile, &self.config.oidc_groups_claim);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if sub.is_empty() {
+                    return Outcome::error(INVALID_PARAMS, "OIDC response did not include a subject identifier");
+                }
+                let display = if !preferred_username.is_empty() {
+                    preferred_username
+                } else if !full_name.is_empty() {
+                    full_name
+                } else if let Some((local, _)) = email.split_once('@') {
+                    local.to_string()
+                } else {
+                    sub.clone()
+                };
+
+                // Store verified identity on state in case a naming retry is needed
+                let resume = random_hex(16);
+                {
+                    let mut live = self.live.lock().unwrap();
+                    if let Some(st) = live.oauth_states.get_mut(state) {
+                        st.verified_id = Some(sub.clone());
+                        st.verified_login = Some(display.clone());
+                        st.verified_email = Some(email.clone());
+                        st.verified_email_verified = email_verified;
+                        st.verified_groups = groups.clone();
+                        st.verified_id_token = id_token.map(str::to_string);
+                        st.verified_id_token_exp = exp_secs;
+                        st.resume_secret = Some(resume);
+                    }
+                }
+                (sub, display, email, email_verified, groups, id_token.map(str::to_string), exp_secs)
+            }
         };
-        self.finish_external_link("oidc", 0, &display, &email, chosen_name.as_deref().or(Some(&sub))).await
+
+        let is_oidc_admin = self.oidc_matches_admin_group(&groups);
+        let outcome = self
+            .finish_oidc_link(
+                state,
+                &sub,
+                &display,
+                &email,
+                email_verified,
+                chosen_name.as_deref(),
+                id_token_raw.as_deref(),
+                id_token_exp,
+                is_oidc_admin,
+            )
+            .await;
+        if let Outcome::Result(ref val) = outcome {
+            if val.get("userName").is_some() {
+                self.live.lock().unwrap().oauth_states.remove(state);
+            }
+        }
+        outcome
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn finish_oidc_link(
+        &self,
+        state: &str,
+        sub: &str,
+        display: &str,
+        email: &str,
+        email_verified: bool,
+        chosen_name: Option<&str>,
+        id_token_raw: Option<&str>,
+        id_token_exp: i64,
+        is_oidc_admin: bool,
+    ) -> Outcome {
+        let now = now_ms();
+        let existing: Option<String> = sqlx::query_scalar("SELECT `account` FROM `oidc_link` WHERE `sub` = ?")
+            .bind(sub)
+            .fetch_optional(&self.admin)
+            .await
+            .ok()
+            .flatten();
+
+        let existing_valid = if let Some(acc) = existing {
+            let still_exists: Option<String> = sqlx::query_scalar("SELECT name FROM authorized_user WHERE name = ?")
+                .bind(&acc)
+                .fetch_optional(&self.accounts)
+                .await
+                .ok()
+                .flatten();
+            still_exists
+        } else {
+            None
+        };
+
+        let account = if let Some(acc) = existing_valid {
+            let _ = sqlx::query(
+                "INSERT OR REPLACE INTO `oidc_link` (`sub`, `displayName`, `email`, `account`, `linkedAt`, `lastToken`, `lastTokenExp`) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(sub)
+            .bind(if display.is_empty() { sub } else { display })
+            .bind(email)
+            .bind(&acc)
+            .bind(now)
+            .bind(id_token_raw)
+            .bind(id_token_exp)
+            .execute(&self.admin)
+            .await;
+            acc
+        } else {
+            let candidate = chosen_name
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| suggest_oidc_name(display, sub));
+            let name_valid = candidate.len() >= self.config.min_user_name_length as usize
+                && candidate.len() <= self.config.max_user_name_length as usize
+                && candidate.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+            let taken = candidate.eq_ignore_ascii_case("Admin")
+                || sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE name = ?")
+                    .bind(&candidate)
+                    .fetch_optional(&self.accounts)
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_some();
+            if !name_valid || taken {
+                let resume = self.live.lock().unwrap().oauth_states.get(state).and_then(|s| s.resume_secret.clone());
+                let problem = if !name_valid {
+                    Some(format!(
+                        "Name must be {} to {} letters, numbers, _ or -",
+                        self.config.min_user_name_length, self.config.max_user_name_length
+                    ))
+                } else if chosen_name.is_some() {
+                    Some("That name is taken. Choose another.".to_string())
+                } else {
+                    None
+                };
+                return Outcome::Result(json!({
+                    "suggestedName": suggest_oidc_name(display, sub),
+                    "nameProblem": problem,
+                    "resume": resume,
+                }));
+            }
+            let salt = random_bytes(16);
+            let pw = random_hex(16);
+            let digest = shiro_hash(&pw, &salt, SHIRO_ITERATIONS);
+            let mail = if email.is_empty() { format!("{candidate}@oauth.local") } else { email.to_string() };
+            let _ = sqlx::query(
+                "INSERT OR IGNORE INTO authorized_user (name, password, salt, hashAlgorithm, hashIterations, email, active) \
+                 VALUES (?, ?, ?, 'SHA-256', ?, ?, 1)",
+            )
+            .bind(&candidate)
+            .bind(base64_encode(&digest))
+            .bind(base64_encode(&salt))
+            .bind(SHIRO_ITERATIONS)
+            .bind(&mail)
+            .execute(&self.accounts)
+            .await;
+            let _ = sqlx::query(
+                "INSERT OR REPLACE INTO `oidc_link` (`sub`, `displayName`, `email`, `account`, `linkedAt`, `lastToken`, `lastTokenExp`) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(sub)
+            .bind(if display.is_empty() { sub } else { display })
+            .bind(email)
+            .bind(&candidate)
+            .bind(now)
+            .bind(id_token_raw)
+            .bind(id_token_exp)
+            .execute(&self.admin)
+            .await;
+            if email_verified && !email.is_empty() {
+                let _ = sqlx::query("INSERT OR REPLACE INTO email_verified (name, email, verifiedAt) VALUES (?, ?, ?)")
+                    .bind(&candidate)
+                    .bind(email)
+                    .bind(now)
+                    .execute(&self.accounts)
+                    .await;
+            }
+            candidate
+        };
+
+        let raw_token = random_hex(32);
+        let hash = sha256_hex(raw_token.as_bytes());
+        let _ = sqlx::query("INSERT INTO remembered_login (tokenHash, name, lastUsed) VALUES (?, ?, ?)")
+            .bind(&hash)
+            .bind(&account)
+            .bind(now)
+            .execute(&self.accounts)
+            .await;
+
+        let id_token_ref = if id_token_raw.is_some() || is_oidc_admin {
+            let ref_key = random_hex(16);
+            self.live.lock().unwrap().oidc_token_refs.insert(
+                ref_key.clone(),
+                OidcTokenEntry {
+                    raw: id_token_raw.unwrap_or_default().to_string(),
+                    exp: id_token_exp,
+                    sub: sub.to_string(),
+                    admin: is_oidc_admin,
+                    expires_at: now + CODE_TTL_MS,
+                },
+            );
+            Some(ref_key)
+        } else {
+            None
+        };
+
+        let mut resp = Map::new();
+        resp.insert("userName".into(), json!(account));
+        resp.insert("rememberToken".into(), json!(raw_token));
+        if let Some(r) = id_token_ref {
+            resp.insert("idTokenRef".into(), json!(r));
+        }
+        if is_oidc_admin {
+            resp.insert("oidcAdmin".into(), json!(true));
+        }
+        Outcome::Result(Value::Object(resp))
     }
 
     async fn finish_external_link(
@@ -2818,12 +3623,34 @@ impl SessionManager {
             .unwrap()
             .reset_codes
             .insert(email.to_lowercase(), CodeEntry { code: code.clone(), email: name.clone(), expires_at, tries: 0 });
-        self.record_audit(&actor, "user.resetcode", Some(&name), Some("shown"), reason.as_deref()).await;
+        let emailed = if !email.is_empty() {
+            let body = format!(
+                "The server's staff made a code to reset {name}'s password: {code}\n\
+                 Enter it under Forgot password with this email address."
+            );
+            match self.send_email(&email, "Password reset code", &body).await {
+                Ok(sent) => sent,
+                Err(err) => {
+                    warn!("adminResetCode SMTP delivery failed for {name}: {err}");
+                    false
+                }
+            }
+        } else {
+            false
+        };
+        self.record_audit(
+            &actor,
+            "user.resetcode",
+            Some(&name),
+            Some(if emailed { "emailed" } else { "shown" }),
+            reason.as_deref(),
+        )
+        .await;
         Outcome::Result(json!({
             "code": code,
             "email": email,
             "expiresAt": expires_at,
-            "emailed": false,
+            "emailed": emailed,
         }))
     }
 
@@ -4165,7 +4992,168 @@ impl SessionManager {
         // Payments stay in ledger, anonymized
         let _ =
             sqlx::query("UPDATE payments SET account = NULL WHERE account = ?").bind(name).execute(&self.support).await;
+
+        // Cross-database cleanup across career.db, solo.db, ladder.db, user_stats.db, and web_presence.db
+        self.delete_auxiliary_db_rows(&lc).await;
+
         self.evict_user(name, 4000, reason);
+    }
+
+    async fn delete_auxiliary_db_rows(&self, lc: &str) {
+        // 1. career.db (use attached pool or open file in db_dir if present)
+        let career_existing = self.career_pool();
+        let career_temp = if career_existing.is_none() {
+            if let Some(dir) = &self.db_dir {
+                open_existing_sqlite(&dir.join("career.db")).await
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        if let Some(pool) = career_existing.as_ref().or(career_temp.as_ref()) {
+            const CAREER_USER_TABLES: &[&str] = &[
+                "profile",
+                "cards",
+                "payouts",
+                "stats",
+                "quests",
+                "achievements",
+                "unlocks",
+                "weekly",
+                "progress_games",
+                "campaign_nodes",
+                "set_unlocks",
+                "runs",
+                "puzzle_results",
+                "challenge_results",
+                "daily",
+                "decks",
+                "career_decks",
+                "token_log",
+                "pulls",
+                "card_styles",
+                "pet_progress",
+                "league",
+                "league_tokens",
+                "league_decks",
+            ];
+            for table in CAREER_USER_TABLES {
+                let sql = format!("DELETE FROM `{table}` WHERE LOWER(`user`) = ?");
+                let _ = sqlx::query(&sql).bind(lc).execute(pool).await;
+            }
+            const CAREER_PLAYER_TABLES: &[&str] =
+                &["career_profile", "career_games", "career_named_decks", "career_pets", "career_runs"];
+            for table in CAREER_PLAYER_TABLES {
+                let sql = format!("DELETE FROM `{table}` WHERE LOWER(`player`) = ?");
+                let _ = sqlx::query(&sql).bind(lc).execute(pool).await;
+            }
+        }
+        if let Some(pool) = career_temp {
+            pool.close().await;
+        }
+
+        let Some(dir) = &self.db_dir else {
+            return;
+        };
+
+        // 2. solo.db
+        if let Some(pool) = open_existing_sqlite(&dir.join("solo.db")).await {
+            const SOLO_USER_TABLES: &[&str] = &[
+                "solo_saves",
+                "solo_turns",
+                "solo_jobs",
+                "solo_inbox",
+                "solo_adaptive",
+                "solo_leaderboards",
+                "solo_state",
+                "saved_games",
+                "jobs",
+                "scores",
+                "game_lines",
+                "inbox",
+                "user_state",
+                "mined_puzzles",
+            ];
+            for table in SOLO_USER_TABLES {
+                let sql = format!("DELETE FROM `{table}` WHERE LOWER(`user`) = ?");
+                let _ = sqlx::query(&sql).bind(lc).execute(&pool).await;
+            }
+            let _ = sqlx::query("DELETE FROM `solo_ghosts` WHERE LOWER(`owner`) = ?").bind(lc).execute(&pool).await;
+            let _ =
+                sqlx::query("DELETE FROM `turn_snapshots` WHERE `game_id` NOT IN (SELECT `game_id` FROM `game_lines`)")
+                    .execute(&pool)
+                    .await;
+            pool.close().await;
+        }
+
+        // 3. ladder.db
+        if let Some(pool) = open_existing_sqlite(&dir.join("ladder.db")).await {
+            const LADDER_USER_TABLES: &[&str] = &[
+                "ladder_standings",
+                "ladder_standing",
+                "ladder_games",
+                "ladder_rewards",
+                "ladder_picks",
+                "league_formats",
+                "league_decks",
+            ];
+            for table in LADDER_USER_TABLES {
+                let sql = format!("DELETE FROM `{table}` WHERE LOWER(`user`) = ?");
+                let _ = sqlx::query(&sql).bind(lc).execute(&pool).await;
+            }
+            let subject = format!("user:{lc}");
+            let _ = sqlx::query("DELETE FROM `ladder_rating` WHERE LOWER(`subject`) = ?")
+                .bind(&subject)
+                .execute(&pool)
+                .await;
+            pool.close().await;
+        }
+
+        // 4. user_stats.db
+        if let Some(pool) = open_existing_sqlite(&dir.join("user_stats.db")).await {
+            let _ = sqlx::query("DELETE FROM `user_stats` WHERE LOWER(`name`) = ?").bind(lc).execute(&pool).await;
+            let _ = sqlx::query("DELETE FROM `user_stats` WHERE LOWER(`userName`) = ?").bind(lc).execute(&pool).await;
+            pool.close().await;
+        }
+
+        // 5. web_presence.db
+        if let Some(pool) = open_existing_sqlite(&dir.join("web_presence.db")).await {
+            let _ = sqlx::query("DELETE FROM `web_presence` WHERE LOWER(`name`) = ?").bind(lc).execute(&pool).await;
+            pool.close().await;
+        }
+    }
+
+    async fn send_email(&self, to: &str, subject: &str, body: &str) -> Result<bool, String> {
+        let Some(host) = self.config.mail_smtp_host.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            return Ok(false);
+        };
+        let to = to.trim();
+        if to.is_empty() {
+            return Err("Recipient email address is empty".into());
+        }
+        let port = self.config.mail_smtp_port.unwrap_or(if self.config.mail_smtp_starttls { 587 } else { 465 });
+        let from = self
+            .config
+            .mail_from
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .or_else(|| self.config.mail_user.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+            .unwrap_or("noreply@localhost");
+        let cfg = SmtpRequest {
+            host,
+            port,
+            starttls: self.config.mail_smtp_starttls,
+            user: self.config.mail_user.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+            password: self.config.mail_password.as_deref().unwrap_or(""),
+            from,
+            to,
+            subject,
+            body,
+        };
+        smtp_send(&cfg).await?;
+        Ok(true)
     }
 
     async fn build_settings_json(&self) -> Value {
@@ -4375,6 +5363,380 @@ pub fn base64_decode(input: &str) -> Option<Vec<u8>> {
         }
     }
     Some(out)
+}
+
+pub fn base64url_encode(input: &[u8]) -> String {
+    base64_encode(input).replace('+', "-").replace('/', "_").trim_end_matches('=').to_string()
+}
+
+pub fn base64url_decode(input: &str) -> Option<Vec<u8>> {
+    let mut s: String = input
+        .chars()
+        .filter(|c| !c.is_ascii_whitespace())
+        .map(|c| match c {
+            '-' => '+',
+            '_' => '/',
+            other => other,
+        })
+        .collect();
+    match s.len() % 4 {
+        0 => {}
+        2 => s.push_str("=="),
+        3 => s.push('='),
+        _ => return None,
+    }
+    base64_decode(&s)
+}
+
+fn resolve_oidc_endpoint(base_url: &str, endpoint: &str) -> String {
+    if endpoint.starts_with('/') {
+        if let Ok(base) = url::Url::parse(base_url) {
+            if let Ok(joined) = base.join(endpoint) {
+                return joined.to_string();
+            }
+        }
+    }
+    endpoint.to_string()
+}
+
+fn parse_jwt_parts(jwt: &str) -> Result<(Value, Value, Vec<u8>, Vec<u8>), String> {
+    let mut parts = jwt.split('.');
+    let (Some(hdr_b64), Some(pay_b64), Some(sig_b64), None) = (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return Err("OIDC ID token is not a valid JWT".into());
+    };
+    let hdr_bytes =
+        base64url_decode(hdr_b64).ok_or_else(|| "OIDC ID token header is not valid base64url".to_string())?;
+    let pay_bytes =
+        base64url_decode(pay_b64).ok_or_else(|| "OIDC ID token payload is not valid base64url".to_string())?;
+    let sig_bytes =
+        base64url_decode(sig_b64).ok_or_else(|| "OIDC ID token signature is not valid base64url".to_string())?;
+    let header: Value =
+        serde_json::from_slice(&hdr_bytes).map_err(|_| "OIDC ID token header is not valid JSON".to_string())?;
+    let claims: Value =
+        serde_json::from_slice(&pay_bytes).map_err(|_| "OIDC ID token payload is not valid JSON".to_string())?;
+    let signing_input = format!("{hdr_b64}.{pay_b64}").into_bytes();
+    Ok((header, claims, signing_input, sig_bytes))
+}
+
+fn verify_jws_with_jwks(alg: &str, kid: Option<&str>, signing_input: &[u8], sig: &[u8], jwks: &Value) -> bool {
+    let Some(keys) = jwks.get("keys").and_then(Value::as_array) else {
+        return false;
+    };
+    for key in keys {
+        if let Some(wanted_kid) = kid.filter(|k| !k.is_empty()) {
+            if key.get("kid").and_then(Value::as_str) != Some(wanted_kid) {
+                continue;
+            }
+        }
+        if let Some(use_str) = key.get("use").and_then(Value::as_str) {
+            if use_str != "sig" {
+                continue;
+            }
+        }
+        if verify_jws_with_jwk(alg, signing_input, sig, key) {
+            return true;
+        }
+    }
+    false
+}
+
+fn verify_jws_with_jwk(alg: &str, signing_input: &[u8], sig: &[u8], key: &Value) -> bool {
+    use ring::signature;
+    let kty = key.get("kty").and_then(Value::as_str).unwrap_or("");
+    match alg {
+        "RS256" | "RS384" | "RS512" | "PS256" | "PS384" | "PS512" if kty == "RSA" => {
+            let (Some(n_b64), Some(e_b64)) =
+                (key.get("n").and_then(Value::as_str), key.get("e").and_then(Value::as_str))
+            else {
+                return false;
+            };
+            let (Some(n), Some(e)) = (base64url_decode(n_b64), base64url_decode(e_b64)) else {
+                return false;
+            };
+            let params: &signature::RsaParameters = match alg {
+                "RS256" => &signature::RSA_PKCS1_2048_8192_SHA256,
+                "RS384" => &signature::RSA_PKCS1_2048_8192_SHA384,
+                "RS512" => &signature::RSA_PKCS1_2048_8192_SHA512,
+                "PS256" => &signature::RSA_PSS_2048_8192_SHA256,
+                "PS384" => &signature::RSA_PSS_2048_8192_SHA384,
+                "PS512" => &signature::RSA_PSS_2048_8192_SHA512,
+                _ => return false,
+            };
+            signature::RsaPublicKeyComponents { n, e }.verify(params, signing_input, sig).is_ok()
+        }
+        "ES256" | "ES384" if kty == "EC" => {
+            let expected_crv = if alg == "ES256" { "P-256" } else { "P-384" };
+            let coord_len = if alg == "ES256" { 32 } else { 48 };
+            if key.get("crv").and_then(Value::as_str) != Some(expected_crv) {
+                return false;
+            }
+            let (Some(x_b64), Some(y_b64)) =
+                (key.get("x").and_then(Value::as_str), key.get("y").and_then(Value::as_str))
+            else {
+                return false;
+            };
+            let (Some(x), Some(y)) = (base64url_decode(x_b64), base64url_decode(y_b64)) else {
+                return false;
+            };
+            if x.len() > coord_len || y.len() > coord_len {
+                return false;
+            }
+            let mut uncompressed = vec![0u8; 1 + coord_len * 2];
+            uncompressed[0] = 0x04;
+            uncompressed[1 + (coord_len - x.len())..1 + coord_len].copy_from_slice(&x);
+            uncompressed[1 + coord_len + (coord_len - y.len())..].copy_from_slice(&y);
+            let verify_alg =
+                if alg == "ES256" { &signature::ECDSA_P256_SHA256_FIXED } else { &signature::ECDSA_P384_SHA384_FIXED };
+            signature::UnparsedPublicKey::new(verify_alg, uncompressed).verify(signing_input, sig).is_ok()
+        }
+        _ => false,
+    }
+}
+
+fn extract_oidc_groups(claims: &Value, groups_claim: &str) -> Vec<String> {
+    let claim = if groups_claim.trim().is_empty() { "groups" } else { groups_claim.trim() };
+    match claims.get(claim) {
+        Some(Value::Array(arr)) => {
+            arr.iter().filter_map(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
+        }
+        Some(Value::String(s)) => s.split(',').map(str::trim).filter(|g| !g.is_empty()).map(str::to_string).collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn suggest_oidc_name(display: &str, sub: &str) -> String {
+    let src = if !display.trim().is_empty() { display.trim() } else { sub.trim() };
+    let mut name: String =
+        src.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).take(14).collect();
+    while name.len() < 3 {
+        name.push('_');
+    }
+    name
+}
+
+struct SmtpRequest<'a> {
+    host: &'a str,
+    port: u16,
+    starttls: bool,
+    user: Option<&'a str>,
+    password: &'a str,
+    from: &'a str,
+    to: &'a str,
+    subject: &'a str,
+    body: &'a str,
+}
+
+enum SmtpStream {
+    Plain(tokio::io::BufReader<tokio::net::TcpStream>),
+    Tls(Box<tokio::io::BufReader<tokio_rustls::client::TlsStream<tokio::net::TcpStream>>>),
+}
+
+impl SmtpStream {
+    async fn read_reply(&mut self) -> Result<(u16, String), String> {
+        use tokio::io::AsyncBufReadExt;
+        let mut full = String::new();
+        let mut code = 0u16;
+        loop {
+            let mut line = String::new();
+            let n = match self {
+                Self::Plain(r) => r.read_line(&mut line).await,
+                Self::Tls(r) => r.read_line(&mut line).await,
+            }
+            .map_err(|e| format!("SMTP read error: {e}"))?;
+            if n == 0 {
+                return Err("SMTP server closed connection unexpectedly".into());
+            }
+            let trimmed = line.trim_end_matches(['\r', '\n']);
+            if trimmed.len() >= 3 {
+                if let Ok(c) = trimmed[..3].parse::<u16>() {
+                    code = c;
+                }
+            }
+            if !full.is_empty() {
+                full.push('\n');
+            }
+            full.push_str(trimmed);
+            // Multi-line SMTP replies have '-' at byte 3; final line has ' ' or ends at 3 chars
+            if trimmed.len() < 4 || trimmed.as_bytes()[3] != b'-' {
+                return Ok((code, full));
+            }
+        }
+    }
+
+    async fn write_all(&mut self, data: &[u8]) -> Result<(), String> {
+        use tokio::io::AsyncWriteExt;
+        match self {
+            Self::Plain(r) => {
+                r.get_mut().write_all(data).await.map_err(|e| format!("SMTP write error: {e}"))?;
+                r.get_mut().flush().await.map_err(|e| format!("SMTP flush error: {e}"))?;
+            }
+            Self::Tls(r) => {
+                r.get_mut().write_all(data).await.map_err(|e| format!("SMTP TLS write error: {e}"))?;
+                r.get_mut().flush().await.map_err(|e| format!("SMTP TLS flush error: {e}"))?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn command(&mut self, cmd: &str) -> Result<(u16, String), String> {
+        self.write_all(format!("{cmd}\r\n").as_bytes()).await?;
+        self.read_reply().await
+    }
+}
+
+fn smtp_tls_connector() -> Result<tokio_rustls::TlsConnector, String> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("TLS protocol config error: {e}"))?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    Ok(tokio_rustls::TlsConnector::from(Arc::new(config)))
+}
+
+fn sanitize_smtp_header(s: &str) -> String {
+    s.chars().filter(|&c| c != '\r' && c != '\n').collect()
+}
+
+fn dot_stuff_smtp_body(body: &str) -> String {
+    let mut out = String::with_capacity(body.len() + 16);
+    for line in body.replace("\r\n", "\n").split('\n') {
+        if line.starts_with('.') {
+            out.push('.');
+        }
+        out.push_str(line);
+        out.push_str("\r\n");
+    }
+    out
+}
+
+async fn smtp_send(req: &SmtpRequest<'_>) -> Result<(), String> {
+    tokio::time::timeout(Duration::from_secs(10), smtp_send_inner(req))
+        .await
+        .map_err(|_| "SMTP delivery timed out".to_string())?
+}
+
+async fn smtp_send_inner(req: &SmtpRequest<'_>) -> Result<(), String> {
+    let from = sanitize_smtp_header(req.from);
+    let to = sanitize_smtp_header(req.to);
+    let subject = sanitize_smtp_header(req.subject);
+    if from.is_empty() || to.is_empty() {
+        return Err("SMTP from/to address cannot be empty".into());
+    }
+
+    let use_starttls = req.starttls || req.port == 587;
+    let use_implicit_tls = !use_starttls && req.port == 465;
+
+    let tcp = tokio::net::TcpStream::connect((req.host, req.port))
+        .await
+        .map_err(|e| format!("SMTP connect failed ({}:{}): {e}", req.host, req.port))?;
+
+    let mut stream = if use_implicit_tls {
+        let connector = smtp_tls_connector()?;
+        let server_name = rustls_pki_types::ServerName::try_from(req.host.to_string())
+            .map_err(|e| format!("Invalid SMTP TLS host '{}': {e}", req.host))?;
+        let tls = connector.connect(server_name, tcp).await.map_err(|e| format!("SMTPS TLS handshake failed: {e}"))?;
+        SmtpStream::Tls(Box::new(tokio::io::BufReader::new(tls)))
+    } else {
+        SmtpStream::Plain(tokio::io::BufReader::new(tcp))
+    };
+
+    let (code, reply) = stream.read_reply().await?;
+    if code != 220 {
+        return Err(format!("SMTP greeting rejected ({code}): {reply}"));
+    }
+
+    let (code, mut ehlo_reply) = stream.command("EHLO playmat.local").await?;
+    if code != 250 {
+        return Err(format!("SMTP EHLO failed ({code}): {ehlo_reply}"));
+    }
+
+    if use_starttls {
+        let (code, reply) = stream.command("STARTTLS").await?;
+        if code != 220 {
+            return Err(format!("SMTP STARTTLS rejected ({code}): {reply}"));
+        }
+        let SmtpStream::Plain(buf_tcp) = stream else {
+            return Err("SMTP stream already using TLS".into());
+        };
+        let tcp = buf_tcp.into_inner();
+        let connector = smtp_tls_connector()?;
+        let server_name = rustls_pki_types::ServerName::try_from(req.host.to_string())
+            .map_err(|e| format!("Invalid SMTP TLS host '{}': {e}", req.host))?;
+        let tls =
+            connector.connect(server_name, tcp).await.map_err(|e| format!("SMTP STARTTLS handshake failed: {e}"))?;
+        stream = SmtpStream::Tls(Box::new(tokio::io::BufReader::new(tls)));
+        let (code, reply) = stream.command("EHLO playmat.local").await?;
+        if code != 250 {
+            return Err(format!("SMTP post-STARTTLS EHLO failed ({code}): {reply}"));
+        }
+        ehlo_reply = reply;
+    }
+
+    if let Some(user) = req.user.filter(|u| !u.is_empty()) {
+        let caps_upper = ehlo_reply.to_ascii_uppercase();
+        if caps_upper.contains("LOGIN") && !caps_upper.contains("PLAIN") {
+            let (code, reply) = stream.command("AUTH LOGIN").await?;
+            if code != 334 {
+                return Err(format!("SMTP AUTH LOGIN failed ({code}): {reply}"));
+            }
+            let (code, reply) = stream.command(&base64_encode(user.as_bytes())).await?;
+            if code != 334 {
+                return Err(format!("SMTP AUTH LOGIN username rejected ({code}): {reply}"));
+            }
+            let (code, reply) = stream.command(&base64_encode(req.password.as_bytes())).await?;
+            if code != 235 {
+                return Err(format!("SMTP AUTH LOGIN password rejected ({code}): {reply}"));
+            }
+        } else {
+            let mut cred = Vec::with_capacity(user.len() + req.password.len() + 2);
+            cred.push(0);
+            cred.extend_from_slice(user.as_bytes());
+            cred.push(0);
+            cred.extend_from_slice(req.password.as_bytes());
+            let (code, reply) = stream.command(&format!("AUTH PLAIN {}", base64_encode(&cred))).await?;
+            if code != 235 {
+                return Err(format!("SMTP AUTH PLAIN failed ({code}): {reply}"));
+            }
+        }
+    }
+
+    let (code, reply) = stream.command(&format!("MAIL FROM:<{from}>")).await?;
+    if code != 250 {
+        return Err(format!("SMTP MAIL FROM rejected ({code}): {reply}"));
+    }
+
+    let (code, reply) = stream.command(&format!("RCPT TO:<{to}>")).await?;
+    if code != 250 && code != 251 {
+        return Err(format!("SMTP RCPT TO rejected ({code}): {reply}"));
+    }
+
+    let (code, reply) = stream.command("DATA").await?;
+    if code != 354 {
+        return Err(format!("SMTP DATA rejected ({code}): {reply}"));
+    }
+
+    let message = format!(
+        "From: {from}\r\n\
+         To: {to}\r\n\
+         Subject: {subject}\r\n\
+         MIME-Version: 1.0\r\n\
+         Content-Type: text/plain; charset=UTF-8\r\n\
+         \r\n\
+         {}.\r\n",
+        dot_stuff_smtp_body(req.body)
+    );
+    stream.write_all(message.as_bytes()).await?;
+    let (code, reply) = stream.read_reply().await?;
+    if code != 250 {
+        return Err(format!("SMTP message rejected ({code}): {reply}"));
+    }
+
+    let _ = stream.command("QUIT").await;
+    Ok(())
 }
 
 fn random_bytes(len: usize) -> Vec<u8> {
@@ -4751,5 +6113,766 @@ mod tests {
         assert_eq!(fallback.oidc_name, "Legacy OIDC");
         assert_eq!(fallback.trusted_header.as_deref(), Some("X-Legacy-User"));
         assert!(fallback.passwords_off);
+
+        // OIDC admin group / scope / groups claim and SMTP fields
+        let extra_keys = [
+            "XMAGE_OIDC_ADMIN_GROUP",
+            "XMAGE_OIDC_SCOPE",
+            "XMAGE_OIDC_GROUPS_CLAIM",
+            "XMAGE_MAIL_SMTP_PORT",
+            "XMAGE_MAIL_USER",
+            "XMAGE_MAIL_PASSWORD",
+            "XMAGE_MAIL_FROM",
+            "XMAGE_MAIL_SMTP_STARTTLS",
+        ];
+        let extra_saved = extra_keys.iter().map(|&k| (k, std::env::var(k).ok())).collect();
+        let _extra_guard = EnvGuard(extra_saved);
+        std::env::set_var("XMAGE_OIDC_ADMIN_GROUP", "playmat-admins");
+        std::env::set_var("XMAGE_OIDC_SCOPE", "openid profile email roles");
+        std::env::set_var("XMAGE_OIDC_GROUPS_CLAIM", "roles");
+        std::env::set_var("XMAGE_MAIL_SMTP_PORT", "587");
+        std::env::set_var("XMAGE_MAIL_USER", "bot@example.com");
+        std::env::set_var("XMAGE_MAIL_PASSWORD", "pw");
+        std::env::set_var("XMAGE_MAIL_FROM", "noreply@example.com");
+        std::env::set_var("XMAGE_MAIL_SMTP_STARTTLS", "true");
+        let extra = ServerConfig::from_env();
+        assert_eq!(extra.oidc_admin_group.as_deref(), Some("playmat-admins"));
+        assert_eq!(extra.oidc_scope, "openid profile email roles");
+        assert_eq!(extra.oidc_groups_claim, "roles");
+        assert_eq!(extra.mail_smtp_port, Some(587));
+        assert_eq!(extra.mail_user.as_deref(), Some("bot@example.com"));
+        assert_eq!(extra.mail_password.as_deref(), Some("pw"));
+        assert_eq!(extra.mail_from.as_deref(), Some("noreply@example.com"));
+        assert!(extra.mail_smtp_starttls);
+    }
+
+    fn sign_es256_jwt(key_pair: &ring::signature::EcdsaKeyPair, kid: &str, claims: &Value) -> String {
+        let header = json!({"alg": "ES256", "typ": "JWT", "kid": kid});
+        let h_b64 = base64url_encode(header.to_string().as_bytes());
+        let p_b64 = base64url_encode(claims.to_string().as_bytes());
+        let signing_input = format!("{h_b64}.{p_b64}");
+        let rng = ring::rand::SystemRandom::new();
+        let sig = key_pair.sign(&rng, signing_input.as_bytes()).unwrap();
+        let s_b64 = base64url_encode(sig.as_ref());
+        format!("{signing_input}.{s_b64}")
+    }
+
+    async fn spawn_mock_http<F>(handler: F) -> (std::net::SocketAddr, tokio::task::JoinHandle<()>)
+    where
+        F: Fn(String, String, String, String) -> (u16, String) + Send + Sync + 'static,
+    {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let handler = Arc::new(handler);
+        let task = tokio::spawn(async move {
+            loop {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    break;
+                };
+                let handler = handler.clone();
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 16384];
+                    let mut total = 0usize;
+                    let header_end;
+                    loop {
+                        let Ok(n) = stream.read(&mut buf[total..]).await else {
+                            return;
+                        };
+                        if n == 0 {
+                            return;
+                        }
+                        total += n;
+                        if let Some(pos) = buf[..total].windows(4).position(|w| w == b"\r\n\r\n") {
+                            header_end = pos + 4;
+                            break;
+                        }
+                        if total == buf.len() {
+                            return;
+                        }
+                    }
+                    let head_str = String::from_utf8_lossy(&buf[..header_end]).to_string();
+                    let content_len: usize = head_str
+                        .lines()
+                        .find_map(|l| {
+                            let (k, v) = l.split_once(':')?;
+                            k.eq_ignore_ascii_case("content-length").then(|| v.trim().parse().ok()).flatten()
+                        })
+                        .unwrap_or(0);
+                    let auth = head_str
+                        .lines()
+                        .find_map(|l| {
+                            let (k, v) = l.split_once(':')?;
+                            k.eq_ignore_ascii_case("authorization").then(|| v.trim().to_string())
+                        })
+                        .unwrap_or_default();
+                    let mut body = buf[header_end..total].to_vec();
+                    while body.len() < content_len {
+                        let mut tmp = vec![0u8; (content_len - body.len()).min(4096)];
+                        let Ok(n) = stream.read(&mut tmp).await else {
+                            break;
+                        };
+                        if n == 0 {
+                            break;
+                        }
+                        body.extend_from_slice(&tmp[..n]);
+                    }
+                    let first = head_str.lines().next().unwrap_or("");
+                    let mut parts = first.split_whitespace();
+                    let method = parts.next().unwrap_or("").to_string();
+                    let path = parts.next().unwrap_or("").to_string();
+                    let body_str = String::from_utf8_lossy(&body).to_string();
+                    let (status, resp_body) = handler(method, path, auth, body_str);
+                    let resp = format!(
+                        "HTTP/1.1 {status} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{resp_body}",
+                        resp_body.len()
+                    );
+                    let _ = stream.write_all(resp.as_bytes()).await;
+                });
+            }
+        });
+        (addr, task)
+    }
+
+    #[tokio::test]
+    async fn oidc_full_discovery_token_jwks_and_admin_group_flow() {
+        use ring::signature::KeyPair;
+        let rng = ring::rand::SystemRandom::new();
+        let pkcs8 =
+            ring::signature::EcdsaKeyPair::generate_pkcs8(&ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING, &rng)
+                .unwrap();
+        let key_pair = Arc::new(
+            ring::signature::EcdsaKeyPair::from_pkcs8(
+                &ring::signature::ECDSA_P256_SHA256_FIXED_SIGNING,
+                pkcs8.as_ref(),
+                &rng,
+            )
+            .unwrap(),
+        );
+        let pub_bytes = key_pair.public_key().as_ref();
+        assert_eq!(pub_bytes.len(), 65);
+        assert_eq!(pub_bytes[0], 0x04);
+        let jwk_x = base64url_encode(&pub_bytes[1..33]);
+        let jwk_y = base64url_encode(&pub_bytes[33..65]);
+
+        let expected_nonce: Arc<Mutex<String>> = Arc::new(Mutex::new(String::new()));
+        let expected_nonce_srv = expected_nonce.clone();
+        let kp_srv = key_pair.clone();
+        let issuer_slot: Arc<Mutex<String>> = Arc::new(Mutex::new(String::new()));
+        let issuer_srv = issuer_slot.clone();
+
+        let (addr, server) = spawn_mock_http(move |method, path, _auth, body| {
+            let issuer = issuer_srv.lock().unwrap().clone();
+            match (method.as_str(), path.as_str()) {
+                ("GET", "/.well-known/openid-configuration") => (
+                    200,
+                    json!({
+                        "issuer": issuer,
+                        "authorization_endpoint": "/oauth/authorize",
+                        "token_endpoint": "/oauth/token",
+                        "jwks_uri": "/oauth/jwks",
+                        "userinfo_endpoint": "/oauth/userinfo",
+                        "end_session_endpoint": "/oauth/logout",
+                        "id_token_signing_alg_values_supported": ["ES256"]
+                    })
+                    .to_string(),
+                ),
+                ("GET", "/oauth/jwks") => (
+                    200,
+                    json!({
+                        "keys": [{
+                            "kty": "EC",
+                            "crv": "P-256",
+                            "use": "sig",
+                            "kid": "k1",
+                            "x": jwk_x,
+                            "y": jwk_y
+                        }]
+                    })
+                    .to_string(),
+                ),
+                ("POST", "/oauth/token") => {
+                    assert!(body.contains("grant_type=authorization_code"));
+                    assert!(body.contains("client_id=playmat-cid"));
+                    assert!(body.contains("client_secret=playmat-secret"));
+                    let nonce = expected_nonce_srv.lock().unwrap().clone();
+                    let exp = (now_ms() / 1000) + 3600;
+                    let claims = json!({
+                        "iss": issuer,
+                        "sub": "sub-alice-001",
+                        "aud": "playmat-cid",
+                        "exp": exp,
+                        "nonce": nonce,
+                        "preferred_username": "AliceOIDC",
+                        "email": "alice@idp.example",
+                        "email_verified": true,
+                        "groups": ["players", "PlaymatAdmins"]
+                    });
+                    let mut jwt = sign_es256_jwt(&kp_srv, "k1", &claims);
+                    if body.contains("code=tampered-code") {
+                        jwt.push_str("AA");
+                    }
+                    (200, json!({"access_token": "at-123", "id_token": jwt}).to_string())
+                }
+                _ => (404, json!({"error": "not found"}).to_string()),
+            }
+        })
+        .await;
+
+        let issuer = format!("http://{addr}");
+        *issuer_slot.lock().unwrap() = issuer.clone();
+
+        let cfg = ServerConfig {
+            accounts: true,
+            oidc_issuer: Some(issuer.clone()),
+            oidc_client_id: Some("playmat-cid".into()),
+            oidc_client_secret: Some("playmat-secret".into()),
+            oidc_admin_group: Some("playmatadmins".into()),
+            public_url: "https://playmat.example".into(),
+            ..ServerConfig::default()
+        };
+        let mgr = SessionManager::in_memory(cfg).await.unwrap();
+        let caller = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+
+        // 1. oidcStart fetches discovery doc and uses discovered authorization_endpoint + groups scope
+        let Outcome::Result(Value::String(auth_url)) = mgr.call(&caller, &req("oidcStart", vec![])).await else {
+            panic!("expected oidcStart url");
+        };
+        assert!(auth_url.starts_with(&format!("http://{addr}/oauth/authorize?")));
+        assert!(auth_url.contains("groups"));
+        let parsed = url::Url::parse(&auth_url).unwrap();
+        let mut state = String::new();
+        let mut nonce = String::new();
+        for (k, v) in parsed.query_pairs() {
+            if k == "state" {
+                state = v.into_owned();
+            } else if k == "nonce" {
+                nonce = v.into_owned();
+            }
+        }
+        assert!(!state.is_empty());
+        assert!(!nonce.is_empty());
+        *expected_nonce.lock().unwrap() = nonce.clone();
+
+        // 2. Tampered signature is rejected
+        let bad = mgr.call(&caller, &req("oidcFinish", vec![json!(state), json!("tampered-code")])).await;
+        assert!(matches!(bad, Outcome::Error { .. }), "tampered JWT must be rejected");
+
+        // 3. Valid token exchange succeeds and flags oidcAdmin + returns idTokenRef
+        let Outcome::Result(finished) =
+            mgr.call(&caller, &req("oidcFinish", vec![json!(state), json!("good-code")])).await
+        else {
+            panic!("expected oidcFinish result");
+        };
+        assert_eq!(finished["userName"], "AliceOIDC");
+        assert_eq!(finished["oidcAdmin"], true);
+        let remember = finished["rememberToken"].as_str().unwrap().to_string();
+        let id_token_ref = finished["idTokenRef"].as_str().unwrap().to_string();
+
+        // 4. connectUser with rememberToken + idTokenRef grants owner role via oidc_admin_group
+        let (tx, _rx) = mpsc::unbounded_channel();
+        mgr.register_connection(1, "127.0.0.1", tx);
+        let connected = mgr
+            .call(
+                &caller,
+                &req(
+                    "connectUser",
+                    vec![
+                        json!("AliceOIDC"),
+                        json!(""),
+                        json!("sid-oidc-1"),
+                        json!(""),
+                        json!(""),
+                        json!(""),
+                        json!(remember),
+                        json!(id_token_ref),
+                    ],
+                ),
+            )
+            .await;
+        assert_eq!(connected, Outcome::Result(json!(true)));
+
+        let authed = Caller {
+            user: Some("AliceOIDC".into()),
+            account: true,
+            session_id: Some("sid-oidc-1".into()),
+            connection: 1,
+            ip: "127.0.0.1".into(),
+            ..Caller::default()
+        };
+        let Outcome::Result(staff) = mgr.call(&authed, &req("staffMe", vec![])).await else {
+            panic!("expected staffMe");
+        };
+        assert_eq!(staff["role"], "owner");
+
+        // 5. oidcLogout uses discovered end_session_endpoint
+        let Outcome::Result(logout) = mgr.call(&authed, &req("oidcLogout", vec![])).await else {
+            panic!("expected oidcLogout");
+        };
+        assert!(logout["url"].as_str().unwrap().starts_with(&format!("http://{addr}/oauth/logout?")));
+        assert!(logout["url"].as_str().unwrap().contains("id_token_hint="));
+
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn oidc_userinfo_fallback_and_local_verified_id() {
+        let issuer_slot: Arc<Mutex<String>> = Arc::new(Mutex::new(String::new()));
+        let issuer_srv = issuer_slot.clone();
+        let (addr, server) = spawn_mock_http(move |method, path, auth, _body| {
+            let issuer = issuer_srv.lock().unwrap().clone();
+            match (method.as_str(), path.as_str()) {
+                ("GET", "/.well-known/openid-configuration") => (
+                    200,
+                    json!({
+                        "issuer": issuer,
+                        "authorization_endpoint": "/authorize",
+                        "token_endpoint": "/token",
+                        "userinfo_endpoint": "/userinfo"
+                    })
+                    .to_string(),
+                ),
+                ("POST", "/token") => (200, json!({"access_token": "ui-access-token"}).to_string()),
+                ("GET", "/userinfo") if auth == "Bearer ui-access-token" => (
+                    200,
+                    json!({
+                        "sub": "ui-sub-42",
+                        "preferred_username": "UserInfoBob",
+                        "email": "bob@userinfo.example",
+                        "email_verified": true
+                    })
+                    .to_string(),
+                ),
+                _ => (401, json!({"error": "unauthorized"}).to_string()),
+            }
+        })
+        .await;
+
+        let issuer = format!("http://{addr}");
+        *issuer_slot.lock().unwrap() = issuer.clone();
+
+        let cfg = ServerConfig {
+            accounts: true,
+            oidc_issuer: Some(issuer),
+            oidc_client_id: Some("cid-ui".into()),
+            oidc_client_secret: Some("sec-ui".into()),
+            ..ServerConfig::default()
+        };
+        let mgr = SessionManager::in_memory(cfg).await.unwrap();
+        let caller = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+
+        // 1. userinfo_endpoint fallback when token endpoint returns only access_token
+        let Outcome::Result(Value::String(auth_url)) = mgr.call(&caller, &req("oidcStart", vec![])).await else {
+            panic!("expected oidcStart url");
+        };
+        let state = url::Url::parse(&auth_url)
+            .unwrap()
+            .query_pairs()
+            .find_map(|(k, v)| (k == "state").then(|| v.into_owned()))
+            .unwrap();
+        let Outcome::Result(res) = mgr.call(&caller, &req("oidcFinish", vec![json!(state), json!("code-ui")])).await
+        else {
+            panic!("expected userinfo fallback result");
+        };
+        assert_eq!(res["userName"], "UserInfoBob");
+
+        // 2. Existing local/test verified_id behavior continues working without hitting network
+        mgr.live.lock().unwrap().oauth_states.insert(
+            "local-state".into(),
+            OAuthState {
+                provider: "oidc".into(),
+                created_at: now_ms(),
+                nonce: None,
+                resume_secret: None,
+                verified_id: Some("local-sub-99".into()),
+                verified_login: Some("LocalCarol".into()),
+                verified_email: Some("carol@local.test".into()),
+                verified_email_verified: true,
+                verified_groups: Vec::new(),
+                verified_id_token: None,
+                verified_id_token_exp: 0,
+            },
+        );
+        let Outcome::Result(local_res) =
+            mgr.call(&caller, &req("oidcFinish", vec![json!("local-state"), json!("ignored")])).await
+        else {
+            panic!("expected local verified_id result");
+        };
+        assert_eq!(local_res["userName"], "LocalCarol");
+        assert!(local_res["rememberToken"].as_str().is_some_and(|s| !s.is_empty()));
+
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn smtp_delivery_and_unconfigured_fallback() {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+        #[derive(Debug, Default)]
+        struct ReceivedMail {
+            auth: String,
+            mail_from: String,
+            rcpt_to: String,
+            data: String,
+        }
+
+        let received: Arc<Mutex<Vec<ReceivedMail>>> = Arc::new(Mutex::new(Vec::new()));
+        let received_srv = received.clone();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let smtp_port = listener.local_addr().unwrap().port();
+        let smtp_task = tokio::spawn(async move {
+            loop {
+                let Ok((stream, _)) = listener.accept().await else {
+                    break;
+                };
+                let received_srv = received_srv.clone();
+                tokio::spawn(async move {
+                    let mut reader = BufReader::new(stream);
+                    let _ = reader.get_mut().write_all(b"220 mock.smtp ESMTP\r\n").await;
+                    let mut mail = ReceivedMail::default();
+                    let mut line = String::new();
+                    loop {
+                        line.clear();
+                        let Ok(n) = reader.read_line(&mut line).await else {
+                            break;
+                        };
+                        if n == 0 {
+                            break;
+                        }
+                        let cmd = line.trim_end_matches(['\r', '\n']);
+                        let upper = cmd.to_ascii_uppercase();
+                        if upper.starts_with("EHLO") || upper.starts_with("HELO") {
+                            let _ = reader.get_mut().write_all(b"250-mock.smtp\r\n250 AUTH PLAIN\r\n").await;
+                        } else if upper.starts_with("AUTH PLAIN ") {
+                            mail.auth = cmd["AUTH PLAIN ".len()..].to_string();
+                            let _ = reader.get_mut().write_all(b"235 Authentication successful\r\n").await;
+                        } else if upper.starts_with("MAIL FROM:") {
+                            mail.mail_from = cmd["MAIL FROM:".len()..].trim().to_string();
+                            let _ = reader.get_mut().write_all(b"250 OK\r\n").await;
+                        } else if upper.starts_with("RCPT TO:") {
+                            mail.rcpt_to = cmd["RCPT TO:".len()..].trim().to_string();
+                            let _ = reader.get_mut().write_all(b"250 OK\r\n").await;
+                        } else if upper == "DATA" {
+                            let _ = reader.get_mut().write_all(b"354 End data with <CR><LF>.<CR><LF>\r\n").await;
+                            let mut body = String::new();
+                            loop {
+                                line.clear();
+                                let Ok(n) = reader.read_line(&mut line).await else {
+                                    break;
+                                };
+                                if n == 0 || line == ".\r\n" || line == ".\n" {
+                                    break;
+                                }
+                                body.push_str(&line);
+                            }
+                            mail.data = body;
+                            received_srv.lock().unwrap().push(std::mem::take(&mut mail));
+                            let _ = reader.get_mut().write_all(b"250 Queued\r\n").await;
+                        } else if upper == "QUIT" {
+                            let _ = reader.get_mut().write_all(b"221 Bye\r\n").await;
+                            break;
+                        } else {
+                            let _ = reader.get_mut().write_all(b"500 Unknown\r\n").await;
+                        }
+                    }
+                });
+            }
+        });
+
+        let cfg = ServerConfig {
+            accounts: true,
+            owner: "Boss".into(),
+            server_name: "TestPlaymat".into(),
+            mail_configured: true,
+            mail_smtp_host: Some("127.0.0.1".into()),
+            mail_smtp_port: Some(smtp_port),
+            mail_user: Some("mailer".into()),
+            mail_password: Some("secretpw".into()),
+            mail_from: Some("noreply@playmat.test".into()),
+            mail_smtp_starttls: false,
+            ..ServerConfig::default()
+        };
+        let mgr = SessionManager::in_memory(cfg).await.unwrap();
+        let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        assert_eq!(
+            mgr.call(
+                &c1,
+                &req(
+                    "authRegister",
+                    vec![json!("s1"), json!("Alice"), json!("password123"), json!("alice@example.com")]
+                )
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+
+        // 1. authSendTokenToEmail delivers reset code over SMTP
+        assert_eq!(
+            mgr.call(&c1, &req("authSendTokenToEmail", vec![json!("s1"), json!("alice@example.com")])).await,
+            Outcome::Result(json!(true))
+        );
+        // 2. accountEmailVerifyStart delivers verification code over SMTP
+        let alice = Caller {
+            user: Some("Alice".into()),
+            account: true,
+            connection: 1,
+            ip: "127.0.0.1".into(),
+            ..Caller::default()
+        };
+        assert_eq!(mgr.call(&alice, &req("accountEmailVerifyStart", vec![])).await, Outcome::Result(json!(true)));
+        // 3. adminResetCode delivers reset code and returns emailed: true
+        let boss = Caller {
+            user: Some("Boss".into()),
+            account: true,
+            connection: 2,
+            ip: "127.0.0.1".into(),
+            ..Caller::default()
+        };
+        let Outcome::Result(reset_resp) =
+            mgr.call(&boss, &req("adminResetCode", vec![json!("Alice"), json!("forgot")])).await
+        else {
+            panic!("expected adminResetCode result");
+        };
+        assert_eq!(reset_resp["emailed"], true);
+        let staff_code = reset_resp["code"].as_str().unwrap().to_string();
+
+        {
+            let mails = received.lock().unwrap();
+            assert_eq!(mails.len(), 3, "expected 3 emails sent via SMTP");
+            let expected_auth = base64_encode(b"\0mailer\0secretpw");
+            for m in mails.iter() {
+                assert_eq!(m.auth, expected_auth);
+                assert_eq!(m.mail_from, "<noreply@playmat.test>");
+                assert_eq!(m.rcpt_to, "<alice@example.com>");
+            }
+            assert!(mails[0].data.contains("Subject: Password reset code for TestPlaymat"));
+            assert!(mails[1].data.contains("Subject: Confirm your email on TestPlaymat"));
+            assert!(mails[2].data.contains("Subject: Password reset code"));
+            assert!(mails[2].data.contains(&staff_code));
+        }
+
+        // Unconfigured SMTP graceful fallback
+        let fallback_mgr =
+            SessionManager::in_memory(ServerConfig { accounts: true, owner: "Boss".into(), ..ServerConfig::default() })
+                .await
+                .unwrap();
+        assert_eq!(
+            fallback_mgr
+                .call(
+                    &c1,
+                    &req(
+                        "authRegister",
+                        vec![json!("s1"), json!("Alice"), json!("password123"), json!("alice@example.com")]
+                    )
+                )
+                .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            fallback_mgr.call(&c1, &req("authSendTokenToEmail", vec![json!("s1"), json!("alice@example.com")])).await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            fallback_mgr.call(&alice, &req("accountEmailVerifyStart", vec![])).await,
+            Outcome::Result(json!(true))
+        );
+        let Outcome::Result(fb_reset) =
+            fallback_mgr.call(&boss, &req("adminResetCode", vec![json!("Alice"), json!("no smtp")])).await
+        else {
+            panic!("expected fallback adminResetCode");
+        };
+        assert_eq!(fb_reset["emailed"], false);
+        assert_eq!(fb_reset["code"].as_str().unwrap().len(), 6);
+
+        smtp_task.abort();
+    }
+
+    #[tokio::test]
+    async fn delete_account_cleans_all_auxiliary_dbs_and_skips_missing() {
+        let dir = std::env::temp_dir().join(format!("playmat-del-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // Populate career.db, solo.db, ladder.db, user_stats.db with rows for Alice and Bob
+        let career = open_sqlite(
+            &dir.join("career.db"),
+            &[
+                "CREATE TABLE profile (user TEXT PRIMARY KEY, coins INTEGER)",
+                "CREATE TABLE cards (user TEXT, name TEXT)",
+                "CREATE TABLE career_named_decks (id TEXT PRIMARY KEY, player TEXT)",
+            ],
+        )
+        .await
+        .unwrap();
+        for (u, c) in [("alice", 500), ("bob", 900)] {
+            sqlx::query("INSERT INTO profile (user, coins) VALUES (?, ?)")
+                .bind(u)
+                .bind(c)
+                .execute(&career)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO cards (user, name) VALUES (?, 'Bolt')").bind(u).execute(&career).await.unwrap();
+            sqlx::query("INSERT INTO career_named_decks (id, player) VALUES (?, ?)")
+                .bind(format!("d-{u}"))
+                .bind(u)
+                .execute(&career)
+                .await
+                .unwrap();
+        }
+        career.close().await;
+
+        let solo = open_sqlite(
+            &dir.join("solo.db"),
+            &[
+                "CREATE TABLE solo_saves (id TEXT PRIMARY KEY, user TEXT)",
+                "CREATE TABLE solo_ghosts (code TEXT PRIMARY KEY, owner TEXT)",
+                "CREATE TABLE user_state (user TEXT, key TEXT, value TEXT)",
+            ],
+        )
+        .await
+        .unwrap();
+        for u in ["Alice", "Bob"] {
+            sqlx::query("INSERT INTO solo_saves (id, user) VALUES (?, ?)")
+                .bind(format!("s-{u}"))
+                .bind(u)
+                .execute(&solo)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO solo_ghosts (code, owner) VALUES (?, ?)")
+                .bind(format!("g-{u}"))
+                .bind(u)
+                .execute(&solo)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO user_state (user, key, value) VALUES (?, 'layout', '{}')")
+                .bind(u)
+                .execute(&solo)
+                .await
+                .unwrap();
+        }
+        solo.close().await;
+
+        let ladder = open_sqlite(
+            &dir.join("ladder.db"),
+            &[
+                "CREATE TABLE ladder_standings (user TEXT, queue TEXT)",
+                "CREATE TABLE ladder_rating (subject TEXT, rating REAL)",
+            ],
+        )
+        .await
+        .unwrap();
+        for (u, sub) in [("Alice", "user:alice"), ("Bob", "user:bob")] {
+            sqlx::query("INSERT INTO ladder_standings (user, queue) VALUES (?, 'standard')")
+                .bind(u)
+                .execute(&ladder)
+                .await
+                .unwrap();
+            sqlx::query("INSERT INTO ladder_rating (subject, rating) VALUES (?, 1600.0)")
+                .bind(sub)
+                .execute(&ladder)
+                .await
+                .unwrap();
+        }
+        ladder.close().await;
+
+        let stats = open_sqlite(
+            &dir.join("user_stats.db"),
+            &["CREATE TABLE user_stats (name TEXT PRIMARY KEY, matches INTEGER)"],
+        )
+        .await
+        .unwrap();
+        for u in ["Alice", "Bob"] {
+            sqlx::query("INSERT INTO user_stats (name, matches) VALUES (?, 10)").bind(u).execute(&stats).await.unwrap();
+        }
+        stats.close().await;
+
+        let cfg = ServerConfig { accounts: true, owner: "Boss".into(), ..ServerConfig::default() };
+        let mgr = SessionManager::open_dir(&dir, cfg.clone()).await.unwrap();
+        let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        for (u, mail) in [("Alice", "alice@example.com"), ("Bob", "bob@example.com")] {
+            assert_eq!(
+                mgr.call(&c1, &req("authRegister", vec![json!("s1"), json!(u), json!("password123"), json!(mail)]))
+                    .await,
+                Outcome::Result(json!(true))
+            );
+        }
+
+        let boss = Caller {
+            user: Some("Boss".into()),
+            account: true,
+            connection: 2,
+            ip: "127.0.0.1".into(),
+            ..Caller::default()
+        };
+        assert_eq!(
+            mgr.call(&boss, &req("adminDeleteAccount", vec![json!("Alice"), json!("user requested deletion")])).await,
+            Outcome::Result(json!(true))
+        );
+
+        // Verify Alice is gone from every auxiliary DB while Bob remains intact
+        let check_count = |file: &str, sql: &str| {
+            let p = dir.join(file);
+            let sql = sql.to_string();
+            async move {
+                let pool = open_existing_sqlite(&p).await.unwrap();
+                let n: i64 = sqlx::query_scalar(&sql).fetch_one(&pool).await.unwrap();
+                pool.close().await;
+                n
+            }
+        };
+        assert_eq!(check_count("career.db", "SELECT COUNT(*) FROM profile WHERE LOWER(user) = 'alice'").await, 0);
+        assert_eq!(check_count("career.db", "SELECT COUNT(*) FROM cards WHERE LOWER(user) = 'alice'").await, 0);
+        assert_eq!(
+            check_count("career.db", "SELECT COUNT(*) FROM career_named_decks WHERE LOWER(player) = 'alice'").await,
+            0
+        );
+        assert_eq!(check_count("career.db", "SELECT COUNT(*) FROM profile WHERE LOWER(user) = 'bob'").await, 1);
+
+        assert_eq!(check_count("solo.db", "SELECT COUNT(*) FROM solo_saves WHERE LOWER(user) = 'alice'").await, 0);
+        assert_eq!(check_count("solo.db", "SELECT COUNT(*) FROM solo_ghosts WHERE LOWER(owner) = 'alice'").await, 0);
+        assert_eq!(check_count("solo.db", "SELECT COUNT(*) FROM user_state WHERE LOWER(user) = 'alice'").await, 0);
+        assert_eq!(check_count("solo.db", "SELECT COUNT(*) FROM solo_saves WHERE LOWER(user) = 'bob'").await, 1);
+
+        assert_eq!(
+            check_count("ladder.db", "SELECT COUNT(*) FROM ladder_standings WHERE LOWER(user) = 'alice'").await,
+            0
+        );
+        assert_eq!(
+            check_count("ladder.db", "SELECT COUNT(*) FROM ladder_rating WHERE subject = 'user:alice'").await,
+            0
+        );
+        assert_eq!(
+            check_count("ladder.db", "SELECT COUNT(*) FROM ladder_standings WHERE LOWER(user) = 'bob'").await,
+            1
+        );
+
+        assert_eq!(
+            check_count("user_stats.db", "SELECT COUNT(*) FROM user_stats WHERE LOWER(name) = 'alice'").await,
+            0
+        );
+        assert_eq!(check_count("user_stats.db", "SELECT COUNT(*) FROM user_stats WHERE LOWER(name) = 'bob'").await, 1);
+
+        // Also test graceful skip when auxiliary DB files do not exist yet
+        let empty_dir = std::env::temp_dir().join(format!("playmat-del-empty-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&empty_dir).unwrap();
+        let mgr2 = SessionManager::open_dir(&empty_dir, cfg).await.unwrap();
+        assert_eq!(
+            mgr2.call(
+                &c1,
+                &req("authRegister", vec![json!("s1"), json!("Eve"), json!("password123"), json!("eve@example.com")])
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            mgr2.call(&boss, &req("adminDeleteAccount", vec![json!("Eve"), json!("cleanup")])).await,
+            Outcome::Result(json!(true))
+        );
+        assert!(!empty_dir.join("career.db").exists());
+        assert!(!empty_dir.join("solo.db").exists());
+        assert!(!empty_dir.join("ladder.db").exists());
+        assert!(!empty_dir.join("user_stats.db").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&empty_dir);
     }
 }

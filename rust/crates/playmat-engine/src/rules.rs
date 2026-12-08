@@ -490,6 +490,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             // "during your next untap step": used up by this one (`UntapStep` applies effects after untapping)
             let turn = game.turn;
             game.dont_untap_next.retain(|(you, _, _, _, at)| !(*you == active && *at < turn));
+            refresh_control(game);
         }
         Step::DeclareAttackers => {
             declare_attackers(game, d, active);
@@ -937,6 +938,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                                 && g.attached(src).is_some_and(|a| {
                                     g.obj(a).zone == Zone::Battlefield && g.obj(a).controller == active
                                 })
+                        } else if who == "enchanted" {
+                            g.obj(src).zone == Zone::Battlefield && g.attached_player(src) == Some(active)
                         } else {
                             Game::whose(who, you, active)
                         }
@@ -1005,7 +1008,13 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             let mut fired = fired;
             for t in fired.iter_mut() {
                 let a = t.ability.and_then(|(i, _)| game.item_def(t).abilities.get(i));
-                if let Some(AbilityDef::TriggeredAbility { on: Trigger::StepBegins { .. }, effects, targets, .. }) = a {
+                if let Some(AbilityDef::TriggeredAbility {
+                    on: Trigger::StepBegins { who, .. },
+                    effects,
+                    targets,
+                    ..
+                }) = a
+                {
                     // also inside "if that player …" (`ConditionalOneShotEffect`: Bandit's Talent's "they lose 2 life")
                     fn at_that_player(e: &EffectDef) -> bool {
                         match e {
@@ -1027,7 +1036,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                             _ => false,
                         }
                     }
-                    if targets.is_empty() && effects.iter().any(at_that_player) {
+                    if targets.is_empty() && (who == "enchanted" || effects.iter().any(at_that_player)) {
                         t.targets = vec![vec![Target::Player(active)]];
                         t.target_zcc = vec![vec![0]];
                     }
@@ -2454,8 +2463,8 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         }
         CostDef::PutCountersSourceCost { .. } => true,
         // `canChooseOrAlreadyChosen`: a permanent to choose, with counters or not
-        CostDef::RemoveCountersFromAmongCost { filter, .. } => {
-            matching(game, filter, seat, id).iter().any(|p| game.obj(*p).controller == seat)
+        CostDef::RemoveCountersFromAmongCost { filter, any_controller, .. } => {
+            matching(game, filter, seat, id).iter().any(|p| *any_controller || game.obj(*p).controller == seat)
         }
         CostDef::ExileTargetCost { filter } => {
             matching(game, filter, seat, id).iter().any(|p| game.obj(*p).controller == seat)
@@ -5930,20 +5939,24 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 continue;
             }
         }
-        if let AbilityDef::KickerAbility { cost: kicker, .. } = a {
-            let q = Query::YesNo { message: format!("Pay Kicker {} ?", kicker) };
-            let pay = loop {
-                match ask(game, d, seat, &q) {
-                    Answer::Bool(b) => break b,
-                    Answer::Stop => return false,
-                    _ => {}
-                }
-            };
-            if pay {
-                let Ok(k) = ManaCost::parse(kicker) else { return false };
-                cost = cost.plus(&k);
-                if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
-                    top.kicked = true;
+        if let AbilityDef::KickerAbility { cost: kicker, extra_costs, .. } = a {
+            for k_str in std::iter::once(kicker).chain(extra_costs.iter()).filter(|s| !s.is_empty()) {
+                let q = Query::YesNo { message: format!("Pay Kicker {} ?", k_str) };
+                let pay = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return false,
+                        _ => {}
+                    }
+                };
+                if pay {
+                    let Ok(k) = ManaCost::parse(k_str) else { return false };
+                    cost = cost.plus(&k);
+                    if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                        top.kicked = true;
+                        top.kicked_costs.push(k_str.clone());
+                    }
+                    game.obj_mut(id).kicked_costs.push(k_str.clone());
                 }
             }
         }
@@ -6906,18 +6919,18 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     };
     let opus = game.obj(spell).mana_spent >= 5;
     let spell_zcc = game.obj(spell).zcc;
-    let spell_kicked = game
-        .stack
-        .iter()
-        .rev()
-        .find(|i| i.card == spell && i.ability.is_none() && i.delayed.is_none())
-        .is_some_and(|i| i.kicked);
+    let spell_item = game.stack.iter().rev().find(|i| i.card == spell && i.ability.is_none() && i.delayed.is_none());
+    let spell_kicked = spell_item.is_some_and(|i| i.kicked);
+    let spell_kicked_costs = spell_item.map(|i| i.kicked_costs.clone()).unwrap_or_default();
     for t in fired.iter_mut() {
         t.x = spell_mv;
         t.cast_spell = Some(spell);
         // a cast trigger of the spell itself: whether it was kicked (Sowing Mycospawn); others: "five or more mana"
         let has_kicker = game.obj(spell).def.abilities.iter().any(|a| matches!(a, AbilityDef::KickerAbility { .. }));
         t.kicked = if t.card == spell && has_kicker { spell_kicked } else { opus };
+        if t.card == spell && has_kicker {
+            t.kicked_costs = spell_kicked_costs.clone();
+        }
         let a = t.ability.and_then(|(i, _)| game.item_def(t).abilities.get(i));
         let to_player = matches!(a, Some(AbilityDef::TriggeredAbility { set_target_pointer_player: true, .. }));
         let to_spell = matches!(
@@ -8283,6 +8296,29 @@ fn pay_unless(
     cost: &[CostDef],
     reason: Option<&str>,
 ) -> Option<bool> {
+    pay_unless_inner(game, d, payer, id, cost, reason, false)
+}
+
+fn pay_unless_rollback(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    payer: Seat,
+    id: ObjId,
+    cost: &[CostDef],
+    reason: Option<&str>,
+) -> Option<bool> {
+    pay_unless_inner(game, d, payer, id, cost, reason, true)
+}
+
+fn pay_unless_inner(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    payer: Seat,
+    id: ObjId,
+    cost: &[CostDef],
+    reason: Option<&str>,
+    rollback: bool,
+) -> Option<bool> {
     // ward—discard a card or pay {2} (Titania, Rugged Rumbler): "<cost>?", then `OrCost.pay` asks which
     if let [c @ CostDef::OrCost { .. }] = cost {
         if !can_pay_cost(game, payer, id, c) {
@@ -8376,7 +8412,7 @@ fn pay_unless(
     }
     let life: i32 = cost.iter().map(|c| if let CostDef::PayLifeCost { amount } = c { *amount } else { 0 }).sum();
     let mana = ability_mana_cost(cost);
-    if game.player(payer).life < life {
+    if !rollback && game.player(payer).life < life {
         return Some(false);
     }
     // ward—{2}, pay 2 life (Gisa, the Hellraiser's `CompositeCost`): the mana, then the life
@@ -8399,20 +8435,30 @@ fn pay_unless(
             _ => {}
         }
     };
+    let before = if rollback && yes { Some(game.clone()) } else { None };
     let paid = yes
         && if both {
-            pay_mana(game, d, payer, &mana) && {
+            pay_mana(game, d, payer, &mana) && game.player(payer).life >= life && {
                 lose_life(game, payer, life);
                 true
             }
         } else if life > 0 {
-            lose_life(game, payer, life);
-            true
+            if game.player(payer).life < life {
+                false
+            } else {
+                lose_life(game, payer, life);
+                true
+            }
         } else {
             pay_mana(game, d, payer, &mana)
         };
     if d.stopped() {
         return None;
+    }
+    if !paid {
+        if let Some(prev) = before {
+            *game = prev;
+        }
     }
     Some(paid)
 }
@@ -8759,17 +8805,43 @@ fn pay_cost_att(
             }
             game.move_to(id, Zone::Exile);
         }
-        // `RemoveCounterCost.pay`: the permanents, then from each with the counters, how many (asked with a choice)
-        CostDef::RemoveCountersFromAmongCost { filter, counter, amount, max } => {
-            let possible: Vec<ObjId> =
-                matching(game, filter, seat, id).into_iter().filter(|p| game.obj(*p).controller == seat).collect();
+        // `RemoveCounterCost.pay`: the permanents, then from each with the counters (or chosen counter kind when
+        // `counter` is empty), how many (asked with a choice)
+        CostDef::RemoveCountersFromAmongCost { filter, counter, amount, max, any_controller } => {
+            let possible: Vec<ObjId> = matching(game, filter, seat, id)
+                .into_iter()
+                .filter(|p| *any_controller || game.obj(*p).controller == seat)
+                .collect();
             let rule = cost_source_rule(game, id);
             let Some(chosen) = choose_in_rounds(game, d, seat, &possible, 1, *max, &rule) else {
                 return false;
             };
             let mut removed = 0;
             for c in chosen {
-                let on = game.obj(c).counter(counter);
+                let kind = if counter.is_empty() {
+                    let kinds: Vec<String> =
+                        game.obj(c).counters.iter().filter(|(_, k)| *k > 0).map(|(name, _)| name.clone()).collect();
+                    match kinds.len() {
+                        0 => continue,
+                        1 => kinds[0].clone(),
+                        _ => {
+                            let q = Query::Choice {
+                                message: format!("Choose a counter to remove from {}", game.obj(c).name()),
+                                choices: kinds.clone(),
+                            };
+                            loop {
+                                match ask(game, d, seat, &q) {
+                                    Answer::Text(t) if kinds.contains(&t) => break t,
+                                    Answer::Stop => return false,
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    counter.clone()
+                };
+                let on = game.obj(c).counter(&kind);
                 if on <= 0 {
                     continue;
                 }
@@ -8787,7 +8859,7 @@ fn pay_cost_att(
                 } else {
                     1
                 };
-                game.obj_mut(c).add_counters(counter, -n);
+                game.obj_mut(c).add_counters(&kind, -n);
                 removed += n;
                 if removed == *amount {
                     break;
@@ -11922,10 +11994,13 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
     }
     if let Some((index, zcc)) = item.ability {
         if let Some(a) = def.abilities.get(index) {
-            if !game.condition_holds(a.intervening_if(), item.controller, id)
-                || !game.pelt_holds(&item)
-                || !game.trigger_check_holds(&item)
-            {
+            let kicked_ok = a.intervening_if().is_none_or(|c| {
+                let own = item.cast_spell.is_none() && game.obj(id).kicked;
+                let costs =
+                    if !item.kicked_costs.is_empty() { item.kicked_costs.as_slice() } else { game.kicked_costs_of(id) };
+                condition_with_kicker(game, c, item.controller, id, item.kicked || own, costs)
+            });
+            if !kicked_ok || !game.pelt_holds(&item) || !game.trigger_check_holds(&item) {
                 return;
             }
         }
@@ -12015,6 +12090,7 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
                         return;
                     }
                     game.obj_mut(id).cast_x = item.x;
+                    game.obj_mut(id).kicked_costs = item.kicked_costs.clone();
                     enter_battlefield(game, d, id, item.controller, item.kicked);
                 } else {
                     game.move_to(id, Zone::Graveyard);
@@ -12033,12 +12109,19 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
                     game.obj_mut(id).attached_to = Some((to, zcc));
                 }
             }
+            game.obj_mut(id).kicked_costs = item.kicked_costs.clone();
             enter_battlefield(game, d, id, item.controller, item.kicked);
-            if let Some(Target::Obj(to)) = legal.first().and_then(|t| t.first()).copied() {
-                if game.obj(id).zone == Zone::Battlefield && game.obj(to).zone == Zone::Battlefield {
+            match legal.first().and_then(|t| t.first()).copied() {
+                Some(Target::Obj(to))
+                    if game.obj(id).zone == Zone::Battlefield && game.obj(to).zone == Zone::Battlefield =>
+                {
                     let zcc = game.obj(to).zcc;
                     game.attach_to(id, to, zcc);
                 }
+                Some(Target::Player(seat)) if game.obj(id).zone == Zone::Battlefield => {
+                    game.attach_to_player(id, seat);
+                }
+                _ => {}
             }
             return;
         }
@@ -12062,6 +12145,7 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
         }
         // the X it was cast with, for its enters triggers (`GetXValue`)
         game.obj_mut(id).cast_x = item.x;
+        game.obj_mut(id).kicked_costs = item.kicked_costs.clone();
         let sneaked = game.obj_mut(id).sneak_defender.take();
         enter_battlefield(game, d, id, item.controller, item.kicked);
         if let Some((defender, pw)) = sneaked {
@@ -12479,6 +12563,17 @@ fn end_control(game: &mut Game, end_of_turn: bool) {
                     }
                     crate::state::ControlUntil::SourceLeaves(s, z) => on(game, s, z),
                     crate::state::ControlUntil::Attached(s, z) => on(game, s, z) && game.attached(s) == Some(c.target),
+                    crate::state::ControlUntil::WhileSourceTapped(s, z) => on(game, s, z) && game.obj(s).tapped,
+                    crate::state::ControlUntil::WhileControlledAndTapped(s, z) => {
+                        on(game, s, z) && game.obj(s).controller == c.to && game.obj(s).tapped
+                    }
+                    crate::state::ControlUntil::WhileTargetEnchanted => game
+                        .battlefield
+                        .iter()
+                        .any(|a| game.attached(*a) == Some(c.target) && game.has_subtype(*a, "Aura")),
+                    crate::state::ControlUntil::UntilEndOfYourNextTurn(seat, cast_turn) => {
+                        !(end_of_turn && game.active == Some(seat) && game.turn > cast_turn)
+                    }
                 }
         })
         .collect();
@@ -15824,7 +15919,14 @@ fn apply_each_effect(
                     // (a permanent's own trigger: whether it was cast kicked, Crimestopper Sprite's "if evidence was
                     // collected")
                     let own = item.ability.is_some() && item.cast_spell.is_none() && game.obj(source.0).kicked;
-                    condition_with_kicker(game, condition, controller, source.0, item.kicked || own)
+                    let costs = if !item.kicked_costs.is_empty() {
+                        item.kicked_costs.as_slice()
+                    } else if item.ability.is_some() && item.cast_spell.is_none() {
+                        game.kicked_costs_of(source.0)
+                    } else {
+                        &[]
+                    };
+                    condition_with_kicker(game, condition, controller, source.0, item.kicked || own, costs)
                 };
                 if let Some(e) = if holds { effect } else { otherwise } {
                     apply_effects(game, d, item, std::slice::from_ref(&**e), legal, source);
@@ -16316,6 +16418,26 @@ fn apply_each_effect(
                     return;
                 }
                 if !paid && game.obj(source.0).zone == Zone::Battlefield && game.obj(source.0).zcc == source.1 {
+                    sacrifice(game, source.0);
+                }
+            }
+            EffectDef::CumulativeUpkeepEffect { cost } => {
+                if game.obj(source.0).zone != Zone::Battlefield || game.obj(source.0).zcc != source.1 {
+                    return;
+                }
+                let ages = game.obj(source.0).counters.iter().find(|(n, _)| n == "age").map_or(0, |(_, n)| *n);
+                let total: Vec<CostDef> = (0..ages.max(0)).map(|_| cost.clone()).collect();
+                let reason = format!("for cumulative upkeep (otherwise sacrifice {})", game.obj(source.0).name());
+                let paid = pay_unless_rollback(game, d, controller, source.0, &total, Some(&reason)).unwrap_or(false);
+                if d.stopped() {
+                    return;
+                }
+                // `permanent.sacrifice` only while its controller still controls it
+                if !paid
+                    && game.obj(source.0).zone == Zone::Battlefield
+                    && game.obj(source.0).zcc == source.1
+                    && game.obj(source.0).controller == controller
+                {
                     sacrifice(game, source.0);
                 }
             }
@@ -17086,6 +17208,42 @@ fn apply_each_effect(
                     }
                 };
                 token_copy_modified(game, d, of, owner, 1, &mods);
+            }
+            // `EncoreEffect`: one token copy of the card for each opponent, with haste, each attacking if able
+            // (`EncoreRequirementEffect`), and sacrificed at the beginning of the next end step
+            EffectDef::EncoreEffect => {
+                let opponents = game.opponents_of(controller).len();
+                if opponents < 1 {
+                    return;
+                }
+                let mut made = Vec::new();
+                for _ in 0..opponents {
+                    made.extend(token_copy_with(game, d, source.0, controller, None, true));
+                }
+                for t in &made {
+                    if game.obj(*t).zone == Zone::Battlefield {
+                        let obj = (*t, game.obj(*t).zcc);
+                        game.requirements.push(Requirement {
+                            kind: RequirementKind::Attacks,
+                            obj,
+                            attacker: None,
+                            end_of_combat: false,
+                        });
+                    }
+                }
+                let delayed = Delayed {
+                    rule: "At the beginning of the next end step, sacrifice those tokens.".into(),
+                    sacrifice: made.iter().map(|t| (*t, game.obj(*t).zcc)).collect(),
+                    warp_exile: Vec::new(),
+                    effects: Vec::new(),
+                    source_zcc: 0,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.at_next_end_step
+                    .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
             }
             EffectDef::CastFromHandForFreeEffect { filter } => {
                 if !cast_one_for_free(game, d, controller, source.0, filter) {
@@ -18252,16 +18410,38 @@ fn apply_each_effect(
             EffectDef::GainControlTargetEffect { duration } => {
                 // `GainControlTargetEffect` (layer 2): each target permanent comes under your control; Java's
                 // `checkControlChanged` then removes it from combat, and it hasn't been yours since your turn began
+                let src_on = game.obj(source.0).zone == Zone::Battlefield && game.obj(source.0).zcc == source.1;
                 for o in objs.iter().copied() {
                     if game.obj(o).zone != Zone::Battlefield {
                         continue;
                     }
-                    let until = match duration.as_str() {
-                        "EndOfTurn" => crate::state::ControlUntil::EndOfTurn,
-                        "WhileControlled" => crate::state::ControlUntil::WhileControlled(source.0, source.1),
-                        "UntilSourceLeaves" => crate::state::ControlUntil::SourceLeaves(source.0, source.1),
-                        _ => crate::state::ControlUntil::Forever,
+                    let (until, initial_ok) = match duration.as_str() {
+                        "EndOfTurn" => (crate::state::ControlUntil::EndOfTurn, true),
+                        "UntilEndOfYourNextTurn" => {
+                            (crate::state::ControlUntil::UntilEndOfYourNextTurn(controller, game.turn), true)
+                        }
+                        "WhileControlled" => (
+                            crate::state::ControlUntil::WhileControlled(source.0, source.1),
+                            src_on && game.obj(source.0).controller == controller,
+                        ),
+                        "UntilSourceLeaves" => (crate::state::ControlUntil::SourceLeaves(source.0, source.1), src_on),
+                        "WhileSourceTapped" => (
+                            crate::state::ControlUntil::WhileSourceTapped(source.0, source.1),
+                            src_on && game.obj(source.0).tapped,
+                        ),
+                        "WhileControlledAndTapped" => (
+                            crate::state::ControlUntil::WhileControlledAndTapped(source.0, source.1),
+                            src_on && game.obj(source.0).controller == controller && game.obj(source.0).tapped,
+                        ),
+                        "WhileTargetEnchanted" => (
+                            crate::state::ControlUntil::WhileTargetEnchanted,
+                            game.battlefield.iter().any(|a| game.attached(*a) == Some(o) && game.has_subtype(*a, "Aura")),
+                        ),
+                        _ => (crate::state::ControlUntil::Forever, true),
                     };
+                    if !initial_ok {
+                        continue;
+                    }
                     let before = game.obj(o).controller;
                     let zcc = game.obj(o).zcc;
                     game.control_changes.push(crate::state::ControlChange {
@@ -22604,11 +22784,20 @@ fn put_cards(game: &mut Game, d: &mut dyn Decider, seat: Seat, cards: &[ObjId], 
     }
 }
 
-/// A condition where it's known whether the spell was kicked.
-fn condition_with_kicker(game: &Game, c: &Condition, you: Seat, source: ObjId, kicked: bool) -> bool {
+/// A condition where it's known whether the spell was kicked (and which specific kicker costs were paid).
+fn condition_with_kicker(
+    game: &Game,
+    c: &Condition,
+    you: Seat,
+    source: ObjId,
+    kicked: bool,
+    kicked_costs: &[String],
+) -> bool {
     match c {
         // a cast trigger's item carries "five or more mana was spent" as its kicked flag
         Condition::Kicked | Condition::Opus => kicked,
+        Condition::KickedTwice => kicked_costs.len().max(usize::from(kicked)) >= 2,
+        Condition::KickedCost { cost } => kicked_costs.iter().any(|k| k == cost),
         _ => game.condition_holds(Some(c), you, source),
     }
 }
@@ -22832,9 +23021,11 @@ fn counters_put_triggers(game: &mut Game, o: ObjId, name: &str, n: i32, by: Opti
             t.target_zcc = vec![vec![game.obj(o).zcc]];
         }
     }
-    for _ in 0..n {
-        game.pending.extend(each.iter().cloned());
-        game.pending.extend(each_all.iter().cloned());
+    if !each.is_empty() || !each_all.is_empty() {
+        for _ in 0..n {
+            game.pending.extend(each.iter().cloned());
+            game.pending.extend(each_all.iter().cloned());
+        }
     }
     // (the counter that makes it `threshold`: `hourCounters - amountAdded < 12 && 12 <= hourCounters` of each one)
     let after = game.obj(o).counter(name);
@@ -23343,9 +23534,15 @@ fn enter_as_copy(game: &mut Game, d: &mut dyn Decider, id: ObjId, controller: Se
             if let Some(t) = copy.spell.targets.first() {
                 let rule = format!("attach {} to", copy.name);
                 if let Some(chosen) = choose_target(game, d, controller, t, Some(id), &rule, false) {
-                    if let Some(Target::Obj(to)) = chosen.first().copied() {
-                        let zcc = game.obj(to).zcc;
-                        game.attach_to(id, to, zcc);
+                    match chosen.first().copied() {
+                        Some(Target::Obj(to)) => {
+                            let zcc = game.obj(to).zcc;
+                            game.attach_to(id, to, zcc);
+                        }
+                        Some(Target::Player(seat)) => {
+                            game.attach_to_player(id, seat);
+                        }
+                        None => {}
                     }
                 }
             }
@@ -23679,7 +23876,8 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 // `EntersBattlefieldEffect.applies` checks its condition (Gnarlid Colony unkicked has none; War-Name
                 // Aspirant's raid before combat isn't one of two Phyrexian Censors' "enters tapped" to order)
                 AbilityDef::EntersBattlefieldAbility { condition: Some(c), .. } => {
-                    condition_with_kicker(game, c, controller, id, kicked)
+                    let costs = if kicked { game.obj(id).kicked_costs.as_slice() } else { &[] };
+                    condition_with_kicker(game, c, controller, id, kicked, costs)
                 }
                 _ => matches!(
                     a,
@@ -23851,6 +24049,9 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             }
         }
         o.kicked = kicked;
+        if !kicked {
+            o.kicked_costs.clear();
+        }
         o.cast = cast;
         o.entered_turn = turn;
         // `EscapesWithAbility` (the flag stays while it's on the battlefield: `EscapeAbility.wasCastedWithEscape`,
@@ -24021,9 +24222,15 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 None => format!("attach {} to", def.name),
             };
             if let Some(chosen) = choose_target(game, d, controller, t, Some(id), &rule, false) {
-                if let Some(Target::Obj(to)) = chosen.first().copied() {
-                    let zcc = game.obj(to).zcc;
-                    game.attach_to(id, to, zcc);
+                match chosen.first().copied() {
+                    Some(Target::Obj(to)) => {
+                        let zcc = game.obj(to).zcc;
+                        game.attach_to(id, to, zcc);
+                    }
+                    Some(Target::Player(seat)) => {
+                        game.attach_to_player(id, seat);
+                    }
+                    None => {}
                 }
             }
         }
@@ -24033,8 +24240,15 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         if let AbilityDef::AsEntersBattlefieldAbility { effects, .. } = a {
             for e in effects {
                 // a card's own "as this enters" class (Heraldic Banner's choice of a color), as the permanent enters
-                if matches!(e, EffectDef::CardEffect { .. } | EffectDef::DiscardHandControllerEffect) {
-                    let item = StackItem::spell(id, controller);
+                if matches!(
+                    e,
+                    EffectDef::CardEffect { .. }
+                        | EffectDef::DiscardHandControllerEffect
+                        | EffectDef::MillCardsControllerEffect { .. }
+                ) {
+                    let mut item = StackItem::spell(id, controller);
+                    item.kicked = kicked;
+                    item.kicked_costs = game.obj(id).kicked_costs.clone();
                     apply_effects(game, d, &item, std::slice::from_ref(e), &[], (id, zcc));
                     if d.stopped() {
                         return;
@@ -24290,7 +24504,8 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 if let Some(i) = at {
                     Arc::make_mut(&mut game.battlefield).remove(i);
                 }
-                let holds = condition_with_kicker(game, c, controller, id, kicked);
+                let costs = if kicked { game.obj(id).kicked_costs.clone() } else { Vec::new() };
+                let holds = condition_with_kicker(game, c, controller, id, kicked, &costs);
                 if let Some(i) = at {
                     Arc::make_mut(&mut game.battlefield).insert(i, id);
                 }
@@ -24299,6 +24514,8 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             if holds {
                 let mut item = StackItem::spell(id, controller);
                 item.x = game.obj(id).cast_x;
+                item.kicked = kicked;
+                item.kicked_costs = game.obj(id).kicked_costs.clone();
                 // its counters counted the same way, without itself (Squad Captain's "for each other creature you
                 // control" counts the creatures you control)
                 let mut effects = effects.clone();
@@ -24774,8 +24991,16 @@ fn counters_added_triggers(game: &mut Game) {
 /// `StateTriggeredAbility`: it triggers while its state holds, once until it has resolved (or left the stack)
 fn state_triggers(game: &mut Game) {
     let sources: Vec<ObjId> = game.battlefield.to_vec();
-    let fired = game.triggers(sources, |g, src, _, t| match t {
+    let fired = game.triggers(sources, |g, src, you, t| match t {
         Trigger::SourceCountersAtLeast { counter, n } => g.obj(src).counter(counter) >= *n,
+        Trigger::ControlsPermanents { filter, cmp, n } => {
+            let count = g
+                .battlefield
+                .iter()
+                .filter(|b| g.obj(**b).controller == you && g.filter_matches(filter, you, Some(src), **b))
+                .count() as i32;
+            cmp.holds(count, *n)
+        }
         _ => false,
     });
     for t in fired {
@@ -29176,22 +29401,33 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                 }
                 // 704.5m: an Aura attached to nothing, or to what it can't enchant
                 if o.def.has_subtype("Aura") && !o.is(CardType::Creature) {
-                    let Some(to) = game.attached(*id) else { return true };
-                    if game.protected_from(to, *id) {
-                        return true;
-                    }
-                    if let Some(TargetDef::TargetPermanent { filter, .. }) = o.def.spell.targets.first() {
-                        if !game.filter_matches(filter, o.controller, Some(*id), to) {
+                    if let Some(seat) = game.attached_player(*id) {
+                        if matches!(o.def.spell.targets.first(), Some(TargetDef::TargetOpponent))
+                            && seat == o.controller
+                        {
                             return true;
                         }
-                    }
-                    // a Role token (no spell to carry its target) enchants a creature: one on a land whose
-                    // animation ended goes (Restless Anchorage at cleanup)
-                    if o.def.spell.targets.is_empty()
-                        && o.def.has_subtype("Role")
-                        && !game.has_type(to, CardType::Creature)
-                    {
-                        return true;
+                        if matches!(o.def.spell.targets.first(), Some(TargetDef::TargetPermanent { .. })) {
+                            return true;
+                        }
+                    } else {
+                        let Some(to) = game.attached(*id) else { return true };
+                        if game.protected_from(to, *id) {
+                            return true;
+                        }
+                        if let Some(TargetDef::TargetPermanent { filter, .. }) = o.def.spell.targets.first() {
+                            if !game.filter_matches(filter, o.controller, Some(*id), to) {
+                                return true;
+                            }
+                        }
+                        // a Role token (no spell to carry its target) enchants a creature: one on a land whose
+                        // animation ended goes (Restless Anchorage at cleanup)
+                        if o.def.spell.targets.is_empty()
+                            && o.def.has_subtype("Role")
+                            && !game.has_type(to, CardType::Creature)
+                        {
+                            return true;
+                        }
                     }
                 }
                 if !o.is(CardType::Creature) {
@@ -32117,5 +32353,599 @@ mod tests {
             game.stack_name(game.stack.last().unwrap()),
             "stack ability ({1}, {T}, Sacrifice Ninja's Kunai: Ninja's Kunai deals 3 damage to any target.)"
         );
+    }
+
+    fn full_pool_mechanics_db() -> crate::card::CardDb {
+        let (db, errors) = crate::card::CardDb::load_json(
+            r#"[
+                {"name":"Forest","cost":"","types":["LAND"],"subtypes":["Forest"],"abilities":[{"class":"GreenManaAbility"}]},
+                {"name":"Island","cost":"","types":["LAND"],"subtypes":["Island"],"abilities":[{"class":"BlueManaAbility"}]},
+                {"name":"Blood Ogre","cost":"{2}{R}","types":["CREATURE"],"subtypes":["Ogre"],"power":2,"toughness":2,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"EntersBattlefieldAbility","condition":{"c":"opponent_dealt_damage"},"effects":[{"class":"AddCountersSourceEffect","counter":{"name":"+1/+1","amount":2}}],"rule":"Bloodthirst 2"}]},
+                {"name":"Aging Wall","cost":"{1}","types":["CREATURE"],"subtypes":["Wall"],"power":0,"toughness":4,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"TriggeredAbility","rule":"cumulative upkeep","on":{"e":"step_begins","step":"upkeep","who":"you"},"effects":[
+                        {"class":"AddCountersSourceEffect","counter":{"name":"age","amount":1}},
+                        {"class":"CumulativeUpkeepEffect","cost":{"class":"ManaCost","cost":"{1}"}}]}]},
+                {"name":"Bleeding Wall","cost":"{1}","types":["CREATURE"],"subtypes":["Wall"],"power":0,"toughness":4,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"TriggeredAbility","rule":"cumulative upkeep","on":{"e":"step_begins","step":"upkeep","who":"you"},"effects":[
+                        {"class":"AddCountersSourceEffect","counter":{"name":"age","amount":1}},
+                        {"class":"CumulativeUpkeepEffect","cost":{"class":"PayLifeCost","amount":2}}]}]},
+                {"name":"Dandan Fish","cost":"{U}{U}","types":["CREATURE"],"subtypes":["Fish"],"power":4,"toughness":1,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"TriggeredAbility","rule":"When you control no Islands, sacrifice this.","optional":false,"on":{"e":"controls_permanents","filter":[{"p":"type","t":"LAND"},{"p":"subtype","s":"Island"}],"cmp":"EQUAL_TO","n":0},"effects":[{"class":"SacrificeSourceEffect"}]}]},
+                {"name":"Encore Elf","cost":"{3}{G}","types":["CREATURE"],"subtypes":["Elf"],"power":3,"toughness":3,"abilities":[
+                    {"class":"SpellAbility"},
+                    {"class":"GraveyardActivatedAbility","effects":[{"class":"EncoreEffect"}],"cost":[{"class":"ManaCost","cost":"{2}{G}"},{"class":"ExileSourceFromGraveCost"}],"sorcery":true,"targets":[],"rule":"Encore {2}{G}"}]}
+            ]"#,
+        )
+        .unwrap();
+        assert!(errors.is_empty(), "test db errors: {errors:?}");
+        db
+    }
+
+    #[test]
+    fn bloodthirst_counters_only_if_an_opponent_was_dealt_damage() {
+        let db = full_pool_mechanics_db();
+        let mut d = Passer;
+        for (damaged, seat_hit, expected) in [(false, 0, 0), (true, 1, 2), (true, 0, 0)] {
+            let mut game = Game::new(2, 42);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            if damaged {
+                // `BloodthirstWatcher`: the damage dealt to an opponent of the controller (seat 1), not to them
+                let src = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Battlefield);
+                let zcc = game.obj(src).zcc;
+                game.damaged_players.push((src, zcc, seat_hit));
+            }
+            let ogre = game.create_obj(db.get("Blood Ogre").unwrap(), 0, Zone::Hand);
+            enter_battlefield(&mut game, &mut d, ogre, 0, false);
+            assert_eq!(game.obj(ogre).zone, Zone::Battlefield);
+            assert_eq!(game.obj(ogre).counter("+1/+1"), expected, "damaged {damaged}, seat hit {seat_hit}");
+        }
+    }
+
+    /// Answers yes to every question, and pays from the pool
+    struct SayYes;
+
+    impl Decider for SayYes {
+        fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+            match query {
+                Query::YesNo { .. } => Answer::Bool(true),
+                _ => Passer.answer(game, seat, query),
+            }
+        }
+    }
+
+    fn upkeep(game: &mut Game, d: &mut dyn Decider) {
+        game.step = Some(Step::Upkeep);
+        begin_step(game, d, Step::Upkeep);
+        check_state_and_triggered(game, d);
+    }
+
+    #[test]
+    fn cumulative_upkeep_grows_with_age_counters_and_sacrifices_when_unpaid() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        let wall = game.create_obj(db.get("Aging Wall").unwrap(), 0, Zone::Hand);
+        game.move_to(wall, Zone::Battlefield);
+        let mut d = SayYes;
+
+        // first upkeep: one age counter, {1} paid
+        upkeep(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        game.player_mut(0).mana_pool.colorless = 1;
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(wall).counter("age"), 1);
+        assert_eq!(game.player(0).mana_pool.colorless, 0);
+        assert_eq!(game.obj(wall).zone, Zone::Battlefield);
+
+        // second upkeep: two age counters cost {1}{1}; one mana is not enough, so partial payment rolls back and it's sacrificed
+        game.player_mut(0).mana_pool = Mana::default();
+        upkeep(&mut game, &mut d);
+        game.player_mut(0).mana_pool.colorless = 1;
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(wall).zone, Zone::Graveyard);
+        assert_eq!(game.player(0).mana_pool.colorless, 1);
+    }
+
+    #[test]
+    fn cumulative_upkeep_paid_twice_keeps_it_and_declining_sacrifices() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        let wall = game.create_obj(db.get("Aging Wall").unwrap(), 0, Zone::Hand);
+        game.move_to(wall, Zone::Battlefield);
+        game.obj_mut(wall).add_counters("age", 1);
+        let mut d = SayYes;
+        upkeep(&mut game, &mut d);
+        game.player_mut(0).mana_pool.colorless = 2;
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(wall).counter("age"), 2);
+        assert_eq!(game.player(0).mana_pool.colorless, 0);
+        assert_eq!(game.obj(wall).zone, Zone::Battlefield);
+
+        // declining sacrifices it
+        let mut no = Passer;
+        upkeep(&mut game, &mut no);
+        game.player_mut(0).mana_pool.colorless = 3;
+        resolve_top(&mut game, &mut no);
+        assert_eq!(game.obj(wall).zone, Zone::Graveyard);
+        assert_eq!(game.player(0).mana_pool.colorless, 3);
+    }
+
+    #[test]
+    fn cumulative_upkeep_life_cost_multiplies_by_age() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        let wall = game.create_obj(db.get("Bleeding Wall").unwrap(), 0, Zone::Hand);
+        game.move_to(wall, Zone::Battlefield);
+        game.obj_mut(wall).add_counters("age", 2);
+        let mut d = SayYes;
+        upkeep(&mut game, &mut d);
+        resolve_top(&mut game, &mut d);
+        // three age counters: pay 2 life three times
+        assert_eq!(game.obj(wall).counter("age"), 3);
+        assert_eq!(game.player(0).life, 20 - 6);
+        assert_eq!(game.obj(wall).zone, Zone::Battlefield);
+
+        // too little life: can't pay, sacrificed
+        game.player_mut(0).life = 7;
+        upkeep(&mut game, &mut d);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(0).life, 7);
+        assert_eq!(game.obj(wall).zone, Zone::Graveyard);
+    }
+
+    #[test]
+    fn controls_permanents_state_trigger_fires_once_when_the_count_matches() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let fish = game.create_obj(db.get("Dandan Fish").unwrap(), 0, Zone::Hand);
+        game.move_to(fish, Zone::Battlefield);
+        // an Island an opponent controls doesn't count: you control no Islands
+        let theirs = game.create_obj(db.get("Island").unwrap(), 1, Zone::Hand);
+        game.move_to(theirs, Zone::Battlefield);
+        let mut d = Passer;
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        // held back while it waits on the stack: checking again doesn't add another
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(fish).zone, Zone::Graveyard);
+
+        // with an Island of its own, it doesn't trigger
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let fish = game.create_obj(db.get("Dandan Fish").unwrap(), 0, Zone::Hand);
+        game.move_to(fish, Zone::Battlefield);
+        let island = game.create_obj(db.get("Island").unwrap(), 0, Zone::Hand);
+        game.move_to(island, Zone::Battlefield);
+        check_state_and_triggered(&mut game, &mut d);
+        assert!(game.stack.is_empty());
+        assert_eq!(game.obj(fish).zone, Zone::Battlefield);
+    }
+
+    #[test]
+    fn encore_makes_a_hasty_token_copy_that_must_attack_and_is_sacrificed_at_end_step() {
+        let db = full_pool_mechanics_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let elf = game.create_obj(db.get("Encore Elf").unwrap(), 0, Zone::Hand);
+        game.move_to(elf, Zone::Graveyard);
+        game.player_mut(0).mana_pool.colorless = 2;
+        game.player_mut(0).mana_pool.colored[Color::G.index()] = 1;
+        let acts = activatable(&game, 0, elf);
+        assert_eq!(acts.len(), 1, "activatable from the graveyard");
+        let mut d = Passer;
+        assert!(activate(&mut game, &mut d, 0, elf, acts[0]));
+        // the card was exiled as the cost, the mana paid
+        assert_eq!(game.obj(elf).zone, Zone::Exile);
+        assert_eq!(game.player(0).mana_pool.colorless, 0);
+        resolve_top(&mut game, &mut d);
+        let tokens: Vec<ObjId> =
+            game.battlefield.iter().copied().filter(|b| game.obj(*b).token && game.obj(*b).controller == 0).collect();
+        assert_eq!(tokens.len(), 1, "one token for the one opponent");
+        let t = tokens[0];
+        assert_eq!(game.obj(t).name(), "Encore Elf");
+        assert!(game.obj(t).def.abilities.contains(&AbilityDef::HasteAbility));
+        let zcc = game.obj(t).zcc;
+        assert!(game.requirements.iter().any(|r| r.kind == RequirementKind::Attacks && r.obj == (t, zcc)));
+        assert_eq!(game.at_next_end_step.len(), 1);
+        assert_eq!(
+            game.at_next_end_step[0].delayed.as_ref().unwrap().rule,
+            "At the beginning of the next end step, sacrifice those tokens."
+        );
+
+        // sacrificed at the beginning of the next end step
+        game.step = Some(Step::EndTurn);
+        begin_step(&mut game, &mut d, Step::EndTurn);
+        check_state_and_triggered(&mut game, &mut d);
+        resolve_top(&mut game, &mut d);
+        assert!(!game.battlefield.contains(&t));
+    }
+
+    #[test]
+    fn multi_cost_kicker_tracks_specific_costs_and_count() {
+        struct KickerDecider {
+            answers: std::collections::VecDeque<bool>,
+        }
+        impl Decider for KickerDecider {
+            fn answer(&mut self, game: &Game, seat: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::YesNo { .. } => Answer::Bool(self.answers.pop_front().unwrap_or(false)),
+                    Query::Target { players, objs, .. } => {
+                        if let Some(&p) = players.first() {
+                            Answer::Player(p)
+                        } else if let Some(&o) = objs.first() {
+                            Answer::Obj(o)
+                        } else {
+                            Passer.answer(game, seat, q)
+                        }
+                    }
+                    _ => Passer.answer(game, seat, q),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let kicker_def = card_from_json(serde_json::json!({
+            "name": "Dual Kicker Test",
+            "cost": "{1}{G}",
+            "types": ["CREATURE"],
+            "subtypes": ["Lhurgoyf"],
+            "power": 2,
+            "toughness": 2,
+            "abilities": [
+                {"class": "SpellAbility"},
+                {"class": "KickerAbility", "cost": "{U}", "extra_costs": ["{B}"], "rule": "Kicker {U} and/or {B}"},
+                {
+                    "class": "AsEntersBattlefieldAbility",
+                    "rule": "As this enters, mill three cards for each time it was kicked.",
+                    "effects": [{
+                        "class": "MillCardsControllerEffect",
+                        "amount": {"v": "times", "of": {"v": "kicked_count"}, "n": 3}
+                    }]
+                }
+            ]
+        }));
+
+        // Case 1: pay only {U} kicker
+        let mut game = game_with(&db, &[("Forest", 20)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let c1 = game.create_obj(kicker_def.clone(), 0, Zone::Hand);
+        Arc::make_mut(&mut game.players)[0].hand.push(c1);
+        let pool = &mut Arc::make_mut(&mut game.players)[0].mana_pool;
+        pool.colored[4] = 1; // G
+        pool.colored[1] = 1; // U
+        pool.colorless = 1;
+        let mut d = KickerDecider { answers: [true, false].into() };
+        assert!(cast_with(&mut game, &mut d, 0, c1, false));
+        let lib_before = game.player(0).library.len();
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(c1).zone, Zone::Battlefield);
+        assert!(game.condition_holds(Some(&crate::card::Condition::Kicked), 0, c1));
+        assert!(!game.condition_holds(Some(&crate::card::Condition::KickedTwice), 0, c1));
+        assert!(game.condition_holds(Some(&crate::card::Condition::KickedCost { cost: "{U}".into() }), 0, c1));
+        assert!(!game.condition_holds(Some(&crate::card::Condition::KickedCost { cost: "{B}".into() }), 0, c1));
+        assert_eq!(game.kicked_count_of(c1), 1);
+        assert_eq!(game.player(0).library.len(), lib_before - 3);
+
+        // Case 2: pay both {U} and {B} kickers -> kicked twice, mills 6
+        let c2 = game.create_obj(kicker_def, 0, Zone::Hand);
+        Arc::make_mut(&mut game.players)[0].hand.push(c2);
+        let pool = &mut Arc::make_mut(&mut game.players)[0].mana_pool;
+        pool.colored[4] = 1; // G
+        pool.colored[1] = 1; // U
+        pool.colored[2] = 1; // B
+        pool.colorless = 1;
+        let mut d2 = KickerDecider { answers: [true, true].into() };
+        assert!(cast_with(&mut game, &mut d2, 0, c2, false));
+        let lib_before2 = game.player(0).library.len();
+        resolve_top(&mut game, &mut d2);
+        assert_eq!(game.obj(c2).zone, Zone::Battlefield);
+        assert!(game.condition_holds(Some(&crate::card::Condition::KickedTwice), 0, c2));
+        assert!(game.condition_holds(Some(&crate::card::Condition::KickedCost { cost: "{U}".into() }), 0, c2));
+        assert!(game.condition_holds(Some(&crate::card::Condition::KickedCost { cost: "{B}".into() }), 0, c2));
+        assert_eq!(game.kicked_count_of(c2), 2);
+        assert_eq!(game.player(0).library.len(), lib_before2 - 6);
+
+        // Leaving battlefield clears kicked state
+        game.move_to(c2, Zone::Graveyard);
+        assert_eq!(game.kicked_count_of(c2), 0);
+        assert!(game.kicked_costs_of(c2).is_empty());
+    }
+
+    #[test]
+    fn enchant_player_aura_triggers_and_controller_predicate() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Swamp", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let curse_def = card_from_json(serde_json::json!({
+            "name": "Test Curse",
+            "cost": "{1}{B}",
+            "types": ["ENCHANTMENT"],
+            "subtypes": ["Aura", "Curse"],
+            "spell": {
+                "targets": [{"class": "TargetPlayer"}],
+                "effects": [{"class": "AttachEffect"}]
+            },
+            "abilities": [
+                {"class": "SpellAbility"},
+                {"class": "EnchantAbility"},
+                {
+                    "class": "SimpleStaticAbility",
+                    "rule": "Creatures enchanted player controls get -1/-1.",
+                    "effects": [{
+                        "class": "BoostAllEffect",
+                        "power": -1,
+                        "toughness": -1,
+                        "duration": "WhileOnBattlefield",
+                        "filter": [
+                            {"p": "type", "t": "CREATURE"},
+                            {"p": "controller", "who": "enchanted"}
+                        ],
+                        "exclude_source": false
+                    }]
+                },
+                {
+                    "class": "TriggeredAbility",
+                    "on": {"e": "step_begins", "step": "upkeep", "who": "enchanted"},
+                    "optional": false,
+                    "effects": [{"class": "MillCardsTargetEffect", "amount": 2}],
+                    "rule": "At the beginning of enchanted player's upkeep, that player mills two cards."
+                }
+            ]
+        }));
+
+        let my_bear = on_battlefield(&mut game, &db, "Bear Cub", 0);
+        let opp_bear = on_battlefield(&mut game, &db, "Bear Cub", 1);
+
+        // Cast Curse targeting opponent (seat 1)
+        let curse = game.create_obj(curse_def, 0, Zone::Hand);
+        Arc::make_mut(&mut game.players)[0].hand.push(curse);
+        let pool = &mut Arc::make_mut(&mut game.players)[0].mana_pool;
+        pool.colored[2] = 1;
+        pool.colorless = 1;
+        let mut d = PickPlayerOrFirst { target: Target::Player(1) };
+        assert!(cast_with(&mut game, &mut d, 0, curse, false));
+        resolve_top(&mut game, &mut d);
+
+        assert_eq!(game.obj(curse).zone, Zone::Battlefield);
+        assert_eq!(game.attached_player(curse), Some(1));
+        assert!(!state_based_actions(&mut game));
+        assert_eq!(game.obj(curse).zone, Zone::Battlefield);
+
+        // Enchanted player's Bear Cub gets -1/-1; controller's Bear Cub does not
+        assert_eq!(game.power_toughness(opp_bear), (1, 1));
+        assert_eq!(game.power_toughness(my_bear), (2, 2));
+
+        // Upkeep of controller (seat 0): Curse should NOT trigger
+        game.active = Some(0);
+        let fired_p0 = game.triggers([curse], |g, src, _, t| {
+            matches!(t, Trigger::StepBegins { step, who, .. }
+                if step == "upkeep" && who == "enchanted" && g.attached_player(src) == Some(0))
+        });
+        assert!(fired_p0.is_empty());
+
+        // Upkeep of enchanted player (seat 1): Curse triggers with Target::Player(1) and mills 2
+        let p1_lib = game.player(1).library.len();
+        game.active = Some(1);
+        game.step = Some(Step::Upkeep);
+        let mut fired_p1 = game.triggers([curse], |g, src, _, t| {
+            matches!(t, Trigger::StepBegins { step, who, .. }
+                if step == "upkeep" && who == "enchanted" && g.attached_player(src) == Some(1))
+        });
+        assert_eq!(fired_p1.len(), 1);
+        fired_p1[0].targets = vec![vec![Target::Player(1)]];
+        fired_p1[0].target_zcc = vec![vec![0]];
+        Arc::make_mut(&mut game.stack).push(fired_p1.remove(0));
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(1).library.len(), p1_lib - 2);
+
+        // Player view and permanent view reflect player attachment
+        let v = crate::view::game_view(&game, 0, &["A", "B"]);
+        let p1_atts = v["players"][1]["attachments"].as_array().unwrap();
+        assert_eq!(p1_atts.len(), 1);
+        let curse_ref = p1_atts[0].as_str().unwrap();
+        assert_eq!(v["players"][0]["battlefield"][curse_ref]["attachedTo"].as_str(), Some("P1"));
+
+        // Enchant opponent Aura attached to its own controller fails 704.5m SBA
+        let opp_only = card_from_json(serde_json::json!({
+            "name": "Opponent Only Aura",
+            "cost": "{W}",
+            "types": ["ENCHANTMENT"],
+            "subtypes": ["Aura"],
+            "spell": {
+                "targets": [{"class": "TargetOpponent"}],
+                "effects": [{"class": "AttachEffect"}]
+            },
+            "abilities": [{"class": "SpellAbility"}, {"class": "EnchantAbility"}]
+        }));
+        let bad = game.create_obj(opp_only, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(bad);
+        game.attach_to_player(bad, 0);
+        assert!(state_based_actions(&mut game));
+        assert_eq!(game.obj(bad).zone, Zone::Graveyard);
+    }
+
+    #[test]
+    fn remove_counter_cost_any_kind_and_permanent_target() {
+        struct ChooseShield {
+            chosen_obj: ObjId,
+            saw_choice: bool,
+        }
+        impl Decider for ChooseShield {
+            fn answer(&mut self, game: &Game, seat: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Target { objs, .. } | Query::Cards { objs, .. } => {
+                        if objs.contains(&self.chosen_obj) {
+                            Answer::Obj(self.chosen_obj)
+                        } else {
+                            objs.first().copied().map(Answer::Obj).unwrap_or_else(|| Passer.answer(game, seat, q))
+                        }
+                    }
+                    Query::Choice { choices, .. } => {
+                        self.saw_choice = true;
+                        if choices.iter().any(|c| c == "shield") {
+                            Answer::Text("shield".into())
+                        } else {
+                            Answer::Text(choices[0].clone())
+                        }
+                    }
+                    _ => Passer.answer(game, seat, q),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Island", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let diviner_def = card_from_json(serde_json::json!({
+            "name": "Counter Diviner Test",
+            "cost": "{W}{U}",
+            "types": ["CREATURE"],
+            "power": 2,
+            "toughness": 3,
+            "abilities": [
+                {"class": "SpellAbility"},
+                {
+                    "class": "SimpleActivatedAbility",
+                    "cost": [{
+                        "class": "RemoveCountersFromAmongCost",
+                        "filter": [{"p": "type", "t": "CREATURE"}, {"p": "controller", "who": "you"}],
+                        "counter": "",
+                        "amount": 1,
+                        "max": 1,
+                        "any_controller": true
+                    }],
+                    "effects": [{"class": "DrawCardSourceControllerEffect", "amount": 1}],
+                    "rule": "Remove a counter from a creature you control: Draw a card."
+                }
+            ]
+        }));
+        let diviner = game.create_obj(diviner_def, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(diviner);
+        let bear = on_battlefield(&mut game, &db, "Bear Cub", 0);
+
+        // Single counter kind: auto-removes +1/+1 without prompting for choice
+        game.obj_mut(bear).add_counters("+1/+1", 1);
+        let mut d = ChooseShield { chosen_obj: bear, saw_choice: false };
+        let acts = activatable(&game, 0, diviner);
+        assert_eq!(acts.len(), 1);
+        assert!(activate(&mut game, &mut d, 0, diviner, acts[0]));
+        assert!(!d.saw_choice);
+        assert_eq!(game.obj(bear).counter("+1/+1"), 0);
+        resolve_top(&mut game, &mut d);
+
+        // Multiple counter kinds: prompts choice and removes "shield"
+        game.obj_mut(bear).add_counters("+1/+1", 1);
+        game.obj_mut(bear).add_counters("shield", 1);
+        let mut d2 = ChooseShield { chosen_obj: bear, saw_choice: false };
+        assert!(activate(&mut game, &mut d2, 0, diviner, acts[0]));
+        assert!(d2.saw_choice);
+        assert_eq!(game.obj(bear).counter("shield"), 0);
+        assert_eq!(game.obj(bear).counter("+1/+1"), 1);
+        resolve_top(&mut game, &mut d2);
+
+        // Zero counters on chosen creature: payment fails cleanly
+        game.obj_mut(bear).add_counters("+1/+1", -1);
+        let mut d3 = ChooseShield { chosen_obj: bear, saw_choice: false };
+        assert!(!activate(&mut game, &mut d3, 0, diviner, acts[0]));
+    }
+
+    #[test]
+    fn conditional_gain_control_durations_and_cleanup() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Island", 10)]);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let mut d = PickPlayerOrFirst { target: Target::Player(1) };
+
+        let src = on_battlefield(&mut game, &db, "Bear Cub", 0);
+        let victim = on_battlefield(&mut game, &db, "Bear Cub", 1);
+        let src_zcc = game.obj(src).zcc;
+        let item = StackItem::spell(src, 0);
+        let legal = vec![vec![Target::Obj(victim)]];
+
+        // 1. WhileControlledAndTapped: fails to gain control if source is untapped
+        let tapped_eff = EffectDef::GainControlTargetEffect { duration: "WhileControlledAndTapped".into() };
+        apply_effects(&mut game, &mut d, &item, std::slice::from_ref(&tapped_eff), &legal, (src, src_zcc));
+        assert_eq!(game.obj(victim).controller, 1);
+
+        // Tap source -> gains control; untap step untaps source -> immediately returns control before upkeep
+        game.obj_mut(src).tapped = true;
+        apply_effects(&mut game, &mut d, &item, std::slice::from_ref(&tapped_eff), &legal, (src, src_zcc));
+        assert_eq!(game.obj(victim).controller, 0);
+        begin_step(&mut game, &mut d, Step::Untap);
+        assert!(!game.obj(src).tapped);
+        assert_eq!(game.obj(victim).controller, 1);
+
+        // 2. UntilSourceLeaves: gains control while source on battlefield, returns when source leaves
+        let leaves_eff = EffectDef::GainControlTargetEffect { duration: "UntilSourceLeaves".into() };
+        apply_effects(&mut game, &mut d, &item, std::slice::from_ref(&leaves_eff), &legal, (src, src_zcc));
+        assert_eq!(game.obj(victim).controller, 0);
+        game.move_to(src, Zone::Graveyard);
+        refresh_becomes(&mut game);
+        assert_eq!(game.obj(victim).controller, 1);
+
+        // 3. UntilEndOfYourNextTurn: cast by P0 on turn 1 stays through turn 1 and turn 2, ends at P0's turn 3 cleanup
+        let next_turn_eff = EffectDef::GainControlTargetEffect { duration: "UntilEndOfYourNextTurn".into() };
+        let src2 = on_battlefield(&mut game, &db, "Bear Cub", 0);
+        let src2_zcc = game.obj(src2).zcc;
+        let item2 = StackItem::spell(src2, 0);
+        apply_effects(&mut game, &mut d, &item2, std::slice::from_ref(&next_turn_eff), &legal, (src2, src2_zcc));
+        assert_eq!(game.obj(victim).controller, 0);
+
+        // Cleanup of turn 1 (P0): still controlled by P0
+        end_control(&mut game, true);
+        assert_eq!(game.obj(victim).controller, 0);
+
+        // Cleanup of turn 2 (P1): still controlled by P0
+        game.turn = 2;
+        game.active = Some(1);
+        end_control(&mut game, true);
+        assert_eq!(game.obj(victim).controller, 0);
+
+        // Cleanup of turn 3 (P0's next turn): returns to P1
+        game.turn = 3;
+        game.active = Some(0);
+        end_control(&mut game, true);
+        assert_eq!(game.obj(victim).controller, 1);
     }
 }
