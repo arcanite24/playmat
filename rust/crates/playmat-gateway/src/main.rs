@@ -120,8 +120,8 @@ async fn main() {
     )
     .await
     .expect("career modes manager");
+    sessions.set_career(career_modes.pool().clone());
     let admin_live = playmat_platform::admin_live::AdminLiveManager::new(sessions.clone(), lobby.clone());
-    let lobby_for_hosts = lobby.clone();
     let lobby_for_app = lobby.clone();
     let games_replays_dir = games.replays_dir().to_path_buf();
     let replays_off = std::env::var("XMAGE_REPLAYS")
@@ -143,7 +143,7 @@ async fn main() {
     platform.load_catalog().await;
     tokio::spawn(platform.clone().watch());
     let hosts =
-        Arc::new(host::Hosts::with_lobby(config.rust_host, Some(lobby_for_hosts)).with_replays(standalone_replays));
+        Arc::new(host::Hosts::with_platform(config.rust_host, platform.clone()).with_replays(standalone_replays));
     let counters = Metrics::default();
     let totals = std::env::var_os("XMAGE_GATEWAY_TOTALS").filter(|v| !v.is_empty()).map(|path| {
         let path = std::path::PathBuf::from(path);

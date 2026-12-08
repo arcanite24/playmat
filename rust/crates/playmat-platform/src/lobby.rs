@@ -55,6 +55,9 @@ pub struct TableSeat {
     pub player_type: String,
     pub skill: i64,
     pub deck: Option<Value>,
+    pub player_id: Option<String>,
+    pub wins: usize,
+    pub time_left_secs: Option<u32>,
 }
 
 #[derive(Debug, Clone)]
@@ -70,6 +73,10 @@ pub struct TableEntry {
     pub password: String,
     pub match_id: Option<String>,
     pub game_id: Option<String>,
+    pub games: Vec<String>,
+    pub wins_needed: usize,
+    pub chooser: Option<String>,
+    pub pending_sideboard: HashSet<String>,
     pub created_at: i64,
     pub options: Value,
     pub seats: Vec<TableSeat>,
@@ -97,7 +104,8 @@ impl TableEntry {
                 })
             })
             .collect();
-        let games: Vec<String> = self.game_id.iter().cloned().collect();
+        let games: Vec<String> =
+            if self.games.is_empty() { self.game_id.iter().cloned().collect() } else { self.games.clone() };
         let filled = self.seats.iter().filter(|s| s.player_name.is_some()).count();
         let seats_info = format!("{}/{}", filled, self.seats.len());
         let table_state_text = if self.state == "WAITING" || self.state == "READY_TO_START" {
@@ -133,6 +141,7 @@ impl TableEntry {
             "seatsCount": self.seats.len(),
             "filledSeats": filled,
             "games": games,
+            "winsNeeded": self.wins_needed,
             "createTime": self.created_at,
             "isTournament": false,
             "spectatorsAllowed": spectators_allowed,
@@ -146,6 +155,28 @@ impl TableEntry {
             "chatId": self.chat_id,
         })
     }
+}
+
+#[derive(Debug, Clone)]
+pub struct SeatScore {
+    pub player_name: String,
+    pub human: bool,
+    pub wins: usize,
+}
+
+#[derive(Debug, Clone)]
+pub struct MatchEndOutcome {
+    pub table_id: String,
+    pub match_id: Option<String>,
+    pub table_name: String,
+    pub game_type: String,
+    pub deck_type: String,
+    pub options: Value,
+    pub seats: Vec<SeatScore>,
+    pub wins_needed: usize,
+    pub match_over: bool,
+    pub match_winner: Option<String>,
+    pub finished: Option<FinishedMatch>,
 }
 
 #[derive(Debug, Clone)]
@@ -278,7 +309,7 @@ impl LobbyManager {
         let mut running = 0usize;
         let mut waiting = 0usize;
         for table in st.tables.values() {
-            if table.state == "DUELING" {
+            if matches!(table.state.as_str(), "DUELING" | "SIDEBOARDING") {
                 running += 1;
             } else if matches!(table.state.as_str(), "WAITING" | "READY_TO_START") {
                 waiting += 1;
@@ -303,68 +334,372 @@ impl LobbyManager {
         false
     }
 
+    /// Records the end of a hosted game on its lobby table, emits `END_GAME_INFO` to players and
+    /// watchers, and for best-of-N matches (`winsNeeded > 1`) keeps the table alive in `SIDEBOARDING`
+    /// (or `READY_TO_START` for AI-only tables) until a seat reaches `winsNeeded` or quits the match.
+    pub async fn record_game_result(
+        &self,
+        game_id: &str,
+        winner: Option<&str>,
+        reason: &str,
+        turns: u32,
+        time_left: Option<&Value>,
+        extra_watchers: &[String],
+    ) -> Option<MatchEndOutcome> {
+        let winner_trimmed = winner.map(str::trim).filter(|s| !s.is_empty());
+        let now = now_ms();
+
+        let (outcome, end_pushes, sideboard_pushes, players_to_persist, finished_match) = {
+            let mut st = self.state.lock().unwrap();
+            let tid = st.game_to_table.remove(game_id)?;
+            let table = st.tables.get_mut(&tid)?;
+
+            let quit_match = quits_match(reason);
+            let mut winning_seat_idx: Option<usize> = None;
+            if let Some(w) = winner_trimmed {
+                if let Some(idx) =
+                    table.seats.iter().position(|s| s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(w)))
+                {
+                    table.seats[idx].wins += 1;
+                    winning_seat_idx = Some(idx);
+                }
+            }
+            if let Some(map) = time_left.and_then(Value::as_object) {
+                for seat in &mut table.seats {
+                    if let Some(pid) = seat.player_id.as_deref() {
+                        if let Some(secs) = map.get(pid).and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok()) {
+                            seat.time_left_secs = Some(secs);
+                        }
+                    }
+                }
+            }
+            if !quit_match && table.seats.len() == 2 {
+                if let Some(w_idx) = winning_seat_idx {
+                    let loser_idx = 1 - w_idx;
+                    table.chooser = table.seats[loser_idx].player_id.clone();
+                }
+            }
+
+            let match_over =
+                quit_match || table.wins_needed <= 1 || table.seats.iter().any(|s| s.wins >= table.wins_needed);
+
+            let match_winner: Option<String> = if let Some(s) = table.seats.iter().find(|s| s.wins >= table.wins_needed)
+            {
+                s.player_name.clone()
+            } else if quit_match {
+                winner_trimmed.map(str::to_string)
+            } else {
+                None
+            };
+
+            let players: Vec<String> = table.seats.iter().filter_map(|s| s.player_name.clone()).collect();
+            let players_str = players.join(", ");
+            let score_str = if table.wins_needed > 1 && table.seats.len() == 2 {
+                let w_wins = winning_seat_idx.map(|i| table.seats[i].wins).unwrap_or(table.seats[0].wins);
+                let l_wins = winning_seat_idx.map(|i| table.seats[1 - i].wins).unwrap_or(table.seats[1].wins);
+                format!("{w_wins}-{l_wins}, ")
+            } else {
+                String::new()
+            };
+            let result_str = match match_winner.as_deref().or(winner_trimmed) {
+                Some(w) if !w.is_empty() => format!("{w} won ({score_str}{reason})"),
+                _ => reason.to_string(),
+            };
+
+            let rated = table.options.get("rated").and_then(Value::as_bool).unwrap_or(false);
+            let limited = table.options.get("limited").and_then(Value::as_bool).unwrap_or(false);
+            let games_list = if table.games.is_empty() { vec![game_id.to_string()] } else { table.games.clone() };
+            let match_view_json = json!({
+                "matchId": table.table_id,
+                "tableId": table.table_id,
+                "matchName": table.name,
+                "gameType": table.game_type,
+                "deckType": table.deck_type,
+                "players": players_str,
+                "result": result_str,
+                "games": games_list,
+                "isTournament": false,
+                "rated": rated,
+                "replayAvailable": false,
+                "startTime": table.created_at,
+                "endTime": if match_over { json!(now) } else { Value::Null },
+            });
+
+            let players_json: Vec<Value> = table
+                .seats
+                .iter()
+                .map(|s| {
+                    let pid = s.player_id.clone().unwrap_or_else(|| format!("seat-{}", s.index));
+                    json!({
+                        "playerId": pid,
+                        "name": s.player_name.as_deref().unwrap_or(""),
+                        "wins": s.wins,
+                        "winsNeeded": table.wins_needed,
+                    })
+                })
+                .collect();
+
+            let mut end_pushes: Vec<(String, Value)> = Vec::new();
+            for (idx, seat) in table.seats.iter().enumerate() {
+                if is_ai_player_type(&seat.player_type) {
+                    continue;
+                }
+                let Some(seat_name) = seat.player_name.as_deref() else { continue };
+                let seat_won = winner_trimmed.is_some_and(|w| w.eq_ignore_ascii_case(seat_name));
+                let game_info = if seat_won {
+                    format!("You won the game on turn {turns}.")
+                } else if winner_trimmed.is_some() {
+                    format!("You lost the game on turn {turns}.")
+                } else {
+                    format!("Game is a draw on Turn {turns}.")
+                };
+                let match_info = if match_over {
+                    match match_winner.as_deref() {
+                        Some(mw) if mw.eq_ignore_ascii_case(seat_name) => "You won the match!".to_string(),
+                        Some(mw) => format!("{mw} won the match!"),
+                        None => "Match ended in a draw.".to_string(),
+                    }
+                } else {
+                    let left = table.wins_needed.saturating_sub(seat.wins);
+                    if left == 1 {
+                        "You need one more win to win the match.".to_string()
+                    } else {
+                        format!("You need {left} more wins to win the match.")
+                    }
+                };
+                let additional_info = if reason == "timed out" {
+                    if !seat_won && winner_trimmed.is_some() {
+                        "You run out of time. ".to_string()
+                    } else {
+                        "Opponent runs out of time. ".to_string()
+                    }
+                } else if reason == "quit" || reason.starts_with("quit,") {
+                    if !seat_won && winner_trimmed.is_some() {
+                        "You have quit the match. ".to_string()
+                    } else {
+                        "Opponent has quit the match. ".to_string()
+                    }
+                } else {
+                    String::new()
+                };
+                let loses =
+                    table.seats.iter().enumerate().filter(|(i, _)| *i != idx).map(|(_, s)| s.wins).max().unwrap_or(0);
+                let mut opponent_decks = serde_json::Map::new();
+                for (oi, other) in table.seats.iter().enumerate() {
+                    if oi != idx && is_ai_player_type(&other.player_type) {
+                        if let Some(oname) = other.player_name.as_deref() {
+                            if let Some(dname) =
+                                other.deck.as_ref().and_then(|d| d.get("name")).and_then(Value::as_str).map(str::trim)
+                            {
+                                if !dname.is_empty() {
+                                    opponent_decks.insert(oname.to_string(), json!(dname));
+                                }
+                            }
+                        }
+                    }
+                }
+                let client_player = players_json[idx].clone();
+                let view = json!({
+                    "startTime": table.created_at,
+                    "endTime": if match_over { json!(now) } else { Value::Null },
+                    "gameInfo": game_info,
+                    "matchInfo": match_info,
+                    "additionalInfo": additional_info,
+                    "won": seat_won,
+                    "wins": seat.wins,
+                    "loses": loses,
+                    "winsNeeded": table.wins_needed,
+                    "clientPlayer": client_player,
+                    "players": players_json,
+                    "opponentDecks": opponent_decks,
+                    "matchView": match_view_json,
+                });
+                end_pushes.push((
+                    seat_name.to_string(),
+                    json!({
+                        "method": "END_GAME_INFO",
+                        "objectId": game_id,
+                        "data": view,
+                    }),
+                ));
+            }
+
+            let mut all_watchers: HashSet<String> = table.watchers.clone();
+            for w in extra_watchers {
+                all_watchers.insert(w.clone());
+            }
+            for watcher in all_watchers {
+                if table
+                    .seats
+                    .iter()
+                    .any(|s| s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(&watcher)))
+                {
+                    continue;
+                }
+                let game_info = match winner_trimmed {
+                    Some(w) => format!("Player {w} won the game on turn {turns}."),
+                    None => format!("Game is a draw on Turn {turns}."),
+                };
+                let match_info = if match_over {
+                    match match_winner.as_deref() {
+                        Some(mw) => format!("{mw} won the match!"),
+                        None => "Match ended in a draw.".to_string(),
+                    }
+                } else {
+                    "Next game starting soon.".to_string()
+                };
+                let view = json!({
+                    "startTime": table.created_at,
+                    "endTime": if match_over { json!(now) } else { Value::Null },
+                    "gameInfo": game_info,
+                    "matchInfo": match_info,
+                    "additionalInfo": "",
+                    "won": false,
+                    "wins": 0,
+                    "loses": 0,
+                    "winsNeeded": table.wins_needed,
+                    "clientPlayer": Value::Null,
+                    "players": players_json,
+                    "opponentDecks": {},
+                    "matchView": match_view_json,
+                });
+                end_pushes.push((
+                    watcher,
+                    json!({
+                        "method": "END_GAME_INFO",
+                        "objectId": game_id,
+                        "data": view,
+                    }),
+                ));
+            }
+
+            let seat_scores: Vec<SeatScore> = table
+                .seats
+                .iter()
+                .filter_map(|s| {
+                    Some(SeatScore {
+                        player_name: s.player_name.clone()?,
+                        human: !is_ai_player_type(&s.player_type),
+                        wins: s.wins,
+                    })
+                })
+                .collect();
+
+            let match_id_saved = table.match_id.clone();
+            let options_saved = table.options.clone();
+            let table_name_saved = table.name.clone();
+            let game_type_saved = table.game_type.clone();
+            let deck_type_saved = table.deck_type.clone();
+            let wins_needed_saved = table.wins_needed;
+
+            let mut sideboard_pushes: Vec<(String, Value)> = Vec::new();
+            let finished_match = if match_over {
+                let table = st.tables.remove(&tid).expect("table present");
+                st.chats.remove(&table.chat_id);
+                let fm = FinishedMatch {
+                    table_id: table.table_id.clone(),
+                    name: table.name.clone(),
+                    game_type: table.game_type.clone(),
+                    deck_type: table.deck_type.clone(),
+                    players: players_str,
+                    result: result_str,
+                    games: games_list,
+                    start_time: table.created_at,
+                    end_time: now,
+                };
+                st.finished.insert(0, fm.clone());
+                if st.finished.len() > 200 {
+                    st.finished.truncate(200);
+                }
+                Some(fm)
+            } else {
+                table.game_id = None;
+                table.pending_sideboard.clear();
+                for seat in &table.seats {
+                    if !is_ai_player_type(&seat.player_type) {
+                        if let Some(name) = seat.player_name.as_deref() {
+                            table.pending_sideboard.insert(name.to_lowercase());
+                            let deck_val = seat.deck.clone().unwrap_or_else(|| json!({"cards": [], "sideboard": []}));
+                            sideboard_pushes.push((
+                                name.to_string(),
+                                json!({
+                                    "method": "SIDEBOARD",
+                                    "objectId": table.table_id,
+                                    "data": {
+                                        "currentTableId": table.table_id,
+                                        "deck": deck_val,
+                                        "time": 180,
+                                        "flag": limited,
+                                    }
+                                }),
+                            ));
+                        }
+                    }
+                }
+                table.state =
+                    if table.pending_sideboard.is_empty() { "READY_TO_START".into() } else { "SIDEBOARDING".into() };
+                None
+            };
+
+            let outcome = MatchEndOutcome {
+                table_id: tid,
+                match_id: match_id_saved,
+                table_name: table_name_saved,
+                game_type: game_type_saved,
+                deck_type: deck_type_saved,
+                options: options_saved,
+                seats: seat_scores,
+                wins_needed: wins_needed_saved,
+                match_over,
+                match_winner,
+                finished: finished_match.clone(),
+            };
+            (outcome, end_pushes, sideboard_pushes, if match_over { players } else { Vec::new() }, finished_match)
+        };
+
+        for (recipient, event) in end_pushes {
+            self.sessions.push_to_user(&recipient, event);
+        }
+        for (recipient, event) in sideboard_pushes {
+            self.sessions.push_to_user(&recipient, event);
+        }
+
+        if let Some(fm) = finished_match {
+            let _ = sqlx::query(
+                "INSERT INTO `table_record` (`tableId`, `name`, `gameType`, `deckType`, `players`, `result`, `startTime`, `endTime`) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&fm.table_id)
+            .bind(&fm.name)
+            .bind(&fm.game_type)
+            .bind(&fm.deck_type)
+            .bind(&fm.players)
+            .bind(&fm.result)
+            .bind(fm.start_time)
+            .bind(fm.end_time)
+            .execute(&self.records_db)
+            .await;
+            for p in &players_to_persist {
+                let _ = sqlx::query(
+                    "INSERT INTO `user_stats` (`name`, `matches`) VALUES (?, 1) \
+                     ON CONFLICT(`name`) DO UPDATE SET `matches` = `matches` + 1",
+                )
+                .bind(p)
+                .execute(&self.stats_db)
+                .await;
+                self.sessions.set_user_playing(p, "Connected", "");
+            }
+        }
+        Some(outcome)
+    }
+
     pub async fn record_finished_match(
         &self,
         game_id: &str,
         winner: Option<&str>,
         reason: &str,
     ) -> Option<FinishedMatch> {
-        let entry = {
-            let mut st = self.state.lock().unwrap();
-            let tid = st.game_to_table.remove(game_id);
-            tid.and_then(|t| st.tables.remove(&t))
-        };
-        let table = entry?;
-        let players: Vec<String> = table.seats.iter().filter_map(|s| s.player_name.clone()).collect();
-        let players_str = players.join(", ");
-        let result = match winner {
-            Some(w) if !w.is_empty() => format!("{w} won ({reason})"),
-            _ => reason.to_string(),
-        };
-        let now = now_ms();
-        let fm = FinishedMatch {
-            table_id: table.table_id.clone(),
-            name: table.name.clone(),
-            game_type: table.game_type.clone(),
-            deck_type: table.deck_type.clone(),
-            players: players_str.clone(),
-            result: result.clone(),
-            games: vec![game_id.to_string()],
-            start_time: table.created_at,
-            end_time: now,
-        };
-        {
-            let mut st = self.state.lock().unwrap();
-            st.finished.insert(0, fm.clone());
-            if st.finished.len() > 200 {
-                st.finished.truncate(200);
-            }
-        }
-        let _ = sqlx::query(
-            "INSERT INTO `table_record` (`tableId`, `name`, `gameType`, `deckType`, `players`, `result`, `startTime`, `endTime`) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        )
-        .bind(&table.table_id)
-        .bind(&table.name)
-        .bind(&table.game_type)
-        .bind(&table.deck_type)
-        .bind(&players_str)
-        .bind(&result)
-        .bind(table.created_at)
-        .bind(now)
-        .execute(&self.records_db)
-        .await;
-        for p in &players {
-            let _ = sqlx::query(
-                "INSERT INTO `user_stats` (`name`, `matches`) VALUES (?, 1) \
-                 ON CONFLICT(`name`) DO UPDATE SET `matches` = `matches` + 1",
-            )
-            .bind(p)
-            .execute(&self.stats_db)
-            .await;
-            self.sessions.set_user_playing(p, "Connected", "");
-        }
-        Some(fm)
+        self.record_game_result(game_id, winner, reason, 0, None, &[]).await.and_then(|o| o.finished)
     }
 
     pub async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
@@ -613,6 +948,7 @@ impl LobbyManager {
             .map(|a| a.iter().map(|v| normalize_player_type(v.as_str().unwrap_or("HUMAN"))).collect())
             .unwrap_or_else(|| vec!["HUMAN".into(); num_seats]);
 
+        let wins_needed = options.get("winsNeeded").and_then(Value::as_u64).unwrap_or(1).clamp(1, 5) as usize;
         let table_id = uuid::Uuid::new_v4().to_string();
         let chat_id = uuid::Uuid::new_v4().to_string();
         let seats = (0..num_seats)
@@ -622,6 +958,9 @@ impl LobbyManager {
                 player_type: player_types.get(i).cloned().unwrap_or_else(|| "HUMAN".into()),
                 skill: 6,
                 deck: None,
+                player_id: None,
+                wins: 0,
+                time_left_secs: None,
             })
             .collect();
         let entry = TableEntry {
@@ -636,6 +975,10 @@ impl LobbyManager {
             password,
             match_id: None,
             game_id: None,
+            games: Vec::new(),
+            wins_needed,
+            chooser: None,
+            pending_sideboard: HashSet::new(),
             created_at: now_ms(),
             options,
             seats,
@@ -709,19 +1052,87 @@ impl LobbyManager {
         };
         let table_id = params.get(2).and_then(Value::as_str).unwrap_or("");
         let mut found = false;
+        let mut finished_match: Option<FinishedMatch> = None;
+        let mut players_to_clear: Vec<String> = Vec::new();
         {
             let mut st = self.state.lock().unwrap();
             if let Some(table) = st.tables.get_mut(table_id) {
                 found = true;
-                for s in &mut table.seats {
-                    if s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)) {
-                        s.player_name = None;
-                        s.deck = None;
+                if table.state == "SIDEBOARDING" {
+                    let was_seated = table
+                        .seats
+                        .iter()
+                        .any(|s| s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)));
+                    if was_seated {
+                        let remaining_winner = table
+                            .seats
+                            .iter()
+                            .filter_map(|s| s.player_name.as_deref())
+                            .find(|n| !n.eq_ignore_ascii_case(user))
+                            .map(str::to_string);
+                        let players: Vec<String> = table.seats.iter().filter_map(|s| s.player_name.clone()).collect();
+                        let players_str = players.join(", ");
+                        let result_str = match remaining_winner.as_deref() {
+                            Some(w) => format!("{w} won (quit)"),
+                            None => "quit".to_string(),
+                        };
+                        let table = st.tables.remove(table_id).expect("table present");
+                        st.chats.remove(&table.chat_id);
+                        let fm = FinishedMatch {
+                            table_id: table.table_id.clone(),
+                            name: table.name.clone(),
+                            game_type: table.game_type.clone(),
+                            deck_type: table.deck_type.clone(),
+                            players: players_str,
+                            result: result_str,
+                            games: table.games.clone(),
+                            start_time: table.created_at,
+                            end_time: now_ms(),
+                        };
+                        st.finished.insert(0, fm.clone());
+                        if st.finished.len() > 200 {
+                            st.finished.truncate(200);
+                        }
+                        finished_match = Some(fm);
+                        players_to_clear = players;
+                    }
+                } else {
+                    for s in &mut table.seats {
+                        if s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)) {
+                            s.player_name = None;
+                            s.deck = None;
+                        }
+                    }
+                    if table.state == "READY_TO_START" {
+                        table.state = "WAITING".into();
                     }
                 }
-                if table.state == "READY_TO_START" {
-                    table.state = "WAITING".into();
-                }
+            }
+        }
+        if let Some(fm) = finished_match {
+            let _ = sqlx::query(
+                "INSERT INTO `table_record` (`tableId`, `name`, `gameType`, `deckType`, `players`, `result`, `startTime`, `endTime`) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&fm.table_id)
+            .bind(&fm.name)
+            .bind(&fm.game_type)
+            .bind(&fm.deck_type)
+            .bind(&fm.players)
+            .bind(&fm.result)
+            .bind(fm.start_time)
+            .bind(fm.end_time)
+            .execute(&self.records_db)
+            .await;
+            for p in &players_to_clear {
+                let _ = sqlx::query(
+                    "INSERT INTO `user_stats` (`name`, `matches`) VALUES (?, 1) \
+                     ON CONFLICT(`name`) DO UPDATE SET `matches` = `matches` + 1",
+                )
+                .bind(p)
+                .execute(&self.stats_db)
+                .await;
+                self.sessions.set_user_playing(p, "Connected", "");
             }
         }
         if !found {
@@ -759,35 +1170,44 @@ impl LobbyManager {
         Outcome::Result(Value::Bool(true))
     }
 
-    fn rpc_match_start(&self, caller: &Caller, params: &[Value]) -> Outcome {
-        let Some(user) = caller.user.as_deref() else {
-            return Outcome::error(NOT_AUTHORIZED, "Sign in first");
-        };
-        let table_id = params.get(2).and_then(Value::as_str).unwrap_or("");
-        let (game_id, host_event, humans, table_name) = {
+    fn launch_table_game(&self, table_id: &str, owner_check: Option<&str>) -> Outcome {
+        let (game_id, host_event, humans, watchers, table_name) = {
             let mut st = self.state.lock().unwrap();
             let Some(table) = st.tables.get_mut(table_id) else {
                 return Outcome::error(INVALID_PARAMS, "Table not found");
             };
-            if !table.owner.eq_ignore_ascii_case(user) {
-                return Outcome::error(NOT_AUTHORIZED, "Only the table owner can start the match");
+            if let Some(user) = owner_check {
+                if !table.owner.eq_ignore_ascii_case(user) {
+                    return Outcome::error(NOT_AUTHORIZED, "Only the table owner can start the match");
+                }
             }
             if !table.seats.iter().all(|s| s.player_name.is_some()) {
                 return Outcome::error(INVALID_PARAMS, "Not all seats are filled");
             }
             let game_id = uuid::Uuid::new_v4().to_string();
-            let match_id = uuid::Uuid::new_v4().to_string();
-            table.match_id = Some(match_id);
+            if table.match_id.is_none() {
+                let match_id = table
+                    .options
+                    .get("matchId")
+                    .or_else(|| table.options.get("tournamentMatchId"))
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+                table.match_id = Some(match_id);
+            }
             table.game_id = Some(game_id.clone());
+            table.games.push(game_id.clone());
             table.state = "DUELING".into();
+            table.pending_sideboard.clear();
 
             let mut seats_json = Vec::new();
             let mut humans = Vec::new();
             let mut ai_skill: Option<i64> = None;
             let commander_format = is_commander_game_type(&table.game_type);
-            for seat in &table.seats {
+            for seat in &mut table.seats {
                 let pname = seat.player_name.clone().unwrap_or_else(|| format!("Seat {}", seat.index + 1));
-                let pid = uuid::Uuid::new_v4().to_string();
+                let pid = seat.player_id.get_or_insert_with(|| uuid::Uuid::new_v4().to_string()).clone();
                 let is_ai = is_ai_player_type(&seat.player_type);
                 if !is_ai {
                     humans.push((pname.clone(), pid.clone()));
@@ -821,6 +1241,9 @@ impl LobbyManager {
                     "sideboard": side_names,
                     "sideboardPrintings": side_printings,
                 });
+                if let Some(secs) = seat.time_left_secs {
+                    seat_obj["priorityTimeLeft"] = json!(secs);
+                }
                 if !is_ai {
                     seat_obj["userData"] = self.sessions.user_data_of(&pname);
                 }
@@ -830,6 +1253,7 @@ impl LobbyManager {
             let seed = opts
                 .get("seed")
                 .and_then(Value::as_i64)
+                .map(|s| s.wrapping_add((table.games.len().saturating_sub(1)) as i64))
                 .unwrap_or_else(|| ((now_ms() as u64) ^ 0x517cc1b727220a95) as i64);
             let starting_life = if opts.get("customStartLifeEnabled").and_then(Value::as_bool) == Some(true) {
                 opts.get("customStartLife").and_then(Value::as_i64)
@@ -881,6 +1305,18 @@ impl LobbyManager {
                 "priorityTime": priority_time,
                 "bufferTime": buffer_time,
             });
+            if let Some(chooser) = table.chooser.as_deref() {
+                host_data["chooser"] = json!(chooser);
+            }
+            if let Some(mid) = table.match_id.as_deref() {
+                host_data["matchId"] = json!(mid);
+            }
+            if let Some(tid) = opts.get("tournamentId").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                host_data["tournamentId"] = json!(tid);
+            }
+            if opts.get("lines").and_then(Value::as_bool).unwrap_or(humans.len() == 1) {
+                host_data["lines"] = json!(true);
+            }
             if let Some(skill) = ai_skill.or_else(|| opts.get("aiSkill").and_then(Value::as_i64)) {
                 host_data["aiSkill"] = json!(skill);
             }
@@ -912,8 +1348,9 @@ impl LobbyManager {
             });
             let tname = table.name.clone();
             let tid_owned = table.table_id.clone();
+            let watchers: Vec<String> = table.watchers.iter().cloned().collect();
             st.game_to_table.insert(game_id.clone(), tid_owned);
-            (game_id, host_event, humans, tname)
+            (game_id, host_event, humans, watchers, tname)
         };
 
         for (human_name, player_id) in humans {
@@ -933,8 +1370,26 @@ impl LobbyManager {
                 }),
             );
         }
+        for watcher in watchers {
+            self.sessions.push_to_user(
+                &watcher,
+                json!({
+                    "method": "WATCHGAME",
+                    "objectId": game_id,
+                    "data": {"gameId": game_id, "currentTableId": table_id},
+                }),
+            );
+        }
         info!("LobbyManager started match table={table_id} game={game_id}");
         Outcome::Result(Value::Bool(true))
+    }
+
+    fn rpc_match_start(&self, caller: &Caller, params: &[Value]) -> Outcome {
+        let Some(user) = caller.user.as_deref() else {
+            return Outcome::error(NOT_AUTHORIZED, "Sign in first");
+        };
+        let table_id = params.get(2).and_then(Value::as_str).unwrap_or("");
+        self.launch_table_game(table_id, Some(user))
     }
 
     fn rpc_table_swap_seats(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -1004,17 +1459,30 @@ impl LobbyManager {
         if matches!(self.events.submit_limited_deck(table_id, user, &main_names, &side_names), Ok(true)) {
             return Outcome::Result(Value::Bool(true));
         }
-        let mut st = self.state.lock().unwrap();
-        if let Some(table) = st.tables.get_mut(table_id) {
-            for seat in &mut table.seats {
-                if seat.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)) {
-                    seat.deck = Some(deck.clone());
+        let (found, launch_next) = {
+            let mut st = self.state.lock().unwrap();
+            if let Some(table) = st.tables.get_mut(table_id) {
+                for seat in &mut table.seats {
+                    if seat.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)) {
+                        seat.deck = Some(deck.clone());
+                    }
                 }
+                table.saved_decks.insert(user.to_lowercase(), deck);
+                let launch = if table.state == "SIDEBOARDING" {
+                    table.pending_sideboard.remove(&user.to_lowercase());
+                    table.pending_sideboard.is_empty()
+                } else {
+                    false
+                };
+                (true, launch)
+            } else {
+                (false, false)
             }
-            table.saved_decks.insert(user.to_lowercase(), deck);
-            return Outcome::Result(Value::Bool(true));
+        };
+        if launch_next {
+            let _ = self.launch_table_game(table_id, None);
         }
-        Outcome::Result(Value::Bool(false))
+        Outcome::Result(Value::Bool(found))
     }
 
     fn rpc_deck_save(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -1151,6 +1619,14 @@ impl LobbyManager {
         }
         Outcome::Result(Value::Null)
     }
+}
+
+fn quits_match(reason: &str) -> bool {
+    reason == "quit"
+        || reason.starts_with("quit,")
+        || reason == "timed out"
+        || reason == "stopped"
+        || reason == "test ended"
 }
 
 fn normalize_player_type(raw: &str) -> String {
@@ -1600,5 +2076,204 @@ mod tests {
         assert_eq!(fm["isTournament"], false);
         assert_eq!(fm["rated"], false);
         assert_eq!(fm["replayAvailable"], false);
+    }
+
+    #[tokio::test]
+    async fn bo3_two_one_match_lifecycle_and_end_game_info() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let events = EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events).await.unwrap();
+
+        let (tx_a, mut rx_a) = mpsc::unbounded_channel();
+        let (tx_b, mut rx_b) = mpsc::unbounded_channel();
+        let (tx_w, mut rx_w) = mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx_a);
+        sessions.register_connection(2, "127.0.0.2", tx_b);
+        sessions.register_connection(3, "127.0.0.3", tx_w);
+
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let bob = Caller { user: Some("Bob".into()), ip: "127.0.0.2".into(), connection: 2, ..Caller::default() };
+        let watcher =
+            Caller { user: Some("Watcher".into()), ip: "127.0.0.3".into(), connection: 3, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+        sessions.call(&bob, &req("connectUser", vec![json!("Bob"), json!(""), json!("s2")])).await;
+        sessions.call(&watcher, &req("connectUser", vec![json!("Watcher"), json!(""), json!("s3")])).await;
+
+        let Outcome::Result(tv) = lobby
+            .call(
+                &alice,
+                &req(
+                    "roomCreateTable",
+                    vec![
+                        json!("s1"),
+                        json!(MAIN_ROOM_ID),
+                        json!({"name": "Bo3 Match", "winsNeeded": 2, "playerTypes": ["HUMAN", "HUMAN"]}),
+                    ],
+                ),
+            )
+            .await
+        else {
+            panic!("expected TableView");
+        };
+        let tid = tv["tableId"].as_str().unwrap().to_string();
+        let deck = json!({"cards": [{"cardName": "Mountain", "amount": 20}], "sideboard": [{"cardName": "Pyroblast", "amount": 2}]});
+        for (caller, sid, name) in [(&alice, "s1", "Alice"), (&bob, "s2", "Bob")] {
+            assert_eq!(
+                lobby
+                    .call(
+                        caller,
+                        &req(
+                            "roomJoinTable",
+                            vec![
+                                json!(sid),
+                                json!(MAIN_ROOM_ID),
+                                json!(tid),
+                                json!(name),
+                                json!("HUMAN"),
+                                json!(6),
+                                deck.clone(),
+                            ]
+                        )
+                    )
+                    .await,
+                Outcome::Result(json!(true))
+            );
+        }
+        assert_eq!(
+            lobby.call(&watcher, &req("roomWatchTable", vec![json!("s3"), json!(MAIN_ROOM_ID), json!(tid)])).await,
+            Outcome::Result(json!(true))
+        );
+
+        let drain_events = |rx: &mut mpsc::UnboundedReceiver<crate::session::PushEvent>| -> Vec<Value> {
+            let mut out = Vec::new();
+            while let Ok(ev) = rx.try_recv() {
+                if let crate::session::PushEvent::Event(v) = ev {
+                    out.push(v);
+                }
+            }
+            out
+        };
+
+        // Game 1 starts
+        assert_eq!(
+            lobby.call(&alice, &req("matchStart", vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid)])).await,
+            Outcome::Result(json!(true))
+        );
+        let a_evts = drain_events(&mut rx_a);
+        let b_evts = drain_events(&mut rx_b);
+        let _w_evts = drain_events(&mut rx_w);
+        let gid1 = a_evts.iter().find(|e| e["method"] == "START_GAME").unwrap()["data"]["gameId"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(b_evts.iter().any(|e| e["method"] == "START_GAME" && e["data"]["gameId"] == gid1));
+
+        // Game 1 ends: Alice wins (1-0) -> table stays alive in SIDEBOARDING
+        let out1 = lobby.record_game_result(&gid1, Some("Alice"), "over", 6, None, &[]).await.unwrap();
+        assert!(!out1.match_over);
+        assert_eq!(lobby.table_count(), 1);
+        let Outcome::Result(tv_mid1) =
+            lobby.call(&alice, &req("roomGetTableById", vec![json!(MAIN_ROOM_ID), json!(tid)])).await
+        else {
+            panic!("table should still exist after game 1");
+        };
+        assert_eq!(tv_mid1["tableState"], "SIDEBOARDING");
+        let Outcome::Result(fin1) = lobby.call(&alice, &req("roomGetFinishedMatches", vec![json!(MAIN_ROOM_ID)])).await
+        else {
+            panic!("expected finished matches");
+        };
+        assert!(fin1.as_array().unwrap().is_empty());
+
+        let a_end1 = drain_events(&mut rx_a);
+        let b_end1 = drain_events(&mut rx_b);
+        let w_end1 = drain_events(&mut rx_w);
+        let a_info1 = a_end1.iter().find(|e| e["method"] == "END_GAME_INFO").expect("Alice END_GAME_INFO");
+        assert_eq!(a_info1["objectId"], gid1);
+        assert_eq!(a_info1["data"]["won"], true);
+        assert_eq!(a_info1["data"]["wins"], 1);
+        assert_eq!(a_info1["data"]["loses"], 0);
+        assert_eq!(a_info1["data"]["winsNeeded"], 2);
+        assert!(a_info1["data"]["matchView"]["endTime"].is_null());
+        assert!(a_end1.iter().any(|e| e["method"] == "SIDEBOARD"));
+        let b_info1 = b_end1.iter().find(|e| e["method"] == "END_GAME_INFO").expect("Bob END_GAME_INFO");
+        assert_eq!(b_info1["data"]["won"], false);
+        assert_eq!(b_info1["data"]["wins"], 0);
+        assert_eq!(b_info1["data"]["loses"], 1);
+        assert!(b_end1.iter().any(|e| e["method"] == "SIDEBOARD"));
+        assert!(w_end1.iter().any(|e| e["method"] == "END_GAME_INFO"));
+
+        // Sideboard submit launches Game 2 once both humans submit
+        assert_eq!(
+            lobby.call(&alice, &req("deckSubmit", vec![json!("s1"), json!(tid), deck.clone()])).await,
+            Outcome::Result(json!(true))
+        );
+        assert!(drain_events(&mut rx_a).is_empty(), "game 2 waits until Bob submits sideboard");
+        assert_eq!(
+            lobby.call(&bob, &req("deckSubmit", vec![json!("s2"), json!(tid), deck.clone()])).await,
+            Outcome::Result(json!(true))
+        );
+        let a_g2 = drain_events(&mut rx_a);
+        let b_g2 = drain_events(&mut rx_b);
+        let _w_g2 = drain_events(&mut rx_w);
+        let host2 = a_g2.iter().find(|e| e["method"] == "HOST_GAME").expect("Game 2 HOST_GAME");
+        let gid2 = host2["objectId"].as_str().unwrap().to_string();
+        assert_ne!(gid2, gid1);
+        assert!(b_g2.iter().any(|e| e["method"] == "START_GAME" && e["data"]["gameId"] == gid2));
+
+        // Game 2 ends: Bob wins via concede (1-1) -> table still stays alive
+        let out2 = lobby.record_game_result(&gid2, Some("Bob"), "conceded", 5, None, &[]).await.unwrap();
+        assert!(!out2.match_over);
+        assert_eq!(lobby.table_count(), 1);
+        let a_end2 = drain_events(&mut rx_a);
+        let b_end2 = drain_events(&mut rx_b);
+        let _w_end2 = drain_events(&mut rx_w);
+        let a_info2 = a_end2.iter().find(|e| e["method"] == "END_GAME_INFO").expect("Alice Game 2 END_GAME_INFO");
+        assert_eq!(a_info2["data"]["won"], false);
+        assert_eq!(a_info2["data"]["wins"], 1);
+        assert_eq!(a_info2["data"]["loses"], 1);
+        let b_info2 = b_end2.iter().find(|e| e["method"] == "END_GAME_INFO").expect("Bob Game 2 END_GAME_INFO");
+        assert_eq!(b_info2["data"]["won"], true);
+        assert_eq!(b_info2["data"]["wins"], 1);
+        assert_eq!(b_info2["data"]["loses"], 1);
+
+        // Submit sideboard for Game 3
+        lobby.call(&alice, &req("deckSubmit", vec![json!("s1"), json!(tid), deck.clone()])).await;
+        lobby.call(&bob, &req("deckSubmit", vec![json!("s2"), json!(tid), deck])).await;
+        let a_g3 = drain_events(&mut rx_a);
+        let _b_g3 = drain_events(&mut rx_b);
+        let _w_g3 = drain_events(&mut rx_w);
+        let gid3 =
+            a_g3.iter().find(|e| e["method"] == "START_GAME").unwrap()["data"]["gameId"].as_str().unwrap().to_string();
+        assert_ne!(gid3, gid2);
+
+        // Game 3 ends: Alice wins (2-1) -> match over, table moves to finished_matches
+        let out3 = lobby.record_game_result(&gid3, Some("Alice"), "over", 7, None, &[]).await.unwrap();
+        assert!(out3.match_over);
+        assert_eq!(out3.match_winner.as_deref(), Some("Alice"));
+        assert_eq!(lobby.table_count(), 0);
+
+        let a_end3 = drain_events(&mut rx_a);
+        let b_end3 = drain_events(&mut rx_b);
+        let w_end3 = drain_events(&mut rx_w);
+        let a_info3 = a_end3.iter().find(|e| e["method"] == "END_GAME_INFO").expect("Alice Game 3 END_GAME_INFO");
+        assert_eq!(a_info3["data"]["won"], true);
+        assert_eq!(a_info3["data"]["wins"], 2);
+        assert_eq!(a_info3["data"]["loses"], 1);
+        assert_eq!(a_info3["data"]["matchInfo"], "You won the match!");
+        assert!(a_info3["data"]["matchView"]["endTime"].is_i64());
+        assert_eq!(a_info3["data"]["matchView"]["games"], json!([gid1, gid2, gid3]));
+        let b_info3 = b_end3.iter().find(|e| e["method"] == "END_GAME_INFO").expect("Bob Game 3 END_GAME_INFO");
+        assert_eq!(b_info3["data"]["matchInfo"], "Alice won the match!");
+        assert!(w_end3.iter().any(|e| e["method"] == "END_GAME_INFO"));
+
+        let Outcome::Result(fin3) = lobby.call(&alice, &req("roomGetFinishedMatches", vec![json!(MAIN_ROOM_ID)])).await
+        else {
+            panic!("expected finished matches");
+        };
+        let arr = fin3.as_array().unwrap();
+        assert_eq!(arr.len(), 1);
+        assert_eq!(arr[0]["games"], json!([gid1, gid2, gid3]));
+        assert_eq!(arr[0]["result"], "Alice won (2-1, over)");
+        assert_eq!(sessions.online_sessions().iter().find(|s| s.user_name == "Alice").unwrap().playing, "");
     }
 }

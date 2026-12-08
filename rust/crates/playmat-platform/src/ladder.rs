@@ -803,6 +803,100 @@ impl LadderManager {
         .execute(&self.pool)
         .await;
     }
+
+    /// Completes a ladder or league match if `table_id` / `game_id` matches a `ladder_games` entry or
+    /// if `options` marks the table as ranked/ladder.
+    pub async fn finish_match(
+        &self,
+        table_id: &str,
+        game_id: &str,
+        match_winner: Option<&str>,
+        options: &Value,
+        seats: &[(String, bool)],
+        turns: u32,
+    ) -> bool {
+        let row = sqlx::query(
+            "SELECT `id`, `user`, `queue`, `format`, `season` \
+             FROM `ladder_games` WHERE (`tableId` = ? OR `id` = ?) AND `status` = 'playing' LIMIT 1",
+        )
+        .bind(table_id)
+        .bind(game_id)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten();
+        if let Some(r) = row {
+            let lg_id: String = r.try_get(0).unwrap_or_default();
+            let user: String = r.try_get(1).unwrap_or_default();
+            let queue: String = r.try_get(2).unwrap_or_else(|_| "open".into());
+            let format: String = r.try_get(3).unwrap_or_else(|_| "standard".into());
+            let season: i64 = r.try_get(4).unwrap_or_else(|_| current_season());
+            let step_before: i64 = sqlx::query_scalar(
+                "SELECT `step` FROM `ladder_standings` WHERE `user` = ? AND `queue` = ? AND `format` = ? AND `season` = ?",
+            )
+            .bind(&user)
+            .bind(&queue)
+            .bind(&format)
+            .bind(season)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(0);
+
+            let (status, step_after) = match match_winner.filter(|w| !w.is_empty()) {
+                Some(winner) => {
+                    let won = winner.eq_ignore_ascii_case(&user);
+                    self.record_ranked_outcome(&user, &queue, &format, won, 1500.0).await;
+                    let after: i64 = sqlx::query_scalar(
+                        "SELECT `step` FROM `ladder_standings` WHERE `user` = ? AND `queue` = ? AND `format` = ? AND `season` = ?",
+                    )
+                    .bind(&user)
+                    .bind(&queue)
+                    .bind(&format)
+                    .bind(season)
+                    .fetch_optional(&self.pool)
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or(step_before);
+                    (if won { "won" } else { "lost" }, after)
+                }
+                None => ("draw", step_before),
+            };
+            let _ = sqlx::query(
+                "UPDATE `ladder_games` SET `status` = ?, `stepBefore` = ?, `stepAfter` = ?, `delta` = ?, \
+                 `turns` = ?, `ended` = ? WHERE `id` = ?",
+            )
+            .bind(status)
+            .bind(step_before)
+            .bind(step_after)
+            .bind(step_after - step_before)
+            .bind(i64::from(turns))
+            .bind(now_ms())
+            .bind(&lg_id)
+            .execute(&self.pool)
+            .await;
+            return true;
+        }
+
+        let is_ranked = options.get("rated").and_then(Value::as_bool) == Some(true)
+            || options.get("ladder").and_then(Value::as_bool) == Some(true)
+            || options.get("queue").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
+        if !is_ranked {
+            return false;
+        }
+        let queue = options.get("queue").and_then(Value::as_str).unwrap_or("open").to_lowercase();
+        let format = options.get("format").and_then(Value::as_str).unwrap_or("standard").to_lowercase();
+        if let Some(winner) = match_winner.filter(|w| !w.is_empty()) {
+            for (name, human) in seats {
+                if *human {
+                    self.record_ranked_outcome(name, &queue, &format, name.eq_ignore_ascii_case(winner), 1500.0).await;
+                }
+            }
+        }
+        true
+    }
 }
 
 /// Standard single-game Glicko-2 update step.

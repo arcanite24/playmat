@@ -250,6 +250,8 @@ pub struct Hosts {
     ended: Mutex<BTreeMap<&'static str, u64>>,
     /// Standalone lobby manager to report finished games when `java_url` is `None`.
     lobby: Option<Arc<playmat_platform::lobby::LobbyManager>>,
+    /// Full standalone platform services (`games`, `lobby`, `ladder`, `events`, `career_modes`, `admin`).
+    platform: Option<Arc<playmat_platform::Platform>>,
 }
 
 /// Deletes the oldest game records (`*.jsonl`) in `dir` past the newest `keep`
@@ -294,6 +296,19 @@ impl Hosts {
     }
 
     pub fn with_lobby(enabled: bool, lobby: Option<Arc<playmat_platform::lobby::LobbyManager>>) -> Hosts {
+        Self::build(enabled, lobby, None)
+    }
+
+    pub fn with_platform(enabled: bool, platform: Arc<playmat_platform::Platform>) -> Hosts {
+        let lobby = platform.lobby.clone();
+        Self::build(enabled, lobby, Some(platform))
+    }
+
+    fn build(
+        enabled: bool,
+        lobby: Option<Arc<playmat_platform::lobby::LobbyManager>>,
+        platform: Option<Arc<playmat_platform::Platform>>,
+    ) -> Hosts {
         if enabled {
             // the card pool loads in the background, so the first game doesn't wait for it
             std::thread::spawn(db);
@@ -313,7 +328,7 @@ impl Hosts {
             h.write_u32(std::process::id());
             h.finish()
         });
-        Hosts { enabled, instance, records, keep, replays, lobby, ..Hosts::default() }
+        Hosts { enabled, instance, records, keep, replays, lobby, platform, ..Hosts::default() }
     }
 
     pub fn with_replays(mut self, replays: Option<PathBuf>) -> Self {
@@ -463,6 +478,11 @@ impl Hosts {
                 .collect(),
             started_at: playmat_platform::session::now_ms(),
         };
+        let standalone_meta = StandaloneMeta {
+            match_id: data["matchId"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
+            tournament_id: data["tournamentId"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
+            career: data.get("career").filter(|v| v.is_object()).cloned(),
+        };
         let start = Start {
             game_id: game_id.clone(),
             seed,
@@ -528,11 +548,14 @@ impl Hosts {
                         handle.spawn(report(
                             java_url,
                             hosts.lobby.clone(),
+                            hosts.platform.clone(),
                             game_id,
                             token,
                             end,
                             None,
                             Some(replay_ctx),
+                            hosted.watcher_names(),
+                            Some(standalone_meta),
                         ));
                         return;
                     }
@@ -543,8 +566,14 @@ impl Hosts {
                 while let Ok(e) = events.recv() {
                     let e: Event = e;
                     if e.method == "HOST_TURN" {
-                        // the gateway's own: the game's line to this turn, for Java's saves
-                        handle.spawn(turn(java_url.clone(), game_id.clone(), hosted.token.clone(), e.data));
+                        // the gateway's own: the game's line to this turn, for Java's saves / standalone GameManager
+                        handle.spawn(turn(
+                            java_url.clone(),
+                            hosts.platform.clone(),
+                            game_id.clone(),
+                            hosted.token.clone(),
+                            e.data,
+                        ));
                         continue;
                     }
                     hosted.forward(&game_id, &e);
@@ -562,7 +591,18 @@ impl Hosts {
                 let time_left = time_left(&players, &ended.time_left);
                 let end =
                     Report { winner, turns: ended.turns, reason: ended.reason, time_left, summary: ended.summary };
-                handle.spawn(report(java_url, hosts.lobby.clone(), game_id, token, end, winner_name, Some(replay_ctx)));
+                handle.spawn(report(
+                    java_url,
+                    hosts.lobby.clone(),
+                    hosts.platform.clone(),
+                    game_id,
+                    token,
+                    end,
+                    winner_name,
+                    Some(replay_ctx),
+                    hosted.watcher_names(),
+                    Some(standalone_meta),
+                ));
             })
             .expect("a thread");
     }
@@ -596,36 +636,61 @@ struct ReplayContext {
     started_at: i64,
 }
 
+#[derive(Default)]
+struct StandaloneMeta {
+    match_id: Option<String>,
+    tournament_id: Option<String>,
+    career: Option<Value>,
+}
+
 /// `hostGameEnded` to Java, on a connection of its own (the player's may be gone); a few tries.
-/// In standalone mode (`java_url` is `None`), records the finished match directly on `LobbyManager`
-/// and finalizes any `.ndjson.gz.part` replay into `.ndjson.gz`.
+/// In standalone mode (`java_url` is `None`), records the finished game/match on `LobbyManager`,
+/// finalizes any `.ndjson.gz.part` replay into `.ndjson.gz`, and dispatches ladder, tournament,
+/// and career payout hooks once the match is complete.
+#[allow(clippy::too_many_arguments)]
 async fn report(
     java_url: Option<url::Url>,
     lobby: Option<Arc<playmat_platform::lobby::LobbyManager>>,
+    platform: Option<Arc<playmat_platform::Platform>>,
     game_id: String,
     token: String,
     end: Report,
     winner_name: Option<String>,
     replay_ctx: Option<ReplayContext>,
+    extra_watchers: Vec<String>,
+    standalone_meta: Option<StandaloneMeta>,
 ) {
     let Some(java_url) = java_url else {
-        let finished = match lobby {
-            Some(lobby) => lobby.record_finished_match(&game_id, winner_name.as_deref(), &end.reason).await,
+        let lobby_ref = platform.as_ref().and_then(|p| p.lobby.as_ref()).or(lobby.as_ref());
+        let outcome = match lobby_ref {
+            Some(lobby) => {
+                lobby
+                    .record_game_result(
+                        &game_id,
+                        winner_name.as_deref(),
+                        &end.reason,
+                        end.turns,
+                        Some(&end.time_left),
+                        &extra_watchers,
+                    )
+                    .await
+            }
             None => None,
         };
-        if let Some(ctx) = replay_ctx {
-            if let Some(replays_dir) = ctx.replays_dir {
+        let finished = outcome.as_ref().and_then(|o| o.finished.as_ref());
+        if let Some(ctx) = replay_ctx.as_ref() {
+            if let Some(replays_dir) = ctx.replays_dir.clone() {
                 let result = match winner_name.as_deref().filter(|s| !s.is_empty()) {
                     Some(name) => format!("Player {name} is the winner"),
                     None => "Game is a draw".to_string(),
                 };
-                let ended_at = finished.as_ref().map(|f| f.end_time).unwrap_or_else(playmat_platform::session::now_ms);
+                let ended_at = finished.map(|f| f.end_time).unwrap_or_else(playmat_platform::session::now_ms);
                 let meta = playmat_platform::game_api::HostedReplayMetadata {
-                    table_id: finished.as_ref().map(|f| f.table_id.clone()).or(ctx.table_id),
-                    table_name: finished.as_ref().map(|f| f.name.clone()),
-                    game_type: finished.as_ref().map(|f| f.game_type.clone()).or(ctx.game_type),
-                    deck_type: finished.as_ref().map(|f| f.deck_type.clone()),
-                    players: ctx.players,
+                    table_id: outcome.as_ref().map(|o| o.table_id.clone()).or_else(|| ctx.table_id.clone()),
+                    table_name: outcome.as_ref().map(|o| o.table_name.clone()),
+                    game_type: outcome.as_ref().map(|o| o.game_type.clone()).or_else(|| ctx.game_type.clone()),
+                    deck_type: outcome.as_ref().map(|o| o.deck_type.clone()),
+                    players: ctx.players.clone(),
                     started_at: ctx.started_at,
                     ended_at,
                     result,
@@ -644,6 +709,91 @@ async fn report(
                 }
             }
         }
+        let match_over = outcome.as_ref().is_none_or(|o| o.match_over);
+        if match_over {
+            if let Some(platform) = platform {
+                let meta = standalone_meta.unwrap_or_default();
+                let fallback_outcome = if outcome.is_none() {
+                    let table_id =
+                        replay_ctx.as_ref().and_then(|c| c.table_id.clone()).unwrap_or_else(|| game_id.clone());
+                    let seats: Vec<playmat_platform::lobby::SeatScore> = replay_ctx
+                        .as_ref()
+                        .map(|c| {
+                            c.players
+                                .iter()
+                                .map(|p| playmat_platform::lobby::SeatScore {
+                                    player_name: p.name.clone(),
+                                    human: p.human,
+                                    wins: usize::from(
+                                        winner_name.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&p.name)),
+                                    ),
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let mut options = serde_json::Map::new();
+                    if let Some(career) = meta.career.clone() {
+                        options.insert("career".into(), career);
+                    }
+                    Some(playmat_platform::lobby::MatchEndOutcome {
+                        table_id,
+                        match_id: meta.match_id.clone(),
+                        table_name: String::new(),
+                        game_type: replay_ctx.as_ref().and_then(|c| c.game_type.clone()).unwrap_or_default(),
+                        deck_type: String::new(),
+                        options: Value::Object(options),
+                        seats,
+                        wins_needed: 1,
+                        match_over: true,
+                        match_winner: winner_name.clone(),
+                        finished: None,
+                    })
+                } else {
+                    None
+                };
+                let effective = outcome.as_ref().or(fallback_outcome.as_ref());
+                if let Some(eff) = effective {
+                    let seats_basic: Vec<(String, bool)> =
+                        eff.seats.iter().map(|s| (s.player_name.clone(), s.human)).collect();
+                    if let Some(ladder) = &platform.ladder {
+                        ladder
+                            .finish_match(
+                                &eff.table_id,
+                                &game_id,
+                                eff.match_winner.as_deref(),
+                                &eff.options,
+                                &seats_basic,
+                                end.turns,
+                            )
+                            .await;
+                    }
+                    let tid = eff
+                        .options
+                        .get("tournamentId")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                        .or(meta.tournament_id);
+                    let mid = eff
+                        .options
+                        .get("tournamentMatchId")
+                        .or_else(|| eff.options.get("matchId"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                        .or_else(|| eff.match_id.clone())
+                        .or(meta.match_id)
+                        .unwrap_or_else(|| eff.table_id.clone());
+                    let seat_wins: Vec<(String, i32)> =
+                        eff.seats.iter().map(|s| (s.player_name.clone(), s.wins as i32)).collect();
+                    platform.events.record_match_result_by_names(
+                        tid.as_deref(),
+                        &mid,
+                        eff.match_winner.as_deref(),
+                        &seat_wins,
+                    );
+                    platform.record_standalone_career_payout(&game_id, eff, &end.reason, end.turns).await;
+                }
+            }
+        }
         return;
     };
     let Report { winner, turns, reason, time_left, summary } = end;
@@ -652,9 +802,31 @@ async fn report(
     tell_java(java_url, request, 5).await;
 }
 
-/// `hostGameTurn` to Java: a solo table's game is at a turn's start, its line to it (the host's `HOST_TURN`)
-async fn turn(java_url: Option<url::Url>, game_id: String, token: String, data: Value) {
-    let Some(java_url) = java_url else { return };
+/// `hostGameTurn` to Java, or to `GameManager::hostGameTurn` in standalone mode.
+async fn turn(
+    java_url: Option<url::Url>,
+    platform: Option<Arc<playmat_platform::Platform>>,
+    game_id: String,
+    token: String,
+    data: Value,
+) {
+    let Some(java_url) = java_url else {
+        if let Some(games) = platform.as_ref().and_then(|p| p.games.as_ref()) {
+            let req = playmat_protocol::jsonrpc::Request {
+                id: None,
+                method: "hostGameTurn".into(),
+                params: vec![
+                    json!(game_id),
+                    json!(token),
+                    data["turn"].clone(),
+                    data["activePlayerId"].clone(),
+                    data["line"].clone(),
+                ],
+            };
+            let _ = games.call(&playmat_protocol::handlers::Caller::default(), &req).await;
+        }
+        return;
+    };
     let request = json!({"jsonrpc": "2.0", "id": 1, "method": "hostGameTurn",
         "params": [game_id, token, data["turn"], data["activePlayerId"], data["line"]]});
     tell_java(java_url, request, 2).await;
@@ -998,7 +1170,19 @@ mod tests {
             time_left: Value::Null,
             summary: Value::Null,
         };
-        report(None, Some(lobby.clone()), gid.clone(), "tok".into(), end, Some("Alice".into()), None).await;
+        report(
+            None,
+            Some(lobby.clone()),
+            None,
+            gid.clone(),
+            "tok".into(),
+            end,
+            Some("Alice".into()),
+            None,
+            Vec::new(),
+            None,
+        )
+        .await;
 
         assert_eq!(lobby.table_count(), 0);
         let Outcome::Result(finished) = lobby
@@ -1124,7 +1308,19 @@ mod tests {
             ],
             started_at: 1_700_000_000_000,
         };
-        report(None, Some(lobby.clone()), gid.clone(), "tok".into(), end, Some("Alice".into()), Some(ctx)).await;
+        report(
+            None,
+            Some(lobby.clone()),
+            None,
+            gid.clone(),
+            "tok".into(),
+            end,
+            Some("Alice".into()),
+            Some(ctx),
+            Vec::new(),
+            None,
+        )
+        .await;
 
         assert!(!part_path.exists());
         assert!(dir.join(format!("{gid}.ndjson.gz")).is_file());
@@ -1160,5 +1356,278 @@ mod tests {
         assert_eq!(page["events"][1]["log"]["message"], "Alice plays Mountain");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn standalone_turn_and_report_wire_ladder_event_and_career_without_java() {
+        use playmat_platform::career_modes::CareerModesManager;
+        use playmat_platform::event::EventManager;
+        use playmat_platform::game_api::GameManager;
+        use playmat_platform::ladder::LadderManager;
+        use playmat_platform::lobby::{LobbyManager, MAIN_ROOM_ID};
+        use playmat_platform::session::{ServerConfig, SessionManager};
+        use playmat_platform::solo::SoloManager;
+        use playmat_platform::Platform;
+        use playmat_protocol::handlers::Caller;
+        use playmat_protocol::jsonrpc::{Outcome, Request};
+
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let events = EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events.clone()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games.clone()).await.unwrap();
+        let ladder = LadderManager::in_memory(sessions.clone(), lobby.clone(), solo.clone()).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions.clone()).await.unwrap();
+        let platform = Platform::with_all_services(
+            None,
+            None,
+            None,
+            events.clone(),
+            Some(sessions.clone()),
+            Some(lobby.clone()),
+            Some(games.clone()),
+            Some(solo.clone()),
+            Some(ladder.clone()),
+            Some(cm.clone()),
+            None,
+        );
+
+        let (tx_a, mut rx_a) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx_a);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let bob = Caller { user: Some("Bob".into()), ip: "127.0.0.2".into(), connection: 2, ..Caller::default() };
+        sessions
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(1)),
+                    method: "connectUser".into(),
+                    params: vec![json!("Alice"), json!(""), json!("s1")],
+                },
+            )
+            .await;
+
+        // 1. Standalone HOST_TURN forwards into GameManager::hostGameTurn & SoloManager::soloTurns
+        turn(
+            None,
+            Some(platform.clone()),
+            "g-turn-1".into(),
+            "tok".into(),
+            json!({"turn": 4, "activePlayerId": "p-alice", "line": {"turn": 4, "calls": []}}),
+        )
+        .await;
+        let recorded = games.recorded_turns("g-turn-1");
+        assert_eq!(recorded.len(), 1);
+        assert_eq!(recorded[0]["turn"], 4);
+        assert_eq!(recorded[0]["activePlayerId"], "p-alice");
+        let Outcome::Result(solo_turns) = solo
+            .call(&alice, &Request { id: Some(json!(2)), method: "soloTurns".into(), params: vec![json!("g-turn-1")] })
+            .await
+        else {
+            panic!("expected soloTurns");
+        };
+        assert_eq!(solo_turns[0]["turn"], 4);
+
+        // 2. Create a tournament pairing in EventManager + a ladderPlay game in LadderManager
+        let tourney_view = events.create_tournament(
+            "Alice",
+            MAIN_ROOM_ID,
+            &json!({"name": "Standalone Cup", "tournamentType": "Constructed Swiss", "winsNeeded": 1}),
+        );
+        let tourney_id = tourney_view["tournamentId"].as_str().unwrap().to_string();
+        let tourney_table_id = tourney_view["tableId"].as_str().unwrap().to_string();
+        assert_eq!(events.join_tournament(&tourney_table_id, "Alice", "HUMAN", 5, ""), Ok(true));
+        assert_eq!(events.join_tournament(&tourney_table_id, "Bot", "COMPUTER_MAD", 5, ""), Ok(true));
+        assert_eq!(events.start_tournament(&tourney_table_id, "Alice", None).await, Ok(true));
+        let Outcome::Result(t_state) = events
+            .call(
+                &alice,
+                &Request { id: Some(json!(3)), method: "tournamentFindById".into(), params: vec![json!(tourney_id)] },
+                None,
+            )
+            .await
+        else {
+            panic!("expected tournamentFindById");
+        };
+        let pairing_match_id = t_state["rounds"][0]["games"][0]["matchId"].as_str().unwrap().to_string();
+
+        // Also start a ladderPlay record to test ladder_games resolution
+        let Outcome::Result(l_play) = ladder
+            .call(
+                &alice,
+                &Request { id: Some(json!(4)), method: "ladderPlay".into(), params: vec![json!("standard")] },
+                None,
+            )
+            .await
+        else {
+            panic!("expected ladderPlay");
+        };
+        let ladder_tid = l_play["tableId"].as_str().unwrap().to_string();
+
+        // Launch a lobby table carrying tournament + ladder + careerPayout metadata
+        let Outcome::Result(tv) = lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(5)),
+                    method: "roomCreateTable".into(),
+                    params: vec![
+                        json!("s1"),
+                        json!(MAIN_ROOM_ID),
+                        json!({
+                            "name": "Integrated Match",
+                            "rated": true,
+                            "queue": "open",
+                            "format": "standard",
+                            "careerPayout": true,
+                            "tournamentId": tourney_id,
+                            "tournamentMatchId": pairing_match_id,
+                        }),
+                    ],
+                },
+            )
+            .await
+        else {
+            panic!("expected TableView");
+        };
+        let tid = tv["tableId"].as_str().unwrap().to_string();
+        for (name, pt) in [("Alice", "HUMAN"), ("Bot", "COMPUTER_MAD")] {
+            lobby
+                .call(
+                    &alice,
+                    &Request {
+                        id: Some(json!(6)),
+                        method: "roomJoinTable".into(),
+                        params: vec![
+                            json!("s1"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!(name),
+                            json!(pt),
+                            json!(6),
+                            json!({}),
+                        ],
+                    },
+                )
+                .await;
+        }
+        lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(7)),
+                    method: "matchStart".into(),
+                    params: vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid)],
+                },
+            )
+            .await;
+        let playmat_platform::session::PushEvent::Event(host_evt) = rx_a.try_recv().unwrap() else {
+            panic!("expected HOST_GAME");
+        };
+        let gid = host_evt["objectId"].as_str().unwrap().to_string();
+
+        let end = Report {
+            winner: Some("pid-alice".into()),
+            turns: 6,
+            reason: "over".into(),
+            time_left: Value::Null,
+            summary: Value::Null,
+        };
+        report(
+            None,
+            Some(lobby.clone()),
+            Some(platform.clone()),
+            gid.clone(),
+            "tok".into(),
+            end,
+            Some("Alice".into()),
+            None,
+            Vec::new(),
+            None,
+        )
+        .await;
+
+        // Tournament pairing recorded and points awarded
+        let Outcome::Result(t_after) = events
+            .call(
+                &bob,
+                &Request { id: Some(json!(8)), method: "tournamentFindById".into(), params: vec![json!(tourney_id)] },
+                None,
+            )
+            .await
+        else {
+            panic!("expected tournamentFindById");
+        };
+        assert_eq!(t_after["rounds"][0]["games"][0]["state"], "Finished");
+        let alice_standing = t_after["players"].as_array().unwrap().iter().find(|p| p["name"] == "Alice").unwrap();
+        assert_eq!(alice_standing["points"], 3);
+
+        // Ladder outcome recorded via rated options
+        let Outcome::Result(lad_after) = ladder
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(9)),
+                    method: "ladderState".into(),
+                    params: vec![json!("standard"), json!("open")],
+                },
+                None,
+            )
+            .await
+        else {
+            panic!("expected ladderState");
+        };
+        assert_eq!(lad_after["won"], 1);
+        assert_eq!(lad_after["step"], 1);
+
+        // Also verify standalone report on a ladderPlay tableId directly updates ladder_games + standings
+        let end_ladder = Report {
+            winner: Some("pid-alice".into()),
+            turns: 5,
+            reason: "over".into(),
+            time_left: Value::Null,
+            summary: Value::Null,
+        };
+        report(
+            None,
+            None,
+            Some(platform.clone()),
+            "g-ladder-direct".into(),
+            "tok".into(),
+            end_ladder,
+            Some("Alice".into()),
+            Some(ReplayContext {
+                replays_dir: None,
+                table_id: Some(ladder_tid.clone()),
+                game_type: Some("Two Player Duel".into()),
+                players: vec![],
+                started_at: 1000,
+            }),
+            Vec::new(),
+            None,
+        )
+        .await;
+        let Outcome::Result(lad_res) = ladder
+            .call(
+                &alice,
+                &Request { id: Some(json!(10)), method: "ladderResult".into(), params: vec![json!(ladder_tid)] },
+                None,
+            )
+            .await
+        else {
+            panic!("expected ladderResult");
+        };
+        assert_eq!(lad_res["status"], "won");
+        assert_eq!(lad_res["delta"], 1);
+
+        // Career payout recorded in unified profile table
+        let Outcome::Result(c_state) =
+            cm.call(&alice, &Request { id: Some(json!(11)), method: "careerState".into(), params: vec![] }, None).await
+        else {
+            panic!("expected careerState");
+        };
+        assert_eq!(c_state["profile"]["coins"], 25);
+        assert_eq!(c_state["profile"]["xp"], 50);
+        assert_eq!(c_state["profile"]["wins"], 1);
     }
 }

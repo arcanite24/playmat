@@ -337,7 +337,7 @@ pub struct SessionManager {
     reports: SqlitePool,
     decks: SqlitePool,
     support: SqlitePool,
-    career: Option<SqlitePool>,
+    career: std::sync::RwLock<Option<SqlitePool>>,
     live: Mutex<LiveState>,
 }
 
@@ -450,7 +450,7 @@ impl SessionManager {
             reports,
             decks,
             support,
-            career,
+            career: std::sync::RwLock::new(career),
             live: Mutex::new(LiveState::default()),
         }))
     }
@@ -463,7 +463,7 @@ impl SessionManager {
             reports: open_memory(REPORTS_SCHEMA).await?,
             decks: open_memory(DECKS_SCHEMA).await?,
             support: open_memory(SUPPORT_SCHEMA).await?,
-            career: None,
+            career: std::sync::RwLock::new(None),
             live: Mutex::new(LiveState::default()),
         }))
     }
@@ -500,6 +500,14 @@ impl SessionManager {
             }
         }
         Self::in_memory(config).await.expect("in-memory sqlite")
+    }
+
+    pub fn set_career(&self, pool: SqlitePool) {
+        *self.career.write().unwrap() = Some(pool);
+    }
+
+    fn career_pool(&self) -> Option<SqlitePool> {
+        self.career.read().unwrap().clone()
     }
 
     pub fn handles(&self, method: &str) -> bool {
@@ -2871,46 +2879,107 @@ impl SessionManager {
             return o;
         }
         let target = p_str(params, 0).trim();
-        let Some(career) = &self.career else {
+        let key = target.to_lowercase();
+        let Some(career) = self.career_pool() else {
             return Outcome::Result(Value::Null);
         };
-        let row = sqlx::query("SELECT xp, level, coins, renown FROM career_profile WHERE LOWER(player) = ?")
-            .bind(target.to_lowercase())
-            .fetch_optional(career)
-            .await
-            .ok()
-            .flatten();
-        let Some(row) = row else {
-            return Outcome::Result(Value::Null);
+        let profile_row = sqlx::query("SELECT xp, coins, starter FROM profile WHERE user = ?")
+            .bind(&key)
+            .fetch_optional(&career)
+            .await;
+        let (xp, level, coins, renown, collection) = match profile_row {
+            Ok(Some(row)) => {
+                let xp = row.try_get::<i64, _>(0).unwrap_or(0);
+                let coins = row.try_get::<i64, _>(1).unwrap_or(0);
+                let starter = row.try_get::<String, _>(2).unwrap_or_default();
+                (
+                    xp,
+                    crate::career::xp_into_level(xp).0,
+                    coins,
+                    crate::career::renown_for(xp, 5000),
+                    !starter.is_empty(),
+                )
+            }
+            Ok(None) => return Outcome::Result(Value::Null),
+            Err(_) => {
+                let row = sqlx::query("SELECT xp, level, coins, renown FROM career_profile WHERE LOWER(player) = ?")
+                    .bind(&key)
+                    .fetch_optional(&career)
+                    .await
+                    .ok()
+                    .flatten();
+                let Some(row) = row else {
+                    return Outcome::Result(Value::Null);
+                };
+                (
+                    row.try_get::<i64, _>(0).unwrap_or(0),
+                    row.try_get::<i64, _>(1).unwrap_or(1),
+                    row.try_get::<i64, _>(2).unwrap_or(0),
+                    row.try_get::<i64, _>(3).unwrap_or(0),
+                    false,
+                )
+            }
         };
-        let games = sqlx::query(
-            "SELECT game_key, kind, xp, coins, why, paid_at, revoked FROM career_games \
-             WHERE LOWER(player) = ? ORDER BY paid_at DESC LIMIT 50",
+        let game_views: Vec<Value> = match sqlx::query(
+            "SELECT game_key, COALESCE(kind, 'career'), xp, coins, COALESCE(reason, ''), at, COALESCE(revoked, 0), COALESCE(won, 0) \
+             FROM progress_games WHERE user = ? ORDER BY at DESC LIMIT 50",
         )
-        .bind(target.to_lowercase())
-        .fetch_all(career)
+        .bind(&key)
+        .fetch_all(&career)
         .await
-        .unwrap_or_default();
-        let game_views: Vec<Value> = games
+        {
+            Ok(games) => games
+                .iter()
+                .map(|g| {
+                    let reason = g.try_get::<String, _>(4).unwrap_or_default();
+                    let at = g.try_get::<i64, _>(5).unwrap_or(0);
+                    json!({
+                        "gameKey": g.try_get::<String, _>(0).unwrap_or_default(),
+                        "kind": g.try_get::<String, _>(1).unwrap_or_default(),
+                        "xp": g.try_get::<i64, _>(2).unwrap_or(0),
+                        "coins": g.try_get::<i64, _>(3).unwrap_or(0),
+                        "reason": reason,
+                        "why": reason,
+                        "at": at,
+                        "paidAt": at,
+                        "revoked": g.try_get::<i64, _>(6).unwrap_or(0) != 0,
+                        "won": g.try_get::<i64, _>(7).unwrap_or(0) != 0,
+                    })
+                })
+                .collect(),
+            Err(_) => sqlx::query(
+                "SELECT game_key, kind, xp, coins, why, paid_at, revoked FROM career_games \
+                 WHERE LOWER(player) = ? ORDER BY paid_at DESC LIMIT 50",
+            )
+            .bind(&key)
+            .fetch_all(&career)
+            .await
+            .unwrap_or_default()
             .iter()
             .map(|g| {
+                let reason = g.try_get::<String, _>(4).unwrap_or_default();
+                let at = g.try_get::<i64, _>(5).unwrap_or(0);
                 json!({
                     "gameKey": g.try_get::<String, _>(0).unwrap_or_default(),
                     "kind": g.try_get::<String, _>(1).unwrap_or_default(),
                     "xp": g.try_get::<i64, _>(2).unwrap_or(0),
                     "coins": g.try_get::<i64, _>(3).unwrap_or(0),
-                    "why": g.try_get::<String, _>(4).unwrap_or_default(),
-                    "paidAt": g.try_get::<i64, _>(5).unwrap_or(0),
+                    "reason": reason,
+                    "why": reason,
+                    "at": at,
+                    "paidAt": at,
                     "revoked": g.try_get::<i64, _>(6).unwrap_or(0) != 0,
                 })
             })
-            .collect();
+            .collect(),
+        };
         Outcome::Result(json!({
             "player": target,
-            "xp": row.try_get::<i64, _>(0).unwrap_or(0),
-            "level": row.try_get::<i64, _>(1).unwrap_or(1),
-            "coins": row.try_get::<i64, _>(2).unwrap_or(0),
-            "renown": row.try_get::<i64, _>(3).unwrap_or(0),
+            "xp": xp,
+            "level": level,
+            "coins": coins,
+            "renown": renown,
+            "collection": collection,
             "games": game_views,
             "pairCaps": [],
         }))
@@ -2922,41 +2991,74 @@ impl SessionManager {
             Err(o) => return o,
         };
         let target = p_str(params, 0).trim();
+        let key = target.to_lowercase();
         let game_key = p_str(params, 1).trim();
         let reason = p_str(params, 2).trim();
         if reason.is_empty() {
             return Outcome::error(INVALID_PARAMS, "Say why the payout is taken back");
         }
-        let Some(career) = &self.career else {
+        let Some(career) = self.career_pool() else {
             return Outcome::Result(Value::Bool(false));
         };
-        let row = sqlx::query(
-            "SELECT xp, coins FROM career_games WHERE LOWER(player) = ? AND game_key = ? AND COALESCE(revoked, 0) = 0",
+        let revoked = match sqlx::query(
+            "SELECT xp, coins FROM progress_games WHERE user = ? AND game_key = ? AND COALESCE(revoked, 0) = 0",
         )
-        .bind(target.to_lowercase())
+        .bind(&key)
         .bind(game_key)
-        .fetch_optional(career)
+        .fetch_optional(&career)
         .await
-        .ok()
-        .flatten();
-        let Some(row) = row else {
-            return Outcome::Result(Value::Bool(false));
+        {
+            Ok(Some(row)) => {
+                let xp: i64 = row.try_get(0).unwrap_or(0);
+                let coins: i64 = row.try_get(1).unwrap_or(0);
+                let _ = sqlx::query("UPDATE progress_games SET revoked = 1 WHERE user = ? AND game_key = ?")
+                    .bind(&key)
+                    .bind(game_key)
+                    .execute(&career)
+                    .await;
+                let _ = sqlx::query("UPDATE profile SET xp = MAX(0, xp - ?), coins = MAX(0, coins - ?) WHERE user = ?")
+                    .bind(xp)
+                    .bind(coins)
+                    .bind(&key)
+                    .execute(&career)
+                    .await;
+                true
+            }
+            Ok(None) => false,
+            Err(_) => {
+                let row = sqlx::query(
+                    "SELECT xp, coins FROM career_games WHERE LOWER(player) = ? AND game_key = ? AND COALESCE(revoked, 0) = 0",
+                )
+                .bind(&key)
+                .bind(game_key)
+                .fetch_optional(&career)
+                .await
+                .ok()
+                .flatten();
+                let Some(row) = row else {
+                    return Outcome::Result(Value::Bool(false));
+                };
+                let xp: i64 = row.try_get(0).unwrap_or(0);
+                let coins: i64 = row.try_get(1).unwrap_or(0);
+                let _ = sqlx::query("UPDATE career_games SET revoked = 1 WHERE LOWER(player) = ? AND game_key = ?")
+                    .bind(&key)
+                    .bind(game_key)
+                    .execute(&career)
+                    .await;
+                let _ = sqlx::query(
+                    "UPDATE career_profile SET xp = MAX(0, xp - ?), coins = MAX(0, coins - ?) WHERE LOWER(player) = ?",
+                )
+                .bind(xp)
+                .bind(coins)
+                .bind(&key)
+                .execute(&career)
+                .await;
+                true
+            }
         };
-        let xp: i64 = row.try_get(0).unwrap_or(0);
-        let coins: i64 = row.try_get(1).unwrap_or(0);
-        let _ = sqlx::query("UPDATE career_games SET revoked = 1 WHERE LOWER(player) = ? AND game_key = ?")
-            .bind(target.to_lowercase())
-            .bind(game_key)
-            .execute(career)
-            .await;
-        let _ = sqlx::query(
-            "UPDATE career_profile SET xp = MAX(0, xp - ?), coins = MAX(0, coins - ?) WHERE LOWER(player) = ?",
-        )
-        .bind(xp)
-        .bind(coins)
-        .bind(target.to_lowercase())
-        .execute(career)
-        .await;
+        if !revoked {
+            return Outcome::Result(Value::Bool(false));
+        }
         self.record_audit(&actor, "career.revoke", Some(target), Some(game_key), Some(reason)).await;
         Outcome::Result(Value::Bool(true))
     }
@@ -3201,13 +3303,21 @@ impl SessionManager {
             .await
             .ok()
             .flatten();
-            let level: Option<i64> = if let Some(career) = &self.career {
-                sqlx::query_scalar("SELECT level FROM career_profile WHERE LOWER(player) = ?")
-                    .bind(name.to_lowercase())
-                    .fetch_optional(career)
+            let level: Option<i64> = if let Some(career) = self.career_pool() {
+                let key = name.to_lowercase();
+                match sqlx::query_scalar::<_, i64>("SELECT xp FROM profile WHERE user = ?")
+                    .bind(&key)
+                    .fetch_optional(&career)
                     .await
-                    .ok()
-                    .flatten()
+                {
+                    Ok(opt_xp) => opt_xp.map(|xp| crate::career::xp_into_level(xp).0),
+                    Err(_) => sqlx::query_scalar("SELECT level FROM career_profile WHERE LOWER(player) = ?")
+                        .bind(&key)
+                        .fetch_optional(&career)
+                        .await
+                        .ok()
+                        .flatten(),
+                }
             } else {
                 None
             };
@@ -3878,14 +3988,22 @@ impl SessionManager {
                     .ok()
                     .flatten()
             };
-        let career = if let Some(c) = &self.career {
-            sqlx::query_scalar::<_, i64>("SELECT 1 FROM career_profile WHERE LOWER(player) = ?")
-                .bind(name.to_lowercase())
-                .fetch_optional(c)
+        let career = if let Some(c) = self.career_pool() {
+            let key = name.to_lowercase();
+            match sqlx::query_scalar::<_, i64>("SELECT 1 FROM profile WHERE user = ?")
+                .bind(&key)
+                .fetch_optional(&c)
                 .await
-                .ok()
-                .flatten()
-                .is_some()
+            {
+                Ok(found) => found.is_some(),
+                Err(_) => sqlx::query_scalar::<_, i64>("SELECT 1 FROM career_profile WHERE LOWER(player) = ?")
+                    .bind(&key)
+                    .fetch_optional(&c)
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_some(),
+            }
         } else {
             false
         };

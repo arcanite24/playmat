@@ -265,6 +265,119 @@ impl Platform {
         }
     }
 
+    /// Pays a finished standalone match when its table options carry career payout metadata.
+    pub async fn record_standalone_career_payout(
+        &self,
+        game_id: &str,
+        outcome: &lobby::MatchEndOutcome,
+        reason: &str,
+        turns: u32,
+    ) -> bool {
+        let career_meta = outcome.options.get("career").filter(|v| v.is_object());
+        let explicit_payout = outcome.options.get("careerPayout").and_then(Value::as_bool) == Some(true)
+            || outcome.options.get("payout").is_some_and(|v| v.is_object());
+        if career_meta.is_none() && !explicit_payout {
+            return false;
+        }
+
+        let now = session::now_ms();
+        let (day, _) = career::utc_day_and_week(now);
+        let all_humans: Vec<&lobby::SeatScore> = outcome.seats.iter().filter(|s| s.human).collect();
+        let kind_str = career_meta
+            .and_then(|c| c.get("kind"))
+            .and_then(Value::as_str)
+            .unwrap_or(if all_humans.len() > 1 { "person" } else { "ai" });
+
+        if let Some(admin) = &self.admin {
+            let event = if let Some(raw_payout) = outcome.options.get("payout").filter(|v| v.is_object()) {
+                serde_json::from_value::<payouts::Event>(raw_payout.clone()).ok()
+            } else if let Some(cm) = career_meta {
+                let user = cm
+                    .get("user")
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .or_else(|| all_humans.first().map(|s| s.player_name.clone()))
+                    .unwrap_or_default();
+                let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&user));
+                Some(payouts::Event {
+                    event: "matchEnded".into(),
+                    key: game_id.to_string(),
+                    at: now,
+                    day: day.clone(),
+                    xp_percent: 100,
+                    coin_percent: 100,
+                    career: Some(payouts::CareerTable {
+                        user,
+                        kind: cm.get("kind").and_then(Value::as_str).unwrap_or("duel").to_string(),
+                        opponent: cm.get("opponent").and_then(Value::as_str).map(str::to_string),
+                        tier: cm.get("tier").and_then(Value::as_i64).unwrap_or(1),
+                        assisted: cm.get("assisted").and_then(Value::as_str).map(str::to_string),
+                    }),
+                    finished: None,
+                    won,
+                    turns: i64::from(turns),
+                    counters: Default::default(),
+                    moments: Vec::new(),
+                })
+            } else {
+                let seats: Vec<payouts::Seat> = all_humans
+                    .iter()
+                    .map(|s| {
+                        let won =
+                            outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&s.player_name));
+                        payouts::Seat {
+                            user: s.player_name.clone(),
+                            won,
+                            match_won: won,
+                            counted: true,
+                            counters: Default::default(),
+                            moments: Vec::new(),
+                        }
+                    })
+                    .collect();
+                Some(payouts::Event {
+                    event: "gameEnded".into(),
+                    key: game_id.to_string(),
+                    at: now,
+                    day: day.clone(),
+                    xp_percent: 100,
+                    coin_percent: 100,
+                    career: None,
+                    finished: Some(payouts::Finished {
+                        kind: kind_str.to_string(),
+                        players: outcome.seats.len() as i64,
+                        turns: i64::from(turns),
+                        ai_skill: outcome.options.get("aiSkill").and_then(Value::as_i64).unwrap_or(6),
+                        bo3: outcome.wins_needed > 1,
+                        seats,
+                    }),
+                    won: false,
+                    turns: i64::from(turns),
+                    counters: Default::default(),
+                    moments: Vec::new(),
+                })
+            };
+            if let Some(ev) = event {
+                if let Some(paid) = admin.record_and_pay_standalone_event(&ev).await {
+                    return paid;
+                }
+            }
+        }
+
+        if let Some(cm_mgr) = &self.career_modes {
+            let mut any_paid = false;
+            for seat in all_humans {
+                let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&seat.player_name));
+                let game_key = format!("{game_id}/{}", seat.player_name.to_lowercase());
+                if cm_mgr.record_match_payout(&seat.player_name, &game_key, kind_str, won, turns, reason).await {
+                    any_paid = true;
+                }
+            }
+            return any_paid;
+        }
+        false
+    }
+
     /// Loads the catalog from `catalog_path` if the file exists and has changed since the last load.
     pub async fn load_catalog(&self) {
         let Some(path) = self.catalog_path.as_ref() else { return };

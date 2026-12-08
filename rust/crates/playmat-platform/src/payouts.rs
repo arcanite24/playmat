@@ -10,14 +10,14 @@
 use crate::admin::Stop;
 use crate::career::{self, CareerContent};
 use crate::dice;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use sqlx::sqlite::SqliteConnection;
 use sqlx::Row;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// `CareerPayoutEvent`, as Gson writes it
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Event {
     pub event: String,
@@ -44,7 +44,7 @@ fn hundred() -> i64 {
     100
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CareerTable {
     pub user: String,
     pub kind: String,
@@ -54,7 +54,7 @@ pub struct CareerTable {
     pub assisted: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Finished {
     pub kind: String,
@@ -70,7 +70,7 @@ pub struct Finished {
     pub seats: Vec<Seat>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Seat {
     pub user: String,
@@ -86,7 +86,7 @@ pub struct Seat {
     pub moments: Vec<Moment>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Moment {
     pub id: String,
     #[serde(default)]
@@ -1778,6 +1778,31 @@ impl crate::admin::AdminStores {
             }
         }
         pass
+    }
+
+    /// Enqueues and immediately pays a standalone career payout event when career content & views are loaded.
+    /// Returns `None` if career content/views are not configured on `AdminStores`.
+    pub async fn record_and_pay_standalone_event(&self, event: &Event) -> Option<bool> {
+        let (Some(pool), Some(_), Some(_)) = (&self.career, &self.career_content, &self.career_views) else {
+            return None;
+        };
+        let Ok(mut db) = pool.acquire().await else { return Some(false) };
+        let _ = sqlx::query(
+            "CREATE TABLE IF NOT EXISTS payout_events (key TEXT PRIMARY KEY, at INTEGER NOT NULL, \
+             event TEXT NOT NULL, state TEXT NOT NULL, paid_by TEXT, paid_at INTEGER, before TEXT, after TEXT, checked TEXT)",
+        )
+        .execute(&mut *db)
+        .await;
+        let Ok(json_text) = serde_json::to_string(event) else { return Some(false) };
+        let _ = sqlx::query("INSERT OR IGNORE INTO payout_events (key, at, event, state) VALUES (?, ?, ?, 'pending')")
+            .bind(&event.key)
+            .bind(event.at)
+            .bind(json_text)
+            .execute(&mut *db)
+            .await;
+        drop(db);
+        let pass = self.payouts_pass(PayoutRoute::Rust, None).await;
+        Some(pass.paid > 0)
     }
 }
 
