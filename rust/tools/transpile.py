@@ -9711,8 +9711,17 @@ def ability_statement(t, st, added):
         t.vars[m.group(1)]['set_target_pointer'] = False
         t.vars[m.group(1)].pop('set_target_pointer_player', None)
         # the adjuster renames the target, which shows only where the effect's text names it; a card's own effect
-        # with a fixed `staticText` never does (Etrata, the Silencer's)
-        if not re.search(r'\.setText\(|staticText', getattr(t, 'source', '') or ''):
+        # with a fixed `staticText` (Etrata, the Silencer) or an effect `.setText("... target ... that/defending player controls")`
+        # (Alela, Cunning Conqueror; Commando Raid) never does
+        src = getattr(t, 'source', '') or ''
+        effects = t.vars[m.group(1)].get('effects', [])
+        has_static = bool(effects and all(e.get('handler') and re.search(
+            r'\nclass ' + re.escape(e['handler'].split('.')[-1]) + r'\b(?:(?!\nclass ).)*?this\.staticText = "',
+            src, re.S) for e in effects))
+        has_set_text = bool(re.search(
+            r'\.setText\("(?:(?!\\").)*target [^"]*(?:that|defending) player controls',
+            src))
+        if not has_static and not has_set_text:
             t.vars[m.group(1)]['that_player_controls'] = True
         return True
     # "target card from that player's graveyard": in a duel, the opponent's graveyard
