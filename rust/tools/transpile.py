@@ -290,6 +290,61 @@ CUSTOM = {
     # ability, as for `CanAttackAsThoughItDidntHaveDefenderSourceEffect`)
     'WarmongersChariotEffect': lambda: {'class': 'GainAbilityAttachedEffect',
                                         'ability': {'class': 'CanAttackAsThoughNoDefenderAbility'}},
+    # GainAbilityWithAttachmentEffect inner effects and custom subclasses
+    'NinjasKunaiEffect': lambda: {'class': 'DamageTargetFromAttachedEffect', 'amount': 3},
+    'BlazingTorchEffect': lambda: {'class': 'DamageTargetFromAttachedEffect', 'amount': 2},
+    'TrustyBoomerangEffect': lambda: {'class': 'ReturnAttachedToHandEffect'},
+    'RazorBoomerangEffect': lambda: {'class': 'Effects', 'effects': [
+        {'class': 'DamageTargetFromAttachedEffect', 'amount': 1},
+        {'class': 'ReturnAttachedToHandEffect'},
+    ]},
+    'ToralfsHammerEffect': lambda: {'class': 'Effects', 'effects': [
+        {'class': 'DamageTargetFromAttachedEffect', 'amount': 3},
+        {'class': 'ReturnAttachedToHandEffect'},
+    ]},
+    'SpareDaggerEffect': lambda: {
+        'class': 'GainAbilityAttachedEffect',
+        'ability': {
+            'class': 'TriggeredAbility', 'java': 'AttacksTriggeredAbility',
+            'on': {'e': 'attacks'}, 'optional': False,
+            'effects': [{
+                'class': 'DoWhenCostPaid',
+                'cost': [{'class': 'SacrificeAttachmentCost'}],
+                'message': 'Sacrifice {this}?',
+                'rule': 'This creature deals 1 damage to any target',
+                'targets': [{'class': 'TargetAnyTarget'}],
+                'effects': [{'class': 'DamageTargetEffect', 'amount': 1}],
+            }],
+        },
+    },
+    'SunfireTorchEffect': lambda: {
+        'class': 'GainAbilityAttachedEffect',
+        'ability': {
+            'class': 'TriggeredAbility', 'java': 'AttacksTriggeredAbility',
+            'on': {'e': 'attacks'}, 'optional': False,
+            'effects': [{
+                'class': 'DoWhenCostPaid',
+                'cost': [{'class': 'SacrificeAttachmentCost'}],
+                'message': 'Sacrifice {this}?',
+                'rule': 'this creature deals 2 damage to any target',
+                'targets': [{'class': 'TargetAnyTarget'}],
+                'effects': [{'class': 'DamageTargetEffect', 'amount': 2}],
+            }],
+        },
+    },
+    'TrickstersTalismanEffect': lambda: {
+        'class': 'GainAbilityAttachedEffect',
+        'ability': {
+            'class': 'TriggeredAbility', 'java': 'DealsCombatDamageToAPlayerTriggeredAbility',
+            'on': {'e': 'combat_damage_to_player'}, 'optional': False, 'set_target_pointer': False,
+            'effects': [{
+                'class': 'DoIfCostPaid',
+                'effect': {'class': 'CreateTokenCopySourceEffect', 'number': 1, 'tapped': False},
+                'cost': [{'class': 'SacrificeAttachmentCost'}],
+                'optional': True,
+            }],
+        },
+    },
     # "untap this land during each other player's untap step": the framework's (Urban Burgeoning's copy of it)
     'UrbanBurgeoningUntapEffect': lambda: {'class': 'UntapSourceDuringEachOtherPlayersUntapStepEffect'},
     # "and loses all abilities": the creature the Aura is attached to (`getPermanentSourceAttachedToIfItStillExists`)
@@ -2464,7 +2519,7 @@ class Translator:
         if cls == 'GenericManaCost' and len(args) == 1 and re.fullmatch(r'\d+', args[0]):
             return {'class': 'ManaCost', 'cost': '{' + args[0] + '}'}
         if cls in ('TapSourceCost', 'SacrificeSourceCost', 'ExileSourceCost', 'ExileSourceFromGraveCost', 'ForageCost', 'ExertSourceCost', 'DiscardSourceCost',
-                   'ReturnToHandFromBattlefieldSourceCost') and not args:
+                   'ReturnToHandFromBattlefieldSourceCost', 'SacrificeAttachmentCost', 'UnattachCost', 'ExileAttachmentCost') and not args:
             return {'class': cls}
         if cls == 'ExileOpponentsCardFromExileToGraveyardCost' and len(args) == 1 and args[0].strip() in ('true', 'false'):
             return {'class': cls}
@@ -4731,6 +4786,60 @@ class Translator:
         if cls == 'GainAbilityAttachedEffect' and len(args) == 5 and args[1] in attachment \
                 and args[2] == 'Duration.WhileOnBattlefield' and args[3] == 'null' and text(args[4]):
             return gains('GainAbilityAttachedEffect', self.ability(args[0]))
+        # `GainAbilityWithAttachmentEffect(rule, effect|effects, target|targets, attachedCost, [consumer,] costs...)`:
+        # an Equipment or Aura granting an activated ability whose cost references the attachment itself
+        if cls == 'GainAbilityWithAttachmentEffect' and len(args) >= 4 and plain(args[0]):
+            eff_arg, tgt_arg, att_cost_arg, rest = args[1], args[2], args[3], args[4:]
+            consumer = None
+            if rest and ('->' in rest[0] or rest[0] == 'null'):
+                if rest[0] != 'null':
+                    consumer = rest[0]
+                rest = rest[1:]
+            sorcery = False
+            if consumer:
+                if 'TimingRule.SORCERY' in consumer:
+                    sorcery = True
+                cleaned = re.sub(r'\w+\.setTiming\(TimingRule\.SORCERY\)\s*;?', '', consumer)
+                cleaned = re.sub(r'^\w+\s*->\s*\{?\s*\}?$', '', cleaned.strip(), flags=re.S)
+                if cleaned.strip():
+                    raise Unsupported('GainAbilityWithAttachmentEffect consumer ' + consumer)
+            eff_exprs = []
+            if eff_arg != 'null':
+                eff_stripped = self.strip_setters(eff_arg)
+                m_effs = re.fullmatch(r'new Effects\((.*)\)', eff_stripped, re.S)
+                if m_effs and balanced(eff_stripped):
+                    eff_exprs = split_args(m_effs.group(1))
+                else:
+                    eff_exprs = [eff_arg]
+            effects = []
+            for e_expr in eff_exprs:
+                e_stripped = self.strip_setters(e_expr.strip())
+                if re.fullmatch(r'new InfoEffect\((?:[^()]|\([^()]*\))*\)', e_stripped, re.S):
+                    continue
+                parsed_e = self.effect(e_expr)
+                if parsed_e.get('class') == 'Effects' and 'effects' in parsed_e and set(parsed_e) <= {'class', 'effects'}:
+                    effects.extend(x for x in parsed_e['effects'] if x.get('class') != 'InfoEffect')
+                elif parsed_e.get('class') != 'InfoEffect':
+                    effects.append(parsed_e)
+            targets = []
+            if tgt_arg != 'null':
+                tgt_stripped = self.strip_setters(tgt_arg)
+                m_tgts = re.fullmatch(r'new Targets\((.*)\)', tgt_stripped, re.S)
+                if m_tgts and balanced(tgt_stripped):
+                    for t_expr in split_args(m_tgts.group(1)):
+                        if t_expr.strip() != 'null':
+                            targets.append(self.target(t_expr))
+                else:
+                    targets.append(self.target(tgt_arg))
+            costs = []
+            if att_cost_arg != 'null':
+                costs.append(self.cost(att_cost_arg))
+            for c_expr in rest:
+                if c_expr != 'null':
+                    costs.append(self.cost(c_expr))
+            ab_cls = 'ActivateAsSorceryActivatedAbility' if sorcery else 'SimpleActivatedAbility'
+            return {'class': 'GainAbilityAttachedEffect',
+                    'ability': {'class': ab_cls, 'effects': effects, 'cost': costs, 'targets': targets}}
         # "{this} can attack (this turn) as though it didn't have defender"
         if cls == 'CanAttackAsThoughItDidntHaveDefenderSourceEffect' and len(args) in (1, 2) \
                 and args[0] in ('Duration.EndOfTurn', 'Duration.WhileOnBattlefield') and (len(args) == 1 or text(args[1])):

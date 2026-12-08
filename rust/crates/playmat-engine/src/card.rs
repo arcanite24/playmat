@@ -1805,6 +1805,12 @@ pub enum CostDef {
     /// exert this: it doesn't untap during its controller's next untap step
     ExertSourceCost,
     SacrificeSourceCost,
+    /// sacrifice the Aura or Equipment granting this ability (`SacrificeAttachmentCost`)
+    SacrificeAttachmentCost,
+    /// unattach the Equipment granting this ability (`UnattachCost`)
+    UnattachCost,
+    /// exile the Aura or Equipment granting this ability (`ExileAttachmentCost`)
+    ExileAttachmentCost,
     /// return this permanent to its owner's hand (`ReturnToHandFromBattlefieldSourceCost`)
     ReturnToHandFromBattlefieldSourceCost,
     /// put (or remove) loyalty counters on the source
@@ -2303,6 +2309,11 @@ pub enum EffectDef {
     /// deals `amount` damage to the ability's target
     DamageTargetEffect {
         amount: Amount,
+    },
+    /// deals `amount` damage from the attachment granting this ability (`NinjasKunaiEffect`, `BlazingTorchEffect`,
+    /// `RazorBoomerangEffect`) to the ability's target
+    DamageTargetFromAttachedEffect {
+        amount: i32,
     },
     /// the controller draws `amount` cards
     DrawCardSourceControllerEffect {
@@ -4204,6 +4215,9 @@ pub enum EffectDef {
         #[serde(default)]
         battlefield_only: bool,
     },
+    /// returns the attachment granting this ability to its owner's hand (`TrustyBoomerangEffect`,
+    /// `RazorBoomerangEffect`)
+    ReturnAttachedToHandEffect,
     TapTargetEffect,
     UntapTargetEffect,
     /// taps the source

@@ -290,6 +290,9 @@ pub struct Obj {
     pub becomes_over_eot: bool,
     /// lands given basic land types by a static (Urborg): the land without them, and the types given
     pub land_type_base: Option<(Arc<CardDef>, Vec<String>, Vec<AbilityDef>)>,
+    /// abilities granted by attached Auras or Equipment (`GainAbilityAttachedEffect`): `(ability_index, attachment_id,
+    /// attachment_zcc)`
+    pub granted_attachments: Vec<(usize, ObjId, u32)>,
     /// the creature type chosen as it entered (Cavern of Souls)
     pub chosen_type: Option<String>,
     /// the card name chosen as it entered (Petrified Hamlet), while it's on the battlefield
@@ -925,6 +928,8 @@ pub struct StackItem {
     pub batch: Vec<(ObjId, u32, Zone)>,
     /// `ExileSourceFromHandCost`: the card's zcc in exile once its cost moved it there
     pub exiled_hand_zcc: Option<u32>,
+    /// the attachment (and its zone-change count) that granted this ability (`GainAbilityWithAttachmentEffect`)
+    pub attached_source: Option<(ObjId, u32)>,
 }
 
 /// An ability a resolved effect gave one object.
@@ -1048,6 +1053,7 @@ impl StackItem {
             batch: Vec::new(),
             exiled_hand_zcc: None,
             from_delayed: None,
+            attached_source: None,
         }
     }
 }
@@ -2391,6 +2397,7 @@ impl Game {
             becomes_auras: Vec::new(),
             becomes_over_eot: false,
             land_type_base: None,
+            granted_attachments: Vec::new(),
             chosen_type: None,
             info: Vec::new(),
             chosen_name: None,
@@ -3289,7 +3296,14 @@ impl Game {
                             });
                             continue;
                         }
-                        fired.push(StackItem { ability: Some((i, o.zcc)), def, ..StackItem::spell(src, o.controller) });
+                        let attached_source =
+                            o.granted_attachments.iter().find(|(k, _, _)| *k == i).map(|&(_, s, z)| (s, z));
+                        fired.push(StackItem {
+                            ability: Some((i, o.zcc)),
+                            def,
+                            attached_source,
+                            ..StackItem::spell(src, o.controller)
+                        });
                     }
                 }
             }
@@ -3811,6 +3825,9 @@ impl Game {
             if *o == id {
                 *i = moved(*i);
             }
+        }
+        for (i, _, _) in self.obj_mut(id).granted_attachments.iter_mut() {
+            *i = moved(*i);
         }
     }
 
@@ -5768,6 +5785,9 @@ impl Game {
                 if let Some((def, _, _)) = o.land_type_base.take() {
                     o.def = def;
                 }
+                if from != Zone::Battlefield {
+                    o.granted_attachments.clear();
+                }
                 if let Some(def) = o.becomes_base.take() {
                     o.def = def;
                 }
@@ -5819,6 +5839,7 @@ impl Game {
             // the zone it entered the battlefield from (`EntersTheBattlefieldEvent.getFromZone`)
             if zone == Zone::Battlefield {
                 o.entered_from = Some(from);
+                o.granted_attachments.clear();
             }
             o.zone = zone;
             o.zcc += 1;

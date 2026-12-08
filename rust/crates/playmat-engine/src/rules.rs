@@ -2355,6 +2355,7 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
         if matches!(a, AbilityDef::ClassLevelAbility { level, .. } if o.class_level + 1 != *level) {
             continue;
         }
+        let attached = o.granted_attachments.iter().find(|(k, _, _)| *k == i).map(|&(_, s, z)| (s, z));
         let payable = costs.iter().all(|c| match c {
             CostDef::ManaCost { .. } => {
                 // the playable check counts conditional mana here too (the payment then enforces it)
@@ -2364,7 +2365,7 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
                 game.paying_for.set(paying);
                 ok
             }
-            _ => can_pay_cost(game, seat, id, c),
+            _ => can_pay_cost_att(game, seat, id, c, attached),
         });
         let modes = a.trigger_modes();
         let checking = game.checking_activatable.replace(true);
@@ -2403,6 +2404,10 @@ fn unblocked_attackers(game: &Game, seat: Seat) -> Vec<ObjId> {
 
 /// Whether a cost of `id`'s ability (or spell) can be paid now (`Cost.canPay`).
 fn can_pay_cost(game: &Game, seat: Seat, id: ObjId, c: &CostDef) -> bool {
+    can_pay_cost_att(game, seat, id, c, None)
+}
+
+fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: Option<(ObjId, u32)>) -> bool {
     let o = game.obj(id);
     match c {
         CostDef::HarmonizeCost | CostDef::ExertSourceCost => true,
@@ -2415,6 +2420,14 @@ fn can_pay_cost(game: &Game, seat: Seat, id: ObjId, c: &CostDef) -> bool {
             !(o.tapped || sick)
         }
         CostDef::SacrificeSourceCost | CostDef::ExileSourceCost => true,
+        CostDef::SacrificeAttachmentCost => attached.is_some_and(|(att, zcc)| {
+            let a = game.obj(att);
+            a.zone == Zone::Battlefield && a.zcc == zcc && game.attached(att) == Some(id) && a.controller == seat
+        }),
+        CostDef::UnattachCost | CostDef::ExileAttachmentCost => attached.is_some_and(|(att, zcc)| {
+            let a = game.obj(att);
+            a.zone == Zone::Battlefield && a.zcc == zcc && game.attached(att) == Some(id)
+        }),
         CostDef::ReturnToHandFromBattlefieldSourceCost => o.zone == Zone::Battlefield,
         CostDef::ExileSourceFromGraveCost => o.zone == Zone::Graveyard,
         CostDef::ExileSourceFromHandCost => o.zone == Zone::Hand,
@@ -2498,10 +2511,12 @@ fn can_pay_cost(game: &Game, seat: Seat, id: ObjId, c: &CostDef) -> bool {
         CostDef::DiscardSourceCost => o.zone == Zone::Hand,
         CostDef::DiscardHandCost => true,
         // either one (`OrCost`)
-        CostDef::OrCost { costs } => costs.iter().any(|c| or_cost_payable(game, seat, id, c)),
+        CostDef::OrCost { costs } => costs.iter().any(|c| or_cost_payable_att(game, seat, id, c, attached)),
         // (its `TargetCardInYourGraveyard(3)` counts the card itself while it's still there: a creature card
         // Osteomancer Adept lets you cast from your graveyard is playable with two others)
-        CostDef::ForageCost => game.player(seat).graveyard.len() >= 3 || can_pay_cost(game, seat, id, &forage_cost()),
+        CostDef::ForageCost => {
+            game.player(seat).graveyard.len() >= 3 || can_pay_cost_att(game, seat, id, &forage_cost(), attached)
+        }
         CostDef::BlightCost { .. } => !controlled_creatures(game, seat).is_empty(),
         // its options are {0} to {N-1} generic (`WaterbendCost`): `canPay` holds with nothing to tap or pay
         CostDef::WaterbendCost { .. } => true,
@@ -2547,8 +2562,8 @@ fn forage_cost() -> CostDef {
 }
 
 /// An `OrCost` part's `canPay`: a mana cost's is always true.
-fn or_cost_payable(game: &Game, seat: Seat, id: ObjId, c: &CostDef) -> bool {
-    matches!(c, CostDef::ManaCost { .. }) || can_pay_cost(game, seat, id, c)
+fn or_cost_payable_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: Option<(ObjId, u32)>) -> bool {
+    matches!(c, CostDef::ManaCost { .. }) || can_pay_cost_att(game, seat, id, c, attached)
 }
 
 fn ability_mana_cost(costs: &[CostDef]) -> ManaCost {
@@ -7380,10 +7395,12 @@ fn spell_rule_with_costs(rule: &str, costs: &[CostDef]) -> String {
         .filter_map(|c| match c {
             CostDef::DiscardCardCost { .. } | CostDef::DiscardSourceCost | CostDef::DiscardHandCost => Some("discard"),
             CostDef::SacrificeSourceCost
+            | CostDef::SacrificeAttachmentCost
             | CostDef::SacrificeTargetCost { .. }
             | CostDef::SacrificeAnyNumberCopyCost { .. }
             | CostDef::SacrificeXTargetCost { .. } => Some("sacrifice"),
             CostDef::ExileSourceCost
+            | CostDef::ExileAttachmentCost
             | CostDef::ExileSourceFromGraveCost
             | CostDef::ExileSourceFromHandCost
             | CostDef::ExileFromGraveCost { .. }
@@ -7803,6 +7820,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     let def = game.obj(id).def.clone();
     let Some((rule, _, targets, costs, _)) = def.abilities[index].activated() else { return false };
     let zcc = game.obj(id).zcc;
+    let attached = game.obj(id).granted_attachments.iter().find(|(k, _, _)| *k == index).map(|&(_, s, z)| (s, z));
     // (a permanent's ability whose cost exiles it: `getPermanentOrLKIBattlefield` still finds it, as it was)
     let on_battlefield = game.obj(id).zone == Zone::Battlefield;
     if let AbilityDef::LimitedTimesPerTurnActivatedAbility { .. } = def.abilities[index] {
@@ -7818,6 +7836,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     Arc::make_mut(&mut game.stack).push(StackItem {
         ability: Some((index, zcc)),
         def: Some(def.clone()),
+        attached_source: attached,
         ..StackItem::spell(id, seat)
     });
     // X: announced before the targets (`AbilityImpl.handleManaXCosts`)
@@ -7989,7 +8008,9 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     }
     game.mana_paid = game.unpaid;
     for c in costs {
-        if !matches!(c, CostDef::ManaCost { .. } | CostDef::WaterbendCost { .. }) && !pay_cost(game, d, seat, id, c) {
+        if !matches!(c, CostDef::ManaCost { .. } | CostDef::WaterbendCost { .. })
+            && !pay_cost_att(game, d, seat, id, c, attached)
+        {
             return false;
         }
     }
@@ -8147,20 +8168,21 @@ fn waterbend(game: &mut Game, d: &mut dyn Decider, seat: Seat, amount: u32) -> O
 /// the payment; anything short of paying counters. None: stopped.
 /// A "you may pay" cost: its non-mana parts, then its mana; with `mana_first` (a `CompositeCost` that starts with
 /// mana), the mana, then the rest
-fn pay_costs_then_mana(
+fn pay_costs_then_mana_att(
     game: &mut Game,
     d: &mut dyn Decider,
     seat: Seat,
     id: ObjId,
     cost: &[CostDef],
     mana_first: bool,
+    attached: Option<(ObjId, u32)>,
 ) -> bool {
     let others: Vec<&CostDef> = cost.iter().filter(|c| !matches!(c, CostDef::ManaCost { .. })).collect();
     let mana = ability_mana_cost(cost);
     if mana_first {
-        pay_mana(game, d, seat, &mana) && others.iter().all(|c| pay_cost(game, d, seat, id, c))
+        pay_mana(game, d, seat, &mana) && others.iter().all(|c| pay_cost_att(game, d, seat, id, c, attached))
     } else {
-        others.iter().all(|c| pay_cost(game, d, seat, id, c)) && pay_mana(game, d, seat, &mana)
+        others.iter().all(|c| pay_cost_att(game, d, seat, id, c, attached)) && pay_mana(game, d, seat, &mana)
     }
 }
 
@@ -8603,6 +8625,17 @@ fn behold_one(
 }
 
 fn pay_cost(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, c: &CostDef) -> bool {
+    pay_cost_att(game, d, seat, id, c, None)
+}
+
+fn pay_cost_att(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    id: ObjId,
+    c: &CostDef,
+    attached: Option<(ObjId, u32)>,
+) -> bool {
     match c {
         CostDef::ExertSourceCost => game.obj_mut(id).exerted = true,
         // the `TapTargetCost` for the creature chosen as the cost was reduced: chosen again (the ability's text
@@ -8654,6 +8687,31 @@ fn pay_cost(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, c: &Cos
                 top.lki_power = Some(power);
             }
             sacrifice(game, id)
+        }
+        CostDef::SacrificeAttachmentCost => {
+            let Some((att, zcc)) = attached else { return false };
+            let a = game.obj(att);
+            if a.zone != Zone::Battlefield || a.zcc != zcc || game.attached(att) != Some(id) || a.controller != seat {
+                return false;
+            }
+            sacrifice(game, att);
+        }
+        CostDef::UnattachCost => {
+            let Some((att, zcc)) = attached else { return false };
+            let a = game.obj(att);
+            if a.zone != Zone::Battlefield || a.zcc != zcc || game.attached(att) != Some(id) {
+                return false;
+            }
+            game.obj_mut(att).attached_to = None;
+            refresh_becomes(game);
+        }
+        CostDef::ExileAttachmentCost => {
+            let Some((att, zcc)) = attached else { return false };
+            let a = game.obj(att);
+            if a.zone != Zone::Battlefield || a.zcc != zcc || game.attached(att) != Some(id) {
+                return false;
+            }
+            game.move_to(att, Zone::Exile);
         }
         CostDef::ExileSourceFromGraveCost => {
             if game.obj(id).zone != Zone::Graveyard {
@@ -9287,7 +9345,8 @@ fn pay_cost(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, c: &Cos
         }
         // `OrCost.pay`: one payable cost is paid; with two, ASK (yes: the first) with each cost as its button label
         CostDef::OrCost { costs } => {
-            let usable: Vec<&CostDef> = costs.iter().filter(|c| or_cost_payable(game, seat, id, c)).collect();
+            let usable: Vec<&CostDef> =
+                costs.iter().filter(|c| or_cost_payable_att(game, seat, id, c, attached)).collect();
             let chosen = match usable.len() {
                 0 => return false,
                 1 => usable[0],
@@ -9304,12 +9363,12 @@ fn pay_cost(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, c: &Cos
                     }
                 }
             };
-            return pay_cost(game, d, seat, id, chosen);
+            return pay_cost_att(game, d, seat, id, chosen, attached);
         }
         // `FORAGED` once it's paid
         CostDef::ForageCost => {
             game.foraging.set(true);
-            let paid = pay_cost(game, d, seat, id, &forage_cost());
+            let paid = pay_cost_att(game, d, seat, id, &forage_cost(), attached);
             game.foraging.set(false);
             if !paid {
                 return false;
@@ -9428,13 +9487,14 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::SacrificeTargetCost { filter, amount } => {
             format!("sacrifice {}", filter_phrase(filter, *amount, false))
         }
-        CostDef::SacrificeSourceCost => "sacrifice it".into(),
+        CostDef::SacrificeSourceCost | CostDef::SacrificeAttachmentCost => "sacrifice it".into(),
+        CostDef::UnattachCost => "unattach it".into(),
+        CostDef::ExileSourceCost | CostDef::ExileAttachmentCost => "exile it".into(),
         CostDef::ExileFromGraveCost { amount, filter } => {
             format!("exile {} from your graveyard", filter_phrase(filter, *amount, true))
         }
         CostDef::ExileFromHandCost { filter } => format!("exile {} from your hand", filter_phrase(filter, 1, true)),
         CostDef::ExileTargetCost { filter } => format!("exile {}", filter_phrase(filter, 1, false)),
-        CostDef::ExileSourceCost => "exile it".into(),
         CostDef::ExileSourceFromGraveCost => "exile it from your graveyard".into(),
         CostDef::ExileSourceFromHandCost => "exile it from your hand".into(),
         CostDef::BeholdCost { subtype } => format!("behold {} {subtype}", article_for(subtype)),
@@ -12705,9 +12765,11 @@ fn singleton_keyword(a: &AbilityDef) -> bool {
 /// mana abilities (not a second one it already has). And an Aura's `GainAbilityAttachedEffect` of a mana, activated or
 /// triggered ability (Old-Growth Troll, Curious Obsession) adds that ability to what it enchants.
 fn refresh_land_types(game: &mut Game) {
+    type AttachedSource = Option<(ObjId, u32)>;
+    type GrantedAbility = (ObjId, AbilityDef, AttachedSource);
     let mut types: Vec<String> = Vec::new();
     let mut blood_moon = false;
-    let mut granted: Vec<(ObjId, AbilityDef)> = Vec::new();
+    let mut granted: Vec<GrantedAbility> = Vec::new();
     // (and an emblem's: Mu Yanling, Sky Dancer's "Islands you control have '{T}: Draw a card.'")
     for id in game.battlefield.iter().chain(game.command.iter()) {
         for a in &game.obj(*id).def.abilities {
@@ -12716,8 +12778,13 @@ fn refresh_land_types(game: &mut Game) {
                 // a card: Draw a card."): Java numbers both, the keyword first, so it goes into the list too
                 let gives_activated = effects.iter().any(|e| {
                     matches!(e, EffectDef::GainAbilityAttachedEffect { ability }
-                        if ability.mana().is_some()
-                            || matches!(**ability, AbilityDef::SimpleActivatedAbility { .. } | AbilityDef::TriggeredAbility { .. }))
+                    if ability.mana().is_some()
+                        || matches!(
+                            **ability,
+                            AbilityDef::SimpleActivatedAbility { .. }
+                                | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                | AbilityDef::TriggeredAbility { .. }
+                        ))
                 });
                 // the same for permanents you control (Esika's vigilance and "{T}: Add one mana of any color.", a
                 // `CompoundAbility`: Tony Stark's mana ability is `a4`)
@@ -12745,7 +12812,7 @@ fn refresh_land_types(game: &mut Game) {
                                     && game.obj(*to).controller == you
                                     && game.filter_matches(filter, you, Some(*id), *to)
                                 {
-                                    granted.push((*to, (**ability).clone()));
+                                    granted.push((*to, (**ability).clone(), None));
                                 }
                             }
                         }
@@ -12755,12 +12822,13 @@ fn refresh_land_types(game: &mut Game) {
                                 && !matches!(
                                     **ability,
                                     AbilityDef::SimpleActivatedAbility { .. }
+                                        | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
                                         | AbilityDef::TriggeredAbility { .. }
                                         | AbilityDef::WardAbility { .. }
                                 ) =>
                         {
                             if let Some(to) = game.attached(*id) {
-                                granted.push((to, (**ability).clone()));
+                                granted.push((to, (**ability).clone(), Some((*id, game.obj(*id).zcc))));
                             }
                         }
                         EffectDef::AddBasicLandTypeAllLandsEffect { subtype } => {
@@ -12782,7 +12850,7 @@ fn refresh_land_types(game: &mut Game) {
                                 ) =>
                         {
                             if let Some(to) = game.attached(*id) {
-                                granted.push((to, (**ability).clone()));
+                                granted.push((to, (**ability).clone(), Some((*id, game.obj(*id).zcc))));
                             }
                         }
                         // Bootleggers' Stash: lands you control have "{T}: Create a Treasure token."
@@ -12801,7 +12869,7 @@ fn refresh_land_types(game: &mut Game) {
                                     && game.obj(*to).controller == you
                                     && game.filter_matches(filter, you, Some(*id), *to)
                                 {
-                                    granted.push((*to, (**ability).clone()));
+                                    granted.push((*to, (**ability).clone(), None));
                                 }
                             }
                         }
@@ -12828,7 +12896,7 @@ fn refresh_land_types(game: &mut Game) {
                                             && game.obj(*to).controller == you
                                             && game.filter_matches(filter, you, Some(*id), *to)
                                         {
-                                            granted.push((*to, (**ability).clone()));
+                                            granted.push((*to, (**ability).clone(), None));
                                         }
                                     }
                                 }
@@ -12846,7 +12914,7 @@ fn refresh_land_types(game: &mut Game) {
                             let you = game.obj(*id).controller;
                             if let EffectDef::GainAbilitySourceEffect { ability, .. } = &**effect {
                                 if game.condition_holds(Some(condition), you, *id) {
-                                    granted.push((*id, (**ability).clone()));
+                                    granted.push((*id, (**ability).clone(), None));
                                 }
                             }
                         }
@@ -12865,7 +12933,7 @@ fn refresh_land_types(game: &mut Game) {
                                 (&**effect, game.attached(*id))
                             {
                                 if game.condition_holds(Some(condition), you, *id) {
-                                    granted.push((to, (**ability).clone()));
+                                    granted.push((to, (**ability).clone(), Some((*id, game.obj(*id).zcc))));
                                 }
                             }
                         }
@@ -12885,7 +12953,7 @@ fn refresh_land_types(game: &mut Game) {
                             for to in game.battlefield.iter() {
                                 if !(*exclude_source && *to == *id) && game.filter_matches(filter, you, Some(*id), *to)
                                 {
-                                    granted.push((*to, (**ability).clone()));
+                                    granted.push((*to, (**ability).clone(), None));
                                 }
                             }
                         }
@@ -12898,8 +12966,8 @@ fn refresh_land_types(game: &mut Game) {
     // Java numbers every ability a permanent has: an Aura or Equipment attached earlier that gives only keywords
     // (Etali's Favor's trample) puts them before the abilities one attached later gives (a Swashbuckler's Whip's
     // "{2}, {T}: Tap target artifact or creature"), so those come after them in the list too
-    let attached_keywords = |game: &Game, to: ObjId, before: u64| -> Vec<AbilityDef> {
-        let mut out: Vec<(u64, AbilityDef)> = Vec::new();
+    let attached_keywords = |game: &Game, to: ObjId, before: u64| -> Vec<(AbilityDef, AttachedSource)> {
+        let mut out: Vec<(u64, AbilityDef, ObjId, u32)> = Vec::new();
         for src in game.battlefield.iter() {
             let s = game.obj(*src);
             if game.attached(*src) != Some(to) || s.attached_at >= before {
@@ -12909,27 +12977,32 @@ fn refresh_land_types(game: &mut Game) {
                 let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
                 if effects.iter().any(|e| {
                     matches!(e, EffectDef::GainAbilityAttachedEffect { ability }
-                        if ability.mana().is_some()
-                            || matches!(**ability, AbilityDef::SimpleActivatedAbility { .. } | AbilityDef::TriggeredAbility { .. }))
+                    if ability.mana().is_some()
+                        || matches!(
+                            **ability,
+                            AbilityDef::SimpleActivatedAbility { .. }
+                                | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                | AbilityDef::TriggeredAbility { .. }
+                        ))
                 }) {
                     continue;
                 }
                 for e in effects {
                     if let EffectDef::GainAbilityAttachedEffect { ability } = e {
                         if !matches!(**ability, AbilityDef::WardAbility { .. }) {
-                            out.push((s.attached_at, (**ability).clone()));
+                            out.push((s.attached_at, (**ability).clone(), *src, s.zcc));
                         }
                     }
                 }
             }
         }
-        out.sort_by_key(|(t, _)| *t);
+        out.sort_by_key(|(t, _, _, _)| *t);
         let o = game.obj(to);
         let own = &o.land_type_base.as_ref().map_or(&o.def, |(b, _, _)| b).abilities;
-        let mut kept: Vec<AbilityDef> = Vec::new();
-        for (_, a) in out {
-            if !own.contains(&a) && !kept.contains(&a) {
-                kept.push(a);
+        let mut kept: Vec<(AbilityDef, AttachedSource)> = Vec::new();
+        for (_, a, src, zcc) in out {
+            if !own.contains(&a) && !kept.iter().any(|(x, _)| *x == a) {
+                kept.push((a, Some((src, zcc))));
             }
         }
         kept
@@ -12942,11 +13015,16 @@ fn refresh_land_types(game: &mut Game) {
             matches!(a, AbilityDef::SimpleStaticAbility { effects, .. } if effects.iter().any(|e| {
                 matches!(e, EffectDef::GainAbilityAttachedEffect { ability }
                     if ability.mana().is_some()
-                        || matches!(**ability, AbilityDef::SimpleActivatedAbility { .. } | AbilityDef::TriggeredAbility { .. }))
+                        || matches!(
+                            **ability,
+                            AbilityDef::SimpleActivatedAbility { .. }
+                                | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                | AbilityDef::TriggeredAbility { .. }
+                        ))
             }))
         });
         if gives && !firsts.iter().any(|(t, _, _)| *t == to) {
-            if let Some(k) = granted.iter().position(|(t, _)| *t == to) {
+            if let Some(k) = granted.iter().position(|(t, _, _)| *t == to) {
                 firsts.push((to, k, s.attached_at));
             }
         }
@@ -12959,14 +13037,14 @@ fn refresh_land_types(game: &mut Game) {
         let o = game.obj(to);
         if (o.dashed || o.blitzed)
             && !o.land_type_base.as_ref().map_or(&o.def, |(b, _, _)| b).abilities.contains(&AbilityDef::HasteAbility)
-            && !keywords.contains(&AbilityDef::HasteAbility)
+            && !keywords.iter().any(|(x, _)| *x == AbilityDef::HasteAbility)
         {
-            keywords.insert(0, AbilityDef::HasteAbility);
+            keywords.insert(0, (AbilityDef::HasteAbility, None));
         }
-        let before: Vec<(ObjId, AbilityDef)> = keywords
+        let before: Vec<GrantedAbility> = keywords
             .into_iter()
-            .filter(|a| !granted.iter().any(|(t, x)| *t == to && x == a))
-            .map(|a| (to, a))
+            .filter(|(a, _)| !granted.iter().any(|(t, x, _)| *t == to && x == a))
+            .map(|(a, src)| (to, a, src))
             .collect();
         for (n, g) in before.into_iter().enumerate() {
             granted.insert(k + n, g);
@@ -12982,7 +13060,7 @@ fn refresh_land_types(game: &mut Game) {
             && game.obj(g.target).zone == Zone::Battlefield
             && game.obj(g.target).zcc == g.zcc
         {
-            granted.push((g.target, g.ability.clone()));
+            granted.push((g.target, g.ability.clone(), None));
         }
     }
     // a handler's layer 6 grant of a mana ability (Territory Forge's "has all activated abilities of the exiled
@@ -12991,8 +13069,8 @@ fn refresh_land_types(game: &mut Game) {
     for id in ids {
         let lost_at = game.abilities_lost_at(id);
         for a in cards::abilities(game, id, lost_at) {
-            if a.mana().is_some() && !granted.iter().any(|(t, x)| *t == id && *x == a) {
-                granted.push((id, a));
+            if a.mana().is_some() && !granted.iter().any(|(t, x, _)| *t == id && *x == a) {
+                granted.push((id, a, None));
             }
         }
     }
@@ -13018,7 +13096,7 @@ fn refresh_land_types(game: &mut Game) {
     }
     for (land, _, _, _, abilities) in &game.exile_mana_grants {
         for a in abilities {
-            granted.push((*land, a.clone()));
+            granted.push((*land, a.clone(), None));
         }
     }
     // Tide Shaper / BecomesBasicLandTargetEffect: kept while the land (and optional source) stay on the battlefield
@@ -13100,14 +13178,25 @@ fn refresh_land_types(game: &mut Game) {
         // Prophetic Ravings' haste takes no index, its "{T}, Discard a card: Draw a card." is `a4`)
         let printed = o.land_type_base.as_ref().map(|(b, _, _)| b.clone()).unwrap_or_else(|| o.def.clone());
         let mut gained: Vec<AbilityDef> = Vec::new();
-        for (_, a) in granted.iter().filter(|(to, _)| *to == id) {
+        let mut gained_srcs: Vec<Option<(ObjId, u32)>> = Vec::new();
+        for (_, a, src) in granted.iter().filter(|(to, _, _)| *to == id) {
             if !(singleton_keyword(a) && (printed.abilities.contains(a) || gained.contains(a))) {
                 gained.push(a.clone());
+                gained_srcs.push(*src);
             }
         }
         let (applied, applied_gained) =
             o.land_type_base.as_ref().map(|(_, t, g)| (t.clone(), g.clone())).unwrap_or_default();
         if given == applied && gained == applied_gained {
+            let base_len = if gained.is_empty() { 0 } else { o.def.abilities.len().saturating_sub(gained.len()) };
+            let new_att: Vec<(usize, ObjId, u32)> = gained_srcs
+                .iter()
+                .enumerate()
+                .filter_map(|(k, s)| s.map(|(src, zcc)| (base_len + k, src, zcc)))
+                .collect();
+            if o.granted_attachments != new_att {
+                game.obj_mut(id).granted_attachments = new_att;
+            }
             continue;
         }
         // Leyline of the Guildpact's types go on top of these: taken off while the land is rebuilt, put back after
@@ -13120,6 +13209,7 @@ fn refresh_land_types(game: &mut Game) {
         if given.is_empty() && gained.is_empty() {
             let o = game.obj_mut(id);
             let (base, types, gave) = o.land_type_base.take().unwrap();
+            o.granted_attachments.clear();
             if types.iter().any(|t| t.starts_with('=')) {
                 o.def = base;
                 continue;
@@ -13175,9 +13265,13 @@ fn refresh_land_types(game: &mut Game) {
                 }
             }
         }
+        let base_len = land.abilities.len();
         land.abilities.extend(gained.iter().cloned());
+        let attachments: Vec<(usize, ObjId, u32)> =
+            gained_srcs.iter().enumerate().filter_map(|(k, s)| s.map(|(src, zcc)| (base_len + k, src, zcc))).collect();
         let o = game.obj_mut(id);
         o.land_type_base = Some((base, given, gained));
+        o.granted_attachments = attachments;
         o.def = Arc::new(land);
     }
     if reapply {
@@ -14204,6 +14298,12 @@ fn apply_each_effect(
                 let amount = &v!(amount);
                 for t in legal.first().cloned().unwrap_or_default() {
                     deal_damage(game, source.0, t, *amount, false);
+                }
+            }
+            EffectDef::DamageTargetFromAttachedEffect { amount } => {
+                let att = item.attached_source.map_or(source.0, |(id, _)| id);
+                for t in legal.first().cloned().unwrap_or_default() {
+                    deal_damage(game, att, t, *amount, false);
                 }
             }
             EffectDef::DrawCardSourceControllerEffect { amount } => {
@@ -15766,7 +15866,7 @@ fn apply_each_effect(
                 // a cost that can't be paid isn't asked about (mana always counts as payable)
                 let others: Vec<&CostDef> = cost.iter().filter(|c| !matches!(c, CostDef::ManaCost { .. })).collect();
                 let mut paid = false;
-                if others.iter().all(|c| can_pay_cost(game, controller, source.0, c)) {
+                if others.iter().all(|c| can_pay_cost_att(game, controller, source.0, c, item.attached_source)) {
                     let cost_phrase = costs_prompt(cost);
                     let src_name = game.obj(source.0).name().to_string();
                     let raw_rule = crate::view::item_rule(game, item);
@@ -15792,7 +15892,15 @@ fn apply_each_effect(
                         };
                     if pay {
                         let before = rollback.then(|| game.clone());
-                        if pay_costs_then_mana(game, d, controller, source.0, cost, *mana_first) {
+                        if pay_costs_then_mana_att(
+                            game,
+                            d,
+                            controller,
+                            source.0,
+                            cost,
+                            *mana_first,
+                            item.attached_source,
+                        ) {
                             paid = true;
                             // `TriggeredAbility.setDidThisTurn`: a "do this only once each turn" trigger whose cost
                             // was paid doesn't trigger again this turn (Irreverent Gremlin)
@@ -16675,7 +16783,7 @@ fn apply_each_effect(
             // asked only when the cost can be paid; a cancelled payment is undone
             EffectDef::DoWhenCostPaid { cost, message, rule, targets, effects, optional, mana_first } => {
                 let others: Vec<&CostDef> = cost.iter().filter(|c| !matches!(c, CostDef::ManaCost { .. })).collect();
-                if !others.iter().all(|c| can_pay_cost(game, controller, source.0, c)) {
+                if !others.iter().all(|c| can_pay_cost_att(game, controller, source.0, c, item.attached_source)) {
                     return;
                 }
                 let prompt_msg = if message.trim().is_empty() || is_generic_pay_prompt(message) {
@@ -16694,7 +16802,8 @@ fn apply_each_effect(
                         format!("{prefix} to {}?", lowercase_first(&clean))
                     }
                 } else {
-                    message.clone()
+                    let name = item.attached_source.map_or_else(|| game.obj(source.0).name(), |(a, _)| game.obj(a).name());
+                    message.replace("{this}", name)
                 };
                 let q = Query::YesNo { message: prompt_msg };
                 let pay = !*optional
@@ -16711,7 +16820,7 @@ fn apply_each_effect(
                     // puts ahead of what a sacrifice's zone change fires with the simultaneous events (a sacrificed
                     // creature's dies trigger: Skyfisher Spider)
                     let outer = game.sac_insert.replace(game.pending.len());
-                    if pay_costs_then_mana(game, d, controller, source.0, cost, *mana_first) {
+                    if pay_costs_then_mana_att(game, d, controller, source.0, cost, *mana_first, item.attached_source) {
                         let mut at = game.sac_insert.unwrap_or(game.pending.len()).min(game.pending.len());
                         game.sac_insert = outer;
                         // a discard cost's `DISCARDED_CARDS` came as it was paid, before the reflexive trigger
@@ -16750,6 +16859,7 @@ fn apply_each_effect(
                                 target_zcc: pointed_zcc,
                                 lki_power: item.lki_power,
                                 lki_toughness: item.lki_toughness,
+                                attached_source: item.attached_source,
                                 ..StackItem::spell(source.0, controller)
                             },
                         );
@@ -18300,6 +18410,13 @@ fn apply_each_effect(
                         || !*battlefield_only && matches!(z, Zone::Graveyard | Zone::Exile | Zone::Stack))
                 {
                     game.move_to(o, Zone::Hand);
+                }
+            }
+            EffectDef::ReturnAttachedToHandEffect => {
+                if let Some((att, zcc)) = item.attached_source {
+                    if game.obj(att).zone == Zone::Battlefield && game.obj(att).zcc == zcc {
+                        game.move_to(att, Zone::Hand);
+                    }
                 }
             }
             EffectDef::UntapSourceEffect => {
@@ -31611,5 +31728,330 @@ mod tests {
         assert_eq!(game.obj(marauder2).zone, Zone::Battlefield);
         // WhileOnStack ability must not leak onto the permanent on the battlefield.
         assert!(!game.has_ability(marauder2, &AbilityDef::CascadeAbility { rule: "cascade".into() }));
+    }
+
+    fn card_from_json(json: serde_json::Value) -> Arc<CardDef> {
+        let name = json["name"].as_str().unwrap().to_string();
+        let arr = serde_json::Value::Array(vec![json]).to_string();
+        let (db, errs) = crate::card::CardDb::load_json(&arr).unwrap();
+        assert!(errs.is_empty(), "load errors: {errs:?}");
+        db.get(&name).unwrap()
+    }
+
+    struct PickPlayerOrFirst {
+        target: Target,
+    }
+    impl Decider for PickPlayerOrFirst {
+        fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+            match query {
+                Query::Target { players, objs, .. } => match self.target {
+                    Target::Player(p) if players.contains(&p) => Answer::Player(p),
+                    Target::Obj(o) if objs.contains(&o) => Answer::Obj(o),
+                    _ if !objs.is_empty() => Answer::Obj(objs[0]),
+                    _ if !players.is_empty() => Answer::Player(players[0]),
+                    _ => Passer.answer(game, seat, query),
+                },
+                Query::YesNo { .. } => Answer::Bool(true),
+                _ => Passer.answer(game, seat, query),
+            }
+        }
+    }
+
+    #[test]
+    fn sacrifice_attachment_cost_sacrifices_equipment_and_deals_damage_from_it() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let kunai_def = card_from_json(serde_json::json!({
+            "name": "Ninja's Kunai",
+            "cost": "{1}",
+            "types": ["ARTIFACT"],
+            "subtypes": ["Equipment"],
+            "abilities": [
+                {"class": "SpellAbility"},
+                {
+                    "class": "SimpleStaticAbility",
+                    "rule": "equipped creature has \"{1}, {T}, Sacrifice {this}: {this} deals 3 damage to any target.\"",
+                    "effects": [{
+                        "class": "GainAbilityAttachedEffect",
+                        "ability": {
+                            "class": "SimpleActivatedAbility",
+                            "cost": [
+                                {"class": "SacrificeAttachmentCost"},
+                                {"class": "ManaCost", "cost": "{1}"},
+                                {"class": "TapSourceCost"}
+                            ],
+                            "effects": [{"class": "DamageTargetFromAttachedEffect", "amount": 3}],
+                            "targets": [{"class": "TargetAnyTarget"}],
+                            "rule": "{1}, {T}, Sacrifice {this}: {this} deals 3 damage to any target."
+                        }
+                    }]
+                }
+            ]
+        }));
+
+        let bear = on_battlefield(&mut game, &db, "Bear Cub", 0);
+        game.obj_mut(bear).sick = false;
+        let kunai = game.create_obj(kunai_def, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(kunai);
+        let kunai_zcc = game.obj(kunai).zcc;
+        game.obj_mut(kunai).attached_to = Some((bear, game.obj(bear).zcc));
+        refresh_becomes(&mut game);
+
+        game.player_mut(0).mana_pool.colorless = 1;
+        let acts = activatable(&game, 0, bear);
+        assert_eq!(acts.len(), 1);
+        let idx = acts[0];
+        assert_eq!(game.obj(bear).granted_attachments, vec![(idx, kunai, kunai_zcc)]);
+
+        // An opponent's attachment cannot satisfy SacrificeAttachmentCost
+        game.obj_mut(kunai).controller = 1;
+        assert!(activatable(&game, 0, bear).is_empty());
+        game.obj_mut(kunai).controller = 0;
+
+        let mut d = PickPlayerOrFirst { target: Target::Player(1) };
+        assert!(activate(&mut game, &mut d, 0, bear, idx));
+        assert!(game.obj(bear).tapped);
+        assert_eq!(game.obj(kunai).zone, Zone::Graveyard);
+        assert_eq!(game.stack.last().unwrap().attached_source, Some((kunai, kunai_zcc)));
+
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(1).life, 17);
+    }
+
+    #[test]
+    fn unattach_cost_unattaches_equipment_and_returns_boomerang_only_if_still_on_battlefield() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let bola_def = card_from_json(serde_json::json!({
+            "name": "Leonin Bola",
+            "cost": "{1}",
+            "types": ["ARTIFACT"],
+            "subtypes": ["Equipment"],
+            "abilities": [
+                {"class": "SpellAbility"},
+                {
+                    "class": "SimpleStaticAbility",
+                    "rule": "equipped creature has \"{T}, Unattach {this}: Tap target creature.\"",
+                    "effects": [{
+                        "class": "GainAbilityAttachedEffect",
+                        "ability": {
+                            "class": "SimpleActivatedAbility",
+                            "cost": [{"class": "UnattachCost"}, {"class": "TapSourceCost"}],
+                            "effects": [{"class": "TapTargetEffect"}],
+                            "targets": [{"class": "TargetPermanent", "filter": [{"p": "type", "t": "CREATURE"}]}],
+                            "rule": "{T}, Unattach {this}: Tap target creature."
+                        }
+                    }]
+                }
+            ]
+        }));
+        let boomerang_def = card_from_json(serde_json::json!({
+            "name": "Trusty Boomerang",
+            "cost": "{1}",
+            "types": ["ARTIFACT"],
+            "subtypes": ["Equipment"],
+            "abilities": [
+                {"class": "SpellAbility"},
+                {
+                    "class": "SimpleStaticAbility",
+                    "rule": "equipped creature has \"{1}, {T}: Tap target creature. Return {this} to its owner's hand.\"",
+                    "effects": [{
+                        "class": "GainAbilityAttachedEffect",
+                        "ability": {
+                            "class": "SimpleActivatedAbility",
+                            "cost": [{"class": "ManaCost", "cost": "{1}"}, {"class": "TapSourceCost"}],
+                            "effects": [{"class": "TapTargetEffect"}, {"class": "ReturnAttachedToHandEffect"}],
+                            "targets": [{"class": "TargetPermanent", "filter": [{"p": "type", "t": "CREATURE"}]}],
+                            "rule": "{1}, {T}: Tap target creature. Return {this} to its owner's hand."
+                        }
+                    }]
+                }
+            ]
+        }));
+
+        let bear = on_battlefield(&mut game, &db, "Bear Cub", 0);
+        game.obj_mut(bear).sick = false;
+        let opp_bear = on_battlefield(&mut game, &db, "Bear Cub", 1);
+
+        let bola = game.create_obj(bola_def, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(bola);
+        game.obj_mut(bola).attached_to = Some((bear, game.obj(bear).zcc));
+        refresh_becomes(&mut game);
+
+        let idx = activatable(&game, 0, bear)[0];
+        let mut d = PickPlayerOrFirst { target: Target::Obj(opp_bear) };
+        assert!(activate(&mut game, &mut d, 0, bear, idx));
+        assert!(game.obj(bear).tapped);
+        assert_eq!(game.obj(bola).attached_to, None);
+        assert_eq!(game.obj(bola).zone, Zone::Battlefield);
+        assert!(game.obj(bear).granted_attachments.is_empty());
+
+        resolve_top(&mut game, &mut d);
+        assert!(game.obj(opp_bear).tapped);
+
+        // Untap creatures and test ReturnAttachedToHandEffect
+        game.obj_mut(bear).tapped = false;
+        game.obj_mut(opp_bear).tapped = false;
+        let boom = game.create_obj(boomerang_def, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(boom);
+        game.obj_mut(boom).attached_to = Some((bear, game.obj(bear).zcc));
+        refresh_becomes(&mut game);
+
+        game.player_mut(0).mana_pool.colorless = 1;
+        let idx = activatable(&game, 0, bear)[0];
+        assert!(activate(&mut game, &mut d, 0, bear, idx));
+        resolve_top(&mut game, &mut d);
+        assert!(game.obj(opp_bear).tapped);
+        assert_eq!(game.obj(boom).zone, Zone::Hand);
+    }
+
+    #[test]
+    fn two_identical_equipments_track_distinct_granted_attachments() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let kunai_def = card_from_json(serde_json::json!({
+            "name": "Ninja's Kunai",
+            "cost": "{1}",
+            "types": ["ARTIFACT"],
+            "subtypes": ["Equipment"],
+            "abilities": [
+                {"class": "SpellAbility"},
+                {
+                    "class": "SimpleStaticAbility",
+                    "rule": "equipped creature has \"{1}, {T}, Sacrifice {this}: {this} deals 3 damage to any target.\"",
+                    "effects": [{
+                        "class": "GainAbilityAttachedEffect",
+                        "ability": {
+                            "class": "SimpleActivatedAbility",
+                            "cost": [
+                                {"class": "SacrificeAttachmentCost"},
+                                {"class": "ManaCost", "cost": "{1}"},
+                                {"class": "TapSourceCost"}
+                            ],
+                            "effects": [{"class": "DamageTargetFromAttachedEffect", "amount": 3}],
+                            "targets": [{"class": "TargetAnyTarget"}],
+                            "rule": "{1}, {T}, Sacrifice {this}: {this} deals 3 damage to any target."
+                        }
+                    }]
+                }
+            ]
+        }));
+
+        let bear = on_battlefield(&mut game, &db, "Bear Cub", 0);
+        game.obj_mut(bear).sick = false;
+        let k1 = game.create_obj(kunai_def.clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(k1);
+        game.obj_mut(k1).attached_to = Some((bear, game.obj(bear).zcc));
+        let k2 = game.create_obj(kunai_def, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(k2);
+        game.obj_mut(k2).attached_to = Some((bear, game.obj(bear).zcc));
+        let (z1, z2) = (game.obj(k1).zcc, game.obj(k2).zcc);
+        refresh_becomes(&mut game);
+
+        game.player_mut(0).mana_pool.colorless = 1;
+        let acts = activatable(&game, 0, bear);
+        assert_eq!(acts.len(), 2);
+        assert_eq!(game.obj(bear).granted_attachments, vec![(acts[0], k1, z1), (acts[1], k2, z2)]);
+
+        // Activate the second Kunai's granted ability: sacrifices k2 only, leaving k1 attached
+        let mut d = PickPlayerOrFirst { target: Target::Player(1) };
+        assert!(activate(&mut game, &mut d, 0, bear, acts[1]));
+        assert_eq!(game.obj(k2).zone, Zone::Graveyard);
+        assert_eq!(game.obj(k1).zone, Zone::Battlefield);
+        assert_eq!(game.attached(k1), Some(bear));
+        assert_eq!(game.stack.last().unwrap().attached_source, Some((k2, z2)));
+
+        refresh_becomes(&mut game);
+        assert_eq!(game.obj(bear).granted_attachments.len(), 1);
+        assert_eq!(game.obj(bear).granted_attachments[0].1, k1);
+
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(1).life, 17);
+    }
+
+    #[test]
+    fn do_when_cost_paid_on_granted_trigger_propagates_attached_source() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::DeclareAttackers);
+
+        let dagger_def = card_from_json(serde_json::json!({
+            "name": "Spare Dagger",
+            "cost": "{1}",
+            "types": ["ARTIFACT"],
+            "subtypes": ["Equipment"],
+            "abilities": [
+                {"class": "SpellAbility"},
+                {
+                    "class": "SimpleStaticAbility",
+                    "rule": "equipped creature gets +1/+0 and has \"Whenever this creature attacks, you may sacrifice {this}. When you do, this creature deals 1 damage to any target.\"",
+                    "effects": [{
+                        "class": "GainAbilityAttachedEffect",
+                        "ability": {
+                            "class": "TriggeredAbility",
+                            "on": {"e": "attacks"},
+                            "optional": false,
+                            "effects": [{
+                                "class": "DoWhenCostPaid",
+                                "cost": [{"class": "SacrificeAttachmentCost"}],
+                                "message": "Sacrifice {this}?",
+                                "rule": "This creature deals 1 damage to any target",
+                                "targets": [{"class": "TargetAnyTarget"}],
+                                "effects": [{"class": "DamageTargetEffect", "amount": 1}]
+                            }],
+                            "rule": "Whenever {this} attacks, you may sacrifice {this}. When you do, {this} deals 1 damage to any target."
+                        }
+                    }]
+                }
+            ]
+        }));
+
+        let bear = on_battlefield(&mut game, &db, "Bear Cub", 0);
+        let dagger = game.create_obj(dagger_def, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(dagger);
+        let dagger_zcc = game.obj(dagger).zcc;
+        game.obj_mut(dagger).attached_to = Some((bear, game.obj(bear).zcc));
+        refresh_becomes(&mut game);
+
+        let fired = game.triggers([bear], |_, src, _, t| src == bear && matches!(t, Trigger::Attacks));
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0].attached_source, Some((dagger, dagger_zcc)));
+        Arc::make_mut(&mut game.stack).push(fired[0].clone());
+
+        let mut d = PickPlayerOrFirst { target: Target::Player(1) };
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(dagger).zone, Zone::Graveyard);
+        assert_eq!(game.pending.len(), 1);
+        assert_eq!(game.pending[0].attached_source, Some((dagger, dagger_zcc)));
+        assert!(game.pending[0].delayed.is_some());
+
+        let reflexive = game.pending.remove(0);
+        let delayed_targets = reflexive.delayed.as_ref().unwrap().targets.clone();
+        Arc::make_mut(&mut game.stack).push(reflexive);
+        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            let _ = &delayed_targets;
+            top.targets = vec![vec![Target::Player(1)]];
+            top.target_zcc = vec![vec![0]];
+        }
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(1).life, 19);
     }
 }
