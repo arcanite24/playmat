@@ -637,6 +637,10 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
         }
         pool.colorless += m.colorless;
     }
+    let mut player_attached: Vec<ObjId> =
+        game.battlefield.iter().copied().filter(|a| game.attached_player(*a) == Some(p)).collect();
+    player_attached.sort_by_key(|a| game.obj(*a).attached_at);
+    let player_attachments: Vec<Value> = player_attached.iter().map(|a| json!(reference(game, *a))).collect();
     let mut player = json!({
         "playerId": format!("P{}", p),
         "name": names.get(p).copied().unwrap_or(""),
@@ -658,7 +662,7 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
         "battlefield": battlefield_view(game, p, viewer, names),
         "graveyard": cards_view(game, &pl.graveyard),
         "exile": cards_view(game, &exile.iter().copied().filter(|c| game.obj(*c).owner == p).collect::<Vec<_>>()),
-        "attachments": [],
+        "attachments": player_attachments,
         "commandList": command_view(game, p),
         "designationNames": [],
         "helperCards": {},
@@ -2336,6 +2340,8 @@ fn permanent_view(game: &Game, id: ObjId, r: &str, viewer: Seat, names: &[&str])
     m.insert("attachments".into(), Value::Array(attachments));
     if let Some(to) = game.attached(id) {
         m.insert("attachedTo".into(), json!(reference(game, to)));
+    } else if let Some(seat) = game.attached_player(id) {
+        m.insert("attachedTo".into(), json!(format!("P{}", seat)));
     }
     if let Some(t) = token_view(game, id) {
         // `PermanentView`: a token's original is the token as made, without the game's

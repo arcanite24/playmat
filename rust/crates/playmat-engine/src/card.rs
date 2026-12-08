@@ -1451,6 +1451,12 @@ pub enum Condition {
     },
     /// `KickedCondition`: the spell was kicked (only a spell or what it put on the battlefield knows)
     Kicked,
+    /// `KickedCondition.TWICE`: the spell was kicked at least twice
+    KickedTwice,
+    /// `KickedCostCondition`: the spell was kicked with the specific kicker cost string (e.g. "{R}")
+    KickedCost {
+        cost: String,
+    },
     /// `OffspringCondition`: the permanent's offspring cost was paid
     Offspring,
     /// `EvokedCondition`: cast for its evoke cost
@@ -1905,13 +1911,17 @@ pub enum CostDef {
     PutCountersSourceCost {
         counter: CounterDef,
     },
-    /// `RemoveCounterCost(TargetControlledCreaturePermanent(1, max), …, amount)`: remove `amount` counters of the
-    /// kind from among up to `max` permanents of the filter you control
+    /// `RemoveCounterCost(target, counter, amount)`: remove `amount` counters (of `counter`, or any kind when empty)
+    /// from among up to `max` permanents matching `filter`
     RemoveCountersFromAmongCost {
         filter: Filter,
+        #[serde(default)]
         counter: String,
         amount: i32,
         max: usize,
+        /// when false (default), restricts to permanents controlled by the paying player; when true, `filter` decides
+        #[serde(default)]
+        any_controller: bool,
     },
     /// return an unblocked attacker you control to its owner's hand (ninjutsu)
     ReturnAttackerToHandTargetCost,
@@ -2075,6 +2085,8 @@ pub enum Value {
     ColorsSpent,
     /// the mana spent to cast the source (`ManaSpentToCastCount`: the spell, or the permanent it became)
     ManaSpent,
+    /// the number of times the source was kicked (`MultikickerCount`)
+    KickedCount,
     /// for each two mana of this color spent to cast the source (`EachTwoManaSpentToCastValue`)
     EachTwoSpent {
         color: Color,
@@ -5572,6 +5584,9 @@ pub enum AbilityDef {
     KickerAbility {
         cost: String,
         rule: String,
+        /// additional mana kicker costs (`kickerAbility.addKickerCost(...)`), asked in order after `cost`
+        #[serde(default)]
+        extra_costs: Vec<String>,
         /// a kicker that isn't mana (`KickerAbility(Cost)`): these costs, paid with the spell's other additional
         /// costs; `cost` is empty then
         #[serde(default)]

@@ -122,6 +122,14 @@ pub enum ControlUntil {
     SourceLeaves(ObjId, u32),
     /// while the source (an Aura's `ControlEnchantedEffect`) is on the battlefield attached to the permanent
     Attached(ObjId, u32),
+    /// while the source remains on the battlefield and tapped (`SourceTappedCondition.TAPPED` + `Duration.Custom`/`OneUse`)
+    WhileSourceTapped(ObjId, u32),
+    /// while the new controller controls the source and the source remains tapped (`SourceTappedCondition.TAPPED` + `Duration.WhileControlled`)
+    WhileControlledAndTapped(ObjId, u32),
+    /// while the target permanent is enchanted by an Aura (`EnchantedTargetCondition.instance`)
+    WhileTargetEnchanted,
+    /// until the cleanup step of `seat`'s next turn after `cast_turn` (`Duration.UntilEndOfYourNextTurn`)
+    UntilEndOfYourNextTurn(Seat, u32),
 }
 
 /// A permanent's control change: who controls it, until when, and who controlled it before
@@ -227,6 +235,8 @@ pub struct Obj {
     /// what it was attached to as it last left the battlefield (Path to Redemption's "Sacrifice this: Exile enchanted
     /// creature")
     pub lki_attached_to: Option<(ObjId, u32)>,
+    /// the player it was attached to as it last left the battlefield (Curses)
+    pub lki_attached_to_player: Option<Seat>,
     /// the permanents attached to it as it last left the battlefield, with their zone-change counts (Zack Fair's
     /// "attach an Equipment that was attached to {this}")
     pub lki_attachments: Vec<(ObjId, u32)>,
@@ -251,6 +261,8 @@ pub struct Obj {
     pub loyalty_used: u8,
     /// it entered the battlefield as a kicked spell
     pub kicked: bool,
+    /// specific kicker mana cost strings paid as it was cast (e.g. `["{B}", "{R}"]`)
+    pub kicked_costs: Vec<String>,
     /// it entered the battlefield by resolving as a spell
     pub cast: bool,
     /// `cast` as it last left the battlefield (an ability of it that resolves later looks back)
@@ -337,6 +349,8 @@ pub struct Obj {
     pub eot_copy: Option<Arc<CardDef>>,
     /// the permanent (and its zone change count) this Aura is attached to
     pub attached_to: Option<(ObjId, u32)>,
+    /// the player this Aura (e.g. a Curse) is attached to
+    pub attached_to_player: Option<Seat>,
     /// cast as its adventure: the whole card, while `def` is the adventure's
     pub adventurer: Option<Arc<CardDef>>,
     /// a modal double-faced card played as its back face: the whole card, back when it leaves the battlefield
@@ -865,6 +879,8 @@ pub struct StackItem {
     pub ability: Option<(usize, u32)>,
     /// a spell cast with its kicker paid
     pub kicked: bool,
+    /// specific kicker mana cost strings paid for this spell/trigger
+    pub kicked_costs: Vec<String>,
     /// a spell cast with its buyback cost paid
     pub buyback: bool,
     /// the source's power as it last was on the battlefield, for an ability whose cost sacrificed it
@@ -1024,6 +1040,7 @@ impl StackItem {
             target_zcc: Vec::new(),
             ability: None,
             kicked: false,
+            kicked_costs: Vec::new(),
             buyback: false,
             lki_power: None,
             lki_toughness: None,
@@ -2370,6 +2387,7 @@ impl Game {
             lki_counters: Vec::new(),
             lki_keywords: Vec::new(),
             lki_attached_to: None,
+            lki_attached_to_player: None,
             lki_attachments: Vec::new(),
             lki_def: None,
             face_down: false,
@@ -2380,6 +2398,7 @@ impl Game {
             protector: None,
             loyalty_used: 0,
             kicked: false,
+            kicked_costs: Vec::new(),
             cast: false,
             cast_lki: false,
             suspected_lki: false,
@@ -2420,6 +2439,7 @@ impl Game {
             eot_copy: None,
             cast_x: 0,
             attached_to: None,
+            attached_to_player: None,
             adventurer: None,
             front: None,
             flashback: false,
@@ -2525,9 +2545,19 @@ impl Game {
                         .map_or(o.controller, |i| i.controller),
                     _ => o.controller,
                 };
-                (c == you) == (who == "you")
+                if who == "enchanted" {
+                    source.and_then(|s| self.attached_player(s)) == Some(c)
+                } else {
+                    (c == you) == (who == "you")
+                }
             }
-            Pred::Owner { who } => (o.owner == you) == (who == "you"),
+            Pred::Owner { who } => {
+                if who == "enchanted" {
+                    source.and_then(|s| self.attached_player(s)) == Some(o.owner)
+                } else {
+                    (o.owner == you) == (who == "you")
+                }
+            }
             Pred::Another => Some(id) != source,
             Pred::ControlledByFirstTarget => match self.chosen_before.first() {
                 Some(Target::Player(p)) => o.controller == *p,
@@ -2787,7 +2817,13 @@ impl Game {
             Pred::Type { .. } | Pred::Subtype { .. } | Pred::Supertype { .. } | Pred::Color { .. } => false,
             Pred::Multicolored => false,
             Pred::Colorless => true,
-            Pred::Controller { who } => (item.controller == you) == (who == "you"),
+            Pred::Controller { who } => {
+                if who == "enchanted" {
+                    source.and_then(|s| self.attached_player(s)) == Some(item.controller)
+                } else {
+                    (item.controller == you) == (who == "you")
+                }
+            }
             _ => self.pred_holds(p, you, source, item.card),
         }
     }
@@ -3304,6 +3340,8 @@ impl Game {
                             ability: Some((i, o.zcc)),
                             def,
                             attached_source,
+                            kicked: o.kicked,
+                            kicked_costs: o.kicked_costs.clone(),
                             ..StackItem::spell(src, o.controller)
                         });
                     }
@@ -3462,6 +3500,7 @@ impl Game {
         let key = (1 << 40) + self.objs.len() as u64;
         let o = self.obj_mut(id);
         o.attached_to = Some((to, zcc));
+        o.attached_to_player = None;
         o.attached_at = at;
         o.attached_key = key;
         if self.events.is_some() {
@@ -3469,6 +3508,36 @@ impl Game {
             self.record(GameEvent {
                 source: Some(id),
                 target: Some(Target::Obj(to)),
+                player,
+                ..GameEvent::new(EventKind::Attached)
+            });
+        }
+    }
+
+    /// The player this Aura is attached to while it's on the battlefield.
+    pub fn attached_player(&self, id: ObjId) -> Option<Seat> {
+        let o = self.obj(id);
+        if o.zone == Zone::Battlefield {
+            o.attached_to_player
+        } else {
+            None
+        }
+    }
+
+    /// Attach an Aura (e.g. a Curse) to a player.
+    pub fn attach_to_player(&mut self, id: ObjId, seat: Seat) {
+        let at = self.timestamp();
+        let key = (1 << 40) + self.objs.len() as u64;
+        let o = self.obj_mut(id);
+        o.attached_to = None;
+        o.attached_to_player = Some(seat);
+        o.attached_at = at;
+        o.attached_key = key;
+        if self.events.is_some() {
+            let player = Some(self.obj(id).controller);
+            self.record(GameEvent {
+                source: Some(id),
+                target: Some(Target::Player(seat)),
                 player,
                 ..GameEvent::new(EventKind::Attached)
             });
@@ -4339,6 +4408,7 @@ impl Game {
                 }
                 Value::ColorsSpent => self.obj(source).spent_colors.iter().filter(|n| **n > 0).count() as i32,
                 Value::ManaSpent => self.obj(source).mana_spent as i32,
+                Value::KickedCount => self.kicked_count_of(source) as i32,
                 Value::EachTwoSpent { color } => self.obj(source).spent_colors[color.index()] as i32 / 2,
                 Value::SourceCountersAny => {
                     let o = self.obj(source);
@@ -4402,6 +4472,34 @@ impl Game {
         best
     }
 
+    /// Specific kicker mana cost strings paid for `source` (on the battlefield or on the stack).
+    pub fn kicked_costs_of(&self, source: ObjId) -> &[String] {
+        let o = self.obj(source);
+        if !o.kicked_costs.is_empty() {
+            return &o.kicked_costs;
+        }
+        if let Some(item) =
+            self.stack.iter().rev().find(|i| i.card == source && i.ability.is_none() && !i.kicked_costs.is_empty())
+        {
+            return &item.kicked_costs;
+        }
+        &[]
+    }
+
+    /// Total number of times `source` was kicked (from its paid kicker cost list or boolean kicked flag).
+    pub fn kicked_count_of(&self, source: ObjId) -> usize {
+        let o = self.obj(source);
+        let obj_count = o.kicked_costs.len().max(usize::from(o.kicked));
+        if obj_count > 0 {
+            return obj_count;
+        }
+        self.stack
+            .iter()
+            .rev()
+            .find(|i| i.card == source && i.ability.is_none())
+            .map_or(0, |i| i.kicked_costs.len().max(usize::from(i.kicked)))
+    }
+
     pub fn condition_holds(&self, condition: Option<&Condition>, you: Seat, source: ObjId) -> bool {
         let Some(c) = condition else { return true };
         match c {
@@ -4411,6 +4509,8 @@ impl Game {
                 self.obj(source).kicked
                     || self.stack.iter().any(|i| i.card == source && i.ability.is_none() && i.kicked)
             }
+            Condition::KickedTwice => self.kicked_count_of(source) >= 2,
+            Condition::KickedCost { cost } => self.kicked_costs_of(source).iter().any(|c| c == cost),
             // only known on a cast trigger (`condition_with_kicker`)
             Condition::Opus => false,
             Condition::TreasureSpent => self.obj(source).treasure_spent > 0,
@@ -5813,10 +5913,13 @@ impl Game {
                 o.attacking_pw = None;
                 o.loyalty_used = 0;
                 o.kicked = false;
+                o.kicked_costs.clear();
                 o.cast = false;
                 o.lki_attached_to = if from == Zone::Battlefield { o.attached_to } else { None };
+                o.lki_attached_to_player = if from == Zone::Battlefield { o.attached_to_player } else { None };
                 o.lki_attachments = attachments;
                 o.attached_to = None;
+                o.attached_to_player = None;
                 o.uncounterable = false;
                 o.foretold_turn = None;
                 o.plotted_turn = None;

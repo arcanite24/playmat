@@ -940,6 +940,7 @@ for _m in re.finditer(r'^    (\w+)\("([a-z][a-z -]*)"(?:, "\w+")?\)', open(os.pa
     if _m.group(1) in _TALLIES:
         COUNTERS.setdefault('CounterType.' + _m.group(1), _m.group(2))
 CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
+              'KickedCondition.TWICE': {'c': 'kicked_twice'},
               'TreasureSpentToCastCondition.instance': {'c': 'treasure_spent'},
               'MetalcraftCondition.instance': {'c': 'permanents', 'filter': [{'p': 'type', 't': 'ARTIFACT'}, {'p': 'controller', 'who': 'you'}], 'cmp': 'OR_GREATER', 'n': 3}, 'PlayLandCondition.instance': {'c': 'played_land'}, 'DeliriumCondition.instance': {'c': 'delirium'},
               # a bargained spell is kicked (`BargainAbility`)
@@ -1155,8 +1156,9 @@ def predicate(text, subtypes):
         return {'p': 'subtype', 's': subtypes[m.group(1)]}
     if (m := re.fullmatch(r'SuperType\.(\w+)\.getPredicate\(\)', text)):
         return {'p': 'supertype', 's': m.group(1)}
-    if (m := re.fullmatch(r'TargetController\.(YOU|OPPONENT|NOT_YOU)\.get(Controller|Owner)Predicate\(\)', text)):
-        return {'p': m.group(2).lower(), 'who': 'you' if m.group(1) == 'YOU' else 'opponent'}
+    if (m := re.fullmatch(r'TargetController\.(YOU|OPPONENT|NOT_YOU|ENCHANTED)\.get(Controller|Owner)Predicate\(\)', text)):
+        who = 'you' if m.group(1) == 'YOU' else 'enchanted' if m.group(1) == 'ENCHANTED' else 'opponent'
+        return {'p': m.group(2).lower(), 'who': who}
     # controlled by the active player, or not (`ControllerIsActivePlayerPredicate`'s handler)
     if text == 'TargetController.ACTIVE.getControllerPredicate()':
         return {'p': 'card', 'handler': 'ControllerIsActivePlayerPredicate'}
@@ -1993,6 +1995,8 @@ class Translator:
             return {'v': 'colors_spent'}
         if arg == 'ManaSpentToCastCount.instance':
             return {'v': 'mana_spent'}
+        if arg == 'MultikickerCount.instance':
+            return {'v': 'kicked_count'}
         # Strange new worlds: the number of differently named lands you control (a `DifferentlyNamedPermanentCount`)
         if arg == 'StrangeNewWorldsValue.instance':
             return self.amount('new DifferentlyNamedPermanentCount(StaticFilters.FILTER_CONTROLLED_PERMANENT_LANDS)')
@@ -2069,6 +2073,8 @@ class Translator:
             return CONDITIONS[arg]
         if arg in self.conditions:
             return self.condition(self.conditions[arg])
+        if (m := re.fullmatch(r'new KickedCostCondition\("([^"]+)"\)', arg)):
+            return {'c': 'kicked_cost', 'cost': m.group(1)}
         if arg == 'SourceEnteredOrControlsBasicLandCondition.instance':
             return {'c': 'or', 'xs': [{'c': 'source_entered_this_turn'}, self.condition('YouControlABasicLandCondition.instance')]}
         if (m := re.fullmatch(r'new IsStepCondition\(PhaseStep\.(\w+)(?:,(true|false))?\)', arg)):
@@ -2410,6 +2416,8 @@ class Translator:
             # the controller of the permanent the source is attached to (Super Intelligence)
             if arg == 'TargetController.CONTROLLER_ATTACHED_TO':
                 return 'attached_controller'
+            if arg == 'TargetController.ENCHANTED':
+                return 'enchanted'
         elif kind == 'condition':
             # (`EntersBattlefieldAbility(effect, null, …)`: none)
             return None if arg == 'null' else self.condition(arg)
@@ -2526,20 +2534,37 @@ class Translator:
             return {'class': cls}
         if cls == 'ExileOpponentsCardFromExileToGraveyardCost' and len(args) == 1 and args[0].strip() in ('true', 'false'):
             return {'class': cls}
-        if cls == 'RemoveCounterCost' and len(args) == 3 and args[1].strip() in COUNTERS and args[2].strip().isdigit() \
-                and (n := re.fullmatch(r'new TargetControlledCreaturePermanent\(1,(\d+)\)', canonical(args[0]))):
-            return {'class': 'RemoveCountersFromAmongCost', 'filter': [CREATURE], 'counter': COUNTERS[args[1].strip()],
-                    'amount': int(args[2]), 'max': int(n.group(1))}
-        # remove a counter of the kind from a creature you control (a cost is never targeted)
-        if cls == 'RemoveCounterCost' and len(args) == 2 and args[1].strip() in COUNTERS \
-                and re.fullmatch(r'new TargetControlledCreaturePermanent\(\)(?:\.withNotTarget\(true\))?', canonical(args[0])):
-            return {'class': 'RemoveCountersFromAmongCost', 'filter': [CREATURE], 'counter': COUNTERS[args[1].strip()],
-                    'amount': 1, 'max': 1}
-        # remove `amount` counters of the kind from among up to `max` permanents of the filter
-        if cls == 'RemoveCounterCost' and len(args) == 3 and args[1].strip() in COUNTERS and args[2].strip().isdigit() \
-                and (n := re.fullmatch(r'new TargetPermanent\(1,(\d+),(.*)\)', canonical(args[0]))):
-            return {'class': 'RemoveCountersFromAmongCost', 'filter': self.filter(n.group(2)),
-                    'counter': COUNTERS[args[1].strip()], 'amount': int(args[2]), 'max': int(n.group(1))}
+        # `RemoveCounterCost(target[, counterType[, amount]])`: remove `amount` counters (of `counterType`, or any
+        # counter type when omitted/null) from among up to `max` permanents of the filter
+        if cls == 'RemoveCounterCost' and 1 <= len(args) <= 3:
+            c_arg = args[1].strip() if len(args) >= 2 else 'null'
+            a_arg = args[2].strip() if len(args) >= 3 else '1'
+            if (c_arg == 'null' or c_arg in COUNTERS) and a_arg.isdigit():
+                counter_name = '' if c_arg == 'null' else COUNTERS[c_arg]
+                amount = int(a_arg)
+                targ = re.sub(r'\.withNotTarget\(true\)$', '', canonical(args[0]))
+                parsed = None
+                if targ == 'new TargetControlledCreaturePermanent()':
+                    parsed = ([CREATURE], 1, False)
+                elif (n := re.fullmatch(r'new TargetControlledCreaturePermanent\(1,(\d+)\)', targ)):
+                    parsed = ([CREATURE], int(n.group(1)), False)
+                elif targ == 'new TargetControlledPermanent()':
+                    parsed = ([], 1, False)
+                elif (n := re.fullmatch(r'new TargetControlledPermanent\(1,(\d+),(.*?)(?:,(?:true|false))?\)', targ)):
+                    parsed = (self.filter(n.group(2)), int(n.group(1)), False)
+                elif (n := re.fullmatch(r'new TargetControlledPermanent\((.*)\)', targ)) and ',' not in n.group(1):
+                    parsed = (self.filter(n.group(1)), 1, False)
+                elif (n := re.fullmatch(r'new TargetPermanent\(1,(\d+),(.*?)(?:,(?:true|false))?\)', targ)):
+                    parsed = (self.filter(n.group(2)), int(n.group(1)), True)
+                elif (n := re.fullmatch(r'new TargetPermanent\((.*)\)', targ)) and ',' not in n.group(1):
+                    parsed = (self.filter(n.group(1)), 1, True)
+                if parsed is not None:
+                    filt, max_t, any_ctrl = parsed
+                    out = {'class': 'RemoveCountersFromAmongCost', 'filter': filt, 'counter': counter_name,
+                           'amount': amount, 'max': max_t}
+                    if any_ctrl:
+                        out['any_controller'] = True
+                    return out
         if cls == 'PutCountersSourceCost' and len(args) == 1:
             return {'class': cls, 'counter': self.value('counter', args[0].strip())}
         # remove n counters of any kinds
@@ -3035,14 +3060,41 @@ class Translator:
             return None
         cls = m.group(1)
         args = [a.strip() for a in split_args(m.group(2))] if m.group(2).strip() else []
-        # control for as long as a condition holds (Sower of Temptation): the engine's control changes don't have it
+        # control for as long as a condition holds (`ConditionalContinuousEffect(new GainControlTargetEffect(...), ...)`):
+        # source on battlefield, source tapped, target enchanted, or a LockedInCondition choosing between two durations
         if cls == 'ConditionalContinuousEffect' and args and args[0].startswith('new GainControlTargetEffect('):
+            # 4-arg form with LockedInCondition choosing between two GainControlTargetEffects (Evil's Thrall)
+            if len(args) == 4 and args[1].startswith('new GainControlTargetEffect('):
+                lc = re.fullmatch(r'new LockedInCondition\((.*)\)', canonical(args[2]), re.S)
+                if lc:
+                    return {'class': 'ConditionalOneShotEffect',
+                            'effect': self.stack_effect(args[0]),
+                            'otherwise': self.stack_effect(args[1]),
+                            'condition': self.condition(lc.group(1))}
+            if len(args) in (2, 3):
+                gc = re.fullmatch(r'new GainControlTargetEffect\((.*)\)', canonical(args[0]), re.S)
+                if gc:
+                    gc_args = [a.strip() for a in split_args(gc.group(1))]
+                    dur_arg = gc_args[0] if gc_args else ''
+                    cond_arg = canonical(args[1])
+                    if cond_arg in ('new SourceRemainsInZoneCondition(Zone.BATTLEFIELD)',
+                                    'SourceOnBattlefieldCondition.instance') \
+                            and dur_arg in ('Duration.Custom', 'Duration.EndOfGame'):
+                        return {'class': 'GainControlTargetEffect', 'duration': 'UntilSourceLeaves'}
+                    if cond_arg == 'SourceTappedCondition.TAPPED':
+                        if dur_arg == 'Duration.WhileControlled':
+                            return {'class': 'GainControlTargetEffect', 'duration': 'WhileControlledAndTapped'}
+                        if dur_arg in ('Duration.Custom', 'Duration.OneUse'):
+                            return {'class': 'GainControlTargetEffect', 'duration': 'WhileSourceTapped'}
+                    if cond_arg == 'EnchantedTargetCondition.instance' and dur_arg == 'Duration.Custom':
+                        return {'class': 'GainControlTargetEffect', 'duration': 'WhileTargetEnchanted'}
             raise Unsupported('conditional GainControlTargetEffect')
         # `GainControlTargetEffect(duration[, fixedControl])`
         if cls == 'GainControlTargetEffect' and (len(args) == 1 or (len(args) == 2 and args[1] in ('true', 'false'))):
             duration = {'Duration.EndOfTurn': 'EndOfTurn', 'Duration.Custom': 'Forever', 'Duration.EndOfGame': 'Forever',
                         'Duration.WhileControlled': 'WhileControlled',
-                        'Duration.UntilSourceLeavesBattlefield': 'UntilSourceLeaves'}.get(args[0])
+                        'Duration.UntilSourceLeavesBattlefield': 'UntilSourceLeaves',
+                        'Duration.UntilEndOfYourNextTurn': 'UntilEndOfYourNextTurn'}.get(args[0])
             if duration is None:
                 raise Unsupported('effect ' + x)
             return {'class': cls, 'duration': duration}
@@ -3529,6 +3581,9 @@ class Translator:
         if cls == 'DestroyTargetEffect' and len(args) == 1 and (args[0].strip() == 'true' or args[0].strip() == 'false'
                                                                  or re.fullmatch(r'"[^"]*"(?:\+"[^"]*")*', canonical(args[0]))):
             return {'class': 'DestroyNoRegenerateTargetEffect' if args[0].strip() == 'true' else 'DestroyTargetEffect'}
+        if cls == 'DestroyTargetEffect' and len(args) == 2 and args[1].strip() in ('true', 'false') \
+                and re.fullmatch(r'"[^"]*"(?:\+"[^"]*")*', canonical(args[0])):
+            return {'class': 'DestroyNoRegenerateTargetEffect' if args[1].strip() == 'true' else 'DestroyTargetEffect'}
         if cls == 'FightTargetsEffect' and [a.strip() for a in args] in (['true'], ['false']):
             return {'class': cls}
         # "sacrifice this unless you pay": not paid, it's sacrificed
@@ -10127,6 +10182,15 @@ def ability_statement(t, st, added):
                 'Duration.EndOfTurn,null,true),true)':
             holder['creature_spell_haste'] = True
             return True
+    m = re.fullmatch(r'(\w+)\.addKickerCost\("([^"]+)"\)', st)
+    if m and t.vars.get(m.group(1), {}).get('class') == 'KickerAbility':
+        t.vars[m.group(1)].setdefault('extra_costs', []).append(m.group(2))
+        return True
+    # `((EntersBattlefieldEffect) ability.getEffects().get(0)).addEffect(e)` (Volvers): another effect on enter
+    m = re.fullmatch(r'\(\(EntersBattlefieldEffect\)(\w+)\.getEffects\(\)\.get\(0\)\)\.addEffect\((.*)\)', st, re.S)
+    if m and t.vars.get(m.group(1), {}).get('class') == 'EntersBattlefieldAbility':
+        t.vars[m.group(1)].setdefault('effects', []).extend(t.expand_effects(m.group(2)))
+        return True
     m = re.fullmatch(r'(\w+)\.add(Effect|Target|Cost)\((.*)\)', st)
     if m and m.group(1) in t.vars and 'class' in t.vars[m.group(1)]:
         holder = t.vars[m.group(1)]
