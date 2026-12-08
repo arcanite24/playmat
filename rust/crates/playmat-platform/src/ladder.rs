@@ -7,7 +7,7 @@ use crate::lobby::{LobbyManager, SeatLaunch};
 use crate::session::{now_ms, SessionManager};
 use crate::solo::SoloManager;
 use playmat_protocol::handlers::Caller;
-use playmat_protocol::jsonrpc::{Outcome, Request, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
+use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
 use serde_json::{json, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
@@ -581,10 +581,14 @@ impl LadderManager {
                     );
                 }
 
-                let _ = sqlx::query(
+                let Ok(mut tx) = pool.begin().await else {
+                    return Outcome::error(INTERNAL_ERROR, "Could not start crafting transaction");
+                };
+                let debit = sqlx::query(
                     "UPDATE `profile` SET `coins` = `coins` - ?, `wc_common` = `wc_common` - ?, \
                      `wc_uncommon` = `wc_uncommon` - ?, `wc_rare` = `wc_rare` - ?, `wc_mythic` = `wc_mythic` - ? \
-                     WHERE `user` = ?",
+                     WHERE `user` = ? AND `coins` >= ? AND `wc_common` >= ? AND `wc_uncommon` >= ? \
+                     AND `wc_rare` >= ? AND `wc_mythic` >= ?",
                 )
                 .bind(coin_cost)
                 .bind(spend_c)
@@ -592,11 +596,24 @@ impl LadderManager {
                 .bind(need_r)
                 .bind(need_m)
                 .bind(&key)
-                .execute(&pool)
+                .bind(coin_cost)
+                .bind(spend_c)
+                .bind(spend_u)
+                .bind(need_r)
+                .bind(need_m)
+                .execute(&mut *tx)
                 .await;
+                let Ok(res) = debit else {
+                    let _ = tx.rollback().await;
+                    return Outcome::error(INTERNAL_ERROR, "Could not deduct crafting balances");
+                };
+                if res.rows_affected() != 1 {
+                    let _ = tx.rollback().await;
+                    return Outcome::error(INVALID_PARAMS, "Insufficient coins or wildcards to craft missing cards.");
+                }
 
                 for (name, sc, cn, rarity, count) in &missing {
-                    let _ = sqlx::query(
+                    let inserted = sqlx::query(
                         "INSERT INTO `cards` (`user`, `set_code`, `card_number`, `name`, `rarity`, `count`) \
                          VALUES (?, ?, ?, ?, ?, ?) \
                          ON CONFLICT(`user`, `set_code`, `card_number`) DO UPDATE SET `count` = `count` + excluded.`count`",
@@ -607,9 +624,16 @@ impl LadderManager {
                     .bind(name)
                     .bind(rarity)
                     .bind(*count)
-                    .execute(&pool)
+                    .execute(&mut *tx)
                     .await;
+                    if inserted.is_err() {
+                        let _ = tx.rollback().await;
+                        return Outcome::error(INTERNAL_ERROR, "Could not store crafted cards");
+                    }
                     crafted_total += *count;
+                }
+                if tx.commit().await.is_err() {
+                    return Outcome::error(INTERNAL_ERROR, "Could not commit crafted cards");
                 }
             }
         }

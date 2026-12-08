@@ -348,7 +348,7 @@ impl SoloManager {
         save_id
     }
 
-    fn leave_running_game(&self, user: &str, game_id: &str) {
+    fn leave_running_game(&self, user: &str, game_id: &str, reset_presence: bool) {
         self.sessions.push_to_user(
             user,
             json!({
@@ -357,8 +357,10 @@ impl SoloManager {
                 "data": Value::Null,
             }),
         );
-        self.lobby.close_table_for_game(game_id);
-        self.sessions.set_user_playing(user, "Connected", "");
+        self.lobby.close_table_for_game(game_id, reset_presence);
+        if reset_presence {
+            self.sessions.set_user_playing(user, "Connected", "");
+        }
     }
 
     async fn rpc_solo_resume(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -441,7 +443,7 @@ impl SoloManager {
         }
         let table = self.lobby.table_for_game(game_id);
         self.save_game_snapshot(user, game_id, table.as_ref()).await;
-        self.leave_running_game(user, game_id);
+        self.leave_running_game(user, game_id, true);
         Outcome::Result(Value::Bool(true))
     }
 
@@ -472,7 +474,7 @@ impl SoloManager {
                 Ok(ids) => ids,
                 Err(e) => return Outcome::error(INVALID_PARAMS, e),
             };
-        self.leave_running_game(user, game_id);
+        self.leave_running_game(user, game_id, false);
         Outcome::Result(json!({"tableId": table_id, "gameId": new_game_id}))
     }
 
@@ -556,7 +558,7 @@ impl SoloManager {
             };
         if table.is_some() {
             self.save_game_snapshot(user, game_id, table.as_ref()).await;
-            self.leave_running_game(user, game_id);
+            self.leave_running_game(user, game_id, false);
         }
         Outcome::Result(json!({"tableId": table_id, "gameId": new_game_id}))
     }
@@ -1312,12 +1314,16 @@ mod tests {
         assert_eq!(turns.as_array().unwrap().len(), 2);
         assert_eq!(turns[1]["turn"], 2);
 
-        // soloSaveAndLeave persists save, sends HOST_GAME_QUIT, and closes the table cleanly
+        // soloSaveAndLeave persists save, sends HOST_GAME_QUIT, closes the table, and resets presence to Connected
         assert_eq!(
             solo.call(&alice, &req("soloSaveAndLeave", vec![json!(orig_gid), json!("s1")])).await,
             Outcome::Result(json!(true))
         );
         assert!(lobby.table_for_game(&orig_gid).is_none(), "table should be closed on save-and-leave");
+        let alice_state = || {
+            sessions.online_sessions().into_iter().find(|s| s.user_name.eq_ignore_ascii_case("Alice")).map(|s| s.state)
+        };
+        assert_eq!(alice_state().as_deref(), Some("Connected"));
         let PushEvent::Event(quit_ev) = rx.try_recv().unwrap() else { panic!("expected HOST_GAME_QUIT") };
         assert_eq!(quit_ev["method"], "HOST_GAME_QUIT");
         assert_eq!(quit_ev["objectId"], orig_gid);
@@ -1336,13 +1342,14 @@ mod tests {
         let res_gid = resumed["gameId"].as_str().unwrap().to_string();
         let res_table = lobby.table_for_game(&res_gid).expect("soloResume should create real lobby table");
         assert_eq!(res_table.table_id, res_tid);
+        assert_eq!(alice_state().as_deref(), Some("Dueling"));
         let PushEvent::Event(res_host) = rx.try_recv().unwrap() else { panic!("expected HOST_GAME") };
         assert_eq!(res_host["method"], "HOST_GAME");
         assert_eq!(res_host["data"]["prelude"]["turn"], 2);
         let PushEvent::Event(res_start) = rx.try_recv().unwrap() else { panic!("expected START_GAME") };
         assert_eq!(res_start["method"], "START_GAME");
 
-        // soloFork spawns a new real table and closes the forked game
+        // soloFork spawns a new real table, closes the forked game, and preserves Dueling presence
         let Outcome::Result(forked) = solo.call(&alice, &req("soloFork", vec![json!(res_gid), json!("s1")])).await
         else {
             panic!("expected soloFork");
@@ -1350,6 +1357,7 @@ mod tests {
         let fork_gid = forked["gameId"].as_str().unwrap().to_string();
         assert!(lobby.table_for_game(&fork_gid).is_some(), "soloFork should create new lobby table");
         assert!(lobby.table_for_game(&res_gid).is_none(), "soloFork should close old table");
+        assert_eq!(alice_state().as_deref(), Some("Dueling"), "soloFork must not clobber Dueling state");
         let PushEvent::Event(f_host) = rx.try_recv().unwrap() else { panic!("expected fork HOST_GAME") };
         assert_eq!(f_host["method"], "HOST_GAME");
         let PushEvent::Event(f_start) = rx.try_recv().unwrap() else { panic!("expected fork START_GAME") };
@@ -1358,19 +1366,36 @@ mod tests {
         assert_eq!(f_quit["method"], "HOST_GAME_QUIT");
         assert_eq!(f_quit["objectId"], res_gid);
 
-        // soloWhatIf spawns a free-play table starting from the requested turn snapshot
+        // soloWhatIf on a live game saves+closes it while preserving Dueling presence for the new what-if table
         let Outcome::Result(wi) =
-            solo.call(&alice, &req("soloWhatIf", vec![json!(orig_gid), json!(1), json!("s1")])).await
+            solo.call(&alice, &req("soloWhatIf", vec![json!(fork_gid), json!(1), json!("s1")])).await
         else {
             panic!("expected soloWhatIf");
         };
         let wi_gid = wi["gameId"].as_str().unwrap();
         assert!(lobby.table_for_game(wi_gid).is_some(), "soloWhatIf should create real lobby table");
+        assert!(lobby.table_for_game(&fork_gid).is_none(), "soloWhatIf should close branched live table");
+        assert_eq!(alice_state().as_deref(), Some("Dueling"), "soloWhatIf must not clobber Dueling state");
         let PushEvent::Event(wi_host) = rx.try_recv().unwrap() else { panic!("expected what-if HOST_GAME") };
         assert_eq!(wi_host["method"], "HOST_GAME");
-        assert_eq!(wi_host["data"]["prelude"]["turn"], 1);
         assert!(wi_host["data"].get("career").is_none());
         let PushEvent::Event(wi_start) = rx.try_recv().unwrap() else { panic!("expected what-if START_GAME") };
         assert_eq!(wi_start["method"], "START_GAME");
+        let PushEvent::Event(wi_quit) = rx.try_recv().unwrap() else { panic!("expected branched HOST_GAME_QUIT") };
+        assert_eq!(wi_quit["method"], "HOST_GAME_QUIT");
+        assert_eq!(wi_quit["objectId"], fork_gid);
+
+        // soloWhatIf on a finished/saved game restores the specific requested turn prelude
+        let Outcome::Result(wi2) =
+            solo.call(&alice, &req("soloWhatIf", vec![json!(orig_gid), json!(1), json!("s1")])).await
+        else {
+            panic!("expected soloWhatIf from orig_gid");
+        };
+        let wi2_gid = wi2["gameId"].as_str().unwrap();
+        assert!(lobby.table_for_game(wi2_gid).is_some(), "soloWhatIf should create real lobby table");
+        let PushEvent::Event(wi2_host) = rx.try_recv().unwrap() else { panic!("expected what-if2 HOST_GAME") };
+        assert_eq!(wi2_host["data"]["prelude"]["turn"], 1);
+        let PushEvent::Event(wi2_start) = rx.try_recv().unwrap() else { panic!("expected what-if2 START_GAME") };
+        assert_eq!(wi2_start["method"], "START_GAME");
     }
 }

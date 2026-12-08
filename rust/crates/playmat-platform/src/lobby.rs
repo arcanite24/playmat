@@ -350,7 +350,9 @@ impl LobbyManager {
     }
 
     /// Removes the active lobby table for `game_id` cleanly (used by solo save-and-leave / fork / what-if).
-    pub fn close_table_for_game(&self, game_id: &str) -> Option<TableEntry> {
+    /// When `reset_presence` is true, resets human seats back to `"Connected"`; pass false when
+    /// immediately replacing the game with a forked or what-if table.
+    pub fn close_table_for_game(&self, game_id: &str, reset_presence: bool) -> Option<TableEntry> {
         let removed = {
             let mut st = self.state.lock().unwrap();
             let tid = st.game_to_table.remove(game_id)?;
@@ -361,10 +363,12 @@ impl LobbyManager {
             st.chats.remove(&table.chat_id);
             table
         };
-        for seat in &removed.seats {
-            if !is_ai_player_type(&seat.player_type) {
-                if let Some(name) = seat.player_name.as_deref() {
-                    self.sessions.set_user_playing(name, "Connected", "");
+        if reset_presence {
+            for seat in &removed.seats {
+                if !is_ai_player_type(&seat.player_type) {
+                    if let Some(name) = seat.player_name.as_deref() {
+                        self.sessions.set_user_playing(name, "Connected", "");
+                    }
                 }
             }
         }
