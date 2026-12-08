@@ -1776,15 +1776,20 @@ dependencies = [
  "playmat-protocol",
  "regex",
  "reqwest",
+ "ring",
+ "rustls",
+ "rustls-pki-types",
  "scraper",
  "serde",
  "serde_json",
  "sha2",
  "sqlx",
  "tokio",
+ "tokio-rustls",
  "tracing",
  "url",
  "uuid",
+ "webpki-roots",
 ]
 
 [[package]]

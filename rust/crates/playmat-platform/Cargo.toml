@@ -26,3 +26,8 @@ url = "2"
 encoding_rs = "0.8"
 scraper = { version = "0.24", default-features = false }
 ego-tree = "0.10"
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring", "tls12", "std"] }
+rustls-pki-types = "1"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
