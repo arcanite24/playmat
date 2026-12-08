@@ -6,11 +6,13 @@
 use crate::lobby::LobbyManager;
 use crate::session::SessionManager;
 use flate2::read::GzDecoder;
+use flate2::write::GzEncoder;
+use flate2::Compression;
 use playmat_protocol::handlers::Caller;
 use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -78,6 +80,10 @@ impl GameManager {
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("replays"));
         Self::new(dir, sessions, lobby)
+    }
+
+    pub fn replays_dir(&self) -> &Path {
+        &self.replays_dir
     }
 
     pub fn handles(&self, method: &str) -> bool {
@@ -253,6 +259,106 @@ impl GameManager {
     }
 }
 
+const MAX_REPLAY_EVENTS: usize = 20_000;
+
+#[derive(Debug, Clone)]
+pub struct HostedReplayPlayer {
+    pub name: String,
+    pub human: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct HostedReplayMetadata {
+    pub table_id: Option<String>,
+    pub table_name: Option<String>,
+    pub game_type: Option<String>,
+    pub deck_type: Option<String>,
+    pub players: Vec<HostedReplayPlayer>,
+    pub started_at: i64,
+    pub ended_at: i64,
+    pub result: String,
+    pub turns: u32,
+}
+
+/// Finalizes `<game_id>.ndjson.gz.part` into `<game_id>.ndjson.gz` with a `ReplayInfo` header line
+/// matching `read_replay_header` and `read_replay_file`.
+pub fn finalize_hosted_replay(replays_dir: &Path, game_id: &str, meta: &HostedReplayMetadata) -> anyhow::Result<bool> {
+    if game_id.is_empty() || game_id.contains(['/', '\\', '.']) {
+        anyhow::bail!("invalid game id for replay");
+    }
+    let part_path = replays_dir.join(format!("{game_id}.ndjson.gz.part"));
+    if !part_path.is_file() {
+        return Ok(false);
+    }
+    let event_lines: Vec<String> = {
+        let file = std::fs::File::open(&part_path)?;
+        let reader = BufReader::new(GzDecoder::new(file));
+        let mut lines = Vec::new();
+        for line in reader.lines() {
+            let line = line?;
+            let trimmed = line.trim();
+            if !trimmed.is_empty() {
+                lines.push(trimmed.to_string());
+            }
+        }
+        lines
+    };
+    if event_lines.is_empty() {
+        let _ = std::fs::remove_file(&part_path);
+        return Ok(false);
+    }
+
+    let mut header = serde_json::Map::new();
+    header.insert("version".into(), json!(1));
+    header.insert("gameId".into(), json!(game_id));
+    if let Some(tid) = meta.table_id.as_deref().filter(|s| !s.is_empty()) {
+        header.insert("tableId".into(), json!(tid));
+    }
+    if let Some(tname) = meta.table_name.as_deref().filter(|s| !s.is_empty()) {
+        header.insert("tableName".into(), json!(tname));
+    }
+    if let Some(gtype) = meta.game_type.as_deref().filter(|s| !s.is_empty()) {
+        header.insert("gameType".into(), json!(gtype));
+    }
+    if let Some(dtype) = meta.deck_type.as_deref().filter(|s| !s.is_empty()) {
+        header.insert("deckType".into(), json!(dtype));
+    }
+    header.insert(
+        "players".into(),
+        Value::Array(meta.players.iter().map(|p| json!({"name": p.name, "human": p.human})).collect()),
+    );
+    header.insert("startedAt".into(), json!(meta.started_at));
+    header.insert("endedAt".into(), json!(meta.ended_at));
+    header.insert("result".into(), json!(meta.result));
+    header.insert("turns".into(), json!(meta.turns));
+    header.insert("events".into(), json!(event_lines.len()));
+    header.insert("truncated".into(), json!(event_lines.len() >= MAX_REPLAY_EVENTS));
+
+    let tmp_path = replays_dir.join(format!("{game_id}.ndjson.gz.tmp"));
+    let final_path = replays_dir.join(format!("{game_id}.ndjson.gz"));
+    let write_res = (|| -> anyhow::Result<()> {
+        let file = std::fs::File::create(&tmp_path)?;
+        let mut gz = GzEncoder::new(BufWriter::new(file), Compression::default());
+        writeln!(gz, "{}", Value::Object(header))?;
+        for line in &event_lines {
+            writeln!(gz, "{line}")?;
+        }
+        let mut buf = gz.finish()?;
+        buf.flush()?;
+        Ok(())
+    })();
+    if let Err(err) = write_res {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+    if let Err(err) = std::fs::rename(&tmp_path, &final_path) {
+        let _ = std::fs::remove_file(&tmp_path);
+        return Err(err.into());
+    }
+    let _ = std::fs::remove_file(&part_path);
+    Ok(true)
+}
+
 fn read_replay_header(path: &Path, game_id: &str) -> anyhow::Result<Value> {
     let file = std::fs::File::open(path)?;
     let mut reader = BufReader::new(GzDecoder::new(file));
@@ -294,9 +400,6 @@ mod tests {
     use super::*;
     use crate::event::EventManager;
     use crate::session::ServerConfig;
-    use flate2::write::GzEncoder;
-    use flate2::Compression;
-    use std::io::Write;
 
     #[tokio::test]
     async fn reads_ndjson_gz_replays_and_filters_my_hand() {
@@ -341,6 +444,77 @@ mod tests {
         assert_eq!(page["total"].as_u64(), Some(2));
         assert_eq!(page["events"][0]["myHand"], json!(["Bolt"]));
         assert!(page["events"][0].get("hands").is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn finalize_hosted_replay_is_listed_and_served_by_game_manager() {
+        let dir = std::env::temp_dir().join(format!("playmat-finalize-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let gid = "22222222-2222-4222-8222-222222222222";
+        let part_path = dir.join(format!("{gid}.ndjson.gz.part"));
+        {
+            let f = std::fs::File::create(&part_path).unwrap();
+            let mut gz = GzEncoder::new(f, Compression::default());
+            writeln!(gz, r#"{{"t":10,"view":{{"turn":1}},"hands":{{"Alice":["Sol Ring"]}}}}"#).unwrap();
+            writeln!(gz, r#"{{"t":25,"log":{{"message":"Alice casts Sol Ring"}}}}"#).unwrap();
+            gz.finish().unwrap();
+        }
+
+        let meta = HostedReplayMetadata {
+            table_id: Some("tbl-1".into()),
+            table_name: Some("Standalone Duel".into()),
+            game_type: Some("Two Player Duel".into()),
+            deck_type: Some("Constructed - Modern".into()),
+            players: vec![
+                HostedReplayPlayer { name: "Alice".into(), human: true },
+                HostedReplayPlayer { name: "Bot".into(), human: false },
+            ],
+            started_at: 1000,
+            ended_at: 2000,
+            result: "Player Alice is the winner".into(),
+            turns: 4,
+        };
+        assert!(finalize_hosted_replay(&dir, gid, &meta).unwrap());
+        assert!(!part_path.exists());
+        assert!(dir.join(format!("{gid}.ndjson.gz")).is_file());
+
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(dir.clone(), sessions, lobby);
+        let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
+
+        let Outcome::Result(list) =
+            games.call(&alice, &Request { id: Some(json!(1)), method: "replayList".into(), params: vec![] }).await
+        else {
+            panic!("expected replayList");
+        };
+        assert_eq!(list.as_array().unwrap().len(), 1);
+        assert_eq!(list[0]["gameId"], gid);
+        assert_eq!(list[0]["tableName"], "Standalone Duel");
+        assert_eq!(list[0]["result"], "Player Alice is the winner");
+        assert_eq!(list[0]["events"], 2);
+        assert_eq!(list[0]["turns"], 4);
+
+        let Outcome::Result(page) = games
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(2)),
+                    method: "replayPage".into(),
+                    params: vec![json!(gid), json!(0), json!(10)],
+                },
+            )
+            .await
+        else {
+            panic!("expected replayPage");
+        };
+        assert_eq!(page["total"], 2);
+        assert_eq!(page["info"]["gameId"], gid);
+        assert_eq!(page["events"][0]["myHand"], json!(["Sol Ring"]));
+        assert!(page["events"][0].get("hands").is_none());
+        assert_eq!(page["events"][1]["log"]["message"], "Alice casts Sol Ring");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

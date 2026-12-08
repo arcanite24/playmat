@@ -164,9 +164,40 @@ def translate(t, cls, args, source, transpiler):
     if on is None:
         raise Unsupported('trigger body ' + event)
 
+    condition = _intervening_if(t, body, resolve_filter)
+
     out = {'class': 'TriggeredAbility', 'java': cls, 'on': on, 'effects': effects}
+    if condition is not None:
+        out['condition'] = condition
     if optional:
         out['optional'] = True
     if targets:
         out['targets'] = targets
     return out
+
+
+def _intervening_if(t, body, resolve_filter):
+    """Parse `checkInterveningIfClause(Game game)` into an engine Condition dict, or None if not overridden."""
+    _, cond_body = CE.method_body(body, 'checkInterveningIfClause')
+    if cond_body is None:
+        return None
+    cb = cond_body.strip()
+    if any(bad in cb for bad in ('Watcher', 'for(', 'for (', 'while(', 'while (')):
+        raise Unsupported('trigger intervening if')
+    m = re.fullmatch(
+        r'return\s+game\.getBattlefield\(\)\.(?:(countAll)\((.+?),\s*(?:this\.)?(?:controllerId|getControllerId\(\)),\s*game\)|'
+        r'(count)\((.+?),\s*(?:this\.)?(?:controllerId|getControllerId\(\)),\s*this,\s*game\))\s*(<=|>=|<|>|==)\s*(-?\d+)\s*;',
+        cb,
+        re.S,
+    )
+    if m:
+        is_all = m.group(1) is None
+        fname = (m.group(2) or m.group(4)).strip()
+        cond = {'c': 'permanents', 'filter': resolve_filter(fname), 'cmp': CS.CMP_OPS[m.group(5)], 'n': int(m.group(6))}
+        if is_all:
+            cond['all'] = True
+        return cond
+    m = re.fullmatch(r'return\s+(.+?)\.apply\(\s*game\s*,\s*this\s*\)\s*;', cb, re.S)
+    if m:
+        return t.condition(m.group(1))
+    raise Unsupported('trigger intervening if')

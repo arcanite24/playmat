@@ -19,6 +19,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let pa = game.power_toughness(a).0;
     deal_damage(game, b, Target::Obj(a), pb, false);
     let excess = damage_with_excess(game, a, b, pa);
+    fire_fight_triggers(game, a, b);
     if excess > 0 {
         game.player_mut(cx.controller()).mana_pool.colored[Color::R.index()] += excess as u32;
     }

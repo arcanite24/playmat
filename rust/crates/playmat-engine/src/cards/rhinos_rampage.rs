@@ -18,6 +18,7 @@ fn apply(game: &mut Game, _: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let pa = game.power_toughness(a).0;
     deal_damage(game, b, Target::Obj(a), pb, false);
     let excess = super::damage_with_excess_effect::damage_with_excess(game, a, b, pa);
+    fire_fight_triggers(game, a, b);
     if excess < 1 {
         return Some(());
     }

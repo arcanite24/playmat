@@ -810,6 +810,8 @@ pub struct Requirement {
 pub enum RequirementKind {
     /// all creatures able to block it do so
     BlockedByAll,
+    /// it must be blocked this combat if able (by at least one creature)
+    MustBeBlockedByAtLeastOne,
     /// it attacks if able
     Attacks,
     /// it blocks `attacker` if able
@@ -919,6 +921,8 @@ pub struct StackItem {
     /// a "one or more" batch trigger (`Trigger::ZoneBatch`): every object of the batch, with its zone-change count
     /// in the zone it went to and the zone it came from (Java's `getFilteredEvents`)
     pub batch: Vec<(ObjId, u32, Zone)>,
+    /// `ExileSourceFromHandCost`: the card's zcc in exile once its cost moved it there
+    pub exiled_hand_zcc: Option<u32>,
 }
 
 /// An ability a resolved effect gave one object.
@@ -1039,6 +1043,7 @@ impl StackItem {
             cost_exiled: Vec::new(),
             explored: None,
             batch: Vec::new(),
+            exiled_hand_zcc: None,
             from_delayed: None,
         }
     }
@@ -1606,6 +1611,8 @@ pub struct Game {
     /// lands that are a basic land type instead of their own for as long as a permanent stays (Tide Shaper): the land
     /// and its zone change count, the source and its count, the type
     pub land_becomes: Vec<(ObjId, u32, ObjId, u32, String)>,
+    /// `GiveManaAbilityAndCastSourceAbility`: (land, land_zcc, card, card_zcc, granted mana abilities)
+    pub exile_mana_grants: Vec<(ObjId, u32, ObjId, u32, Vec<AbilityDef>)>,
     /// cards exiled until something leaves that go back to their owner's hand, not the battlefield (Kitesail
     /// Freebooter's)
     pub return_to_hand: Vec<ObjId>,
@@ -2027,6 +2034,7 @@ impl Game {
             chosen_before: Vec::new(),
             choosing_player: false,
             land_becomes: Vec::new(),
+            exile_mana_grants: Vec::new(),
             return_to_hand: Vec::new(),
             first_strike_step: false,
             first_strikers: Vec::new(),
@@ -4707,6 +4715,10 @@ impl Game {
                         if count == "exiled_with_source" {
                             // (still in its exile zone: Processor Assault puts one into a graveyard)
                             let n = self.exiled_with_source_count(id);
+                            p = n;
+                            t = n;
+                        } else if count == "controller_life" {
+                            let n = self.player(o.controller).life;
                             p = n;
                             t = n;
                         }

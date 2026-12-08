@@ -248,6 +248,8 @@ pub struct Hosts {
     /// `replay.rs`); none: hosted games have no replay
     replays: Option<PathBuf>,
     ended: Mutex<BTreeMap<&'static str, u64>>,
+    /// Standalone lobby manager to report finished games when `java_url` is `None`.
+    lobby: Option<Arc<playmat_platform::lobby::LobbyManager>>,
 }
 
 /// Deletes the oldest game records (`*.jsonl`) in `dir` past the newest `keep`
@@ -288,6 +290,10 @@ fn db() -> Arc<CardDb> {
 
 impl Hosts {
     pub fn new(enabled: bool) -> Hosts {
+        Self::with_lobby(enabled, None)
+    }
+
+    pub fn with_lobby(enabled: bool, lobby: Option<Arc<playmat_platform::lobby::LobbyManager>>) -> Hosts {
         if enabled {
             // the card pool loads in the background, so the first game doesn't wait for it
             std::thread::spawn(db);
@@ -307,7 +313,14 @@ impl Hosts {
             h.write_u32(std::process::id());
             h.finish()
         });
-        Hosts { enabled, instance, records, keep, replays, ..Hosts::default() }
+        Hosts { enabled, instance, records, keep, replays, lobby, ..Hosts::default() }
+    }
+
+    pub fn with_replays(mut self, replays: Option<PathBuf>) -> Self {
+        if self.replays.is_none() {
+            self.replays = replays;
+        }
+        self
     }
 
     pub fn get(&self, game_id: &str) -> Option<Arc<Hosted>> {
@@ -407,6 +420,7 @@ impl Hosts {
             })
             .unwrap_or_default();
         let players: Vec<String> = seats.iter().map(|s| s.player_id.clone()).collect();
+        let seat_names: Vec<String> = seats.iter().map(|s| s.name.clone()).collect();
         let secs = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
         let left: Vec<Option<u32>> =
             data["seats"].as_array().into_iter().flatten().map(|s| secs(&s["priorityTimeLeft"])).collect();
@@ -439,6 +453,16 @@ impl Hosts {
             .iter()
             .map(|s| SeatInfo { player_id: s.player_id.clone(), name: s.name.clone(), human: s.human })
             .collect();
+        let replay_ctx = ReplayContext {
+            replays_dir: self.replays.clone(),
+            table_id: data["tableId"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
+            game_type: data["gameType"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
+            players: infos
+                .iter()
+                .map(|s| playmat_platform::game_api::HostedReplayPlayer { name: s.name.clone(), human: s.human })
+                .collect(),
+            started_at: playmat_platform::session::now_ms(),
+        };
         let start = Start {
             game_id: game_id.clone(),
             seed,
@@ -501,7 +525,15 @@ impl Hosts {
                             time_left: Value::Null,
                             summary: Value::Null,
                         };
-                        handle.spawn(report(java_url, game_id, token, end));
+                        handle.spawn(report(
+                            java_url,
+                            hosts.lobby.clone(),
+                            game_id,
+                            token,
+                            end,
+                            None,
+                            Some(replay_ctx),
+                        ));
                         return;
                     }
                 };
@@ -524,12 +556,13 @@ impl Hosts {
                 hosts.games.lock().unwrap().remove(&game_id);
                 hosts.chats.lock().unwrap().remove(&chat_id);
                 let winner = ended.winner.and_then(|w| players.get(w).cloned());
+                let winner_name = ended.winner.and_then(|w| seat_names.get(w).cloned());
                 info!("Rust host: game {game_id} ended after {} turns: {}", ended.turns, ended.reason);
                 hosts.ended(&ended.reason);
                 let time_left = time_left(&players, &ended.time_left);
                 let end =
                     Report { winner, turns: ended.turns, reason: ended.reason, time_left, summary: ended.summary };
-                handle.spawn(report(java_url, game_id, token, end));
+                handle.spawn(report(java_url, hosts.lobby.clone(), game_id, token, end, winner_name, Some(replay_ctx)));
             })
             .expect("a thread");
     }
@@ -555,9 +588,64 @@ struct Report {
     summary: Value,
 }
 
-/// `hostGameEnded` to Java, on a connection of its own (the player's may be gone); a few tries
-async fn report(java_url: Option<url::Url>, game_id: String, token: String, end: Report) {
-    let Some(java_url) = java_url else { return };
+struct ReplayContext {
+    replays_dir: Option<PathBuf>,
+    table_id: Option<String>,
+    game_type: Option<String>,
+    players: Vec<playmat_platform::game_api::HostedReplayPlayer>,
+    started_at: i64,
+}
+
+/// `hostGameEnded` to Java, on a connection of its own (the player's may be gone); a few tries.
+/// In standalone mode (`java_url` is `None`), records the finished match directly on `LobbyManager`
+/// and finalizes any `.ndjson.gz.part` replay into `.ndjson.gz`.
+async fn report(
+    java_url: Option<url::Url>,
+    lobby: Option<Arc<playmat_platform::lobby::LobbyManager>>,
+    game_id: String,
+    token: String,
+    end: Report,
+    winner_name: Option<String>,
+    replay_ctx: Option<ReplayContext>,
+) {
+    let Some(java_url) = java_url else {
+        let finished = match lobby {
+            Some(lobby) => lobby.record_finished_match(&game_id, winner_name.as_deref(), &end.reason).await,
+            None => None,
+        };
+        if let Some(ctx) = replay_ctx {
+            if let Some(replays_dir) = ctx.replays_dir {
+                let result = match winner_name.as_deref().filter(|s| !s.is_empty()) {
+                    Some(name) => format!("Player {name} is the winner"),
+                    None => "Game is a draw".to_string(),
+                };
+                let ended_at = finished.as_ref().map(|f| f.end_time).unwrap_or_else(playmat_platform::session::now_ms);
+                let meta = playmat_platform::game_api::HostedReplayMetadata {
+                    table_id: finished.as_ref().map(|f| f.table_id.clone()).or(ctx.table_id),
+                    table_name: finished.as_ref().map(|f| f.name.clone()),
+                    game_type: finished.as_ref().map(|f| f.game_type.clone()).or(ctx.game_type),
+                    deck_type: finished.as_ref().map(|f| f.deck_type.clone()),
+                    players: ctx.players,
+                    started_at: ctx.started_at,
+                    ended_at,
+                    result,
+                    turns: end.turns,
+                };
+                let gid = game_id.clone();
+                match tokio::task::spawn_blocking(move || {
+                    playmat_platform::game_api::finalize_hosted_replay(&replays_dir, &gid, &meta)
+                })
+                .await
+                {
+                    Ok(Ok(true)) => info!("Rust host: finalized replay for game {game_id}"),
+                    Ok(Ok(false)) => {}
+                    Ok(Err(e)) => warn!("Rust host: can't finalize replay for game {game_id}: {e}"),
+                    Err(e) => warn!("Rust host: replay finalization task failed for {game_id}: {e}"),
+                }
+            }
+        }
+        return;
+    };
     let Report { winner, turns, reason, time_left, summary } = end;
     let request = json!({"jsonrpc": "2.0", "id": 1, "method": "hostGameEnded",
         "params": [game_id, token, winner.unwrap_or_default(), turns, reason, time_left, summary]});
@@ -827,5 +915,250 @@ mod tests {
         let spell = &scrubbed["stack"]["s1"];
         assert!(spell.get("secondCardFace").is_none());
         assert_eq!(spell["name"], "Disguise");
+    }
+
+    #[tokio::test]
+    async fn standalone_report_records_finished_match_on_lobby() {
+        use playmat_platform::event::EventManager;
+        use playmat_platform::lobby::{LobbyManager, MAIN_ROOM_ID};
+        use playmat_platform::session::{ServerConfig, SessionManager};
+        use playmat_protocol::handlers::Caller;
+        use playmat_protocol::jsonrpc::{Outcome, Request};
+
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let events = EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events).await.unwrap();
+
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(1)),
+                    method: "connectUser".into(),
+                    params: vec![json!("Alice"), json!(""), json!("s1")],
+                },
+            )
+            .await;
+        let Outcome::Result(tv) = lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(2)),
+                    method: "roomCreateTable".into(),
+                    params: vec![json!("s1"), json!(MAIN_ROOM_ID), json!({"name": "Solo Test"})],
+                },
+            )
+            .await
+        else {
+            panic!("expected table");
+        };
+        let tid = tv["tableId"].as_str().unwrap().to_string();
+        for (name, pt) in [("Alice", "HUMAN"), ("Bot", "COMPUTER_MAD")] {
+            lobby
+                .call(
+                    &alice,
+                    &Request {
+                        id: Some(json!(3)),
+                        method: "roomJoinTable".into(),
+                        params: vec![
+                            json!("s1"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!(name),
+                            json!(pt),
+                            json!(6),
+                            json!({}),
+                        ],
+                    },
+                )
+                .await;
+        }
+        lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(4)),
+                    method: "matchStart".into(),
+                    params: vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid)],
+                },
+            )
+            .await;
+        let playmat_platform::session::PushEvent::Event(host_evt) = rx.try_recv().unwrap() else {
+            panic!("expected HOST_GAME");
+        };
+        let gid = host_evt["objectId"].as_str().unwrap().to_string();
+
+        let end = Report {
+            winner: Some("pid-alice".into()),
+            turns: 5,
+            reason: "over".into(),
+            time_left: Value::Null,
+            summary: Value::Null,
+        };
+        report(None, Some(lobby.clone()), gid.clone(), "tok".into(), end, Some("Alice".into()), None).await;
+
+        assert_eq!(lobby.table_count(), 0);
+        let Outcome::Result(finished) = lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(5)),
+                    method: "roomGetFinishedMatches".into(),
+                    params: vec![json!(MAIN_ROOM_ID)],
+                },
+            )
+            .await
+        else {
+            panic!("expected finished matches");
+        };
+        assert_eq!(finished[0]["matchName"], "Solo Test");
+        assert_eq!(finished[0]["result"], "Alice won (over)");
+        assert_eq!(sessions.online_sessions()[0].playing, "");
+    }
+
+    #[tokio::test]
+    async fn standalone_report_finalizes_replay_for_game_manager() {
+        use playmat_host::replay::ReplayWriter;
+        use playmat_platform::event::EventManager;
+        use playmat_platform::game_api::{GameManager, HostedReplayPlayer};
+        use playmat_platform::lobby::{LobbyManager, MAIN_ROOM_ID};
+        use playmat_platform::session::{ServerConfig, SessionManager};
+        use playmat_protocol::handlers::Caller;
+        use playmat_protocol::jsonrpc::{Outcome, Request};
+
+        let dir = std::env::temp_dir().join(format!("playmat-host-replay-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let events = EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events).await.unwrap();
+        let games = GameManager::new(dir.clone(), sessions.clone(), lobby.clone());
+
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(1)),
+                    method: "connectUser".into(),
+                    params: vec![json!("Alice"), json!(""), json!("s1")],
+                },
+            )
+            .await;
+        let Outcome::Result(tv) = lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(2)),
+                    method: "roomCreateTable".into(),
+                    params: vec![json!("s1"), json!(MAIN_ROOM_ID), json!({"name": "Replay Table"})],
+                },
+            )
+            .await
+        else {
+            panic!("expected table");
+        };
+        let tid = tv["tableId"].as_str().unwrap().to_string();
+        for (name, pt) in [("Alice", "HUMAN"), ("Bot", "COMPUTER_MAD")] {
+            lobby
+                .call(
+                    &alice,
+                    &Request {
+                        id: Some(json!(3)),
+                        method: "roomJoinTable".into(),
+                        params: vec![
+                            json!("s1"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!(name),
+                            json!(pt),
+                            json!(6),
+                            json!({}),
+                        ],
+                    },
+                )
+                .await;
+        }
+        lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(4)),
+                    method: "matchStart".into(),
+                    params: vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid)],
+                },
+            )
+            .await;
+        let playmat_platform::session::PushEvent::Event(host_evt) = rx.try_recv().unwrap() else {
+            panic!("expected HOST_GAME");
+        };
+        let gid = host_evt["objectId"].as_str().unwrap().to_string();
+
+        // Simulate playmat-host writing `<gid>.ndjson.gz.part`
+        let part_path = dir.join(format!("{gid}.ndjson.gz.part"));
+        let mut writer = ReplayWriter::create(&part_path).unwrap();
+        writer.frame(&json!({"turn": 1}), &[("Alice".into(), json!({"c1": {"name": "Mountain"}}))]);
+        writer.log(&json!({"message": "Alice plays Mountain"}));
+        assert_eq!(writer.finish(), 2);
+
+        let end = Report {
+            winner: Some("pid-alice".into()),
+            turns: 3,
+            reason: "over".into(),
+            time_left: Value::Null,
+            summary: json!({"replayEvents": 2}),
+        };
+        let ctx = ReplayContext {
+            replays_dir: Some(dir.clone()),
+            table_id: Some(tid.clone()),
+            game_type: Some("Two Player Duel".into()),
+            players: vec![
+                HostedReplayPlayer { name: "Alice".into(), human: true },
+                HostedReplayPlayer { name: "Bot".into(), human: false },
+            ],
+            started_at: 1_700_000_000_000,
+        };
+        report(None, Some(lobby.clone()), gid.clone(), "tok".into(), end, Some("Alice".into()), Some(ctx)).await;
+
+        assert!(!part_path.exists());
+        assert!(dir.join(format!("{gid}.ndjson.gz")).is_file());
+
+        let Outcome::Result(list) =
+            games.call(&alice, &Request { id: Some(json!(5)), method: "replayList".into(), params: vec![] }).await
+        else {
+            panic!("expected replayList");
+        };
+        assert_eq!(list.as_array().unwrap().len(), 1);
+        assert_eq!(list[0]["gameId"], gid);
+        assert_eq!(list[0]["tableName"], "Replay Table");
+        assert_eq!(list[0]["result"], "Player Alice is the winner");
+        assert_eq!(list[0]["turns"], 3);
+        assert_eq!(list[0]["events"], 2);
+
+        let Outcome::Result(page) = games
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(6)),
+                    method: "replayPage".into(),
+                    params: vec![json!(gid), json!(0), json!(10)],
+                },
+            )
+            .await
+        else {
+            panic!("expected replayPage");
+        };
+        assert_eq!(page["total"], 2);
+        assert_eq!(page["events"][0]["myHand"]["c1"]["name"], "Mountain");
+        assert!(page["events"][0].get("hands").is_none());
+        assert_eq!(page["events"][1]["log"]["message"], "Alice plays Mountain");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -291,6 +291,8 @@ class Body:
         self.local_filters = {}
         # costs a player may pay (`Cost cost = new GenericManaCost(2)`), by local name
         self.costs = {}
+        # text locals (`String controllerName = ...`), by local name
+        self.strings = {}
 
     def pile(self, expr):
         """a pile expression (a `Cards` local, a chosen target's `getTargets()`) -> its slot, or None"""
@@ -471,6 +473,7 @@ class Body:
         b.real_x, b.in_loop, b.slot_count = self.real_x, self.in_loop, self.slot_count
         b.local_filters = dict(self.local_filters)
         b.costs = dict(self.costs)
+        b.strings = dict(self.strings)
         return b
 
     # ---- expressions ----
@@ -806,7 +809,7 @@ class Body:
             args = _args(m.group(2))
             # (outcome, message[, secondMessage, trueText, falseText], source, game)
             if len(args) in (4, 7) and args[-2:] == ['source', 'game'] and re.fullmatch(r'Outcome\.\w+|outcome', args[0]):
-                return ('may', _text(args[1]), self.ref(m.group(1))[1])
+                return ('may', _text(args[1], self.strings), self.ref(m.group(1))[1])
         m = re.fullmatch(r'(\w+)\.pay\(source,game,source,(\w+)\.getId\(\),false\)', cond)
         if m and m.group(1) in self.costs and self.kind(m.group(2)) in PLAYERS:
             return ('pay', self.costs[m.group(1)], self.ref(m.group(2))[1])
@@ -1141,6 +1144,15 @@ class Body:
         if typ == 'Token' and (mm := re.fullmatch(r'new (\w+Token)\(\)', rhs)):
             self.refs[name] = ('token', mm.group(1))
             return False, []
+        if typ == 'String':
+            mm = re.fullmatch(r'(\w+)!=null\s*\?\s*(\w+)\.get(?:Log|Id)?Name\(\)\s*:\s*"([^"]*)"', rhs)
+            if mm and mm.group(1) == mm.group(2) and self.ref(mm.group(1)):
+                self.strings[name] = mm.group(3) or 'it'
+                return False, []
+            parts = _split(rhs, '+')
+            if all(p in self.strings or re.fullmatch(r'"(?:[^"\\]|\\.)*"|\w+\.get(?:Log|Id)?Name\(\)', p) for p in parts):
+                self.strings[name] = _text(rhs, self.strings)
+                return False, []
         if re.fullmatch(r'(?:Effect|OneShotEffect|ContinuousEffect|\w+Effect)', typ) and rhs.startswith('new '):
             self.effects[name] = list(self.effect_expr(rhs))
             return False, []
@@ -1321,13 +1333,18 @@ def _pay_test(test):
     return test
 
 
-def _text(expr):
-    """a message built from literals and calls: its literal parts, "it" for a name ("Put " + card.getName() + …)"""
+def _text(expr, strings=None):
+    """a message built from literals and calls: its literal parts, "it" for a name ("Put " + card.getName() + ...)"""
     parts = []
     for p in _split(expr, '+'):
         p = p.strip()
         m = re.fullmatch(r'"((?:[^"\\]|\\.)*)"', p)
-        parts.append(m.group(1) if m else 'it' if re.search(r'\.get(?:Log|Id)?Name\(', p) else '')
+        if m:
+            parts.append(m.group(1))
+        elif strings and p in strings:
+            parts.append(strings[p])
+        elif re.search(r'\.get(?:Log|Id)?Name\(', p):
+            parts.append('it')
     return re.sub(r' +', ' ', ''.join(parts)).strip() or '?'
 
 

@@ -12,6 +12,31 @@ test.describe('app: the match on a tablet, by touch', () => {
 
   /** Holds a finger on the element for a while, through the DevTools protocol (Playwright only taps). */
   async function longPress(page: Page, target: Locator, ms = 700) {
+    // Wait for hand deal/FLIP animations to settle before sampling touch coordinates.
+    await target.evaluate(
+      (el) =>
+        new Promise<void>((resolve) => {
+          let prev = el.getBoundingClientRect();
+          let stable = 0;
+          const deadline = performance.now() + 2000;
+          const check = () => {
+            const next = el.getBoundingClientRect();
+            const moved =
+              Math.abs(next.x - prev.x) > 0.5 ||
+              Math.abs(next.y - prev.y) > 0.5 ||
+              Math.abs(next.width - prev.width) > 0.5 ||
+              Math.abs(next.height - prev.height) > 0.5;
+            stable = moved ? 0 : stable + 1;
+            prev = next;
+            if (stable >= 3 || performance.now() >= deadline) {
+              resolve();
+              return;
+            }
+            requestAnimationFrame(check);
+          };
+          requestAnimationFrame(check);
+        }),
+    );
     const box = await target.boundingBox();
     if (!box) throw new Error('nothing to press');
     const point = { x: box.x + box.width / 2, y: box.y + Math.min(box.height / 2, 24) };

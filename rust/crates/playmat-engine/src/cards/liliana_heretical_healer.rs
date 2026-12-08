@@ -42,6 +42,7 @@ fn emblem_return(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<
                next end step."
             .into(),
         fixed_targets: true,
+        your_next_end_step: false,
     };
     cx.run_on(game, d, &[e], vec![Target::Obj(card)]);
     Some(())

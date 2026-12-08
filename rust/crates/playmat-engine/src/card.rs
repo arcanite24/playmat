@@ -768,6 +768,8 @@ pub enum Trigger {
     BecomesBlockedAll {
         filter: Filter,
     },
+    /// one or more creatures you control fight or become blocked (Neyith of the Dire Hunt)
+    FightOrBecomesBlocked,
     /// `BLOCKER_DECLARED`, once for each blocker and attacker it blocks: this blocks a creature of the filter
     /// (`blocks`, `BlocksCreatureTriggeredAbility`) or is blocked by one (`blocked`,
     /// `BecomesBlockedByCreatureTriggeredAbility`); its target is that other creature
@@ -1856,6 +1858,8 @@ pub enum CostDef {
     ExileSourceCost,
     /// exile this card from your graveyard
     ExileSourceFromGraveCost,
+    /// exile this card from your hand
+    ExileSourceFromHandCost,
     /// put a card an opponent owns from exile into its owner's graveyard (the processors' `Ingest` payoff)
     ExileOpponentsCardFromExileToGraveyardCost,
     /// remove counters from the source
@@ -2437,6 +2441,9 @@ pub enum EffectDef {
         /// a `CompositeCost` of mana and another cost: the mana is paid first (`CompositeCost.pay`)
         #[serde(default)]
         mana_first: bool,
+        /// false: `SacrificeSourceUnlessPaysEffect` doesn't roll back partial payments if cancelled
+        #[serde(default = "yes")]
+        rollback: bool,
     },
     /// the permanents of `filter` you control have `ability` (static), or gain it (resolving, until end of turn)
     GainAbilityControlledEffect {
@@ -3061,6 +3068,11 @@ pub enum EffectDef {
         #[serde(default)]
         no_copy_targets: bool,
     },
+    /// "target land gains \"{T}: Add ...\" until {this} is cast from exile. You may cast {this} for as long as it
+    /// remains exiled." (`GiveManaAbilityAndCastSourceAbility`)
+    GiveManaAbilityAndCastSourceEffect {
+        colors: String,
+    },
     /// "at the beginning of the next end step, …" (`CreateDelayedTriggeredAbilityEffect` with
     /// `AtTheBeginOfNextEndStepDelayedTriggeredAbility`)
     CreateNextEndStepDelayedEffect {
@@ -3070,6 +3082,9 @@ pub enum EffectDef {
         /// copied target pointer: In Thrall to the Pit's "sacrifice that creature")
         #[serde(default)]
         fixed_targets: bool,
+        /// `TargetController.YOU`: triggers at the beginning of its controller's next end step
+        #[serde(default)]
+        your_next_end_step: bool,
     },
     /// "… at the beginning of the next turn's upkeep" (`AtTheBeginOfNextUpkeepDelayedTriggeredAbility`)
     CreateNextUpkeepDelayedEffect {
@@ -4147,6 +4162,14 @@ pub enum EffectDef {
     /// that left in a leaves trigger) go to `zone` ("hand", "battlefield" or "graveyard"), each its owner's
     ReturnFromExileForSourceEffect {
         zone: String,
+    },
+    /// `ReturnFromGraveyardAtRandomEffect(filter, Zone.HAND|Zone.BATTLEFIELD[, amount])`: return up to `amount`
+    /// random matching cards from your graveyard to your hand or the battlefield
+    ReturnFromGraveyardAtRandomEffect {
+        filter: Filter,
+        to: String,
+        #[serde(default = "one_i32")]
+        amount: i32,
     },
     /// `ExileCardsFromTopOfLibraryTargetEffect`: the target player exiles the top `amount` cards of their library
     ExileCardsFromTopOfLibraryTargetEffect {
@@ -5501,6 +5524,17 @@ pub enum AbilityDef {
         #[serde(default)]
         costs: Vec<CostDef>,
     },
+    /// "Entwine <cost>": as you cast it, you may pay the cost to choose all modes
+    EntwineAbility {
+        #[serde(default)]
+        cost: String,
+        /// an entwine that isn't mana (`EntwineAbility(Cost)`): these costs, paid with the spell's other additional
+        /// costs; `cost` is empty then
+        #[serde(default)]
+        costs: Vec<CostDef>,
+        #[serde(default)]
+        rule: String,
+    },
     /// "as an additional cost to cast this spell, you may behold a <subtype>" (`BeholdAbility`): asked only when it
     /// can be paid, and the spell is then kicked (`BeheldDragonCondition`)
     BeholdAbility {
@@ -5627,6 +5661,15 @@ pub enum AbilityDef {
         /// "… and only as a sorcery" (`setTiming(TimingRule.SORCERY)`)
         #[serde(default)]
         sorcery: bool,
+    },
+    /// activated from hand: pay, exile this from hand, target land gains mana abilities until this is cast from exile
+    GiveManaAbilityAndCastSourceAbility {
+        cost: Vec<CostDef>,
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        #[serde(default)]
+        rule: String,
     },
     /// an activated ability from hand: pay, discard this, draw (`CyclingAbility`)
     CyclingAbility {
@@ -6256,6 +6299,9 @@ impl AbilityDef {
             AbilityDef::LoyaltyAbility { effects, cost, targets, rule } => Some((rule, effects, targets, cost, true)),
             AbilityDef::EquipAbility { effects, cost, targets, rule, .. } => Some((rule, effects, targets, cost, true)),
             AbilityDef::CyclingAbility { effects, cost, targets, rule } => Some((rule, effects, targets, cost, false)),
+            AbilityDef::GiveManaAbilityAndCastSourceAbility { effects, cost, targets, rule } => {
+                Some((rule, effects, targets, cost, false))
+            }
             AbilityDef::LimitedTimesPerTurnActivatedAbility { effects, cost, targets, rule, sorcery, .. } => {
                 Some((rule, effects, targets, cost, *sorcery))
             }
@@ -6295,7 +6341,10 @@ impl AbilityDef {
     pub fn from_hand(&self) -> bool {
         matches!(
             self,
-            AbilityDef::CyclingAbility { .. } | AbilityDef::ChannelAbility { .. } | AbilityDef::NinjutsuAbility { .. }
+            AbilityDef::CyclingAbility { .. }
+                | AbilityDef::ChannelAbility { .. }
+                | AbilityDef::NinjutsuAbility { .. }
+                | AbilityDef::GiveManaAbilityAndCastSourceAbility { .. }
         )
     }
 

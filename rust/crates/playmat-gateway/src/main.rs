@@ -35,6 +35,8 @@ pub struct App {
     pub handlers: Arc<dyn Handlers>,
     /// Rust session hub, auth, settings, and webhooks (Stage 3A)
     pub sessions: Arc<playmat_platform::session::SessionManager>,
+    /// Rust lobby manager (Stage 3B), for live game counts on /healthz
+    pub lobby: Option<Arc<playmat_platform::lobby::LobbyManager>>,
     /// the server has accounts on (serverInfo.accounts), so a logged in user is signed in to one
     pub accounts: AtomicBool,
     /// the games the Rust host plays (`XMAGE_RUST_HOST`)
@@ -119,6 +121,12 @@ async fn main() {
     .await
     .expect("career modes manager");
     let admin_live = playmat_platform::admin_live::AdminLiveManager::new(sessions.clone(), lobby.clone());
+    let lobby_for_hosts = lobby.clone();
+    let lobby_for_app = lobby.clone();
+    let games_replays_dir = games.replays_dir().to_path_buf();
+    let replays_off = std::env::var("XMAGE_REPLAYS")
+        .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "false" | "0" | "off" | "no"));
+    let standalone_replays = (config.java_url.is_none() && !replays_off).then_some(games_replays_dir);
     let platform = playmat_platform::Platform::with_all_services(
         app_catalog(),
         app_decks().await,
@@ -132,8 +140,10 @@ async fn main() {
         Some(career_modes),
         Some(admin_live),
     );
+    platform.load_catalog().await;
     tokio::spawn(platform.clone().watch());
-    let hosts = Arc::new(host::Hosts::new(config.rust_host));
+    let hosts =
+        Arc::new(host::Hosts::with_lobby(config.rust_host, Some(lobby_for_hosts)).with_replays(standalone_replays));
     let counters = Metrics::default();
     let totals = std::env::var_os("XMAGE_GATEWAY_TOTALS").filter(|v| !v.is_empty()).map(|path| {
         let path = std::path::PathBuf::from(path);
@@ -149,6 +159,7 @@ async fn main() {
         metrics: counters,
         handlers: platform.clone(),
         sessions,
+        lobby: Some(lobby_for_app),
         accounts: AtomicBool::new(accounts_enabled),
         totals,
     });
@@ -179,16 +190,7 @@ async fn main() {
         tokio::spawn(platform.clone().pay_careers(payouts, app.config.shadow_users.clone(), report));
     }
 
-    let router = Router::new()
-        .route("/healthz", get(health))
-        .route("/metrics", get(metrics))
-        .route("/totals", get(totals_report))
-        .route("/maintenance", get(webhooks::maintenance_status))
-        .route("/public/support.json", get(webhooks::public_support))
-        .route("/hooks/kofi", post(webhooks::kofi_hook))
-        .route("/hooks/github-sponsors", post(webhooks::github_sponsors_hook))
-        .fallback(upgrade)
-        .with_state(app.clone());
+    let router = build_router(app.clone());
     let listener = match tokio::net::TcpListener::bind(app.config.listen).await {
         Ok(listener) => listener,
         Err(e) => {
@@ -328,24 +330,63 @@ async fn upgrade(
     response.into_response()
 }
 
+pub fn build_router(app: Arc<App>) -> Router {
+    Router::new()
+        .route("/healthz", get(health))
+        .route("/metrics", get(metrics))
+        .route("/totals", get(totals_report))
+        .route("/maintenance", get(webhooks::maintenance_status).post(webhooks::maintenance_start))
+        .route("/maintenance/cancel", post(webhooks::maintenance_cancel))
+        .route("/public/support.json", get(webhooks::public_support))
+        .route("/hooks/kofi", post(webhooks::kofi_hook))
+        .route("/hooks/github-sponsors", post(webhooks::github_sponsors_hook))
+        .fallback(upgrade)
+        .with_state(app)
+}
+
 async fn health(State(app): State<Arc<App>>) -> Response {
     let open = app.metrics.connections_open.load(Ordering::Relaxed);
-    let Some(java_url) = &app.config.java_url else {
-        return (StatusCode::OK, format!("ok standalone {open} connections\n")).into_response();
+    let hosted_games = app.hosts.count();
+    let lobby_running = app.lobby.as_ref().map(|l| l.game_counts().0).unwrap_or(0);
+    let games_running = hosted_games.max(lobby_running);
+    let users_online = app.sessions.online_sessions().len();
+    let maintenance_at =
+        app.sessions.maintenance_plan().map(|m| serde_json::json!(m.starts_at)).unwrap_or(serde_json::Value::Null);
+    let mode = if app.config.java_url.is_some() { "gateway" } else { "standalone" };
+
+    let (status_code, ok, status_text, error) = match &app.config.java_url {
+        None => (StatusCode::OK, true, "ok", None),
+        Some(java_url) => {
+            let java = java_url.socket_addrs(|| Some(80)).ok().and_then(|a| a.first().copied());
+            let reachable = match java {
+                Some(addr) => tokio::time::timeout(Duration::from_secs(2), tokio::net::TcpStream::connect(addr))
+                    .await
+                    .map(|r| r.is_ok())
+                    .unwrap_or(false),
+                None => false,
+            };
+            if reachable {
+                (StatusCode::OK, true, "ok", None)
+            } else {
+                (StatusCode::SERVICE_UNAVAILABLE, false, "error", Some("Java bridge unreachable"))
+            }
+        }
     };
-    let java = java_url.socket_addrs(|| Some(80)).ok().and_then(|a| a.first().copied());
-    let reachable = match java {
-        Some(addr) => tokio::time::timeout(Duration::from_secs(2), tokio::net::TcpStream::connect(addr))
-            .await
-            .map(|r| r.is_ok())
-            .unwrap_or(false),
-        None => false,
-    };
-    if reachable {
-        (StatusCode::OK, format!("ok {open} connections\n")).into_response()
-    } else {
-        (StatusCode::SERVICE_UNAVAILABLE, "Java bridge unreachable\n").into_response()
+
+    let mut payload = serde_json::json!({
+        "ok": ok,
+        "status": status_text,
+        "mode": mode,
+        "connections": open,
+        "hostedGames": hosted_games,
+        "gamesRunning": games_running,
+        "usersOnline": users_online,
+        "maintenanceAt": maintenance_at,
+    });
+    if let Some(err) = error {
+        payload["error"] = serde_json::json!(err);
     }
+    (status_code, [(axum::http::header::CONTENT_TYPE, "application/json")], payload.to_string()).into_response()
 }
 
 async fn metrics(State(app): State<Arc<App>>) -> Response {

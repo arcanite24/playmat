@@ -83,32 +83,66 @@ impl TableEntry {
             .seats
             .iter()
             .map(|s| {
+                let occupied = s.player_name.is_some();
                 json!({
                     "seatNumber": s.index,
-                    "playerName": s.player_name,
+                    "playerName": s.player_name.as_deref().unwrap_or(""),
                     "playerType": s.player_type,
                     "skill": s.skill,
+                    "flagName": if occupied { "world" } else { "" },
+                    "history": "",
+                    "generalRating": if occupied { 1500 } else { 0 },
+                    "constructedRating": if occupied { 1500 } else { 0 },
+                    "limitedRating": if occupied { 1500 } else { 0 },
                 })
             })
             .collect();
         let games: Vec<String> = self.game_id.iter().cloned().collect();
         let filled = self.seats.iter().filter(|s| s.player_name.is_some()).count();
+        let seats_info = format!("{}/{}", filled, self.seats.len());
+        let table_state_text = if self.state == "WAITING" || self.state == "READY_TO_START" {
+            format!("{} ({})", self.state, seats_info)
+        } else {
+            self.state.clone()
+        };
+        let mut controller_name = self.owner.clone();
+        for s in &self.seats {
+            if let Some(pname) = &s.player_name {
+                if !pname.eq_ignore_ascii_case(&self.owner) {
+                    controller_name.push_str(", ");
+                    controller_name.push_str(pname);
+                }
+            }
+        }
+        let spectators_allowed = self.options.get("spectatorsAllowed").and_then(Value::as_bool).unwrap_or(true);
+        let limited = self.options.get("limited").and_then(Value::as_bool).unwrap_or(false);
+        let rated = self.options.get("rated").and_then(Value::as_bool).unwrap_or(false);
+        let skill_level = self.options.get("skillLevel").and_then(Value::as_str).unwrap_or("CASUAL");
         json!({
             "tableId": self.table_id,
             "roomId": self.room_id,
-            "name": self.name,
-            "controllerName": self.owner,
+            "tableName": self.name,
+            "controllerName": controller_name,
             "gameType": self.game_type,
             "deckType": self.deck_type,
             "tableState": self.state,
-            "tableStateText": self.state,
-            "isPasswordProtected": !self.password.is_empty(),
+            "tableStateText": table_state_text,
+            "passworded": !self.password.is_empty(),
             "seats": seat_views,
+            "seatsInfo": seats_info,
             "seatsCount": self.seats.len(),
             "filledSeats": filled,
             "games": games,
             "createTime": self.created_at,
-            "tournament": false,
+            "isTournament": false,
+            "spectatorsAllowed": spectators_allowed,
+            "limited": limited,
+            "rated": rated,
+            "quitRatio": 0,
+            "minimumRating": 0,
+            "skillLevel": skill_level,
+            "additionalInfoShort": "",
+            "additionalInfoFull": "",
             "chatId": self.chat_id,
         })
     }
@@ -122,6 +156,7 @@ pub struct FinishedMatch {
     pub deck_type: String,
     pub players: String,
     pub result: String,
+    pub games: Vec<String>,
     pub start_time: i64,
     pub end_time: i64,
 }
@@ -130,11 +165,16 @@ impl FinishedMatch {
     pub fn to_view(&self) -> Value {
         json!({
             "matchId": self.table_id,
-            "name": self.name,
+            "tableId": self.table_id,
+            "matchName": self.name,
             "gameType": self.game_type,
             "deckType": self.deck_type,
             "players": self.players,
             "result": self.result,
+            "games": self.games,
+            "isTournament": false,
+            "rated": false,
+            "replayAvailable": false,
             "startTime": self.start_time,
             "endTime": self.end_time,
         })
@@ -232,6 +272,21 @@ impl LobbyManager {
         self.state.lock().unwrap().tables.len()
     }
 
+    /// Returns `(games_running, games_waiting)` across active lobby tables.
+    pub fn game_counts(&self) -> (usize, usize) {
+        let st = self.state.lock().unwrap();
+        let mut running = 0usize;
+        let mut waiting = 0usize;
+        for table in st.tables.values() {
+            if table.state == "DUELING" {
+                running += 1;
+            } else if matches!(table.state.as_str(), "WAITING" | "READY_TO_START") {
+                waiting += 1;
+            }
+        }
+        (running, waiting)
+    }
+
     pub fn active_tables(&self) -> Vec<Value> {
         self.state.lock().unwrap().tables.values().map(TableEntry::to_view).collect()
     }
@@ -248,13 +303,18 @@ impl LobbyManager {
         false
     }
 
-    pub async fn record_finished_match(&self, game_id: &str, winner: Option<&str>, reason: &str) {
+    pub async fn record_finished_match(
+        &self,
+        game_id: &str,
+        winner: Option<&str>,
+        reason: &str,
+    ) -> Option<FinishedMatch> {
         let entry = {
             let mut st = self.state.lock().unwrap();
             let tid = st.game_to_table.remove(game_id);
             tid.and_then(|t| st.tables.remove(&t))
         };
-        let Some(table) = entry else { return };
+        let table = entry?;
         let players: Vec<String> = table.seats.iter().filter_map(|s| s.player_name.clone()).collect();
         let players_str = players.join(", ");
         let result = match winner {
@@ -269,12 +329,13 @@ impl LobbyManager {
             deck_type: table.deck_type.clone(),
             players: players_str.clone(),
             result: result.clone(),
+            games: vec![game_id.to_string()],
             start_time: table.created_at,
             end_time: now,
         };
         {
             let mut st = self.state.lock().unwrap();
-            st.finished.insert(0, fm);
+            st.finished.insert(0, fm.clone());
             if st.finished.len() > 200 {
                 st.finished.truncate(200);
             }
@@ -303,6 +364,7 @@ impl LobbyManager {
             .await;
             self.sessions.set_user_playing(p, "Connected", "");
         }
+        Some(fm)
     }
 
     pub async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
@@ -368,10 +430,17 @@ impl LobbyManager {
             users_view.push(json!({
                 "userName": s.user_name,
                 "status": status,
-                "gameInfo": s.playing,
-                "pingInfo": "",
-                "matches": 0,
+                "infoGames": s.playing,
+                "infoPing": "",
+                "matchHistory": "",
+                "matchQuitRatio": 0,
+                "tourneyHistory": "",
+                "tourneyQuitRatio": 0,
                 "generalRating": 1500,
+                "constructedRating": 1500,
+                "limitedRating": 1500,
+                "flagName": "world",
+                "avatarId": 0,
             }));
         }
         let active_tables = self.table_count();
@@ -418,8 +487,18 @@ impl LobbyManager {
         let Some(viewer) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
-        let query = params.first().and_then(Value::as_str).unwrap_or("").trim().to_lowercase();
+        let enabled = self.sessions.accounts_enabled();
         let offset = params.get(1).and_then(Value::as_i64).unwrap_or(0).max(0) as usize;
+        if !enabled {
+            return Outcome::Result(json!({
+                "enabled": false,
+                "total": 0,
+                "offset": offset,
+                "pageSize": 50,
+                "players": [],
+            }));
+        }
+        let query = params.first().and_then(Value::as_str).unwrap_or("").trim().to_lowercase();
         let is_staff = self.sessions.staff_role_of(caller).await.is_some();
 
         let mut players = Vec::new();
@@ -446,6 +525,7 @@ impl LobbyManager {
             "enabled": true,
             "total": total,
             "offset": offset,
+            "pageSize": 50,
             "players": page,
         }))
     }
@@ -483,13 +563,19 @@ impl LobbyManager {
         let out: Vec<Value> = rows
             .iter()
             .map(|r| {
+                let tid = r.try_get::<String, _>(0).unwrap_or_default();
                 json!({
-                    "matchId": r.try_get::<String, _>(0).unwrap_or_default(),
-                    "name": r.try_get::<String, _>(1).unwrap_or_default(),
+                    "matchId": tid,
+                    "tableId": tid,
+                    "matchName": r.try_get::<String, _>(1).unwrap_or_default(),
                     "gameType": r.try_get::<String, _>(2).unwrap_or_default(),
                     "deckType": r.try_get::<String, _>(3).unwrap_or_default(),
                     "players": r.try_get::<String, _>(4).unwrap_or_default(),
                     "result": r.try_get::<String, _>(5).unwrap_or_default(),
+                    "games": [],
+                    "isTournament": false,
+                    "rated": false,
+                    "replayAvailable": false,
                     "startTime": r.try_get::<i64, _>(6).unwrap_or(0),
                     "endTime": r.try_get::<i64, _>(7).unwrap_or(0),
                 })
@@ -524,8 +610,8 @@ impl LobbyManager {
         let player_types: Vec<String> = options
             .get("playerTypes")
             .and_then(Value::as_array)
-            .map(|a| a.iter().map(|v| v.as_str().unwrap_or("Human").to_string()).collect())
-            .unwrap_or_else(|| vec!["Human".into(); num_seats]);
+            .map(|a| a.iter().map(|v| normalize_player_type(v.as_str().unwrap_or("HUMAN"))).collect())
+            .unwrap_or_else(|| vec!["HUMAN".into(); num_seats]);
 
         let table_id = uuid::Uuid::new_v4().to_string();
         let chat_id = uuid::Uuid::new_v4().to_string();
@@ -533,7 +619,7 @@ impl LobbyManager {
             .map(|i| TableSeat {
                 index: i,
                 player_name: None,
-                player_type: player_types.get(i).cloned().unwrap_or_else(|| "Human".into()),
+                player_type: player_types.get(i).cloned().unwrap_or_else(|| "HUMAN".into()),
                 skill: 6,
                 deck: None,
             })
@@ -569,7 +655,7 @@ impl LobbyManager {
         };
         let table_id = params.get(2).and_then(Value::as_str).unwrap_or("");
         let name = params.get(3).and_then(Value::as_str).unwrap_or(caller_user).to_string();
-        let player_type = params.get(4).and_then(Value::as_str).unwrap_or("Human").to_string();
+        let player_type = normalize_player_type(params.get(4).and_then(Value::as_str).unwrap_or("HUMAN"));
         let skill = params.get(5).and_then(Value::as_i64).unwrap_or(6);
         let deck = params.get(6).cloned().unwrap_or_else(|| json!({}));
         let password = params.get(7).and_then(Value::as_str).unwrap_or("");
@@ -581,7 +667,7 @@ impl LobbyManager {
         if table.state != "WAITING" {
             return Outcome::error(INVALID_PARAMS, "Table already started");
         }
-        let is_ai = player_type.to_lowercase().contains("computer") || player_type.to_lowercase().contains("ai");
+        let is_ai = is_ai_player_type(&player_type);
         if !is_ai
             && !table.password.is_empty()
             && table.password != password
@@ -589,9 +675,18 @@ impl LobbyManager {
         {
             return Outcome::error(NOT_AUTHORIZED, "Wrong table password");
         }
-        let Some(seat) = table.seats.iter_mut().find(|s| s.player_name.is_none()) else {
+        let seat_idx = table
+            .seats
+            .iter()
+            .position(|s| s.player_name.is_none() && s.player_type == player_type)
+            .or_else(|| {
+                table.seats.iter().position(|s| s.player_name.is_none() && is_ai_player_type(&s.player_type) == is_ai)
+            })
+            .or_else(|| table.seats.iter().position(|s| s.player_name.is_none()));
+        let Some(seat_idx) = seat_idx else {
             return Outcome::Result(Value::Bool(false));
         };
+        let seat = &mut table.seats[seat_idx];
         seat.player_name = Some(name.clone());
         seat.player_type = player_type;
         seat.skill = skill;
@@ -655,9 +750,9 @@ impl LobbyManager {
             self.sessions.push_to_user(
                 user,
                 json!({
-                    "method": "START_GAME",
+                    "method": "WATCHGAME",
                     "objectId": gid,
-                    "data": {"gameId": gid, "watching": true},
+                    "data": {"gameId": gid, "currentTableId": table_id},
                 }),
             );
         }
@@ -686,37 +781,134 @@ impl LobbyManager {
             table.game_id = Some(game_id.clone());
             table.state = "DUELING".into();
 
-            let mut players_json = Vec::new();
+            let mut seats_json = Vec::new();
             let mut humans = Vec::new();
+            let mut ai_skill: Option<i64> = None;
+            let commander_format = is_commander_game_type(&table.game_type);
             for seat in &table.seats {
                 let pname = seat.player_name.clone().unwrap_or_else(|| format!("Seat {}", seat.index + 1));
                 let pid = uuid::Uuid::new_v4().to_string();
-                let is_ai = seat.player_type.to_lowercase().contains("computer")
-                    || seat.player_type.to_lowercase().contains("ai");
+                let is_ai = is_ai_player_type(&seat.player_type);
                 if !is_ai {
                     humans.push((pname.clone(), pid.clone()));
+                } else if ai_skill.is_none() {
+                    ai_skill = Some(seat.skill.clamp(1, 10));
                 }
-                let deck_cards = extract_card_names(seat.deck.as_ref(), "cards");
-                let side_cards = extract_card_names(seat.deck.as_ref(), "sideboard");
-                players_json.push(json!({
-                    "id": pid,
+                let (deck_names, deck_printings) = extract_cards_and_printings(seat.deck.as_ref(), "cards");
+                let (mut cmdr_names, mut cmdr_printings) =
+                    extract_cards_and_printings(seat.deck.as_ref(), "commanders");
+                let has_explicit_commanders = !cmdr_names.is_empty();
+                let (raw_side_names, raw_side_printings) = extract_cards_and_printings(seat.deck.as_ref(), "sideboard");
+                let mut side_names = Vec::new();
+                let mut side_printings = Vec::new();
+                for (card_name, printing) in raw_side_names.into_iter().zip(raw_side_printings) {
+                    if !has_explicit_commanders && commander_format && !is_companion_card(&card_name) {
+                        cmdr_names.push(card_name);
+                        cmdr_printings.push(printing);
+                    } else {
+                        side_names.push(card_name);
+                        side_printings.push(printing);
+                    }
+                }
+                let mut seat_obj = json!({
+                    "playerId": pid,
                     "name": pname,
-                    "ai": is_ai,
-                    "skill": seat.skill,
-                    "cards": deck_cards,
-                    "sideboard": side_cards,
-                }));
+                    "human": !is_ai,
+                    "deck": deck_names,
+                    "printings": deck_printings,
+                    "commanders": cmdr_names,
+                    "commanderPrintings": cmdr_printings,
+                    "sideboard": side_names,
+                    "sideboardPrintings": side_printings,
+                });
+                if !is_ai {
+                    seat_obj["userData"] = self.sessions.user_data_of(&pname);
+                }
+                seats_json.push(seat_obj);
             }
-            let seed = (now_ms() as u64) ^ 0x517cc1b727220a95;
+            let opts = &table.options;
+            let seed = opts
+                .get("seed")
+                .and_then(Value::as_i64)
+                .unwrap_or_else(|| ((now_ms() as u64) ^ 0x517cc1b727220a95) as i64);
+            let starting_life = if opts.get("customStartLifeEnabled").and_then(Value::as_bool) == Some(true) {
+                opts.get("customStartLife").and_then(Value::as_i64)
+            } else {
+                None
+            }
+            .or_else(|| opts.get("startingLife").and_then(Value::as_i64))
+            .unwrap_or_else(|| default_starting_life(&table.game_type, &table.deck_type));
+            let free_mulligans = opts.get("freeMulligans").and_then(Value::as_u64).unwrap_or(0);
+            let rollback_turns = opts
+                .get("rollbackTurnsAllowed")
+                .and_then(Value::as_bool)
+                .or_else(|| opts.get("rollbackTurns").and_then(Value::as_bool))
+                .unwrap_or(true);
+            let start_hand_size = if opts.get("customStartHandSizeEnabled").and_then(Value::as_bool) == Some(true) {
+                opts.get("customStartHandSize").and_then(Value::as_u64)
+            } else {
+                None
+            }
+            .or_else(|| opts.get("startHandSize").and_then(Value::as_u64))
+            .unwrap_or(7);
+            let mulligan_kind = parse_mulligan_kind(
+                opts.get("mulliganType").or_else(|| opts.get("mulliganKind")).and_then(Value::as_str),
+                &table.deck_type,
+            );
+            let priority_time = opts
+                .get("matchTimeLimit")
+                .and_then(Value::as_str)
+                .map(parse_match_time_limit)
+                .or_else(|| opts.get("priorityTime").and_then(Value::as_u64))
+                .unwrap_or(0);
+            let buffer_time = opts
+                .get("matchBufferTime")
+                .and_then(Value::as_str)
+                .map(parse_match_buffer_time)
+                .or_else(|| opts.get("bufferTime").and_then(Value::as_u64))
+                .unwrap_or(0);
+            let mut host_data = json!({
+                "token": uuid::Uuid::new_v4().to_string(),
+                "seed": seed,
+                "tableId": table.table_id,
+                "gameType": table.game_type,
+                "seats": seats_json,
+                "startingLife": starting_life,
+                "freeMulligans": free_mulligans,
+                "rollbackTurns": rollback_turns,
+                "startHandSize": start_hand_size,
+                "mulliganKind": mulligan_kind,
+                "priorityTime": priority_time,
+                "bufferTime": buffer_time,
+            });
+            if let Some(skill) = ai_skill.or_else(|| opts.get("aiSkill").and_then(Value::as_i64)) {
+                host_data["aiSkill"] = json!(skill);
+            }
+            if let Some(local_ai) = opts.get("localAi").filter(|v| v.is_object()) {
+                let mut local_ai = local_ai.clone();
+                if local_ai.get("ownerUser").and_then(Value::as_str).is_none_or(str::is_empty) {
+                    local_ai["ownerUser"] = json!(table.owner);
+                }
+                host_data["localAi"] = local_ai;
+            }
+            if let Some(attack_option) = opts.get("attackOption").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                host_data["attackOption"] = json!(attack_option);
+            }
+            if table.seats.len() > 2 && humans.len() < table.seats.len() {
+                host_data["endsWhenHumansOut"] = json!(true);
+            }
+            let per_player_emblems = extract_card_names(Some(opts), "perPlayerEmblemCards");
+            if !per_player_emblems.is_empty() {
+                host_data["perPlayerEmblems"] = json!(per_player_emblems);
+            }
+            let global_emblems = extract_card_names(Some(opts), "globalEmblemCards");
+            if !global_emblems.is_empty() {
+                host_data["globalEmblems"] = json!(global_emblems);
+            }
             let host_event = json!({
                 "method": "HOST_GAME",
                 "objectId": game_id,
-                "data": {
-                    "token": uuid::Uuid::new_v4().to_string(),
-                    "seed": seed as i64,
-                    "gameType": table.game_type,
-                    "players": players_json,
-                }
+                "data": host_data,
             });
             let tname = table.name.clone();
             let tid_owned = table.table_id.clone();
@@ -735,6 +927,7 @@ impl LobbyManager {
                     "data": {
                         "gameId": game_id,
                         "playerId": player_id,
+                        "currentTableId": table_id,
                         "gameType": table_name,
                     }
                 }),
@@ -960,22 +1153,132 @@ impl LobbyManager {
     }
 }
 
-fn extract_card_names(deck: Option<&Value>, field: &str) -> Vec<String> {
+fn normalize_player_type(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "HUMAN".into();
+    }
+    match trimmed.to_ascii_lowercase().as_str() {
+        "human" => "HUMAN".into(),
+        "computer - mad" | "computer_mad" => "COMPUTER_MAD".into(),
+        "computer - draftbot" | "computer_draft_bot" => "COMPUTER_DRAFT_BOT".into(),
+        "computer - monte carlo" | "computer_monte_carlo" => "COMPUTER_MONTE_CARLO".into(),
+        _ => trimmed.to_string(),
+    }
+}
+
+fn is_ai_player_type(player_type: &str) -> bool {
+    let lower = player_type.to_lowercase();
+    lower.contains("computer") || lower.contains("ai")
+}
+
+fn is_commander_game_type(game_type: &str) -> bool {
+    let lower = game_type.to_lowercase();
+    lower.contains("commander")
+        || lower.contains("brawl")
+        || lower.contains("oathbreaker")
+        || lower.contains("tiny leaders")
+}
+
+fn is_companion_card(name: &str) -> bool {
+    matches!(
+        name,
+        "Gyruda, Doom of Depths"
+            | "Jegantha, the Wellspring"
+            | "Kaheera, the Orphanguard"
+            | "Keruga, the Macrosage"
+            | "Lurrus of the Dream-Den"
+            | "Lutri, the Spellchaser"
+            | "Obosh, the Preypiercer"
+            | "Umori, the Collector"
+            | "Yorion, Sky Nomad"
+            | "Zirda, the Dawnwaker"
+    )
+}
+
+fn default_starting_life(game_type: &str, deck_type: &str) -> i64 {
+    let gt = game_type.to_lowercase();
+    let dt = deck_type.to_lowercase();
+    if gt.contains("brawl") {
+        if gt.contains("free for all") {
+            30
+        } else {
+            25
+        }
+    } else if gt.contains("tiny leaders") {
+        25
+    } else if gt.contains("two headed giant") {
+        30
+    } else if gt.contains("commander") {
+        if dt.contains("duel commander") {
+            20
+        } else {
+            40
+        }
+    } else {
+        20
+    }
+}
+
+fn parse_mulligan_kind(raw: Option<&str>, deck_type: &str) -> &'static str {
+    match raw {
+        Some("SMOOTHED_LONDON" | "SmoothedLondon") => "SmoothedLondon",
+        Some("VANCOUVER" | "Vancouver") => "Vancouver",
+        Some("PARIS" | "Paris") => "Paris",
+        Some("CANADIAN_HIGHLANDER" | "CanadianHighlander") => "CanadianHighlander",
+        Some("LONDON" | "London") => "London",
+        Some("GAME_DEFAULT") | None => {
+            if deck_type.to_lowercase().contains("canadian highlander") {
+                "CanadianHighlander"
+            } else {
+                "London"
+            }
+        }
+        Some(_) => "London",
+    }
+}
+
+fn parse_match_time_limit(raw: &str) -> u64 {
+    raw.strip_prefix("MIN")
+        .and_then(|rest| rest.trim_start_matches('_').parse::<u64>().ok())
+        .map(|mins| mins * 60)
+        .unwrap_or(0)
+}
+
+fn parse_match_buffer_time(raw: &str) -> u64 {
+    raw.strip_prefix("SEC").and_then(|rest| rest.trim_start_matches('_').parse::<u64>().ok()).unwrap_or(0)
+}
+
+fn extract_cards_and_printings(deck: Option<&Value>, field: &str) -> (Vec<String>, Vec<String>) {
     let Some(arr) = deck.and_then(|d| d.get(field)).and_then(Value::as_array) else {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     };
     let mut names = Vec::new();
+    let mut printings = Vec::new();
     for item in arr {
         if let Some(s) = item.as_str() {
             names.push(s.to_string());
+            printings.push(String::new());
         } else if let Some(name) = item.get("cardName").or_else(|| item.get("name")).and_then(Value::as_str) {
-            let qty = item.get("quantity").and_then(Value::as_u64).unwrap_or(1) as usize;
+            let qty = item.get("amount").or_else(|| item.get("quantity")).and_then(Value::as_u64).unwrap_or(1) as usize;
+            let set_code = item.get("setCode").and_then(Value::as_str).unwrap_or("").trim();
+            let card_number = item.get("cardNumber").and_then(Value::as_str).unwrap_or("").trim();
+            let printing = if !set_code.is_empty() && !card_number.is_empty() {
+                format!("{set_code}:{card_number}")
+            } else {
+                String::new()
+            };
             for _ in 0..qty.min(100) {
                 names.push(name.to_string());
+                printings.push(printing.clone());
             }
         }
     }
-    names
+    (names, printings)
+}
+
+fn extract_card_names(deck: Option<&Value>, field: &str) -> Vec<String> {
+    extract_cards_and_printings(deck, field).0
 }
 
 #[cfg(test)]
@@ -1081,5 +1384,221 @@ mod tests {
         );
         assert!(rx1.try_recv().is_ok());
         assert!(rx2.try_recv().is_ok());
+    }
+
+    #[tokio::test]
+    async fn wire_format_host_game_views_watch_and_finished_matches() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let events = EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events).await.unwrap();
+
+        let (tx_a, mut rx_a) = mpsc::unbounded_channel();
+        let (tx_w, mut rx_w) = mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx_a);
+        sessions.register_connection(2, "127.0.0.2", tx_w);
+
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let watcher =
+            Caller { user: Some("Watcher".into()), ip: "127.0.0.2".into(), connection: 2, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+        sessions.call(&watcher, &req("connectUser", vec![json!("Watcher"), json!(""), json!("s2")])).await;
+
+        // playerDirectory reflects accounts_enabled() == false
+        let Outcome::Result(dir) = lobby.call(&alice, &req("playerDirectory", vec![json!(""), json!(0)])).await else {
+            panic!("expected directory");
+        };
+        assert_eq!(dir["enabled"], false);
+        assert_eq!(dir["players"], json!([]));
+
+        // roomGetUsers uses UsersView field names
+        let Outcome::Result(rooms) = lobby.call(&alice, &req("roomGetUsers", vec![json!(MAIN_ROOM_ID)])).await else {
+            panic!("expected rooms");
+        };
+        let u0 = &rooms[0]["usersView"][0];
+        assert!(u0.get("infoGames").is_some());
+        assert!(u0.get("infoPing").is_some());
+        assert!(u0.get("matchHistory").is_some());
+
+        // Create Commander table with Human + AI seat and full options
+        let Outcome::Result(tv) = lobby
+            .call(
+                &alice,
+                &req(
+                    "roomCreateTable",
+                    vec![
+                        json!("s1"),
+                        json!(MAIN_ROOM_ID),
+                        json!({
+                            "name": "EDH Pod",
+                            "gameType": "Commander Two Player Duel",
+                            "deckType": "Constructed - Commander",
+                            "password": "pw",
+                            "playerTypes": ["Human", "COMPUTER_MAD"],
+                            "freeMulligans": 1,
+                            "mulliganType": "VANCOUVER",
+                            "matchTimeLimit": "MIN__20",
+                            "matchBufferTime": "SEC__05",
+                            "rollbackTurnsAllowed": false,
+                            "customStartLifeEnabled": true,
+                            "customStartLife": 40,
+                            "customStartHandSizeEnabled": true,
+                            "customStartHandSize": 8,
+                            "attackOption": "LEFT",
+                            "seed": 42,
+                            "localAi": {"modelId": "tiny", "quant": "q8_0", "iters": 64, "buckets": 4096},
+                        }),
+                    ],
+                ),
+            )
+            .await
+        else {
+            panic!("expected TableView");
+        };
+        assert_eq!(tv["tableName"], "EDH Pod");
+        assert_eq!(tv["passworded"], true);
+        assert_eq!(tv["isTournament"], false);
+        assert_eq!(tv["spectatorsAllowed"], true);
+        assert_eq!(tv["limited"], false);
+        assert_eq!(tv["rated"], false);
+        assert_eq!(tv["quitRatio"], 0);
+        assert_eq!(tv["minimumRating"], 0);
+        assert_eq!(tv["skillLevel"], "CASUAL");
+        assert_eq!(tv["seatsInfo"], "0/2");
+        assert_eq!(tv["seats"][0]["playerType"], "HUMAN");
+        assert_eq!(tv["seats"][1]["playerType"], "COMPUTER_MAD");
+
+        let tid = tv["tableId"].as_str().unwrap().to_string();
+        let deck = json!({
+            "cards": [
+                {"cardName": "Forest", "setCode": "FDN", "cardNumber": "280", "amount": 2},
+                {"cardName": "Sol Ring", "setCode": "CMM", "cardNumber": "410", "quantity": 1},
+            ],
+            "sideboard": [
+                {"cardName": "Omnath, Locus of Mana", "setCode": "WWK", "cardNumber": "109", "amount": 1},
+                {"cardName": "Umori, the Collector", "setCode": "IKO", "cardNumber": "231", "amount": 1},
+            ],
+        });
+
+        // AI joins BEFORE Human: should take seat 1 (COMPUTER_MAD), leaving seat 0 for Human
+        assert_eq!(
+            lobby
+                .call(
+                    &alice,
+                    &req(
+                        "roomJoinTable",
+                        vec![
+                            json!("s1"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!("Bot"),
+                            json!("COMPUTER_MAD"),
+                            json!(7),
+                            deck.clone(),
+                            json!("pw"),
+                        ],
+                    ),
+                )
+                .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            lobby
+                .call(
+                    &alice,
+                    &req(
+                        "roomJoinTable",
+                        vec![
+                            json!("s1"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!("Alice"),
+                            json!("Human"),
+                            json!(6),
+                            deck,
+                            json!("pw"),
+                        ],
+                    ),
+                )
+                .await,
+            Outcome::Result(json!(true))
+        );
+
+        let Outcome::Result(tv2) =
+            lobby.call(&alice, &req("roomGetTableById", vec![json!(MAIN_ROOM_ID), json!(tid)])).await
+        else {
+            panic!("expected TableView");
+        };
+        assert_eq!(tv2["controllerName"], "Alice, Bot");
+        assert_eq!(tv2["seats"][0]["playerName"], "Alice");
+        assert_eq!(tv2["seats"][0]["playerType"], "HUMAN");
+        assert_eq!(tv2["seats"][1]["playerName"], "Bot");
+        assert_eq!(tv2["seats"][1]["playerType"], "COMPUTER_MAD");
+
+        // Start match and inspect HOST_GAME + START_GAME
+        assert_eq!(
+            lobby.call(&alice, &req("matchStart", vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid)])).await,
+            Outcome::Result(json!(true))
+        );
+        let crate::session::PushEvent::Event(host_evt) = rx_a.try_recv().unwrap() else {
+            panic!("expected HOST_GAME");
+        };
+        assert_eq!(host_evt["method"], "HOST_GAME");
+        let gid = host_evt["objectId"].as_str().unwrap().to_string();
+        let data = &host_evt["data"];
+        assert_eq!(data["seed"], 42);
+        assert_eq!(data["startingLife"], 40);
+        assert_eq!(data["freeMulligans"], 1);
+        assert_eq!(data["rollbackTurns"], false);
+        assert_eq!(data["startHandSize"], 8);
+        assert_eq!(data["mulliganKind"], "Vancouver");
+        assert_eq!(data["aiSkill"], 7);
+        assert_eq!(data["attackOption"], "LEFT");
+        assert_eq!(data["priorityTime"], 1200);
+        assert_eq!(data["bufferTime"], 5);
+        assert_eq!(data["gameType"], "Commander Two Player Duel");
+        assert_eq!(data["localAi"]["ownerUser"], "Alice");
+        assert_eq!(data["seats"][0]["name"], "Alice");
+        assert_eq!(data["seats"][0]["human"], true);
+        assert_eq!(data["seats"][0]["deck"], json!(["Forest", "Forest", "Sol Ring"]));
+        assert_eq!(data["seats"][0]["printings"], json!(["FDN:280", "FDN:280", "CMM:410"]));
+        assert_eq!(data["seats"][0]["commanders"], json!(["Omnath, Locus of Mana"]));
+        assert_eq!(data["seats"][0]["commanderPrintings"], json!(["WWK:109"]));
+        assert_eq!(data["seats"][0]["sideboard"], json!(["Umori, the Collector"]));
+        assert_eq!(data["seats"][0]["sideboardPrintings"], json!(["IKO:231"]));
+        assert_eq!(data["seats"][1]["human"], false);
+
+        let crate::session::PushEvent::Event(start_evt) = rx_a.try_recv().unwrap() else {
+            panic!("expected START_GAME");
+        };
+        assert_eq!(start_evt["method"], "START_GAME");
+        assert_eq!(start_evt["data"]["gameId"], gid);
+        assert_eq!(start_evt["data"]["currentTableId"], tid);
+
+        // roomWatchTable emits WATCHGAME with gameId & currentTableId
+        assert_eq!(
+            lobby.call(&watcher, &req("roomWatchTable", vec![json!("s2"), json!(MAIN_ROOM_ID), json!(tid)])).await,
+            Outcome::Result(json!(true))
+        );
+        let crate::session::PushEvent::Event(watch_evt) = rx_w.try_recv().unwrap() else {
+            panic!("expected WATCHGAME");
+        };
+        assert_eq!(watch_evt["method"], "WATCHGAME");
+        assert_eq!(watch_evt["objectId"], gid);
+        assert_eq!(watch_evt["data"], json!({"gameId": gid, "currentTableId": tid}));
+
+        // record_finished_match populates MatchView fields
+        lobby.record_finished_match(&gid, Some("Alice"), "over").await;
+        let Outcome::Result(finished) =
+            lobby.call(&alice, &req("roomGetFinishedMatches", vec![json!(MAIN_ROOM_ID)])).await
+        else {
+            panic!("expected finished matches");
+        };
+        let fm = &finished[0];
+        assert_eq!(fm["matchName"], "EDH Pod");
+        assert_eq!(fm["tableId"], tid);
+        assert_eq!(fm["games"], json!([gid]));
+        assert_eq!(fm["isTournament"], false);
+        assert_eq!(fm["rated"], false);
+        assert_eq!(fm["replayAvailable"], false);
     }
 }

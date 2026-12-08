@@ -1145,6 +1145,8 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::WardAbility { rule, .. }
             | A::ColoredManaAbility { rule, .. }
             | A::SimpleActivatedAbility { rule, .. }
+            | A::GiveManaAbilityAndCastSourceAbility { rule, .. }
+            | A::EntwineAbility { rule, .. }
             | A::TriggeredAbility { rule, .. }
             | A::SimpleStaticAbility { rule, .. }
                 if !rule.is_empty() =>

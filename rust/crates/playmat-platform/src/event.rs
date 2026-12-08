@@ -657,20 +657,77 @@ impl EventManager {
             .tournaments
             .values()
             .map(|t| {
+                let state_str = match t.state {
+                    TournamentState::Waiting => "WAITING",
+                    TournamentState::Drafting => "DRAFTING",
+                    TournamentState::Constructing => "CONSTRUCTING",
+                    TournamentState::Dueling => "DUELING",
+                    TournamentState::Finished => "FINISHED",
+                };
+                let seats_info = format!("{}/{}", t.players.len(), t.max_players);
+                let table_state_text = if t.state == TournamentState::Waiting {
+                    format!("{state_str} ({seats_info})")
+                } else {
+                    state_str.to_string()
+                };
+                let mut controller_name = t.owner.clone();
+                for p in &t.players {
+                    if !p.name.eq_ignore_ascii_case(&t.owner) {
+                        controller_name.push_str(", ");
+                        controller_name.push_str(&p.name);
+                    }
+                }
+                let seats: Vec<Value> = (0..t.max_players)
+                    .map(|i| match t.players.get(i) {
+                        Some(p) => json!({
+                            "seatNumber": i,
+                            "playerName": p.name,
+                            "playerType": if p.human { "HUMAN" } else { "COMPUTER_DRAFT_BOT" },
+                            "flagName": "world",
+                            "history": "",
+                            "generalRating": 1500,
+                            "constructedRating": 1500,
+                            "limitedRating": 1500,
+                        }),
+                        None => json!({
+                            "seatNumber": i,
+                            "playerName": "",
+                            "playerType": "HUMAN",
+                            "flagName": "",
+                            "history": "",
+                            "generalRating": 0,
+                            "constructedRating": 0,
+                            "limitedRating": 0,
+                        }),
+                    })
+                    .collect();
+                let limited = matches!(t.format, TournamentFormat::Sealed | TournamentFormat::Draft(_));
                 json!({
                     "tableId": t.table_id,
                     "tournamentId": t.tournament_id,
                     "roomId": t.room_id,
-                    "name": t.name,
-                    "controllerName": t.owner,
+                    "tableName": t.name,
+                    "controllerName": controller_name,
                     "gameType": t.tournament_type,
-                    "deckType": "Limited",
-                    "tableState": format!("{:?}", t.state),
-                    "tableStateText": format!("{:?}", t.state),
+                    "deckType": if limited { "Limited" } else { "Constructed" },
+                    "tableState": state_str,
+                    "tableStateText": table_state_text,
+                    "passworded": !t.password.is_empty(),
+                    "seats": seats,
+                    "seatsInfo": seats_info,
                     "seatsCount": t.max_players,
                     "filledSeats": t.players.len(),
+                    "games": [],
                     "createTime": t.created_ms,
-                    "tournament": true,
+                    "isTournament": true,
+                    "spectatorsAllowed": true,
+                    "limited": limited,
+                    "rated": false,
+                    "quitRatio": 0,
+                    "minimumRating": 0,
+                    "skillLevel": "CASUAL",
+                    "additionalInfoShort": "",
+                    "additionalInfoFull": "",
                 })
             })
             .collect();
@@ -1457,6 +1514,14 @@ mod tests {
             "room-1",
             &json!({"tournamentType": "Constructed Swiss", "numberSeats": 4, "numberRounds": 2}),
         );
+        let listed = mgr.list_tables();
+        let listed_row = &listed.as_array().unwrap()[0];
+        assert_eq!(listed_row["tableName"], tv["tableName"]);
+        assert_eq!(listed_row["isTournament"], true);
+        assert_eq!(listed_row["passworded"], false);
+        assert_eq!(listed_row["tableState"], "WAITING");
+        assert_eq!(listed_row["seatsInfo"], "0/4");
+        assert_eq!(listed_row["spectatorsAllowed"], true);
         let table_id = tv["tableId"].as_str().unwrap().to_string();
         let tid = tv["tournamentId"].as_str().unwrap().to_string();
         for name in ["Alice", "Bob", "Carol", "Dave"] {
