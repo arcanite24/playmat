@@ -721,6 +721,7 @@ ABILITIES = {
     'EntersBattlefieldTappedAbility': [(None, 'string')],
     'SkipUntapOptionalAbility': [],
     'KickerAbility': [('cost', 'cost_text')],
+    'BuybackAbility': [('cost', 'cost_text')],
     'BlightAbility': [('amount', 'int')],
     # "as an additional cost to cast this spell, you may behold a <subtype>" (the spell is then kicked)
     'BeholdAbility': [('subtype', 'subtype')],
@@ -6681,6 +6682,15 @@ class Translator:
             if a0.startswith('new '):
                 return {'class': 'EntwineAbility', 'java': 'EntwineAbility', 'costs': [self.cost(args[0])]}
             raise Unsupported(cls + ' ' + args[0])
+        if cls == 'BuybackAbility' and len(args) == 1:
+            a0 = canonical(args[0].strip())
+            if (m := re.fullmatch(r'"(\{[^"]*\})"', a0)):
+                return {'class': 'BuybackAbility', 'java': 'BuybackAbility', 'cost': m.group(1)}
+            if (m := re.fullmatch(r'new ManaCostsImpl<>\("(\{[^"]*\})"\)', a0)):
+                return {'class': 'BuybackAbility', 'java': 'BuybackAbility', 'cost': m.group(1)}
+            if a0.startswith('new '):
+                return {'class': 'BuybackAbility', 'java': 'BuybackAbility', 'costs': [self.cost(args[0])]}
+            raise Unsupported(cls + ' ' + args[0])
         t = self.keyword_ability(cls, [x.strip() for x in args])
         if t is not None:
             return t
@@ -9953,8 +9963,9 @@ def ability_statement(t, st, added):
                 holder.setdefault('effects', []).extend(t.expand_effects(m.group(3)))
         elif m.group(2) == 'Target':
             holder.setdefault('targets', []).append(t.target(m.group(3)))
-        elif holder['class'] == 'AlternativeCostSourceAbility':
-            holder['costs'].append(t.cost(m.group(3)))
+        elif holder['class'] == 'AlternativeCostSourceAbility' or (
+                holder['class'] == 'BuybackAbility' and not holder.get('cost')):
+            holder.setdefault('costs', []).append(t.cost(m.group(3)))
         else:
             if not isinstance(holder.setdefault('cost', []), list):
                 # a keyword's own mana cost (flashback "{2}{R}") with another cost added

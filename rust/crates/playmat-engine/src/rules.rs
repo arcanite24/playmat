@@ -5933,6 +5933,49 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             }
         }
     }
+    // buyback: `BuybackAbility.addOptionalAdditionalCosts` asks before targets
+    let mut buyback_costs: Vec<CostDef> = Vec::new();
+    for a in &def.abilities {
+        if let AbilityDef::BuybackAbility { cost: mana, costs, rule } = a {
+            if !costs.is_empty() {
+                if !costs.iter().all(|c| can_pay_cost(game, seat, id, c)) {
+                    continue;
+                }
+                let text = rule.split(" <i>").next().unwrap_or("").trim();
+                let label = if text.is_empty() { "Buyback" } else { text };
+                let q = Query::YesNo { message: format!("Pay {label} ?") };
+                let pay = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return false,
+                        _ => {}
+                    }
+                };
+                if pay {
+                    buyback_costs.extend(costs.iter().cloned());
+                    if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                        top.buyback = true;
+                    }
+                }
+            } else if !mana.is_empty() {
+                let q = Query::YesNo { message: format!("Pay Buyback {mana} ?") };
+                let pay = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return false,
+                        _ => {}
+                    }
+                };
+                if pay {
+                    let Ok(k) = ManaCost::parse(mana) else { return false };
+                    cost = cost.plus(&k);
+                    if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                        top.buyback = true;
+                    }
+                }
+            }
+        }
+    }
     // entwine: `EntwineAbility.addOptionalAdditionalCosts` asks before targets; paying it chooses all modes
     let mut entwined = false;
     let mut entwine_costs: Vec<CostDef> = Vec::new();
@@ -6531,7 +6574,14 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             game.move_to(c, Zone::Exile);
         }
     }
-    for c in kicker_costs.iter().chain(&entwine_costs).chain(&casualty).chain(&teamwork).chain(&bargain) {
+    for c in kicker_costs
+        .iter()
+        .chain(&buyback_costs)
+        .chain(&entwine_costs)
+        .chain(&casualty)
+        .chain(&teamwork)
+        .chain(&bargain)
+    {
         if !pay_cost(game, d, seat, id, c) {
             return false;
         }
@@ -11879,6 +11929,10 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
             let bestowed = game.obj(id).adventurer.as_ref().is_some_and(|f| f.has_bestow());
             let Some(legal) = legal_targets(game, &item, &def.spell.targets) else {
                 if bestowed {
+                    if item.buyback {
+                        game.move_to(id, Zone::Hand);
+                        return;
+                    }
                     game.obj_mut(id).cast_x = item.x;
                     enter_battlefield(game, d, id, item.controller, item.kicked);
                 } else {
@@ -11886,6 +11940,10 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
                 }
                 return;
             };
+            if item.buyback {
+                game.move_to(id, Zone::Hand);
+                return;
+            }
             // (and with a legal one it enters as the Aura: `becomeAura` before it's put onto the battlefield, so it
             // doesn't enter as a creature)
             if bestowed {
@@ -11901,6 +11959,10 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
                     game.attach_to(id, to, zcc);
                 }
             }
+            return;
+        }
+        if item.buyback {
+            game.move_to(id, Zone::Hand);
             return;
         }
         // a mutating creature spell: with its target still legal it merges with it (702.140c), else it resolves as a
@@ -12026,6 +12088,8 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
             game.move_to(id, Zone::Exile);
             let (zcc, owner) = (game.obj(id).zcc, game.obj(id).owner);
             game.rebound.push((id, zcc, owner));
+        } else if !fizzled && item.buyback {
+            game.move_to(id, Zone::Hand);
         } else {
             game.move_to(id, Zone::Graveyard);
             if log::kept(game) && game.obj(id).zone == Zone::Graveyard {
@@ -30570,5 +30634,249 @@ mod tests {
         begin_step(&mut game, &mut d, Step::EndTurn);
         assert!(game.at_your_next_end_step.is_empty());
         assert_eq!(game.pending.len(), 1);
+    }
+
+    #[test]
+    fn buyback_paid_returns_instant_to_hand_on_resolution() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Island", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let opp_bear = on_battlefield(&mut game, &db, "Bear Cub", 1);
+        let capsize = game.create_obj(db.get("Capsize").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(capsize);
+        game.player_mut(0).mana_pool.colorless = 4;
+        game.player_mut(0).mana_pool.colored[Color::U.index()] = 2;
+
+        struct PayBuyback;
+        impl Decider for PayBuyback {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.contains("Buyback") => Answer::Bool(true),
+                    Query::Target { objs, .. } if !objs.is_empty() => Answer::Obj(objs[0]),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = PayBuyback;
+        assert!(cast(&mut game, &mut d, 0, capsize));
+        assert!(game.stack.last().unwrap().buyback);
+        assert_eq!(game.player(0).mana_pool.colorless, 0);
+        assert_eq!(game.player(0).mana_pool.colored[Color::U.index()], 0);
+
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(opp_bear).zone, Zone::Hand);
+        assert_eq!(game.obj(capsize).zone, Zone::Hand);
+        assert!(game.player(0).hand.contains(&capsize));
+        assert!(!game.player(0).graveyard.contains(&capsize));
+    }
+
+    #[test]
+    fn buyback_not_paid_puts_instant_into_graveyard() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Island", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let opp_bear = on_battlefield(&mut game, &db, "Bear Cub", 1);
+        let capsize = game.create_obj(db.get("Capsize").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(capsize);
+        game.player_mut(0).mana_pool.colorless = 4;
+        game.player_mut(0).mana_pool.colored[Color::U.index()] = 2;
+
+        struct DeclineBuyback;
+        impl Decider for DeclineBuyback {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.contains("Buyback") => Answer::Bool(false),
+                    Query::Target { objs, .. } if !objs.is_empty() => Answer::Obj(objs[0]),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = DeclineBuyback;
+        assert!(cast(&mut game, &mut d, 0, capsize));
+        assert!(!game.stack.last().unwrap().buyback);
+        assert_eq!(game.player(0).mana_pool.colorless, 3);
+
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(opp_bear).zone, Zone::Hand);
+        assert_eq!(game.obj(capsize).zone, Zone::Graveyard);
+        assert!(game.player(0).graveyard.contains(&capsize));
+        assert!(!game.player(0).hand.contains(&capsize));
+    }
+
+    #[test]
+    fn buyback_fizzled_and_countered_go_to_graveyard() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Island", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Fizzled Buyback spell goes to graveyard, not hand
+        let opp_bear = on_battlefield(&mut game, &db, "Bear Cub", 1);
+        let capsize = game.create_obj(db.get("Capsize").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(capsize);
+        game.player_mut(0).mana_pool.colorless = 4;
+        game.player_mut(0).mana_pool.colored[Color::U.index()] = 2;
+
+        struct PayBuyback;
+        impl Decider for PayBuyback {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.contains("Buyback") => Answer::Bool(true),
+                    Query::Target { objs, .. } if !objs.is_empty() => Answer::Obj(objs[0]),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = PayBuyback;
+        assert!(cast(&mut game, &mut d, 0, capsize));
+        assert!(game.stack.last().unwrap().buyback);
+        game.move_to(opp_bear, Zone::Graveyard);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(capsize).zone, Zone::Graveyard);
+        assert!(game.player(0).graveyard.contains(&capsize));
+        assert!(!game.player(0).hand.contains(&capsize));
+
+        // Countered Buyback spell goes to graveyard, not hand
+        let whispers = game.create_obj(db.get("Whispers of the Muse").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(whispers);
+        game.player_mut(0).mana_pool.colorless = 5;
+        game.player_mut(0).mana_pool.colored[Color::U.index()] = 1;
+        assert!(cast(&mut game, &mut d, 0, whispers));
+        assert!(game.stack.last().unwrap().buyback);
+
+        let counter = game.create_obj(db.get("Counterspell").unwrap(), 1, Zone::Hand);
+        game.player_mut(1).hand.push(counter);
+        game.player_mut(1).mana_pool.colored[Color::U.index()] = 2;
+        assert!(cast(&mut game, &mut d, 1, counter));
+        resolve_top(&mut game, &mut d);
+        assert!(game.stack.is_empty());
+        assert_eq!(game.obj(whispers).zone, Zone::Graveyard);
+        assert!(game.player(0).graveyard.contains(&whispers));
+        assert!(!game.player(0).hand.contains(&whispers));
+    }
+
+    #[test]
+    fn buyback_non_mana_cost_pays_cost_and_skips_when_unpayable() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Payable sacrifice buyback cost: Reaping the Rewards
+        let plains = on_battlefield(&mut game, &db, "Plains", 0);
+        let reaping = game.create_obj(db.get("Reaping the Rewards").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(reaping);
+        game.player_mut(0).mana_pool.colored[Color::W.index()] = 1;
+
+        struct PaySacrificeBuyback;
+        impl Decider for PaySacrificeBuyback {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.contains("Buyback") => Answer::Bool(true),
+                    Query::Cards { objs, .. } | Query::Target { objs, .. } if !objs.is_empty() => Answer::Obj(objs[0]),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = PaySacrificeBuyback;
+        assert!(cast(&mut game, &mut d, 0, reaping));
+        assert!(game.stack.last().unwrap().buyback);
+        assert_eq!(game.obj(plains).zone, Zone::Graveyard);
+
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(0).life, 22);
+        assert_eq!(game.obj(reaping).zone, Zone::Hand);
+        assert!(game.player(0).hand.contains(&reaping));
+
+        // Unpayable sacrifice buyback cost (no lands left): not asked, goes to graveyard
+        let mut saw_buyback_prompt = false;
+        struct CheckPrompt<'a>(&'a mut bool);
+        impl Decider for CheckPrompt<'_> {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                if let Query::YesNo { message } = query {
+                    if message.contains("Buyback") {
+                        *self.0 = true;
+                    }
+                }
+                Passer.answer(game, seat, query)
+            }
+        }
+        game.player_mut(0).mana_pool.colored[Color::W.index()] = 1;
+        let mut checker = CheckPrompt(&mut saw_buyback_prompt);
+        assert!(cast(&mut game, &mut checker, 0, reaping));
+        assert!(!*checker.0);
+        assert!(!game.stack.last().unwrap().buyback);
+        resolve_top(&mut game, &mut checker);
+        assert_eq!(game.player(0).life, 24);
+        assert_eq!(game.obj(reaping).zone, Zone::Graveyard);
+    }
+
+    #[test]
+    fn buyback_permanent_spell_returns_to_hand_and_flashback_exiles() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Island", 10), ("Mountain", 10)]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Permanent spell with Buyback paid returns to hand instead of entering battlefield
+        let insect = game.create_obj(db.get("Innocuous Insect").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(insect);
+        game.player_mut(0).mana_pool.colorless = 2;
+        game.player_mut(0).mana_pool.colored[Color::U.index()] = 3;
+
+        struct PayBuyback;
+        impl Decider for PayBuyback {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.contains("Buyback") => Answer::Bool(true),
+                    Query::Target { objs, .. } if !objs.is_empty() => Answer::Obj(objs[0]),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = PayBuyback;
+        assert!(cast(&mut game, &mut d, 0, insect));
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut d);
+        }
+        assert_eq!(game.obj(insect).zone, Zone::Hand);
+        assert!(game.player(0).hand.contains(&insect));
+        assert!(!game.battlefield.contains(&insect));
+
+        // Flashback beats Buyback per CR 702.34a
+        let blast = game.create_obj(db.get("Blast from the Past").unwrap(), 0, Zone::Stack);
+        game.obj_mut(blast).flashback = true;
+        Arc::make_mut(&mut game.stack).push(StackItem {
+            buyback: true,
+            targets: vec![vec![Target::Player(1)]],
+            target_zcc: vec![vec![0]],
+            ..StackItem::spell(blast, 0)
+        });
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(1).life, 18);
+        assert_eq!(game.obj(blast).zone, Zone::Exile);
+        assert!(!game.player(0).hand.contains(&blast));
+
+        // Token copy of a spell with Buyback does not persist in player.hand
+        let whispers = game.create_obj(db.get("Whispers of the Muse").unwrap(), 0, Zone::Stack);
+        let original = StackItem { buyback: true, ..StackItem::spell(whispers, 0) };
+        Arc::make_mut(&mut game.stack).push(original.clone());
+        copy_spell(&mut game, &mut d, &original, 0);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.player(0).hand.iter().filter(|id| game.obj(**id).token).count(), 0);
     }
 }

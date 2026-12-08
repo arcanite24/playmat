@@ -1165,6 +1165,12 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::ProtectionFromColorAbility { c } => {
                 return Some(format!("Protection from {}", color_name(*c)));
             }
+            A::BuybackAbility { cost, rule, .. } => {
+                if !rule.is_empty() {
+                    return Some(upper_first(rule));
+                }
+                return (!cost.is_empty()).then(|| format!("Buyback {}", cost));
+            }
             _ => return None,
         }
         .to_string(),

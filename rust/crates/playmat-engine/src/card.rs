@@ -5535,6 +5535,16 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// "Buyback <cost>": as you cast it, you may pay an additional cost; if you do, put it into your hand instead
+    /// of your graveyard as it resolves
+    BuybackAbility {
+        #[serde(default)]
+        cost: String,
+        #[serde(default)]
+        costs: Vec<CostDef>,
+        #[serde(default)]
+        rule: String,
+    },
     /// "as an additional cost to cast this spell, you may behold a <subtype>" (`BeholdAbility`): asked only when it
     /// can be paid, and the spell is then kicked (`BeheldDragonCondition`)
     BeholdAbility {

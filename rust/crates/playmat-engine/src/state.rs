@@ -862,6 +862,8 @@ pub struct StackItem {
     pub ability: Option<(usize, u32)>,
     /// a spell cast with its kicker paid
     pub kicked: bool,
+    /// a spell cast with its buyback cost paid
+    pub buyback: bool,
     /// the source's power as it last was on the battlefield, for an ability whose cost sacrificed it
     pub lki_power: Option<i32>,
     /// the source's toughness as it last was on the battlefield, for its own leave triggers
@@ -1017,6 +1019,7 @@ impl StackItem {
             target_zcc: Vec::new(),
             ability: None,
             kicked: false,
+            buyback: false,
             lki_power: None,
             lki_toughness: None,
             sacrificed_toughness: None,
