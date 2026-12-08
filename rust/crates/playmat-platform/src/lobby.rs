@@ -49,6 +49,14 @@ pub const METHODS: &[&str] = &[
 ];
 
 #[derive(Debug, Clone)]
+pub struct SeatLaunch {
+    pub name: String,
+    pub player_type: String,
+    pub skill: i64,
+    pub deck: Value,
+}
+
+#[derive(Debug, Clone)]
 pub struct TableSeat {
     pub index: usize,
     pub player_name: Option<String>,
@@ -332,6 +340,117 @@ impl LobbyManager {
             return true;
         }
         false
+    }
+
+    /// Returns a snapshot of the active lobby table currently hosting `game_id`.
+    pub fn table_for_game(&self, game_id: &str) -> Option<TableEntry> {
+        let st = self.state.lock().unwrap();
+        let tid = st.game_to_table.get(game_id)?;
+        st.tables.get(tid).cloned()
+    }
+
+    /// Removes the active lobby table for `game_id` cleanly (used by solo save-and-leave / fork / what-if).
+    pub fn close_table_for_game(&self, game_id: &str) -> Option<TableEntry> {
+        let removed = {
+            let mut st = self.state.lock().unwrap();
+            let tid = st.game_to_table.remove(game_id)?;
+            let table = st.tables.remove(&tid)?;
+            for g in &table.games {
+                st.game_to_table.remove(g);
+            }
+            st.chats.remove(&table.chat_id);
+            table
+        };
+        for seat in &removed.seats {
+            if !is_ai_player_type(&seat.player_type) {
+                if let Some(name) = seat.player_name.as_deref() {
+                    self.sessions.set_user_playing(name, "Connected", "");
+                }
+            }
+        }
+        Some(removed)
+    }
+
+    /// Creates a real lobby table with pre-seated players and immediately launches the match,
+    /// emitting `HOST_GAME` and `START_GAME` to every human seat. Returns `(table_id, game_id)`.
+    pub fn create_and_start_match(
+        &self,
+        owner: &str,
+        name: &str,
+        game_type: &str,
+        deck_type: &str,
+        options: Value,
+        seats: Vec<SeatLaunch>,
+    ) -> Result<(String, String), String> {
+        if self.sessions.is_maintenance_active() {
+            return Err("Maintenance is scheduled; new tables are paused".into());
+        }
+        if seats.len() < 2 {
+            return Err("At least two seats are required to start a match".into());
+        }
+        let table_id = uuid::Uuid::new_v4().to_string();
+        let chat_id = uuid::Uuid::new_v4().to_string();
+        let wins_needed = options.get("winsNeeded").and_then(Value::as_u64).unwrap_or(1).clamp(1, 5) as usize;
+        let room_id =
+            options.get("roomId").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(MAIN_ROOM_ID).to_string();
+        let mut members = HashSet::new();
+        let table_seats: Vec<TableSeat> = seats
+            .into_iter()
+            .enumerate()
+            .map(|(index, s)| {
+                let pt = normalize_player_type(&s.player_type);
+                if !is_ai_player_type(&pt) {
+                    members.insert(s.name.clone());
+                }
+                TableSeat {
+                    index,
+                    player_name: Some(s.name),
+                    player_type: pt,
+                    skill: s.skill.clamp(1, 10),
+                    deck: Some(s.deck),
+                    player_id: None,
+                    wins: 0,
+                    time_left_secs: None,
+                }
+            })
+            .collect();
+        let entry = TableEntry {
+            table_id: table_id.clone(),
+            room_id,
+            chat_id: chat_id.clone(),
+            name: if name.trim().is_empty() { "Match".into() } else { name.to_string() },
+            owner: owner.to_string(),
+            game_type: game_type.to_string(),
+            deck_type: deck_type.to_string(),
+            state: "READY_TO_START".into(),
+            password: String::new(),
+            match_id: None,
+            game_id: None,
+            games: Vec::new(),
+            wins_needed,
+            chooser: None,
+            pending_sideboard: HashSet::new(),
+            created_at: now_ms(),
+            options,
+            seats: table_seats,
+            saved_decks: HashMap::new(),
+            watchers: HashSet::new(),
+        };
+        {
+            let mut st = self.state.lock().unwrap();
+            st.tables.insert(table_id.clone(), entry);
+            st.chats.insert(chat_id, ChatRoom { members, history: Vec::new() });
+        }
+        match self.launch_table_game_inner(&table_id, None) {
+            Ok(game_id) => Ok((table_id, game_id)),
+            Err(outcome) => {
+                self.force_remove_table(&table_id);
+                match outcome {
+                    Outcome::Error { message, .. } => Err(message),
+                    _ => Err("Could not start match".into()),
+                }
+            }
+        }
     }
 
     /// Records the end of a hosted game on its lobby table, emits `END_GAME_INFO` to players and
@@ -1171,18 +1290,25 @@ impl LobbyManager {
     }
 
     fn launch_table_game(&self, table_id: &str, owner_check: Option<&str>) -> Outcome {
+        match self.launch_table_game_inner(table_id, owner_check) {
+            Ok(_) => Outcome::Result(Value::Bool(true)),
+            Err(err) => err,
+        }
+    }
+
+    fn launch_table_game_inner(&self, table_id: &str, owner_check: Option<&str>) -> Result<String, Outcome> {
         let (game_id, host_event, humans, watchers, table_name) = {
             let mut st = self.state.lock().unwrap();
             let Some(table) = st.tables.get_mut(table_id) else {
-                return Outcome::error(INVALID_PARAMS, "Table not found");
+                return Err(Outcome::error(INVALID_PARAMS, "Table not found"));
             };
             if let Some(user) = owner_check {
                 if !table.owner.eq_ignore_ascii_case(user) {
-                    return Outcome::error(NOT_AUTHORIZED, "Only the table owner can start the match");
+                    return Err(Outcome::error(NOT_AUTHORIZED, "Only the table owner can start the match"));
                 }
             }
             if !table.seats.iter().all(|s| s.player_name.is_some()) {
-                return Outcome::error(INVALID_PARAMS, "Not all seats are filled");
+                return Err(Outcome::error(INVALID_PARAMS, "Not all seats are filled"));
             }
             let game_id = uuid::Uuid::new_v4().to_string();
             if table.match_id.is_none() {
@@ -1341,6 +1467,26 @@ impl LobbyManager {
             if !global_emblems.is_empty() {
                 host_data["globalEmblems"] = json!(global_emblems);
             }
+            if let Some(setup) = opts.get("setup").filter(|v| v.is_object()) {
+                host_data["setup"] = setup.clone();
+            }
+            if let Some(prelude) = opts.get("prelude").filter(|v| v.is_object()) {
+                host_data["prelude"] = prelude.clone();
+            }
+            if let Some(career) = opts.get("career").filter(|v| v.is_object()) {
+                host_data["career"] = career.clone();
+            }
+            if let Some(ally_teams) = opts.get("allyTeams").filter(|v| v.is_array()) {
+                host_data["allyTeams"] = ally_teams.clone();
+            }
+            for key in ["aiPin", "aiPlaybook", "noAdvice", "noPractice"] {
+                if let Some(val) = opts.get(key).and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                    host_data[key] = json!(val);
+                }
+            }
+            if let Some(hints_left) = opts.get("hintsLeft").and_then(Value::as_u64) {
+                host_data["hintsLeft"] = json!(hints_left);
+            }
             let host_event = json!({
                 "method": "HOST_GAME",
                 "objectId": game_id,
@@ -1381,7 +1527,7 @@ impl LobbyManager {
             );
         }
         info!("LobbyManager started match table={table_id} game={game_id}");
-        Outcome::Result(Value::Bool(true))
+        Ok(game_id)
     }
 
     fn rpc_match_start(&self, caller: &Caller, params: &[Value]) -> Outcome {

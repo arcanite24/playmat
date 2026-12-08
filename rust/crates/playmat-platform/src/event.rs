@@ -282,6 +282,7 @@ pub struct TournamentPlayer {
     pub deck_submitted: bool,
     pub main_deck: Vec<LimitedCard>,
     pub sideboard: Vec<LimitedCard>,
+    pub constructed_deck: Option<Value>,
     pub match_points: i32,
     pub match_wins: i32,
     pub match_losses: i32,
@@ -544,6 +545,78 @@ impl TournamentSession {
         true
     }
 
+    pub fn pairing_callbacks(&self) -> Vec<EventCallback> {
+        let Some(round) = self.rounds.last() else {
+            return Vec::new();
+        };
+        let limited = matches!(self.format, TournamentFormat::Sealed | TournamentFormat::Draft(_));
+        let default_set = self.sets.first().cloned().unwrap_or_else(|| "FDN".into());
+        let mut out = Vec::new();
+        for pair in &round.pairings {
+            if pair.finished {
+                continue;
+            }
+            let Some(p2_id) = pair.player2.as_deref() else { continue };
+            let Some(p1) = self.players.iter().find(|p| p.player_id == pair.player1) else { continue };
+            let Some(p2) = self.players.iter().find(|p| p.player_id == p2_id) else { continue };
+            let deck_for = |p: &TournamentPlayer, seat_salt: u64| -> Value {
+                if !p.main_deck.is_empty() {
+                    return json!({
+                        "name": format!("{} Deck", p.name),
+                        "cards": p.main_deck.iter().map(LimitedCard::deck_entry_json).collect::<Vec<_>>(),
+                        "sideboard": p.sideboard.iter().map(LimitedCard::deck_entry_json).collect::<Vec<_>>(),
+                    });
+                }
+                if let Some(d) = p
+                    .constructed_deck
+                    .as_ref()
+                    .filter(|v| v.get("cards").and_then(Value::as_array).is_some_and(|a| !a.is_empty()))
+                {
+                    return d.clone();
+                }
+                if !p.pool.is_empty() {
+                    let mut rng = SeededRng::new(self.seed ^ seat_salt);
+                    let built = auto_build_limited_deck(&p.pool, &default_set, &mut rng);
+                    return json!({
+                        "name": format!("{} Limited", p.name),
+                        "cards": built.main.iter().map(LimitedCard::deck_entry_json).collect::<Vec<_>>(),
+                        "sideboard": built.sideboard.iter().map(LimitedCard::deck_entry_json).collect::<Vec<_>>(),
+                    });
+                }
+                default_tournament_deck(limited, seat_salt.is_multiple_of(2))
+            };
+            out.push(EventCallback {
+                user: None,
+                method: "TOURNAMENT_PAIRING".into(),
+                object_id: self.tournament_id.clone(),
+                data: json!({
+                    "tournamentId": self.tournament_id,
+                    "tableId": self.table_id,
+                    "tournamentName": self.name,
+                    "round": round.round_num,
+                    "matchId": pair.match_id,
+                    "winsNeeded": self.wins_needed,
+                    "limited": limited,
+                    "player1": {
+                        "playerId": p1.player_id,
+                        "name": p1.name,
+                        "human": p1.human,
+                        "skill": p1.skill,
+                        "deck": deck_for(p1, 0x1111),
+                    },
+                    "player2": {
+                        "playerId": p2.player_id,
+                        "name": p2.name,
+                        "human": p2.human,
+                        "skill": p2.skill,
+                        "deck": deck_for(p2, 0x2222),
+                    },
+                }),
+            });
+        }
+        out
+    }
+
     pub fn table_view(&self) -> Value {
         json!({
             "tableId": self.table_id,
@@ -645,9 +718,21 @@ impl EventManager {
         METHODS.contains(&method)
     }
 
-    /// Drains queued callbacks (e.g. `START_DRAFT`, `DRAFT_PICK`, `START_TOURNAMENT`, `CONSTRUCT`) for the gateway hub.
+    /// Drains queued callbacks (e.g. `START_DRAFT`, `DRAFT_PICK`, `START_TOURNAMENT`, `CONSTRUCT`,
+    /// `TOURNAMENT_PAIRING`) for the gateway hub.
     pub fn drain_callbacks(&self) -> Vec<EventCallback> {
         std::mem::take(&mut self.state.lock().unwrap().callbacks)
+    }
+
+    /// Returns true if `(tournament_id, match_id)` is still an active unfinished pairing.
+    pub fn is_pairing_open(&self, tournament_id: &str, match_id: &str) -> bool {
+        let st = self.state.lock().unwrap();
+        let Some(t) = st.tournaments.get(tournament_id) else {
+            return false;
+        };
+        t.rounds
+            .last()
+            .is_some_and(|r| r.pairings.iter().any(|p| p.match_id == match_id && !p.finished && p.player2.is_some()))
     }
 
     /// Returns `TableView`-shaped summaries for all active tournaments (for `roomGetAllTables`).
@@ -789,7 +874,8 @@ impl EventManager {
         player.sideboard.extend(remaining);
         player.deck_submitted = true;
         if t.players.iter().all(|p| p.deck_submitted || !p.human || p.quit) {
-            t.pair_next_round();
+            let paired = t.pair_next_round().is_some();
+            let pairing_cbs = if paired { t.pairing_callbacks() } else { Vec::new() };
             let view = t.tournament_view();
             let tid_c = t.tournament_id.clone();
             st.callbacks.push(EventCallback {
@@ -798,6 +884,7 @@ impl EventManager {
                 object_id: tid_c,
                 data: view,
             });
+            st.callbacks.extend(pairing_cbs);
         }
         Ok(true)
     }
@@ -832,17 +919,29 @@ impl EventManager {
         let winner_id = winner.filter(|w| !w.is_empty()).and_then(|w| {
             t.players.iter().find(|p| p.player_id == w || p.name.eq_ignore_ascii_case(w)).map(|p| p.player_id.clone())
         });
+        let prev_rounds = t.rounds.len();
         if !t.record_match_result(match_id, winner_id.as_deref(), p1_wins, p2_wins) {
             return false;
         }
+        let next_round_cbs = if t.rounds.len() > prev_rounds { t.pairing_callbacks() } else { Vec::new() };
+        let finished_now = t.state == TournamentState::Finished;
         let view = t.tournament_view();
         let tid_c = t.tournament_id.clone();
         st.callbacks.push(EventCallback {
             user: None,
             method: "TOURNAMENT_UPDATE".into(),
-            object_id: tid_c,
-            data: view,
+            object_id: tid_c.clone(),
+            data: view.clone(),
         });
+        st.callbacks.extend(next_round_cbs);
+        if finished_now {
+            st.callbacks.push(EventCallback {
+                user: None,
+                method: "TOURNAMENT_OVER".into(),
+                object_id: tid_c,
+                data: view,
+            });
+        }
         true
     }
 
@@ -924,8 +1023,9 @@ impl EventManager {
                 };
                 let player_type = str_p(4);
                 let skill = p(5).as_i64().unwrap_or(5) as i32;
+                let deck = request.params.get(6).filter(|v| v.is_object()).cloned();
                 let password = str_p(7);
-                match self.join_tournament(&table_id, &name, &player_type, skill, &password) {
+                match self.join_tournament_with_deck(&table_id, &name, &player_type, skill, &password, deck) {
                     Ok(ok) => Outcome::Result(json!(ok)),
                     Err(e) => Outcome::error(INVALID_PARAMS, e),
                 }
@@ -1095,6 +1195,18 @@ impl EventManager {
         skill: i32,
         password: &str,
     ) -> Result<bool, String> {
+        self.join_tournament_with_deck(table_id, name, player_type, skill, password, None)
+    }
+
+    pub fn join_tournament_with_deck(
+        &self,
+        table_id: &str,
+        name: &str,
+        player_type: &str,
+        skill: i32,
+        password: &str,
+        deck: Option<Value>,
+    ) -> Result<bool, String> {
         let mut st = self.state.lock().unwrap();
         let tid = st
             .by_table
@@ -1125,6 +1237,7 @@ impl EventManager {
             deck_submitted: false,
             main_deck: Vec::new(),
             sideboard: Vec::new(),
+            constructed_deck: deck,
             match_points: 0,
             match_wins: 0,
             match_losses: 0,
@@ -1317,15 +1430,15 @@ impl EventManager {
                             });
                         }
                     }
-                    if t.players.iter().all(|p| p.deck_submitted) {
-                        t.pair_next_round();
+                    if t.players.iter().all(|p| p.deck_submitted) && t.pair_next_round().is_some() {
+                        pending_callbacks.extend(t.pairing_callbacks());
                     }
                 }
                 TournamentFormat::Constructed => {
                     for p in &mut t.players {
                         p.deck_submitted = true;
                     }
-                    t.pair_next_round();
+                    let paired = t.pair_next_round().is_some();
                     for p in &t.players {
                         if p.human {
                             pending_callbacks.push(EventCallback {
@@ -1335,6 +1448,9 @@ impl EventManager {
                                 data: json!({"tableId": t.table_id, "tournamentId": t.tournament_id}),
                             });
                         }
+                    }
+                    if paired {
+                        pending_callbacks.extend(t.pairing_callbacks());
                     }
                 }
             }
@@ -1520,10 +1636,60 @@ impl EventManager {
                 });
             }
         }
-        if t.players.iter().all(|p| p.deck_submitted) {
-            t.pair_next_round();
+        if t.players.iter().all(|p| p.deck_submitted) && t.pair_next_round().is_some() {
+            cbs.extend(t.pairing_callbacks());
         }
         st.callbacks.extend(cbs);
+    }
+}
+
+fn default_tournament_deck(limited: bool, red: bool) -> Value {
+    if limited {
+        if red {
+            json!({
+                "name": "Limited Red",
+                "cards": [
+                    {"cardName": "Mountain", "amount": 17},
+                    {"cardName": "Raging Goblin", "amount": 8},
+                    {"cardName": "Goblin Piker", "amount": 8},
+                    {"cardName": "Lightning Bolt", "amount": 7},
+                ],
+                "sideboard": [],
+            })
+        } else {
+            json!({
+                "name": "Limited Green",
+                "cards": [
+                    {"cardName": "Forest", "amount": 17},
+                    {"cardName": "Llanowar Elves", "amount": 8},
+                    {"cardName": "Grizzly Bears", "amount": 8},
+                    {"cardName": "Giant Growth", "amount": 7},
+                ],
+                "sideboard": [],
+            })
+        }
+    } else if red {
+        json!({
+            "name": "Constructed Red",
+            "cards": [
+                {"cardName": "Mountain", "amount": 24},
+                {"cardName": "Raging Goblin", "amount": 12},
+                {"cardName": "Goblin Piker", "amount": 12},
+                {"cardName": "Lightning Bolt", "amount": 12},
+            ],
+            "sideboard": [],
+        })
+    } else {
+        json!({
+            "name": "Constructed Green",
+            "cards": [
+                {"cardName": "Forest", "amount": 24},
+                {"cardName": "Llanowar Elves", "amount": 12},
+                {"cardName": "Grizzly Bears", "amount": 12},
+                {"cardName": "Giant Growth", "amount": 12},
+            ],
+            "sideboard": [],
+        })
     }
 }
 

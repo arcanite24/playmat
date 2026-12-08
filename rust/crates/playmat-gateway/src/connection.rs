@@ -277,6 +277,15 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
                             app.hosts.start(&event, subscriber, user, app.config.java_url.clone());
                             continue;
                         }
+                        if app.hosts.enabled && event.get("method").and_then(Value::as_str) == Some("HOST_GAME_QUIT") {
+                            let user = shared.caller.lock().unwrap().user.clone();
+                            if let Some(hosted) = event["objectId"].as_str().and_then(|g| app.hosts.get(g)) {
+                                if let Some(seat) = hosted.seat_of(user.as_deref()) {
+                                    hosted.call(seat, playmat_host::Call::Quit);
+                                }
+                            }
+                            continue;
+                        }
                         let Value::Object(mut event) = event else { continue };
                         let text = {
                             let mut states = shared.states.lock().unwrap();

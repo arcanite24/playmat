@@ -790,6 +790,7 @@ async fn report(
                         eff.match_winner.as_deref(),
                         &seat_wins,
                     );
+                    platform.flush_event_callbacks();
                     platform.record_standalone_career_payout(&game_id, eff, &end.reason, end.turns).await;
                 }
             }
@@ -824,6 +825,11 @@ async fn turn(
                 ],
             };
             let _ = games.call(&playmat_protocol::handlers::Caller::default(), &req).await;
+        }
+        if let Some(solo) = platform.as_ref().and_then(|p| p.solo.as_ref()) {
+            let turn_num = data["turn"].as_i64().unwrap_or(0);
+            let active = data["activePlayerId"].as_str().unwrap_or("");
+            solo.record_turn(&game_id, None, turn_num, active, &data["line"]).await;
         }
         return;
     };
@@ -1463,6 +1469,16 @@ mod tests {
             panic!("expected ladderPlay");
         };
         let ladder_tid = l_play["tableId"].as_str().unwrap().to_string();
+        // ladderPlay now spawns a real lobby table and pushes HOST_GAME + START_GAME to Alice
+        let playmat_platform::session::PushEvent::Event(ladder_host_evt) = rx_a.try_recv().unwrap() else {
+            panic!("expected ladderPlay HOST_GAME");
+        };
+        assert_eq!(ladder_host_evt["method"], "HOST_GAME");
+        assert_eq!(ladder_host_evt["data"]["tableId"], ladder_tid);
+        let playmat_platform::session::PushEvent::Event(ladder_start_evt) = rx_a.try_recv().unwrap() else {
+            panic!("expected ladderPlay START_GAME");
+        };
+        assert_eq!(ladder_start_evt["method"], "START_GAME");
 
         // Launch a lobby table carrying tournament + ladder + careerPayout metadata
         let Outcome::Result(tv) = lobby

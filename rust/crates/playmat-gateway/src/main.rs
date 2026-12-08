@@ -120,6 +120,8 @@ async fn main() {
     )
     .await
     .expect("career modes manager");
+    career_modes.set_lobby(lobby.clone());
+    ladder.set_career(career_modes.pool().clone());
     sessions.set_career(career_modes.pool().clone());
     let admin_live = playmat_platform::admin_live::AdminLiveManager::new(sessions.clone(), lobby.clone());
     let lobby_for_app = lobby.clone();
