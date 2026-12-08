@@ -235,7 +235,8 @@ EFFECTS = {
 }
 
 # the abilities `GainAbilityControlledSpellsEffect` can give that the engine reads through `Game::spell_grants`
-SPELL_GRANTED = {'ConvokeAbility', 'ImproviseAbility', 'DelveAbility', 'LifelinkAbility', 'DeathtouchAbility'}
+SPELL_GRANTED = {'ConvokeAbility', 'ImproviseAbility', 'DelveAbility', 'LifelinkAbility', 'DeathtouchAbility',
+                 'CascadeAbility'}
 
 COUNTS = {'CreaturesYouControlCount.PLURAL': 'creatures_you_control',
           'CreaturesYouControlCount.SINGULAR': 'creatures_you_control',
@@ -1015,7 +1016,8 @@ TOKENS = os.path.join(ROOT, 'Mage', 'src', 'main', 'java', 'mage', 'game', 'perm
 
 # an emblem's static effect lasts the game: as long as its source is there, like a permanent's
 DURATIONS = {'Duration.EndOfTurn': 'EndOfTurn', 'Duration.WhileOnBattlefield': 'WhileOnBattlefield',
-             'Duration.EndOfGame': 'WhileOnBattlefield', 'Duration.UntilYourNextTurn': 'UntilYourNextTurn'}
+             'Duration.WhileOnStack': 'WhileOnStack', 'Duration.EndOfGame': 'WhileOnBattlefield',
+             'Duration.UntilYourNextTurn': 'UntilYourNextTurn'}
 
 STATIC_FILTERS = os.path.join(ROOT, 'Mage', 'src', 'main', 'java', 'mage', 'filter', 'StaticFilters.java')
 
@@ -1206,7 +1208,7 @@ def predicate(text, subtypes):
     if (m := re.fullmatch(r'new AbilityPredicate\((\w+)\.class\)', text)) and m.group(1) in KEYWORDS:
         return {'p': 'ability', 'a': {'class': m.group(1)}}
     # one with parameters: any of that class (the engine's ability of that name)
-    if (m := re.fullmatch(r'new AbilityPredicate\((Toxic|Kicker|Cycling|Awaken|Disturb|Flashback)Ability\.class\)', text)):
+    if (m := re.fullmatch(r'new AbilityPredicate\((Toxic|Kicker|Cycling|Awaken|Disturb|Flashback|Cascade)Ability\.class\)', text)):
         return {'p': 'ability_class', 'class': m.group(1) + 'Ability'}
     if (m := re.fullmatch(r'new NamePredicate\("([^"]*)"\)', text)):
         return {'p': 'name', 'n': m.group(1)}
@@ -3972,6 +3974,9 @@ class Translator:
                 canonical(args[0].strip())):
             return {'class': 'ConditionalAsThoughEffect', 'effect': {'class': 'CastAsThoughItHadFlashSourceEffect'},
                     'condition': self.condition(args[1].strip())}
+        if cls == 'GainAbilitySourceEffect' and len(args) == 3 and args[1].strip() == 'Duration.WhileOnStack' \
+                and args[2].strip() == 'true':
+            return {'class': 'GainAbilitySourceEffect', 'ability': self.ability(args[0]), 'duration': 'WhileOnStack'}
         # (the engine's enchanted-loses-all is unconditional)
         if cls == 'ConditionalContinuousEffect' and args and 'LoseAllAbilitiesAttachedEffect' in args[0]:
             raise Unsupported('conditional LoseAllAbilitiesAttachedEffect')
@@ -6023,7 +6028,7 @@ class Translator:
             return {'class': cls}
         if cls == 'SimpleStaticAbility' and args == ['Zone.HAND', 'new DiscardOntoBattlefieldEffect()']:
             args = args[1:]
-        if cls == 'SimpleStaticAbility' and len(args) == 2 and (args[0] in ('Zone.ALL', 'Zone.BATTLEFIELD', 'Zone.COMMAND') or (args[0] == 'Zone.STACK' and ('CantBeCounteredSourceEffect' in args[1] or args[1].strip() == 'new BanefireCantCounterEffect()' or(self.vars.get(args[1].strip()) or {}).get('class') == 'CantBeCounteredSourceEffect' or ((self.vars.get(args[1].strip()) or {}).get('effect') or {}).get('class') == 'CantBeCounteredSourceEffect'))):
+        if cls == 'SimpleStaticAbility' and len(args) == 2 and (args[0] in ('Zone.ALL', 'Zone.BATTLEFIELD', 'Zone.COMMAND') or (args[0] == 'Zone.STACK' and ('CantBeCounteredSourceEffect' in args[1] or 'CascadeAbility' in args[1] or args[1].strip() == 'new BanefireCantCounterEffect()' or(self.vars.get(args[1].strip()) or {}).get('class') == 'CantBeCounteredSourceEffect' or ((self.vars.get(args[1].strip()) or {}).get('effect') or {}).get('class') == 'CantBeCounteredSourceEffect'))):
             args = args[1:]
         # "you may cast this from exile / your graveyard" (`Zone.EXILED`, `Zone.GRAVEYARD`): an as-though handler of
         # the card's own, which checks the zone itself (`.in_any_zone()`)
@@ -7542,6 +7547,12 @@ class Translator:
         if cls == 'WardAbility' and n in (1, 2) and (n == 1 or args[1] in ('true', 'false')):
             return {'class': 'WardAbility', 'java': cls, 'hint': n == 1 or args[1] == 'true',
                     'effects': [{'class': 'CounterUnlessPaysEffect', 'cost': [self.cost(args[0])]}]}
+        if cls == 'CascadeAbility' and args in ([], ['false'], ['true']):
+            with_reminder = not args or args[0] == 'true'
+            rule = ('cascade <i>(When you cast this spell, exile cards from the top of your library until you exile a'
+                    ' nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards'
+                    ' on the bottom of your library in a random order.)</i>') if with_reminder else 'cascade'
+            return {'class': 'CascadeAbility', 'java': cls, 'rule': rule}
         if cls == 'ChannelAbility' and n == 2 and re.fullmatch(r'"(\{[^"]*\})"', args[0]):
             return {'class': 'ChannelAbility', 'java': cls, 'cost': [{'class': 'ManaCost', 'cost': args[0][1:-1]},
                                                                      {'class': 'DiscardSourceCost'}],

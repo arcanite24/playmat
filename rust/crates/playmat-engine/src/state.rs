@@ -2679,6 +2679,7 @@ impl Game {
                 o.def.abilities.iter().any(named)
                     || (o.zone == Zone::Battlefield
                         && self.grants.iter().any(|g| g.target == id && g.zcc == o.zcc && named(&g.ability)))
+                    || (o.zone == Zone::Stack && self.spell_grants(id).iter().any(named))
             }
             Pred::Name { n } => o.name() == n,
             Pred::PermanentCard => o.def.is_permanent_card(),
@@ -2761,13 +2762,13 @@ impl Game {
                 "triggered" => {
                     item.delayed.is_some()
                         || item.ability.is_some_and(|(k, _)| {
-                            matches!(self.item_def(item).abilities.get(k), Some(AbilityDef::TriggeredAbility { .. }))
+                            self.item_def(item).abilities.get(k).is_some_and(|a| a.triggered().is_some())
                         })
                 }
                 _ => {
                     item.delayed.is_none()
                         && item.ability.is_some_and(|(k, _)| {
-                            !matches!(self.item_def(item).abilities.get(k), Some(AbilityDef::TriggeredAbility { .. }))
+                            self.item_def(item).abilities.get(k).is_none_or(|a| a.triggered().is_none())
                         })
                 }
             },
@@ -3002,7 +3003,7 @@ impl Game {
     }
 
     /// The abilities statics give a card outside the battlefield and a spell (`GainAbilityControlledSpellsEffect`, as
-    /// `GameState.addOtherAbility`: after its own, by source)
+    /// `GameState.addOtherAbility`: after its own, by source; `WhileOnStack` self-grants on the stack too)
     pub fn spell_grants(&self, id: ObjId) -> Vec<AbilityDef> {
         let o = self.obj(id);
         let mut out: Vec<AbilityDef> = Vec::new();
@@ -3011,6 +3012,32 @@ impl Game {
             return out;
         }
         SPELL_GRANTS_BUSY.with(|b| b.set(true));
+        let push_grant = |ability: &AbilityDef, out: &mut Vec<AbilityDef>| {
+            // MTG 702.84c: each instance of cascade triggers separately, so never deduplicate CascadeAbility.
+            let is_cascade = matches!(ability, AbilityDef::CascadeAbility { .. });
+            if is_cascade || (!o.has(ability) && !out.contains(ability)) {
+                out.push(ability.clone());
+            }
+        };
+        if o.zone == Zone::Stack {
+            for a in &o.def.abilities {
+                let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+                for e in effects {
+                    let e = match e {
+                        EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                            if !self.condition_holds(Some(condition), o.controller, id) {
+                                continue;
+                            }
+                            &**effect
+                        }
+                        _ => e,
+                    };
+                    if let EffectDef::GainAbilitySourceEffect { ability, duration: Duration::WhileOnStack } = e {
+                        push_grant(ability, &mut out);
+                    }
+                }
+            }
+        }
         for src in self.battlefield.iter() {
             let s = self.obj(*src);
             let seat = s.controller;
@@ -3025,12 +3052,20 @@ impl Game {
             for a in &s.def.abilities {
                 let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
                 for e in effects {
-                    if let EffectDef::GainAbilityControlledSpellsEffect { ability, filter } = e {
-                        if !o.has(ability)
-                            && !out.contains(ability)
-                            && self.filter_matches(filter, seat, Some(*src), id)
+                    let e = match e {
+                        EffectDef::ConditionalContinuousEffect { effect, condition }
+                            if matches!(**effect, EffectDef::GainAbilityControlledSpellsEffect { .. }) =>
                         {
-                            out.push((**ability).clone());
+                            if !self.condition_holds(Some(condition), seat, *src) {
+                                continue;
+                            }
+                            &**effect
+                        }
+                        _ => e,
+                    };
+                    if let EffectDef::GainAbilityControlledSpellsEffect { ability, filter } = e {
+                        if self.filter_matches(filter, seat, Some(*src), id) {
+                            push_grant(ability, &mut out);
                         }
                     }
                 }
@@ -4672,7 +4707,9 @@ impl Game {
                     && self.obj(id).controller == you
                     && self.filter_matches(filter, you, Some(src), id)
             }
-            EffectDef::GainAbilitySourceEffect { ability: given, .. } => **given == *ability && id == src,
+            EffectDef::GainAbilitySourceEffect { ability: given, duration } => {
+                *duration != Duration::WhileOnStack && **given == *ability && id == src
+            }
             EffectDef::GainAbilityAttachedEffect { ability: given } => {
                 **given == *ability && self.attached(src) == Some(id)
             }

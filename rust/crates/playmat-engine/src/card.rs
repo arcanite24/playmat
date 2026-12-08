@@ -385,6 +385,7 @@ fn one() -> usize {
 pub enum Duration {
     EndOfTurn,
     WhileOnBattlefield,
+    WhileOnStack,
     UntilYourNextTurn,
 }
 
@@ -3972,6 +3973,9 @@ pub enum EffectDef {
     DiscoverEffect {
         amount: i32,
     },
+    /// cascade: exile cards from the top of your library until a nonland card with mana value less than the source
+    /// spell's mana value; you may cast it without paying its mana cost; the rest on the bottom in a random order
+    CascadeEffect,
     /// a static: this assigns combat damage equal to its toughness rather than its power
     CombatDamageByToughnessSourceEffect {
         duration: Duration,
@@ -5849,6 +5853,13 @@ pub enum AbilityDef {
         effects: Vec<EffectDef>,
         rule: String,
     },
+    /// cascade: when you cast this spell, exile cards from the top of your library until you exile a nonland card
+    /// whose mana value is less than this spell's; you may cast it without paying its mana cost; put the rest on the
+    /// bottom in a random order (`CascadeAbility`)
+    CascadeAbility {
+        #[serde(default)]
+        rule: String,
+    },
     /// this can't block
     CantBlockAbility,
     /// this can't be blocked by creatures with power 2 or less
@@ -6283,6 +6294,11 @@ impl AbilityDef {
                 Some((rule, effects, targets, *optional))
             }
             AbilityDef::WardAbility { effects, rule } => Some((rule, effects, &[], false)),
+            AbilityDef::CascadeAbility { rule } => {
+                const CASCADE: &[EffectDef] = &[EffectDef::CascadeEffect];
+                let rule = if rule.is_empty() { "cascade" } else { rule.as_str() };
+                Some((rule, CASCADE, &[], false))
+            }
             _ => None,
         }
     }

@@ -1143,6 +1143,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::IndestructibleAbility => "Indestructible",
             A::FlashAbility => "Flash",
             A::WardAbility { rule, .. }
+            | A::CascadeAbility { rule }
             | A::ColoredManaAbility { rule, .. }
             | A::SimpleActivatedAbility { rule, .. }
             | A::GiveManaAbilityAndCastSourceAbility { rule, .. }
@@ -1162,6 +1163,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::AnyColorManaAbility { amount: 1, effects, cost, .. } if effects.is_empty() && cost.is_empty() => {
                 "{T}: Add one mana of any color."
             }
+            A::CascadeAbility { .. } => "Cascade",
             A::ProtectionFromColorAbility { c } => {
                 return Some(format!("Protection from {}", color_name(*c)));
             }
@@ -1675,7 +1677,7 @@ fn stack_view(game: &Game, names: &[&str]) -> Value {
             let def = game.item_def(item);
             let ability = item.ability.and_then(|(k, _)| def.abilities.get(k));
             let rule = item_rule(game, item).replace("{this}", &o.def.name);
-            let triggered = item.delayed.is_some() || ability.is_some_and(|a| a.trigger().is_some());
+            let triggered = item.delayed.is_some() || ability.is_some_and(|a| a.triggered().is_some());
             let kind = if o.token { "ABILITY_STACK_FROM_TOKEN" } else { "ABILITY_STACK_FROM_CARD" };
             // (the decision log places a spell on the stack, not an ability's source; a token gone is nowhere)
             let source_ref = match reference(game, item.card) {
@@ -2031,6 +2033,7 @@ pub fn item_rule(game: &Game, item: &crate::state::StackItem) -> String {
                 .filter(|r| !r.is_empty())
                 .map(str::to_string)
                 .or_else(|| ability_rules(game, item.card).and_then(|r| r.get(k).cloned()))
+                .or_else(|| ability.and_then(ability_rule))
                 .unwrap_or_default();
             game.that_player_rule(item, &rule)
         }

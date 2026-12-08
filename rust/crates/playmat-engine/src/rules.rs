@@ -6847,8 +6847,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         .find(|i| i.card == spell && i.ability.is_none() && i.delayed.is_none())
         .map_or(0, |i| i.replicated);
     // (controlled by the spell's caster, who may not own it: Nita's cast from an opponent's graveyard)
-    let caster = game.stack.iter().rev().find(|i| i.card == spell && i.ability.is_none() && i.delayed.is_none());
-    let caster = caster.map(|i| i.controller);
+    let spell_item = game.stack.iter().rev().find(|i| i.card == spell && i.ability.is_none() && i.delayed.is_none());
+    let caster = spell_item.map(|i| i.controller);
+    let spell_x = spell_item.map_or(0, |i| i.x);
     fired.extend(
         game.triggers(
             [spell],
@@ -6862,11 +6863,34 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             t
         }),
     );
+    // cascade (own and granted): each instance triggers separately (MTG 702.84c)
+    let granted_cascades: Vec<AbilityDef> =
+        game.spell_grants(spell).into_iter().filter(|a| matches!(a, AbilityDef::CascadeAbility { .. })).collect();
+    let spell_obj = game.obj(spell);
+    let cascade_zcc = spell_obj.zcc;
+    let cascade_ctrl = caster.unwrap_or(spell_obj.controller);
+    let cascade_face = if granted_cascades.is_empty() {
+        None
+    } else {
+        let mut def = (*spell_obj.def).clone();
+        def.abilities.extend(granted_cascades);
+        Some(Arc::new(def))
+    };
+    let cascade_def = cascade_face.as_ref().unwrap_or(&spell_obj.def);
+    fired.extend(
+        cascade_def.abilities.iter().enumerate().filter(|(_, a)| matches!(a, AbilityDef::CascadeAbility { .. })).map(
+            |(i, _)| StackItem {
+                ability: Some((i, cascade_zcc)),
+                def: cascade_face.clone(),
+                ..StackItem::spell(spell, cascade_ctrl)
+            },
+        ),
+    );
     fired.sort_by_key(|t| game.trigger_key(t));
     // the spell's mana value, X included (Shark Typhoon's "that spell's mana value")
     let spell_mv = {
         let c = game.obj(spell).def.printed();
-        c.mana_value() as i32 + game.stack.last().map_or(0, |t| t.x) * c.x as i32
+        c.mana_value() as i32 + spell_x * c.x as i32
     };
     let opus = game.obj(spell).mana_spent >= 5;
     let spell_zcc = game.obj(spell).zcc;
@@ -16888,6 +16912,11 @@ fn apply_each_effect(
             }
             EffectDef::DiscoverEffect { amount } => {
                 if !discover(game, d, controller, *amount) {
+                    return;
+                }
+            }
+            EffectDef::CascadeEffect => {
+                if !cascade(game, d, controller, item.x) {
                     return;
                 }
             }
@@ -28553,6 +28582,97 @@ fn discover(game: &mut Game, d: &mut dyn Decider, seat: Seat, n: i32) -> bool {
     put_on_library(game, d, seat, &rest, false, false)
 }
 
+/// Cascade (MTG 702.84a): cards exiled from the top until a nonland card with mana value strictly less than
+/// `source_mv` is exiled, which may be cast without paying its mana cost (checking castable half/face MV `< source_mv`
+/// for MDFC, Room/split, and Adventure cards); unlike `discover`, a declined or uncast card stays in exile and goes to
+/// the bottom of the library with the rest in a random order. False: the decider stopped.
+fn cascade(game: &mut Game, d: &mut dyn Decider, seat: Seat, source_mv: i32) -> bool {
+    let mut exiled = Vec::new();
+    let mut hit = None;
+    for c in game.player(seat).library.clone() {
+        game.move_to(c, Zone::Exile);
+        exiled.push(c);
+        let def = &game.obj(c).def;
+        if !def.is(CardType::Land) && (def.mana_value() as i32) < source_mv {
+            hit = Some(c);
+            break;
+        }
+    }
+    if let Some(card) = hit {
+        let mut parts = log::object(game, card);
+        if let Some(p) = game.obj(card).def.prepare.clone().filter(|p| (p.mana_value() as i32) < source_mv) {
+            let r = crate::view::stack_ref(game, card);
+            parts = format!(
+                "{} or <font color='{}' object_id='{r}f1'>{}</font> [{r}f1]",
+                parts,
+                crate::prompt::log_color(&p.colors),
+                p.name
+            );
+        }
+        let message = format!("Cast spell without paying its mana cost ({})?", parts);
+        let yes = loop {
+            match ask(game, d, seat, &Query::YesNo { message: message.clone() }) {
+                Answer::Bool(b) => break b,
+                Answer::Stop => return false,
+                _ => {}
+            }
+        };
+        if yes {
+            let full = game.obj(card).def.clone();
+            if !full.room.is_empty() {
+                let options: Vec<usize> = (0..full.room.len())
+                    .filter(|k| !full.room[*k].is(CardType::Land) && (full.room[*k].mana_value() as i32) < source_mv)
+                    .collect();
+                if !options.is_empty() {
+                    match ask(game, d, seat, &Query::ChooseAbility { source: card, abilities: options.clone() }) {
+                        Answer::Ability(o, k) if o == card && options.contains(&k) => {
+                            let before = game.clone();
+                            let o = game.obj_mut(card);
+                            o.adventurer = Some(full.clone());
+                            o.def = full.room[k].clone();
+                            o.room_cast = Some(k);
+                            if !cast_free(game, d, seat, card) {
+                                *game = before;
+                            }
+                        }
+                        Answer::Stop => return false,
+                        _ => {}
+                    }
+                }
+            } else if full.back.as_ref().is_some_and(|b| !b.is(CardType::Land) && (b.mana_value() as i32) < source_mv) {
+                cast_free_face(game, d, seat, card);
+            } else if let Some(adventure) =
+                full.adventure.clone().filter(|a| !a.is(CardType::Land) && (a.mana_value() as i32) < source_mv)
+            {
+                let options = vec![0, 1];
+                match ask(game, d, seat, &Query::ChooseAbility { source: card, abilities: options.clone() }) {
+                    Answer::Ability(o, 0) if o == card => {
+                        let before = game.clone();
+                        let o = game.obj_mut(card);
+                        o.adventurer = Some(full);
+                        o.def = adventure;
+                        if !cast_free(game, d, seat, card) {
+                            *game = before;
+                        }
+                    }
+                    Answer::Ability(o, 1) if o == card => {
+                        cast_free(game, d, seat, card);
+                    }
+                    Answer::Stop => return false,
+                    _ => {}
+                }
+            } else {
+                cast_free(game, d, seat, card);
+            }
+            if d.stopped() {
+                return false;
+            }
+        }
+    }
+    let rest: Vec<ObjId> = exiled.into_iter().filter(|c| game.obj(*c).zone == Zone::Exile).collect();
+    put_on_library(game, d, seat, &rest, false, false)
+}
+
 /// The end of `doManifestDread`, after the manifest: the rest of the top cards still in the library into the
 /// graveyard, then `ManifestedDreadEvent` ("whenever you manifest dread"), its triggers pointing at the cards it put
 /// there (`FixedTargets`)
@@ -31184,5 +31304,312 @@ mod tests {
         assert!(game.has_subtype(bears, "Bear"));
         assert!(!game.has_subtype(bears, "Island"));
         assert!(!game.obj(bears).def.abilities.iter().any(|a| matches!(a, AbilityDef::BlueManaAbility { .. })));
+    }
+
+    fn cascade_test_db() -> crate::card::CardDb {
+        let (db, errors) = crate::card::CardDb::load_json(
+            r#"[
+                {"name":"Forest","cost":"","types":["LAND"],"subtypes":["Forest"],"abilities":[{"class":"GreenManaAbility"}]},
+                {"name":"Bear Cub","cost":"{1}{G}","types":["CREATURE"],"subtypes":["Bear"],"power":2,"toughness":2,"abilities":[{"class":"SpellAbility"}]},
+                {"name":"Air Elemental","cost":"{3}{U}{U}","types":["CREATURE"],"subtypes":["Elemental"],"power":4,"toughness":4,"abilities":[{"class":"SpellAbility"}]},
+                {"name":"Four Drop","cost":"{2}{R}{G}","types":["CREATURE"],"subtypes":["Beast"],"power":4,"toughness":4,"abilities":[{"class":"SpellAbility"}]},
+                {"name":"Bloodbraid Elf","cost":"{2}{R}{G}","types":["CREATURE"],"subtypes":["Elf","Berserker"],"power":3,"toughness":2,"abilities":[{"class":"SpellAbility"},{"class":"HasteAbility"},{"class":"CascadeAbility","rule":"cascade"}]},
+                {"name":"Maelstrom Wanderer","cost":"{5}{G}{U}{R}","types":["CREATURE"],"subtypes":["Elemental"],"supertypes":["LEGENDARY"],"power":7,"toughness":5,"abilities":[{"class":"SpellAbility"},{"class":"CascadeAbility","rule":"cascade"},{"class":"CascadeAbility","rule":"cascade"}]},
+                {"name":"Zhulodok, Void Gorger","cost":"{5}{C}","types":["CREATURE"],"subtypes":["Eldrazi"],"supertypes":["LEGENDARY"],"power":7,"toughness":4,"abilities":[{"class":"SpellAbility"},{"class":"SimpleStaticAbility","effects":[{"class":"GainAbilityControlledSpellsEffect","ability":{"class":"CascadeAbility","rule":"cascade"},"filter":[{"p":"not","x":{"p":"type","t":"LAND"}},{"p":"colorless"},{"p":"cast_from","zone":"hand"},{"p":"mv","cmp":"MORE_THAN","n":6}]},{"class":"GainAbilityControlledSpellsEffect","ability":{"class":"CascadeAbility","rule":"cascade"},"filter":[{"p":"not","x":{"p":"type","t":"LAND"}},{"p":"colorless"},{"p":"cast_from","zone":"hand"},{"p":"mv","cmp":"MORE_THAN","n":6}]}],"rule":"Colorless spells you cast from your hand with mana value 7 or greater have \"Cascade, cascade.\""}]},
+                {"name":"Colorless Seven","cost":"{7}","types":["ARTIFACT","CREATURE"],"subtypes":["Golem"],"power":7,"toughness":7,"abilities":[{"class":"SpellAbility"}]},
+                {"name":"Sliver Granter","cost":"{W}{U}{B}{R}{G}","types":["CREATURE"],"subtypes":["Sliver"],"power":7,"toughness":7,"abilities":[{"class":"SpellAbility"},{"class":"CascadeAbility","rule":"cascade"},{"class":"SimpleStaticAbility","effects":[{"class":"GainAbilityControlledSpellsEffect","ability":{"class":"CascadeAbility","rule":"cascade"},"filter":[{"p":"not","x":{"p":"type","t":"LAND"}},{"p":"subtype","s":"Sliver"}]}],"rule":"Sliver spells you cast have cascade."}]},
+                {"name":"Cascade Sliver","cost":"{3}{R}","types":["CREATURE"],"subtypes":["Sliver"],"power":3,"toughness":2,"abilities":[{"class":"SpellAbility"},{"class":"CascadeAbility","rule":"cascade"}]},
+                {"name":"The First Doctor","cost":"{1}{W}{U}","types":["CREATURE"],"subtypes":["Time Lord","Doctor"],"supertypes":["LEGENDARY"],"power":2,"toughness":2,"abilities":[{"class":"SpellAbility"},{"class":"TriggeredAbility","on":{"e":"spell_cast","filter":[{"p":"ability_class","class":"CascadeAbility"}],"who":"you"},"effects":[{"class":"AddCountersTargetEffect","counter":{"name":"+1/+1","amount":1}}],"targets":[{"class":"TargetPermanent","filter":[{"p":"type","t":"CREATURE"}]}],"optional":false,"rule":"Whenever you cast a spell with cascade, put a +1/+1 counter on target creature."}]},
+                {"name":"Bloodbraid Marauder","cost":"{1}{R}","types":["CREATURE"],"subtypes":["Human","Berserker"],"power":3,"toughness":1,"abilities":[{"class":"SpellAbility"},{"class":"SimpleStaticAbility","effects":[{"class":"ConditionalContinuousEffect","condition":{"c":"delirium"},"effect":{"class":"GainAbilitySourceEffect","ability":{"class":"CascadeAbility","rule":"cascade"},"duration":"WhileOnStack"}}],"rule":"Delirium"}]} ,
+                {"name":"Split MDFC","cost":"{1}{B}","types":["CREATURE"],"subtypes":["God"],"power":2,"toughness":1,"abilities":[{"class":"SpellAbility"}],"back":{"name":"Expensive Planeswalker","cost":"{5}{B}{R}","types":["PLANESWALKER"],"loyalty":5,"abilities":[{"class":"SpellAbility"}]}},
+                {"name":"Shock Instant","cost":"{R}","types":["INSTANT"],"abilities":[{"class":"SpellAbility"}],"spell":{"effects":[{"class":"DamageTargetEffect","amount":2}],"targets":[{"class":"TargetAnyTarget"}]}},
+                {"name":"Bolt Enchantment","cost":"{G}","types":["ENCHANTMENT"],"abilities":[{"class":"SpellAbility"}]},
+                {"name":"Artifact One","cost":"{1}","types":["ARTIFACT"],"abilities":[{"class":"SpellAbility"}]}
+            ]"#,
+        )
+        .unwrap();
+        assert!(errors.is_empty(), "test db errors: {errors:?}");
+        db
+    }
+
+    #[test]
+    fn cascade_exiles_lands_and_higher_or_equal_mv_casts_lower_mv_and_bottoms_rest() {
+        let db = cascade_test_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let forest = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Library);
+        let equal_mv = game.create_obj(db.get("Four Drop").unwrap(), 0, Zone::Library);
+        let higher_mv = game.create_obj(db.get("Air Elemental").unwrap(), 0, Zone::Library);
+        let bear = game.create_obj(db.get("Bear Cub").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library = vec![forest, equal_mv, higher_mv, bear];
+
+        let bbe = game.create_obj(db.get("Bloodbraid Elf").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(bbe);
+        game.player_mut(0).mana_pool.colorless = 2;
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+        game.player_mut(0).mana_pool.colored[Color::G.index()] = 1;
+
+        struct AcceptCascade;
+        impl Decider for AcceptCascade {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.starts_with("Cast spell without paying") => Answer::Bool(true),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = AcceptCascade;
+        assert!(cast(&mut game, &mut d, 0, bbe));
+        check_state_and_triggered(&mut game, &mut d);
+
+        assert_eq!(game.stack.len(), 2);
+        let trig = game.stack.last().unwrap();
+        assert_eq!(trig.x, 4);
+        assert_eq!(crate::view::item_rule(&game, trig), "cascade");
+
+        resolve_top(&mut game, &mut d);
+        // Bear Cub was cast for free onto the stack; Forest, Four Drop (equal MV 4), and Air Elemental (5) go to bottom.
+        assert_eq!(game.obj(bear).zone, Zone::Stack);
+        assert_eq!(game.stack.len(), 2);
+        assert!(game.player(0).hand.is_empty());
+        assert_eq!(game.player(0).library.len(), 3);
+        for c in [forest, equal_mv, higher_mv] {
+            assert_eq!(game.obj(c).zone, Zone::Library);
+        }
+
+        // Resolve Bear Cub and Bloodbraid Elf.
+        resolve_top(&mut game, &mut d);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(bear).zone, Zone::Battlefield);
+        assert_eq!(game.obj(bbe).zone, Zone::Battlefield);
+    }
+
+    #[test]
+    fn cascade_decline_puts_hit_card_on_bottom_not_hand() {
+        let db = cascade_test_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let forest = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Library);
+        let bear = game.create_obj(db.get("Bear Cub").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library = vec![forest, bear];
+
+        let bbe = game.create_obj(db.get("Bloodbraid Elf").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(bbe);
+        game.player_mut(0).mana_pool.colorless = 2;
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+        game.player_mut(0).mana_pool.colored[Color::G.index()] = 1;
+
+        let mut d = Passer;
+        assert!(cast(&mut game, &mut d, 0, bbe));
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 2);
+
+        // Passer declines YesNo; hit card must go to bottom of library, not hand or exile.
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        assert!(game.player(0).hand.is_empty());
+        assert_eq!(game.player(0).library.len(), 2);
+        assert_eq!(game.obj(forest).zone, Zone::Library);
+        assert_eq!(game.obj(bear).zone, Zone::Library);
+    }
+
+    #[test]
+    fn multiple_cascades_and_granted_cascade_trigger_separately() {
+        let db = cascade_test_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Part 1: Innate double cascade (Maelstrom Wanderer)
+        let bear1 = game.create_obj(db.get("Bear Cub").unwrap(), 0, Zone::Library);
+        let bear2 = game.create_obj(db.get("Bear Cub").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library = vec![bear1, bear2];
+
+        let wanderer = game.create_obj(db.get("Maelstrom Wanderer").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(wanderer);
+        game.player_mut(0).mana_pool.colorless = 5;
+        game.player_mut(0).mana_pool.colored[Color::G.index()] = 1;
+        game.player_mut(0).mana_pool.colored[Color::U.index()] = 1;
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+
+        struct AcceptAll;
+        impl Decider for AcceptAll {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.starts_with("Cast spell without paying") => Answer::Bool(true),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = AcceptAll;
+        assert!(cast(&mut game, &mut d, 0, wanderer));
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 3);
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut d);
+            check_state_and_triggered(&mut game, &mut d);
+        }
+        assert_eq!(game.obj(bear1).zone, Zone::Battlefield);
+        assert_eq!(game.obj(bear2).zone, Zone::Battlefield);
+        assert_eq!(game.obj(wanderer).zone, Zone::Battlefield);
+
+        // Part 2: Zhulodok grants cascade twice + The First Doctor detects granted cascade
+        let zhulodok = on_battlefield(&mut game, &db, "Zhulodok, Void Gorger", 0);
+        let doctor = on_battlefield(&mut game, &db, "The First Doctor", 0);
+        let hit1 = game.create_obj(db.get("Bear Cub").unwrap(), 0, Zone::Library);
+        let hit2 = game.create_obj(db.get("Air Elemental").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library = vec![hit1, hit2];
+
+        let seven = game.create_obj(db.get("Colorless Seven").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(seven);
+        game.player_mut(0).mana_pool.colorless = 7;
+
+        struct PickDoctorTarget(ObjId);
+        impl Decider for PickDoctorTarget {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.starts_with("Cast spell without paying") => Answer::Bool(true),
+                    Query::PickTrigger { .. } => Answer::Trigger(0),
+                    Query::Target { objs, .. } if objs.contains(&self.0) => Answer::Obj(self.0),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d2 = PickDoctorTarget(zhulodok);
+        assert!(cast(&mut game, &mut d2, 0, seven));
+        check_state_and_triggered(&mut game, &mut d2);
+
+        // 1 spell + 2 granted Cascade triggers + 1 The First Doctor trigger = 4 stack items
+        assert_eq!(game.stack.len(), 4);
+        let cascade_items: Vec<_> = game
+            .stack
+            .iter()
+            .filter(|i| {
+                i.ability
+                    .and_then(|(k, _)| game.item_def(i).abilities.get(k))
+                    .is_some_and(|a| matches!(a, AbilityDef::CascadeAbility { .. }))
+            })
+            .collect();
+        assert_eq!(cascade_items.len(), 2);
+        for item in &cascade_items {
+            assert_eq!(crate::view::item_rule(&game, item), "cascade");
+            assert_eq!(item.x, 7);
+        }
+        // Stack view must render granted cascade without out-of-bounds panics.
+        let view = crate::view::game_view(&game, 0, &["P0", "P1"]);
+        assert!(view["stack"].is_object());
+
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut d2);
+            check_state_and_triggered(&mut game, &mut d2);
+        }
+        assert_eq!(game.obj(hit1).zone, Zone::Battlefield);
+        assert_eq!(game.obj(hit2).zone, Zone::Battlefield);
+        assert_eq!(game.obj(seven).zone, Zone::Battlefield);
+        assert_eq!(game.obj(zhulodok).counter("+1/+1"), 1);
+        assert_eq!(game.obj(doctor).zone, Zone::Battlefield);
+
+        // Part 3: Sliver Granter grants cascade even to Cascade Sliver which already has cascade
+        on_battlefield(&mut game, &db, "Sliver Granter", 0);
+        let sliver = game.create_obj(db.get("Cascade Sliver").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(sliver);
+        game.player_mut(0).mana_pool.colorless = 3;
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+        assert!(cast(&mut game, &mut d2, 0, sliver));
+        check_state_and_triggered(&mut game, &mut d2);
+        let sliver_cascades = game
+            .stack
+            .iter()
+            .filter(|i| {
+                i.card == sliver
+                    && i.ability
+                        .and_then(|(k, _)| game.item_def(i).abilities.get(k))
+                        .is_some_and(|a| matches!(a, AbilityDef::CascadeAbility { .. }))
+            })
+            .count();
+        assert_eq!(sliver_cascades, 2);
+    }
+
+    #[test]
+    fn cascade_mdfc_checks_face_mv_and_delirium_while_on_stack() {
+        let db = cascade_test_db();
+        let mut game = Game::new(2, 42);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // MDFC hit card: front is MV 2 (< 4), back is MV 7 (>= 4). Only front may be cast.
+        let mdfc = game.create_obj(db.get("Split MDFC").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library = vec![mdfc];
+
+        let bbe = game.create_obj(db.get("Bloodbraid Elf").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(bbe);
+        game.player_mut(0).mana_pool.colorless = 2;
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+        game.player_mut(0).mana_pool.colored[Color::G.index()] = 1;
+
+        struct FailIfChooseAbility;
+        impl Decider for FailIfChooseAbility {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::YesNo { message } if message.starts_with("Cast spell without paying") => Answer::Bool(true),
+                    Query::ChooseAbility { .. } => panic!("must not offer back face with MV >= source MV"),
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let mut d = FailIfChooseAbility;
+        assert!(cast(&mut game, &mut d, 0, bbe));
+        check_state_and_triggered(&mut game, &mut d);
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut d);
+            check_state_and_triggered(&mut game, &mut d);
+        }
+        assert_eq!(game.obj(mdfc).zone, Zone::Battlefield);
+        assert_eq!(game.obj(mdfc).name(), "Split MDFC");
+
+        // Bloodbraid Marauder without Delirium: does not cascade.
+        let marauder1 = game.create_obj(db.get("Bloodbraid Marauder").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(marauder1);
+        game.player_mut(0).mana_pool.colorless = 1;
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+        assert!(cast(&mut game, &mut d, 0, marauder1));
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 1);
+        resolve_top(&mut game, &mut d);
+
+        // Populate 4 card types in graveyard (Land, Instant, Enchantment, Artifact) -> Delirium!
+        for name in ["Forest", "Shock Instant", "Bolt Enchantment", "Artifact One"] {
+            let gy_card = game.create_obj(db.get(name).unwrap(), 0, Zone::Graveyard);
+            game.player_mut(0).graveyard.push(gy_card);
+        }
+        let one_drop = game.create_obj(db.get("Artifact One").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library = vec![one_drop];
+        let marauder2 = game.create_obj(db.get("Bloodbraid Marauder").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(marauder2);
+        game.player_mut(0).mana_pool.colorless = 1;
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+        assert!(cast(&mut game, &mut d, 0, marauder2));
+        check_state_and_triggered(&mut game, &mut d);
+        assert_eq!(game.stack.len(), 2);
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut d);
+            check_state_and_triggered(&mut game, &mut d);
+        }
+        assert_eq!(game.obj(one_drop).zone, Zone::Battlefield);
+        assert_eq!(game.obj(marauder2).zone, Zone::Battlefield);
+        // WhileOnStack ability must not leak onto the permanent on the battlefield.
+        assert!(!game.has_ability(marauder2, &AbilityDef::CascadeAbility { rule: "cascade".into() }));
     }
 }
