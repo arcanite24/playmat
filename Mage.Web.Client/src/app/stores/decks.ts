@@ -40,6 +40,8 @@ export interface RosterDeck {
   tags: string[];
   /** still being worked on (#200) */
   draft: boolean;
+  /** pinned to the top (#567) */
+  favorite: boolean;
 }
 
 const SELECTED_KEY = 'playmat.selectedDeck';
@@ -75,6 +77,7 @@ function summaryToRoster(deck: DeckSummary): RosterDeck {
     tokenArt: deck.tokenArt,
     tags: cleanTags(deck.tags),
     draft: !!deck.draft,
+    favorite: !!deck.favorite,
   };
 }
 
@@ -91,6 +94,7 @@ function starterToRoster(starter: StarterDeck): RosterDeck {
     starter,
     tags: [],
     draft: false,
+    favorite: false,
   };
 }
 
@@ -122,6 +126,8 @@ export interface DeckLibraryState {
   setTags(id: string, tags: string[]): Promise<void>;
   /** mark a saved deck as a draft, or as finished (#200) */
   setDraft(id: string, draft: boolean): Promise<void>;
+  /** pin or unpin a saved deck as a favorite (#567) */
+  setFavorite(id: string, favorite: boolean): Promise<void>;
   /** a saved deck as it is now, changed by `update` and saved under its own id */
   updateSaved(id: string, update: (deck: DeckCardLists) => DeckCardLists): Promise<void>;
   /** the full deck list of a roster deck (saved or starter) without saving anything */
@@ -323,6 +329,10 @@ export const useDecks = create<DeckLibraryState>((set, get) => ({
     await get().updateSaved(id, (deck) => ({ ...deck, draft: draft || undefined }));
   },
 
+  async setFavorite(id, favorite) {
+    await get().updateSaved(id, (deck) => ({ ...deck, favorite: favorite || undefined }));
+  },
+
   async updateSaved(id, update) {
     const deck = await deckStorage.loadDeck(id);
     if (!deck) throw new Error('That deck is no longer saved.');
@@ -346,7 +356,9 @@ export function rosterOf(state: Pick<DeckLibraryState, 'saved' | 'starters'>, hi
   const savedNames = new Set(state.saved.map((deck) => deck.name));
   const starterNames = new Set(state.starters.map((starter) => starter.name));
   // starters already saved by the player don't show twice: the copy stands in for them, and says where it came from
-  const saved = state.saved.map((deck) => (starterNames.has(deck.name) ? { ...deck, fromStarter: true } : deck));
+  const saved = state.saved
+    .map((deck) => (starterNames.has(deck.name) ? { ...deck, fromStarter: true } : deck))
+    .sort((a, b) => (a.favorite === b.favorite ? 0 : a.favorite ? -1 : 1));
   if (hideStarterDecks) return saved;
   return [...saved, ...state.starters.filter((starter) => !savedNames.has(starter.name)).map(starterToRoster)];
 }

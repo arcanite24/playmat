@@ -1,4 +1,4 @@
-import { ClipboardPaste, Cloud, CloudOff, Copy, Download, PencilLine, PencilRuler, RefreshCw, Trash2 } from 'lucide-react';
+import { ClipboardPaste, Cloud, CloudOff, Copy, Download, PencilLine, PencilRuler, RefreshCw, Star, Trash2 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { siteById } from '../../core/deckImport/sites';
@@ -48,6 +48,8 @@ export function DecksScreen() {
     const known = shelfFilter.tag && roster.some((deck) => deck.tags.some((tag) => tag.toLowerCase() === shelfFilter.tag!.toLowerCase()));
     return filterShelf(roster, { ...shelfFilter, tag: known ? shelfFilter.tag : null });
   }, [roster, shelfFilter]);
+  const favorites = useMemo(() => shelf.filter((deck) => deck.favorite), [shelf]);
+  const others = useMemo(() => shelf.filter((deck) => !deck.favorite), [shelf]);
   const [removing, setRemoving] = useState<RosterDeck | null>(null);
   const [updating, setUpdating] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<RosterDeck | null>(null);
@@ -126,22 +128,44 @@ export function DecksScreen() {
           </div>
         )}
         <ShelfFilterBar decks={roster} />
-        <div className={styles.grid} role="list">
+        <div className={styles.shelfScroll}>
           {decks.loaded && decks.saved.length === 0 && (
-            <p role="listitem" className={styles.emptyShelf}>
+            <p className={styles.emptyShelf}>
               <RichText text={t('decks.empty')} parts={{ keys: <kbd>{PASTE_KEYS}</kbd> }} />
             </p>
           )}
           {decks.loaded && roster.length > 0 && shelf.length === 0 && (
-            <p role="listitem" className={styles.emptyShelf}>{t('decks.filter.none')}</p>
+            <p className={styles.emptyShelf}>{t('decks.filter.none')}</p>
           )}
-          {shelf.map((deck) => (
-            <div key={deck.id} role="listitem" className={[styles.cell, deck.id === arrivedId ? styles.arrived : ''].join(' ')}>
-              <div onDoubleClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}`)}>
-                <DeckBox deck={deck} sleeve={sleeveFor(decks.sleeves, deck)} selected={deck.id === decks.selectedId} onSelect={() => selectDeck(deck.id)} />
+          {favorites.length > 0 && (
+            <section className={styles.favoritesSection} aria-label={t('decks.favorites')}>
+              <h3 className={styles.groupLabel}>
+                <Star size={13} fill="currentColor" aria-hidden="true" />
+                {t('decks.favorites')}
+              </h3>
+              <div className={styles.grid} role="list">
+                {favorites.map((deck) => (
+                  <div key={deck.id} role="listitem" className={[styles.cell, deck.id === arrivedId ? styles.arrived : ''].join(' ')}>
+                    <div onDoubleClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}`)}>
+                      <DeckBox deck={deck} sleeve={sleeveFor(decks.sleeves, deck)} selected={deck.id === decks.selectedId} onSelect={() => selectDeck(deck.id)} />
+                    </div>
+                  </div>
+                ))}
               </div>
+              {others.length > 0 && <hr className={styles.shelfDivider} />}
+            </section>
+          )}
+          {others.length > 0 && (
+            <div className={styles.grid} role="list">
+              {others.map((deck) => (
+                <div key={deck.id} role="listitem" className={[styles.cell, deck.id === arrivedId ? styles.arrived : ''].join(' ')}>
+                  <div onDoubleClick={() => navigate(`/decks/${encodeURIComponent(deck.id)}`)}>
+                    <DeckBox deck={deck} sleeve={sleeveFor(decks.sleeves, deck)} selected={deck.id === decks.selectedId} onSelect={() => selectDeck(deck.id)} />
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       </Zone>
 
@@ -198,6 +222,17 @@ export function DecksScreen() {
               {selected.starter ? t('decks.copyAndEdit') : t('decks.edit')}
             </Button>
             <div className={styles.actions}>
+              {!selected.starter && (
+                <Button
+                  variant="print"
+                  size="sm"
+                  icon={<Star size={16} fill={selected.favorite ? 'currentColor' : 'none'} />}
+                  aria-pressed={selected.favorite}
+                  onClick={() => void useDecks.getState().setFavorite(selected.id, !selected.favorite).catch((error) => notify(t('decks.tags.failed'), error instanceof Error ? error.message : String(error), 'error'))}
+                >
+                  {selected.favorite ? t('decks.favorite.on') : t('decks.favorite')}
+                </Button>
+              )}
               <ExportMenu getDeck={() => useDecks.getState().loadList(selected.id)} />
               <Button variant="print" size="sm" icon={<Copy size={16} />} onClick={() => void duplicate(selected)}>{t('decks.duplicate')}</Button>
               {!selected.starter && (
