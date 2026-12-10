@@ -6274,7 +6274,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         let x = loop {
             match ask(game, d, seat, &q) {
                 Answer::Int(n) if n >= 0 => break n,
-                Answer::Stop => return false,
+                Answer::Bool(false) | Answer::Stop => return false,
                 _ => {}
             }
         };
@@ -7861,7 +7861,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         let x = loop {
             match ask(game, d, seat, &q) {
                 Answer::Int(n) if n >= min => break n,
-                Answer::Stop => return false,
+                Answer::Bool(false) | Answer::Stop => return false,
                 _ => {}
             }
         };
@@ -7882,7 +7882,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         let x = loop {
             match ask(game, d, seat, &Query::Amount { min: 0, max }) {
                 Answer::Int(n) if (0..=max).contains(&n) => break n,
-                Answer::Stop => return false,
+                Answer::Bool(false) | Answer::Stop => return false,
                 _ => {}
             }
         };
@@ -7904,7 +7904,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
             loop {
                 match ask(game, d, seat, &Query::Amount { min: *min, max }) {
                     Answer::Int(n) if (*min..=max).contains(&n) => break n,
-                    Answer::Stop => return false,
+                    Answer::Bool(false) | Answer::Stop => return false,
                     _ => {}
                 }
             }
@@ -7919,7 +7919,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         let x = loop {
             match ask(game, d, seat, &Query::Amount { min: 0, max }) {
                 Answer::Int(n) if (0..=max).contains(&n) => break n,
-                Answer::Stop => return false,
+                Answer::Bool(false) | Answer::Stop => return false,
                 _ => {}
             }
         };
@@ -27795,6 +27795,27 @@ fn select_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         let answer = ask(game, d, seat, &Query::Blockers { creatures });
         let blocker = match answer {
             Answer::Obj(id) => id,
+            Answer::Text(s) if s == "clear" => {
+                if game.stack.is_empty() {
+                    let ids: Vec<ObjId> = game
+                        .battlefield
+                        .iter()
+                        .copied()
+                        .filter(|id| {
+                            let o = game.obj(*id);
+                            o.controller == seat && !o.blocking.is_empty()
+                        })
+                        .collect();
+                    for b in ids {
+                        for a in std::mem::take(&mut game.obj_mut(b).blocking) {
+                            game.obj_mut(a).blocked_by.retain(|x| *x != b);
+                        }
+                        game.obj_mut(b).blocks = 0;
+                    }
+                    refresh_blocked(game);
+                }
+                continue;
+            }
             _ => return,
         };
         if d.stopped() {
@@ -30393,6 +30414,62 @@ mod tests {
                 Passer.answer(game, seat, query)
             }
         }
+    }
+
+    #[test]
+    fn cancelling_x_announcement_and_clearing_blockers_work() {
+        struct CancelX;
+        impl Decider for CancelX {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Amount { .. } => Answer::Bool(false),
+                    _ => Answer::Stop,
+                }
+            }
+        }
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 5)]);
+        let blaze = game.create_obj(db.get("Blaze").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(blaze);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        game.player_mut(0).mana_pool.colored[Color::R.index()] = 1;
+        play(&mut game, &mut CancelX, 0, blaze);
+        assert_eq!(game.obj(blaze).zone, Zone::Hand);
+        assert!(game.stack.is_empty());
+
+        struct ClearBlocker {
+            blocker: ObjId,
+            attacker: ObjId,
+            step: usize,
+        }
+        impl Decider for ClearBlocker {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Blockers { .. } => {
+                        self.step += 1;
+                        match self.step {
+                            1 => Answer::Obj(self.blocker),
+                            2 => Answer::Text("clear".into()),
+                            _ => Answer::Bool(false),
+                        }
+                    }
+                    Query::BlockTarget { .. } => Answer::Obj(self.attacker),
+                    _ => Answer::Stop,
+                }
+            }
+        }
+        let mut combat_game = game_with(&db, &[("Forest", 5)]);
+        let att = on_battlefield(&mut combat_game, &db, "Grizzly Bears", 0);
+        let blk = on_battlefield(&mut combat_game, &db, "Grizzly Bears", 1);
+        combat_game.step = Some(Step::DeclareBlockers);
+        attack(&mut combat_game, att, 1, None);
+        let mut d = ClearBlocker { blocker: blk, attacker: att, step: 0 };
+        declare_blockers(&mut combat_game, &mut d, 1);
+        assert!(combat_game.obj(blk).blocking.is_empty());
+        assert!(combat_game.obj(att).blocked_by.is_empty());
     }
 
     #[test]

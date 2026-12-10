@@ -358,9 +358,12 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             };
             json!({"method": "GAME_CHOOSE_ABILITY", "data": {"choices": choices, "message": message}})
         }
-        Query::Amount { min, max } => json!({"method": "GAME_GET_AMOUNT", "data": {
-            "message": format!("Announce the value for X{}", about(game)), "flag": false, "min": min, "max": max,
-            "options": {"queryType": "AMOUNT"}}}),
+        Query::Amount { min, max } => {
+            let can_cancel = game.resolving_item.is_none() && !game.stack.is_empty();
+            json!({"method": "GAME_GET_AMOUNT", "data": {
+                "message": format!("Announce the value for X{}", about(game)), "flag": false, "min": min, "max": max,
+                "options": {"queryType": "AMOUNT", "canCancel": can_cancel}}})
+        }
         Query::MultiAmount { defaults, ranges, min, max, source, items } => {
             // `CombatGroup.assignDamageToBlockers`: each row names its creature, the header the attacker
             let creature = |o: ObjId| {
