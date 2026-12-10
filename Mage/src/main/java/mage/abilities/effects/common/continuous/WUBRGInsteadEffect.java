@@ -21,15 +21,17 @@ import java.util.UUID;
  */
 public class WUBRGInsteadEffect extends ContinuousEffectImpl {
 
-    private final AlternativeCostSourceAbility alternativeCastingCostAbility = new AlternativeCostSourceAbility(new ManaCostsImpl<>("{W}{U}{B}{R}{G}"), SourceIsSpellCondition.instance);
+    private final AlternativeCostSourceAbility alternativeCastingCostAbility;
 
     public WUBRGInsteadEffect() {
         super(Duration.WhileOnBattlefield, Outcome.Detriment);
+        this.alternativeCastingCostAbility = new AlternativeCostSourceAbility(new ManaCostsImpl<>("{W}{U}{B}{R}{G}"), SourceIsSpellCondition.instance);
         staticText = "You may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast";
     }
 
     protected WUBRGInsteadEffect(final WUBRGInsteadEffect effect) {
         super(effect);
+        this.alternativeCastingCostAbility = effect.alternativeCastingCostAbility.copy();
     }
 
     @Override
@@ -47,6 +49,7 @@ public class WUBRGInsteadEffect extends ContinuousEffectImpl {
     public boolean apply(Layer layer, SubLayer sublayer, Ability source, Game game) {
         Player controller = game.getPlayer(source.getControllerId());
         if (controller != null) {
+            alternativeCastingCostAbility.setSourceId(source.getSourceId());
             controller.getAlternativeSourceCosts().add(alternativeCastingCostAbility);
             return true;
         }
