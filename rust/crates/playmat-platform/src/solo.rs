@@ -615,6 +615,21 @@ impl SoloManager {
         let Some(spec) = params.first().and_then(Value::as_object) else {
             return Outcome::error(INVALID_PARAMS, "spec object is required");
         };
+        let game_type = spec
+            .get("gameType")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Two Player Duel");
+        if !matches!(
+            game_type,
+            "Two Player Duel" | "Commander Two Player Duel" | "Freeform Commander Two Player Duel"
+        ) {
+            return Outcome::error(
+                INVALID_PARAMS,
+                "Batches play two-player duels or two-player Commander duels for now.",
+            );
+        }
         let kind = params.get(1).and_then(Value::as_str).unwrap_or("custom").to_string();
         let total = spec.get("games").and_then(Value::as_i64).unwrap_or(10).clamp(1, 500);
         let seed = spec.get("seed").and_then(Value::as_i64).unwrap_or_else(now_ms);
@@ -643,6 +658,7 @@ impl SoloManager {
             "id": job_id,
             "user": user,
             "kind": kind,
+            "gameType": game_type,
             "status": "done",
             "total": total,
             "done": total,
@@ -1254,6 +1270,22 @@ mod tests {
             panic!("expected job");
         };
         assert_eq!(fetched["total"], json!(4));
+
+        // Commander batch accepted; multiplayer/unknown rejected (#594)
+        let Outcome::Result(cmd_job) = solo
+            .call(
+                &alice,
+                &req("soloBatchSubmit", vec![json!({"games": 2, "seed": 7, "gameType": "Commander Two Player Duel", "deckType": "Variant Magic - Commander"})]),
+            )
+            .await
+        else {
+            panic!("expected commander batch job");
+        };
+        assert_eq!(cmd_job["gameType"], json!("Commander Two Player Duel"));
+        let bad_type = solo
+            .call(&alice, &req("soloBatchSubmit", vec![json!({"games": 2, "gameType": "Commander Free For All"})]))
+            .await;
+        assert!(matches!(bad_type, Outcome::Error { .. }));
 
         // Adaptive skill view
         let Outcome::Result(ad) = solo.call(&alice, &req("soloAdaptive", vec![json!("standard")])).await else {
