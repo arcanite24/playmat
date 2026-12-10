@@ -53,6 +53,7 @@ import { ActionCluster } from './ActionCluster';
 import { AttackGroups } from './AttackGroups';
 import { PlaneBanner } from './PlaneBanner';
 import { SchemeBanner } from './SchemeBanner';
+import { DieRollBanner } from './DieRollBanner';
 import { AlwaysAnswerMenu, TriggerOrderOptions } from './AutoAnswer';
 import { BetweenGames } from './BetweenGames';
 import { Arrows } from './Arrows';
@@ -240,7 +241,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
 
   useEffect(() => setCardMotion(animations), [animations]);
   // a new game starts with a clean table
-  useEffect(() => () => useMatchUi.setState({ zoom: null, dragging: null, viewer: null, logOpen: false, detail: null, sourceHover: null, promptSource: null, hoveredDefender: null, hoveredStackId: null }), []);
+  useEffect(() => () => useMatchUi.setState({ zoom: null, dragging: null, viewer: null, logOpen: false, detail: null, sourceHover: null, promptSource: null, hoveredDefender: null, hoveredStackId: null, dieRoll: null }), []);
 
   // while mapping blockers, unstack front-row creature tokens (or fan large stacks wider) so every blocker/attacker is easy to click or drag (#599)
   const mappingBlockers = interaction.mode === 'declareBlockers'
@@ -899,6 +900,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
             <Arrows sourceId={arrowSource} targetIds={arrowTargets} live={choosingTargets} attacks={attacks} leads={leads} tints={arrowTint} defenderColors={defenderColors} />
             <PlaneBanner view={view} playable={clickable} canAct={canAct && !awaitingServer} onRoll={onClick} />
             <SchemeBanner />
+            <DieRollBanner />
             <EmoteBubbles view={view} gameId={state.gameId} />
             {mode === 'play' && <Coach view={view ?? null} mode={choosingStarter ? 'panel' : interaction.mode} awaiting={awaitingServer} gameOver={!!state.gameOver} />}
             {mode === 'play' && <LessonCoach gameId={state.gameId} view={view ?? null} mode={choosingStarter ? 'panel' : interaction.mode} awaiting={awaitingServer} gameOver={!!state.gameOver} />}

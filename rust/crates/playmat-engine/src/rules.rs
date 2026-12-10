@@ -17253,6 +17253,19 @@ fn apply_each_effect(
             // `PlayerImpl.rollDieResult`: one die, `RandomUtil.nextInt(sides) + 1`; the first row it falls in
             EffectDef::RollDieWithResultTableEffect { sides, table } => {
                 let result = game.rng.next_int_bound(*sides) + 1;
+                if crate::log::kept(game) {
+                    let from = format!(" (source: {})", crate::log::object(game, source.0));
+                    crate::log::inform(
+                        game,
+                        format!(
+                            "[Roll a die] {} rolled a d{}, result: {}{}",
+                            crate::log::player(controller),
+                            sides,
+                            result,
+                            from
+                        ),
+                    );
+                }
                 if let Some(row) = table.iter().find(|r| r.min <= result && result <= r.max) {
                     apply_effects(game, d, item, &row.effects, legal, source);
                 }
@@ -30380,6 +30393,22 @@ mod tests {
                 Passer.answer(game, seat, query)
             }
         }
+    }
+
+    #[test]
+    fn roll_die_with_result_table_logs_roll_result() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.log = Some(Vec::new());
+        let ogre = on_battlefield(&mut game, &db, "Hoarding Ogre", 0);
+        let item = StackItem::spell(ogre, 0);
+        let effect = EffectDef::RollDieWithResultTableEffect {
+            sides: 20,
+            table: vec![],
+        };
+        apply_effects(&mut game, &mut Passer, &item, &[effect], &[], (ogre, 0));
+        let lines = game.log.as_ref().unwrap();
+        assert!(lines.iter().any(|l| l.starts_with("[Roll a die]") && l.contains("rolled a d20, result:")));
     }
 
     #[test]

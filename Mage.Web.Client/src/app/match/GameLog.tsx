@@ -1,9 +1,10 @@
 import {
-  AlertTriangle, ArrowDownToLine, HelpCircle, Ban, BellRing, BookOpen, Dot, Flag, Flame, Heart, HeartCrack, MessageCircle,
+  AlertTriangle, ArrowDownToLine, HelpCircle, Ban, BellRing, BookOpen, Dices, Dot, Flag, Flame, Heart, HeartCrack, MessageCircle,
   MessageSquare, Mountain, Pin, PinOff, Shield, Shuffle, Skull, Sparkles, Swords, Trophy, Archive, Zap, X, type LucideIcon,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { DelayedRelay } from '../../core/game/broadcastDelay';
+import { parseDieRoll } from '../../core/game/dieRoll';
 import { explainLog } from '../../core/game/logRules';
 import type { GameNotice } from '../../core/game/gameSession';
 import {
@@ -44,6 +45,7 @@ const ICONS: Record<LogIcon, LucideIcon> = {
   destroy: Skull,
   exile: Archive,
   mulligan: Shuffle,
+  dice: Dices,
   win: Trophy,
   lose: Flag,
   chat: MessageCircle,
@@ -52,7 +54,14 @@ const ICONS: Record<LogIcon, LucideIcon> = {
 };
 
 /** Game chat and the game's running log, joined once per game (not for replays, which bring their own log). */
-function useGameChat(gameId: string, view: GameView | null, live: boolean, delayMs: number, inOrder?: (run: () => void) => void) {
+function useGameChat(
+  gameId: string,
+  view: GameView | null,
+  live: boolean,
+  delayMs: number,
+  cards: { current: Map<string, CardView> },
+  inOrder?: (run: () => void) => void,
+) {
   // the latest view, read when a line arrives: it says whose turn the line belongs to
   const latest = useRef(view);
   useEffect(() => {
@@ -112,6 +121,13 @@ function useGameChat(gameId: string, view: GameView | null, live: boolean, delay
           ? { ...parsed, turnOwner: current.activePlayerName }
           : parsed;
         setEntries((current) => [...current, entry].slice(-MAX_LINES));
+        const die = parseDieRoll(entry);
+        if (die) {
+          const sourceCard = die.sourceName
+            ? findLogCard(cards.current, { kind: 'card', name: die.sourceName, objectId: die.sourceObjectId, color: null, alternativeName: null }) ?? null
+            : null;
+          useMatchUi.getState().setDieRoll({ key: seq.current, roll: die, sourceCard });
+        }
         const presence = message.messageType === 'STATUS' ? presenceChange(entry.text) : null;
         if (presence) usePresence.getState().set(presence.name, presence.online);
         if (entry.tone !== 'chat') return;
@@ -169,7 +185,12 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
   const toggleMute = useEmotes((state) => state.toggleMute);
   const myName = useSession((state) => state.userName);
   const ignored = useSocial((state) => state.ignored);
-  const live = useGameChat(gameId, view, !replayLog, delayMs, inOrder);
+  // every card seen this game, so lines about cards that left the table can still show them
+  const cards = useRef(new Map<string, CardView>());
+  useEffect(() => {
+    collectCards(view, cards.current);
+  }, [view]);
+  const live = useGameChat(gameId, view, !replayLog, delayMs, cards, inOrder);
   const recorded = useMemo(() => (replayLog ? replayEntries(replayLog) : null), [replayLog]);
   const chat = recorded ? { ...live, entries: recorded } : live;
   const [draft, setDraft] = useState('');
@@ -205,11 +226,6 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
     setPinned(!pinned);
   };
   // every card seen this game, so lines about cards that left the table can still show them
-  const cards = useRef(new Map<string, CardView>());
-  useEffect(() => {
-    collectCards(view, cards.current);
-  }, [view]);
-
   const rows = useMemo(() => {
     // the server's errors, and its messages to this player alone (why a block was refused, for one)
     const errors = notices.filter((notice) => notice.kind === 'error' || notice.kind === 'personal').map((notice) => noticeEntry(`n${notice.id}`, notice.text, notice.at));

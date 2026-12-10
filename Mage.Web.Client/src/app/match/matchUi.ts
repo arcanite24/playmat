@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { CardView } from '../../protocol/generated/views';
+import type { DieRoll } from '../../core/game/dieRoll';
 
 /** Local, per-match UI state: what is hovered, held or open. Game state lives in the GameSession. */
 interface MatchUiState {
@@ -29,6 +30,8 @@ interface MatchUiState {
   hoveredDefender: string | null;
   /** stack object id currently hovered: shows its target arrows instead of only the top of the stack */
   hoveredStackId: string | null;
+  /** most recent die roll shown in DieRollBanner (#486) */
+  dieRoll: { key: number; roll: DieRoll; sourceCard: CardView | null } | null;
   setZoom(zoom: MatchUiState['zoom']): void;
   setPointer(pointer: MatchUiState['pointer']): void;
   setArrowFrom(point: MatchUiState['arrowFrom']): void;
@@ -41,6 +44,7 @@ interface MatchUiState {
   setSourceHover(id: string | null): void;
   setHoveredDefender(id: string | null): void;
   setHoveredStackId(id: string | null): void;
+  setDieRoll(dieRoll: MatchUiState['dieRoll']): void;
 }
 
 export const useMatchUi = create<MatchUiState>((set) => ({
@@ -57,6 +61,7 @@ export const useMatchUi = create<MatchUiState>((set) => ({
   promptSource: null,
   hoveredDefender: null,
   hoveredStackId: null,
+  dieRoll: null,
   setZoom: (zoom) => set({ zoom }),
   setPointer: (pointer) => set({ pointer }),
   setArrowFrom: (arrowFrom) => set({ arrowFrom }),
@@ -70,4 +75,5 @@ export const useMatchUi = create<MatchUiState>((set) => ({
   setSourceHover: (sourceHover) => set({ sourceHover }),
   setHoveredDefender: (hoveredDefender) => set({ hoveredDefender }),
   setHoveredStackId: (hoveredStackId) => set({ hoveredStackId }),
+  setDieRoll: (dieRoll) => set({ dieRoll }),
 }));

@@ -16,7 +16,7 @@ export type LogSegment =
 
 export type LogIcon =
   | 'turn' | 'cast' | 'land' | 'ability' | 'trigger' | 'attack' | 'block' | 'damage' | 'lifeGain' | 'lifeLoss'
-  | 'draw' | 'discard' | 'counter' | 'destroy' | 'exile' | 'mulligan' | 'win' | 'lose' | 'chat' | 'error' | 'info';
+  | 'draw' | 'discard' | 'counter' | 'destroy' | 'exile' | 'mulligan' | 'dice' | 'win' | 'lose' | 'chat' | 'error' | 'info';
 
 export type LogTone = 'game' | 'chat' | 'error';
 
@@ -178,6 +178,7 @@ export function parseTurnInfo(turnInfo: string | null | undefined): number | nul
 
 const ICON_RULES: [RegExp, LogIcon][] = [
   [/^TURN \d+/, 'turn'],
+  [/^\[Roll a (?:planar )?die\]/i, 'dice'],
   [/\b(wins|won) the (game|match)\b|\bhas won\b/i, 'win'],
   [/\b(lost|loses) the (game|match)\b|\bhas conceded\b|\bconcedes?\b/i, 'lose'],
   [/\bmulligan/i, 'mulligan'],
