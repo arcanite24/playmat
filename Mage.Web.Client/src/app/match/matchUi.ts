@@ -20,6 +20,7 @@ interface MatchUiState {
   /** the player whose dungeon is laid out room by room (DungeonViewer) */
   dungeonOf: string | null;
   logOpen: boolean;
+  logScope: 'all' | 'recent';
   /** card opened in the detail view (right click); the id keeps it live as the game changes */
   detail: { id: string; card: CardView } | null;
   /** the permanent a hovered stack ability comes from, marked on the table (#227) */
@@ -39,7 +40,8 @@ interface MatchUiState {
   setBlockDrag(blockDrag: MatchUiState['blockDrag']): void;
   openViewer(viewer: MatchUiState['viewer']): void;
   openDungeon(playerId: string | null): void;
-  toggleLog(open?: boolean): void;
+  toggleLog(open?: boolean, scope?: 'all' | 'recent'): void;
+  setLogScope(scope: 'all' | 'recent'): void;
   openDetail(detail: MatchUiState['detail']): void;
   setSourceHover(id: string | null): void;
   setHoveredDefender(id: string | null): void;
@@ -56,6 +58,7 @@ export const useMatchUi = create<MatchUiState>((set) => ({
   viewer: null,
   dungeonOf: null,
   logOpen: false,
+  logScope: 'all',
   detail: null,
   sourceHover: null,
   promptSource: null,
@@ -69,7 +72,11 @@ export const useMatchUi = create<MatchUiState>((set) => ({
   setBlockDrag: (blockDrag) => set({ blockDrag }),
   openViewer: (viewer) => set({ viewer }),
   openDungeon: (dungeonOf) => set({ dungeonOf }),
-  toggleLog: (open) => set((state) => ({ logOpen: open ?? !state.logOpen })),
+  toggleLog: (open, scope) => set((state) => ({
+    logOpen: open ?? !state.logOpen,
+    logScope: scope ?? state.logScope,
+  })),
+  setLogScope: (logScope) => set({ logScope }),
   // the zoomed copy would sit on top of the detail view
   openDetail: (detail) => set({ detail, zoom: null }),
   setSourceHover: (sourceHover) => set({ sourceHover }),

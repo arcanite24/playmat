@@ -1,5 +1,5 @@
 import {
-  AlertTriangle, ArrowDownToLine, HelpCircle, Ban, BellRing, BookOpen, Dices, Dot, Flag, Flame, Heart, HeartCrack, MessageCircle,
+  AlertTriangle, ArrowDownToLine, HelpCircle, Ban, BellRing, BookOpen, Dices, Dot, Flag, Flame, Heart, HeartCrack, History, MessageCircle,
   MessageSquare, Mountain, Pin, PinOff, Shield, Shuffle, Skull, Sparkles, Swords, Trophy, Archive, Zap, X, type LucideIcon,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
@@ -8,8 +8,8 @@ import { parseDieRoll } from '../../core/game/dieRoll';
 import { explainLog } from '../../core/game/logRules';
 import type { GameNotice } from '../../core/game/gameSession';
 import {
-  buildLogRows, cardInk, collectCards, EMOTES, findLogCard, isEmote, noticeEntry, parseChatMessage, presenceChange,
-  type LogEntry, type LogIcon, type LogSegment,
+  buildLogRows, cardInk, collectCards, EMOTES, findLogCard, isEmote, mentionedCards, noticeEntry, parseChatMessage, presenceChange,
+  recentTurnRows, type LogEntry, type LogIcon, type LogSegment,
 } from '../../core/game/gameLog';
 import type { CardView, ChatMessage, GameView } from '../../protocol/generated/views';
 import { api, events } from '../connection';
@@ -180,7 +180,9 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
   inOrder?: (run: () => void) => void;
 }) {
   const open = useMatchUi((state) => state.logOpen);
+  const scope = useMatchUi((state) => state.logScope);
   const toggle = useMatchUi((state) => state.toggleLog);
+  const setScope = useMatchUi((state) => state.setLogScope);
   const muted = useEmotes((state) => !!state.muted[gameId]);
   const toggleMute = useEmotes((state) => state.toggleMute);
   const myName = useSession((state) => state.userName);
@@ -194,6 +196,7 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
   const recorded = useMemo(() => (replayLog ? replayEntries(replayLog) : null), [replayLog]);
   const chat = recorded ? { ...live, entries: recorded } : live;
   const [draft, setDraft] = useState('');
+  const [eventsOnly, setEventsOnly] = useState(false);
   const [pinned, setPinned] = useState(() => readJson(PINNED_KEY, false));
   const list = useRef<HTMLOListElement>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -231,11 +234,15 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
     const errors = notices.filter((notice) => notice.kind === 'error' || notice.kind === 'personal').map((notice) => noticeEntry(`n${notice.id}`, notice.text, notice.at));
     const blocked = new Set(ignored.map((name) => name.toLowerCase()));
     const heard = blocked.size > 0 ? chat.entries.filter((entry) => entry.tone !== 'chat' || !entry.who || !blocked.has(entry.who.toLowerCase())) : chat.entries;
-    const visible = muted ? heard.filter((entry) => entry.tone !== 'chat' || entry.who === myName) : heard;
+    const visible = (muted ? heard.filter((entry) => entry.tone !== 'chat' || entry.who === myName) : heard)
+      .filter((entry) => !eventsOnly || entry.tone !== 'chat');
     // stable sort: lines from the same moment keep the order the server sent them in
     const entries = [...visible, ...errors].sort((a, b) => a.at - b.at);
     return buildLogRows(entries, myName);
-  }, [chat.entries, notices, muted, myName, ignored]);
+  }, [chat.entries, notices, muted, myName, ignored, eventsOnly]);
+
+  const shownRows = useMemo(() => (scope === 'recent' ? recentTurnRows(rows) : rows), [rows, scope]);
+  const recapCards = useMemo(() => (scope === 'recent' ? mentionedCards(shownRows) : []), [shownRows, scope]);
 
   useEffect(() => {
     if (open) chat.clearUnread();
@@ -244,18 +251,37 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [rows.length, open]);
+  }, [shownRows.length, open, scope]);
 
   return (
     <>
       <div ref={toggleRef} className={styles.toggle}>
-        <IconButton label={open ? 'Close log and chat' : 'Open log and chat'} icon={<MessageSquare size={22} />} pressed={open} onClick={() => toggle()} />
-        {chat.unread > 0 && !open && <span className={styles.badge}>{chat.unread}</span>}
+        <div className={styles.toggleButton}>
+          <IconButton
+            label={open ? 'Close log and chat' : 'Open log and chat'}
+            icon={<MessageSquare size={22} />}
+            pressed={open && scope === 'all'}
+            onClick={() => {
+              if (open && scope === 'recent') setScope('all');
+              else toggle(undefined, 'all');
+            }}
+          />
+          {chat.unread > 0 && !open && <span className={styles.badge}>{chat.unread}</span>}
+        </div>
+        <IconButton
+          label="What just happened (since your last turn)"
+          icon={<History size={20} />}
+          pressed={open && scope === 'recent'}
+          onClick={() => {
+            if (open && scope === 'recent') toggle(false);
+            else toggle(true, 'recent');
+          }}
+        />
       </div>
       {open && (
         <aside ref={drawer} className={styles.drawer} aria-label="Game log and chat">
           <header className={styles.head}>
-            <h2>Log</h2>
+            <h2>{scope === 'recent' ? 'What happened' : 'Log'}</h2>
             <div className={styles.headActions}>
               {canChat && (
                 <button type="button" className={styles.mute} aria-pressed={muted} onClick={() => toggleMute(gameId)}>
@@ -271,9 +297,32 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
               <IconButton label="Close log" icon={<X size={20} />} onClick={() => toggle(false)} />
             </div>
           </header>
+          <div className={styles.filters} role="group" aria-label="Log view">
+            <button type="button" className={styles.filterChip} aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
+              All
+            </button>
+            <button type="button" className={styles.filterChip} aria-pressed={scope === 'recent'} onClick={() => setScope('recent')}>
+              Since last turn
+            </button>
+            <button type="button" className={styles.filterChip} aria-pressed={eventsOnly} onClick={() => setEventsOnly((v) => !v)}>
+              Events only
+            </button>
+          </div>
+          {scope === 'recent' && recapCards.length > 0 && (
+            <div className={styles.recapCards} aria-label="Cards involved">
+              <span className={styles.recapLabel}>Cards:</span>
+              {recapCards.map((segment, index) => (
+                <Segment key={`${segment.objectId ?? segment.name}-${index}`} segment={segment} cards={cards} />
+              ))}
+            </div>
+          )}
           <ol ref={list} className={styles.lines}>
-            {rows.length === 0 && <li className={styles.empty}>The game's events will show here.</li>}
-            {rows.map((row) => (row.kind === 'separator'
+            {shownRows.length === 0 && (
+              <li className={styles.empty}>
+                {scope === 'recent' ? 'Nothing has happened since your last turn yet.' : "The game's events will show here."}
+              </li>
+            )}
+            {shownRows.map((row) => (row.kind === 'separator'
               ? (
                 <li key={row.key} className={[styles.separator, row.mine ? styles.separatorMine : ''].join(' ')}>
                   <span>Turn {row.turn}{row.player ? ` · ${row.mine ? 'You' : row.player}` : ''}</span>

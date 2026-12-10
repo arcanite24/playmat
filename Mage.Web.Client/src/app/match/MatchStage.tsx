@@ -241,7 +241,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
 
   useEffect(() => setCardMotion(animations), [animations]);
   // a new game starts with a clean table
-  useEffect(() => () => useMatchUi.setState({ zoom: null, dragging: null, viewer: null, logOpen: false, detail: null, sourceHover: null, promptSource: null, hoveredDefender: null, hoveredStackId: null, dieRoll: null }), []);
+  useEffect(() => () => useMatchUi.setState({ zoom: null, dragging: null, viewer: null, logOpen: false, logScope: 'all', detail: null, sourceHover: null, promptSource: null, hoveredDefender: null, hoveredStackId: null, dieRoll: null }), []);
 
   // while mapping blockers, unstack front-row creature tokens (or fan large stacks wider) so every blocker/attacker is easy to click or drag (#599)
   const mappingBlockers = interaction.mode === 'declareBlockers'

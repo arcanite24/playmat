@@ -89,4 +89,30 @@ describe('GameLog (#249)', () => {
     unmount();
     expect(connection.api.chatLeave).toHaveBeenCalledWith('chat-7');
   });
+
+  test('opens "What happened" recap scoped to events since the previous turn (#609)', async () => {
+    const { GameLog } = await load();
+    const { useSession } = await import('../stores/session');
+    act(() => useSession.setState({ userName: 'Me' }));
+    const replayLog = [
+      { messageType: 'GAME', message: "TURN 1 for <font color='#20B2AA'>Me</font> (20 - 20)", turnInfo: 'T1', time: 1 },
+      { messageType: 'GAME', message: "<font color='#20B2AA'>Me</font> plays <font color='#B0C4DE' object_id='m1'>Mountain</font>", turnInfo: 'T1.M1', time: 2 },
+      { messageType: 'GAME', message: "TURN 2 for <font color='#20B2AA'>Bob</font> (20 - 20)", turnInfo: 'T2', time: 3 },
+      { messageType: 'GAME', message: "<font color='#20B2AA'>Bob</font> casts <font color='#FF6347' object_id='s1'>Shock</font>", turnInfo: 'T2.M1', time: 4 },
+      { messageType: 'TALK', username: 'Bob', message: 'glhf', time: 5 },
+      { messageType: 'GAME', message: "TURN 3 for <font color='#20B2AA'>Me</font> (18 - 20)", turnInfo: 'T3', time: 6 },
+    ];
+    render(<GameLog gameId="g9" notices={[]} canChat={false} view={null} replayLog={replayLog as never} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'What just happened (since your last turn)' }));
+    expect(screen.getByRole('heading', { name: 'What happened' })).toBeTruthy();
+    expect(screen.queryByText(/plays/)).toBeNull();
+    expect(screen.getByText(/casts/)).toBeTruthy();
+    expect(screen.getByLabelText('Cards involved')).toBeTruthy();
+
+    // Events only hides chat lines
+    expect(screen.getByText(/glhf/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Events only' }));
+    expect(screen.queryByText(/glhf/)).toBeNull();
+  });
 });
