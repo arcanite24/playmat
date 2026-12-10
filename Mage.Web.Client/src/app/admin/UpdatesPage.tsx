@@ -189,6 +189,16 @@ const STEPS: { id: string; label: string }[] = [
 
 const RESULTS: Record<string, string> = { ok: 'Done', failed: 'Failed', 'rolled-back': 'Failed, went back' };
 
+/** Pullable Docker tag for an update target: master display versions (vX.Y.Z+<sha>) map to sha-<sha>. */
+export function updateTag(status: Pick<UpdateStatus, 'latestVersion' | 'latestCommit' | 'channel'>): string | undefined {
+  const version = status.latestVersion?.trim();
+  if (!version) {
+    return status.channel !== 'release' && status.latestCommit ? `sha-${status.latestCommit.slice(0, 7)}` : undefined;
+  }
+  const match = /^v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?\+([0-9a-f]{7,40})$/i.exec(version);
+  return match ? `sha-${match[1].toLowerCase()}` : version;
+}
+
 /**
  * The Update button (the owner only): asks the updater, the compose service with the Docker socket, to update to the
  * newest version or go back to the one before, and follows its job. Without the updater it says how to turn it on.
@@ -209,6 +219,7 @@ function UpdateButton({ api, owner, status, lost, now, onChange }: {
   const job: UpdateJob | undefined = updater?.job;
   const busy = !!updater?.busy;
   const target = status.latestVersion;
+  const targetTag = updateTag(status);
 
   async function ask(work: () => Promise<UpdateStatus>) {
     setAsking(true);
@@ -243,7 +254,7 @@ function UpdateButton({ api, owner, status, lost, now, onChange }: {
         {!busy && job && <JobResult job={job} current={status.currentVersion} now={now} />}
         {owner && !busy && confirming === null && (
           <div className={styles.toolbar}>
-            {status.updateAvailable && target && (
+            {status.updateAvailable && target && targetTag && (
               <Button variant="decision" icon={<Download size={16} />} onClick={() => setConfirming('update')}>
                 Update to {target}
               </Button>
@@ -266,7 +277,7 @@ function UpdateButton({ api, owner, status, lost, now, onChange }: {
             {error && <p className={styles.error}>{error}</p>}
             <div className={styles.toolbar}>
               <Button variant="decision" busy={asking}
-                onClick={() => void ask(() => (confirming === 'update' ? api.adminUpdateApply(target!) : api.adminUpdateRollback()))}>
+                onClick={() => void ask(() => (confirming === 'update' ? api.adminUpdateApply(targetTag!) : api.adminUpdateRollback()))}>
                 {confirming === 'update' ? 'Update now' : 'Go back'}
               </Button>
               <Button size="sm" variant="quiet" onClick={() => { setConfirming(null); setError(null); }}>Cancel</Button>
