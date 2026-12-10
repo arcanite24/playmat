@@ -401,6 +401,10 @@ public interface Game extends MageItem, Serializable, Copyable<Game> {
 
     void fireGetAmountEvent(UUID playerId, String message, int min, int max);
 
+    default void fireGetAmountEvent(UUID playerId, String message, int min, int max, Map<String, Serializable> options) {
+        fireGetAmountEvent(playerId, message, min, max);
+    }
+
     void fireGetMultiAmountEvent(UUID playerId, List<MultiAmountMessage> messages, int min, int max, Map<String, Serializable> options);
 
     void fireChoosePileEvent(UUID playerId, String message, List<? extends Card> pile1, List<? extends Card> pile2);

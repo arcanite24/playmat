@@ -371,6 +371,10 @@ public abstract class AbilityImpl implements Ability {
         // If the spell has a variable cost that will be paid as it's being cast (such as an {X} in
         // its mana cost; see rule 107.3), the player announces the value of that variable.
         VariableManaCost variableManaCost = handleManaXCosts(game, noMana, controller);
+        if (xAnnouncementCancelled) {
+            xAnnouncementCancelled = false;
+            return false;
+        }
         String announceString = handleOtherXCosts(game, controller);
 
         // 601.2b If a cost that will be paid as the spell is being cast includes
@@ -805,6 +809,8 @@ public abstract class AbilityImpl implements Ability {
         }
     }
 
+    private transient boolean xAnnouncementCancelled = false;
+
     /**
      * Handles X mana costs and sets manaCostsToPay.
      *
@@ -814,6 +820,7 @@ public abstract class AbilityImpl implements Ability {
      * @return variableManaCost for posting to log later
      */
     protected VariableManaCost handleManaXCosts(Game game, boolean noMana, Player controller) {
+        xAnnouncementCancelled = false;
         // 20210723 - 601.2b
         // If the spell has alternative or additional costs that will
         // be paid as it's being cast such as buyback or kicker costs (see rules 118.8 and 118.9),
@@ -849,9 +856,14 @@ public abstract class AbilityImpl implements Ability {
                 // announce by rules
                 xValue = variableManaCost.getAmount();
             } else {
-                // announce by player
-                xValue = controller.announceX(variableManaCost.getMinX(), variableManaCost.getMaxX(),
+                // announce by player (human can cancel before anything is paid or targeted)
+                Integer announced = controller.announceXOrCancel(variableManaCost.getMinX(), variableManaCost.getMaxX(),
                         "Announce the value for " + variableManaCost.getText(), game, this, true);
+                if (announced == null) {
+                    xAnnouncementCancelled = true;
+                    return null;
+                }
+                xValue = announced;
             }
 
             int amountMana = xValue * variableManaCost.getXInstancesCount();

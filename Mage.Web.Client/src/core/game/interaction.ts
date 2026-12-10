@@ -304,6 +304,9 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
 
     case 'declareBlockers': {
       const selected = new Set(myBlockers(view));
+      const secondaryButtons: PromptButton[] = selected.size > 0
+        ? [{ label: 'Undo blockers', command: { type: 'string', value: 'clear' }, tone: 'secondary', shortcut: 'Ctrl+Z' }]
+        : [];
       return {
         mode: 'declareBlockers',
         prompt,
@@ -316,7 +319,7 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
           tone: 'primary',
           shortcut: 'Space',
         },
-        secondaryButtons: [],
+        secondaryButtons,
       };
     }
 
@@ -331,7 +334,18 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
       const mainButton: PromptButton | null = canFinish || pickNone
         ? { label: prompt.doneLabel ?? 'Done', command: uuid(null), tone: 'primary', shortcut: 'Space' }
         : null;
-      const secondaryButtons: PromptButton[] = canAbandon && !pickNone ? [{ label: 'Cancel', command: uuid(null), tone: 'danger' }] : [];
+      const secondaryButtons: PromptButton[] = [];
+      if (selected.size > 0) {
+        const lastSelected = prompt.chosen[prompt.chosen.length - 1];
+        secondaryButtons.push({
+          label: selected.size === 1 ? 'Undo selection' : 'Undo last',
+          command: uuid(lastSelected),
+          tone: 'secondary',
+          shortcut: 'Ctrl+Z',
+        });
+      } else if (canAbandon && !pickNone) {
+        secondaryButtons.push({ label: 'Cancel', command: uuid(null), tone: 'danger' });
+      }
       return {
         mode: prompt.cards ? 'pickCards' : 'target',
         prompt,

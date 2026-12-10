@@ -104,7 +104,7 @@ public class OrCost implements Cost {
                 Map<String, Cost> costMap = usable
                         .stream()
                         .collect(Collectors.toMap(Cost::getText, Function.identity()));
-                Choice choice = new ChoiceImpl(true);
+                Choice choice = new ChoiceImpl(false);
                 choice.setMessage("Choose a cost to pay");
                 choice.setChoices(costMap
                         .keySet()

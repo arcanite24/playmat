@@ -464,11 +464,14 @@ impl AdminLiveManager {
     }
 
     fn write_update_request(&self, action: &str, tag: Option<&str>, actor: &str) -> Result<String, String> {
+        let mut resolved_tag: Option<String> = None;
         if action == "update" {
-            let t = tag.unwrap_or("");
-            if !update_tag_regex().is_match(t) {
-                return Err(format!("'{t}' isn't a version the updater accepts"));
+            let raw = tag.unwrap_or("");
+            let normalized = normalize_update_tag(raw);
+            if !update_tag_regex().is_match(&normalized) {
+                return Err(format!("'{raw}' isn't a version the updater accepts"));
             }
+            resolved_tag = Some(normalized);
         } else if action != "rollback" {
             return Err(format!("unknown action {action}"));
         }
@@ -492,7 +495,7 @@ impl AdminLiveManager {
         let req = json!({
             "id": id,
             "action": action,
-            "tag": if action == "update" { tag.map(Value::from).unwrap_or(Value::Null) } else { Value::Null },
+            "tag": if action == "update" { resolved_tag.map(Value::String).unwrap_or(Value::Null) } else { Value::Null },
             "by": actor,
             "at": now_sec,
         });
@@ -905,6 +908,20 @@ fn env_dir(key: &str, default: &str) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(default))
 }
 
+fn normalize_update_tag(raw: &str) -> String {
+    let trimmed = raw.trim();
+    static DISPLAY_RE: OnceLock<regex::Regex> = OnceLock::new();
+    let re = DISPLAY_RE.get_or_init(|| {
+        regex::Regex::new(r"^v[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?\+([0-9a-f]{7,40})$")
+            .expect("valid display sha regex")
+    });
+    if let Some(caps) = re.captures(trimmed) {
+        format!("sha-{}", &caps[1])
+    } else {
+        trimmed.to_string()
+    }
+}
+
 fn update_tag_regex() -> &'static regex::Regex {
     static RE: OnceLock<regex::Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -1179,7 +1196,17 @@ mod tests {
         let busy_err = admin.call(&owner, &req("adminUpdateRollback", vec![])).await;
         assert!(matches!(busy_err, Outcome::Error { .. }));
 
-        // 6. Clear request.json and test rollback
+        // 6. Clear request.json and test master display version normalization (v0.4.0+<sha> -> sha-<sha>, #604)
+        fs::remove_file(updates_dir.join("request.json")).unwrap();
+        let Outcome::Result(_) = admin.call(&owner, &req("adminUpdateApply", vec![json!("v0.4.0+1cc9a92")])).await
+        else {
+            panic!("expected master display version apply to succeed");
+        };
+        let norm_json: Value =
+            serde_json::from_str(&fs::read_to_string(updates_dir.join("request.json")).unwrap()).unwrap();
+        assert_eq!(norm_json["tag"], "sha-1cc9a92");
+
+        // 7. Clear request.json and test rollback
         fs::remove_file(updates_dir.join("request.json")).unwrap();
         let Outcome::Result(rolled) = admin.call(&owner, &req("adminUpdateRollback", vec![])).await else {
             panic!("expected update rollback result");

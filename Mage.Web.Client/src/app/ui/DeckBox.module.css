@@ -80,6 +80,18 @@
   padding-right: 8px;
 }
 
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.favorite {
+  flex: none;
+  color: var(--gold, #e5b84b);
+}
+
 .name {
   font-family: var(--font-print);
   font-size: var(--text-xl);

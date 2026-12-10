@@ -113,6 +113,23 @@ describe('interaction model', () => {
     expect(attacking.secondaryButtons[0]).toMatchObject({ command: { type: 'string', value: 'clear' }, shortcut: 'Ctrl+Z' });
   });
 
+  test('blocks: offers Undo blockers once any blocker is assigned (#610)', () => {
+    const prompt = parsePrompt('GAME_SELECT', {
+      message: 'Select blockers',
+      options: { possibleBlockers: ['bear'] } as never,
+    });
+    const idle = deriveInteraction(view(), prompt);
+    expect(idle.secondaryButtons).toEqual([]);
+
+    const blocking = deriveInteraction(view({
+      combat: [{ defenderId: ME, attackers: { att: { name: 'Attacker' } }, blockers: { bear: { name: 'Bear', controllerId: ME } } }],
+    }), prompt);
+    expect(blocking.selected.has('bear')).toBe(true);
+    expect(blocking.secondaryButtons).toEqual([
+      { label: 'Undo blockers', command: { type: 'string', value: 'clear' }, tone: 'secondary', shortcut: 'Ctrl+Z' },
+    ]);
+  });
+
   test('targets: players are clickable on the board, finishing needs enough targets', () => {
     const required = deriveInteraction(view(), parsePrompt('GAME_TARGET', {
       message: 'Choose any target', targets: [OPPONENT, 'bear'], flag: true,
@@ -133,6 +150,16 @@ describe('interaction model', () => {
       message: 'Choose up to two targets', targets: ['bear', OPPONENT], flag: false, options: { chosenTargets: ['bear'] },
     }));
     expect(chosen.mainButton).toMatchObject({ label: 'Done', command: { type: 'uuid', id: null } });
+    expect(chosen.secondaryButtons).toEqual([
+      { label: 'Undo selection', command: { type: 'uuid', id: 'bear' }, tone: 'secondary', shortcut: 'Ctrl+Z' },
+    ]);
+
+    const multi = deriveInteraction(view(), parsePrompt('GAME_TARGET', {
+      message: 'Choose two targets', targets: ['bear', OPPONENT], flag: true, options: { chosenTargets: ['bear', OPPONENT] },
+    }));
+    expect(multi.secondaryButtons).toEqual([
+      { label: 'Undo last', command: { type: 'uuid', id: OPPONENT }, tone: 'secondary', shortcut: 'Ctrl+Z' },
+    ]);
   });
 
   test('targets among cards that are not on the board use a card picker', () => {

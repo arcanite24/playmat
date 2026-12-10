@@ -1899,6 +1899,16 @@ public class HumanPlayer extends PlayerImpl {
      */
     @Override
     public int announceX(int min, int max, String message, Game game, Ability source, boolean isManaPay) {
+        Integer chosen = announceXInner(min, max, message, game, source, false);
+        return chosen != null ? chosen : min;
+    }
+
+    @Override
+    public Integer announceXOrCancel(int min, int max, String message, Game game, Ability source, boolean isManaPay) {
+        return announceXInner(min, max, message, game, source, true);
+    }
+
+    private Integer announceXInner(int min, int max, String message, Game game, Ability source, boolean canCancel) {
         if (!canCallFeedback(game)) {
             return min;
         }
@@ -1912,9 +1922,14 @@ public class HumanPlayer extends PlayerImpl {
         while (canRespond()) {
             prepareForResponse(game);
             if (!isExecutingMacro()) {
-                game.fireGetAmountEvent(playerId, message + CardUtil.getSourceLogName(game, source), min, max);
+                Map<String, Serializable> options = canCancel ? new HashMap<>(Collections.singletonMap("canCancel", true)) : null;
+                game.fireGetAmountEvent(playerId, message + CardUtil.getSourceLogName(game, source), min, max, options);
             }
             waitForResponse(game);
+
+            if (canCancel && Boolean.FALSE.equals(response.getBoolean())) {
+                return null;
+            }
 
             if (response.getInteger() == null) {
                 continue;
@@ -2300,7 +2315,16 @@ public class HumanPlayer extends PlayerImpl {
             waitForResponse(game);
 
             UUID responseId = getFixedResponseUUID(game);
-            if (response.getBoolean() != null) {
+            if (response.getString() != null && response.getString().equals("clear")) { // Undo declared blockers (#610)
+                if (game.getStack().isEmpty()) {
+                    for (UUID blockerId : new ArrayList<>(game.getCombat().getBlockers())) {
+                        Permanent blocker = game.getPermanent(blockerId);
+                        if (blocker != null && filterBlock.match(blocker, playerId, source, game)) {
+                            game.getCombat().removeBlocker(blocker.getId(), game);
+                        }
+                    }
+                }
+            } else if (response.getBoolean() != null) {
                 return;
             } else if (response.getInteger() != null) {
                 return;

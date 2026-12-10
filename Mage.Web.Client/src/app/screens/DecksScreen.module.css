@@ -9,14 +9,39 @@
   min-height: 0;
 }
 
+.shelfScroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 14px 20px 2px;
+}
+
+.favoritesSection {
+  margin-bottom: var(--space-4);
+}
+
+.groupLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-print-wide);
+  text-transform: uppercase;
+  color: var(--gold, var(--ink-soft));
+}
+
+.shelfDivider {
+  margin: var(--space-4) 0 0;
+  border: 0;
+  border-top: 1px solid var(--ink-ghost);
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 14px 20px;
   align-content: start;
-  min-height: 0;
-  padding: 4px 14px 20px 2px;
-  overflow: auto;
 }
 
 .cell {

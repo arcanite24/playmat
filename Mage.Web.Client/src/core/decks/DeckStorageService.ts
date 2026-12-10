@@ -30,6 +30,8 @@ export interface DeckSummary {
     tags?: string[];
     /** still being worked on (#200) */
     draft?: boolean;
+    /** pinned to the top (#567) */
+    favorite?: boolean;
 }
 
 export interface IDeckStorage {
@@ -79,6 +81,8 @@ interface DeckMeta {
     tags?: string[];
     /** still being worked on (#200) */
     draft?: boolean;
+    /** pinned to the top (#567) */
+    favorite?: boolean;
 }
 
 export class LocalDeckStorage implements IDeckStorage {
@@ -138,6 +142,7 @@ export class LocalDeckStorage implements IDeckStorage {
             tokenArt: deck.tokenArt,
             tags: deck.tags,
             draft: deck.draft,
+            favorite: deck.favorite,
         };
         const newMeta = meta.filter(m => m.id !== deck.id);
         newMeta.push(newMetaItem);
@@ -239,6 +244,7 @@ export class LocalDeckStorage implements IDeckStorage {
             tokenArt: m.tokenArt,
             tags: m.tags,
             draft: m.draft,
+            favorite: m.favorite,
         })).sort((a, b) => b.updatedAt - a.updatedAt);
     }
 

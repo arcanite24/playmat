@@ -115,6 +115,7 @@ export interface AmountPrompt extends PromptBase {
   kind: 'amount';
   min: number;
   max: number;
+  canCancel: boolean;
 }
 
 export interface MultiAmountPrompt extends PromptBase {
@@ -268,7 +269,14 @@ export function parsePrompt<M extends PromptEventName>(method: M, data: Callback
     }
     case 'GAME_GET_AMOUNT': {
       const message = data as GameClientMessage;
-      return { ...base(message), kind: 'amount', min: message.min ?? 0, max: message.max ?? 0 };
+      const common = base(message);
+      return {
+        ...common,
+        kind: 'amount',
+        min: message.min ?? 0,
+        max: message.max ?? 0,
+        canCancel: common.options.canCancel === true || /^Announce the value for /i.test(common.text),
+      };
     }
     case 'GAME_GET_MULTI_AMOUNT': {
       const message = data as GameClientMessage;

@@ -162,6 +162,7 @@ export interface BatchJob {
     done?: number;
     error?: string;
     finished?: number;
+    gameType?: string;
     games?: number;
     id?: string;
     kind?: string;

@@ -813,6 +813,13 @@ public interface Player extends MageItem, Copyable<Player> {
      */
     int announceX(int min, int max, String message, Game game, Ability source, boolean isManaPay);
 
+    /**
+     * Set the value for X while casting a spell or activating an ability, or null if the player cancelled (#610).
+     */
+    default Integer announceXOrCancel(int min, int max, String message, Game game, Ability source, boolean isManaPay) {
+        return announceX(min, max, message, game, source, isManaPay);
+    }
+
     // TODO: rework to use pair's list of effect + ability instead string's map
     int chooseReplacementEffect(Map<String, String> effectsMap, Map<String, MageObject> objectsMap, Game game);
 

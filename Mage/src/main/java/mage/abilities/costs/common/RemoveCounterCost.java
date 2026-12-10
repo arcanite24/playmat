@@ -116,7 +116,7 @@ public class RemoveCounterCost extends CostImpl {
                     }
                 }
             } else {  // Multiple counters, player much choose which type to remove from
-                Choice choice = new ChoiceImpl(true);
+                Choice choice = new ChoiceImpl(false);
                 Set<String> choices = new LinkedHashSet<>();
                 for (Counter counter : targetObject.getCounters(game).values()) {
                     if (targetObject.getCounters(game).getCount(counter.getName()) > 0) {
