@@ -13,7 +13,8 @@
 #
 # What runs, by changed path (the same commands as .github/workflows):
 #   rust/**                     cargo fmt --all --check; cargo clippy --workspace --all-targets --locked -- -D warnings;
-#                               cargo test --workspace --locked                                         (rust.yml)
+#                               cargo nextest run --workspace --locked (cargo test when nextest isn't installed:
+#                               https://nexte.st)                                                      (rust.yml)
 #   Mage.Web.Client/**          npm run typecheck; npm run lint; npm test (npm ci first when needed)  (web-client.yml)
 #   Java sources or pom.xml     mvn -o -T 1C test-compile of the changed modules and what they need     (maven.yml)
 #   .github/workflows/*.yml     actionlint on the changed workflows (syntax and expressions; its shellcheck pass is
@@ -126,7 +127,11 @@ step() { STEPS+=("$1|$2|$3|$4"); }
 if [ "$DO_RUST" = 1 ]; then
   step rust "cargo fmt --check" rust "cargo fmt --all --check"
   step rust "cargo clippy -D warnings" rust "cargo clippy --workspace --all-targets --locked -- -D warnings"
-  step rust "cargo test" rust "cargo test --workspace --locked"
+  if cargo nextest --version >/dev/null 2>&1; then
+    step rust "cargo nextest" rust "cargo nextest run --workspace --locked"
+  else
+    step rust "cargo test" rust "cargo test --workspace --locked"
+  fi
 fi
 if [ "$DO_WEB" = 1 ]; then
   step web "npm ci (if needed)" Mage.Web.Client "__npm_ci_if_needed"

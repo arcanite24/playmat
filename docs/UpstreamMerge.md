@@ -18,7 +18,7 @@ M="-Dmaven.repo.local=$HOME/.m2/repository-upstream"
 
 mvn $M -T 1C -pl '!Mage.Client,!Mage.Server.Console,!Mage.Tests,!Mage.Verify,!Mage.Reports' clean install -DskipTests
 
-# Bridge tests, the same command as .github/workflows/web-bridge.yml
+# The web bridge tests (CI runs them with every Mage.Server test in maven.yml)
 mvn $M -pl Mage.Server test -Dtest='mage/server/websocket/**/*Test' \
   -Dsurefire.failIfNoSpecifiedTests=false -Dxmage.dataCollectors.printGameLogs=false \
   -Dlog4j.configuration=file:$PWD/.travis/log4j.properties

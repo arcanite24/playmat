@@ -29,3 +29,10 @@ inherits = "release"
 lto = false
 codegen-units = 16
 strip = false
+
+# `cargo test` and nextest build with this profile. The engine, AI and host tests play thousands of whole games
+# (the shadow corpus twice, hosted games, self-play): unoptimized they took 35 to 45 minutes of CI. opt-level 1 runs
+# them about 8 times faster for a small build cost; opt-level 2 runs them a little faster still but builds the
+# workspace about 6 times slower (rules.rs). Plain `cargo build` / `cargo run` stay unoptimized for quick edits.
+[profile.test]
+opt-level = 1
