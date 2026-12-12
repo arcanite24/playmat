@@ -227,10 +227,10 @@ export function DecksScreen() {
                   variant="print"
                   size="sm"
                   icon={<Star size={16} fill={selected.favorite ? 'currentColor' : 'none'} />}
-                  aria-pressed={selected.favorite}
+                  aria-pressed={!!selected.favorite}
                   onClick={() => void useDecks.getState().setFavorite(selected.id, !selected.favorite).catch((error) => notify(t('decks.tags.failed'), error instanceof Error ? error.message : String(error), 'error'))}
                 >
-                  {selected.favorite ? t('decks.favorite.on') : t('decks.favorite')}
+                  {t('decks.favorite')}
                 </Button>
               )}
               <ExportMenu getDeck={() => useDecks.getState().loadList(selected.id)} />

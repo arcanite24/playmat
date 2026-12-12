@@ -4744,7 +4744,7 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                 let x = loop {
                     match ask(game, d, seat, &Query::Amount { min: 0, max: i32::MAX }) {
                         Answer::Int(n) if n >= 0 => break n,
-                        Answer::Stop => {
+                        Answer::Bool(false) | Answer::Stop => {
                             *game = before;
                             return;
                         }
@@ -6394,7 +6394,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 loop {
                     match ask(game, d, seat, &q) {
                         Answer::Int(n) if (0..=max as i32).contains(&n) => break n as usize,
-                        Answer::Stop => return false,
+                        Answer::Bool(false) | Answer::Stop => return false,
                         _ => {}
                     }
                 }
@@ -6504,7 +6504,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             let n = loop {
                 match ask(game, d, seat, &q) {
                     Answer::Int(n) if (0..=cards.len() as i32).contains(&n) => break n as usize,
-                    Answer::Stop => return false,
+                    Answer::Bool(false) | Answer::Stop => return false,
                     _ => {}
                 }
             };
@@ -8852,7 +8852,7 @@ fn pay_cost_att(
                     loop {
                         match ask(game, d, seat, &q) {
                             Answer::Int(n) if (1..=hi).contains(&n) => break n,
-                            Answer::Stop => return false,
+                            Answer::Bool(false) | Answer::Stop => return false,
                             _ => {}
                         }
                     }
@@ -30479,10 +30479,7 @@ mod tests {
         game.log = Some(Vec::new());
         let ogre = on_battlefield(&mut game, &db, "Hoarding Ogre", 0);
         let item = StackItem::spell(ogre, 0);
-        let effect = EffectDef::RollDieWithResultTableEffect {
-            sides: 20,
-            table: vec![],
-        };
+        let effect = EffectDef::RollDieWithResultTableEffect { sides: 20, table: vec![] };
         apply_effects(&mut game, &mut Passer, &item, &[effect], &[], (ogre, 0));
         let lines = game.log.as_ref().unwrap();
         assert!(lines.iter().any(|l| l.starts_with("[Roll a die]") && l.contains("rolled a d20, result:")));

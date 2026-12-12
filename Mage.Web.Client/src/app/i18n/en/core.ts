@@ -296,7 +296,6 @@ export default {
   'decks.draft': 'Still building (draft)',
   'decks.draft.badge': 'Draft',
   'decks.favorite': 'Favorite',
-  'decks.favorite.on': 'Favorited',
   'decks.favorite.badge': 'Favorite deck',
   'decks.favorites': 'Favorites',
   'decks.filter.label': 'Show decks',

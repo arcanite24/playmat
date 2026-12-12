@@ -333,7 +333,6 @@ const es: Catalog = {
   'decks.draft': 'Aún en construcción (borrador)',
   'decks.draft.badge': 'Borrador',
   'decks.favorite': 'Favorito',
-  'decks.favorite.on': 'En favoritos',
   'decks.favorite.badge': 'Mazo favorito',
   'decks.favorites': 'Favoritos',
   'decks.filter.label': 'Mostrar mazos',

@@ -275,7 +275,8 @@ export function parsePrompt<M extends PromptEventName>(method: M, data: Callback
         kind: 'amount',
         min: message.min ?? 0,
         max: message.max ?? 0,
-        canCancel: common.options.canCancel === true || /^Announce the value for /i.test(common.text),
+        // only the server knows whether backing out is possible here (an X announced while casting, #610)
+        canCancel: common.options.canCancel === true,
       };
     }
     case 'GAME_GET_MULTI_AMOUNT': {
