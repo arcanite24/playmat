@@ -40,8 +40,8 @@ export interface RosterDeck {
   tags: string[];
   /** still being worked on (#200) */
   draft: boolean;
-  /** pinned to the top (#567) */
-  favorite: boolean;
+  /** pinned to the top (#567); previews and older callers leave it out */
+  favorite?: boolean;
 }
 
 const SELECTED_KEY = 'playmat.selectedDeck';

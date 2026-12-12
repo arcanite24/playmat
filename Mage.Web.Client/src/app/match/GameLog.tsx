@@ -142,7 +142,7 @@ function useGameChat(
       else if (fromOther) relay.push(show);
       else show();
     });
-  }, [chatId, gameId, relay, inOrder]);
+  }, [chatId, gameId, relay, inOrder, cards]);
 
   const send = (text: string) => {
     if (chatId && text.trim()) api.chatSendMessage(chatId, useSession.getState().userName, text.trim()).catch(() => undefined);

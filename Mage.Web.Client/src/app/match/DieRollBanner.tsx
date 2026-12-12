@@ -1,6 +1,6 @@
 import { Dices, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { formatPlanarResult } from '../../core/game/dieRoll';
+import { formatPlanarResult, type DieRoll } from '../../core/game/dieRoll';
 import { useSession } from '../stores/session';
 import { useSettings } from '../stores/settings';
 import { motionAllowed } from './flip';
@@ -10,6 +10,13 @@ import styles from './MatchStage.module.css';
 const ROLL_DURATION_MS = 520;
 const ROLL_TICK_MS = 55;
 const DISMISS_MS = 4800;
+const PLANAR_FACES = ['Chaos', 'Planeswalk', 'Blank'];
+
+/** A face shown while the die tumbles: it only has to look random, so it steps through the faces by frame. */
+function tumbleFace(roll: DieRoll, frame: number): string {
+  if (roll.kind === 'planar') return PLANAR_FACES[frame % PLANAR_FACES.length];
+  return String(((frame * 7) % Math.max(1, roll.sides)) + 1);
+}
 
 /**
  * Animated die-roll toast/banner at the top of the table (#486): shows the die tumbling briefly (when animations
@@ -21,30 +28,23 @@ export function DieRollBanner() {
   const setZoom = useMatchUi((state) => state.setZoom);
   const myName = useSession((state) => state.userName);
   const animations = useSettings((state) => state.settings.animations);
-  const [rollingFace, setRollingFace] = useState<{ key: number; label: string } | null>(null);
+  // the roll whose tumble has finished, and the tumble's frame: set from timers only, so a new roll starts rolling
+  // on its first render without a state update inside the effect
+  const [settledKey, setSettledKey] = useState<number | null>(null);
+  const [frame, setFrame] = useState(0);
+  const animate = animations && motionAllowed();
 
   useEffect(() => {
     if (!active) return;
-    const { key, roll } = active;
-    const animate = animations && motionAllowed();
+    const { key } = active;
     let tickTimer: number | null = null;
     let settleTimer: number | null = null;
     if (animate) {
-      const sample = () => {
-        if (roll.kind === 'planar') {
-          const faces = ['Chaos', 'Planeswalk', 'Blank'];
-          return faces[Math.floor(Math.random() * faces.length)];
-        }
-        return String(Math.floor(Math.random() * roll.sides) + 1);
-      };
-      setRollingFace({ key, label: sample() });
-      tickTimer = window.setInterval(() => {
-        setRollingFace({ key, label: sample() });
-      }, ROLL_TICK_MS);
+      tickTimer = window.setInterval(() => setFrame((n) => n + 1), ROLL_TICK_MS);
       settleTimer = window.setTimeout(() => {
         if (tickTimer) window.clearInterval(tickTimer);
         tickTimer = null;
-        setRollingFace(null);
+        setSettledKey(key);
       }, ROLL_DURATION_MS);
     }
     const hideTimer = window.setTimeout(() => {
@@ -55,14 +55,14 @@ export function DieRollBanner() {
       if (settleTimer) window.clearTimeout(settleTimer);
       window.clearTimeout(hideTimer);
     };
-  }, [active, animations, setDieRoll]);
+  }, [active, animate, setDieRoll]);
 
   if (!active) return null;
   const { key, roll, sourceCard } = active;
-  const rolling = rollingFace?.key === key;
+  const rolling = animate && settledKey !== key;
   const who = roll.player === 'You' || (!!myName && roll.player === myName) ? 'You' : roll.player;
   const finalLabel = roll.kind === 'planar' ? formatPlanarResult(roll.result) : roll.results.join(', ');
-  const shown = rolling ? rollingFace.label : finalLabel;
+  const shown = rolling ? tumbleFace(roll, key + frame) : finalLabel;
   const dieLabel = roll.kind === 'planar' ? 'Planar' : `${roll.count > 1 ? roll.count : ''}d${roll.sides}`;
 
   return (

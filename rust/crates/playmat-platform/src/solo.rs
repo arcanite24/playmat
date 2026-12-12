@@ -621,10 +621,8 @@ impl SoloManager {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or("Two Player Duel");
-        if !matches!(
-            game_type,
-            "Two Player Duel" | "Commander Two Player Duel" | "Freeform Commander Two Player Duel"
-        ) {
+        if !matches!(game_type, "Two Player Duel" | "Commander Two Player Duel" | "Freeform Commander Two Player Duel")
+        {
             return Outcome::error(
                 INVALID_PARAMS,
                 "Batches play two-player duels or two-player Commander duels for now.",

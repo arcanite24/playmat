@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createApi } from '../../protocol/generated/api';
 import type { UpdateStatus } from '../../protocol/generated/views';
-import { UpdatesPage, updateTag } from './UpdatesPage';
+import { UpdatesPage } from './UpdatesPage';
+import { updateTag } from './updateTag';
 
 describe('UpdatesPage (#604)', () => {
   it('maps master display versions (vX.Y.Z+<sha>) to pullable sha-<sha> Docker tags', () => {
@@ -29,7 +30,7 @@ describe('UpdatesPage (#604)', () => {
       if (method === 'adminUpdateApply') return { ...status, updater: { ...status.updater, busy: true } };
       return null;
     });
-    const api = createApi({ call });
+    const api = createApi({ call: call as unknown as Parameters<typeof createApi>[0]['call'] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={client}>
