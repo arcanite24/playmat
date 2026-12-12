@@ -46,6 +46,17 @@ public final class UpdateRunner {
     static final int LOG_LINES = 60;
     /** what the updater accepts (the same pattern as playmat-updater's) */
     static final Pattern TAG = Pattern.compile("^(v[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9.]+)?|sha-[0-9a-f]{7,40}|master|latest)$");
+    /** non-release display version (vX.Y.Z+<sha>, #598/#604) maps to the pullable sha-<sha> image tag */
+    static final Pattern DISPLAY_SHA_TAG = Pattern.compile("^v[0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.]+)?\\+([0-9a-f]{7,40})$");
+
+    static String normalizeTag(String tag) {
+        if (tag == null) {
+            return null;
+        }
+        String trimmed = tag.trim();
+        java.util.regex.Matcher m = DISPLAY_SHA_TAG.matcher(trimmed);
+        return m.matches() ? "sha-" + m.group(1) : trimmed;
+    }
 
     public static final String UPDATE = "update";
     public static final String ROLLBACK = "rollback";
@@ -152,8 +163,10 @@ public final class UpdateRunner {
      * @throws IllegalStateException with the reason for staff when the updater can't take it now
      */
     public synchronized String request(String action, String tag, String by) {
+        String resolvedTag = tag;
         if (UPDATE.equals(action)) {
-            if (tag == null || !TAG.matcher(tag).matches()) {
+            resolvedTag = normalizeTag(tag);
+            if (resolvedTag == null || !TAG.matcher(resolvedTag).matches()) {
                 throw new IllegalArgumentException("'" + tag + "' isn't a version the updater accepts");
             }
         } else if (!ROLLBACK.equals(action)) {
@@ -176,7 +189,7 @@ public final class UpdateRunner {
         String id = UUID.randomUUID().toString();
         request.put("id", id);
         request.put("action", action);
-        request.put("tag", UPDATE.equals(action) ? tag : null);
+        request.put("tag", UPDATE.equals(action) ? resolvedTag : null);
         request.put("by", by);
         request.put("at", clock.getAsLong());
         try {

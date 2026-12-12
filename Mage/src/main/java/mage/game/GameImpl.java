@@ -3606,6 +3606,14 @@ public abstract class GameImpl implements Game {
     }
 
     @Override
+    public void fireGetAmountEvent(UUID playerId, String message, int min, int max, Map<String, Serializable> options) {
+        if (simulation) {
+            return;
+        }
+        playerQueryEventSource.amount(playerId, message + getControllingPlayerHint(playerId), min, max, options);
+    }
+
+    @Override
     public void fireGetMultiAmountEvent(UUID playerId, List<MultiAmountMessage> messages, int min, int max,
                                         Map<String, Serializable> options) {
         if (simulation) {

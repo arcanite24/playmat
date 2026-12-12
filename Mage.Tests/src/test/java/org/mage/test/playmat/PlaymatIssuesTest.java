@@ -66,4 +66,46 @@ public class PlaymatIssuesTest extends CardTestPlayerBase {
         assertPermanentCount(playerA, "Grizzly Bears", 1);
         assertGraveyardCount(playerA, "Grizzly Bears", 0);
     }
+
+    /** #611: Jodah's {W}{U}{B}{R}{G} alt cost makes uncastable spells playable and castable when WUBRG or Chromatic Orrery mana is available. */
+    @Test
+    public void test_Jodah_AvacynWithMirarisWake() {
+        addCard(Zone.BATTLEFIELD, playerA, "Jodah, Archmage Eternal");
+        addCard(Zone.BATTLEFIELD, playerA, "Mirari's Wake");
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp");
+        addCard(Zone.BATTLEFIELD, playerA, "Forest");
+        addCard(Zone.BATTLEFIELD, playerA, "Plains");
+        addCard(Zone.BATTLEFIELD, playerA, "Mountain", 2);
+        addCard(Zone.BATTLEFIELD, playerA, "Island");
+        addCard(Zone.HAND, playerA, "Avacyn, Angel of Hope"); // {5}{W}{W}{W}
+        addCard(Zone.HAND, playerA, "In Garruk's Wake"); // {7}{B}{B}
+
+        checkPlayableAbility("Avacyn playable via Jodah", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast Avacyn, Angel of Hope", true);
+        checkPlayableAbility("In Garruk's Wake playable via Jodah", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast In Garruk's Wake", true);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Avacyn, Angel of Hope");
+        setChoice(playerA, "Cast with alternative cost: {W}{U}{B}{R}{G} (source: Jodah, Archmage Eternal");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertPermanentCount(playerA, "Avacyn, Angel of Hope", 1);
+    }
+
+    @Test
+    public void test_Jodah_SpendOtherManaShowsPlayableAndCasts() {
+        addCard(Zone.BATTLEFIELD, playerA, "Jodah, Archmage Eternal");
+        addCard(Zone.BATTLEFIELD, playerA, "Chromatic Orrery"); // spend mana as though it were mana of any color
+        addCard(Zone.HAND, playerA, "Avacyn, Angel of Hope"); // {5}{W}{W}{W}
+
+        checkPlayableAbility("Avacyn playable via Jodah + Chromatic Orrery", 1, PhaseStep.PRECOMBAT_MAIN, playerA, "Cast Avacyn, Angel of Hope", true);
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Avacyn, Angel of Hope");
+        setChoice(playerA, "Cast with alternative cost: {W}{U}{B}{R}{G} (source: Jodah, Archmage Eternal");
+
+        setStrictChooseMode(true);
+        setStopAt(1, PhaseStep.END_TURN);
+        execute();
+
+        assertPermanentCount(playerA, "Avacyn, Angel of Hope", 1);
+    }
 }

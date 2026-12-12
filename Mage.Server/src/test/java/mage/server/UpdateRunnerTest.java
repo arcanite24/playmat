@@ -81,9 +81,17 @@ public class UpdateRunnerTest {
     public void onlyVersionsTheUpdaterAcceptsAreAsked() throws IOException {
         heartbeat(true, null);
         assertThatThrownBy(() -> runner.request(UpdateRunner.UPDATE, "evil; rm -rf /", "neri")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> runner.request(UpdateRunner.UPDATE, "v0.4.0+notasha", "neri")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> runner.request(UpdateRunner.UPDATE, null, "neri")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> runner.request("shell", "sha-abcdef1", "neri")).isInstanceOf(IllegalArgumentException.class);
         assertThat(dir.resolve("request.json")).doesNotExist();
+    }
+
+    @Test
+    public void masterDisplayVersionNormalizesToPullableShaTag() throws IOException {
+        heartbeat(true, null);
+        runner.request(UpdateRunner.UPDATE, "v0.4.0+1cc9a92", "neri");
+        assertThat(request().get("tag").getAsString()).isEqualTo("sha-1cc9a92");
     }
 
     @Test

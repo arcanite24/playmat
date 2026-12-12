@@ -6,6 +6,7 @@ import type { UpdateJob, UpdateStatus, UpdaterInfo } from '../../protocol/genera
 import { APP_VERSION } from '../brand';
 import { Button } from '../ui/Button';
 import { atLeast, describeAge, type StaffRole } from './adminFormat';
+import { updateTag } from './updateTag';
 import styles from './AdminScreen.module.css';
 
 type AdminApi = ReturnType<typeof createApi>;
@@ -209,6 +210,7 @@ function UpdateButton({ api, owner, status, lost, now, onChange }: {
   const job: UpdateJob | undefined = updater?.job;
   const busy = !!updater?.busy;
   const target = status.latestVersion;
+  const targetTag = updateTag(status);
 
   async function ask(work: () => Promise<UpdateStatus>) {
     setAsking(true);
@@ -243,7 +245,7 @@ function UpdateButton({ api, owner, status, lost, now, onChange }: {
         {!busy && job && <JobResult job={job} current={status.currentVersion} now={now} />}
         {owner && !busy && confirming === null && (
           <div className={styles.toolbar}>
-            {status.updateAvailable && target && (
+            {status.updateAvailable && target && targetTag && (
               <Button variant="decision" icon={<Download size={16} />} onClick={() => setConfirming('update')}>
                 Update to {target}
               </Button>
@@ -266,7 +268,7 @@ function UpdateButton({ api, owner, status, lost, now, onChange }: {
             {error && <p className={styles.error}>{error}</p>}
             <div className={styles.toolbar}>
               <Button variant="decision" busy={asking}
-                onClick={() => void ask(() => (confirming === 'update' ? api.adminUpdateApply(target!) : api.adminUpdateRollback()))}>
+                onClick={() => void ask(() => (confirming === 'update' ? api.adminUpdateApply(targetTag!) : api.adminUpdateRollback()))}>
                 {confirming === 'update' ? 'Update now' : 'Go back'}
               </Button>
               <Button size="sm" variant="quiet" onClick={() => { setConfirming(null); setError(null); }}>Cancel</Button>

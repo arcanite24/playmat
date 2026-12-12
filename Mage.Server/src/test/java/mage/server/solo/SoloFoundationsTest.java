@@ -391,6 +391,25 @@ public class SoloFoundationsTest {
     }
 
     @Test
+    public void batchesAcceptCommanderTwoPlayerDuel() {
+        BatchRunner.JobSpec commander = spec(1);
+        commander.gameType = "Commander Two Player Duel";
+        commander.deckType = null;
+        BatchRunner.check(commander);
+        assertEquals("Variant Magic - Commander", commander.deckType);
+
+        BatchRunner.JobSpec freeform = spec(1);
+        freeform.gameType = "Freeform Commander Two Player Duel";
+        freeform.deckType = "Constructed - Freeform";
+        BatchRunner.check(freeform);
+        assertEquals("Variant Magic - Freeform Commander", freeform.deckType);
+
+        BatchRunner.JobSpec invalid = spec(1);
+        invalid.gameType = "Commander Free For All";
+        assertThrows(IllegalArgumentException.class, () -> BatchRunner.check(invalid));
+    }
+
+    @Test
     public void runtimeSettingsTakeBatchLimits() throws Exception {
         assertEquals(RuntimeSettings.BATCH_CONCURRENCY_DEFAULT, RuntimeSettings.get().batchConcurrency());
         assertEquals(RuntimeSettings.BATCH_GAMES_PER_DAY_DEFAULT, RuntimeSettings.get().batchGamesPerDay());

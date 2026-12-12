@@ -3921,6 +3921,37 @@ public abstract class PlayerImpl implements Player, Serializable {
         return false;
     }
 
+    protected boolean canPayManaOptions(Ability ability, ManaOptions abilityOptions, ManaOptions availableMana, Game game) {
+        if (abilityOptions.isEmpty()) {
+            return true;
+        }
+        if (availableMana == null) {
+            return true;
+        }
+        if (getPhyrexianColors() != null) {
+            addPhyrexianLikePayOptions(abilityOptions);
+        }
+        Set<ApprovingObject> approvingObjects = game.getContinuousEffects().asThough(ability.getSourceId(),
+                AsThoughEffectType.SPEND_OTHER_MANA, ability, ability.getControllerId(), game);
+        for (Mana mana : abilityOptions) {
+            if (mana.count() == 0) {
+                return true;
+            }
+            for (Mana avail : availableMana) {
+                if (!approvingObjects.isEmpty() && mana.count() <= avail.count()) {
+                    return true;
+                }
+                if (avail instanceof ConditionalMana && !((ConditionalMana) avail).apply(ability, game, getId(), ability.getManaCosts())) {
+                    continue;
+                }
+                if (mana.enough(avail)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /**
      * Returns a boolean indicating if the minimum mana cost of a given ability can be paid.
      *
@@ -3931,49 +3962,7 @@ public abstract class PlayerImpl implements Player, Serializable {
      */
     protected boolean canPayMinimumManaCost(ActivatedAbility ability, ManaOptions availableMana, Game game) {
         ManaOptions abilityOptions = ability.getMinimumCostToActivate(playerId, game); // All possible combinations of mana costs
-        if (abilityOptions.isEmpty()) {
-            return true;
-        } else {
-            if (availableMana == null) {
-                return true;
-            }
-            // Check for pay option with like phyrexian mana
-            if (getPhyrexianColors() != null) {
-                addPhyrexianLikePayOptions(abilityOptions);
-            }
-
-            // Get the ability, if any, which allows for spending many as if it were another color.
-            Set<ApprovingObject> approvingObjects = game.getContinuousEffects().asThough(ability.getSourceId(),
-                    AsThoughEffectType.SPEND_OTHER_MANA, ability, ability.getControllerId(), game);
-            for (Mana mana : abilityOptions) {
-                if (mana.count() == 0) {
-                    return true;
-                }
-                // Iterate through combinations of available mana
-                for (Mana avail : availableMana) {
-                    // TODO: SPEND_OTHER_MANA effects with getAsThoughManaType can change mana type to pay,
-                    //  but that code processing it as any color, need to test and fix another use cases
-                    //  (example: Sunglasses of Urza - may spend white mana as though it were red mana)
-
-                    // TODO: add tests for non any color like Sunglasses of Urza
-                    // TODO: Describe this
-                    // Abilities that let us spend mana as if it were any (or other colors/types) must be handled separately
-                    // and can't be incorporated into calculating availableMana since the number of combinations would explode.
-                    if (!approvingObjects.isEmpty() && mana.count() <= avail.count()) {
-                        // TODO: I think this is wrong for spell that require colorless
-                        return true;
-                    }
-                    // TODO: Why is this second? Shouldn't conditional mana be checked before the above line?
-                    if (avail instanceof ConditionalMana && !((ConditionalMana) avail).apply(ability, game, getId(), ability.getManaCosts())) {
-                        continue;
-                    }
-                    if (mana.enough(avail)) { // here we need to check if spend mana as though allow to pay the mana cost
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return canPayManaOptions(ability, abilityOptions, availableMana, game);
     }
 
     private void addPhyrexianLikePayOptions(ManaOptions abilityOptions) {
@@ -4090,10 +4079,8 @@ public abstract class PlayerImpl implements Player, Serializable {
                     return true;
                 }
 
-                for (Mana mana : copyAbility.getManaCostsToPay().getOptions()) {
-                    if (availableMana.enough(mana)) {
-                        return true;
-                    }
+                if (canPayManaOptions(copyAbility, copyAbility.getManaCostsToPay().getOptions(), availableMana, game)) {
+                    return true;
                 }
             }
         }
@@ -4164,10 +4151,8 @@ public abstract class PlayerImpl implements Player, Serializable {
                     return true;
                 }
 
-                for (Mana mana : copyAbility.getManaCostsToPay().getOptions()) {
-                    if (availableMana.enough(mana)) {
-                        return true;
-                    }
+                if (canPayManaOptions(copyAbility, copyAbility.getManaCostsToPay().getOptions(), availableMana, game)) {
+                    return true;
                 }
             }
         }

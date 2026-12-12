@@ -253,7 +253,7 @@ public class GameController implements GameCallback {
                                 chooseChoice(event.getPlayerId(), event.getChoice());
                                 break;
                             case AMOUNT:
-                                amount(event.getPlayerId(), event.getMessage(), event.getMin(), event.getMax());
+                                amount(event.getPlayerId(), event.getMessage(), event.getMin(), event.getMax(), event.getOptions());
                                 break;
                             case MULTI_AMOUNT:
                                 multiAmount(event.getPlayerId(), event.getMessages(), event.getMin(), event.getMax(), event.getOptions());
@@ -1207,8 +1207,9 @@ public class GameController implements GameCallback {
         perform(playerId, playerId1 -> getGameSession(playerId1).playXMana(message));
     }
 
-    private synchronized void amount(UUID playerId, final String message, final int min, final int max) throws MageException {
-        perform(playerId, playerId1 -> getGameSession(playerId1).getAmount(message, min, max));
+    private synchronized void amount(UUID playerId, final String message, final int min, final int max,
+                                     final Map<String, Serializable> options) throws MageException {
+        perform(playerId, playerId1 -> getGameSession(playerId1).getAmount(message, min, max, options));
     }
 
     private synchronized void multiAmount(UUID playerId, final List<MultiAmountMessage> messages,

@@ -171,6 +171,13 @@ describe('parsePrompt', () => {
     expect(parsePrompt('GAME_GET_AMOUNT', {})).toMatchObject({ kind: 'amount', min: 0, max: 0, text: '' });
   });
 
+  test('GAME_GET_AMOUNT offers Cancel only when the server says so (#610)', () => {
+    // a variable cost announced outside the cast (Java's VariableCostImpl) words it the same way but can't be cancelled
+    expect(parsePrompt('GAME_GET_AMOUNT', { message: 'Announce the value for {X} (sacrifice X creatures)', min: 0, max: 3 })).toMatchObject({ canCancel: false });
+    expect(parsePrompt('GAME_GET_AMOUNT', { message: 'Announce the value for X', min: 0, max: 3, options: { queryType: 'AMOUNT' } } as never)).toMatchObject({ canCancel: false });
+    expect(parsePrompt('GAME_GET_AMOUNT', { message: 'Announce the value for {X}', min: 0, max: 3, options: { queryType: 'AMOUNT', canCancel: true } } as never)).toMatchObject({ canCancel: true });
+  });
+
   test('GAME_GET_MULTI_AMOUNT reads items, bounds and labels', () => {
     expect(parsePrompt('GAME_GET_MULTI_AMOUNT', fixtures.multiAmount)).toMatchObject({
       kind: 'multiAmount',

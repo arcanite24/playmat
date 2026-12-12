@@ -68,6 +68,8 @@ export interface DeckCardLists {
   tags?: string[];
   /** a deck still being worked on, which the shelf can hide (#200) */
   draft?: boolean;
+  /** pinned to the top of the shelf and deck pickers (#567) */
+  favorite?: boolean;
   /** the deck website this deck was imported from, so it can be updated later */
   source?: DeckImportSource;
   colors?: {

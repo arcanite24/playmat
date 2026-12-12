@@ -86,6 +86,12 @@ public final class BatchRunner {
 
     /** replays a job may keep */
     public static final int MAX_KEPT_REPLAYS = 5;
+    /** game types a batch can play */
+    public static final List<String> GAME_TYPES = java.util.Arrays.asList(
+            "Two Player Duel",
+            "Commander Two Player Duel",
+            "Freeform Commander Two Player Duel"
+    );
     /** the AIs a batch can seat */
     public static final List<String> AI_TYPES = java.util.Arrays.asList(PlayerType.COMPUTER_MAD.name(), PlayerType.COMPUTER_MONTE_CARLO.name());
 
@@ -276,8 +282,20 @@ public final class BatchRunner {
                 throw new IllegalArgumentException("A batch's AI is " + String.join(" or ", AI_TYPES) + ".");
             }
         }
-        if (!"Two Player Duel".equals(spec.gameType)) {
-            throw new IllegalArgumentException("Batches play two-player duels for now.");
+        if (spec.gameType == null || spec.gameType.trim().isEmpty()) {
+            spec.gameType = "Two Player Duel";
+        }
+        if (!GAME_TYPES.contains(spec.gameType)) {
+            throw new IllegalArgumentException("Batches play two-player duels or two-player Commander duels for now.");
+        }
+        if (spec.gameType.contains("Commander")) {
+            if (spec.deckType == null || spec.deckType.trim().isEmpty() || "Constructed - Freeform".equals(spec.deckType)) {
+                spec.deckType = "Freeform Commander Two Player Duel".equals(spec.gameType)
+                        ? "Variant Magic - Freeform Commander"
+                        : "Variant Magic - Commander";
+            }
+        } else if (spec.deckType == null || spec.deckType.trim().isEmpty()) {
+            spec.deckType = "Constructed - Freeform";
         }
         for (DeckCardLists deck : new DeckCardLists[]{spec.deckA, spec.deckB}) {
             int cards = deck.getCards().stream().mapToInt(card -> card.getAmount()).sum();

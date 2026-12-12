@@ -449,6 +449,7 @@ function AmountChooser({ prompt, onCommand, limit, startAtLimit, peeking, onPeek
   startAtLimit: boolean;
 } & PeekProps) {
   const t = useT();
+  const hints = useKeyboardHints();
   const max = Math.min(prompt.max, 999);
   // X: the range shown stops at what the player could pay; typing or stepping past it stays possible (mana the
   // client can't count, cost reductions)
@@ -482,6 +483,11 @@ function AmountChooser({ prompt, onCommand, limit, startAtLimit, peeking, onPeek
       {limit !== null && <p className={styles.panelText}>{t('match.amount.mana', { count: limit })}</p>}
       <footer className={styles.panelFoot}>
         <span className={styles.range}>{prompt.min} to {shown}</span>
+        {prompt.canCancel && (
+          <KeyTip keys="Esc / Alt+1">
+            <Button data-secondary data-cancel variant="quiet" onClick={() => onCommand({ type: 'boolean', value: false })}>Cancel{hints && <kbd aria-hidden="true">Alt+1</kbd>}</Button>
+          </KeyTip>
+        )}
         <Button data-primary variant="decision" size="lg" onClick={() => onCommand({ type: 'integer', value })}>Choose {value}</Button>
       </footer>
     </PanelShell>
@@ -516,7 +522,7 @@ function MultiAmountChooser({ prompt, onCommand, peeking, onPeekChange }: { prom
         <span className={styles.range}>Total {total} · needs {prompt.min === prompt.max ? prompt.min : `${prompt.min} to ${prompt.max}`}</span>
         {prompt.canCancel && (
           <KeyTip keys="Esc / Alt+1">
-            <Button data-secondary data-cancel variant="quiet" onClick={() => onCommand({ type: 'string', value: '' })}>Cancel{hints && <kbd aria-hidden="true">Alt+1</kbd>}</Button>
+            <Button data-secondary data-cancel variant="quiet" onClick={() => onCommand({ type: 'boolean', value: false })}>Cancel{hints && <kbd aria-hidden="true">Alt+1</kbd>}</Button>
           </KeyTip>
         )}
         <Button data-primary variant="decision" size="lg" disabled={!valid} onClick={() => onCommand({ type: 'string', value: values.join(' ') })}>Done</Button>

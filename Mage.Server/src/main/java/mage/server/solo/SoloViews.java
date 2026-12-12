@@ -59,6 +59,7 @@ public final class SoloViews {
         public int done;
         public String nameA;
         public String nameB;
+        public String gameType;
         public int skillA;
         public int skillB;
         public long seed;
@@ -83,6 +84,7 @@ public final class SoloViews {
                 BatchRunner.JobSpec spec = BatchRunner.spec(row);
                 job.nameA = spec.nameA;
                 job.nameB = spec.nameB;
+                job.gameType = spec.gameType;
                 job.skillA = spec.skillA;
                 job.skillB = spec.skillB;
                 job.seed = spec.seed == null ? 0 : spec.seed;

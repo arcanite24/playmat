@@ -116,10 +116,10 @@ public class GameSessionPlayer extends GameSessionWatcher {
         }
     }
 
-    public void getAmount(final String message, final int min, final int max) {
+    public void getAmount(final String message, final int min, final int max, final Map<String, Serializable> options) {
         if (!killed) {
             userManager.getUser(userId).ifPresent(user -> {
-                user.fireCallback(new ClientCallback(ClientCallbackMethod.GAME_GET_AMOUNT, game.getId(), new GameClientMessage(getGameView(), null, message, min, max)));
+                user.fireCallback(new ClientCallback(ClientCallbackMethod.GAME_GET_AMOUNT, game.getId(), new GameClientMessage(getGameView(), options, message, min, max)));
             });
         }
     }

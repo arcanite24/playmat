@@ -140,4 +140,24 @@ describe('organising decks (#200)', () => {
     expect(useDecks.getState().shelfFilter).toEqual({ tag: 'Burn', hideDrafts: true });
     expect(JSON.parse(localStorage.getItem('playmat.deckShelfFilter')!)).toEqual({ tag: 'Burn', hideDrafts: true });
   });
+
+  test('favorites persist in deck data, sync, and sort to the top of the roster (#567)', async () => {
+    const first = await deckStorage.saveDeck({ ...BURN, name: 'First' }, { forceNew: true });
+    const second = await deckStorage.saveDeck({ ...BURN, name: 'Second' }, { forceNew: true });
+    await useDecks.getState().setFavorite(first, true);
+
+    expect(await deckStorage.loadDeck(first)).toMatchObject({ favorite: true });
+    expect(JSON.parse((await deckStorage.exportForSync(first))!.data)).toMatchObject({ favorite: true });
+
+    const roster = rosterOf(useDecks.getState());
+    expect(roster.map((d) => [d.id, d.favorite])).toEqual([
+      [first, true],
+      [second, false],
+      ['starter:red.dck', false],
+    ]);
+
+    await useDecks.getState().setFavorite(first, false);
+    expect(await deckStorage.loadDeck(first)).not.toHaveProperty('favorite');
+    expect(useDecks.getState().saved.find((d) => d.id === first)?.favorite).toBe(false);
+  });
 });

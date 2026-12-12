@@ -358,9 +358,17 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             };
             json!({"method": "GAME_CHOOSE_ABILITY", "data": {"choices": choices, "message": message}})
         }
-        Query::Amount { min, max } => json!({"method": "GAME_GET_AMOUNT", "data": {
-            "message": format!("Announce the value for X{}", about(game)), "flag": false, "min": min, "max": max,
-            "options": {"queryType": "AMOUNT"}}}),
+        Query::Amount { min, max } => {
+            // announced while casting or activating (before anything resolves) the player may back out (#610);
+            // like Java's `HumanPlayer.announceXOrCancel`, `canCancel` is only sent when it's true
+            let mut options = json!({"queryType": "AMOUNT"});
+            if game.resolving_item.is_none() && !game.stack.is_empty() {
+                options["canCancel"] = json!(true);
+            }
+            json!({"method": "GAME_GET_AMOUNT", "data": {
+                "message": format!("Announce the value for X{}", about(game)), "flag": false, "min": min, "max": max,
+                "options": options}})
+        }
         Query::MultiAmount { defaults, ranges, min, max, source, items } => {
             // `CombatGroup.assignDamageToBlockers`: each row names its creature, the header the attacker
             let creature = |o: ObjId| {

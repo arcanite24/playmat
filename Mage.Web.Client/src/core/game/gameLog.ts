@@ -16,7 +16,7 @@ export type LogSegment =
 
 export type LogIcon =
   | 'turn' | 'cast' | 'land' | 'ability' | 'trigger' | 'attack' | 'block' | 'damage' | 'lifeGain' | 'lifeLoss'
-  | 'draw' | 'discard' | 'counter' | 'destroy' | 'exile' | 'mulligan' | 'win' | 'lose' | 'chat' | 'error' | 'info';
+  | 'draw' | 'discard' | 'counter' | 'destroy' | 'exile' | 'mulligan' | 'dice' | 'win' | 'lose' | 'chat' | 'error' | 'info';
 
 export type LogTone = 'game' | 'chat' | 'error';
 
@@ -178,6 +178,7 @@ export function parseTurnInfo(turnInfo: string | null | undefined): number | nul
 
 const ICON_RULES: [RegExp, LogIcon][] = [
   [/^TURN \d+/, 'turn'],
+  [/^\[Roll a (?:planar )?die\]/i, 'dice'],
   [/\b(wins|won) the (game|match)\b|\bhas won\b/i, 'win'],
   [/\b(lost|loses) the (game|match)\b|\bhas conceded\b|\bconcedes?\b/i, 'lose'],
   [/\bmulligan/i, 'mulligan'],
@@ -268,17 +269,72 @@ export function buildLogRows(entries: readonly LogEntry[], myName: string | null
   return rows;
 }
 
-/** Every card the view shows, by id: hand, stack, battlefields, graveyards, exile, revealed. */
+/** Every card the view shows, by id: hand, stack, battlefields, graveyards, exile, command, revealed. */
 export function collectCards(view: GameView | null | undefined, into: Map<string, CardView> = new Map()): Map<string, CardView> {
   if (!view) return into;
   const pools: ({ [key: string]: CardView } | undefined)[] = [view.myHand, view.stack];
-  for (const player of view.players ?? []) pools.push(player.battlefield, player.graveyard, player.exile, player.sideboard);
+  for (const player of view.players ?? []) {
+    pools.push(player.battlefield, player.graveyard, player.exile, player.sideboard);
+    for (const obj of (player.commandList ?? []) as CardView[]) {
+      if (obj.id) into.set(obj.id, obj);
+    }
+  }
   for (const zone of view.exiles ?? []) pools.push(zone);
   for (const zone of [...(view.revealed ?? []), ...(view.companion ?? [])]) pools.push(zone.cards);
   for (const pool of pools) {
     for (const [id, card] of Object.entries(pool ?? {})) into.set(id, card);
   }
   return into;
+}
+
+export type CardRef = Extract<LogSegment, { kind: 'card' }>;
+
+/**
+ * Rows since the player's previous turn (#609 "What just happened"): when it's your turn now, starts at the
+ * opponent turn(s) after your previous turn; otherwise starts at the latest turn separator.
+ */
+export function recentTurnRows(rows: readonly LogRow[]): LogRow[] {
+  if (rows.length === 0) return [];
+  const seps: { index: number; mine: boolean }[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row.kind === 'separator') seps.push({ index: i, mine: row.mine });
+  }
+  if (seps.length === 0) return rows.slice(-40);
+  const last = seps[seps.length - 1];
+  if (last.mine) {
+    // We are on our turn: find the turn right after our previous turn (so 1v1 and 4-player pods both show every opponent turn in between).
+    for (let i = seps.length - 2; i >= 0; i--) {
+      if (seps[i].mine) {
+        return i + 1 < seps.length ? rows.slice(seps[i + 1].index) : rows.slice(last.index);
+      }
+    }
+    return rows.slice(seps[0].index);
+  }
+  // Currently an opponent's turn: show from the start of the opponent turns since our last turn.
+  for (let i = seps.length - 2; i >= 0; i--) {
+    if (seps[i].mine) {
+      return rows.slice(seps[i + 1].index);
+    }
+  }
+  return rows.slice(last.index);
+}
+
+/** Unique card references mentioned in a slice of log rows, in order of appearance. */
+export function mentionedCards(rows: readonly LogRow[]): CardRef[] {
+  const seen = new Set<string>();
+  const out: CardRef[] = [];
+  for (const row of rows) {
+    if (row.kind !== 'entry') continue;
+    for (const seg of row.entry.segments) {
+      if (seg.kind !== 'card') continue;
+      const key = seg.objectId ?? `name:${seg.name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(seg);
+    }
+  }
+  return out;
 }
 
 /** The card a log reference points at: by object id first, then by name (most recently seen wins). */

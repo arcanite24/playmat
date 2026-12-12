@@ -328,12 +328,26 @@ describe('ChoicePanel', () => {
     const prompt = parsePrompt('GAME_GET_AMOUNT', { message: 'Choose X', min: 1, max: 3 });
     render(<ChoicePanel prompt={prompt} onCommand={onCommand} />);
     expect((button('Less') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: /Cancel/ })).toBeNull();
     fireEvent.click(button('More'));
     fireEvent.click(button('More'));
     fireEvent.click(button('More'));
     expect((button('More') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button('Choose 3'));
     expect(sent).toEqual([{ type: 'integer', value: 3 }]);
+  });
+
+  test('amount: announcing X for a spell offers Cancel (#610)', () => {
+    const { sent, onCommand } = answers();
+    const prompt = parsePrompt('GAME_GET_AMOUNT', {
+      message: 'Announce the value for {X}',
+      min: 0,
+      max: 10,
+      options: { canCancel: true },
+    } as unknown as GameClientMessage);
+    render(<ChoicePanel prompt={prompt} onCommand={onCommand} />);
+    fireEvent.click(button(/Cancel/));
+    expect(sent).toEqual([{ type: 'boolean', value: false }]);
   });
 
   test('multiAmount: only a valid split can be sent', () => {
@@ -351,8 +365,8 @@ describe('ChoicePanel', () => {
     fireEvent.change(goblin, { target: { value: '2' } });
     fireEvent.change(elf, { target: { value: '1' } });
     fireEvent.click(button('Done'));
-    fireEvent.click(button('Cancel'));
-    expect(sent).toEqual([{ type: 'string', value: '2 1' }, { type: 'string', value: '' }]);
+    fireEvent.click(button(/Cancel/));
+    expect(sent).toEqual([{ type: 'string', value: '2 1' }, { type: 'boolean', value: false }]);
   });
 
   test('prompts that live on the board render no panel', () => {

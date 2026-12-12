@@ -8,9 +8,11 @@ import {
   collectCards,
   findLogCard,
   isEmote,
+  mentionedCards,
   parseChatMessage,
   parseLogHtml,
   parseTurnInfo,
+  recentTurnRows,
   type LogSegment,
 } from './gameLog';
 
@@ -178,5 +180,25 @@ describe('presenceChange', () => {
   it('ignores other lines', () => {
     expect(presenceChange('bashbob casts Lightning Bolt')).toBeNull();
     expect(presenceChange('Bob has joined the game as a watcher')).toBeNull();
+  });
+});
+
+describe('recentTurnRows and mentionedCards (#609)', () => {
+  const mk = (key: string, text: string, turnInfo: string) =>
+    parseChatMessage({ messageType: 'GAME', message: text, turnInfo }, key, 10)!;
+
+  it('returns events from opponent turns since the previous turn when it is now yours', () => {
+    const entries = [
+      mk('t1s', `TURN 1 for ${HUMAN} (20 - 20)`, 'T1'),
+      mk('t1a', `${HUMAN} plays ${MOUNTAIN}`, 'T1.M1'),
+      mk('t2s', "TURN 2 for <font color='#20B2AA'>Bob</font> (20 - 20)", 'T2'),
+      mk('t2a', "<font color='#20B2AA'>Bob</font> casts <font color='#FF6347' object_id='s1'>Shock</font>", 'T2.M1'),
+      mk('t3s', `TURN 3 for ${HUMAN} (18 - 20)`, 'T3'),
+      mk('t3a', `${HUMAN} draws a card`, 'T3.DR'),
+    ];
+    const rows = buildLogRows(entries, 'Human');
+    const recent = recentTurnRows(rows);
+    expect(recent.map((r) => (r.kind === 'separator' ? `S${r.turn}` : r.key))).toEqual(['S2', 't2a', 'S3', 't3a']);
+    expect(mentionedCards(recent).map((c) => c.name)).toEqual(['Shock']);
   });
 });

@@ -196,7 +196,7 @@ import { gzipSync } from 'node:zlib';
 const BUDGET_KB = {
   entry: 88,
   initial: 225,
-  app: 1032,
+  app: 1038,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;

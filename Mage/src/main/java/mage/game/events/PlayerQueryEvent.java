@@ -214,7 +214,11 @@ public class PlayerQueryEvent extends EventObject implements ExternalEvent, Seri
     }
 
     public static PlayerQueryEvent amountEvent(UUID playerId, String message, int min, int max) {
-        return new PlayerQueryEvent(playerId, message, null, null, null, null, QueryType.AMOUNT, min, max, false, null, null);
+        return amountEvent(playerId, message, min, max, null);
+    }
+
+    public static PlayerQueryEvent amountEvent(UUID playerId, String message, int min, int max, Map<String, Serializable> options) {
+        return new PlayerQueryEvent(playerId, message, null, null, null, null, QueryType.AMOUNT, min, max, false, options, null);
     }
 
     public static PlayerQueryEvent multiAmountEvent(UUID playerId, List<MultiAmountMessage> messages, int min,

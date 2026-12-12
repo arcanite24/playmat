@@ -89,7 +89,7 @@ public final class RustPrompts {
                 break;
             case AMOUNT:
                 method = "GAME_GET_AMOUNT";
-                data = new GameClientMessage(null, null, e.getMessage(), e.getMin(), e.getMax());
+                data = new GameClientMessage(null, e.getOptions(), e.getMessage(), e.getMin(), e.getMax());
                 break;
             case MULTI_AMOUNT:
                 method = "GAME_GET_MULTI_AMOUNT";

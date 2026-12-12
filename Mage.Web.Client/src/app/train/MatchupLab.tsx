@@ -3,6 +3,7 @@ import { Eye, FlaskConical, X } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { DeckCardLists } from '../../core/decks/types';
+import { isCommanderFormat } from '../../core/decks/formats';
 import { verdictLine, winRate } from '../../core/train/matchup';
 import type { BatchJob, JobSpec } from '../../protocol/generated/views';
 import { api } from '../connection';
@@ -15,12 +16,14 @@ import { useDecks } from '../stores/decks';
 import { notify } from '../stores/toasts';
 import { Button } from '../ui/Button';
 import { DeckSelect } from './DeckSelect';
+import { useDeckChoices } from './trainData';
 import styles from './Train.module.css';
 
 const JOBS_KEY = ['train', 'matchups'] as const;
 const GAME_COUNTS = [10, 20, 50, 100];
 const SKILLS = [{ value: 2, label: 'Casual' }, { value: 4, label: 'Normal' }, { value: 6, label: 'Strong' }];
 const KEPT_REPLAYS = 3;
+type MatchupFormat = 'duel' | 'commander';
 
 registerMessages(messages);
 
@@ -35,8 +38,10 @@ function forServer(deck: DeckCardLists): JobSpec['deckA'] {
 export function MatchupLab() {
   const navigate = useNavigate();
   const loadList = useDecks((state) => state.loadList);
+  const { choices } = useDeckChoices();
   const [deckA, setDeckA] = useState<string | null>(null);
   const [deckB, setDeckB] = useState<string | null>(null);
+  const [formatOverride, setFormatOverride] = useState<MatchupFormat | null>(null);
   const [games, setGames] = useState(20);
   const [skill, setSkill] = useState(4);
   // each side's AI (S044), and keeping the lethal positions the AI finds as puzzles (S031)
@@ -46,6 +51,10 @@ export function MatchupLab() {
   const t = useT();
   const aiTypes = offeredAiTypes(useServerState().data?.playerTypes);
   const [busy, setBusy] = useState(false);
+  const formatA = choices.find((deck) => deck.id === deckA)?.format;
+  const formatB = choices.find((deck) => deck.id === deckB)?.format;
+  const inferredFormat: MatchupFormat = isCommanderFormat(formatA) || isCommanderFormat(formatB) ? 'commander' : 'duel';
+  const format: MatchupFormat = formatOverride ?? inferredFormat;
   const jobs = useQuery({
     queryKey: JOBS_KEY,
     queryFn: () => api.soloBatchJobs(),
@@ -67,6 +76,8 @@ export function MatchupLab() {
         skillB: skill,
         aiA,
         aiB,
+        gameType: format === 'commander' ? 'Commander Two Player Duel' : 'Two Player Duel',
+        deckType: format === 'commander' ? 'Variant Magic - Commander' : 'Constructed - Freeform',
         minePuzzles,
         keepReplays: KEPT_REPLAYS,
       };
@@ -89,6 +100,13 @@ export function MatchupLab() {
       <div className={styles.controls}>
         <DeckSelect label="Deck A" value={deckA} onChange={setDeckA} />
         <DeckSelect label="Deck B" value={deckB} onChange={setDeckB} />
+        <label className={styles.field}>
+          <span>{t('solo.batch.format')}</span>
+          <select value={format} onChange={(event) => setFormatOverride(event.target.value as MatchupFormat)}>
+            <option value="duel">{t('solo.batch.formatDuel')}</option>
+            <option value="commander">{t('solo.batch.formatCommander')}</option>
+          </select>
+        </label>
         <label className={styles.field}>
           <span>Games</span>
           <select value={games} onChange={(event) => setGames(Number(event.target.value))}>
@@ -152,6 +170,7 @@ function JobCard({ job, onWatch }: { job: BatchJob; onWatch(replayId: string): v
     <article className={styles.result} aria-label={`${job.nameA} against ${job.nameB}`}>
       <div className={styles.controls}>
         <b>{job.nameA} vs {job.nameB}</b>
+        {job.gameType?.includes('Commander') && <span className={styles.quiet}>{t('solo.batch.commanderBadge')}</span>}
         <span className={styles.quiet}>{statusLine(job, played)}</span>
         {open && <Button size="sm" variant="quiet" icon={<X size={14} />} onClick={() => void cancel()}>Stop</Button>}
       </div>
