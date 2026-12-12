@@ -218,6 +218,12 @@ fn main() {
             let infer_py = opt("--infer-py").unwrap_or_else(|| "python3".into());
             let auto_update = args.iter().any(|a| a == "--auto-update")
                 || std::env::var("MANA_AUTO_UPDATE").as_deref() == Ok("1");
+            if let Some(v) = opt("--max-empty-secs") {
+                std::env::set_var("MANA_MAX_EMPTY_SECS", v);
+            }
+            if let Some(v) = opt("--max-runtime-secs") {
+                std::env::set_var("MANA_MAX_RUNTIME_SECS", v);
+            }
             let update_repo = opt("--update-repo").unwrap_or_else(|| update::DEFAULT_UPDATE_REPO.into());
             let opts = swarm::Opts {
                 coordinator: coordinator.clone(),
@@ -451,7 +457,18 @@ pub fn run_unit_with_infer(
     if stop.load(Ordering::Relaxed) {
         return Err("stopped: the host isn't idle".into());
     }
+    for url in infer_urls.values() {
+        if let Some(n) = playmat_ai::net::get_cached(url) {
+            if matches!(n.as_ref(), playmat_ai::net::Net::Remote(r) if r.is_poisoned() || r.is_closed()) {
+                return Err(format!("stopped: GPU inference connection lost ({url}) during unit {}", unit.id));
+            }
+        }
+    }
     let mut results = results.into_inner().unwrap();
+    let mut failed = failed.into_inner().unwrap();
+    if !infer_urls.is_empty() && !failed.is_empty() && results.is_empty() {
+        return Err(format!("GPU inference failed all {} games in unit {}", failed.len(), unit.id));
+    }
     results.sort_by_key(|r| r.summary.deal);
     // write one shard `w.*` in sorted deal order so shard file hashes are bit-identical at any --jobs count
     if recording {
@@ -465,7 +482,6 @@ pub fn run_unit_with_infer(
         }
         shard.flush().map_err(|e| format!("shard flush: {e}"))?;
     }
-    let mut failed = failed.into_inner().unwrap();
     failed.sort();
     let answers_path = format!("{out}/answers.jsonl");
     {

@@ -165,8 +165,17 @@ pub fn run_with_all_options(
     std::fs::create_dir_all(&nets_dir).map_err(|e| format!("{nets_dir}: {e}"))?;
     let mut done = 0;
     let mut waiting = false;
+    let mut empty_since: Option<std::time::Instant> = None;
+    let run_started = std::time::Instant::now();
+    let max_empty_secs: u64 =
+        std::env::var("MANA_MAX_EMPTY_SECS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+    let max_runtime_secs: u64 =
+        std::env::var("MANA_MAX_RUNTIME_SECS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
     let mut gpu_pool: Option<(Vec<String>, bool, gpu::InferSidecarPool)> = None;
-    let mut prev_day_low: Option<bool> = None;
+    let mut prev_mode = None;
+    let mut day_target = 4;
+    let mut cpu_retry_at = run_started;
+    let mut gpu_drop_retry: Option<(String, u32)> = None;
     let mut last_update_check =
         std::time::Instant::now().checked_sub(Duration::from_secs(2 * 3600)).unwrap_or_else(std::time::Instant::now);
     let update_pubkey =
@@ -179,6 +188,15 @@ pub fn run_with_all_options(
         }
     }
     loop {
+        if max_runtime_secs > 0 && run_started.elapsed() >= Duration::from_secs(max_runtime_secs) {
+            drop(gpu_pool.take());
+            log(format!(
+                "EXIT reached max runtime ({} s >= {} s); recycling worker cleanly",
+                run_started.elapsed().as_secs(),
+                max_runtime_secs
+            ));
+            return Ok(());
+        }
         if auto_update && last_update_check.elapsed() >= Duration::from_secs(2 * 3600) {
             last_update_check = std::time::Instant::now();
             match crate::update::check_or_apply_with_repo(
@@ -216,6 +234,10 @@ pub fn run_with_all_options(
         }
         let idle_only = control.as_ref().map_or(o.idle, |c| c.idle_only.load(Ordering::Relaxed));
         if idle_only {
+            if std::time::Instant::now() < cpu_retry_at {
+                std::thread::sleep(Duration::from_secs(1));
+                continue;
+            }
             if let Some(why) = idle::busy(false) {
                 gpu_pool = None;
                 if let Some(c) = &control {
@@ -240,6 +262,14 @@ pub fn run_with_all_options(
         if res.status() == StatusCode::NO_CONTENT {
             // Release VRAM whenever the queue empties (e.g. while local trainer runs train.py)
             gpu_pool = None;
+            let since = *empty_since.get_or_insert_with(std::time::Instant::now);
+            if max_empty_secs > 0 && since.elapsed() >= Duration::from_secs(max_empty_secs) {
+                log(format!(
+                    "EXIT queue empty for {} s (max_empty_secs={max_empty_secs}); shutting down cleanly",
+                    since.elapsed().as_secs()
+                ));
+                return Ok(());
+            }
             if let Some(c) = &control {
                 c.set_status("waiting for work", None);
             }
@@ -254,6 +284,7 @@ pub fn run_with_all_options(
             continue;
         }
         waiting = false;
+        empty_since = None;
         let lease: Lease = res.json().map_err(|e| e.to_string())?;
         let id = lease.unit.id.clone();
         if auto_update {
@@ -277,11 +308,13 @@ pub fn run_with_all_options(
         let day_low = idle::is_day_low_priority();
         idle::apply_schedule_priority(day_low);
         let base_jobs = control.as_ref().map_or(o.jobs, |c| c.jobs.load(Ordering::Relaxed));
-        let active_jobs = idle::scheduled_jobs(base_jobs);
-        if idle::has_power_schedule() && prev_day_low != Some(day_low) {
-            prev_day_low = Some(day_low);
+        let limit = idle::scheduled_jobs(base_jobs);
+        let adaptive = day_low && idle::adaptive_day() && proto::unit_uses_gpu(lease.unit.kind, &lease.unit.pins);
+        let active_jobs = if adaptive { idle::adaptive_jobs(limit, day_target) } else { limit };
+        if idle::has_power_schedule() && prev_mode != Some((day_low, active_jobs)) {
+            prev_mode = Some((day_low, active_jobs));
             if day_low {
-                log(format!("POWER MODE day low-priority ({active_jobs} jobs, IDLE priority, yield_ms=10)"));
+                log(format!("POWER MODE day low-priority ({active_jobs} jobs, IDLE priority, adaptive={adaptive})"));
             } else {
                 log(format!("POWER MODE night full-power ({active_jobs} jobs, full GPU batching)"));
             }
@@ -302,21 +335,53 @@ pub fn run_with_all_options(
         };
         match play(&api, &active_o, &nets_dir, lease, control.as_ref(), &infer_py, day_low, &mut gpu_pool) {
             Ok(games) => {
+                day_target = if adaptive { (active_jobs + 1).min(limit) } else { 4 };
+                gpu_drop_retry = None;
                 log(format!("DONE {id}: {games} games"));
                 if let Some(c) = &control {
                     c.record_done(games);
                 }
             }
+            // If a GPU sidecar dropped mid-unit >= 3 consecutive times on the same unit, report a hard failure
+            Err(e) if e.starts_with("stopped: GPU inference") => {
+                day_target = 2;
+                gpu_pool = None;
+                let count = match &gpu_drop_retry {
+                    Some((prev_id, n)) if prev_id == &id => n + 1,
+                    _ => 1,
+                };
+                if count >= 3 {
+                    gpu_drop_retry = None;
+                    eprintln!("FAIL {id}: {e} (after {count} retries)");
+                    if let Some(c) = &control {
+                        c.log(format!("FAIL {id}: {e} (after {count} retries)"));
+                    }
+                    let _ = api
+                        .post(&format!("/units/{id}/fail"), &Fail { reason: format!("{e} (after {count} retries)") });
+                } else {
+                    gpu_drop_retry = Some((id.clone(), count));
+                    log(format!("RELEASE {id}: {e} (retry {count}/3)"));
+                    if let Some(c) = &control {
+                        c.set_status("paused", None);
+                    }
+                    let _ = api.post(&format!("/units/{id}/release"), &serde_json::json!({}));
+                }
+            }
             // stopped for the host's sake (not idle, paused, or the lease moved on): hand it back without counting a failure
             Err(e) if e.starts_with("stopped:") => {
+                day_target = 2;
                 gpu_pool = None;
                 log(format!("RELEASE {id}: {e}"));
+                if e.starts_with("stopped: other processes use ") {
+                    cpu_retry_at = std::time::Instant::now() + Duration::from_secs(90);
+                }
                 if let Some(c) = &control {
                     c.set_status("paused", None);
                 }
                 let _ = api.post(&format!("/units/{id}/release"), &serde_json::json!({}));
             }
             Err(e) => {
+                day_target = 2;
                 gpu_pool = None;
                 eprintln!("FAIL {id}: {e}");
                 if let Some(c) = &control {
@@ -464,6 +529,32 @@ impl Watcher {
     }
 }
 
+// Only CPU contention gets a grace period. User input, battery and pause still stop immediately.
+fn sustained_busy(reason: Option<String>, consecutive: &mut u8) -> Option<String> {
+    if reason.as_deref().is_some_and(|s| s.starts_with("other processes use ")) {
+        *consecutive += 1;
+        if *consecutive < 3 {
+            return None;
+        }
+    } else {
+        *consecutive = 0;
+    }
+    reason
+}
+
+#[test]
+fn short_cpu_spikes_do_not_cancel_work() {
+    let mut n = 0;
+    let cpu = || Some("other processes use 29% CPU".to_string());
+    assert_eq!(sustained_busy(cpu(), &mut n), None);
+    assert_eq!(sustained_busy(None, &mut n), None);
+    assert_eq!(sustained_busy(cpu(), &mut n), None);
+    assert!(sustained_busy(Some("in use".into()), &mut n).is_some());
+    assert_eq!(sustained_busy(cpu(), &mut n), None);
+    assert_eq!(sustained_busy(cpu(), &mut n), None);
+    assert_eq!(sustained_busy(cpu(), &mut n), cpu());
+}
+
 fn spawn_watcher(
     api: &Api,
     idle_rules: bool,
@@ -481,6 +572,7 @@ fn spawn_watcher(
         let beat = Duration::from_secs((lease_secs / 3).clamp(15, 300));
         let idle_poll = Duration::from_secs(if cfg!(windows) { 2 } else { 15 });
         std::thread::spawn(move || {
+            let mut consecutive = 0;
             let (mut beat_at, mut check_at) = (std::time::Instant::now(), std::time::Instant::now());
             while !finished.load(Ordering::Relaxed) {
                 std::thread::sleep(Duration::from_secs(1));
@@ -498,7 +590,7 @@ fn spawn_watcher(
                 }
                 if idle_rules && check_at.elapsed() >= idle_poll {
                     check_at = std::time::Instant::now();
-                    if let Some(w) = idle::busy(true) {
+                    if let Some(w) = sustained_busy(idle::busy(true), &mut consecutive) {
                         *why.lock().unwrap() = Some(w);
                         stop.store(true, Ordering::Relaxed);
                         return;

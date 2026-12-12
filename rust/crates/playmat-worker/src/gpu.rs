@@ -70,6 +70,7 @@ impl Drop for InferSidecar {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
+        playmat_ai::net::unregister(&self.url);
     }
 }
 
@@ -121,14 +122,11 @@ impl InferSidecarPool {
             cmd.arg("--model-entry").arg(format!("{ep}={path}"));
         }
 
-        cmd.arg("--device")
-            .arg(device)
-            .arg("--amp")
-            .arg(if amp { "1" } else { "0" })
-            .arg("--wait-ms")
-            .arg(if low_priority { "4.0" } else { "1.0" });
+        let adaptive = low_priority && crate::idle::adaptive_day();
+        let wait = if adaptive { "2.0" } else if low_priority { "4.0" } else { "1.0" };
+        cmd.arg("--device").arg(device).arg("--amp").arg(if amp { "1" } else { "0" }).arg("--wait-ms").arg(wait);
         if low_priority {
-            cmd.arg("--yield-ms").arg("10.0").arg("--low-priority");
+            cmd.arg("--yield-ms").arg(if adaptive { "4.0" } else { "10.0" }).arg("--low-priority");
         }
         if compile {
             cmd.arg("--compile");
@@ -171,21 +169,46 @@ impl InferSidecarPool {
         std::thread::spawn(move || {
             let mut sink = String::new();
             while reader.read_line(&mut sink).unwrap_or(0) > 0 {
+                let trimmed = sink.trim_end();
+                if trimmed.contains("Traceback")
+                    || trimmed.contains("Error")
+                    || trimmed.contains("Exception")
+                    || trimmed.contains("CUDA")
+                {
+                    eprintln!("[infer_server] {trimmed}");
+                }
                 sink.clear();
             }
         });
+        #[cfg(windows)]
+        crate::idle::win_idle::track(Some(&child));
         Ok(Self { urls, child, sock_paths })
     }
 
     pub fn is_alive(&mut self) -> bool {
-        matches!(self.child.try_wait(), Ok(None))
+        if !matches!(self.child.try_wait(), Ok(None)) {
+            return false;
+        }
+        for url in self.urls.values() {
+            if let Some(n) = playmat_ai::net::get_cached(url) {
+                if matches!(n.as_ref(), Net::Remote(r) if r.is_closed()) {
+                    return false;
+                }
+            }
+        }
+        true
     }
 }
 
 impl Drop for InferSidecarPool {
     fn drop(&mut self) {
+        #[cfg(windows)]
+        crate::idle::win_idle::track(None);
         let _ = self.child.kill();
         let _ = self.child.wait();
+        for url in self.urls.values() {
+            playmat_ai::net::unregister(url);
+        }
         for sp in &self.sock_paths {
             let _ = std::fs::remove_file(sp);
         }

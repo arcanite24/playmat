@@ -91,6 +91,46 @@ pub fn is_day_low_priority() -> bool {
     has_power_schedule() && !is_night_full_power()
 }
 
+/// Optional daytime ramp for dedicated NVIDIA hosts. Other machines keep the fixed schedule.
+pub fn adaptive_day() -> bool {
+    std::env::var("MANA_DAY_ADAPTIVE").as_deref() == Ok("1")
+}
+
+fn day_capacity(limit: usize, target: usize, sample: &str) -> usize {
+    let mut metrics = sample.trim().split(',').map(|v| v.trim().parse::<f64>().ok());
+    let safe = matches!((metrics.next(), metrics.next(), metrics.next()),
+        (Some(Some(temp)), Some(Some(free)), Some(Some(load)))
+            if (0.0..76.0).contains(&temp) && free >= 4096.0 && (0.0..85.0).contains(&load));
+    limit.min(if safe { target } else { 2 }).max(1)
+}
+
+pub fn adaptive_jobs(limit: usize, target: usize) -> usize {
+    let mut cmd = std::process::Command::new("nvidia-smi");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let sample = cmd
+        .args(["-i", "0", "--query-gpu=temperature.gpu,memory.free,utilization.gpu", "--format=csv,noheader,nounits"])
+        .output()
+        .ok()
+        .filter(|out| out.status.success())
+        .and_then(|out| String::from_utf8(out.stdout).ok())
+        .unwrap_or_default();
+    day_capacity(limit, target, &sample)
+}
+
+#[test]
+fn day_capacity_respects_limits_and_gpu_pressure() {
+    assert_eq!(day_capacity(6, 4, "52.16, 11926, 15"), 4);
+    assert_eq!(day_capacity(6, 7, "52, 11926, 15"), 6);
+    for sample in ["", "N/A, 5000, 10", "76, 5000, 10", "55, 4000, 10", "55, 8000, 90"] {
+        assert_eq!(day_capacity(6, 4, sample), 2);
+        assert_eq!(day_capacity(1, 4, sample), 1);
+    }
+}
+
 /// Returns the active thread count for the next unit given `MANA_FULL_POWER_HOURS`, `MANA_DAY_JOBS`, `MANA_NIGHT_JOBS`.
 pub fn scheduled_jobs(configured: usize) -> usize {
     if !has_power_schedule() {
@@ -109,7 +149,8 @@ fn sh(cmd: &str, args: &[&str]) -> String {
 }
 
 #[cfg(windows)]
-mod win_idle {
+pub(crate) mod win_idle {
+    use std::os::windows::io::{AsHandle, AsRawHandle, OwnedHandle};
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
@@ -189,67 +230,66 @@ mod win_idle {
         }
     }
 
-    fn read_times() -> Option<(u64, u64, u64)> {
-        unsafe {
-            let (mut idle, mut kern, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
-            if GetSystemTimes(&mut idle, &mut kern, &mut user) == 0 {
-                return None;
-            }
-            let (mut c, mut e, mut pk, mut pu) =
-                (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
-            let self_tot = if GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut pk, &mut pu) != 0 {
-                pk.to_u64().saturating_add(pu.to_u64())
-            } else {
-                0
-            };
-            let idle_u = idle.to_u64();
-            let tot_u = kern.to_u64().saturating_add(user.to_u64());
-            Some((idle_u, tot_u, self_tot))
-        }
+    // One inference pool per worker. Own a duplicate handle so a recycled PID cannot
+    // charge an unrelated application to the worker.
+    static SIDECAR: Mutex<Option<OwnedHandle>> = Mutex::new(None);
+    static PREV_CPU: Mutex<Option<(Instant, Times)>> = Mutex::new(None);
+
+    pub fn track(child: Option<&std::process::Child>) {
+        *SIDECAR.lock().unwrap() = child.and_then(|c| c.as_handle().try_clone_to_owned().ok());
+        *PREV_CPU.lock().unwrap() = None;
     }
 
-    static PREV_CPU: Mutex<Option<(Instant, u64, u64, u64)>> = Mutex::new(None);
+    fn process_ticks(handle: isize) -> u64 {
+        let (mut c, mut e, mut k, mut u) =
+            (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+        if unsafe { GetProcessTimes(handle, &mut c, &mut e, &mut k, &mut u) } == 0 {
+            return 0;
+        }
+        k.to_u64() + u.to_u64()
+    }
 
-    pub fn other_cpu_pct() -> f64 {
-        let Some((idle1, tot1, self1)) = read_times() else {
-            return 0.0;
-        };
-        let now = Instant::now();
-        let prev = {
-            let mut g = PREV_CPU.lock().unwrap();
-            let old = *g;
-            if old.is_some_and(|(t0, _, _, _)| now.duration_since(t0) >= Duration::from_millis(500)) {
-                *g = Some((now, idle1, tot1, self1));
-                old
-            } else if old.is_none() {
-                drop(g);
+    #[derive(Clone, Copy)]
+    struct Times {
+        idle: u64,
+        total: u64,
+        worker: u64,
+        inference: u64,
+    }
+
+    fn read_times() -> Option<Times> {
+        let (mut idle, mut kern, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
+        if unsafe { GetSystemTimes(&mut idle, &mut kern, &mut user) } == 0 {
+            return None;
+        }
+        let inference = SIDECAR.lock().unwrap().as_ref().map_or(0, |h| process_ticks(h.as_raw_handle() as isize));
+        Some(Times {
+            idle: idle.to_u64(),
+            total: kern.to_u64() + user.to_u64(),
+            worker: process_ticks(unsafe { GetCurrentProcess() }),
+            inference,
+        })
+    }
+
+    pub fn cpu_pct() -> (f64, f64, f64) {
+        let Some(mut end) = read_times() else { return (0., 0., 0.) };
+        let mut prev = PREV_CPU.lock().unwrap();
+        let start = match *prev {
+            Some((t, old)) if t.elapsed() >= Duration::from_millis(500) => old,
+            _ => {
+                let first = end;
                 std::thread::sleep(Duration::from_millis(150));
-                let Some((idle2, tot2, self2)) = read_times() else {
-                    return 0.0;
-                };
-                let mut g2 = PREV_CPU.lock().unwrap();
-                *g2 = Some((Instant::now(), idle2, tot2, self2));
-                let d_tot = tot2.saturating_sub(tot1);
-                if d_tot == 0 {
-                    return 0.0;
-                }
-                let d_busy = d_tot.saturating_sub(idle2.saturating_sub(idle1));
-                let d_other = d_busy.saturating_sub(self2.saturating_sub(self1));
-                return (100.0 * (d_other as f64) / (d_tot as f64)).clamp(0.0, 100.0);
-            } else {
-                return 0.0;
+                end = read_times().unwrap_or(first);
+                first
             }
         };
-        let Some((_, idle0, tot0, self0)) = prev else {
-            return 0.0;
-        };
-        let d_tot = tot1.saturating_sub(tot0);
-        if d_tot == 0 {
-            return 0.0;
-        }
-        let d_busy = d_tot.saturating_sub(idle1.saturating_sub(idle0));
-        let d_other = d_busy.saturating_sub(self1.saturating_sub(self0));
-        (100.0 * (d_other as f64) / (d_tot as f64)).clamp(0.0, 100.0)
+        *prev = Some((Instant::now(), end));
+        let total = end.total.saturating_sub(start.total).max(1);
+        let busy = total.saturating_sub(end.idle.saturating_sub(start.idle));
+        let worker = end.worker.saturating_sub(start.worker);
+        let inference = end.inference.saturating_sub(start.inference);
+        let pct = |ticks: u64| 100.0 * ticks as f64 / total as f64;
+        (pct(busy.saturating_sub(worker).saturating_sub(inference)), pct(worker), pct(inference))
     }
 }
 
@@ -297,7 +337,7 @@ pub fn busy(playing: bool) -> Option<String> {
                 return Some(format!("in use ({idle_s} s since the last input)"));
             }
         }
-        let other = win_idle::other_cpu_pct();
+        let (other, worker, inference) = win_idle::cpu_pct();
         let max_other = if day_low {
             if playing {
                 25.0
@@ -314,7 +354,9 @@ pub fn busy(playing: bool) -> Option<String> {
             CPU_OTHER_MAX
         };
         if other > max_other {
-            return Some(format!("other processes use {other:.0}% CPU"));
+            return Some(format!(
+                "other processes use {other:.0}% CPU (worker {worker:.0}%, inference {inference:.0}%)"
+            ));
         }
         None
     }

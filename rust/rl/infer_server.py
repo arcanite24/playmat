@@ -1010,7 +1010,8 @@ def _prepare_model(net, dev, amp, do_compile):
         net = net.to(device=dev).eval()
     orig = getattr(net, "_orig_mod", net)
     eager_state_net = _StateOnlyWrapper(orig).eval()
-    if do_compile:
+    # CPU graph capture (including the AOTAutograd parity check) does not use Triton.
+    if do_compile and dev.type != "cpu":
         import importlib.util
 
         if importlib.util.find_spec("triton") is None:

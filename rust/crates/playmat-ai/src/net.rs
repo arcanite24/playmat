@@ -20,6 +20,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -1083,6 +1084,7 @@ impl Tx {
 
 struct BatchReplyState {
     rem: usize,
+    failed: bool,
     outs: Vec<Output>,
 }
 
@@ -1284,12 +1286,12 @@ fn prepack_obs_v2(o: &Obs, wf: WireFormat) -> PrepackedObsV2 {
 pub struct RemoteNet {
     pub name: String,
     queue: Arc<(Mutex<BatchQueue>, Condvar)>,
+    poisoned: Arc<AtomicBool>,
     has_wait: bool,
     wire: WireFormat,
     buckets: usize,
     emb: Vec<f32>,
     dim: usize,
-    trunk: usize,
     belief: Option<Linear>,
     threat: Option<Linear>,
 }
@@ -1363,16 +1365,23 @@ fn complete_slot(slot: &BatchSlot, idx: usize, out: Output) {
 }
 
 fn fail_reply(slot: &BatchSlot, idx: usize, n_acts: usize, need_h: bool, trunk: usize) {
-    complete_slot(
-        slot,
-        idx,
-        Output {
+    let (rlock, rcv) = &**slot;
+    let mut st = rlock.lock().unwrap();
+    st.failed = true;
+    if idx < st.outs.len() {
+        st.outs[idx] = Output {
             logits: vec![0.0; n_acts],
             value: 0.0,
             h: if need_h { vec![0.0; trunk] } else { Vec::new() },
             act_q: Vec::new(),
-        },
-    );
+        };
+    }
+    st.rem = st.rem.saturating_sub(1);
+    let done = st.rem == 0;
+    drop(st);
+    if done {
+        rcv.notify_one();
+    }
 }
 
 impl RemoteNet {
@@ -1452,6 +1461,7 @@ impl RemoteNet {
 
         let mut read_stream = stream.try_clone().map_err(|e| format!("{url} clone: {e}"))?;
         let queue = Arc::new((Mutex::new(BatchQueue { reqs: Vec::new(), closed: false }), Condvar::new()));
+        let poisoned = Arc::new(AtomicBool::new(false));
         let inflight: Arc<Mutex<HashMap<u32, InFlightBatch>>> = Arc::new(Mutex::new(HashMap::new()));
         let max_batch: usize =
             std::env::var("PLAYMAT_GPU_BATCH").ok().and_then(|v| v.parse().ok()).unwrap_or(512).max(1);
@@ -1460,6 +1470,7 @@ impl RemoteNet {
         // Reader thread: receives completed GPU batches out of the full-duplex socket.
         let q_reader = Arc::clone(&queue);
         let inf_reader = Arc::clone(&inflight);
+        let pois_reader = Arc::clone(&poisoned);
         std::thread::spawn(move || {
             let mut resp_buf = Vec::<u8>::with_capacity(1 << 18);
             loop {
@@ -1485,6 +1496,7 @@ impl RemoteNet {
                 let need = v_bytes + l_bytes + aq_bytes + h_bytes;
                 resp_buf.resize(need, 0);
                 if read_stream.read_exact(&mut resp_buf).is_err() {
+                    pois_reader.store(true, Ordering::SeqCst);
                     for it in batch.items {
                         fail_reply(&it.slot, it.idx, it.n_acts, it.need_h, trunk);
                     }
@@ -1522,7 +1534,7 @@ impl RemoteNet {
                     complete_slot(&it.slot, it.idx, Output { logits, value, h, act_q });
                 }
             }
-            // Connection closed: mark queue closed and wake any in-flight or queued callers so nobody deadlocks.
+            // Connection closed: mark queue closed and wake any in-flight or queued callers with `st.failed = true`.
             let (lock, cv) = &*q_reader;
             let leftover_q = {
                 let mut g = lock.lock().unwrap();
@@ -1530,10 +1542,13 @@ impl RemoteNet {
                 cv.notify_all();
                 std::mem::take(&mut g.reqs)
             };
+            let leftover_inf: Vec<InFlightBatch> = inf_reader.lock().unwrap().drain().map(|(_, v)| v).collect();
+            if !leftover_q.is_empty() || !leftover_inf.is_empty() {
+                pois_reader.store(true, Ordering::SeqCst);
+            }
             for r in leftover_q {
                 fail_reply(&r.slot, r.idx, r.n_acts, r.need_h, trunk);
             }
-            let leftover_inf: Vec<InFlightBatch> = inf_reader.lock().unwrap().drain().map(|(_, v)| v).collect();
             for b in leftover_inf {
                 for it in b.items {
                     fail_reply(&it.slot, it.idx, it.n_acts, it.need_h, trunk);
@@ -1545,6 +1560,7 @@ impl RemoteNet {
         // over the full-duplex socket so `infer_server.py` coalesces all concurrent waves into B=128..512 superbatches.
         let q_writer = Arc::clone(&queue);
         let inf_writer = Arc::clone(&inflight);
+        let pois_writer = Arc::clone(&poisoned);
         std::thread::spawn(move || {
             let mut payload = Vec::<u8>::with_capacity(1 << 20);
             let mut next_req_id = 1u32;
@@ -1766,6 +1782,11 @@ impl RemoteNet {
 
                 inf_writer.lock().unwrap().insert(req_id, InFlightBatch { w_a, items });
                 if stream.write_all(&payload).is_err() {
+                    pois_writer.store(true, Ordering::SeqCst);
+                    if let Ok(mut g) = q_writer.0.lock() {
+                        g.closed = true;
+                        q_writer.1.notify_all();
+                    }
                     if let Some(failed_b) = inf_writer.lock().unwrap().remove(&req_id) {
                         for it in failed_b.items {
                             fail_reply(&it.slot, it.idx, it.n_acts, it.need_h, trunk);
@@ -1779,15 +1800,27 @@ impl RemoteNet {
         Ok(RemoteNet {
             name: url.to_string(),
             queue,
+            poisoned,
             has_wait: wait_us > 0,
             wire,
             buckets: buckets.max(obs::BUCKETS as usize),
             emb,
             dim,
-            trunk,
             belief,
             threat,
         })
+    }
+
+    /// Whether this remote socket has closed or encountered a broken pipe/EOF.
+    #[inline]
+    pub fn is_closed(&self) -> bool {
+        self.poisoned.load(Ordering::SeqCst) || self.queue.0.lock().map_or(true, |g| g.closed)
+    }
+
+    /// Whether this remote socket dropped unexpectedly without an intentional `Drop`.
+    #[inline]
+    pub fn is_poisoned(&self) -> bool {
+        self.poisoned.load(Ordering::SeqCst)
     }
 
     /// Whether the connected remote server negotiated Protocol v2 `Obs-v5` or `Obs-v6` wire tensors (`flags & 0x18`).
@@ -1814,18 +1847,17 @@ impl RemoteNet {
     fn submit_one(&self, o: &Obs, need_h: bool) -> Output {
         let n_acts = o.n_acts();
         let req_payload = self.make_req_payload(o);
-        let slot: BatchSlot =
-            Arc::new((Mutex::new(BatchReplyState { rem: 1, outs: vec![Output::default()] }), Condvar::new()));
+        let slot: BatchSlot = Arc::new((
+            Mutex::new(BatchReplyState { rem: 1, failed: false, outs: vec![Output::default()] }),
+            Condvar::new(),
+        ));
         {
             let (lock, cv) = &*self.queue;
             let mut g = lock.lock().unwrap();
             if g.closed {
-                return Output {
-                    logits: vec![0.0; n_acts],
-                    value: 0.0,
-                    h: if need_h { vec![0.0; self.trunk] } else { Vec::new() },
-                    act_q: Vec::new(),
-                };
+                self.poisoned.store(true, Ordering::SeqCst);
+                drop(g);
+                panic!("RemoteNet {}: inference connection is closed", self.name);
             }
             let notify = g.reqs.is_empty() || self.has_wait;
             g.reqs.push(PendingReq { n_acts, payload: req_payload, need_h, slot: Arc::clone(&slot), idx: 0 });
@@ -1837,6 +1869,11 @@ impl RemoteNet {
         let mut st = rlock.lock().unwrap();
         while st.rem > 0 {
             st = rcv.wait(st).unwrap();
+        }
+        if st.failed {
+            self.poisoned.store(true, Ordering::SeqCst);
+            drop(st);
+            panic!("RemoteNet {}: inference connection disconnected mid-request", self.name);
         }
         st.outs.pop().unwrap_or_default()
     }
@@ -1860,8 +1897,10 @@ impl RemoteNet {
             return vec![self.submit_one(&obs[0], false)];
         }
         let n = obs.len();
-        let slot: BatchSlot =
-            Arc::new((Mutex::new(BatchReplyState { rem: n, outs: vec![Output::default(); n] }), Condvar::new()));
+        let slot: BatchSlot = Arc::new((
+            Mutex::new(BatchReplyState { rem: n, failed: false, outs: vec![Output::default(); n] }),
+            Condvar::new(),
+        ));
         let mut local_reqs: Vec<PendingReq> = obs
             .iter()
             .enumerate()
@@ -1877,10 +1916,9 @@ impl RemoteNet {
             let (lock, cv) = &*self.queue;
             let mut g = lock.lock().unwrap();
             if g.closed {
-                return obs
-                    .iter()
-                    .map(|o| Output { logits: vec![0.0; o.n_acts()], value: 0.0, h: Vec::new(), act_q: Vec::new() })
-                    .collect();
+                self.poisoned.store(true, Ordering::SeqCst);
+                drop(g);
+                panic!("RemoteNet {}: inference connection is closed", self.name);
             }
             let notify = g.reqs.is_empty() || self.has_wait;
             g.reqs.append(&mut local_reqs);
@@ -1892,6 +1930,11 @@ impl RemoteNet {
         let mut st = rlock.lock().unwrap();
         while st.rem > 0 {
             st = rcv.wait(st).unwrap();
+        }
+        if st.failed {
+            self.poisoned.store(true, Ordering::SeqCst);
+            drop(st);
+            panic!("RemoteNet {}: inference connection disconnected mid-batch", self.name);
         }
         std::mem::take(&mut st.outs)
     }
@@ -2201,7 +2244,11 @@ pub fn load(path: &str) -> Result<Arc<Net>, String> {
     // TCP connection and coalesce into true B=32..64 GPU batches instead of opening 64 separate B=1 sockets!
     let mut map = cache.lock().unwrap();
     if let Some(n) = map.get(path) {
-        return Ok(Arc::clone(n));
+        let stale_remote = matches!(n.as_ref(), Net::Remote(r) if r.is_closed());
+        if !stale_remote {
+            return Ok(Arc::clone(n));
+        }
+        map.remove(path);
     }
     let net = if path == "builtin" {
         Net::parse("builtin", BUILTIN)?
@@ -2892,5 +2939,93 @@ mod tests {
         assert_eq!(out_v4.logits, vec![0.0, 0.5, 1.0]);
         drop(r_v4);
         j_v4.join().unwrap();
+    }
+
+    #[test]
+    fn remote_net_evicts_closed_cache_entry_and_panics_on_midflight_drop() {
+        use std::net::TcpListener;
+
+        let mut obs = Obs {
+            glob: vec![0.0; GLOB_F],
+            ents: Vec::new(),
+            ent_ids: Vec::new(),
+            ent_rel_idx: Vec::new(),
+            ent_rel_type: Vec::new(),
+            acts: vec![0.0; 2 * ACT_F],
+            act_ids: vec![1, 2],
+            act_ent_idx: vec![NO_ENT, NO_ENT],
+        };
+        obs.glob[0] = 1.0;
+
+        // 1. Server closes mid-request without replying -> forward_batch must panic (never return uniform 0.0)
+        let l1 = TcpListener::bind("127.0.0.1:0").expect("bind 1");
+        let addr1 = l1.local_addr().unwrap();
+        let url1 = format!("tcp://{addr1}");
+        let j1 = std::thread::spawn(move || {
+            let (mut s, _) = l1.accept().expect("accept 1");
+            let mut hs = Vec::new();
+            hs.extend_from_slice(&16u32.to_le_bytes());
+            hs.extend_from_slice(&crate::obs::BUCKETS.to_le_bytes());
+            hs.extend_from_slice(&32u32.to_le_bytes());
+            hs.push(0x90u8); // proto_v2 + Obs-v6
+            s.write_all(&hs).unwrap();
+            let mut hdr = [0u8; 16];
+            let _ = s.read_exact(&mut hdr);
+            // Drop socket abruptly without sending reply!
+        });
+        let cached1 = load(&url1).expect("load url1");
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = cached1.forward_batch(std::slice::from_ref(&obs));
+        }));
+        assert!(panicked.is_err(), "RemoteNet must panic on dropped inference socket instead of returning 0.0 logits");
+        if let Net::Remote(r) = cached1.as_ref() {
+            assert!(r.is_closed() && r.is_poisoned());
+        } else {
+            panic!("expected Net::Remote");
+        }
+        j1.join().unwrap();
+
+        // 2. If the OS reuses the exact same port for a new server, `load(&url1)` must evict the closed entry and reconnect
+        if let Ok(l2) = TcpListener::bind(addr1) {
+            let j2 = std::thread::spawn(move || {
+                let (mut s, _) = l2.accept().expect("accept 2");
+                let mut hs = Vec::new();
+                hs.extend_from_slice(&16u32.to_le_bytes());
+                hs.extend_from_slice(&crate::obs::BUCKETS.to_le_bytes());
+                hs.extend_from_slice(&32u32.to_le_bytes());
+                hs.push(0x90u8);
+                s.write_all(&hs).unwrap();
+                let mut hdr = [0u8; 16];
+                s.read_exact(&mut hdr).unwrap();
+                let req_id = u32::from_le_bytes(hdr[0..4].try_into().unwrap());
+                let b = u32::from_le_bytes(hdr[4..8].try_into().unwrap()) as usize;
+                let w_e = u16::from_le_bytes(hdr[8..10].try_into().unwrap()) as usize;
+                let w_a = u16::from_le_bytes(hdr[10..12].try_into().unwrap()) as usize;
+                let need = b * GLOB_F * 2
+                    + b * w_e * (2 + ENT_F * 2 + 1 + 2 * REL_K)
+                    + b * w_a * (2 + ACT_F * 2 + 2);
+                let mut raw = vec![0u8; need];
+                s.read_exact(&mut raw).unwrap();
+                let mut resp = Vec::new();
+                resp.extend_from_slice(&req_id.to_le_bytes());
+                resp.extend_from_slice(&1u32.to_le_bytes());
+                resp.extend_from_slice(&0u32.to_le_bytes());
+                resp.extend_from_slice(&2.5f32.to_le_bytes());
+                for ak in 0..w_a {
+                    resp.extend_from_slice(&(3.0f32 + ak as f32).to_le_bytes());
+                }
+                s.write_all(&resp).unwrap();
+            });
+            let cached2 = load(&url1).expect("reload reused url1");
+            assert!(!Arc::ptr_eq(&cached1, &cached2), "load() must evict closed RemoteNet on port reuse");
+            let outs = cached2.forward_batch(std::slice::from_ref(&obs));
+            assert_eq!(outs[0].logits, vec![3.0, 4.0]);
+            assert!((outs[0].value - 2.5).abs() < 1e-5);
+            unregister(&url1);
+            drop(cached2);
+            j2.join().unwrap();
+        } else {
+            unregister(&url1);
+        }
     }
 }
