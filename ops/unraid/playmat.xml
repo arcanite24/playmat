@@ -7,7 +7,7 @@
   <MyIP/>
   <Shell>bash</Shell>
   <Privileged>false</Privileged>
-  <Support>https://forums.unraid.net/topic/REPLACE_WITH_SUPPORT_TOPIC_ID-playmat/</Support>
+  <Support>https://github.com/arcanite24/playmat/issues</Support>
   <Project>https://github.com/arcanite24/playmat</Project>
   <Overview>Self-hosted web client and server for XMage, the open-source Magic: The Gathering rules engine. Play against AI, Career mode, or friends in any browser with no desktop install required. Fan-made hobby project, not affiliated with Wizards of the Coast.</Overview>
   <Category>GameServers: Network:Web</Category>
