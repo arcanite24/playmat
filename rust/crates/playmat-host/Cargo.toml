@@ -13,3 +13,11 @@ flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 serde.workspace = true
 serde_json.workspace = true
 
+# no tests of their own: `cargo test` builds them once, as binaries, not again as test harnesses
+[[bin]]
+name = "host-replay"
+test = false
+
+[[bin]]
+name = "host-results"
+test = false

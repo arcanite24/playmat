@@ -46,6 +46,8 @@ struct Bot {
     casts: bool,
     /// holds priority (HOLD_PRIORITY) for each card it plays
     holds: bool,
+    /// attacks with each creature it can, once a turn, so a game ends in a few turns rather than by decking
+    attacks: bool,
 }
 
 impl Bot {
@@ -70,6 +72,11 @@ impl Bot {
             "GAME_SELECT" if self.silent => return None,
             "GAME_SELECT" => {
                 let options = &d["options"];
+                if let Some(attackers) = options["possibleAttackers"].as_array().filter(|_| self.attacks) {
+                    let next =
+                        attackers.iter().filter_map(Value::as_str).find(|id| self.tried.insert(format!("attack {id}")));
+                    return Some(next.map_or(Call::Bool(true), |id| Call::Uuid(Some(id.to_string()))));
+                }
                 if options.get("possibleAttackers").is_some() || options.get("possibleBlockers").is_some() {
                     return Some(Call::Bool(true));
                 }
@@ -154,7 +161,10 @@ fn play_timed(
 }
 
 fn play_start(start: Start, concede_at: u64, silent: bool) -> (playmat_host::Ended, Vec<Event>) {
-    play_with(start, Bot { tried: HashSet::new(), turn: 0, concede_at, silent, casts: false, holds: false })
+    play_with(
+        start,
+        Bot { tried: HashSet::new(), turn: 0, concede_at, silent, casts: false, holds: false, attacks: false },
+    )
 }
 
 fn play_with(start: Start, mut bot: Bot) -> (playmat_host::Ended, Vec<Event>) {
@@ -542,8 +552,15 @@ fn pass_priority_after_casting_passes_unless_held() {
     let deck_a = deck("b-zombies.txt");
     let mut total = (0, 0, 0);
     for seed in 0..4 {
-        let caster =
-            || Bot { tried: HashSet::new(), turn: 0, concede_at: 12, silent: false, casts: true, holds: false };
+        let caster = || Bot {
+            tried: HashSet::new(),
+            turn: 0,
+            concede_at: 12,
+            silent: false,
+            casts: true,
+            holds: false,
+            attacks: false,
+        };
         let (_, plain) = play_with(start(&deck_h, &deck_a, seed, None), caster());
         let mut s = start(&deck_h, &deck_a, seed, None);
         s.seats[0].user_data = Some(serde_json::json!({"passPriorityCast": true, "passPriorityActivation": true}));
@@ -597,8 +614,15 @@ fn undo_tap_and_rollback_take_the_game_back() {
     s.rules.rollback = true;
     let game = HostedGame::start(s, Arc::new(playmat_engine::cards())).unwrap();
     game.call(Call::Join);
-    let mut bot =
-        Bot { tried: HashSet::new(), turn: 0, concede_at: u64::MAX, silent: false, casts: false, holds: false };
+    let mut bot = Bot {
+        tried: HashSet::new(),
+        turn: 0,
+        concede_at: u64::MAX,
+        silent: false,
+        casts: false,
+        holds: false,
+        attacks: false,
+    };
     // 0: playing to a main phase of the human's with an untapped land; 1: tapped it; 2: undone; 3: rolled back
     let mut stage = 0;
     let mut turn_at = 0;
@@ -699,7 +723,7 @@ fn people(a: &Deck, b: &Deck, seed: i64) -> Start {
 }
 
 fn bot(concede_at: u64) -> Bot {
-    Bot { tried: HashSet::new(), turn: 0, concede_at, silent: false, casts: true, holds: false }
+    Bot { tried: HashSet::new(), turn: 0, concede_at, silent: false, casts: true, holds: false, attacks: false }
 }
 
 /// A game between two people plays to its end: each seat gets its own board and questions, never the other's hand
@@ -710,7 +734,8 @@ fn two_people_play_a_game_to_its_end() {
     let game = HostedGame::start(s, Arc::new(playmat_engine::cards())).unwrap();
     game.call_as(0, Call::Join);
     game.call_as(1, Call::Join);
-    let mut bots = [bot(u64::MAX), bot(u64::MAX)];
+    // both attack, so the game is decided in combat in a few turns instead of by decking
+    let mut bots = [Bot { attacks: true, ..bot(u64::MAX) }, Bot { attacks: true, ..bot(u64::MAX) }];
     let ids = [HUMAN, OTHER];
     let mut over = [false, false];
     let mut asked = [0, 0];

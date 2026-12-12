@@ -26,3 +26,36 @@ gpu-wgpu = ["dep:wgpu", "dep:pollster", "dep:bytemuck"]
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+# no tests of their own: `cargo test` builds them once, as binaries, not again as test harnesses
+[[bin]]
+name = "ai-bench"
+test = false
+
+[[bin]]
+name = "ai-game"
+test = false
+
+[[bin]]
+name = "archbench"
+test = false
+
+[[bin]]
+name = "decktool"
+test = false
+
+[[bin]]
+name = "fit-eval"
+test = false
+
+[[bin]]
+name = "playmat-ai-bridge"
+test = false
+
+[[bin]]
+name = "selfplay"
+test = false
+
+[[bin]]
+name = "tactics"
+test = false
