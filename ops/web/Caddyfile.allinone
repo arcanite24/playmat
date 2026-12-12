@@ -1,0 +1,160 @@
+{
+	# rate_limit comes from github.com/mholt/caddy-ratelimit (built in by Dockerfile.web)
+	order rate_limit before basic_auth
+
+	# Single-container mode serves plain HTTP on PORT (default 8080); put your own reverse proxy
+	# (SWAG, Nginx Proxy Manager, Traefik, Caddy, Cloudflare Tunnel) in front for HTTPS.
+	auto_https off
+	admin off
+
+	servers :{$PORT:8080} {
+		trusted_proxies static {$UPSTREAM_PROXIES:private_ranges}
+		trusted_proxies_strict
+	}
+}
+
+:{$PORT:8080} {
+	encode zstd gzip
+
+	# Single sign-on (AUTH_TRUSTED_HEADER): kept only on requests whose TCP peer is AUTH_TRUSTED_PROXIES.
+	@notSignOnProxy not remote_ip {$AUTH_TRUSTED_PROXIES:255.255.255.255/32}
+	request_header @notSignOnProxy -{$AUTH_TRUSTED_HEADER:X-Playmat-Sign-On-Off}
+
+	rate_limit {
+		zone ws {
+			match {
+				path /ws*
+			}
+			key {client_ip}
+			events {$WS_RATE_LIMIT:30}
+			window {$WS_RATE_WINDOW:1m}
+		}
+		zone img_api {
+			match {
+				path /img/api/*
+			}
+			key {client_ip}
+			events {$IMG_API_RATE_LIMIT:300}
+			window {$IMG_API_RATE_WINDOW:1m}
+		}
+		zone hooks {
+			match {
+				path /hooks/* /public/*
+			}
+			key {client_ip}
+			events {$HOOKS_RATE_LIMIT:60}
+			window {$HOOKS_RATE_WINDOW:1m}
+		}
+	}
+
+	# Game WebSocket connection to the local XMage server (or Rust gateway when XMAGE_GATEWAY=on)
+	handle /ws* {
+		@gateway expression `"{$XMAGE_GATEWAY:off}" == "on"`
+		reverse_proxy @gateway 127.0.0.1:17180 127.0.0.1:17172 {
+			lb_policy first
+			fail_duration 30s
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
+		reverse_proxy 127.0.0.1:17172 {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	handle /hooks/* {
+		@notPost not method POST
+		respond @notPost 405
+		reverse_proxy 127.0.0.1:17174 {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	handle /public/* {
+		@notRead not method GET HEAD OPTIONS
+		respond @notRead 405
+		reverse_proxy 127.0.0.1:17174 {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	# Card pictures and Scryfall API lookups proxied directly to Scryfall
+	handle /img/* {
+		header {
+			>Access-Control-Allow-Origin "*"
+			Access-Control-Allow-Methods "GET, POST, OPTIONS"
+			Access-Control-Allow-Headers "Content-Type"
+			Access-Control-Max-Age "86400"
+		}
+		@preflight method OPTIONS
+		respond @preflight 204
+
+		handle_path /img/cards/* {
+			reverse_proxy https://cards.scryfall.io {
+				header_up Host cards.scryfall.io
+				header_up User-Agent "PlaymatXMageImageCache/1.0 (+https://github.com/arcanite24/playmat)"
+				header_up Accept "image/*,*/*;q=0.8"
+				header_up -Cookie
+				header_up -Authorization
+				header_up -X-Forwarded-For
+				header_up -X-Real-IP
+				header_up -X-Forwarded-Host
+				header_up -X-Forwarded-Proto
+			}
+		}
+		handle_path /img/backs/* {
+			reverse_proxy https://backs.scryfall.io {
+				header_up Host backs.scryfall.io
+				header_up User-Agent "PlaymatXMageImageCache/1.0 (+https://github.com/arcanite24/playmat)"
+				header_up Accept "image/*,*/*;q=0.8"
+				header_up -Cookie
+				header_up -Authorization
+				header_up -X-Forwarded-For
+				header_up -X-Real-IP
+				header_up -X-Forwarded-Host
+				header_up -X-Forwarded-Proto
+			}
+		}
+		handle_path /img/api/* {
+			reverse_proxy https://api.scryfall.com {
+				header_up Host api.scryfall.com
+				header_up User-Agent "PlaymatXMageImageCache/1.0 (+https://github.com/arcanite24/playmat)"
+				header_up Accept "application/json;q=0.9,*/*;q=0.8"
+				header_up -Cookie
+				header_up -Authorization
+				header_up -X-Forwarded-For
+				header_up -X-Real-IP
+				header_up -X-Forwarded-Host
+				header_up -X-Forwarded-Proto
+			}
+		}
+		respond 404
+	}
+
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		header /sw.js Cache-Control "no-cache"
+		header /release-notes.json Cache-Control "no-cache"
+		header /manifest.webmanifest {
+			Cache-Control "no-cache"
+			Content-Type "application/manifest+json"
+		}
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Embedder-Policy "credentialless"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cards.scryfall.io https://*.scryfall.io https://api.scryfall.com https://c1.scryfall.com https://svgs.scryfall.io https://upload.wikimedia.org; font-src 'self' data:; connect-src 'self' blob: wss: https://api.scryfall.com https://challenges.cloudflare.com https://mana.deimos.studio https://*.r2.cloudflarestorage.com https://huggingface.co https://*.hf.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; worker-src 'self' blob:; manifest-src 'self'"
+	}
+}

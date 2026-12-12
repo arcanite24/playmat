@@ -5,6 +5,7 @@ name: Images
 #   ghcr.io/arcanite24/playmat-server   Dockerfile.server (the XMage server, also the backup service)
 #   ghcr.io/arcanite24/playmat-web      Dockerfile.web (the web client served by Caddy)
 #   ghcr.io/arcanite24/playmat-updater  Dockerfile.updater (the admin console's Update button, compose profile updater)
+#   ghcr.io/arcanite24/playmat          Dockerfile.allinone (single-container server + web for Unraid / Portainer / etc.)
 # Tags: sha-<7> always; master for master's latest commit (Multivac follows it, ops/web/pull-images.ps1); for a
 # release, its tag (vX.Y.Z) and latest (not for a pre-release such as v1.2.0-rc.1).
 # deploy.yml calls this for a published release before it deploys. Each architecture is pushed by digest, then one
@@ -31,8 +32,10 @@ on:
       - "!rust/crates/playmat-worker-wasm/**"
       - "ops/web/Dockerfile.*"
       - "ops/web/Caddyfile"
+      - "ops/web/Caddyfile.allinone"
       - "ops/web/*.caddy"
       - "ops/web/server-entrypoint.sh"
+      - "ops/web/allinone-entrypoint.sh"
       - "ops/web/backup.sh"
       - "ops/web/log4j-docker.properties"
       - "ops/web/updater/**"
@@ -302,3 +305,69 @@ jobs:
             echo "$image=$repo:$VERSION@$digest" >> "$GITHUB_OUTPUT"
             echo "| \`$repo\` | ${TAGS// /, } | \`$digest\` |" >> "$GITHUB_STEP_SUMMARY"
           done
+
+  allinone:
+    name: All-in-one image (amd64 + arm64)
+    needs: [ meta, merge ]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+      - id: tags
+        name: Resolve image tags
+        env:
+          TAGS: ${{ needs.meta.outputs.tags }}
+        run: |
+          {
+            echo "tags<<EOF"
+            for tag in $TAGS; do
+              echo "${REGISTRY}/playmat:${tag}"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: build
+        name: Build and push ghcr.io/arcanite24/playmat
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ops/web/Dockerfile.allinone
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            SERVER_IMAGE=${{ needs.merge.outputs.server-image }}
+            WEB_IMAGE=${{ needs.merge.outputs.web-image }}
+          labels: |
+            org.opencontainers.image.title=playmat
+            org.opencontainers.image.description=Playmat all-in-one server and web client for XMage (Magic: The Gathering)
+            org.opencontainers.image.version=${{ needs.meta.outputs.display_version }}
+            org.opencontainers.image.revision=${{ needs.meta.outputs.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+          annotations: |
+            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            index:org.opencontainers.image.revision=${{ needs.meta.outputs.sha }}
+            index:org.opencontainers.image.version=${{ needs.meta.outputs.display_version }}
+            index:org.opencontainers.image.licenses=MIT
+      - name: Summary
+        env:
+          TAGS: ${{ needs.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          {
+            echo "### All-in-one image"
+            echo
+            echo "| Image | Tags | Digest |"
+            echo "|---|---|---|"
+            echo "| \`${REGISTRY}/playmat\` | ${TAGS// /, } | \`${DIGEST}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"

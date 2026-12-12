@@ -1,0 +1,48 @@
+# Single-container Playmat image: XMage server + web client served by Caddy on PORT (default 8080).
+# Built by layering the published server and web images so CI adds no extra Maven, Rust, or Vite compile time.
+# Designed for single-container platforms (Unraid Community Applications, Portainer, Railway, etc.).
+#
+#   docker build -f ops/web/Dockerfile.allinone \
+#     --build-arg SERVER_IMAGE=ghcr.io/arcanite24/playmat-server:latest \
+#     --build-arg WEB_IMAGE=ghcr.io/arcanite24/playmat-web:latest \
+#     -t playmat:local .
+ARG SERVER_IMAGE=ghcr.io/arcanite24/playmat-server:master
+ARG WEB_IMAGE=ghcr.io/arcanite24/playmat-web:master
+
+FROM ${WEB_IMAGE} AS web
+FROM ${SERVER_IMAGE}
+
+USER root
+
+COPY --from=web /usr/bin/caddy /usr/bin/caddy
+COPY --from=web /srv /srv
+COPY ops/web/Caddyfile.allinone /etc/caddy/Caddyfile.allinone
+COPY ops/web/allinone-entrypoint.sh /usr/local/bin/playmat-allinone
+
+# Build /opt/playmat with symlinks into /data so the container needs only one volume mount (/data)
+# and never collides with the parent image's VOLUME declarations under /opt/xmage.
+RUN sed -i "s/\r$//" /usr/local/bin/playmat-allinone \
+ && chmod +x /usr/local/bin/playmat-allinone \
+ && mkdir -p /data/db /data/cards-db /data/logs /data/saved /data/updates /data/selfplay /opt/playmat \
+ && cp -a /opt/xmage/config /opt/playmat/config \
+ && sed -i 's|/opt/xmage/logs/mageserver.log|/data/logs/mageserver.log|' /opt/playmat/config/log4j-docker.properties \
+ && for item in lib plugins cards-prebuilt career-content xmage.jsa .build-id .commit; do \
+      if [ -e "/opt/xmage/$item" ]; then ln -s "/opt/xmage/$item" "/opt/playmat/$item"; fi; \
+    done \
+ && for dir in db cards-db logs saved updates selfplay; do \
+      ln -s "/data/$dir" "/opt/playmat/$dir"; \
+    done \
+ && chown -R xmage:xmage /data /opt/playmat
+
+ENV PORT=8080 \
+    XMAGE_HOME=/opt/playmat \
+    XMAGE_PLATFORM_DB_DIR=/data/db \
+    XMAGE_REPLAYS_DIR=/data/saved/replays
+
+EXPOSE 8080
+VOLUME ["/data"]
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=15m \
+  CMD bash -c "exec 3<>/dev/tcp/127.0.0.1/17173 && printf 'GET /healthz HTTP/1.0\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '"
+
+ENTRYPOINT ["playmat-allinone"]

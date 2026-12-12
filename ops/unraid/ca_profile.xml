@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommunityApplications>
+  <Profile>
+    Official Unraid Community Applications templates maintained by Brandon Garcia (arcanite24), including Playmat (a self-hosted web client and server for XMage).
+  </Profile>
+  <Icon>https://raw.githubusercontent.com/arcanite24/playmat/master/Mage.Web.Client/public/logo-512.png</Icon>
+  <WebPage>https://github.com/arcanite24/playmat</WebPage>
+  <Discord>https://discord.gg/SFQKFrTvww</Discord>
+</CommunityApplications>
