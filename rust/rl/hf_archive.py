@@ -38,6 +38,7 @@ CKPT_ALLOW = [
 
 DATA_ALLOW = [
     "merged.*",
+    "replay_units.json",
 ]
 
 

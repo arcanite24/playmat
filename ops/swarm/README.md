@@ -84,3 +84,5 @@ Or without Docker: `playmat-worker run --coordinator URL --name HOST --token-fil
 built with `cargo build --release -p playmat-worker --features strict`. Outside a container it plays only
 while the machine is idle by default (no input for 10 minutes on a Mac, on AC power and a quiet CPU on Windows and
 Linux), and gives a unit back the moment it isn't. It runs at the lowest priority either way.
+
+See the [Phase 8 campaign and evaluation guide](../../docs/swarm/Phase8-training.md) for replay sampling, promotion checks and the archived comparison. The Colab fleet is deprecated.

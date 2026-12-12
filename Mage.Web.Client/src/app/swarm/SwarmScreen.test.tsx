@@ -412,3 +412,31 @@ describe('SwarmScreen public tracker', () => {
     expect(svg.querySelectorAll('circle').length).toBe(7);
   });
 });
+
+describe('Training telemetry', () => {
+  it('separates live gate results, stale training data and the frozen comparison', async () => {
+    const model = { policy: 0.522, value: 0.368, accuracy: 0.8 };
+    mockFetch({
+      '/mana-training.json': {
+        version: 1, gen: 65, champion: 61, gate: 77, phase: 'wait_eval', updated: 1,
+        history: [64, 65].map(round => ({ ...model, round, members: [], parent: 'r' + (round - 1) })),
+        worker: { outcomes: 20, releases: 3, failures: 0, jobs: 4, rate: 140 },
+        comparison: { models: { balanced: model }, held: 32425, matches: [], phase: 'screen' },
+      },
+      '/api/v1/gates': [
+        { id: 77, round_id: 264, project: 'phase8-gate', run: 'txv3', status: 'running',
+          wins: 47, losses: 66, draws: 7, elo: -55.47 },
+      ],
+      '/api/v1/status': { active_round: { id: 264, round: 65, run: 'txv3', project: 'phase8-gate',
+        games: 120, units: { accepted: 6, queued: 14 }, created: 100 } },
+    });
+    renderAt('/swarm/training');
+    expect(await screen.findByText(/Stale report/)).toBeTruthy();
+    expect(await screen.findByText(/47 wins/)).toBeTruthy();
+    expect((await screen.findByRole('progressbar')).getAttribute('aria-valuenow')).toBe('30');
+    expect(screen.queryByText(/average pace/)).toBeNull();
+    expect(screen.getByText('balanced')).toBeTruthy();
+    expect(screen.getByText(/Queued after/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Training' }).getAttribute('aria-current')).toBe('page');
+  });
+});

@@ -877,7 +877,7 @@ def evaluate(net, critic, data, idx, dev, bs=2048, q_mix=0.0, pol_min_run=0, ora
     return res
 
 
-def _select_epoch_blocks(data, samples_target, pol_min_run, rng, block_len=512, recency_decay=0.92, recency_half_life=0, recent_repeat=1):
+def _select_epoch_blocks(data, samples_target, pol_min_run, rng, block_len=512, recency_decay=0.92, recency_half_life=0, recent_repeat=1, legacy_control=False):
     """Picks block start indices totaling ~`samples_target` decisions.
     Older blocks are always sampled strictly WITHOUT replacement (<= 1.0x/epoch pass cap) using cumulative-decision-age
     exponential weighting; when `recent_repeat > 1` and `pol_min_run > 0`, recent (`run >= pol_min_run`) blocks are
@@ -893,9 +893,15 @@ def _select_epoch_blocks(data, samples_target, pol_min_run, rng, block_len=512, 
         old_starts = starts[~is_rec]
         if len(rec_starts) > 0:
             rec_rep = np.repeat(rec_starts, int(recent_repeat))
+            if not legacy_control and len(rec_rep) >= want_blocks:
+                # A repeat budget that crowds out the latest data would silently clip
+                # the newest rows. In that case prioritize a single pass, then history.
+                rec_rep = rec_starts
+                if len(rec_rep) > want_blocks:
+                    rec_rep = rng.choice(rec_rep, size=want_blocks, replace=False)
             need_old = max(0, want_blocks - len(rec_rep))
             if need_old == 0 or len(old_starts) == 0:
-                chosen = rec_rep[:want_blocks] if len(rec_rep) > want_blocks else rec_rep
+                chosen = rec_rep[:want_blocks]
             elif need_old >= len(old_starts):
                 chosen = np.concatenate([old_starts, rec_rep])
             else:
@@ -1073,6 +1079,8 @@ def build_parser():
     ap.add_argument("--q-mix", type=float, default=0.4, help="weight on root search Q-value in value target when present")
     ap.add_argument("--td-lambda", type=float, default=0.0, help="forward-looking TD(lambda) value target across future search Q-values (0 = plain z)")
     ap.add_argument("--policy-recent", type=int, default=0, help="only train policy on the last N --data dirs (0 = all)")
+    ap.add_argument("--legacy-replay-control", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--balanced-replay", action="store_true", help="Sample recent rounds once and fill with stratified history")
     ap.add_argument("--recent-repeat", type=int, default=1, help="repeat policy_recent blocks K times per epoch (e.g. 4 for new Obs-v6 rounds)")
     ap.add_argument("--pol-old-weight", type=float, default=0.0, help="policy weight for older dirs when --policy-recent > 0 (e.g. 0.50 prevents overfitting)")
     ap.add_argument("--seed", type=int, default=0, help="RNG seed for data shuffling, block sampling, and dropout diversity")
@@ -1406,15 +1414,13 @@ def train_main(argv=None, shared_data=None):
         or args.samples_per_epoch > 0
     )
     rng_est = np.random.default_rng(args.seed + 7919)
-    if use_staging:
-        epoch_samples = args.samples_per_epoch if args.samples_per_epoch > 0 else 2_000_000
-        est_train_per_ep = min(len(train_idx), int(epoch_samples * 0.91))
-    elif use_block_sampling:
-        epoch_samples = args.samples_per_epoch if args.samples_per_epoch > 0 else len(data)
+    if args.balanced_replay or use_staging or use_block_sampling:
+        default_ep_s = 2_000_000 if use_staging else len(data)
+        epoch_samples = args.samples_per_epoch if args.samples_per_epoch > 0 else default_ep_s
         est_blks = _select_epoch_blocks(
             data, epoch_samples, pol_min_run, rng_est,
             recency_decay=args.recency_decay, recency_half_life=args.recency_half_life,
-            recent_repeat=args.recent_repeat,
+            recent_repeat=args.recent_repeat, legacy_control=args.legacy_replay_control,
         )
         est_train_per_ep = max(args.bs, int(len(est_blks) * 512 * 0.90))
     else:
@@ -1622,16 +1628,23 @@ def train_main(argv=None, shared_data=None):
         ep_t0 = time.time()
         tl = torch.zeros(7, device=dev)
         nb = 0
-        if use_staging or (args.samples_per_epoch > 0 and args.samples_per_epoch < len(train_idx)):
-            blocks = _select_epoch_blocks(
-                data, epoch_samples, pol_min_run, rng,
-                recency_decay=args.recency_decay, recency_half_life=args.recency_half_life,
-                recent_repeat=args.recent_repeat,
-            )
-            rng.shuffle(blocks)
+        if args.balanced_replay:
+            from phase8_replay import sample
+            blocks, coverage = sample(data, args.data, epoch_samples, pol_min_run, rng,
+                                      args.recency_decay, args.recency_half_life)
+            report.setdefault("replay", []).append(coverage)
+            print(f"TRAIN replay unique={coverage['unique']} selected={coverage['selected']}", flush=True)
+        if args.balanced_replay or use_staging or (args.samples_per_epoch > 0 and args.samples_per_epoch < len(train_idx)):
+            if not args.balanced_replay:
+                blocks = _select_epoch_blocks(
+                    data, epoch_samples, pol_min_run, rng,
+                    recency_decay=args.recency_decay, recency_half_life=args.recency_half_life,
+                    recent_repeat=args.recent_repeat, legacy_control=args.legacy_replay_control,
+                )
+                rng.shuffle(blocks)
             chunk_blks = max(1, args.stage_chunk // 512) if args.stage_chunk > 0 else len(blocks)
             for ci in range(0, len(blocks), chunk_blks):
-                view = data.stage_blocks(blocks[ci : ci + chunk_blks], 512, dev)
+                view = data.stage_blocks(blocks[ci : ci + chunk_blks], None if args.balanced_replay else 512, dev)
                 # Filter out held-out duplicate pairs on GPU cleanly (zero leakage!)
                 v_train = torch.nonzero(((view.store["game"] // 2) % 10) != 0, as_tuple=False).squeeze(-1)
                 if use_buckets:
@@ -1656,7 +1669,7 @@ def train_main(argv=None, shared_data=None):
                 blocks = _select_epoch_blocks(
                     data, epoch_samples, pol_min_run, rng,
                     recency_decay=args.recency_decay, recency_half_life=args.recency_half_life,
-                    recent_repeat=args.recent_repeat,
+                    recent_repeat=args.recent_repeat, legacy_control=args.legacy_replay_control,
                 )
                 if len(blocks) > 0:
                     cand_np = np.concatenate([np.arange(s, min(s + 512, len(data)), dtype=np.int64) for s in blocks])

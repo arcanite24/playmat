@@ -1,0 +1,103 @@
+.training,
+.columns,
+.plots {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.training {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.training p,
+.trend,
+.stats,
+.stats dd {
+  margin: 0;
+}
+.columns {
+  grid-template-columns: minmax(0, 1.9fr) minmax(290px, 1fr);
+}
+.plots {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.line,
+.trend figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.trend svg {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-2);
+  color: var(--ink-strong);
+}
+.trend text {
+  font: 13px var(--font-ui);
+  fill: var(--ink-soft);
+}
+.stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px var(--space-2);
+  border-bottom: 1px solid var(--ink-ghost);
+  padding-bottom: var(--space-3);
+}
+.stats dd,
+.training strong {
+  color: var(--ink-strong);
+  font-weight: 600;
+}
+.stats dd {
+  text-align: right;
+}
+.training summary {
+  cursor: pointer;
+  color: var(--ink-strong);
+  width: fit-content;
+  padding-block: 5px;
+}
+.training summary:hover {
+  text-decoration: underline;
+}
+.results {
+  width: 100%;
+  border-collapse: collapse;
+}
+.results :is(th, td) {
+  text-align: right;
+  border-bottom: 1px solid var(--ink-ghost);
+  padding: 7px 3px;
+}
+.results th:first-child {
+  text-align: left;
+}
+.results th {
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+@media (max-width: 950px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 620px) {
+  .plots {
+    grid-template-columns: 1fr;
+  }
+  .results {
+    font-size: var(--text-xs);
+    table-layout: fixed;
+    overflow-wrap: anywhere;
+  }
+  .results th:first-child {
+    width: 23%;
+  }
+  .training section {
+    padding: var(--space-3);
+  }
+}

@@ -197,11 +197,13 @@ def worker_bin():
     return os.path.join(REPO, "rust", "target", "release", "playmat-worker" + ext)
 
 
-def pull_accepted(client, round_id, out):
+def pull_accepted(client, round_id, out, *, records=None):
     """Downloads shards for units already verified and accepted by swarm verifiers (S2)."""
     os.makedirs(out, exist_ok=True)
     accepted = {}
-    for r in client.call("GET", f"/rounds/{round_id}/results?state=accepted"):
+    if records is None:
+        records = client.call("GET", f"/rounds/{round_id}/results?state=accepted")
+    for r in records:
         tmp = tempfile.mkdtemp(prefix="swarm-accepted-")
         try:
             for path, url in r["files"].items():

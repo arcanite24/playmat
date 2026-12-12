@@ -419,6 +419,131 @@ def repair_mixed_merged_shard(
     return n_fix
 
 
+def filter_poisoned_units_in_merged(d, unit_games=20, max_unit_entropy=0.85):
+    """Excises 20-deal unit buckets from a compacted `merged.*` shard whose mean non-trivial policy
+    entropy exceeds `max_unit_entropy` (caused by dropped RemoteNet sockets emitting uniform 0.0 logits).
+    Idempotent: returns the number of removed decisions (0 if shard is already clean)."""
+    base = os.path.join(d, "merged")
+    mp = base + ".meta.i32"
+    tp = base + ".target.f16"
+    if not (os.path.exists(mp) and os.path.exists(tp)):
+        return 0
+    meta = _read(mp, np.int32).reshape(-1, META)
+    n = len(meta)
+    if n == 0:
+        return 0
+    deals = meta[:, 0]
+    n_acts = meta[:, 5]
+    sum_a = int(n_acts.sum())
+    if sum_a == 0:
+        return 0
+    tgt = _read(tp, np.float16, count=sum_a).astype(np.float32)
+    if len(tgt) != sum_a:
+        return 0
+
+    step_idx = np.repeat(np.arange(n, dtype=np.int64), n_acts)
+    p = np.maximum(tgt, 0.0)
+    neg_plogp = np.where(p > 1e-12, -p * np.log(np.maximum(p, 1e-12)), 0.0)
+    step_ent = np.bincount(step_idx, weights=neg_plogp, minlength=n)
+
+    nt = n_acts > 1
+    if not np.any(nt):
+        return 0
+    nt_deals = deals[nt]
+    nt_ent = step_ent[nt]
+    uniq_deals, deal_inv = np.unique(nt_deals, return_inverse=True)
+    deal_cnt = np.bincount(deal_inv)
+    deal_mean_ent = np.bincount(deal_inv, weights=nt_ent) / np.maximum(deal_cnt, 1)
+
+    ug = max(1, int(unit_games))
+    deal_buckets = uniq_deals // ug
+    uniq_b, b_inv = np.unique(deal_buckets, return_inverse=True)
+    b_games = np.bincount(b_inv)
+    b_mean_ent = np.bincount(b_inv, weights=deal_mean_ent) / np.maximum(b_games, 1)
+
+    bad_b = uniq_b[(b_games >= 4) & (b_mean_ent >= float(max_unit_entropy))]
+    if len(bad_b) == 0:
+        return 0
+
+    row_buckets = deals // ug
+    keep_mask = ~np.isin(row_buckets, bad_b)
+    n_drop = int((~keep_mask).sum())
+    if n_drop == 0:
+        return 0
+    if not np.any(keep_mask):
+        print(f"SANITIZE {d}: ALL {n} decisions ({len(bad_b)} units) exceeded entropy {max_unit_entropy:.2f}", flush=True)
+        return n_drop
+
+    ent_mask = np.repeat(keep_mask, meta[:, 4])
+    act_mask = np.repeat(keep_mask, meta[:, 5])
+    hid_mask = np.repeat(keep_mask, meta[:, 6])
+    pool_mask = np.repeat(keep_mask, meta[:, 7])
+
+    sum_e = int(meta[:, 4].sum())
+    sum_h = int(meta[:, 6].sum())
+    sum_p = int(meta[:, 7].sum())
+
+    col_plan = [
+        ("logp.f32", np.float32, n, keep_mask),
+        ("glob.f16", np.float16, n, keep_mask),
+        ("qval.f16", np.float16, n, keep_mask),
+        ("belief_meta.f16", np.float16, n, keep_mask),
+        ("ents.f16", np.float16, sum_e, ent_mask),
+        ("ent_ids.u16", np.uint16, sum_e, ent_mask),
+        ("ent_rel_idx.u8", np.uint8, sum_e, ent_mask),
+        ("ent_rel_type.u8", np.uint8, sum_e, ent_mask),
+        ("acts.f16", np.float16, sum_a, act_mask),
+        ("act_ids.u16", np.uint16, sum_a, act_mask),
+        ("target.f16", np.float16, sum_a, act_mask),
+        ("act_ent_idx.u8", np.uint8, sum_a, act_mask),
+        ("act_q.f16", np.float16, sum_a, act_mask),
+        ("act_n.u16", np.uint16, sum_a, act_mask),
+        ("hid.f16", np.float16, sum_h, hid_mask),
+        ("hid_ids.u16", np.uint16, sum_h, hid_mask),
+        ("pool.u16", np.uint16, sum_p, pool_mask),
+        ("pool_hand.u8", np.uint8, sum_p, pool_mask),
+    ]
+
+    staged = []
+    for ext, dt, rows_tot, mask_vec in col_plan:
+        p_col = f"{base}.{ext}"
+        if not os.path.exists(p_col):
+            continue
+        if rows_tot == 0 or os.path.getsize(p_col) == 0:
+            tmp_col = p_col + ".clean_tmp"
+            open(tmp_col, "wb").close()
+            staged.append((tmp_col, p_col))
+            continue
+        raw = _read(p_col, dt).reshape(rows_tot, -1)
+        tmp_col = p_col + ".clean_tmp"
+        np.ascontiguousarray(raw[mask_vec]).tofile(tmp_col)
+        staged.append((tmp_col, p_col))
+
+    npz_p = base + ".games.npz"
+    if os.path.exists(npz_p):
+        with np.load(npz_p) as z:
+            gm = z["game"].copy()
+            res_arr = z["result"].copy()
+            trn_arr = z["turns"].copy()
+        g_keep = ~np.isin(gm // ug, bad_b)
+        tmp_npz = base + ".clean_tmp.games.npz"
+        np.savez(tmp_npz, game=gm[g_keep], result=res_arr[g_keep], turns=trn_arr[g_keep])
+        staged.append((tmp_npz, npz_p))
+
+    tmp_meta = mp + ".clean_tmp"
+    np.ascontiguousarray(meta[keep_mask]).tofile(tmp_meta)
+    for src_t, dst_t in staged:
+        os.replace(src_t, dst_t)
+    os.replace(tmp_meta, mp)
+
+    bad_ents = [round(float(b_mean_ent[uniq_b == b][0]), 3) for b in bad_b]
+    print(
+        f"SANITIZE {d}: removed {len(bad_b)} poisoned units ({n_drop}/{n} decisions, entropies={bad_ents})",
+        flush=True,
+    )
+    return n_drop
+
+
 def _read_one_shard(args):
     r, base, load_critic, max_steps = args
     meta_path = base + ".meta.i32"
@@ -859,7 +984,9 @@ class Data:
         """Packs contiguous decision blocks `[s : s + block_len]` straight into a compact GPU-resident `StagedData`.
         Avoids scattered gather on CPU: copying 2M decisions in 512-step blocks takes <0.5 s over PCIe."""
         dev = torch.device(dev)
-        ranges = [(int(s), min(int(s) + block_len, self.n)) for s in block_starts]
+        # Balanced replay passes explicit half-open spans, including partial suite tails.
+        ranges = ([(int(a), int(b)) for a, b in block_starts] if block_len is None else
+                  [(int(s), min(int(s) + block_len, self.n)) for s in block_starts])
         ranges = [(a, b) for a, b in ranges if b > a]
 
         def cat_fixed(arr):

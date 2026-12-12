@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { APP_NAME } from '../brand';
 import { Mark } from '../ui/Mark';
 import { Stitch } from '../ui/Stitch';
+import { TrainingView } from './TrainingView';
 import { EloChart } from './EloChart';
 import {
   DEFAULT_SWARM_URL,
@@ -22,10 +23,11 @@ import {
 } from './swarmApi';
 import styles from './SwarmScreen.module.css';
 
-type Section = 'overview' | 'projects' | 'networks' | 'watch' | 'leaderboard' | 'transparency' | 'contribute';
+type Section = 'overview' | 'training' | 'projects' | 'networks' | 'watch' | 'leaderboard' | 'transparency' | 'contribute';
 
 const NAV_ITEMS: { id: Section; label: string; to: string }[] = [
   { id: 'overview', label: 'Overview', to: '/swarm' },
+  { id: 'training', label: 'Training', to: '/swarm/training' },
   { id: 'projects', label: 'Projects', to: '/swarm/projects' },
   { id: 'networks', label: 'Networks & Gates', to: '/swarm/networks' },
   { id: 'watch', label: 'Watch', to: '/swarm/watch' },
@@ -58,6 +60,7 @@ export function SwarmScreen() {
   const [sseConnected, setSseConnected] = useState(false);
 
   const activeSection: Section =
+    section === 'training' ||
     section === 'projects' ||
     section === 'networks' ||
     section === 'watch' ||
@@ -136,6 +139,8 @@ export function SwarmScreen() {
             <ContributorView account={name} />
           ) : activeSection === 'overview' ? (
             <OverviewView />
+          ) : activeSection === 'training' ? (
+            <TrainingView />
           ) : activeSection === 'projects' ? (
             <ProjectsView />
           ) : activeSection === 'networks' ? (
