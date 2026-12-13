@@ -4,6 +4,9 @@ import { createPortal } from 'react-dom';
 import type { CareerMachine, CareerMachineSet, CareerPull, CareerPullResult } from '../../../protocol/generated/views';
 import { useI18n, useT } from '../../i18n';
 import { Button } from '../../ui/Button';
+import { resolveCardStyle } from '../../ui/cardStyles';
+import { CardTreatmentOverlay, PopoutOverhang } from '../../ui/cardTreatments/CardTreatmentOverlay';
+import { InteractiveCardStage } from '../../ui/cardTreatments/InteractiveCardStage';
 import { catalogName, useCatalog } from '../../ui/cosmeticsCatalog';
 import { artUrl } from '../careerArt';
 import { playCareerCue } from '../careerSound';
@@ -520,31 +523,57 @@ export default function PullSequence({ result, machine, owned, onDone, onLater }
         </div>
       )}
 
-      {phase === 'reveal' && current && (
-        <div className={styles.seqReveal} onClick={next} data-tier={tier}>
-          {tier !== 'common' && <span className={styles.rays} aria-hidden="true" />}
-          <span className={seq.flash} aria-hidden="true" />
-          <figure className={styles.revealCard}>
-            <span className={styles.revealArt}>
-              <img src={capsuleItemArt(current.kind ?? machine.kind, current.item, current.card)} alt="" draggable={false} />
-              <span className={styles.revealPlate}>{current.name ?? current.card}</span>
-              <span className={styles.shine} aria-hidden="true" />
-            </span>
-            <figcaption>
-              <span className={styles.newTag}>{t('capsules.seq.new')}</span>
-              <b>{current.name ?? current.card}</b>
-              <span>{t('capsules.seq.inSet', { set: setName(setOf(current)), count: countInSet(current), total: setOf(current)?.items?.length ?? 5 })}</span>
-            </figcaption>
-          </figure>
-          {(!current.kind || current.kind === 'cardstyle') && current.card && <WearButton card={current.card} item={current.item ?? ''} />}
-          <Button onClick={(event) => {
-            event.stopPropagation();
-            next();
-          }} autoFocus>
-            {index + 1 < pulls.length ? t('capsules.seq.next') : t('capsules.seq.done')}
-          </Button>
-        </div>
-      )}
+      {phase === 'reveal' && current && (() => {
+        const isCardStyle = !current.kind || current.kind === 'cardstyle';
+        const resolved = isCardStyle && current.item && current.card ? resolveCardStyle(current.item, current.card) : undefined;
+        const finish = resolved?.finish ?? 'matte';
+        const showShine = !isCardStyle || finish !== 'matte' || tier !== 'common';
+        const useWebglReveal = Boolean(resolved && (resolved.framed || finish !== 'matte' || resolved.layers.fg));
+        return (
+          <div className={styles.seqReveal} onClick={next} data-tier={tier}>
+            {tier !== 'common' && <span className={styles.rays} aria-hidden="true" />}
+            <span className={seq.flash} aria-hidden="true" />
+            <figure className={styles.revealCard}>
+              <span
+                className={styles.revealArt}
+                data-popout={resolved?.layers.fg ? '' : undefined}
+                onClick={useWebglReveal ? (event) => event.stopPropagation() : undefined}
+              >
+                {useWebglReveal && resolved ? (
+                  <InteractiveCardStage
+                    cardStyle={resolved}
+                    name={current.name ?? current.card ?? ''}
+                    mode="interactive"
+                    overlay={!resolved.framed ? <span className={styles.revealPlate}>{current.name ?? current.card}</span> : undefined}
+                  />
+                ) : (
+                  <>
+                    <span className={styles.revealClip}>
+                      <img src={capsuleItemArt(current.kind ?? machine.kind, current.item, current.card)} alt="" draggable={false} />
+                      {(!resolved || !resolved.framed) && <span className={styles.revealPlate}>{current.name ?? current.card}</span>}
+                      {resolved && <CardTreatmentOverlay finish={finish} layers={resolved.layers} entering />}
+                      {showShine && <span className={styles.shine} aria-hidden="true" />}
+                    </span>
+                    {resolved?.layers.fg && <PopoutOverhang src={resolved.layers.fg} bleed={resolved.layers.popoutBleed} />}
+                  </>
+                )}
+              </span>
+              <figcaption>
+                <span className={styles.newTag}>{t('capsules.seq.new')}</span>
+                <b>{current.name ?? current.card}</b>
+                <span>{t('capsules.seq.inSet', { set: setName(setOf(current)), count: countInSet(current), total: setOf(current)?.items?.length ?? 5 })}</span>
+              </figcaption>
+            </figure>
+            {isCardStyle && current.card && <WearButton card={current.card} item={current.item ?? ''} />}
+            <Button onClick={(event) => {
+              event.stopPropagation();
+              next();
+            }} autoFocus>
+              {index + 1 < pulls.length ? t('capsules.seq.next') : t('capsules.seq.done')}
+            </Button>
+          </div>
+        );
+      })()}
 
       {phase === 'tray' && (
         <div className={styles.seqTray}>

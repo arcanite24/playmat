@@ -5,6 +5,7 @@ import { stackSourceId } from '../../core/game/promptSource';
 import { describeStackTargets } from '../../core/game/stackTargets';
 import { AbilityCard } from '../ui/AbilityCard';
 import { CardFace } from '../ui/CardFace';
+import { useCardStyleFxMode } from '../ui/cardTreatments/TableLightContext';
 import { zoneKeys } from './boardModel';
 import { useFlip } from './flip';
 import { isMatchObjectKey, preventMatchObjectMouseFocus } from './keyboard';
@@ -80,6 +81,7 @@ function StackItem({ item, index, total, clickable, selected, sleeve, onClick, o
   origin: string | undefined;
 }) {
   const ref = useRef<HTMLLIElement>(null);
+  const fxMode = useCardStyleFxMode();
   const setZoom = useMatchUi((state) => state.setZoom);
   const setSourceHover = useMatchUi((state) => state.setSourceHover);
   const setHoveredStackId = useMatchUi((state) => state.setHoveredStackId);
@@ -116,7 +118,7 @@ function StackItem({ item, index, total, clickable, selected, sleeve, onClick, o
       data-object-id={item.id}
       aria-label={`${ability ? 'Ability of ' : ''}${face.name}${index === 0 ? ', resolves next' : ''}`}
     >
-      {ability ? <AbilityCard ability={item} sleeve={sleeve} /> : <CardFace card={face} sleeve={sleeve} size="normal" />}
+      {ability ? <AbilityCard ability={item} sleeve={sleeve} /> : <CardFace card={face} sleeve={sleeve} size="normal" entering={fxMode !== 'still'} />}
       {index === 0 && <span className={styles.next}>Resolving next</span>}
     </li>
   );

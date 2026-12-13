@@ -29,6 +29,62 @@
   filter: drop-shadow(0 12px 14px rgb(var(--shade-rgb) / 0.45));
 }
 
+/* ---- Natural 3D foil micro-sway & hover tilt on battlefield permanents ---- */
+.foilStage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  perspective: 760px;
+}
+
+.foilTilt {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  transition: transform 320ms cubic-bezier(0.22, 0.9, 0.3, 1);
+  will-change: transform;
+}
+
+.foilSway .foilTilt {
+  animation: board-foil-sway var(--sway-dur, 9.2s) ease-in-out var(--sway-delay, 0s) infinite;
+}
+
+.foilAttack .foilTilt {
+  transform: rotateX(6deg) translateZ(3px);
+}
+
+.foilStage[data-hover-tilt] .foilTilt {
+  animation: none;
+  transition: transform 75ms linear;
+  transform:
+    rotateY(calc(var(--mx, 0) * 9deg))
+    rotateX(calc(var(--my, 0) * -9deg))
+    translateZ(6px);
+}
+
+@keyframes board-foil-sway {
+  0%, 100% {
+    transform: rotateY(calc(var(--sway-dir, 1) * -2.2deg)) rotateX(1.3deg);
+  }
+  28% {
+    transform: rotateY(calc(var(--sway-dir, 1) * 1.9deg)) rotateX(-1.8deg);
+  }
+  56% {
+    transform: rotateY(calc(var(--sway-dir, 1) * 2.4deg)) rotateX(1.6deg);
+  }
+  82% {
+    transform: rotateY(calc(var(--sway-dir, 1) * -1.4deg)) rotateX(-1.5deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foilSway .foilTilt {
+    animation: none;
+  }
+}
+
 /* a legal choice: ivory ink printed around the card, breathing */
 .clickable {
   cursor: pointer;

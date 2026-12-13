@@ -242,12 +242,38 @@ public class CareerCapsulesTest {
     }
 
     @Test
+    public void archivedMachinesStayPullableAndSortAfterActiveMachines() {
+        List<CareerCapsules.CareerMachine> list = capsules.machines();
+        assertFalse(list.isEmpty());
+        boolean seenArchived = false;
+        for (CareerCapsules.CareerMachine machine : list) {
+            boolean archived = Boolean.TRUE.equals(machine.archived);
+            if (seenArchived) {
+                assertTrue(archived, "archived machines sort after active ones: " + machine.id);
+            }
+            seenArchived |= archived;
+        }
+        assertTrue(list.stream().anyMatch(m -> Boolean.TRUE.equals(m.archived)), "legacy waves are archived");
+    }
+
+    @Test
     public void stagedMachinesUseValidSingleFacedCardsAndUniqueSetIds() throws Exception {
         Map<String, Boolean> classes = cardClasses();
         CareerCosmetics catalog = CareerCosmetics.get();
         com.google.gson.Gson gson = new com.google.gson.Gson();
+        Set<String> validTreatments = new HashSet<>(java.util.Arrays.asList(
+                "full-art", "m15", "extended", "borderless", "retro", "showcase", "popout", "diorama"));
+        Set<String> validFinishes = new HashSet<>(java.util.Arrays.asList(
+                "matte", "foil", "etched", "gilded", "surge", "galaxy", "neon", "lenticular",
+                "shattered", "starlight", "fingerprint", "oilslick", "coldfoil",
+                "confetti", "goldleaf", "prismatic", "ghost", "halftone", "prismmosaic"));
+        Set<String> validRarities = new HashSet<>(java.util.Arrays.asList(
+                "common", "uncommon", "rare", "mythic"));
+        Set<String> liveIds = capsules.machines().stream().map(m -> m.id).collect(Collectors.toSet());
         Set<String> allIds = new HashSet<>();
-        for (String id : java.util.Arrays.asList("full-art", "commander-vault", "planar-horizons")) {
+        Set<String> capsuleColors = new HashSet<>();
+        for (String id : java.util.Arrays.asList(
+                "full-art", "commander-vault", "planar-horizons", "tabletop-atelier", "legends-showcase", "atelier-press")) {
             try (java.io.InputStream in = CareerCapsules.class.getResourceAsStream("/career/machines/" + id + ".json")) {
                 assertNotNull(in, "Missing machine file: " + id);
                 CareerCapsules.CareerMachine machine = gson.fromJson(
@@ -257,20 +283,37 @@ public class CareerCapsulesTest {
                 assertEquals(id, machine.id);
                 assertNotNull(machine.name, id);
                 assertNotNull(machine.es, id);
-                assertNotNull(catalog.find(machine.reward.kind, machine.reward.id), id + " reward in catalog");
-                assertNotNull(catalog.find(machine.title.kind, machine.title.id), id + " title in catalog");
+                assertNotNull(machine.reward, id + " reward");
+                assertNotNull(machine.title, id + " title");
+                if (liveIds.contains(id)) {
+                    assertNotNull(catalog.find(machine.reward.kind, machine.reward.id), id + " reward in catalog");
+                    assertNotNull(catalog.find(machine.title.kind, machine.title.id), id + " title in catalog");
+                }
                 assertEquals(10, machine.sets.size(), id + " has ten sets");
                 for (CareerCapsules.CareerMachineSet set : machine.sets) {
                     assertTrue(allIds.add(set.id), set.id + " is globally unique");
+                    assertTrue(set.capsule.matches("#[0-9a-f]{6}"), set.id + " valid capsule hex");
+                    assertTrue(capsuleColors.add(set.capsule.toLowerCase()), set.id + " unique capsule color " + set.capsule);
                     assertEquals(5, set.items.size(), set.id + " has five items");
                     Set<String> setCards = new HashSet<>();
                     for (CareerCapsules.CareerMachineItem item : set.items) {
                         assertTrue(allIds.add(item.id), item.id + " is globally unique");
                         assertTrue(item.id.startsWith(set.id + "-"), item.id);
-                        assertTrue(setCards.add(item.card), item.card + " appears once in " + set.id);
-                        Boolean single = classes.get(className(item.card));
-                        assertNotNull(single, item.card + " exists in Mage.Sets or basic lands");
-                        assertTrue(single, item.card + " is single-faced");
+                        if (CareerCapsules.CARD_STYLE.equals(CareerCapsules.itemKind(machine, item))) {
+                            assertTrue(setCards.add(item.card), item.card + " appears once in " + set.id);
+                            Boolean single = classes.get(className(item.card));
+                            assertNotNull(single, item.card + " exists in Mage.Sets or basic lands");
+                            assertTrue(single, item.card + " is single-faced");
+                            if (item.treatment != null) {
+                                assertTrue(validTreatments.contains(item.treatment), item.id + " valid treatment " + item.treatment);
+                            }
+                            if (item.finish != null) {
+                                assertTrue(validFinishes.contains(item.finish), item.id + " valid finish " + item.finish);
+                            }
+                            if (item.rarity != null) {
+                                assertTrue(validRarities.contains(item.rarity), item.id + " valid rarity " + item.rarity);
+                            }
+                        }
                     }
                 }
             }

@@ -1,0 +1,603 @@
+/*
+ * Tier-1 GPU-composited card finish overlays for CardFace (battlefield, hand, stack, binder, zoom).
+ * Tuned for physical MTG cardstock restraint: no candy rainbow stripes, no highlight burnout.
+ */
+
+.surface,
+.sheen,
+.sparkle,
+.emissive,
+.glare,
+.rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.surface {
+  --lx: -0.35;
+  --ly: -0.45;
+  --px: 35%;
+  --py: 31%;
+  --fx: 40%;
+  --fy: 37%;
+  --angle: 118deg;
+  --fx-strength: 1;
+  overflow: hidden;
+  transition: opacity 200ms ease;
+}
+
+.subtle {
+  --fx-strength: 0.52;
+}
+
+.live .sheen,
+.live .glare {
+  transition: none;
+}
+
+/* When a SAM 3 / NB3 foil mask exists, confine the metallic sheen strictly to the masked areas. */
+.masked .sheen,
+.masked .sparkle,
+.masked .emissive {
+  mask-image: var(--foil-mask);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-image: var(--foil-mask);
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+}
+
+/* ---- Matte: clean archival cotton cardstock, subtle diffuse lamp rolloff, zero foil ---- */
+
+.surface[data-finish='matte'] .glare {
+  background: radial-gradient(
+    farthest-corner circle at var(--px) var(--py),
+    rgb(255 255 255 / 0.11) 0%,
+    transparent 54%,
+    rgb(0 0 0 / 0.12) 100%
+  );
+  mix-blend-mode: soft-light;
+  opacity: calc(0.62 * var(--fx-strength));
+}
+
+/* ---- Traditional MTG Foil: single broad pearlescent silver-champagne sweep (no barber-pole stripes) ---- */
+
+.surface[data-finish='foil'] .sheen {
+  background:
+    linear-gradient(
+      var(--angle),
+      transparent 24%,
+      rgb(186 208 228 / 0.34) 37%,
+      rgb(246 244 236 / 0.62) 47%,
+      rgb(232 214 188 / 0.42) 55%,
+      rgb(206 196 226 / 0.28) 63%,
+      transparent 76%
+    );
+  background-size: 240% 240%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: overlay;
+  opacity: calc(0.72 * var(--fx-strength));
+  transition: background-position 260ms ease-out;
+}
+
+.surface[data-finish='foil'] .rim {
+  box-shadow: inset 0 0 0 1px rgb(232 236 242 / 0.26);
+}
+
+/* ---- Etched Foil: unmistakable dark pewter/bronze sheen + dense crisp metallic stipple ---- */
+
+.surface[data-finish='etched'] .sheen {
+  background:
+    linear-gradient(
+      var(--angle),
+      transparent 18%,
+      rgb(198 206 218 / 0.52) 38%,
+      rgb(246 226 184 / 0.78) 50%,
+      rgb(186 156 108 / 0.52) 62%,
+      transparent 82%
+    );
+  background-size: 220% 220%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: overlay;
+  opacity: calc(0.88 * var(--fx-strength));
+  transition: background-position 260ms ease-out;
+}
+
+.surface[data-finish='etched'] .sparkle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='2.4' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0.96 0 0 0 0 0.90 0 0 0 0 0.76 0 0 0 11 -8.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 90px 90px;
+  mix-blend-mode: overlay;
+  opacity: calc(0.62 * var(--fx-strength));
+}
+
+.surface[data-finish='etched'] .rim {
+  box-shadow: inset 0 0 0 2px rgb(216 194 148 / 0.58);
+}
+
+/* ---- Gilded Spot-Foil: subtle antique 24k burnished gold reflection (preserves painting colors) ---- */
+
+.surface[data-finish='gilded'] .sheen {
+  background: linear-gradient(
+    var(--angle),
+    transparent 30%,
+    rgb(184 142 54 / 0.28) 43%,
+    rgb(238 206 124 / 0.46) 50%,
+    rgb(176 132 44 / 0.28) 57%,
+    transparent 70%
+  );
+  background-size: 230% 230%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: overlay;
+  opacity: calc(0.62 * var(--fx-strength));
+  transition: background-position 260ms ease-out;
+}
+
+.surface[data-finish='gilded'] .sparkle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.9' numOctaves='2' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.96 0 0 0 0 0.82 0 0 0 0 0.44 0 0 0 10 -8.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 140px 140px;
+  mix-blend-mode: soft-light;
+  opacity: calc(0.36 * var(--fx-strength));
+}
+
+.surface[data-finish='gilded'] .rim {
+  box-shadow: inset 0 0 0 1px rgb(216 174 82 / 0.42);
+}
+
+/* ---- Surge Foil: flowing satin silver-platinum waves ---- */
+
+.surface[data-finish='surge'] .sheen {
+  background: repeating-linear-gradient(
+    calc(var(--angle) - 16deg),
+    transparent 0%,
+    rgb(194 214 234 / 0.24) 7%,
+    rgb(242 246 252 / 0.56) 11%,
+    rgb(206 198 228 / 0.24) 15%,
+    transparent 24%
+  );
+  background-size: 260% 260%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: overlay;
+  opacity: calc(0.7 * var(--fx-strength));
+  transition: background-position 260ms ease-out;
+}
+
+.surface[data-finish='surge'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(196 218 238 / 0.36);
+}
+
+/* ---- Galaxy Foil: bold Unfinity cosmic starfield + glowing nebula band ---- */
+
+.surface[data-finish='galaxy'] .sheen {
+  background:
+    linear-gradient(
+      var(--angle),
+      transparent 16%,
+      rgb(82 148 255 / 0.36) 38%,
+      rgb(168 106 255 / 0.42) 52%,
+      rgb(104 218 255 / 0.32) 66%,
+      transparent 84%
+    ),
+    radial-gradient(
+      ellipse 78% 68% at var(--px) var(--py),
+      rgb(142 164 255 / 0.38),
+      rgb(166 112 246 / 0.24) 48%,
+      transparent 76%
+    );
+  background-size: 220% 220%, 100% 100%;
+  background-position: var(--fx) var(--fy), center;
+  mix-blend-mode: screen;
+  opacity: calc(0.76 * var(--fx-strength));
+}
+
+.surface[data-finish='galaxy'] .sparkle {
+  background-image:
+    radial-gradient(circle at 14% 20%, rgb(255 255 255 / 0.98) 0 1.4px, rgb(180 220 255 / 0.45) 2.5px, transparent 4px),
+    radial-gradient(circle at 74% 16%, rgb(198 232 255 / 0.96) 0 1.8px, rgb(130 190 255 / 0.4) 3px, transparent 5px),
+    radial-gradient(circle at 42% 58%, rgb(255 236 196 / 0.95) 0 1.5px, rgb(255 210 140 / 0.4) 2.8px, transparent 4.5px),
+    radial-gradient(circle at 86% 70%, rgb(224 204 255 / 0.96) 0 1.7px, rgb(180 140 255 / 0.45) 3px, transparent 5px),
+    radial-gradient(circle at 24% 82%, rgb(255 255 255 / 0.94) 0 1.3px, transparent 3px),
+    radial-gradient(circle at 60% 34%, rgb(206 242 255 / 0.94) 0 1.4px, transparent 3.2px),
+    radial-gradient(circle at 32% 40%, rgb(255 255 255 / 0.85) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 88% 36%, rgb(255 232 210 / 0.9) 0 1.2px, transparent 2.6px);
+  background-size: 92px 92px;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: screen;
+  opacity: calc(0.95 * var(--fx-strength));
+}
+
+.surface[data-finish='galaxy'] .rim {
+  box-shadow: inset 0 0 0 2px rgb(164 182 255 / 0.56);
+}
+
+/* ---- Living Ink (Neon): subtle breathing internal luminescence inside the mask ---- */
+
+.surface[data-finish='neon'] .emissive {
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgb(255 224 186 / 0.44),
+    rgb(132 222 255 / 0.32) 55%,
+    rgb(255 174 112 / 0.18) 100%
+  );
+  mix-blend-mode: screen;
+  opacity: calc(0.45 * var(--fx-strength));
+  animation: living-ink 3.8s ease-in-out infinite;
+}
+
+.surface[data-finish='neon'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(146 218 242 / 0.38);
+}
+
+@keyframes living-ink {
+  0%, 100% { opacity: calc(0.24 * var(--fx-strength)); }
+  50% { opacity: calc(0.58 * var(--fx-strength)); }
+}
+
+/* ---- Depth-Relit Lenticular: sculptural directional sheen ---- */
+
+.surface[data-finish='lenticular'] .sheen {
+  background: linear-gradient(
+    var(--angle),
+    transparent 24%,
+    rgb(244 232 210 / 0.34) 44%,
+    rgb(255 255 255 / 0.52) 50%,
+    rgb(184 214 242 / 0.32) 56%,
+    transparent 76%
+  );
+  background-size: 240% 240%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: overlay;
+  opacity: calc(0.68 * var(--fx-strength));
+}
+
+.surface[data-finish='lenticular'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(224 214 194 / 0.42);
+}
+
+/* ---- Shattered Ice: angular crystalline glass shards ---- */
+
+.surface[data-finish='shattered'] .sheen {
+  background:
+    conic-gradient(from 32deg at var(--px) var(--py),
+      rgb(220 242 255 / 0.52) 0deg 34deg,
+      transparent 34deg 92deg,
+      rgb(186 226 255 / 0.44) 92deg 134deg,
+      transparent 134deg 210deg,
+      rgb(246 218 255 / 0.44) 210deg 255deg,
+      transparent 255deg 360deg),
+    linear-gradient(var(--angle), transparent 24%, rgb(232 246 255 / 0.44) 50%, transparent 76%);
+  mix-blend-mode: screen;
+  opacity: calc(0.72 * var(--fx-strength));
+}
+
+.surface[data-finish='shattered'] .sparkle {
+  background-image:
+    repeating-linear-gradient(28deg, transparent 0 18px, rgb(236 248 255 / 0.34) 18px 19px, transparent 19px 44px),
+    repeating-linear-gradient(-48deg, transparent 0 22px, rgb(214 238 255 / 0.30) 22px 23px, transparent 23px 52px);
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: screen;
+  opacity: calc(0.66 * var(--fx-strength));
+}
+
+.surface[data-finish='shattered'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(206 236 255 / 0.55);
+}
+
+/* ---- Starlight Cross-Weave: dual-axis diffraction grid + perpendicular rays ---- */
+
+.surface[data-finish='starlight'] .sheen {
+  background:
+    linear-gradient(0deg, transparent 36%, rgb(255 255 255 / 0.58) 50%, transparent 64%),
+    linear-gradient(90deg, transparent 36%, rgb(210 232 255 / 0.54) 50%, transparent 64%);
+  background-size: 100% 240%, 240% 100%;
+  background-position: 50% var(--py), var(--px) 50%;
+  mix-blend-mode: screen;
+  opacity: calc(0.68 * var(--fx-strength));
+}
+
+.surface[data-finish='starlight'] .sparkle {
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.24) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgb(200 228 255 / 0.22) 0 1px, transparent 1px 4px);
+  mix-blend-mode: overlay;
+  opacity: calc(0.78 * var(--fx-strength));
+}
+
+.surface[data-finish='starlight'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(228 242 255 / 0.56);
+}
+
+/* ---- SIR Engraved Texture: concentric topographic metallic contour grooves ---- */
+
+.surface[data-finish='fingerprint'] .sheen {
+  background: linear-gradient(
+    var(--angle),
+    transparent 20%,
+    rgb(192 224 252 / 0.34) 42%,
+    rgb(255 244 222 / 0.54) 50%,
+    rgb(218 196 248 / 0.34) 58%,
+    transparent 80%
+  );
+  background-size: 240% 240%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: overlay;
+  opacity: calc(0.76 * var(--fx-strength));
+}
+
+.surface[data-finish='fingerprint'] .sparkle {
+  background-image: repeating-radial-gradient(
+    ellipse 64% 48% at 50% 40%,
+    rgb(255 255 255 / 0.26) 0 1px,
+    transparent 1px 4px
+  );
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: soft-light;
+  opacity: calc(0.84 * var(--fx-strength));
+}
+
+.surface[data-finish='fingerprint'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(226 220 242 / 0.48);
+}
+
+/* ---- Phyrexian Oil Slick: velvety obsidian depth + thin-film petrol rainbow ---- */
+
+.surface[data-finish='oilslick'] .sheen {
+  background: linear-gradient(
+    calc(var(--angle) + 8deg),
+    rgb(10 12 18 / 0.42) 0%,
+    rgb(44 196 172 / 0.46) 34%,
+    rgb(188 78 228 / 0.52) 50%,
+    rgb(228 176 62 / 0.44) 66%,
+    rgb(12 14 20 / 0.42) 100%
+  );
+  background-size: 240% 240%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.62 * var(--fx-strength));
+}
+
+.surface[data-finish='oilslick'] .rim {
+  box-shadow: inset 0 0 0 2px rgb(164 114 228 / 0.52);
+}
+
+/* ---- Cold Foil Mirror-Metal: sharp brushed liquid-chrome strictly inside mask ---- */
+
+.surface[data-finish='coldfoil'] .sheen {
+  background: linear-gradient(
+    var(--angle),
+    transparent 28%,
+    rgb(186 206 228 / 0.34) 44%,
+    rgb(255 255 255 / 0.78) 50%,
+    rgb(184 202 224 / 0.34) 56%,
+    transparent 72%
+  );
+  background-size: 260% 260%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: screen;
+  opacity: calc(0.76 * var(--fx-strength));
+}
+
+.surface[data-finish='coldfoil'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(226 238 250 / 0.62);
+}
+
+/* ---- Confetti Prism: scattered luminous hexagonal prism flakes ---- */
+
+.surface[data-finish='confetti'] .sheen {
+  background: radial-gradient(
+    ellipse 80% 70% at var(--px) var(--py),
+    rgb(255 244 214 / 0.30),
+    rgb(172 220 255 / 0.22) 48%,
+    transparent 76%
+  );
+  mix-blend-mode: screen;
+  opacity: calc(0.72 * var(--fx-strength));
+}
+
+.surface[data-finish='confetti'] .sparkle {
+  background-image:
+    radial-gradient(circle at 18% 24%, rgb(255 210 242 / 0.96) 0 2px, transparent 3px),
+    radial-gradient(circle at 72% 20%, rgb(172 238 255 / 0.96) 0 2.2px, transparent 3.2px),
+    radial-gradient(circle at 46% 52%, rgb(255 242 178 / 0.96) 0 2px, transparent 3px),
+    radial-gradient(circle at 84% 66%, rgb(196 255 212 / 0.94) 0 2.1px, transparent 3.1px),
+    radial-gradient(circle at 26% 78%, rgb(212 194 255 / 0.96) 0 1.9px, transparent 2.9px),
+    radial-gradient(circle at 60% 82%, rgb(255 224 186 / 0.94) 0 2px, transparent 3px);
+  background-size: 68px 68px;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: screen;
+  opacity: calc(0.92 * var(--fx-strength));
+}
+
+.surface[data-finish='confetti'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(244 214 255 / 0.48);
+}
+
+/* ---- Kintsugi Leaf: beaten antique gold leaf & gilded seams ---- */
+
+.surface[data-finish='goldleaf'] .sheen {
+  background: linear-gradient(
+    var(--angle),
+    transparent 22%,
+    rgb(214 164 56 / 0.42) 44%,
+    rgb(255 232 146 / 0.62) 50%,
+    rgb(198 144 42 / 0.40) 56%,
+    transparent 78%
+  );
+  background-size: 240% 240%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: soft-light;
+  opacity: calc(0.84 * var(--fx-strength));
+}
+
+.surface[data-finish='goldleaf'] .sparkle {
+  background-image:
+    repeating-linear-gradient(54deg, transparent 0 14px, rgb(255 226 128 / 0.24) 14px 15px, transparent 15px 32px),
+    repeating-linear-gradient(-38deg, transparent 0 18px, rgb(218 168 64 / 0.22) 18px 19px, transparent 19px 38px);
+  mix-blend-mode: overlay;
+  opacity: calc(0.70 * var(--fx-strength));
+}
+
+.surface[data-finish='goldleaf'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(232 184 74 / 0.56);
+}
+
+/* ---- Enchanted Prism: stained-glass jewel caustics + diamond watermark ---- */
+
+.surface[data-finish='prismatic'] .sheen {
+  background: linear-gradient(
+    var(--angle),
+    transparent 16%,
+    rgb(112 214 255 / 0.36) 36%,
+    rgb(255 186 226 / 0.40) 50%,
+    rgb(255 228 146 / 0.36) 64%,
+    transparent 84%
+  );
+  background-size: 230% 230%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: screen;
+  opacity: calc(0.68 * var(--fx-strength));
+}
+
+.surface[data-finish='prismatic'] .sparkle {
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 16px, rgb(255 255 255 / 0.22) 16px 17px, transparent 17px 34px),
+    repeating-linear-gradient(-45deg, transparent 0 16px, rgb(255 255 255 / 0.22) 16px 17px, transparent 17px 34px);
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: overlay;
+  opacity: calc(0.66 * var(--fx-strength));
+}
+
+.surface[data-finish='prismatic'] .rim {
+  box-shadow: inset 0 0 0 1.5px rgb(198 228 255 / 0.50);
+}
+
+/* ---- Ghost Relief: silver-alabaster spectral shimmer ---- */
+
+.surface[data-finish='ghost'] .sheen {
+  background:
+    radial-gradient(ellipse 84% 72% at var(--px) var(--py), rgb(240 248 255 / 0.46), rgb(186 210 238 / 0.22) 55%, transparent 82%),
+    linear-gradient(var(--angle), rgb(224 234 246 / 0.24), rgb(255 255 255 / 0.42), rgb(200 220 248 / 0.24));
+  mix-blend-mode: screen;
+  opacity: calc(0.74 * var(--fx-strength));
+}
+
+.surface[data-finish='ghost'] .rim {
+  box-shadow: inset 0 0 0 2px rgb(228 240 255 / 0.58);
+}
+
+/* ---- Comic Halftone: angled Ben-Day dot screen + chrome flash ---- */
+
+.surface[data-finish='halftone'] .sheen {
+  background: linear-gradient(
+    var(--angle),
+    transparent 28%,
+    rgb(255 255 255 / 0.62) 50%,
+    transparent 72%
+  );
+  background-size: 240% 240%;
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: overlay;
+  opacity: calc(0.72 * var(--fx-strength));
+}
+
+.surface[data-finish='halftone'] .sparkle {
+  background-image: radial-gradient(circle, rgb(0 0 0 / 0.28) 0 0.9px, transparent 1.1px);
+  background-size: 4px 4px;
+  mix-blend-mode: multiply;
+  opacity: calc(0.42 * var(--fx-strength));
+}
+
+.surface[data-finish='halftone'] .rim {
+  box-shadow: inset 0 0 0 2px rgb(245 245 248 / 0.46);
+}
+
+/* ---- Radial Prism SAR: concentric diffraction rings + sparkling prism tiles ---- */
+
+.surface[data-finish='prismmosaic'] .sheen {
+  background:
+    conic-gradient(from var(--angle) at var(--px) var(--py),
+      rgb(255 128 186 / 0.38),
+      rgb(255 224 114 / 0.38),
+      rgb(112 242 204 / 0.38),
+      rgb(122 168 255 / 0.38),
+      rgb(212 134 255 / 0.38),
+      rgb(255 128 186 / 0.38)),
+    repeating-radial-gradient(
+      circle at 50% 45%,
+      rgb(255 255 255 / 0.24) 0 1px,
+      transparent 1px 6px
+    );
+  mix-blend-mode: screen;
+  opacity: calc(0.66 * var(--fx-strength));
+}
+
+.surface[data-finish='prismmosaic'] .sparkle {
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.16) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.16) 0 1px, transparent 1px 10px);
+  background-position: var(--fx) var(--fy);
+  mix-blend-mode: overlay;
+  opacity: calc(0.75 * var(--fx-strength));
+}
+
+.surface[data-finish='prismmosaic'] .rim {
+  box-shadow: inset 0 0 0 2px rgb(255 226 154 / 0.56);
+}
+
+/* ---- Restrained directional lamp falloff on non-matte finishes ---- */
+
+.surface:not([data-finish='matte']) .glare {
+  background: radial-gradient(
+    farthest-corner circle at var(--px) var(--py),
+    rgb(255 255 255 / 0.18) 0%,
+    rgb(255 255 255 / 0.04) 30%,
+    rgb(0 0 0 / 0.14) 100%
+  );
+  mix-blend-mode: soft-light;
+  opacity: calc(0.7 * var(--fx-strength));
+}
+
+/* ---- One-shot entrance flourish (battlefield ETB / reveal) ---- */
+
+.entering::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(110deg, transparent 36%, rgb(255 255 255 / 0.42) 50%, transparent 64%);
+  mix-blend-mode: overlay;
+  transform: translateX(-110%);
+  animation: board-sweep 520ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.entering[data-finish='matte']::after {
+  opacity: 0.3;
+}
+
+@keyframes board-sweep {
+  to { transform: translateX(110%); }
+}
+
+.still .emissive,
+.still.entering::after {
+  animation: none !important;
+}
+
+/* ---- Safe 3D Pop-Out foreground aligned 1:1 with the card frame, lifting slightly on hover ---- */
+
+.popoutFg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 4px 7px rgb(0 0 0 / 0.45));
+  transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1), filter 220ms ease;
+}
+
+:global(.popout-hover):hover .popoutFg {
+  transform: translateY(-2.5%) scale(1.03);
+  filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.58));
+}

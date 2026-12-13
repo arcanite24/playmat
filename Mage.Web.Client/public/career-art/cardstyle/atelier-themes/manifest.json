@@ -1,0 +1,92 @@
+[
+  {
+    "id": "atelier-themes-lightning-bolt-comic-panel",
+    "slug": "lightning-bolt-comic-panel",
+    "card": "Lightning Bolt",
+    "treatment": "borderless",
+    "finish": "halftone",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true }
+  },
+  {
+    "id": "atelier-themes-lightning-bolt-kaladesh-invention",
+    "slug": "lightning-bolt-kaladesh-invention",
+    "card": "Lightning Bolt",
+    "treatment": "m15",
+    "finish": "goldleaf",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true }
+  },
+  {
+    "id": "atelier-themes-lightning-bolt-mystical-archive",
+    "slug": "lightning-bolt-mystical-archive",
+    "card": "Lightning Bolt",
+    "treatment": "borderless",
+    "finish": "goldleaf",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true }
+  },
+  {
+    "id": "atelier-themes-lightning-bolt-stained-cathedral",
+    "slug": "lightning-bolt-stained-cathedral",
+    "card": "Lightning Bolt",
+    "treatment": "borderless",
+    "finish": "prismatic",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true }
+  },
+  {
+    "id": "atelier-themes-lightning-bolt-neon-cyber",
+    "slug": "lightning-bolt-neon-cyber",
+    "card": "Lightning Bolt",
+    "treatment": "borderless",
+    "finish": "neon",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true }
+  },
+  {
+    "id": "atelier-themes-lightning-bolt-oil-phyrexia",
+    "slug": "lightning-bolt-oil-phyrexia",
+    "card": "Lightning Bolt",
+    "treatment": "borderless",
+    "finish": "oilslick",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true }
+  },
+  {
+    "id": "atelier-themes-lightning-bolt-art-deco-gilded",
+    "slug": "lightning-bolt-art-deco-gilded",
+    "card": "Lightning Bolt",
+    "treatment": "extended",
+    "finish": "coldfoil",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true }
+  },
+  {
+    "id": "atelier-themes-lightning-bolt-storybook-fable",
+    "slug": "lightning-bolt-storybook-fable",
+    "card": "Lightning Bolt",
+    "treatment": "extended",
+    "finish": "confetti",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true }
+  },
+  {
+    "id": "atelier-themes-lightning-bolt-silver-noir",
+    "slug": "lightning-bolt-silver-noir",
+    "card": "Lightning Bolt",
+    "treatment": "retro",
+    "finish": "ghost",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true }
+  },
+  {
+    "id": "atelier-themes-lightning-bolt-anime-manga",
+    "slug": "lightning-bolt-anime-manga",
+    "card": "Lightning Bolt",
+    "treatment": "borderless",
+    "finish": "fingerprint",
+    "rarity": "mythic",
+    "layers": { "fx": true, "foilMask": true, "frame": true }
+  }
+]

@@ -1,5 +1,5 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { Check, Info, X } from 'lucide-react';
+import { Check, Info, Layers, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isStackAbility } from '../../core/game/cards';
 import { keywordMarks } from '../../core/game/keywords';
@@ -9,7 +9,9 @@ import type { CardView, GameView, PermanentView } from '../../protocol/generated
 import { AbilityCard } from '../ui/AbilityCard';
 import { showsBackFace } from '../../core/images/imageLinks';
 import { CardFace } from '../ui/CardFace';
-import { useCardStyle } from '../ui/cardStyles';
+import { useResolvedCardStyle } from '../ui/cardStyles';
+import { InteractiveCardStage } from '../ui/cardTreatments/InteractiveCardStage';
+import { FINISH_LABELS, TREATMENT_LABELS } from '../ui/cardTreatments/types';
 import { ManaCost } from '../ui/ManaCost';
 import { PromptText } from '../ui/PromptText';
 import { TermText } from '../ui/TermText';
@@ -111,6 +113,7 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
   const [backFace, setBackFace] = useState(false);
   // a card wearing a card style opens as its painting; the switch shows the printed card
   const [asPrinted, setAsPrinted] = useState(false);
+  const [exploded, setExploded] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
 
   // the card under a pointer, when it can be opened: anything on the stage that carries its id
@@ -129,6 +132,7 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
     const openFound = (found: { id: string; card: CardView }) => {
       setBackFace(false);
       setAsPrinted(false);
+      setExploded(false);
       openDetail(found);
     };
     const onPointerOver = (event: PointerEvent) => {
@@ -213,7 +217,16 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
   const live = detail ? findCard(view, detail.id, extra) ?? detail.card : null;
   const card = live && backFace && live.secondCardFace ? live.secondCardFace : live;
   const explanation = useMemo(() => (card ? explainCard(isStackAbility(card) ? { ...card, cardTypes: [] } : card) : null), [card]);
-  const styled = !!useCardStyle(live && !isStackAbility(live) ? live : undefined);
+  const wornStyle = useResolvedCardStyle(live && !isStackAbility(live) ? live : undefined, false);
+  const styled = Boolean(wornStyle);
+  const showInteractiveShader = Boolean(
+    wornStyle
+    && !asPrinted
+    && !backFace
+    && !showsBackFace(live ?? {})
+    && (wornStyle.framed || wornStyle.finish !== 'matte' || wornStyle.layers.fg),
+  );
+  const hasLayers = Boolean(wornStyle?.layers.fg || wornStyle?.layers.bg || wornStyle?.layers.frame);
   if (!detail || !live || !card || !explanation) return null;
 
   // closing waits a tick: the key that closed it must not also reach the board's own shortcuts
@@ -259,21 +272,59 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
           }}
         >
           <div className={styles.cardColumn}>
-            <div className={styles.card}>
+            <div className={[styles.card, showInteractiveShader ? styles.cardInteractive : ''].join(' ')}>
               {ability
                 ? <AbilityCard ability={live} sleeve={sleeve} />
-                : <CardFace card={card} face={backFace && !showsBackFace(live) ? 'back' : 'front'} size="large" sleeve={sleeve} printed={asPrinted} />}
+                : showInteractiveShader && wornStyle
+                  ? (
+                    <InteractiveCardStage
+                      cardStyle={wornStyle}
+                      name={name}
+                      mode="interactive"
+                      exploded={exploded}
+                    />
+                  )
+                  : <CardFace card={card} face={backFace && !showsBackFace(live) ? 'back' : 'front'} size="large" sleeve={sleeve} printed={asPrinted} />}
             </div>
-            {styled && !backFace && (
-              <button type="button" className={styles.turn} aria-pressed={asPrinted} onClick={() => setAsPrinted((value) => !value)}>
-                {asPrinted ? 'Show the card style' : 'Show the printed card'}
-              </button>
+            {showInteractiveShader && wornStyle && (
+              <div className={styles.styleBadge}>
+                <span>{TREATMENT_LABELS[wornStyle.treatment]}</span>
+                <span aria-hidden="true">·</span>
+                <span>{FINISH_LABELS[wornStyle.finish]}</span>
+              </div>
             )}
-            {canTurn && (
-              <button type="button" className={styles.turn} onClick={() => setBackFace((value) => !value)}>
-                {backFace ? 'Show the front face' : 'Show the back face'}
-              </button>
-            )}
+            <div className={styles.cardActions}>
+              {showInteractiveShader && hasLayers && (
+                <button
+                  type="button"
+                  className={styles.turn}
+                  aria-pressed={exploded}
+                  onClick={() => setExploded((value) => !value)}
+                >
+                  <Layers size={16} aria-hidden="true" />
+                  {exploded ? 'Collapse 3D' : 'Explode 3D'}
+                </button>
+              )}
+              {styled && !backFace && (
+                <button
+                  type="button"
+                  className={styles.turn}
+                  aria-label={asPrinted ? 'Show the card style' : 'Show the printed card'}
+                  aria-pressed={asPrinted}
+                  onClick={() => {
+                    setAsPrinted((value) => !value);
+                    setExploded(false);
+                  }}
+                >
+                  {asPrinted ? 'Show the card style' : 'Show the printed card'}
+                </button>
+              )}
+              {canTurn && (
+                <button type="button" className={styles.turn} onClick={() => setBackFace((value) => !value)}>
+                  {backFace ? 'Show the front face' : 'Show the back face'}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className={styles.info}>

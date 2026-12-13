@@ -283,6 +283,19 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
               <option value="off">{t('settings.cardStyles.off')}</option>
             </select>
           </Row>
+          <Row label={t('settings.cardStyleFx')} detail={t('settings.cardStyleFx.detail')}>
+            <select
+              className={styles.select}
+              value={settings.paintedArt && settings.cardStyles !== 'off' && settings.animations ? settings.cardStyleFx : 'still'}
+              disabled={!settings.paintedArt || settings.cardStyles === 'off' || !settings.animations}
+              aria-label={t('settings.cardStyleFx')}
+              onChange={(event) => update({ cardStyleFx: event.target.value as PlaySettings['cardStyleFx'] })}
+            >
+              <option value="fancy">{t('settings.cardStyleFx.fancy')}</option>
+              <option value="subtle">{t('settings.cardStyleFx.subtle')}</option>
+              <option value="still">{t('settings.cardStyleFx.still')}</option>
+            </select>
+          </Row>
           {DEVICE_PICTURES && <PictureStoreRow />}
         </Tabs.Content>
 

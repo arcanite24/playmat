@@ -24,7 +24,7 @@ const CLIENT = resolve(ART, '..');
 const API = 'https://api.wavespeed.ai/api/v3';
 const MODEL = process.env.WAVESPEED_MODEL ?? 'google/nano-banana-2.1/edit';
 const TEXT_MODEL = MODEL.replace(/\/edit$/, '/text-to-image');
-const GEMINI_MODEL = process.env.GEMINI_IMAGE_MODEL ?? 'gemini-nano-banana-2.1';
+const GEMINI_MODEL = process.env.GEMINI_IMAGE_MODEL ?? 'gemini-nano-banana-3';
 const GEMINI_BIN = process.env.GEMINI_API_BIN ?? 'gemini-api';
 
 export function resolveBackend(explicit) {
@@ -42,13 +42,15 @@ const CRAFT = [
   'No text, letters, numbers, signatures, logos, card frames or borders anywhere in the picture: gravestones, signs, books, scrolls and labels stay blank, with no pseudo-writing or glyph-like marks.',
 ].join(' ');
 
+const CARD_REF_NOTE =
+  'The first reference image is the canonical Magic: The Gathering artwork for this exact card: faithfully preserve the iconic character likeness, silhouette, face/mask, armor, wings, weapon, artifact geometry, or landmark identity shown there, while reimagining it in a fresh, dynamic pose and composition rendered entirely in the requested art style.';
 const REFS_NOTE =
-  'The reference images are real card paintings: match their medium, finish, palette handling and level of detail, but paint a new picture of your own subject. Do not copy their subjects, characters or compositions.';
+  'The style reference images are real card paintings: match their medium, finish, palette handling and level of detail, without copying their subjects or compositions.';
 const SERIES_NOTE = 'The last reference image is the first picture of this same series: match its style, palette and finish, but give this picture its own subject, setting, camera angle and composition. It must not look like a copy of that picture.';
 
 function options(argv) {
   const [type, ...rest] = argv;
-  const flags = { type, only: null, force: false, dry: false, backend: null, size: '1K' };
+  const flags = { type, only: null, force: false, dry: false, backend: null, size: '1K', cardRef: true };
   for (let index = 0; index < rest.length; index++) {
     const flag = rest[index];
     if (flag === '--only') flags.only = rest[++index].split(',');
@@ -56,9 +58,10 @@ function options(argv) {
     else if (flag === '--dry') flags.dry = true;
     else if (flag === '--backend') flags.backend = rest[++index];
     else if (flag === '--image-size') flags.size = rest[++index];
+    else if (flag === '--no-card-ref') flags.cardRef = false;
     else throw new Error(`unknown flag ${flag}`);
   }
-  if (!type) throw new Error('usage: node art/wavespeed.mjs style-<set> [--only id,id] [--force] [--dry] [--backend gemini|wavespeed]');
+  if (!type) throw new Error('usage: node art/wavespeed.mjs style-<set> [--only id,id] [--force] [--dry] [--no-card-ref] [--backend gemini|wavespeed]');
   return flags;
 }
 
@@ -110,6 +113,7 @@ export async function draw(prompt, images, aspect, opts = {}) {
       '-m', GEMINI_MODEL,
       '--aspect-ratio', aspect,
       '--image-size', opts.imageSize ?? '1K',
+      ...(outPath.endsWith('.png') ? ['--output-mime-type', 'image/png'] : []),
       '--out', outPath,
     ];
     for (const img of images) args.push('-i', img);
@@ -156,6 +160,34 @@ export async function fetchRef(ref, dir) {
   return out;
 }
 
+export async function fetchCardRef(cardName, refOverride, dir = join(ART, '.refs', 'cards')) {
+  if (refOverride) return fetchRef(refOverride, dir);
+  const slug = cardName.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const out = join(dir, `${slug}.jpg`);
+  if (existsSync(out)) return out;
+  mkdirSync(dir, { recursive: true });
+  const ua = { 'User-Agent': 'PlaymatAtelier/1.0', Accept: 'application/json' };
+  const query = `!"${cardName}" -is:ub -is:promo lang:en`;
+  let card = null;
+  const search = await fetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(query)}&order=released&dir=asc`, { headers: ua });
+  if (search.ok) {
+    const body = await search.json();
+    const list = body.data ?? [];
+    card = list.find((c) => c.image_uris?.art_crop) ?? list[0] ?? null;
+  }
+  if (!card?.image_uris?.art_crop) {
+    const named = await fetch(`https://api.scryfall.com/cards/named?exact=${encodeURIComponent(cardName)}`, { headers: ua });
+    if (!named.ok) throw new Error(`Scryfall card ref lookup failed for "${cardName}" (${named.status})`);
+    card = await named.json();
+  }
+  const imgUrl = card.image_uris?.art_crop ?? card.card_faces?.[0]?.image_uris?.art_crop;
+  if (!imgUrl) throw new Error(`No art_crop found on Scryfall for "${cardName}"`);
+  const res = await fetch(imgUrl, { headers: { 'User-Agent': ua['User-Agent'] } });
+  if (!res.ok) throw new Error(`Downloading art_crop for "${cardName}" failed (${res.status})`);
+  writeFileSync(out, Buffer.from(await res.arrayBuffer()));
+  return out;
+}
+
 /** Cut the answer to the card's shape (cover, centred) and write the shipped WebP. */
 function cut(source, out, size) {
   const [width, height] = size.split('x').map(Number);
@@ -170,7 +202,7 @@ ImageOps.fit(im, (${width}, ${height}), Image.LANCZOS).save(sys.argv[2], 'WEBP',
   if (run.status !== 0) throw new Error(`cutting ${source} failed`);
 }
 
-function prompt(spec, item, series) {
+function prompt(spec, item, series, hasCardRef = false) {
   const sleeve = item.id.startsWith('set-');
   const lead = sleeve
     ? `Paint ${item.subject}.`
@@ -181,6 +213,7 @@ function prompt(spec, item, series) {
     lead,
     `Style: ${spec.style}`,
     sleeve ? 'The design fills the whole card edge to edge.' : spec.rules,
+    hasCardRef ? CARD_REF_NOTE : '',
     spec.refs?.length ? REFS_NOTE : '',
     series ? SERIES_NOTE : '',
     CRAFT,
@@ -215,8 +248,10 @@ async function main() {
       const drawn = readdirSync(work).filter((name) => name.startsWith(`${first.id}.`) && name.endsWith('.png')).sort().pop();
       if (drawn) anchor = await upload(join(work, drawn), backend);
     }
-    const text = prompt(spec, item, series && anchor);
-    const images = [...refs, ...(series && anchor ? [anchor] : [])];
+    const useCardRef = flags.cardRef && !item.id.startsWith('set-') && Boolean(item.card || item.cardRef);
+    const cardRefImg = useCardRef ? await upload(await fetchCardRef(item.card ?? item.id, item.cardRef), backend) : null;
+    const text = prompt(spec, item, series && anchor, Boolean(cardRefImg));
+    const images = [...(cardRefImg ? [cardRefImg] : []), ...refs, ...(series && anchor ? [anchor] : [])];
     const started = Date.now();
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const png = join(work, `${item.id}.${stamp}.png`);
@@ -232,7 +267,7 @@ async function main() {
 }
 
 // art/cabinet.mjs borrows upload, draw and fetchRef; only a direct run draws card styles
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {
     console.error(error.message ?? error);
     process.exit(1);

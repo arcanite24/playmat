@@ -1,0 +1,734 @@
+/* Luxury Studio Mylar Foil Booster Ripper + 3D WebGL2 Card Stack (KAI-04 / Gallery Showcase inspired) */
+
+.arena {
+  --bg: #f6f7f9;
+  --ink: #161b22;
+  --ink-muted: #5a6472;
+  --surface: rgb(255 255 255 / 0.82);
+  --line: rgb(22 27 34 / 0.12);
+  --accent: #c8332b;
+  --shadow-tint: rgb(16 24 38 / 0.24);
+
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+  min-height: 680px;
+  padding: clamp(18px, 2.5vw, 28px);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 42%, rgb(255 255 255 / 0.95), var(--bg) 75%);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  overflow: hidden;
+  user-select: none;
+}
+
+.arena[data-studio='obsidian'] {
+  --bg: #0c1210;
+  --ink: #f4efe3;
+  --ink-muted: #a4afa8;
+  --surface: rgb(20 30 26 / 0.85);
+  --line: rgb(233 228 214 / 0.14);
+  --accent: #e0b254;
+  --shadow-tint: rgb(0 0 0 / 0.65);
+
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 44%, rgb(30 46 39 / 0.65), var(--bg) 78%);
+}
+
+/* ---- Minimal museum-grade top header ---- */
+
+.topBar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  z-index: 20;
+}
+
+.brand {
+  display: grid;
+  gap: 3px;
+}
+
+.kicker {
+  font-family: var(--font-print, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.heading {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-print, system-ui, sans-serif);
+  font-size: 1.625rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.heading b {
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.slash {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.topTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toolBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.toolBtn:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+}
+
+/* ---- Main interactive 3D stage ---- */
+
+.stage {
+  --mx: 0.14;
+  --my: -0.1;
+  --px: 56%;
+  --py: 45%;
+  --fx: 54%;
+  --fy: 47%;
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 580px;
+  perspective: 1200px;
+}
+
+/* ---- Phase 1 & 2: Glossy Mylar Foil Booster Pouch ---- */
+
+.pouchWrap {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+}
+
+.pouch {
+  position: relative;
+  width: min(310px, 78vw);
+  aspect-ratio: 62 / 94;
+  transform:
+    rotateY(calc(var(--mx) * 10deg))
+    rotateX(calc(var(--my) * -8deg));
+  transition: transform 260ms ease-out, opacity 420ms ease;
+  filter: drop-shadow(calc(var(--mx) * -14px + 10px) calc(var(--my) * -10px + 22px) 22px var(--shadow-tint));
+}
+
+.pouchWrap[data-phase='emerging'] .pouchBody {
+  transform: translateY(46px);
+  opacity: 0.15;
+}
+
+.pouchBody {
+  position: absolute;
+  inset: 14% 0 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  align-items: center;
+  padding: 24px 20px 26px;
+  border-radius: 3px 3px 6px 6px;
+  background:
+    linear-gradient(
+      115deg,
+      #eef1f5 0%,
+      #ffffff 24%,
+      #d8dee8 48%,
+      #f8fafc 74%,
+      #cfd6e0 100%
+    );
+  box-shadow:
+    inset 14px 0 24px rgb(255 255 255 / 0.72),
+    inset -14px 0 24px rgb(100 116 138 / 0.24),
+    inset 0 2px 0 rgb(255 255 255 / 0.9),
+    inset 0 -16px 26px rgb(90 104 126 / 0.18);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 620ms cubic-bezier(0.22, 0.9, 0.32, 1), opacity 520ms ease;
+}
+
+.arena[data-studio='obsidian'] .pouchBody {
+  background:
+    linear-gradient(
+      115deg,
+      #1b2421 0%,
+      #2d3a34 26%,
+      #151c19 52%,
+      #2a3731 78%,
+      #121816 100%
+    );
+  box-shadow:
+    inset 14px 0 24px rgb(255 255 255 / 0.12),
+    inset -14px 0 24px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(226 194 122 / 0.35);
+}
+
+.pouchSheen {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      112deg,
+      transparent 16%,
+      rgb(255 255 255 / 0.52) 45%,
+      rgb(255 255 255 / 0.78) 50%,
+      rgb(214 232 255 / 0.34) 56%,
+      transparent 80%
+    ),
+    radial-gradient(ellipse 68% 58% at var(--px) var(--py), rgb(255 255 255 / 0.34), transparent 72%);
+  background-size: 230% 230%, 100% 100%;
+  background-position: var(--fx) var(--fy), center;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+.crimpTop,
+.crimpBottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 15px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgb(0 0 0 / 0.14) 0 2px,
+    rgb(255 255 255 / 0.45) 2px 4px
+  );
+  pointer-events: none;
+}
+
+.crimpTop {
+  top: 0;
+  border-bottom: 1px solid rgb(0 0 0 / 0.12);
+}
+
+.crimpBottom {
+  bottom: 0;
+  border-top: 1px solid rgb(0 0 0 / 0.12);
+}
+
+.emblem {
+  position: relative;
+  z-index: 2;
+  width: 118px;
+  height: 118px;
+  color: var(--accent);
+  filter: drop-shadow(0 8px 14px rgb(200 51 43 / 0.28));
+  pointer-events: none;
+}
+
+.emblemSvg {
+  width: 100%;
+  height: 100%;
+}
+
+.pouchFooter {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  margin-bottom: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.pouchCode {
+  font-family: var(--font-print, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+}
+
+.pouchMeta {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+/* ---- Draggable crimson Mylar tear strip ---- */
+
+.topStrip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 14.5%;
+  z-index: 5;
+  border-radius: 6px 6px 0 0;
+  background:
+    linear-gradient(
+      115deg,
+      #eaedf2 0%,
+      #ffffff 32%,
+      #d4dbe6 64%,
+      #f2f5f8 100%
+    );
+  box-shadow:
+    inset 12px 0 18px rgb(255 255 255 / 0.7),
+    inset -12px 0 18px rgb(100 116 138 / 0.22);
+  cursor: grab;
+  touch-action: none;
+  transform-origin: right bottom;
+  transform:
+    translateX(calc(var(--tear, 0) * 18px))
+    translateY(calc(var(--tear, 0) * -28px))
+    rotate(calc(var(--tear, 0) * -14deg));
+  transition: transform 90ms linear;
+}
+
+.arena[data-studio='obsidian'] .topStrip {
+  background: linear-gradient(115deg, #212c28 0%, #34443d 42%, #19221f 100%);
+}
+
+.topStrip:active {
+  cursor: grabbing;
+}
+
+.topStrip[data-gone] {
+  transform: translate(260px, -95px) rotate(-26deg) scale(0.86);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 520ms cubic-bezier(0.22, 0.85, 0.35, 1), opacity 420ms ease;
+}
+
+.tearTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  pointer-events: none;
+}
+
+.tearPerf {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--accent) 0 14px,
+    rgb(255 255 255 / 0.65) 14px 17px
+  );
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.tearArrowLeft,
+.tearArrowRight {
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+.tearArrowLeft {
+  border-left: 7px solid var(--accent);
+}
+
+.tearArrowRight {
+  border-right: 7px solid var(--accent);
+}
+
+.mylarCurl {
+  position: absolute;
+  left: 0;
+  bottom: -6px;
+  width: calc(var(--tear, 0) * 100%);
+  height: 16px;
+  background:
+    repeating-linear-gradient(
+      -52deg,
+      #596270 0 4px,
+      #eef2f8 4px 8px,
+      #8b95a5 8px 11px,
+      #ffffff 11px 15px
+    );
+  border-radius: 2px;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.25);
+  opacity: clamp(0, calc(var(--tear, 0) * 6), 1);
+  pointer-events: none;
+}
+
+.tornMouth {
+  position: absolute;
+  top: 13.5%;
+  left: 2px;
+  right: 2px;
+  height: 12px;
+  z-index: 3;
+  background:
+    repeating-linear-gradient(
+      -42deg,
+      #424a57 0 5px,
+      #e6ecf4 5px 10px,
+      #96a0b0 10px 14px
+    );
+  clip-path: polygon(
+    0% 50%, 6% 10%, 14% 72%, 22% 18%, 31% 80%, 40% 15%, 49% 68%,
+    58% 12%, 67% 75%, 76% 18%, 85% 70%, 93% 14%, 100% 55%,
+    100% 100%, 0% 100%
+  );
+  opacity: clamp(0, calc(var(--tear, 0) * 5), 1);
+  pointer-events: none;
+}
+
+/* ---- Peeking card stack inside the open pouch ---- */
+
+.peekStack {
+  position: absolute;
+  inset: 17% 7% 7%;
+  z-index: 1;
+  transition: transform 540ms cubic-bezier(0.18, 0.92, 0.28, 1);
+}
+
+.peekStack[data-emerging] {
+  z-index: 6;
+  transform: translateY(-64px) scale(1.03);
+}
+
+.peekCard {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  transform: translateY(calc(var(--peek-i) * -4px)) scale(calc(1 - var(--peek-i) * 0.012));
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.24);
+}
+
+.peekCard img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---- Phase 3 & 4: Tactile 3D WebGL2 Card Stack ---- */
+
+.stackScene {
+  display: grid;
+  justify-items: center;
+  gap: 22px;
+  width: 100%;
+}
+
+.stackFrame {
+  position: relative;
+  width: min(326px, 80vw);
+  min-height: 460px;
+  display: grid;
+  place-items: center;
+  perspective: 1200px;
+}
+
+.floorShadow {
+  position: absolute;
+  inset: 18px 8px -10px;
+  border-radius: 18px;
+  background: var(--shadow-tint);
+  filter: blur(22px);
+  transform:
+    translate3d(calc(var(--mx) * -28px + 18px), calc(var(--my) * -20px + 26px), -60px)
+    scale(0.94);
+  pointer-events: none;
+  transition: inset 240ms ease;
+}
+
+.underCard {
+  position: absolute;
+  width: 96%;
+  aspect-ratio: 63 / 88;
+  border-radius: 13px;
+  overflow: hidden;
+  transform: translate3d(6px, 8px, -16px) rotate(1.2deg) scale(0.975);
+  box-shadow: 0 12px 28px var(--shadow-tint);
+  filter: brightness(0.88);
+  opacity: 0.94;
+  pointer-events: none;
+}
+
+.underCard img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stackEdge {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+  border-radius: inherit;
+}
+
+.activeWrap {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  cursor: grab;
+  touch-action: none;
+  transform:
+    translate3d(var(--drag-x, 0px), var(--drag-y, 0px), 0)
+    rotate(var(--drag-rot, 0deg));
+  transition: transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1);
+  animation: card-promote 280ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+
+.activeWrap[data-dragging] {
+  animation: none;
+  transition: none;
+}
+
+.activeWrap:active {
+  cursor: grabbing;
+}
+
+@keyframes card-promote {
+  0% {
+    transform: translate3d(6px, 8px, -16px) rotate(1.2deg) scale(0.975);
+    filter: brightness(0.88);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    filter: brightness(1);
+  }
+}
+
+.exitingCard {
+  position: absolute;
+  z-index: 6;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  border-radius: 13px;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: 0 22px 44px var(--shadow-tint);
+}
+
+.exitingCard img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.exitingCard[data-dir='left'] {
+  animation: card-exit-left 340ms cubic-bezier(0.24, 0.86, 0.36, 1) forwards;
+}
+
+.exitingCard[data-dir='right'] {
+  animation: card-exit-right 340ms cubic-bezier(0.24, 0.86, 0.36, 1) forwards;
+}
+
+@keyframes card-exit-left {
+  0% {
+    transform: translate3d(var(--start-x, 0px), var(--start-y, 0px), 24px) rotate(var(--start-rot, 0deg));
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-520px, -48px, 60px) rotate(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes card-exit-right {
+  0% {
+    transform: translate3d(var(--start-x, 0px), var(--start-y, 0px), 24px) rotate(var(--start-rot, 0deg));
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(520px, -48px, 60px) rotate(20deg);
+    opacity: 0;
+  }
+}
+
+.cardTilt {
+  width: 100%;
+  transform-style: preserve-3d;
+  transform:
+    rotateY(calc(var(--mx) * 20deg))
+    rotateX(calc(var(--my) * -16deg));
+  transition: transform 200ms ease-out;
+}
+
+.activeWrap[data-exploded] .cardTilt {
+  transform:
+    rotateY(calc(var(--mx) * 16deg))
+    rotateX(calc(var(--my) * -10deg));
+}
+
+.activeWrap[data-exploded] .cardSurface {
+  box-shadow: none;
+  background: transparent;
+}
+
+.cardSurface {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  border-radius: 13px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+}
+
+.cardSurface[data-popout] {
+  overflow: visible;
+  transform-style: preserve-3d;
+}
+
+/* ---- Card HUD & actions ---- */
+
+.cardHud {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  z-index: 20;
+}
+
+.cardMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.serialTag,
+.rarityTag,
+.finishTag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-print, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.rarityTag[data-rarity='mythic'] {
+  border-color: rgb(224 140 52 / 0.65);
+  background: rgb(224 140 52 / 0.16);
+  color: #b85d0b;
+}
+
+.arena[data-studio='obsidian'] .rarityTag[data-rarity='mythic'] {
+  color: #f6ba6e;
+}
+
+.rarityTag[data-rarity='rare'] {
+  border-color: rgb(198 156 54 / 0.55);
+  background: rgb(198 156 54 / 0.15);
+  color: #966b0d;
+}
+
+.arena[data-studio='obsidian'] .rarityTag[data-rarity='rare'] {
+  color: #f0d07a;
+}
+
+.cardTitle {
+  margin: 2px 0 0;
+  font-family: var(--font-print, system-ui, sans-serif);
+  font-size: 1.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.cardSub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.actionBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.primaryBtn,
+.secondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.primaryBtn {
+  border: 1px solid transparent;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 8px 20px var(--shadow-tint);
+}
+
+.primaryBtn:hover {
+  transform: translateY(-1px);
+}
+
+.secondaryBtn {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.secondaryBtn[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.stagePrompt {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+  letter-spacing: 0.02em;
+}

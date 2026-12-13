@@ -11,7 +11,9 @@ import { useCosmetics } from './cosmeticsCatalog';
 import { sleeveBackOf } from './sleeveArt';
 import { LandStyleContext, landStylist, styledLand, type StylableCard } from './landStyles';
 import { styledToken, TokenArtContext } from './tokenArt';
-import { useCardStyle } from './cardStyles';
+import { useResolvedCardStyle } from './cardStyles';
+import { CardTreatmentOverlay, PopoutOverhang } from './cardTreatments/CardTreatmentOverlay';
+import type { ResolvedCardStyle } from './cardTreatments/types';
 import { useSettings } from '../stores/settings';
 import styles from './CardFace.module.css';
 
@@ -34,6 +36,7 @@ export interface CardFaceProps {
     rules?: string[];
     cardTypes?: CardType[];
     subTypes?: SubType[];
+    tapped?: boolean;
   };
   /** 'front' is the face the card shows (its back when transformed); 'back' asks for the back face */
   face?: Face;
@@ -44,6 +47,12 @@ export interface CardFaceProps {
   hidden?: boolean;
   /** draw the printed card even when its player wears a card style for it */
   printed?: boolean;
+  /** optional explicit treatment override (used by previews, Atelier Lab, and Booster Fun foil cards) */
+  treatmentOverride?: ResolvedCardStyle | null;
+  /** optional explicit tapped state for light-angle shading when card.tapped isn't present */
+  tapped?: boolean;
+  /** optional entrance flourish on mount (ETB / reveal) */
+  entering?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -52,7 +61,19 @@ export interface CardFaceProps {
  * A card at real proportions, in its sleeve. While the picture loads (or when there is none) a printed text frame
  * with name, cost and type keeps the card readable and the layout stable.
  */
-export function CardFace({ card: printed, face = 'front', size = 'normal', sleeve, hidden, printed: asPrinted, className, style }: CardFaceProps) {
+export function CardFace({
+  card: printed,
+  face = 'front',
+  size = 'normal',
+  sleeve,
+  hidden,
+  printed: asPrinted,
+  treatmentOverride,
+  tapped,
+  entering,
+  className,
+  style,
+}: CardFaceProps) {
   const t = useT();
   // in a match, a basic land shows its player's land style (landStyles.ts); everywhere else the context is empty
   const landStyleOf = useContext(LandStyleContext);
@@ -65,9 +86,13 @@ export function CardFace({ card: printed, face = 'front', size = 'normal', sleev
   // a painted land style's own card (with painted art on) takes the place of the printing's picture
   const paintedArt = useSettings((state) => state.settings.paintedArt);
   const painted = !hidden && paintedArt && face !== 'back' ? card.paintedLand : undefined;
-  // a card style worn on this card (capsule machines, cardStyles.ts): the painting with a small overlay of its own
-  const wornStyle = useCardStyle(printed, asPrinted);
-  const styled = !hidden && face !== 'back' && !showsBackFace(card) && !painted ? wornStyle : undefined;
+  // a card style worn on this card (capsule machines, cardStyles.ts): full-art or framed treatment with finish
+  const wornStyle = useResolvedCardStyle(printed, asPrinted);
+  const activeStyle = !hidden && face !== 'back' && !showsBackFace(card) && !painted
+    ? (treatmentOverride === undefined ? wornStyle : treatmentOverride ?? undefined)
+    : undefined;
+  const styled = activeStyle?.art;
+  const isTapped = tapped ?? Boolean(printed.tapped);
   const printing = useCardImage(hidden || painted || styled ? null : card, face === 'back' || showsBackFace(card) ? 'back' : 'front', size);
   const src = styled ?? painted ?? printing;
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
@@ -95,11 +120,13 @@ export function CardFace({ card: printed, face = 'front', size = 'normal', sleev
 
   return (
     <div
-      className={[styles.sleeve, className ?? ''].join(' ')}
+      className={[styles.sleeve, activeStyle?.layers.fg ? 'popout-hover' : '', className ?? ''].join(' ')}
       style={{ ...(sleeve ? { '--sleeve': sleeve } : {}), ...style } as CSSProperties}
       data-loaded={loaded || undefined}
       data-fade={(loaded && fadedSrc === src) || undefined}
       data-back={hidden || undefined}
+      data-treatment={activeStyle?.treatment}
+      data-finish={activeStyle?.finish}
     >
       <div className={styles.card}>
         {hidden ? (
@@ -141,7 +168,7 @@ export function CardFace({ card: printed, face = 'front', size = 'normal', sleev
               />
             )}
             {showImage && painted && <span className={styles.landBand} aria-hidden="true"><span>{name}</span></span>}
-            {showImage && styled && (
+            {showImage && activeStyle && !activeStyle.framed && (
               <span className={styles.styleOverlay} aria-hidden="true">
                 <span className={styles.stylePlate}>
                   <span className={styles.styleName}>{name}</span>
@@ -151,9 +178,20 @@ export function CardFace({ card: printed, face = 'front', size = 'normal', sleev
                 {printsPowerToughness(card) && <span className={styles.stylePt}>{card.power}/{card.toughness}</span>}
               </span>
             )}
+            {showImage && activeStyle && (
+              <CardTreatmentOverlay
+                finish={activeStyle.finish}
+                layers={activeStyle.layers}
+                tapped={isTapped}
+                entering={entering}
+              />
+            )}
           </>
         )}
       </div>
+      {!hidden && showImage && activeStyle?.layers.fg && (
+        <PopoutOverhang src={activeStyle.layers.fg} bleed={activeStyle.layers.popoutBleed} />
+      )}
     </div>
   );
 }

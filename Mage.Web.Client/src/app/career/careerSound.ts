@@ -9,7 +9,9 @@ export type CareerCue =
   | 'tap' | 'whoosh' | 'coin' | 'coins' | 'xp' | 'levelUp' | 'unlock' | 'tear' | 'flip' | 'rare' | 'mythic' | 'versus' | 'win' | 'loss'
   // the capsule machines (career/capsules)
   | 'tokenIn' | 'crank' | 'drop' | 'twist' | 'pop' | 'setDone'
-  | 'glassTap' | 'clatter' | 'land' | 'seam' | 'crack';
+  | 'glassTap' | 'clatter' | 'land' | 'seam' | 'crack'
+  // tactile foil pack rip, card stack flick, harmonic chimes, and acrylic grading slab snap
+  | 'mylarTick' | 'mylarTear' | 'cardFlick' | 'holoChime' | 'sarChime' | 'slabSnap';
 
 function render(b: Bus, out: AudioNode, cue: CareerCue, t: number) {
   switch (cue) {
@@ -145,6 +147,42 @@ function render(b: Bus, out: AudioNode, cue: CareerCue, t: number) {
       break;
     case 'loss':
       [NOTE.G4, NOTE.E4 * 0.944, NOTE.C4].forEach((freq, i) => tone(b, out, { freq, start: t + i * 0.2, length: 0.9, gain: 0.1, attack: 0.03 }));
+      break;
+    case 'mylarTick':
+      // short metallic crinkle burst as pointer tears across a foil booster strip
+      noise(b, out, { start: t, length: 0.048, from: 3800, to: 8600, gain: 0.085, type: 'bandpass', q: 1.8 });
+      knock(b, out, 3200, t, 0.028);
+      break;
+    case 'mylarTear':
+      // full crisp Mylar foil tear + top strip release
+      noise(b, out, { start: t, length: 0.22, from: 3200, to: 9200, gain: 0.13, type: 'highpass', q: 0.8 });
+      noise(b, out, { start: t + 0.04, length: 0.18, from: 1800, to: 5200, gain: 0.08, type: 'bandpass', q: 2.2 });
+      knock(b, out, 2400, t + 0.16, 0.05);
+      break;
+    case 'cardFlick':
+      // crisp coated-cardstock slide off the top of a physical pack stack
+      noise(b, out, { start: t, length: 0.08, from: 1900, to: 5400, gain: 0.085, type: 'bandpass', q: 1.1 });
+      knock(b, out, 780, t + 0.025, 0.045);
+      break;
+    case 'holoChime':
+      // crystalline harmonic bell for Rare / foil reveals
+      bell(b, out, NOTE.G5 * 2, t, 1.35, 0.085);
+      bell(b, out, NOTE.D5 * 2, t + 0.06, 1.1, 0.05);
+      break;
+    case 'sarChime':
+      // deep two-note glass chord + airy sparkle for Mythic / SAR / 4-layer chase pulls
+      thud(b, out, t, 0.14, 108);
+      noise(b, out, { start: t + 0.02, length: 0.65, from: 3600, to: 11000, gain: 0.038, type: 'highpass', q: 0.6 });
+      [NOTE.E5, NOTE.G5, NOTE.C6, NOTE.E5 * 2].forEach((freq, i) =>
+        bell(b, out, freq, t + i * 0.075, 1.65, 0.085 - i * 0.01),
+      );
+      break;
+    case 'slabSnap':
+      // crisp two-stage polycarbonate acrylic grading case snap + subtle glass ping
+      thud(b, out, t, 0.09, 190);
+      knock(b, out, 2850, t, 0.13);
+      knock(b, out, 4200, t + 0.035, 0.09);
+      bell(b, out, NOTE.C6 * 1.5, t + 0.04, 0.95, 0.055);
       break;
   }
 }

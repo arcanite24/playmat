@@ -1,4 +1,4 @@
-import { Coins, Gift, Sparkles } from 'lucide-react';
+import { Archive, ChevronDown, Coins, Gift, Sparkles } from 'lucide-react';
 import { lazy, Suspense, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { CareerMachine, CareerMachines, CareerMachineSet, CareerPullResult } from '../../../protocol/generated/views';
@@ -8,6 +8,7 @@ import { notify } from '../../stores/toasts';
 import { useSession } from '../../stores/session';
 import { Button } from '../../ui/Button';
 import { catalogName, rarityOf, useCatalog } from '../../ui/cosmeticsCatalog';
+import { resolveCardStyle } from '../../ui/cardStyles';
 import { capsuleItemArt, sleeveArtOf } from './capsuleArt';
 import { playCareerCue } from '../careerSound';
 import { useStill } from '../motion';
@@ -183,34 +184,97 @@ function UnopenedBanner({ count, onOpen }: { count: number; onOpen(): void }) {
   );
 }
 
-/** Every machine, newest wave first, with how many capsules it still holds. */
-function Storefront({ shop, owned }: { shop: CareerMachines; owned: ReadonlySet<string> }) {
+/** One machine tile on the storefront or inside the Legacy Archive. */
+function MachineCard({ machine, owned }: { machine: CareerMachine; owned: ReadonlySet<string> }) {
   const t = useT();
   const locale = useI18n((state) => state.locale);
-  const machines = shop.machines ?? [];
+  const size = machineSize(machine);
+  const have = ownedIn(machine, [...owned]);
+  const name = nameOf(machine, locale);
+  const archived = Boolean(machine.archived);
   return (
-    <div className={styles.storefront} data-count={machines.length}>
-      {machines.map((machine) => {
-        const size = machineSize(machine);
-        const have = ownedIn(machine, [...owned]);
-        const name = nameOf(machine, locale);
-        return (
-          <Link key={machine.id} to={`/career/capsules/${machine.id}`} className={styles.machineCard} data-nav
-            onClick={() => playCareerCue('whoosh')}
-            style={{ '--cab-body': machine.cabinet?.body, '--cab-trim': machine.cabinet?.trim } as CSSProperties}>
-            <Machine id={machine.id ?? ''} body={machine.cabinet?.body ?? '#7a2c28'} trim={machine.cabinet?.trim ?? '#e3b25a'}
-              capsules={capsulesLeft(machine, owned)} label={name} className={styles.storeCabinet} />
-            <span className={styles.wave}>{t('capsules.wave', { wave: machine.wave ?? 1 })}</span>
-            <b className={styles.machineName}>{name}</b>
-            <span className={styles.machineBlurb}>{locale.startsWith('es') ? machine.blurbEs ?? machine.blurb : machine.blurb}</span>
-            <span className={styles.left}>
-              {have === size ? t('capsules.complete') : t('capsules.left', { left: size - have, total: size })}
+    <Link to={`/career/capsules/${machine.id}`} className={styles.machineCard} data-archived={archived || undefined} data-nav
+      onClick={() => playCareerCue('whoosh')}
+      style={{ '--cab-body': machine.cabinet?.body, '--cab-trim': machine.cabinet?.trim } as CSSProperties}>
+      <Machine id={machine.id ?? ''} body={machine.cabinet?.body ?? '#7a2c28'} trim={machine.cabinet?.trim ?? '#e3b25a'}
+        capsules={capsulesLeft(machine, owned)} label={name} className={styles.storeCabinet} />
+      <span className={styles.wave}>
+        {archived ? t('capsules.legacyBadge', { wave: machine.wave ?? 1 }) : t('capsules.wave', { wave: machine.wave ?? 1 })}
+      </span>
+      <b className={styles.machineName}>{name}</b>
+      <span className={styles.machineBlurb}>{locale.startsWith('es') ? machine.blurbEs ?? machine.blurb : machine.blurb}</span>
+      <span className={styles.left}>
+        {have === size ? t('capsules.complete') : t('capsules.left', { left: size - have, total: size })}
+      </span>
+      <span className={styles.meter}><i style={{ width: `${(have / Math.max(1, size)) * 100}%` }} /></span>
+      <span className={styles.enter} aria-hidden="true">{t('capsules.enter')}</span>
+    </Link>
+  );
+}
+
+/** Active machines up front, and classic Waves 1 to 5 grouped inside the collapsible Legacy Archive. */
+function Storefront({ shop, owned }: { shop: CareerMachines; owned: ReadonlySet<string> }) {
+  const t = useT();
+  const machines = shop.machines ?? [];
+  const active = machines.filter((machine) => !machine.archived);
+  const archived = machines.filter((machine) => machine.archived);
+  const [archiveOpen, setArchiveOpen] = useState(active.length === 0);
+  const archiveTotal = archived.reduce((sum, machine) => sum + machineSize(machine), 0);
+  const archiveHave = archived.reduce((sum, machine) => sum + ownedIn(machine, [...owned]), 0);
+
+  return (
+    <div className={styles.storefrontStack}>
+      {active.length > 0 ? (
+        <div className={styles.storefront} data-count={active.length}>
+          {active.map((machine) => (
+            <MachineCard key={machine.id} machine={machine} owned={owned} />
+          ))}
+        </div>
+      ) : (
+        <section className={styles.atelierNotice} aria-label={t('capsules.atelier.title')}>
+          <span className={styles.atelierKicker}>
+            <Sparkles size={14} aria-hidden="true" />
+            {t('capsules.atelier.kicker')}
+          </span>
+          <h2 className={styles.atelierTitle}>{t('capsules.atelier.title')}</h2>
+          <p className={styles.atelierBody}>{t('capsules.atelier.body')}</p>
+        </section>
+      )}
+
+      {archived.length > 0 && (
+        <section className={styles.archiveSection} aria-label={t('capsules.archive.title')}>
+          <button
+            type="button"
+            className={styles.archiveToggle}
+            aria-expanded={archiveOpen}
+            onClick={() => setArchiveOpen((open) => !open)}
+          >
+            <span className={styles.archiveHeading}>
+              <span className={styles.archiveTitleRow}>
+                <Archive size={16} aria-hidden="true" />
+                <b>{t('capsules.archive.title')}</b>
+                <span className={styles.archiveCount}>
+                  {t('capsules.archive.count', { have: archiveHave, total: archiveTotal })}
+                </span>
+              </span>
+              <small className={styles.archiveLead}>{t('capsules.archive.lead')}</small>
             </span>
-            <span className={styles.meter}><i style={{ width: `${(have / Math.max(1, size)) * 100}%` }} /></span>
-            <span className={styles.enter} aria-hidden="true">{t('capsules.enter')}</span>
-          </Link>
-        );
-      })}
+            <span className={styles.archiveAction}>
+              {archiveOpen ? t('capsules.archive.hide') : t('capsules.archive.show', { count: archived.length })}
+              <ChevronDown size={16} className={styles.archiveChevron} data-open={archiveOpen || undefined} aria-hidden="true" />
+            </span>
+          </button>
+
+          {archiveOpen && (
+            <div className={styles.storefront} data-count={archived.length} data-archive="true">
+              {archived.map((machine) => (
+                <MachineCard key={machine.id} machine={machine} owned={owned} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {machines.length > 0 && <p className={styles.note}>{t('capsules.moreWaves')}</p>}
     </div>
   );
@@ -290,7 +354,15 @@ export function CollectionBoard({ machine, owned, flash }: { machine: CareerMach
   return (
     <section className={styles.board} aria-label={t('capsules.board', { name: nameOf(machine, locale) })}>
       <header className={styles.boardHead}>
-        <b>{t('capsules.collected', { have, total: size })}</b>
+        <span className={styles.boardMeta}>
+          <b>{t('capsules.collected', { have, total: size })}</b>
+          {machine.archived && (
+            <span className={styles.archivePill}>
+              <Archive size={12} aria-hidden="true" />
+              {t('capsules.archive.pill')}
+            </span>
+          )}
+        </span>
         <span>{t('capsules.machineReward', { reward: catalogName(reward, locale), title: catalogName(title, locale) })}</span>
       </header>
       <ol className={styles.sets}>
@@ -342,6 +414,7 @@ function SetRow({ set, machine, owned, flash, onShow }: {
           const art = capsuleItemArt(itemKind, item.id, item.card);
           if (have) {
             if (itemKind === 'cardstyle') {
+              const resolved = resolveCardStyle(item.id ?? '', item.card ?? '');
               return (
                 <WearSlot key={item.id} card={item.card ?? ''} item={item.id ?? ''} flash={flash?.has(item.id ?? '') ?? false}
                   art={art}
@@ -352,6 +425,9 @@ function SetRow({ set, machine, owned, flash, onShow }: {
                     art: art ?? '',
                     name: label,
                     rarity: rarity('cardstyle', item.id ?? ''),
+                    treatment: resolved?.treatment,
+                    finish: resolved?.finish,
+                    layers: resolved?.layers,
                     source,
                     note: t('capsules.show.wornOn', { card: item.card ?? '' }),
                     accent: set.capsule,

@@ -96,7 +96,8 @@ import { CardPicker, ChoicePanel, DungeonViewer, GameOverOverlay, MulliganOverla
 import { PermanentStack } from './PermanentStack';
 import { clothOf, clothStyle } from './playmats';
 import { arrowTints, landStyleKey, lookCloth, pairsOf, sparkColorOf, stampOf, theirClothBox } from './touches';
-import { CardStyleContext } from '../ui/cardStyles';
+import { CardStyleContext, CardStyleFinishesContext } from '../ui/cardStyles';
+import { TableLightScope } from '../ui/cardTreatments/TableLightScope';
 import { LandStyleContext } from '../ui/landStyles';
 import { mergeChoices, TokenArtContext, type TokenChoices } from '../ui/tokenArt';
 import { useTokenArt } from '../stores/tokenArt';
@@ -660,6 +661,15 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     for (const [id, worn] of JSON.parse(styleKey) as [string, Record<string, string> | null][]) if (worn) byPlayer.set(id, worn);
     return (playerId: string) => byPlayer.get(playerId);
   }, [styleKey]);
+  const finishKey = JSON.stringify(seated.map((one) => [
+    one.player.playerId,
+    cardStylesSetting === 'mine' && !(one === board.me && board.me.isMe) ? null : lookOf(one.player)?.cardStyleFinishes ?? null,
+  ]));
+  const cardStyleFinishesOf = useMemo(() => {
+    const byPlayer = new Map<string, Record<string, string>>();
+    for (const [id, finishes] of JSON.parse(finishKey) as [string, Record<string, string> | null][]) if (finishes) byPlayer.set(id, finishes);
+    return (playerId: string) => byPlayer.get(playerId);
+  }, [finishKey]);
   const stamps = useMemo(() => {
     void catalog;
     return {
@@ -674,7 +684,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
 
   return (
     // basic lands show their players' land styles anywhere on the stage (B301, ui/landStyles.ts)
-    <LandStyleContext.Provider value={landStyleOf}><TokenArtContext.Provider value={tokenArtOf}><CardStyleContext.Provider value={cardStylesOf}><Stage style={matStyle}>
+    <LandStyleContext.Provider value={landStyleOf}><TokenArtContext.Provider value={tokenArtOf}><CardStyleContext.Provider value={cardStylesOf}><CardStyleFinishesContext.Provider value={cardStyleFinishesOf}><TableLightScope><Stage style={matStyle}>
       {(stage) => {
         // the stage widens with the window and the field takes the extra width; a portrait window gets the tall layout
         // "Match size" grows the creatures and the hand for a laptop screen (#147)
@@ -996,7 +1006,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
           </div>
         );
       }}
-    </Stage></CardStyleContext.Provider></TokenArtContext.Provider></LandStyleContext.Provider>
+    </Stage></TableLightScope></CardStyleFinishesContext.Provider></CardStyleContext.Provider></TokenArtContext.Provider></LandStyleContext.Provider>
   );
 }
 

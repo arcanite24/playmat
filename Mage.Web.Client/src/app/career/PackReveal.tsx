@@ -5,6 +5,9 @@ import type { CareerCard } from '../../protocol/generated/views';
 import { useT } from '../i18n';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
+import { useResolvedCardStyle } from '../ui/cardStyles';
+import { InteractiveCardStage } from '../ui/cardTreatments/InteractiveCardStage';
+import { TableLightScope } from '../ui/cardTreatments/TableLightScope';
 import { attachLongPress } from '../match/useLongPress';
 import { BoosterPack, type PackState } from './BoosterPack';
 import { packSummary, revealOrder, spareCoins } from './careerModel';
@@ -199,6 +202,7 @@ export function PackReveal({ setName, setCode, cover, cards, fresh = [], packs =
 
   // on the body: the Career scene around it is animated, and a transformed parent would trap a fixed overlay
   return createPortal(
+    <TableLightScope>
     <div
       className={[styles.overlay, still ? motion.still : '', jolt ? styles.jolt : ''].join(' ')}
       role="dialog"
@@ -247,7 +251,7 @@ export function PackReveal({ setName, setCode, cover, cards, fresh = [], packs =
                 >
                   <span className={styles.flipInner}>
                     <span className={styles.flipBack} aria-hidden={faceUp}><CardFace card={ref} hidden size="normal" /></span>
-                    <span className={styles.flipFront} aria-hidden={!faceUp}><CardFace card={ref} size="normal" /></span>
+                    <span className={styles.flipFront} aria-hidden={!faceUp}><CardFace card={ref} size="normal" entering={faceUp} /></span>
                   </span>
                   {faceUp && rarity && <span className={styles.ring} aria-hidden="true" />}
                   {faceUp && rarity && (
@@ -281,7 +285,7 @@ export function PackReveal({ setName, setCode, cover, cards, fresh = [], packs =
         >
           <span className={styles.rays} />
           <span className={styles.showcaseCard}>
-            <CardFace card={{ name: order[showcase.index].name, setCode: order[showcase.index].setCode, cardNumber: order[showcase.index].cardNumber }} size="large" />
+            <PackHeroCard card={order[showcase.index]} mode="auto" />
           </span>
         </div>
       )}
@@ -290,8 +294,8 @@ export function PackReveal({ setName, setCode, cover, cards, fresh = [], packs =
 
       {zoom !== null && order[zoom] && (
         <div className={styles.zoom} onClick={() => setZoom(null)} onContextMenu={(event) => { event.preventDefault(); setZoom(null); }} role="presentation">
-          <span className={styles.zoomCard} role="img" aria-label={order[zoom].name}>
-            <CardFace card={{ name: order[zoom].name, setCode: order[zoom].setCode, cardNumber: order[zoom].cardNumber }} size="large" />
+          <span className={styles.zoomCard} role="img" aria-label={order[zoom].name} onClick={(event) => event.stopPropagation()}>
+            <PackHeroCard card={order[zoom]} mode="interactive" />
           </span>
         </div>
       )}
@@ -312,9 +316,20 @@ export function PackReveal({ setName, setCode, cover, cards, fresh = [], packs =
         {done && <Button ref={finish} variant="decision" onClick={onClose} data-nav>{t('career.pack.done')}</Button>}
         {!done && <Button variant="quiet" onClick={onClose}>{t('career.pack.later')}</Button>}
       </footer>
-    </div>,
+    </div>
+    </TableLightScope>,
     document.body,
   );
+}
+
+/** Renders a pack reveal showcase/zoom card with Tier-2 WebGL2 shaders when the card wears a collector style. */
+function PackHeroCard({ card, mode }: { card: CareerCard; mode: 'auto' | 'interactive' }) {
+  const ref = { name: card.name, setCode: card.setCode, cardNumber: card.cardNumber };
+  const resolved = useResolvedCardStyle(ref);
+  if (resolved && (resolved.framed || resolved.finish !== 'matte' || resolved.layers.fg)) {
+    return <InteractiveCardStage cardStyle={resolved} name={card.name ?? ''} mode={mode} />;
+  }
+  return <CardFace card={ref} size="large" />;
 }
 
 /** A turned card, big, beside the one the pointer is on: on whichever side has room. */

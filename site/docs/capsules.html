@@ -57,9 +57,9 @@
 
         <h2 id="how">How it works</h2>
         <ul>
-          <li><strong>Machines come in waves.</strong> The shop (Career → Capsules) shows the newest wave first, and how many capsules each machine has left for the player.</li>
+          <li><strong>Machines come in waves, with a Legacy Archive.</strong> The shop (Career → Capsules) highlights active machines first (newest wave first) and groups retired classic waves (<code>"archived": true</code> in <code>index.json</code>) inside a collapsible Legacy Archive vault. Archived machines stay 100% pullable and keep every unlock, worn style, and reward intact.</li>
           <li><strong>A machine is ten sets of five.</strong> Finishing a set gives its sleeve. Finishing the machine gives its reward and a title.</li>
-          <li><strong>Wave 1 is Full Art:</strong> card styles, whole-card paintings of staples with no frame and no text. Players wear one per card name from the locker's Card styles tab. The table sees them unless someone picks <em>Only mine</em> or <em>None</em> under Settings → Display. Holding Alt shows the printed card.</li>
+          <li><strong>Treatments and finishes.</strong> Classic Waves 1 to 5 card styles default to crisp matte cardstock with no forced foil. Wave 6+ Atelier Press machines support framed treatments (<code>m15</code>, <code>retro</code>, <code>extended</code>, <code>borderless</code>, <code>popout</code>, <code>diorama</code>) with selective surface finishes (<code>matte</code>, <code>foil</code>, <code>etched</code>, <code>gilded</code>, <code>surge</code>, <code>galaxy</code>, <code>neon</code>, <code>lenticular</code>) driven by pixel-aligned FX maps and multi-plane 3D cutouts. Players wear one style per card name from the locker's Card styles tab. Holding Alt shows the printed card.</li>
           <li><strong>Unopened capsules are safe.</strong> The server records a pull the moment it happens, so closing the page mid-animation only leaves the capsules waiting to be opened.</li>
         </ul>
 
@@ -74,17 +74,16 @@
         <h2 id="add">Add a machine</h2>
         <ol>
           <li>Write <code>career/machines/&lt;id&gt;.json</code> like <code>full-art.json</code>. Each set needs an id, English and Spanish names, a capsule colour, a style line for the painter, and five items. Item ids are <code>&lt;set&gt;-&lt;slug&gt;</code>, each naming a real single-faced card, unique within its set (different sets or machines can offer alternate styles for the same card).</li>
-          <li>Add it to <code>career/machines/index.json</code> with the next wave number once its art is painted.</li>
-          <li>Pick two to four real Magic paintings per set that show the look you want, and list them in <code>art/style-refs.json</code> as <code>&lt;set code&gt;/&lt;collector number&gt;</code>. They guide the medium and finish only. They're downloaded into a git-ignored folder and never ship.</li>
-          <li>Paint it, from <code>Mage.Web.Client</code>, with Nano Banana 2.1 via <code>gemini-api</code> CLI (default) or WaveSpeed (<code>WAVESPEED_API_KEY</code>):</li>
+          <li>Add it to <code>career/machines/index.json</code> with the next wave number once its art is baked and passes the quality gate. Set <code>"archived": true</code> on older entries to move them into the Legacy Archive vault without removing any player items.</li>
+          <li>Pick two to four real Magic paintings per set that show the look you want, and list them in <code>art/style-refs.json</code> as <code>&lt;set code&gt;/&lt;collector number&gt;</code>. Canonical card references are fetched automatically into a git-ignored folder and never ship.</li>
+          <li>Bake it, from <code>Mage.Web.Client</code>, with Nano Banana 3 (<code>gemini-nano-banana-3</code>), CardConjurer frames, and the automated quality gate:</li>
         </ol>
-        <div class="terminal" role="region" aria-label="Commands to paint a machine">
-<pre><code>node art/paint-machine.mjs &lt;id&gt; --backend gemini
-# or one set at a time:
-node art/machine-specs.mjs &lt;id&gt;
-node art/wavespeed.mjs style-&lt;set&gt; --backend gemini</code></pre>
+        <div class="terminal" role="region" aria-label="Commands to bake and verify a machine">
+<pre><code>node art/bake-machine.mjs &lt;id&gt; --set &lt;set-id&gt;
+# verify baked assets against the quality gate:
+python3 art/quality-gate.py --machine &lt;id&gt; --strict-sleeves</code></pre>
         </div>
-        <p>The first command writes one spec per set, paints all ten sets and their sleeves with Nano Banana 2.1 (<code>gemini-nano-banana-2.1</code>), and paints the cabinet parts. The set's first card goes in as a reference for the rest, so the set stays consistent. Look at the results, and redraw any picture with <code>--only &lt;id&gt; --force</code>.</p>
+        <p><code>bake-machine.mjs</code> paints base art (using canonical Scryfall character references and set style references), renders vector CardConjurer frames, extracts pixel-aligned depth/foil/emissive maps and 4-layer 3D planes (<code>bg</code>, <code>mg</code>, <code>fg</code>, <code>vfx</code>), packs sibling WebPs, and runs <code>quality-gate.py</code> to verify dimensions, file-size budgets, contrast, selective foil coverage, and RGBA cutouts. Redraw any card with <code>--only &lt;slug&gt; --force</code>.</p>
         <ol start="5">
           <li>Paint its cabinet: <code>node art/cabinet.mjs &lt;id&gt;</code> draws the machine (in its <code>cabinet</code> colours, with an empty globe), its crank wheel and a capsule on magenta. Cut the ones you like with <code>python3 art/cabinet_cut.py</code>, then add the globe, crank, slot and chute positions to <code>CABINETS</code> in <code>cabinetArt.ts</code>. A machine without a painted cabinet still works: the shop draws a plain one.</li>
           <li>Run <code>CareerCapsulesTest</code>. It fails on a missing picture, a card that doesn't exist, a repeated card or a reward that isn't in the cosmetics catalog.</li>

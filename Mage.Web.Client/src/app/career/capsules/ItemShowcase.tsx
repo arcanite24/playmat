@@ -1,8 +1,16 @@
-import { X } from 'lucide-react';
+import { Layers, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT, type MessageKey } from '../../i18n';
 import { RARITY_COLORS, type Rarity } from '../../ui/cosmeticsCatalog';
+import { CardShaderStage } from '../../ui/cardTreatments/CardShaderStage';
+import {
+  FINISH_LABELS,
+  TREATMENT_LABELS,
+  type CardFinish,
+  type CardTreatment,
+  type ResolvedLayerUrls,
+} from '../../ui/cardTreatments/types';
 import { playCareerCue } from '../careerSound';
 import { useStill } from '../motion';
 import styles from './ItemShowcase.module.css';
@@ -17,6 +25,12 @@ export interface ShowcaseItem {
   art: string;
   name: string;
   rarity: Rarity;
+  /** layout treatment for card styles (defaults to full-art) */
+  treatment?: CardTreatment;
+  /** surface finish for card styles (defaults to matte: no forced foil on non-foil pulls) */
+  finish?: CardFinish;
+  /** optional companion layer URLs (Pop-Out foreground, Diorama BG/frame, packed FX map) */
+  layers?: ResolvedLayerUrls;
   /** the line under the name: what it is and where it goes */
   note?: string;
   /** where it came from, printed small above the note */
@@ -74,6 +88,7 @@ export function ItemShowcase({ item, origin, onClose, actions }: {
   const piece = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<'opening' | 'open' | 'closing'>('opening');
+  const [exploded, setExploded] = useState(false);
   const [touch] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches);
   const closing = useRef(false);
 
@@ -271,6 +286,13 @@ export function ItemShowcase({ item, origin, onClose, actions }: {
   }, [paint, still]);
 
   const accent = item.accent ?? RARITY_COLORS[item.rarity];
+  const isCardStyle = item.kind === 'cardstyle';
+  const treatment: CardTreatment = item.treatment ?? 'full-art';
+  const finish: CardFinish = item.finish ?? 'matte';
+  const hasInspectableLayers = Boolean(
+    isCardStyle && !item.locked && (item.layers?.fg || item.layers?.bg || item.layers?.frame || item.layers?.fx || item.layers?.foilMask),
+  );
+  const hasPopout = Boolean(isCardStyle && !item.locked && (item.layers?.fg || exploded));
   const kindKey = `capsules.show.${item.kind}` as MessageKey;
   const kindLabel = item.kind === 'cardstyle' || item.kind === 'sleeve' ? t(kindKey) : t(`career.locker.tab.${item.kind}` as MessageKey);
 
@@ -280,6 +302,10 @@ export function ItemShowcase({ item, origin, onClose, actions }: {
       ref={root}
       className={[styles.root, still ? styles.still : ''].join(' ')}
       data-rarity={item.rarity}
+      data-kind={item.kind}
+      data-finish={isCardStyle ? finish : undefined}
+      data-popout={hasPopout ? '' : undefined}
+      data-exploded={exploded ? '' : undefined}
       data-phase={phase}
       data-locked={item.locked ? '' : undefined}
       role="dialog"
@@ -299,14 +325,30 @@ export function ItemShowcase({ item, origin, onClose, actions }: {
         <div ref={flight} className={styles.flight}>
           <div className={styles.tilt}>
             <div ref={piece} className={styles.piece}>
-              <div className={styles.window}>
-                <img className={styles.art} src={item.art} alt={item.name} draggable={false} />
-              </div>
-              <span className={styles.foil} aria-hidden="true" />
-              <span className={styles.glitter} aria-hidden="true" />
-              <span className={styles.glare} aria-hidden="true" />
-              <span className={styles.rim} aria-hidden="true" />
-              <span className={styles.glint} aria-hidden="true" />
+              {isCardStyle ? (
+                <CardShaderStage
+                  art={item.art}
+                  alt={item.name}
+                  treatment={treatment}
+                  finish={finish}
+                  layers={item.layers}
+                  tiltRef={current}
+                  exploded={exploded}
+                  still={still}
+                  locked={Boolean(item.locked)}
+                />
+              ) : (
+                <>
+                  <div className={styles.window}>
+                    <img className={styles.art} src={item.art} alt={item.name} draggable={false} />
+                  </div>
+                  <span className={styles.foil} aria-hidden="true" />
+                  <span className={styles.glitter} aria-hidden="true" />
+                </>
+              )}
+              {(!isCardStyle || !exploded) && <span className={styles.glare} aria-hidden="true" />}
+              {(!isCardStyle || !exploded) && <span className={styles.rim} aria-hidden="true" />}
+              {(!isCardStyle || finish !== 'matte') && !exploded && <span className={styles.glint} aria-hidden="true" />}
             </div>
           </div>
           <span className={styles.shadow} aria-hidden="true" />
@@ -319,11 +361,32 @@ export function ItemShowcase({ item, origin, onClose, actions }: {
           {t(`career.rarity.${item.rarity}` as MessageKey)}
           <span className={styles.kind}>{kindLabel}</span>
         </span>
+        {isCardStyle && (
+          <div className={styles.treatmentRow}>
+            <span className={styles.treatmentPill}>{TREATMENT_LABELS[treatment]}</span>
+            <span className={styles.finishPill} data-finish={finish}>{FINISH_LABELS[finish]}</span>
+          </div>
+        )}
         <h2 id="showcase-name" className={styles.name}>{item.name}</h2>
         {item.source && <p className={styles.source}>{item.source}</p>}
         <p id="showcase-note" className={styles.note}>{item.locked ?? item.note}</p>
-        {/* what can be done with the item (equip, wear) goes here; the showcase only shows */}
-        {actions && <div className={styles.actions} data-slot="actions">{actions}</div>}
+        {/* what can be done with the item (equip, wear, explode layers) goes here */}
+        {(actions || hasInspectableLayers) && (
+          <div className={styles.actions} data-slot="actions">
+            {actions}
+            {hasInspectableLayers && (
+              <button
+                type="button"
+                className={styles.loupeButton}
+                aria-pressed={exploded}
+                onClick={() => setExploded((value) => !value)}
+              >
+                <Layers size={15} aria-hidden="true" />
+                {exploded ? 'Collapse layers' : 'Explode layers'}
+              </button>
+            )}
+          </div>
+        )}
         {!still && <p className={styles.hint} aria-hidden="true">{touch ? t('capsules.show.turnTouch') : t('capsules.show.turn')}</p>}
       </aside>
 

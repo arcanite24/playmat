@@ -9,6 +9,8 @@ import type { PermanentView } from '../../protocol/generated/views';
 import { useT } from '../i18n';
 import { useSettings } from '../stores/settings';
 import { CardFace } from '../ui/CardFace';
+import { useResolvedCardStyle } from '../ui/cardStyles';
+import { useCardStyleFxMode } from '../ui/cardTreatments/TableLightContext';
 import { CounterBadges } from './CounterBadges';
 import { ATTACHMENT_OFFSET_RATIO, cardKey, groupUnits, stackBadge, stackOffsetRatio, type PermanentGroup } from './boardModel';
 import { useFlip } from './flip';
@@ -45,6 +47,16 @@ export interface PermanentStackProps {
 
 const CARD_RATIO = 88 / 63;
 const DRAG_THRESHOLD = 12;
+
+/** Deterministic stagger seed (0..1) from a permanent key so nearby foils sway organically out of phase. */
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
 
 /** The drop target (an attacking creature, a planeswalker or battle to attack) under a screen point, if any. */
 function attackerAt(x: number, y: number, targets: ReadonlySet<string>, self: string): string | null {
@@ -200,6 +212,7 @@ interface PlacedCardProps extends PermanentStackProps {
 
 function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, blocking, forward, targeting, onClick, onBlockDrop, dropTargets, pending, left, top, depth, count }: PlacedCardProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const foilStageRef = useRef<HTMLDivElement>(null);
   const id = permanent.id!;
   const t = useT();
   const tapped = !!permanent.tapped;
@@ -214,6 +227,10 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
   const keywords = useMemo(() => keywordMarks(permanent), [permanent]);
   const effects = useMemo(() => keywordEffects(keywords), [keywords]);
   const motion = useSettings((state) => state.settings.animations);
+  const fxMode = useCardStyleFxMode();
+  const resolvedStyle = useResolvedCardStyle(permanent);
+  const isTreatedShowcase = Boolean(resolvedStyle && (resolvedStyle.finish !== 'matte' || resolvedStyle.layers.fg));
+  const swaySeed = useMemo(() => hashSeed(cardKey(permanent)), [permanent]);
   // fancy combat effects (#413): taps snap with a small overshoot, attackers lift off the mat
   const fancy = useSettings((state) => state.settings.combatFx) !== 'simple' && motion;
   useFlip(cardKey(permanent), ref, { rotation: tapped ? 90 : 0 });
@@ -237,14 +254,44 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
     gesture.current = { startX: event.clientX, startY: event.clientY, moved: false };
   }
 
+  function clearHoverTilt() {
+    const el = foilStageRef.current;
+    if (!el) return;
+    delete el.dataset.hoverTilt;
+    el.style.removeProperty('--mx');
+    el.style.removeProperty('--my');
+    el.style.removeProperty('--card-lx');
+    el.style.removeProperty('--card-ly');
+  }
+
   function onPointerMove(event: ReactPointerEvent) {
     const current = gesture.current;
-    if (!current) return;
-    if (!current.moved && Math.hypot(event.clientX - current.startX, event.clientY - current.startY) / stage.scale > DRAG_THRESHOLD) {
-      current.moved = true;
-      setZoom(null);
+    if (current) {
+      if (!current.moved && Math.hypot(event.clientX - current.startX, event.clientY - current.startY) / stage.scale > DRAG_THRESHOLD) {
+        current.moved = true;
+        clearHoverTilt();
+        setZoom(null);
+      }
+      if (current.moved) setBlockDrag({ blockerId: id, attackerId: attackerAt(event.clientX, event.clientY, dropTargets ?? attacking, id) });
+      return;
     }
-    if (current.moved) setBlockDrag({ blockerId: id, attackerId: attackerAt(event.clientX, event.clientY, dropTargets ?? attacking, id) });
+    // Live pointer-driven 3D foil tilt right on the battlefield mat (zero React re-renders)
+    if (!isTreatedShowcase || fxMode === 'still' || event.pointerType === 'touch') return;
+    const host = ref.current;
+    const stageEl = foilStageRef.current;
+    if (!host || !stageEl) return;
+    const box = host.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return;
+    const rawX = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1));
+    const rawY = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
+    // When the permanent is rotated 90deg clockwise (tapped), map screen axes into card-local axes
+    const nx = tapped ? rawY : rawX;
+    const ny = tapped ? -rawX : rawY;
+    stageEl.style.setProperty('--mx', nx.toFixed(3));
+    stageEl.style.setProperty('--my', ny.toFixed(3));
+    stageEl.style.setProperty('--card-lx', nx.toFixed(3));
+    stageEl.style.setProperty('--card-ly', ny.toFixed(3));
+    stageEl.dataset.hoverTilt = '';
   }
 
   function endDrag(event: ReactPointerEvent, drop: boolean) {
@@ -325,7 +372,10 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
         const ui = useMatchUi.getState();
         if (!gesture.current?.moved && !ui.blockDrag && !ui.dragging) setZoom({ card: permanent, x: event.clientX, y: event.clientY, sleeve });
       }}
-      onPointerLeave={() => setZoom(null)}
+      onPointerLeave={() => {
+        clearHoverTilt();
+        setZoom(null);
+      }}
       data-object-id={id}
     >
       {/* the card's swing moves this layer (combatMotion.ts); its flights move the card, its hits the body */}
@@ -333,7 +383,29 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
       {flying && <span className={styles.flightShadow} data-still={motion ? undefined : ''} aria-hidden="true" />}
       <div className={[styles.body, flying ? styles.floating : '', asleep ? styles.asleep : '', tapped ? styles.tapped : ''].join(' ')} data-still={motion ? undefined : ''} data-hit-body="">
         {effects.map((effect) => <span key={effect} className={[styles.fx, styles[FX_CLASS[effect]]].join(' ')} aria-hidden="true" />)}
-        <CardFace card={permanent} sleeve={sleeve} size={width > 140 ? 'normal' : 'small'} />
+        <div
+          ref={foilStageRef}
+          className={[
+            styles.foilStage,
+            isTreatedShowcase && fxMode === 'fancy' && !targeting && !asleep && !isSelected && !tapped ? styles.foilSway : '',
+            isTreatedShowcase && fxMode === 'fancy' && isAttacking ? styles.foilAttack : '',
+          ].join(' ')}
+          style={isTreatedShowcase ? ({
+            '--sway-dur': `${(7.6 + swaySeed * 3.8).toFixed(2)}s`,
+            '--sway-delay': `${(-swaySeed * 11).toFixed(2)}s`,
+            '--sway-dir': swaySeed > 0.5 ? '1' : '-1',
+          } as CSSProperties) : undefined}
+        >
+          <div className={styles.foilTilt}>
+            <CardFace
+              card={permanent}
+              sleeve={sleeve}
+              size={width > 140 ? 'normal' : 'small'}
+              tapped={tapped}
+              entering={isTreatedShowcase && fxMode !== 'still'}
+            />
+          </div>
+        </div>
       </div>
 
       <div className={styles.marks} style={{ transform: tapped ? 'rotate(-90deg)' : undefined }}>

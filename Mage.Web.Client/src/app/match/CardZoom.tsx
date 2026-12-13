@@ -8,7 +8,9 @@ import { AbilityCard } from '../ui/AbilityCard';
 import { showsBackFace } from '../../core/images/imageLinks';
 import { CardFace } from '../ui/CardFace';
 import { useT } from '../i18n';
-import { useCardStyle } from '../ui/cardStyles';
+import { useResolvedCardStyle } from '../ui/cardStyles';
+import { InteractiveCardStage } from '../ui/cardTreatments/InteractiveCardStage';
+import { useCardStyleFxMode } from '../ui/cardTreatments/TableLightContext';
 import { PromptText } from '../ui/PromptText';
 import { useMatchUi } from './matchUi';
 import { toStagePoint, useStage } from './stageContext';
@@ -55,8 +57,16 @@ export function CardZoom({ large = false, big = false, view, attackTargets }: {
 
   // show the hovered card only once the pointer has rested on it
   const shown = zoom && !dragging && settled === zoom ? zoom : null;
-  // a card wearing a card style shows its painting: the rules text goes under it
-  const styled = !!useCardStyle(shown && !isStackAbility(shown.card) ? shown.card as PermanentView : undefined);
+  // a frameless full-art style puts rules text under the zoomed card; framed styles already print rules on the card
+  const fxMode = useCardStyleFxMode();
+  const resolvedStyle = useResolvedCardStyle(shown && !isStackAbility(shown.card) ? shown.card as PermanentView : undefined);
+  const styled = Boolean(resolvedStyle && !resolvedStyle.framed);
+  const useHeroShader = Boolean(
+    resolvedStyle
+    && fxMode !== 'still'
+    && !showsBackFace(shown?.card ?? {})
+    && (resolvedStyle.framed || resolvedStyle.finish !== 'matte' || resolvedStyle.layers.fg),
+  );
   // a card that left its place while hovered (cast from hand, died) never reports the pointer leaving it
   // ...or that changed zone under the same id (a spell becoming a permanent): only the hovered element counts
   const element = shown?.anchor
@@ -93,7 +103,9 @@ export function CardZoom({ large = false, big = false, view, attackTargets }: {
       <div className={styles.faces}>
         {isStackAbility(card)
           ? <AbilityCard ability={card} sleeve={shown.sleeve} style={{ width }} />
-          : <CardFace card={card} size="large" sleeve={shown.sleeve} style={{ width }} />}
+          : useHeroShader && resolvedStyle
+            ? <InteractiveCardStage cardStyle={resolvedStyle} name={shown.card.displayName ?? shown.card.name ?? ''} mode="auto" style={{ width }} />
+            : <CardFace card={card} size="large" sleeve={shown.sleeve} style={{ width }} />}
         {back && card.transformable && (
           <CardFace card={back} face={showsBackFace(card) ? 'front' : 'back'} size="normal" sleeve={shown.sleeve} style={{ width: width * 0.62 }} />
         )}
