@@ -309,6 +309,7 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
                 <button
                   type="button"
                   className={styles.turn}
+                  aria-label={asPrinted ? 'Show the card style' : 'Show the printed card'}
                   aria-pressed={asPrinted}
                   onClick={() => {
                     setAsPrinted((value) => !value);

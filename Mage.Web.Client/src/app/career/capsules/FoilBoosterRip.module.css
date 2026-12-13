@@ -69,7 +69,7 @@
   gap: 8px;
   margin: 0;
   font-family: var(--font-print, system-ui, sans-serif);
-  font-size: clamp(20px, 2.4vw, 28px);
+  font-size: 1.625rem;
   font-weight: 500;
   letter-spacing: 0.05em;
   color: var(--ink-muted);
@@ -669,7 +669,7 @@
 .cardTitle {
   margin: 2px 0 0;
   font-family: var(--font-print, system-ui, sans-serif);
-  font-size: clamp(22px, 2.6vw, 30px);
+  font-size: 1.75rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--ink);
