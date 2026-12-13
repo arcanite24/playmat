@@ -7,6 +7,7 @@ import mage.collectors.DataCollectorServices;
 import mage.constants.PutCards;
 import mage.constants.Zone;
 import mage.game.Game;
+import mage.game.SimulationInterruptedException;
 import mage.game.events.GameEvent;
 import mage.util.CardUtil;
 import org.apache.log4j.Logger;
@@ -39,13 +40,16 @@ public class SpellStack extends ArrayDeque<StackObject> {
 
     //resolve top StackObject
     public void resolve(Game game) {
+        if (game.isSimulation() && Thread.currentThread().isInterrupted()) {
+            throw new SimulationInterruptedException();
+        }
         StackObject top = null;
         try {
             top = this.peek();
             top.resolve(game);
             game.resetControlAfterSpellResolve(top.getId());
         } finally {
-            if (top != null) {
+            if (top != null && !(game.isSimulation() && Thread.currentThread().isInterrupted())) {
                 if (contains(top)) {
                     // no server logs... impossible use case?
                     throw new IllegalStateException("Something wrong: StackObject was still on the stack after resolving - " + top.getName());

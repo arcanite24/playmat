@@ -57,23 +57,25 @@ public class ComputerPlayer6 extends ComputerPlayer {
     private static final int MAX_SIMULATED_NODES_OVER_BUDGET = 100;
     // -Dxmage.ai.nodeScale scales every skill's node budget, e.g. 0.5 on a small server (fewer nodes, faster turns)
     private static final double NODE_SCALE = nodeScale();
-    // a search waits this long for a free search thread before the AI gives up on it; the wait doesn't count as
-    // think time, so AI players on a busy server don't lose their search to each other's
-    private static final int MAX_SECONDS_WAITING_FOR_A_SEARCH_THREAD = 60;
+    // a search waits this long for a free search thread before the AI gives up on it (-Dxmage.ai.queueWaitSecs,
+    // default 15s); the wait doesn't count as think time, so AI players on a busy server don't lose their search
+    private static final int MAX_SECONDS_WAITING_FOR_A_SEARCH_THREAD = queueWaitSecs();
     // the search stops itself at the think time and plays its best line; past it by this much it gets interrupted (a
     // single action that never finishes, such as an endless loop)
     private static final int EXTRA_SECONDS_BEFORE_INTERRUPT = 3;
+    private static final long CANCEL_GRACE_MS = 300L;
 
-    // same params as Executors.newFixedThreadPool
-    // no needs errors check in afterExecute here cause that pool used for FutureTask with result check already
-    private static final ExecutorService threadPoolSimulations = new ThreadPoolExecutor(
+    private static final SimulationPool SIMULATION_POOL = new SimulationPool(
             COMPUTER_MAX_THREADS_FOR_SIMULATIONS,
-            COMPUTER_MAX_THREADS_FOR_SIMULATIONS,
-            0L,
-            TimeUnit.MILLISECONDS,
-            new LinkedBlockingQueue<>(),
-            new XmageThreadFactory(ThreadUtils.THREAD_PREFIX_AI_SIMULATION_MAD)
+            Math.max(4, COMPUTER_MAX_THREADS_FOR_SIMULATIONS * 2),
+            MAX_SECONDS_WAITING_FOR_A_SEARCH_THREAD * 1000L,
+            CANCEL_GRACE_MS
     );
+
+    private static int queueWaitSecs() {
+        int secs = Integer.getInteger("xmage.ai.queueWaitSecs", 15);
+        return Math.max(1, Math.min(120, secs));
+    }
     protected int maxDepth;
     protected int maxNodes;
     protected int maxThinkTimeSecs;
@@ -570,27 +572,11 @@ public class ComputerPlayer6 extends ComputerPlayer {
         // TODO: all actions added and calculated one by one,
         //  multithreading do not supported here
         // run new game simulation in parallel thread
-        CountDownLatch started = new CountDownLatch(1);
         // the search draws its random numbers (the low skills' misjudgement) from the game's generator, so a seeded
         // game's AI thinks the same way every time
         java.util.Random searchRandom = RandomUtil.childForOtherThread();
         long[] searchCpu = {-1};
         long searchStart = System.nanoTime();
-        FutureTask<Integer> task = new FutureTask<>(() -> {
-            started.countDown();
-            long cpuStart = SearchStats.ENABLED ? THREAD_MX.getCurrentThreadCpuTime() : 0;
-            try {
-            searchNodeLimit = maxNodes;
-            searchEndsAt = COMPUTER_DISABLE_TIMEOUT_IN_GAME_SIMULATIONS ? 0 : deadlineIn(System.nanoTime(), maxThinkTimeSecs * 1_000_000_000L);
-            searchDeadline = searchEndsAt;
-                return RandomUtil.withRandom(searchRandom, () -> addActions(root, maxDepth, Integer.MIN_VALUE, Integer.MAX_VALUE));
-            } finally {
-                if (SearchStats.ENABLED) {
-                    searchCpu[0] = THREAD_MX.getCurrentThreadCpuTime() - cpuStart;
-                }
-            }
-        });
-        threadPoolSimulations.execute(task);
         boolean interrupted = false;
         try {
             int maxSeconds = maxThinkTimeSecs + EXTRA_SECONDS_BEFORE_INTERRUPT;
@@ -598,31 +584,53 @@ public class ComputerPlayer6 extends ComputerPlayer {
                 maxSeconds = 3600;
             }
             logger.debug("maxThink: " + maxSeconds + " seconds ");
-            // the think time starts when the search does, not while it waits for a thread other AI players use
-            if (!started.await(MAX_SECONDS_WAITING_FOR_A_SEARCH_THREAD, TimeUnit.SECONDS)) {
-                throw new TimeoutException("no free search thread");
+            SimulationPool.Result<Integer> result = SIMULATION_POOL.run(() -> {
+                long cpuStart = SearchStats.ENABLED ? THREAD_MX.getCurrentThreadCpuTime() : 0;
+                try {
+                    searchNodeLimit = maxNodes;
+                    searchEndsAt = COMPUTER_DISABLE_TIMEOUT_IN_GAME_SIMULATIONS ? 0 : deadlineIn(System.nanoTime(), maxThinkTimeSecs * 1_000_000_000L);
+                    searchDeadline = searchEndsAt;
+                    return RandomUtil.withRandom(searchRandom, () -> addActions(root, maxDepth, Integer.MIN_VALUE, Integer.MAX_VALUE));
+                } finally {
+                    if (SearchStats.ENABLED) {
+                        searchCpu[0] = THREAD_MX.getCurrentThreadCpuTime() - cpuStart;
+                    }
+                }
+            }, maxSeconds * 1000L);
+
+            if (result.getStatus() == SimulationPool.Status.OK) {
+                Integer res = result.getValue();
+                if (res != null) {
+                    return res;
+                }
+            } else if (result.getStatus() == SimulationPool.Status.QUEUE_TIMEOUT) {
+                interrupted = true;
+                logger.warn(String.format("AI search timed out waiting %ds for a free search thread (%s) - player: %s",
+                        MAX_SECONDS_WAITING_FOR_A_SEARCH_THREAD, result.getPoolSummary(), getName()));
+            } else {
+                interrupted = true;
+                // AI thinks too long
+                // how-to fix: look at stack info - it can contain bad ability with infinite choose dialog
+                logger.warn("");
+                logger.warn("AI player thinks too long (report it to github):");
+                logger.warn(" - player: " + getName());
+                logger.warn(" - pool: " + result.getPoolSummary());
+                logger.warn(" - battlefield size: " + root.game.getBattlefield().getAllPermanents().size());
+                logger.warn(" - stack: " + root.game.getStack());
+                logger.warn(" - game: " + root.game);
+                if (result.isWedged()) {
+                    logger.warn(" - wedged worker thread did not stop after interrupt (" + result.getWedgedThreadName() + "):\n"
+                            + SimulationPool.formatStackTrace(result.getWedgedStackTrace(), 25));
+                }
+                printFreezeNode(root);
+                logger.warn("");
             }
-            Integer res = task.get(maxSeconds, TimeUnit.SECONDS);
-            if (res != null) {
-                return res;
-            }
-        } catch (TimeoutException | InterruptedException e) {
+        } catch (InterruptedException e) {
             interrupted = true;
-            // AI thinks too long
-            // how-to fix: look at stack info - it can contain bad ability with infinite choose dialog
-            logger.warn("");
-            logger.warn("AI player thinks too long (report it to github):");
-            logger.warn(" - player: " + getName());
-            logger.warn(" - battlefield size: " + root.game.getBattlefield().getAllPermanents().size());
-            logger.warn(" - stack: " + root.game.getStack());
-            logger.warn(" - game: " + root.game);
-            printFreezeNode(root);
-            logger.warn("");
-            task.cancel(true);
+            Thread.currentThread().interrupt();
         } catch (ExecutionException e) {
             // game error
             logger.error("AI player catch game error in simulation - " + getName() + " - " + root.game + ": " + e, e);
-            task.cancel(true);
             // real games: must catch and log
             // unit tests: must raise again for fast fail
             if (this.isTestMode() && this.isFastFailInTestMode()) {
@@ -631,7 +639,6 @@ public class ComputerPlayer6 extends ComputerPlayer {
         } catch (Throwable e) {
             // ?
             logger.error("AI simulation catch unknown error: " + e, e);
-            task.cancel(true);
         } finally {
             if (SearchStats.ENABLED) {
                 recordSearch(System.nanoTime() - searchStart, searchCpu[0], interrupted);
@@ -752,10 +759,19 @@ public class ComputerPlayer6 extends ComputerPlayer {
                         && (action.isUsesStack() || action instanceof PassAbility)) {
                     // skip priority for opponents before stack resolve
                     UUID nextPlayerId = sim.getPlayerList().get();
+                    int passes = 0;
+                    int maxPasses = Math.max(1, sim.getPlayerList().size()) + 1;
                     do {
-                        sim.getPlayer(nextPlayerId).pass(game);
+                        if (!COMPUTER_DISABLE_TIMEOUT_IN_GAME_SIMULATIONS && Thread.currentThread().isInterrupted()) {
+                            break;
+                        }
+                        Player nextPlayer = nextPlayerId != null ? sim.getPlayer(nextPlayerId) : null;
+                        if (nextPlayer != null) {
+                            nextPlayer.pass(sim);
+                        }
                         nextPlayerId = sim.getPlayerList().getNext();
-                    } while (!Objects.equals(nextPlayerId, this.getId()));
+                        passes++;
+                    } while (nextPlayerId != null && !Objects.equals(nextPlayerId, this.getId()) && passes < maxPasses);
                 }
                 SimulationNode2 newNode = new SimulationNode2(node, sim, action, depth, currentPlayer.getId());
                 sim.checkStateAndTriggered();

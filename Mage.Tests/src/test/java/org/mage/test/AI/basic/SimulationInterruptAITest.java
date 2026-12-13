@@ -34,10 +34,31 @@ public class SimulationInterruptAITest extends CardTestPlayerBaseAI {
                 Thread.interrupted();
             }
 
+            Thread.currentThread().interrupt();
+            try {
+                sim.checkStateAndTriggered();
+                Assert.fail("an interrupted simulation must stop in checkStateAndTriggered");
+            } catch (SimulationInterruptedException e) {
+                // expected
+            } finally {
+                Thread.interrupted();
+            }
+
+            Thread.currentThread().interrupt();
+            try {
+                sim.processAction();
+                Assert.fail("an interrupted simulation must stop in processAction");
+            } catch (SimulationInterruptedException e) {
+                // expected
+            } finally {
+                Thread.interrupted();
+            }
+
             // the real game is never stopped this way
             Thread.currentThread().interrupt();
             try {
                 Assert.assertFalse(game.getState().getContinuousEffects().getLayeredEffects(game).isEmpty());
+                game.processAction();
             } finally {
                 Thread.interrupted();
             }

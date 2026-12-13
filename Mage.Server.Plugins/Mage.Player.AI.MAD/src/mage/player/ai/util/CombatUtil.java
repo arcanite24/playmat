@@ -9,6 +9,7 @@ import mage.abilities.keyword.TrampleAbility;
 import mage.constants.CommanderCardType;
 import mage.counters.CounterType;
 import mage.game.Game;
+import mage.game.SimulationInterruptedException;
 import mage.game.combat.Combat;
 import mage.game.combat.CombatGroup;
 import mage.game.events.GameEvent;
@@ -489,10 +490,7 @@ public final class CombatUtil {
         sim.getPlayer(defendingPlayerId).declareBlocker(defendingPlayerId, blocker.getId(), attacker.getId(), sim);
         sim.fireEvent(GameEvent.getEvent(GameEvent.EventType.DECLARED_BLOCKERS, defendingPlayerId, defendingPlayerId));
         sim.checkStateAndTriggered();
-        while (!sim.getStack().isEmpty()) {
-            sim.getStack().resolve(sim);
-            sim.applyEffects();
-        }
+        resolveStackForSim(sim);
         sim.fireEvent(GameEvent.getEvent(GameEvent.EventType.DECLARE_BLOCKERS_STEP_POST, sim.getActivePlayerId(), sim.getActivePlayerId()));
 
         // combat
@@ -502,10 +500,7 @@ public final class CombatUtil {
 
         // after
         sim.checkStateAndTriggered();
-        while (!sim.getStack().isEmpty()) {
-            sim.getStack().resolve(sim);
-            sim.applyEffects();
-        }
+        resolveStackForSim(sim);
 
         int endBlockingScore = GameStateEvaluator2.evaluate(defendingPlayerId, sim).getTotalScore();
         int endNonBlockingScore = startScore; // TODO: implement
@@ -640,16 +635,29 @@ public final class CombatUtil {
         return overflow;
     }
 
+    private static final int MAX_SIM_STACK_RESOLUTIONS = 100;
+
+    private static void resolveStackForSim(Game sim) {
+        int resolved = 0;
+        while (!sim.getStack().isEmpty()) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new SimulationInterruptedException();
+            }
+            if (++resolved > MAX_SIM_STACK_RESOLUTIONS) {
+                break;
+            }
+            sim.getStack().resolve(sim);
+            sim.applyEffects();
+        }
+    }
+
     private static void simulateStep(Game sim, Step step) {
         sim.getPhase().setStep(step);
         if (!step.skipStep(sim, sim.getActivePlayerId())) {
             step.beginStep(sim, sim.getActivePlayerId());
             // The following commented out call produces random freezes.
             //game.checkStateAndTriggered();
-            while (!sim.getStack().isEmpty()) {
-                sim.getStack().resolve(sim);
-                sim.applyEffects();
-            }
+            resolveStackForSim(sim);
             step.endStep(sim, sim.getActivePlayerId());
         }
     }

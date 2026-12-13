@@ -2392,6 +2392,9 @@ public abstract class GameImpl implements Game {
 
     @Override
     public void processAction() {
+        if (isSimulation() && Thread.currentThread().isInterrupted()) {
+            throw new SimulationInterruptedException();
+        }
         state.handleSimultaneousEvent(this);
         resetShortLivingLKI();
         applyEffects();
@@ -2731,8 +2734,14 @@ public abstract class GameImpl implements Game {
      */
     @Override
     public boolean checkStateAndTriggered() {
+        if (isSimulation() && Thread.currentThread().isInterrupted()) {
+            throw new SimulationInterruptedException();
+        }
         boolean somethingHappened = false;
         while (!isPaused() && !checkIfGameIsOver()) {
+            if (isSimulation() && Thread.currentThread().isInterrupted()) {
+                throw new SimulationInterruptedException();
+            }
             if (!checkStateBasedActions()) {
                 // nothing happened so check triggers
                 state.handleSimultaneousEvent(this);
