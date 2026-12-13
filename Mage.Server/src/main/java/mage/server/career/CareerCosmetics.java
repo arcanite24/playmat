@@ -38,6 +38,26 @@ public final class CareerCosmetics {
         public String es;
     }
 
+    /** Optional multi-layer and shader-map asset flags for treated card styles (sibling WebPs next to <slug>.webp). */
+    public static class CardStyleLayers {
+        /** transparent foreground cutout (<slug>.fg.webp) for 3D Pop-Out and Layered Diorama */
+        public Boolean fg;
+        /** transparent midground plane (<slug>.mg.webp) for 4-layer NB3 Diorama */
+        public Boolean mg;
+        /** inpainted background plane (<slug>.bg.webp) for Layered Diorama */
+        public Boolean bg;
+        /** transparent floating VFX plane (<slug>.vfx.webp) for 4-layer NB3 Diorama */
+        public Boolean vfx;
+        /** transparent-window CardConjurer frame (<slug>.frame.webp) for Layered Diorama */
+        public Boolean frame;
+        /** half-res channel-packed WebGL map (<slug>.fx.webp): R=foil, G=depth, B=emissive, A=metal */
+        public Boolean fx;
+        /** alpha/luminance mask (<slug>.foil-mask.webp) for CSS Tier-1 board masking */
+        public Boolean foilMask;
+        /** optional max top overhang fraction for 3D Pop-Out (default 0.08) */
+        public Double popoutBleed;
+    }
+
     /** Where a cosmetic comes from. */
     public static class CareerCosmeticSource {
         /** "level", "achievement", "campaign", "mastery", "free", "capsule" (pulled from a machine, or finishing it), "capsuleSet" (finishing a capsule set) or "ladder" (first reaching a ranked rank, the ref) */
@@ -84,6 +104,14 @@ public final class CareerCosmetics {
         /** a card style's card (its English name) and, for card styles and a capsule set's sleeve, the capsule set */
         public String card;
         public String series;
+        /** optional card style layout treatment (full-art, m15, extended, borderless, retro, showcase, popout, diorama) */
+        public String treatment;
+        /** optional CardConjurer frame preset id (M15RegularNew, M15BoxTopper, Borderless, Seventh, ...) */
+        public String frameVariant;
+        /** optional surface finish (matte, foil, etched, gilded, surge, galaxy, neon, lenticular); null defaults to matte */
+        public String finish;
+        /** optional companion layer manifest for multi-layer and shader-driven card styles */
+        public CardStyleLayers layers;
         /** an emote set's stickers (or phrases) */
         public List<CareerSticker> stickers;
         /** a mastery track and rank that give it (else the content says) */

@@ -3,16 +3,20 @@ import { create } from 'zustand';
 import { useLooks } from '../support/supportData';
 import { useSession } from '../stores/session';
 import { useSettings } from '../stores/settings';
+import { catalogItem, useCosmetics } from './cosmeticsCatalog';
+import {
+  finishOf,
+  isFramedTreatment,
+  layerUrlsOf,
+  treatmentOf,
+  type ResolvedCardStyle,
+} from './cardTreatments/types';
 
 /**
- * Card styles (M30): full-art paintings pulled from the capsule machines (career/capsules). A style is worn on one
- * card by name, and then that card is drawn as the painting, with a small overlay (name, cost, power and toughness)
- * so it still reads in play; the rules text is in the zoom and the detail view, and holding Alt (or the detail view's
- * Printed switch) shows the printed card. Like land styles, only the drawing changes: the deck and the game don't.
- *
- * Who wears what comes with each player's look (PlayerLook.cardStyles, filled by the server from what they wear and
- * own). In a match the stage says whose card is whose (CardStyleContext); everywhere else a card shows the account's
- * own styles. The Card styles setting picks everyone's, only mine, or none; painted art off means none.
+ * Card styles (M30 + Atelier treatments): custom card art pulled from the capsule machines (career/capsules).
+ * Existing wave 1-5 styles default to frameless full-art with a matte paper finish; framed treatments (M15, Extended,
+ * Borderless, Retro, Showcase, 3D Pop-Out, Layered Diorama) bake crisp vector frames onto the card so the slim HUD
+ * overlay stays hidden. Holding Alt (or the detail view's Printed switch) always shows the printed card.
  */
 
 export type CardStyleSetting = 'all' | 'mine' | 'off';
@@ -20,7 +24,11 @@ export type CardStyleSetting = 'all' | 'mine' | 'off';
 /** The styles a card's player wears, by card name: given by the match, null everywhere else. */
 export type CardStylesOf = (playerId: string) => Record<string, string> | undefined;
 
+/** Optional surface finish overrides per player, by card name. */
+export type CardStyleFinishesOf = (playerId: string) => Record<string, string> | undefined;
+
 export const CardStyleContext = createContext<CardStylesOf | null>(null);
+export const CardStyleFinishesContext = createContext<CardStyleFinishesOf | null>(null);
 
 /** A card name as its picture's file is named: "Commander's Sphere" is commanders-sphere. */
 export function cardSlug(name: string): string {
@@ -32,6 +40,28 @@ export function cardStyleArt(item: string, card: string): string | undefined {
   const slug = cardSlug(card);
   if (!item.endsWith(`-${slug}`)) return undefined;
   return `/career-art/cardstyle/${item.slice(0, item.length - slug.length - 1)}/${slug}.webp`;
+}
+
+/** Resolve a card style item id into its art URL, layout treatment, surface finish (default matte), and layers. */
+export function resolveCardStyle(
+  item: string,
+  card: string,
+  finishOverride?: string | null,
+): ResolvedCardStyle | undefined {
+  const art = cardStyleArt(item, card);
+  if (!art) return undefined;
+  const entry = catalogItem('cardstyle', item);
+  const treatment = treatmentOf(entry?.treatment);
+  const finish = finishOf(finishOverride ?? entry?.finish);
+  return {
+    item,
+    art,
+    treatment,
+    finish,
+    frameVariant: entry?.frameVariant,
+    framed: isFramedTreatment(treatment),
+    layers: layerUrlsOf(art, entry?.layers),
+  };
 }
 
 /** Holding Alt shows every card as printed. */
@@ -55,20 +85,38 @@ export function useMyCardStyles(): Record<string, string> | undefined {
   return useLooks((state) => state.looks[me]?.cardStyles ?? undefined);
 }
 
+/** Optional finish overrides this account wears per card name. */
+export function useMyCardStyleFinishes(): Record<string, string> | undefined {
+  const me = useSession((state) => state.userName.toLowerCase());
+  return useLooks((state) => state.looks[me]?.cardStyleFinishes ?? undefined);
+}
+
 type StylableFace = { name?: string; isToken?: boolean; faceDown?: boolean; ownerId?: string; controllerId?: string };
 
 /**
- * The painting a card is drawn as, or undefined for the printed card: none for a token, a face-down card, the
- * hidden side, with painted art or card styles off, or while peeking.
+ * Full resolved treatment for a card, or undefined for the printed card: none for a token, a face-down card,
+ * with painted art or card styles off, or while peeking with Alt.
  */
-export function useCardStyle(card: StylableFace | undefined, printed = false): string | undefined {
+export function useResolvedCardStyle(card: StylableFace | undefined, printed = false): ResolvedCardStyle | undefined {
   const stylesOf = useContext(CardStyleContext);
+  const finishesOf = useContext(CardStyleFinishesContext);
   const mine = useMyCardStyles();
+  const myFinishes = useMyCardStyleFinishes();
+  // Subscribe to catalog updates so treatment/finish metadata resolves once the catalog loads.
+  useCosmetics((state) => state.byKey);
   const setting = useSettings((state) => (state.settings.paintedArt ? state.settings.cardStyles : 'off'));
   const peeking = usePeek((state) => state.on);
   if (!card?.name || printed || peeking || setting === 'off' || card.isToken || card.faceDown) return undefined;
   const player = card.ownerId ?? card.controllerId;
   const styles = stylesOf ? (player ? stylesOf(player) : undefined) : mine;
+  const finishes = finishesOf ? (player ? finishesOf(player) : undefined) : myFinishes;
   const item = styles?.[card.name];
-  return item ? cardStyleArt(item, card.name) : undefined;
+  return item ? resolveCardStyle(item, card.name, finishes?.[card.name]) : undefined;
+}
+
+/**
+ * The painting URL a card is drawn as, or undefined for the printed card.
+ */
+export function useCardStyle(card: StylableFace | undefined, printed = false): string | undefined {
+  return useResolvedCardStyle(card, printed)?.art;
 }

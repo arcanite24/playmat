@@ -98,6 +98,29 @@
   z-index: var(--z-held) !important;
 }
 
+.handTilt {
+  position: relative;
+  width: 100%;
+  border-radius: inherit;
+  perspective: 820px;
+}
+
+.handTiltInner {
+  width: 100%;
+  border-radius: inherit;
+  transform-style: preserve-3d;
+  transition: transform 260ms cubic-bezier(0.22, 0.9, 0.3, 1);
+  will-change: transform;
+}
+
+.handTilt[data-tilting] .handTiltInner {
+  transition: transform 70ms linear;
+  transform:
+    rotateY(calc(var(--mx, 0) * 10deg))
+    rotateX(calc(var(--my, 0) * -10deg))
+    translateZ(8px);
+}
+
 @media (hover: none) {
   .card:active {
     transform: translateY(calc(-120px - var(--hand-sink, 0px))) rotate(0deg) scale(1.22);

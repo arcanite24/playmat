@@ -124,6 +124,11 @@ const router = createBrowserRouter([
   ...(import.meta.env.DEV ? [{ path: '/dev/vfx', lazy: () => import('./dev/VfxGallery').then((m) => ({ Component: m.VfxGallery })) }] : []),
   // dev builds only: combat and board effects on a scripted match (#413)
   ...(import.meta.env.DEV ? [{ path: '/dev/combat', lazy: () => import('./dev/CombatScene').then((m) => ({ Component: m.CombatScene })) }] : []),
+  // dev builds only: Atelier custom art treatments & WebGL2 finish lab
+  ...(import.meta.env.DEV ? [
+    { path: '/dev/atelier', lazy: () => import('./career/AtelierLabScreen').then((m) => ({ Component: m.AtelierLabScreen })) },
+    { path: '/atelier', lazy: () => import('./career/AtelierLabScreen').then((m) => ({ Component: m.AtelierLabScreen })) },
+  ] : []),
   {
     element: <SignedIn />,
     errorElement: <RouteError />,

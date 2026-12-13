@@ -526,14 +526,59 @@ button.tile:not(:disabled):hover {
   }
 }
 
-/* a card style's painting, at card proportions */
+/* a card style's treated card preview, at real card proportions */
+.cardStyleCell {
+  position: relative;
+  display: grid;
+}
+
 .cardStyle {
   display: block;
-  width: 64px;
+  width: 72px;
   aspect-ratio: 63 / 88;
-  border-radius: 4px;
-  background: var(--mat-700) center / cover no-repeat;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+  border-radius: 5px;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.45);
+}
+
+.cardStyleTag {
+  font-family: var(--font-print);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brass-ink);
+  opacity: 0.88;
+  text-align: center;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardStyleInspect {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--ink-rgb) / 0.25);
+  background: rgb(var(--shade-rgb) / 0.72);
+  color: var(--ink);
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.cardStyleInspect:hover,
+.cardStyleInspect:focus-visible {
+  opacity: 1;
+  border-color: rgb(var(--brass-rgb) / 0.75);
+  color: var(--brass-ink);
 }
 
 .locked .cardStyle {

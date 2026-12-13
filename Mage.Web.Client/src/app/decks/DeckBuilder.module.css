@@ -600,6 +600,13 @@
   align-items: flex-start;
 }
 
+.inspectColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .inspectFaces {
   display: flex;
   flex-wrap: wrap;
@@ -608,6 +615,62 @@
 
 .inspectFace {
   width: min(340px, 80vw);
+}
+
+.inspectMeta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.inspectBadge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--brass-rgb) / 0.4);
+  background: rgb(var(--shade-rgb) / 0.36);
+  color: var(--brass-ink);
+  font-family: var(--font-print);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.inspectActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.inspectActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--ink-faint);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-print);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.inspectActionBtn:hover {
+  border-color: var(--ink);
+  color: var(--ink-strong);
+}
+
+.inspectActionBtn[aria-pressed='true'] {
+  border-color: rgb(var(--brass-rgb) / 0.7);
+  background: rgb(var(--brass-rgb) / 0.16);
+  color: var(--brass-ink);
 }
 
 .inspectText {

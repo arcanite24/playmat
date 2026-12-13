@@ -1,0 +1,81 @@
+[
+  {
+    "id": "atelier-poc-sol-ring",
+    "slug": "sol-ring",
+    "card": "Sol Ring",
+    "treatment": "m15",
+    "finish": "gilded",
+    "rarity": "rare",
+    "layers": {
+      "fg": false,
+      "bg": false,
+      "frame": false,
+      "fx": true,
+      "foilMask": true
+    }
+  },
+  {
+    "id": "atelier-poc-lightning-bolt",
+    "slug": "lightning-bolt",
+    "card": "Lightning Bolt",
+    "treatment": "retro",
+    "finish": "foil",
+    "rarity": "rare",
+    "layers": {
+      "fg": false,
+      "bg": false,
+      "frame": false,
+      "fx": true,
+      "foilMask": true
+    }
+  },
+  {
+    "id": "atelier-poc-rhystic-study",
+    "slug": "rhystic-study",
+    "card": "Rhystic Study",
+    "treatment": "extended",
+    "finish": "etched",
+    "rarity": "rare",
+    "layers": {
+      "fg": false,
+      "bg": false,
+      "frame": false,
+      "fx": true,
+      "foilMask": true
+    }
+  },
+  {
+    "id": "atelier-poc-atraxa-praetors-voice",
+    "slug": "atraxa-praetors-voice",
+    "card": "Atraxa, Praetors' Voice",
+    "treatment": "popout",
+    "finish": "gilded",
+    "rarity": "mythic",
+    "layers": {
+      "fg": true,
+      "mg": true,
+      "bg": true,
+      "vfx": true,
+      "frame": true,
+      "fx": true,
+      "foilMask": true,
+      "popoutBleed": 0.08
+    }
+  },
+  {
+    "id": "atelier-poc-command-tower",
+    "slug": "command-tower",
+    "card": "Command Tower",
+    "treatment": "diorama",
+    "finish": "lenticular",
+    "rarity": "mythic",
+    "layers": {
+      "fg": true,
+      "bg": true,
+      "frame": true,
+      "fx": true,
+      "foilMask": true,
+      "popoutBleed": 0.08
+    }
+  }
+]

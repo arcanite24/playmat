@@ -3,6 +3,9 @@ import { useState } from 'react';
 import { notify } from '../../stores/toasts';
 import { useT } from '../../i18n';
 import { Button } from '../../ui/Button';
+import { resolveCardStyle } from '../../ui/cardStyles';
+import { CardTreatmentOverlay } from '../../ui/cardTreatments/CardTreatmentOverlay';
+import { TiltCard } from '../../ui/cardTreatments/TiltCard';
 import { equipStyle, useMachines } from './capsuleData';
 import showcase from './ItemShowcase.module.css';
 import styles from './Capsules.module.css';
@@ -50,13 +53,19 @@ export function WearSlot({ card, item, flash, art, onOpen }: {
 }) {
   const t = useT();
   const { worn, busy, toggle } = useWearStyle(card, item);
+  const resolved = resolveCardStyle(item, card);
   const label = onOpen ? t('capsules.look', { name: card }) : t(worn ? 'capsules.takeOff' : 'capsules.wearCard', { card });
   return (
-    <button type="button" className={`${styles.slot} ${onOpen ? showcase.trigger : ''}`} data-have data-worn={worn || undefined}
-      data-flash={flash || undefined} disabled={!onOpen && busy} aria-pressed={onOpen ? undefined : worn} aria-label={label}
-      title={label} data-nav onClick={(event) => (onOpen ? onOpen(event.currentTarget) : void toggle())}>
-      <img src={art} alt="" loading="lazy" draggable={false} />
-      {worn && <span className={styles.wornTag}><Check size={12} aria-hidden="true" />{t('capsules.worn')}</span>}
-    </button>
+    <TiltCard maxDeg={10} disabled={!resolved || resolved.finish === 'matte'}>
+      <button type="button" className={`${styles.slot} ${onOpen ? showcase.trigger : ''}`} data-have data-worn={worn || undefined}
+        data-flash={flash || undefined} disabled={!onOpen && busy} aria-pressed={onOpen ? undefined : worn} aria-label={label}
+        title={label} data-nav onClick={(event) => (onOpen ? onOpen(event.currentTarget) : void toggle())}>
+        <img src={art} alt="" loading="lazy" draggable={false} />
+        {resolved && resolved.finish !== 'matte' && (
+          <CardTreatmentOverlay finish={resolved.finish} layers={resolved.layers} />
+        )}
+        {worn && <span className={styles.wornTag}><Check size={12} aria-hidden="true" />{t('capsules.worn')}</span>}
+      </button>
+    </TiltCard>
   );
 }

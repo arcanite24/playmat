@@ -20,6 +20,7 @@ import { Toaster } from './ui/Toaster';
 import { IconButton } from './ui/Button';
 import { Mark } from './ui/Mark';
 import { Stitch } from './ui/Stitch';
+import { TableLightScope } from './ui/cardTreatments/TableLightScope';
 import styles from './AppShell.module.css';
 
 const NAV: { to: string; label: MessageKey; end?: boolean }[] = [
@@ -224,7 +225,9 @@ export function AppShell() {
         </header>
       )}
       <main className={styles.main}>
-        <Outlet />
+        <TableLightScope>
+          <Outlet />
+        </TableLightScope>
       </main>
       <SocialHost />
       <TableJoinWatch />

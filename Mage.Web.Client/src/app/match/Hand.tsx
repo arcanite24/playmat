@@ -5,6 +5,8 @@ import type { CardView } from '../../protocol/generated/views';
 import { useT } from '../i18n';
 import './matchMessages';
 import { CardFace } from '../ui/CardFace';
+import { useResolvedCardStyle } from '../ui/cardStyles';
+import { useCardStyleFxMode } from '../ui/cardTreatments/TableLightContext';
 import { zoneKeys } from './boardModel';
 import { useFlip } from './flip';
 import { HAND_CARD_WIDTH, placeHand } from './matchLayout';
@@ -285,13 +287,29 @@ interface HandCardProps {
 function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, clickable, selected, pending, sleeve, onPlay, canReorder, slotForClientX, onReorderPreview, onReorder, playLine, libraryOrigin, faceDown, fromZone, revealed, shift, sweeps, onFocus }: HandCardProps) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
+  const handTiltRef = useRef<HTMLDivElement>(null);
   const stage = useStage();
+  const fxMode = useCardStyleFxMode();
+  const resolvedStyle = useResolvedCardStyle(faceDown ? undefined : card);
+  const canTiltInHand = !faceDown && fxMode !== 'still' && Boolean(resolvedStyle && (resolvedStyle.finish !== 'matte' || resolvedStyle.layers.fg));
   const setZoom = useMatchUi((state) => state.setZoom);
   const setDragging = useMatchUi((state) => state.setDragging);
   const [drag, setDrag] = useState<{ dx: number; dy: number; moved: boolean } | null>(null);
   // the gesture lives in a ref: pointer events can arrive faster than React re-renders
   const gesture = useRef<{ startX: number; startY: number; moved: boolean; sweeping?: boolean } | null>(null);
   useFlip(card.cardId ?? card.id, ref, { rotation: rotate, fallbackOrigin: libraryOrigin, shift, posed: lifted });
+
+  useEffect(() => {
+    if (!lifted || drag?.moved) {
+      const el = handTiltRef.current;
+      if (!el) return;
+      delete el.dataset.tilting;
+      el.style.removeProperty('--mx');
+      el.style.removeProperty('--my');
+      el.style.removeProperty('--card-lx');
+      el.style.removeProperty('--card-ly');
+    }
+  }, [lifted, drag?.moved]);
 
   function onPointerDown(event: ReactPointerEvent) {
     if ((!clickable && !canReorder) || event.button !== 0) return;
@@ -301,7 +319,23 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
 
   function onPointerMove(event: ReactPointerEvent) {
     const current = gesture.current;
-    if (!current || current.sweeping) return;
+    if (!current) {
+      if (canTiltInHand && lifted && event.pointerType !== 'touch') {
+        const el = handTiltRef.current;
+        const box = ref.current?.getBoundingClientRect();
+        if (el && box && box.width > 0 && box.height > 0) {
+          const nx = Math.max(-1, Math.min(1, ((event.clientX - box.left) / box.width) * 2 - 1));
+          const ny = Math.max(-1, Math.min(1, ((event.clientY - box.top) / box.height) * 2 - 1));
+          el.style.setProperty('--mx', nx.toFixed(3));
+          el.style.setProperty('--my', ny.toFixed(3));
+          el.style.setProperty('--card-lx', nx.toFixed(3));
+          el.style.setProperty('--card-ly', ny.toFixed(3));
+          el.dataset.tilting = '';
+        }
+      }
+      return;
+    }
+    if (current.sweeping) return;
     const dx = (event.clientX - current.startX) / stage.scale;
     const dy = (event.clientY - current.startY) / stage.scale;
     if (!current.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD && sweeps && sweepsSideways(dx, dy)) {
@@ -390,7 +424,11 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
       data-object-id={card.id}
       data-hidden={faceDown || undefined}
     >
-      <CardFace card={card} sleeve={sleeve} hidden={faceDown} />
+      <div ref={handTiltRef} className={styles.handTilt}>
+        <div className={styles.handTiltInner}>
+          <CardFace card={card} sleeve={sleeve} hidden={faceDown} />
+        </div>
+      </div>
       {!faceDown && clickable && index < 10 && <kbd className={[styles.keyHint, hints ? styles.keyHintShown : ''].join(' ')} aria-hidden="true">{(index + 1) % 10}</kbd>}
       {fromZone && <span className={styles.fromZone} aria-hidden="true">{ZONE_TAG[fromZone]}</span>}
       {revealed && (

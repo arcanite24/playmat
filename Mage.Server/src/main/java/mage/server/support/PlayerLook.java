@@ -42,6 +42,8 @@ public class PlayerLook {
     public java.util.List<String> badges;
     /** the full-art card styles the player wears, card name to style (M30); filled by the server from the capsule shop */
     public java.util.Map<String, String> cardStyles;
+    /** optional surface finish overrides per card name (foil, etched, gilded, surge, galaxy, neon, lenticular) */
+    public java.util.Map<String, String> cardStyleFinishes;
     /**
      * the token pictures the player chose (#226): a token's name (Goblin, Treasure) to its picture in the web client's
      * token lists, "SET/Name" or "SET/Name/number". Free for everyone; shown to the whole table.
@@ -58,7 +60,9 @@ public class PlayerLook {
     boolean isEmpty() {
         return sleeve == null && cloth == null && avatar == null && frame == null && commandFrame == null && title == null && flair == null && pet == null
                 && arrow == null && spark == null && stamp == null && lands == null && (badges == null || badges.isEmpty())
-                && (cardStyles == null || cardStyles.isEmpty()) && (tokens == null || tokens.isEmpty())
+                && (cardStyles == null || cardStyles.isEmpty())
+                && (cardStyleFinishes == null || cardStyleFinishes.isEmpty())
+                && (tokens == null || tokens.isEmpty())
                 && (deckTokens == null || deckTokens.isEmpty());
     }
 }

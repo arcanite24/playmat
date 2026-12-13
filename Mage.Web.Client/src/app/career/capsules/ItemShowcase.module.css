@@ -42,6 +42,8 @@
 .root[data-rarity='uncommon'] { --glare: 0.36; --spark-color: #cfe4ef; }
 .root[data-rarity='rare'] { --glare: 0.42; --spark-color: var(--brass-ink); }
 .root[data-rarity='mythic'] { --glare: 0.46; --spark-color: var(--copper-ink); }
+/* Matte cardstyles render clean paper stock glare instead of brass foil shine */
+.root[data-kind='cardstyle'][data-finish='matte'] { --glare: 0.22; }
 .root[data-locked] { --glare: 0.2; }
 
 /* ---- the room: dark, with the item's own colour in the air */
@@ -211,6 +213,19 @@
   transform: translateZ(0);
 }
 
+/* Pop-out and exploded-layer cardstyles break outside the clipped frame box in 3D */
+.root[data-popout] .piece {
+  overflow: visible;
+  contain: none;
+  background: transparent;
+  transform-style: preserve-3d;
+}
+
+.root[data-exploded] .piece {
+  box-shadow: none;
+  background: transparent;
+}
+
 /* the picture sits in a window a little larger than the piece and slides against the turn: depth inside the frame */
 .window {
   position: absolute;
@@ -311,15 +326,15 @@
   box-shadow: inset 0 0 0 1px rgb(var(--gloss-rgb) / 0.14), inset 0 1px 0 rgb(var(--gloss-rgb) / 0.25);
 }
 
-.root[data-rarity='rare'] .rim {
+.root[data-rarity='rare']:not([data-finish='matte']) .rim {
   padding: 2px;
   background: linear-gradient(calc(135deg + var(--mx) * 40deg), #fff1c2, var(--brass) 30%, #6d5426 60%, var(--brass-ink));
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   box-shadow: none;
 }
 
-/* mythic: a copper edge with light running round it */
-.root[data-rarity='mythic'] .rim {
+/* mythic: a copper edge with light running round it (skip when matte cardstock) */
+.root[data-rarity='mythic']:not([data-finish='matte']) .rim {
   padding: 2.5px;
   background: conic-gradient(from var(--rim-turn), var(--copper) 0deg, #ffe2c4 40deg, var(--copper) 90deg, #6e2c12 180deg, var(--copper-ink) 270deg, var(--copper) 360deg);
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -344,8 +359,8 @@
   animation: glint 3.6s 900ms ease-in-out infinite;
 }
 
-.root[data-rarity='rare'] .glint,
-.root[data-rarity='mythic'] .glint {
+.root[data-rarity='rare']:not([data-finish='matte']) .glint,
+.root[data-rarity='mythic']:not([data-finish='matte']) .glint {
   display: block;
 }
 
@@ -532,8 +547,65 @@
   pointer-events: none;
 }
 
-.root[data-locked][data-phase='open'] .piece::after {
+.root[data-locked][data-phase='open'] .piece::after,
+.root[data-finish='matte'][data-phase='open'] .piece::after,
+.root[data-popout][data-phase='open'] .piece::after {
   content: none;
+}
+
+.treatmentRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.treatmentPill,
+.finishPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-print);
+  font-size: var(--text-xs, 12px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid rgb(var(--ink-rgb) / 0.22);
+  background: rgb(var(--ink-rgb) / 0.07);
+  color: var(--ink);
+}
+
+.finishPill:not([data-finish='matte']) {
+  border-color: color-mix(in srgb, var(--rarity) 55%, transparent);
+  background: color-mix(in srgb, var(--rarity) 16%, transparent);
+  color: var(--ink-strong);
+}
+
+.loupeButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  min-height: 38px;
+  border-radius: 8px;
+  border: 1px solid rgb(var(--ink-rgb) / 0.25);
+  background: rgb(var(--ink-rgb) / 0.08);
+  color: var(--ink-strong);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.loupeButton:hover {
+  background: rgb(var(--ink-rgb) / 0.14);
+}
+
+.loupeButton[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 
 @keyframes fade-in {

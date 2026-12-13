@@ -54,7 +54,12 @@ for (const set of content.sets) {
     items: [
       ...set.items.map((item) => {
         if (!isMixed) {
-          return { id: item.id.slice(set.id.length + 1), subject: item.subject };
+          return {
+            id: item.id.slice(set.id.length + 1),
+            card: item.card,
+            ...(item.cardRef ? { cardRef: item.cardRef } : {}),
+            subject: item.subject,
+          };
         }
         const layout = MIXED_LAYOUT[item.kind] ?? { dir: item.kind ?? 'cardstyle', size: '512x512', rule: '' };
         return {

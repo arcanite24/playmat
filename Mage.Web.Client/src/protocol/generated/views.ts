@@ -449,6 +449,17 @@ export interface CareerCard {
     setCode?: string;
 }
 
+export interface CardStyleLayers {
+    bg?: boolean;
+    fg?: boolean;
+    foilMask?: boolean;
+    frame?: boolean;
+    fx?: boolean;
+    mg?: boolean;
+    popoutBleed?: number;
+    vfx?: boolean;
+}
+
 export interface CareerCatalogItem {
     accent?: string;
     card?: string;
@@ -456,10 +467,13 @@ export interface CareerCatalogItem {
     dark?: string;
     dye?: string;
     es?: string;
+    finish?: string;
+    frameVariant?: string;
     free?: boolean;
     id?: string;
     kind?: string;
     ladder?: string;
+    layers?: CardStyleLayers;
     light?: string;
     mastery?: string;
     name?: string;
@@ -474,6 +488,7 @@ export interface CareerCatalogItem {
     sources?: CareerCosmeticSource[];
     stickers?: CareerSticker[];
     style?: string;
+    treatment?: string;
 }
 
 export interface CareerChallenge {
@@ -707,6 +722,7 @@ export interface CareerLiveQuest {
 }
 
 export interface CareerMachine {
+    archived?: boolean;
     blurb?: string;
     blurbEs?: string;
     cabinet?: CareerCabinet;
@@ -727,14 +743,21 @@ export interface CareerMachineItem {
     dark?: string;
     dye?: string;
     es?: string;
+    fgPrompt?: string;
+    finish?: string;
+    foilPrompt?: string;
+    frameVariant?: string;
     id?: string;
     kind?: string;
+    layers?: CardStyleLayers;
     light?: string;
     name?: string;
+    rarity?: string;
     ring?: string;
     shades?: string[];
     style?: string;
     subject?: string;
+    treatment?: string;
 }
 
 export interface CareerMachineSet {
@@ -2273,6 +2296,7 @@ export interface PlayerLook {
     arrow?: string;
     avatar?: string;
     badges?: string[];
+    cardStyleFinishes?: { [index: string]: string };
     cardStyles?: { [index: string]: string };
     cloth?: string;
     commandFrame?: string;

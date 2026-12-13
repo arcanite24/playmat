@@ -60,6 +60,20 @@ public final class CareerCapsules {
         public String card;
         /** what the picture shows (the art prompt) */
         public String subject;
+        /** optional explicit rarity (common, uncommon, rare, mythic); null defaults to rare in the catalog */
+        public String rarity;
+        /** optional layout treatment (full-art, m15, extended, borderless, retro, showcase, popout, diorama) */
+        public String treatment;
+        /** optional CardConjurer frame preset id */
+        public String frameVariant;
+        /** optional surface finish (matte, foil, etched, gilded, surge, galaxy, neon, lenticular); null defaults to matte */
+        public String finish;
+        /** optional offline SAM 3 prompt for semantic foil / emissive masking */
+        public String foilPrompt;
+        /** optional offline SAM 3 / Nano Banana 3 prompt for pop-out foreground cutout */
+        public String fgPrompt;
+        /** optional layer manifest flags for multi-layer and shader-driven treatments */
+        public CareerCosmetics.CardStyleLayers layers;
         /** optional look metadata for mixed items */
         public String color;
         public String dye;
@@ -90,6 +104,8 @@ public final class CareerCapsules {
         public String id;
         /** the wave it came in; the shop shows the newest first */
         public int wave;
+        /** true when the machine has moved into the Legacy Archive vault (still pullable) */
+        public Boolean archived;
         public String name;
         public String es;
         public String blurb;
@@ -200,6 +216,7 @@ public final class CareerCapsules {
     private static class IndexEntry {
         String id;
         int wave;
+        Boolean archived;
     }
 
     private static CareerCapsules load() throws IOException {
@@ -213,9 +230,30 @@ public final class CareerCapsules {
                 throw new IOException("machines/" + entry.id + ".json holds machine " + machine.id);
             }
             machine.wave = entry.wave;
+            machine.archived = Boolean.TRUE.equals(entry.archived) ? Boolean.TRUE : null;
             machines.add(machine);
         }
-        machines.sort((a, b) -> Integer.compare(b.wave, a.wave));
+        String extra = System.getProperty("playmat.extraMachines", "").trim();
+        if (!extra.isEmpty()) {
+            Set<String> seen = new HashSet<>();
+            for (CareerMachine m : machines) {
+                seen.add(m.id);
+            }
+            for (String rawId : extra.split(",")) {
+                String id = rawId.trim();
+                if (id.isEmpty() || seen.contains(id)) {
+                    continue;
+                }
+                CareerMachine machine = gson.fromJson(text("machines/" + id + ".json"), CareerMachine.class);
+                machine.archived = null;
+                machines.add(machine);
+                seen.add(id);
+            }
+        }
+        machines.sort((a, b) -> {
+            int byArchive = Boolean.compare(Boolean.TRUE.equals(a.archived), Boolean.TRUE.equals(b.archived));
+            return byArchive != 0 ? byArchive : Integer.compare(b.wave, a.wave);
+        });
         return new CareerCapsules(machines);
     }
 
@@ -278,7 +316,7 @@ public final class CareerCapsules {
                     style.id = item.id;
                     style.name = item.name != null ? item.name : item.card;
                     style.es = item.es != null ? item.es : style.name;
-                    style.rarity = "rare";
+                    style.rarity = item.rarity != null ? item.rarity : "rare";
                     style.color = item.color != null ? item.color : set.capsule;
                     style.dye = item.dye;
                     style.shades = item.shades;
@@ -289,6 +327,10 @@ public final class CareerCapsules {
                     style.style = item.style;
                     if (CARD_STYLE.equals(itemKind)) {
                         style.card = item.card;
+                        style.treatment = item.treatment;
+                        style.frameVariant = item.frameVariant;
+                        style.finish = item.finish;
+                        style.layers = item.layers;
                     }
                     style.series = set.id;
                     style.sources.add(new CareerCosmetics.CareerCosmeticSource("capsule", machine.id, 0));

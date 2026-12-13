@@ -1,4 +1,4 @@
-import { Crown, Heart, Lock, PawPrint, Shuffle, Sparkles, Stamp } from 'lucide-react';
+import { Crown, Eye, Heart, Lock, PawPrint, Shuffle, Sparkles, Stamp } from 'lucide-react';
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { CareerAchievement, CareerCatalogItem, CareerLevelTrack, CareerPetProgress } from '../../protocol/generated/views';
 import { registerMessages, useI18n, useT, type MessageKey } from '../i18n';
@@ -13,9 +13,12 @@ import { useThankYou, type ThankYou } from '../support/supportData';
 import { CardFace } from '../ui/CardFace';
 import { catalogName, catalogOf, rarityOf, RARITY_COLORS, useCatalog, type CatalogKind } from '../ui/cosmeticsCatalog';
 import { LandStyleContext, PAINTED_STYLE } from '../ui/landStyles';
-import { cardStyleArt, useMyCardStyles } from '../ui/cardStyles';
+import { resolveCardStyle, useMyCardStyles } from '../ui/cardStyles';
+import { TiltCard } from '../ui/cardTreatments/TiltCard';
+import { FINISH_LABELS, TREATMENT_LABELS } from '../ui/cardTreatments/types';
 import { Link } from 'react-router-dom';
 import { equipStyle } from './capsules/capsuleData';
+import { ItemShowcase, type ShowcaseItem } from './capsules/ItemShowcase';
 import { Art } from './Art';
 import { setPetStyle, useCareerAchievements, useCareerLevels, useCareerLook, useCareerPets, type CareerLook } from './careerData';
 import { CareerAvatar } from './CareerScreen';
@@ -640,6 +643,7 @@ function CardStyleShelf({ shelf, catalog }: ShelfProps) {
   const sets = [...new Set(styles_.map((item) => item.series ?? ''))];
   const setName = (series: string) => catalogName(catalog.find((item) => item.kind === 'sleeve' && item.series === series), shelf.locale) || series;
   const [busy, setBusy] = useState(false);
+  const [inspecting, setInspecting] = useState<{ item: ShowcaseItem; from: HTMLElement } | null>(null);
   const wear = (card: string, item: string | null) => {
     if (busy) return;
     setBusy(true);
@@ -654,15 +658,64 @@ function CardStyleShelf({ shelf, catalog }: ShelfProps) {
             {styles_.filter((item) => item.series === series).map((item) => {
               const card = item.card ?? item.name ?? '';
               const on = worn[card] === item.id;
+              const owned = shelf.owns(item);
+              const resolved = item.id ? resolveCardStyle(item.id, card) : undefined;
+              const isSpecial = Boolean(resolved && (resolved.framed || resolved.finish !== 'matte'));
               return (
-                <Tile key={item.id} shelf={shelf} item={item} on={on} onPick={() => wear(card, on ? null : item.id!)}>
-                  <span className={styles.cardStyle} style={{ backgroundImage: `url(${cardStyleArt(item.id!, card)})` }} />
-                </Tile>
+                <div key={item.id} className={styles.cardStyleCell}>
+                  <Tile shelf={shelf} item={item} on={on} onPick={() => wear(card, on ? null : item.id!)}>
+                    <TiltCard className={styles.cardStyle} disabled={!owned || !isSpecial} maxDeg={10}>
+                      <CardFace card={{ name: card }} size="small" treatmentOverride={resolved} />
+                    </TiltCard>
+                    {isSpecial && resolved && (
+                      <span className={styles.cardStyleTag}>
+                        {TREATMENT_LABELS[resolved.treatment]} · {FINISH_LABELS[resolved.finish]}
+                      </span>
+                    )}
+                  </Tile>
+                  {owned && resolved && (
+                    <button
+                      type="button"
+                      className={styles.cardStyleInspect}
+                      aria-label={`Inspect ${card} in 3D`}
+                      title={`Inspect ${card} in 3D`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setInspecting({
+                          item: {
+                            kind: 'cardstyle',
+                            id: item.id ?? '',
+                            card,
+                            art: resolved.art,
+                            name: card,
+                            rarity: rarityOf(item),
+                            treatment: resolved.treatment,
+                            finish: resolved.finish,
+                            layers: resolved.layers,
+                            source: setName(series),
+                            note: `${TREATMENT_LABELS[resolved.treatment]} · ${FINISH_LABELS[resolved.finish]}`,
+                          },
+                          from: event.currentTarget,
+                        });
+                      }}
+                    >
+                      <Eye size={13} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
         </ShelfPanel>
       ))}
+      {inspecting && (
+        <ItemShowcase
+          key={inspecting.item.id}
+          item={inspecting.item}
+          origin={inspecting.from}
+          onClose={() => setInspecting(null)}
+        />
+      )}
     </>
   );
 }

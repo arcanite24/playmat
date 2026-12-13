@@ -1,0 +1,48 @@
+.host {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--card-ratio, 63 / 88);
+  perspective: 1100px;
+}
+
+.interactive {
+  cursor: grab;
+}
+
+.tilt {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform:
+    rotateY(calc(var(--mx, 0) * var(--hero-tilt, 14deg)))
+    rotateX(calc(var(--my, 0) * var(--hero-tilt, 14deg) * -1));
+  transition: transform 90ms linear;
+  will-change: transform;
+}
+
+.host[data-exploded] .tilt {
+  transform:
+    rotateY(calc(var(--mx, 0) * 16deg))
+    rotateX(calc(var(--my, 0) * -10deg));
+}
+
+.host[data-exploded] .surface {
+  box-shadow: none;
+  background: transparent;
+}
+
+.surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--card-radius) / calc(var(--card-radius) * 63 / 88);
+  overflow: hidden;
+  box-shadow:
+    calc(var(--mx, 0) * -12px) calc(14px + var(--my, 0) * -8px) 28px rgb(0 0 0 / 0.48),
+    0 2px 10px rgb(0 0 0 / 0.28);
+}
+
+.surface[data-popout] {
+  overflow: visible;
+  transform-style: preserve-3d;
+}
