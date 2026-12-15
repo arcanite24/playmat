@@ -1019,11 +1019,10 @@ public class GameController implements GameCallback {
     }
 
     /**
-     * Takes back the player's last mana taps, as the desktop client offers it: only with an empty stack and outside a
-     * payment. Mid-payment the stored bookmark is the state before the spell, so an undo there restored the board while
-     * the cast kept collecting its cost, and the half-cast spell later resolved or vanished. A waiting human player runs
-     * it on the game thread, so the update that follows is built from the restored state (built here, the view would
-     * be the last cached one and the board would not change on screen).
+     * Takes back the player's last mana taps while waiting at priority (empty stack or responding to spells on the
+     * stack), never mid-cast or mid-payment. Mid-payment or during target/mode selection the stored bookmark is the
+     * state before the spell, so an undo there would restore the board while the cast kept collecting its cost. A
+     * waiting human player runs it on the game thread so the update that follows reflects the restored state.
      */
     private void undo(UUID playerId) {
         Player player = playerId == null ? null : game.getPlayer(playerId);
@@ -1032,7 +1031,10 @@ public class GameController implements GameCallback {
         }
         java.util.function.Consumer<Game> undo = g -> {
             Player undoing = g.getPlayer(playerId);
-            if (undoing != null && !undoing.isInPayManaMode() && g.getStack().isEmpty()) {
+            boolean safe = undoing != null
+                    && !undoing.isInPayManaMode()
+                    && (undoing.isHuman() ? undoing.isWaitingForPriority() : g.getStack().isEmpty());
+            if (safe) {
                 g.undo(playerId);
             }
         };
