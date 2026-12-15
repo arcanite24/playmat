@@ -4,6 +4,7 @@ import mage.abilities.Ability;
 import mage.abilities.effects.ReplacementEffectImpl;
 import mage.constants.Duration;
 import mage.constants.Outcome;
+import mage.constants.Zone;
 import mage.counters.CounterType;
 import mage.filter.FilterSpell;
 import mage.filter.StaticFilters;
@@ -46,7 +47,7 @@ class AddCounterNextSpellEffect extends ReplacementEffectImpl {
     private final int amount;
 
     AddCounterNextSpellEffect(int amount) {
-        super(Duration.EndOfStep, Outcome.BoostCreature);
+        super(Duration.EndOfTurn, Outcome.BoostCreature);
         this.amount = amount;
         staticText = "that creature enters with " + CardUtil.numberToText(amount, "an") +
                 " additional +1/+1 counter" + (amount > 1 ? "s" : "") + " on it";
@@ -65,7 +66,12 @@ class AddCounterNextSpellEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Spell spell = (Spell) getValue("spellCast");
-        return spell != null && event.getTargetId().equals(spell.getCard().getId());
+        if (spell == null || !event.getTargetId().equals(spell.getCard().getId())) {
+            return false;
+        }
+        EntersTheBattlefieldEvent etb = (EntersTheBattlefieldEvent) event;
+        return etb.getFromZone() == Zone.STACK
+                && game.getState().getZoneChangeCounter(event.getTargetId()) == spell.getZoneChangeCounter(game);
     }
 
     @Override

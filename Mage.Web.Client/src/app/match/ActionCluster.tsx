@@ -46,6 +46,11 @@ export interface ActionClusterProps {
   /** Arena's pass turn (">>"): every priority passed until this turn ends */
   passTurn?: boolean;
   onPassTurn?(on: boolean): void;
+  /** active server-side skip action (e.g. F9 Pass to my next turn), shown as a cancelable pill */
+  activeSkip?: PlayerAction | null;
+  onCancelSkip?(): void;
+  /** standing "Always yes/no/first/last" indicator pill for this game */
+  autoAnswers?: ReactNode;
   /** the last answer got no reaction from the server in time */
   stalled?: boolean;
   onResend?(): void;
@@ -59,11 +64,11 @@ export interface ActionClusterProps {
   onCommand(command: Command): void;
 }
 
-const PASS_AHEAD: { id: BindActionId; label: string; action: PlayerAction }[] = [
-  { id: 'passEndTurn', label: 'Pass to end of turn', action: 'PASS_PRIORITY_UNTIL_TURN_END_STEP' },
-  { id: 'passNextTurn', label: 'Pass to next turn', action: 'PASS_PRIORITY_UNTIL_NEXT_TURN' },
-  { id: 'passMyTurn', label: 'Pass to my next turn', action: 'PASS_PRIORITY_UNTIL_MY_NEXT_TURN' },
-  { id: 'resolveStack', label: 'Resolve the stack', action: 'PASS_PRIORITY_UNTIL_STACK_RESOLVED' },
+const PASS_AHEAD: { id: BindActionId; label: string; activeLabel: string; action: PlayerAction }[] = [
+  { id: 'passEndTurn', label: 'Pass to end of turn', activeLabel: 'Skipping to end of turn', action: 'PASS_PRIORITY_UNTIL_TURN_END_STEP' },
+  { id: 'passNextTurn', label: 'Pass to next turn', activeLabel: 'Skipping to next turn', action: 'PASS_PRIORITY_UNTIL_NEXT_TURN' },
+  { id: 'passMyTurn', label: 'Pass to my next turn', activeLabel: 'Skipping to your turn', action: 'PASS_PRIORITY_UNTIL_MY_NEXT_TURN' },
+  { id: 'resolveStack', label: 'Resolve the stack', activeLabel: 'Resolving stack', action: 'PASS_PRIORITY_UNTIL_STACK_RESOLVED' },
 ];
 
 const MATCH_ACTIONS: readonly BindActionId[] = [
@@ -77,6 +82,7 @@ const MATCH_ACTIONS: readonly BindActionId[] = [
   'passNextTurn',
   'passMyTurn',
   'resolveStack',
+  'cancelSkip',
 ];
 
 /** A secondary button's keys for its tooltip: its own shortcut (Undo, Cancel) and secondary / Alt number. */
@@ -99,7 +105,7 @@ const HOLD_PASS_BEAT_MS = 120;
 /** The decision corner: what the game is asking, and the one big button that answers it. */
 export function ActionCluster({
   interaction, awaiting, status, canAct, special, holdingPriority, undoable = false, autoPassing = false, fullControl = false, onFullControl,
-  passTurn = false, onPassTurn, extra,
+  passTurn = false, onPassTurn, activeSkip = null, onCancelSkip, autoAnswers, extra,
   stalled = false, onResend, onResync, conceding = null, warning = null, cards = null, onCommand,
 }: ActionClusterProps) {
   const t = useT();
@@ -235,10 +241,21 @@ export function ActionCluster({
         onFullControl(!fullControl);
         return true;
       }
+      if (actionId === 'cancelSkip') {
+        if (onCancelSkip) onCancelSkip();
+        else onCommand({ type: 'action', action: 'PASS_PRIORITY_CANCEL_ALL_ACTIONS' });
+        return true;
+      }
       if (interaction.mode === 'priority' || interaction.mode === 'waiting') {
         const ahead = PASS_AHEAD.find((item) => item.id === actionId);
         if (ahead) {
-          onCommand({ type: 'action', action: ahead.action });
+          // Pressing the same skip shortcut again (e.g. F9 twice) cancels the active skip.
+          if (activeSkip === ahead.action) {
+            if (onCancelSkip) onCancelSkip();
+            else onCommand({ type: 'action', action: 'PASS_PRIORITY_CANCEL_ALL_ACTIONS' });
+          } else {
+            onCommand({ type: 'action', action: ahead.action });
+          }
           return true;
         }
       }
@@ -266,9 +283,24 @@ export function ActionCluster({
         return;
       } else if (ctrlZ && !awaiting && matchesActionKey(binds, 'undo', event)) {
         command = ctrlZ.command;
+      } else if (matchesActionKey(binds, 'cancelSkip', event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (onCancelSkip) onCancelSkip();
+        else onCommand({ type: 'action', action: 'PASS_PRIORITY_CANCEL_ALL_ACTIONS' });
+        return;
       } else if (interaction.mode === 'priority' || interaction.mode === 'waiting') {
         const ahead = PASS_AHEAD.find((item) => matchesActionKey(binds, item.id, event));
-        if (ahead) command = { type: 'action', action: ahead.action };
+        if (ahead) {
+          if (activeSkip === ahead.action) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (onCancelSkip) onCancelSkip();
+            else onCommand({ type: 'action', action: 'PASS_PRIORITY_CANCEL_ALL_ACTIONS' });
+            return;
+          }
+          command = { type: 'action', action: ahead.action };
+        }
       }
       if (!command && !key && onFullControl && binds.fullControl.primary?.kind !== 'modifiers' && matchesActionKey(binds, 'fullControl', event)) {
         event.preventDefault();
@@ -306,7 +338,7 @@ export function ActionCluster({
       window.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener(BIND_ACTION_EVENT, onBindAction);
     };
-  }, [binds, main, primaryShortcut, secondary, cancel, ctrlZ, awaiting, autoPassing, canAct, interaction.mode, onCommand, passTurn, onPassTurn, fullControl, onFullControl]);
+  }, [binds, main, primaryShortcut, secondary, cancel, ctrlZ, awaiting, autoPassing, canAct, interaction.mode, onCommand, passTurn, onPassTurn, fullControl, onFullControl, activeSkip, onCancelSkip]);
 
   // Modifier-only chords (default Ctrl+Shift) lock full control on or off when released without any other key
   useEffect(() => {
@@ -348,6 +380,12 @@ export function ActionCluster({
   const headline = deciding ? interaction.headline : status ?? interaction.headline;
   const passAhead = canAct && (interaction.mode === 'priority' || interaction.mode === 'waiting');
 
+  const activeSkipEntry = activeSkip ? PASS_AHEAD.find((item) => item.action === activeSkip) ?? null : null;
+  const cancelSkip = () => {
+    if (onCancelSkip) onCancelSkip();
+    else onCommand({ type: 'action', action: 'PASS_PRIORITY_CANCEL_ALL_ACTIONS' });
+  };
+
   return (
     <section className={styles.cluster} aria-label="Your decision" aria-live="polite" data-pad data-turn>
       {headline && (
@@ -356,12 +394,27 @@ export function ActionCluster({
           <PromptText text={headline} />
         </p>
       )}
-      {fullControl && canAct && (
-        <KeyTip keys={formatActionKeyboard(binds.fullControl) || null} label="Turn full control off">
-          <button type="button" className={styles.fullControl} onClick={() => onFullControl?.(false)}>
-            Full control
-          </button>
-        </KeyTip>
+      {(fullControl || activeSkipEntry || autoAnswers) && canAct && (
+        <div className={styles.statusPills}>
+          {activeSkipEntry && (
+            <KeyTip
+              keys={[formatActionKeyboard(binds.cancelSkip), formatActionKeyboard(binds[activeSkipEntry.id])].filter(Boolean).join(' / ') || null}
+              label="Cancel active skip"
+            >
+              <button type="button" className={styles.activeSkip} onClick={cancelSkip}>
+                {activeSkipEntry.activeLabel} · Cancel
+              </button>
+            </KeyTip>
+          )}
+          {autoAnswers}
+          {fullControl && (
+            <KeyTip keys={formatActionKeyboard(binds.fullControl) || null} label="Turn full control off">
+              <button type="button" className={styles.fullControl} onClick={() => onFullControl?.(false)}>
+                Full control
+              </button>
+            </KeyTip>
+          )}
+        </div>
       )}
       {activeHoldingSpace && (
         <p className={styles.holdPass} role="status">
@@ -447,12 +500,22 @@ export function ActionCluster({
               <DropdownMenu.Content className={styles.menu} side="top" align="end" sideOffset={8}>
                 {PASS_AHEAD.map((item) => {
                   const keyLabel = formatActionKeyboard(binds[item.id]);
+                  const isActive = activeSkip === item.action;
                   return (
-                    <DropdownMenu.Item key={item.action} className={styles.menuItem} onSelect={() => onCommand({ type: 'action', action: item.action })}>
-                      {item.label}{keyLabel && <kbd>{keyLabel}</kbd>}
+                    <DropdownMenu.Item
+                      key={item.action}
+                      className={styles.menuItem}
+                      onSelect={() => (isActive ? cancelSkip() : onCommand({ type: 'action', action: item.action }))}
+                    >
+                      {isActive ? `${item.label} (active, click to cancel)` : item.label}
+                      {keyLabel && <kbd>{keyLabel}</kbd>}
                     </DropdownMenu.Item>
                   );
                 })}
+                <DropdownMenu.Item className={styles.menuItem} onSelect={cancelSkip}>
+                  Cancel active skip
+                  {formatActionKeyboard(binds.cancelSkip) && <kbd>{formatActionKeyboard(binds.cancelSkip)}</kbd>}
+                </DropdownMenu.Item>
                 <DropdownMenu.Separator className={styles.menuRule} />
                 <DropdownMenu.CheckboxItem
                   className={styles.menuItem}

@@ -17,6 +17,7 @@ export type BindActionId =
   | 'passNextTurn'
   | 'passMyTurn'
   | 'resolveStack'
+  | 'cancelSkip'
   | 'mute'
   | 'zoomIn'
   | 'zoomOut'
@@ -162,6 +163,11 @@ export const KEYBIND_ACTIONS: readonly BindActionMeta[] = [
     id: 'resolveStack',
     category: 'passAhead',
     defaults: { primary: { kind: 'key', code: 'F10', key: 'F10' }, gamepad: null },
+  },
+  {
+    id: 'cancelSkip',
+    category: 'passAhead',
+    defaults: { primary: { kind: 'key', code: 'F3', key: 'F3' }, gamepad: null },
   },
   {
     id: 'mute',

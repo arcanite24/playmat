@@ -27,6 +27,8 @@ import styles from './GameLog.module.css';
 const MAX_LINES = 1500;
 /** a pinned log stays open while the player plays; kept in this browser */
 const PINNED_KEY = 'playmat.logPinned';
+/** distance from the bottom of the scroll list that still counts as pinned to the latest line */
+const STICKY_BOTTOM_PX = 32;
 
 const ICONS: Record<LogIcon, LucideIcon> = {
   turn: Dot,
@@ -201,6 +203,10 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
   const list = useRef<HTMLOListElement>(null);
   const drawer = useRef<HTMLElement>(null);
   const toggleRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
+  const prevRowCount = useRef(0);
+  const [scrolledUp, setScrolledUp] = useState(false);
+  const [unseenRows, setUnseenRows] = useState(0);
   // an open log closes on Escape or a click elsewhere on the table, unless it's pinned (#249)
   useEffect(() => {
     if (!open || pinned) return;
@@ -249,9 +255,47 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, chat.unread]);
 
+  // Reset sticky-bottom when opening the log or switching scope so the latest lines are visible.
   useEffect(() => {
+    if (!open) return;
+    stickToBottom.current = true;
+    setScrolledUp(false);
+    setUnseenRows(0);
+    prevRowCount.current = shownRows.length;
     list.current?.scrollTo({ top: list.current.scrollHeight });
-  }, [shownRows.length, open, scope]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, scope]);
+
+  // Only auto-scroll on new rows when the player is already near the bottom of the log.
+  useEffect(() => {
+    if (!open) {
+      prevRowCount.current = shownRows.length;
+      return;
+    }
+    const delta = shownRows.length - prevRowCount.current;
+    prevRowCount.current = shownRows.length;
+    if (stickToBottom.current) {
+      list.current?.scrollTo({ top: list.current.scrollHeight });
+    } else if (delta > 0) {
+      setUnseenRows((count) => count + delta);
+    }
+  }, [shownRows.length, open]);
+
+  const onListScroll = () => {
+    const el = list.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= STICKY_BOTTOM_PX;
+    stickToBottom.current = atBottom;
+    setScrolledUp(!atBottom);
+    if (atBottom) setUnseenRows(0);
+  };
+
+  const jumpToLatest = () => {
+    stickToBottom.current = true;
+    setScrolledUp(false);
+    setUnseenRows(0);
+    list.current?.scrollTo({ top: list.current.scrollHeight });
+  };
 
   return (
     <>
@@ -316,20 +360,27 @@ export function GameLog({ gameId, notices, canChat, view, replayLog, delayMs = 0
               ))}
             </div>
           )}
-          <ol ref={list} className={styles.lines}>
-            {shownRows.length === 0 && (
-              <li className={styles.empty}>
-                {scope === 'recent' ? 'Nothing has happened since your last turn yet.' : "The game's events will show here."}
-              </li>
-            )}
-            {shownRows.map((row) => (row.kind === 'separator'
-              ? (
-                <li key={row.key} className={[styles.separator, row.mine ? styles.separatorMine : ''].join(' ')}>
-                  <span>Turn {row.turn}{row.player ? ` · ${row.mine ? 'You' : row.player}` : ''}</span>
+          <div className={styles.listWrap}>
+            <ol ref={list} className={styles.lines} onScroll={onListScroll}>
+              {shownRows.length === 0 && (
+                <li className={styles.empty}>
+                  {scope === 'recent' ? 'Nothing has happened since your last turn yet.' : "The game's events will show here."}
                 </li>
-              )
-              : <LogLine key={row.key} entry={row.entry} cards={cards} />))}
-          </ol>
+              )}
+              {shownRows.map((row) => (row.kind === 'separator'
+                ? (
+                  <li key={row.key} className={[styles.separator, row.mine ? styles.separatorMine : ''].join(' ')}>
+                    <span>Turn {row.turn}{row.player ? ` · ${row.mine ? 'You' : row.player}` : ''}</span>
+                  </li>
+                )
+                : <LogLine key={row.key} entry={row.entry} cards={cards} />))}
+            </ol>
+            {scrolledUp && (
+              <button type="button" className={styles.jumpLatest} onClick={jumpToLatest}>
+                {unseenRows > 0 ? `Jump to latest (${unseenRows} new)` : 'Jump to latest'}
+              </button>
+            )}
+          </div>
           {canChat && (
             <footer className={styles.foot}>
               <div className={styles.emotes}>

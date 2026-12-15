@@ -47,7 +47,7 @@ export function KeyboardShortcuts({ open, onOpenChange }: { open: boolean; onOpe
     { keys: withPad(formatActionKeyboard(binds.fullControl), binds.fullControl.gamepad, unbound), label: 'match.shortcuts.control' },
     { keys: withPad(formatActionKeyboard(binds.passTurn), binds.passTurn.gamepad, unbound), label: 'match.shortcuts.passTurn' },
     {
-      keys: [binds.passEndTurn, binds.passNextTurn, binds.passMyTurn, binds.resolveStack]
+      keys: [binds.passEndTurn, binds.passNextTurn, binds.passMyTurn, binds.resolveStack, binds.cancelSkip]
         .map((b) => formatActionKeyboard(b))
         .filter(Boolean)
         .join(' / ') || unbound,

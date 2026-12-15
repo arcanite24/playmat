@@ -104,6 +104,8 @@ export default {
   'match.hand.revealed': 'Revealed',
   // the hand of a player whose turn you control (Mindslaver), shown in place of yours while they're asked
   'match.hand.controlled': "{name}'s hand",
+  'match.hand.switchMine': 'View your hand',
+  'match.hand.switchControlled': "View {name}'s hand",
 
   // the decision corner
   'match.conceding': 'Concession sent. The game ends as soon as the server applies it.',

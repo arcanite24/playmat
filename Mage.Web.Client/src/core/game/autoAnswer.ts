@@ -14,6 +14,8 @@ export type AutoChoice = 'yes' | 'no' | 'first' | 'last';
 export interface AutoRule {
   gameId: string;
   kind: AutoRuleKind;
+  /** server-side rule key (autoAnswerMessage for 'answer', abilityId for 'trigger'), used to reapply remaining rules */
+  key?: string;
   /** what the rule is about, for people: the question or the trigger's text */
   label: string;
   choice: AutoChoice;
@@ -58,6 +60,36 @@ export function triggerOrderCommands(abilityId: string, where: 'first' | 'last')
 
 export function resetCommand(kind: AutoRuleKind): Command {
   return { type: 'action', action: kind === 'answer' ? 'REQUEST_AUTO_ANSWER_RESET_ALL' : 'TRIGGER_AUTO_ORDER_RESET_ALL' };
+}
+
+/**
+ * Commands to remove a single standing rule: resets that kind on the server and re-sends every remaining rule
+ * that carries a server key (works on both Java and Rust servers without new protocol actions).
+ */
+export function removeRuleCommands(remaining: readonly AutoRule[], kind: AutoRuleKind): Command[] {
+  const commands: Command[] = [resetCommand(kind)];
+  for (const rule of remaining) {
+    if (rule.kind !== kind || !rule.key) continue;
+    if (kind === 'answer') {
+      commands.push({
+        type: 'action',
+        action: rule.choice === 'yes' ? 'REQUEST_AUTO_ANSWER_TEXT_YES' : 'REQUEST_AUTO_ANSWER_TEXT_NO',
+        data: rule.key,
+      });
+    } else {
+      commands.push({
+        type: 'action',
+        action: rule.choice === 'first' ? 'TRIGGER_AUTO_ORDER_ABILITY_FIRST' : 'TRIGGER_AUTO_ORDER_ABILITY_LAST',
+        data: rule.key,
+      });
+    }
+  }
+  return commands;
+}
+
+/** Removes a single standing rule from the list for one game. */
+export function removeRule(rules: readonly AutoRule[], gameId: string, kind: AutoRuleKind, label: string): AutoRule[] {
+  return rules.filter((rule) => !(rule.gameId === gameId && rule.kind === kind && rule.label === label));
 }
 
 /** "Soul Warden: Whenever another creature enters, you gain 1 life." */

@@ -51,4 +51,15 @@ describe('turn control', () => {
     const attacking = controlled('Bot', { step: 'DECLARE_ATTACKERS', combat: [{ attackers: { a1: { id: 'a1', controllerId: 'ai' } } }] as never });
     expect(myAttackers(attacking)).toEqual(['a1']);
   });
+
+  it('never auto-passes priority while piloting a controlled opponent turn and recognizes declareAttackers prompts', () => {
+    // Even with no castable spells in hand, piloting a controlled opponent's turn must stop so we can read their hand and tap their lands.
+    const emptyPlayable = controlled('Bot', { canPlayObjects: { objects: {} } as never });
+    expect(autoAnswer(emptyPlayable, { kind: 'priority', text: '' } as never, { autoPass: true, autoSkipCombat: true, abilitiesOnTheirTurn: false })).toBeNull();
+    // During declareAttackers, priorityPlayerName can still reflect the previous step; activePlayerId still identifies the controlled player.
+    const stalePriority = controlled('Noop', { step: 'DECLARE_ATTACKERS' });
+    const declarePrompt = { kind: 'declareAttackers', text: 'Select attackers (as Bot)', possibleAttackers: ['a1'] } as never;
+    expect(controlledTurn(stalePriority, declarePrompt)?.acting).toBe(true);
+    expect(actingPlayerId(stalePriority, declarePrompt)).toBe('ai');
+  });
 });

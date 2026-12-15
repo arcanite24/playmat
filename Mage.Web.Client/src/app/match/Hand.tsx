@@ -36,6 +36,9 @@ export interface HandProps {
   label?: string;
   /** visible pill above the fan when piloting a controlled opponent's hand */
   controlledLabel?: string;
+  /** toggle between your own hand and a controlled opponent's hand during their turn */
+  switchHandLabel?: string;
+  onSwitchHand?(): void;
   /** cards shown with the hand that are played from another zone (an adventurer in exile, flashback), by id */
   fromZone?: ReadonlyMap<string, PlayableZone>;
   /** physical card ids (cardId ?? id) of cards in this hand that opponents have seen revealed */
@@ -62,7 +65,7 @@ const REVEAL_MARGIN = 24;
 const WHEEL_LINE = 40;
 
 /** The player's hand, fanned along the bottom edge. Hover lifts a card; drag it up (or click it) to play it. */
-export function Hand({ cards, choosing = false, clickable, selected, pending = null, sleeve, onPlay, onReorder, reorderCount, playLine, libraryOrigin, faceDown = false, label = 'Your hand', controlledLabel, fromZone, revealedKeys, clearLeft = 0, clearRight = 0, cardWidth = HAND_CARD_WIDTH }: HandProps) {
+export function Hand({ cards, choosing = false, clickable, selected, pending = null, sleeve, onPlay, onReorder, reorderCount, playLine, libraryOrigin, faceDown = false, label = 'Your hand', controlledLabel, switchHandLabel, onSwitchHand, fromZone, revealedKeys, clearLeft = 0, clearRight = 0, cardWidth = HAND_CARD_WIDTH }: HandProps) {
   const t = useT();
   const stage = useStage();
   const hints = useKeyboardHints();
@@ -188,7 +191,16 @@ export function Hand({ cards, choosing = false, clickable, selected, pending = n
       onPointerCancel={endSweep}
       onPointerLeave={onPointerLeave}
     >
-      {controlledLabel && <span className={styles.controlledBanner}>{controlledLabel}</span>}
+      {(controlledLabel || (switchHandLabel && onSwitchHand)) && (
+        <div className={styles.controlledBar}>
+          {controlledLabel && <span className={styles.controlledBanner}>{controlledLabel}</span>}
+          {switchHandLabel && onSwitchHand && (
+            <button type="button" className={styles.switchHand} aria-label={switchHandLabel} onClick={onSwitchHand}>
+              {switchHandLabel}
+            </button>
+          )}
+        </div>
+      )}
       <div className={styles.fan} style={{ width, transform: scroll ? `translateX(${-scroll}px)` : undefined }} role="list" aria-label={t('match.cards', { label, count })}>
       {cards.map((card, index) => {
         const visualIndex = reorderPreview && index < maxReorder && index !== reorderPreview.from

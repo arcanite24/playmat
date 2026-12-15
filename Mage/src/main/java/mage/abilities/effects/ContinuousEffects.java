@@ -1367,7 +1367,7 @@ public class ContinuousEffects implements Serializable {
                 Set<Ability> abilities = effects.getAbility(effect.getId());
                 for (Ability ability : abilities) {
                     if (ability.getSourceId() != null) {
-                        if (ability.getSourceId().equals(sourceId)) {
+                        if (ability.getSourceId().equals(sourceId) && ability.getZone() != Zone.GRAVEYARD) {
                             ability.setControllerId(controllerId);
                         }
                     } else if (ability.getZone() != Zone.COMMAND) {

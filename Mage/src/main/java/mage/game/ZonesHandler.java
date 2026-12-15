@@ -489,6 +489,10 @@ public final class ZonesHandler {
                 Permanent target = event.getTarget();
                 success = target.removeFromZone(game, fromZone, source)
                         && game.getPlayer(target.getControllerId()).removeFromBattlefield(target, source, game);
+                if (success) {
+                    // Revert non-fixed-controller continuous effects back to the card's owner when leaving the battlefield.
+                    game.getContinuousEffects().setController(target.getId(), target.getOwnerId());
+                }
             } else {
                 // PUT CARD TO OTHER ZONE
                 success = card.removeFromZone(game, fromZone, source);

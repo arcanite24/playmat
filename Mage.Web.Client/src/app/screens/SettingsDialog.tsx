@@ -7,7 +7,7 @@ import { api } from '../connection';
 import { MAT_CLOTHS, clothSwatch } from '../match/playmats';
 import bookmarkletSource from '../decks/import/bookmarklet.source.js?raw';
 import type { CareerState, SkipPrioritySteps } from '../../protocol/generated/views';
-import { resetCommand, type AutoRule, type AutoRuleKind } from '../../core/game/autoAnswer';
+import { removeRule, removeRuleCommands, resetCommand, type AutoRule, type AutoRuleKind } from '../../core/game/autoAnswer';
 import { notificationsSupported, requestNotifications } from '../stores/attention';
 import { useAutoAnswers } from '../stores/autoAnswers';
 import { useGames } from '../stores/games';
@@ -453,6 +453,7 @@ function languageName(code: string): string {
 /** Standing answers set with "Always…" in the games in progress, and resetting them. */
 function AutoAnswers() {
   const rules = useAutoAnswers((state) => state.rules);
+  const forgetOne = useAutoAnswers((state) => state.forgetOne);
   const forget = useAutoAnswers((state) => state.forget);
   const t = useT();
   const sessions = useGames((state) => state.sessions);
@@ -464,6 +465,17 @@ function AutoAnswers() {
     const session = useGames.getState().sessions[gameId];
     if (session) void session.respond(resetCommand(kind)).catch(() => undefined);
     forget(gameId, kind);
+  };
+
+  const turnOff = (gameId: string, rule: AutoRule) => {
+    const session = useGames.getState().sessions[gameId];
+    const remaining = removeRule(rules.filter((one) => one.gameId === gameId), gameId, rule.kind, rule.label);
+    forgetOne(gameId, rule.kind, rule.label);
+    if (session) {
+      for (const command of removeRuleCommands(remaining, rule.kind)) {
+        void session.respond(command).catch(() => undefined);
+      }
+    }
   };
 
   return (
@@ -493,6 +505,7 @@ function AutoAnswers() {
                       <li key={rule.label}>
                         <span>{rule.label}</span>
                         <b>{t(CHOICE_LABEL[rule.choice])}</b>
+                        <Button variant="quiet" size="sm" onClick={() => turnOff(game.gameId, rule)}>Off</Button>
                       </li>
                     ))}
                   </ul>

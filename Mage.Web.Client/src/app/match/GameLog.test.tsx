@@ -115,4 +115,39 @@ describe('GameLog (#249)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Events only' }));
     expect(screen.queryByText(/glhf/)).toBeNull();
   });
+
+  test('does not jump back to the bottom when scrolled up and new actions arrive', async () => {
+    const { GameLog, useMatchUi } = await load();
+    const log1 = [
+      { messageType: 'GAME', message: "TURN 1 for <font color='#20B2AA'>Me</font> (20 - 20)", turnInfo: 'T1', time: 1 },
+      { messageType: 'GAME', message: "<font color='#20B2AA'>Me</font> plays Mountain", turnInfo: 'T1.M1', time: 2 },
+    ];
+    const { rerender } = render(<GameLog gameId="g10" notices={[]} canChat={false} view={null} replayLog={log1 as never} />);
+    act(() => useMatchUi.getState().toggleLog(true));
+
+    const list = screen.getByRole('list');
+    const scrollTo = vi.fn();
+    list.scrollTo = scrollTo;
+    Object.defineProperty(list, 'scrollHeight', { value: 600, configurable: true });
+    Object.defineProperty(list, 'clientHeight', { value: 200, configurable: true });
+    Object.defineProperty(list, 'scrollTop', { value: 100, writable: true, configurable: true });
+
+    fireEvent.scroll(list);
+    expect(screen.getByRole('button', { name: /Jump to latest/i })).toBeTruthy();
+    scrollTo.mockClear();
+
+    const log2 = [
+      ...log1,
+      { messageType: 'GAME', message: "<font color='#20B2AA'>Me</font> casts Shock", turnInfo: 'T1.M1', time: 3 },
+    ];
+    rerender(<GameLog gameId="g10" notices={[]} canChat={false} view={null} replayLog={log2 as never} />);
+
+    // Must not yank the user back to the bottom while scrolled up
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Jump to latest \(1 new\)/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Jump to latest/i }));
+    expect(scrollTo).toHaveBeenCalledWith({ top: 600 });
+    expect(screen.queryByRole('button', { name: /Jump to latest/i })).toBeNull();
+  });
 });

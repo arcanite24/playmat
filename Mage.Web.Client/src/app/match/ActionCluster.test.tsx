@@ -229,4 +229,36 @@ describe('ActionCluster shortcuts', () => {
       vi.useRealTimers();
     }
   });
+
+  test('pressing F9 toggles off an active F9 skip, F3 cancels it, and clicking the pill cancels it', () => {
+    const sent: Command[] = [];
+    const onCancelSkip = vi.fn();
+    render(
+      <ActionCluster
+        awaiting={false}
+        status={null}
+        canAct
+        special={false}
+        holdingPriority={false}
+        interaction={interaction({ mode: 'waiting' })}
+        activeSkip="PASS_PRIORITY_UNTIL_MY_NEXT_TURN"
+        onCancelSkip={onCancelSkip}
+        onCommand={(command) => sent.push(command)}
+      />,
+    );
+
+    // Active skip pill is visible and clickable to cancel
+    const pill = screen.getByRole('button', { name: /Skipping to your turn/i });
+    fireEvent.click(pill);
+    expect(onCancelSkip).toHaveBeenCalledTimes(1);
+
+    // Pressing F9 again while F9 is active cancels instead of re-sending F9
+    fireEvent.keyDown(window, { key: 'F9', code: 'F9' });
+    expect(onCancelSkip).toHaveBeenCalledTimes(2);
+    expect(sent).toEqual([]);
+
+    // Pressing F3 always cancels skips
+    fireEvent.keyDown(window, { key: 'F3', code: 'F3' });
+    expect(onCancelSkip).toHaveBeenCalledTimes(3);
+  });
 });
