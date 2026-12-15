@@ -59,8 +59,8 @@ def _allocate(capacity, weights, budget):
     return out
 
 
-def sample(data, dirs, target, recent_start, rng, decay=0.94, half_life=0, block=512):
-    """Consume recent strata once then draw older history by decision age.
+def sample(data, dirs, target, recent_start, rng, decay=0.94, half_life=0, block=512, min_history_frac=0.0):
+    """Consume recent strata once (optionally reserving `min_history_frac` for older history) then draw older history by decision age.
 
     Account for partial blocks exactly. A random circular shift within each stratum
     gives every row equal inclusion probability, including the tail of the last unit.
@@ -77,8 +77,16 @@ def sample(data, dirs, target, recent_start, rng, decay=0.94, half_life=0, block
     elif 0 < decay < 1:
         weight = np.power(decay, age / 100_000)
     recent = groups // len(labels) >= recent_start
-    quota = _allocate(counts * recent, np.ones_like(weight), target)
-    quota += _allocate(counts * ~recent, np.maximum(weight, 1e-30), target - int(quota.sum()))
+    old_cap = int((counts * ~recent).sum())
+    eff_target = min(int(target), int(counts.sum()))
+    recent_budget = eff_target
+    if min_history_frac > 0.0 and old_cap > 0:
+        reserve = min(old_cap, int(round(eff_target * float(min_history_frac))))
+        recent_budget = max(0, eff_target - reserve)
+    quota = _allocate(counts * recent, np.ones_like(weight), recent_budget)
+    quota += _allocate(counts * ~recent, np.maximum(weight, 1e-30), eff_target - int(quota.sum()))
+    if int(quota.sum()) < eff_target:
+        quota += _allocate((counts - quota) * recent, np.ones_like(weight), eff_target - int(quota.sum()))
     spans, stats = [], []
     held = (data.game // 2) % 10 == 0
     for i, code in enumerate(groups):

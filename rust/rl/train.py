@@ -775,7 +775,7 @@ def evaluate(net, critic, data, idx, dev, bs=2048, q_mix=0.0, pol_min_run=0, ora
     raw_ev = getattr(net, "_orig_mod", net)
     net.eval()
     acc_dt = torch.float32 if dev.type == "mps" else torch.float64
-    tot_gpu = torch.zeros(13, device=dev, dtype=acc_dt)
+    tot_gpu = torch.zeros(15, device=dev, dtype=acc_dt)
     n = len(idx)
     if n == 0:
         net.train()
@@ -854,13 +854,16 @@ def evaluate(net, critic, data, idx, dev, bs=2048, q_mix=0.0, pol_min_run=0, ora
                 acc = right.mean()
                 acc_off = (right * off).sum() / off.sum().clamp(min=1)
                 quick = 1.0 - off.mean()
+                tot_gpu[13] += (right * off).sum().to(acc_dt)
+                tot_gpu[14] += off.sum().to(acc_dt)
                 batch_vec = torch.stack([pol.float(), val_step.float(), bel.float(), crit.float(), acc.float(), acc_off.float(), quick.float()]).to(acc_dt)
                 tot_gpu[:7] += batch_vec * wj
 
     net.train()
     tot_np = tot_gpu.cpu().numpy()
-    pol, val_step, bel, crit, acc, acc_off, quick = (tot_np[:7] / max(n, 1)).tolist()
-    rec_pol_sum, rec_right_nq, rec_off_sum, rec_n, gval_sum, gval_w = tot_np[7:].tolist()
+    pol, val_step, bel, crit, acc, acc_off_legacy, quick = (tot_np[:7] / max(n, 1)).tolist()
+    rec_pol_sum, rec_right_nq, rec_off_sum, rec_n, gval_sum, gval_w, all_right_nq, all_off_sum = tot_np[7:].tolist()
+    acc_off = (all_right_nq / all_off_sum) if all_off_sum > 0 else acc_off_legacy
     val_game = (gval_sum / gval_w) if gval_w > 0 else val_step
     res = {
         "policy_ce": (rec_pol_sum / rec_n) if (pol_min_run > 0 and rec_n > 0) else pol,
@@ -1414,7 +1417,10 @@ def train_main(argv=None, shared_data=None):
         or args.samples_per_epoch > 0
     )
     rng_est = np.random.default_rng(args.seed + 7919)
-    if args.balanced_replay or use_staging or use_block_sampling:
+    if args.balanced_replay:
+        epoch_samples = args.samples_per_epoch if args.samples_per_epoch > 0 else len(data)
+        est_train_per_ep = max(args.bs, int(min(epoch_samples, len(data)) * 0.90))
+    elif use_staging or use_block_sampling:
         default_ep_s = 2_000_000 if use_staging else len(data)
         epoch_samples = args.samples_per_epoch if args.samples_per_epoch > 0 else default_ep_s
         est_blks = _select_epoch_blocks(
@@ -1426,8 +1432,9 @@ def train_main(argv=None, shared_data=None):
     else:
         epoch_samples = len(train_idx)
         est_train_per_ep = len(train_idx)
-    steps = max(1, args.epochs * math.ceil(est_train_per_ep / args.bs))
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=max_lrs, total_steps=steps + args.epochs * 8, pct_start=0.1)
+    # Include bucket-padding slack (+2 steps/epoch) so OneCycleLR reaches its cosine tail cleanly without overshooting total_steps
+    steps = max(1, args.epochs * (math.ceil(est_train_per_ep / args.bs) + (2 if args.bucket_batch else 0)))
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=max_lrs, total_steps=steps, pct_start=0.1)
 
     compiled_cuda = bool(args.compile and dev.type == "cuda")
     use_buckets = bool(args.bucket_batch)
@@ -1507,6 +1514,7 @@ def train_main(argv=None, shared_data=None):
     best_critic = (float("inf"), None)
     value_on, best_value = True, float("inf")
     step_count = 0
+    integrated_lr = 0.0
 
     # Pre-fit freshly initialized AuxHead on frozen trunk (<0.5 s) when continuing from a checkpoint without aux_head.pt
     # so random AuxHead weights never shock the pretrained encoder on Epoch 1!
@@ -1573,7 +1581,7 @@ def train_main(argv=None, shared_data=None):
         return loss, vec
 
     def _train_step_accum(micro_batches, tl_acc):
-        nonlocal step_count
+        nonlocal step_count, integrated_lr
         k_acc = len(micro_batches)
         opt.zero_grad(set_to_none=True)
         step_vec = torch.zeros(7, device=dev)
@@ -1600,11 +1608,14 @@ def train_main(argv=None, shared_data=None):
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
                 pt_live = net.emb.projected_text()
             pt_live.backward(pt_leaf.grad.to(pt_live.dtype))
-        torch.nn.utils.clip_grad_norm_(all_clip_params, 1.0)
+        grad_norm = torch.nn.utils.clip_grad_norm_(all_clip_params, 1.0)
+        if not torch.isfinite(grad_norm) or not torch.isfinite(step_vec).all():
+            raise RuntimeError(f"Non-finite training step {step_count}: grad_norm={float(grad_norm)}, loss_vec={step_vec.tolist()}")
+        integrated_lr += float(opt.param_groups[0]["lr"])
         opt.step()
+        step_count += 1
         if step_count < steps:
             sched.step()
-        step_count += 1
         _step_ema()
         tl_acc += step_vec
 
@@ -1631,7 +1642,8 @@ def train_main(argv=None, shared_data=None):
         if args.balanced_replay:
             from phase8_replay import sample
             blocks, coverage = sample(data, args.data, epoch_samples, pol_min_run, rng,
-                                      args.recency_decay, args.recency_half_life)
+                                      args.recency_decay, args.recency_half_life,
+                                      min_history_frac=0.30)
             report.setdefault("replay", []).append(coverage)
             print(f"TRAIN replay unique={coverage['unique']} selected={coverage['selected']}", flush=True)
         if args.balanced_replay or use_staging or (args.samples_per_epoch > 0 and args.samples_per_epoch < len(train_idx)):
@@ -1762,6 +1774,12 @@ def train_main(argv=None, shared_data=None):
         )
 
     z = data.z[test_idx]
+    report["train_stats"] = {
+        "steps": int(step_count),
+        "planned_steps": int(steps),
+        "integrated_lr": round(float(integrated_lr), 6),
+        "ema_retention": round(float(args.ema ** step_count), 4) if args.ema > 0 else 0.0,
+    }
     report["value_coin_logloss"] = math.log(2)
     report["value_draw_share"] = float((z == 0.5).mean())
     ph = np.concatenate([data.pool_hand[data.pool_off[i] : data.pool_off[i + 1]] for i in test_idx[:20000]])

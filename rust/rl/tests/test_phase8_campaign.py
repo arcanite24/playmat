@@ -65,6 +65,14 @@ class Phase8(unittest.TestCase):
         self.assertTrue(all(x["unique"] for x in audit["groups"] if x["round"] >= "r062"))
         self.assertEqual(set(self.data.run[a]), set(range(8, 12)))
 
+    def test_min_history_frac_reserves_older_rounds(self):
+        ranges, audit = replay.sample(self.data, self.dirs, 60000, 8, np.random.default_rng(7), min_history_frac=0.30)
+        chosen = np.concatenate([np.arange(a, b) for a, b in ranges])
+        self.assertEqual(len(chosen), 60000)
+        old_n = int((self.data.run[chosen] < 8).sum())
+        self.assertGreaterEqual(old_n, 18000)
+        self.assertEqual(audit["selected"], 60000)
+
     def test_no_replacement_when_underfull(self):
         self.pick(500000)
 

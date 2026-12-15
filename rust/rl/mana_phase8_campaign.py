@@ -24,6 +24,7 @@ at $0 GCP cost:
 
 import argparse
 import json
+import math
 import os
 import pathlib
 import shutil
@@ -810,7 +811,7 @@ def train_phase8_candidate(args, init_dir, data_dirs, out_dir, cardtext_v3_path,
         "--muon-lr", str(args.muon_lr),
         "--lr", str(args.lr),
         "--nodc-lr-mult", "1.5",
-        "--drop", "0.08",
+        "--drop", str(args.drop),
         "--val-drop", str(args.val_drop),
         "--val-trunk-scale", str(args.val_trunk_scale),
         "--unfreeze-pool",
@@ -818,13 +819,13 @@ def train_phase8_candidate(args, init_dir, data_dirs, out_dir, cardtext_v3_path,
         "--no-critic",
         "--val-bins", "51",
         "--val-prob", str(args.val_prob),
-        "--val-wd", "0.05",
-        "--q-mix", "0.30",
-        "--td-lambda", "0.68",
+        "--val-wd", str(args.val_wd),
+        "--q-mix", str(args.q_mix),
+        "--td-lambda", str(args.td_lambda),
         "--aux-weight", "0.15",
         "--act-q-weight", "0.35",
         "--pruned-q-margin", "0.03",
-        "--pruned-q-weight", "0.10",
+        "--pruned-q-weight", str(args.pruned_q_weight),
         "--threat-weight", "0.15",
         "--opt-pol-weight", eff_opt_pol,
         "--recency-decay", "0.94",
@@ -860,12 +861,24 @@ def train_phase8_candidate(args, init_dir, data_dirs, out_dir, cardtext_v3_path,
     mode_tag = "DAY-LOW-PRIO (IDLE, m_bs=256, sleep=25ms)" if day_low else "NIGHT-FULL-POWER"
     log(
         f"Training Phase 8 candidate [{mode_tag}] ({args.arch}, Obs-v6, 32k, policy_recent={eff_pol_recent}/{len(data_dirs)}, "
-        f"samples={args.samples_per_epoch}, muon_lr={args.muon_lr}, lr={args.lr}, ema={args.ema}, ckpt_ema={args.ckpt_ema}) -> {out_dir}"
+        f"samples={args.samples_per_epoch}, muon_lr={args.muon_lr}, lr={args.lr}, ema={args.ema}, ckpt_ema={args.ckpt_ema}, "
+        f"td_lambda={args.td_lambda}, q_mix={args.q_mix}, pruned_q_w={args.pruned_q_weight}) -> {out_dir}"
     )
     run_kw = {"cwd": HERE, "check": True}
     if os.name == "nt":
         run_kw["creationflags"] = 0x08000040 if day_low else 0x08004000
     subprocess.run(cmd, **run_kw)
+
+    # Validate finite metrics before overwriting checkpoint / advancing latest_dir
+    rep_p = os.path.join(out_dir, "report.json")
+    if not os.path.exists(rep_p):
+        raise RuntimeError(f"Training completed without writing {rep_p}")
+    rep = json.load(open(rep_p, encoding="utf-8"))
+    ev_chk = rep.get("ema_eval") or ((rep.get("epochs") or [{}])[-1])
+    for metric in ("policy_ce", "value_logloss"):
+        val_m = ev_chk.get(metric)
+        if val_m is None or not math.isfinite(float(val_m)):
+            raise RuntimeError(f"Non-finite {metric}={val_m} in {rep_p}; refusing to advance checkpoint")
 
     if not is_first_upgrade and args.ckpt_ema > 0.0:
         blend_checkpoint_ema(out_dir, init_dir, args.ckpt_ema, cardtext_v3_path)
@@ -873,6 +886,8 @@ def train_phase8_candidate(args, init_dir, data_dirs, out_dir, cardtext_v3_path,
     bundle_path = os.path.join(out_dir, "bundle.pmnet")
     net = model_mod.load_dir(out_dir, "cpu", cardtext_path=cardtext_v3_path)
     model_mod.export_bundle(net, bundle_path, meta={"arch": args.arch, "project": args.project, "run": args.run})
+    if not os.path.exists(bundle_path) or os.path.getsize(bundle_path) < 1_000_000:
+        raise RuntimeError(f"Exported bundle invalid or truncated: {bundle_path}")
     parent_pt = pathlib.Path(init_dir) / "net.pt"
     if not parent_pt.is_file():
         parent_pt = pathlib.Path(init_dir) / "model.pt"
@@ -1042,11 +1057,16 @@ def parse_args(argv=None):
     ap.add_argument("--hardening-suite", default="constructed-2", help="Focused meta-hardening suite mixed into self-play ('' disables)")
     ap.add_argument("--hardening-frac", type=float, default=0.40, help="Fraction of GPU self-play units played on --hardening-suite")
     ap.add_argument("--eval-suite", default="constructed-2")
+    ap.add_argument("--ood-suite", default="constructed-ood-2", help="Out-of-distribution generalization suite directory under archbench/")
     ap.add_argument("--gpu-units", type=int, default=40, help="GPU selfplay-gpu units per round (40 x 20 = 800 games)")
     ap.add_argument("--cpu-units", type=int, default=0, help="CPU strict-1 companion units per round (0 = pure 32k GPU)")
     ap.add_argument("--unit-games", type=int, default=20)
     ap.add_argument("--day-unit-games", type=int, default=10)
-    ap.add_argument("--ood-games", type=int, default=120, help="Extra held-out-deck check on new champions")
+    ap.add_argument("--ood-games", type=int, default=120, help="Held-out-deck OOD check games (pre-gate when screen is enabled)")
+    ap.add_argument("--screen-games", type=int, default=0, help="Non-promoting constructed-2 screen games before SPRT gate (0 disables)")
+    ap.add_argument("--screen-min-score", type=float, default=0.515, help="Minimum screen score to advance to OOD + SPRT gate")
+    ap.add_argument("--screen-reset-score", type=float, default=0.475, help="Screen score at or below which latest resets to best")
+    ap.add_argument("--ood-min-score", type=float, default=0.480, help="Minimum pre-gate OOD score to advance to SPRT gate")
     ap.add_argument("--gpu-iters", type=int, default=512)
     ap.add_argument("--cpu-iters", type=int, default=192)
     ap.add_argument("--fast-iters", type=int, default=24)
@@ -1076,6 +1096,11 @@ def parse_args(argv=None):
     ap.add_argument("--lr", type=float, default=4.0e-5)
     ap.add_argument("--muon-lr", type=float, default=0.0010)
     ap.add_argument("--ema", type=float, default=0.988, help="Per-step weight EMA decay inside train.py")
+    ap.add_argument("--drop", type=float, default=0.08)
+    ap.add_argument("--val-wd", type=float, default=0.05)
+    ap.add_argument("--q-mix", type=float, default=0.15)
+    ap.add_argument("--td-lambda", type=float, default=0.85)
+    ap.add_argument("--pruned-q-weight", type=float, default=0.0)
     ap.add_argument("--val-drop", type=float, default=0.25)
     ap.add_argument("--val-trunk-scale", type=float, default=0.25)
     ap.add_argument("--ckpt-ema", type=float, default=0.05, help="Cross-generation weight EMA blend with parent checkpoint (0 disables)")
@@ -1099,7 +1124,8 @@ def parse_args(argv=None):
     ap.add_argument("--training-seed", type=int, default=0)
     args = ap.parse_args(argv)
     if (any(n <= 0 or n % 2 for n in (args.unit_games, args.day_unit_games, args.gate_games, args.bench_games))
-            or args.ood_games < 0 or args.ood_games % 2):
+            or args.ood_games < 0 or args.ood_games % 2
+            or args.screen_games < 0 or args.screen_games % 2):
         ap.error("Unit and evaluation budgets must use whole seat-swapped pairs")
     return args
 
@@ -1368,62 +1394,171 @@ def _step(args, client, state, state_path, train_suite, hardening_suite, eval_su
         save_state(state_path, state)
 
     elif phase == "publish_eval":
-        eval_dir, eval_bundle = build_trajectory_soup(
-            args.work_dir,
-            gen,
-            state["cand_dir"],
-            ct_v3,
-            args.arch,
-            args.project,
-            args.run,
-            soup_k=args.soup_k,
-        )
-        state["cand_dir"] = eval_dir
-        state["cand_bundle"] = eval_bundle
-        is_soup = os.path.basename(eval_dir).endswith("_soup")
+        if not (state.get("cand_dir") and state.get("cand_bundle") and os.path.exists(state["cand_bundle"]) and os.path.basename(state["cand_dir"]) in (f"r{gen}_soup", f"r{gen}")):
+            eval_dir, eval_bundle = build_trajectory_soup(
+                args.work_dir,
+                gen,
+                state["cand_dir"],
+                ct_v3,
+                args.arch,
+                args.project,
+                args.run,
+                soup_k=args.soup_k,
+            )
+            state["cand_dir"] = eval_dir
+            state["cand_bundle"] = eval_bundle
+            save_state(state_path, state)
+        is_soup = os.path.basename(state["cand_dir"]).endswith("_soup")
         cand_label = f"{args.project}-{args.run}-r{gen}-soup" if is_soup else f"{args.project}-{args.run}-r{gen}"
         base_label = f"{args.project}-{args.run}-g{state['best_gen']}"
         # Use fixed seed_base=28_000_000 on Archbench so every generation plays identical paired deals as g0
-        bench = publish_gpu_bench(
-            client,
-            args.project,
-            args.run,
-            gen,
-            state["cand_bundle"],
-            cand_label,
-            eval_suite,
-            games=args.bench_games,
-            unit_games=scheduled_unit_games(args),
-            iters=args.eval_iters,
-            vloss=args.vloss,
-            act_q_fpu=args.act_q_fpu,
-            seed_base=28_000_000,
-        )
-        gate = publish_gpu_sprt_gate(
-            client,
-            args.project,
-            args.run,
-            gen,
-            state["cand_bundle"],
-            cand_label,
-            state["best_bundle"],
-            base_label,
-            eval_suite,
-            games=args.gate_games,
-            unit_games=scheduled_unit_games(args),
-            iters=args.eval_iters,
-            vloss=args.vloss,
-            act_q_fpu=args.act_q_fpu,
-            seed_base=28_500_000 + gen * 1000,
-            elo1=args.gate_elo1,
-            alpha=args.gate_alpha,
-            beta=args.gate_beta,
-            max_share=args.gate_max_share,
-        )
-        log(f"Published GPU eval for {cand_label}: bench #{bench['id']} + SPRT gate #{gate['id']} vs {base_label}")
-        state["active_bench_round_id"] = bench["round_id"]
-        state["active_gate_id"] = gate["id"]
-        state["last_eval_gen"] = gen
+        if not state.get("active_bench_round_id"):
+            bench = publish_gpu_bench(
+                client,
+                args.project,
+                args.run,
+                gen,
+                state["cand_bundle"],
+                cand_label,
+                eval_suite,
+                games=args.bench_games,
+                unit_games=scheduled_unit_games(args),
+                iters=args.eval_iters,
+                vloss=args.vloss,
+                act_q_fpu=args.act_q_fpu,
+                seed_base=28_000_000,
+            )
+            state["active_bench_round_id"] = bench["round_id"]
+            save_state(state_path, state)
+            log(f"Published GPU Archbench for {cand_label}: bench #{bench['id']} (round #{bench['round_id']})")
+        if args.screen_games > 0:
+            if not state.get("active_screen_round_id"):
+                s_units = phase8_eval.match_units(
+                    client, f"{args.project}-screen", args.run, gen,
+                    state["cand_bundle"], state["best_bundle"], eval_suite,
+                    args.screen_games, 55_000_000 + gen * 10_000,
+                    scheduled_unit_games(args), search_gpu_common(args.vloss, args.act_q_fpu), args.eval_iters,
+                )
+                s_rid = phase8_eval.publish_once(client, s_units, 42)
+                state["active_screen_round_id"] = s_rid
+                log(f"Published {args.screen_games}g non-promoting screen for {cand_label} vs {base_label} (round #{s_rid})")
+            state["last_eval_gen"] = gen
+            state["phase"] = "wait_screen"
+            save_state(state_path, state)
+        else:
+            state["last_eval_gen"] = gen
+            state["phase"] = "publish_gate"
+            save_state(state_path, state)
+
+    elif phase == "wait_screen":
+        s_rid = state["active_screen_round_id"]
+        wait_round_guarded(client, s_rid, poll=args.poll, wait_verify=True, stall_cancel_secs=args.stall_cancel_secs)
+        if state.get("active_bench_round_id"):
+            wait_round_guarded(
+                client, state["active_bench_round_id"], poll=args.poll, wait_verify=True,
+                stall_cancel_secs=args.stall_cancel_secs, min_done_frac=0.50,
+            )
+        eval_file = os.path.join(state["cand_dir"], "evaluation.json")
+        audit = load_state(eval_file) or {}
+        scores = phase8_eval.results(client, s_rid, args.screen_games)
+        iv = phase8_eval.interval(scores.values())
+        audit["screen"] = {"round": s_rid, "games": args.screen_games, **iv}
+        save_state(eval_file, audit)
+        log(f"Screen round #{s_rid} ({os.path.basename(state['cand_dir'])} vs g{state['best_gen']}): mean={iv['mean']:.4f} [{iv['lower']:.4f}, {iv['upper']:.4f}] ({iv['pairs']} pairs)")
+        if iv["mean"] >= float(args.screen_min_score):
+            if args.ood_games > 0:
+                ood_suite = os.path.join(args.repo, "archbench", args.ood_suite)
+                o_units = phase8_eval.match_units(
+                    client, f"{args.project}-ood", args.run, gen,
+                    state["cand_bundle"], state["best_bundle"], ood_suite,
+                    args.ood_games, 72_000_000 + gen * 10_000,
+                    scheduled_unit_games(args), search_gpu_common(args.vloss, args.act_q_fpu), args.eval_iters,
+                )
+                o_rid = phase8_eval.publish_once(client, o_units, 43)
+                state["active_ood_round_id"] = o_rid
+                state["phase"] = "wait_ood"
+                save_state(state_path, state)
+                log(f"Screen passed ({iv['mean']:.4f} >= {args.screen_min_score:.3f}); published {args.ood_games}g OOD check (round #{o_rid})")
+            else:
+                state["phase"] = "publish_gate"
+                save_state(state_path, state)
+        else:
+            if iv["mean"] <= float(args.screen_reset_score):
+                fb_dir = state["best_dir"]
+                log(f"RESET latest_dir -> {os.path.basename(fb_dir)} after screen regression ({iv['mean']:.4f} <= {args.screen_reset_score:.3f})")
+                state["latest_dir"] = fb_dir
+            else:
+                if iv["mean"] >= 0.50 and state.get("cand_dir"):
+                    state["best_txv3_dir"] = state["cand_dir"]
+                log(f"KEPT best=g{state['best_gen']}, skipping full gate after screen {iv['mean']:.4f} (< {args.screen_min_score:.3f}); continuing from r{gen}")
+            state["gen"] = gen + 1
+            state["rounds_completed"] += 1
+            state["active_round_id"] = None
+            state["active_gate_id"] = None
+            state["active_bench_round_id"] = None
+            state["active_screen_round_id"] = None
+            state["active_ood_round_id"] = None
+            state["cand_dir"] = None
+            state["cand_bundle"] = None
+            state["phase"] = "publish_selfplay"
+            save_state(state_path, state)
+
+    elif phase == "wait_ood":
+        o_rid = state["active_ood_round_id"]
+        wait_round_guarded(client, o_rid, poll=args.poll, wait_verify=True, stall_cancel_secs=args.stall_cancel_secs)
+        eval_file = os.path.join(state["cand_dir"], "evaluation.json")
+        audit = load_state(eval_file) or {}
+        scores = phase8_eval.results(client, o_rid, args.ood_games)
+        ood_iv = phase8_eval.interval(scores.values())
+        audit["ood"] = {"round": o_rid, "games": args.ood_games, **ood_iv}
+        save_state(eval_file, audit)
+        log(f"OOD check round #{o_rid}: mean={ood_iv['mean']:.4f} [{ood_iv['lower']:.4f}, {ood_iv['upper']:.4f}] ({ood_iv['pairs']} pairs)")
+        if ood_iv["mean"] >= float(args.ood_min_score):
+            state["phase"] = "publish_gate"
+            save_state(state_path, state)
+            log(f"OOD check passed ({ood_iv['mean']:.4f} >= {args.ood_min_score:.3f}); advancing to {args.gate_games}g SPRT gate")
+        else:
+            log(f"KEPT best=g{state['best_gen']}, skipping SPRT gate after OOD {ood_iv['mean']:.4f} (< {args.ood_min_score:.3f}); continuing from r{gen}")
+            state["gen"] = gen + 1
+            state["rounds_completed"] += 1
+            state["active_round_id"] = None
+            state["active_gate_id"] = None
+            state["active_bench_round_id"] = None
+            state["active_screen_round_id"] = None
+            state["active_ood_round_id"] = None
+            state["cand_dir"] = None
+            state["cand_bundle"] = None
+            state["phase"] = "publish_selfplay"
+            save_state(state_path, state)
+
+    elif phase == "publish_gate":
+        is_soup = os.path.basename(state["cand_dir"]).endswith("_soup")
+        cand_label = f"{args.project}-{args.run}-r{gen}-soup" if is_soup else f"{args.project}-{args.run}-r{gen}"
+        base_label = f"{args.project}-{args.run}-g{state['best_gen']}"
+        if not state.get("active_gate_id"):
+            gate = publish_gpu_sprt_gate(
+                client,
+                args.project,
+                args.run,
+                gen,
+                state["cand_bundle"],
+                cand_label,
+                state["best_bundle"],
+                base_label,
+                eval_suite,
+                games=args.gate_games,
+                unit_games=scheduled_unit_games(args),
+                iters=args.eval_iters,
+                vloss=args.vloss,
+                act_q_fpu=args.act_q_fpu,
+                seed_base=28_500_000 + gen * 10_000,
+                elo1=args.gate_elo1,
+                alpha=args.gate_alpha,
+                beta=args.gate_beta,
+                max_share=args.gate_max_share,
+            )
+            state["active_gate_id"] = gate["id"]
+            log(f"Published SPRT gate #{gate['id']} for {cand_label} vs {base_label} (max {args.gate_games}g, elo1={args.gate_elo1}, a={args.gate_alpha}, b={args.gate_beta})")
         state["phase"] = "wait_eval"
         save_state(state_path, state)
 
@@ -1446,9 +1581,13 @@ def _step(args, client, state, state_path, train_suite, hardening_suite, eval_su
             and float(gate_res["llr"]) >= float(args.gate_cap_llr)
         )
         sprt_passed = confirmed_promotion(client, gate_res, state)
-        audit = {"gate": gate_res["id"], "decision": gate_res["status"], "finite_cap_review": cap_passed,
-                 "llr": gate_res["llr"], "sprt_boundary_crossed": gate_res["llr"] >= gate_res["upper_bound"],
-                 "candidate": gate_res["candidate_sha"], "baseline": gate_res["baseline_sha"]}
+        eval_file = os.path.join(state["cand_dir"], "evaluation.json")
+        audit = load_state(eval_file) or {}
+        audit.update({
+            "gate": gate_res["id"], "decision": gate_res["status"], "finite_cap_review": cap_passed,
+            "llr": gate_res["llr"], "sprt_boundary_crossed": gate_res["llr"] >= gate_res["upper_bound"],
+            "candidate": gate_res["candidate_sha"], "baseline": gate_res["baseline_sha"],
+        })
         if cap_passed:
             log(f"REVIEW gate {gate_res['id']} reached finite cap. Keeping coordinator champion.")
         try:
@@ -1456,14 +1595,14 @@ def _step(args, client, state, state_path, train_suite, hardening_suite, eval_su
             audit["paired"] = phase8_eval.interval(scores.values())
         except (RuntimeError, ValueError) as exc:
             log(f"Pair report unavailable: {exc}")
-        if sprt_passed and args.ood_games:
-            # A separate non-promoting match. Never replace the fixed host@s6 benchmark.
+        if sprt_passed and args.ood_games and not audit.get("ood"):
+            # A separate non-promoting match when OOD was not already run pre-gate. Never replace the fixed host@s6 benchmark.
             units = phase8_eval.match_units(
                 client, args.project+"-ood", args.run, gen, state["cand_bundle"], state["best_bundle"],
-                os.path.join(args.repo, "archbench", "constructed-ood-1"), args.ood_games, 72_000_000 + gen*1000,
+                os.path.join(args.repo, "archbench", args.ood_suite), args.ood_games, 72_000_000 + gen*10_000,
                 scheduled_unit_games(args), search_gpu_common(args.vloss, args.act_q_fpu), args.eval_iters)
             audit["ood_round"] = phase8_eval.publish_once(client, units, args.priority + 1)
-        save_state(os.path.join(state["cand_dir"], "evaluation.json"), audit)
+        save_state(eval_file, audit)
         diverged = (
             gate_res["status"] in ("failed", "rejected")
             or (gate_res["losses"] >= gate_res["wins"] + 8 and gate_res["elo"] <= -15.0)
@@ -1520,6 +1659,8 @@ def _step(args, client, state, state_path, train_suite, hardening_suite, eval_su
         state["active_round_id"] = None
         state["active_gate_id"] = None
         state["active_bench_round_id"] = None
+        state["active_screen_round_id"] = None
+        state["active_ood_round_id"] = None
         state["cand_dir"] = None
         state["cand_bundle"] = None
         state["phase"] = "publish_selfplay"

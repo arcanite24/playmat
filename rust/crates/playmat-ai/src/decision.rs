@@ -62,15 +62,26 @@ impl PolicyKind {
     }
 
     pub fn build(self, seat: Seat) -> Box<dyn DecisionPolicy> {
+        self.build_seeded(seat, 0)
+    }
+
+    /// Build a seat policy with an explicit per-game RNG salt (`seed = 0` preserves legacy default seeds).
+    pub fn build_seeded(self, seat: Seat, seed: u64) -> Box<dyn DecisionPolicy> {
+        let salt = if seed == 0 {
+            seat as u64
+        } else {
+            let mut s = seed ^ (seat as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            crate::selfplay::mix(&mut s)
+        };
         match self {
             PolicyKind::Playouts => Box::new(crate::search::Playouts),
             PolicyKind::Mcts => Box::new(Mcts),
             PolicyKind::Quick => Box::new(Quick),
-            PolicyKind::Random => Box::new(Random::new(0x5eed_0000 + seat as u64)),
-            PolicyKind::Net => Box::new(crate::selfplay::NetPolicy::new(0x6e65_7400 + seat as u64)),
-            PolicyKind::NetSearch => Box::new(crate::selfplay::NetSearch::new(0x6e73_0000 + seat as u64)),
-            PolicyKind::Gumbel => Box::new(crate::selfplay::Gumbel::new(0x6762_0000 + seat as u64)),
-            PolicyKind::Ismcts => Box::new(crate::tree::Ismcts::new(0x6973_0000 + seat as u64)),
+            PolicyKind::Random => Box::new(Random::new(0x5eed_0000 ^ salt)),
+            PolicyKind::Net => Box::new(crate::selfplay::NetPolicy::new(0x6e65_7400 ^ salt)),
+            PolicyKind::NetSearch => Box::new(crate::selfplay::NetSearch::new(0x6e73_0000 ^ salt)),
+            PolicyKind::Gumbel => Box::new(crate::selfplay::Gumbel::new(0x6762_0000 ^ salt)),
+            PolicyKind::Ismcts => Box::new(crate::tree::Ismcts::new(0x6973_0000 ^ salt)),
             PolicyKind::External => Box::new(crate::external::ExternalPolicy::new(seat)),
         }
     }

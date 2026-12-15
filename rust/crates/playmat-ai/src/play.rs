@@ -141,11 +141,18 @@ pub fn play_game(
     let sink: Sink = Arc::new(Mutex::new(Vec::new()));
     let mut table = Table::new(configs.to_vec());
     for seat in 0..2 {
-        if let (true, Some(c)) = (record[seat], configs[seat].as_ref()) {
-            let r = Recording::new(c.policy, seat, Arc::clone(&sink), rec.keep, (deal as u64) << 1 | seat as u64)
-                .with_fast(rec.fast, seat)
-                .with_fast_iters(rec.fast_iters);
-            table.set_policy(seat, Box::new(r));
+        if let Some(c) = configs[seat].as_ref() {
+            let game_seat_seed = ((deal as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ (seat as u64)).max(1);
+            if record[seat] {
+                let r = Recording::new(c.policy, seat, Arc::clone(&sink), rec.keep, game_seat_seed)
+                    .with_fast(rec.fast, seat)
+                    .with_fast_iters(rec.fast_iters);
+                table.set_policy(seat, Box::new(r));
+            } else {
+                let mut s = game_seat_seed ^ 0xd1b5_4a32_d192_ed03;
+                let search_seed = mix(&mut s).max(1);
+                table.set_policy(seat, c.policy.build_seeded(seat, search_seed));
+            }
         }
     }
     rules::play_from_priority(&mut game, &mut Logged { inner: &mut table, log: &mut log }, setup.turns);

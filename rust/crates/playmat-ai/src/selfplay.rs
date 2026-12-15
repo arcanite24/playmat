@@ -755,7 +755,10 @@ pub struct Recording {
 
 impl Recording {
     pub fn new(kind: PolicyKind, seat: Seat, sink: Sink, keep: u32, seed: u64) -> Recording {
-        let inner = kind.build(seat);
+        let mut s = seed ^ 0xd1b5_4a32_d192_ed03;
+        let search_seed = mix(&mut s).max(1);
+        let rec_seed = mix(&mut s);
+        let inner = kind.build_seeded(seat, search_seed);
         let name = inner.name().to_string();
         Recording {
             inner,
@@ -764,14 +767,15 @@ impl Recording {
             keep,
             fast: None,
             fast_iters: None,
-            rng: seed,
+            rng: rec_seed,
             name,
         }
     }
 
     /// Decisions that won't be recorded are answered by `kind` instead
     pub fn with_fast(mut self, kind: Option<PolicyKind>, seat: Seat) -> Recording {
-        self.fast = kind.map(|k| k.build(seat));
+        let fast_seed = mix(&mut self.rng).max(1);
+        self.fast = kind.map(|k| k.build_seeded(seat, fast_seed));
         self
     }
 

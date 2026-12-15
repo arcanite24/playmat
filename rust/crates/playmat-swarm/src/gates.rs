@@ -133,18 +133,20 @@ async fn insert_typed_round(
     Ok(round_id)
 }
 
-async fn promote_network_tx(s: &Swarm, sha: &str, actor: &str, reason: &str) -> Res<()> {
-    let t = now() as i64;
+async fn promote_network_in_tx(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    sha: &str,
+    t: i64,
+) -> Result<(), sqlx::Error> {
     sqlx::query("UPDATE networks SET status = 'superseded' WHERE status = 'promoted' AND sha256 != ?")
         .bind(sha)
-        .execute(&s.db)
+        .execute(&mut **tx)
         .await?;
     sqlx::query("UPDATE networks SET status = 'promoted', promoted_at = ? WHERE sha256 = ?")
         .bind(t)
         .bind(sha)
-        .execute(&s.db)
+        .execute(&mut **tx)
         .await?;
-    s.audit(actor, "promote", &format!("network {sha}: {reason}")).await;
     Ok(())
 }
 
@@ -331,20 +333,18 @@ pub(crate) async fn evaluate_gate(s: &Swarm, gate_id: i64) -> Res<()> {
         let reason =
             format!("SPRT passed: {wins}-{draws}-{losses} ({elo:+.1} +/- {ci95:.1} Elo, LLR {llr:+.2} >= {upper:.2})");
         if auto_promote {
+            let mut tx = s.db.begin().await?;
             sqlx::query("UPDATE gates SET status = 'promoted', decided_at = ?, decision_reason = ? WHERE id = ?")
                 .bind(t)
                 .bind(&reason)
                 .bind(gate_id)
-                .execute(&s.db)
+                .execute(&mut *tx)
                 .await?;
-            promote_network_tx(
-                s,
-                &candidate_sha,
-                "coordinator",
-                &format!("gate {gate_id} ({candidate_label}): {reason}"),
-            )
-            .await?;
-            s.audit("coordinator", "gate-pass", &format!("gate {gate_id} ({candidate_label}): {reason}")).await;
+            promote_network_in_tx(&mut tx, &candidate_sha, t).await?;
+            tx.commit().await?;
+            let promo_detail = format!("gate {gate_id} ({candidate_label}): {reason}");
+            s.audit("coordinator", "promote", &format!("network {candidate_sha}: {promo_detail}")).await;
+            s.audit("coordinator", "gate-pass", &promo_detail).await;
         } else {
             sqlx::query("UPDATE gates SET status = 'passed', decided_at = ?, decision_reason = ? WHERE id = ?")
                 .bind(t)
@@ -359,16 +359,18 @@ pub(crate) async fn evaluate_gate(s: &Swarm, gate_id: i64) -> Res<()> {
         let t = now() as i64;
         let reason =
             format!("SPRT failed: {wins}-{draws}-{losses} ({elo:+.1} +/- {ci95:.1} Elo, LLR {llr:+.2} <= {lower:.2})");
+        let mut tx = s.db.begin().await?;
         sqlx::query("UPDATE gates SET status = 'failed', decided_at = ?, decision_reason = ? WHERE id = ?")
             .bind(t)
             .bind(&reason)
             .bind(gate_id)
-            .execute(&s.db)
+            .execute(&mut *tx)
             .await?;
         sqlx::query("UPDATE networks SET status = 'rejected' WHERE sha256 = ? AND status = 'candidate'")
             .bind(&candidate_sha)
-            .execute(&s.db)
+            .execute(&mut *tx)
             .await?;
+        tx.commit().await?;
         s.audit("coordinator", "gate-fail", &format!("gate {gate_id} ({candidate_label}): {reason}")).await;
     } else if pending == 0 && total_games > 0 {
         let t = now() as i64;
@@ -655,14 +657,19 @@ pub(crate) async fn promote_gate(
     } else {
         req.reason.trim().to_string()
     };
+    let t = now() as i64;
+    let mut tx = s.db.begin().await?;
     sqlx::query("UPDATE gates SET status = 'promoted', held = 0, decided_at = ?, decision_reason = ? WHERE id = ?")
-        .bind(now() as i64)
+        .bind(t)
         .bind(&reason)
         .bind(id)
-        .execute(&s.db)
+        .execute(&mut *tx)
         .await?;
+    promote_network_in_tx(&mut tx, &g.candidate_sha, t).await?;
+    tx.commit().await?;
     cancel_queued_units(&s, g.round_id, "gate manually promoted").await?;
-    promote_network_tx(&s, &g.candidate_sha, &c.name, &format!("gate {id} ({}): {reason}", g.candidate_label)).await?;
+    s.audit(&c.name, "promote", &format!("network {}: gate {id} ({}): {reason}", g.candidate_sha, g.candidate_label))
+        .await;
     load_gate(&s, id).await.map(Json)
 }
 
@@ -683,19 +690,21 @@ pub(crate) async fn rollback_network(
         return Err(ApiError(StatusCode::NOT_FOUND, format!("no network {}", req.target_sha)));
     }
     let t = now() as i64;
+    let mut tx = s.db.begin().await?;
     sqlx::query("UPDATE networks SET status = 'rolled-back' WHERE status = 'promoted' AND sha256 != ?")
         .bind(&req.target_sha)
-        .execute(&s.db)
+        .execute(&mut *tx)
         .await?;
     sqlx::query("UPDATE gates SET status = 'rolled-back' WHERE status = 'promoted' AND candidate_sha != ?")
         .bind(&req.target_sha)
-        .execute(&s.db)
+        .execute(&mut *tx)
         .await?;
     sqlx::query("UPDATE networks SET status = 'promoted', promoted_at = ? WHERE sha256 = ?")
         .bind(t)
         .bind(&req.target_sha)
-        .execute(&s.db)
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
     s.audit(&c.name, "rollback", &format!("rolled back to {}: {}", req.target_sha, req.reason.trim())).await;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -841,5 +850,44 @@ mod tests {
         assert!(ci > 50.0 && ci < 80.0);
         let (elo2, _) = elo_and_ci95(75, 0, 25);
         assert!((elo2 - 190.85).abs() < 0.5, "got {elo2}");
+    }
+
+    #[tokio::test]
+    async fn promote_network_in_tx_is_atomic() {
+        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
+        sqlx::query(
+            "CREATE TABLE networks (sha256 TEXT PRIMARY KEY, label TEXT, status TEXT NOT NULL, promoted_at INTEGER)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO networks VALUES ('old', 'g1', 'promoted', 100), ('new', 'g2', 'candidate', NULL)")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        // Rolled-back transaction leaves prior champion untouched
+        let mut tx = pool.begin().await.unwrap();
+        promote_network_in_tx(&mut tx, "new", 200).await.unwrap();
+        drop(tx);
+        let old_status: String =
+            sqlx::query_scalar("SELECT status FROM networks WHERE sha256 = 'old'").fetch_one(&pool).await.unwrap();
+        assert_eq!(old_status, "promoted");
+
+        // Committed transaction supersedes old and promotes new together
+        let mut tx = pool.begin().await.unwrap();
+        promote_network_in_tx(&mut tx, "new", 200).await.unwrap();
+        tx.commit().await.unwrap();
+        let old_status: String =
+            sqlx::query_scalar("SELECT status FROM networks WHERE sha256 = 'old'").fetch_one(&pool).await.unwrap();
+        let new_status: String =
+            sqlx::query_scalar("SELECT status FROM networks WHERE sha256 = 'new'").fetch_one(&pool).await.unwrap();
+        let promoted_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM networks WHERE status = 'promoted'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(old_status, "superseded");
+        assert_eq!(new_status, "promoted");
+        assert_eq!(promoted_count, 1);
     }
 }
