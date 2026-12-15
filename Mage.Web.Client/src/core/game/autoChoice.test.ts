@@ -22,6 +22,43 @@ describe('singleChoice', () => {
     expect(singleChoice({ ...base, text: 'Choose mode', kind: 'chooseAbility', choices: [{ id: 'm2', text: 'Exile all graveyards' }] })).toBeNull();
     expect(singleChoice({ ...base, text: 'Choose one or more', kind: 'chooseChoice', choice: { required: true, choices: ['Last option'] } })).toBeNull();
   });
+  it('never auto-picks hand abilities (like Cycling), sacrifice-self confirmations, or off-battlefield cards (#610)', () => {
+    const handView = {
+      players: [{ playerId: 'me', battlefield: { perm1: { name: 'Smuggler\'s Copter' } } }],
+      myHand: { ent1: { id: 'ent1', name: 'Generous Ent' } },
+    } as unknown as GameView;
+    expect(singleChoice({
+      ...base,
+      message: "Choose spell or ability to play<br><font object_id='ent1'>Generous Ent</font>",
+      text: 'Choose spell or ability to play Generous Ent',
+      kind: 'chooseAbility',
+      choices: [{ id: 'cyc', text: '1. Forestcycling {1} ({1}, Discard this card: Search your library for a Forest card.)' }],
+    }, handView)).toBeNull();
+    // Even without cycling keyword (e.g. MDFC/Adventure/Split in hand), never skip a 1-option hand menu
+    expect(singleChoice({
+      ...base,
+      message: "Choose spell or ability to play<br><font object_id='ent1'>Generous Ent</font>",
+      text: 'Choose spell or ability to play Generous Ent',
+      kind: 'chooseAbility',
+      choices: [{ id: 'adv', text: '1. Cast Adventure' }],
+    }, handView)).toBeNull();
+    // Battlefield permanent sacrificing itself still requires confirmation
+    expect(singleChoice({
+      ...base,
+      message: "Choose spell or ability to play<br><font object_id='perm1'>Evolving Wilds</font>",
+      text: 'Choose spell or ability to play Evolving Wilds',
+      kind: 'chooseAbility',
+      choices: [{ id: 'sac', text: '{T}, Sacrifice Evolving Wilds: Search your library for a basic land card.' }],
+    }, handView)).toBeNull();
+    // Benign single ability on a battlefield permanent still auto-picks
+    expect(singleChoice({
+      ...base,
+      message: "Choose spell or ability to play<br><font object_id='perm1'>Smuggler's Copter</font>",
+      text: "Choose spell or ability to play Smuggler's Copter",
+      kind: 'chooseAbility',
+      choices: [{ id: 'crew', text: 'Crew 1' }],
+    }, handView)).toEqual({ type: 'uuid', id: 'crew' });
+  });
 });
 
 describe('identicalPick', () => {

@@ -77,6 +77,7 @@ import { Hand } from './Hand';
 import './matchMessages';
 import { useMatchUi } from './matchUi';
 import { promptSourceId } from '../../core/game/promptSource';
+import { abilityChooserSource } from '../../core/game/prompt';
 import { useGameCues } from './useGameCues';
 import { useWarmImages } from './useWarmImages';
 import { useAutoCrew } from './useAutoCrew';
@@ -962,7 +963,25 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 onCommand={onCommand}
               />
             )}
-            {interaction.mode === 'panel' && prompt && !awaitingServer && <ChoicePanel prompt={prompt} sourceId={choiceSource} dungeon={myDungeon} revealedCards={panelCards} sleeve={sleeves.theirs} peeking={peeking} onPeekChange={setPeeking} onCommand={onCommand} xLimit={announceLimit} startAtLimit={automation.xDefaultsToMax} />}
+            {interaction.mode === 'panel' && prompt && !awaitingServer && (
+              <ChoicePanel
+                prompt={prompt}
+                sourceId={choiceSource ?? promptSourceId(prompt)}
+                sourceInHand={prompt.kind === 'chooseAbility' && prompt.choices.length === 1 && (
+                  Boolean((choiceSource ?? promptSourceId(prompt)) && view?.myHand?.[choiceSource ?? promptSourceId(prompt)!])
+                  || Boolean(abilityChooserSource(prompt.text) && Object.values(view?.myHand ?? {}).some((card) => card.name === abilityChooserSource(prompt.text)))
+                )}
+                stackActive={Object.keys(view?.stack ?? {}).length > 0}
+                dungeon={myDungeon}
+                revealedCards={panelCards}
+                sleeve={sleeves.theirs}
+                peeking={peeking}
+                onPeekChange={setPeeking}
+                onCommand={onCommand}
+                xLimit={announceLimit}
+                startAtLimit={automation.xDefaultsToMax}
+              />
+            )}
             {viewer && <ZoneViewer {...viewer} onClose={() => openViewer(null)} />}
             {shownDungeon && shownDungeonPlayer && (
               <DungeonViewer

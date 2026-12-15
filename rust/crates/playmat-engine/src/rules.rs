@@ -4999,7 +4999,14 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
             if options.is_empty() {
                 return;
             }
-            let index = if options.len() == 1 && !mdfc && def.prepare.is_none() {
+            // A card in hand whose only playable option is a non-primary ability (Cycling, Channel,
+            // Foretell, Plot, Suspend, Morph, Blitz, etc.) always shows the picker so clicking a
+            // card while short on mana or with spells on the stack never auto-cycles it (#610).
+            let index = if options.len() == 1
+                && (zone != Zone::Hand || options[0] == spell)
+                && !mdfc
+                && def.prepare.is_none()
+            {
                 options[0]
             } else {
                 picked = def.prepare.is_some();
@@ -33050,5 +33057,49 @@ mod tests {
         game.active = Some(0);
         end_control(&mut game, true);
         assert_eq!(game.obj(victim).controller, 1);
+    }
+
+    #[test]
+    fn hand_cycling_only_prompts_ability_picker_and_cancel_leaves_card_in_hand() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.turn = 1;
+        game.step = Some(Step::PrecombatMain);
+        let ent = game.create_obj(db.get("Generous Ent").unwrap(), 0, Zone::Hand);
+        let forest = on_battlefield(&mut game, &db, "Forest", 0);
+
+        struct CancelPicker {
+            asked: bool,
+        }
+        impl Decider for CancelPicker {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                if matches!(q, Query::ChooseAbility { .. }) {
+                    self.asked = true;
+                    return Answer::Stop;
+                }
+                panic!("unexpected query before ability picker cancel: {q:?}");
+            }
+        }
+
+        // Scenario 1: only 1 mana available (cannot cast {5}{G}, only Forestcycling {1} is legal)
+        let mut d = CancelPicker { asked: false };
+        play(&mut game, &mut d, 0, ent);
+        assert!(d.asked, "must show ChooseAbility instead of auto-cycling when short on mana");
+        assert_eq!(game.obj(ent).zone, Zone::Hand, "cancelling must keep Generous Ent in hand");
+        assert!(!game.obj(forest).tapped, "cancelling must leave mana untapped");
+
+        // Scenario 2: 6+ mana available, but a spell is on the stack (sorcery-speed cast unavailable)
+        for _ in 0..5 {
+            on_battlefield(&mut game, &db, "Forest", 0);
+        }
+        let bolt = game.create_obj(db.get("Lightning Bolt").unwrap(), 1, Zone::Hand);
+        game.move_to(bolt, Zone::Stack);
+        Arc::make_mut(&mut game.stack).push(StackItem::spell(bolt, 1));
+        let mut d2 = CancelPicker { asked: false };
+        play(&mut game, &mut d2, 0, ent);
+        assert!(d2.asked, "must show ChooseAbility instead of auto-cycling while a spell is on the stack");
+        assert_eq!(game.obj(ent).zone, Zone::Hand, "cancelling must keep Generous Ent in hand");
     }
 }

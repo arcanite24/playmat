@@ -126,6 +126,8 @@ export default {
   'match.attackGroups.busy': 'Declaring… {count} to go',
   'match.attackGroups.stop': 'Stop',
   'match.ability.one': 'Use {name}?',
+  'match.ability.onlyNow': 'Only this ability can be played right now.',
+  'match.ability.onlyOnStack': 'Spells are still on the stack, so only this ability can be played right now.',
   'match.mana.choose': 'Choose mana',
   'match.mana.or': 'or',
   'match.mana.keys': '1–9 to choose · Arrows + Enter',

@@ -178,6 +178,7 @@ jobs:
         name: Build arguments
         env:
           IMAGE: ${{ matrix.image }}
+          SHA: ${{ needs.meta.outputs.sha }}
           VERSION: ${{ needs.meta.outputs.version }}
           DISPLAY_VERSION: ${{ needs.meta.outputs.display_version }}
           RELEASE: ${{ needs.meta.outputs.release }}
@@ -185,10 +186,11 @@ jobs:
         run: |
           {
             echo "args<<EOF"
-            # Dockerfile.web: the version the app shows (About, Settings), the product name, and the release page
-            # its "What's new" dialog links
+            # Dockerfile.web: the version and commit the app shows (About, Settings, footer), the product name, and the
+            # release page its "What's new" dialog links
             if [ "$IMAGE" = web ]; then
               echo "VITE_APP_VERSION=$DISPLAY_VERSION"
+              echo "VITE_APP_COMMIT=$SHA"
               echo "VITE_APP_NAME=$APP_NAME"
               if [ "$RELEASE" = true ]; then echo "RELEASE_NOTES_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$VERSION"; fi
             fi

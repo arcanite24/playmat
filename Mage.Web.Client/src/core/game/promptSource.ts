@@ -13,6 +13,7 @@ const OBJECT_ID = /object_id='([^']+)'/;
 export function promptSourceId(prompt: Prompt | null | undefined): string | null {
   if (!prompt || prompt.kind === 'priority') return null;
   if (prompt.kind === 'playMana') return parsePayment(prompt).sourceId;
+  if (prompt.kind === 'chooseAbility') return OBJECT_ID.exec(prompt.message)?.[1] ?? null;
   const second = prompt.options?.secondMessage;
   return typeof second === 'string' ? OBJECT_ID.exec(second)?.[1] ?? null : null;
 }

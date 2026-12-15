@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronDown, Fingerprint, KeyRound } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { APP_NAME } from '../brand';
+import { CommitStamp } from '../CommitStamp';
 import { api, rpc } from '../connection';
 import { useT, type MessageKey } from '../i18n';
 import { RichText } from '../i18n/RichText';
@@ -583,6 +584,7 @@ export function LoginScreen() {
           <Link to="/about" className={styles.about}>{t('shell.about')}</Link>
           <Link to="/privacy" className={styles.about}>{t('legal.privacyLink')}</Link>
           <Link to="/terms" className={styles.about}>{t('legal.termsLink')}</Link>
+          <CommitStamp compact serverCommit={info?.commit} serverVersion={info?.version} />
         </nav>
         {mode === 'sit' && status === 'online' && info?.support && <Suspense fallback={null}><SupportBar place="login" /></Suspense>}
       </form>

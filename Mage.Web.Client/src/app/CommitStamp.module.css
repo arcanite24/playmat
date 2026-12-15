@@ -1,0 +1,26 @@
+.stamp {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35em;
+  font-size: inherit;
+  color: inherit;
+}
+
+.compact {
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+}
+
+.commit {
+  font-family: var(--font-mono);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--ink-rgb) / 0.35);
+  text-underline-offset: 2px;
+}
+
+.commit:hover {
+  color: var(--ink-strong);
+  text-decoration-color: currentColor;
+}

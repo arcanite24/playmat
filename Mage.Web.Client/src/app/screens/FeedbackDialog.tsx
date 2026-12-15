@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { APP_COMMIT, APP_VERSION, shortCommit } from '../brand';
 import { api } from '../connection';
 import { useSession } from '../stores/session';
 import { notify } from '../stores/toasts';
@@ -33,7 +34,8 @@ function FeedbackForm({ onDone }: { onDone(): void }) {
     setBusy(true);
     setError(null);
     try {
-      const context = `${window.location.pathname} · ${import.meta.env.VITE_APP_VERSION ?? 'dev'}`;
+      const commitTag = APP_COMMIT && !APP_VERSION.includes(shortCommit(APP_COMMIT)) ? ` (${shortCommit(APP_COMMIT)})` : '';
+      const context = `${window.location.pathname} · ${APP_VERSION}${commitTag}`;
       await api.sendFeedback(useSession.getState().userName, '', type, message.trim(), context);
       notify('Feedback sent', 'Thanks. The server’s staff will read it.');
       onDone();

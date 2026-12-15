@@ -2613,18 +2613,31 @@ public class HumanPlayer extends PlayerImpl {
     /**
      * Hide ability picker dialog on one available ability to activate
      */
-    private boolean suppressAbilityPicker(ActivatedAbility ability, Game game) {
+    protected boolean suppressAbilityPicker(ActivatedAbility ability, Game game) {
         // TODO: is it bugged on mana payment + under control?
         //  (if player under control then priority player must use own settings, not controlling)
         // user activated an ability picker in preferences
 
         // force to show ability picker for double faces cards in hand/commander/exile and other zones
         Card mainCard = game.getCard(CardUtil.getMainCardId(game, ability.getSourceId()));
-        if (mainCard != null && !Zone.BATTLEFIELD.equals(game.getState().getZone(mainCard.getId()))) {
+        Zone mainZone = mainCard != null ? game.getState().getZone(mainCard.getId()) : null;
+        if (mainCard != null && !Zone.BATTLEFIELD.equals(mainZone)) {
             if (mainCard instanceof SplitCard
                     || mainCard instanceof CardWithSpellOption
                     || mainCard instanceof ModalDoubleFacedCard) {
                 return false;
+            }
+            // In hand, never auto-activate a non-primary ability (Cycling, Channel, Foretell, Plot,
+            // Suspend, Ninjutsu, or an alternate-cast SpellAbility like Morph/Blitz) when it is the
+            // only legal option: the player may have clicked expecting to cast the card or play the
+            // land while short on mana or with spells still on the stack (#610).
+            if (Zone.HAND.equals(mainZone)) {
+                boolean isPrimaryPlay = ability instanceof PlayLandAbility
+                        || (ability.getClass() == SpellAbility.class
+                        && ((SpellAbility) ability).getSpellAbilityType() != SpellAbilityType.BASE_ALTERNATE);
+                if (!isPrimaryPlay) {
+                    return false;
+                }
             }
         }
 

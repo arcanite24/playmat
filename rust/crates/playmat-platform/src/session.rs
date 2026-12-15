@@ -1747,6 +1747,22 @@ impl SessionManager {
                         || !self.config.github_sponsors_secret.is_empty())
             ),
         );
+        if let Ok(v) = std::env::var("XMAGE_IMAGE_VERSION") {
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                obj.insert("version".into(), json!(trimmed));
+            }
+        }
+        let server_commit =
+            std::env::var("XMAGE_COMMIT").ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).or_else(|| {
+                std::fs::read_to_string(".commit")
+                    .ok()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| (7..=64).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            });
+        if let Some(c) = server_commit {
+            obj.insert("commit".into(), json!(c));
+        }
         Outcome::Result(Value::Object(obj))
     }
 

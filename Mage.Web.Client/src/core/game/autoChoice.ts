@@ -1,6 +1,6 @@
 import type { CardView, GameView, PermanentView } from '../../protocol/generated/views';
 import type { Command } from './interaction';
-import { stripMarkup, type Prompt } from './prompt';
+import { abilityChooserSource, stripMarkup, type Prompt } from './prompt';
 import { promptSourceId } from './promptSource';
 import { actingPlayerId } from './turnControl';
 
@@ -11,13 +11,34 @@ import { actingPlayerId } from './turnControl';
 
 const MULTI_OR_OPTIONAL_TEXT = /\b(up to|or more|any number|optional)\b/i;
 const CONTROL_CHOICE = /^(done|cancel|none|pass)$/i;
+const CONFIRM_SINGLE_ABILITY = /\b(?:cycling|channel|foretell|plot|suspend|ninjutsu|bloodrush|evoke|blitz|dash|morph|disguise|prototype|mutate|bestow)\b|\b(?:discard|sacrifice)\b[^.:]*:/i;
+
+function isOnBattlefield(id: string, view: GameView): boolean {
+  return (view.players ?? []).some((player) => Boolean(player.battlefield?.[id]));
+}
+
+function isHandAbilitySource(prompt: Extract<Prompt, { kind: 'chooseAbility' }>, view: GameView): boolean {
+  if (!view.myHand) return false;
+  const id = promptSourceId(prompt);
+  if (id) return Boolean(view.myHand[id]);
+  const name = abilityChooserSource(prompt.text);
+  return Boolean(name && Object.values(view.myHand).some((card) => card.name === name));
+}
 
 /** The answer to a menu with a single option that must be taken, or null. */
-export function singleChoice(prompt: Prompt | null | undefined): Command | null {
+export function singleChoice(prompt: Prompt | null | undefined, view?: GameView | null): Command | null {
   if (prompt?.kind === 'chooseAbility' && prompt.choices.length === 1) {
     // Never auto-pick modal menus ("Choose mode", "Choose one or more", Spree, pawprints) or control buttons
     if (/^choose mode\b/i.test(prompt.text.trim())) return null;
-    if (CONTROL_CHOICE.test(prompt.choices[0].text.trim())) return null;
+    const choiceText = stripMarkup(prompt.choices[0].text).trim();
+    if (CONTROL_CHOICE.test(choiceText)) return null;
+    // Never auto-pick cycling, channel, sacrifice/discard-cost, or alternate hand abilities (#610)
+    if (CONFIRM_SINGLE_ABILITY.test(choiceText)) return null;
+    if (view) {
+      const sourceId = promptSourceId(prompt);
+      if (sourceId && !isOnBattlefield(sourceId, view)) return null;
+      if (isHandAbilitySource(prompt, view)) return null;
+    }
     return { type: 'uuid', id: prompt.choices[0].id };
   }
   if (prompt?.kind === 'chooseChoice' && prompt.choice.required) {

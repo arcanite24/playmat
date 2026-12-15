@@ -4,6 +4,7 @@ import { BookOpen, Heart, IdCard, Info, LogOut, MessageSquare, Settings, ShieldC
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom';
 import { APP_NAME } from './brand';
+import { CommitStamp } from './CommitStamp';
 import { api } from './connection';
 import { useT, type MessageKey } from './i18n';
 import type { ReleaseNotes } from '../core/util/releaseNotes';
@@ -142,11 +143,12 @@ export function AppShell() {
   const setSettingsOpen = useShellUi((state) => state.setSettingsOpen);
   // Career is a game mode: its screens fill the mat under their own header, below the rail (B275)
   const immersive = useMatch('/career/*') !== null;
-  const career = useServerInfo().data?.career === true;
+  const serverInfo = useServerInfo().data;
+  const career = serverInfo?.career === true;
   const t = useT();
   // staff get Admin in the account menu; the role is checked again on every admin action
   const staff = useQuery({ queryKey: ['staffMe', userName], queryFn: () => api.staffMe(), enabled: connection === 'open', staleTime: 5 * 60_000 });
-  const support = useServerInfo().data?.support === true;
+  const support = serverInfo?.support === true;
 
   return (
     <div className={[styles.mat, immersive ? styles.immersive : ''].join(' ')}>
@@ -218,6 +220,10 @@ export function AppShell() {
                   <DropdownMenu.Item className={styles.menuItem} onSelect={() => void signOut(false)}>
                     <LogOut size={16} aria-hidden="true" /> {t('shell.signOut')}
                   </DropdownMenu.Item>
+                  <DropdownMenu.Separator className={styles.menuRule} />
+                  <div className={styles.menuFoot}>
+                    <CommitStamp compact serverCommit={serverInfo?.commit} serverVersion={serverInfo?.version} />
+                  </div>
                 </DropdownMenu.Content>
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
@@ -229,6 +235,11 @@ export function AppShell() {
           <Outlet />
         </TableLightScope>
       </main>
+      {!immersive && (
+        <footer className={styles.buildFoot} aria-label="Build information">
+          <CommitStamp compact serverCommit={serverInfo?.commit} serverVersion={serverInfo?.version} />
+        </footer>
+      )}
       <SocialHost />
       <TableJoinWatch />
       <SettingsHost open={settingsOpen} onOpenChange={setSettingsOpen} />

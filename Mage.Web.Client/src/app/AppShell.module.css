@@ -172,6 +172,18 @@
   background: var(--ink-ghost);
 }
 
+.menuFoot {
+  padding: 4px 10px 6px;
+}
+
+.buildFoot {
+  position: fixed;
+  right: calc(var(--stitch-inset) + var(--space-3));
+  bottom: calc(var(--stitch-inset) + 4px);
+  z-index: 3;
+  line-height: 1.2;
+}
+
 .main {
   position: relative;
   z-index: 2;

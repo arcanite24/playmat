@@ -240,6 +240,21 @@ describe('ChoicePanel', () => {
     expect(sent).toEqual([{ type: 'uuid', id: null }]);
   });
 
+  test('chooseAbility: a lone hand ability explains why only it is available and offers Cancel (#610)', () => {
+    const { sent, onCommand } = answers();
+    const prompt = parsePrompt('GAME_CHOOSE_ABILITY', {
+      message: "Choose spell or ability to play<br><font color='#ccc'>Generous Ent [e12]</font>",
+      choices: { a: '1. Forestcycling {1}' },
+    });
+    const { rerender } = render(<ChoicePanel prompt={prompt} sourceInHand stackActive={false} onCommand={onCommand} />);
+    expect(screen.getByRole('heading', { name: 'Use Generous Ent?' })).toBeTruthy();
+    expect(screen.getByText('Only this ability can be played right now.')).toBeTruthy();
+    rerender(<ChoicePanel prompt={prompt} sourceInHand stackActive onCommand={onCommand} />);
+    expect(screen.getByText('Spells are still on the stack, so only this ability can be played right now.')).toBeTruthy();
+    fireEvent.click(button('Cancel'));
+    expect(sent).toEqual([{ type: 'uuid', id: null }]);
+  });
+
   test('amount: announcing X shows the range up to the mana the player has', () => {
     const { sent, onCommand } = answers();
     const prompt = parsePrompt('GAME_GET_AMOUNT', { message: 'Announce the value for {X} (source: Fireball [2ec])', min: 0, max: 2147483647 });

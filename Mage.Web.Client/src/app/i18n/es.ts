@@ -1962,6 +1962,8 @@ const es: Catalog = {
   'match.attackGroups.busy': { one: 'Declarando… falta {count}', other: 'Declarando… faltan {count}' },
   'match.attackGroups.stop': 'Detener',
   'match.ability.one': '¿Usar {name}?',
+  'match.ability.onlyNow': 'Solo se puede usar esta habilidad ahora mismo.',
+  'match.ability.onlyOnStack': 'Aún hay hechizos en la pila, así que solo se puede usar esta habilidad ahora mismo.',
   'match.mana.choose': 'Elige maná',
   'match.mana.or': 'o',
   'match.mana.keys': '1–9 para elegir · Flechas + Intro',

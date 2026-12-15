@@ -15,7 +15,8 @@ import { useShellUi } from '../stores/shellUi';
 import { AI_ACTION_DELAY_MAX, clampAiActionDelay, DEFAULT_NOTIFY_ON, DEFAULT_SETTINGS, FULL_CONTROL, STREAMLINED, useSettings, type NotificationKind, type PlaySettings } from '../stores/settings';
 
 const NOTIFICATION_KINDS: readonly NotificationKind[] = ['whispers', 'turn', 'gameStart', 'draft', 'tableJoins'];
-import { APP_NAME, APP_VERSION, PUBLIC_ORIGIN } from '../brand';
+import { APP_NAME, PUBLIC_ORIGIN } from '../brand';
+import { CommitStamp } from '../CommitStamp';
 import { WhatsNewLink } from '../WhatsNewLink';
 import { clearPictureStore, DEVICE_PICTURES, pictureStoreStats } from '../nativePictures';
 import { formatNumber, LOCALES, registerMessages, useT, type LocalePreference, type MessageKey, type Translate } from '../i18n';
@@ -60,13 +61,14 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     if (requestedTab) useShellUi.setState({ settingsTab: null });
   };
   const t = useT();
+  const serverInfo = useServerInfo().data;
   // the Account tab: servers with accounts only
-  const accounts = useServerInfo().data?.accounts === true;
+  const accounts = serverInfo?.accounts === true;
   const tokenChoices = useTokenArt((state) => state.choices);
   const chooseToken = useTokenArt((state) => state.choose);
-  const career = useServerInfo().data?.career === true;
+  const career = serverInfo?.career === true;
   // the Rust engine opt-in: servers that offer it only
-  const rustEngine = useServerInfo().data?.rustEngine === true;
+  const rustEngine = serverInfo?.rustEngine === true;
   // progression shows or hides per account, on every device (B283, B312)
   const careerState = useQuery<CareerState>({ queryKey: ['career', 'state'], queryFn: () => api.careerState(), enabled: career && accounts });
   const showProgress = careerState.data?.profile ? careerState.data.profile.showProgress !== false : null;
@@ -97,7 +99,10 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
     <Dialog open={open} onOpenChange={onOpenChange} title={t('settings.title')} width="lg"
       footer={(
         <>
-          <span className={styles.version}>{t('settings.version', { app: APP_NAME, version: APP_VERSION })} <WhatsNewLink /></span>
+          <span className={styles.version}>
+            <CommitStamp prefix={APP_NAME} serverCommit={serverInfo?.commit} serverVersion={serverInfo?.version} />{' '}
+            <WhatsNewLink />
+          </span>
           <Button variant="quiet" onClick={() => update({ ...DEFAULT_SETTINGS, avatarId: settings.avatarId, flag: settings.flag, locale: settings.locale, matCloth: settings.matCloth, matArt: settings.matArt, matCard: settings.matCard, cardBack: settings.cardBack })}>
             {t('settings.restore')}
           </Button>

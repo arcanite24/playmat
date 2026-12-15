@@ -99,6 +99,10 @@ final class AccountApi {
         public String contactEmail;
         /** players can support the server here: a support page is set, or payments arrive (supportStatus says more) */
         public boolean support;
+        /** the server's version label (image tag or XMage version), or null when unknown (#619) */
+        public String version;
+        /** the git commit the server was built from, or null when unknown (#619) */
+        public String commit;
     }
 
     static List<RpcMethod> methods(ApiContext ctx) {
@@ -248,6 +252,8 @@ final class AccountApi {
         }
         info.career = mage.server.career.CareerService.enabled(info.accounts);
         info.rustEngine = mage.server.RustHost.optIn();
+        info.version = mage.server.Health.version();
+        info.commit = mage.server.Health.commit();
         try {
             AccessPolicy access = AccessPolicy.get();
             info.access = info.accounts ? access.mode() : AccessPolicy.OPEN;
