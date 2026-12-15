@@ -174,6 +174,10 @@ public final class LadderApi {
         public Integer mythicRating;
         /** a ranked game is being played now */
         public boolean playing;
+        /** active ranked table id when playing is true, or null (#617) */
+        public String playingTableId;
+        /** active ranked game id when playing is true and a game is running, or null (#617) */
+        public String playingGameId;
         public List<LadderGame> recent;
         /** the season now, counted from 0 (#434) */
         public int season;
@@ -275,7 +279,7 @@ public final class LadderApi {
                             String user = CareerApi.career(ctx, call);
                             String format = format(call.string(0));
                             String queue = queue(call.optString(1, RankedService.OPEN));
-                            return ladder(() -> state(user, format, queue, System.currentTimeMillis()));
+                            return ladder(() -> state(ctx, user, format, queue, System.currentTimeMillis()));
                         }),
 
                 RpcMethod.named("ladderOpponent")
@@ -392,6 +396,10 @@ public final class LadderApi {
     }
 
     static LadderState state(String user, String format, String queue, long now) throws SQLException {
+        return state(null, user, format, queue, now);
+    }
+
+    static LadderState state(ApiContext ctx, String user, String format, String queue, long now) throws SQLException {
         RankedService ranked = RankedService.get();
         String key = user.toLowerCase(java.util.Locale.ENGLISH);
         int season = ranked.season(now);
@@ -450,7 +458,14 @@ public final class LadderApi {
         if (step >= LadderRank.MYTHIC_STEP && !RankedService.LIMITED.equals(format)) {
             view.mythicRating = (int) Math.round(ranked.ratings().player(user, format, queue, now).rating);
         }
-        view.playing = ranked.playing(user);
+        ActiveRanked live = activePlaying(ctx, ranked, user, now);
+        view.playing = live != null;
+        if (live != null) {
+            view.playingTableId = live.tableId.toString();
+            if (live.gameId != null) {
+                view.playingGameId = live.gameId.toString();
+            }
+        }
         // Rank floor, promotion stakes, and next rank reward preview
         int rankIdx = LadderRank.rank(step);
         if (step < LadderRank.MYTHIC_STEP) {
@@ -820,7 +835,7 @@ public final class LadderApi {
         String format = format(call.string(0));
         String deckId = call.string(1);
         boolean pod = call.optBool(2, false) && "commander".equals(format);
-        if (RankedService.get().playing(user)) {
+        if (activePlaying(ctx, RankedService.get(), user, System.currentTimeMillis()) != null) {
             throw RpcException.invalidParams("Finish your ranked game first: one at a time.");
         }
         CareerLeague.LeagueDeck deck = CareerApi.store(() -> CareerLeague.get().playable(user, format, deckId));
@@ -829,7 +844,7 @@ public final class LadderApi {
 
     private static Object start(ApiContext ctx, RpcCall call, String user, String format, String queue, DeckCardLists deck, boolean pod) throws RpcException {
         RankedService ranked = RankedService.get();
-        if (ranked.playing(user)) {
+        if (activePlaying(ctx, ranked, user, System.currentTimeMillis()) != null) {
             throw RpcException.invalidParams("Finish your ranked game first: one at a time.");
         }
         String deckType = RankedService.deckType(format);
@@ -902,6 +917,38 @@ public final class LadderApi {
         }
         match.warm = warm;
         return match;
+    }
+
+    private static final class ActiveRanked {
+        final UUID tableId;
+        final UUID gameId;
+
+        ActiveRanked(UUID tableId, UUID gameId) {
+            this.tableId = tableId;
+            this.gameId = gameId;
+        }
+    }
+
+    /**
+     * Resolves the player's currently active ranked table and running game id, cleaning up any stale registration
+     * whose table has already disappeared or whose match has already ended (#617).
+     */
+    private static ActiveRanked activePlaying(ApiContext ctx, RankedService ranked, String user, long now) {
+        RankedService.RankedTable active = ranked.activeTable(user);
+        if (active == null) {
+            return null;
+        }
+        if (ctx != null && ctx.managers != null && ctx.managers.tableManager() != null) {
+            mage.game.Table table = ctx.managers.tableManager().getTable(active.tableId);
+            if (table == null || (table.getMatch() != null && table.getMatch().hasEnded())) {
+                ranked.forget(active.tableId, now);
+                return null;
+            }
+            mage.game.match.Match match = table.getMatch();
+            mage.game.Game game = match != null ? match.getGame() : null;
+            return new ActiveRanked(active.tableId, game != null ? game.getId() : null);
+        }
+        return new ActiveRanked(active.tableId, null);
     }
 
     /** why the deck isn't legal in the deck type (the first few reasons), or nothing */

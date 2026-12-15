@@ -30,6 +30,11 @@
   --decision-ink: #1d1406;
   --decision-glow: rgb(240 177 61 / 0.35);
 
+  /* playable cards/permanents: luminous cyan-blue paired with a dark keyline so white-bordered cards stay clear (#620) */
+  --playable: #63c7f5;
+  --playable-strong: #89d8ff;
+  --playable-rgb: 99 199 245;
+
   /* damage, destructive actions, errors */
   --oxblood: #8a2f2a;
   --oxblood-ink: #f0b3a9;

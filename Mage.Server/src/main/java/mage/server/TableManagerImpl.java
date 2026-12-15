@@ -379,6 +379,9 @@ public class TableManagerImpl implements TableManager {
     @Override
     public void removeTable(UUID tableId) {
         mage.server.career.CareerService.get().forget(tableId);
+        if (mage.server.ladder.RankedService.isRanked(tableId)) {
+            mage.server.ladder.RankedService.get().forget(tableId, System.currentTimeMillis());
+        }
         TableController tableController = controllers.get(tableId);
         if (tableController != null) {
             Lock w = controllersLock.writeLock();

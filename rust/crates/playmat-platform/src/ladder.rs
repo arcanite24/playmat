@@ -751,6 +751,36 @@ impl LadderManager {
         let (_, _, _, peak_label) = rank_info(peak_step);
         let season_ends = (season + 1) * SEASON_DAYS * DAY_MS;
         let days_left = ((season_ends - now_ms()) / DAY_MS).max(1);
+        let mut playing_table_id: Option<String> = None;
+        let mut playing_game_id: Option<String> = None;
+        if let Some(active) = sqlx::query(
+            "SELECT `id`, `tableId` FROM `ladder_games` WHERE `user` = ? AND `status` = 'playing' ORDER BY `started` DESC LIMIT 1",
+        )
+        .bind(user)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten()
+        {
+            let gid: String = active.try_get(0).unwrap_or_default();
+            let tid: String = active.try_get(1).unwrap_or_default();
+            if !gid.is_empty() && self.lobby.table_for_game(&gid).is_some() {
+                playing_game_id = Some(gid);
+                if !tid.is_empty() {
+                    playing_table_id = Some(tid);
+                }
+            } else if !gid.is_empty() {
+                // Stale playing row whose table no longer exists: void it so the player is not blocked (#617)
+                let _ = sqlx::query(
+                    "UPDATE `ladder_games` SET `status` = 'void', `ended` = ? WHERE `id` = ? AND `status` = 'playing'",
+                )
+                .bind(now_ms())
+                .bind(&gid)
+                .execute(&self.pool)
+                .await;
+            }
+        }
+        let is_playing = playing_game_id.is_some();
         Outcome::Result(json!({
             "formats": ["standard", "pioneer", "modern", "pauper", "commander"],
             "format": format,
@@ -769,7 +799,9 @@ impl LadderManager {
             "lost": lost,
             "drew": drew,
             "mythicRating": if step >= MYTHIC_STEP { json!(rating.round() as i64) } else { Value::Null },
-            "playing": false,
+            "playing": is_playing,
+            "playingTableId": playing_table_id,
+            "playingGameId": playing_game_id,
             "recent": [],
             "season": season,
             "seasonName": format!("Season {}", season + 1),

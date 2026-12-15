@@ -8,12 +8,14 @@ import league from '../i18n/en/league';
 import { usePlay } from '../stores/play';
 import { Button } from '../ui/Button';
 import { useCareerState } from './careerData';
-import { GameResult, OpponentCard, Recent, Standing } from './CareerRankedScreen';
+import { ActiveRankedControls, GameResult, OpponentCard, Recent, Standing } from './CareerRankedScreen';
 import { PackReveal } from './PackReveal';
 import { Pips } from './Portraits';
 import { leagueFormat, requiredStarters, startReady, toggleStarter } from './leagueModel';
 import { openLeaguePack, playLeague, startLeague, useLeagueDecks, useLeagueSets, useLeagueState } from './leagueData';
-import { useRankedOpponent, useRankedState } from './rankedData';
+import { findActiveRankedGameId, resumeRankedGame, useRankedOpponent, useRankedState } from './rankedData';
+import { leaguePath } from './leagueData';
+import { rewardsPath } from './progressModel';
 import { formatKey, titleWords } from './rankedModel';
 import { SeasonBoards } from './SeasonBoards';
 import { Versus } from './Versus';
@@ -152,6 +154,7 @@ function StartLeague({ league, state }: { league: LeagueFormat; state: LeagueSta
 
 function Started({ format, league }: { format: string; league: LeagueFormat }) {
   const state = useRankedState(format, true, 'league');
+  const navigate = useNavigate();
   const t = useT();
   return (
     <>
@@ -163,7 +166,16 @@ function Started({ format, league }: { format: string; league: LeagueFormat }) {
             <Standing state={state.data} />
             <Packs format={format} league={league} />
             <Decks format={format} />
-            <Recent state={state.data} />
+            <Recent
+              state={state.data}
+              onContinue={state.data.playing ? () => {
+                const activeGameId = findActiveRankedGameId(state.data);
+                if (!activeGameId) return;
+                const tid = state.data.playingTableId ?? null;
+                const back = rewardsPath(tid, true, leaguePath(format, tid));
+                void resumeRankedGame(activeGameId, tid, back).then((path) => navigate(path));
+              } : undefined}
+            />
             <SeasonBoards state={state.data} />
           </div>
           <Queue format={format} state={state.data} />
@@ -229,12 +241,18 @@ function Queue({ format, state }: { format: string; state: LadderState }) {
       </label>
       {deck && !playable(deck) && <DeckProblems deck={deck} />}
       {error && <p className={modes.error} role="alert">{error}</p>}
-      <div className={modes.actions}>
-        <Button variant="decision" size="lg" icon={<Swords size={18} />} disabled={!ready || !them || busy || !!state.playing} onClick={() => setVersus(true)} data-nav>
-          {t(isCommander && pod ? 'league.playPod' : 'league.play')}
-        </Button>
-      </div>
-      {state.playing && <p className={modes.small}>{t('career.ranked.playingNow')}</p>}
+      {state.playing ? (
+        <ActiveRankedControls
+          state={state}
+          returnPath={rewardsPath(state.playingTableId ?? null, true, leaguePath(format, state.playingTableId ?? null))}
+        />
+      ) : (
+        <div className={modes.actions}>
+          <Button variant="decision" size="lg" icon={<Swords size={18} />} disabled={!ready || !them || busy} onClick={() => setVersus(true)} data-nav>
+            {t(isCommander && pod ? 'league.playPod' : 'league.play')}
+          </Button>
+        </div>
+      )}
       <ul className={modes.lines} aria-label={t('career.ranked.rules')}>
         <li>{t('league.rule.owned')}</li>
         <li>{t('career.ranked.ruleNoAssists')}</li>
