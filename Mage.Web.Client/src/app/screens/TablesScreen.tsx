@@ -15,7 +15,7 @@ import { Dialog } from '../ui/Dialog';
 import { Field } from '../ui/Field';
 import { warmDeck } from '../ui/imageCache';
 import { Zone } from '../ui/Zone';
-import { formatMenu, formatRules, gameTypesFor, isCommanderFormat } from '../../core/decks/formats';
+import { formatMenu, formatRules, gameTypesFor, isCommanderFormat, isVariantFormat } from '../../core/decks/formats';
 import { DEFAULT_ADVANCED, matchOptions, type TableAdvanced } from '../../core/game/tableSetup';
 import { DEFAULT_BROWSER_MODELS, findModel, type ModelQuant } from '../../core/ai/catalog';
 import { useBrowserAi } from '../../core/ai/browserAiManager';
@@ -249,6 +249,9 @@ function TableChat({ tableId }: { tableId: string }) {
   );
 }
 
+const isBrowserNeuralTable = ({ seatCount, aiSeats, deckType }: { seatCount: number; aiSeats: number; deckType: string }) =>
+  seatCount === 2 && aiSeats === 1 && !isCommanderFormat(deckType) && !isVariantFormat(deckType);
+
 function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChange(open: boolean): void; deckId: string | null }) {
   const { data: serverState } = useServerState();
   const roomId = useSession((state) => state.roomId);
@@ -291,6 +294,7 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
   const maxSeats = Math.min(type?.maxPlayers ?? 2, 6);
   const seatCount = Math.min(maxSeats, Math.max(minSeats, seats));
   const commander = isCommanderFormat(deckType);
+  const canUseBrowserNeural = isBrowserNeuralTable({ seatCount, aiSeats, deckType });
   const sharingOn = useSharingOn();
   const sharedQuery = useSharedDecks(open && aiSeats > 0);
   const sharedDecks = useMemo(() => sharedQuery.data ?? [], [sharedQuery.data]);
@@ -317,7 +321,7 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
       // the pictures download while the table fills, so the first hand lands with its art
       warmDeck(deck);
       const playerTypes = Array.from({ length: seatCount }, (_, index) => (index > 0 && index <= aiSeats ? 'COMPUTER_MAD' : 'HUMAN'));
-      const activeBrowserModel = useBrowserNeural && seatCount === 2 && aiSeats === 1 && !commander
+      const activeBrowserModel = useBrowserNeural && canUseBrowserNeural
         ? (findModel(useBrowserAi.getState().catalog, browserModelId) ?? DEFAULT_BROWSER_MODELS[1])
         : null;
       if (activeBrowserModel) {
@@ -453,7 +457,7 @@ function HostDialog({ open, onOpenChange, deckId }: { open: boolean; onOpenChang
             </select>
           </label>
         )}
-        {seatCount === 2 && aiSeats === 1 && !commander && (
+        {canUseBrowserNeural && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
               <input

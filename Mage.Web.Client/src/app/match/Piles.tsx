@@ -12,7 +12,7 @@ import { useFlip, useFlipOrigin } from './flip';
 import { useMatchUi } from './matchUi';
 import styles from './Piles.module.css';
 
-export interface CommandProps {
+interface CommandProps {
   /** the player's commanders, wherever they are (see commandersByPlayer) */
   commanders?: readonly CommanderStatus[];
   /** ids that can be clicked now: a commander in the command zone that can be cast */
@@ -71,10 +71,33 @@ export function Piles({ player, sleeve, isMe, commanders = [], clickable, onCast
         <CommanderPile key={commander.id} commander={commander} sleeve={sleeve} castable={!!clickable?.has(commander.id)} onCast={onCast} owner={name} commandFrame={commandFrame} />
       ))}
       {dungeon && <DungeonPile dungeon={dungeon} owner={name} playerId={player.playerId!} />}
-      {others.length > 0 && (
-        <PileOfCards title={`${name} command zone`} label="Command" cards={others} sleeve={sleeve} onOpen={() => openViewer({ title: `${name} command zone`, cards: others })} />
-      )}
+      <CommandZonePiles cards={others} name={name} sleeve={sleeve} clickable={clickable} onCast={onCast} />
     </div>
+  );
+}
+
+function CommandZonePiles({ cards, name, sleeve, clickable, onCast }: { cards: CardView[]; name: string; sleeve: string } & Pick<CommandProps, 'clickable' | 'onCast'>) {
+  const openViewer = useMatchUi((state) => state.openViewer);
+  const title = `${name} command zone`;
+  const isActivatable = (card: CardView) => !!onCast && !!clickable?.has(card.id!) && card.mageObjectType !== 'PLANE';
+  const isLone = cards.length === 1;
+  const own = isLone ? cards : cards.filter(isActivatable);
+  const resting = isLone ? [] : cards.filter((card) => !isActivatable(card));
+  return (
+    <>
+      {own.map((card) => (
+        <PileOfCards
+          key={card.id}
+          title={title}
+          label="Command"
+          cards={[card]}
+          sleeve={sleeve}
+          activates={isActivatable(card) ? card.name : undefined}
+          onOpen={() => (isActivatable(card) ? onCast?.(card.id!) : openViewer({ title, cards: [card] }))}
+        />
+      ))}
+      {resting.length > 0 && <PileOfCards title={title} label="Command" cards={resting} sleeve={sleeve} onOpen={() => openViewer({ title, cards: resting })} />}
+    </>
   );
 }
 
@@ -147,12 +170,13 @@ function usePileZoom(card: CardView | undefined, sleeve: string) {
   };
 }
 
-function PileOfCards({ title, label, cards, sleeve, onOpen, inHand }: { title: string; label: string; cards: CardView[]; sleeve: string; onOpen(): void; inHand?: ReadonlySet<string> }) {
+function PileOfCards({ title, label, cards, sleeve, onOpen, inHand, activates }: { title: string; label: string; cards: CardView[]; sleeve: string; onOpen(): void; inHand?: ReadonlySet<string>; activates?: string }) {
   const t = useT();
   const top = cards[cards.length - 1];
   const zoom = usePileZoom(top, sleeve);
+  const contents = t('match.cards', { label: title, count: cards.length });
   return (
-    <button type="button" className={styles.pile} aria-label={t('match.cards', { label: title, count: cards.length })} onClick={onOpen} disabled={cards.length === 0} {...zoom}>
+    <button type="button" className={[styles.pile, activates ? styles.castable : ''].join(' ')} aria-label={activates ? `${contents}. Activate ${activates}` : contents} onClick={onOpen} disabled={cards.length === 0} {...zoom}>
       {/* a new top card is a new element: it lands on the pile from wherever that card was */}
       <PileTop key={top ? cardKey(top) : 'empty'} top={top} count={cards.length} sleeve={sleeve} inHand={!!top && !!inHand?.has(cardKey(top))} />
       <span className={styles.count}>{cards.length}</span>
