@@ -10,6 +10,7 @@ import { api } from '../connection';
 import { queryClient } from '../queries';
 import { useDecks, type RosterDeck } from '../stores/decks';
 import { useEvents } from '../stores/events';
+import { useGames } from '../stores/games';
 import { usePlay } from '../stores/play';
 import { useSession } from '../stores/session';
 import { warmMatch } from './careerData';
@@ -150,6 +151,56 @@ export async function playRanked(format: string, deck: WireDeck, queue: 'open' |
   } finally {
     void queryClient.invalidateQueries({ queryKey: ['career', 'ranked'] });
   }
+}
+
+/** Finds the active ranked game id from LadderState or open local game sessions (#617). */
+export function findActiveRankedGameId(state: LadderState | null | undefined): string | null {
+  if (!state?.playing) return null;
+  if (state.playingGameId) return state.playingGameId;
+  const { sessions, tables } = useGames.getState();
+  const openPlay = Object.entries(sessions).filter(([, session]) => {
+    const s = session.getState();
+    return s.mode === 'play' && !s.gameOver;
+  });
+  if (state.playingTableId) {
+    const byTable = openPlay.find(([id]) => tables[id]?.tableId === state.playingTableId);
+    if (byTable) return byTable[0];
+  }
+  return openPlay.length === 1 ? openPlay[0][0] : null;
+}
+
+/** Re-opens (or switches back to) an active ranked/league game and returns its route path (#617). */
+export async function resumeRankedGame(gameId: string, tableId: string | null | undefined, returnPath: string): Promise<string> {
+  usePlay.setState({ tableId: tableId ?? null, returnPath });
+  if (!useGames.getState().sessions[gameId]) {
+    useGames.getState().open(gameId, null, 'play', {
+      tableId: tableId ?? null,
+      parentTableId: null,
+    });
+    await api.gameJoin(gameId);
+  }
+  return `/game/${gameId}`;
+}
+
+/** Concedes/abandons an in-progress ranked or league game so the player is never stuck (#617). */
+export async function concedeRankedGame(state: LadderState): Promise<void> {
+  const gameId = findActiveRankedGameId(state);
+  if (gameId) {
+    if (useGames.getState().sessions[gameId]) {
+      useGames.getState().close(gameId);
+    } else {
+      await api.matchQuit(gameId);
+    }
+  } else if (state.playingTableId) {
+    const roomId = useSession.getState().roomId;
+    if (roomId) await api.roomLeaveTableOrTournament(roomId, state.playingTableId);
+  }
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ['career', 'ranked'] });
+    void queryClient.invalidateQueries({ queryKey: ['career', 'state'] });
+  };
+  refresh();
+  setTimeout(refresh, 450);
 }
 
 /**

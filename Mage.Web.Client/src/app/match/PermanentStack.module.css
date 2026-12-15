@@ -95,13 +95,13 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  /* still ink: on a full board, a dozen breathing halos would drown the one thing that matters */
-  box-shadow: 0 0 0 2px var(--ink-soft);
+  /* dark keyline + cyan-blue ring so white-bordered permanents remain clearly clickable (#620) */
+  box-shadow: 0 0 0 1.5px rgb(var(--void-rgb) / 0.9), 0 0 0 3.5px var(--playable);
   pointer-events: none;
 }
 
 .clickable:hover::after {
-  box-shadow: 0 0 0 3px var(--ink-strong);
+  box-shadow: 0 0 0 1.5px rgb(var(--void-rgb) / 0.92), 0 0 0 4.5px var(--playable-strong);
 }
 
 .clickable:hover,
@@ -111,7 +111,7 @@
 }
 
 .clickable:focus-visible::after {
-  box-shadow: 0 0 0 3px var(--ink-strong), 0 0 0 6px rgb(var(--ink-rgb) / 0.25);
+  box-shadow: 0 0 0 1.5px rgb(var(--void-rgb) / 0.92), 0 0 0 4.5px var(--playable-strong), 0 0 0 7px rgb(var(--playable-rgb) / 0.3);
 }
 
 /* a candidate while choosing a target: a heavy ink ring with a printed halo, lifted above its row */
@@ -122,11 +122,11 @@
 .target::after {
   inset: 0;
   border-radius: inherit;
-  box-shadow: 0 0 0 3px var(--ink-strong), 0 0 0 9px rgb(var(--ink-rgb) / 0.18);
+  box-shadow: 0 0 0 2px rgb(var(--void-rgb) / 0.92), 0 0 0 5px var(--playable-strong), 0 0 0 10px rgb(var(--playable-rgb) / 0.22);
 }
 
 .target:hover::after {
-  box-shadow: 0 0 0 4px var(--ink-strong), 0 0 0 11px rgb(var(--ink-rgb) / 0.26);
+  box-shadow: 0 0 0 2px rgb(var(--void-rgb) / 0.92), 0 0 0 6px var(--playable-strong), 0 0 0 12px rgb(var(--playable-rgb) / 0.3);
 }
 
 /* chosen in the current decision: amber, steady */

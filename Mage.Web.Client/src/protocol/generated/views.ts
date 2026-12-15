@@ -1938,6 +1938,8 @@ export interface LadderState {
     pips?: number;
     pipsPerTier?: number;
     playing?: boolean;
+    playingGameId?: string;
+    playingTableId?: string;
     promotionNext?: boolean;
     promotionTarget?: string;
     queue?: string;

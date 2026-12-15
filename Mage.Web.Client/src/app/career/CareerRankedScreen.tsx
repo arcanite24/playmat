@@ -1,6 +1,6 @@
 import { Crown, Eye, Flame, Shield, Swords, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LadderDeckStat, LadderOpponent, LadderResult, LadderState } from '../../protocol/generated/views';
 import { toWire } from '../decks/deckModel';
 import { registerMessages, useT, type MessageKey } from '../i18n';
@@ -15,7 +15,11 @@ import { CareerAvatar } from './CareerScreen';
 import { Pips } from './Portraits';
 import { climb, formatKey, movement, pickFormat, pipRow, rankAt, rankKey, record, titleWords, type PipState } from './rankedModel';
 import {
+  concedeRankedGame,
+  findActiveRankedGameId,
   playRanked,
+  rankedPath,
+  resumeRankedGame,
   useLegalRankedDecks,
   useMythicStandings,
   useRankedGameDeck,
@@ -24,6 +28,7 @@ import {
   useRankedState,
   useSeasonEnd,
 } from './rankedData';
+import { rewardsPath } from './progressModel';
 import { RankedDeckPicker } from './RankedDeckPicker';
 import { RankedIntro } from './RankedIntro';
 import { SeasonBoards } from './SeasonBoards';
@@ -57,6 +62,7 @@ function archetypeKey(arch: string | undefined): MessageKey {
  */
 export function CareerRankedScreen() {
   const t = useT();
+  const navigate = useNavigate();
   const career = useCareerState();
   const [params, setParams] = useSearchParams();
   const wanted = params.get('format') ?? read(LAST_FORMAT);
@@ -185,7 +191,17 @@ export function CareerRankedScreen() {
             <div className={styles.main}>
               <Standing state={state.data} />
               <Analytics state={state.data} />
-              <Recent state={state.data} onInspect={(id) => setInspectGameId(id)} />
+              <Recent
+                state={state.data}
+                onInspect={(id) => setInspectGameId(id)}
+                onContinue={state.data.playing ? () => {
+                  const activeGameId = findActiveRankedGameId(state.data);
+                  if (!activeGameId) return;
+                  const tid = state.data.playingTableId ?? null;
+                  const back = rewardsPath(tid, true, rankedPath(format, tid, queue));
+                  void resumeRankedGame(activeGameId, tid, back).then((path) => navigate(path));
+                } : undefined}
+              />
               <MythicStandings format={format} queue={queue} />
               <SeasonBoards state={state.data} />
             </div>
@@ -388,12 +404,18 @@ function Queue({ format, queue, state, versus, setVersus }: {
         />
       </div>
 
-      <div className={modes.actions}>
-        <Button variant="decision" size="lg" icon={<Swords size={18} />} disabled={!deck || !them || busy || !!state.playing} onClick={() => setVersus(true)} data-nav>
-          {t('career.ranked.play')}
-        </Button>
-      </div>
-      {state.playing && <p className={modes.small}>{t('career.ranked.playingNow')}</p>}
+      {state.playing ? (
+        <ActiveRankedControls
+          state={state}
+          returnPath={rewardsPath(state.playingTableId ?? null, true, rankedPath(format, state.playingTableId ?? null, queue))}
+        />
+      ) : (
+        <div className={modes.actions}>
+          <Button variant="decision" size="lg" icon={<Swords size={18} />} disabled={!deck || !them || busy} onClick={() => setVersus(true)} data-nav>
+            {t('career.ranked.play')}
+          </Button>
+        </div>
+      )}
 
       {field.length > 0 && (
         <div className={styles.fieldSection}>
@@ -578,32 +600,128 @@ function MythicStandings({ format, queue }: { format: string; queue: 'open' | 'b
   );
 }
 
-export function Recent({ state, onInspect }: { state: LadderState; onInspect?: (gameId: string) => void }) {
+export function ActiveRankedControls({ state, returnPath }: { state: LadderState; returnPath: string }) {
+  const t = useT();
+  const navigate = useNavigate();
+  const [working, setWorking] = useState<'resume' | 'concede' | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const gameId = findActiveRankedGameId(state);
+
+  async function onContinue() {
+    if (!gameId) return;
+    setWorking('resume');
+    setError(null);
+    try {
+      const path = await resumeRankedGame(gameId, state.playingTableId, returnPath);
+      navigate(path);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setWorking(null);
+    }
+  }
+
+  async function onConcede() {
+    setWorking('concede');
+    setError(null);
+    try {
+      await concedeRankedGame(state);
+      setConfirming(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setWorking(null);
+    }
+  }
+
+  return (
+    <>
+      <div className={modes.actions}>
+        {gameId && (
+          <Button
+            variant="decision"
+            size="lg"
+            icon={<Swords size={18} />}
+            busy={working === 'resume'}
+            disabled={working !== null}
+            onClick={() => void onContinue()}
+            data-nav
+          >
+            {t('career.ranked.continueGame')}
+          </Button>
+        )}
+        {!confirming ? (
+          <Button
+            variant="quiet"
+            size="lg"
+            disabled={working !== null || (!gameId && !state.playingTableId)}
+            onClick={() => setConfirming(true)}
+            data-nav
+          >
+            {t('career.ranked.concedeGame')}
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="danger"
+              size="lg"
+              busy={working === 'concede'}
+              disabled={working !== null}
+              onClick={() => void onConcede()}
+            >
+              {t('career.ranked.concedeConfirm')}
+            </Button>
+            <Button variant="quiet" size="lg" disabled={working !== null} onClick={() => setConfirming(false)}>
+              {t('career.ranked.concedeCancel')}
+            </Button>
+          </>
+        )}
+      </div>
+      <p className={modes.small}>{confirming ? t('career.ranked.concedeWarn') : t('career.ranked.playingNow')}</p>
+      {error && <p className={modes.error} role="alert">{error}</p>}
+    </>
+  );
+}
+
+export function Recent({ state, onInspect, onContinue }: {
+  state: LadderState;
+  onInspect?: (gameId: string) => void;
+  onContinue?: () => void;
+}) {
   const t = useT();
   const games = state.recent ?? [];
   if (games.length === 0) return null;
+  const activeGameId = findActiveRankedGameId(state);
   return (
     <section aria-labelledby="ranked-recent">
       <h2 id="ranked-recent" className={modes.subhead}>{t('career.ranked.recent')}</h2>
       <ul className={styles.recent}>
-        {games.map((game) => (
-          <li key={game.id} className={[styles.recentRow, styles[`game_${game.status ?? 'playing'}`]].join(' ')}>
-            <b>
-              {t(`career.ranked.status.${(['won', 'lost', 'drew'] as const).find((s) => s === game.status) ?? 'playing'}`)}
-              {game.gameScore ? ` ${game.gameScore}` : ''}
-            </b>
-            <span className={styles.recentOpp}>
-              <span>{game.opponent?.name ?? ''}</span>
-              {game.turns ? <small className={modes.small}>{t('career.ranked.turns', { count: game.turns })}</small> : null}
-            </span>
-            <small className={modes.small}>{game.deck}</small>
-            {game.inspectable && game.id && onInspect ? (
-              <button type="button" className={styles.inspectBtn} onClick={() => onInspect(game.id!)}>
-                {t('career.ranked.inspectDeck')}
-              </button>
-            ) : <span />}
-          </li>
-        ))}
+        {games.map((game) => {
+          const isPlaying = (game.status ?? 'playing') === 'playing';
+          return (
+            <li key={game.id} className={[styles.recentRow, styles[`game_${game.status ?? 'playing'}`]].join(' ')}>
+              <b>
+                {t(`career.ranked.status.${(['won', 'lost', 'drew'] as const).find((s) => s === game.status) ?? 'playing'}`)}
+                {game.gameScore ? ` ${game.gameScore}` : ''}
+              </b>
+              <span className={styles.recentOpp}>
+                <span>{game.opponent?.name ?? ''}</span>
+                {game.turns ? <small className={modes.small}>{t('career.ranked.turns', { count: game.turns })}</small> : null}
+              </span>
+              <small className={modes.small}>{game.deck}</small>
+              {isPlaying && onContinue && activeGameId ? (
+                <button type="button" className={styles.inspectBtn} onClick={onContinue}>
+                  {t('career.ranked.continueShort')}
+                </button>
+              ) : game.inspectable && game.id && onInspect ? (
+                <button type="button" className={styles.inspectBtn} onClick={() => onInspect(game.id!)}>
+                  {t('career.ranked.inspectDeck')}
+                </button>
+              ) : <span />}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, test, vi } from 'vitest';
 import { registerMessages } from '../i18n';
 import career from '../i18n/en/career';
-import { Recent, ResultCard } from './CareerRankedScreen';
+import { ActiveRankedControls, Recent, ResultCard } from './CareerRankedScreen';
 
 registerMessages(career);
 
@@ -54,5 +55,41 @@ describe('ResultCard', () => {
     expect(screen.getAllByText(/Brann Blackwood/).length).toBeGreaterThanOrEqual(2);
     expect(screen.queryByText(/Banner Humans/)).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Inspect deck' }).length).toBe(2);
+  });
+
+  test('in-progress ranked game exposes Continue and Concede controls (#617)', () => {
+    const onContinue = vi.fn();
+    render(
+      <MemoryRouter>
+        <ActiveRankedControls
+          state={{ playing: true, playingTableId: 't-live', playingGameId: 'g-live' }}
+          returnPath="/career/ranked?format=standard"
+        />
+        <Recent
+          state={{
+            playing: true,
+            playingTableId: 't-live',
+            playingGameId: 'g-live',
+            recent: [{
+              id: 't-live',
+              status: 'playing',
+              deck: 'Mono-Red Aggro',
+              opponent: { botId: 'bot-1', name: 'Kira Vance' },
+            }],
+          }}
+          onContinue={onContinue}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Continue game' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+
+    // Concede asks for confirmation first so players do not forfeit by accident
+    fireEvent.click(screen.getByRole('button', { name: 'Concede' }));
+    expect(screen.getByRole('button', { name: 'Confirm concede' })).toBeTruthy();
+    expect(screen.getByText('Conceding ends the match as a loss.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('button', { name: 'Confirm concede' })).toBeNull();
   });
 });

@@ -283,15 +283,20 @@ public final class RankedService {
         return tableId != null && tables.containsKey(tableId);
     }
 
-    /** whether the player is in a ranked game now (one at a time) */
-    public boolean playing(String user) {
+    /** the player's currently registered ranked table, or null when none (#617) */
+    public RankedTable activeTable(String user) {
         String k = key(user);
         for (RankedTable table : tables.values()) {
             if (table.user.equals(k)) {
-                return true;
+                return table;
             }
         }
-        return false;
+        return null;
+    }
+
+    /** whether the player is in a ranked game now (one at a time) */
+    public boolean playing(String user) {
+        return activeTable(user) != null;
     }
 
     /**

@@ -130,6 +130,8 @@
 
 .playable {
   cursor: grab;
+  /* subtle lift so playable cards stand out in the fan regardless of card border color (#620) */
+  transform: translateY(calc(var(--drop, 0) - 8px)) rotate(var(--rotate, 0deg));
 }
 
 .playable::after {
@@ -137,12 +139,18 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: 0 0 0 2px var(--ink-soft), 0 0 16px 3px rgb(var(--ink-rgb) / 0.35);
+  /* dark keyline separates the glow from white-bordered cards; luminous cyan-blue pops on both dark and light borders (#620) */
+  box-shadow:
+    0 0 0 2px rgb(var(--void-rgb) / 0.92),
+    0 0 0 4.5px var(--playable),
+    0 0 18px 3px rgb(var(--playable-rgb) / 0.45);
   pointer-events: none;
 }
 
 .playable:focus-visible::after {
-  box-shadow: 0 0 0 3px var(--decision);
+  box-shadow:
+    0 0 0 2px rgb(var(--void-rgb) / 0.92),
+    0 0 0 5px var(--decision);
 }
 
 .choosable {
@@ -154,7 +162,10 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: 0 0 0 3px var(--decision), 0 0 22px 4px var(--decision-glow);
+  box-shadow:
+    0 0 0 2px rgb(var(--void-rgb) / 0.92),
+    0 0 0 5px var(--decision),
+    0 0 22px 4px var(--decision-glow);
   pointer-events: none;
 }
 
@@ -184,7 +195,10 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: 0 0 0 3px var(--decision), 0 0 18px 4px var(--decision-glow);
+  box-shadow:
+    0 0 0 2px rgb(var(--void-rgb) / 0.92),
+    0 0 0 5px var(--decision),
+    0 0 18px 4px var(--decision-glow);
   pointer-events: none;
 }
 

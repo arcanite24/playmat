@@ -139,6 +139,22 @@ public class RankedServiceTest {
     }
 
     @Test
+    void activeTableTracksLiveMatchAndClearsOnForget() throws Exception {
+        assertNull(ranked.activeTable("neri"));
+        BotRoster.Bot bot = ranked.pick("neri", "standard", RankedService.OPEN, NOW);
+        UUID table = UUID.randomUUID();
+        ranked.register(table, "neri", "standard", RankedService.OPEN, bot, "deck", NOW);
+        RankedService.RankedTable active = ranked.activeTable("neri");
+        assertNotNull(active);
+        assertEquals(table, active.tableId);
+        assertTrue(ranked.playing("neri"));
+
+        ranked.forget(table, NOW);
+        assertNull(ranked.activeTable("neri"));
+        assertFalse(ranked.playing("neri"));
+    }
+
+    @Test
     void gamesLeftPlayingByAnEarlierRunAreVoid() throws Exception {
         LadderStore.GameRow row = new LadderStore.GameRow();
         row.id = UUID.randomUUID().toString();
