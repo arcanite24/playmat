@@ -104,6 +104,8 @@ public class HumanPlayer extends PlayerImpl {
     private final transient PlayerResponse response; // data receiver from a client side (must be shared for one player between multiple clients)
     // practice tools waiting for the game thread (shared between copies, like the response)
     private final transient Queue<java.util.function.Consumer<Game>> gameThreadActions;
+    // true only while blocked in priority(game) waiting for the player's next priority action (shared between copies)
+    private final transient java.util.concurrent.atomic.AtomicBoolean waitingForPriority;
     private final int RESPONSE_WAITING_TIME_SECS = 30; // waiting time before cancel current response
     private final int RESPONSE_WAITING_CHECK_MS = 100; // timeout for open status check
 
@@ -140,6 +142,7 @@ public class HumanPlayer extends PlayerImpl {
         this.human = true;
         this.response = new PlayerResponse();
         this.gameThreadActions = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        this.waitingForPriority = new java.util.concurrent.atomic.AtomicBoolean(false);
         initReplacementDialog();
     }
 
@@ -162,6 +165,7 @@ public class HumanPlayer extends PlayerImpl {
         this.human = true;
         this.response = sourceResponse; // need for sync and wait user's response from a network
         this.gameThreadActions = new java.util.concurrent.ConcurrentLinkedQueue<>();
+        this.waitingForPriority = new java.util.concurrent.atomic.AtomicBoolean(false);
         initReplacementDialog();
     }
 
@@ -169,6 +173,7 @@ public class HumanPlayer extends PlayerImpl {
         super(player);
         this.response = player.response;
         this.gameThreadActions = player.gameThreadActions;
+        this.waitingForPriority = player.waitingForPriority;
 
         this.replacementEffectChoice = player.replacementEffectChoice;
         this.autoSelectReplacementEffects.addAll(player.autoSelectReplacementEffects);
@@ -1567,7 +1572,12 @@ public class HumanPlayer extends PlayerImpl {
                 if (!isExecutingMacro()) {
                     game.firePriorityEvent(playerId);
                 }
-                waitForResponse(game);
+                waitingForPriority.set(true);
+                try {
+                    waitForResponse(game);
+                } finally {
+                    waitingForPriority.set(false);
+                }
 
                 if (game.executingRollback()) {
                     return true;
@@ -2997,6 +3007,11 @@ public class HumanPlayer extends PlayerImpl {
     public void queueGameThreadAction(java.util.function.Consumer<Game> action) {
         gameThreadActions.add(action);
         signalPlayerCheat();
+    }
+
+    @Override
+    public boolean isWaitingForPriority() {
+        return waitingForPriority.get();
     }
 
     @Override

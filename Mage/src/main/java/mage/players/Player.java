@@ -614,6 +614,11 @@ public interface Player extends MageItem, Copyable<Player> {
     default void queueGameThreadAction(java.util.function.Consumer<Game> action) {
     }
 
+    /** True while a human player is blocked waiting for a priority action (not mid-cast, targeting, or paying). */
+    default boolean isWaitingForPriority() {
+        return false;
+    }
+
     void skip();
 
     // priority, undo, ...

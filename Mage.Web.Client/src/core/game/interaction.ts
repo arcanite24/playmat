@@ -325,12 +325,12 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
 
     case 'target': {
       const selected = new Set(prompt.chosen);
-      // an optional choice (always the case while casting or activating) can be abandoned: answering nothing
-      // cancels the spell or ability, or skips an optional effect
-      const canAbandon = !prompt.required && selected.size === 0;
-      const canFinish = selected.size > 0 && (!prompt.required || prompt.doneLabel !== null);
-      // choosing no card is a normal answer off the board (a library search may find nothing that matches)
-      const pickNone = canAbandon && prompt.cards !== null;
+      // Both Java (HumanPlayer.getOptions) and Rust (TargetProgress.can_done) send UI.right.btn.text ("Done")
+      // when enough targets are selected (chosen >= min). When doneLabel is absent and !required, sending
+      // uuid(null) cancels the spell/ability (or finishes an empty off-board card picker like a library search).
+      const canFinish = prompt.doneLabel !== null;
+      const pickNone = !prompt.required && selected.size === 0 && prompt.cards !== null;
+      const canCancel = !prompt.required && !canFinish && !pickNone;
       const mainButton: PromptButton | null = canFinish || pickNone
         ? { label: prompt.doneLabel ?? 'Done', command: uuid(null), tone: 'primary', shortcut: 'Space' }
         : null;
@@ -343,7 +343,8 @@ export function deriveInteraction(view: GameView | null | undefined, prompt: Pro
           tone: 'secondary',
           shortcut: 'Ctrl+Z',
         });
-      } else if (canAbandon && !pickNone) {
+      }
+      if (canCancel) {
         secondaryButtons.push({ label: 'Cancel', command: uuid(null), tone: 'danger' });
       }
       return {

@@ -147,11 +147,25 @@ describe('interaction model', () => {
     expect(required.secondaryButtons).toEqual([]);
 
     const chosen = deriveInteraction(view(), parsePrompt('GAME_TARGET', {
-      message: 'Choose up to two targets', targets: ['bear', OPPONENT], flag: false, options: { chosenTargets: ['bear'] },
+      message: 'Choose up to two targets',
+      targets: ['bear', OPPONENT],
+      flag: false,
+      options: { chosenTargets: ['bear'], 'UI.right.btn.text': 'Done' } as never,
     }));
     expect(chosen.mainButton).toMatchObject({ label: 'Done', command: { type: 'uuid', id: null } });
     expect(chosen.secondaryButtons).toEqual([
       { label: 'Undo selection', command: { type: 'uuid', id: 'bear' }, tone: 'secondary', shortcut: 'Ctrl+Z' },
+    ]);
+
+    // Casting a 2-target spell with only 1 target chosen (chosen < min, no Done label):
+    // never show a misleading Done button; offer both Undo selection and Cancel.
+    const partialCast = deriveInteraction(view(), parsePrompt('GAME_TARGET', {
+      message: 'Choose two targets', targets: ['bear', OPPONENT], flag: false, options: { chosenTargets: ['bear'] },
+    }));
+    expect(partialCast.mainButton).toBeNull();
+    expect(partialCast.secondaryButtons).toEqual([
+      { label: 'Undo selection', command: { type: 'uuid', id: 'bear' }, tone: 'secondary', shortcut: 'Ctrl+Z' },
+      { label: 'Cancel', command: { type: 'uuid', id: null }, tone: 'danger' },
     ]);
 
     const multi = deriveInteraction(view(), parsePrompt('GAME_TARGET', {
