@@ -294,6 +294,7 @@ pub fn run_counting(
         log: &mut compared.log,
         questions: 0,
         log_seen: 0,
+        pending_line: None,
     };
     rules::play_from_priority(&mut game, &mut mirror, 0);
     // the engine's last lines, after the last question
@@ -368,6 +369,8 @@ struct Mirror<'a> {
     questions: usize,
     /// the engine's log lines already counted
     log_seen: usize,
+    /// one pushed-back input line when auto-confirming a 1-option hand ability for pre-#610 shadow traces
+    pending_line: Option<String>,
 }
 
 impl Mirror<'_> {
@@ -440,9 +443,15 @@ impl Decider for Mirror<'_> {
             if self.diverged.is_some() || self.ended {
                 return Answer::Stop;
             }
-            let Some(Ok(line)) = self.lines.next() else {
-                self.ended = true;
-                return Answer::Stop;
+            let line = match self.pending_line.take() {
+                Some(line) => line,
+                None => match self.lines.next() {
+                    Some(Ok(line)) => line,
+                    _ => {
+                        self.ended = true;
+                        return Answer::Stop;
+                    }
+                },
             };
             if std::env::var_os("PLAYMAT_AI_DEBUG").is_some() {
                 let pool = game.player(seat).mana_pool;
@@ -501,6 +510,24 @@ impl Decider for Mirror<'_> {
                     if !owed && decision.string.as_deref().is_some_and(replacement_key) {
                         continue;
                     }
+                    // Pre-#610 shadow recordings skipped the 1-option picker for non-primary hand abilities;
+                    // if the recorded decision is not that ability or a null-cancel, replay it on the next query.
+                    if let Query::ChooseAbility { source, abilities } = q {
+                        if abilities.len() == 1 && game.obj(*source).zone == playmat_engine::state::Zone::Hand {
+                            let is_null_cancel = decision.seat == seat
+                                && decision.target.is_none()
+                                && decision.bool.is_none()
+                                && decision.string.is_none()
+                                && decision.integer.is_none()
+                                && decision.mana_type.is_none();
+                            let matches_ability = decision.seat == seat
+                                && decode(game, &decision) == Some(Answer::Ability(*source, abilities[0]));
+                            if !matches_ability && !is_null_cancel {
+                                self.pending_line = Some(line);
+                                return Answer::Ability(*source, abilities[0]);
+                            }
+                        }
+                    }
                     if seat == self.bot || decision.seat != seat {
                         self.differ(format!(
                             "Java has seat {}'s answer, but here seat {seat} is asked {q:?}",
@@ -520,6 +547,26 @@ impl Decider for Mirror<'_> {
                     return a;
                 }
                 Message::Ask { question, follow } => {
+                    if let Query::ChooseAbility { source, abilities } = q {
+                        if abilities.len() == 1 && game.obj(*source).zone == playmat_engine::state::Zone::Hand {
+                            let kind = question.split_whitespace().next().unwrap_or("");
+                            let matches_live =
+                                seat == self.bot && follow.is_none() && (kind.is_empty() || kind == "CHOOSE_ABILITY");
+                            let matches_follow = seat == self.bot
+                                && follow.as_ref().is_some_and(|d| {
+                                    let is_null_cancel = d.target.is_none()
+                                        && d.bool.is_none()
+                                        && d.string.is_none()
+                                        && d.integer.is_none()
+                                        && d.mana_type.is_none();
+                                    decode(game, d) == Some(Answer::Ability(*source, abilities[0])) || is_null_cancel
+                                });
+                            if !matches_live && !matches_follow {
+                                self.pending_line = Some(line);
+                                return Answer::Ability(*source, abilities[0]);
+                            }
+                        }
+                    }
                     self.waiting = true;
                     if seat != self.bot {
                         self.differ(format!("Java asks the AI ({question}), but here seat {seat} is asked {q:?}"));

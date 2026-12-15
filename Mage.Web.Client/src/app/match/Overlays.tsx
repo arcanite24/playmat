@@ -174,9 +174,13 @@ interface PeekProps {
 }
 
 /** Choices that don't live on the board: modes, named choices, piles, numbers. */
-export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = false, sourceId, dungeon = null, revealedCards = null, sleeve, peeking, onPeekChange }: {
+export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = false, sourceId, sourceInHand = false, stackActive = false, dungeon = null, revealedCards = null, sleeve, peeking, onPeekChange }: {
   prompt: Prompt;
   sourceId?: string | null;
+  /** true when a single-option ability prompt comes from a card in hand (e.g. Cycling while unable to cast) */
+  sourceInHand?: boolean;
+  /** true when the stack currently has spells or abilities waiting to resolve */
+  stackActive?: boolean;
   /** the player's dungeon, for the "which room next" question */
   dungeon?: Dungeon | null;
   /** revealed cards for a face-up/face-down pile question (Curator of Destinies, #485) */
@@ -201,10 +205,14 @@ export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = f
           onPick={(index) => onCommand({ type: 'uuid', id: prompt.choices[index].id })}
           onCancel={() => onCommand({ type: 'uuid', id: null })} />;
       }
-      // the server asks even with one ability, to confirm one that sacrifices its source: say so plainly
+      // the server asks even with one ability, to confirm one that sacrifices its source or cycles from hand: say so plainly
       const source = prompt.choices.length === 1 ? abilityChooserSource(prompt.text) : null;
+      const handNote = prompt.choices.length === 1 && sourceInHand
+        ? t(stackActive ? 'match.ability.onlyOnStack' : 'match.ability.onlyNow')
+        : null;
       return (
         <PanelShell title={source ? t('match.ability.one', { name: source }) : prompt.text || 'Choose one'} {...peek}>
+          {handNote && <p className={styles.panelText}>{handNote}</p>}
           <div className={styles.options}>
             {prompt.choices.map((choice, index) => (
               <button key={choice.id} data-choice type="button" className={styles.option} onClick={() => onCommand({ type: 'uuid', id: choice.id })}>

@@ -64,6 +64,9 @@ process.env.VITE_APP_NAME = appName
 // and the deploy's smoke test checks it. Empty: a development build, "dev" in the app.
 const appVersion = process.env.VITE_APP_VERSION?.trim() || ''
 process.env.VITE_APP_VERSION = appVersion
+// git commit SHA passed by the image workflow (.github/workflows/images.yml) so players can tell what commit is live (#619)
+const appCommit = process.env.VITE_APP_COMMIT?.trim() || ''
+process.env.VITE_APP_COMMIT = appCommit
 
 // https://vite.dev/config/
 export default defineConfig({

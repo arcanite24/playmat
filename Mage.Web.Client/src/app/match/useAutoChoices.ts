@@ -17,9 +17,9 @@ function promptKey(state: GameSessionState): string | null {
 /** Skip one-option menus: a menu with a single option that must be taken takes it. */
 export function useSkipSingleChoice(session: GameSession, state: GameSessionState, enabled: boolean) {
   const answered = useRef<string | null>(null);
-  const { interaction, awaitingServer } = state;
+  const { interaction, awaitingServer, view } = state;
   useEffect(() => {
-    const command = enabled && !awaitingServer ? singleChoice(interaction.prompt) : null;
+    const command = enabled && !awaitingServer ? singleChoice(interaction.prompt, view) : null;
     const key = promptKey(state);
     if (!command || key === answered.current) return;
     const timer = setTimeout(() => {
@@ -28,7 +28,7 @@ export function useSkipSingleChoice(session: GameSession, state: GameSessionStat
     }, ANSWER_DELAY_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key is read from the interaction
-  }, [enabled, awaitingServer, interaction, session]);
+  }, [enabled, awaitingServer, interaction, view, session]);
 }
 
 /**

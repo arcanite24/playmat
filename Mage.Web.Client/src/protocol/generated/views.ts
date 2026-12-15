@@ -2548,6 +2548,7 @@ export interface ServerInfo {
     access?: string;
     accounts?: boolean;
     career?: boolean;
+    commit?: string;
     contactEmail?: string;
     deckSync?: boolean;
     gamesRunning?: number;
@@ -2575,6 +2576,7 @@ export interface ServerInfo {
     support?: boolean;
     testMode?: boolean;
     turnstileSiteKey?: string;
+    version?: string;
 }
 
 export interface ServerSetting {

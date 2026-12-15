@@ -530,6 +530,20 @@ impl<'a> Decider for ReplayDecider<'a> {
             return Answer::Stop;
         };
         let asked = self.shadow.questions.get(self.next).cloned().unwrap_or_default();
+        // Historical shadow traces recorded before #610 suppressed the 1-option picker for non-primary
+        // hand abilities (Cycling, Prototype, Morph, Sneak, etc.). Auto-take the lone ability when the
+        // trace did not record a CHOOSE_ABILITY prompt so those recordings keep replaying cleanly.
+        if let Query::ChooseAbility { source, abilities } = query {
+            if abilities.len() == 1
+                && game.obj(*source).zone == Zone::Hand
+                && !asked.starts_with("CHOOSE_ABILITY")
+                && (d.seat != seat
+                    || d.target.as_deref().and_then(|r| resolve(game, r))
+                        != Some(Answer::Ability(*source, abilities[0])))
+            {
+                return Answer::Ability(*source, abilities[0]);
+            }
+        }
         self.take_log(game);
         if let Some(f) = self.on_prompt.as_mut() {
             let prompts = &self.shadow.prompts;
