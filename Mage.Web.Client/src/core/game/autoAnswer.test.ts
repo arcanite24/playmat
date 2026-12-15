@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addRule, alwaysAnswerCommands, answerLabel, autoAnswerKey, autoOrderPick, clearRules, isTriggerOrderPrompt,
-  resetCommand, triggerLabel, triggerOrderCommands, type AutoRule,
+  removeRule, removeRuleCommands, resetCommand, triggerLabel, triggerOrderCommands, type AutoRule,
 } from './autoAnswer';
 import { parsePrompt } from './prompt';
 
@@ -83,5 +83,16 @@ describe('rules', () => {
   it('clears one kind for one game', () => {
     const rules = [rule('g', 'answer', 'Q', 'yes'), rule('g', 'trigger', 'T', 'first'), rule('h', 'answer', 'Q', 'no')];
     expect(clearRules(rules, 'g', 'answer')).toEqual([rule('g', 'trigger', 'T', 'first'), rule('h', 'answer', 'Q', 'no')]);
+  });
+
+  it('removes a single rule and builds server commands to reapply remaining rules', () => {
+    const r1: AutoRule = { gameId: 'g', kind: 'answer', key: 'Use {this}?', label: 'Use this?', choice: 'yes' };
+    const r2: AutoRule = { gameId: 'g', kind: 'answer', key: 'Draw a card?', label: 'Draw a card?', choice: 'no' };
+    const remaining = removeRule([r1, r2], 'g', 'answer', 'Use this?');
+    expect(remaining).toEqual([r2]);
+    expect(removeRuleCommands(remaining, 'answer')).toEqual([
+      { type: 'action', action: 'REQUEST_AUTO_ANSWER_RESET_ALL' },
+      { type: 'action', action: 'REQUEST_AUTO_ANSWER_TEXT_NO', data: 'Draw a card?' },
+    ]);
   });
 });

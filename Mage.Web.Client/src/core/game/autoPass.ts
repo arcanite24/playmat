@@ -1,7 +1,7 @@
 import type { GameView } from '../../protocol/generated/views';
 import { myAttackers, myBlockers } from './interaction';
 import type { Prompt } from './prompt';
-import { actingPlayerId } from './turnControl';
+import { actingPlayerId, controlledTurn } from './turnControl';
 
 /**
  * Arena-style smart passing, decided on the client. The server asks for priority at every stop; when the player
@@ -149,7 +149,10 @@ export function autoAnswer(view: GameView | null | undefined, prompt: Prompt | n
   switch (prompt.kind) {
     case 'priority':
     {
-      const acting = actingPlayerId(view);
+      // Never auto-pass while piloting a controlled opponent's turn (Mindslaver, The Dominion Bracelet):
+      // the player needs priority stops to inspect their hand and tap their lands.
+      if (controlledTurn(view, prompt)?.acting) return null;
+      const acting = actingPlayerId(view, prompt);
       const myTurn = !!acting && view.activePlayerId === acting;
       // a stop the player did not ask for (core/game/stops), auto-pass on or off: only a Vehicle to crew or a land
       // to animate keeps it

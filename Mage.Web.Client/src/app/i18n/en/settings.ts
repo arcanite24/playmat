@@ -315,6 +315,7 @@ export default {
   'settings.controls.action.passNextTurn': 'Pass to next turn',
   'settings.controls.action.passMyTurn': 'Pass to my next turn',
   'settings.controls.action.resolveStack': 'Resolve the stack',
+  'settings.controls.action.cancelSkip': 'Cancel active skip',
   'settings.controls.action.mute': 'Mute / unmute audio',
   'settings.controls.action.zoomIn': 'Larger board size',
   'settings.controls.action.zoomOut': 'Smaller board size',

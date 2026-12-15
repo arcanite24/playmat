@@ -929,7 +929,13 @@ public abstract class CardImpl extends MageObjectImpl implements Card {
     @Override
     public boolean cantBeAttachedBy(MageObject attachment, Ability source, Game game, boolean silentMode) {
         boolean canAttach = true;
+        // Protection only functions in the zone its ability applies to (normally Zone.BATTLEFIELD, CR 113.6 / 702.16),
+        // so e.g. Animate Dead can still attach to a creature card with protection from black in a graveyard.
+        Zone currentZone = (this instanceof Permanent) ? Zone.BATTLEFIELD : game.getState().getZone(this.getId());
         for (ProtectionAbility ability : this.getAbilities(game).getProtectionAbilities()) {
+            if (currentZone != null && !ability.getZone().match(currentZone)) {
+                continue;
+            }
             if ((!attachment.hasSubtype(SubType.AURA, game) || ability.removesAuras())
                     && (!attachment.hasSubtype(SubType.EQUIPMENT, game) || ability.removesEquipment())
                     && !attachment.getId().equals(ability.getAuraIdNotToBeRemoved())

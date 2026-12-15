@@ -28,7 +28,7 @@ import { pregameChoice } from '../../core/game/pregame';
 import { offBoardTargets } from '../../core/game/offBoardTargets';
 import { NO_OFF_ZONE_HOLD, nextOffZoneHold, offZonePlayables, type OffZoneHold } from '../../core/game/offZonePlayables';
 import { predict, withPredictedAttack, withPrediction } from '../../core/game/prediction';
-import type { CardView, ChatMessage, GameView, PlayerLook, PlayerView } from '../../protocol/generated/views';
+import type { CardView, ChatMessage, GameView, PlayerAction, PlayerLook, PlayerView } from '../../protocol/generated/views';
 import { rosterOf, sleeveFor, SLEEVE_COLORS, useDecks } from '../stores/decks';
 import { EngineBadge } from './EngineBadge';
 import { engineOf } from './engine';
@@ -54,7 +54,7 @@ import { AttackGroups } from './AttackGroups';
 import { PlaneBanner } from './PlaneBanner';
 import { SchemeBanner } from './SchemeBanner';
 import { DieRollBanner } from './DieRollBanner';
-import { AlwaysAnswerMenu, TriggerOrderOptions } from './AutoAnswer';
+import { ActiveAutoAnswers, AlwaysAnswerMenu, TriggerOrderOptions } from './AutoAnswer';
 import { BetweenGames } from './BetweenGames';
 import { Arrows } from './Arrows';
 import { attackerTargetNames, combatArrows, defenderColorMap, stackLeads } from './attackArrows';
@@ -227,9 +227,30 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   // Arena's pass turn (">>"): set for one turn of one game, so it ends by itself when the next turn begins
   const [passTurnAt, setPassTurnAt] = useState<{ gameId: string; turn: number } | null>(null);
   const passTurn = !!passTurnAt && passTurnAt.gameId === state.gameId && passTurnAt.turn === (view?.turn ?? 0) && !state.gameOver;
+  // Server-side skip actions (F4/F5/F9/F10): tracked so pressing again, Full Control, F3, or clicking Cancel clears them.
+  const [skipAt, setSkipAt] = useState<{ gameId: string; action: PlayerAction; turn: number } | null>(null);
+  const stackSize = Object.keys(view?.stack ?? {}).length;
+  const activeSkip: PlayerAction | null = (() => {
+    if (!skipAt || skipAt.gameId !== state.gameId || state.gameOver) return null;
+    const currentTurn = view?.turn ?? 0;
+    if (skipAt.action === 'PASS_PRIORITY_UNTIL_STACK_RESOLVED' && stackSize === 0) return null;
+    if ((skipAt.action === 'PASS_PRIORITY_UNTIL_NEXT_TURN' || skipAt.action === 'PASS_PRIORITY_UNTIL_TURN_END_STEP') && currentTurn !== skipAt.turn) return null;
+    if (skipAt.action === 'PASS_PRIORITY_UNTIL_TURN_END_STEP' && view?.step === 'END_TURN' && interaction.mode === 'priority') return null;
+    if (skipAt.action === 'PASS_PRIORITY_UNTIL_MY_NEXT_TURN' && view?.activePlayerId === view?.myPlayerId && currentTurn > skipAt.turn) return null;
+    return skipAt.action;
+  })();
+  const onCancelSkip = useCallback(() => {
+    setSkipAt(null);
+    setPassTurnAt(null);
+    void session.respond({ type: 'action', action: 'PASS_PRIORITY_CANCEL_ALL_ACTIONS' }).catch(() => undefined);
+  }, [session]);
   const onPassTurn = useCallback((on: boolean) => {
     if (!on) {
       setPassTurnAt(null);
+      setSkipAt((current) => {
+        if (current) void session.respond({ type: 'action', action: 'PASS_PRIORITY_CANCEL_ALL_ACTIONS' }).catch(() => undefined);
+        return null;
+      });
       return;
     }
     setPassTurnAt({ gameId: state.gameId, turn: session.getState().view?.turn ?? 0 });
@@ -237,9 +258,14 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     useSettings.getState().setFullControl(false);
   }, [session, state.gameId]);
   const onFullControl = useCallback((on: boolean) => {
-    if (on) setPassTurnAt(null);
+    if (on) {
+      setPassTurnAt(null);
+      setSkipAt(null);
+      // Full control also cancels any active server-side skip (such as F9).
+      void session.respond({ type: 'action', action: 'PASS_PRIORITY_CANCEL_ALL_ACTIONS' }).catch(() => undefined);
+    }
     setFullControl(on);
-  }, [setFullControl]);
+  }, [session, setFullControl]);
 
   useEffect(() => setCardMotion(animations), [animations]);
   // a new game starts with a clean table
@@ -277,9 +303,23 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const chosen = useMemo(() => withPredictedAttack(interaction.selected, prediction), [interaction.selected, prediction]);
   const pending = prediction?.id ?? null;
   const sortedHand = useSettings((settings) => settings.settings.sortHand);
-  // a turn we control (Mindslaver, Emrakul): while its player is asked, their hand and lands are what we play from
-  const control = useMemo(() => (mode === 'play' ? controlledTurn(view) : null), [mode, view]);
+  // a turn we control (Mindslaver, Emrakul, The Dominion Bracelet): show their hand throughout their turn and let the player switch views
+  const control = useMemo(() => (mode === 'play' ? controlledTurn(view, interaction.prompt) : null), [mode, view, interaction.prompt]);
   const acting = control?.acting ? control : null;
+  const [handOverride, setHandOverride] = useState<{ targetId: string; mode: 'mine' | 'controlled' } | null>(null);
+  const activeHandOverride = control && handOverride && handOverride.targetId === control.player.playerId ? handOverride.mode : null;
+  const myPlayerName = board.me?.player.name;
+  const defaultShowControlled = !!control && (
+    !!acting
+    || (view?.activePlayerId === control.player.playerId && view?.priorityPlayerName !== myPlayerName)
+  );
+  const showingControlledHand = !!control && (
+    activeHandOverride === 'controlled' ? true : activeHandOverride === 'mine' ? false : defaultShowControlled
+  );
+  const onSwitchHand = useCallback(() => {
+    if (!control?.player.playerId) return;
+    setHandOverride({ targetId: control.player.playerId, mode: showingControlledHand ? 'mine' : 'controlled' });
+  }, [control?.player.playerId, showingControlledHand]);
   const actingBoard = useMemo(
     () => (acting ? board.opponents.find((one) => one.player.playerId === acting.player.playerId) ?? null : board.me?.isMe ? board.me : null),
     [acting, board.opponents, board.me],
@@ -291,17 +331,17 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     if (sortedHand && handOrder.length > 0) setHandOrder([]);
   }
   const hand = useMemo(() => {
-    const cards = acting ? acting.hand : Object.values(view?.myHand ?? {});
+    const cards = showingControlledHand && control ? control.hand : Object.values(view?.myHand ?? {});
     const base = sortedHand ? sortHand(cards) : cards;
-    return acting ? base : applyHandOrder(base, handOrder);
-  }, [acting, view?.myHand, sortedHand, handOrder]);
+    return showingControlledHand ? base : applyHandOrder(base, handOrder);
+  }, [showingControlledHand, control, view?.myHand, sortedHand, handOrder]);
   const onReorderHand = useCallback(
     (fromIndex: number, toIndex: number) => {
-      if (acting) return;
+      if (showingControlledHand) return;
       const ids = hand.map((card) => card.id!).filter(Boolean);
       setHandOrder(reorderHandIds(ids, fromIndex, toIndex));
     },
-    [acting, hand],
+    [showingControlledHand, hand],
   );
   // cards played from exile or a graveyard (an adventurer, flashback) join the hand while they can be played
   const liveOffZone = useMemo(() => (interaction.mode === 'priority' ? offZonePlayables(view, clickable) : null), [interaction.mode, view, clickable]);
@@ -313,8 +353,8 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const fromZone = useMemo(() => new Map(offZone.map((entry) => [entry.card.id!, entry.zone])), [offZone]);
   const offZoneInHand = useMemo(() => new Set(offZone.map((entry) => cardKey(entry.card))), [offZone]);
   const myRevealedKeys = useMemo(
-    () => revealedHandKeySet(revealedHands, acting ? acting.player.playerId : board.me?.player.playerId),
-    [revealedHands, acting, board.me?.player.playerId],
+    () => revealedHandKeySet(revealedHands, showingControlledHand && control ? control.player.playerId : board.me?.player.playerId),
+    [revealedHands, showingControlledHand, control, board.me?.player.playerId],
   );
   // watching: the seat's hand, if its player lets us see it, and only backs while hands are hidden for the broadcast
   // (a replay of one's own game shows the hand that was held, as before)
@@ -348,8 +388,21 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     if (command.type === 'action' && (command.action === 'HOLD_PRIORITY' || command.action === 'UNHOLD_PRIORITY')) {
       setHolding(command.action === 'HOLD_PRIORITY');
     }
+    if (command.type === 'action') {
+      if (command.action === 'PASS_PRIORITY_CANCEL_ALL_ACTIONS') {
+        setSkipAt(null);
+      } else if (
+        command.action === 'PASS_PRIORITY_UNTIL_MY_NEXT_TURN'
+        || command.action === 'PASS_PRIORITY_UNTIL_NEXT_TURN'
+        || command.action === 'PASS_PRIORITY_UNTIL_TURN_END_STEP'
+        || command.action === 'PASS_PRIORITY_UNTIL_STACK_RESOLVED'
+      ) {
+        setSkipAt({ gameId: state.gameId, action: command.action, turn: current.view?.turn ?? 0 });
+        useSettings.getState().setFullControl(false);
+      }
+    }
     void session.respond(command).catch(() => undefined);
-  }, [session, t, blockWarned]);
+  }, [session, state.gameId, t, blockWarned]);
   const onResend = useCallback(() => void session.resend().catch(() => undefined), [session]);
   const onResync = useCallback(() => {
     void session.resync().then((resent) => {
@@ -843,8 +896,14 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
             {board.me && !handHidden && mode === 'play' && (
               <Hand
                 cards={handAndPlayables}
-                label={acting ? t('match.hand.controlled', { name: acting.player.name ?? '' }) : undefined}
-                controlledLabel={acting ? t('match.hand.controlled', { name: acting.player.name ?? '' }) : undefined}
+                label={showingControlledHand && control ? t('match.hand.controlled', { name: control.player.name ?? '' }) : undefined}
+                controlledLabel={showingControlledHand && control ? t('match.hand.controlled', { name: control.player.name ?? '' }) : undefined}
+                switchHandLabel={control
+                  ? (showingControlledHand
+                    ? t('match.hand.switchMine')
+                    : t('match.hand.switchControlled', { name: control.player.name ?? '' }))
+                  : undefined}
+                onSwitchHand={control ? onSwitchHand : undefined}
                 fromZone={fromZone}
                 revealedKeys={myRevealedKeys}
                 choosing={choosingInHand}
@@ -853,7 +912,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 pending={pending}
                 sleeve={sleeves.mine}
                 onPlay={onClick}
-                onReorder={acting ? undefined : onReorderHand}
+                onReorder={showingControlledHand ? undefined : onReorderHand}
                 reorderCount={hand.length}
                 playLine={layout.playLine}
                 libraryOrigin={`library:${board.me.player.playerId}`}
@@ -879,6 +938,9 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 onFullControl={onFullControl}
                 passTurn={passTurn}
                 onPassTurn={onPassTurn}
+                activeSkip={activeSkip}
+                onCancelSkip={onCancelSkip}
+                autoAnswers={canAct ? <ActiveAutoAnswers gameId={state.gameId} onCommand={onCommand} /> : undefined}
                 stalled={state.stalled}
                 conceding={state.conceding ? { waitingOn: priorityName } : null}
                 warning={blockWarned && blockWarned.prompt === interaction.prompt ? blockWarned.text : null}

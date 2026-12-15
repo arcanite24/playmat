@@ -277,11 +277,19 @@
   opacity: 1;
 }
 
-.controlledBanner {
+.controlledBar {
   position: absolute;
-  top: -32px;
+  top: -36px;
   left: 50%;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  z-index: calc(var(--z-held) + 1);
+  pointer-events: none;
+}
+
+.controlledBanner {
   padding: 3px 12px;
   border-radius: 999px;
   background: rgb(var(--mat-rgb) / 0.92);
@@ -293,6 +301,25 @@
   letter-spacing: var(--tracking-print);
   text-transform: uppercase;
   white-space: nowrap;
-  pointer-events: none;
-  z-index: calc(var(--z-held) + 1);
+}
+
+.switchHand {
+  padding: 3px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(var(--mat-rgb) / 0.94);
+  box-shadow: inset 0 0 0 1.5px var(--decision), var(--shadow-placed);
+  color: var(--ink-strong);
+  font-family: var(--font-print);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-print);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.switchHand:hover {
+  background: rgb(var(--decision-rgb) / 0.2);
 }

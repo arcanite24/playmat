@@ -282,4 +282,36 @@ public class AnimateDeadTest extends CardTestPlayerBase {
         assertGraveyardCount(playerA, "Walking Corpse", 0);
         assertGraveyardCount(playerA, "Flicker of Fate", 1);
     }
+
+    /**
+     * Protection from black only functions on the battlefield, not in the graveyard (CR 113.6 / 702.16).
+     * Animate Dead must attach to Karmic Guide in the graveyard so its ETB resolves, puts Karmic Guide onto
+     * the battlefield (triggering Karmic Guide's ETB), and only then falls off due to protection from black
+     * and causes Karmic Guide to be sacrificed.
+     */
+    @Test
+    public void testAnimateKarmicGuideProtectionFromBlack() {
+        addCard(Zone.GRAVEYARD, playerB, "Karmic Guide", 1);
+        addCard(Zone.GRAVEYARD, playerA, "Silvercoat Lion", 1);
+        addCard(Zone.BATTLEFIELD, playerA, "Swamp", 2);
+        addCard(Zone.HAND, playerA, "Animate Dead");
+
+        setStrictChooseMode(true);
+
+        castSpell(1, PhaseStep.PRECOMBAT_MAIN, playerA, "Animate Dead", "Karmic Guide");
+        // Karmic Guide enters and its ETB targets Silvercoat Lion in playerA's graveyard
+        addTarget(playerA, "Silvercoat Lion");
+        // Order simultaneous Karmic Guide ETB and Animate Dead sacrifice trigger
+        setChoice(playerA, "When {this} enters");
+
+        setStopAt(1, PhaseStep.BEGIN_COMBAT);
+        execute();
+
+        // Animate Dead fell off due to Protection from Black on the battlefield and forced sacrifice of Karmic Guide,
+        // but Karmic Guide still entered and reanimated Silvercoat Lion first.
+        assertPermanentCount(playerA, "Silvercoat Lion", 1);
+        assertPermanentCount(playerA, "Karmic Guide", 0);
+        assertGraveyardCount(playerB, "Karmic Guide", 1);
+        assertGraveyardCount(playerA, "Animate Dead", 1);
+    }
 }
