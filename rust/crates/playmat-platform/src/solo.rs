@@ -85,6 +85,7 @@ pub struct SoloManager {
     lobby: Arc<LobbyManager>,
     games: Arc<GameManager>,
     packs_dir: PathBuf,
+    java_batches: bool,
     runtime: Mutex<SoloRuntime>,
 }
 
@@ -95,6 +96,7 @@ impl SoloManager {
         sessions: Arc<SessionManager>,
         lobby: Arc<LobbyManager>,
         games: Arc<GameManager>,
+        java_batches: bool,
     ) -> anyhow::Result<Arc<Self>> {
         let opts = match db_path {
             Some(p) => {
@@ -110,7 +112,15 @@ impl SoloManager {
         for s in SOLO_SCHEMA {
             sqlx::query(s).execute(&pool).await?;
         }
-        Ok(Arc::new(Self { pool, sessions, lobby, games, packs_dir, runtime: Mutex::new(SoloRuntime::default()) }))
+        Ok(Arc::new(Self {
+            pool,
+            sessions,
+            lobby,
+            games,
+            packs_dir,
+            java_batches,
+            runtime: Mutex::new(SoloRuntime::default()),
+        }))
     }
 
     pub async fn in_memory(
@@ -118,7 +128,7 @@ impl SoloManager {
         lobby: Arc<LobbyManager>,
         games: Arc<GameManager>,
     ) -> anyhow::Result<Arc<Self>> {
-        Self::open(None, std::env::temp_dir().join("playmat-packs"), sessions, lobby, games).await
+        Self::open(None, std::env::temp_dir().join("playmat-packs"), sessions, lobby, games, false).await
     }
 
     pub fn handles(&self, method: &str) -> bool {
@@ -173,6 +183,20 @@ impl SoloManager {
     }
 
     pub async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
+        if self.java_batches
+            && matches!(
+                request.method.as_str(),
+                "soloBatchSubmit"
+                    | "soloBatchJobs"
+                    | "soloBatchJob"
+                    | "soloBatchCancel"
+                    | "adminBatchJobs"
+                    | "adminBatchCancel"
+            )
+        {
+            // Java plays the AI games and owns their queue, scores and replays. Delegate the whole lifecycle.
+            return Outcome::Declined;
+        }
         let p = &request.params;
         match request.method.as_str() {
             "soloSaves" => self.rpc_solo_saves(caller).await,
@@ -621,6 +645,13 @@ impl SoloManager {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or("Two Player Duel");
+        if game_type == "Commander Free For All"
+            || spec
+                .get("extraSeats")
+                .is_some_and(|seats| !seats.is_null() && !seats.as_array().is_some_and(Vec::is_empty))
+        {
+            return Outcome::error(INVALID_PARAMS, "Multiplayer Commander batches require the Java batch runner.");
+        }
         if !matches!(game_type, "Two Player Duel" | "Commander Two Player Duel" | "Freeform Commander Two Player Duel")
         {
             return Outcome::error(
@@ -1269,7 +1300,7 @@ mod tests {
         };
         assert_eq!(fetched["total"], json!(4));
 
-        // Commander batch accepted; multiplayer/unknown rejected (#594)
+        // The standalone platform still accepts Commander duels but cannot run multiplayer batches.
         let Outcome::Result(cmd_job) = solo
             .call(
                 &alice,
@@ -1283,13 +1314,37 @@ mod tests {
         let bad_type = solo
             .call(&alice, &req("soloBatchSubmit", vec![json!({"games": 2, "gameType": "Commander Free For All"})]))
             .await;
-        assert!(matches!(bad_type, Outcome::Error { .. }));
+        assert_eq!(
+            bad_type,
+            Outcome::error(INVALID_PARAMS, "Multiplayer Commander batches require the Java batch runner.")
+        );
 
         // Adaptive skill view
         let Outcome::Result(ad) = solo.call(&alice, &req("soloAdaptive", vec![json!("standard")])).await else {
             panic!("expected adaptive");
         };
         assert_eq!(ad["skill"], json!(5));
+    }
+
+    #[tokio::test]
+    async fn batch_job_lifecycle_stays_on_java_when_available() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::open(None, std::env::temp_dir().join("playmat-packs"), sessions, lobby, games, true)
+            .await
+            .unwrap();
+        let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
+        for (method, params) in [
+            ("soloBatchSubmit", vec![json!({"gameType": "Commander Free For All", "extraSeats": [{}]})]),
+            ("soloBatchJobs", vec![]),
+            ("soloBatchJob", vec![json!("pod")]),
+            ("soloBatchCancel", vec![json!("pod")]),
+            ("adminBatchJobs", vec![]),
+            ("adminBatchCancel", vec![json!("pod")]),
+        ] {
+            assert_eq!(solo.call(&alice, &req(method, params)).await, Outcome::Declined, "{method}");
+        }
     }
 
     #[tokio::test]

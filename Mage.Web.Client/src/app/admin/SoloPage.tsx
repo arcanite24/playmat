@@ -57,7 +57,7 @@ function BatchBlock({ api }: { api: AdminApi }) {
               <tr key={job.id}>
                 <td title={formatDate(job.created ?? 0)}>{describeAge(job.created ?? 0, now) || formatDate(job.created ?? 0)}</td>
                 <td>{job.user}</td>
-                <td className={styles.clip}>{job.nameA} vs {job.nameB}</td>
+                <td className={styles.clip}>{(job.seatNames ?? [job.nameA, job.nameB]).join(' vs ')}</td>
                 <td>{job.done ?? 0} / {job.games ?? 0}</td>
                 <td>{score(job)}</td>
                 <td title={job.error ?? undefined}>{job.status}</td>
@@ -79,7 +79,8 @@ function BatchBlock({ api }: { api: AdminApi }) {
 function score(job: BatchJob): string {
   const result = job.result;
   if (!result || (job.done ?? 0) === 0) return '';
-  const parts = [`${result.winsA ?? 0}–${result.winsB ?? 0}`];
+  const wins = job.seatNames?.map((_, i) => result.winsBySeat?.[i] ?? 0) ?? [result.winsA ?? 0, result.winsB ?? 0];
+  const parts = [wins.join('–')];
   if (result.draws) parts.push(`${result.draws} drawn`);
   if (result.errors) parts.push(`${result.errors} failed`);
   if (result.mined) parts.push(`${result.mined} ${result.mined === 1 ? 'puzzle' : 'puzzles'} mined`);

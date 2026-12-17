@@ -59,6 +59,8 @@ public final class SoloViews {
         public int done;
         public String nameA;
         public String nameB;
+        /** Names of every seat in a multiplayer job, in seat order. */
+        public List<String> seatNames;
         public String gameType;
         public int skillA;
         public int skillB;
@@ -84,6 +86,10 @@ public final class SoloViews {
                 BatchRunner.JobSpec spec = BatchRunner.spec(row);
                 job.nameA = spec.nameA;
                 job.nameB = spec.nameB;
+                if (spec.extraSeats != null && !spec.extraSeats.isEmpty()) {
+                    job.seatNames = spec.seats().stream().map(seat -> seat.name)
+                            .collect(java.util.stream.Collectors.toList());
+                }
                 job.gameType = spec.gameType;
                 job.skillA = spec.skillA;
                 job.skillB = spec.skillB;
