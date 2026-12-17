@@ -1,9 +1,9 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQuery } from '@tanstack/react-query';
-import { BookOpen, Heart, IdCard, Info, LogOut, MessageSquare, Settings, ShieldCheck, WifiOff, Wrench } from 'lucide-react';
+import { BookOpen, Heart, IdCard, Info, LogOut, Megaphone, MessageSquare, Settings, ShieldCheck, WifiOff, Wrench } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom';
-import { APP_NAME } from './brand';
+import { APP_NAME, DISCORD_URL } from './brand';
 import { CommitStamp } from './CommitStamp';
 import { api } from './connection';
 import { useT, type MessageKey } from './i18n';
@@ -19,6 +19,7 @@ import { useSession } from './stores/session';
 import { useShellUi } from './stores/shellUi';
 import { Toaster } from './ui/Toaster';
 import { IconButton } from './ui/Button';
+import { DiscordMark } from './ui/DiscordMark';
 import { Mark } from './ui/Mark';
 import { Stitch } from './ui/Stitch';
 import { TableLightScope } from './ui/cardTreatments/TableLightScope';
@@ -182,6 +183,17 @@ export function AppShell() {
             {career && connection === 'open' && <Suspense fallback={null}><ProgressChip /></Suspense>}
             {connection === 'open' && <Suspense fallback={null}><InboxButton /></Suspense>}
             <LobbyButton />
+            <IconButton label={t('shell.updates')} icon={<Megaphone size={18} />} onClick={() => navigate('/updates')} />
+            <a
+              className={styles.toolLink}
+              href={DISCORD_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t('shell.discord')}
+              title={t('shell.discord')}
+            >
+              <DiscordMark size={18} />
+            </a>
             <IconButton label={t('shell.guide')} icon={<BookOpen size={18} />} onClick={() => navigate('/guide')} />
             <IconButton label={t('shell.settings')} icon={<Settings size={18} />} onClick={() => setSettingsOpen(true)} />
             <DropdownMenu.Root>
@@ -210,6 +222,12 @@ export function AppShell() {
                       <Heart size={16} aria-hidden="true" /> {t('shell.support')}
                     </DropdownMenu.Item>
                   )}
+                  <DropdownMenu.Item className={styles.menuItem} onSelect={() => navigate('/updates')}>
+                    <Megaphone size={16} aria-hidden="true" /> {t('shell.updates')}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item className={styles.menuItem} onSelect={() => window.open(DISCORD_URL, '_blank', 'noopener,noreferrer')}>
+                    <DiscordMark size={16} /> {t('shell.discord')}
+                  </DropdownMenu.Item>
                   <DropdownMenu.Item className={styles.menuItem} onSelect={() => navigate('/guide')}>
                     <BookOpen size={16} aria-hidden="true" /> {t('shell.guide')}
                   </DropdownMenu.Item>

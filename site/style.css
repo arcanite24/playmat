@@ -261,6 +261,15 @@ p { margin: 0; text-wrap: pretty; }
 .btn:hover { background: var(--decision-strong); color: var(--decision-ink); }
 .btn-quiet { background: var(--mat-600); color: var(--ink-strong); }
 .btn-quiet:hover { background: var(--mat-400); color: var(--ink-strong); }
+.btn-discord {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #4f5be6;
+  color: #ffffff;
+}
+.btn-discord:hover { background: #5e6af0; color: #ffffff; }
 
 .cta { display: grid; justify-items: center; gap: 10px; margin-top: 6px; }
 .btn-big { padding: 16px 34px; font-size: 1.2rem; }

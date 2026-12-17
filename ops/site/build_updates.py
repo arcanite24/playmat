@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import datetime as dt
 import html
+import json
 import os
 import pathlib
 import posixpath
 import re
+import shutil
 import struct
 import sys
 from dataclasses import dataclass, field
@@ -31,7 +33,20 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SITE_DIR = ROOT / "site"
 UPDATES_DIR = SITE_DIR / "updates"
 POSTS_DIR = UPDATES_DIR / "posts"
+APP_UPDATES_DIR = ROOT / "Mage.Web.Client" / "public" / "updates"
 BASE_URL = "https://arcanite24.github.io/playmat"
+DISCORD_URL = "https://discord.gg/SFQKFrTvww"
+DISCORD_SVG = (
+    '<svg class="upd-discord-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+    '<path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 '
+    '12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 '
+    '19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 '
+    '10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 '
+    '12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054 '
+    'c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 '
+    '0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/>'
+    "</svg>"
+)
 
 BLOCK_HTML_TAGS = {
     "article", "aside", "blockquote", "details", "dialog", "div", "dl",
@@ -61,6 +76,9 @@ class Post:
     body_md: str = ""
     body_html: str = ""
     bento_preview_html: str = ""
+    app_body_html: str = ""
+    app_bento_html: str = ""
+    app_hero: str = ""
 
 
 def parse_frontmatter(raw: str, path: pathlib.Path) -> tuple[dict[str, str], str]:
@@ -523,7 +541,7 @@ def page_shell(
 
   <footer class="foot">
     <div class="wrap foot-row">
-      <p><a href="{updates_rel}feed.xml">Atom feed</a> · <a href="https://github.com/arcanite24/playmat/tree/master/site/updates/posts">Source Markdown</a> · <a href="https://github.com/arcanite24/playmat/releases">All releases</a></p>
+      <p><a href="{DISCORD_URL}" target="_blank" rel="noreferrer">Discord</a> · <a href="{updates_rel}feed.xml">Atom feed</a> · <a href="https://github.com/arcanite24/playmat/tree/master/site/updates/posts">Source Markdown</a> · <a href="https://github.com/arcanite24/playmat/releases">All releases</a></p>
       <p class="legal">Playmat is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. &copy;Wizards of the Coast LLC.</p>
     </div>
   </footer>
@@ -668,6 +686,7 @@ def build_index_page(posts: list[Post]) -> str:
           <p class="lede">Release highlights, new modes, engine milestones, and visual updates for Playmat. Authored in Markdown and HTML right in the repository.</p>
         </div>
         <div class="upd-hero-actions">
+          <a class="btn btn-discord" href="{DISCORD_URL}" target="_blank" rel="noreferrer">{DISCORD_SVG}<span>Join Discord</span></a>
           <a class="btn btn-quiet" href="feed.xml">Subscribe via Atom</a>
           <a class="btn btn-quiet" href="https://github.com/arcanite24/playmat/releases">GitHub releases</a>
         </div>
@@ -729,7 +748,40 @@ def build_atom_feed(posts: list[Post]) -> str:
 """
 
 
-def load_posts() -> list[Post]:
+def rewrite_for_app(fragment: str, copied_assets: dict[pathlib.Path, str]) -> str:
+    """Rewrites relative site URLs for the Play web app (/updates/images/ and public site docs)."""
+
+    def map_image(src: str) -> str:
+        if src.startswith(("http://", "https://", "data:", "/", "//")):
+            return src
+        local = resolve_local_asset(src, base_dir=UPDATES_DIR)
+        if not local or not local.is_file():
+            return src
+        try:
+            rel_img = local.relative_to(UPDATES_DIR / "images")
+            web_path = f"/updates/images/{rel_img.as_posix()}"
+        except ValueError:
+            rel_site = local.relative_to(SITE_DIR)
+            web_path = f"/updates/images/site/{rel_site.as_posix()}"
+        copied_assets[local] = web_path.lstrip("/")
+        return web_path
+
+    def map_href(href: str) -> str:
+        if href.startswith(("http://", "https://", "mailto:", "#", "/")):
+            return href
+        norm = posixpath.normpath(f"updates/{href}")
+        return f"{BASE_URL}/{norm}"
+
+    def attr_repl(m: re.Match[str]) -> str:
+        attr, quote, val = m.group(1), m.group(2), m.group(3)
+        if attr == "src":
+            return f'{attr}={quote}{map_image(val)}{quote}'
+        return f'{attr}={quote}{map_href(val)}{quote}'
+
+    return re.sub(r'\b(href|src)=(["\'])([^"\']+)\2', attr_repl, fragment)
+
+
+def load_posts(copied_assets: dict[pathlib.Path, str]) -> list[Post]:
     posts: list[Post] = []
     if not POSTS_DIR.is_dir():
         return posts
@@ -761,14 +813,55 @@ def load_posts() -> list[Post]:
         raw_index_html = render_markdown(body_md, depth_prefix="")
         bento_only = extract_first_bento(raw_index_html)
         post.bento_preview_html = enhance_img_tags(bento_only, depth_prefix="", lcp_budget=[1], asset_base=UPDATES_DIR) if bento_only else ""
+
+        # Render app-ready HTML (absolute /updates/images/... paths and external docs links)
+        app_full = enhance_img_tags(raw_index_html, depth_prefix="", lcp_budget=[1], asset_base=UPDATES_DIR)
+        post.app_body_html = rewrite_for_app(app_full, copied_assets)
+        post.app_bento_html = rewrite_for_app(post.bento_preview_html, copied_assets) if post.bento_preview_html else ""
+        if post.hero:
+            hero_tag = rewrite_for_app(f'<img src="{post.hero}">', copied_assets)
+            hm = re.search(r'src="([^"]+)"', hero_tag)
+            post.app_hero = hm.group(1) if hm else post.hero
         posts.append(post)
 
     posts.sort(key=lambda p: (p.date, p.slug), reverse=True)
     return posts
 
 
+def write_app_bundle(posts: list[Post], copied_assets: dict[pathlib.Path, str]) -> None:
+    if not (ROOT / "Mage.Web.Client" / "public").is_dir():
+        return
+    if APP_UPDATES_DIR.exists():
+        shutil.rmtree(APP_UPDATES_DIR)
+    APP_UPDATES_DIR.mkdir(parents=True, exist_ok=True)
+    for src_path, rel_web in copied_assets.items():
+        # rel_web starts with "updates/..."
+        dest = ROOT / "Mage.Web.Client" / "public" / rel_web
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_path, dest)
+    payload = [
+        {
+            "slug": p.slug,
+            "title": p.title,
+            "date": p.date,
+            "dateLabel": format_date(p.date),
+            "tag": p.tag,
+            "version": p.version,
+            "summary": p.summary,
+            "hero": p.app_hero,
+            "heroAlt": p.hero_alt or p.title,
+            "heroFit": p.hero_fit,
+            "bentoHtml": p.app_bento_html,
+            "bodyHtml": p.app_body_html,
+        }
+        for p in posts
+    ]
+    (APP_UPDATES_DIR / "updates.json").write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def main() -> int:
-    posts = load_posts()
+    copied_assets: dict[pathlib.Path, str] = {}
+    posts = load_posts(copied_assets)
     UPDATES_DIR.mkdir(parents=True, exist_ok=True)
 
     # Clean old generated post directories that no longer have a source post
@@ -789,8 +882,9 @@ def main() -> int:
 
     (UPDATES_DIR / "index.html").write_text(build_index_page(posts), encoding="utf-8")
     (UPDATES_DIR / "feed.xml").write_text(build_atom_feed(posts), encoding="utf-8")
+    write_app_bundle(posts, copied_assets)
 
-    print(f"Built {len(posts)} update post(s) into {UPDATES_DIR.relative_to(ROOT)}")
+    print(f"Built {len(posts)} update post(s) into {UPDATES_DIR.relative_to(ROOT)} and {APP_UPDATES_DIR.relative_to(ROOT)}")
     return 0
 
 

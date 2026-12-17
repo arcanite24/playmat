@@ -24,7 +24,8 @@ frontmatter (`title`, `date`, `tag`, `version`, `summary`, `hero`, `hero_alt`, o
   `../assets/`), and raw HTML blocks including the site's responsive bento grid (`.bento`, `.bento-tile`,
   `.span-4`..`.span-12`, `.tall`, `.bento-fan`, `.bento-shelf`, `.bento-nums`).
 - Run `python3 ops/site/build_updates.py` after adding or editing a post to regenerate `site/updates/index.html`,
-  `site/updates/<slug>/index.html`, and `site/updates/feed.xml` (`.github/workflows/site.yml` also runs it on deploy).
+  `site/updates/<slug>/index.html`, `site/updates/feed.xml`, and the in-app feed under
+  `Mage.Web.Client/public/updates/` (`.github/workflows/site.yml` also runs it on deploy).
 
 ## Game-facing features ship with their Rust side
 

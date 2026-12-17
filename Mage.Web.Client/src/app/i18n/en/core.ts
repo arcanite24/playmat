@@ -19,6 +19,8 @@ export default {
   'shell.maintenanceNow': 'Maintenance under way',
   'shell.maintenanceHint': 'New tables can\'t start; games in progress can finish.',
   'shell.settings': 'Settings',
+  'shell.updates': 'Updates',
+  'shell.discord': 'Discord',
   'shell.guide': 'How to play',
   'shell.account': 'Account: {name}',
   'shell.profile': 'Profile',

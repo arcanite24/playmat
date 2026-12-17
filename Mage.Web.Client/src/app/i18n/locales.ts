@@ -11,6 +11,7 @@ import type social from './en/social';
 import type home from './en/home';
 import type league from './en/league';
 import type guide from './en/guide';
+import type updates from './en/updates';
 import type { Message } from './translate';
 
 /** Languages the app is translated into; English is the source and the fallback. */
@@ -31,7 +32,8 @@ export type MessageKey = keyof typeof core | keyof typeof settings | keyof typeo
   | keyof typeof social
   | keyof typeof home
   | keyof typeof league
-  | keyof typeof guide;
+  | keyof typeof guide
+  | keyof typeof updates;
 
 /** A translation: every key, so a missing one is a type error (and a failing test). */
 export type Catalog = Record<MessageKey, Message>;

@@ -1,6 +1,6 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { APP_NAME } from '../brand';
+import { APP_NAME, DISCORD_URL } from '../brand';
 import { CommitStamp } from '../CommitStamp';
 import { useServerInfo } from '../queries';
 import { registerMessages, useT } from '../i18n';
@@ -34,7 +34,9 @@ export function AboutScreen() {
         <p className={styles.lede}>{t('about.lede', app)}</p>
         <p className={styles.version}>
           <CommitStamp prefix={versionPrefix} serverCommit={serverInfo?.commit} serverVersion={serverInfo?.version} />{' '}
-          <WhatsNewLink />
+          <WhatsNewLink />{' · '}
+          <Link to="/updates">{t('shell.updates')}</Link>{' · '}
+          <a href={DISCORD_URL} target="_blank" rel="noreferrer">{t('shell.discord')}</a>
         </p>
 
         <section className={styles.section} aria-labelledby="about-wotc">

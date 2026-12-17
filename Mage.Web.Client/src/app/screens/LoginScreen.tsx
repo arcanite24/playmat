@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronDown, Fingerprint, KeyRound } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { APP_NAME } from '../brand';
+import { APP_NAME, DISCORD_URL } from '../brand';
 import { CommitStamp } from '../CommitStamp';
 import { api, rpc } from '../connection';
 import { useT, type MessageKey } from '../i18n';
@@ -581,6 +581,8 @@ export function LoginScreen() {
           </Button>
         )}
         <nav className={styles.legal} aria-label={t('shell.about')}>
+          <Link to="/updates" className={styles.about}>{t('shell.updates')}</Link>
+          <a href={DISCORD_URL} target="_blank" rel="noreferrer" className={styles.about}>{t('shell.discord')}</a>
           <Link to="/about" className={styles.about}>{t('shell.about')}</Link>
           <Link to="/privacy" className={styles.about}>{t('legal.privacyLink')}</Link>
           <Link to="/terms" className={styles.about}>{t('legal.termsLink')}</Link>
