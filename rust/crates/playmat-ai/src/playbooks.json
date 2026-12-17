@@ -3207,7 +3207,7 @@
       "keyCards": [
         "Illuminator Virtuoso",
         "Favored Hoplite",
-        "Monstrous Rage",
+        "Ancestral Anger",
         "Gods Willing"
       ],
       "roles": {
@@ -3231,7 +3231,7 @@
         "Loran's Escape": [
           "combat_trick"
         ],
-        "Monstrous Rage": [
+        "Ancestral Anger": [
           "combat_trick",
           "prowess_trigger"
         ],

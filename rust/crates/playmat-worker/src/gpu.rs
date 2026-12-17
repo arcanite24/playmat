@@ -123,7 +123,13 @@ impl InferSidecarPool {
         }
 
         let adaptive = low_priority && crate::idle::adaptive_day();
-        let wait = if adaptive { "2.0" } else if low_priority { "4.0" } else { "1.0" };
+        let wait = if adaptive {
+            "2.0"
+        } else if low_priority {
+            "4.0"
+        } else {
+            "1.0"
+        };
         cmd.arg("--device").arg(device).arg("--amp").arg(if amp { "1" } else { "0" }).arg("--wait-ms").arg(wait);
         if low_priority {
             cmd.arg("--yield-ms").arg(if adaptive { "4.0" } else { "10.0" }).arg("--low-priority");

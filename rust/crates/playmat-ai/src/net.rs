@@ -3001,9 +3001,7 @@ mod tests {
                 let b = u32::from_le_bytes(hdr[4..8].try_into().unwrap()) as usize;
                 let w_e = u16::from_le_bytes(hdr[8..10].try_into().unwrap()) as usize;
                 let w_a = u16::from_le_bytes(hdr[10..12].try_into().unwrap()) as usize;
-                let need = b * GLOB_F * 2
-                    + b * w_e * (2 + ENT_F * 2 + 1 + 2 * REL_K)
-                    + b * w_a * (2 + ACT_F * 2 + 2);
+                let need = b * GLOB_F * 2 + b * w_e * (2 + ENT_F * 2 + 1 + 2 * REL_K) + b * w_a * (2 + ACT_F * 2 + 2);
                 let mut raw = vec![0u8; need];
                 s.read_exact(&mut raw).unwrap();
                 let mut resp = Vec::new();
