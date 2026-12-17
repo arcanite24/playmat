@@ -490,7 +490,7 @@ def publish_gpu_bench(
         "project": f"{project}-bench",
         "run": run_name,
         "round": gen,
-        "priority": 40,
+        "priority": 45,
         "net_sha": sha,
         "net_label": label,
         "anchor_elo": 1000.0,
@@ -1394,7 +1394,19 @@ def _step(args, client, state, state_path, train_suite, hardening_suite, eval_su
         save_state(state_path, state)
 
     elif phase == "publish_eval":
-        if not (state.get("cand_dir") and state.get("cand_bundle") and os.path.exists(state["cand_bundle"]) and os.path.basename(state["cand_dir"]) in (f"r{gen}_soup", f"r{gen}")):
+        already_prepared = (
+            state.get("cand_dir")
+            and state.get("cand_bundle")
+            and os.path.exists(state["cand_bundle"])
+            and (
+                os.path.basename(state["cand_dir"]) == f"r{gen}_soup"
+                or int(args.soup_k) <= 1
+                or state.get("active_bench_round_id")
+                or state.get("active_screen_round_id")
+                or state.get("active_gate_id")
+            )
+        )
+        if not already_prepared:
             eval_dir, eval_bundle = build_trajectory_soup(
                 args.work_dir,
                 gen,

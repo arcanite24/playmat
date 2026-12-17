@@ -17,6 +17,7 @@ import os
 import resource
 import subprocess
 import sys
+import tarfile
 import time
 
 
@@ -35,12 +36,16 @@ def main():
     ap.add_argument("--coordinator", default=os.environ.get("MANA_COORDINATOR", "https://mana.deimos.studio"))
     ap.add_argument("--name", default=os.environ.get("MANA_NAME", "colab-gpu"))
     ap.add_argument("--jobs", type=int, default=0, help="Concurrent game workers (0 = auto from CPU/GPU)")
-    ap.add_argument("--units", type=int, default=0, help="Stop after N units (0 = run until session ends)")
+    ap.add_argument("--units", type=int, default=0, help="Stop after N units (0 = run until session/idle limit ends)")
+    ap.add_argument("--max-empty-secs", type=int, default=240, help="Auto-exit after N seconds of empty queue (0 disables)")
+    ap.add_argument("--max-runtime-secs", type=int, default=32400, help="Cleanly recycle between units after N seconds (default 9h)")
+    ap.add_argument("--compile-server", type=int, default=0, help="1: enable torch.compile in infer_server.py; 0: fast aligned BF16 eager")
     ap.add_argument("--models-repo", default="nerijs/playmat-ai-checkpoints")
     ap.add_argument("--work-dir", default="/content/mana_worker")
     args = ap.parse_args()
 
     raise_nofile(8192)
+    os.environ["MANA_INFER_COMPILE"] = "1" if args.compile_server else "0"
     mana_tok = os.environ.get("MANA_TOKEN", "").strip()
     if not mana_tok:
         sys.exit("ERROR: MANA_TOKEN env var is required")
@@ -52,8 +57,13 @@ def main():
 
     dev_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
     ncpu = os.cpu_count() or 4
-    jobs = args.jobs if args.jobs > 0 else max(8, min(24, ncpu * 2))
-    print(f"COLAB_MANA_WORKER name={args.name} device={dev_name} cpus={ncpu} jobs={jobs} units={args.units}", flush=True)
+    jobs = args.jobs if args.jobs > 0 else max(8, min(16, int(ncpu * 1.5)))
+    print(
+        f"COLAB_MANA_WORKER name={args.name} device={dev_name} cpus={ncpu} jobs={jobs} "
+        f"units={args.units} max_empty_s={args.max_empty_secs} max_runtime_s={args.max_runtime_secs} "
+        f"compile={bool(args.compile_server)}",
+        flush=True,
+    )
 
     work = os.path.abspath(args.work_dir)
     repo = os.path.join(work, "repo")
@@ -66,21 +76,19 @@ def main():
         local_dir=repo,
         allow_patterns=[
             "bin/linux-x86_64/playmat-worker",
-            "archbench/constructed-2/*",
-            "archbench/constructed-ood-1/*",
-            "archbench/constructed-train-1200/*",
-            "archbench/constructed-train-800/*",
-            "archbench/constructed-train-200/*",
-            "Mage.Server/career-src/*",
-            "Mage.Server/career-src/**",
-            "code/rl/infer_server.py",
-            "code/rl/model.py",
-            "code/rl/cardtext.py",
-            "code/rl/train.py",
-            "code/rl/data.py",
+            "bin/colab_worker_assets.tar.gz",
         ],
         token=hf_tok,
     )
+
+    assets_tar = os.path.join(repo, "bin", "colab_worker_assets.tar.gz")
+    if not os.path.exists(assets_tar):
+        sys.exit(f"ERROR: {assets_tar} not found in {args.models_repo}")
+    with tarfile.open(assets_tar, "r:gz") as tf:
+        try:
+            tf.extractall(repo, filter="data")
+        except TypeError:
+            tf.extractall(repo)
 
     # playmat-worker expects <repo>/rust/rl/infer_server.py
     rl_dst = os.path.join(repo, "rust", "rl")
@@ -113,6 +121,10 @@ def main():
     ]
     if args.units > 0:
         cmd += ["--units", str(args.units)]
+    if args.max_empty_secs > 0:
+        cmd += ["--max-empty-secs", str(args.max_empty_secs)]
+    if args.max_runtime_secs > 0:
+        cmd += ["--max-runtime-secs", str(args.max_runtime_secs)]
 
     t0 = time.time()
     print(f"STARTING playmat-worker -> {args.coordinator}", flush=True)
