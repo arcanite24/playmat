@@ -1,2 +1,63 @@
 # Verified cards upstream changed and Rust hasn't caught up with (rust/tools/upstream_ledger.py check):
 # the engine's gate leaves them out, so their games stay on Java until they're re-verified.
+Apocalypse Demon
+Arlinn, Voice of the Pack
+Asylum Visitor
+Axgard Artisan
+Baneblade Scoundrel
+Bard Class
+Biorganic Carapace
+Bloodvial Purveyor
+Branching Evolution
+Carnophage
+Coastline Marauders
+Corpsejack Menace
+Doubling Season
+Dr. Joseph M'Benga
+Edgar, Charmed Groom
+Essence Flux
+Fear of the Dark
+Fires of Invention
+Fowl Play
+Gift of Immortality
+Gogo, Master of Mimicry
+Gruul Scrapper
+Harvest Hand
+Heavyweight Demolisher
+Hoard Hauler
+Kalain, Reclusive Painter
+Killmonger, Ruthless Usurper
+Loading Zone
+Loam Dryad
+Long Road Home
+Mage Hunters' Onslaught
+Master Chef
+Molten Man, Inferno Incarnate
+Mowu, Loyal Companion
+Necromaster Dragon
+No Witnesses
+Ojer Axonil, Deepest Might
+Ojer Kaslem, Deepest Growth
+Ojer Taq, Deepest Foundation
+Omnipresence
+Overgrowth Elemental
+Parting Gust
+Persistent Marshstalker
+Ratadrabik of Urborg
+Reprobation
+Rhythm of the Wild
+Salvation Swan
+Sangrophage
+Scarwood Treefolk
+Shambling Ghoul
+Shang-Chi, Martial Mentor
+Soul Collector
+Splash Portal
+Taborax, Hope's Demise
+Terra Ravager
+The Earth Crystal
+The Long Reach of Night
+Urabrask
+Vizier of Remedies
+Vorinclex, Monstrous Raider
+Waltz of Rage
