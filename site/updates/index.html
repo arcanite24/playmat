@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Updates · Playmat</title>
+  <meta name="description" content="Announcements, release highlights, and visual update logs for Playmat, a fan-made web client for XMage.">
+  <meta name="theme-color" content="#0b120f">
+  <link rel="icon" href="../assets/brand/playmat-mark.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/atom+xml" title="Playmat Updates" href="./feed.xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Updates · Playmat">
+  <meta property="og:description" content="Announcements, release highlights, and visual update logs for Playmat, a fan-made web client for XMage.">
+  <meta property="og:url" content="https://arcanite24.github.io/playmat/updates/">
+  <meta property="og:image" content="https://arcanite24.github.io/playmat/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="./updates.css">
+  <script src="./updates.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="../" aria-label="Playmat home">
+        <img src="../assets/brand/playmat-logo.svg" alt="Playmat" width="172" height="40">
+      </a>
+      <nav aria-label="Site">
+        <ul class="nav">
+          <li><a href="https://playmat.deimos.studio">Play online</a></li>
+          <li><a href="../#download">Download</a></li>
+          <li><a href="../#host">Run a server</a></li>
+          <li><a href="../updates/" aria-current="page">Updates</a></li>
+          <li><a href="../docs/">Docs</a></li>
+          <li><a href="../rust/">Rust port</a></li>
+          <li><a href="../benchmarks/">Benchmarks</a></li>
+          <li><a href="https://github.com/arcanite24/playmat">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="upd-main">
+    <section class="upd-hero">
+      <div class="wrap upd-hero-row">
+        <div class="upd-hero-copy">
+          <h1>Updates &amp; announcements.</h1>
+          <p class="lede">Release highlights, new modes, engine milestones, and visual updates for Playmat. Authored in Markdown and HTML right in the repository.</p>
+        </div>
+        <div class="upd-hero-actions">
+          <a class="btn btn-discord" href="https://discord.gg/SFQKFrTvww" target="_blank" rel="noreferrer"><svg class="upd-discord-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054 c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg><span>Join Discord</span></a>
+          <a class="btn btn-quiet" href="feed.xml">Subscribe via Atom</a>
+          <a class="btn btn-quiet" href="https://github.com/arcanite24/playmat/releases">GitHub releases</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="upd-featured" aria-labelledby="h-latest">
+      <div class="wrap">
+        <div class="upd-featured-head">
+          <div class="upd-featured-title">
+            <h2 id="h-latest"><a href="atelier-treatments-and-match-control/">Card Treatments, Living Boards, and Match Controls</a></h2>
+            <div class="upd-meta">
+              <time datetime="2026-12-16">16 Dec 2026</time>
+              <span class="upd-chip">Feature Update</span>
+              <span class="upd-chip upd-chip--version">Dec 2026</span>
+            </div>
+          </div>
+          <a class="btn" href="atelier-treatments-and-match-control/">Read full notes</a>
+        </div>
+        <p class="upd-featured-summary">19 WebGL2 card finishes, 8 layout treatments, living board motion, Cancel and Undo across selection prompts, turn recaps, controlled-turn fixes, and a single-container Docker image.</p>
+        <section class="bento" aria-label="December 2026 update highlights">
+  <div class="bento-tile span-7 tall bento-tile--stage">
+    <h3>WebGL2 finishes and layered dioramas</h3>
+    <p>Cards can now carry real surface finishes rendered with WebGL2 depth and normal-map shaders in inspect views, backed by lightweight CSS overlays across the battlefield and hand. Every finish respects the shared table light so tilted cards catch the same highlight.</p>
+    <div class="bento-duo">
+      <figure class="bento-card-art">
+        <img src="images/2026-12-atelier/atraxa-diorama.webp" alt="Atraxa, Praetors' Voice in a gilded Layered Diorama frame with stained-glass depth layers" width="745" height="1040" fetchpriority="high">
+        <figcaption>Layered Diorama · Atraxa</figcaption>
+      </figure>
+      <figure class="bento-card-art">
+        <img src="images/2026-12-atelier/rhystic-study.webp" alt="Rhystic Study in the Astral Study showcase card treatment" width="745" height="1040" loading="lazy" decoding="async">
+        <figcaption>Astral Study · Rhystic Study</figcaption>
+      </figure>
+    </div>
+    <div class="bento-nums">
+      <div class="bento-num">
+        <strong>19</strong>
+        <span>PBR surface finishes</span>
+      </div>
+      <div class="bento-num">
+        <strong>8</strong>
+        <span>Layout treatments</span>
+      </div>
+      <div class="bento-num bento-num--sage">
+        <strong>3</strong>
+        <span>Motion settings</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="bento-tile span-5 bento-tile--stitched">
+    <h3>One card, ten atelier themes</h3>
+    <p>From stained cathedral glass and Art Deco gilding to Kaladesh filigree, cyber neon, and storybook ink, the new offline art pipeline bakes aligned foil masks and FX layers per theme.</p>
+    <div class="bento-fan" aria-label="Five Lightning Bolt custom treatment themes">
+      <figure><img src="images/2026-12-atelier/bolt-cathedral.webp" alt="Lightning Bolt in Stained Cathedral theme" width="745" height="1040" loading="lazy" decoding="async"></figure>
+      <figure><img src="images/2026-12-atelier/bolt-deco.webp" alt="Lightning Bolt in Art Deco Gilded theme" width="745" height="1040" loading="lazy" decoding="async"></figure>
+      <figure><img src="images/2026-12-atelier/bolt-cyber.webp" alt="Lightning Bolt in Neon Cyber theme" width="745" height="1040" loading="lazy" decoding="async"></figure>
+      <figure><img src="images/2026-12-atelier/bolt-invention.webp" alt="Lightning Bolt in Kaladesh Invention theme" width="745" height="1040" loading="lazy" decoding="async"></figure>
+      <figure><img src="images/2026-12-atelier/bolt-fable.webp" alt="Lightning Bolt in Storybook Fable theme" width="745" height="1040" loading="lazy" decoding="async"></figure>
+    </div>
+  </div>
+
+  <div class="bento-tile span-5">
+    <h3>Living board motion</h3>
+    <p>Permanents on the table now pick up gentle staggered 3D micro-sway, pointer tilt, lifted hand tilt, and stack or enter-the-battlefield light sweeps. Open any layered card in inspect view to explode its foreground, midground, and frame planes in 3D.</p>
+    <ul class="bento-pills" aria-label="Sample card finishes">
+      <li>Foil</li>
+      <li>Etched</li>
+      <li>Gilded</li>
+      <li>Surge</li>
+      <li>Galaxy</li>
+      <li>Lenticular</li>
+      <li>Shattered</li>
+      <li>Oilslick</li>
+      <li>Coldfoil</li>
+      <li>Goldleaf</li>
+      <li>Prismatic</li>
+      <li>Halftone</li>
+    </ul>
+  </div>
+
+  <div class="bento-tile span-6">
+    <h3>Cancel and Undo across every prompt</h3>
+    <p>Misclicks during casting and combat are much easier to take back. You can now cancel X announcements, target picking, blocker assignments, multi-amount splits, and OrCost prompts, and undo mana taps even while spells are on the stack.</p>
+    <div class="bento-keys" aria-label="Turn skip and priority controls">
+      <span><kbd>F3</kbd> Cancel active skip</span>
+      <span><kbd>F4</kbd> Toggle pass to end</span>
+      <span><kbd>F9</kbd> Toggle pass turn</span>
+      <span><kbd>Full Control</kbd> Clears active skips</span>
+    </div>
+  </div>
+
+  <div class="bento-tile span-6 bento-tile--sage">
+    <h3>Turn recaps, controlled turns, and match flow</h3>
+    <ul class="bento-list">
+      <li><strong>What happened recap:</strong> collapsible turn summaries and a cards-involved strip inside the GameLog, plus an animated die-roll banner.</li>
+      <li><strong>Controlled opponent turns:</strong> Mindslaver and The Dominion Bracelet no longer auto-pass priority, display the controlled hand throughout the turn, and add a one-click hand toggle.</li>
+      <li><strong>Decks and ranked:</strong> favorite decks shelf, 40-life Commander duels in Matchup Lab, higher-contrast playable highlights, and ranked resume or concede.</li>
+    </ul>
+  </div>
+
+  <div class="bento-tile span-12 bento-tile--stitched">
+    <div class="bento-split bento-split--media-left">
+      <div class="bento-cabinet-feature">
+        <img src="images/2026-12-atelier/tabletop-atelier.webp" alt="Tabletop Atelier capsule machine cabinet" width="640" height="1141" loading="lazy" decoding="async">
+      </div>
+      <div class="bento-copy">
+        <h3>Single-container Docker image, Unraid, and Legacy Archive</h3>
+        <p>Self-hosters can now deploy Playmat as a single all-in-one Docker container or straight from the new Unraid Community Applications template. In Career mode, capsule Waves 1 through 5 move into the Legacy Archive vault (still pullable anytime) to make room for Atelier Press treatments.</p>
+        <p><a href="../docs/server.html">Read the server guide</a> · <a href="../docs/capsules.html">Capsule machine docs</a> · <a href="https://github.com/arcanite24/playmat/pull/615">PR #615</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+      </div>
+    </section>
+
+    <section class="upd-archive" aria-labelledby="h-all">
+      <div class="wrap">
+        <div class="upd-archive-head">
+          <h2 id="h-all">All updates</h2>
+          <div class="upd-filters" role="group" aria-label="Filter updates by category"><button type="button" class="upd-filter" data-tag="all" aria-pressed="true">All</button><button type="button" class="upd-filter" data-tag="Feature Update" aria-pressed="false">Feature Update</button><button type="button" class="upd-filter" data-tag="Release" aria-pressed="false">Release</button></div>
+        </div>
+        <div class="upd-grid">
+          <article class="upd-card" data-tag="Feature Update">
+            <img class="upd-card-img upd-card-img--contain" src="images/2026-12-atelier/atraxa-diorama.webp" alt="Atraxa, Praetors&#x27; Voice rendered in Playmat Atelier&#x27;s Layered Diorama treatment" width="745" height="1040" loading="lazy" decoding="async">
+            <header class="upd-card-head">
+              <h3><a class="card-link" href="atelier-treatments-and-match-control/">Card Treatments, Living Boards, and Match Controls</a></h3>
+              <div class="upd-meta">
+                <time datetime="2026-12-16">16 Dec 2026</time>
+                <span class="upd-chip">Feature Update</span>
+                <span class="upd-chip upd-chip--version">Dec 2026</span>
+              </div>
+            </header>
+            <p>19 WebGL2 card finishes, 8 layout treatments, living board motion, Cancel and Undo across selection prompts, turn recaps, controlled-turn fixes, and a single-container Docker image.</p>
+            <footer>
+              <span class="upd-card-cta" aria-hidden="true">Open update &rarr;</span>
+            </footer>
+          </article>
+          <article class="upd-card" data-tag="Release">
+            <img class="upd-card-img" src="../assets/screens/career.webp" alt="Playmat Career mode hub with campaigns, leagues, and collection progression" width="1920" height="1200" loading="lazy" decoding="async">
+            <header class="upd-card-head">
+              <h3><a class="card-link" href="playmat-0-4-commander-career-and-mana-at-home/">Playmat 0.4.0: Commander Career, PvE Modes, and Mana@Home</a></h3>
+              <div class="upd-meta">
+                <time datetime="2026-11-28">28 Nov 2026</time>
+                <span class="upd-chip">Release</span>
+                <span class="upd-chip upd-chip--version">v0.4.0</span>
+              </div>
+            </header>
+            <p>Six 100-card Commander precons and Precon Upgrade League, expanded PvE modes (Spire Gauntlet, Hordes 2.0, Archenemy, Planechase, 2HG), 3D companions, Mana@Home distributed self-play, and public AI benchmarks.</p>
+            <footer>
+              <span class="upd-card-cta" aria-hidden="true">Open update &rarr;</span>
+            </footer>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p><a href="https://discord.gg/SFQKFrTvww" target="_blank" rel="noreferrer">Discord</a> · <a href="./feed.xml">Atom feed</a> · <a href="https://github.com/arcanite24/playmat/tree/master/site/updates/posts">Source Markdown</a> · <a href="https://github.com/arcanite24/playmat/releases">All releases</a></p>
+      <p class="legal">Playmat is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. &copy;Wizards of the Coast LLC.</p>
+    </div>
+  </footer>
+</body>
+</html>

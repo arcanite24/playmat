@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Playmat Updates</title>
+  <subtitle>Announcements, release highlights, and dev updates for Playmat.</subtitle>
+  <link href="https://arcanite24.github.io/playmat/updates/feed.xml" rel="self"/>
+  <link href="https://arcanite24.github.io/playmat/updates/"/>
+  <id>https://arcanite24.github.io/playmat/updates/</id>
+  <updated>2026-12-16T12:00:00Z</updated>
+  <author><name>Playmat</name></author>
+  <entry>
+    <title>Card Treatments, Living Boards, and Match Controls</title>
+    <link href="https://arcanite24.github.io/playmat/updates/atelier-treatments-and-match-control/"/>
+    <id>https://arcanite24.github.io/playmat/updates/atelier-treatments-and-match-control/</id>
+    <updated>2026-12-16T12:00:00Z</updated>
+    <category term="Feature Update"/>
+    <summary>19 WebGL2 card finishes, 8 layout treatments, living board motion, Cancel and Undo across selection prompts, turn recaps, controlled-turn fixes, and a single-container Docker image.</summary>
+  </entry>
+  <entry>
+    <title>Playmat 0.4.0: Commander Career, PvE Modes, and Mana@Home</title>
+    <link href="https://arcanite24.github.io/playmat/updates/playmat-0-4-commander-career-and-mana-at-home/"/>
+    <id>https://arcanite24.github.io/playmat/updates/playmat-0-4-commander-career-and-mana-at-home/</id>
+    <updated>2026-11-28T12:00:00Z</updated>
+    <category term="Release"/>
+    <summary>Six 100-card Commander precons and Precon Upgrade League, expanded PvE modes (Spire Gauntlet, Hordes 2.0, Archenemy, Planechase, 2HG), 3D companions, Mana@Home distributed self-play, and public AI benchmarks.</summary>
+  </entry>
+</feed>

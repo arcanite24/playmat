@@ -11,6 +11,8 @@ export const APP_NAME = (import.meta.env.VITE_APP_NAME as string | undefined)?.t
 export const APP_VERSION = (import.meta.env.VITE_APP_VERSION as string | undefined)?.trim() || 'dev';
 
 export const SOURCE_REPO_URL = 'https://github.com/arcanite24/playmat';
+export const DISCORD_URL = 'https://discord.gg/SFQKFrTvww';
+export const SITE_UPDATES_URL = 'https://arcanite24.github.io/playmat/updates/';
 
 const COMMIT_HEX = /^[0-9a-f]{7,40}$/i;
 const COMMIT_IN_VERSION = /(?:^sha-|\+)([0-9a-f]{7,40})$/i;

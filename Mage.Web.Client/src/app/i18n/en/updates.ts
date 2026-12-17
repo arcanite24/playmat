@@ -1,0 +1,21 @@
+/** English for the in-app Updates & Announcements screen (lazy-loaded with the screen). */
+export default {
+  'updates.back': 'Back',
+  'updates.backAll': 'All updates',
+  'updates.title': 'Updates & announcements',
+  'updates.lede': 'Release highlights, new modes, engine milestones, and visual updates for {app}.',
+  'updates.readFull': 'Read full notes',
+  'updates.open': 'Open update',
+  'updates.allTitle': 'All updates',
+  'updates.filterAll': 'All',
+  'updates.filterAria': 'Filter updates by category',
+  'updates.discord': 'Join Discord',
+  'updates.webArchive': 'Open on web',
+  'updates.loading': 'Loading updates…',
+  'updates.empty': 'No updates published yet.',
+  'updates.error': 'Could not load the update log right now.',
+  'updates.notFound': 'That update was not found.',
+  'updates.newer': 'Newer update',
+  'updates.earlier': 'Earlier update',
+  'updates.backTo': 'Back to {app}',
+} as const;

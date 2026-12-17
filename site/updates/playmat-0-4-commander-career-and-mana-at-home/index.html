@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playmat 0.4.0: Commander Career, PvE Modes, and Mana@Home · Updates · Playmat</title>
+  <meta name="description" content="Six 100-card Commander precons and Precon Upgrade League, expanded PvE modes (Spire Gauntlet, Hordes 2.0, Archenemy, Planechase, 2HG), 3D companions, Mana@Home distributed self-play, and public AI benchmarks.">
+  <meta name="theme-color" content="#0b120f">
+  <link rel="icon" href="../../assets/brand/playmat-mark.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/atom+xml" title="Playmat Updates" href="../feed.xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Playmat 0.4.0: Commander Career, PvE Modes, and Mana@Home · Updates · Playmat">
+  <meta property="og:description" content="Six 100-card Commander precons and Precon Upgrade League, expanded PvE modes (Spire Gauntlet, Hordes 2.0, Archenemy, Planechase, 2HG), 3D companions, Mana@Home distributed self-play, and public AI benchmarks.">
+  <meta property="og:url" content="https://arcanite24.github.io/playmat/updates/playmat-0-4-commander-career-and-mana-at-home/">
+  <meta property="og:image" content="https://arcanite24.github.io/playmat/assets/screens/career.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../updates.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="../../" aria-label="Playmat home">
+        <img src="../../assets/brand/playmat-logo.svg" alt="Playmat" width="172" height="40">
+      </a>
+      <nav aria-label="Site">
+        <ul class="nav">
+          <li><a href="https://playmat.deimos.studio">Play online</a></li>
+          <li><a href="../../#download">Download</a></li>
+          <li><a href="../../#host">Run a server</a></li>
+          <li><a href="../../updates/" aria-current="page">Updates</a></li>
+          <li><a href="../../docs/">Docs</a></li>
+          <li><a href="../../rust/">Rust port</a></li>
+          <li><a href="../../benchmarks/">Benchmarks</a></li>
+          <li><a href="https://github.com/arcanite24/playmat">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="upd-main">
+    <div class="wrap">
+      <nav class="upd-crumb" aria-label="Breadcrumb">
+        <a href="../">&larr; All updates</a>
+      </nav>
+
+      <article class="upd-article">
+        <header class="upd-article-head">
+          <h1>Playmat 0.4.0: Commander Career, PvE Modes, and Mana@Home</h1>
+          <div class="upd-meta">
+            <time datetime="2026-11-28">28 Nov 2026</time>
+            <span class="upd-chip">Release</span>
+            <span class="upd-chip upd-chip--version">v0.4.0</span>
+          </div>
+          <p class="lede">Six 100-card Commander precons and Precon Upgrade League, expanded PvE modes (Spire Gauntlet, Hordes 2.0, Archenemy, Planechase, 2HG), 3D companions, Mana@Home distributed self-play, and public AI benchmarks.</p>
+        </header>
+
+        <div class="upd-body">
+<section class="bento" aria-label="Playmat 0.4.0 highlights">
+  <div class="bento-tile span-7 tall bento-tile--stage">
+    <h3>Commander Career and Precon Upgrade League</h3>
+    <p>Career mode expands to 100-card singleton. Pick a free Commander precon starter, build with format-aware singleton and color-identity checks, and climb a 5-tier Commander AI roster in both 1v1 duels and 4-player pods with multiplayer threat evaluation.</p>
+    <figure class="bento-shot">
+      <img src="../../assets/screens/career.webp" alt="Playmat Career mode screen showing campaign paths, league play, and collection progress" width="1920" height="1200" fetchpriority="high">
+    </figure>
+    <div class="bento-nums">
+      <div class="bento-num">
+        <strong>6</strong>
+        <span>Commander starter precons</span>
+      </div>
+      <div class="bento-num">
+        <strong>5 tiers</strong>
+        <span>Commander AI roster</span>
+      </div>
+      <div class="bento-num bento-num--sage">
+        <strong>1v1 &amp; 4P</strong>
+        <span>Pod upgrade league</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="bento-tile span-5 bento-tile--stitched">
+    <h3>Four new cabinets and Coin Boutique</h3>
+    <p>Four freshly painted capsule cabinets join the shop alongside a direct-purchase Coin Cosmetics Boutique with weekly rotating Curator's Picks at 20% off.</p>
+    <div class="bento-shelf" aria-label="New capsule cabinets in Playmat 0.4.0">
+      <figure>
+        <img src="../images/2026-11-v0-4-0/commander-vault.webp" alt="Commander's Vault capsule cabinet" width="640" height="1196" loading="lazy" decoding="async">
+        <figcaption>Commander's Vault</figcaption>
+      </figure>
+      <figure>
+        <img src="../images/2026-11-v0-4-0/planar-horizons.webp" alt="Planar Horizons capsule cabinet" width="640" height="1197" loading="lazy" decoding="async">
+        <figcaption>Planar Horizons</figcaption>
+      </figure>
+      <figure>
+        <img src="../images/2026-11-v0-4-0/legends-showcase.webp" alt="Legends Showcase capsule cabinet" width="640" height="1178" loading="lazy" decoding="async">
+        <figcaption>Legends Showcase</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="bento-tile span-5">
+    <h3>Articulated 3D companions and Bond XP</h3>
+    <p>Unlock three articulated 3D table companions (Clockwork Owl, Mini Dragon, and Golem Pup), level Bond XP tiers 1 through 5 for reactive table emotes and accessories, and equip 5 Command-Zone frames synced across browsers.</p>
+    <div class="bento-shelf bento-shelf--companions" aria-label="Companion portraits">
+      <figure>
+        <img src="../images/2026-11-v0-4-0/atelier-owl.webp" alt="Atelier Owl companion perched on brass calipers" width="512" height="512" loading="lazy" decoding="async">
+        <figcaption>Atelier Owl</figcaption>
+      </figure>
+      <figure>
+        <img src="../images/2026-11-v0-4-0/clockwork-scarab.webp" alt="Clockwork Scarab companion on a workbench" width="512" height="512" loading="lazy" decoding="async">
+        <figcaption>Clockwork Scarab</figcaption>
+      </figure>
+      <figure>
+        <img src="../images/2026-11-v0-4-0/astral-phoenix.webp" alt="Astral Phoenix companion glowing in violet starlight" width="512" height="512" loading="lazy" decoding="async">
+        <figcaption>Astral Phoenix</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="bento-tile span-6 bento-tile--sage">
+    <h3>Spire Gauntlet, Hordes 2.0, Archenemy, and 2HG</h3>
+    <ul class="bento-list">
+      <li><strong>Commanders of the Spire:</strong> 3-player Elite encounters, Card Cut at rest sites, Foil Forge upgrades, 15 relics, 20 bosses, 6 Act 3 final bosses, and 10 Commander bosses.</li>
+      <li><strong>Hordes 2.0 &amp; Archenemy:</strong> 10 Hordes with BYOD, Commander scale, and Endless Waves; 24 Archenemy schemes with Hunt and Become 1v3.</li>
+      <li><strong>Planechase, 2HG &amp; Campaigns:</strong> collapsible planar banner, Two-Headed Giant solo with a team-aware AI ally, 24 rotating weekly challenges, 2 story campaigns, and 10 new puzzles.</li>
+    </ul>
+  </div>
+
+  <div class="bento-tile span-6">
+    <h3>Mana@Home and public AI benchmarks</h3>
+    <p>Lend spare CPU or GPU cycles to Playmat's distributed self-play swarm with Live Watch and cosmetics credits, and track every neural and search checkpoint on the public Archbench leaderboard.</p>
+    <div class="bento-nums">
+      <div class="bento-num">
+        <strong>255k+</strong>
+        <span>Self-play games logged</span>
+      </div>
+      <div class="bento-num">
+        <strong>6.29M</strong>
+        <span>Training decisions</span>
+      </div>
+      <div class="bento-num bento-num--sage">
+        <strong>+120 Elo</strong>
+        <span>Peak vs omniscient search</span>
+      </div>
+    </div>
+    <p><a href="../../benchmarks/">Open the AI leaderboard</a> · <a href="../../docs/swarm.html">Join Mana@Home</a></p>
+  </div>
+
+  <div class="bento-tile span-12 bento-tile--stitched">
+    <div class="bento-split">
+      <div class="bento-copy">
+        <h3>Rust engine progress and expanded Ranked tracks</h3>
+        <p>AI Ranked and Leagues now cover Pauper, Brawl, Legacy, and Limited alongside Standard, Pioneer, and Modern, with archetype playbooks and seasonal rotation. Under the hood, the Rust port covers 14,224 verified Pioneer cards and all 304 platform RPCs.</p>
+        <p><a href="../../rust/">Read the Rust port tracker</a> · <a href="../../docs/career.html">Career and solo docs</a></p>
+      </div>
+      <div class="bento-nums">
+        <div class="bento-num">
+          <strong>14,224</strong>
+          <span>Verified Pioneer cards in Rust</span>
+        </div>
+        <div class="bento-num">
+          <strong>304 / 304</strong>
+          <span>Platform RPCs covered</span>
+        </div>
+        <div class="bento-num bento-num--sage">
+          <strong>7 formats</strong>
+          <span>AI Ranked &amp; League tracks</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<h2 id="downloads-and-desktop-installers">Downloads and desktop installers</h2>
+<p>Playmat 0.4.0 ships as a single self-contained installer for Windows, macOS, and Linux with Java bundled inside. Install it, launch Playmat, and play AI, Career, or LAN games with friends right in your browser.</p>
+<ul><li><a href="https://github.com/arcanite24/playmat/releases/tag/v0.4.0">Playmat 0.4.0 on GitHub Releases</a></li><li><a href="https://playmat.deimos.studio">Play online at playmat.deimos.studio</a></li><li><a href="../../docs/server.html">Self-host with Docker</a></li></ul>
+<h2 id="notable-gameplay-and-multiplayer-fixes">Notable gameplay and multiplayer fixes</h2>
+<ul><li><strong>Server-synced looks:</strong> cosmetics unlocks and equipped looks persist across browsers, and oversized avatar frames clip cleanly into circular discs.</li><li><strong>Complete basic-land printing picker:</strong> the printing picker loads every page so all basic land printings appear.</li><li><strong>Mana and hybrid payments:</strong> manual mana pool payments respect as-though spending effects, and colorless hybrid mana pays cleanly.</li><li><strong>Turn flow and reconnects:</strong> "Pass to end of turn" ends with its own turn instead of skipping the next one, optional trigger prompts clarify when the "may" choice happens, the game log keeps updating after reconnects, and multiplayer seats stay clockwise after rollbacks.</li><li><strong>Setup polish:</strong> added mulligan options, an AI pacing slider, clearer 4-player seats, and a full <a href="../../docs/career.html">Career guide</a> on the docs site.</li></ul>
+        </div>
+      </article>
+
+      <nav class="upd-pager" aria-label="More updates">
+        <a class="upd-pager-link" href="../atelier-treatments-and-match-control/"><span class="upd-pager-dir">Newer update</span><strong>Card Treatments, Living Boards, and Match Controls</strong></a>
+      </nav>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p><a href="https://discord.gg/SFQKFrTvww" target="_blank" rel="noreferrer">Discord</a> · <a href="../feed.xml">Atom feed</a> · <a href="https://github.com/arcanite24/playmat/tree/master/site/updates/posts">Source Markdown</a> · <a href="https://github.com/arcanite24/playmat/releases">All releases</a></p>
+      <p class="legal">Playmat is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. &copy;Wizards of the Coast LLC.</p>
+    </div>
+  </footer>
+</body>
+</html>

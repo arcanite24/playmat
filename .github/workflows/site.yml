@@ -6,6 +6,7 @@ on:
     branches: [ "master" ]
     paths:
       - "site/**"
+      - "ops/site/**"
       - ".github/workflows/site.yml"
       # the Rust tracker (site/rust/) counts these
       - "docs/rust/**"
@@ -42,6 +43,8 @@ jobs:
         run: python3 rust/tools/progress.py
       - name: Build the AI benchmarks data
         run: python3 rust/tools/benchmarks.py
+      - name: Build the Updates & Announcements pages
+        run: python3 ops/site/build_updates.py
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

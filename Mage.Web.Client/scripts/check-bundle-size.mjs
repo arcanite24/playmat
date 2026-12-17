@@ -196,10 +196,12 @@ import { gzipSync } from 'node:zlib';
 // budgets raised 2026-12-12 for custom card treatments and Atelier finishes (19 WebGL2 + CSS finishes, multi-plane
 // 3D pop-out and exploded layer inspector, living TableLightScope and board/hand micro-tilt, InteractiveCardStage,
 // Legacy Archive capsule vault, and cardStyleFx setting). Measured entry 93.4 kB, initial 230.4 kB, app 1055.1 kB
+// app raised 2026-12-17 from 1065 kB for the lazy /updates screen (bento announcements hub, DiscordMark, and en/es
+// strings). Measured entry 95.3 kB, initial 232.3 kB (both under budget), app 1066.1 kB
 const BUDGET_KB = {
   entry: 96,
   initial: 234,
-  app: 1065,
+  app: 1072,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;
