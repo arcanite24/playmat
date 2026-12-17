@@ -383,29 +383,38 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
       {flying && <span className={styles.flightShadow} data-still={motion ? undefined : ''} aria-hidden="true" />}
       <div className={[styles.body, flying ? styles.floating : '', asleep ? styles.asleep : '', tapped ? styles.tapped : ''].join(' ')} data-still={motion ? undefined : ''} data-hit-body="">
         {effects.map((effect) => <span key={effect} className={[styles.fx, styles[FX_CLASS[effect]]].join(' ')} aria-hidden="true" />)}
-        <div
-          ref={foilStageRef}
-          className={[
-            styles.foilStage,
-            isTreatedShowcase && fxMode === 'fancy' && !targeting && !asleep && !isSelected && !tapped ? styles.foilSway : '',
-            isTreatedShowcase && fxMode === 'fancy' && isAttacking ? styles.foilAttack : '',
-          ].join(' ')}
-          style={isTreatedShowcase ? ({
-            '--sway-dur': `${(7.6 + swaySeed * 3.8).toFixed(2)}s`,
-            '--sway-delay': `${(-swaySeed * 11).toFixed(2)}s`,
-            '--sway-dir': swaySeed > 0.5 ? '1' : '-1',
-          } as CSSProperties) : undefined}
-        >
-          <div className={styles.foilTilt}>
-            <CardFace
-              card={permanent}
-              sleeve={sleeve}
-              size={width > 140 ? 'normal' : 'small'}
-              tapped={tapped}
-              entering={isTreatedShowcase && fxMode !== 'still'}
-            />
+        {isTreatedShowcase && fxMode !== 'still' ? (
+          <div
+            ref={foilStageRef}
+            className={[
+              styles.foilStage,
+              fxMode === 'fancy' && !targeting && !asleep && !isSelected && !tapped ? styles.foilSway : '',
+              fxMode === 'fancy' && isAttacking ? styles.foilAttack : '',
+            ].join(' ')}
+            style={{
+              '--sway-dur': `${(7.6 + swaySeed * 3.8).toFixed(2)}s`,
+              '--sway-delay': `${(-swaySeed * 11).toFixed(2)}s`,
+              '--sway-dir': swaySeed > 0.5 ? '1' : '-1',
+            } as CSSProperties}
+          >
+            <div className={styles.foilTilt}>
+              <CardFace
+                card={permanent}
+                sleeve={sleeve}
+                size={width > 140 ? 'normal' : 'small'}
+                tapped={tapped}
+                entering
+              />
+            </div>
           </div>
-        </div>
+        ) : (
+          <CardFace
+            card={permanent}
+            sleeve={sleeve}
+            size={width > 140 ? 'normal' : 'small'}
+            tapped={tapped}
+          />
+        )}
       </div>
 
       <div className={styles.marks} style={{ transform: tapped ? 'rotate(-90deg)' : undefined }}>

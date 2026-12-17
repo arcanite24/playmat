@@ -250,4 +250,99 @@ describe('CardFace treatment rendering', () => {
     expect(printedBtn.getAttribute('aria-pressed')).toBe('true');
     setCatalog([]);
   });
+
+  it('runs zero TableLightScope rAF loops without live foil overlays and stops when the last foil unmounts', () => {
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 42);
+    const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    try {
+      useSettings.setState({ settings: { ...DEFAULT_SETTINGS, cardStyleFx: 'fancy', animations: true } });
+
+      // Plain board + matte cardstyle must not trigger any TableLightScope rAF loop or ancestor CSS var writes.
+      const { container, rerender } = render(
+        <TableLightScope>
+          <div data-testid="stage-root">
+            <CardFace
+              card={{ name: 'Counterspell', typeText: 'Instant' }}
+              treatmentOverride={{
+                item: 'ukiyo-tides-counterspell',
+                art: '/career-art/cardstyle/ukiyo-tides/counterspell.webp',
+                treatment: 'full-art',
+                finish: 'matte',
+                framed: false,
+                layers: { base: '/career-art/cardstyle/ukiyo-tides/counterspell.webp', popoutBleed: 0.08 },
+              }}
+            />
+          </div>
+        </TableLightScope>,
+      );
+      expect(rafSpy).not.toHaveBeenCalled();
+      const stageRoot = container.querySelector('[data-testid="stage-root"]') as HTMLElement;
+      expect(stageRoot.style.getPropertyValue('--table-lx')).toBe('');
+
+      // Mounting a foil overlay starts the demand-driven loop and writes vars only to the leaf surface.
+      rerender(
+        <TableLightScope>
+          <div data-testid="stage-root">
+            <CardFace
+              card={{ name: 'Sol Ring', typeText: 'Artifact' }}
+              treatmentOverride={{
+                item: 'gilded-relics-sol-ring',
+                art: '/career-art/cardstyle/gilded-relics/sol-ring.webp',
+                treatment: 'm15',
+                finish: 'gilded',
+                framed: true,
+                layers: { base: '/career-art/cardstyle/gilded-relics/sol-ring.webp', popoutBleed: 0.08 },
+              }}
+            />
+          </div>
+        </TableLightScope>,
+      );
+      expect(rafSpy).toHaveBeenCalledTimes(1);
+      const surface = container.querySelector('[data-finish="gilded"][class*="surface"]') as HTMLElement;
+      expect(surface.style.getPropertyValue('--table-lx')).not.toBe('');
+      expect(stageRoot.style.getPropertyValue('--table-lx')).toBe('');
+
+      // Unmounting the foil overlay cancels the rAF loop immediately.
+      rerender(
+        <TableLightScope>
+          <div data-testid="stage-root" />
+        </TableLightScope>,
+      );
+      expect(cancelSpy).toHaveBeenCalledWith(42);
+    } finally {
+      rafSpy.mockRestore();
+      cancelSpy.mockRestore();
+      useSettings.setState({ settings: DEFAULT_SETTINGS });
+    }
+  });
+
+  it('omits 3D foilStage/foilTilt wrappers on plain unstyled permanents', () => {
+    const plainPerm = {
+      id: 'p-plain',
+      cardId: 'c-plain',
+      name: 'Island',
+      ownerId: 'u1',
+      controllerId: 'u1',
+      tapped: false,
+      cardTypes: ['LAND'],
+    } as unknown as PermanentView;
+
+    useSettings.setState({ settings: { ...DEFAULT_SETTINGS, cardStyleFx: 'fancy', animations: true } });
+    const { container } = render(
+      <PermanentStack
+        group={{ key: 'p-plain', lead: plainPerm, members: [plainPerm], attachments: [] }}
+        width={120}
+        sleeve="#2b4560"
+        clickable={new Set()}
+        selected={new Set()}
+        attacking={new Set()}
+        blocking={new Set()}
+        forward={-1}
+        onClick={() => undefined}
+      />,
+    );
+    expect(container.querySelector('[class*="foilStage"]')).toBeNull();
+    expect(container.querySelector('[class*="foilTilt"]')).toBeNull();
+    useSettings.setState({ settings: DEFAULT_SETTINGS });
+  });
 });

@@ -3,7 +3,8 @@ import { TableLightContext, useCardStyleFxMode, useLivingTableLight } from './Ta
 
 /**
  * Lightweight scope provider that gives any screen (MatchStage, Deck Builder, Career, Wardrobe,
- * Capsules, PackReveal, AppShell) living overhead table light with zero per-frame React re-renders.
+ * Capsules, PackReveal, AppShell) demand-driven living overhead table light with zero per-frame
+ * React re-renders and zero ancestor DOM style mutations.
  */
 export function TableLightScope({
   children,
@@ -18,9 +19,17 @@ export function TableLightScope({
   const mode = useCardStyleFxMode();
   const light = useLivingTableLight(hostRef, mode, { trackWindow });
 
+  if (trackWindow && !className) {
+    return (
+      <TableLightContext.Provider value={light}>
+        {children}
+      </TableLightContext.Provider>
+    );
+  }
+
   return (
     <TableLightContext.Provider value={light}>
-      <div ref={hostRef} className={className} style={trackWindow && !className ? { display: 'contents' } : undefined}>
+      <div ref={hostRef} className={className}>
         {children}
       </div>
     </TableLightContext.Provider>

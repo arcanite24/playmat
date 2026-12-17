@@ -641,16 +641,21 @@ function loadTexture(gl: WebGL2RenderingContext, url: string, unit: number, onRe
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([14, 18, 16, 255]));
 
   let cancelled = false;
+  let uploaded = false;
   const img = new Image();
   img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    if (cancelled) return;
+  const upload = () => {
+    if (cancelled || uploaded) return;
+    uploaded = true;
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
     onReady();
   };
+  img.onload = upload;
   img.src = url;
+  // Already decoded in browser memory cache: upload synchronously so WebGL2 paints on the first frame
+  if (img.complete && img.naturalWidth > 0) upload();
   return {
     tex,
     cancel: () => {
@@ -765,12 +770,27 @@ export function CardShaderStage({
       : null;
 
     let raf = 0;
+    let disposed = false;
     const started = performance.now();
+    let cachedCssWidth = canvas.clientWidth;
+    let cachedCssHeight = canvas.clientHeight;
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver((entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          cachedCssWidth = entry.contentRect.width;
+          cachedCssHeight = entry.contentRect.height;
+        })
+      : null;
+    resizeObserver?.observe(canvas);
+
     const draw = (now: number) => {
-      if (!gl) return;
+      raf = 0;
+      if (!gl || disposed) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
-      const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      const w = Math.max(1, Math.round(cachedCssWidth * dpr));
+      const h = Math.max(1, Math.round(cachedCssHeight * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -798,10 +818,33 @@ export function CardShaderStage({
       }
       if (!still || !markedReady || mixProgress < 1) raf = requestAnimationFrame(draw);
     };
-    raf = requestAnimationFrame(draw);
+
+    const onVisibility = () => {
+      if (disposed) return;
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else if (!raf && (!still || !markedReady)) {
+        raf = requestAnimationFrame(draw);
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+
+    if (typeof document === 'undefined' || !document.hidden) {
+      raf = requestAnimationFrame(draw);
+    }
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(raf);
+      resizeObserver?.disconnect();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
       baseTex.cancel();
       fxTex?.cancel();
       gl?.deleteTexture(baseTex.tex);
@@ -810,6 +853,7 @@ export function CardShaderStage({
       gl?.deleteProgram(program);
       gl?.deleteShader(vert);
       gl?.deleteShader(frag);
+      gl?.getExtension?.('WEBGL_lose_context')?.loseContext();
     };
   }, [art, finish, layers?.fx, still, tiltRef, useWebgl]);
 

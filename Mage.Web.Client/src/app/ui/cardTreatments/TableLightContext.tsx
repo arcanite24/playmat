@@ -3,10 +3,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   type RefObject,
 } from 'react';
 import { useStill } from '../../career/motion';
 import { useSettings, type PlaySettings } from '../../stores/settings';
+
+export type TableLightListener = (x: number, y: number) => void;
 
 /**
  * Shared table lighting for cards on a match stage or folio page. Cards bias their specular light angle from
@@ -18,8 +21,14 @@ export interface TableLight {
   y: number;
   /** Render tier cap for treatments in this zone ('off' | 'subtle' | 'full'). */
   quality: 'off' | 'subtle' | 'full';
-  /** When true, CardTreatmentOverlay reads zero-rerender --table-lx / --table-ly CSS vars from an ancestor scope. */
+  /** When true, live CardTreatmentOverlay surfaces subscribe to per-frame table light updates. */
   liveVars?: boolean;
+  /**
+   * Subscribe a leaf CardTreatmentOverlay surface to living lamp updates.
+   * The rAF loop and pointer tracking run only while at least one subscriber is mounted and the tab is visible,
+   * avoiding ancestor CSS variable writes and idle per-frame work.
+   */
+  subscribe?: (listener: TableLightListener) => () => void;
 }
 
 export type CardStyleFxMode = PlaySettings['cardStyleFx'];
@@ -44,9 +53,9 @@ export function useCardStyleFxMode(): CardStyleFxMode {
 }
 
 /**
- * Drives living overhead table light CSS custom properties (--table-lx, --table-ly) directly on `hostRef`
- * with a single spring-damped rAF loop (zero React re-renders per frame).
- * Blends calm sinusoidal ambient breathing with smooth pointer tracking across the container.
+ * Drives living overhead table light via a demand-driven pub-sub rAF loop (zero React re-renders and zero
+ * ancestor DOM style mutations). Only activates while `mode === 'fancy'`, at least one live foil overlay is
+ * subscribed, and the document is visible.
  */
 export function useLivingTableLight(
   hostRef: RefObject<HTMLElement | null>,
@@ -54,25 +63,34 @@ export function useLivingTableLight(
   options?: { trackWindow?: boolean },
 ): TableLight {
   const trackWindow = options?.trackWindow ?? false;
+  const listenersRef = useRef<Set<TableLightListener>>(new Set());
+  const controlsRef = useRef<{ sync: () => void; current: { x: number; y: number } }>({
+    sync: () => undefined,
+    current: { x: -0.32, y: -0.44 },
+  });
 
   useEffect(() => {
     const el = hostRef.current;
-    if (!el) return;
+    const controls = controlsRef.current;
+    const pointer = { x: 0, y: 0, active: false };
+    const current = controls.current;
+    current.x = -0.32;
+    current.y = -0.44;
 
     if (mode !== 'fancy') {
-      el.style.setProperty('--table-lx', '-0.32');
-      el.style.setProperty('--table-ly', '-0.44');
+      controls.sync = () => undefined;
+      for (const listener of listenersRef.current) listener(-0.32, -0.44);
       return;
     }
 
     let raf = 0;
-    const pointer = { x: 0, y: 0, active: false };
-    const current = { x: -0.32, y: -0.44 };
-    const started = performance.now();
+    let listeningPointer = false;
+    let started = performance.now();
+    let lastNow = started;
 
     const onMove = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
-      const box = trackWindow
+      const box = trackWindow || !el
         ? { left: 0, top: 0, width: window.innerWidth || 1, height: window.innerHeight || 1 }
         : el.getBoundingClientRect();
       if (box.width <= 0 || box.height <= 0) return;
@@ -87,11 +105,28 @@ export function useLivingTableLight(
       pointer.active = false;
     };
 
-    const target: EventTarget = trackWindow ? window : el;
-    target.addEventListener('pointermove', onMove as EventListener, { passive: true });
-    if (!trackWindow) el.addEventListener('pointerleave', onLeave, { passive: true });
+    const target: EventTarget | null = trackWindow ? window : el;
+
+    const stopLoop = () => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      if (listeningPointer && target) {
+        target.removeEventListener('pointermove', onMove as EventListener);
+        if (!trackWindow && el) el.removeEventListener('pointerleave', onLeave);
+        listeningPointer = false;
+      }
+    };
 
     const tick = (now: number) => {
+      raf = 0;
+      if (listenersRef.current.size === 0 || (typeof document !== 'undefined' && document.hidden)) {
+        stopLoop();
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
       const t = (now - started) / 1000;
       // Gentle overhead lamp drift (~9s cycle) so even idle foil cards catch the light organically
       const breathX = Math.sin(t * 0.68) * 0.34 - 0.14;
@@ -99,27 +134,72 @@ export function useLivingTableLight(
       const goalX = pointer.active ? breathX * 0.38 + pointer.x * 0.62 : breathX;
       const goalY = pointer.active ? breathY * 0.38 + pointer.y * 0.56 : breathY;
 
-      current.x += (goalX - current.x) * 0.08;
-      current.y += (goalY - current.y) * 0.08;
+      // Refresh-rate independent exponential damping (~0.08 per 60Hz frame)
+      const alpha = 1 - Math.exp(-5.0 * dt);
+      current.x += (goalX - current.x) * alpha;
+      current.y += (goalY - current.y) * alpha;
 
-      el.style.setProperty('--table-lx', current.x.toFixed(4));
-      el.style.setProperty('--table-ly', current.y.toFixed(4));
+      for (const listener of listenersRef.current) {
+        listener(current.x, current.y);
+      }
       raf = requestAnimationFrame(tick);
     };
 
-    raf = requestAnimationFrame(tick);
+    const sync = () => {
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      if (listenersRef.current.size === 0 || hidden) {
+        stopLoop();
+        return;
+      }
+      if (!listeningPointer && target) {
+        target.addEventListener('pointermove', onMove as EventListener, { passive: true });
+        if (!trackWindow && el) el.addEventListener('pointerleave', onLeave, { passive: true });
+        listeningPointer = true;
+      }
+      if (!raf) {
+        lastNow = performance.now();
+        if (started === 0) started = lastNow;
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    controls.sync = sync;
+
+    const onVisibility = () => sync();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+
+    sync();
 
     return () => {
-      cancelAnimationFrame(raf);
-      target.removeEventListener('pointermove', onMove as EventListener);
-      if (!trackWindow) el.removeEventListener('pointerleave', onLeave);
+      controls.sync = () => undefined;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+      stopLoop();
     };
   }, [hostRef, mode, trackWindow]);
 
-  return useMemo<TableLight>(() => ({
-    x: -0.32,
-    y: -0.44,
-    quality: mode === 'subtle' ? 'subtle' : 'full',
-    liveVars: mode === 'fancy',
-  }), [mode]);
+  return useMemo<TableLight>(() => {
+    const subscribe = mode === 'fancy'
+      ? (listener: TableLightListener) => {
+          listenersRef.current.add(listener);
+          listener(controlsRef.current.current.x, controlsRef.current.current.y);
+          controlsRef.current.sync();
+          return () => {
+            listenersRef.current.delete(listener);
+            controlsRef.current.sync();
+          };
+        }
+      : undefined;
+
+    return {
+      x: -0.32,
+      y: -0.44,
+      quality: mode === 'subtle' ? 'subtle' : 'full',
+      liveVars: mode === 'fancy',
+      subscribe,
+    };
+  }, [mode]);
 }

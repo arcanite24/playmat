@@ -1,4 +1,4 @@
-import { type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { useStill } from '../../career/motion';
 import { useTableLight } from './TableLightContext';
 import type { CardFinish, ResolvedLayerUrls } from './types';
@@ -27,13 +27,13 @@ export interface CardTreatmentOverlayProps {
   pointer?: { x: number; y: number } | null;
   /** Plays a one-shot light sweep on mount (e.g. entering the battlefield or capsule reveal). */
   entering?: boolean;
-  /** When true, inherits --px/--py/--fx/--fy from a parent 3D tilt stage (ItemShowcase / Hero Bench). */
+  /** When true, inherits --mx/--my from a parent 3D tilt stage (ItemShowcase / Hero Bench / InteractiveCardStage). */
   inheritLight?: boolean;
 }
 
 /**
  * Tier-1 GPU-composited card finish overlay for CardFace (battlefield, hand, stack, binder, zoom).
- * Non-foil matte cards render clean satin paper glare with zero prismatic foil.
+ * Non-foil matte cards render clean satin paper glare with zero prismatic foil and zero rAF subscriptions.
  */
 export function CardTreatmentOverlay({
   finish,
@@ -45,53 +45,62 @@ export function CardTreatmentOverlay({
 }: CardTreatmentOverlayProps) {
   const still = useStill();
   const light = useTableLight();
+  const surfaceRef = useRef<HTMLSpanElement>(null);
+
+  const subscribe = light.subscribe;
+  const useLiveVars = !inheritLight && !pointer && Boolean(light.liveVars);
+  const shouldSubscribe = light.quality !== 'off' && useLiveVars && finish !== 'matte' && !still && Boolean(subscribe);
+
+  useEffect(() => {
+    if (!shouldSubscribe || !subscribe) return;
+    const el = surfaceRef.current;
+    if (!el) return;
+    return subscribe((tx, ty) => {
+      // Tapping rotates the card 90deg under the overhead lamp, shifting how the specular band crosses the art.
+      const lx = tapped ? ty : tx;
+      const ly = tapped ? -tx : ty;
+      el.style.setProperty('--table-lx', lx.toFixed(4));
+      el.style.setProperty('--table-ly', ly.toFixed(4));
+    });
+  }, [shouldSubscribe, subscribe, tapped]);
+
   if (light.quality === 'off') return null;
 
-  // Tapping rotates the card 90deg under the overhead lamp, shifting how the specular band crosses the art.
-  const useLiveVars = !inheritLight && !pointer && Boolean(light.liveVars);
   const lx = pointer ? pointer.x : tapped ? light.y : light.x;
   const ly = pointer ? pointer.y : tapped ? -light.x : light.y;
 
   const maskUrl = layers?.foilMask;
   const rootStyle = (inheritLight
     ? {
+        '--lx': 'var(--mx, -0.32)',
+        '--ly': 'var(--my, -0.44)',
         ...(maskUrl ? { '--foil-mask': `url("${maskUrl}")` } : {}),
       }
     : useLiveVars
       ? {
-          '--lx': tapped ? 'var(--card-lx, var(--table-ly, -0.44))' : 'var(--card-lx, var(--table-lx, -0.32))',
-          '--ly': tapped
-            ? 'var(--card-ly, calc(var(--table-lx, -0.32) * -1))'
-            : 'var(--card-ly, var(--table-ly, -0.44))',
-          '--px': 'calc(50% + var(--lx) * 42%)',
-          '--py': 'calc(50% + var(--ly) * 42%)',
-          '--fx': 'calc(50% + var(--lx) * 28%)',
-          '--fy': 'calc(50% + var(--ly) * 28%)',
-          '--angle': tapped ? 'calc(150deg + var(--lx) * 24deg)' : 'calc(114deg + var(--lx) * 24deg)',
+          '--lx': tapped ? 'var(--card-lx, var(--table-lx, -0.44))' : 'var(--card-lx, var(--table-lx, -0.32))',
+          '--ly': tapped ? 'var(--card-ly, var(--table-ly, 0.32))' : 'var(--card-ly, var(--table-ly, -0.44))',
           ...(maskUrl ? { '--foil-mask': `url("${maskUrl}")` } : {}),
         }
       : {
           '--lx': lx.toFixed(3),
           '--ly': ly.toFixed(3),
-          '--px': `${(50 + lx * 42).toFixed(1)}%`,
-          '--py': `${(50 + ly * 42).toFixed(1)}%`,
-          '--fx': `${(50 + lx * 28).toFixed(1)}%`,
-          '--fy': `${(50 + ly * 28).toFixed(1)}%`,
-          '--angle': `${(114 + lx * 24 + (tapped ? 36 : 0)).toFixed(1)}deg`,
           ...(maskUrl ? { '--foil-mask': `url("${maskUrl}")` } : {}),
         }) as CSSProperties;
 
   return (
     <span
+      ref={surfaceRef}
       className={[
         styles.surface,
         maskUrl ? styles.masked : '',
-        useLiveVars ? styles.live : '',
+        useLiveVars && finish !== 'matte' ? styles.live : '',
         light.quality === 'subtle' ? styles.subtle : '',
         still ? styles.still : '',
         entering && !still ? styles.entering : '',
       ].join(' ')}
       data-finish={finish}
+      data-tapped={tapped || undefined}
       style={rootStyle}
       aria-hidden="true"
     >
