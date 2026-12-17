@@ -5,8 +5,12 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react';
+import { registerMessages, useT } from '../../i18n';
+import careerMessages from '../../i18n/en/career';
 import { CardShaderStage } from '../../ui/cardTreatments/CardShaderStage';
 import { CardTreatmentOverlay } from '../../ui/cardTreatments/CardTreatmentOverlay';
 import {
@@ -21,10 +25,16 @@ import { playCareerCue } from '../careerSound';
 import { useStill } from '../motion';
 import styles from './FoilBoosterRip.module.css';
 
+registerMessages(careerMessages);
+
 export interface RipCardItem {
   id: string;
+  /** Optional catalog item id used by custom card actions (defaults to id). */
+  itemId?: string;
   card: string;
   setLabel: string;
+  /** Optional progress text within the set (for example, "3 of 5"). */
+  setProgress?: string;
   serial: string;
   rarity: Rarity;
   treatment: CardTreatment;
@@ -32,6 +42,10 @@ export interface RipCardItem {
   art: string;
   layers: ResolvedLayerUrls;
   accent?: string;
+  /** True when pulling this card completed its set. */
+  setDone?: boolean;
+  /** True when pulling this card completed the entire machine. */
+  machineDone?: boolean;
 }
 
 export interface FoilBoosterRipProps {
@@ -39,28 +53,53 @@ export interface FoilBoosterRipProps {
   title?: string;
   /** Subtitle above the title. */
   kicker?: string;
+  /** Optional wave label stamped on the sealed foil pouch (e.g. "Wave 6"). */
+  waveLabel?: string;
+  /** Machine cabinet body tint for the sealed foil pouch. */
+  cabinetBody?: string;
+  /** Machine cabinet trim / accent color for the sealed foil pouch. */
+  cabinetTrim?: string;
+  /** Layout mode: inline inside a page or modal inside a full-viewport pull dialog. */
+  mode?: 'inline' | 'modal';
   /** Cards inside the pack, ordered from first revealed to final chase. */
   cards: readonly RipCardItem[];
+  /** Optional custom actions rendered below the revealed card (such as WearButton). */
+  renderCardActions?: (card: RipCardItem) => ReactNode;
+  /** Optional primary button label on the final card when onFinish is provided. */
+  primaryFinalLabel?: string;
+  /** Optional close button label (defaults to "Save for later" in modal mode). */
+  closeLabel?: string;
   /** Optional close handler when rendered as an overlay/modal. */
   onClose?: () => void;
   /** Optional callback once the final card has been reached. */
   onComplete?: () => void;
+  /** Optional finish handler for production pulls, replacing "Rip Again" on the final card. */
+  onFinish?: () => void;
 }
 
 type RipPhase = 'sealed' | 'emerging' | 'stack';
 
 /**
- * Interactive WebGL2 + tactile physics booster ripper & 3D card stack prototype styled in Playmat's dark Atelier aesthetic:
+ * Interactive WebGL2 + tactile physics foil booster ripper and 3D card stack styled in Playmat's dark Atelier aesthetic:
  * - Click anywhere on the pack (or drag across the top tear strip) to rip the Mylar foil open with procedural foley audio.
- * - Move pointer to tilt every card live in WebGL2 3D; click or drag/swipe to flick through the stack.
+ * - Move pointer to tilt every card live in WebGL2 3D; click or drag/swipe to flick through multi-card stacks.
  */
 export function FoilBoosterRip({
   title = 'Atelier Pack Prototype',
   kicker,
+  waveLabel,
+  cabinetBody,
+  cabinetTrim,
+  mode = 'inline',
   cards,
+  renderCardActions,
+  primaryFinalLabel,
+  closeLabel,
   onClose,
   onComplete,
+  onFinish,
 }: FoilBoosterRipProps) {
+  const t = useT();
   const still = useStill();
   const [phase, setPhase] = useState<RipPhase>('sealed');
   const [tear, setTear] = useState(0); // 0..1 drag progress
@@ -80,6 +119,7 @@ export function FoilBoosterRip({
 
   const stageRef = useRef<HTMLDivElement>(null);
   const pouchRef = useRef<HTMLDivElement>(null);
+  const primaryBtnRef = useRef<HTMLButtonElement>(null);
   const tiltRef = useRef({ x: 0.14, y: -0.1 });
   const targetTilt = useRef({ x: 0.14, y: -0.1 });
   const rafRef = useRef(0);
@@ -87,6 +127,7 @@ export function FoilBoosterRip({
   const tearDrag = useRef<{ startX: number; width: number; lastTick: number; maxDelta: number; progress: number } | null>(null);
   const cardDrag = useRef<{ startX: number; startY: number; dx: number; dy: number; dragging: boolean } | null>(null);
   const rippingRef = useRef(false);
+  const completedRef = useRef(false);
   const exitSeq = useRef(0);
   const timers = useRef<number[]>([]);
 
@@ -94,6 +135,7 @@ export function FoilBoosterRip({
   const remaining = Math.max(0, cards.length - 1 - index);
   const isFinal = index >= cards.length - 1;
   const hasLayers = Boolean(current?.layers.fg || current?.layers.bg || current?.layers.frame);
+  const cardCountLabel = t('capsules.rip.cardCount', { count: cards.length });
 
   // Preload every card face + FX map while the pack is still sealed so WebGL2 shaders appear smoothly with zero pop-in.
   useEffect(() => {
@@ -120,6 +162,13 @@ export function FoilBoosterRip({
   }, []);
 
   useEffect(() => clearTimers, [clearTimers]);
+
+  // Move focus to the primary stack action when entering stack phase in modal mode.
+  useEffect(() => {
+    if (mode === 'modal' && phase === 'stack') {
+      primaryBtnRef.current?.focus();
+    }
+  }, [mode, phase]);
 
   // Smooth spring-damped 3D tilt loop updating CSS vars & WebGL2 tiltRef without React re-renders.
   const aimTilt = useCallback((x: number, y: number) => {
@@ -153,12 +202,25 @@ export function FoilBoosterRip({
 
   const chimeForCard = useCallback((item: RipCardItem | undefined) => {
     if (!item) return;
-    if (item.rarity === 'mythic' || item.finish === 'prismmosaic' || item.treatment === 'diorama' || item.treatment === 'popout') {
+    if (
+      item.machineDone
+      || item.setDone
+      || item.rarity === 'mythic'
+      || item.finish === 'prismmosaic'
+      || item.treatment === 'diorama'
+      || item.treatment === 'popout'
+    ) {
       playCareerCue('sarChime');
     } else if (item.rarity === 'rare' || item.finish !== 'matte') {
       playCareerCue('holoChime');
     }
   }, []);
+
+  const notifyReachedFinal = useCallback(() => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    onComplete?.();
+  }, [onComplete]);
 
   const completeRip = useCallback(() => {
     rippingRef.current = true;
@@ -166,19 +228,24 @@ export function FoilBoosterRip({
     setStripGone(true);
     playCareerCue('mylarTear');
     setPhase('emerging');
-    if (still) {
+    const enterStack = () => {
       setPhase('stack');
       chimeForCard(cards[0]);
+      if (cards.length <= 1) {
+        notifyReachedFinal();
+      }
+    };
+    if (still) {
+      enterStack();
       return;
     }
     timers.current.push(
       window.setTimeout(() => {
         playCareerCue('cardFlick');
-        setPhase('stack');
-        chimeForCard(cards[0]);
+        enterStack();
       }, 720),
     );
-  }, [cards, chimeForCard, still]);
+  }, [cards, chimeForCard, notifyReachedFinal, still]);
 
   const animateAutoRip = useCallback(() => {
     if (phase !== 'sealed' || rippingRef.current) return;
@@ -204,7 +271,7 @@ export function FoilBoosterRip({
   }, [completeRip, phase, still]);
 
   // ---- Mylar tear strip drag or click gesture ----
-  const onTearDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const onTearDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (phase !== 'sealed' || rippingRef.current) return;
     event.preventDefault();
     event.stopPropagation();
@@ -219,7 +286,7 @@ export function FoilBoosterRip({
     };
   };
 
-  const onTearMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const onTearMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = tearDrag.current;
     if (!drag || phase !== 'sealed' || rippingRef.current) return;
     const dx = Math.abs(event.clientX - drag.startX);
@@ -272,13 +339,14 @@ export function FoilBoosterRip({
     setIndex(nextIdx);
     chimeForCard(cards[nextIdx]);
     if (nextIdx === cards.length - 1) {
-      onComplete?.();
+      notifyReachedFinal();
     }
-  }, [cards, chimeForCard, current, index, isFinal, onComplete, phase, still]);
+  }, [cards, chimeForCard, current, index, isFinal, notifyReachedFinal, phase, still]);
 
   const resetPack = useCallback(() => {
     clearTimers();
     rippingRef.current = false;
+    completedRef.current = false;
     setPhase('sealed');
     setTear(0);
     setStripGone(false);
@@ -289,6 +357,34 @@ export function FoilBoosterRip({
     setExploded(false);
     aimTilt(0.14, -0.1);
   }, [aimTilt, clearTimers]);
+
+  // Modal keyboard support: Escape dismisses/finishes cleanly, ArrowRight advances stack.
+  useEffect(() => {
+    if (mode !== 'modal') return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (phase === 'stack' && isFinal && onFinish) onFinish();
+        else onClose?.();
+      } else if (event.key === 'ArrowRight' && phase === 'stack' && !isFinal) {
+        event.preventDefault();
+        advanceCard('left');
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [advanceCard, isFinal, mode, onClose, onFinish, phase]);
+
+  const onArenaKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (mode === 'modal') return;
+    if (event.key === 'Escape' && onClose) {
+      event.preventDefault();
+      onClose();
+    } else if (event.key === 'ArrowRight' && phase === 'stack' && !isFinal) {
+      event.preventDefault();
+      advanceCard('left');
+    }
+  };
 
   const onStageMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const box = stageRef.current?.getBoundingClientRect();
@@ -331,31 +427,69 @@ export function FoilBoosterRip({
     }
   };
 
+  if (cards.length === 0 || !current) return null;
+
   const nextCard = cards[index + 1];
+  const resolvedKicker = kicker
+    ?? (waveLabel ? t('capsules.rip.kicker', { wave: waveLabel, cards: cardCountLabel }) : cardCountLabel);
+  const resolvedCloseLabel = closeLabel ?? (mode === 'modal' ? t('capsules.rip.saveForLater') : t('capsules.rip.close'));
+  const resolvedFinalLabel = primaryFinalLabel ?? t('capsules.rip.collect');
+  const cardActions = renderCardActions?.(current);
+  const HeadingTag = mode === 'modal' ? 'h1' : 'h2';
+
+  const arenaStyle: CSSProperties = {
+    ...(cabinetBody ? { '--cab-body': cabinetBody } : {}),
+    ...(cabinetTrim ? { '--cab-trim': cabinetTrim } : {}),
+  } as CSSProperties;
+
+  const subParts = [
+    current.setLabel,
+    current.setProgress,
+    cards.length > 1 ? t('capsules.rip.cardOf', { at: index + 1, count: cards.length }) : undefined,
+  ].filter(Boolean);
+
+  const liveAnnouncement = phase === 'stack'
+    ? `${current.card}, ${subParts.join(', ')}`
+    : phase === 'emerging'
+      ? t('capsules.rip.revealing')
+      : '';
 
   return (
     <section
       className={styles.arena}
       data-studio="obsidian"
+      data-mode={mode}
+      data-still={still || undefined}
+      style={arenaStyle}
       aria-label={`${title} pack ripper`}
+      onKeyDown={onArenaKeyDown}
     >
+      <p className={styles.srOnly} aria-live="polite">{liveAnnouncement}</p>
+
       <header className={styles.topBar}>
         <div className={styles.brand}>
-          <span className={styles.kicker}>
-            {kicker ?? `PACK RIP PROTOTYPE · ${cards.length} CARDS`}
-          </span>
-          <h2 className={styles.heading}>
+          <span className={styles.kicker}>{resolvedKicker}</span>
+          <HeadingTag className={styles.heading}>
             <b>{title}</b>
-          </h2>
+          </HeadingTag>
         </div>
 
         <div className={styles.topTools}>
-          <button type="button" className={styles.toolBtn} onClick={resetPack}>
-            <RotateCcw size={14} aria-hidden="true" />
-            Reset Pack
-          </button>
+          {!onFinish && (
+            <button type="button" className={styles.toolBtn} onClick={resetPack}>
+              <RotateCcw size={14} aria-hidden="true" />
+              {t('capsules.rip.reset')}
+            </button>
+          )}
           {onClose && (
-            <button type="button" className={styles.toolBtn} onClick={onClose} aria-label="Close pack ripper">
+            <button
+              type="button"
+              className={styles.toolBtn}
+              onClick={onClose}
+              aria-label={resolvedCloseLabel}
+              title={resolvedCloseLabel}
+            >
+              {mode === 'modal' && <span>{resolvedCloseLabel}</span>}
               <X size={15} aria-hidden="true" />
             </button>
           )}
@@ -386,7 +520,8 @@ export function FoilBoosterRip({
               </div>
 
               {/* Torn/peeling top Mylar strip */}
-              <div
+              <button
+                type="button"
                 className={styles.topStrip}
                 data-gone={stripGone || undefined}
                 style={{ '--tear': tear } as CSSProperties}
@@ -397,15 +532,8 @@ export function FoilBoosterRip({
                 onClick={() => {
                   if (phase === 'sealed' && !rippingRef.current) animateAutoRip();
                 }}
-                role="button"
-                tabIndex={0}
-                aria-label="Drag across or press Enter to rip the foil booster pack"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    animateAutoRip();
-                  }
-                }}
+                aria-label={t('capsules.rip.tearAria', { title })}
+                autoFocus={mode === 'modal'}
               >
                 <span className={styles.crimpTop} aria-hidden="true" />
                 <span className={styles.tearTrack} aria-hidden="true">
@@ -414,7 +542,7 @@ export function FoilBoosterRip({
                   <i className={styles.tearArrowRight} />
                 </span>
                 <span className={styles.mylarCurl} aria-hidden="true" />
-              </div>
+              </button>
 
               {/* Exposed crinkled silver inner lip */}
               <span
@@ -431,6 +559,8 @@ export function FoilBoosterRip({
                 }}
               >
                 <span className={styles.pouchSheen} aria-hidden="true" />
+                <span className={styles.pouchBorder} aria-hidden="true" />
+                {waveLabel && <span className={styles.pouchWave}>{waveLabel}</span>}
                 <div className={styles.emblem}>
                   <svg viewBox="0 0 120 120" className={styles.emblemSvg} aria-hidden="true">
                     <polygon points="60,10 104,54 60,110 16,54" fill="none" stroke="currentColor" strokeWidth="2.4" />
@@ -441,14 +571,14 @@ export function FoilBoosterRip({
                 </div>
                 <div className={styles.pouchFooter}>
                   <span className={styles.pouchCode}>{title.toUpperCase()}</span>
-                  <span className={styles.pouchMeta}>{cards.length} CARDS</span>
+                  <span className={styles.pouchMeta}>{cardCountLabel.toUpperCase()}</span>
                 </div>
                 <span className={styles.crimpBottom} aria-hidden="true" />
               </div>
             </div>
 
             <p className={styles.stagePrompt}>
-              {phase === 'sealed' ? 'Click the pack or drag across the top tear line to open' : 'Revealing cards...'}
+              {phase === 'sealed' ? t('capsules.rip.tearPrompt') : t('capsules.rip.revealing')}
             </p>
           </div>
         )}
@@ -474,6 +604,7 @@ export function FoilBoosterRip({
                 className={styles.activeWrap}
                 data-dragging={isDraggingCard || undefined}
                 data-exploded={exploded || undefined}
+                data-final={isFinal || undefined}
                 style={{
                   '--drag-x': `${dragOffset.x}px`,
                   '--drag-y': `${dragOffset.y}px`,
@@ -530,19 +661,48 @@ export function FoilBoosterRip({
                 <span className={styles.serialTag}>{current.serial}</span>
                 <span className={styles.rarityTag} data-rarity={current.rarity}>{current.rarity}</span>
                 <span className={styles.finishTag}>{TREATMENT_LABELS[current.treatment]} · {FINISH_LABELS[current.finish]}</span>
+                {current.machineDone && (
+                  <span className={styles.milestoneTag}>{t('capsules.rip.machineDoneBadge')}</span>
+                )}
+                {!current.machineDone && current.setDone && (
+                  <span className={styles.milestoneTag}>{t('capsules.rip.setDoneBadge')}</span>
+                )}
               </div>
               <h3 className={styles.cardTitle}>{current.card}</h3>
-              <p className={styles.cardSub}>{current.setLabel} · Card {index + 1} of {cards.length}</p>
+              <p className={styles.cardSub}>{subParts.join(' · ')}</p>
 
               <div className={styles.actionBar}>
+                {cardActions && <div className={styles.customActions}>{cardActions}</div>}
+
                 {!isFinal ? (
-                  <button type="button" className={styles.primaryBtn} onClick={() => advanceCard('left')}>
-                    Next Card ({remaining} left)
+                  <button
+                    ref={primaryBtnRef}
+                    type="button"
+                    className={styles.primaryBtn}
+                    onClick={() => advanceCard('left')}
+                  >
+                    {t('capsules.rip.nextCard', { remaining })}
+                  </button>
+                ) : onFinish ? (
+                  <button
+                    ref={primaryBtnRef}
+                    type="button"
+                    className={styles.primaryBtn}
+                    onClick={onFinish}
+                    aria-label={resolvedFinalLabel}
+                  >
+                    <Sparkles size={15} aria-hidden="true" />
+                    {resolvedFinalLabel}
                   </button>
                 ) : (
-                  <button type="button" className={styles.primaryBtn} onClick={resetPack}>
+                  <button
+                    ref={primaryBtnRef}
+                    type="button"
+                    className={styles.primaryBtn}
+                    onClick={resetPack}
+                  >
                     <Sparkles size={15} aria-hidden="true" />
-                    Rip Again
+                    {t('capsules.rip.ripAgain')}
                   </button>
                 )}
 
@@ -554,15 +714,13 @@ export function FoilBoosterRip({
                     onClick={() => setExploded((value) => !value)}
                   >
                     <Layers size={15} aria-hidden="true" />
-                    {exploded ? 'Collapse 3D' : 'Explode 3D'}
+                    {exploded ? t('capsules.rip.collapse3d') : t('capsules.rip.explode3d')}
                   </button>
                 )}
               </div>
 
               <p className={styles.stagePrompt}>
-                {isFinal
-                  ? 'Move pointer to inspect in 3D'
-                  : 'Move pointer to tilt in 3D · Click or drag card to flick to the next card'}
+                {isFinal ? t('capsules.rip.inspectHint') : t('capsules.rip.stackHint')}
               </p>
             </div>
           </div>

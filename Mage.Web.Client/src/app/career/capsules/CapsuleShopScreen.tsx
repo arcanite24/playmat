@@ -1,7 +1,7 @@
 import { Archive, ChevronDown, Coins, Gift, Sparkles } from 'lucide-react';
-import { lazy, Suspense, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { CareerMachine, CareerMachines, CareerMachineSet, CareerPullResult } from '../../../protocol/generated/views';
+import type { CareerCatalogItem, CareerMachine, CareerMachines, CareerMachineSet, CareerPullResult } from '../../../protocol/generated/views';
 import { formatNumber, registerMessages, useI18n, useT } from '../../i18n';
 import messages from '../../i18n/en/career';
 import { notify } from '../../stores/toasts';
@@ -9,6 +9,17 @@ import { useSession } from '../../stores/session';
 import { Button } from '../../ui/Button';
 import { catalogName, rarityOf, useCatalog } from '../../ui/cosmeticsCatalog';
 import { resolveCardStyle } from '../../ui/cardStyles';
+import { CardTreatmentOverlay, PopoutOverhang } from '../../ui/cardTreatments/CardTreatmentOverlay';
+import { TiltCard } from '../../ui/cardTreatments/TiltCard';
+import {
+  finishOf,
+  layerUrlsOf,
+  TREATMENT_LABELS,
+  treatmentOf,
+  type CardFinish,
+  type CardTreatment,
+  type ResolvedLayerUrls,
+} from '../../ui/cardTreatments/types';
 import { capsuleItemArt, sleeveArtOf } from './capsuleArt';
 import { playCareerCue } from '../careerSound';
 import { useStill } from '../motion';
@@ -32,6 +43,152 @@ const nameOf = (thing: { name?: string; es?: string } | undefined, locale: strin
 /** The capsules still inside a machine, by their sets' colours. */
 function capsulesLeft(machine: CareerMachine, owned: ReadonlySet<string>): string[] {
   return machineItems(machine).filter((one) => !owned.has(one.item)).map((one) => one.set.capsule ?? '#888888');
+}
+
+function isAtelierPress(machine: CareerMachine): boolean {
+  return !machine.archived && machine.kind === 'cardstyle';
+}
+
+interface PreviewCard {
+  id: string;
+  card: string;
+  art: string;
+  treatment: CardTreatment;
+  finish: CardFinish;
+  layers: ResolvedLayerUrls;
+  accent?: string;
+}
+
+const PREVIEW_TREATMENT_SCORE: Record<CardTreatment, number> = {
+  diorama: 6,
+  popout: 6,
+  borderless: 5,
+  retro: 4,
+  extended: 4,
+  showcase: 3,
+  m15: 2,
+  'full-art': 1,
+};
+
+/** Pick three signature cards from distinct sets in an active Atelier machine for the live preview fan. */
+function pickSignaturePreviews(
+  machine: CareerMachine,
+  owned: ReadonlySet<string>,
+  catalog: readonly CareerCatalogItem[],
+): PreviewCard[] {
+  type Scored = PreviewCard & { score: number; setId: string };
+  const all: Scored[] = [];
+  for (const set of machine.sets ?? []) {
+    for (const item of set.items ?? []) {
+      if (!item.id || !item.card) continue;
+      const resolved = resolveCardStyle(item.id, item.card);
+      const cat = catalog.find((c) => c.kind === 'cardstyle' && c.id === item.id);
+      const art = resolved?.art ?? capsuleItemArt('cardstyle', item.id, item.card);
+      if (!art) continue;
+      const treatment = cat?.treatment
+        ? treatmentOf(cat.treatment)
+        : item.treatment
+          ? treatmentOf(item.treatment)
+          : (resolved?.treatment ?? 'full-art');
+      const finish = cat?.finish
+        ? finishOf(cat.finish)
+        : item.finish
+          ? finishOf(item.finish)
+          : (resolved?.finish ?? 'matte');
+      const layers = cat?.layers
+        ? layerUrlsOf(art, cat.layers)
+        : item.layers
+          ? layerUrlsOf(art, item.layers)
+          : (resolved?.layers ?? layerUrlsOf(art));
+      const rarity = cat ? rarityOf(cat) : rarityOf({ rarity: item.rarity ?? 'rare' });
+      const rarityBonus = rarity === 'mythic' ? 4 : rarity === 'rare' ? 2 : 1;
+      const finishBonus = finish !== 'matte' ? 2 : 0;
+      const ownedBonus = owned.has(item.id) ? 1 : 0;
+      all.push({
+        id: item.id,
+        card: item.card,
+        art,
+        treatment,
+        finish,
+        layers,
+        accent: set.capsule,
+        setId: set.id ?? '',
+        score: PREVIEW_TREATMENT_SCORE[treatment] + rarityBonus + finishBonus + ownedBonus,
+      });
+    }
+  }
+  all.sort((a, b) => b.score - a.score);
+  const picked: Scored[] = [];
+  const usedSets = new Set<string>();
+  const usedTreatments = new Set<CardTreatment>();
+  for (const cand of all) {
+    if (picked.length >= 3) break;
+    if (usedSets.has(cand.setId)) continue;
+    if (picked.length > 0 && usedTreatments.has(cand.treatment) && all.some((other) => !usedSets.has(other.setId) && !usedTreatments.has(other.treatment))) {
+      continue;
+    }
+    usedSets.add(cand.setId);
+    usedTreatments.add(cand.treatment);
+    picked.push(cand);
+  }
+  for (const cand of all) {
+    if (picked.length >= 3) break;
+    if (!picked.some((p) => p.id === cand.id)) picked.push(cand);
+  }
+  // Place the highest-scored chase card in the center of the three-card fan.
+  if (picked.length === 3) {
+    return [picked[1], picked[0], picked[2]];
+  }
+  return picked;
+}
+
+/** Distinct treatment and finish highlight labels present in an active Atelier machine. */
+function treatmentHighlightsOf(machine: CareerMachine, foilLabel: string): string[] {
+  const order: CardTreatment[] = ['popout', 'diorama', 'retro', 'extended', 'borderless', 'm15', 'showcase', 'full-art'];
+  const found = new Set<CardTreatment>();
+  let hasFoil = false;
+  for (const set of machine.sets ?? []) {
+    for (const item of set.items ?? []) {
+      if (item.treatment) found.add(treatmentOf(item.treatment));
+      if (item.finish && finishOf(item.finish) !== 'matte') hasFoil = true;
+    }
+  }
+  const labels = order.filter((tr) => found.has(tr)).slice(0, 4).map((tr) => TREATMENT_LABELS[tr]);
+  if (hasFoil) labels.push(foilLabel);
+  return labels;
+}
+
+/** Live three-card tilted fan showcasing signature treatments from an active Atelier Press machine. */
+function AtelierPreviewFan({ cards, compact = false }: { cards: readonly PreviewCard[]; compact?: boolean }) {
+  const still = useStill();
+  if (cards.length === 0) return null;
+  return (
+    <div className={styles.previewFan} data-compact={compact || undefined} aria-hidden="true">
+      {cards.map((card, i) => {
+        const slot = cards.length === 3 ? i - 1 : i;
+        return (
+          <div
+            key={card.id}
+            className={styles.previewCardSlot}
+            data-center={slot === 0 || undefined}
+            style={{ '--fan-slot': slot, '--card-accent': card.accent } as CSSProperties}
+          >
+            <TiltCard maxDeg={11} disabled={still} className={styles.previewTilt}>
+              <div className={styles.previewCard} data-popout={card.layers.fg ? '' : undefined}>
+                <span className={styles.previewClip}>
+                  <img src={card.art} alt="" loading="lazy" draggable={false} />
+                  {card.finish !== 'matte' && (
+                    <CardTreatmentOverlay finish={card.finish} layers={card.layers} inheritLight />
+                  )}
+                </span>
+                {card.layers.fg && <PopoutOverhang src={card.layers.fg} bleed={card.layers.popoutBleed} />}
+              </div>
+            </TiltCard>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 /**
@@ -184,6 +341,59 @@ function UnopenedBanner({ count, onOpen }: { count: number; onOpen(): void }) {
   );
 }
 
+/** Prestige collector showcase tile for active Wave 6+ Atelier Press machines. */
+function AtelierStorefrontCard({ machine, owned }: { machine: CareerMachine; owned: ReadonlySet<string> }) {
+  const t = useT();
+  const locale = useI18n((state) => state.locale);
+  const catalog = useCatalog();
+  const size = machineSize(machine);
+  const have = ownedIn(machine, [...owned]);
+  const name = nameOf(machine, locale);
+  const previews = useMemo(() => pickSignaturePreviews(machine, owned, catalog), [machine, owned, catalog]);
+  const highlights = useMemo(
+    () => treatmentHighlightsOf(machine, t('capsules.atelier.highlightFoil')),
+    [machine, t],
+  );
+
+  return (
+    <Link
+      to={`/career/capsules/${machine.id}`}
+      className={styles.atelierCard}
+      data-nav
+      onClick={() => playCareerCue('whoosh')}
+      style={{ '--cab-body': machine.cabinet?.body ?? '#1b2832', '--cab-trim': machine.cabinet?.trim ?? '#d6b064' } as CSSProperties}
+    >
+      <div className={styles.atelierVisual}>
+        <AtelierPreviewFan cards={previews} />
+      </div>
+      <div className={styles.atelierDetails}>
+        <span className={styles.atelierBadge}>
+          <Sparkles size={13} aria-hidden="true" />
+          {t('capsules.atelier.pressBadge', { wave: machine.wave ?? 6 })}
+        </span>
+        <b className={styles.atelierCardName}>{name}</b>
+        <span className={styles.atelierCardBlurb}>
+          {locale.startsWith('es') ? machine.blurbEs ?? machine.blurb : machine.blurb}
+        </span>
+        {highlights.length > 0 && (
+          <ul className={styles.highlightList} aria-hidden="true">
+            {highlights.map((label) => (
+              <li key={label} className={styles.highlightPill}>{label}</li>
+            ))}
+          </ul>
+        )}
+        <div className={styles.atelierProgress}>
+          <span className={styles.left}>
+            {have === size ? t('capsules.complete') : t('capsules.atelier.left', { left: size - have, total: size })}
+          </span>
+          <span className={styles.meter}><i style={{ width: `${(have / Math.max(1, size)) * 100}%` }} /></span>
+        </div>
+        <span className={styles.enter} aria-hidden="true">{t('capsules.atelier.enter')}</span>
+      </div>
+    </Link>
+  );
+}
+
 /** One machine tile on the storefront or inside the Legacy Archive. */
 function MachineCard({ machine, owned }: { machine: CareerMachine; owned: ReadonlySet<string> }) {
   const t = useT();
@@ -222,12 +432,20 @@ function Storefront({ shop, owned }: { shop: CareerMachines; owned: ReadonlySet<
   const archiveTotal = archived.reduce((sum, machine) => sum + machineSize(machine), 0);
   const archiveHave = archived.reduce((sum, machine) => sum + ownedIn(machine, [...owned]), 0);
 
+  const hasAtelierShowcase = active.some(isAtelierPress);
+
   return (
     <div className={styles.storefrontStack}>
       {active.length > 0 ? (
-        <div className={styles.storefront} data-count={active.length}>
+        <div
+          className={styles.storefront}
+          data-count={active.length}
+          data-atelier={hasAtelierShowcase || undefined}
+        >
           {active.map((machine) => (
-            <MachineCard key={machine.id} machine={machine} owned={owned} />
+            isAtelierPress(machine)
+              ? <AtelierStorefrontCard key={machine.id} machine={machine} owned={owned} />
+              : <MachineCard key={machine.id} machine={machine} owned={owned} />
           ))}
         </div>
       ) : (
@@ -280,7 +498,7 @@ function Storefront({ shop, owned }: { shop: CareerMachines; owned: ReadonlySet<
   );
 }
 
-/** A machine: its cabinet and pull buttons beside the board of its sets. */
+/** A machine: its press showcase or cabinet and pull buttons beside the board of its sets. */
 function MachineView({ machine, shop, owned, flash, onPulled }: {
   machine: CareerMachine;
   shop: CareerMachines;
@@ -290,6 +508,7 @@ function MachineView({ machine, shop, owned, flash, onPulled }: {
 }) {
   const t = useT();
   const locale = useI18n((state) => state.locale);
+  const catalog = useCatalog();
   const still = useStill();
   const [busy, setBusy] = useState(false);
   const size = machineSize(machine);
@@ -297,7 +516,17 @@ function MachineView({ machine, shop, owned, flash, onPulled }: {
   const left = size - have;
   const tokens = shop.tokens ?? 0;
   const name = nameOf(machine, locale);
+  const atelier = isAtelierPress(machine);
+  const fiveCount = left >= 5 ? 5 : 0;
   const tenCount = Math.min(10, left);
+  const previews = useMemo(
+    () => (atelier ? pickSignaturePreviews(machine, owned, catalog) : []),
+    [atelier, machine, owned, catalog],
+  );
+  const highlights = useMemo(
+    () => (atelier ? treatmentHighlightsOf(machine, t('capsules.atelier.highlightFoil')) : []),
+    [atelier, machine, t],
+  );
 
   const go = async (count: number) => {
     setBusy(true);
@@ -312,29 +541,80 @@ function MachineView({ machine, shop, owned, flash, onPulled }: {
   };
 
   return (
-    <div className={styles.machineView}>
-      <div className={styles.machineStage}>
-        <Machine id={machine.id ?? ''} body={machine.cabinet?.body ?? '#7a2c28'} trim={machine.cabinet?.trim ?? '#e3b25a'}
-          capsules={capsulesLeft(machine, owned)} label={t('capsules.cabinet', { name, left })} className={styles.bigCabinet} live still={still} />
-        <div className={styles.pulls}>
-          {left === 0 ? (
-            <p className={styles.completeNote}><Sparkles size={18} aria-hidden="true" /> {t('capsules.machineComplete', { name })}</p>
-          ) : (
-            <>
-              <Button className={styles.pullButton} disabled={busy || tokens < 1} onClick={() => void go(1)} data-nav>
-                {t('capsules.pull1')} <span className={styles.cost}><TokenIcon size={16} /> 1</span>
-              </Button>
-              {tenCount > 1 && (
-                <Button variant="quiet" className={styles.pullButton} disabled={busy || tokens < tenCount} onClick={() => void go(tenCount)} data-nav>
-                  {t('capsules.pullMany', { count: tenCount })} <span className={styles.cost}><TokenIcon size={16} /> {tenCount}</span>
+    <div className={styles.machineView} data-atelier={atelier || undefined}>
+      {atelier ? (
+        <div
+          className={styles.atelierStage}
+          style={{ '--cab-body': machine.cabinet?.body ?? '#1b2832', '--cab-trim': machine.cabinet?.trim ?? '#d6b064' } as CSSProperties}
+        >
+          <header className={styles.atelierStageHead}>
+            <span className={styles.atelierBadge}>
+              <Sparkles size={13} aria-hidden="true" />
+              {t('capsules.atelier.pressBadge', { wave: machine.wave ?? 6 })}
+            </span>
+            <h2 className={styles.atelierStageTitle}>{name}</h2>
+            <p className={styles.atelierStageBlurb}>
+              {locale.startsWith('es') ? machine.blurbEs ?? machine.blurb : machine.blurb}
+            </p>
+            {highlights.length > 0 && (
+              <ul className={styles.highlightList} aria-hidden="true">
+                {highlights.map((label) => (
+                  <li key={label} className={styles.highlightPill}>{label}</li>
+                ))}
+              </ul>
+            )}
+          </header>
+
+          <AtelierPreviewFan cards={previews} compact />
+
+          <div className={styles.pulls}>
+            {left === 0 ? (
+              <p className={styles.completeNote}><Sparkles size={18} aria-hidden="true" /> {t('capsules.atelier.completeNote', { name })}</p>
+            ) : (
+              <>
+                <Button className={styles.pullButton} disabled={busy || tokens < 1} onClick={() => void go(1)} data-nav>
+                  {t('capsules.atelier.pull1')} <span className={styles.cost}><TokenIcon size={16} /> 1</span>
                 </Button>
-              )}
-              {tokens < 1 && <small className={styles.short}>{t('capsules.noTokens')}</small>}
-            </>
-          )}
-          <small className={styles.odds}>{t('capsules.odds', { left })}</small>
+                {fiveCount > 0 && (
+                  <Button variant="quiet" className={styles.pullButton} disabled={busy || tokens < fiveCount} onClick={() => void go(fiveCount)} data-nav>
+                    {t('capsules.atelier.pullMany', { count: fiveCount })} <span className={styles.cost}><TokenIcon size={16} /> {fiveCount}</span>
+                  </Button>
+                )}
+                {tenCount > 1 && tenCount !== fiveCount && (
+                  <Button variant="quiet" className={styles.pullButton} disabled={busy || tokens < tenCount} onClick={() => void go(tenCount)} data-nav>
+                    {t('capsules.atelier.pullMany', { count: tenCount })} <span className={styles.cost}><TokenIcon size={16} /> {tenCount}</span>
+                  </Button>
+                )}
+                {tokens < 1 && <small className={styles.short}>{t('capsules.noTokens')}</small>}
+              </>
+            )}
+            <small className={styles.odds}>{t('capsules.atelier.odds', { left })}</small>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className={styles.machineStage}>
+          <Machine id={machine.id ?? ''} body={machine.cabinet?.body ?? '#7a2c28'} trim={machine.cabinet?.trim ?? '#e3b25a'}
+            capsules={capsulesLeft(machine, owned)} label={t('capsules.cabinet', { name, left })} className={styles.bigCabinet} live still={still} />
+          <div className={styles.pulls}>
+            {left === 0 ? (
+              <p className={styles.completeNote}><Sparkles size={18} aria-hidden="true" /> {t('capsules.machineComplete', { name })}</p>
+            ) : (
+              <>
+                <Button className={styles.pullButton} disabled={busy || tokens < 1} onClick={() => void go(1)} data-nav>
+                  {t('capsules.pull1')} <span className={styles.cost}><TokenIcon size={16} /> 1</span>
+                </Button>
+                {tenCount > 1 && (
+                  <Button variant="quiet" className={styles.pullButton} disabled={busy || tokens < tenCount} onClick={() => void go(tenCount)} data-nav>
+                    {t('capsules.pullMany', { count: tenCount })} <span className={styles.cost}><TokenIcon size={16} /> {tenCount}</span>
+                  </Button>
+                )}
+                {tokens < 1 && <small className={styles.short}>{t('capsules.noTokens')}</small>}
+              </>
+            )}
+            <small className={styles.odds}>{t('capsules.odds', { left })}</small>
+          </div>
+        </div>
+      )}
       <CollectionBoard machine={machine} owned={owned} flash={flash} />
     </div>
   );
