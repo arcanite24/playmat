@@ -15,6 +15,17 @@ new installs read the site, not the repository.
 - `.github/workflows/site.yml` deploys the site on pushes to master that touch `site/**`.
 - Say in the PR which docs changed, or why none needed to.
 
+## Post announcements and release highlights in `site/updates/`
+
+Major feature updates and releases go in `site/updates/posts/` as Markdown files (`YYYY-MM-DD-slug.md`) with YAML
+frontmatter (`title`, `date`, `tag`, `version`, `summary`, `hero`, `hero_alt`, optional `hero_fit`).
+
+- Posts support standard Markdown, images (stored under `site/updates/images/<slug>/` or referenced from
+  `../assets/`), and raw HTML blocks including the site's responsive bento grid (`.bento`, `.bento-tile`,
+  `.span-4`..`.span-12`, `.tall`, `.bento-fan`, `.bento-shelf`, `.bento-nums`).
+- Run `python3 ops/site/build_updates.py` after adding or editing a post to regenerate `site/updates/index.html`,
+  `site/updates/<slug>/index.html`, and `site/updates/feed.xml` (`.github/workflows/site.yml` also runs it on deploy).
+
 ## Game-facing features ship with their Rust side
 
 Java is leaving the game path (docs/rust/Assessment-2026-11-24.md): one-on-one games up to Pioneer, then limited, play
