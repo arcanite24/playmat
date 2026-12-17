@@ -568,18 +568,18 @@ DECKS = [
         [
             (4, "Favored Hoplite"), (4, "Illuminator Virtuoso"), (4, "Clever Lumimancer"),
             (4, "Monastery Swiftspear"), (4, "Homestead Courage"), (4, "Defiant Strike"),
-            (4, "Gods Willing"), (4, "Loran's Escape"), (4, "Monstrous Rage"),
+            (4, "Gods Willing"), (4, "Loran's Escape"), (4, "Ancestral Anger"),
             (4, "Reckless Rage"), (4, "Sacred Foundry"), (4, "Inspiring Vantage"),
             (4, "Sunbillow Verge"), (5, "Plains"), (3, "Mountain"),
         ],
         [(3, "Portable Hole"), (3, "Rest in Peace"), (3, "Abrade"), (3, "Rending Volley"), (3, "Authority of the Consuls")],
         {
-            "keyCards": ["Illuminator Virtuoso", "Favored Hoplite", "Monstrous Rage", "Gods Willing"],
+            "keyCards": ["Illuminator Virtuoso", "Favored Hoplite", "Ancestral Anger", "Gods Willing"],
             "roles": {
                 "Favored Hoplite": ["early_play", "payoff"], "Illuminator Virtuoso": ["payoff"],
                 "Clever Lumimancer": ["early_play"], "Monastery Swiftspear": ["early_play", "haste"],
                 "Gods Willing": ["combat_trick"], "Loran's Escape": ["combat_trick"],
-                "Monstrous Rage": ["combat_trick", "prowess_trigger"], "Reckless Rage": ["cheap_removal"],
+                "Ancestral Anger": ["combat_trick", "prowess_trigger"], "Reckless Rage": ["cheap_removal"],
             },
             "playOrder": ["early_play", "payoff", "prowess_trigger"],
             "sideboard": {
@@ -731,7 +731,7 @@ DECKS = [
         "pioneer", "tier2-izzet-control", "Izzet Control", "tier2", "control", "control",
         "Efficient burn removal, counters, and Shark Typhoon",
         [
-            (4, "Consider"), (4, "Opt"), (4, "Expressive Iteration"),
+            (4, "Consider"), (4, "Opt"), (4, "Deduce"),
             (4, "Play with Fire"), (3, "Abrade"), (3, "Anger of the Gods"),
             (4, "Sinister Sabotage"), (3, "Memory Deluge"), (3, "Shark Typhoon"),
             (3, "Bonecrusher Giant"), (2, "Narset, Parter of Veils"),

@@ -260,7 +260,7 @@ public class CardCriteria {
         }
 
         if (doubleFaced != null) {
-            where.eq("doubleFaced", doubleFaced);
+            where.eq("doubleFacedCard", doubleFaced);
             clausesCount++;
         }
 

@@ -87,6 +87,19 @@ public final class CatalogExport {
             }
             all.append('\n');
         }
+        for (String group : CommanderBrackets.getGroupNames()) {
+            all.append("bracket:").append(group);
+            for (int level = 0; level <= CommanderBrackets.MAX_LEVEL; level++) {
+                all.append(':').append(CommanderBrackets.getMaxCards(group, level));
+            }
+            all.append('\n');
+        }
+        List<String> gameChangers = new java.util.ArrayList<>(CommanderBrackets.getGameChangers());
+        java.util.Collections.sort(gameChangers);
+        all.append("gameChangers|").append(gameChangers).append('\n');
+        List<String> fastMana = new java.util.ArrayList<>(CommanderBrackets.getFastManaGameChangers());
+        java.util.Collections.sort(fastMana);
+        all.append("fastManaGameChangers|").append(fastMana).append('\n');
         return Integer.toHexString(all.toString().hashCode());
     }
 
@@ -207,7 +220,7 @@ public final class CatalogExport {
                 for (CardInfo info : all) {
                     printings.id(info);
                     queries.putIfAbsent(lower(info.getName()), info.getName());
-                    for (String other : new String[]{info.getFlipCardName(), info.getSecondSideName(),
+                    for (String other : new String[]{info.getFlipCardName(),
                             info.getSpellOptionCardName(), info.getDoubleFacedSecondSideName()}) {
                         if (other != null && !other.isEmpty()) {
                             queries.putIfAbsent(lower(other), other);
@@ -417,8 +430,8 @@ public final class CatalogExport {
                 insert.setInt(c++, (identity.isWhite() ? 1 : 0) | (identity.isBlue() ? 2 : 0) | (identity.isBlack() ? 4 : 0)
                         | (identity.isRed() ? 8 : 0) | (identity.isGreen() ? 16 : 0));
                 insert.setInt(c++, "true".equals(column(info, "variousArt")) ? 1 : 0);
-                insert.setInt(c++, info.isDoubleFaced() ? 1 : 0);
                 insert.setInt(c++, info.isDoubleFacedCard() ? 1 : 0);
+                insert.setInt(c++, info.isModalDoubleFacedCard() ? 1 : 0);
                 insert.setString(c++, searchText(CardTextPredicate.namesText(card)));
                 insert.setString(c++, searchText(CardTextPredicate.rulesText(card, null)));
                 insert.setString(c++, searchText(CardTextPredicate.typesText(card, null)));
@@ -523,6 +536,11 @@ public final class CatalogExport {
         try (PreparedStatement brackets = db.prepareStatement("INSERT INTO brackets VALUES (?, ?)")) {
             for (String card : CommanderBrackets.getGameChangers()) {
                 brackets.setString(1, "gameChangers");
+                brackets.setString(2, card);
+                brackets.addBatch();
+            }
+            for (String card : CommanderBrackets.getFastManaGameChangers()) {
+                brackets.setString(1, "fastManaGameChangers");
                 brackets.setString(2, card);
                 brackets.addBatch();
             }

@@ -29,6 +29,7 @@ public final class CommanderBrackets {
     private static final Logger logger = Logger.getLogger(CommanderBrackets.class);
 
     public static final String GROUP_GAME_CHANGERS = "Game Changers";
+    public static final String GROUP_FAST_MANA_GAME_CHANGERS = "Fast-Mana Game Changers";
     public static final String GROUP_INFINITE_COMBOS = "Early-game 2-Card Combos";
     public static final String GROUP_MASS_LAND_DESTRUCTION = "Mass Land Destruction";
     public static final String GROUP_EXTRA_TURNS = "Extra Turns";
@@ -40,39 +41,42 @@ public final class CommanderBrackets {
 
     // cards limits per group for bracket levels 0..5, 99 means any amount
     // 1-2: no game changers, no two-card infinite combos, no mass land destruction, extra turns rare (2)
-    // 3: up to three game changers, no early two-card combos, no mass land destruction
-    // 4-5: anything goes
+    // 3: up to three game changers (no fast mana), no two-card infinite combos, no mass land destruction, up to 2 extra turns
+    // 4: up to six game changers (up to three fast mana), no mass land destruction
+    // 5: anything goes
     private static final Map<String, List<Integer>> GROUP_LIMITS = new LinkedHashMap<>();
 
     static {
-        GROUP_LIMITS.put(GROUP_GAME_CHANGERS, Arrays.asList(0, 0, 0, 3, ANY_AMOUNT, ANY_AMOUNT));
+        GROUP_LIMITS.put(GROUP_GAME_CHANGERS, Arrays.asList(0, 0, 0, 3, 6, ANY_AMOUNT));
+        GROUP_LIMITS.put(GROUP_FAST_MANA_GAME_CHANGERS, Arrays.asList(0, 0, 0, 0, 3, ANY_AMOUNT));
         GROUP_LIMITS.put(GROUP_INFINITE_COMBOS, Arrays.asList(0, 0, 0, 0, ANY_AMOUNT, ANY_AMOUNT));
-        GROUP_LIMITS.put(GROUP_MASS_LAND_DESTRUCTION, Arrays.asList(0, 0, 0, 0, ANY_AMOUNT, ANY_AMOUNT));
-        GROUP_LIMITS.put(GROUP_EXTRA_TURNS, Arrays.asList(0, 0, 0, 3, ANY_AMOUNT, ANY_AMOUNT));
+        GROUP_LIMITS.put(GROUP_MASS_LAND_DESTRUCTION, Arrays.asList(0, 0, 0, 0, 0, ANY_AMOUNT));
+        GROUP_LIMITS.put(GROUP_EXTRA_TURNS, Arrays.asList(0, 0, 0, 2, ANY_AMOUNT, ANY_AMOUNT));
     }
 
     // https://mtg.wiki/page/Game_Changers
     private static final Set<String> GAME_CHANGERS = new HashSet<>(Arrays.asList(
             "Ad Nauseam",
-            "Ancient Tomb",
             "Aura Shards",
-            "Biorhythm",
+            "Ancient Tomb",
             "Bolas's Citadel",
             "Braids, Cabal Minion",
-            "Demonic Tutor",
-            "Drannith Magistrate",
             "Chrome Mox",
-            "Coalition Victory",
-            "Consecrated Sphinx",
             "Crop Rotation",
             "Cyclonic Rift",
+            "Demonic Consultation",
+            "Demonic Tutor",
+            "Displacer Kitten",
+            "Drannith Magistrate",
             "Enlightened Tutor",
+            "Entomb",
             "Farewell",
             "Field of the Dead",
             "Fierce Guardianship",
             "Force of Will",
             "Gaea's Cradle",
             "Gamble",
+            "Gemstone Caverns",
             "Gifts Ungiven",
             "Glacial Chasm",
             "Grand Arbiter Augustin IV",
@@ -82,22 +86,25 @@ public final class CommanderBrackets {
             "Intuition",
             "Jeska's Will",
             "Lion's Eye Diamond",
+            "Mana Drain",
             "Mana Vault",
             "Mishra's Workshop",
+            "Mox Amber",
             "Mox Diamond",
+            "Mox Opal",
             "Mystical Tutor",
             "Narset, Parter of Veils",
             "Natural Order",
             "Necropotence",
             "Notion Thief",
-            "Rhystic Study",
             "Opposition Agent",
             "Orcish Bowmasters",
-            "Panoptic Mirror",
+            "Rhystic Study",
             "Seedborn Muse",
             "Serra's Sanctum",
             "Smothering Tithe",
             "Survival of the Fittest",
+            "Tainted Pact",
             "Teferi's Protection",
             "Tergrid, God of Fright",
             "Thassa's Oracle",
@@ -108,6 +115,21 @@ public final class CommanderBrackets {
             "Worldly Tutor"
     ));
 
+    private static final Set<String> FAST_MANA_GAME_CHANGERS = new HashSet<>(Arrays.asList(
+            "Ancient Tomb",
+            "Chrome Mox",
+            "Gaea's Cradle",
+            "Gemstone Caverns",
+            "Grim Monolith",
+            "Lion's Eye Diamond",
+            "Mana Vault",
+            "Mishra's Workshop",
+            "Mox Amber",
+            "Mox Diamond",
+            "Mox Opal",
+            "Serra's Sanctum"
+    ));
+
     private static volatile Set<String> infiniteCombos; // card1@card2, names sorted
 
     private CommanderBrackets() {
@@ -116,6 +138,11 @@ public final class CommanderBrackets {
     /** the Game Changers list (exported for the Rust platform service) */
     public static Set<String> getGameChangers() {
         return Collections.unmodifiableSet(GAME_CHANGERS);
+    }
+
+    /** the Fast-Mana Game Changers list (exported for the Rust platform service) */
+    public static Set<String> getFastManaGameChangers() {
+        return Collections.unmodifiableSet(FAST_MANA_GAME_CHANGERS);
     }
 
     /** the two-card combos, as "card1@card2" with the names sorted (exported for the Rust platform service) */
@@ -151,6 +178,11 @@ public final class CommanderBrackets {
         groups.put(GROUP_GAME_CHANGERS, cards.stream()
                 .map(MageObject::getName)
                 .filter(GAME_CHANGERS::contains)
+                .sorted()
+                .collect(Collectors.toList()));
+        groups.put(GROUP_FAST_MANA_GAME_CHANGERS, cards.stream()
+                .map(MageObject::getName)
+                .filter(FAST_MANA_GAME_CHANGERS::contains)
                 .sorted()
                 .collect(Collectors.toList()));
         groups.put(GROUP_INFINITE_COMBOS, findInfiniteComboCards(cards));

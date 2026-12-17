@@ -19,6 +19,8 @@ import mage.filter.common.FilterControlledCreaturePermanent;
 import mage.filter.predicate.ObjectSourcePlayer;
 import mage.filter.predicate.ObjectSourcePlayerPredicate;
 import mage.game.Game;
+import mage.game.events.AddCountersEvent;
+import mage.game.events.CountersAddedEvent;
 import mage.game.events.GameEvent;
 import mage.game.permanent.Permanent;
 import mage.watchers.Watcher;
@@ -93,9 +95,11 @@ class KidLokiWatcher extends Watcher {
 
     @Override
     public void watch(GameEvent event, Game game) {
-        if (event.getType() != GameEvent.EventType.COUNTERS_ADDED
-                || event.getPlayerId() == null
-                || !CounterType.P1P1.getName().equals(event.getData())) {
+        if (event.getType() != GameEvent.EventType.COUNTERS_ADDED) {
+            return;
+        }
+        CountersAddedEvent countersEvent = (CountersAddedEvent) event;
+        if (!countersEvent.hasCounters(CounterType.P1P1)) {
             return;
         }
         MageObjectReference mor;
@@ -111,7 +115,13 @@ class KidLokiWatcher extends Watcher {
             }
             mor = new MageObjectReference(permanent, game, 1);
         }
-        map.computeIfAbsent(event.getPlayerId(), x -> new HashSet<>()).add(mor);
+        for (AddCountersEvent.CounterEntry entry : countersEvent.getCounters()) {
+            if (entry.getCount() > 0
+                    && entry.getPlayerId() != null
+                    && CounterType.P1P1.getName().equals(entry.getCounterName())) {
+                map.computeIfAbsent(entry.getPlayerId(), x -> new HashSet<>()).add(mor);
+            }
+        }
     }
 
     @Override

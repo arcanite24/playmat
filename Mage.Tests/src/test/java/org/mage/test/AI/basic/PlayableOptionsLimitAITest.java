@@ -23,8 +23,7 @@ import java.util.function.Supplier;
 public class PlayableOptionsLimitAITest extends CardTestPlayerBaseAI {
 
     private SimulatedPlayer2 simulatedPlayerA(Game sim, Game game) {
-        SimulatedPlayer2 simPlayer = new SimulatedPlayer2(sim.getPlayer(playerA.getId()), true);
-        simPlayer.restore(game.getPlayer(playerA.getId()).copy());
+        SimulatedPlayer2 simPlayer = new SimulatedPlayer2(game.getPlayer(playerA.getId()), true);
         sim.getState().getPlayers().put(playerA.getId(), simPlayer);
         return simPlayer;
     }
@@ -54,7 +53,7 @@ public class PlayableOptionsLimitAITest extends CardTestPlayerBaseAI {
         // "N damage divided as you choose among any number of target creatures", from one of playerA's permanents
         Ability source = getPermanent("Mountain", playerA).getAbilities().get(0);
         TargetAmount target = new TargetCreaturePermanentAmount(amount);
-        return interruptedIf(interrupted, () -> target.getTargetOptions(source, game));
+        return interruptedIf(interrupted, () -> target.getTargetOptions(playerA.getId(), source, game));
     }
 
     private void prepareBigBoard() {

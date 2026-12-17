@@ -46,7 +46,6 @@ public class BookmarkTest {
         int manaAbility = game.bookmarkState();
 
         game.removeBookmark(manaAbility);
-        game.removeBookmark(cast);
 
         assertNotNull("the cast's state must survive", game.restoreState(cast, "cancel payment"));
     }
@@ -54,7 +53,7 @@ public class BookmarkTest {
     @Test
     public void refusesABookmarkThatIsGone() {
         int bookmark = game.bookmarkState();
-        game.removeBookmark_v2(bookmark);
+        game.removeBookmark(bookmark);
 
         assertNull(game.restoreState(bookmark, "stale"));
     }

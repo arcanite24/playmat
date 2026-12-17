@@ -15,6 +15,8 @@ import mage.game.permanent.Permanent;
 import mage.game.stack.Spell;
 import mage.util.CardUtil;
 
+import java.util.Objects;
+
 /**
  * @author TheElk801
  */
@@ -66,7 +68,9 @@ class AddCounterNextSpellEffect extends ReplacementEffectImpl {
     @Override
     public boolean applies(GameEvent event, Ability source, Game game) {
         Spell spell = (Spell) getValue("spellCast");
-        if (spell == null || !event.getTargetId().equals(spell.getCard().getId())) {
+        if (spell == null || !Objects.equals(
+                CardUtil.getMainCardId(game, event.getTargetId()),
+                CardUtil.getMainCardId(game, spell.getSourceId()))) {
             return false;
         }
         EntersTheBattlefieldEvent etb = (EntersTheBattlefieldEvent) event;
@@ -80,9 +84,8 @@ class AddCounterNextSpellEffect extends ReplacementEffectImpl {
         if (creature == null) {
             return false;
         }
-        creature.addCounters(
-                CounterType.P1P1.createInstance(amount), source.getControllerId(),
-                source, game, event.getAppliedEffects()
+        ((EntersTheBattlefieldEvent) event).addEnteringCounters(
+                CounterType.P1P1.createInstance(amount), source.getControllerId(), source
         );
         discard();
         return false;
