@@ -7,6 +7,7 @@ import { describeStackTargets } from '../../core/game/stackTargets';
 import { AbilityCard } from '../ui/AbilityCard';
 import { showsBackFace } from '../../core/images/imageLinks';
 import { CardFace } from '../ui/CardFace';
+import { warmCards } from '../ui/imageCache';
 import { useT } from '../i18n';
 import { useResolvedCardStyle } from '../ui/cardStyles';
 import { InteractiveCardStage } from '../ui/cardTreatments/InteractiveCardStage';
@@ -51,6 +52,13 @@ export function CardZoom({ large = false, big = false, view, attackTargets }: {
 
   useEffect(() => {
     if (!zoom || dragging) return;
+    // Start decoding the large zoom image the instant the pointer enters, during the 260ms settle delay,
+    // so by the time the zoom appears the full-res bitmap is already ready in memory.
+    if (!isStackAbility(zoom.card)) {
+      warmCards([zoom.card], ['large'], 'high');
+      const backFace = (zoom.card as PermanentView).secondCardFace;
+      if (backFace && (zoom.card as PermanentView).transformable) warmCards([backFace], ['normal'], 'high');
+    }
     const timer = setTimeout(() => setSettled(zoom), DELAY_MS);
     return () => clearTimeout(timer);
   }, [zoom, dragging]);
@@ -105,9 +113,9 @@ export function CardZoom({ large = false, big = false, view, attackTargets }: {
           ? <AbilityCard ability={card} sleeve={shown.sleeve} style={{ width }} />
           : useHeroShader && resolvedStyle
             ? <InteractiveCardStage cardStyle={resolvedStyle} name={shown.card.displayName ?? shown.card.name ?? ''} mode="auto" style={{ width }} />
-            : <CardFace card={card} size="large" sleeve={shown.sleeve} style={{ width }} />}
+            : <CardFace card={card} size="large" priority="high" sleeve={shown.sleeve} style={{ width }} />}
         {back && card.transformable && (
-          <CardFace card={back} face={showsBackFace(card) ? 'front' : 'back'} size="normal" sleeve={shown.sleeve} style={{ width: width * 0.62 }} />
+          <CardFace card={back} face={showsBackFace(card) ? 'front' : 'back'} size="normal" priority="high" sleeve={shown.sleeve} style={{ width: width * 0.62 }} />
         )}
       </div>
       {rules.length > 0 && (

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CardView } from '../../protocol/generated/views';
 import { api } from '../connection';
 import { CardFace } from '../ui/CardFace';
+import { warmCards } from '../ui/imageCache';
 import { Dialog } from '../ui/Dialog';
 import { useCardInfoStore } from './cardInfo';
 import { entryKey, printingOf, type PrintingRef } from './deckModel';
@@ -65,6 +66,12 @@ export function PrintingPicker({ name, current, onPick, onPickCard, onClose, des
     });
   }, [allCards, filter, released]);
 
+  useEffect(() => {
+    if (cards.length === 0) return;
+    warmCards(cards.slice(0, 24), ['normal'], 'high');
+    if (cards.length > 24) warmCards(cards.slice(24), ['normal'], 'low');
+  }, [cards]);
+
   return (
     <Dialog
       open={name !== null}
@@ -99,7 +106,7 @@ export function PrintingPicker({ name, current, onPick, onPickCard, onClose, des
             <p className={styles.note}>No printings match “{filter}”.</p>
           ) : (
             <div className={styles.grid}>
-              {cards.map((card: CardView) => {
+              {cards.map((card: CardView, index: number) => {
                 const printing = printingOf(card);
                 const key = entryKey(printing);
                 const on = key === current;
@@ -118,7 +125,7 @@ export function PrintingPicker({ name, current, onPick, onPickCard, onClose, des
                         onClose();
                       }}
                     >
-                      <CardFace card={card} size="normal" printed />
+                      <CardFace card={card} size="normal" priority={index < 18 ? 'eager' : 'lazy'} printed />
                       <span className={styles.caption}>
                         <b>{card.expansionSetCode}</b> #{card.cardNumber}
                         <small>{released.get(card.expansionSetCode)?.name}</small>

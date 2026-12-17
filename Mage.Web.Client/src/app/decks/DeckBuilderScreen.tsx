@@ -446,8 +446,8 @@ function Preview({ card, anchor, avoid, outside }: PreviewState) {
   return createPortal(
     <div className={styles.preview} style={{ left, top, width: span }} aria-hidden="true">
       <div className={styles.previewFaces}>
-        <CardFace card={card} size="large" style={{ width }} />
-        {back && <CardFace card={back} face="back" size="normal" style={{ width: width * 0.62 }} />}
+        <CardFace card={card} size="large" priority="high" style={{ width }} />
+        {back && <CardFace card={back} face="back" size="normal" priority="high" style={{ width: width * 0.62 }} />}
       </div>
     </div>,
     document.body,

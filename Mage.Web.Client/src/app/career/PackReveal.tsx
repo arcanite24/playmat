@@ -5,6 +5,7 @@ import type { CareerCard } from '../../protocol/generated/views';
 import { useT } from '../i18n';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
+import { warmCards } from '../ui/imageCache';
 import { useResolvedCardStyle } from '../ui/cardStyles';
 import { InteractiveCardStage } from '../ui/cardTreatments/InteractiveCardStage';
 import { TableLightScope } from '../ui/cardTreatments/TableLightScope';
@@ -92,6 +93,15 @@ export function PackReveal({ setName, setCode, cover, cards, fresh = [], packs =
   useEffect(() => {
     tear.current?.focus();
   }, []);
+  // Pre-decode every card in the pack while it is still sealed / tearing so flipping cards never flashes
+  useEffect(() => {
+    if (order.length === 0) return;
+    warmCards(
+      order.map((card) => ({ name: card.name, setCode: card.setCode, cardNumber: card.cardNumber })),
+      ['normal', 'large'],
+      'high',
+    );
+  }, [order]);
   useEffect(() => {
     if (done) finish.current?.focus();
   }, [done]);
@@ -329,7 +339,7 @@ function PackHeroCard({ card, mode }: { card: CareerCard; mode: 'auto' | 'intera
   if (resolved && (resolved.framed || resolved.finish !== 'matte' || resolved.layers.fg)) {
     return <InteractiveCardStage cardStyle={resolved} name={card.name ?? ''} mode={mode} />;
   }
-  return <CardFace card={ref} size="large" />;
+  return <CardFace card={ref} size="large" priority="high" />;
 }
 
 /** A turned card, big, beside the one the pointer is on: on whichever side has room. */
@@ -342,7 +352,7 @@ function Peek({ card, anchor }: { card: CareerCard; anchor: DOMRect }) {
   const top = Math.max(12, Math.min(window.innerHeight - height - 12, anchor.top + anchor.height / 2 - height / 2));
   return (
     <div className={styles.peek} style={{ left, top, width }} aria-hidden="true">
-      <CardFace card={{ name: card.name, setCode: card.setCode, cardNumber: card.cardNumber }} size="large" />
+      <CardFace card={{ name: card.name, setCode: card.setCode, cardNumber: card.cardNumber }} size="large" priority="high" />
     </div>
   );
 }

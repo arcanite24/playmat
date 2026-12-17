@@ -3,7 +3,8 @@ import { Images } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CardCriteria, CardView } from '../../protocol/generated/views';
 import { api } from '../connection';
-import { CardFace } from '../ui/CardFace';
+import { CardFace, type CardImagePriority } from '../ui/CardFace';
+import { warmCards } from '../ui/imageCache';
 import { CardFilterBar } from './CardFilterBar';
 import { InspectButton } from './CardInspect';
 import { useCardInfoStore } from './cardInfo';
@@ -137,8 +138,16 @@ export function Collection({ format, identity, counts, limitOf, onAdd, onRemove,
   );
   useEffect(() => remember(cards), [cards, remember]);
   useEffect(() => remember(extras), [extras, remember]);
+  useEffect(() => {
+    if (cards.length === 0) return;
+    warmCards(cards.slice(0, 24), ['normal'], 'high');
+    if (cards.length > 24) warmCards(cards.slice(24), ['normal'], 'low');
+  }, [cards]);
+  useEffect(() => {
+    if (extras.length > 0) warmCards(extras, ['normal'], 'low');
+  }, [extras]);
 
-  const tile = (card: CardView) => {
+  const tile = (card: CardView, index: number) => {
     const key = (card.name ?? '').toLowerCase();
     // when showing all printings, each tile represents its own exact release and must not be collapsed into one chosen printing
     const effective = showAllPrintings ? card : (chosenPrintings.get(key) ?? card);
@@ -146,6 +155,7 @@ export function Collection({ format, identity, counts, limitOf, onAdd, onRemove,
       <CollectionCard
         key={`${card.expansionSetCode}:${card.cardNumber}`}
         card={effective}
+        priority={index < 18 ? 'eager' : 'lazy'}
         count={counts.get(key) ?? 0}
         limit={limitOf(effective)}
         onAdd={onAdd}
@@ -243,8 +253,9 @@ export function Collection({ format, identity, counts, limitOf, onAdd, onRemove,
   );
 }
 
-const CollectionCard = memo(function CollectionCard({ card, count, limit, onAdd, onRemove, onPreview, onInspect, onChoosePrinting }: {
+const CollectionCard = memo(function CollectionCard({ card, priority, count, limit, onAdd, onRemove, onPreview, onInspect, onChoosePrinting }: {
   card: CardView;
+  priority: CardImagePriority;
   count: number;
   limit: number;
   onAdd(card: CardView): void;
@@ -279,7 +290,7 @@ const CollectionCard = memo(function CollectionCard({ card, count, limit, onAdd,
         }}
         aria-label={`${card.name}${count > 0 ? `, ${count} in deck` : ''}. Click to add, right-click to remove.`}
       >
-        <CardFace card={card} size="normal" />
+        <CardFace card={card} size="normal" priority={priority} />
         {count > 0 && (
           <span className={styles.copies} aria-hidden="true">
             {Number.isFinite(limit) && limit <= 4

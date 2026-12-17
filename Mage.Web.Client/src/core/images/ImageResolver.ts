@@ -84,6 +84,7 @@ export class ImageResolver {
   private linksPromise: Promise<void> | null = null;
   private batchTimer: ReturnType<typeof setTimeout> | null = null;
   private draining = false;
+  private hydrated = false;
   private lastRequestAt = 0;
   private version = 0;
   /** Settles once the stored links are in memory (at once without a store): see {@link hydrate}. */
@@ -95,7 +96,7 @@ export class ImageResolver {
       store: options.store ?? null,
       linksUrl: options.linksUrl ?? '/data/scryfall-links.json',
       minRequestIntervalMs: options.minRequestIntervalMs ?? 120,
-      batchDelayMs: options.batchDelayMs ?? 40,
+      batchDelayMs: options.batchDelayMs ?? 12,
       retryDelayMs: options.retryDelayMs ?? 1000,
       maxAgeMs: options.maxAgeMs ?? 30 * DAY,
       now: options.now ?? (() => Date.now()),
@@ -112,6 +113,7 @@ export class ImageResolver {
     const all = this.options.store?.getAll?.();
     if (!all) return Promise.resolve();
     return all.then((entries) => {
+      this.hydrated = true;
       const keys: string[] = [];
       for (const [key, entry] of entries) {
         if (this.memory.has(key) || this.isStale(entry)) continue;
@@ -160,6 +162,26 @@ export class ImageResolver {
       current.delete(listener);
       if (current.size === 0) this.keyListeners.delete(key);
     };
+  }
+
+  /**
+   * Pure synchronous lookup for an already-known image link without triggering network or IndexedDB requests.
+   * Used by CardFace to check whether another size of the same card is already decoded in memory.
+   */
+  resolveIfCached(card: CardImageRef, face: CardFace = 'front', size: ImageSize = 'normal'): string | null {
+    const exception = exceptionLink(card, face, this.links);
+    const direct = (() => {
+      if (exception) return toImageLink(exception, size);
+      if (isTokenImage(card)) return null;
+      const key = printingKey(card);
+      if (!key) return this.links && card.name ? namedImageLink(card, face, size) : null;
+      const cached = this.memory.get(key);
+      if (!cached || this.isStale(cached)) return null;
+      if (cached.notFound) return namedImageLink(card, face, size);
+      const uris = face === 'back' ? cached.back ?? cached.front : cached.front;
+      return uris?.[size] ?? uris?.normal ?? uris?.large ?? namedImageLink(card, face, size);
+    })();
+    return typeof direct === 'string' ? proxiedScryfallUrl(direct, this.options.imageProxy) : null;
   }
 
   /**
@@ -254,7 +276,8 @@ export class ImageResolver {
       this.queue.push({ key, set, number });
       this.scheduleBatch();
     };
-    if (!store) {
+    // Once hydrate() has loaded the full store into memory, any miss is guaranteed absent from IndexedDB too
+    if (!store || this.hydrated) {
       enqueue();
       return;
     }
@@ -270,7 +293,16 @@ export class ImageResolver {
   }
 
   private scheduleBatch(): void {
-    if (this.batchTimer || this.draining) return;
+    if (this.draining) return;
+    if (this.queue.length >= MAX_BATCH) {
+      if (this.batchTimer) {
+        clearTimeout(this.batchTimer);
+        this.batchTimer = null;
+      }
+      void this.drain();
+      return;
+    }
+    if (this.batchTimer) return;
     this.batchTimer = setTimeout(() => {
       this.batchTimer = null;
       void this.drain();

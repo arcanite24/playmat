@@ -198,9 +198,12 @@ import { gzipSync } from 'node:zlib';
 // Legacy Archive capsule vault, and cardStyleFx setting). Measured entry 93.4 kB, initial 230.4 kB, app 1055.1 kB
 // app raised 2026-12-17 from 1065 kB for the lazy /updates screen (bento announcements hub, DiscordMark, and en/es
 // strings). Measured entry 95.3 kB, initial 232.3 kB (both under budget), app 1066.1 kB
+// entry/initial raised 2026-12-17 for zero-flash card image pipeline (CardFace decode-before-swap and cross-size
+// fallback, LRU decoded bitmap retention in imageCache, pure cached lookup in ImageResolver). Measured entry 96.8 kB,
+// initial 233.9 kB, app 1068.8 kB
 const BUDGET_KB = {
-  entry: 96,
-  initial: 234,
+  entry: 98,
+  initial: 236,
   app: 1072,
 };
 

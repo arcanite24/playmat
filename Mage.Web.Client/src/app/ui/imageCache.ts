@@ -1,5 +1,6 @@
 import { imageResolver } from '../../core/images/useCardImage';
-import type { CardImageRef, ImageSize } from '../../core/images/imageLinks';
+import { showsBackFace, type CardFace, type CardImageRef, type ImageSize } from '../../core/images/imageLinks';
+import type { ResolvedCardStyle } from './cardTreatments/types';
 import { DEVICE_PICTURES, storePictures } from '../nativePictures';
 
 /**
@@ -8,15 +9,18 @@ import { DEVICE_PICTURES, storePictures } from '../nativePictures';
  */
 const decoded = new Set<string>();
 const pending = new Map<string, Promise<void>>();
-/** keep decoded bitmaps referenced so the browser keeps them warm; two 75-card decks at three sizes fit */
-const held: HTMLImageElement[] = [];
-export const MAX_HELD = 1200;
+/**
+ * LRU map of detached HTMLImageElement handles keeping decoded bitmaps alive in the browser's memory cache so moving
+ * cards across zones, turning binder pages, or re-opening zooms never triggers a re-decode hitch.
+ */
+const held = new Map<string, HTMLImageElement>();
+export const MAX_HELD = 1500;
 
 /**
  * Warming waits its turn: at most this many pictures download at once, at low fetch priority, so a whole deck being
  * warmed never holds up the pictures the screen is showing right now (those load through their own <img>).
  */
-export const MAX_WARMING = 4;
+export const MAX_WARMING = 6;
 export type WarmPriority = 'high' | 'low';
 interface Waiting {
   src: string;
@@ -29,33 +33,120 @@ let active = 0;
 /** pictures already asked of the browser's cache, so a card re-rendering doesn't ask again */
 const probed = new Set<string>();
 
+function hold(src: string, image: HTMLImageElement) {
+  if (held.has(src)) held.delete(src);
+  held.set(src, image);
+  if (held.size > MAX_HELD) {
+    const oldest = held.keys().next().value;
+    if (oldest !== undefined) held.delete(oldest);
+  }
+}
+
+function touchHeld(src: string) {
+  const existing = held.get(src);
+  if (!existing) return;
+  held.delete(src);
+  held.set(src, existing);
+}
+
 /**
  * Whether a picture can show on the first frame: decoded earlier this session, or ready in the browser's image cache
  * (an earlier visit, another tab). An image the browser has in memory reports `complete` as soon as its src is set;
  * one it doesn't is let go at once, so probing never downloads a picture the card face would load lazily.
  */
 export function isDecoded(src: string): boolean {
-  if (decoded.has(src)) return true;
+  if (decoded.has(src)) {
+    touchHeld(src);
+    return true;
+  }
   if (probed.has(src) || typeof Image === 'undefined') return false;
   probed.add(src);
   const image = new Image();
   image.src = src;
   if (image.complete && image.naturalWidth > 0) {
     decoded.add(src);
-    hold(image);
+    hold(src, image);
     return true;
   }
   image.src = '';
   return false;
 }
 
-function hold(image: HTMLImageElement) {
-  held.push(image);
-  if (held.length > MAX_HELD) held.shift();
-}
-
+/**
+ * Marks a URL as decoded in this session and pins a clean detached handle in the LRU map if the browser already has
+ * it complete in memory (without retaining any React-rendered DOM node).
+ */
 export function markDecoded(src: string) {
   decoded.add(src);
+  if (held.has(src)) {
+    touchHeld(src);
+    return;
+  }
+  if (typeof Image === 'undefined') return;
+  const pin = new Image();
+  pin.src = src;
+  if (pin.complete && pin.naturalWidth > 0) {
+    hold(src, pin);
+  } else {
+    pin.src = '';
+  }
+}
+
+export interface DecodedCardMatch {
+  /** Already-decoded URL ready to paint on frame 0 with zero flash. */
+  src: string;
+  /** True when this decoded image is at least as sharp as the requested size (no upgrade fetch needed). */
+  sufficient: boolean;
+}
+
+const SUFFICIENT_SIZES: Record<ImageSize, readonly ImageSize[]> = {
+  small: ['small', 'normal', 'large'],
+  normal: ['normal', 'large'],
+  large: ['large'],
+  art_crop: ['art_crop'],
+  png: ['png'],
+};
+
+const FALLBACK_SIZES: Record<ImageSize, readonly ImageSize[]> = {
+  small: [],
+  normal: ['small'],
+  large: ['normal', 'small'],
+  art_crop: [],
+  png: [],
+};
+
+function tryImageResolver() {
+  try {
+    return typeof imageResolver === 'function' ? imageResolver() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Synchronous check for any already-decoded image of the same card and face:
+ * - Equal or higher resolution (`sufficient: true`): use directly with zero network cost (e.g., hand `normal`
+ *   satisfies battlefield `small` immediately and crisply).
+ * - Lower resolution (`sufficient: false`): show immediately on frame 0 while the target size decodes in the
+ *   background and swaps in seamlessly (e.g., binder `normal` fills hover `large` with zero blank frame).
+ */
+export function resolveDecodedFallback(
+  card: CardImageRef | null | undefined,
+  face: CardFace,
+  size: ImageSize,
+): DecodedCardMatch | null {
+  if (!card) return null;
+  const resolver = tryImageResolver();
+  if (typeof resolver?.resolveIfCached !== 'function') return null;
+  for (const candidate of SUFFICIENT_SIZES[size]) {
+    const src = resolver.resolveIfCached(card, face, candidate);
+    if (src && isDecoded(src)) return { src, sufficient: true };
+  }
+  for (const candidate of FALLBACK_SIZES[size]) {
+    const src = resolver.resolveIfCached(card, face, candidate);
+    if (src && isDecoded(src)) return { src, sufficient: false };
+  }
+  return null;
 }
 
 /**
@@ -63,7 +154,10 @@ export function markDecoded(src: string) {
  * before a match), which only downloads while the browser has nothing better to do.
  */
 export function warmImage(src: string, priority: WarmPriority = 'high'): Promise<void> {
-  if (decoded.has(src)) return Promise.resolve();
+  if (decoded.has(src)) {
+    touchHeld(src);
+    return Promise.resolve();
+  }
   const existing = pending.get(src);
   if (existing) {
     if (priority === 'high') promote(src);
@@ -77,6 +171,34 @@ export function warmImage(src: string, priority: WarmPriority = 'high'): Promise
   pending.set(src, done);
   pump();
   return done;
+}
+
+/**
+ * Downloads and decodes `src` off the main thread immediately (bypassing the background warm queue) so a visible card
+ * upgrading from a lower-res placeholder or switching sizes swaps atomically with zero blank frame.
+ */
+export async function decodeImageNow(src: string, priority: 'high' | 'auto' = 'auto'): Promise<boolean> {
+  if (isDecoded(src)) return true;
+  if (typeof Image === 'undefined') return false;
+  try {
+    const image = new Image();
+    image.decoding = 'async';
+    if (priority === 'high') (image as HTMLImageElement & { fetchPriority?: string }).fetchPriority = 'high';
+    image.src = src;
+    if (typeof image.decode === 'function') {
+      await image.decode();
+    } else {
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error('load failed'));
+      });
+    }
+    decoded.add(src);
+    hold(src, image);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function firstLow(): number {
@@ -111,7 +233,7 @@ async function load(src: string, priority: WarmPriority): Promise<void> {
     image.src = src;
     await image.decode();
     decoded.add(src);
-    hold(image);
+    hold(src, image);
   } catch {
     // a picture that fails here is tried again by the card face that shows it
   } finally {
@@ -128,6 +250,27 @@ const STORED_SIZES: ImageSize[] = ['small', 'normal', 'large', 'art_crop'];
  * `normal` for the hand, wide permanents and the stack, `large` for zoom and card detail.
  */
 export const MATCH_SIZES: ImageSize[] = ['small', 'normal', 'large'];
+
+/**
+ * Warms all art and layer assets of an Atelier card style (base art, foreground pop-out, diorama planes, foil mask,
+ * fx map) so hovering or inspecting a styled card has zero texture pop-in.
+ */
+export function warmStyleLayers(style: ResolvedCardStyle | null | undefined, priority: WarmPriority = 'low') {
+  if (!style) return;
+  const urls = [
+    style.art,
+    style.layers.fg,
+    style.layers.bg,
+    style.layers.mg,
+    style.layers.frame,
+    style.layers.vfx,
+    style.layers.foilMask,
+    style.layers.fx,
+  ];
+  for (const url of urls) {
+    if (url) void warmImage(url, priority);
+  }
+}
 
 /**
  * Warm every picture of these cards at the sizes the match shows (board and zoom). Links that are still being looked
@@ -168,28 +311,55 @@ export function warmDeck(deck: Parameters<typeof deckPictures>[0]) {
  */
 export function storeCards(cards: Iterable<CardImageRef>) {
   if (DEVICE_PICTURES) watchLinks(cards, [], () => undefined);
-  else imageResolver().prefetch(cards);
+  else tryImageResolver()?.prefetch(cards);
+}
+
+type WarmableCard = CardImageRef & { transformable?: boolean; secondCardFace?: CardImageRef };
+
+function dedupeKey(card: WarmableCard): string {
+  return `${card.expansionSetCode ?? card.setCode ?? ''}:${card.cardNumber ?? ''}:${card.name ?? ''}:${showsBackFace(card) ? 'b' : 'f'}:${card.transformable ? 't' : ''}`;
 }
 
 /** Calls `onLink` with each card's link at each size as the resolver learns them; device storage rides along. */
-function watchLinks(cards: Iterable<CardImageRef>, sizes: ImageSize[], onLink: (src: string) => void) {
-  const resolver = imageResolver();
-  const list = [...cards];
-  resolver.prefetch(list);
-  const remaining = new Set(list);
+function watchLinks(cards: Iterable<WarmableCard>, sizes: ImageSize[], onLink: (src: string) => void) {
+  const resolver = tryImageResolver();
+  if (!resolver) return;
+  const unique: WarmableCard[] = [];
+  const seenKeys = new Set<string>();
+  for (const card of cards) {
+    const key = dedupeKey(card);
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    unique.push(card);
+  }
+  if (unique.length === 0) return;
+  resolver.prefetch(unique);
+  const remaining = new Set(unique);
   const wanted = DEVICE_PICTURES ? [...new Set([...sizes, ...STORED_SIZES])] : sizes;
   const tryWarm = () => {
     const store: string[] = [];
     const found: string[][] = sizes.map(() => []);
     for (const card of remaining) {
       let resolved = true;
-      for (const size of wanted) {
-        const src = resolver.resolve(card, 'front', size);
-        if (typeof src === 'string') {
-          const index = sizes.indexOf(size);
-          if (index >= 0) found[index].push(src);
-          if (DEVICE_PICTURES) store.push(src);
-        } else if (src === null) resolved = false;
+      const faces: CardFace[] = card.transformable || card.secondCardFace
+        ? ['front', 'back']
+        : [showsBackFace(card) ? 'back' : 'front'];
+      for (const face of faces) {
+        // if normal or large is already decoded for this card+face, skip warming small (CardFace reuses the sharper bitmap)
+        const normalAlreadyDecoded = typeof resolver.resolveIfCached === 'function'
+          && (['normal', 'large'] as const).some((s) => {
+            const url = resolver.resolveIfCached(card, face, s);
+            return Boolean(url && decoded.has(url));
+          });
+        for (const size of wanted) {
+          if (size === 'small' && normalAlreadyDecoded && !DEVICE_PICTURES) continue;
+          const src = resolver.resolve(card, face, size);
+          if (typeof src === 'string') {
+            const index = sizes.indexOf(size);
+            if (index >= 0) found[index].push(src);
+            if (DEVICE_PICTURES) store.push(src);
+          } else if (src === null) resolved = false;
+        }
       }
       if (resolved) remaining.delete(card);
     }

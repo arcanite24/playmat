@@ -14,6 +14,7 @@ import { useEvents } from '../stores/events';
 import { useSession } from '../stores/session';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
+import { warmCards } from '../ui/imageCache';
 import { Dialog } from '../ui/Dialog';
 import { curveColumns, faceOf, poolEntry, type PoolCard } from './pool';
 import styles from './Draft.module.css';
@@ -86,6 +87,11 @@ export function DraftScreen() {
     setSelected(null);
     setPreview(null);
   }
+  useEffect(() => {
+    if (booster.length === 0) return;
+    warmCards(booster, ['normal'], 'high');
+    warmCards(booster, ['large'], 'low');
+  }, [booster]);
 
   const confirm = (cardId: string | null) => {
     if (cardId && draft?.picking) void pick(draftId, cardId);
@@ -284,8 +290,8 @@ function DraftPreview({ card, anchor }: { card: CardView; anchor: DOMRect }) {
   return createPortal(
     <div className={styles.preview} style={{ left, top, width: span }} aria-hidden="true">
       <div className={styles.previewFaces}>
-        <CardFace card={card} size="large" style={{ width }} />
-        {back && <CardFace card={back} face="back" size="normal" style={{ width: width * 0.62 }} />}
+        <CardFace card={card} size="large" priority="high" style={{ width }} />
+        {back && <CardFace card={back} face="back" size="normal" priority="high" style={{ width: width * 0.62 }} />}
       </div>
     </div>,
     document.body,

@@ -15,6 +15,7 @@ import { registerMessages, useT } from '../i18n';
 import eventMessages from '../i18n/en/events';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
+import { warmCards } from '../ui/imageCache';
 import { BASICS, countBasics, initialMain, isBasic, toDeckLists, type BasicName } from './buildDeck';
 import { applyPlan } from '../../core/decks/sideboardPlans';
 import { curveColumns, faceOf, poolEntry, poolKey, type PoolCard } from './pool';
@@ -63,6 +64,9 @@ function Builder({ construct }: { construct: ConstructState }) {
   const [screenEl, setScreenEl] = useState<HTMLDivElement | null>(null);
   const entries = useMemo(() => pool.map(poolEntry), [pool]);
   const info = useCardInfo(entries);
+  useEffect(() => {
+    if (pool.length > 0) warmCards(pool, ['normal'], 'low');
+  }, [pool]);
   const cardsById = useMemo(() => {
     const map = new Map<string, PoolCard>();
     for (const card of pool) if (card.id) map.set(card.id, card);
@@ -315,8 +319,8 @@ function BuildPreview({ card, anchor }: { card: CardView; anchor: DOMRect }) {
   return createPortal(
     <div className={styles.preview} style={{ left, top, width: span }} aria-hidden="true">
       <div className={styles.previewFaces}>
-        <CardFace card={card} size="large" style={{ width }} />
-        {back && <CardFace card={back} face="back" size="normal" style={{ width: width * 0.62 }} />}
+        <CardFace card={card} size="large" priority="high" style={{ width }} />
+        {back && <CardFace card={back} face="back" size="normal" priority="high" style={{ width: width * 0.62 }} />}
       </div>
     </div>,
     document.body,

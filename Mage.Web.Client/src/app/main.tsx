@@ -193,7 +193,10 @@ const router = createBrowserRouter([
 
 /** How long the first paint waits for the stored picture links; past it, cards learn their pictures as they arrive. */
 const PICTURE_LINKS_WAIT_MS = 400;
-const pictureLinks = Promise.race([imageResolver().ready, new Promise<void>((resolve) => setTimeout(resolve, PICTURE_LINKS_WAIT_MS))]);
+const resolver = imageResolver();
+// kick off /data/scryfall-links.json immediately in parallel with IndexedDB hydration
+resolver.linksLoaded();
+const pictureLinks = Promise.race([resolver.ready, new Promise<void>((resolve) => setTimeout(resolve, PICTURE_LINKS_WAIT_MS))]);
 
 // a Spanish (or other non-English) player's catalog loads first, so the first paint is already in their language; and
 // the picture links stored on this device, so a card already seen shows its picture on the first frame, not a blank
