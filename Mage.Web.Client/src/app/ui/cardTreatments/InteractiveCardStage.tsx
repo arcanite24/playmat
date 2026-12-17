@@ -50,10 +50,6 @@ export function InteractiveCardStage({
     const applyVars = (x: number, y: number) => {
       el.style.setProperty('--mx', x.toFixed(4));
       el.style.setProperty('--my', y.toFixed(4));
-      el.style.setProperty('--px', `${(50 + x * 44).toFixed(2)}%`);
-      el.style.setProperty('--py', `${(50 + y * 44).toFixed(2)}%`);
-      el.style.setProperty('--fx', `${(50 + x * 30).toFixed(2)}%`);
-      el.style.setProperty('--fy', `${(50 + y * 30).toFixed(2)}%`);
     };
 
     if (still) {
@@ -65,7 +61,12 @@ export function InteractiveCardStage({
 
     let raf = 0;
     const started = performance.now();
+    let lastNow = started;
     const tick = (now: number) => {
+      raf = 0;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
       const t = (now - started) / 1000;
       let goalX: number;
       let goalY: number;
@@ -83,15 +84,38 @@ export function InteractiveCardStage({
         goalY = Math.cos(t * 0.56) * 0.20 - 0.10;
       }
 
-      const ease = mode === 'interactive' && pointerRef.current.active ? 0.16 : 0.08;
-      tiltRef.current.x += (goalX - tiltRef.current.x) * ease;
-      tiltRef.current.y += (goalY - tiltRef.current.y) * ease;
+      const speed = mode === 'interactive' && pointerRef.current.active ? 10.5 : 5.0;
+      const alpha = 1 - Math.exp(-speed * dt);
+      tiltRef.current.x += (goalX - tiltRef.current.x) * alpha;
+      tiltRef.current.y += (goalY - tiltRef.current.y) * alpha;
       applyVars(tiltRef.current.x, tiltRef.current.y);
       raf = requestAnimationFrame(tick);
     };
 
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else if (!raf) {
+        lastNow = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+
+    if (typeof document === 'undefined' || !document.hidden) {
+      raf = requestAnimationFrame(tick);
+    }
+    return () => {
+      cancelAnimationFrame(raf);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
   }, [mode, still]);
 
   const onMove = (event: ReactPointerEvent<HTMLDivElement>) => {

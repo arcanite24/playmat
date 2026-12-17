@@ -46,7 +46,7 @@
   object-fit: cover;
   pointer-events: none;
   transform: translate3d(calc(var(--mx, 0) * 14px), calc(var(--my, 0) * 10px), 26px) scale(1.02);
-  filter: drop-shadow(calc(var(--mx, 0) * -10px) 12px 14px rgb(0 0 0 / 0.55));
+  filter: drop-shadow(0 12px 14px rgb(0 0 0 / 0.55));
   will-change: transform;
 }
 
@@ -98,13 +98,15 @@
 
 .planeBg {
   overflow: hidden;
-  transform: translate3d(calc(var(--mx, 0) * -6px), calc(var(--my, 0) * -4px), 0) scale(1.06);
+  translate: calc(var(--mx, 0) * -6px) calc(var(--my, 0) * -4px) 0;
+  transform: scale(1.06);
 }
 
 .planeMg {
   overflow: hidden;
   pointer-events: none;
-  transform: translate3d(calc(var(--mx, 0) * -2.5px), calc(var(--my, 0) * -1.8px), 0) scale(1.03);
+  translate: calc(var(--mx, 0) * -2.5px) calc(var(--my, 0) * -1.8px) 0;
+  transform: scale(1.03);
 }
 
 .planeFrame {
@@ -123,8 +125,9 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
-  transform: translate3d(calc(var(--mx, 0) * 7px), calc(var(--my, 0) * 5px), 16px) scale(1.012);
-  filter: drop-shadow(calc(var(--mx, 0) * -8px) 10px 12px rgb(0 0 0 / 0.52));
+  translate: calc(var(--mx, 0) * 7px) calc(var(--my, 0) * 5px) 0;
+  transform: translateZ(16px) scale(1.012);
+  filter: drop-shadow(0 10px 12px rgb(0 0 0 / 0.52));
 }
 
 .fgFinishClip {
@@ -144,7 +147,8 @@
   height: 100%;
   object-fit: cover;
   pointer-events: none;
-  transform: translate3d(calc(var(--mx, 0) * 11px), calc(var(--my, 0) * 8px), 24px) scale(1.018);
+  translate: calc(var(--mx, 0) * 11px) calc(var(--my, 0) * 8px) 0;
+  transform: translateZ(24px) scale(1.018);
   opacity: 0.92;
 }
 
@@ -160,6 +164,7 @@
 }
 
 .exploded .plane {
+  translate: 0 0 0;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.28), 0 18px 34px rgb(0 0 0 / 0.45);
 }
 

@@ -436,11 +436,15 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
       data-object-id={card.id}
       data-hidden={faceDown || undefined}
     >
-      <div ref={handTiltRef} className={styles.handTilt}>
-        <div className={styles.handTiltInner}>
-          <CardFace card={card} sleeve={sleeve} hidden={faceDown} />
+      {canTiltInHand ? (
+        <div ref={handTiltRef} className={styles.handTilt}>
+          <div className={styles.handTiltInner}>
+            <CardFace card={card} sleeve={sleeve} hidden={faceDown} />
+          </div>
         </div>
-      </div>
+      ) : (
+        <CardFace card={card} sleeve={sleeve} hidden={faceDown} />
+      )}
       {!faceDown && clickable && index < 10 && <kbd className={[styles.keyHint, hints ? styles.keyHintShown : ''].join(' ')} aria-hidden="true">{(index + 1) % 10}</kbd>}
       {fromZone && <span className={styles.fromZone} aria-hidden="true">{ZONE_TAG[fromZone]}</span>}
       {revealed && (
