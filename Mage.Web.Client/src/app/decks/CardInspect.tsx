@@ -64,9 +64,9 @@ export function CardInspect({ card, onClose }: { card: CardView | null; onClose(
                   className={styles.inspectFace}
                 />
               ) : (
-                <CardFace card={card} size="large" printed={asPrinted} className={styles.inspectFace} />
+                <CardFace card={card} size="large" priority="high" printed={asPrinted} className={styles.inspectFace} />
               )}
-              {back && <CardFace card={back} face="back" size="large" className={styles.inspectFace} />}
+              {back && <CardFace card={back} face="back" size="large" priority="high" className={styles.inspectFace} />}
             </div>
             {wornStyle && (
               <div className={styles.inspectMeta}>

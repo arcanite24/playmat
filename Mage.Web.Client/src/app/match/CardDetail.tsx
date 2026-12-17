@@ -284,7 +284,7 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
                       exploded={exploded}
                     />
                   )
-                  : <CardFace card={card} face={backFace && !showsBackFace(live) ? 'back' : 'front'} size="large" sleeve={sleeve} printed={asPrinted} />}
+                  : <CardFace card={card} face={backFace && !showsBackFace(live) ? 'back' : 'front'} size="large" priority="high" sleeve={sleeve} printed={asPrinted} />}
             </div>
             {showInteractiveShader && wornStyle && (
               <div className={styles.styleBadge}>

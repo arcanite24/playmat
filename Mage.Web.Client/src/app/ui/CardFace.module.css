@@ -27,6 +27,7 @@
   overflow: hidden;
   border-radius: var(--card-radius) / calc(var(--card-radius) * 63 / 88);
   background: var(--card-void);
+  contain: layout style paint;
 }
 
 .image {
@@ -38,9 +39,9 @@
   opacity: 0;
 }
 
-/* only a picture that kept the card waiting fades in; a cached one is simply there */
+/* only a cold-loaded picture that kept the card waiting fades in; cached or warmed ones paint on frame 0 */
 [data-fade] :is(.image, .landBand, .styleOverlay) {
-  transition: opacity var(--dur-place) linear;
+  transition: opacity 110ms ease-out;
 }
 
 [data-loaded] .image {
@@ -89,9 +90,9 @@
   container-type: inline-size;
 }
 
-/* the frame of a card whose picture is on its way: hidden for a moment, then printed */
+/* the frame of a card whose picture is on its way: hidden briefly so cached hits never flash it, then readable fast */
 .late {
-  animation: frame-late 180ms linear 700ms both;
+  animation: frame-late 140ms ease-out 180ms both;
 }
 
 @keyframes frame-late {

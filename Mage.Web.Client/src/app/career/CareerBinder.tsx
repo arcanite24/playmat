@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { useSession } from '../stores/session';
 import { IconButton } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
+import { warmCards } from '../ui/imageCache';
 import { useCareerSetProgress } from './careerData';
 import { PLAYSET } from './careerModel';
 import { ProgressBar } from './CareerScreen';
@@ -113,6 +114,17 @@ function SetPages({ set, owned, fresh, onPick }: {
 
   const left = pages[safeSpread * 2] ?? [];
   const right = pages[safeSpread * 2 + 1] ?? [];
+  // Warm the open spread immediately and pre-warm the adjacent spreads in the background so turning pages is instant
+  useEffect(() => {
+    const current = [...(pages[safeSpread * 2] ?? []), ...(pages[safeSpread * 2 + 1] ?? [])];
+    if (current.length > 0) warmCards(current, ['normal'], 'high');
+    const next = [...(pages[(safeSpread + 1) * 2] ?? []), ...(pages[(safeSpread + 1) * 2 + 1] ?? [])];
+    const prev = safeSpread > 0
+      ? [...(pages[(safeSpread - 1) * 2] ?? []), ...(pages[(safeSpread - 1) * 2 + 1] ?? [])]
+      : [];
+    const adjacent = [...next, ...prev];
+    if (adjacent.length > 0) warmCards(adjacent, ['normal'], 'low');
+  }, [pages, safeSpread]);
   return (
     <section className={styles.book} aria-labelledby="binder-set">
       <header className={styles.bookHead}>

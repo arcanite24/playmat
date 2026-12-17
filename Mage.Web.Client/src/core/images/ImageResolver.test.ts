@@ -190,6 +190,11 @@ describe('ImageResolver', () => {
     expect(get).not.toHaveBeenCalledWith('m10/146');
     // a stale link is not taken: the card is looked up again
     expect(resolver.resolve({ name: 'Old Card', expansionSetCode: 'M10', cardNumber: '1' })).toBeNull();
+    // once getAll() hydrated the store, misses enqueue directly without per-card IndexedDB get() calls
+    expect(get).not.toHaveBeenCalledWith('m10/1');
+    expect(resolver.resolveIfCached({ name: 'Lightning Bolt', expansionSetCode: 'M10', cardNumber: '146' })).toBe('cached-bolt');
+    // resolveIfCached is a pure read and never queues network requests
+    expect(resolver.resolveIfCached({ name: 'Uncached Card', expansionSetCode: 'M10', cardNumber: '999' })).toBeNull();
   });
 
   test('normalizes XMage collector numbers like the desktop client', () => {

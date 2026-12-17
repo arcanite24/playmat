@@ -4,7 +4,8 @@ import type { CardImageRef, ImageSize } from '../../core/images/imageLinks';
 const resolver = {
   prefetch: vi.fn(),
   subscribe: vi.fn(() => () => undefined),
-  resolve: vi.fn((card: CardImageRef, _face: string, size: ImageSize) => `/img/${card.name}-${size}.jpg`),
+  resolve: vi.fn((card: CardImageRef, face: string, size: ImageSize) => `/img/${card.name}-${face}-${size}.jpg`),
+  resolveIfCached: vi.fn((card: CardImageRef, face: string, size: ImageSize) => `/img/${card.name}-${face}-${size}.jpg`),
 };
 vi.mock('../../core/images/useCardImage', () => ({ imageResolver: () => resolver }));
 vi.mock('../nativePictures', () => ({ DEVICE_PICTURES: false, storePictures: vi.fn() }));
@@ -57,11 +58,32 @@ describe('warmCards', () => {
       await settle();
     }
     expect(seen).toEqual([
-      '/img/A-small.jpg', '/img/B-small.jpg',
-      '/img/A-normal.jpg', '/img/B-normal.jpg',
-      '/img/A-large.jpg', '/img/B-large.jpg',
+      '/img/A-front-small.jpg', '/img/B-front-small.jpg',
+      '/img/A-front-normal.jpg', '/img/B-front-normal.jpg',
+      '/img/A-front-large.jpg', '/img/B-front-large.jpg',
     ]);
-    expect(cache.isDecoded('/img/B-small.jpg')).toBe(true);
+    expect(cache.isDecoded('/img/B-front-small.jpg')).toBe(true);
+  });
+
+  it('warms both faces of transformable double-faced cards and skips small when normal is already decoded', async () => {
+    const cache = await freshCache();
+    cache.markDecoded('/img/Delver-front-normal.jpg');
+    cache.warmCards([{ name: 'Delver', transformable: true } as CardImageRef & { transformable: boolean }]);
+    await settle();
+    const seen: string[] = [];
+    while (loads.length > 0) {
+      const batch = loads;
+      loads = [];
+      seen.push(...batch.map((load) => load.src));
+      batch.forEach((load) => load.finish());
+      await settle();
+    }
+    expect(seen).toEqual([
+      '/img/Delver-back-small.jpg',
+      '/img/Delver-back-normal.jpg',
+      '/img/Delver-front-large.jpg',
+      '/img/Delver-back-large.jpg',
+    ]);
   });
 });
 
@@ -129,8 +151,33 @@ describe('deckPictures', () => {
     const cache = await freshCache();
     cache.warmDeck({ cards: [{ cardName: 'Forest' }], sideboard: [{ cardName: 'Duress' }] });
     await settle();
-    expect(loads.map((load) => load.src)).toEqual(['/img/Forest-small.jpg', '/img/Duress-small.jpg', '/img/Forest-normal.jpg', '/img/Duress-normal.jpg']);
+    expect(loads.map((load) => load.src)).toEqual([
+      '/img/Forest-front-small.jpg',
+      '/img/Duress-front-small.jpg',
+      '/img/Forest-front-normal.jpg',
+      '/img/Duress-front-normal.jpg',
+      '/img/Forest-front-large.jpg',
+      '/img/Duress-front-large.jpg',
+    ]);
     expect(loads.every((load) => load.fetchPriority === 'low')).toBe(true);
+  });
+});
+
+describe('resolveDecodedFallback', () => {
+  it('reuses a higher-res decoded image directly for small, and uses a lower-res decoded image as an instant placeholder for large', async () => {
+    const cache = await freshCache();
+    const bolt = { name: 'Bolt', expansionSetCode: 'M10', cardNumber: '146' };
+    expect(cache.resolveDecodedFallback(bolt, 'front', 'large')).toBeNull();
+
+    cache.markDecoded('/img/Bolt-front-normal.jpg');
+    expect(cache.resolveDecodedFallback(bolt, 'front', 'small')).toEqual({
+      src: '/img/Bolt-front-normal.jpg',
+      sufficient: true,
+    });
+    expect(cache.resolveDecodedFallback(bolt, 'front', 'large')).toEqual({
+      src: '/img/Bolt-front-normal.jpg',
+      sufficient: false,
+    });
   });
 });
 

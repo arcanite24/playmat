@@ -107,9 +107,9 @@
       "share": 16.7,
       "cards": 60,
       "cover": {
-        "name": "Badgermole Cub",
-        "setCode": "TLA",
-        "cardNumber": "167"
+        "name": "Sheoldred, the Apocalypse",
+        "setCode": "DMU",
+        "cardNumber": "107"
       },
       "source": "https://www.mtggoldfish.com/archetype/pioneer-golgari-midrange",
       "tier": "meta"

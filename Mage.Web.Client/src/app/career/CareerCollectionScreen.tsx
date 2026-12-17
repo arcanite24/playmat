@@ -8,7 +8,8 @@ import { registerMessages, useT, type MessageKey } from '../i18n';
 import messages from '../i18n/en/career';
 import { notify } from '../stores/toasts';
 import { Button } from '../ui/Button';
-import { CardFace } from '../ui/CardFace';
+import { CardFace, type CardImagePriority } from '../ui/CardFace';
+import { warmCards } from '../ui/imageCache';
 import { Dialog } from '../ui/Dialog';
 import { CareerBinder } from './CareerBinder';
 import { collectionPlaysetCount, isMissingPlayset, type BinderCard } from './binderModel';
@@ -79,9 +80,14 @@ export function CareerCollectionScreen() {
       && (!rarity || card.rarity === rarity)
       && (!missingPlayset || isMissingPlayset(card.name, owned))), [search.data, rarity, missingPlayset, owned]);
 
+  const cards = everything ? found : mine;
+  useEffect(() => {
+    if (view !== 'search' || cards.length === 0) return;
+    warmCards(cards.slice(0, 24), ['normal'], 'high');
+    if (cards.length > 24) warmCards(cards.slice(24, 60), ['normal'], 'low');
+  }, [view, cards]);
   if (state.isPending) return <p className={styles.note}>{t('career.loading')}</p>;
   if (!profile) return <Navigate to="/career" replace />;
-  const cards = everything ? found : mine;
   const total = (collection.data ?? []).reduce((sum, card) => sum + (card.count ?? 0), 0);
 
   return (
@@ -126,8 +132,14 @@ export function CareerCollectionScreen() {
               <p className={styles.note}>{t('career.collection.empty')}</p>
             ) : (
               <ul className={styles.grid}>
-                {cards.map((card) => (
-                  <OwnedCard key={`${card.setCode}:${card.cardNumber}`} card={card} count={owned.get(card.name.toLowerCase()) ?? 0} onPick={setCrafting} />
+                {cards.map((card, index) => (
+                  <OwnedCard
+                    key={`${card.setCode}:${card.cardNumber}`}
+                    card={card}
+                    priority={index < 24 ? 'eager' : 'lazy'}
+                    count={owned.get(card.name.toLowerCase()) ?? 0}
+                    onPick={setCrafting}
+                  />
                 ))}
               </ul>
             )}
@@ -140,12 +152,12 @@ export function CareerCollectionScreen() {
   );
 }
 
-const OwnedCard = memo(function OwnedCard({ card, count, onPick }: { card: Printing; count: number; onPick(card: Printing): void }) {
+const OwnedCard = memo(function OwnedCard({ card, priority, count, onPick }: { card: Printing; priority: CardImagePriority; count: number; onPick(card: Printing): void }) {
   const t = useT();
   return (
     <li>
       <button type="button" className={[styles.tile, count === 0 ? styles.tileUnowned : ''].join(' ')} onClick={() => onPick(card)} aria-label={`${card.name}, ${t('career.owned', { count, max: PLAYSET })}`}>
-        <CardFace card={{ name: card.name, setCode: card.setCode, cardNumber: card.cardNumber }} size="normal" />
+        <CardFace card={{ name: card.name, setCode: card.setCode, cardNumber: card.cardNumber }} size="normal" priority={priority} />
         <span className={styles.pips} aria-hidden="true">
           {Array.from({ length: PLAYSET }, (_, i) => <i key={i} className={i < count ? styles.pipOn : styles.pipOff} />)}
         </span>
