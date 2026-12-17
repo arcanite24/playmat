@@ -105,7 +105,7 @@
   margin: 0;
   font-family: var(--font-print);
   font-weight: 800;
-  font-size: clamp(2.2rem, 4.8vw, 3.6rem);
+  font-size: var(--text-4xl);
   line-height: 1.02;
   letter-spacing: 0.01em;
   text-transform: uppercase;
@@ -189,7 +189,7 @@
   margin: 0;
   font-family: var(--font-print);
   font-weight: 800;
-  font-size: clamp(1.8rem, 3.6vw, 2.8rem);
+  font-size: var(--text-3xl);
   line-height: 1.04;
   text-transform: uppercase;
 }
@@ -227,7 +227,7 @@
   margin: 0;
   font-family: var(--font-print);
   font-weight: 800;
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-size: var(--text-2xl);
   text-transform: uppercase;
   color: var(--ink-strong);
 }
@@ -367,7 +367,7 @@
   color: var(--ink-strong);
 }
 .body h2 {
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-size: var(--text-2xl);
   margin-block-start: 28px;
 }
 .body h3 {
@@ -503,8 +503,8 @@
   margin: 0;
   font-family: var(--font-print);
   font-weight: 800;
-  font-size: clamp(1.35rem, 3.2cqi, 1.85rem);
-  line-height: 1.06;
+  font-size: var(--text-xl);
+  line-height: 1.08;
   text-transform: uppercase;
   color: var(--ink-strong);
 }
@@ -555,7 +555,7 @@
 }
 .body :global(.bento-num) strong,
 .bentoHost :global(.bento-num) strong {
-  font: 800 clamp(1.45rem, 3.4cqi, 2.15rem)/1 var(--font-print);
+  font: 800 var(--text-2xl)/1 var(--font-print);
   color: var(--decision);
   font-variant-numeric: tabular-nums;
 }
