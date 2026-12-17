@@ -42,7 +42,7 @@
           "subject": "a five-faceted jeweled guild signet ring resting on dark velvet beside five glowing mana prism shards",
           "rarity": "uncommon",
           "treatment": "m15",
-          "finish": "matte",
+          "finish": "coldfoil",
           "foilPrompt": "faceted five-color signet stone and gold bezel",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -52,7 +52,7 @@
           "subject": "a heavy cylindrical bronze vault chamber cracking open with arcs of compressed sapphire and gold energy",
           "rarity": "rare",
           "treatment": "extended",
-          "finish": "etched",
+          "finish": "goldleaf",
           "foilPrompt": "bronze vault seams, interlocking lock rings, and arcing mana conduits",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -62,7 +62,7 @@
           "subject": "an intricate wrought-brass lantern with five stained-glass panes casting rainbow prisms across stone cobbles",
           "rarity": "uncommon",
           "treatment": "m15",
-          "finish": "foil",
+          "finish": "prismatic",
           "foilPrompt": "five-color stained glass panes and polished brass lantern frame",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -112,7 +112,7 @@
           "subject": "a volcanic spear of molten obsidian and magma erupting upward from a cracked basalt fissure",
           "rarity": "uncommon",
           "treatment": "retro",
-          "finish": "matte",
+          "finish": "halftone",
           "foilPrompt": "molten magma core and glowing volcanic cracks",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -122,7 +122,7 @@
           "subject": "a disciplined red-robed warrior monk vaulting through wind-whipped temple banners with a blazing bronze spear",
           "rarity": "rare",
           "treatment": "retro",
-          "finish": "neon",
+          "finish": "starlight",
           "foilPrompt": "blazing spear tip, trailing ember ribbons, and glowing monastery runes",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -132,7 +132,7 @@
           "subject": "a grinning mountain scout goblin sprinting along a crumbling cliff trail clutching a sputtering brass flare and map",
           "rarity": "mythic",
           "treatment": "retro",
-          "finish": "surge",
+          "finish": "confetti",
           "foilPrompt": "flaring torch sparks, brass compass, and rugged mountain horizon",
           "layers": { "fx": true, "foilMask": true }
         }
@@ -151,7 +151,7 @@
           "subject": "a quiet scholar tracing glowing constellation charts beneath a suspended brass armillary sphere in a towering library",
           "rarity": "rare",
           "treatment": "extended",
-          "finish": "etched",
+          "finish": "fingerprint",
           "foilPrompt": "brass armillary rings, gold-leaf star charts, and lantern light",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -171,7 +171,7 @@
           "subject": "three drifting glass spheres containing miniature storm, forest, and comet visions hovering above an open tome",
           "rarity": "uncommon",
           "treatment": "extended",
-          "finish": "foil",
+          "finish": "confetti",
           "foilPrompt": "three glass vision spheres and luminous star rings",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -181,7 +181,7 @@
           "subject": "a spiral vortex of sapphire runes and shooting stars orbiting a serene mage in a domed observatory",
           "rarity": "rare",
           "treatment": "borderless",
-          "finish": "galaxy",
+          "finish": "prismmosaic",
           "foilPrompt": "cosmic spiral nebula, shooting stars, and orbiting sapphire runes",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -191,7 +191,7 @@
           "subject": "a colossal spiraling maelstrom of cobalt sea spray and astral lightning tearing open above ancient harbor towers",
           "rarity": "mythic",
           "treatment": "diorama",
-          "finish": "galaxy",
+          "finish": "shattered",
           "foilPrompt": "spiraling cyclone eye, astral lightning bolts, and glowing tidecrest",
           "fgPrompt": "surging foreground sea wave crest and shattered harbor lantern spire",
           "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
@@ -243,7 +243,7 @@
           "subject": "the imposing porcelain-crested white Phyrexian praetor standing on a grand alabaster dais with crimson sinew vestments",
           "rarity": "rare",
           "treatment": "extended",
-          "finish": "gilded",
+          "finish": "ghost",
           "foilPrompt": "wide porcelain headdress edges, alabaster colonnade light, and gilded filigree",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -272,7 +272,7 @@
           "subject": "a soaring stone citadel spire on a cliffside where five colored starlight beams converge above a twilight valley",
           "rarity": "mythic",
           "treatment": "diorama",
-          "finish": "lenticular",
+          "finish": "prismmosaic",
           "foilPrompt": "five colored starlight beams, glowing spire crown, and starry zenith",
           "fgPrompt": "central stone observatory spire tower and glowing crown in foreground",
           "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
@@ -293,7 +293,7 @@
           "subject": "a sunken desert monolith temple carved with glowing amber glyphs beneath a vast star-strewn canyon sky",
           "rarity": "rare",
           "treatment": "diorama",
-          "finish": "etched",
+          "finish": "goldleaf",
           "foilPrompt": "carved amber glyphs, weathered sandstone monoliths, and sunlit dust motes",
           "fgPrompt": "carved sandstone entryway pillars and floating amber rune obelisk",
           "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
@@ -304,7 +304,7 @@
           "subject": "a mist-shrouded bog of colossal sunken iron ribs and pale swamp moonlight reflecting off still black pools",
           "rarity": "rare",
           "treatment": "extended",
-          "finish": "foil",
+          "finish": "oilslick",
           "foilPrompt": "moonlit swamp reflections, iron rib silhouettes, and pale spectral mist",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -334,7 +334,7 @@
           "subject": "a cloaked wizard raising one palm to shatter an incoming bolt of crimson fire into glittering azure shards",
           "rarity": "rare",
           "treatment": "retro",
-          "finish": "foil",
+          "finish": "shattered",
           "foilPrompt": "shattering azure spell shield, flying sparks, and retro frame border",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -364,7 +364,7 @@
           "subject": "a quiet seer gazing into a shallow silver scrying basin reflecting twin silver moons and golden threads",
           "rarity": "uncommon",
           "treatment": "retro",
-          "finish": "matte",
+          "finish": "starlight",
           "foilPrompt": "silver scrying basin reflections and twin moons",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -403,7 +403,7 @@
           "subject": "a silhouetted warrior dissolving into bright shafts of golden sunlight along a white stone mountain road",
           "rarity": "uncommon",
           "treatment": "extended",
-          "finish": "matte",
+          "finish": "ghost",
           "foilPrompt": "radiant golden light shafts and drifting dust motes",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -423,7 +423,7 @@
           "subject": "an eerie nocturnal faerie spirit plucking a glowing pearl memory from a sleeping traveler beneath weeping willows",
           "rarity": "rare",
           "treatment": "extended",
-          "finish": "etched",
+          "finish": "oilslick",
           "foilPrompt": "glowing pearl memory orb, gossamer wings, and moonlit willow leaves",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -473,7 +473,7 @@
           "subject": "a radiant emerald-gold shield of interwoven roots and starlight curving over a woodland guardian standing firm against falling meteors",
           "rarity": "rare",
           "treatment": "extended",
-          "finish": "surge",
+          "finish": "prismatic",
           "foilPrompt": "curving emerald-gold energy dome and deflecting meteor sparks",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -483,7 +483,7 @@
           "subject": "a serene elven druid kneeling beside an ancient moss-covered stone monument surrounded by floating emerald memory wisps",
           "rarity": "uncommon",
           "treatment": "m15",
-          "finish": "matte",
+          "finish": "fingerprint",
           "foilPrompt": "floating emerald memory wisps and sunlit stone runes",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -493,7 +493,7 @@
           "subject": "a colossal moss-armored forest titan charging out of towering redwoods with splintered earth and glowing green spores flying skyward",
           "rarity": "mythic",
           "treatment": "popout",
-          "finish": "gilded",
+          "finish": "goldleaf",
           "foilPrompt": "sunlit canopy shafts, mossy horn crown, and glowing emerald spore clouds",
           "fgPrompt": "charging Craterhoof Behemoth head, towering horned crest, and massive forelegs",
           "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
@@ -535,7 +535,7 @@
           "subject": "an ancient emerald dragon coiled around a glittering cavern hoard of gilded chalices, crowns, and amber gems",
           "rarity": "rare",
           "treatment": "borderless",
-          "finish": "gilded",
+          "finish": "goldleaf",
           "foilPrompt": "glittering gold coin hoard, jeweled crowns, and metallic emerald scales",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -545,7 +545,7 @@
           "subject": "a ferocious crimson mountain dragon roaring from a snow-capped volcanic ridge as molten embers stream across the clouds",
           "rarity": "rare",
           "treatment": "extended",
-          "finish": "foil",
+          "finish": "coldfoil",
           "foilPrompt": "molten breath embers, sunlit crimson wings, and volcanic sky glow",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -574,7 +574,7 @@
           "subject": "three hooded acolytes encircling a carved obsidian altar as three ribbons of violet-black flame spiral upward",
           "rarity": "rare",
           "treatment": "retro",
-          "finish": "foil",
+          "finish": "oilslick",
           "foilPrompt": "spiraling violet flames, silver altar sigils, and classic black retro border",
           "layers": { "fx": true, "foilMask": true }
         },
@@ -604,7 +604,7 @@
           "subject": "a crowned obsidian skull floating above a silver scale overflowing with swirling violet shadow smoke",
           "rarity": "rare",
           "treatment": "m15",
-          "finish": "etched",
+          "finish": "ghost",
           "foilPrompt": "tarnished silver crown, balance scales, and luminous violet smoke",
           "layers": { "fx": true, "foilMask": true }
         },

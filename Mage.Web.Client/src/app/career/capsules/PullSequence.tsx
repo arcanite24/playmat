@@ -1,25 +1,48 @@
 import { X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import type { CareerMachine, CareerMachineSet, CareerPull, CareerPullResult } from '../../../protocol/generated/views';
-import { useI18n, useT } from '../../i18n';
+import type { CareerMachine, CareerMachineItem, CareerMachineSet, CareerPull, CareerPullResult } from '../../../protocol/generated/views';
+import { registerMessages, useI18n, useT } from '../../i18n';
+import careerMessages from '../../i18n/en/career';
 import { Button } from '../../ui/Button';
 import { resolveCardStyle } from '../../ui/cardStyles';
 import { CardTreatmentOverlay, PopoutOverhang } from '../../ui/cardTreatments/CardTreatmentOverlay';
 import { InteractiveCardStage } from '../../ui/cardTreatments/InteractiveCardStage';
-import { catalogName, useCatalog } from '../../ui/cosmeticsCatalog';
+import { finishOf, layerUrlsOf, treatmentOf, type CardTreatment } from '../../ui/cardTreatments/types';
+import { catalogName, rarityOf, useCatalog, type Rarity } from '../../ui/cosmeticsCatalog';
 import { artUrl } from '../careerArt';
 import { playCareerCue } from '../careerSound';
 import { useStill } from '../motion';
 import { Burst, type Tier } from './Burst';
 import { capsuleItemArt, sleeveArtOf } from './capsuleArt';
-import { machineItems } from './capsuleData';
+import { machineItems, machineSize } from './capsuleData';
+import { FoilBoosterRip, type RipCardItem } from './FoilBoosterRip';
 import { Machine, PaintedCapsule, type MachineHandle } from './Machine';
 import { WearButton } from './WearStyle';
 import styles from './Capsules.module.css';
 import seq from './Pull.module.css';
 
-type Phase = 'insert' | 'crank' | 'drop' | 'open' | 'reveal' | 'tray' | 'finale';
+registerMessages(careerMessages);
+
+type Phase = 'rip' | 'insert' | 'crank' | 'drop' | 'open' | 'reveal' | 'tray' | 'finale';
+
+const RARITY_DRAMA: Record<Rarity, number> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+  mythic: 3,
+};
+
+const TREATMENT_DRAMA: Record<CardTreatment, number> = {
+  'full-art': 0,
+  m15: 0,
+  retro: 1,
+  extended: 1,
+  showcase: 1,
+  borderless: 2,
+  popout: 3,
+  diorama: 4,
+};
 
 /** what finishing a set or the machine shows, after the capsules */
 type Finale = { kind: 'set'; set: CareerMachineSet } | { kind: 'sets'; sets: CareerMachineSet[] } | { kind: 'machine' };
@@ -59,10 +82,12 @@ export default function PullSequence({ result, machine, owned, onDone, onLater }
   const t = useT();
   const locale = useI18n((state) => state.locale);
   const still = useStill();
+  const catalog = useCatalog();
+  const isAtelierBooster = !machine.archived && machine.kind === 'cardstyle';
   const pulls = useMemo(() => result.pulls ?? [], [result.pulls]);
   const many = pulls.length > 1;
   const sets = useMemo(() => new Map((machine.sets ?? []).map((set) => [set.id, set])), [machine.sets]);
-  const setOf = (one: CareerPull) => sets.get(one.set);
+  const setOf = useCallback((one: CareerPull | undefined) => (one?.set ? sets.get(one.set) : undefined), [sets]);
   const finales = useMemo<Finale[]>(() => {
     const done = pulls.filter((one) => one.setDone).flatMap((one) => (sets.get(one.set) ? [sets.get(one.set)!] : []));
     // a big pull can close half the machine at once: past two sets, one screen for all of them
@@ -70,7 +95,7 @@ export default function PullSequence({ result, machine, owned, onDone, onLater }
     return [...setFinales, ...(pulls.some((one) => one.machineDone) ? [{ kind: 'machine' } as Finale] : [])];
   }, [pulls, sets]);
 
-  const [phase, setPhase] = useState<Phase>(still ? 'crank' : 'insert');
+  const [phase, setPhase] = useState<Phase>(isAtelierBooster ? 'rip' : still ? 'crank' : 'insert');
   const [index, setIndex] = useState(0);
   const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
   const [finale, setFinale] = useState(0);
@@ -416,6 +441,7 @@ export default function PullSequence({ result, machine, owned, onDone, onLater }
 
   const later = () => (onLater ?? onDone)();
   const onKey = (event: KeyboardEvent) => {
+    if (phase === 'rip') return;
     if (event.key === 'Escape') {
       event.preventDefault();
       if (phase === 'finale' || (phase === 'reveal' && index === pulls.length - 1)) next();
@@ -431,15 +457,116 @@ export default function PullSequence({ result, machine, owned, onDone, onLater }
     else next();
   };
 
-  const setName = (set: CareerMachineSet | undefined) => catalogName(set ? { name: set.name, es: set.es } : undefined, locale);
+  const setName = useCallback(
+    (set: CareerMachineSet | undefined) => catalogName(set ? { name: set.name, es: set.es } : undefined, locale),
+    [locale],
+  );
   // how many of its set the player has once this capsule is in
   const countInSet = (one: CareerPull) => {
     const set = setOf(one);
     const now = new Set([...owned, ...pulls.slice(0, pulls.indexOf(one) + 1).map((p) => p.item ?? '')]);
     return (set?.items ?? []).filter((item) => now.has(item.id ?? '')).length;
   };
+
+  // Build escalating-drama FoilBoosterRip cards for active Wave 6+ Atelier cardstyle machines.
+  const ripCards = useMemo<RipCardItem[]>(() => {
+    if (!isAtelierBooster) return [];
+    const totalInMachine = Math.max(1, machineSize(machine));
+    const itemLookup = new Map<string, { item: CareerMachineItem; set: CareerMachineSet; pos: number }>();
+    let pos = 0;
+    for (const set of machine.sets ?? []) {
+      for (const item of set.items ?? []) {
+        pos += 1;
+        if (item.id) itemLookup.set(item.id, { item, set, pos });
+      }
+    }
+
+    const entries = pulls.map((one, rawIndex) => {
+      const itemId = one.item ?? `pull-${rawIndex}`;
+      const cardName = one.card ?? one.name ?? '';
+      const meta = one.item ? itemLookup.get(one.item) : undefined;
+      const set = setOf(one) ?? meta?.set;
+      const resolved = one.item && cardName ? resolveCardStyle(one.item, cardName) : undefined;
+      const catalogEntry = catalog.find((entry) => entry.kind === 'cardstyle' && entry.id === itemId);
+      const art = resolved?.art ?? capsuleItemArt(one.kind ?? machine.kind, one.item, cardName) ?? '';
+      const treatment = catalogEntry?.treatment
+        ? treatmentOf(catalogEntry.treatment)
+        : meta?.item.treatment
+          ? treatmentOf(meta.item.treatment)
+          : (resolved?.treatment ?? 'full-art');
+      const finish = catalogEntry?.finish
+        ? finishOf(catalogEntry.finish)
+        : meta?.item.finish
+          ? finishOf(meta.item.finish)
+          : (resolved?.finish ?? 'matte');
+      const layers = catalogEntry?.layers
+        ? layerUrlsOf(art, catalogEntry.layers)
+        : meta?.item.layers
+          ? layerUrlsOf(art, meta.item.layers)
+          : (resolved?.layers ?? layerUrlsOf(art));
+      const rarity: Rarity = catalogEntry
+        ? rarityOf(catalogEntry)
+        : meta?.item.rarity
+          ? rarityOf({ rarity: meta.item.rarity })
+          : 'rare';
+      const serial = meta
+        ? `#${String(meta.pos).padStart(3, '0')}/${String(totalInMachine).padStart(3, '0')}`
+        : `#${String(rawIndex + 1).padStart(3, '0')}/${String(pulls.length).padStart(3, '0')}`;
+      const milestoneRank = one.machineDone ? 2 : one.setDone ? 1 : 0;
+
+      return {
+        rawIndex,
+        milestoneRank,
+        rarityRank: RARITY_DRAMA[rarity],
+        treatmentRank: TREATMENT_DRAMA[treatment],
+        pull: one,
+        set,
+        card: {
+          id: `${itemId}-${rawIndex}`,
+          itemId: one.item,
+          card: cardName,
+          setLabel: setName(set),
+          serial,
+          rarity,
+          treatment,
+          finish,
+          art,
+          layers,
+          accent: set?.capsule,
+          setDone: Boolean(one.setDone),
+          machineDone: Boolean(one.machineDone),
+        } as RipCardItem,
+      };
+    });
+
+    // Sort from lowest rarity up to mythic, keeping setDone and machineDone pulls at the very end as the climax.
+    entries.sort(
+      (a, b) =>
+        a.milestoneRank - b.milestoneRank
+        || a.rarityRank - b.rarityRank
+        || a.treatmentRank - b.treatmentRank
+        || a.rawIndex - b.rawIndex,
+    );
+
+    const runningOwned = new Set(owned);
+    return entries.map((entry) => {
+      if (entry.pull.item) runningOwned.add(entry.pull.item);
+      const setTotal = entry.set?.items?.length ?? 5;
+      const setHave = entry.set
+        ? (entry.set.items ?? []).filter((item) => runningOwned.has(item.id ?? '')).length
+        : 0;
+      return {
+        ...entry.card,
+        setProgress: entry.set ? t('capsules.setCount', { count: setHave, total: setTotal }) : undefined,
+      };
+    });
+  }, [catalog, isAtelierBooster, machine, owned, pulls, setName, setOf, t]);
+
   const allOpen = opened.size === pulls.length;
   const glow = tier === 'machine' ? GOLD : capsuleColor(current);
+  const ripFinalLabel = finales.length > 0
+    ? (finales[0].kind === 'machine' ? t('capsules.rip.claimMachineReward') : t('capsules.rip.claimSetReward'))
+    : t('capsules.rip.collect');
 
   return createPortal(
     <div
@@ -450,16 +577,39 @@ export default function PullSequence({ result, machine, owned, onDone, onLater }
       aria-label={t('capsules.seq.label', { name: catalogName(machine, locale) })}
       tabIndex={-1}
       onKeyDown={onKey}
+      data-rip={phase === 'rip' || undefined}
       data-tier={phase === 'open' || phase === 'reveal' ? tier : undefined}
       data-still={still || undefined}
       style={{ '--capsule': capsuleColor(current), '--glow': glow } as CSSProperties}
     >
       <div className={styles.seqBackdrop} aria-hidden="true" />
       <p className={styles.srOnly} aria-live="assertive">{announce}</p>
-      {phase !== 'finale' && !(phase === 'reveal' && index === pulls.length - 1) && (
+      {phase !== 'rip' && phase !== 'finale' && !(phase === 'reveal' && index === pulls.length - 1) && (
         <button type="button" className={styles.later} onClick={later} aria-label={t('capsules.seq.later')} title={t('capsules.seq.later')}>
           <X size={20} aria-hidden="true" />
         </button>
+      )}
+
+      {phase === 'rip' && (
+        <div className={styles.seqRip}>
+          <FoilBoosterRip
+            mode="modal"
+            title={catalogName(machine, locale)}
+            waveLabel={t('capsules.wave', { wave: machine.wave ?? 6 })}
+            cabinetBody={machine.cabinet?.body}
+            cabinetTrim={machine.cabinet?.trim}
+            cards={ripCards}
+            closeLabel={t('capsules.rip.saveForLater')}
+            primaryFinalLabel={ripFinalLabel}
+            onClose={later}
+            onFinish={nextAfterCapsules}
+            renderCardActions={(item) => (
+              item.card && (item.itemId ?? item.id)
+                ? <WearButton card={item.card} item={item.itemId ?? item.id} />
+                : null
+            )}
+          />
+        </div>
       )}
 
       {(phase === 'insert' || phase === 'crank' || phase === 'drop') && (

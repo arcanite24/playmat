@@ -311,6 +311,225 @@
   justify-content: center;
 }
 
+.storefront[data-atelier] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr));
+}
+
+.storefront[data-atelier][data-count='1'] {
+  grid-template-columns: minmax(0, 920px);
+  justify-content: center;
+}
+
+.atelierCard {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(220px, 310px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+  padding: 28px 30px;
+  border-radius: 22px;
+  background:
+    radial-gradient(95% 110% at 14% 12%, color-mix(in srgb, var(--cab-trim) 18%, transparent), transparent 62%),
+    linear-gradient(145deg, color-mix(in srgb, var(--cab-body) 54%, var(--mat-800)), var(--mat-900));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--cab-trim) 34%, rgb(255 255 255 / 0.08)),
+    0 22px 54px rgb(0 0 0 / 0.45);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform var(--dur-place) var(--ease-place), box-shadow var(--dur-place) linear;
+}
+
+.atelierCard:hover,
+.atelierCard:focus-visible {
+  transform: translateY(-4px);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--cab-trim) 72%, transparent),
+    0 28px 60px rgb(0 0 0 / 0.52);
+}
+
+.atelierCard:focus-visible {
+  outline: 2px solid var(--ink-strong);
+  outline-offset: 3px;
+}
+
+.atelierVisual {
+  display: grid;
+  place-items: center;
+  padding: 12px 4px;
+}
+
+.atelierDetails {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  text-align: left;
+}
+
+.atelierBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--cab-trim) 20%, rgb(0 0 0 / 0.35));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cab-trim) 52%, transparent);
+  color: var(--cab-trim);
+  font-family: var(--font-print);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.atelierCardName {
+  color: var(--ink-strong);
+  font-family: var(--font-print);
+  font-size: var(--text-3xl, 32px);
+  line-height: 1.05;
+  letter-spacing: var(--tracking-print);
+  text-transform: uppercase;
+}
+
+.atelierCardBlurb {
+  max-width: 48ch;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.highlightList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.highlightPill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(var(--ink-rgb) / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(var(--ink-rgb) / 0.12);
+  color: var(--ink-strong);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.atelierProgress {
+  display: grid;
+  gap: 6px;
+  width: min(340px, 100%);
+  margin-top: 2px;
+}
+
+.atelierProgress .meter {
+  width: 100%;
+}
+
+/* Live three-card tilted preview fan */
+.previewFan {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 220px;
+  padding: 14px 0 8px;
+}
+
+.previewFan[data-compact] {
+  min-height: 196px;
+  padding: 10px 0 4px;
+}
+
+.previewCardSlot {
+  grid-area: 1 / 1;
+  width: 118px;
+  transform:
+    translateX(calc(var(--fan-slot, 0) * 58px))
+    translateY(calc(var(--fan-slot, 0) * var(--fan-slot, 0) * 10px))
+    rotate(calc(var(--fan-slot, 0) * 11deg));
+  z-index: 1;
+  transition: transform 280ms var(--ease-place);
+}
+
+.previewFan[data-compact] .previewCardSlot {
+  width: 104px;
+  transform:
+    translateX(calc(var(--fan-slot, 0) * 52px))
+    translateY(calc(var(--fan-slot, 0) * var(--fan-slot, 0) * 9px))
+    rotate(calc(var(--fan-slot, 0) * 10deg));
+}
+
+.previewCardSlot[data-center] {
+  z-index: 3;
+  transform: translateY(-6px) scale(1.07);
+}
+
+.previewFan[data-compact] .previewCardSlot[data-center] {
+  transform: translateY(-4px) scale(1.06);
+}
+
+.atelierCard:hover .previewCardSlot:not([data-center]) {
+  transform:
+    translateX(calc(var(--fan-slot, 0) * 66px))
+    translateY(calc(var(--fan-slot, 0) * var(--fan-slot, 0) * 12px))
+    rotate(calc(var(--fan-slot, 0) * 13deg));
+}
+
+.previewTilt {
+  width: 100%;
+}
+
+.previewCard {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--card-accent, var(--cab-trim)) 55%, rgb(255 255 255 / 0.2)),
+    0 14px 28px rgb(0 0 0 / 0.5);
+}
+
+.previewCard[data-popout] {
+  overflow: visible;
+}
+
+.previewClip {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--mat-950);
+}
+
+.previewClip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 720px) {
+  .atelierCard {
+    grid-template-columns: 1fr;
+    padding: 22px 20px;
+  }
+
+  .atelierDetails {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .highlightList {
+    justify-content: center;
+  }
+}
+
 .storefront > .note {
   grid-column: 1 / -1;
 }
@@ -436,6 +655,51 @@
   gap: var(--space-4);
 }
 
+.atelierStage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: 22px 20px 24px;
+  border-radius: 20px;
+  background:
+    radial-gradient(110% 80% at 50% 0%, color-mix(in srgb, var(--cab-trim) 16%, transparent), transparent 64%),
+    linear-gradient(175deg, color-mix(in srgb, var(--cab-body) 46%, var(--mat-800)), var(--mat-900));
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--cab-trim) 32%, rgb(255 255 255 / 0.08)),
+    0 18px 42px rgb(0 0 0 / 0.38);
+}
+
+.atelierStageHead {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.atelierStageTitle {
+  margin: 0;
+  color: var(--ink-strong);
+  font-family: var(--font-print);
+  font-size: var(--text-2xl, 28px);
+  line-height: 1.08;
+  letter-spacing: var(--tracking-print);
+  text-transform: uppercase;
+}
+
+.atelierStageBlurb {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.atelierStageHead .highlightList {
+  justify-content: center;
+}
+
 .bigCabinet {
   /* short enough that the pull buttons stay on screen beside the board (the painted cabinet is about 1:1.9) */
   width: min(300px, 100%, max(140px, calc((100dvh - 400px) * 0.52)));
@@ -481,7 +745,8 @@
     grid-template-columns: 1fr;
   }
 
-  .machineStage {
+  .machineStage,
+  .atelierStage {
     position: static;
   }
 
@@ -646,6 +911,17 @@
   overflow: hidden auto;
   color: var(--ink-strong);
   outline: none;
+}
+
+.sequence[data-rip] {
+  place-items: stretch;
+}
+
+.seqRip {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 100dvh;
 }
 
 .seqBackdrop {
@@ -1071,8 +1347,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .goldPet,
-  .sleeveRow li {
+  .sleeveRow li,
+  .previewCardSlot,
+  .atelierCard {
     animation: none;
+    transition: none;
   }
 }
 

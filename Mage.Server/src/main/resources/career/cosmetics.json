@@ -3252,5 +3252,19 @@
     "rarity": "mythic",
     "mastery": "mode_thg",
     "rank": 10
+  },
+  {
+    "kind": "pet",
+    "id": "foil-automaton",
+    "name": "Foil Automaton",
+    "es": "Autómata foil",
+    "rarity": "mythic"
+  },
+  {
+    "kind": "title",
+    "id": "master-printer",
+    "name": "Master Printer",
+    "es": "Maestro impresor",
+    "rarity": "mythic"
   }
 ]

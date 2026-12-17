@@ -23,5 +23,9 @@
     "id": "legends-showcase",
     "wave": 5,
     "archived": true
+  },
+  {
+    "id": "atelier-press",
+    "wave": 6
   }
 ]

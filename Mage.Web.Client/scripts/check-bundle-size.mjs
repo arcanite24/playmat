@@ -201,10 +201,13 @@ import { gzipSync } from 'node:zlib';
 // entry/initial raised 2026-12-17 for zero-flash card image pipeline (CardFace decode-before-swap and cross-size
 // fallback, LRU decoded bitmap retention in imageCache, pure cached lookup in ImageResolver). Measured entry 96.8 kB,
 // initial 233.9 kB, app 1068.8 kB
+// app raised 2026-12-17 from 1072 kB for production Wave 6+ Atelier Press FoilBoosterRip pull sequence, prestige
+// collector storefront card with live 3-card preview fan, Pull 5 pack option, and en/es strings (all in lazy
+// CapsuleShopScreen and PullSequence chunks). Measured entry 96.8 kB, initial 233.9 kB, app 1076.3 kB
 const BUDGET_KB = {
   entry: 98,
   initial: 236,
-  app: 1072,
+  app: 1080,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;
