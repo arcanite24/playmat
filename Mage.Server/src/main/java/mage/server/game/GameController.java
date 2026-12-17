@@ -37,6 +37,9 @@ import org.apache.log4j.Logger;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.concurrent.*;
@@ -1322,10 +1325,15 @@ public class GameController implements GameCallback {
     }
 
     public boolean saveGame() {
-        try (ObjectOutputStream output = new ObjectOutputStream(
-                new GZIPOutputStream(
-                        new BufferedOutputStream(
-                                new FileOutputStream("saved/" + game.getId().toString() + ".game"))))) {
+        return saveGame(game, Paths.get("saved", game.getId().toString() + ".game"));
+    }
+
+    static boolean saveGame(Game game, Path filePath) {
+        // close outer streams first so buffered data and the GZIP trailer are flushed before closing the file
+        try (OutputStream file = Files.newOutputStream(filePath);
+             OutputStream buffer = new BufferedOutputStream(file);
+             OutputStream gzip = new GZIPOutputStream(buffer);
+             ObjectOutput output = new ObjectOutputStream(gzip)) {
             output.writeObject(game);
             output.writeObject(game.getGameStates());
             logger.debug("Saved game:" + game.getId());

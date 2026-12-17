@@ -7,7 +7,9 @@ import mage.cards.Cards;
 import mage.cards.CardsImpl;
 import mage.filter.FilterCard;
 import mage.filter.FilterPermanent;
+import mage.filter.common.FilterControlledCreaturePermanent;
 import mage.filter.common.FilterControlledPermanent;
+import mage.filter.common.FilterCreatureCard;
 import mage.game.Game;
 import mage.game.permanent.Permanent;
 import mage.players.Player;
@@ -27,29 +29,50 @@ import java.util.stream.Collectors;
 public class BeholdType implements Serializable {
 
     private static final Map<SubType, BeholdType> typeMap = new ConcurrentHashMap<>();
+    private static final Map<SubType, BeholdType> creatureTypeMap = new ConcurrentHashMap<>();
 
     public static BeholdType getBeholdType(SubType subType) {
-        return typeMap.computeIfAbsent(subType, s -> new BeholdType(s));
+        return getBeholdType(subType, false);
+    }
+
+    /**
+     * @param asCreature true for the cards that print the quality with the word "creature", so a
+     *                   creature is beheld and not any permanent or card of that type
+     *                   (example: Hulk's Thunderclap beholds a Gamma creature)
+     */
+    public static BeholdType getBeholdType(SubType subType, boolean asCreature) {
+        return (asCreature ? creatureTypeMap : typeMap)
+                .computeIfAbsent(subType, s -> new BeholdType(s, asCreature));
     }
 
     private final FilterPermanent filterPermanent;
     private final FilterCard filterCard;
     private final SubType subType;
+    private final boolean asCreature;
 
     private final String description;
 
-    BeholdType(SubType subType) {
-        this.filterPermanent = new FilterControlledPermanent(subType);
-        this.filterCard = new FilterCard(subType);
+    BeholdType(SubType subType, boolean asCreature) {
+        String name = subType.getDescription() + (asCreature ? " creature" : "");
+        if (asCreature) {
+            FilterCreatureCard creatureCard = new FilterCreatureCard(name + " card");
+            creatureCard.add(subType.getPredicate());
+            this.filterPermanent = new FilterControlledCreaturePermanent(subType, name + " you control");
+            this.filterCard = creatureCard;
+        } else {
+            this.filterPermanent = new FilterControlledPermanent(subType, name + " you control");
+            this.filterCard = new FilterCard(subType, name + " card");
+        }
         this.subType = subType;
-        this.description = subType.getIndefiniteArticle() + ' ' + subType.getDescription();
+        this.asCreature = asCreature;
+        this.description = subType.getIndefiniteArticle() + ' ' + name;
     }
 
     /**
      * Keep one shared instance per subtype after deserialization (game snapshots, saved games)
      */
     private Object readResolve() {
-        return getBeholdType(subType);
+        return getBeholdType(subType, asCreature);
     }
 
     public FilterCard getFilterCard() {

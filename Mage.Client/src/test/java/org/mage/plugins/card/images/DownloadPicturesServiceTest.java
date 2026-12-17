@@ -1,19 +1,27 @@
 package org.mage.plugins.card.images;
 
 import mage.cards.Card;
+import mage.cards.CardGraphicInfo;
 import mage.cards.CardImpl;
 import mage.cards.CardSetInfo;
+import mage.cards.MeldCard;
+import mage.cards.ModalDoubleFacedCard;
+import mage.cards.TransformingDoubleFacedCard;
 import mage.cards.repository.CardInfo;
 import mage.client.dialog.PreferencesDialog;
 import mage.client.remote.XmageURLConnection;
 import mage.client.util.GUISizeHelper;
 import mage.constants.CardType;
 import mage.constants.Rarity;
+import mage.constants.SubType;
 import net.java.truevfs.access.TFile;
 import net.java.truevfs.access.TFileInputStream;
 import net.java.truevfs.access.TFileOutputStream;
 import net.java.truevfs.access.TVFS;
+import org.apache.log4j.AppenderSkeleton;
+import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
+import org.apache.log4j.spi.LoggingEvent;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -79,7 +87,7 @@ import java.util.zip.ZipFile;
  * - tests read only storage (e.g. Program Files on Windows);
  * - tests archive changed by another program while download runs;
  * - tests images reading by a game while download runs (no errors, no locks, periodic archives save);
- * - TODO: tests double faced cards (second side added two times, need cards database);
+ * - tests double faced (transforming and modal) and meld cards (single entry per side, exact collector numbers, various art);
  * - tests dialog re-open while a cancelled download is finishing (lists reload waits the finish, cancel is not reset);
  * - tests errors on download finish (dialog's controls must be enabled after any errors);
  *
@@ -129,9 +137,11 @@ public class DownloadPicturesServiceTest {
         List<String> readErrors = Collections.synchronizedList(new ArrayList<>());
         AtomicInteger foundNewImages = new AtomicInteger();
         AtomicInteger zipSaves = new AtomicInteger();
+        // stop via flag instead of Thread.interrupt() so TrueVFS NIO reads do not fail with ClosedByInterruptException
+        AtomicBoolean stopReading = new AtomicBoolean(false);
         Thread reader = new Thread(() -> {
             long lastSize = zipSizeBefore;
-            while (!Thread.currentThread().isInterrupted()) {
+            while (!stopReading.get()) {
                 try {
                     Assert.assertEquals("old image must be readable", IMAGE_SIZE_BYTES, readImageFile("OLD", "Old card"));
                     Assert.assertEquals("missing image must be missing", -1, readImageFile("TS1", "Unknown card"));
@@ -153,7 +163,7 @@ public class DownloadPicturesServiceTest {
         try {
             service = runDownload(cards(imagesPerSet), 1000);
         } finally {
-            reader.interrupt();
+            stopReading.set(true);
             reader.join();
         }
 
@@ -563,6 +573,45 @@ public class DownloadPicturesServiceTest {
     }
 
     @Test
+    public void test_ReDownload_ImageInOtherFormatReplaced_ZipMode() throws Exception {
+        assertImageInOtherFormatReplacedOnReDownload(true);
+    }
+
+    @Test
+    public void test_ReDownload_ImageInOtherFormatReplaced_FolderMode() throws Exception {
+        setCachedSetting(PreferencesDialog.KEY_CARD_IMAGES_SAVE_TO_ZIP, "false");
+        assertImageInOtherFormatReplacedOnReDownload(false);
+    }
+
+    private void assertImageInOtherFormatReplacedOnReDownload(boolean zipMode) throws Exception {
+        // a re-download must replace an image in other format, otherwise the old image will be loaded first
+        // and the re-download is useless (old image is webp, test source saves jpg images)
+        writeImageFile("TS1", "Card 0", IMAGE_SIZE_BYTES);
+        CardDownloadData card = new CardDownloadData("Card 0", "TS1", "1", false, 0);
+        String webpPath = CardImageUtils.buildImagePathToCardOrToken(card, ".webp");
+        String jpgPath = CardImageUtils.buildImagePathToCardOrToken(card, ".jpg");
+        Assert.assertTrue("wrong test: old webp image must exist", new TFile(webpPath).exists());
+
+        TestDownloadService service = runDownload(cards("TS1", 0, 2), 10);
+
+        Assert.assertFalse("old image in other format must be deleted", new TFile(webpPath).exists());
+        Assert.assertTrue("new image must be saved", new TFile(jpgPath).exists());
+        Assert.assertEquals("new image must be loaded", jpgPath, CardImageUtils.findImagePathToCardOrToken(card));
+        assertLogContains(service, "REPLACED: ");
+        assertNoTempFiles();
+        assertMissing(service, 0);
+
+        if (zipMode) {
+            // real archive's data (not a mounted archive's state)
+            TVFS.umount();
+            File zipFile = new File(imagesDir, "TS1.zip");
+            Assert.assertEquals("old image must be deleted from archive", 0, countZipEntries(zipFile, "TS1/Card 0.full.webp"));
+            Assert.assertEquals("new image must be saved in archive", 1, countZipEntries(zipFile, "TS1/Card 0.full.jpg"));
+            Assert.assertEquals("archive must contain new images only", 2, countZipEntries(zipFile, "TS1/"));
+        }
+    }
+
+    @Test
     public void test_Check_MissingAndBrokenFilesFoundOnly() throws Exception {
         // check step: existing good images are skipped, missing and broken images (small files) are queued
         List<CardInfo> cards = new ArrayList<>();
@@ -584,6 +633,111 @@ public class DownloadPicturesServiceTest {
     }
 
     @Test
+    public void test_Check_DoubleFacedCards_BothSidesQueuedOnce() throws Exception {
+        // transforming DFCs (single art + multiple printings with various art) and modal DFCs (permanent//permanent + spell//land)
+        // must queue each side once with the card's exact collector number and without database lookups
+        List<CardInfo> cards = Arrays.asList(
+                new CardInfo(new TestTransformingCard("Day Card", "Night Card", "TS1", "1", true)),
+                new CardInfo(new TestTransformingCard("Day Card", "Night Card", "TS1", "2a", true)),
+                new CardInfo(new TestTransformingCard("Single Day", "Single Night", "TS1", "3", false)),
+                new CardInfo(new TestModalCard("Modal Perm Front", CardType.CREATURE, "{1}{W}", "Modal Perm Back", CardType.LAND, "", "TS1", "10", false)),
+                new CardInfo(new TestModalCard("Modal Spell Front", CardType.INSTANT, "{U}", "Modal Spell Back", CardType.LAND, "", "TS1", "11", false))
+        );
+        // front side already saved: must be skipped while its missing back side is still queued once
+        writeImageFile("TS1", "Single Day", IMAGE_SIZE_BYTES);
+
+        List<CardDownloadData> missingCards = nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, false));
+        Assert.assertEquals("each missing face must appear exactly once", Arrays.asList(
+                "TS1/1/Day Card/second=false/variousArt=true",
+                "TS1/1/Night Card/second=true/variousArt=true",
+                "TS1/10/Modal Perm Back/second=true/variousArt=false",
+                "TS1/10/Modal Perm Front/second=false/variousArt=false",
+                "TS1/11/Modal Spell Back/second=true/variousArt=false",
+                "TS1/11/Modal Spell Front/second=false/variousArt=false",
+                "TS1/2a/Day Card/second=false/variousArt=true",
+                "TS1/2a/Night Card/second=true/variousArt=true",
+                "TS1/3/Single Night/second=true/variousArt=false"
+        ), formatCards(missingCards));
+
+        TestDownloadService service = runDownload(missingCards, 0);
+        Assert.assertEquals("all front and back images must be saved in TS1.zip", 10, countZipEntries(new File(imagesDir, "TS1.zip"), "TS1/"));
+        assertNoTempFiles();
+        assertMissing(service, 0);
+
+        Assert.assertTrue("no missing images after download",
+                nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, false)).isEmpty());
+
+        List<CardDownloadData> redownloadCards = nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, true));
+        Assert.assertEquals("forced re-download must include every face once", Arrays.asList(
+                "TS1/1/Day Card/second=false/variousArt=true",
+                "TS1/1/Night Card/second=true/variousArt=true",
+                "TS1/10/Modal Perm Back/second=true/variousArt=false",
+                "TS1/10/Modal Perm Front/second=false/variousArt=false",
+                "TS1/11/Modal Spell Back/second=true/variousArt=false",
+                "TS1/11/Modal Spell Front/second=false/variousArt=false",
+                "TS1/2a/Day Card/second=false/variousArt=true",
+                "TS1/2a/Night Card/second=true/variousArt=true",
+                "TS1/3/Single Day/second=false/variousArt=false",
+                "TS1/3/Single Night/second=true/variousArt=false"
+        ), formatCards(redownloadCards));
+    }
+
+    @Test
+    public void test_Check_MeldCards_FrontHalvesAndMeldedCardQueuedOnce() throws Exception {
+        // meld cards are loaded directly alongside their front halves (CardCriteria.nightCard(null));
+        // both front halves and the melded card itself must each be queued once with their own collector numbers
+        TestMeldCard meldedSingle = new TestMeldCard("Melded Creature", "TS1", "15b", false);
+        TestMeldCard meldedArt1 = new TestMeldCard("Variant Melded", "TS1", "101b", true);
+        TestMeldCard meldedArt2 = new TestMeldCard("Variant Melded", "TS1", "201b", true);
+        List<CardInfo> cards = Arrays.asList(
+                new CardInfo(new TestMeldFrontCard("Meld Half A", "TS1", "15a", false, meldedSingle)),
+                new CardInfo(new TestMeldFrontCard("Meld Half B", "TS1", "28", false, meldedSingle)),
+                new CardInfo(meldedSingle),
+                new CardInfo(new TestMeldFrontCard("Variant Half A", "TS1", "101a", true, meldedArt1)),
+                new CardInfo(new TestMeldFrontCard("Variant Half B", "TS1", "102", true, meldedArt1)),
+                new CardInfo(meldedArt1),
+                new CardInfo(new TestMeldFrontCard("Variant Half A", "TS1", "201a", true, meldedArt2)),
+                new CardInfo(new TestMeldFrontCard("Variant Half B", "TS1", "202", true, meldedArt2)),
+                new CardInfo(meldedArt2)
+        );
+        // one front half already saved: must be skipped while its partner and melded card are still queued
+        writeImageFile("TS1", "Meld Half A", IMAGE_SIZE_BYTES);
+
+        List<CardDownloadData> missingCards = nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, false));
+        Assert.assertEquals("each missing front half and melded card must appear exactly once", Arrays.asList(
+                "TS1/101a/Variant Half A/second=false/variousArt=true",
+                "TS1/101b/Variant Melded/second=false/variousArt=true",
+                "TS1/102/Variant Half B/second=false/variousArt=true",
+                "TS1/15b/Melded Creature/second=false/variousArt=false",
+                "TS1/201a/Variant Half A/second=false/variousArt=true",
+                "TS1/201b/Variant Melded/second=false/variousArt=true",
+                "TS1/202/Variant Half B/second=false/variousArt=true",
+                "TS1/28/Meld Half B/second=false/variousArt=false"
+        ), formatCards(missingCards));
+
+        TestDownloadService service = runDownload(missingCards, 0);
+        Assert.assertEquals("all front halves and melded cards must be saved in TS1.zip", 9, countZipEntries(new File(imagesDir, "TS1.zip"), "TS1/"));
+        assertNoTempFiles();
+        assertMissing(service, 0);
+
+        Assert.assertTrue("no missing images after download",
+                nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, false)).isEmpty());
+
+        List<CardDownloadData> redownloadCards = nonTokenCards(DownloadPicturesService.prepareMissingCards(cards, true));
+        Assert.assertEquals("forced re-download must include every front half and melded card once", Arrays.asList(
+                "TS1/101a/Variant Half A/second=false/variousArt=true",
+                "TS1/101b/Variant Melded/second=false/variousArt=true",
+                "TS1/102/Variant Half B/second=false/variousArt=true",
+                "TS1/15a/Meld Half A/second=false/variousArt=false",
+                "TS1/15b/Melded Creature/second=false/variousArt=false",
+                "TS1/201a/Variant Half A/second=false/variousArt=true",
+                "TS1/201b/Variant Melded/second=false/variousArt=true",
+                "TS1/202/Variant Half B/second=false/variousArt=true",
+                "TS1/28/Meld Half B/second=false/variousArt=false"
+        ), formatCards(redownloadCards));
+    }
+
+    @Test
     public void test_BrokenArchive_DeletedOnCheck() throws Exception {
         // not a zip file at all
         File brokenZip = new File(imagesDir, "TS1.zip");
@@ -597,6 +751,160 @@ public class DownloadPicturesServiceTest {
         Assert.assertFalse("broken archive must be deleted", brokenZip.exists());
         Assert.assertFalse("empty archive must be deleted", emptyZip.exists());
         Assert.assertEquals("must report 2 problems: " + problems, 2, problems.size());
+    }
+
+    @Test
+    public void test_CheckAndFix_DownloadLogIgnored() throws Exception {
+        // download log lives in images/downloading/last-download.log and stays open while
+        // checkAndFixImageFiles runs on download finish; on Windows NTFS FindNextFile can report
+        // size 0 for an open file being written to, so it must never be treated as a broken image file
+        File downloadingDir = new File(imagesDir, CardImageUtils.DOWNLOADING_FOLDER);
+        Assert.assertTrue(downloadingDir.mkdirs());
+        File emptyLog = new File(downloadingDir, DownloadLog.LOG_FILE_NAME);
+        Assert.assertTrue(emptyLog.createNewFile());
+        Assert.assertEquals(0, emptyLog.length());
+
+        List<String> problems = CardImageUtils.checkAndFixImageFiles();
+
+        Assert.assertTrue("empty download log must not be deleted", emptyLog.exists());
+        Assert.assertTrue("empty download log must not be reported as a problem: " + problems, problems.isEmpty());
+
+        // active open DownloadLog during check (same lifecycle as DownloadPicturesService.run)
+        DownloadLog downloadLog = new DownloadLog(downloadingDir);
+        try {
+            downloadLog.start();
+            List<String> activeProblems = CardImageUtils.checkAndFixImageFiles();
+            Assert.assertTrue("active download log must not be deleted", downloadLog.getFile().exists());
+            Assert.assertTrue("active download log must not be reported as a problem: " + activeProblems, activeProblems.isEmpty());
+        } finally {
+            downloadLog.close();
+        }
+        String logContent = new String(Files.readAllBytes(downloadLog.getFile().toPath()), StandardCharsets.UTF_8);
+        Assert.assertTrue("download log must keep start entry:\n" + logContent, logContent.contains("download started"));
+        Assert.assertTrue("download log must keep finish entry:\n" + logContent, logContent.contains("download finished"));
+    }
+
+    @Test
+    public void test_CheckAndFix_BrokenTempAndOutdatedFilesHandled() throws Exception {
+        File downloadingDir = new File(imagesDir, CardImageUtils.DOWNLOADING_FOLDER);
+        Assert.assertTrue(downloadingDir.mkdirs());
+        File emptyLog = new File(downloadingDir, DownloadLog.LOG_FILE_NAME);
+        Assert.assertTrue(emptyLog.createNewFile());
+
+        File setDir = new File(imagesDir, "TS1");
+        Assert.assertTrue(setDir.mkdirs());
+        File brokenCard = new File(setDir, "Broken Card.full.webp");
+        Assert.assertTrue(brokenCard.createNewFile());
+        File goodCard = new File(setDir, "Good Card.full.webp");
+        Files.write(goodCard.toPath(), new byte[IMAGE_SIZE_BYTES]);
+
+        File emptyTemp = new File(downloadingDir, "write-test.tmp");
+        Assert.assertTrue(emptyTemp.createNewFile());
+        File nonEmptyTemp = new File(imagesDir, "TS1.zip.0001.tmp");
+        Files.write(nonEmptyTemp.toPath(), "temp".getBytes(StandardCharsets.UTF_8));
+
+        File outdatedThumb = new File(imagesDir, "TS1.thumb.zip");
+        Files.write(outdatedThumb.toPath(), "old-thumbs".getBytes(StandardCharsets.UTF_8));
+        File emptyOutdatedThumb = new File(imagesDir, "TS2.thumb.zip");
+        Assert.assertTrue(emptyOutdatedThumb.createNewFile());
+
+        List<LoggingEvent> events = new ArrayList<>();
+        AppenderSkeleton appender = attachLogCapture(CardImageUtils.class, events);
+        List<String> problems;
+        try {
+            problems = CardImageUtils.checkAndFixImageFiles();
+        } finally {
+            Logger.getLogger(CardImageUtils.class).removeAppender(appender);
+        }
+
+        Assert.assertTrue("download log must be kept", emptyLog.exists());
+        Assert.assertTrue("valid card image must be kept", goodCard.exists());
+        Assert.assertFalse("broken card image must be deleted", brokenCard.exists());
+        Assert.assertFalse("empty temp file must be deleted", emptyTemp.exists());
+        Assert.assertFalse("temp file must be deleted", nonEmptyTemp.exists());
+        Assert.assertFalse("outdated thumb archive must be deleted", outdatedThumb.exists());
+        Assert.assertFalse("empty outdated thumb archive must be deleted", emptyOutdatedThumb.exists());
+
+        List<String> brokenProblems = problems.stream()
+                .filter(p -> p.startsWith("deleted broken file:"))
+                .collect(Collectors.toList());
+        List<String> tempOrOutdatedProblems = problems.stream()
+                .filter(p -> p.startsWith("deleted temp or outdated file:"))
+                .collect(Collectors.toList());
+        Assert.assertEquals("only the broken card image must be reported as broken: " + problems, 1, brokenProblems.size());
+        Assert.assertTrue("broken problem must name the broken card file: " + brokenProblems,
+                brokenProblems.get(0).contains("Broken Card.full.webp"));
+        Assert.assertEquals("all 4 temp/outdated files must be reported as temp/outdated: " + problems, 4, tempOrOutdatedProblems.size());
+        Assert.assertEquals("total problems count: " + problems, 5, problems.size());
+
+        List<String> warnMessages = events.stream()
+                .filter(e -> e.getLevel().equals(Level.WARN))
+                .map(LoggingEvent::getRenderedMessage)
+                .collect(Collectors.toList());
+        List<String> errorMessages = events.stream()
+                .filter(e -> e.getLevel().equals(Level.ERROR))
+                .map(LoggingEvent::getRenderedMessage)
+                .collect(Collectors.toList());
+        Assert.assertTrue("no errors expected (e.g. outdated thumb archive must not be checked as zip): " + errorMessages,
+                errorMessages.isEmpty());
+        Assert.assertTrue("console warning must report broken count: " + warnMessages,
+                warnMessages.stream().anyMatch(m -> m.contains("found 1 broken files")));
+        Assert.assertTrue("console warning must log the deleted broken file path: " + warnMessages,
+                warnMessages.stream().anyMatch(m -> m.contains("deleted broken file:") && m.contains("Broken Card.full.webp")));
+    }
+
+    @Test
+    public void test_CheckAndFix_ManyBrokenFilesLogCapped() throws Exception {
+        File setDir = new File(imagesDir, "TS1");
+        Assert.assertTrue(setDir.mkdirs());
+        int totalBroken = 25;
+        for (int i = 0; i < totalBroken; i++) {
+            File broken = new File(setDir, "Broken " + i + ".full.webp");
+            Assert.assertTrue(broken.createNewFile());
+        }
+
+        List<LoggingEvent> events = new ArrayList<>();
+        AppenderSkeleton appender = attachLogCapture(CardImageUtils.class, events);
+        List<String> problems;
+        try {
+            problems = CardImageUtils.checkAndFixImageFiles();
+        } finally {
+            Logger.getLogger(CardImageUtils.class).removeAppender(appender);
+        }
+
+        Assert.assertEquals("all broken files must be deleted and recorded in problems", totalBroken, problems.size());
+        for (int i = 0; i < totalBroken; i++) {
+            Assert.assertFalse("broken file must be deleted: " + i, new File(setDir, "Broken " + i + ".full.webp").exists());
+        }
+
+        List<String> warnMessages = events.stream()
+                .filter(e -> e.getLevel().equals(Level.WARN))
+                .map(LoggingEvent::getRenderedMessage)
+                .collect(Collectors.toList());
+        long loggedFiles = warnMessages.stream().filter(m -> m.contains("deleted broken file:")).count();
+        Assert.assertEquals("console logging of deleted broken files must be capped: " + warnMessages, 20, loggedFiles);
+        Assert.assertTrue("console warning must report remaining count: " + warnMessages,
+                warnMessages.stream().anyMatch(m -> m.contains("and 5 more broken files deleted")));
+    }
+
+    private static AppenderSkeleton attachLogCapture(Class<?> loggerClass, List<LoggingEvent> events) {
+        AppenderSkeleton appender = new AppenderSkeleton() {
+            @Override
+            protected void append(LoggingEvent event) {
+                events.add(event);
+            }
+
+            @Override
+            public void close() {
+            }
+
+            @Override
+            public boolean requiresLayout() {
+                return false;
+            }
+        };
+        Logger.getLogger(loggerClass).addAppender(appender);
+        return appender;
     }
 
     @Test
@@ -784,7 +1092,8 @@ public class DownloadPicturesServiceTest {
      */
     private int readImageFile(String setCode, String cardName) throws IOException {
         CardDownloadData card = new CardDownloadData(cardName, setCode, "1", false, 0);
-        TFile file = new TFile(CardImageUtils.buildImagePathToCardOrToken(card));
+        // a game searches all supported image formats, same as ImageCache (test source saves jpg images)
+        TFile file = new TFile(CardImageUtils.findImagePathToCardOrToken(card));
         if (!file.exists()) {
             return -1;
         }
@@ -1066,6 +1375,18 @@ public class DownloadPicturesServiceTest {
         }
     }
 
+    private static List<CardDownloadData> nonTokenCards(List<CardDownloadData> cards) {
+        return cards.stream().filter(card -> !card.isToken()).collect(Collectors.toList());
+    }
+
+    private static List<String> formatCards(List<CardDownloadData> cards) {
+        return cards.stream()
+                .map(card -> String.format("%s/%s/%s/second=%s/variousArt=%s",
+                        card.getSet(), card.getCollectorId(), card.getName(), card.isSecondSide(), card.getUsesVariousArt()))
+                .sorted()
+                .collect(Collectors.toList());
+    }
+
     private static class TestCard extends CardImpl {
 
         TestCard(String name, String setCode, String cardNumber) {
@@ -1079,6 +1400,85 @@ public class DownloadPicturesServiceTest {
         @Override
         public Card copy() {
             return new TestCard(this);
+        }
+    }
+
+    private static class TestTransformingCard extends TransformingDoubleFacedCard {
+
+        TestTransformingCard(String frontName, String backName, String setCode, String cardNumber, boolean usesVariousArt) {
+            super(UUID.randomUUID(),
+                    new CardSetInfo(frontName, setCode, cardNumber, Rarity.RARE, new CardGraphicInfo(null, usesVariousArt)),
+                    new CardType[]{CardType.CREATURE}, new SubType[]{}, "{1}",
+                    backName,
+                    new CardType[]{CardType.CREATURE}, new SubType[]{}, "B");
+        }
+
+        private TestTransformingCard(final TestTransformingCard card) {
+            super(card);
+        }
+
+        @Override
+        public TestTransformingCard copy() {
+            return new TestTransformingCard(this);
+        }
+    }
+
+    private static class TestModalCard extends ModalDoubleFacedCard {
+
+        TestModalCard(String frontName, CardType frontType, String frontCost,
+                      String backName, CardType backType, String backCost,
+                      String setCode, String cardNumber, boolean usesVariousArt) {
+            super(UUID.randomUUID(),
+                    new CardSetInfo(frontName, setCode, cardNumber, Rarity.RARE, new CardGraphicInfo(null, usesVariousArt)),
+                    new CardType[]{frontType}, new SubType[]{}, frontCost,
+                    backName,
+                    new CardType[]{backType}, new SubType[]{}, backCost);
+        }
+
+        private TestModalCard(final TestModalCard card) {
+            super(card);
+        }
+
+        @Override
+        public TestModalCard copy() {
+            return new TestModalCard(this);
+        }
+    }
+
+    private static class TestMeldCard extends MeldCard {
+
+        TestMeldCard(String name, String setCode, String cardNumber, boolean usesVariousArt) {
+            super(UUID.randomUUID(),
+                    new CardSetInfo(name, setCode, cardNumber, Rarity.MYTHIC, new CardGraphicInfo(null, usesVariousArt)),
+                    new CardType[]{CardType.CREATURE}, "");
+        }
+
+        private TestMeldCard(final TestMeldCard card) {
+            super(card);
+        }
+
+        @Override
+        public TestMeldCard copy() {
+            return new TestMeldCard(this);
+        }
+    }
+
+    private static class TestMeldFrontCard extends CardImpl {
+
+        TestMeldFrontCard(String name, String setCode, String cardNumber, boolean usesVariousArt, MeldCard meldsToCard) {
+            super(UUID.randomUUID(),
+                    new CardSetInfo(name, setCode, cardNumber, Rarity.RARE, new CardGraphicInfo(null, usesVariousArt)),
+                    new CardType[]{CardType.CREATURE}, "{2}");
+            this.meldsToCard = meldsToCard;
+        }
+
+        private TestMeldFrontCard(final TestMeldFrontCard card) {
+            super(card);
+        }
+
+        @Override
+        public Card copy() {
+            return new TestMeldFrontCard(this);
         }
     }
 }

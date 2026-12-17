@@ -62,12 +62,19 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - name: Setup JDK ${{ matrix.java }}
-      uses: actions/setup-java@v5
+      uses: actions/setup-java@v6
       with:
         java-version: ${{ matrix.java }}
         distribution: ${{ matrix.distribution }}
         java-package: ${{ matrix.package }}
-        cache: maven
+    - name: Detect Maven version
+      id: maven
+      run: echo "version=$(mvn -B --version | awk '/^Apache Maven / {print $3; exit}')" >> "$GITHUB_OUTPUT"
+    - name: Cache Maven repository
+      uses: actions/cache@v5
+      with:
+        path: ~/.m2/repository
+        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-${{ steps.maven.outputs.version }}-${{ hashFiles('**/pom.xml') }}
     # -T 1C: one thread per core, so modules that don't depend on each other build and test side by side (Mage.Client
     # beside Mage.Sets, Mage.Verify beside Mage.Tests); each module's tests still run in their own JVM and folder
     - name: Build and test

@@ -77,8 +77,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
     // protect from wrong data save
     // there are possible land images with small sizes, so must research content in check
-    private static final int MIN_FILE_SIZE_OF_GOOD_IMAGE = 1024 * 6; // smaller files will be mark as broken
-    private static final int MIN_FILE_SIZE_OF_POSSIBLE_BAD_IMAGE = 1024 * 8; // smaller files will be checked for possible broken mark (slow)
+    // WARNING: do not raise these without serious testing
+    private static final int MIN_FILE_SIZE_OF_GOOD_IMAGE = 1024 * 2; // smaller files will be mark as broken
+    private static final int MIN_FILE_SIZE_OF_POSSIBLE_BAD_IMAGE = 1024 * 5; // smaller files will be checked for possible broken mark (slow)
 
     private final DownloadImagesDialog uiDialog;
     private volatile boolean needCancel; // set from GUI thread, read by download threads
@@ -102,9 +103,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
     enum DownloadSources {
         WIZARDS("1. wizards.com - low quality, cards only", WizardCardsImageSource.instance),
-        SCRYFALL_BIG("2a. scryfall.com - BIG: high quality (~15 GB)", ScryfallImageSource.getInstance()),
-        SCRYFALL_NORM("2b. scryfall.com - normal: good quality (~10 GB)", ScryfallImageSourceNormal.getInstance()),
-        SCRYFALL_SMALL("2c. scryfall.com - small: low quality, unreadable text (~1.5 GB)", ScryfallImageSourceSmall.getInstance()),
+        SCRYFALL_BIG("2a. scryfall.com - BIG: high quality (~9 GB)", ScryfallImageSource.getInstance()),
+        SCRYFALL_NORM("2b. scryfall.com - normal: good quality (~6 GB)", ScryfallImageSourceNormal.getInstance()),
+        SCRYFALL_SMALL("2c. scryfall.com - small: low quality, unreadable text (~1 GB)", ScryfallImageSourceSmall.getInstance()),
         GRAB_BAG("3. GrabBag - unofficial STAR WARS + Arena Tutorial cards", GrabbagImageSource.instance),
         COPYPASTE("4. Experimental - copy and paste image URLs", CopyPasteImageSource.instance); // TODO: need rework for user friendly GUI
 
@@ -596,14 +597,12 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
         // prepare checking list
         List<CardDownloadData> allCardsUrls = Collections.synchronizedList(new ArrayList<>());
         try {
-            // do not use parallel search due db usage inside
             allCards.forEach(card -> {
                 if (!card.getCardNumber().isEmpty()
                         && !"0".equals(card.getCardNumber())
                         && !card.getSetCode().isEmpty()) {
 
-                    // main side for non-night cards.
-                    // At the exception of Meld Card, as they are not the back of an image for download
+                    // main side for non-night cards, plus meld cards (their melded face is stored as its own card entry)
                     if (!card.isNightCard() || card.isMeldCard()) {
                         String cardName = card.getName();
                         CardDownloadData url = new CardDownloadData(
@@ -621,28 +620,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                         url.setSplitCard(card.isSplitCard());
                         allCardsUrls.add(url);
                     }
-                    // second side
-                    // xmage doesn't search night cards by default, so add it and other types manually
-                    if (card.isDoubleFaced()) {
-                        if (card.getSecondSideName() == null || card.getSecondSideName().trim().isEmpty()) {
-                            throw new IllegalStateException("Second side card can't have empty name.");
-                        }
-
-                        CardInfo secondSideCard = CardRepository.instance.findCardWithPreferredSetAndNumber(card.getSecondSideName(), card.getSetCode(), card.getCardNumber());
-                        if (secondSideCard == null) {
-                            throw new IllegalStateException("Can't find second side card in database: " + card.getSecondSideName());
-                        }
-
-                        CardDownloadData url = new CardDownloadData(
-                                card.getSecondSideName(),
-                                card.getSetCode(),
-                                secondSideCard.getCardNumber(),
-                                card.usesVariousArt(),
-                                0
-                        );
-                        url.setSecondSide(true);
-                        allCardsUrls.add(url);
-                    }
+                    // second side for cards whose other side is not stored as a separate database entry (flip and double-faced cards)
                     if (card.isFlipCard()) {
                         if (card.getFlipCardName() == null || card.getFlipCardName().trim().isEmpty()) {
                             throw new IllegalStateException("Flipped card can't have empty name.");
@@ -659,31 +637,9 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                         cardDownloadData.setSecondSide(card.isNightCard() && !card.isMeldCard());
                         allCardsUrls.add(cardDownloadData);
                     }
-                    if (card.getMeldsToCardName() != null) {
-                        if (card.getMeldsToCardName().trim().isEmpty()) {
-                            throw new IllegalStateException("MeldsToCardName can't be empty in " + card.getName());
-                        }
-
-                        CardInfo meldsToCard = CardRepository.instance.findCardWithPreferredSetAndNumber(card.getMeldsToCardName(), card.getSetCode(), card.getCardNumber());
-                        if (meldsToCard == null) {
-                            throw new IllegalStateException("Can't find meldsToCard in database: " + card.getMeldsToCardName());
-                        }
-
-                        // meld cards are normal cards from the set, so no needs to set two faces/sides here
-                        CardDownloadData url = new CardDownloadData(
-                                card.getMeldsToCardName(),
-                                card.getSetCode(),
-                                meldsToCard.getCardNumber(),
-                                card.usesVariousArt(),
-                                0
-                        );
-                        allCardsUrls.add(url);
-                    }
-                    // TODO: transforming cards on DoubleFacedCard class have both flags, so the second side is added
-                    //  two times (1086 duplicates in the download queue, same temp file name and double zip save) - see issue #XXXXX
                     if (card.isDoubleFacedCard()) {
                         if (card.getDoubleFacedSecondSideName() == null || card.getDoubleFacedSecondSideName().trim().isEmpty()) {
-                            throw new IllegalStateException("MDF card can't have empty name.");
+                            throw new IllegalStateException("Double-faced card second side can't have empty name.");
                         }
                         CardDownloadData cardDownloadData = new CardDownloadData(
                                 card.getDoubleFacedSecondSideName(),
@@ -728,7 +684,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                 cardsToDownload.add(card);
             } else {
                 // need missing cards
-                String imagePath = CardImageUtils.buildImagePathToCardOrToken(card);
+                String imagePath = CardImageUtils.findImagePathToCardOrToken(card);
                 File file = new TFile(imagePath);
                 if (!file.exists()) {
                     cardsToDownload.add(card);
@@ -743,7 +699,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                     try {
                         try (TFileInputStream inputStream = new TFileInputStream(file)) {
                             BufferedImage image = ImageIO.read(inputStream);
-                            if (image.getWidth() <= 0) {
+                            if (image == null || image.getWidth() <= 0) {
                                 throw new IOException("bad format");
                             }
                         }
@@ -996,7 +952,7 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
 
         List<CardDownloadData> downloadedCards = Collections.synchronizedList(new ArrayList<>());
         this.cardsMissing.parallelStream().forEach(card -> {
-            TFile file = new TFile(CardImageUtils.buildImagePathToCardOrToken(card));
+            TFile file = new TFile(CardImageUtils.findImagePathToCardOrToken(card));
             if (file.exists() && file.length() > MIN_FILE_SIZE_OF_GOOD_IMAGE) {
                 downloadedCards.add(card);
             }
@@ -1062,12 +1018,15 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                     return;
                 }
 
+                // image data is saved as is (no transcode), so the file extension must match the source's format
+                String imageExtension = selectedSource.getImageExtension();
+
                 // gen temp file (download to images folder)
                 String tempPath = getImagesDir() + File.separator + CardImageUtils.DOWNLOADING_FOLDER + File.separator;
                 if (useSpecifiedPaths) {
-                    fileTempImage = new TFile(tempPath + CardImageUtils.prepareCardNameForFile(actualFilename) + "-" + card.hashCode() + ".jpg");
+                    fileTempImage = new TFile(tempPath + CardImageUtils.prepareCardNameForFile(actualFilename) + "-" + card.hashCode() + imageExtension);
                 } else {
-                    fileTempImage = new TFile(tempPath + CardImageUtils.prepareCardNameForFile(card.getName()) + "-" + card.hashCode() + ".jpg");
+                    fileTempImage = new TFile(tempPath + CardImageUtils.prepareCardNameForFile(card.getName()) + "-" + card.hashCode() + imageExtension);
                 }
                 TFile parentFile = fileTempImage.getParentFile();
                 if (parentFile != null) {
@@ -1079,12 +1038,12 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                 // gen dest file name
                 if (useSpecifiedPaths) {
                     if (card.isToken()) {
-                        destFile = new TFile(CardImageUtils.buildImagePathToSet(card) + CardImageUtils.prepareCardNameForFile(actualFilename) + ".jpg");
+                        destFile = new TFile(CardImageUtils.buildImagePathToSet(card) + CardImageUtils.prepareCardNameForFile(actualFilename) + imageExtension);
                     } else {
-                        destFile = new TFile(CardImageUtils.buildImagePathToTokens() + CardImageUtils.prepareCardNameForFile(actualFilename) + ".jpg");
+                        destFile = new TFile(CardImageUtils.buildImagePathToTokens() + CardImageUtils.prepareCardNameForFile(actualFilename) + imageExtension);
                     }
                 } else {
-                    destFile = new TFile(CardImageUtils.buildImagePathToCardOrToken(card));
+                    destFile = new TFile(CardImageUtils.buildImagePathToCardOrToken(card, imageExtension));
                 }
 
                 // check zip access
@@ -1156,6 +1115,20 @@ public class DownloadPicturesService extends DefaultBoundedRangeModel implements
                             logger.error("Can't delete temp file: " + e.getMessage(), e);
                         }
                         downloadLog.add("SAVED: " + card + " - " + destFile.length() + " bytes - " + destFile);
+
+                        // keep one image only, e.g., an old jpg image must be replaced by a new webp image
+                        // (or an old webp image will be loaded instead a re-downloaded jpg image)
+                        for (String otherPath : CardImageUtils.findOtherFormatImagePaths(destFile.getPath())) {
+                            TFile otherFile = new TFile(otherPath);
+                            if (otherFile.exists()) {
+                                try {
+                                    TFile.rm(otherFile);
+                                    downloadLog.add("REPLACED: " + card + " - " + otherFile);
+                                } catch (Exception e) {
+                                    logger.warn("Can't delete image in other format: " + otherFile + " - " + e.getMessage());
+                                }
+                            }
+                        }
                     } else {
                         downloadLog.add("ERROR: " + card + " - downloaded temp file not found: " + fileTempImage);
                     }

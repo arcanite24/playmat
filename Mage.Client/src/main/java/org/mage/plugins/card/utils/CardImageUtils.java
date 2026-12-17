@@ -12,6 +12,7 @@ import net.java.truevfs.kernel.spec.FsSyncOptions;
 import net.java.truevfs.kernel.spec.FsSyncWarningException;
 import org.apache.log4j.Logger;
 import org.mage.plugins.card.images.CardDownloadData;
+import org.mage.plugins.card.images.DownloadLog;
 
 import java.io.File;
 import java.io.IOException;
@@ -121,7 +122,20 @@ public final class CardImageUtils {
         return buildImagePathToTokens() + fixSetNameForWindows(setCode) + File.separator;
     }
 
-    public static String buildImagePathToCardOrToken(CardDownloadData card) {
+    /**
+     * Default image file extension, used only when there is no image file on disk yet for missing image info text.
+     */
+    private static final String IMAGE_EXTENSION_DEFAULT = ".webp";
+
+    /**
+     * Supported image file extensions for loading, ordered by preference.
+     */
+    private static final List<String> IMAGE_EXTENSIONS_BY_PREFERENCE = Arrays.asList(".webp", ".jpg");
+
+    /**
+     * Image file path without the extension. E.g., ...\C16\Burgeoning.full
+     */
+    private static String buildImagePathToCardOrTokenWithoutExtension(CardDownloadData card) {
         String setPath = buildImagePathToSet(card);
 
         String prefixType = "";
@@ -131,16 +145,81 @@ public final class CardImageUtils {
 
         String cardName = prepareCardNameForFile(card.getName());
 
-        String finalFileName;
         if (card.getUsesVariousArt()) {
             // different arts uses name + collector id
-            finalFileName = cardName + prefixType + '.' + card.getCollectorIdAsFileName() + ".full.jpg";
+            return setPath + cardName + prefixType + '.' + card.getCollectorIdAsFileName() + ".full";
         } else {
             // basic arts uses name
-            finalFileName = cardName + prefixType + ".full.jpg";
+            return setPath + cardName + prefixType + ".full";
+        }
+    }
+
+    /**
+     * Image path to SAVE a card or token image with the image data's real extension.
+     * <p>
+     * Use findImagePathToCardOrToken to LOAD an image instead.
+     *
+     * @param imageExtension extension of the downloaded image data, see CardImageSource.getImageExtension
+     */
+    public static String buildImagePathToCardOrToken(CardDownloadData card, String imageExtension) {
+        return buildImagePathToCardOrTokenWithoutExtension(card) + imageExtension;
+    }
+
+    /**
+     * Image path to a card or token image with the default extension (no image data on disk yet).
+     * <p>
+     * Use findImagePathToCardOrToken to LOAD an image instead.
+     */
+    public static String buildImagePathToCardOrToken(CardDownloadData card) {
+        return buildImagePathToCardOrToken(card, IMAGE_EXTENSION_DEFAULT);
+    }
+
+    /**
+     * Image path to LOAD a card or token image. Searches all supported extensions so old and new
+     * image collections can be mixed.
+     *
+     * @return Path to the existing image file or path with the default extension if nothing found
+     */
+    public static String findImagePathToCardOrToken(CardDownloadData card) {
+        String pathWithoutExtension = buildImagePathToCardOrTokenWithoutExtension(card);
+
+        for (String extension : IMAGE_EXTENSIONS_BY_PREFERENCE) {
+            String possiblePath = pathWithoutExtension + extension;
+            try {
+                if (new TFile(possiblePath).exists()) {
+                    return possiblePath;
+                }
+            } catch (Exception e) {
+                // broken path or archive, try next extension
+            }
         }
 
-        return setPath + finalFileName;
+        // nothing found, so return default path (used for missing images info, nothing else)
+        return pathWithoutExtension + IMAGE_EXTENSION_DEFAULT;
+    }
+
+    /**
+     * Image paths of the same card or token in other supported formats (e.g., an old jpg image on a full webp image redownload)
+     * <p>
+     * Must be deleted on save to keep one image only, otherwise a loading can find the old image first and a re-download will be useless
+     *
+     * @param imagePath path to an image file (can be inside a zip archive)
+     * @return paths with other supported extensions (files may not exist) or empty list for unsupported extension
+     */
+    public static List<String> findOtherFormatImagePaths(String imagePath) {
+        List<String> res = new ArrayList<>();
+        for (String extension : IMAGE_EXTENSIONS_BY_PREFERENCE) {
+            if (imagePath.endsWith(extension)) {
+                String pathWithoutExtension = imagePath.substring(0, imagePath.length() - extension.length());
+                for (String otherExtension : IMAGE_EXTENSIONS_BY_PREFERENCE) {
+                    if (!otherExtension.equals(extension)) {
+                        res.add(pathWithoutExtension + otherExtension);
+                    }
+                }
+                break;
+            }
+        }
+        return res;
     }
 
     /**
@@ -176,7 +255,7 @@ public final class CardImageUtils {
                     card.getUsesVariousArt(),
                     card.getImageNumber());
             cardData.setToken(true);
-            imageFile = CardImageUtils.buildImagePathToCardOrToken(cardData);
+            imageFile = CardImageUtils.findImagePathToCardOrToken(cardData);
         } else {
             // images from cards repository (card + token from cards)
             CardDownloadData cardData = new CardDownloadData(
@@ -186,16 +265,17 @@ public final class CardImageUtils {
                     card.getUsesVariousArt(), // TODO: need to use usesVariousArt instead card?
                     card.getImageNumber()
             );
-            imageFile = CardImageUtils.buildImagePathToCardOrToken(cardData);
+            imageFile = CardImageUtils.findImagePathToCardOrToken(cardData);
         }
         return imageFile;
     }
 
     public static String generateFaceImagePath(String cardName, String setCode) {
-        return getImagesDir() + File.separator + "FACE" + File.separator + fixSetNameForWindows(setCode) + File.separator + prepareCardNameForFile(cardName) + ".jpg";
+        return getImagesDir() + File.separator + "FACE" + File.separator + fixSetNameForWindows(setCode) + File.separator + prepareCardNameForFile(cardName) + IMAGE_EXTENSION_DEFAULT;
     }
 
     public static final String DOWNLOADING_FOLDER = "downloading"; // temp files of the images download
+    private static final int MAX_LOGGED_BROKEN_FILES = 20;
 
     /**
      * Images folder must be writable for temp and images files (e.g. no access to Program Files on Windows)
@@ -242,6 +322,7 @@ public final class CardImageUtils {
             return problems;
         }
 
+        Path downloadLogPath = rootPath.resolve(DOWNLOADING_FOLDER).resolve(DownloadLog.LOG_FILE_NAME);
         Collection<Path> brokenFilesList = new ArrayList<>();
         Collection<Path> tempFilesList = new ArrayList<>();
         Collection<Path> outdatedFilesList = new ArrayList<>();
@@ -250,20 +331,27 @@ public final class CardImageUtils {
             Files.walkFileTree(rootPath, new SimpleFileVisitor<Path>() {
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                    // 1. broken files (need zero size files): delete with warning
-                    if (attrs.size() == 0) {
-                        brokenFilesList.add(file);
+                    // 0. ignore download log file (stays open during download finish and can't be deleted, see #16966)
+                    if (file.equals(downloadLogPath)) {
                         return FileVisitResult.CONTINUE;
                     }
 
-                    // 2. temp files delete without warning
+                    // 1. temp files delete without warning
                     if (file.toString().endsWith(".tmp")) {
                         tempFilesList.add(file);
+                        return FileVisitResult.CONTINUE;
                     }
 
-                    // 3. outdated files delete without warning
+                    // 2. outdated files delete without warning
                     if (file.toString().endsWith(".thumb.zip")) {
                         outdatedFilesList.add(file);
+                        return FileVisitResult.CONTINUE;
+                    }
+
+                    // 3. broken files (need zero size files): delete with warning
+                    if (attrs.size() == 0) {
+                        brokenFilesList.add(file);
+                        return FileVisitResult.CONTINUE;
                     }
 
                     // 4. archives must be readable (checks later)
@@ -294,15 +382,24 @@ public final class CardImageUtils {
         // broken files must be informed
         if (!brokenFilesList.isEmpty()) {
             LOGGER.warn("Images: found " + brokenFilesList.size() + " broken files. Trying to fix it...");
+            int loggedDeleted = 0;
             for (Path brokenFile : brokenFilesList) {
                 try {
                     Files.delete(brokenFile);
                     problems.add("deleted broken file: " + brokenFile);
+                    if (loggedDeleted < MAX_LOGGED_BROKEN_FILES) {
+                        LOGGER.warn("Images check: deleted broken file: " + brokenFile.toAbsolutePath());
+                    }
+                    loggedDeleted++;
                 } catch (Throwable e) {
                     // stop clean on any error
                     LOGGER.error("Images check: ERROR, can't delete broken file: " + brokenFile.toAbsolutePath(), e);
+                    problems.add("can't delete broken file: " + brokenFile + " - " + e.getMessage());
                     break;
                 }
+            }
+            if (loggedDeleted > MAX_LOGGED_BROKEN_FILES) {
+                LOGGER.warn("Images check: ... and " + (loggedDeleted - MAX_LOGGED_BROKEN_FILES) + " more broken files deleted");
             }
         }
 
@@ -318,6 +415,7 @@ public final class CardImageUtils {
                     problems.add("deleted broken archive: " + archive + " - " + e.getMessage());
                 } catch (Throwable e2) {
                     LOGGER.error("Images check: ERROR, can't delete broken archive: " + archive.toAbsolutePath(), e2);
+                    problems.add("can't delete broken archive: " + archive + " - " + e2.getMessage());
                 }
             }
         }
@@ -364,6 +462,7 @@ public final class CardImageUtils {
                 problems.add("deleted broken archive: " + archive + " - " + error.getCause());
             } else {
                 LOGGER.error("Images: ERROR, can't delete broken archive: " + archive);
+                problems.add("can't delete broken archive: " + archive);
             }
         }
         return problems;

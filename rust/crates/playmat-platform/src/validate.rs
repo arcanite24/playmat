@@ -16,15 +16,17 @@ const MAX_LEVEL: usize = 5;
 const ANY_AMOUNT: usize = 99;
 
 const GAME_CHANGERS: &str = "Game Changers";
+const FAST_MANA_GAME_CHANGERS: &str = "Fast-Mana Game Changers";
 const INFINITE_COMBOS: &str = "Early-game 2-Card Combos";
 const MASS_LAND_DESTRUCTION: &str = "Mass Land Destruction";
 const EXTRA_TURNS: &str = "Extra Turns";
 /// `CommanderBrackets.GROUP_LIMITS`, for levels 0..5
-const GROUP_LIMITS: [(&str, [usize; 6]); 4] = [
-    (GAME_CHANGERS, [0, 0, 0, 3, ANY_AMOUNT, ANY_AMOUNT]),
+const GROUP_LIMITS: [(&str, [usize; 6]); 5] = [
+    (GAME_CHANGERS, [0, 0, 0, 3, 6, ANY_AMOUNT]),
+    (FAST_MANA_GAME_CHANGERS, [0, 0, 0, 0, 3, ANY_AMOUNT]),
     (INFINITE_COMBOS, [0, 0, 0, 0, ANY_AMOUNT, ANY_AMOUNT]),
-    (MASS_LAND_DESTRUCTION, [0, 0, 0, 0, ANY_AMOUNT, ANY_AMOUNT]),
-    (EXTRA_TURNS, [0, 0, 0, 3, ANY_AMOUNT, ANY_AMOUNT]),
+    (MASS_LAND_DESTRUCTION, [0, 0, 0, 0, 0, ANY_AMOUNT]),
+    (EXTRA_TURNS, [0, 0, 0, 2, ANY_AMOUNT, ANY_AMOUNT]),
 ];
 
 /// `DeckValidator.maxCopiesMap`: basic lands and the cards with their own limits
@@ -170,6 +172,7 @@ pub struct Format {
 pub struct Formats {
     formats: HashMap<String, Format>,
     game_changers: HashSet<String>,
+    fast_mana_game_changers: HashSet<String>,
     /// "card1@card2", the names sorted
     combos: Vec<(String, String)>,
 }
@@ -287,12 +290,16 @@ impl Formats {
             }
         }
         let mut game_changers = HashSet::new();
+        let mut fast_mana_game_changers = HashSet::new();
         let mut combos = Vec::new();
         for r in sqlx::query("SELECT list, value FROM brackets").fetch_all(pool).await? {
             let value: String = r.get(1);
             match r.get::<String, _>(0).as_str() {
                 "gameChangers" => {
                     game_changers.insert(value);
+                }
+                "fastManaGameChangers" => {
+                    fast_mana_game_changers.insert(value);
                 }
                 "combos" => {
                     if let Some((a, b)) = value.split_once('@') {
@@ -302,7 +309,7 @@ impl Formats {
                 _ => {}
             }
         }
-        Ok(Formats { formats, game_changers, combos })
+        Ok(Formats { formats, game_changers, fast_mana_game_changers, combos })
     }
 
     /// the cards whose other printings the checks look at: a rarity or set the format doesn't allow
@@ -720,6 +727,15 @@ impl Formats {
                 GAME_CHANGERS,
                 sorted(all.iter().filter(|c| self.game_changers.contains(&c.name)).map(|c| c.name.clone()).collect()),
             ),
+            (
+                FAST_MANA_GAME_CHANGERS,
+                sorted(
+                    all.iter()
+                        .filter(|c| self.fast_mana_game_changers.contains(&c.name))
+                        .map(|c| c.name.clone())
+                        .collect(),
+                ),
+            ),
             (INFINITE_COMBOS, sorted(combo_cards)),
             (
                 MASS_LAND_DESTRUCTION,
@@ -822,7 +838,12 @@ mod tests {
 
     #[test]
     fn counts_rarities_and_sorts_errors() {
-        let formats = Formats { formats: HashMap::new(), game_changers: HashSet::new(), combos: vec![] };
+        let formats = Formats {
+            formats: HashMap::new(),
+            game_changers: HashSet::new(),
+            fast_mana_game_changers: HashSet::new(),
+            combos: vec![],
+        };
         let mut cards: Vec<Card> = (0..5).map(|_| card("Lightning Bolt", "M10", "COMMON")).collect();
         cards.push(card("Gush", "MMQ", "COMMON"));
         cards.push(card("Baneslayer Angel", "M10", "MYTHIC"));
@@ -869,7 +890,12 @@ mod tests {
 
     #[test]
     fn freeform_and_limited_validate_as_their_java_classes() {
-        let formats = Formats { formats: HashMap::new(), game_changers: HashSet::new(), combos: vec![] };
+        let formats = Formats {
+            formats: HashMap::new(),
+            game_changers: HashSet::new(),
+            fast_mana_game_changers: HashSet::new(),
+            combos: vec![],
+        };
         let printings = HashMap::new();
         // Freeform: 39 cards is short; any number of copies and any sideboard is fine
         let freeform = simple_format("Constructed - Freeform", 40);
@@ -908,7 +934,12 @@ mod tests {
 
     #[test]
     fn commander_and_brawl_validate_color_identity_singleton_and_bans() {
-        let formats = Formats { formats: HashMap::new(), game_changers: HashSet::new(), combos: vec![] };
+        let formats = Formats {
+            formats: HashMap::new(),
+            game_changers: HashSet::new(),
+            fast_mana_game_changers: HashSet::new(),
+            combos: vec![],
+        };
         let printings = HashMap::new();
         let commander_fmt = Format {
             plain: false,
