@@ -166,6 +166,11 @@ describe('PullSequence and Atelier Press capsules UI', () => {
     // Production mode must not show dev "Reset Pack" button
     expect(screen.queryByRole('button', { name: /reset pack/i })).toBeNull();
 
+    // Sealed pack renders luxury Collector Booster wrapper art and never leaks contained card images into the DOM
+    const sealedImgs = [...dialog.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? '');
+    expect(sealedImgs.some((src) => src.startsWith('/career-art/booster/atelier-press'))).toBe(true);
+    expect(sealedImgs.some((src) => src.includes('/career-art/cardstyle/'))).toBe(false);
+
     // Rip the sealed foil booster pack
     const tearBtn = screen.getByRole('button', { name: /rip open the atelier press foil booster pack/i });
     fireEvent.click(tearBtn);

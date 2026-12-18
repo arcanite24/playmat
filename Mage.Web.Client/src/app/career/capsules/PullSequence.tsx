@@ -62,6 +62,22 @@ function buzz(pattern: number | number[]) {
   }
 }
 
+const ATELIER_BOOSTER_ARTS: readonly string[] = [
+  '/career-art/booster/atelier-press.webp',
+  '/career-art/booster/atelier-press-cathedral.webp',
+  '/career-art/booster/atelier-press-wyrms.webp',
+];
+
+function boosterArtFor(machineId: string | undefined, pulls: readonly CareerPull[]): string | undefined {
+  if (machineId !== 'atelier-press') return undefined;
+  let hash = 0;
+  for (const one of pulls) {
+    const id = one.item ?? '';
+    for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0;
+  }
+  return ATELIER_BOOSTER_ARTS[Math.abs(hash) % ATELIER_BOOSTER_ARTS.length];
+}
+
 /**
  * A pull, played out (B324 to B327): the token drops in the slot while the server draws; the player turns the crank
  * (a drag round, or a tap), which stirs the capsules in the globe until one falls through and bounces down the chute;
@@ -598,6 +614,7 @@ export default function PullSequence({ result, machine, owned, onDone, onLater }
             waveLabel={t('capsules.wave', { wave: machine.wave ?? 6 })}
             cabinetBody={machine.cabinet?.body}
             cabinetTrim={machine.cabinet?.trim}
+            packArt={boosterArtFor(machine.id, pulls)}
             cards={ripCards}
             closeLabel={t('capsules.rip.saveForLater')}
             primaryFinalLabel={ripFinalLabel}

@@ -115,8 +115,8 @@ export function ItemShowcase({ item, origin, onClose, actions }: {
     const goal = target.current;
     const now = current.current;
     // a critically damped ease: quick to follow, no overshoot
-    now.x += (goal.x - now.x) * 0.14;
-    now.y += (goal.y - now.y) * 0.14;
+    now.x += (goal.x - now.x) * 0.2;
+    now.y += (goal.y - now.y) * 0.2;
     paint();
     if (Math.abs(goal.x - now.x) > 0.001 || Math.abs(goal.y - now.y) > 0.001) frame.current = requestAnimationFrame(step);
     else frame.current = 0;
@@ -232,9 +232,11 @@ export function ItemShowcase({ item, origin, onClose, actions }: {
     let dragging = false;
     const toLight = (event: PointerEvent) => {
       const box = piece.current?.getBoundingClientRect();
-      if (!box) return;
-      const reach = Math.max(box.width, Math.min(window.innerWidth, window.innerHeight) * 0.5);
-      aim((event.clientX - (box.left + box.width / 2)) / reach, (event.clientY - (box.top + box.height / 2)) / reach);
+      if (!box || box.width <= 0 || box.height <= 0) return;
+      // Normalize against the card itself so sweeping across the card reaches full tilt and foil sweep.
+      const rx = box.width * 0.5;
+      const ry = box.height * 0.5;
+      aim((event.clientX - (box.left + rx)) / rx, (event.clientY - (box.top + ry)) / ry);
     };
     const move = (event: PointerEvent) => {
       if (event.pointerType === 'mouse' || dragging) toLight(event);

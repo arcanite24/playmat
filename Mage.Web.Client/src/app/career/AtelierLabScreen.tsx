@@ -721,6 +721,8 @@ export function AtelierLabScreen() {
           <FoilBoosterRip
             title="Atelier Pack Prototype"
             kicker="INTERACTIVE RIP & 3D STACK PROTOTYPE"
+            waveLabel="Wave 6"
+            packArt="/career-art/booster/atelier-press-cathedral.webp"
             cards={demoPackCards}
           />
         )}
