@@ -2,6 +2,11 @@ package mage.server.solo;
 
 import mage.cards.decks.DeckCardInfo;
 import mage.cards.decks.DeckCardLists;
+import mage.cards.repository.CardScanner;
+import mage.game.CommanderFreeForAllMatch;
+import mage.game.CommanderFreeForAllType;
+import mage.player.ai.ComputerPlayer7;
+import mage.players.PlayerType;
 import mage.server.admin.RuntimeSettings;
 import mage.server.career.CareerCampaigns;
 import mage.server.career.CareerChallenges;
@@ -9,6 +14,8 @@ import mage.server.career.CareerContent;
 import mage.server.career.CareerContentHooks;
 import mage.server.career.CareerPuzzles;
 import mage.server.career.CareerStore;
+import mage.server.game.GameFactory;
+import mage.server.game.PlayerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -403,10 +410,84 @@ public class SoloFoundationsTest {
         freeform.deckType = "Constructed - Freeform";
         BatchRunner.check(freeform);
         assertEquals("Variant Magic - Freeform Commander", freeform.deckType);
+    }
 
-        BatchRunner.JobSpec invalid = spec(1);
-        invalid.gameType = "Commander Free For All";
-        assertThrows(IllegalArgumentException.class, () -> BatchRunner.check(invalid));
+    @Test
+    public void commanderPodsRequireThreeToSixDecksAndDoNotMinePuzzles() {
+        BatchRunner.JobSpec pod = spec(1);
+        pod.gameType = "Commander Free For All";
+        assertThrows(IllegalArgumentException.class, () -> BatchRunner.check(pod));
+        BatchRunner.BatchSeat extra = new BatchRunner.BatchSeat("Island deck", deck("Island", 40), 4, null);
+        pod.extraSeats = Collections.nCopies(5, extra);
+        assertThrows(IllegalArgumentException.class, () -> BatchRunner.check(pod));
+        pod.extraSeats = Collections.nCopies(4, extra);
+        BatchRunner.check(pod);
+        assertEquals("Variant Magic - Commander", pod.deckType);
+
+        pod.minePuzzles = true;
+        assertThrows(IllegalArgumentException.class, () -> BatchRunner.check(pod));
+        pod.minePuzzles = false;
+        pod.extraSeats = Collections.singletonList(new BatchRunner.BatchSeat());
+        assertThrows(IllegalArgumentException.class, () -> BatchRunner.check(pod));
+        pod.extraSeats = Collections.singletonList(extra);
+        pod.gameType = "Commander Two Player Duel";
+        assertThrows(IllegalArgumentException.class, () -> BatchRunner.check(pod));
+    }
+
+    @Test
+    public void commanderBatchRunsWithSixDecksAndRotatesTheFirstSeat() throws Exception {
+        CardScanner.scan();
+        GameFactory.instance.addGameType("Commander Free For All", new CommanderFreeForAllType(), CommanderFreeForAllMatch.class);
+        PlayerFactory.instance.addPlayerType(PlayerType.COMPUTER_MAD.toString(), ComputerPlayer7.class);
+        BatchRunner.JobSpec pod = spec(6);
+        pod.gameType = "Commander Free For All";
+        pod.maxTurns = 1;
+        pod.deckA = commanderDeck("Plains", "Isamaru, Hound of Konda");
+        pod.deckB = commanderDeck("Mountain", "Zurgo Bellstriker");
+        pod.extraSeats = Arrays.asList(
+                new BatchRunner.BatchSeat("Blue", commanderDeck("Island", "Baral, Chief of Compliance"), 4, null),
+                new BatchRunner.BatchSeat("Green", commanderDeck("Forest", "Fynn, the Fangbearer"), 4, null),
+                new BatchRunner.BatchSeat("White", pod.deckA, 4, null),
+                new BatchRunner.BatchSeat("Red", pod.deckB, 4, null));
+        BatchRunner.check(pod);
+        BatchRunner.GameRecord record = BatchRunner.playGame(pod, 5, 42, "Ana");
+        assertEquals("F", record.first);
+        assertEquals("draw", record.winner);
+        assertEquals(Arrays.asList(40, 40, 40, 40, 40, 40), record.lifeBySeat);
+    }
+
+    private static DeckCardLists commanderDeck(String land, String commander) {
+        DeckCardLists list = new DeckCardLists();
+        list.getCards().add(new DeckCardInfo(land, "", "", 99));
+        list.getSideboard().add(new DeckCardInfo(commander, "", "", 1));
+        return list;
+    }
+
+    @Test
+    public void batchStoresTheScoreAndNamesOfTheExtraSeats() throws Exception {
+        BatchRunner runner = BatchRunner.get();
+        runner.use((spec, n, seed, owner) -> {
+            BatchRunner.GameRecord record = new BatchRunner.GameRecord();
+            record.n = n;
+            record.winner = n == 0 ? "C" : "draw";
+            return record;
+        });
+        try {
+            BatchRunner.JobSpec pod = spec(2);
+            pod.gameType = "Commander Free For All";
+            pod.extraSeats = Collections.singletonList(new BatchRunner.BatchSeat("Blue", deck("Island", 40), 4, null));
+            SoloStore.JobRow row = runner.submit("Ana", "matchup", pod);
+            runner.drain(10_000);
+            SoloViews.BatchJob job = SoloViews.BatchJob.of(store.job(row.id), true);
+            assertEquals(BatchRunner.DONE, job.status);
+            assertEquals(Arrays.asList("Deck A", "Deck B", "Blue"), job.seatNames);
+            assertEquals(Arrays.asList(0, 0, 1), job.result.winsBySeat);
+            assertEquals(1, job.result.draws);
+            assertEquals(0, job.result.errors);
+            assertEquals("C", job.result.games.get(0).winner);
+        } finally {
+            runner.use(BatchRunner::playGame);
+        }
     }
 
     @Test

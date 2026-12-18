@@ -268,7 +268,8 @@ final class SoloApi {
                 RpcMethod.named("soloBatchSubmit")
                         .params(object("spec", "JobSpec"), optional("kind", STRING))
                         .returns("BatchJob")
-                        .doc("Queue AI-against-AI games between two decks (1 to 500, each seeded: game n plays seed + n). "
+                        .doc("Queue AI-against-AI games (1 to 500, each seeded: game n plays seed + n). "
+                                + "For Commander Free For All, send 1 to 4 extraSeats after deckA and deckB. "
                                 + "The server plays a few at a time; ask for the job to see the score.")
                         .handler(call -> {
                             String user = CareerApi.user(ctx, call);
