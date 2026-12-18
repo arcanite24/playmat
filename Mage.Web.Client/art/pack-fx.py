@@ -58,6 +58,29 @@ FRAME_GEOMETRY = {
 }
 
 
+def resolved_art_rect(
+    treatment: str,
+    src_w: int,
+    src_h: int,
+    dst_w: int,
+    dst_h: int,
+) -> tuple[float, float, float, float]:
+    """Return exact CardConjurer normalized art rect (x0, y0, w, h), preserving source aspect ratio for extended art."""
+    geom = FRAME_GEOMETRY[treatment]
+    ax0, ay0, aw, ah = geom["art_rect"]
+    if treatment == "extended" and src_w > 0 and src_h > 0 and dst_w > 0 and dst_h > 0:
+        # CardConjurer M15BoxTopper autoFitArt fits width=1.0 preserving native aspect ratio, centered at y=0.3453.
+        aw = 1.0
+        ah = aw * (src_h / src_w) * (dst_w / dst_h)
+        if ah < 0.460:
+            scale = 0.460 / ah
+            aw *= scale
+            ah *= scale
+        ax0 = (1.0 - aw) * 0.5
+        ay0 = 0.3453 - ah * 0.5
+    return (ax0, ay0, aw, ah)
+
+
 def project_art_layer(
     src_im: Image.Image,
     treatment: str,
@@ -70,7 +93,7 @@ def project_art_layer(
     geom = FRAME_GEOMETRY.get(treatment)
     if not geom:
         return fit_cover(src_im, dst_w, dst_h, mode)
-    ax0, ay0, aw, ah = geom["art_rect"]
+    ax0, ay0, aw, ah = resolved_art_rect(treatment, src_im.width, src_im.height, dst_w, dst_h)
     rw = max(1, int(round(aw * dst_w)))
     rh = max(1, int(round(ah * dst_h)))
     px0 = int(round(ax0 * dst_w))
@@ -94,7 +117,7 @@ def project_art_map(
     if not geom:
         return fit_cover(src_l, fx_w, fx_h, "L")
 
-    ax0, ay0, aw, ah = geom["art_rect"]
+    ax0, ay0, aw, ah = resolved_art_rect(treatment, src_l.width, src_l.height, fx_w, fx_h)
     wx0, wy0, wx1, wy1 = geom["window"]
 
     rw = max(1, int(round(aw * fx_w)))
@@ -112,10 +135,10 @@ def project_art_map(
     art_layer.paste(resized, (px0, py0))
 
     # Crisp anti-aliased window mask so card frame, title bar, and rules box stay 100% flat/clean.
-    win_mask = Image.new("L", (FX_W, FX_H), 0)
+    win_mask = Image.new("L", (fx_w, fx_h), 0)
     draw = ImageDraw.Draw(win_mask)
     draw.rectangle(
-        [int(round(wx0 * FX_W)), int(round(wy0 * FX_H)), int(round(wx1 * FX_W)), int(round(wy1 * FX_H))],
+        [int(round(wx0 * fx_w)), int(round(wy0 * fx_h)), int(round(wx1 * fx_w)), int(round(wy1 * fx_h))],
         fill=255,
     )
     win_mask = win_mask.filter(ImageFilter.GaussianBlur(radius=1.0))
@@ -136,7 +159,7 @@ def add_retro_frame_foil(foil_l: Image.Image) -> Image.Image:
     return ImageChops.lighter(foil_l, border)
 
 
-def stabilize_foil_mask(foil_l: Image.Image, base_im: Image.Image, min_mean: float = 18.0) -> Image.Image:
+def stabilize_foil_mask(foil_l: Image.Image, ref_im: Image.Image, min_mean: float = 18.0, trim_border: bool = True) -> Image.Image:
     """Keep selective foil masks in a visible sweet spot without flooding the card or black borders."""
     mean = ImageStat.Stat(foil_l).mean[0]
     if mean >= min_mean:
@@ -149,17 +172,42 @@ def stabilize_foil_mask(foil_l: Image.Image, base_im: Image.Image, min_mean: flo
     mean_after = ImageStat.Stat(boosted).mean[0]
     if mean_after >= min_mean:
         return boosted
-    # Fallback blend: highlight metallic/bright accents from the rendered card face (never the black outer border).
-    base_small = base_im.resize((FX_W, FX_H), Image.Resampling.LANCZOS)
-    luma = base_small.convert("L")
-    # Mask out outer 4.5% black border margin
-    mx, my = int(FX_W * 0.045), int(FX_H * 0.045)
-    interior = Image.new("L", (FX_W, FX_H), 0)
-    interior.paste(255, (mx, my, FX_W - mx, FX_H - my))
-    # Keep upper highlights of the card (frame bevels, bright spells, metallic sheen)
+    # Fallback blend: highlight metallic/bright accents from the matching reference image (at the mask's own size).
+    mw, mh = foil_l.size
+    ref_small = ref_im.resize((mw, mh), Image.Resampling.LANCZOS)
+    luma = ref_small.convert("L")
+    if trim_border:
+        mx, my = int(mw * 0.045), int(mh * 0.045)
+        interior = Image.new("L", (mw, mh), 0)
+        interior.paste(255, (mx, my, mw - mx, mh - my))
+    else:
+        interior = Image.new("L", (mw, mh), 255)
+    # Keep upper highlights (bright spells, metallic sheen, light sources)
     hi_luma = luma.point(lambda p: 0 if p < 125 else min(255, int((p - 125) * 2.1)))
     hi_luma = ImageChops.multiply(hi_luma, interior).filter(ImageFilter.GaussianBlur(radius=1.2))
-    return ImageChops.lighter(boosted, hi_luma)
+    out = ImageChops.lighter(boosted, hi_luma)
+    if ImageStat.Stat(out).mean[0] >= min_mean:
+        return out
+    # For very dark moody paintings (e.g. nocturnal/obsidian scenes), adaptively extract the artwork's
+    # brightest ~32% luminance accents scaled to its 98th percentile so selective foil catches glowing magic & metal.
+    hist = luma.histogram()
+    total = max(1, sum(hist))
+    acc = 0
+    thresh = 60
+    hi_p = 220
+    found_hi = False
+    for level in range(255, -1, -1):
+        acc += hist[level]
+        if not found_hi and acc >= total * 0.02:
+            hi_p = max(90, level)
+            found_hi = True
+        if acc >= total * 0.34:
+            thresh = max(20, min(level, hi_p - 28))
+            break
+    span = max(24.0, float(hi_p - thresh))
+    dark_hi = luma.point(lambda p: 0 if p < thresh else min(255, int(((p - thresh) / span) * 255.0)))
+    dark_hi = ImageChops.multiply(dark_hi, interior).filter(ImageFilter.GaussianBlur(radius=1.2))
+    return ImageChops.lighter(out, dark_hi)
 
 
 def stabilize_emissive_mask(emissive_l: Image.Image) -> Image.Image:
@@ -284,15 +332,24 @@ def pack_card(args: argparse.Namespace) -> None:
         if args.foil_mask and Path(args.foil_mask).exists():
             raw_foil = Image.open(args.foil_mask).convert("L")
             if use_art_space:
-                # Stabilize thin strokes in art space before projecting into the card window
-                # M15/Retro windows cover ~38% of card area, so keep art-space mean >= 34 for clean selective foil
+                # Stabilize thin strokes in native art space before projecting into the card window.
+                # NEVER fall back to the full framed card (which would shrink the rules box into the art window!).
                 art_min = 34.0 if treatment in ("m15", "retro") else 24.0
-                raw_foil = stabilize_foil_mask(
-                    raw_foil.resize((fx_w, fx_h), Image.Resampling.LANCZOS),
-                    Image.open(args.art_source).convert("RGB") if args.art_source and Path(args.art_source).exists() else base_im,
-                    min_mean=art_min,
-                )
-                foil_l = project_art_map(raw_foil, treatment, fill_value=0, fx_w=fx_w, fx_h=fx_h)
+                if args.art_source and Path(args.art_source).exists():
+                    art_ref = Image.open(args.art_source).convert("RGB")
+                else:
+                    wx0, wy0, wx1, wy1 = FRAME_GEOMETRY[treatment]["window"]
+                    art_ref = base_im.crop((
+                        int(round(wx0 * base_im.width)),
+                        int(round(wy0 * base_im.height)),
+                        int(round(wx1 * base_im.width)),
+                        int(round(wy1 * base_im.height)),
+                    ))
+                # Downscale preserving native aspect ratio to ~fx_w wide so MaxFilter radius stays consistent.
+                scale = fx_w / max(1, raw_foil.width)
+                norm_foil = raw_foil.resize((fx_w, max(1, int(round(raw_foil.height * scale)))), Image.Resampling.LANCZOS)
+                norm_foil = stabilize_foil_mask(norm_foil, art_ref, min_mean=art_min, trim_border=False)
+                foil_l = project_art_map(norm_foil, treatment, fill_value=0, fx_w=fx_w, fx_h=fx_h)
                 if FRAME_GEOMETRY[treatment]["border_foil"]:
                     foil_l = add_retro_frame_foil(foil_l)
             else:
@@ -313,8 +370,10 @@ def pack_card(args: argparse.Namespace) -> None:
         if args.emissive and Path(args.emissive).exists():
             raw_emissive = Image.open(args.emissive).convert("L")
             if use_art_space:
-                raw_emissive = stabilize_emissive_mask(raw_emissive.resize((fx_w, fx_h), Image.Resampling.LANCZOS))
-                emissive_l = project_art_map(raw_emissive, treatment, fill_value=0, fx_w=fx_w, fx_h=fx_h)
+                scale = fx_w / max(1, raw_emissive.width)
+                norm_em = raw_emissive.resize((fx_w, max(1, int(round(raw_emissive.height * scale)))), Image.Resampling.LANCZOS)
+                norm_em = stabilize_emissive_mask(norm_em)
+                emissive_l = project_art_map(norm_em, treatment, fill_value=0, fx_w=fx_w, fx_h=fx_h)
             else:
                 emissive_l = stabilize_emissive_mask(fit_cover(raw_emissive, fx_w, fx_h, "L"))
         else:
