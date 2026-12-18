@@ -26,7 +26,7 @@ fn apply(game: &mut Game, _: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             .into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
-        effects: vec![EffectDef::ReturnToBattlefieldTargetEffect { your_control: false, tapped: false }],
+        effects: vec![EffectDef::ReturnToBattlefieldTargetEffect { your_control: false, tapped: false, counters: None }],
         source_zcc: cx.source.1,
         fixed,
         return_tapped: Vec::new(),

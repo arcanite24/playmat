@@ -1615,6 +1615,14 @@ pub enum Condition {
     },
     /// `OpponentsLostLifeCondition`: an opponent lost life this turn
     OpponentsLostLife,
+    /// `HateCondition`: an opponent lost life from a source other than combat damage this turn
+    Hate,
+    /// `SourceIsEnchantmentCondition`: the source permanent is an enchantment
+    SourceIsEnchantment,
+    /// `AttackedThisStepCondition`: a creature is attacking you this step
+    AttackedThisStep,
+    /// `ControlACommanderCondition`, `TwoOrMoreOpponentsCondition`: always false in non-commander 1v1 duels
+    Never,
     /// `OpponentControlsMoreCondition`: an opponent controls more permanents of the filter than you
     OpponentControlsMore {
         filter: Filter,
@@ -1820,6 +1828,8 @@ pub enum CostDef {
         amount: usize,
     },
     TapSourceCost,
+    /// `{Q}`: untap the source permanent (`UntapSourceCost`)
+    UntapSourceCost,
     /// exert this: it doesn't untap during its controller's next untap step
     ExertSourceCost,
     SacrificeSourceCost,
@@ -4118,6 +4128,8 @@ pub enum EffectDef {
         your_control: bool,
         #[serde(default)]
         tapped: bool,
+        #[serde(default)]
+        counters: Option<CounterDef>,
     },
     /// the delayed half of `ExileReturnBattlefieldNextEndStepTargetEffect`: its fixed targets, cards still in exile,
     /// return to the battlefield (`ReturnToBattlefieldUnder…ControlTargetEffect`)
@@ -4126,6 +4138,8 @@ pub enum EffectDef {
         your_control: bool,
         #[serde(default)]
         tapped: bool,
+        #[serde(default)]
+        counters: Option<CounterDef>,
     },
     /// `ExileAndReturnSourceEffect(PutCards.BATTLEFIELD[_TAPPED])`: exile this permanent, then return it under its
     /// owner's (or your) control
@@ -4614,6 +4628,9 @@ pub enum EffectDef {
         /// also returns exiled cards (`ReturnToBattlefieldUnderOwnerControlTargetEffect` after exiling)
         #[serde(default)]
         from_exile: bool,
+        /// enter transformed on its back face (`withTransformed(true)`)
+        #[serde(default)]
+        transformed: bool,
         /// it enters with these counters (`…WithCounterTargetEffect`)
         #[serde(default)]
         counters: Option<CounterDef>,

@@ -12,7 +12,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     let tapped = cx.args.first().is_some_and(|a| a == "true");
-    let e = EffectDef::ExileReturnBattlefieldNextEndStepTargetEffect { your_control: false, tapped };
+    let e = EffectDef::ExileReturnBattlefieldNextEndStepTargetEffect { your_control: false, tapped, counters: None };
     cx.run_on(game, d, &[e], vec![Target::Obj(cx.source_id())]);
     Some(())
 }

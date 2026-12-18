@@ -10,16 +10,26 @@ pub const HANDLERS: &[Handler] = &[Handler::replacement(
     &[EventType::AddCounters],
     applies,
     replace,
-)];
+)
+.args(&["bool"])];
 
-/// counters put on a permanent (the engine's `ADD_COUNTERS` is a permanent's) by you or an opponent
-fn applies(_game: &Game, _cx: &StaticCx, ev: &Event) -> bool {
-    ev.target.is_some()
+/// counters put on a permanent (the engine's `ADD_COUNTERS` is a permanent's) by you (`true`) or an opponent (`false`)
+fn applies(_game: &Game, cx: &StaticCx, ev: &Event) -> bool {
+    if ev.target.is_none() {
+        return false;
+    }
+    let for_controller = cx.args.first().map(|a| a.trim()) != Some("false");
+    if for_controller {
+        ev.player == cx.controller
+    } else {
+        ev.player != cx.controller
+    }
 }
 
 /// twice as many by you (`CardUtil.overflowMultiply`), half as many (rounded down) by an opponent
 fn replace(_game: &mut Game, cx: &StaticCx, ev: &mut Event) -> bool {
-    if ev.player == cx.controller {
+    let for_controller = cx.args.first().map(|a| a.trim()) != Some("false");
+    if for_controller {
         ev.amount = ev.amount.saturating_mul(2);
     } else {
         ev.amount = ev.amount.div_euclid(2);

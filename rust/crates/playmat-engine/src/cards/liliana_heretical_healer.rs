@@ -34,7 +34,7 @@ fn emblem_return(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<
     let e = EffectDef::CreateNextEndStepDelayedEffect {
         effects: vec![EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect {
             tapped: false,
-            owner: false, from_exile: false,
+            owner: false, from_exile: false, transformed: false,
             counters: None,
             attacking: false,
         }],

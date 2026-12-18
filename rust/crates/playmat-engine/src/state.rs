@@ -678,6 +678,7 @@ pub struct Player {
     pub attackers_this_turn: u32,
     /// life lost this turn
     pub life_lost: i32,
+    pub life_lost_combat: i32,
     /// cards drawn this turn
     pub drawn: u32,
     /// of those, drawn during a draw step (`CardsDrawnDuringDrawStepWatcher`)
@@ -1412,6 +1413,8 @@ pub struct Game {
     /// a card entering the battlefield from a hand while its as-enters choices are asked: Java moves it after
     /// them, so it's still in the hand, at this index (`ZonesHandler.moveCard`)
     pub entering_from_hand: Option<(ObjId, Seat, usize)>,
+    /// permanent currently receiving its entering counters (its own `ADD_COUNTERS` replacements don't apply: 614.12)
+    pub entering_obj: Option<ObjId>,
     /// decision logs name exiled cards in the order the cards were created (`DecisionLog.setStartOrder`), not the
     /// order they were exiled
     pub exile_by_creation: bool,
@@ -1979,6 +1982,7 @@ impl Game {
             checking_item: None,
             moding: None,
             entering_from_hand: None,
+            entering_obj: None,
             exile_by_creation: false,
             creature_died: false,
             creatures_died: 0,
@@ -4659,6 +4663,12 @@ impl Game {
                 (0..self.seats()).any(|p| p != you && self.player(p).hand.len() > self.player(you).hand.len())
             }
             Condition::OpponentsLostLife => (0..self.seats()).any(|p| p != you && self.player(p).life_lost > 0),
+            Condition::Hate => {
+                (0..self.seats()).any(|p| p != you && self.player(p).life_lost > self.player(p).life_lost_combat)
+            }
+            Condition::SourceIsEnchantment => self.has_type(source, CardType::Enchantment),
+            Condition::AttackedThisStep => self.battlefield.iter().any(|o| self.obj(*o).attacking == Some(you)),
+            Condition::Never => false,
             Condition::MyTurn => self.active == Some(you),
             Condition::MyMainPhase => {
                 self.active == Some(you) && matches!(self.step, Some(Step::PrecombatMain | Step::PostcombatMain))

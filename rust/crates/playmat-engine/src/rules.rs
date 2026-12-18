@@ -324,6 +324,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 p.attackers_this_turn = 0;
                 p.life_lost_last_turn = p.life_lost;
                 p.life_lost = 0;
+                p.life_lost_combat = 0;
                 p.drawn = 0;
                 p.drawn_in_draw_step = 0;
                 p.noncreature_cast = 0;
@@ -2429,6 +2430,13 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
                 && !cards::activate_haste(game, id);
             !(o.tapped || sick)
         }
+        CostDef::UntapSourceCost => {
+            let sick = game.has_type(id, CardType::Creature)
+                && o.sick
+                && !game.has_ability(id, &AbilityDef::HasteAbility)
+                && !cards::activate_haste(game, id);
+            o.tapped && !sick
+        }
         CostDef::SacrificeSourceCost | CostDef::ExileSourceCost => true,
         CostDef::SacrificeAttachmentCost => attached.is_some_and(|(att, zcc)| {
             let a = game.obj(att);
@@ -3593,7 +3601,8 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                     | CostDef::RemoveCountersSourceCost { .. }
                     | CostDef::ExileFromGraveCost { .. }
                     | CostDef::CollectEvidenceCost { .. }
-                    | CostDef::ForageCost => can_pay_cost(game, seat, *id, c),
+                    | CostDef::ForageCost
+                    | CostDef::UntapSourceCost => can_pay_cost(game, seat, *id, c),
                     _ => true,
                 })
             })
@@ -8736,6 +8745,12 @@ fn pay_cost_att(
             }
             tap(game, id);
         }
+        CostDef::UntapSourceCost => {
+            if !game.obj(id).tapped || game.obj(id).zone != Zone::Battlefield {
+                return false;
+            }
+            untap_permanent(game, id);
+        }
         CostDef::SacrificeSourceCost if game.obj(id).zone != Zone::Battlefield => return false,
         CostDef::SacrificeSourceCost => {
             let power = game.power_toughness(id).0;
@@ -9595,6 +9610,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::ForageCost => "forage".into(),
         CostDef::CollectEvidenceCost { amount } => format!("collect evidence {amount}"),
         CostDef::TapSourceCost => "tap it".into(),
+        CostDef::UntapSourceCost => "untap it".into(),
         CostDef::TapTargetCost { filter, amount } => format!("tap {}", filter_phrase(filter, *amount, false)),
         CostDef::UntapTargetCost { filter, amount } => format!("untap {}", filter_phrase(filter, *amount, false)),
         CostDef::RevealTargetFromHandCost { filter, min, .. } => {
@@ -10766,8 +10782,11 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                                 if let CostDef::PayEnergyCost { amount } = c {
                                     add_energy(game, seat, -amount);
                                 }
-                                if let CostDef::RemoveCountersSourceCost { counter } = c {
+                                if let CostDef::RemoveCountersSourceCost { ref counter } = c {
                                     game.obj_mut(id).add_counters(&counter.name, -counter.amount);
+                                }
+                                if matches!(c, CostDef::UntapSourceCost) {
+                                    untap_permanent(game, id);
                                 }
                             }
                             mana_spent_riders(game, id, i, None);
@@ -10804,6 +10823,11 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                             }
                             game.player_mut(seat).conditional_pool.push((m, id, i));
                             fresh_conditional += 1;
+                            let effects = game.obj(id).def.abilities[i].mana_effects().to_vec();
+                            if !effects.is_empty() {
+                                let zcc = game.obj(id).zcc;
+                                apply_effects(game, d, &StackItem::spell(id, seat), &effects, &[], (id, zcc));
+                            }
                             continue;
                         }
                         // `HumanPlayer.activateAbility` sets the stock: what's in the pool now isn't fresh
@@ -11159,12 +11183,10 @@ fn activate_mana_paying(
     } else if let AbilityDef::ColorlessManaAbility { amount, no_tap: true, .. } = &def.abilities[i] {
         m = Mana { colorless: *amount, ..Mana::default() };
     }
-    // a cost it can't pay (Cryptex's collect evidence 3 with too little in the graveyard): not activated
-    if def.abilities[i]
-        .mana_costs()
-        .iter()
-        .any(|c| matches!(c, CostDef::CollectEvidenceCost { .. }) && !can_pay_cost(game, seat, id, c))
-    {
+    // a cost it can't pay (Cryptex's collect evidence 3 with too little in the graveyard, or `{Q}` while untapped/sick): not activated
+    if def.abilities[i].mana_costs().iter().any(|c| {
+        matches!(c, CostDef::CollectEvidenceCost { .. } | CostDef::UntapSourceCost) && !can_pay_cost(game, seat, id, c)
+    }) {
         return true;
     }
     if taps {
@@ -11232,6 +11254,7 @@ fn activate_mana_paying(
             CostDef::RemoveCountersSourceCost { counter } => {
                 game.obj_mut(id).add_counters(&counter.name, -counter.amount)
             }
+            CostDef::UntapSourceCost => untap_permanent(game, id),
             _ => {}
         }
     }
@@ -17721,7 +17744,7 @@ fn apply_each_effect(
                     return;
                 }
             }
-            EffectDef::ExileReturnBattlefieldNextEndStepTargetEffect { your_control, tapped } => {
+            EffectDef::ExileReturnBattlefieldNextEndStepTargetEffect { your_control, tapped, counters } => {
                 let gone: Vec<ObjId> =
                     objs.iter().copied().filter(|o| game.obj(*o).zone == Zone::Battlefield).collect();
                 if gone.is_empty() {
@@ -17737,10 +17760,16 @@ fn apply_each_effect(
                     .map(|o| (*o, game.obj(*o).zcc))
                     .collect();
                 // (`ReturnToBattlefieldUnder…ControlTargetEffect`'s static text)
+                let with_counters = match counters {
+                    Some(c) if c.amount > 1 => format!(" with {} {} counters on it", c.amount, c.name),
+                    Some(c) => format!(" with {} {} counter on it", article_for(&c.name), c.name),
+                    None => String::new(),
+                };
                 let rule = format!(
-                    "At the beginning of the next end step, return that card to the battlefield {}under {} control.",
+                    "At the beginning of the next end step, return that card to the battlefield {}under {} control{}.",
                     if *tapped { "tapped " } else { "" },
-                    if *your_control { "your" } else { "its owner's" }
+                    if *your_control { "your" } else { "its owner's" },
+                    with_counters,
                 );
                 let delayed = Delayed {
                     rule,
@@ -17749,6 +17778,7 @@ fn apply_each_effect(
                     effects: vec![EffectDef::ReturnToBattlefieldTargetEffect {
                         your_control: *your_control,
                         tapped: *tapped,
+                        counters: counters.clone(),
                     }],
                     source_zcc: source.1,
                     fixed,
@@ -17759,7 +17789,7 @@ fn apply_each_effect(
                 game.at_next_end_step
                     .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
             }
-            EffectDef::ReturnToBattlefieldTargetEffect { your_control, tapped } => {
+            EffectDef::ReturnToBattlefieldTargetEffect { your_control, tapped, counters } => {
                 let cards: Vec<ObjId> = objs.iter().copied().filter(|o| game.obj(*o).zone == Zone::Exile).collect();
                 if cards.is_empty() {
                     continue;
@@ -17773,10 +17803,17 @@ fn apply_each_effect(
                         return;
                     }
                 } else {
-                    for c in cards {
+                    for c in cards.iter().copied() {
                         let to = game.obj(c).owner;
                         if !put_cards(game, d, to, &[c], how) {
                             return;
+                        }
+                    }
+                }
+                if let Some(ctr) = counters {
+                    for c in cards {
+                        if game.obj(c).zone == Zone::Battlefield {
+                            add_counters_by(game, c, &ctr.name, ctr.amount, Some(controller));
                         }
                     }
                 }
@@ -19231,7 +19268,14 @@ fn apply_each_effect(
                 }
                 game.move_to(id, Zone::Command);
             }
-            EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect { tapped, counters, owner, attacking, from_exile } => {
+            EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect {
+                tapped,
+                counters,
+                owner,
+                attacking,
+                from_exile,
+                transformed,
+            } => {
                 let mut entered = Vec::new();
                 for o in &objs {
                     // a token that died isn't a card to return (`game.getCard` finds none)
@@ -19242,6 +19286,14 @@ fn apply_each_effect(
                         // `AuraReplacementEffect` puts there itself (Spiral into Solitude returned by Yuna); a
                         // double-faced card gets them on the face that enters (`ZonesHandler` carries them there
                         // since 2bae2525ff8: Concealing Curtains returned by Coalstoke Gearhulk)
+                        if *transformed {
+                            if let Some(back) = game.obj(*o).def.transform_back.clone() {
+                                let ob = game.obj_mut(*o);
+                                ob.front = Some(std::mem::replace(&mut ob.def, back));
+                            } else {
+                                continue;
+                            }
+                        }
                         let aura = game.obj(*o).def.subtypes.iter().any(|s| s == "Aura");
                         enter_battlefield(game, d, *o, under, false);
                         if let Some(c) = counters.as_ref().filter(|_| !aura) {
@@ -22981,6 +23033,9 @@ fn counters_to_add(game: &mut Game, o: ObjId, name: &str, n: i32, by: Option<Sea
     let mut out = n;
     let mut applied = 0;
     for src in game.battlefield.iter().copied() {
+        if game.entering_obj == Some(src) {
+            continue;
+        }
         let you = game.obj(src).controller;
         for a in game.obj(src).def.abilities.iter() {
             let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
@@ -23017,6 +23072,13 @@ fn add_counters_by(game: &mut Game, o: ObjId, name: &str, n: i32, by: Option<Sea
     game.obj_mut(o).add_counters(name, n);
     counters_put_triggers(game, o, name, n, by);
     n
+}
+
+fn add_entering_counters_by(game: &mut Game, o: ObjId, name: &str, n: i32, by: Option<Seat>) -> i32 {
+    let prev = game.entering_obj.replace(o);
+    let added = add_counters_by(game, o, name, n, by);
+    game.entering_obj = prev;
+    added
 }
 
 /// `COUNTERS_ADDED`, once for the `n` counters of `name` just put on `o` by `by` (its controller, when not known):
@@ -23755,6 +23817,9 @@ fn entering_handlers(game: &Game, id: ObjId, controller: Seat) -> usize {
 fn enters_with(game: &Game, id: ObjId) -> Vec<(Option<crate::card::CounterDef>, bool)> {
     let mut out = Vec::new();
     for src in game.battlefield.iter().copied() {
+        if game.entering_obj == Some(src) {
+            continue;
+        }
         let you = game.obj(src).controller;
         for a in game.obj(src).def.abilities.iter() {
             let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
@@ -24106,7 +24171,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         o.zcc
     };
     for (name, n) in entering {
-        add_counters_by(game, id, name, n, Some(controller));
+        add_entering_counters_by(game, id, name, n, Some(controller));
     }
     // a battle: its protector, the one opponent (`chooseProtector` asks only with more than one)
     if def.is(CardType::Battle) {
@@ -24173,14 +24238,14 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         game.at_next_end_step.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, controller) });
     }
     if more_counters > 0 {
-        add_counters_by(game, id, "+1/+1", more_counters, Some(controller));
+        add_entering_counters_by(game, id, "+1/+1", more_counters, Some(controller));
     }
     // sunburst: a counter for each color of mana spent to cast it
     if cast && game.obj(id).def.has(&AbilityDef::SunburstAbility) {
         let n = game.obj(id).spent_colors.iter().filter(|k| **k > 0).count() as i32;
         if n > 0 {
             let kind = if game.has_type(id, CardType::Creature) { "+1/+1" } else { "charge" };
-            add_counters_by(game, id, kind, n, Some(controller));
+            add_entering_counters_by(game, id, kind, n, Some(controller));
         }
     }
     // Gev, Scaled Scorch: other creatures you control enter with counters
@@ -24194,7 +24259,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             false
         });
         if n > 0 {
-            add_counters_by(game, id, "+1/+1", n, Some(controller));
+            add_entering_counters_by(game, id, "+1/+1", n, Some(controller));
         }
     }
     // other permanents' "enters with" replacement effects, in battlefield order, then the static handlers'
@@ -24206,7 +24271,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             game.owed_choices.push(controller);
         }
         if let Some(c) = counter {
-            add_counters_by(game, id, &c.name, c.amount, Some(controller));
+            add_entering_counters_by(game, id, &c.name, c.amount, Some(controller));
         }
         if riot {
             let q = Query::YesNo {
@@ -24223,7 +24288,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 }
             };
             if counter {
-                add_counters_by(game, id, "+1/+1", 1, Some(controller));
+                add_entering_counters_by(game, id, "+1/+1", 1, Some(controller));
             } else {
                 Arc::make_mut(&mut game.grants).push(Grant {
                     target: id,
@@ -25821,6 +25886,9 @@ fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, 
 fn damage_modifiers(game: &Game, source: ObjId, to: Target, combat: bool) -> Vec<(i32, i32)> {
     let mut out = Vec::new();
     for src in game.battlefield.iter().copied() {
+        if game.entering_obj == Some(src) {
+            continue;
+        }
         let you = game.obj(src).controller;
         for a in game.obj(src).def.abilities.iter() {
             let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
@@ -26151,6 +26219,9 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
                 add_poison(game, s, amount);
             } else {
                 lose_life_by(game, s, amount, Some(source), combat);
+                if combat && amount > 0 {
+                    game.player_mut(s).life_lost_combat += amount;
+                }
             }
             if amount > 0 {
                 let seen = crate::state::DamageSeen {
@@ -27620,6 +27691,9 @@ fn forcing_attackers(game: &Game, b: ObjId) -> Vec<ObjId> {
         }
     };
     for src in game.battlefield.iter().copied() {
+        if game.entering_obj == Some(src) {
+            continue;
+        }
         let you = game.obj(src).controller;
         for ab in game.obj(src).def.abilities.iter() {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {

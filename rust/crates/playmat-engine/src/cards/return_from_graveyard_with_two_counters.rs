@@ -32,7 +32,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .collect();
     let back = EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect {
         tapped: false,
-        owner: false, from_exile: false,
+        owner: false, from_exile: false, transformed: false,
         counters: Some(counters[0].clone()),
         attacking: false,
     };
