@@ -1109,6 +1109,9 @@ pub enum Trigger {
         /// it triggers from exile, while the card is suspended (`SuspendUpkeepAbility`)
         #[serde(default)]
         suspended: bool,
+        /// it triggers from the command zone only (Oloro, Ageless Ascetic; emblems)
+        #[serde(default)]
+        command: bool,
     },
     /// the last time counter was removed from this suspended card in exile (`SuspendPlayCardAbility`)
     SuspendLastCounter,
@@ -1946,6 +1949,10 @@ pub enum CostDef {
     },
     /// one of these, the player's choice when both can be paid
     OrCost {
+        costs: Vec<CostDef>,
+    },
+    /// all of these paid together (used inside `OrCost`, e.g. Mirrodin Shards' "{3}, {T} or {W}, {T}")
+    CompositeCost {
         costs: Vec<CostDef>,
     },
     /// discard a card of the filter
@@ -4604,6 +4611,9 @@ pub enum EffectDef {
         /// under its owner's control (`ReturnToBattlefieldUnderOwnerControlTargetEffect`)
         #[serde(default)]
         owner: bool,
+        /// also returns exiled cards (`ReturnToBattlefieldUnderOwnerControlTargetEffect` after exiling)
+        #[serde(default)]
+        from_exile: bool,
         /// it enters with these counters (`…WithCounterTargetEffect`)
         #[serde(default)]
         counters: Option<CounterDef>,
@@ -6241,6 +6251,9 @@ pub enum AbilityDef {
         /// activations each turn (`LimitedTimesPerTurnActivatedManaAbility`: once)
         #[serde(default)]
         per_turn: Option<u32>,
+        /// other effects that happen at once when activated (Astrolabe's delayed draw)
+        #[serde(default)]
+        effects: Vec<EffectDef>,
         #[serde(default)]
         rule: String,
     },
@@ -6264,6 +6277,8 @@ pub enum AbilityDef {
         opponent: bool,
         #[serde(default)]
         any_type: bool,
+        #[serde(default)]
+        cost: Vec<CostDef>,
         #[serde(default)]
         rule: String,
     },
@@ -6605,6 +6620,7 @@ impl AbilityDef {
             | AbilityDef::DynamicManaAbility { cost, .. }
             | AbilityDef::ManaAbility { cost, .. }
             | AbilityDef::CardManaAbility { cost, .. }
+            | AbilityDef::AnyColorLandsProduceManaAbility { cost, .. }
             | AbilityDef::ActivateIfConditionAnyColorManaAbility { cost, .. }
             | AbilityDef::NykthosShrineToNyxManaAbility { cost, .. } => cost,
             _ => &[],
@@ -6634,6 +6650,7 @@ impl AbilityDef {
             | AbilityDef::ColorlessManaAbility { effects, .. }
             | AbilityDef::ColoredManaAbility { effects, .. }
             | AbilityDef::CardManaAbility { effects, .. }
+            | AbilityDef::ManaAbility { effects, .. }
             | AbilityDef::AnyColorManaAbility { effects, .. } => effects,
             _ => &[],
         }

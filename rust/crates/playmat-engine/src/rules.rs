@@ -874,7 +874,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
         Step::EndCombat => {
             let sources = game.trigger_sources();
             let fired = game.triggers(sources, |g, src, you, t| {
-                matches!(t, Trigger::StepBegins { step, who, graveyard: false, suspended: false }
+                matches!(t, Trigger::StepBegins { step, who, graveyard: false, suspended: false, .. }
                     if step == "endcombat" && Game::whose(who, you, active)
                         && matches!(g.obj(src).zone, Zone::Battlefield | Zone::Command))
             });
@@ -931,7 +931,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             sources.extend(game.exile.iter().copied().filter(|c| game.obj(*c).suspended));
             let fired = game.triggers(sources, |g, src, you, t| {
                 let suspended_card = g.obj(src).zone == Zone::Exile && g.obj(src).suspended;
-                matches!(t, Trigger::StepBegins { step, who, graveyard, suspended }
+                matches!(t, Trigger::StepBegins { step, who, graveyard, suspended, command }
                     if step == name
                         && if who == "attached_controller" {
                             g.obj(src).zone == Zone::Battlefield
@@ -944,7 +944,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                             Game::whose(who, you, active)
                         }
                         && *suspended == suspended_card
-                        && *graveyard == (g.obj(src).zone == Zone::Graveyard))
+                        && *graveyard == (g.obj(src).zone == Zone::Graveyard)
+                        && *command == (g.obj(src).zone == Zone::Command))
                     || (matches!(t, Trigger::EntersOrUpkeep)
                         && name == "upkeep"
                         && you == active
@@ -2521,6 +2522,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         CostDef::DiscardHandCost => true,
         // either one (`OrCost`)
         CostDef::OrCost { costs } => costs.iter().any(|c| or_cost_payable_att(game, seat, id, c, attached)),
+        CostDef::CompositeCost { costs } => costs.iter().all(|c| can_pay_cost_att(game, seat, id, c, attached)),
         // (its `TargetCardInYourGraveyard(3)` counts the card itself while it's still there: a creature card
         // Osteomancer Adept lets you cast from your graveyard is playable with two others)
         CostDef::ForageCost => {
@@ -2572,7 +2574,11 @@ fn forage_cost() -> CostDef {
 
 /// An `OrCost` part's `canPay`: a mana cost's is always true.
 fn or_cost_payable_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: Option<(ObjId, u32)>) -> bool {
-    matches!(c, CostDef::ManaCost { .. }) || can_pay_cost_att(game, seat, id, c, attached)
+    match c {
+        CostDef::ManaCost { .. } => true,
+        CostDef::CompositeCost { costs } => costs.iter().all(|sub| or_cost_payable_att(game, seat, id, sub, attached)),
+        _ => can_pay_cost_att(game, seat, id, c, attached),
+    }
 }
 
 fn ability_mana_cost(costs: &[CostDef]) -> ManaCost {
@@ -9441,6 +9447,16 @@ fn pay_cost_att(
             };
             return pay_cost_att(game, d, seat, id, chosen, attached);
         }
+        CostDef::CompositeCost { costs } => {
+            let before = game.clone();
+            for sub in costs {
+                if !pay_cost_att(game, d, seat, id, sub, attached) {
+                    *game = before;
+                    return false;
+                }
+            }
+            return true;
+        }
         // `FORAGED` once it's paid
         CostDef::ForageCost => {
             game.foraging.set(true);
@@ -9592,6 +9608,7 @@ fn cost_text(c: &CostDef) -> String {
             format!("return {} to your hand", filter_phrase(filter, *amount, false))
         }
         CostDef::OrCost { costs } => costs.iter().map(cost_text).collect::<Vec<_>>().join(" or "),
+        CostDef::CompositeCost { costs } => costs.iter().map(cost_text).collect::<Vec<_>>().join(", "),
         _ => "pay the cost".into(),
     }
 }
@@ -19214,11 +19231,12 @@ fn apply_each_effect(
                 }
                 game.move_to(id, Zone::Command);
             }
-            EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect { tapped, counters, owner, attacking } => {
+            EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect { tapped, counters, owner, attacking, from_exile } => {
                 let mut entered = Vec::new();
                 for o in &objs {
                     // a token that died isn't a card to return (`game.getCard` finds none)
-                    if game.obj(*o).zone == Zone::Graveyard && !game.obj(*o).token {
+                    let z = game.obj(*o).zone;
+                    if (z == Zone::Graveyard || (*from_exile && z == Zone::Exile)) && !game.obj(*o).token {
                         let under = if *owner { game.obj(*o).owner } else { controller };
                         // the counters (`setEnterWithCounters`, by the card's id) don't find an Aura, which
                         // `AuraReplacementEffect` puts there itself (Spiral into Solitude returned by Yuna); a
@@ -23922,10 +23940,11 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 })
             })
             .filter(|(src, effects)| {
-                effects.iter().any(|e| {
-                    matches!(e, EffectDef::PermanentsEnterBattlefieldTappedEffect { filter }
-                        if game.filter_matches(filter, game.obj(*src).controller, Some(*src), id))
-                })
+                *src != id
+                    && effects.iter().any(|e| {
+                        matches!(e, EffectDef::PermanentsEnterBattlefieldTappedEffect { filter }
+                            if game.filter_matches(filter, game.obj(*src).controller, Some(*src), id))
+                    })
             })
             .count();
         game.obj_mut(id).controller = was;
@@ -23952,10 +23971,11 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 })
             })
             .filter(|(src, effects)| {
-                effects.iter().any(|e| {
-                    matches!(e, EffectDef::PermanentsEnterBattlefieldTappedEffect { filter }
-                        if game.filter_matches(filter, game.obj(*src).controller, Some(*src), id))
-                })
+                *src != id
+                    && effects.iter().any(|e| {
+                        matches!(e, EffectDef::PermanentsEnterBattlefieldTappedEffect { filter }
+                            if game.filter_matches(filter, game.obj(*src).controller, Some(*src), id))
+                    })
             })
             .count();
         game.obj_mut(id).controller = was;
@@ -24036,7 +24056,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
     }
     let tapped_by_static = game.any_static(|g, src, e| match e {
         EffectDef::PermanentsEnterBattlefieldTappedEffect { filter } => {
-            g.filter_matches(filter, g.obj(src).controller, Some(src), id)
+            src != id && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
         }
         _ => false,
     });

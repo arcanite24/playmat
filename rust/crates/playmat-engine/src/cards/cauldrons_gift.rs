@@ -33,7 +33,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     };
     let back =
-        EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect { tapped: false, owner: false, counters: None, attacking: false };
+        EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect { tapped: false, owner: false, from_exile: false, counters: None, attacking: false };
     let zcc = game.obj(card).zcc;
     game.enter_counters.push((card, zcc, 1));
     cx.run_on(game, d, &[back], vec![Target::Obj(card)]);

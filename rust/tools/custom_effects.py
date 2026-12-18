@@ -55,6 +55,16 @@ def _matching(text, i, open_, close):
     depth = 0
     while i < len(text):
         c = text[i]
+        if c == '/' and i + 1 < len(text):
+            nxt = text[i + 1]
+            if nxt == '/':
+                end = text.find('\n', i + 2)
+                i = len(text) if end == -1 else end + 1
+                continue
+            if nxt == '*':
+                end = text.find('*/', i + 2)
+                i = len(text) if end == -1 else end + 2
+                continue
         if c in '"\'':
             i = _skip_string(text, i)
             continue

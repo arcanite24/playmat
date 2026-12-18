@@ -3358,13 +3358,24 @@ class Translator:
         if re.fullmatch(r'new Return(?:FromGraveyard)?ToHandTargetEffect\(\)\.setTargetPointer\(new EachTargetPointer\(\)\)'
                         r'(?:\.setText\(".*, and up to one target .*"\))?', canonical(expr.strip()), re.S):
             return {'class': 'ReturnToHandEachTargetEffect'}
+        # `DoIfCostPaid` with `EachTargetPointer` (Goblin Grenadiers): wrap inner effect in `EachTargetEffect`
+        m = re.fullmatch(r'new DoIfCostPaid\((new (?:Damage|Destroy)TargetEffect\((?:[^()]|\([^()]*\))*\)),(.*)\)'
+                         r'\.setTargetPointer\(new EachTargetPointer\(\)\)((?:\.setText\(.*\))?)',
+                         canonical(expr.strip()), re.S)
+        if m:
+            inner = self.effect(m.group(1))
+            if inner.get('class') in ('DamageTargetEffect', 'DestroyTargetEffect', 'DestroyNoRegenerateTargetEffect'):
+                rest = self.effect('new DoIfCostPaid(' + m.group(1) + ',' + m.group(2) + ')' + m.group(3))
+                if rest.get('class') == 'DoIfCostPaid':
+                    rest['effect'] = {'class': 'EachTargetEffect', 'effect': inner}
+                    return rest
         # damage to each of the ability's targets (Dragonspark Reactor's player and creature), or each destroyed
         # (Spiteful Blow's creature and land)
         m = re.fullmatch(r'(new (?:Damage|Destroy)TargetEffect\((?:[^()]|\([^()]*\))*\))((?:\.setText\(.*\))?)'
                          r'\.setTargetPointer\(new EachTargetPointer\(\)\)', canonical(expr.strip()), re.S)
         if m:
             e = self.effect(m.group(1) + m.group(2))
-            if e.get('class') in ('DamageTargetEffect', 'DestroyTargetEffect'):
+            if e.get('class') in ('DamageTargetEffect', 'DestroyTargetEffect', 'DestroyNoRegenerateTargetEffect'):
                 return {'class': 'EachTargetEffect', 'effect': e}
         # an ability given to each target of the ability's several targets (Arm the Cathars' "Those creatures gain
         # vigilance": its three target slots)
@@ -4285,7 +4296,7 @@ class Translator:
         if cls == 'ReturnToBattlefieldUnderOwnerControlTargetEffect' and len(args) == 2 \
                 and args[0].strip() in ('true', 'false') and args[1].strip() == 'false':
             return {'class': 'ReturnFromGraveyardToBattlefieldTargetEffect', 'tapped': args[0].strip() == 'true',
-                    'owner': True}
+                    'owner': True, 'from_exile': True}
         # (counter, additional, tapped, returnFromExileZoneOnly): "additional" only changes the text
         if cls == 'ReturnToBattlefieldUnderOwnerControlWithCounterTargetEffect' and len(args) == 4 \
                 and [a.strip() for a in args[1:]] in (['false', 'false', 'false'], ['false', 'true', 'false'],
@@ -6096,8 +6107,9 @@ class Translator:
         if cls == 'SoulshiftAbility' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'dies'},
                     'effects': [{'class': 'ReturnToHandTargetEffect'}],
-                    'targets': [{'class': 'TargetCardInYourGraveyard',
-                                 'filter': [{'p': 'subtype', 's': 'Spirit'},
+                    'targets': [{'class': 'TargetCardInGraveyard',
+                                 'filter': [{'p': 'owner', 'who': 'you'},
+                                            {'p': 'subtype', 's': 'Spirit'},
                                             {'p': 'mv', 'cmp': 'OR_LESS', 'n': int(args[0].strip())}]}]}
         if cls == 'MyriadAbility' and len(args) <= 1 and (not args or args[0].strip() in ('true', 'false')):
             hint = not args or args[0].strip() == 'true'
@@ -6403,11 +6415,19 @@ class Translator:
                 {'class': 'ConditionalOneShotEffect', 'otherwise': {'class': 'TapSourceEffect'},
                  'condition': self.condition(args[0])}]}
         if cls in STEP_TRIGGERS and len(args) == 4 and args[0].strip() in ('Zone.BATTLEFIELD', 'Zone.COMMAND'):
+            cmd = args[0].strip() == 'Zone.COMMAND'
             args = args[1:]
+            if cmd:
+                a = self.ability('new ' + cls + '(' + ','.join(args) + ')')
+                a['on']['command'] = True
+                return a
         # (zone, controller, effect, optional, condition): an emblem's (Garruk, Unleashed)
         if cls in STEP_TRIGGERS and len(args) == 5 and args[0].strip() == 'Zone.COMMAND' \
                 and args[1].strip().startswith('TargetController.'):
             args = args[1:]
+            a = self.ability('new ' + cls + '(' + ','.join(args) + ')')
+            a['on']['command'] = True
+            return a
         # a step trigger of a card in its owner's graveyard (Arclight Phoenix)
         if cls == 'LandfallAbility' and len(args) in (2, 3) and args[0].strip() == 'Zone.GRAVEYARD':
             a = self.ability('new LandfallAbility(' + ','.join(args[1:]) + ')')
@@ -6582,9 +6602,11 @@ class Translator:
                     'cost': [{'class': 'ManaCost', 'cost': '{2}'}, {'class': 'TapSourceCost'},
                              {'class': 'SacrificeSourceCost'}]}
         if cls == 'ClueAbility' and args in (['true'], ['false']):
+            who = '{this}' if args == ['true'] else 'this artifact'
             return {'class': 'SimpleActivatedAbility', 'java': cls,
                     'effects': [{'class': 'DrawCardSourceControllerEffect', 'amount': 1}],
-                    'cost': [{'class': 'ManaCost', 'cost': '{2}'}, {'class': 'SacrificeSourceCost'}]}
+                    'cost': [{'class': 'ManaCost', 'cost': '{2}'}, {'class': 'SacrificeSourceCost'}],
+                    'rule': f'{{2}}, Sacrifice {who}: Draw a card.'}
         if cls == 'TreasureAbility' and args in (['true'], ['false']):
             return {'class': 'AnyColorManaAbility', 'java': cls, 'cost': [{'class': 'SacrificeSourceCost'}]}
         # crew N: tap creatures with total power N: this becomes an artifact creature until end of turn
@@ -9077,7 +9099,7 @@ def aftermath_card(card_name, subtypes, facts, cls, source):
         raise Unsupported('fused split card half with ' + ', '.join(sorted(set().union(*spells) - {'effects', 'targets'})))
     for face, spell, half in zip(faces, spells, halves):
         face['abilities'] = [{'class': 'SpellAbility'}]
-        rule = next((a['rule'] for a in half['abilities'] if a['class'] == 'SpellAbility'), '')
+        rule = next((a['rule'] for a in half['abilities'] if a['class'] in ('SpellAbility', 'AftermathSpellAbility')), '')
         face['spell'] = dict(spell, rule=rule)
     card['types'] = list(dict.fromkeys(faces[0]['types'] + faces[1]['types']))
     card['cost'] = faces[0]['cost'] + faces[1]['cost']
@@ -10505,6 +10527,9 @@ def flatten_composite_costs(x):
                 isinstance(c, dict) and c.get('class') == 'CompositeCost' and c['costs'][0].get('class') == 'ManaCost'
                 for c in x.get('cost', [])):
             x['mana_first'] = True
+        if x.get('class') == 'OrCost':
+            # keep CompositeCost intact inside OrCost so each branch stays a single choice
+            return x
         for k, v in x.items():
             x[k] = flatten_composite_costs(v)
     elif isinstance(x, list):
@@ -11207,6 +11232,13 @@ def granted_keyword_rule(g):
     if java == 'CrewAbility' and len(crew) == 1:
         return ('Crew %d <i>(Tap any number of creatures you control with total power %d or more: This Vehicle'
                 ' becomes an artifact creature until end of turn.)</i>' % (crew[0], crew[0]))
+    if java == 'CumulativeUpkeepAbility':
+        cu = [e.get('cost') for e in effects if e.get('class') == 'CumulativeUpkeepEffect']
+        if len(cu) == 1 and isinstance(cu[0], dict):
+            if cu[0].get('class') == 'ManaCost':
+                return 'Cumulative upkeep ' + cu[0]['cost']
+            if cu[0].get('class') == 'PayLifeCost':
+                return 'Cumulative upkeep&mdash;Pay %d life' % cu[0]['amount']
     return None
 
 
@@ -11232,7 +11264,8 @@ def granted_rules(card):
         # the nth granted ability without a text of the rule's: its nth quoted part (Swashbuckler's Whip's two)
         quotes = list(re.finditer(r'"([^"]*)"', rule or ''))
         quoted = quotes[nth] if nth < len(quotes) else (quotes[0] if quotes else None)
-        cost = [c.get('cost') for x in g.get('effects', []) for c in x.get('cost', []) if c.get('class') == 'ManaCost']
+        cost = [c.get('cost') for x in g.get('effects', []) for c in x.get('cost', [])
+                if isinstance(c, dict) and c.get('class') == 'ManaCost']
         if g.get('class') == 'WardAbility' and len(cost) == 1:
             # `WardAbility.getRule`: with its hint unless it's turned off
             g['rule'] = 'ward ' + cost[0]
@@ -11263,6 +11296,10 @@ def granted_rules(card):
                     and not re.search(r'setText\("[Ss]acrifice this ', card_source(card.get('name'))):
                 g['rule'] = re.sub(r'\b([Ss])acrifice this (?:artifact|creature|permanent|land|enchantment)\b',
                                    r'\1acrifice {this}', g['rule'], count=1)
+            if any(c.get('class') == 'RemoveCountersSourceCost' for c in g.get('cost', [])) \
+                    and not re.search(r'setText\("[Rr]emove .* from this ', card_source(card.get('name'))):
+                g['rule'] = re.sub(r'\bfrom this (?:artifact|creature|permanent|land|enchantment)\b',
+                                   'from {this}', g['rule'], count=1)
             # the effect writes its own sentence, where the source is {this}: "{this} gains flying" (Lunarch Mantle's
             # "this creature gains"), "{this} deals 1 damage" (Mask of Immolation's "it deals")
             # (Burning Anger's "this creature deals damage equal to its power", Dragon Mantle's "this creature gets")
@@ -11270,9 +11307,11 @@ def granted_rules(card):
             java = {'DamageTargetSourcePowerEffect': 'DamageTargetEffect'}
             if len(effects) >= 1 and effects[0] in ('GainAbilitySourceEffect', 'DamageTargetEffect',
                                                     'DamageTargetSourcePowerEffect', 'BoostSourceEffect',
-                                                    'DamageTargetAndTargetEffect') \
+                                                    'DamageTargetAndTargetEffect', 'DamageEverythingEffect') \
                     and not re.search(r'new %s\((?:[^;()]|\((?:[^;()]|\([^;()]*\))*\))*\)\s*\.setText'
                                       % java.get(effects[0], effects[0]), card_source(card.get('name'))) \
+                    and not re.search(r'\beffect\.setText\("[^"]*[Tt]his (?:artifact|creature|land|permanent)',
+                                      card_source(card.get('name'))) \
                     and not (effects[0] == 'DamageTargetEffect' and re.search(
                         r'new DamageTargetEffect\([^;]*,\s*"this permanent"', card_source(card.get('name')))):
                 g['rule'] = re.sub(r': (?:[Tt]his (?:artifact|creature|land|permanent|planeswalker)|[Ii]t) (gains|deals|gets) ',
@@ -11342,6 +11381,9 @@ def granted_rules(card):
                 # period (Terminal Velocity's "…to each creature,")
                 if g['rule'].endswith(','):
                     g['rule'] = g['rule'][:-1] + '.'
+                if [e.get('class') for e in g.get('effects', [])] == ['GoadTargetEffect'] and '<i>(' not in g['rule']:
+                    g['rule'] += (' <i>(Until your next turn, that creature attacks each combat if able and'
+                                  ' attacks a player other than you if able.)</i>')
             else:
                 # an effect given its own text keeps "this creature" (Nurturing Presence's `BoostSourceEffect`
                 # `.setText("this creature gets +1/+1 until end of turn")`)
@@ -11365,6 +11407,9 @@ def granted_rules(card):
                 if not text.endswith(('.', '!', ')', '>', '"')) and card.get('name') not in UNENDED_GRANTED_TEXT:
                     text = text.rstrip(',') + '.'
                 g['rule'] = spaced_and(card, text)
+                if [e.get('class') for e in g.get('effects', [])] == ['GoadTargetEffect'] and '<i>(' not in g['rule']:
+                    g['rule'] += (' <i>(Until your next turn, that creature attacks each combat if able and'
+                                  ' attacks a player other than you if able.)</i>')
                 # an `OrTriggeredAbility` without a trigger phrase of its own writes its parts' rules, first letters
                 # lower case, joined with " or " (`generateTriggerPhrase`): Astrologian's Planisphere's "whenever you
                 # cast a noncreature spell or whenever you draw your third card each turn, …"
@@ -11580,7 +11625,14 @@ def strip_java(x):
             strip_java(v)
 
 
-OTHERWISE_TEXTS = {'Rent Is Due': [('. Otherwise, sacrifice', ". If you don't, sacrifice")]}
+OTHERWISE_TEXTS = {
+    'Rent Is Due': [('. Otherwise, sacrifice', ". If you don't, sacrifice")],
+    # ExileTopCardPlayUntilExileAnotherEffect.copy() drops the cardDescriptor argument and always prints "that card"
+    'Unstable Amulet': [('You may play it until you exile another card', 'You may play that card until you exile another card')],
+    # Firewake Sliver's targetSliverFilter message is "Sliver", so Java prints "Target Sliver gets"
+    'Firewake Sliver': [('Target Sliver creature gets', 'Target Sliver gets')],
+    'Quicksilver Dagger': [('. You draw a card.', '. Draw a card.')],
+}
 
 
 def translate_card(name, subtypes, facts):
@@ -11634,10 +11686,15 @@ def translate_card(name, subtypes, facts):
     # "you may cast this as though it had flash if you pay {2} more": the alternative spell ability's effects
     # (`ability.addEffect`) are the spell's own, which the engine casts it with (Rout, Asinine Antics)
     for a in card.get('abilities', []):
-        if a.get('class') == 'PayMoreToCastAsThoughtItHadFlashAbility' and 'effects' in a:
-            if a['effects'] != card.get('spell', {}).get('effects'):
-                raise Unsupported('PayMoreToCastAsThoughtItHadFlashAbility with effects of its own')
-            del a['effects']
+        if a.get('class') == 'PayMoreToCastAsThoughtItHadFlashAbility':
+            if 'effects' in a:
+                if a['effects'] != card.get('spell', {}).get('effects'):
+                    raise Unsupported('PayMoreToCastAsThoughtItHadFlashAbility with effects of its own')
+                del a['effects']
+            if 'targets' in a:
+                if a['targets'] != card.get('spell', {}).get('targets'):
+                    raise Unsupported('PayMoreToCastAsThoughtItHadFlashAbility with targets of its own')
+                del a['targets']
     static_type_changes(card)
     hints = card_hints(card['name'], subtypes)
     if hints:

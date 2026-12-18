@@ -74,7 +74,7 @@ fn return_it(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
     let Some(card) = cx.obj(0) else { return Some(()) };
     let back = EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect {
         tapped: false,
-        owner: false,
+        owner: false, from_exile: false,
         counters: Some(CounterDef { name: "corpse".into(), amount: 1 }),
         attacking: false,
     };
