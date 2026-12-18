@@ -1405,6 +1405,9 @@ pub struct Game {
     /// "prevent all combat damage a source of your choice would deal this turn": the source, its zone-change count,
     /// the turn
     pub prevent_combat_from: Vec<(ObjId, u32, u32)>,
+    /// `PreventNextDamageFromChosenSourceEffect`: `(src, zcc, only_to_seat, only_combat, gain_life, controller, turn)`
+    #[allow(clippy::type_complexity)]
+    pub prevent_next_from_chosen: Vec<(ObjId, u32, Option<Seat>, bool, bool, Seat, u32)>,
     /// "players can't gain life this turn" (Skullcrack): the turn it was said
     pub no_lifegain_turn: Option<u32>,
     /// the next Aura put onto the battlefield without being cast enters attached to this permanent (Java's
@@ -1741,6 +1744,8 @@ pub type ObjRef = (ObjId, u32);
 pub struct TurnWatch {
     /// the players who ventured into the dungeon this turn (`VENTURED`: `KeenEaredSentryWatcher`)
     pub ventured: Vec<Seat>,
+    /// `(controller, subtypes)` of creatures that dealt combat damage to a player this turn (`Freerunning`/`Prowl`)
+    pub combat_damaged_subtypes: Vec<(Seat, Vec<String>)>,
     /// the players who activated an equip ability this turn (`ACTIVATED_ABILITY` of an `EquipAbility`:
     /// `BruenorBattlehammerWatcher`)
     pub equip_activated: Vec<Seat>,
@@ -1997,6 +2002,7 @@ impl Game {
             no_prevention_turn: None,
             prevent_all_to: Vec::new(),
             prevent_combat_from: Vec::new(),
+            prevent_next_from_chosen: Vec::new(),
             no_lifegain_turn: None,
             attach_entering: None,
             flash_until_next_turn: Vec::new(),
@@ -4248,6 +4254,11 @@ impl Game {
                     }
                     seen.len() as i32
                 }
+                Value::BlockingCreaturesBeyondFirst { factor } => {
+                    let n =
+                        self.obj(source).blocked_by.iter().filter(|b| self.obj(**b).zone == Zone::Battlefield).count();
+                    n.saturating_sub(1) as i32 * factor
+                }
                 Value::CardsDrawn => self.player(you).drawn as i32,
                 Value::LifeGained => self.player(you).life_gained,
                 Value::ManaExpended => self.player(you).expended as i32,
@@ -4728,6 +4739,21 @@ impl Game {
             Condition::AttackedThisStep => self.battlefield.iter().any(|o| self.obj(*o).attacking == Some(you)),
             Condition::YouAreMonarch => self.monarch == Some(you),
             Condition::HaveInitiative => self.initiative == Some(you),
+            Condition::CastXAtLeast { n } => self.obj(source).cast_x >= *n,
+            Condition::Freerunning => self
+                .watch
+                .combat_damaged_subtypes
+                .iter()
+                .any(|(s, subs)| *s == you && subs.iter().any(|t| t == "Assassin")),
+            Condition::Prowl => {
+                let my_subs = &self.obj(source).def.subtypes;
+                !my_subs.is_empty()
+                    && self
+                        .watch
+                        .combat_damaged_subtypes
+                        .iter()
+                        .any(|(s, subs)| *s == you && subs.iter().any(|t| my_subs.iter().any(|m| m == t)))
+            }
             Condition::Paired => self.obj(source).zone == Zone::Battlefield && self.obj(source).paired_with.is_some(),
             Condition::SoulbondSelfCanPair => {
                 let s = self.obj(source);

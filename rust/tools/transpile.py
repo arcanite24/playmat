@@ -4978,6 +4978,60 @@ class Translator:
         attachment = ('AttachmentType.AURA', 'AttachmentType.EQUIPMENT')
         # `GainAbilityAttachedEffect(ability, AURA, WhileOnBattlefield, null, "land")`: the last only names what's
         # enchanted in its text
+        if cls == 'DoUnlessTargetPlayerOrTargetsControllerPaysEffect' and len(args) in (2, 3, 4) \
+                and not any('withTheyText(' in a for a in args):
+            try:
+                eff = self.effect(args[0])
+                otherwise = []
+                prompt = ''
+                cost_arg = None
+                gen_amt = None
+                if len(args) == 2:
+                    cost_arg = args[1]
+                elif len(args) == 3:
+                    cost_arg = args[1]
+                    a2 = args[2].strip()
+                    if re.fullmatch(r'"(?:[^"\\]|\\.)*"', a2):
+                        prompt = json.loads(a2)
+                    elif a2.startswith('"'):
+                        raise Unsupported('effect DoUnlessTargetPlayerOrTargetsControllerPaysEffect prompt expr')
+                elif len(args) == 4:
+                    otherwise = [self.effect(args[1])]
+                    cost_arg = args[2]
+                    a3 = args[3].strip()
+                    if re.fullmatch(r'"(?:[^"\\]|\\.)*"', a3):
+                        prompt = json.loads(a3)
+                    elif a3.startswith('"'):
+                        raise Unsupported('effect DoUnlessTargetPlayerOrTargetsControllerPaysEffect prompt expr')
+                costs = []
+                if cost_arg:
+                    cs = re.sub(r'\.withTheyText\(\)$', '', cost_arg.strip())
+                    if re.search(r'Cost\b', cs) or cs.startswith('new ManaCostsImpl') or cs.startswith('new GenericManaCost'):
+                        costs = [self.cost(cs)]
+                    else:
+                        gen_amt = self.amount(cs)
+                return {'class': cls, 'effects': [eff], 'otherwise': otherwise,
+                        'cost': costs, 'generic_amount': gen_amt, 'prompt': prompt}
+            except Unsupported:
+                raise
+        if cls == 'PreventNextDamageFromChosenSourceEffect' and len(args) in (2, 3, 4, 5):
+            if args[0].strip() == 'Duration.EndOfTurn' and args[1].strip() in ('true', 'false'):
+                to_you = args[1].strip() == 'true'
+                filt = []
+                only_combat = False
+                gain_life = False
+                for a in args[2:]:
+                    as_ = a.strip()
+                    if as_ == 'true':
+                        only_combat = True
+                    elif as_ == 'false':
+                        only_combat = False
+                    elif 'ON_PREVENT_YOU_GAIN_THAT_MUCH_LIFE' in as_:
+                        gain_life = True
+                    elif as_ != 'null':
+                        filt = self.filter(as_)
+                return {'class': cls, 'to_you': to_you, 'filter': filt,
+                        'only_combat': only_combat, 'gain_life': gain_life}
         if cls == 'GainAbilityPairedEffect' and len(args) in (1, 2):
             ab = self.ability(args[0])
             if isinstance(ab, dict) and isinstance(ab.get('rule'), str):
@@ -7894,6 +7948,16 @@ class Translator:
             if args[1] in UNTAPPED_GIFTS:
                 out['untapped'] = True
             return out
+        if cls == 'DethroneAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'dethrone'}, 'optional': False,
+                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 1}}],
+                    'rule': 'Dethrone <i>(Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)</i>'}
+        if cls == 'RampageAbility' and n in (1, 2) and args[0].strip().isdigit():
+            amt = int(args[0].strip())
+            v = {'v': 'blocking_creatures_beyond_first', 'factor': amt}
+            return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'becomes_blocked'}, 'optional': False,
+                    'effects': [{'class': 'BoostSourceEffect', 'power': v, 'toughness': v, 'duration': 'EndOfTurn'}],
+                    'rule': f'rampage {amt}'}
         # training: "whenever this attacks with another creature with greater power, put a +1/+1 counter on this"
         if cls == 'TrainingAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'training'}, 'optional': False,
@@ -10654,6 +10718,72 @@ def ability_statement(t, st, added):
         if (e := re.fullmatch(r'new MultikickerAbility\("(\{[^"]*\})"\)', ','.join(args).strip())):
             added.append({'class': 'KickerAbility', 'java': 'MultikickerAbility', 'cost': e.group(1),
                           'multi': True, 'rule': f'Multikicker {e.group(1)}'})
+            return True
+        if re.fullmatch(r'new DethroneAbility\(\)', ','.join(args).strip()):
+            added.append({'class': 'TriggeredAbility', 'java': 'DethroneAbility', 'on': {'e': 'dethrone'},
+                          'optional': False,
+                          'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 1}}],
+                          'rule': 'Dethrone <i>(Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)</i>'})
+            return True
+        if (e := re.fullmatch(r'new RampageAbility\((\d+)(?:,(?:true|false))?\)', ','.join(args).strip())):
+            amt = int(e.group(1))
+            v = {'v': 'blocking_creatures_beyond_first', 'factor': amt}
+            added.append({'class': 'TriggeredAbility', 'java': 'RampageAbility', 'on': {'e': 'becomes_blocked'},
+                          'optional': False,
+                          'effects': [{'class': 'BoostSourceEffect', 'power': v, 'toughness': v, 'duration': 'EndOfTurn'}],
+                          'rule': f'rampage {amt}'})
+            return True
+        if (e := re.fullmatch(r'new GraftAbility\(this,(\d+)\)', ','.join(args).strip())):
+            amt = int(e.group(1))
+            added.append({'class': 'TriggeredAbility', 'java': 'GraftAbility', 'on': {'e': 'graft_enters'},
+                          'optional': True, 'set_target_pointer': True,
+                          'effects': [{'class': 'GraftMoveCounterEffect'}],
+                          'rule': f'Graft {amt}'})
+            added.append({'class': 'EntersBattlefieldAbility', 'java': 'GraftStaticAbility',
+                          'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': amt}}]})
+            return True
+        if re.fullmatch(r'new RavenousAbility\(\)', ','.join(args).strip()):
+            added.append({'class': 'EntersBattlefieldAbility', 'java': 'RavenousAbility',
+                          'effects': [{'class': 'AddCountersSourceEffect',
+                                       'counter': {'name': '+1/+1', 'amount': 1}, 'amount': {'v': 'x'}}]})
+            added.append({'class': 'TriggeredAbility', 'java': 'EntersBattlefieldTriggeredAbility',
+                          'on': {'e': 'enters'}, 'optional': False,
+                          'condition': {'c': 'cast_x_at_least', 'n': 5},
+                          'effects': [{'class': 'DrawCardSourceControllerEffect', 'amount': 1}]})
+            return True
+        if (e := re.fullmatch(r'new ReinforceAbility\((\d+),(.*)\)', ','.join(args).strip(), re.S)):
+            amt = int(e.group(1))
+            c = t.cost(e.group(2).strip())
+            added.append({'class': 'ChannelAbility', 'java': 'ReinforceAbility',
+                          'cost': [c, {'class': 'DiscardSourceCost'}],
+                          'effects': [{'class': 'AddCountersTargetEffect', 'counter': {'name': '+1/+1', 'amount': amt}}],
+                          'targets': [{'class': 'TargetPermanent', 'filter': [CREATURE]}]})
+            return True
+        if (e := re.fullmatch(r'new TransmuteAbility\("((?:\{[^"]*\})+)"\)', ','.join(args).strip())):
+            mc = e.group(1)
+            added.append({'class': 'ChannelAbility', 'java': 'TransmuteAbility', 'sorcery': True,
+                          'cost': [{'class': 'ManaCost', 'cost': mc}, {'class': 'DiscardSourceCost'}],
+                          'effects': [{'class': 'TransmuteEffect'}]})
+            return True
+        if (e := re.fullmatch(r'new FreerunningAbility\("((?:\{[^"]*\})+)"\)', ','.join(args).strip())):
+            mc = e.group(1)
+            added.append({'class': 'AlternativeCostSourceAbility', 'java': 'FreerunningAbility',
+                          'costs': [{'class': 'ManaCost', 'cost': mc}], 'condition': {'c': 'freerunning'},
+                          'rule': f'Freerunning {mc}, you may pay {mc} rather than pay this spell\'s mana cost'})
+            return True
+        if (e := re.fullmatch(r'new ProwlAbility\("((?:\{[^"]*\})+)"\)', ','.join(args).strip())):
+            mc = e.group(1)
+            added.append({'class': 'AlternativeCostSourceAbility', 'java': 'ProwlAbility',
+                          'costs': [{'class': 'ManaCost', 'cost': mc}], 'condition': {'c': 'prowl'},
+                          'rule': f'Prowl {mc}, you may pay {mc} rather than pay this spell\'s mana cost'})
+            return True
+        if (e := re.fullmatch(r'new DredgeAbility\((\d+)\)', ','.join(args).strip())):
+            amt = int(e.group(1))
+            added.append({'class': 'DredgeAbility', 'java': 'DredgeAbility', 'amount': amt})
+            return True
+        if (e := re.fullmatch(r'new AmplifyAbility\(AmplifyEffect\.AmplifyFactor\.Amplify(\d+)\)', ','.join(args).strip())):
+            fac = int(e.group(1))
+            added.append({'class': 'AmplifyAbility', 'java': 'AmplifyAbility', 'factor': fac})
             return True
         if (e := re.fullmatch(r'DevourAbility\.devourX\(\)', ','.join(args).strip())):
             added.append({'class': 'DevourAbility', 'java': 'DevourAbility', 'factor': 2147483647,

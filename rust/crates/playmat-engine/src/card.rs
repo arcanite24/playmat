@@ -724,6 +724,10 @@ pub enum Trigger {
     TemptedByRing,
     /// `PlayerImpl.chooseRingBearer`: a creature is chosen as your Ring-bearer
     RingBearerChosen,
+    /// `DethroneAbility`: attacks the player with the most life or tied for most life
+    Dethrone,
+    /// `GraftAbility`: another creature enters while this has a +1/+1 counter
+    GraftEnters,
     /// dies, if it was a creature (the Enduring cycle's `EnduringGlimmerTriggeredAbility`)
     DiesIfCreature,
     EntersOrDies,
@@ -1645,6 +1649,14 @@ pub enum Condition {
     YouAreMonarch,
     /// `HaveInitiativeCondition`: you have the initiative
     HaveInitiative,
+    /// `RavenousAbilityCondition`: X cast value >= n
+    CastXAtLeast {
+        n: i32,
+    },
+    /// `FreerunningAbility`: you dealt combat damage to a player this turn with an Assassin
+    Freerunning,
+    /// `ProwlAbility`: you dealt combat damage to a player this turn with a creature sharing a subtype with source
+    Prowl,
     /// `PairedCondition`: whether this permanent is paired via soulbond
     Paired,
     /// `SoulbondAbility.checkInterveningIfClause`
@@ -2158,6 +2170,11 @@ pub enum Value {
     AttackedThisTurnOpponentsCount,
     /// distinct opponents you attacked directly this combat (`MeleeDynamicValue`)
     AttackedThisCombatOpponentsCount,
+    /// `BlockingCreatureCount.BEYOND_FIRST * factor` (`RampageAbility`)
+    BlockingCreaturesBeyondFirst {
+        #[serde(default = "one_i32")]
+        factor: i32,
+    },
     /// cards of the filter in the controller's graveyard (every graveyard: `CardsInAllGraveyardsCount`)
     CardsInGraveyard {
         filter: Filter,
@@ -4149,6 +4166,33 @@ pub enum EffectDef {
     SquadEffectETB,
     /// `TheRingEmblem` level 3: schedule target blocker to be sacrificed at end of combat
     SacrificeTargetAtEndOfCombatEffect,
+    /// `GraftAbility`: move one +1/+1 counter from source to target creature
+    GraftMoveCounterEffect,
+    /// `TransmuteAbility`: search library for a card with same mana value as source, reveal, put into hand, shuffle
+    TransmuteEffect,
+    /// `DoUnlessTargetPlayerOrTargetsControllerPaysEffect`
+    DoUnlessTargetPlayerOrTargetsControllerPaysEffect {
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        otherwise: Vec<EffectDef>,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        generic_amount: Option<Amount>,
+        #[serde(default)]
+        prompt: String,
+    },
+    /// `PreventNextDamageFromChosenSourceEffect`
+    PreventNextDamageFromChosenSourceEffect {
+        #[serde(default)]
+        to_you: bool,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        only_combat: bool,
+        #[serde(default)]
+        gain_life: bool,
+    },
     /// `SkipDrawStepEffect`: skip your draw step
     SkipDrawStepEffect,
     /// `GoadAttachedEffect`: attached creature is goaded
@@ -5731,6 +5775,18 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// `DredgeAbility`: if you would draw, you may mill `amount` cards and return this from graveyard to hand
+    DredgeAbility {
+        amount: usize,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `AmplifyAbility`: as this enters, reveal any number of matching-subtype cards from hand for +1/+1 counters
+    AmplifyAbility {
+        factor: i32,
+        #[serde(default)]
+        rule: String,
+    },
     /// `DevourAbility`: as this enters, you may sacrifice any number of matching creatures to enter with counters
     DevourAbility {
         factor: i32,
@@ -5946,6 +6002,8 @@ pub enum AbilityDef {
         rule: String,
         #[serde(default)]
         legendary_discount: bool,
+        #[serde(default)]
+        sorcery: bool,
     },
     SimpleActivatedAbility {
         effects: Vec<EffectDef>,
@@ -6575,8 +6633,8 @@ impl AbilityDef {
             AbilityDef::LimitedTimesPerTurnActivatedAbility { effects, cost, targets, rule, sorcery, .. } => {
                 Some((rule, effects, targets, cost, *sorcery))
             }
-            AbilityDef::ChannelAbility { effects, cost, targets, rule, .. } => {
-                Some((rule, effects, targets, cost, false))
+            AbilityDef::ChannelAbility { effects, cost, targets, rule, sorcery, .. } => {
+                Some((rule, effects, targets, cost, *sorcery))
             }
             AbilityDef::NinjutsuAbility { effects, cost, rule } => Some((rule, effects, &[], cost, false)),
             // a special action (no stack): `rules::play` turns it face up
