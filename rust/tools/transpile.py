@@ -40,7 +40,7 @@ KEYWORDS = {
     'HexproofAbility', 'ShroudAbility', 'IndestructibleAbility', 'WhiteManaAbility', 'BlueManaAbility', 'BlackManaAbility',
     'RedManaAbility', 'GreenManaAbility', 'ColorlessManaAbility', 'CanBlockOnlyFlyingAbility', 'CantBeBlockedSourceAbility', 'CantBlockAbility', 'DauntAbility',
     'IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility', 'SkulkAbility', 'IntimidateAbility', 'DecayedAbility', 'WitherAbility', 'InfectAbility',
-    'FearAbility', 'ShadowAbility', 'HorsemanshipAbility', 'SpaceflightAbility', 'SplitSecondAbility', 'PartnerAbility', 'FlankingAbility',
+    'FearAbility', 'ShadowAbility', 'HorsemanshipAbility', 'SpaceflightAbility', 'SplitSecondAbility', 'PartnerAbility', 'FlankingAbility', 'PhasingAbility',
     'UmbraArmorAbility', 'CompleatedAbility', 'DamageAsThoughNotBlockedAbility',
     'ConvokeAbility', 'DayboundAbility', 'NightboundAbility', 'AscendAbility',
     'StartYourEnginesAbility', 'StoriedAbility', 'BecomeDayAsEntersAbility',
@@ -571,6 +571,8 @@ CUSTOM = {
     'RedcapMeleeEffect': lambda: {'class': 'RedcapMeleeEffect'},
     'BecomesMonarchSourceEffect': lambda: {'class': 'BecomesMonarchSourceEffect'},
     'BecomesMonarchTargetEffect': lambda: {'class': 'BecomesMonarchTargetEffect'},
+    'SkipDrawStepEffect': lambda: {'class': 'SkipDrawStepEffect'},
+    'GoadAttachedEffect': lambda: {'class': 'GoadAttachedEffect'},
     'RamThroughEffect': lambda: {'class': 'RamThroughEffect'},
     'CullingRitualEffect': lambda: {'class': 'CullingRitualEffect'},
     'PlayWithFireEffect': lambda: {'class': 'PlayWithFireEffect'},
@@ -981,6 +983,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'TwoOrMoreOpponentsCondition.instance': {'c': 'never'},
               'FlippedCondition.instance': {'c': 'flipped'},
               'MonarchIsSourceControllerCondition.instance': {'c': 'you_are_monarch'},
+              'PairedCondition.instance': {'c': 'paired'},
               'OpponentHasMoreLifeCondition.instance': {'c': 'opponent_more_life'},
               'DrewTwoOrMoreCardsCondition.instance': {'c': 'drew_cards', 'n': 2},
               'OpponentHasMoreCardsInHandCondition.instance': {'c': 'opponent_more_cards'},
@@ -4428,6 +4431,20 @@ class Translator:
         if cls == 'InvestigateEffect' and [a.strip() for a in args] == ['false']:
             return {'class': 'CreateTokenEffect', 'token': token('ClueArtifactToken'), 'amount': 1}
         # create a token, then (you may) attach this Equipment to it
+        if cls == 'RegenerateAttachedEffect' and len(args) == 1 and args[0].startswith('AttachmentType.'):
+            return {'class': 'RegenerateAttachedEffect'}
+        if cls == 'DestroyAttachedToEffect' and len(args) in (1, 2):
+            return {'class': 'DestroyAttachedToEffect', 'no_regen': len(args) == 2 and args[1].strip() == 'true'}
+        if cls == 'BecomesColorSourceEffect' and len(args) in (1, 2):
+            if len(args) == 1:
+                return {'class': 'BecomesColorSourceEffect', 'duration': self.value('duration', args[0])}
+            cm = re.fullmatch(r'ObjectColor\.(\w+)', canonical(args[0]))
+            if cm and cm.group(1) in COLORS:
+                return {'class': 'BecomesColorSourceEffect', 'color': COLORS[cm.group(1)], 'duration': self.value('duration', args[1])}
+        if cls == 'AssignNoCombatDamageSourceEffect' and len(args) in (1, 2):
+            dur = canonical(args[0])
+            if dur in ('Duration.EndOfCombat', 'Duration.EndOfTurn'):
+                return {'class': 'AssignNoCombatDamageSourceEffect', 'end_of_combat': dur == 'Duration.EndOfCombat'}
         if cls == 'FlipSourceEffect' and len(args) == 1:
             tok_expr = args[0].strip()
             tok = None
@@ -10580,6 +10597,45 @@ def ability_statement(t, st, added):
                                        'toughness': {'v': 'attacked_this_combat_opponents_count'},
                                        'duration': 'EndOfTurn'}],
                           'rule': 'melee <i>(Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)</i>'})
+            return True
+        if re.fullmatch(r'new SoulbondAbility\(\)', ','.join(args).strip()):
+            added.append({'class': 'TriggeredAbility', 'java': 'SoulbondAbility', 'optional': True,
+                          'on': {'e': 'enters'}, 'condition': {'c': 'soulbond_self_can_pair'},
+                          'effects': [{'class': 'SoulbondEntersSelfEffect'}],
+                          'rule': 'Soulbond <i>(You may pair this creature with another unpaired creature when either enters the battlefield. They remain paired for as long as you control both of them.)</i>'})
+            added.append({'class': 'TriggeredAbility', 'java': 'SoulbondEntersOtherAbility', 'optional': True,
+                          'on': {'e': 'enters_all', 'filter': [CREATURE, {'p': 'controller', 'who': 'you'}, {'p': 'another'}, {'p': 'paired', 'v': False}]},
+                          'condition': {'c': 'soulbond_other_can_pair'},
+                          'set_target_pointer': True,
+                          'effects': [{'class': 'SoulbondEntersOtherEffect'}],
+                          'rule': 'Soulbond <i>(You may pair this creature with another unpaired creature when either enters the battlefield. They remain paired for as long as you control both of them.)</i>'})
+            return True
+        if re.fullmatch(r'new RetraceAbility\(this\)', ','.join(args).strip()):
+            added.append({'class': 'RetraceAbility', 'java': 'RetraceAbility',
+                          'rule': 'Retrace <i>(You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)</i>'})
+            return True
+        if (e := re.fullmatch(r'new MultikickerAbility\("(\{[^"]*\})"\)', ','.join(args).strip())):
+            added.append({'class': 'KickerAbility', 'java': 'MultikickerAbility', 'cost': e.group(1),
+                          'multi': True, 'rule': f'Multikicker {e.group(1)}'})
+            return True
+        if (e := re.fullmatch(r'DevourAbility\.devourX\(\)', ','.join(args).strip())):
+            added.append({'class': 'DevourAbility', 'java': 'DevourAbility', 'factor': 2147483647,
+                          'filter': [CREATURE], 'filter_msg': 'creature'})
+            return True
+        if (e := re.fullmatch(r'new DevourAbility\((\d+)(?:,(.*))?\)', ','.join(args).strip(), re.S)):
+            factor = int(e.group(1))
+            farg = e.group(2).strip() if e.group(2) else None
+            filt = t.filter(farg) if farg else [CREATURE]
+            fmsg = 'creature'
+            if farg:
+                if 'FOOD' in farg:
+                    fmsg = 'Food'
+                elif any(p.get('p') == 'type' and p.get('t') == 'artifact' for p in filt):
+                    fmsg = 'artifact'
+                elif any(p.get('p') == 'type' and p.get('t') == 'land' for p in filt):
+                    fmsg = 'land'
+            added.append({'class': 'DevourAbility', 'java': 'DevourAbility', 'factor': factor,
+                          'filter': filt, 'filter_msg': fmsg})
             return True
         if (e := re.fullmatch(r'new ImpendingAbility\((\d+),"(\{[^"]*\})"\)', ','.join(args).strip())):
             k = int(e.group(1))

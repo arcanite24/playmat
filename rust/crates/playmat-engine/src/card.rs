@@ -425,6 +425,11 @@ impl Cmp {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(tag = "p", rename_all = "snake_case")]
 pub enum Pred {
+    /// `PairedPredicate`: whether a creature is paired via soulbond
+    Paired {
+        #[serde(default)]
+        v: bool,
+    },
     /// a spell that targets a permanent of the filter (`TargetsPermanentPredicate`)
     TargetsPermanent {
         filter: Filter,
@@ -1630,6 +1635,12 @@ pub enum Condition {
     AttackedThisStep,
     /// `YouAreMonarch` / `MonarchIsSourceControllerCondition`
     YouAreMonarch,
+    /// `PairedCondition`: whether this permanent is paired via soulbond
+    Paired,
+    /// `SoulbondAbility.checkInterveningIfClause`
+    SoulbondSelfCanPair,
+    /// `SoulbondEntersOtherAbility.checkInterveningIfClause`
+    SoulbondOtherCanPair,
     /// `FlippedCondition`: whether the source permanent is flipped
     Flipped,
     /// `ControlACommanderCondition`, `TwoOrMoreOpponentsCondition`: always false in non-commander 1v1 duels
@@ -4104,6 +4115,32 @@ pub enum EffectDef {
     BecomesMonarchSourceEffect,
     /// `BecomesMonarchTargetEffect`: target player becomes the monarch
     BecomesMonarchTargetEffect,
+    /// `SkipDrawStepEffect`: skip your draw step
+    SkipDrawStepEffect,
+    /// `GoadAttachedEffect`: attached creature is goaded
+    GoadAttachedEffect,
+    /// `RegenerateAttachedEffect`: regenerate the attached creature (LKI-aware)
+    RegenerateAttachedEffect,
+    /// `DestroyAttachedToEffect`: destroy the attached permanent (LKI-aware)
+    DestroyAttachedToEffect {
+        #[serde(default)]
+        no_regen: bool,
+    },
+    /// `BecomesColorSourceEffect`: source becomes a color (chosen if `None`)
+    BecomesColorSourceEffect {
+        #[serde(default)]
+        color: Option<Color>,
+        duration: Duration,
+    },
+    /// `AssignNoCombatDamageSourceEffect`: source assigns no combat damage
+    AssignNoCombatDamageSourceEffect {
+        #[serde(default)]
+        end_of_combat: bool,
+    },
+    /// `SoulbondEntersSelfEffect`
+    SoulbondEntersSelfEffect,
+    /// `SoulbondEntersOtherEffect`
+    SoulbondEntersOtherEffect,
     /// `ExileThenReturnTargetEffect(yourControl, …, PutCards)`: the same, under your control (`your_control`) or
     /// tapped
     ExileThenReturnUnderTargetEffect {
@@ -5633,6 +5670,23 @@ pub enum AbilityDef {
         #[serde(default)]
         keyword: String,
     },
+    /// `PhasingAbility`
+    PhasingAbility,
+    /// `RetraceAbility`: cast from your graveyard by discarding a land card in addition to paying its costs
+    RetraceAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// `DevourAbility`: as this enters, you may sacrifice any number of matching creatures to enter with counters
+    DevourAbility {
+        factor: i32,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        filter_msg: String,
+        #[serde(default)]
+        rule: String,
+    },
     /// replicate: pay this cost any number of times as you cast it; a cast trigger copies it that many times
     ReplicateAbility {
         cost: String,
@@ -5649,6 +5703,9 @@ pub enum AbilityDef {
         /// costs; `cost` is empty then
         #[serde(default)]
         costs: Vec<CostDef>,
+        /// `MultikickerAbility`: repeatable kicker cost
+        #[serde(default)]
+        multi: bool,
     },
     /// "Entwine <cost>": as you cast it, you may pay the cost to choose all modes
     EntwineAbility {
@@ -7292,6 +7349,22 @@ impl CardDef {
                     spell,
                     ..self.clone()
                 })
+            }
+            _ => None,
+        })
+    }
+
+    pub fn retrace(&self) -> Option<CardDef> {
+        self.abilities.iter().find_map(|a| match a {
+            AbilityDef::RetraceAbility { .. } => {
+                let mut spell = self.spell.clone();
+                spell.costs.push(CostDef::DiscardCardCost {
+                    filter: Filter(vec![Pred::Type { t: CardType::Land }]),
+                    amount: 1,
+                    different_names: false,
+                    random: false,
+                });
+                Some(CardDef { spell, ..self.clone() })
             }
             _ => None,
         })

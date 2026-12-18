@@ -321,6 +321,8 @@ pub struct Obj {
     pub transformed_in_place: bool,
     /// it flipped on the battlefield (`PermanentImpl.flip`)
     pub flipped: bool,
+    /// soulbond partner `(ObjId, zcc)` while both remain creatures on the battlefield under the same controller
+    pub paired_with: Option<(ObjId, u32)>,
     /// a Room permanent's doors, left and right: unlocked or not
     pub doors: [bool; 2],
     /// the half of a Room cast (0 left, 1 right): its door unlocks as the Room enters
@@ -1243,6 +1245,8 @@ pub struct Game {
     pub day: Option<bool>,
     /// the current monarch, if anyone has become the monarch
     pub monarch: Option<Seat>,
+    /// creatures assigning no combat damage: `(ObjId, zcc, end_of_combat)`
+    pub no_combat_damage: Vec<(ObjId, u32, bool)>,
     pub step: Option<Step>,
     pub active: Option<Seat>,
     pub priority: Option<Seat>,
@@ -2067,6 +2071,7 @@ impl Game {
             returning: Vec::new(),
             day: None,
             monarch: None,
+            no_combat_damage: Vec::new(),
             damaged_batch: Vec::new(),
             player_damage_batch: Vec::new(),
             source_damage_batch: Vec::new(),
@@ -2436,6 +2441,7 @@ impl Game {
             exiled_with: None,
             transformed_in_place: false,
             flipped: false,
+            paired_with: None,
             doors: [false; 2],
             room_cast: None,
             fused_cast: false,
@@ -2580,6 +2586,7 @@ impl Game {
             Pred::Colorless => self.colors(id).is_empty(),
             Pred::NoManaSpent => self.obj(id).mana_spent == 0,
             Pred::KickedSpell => self.stack.iter().any(|i| i.card == id && i.ability.is_none() && i.kicked),
+            Pred::Paired { v } => self.obj(id).paired_with.is_some() == *v,
             Pred::TargetsPermanent { filter } => self.stack.iter().any(|i| {
                 i.card == id
                     && i.ability.is_none()
@@ -3772,7 +3779,7 @@ impl Game {
             EffectDef::AttacksIfAbleSourceEffect { condition } => {
                 src == id && g.condition_holds(condition.as_ref(), g.obj(src).controller, src)
             }
-            EffectDef::AttacksIfAbleAttachedEffect => g.attached(src) == Some(id),
+            EffectDef::AttacksIfAbleAttachedEffect | EffectDef::GoadAttachedEffect => g.attached(src) == Some(id),
             _ => false,
         }) || self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
             || self.eot_effects.iter().any(|(e, you, src)| match e {
@@ -4699,6 +4706,33 @@ impl Game {
             Condition::SourceIsEnchantment => self.has_type(source, CardType::Enchantment),
             Condition::AttackedThisStep => self.battlefield.iter().any(|o| self.obj(*o).attacking == Some(you)),
             Condition::YouAreMonarch => self.monarch == Some(you),
+            Condition::Paired => self.obj(source).zone == Zone::Battlefield && self.obj(source).paired_with.is_some(),
+            Condition::SoulbondSelfCanPair => {
+                let s = self.obj(source);
+                s.zone == Zone::Battlefield
+                    && s.controller == you
+                    && self.has_type(source, CardType::Creature)
+                    && s.paired_with.is_none()
+                    && self.battlefield.iter().any(|o| {
+                        *o != source
+                            && self.obj(*o).controller == you
+                            && self.has_type(*o, CardType::Creature)
+                            && self.obj(*o).paired_with.is_none()
+                    })
+            }
+            Condition::SoulbondOtherCanPair => {
+                let s = self.obj(source);
+                s.zone == Zone::Battlefield
+                    && s.controller == you
+                    && self.has_type(source, CardType::Creature)
+                    && s.paired_with.is_none()
+                    && self.battlefield.iter().any(|o| {
+                        *o != source
+                            && self.obj(*o).controller == you
+                            && self.has_type(*o, CardType::Creature)
+                            && self.obj(*o).paired_with.is_none()
+                    })
+            }
             Condition::Flipped => self.obj(source).zone == Zone::Battlefield && self.obj(source).flipped,
             Condition::Never => false,
             Condition::MyTurn => self.active == Some(you),
@@ -5914,6 +5948,7 @@ impl Game {
             o.exiled_with = None;
             o.transformed_in_place = false;
             o.flipped = false;
+            o.paired_with = None;
             o.play_tax = 0;
             o.play_cost = None;
             o.play_tapped = false;
