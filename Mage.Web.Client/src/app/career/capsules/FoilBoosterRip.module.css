@@ -169,12 +169,12 @@
 
 .pouch {
   position: relative;
-  width: min(310px, 78vw);
+  width: min(316px, 78vw);
   aspect-ratio: 62 / 94;
   transform:
-    rotateY(calc(var(--mx) * 10deg))
-    rotateX(calc(var(--my) * -8deg));
-  transition: transform 260ms ease-out, opacity 420ms ease;
+    rotateY(calc(var(--mx) * 14deg))
+    rotateX(calc(var(--my) * -11deg));
+  transition: transform 220ms ease-out, opacity 420ms ease;
   filter: drop-shadow(calc(var(--mx) * -14px + 10px) calc(var(--my) * -10px + 22px) 22px var(--shadow-tint));
 }
 
@@ -186,6 +186,7 @@
 .pouchBody {
   position: absolute;
   inset: 14% 0 0;
+  z-index: 2;
   display: grid;
   grid-template-rows: 1fr auto;
   justify-items: center;
@@ -209,6 +210,65 @@
   overflow: hidden;
   cursor: pointer;
   transition: transform 620ms cubic-bezier(0.22, 0.9, 0.32, 1), opacity 520ms ease;
+}
+
+.pouchBody[data-has-art] {
+  padding: 18px 18px 22px;
+  background: #0c1210;
+}
+
+.packArtTop,
+.packArtBody {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Pixel-exact seamless alignment across the 14%..14.5% tear seam between .topStrip and .pouchBody */
+.packArtTop {
+  top: 0;
+  height: calc(100% / 0.145);
+}
+
+.packArtBody {
+  top: calc(-14 / 86 * 100%);
+  height: calc(100 / 86 * 100%);
+}
+
+/* Tactile curved Mylar foil pillow shading + subtle edge reflection */
+.pouchPillow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.42) 0%,
+      rgb(255 255 255 / 0.18) 6%,
+      rgb(0 0 0 / 0.08) 12%,
+      transparent 24%,
+      transparent 76%,
+      rgb(0 0 0 / 0.08) 88%,
+      rgb(255 255 255 / 0.16) 94%,
+      rgb(0 0 0 / 0.46) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0.18) 0%,
+      transparent 16%,
+      transparent 74%,
+      rgb(0 0 0 / 0.56) 100%
+    );
+  pointer-events: none;
+}
+
+.pouchArtSpacer {
+  min-height: 1px;
+  pointer-events: none;
 }
 
 .arena[data-studio='obsidian'] .pouchBody {
@@ -239,14 +299,15 @@
 
 .pouchWave {
   position: absolute;
-  top: 26px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 2;
-  padding: 3px 11px;
+  z-index: 3;
+  padding: 3px 12px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 52%, transparent);
-  background: rgb(8 12 10 / 0.56);
+  border: 1px solid color-mix(in srgb, var(--accent) 68%, transparent);
+  background: rgb(8 12 10 / 0.78);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.45);
   color: var(--accent);
   font-family: var(--font-print, system-ui, sans-serif);
   font-size: 10px;
@@ -260,16 +321,17 @@
 .pouchSheen {
   position: absolute;
   inset: 0;
+  z-index: 2;
   background:
     linear-gradient(
       112deg,
       transparent 16%,
-      rgb(255 255 255 / 0.52) 45%,
-      rgb(255 255 255 / 0.78) 50%,
-      rgb(214 232 255 / 0.34) 56%,
+      rgb(255 255 255 / 0.42) 44%,
+      rgb(255 245 214 / 0.72) 50%,
+      rgb(186 218 255 / 0.32) 56%,
       transparent 80%
     ),
-    radial-gradient(ellipse 68% 58% at var(--px) var(--py), rgb(255 255 255 / 0.34), transparent 72%);
+    radial-gradient(ellipse 68% 58% at var(--px) var(--py), rgb(255 244 214 / 0.32), transparent 72%);
   background-size: 230% 230%, 100% 100%;
   background-position: var(--fx) var(--fy), center;
   mix-blend-mode: overlay;
@@ -281,23 +343,26 @@
   position: absolute;
   left: 0;
   right: 0;
-  height: 15px;
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgb(0 0 0 / 0.14) 0 2px,
-    rgb(255 255 255 / 0.45) 2px 4px
-  );
+  z-index: 3;
+  height: 16px;
+  background-image:
+    linear-gradient(180deg, rgb(0 0 0 / 0.35), rgb(255 255 255 / 0.08) 45%, rgb(0 0 0 / 0.42)),
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.42) 0 2px,
+      rgb(255 246 220 / 0.28) 2px 4px
+    );
   pointer-events: none;
 }
 
 .crimpTop {
   top: 0;
-  border-bottom: 1px solid rgb(0 0 0 / 0.12);
+  border-bottom: 1px solid rgb(255 232 180 / 0.24);
 }
 
 .crimpBottom {
   bottom: 0;
-  border-top: 1px solid rgb(0 0 0 / 0.12);
+  border-top: 1px solid rgb(255 232 180 / 0.24);
 }
 
 .emblem {
@@ -317,7 +382,7 @@
 
 .pouchFooter {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   display: grid;
   justify-items: center;
   gap: 3px;
@@ -326,19 +391,32 @@
   pointer-events: none;
 }
 
+.pouchFooter[data-has-art] {
+  width: 84%;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: linear-gradient(180deg, rgb(8 12 10 / 0.78), rgb(6 10 9 / 0.92));
+  box-shadow:
+    0 8px 18px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(255 236 188 / 0.25);
+}
+
 .pouchCode {
   font-family: var(--font-print, system-ui, sans-serif);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   color: var(--ink);
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.65);
 }
 
 .pouchMeta {
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  color: var(--ink-muted);
+  letter-spacing: 0.16em;
+  color: color-mix(in srgb, var(--accent) 85%, var(--ink));
 }
 
 /* ---- Draggable crimson Mylar tear strip ---- */
@@ -356,6 +434,7 @@
   color: inherit;
   text-align: inherit;
   z-index: 5;
+  overflow: hidden;
   border-radius: 6px 6px 0 0;
   background:
     linear-gradient(
@@ -404,6 +483,7 @@
   left: 0;
   right: 0;
   bottom: 4px;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -482,17 +562,24 @@
   pointer-events: none;
 }
 
-/* ---- Peeking card stack inside the open pouch ---- */
+/* ---- Peeking card stack inside the open pouch (strictly hidden while sealed) ---- */
 
 .peekStack {
   position: absolute;
   inset: 17% 7% 7%;
   z-index: 1;
-  transition: transform 540ms cubic-bezier(0.18, 0.92, 0.28, 1);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 540ms cubic-bezier(0.18, 0.92, 0.28, 1),
+    opacity 180ms ease;
 }
 
 .peekStack[data-emerging] {
   z-index: 6;
+  opacity: 1;
+  visibility: visible;
   transform: translateY(-64px) scale(1.03);
 }
 
@@ -657,9 +744,9 @@
   width: 100%;
   transform-style: preserve-3d;
   transform:
-    rotateY(calc(var(--mx) * 20deg))
-    rotateX(calc(var(--my) * -16deg));
-  transition: transform 200ms ease-out;
+    rotateY(calc(var(--mx) * 22deg))
+    rotateX(calc(var(--my) * -17deg));
+  transition: transform 160ms ease-out;
 }
 
 .activeWrap[data-exploded] .cardTilt {

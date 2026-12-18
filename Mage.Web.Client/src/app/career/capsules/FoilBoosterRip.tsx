@@ -59,6 +59,8 @@ export interface FoilBoosterRipProps {
   cabinetBody?: string;
   /** Machine cabinet trim / accent color for the sealed foil pouch. */
   cabinetTrim?: string;
+  /** Optional full-bleed 2:3 booster pack wrapper artwork URL. */
+  packArt?: string;
   /** Layout mode: inline inside a page or modal inside a full-viewport pull dialog. */
   mode?: 'inline' | 'modal';
   /** Cards inside the pack, ordered from first revealed to final chase. */
@@ -90,6 +92,7 @@ export function FoilBoosterRip({
   waveLabel,
   cabinetBody,
   cabinetTrim,
+  packArt,
   mode = 'inline',
   cards,
   renderCardActions,
@@ -119,6 +122,7 @@ export function FoilBoosterRip({
 
   const stageRef = useRef<HTMLDivElement>(null);
   const pouchRef = useRef<HTMLDivElement>(null);
+  const stackFrameRef = useRef<HTMLDivElement>(null);
   const primaryBtnRef = useRef<HTMLButtonElement>(null);
   const tiltRef = useRef({ x: 0.14, y: -0.1 });
   const targetTilt = useRef({ x: 0.14, y: -0.1 });
@@ -179,8 +183,8 @@ export function FoilBoosterRip({
       const el = stageRef.current;
       const now = tiltRef.current;
       const goal = targetTilt.current;
-      now.x += (goal.x - now.x) * 0.15;
-      now.y += (goal.y - now.y) * 0.15;
+      now.x += (goal.x - now.x) * 0.22;
+      now.y += (goal.y - now.y) * 0.22;
       if (el) {
         el.style.setProperty('--mx', now.x.toFixed(4));
         el.style.setProperty('--my', now.y.toFixed(4));
@@ -387,10 +391,15 @@ export function FoilBoosterRip({
   };
 
   const onStageMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const box = stageRef.current?.getBoundingClientRect();
-    if (!box) return;
-    const nx = ((event.clientX - box.left) / box.width) * 2 - 1;
-    const ny = ((event.clientY - box.top) / box.height) * 2 - 1;
+    // Normalize pointer tilt against the active card (or sealed booster pack) itself rather than the entire screen
+    // so moving the cursor across the card sweeps the full 3D rotation and foil light range.
+    const targetEl = phase === 'stack' ? stackFrameRef.current : pouchRef.current;
+    const box = targetEl?.getBoundingClientRect() ?? stageRef.current?.getBoundingClientRect();
+    if (!box || box.width <= 0 || box.height <= 0) return;
+    const halfW = box.width * 0.5;
+    const halfH = box.height * 0.5;
+    const nx = (event.clientX - (box.left + halfW)) / halfW;
+    const ny = (event.clientY - (box.top + halfH)) / halfH;
     aimTilt(nx, ny);
   };
 
@@ -506,24 +515,27 @@ export function FoilBoosterRip({
         {(phase === 'sealed' || phase === 'emerging') && (
           <div className={styles.pouchWrap} data-phase={phase}>
             <div ref={pouchRef} className={styles.pouch}>
-              {/* Peeking card edges inside the torn mouth */}
-              <div className={styles.peekStack} data-emerging={phase === 'emerging' || undefined}>
-                {cards.slice(0, 4).reverse().map((card, i) => (
-                  <div
-                    key={card.id}
-                    className={styles.peekCard}
-                    style={{ '--peek-i': i } as CSSProperties}
-                  >
-                    <img src={card.art} alt="" draggable={false} />
-                  </div>
-                ))}
-              </div>
+              {/* Peeking card edges inside the torn mouth (only mounted once the pack rips open so cards never leak while sealed) */}
+              {phase === 'emerging' && (
+                <div className={styles.peekStack} data-emerging>
+                  {cards.slice(0, 4).reverse().map((card, i) => (
+                    <div
+                      key={card.id}
+                      className={styles.peekCard}
+                      style={{ '--peek-i': i } as CSSProperties}
+                    >
+                      <img src={card.art} alt="" draggable={false} />
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Torn/peeling top Mylar strip */}
               <button
                 type="button"
                 className={styles.topStrip}
                 data-gone={stripGone || undefined}
+                data-has-art={Boolean(packArt) || undefined}
                 style={{ '--tear': tear } as CSSProperties}
                 onPointerDown={onTearDown}
                 onPointerMove={onTearMove}
@@ -535,6 +547,8 @@ export function FoilBoosterRip({
                 aria-label={t('capsules.rip.tearAria', { title })}
                 autoFocus={mode === 'modal'}
               >
+                {packArt && <img className={styles.packArtTop} src={packArt} alt="" draggable={false} />}
+                <span className={styles.pouchPillow} aria-hidden="true" />
                 <span className={styles.crimpTop} aria-hidden="true" />
                 <span className={styles.tearTrack} aria-hidden="true">
                   <i className={styles.tearArrowLeft} />
@@ -554,22 +568,29 @@ export function FoilBoosterRip({
               {/* Main glossy pouch body (clicking anywhere on the pack also opens it smoothly) */}
               <div
                 className={styles.pouchBody}
+                data-has-art={Boolean(packArt) || undefined}
                 onClick={() => {
                   if (phase === 'sealed') animateAutoRip();
                 }}
               >
+                {packArt && <img className={styles.packArtBody} src={packArt} alt="" draggable={false} />}
+                <span className={styles.pouchPillow} aria-hidden="true" />
                 <span className={styles.pouchSheen} aria-hidden="true" />
-                <span className={styles.pouchBorder} aria-hidden="true" />
+                {!packArt && <span className={styles.pouchBorder} aria-hidden="true" />}
                 {waveLabel && <span className={styles.pouchWave}>{waveLabel}</span>}
-                <div className={styles.emblem}>
-                  <svg viewBox="0 0 120 120" className={styles.emblemSvg} aria-hidden="true">
-                    <polygon points="60,10 104,54 60,110 16,54" fill="none" stroke="currentColor" strokeWidth="2.4" />
-                    <polygon points="60,24 90,54 60,94 30,54" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.6" />
-                    <path d="M60 10 L60 110 M16 54 L104 54" stroke="currentColor" strokeWidth="1.1" strokeOpacity="0.55" />
-                    <circle cx="60" cy="54" r="9" fill="currentColor" />
-                  </svg>
-                </div>
-                <div className={styles.pouchFooter}>
+                {!packArt ? (
+                  <div className={styles.emblem}>
+                    <svg viewBox="0 0 120 120" className={styles.emblemSvg} aria-hidden="true">
+                      <polygon points="60,10 104,54 60,110 16,54" fill="none" stroke="currentColor" strokeWidth="2.4" />
+                      <polygon points="60,24 90,54 60,94 30,54" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="1.6" />
+                      <path d="M60 10 L60 110 M16 54 L104 54" stroke="currentColor" strokeWidth="1.1" strokeOpacity="0.55" />
+                      <circle cx="60" cy="54" r="9" fill="currentColor" />
+                    </svg>
+                  </div>
+                ) : (
+                  <span className={styles.pouchArtSpacer} aria-hidden="true" />
+                )}
+                <div className={styles.pouchFooter} data-has-art={Boolean(packArt) || undefined}>
                   <span className={styles.pouchCode}>{title.toUpperCase()}</span>
                   <span className={styles.pouchMeta}>{cardCountLabel.toUpperCase()}</span>
                 </div>
@@ -586,7 +607,7 @@ export function FoilBoosterRip({
         {/* ---- PHASE 3: TACTILE 3D WEBGL2 CARD STACK ---- */}
         {phase === 'stack' && current && (
           <div className={styles.stackScene}>
-            <div className={styles.stackFrame}>
+            <div ref={stackFrameRef} className={styles.stackFrame}>
               {/* Dynamic floor cast shadow responding to 3D tilt */}
               <span className={styles.floorShadow} aria-hidden="true" />
 
