@@ -620,6 +620,7 @@ Ancient Greenwarden
 Ancient Grudge
 Ancient Hellkite
 Ancient Holocron
+Ancient Hydra
 Ancient Lumberknot
 Ancient Silverback
 Ancient Spider
@@ -809,6 +810,7 @@ Arachnoid Adaptation
 Arachnus Web
 Aradara Express
 Aragorn and Arwen, Wed
+Aragorn, King of Gondor
 Arahbo, the First Fang
 Arana, Heart of the Spider
 Arashi, the Sky Asunder
@@ -1285,6 +1287,7 @@ Aven Liberator
 Aven Mindcensor
 Aven Redeemer
 Aven Reedstalker
+Aven Riftwatcher
 Aven Sentry
 Aven Skirmisher
 Aven Smokeweaver
@@ -1961,6 +1964,7 @@ Blasted Landscape
 Blaster Mage
 Blastfire Bolt
 Blasting Station
+Blastoderm
 Blatant Thievery
 Blaze
 Blaze Commando
@@ -2827,6 +2831,7 @@ Calamitous Tide
 Calamity Bearer
 Calamity of Cinders
 Calamity's Wake
+Calciderm
 Calcite Snapper
 Calculated Dismissal
 Caldaia Guardian
@@ -4074,6 +4079,11 @@ Court Archers
 Court Cleric
 Court Hussar
 Court Street Denizen
+Court of Ardenvale
+Court of Bounty
+Court of Embereth
+Court of Grace
+Court of Ire
 Courtly Provocateur
 Covenant of Blood
 Covert Cutpurse
@@ -4092,6 +4102,7 @@ Cowl Prowler
 Crab Umbra
 Crabapple Cohort
 Crack Open
+Crack in Time
 Crack the Earth
 Crackdown
 Crackdown Construct
@@ -4635,6 +4646,7 @@ Dawnbringer Charioteers
 Dawnbringer Cleric
 Dawnfeather Eagle
 Dawnfluke
+Dawnglade Regent
 Dawnglare Invoker
 Dawnglow Infusion
 Dawnhand Eulogist
@@ -4711,6 +4723,7 @@ Deadly Visit
 Deadly Wanderings
 Deadshot
 Deadshot Minotaur
+Deadwood Treefolk
 Deafening Clarion
 Deafening Silence
 Deal Broker
@@ -4817,6 +4830,7 @@ Dedicated Martyr
 Deduce
 Deem Inferior
 Deem Worthy
+Deep Forest Hermit
 Deep Freeze
 Deep Goblin Skulltaker
 Deep Reconnaissance
@@ -4855,6 +4869,7 @@ Defend the Campus
 Defend the Celestus
 Defend the Hearth
 Defend the Rider
+Defender en-Vec
 Defender of Chaos
 Defender of Law
 Defender of the Order
@@ -5596,6 +5611,7 @@ Dreamstalker Manticore
 Dreamstealer
 Dreamstone Hedron
 Dreamtail Heron
+Dreamtide Whale
 Dreamwinder
 Dredge
 Dredger's Insight
@@ -5628,6 +5644,7 @@ Drogskol Captain
 Drogskol Cavalry
 Drogskol Infantry
 Drogskol Reaver
+Drogskol Reinforcements
 Drogskol Shieldmate
 Droid Factory
 Droid Foundry
@@ -5993,6 +6010,7 @@ Eldrazi Devastator
 Eldrazi Displacer
 Eldrazi Mimic
 Eldrazi Obligator
+Eldrazi Ravager
 Eldrazi Repurposer
 Eldrazi Skyspawner
 Eldrazi Temple
@@ -6792,6 +6810,7 @@ Far // Away
 Far Fortune, End Boss
 Far Traveler
 Far Wanderings
+Faramir, Steward of Gondor
 Farbog Boneflinger
 Farbog Explorer
 Farbog Revenant
@@ -6884,6 +6903,7 @@ Fearsome Temper
 Feast of Dreams
 Feast of Flesh
 Feast of Sanity
+Feast of Succession
 Feast of the Unicorn
 Feast of the Victorious Dead
 Feast on the Fallen
@@ -7580,6 +7600,7 @@ Fountain of Renewal
 Fountain of Youth
 Fountainport
 Fountainport Bell
+Four Knocks
 Fourth Bridge Prowler
 Fowl Play
 Foxfire
@@ -8721,6 +8742,7 @@ Grave Robbers
 Grave Strength
 Grave Titan
 Grave Upheaval
+Grave Venerations
 Graveblade Marauder
 Graveborn Muse
 Gravebreaker Lamia
@@ -9139,6 +9161,7 @@ Hancock, Ghoulish Mayor
 Hand That Feeds
 Hand of Cruelty
 Hand of Death
+Hand of Emrakul
 Hand of Honor
 Hand of Justice
 Hand of Silumgar
@@ -11020,6 +11043,7 @@ Keep Out
 Keep Safe
 Keep Watch
 Keeper of Fables
+Keeper of Keys
 Keeper of Kookus
 Keeper of Progenitus
 Keeper of the Cadence
@@ -11038,6 +11062,7 @@ Keldon Berserker
 Keldon Champion
 Keldon Flamesage
 Keldon Halberdier
+Keldon Marauders
 Keldon Megaliths
 Keldon Necropolis
 Keldon Overseer
@@ -11594,6 +11619,7 @@ Lava Zombie
 Lavabelly Sliver
 Lavaborn Muse
 Lavabrink Venturer
+Lavacore Elemental
 Lavafume Invoker
 Lavakin Brawler
 Lavaleaper
@@ -12471,6 +12497,7 @@ March of the Drowned
 March of the Multitudes
 March of the Returned
 March of the World Ooze
+Marchesa's Decree
 Marchesa, Dealer of Death
 Marching Duodrone
 Mardu Ascendancy
@@ -12736,6 +12763,7 @@ Memory Theft
 Memory Trap
 Memory Worm
 Memory's Journey
+Menagerie Liberator
 Mendicant Core, Guidelight
 Mending Hands
 Mending Touch
@@ -13604,6 +13632,7 @@ Nahiri, Storm of Stone
 Nahiri, the Harbinger
 Naiad of Hidden Coves
 Najal, the Storm Runner
+Nakia, Wakandan Operative
 Nalia de'Arnise
 Namazu Trader
 Nameless Inversion
@@ -14058,6 +14087,7 @@ Null Brooch
 Null Caller
 Null Elemental Blast
 Null Group Biological Assets
+Nulldrifter
 Nullify
 Nullmage Advocate
 Nullmage Shepherd
@@ -14117,6 +14147,7 @@ Oasis
 Oasis Gardener
 Oath of Ajani
 Oath of Chandra
+Oath of Eorl
 Oath of Gideon
 Oath of Jace
 Oath of Liliana
@@ -14624,6 +14655,7 @@ Painwracker Oni
 Paired Tactician
 Palace Familiar
 Palace Guard
+Palace Sentinels
 Palace Siege
 Paladin Class
 Paladin Danse, Steel Maverick
@@ -14666,6 +14698,8 @@ Paragon of Fierce Defiance
 Paragon of Gathering Mists
 Paragon of New Dawns
 Paragon of Open Graves
+Parallax Tide
+Parallax Wave
 Parallel Lives
 Paralyzing Grasp
 Paramecia Coloniex
@@ -14953,6 +14987,7 @@ Phyrexian Negator
 Phyrexian Obliterator
 Phyrexian Pegasus
 Phyrexian Plaguelord
+Phyrexian Prowler
 Phyrexian Rager
 Phyrexian Reaper
 Phyrexian Reclamation
@@ -15647,6 +15682,7 @@ Quartzwood Crasher
 Quasiduplicate
 Queen Brahne
 Queen Kayla bin-Kroog
+Queen Mother Ramonda
 Queen of Ice
 Queen's Agent
 Queen's Bay Paladin
@@ -15996,6 +16032,7 @@ Ravager's Mace
 Ravages of War
 Ravaging Blaze
 Ravaging Horde
+Ravaging Riftwurm
 Raven Clan War-Axe
 Raven Eagle
 Raven Familiar
@@ -16263,6 +16300,7 @@ Reject
 Reject Imperfection
 Rejuvenate
 Rejuvenating Springs
+Rejuvenation Chamber
 Reki, the History of Kamigawa
 Rekindling Phoenix
 Reknit
@@ -17050,6 +17088,7 @@ Rust-Shield Rampager
 Rusted Relic
 Rusted Sentinel
 Rusted Slasher
+Rusting Golem
 Rustler Rampage
 Rustmouth Ogre
 Rustrazor Butcher
@@ -18660,6 +18699,7 @@ Skyknight Squire
 Skyknight Vanguard
 Skylasher
 Skyline Cascade
+Skyline Despot
 Skyline Predator
 Skyline Scout
 Skymarch Bloodletter
@@ -18681,6 +18721,7 @@ Skyship Plunderer
 Skyship Stalker
 Skyshooter
 Skyshroud Archer
+Skyshroud Behemoth
 Skyshroud Blessing
 Skyshroud Claim
 Skyshroud Condor
@@ -18688,6 +18729,7 @@ Skyshroud Falcon
 Skyshroud Forest
 Skyshroud Poacher
 Skyshroud Ranger
+Skyshroud Ridgeback
 Skyshroud Sentinel
 Skyshroud Troll
 Skyshroud Troopers
@@ -19098,6 +19140,7 @@ Soulstone Sanctuary
 Soulsurge Elemental
 Soulsworn Jury
 Soulsworn Spirit
+Soultether Golem
 Sound the Call
 Sound the Trumpets
 Sourbread Auntie
@@ -19613,6 +19656,7 @@ Statute of Denial
 Staunch Crewmate
 Staunch Defenders
 Staunch Shieldmate
+Staunch Throneguard
 Staunch-Hearted Warrior
 Stave Off
 Stay Hidden, Stay Silent
@@ -21224,9 +21268,11 @@ Thriving Rhino
 Thriving Skyclaw
 Thriving Turtle
 Throat Slitter
+Throne Warden
 Throne of Geth
 Throne of Makindi
 Throne of the God-Pharaoh
+Throne of the High City
 Thror's Map
 Throttle
 Through the Breach
@@ -21412,6 +21458,7 @@ Titania's Chosen
 Titania's Command
 Titania, Nature's Force
 Titania, Protector of Argoth
+Titania, Proud Pummeler
 Titania, Rugged Rumbler
 Titania, Voice of Gaea
 Titanic Brawl
@@ -22006,6 +22053,7 @@ Uktabi Kong
 Uktabi Orangutan
 Uktabi Wildcats
 Ukud Cobra
+Ulamog's Crusher
 Ulamog's Despoiler
 Ulamog's Nullifier
 Ulamog's Reclaimer
@@ -23080,6 +23128,7 @@ Wandermare
 Wandertale Mentor
 Wanderwine Distracter
 Wanderwine Hub
+Waning Wurm
 Wanted Griffin
 Wanted Scoundrels
 War Balloon
@@ -23581,6 +23630,7 @@ Wings of Hope
 Wings of Hubris
 Wings of Velis Vel
 Wings of the Cosmos
+Wings of the Guard
 Wingshield Agent
 Wingspan Mentor
 Wingspan Stride
@@ -23723,6 +23773,7 @@ Woodland Stream
 Woodland Wanderer
 Woodlot Crawler
 Woodlurker Mimic
+Woodripper
 Woodweaver's Puzzleknot
 Woodwork Prodigy
 Woodwraith Corrupter

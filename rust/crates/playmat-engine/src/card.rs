@@ -707,6 +707,10 @@ pub enum Trigger {
     TappedForMana,
     /// this dies (`DiesSourceTriggeredAbility`)
     Dies,
+    /// `ModularAbility`: this dies with one or more +1/+1 counters on it (X = that count)
+    ModularDies,
+    /// `VanishingAbility`: the last time counter is removed from this permanent
+    LastTimeCounterRemoved,
     /// dies, if it was a creature (the Enduring cycle's `EnduringGlimmerTriggeredAbility`)
     DiesIfCreature,
     EntersOrDies,
@@ -1624,6 +1628,8 @@ pub enum Condition {
     SourceIsEnchantment,
     /// `AttackedThisStepCondition`: a creature is attacking you this step
     AttackedThisStep,
+    /// `YouAreMonarch` / `MonarchIsSourceControllerCondition`
+    YouAreMonarch,
     /// `FlippedCondition`: whether the source permanent is flipped
     Flipped,
     /// `ControlACommanderCondition`, `TwoOrMoreOpponentsCondition`: always false in non-commander 1v1 duels
@@ -2129,6 +2135,8 @@ pub enum Value {
     Speed,
     /// distinct opponents you attacked directly this turn (`AttackedThisTurnOpponentsCount`)
     AttackedThisTurnOpponentsCount,
+    /// distinct opponents you attacked directly this combat (`MeleeDynamicValue`)
+    AttackedThisCombatOpponentsCount,
     /// cards of the filter in the controller's graveyard (every graveyard: `CardsInAllGraveyardsCount`)
     CardsInGraveyard {
         filter: Filter,
@@ -4088,6 +4096,14 @@ pub enum EffectDef {
     FlipSourceEffect {
         token: TokenDef,
     },
+    /// `FadingAbility`: remove a fade counter from this; if you can't, sacrifice it
+    FadingUpkeepEffect,
+    /// `ModularAbility`: put item.x +1/+1 counters on the target artifact creature
+    ModularEffect,
+    /// `BecomesMonarchSourceEffect`: you become the monarch
+    BecomesMonarchSourceEffect,
+    /// `BecomesMonarchTargetEffect`: target player becomes the monarch
+    BecomesMonarchTargetEffect,
     /// `ExileThenReturnTargetEffect(yourControl, …, PutCards)`: the same, under your control (`your_control`) or
     /// tapped
     ExileThenReturnUnderTargetEffect {

@@ -294,8 +294,9 @@ fn dont_untap_now(game: &Game, id: ObjId, active: Seat) -> bool {
 fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
     let active = game.active.unwrap_or(0);
     if step == Step::BeginCombat {
-        // `BEGIN_COMBAT_STEP_PRE` (Storrev, Devkarin Lich's watcher)
+        // `BEGIN_COMBAT_STEP_PRE` (Storrev, Devkarin Lich's watcher, and MeleeWatcher)
         game.watch.to_graveyard_this_combat.clear();
+        game.watch.attacked_players_combat.clear();
     }
     match step {
         Step::Untap => {
@@ -534,6 +535,10 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 }
                 if let (Some(p), None) = (game.obj(a).attacking, game.obj(a).attacking_pw) {
                     game.watch.attacked_players.push((a, at.1, p));
+                    let ctrl = game.obj(a).controller;
+                    if p != ctrl {
+                        game.watch.attacked_players_combat.push((ctrl, p));
+                    }
                 }
             }
             // ATTACKER_DECLARED's replacement: "you may exert this as it attacks", asked for each attacker in turn,
@@ -1046,6 +1051,27 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             }
             // the delayed ones (the next upkeep's, rebound) before the others, as at the end step
             game.pending.extend(fired);
+            if step == Step::EndTurn && game.monarch == Some(active) {
+                let monarch_obj =
+                    game.command.iter().copied().find(|o| game.obj(*o).def.name == "The Monarch").unwrap_or(ObjId(0));
+                let delayed = Delayed {
+                    rule: "At the beginning of the monarch's end step, that player draws a card.".into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::DrawCardTargetEffect { amount: Amount::Fixed(1) }],
+                    source_zcc: 0,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.pending.push(StackItem {
+                    delayed: Some(Arc::new(delayed)),
+                    targets: vec![vec![Target::Player(active)]],
+                    target_zcc: vec![vec![0]],
+                    ..StackItem::spell(monarch_obj, active)
+                });
+            }
             // `PreCombatMainStep.beginStep`: the Sagas' lore counters after the step's `PRE` event, so their chapter
             // abilities wait after "at the beginning of your precombat main phase" triggers (Ashling, Rekindled)
             if step == Step::PrecombatMain {
@@ -22323,7 +22349,41 @@ fn apply_each_effect(
                         let o = game.obj_mut(src);
                         o.add_counters(&counter.name, -n);
                         o.counters.retain(|(_, k)| *k > 0);
+                        if counter.name == "time" && game.obj(src).counter("time") == 0 {
+                            time_counter_removed_trigger(game, src);
+                        }
                     }
+                }
+            }
+            EffectDef::FadingUpkeepEffect => {
+                let (src, zcc) = source;
+                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
+                    if game.obj(src).counter("fade") > 0 {
+                        let o = game.obj_mut(src);
+                        o.add_counters("fade", -1);
+                        o.counters.retain(|(_, k)| *k > 0);
+                    } else {
+                        sacrifice(game, src);
+                    }
+                }
+            }
+            EffectDef::ModularEffect => {
+                if item.x > 0 {
+                    for o in &objs {
+                        if game.obj(*o).zone == Zone::Battlefield {
+                            add_counters_by(game, *o, "+1/+1", item.x, Some(controller));
+                        }
+                    }
+                }
+            }
+            EffectDef::BecomesMonarchSourceEffect => {
+                set_monarch(game, controller);
+            }
+            EffectDef::BecomesMonarchTargetEffect => {
+                if let Some(Target::Player(p)) = legal.first().and_then(|l| l.first()).copied() {
+                    set_monarch(game, p);
+                } else if let Some(Target::Player(p)) = item.targets.first().and_then(|l| l.first()).copied() {
+                    set_monarch(game, p);
                 }
             }
             EffectDef::CantGainLifeOpponentsEffect | EffectDef::CantBeBlockedByMoreThanOneAllEffect { .. } => {}
@@ -24118,7 +24178,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         let others = gevs + counter_effects + tappers + giada_effects + ew;
         // Java asks before each replacement while two or more are left: the "enters with" ones (Rhythm of the
         // Wild's riot) ask theirs as they're applied, below
-        if others > 0 {
+        if others > 0 || own > 1 {
             for _ in 1..others + own - ew.saturating_sub(1) {
                 game.owed_choices.push(controller);
             }
@@ -26534,6 +26594,28 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
             // the damage dealt (`SavedDamageValue.MUCH`)
             t.x = amount;
             game.pending.push(t);
+        }
+        // Monarch: whenever a creature deals combat damage to the monarch, its controller becomes the monarch
+        if combat && amount > 0 && game.monarch == Some(p) && game.has_type(source, CardType::Creature) {
+            let attacker_ctrl = game.obj(source).controller;
+            let delayed = Delayed {
+                rule: "Whenever a creature deals combat damage to the monarch, its controller becomes the monarch."
+                    .into(),
+                sacrifice: Vec::new(),
+                warp_exile: Vec::new(),
+                effects: vec![EffectDef::BecomesMonarchTargetEffect],
+                source_zcc: 0,
+                fixed: Vec::new(),
+                return_tapped: Vec::new(),
+                targets: Vec::new(),
+                condition: None,
+            };
+            game.pending.push(StackItem {
+                delayed: Some(Arc::new(delayed)),
+                targets: vec![vec![Target::Player(attacker_ctrl)]],
+                target_zcc: vec![vec![0]],
+                ..StackItem::spell(source, p)
+            });
         }
         // `DamagedPlayer`: a card's own `DAMAGED_PLAYER` trigger, its check on the source (`entering`)
         if amount > 0 {
@@ -29338,6 +29420,40 @@ pub fn speed_def() -> Arc<CardDef> {
         Arc::new(CardDef::from_json(json).expect("the speed designation"))
     })
     .clone()
+}
+
+pub fn monarch_def() -> Arc<CardDef> {
+    static DEF: std::sync::OnceLock<Arc<CardDef>> = std::sync::OnceLock::new();
+    DEF.get_or_init(|| {
+        let json: crate::card::CardJson =
+            serde_json::from_str(r#"{"name": "The Monarch", "types": [], "abilities": []}"#)
+                .expect("the monarch designation");
+        Arc::new(CardDef::from_json(json).expect("the monarch designation"))
+    })
+    .clone()
+}
+
+pub fn set_monarch(game: &mut Game, seat: Seat) {
+    if game.monarch == Some(seat) {
+        return;
+    }
+    if game.monarch.is_none() {
+        let id = game.create_obj(monarch_def(), seat, Zone::Library);
+        game.obj_mut(id).trigger_order = (1 << 32) + id.0 as u64;
+        game.move_to(id, Zone::Command);
+    }
+    game.monarch = Some(seat);
+    if log::kept(game) {
+        log::inform(game, format!("{} is the monarch", seat));
+    }
+}
+
+fn time_counter_removed_trigger(game: &mut Game, src: ObjId) {
+    if game.obj(src).zone != Zone::Battlefield {
+        return;
+    }
+    let fired = game.triggers([src], |_, s, _, t| s == src && matches!(t, Trigger::LastTimeCounterRemoved));
+    game.pending.extend(fired);
 }
 
 /// Start your engines! (`GameImpl.checkStateBasedActions`, `PlayerImpl.initSpeed`): the controller of a permanent

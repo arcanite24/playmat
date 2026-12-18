@@ -1241,6 +1241,8 @@ pub struct Game {
     pub turn: u32,
     /// day (true) or night (false), once a daybound or nightbound permanent appeared
     pub day: Option<bool>,
+    /// the current monarch, if anyone has become the monarch
+    pub monarch: Option<Seat>,
     pub step: Option<Step>,
     pub active: Option<Seat>,
     pub priority: Option<Seat>,
@@ -1730,6 +1732,8 @@ pub struct TurnWatch {
     /// the players each attacker was declared attacking this turn (`ATTACKER_DECLARED` with a player as its
     /// defender: Angel of Destiny's watcher), the attacker as it was
     pub attacked_players: Vec<(ObjId, u32, Seat)>,
+    /// (attacker controller, defending opponent seat) declared this combat (`MeleeWatcher`)
+    pub attacked_players_combat: Vec<(Seat, Seat)>,
     /// `SpellsCastWatcher`, in the order they were cast
     pub spells: Vec<SpellSeen>,
     /// the controllers of face-down creatures that entered the battlefield this turn (Tunnel Tipster's watcher)
@@ -2062,6 +2066,7 @@ impl Game {
             exiled_for_source: Vec::new(),
             returning: Vec::new(),
             day: None,
+            monarch: None,
             damaged_batch: Vec::new(),
             player_damage_batch: Vec::new(),
             source_damage_batch: Vec::new(),
@@ -4206,6 +4211,15 @@ impl Game {
                     }
                     seen.len() as i32
                 }
+                Value::AttackedThisCombatOpponentsCount => {
+                    let mut seen = Vec::new();
+                    for (ctrl, def_seat) in &self.watch.attacked_players_combat {
+                        if *ctrl == you && *def_seat != you && !seen.contains(def_seat) {
+                            seen.push(*def_seat);
+                        }
+                    }
+                    seen.len() as i32
+                }
                 Value::CardsDrawn => self.player(you).drawn as i32,
                 Value::LifeGained => self.player(you).life_gained,
                 Value::ManaExpended => self.player(you).expended as i32,
@@ -4684,6 +4698,7 @@ impl Game {
             }
             Condition::SourceIsEnchantment => self.has_type(source, CardType::Enchantment),
             Condition::AttackedThisStep => self.battlefield.iter().any(|o| self.obj(*o).attacking == Some(you)),
+            Condition::YouAreMonarch => self.monarch == Some(you),
             Condition::Flipped => self.obj(source).zone == Zone::Battlefield && self.obj(source).flipped,
             Condition::Never => false,
             Condition::MyTurn => self.active == Some(you),
@@ -5572,6 +5587,7 @@ impl Game {
                 | Trigger::OpponentCastsOnYourTurnOrDies
                 | Trigger::EntersOrLeaves
                 | Trigger::LeavesBattlefield => src == id,
+                Trigger::ModularDies => src == id && g.obj(id).counter("+1/+1") > 0,
                 Trigger::DiesIfCreature => src == id && g.has_type(id, CardType::Creature),
                 // the source counts too unless it says "another", but it must match like the others
                 // (Bishop of Wings, a Human, isn't "an Angel you control")
@@ -5617,6 +5633,9 @@ impl Game {
             for t in fired.iter_mut() {
                 if matches!(self.trigger_of(t), Some(Trigger::DiesAll { .. })) {
                     t.died = Some((id, died_controller));
+                }
+                if matches!(self.trigger_of(t), Some(Trigger::ModularDies)) {
+                    t.x = self.obj(id).counter("+1/+1");
                 }
             }
             // a source that left in the same action triggers as the permanent it was (Morbid Opportunist dying with

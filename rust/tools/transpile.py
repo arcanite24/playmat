@@ -569,6 +569,8 @@ CUSTOM = {
     'TemporaryLockdownEffect': lambda: {'class': 'TemporaryLockdownEffect'},
     'FeedTheSwarmEffect': lambda: {'class': 'FeedTheSwarmEffect'},
     'RedcapMeleeEffect': lambda: {'class': 'RedcapMeleeEffect'},
+    'BecomesMonarchSourceEffect': lambda: {'class': 'BecomesMonarchSourceEffect'},
+    'BecomesMonarchTargetEffect': lambda: {'class': 'BecomesMonarchTargetEffect'},
     'RamThroughEffect': lambda: {'class': 'RamThroughEffect'},
     'CullingRitualEffect': lambda: {'class': 'CullingRitualEffect'},
     'PlayWithFireEffect': lambda: {'class': 'PlayWithFireEffect'},
@@ -934,7 +936,7 @@ _TALLIES = ('GOLD', 'BLOODLINE', 'MUSTER', 'QUEST', 'ICE', 'WISH', 'REVIVAL', 'N
             'FILM', 'FATE', 'CRYSTAL', 'TASK', 'SUPPLY', 'SKEWER', 'SIN', 'DIVINITY', 'FORESHADOW', 'CHORUS', 'EMBER', 'BLOOD',
             'PROMOTION', 'NET', 'TIME', 'INCUBATION', 'JUDGMENT', 'BLAZE', 'DREAD', 'RITUAL', 'SUSPECT', 'INGENUITY',
             'KNOWLEDGE', 'LANDMARK', 'INVITATION', 'ISOLATION', 'POISON', 'COIN', 'FILIBUSTER', 'BLOODSTAIN',
-            'GEM', 'IMPOSTOR', 'DOOM', 'HARMONY', 'GHOSTFORM', 'FLAME', 'BURDEN')
+            'GEM', 'IMPOSTOR', 'DOOM', 'HARMONY', 'GHOSTFORM', 'FLAME', 'BURDEN', 'FADE')
 # (a name may come with its article: `HOUR("hour", "an")`)
 for _m in re.finditer(r'^    (\w+)\("([a-z][a-z -]*)"(?:, "\w+")?\)', open(os.path.join(ROOT, 'Mage', 'src', 'main', 'java', 'mage', 'counters',
                                                                  'CounterType.java')).read(), re.M):
@@ -978,6 +980,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'ControlACommanderCondition.instance': {'c': 'never'},
               'TwoOrMoreOpponentsCondition.instance': {'c': 'never'},
               'FlippedCondition.instance': {'c': 'flipped'},
+              'MonarchIsSourceControllerCondition.instance': {'c': 'you_are_monarch'},
               'OpponentHasMoreLifeCondition.instance': {'c': 'opponent_more_life'},
               'DrewTwoOrMoreCardsCondition.instance': {'c': 'drew_cards', 'n': 2},
               'OpponentHasMoreCardsInHandCondition.instance': {'c': 'opponent_more_cards'},
@@ -7670,6 +7673,22 @@ class Translator:
             return out({'e': 'becomes_tapped_all',
                         'filter': self.filter(args[2] if n == 3 else 'StaticFilters.FILTER_PERMANENT_A')},
                        args[0], flag(args[1]))
+        if cls == 'AnnihilatorAbility' and n == 1 and re.fullmatch(r'\d+', args[0]):
+            k = int(args[0])
+            words = {1: 'a permanent', 2: 'two permanents', 3: 'three permanents', 4: 'four permanents',
+                     5: 'five permanents', 6: 'six permanents'}.get(k, f'{k} permanents')
+            return {'class': 'TriggeredAbility', 'java': 'AnnihilatorAbility', 'optional': False,
+                    'on': {'e': 'attacks'}, 'set_target_pointer_player': True,
+                    'effects': [{'class': 'SacrificeEffect', 'filter': [], 'amount': k}],
+                    'rule': f'Annihilator {k} <i>(Whenever this creature attacks, defending player sacrifices {words}.)</i>'}
+        if cls == 'MeleeAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': 'MeleeAbility', 'optional': False,
+                    'on': {'e': 'attacks'},
+                    'effects': [{'class': 'BoostSourceEffect',
+                                 'power': {'v': 'attacked_this_combat_opponents_count'},
+                                 'toughness': {'v': 'attacked_this_combat_opponents_count'},
+                                 'duration': 'EndOfTurn'}],
+                    'rule': 'melee <i>(Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)</i>'}
         if cls == 'PutIntoGraveFromBattlefieldAllTriggeredAbility' and n in (4, 5):
             only_yours = n == 5 and flag(args[4])
             kind = {'true': 'card', 'false': None, 'SetTargetPointer.PERMANENT': 'card',
@@ -10493,6 +10512,75 @@ def ability_statement(t, st, added):
         # impending N: an alternative cost (`AlternativeSourceCostsImpl`), then its sub-abilities: it enters with N time
         # counters, isn't a creature while it has one, and loses one at the beginning of your end step (all only if it
         # was cast for its impending cost; that trigger keeps coming after the last counter, `ImpendingCondition`)
+        if (e := re.fullmatch(r'new VanishingAbility\((\d+)\)', ','.join(args).strip())):
+            k = int(e.group(1))
+            if k > 0:
+                added.append({'class': 'EntersBattlefieldAbility', 'java': 'VanishingAbility', 'effects': [
+                    {'class': 'AddCountersSourceEffect', 'counter': {'name': 'time', 'amount': k}}]})
+            added.append({'class': 'TriggeredAbility',
+                          'java': 'BeginningOfUpkeepTriggeredAbility' if k > 0 else 'VanishingAbility', 'optional': False,
+                          'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'you'},
+                          'condition': {'c': 'value', 'of': {'v': 'source_counters', 'counter': 'time'},
+                                        'cmp': 'OR_GREATER', 'n': 1},
+                          'effects': [{'class': 'RemoveCounterSourceEffect', 'counter': {'name': 'time', 'amount': 1}}],
+                          'rule': 'At the beginning of your upkeep, if {this} has a time counter on it, remove a time counter from it.'})
+            added.append({'class': 'TriggeredAbility', 'java': 'VanishingTriggeredAbility', 'optional': False,
+                          'on': {'e': 'last_time_counter_removed'},
+                          'effects': [{'class': 'SacrificeSourceEffect'}],
+                          'rule': 'When the last time counter is removed from {this}, sacrifice it.'})
+            return True
+        if (e := re.fullmatch(r'new FadingAbility\((\d+),this(?:,(?:true|false))?\)', ','.join(args).strip())):
+            k = int(e.group(1))
+            if k > 0:
+                added.append({'class': 'EntersBattlefieldAbility', 'java': 'FadingAbility', 'effects': [
+                    {'class': 'AddCountersSourceEffect', 'counter': {'name': 'fade', 'amount': k}}]})
+            added.append({'class': 'TriggeredAbility',
+                          'java': 'BeginningOfUpkeepTriggeredAbility' if k > 0 else 'FadingAbility', 'optional': False,
+                          'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'you'},
+                          'effects': [{'class': 'FadingUpkeepEffect'}],
+                          'rule': 'At the beginning of your upkeep, remove a fade counter from {this}. If you can\'t, sacrifice it.'})
+            return True
+        if (e := re.fullmatch(r'new ModularAbility\(this,(\d+)(?:,(true|false))?\)', ','.join(args).strip())):
+            k = int(e.group(1))
+            sunburst = e.group(2) == 'true'
+            if sunburst:
+                added.append({'class': 'SunburstAbility', 'java': 'SunburstAbility'})
+                rule = ('Modular&mdash;Sunburst <i>(This enters the battlefield with a +1/+1 counter on it for each '
+                        'color of mana spent to cast it. When it dies, you may put its +1/+1 counters on target artifact creature.)</i>')
+            else:
+                if k > 0:
+                    added.append({'class': 'EntersBattlefieldAbility', 'java': 'ModularStaticAbility', 'effects': [
+                        {'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': k}}]})
+                words = {1: 'a +1/+1 counter', 2: 'two +1/+1 counters', 3: 'three +1/+1 counters',
+                         4: 'four +1/+1 counters', 5: 'five +1/+1 counters', 6: 'six +1/+1 counters'}.get(
+                    k, f'{k} +1/+1 counters')
+                rule = (f'Modular {k} <i>(This creature enters the battlefield with {words} on it. '
+                        'When it dies, you may put its +1/+1 counters on target artifact creature.)</i>')
+            added.append({'class': 'TriggeredAbility', 'java': 'ModularAbility', 'optional': True,
+                          'on': {'e': 'modular_dies'},
+                          'targets': [{'class': 'TargetPermanent', 'filter': [
+                              {'p': 'type', 't': 'ARTIFACT'}, {'p': 'type', 't': 'CREATURE'}], 'min': 1, 'max': 1}],
+                          'effects': [{'class': 'ModularEffect'}],
+                          'rule': rule})
+            return True
+        if (e := re.fullmatch(r'new AnnihilatorAbility\((\d+)\)', ','.join(args).strip())):
+            k = int(e.group(1))
+            words = {1: 'a permanent', 2: 'two permanents', 3: 'three permanents', 4: 'four permanents',
+                     5: 'five permanents', 6: 'six permanents'}.get(k, f'{k} permanents')
+            added.append({'class': 'TriggeredAbility', 'java': 'AnnihilatorAbility', 'optional': False,
+                          'on': {'e': 'attacks'}, 'set_target_pointer_player': True,
+                          'effects': [{'class': 'SacrificeEffect', 'filter': [], 'amount': k}],
+                          'rule': f'Annihilator {k} <i>(Whenever this creature attacks, defending player sacrifices {words}.)</i>'})
+            return True
+        if re.fullmatch(r'new MeleeAbility\(\)', ','.join(args).strip()):
+            added.append({'class': 'TriggeredAbility', 'java': 'MeleeAbility', 'optional': False,
+                          'on': {'e': 'attacks'},
+                          'effects': [{'class': 'BoostSourceEffect',
+                                       'power': {'v': 'attacked_this_combat_opponents_count'},
+                                       'toughness': {'v': 'attacked_this_combat_opponents_count'},
+                                       'duration': 'EndOfTurn'}],
+                          'rule': 'melee <i>(Whenever this creature attacks, it gets +1/+1 until end of turn for each opponent you attacked this combat.)</i>'})
+            return True
         if (e := re.fullmatch(r'new ImpendingAbility\((\d+),"(\{[^"]*\})"\)', ','.join(args).strip())):
             k = int(e.group(1))
             added.append({'class': 'EvokeAbility', 'java': 'ImpendingAbility', 'cost': e.group(2),
