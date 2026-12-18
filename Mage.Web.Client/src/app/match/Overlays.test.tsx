@@ -596,6 +596,27 @@ describe('ZoneViewer', () => {
     viewer.unmount();
     expect(document.activeElement).toBe(button('Graveyard'));
   });
+
+  test('makes targetable cards clickable when opened during a targeting choice', () => {
+    const onPick = vi.fn();
+    render(
+      <ZoneViewer
+        title="Your exile"
+        cards={[card('x1', 'The Ninth Doctor'), card('x2', 'Island')]}
+        clickable={new Set(['x1'])}
+        selected={new Set(['x1'])}
+        onPick={onPick}
+        onClose={vi.fn()}
+      />,
+    );
+    const ninth = dialog('Your exile').querySelector('[data-card-id="x1"]') as HTMLButtonElement;
+    expect(ninth.tagName).toBe('BUTTON');
+    expect(ninth.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(ninth);
+    expect(onPick).toHaveBeenCalledWith('x1');
+    const island = dialog('Your exile').querySelector('[data-card-id="x2"]') as HTMLElement;
+    expect(island.tagName).toBe('DIV');
+  });
 });
 
 describe('choice keyboard ownership', () => {
