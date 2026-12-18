@@ -962,6 +962,11 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'BlightedCondition.instance': {'c': 'kicked'}, 'TeamworkCondition.instance': {'c': 'kicked'}, 'RaidCondition.instance': {'c': 'raid'},
               'RevoltCondition.instance': {'c': 'revolt'},
               'MyTurnBeforeAttackersDeclaredCondition.instance': {'c': 'my_turn_before_attackers_declared'},
+              'OpponentsControlEightLandsCondition.instance': {'c': 'permanents', 'filter': [{'p': 'type', 't': 'LAND'}, {'p': 'controller', 'who': 'opponent'}], 'cmp': 'OR_GREATER', 'n': 8},
+              'OnOpponentsTurnCondition.instance': {'c': 'not', 'x': {'c': 'my_turn'}},
+              'YouControlALegendaryCreatureCondition.instance': {'c': 'permanents', 'filter': [{'p': 'type', 't': 'CREATURE'}, {'p': 'supertype', 's': 'LEGENDARY'}, {'p': 'controller', 'who': 'you'}], 'cmp': 'OR_GREATER', 'n': 1},
+              'MoreCardsInHandThanOpponentsCondition.instance': {'c': 'more_cards_in_hand_than_opponents'},
+              'BeforeBlockersAreDeclaredCondition.instance': {'c': 'before_blockers_are_declared'},
               'IsStepCondition.getMyUpkeep()': {'c': 'is_step', 'step': 'UPKEEP', 'only_yours': True},
               'CastFromHandSourcePermanentCondition.instance': {'c': 'cast_from_hand'},
               'ManaWasSpentCondition.WHITE': {'c': 'mana_color_spent', 'color': 'W', 'n': 1},
@@ -2980,10 +2985,14 @@ class Translator:
                 return {'k': 'fixed', 'mana': mana}
             if (m := re.fullmatch(r'new AddManaInAnyCombinationEffect\((\d+)\)', e)):
                 return {'k': 'combination', 'amount': int(m.group(1)), 'colors': any5}
-            # X in any combination of some colors (`(amount, netAmount, colors…)`: Vivi Ornitier's {U} and {R})
-            if (m := re.fullmatch(r'new AddManaInAnyCombinationEffect\(([\w.]+),\1((?:,ColoredManaSymbol\.[WUBRG])+)\)', e)):
-                return {'k': 'combination', 'amount': self.amount(m.group(1)),
+            # N in any combination of some colors (`(amount, colors…)`: Relic of Sauron)
+            if (m := re.fullmatch(r'new AddManaInAnyCombinationEffect\((\d+)((?:,ColoredManaSymbol\.[WUBRG])+)\)', e)):
+                return {'k': 'combination', 'amount': int(m.group(1)),
                         'colors': [c[-1] for c in m.group(2).split(',') if c]}
+            # X in any combination of some colors (`(amount, netAmount, colors…)`: Vivi Ornitier, Calciform Pools, Dreadship Reef)
+            if (m := re.fullmatch(r'new AddManaInAnyCombinationEffect\(([^,]+),(?!ColoredManaSymbol\.)([^,]+)((?:,ColoredManaSymbol\.[WUBRG])+)\)', e)):
+                return {'k': 'combination', 'amount': self.amount(m.group(1)),
+                        'colors': [c[-1] for c in m.group(3).split(',') if c]}
             if e == 'new AddManaOfTwoDifferentColorsEffect()':
                 return {'k': 'two_different'}
             if (m := re.fullmatch(r'new AddManaOfAnyColorEffect\((\d*)\)', e)):
@@ -4240,6 +4249,11 @@ class Translator:
             return {'class': cls, 'filter': self.filter(args[1])}
         if cls == 'CastAsThoughItHadFlashAllEffect' and len(args) == 2 and args[0].strip() == 'Duration.UntilYourNextTurn':
             return {'class': 'CastAsThoughItHadFlashUntilYourNextTurnEffect', 'filter': self.filter(args[1])}
+        if cls == 'CastAsThoughItHadFlashAllEffect' and len(args) == 2 and args[0].strip() == 'Duration.EndOfTurn':
+            return {'class': 'CastAsThoughItHadFlashThisTurnEffect', 'filter': self.filter(args[1])}
+        if cls == 'CastAsThoughItHadFlashAllEffect' and len(args) == 3 and args[0].strip() == 'Duration.EndOfTurn' \
+                and args[2].strip() == 'false':
+            return {'class': 'CastAsThoughItHadFlashThisTurnEffect', 'filter': self.filter(args[1])}
         if cls == 'ConniveSourceEffect' and args in (['"{this}"'], []):
             return {'class': cls}
         if cls == 'DynamicManaEffect' and len(args) in (2, 3) \
@@ -5037,6 +5051,47 @@ class Translator:
             if isinstance(ab, dict) and isinstance(ab.get('rule'), str):
                 ab['rule'] = ab['rule'].replace('{this}', 'this creature')
             return {'class': 'GainAbilityPairedEffect', 'ability': ab}
+        if cls == 'MaximumHandSizeControllerEffect' and len(args) in (3, 4) \
+                and args[0].strip() != 'Integer.MAX_VALUE':
+            dur = args[1].strip()
+            mk = args[2].strip().split('.')[-1]
+            tc = args[3].strip().split('.')[-1] if len(args) == 4 else 'YOU'
+            if dur in ('Duration.WhileOnBattlefield', 'Duration.UntilYourNextTurn') \
+                    and mk in ('SET', 'INCREASE', 'REDUCE') \
+                    and tc in ('YOU', 'OPPONENT', 'ANY'):
+                return {
+                    'class': 'MaximumHandSizeControllerEffect',
+                    'amount': self.amount(args[0]),
+                    'mod_kind': mk,
+                    'target_controller': tc,
+                    'until_next_turn': dur == 'Duration.UntilYourNextTurn',
+                }
+        if cls == 'GoadAllEffect' and len(args) == 1:
+            return {'class': 'GoadAllEffect', 'filter': self.filter(args[0])}
+        if cls == 'ReturnToHandSpellEffect' and not args:
+            return {'class': 'ReturnToHandSpellEffect'}
+        if cls == 'ShuffleSpellEffect' and not args:
+            return {'class': 'ShuffleSpellEffect'}
+        if cls == 'CantAttackControllerAttachedEffect' and len(args) in (1, 2):
+            or_pw = len(args) == 2 and args[1].strip() == 'true'
+            return {'class': 'CantAttackControllerAttachedEffect', 'or_planeswalker': or_pw}
+        if cls == 'BecomesChosenCreatureTypeSourceEffect' and len(args) in (0, 2):
+            non_wall = len(args) == 2 and args[0].strip() == 'true'
+            until_eot = len(args) == 0 or args[1].strip() == 'Duration.EndOfTurn'
+            return {'class': 'BecomesChosenCreatureTypeSourceEffect', 'non_wall': non_wall, 'until_eot': until_eot}
+        if cls == 'SkipNextTurnSourceEffect' and len(args) in (0, 1):
+            cnt = int(args[0].strip()) if len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()) else 1
+            return {'class': 'SkipNextTurnSourceEffect', 'count': cnt}
+        if cls == 'PlayWithHandRevealedEffect' and len(args) == 1 and args[0].strip().startswith('TargetController.'):
+            return {'class': 'PlayWithHandRevealedEffect', 'who': args[0].strip().split('.')[1]}
+        if cls == 'BecomesBasicLandEnchantedEffect' and args and all(a.strip().startswith('SubType.') for a in args):
+            subs = [a.strip().split('.')[1].capitalize() for a in args]
+            return {'class': 'BecomesBasicLandEnchantedEffect', 'subtypes': subs}
+        if cls == 'SearchLibraryAndExileTargetEffect' and len(args) == 2 \
+                and re.fullmatch(r'\d+', args[0].strip()) and args[1].strip() in ('true', 'false'):
+            return {'class': 'SearchLibraryAndExileTargetEffect', 'amount': int(args[0].strip()), 'up_to': args[1].strip() == 'true'}
+        if cls == 'EnterBattlefieldPayCostOrPutGraveyardEffect' and len(args) == 1:
+            return {'class': 'EnterBattlefieldPayCostOrPutGraveyardEffect', 'cost': [self.cost(args[0])]}
         if cls == 'DoIfClashWonEffect' and len(args) in (1, 2):
             tp = len(args) == 2 and args[1].strip() == 'true'
             return {'class': 'DoIfClashWonEffect', 'effect': self.effect(args[0]), 'set_target_pointer': tp}
@@ -5466,10 +5521,8 @@ class Translator:
         cls, args = m.group(1), [a.strip() for a in split_args(m.group(2))] if m.group(2).strip() else []
         if cls == 'ReturnSourceFromGraveyardToHandEffect' and not args:
             return {'class': 'ReturnToHandSourceEffect', 'battlefield_only': False}
-        # "put this card from your graveyard on top of your library" (Gate Colossus's graveyard trigger): the engine's
-        # effect moves its source only from the graveyard, so only a trigger that works there takes it
-        if cls == 'PutOnLibrarySourceEffect' and args and args[0] in ('true', 'false') and len(args) <= 2 \
-                and getattr(self, 'trigger_zone', None) == 'Zone.GRAVEYARD':
+        # "put this card on top/bottom of your library" (Gate Colossus, Cromat, Fencer Clique, etc.)
+        if cls == 'PutOnLibrarySourceEffect' and args and args[0] in ('true', 'false') and len(args) <= 2:
             return {'class': 'PutOnLibrarySourceEffect', 'top': args[0] == 'true'}
         # `returnFromNextZone`: the source in the zone it went to (a leaves trigger's source is that object already)
         if cls == 'ReturnToHandSourceEffect' and len(args) == 2 and args[0] in ('true', 'false') and args[1] == 'true':
@@ -6422,6 +6475,9 @@ class Translator:
         if cls in ('IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility') \
                 and args in (['true'], ['false']):
             return {'class': cls}
+        if cls == 'LandwalkAbility' and len(args) in (1, 2):
+            flt = self.filter(args[0])
+            return {'class': 'LandwalkAbility', 'filter': flt}
         if cls == 'LevelUpAbility' and len(args) == 1:
             mc = self.cost(args[0])
             if mc.get('class') != 'ManaCost':

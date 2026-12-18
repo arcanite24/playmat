@@ -1408,6 +1408,12 @@ pub struct Game {
     /// `PreventNextDamageFromChosenSourceEffect`: `(src, zcc, only_to_seat, only_combat, gain_life, controller, turn)`
     #[allow(clippy::type_complexity)]
     pub prevent_next_from_chosen: Vec<(ObjId, u32, Option<Seat>, bool, bool, Seat, u32)>,
+    /// `SkipNextTurnSourceEffect`: seats whose next turn is skipped (one entry per turn)
+    pub skip_turns: Vec<Seat>,
+    /// `CastAsThoughItHadFlashAllEffect(Duration.EndOfTurn, filter)`: `(seat, filter, source)`
+    pub flash_eot: Vec<(Seat, Filter, ObjId)>,
+    /// `MaximumHandSizeControllerEffect(Duration.UntilYourNextTurn)`: `(affected, mod_kind, amount, source_controller)`
+    pub max_hand_mods: Vec<(Seat, String, i32, Seat)>,
     /// "players can't gain life this turn" (Skullcrack): the turn it was said
     pub no_lifegain_turn: Option<u32>,
     /// the next Aura put onto the battlefield without being cast enters attached to this permanent (Java's
@@ -1556,6 +1562,8 @@ pub struct Game {
     /// subtypes permanents have until end of turn (Sarkhan, Dragon Ascendant's "becomes a Dragon"): the permanent,
     /// its zone change count, the subtype
     pub subtypes_until_eot: Vec<(ObjId, u32, String)>,
+    /// replaced creature types until end of turn (`BecomesChosenCreatureTypeSourceEffect`): `(id, zcc, saved_prev)`
+    pub creature_types_until_eot: Vec<(ObjId, u32, Option<Vec<String>>)>,
     /// subtypes permanents have for as long as they stay (amass's `AddCardSubTypeTargetEffect`, `Duration.Custom`)
     pub subtypes_while_there: Vec<(ObjId, u32, String)>,
     /// permanents that don't untap during their controller's next untap step (and their zone change count)
@@ -2003,6 +2011,9 @@ impl Game {
             prevent_all_to: Vec::new(),
             prevent_combat_from: Vec::new(),
             prevent_next_from_chosen: Vec::new(),
+            skip_turns: Vec::new(),
+            flash_eot: Vec::new(),
+            max_hand_mods: Vec::new(),
             no_lifegain_turn: None,
             attach_entering: None,
             flash_until_next_turn: Vec::new(),
@@ -2063,6 +2074,7 @@ impl Game {
             discarded_this_turn: Vec::new(),
             all_basics_until_eot: Vec::new(),
             subtypes_until_eot: Vec::new(),
+            creature_types_until_eot: Vec::new(),
             subtypes_while_there: Vec::new(),
             skip_next_untap: Vec::new(),
             skip_untap_steps: Vec::new(),
@@ -3807,6 +3819,7 @@ impl Game {
                 src == id && g.condition_holds(condition.as_ref(), g.obj(src).controller, src)
             }
             EffectDef::AttacksIfAbleAttachedEffect | EffectDef::GoadAttachedEffect => g.attached(src) == Some(id),
+            EffectDef::GoadAllEffect { filter } => g.filter_matches(filter, g.obj(src).controller, Some(src), id),
             _ => false,
         }) || self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
             || self.eot_effects.iter().any(|(e, you, src)| match e {
@@ -4875,6 +4888,13 @@ impl Game {
             Condition::Not { x } => !self.condition_holds(Some(x), you, source),
             Condition::And { xs } => xs.iter().all(|x| self.condition_holds(Some(x), you, source)),
             Condition::Or { xs } => xs.iter().any(|x| self.condition_holds(Some(x), you, source)),
+            Condition::MoreCardsInHandThanOpponents => {
+                let mine = self.player(you).hand.len();
+                (0..self.seats())
+                    .filter(|s| *s != you && !self.player(*s).lost)
+                    .all(|s| mine > self.player(s).hand.len())
+            }
+            Condition::BeforeBlockersAreDeclared => self.step.is_some_and(|s| s < Step::DeclareBlockers),
         }
     }
 

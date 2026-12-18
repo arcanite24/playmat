@@ -88,23 +88,26 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                 // the extra turns first, then the normal order from the player whose turn they came after (an
                 // opponent's extra turn after yours: theirs, then their own turn too, Karn's Temporal Sundering)
                 let after = game.extra_turns_after.unwrap_or(ended);
-                let next_extra = loop {
-                    match game.extra_turns.pop() {
-                        Some(s) if !game.player(s).lost => break Some(s),
+                let next = loop {
+                    let candidate = match game.extra_turns.pop() {
+                        Some(s) if !game.player(s).lost => {
+                            game.extra_turns_after = Some(after);
+                            s
+                        }
                         Some(_) => continue,
-                        None => break None,
+                        None => {
+                            let prev_after = game.extra_turns_after.take().unwrap_or(after);
+                            game.next_living_seat(prev_after)
+                        }
+                    };
+                    if let Some(pos) = game.skip_turns.iter().position(|s| *s == candidate) {
+                        game.skip_turns.remove(pos);
+                        game.extra_turns_after = Some(candidate);
+                        continue;
                     }
+                    break candidate;
                 };
-                game.active = Some(match next_extra {
-                    Some(s) => {
-                        game.extra_turns_after = Some(after);
-                        s
-                    }
-                    None => {
-                        game.extra_turns_after = None;
-                        game.next_living_seat(after)
-                    }
-                });
+                game.active = Some(next);
                 let now = game.active.unwrap_or(0);
                 if let Some(i) = game.control_next_turn.iter().position(|(p, _)| *p == now) {
                     let c = game.control_next_turn.remove(i);
@@ -355,6 +358,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             // "until your next turn" ends as it begins
             game.attacks_opponent.retain(|(s, _)| *s != active);
             game.flash_until_next_turn.retain(|(s, _, _)| *s != active);
+            game.max_hand_mods.retain(|(_, _, _, s)| *s != active);
             game.player_abilities_until_next_turn.retain(|(s, _, _)| *s != active);
             game.goaded.retain(|(_, _, goader)| *goader != active);
             game.attacks_if_able_next.retain(|(s, _, _)| *s != active);
@@ -2878,6 +2882,10 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
             .flash_until_next_turn
             .iter()
             .any(|(s, filter, src)| *s == seat && game.filter_matches(filter, seat, Some(*src), id))
+        || game
+            .flash_eot
+            .iter()
+            .any(|(s, filter, src)| *s == seat && game.filter_matches(filter, seat, Some(*src), id))
         || cards::flash(game, seat, id, def))
         // Teferi, Time Raveler: an opponent's spells only when they could cast a sorcery (`canPlaySorcery`, also for
         // spells cast while an effect resolves)
@@ -3499,7 +3507,9 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
                 o.def = face;
             }
             enter_battlefield(game, d, id, seat, false);
-            game.player_mut(seat).lands_played += 1;
+            if game.obj(id).zone == Zone::Battlefield {
+                game.player_mut(seat).lands_played += 1;
+            }
             note(game, EventKind::Land, Some(seat), Some(id), None, 0);
             if log::kept(game) {
                 let line = format!("{} plays {}", log::player(seat), log::object(game, id));
@@ -3863,9 +3873,17 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                     }
                     AbilityDef::ManaAbility {
                         make: ManaMake::AnyOneColor { amount } | ManaMake::Combination { amount, .. },
+                        cost,
                         ..
                     } => {
-                        let n = game.value(amount, seat, *id, 0).max(0) as u32;
+                        let x = cost
+                            .iter()
+                            .find_map(|c| match c {
+                                CostDef::RemoveXCountersSourceCost { counter, .. } => Some(o.counter(counter).max(0)),
+                                _ => None,
+                            })
+                            .unwrap_or(0);
+                        let n = game.value(amount, seat, *id, x).max(0) as u32;
                         let mut m = m;
                         for c in m.colored.iter_mut() {
                             *c *= n;
@@ -5528,7 +5546,9 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         if play_tapped && game.obj(id).zone == Zone::Battlefield {
             game.obj_mut(id).tapped = true;
         }
-        game.player_mut(seat).lands_played += 1;
+        if game.obj(id).zone == Zone::Battlefield {
+            game.player_mut(seat).lands_played += 1;
+        }
         note(game, EventKind::Land, Some(seat), Some(id), None, 0);
         if log::kept(game) {
             // `PlayerImpl.playLand`
@@ -11039,6 +11059,18 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                     }
                     abilities.sort_by_key(|(i, _, _)| *i);
                 }
+                // Paying a mana ability's own mana cost: don't re-offer that exact same ability recursively.
+                if game.paying_ability.get() && paying == Some(id) {
+                    if let Some(self_idx) = game.paying_index.get() {
+                        if let Some((_, abilities)) = offered.as_mut() {
+                            let filtered: Vec<_> =
+                                abilities.iter().copied().filter(|(j, _, _)| *j != self_idx).collect();
+                            if !filtered.is_empty() {
+                                *abilities = filtered;
+                            }
+                        }
+                    }
+                }
                 if let Some((_, abilities)) = offered {
                     let choices =
                         if game.pool_mode(seat).0 { abilities } else { auto_pay_abilities(&abilities, &unpaid) };
@@ -11072,7 +11104,7 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                             stock = game.player(seat).mana_pool;
                             game.player_mut(seat).mana_stock = stock;
                             let ability = game.obj(id).def.abilities[i].clone();
-                            match pay_mana_ability_cost(game, d, seat, id, &ability) {
+                            match pay_mana_ability_cost(game, d, seat, id, i, &ability) {
                                 Some(true) => {
                                     let p = game.player_mut(seat);
                                     for k in 0..6 {
@@ -11488,6 +11520,7 @@ fn activate_mana_paying(
     // printed abilities
     let def = game.obj(id).def.clone();
     let taps = def.abilities[i].taps_source();
+    let mut x_paid: Option<i32> = None;
     // a mana cost cancelled undoes the whole activation (`PlayerImpl.playManaAbility` restores its bookmark)
     let before_costs = def.abilities[i].mana_ability_mana_cost().map(|_| game.clone());
     // Heritage Druid / Ashnod's Altar / Krark-Clan Ironworks: what it makes once (its playable amount counts every group)
@@ -11583,6 +11616,7 @@ fn activate_mana_paying(
                 if x > 0 {
                     game.obj_mut(id).add_counters(&counter, -x);
                 }
+                x_paid = Some(x);
                 if let AbilityDef::DynamicManaAbility { color, amount, .. } = &def.abilities[i] {
                     let n = game.value(amount, seat, id, x).max(0) as u32;
                     m = color.map_or(Mana { colorless: n, ..Mana::default() }, |c| Mana::of(c, n));
@@ -11593,7 +11627,7 @@ fn activate_mana_paying(
         }
     }
     let batch = game.mana_batch;
-    match pay_mana_ability_cost(game, d, seat, id, &def.abilities[i]) {
+    match pay_mana_ability_cost(game, d, seat, id, i, &def.abilities[i]) {
         Some(true) => {}
         Some(false) => {
             match before_costs {
@@ -11693,7 +11727,7 @@ fn activate_mana_paying(
             ManaMake::Fixed { mana } => mana,
             // `ChoiceColor`, autoselected while paying (`DynamicManaEffect`: nothing when X is 0)
             ManaMake::AnyOneColor { amount } => {
-                let n = game.value(&amount, seat, id, 0).max(0) as u32;
+                let n = game.value(&amount, seat, id, x_paid.unwrap_or(0)).max(0) as u32;
                 if n == 0 {
                     Mana::default()
                 } else {
@@ -11702,7 +11736,7 @@ fn activate_mana_paying(
                 }
             }
             ManaMake::Combination { amount, colors, dynamic } => {
-                let n = game.value(&amount, seat, id, 0).max(0);
+                let n = game.value(&amount, seat, id, x_paid.unwrap_or(0)).max(0);
                 let mut out = Mana::default();
                 if dynamic && n == 1 {
                     let Some(c) = any_color(game, d, seat, choosing, 1) else { return false };
@@ -11883,6 +11917,7 @@ fn pay_mana_ability_cost(
     d: &mut dyn Decider,
     seat: Seat,
     id: ObjId,
+    ability_idx: usize,
     ability: &AbilityDef,
 ) -> Option<bool> {
     let Some(c) = ability.mana_ability_mana_cost().map(str::to_string) else {
@@ -11893,7 +11928,7 @@ fn pay_mana_ability_cost(
     let paying = (game.paying_for.get(), game.paying_ability.get(), game.paying_index.get());
     game.paying_for.set(Some(id));
     game.paying_ability.set(true);
-    game.paying_index.set(None);
+    game.paying_index.set(Some(ability_idx));
     let (tally, nested) = (game.spent_tally, game.nested_spent);
     let paid = pay_mana(game, d, seat, &c);
     // (all of it, a mana ability's paid inside it too: Guild Globe's {2} paid by another Globe)
@@ -13263,6 +13298,7 @@ fn refresh_land_types(game: &mut Game) {
     let mut types: Vec<String> = Vec::new();
     let mut blood_moon = false;
     let mut granted: Vec<GrantedAbility> = Vec::new();
+    let mut aura_becomes: Vec<(ObjId, Vec<String>)> = Vec::new();
     // (and an emblem's: Mu Yanling, Sky Dancer's "Islands you control have '{T}: Draw a card.'")
     let mut static_sources: Vec<ObjId> = game.battlefield.iter().chain(game.command.iter()).copied().collect();
     static_sources.sort_by_key(|id| (game.obj(*id).zone != Zone::Battlefield, game.static_at(*id), id.0));
@@ -13333,6 +13369,11 @@ fn refresh_land_types(game: &mut Game) {
                         }
                         EffectDef::NonbasicLandsAreMountainsEffect => {
                             blood_moon = true;
+                        }
+                        EffectDef::BecomesBasicLandEnchantedEffect { subtypes } => {
+                            if let Some(to) = game.attached(*id) {
+                                aura_becomes.push((to, subtypes.clone()));
+                            }
                         }
                         // (Skygames: enchanted land has "{T}: … Activate only as a sorcery.")
                         EffectDef::GainAbilityAttachedEffect { ability }
@@ -13676,6 +13717,16 @@ fn refresh_land_types(game: &mut Game) {
         if blood_moon && is_land && !base.supertypes.iter().any(|s| s == "BASIC") {
             given.insert(0, "=Mountain".into());
             given.insert(1, "Mountain".into());
+        }
+        // BecomesBasicLandEnchantedEffect (Evil Presence, Sea's Claim, Lush Growth, etc.)
+        for (_, subtypes) in aura_becomes.iter().filter(|(to, _)| *to == id) {
+            given.retain(|x| !x.starts_with('=') && !BASIC_LAND_TYPES.contains(&x.as_str()));
+            if let Some(first) = subtypes.first() {
+                given.push(format!("={first}"));
+                given.extend(subtypes.iter().cloned());
+            } else {
+                given.push("=".into());
+            }
         }
         // "becomes" entries in timestamp order: `lose_other` replaces prior types and abilities first
         for b in game.land_becomes.iter().filter(|b| b.land == id) {
@@ -17492,7 +17543,8 @@ fn apply_each_effect(
             }
             EffectDef::PutOnLibrarySourceEffect { top } => {
                 let (o, zcc) = source;
-                if game.obj(o).zone == Zone::Graveyard && game.obj(o).zcc == zcc {
+                let z = game.obj(o).zone;
+                if matches!(z, Zone::Graveyard | Zone::Battlefield | Zone::Stack) && game.obj(o).zcc == zcc {
                     to_library(game, o, *top);
                 }
             }
@@ -17809,6 +17861,10 @@ fn apply_each_effect(
             | EffectDef::DrawsOnOpponentsTurnEffect
             | EffectDef::ClarionConquerorEffect
             | EffectDef::CastAsThoughItHadFlashAllEffect { .. }
+            | EffectDef::CantAttackControllerAttachedEffect { .. }
+            | EffectDef::PlayWithHandRevealedEffect { .. }
+            | EffectDef::BecomesBasicLandEnchantedEffect { .. }
+            | EffectDef::EnterBattlefieldPayCostOrPutGraveyardEffect { .. }
             | EffectDef::NarsetParterOfVeilsEffect
             | EffectDef::TeferiTimeRavelerEffect
             | EffectDef::NoMaximumHandSizeEffect
@@ -22964,6 +23020,99 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::MaximumHandSizeControllerEffect { amount, mod_kind, target_controller, until_next_turn } => {
+                if *until_next_turn {
+                    let n = v!(amount);
+                    for s in 0..game.seats() {
+                        let affected = match target_controller.as_str() {
+                            "OPPONENT" => s != controller,
+                            "ANY" => true,
+                            _ => s == controller,
+                        };
+                        if affected {
+                            game.max_hand_mods.push((s, mod_kind.clone(), n, controller));
+                        }
+                    }
+                }
+            }
+            EffectDef::GoadAllEffect { filter } => {
+                let (src, _) = source;
+                let hits: Vec<(ObjId, u32)> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|o| game.filter_matches(filter, controller, Some(src), *o))
+                    .map(|o| (o, game.obj(o).zcc))
+                    .collect();
+                for (o, zcc) in hits {
+                    game.goaded.push((o, zcc, controller));
+                }
+            }
+            EffectDef::ReturnToHandSpellEffect => {
+                let (o, zcc) = source;
+                if game.obj(o).zone == Zone::Stack && game.obj(o).zcc == zcc {
+                    game.move_to(o, Zone::Hand);
+                }
+            }
+            EffectDef::ShuffleSpellEffect => {
+                let (o, zcc) = source;
+                if game.obj(o).zone == Zone::Stack && game.obj(o).zcc == zcc {
+                    let owner = game.obj(o).owner;
+                    to_library(game, o, true);
+                    let mut library = std::mem::take(&mut game.player_mut(owner).library);
+                    game.rng.shuffle(&mut library);
+                    game.player_mut(owner).library = library;
+                }
+            }
+            EffectDef::BecomesChosenCreatureTypeSourceEffect { .. } => {
+                let (src, zcc) = source;
+                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
+                    let q = Query::Choice { message: "Choose a creature type".into(), choices: Vec::new() };
+                    let chosen = loop {
+                        match ask(game, d, controller, &q) {
+                            Answer::Text(t) => break t,
+                            Answer::Stop => return,
+                            _ => {}
+                        }
+                    };
+                    if !game.creature_types_until_eot.iter().any(|(x, z, _)| *x == src && *z == zcc) {
+                        let prev = game.obj(src).creature_types.clone();
+                        game.creature_types_until_eot.push((src, zcc, prev));
+                    }
+                    game.obj_mut(src).creature_types = Some(vec![chosen]);
+                }
+            }
+            EffectDef::SkipNextTurnSourceEffect { count } => {
+                for _ in 0..*count {
+                    game.skip_turns.push(controller);
+                }
+            }
+            EffectDef::SearchLibraryAndExileTargetEffect { amount, up_to } => {
+                let target_p = match legal.first().and_then(|l| l.first()).copied() {
+                    Some(Target::Player(p)) => p,
+                    _ => match item.targets.first().and_then(|l| l.first()).copied() {
+                        Some(Target::Player(p)) => p,
+                        _ => controller,
+                    },
+                };
+                let lib = game.player(target_p).library.clone();
+                let max = (*amount as usize).min(lib.len());
+                let min = if *up_to { 0 } else { max };
+                if max > 0 {
+                    let Some(chosen) = choose_cards(game, d, controller, &lib, &lib, min, max, "exile") else {
+                        return;
+                    };
+                    for c in chosen {
+                        game.move_to(c, Zone::Exile);
+                    }
+                }
+                let mut library = std::mem::take(&mut game.player_mut(target_p).library);
+                game.rng.shuffle(&mut library);
+                game.player_mut(target_p).library = library;
+            }
+            EffectDef::CastAsThoughItHadFlashThisTurnEffect { filter } => {
+                game.flash_eot.push((controller, filter.clone(), source.0));
+            }
             EffectDef::TakeTheInitiativeEffect => {
                 let p = match legal.first().and_then(|l| l.first()).copied() {
                     Some(Target::Player(p)) => p,
@@ -25135,6 +25284,57 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             }
         }
     }
+    // enter_battlefield_pay_cost_or_put_graveyard: pay cost or put into graveyard
+    let etb_pay: Vec<Vec<CostDef>> = game
+        .obj(id)
+        .def
+        .abilities
+        .iter()
+        .filter_map(|a| match a {
+            AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().find_map(|e| match e {
+                EffectDef::EnterBattlefieldPayCostOrPutGraveyardEffect { cost } => Some(cost.clone()),
+                _ => None,
+            }),
+            _ => None,
+        })
+        .collect();
+    for cost in etb_pay {
+        // Replacement applies before this permanent is on the battlefield, so exclude `id` when checking/paying costs.
+        let bf_pos = game.battlefield.iter().position(|o| *o == id);
+        if let Some(pos) = bf_pos {
+            Arc::make_mut(&mut game.battlefield).remove(pos);
+        }
+        let can = cost.iter().all(|c| matches!(c, CostDef::ManaCost { .. }) || can_pay_cost(game, controller, id, c));
+        let mut paid = false;
+        if can {
+            let prompt = format!(
+                "{}? (otherwise {} is put into graveyard)",
+                capitalize(&costs_prompt(&cost)),
+                game.obj(id).name()
+            );
+            let Some(yes) = choose_use(game, d, controller, &prompt) else {
+                if let Some(pos) = bf_pos {
+                    Arc::make_mut(&mut game.battlefield).insert(pos, id);
+                }
+                return;
+            };
+            if yes {
+                let before = game.clone();
+                paid = cost.iter().all(|c| pay_cost(game, d, controller, id, c));
+                if !paid {
+                    *game = before;
+                }
+            }
+        }
+        if let Some(pos) = bf_pos {
+            let pos = pos.min(game.battlefield.len());
+            Arc::make_mut(&mut game.battlefield).insert(pos, id);
+        }
+        if !paid {
+            game.move_to(id, Zone::Graveyard);
+            return;
+        }
+    }
     // amplify: as this enters, optionally reveal matching-subtype creature cards from hand for +1/+1 counters
     let amplifies: Vec<i32> = game
         .obj(id)
@@ -26212,6 +26412,10 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
             return happened;
         }
         if legend_rule(game, d) {
+            happened = true;
+            continue;
+        }
+        if world_rule(game) {
             happened = true;
             continue;
         }
@@ -27828,7 +28032,15 @@ pub fn can_attack(game: &Game, seat: Seat, id: ObjId) -> bool {
             game.attached(*src) == Some(id)
                 && game.obj(*src).def.abilities.iter().any(|a| {
                     matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
-                        if effects.contains(&EffectDef::CantAttackAttachedEffect))
+                    if effects.iter().any(|e| match e {
+                        EffectDef::CantAttackAttachedEffect => true,
+                        EffectDef::CantAttackControllerAttachedEffect { or_planeswalker } => {
+                            *or_planeswalker
+                                && game.seats() == 2
+                                && game.obj(*src).controller != seat
+                        }
+                        _ => false,
+                    }))
                 })
         })
 }
@@ -28299,6 +28511,15 @@ pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
                 let defender = game.obj(blocker).controller;
                 game.battlefield.iter().any(|l| game.obj(*l).controller == defender && game.has_subtype(*l, land))
             }
+        })
+        || game.obj(attacker).def.abilities.iter().any(|a| match a {
+            AbilityDef::LandwalkAbility { filter, .. } => {
+                let defender = game.obj(blocker).controller;
+                game.battlefield.iter().any(|l| {
+                    game.obj(*l).controller == defender && game.filter_matches(filter, defender, Some(attacker), *l)
+                })
+            }
+            _ => false,
         })
         || game.protected_from(attacker, blocker)
     {
@@ -29515,15 +29736,45 @@ fn unreduced_max_hand(game: &Game, seat: Seat) -> usize {
     let mut size = MAX_HAND;
     for src in game.battlefield.iter() {
         let o = game.obj(*src);
-        if o.controller != seat {
-            continue;
-        }
         for a in o.def.abilities.iter() {
             let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
             for e in effects {
-                if let EffectDef::MaximumHandSizeSetEffect { size: n } = e {
-                    size = game.value(n, o.controller, *src, 0).max(0) as usize;
+                match e {
+                    EffectDef::MaximumHandSizeSetEffect { size: n } if o.controller == seat => {
+                        size = game.value(n, o.controller, *src, 0).max(0) as usize;
+                    }
+                    EffectDef::MaximumHandSizeControllerEffect {
+                        amount,
+                        mod_kind,
+                        target_controller,
+                        until_next_turn: false,
+                    } => {
+                        let affected = match target_controller.as_str() {
+                            "OPPONENT" => o.controller != seat,
+                            "ANY" => true,
+                            _ => o.controller == seat,
+                        };
+                        if affected {
+                            let n = game.value(amount, o.controller, *src, 0).max(0) as usize;
+                            match mod_kind.as_str() {
+                                "INCREASE" => size = size.saturating_add(n),
+                                "REDUCE" => size = size.saturating_sub(n),
+                                _ => size = n,
+                            }
+                        }
+                    }
+                    _ => {}
                 }
+            }
+        }
+    }
+    for (affected, mod_kind, n, _) in &game.max_hand_mods {
+        if *affected == seat {
+            let n = (*n).max(0) as usize;
+            match mod_kind.as_str() {
+                "INCREASE" => size = size.saturating_add(n),
+                "REDUCE" => size = size.saturating_sub(n),
+                _ => size = n,
             }
         }
     }
@@ -29607,6 +29858,12 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         refresh_land_types(game);
     }
     game.subtypes_until_eot.clear();
+    for (id, zcc, prev) in std::mem::take(&mut game.creature_types_until_eot) {
+        if game.obj(id).zone == Zone::Battlefield && game.obj(id).zcc == zcc {
+            game.obj_mut(id).creature_types = prev;
+        }
+    }
+    game.flash_eot.clear();
     // `Duration.EndOfTurn` and `Duration.UntilEndOfYourNextTurn` delayed triggered abilities end
     let active = game.active;
     let turn = game.turn;
@@ -29653,6 +29910,19 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
 /// The legend rule (704.5j), the last of Java's state-based actions: the first legendary permanent, in battlefield
 /// order, whose controller has another with its name; they choose one to keep (`choose`, not targeting) and the rest
 /// go to the graveyard. True: one applied, and state-based actions start over.
+/// The world rule (704.5k): if two or more permanents have the world supertype, all except the one that has had
+/// the world supertype for the shortest amount of time (most recently entered) are put into their owners' graveyards.
+fn world_rule(game: &mut Game) -> bool {
+    let worlds: Vec<ObjId> = game.battlefield.iter().copied().filter(|id| game.has_supertype(*id, "WORLD")).collect();
+    if worlds.len() < 2 {
+        return false;
+    }
+    for &w in &worlds[..worlds.len() - 1] {
+        game.move_to(w, Zone::Graveyard);
+    }
+    true
+}
+
 fn legend_rule(game: &mut Game, d: &mut dyn Decider) -> bool {
     // (not those a `LegendRuleDoesntApplyEffect` covers: `legendRuleApplies`)
     let legendary = |g: &Game, id: ObjId| {

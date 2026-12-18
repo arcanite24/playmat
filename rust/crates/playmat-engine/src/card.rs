@@ -380,6 +380,10 @@ fn one() -> usize {
     1
 }
 
+fn default_true() -> bool {
+    true
+}
+
 /// How long a continuous effect lasts (Java's `Duration`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Duration {
@@ -1653,6 +1657,10 @@ pub enum Condition {
     CastXAtLeast {
         n: i32,
     },
+    /// `MoreCardsInHandThanOpponentsCondition`: you have more cards in hand than each opponent
+    MoreCardsInHandThanOpponents,
+    /// `BeforeBlockersAreDeclaredCondition`: current step is before declare blockers
+    BeforeBlockersAreDeclared,
     /// `FreerunningAbility`: you dealt combat damage to a player this turn with an Assassin
     Freerunning,
     /// `ProwlAbility`: you dealt combat damage to a player this turn with a creature sharing a subtype with source
@@ -4193,6 +4201,64 @@ pub enum EffectDef {
         #[serde(default)]
         gain_life: bool,
     },
+    /// `MaximumHandSizeControllerEffect` (SET / INCREASE / REDUCE, TargetController, WhileOnBattlefield or UntilYourNextTurn)
+    MaximumHandSizeControllerEffect {
+        amount: Amount,
+        #[serde(default)]
+        mod_kind: String,
+        #[serde(default)]
+        target_controller: String,
+        #[serde(default)]
+        until_next_turn: bool,
+    },
+    /// `GoadAllEffect`: goad all matching permanents until your next turn
+    GoadAllEffect {
+        filter: Filter,
+    },
+    /// `ReturnToHandSpellEffect`: return the resolving spell from the stack to its owner's hand
+    ReturnToHandSpellEffect,
+    /// `ShuffleSpellEffect`: shuffle the resolving spell from the stack into its owner's library
+    ShuffleSpellEffect,
+    /// `CantAttackControllerAttachedEffect`: attached creature can't attack controller (or planeswalkers)
+    CantAttackControllerAttachedEffect {
+        #[serde(default)]
+        or_planeswalker: bool,
+    },
+    /// `BecomesChosenCreatureTypeSourceEffect`: source becomes a chosen creature type
+    BecomesChosenCreatureTypeSourceEffect {
+        #[serde(default)]
+        non_wall: bool,
+        #[serde(default = "default_true")]
+        until_eot: bool,
+    },
+    /// `SkipNextTurnSourceEffect`: controller skips their next `count` turns
+    SkipNextTurnSourceEffect {
+        #[serde(default = "one_u32")]
+        count: u32,
+    },
+    /// `PlayWithHandRevealedEffect`: players play with hands revealed (visibility only)
+    PlayWithHandRevealedEffect {
+        #[serde(default)]
+        who: String,
+    },
+    /// `BecomesBasicLandEnchantedEffect`: enchanted land becomes basic land type(s) with intrinsic mana abilities
+    BecomesBasicLandEnchantedEffect {
+        subtypes: Vec<String>,
+    },
+    /// `SearchLibraryAndExileTargetEffect`: search target player's library for N cards and exile them
+    SearchLibraryAndExileTargetEffect {
+        amount: u32,
+        #[serde(default)]
+        up_to: bool,
+    },
+    /// `EnterBattlefieldPayCostOrPutGraveyardEffect`: as this enters, pay cost or put into graveyard
+    EnterBattlefieldPayCostOrPutGraveyardEffect {
+        cost: Vec<CostDef>,
+    },
+    /// `CastAsThoughItHadFlashAllEffect(Duration.EndOfTurn, filter)`
+    CastAsThoughItHadFlashThisTurnEffect {
+        filter: Filter,
+    },
     /// `SkipDrawStepEffect`: skip your draw step
     SkipDrawStepEffect,
     /// `GoadAttachedEffect`: attached creature is goaded
@@ -6170,6 +6236,12 @@ pub enum AbilityDef {
     MountainwalkAbility,
     /// … a Forest (`ForestwalkAbility`)
     ForestwalkAbility,
+    /// `LandwalkAbility(filter)`: unblockable if defending player controls a matching land
+    LandwalkAbility {
+        filter: Filter,
+        #[serde(default)]
+        rule: String,
+    },
     /// umbra armor: if the enchanted creature would be destroyed, its damage is removed and this Aura is destroyed
     UmbraArmorAbility,
     /// an adventurer card's adventure spell (its first ability; the card's own spell is the second)
