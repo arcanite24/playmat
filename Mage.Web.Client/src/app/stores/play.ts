@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { api } from '../connection';
-import { useDecks, META_PREFIX, RANDOM_META_PREFIX, STARTER_PREFIX } from './decks';
+import { useDecks, META_PREFIX, RANDOM_META_PREFIX } from './decks';
 import { useEvents } from './events';
 import { warmDeck } from '../ui/imageCache';
 import { useSession } from './session';
@@ -10,7 +10,7 @@ import type { DeckCardLists as WireDeck, GameTypeView, ServerState } from '../..
 import { queryClient } from '../queries';
 import { seatableAiType } from '../screens/aiSetup';
 import type { DeckCardLists } from '../../core/decks/types';
-import { formatRules, gameTypesFor } from '../../core/decks/formats';
+import { formatRules, gameTypesFor, isVariantFormat, type FormatRules } from '../../core/decks/formats';
 import { ALL_META_TIERS, type MetaTier } from '../../core/decks/metaDecks';
 import { notify } from './toasts';
 import { useCoach } from './coach';
@@ -24,10 +24,10 @@ export const MIN_DECK_SIZE = 40;
 const FREEFORM = 'Constructed - Freeform';
 const FREEFORM_COMMANDER = 'Variant Magic - Freeform Commander';
 
-export type PlayPhase = 'idle' | 'starting' | 'waitingForGame';
+type PlayPhase = 'idle' | 'starting' | 'waitingForGame';
 
 export type AiType = 'COMPUTER_MAD' | 'COMPUTER_MONTE_CARLO';
-export type AiSource = 'server' | 'browser';
+type AiSource = 'server' | 'browser';
 
 /** Where a random AI deck comes from: the starter decks (a format game's own decks first), or every deck there is. */
 export type RandomPool = 'starters' | 'every';
@@ -103,7 +103,7 @@ export const DEFAULT_AI_OPTIONS: AiOptions = {
 };
 
 /** One game's changes to the saved AI setup; `practice` is a goldfish game against an AI that only has lands. */
-export type PlayOverrides = Partial<AiOptions> & { practice?: boolean; guided?: boolean };
+type PlayOverrides = Partial<AiOptions> & { practice?: boolean; guided?: boolean };
 
 /**
  * The goldfish's deck: lands only, so it never casts anything and your deck plays against an empty board. A commander
@@ -161,6 +161,49 @@ export function cardCount(cards: DeckCardLists['cards']): number {
   return cards.reduce((sum, card) => sum + card.amount, 0);
 }
 
+const withVariantRules = (options: AiOptions, format: string | null | undefined): AiOptions =>
+  isVariantFormat(format) ? { ...options, rules: 'deck', adaptive: false, aiSource: 'server' } : options;
+
+const assertPlayableDeck = (deck: DeckCardLists, rules: FormatRules) => {
+  const commander = rules.commandZone !== null;
+  const size = cardCount(deck.cards) + (commander ? cardCount(deck.sideboard) : 0);
+  const needed = commander ? rules.minDeck : MIN_DECK_SIZE;
+  if (size < needed) {
+    throw new Error(`${deck.name || 'This deck'} has ${size} ${size === 1 ? 'card' : 'cards'}. It needs at least ${needed}; add more in the deck builder.`);
+  }
+  if (commander && deck.sideboard.length === 0) {
+    throw new Error(`${deck.name || 'This deck'} has no commander. Choose one in the deck builder.`);
+  }
+};
+
+const legalRival = async ({ wire, deckType, label, playerDeck, deckName }: { wire: WireDeck; deckType: string; label: string; playerDeck: WireDeck; deckName: string | undefined }) => {
+  const check = await api.deckValidate(deckType, wire).catch(() => null);
+  if (check && !check.valid) {
+    notify('The AI plays your deck', `${wire.name} isn't legal in ${label}, so the AI plays a copy of yours.`);
+    return { ...playerDeck, name: `${deckName} (mirror)` };
+  }
+  return wire;
+};
+
+const loadBrowserModel = async (options: AiOptions) => {
+  const [{ DEFAULT_BROWSER_MODELS, findModel }, { useBrowserAi, attachBrowserAiBridge }] = await Promise.all([
+    import('../../core/ai/catalog'),
+    import('../../core/ai/browserAiManager'),
+  ]);
+  const { rpc } = await import('../connection');
+  attachBrowserAiBridge(rpc, ({ reason }) => {
+    notify(
+      reason === 'timeout'
+        ? 'Browser AI timed out; switched to server AI for the rest of this game.'
+        : 'Browser AI unavailable; switched to server AI for the rest of this game.',
+      'info',
+    );
+  });
+  const model = findModel(useBrowserAi.getState().catalog, options.browserModelId) ?? DEFAULT_BROWSER_MODELS[1];
+  await useBrowserAi.getState().ensureModelLoaded(model.id, options.browserQuant);
+  return model;
+};
+
 export const usePlay = create<PlayState>((set, get) => ({
   phase: 'idle',
   error: null,
@@ -184,7 +227,7 @@ export const usePlay = create<PlayState>((set, get) => ({
     // the guided first game: the easiest AI with a random starter deck, one game, nothing unusual
     // a format deck for the player (Home's Format deck mode): the format's rules, and the AI takes one of its decks too
     const metaGame = deckId.startsWith(META_PREFIX) || deckId.startsWith(RANDOM_META_PREFIX);
-    const options: AiOptions = practice || guided
+    const chosenOptions: AiOptions = practice || guided
       ? { ...get().aiOptions, rules: 'casual', opponents: 1, aiType: 'COMPUTER_MAD', skill: 1, winsNeeded: 1, startingLife: null, opponentDeckId: null, podDeckIds: [], randomPool: 'starters', adaptive: false }
       : metaGame
         ? { ...get().aiOptions, ...picked, rules: 'deck', opponentDeckId: null, podDeckIds: [] }
@@ -200,16 +243,10 @@ export const usePlay = create<PlayState>((set, get) => ({
       // both decks' pictures download while the table is set up, before the first card is drawn: nothing either
       // player casts should wait on the network
       warmDeck(deck);
+      const options = withVariantRules(chosenOptions, deck.format);
       const rules = formatRules(deck.format);
       const commander = rules.commandZone !== null;
-      const size = cardCount(deck.cards) + (commander ? cardCount(deck.sideboard) : 0);
-      const needed = commander ? rules.minDeck : MIN_DECK_SIZE;
-      if (size < needed) {
-        throw new Error(`${deck.name || 'This deck'} has ${size} ${size === 1 ? 'card' : 'cards'}. It needs at least ${needed}; add more in the deck builder.`);
-      }
-      if (commander && deck.sideboard.length === 0) {
-        throw new Error(`${deck.name || 'This deck'} has no commander. Choose one in the deck builder.`);
-      }
+      assertPlayableDeck(deck, rules);
       // a commander deck always plays a commander game; "casual" relaxes the deck rules, not the game
       const deckType = options.rules === 'deck' ? (deck.format || FREEFORM) : commander ? FREEFORM_COMMANDER : FREEFORM;
       const opponents = commander ? options.opponents : 1;
@@ -240,38 +277,11 @@ export const usePlay = create<PlayState>((set, get) => ({
       // adaptive: the AI plays at the skill the player's recent results call for
       const adaptiveFormat = !practice && options.adaptive ? adaptiveFormatFor(commander) : null;
       const skill = adaptiveFormat ? adaptiveSkill((await api.soloAdaptive(adaptiveFormat).catch(() => null))?.skill, options.skill) : options.skill;
-      const rivals = await Promise.all(rivalDecks.map(async (wire) => {
-        if (options.rules !== 'deck') return wire;
-        // the AI has to be legal too; a starter that isn't plays a copy of your deck instead
-        const check = await api.deckValidate(deckType, wire).catch(() => null);
-        if (check && !check.valid) {
-          notify('The AI plays your deck', `${wire.name} isn't legal in ${rules.label}, so the AI plays a copy of yours.`);
-          return { ...playerDeck, name: `${deck.name} (mirror)` };
-        }
-        return wire;
-      }));
+      const rivals = options.rules === 'deck' ? await Promise.all(rivalDecks.map((wire) => legalRival({ wire, deckType, label: rules.label, playerDeck, deckName: deck.name }))) : rivalDecks;
       // table setup is only needed here; keep it out of the entry chunk
       const { matchOptions } = await import('../../core/game/tableSetup');
       const useBrowserModel = !practice && !guided && !commander && opponents === 1 && options.aiSource === 'browser';
-      let browserModel: { id: string; name: string; buckets: 4096 | 32768 } | null = null;
-      if (useBrowserModel) {
-        const [{ DEFAULT_BROWSER_MODELS, findModel }, { useBrowserAi, attachBrowserAiBridge }] = await Promise.all([
-          import('../../core/ai/catalog'),
-          import('../../core/ai/browserAiManager'),
-        ]);
-        const { rpc } = await import('../connection');
-        attachBrowserAiBridge(rpc, ({ reason }) => {
-          notify(
-            reason === 'timeout'
-              ? 'Browser AI timed out; switched to server AI for the rest of this game.'
-              : 'Browser AI unavailable; switched to server AI for the rest of this game.',
-            'info',
-          );
-        });
-        const picked = findModel(useBrowserAi.getState().catalog, options.browserModelId) ?? DEFAULT_BROWSER_MODELS[1];
-        await useBrowserAi.getState().ensureModelLoaded(picked.id, options.browserQuant);
-        browserModel = picked;
-      }
+      const browserModel = useBrowserModel ? await loadBrowserModel(options) : null;
       const table = await api.roomCreateTable(roomId, matchOptions({
         name: practice ? `${userName} practice` : browserModel ? `${userName} vs ${browserModel.name}` : `${userName} vs AI`,
         gameType,
@@ -297,7 +307,7 @@ export const usePlay = create<PlayState>((set, get) => ({
       const mark = tableMarkArgs(source.kind === 'ghost' && rivals[0] !== sourced ? { kind: 'roster', id: null } : source, adaptiveFormat);
       if (mark) await api.soloTableMark(tableId, ...mark).catch(() => false);
       if (!await api.roomJoinTable(roomId, tableId, userName, 'HUMAN', 1, playerDeck)) {
-        throw new Error(options.rules === 'deck' ? `Your deck isn't legal in ${rules.label}. Fix it in the deck builder, or play casual.` : 'Your deck was not accepted for this table.');
+        throw new Error(options.rules === 'deck' ? `Your deck isn't legal in ${rules.label}. Fix it in the deck builder${isVariantFormat(deck.format) ? '' : ', or play casual'}.` : 'Your deck was not accepted for this table.');
       }
       const seatedOpponentDecks: Record<string, string> = {};
       for (const [index, rival] of rivals.entries()) {
@@ -413,8 +423,3 @@ export const usePlay = create<PlayState>((set, get) => ({
     if (roomId && tableId) await api.tableRemove(roomId, tableId).catch(() => undefined);
   },
 }));
-
-/** True while a deck id points at an unsaved starter deck. */
-export function isStarter(deckId: string | null): boolean {
-  return !!deckId && deckId.startsWith(STARTER_PREFIX);
-}
