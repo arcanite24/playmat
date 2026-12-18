@@ -227,9 +227,12 @@ class StaticTest:
         m = re.fullmatch(r'event\.getData\(\)\.equals\((CounterType\.\w+)\.getName\(\)\)|(CounterType\.\w+)\.getName\(\)\.equals\(event\.getData\(\)\)', a)
         if m and (m.group(1) or m.group(2)) in T.COUNTERS:
             return ('counter', T.COUNTERS[m.group(1) or m.group(2)])
-        m = re.fullmatch(r'\(\(AddCountersEvent\)event\)\.hasCounters\((CounterType\.\w+)\)', a)
-        if m and m.group(1) in T.COUNTERS:
-            return ('counter', T.COUNTERS[m.group(1)])
+        m = re.fullmatch(r'\(\(AddCountersEvent\)event\)\.hasCounters\((CounterType\.\w+|null)(?:,source\.getControllerId\(\))?\)', a)
+        if m:
+            if m.group(1) == 'null':
+                return ('t',)
+            if m.group(1) in T.COUNTERS:
+                return ('counter', T.COUNTERS[m.group(1)])
         if a == '((AddCountersEvent)event).hasCounters()':
             return ('t',)
         m = re.fullmatch(r'event\.getAmount\(\)(<=|>=|<|>|==|!=)(\d+)', a)
@@ -455,14 +458,16 @@ def _modify_counters(t, body):
             out['times'] = int(m.group(2))
         else:
             out['plus'] = int(m.group(3) or m.group(4))
-    elif (m := re.fullmatch(r'\(\(AddCountersEvent\)event\)\.(multiply|addPerCounterType|removePerCounterType)\((?:CounterType\.\w+|null),null,(\d+)\);returnfalse;', r)):
-        op, n = m.group(1), int(m.group(2))
+    elif (m := re.fullmatch(r'\(\(AddCountersEvent\)event\)\.(multiply|addPerCounterType|removePerCounterType)\((?:CounterType\.\w+|null),(null|source\.getControllerId\(\)),(\d+)\);returnfalse;', r)):
+        op, who, n = m.group(1), m.group(2), int(m.group(3))
         if op == 'multiply':
             out['times'] = n
         elif op == 'addPerCounterType':
             out['plus'] = n
         else:
             out['plus'] = -n
+        if who == 'source.getControllerId()':
+            out['by_you'] = True
     elif (m := re.fullmatch(r'for\(AddCountersEvent\.CounterEntry(\w+):\(\(AddCountersEvent\)event\)\.getCounters\(\)\)\{'
                             r'if\(\1\.getCount\(\)>0&&\1\.isEffect\(\)\)\{'
                             r'\1\.setAmountForCounters\(CardUtil\.overflowMultiply\(\1\.getCount\(\),(\d+)\),true\);\}\}returnfalse;', r)):

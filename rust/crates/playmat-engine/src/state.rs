@@ -319,6 +319,8 @@ pub struct Obj {
     pub exiled_with: Option<(ObjId, u32)>,
     /// it transformed on the battlefield (not entered transformed): its card's other face is a card of its own
     pub transformed_in_place: bool,
+    /// it flipped on the battlefield (`PermanentImpl.flip`)
+    pub flipped: bool,
     /// a Room permanent's doors, left and right: unlocked or not
     pub doors: [bool; 2],
     /// the half of a Room cast (0 left, 1 right): its door unlocks as the Room enters
@@ -2428,6 +2430,7 @@ impl Game {
             prepared_for: None,
             exiled_with: None,
             transformed_in_place: false,
+            flipped: false,
             doors: [false; 2],
             room_cast: None,
             fused_cast: false,
@@ -4190,6 +4193,19 @@ impl Game {
                     }
                 }
                 Value::Speed => self.player(you).speed as i32,
+                Value::AttackedThisTurnOpponentsCount => {
+                    let mut seen = Vec::new();
+                    for (att, zcc, def_seat) in &self.watch.attacked_players {
+                        if *def_seat != you
+                            && !seen.contains(def_seat)
+                            && self.obj(*att).zcc == *zcc
+                            && self.obj(*att).controller == you
+                        {
+                            seen.push(*def_seat);
+                        }
+                    }
+                    seen.len() as i32
+                }
                 Value::CardsDrawn => self.player(you).drawn as i32,
                 Value::LifeGained => self.player(you).life_gained,
                 Value::ManaExpended => self.player(you).expended as i32,
@@ -4668,6 +4684,7 @@ impl Game {
             }
             Condition::SourceIsEnchantment => self.has_type(source, CardType::Enchantment),
             Condition::AttackedThisStep => self.battlefield.iter().any(|o| self.obj(*o).attacking == Some(you)),
+            Condition::Flipped => self.obj(source).zone == Zone::Battlefield && self.obj(source).flipped,
             Condition::Never => false,
             Condition::MyTurn => self.active == Some(you),
             Condition::MyMainPhase => {
@@ -5558,9 +5575,17 @@ impl Game {
                 Trigger::DiesIfCreature => src == id && g.has_type(id, CardType::Creature),
                 // the source counts too unless it says "another", but it must match like the others
                 // (Bishop of Wings, a Human, isn't "an Angel you control")
-                Trigger::DiesAll { filter, include_self, this_unfiltered, graveyard: false, .. } => {
-                    (src == id && *this_unfiltered)
-                        || (src != id || *include_self) && g.filter_matches(filter, you, Some(src), id)
+                Trigger::DiesAll {
+                    filter,
+                    include_self,
+                    this_unfiltered,
+                    graveyard: false,
+                    only_to_controller_graveyard,
+                    ..
+                } => {
+                    ((src == id && *this_unfiltered)
+                        || (src != id || *include_self) && g.filter_matches(filter, you, Some(src), id))
+                        && (!*only_to_controller_graveyard || g.obj(id).owner == you)
                 }
                 Trigger::PeltCollector => src != id && died_controller == you,
                 Trigger::SyrKonrad => src != id && g.has_type(id, CardType::Creature),
@@ -5869,6 +5894,7 @@ impl Game {
             o.info.clear();
             o.exiled_with = None;
             o.transformed_in_place = false;
+            o.flipped = false;
             o.play_tax = 0;
             o.play_cost = None;
             o.play_tapped = false;

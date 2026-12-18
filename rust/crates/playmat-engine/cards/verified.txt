@@ -231,6 +231,7 @@ Aether Herder
 Aether Hub
 Aether Inspector
 Aether Meltdown
+Aether Membrane
 Aether Poisoner
 Aether Shockwave
 Aether Spellbomb
@@ -678,6 +679,7 @@ Angelic Page
 Angelic Protector
 Angelic Purge
 Angelic Quartermaster
+Angelic Renewal
 Angelic Reward
 Angelic Shield
 Angelic Skirmisher
@@ -1132,6 +1134,7 @@ Astral Steel
 Astral Wingspan
 Astrid Peth
 Astrologian's Planisphere
+Asylum Visitor
 At Knifepoint
 Atalan Jackal
 Atarka Beastbreaker
@@ -2201,6 +2204,7 @@ Blowfly Infestation
 Bludgeoning Pain
 Blue Dragon
 Blue Elemental Blast
+Blue Mana Battery
 Blue Marvel, Adam Brashear
 Blue Scarab
 Blue Sun's Twilight
@@ -2424,6 +2428,7 @@ Bottle Golems
 Bottle of Suleiman
 Bottomless Pit
 Bottomless Pool // Locker Room
+Bottomless Vault
 Boughside Wanderers
 Boulder Dash
 Boulder Salvo
@@ -3041,6 +3046,7 @@ Case of the Stashed Skeleton
 Case of the Trampled Garden
 Case of the Uneaten Feast
 Case the Joint
+Casey Jones, Asphalt Hooligan
 Casey Jones, Back Alley Brute
 Casey Jones, Jury-Rig Justiciar
 Casey Jones, Vigilante
@@ -3465,6 +3471,7 @@ Cinder Pyromancer
 Cinder Shade
 Cinder Storm
 Cinder Strike
+Cinder Wall
 Cinderbones
 Cinderclasm
 Cinderhaze Wretch
@@ -3669,6 +3676,7 @@ Coastal Piracy
 Coastal Tower
 Coastal Wizard
 Coastline Chimera
+Coastline Marauders
 Coat with Venom
 Coati Scavenger
 Coax from the Blind Eternities
@@ -4752,6 +4760,7 @@ Deathcoil Wurm
 Deathcult Rogue
 Deathcurse Ogre
 Deathgaze Cockatrice
+Deathgazer
 Deathgorge Scavenger
 Deathgreeter
 Deathgrip
@@ -5046,6 +5055,7 @@ Detective of the Month
 Detective's Satchel
 Detention Chariot
 Detention Sphere
+Detention Vortex
 Devastate
 Devastating Mastery
 Devastating Onslaught
@@ -5406,6 +5416,7 @@ Dowsing Dagger
 Dowsing Device
 Dowsing Shaman
 Dr. Beverly Crusher
+Dr. Joseph M'Benga
 Dr. Madison Li
 Dr. Pulaski, Cynical Clinician
 Dracogenesis
@@ -5791,6 +5802,7 @@ Dwarven Driller
 Dwarven Forge-Chanter
 Dwarven Grunt
 Dwarven Hammer
+Dwarven Hold
 Dwarven Lieutenant
 Dwarven Mattock
 Dwarven Mauler
@@ -6505,6 +6517,7 @@ Excalbian Gamemaster
 Excalibur II
 Excavated Wall
 Excavating Anurid
+Excavation
 Excavation Elephant
 Excavation Explosion
 Excavation Mole
@@ -6857,6 +6870,7 @@ Fear of Isolation
 Fear of Lost Teeth
 Fear of Missing Out
 Fear of Surveillance
+Fear of the Dark
 Fearful Villager
 Fearless Fledgling
 Fearless Halberdier
@@ -6940,6 +6954,7 @@ Feral Animist
 Feral Deathgorger
 Feral Deceiver
 Feral Ferocity
+Feral Hydra
 Feral Incarnation
 Feral Invocation
 Feral Krushok
@@ -7009,6 +7024,7 @@ Field Trip
 Field of Dreams
 Field of Reality
 Field of Ruin
+Field of Souls
 Field-Tested Frying Pan
 Fieldmist Borderpost
 Fields of Strife
@@ -7189,6 +7205,9 @@ Five Hundred Year Diary
 Five-Alarm Fire
 Fixer, Techno Terror
 Flailing Drake
+Flailing Manticore
+Flailing Ogre
+Flailing Soldier
 Flame Blitz
 Flame Channeler
 Flame Elemental
@@ -7394,6 +7413,7 @@ Fodder Tosser
 Foe-liage
 Fog
 Fog Bank
+Fog Elemental
 Fog of Gnats
 Fog of War
 Foggy Bottom Swamp
@@ -7554,6 +7574,7 @@ Foundry Screecher
 Foundry Street Denizen
 Foundry of the Consuls
 Fountain Watch
+Fountain of Cho
 Fountain of Ichor
 Fountain of Renewal
 Fountain of Youth
@@ -7814,6 +7835,7 @@ Galvanic Juggernaut
 Galvanic Key
 Galvanize
 Galvanizing Sawship
+Galvanizing Tenor
 Gamble
 Game Trail
 Game-Trail Changeling
@@ -8296,6 +8318,8 @@ Glister Bairn
 Glitch Ghost Surveyor
 Glitch Interpreter
 Glitterfang
+Glittering Lion
+Glittering Lynx
 Glittering Massif
 Glittering Stockpile
 Glittering Wish
@@ -8607,6 +8631,7 @@ Goremand
 Goretusk Firebeast
 Gorging Vulture
 Gorgon Flail
+Gorgon Recluse
 Gorgon's Head
 Gorilla Chieftain
 Gorilla Pack
@@ -8778,6 +8803,7 @@ Green Dragon
 Green Goblin, Back for More
 Green Goblin, Nemesis
 Green Goblin, Revenant
+Green Mana Battery
 Green Scarab
 Greenbelt Guardian
 Greenbelt Radical
@@ -8875,6 +8901,7 @@ Grotag Night-Runner
 Grotag Siege-Runner
 Grotag Thrasher
 Grotesque Demise
+Grotesque Hybrid
 Grotesque Mutation
 Ground Assault
 Ground Rift
@@ -9190,6 +9217,7 @@ Harsh Scrutiny
 Harsh Sustenance
 Haru, Hidden Talent
 Haru-Onna
+Haruspex
 Harvest Gwyllion
 Harvest Hand
 Harvest Season
@@ -9620,6 +9648,7 @@ Holdout Settlement
 Hollow Dogs
 Hollow One
 Hollow Scavenger
+Hollow Trees
 Hollowborn Barghest
 Hollowhead Sliver
 Hollowhenge Beast
@@ -9934,6 +9963,7 @@ Ian the Reckless
 Icatian Crier
 Icatian Priest
 Icatian Scout
+Icatian Store
 Icatian Town
 Ice Cage
 Ice Cream Kitty
@@ -9987,6 +10017,7 @@ Idolized
 Idyllic Beachfront
 Idyllic Grange
 Idyllic Tutor
+Ifh-Biff Efreet
 Ifnir Deadlands
 Igneous Cur
 Igneous Elemental
@@ -10702,6 +10733,7 @@ Jilt
 Jin-Gitaxias, Progress Tyrant
 Jinx
 Jinxed Idol
+Jinxed Ring
 Jirina, Dauntless General
 Jiwari, the Earth Aflame
 Jodah's Codex
@@ -10827,6 +10859,7 @@ Kaervek, the Punisher
 Kaervek, the Spiteful
 Kagemaro, First to Suffer
 Kaheera, the Orphanguard
+Kaijin of the Vanishing Touch
 Kain, Traitorous Dragoon
 Kairi, the Swirling Sky
 Kaito Shizuki
@@ -11172,6 +11205,7 @@ Kithkin Daggerdare
 Kithkin Greatheart
 Kithkin Harbinger
 Kithkin Healer
+Kithkin Mourncaller
 Kithkin Rabble
 Kithkin Shielddare
 Kithkin Spellduster
@@ -11417,12 +11451,14 @@ Kura, the Boundless Sky
 Kurbis, Harvest Celebrant
 Kurgadon
 Kurkesh, Onakke Ancient
+Kurn, Son of Mogh
 Kuro's Taken
 Kuro, Pitlord
 Kutzil's Flanker
 Kutzil, Malamet Exemplar
 Kwende, Pride of Femeref
 Kwia Vigorbloom
+Kydele, Chosen of Kruphix
 Kykar, Wind's Fury
 Kykar, Zephyr Awakener
 Kyodai, Soul of Kamigawa
@@ -12229,6 +12265,7 @@ Mage il-Vec
 Mage's Attendant
 Mage's Guile
 Mage-Ring Bully
+Mage-Ring Network
 Mage-Ring Responder
 Magebane Lizard
 Magefire Wings
@@ -12264,6 +12301,7 @@ Magmatic Sinkhole
 Magmatic Sprinter
 Magmaw
 Magnetic Flux
+Magnetic Mine
 Magnetic Snuffler
 Magnificent End
 Magnify
@@ -12506,6 +12544,7 @@ Marshmist Titan
 Martha Jones
 Martial Glory
 Martial Law
+Martok, Hero of the Empire
 Marton Stromgald
 Martyr for the Cause
 Martyr of Ashes
@@ -12713,8 +12752,10 @@ Mental Vapors
 Mentor of the Meek
 Mentor's Guidance
 Mephitic Draught
+Mephitic Ooze
 Mephitic Vapors
 Mer-Ek Nightblade
+Mercadian Bazaar
 Mercenary Informer
 Mercenary Knight
 Merchant Scroll
@@ -12875,6 +12916,7 @@ Mikaeus, the Lunarch
 Mikey & Leo, Chaos & Order
 Mikokoro, Center of the Sea
 Mild-Mannered Librarian
+Militant Angel
 Militant Inquisitor
 Militant Monk
 Military Discipline
@@ -14303,6 +14345,7 @@ Onyx Goblet
 Onyx Mage
 Onyx Talisman
 Oona's Gatewarden
+Oona's Prowler
 Ooze Patrol
 Ooze Spill
 Opal Archangel
@@ -14541,6 +14584,7 @@ Owlbear
 Owlbear Shepherd
 Owlin Historian
 Owlin Shieldmage
+Own the Day
 Ox Drover
 Ox of Agonas
 Oxidda Daredevil
@@ -15418,6 +15462,7 @@ Provisions Merchant
 Provoke
 Provoke the Trolls
 Prowcatcher Specialist
+Prowess of the Fair
 Prowler's Helm
 Prowler, Clawed Thief
 Prowler, Misguided Mentor
@@ -15628,6 +15673,7 @@ Quicksilver Amulet
 Quicksilver Dagger
 Quicksilver Fisher
 Quicksilver Geyser
+Quicksilver Wall
 Quicksilver, Brash Blur
 Quicksilver, Pietro Maximoff
 Quicksilver, Speedster
@@ -16148,6 +16194,7 @@ Red Guardian, Super-Soldier
 Red Herring
 Red Hulk
 Red Mage's Rapier
+Red Mana Battery
 Red Room Recruit
 Red Scarab
 Red Sun's Twilight
@@ -16991,6 +17038,7 @@ Rushed Rebirth
 Rushing River
 Rushwood Dryad
 Rushwood Elemental
+Rushwood Grove
 Rushwood Herbalist
 Russet Wolves
 Rust Goliath
@@ -17153,6 +17201,7 @@ Samite Alchemist
 Samite Archer
 Samite Healer
 Samite Herbalist
+Samite Sanctuary
 Sample Collector
 Samurai Enforcers
 Samurai's Katana
@@ -17189,6 +17238,7 @@ Sanctum of Stone Fangs
 Sanctum of Tranquil Light
 Sanctum of Ugin
 Sand Scout
+Sand Silos
 Sand Squid
 Sand Strangler
 Sandals of Abdallah
@@ -17242,9 +17292,11 @@ Sapling Nursery
 Sapphire Dragon
 Sapphire Drake
 Sapphire Medallion
+Saprazzan Cove
 Saprazzan Heir
 Saprazzan Raider
 Saprazzan Skerry
+Saproling Cluster
 Saproling Migration
 Saproling Symbiosis
 Sapseep Forest
@@ -17367,6 +17419,7 @@ Scales of Shale
 Scalestorm Summoner
 Scampering Scorcher
 Scampering Surveyor
+Scandalmonger
 Scapegoat
 Scapeshift
 Scar
@@ -18284,6 +18337,7 @@ Sigil of Sleep
 Sigil of Valor
 Sigil of the Empty Throne
 Sigil of the Nayan Gods
+Sigil of the New Dawn
 Sigiled Behemoth
 Sigiled Contender
 Sigiled Paladin
@@ -19335,6 +19389,7 @@ Spitting Sliver
 Spitting Slug
 Spitting Spider
 Splash Lasher
+Splash Portal
 Splashy Spellcaster
 Splatter Goblin
 Splatter Technique
@@ -19417,6 +19472,7 @@ Squall
 Squall Drifter
 Squall Line
 Squall, SeeD Mercenary
+Squallmonger
 Square Up
 Squash
 Squawkroaster
@@ -19932,6 +19988,7 @@ Submerged Boneyard
 Subspace Anomaly
 Subterfuge
 Subterranean Cavern
+Subterranean Hangar
 Subterranean Schooner
 Subterranean Scout
 Subterranean Shambler
@@ -20443,6 +20500,7 @@ Tana, the Bloodsower
 Tanazir Quandrix
 Tandem Tactics
 Tandem Takedown
+Tangle Asp
 Tangle Golem
 Tangle Hulk
 Tangle Mantis
@@ -20680,6 +20738,7 @@ Termination Facilitator
 Teroh's Faithful
 Teroh's Vanguard
 Terra Eternal
+Terra Ravager
 Terra Stomper
 Terra, Herald of Hope
 Terrain Elemental
@@ -20799,6 +20858,7 @@ The Balrog of Moria
 The Bath Song
 The Battle of Bywater
 The Battle of Hoth
+The Beacon of Kahless
 The Bears of Littjara
 The Biblioplex
 The Binding of the Titans
@@ -20880,6 +20940,7 @@ The Legend of Roku
 The Lion-Turtle
 The Locust God
 The Lonely Mountain
+The Long Reach of Night
 The Lord of the Eagles
 The Lunar Whale
 The Magic Mirror
@@ -21249,6 +21310,7 @@ Ticket Booth // Tunnel of Hate
 Ticket Tortoise
 Ticking Gnomes
 Tidal Bore
+Tidal Control
 Tidal Courier
 Tidal Kraken
 Tidal Surge
@@ -22394,6 +22456,7 @@ Vaultborn Tyrant
 Vaultbreaker
 Vaultguard Trooper
 Vayne's Treachery
+Vebulid
 Vec Townships
 Vectis Agents
 Vectis Silencers
@@ -22465,6 +22528,7 @@ Venomcrawler
 Venomized Cat
 Venomous Brutalizer
 Venomous Changeling
+Venomous Dragonfly
 Venomous Hierophant
 Venomous Vines
 Venomsac Lagac
@@ -22977,6 +23041,7 @@ Wall of Spears
 Wall of Stone
 Wall of Swords
 Wall of Tanglecord
+Wall of Tears
 Wall of Torches
 Wall of Vapor
 Wall of Vines
@@ -23078,6 +23143,7 @@ Warlord's Fury
 Warm Welcome
 Warmaker Gunship
 Warmind Infantry
+Warmonger
 Warmonger Hellkite
 Warmonger's Chariot
 Warmth
@@ -23340,6 +23406,7 @@ White Lotus Hideout
 White Lotus Reinforcements
 White Lotus Tile
 White Mage's Staff
+White Mana Battery
 White Orchid Phantom
 White Scarab
 White Shield Crusader
@@ -23916,6 +23983,7 @@ Zephyr Sentinel
 Zephyr Spirit
 Zephyr Sprite
 Zephyr Winder
+Zerapa Minotaur
 Zeriam, Golden Wind
 Zero Point Ballad
 Zetalpa, Primal Dawn

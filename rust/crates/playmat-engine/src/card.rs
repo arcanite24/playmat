@@ -1098,6 +1098,9 @@ pub enum Trigger {
         /// `ZONE_CHANGE_BATCH`)
         #[serde(default)]
         batch: bool,
+        /// `PutIntoGraveFromBattlefieldAllTriggeredAbility` with `onlyToControllerGraveyard`
+        #[serde(default)]
+        only_to_controller_graveyard: bool,
     },
     /// at the beginning of `step` ("upkeep", "combat", "end") of `who`'s turn: "you", "opponent" or "any"
     StepBegins {
@@ -1621,6 +1624,8 @@ pub enum Condition {
     SourceIsEnchantment,
     /// `AttackedThisStepCondition`: a creature is attacking you this step
     AttackedThisStep,
+    /// `FlippedCondition`: whether the source permanent is flipped
+    Flipped,
     /// `ControlACommanderCondition`, `TwoOrMoreOpponentsCondition`: always false in non-commander 1v1 duels
     Never,
     /// `OpponentControlsMoreCondition`: an opponent controls more permanents of the filter than you
@@ -2122,6 +2127,8 @@ pub enum Value {
     TargetPlayerCardsInHand,
     /// the controller's speed (`ControllerSpeedCount`)
     Speed,
+    /// distinct opponents you attacked directly this turn (`AttackedThisTurnOpponentsCount`)
+    AttackedThisTurnOpponentsCount,
     /// cards of the filter in the controller's graveyard (every graveyard: `CardsInAllGraveyardsCount`)
     CardsInGraveyard {
         filter: Filter,
@@ -4073,6 +4080,14 @@ pub enum EffectDef {
     ExileAndGainLifeEqualPowerTargetEffect,
     /// `ExileThenReturnTargetEffect`: exile the targets, then return them under their owner's control
     ExileThenReturnTargetEffect,
+    /// exile target, return it, then if any returned permanent matches `filter`, draw a card (`SplashPortalDrawEffect`)
+    ExileThenReturnDrawIfEffect {
+        filter: Filter,
+    },
+    /// flip this permanent and apply its flip-side token characteristics (`FlipSourceEffect`)
+    FlipSourceEffect {
+        token: TokenDef,
+    },
     /// `ExileThenReturnTargetEffect(yourControl, …, PutCards)`: the same, under your control (`your_control`) or
     /// tapped
     ExileThenReturnUnderTargetEffect {
@@ -5743,6 +5758,8 @@ pub enum AbilityDef {
         #[serde(default)]
         targets: Vec<TargetDef>,
         rule: String,
+        #[serde(default)]
+        may_activate: Option<String>,
     },
     /// a planeswalker's `+N:`/`-N:` ability: sorcery speed, one loyalty ability per permanent each turn; its cost
     /// is a `PayLoyaltyCost`
@@ -5766,6 +5783,8 @@ pub enum AbilityDef {
         /// "… and only as a sorcery" (`setTiming(TimingRule.SORCERY)`)
         #[serde(default)]
         sorcery: bool,
+        #[serde(default)]
+        may_activate: Option<String>,
     },
     /// activated from hand: pay, exile this from hand, target land gains mana abilities until this is cast from exile
     GiveManaAbilityAndCastSourceAbility {
@@ -5818,6 +5837,8 @@ pub enum AbilityDef {
         modes: Vec<ModeDef>,
         #[serde(default)]
         mode_count: Option<ModeCount>,
+        #[serde(default)]
+        may_activate: Option<String>,
     },
     /// an activated ability of a card in your graveyard (`ActivateIfConditionActivatedAbility` with
     /// `Zone.GRAVEYARD`), only while the condition holds, at sorcery speed when `sorcery`
@@ -6407,7 +6428,7 @@ impl AbilityDef {
     /// an activated ability's rule text, effects, targets, costs and whether it's sorcery speed
     pub fn activated(&self) -> Option<Activated<'_>> {
         match self {
-            AbilityDef::ActivateAsSorceryActivatedAbility { effects, cost, targets, rule }
+            AbilityDef::ActivateAsSorceryActivatedAbility { effects, cost, targets, rule, .. }
             | AbilityDef::ClassLevelAbility { effects, cost, targets, rule, .. } => {
                 Some((rule, effects, targets, cost, true))
             }
@@ -6436,6 +6457,16 @@ impl AbilityDef {
             AbilityDef::GraveyardActivatedAbility { effects, cost, targets, rule, sorcery, .. } => {
                 Some((rule, effects, targets, cost, *sorcery))
             }
+            _ => None,
+        }
+    }
+
+    /// Who may activate this ability (`ActivatedAbilityImpl.mayActivate`)
+    pub fn may_activate(&self) -> Option<&str> {
+        match self {
+            AbilityDef::SimpleActivatedAbility { may_activate, .. }
+            | AbilityDef::ActivateAsSorceryActivatedAbility { may_activate, .. }
+            | AbilityDef::LimitedTimesPerTurnActivatedAbility { may_activate, .. } => may_activate.as_deref(),
             _ => None,
         }
     }

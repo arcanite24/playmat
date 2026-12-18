@@ -624,8 +624,14 @@ fn visit(
 pub(crate) fn each_static(game: &Game, f: &mut dyn FnMut(&'static Hook, &StaticCx, &EffectDef)) {
     for src in game.battlefield.iter().chain(game.command.iter()) {
         let o = game.obj(*src);
+        let zcc = o.zcc;
         for a in &o.def.abilities {
             let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+            if game.lost_until_eot.iter().any(|(id, z, ab, t)| *id == *src && *z == zcc && *t == game.turn && ab == a)
+                || game.lost_until_turn_of.iter().any(|(id, z, ab, _)| *id == *src && *z == zcc && ab == a)
+            {
+                continue;
+            }
             for e in effects {
                 visit(game, e, *src, o.controller, game.static_at(*src), &[], f);
             }

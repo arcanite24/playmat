@@ -2278,8 +2278,13 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
         return Vec::new();
     }
     let o = game.obj(id);
-    // a card in a graveyard is its owner's
-    if (o.zone == Zone::Graveyard && o.owner != seat) || (o.zone != Zone::Graveyard && o.controller != seat) {
+    // a card in a graveyard is its owner's; on the battlefield, an ability with `may_activate` may be activated by
+    // another player (`ActivatedAbilityImpl.checkTargetController`)
+    let non_controller_bf = o.zone == Zone::Battlefield && o.controller != seat;
+    if (o.zone == Zone::Graveyard && o.owner != seat)
+        || (o.zone != Zone::Graveyard && o.zone != Zone::Battlefield && o.controller != seat)
+        || (non_controller_bf && !o.def.abilities.iter().any(|a| a.may_activate().is_some()))
+    {
         return Vec::new();
     }
     if activations_forbidden(game, id) || o.zone == Zone::Graveyard && cant_cast_from(game, seat, id, true) {
@@ -2312,6 +2317,19 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             continue;
         }
         let Some((_, _, targets, costs, sorcery)) = a.activated() else { continue };
+        let may = a.may_activate();
+        let allowed_seat = match may {
+            Some("ANY") | Some("EACH_PLAYER") => true,
+            Some("ACTIVE") => game.active == Some(seat),
+            Some("NOT_YOU") | Some("OPPONENT") => o.controller != seat,
+            Some("OWNER") => o.owner == seat,
+            Some("CONTROLLER_ATTACHED_TO") => o.attached_to.is_some_and(|(att, _)| game.obj(att).controller == seat),
+            Some("YOU") | None => o.zone == Zone::Graveyard || o.controller == seat,
+            Some(_) => o.controller == seat,
+        };
+        if !allowed_seat {
+            continue;
+        }
         if cards::cant_activate(game, seat, id, i) {
             continue;
         }
@@ -3655,8 +3673,15 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                         }
                         (i, m, a.mana_kind())
                     }
-                    AbilityDef::DynamicManaAbility { color, amount, .. } => {
-                        let n = game.value(amount, seat, *id, 0).max(0) as u32;
+                    AbilityDef::DynamicManaAbility { color, amount, cost, .. } => {
+                        let x = cost
+                            .iter()
+                            .find_map(|c| match c {
+                                CostDef::RemoveXCountersSourceCost { counter, .. } => Some(o.counter(counter).max(0)),
+                                _ => None,
+                            })
+                            .unwrap_or(0);
+                        let n = game.value(amount, seat, *id, x).max(0) as u32;
                         let mana = color.map_or(Mana { colorless: n, ..Mana::default() }, |c| Mana::of(c, n));
                         (i, mana, a.mana_kind())
                     }
@@ -11254,6 +11279,27 @@ fn activate_mana_paying(
             CostDef::RemoveCountersSourceCost { counter } => {
                 game.obj_mut(id).add_counters(&counter.name, -counter.amount)
             }
+            CostDef::RemoveXCountersSourceCost { counter, min } => {
+                let max = game.obj(id).counter(&counter).max(0);
+                let x = if max <= min {
+                    min
+                } else {
+                    loop {
+                        match ask(game, d, seat, &Query::Amount { min, max }) {
+                            Answer::Int(n) if (min..=max).contains(&n) => break n,
+                            Answer::Stop => return false,
+                            _ => {}
+                        }
+                    }
+                };
+                if x > 0 {
+                    game.obj_mut(id).add_counters(&counter, -x);
+                }
+                if let AbilityDef::DynamicManaAbility { color, amount, .. } = &def.abilities[i] {
+                    let n = game.value(amount, seat, id, x).max(0) as u32;
+                    m = color.map_or(Mana { colorless: n, ..Mana::default() }, |c| Mana::of(c, n));
+                }
+            }
             CostDef::UntapSourceCost => untap_permanent(game, id),
             _ => {}
         }
@@ -17628,6 +17674,57 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::ExileThenReturnDrawIfEffect { filter } => {
+                let gone: Vec<ObjId> = legal
+                    .iter()
+                    .flatten()
+                    .filter_map(|t| match t {
+                        Target::Obj(o) if game.obj(*o).zone == Zone::Battlefield => Some(*o),
+                        _ => None,
+                    })
+                    .collect();
+                for o in &gone {
+                    game.move_to(*o, Zone::Exile);
+                }
+                let mut returned = Vec::new();
+                for o in with_merged(game, &gone) {
+                    if game.obj(o).zone == Zone::Exile && !game.obj(o).token {
+                        let owner = game.obj(o).owner;
+                        enter_battlefield(game, d, o, owner, false);
+                        if game.obj(o).zone == Zone::Battlefield {
+                            returned.push(o);
+                        }
+                    }
+                }
+                if returned.iter().any(|o| game.filter_matches(filter, controller, Some(source.0), *o)) {
+                    draw(game, controller, 1);
+                }
+            }
+            EffectDef::FlipSourceEffect { token } => {
+                let (o, zcc) = source;
+                if game.obj(o).zone == Zone::Battlefield && game.obj(o).zcc == zcc && !game.obj(o).flipped {
+                    let prev_name = game.obj(o).name().to_string();
+                    let cur = game.obj(o).def.clone();
+                    let mut flipped_def = (*cur).clone();
+                    flipped_def.name = token.name.clone();
+                    flipped_def.colors = token.colors.clone();
+                    flipped_def.types = token.types.clone();
+                    flipped_def.subtypes = token.subtypes.clone();
+                    flipped_def.supertypes = token.supertypes.clone();
+                    flipped_def.abilities = token.abilities.clone();
+                    flipped_def.power = token.power;
+                    flipped_def.toughness = token.toughness;
+                    let obj = game.obj_mut(o);
+                    if obj.printed_def.is_none() {
+                        obj.printed_def = Some(cur);
+                    }
+                    obj.def = Arc::new(flipped_def);
+                    obj.flipped = true;
+                    if log::kept(game) {
+                        log::inform(game, format!("{} flips {}", controller, prev_name));
+                    }
+                }
+            }
             EffectDef::ExileThenReturnUnderTargetEffect { your_control, tapped, attacking, p1p1 } => {
                 // `ExileThenReturnTargetEffect`: exiled together, then each card returned in turn (`PutCards.moveCard`)
                 let gone: Vec<ObjId> =
@@ -21208,12 +21305,16 @@ fn apply_each_effect(
             }
             EffectDef::CreateEndOfCombatDelayedEffect { effects, rule, copy_targets } => {
                 let fixed: Vec<(ObjId, u32)> = if *copy_targets {
-                    legal
-                        .first()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|t| if let Target::Obj(o) = t { Some((*o, game.obj(*o).zcc)) } else { None })
-                        .collect()
+                    if !objs.is_empty() {
+                        objs.iter().map(|o| (*o, game.obj(*o).zcc)).collect()
+                    } else {
+                        legal
+                            .first()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|t| if let Target::Obj(o) = t { Some((*o, game.obj(*o).zcc)) } else { None })
+                            .collect()
+                    }
                 } else {
                     Vec::new()
                 };
