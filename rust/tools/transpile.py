@@ -571,6 +571,9 @@ CUSTOM = {
     'RedcapMeleeEffect': lambda: {'class': 'RedcapMeleeEffect'},
     'BecomesMonarchSourceEffect': lambda: {'class': 'BecomesMonarchSourceEffect'},
     'BecomesMonarchTargetEffect': lambda: {'class': 'BecomesMonarchTargetEffect'},
+    'TakeTheInitiativeEffect': lambda: {'class': 'TakeTheInitiativeEffect'},
+    'TheRingTemptsYouEffect': lambda: {'class': 'TheRingTemptsYouEffect'},
+    'ClashEffect': lambda: {'class': 'ClashEffect'},
     'SkipDrawStepEffect': lambda: {'class': 'SkipDrawStepEffect'},
     'GoadAttachedEffect': lambda: {'class': 'GoadAttachedEffect'},
     'RamThroughEffect': lambda: {'class': 'RamThroughEffect'},
@@ -983,6 +986,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'TwoOrMoreOpponentsCondition.instance': {'c': 'never'},
               'FlippedCondition.instance': {'c': 'flipped'},
               'MonarchIsSourceControllerCondition.instance': {'c': 'you_are_monarch'},
+              'HaveInitiativeCondition.instance': {'c': 'have_initiative'},
               'PairedCondition.instance': {'c': 'paired'},
               'OpponentHasMoreLifeCondition.instance': {'c': 'opponent_more_life'},
               'DrewTwoOrMoreCardsCondition.instance': {'c': 'drew_cards', 'n': 2},
@@ -4974,6 +4978,14 @@ class Translator:
         attachment = ('AttachmentType.AURA', 'AttachmentType.EQUIPMENT')
         # `GainAbilityAttachedEffect(ability, AURA, WhileOnBattlefield, null, "land")`: the last only names what's
         # enchanted in its text
+        if cls == 'GainAbilityPairedEffect' and len(args) in (1, 2):
+            ab = self.ability(args[0])
+            if isinstance(ab, dict) and isinstance(ab.get('rule'), str):
+                ab['rule'] = ab['rule'].replace('{this}', 'this creature')
+            return {'class': 'GainAbilityPairedEffect', 'ability': ab}
+        if cls == 'DoIfClashWonEffect' and len(args) in (1, 2):
+            tp = len(args) == 2 and args[1].strip() == 'true'
+            return {'class': 'DoIfClashWonEffect', 'effect': self.effect(args[0]), 'set_target_pointer': tp}
         if cls == 'GainAbilityAttachedEffect' and len(args) == 5 and args[1] in attachment \
                 and args[2] == 'Duration.WhileOnBattlefield' and args[3] == 'null' and text(args[4]):
             return gains('GainAbilityAttachedEffect', self.ability(args[0]))
@@ -7902,6 +7914,8 @@ class Translator:
             return {'class': cls, 'java': cls, 'costs': [self.cost(args[0])], 'condition': self.condition(args[1])}
         # "you may pay {cost} rather than pay this spell's mana cost" (if the condition holds); costs added to it with
         # `addCost` are paid with it
+        if cls == 'AlternativeCostSourceAbility' and n == 2 and args[0].strip() == 'null':
+            return {'class': cls, 'java': cls, 'costs': [], 'condition': self.condition(args[1])}
         if cls == 'AlternativeCostSourceAbility' and n in (1, 2) and args[0].startswith('new ') \
                 and not re.match(r'new \w+Condition\b', args[0]):
             out = {'class': cls, 'java': cls, 'costs': [self.cost(args[0])]}
@@ -10614,6 +10628,29 @@ def ability_statement(t, st, added):
             added.append({'class': 'RetraceAbility', 'java': 'RetraceAbility',
                           'rule': 'Retrace <i>(You may cast this card from your graveyard by discarding a land card in addition to paying its other costs.)</i>'})
             return True
+        if re.fullmatch(r'new AssistAbility\(\)', ','.join(args).strip()):
+            added.append({'class': 'AssistAbility', 'java': 'AssistAbility',
+                          'rule': "Assist <i>(Another player can help pay the generic mana of this spell's cost.)</i>"})
+            return True
+        if (e := re.fullmatch(r'new MoreThanMeetsTheEyeAbility\(this,"((?:\{[^"]*\})+)"\)', ','.join(args).strip())):
+            added.append({'class': 'MoreThanMeetsTheEyeAbility', 'java': 'MoreThanMeetsTheEyeAbility',
+                          'cost': e.group(1),
+                          'rule': f'More Than Meets the Eye {e.group(1)} <i>(You may cast this card converted for {e.group(1)}.)</i>'})
+            return True
+        if (e := re.fullmatch(r'new SquadAbility\((.*)\)', ','.join(args).strip(), re.S)):
+            raw = e.group(1).strip()
+            if (mc := re.fullmatch(r'new ManaCostsImpl<>\("((?:\{[^"]*\})+)"\)', raw)):
+                added.append({'class': 'SquadAbility', 'java': 'SquadAbility', 'cost': mc.group(1),
+                              'rule': f'Squad {mc.group(1)}'})
+                return True
+            if (gc := re.fullmatch(r'new GenericManaCost\((\d+)\)', raw)):
+                added.append({'class': 'SquadAbility', 'java': 'SquadAbility', 'cost': '{' + gc.group(1) + '}',
+                              'rule': f'Squad {{{gc.group(1)}}}'})
+                return True
+            if raw.startswith('new '):
+                added.append({'class': 'SquadAbility', 'java': 'SquadAbility', 'costs': [t.cost(raw)],
+                              'rule': 'Squad'})
+                return True
         if (e := re.fullmatch(r'new MultikickerAbility\("(\{[^"]*\})"\)', ','.join(args).strip())):
             added.append({'class': 'KickerAbility', 'java': 'MultikickerAbility', 'cost': e.group(1),
                           'multi': True, 'rule': f'Multikicker {e.group(1)}'})
@@ -10916,6 +10953,10 @@ def in_java_order(java_abilities, added):
                 and abilities and abilities[-1].get('class') == 'GiftAbility':
             abilities.append({'class': 'TriggeredAbility', 'on': {'e': 'enters'}, 'effects': [{'class': 'GiveGiftEffect'}],
                               'optional': False, 'condition': {'c': 'gift_promised'}, 'rule': fact['rule']})
+            continue
+        if fact['class'] == 'SquadTriggerAbility':
+            abilities.append({'class': 'TriggeredAbility', 'on': {'e': 'squad_enters'},
+                              'effects': [{'class': 'SquadEffectETB'}], 'optional': False, 'rule': fact['rule']})
             continue
         match = next((a for a in added if a.get('java', a['class']) == fact['class']), None)
         if match is None:

@@ -323,6 +323,10 @@ pub struct Obj {
     pub flipped: bool,
     /// soulbond partner `(ObjId, zcc)` while both remain creatures on the battlefield under the same controller
     pub paired_with: Option<(ObjId, u32)>,
+    /// whether this creature is its controller's Ring-bearer
+    pub ring_bearer: bool,
+    /// how many times this permanent's squad cost was paid
+    pub squad_count: i32,
     /// a Room permanent's doors, left and right: unlocked or not
     pub doors: [bool; 2],
     /// the half of a Room cast (0 left, 1 right): its door unlocks as the Room enters
@@ -634,6 +638,10 @@ pub struct Player {
     pub sideboard: usize,
     /// the names of the dungeons it completed this game (`CompletedDungeonWatcher`)
     pub completed_dungeons: Vec<String>,
+    /// how many times the Ring has tempted this player (`TemptedByTheRingWatcher`)
+    pub tempted_count: u32,
+    /// this player's `The Ring` emblem in the command zone
+    pub ring_emblem: Option<ObjId>,
     /// the sideboard's cards, when the game knows them (shadow games' `sideboardCards`), in Java's order: what
     /// Learn can reveal
     pub outside: Vec<ObjId>,
@@ -876,6 +884,8 @@ pub struct StackItem {
     pub controller: Seat,
     /// the times its replicate cost was paid
     pub replicated: u32,
+    /// the times its squad cost was paid
+    pub squad: i32,
     /// the chosen targets, per target of the spell or ability (a target can take several, "up to two")
     pub targets: Vec<Vec<Target>>,
     /// each object target's zone-change count when it was chosen (0 for players)
@@ -1041,6 +1051,7 @@ impl StackItem {
             card,
             controller,
             replicated: 0,
+            squad: 0,
             targets: Vec::new(),
             target_zcc: Vec::new(),
             ability: None,
@@ -1245,6 +1256,8 @@ pub struct Game {
     pub day: Option<bool>,
     /// the current monarch, if anyone has become the monarch
     pub monarch: Option<Seat>,
+    /// the player who currently has the initiative, if anyone has taken it
+    pub initiative: Option<Seat>,
     /// creatures assigning no combat damage: `(ObjId, zcc, end_of_combat)`
     pub no_combat_damage: Vec<(ObjId, u32, bool)>,
     pub step: Option<Step>,
@@ -1904,6 +1917,10 @@ impl Game {
     pub fn has_supertype(&self, id: ObjId, s: &str) -> bool {
         let o = self.obj(id);
         o.def.supertypes.iter().any(|x| x == s)
+            || (s == "LEGENDARY"
+                && o.zone == Zone::Battlefield
+                && o.ring_bearer
+                && self.player(o.controller).tempted_count >= 1)
             || (o.zone == Zone::Battlefield && crate::rules::cards::has_supertype(self, id, s))
     }
 
@@ -2071,6 +2088,7 @@ impl Game {
             returning: Vec::new(),
             day: None,
             monarch: None,
+            initiative: None,
             no_combat_damage: Vec::new(),
             damaged_batch: Vec::new(),
             player_damage_batch: Vec::new(),
@@ -2442,6 +2460,8 @@ impl Game {
             transformed_in_place: false,
             flipped: false,
             paired_with: None,
+            ring_bearer: false,
+            squad_count: 0,
             doors: [false; 2],
             room_cast: None,
             fused_cast: false,
@@ -2587,6 +2607,7 @@ impl Game {
             Pred::NoManaSpent => self.obj(id).mana_spent == 0,
             Pred::KickedSpell => self.stack.iter().any(|i| i.card == id && i.ability.is_none() && i.kicked),
             Pred::Paired { v } => self.obj(id).paired_with.is_some() == *v,
+            Pred::RingBearer => self.obj(id).ring_bearer,
             Pred::TargetsPermanent { filter } => self.stack.iter().any(|i| {
                 i.card == id
                     && i.ability.is_none()
@@ -4706,6 +4727,7 @@ impl Game {
             Condition::SourceIsEnchantment => self.has_type(source, CardType::Enchantment),
             Condition::AttackedThisStep => self.battlefield.iter().any(|o| self.obj(*o).attacking == Some(you)),
             Condition::YouAreMonarch => self.monarch == Some(you),
+            Condition::HaveInitiative => self.initiative == Some(you),
             Condition::Paired => self.obj(source).zone == Zone::Battlefield && self.obj(source).paired_with.is_some(),
             Condition::SoulbondSelfCanPair => {
                 let s = self.obj(source);
@@ -4908,6 +4930,14 @@ impl Game {
             }
             EffectDef::GainAbilityAttachedEffect { ability: given } => {
                 **given == *ability && self.attached(src) == Some(id)
+            }
+            EffectDef::GainAbilityPairedEffect { ability: given } => {
+                **given == *ability
+                    && self.obj(src).paired_with.is_some_and(|(other, oz)| {
+                        self.obj(other).zone == Zone::Battlefield
+                            && self.obj(other).zcc == oz
+                            && (id == src || id == other)
+                    })
             }
             EffectDef::ConditionalContinuousEffect { effect, condition } => {
                 self.static_gives(effect, src, you, id, ability) && self.condition_holds(Some(condition), you, src)
@@ -5949,6 +5979,8 @@ impl Game {
             o.transformed_in_place = false;
             o.flipped = false;
             o.paired_with = None;
+            o.ring_bearer = false;
+            o.squad_count = 0;
             o.play_tax = 0;
             o.play_cost = None;
             o.play_tapped = false;
@@ -6322,7 +6354,8 @@ fn given_ability(e: &EffectDef) -> Option<&AbilityDef> {
         EffectDef::GainAbilityAllEffect { ability, .. }
         | EffectDef::GainAbilityControlledEffect { ability, .. }
         | EffectDef::GainAbilitySourceEffect { ability, .. }
-        | EffectDef::GainAbilityAttachedEffect { ability } => Some(ability),
+        | EffectDef::GainAbilityAttachedEffect { ability }
+        | EffectDef::GainAbilityPairedEffect { ability } => Some(ability),
         EffectDef::ConditionalContinuousEffect { effect, .. } => given_ability(effect),
         _ => None,
     }

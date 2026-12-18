@@ -810,6 +810,31 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         }
                     }
                 }
+                // The Ring (level 2): whenever your Ring-bearer attacks, draw a card, then discard a card
+                // (registered before permanent attack triggers so it ends up above them on the stack)
+                for a in &all {
+                    let ctrl = game.obj(*a).controller;
+                    if game.obj(*a).ring_bearer && game.player(ctrl).tempted_count >= 2 {
+                        let ring_obj = game.player(ctrl).ring_emblem.unwrap_or(*a);
+                        let delayed = Delayed {
+                            rule: "Whenever your Ring-bearer attacks, draw a card, then discard a card.".into(),
+                            sacrifice: Vec::new(),
+                            warp_exile: Vec::new(),
+                            effects: vec![EffectDef::DrawDiscardControllerEffect {
+                                draw: 1,
+                                discard: 1,
+                                optional: false,
+                            }],
+                            source_zcc: 0,
+                            fixed: Vec::new(),
+                            return_tapped: Vec::new(),
+                            targets: Vec::new(),
+                            condition: None,
+                        };
+                        game.pending
+                            .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(ring_obj, ctrl) });
+                    }
+                }
                 game.pending.extend(fired);
                 // DEFENDER_ATTACKED: the creatures attacking the defending player (not a planeswalker)
                 let at_player: Vec<(ObjId, u32)> = all
@@ -1091,6 +1116,34 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     targets: vec![vec![Target::Player(active)]],
                     target_zcc: vec![vec![0]],
                     ..StackItem::spell(monarch_obj, active)
+                });
+            }
+            if step == Step::Upkeep && game.initiative == Some(active) {
+                let init_obj = game
+                    .command
+                    .iter()
+                    .copied()
+                    .find(|o| game.obj(*o).def.name == "The Initiative")
+                    .unwrap_or(ObjId(0));
+                let init_ctrl = game.obj(init_obj).controller;
+                let delayed = Delayed {
+                    rule:
+                        "Whenever you take the initiative and at the beginning of your upkeep, venture into Undercity."
+                            .into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::InitiativeUndercityEffect],
+                    source_zcc: 0,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.pending.push(StackItem {
+                    delayed: Some(Arc::new(delayed)),
+                    targets: vec![vec![Target::Player(active)]],
+                    target_zcc: vec![vec![0]],
+                    ..StackItem::spell(init_obj, init_ctrl)
                 });
             }
             // `PreCombatMainStep.beginStep`: the Sagas' lore counters after the step's `PRE` event, so their chapter
@@ -1811,6 +1864,7 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
             || warp(game, seat, *id).is_some()
             || cleave(game, seat, *id).is_some()
             || overload(game, seat, *id).is_some()
+            || more_than_meets_the_eye(game, seat, *id).is_some()
             || blitz(game, seat, *id).is_some()
             || morph(game, seat, *id).is_some()
             || prototype(game, seat, *id).is_some()
@@ -2169,6 +2223,7 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                         warp(game, seat, id).map(|x| x.0),
                         cleave(game, seat, id).map(|x| x.0),
                         overload(game, seat, id).map(|x| x.0),
+                        more_than_meets_the_eye(game, seat, id).map(|x| x.0),
                         blitz(game, seat, id).map(|x| x.0),
                         morph(game, seat, id).map(|x| x.0),
                         prototype(game, seat, id).map(|x| x.0),
@@ -2775,19 +2830,30 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
         && {
             // Java's playable check counts conditional mana for any spell (the payment then enforces it)
             game.paying_for.set(Some(ANY_SPELL));
+            let assist_max = if def.abilities.iter().any(|a| matches!(a, AbilityDef::AssistAbility { .. })) {
+                (0..game.seats())
+                    .filter(|s| *s != seat && !game.player(*s).lost)
+                    .map(|opp| {
+                        let (opts, _) = mana_options(game, opp, vec![], false);
+                        opts.iter().map(|src| src.iter().map(|m| m.total()).max().unwrap_or(0)).sum::<u32>()
+                    })
+                    .max()
+                    .unwrap_or(0)
+            } else {
+                0
+            };
             let pays = |cost: ManaCost| {
-                can_pay_extra(
+                let mut c = exile_from_hand_reduced(
                     game,
                     seat,
-                    &exile_from_hand_reduced(
-                        game,
-                        seat,
-                        id,
-                        def,
-                        harmonized(game, seat, def, modified_cost_of(game, seat, id, def, cost)),
-                    ),
-                    alternate_mana(game, seat, id, def),
-                )
+                    id,
+                    def,
+                    harmonized(game, seat, def, modified_cost_of(game, seat, id, def, cost)),
+                );
+                if assist_max > 0 {
+                    c.generic = c.generic.saturating_sub(assist_max);
+                }
+                can_pay_extra(game, seat, &c, alternate_mana(game, seat, id, def))
             };
             // an alternative cost counts too (`findActivatedAbilityFromAlternativeSourceCost`): evoke
             let evoke = def.abilities.iter().find_map(|a| match a {
@@ -3412,6 +3478,15 @@ fn overload(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef)> {
         return None;
     }
     let (k, def) = game.obj(id).def.overload()?;
+    castable(game, seat, id, &def).then_some((k, def))
+}
+
+/// More Than Meets the Eye: cast the card's back face from hand for its alternate mana cost.
+fn more_than_meets_the_eye(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef)> {
+    if game.obj(id).zone != Zone::Hand {
+        return None;
+    }
+    let (k, def) = game.obj(id).def.more_than_meets_the_eye()?;
     castable(game, seat, id, &def).then_some((k, def))
 }
 
@@ -5033,6 +5108,10 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         if let Some((k, _)) = &overload {
             options.push(*k);
         }
+        let mmt = more_than_meets_the_eye(game, seat, id);
+        if let Some((k, _)) = &mmt {
+            options.push(*k);
+        }
         let blitz = if zone == Zone::Hand { blitz(game, seat, id) } else { None };
         if let Some((k, _)) = &blitz {
             options.push(*k);
@@ -5157,6 +5236,17 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
             }
             if let Some((_, def)) = blitz.filter(|(k, _)| *k == index) {
                 cast_blitzed(game, d, seat, id, def);
+                return;
+            }
+            if let Some((_, def)) = mmt.filter(|(k, _)| *k == index) {
+                let before = game.clone();
+                let full = game.obj(id).def.clone();
+                let o = game.obj_mut(id);
+                o.front = Some(full);
+                o.def = Arc::new(def);
+                if !cast(game, d, seat, id) {
+                    *game = before;
+                }
                 return;
             }
             // `EmergeAbility.activate`: the permanent to sacrifice first, its mana value off the generic mana, the
@@ -6194,6 +6284,45 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             }
             if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
                 top.replicated = times;
+            }
+        }
+    }
+    // squad: `SquadAbility.addOptionalAdditionalCosts` asks again after each payment
+    for a in &def.abilities {
+        if let AbilityDef::SquadAbility { cost: more, costs: extra_costs, .. } = a {
+            let mana = if more.is_empty() { None } else { ManaCost::parse(more).ok() };
+            let mut times: i32 = 0;
+            loop {
+                if !extra_costs.iter().all(|c| can_pay_cost(game, seat, id, c)) {
+                    break;
+                }
+                let n = times + 1;
+                let cost_text = if !more.is_empty() { more.as_str() } else { "squad cost" };
+                let q = Query::YesNo {
+                    message: format!(
+                        "Pay {} {} ?",
+                        if n == 1 { "1 time".to_string() } else { format!("{n} times") },
+                        cost_text
+                    ),
+                };
+                let pay = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return false,
+                        _ => {}
+                    }
+                };
+                if !pay {
+                    break;
+                }
+                times += 1;
+                if let Some(k) = &mana {
+                    cost = cost.plus(k);
+                }
+                alternative_costs.extend(extra_costs.iter().cloned());
+            }
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.squad = times;
             }
         }
     }
@@ -12316,8 +12445,16 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
         // the X it was cast with, for its enters triggers (`GetXValue`)
         game.obj_mut(id).cast_x = item.x;
         game.obj_mut(id).kicked_costs = item.kicked_costs.clone();
+        game.obj_mut(id).squad_count = item.squad;
         let sneaked = game.obj_mut(id).sneak_defender.take();
         enter_battlefield(game, d, id, item.controller, item.kicked);
+        if item.squad > 0 && game.obj(id).zone == Zone::Battlefield {
+            let fired = game.triggers([id], |_, src, _, t| src == id && matches!(t, Trigger::SquadEnters));
+            for mut t in fired {
+                t.x = item.squad;
+                game.pending.push(t);
+            }
+        }
         if let Some((defender, pw)) = sneaked {
             sneak_enters(game, id, item.controller, defender, pw);
         }
@@ -12708,6 +12845,9 @@ fn unattach_equipment(game: &mut Game) -> bool {
 fn set_controller(game: &mut Game, id: ObjId, to: Seat) {
     remove_from_combat(game, id);
     let o = game.obj_mut(id);
+    if o.controller != to {
+        o.ring_bearer = false;
+    }
     o.controller = to;
     o.sick = true;
 }
@@ -13124,6 +13264,26 @@ fn refresh_land_types(game: &mut Game) {
                         {
                             if let Some(to) = game.attached(*id) {
                                 granted.push((to, (**ability).clone(), Some((*id, game.obj(*id).zcc))));
+                            }
+                        }
+                        EffectDef::GainAbilityPairedEffect { ability }
+                            if ability.mana().is_some()
+                                || matches!(
+                                    **ability,
+                                    AbilityDef::SimpleActivatedAbility { .. }
+                                        | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                        | AbilityDef::TriggeredAbility { .. }
+                                ) =>
+                        {
+                            if let Some((other, oz)) = game.obj(*id).paired_with {
+                                if game.obj(other).zone == Zone::Battlefield && game.obj(other).zcc == oz {
+                                    let mut ab = (**ability).clone();
+                                    if let AbilityDef::TriggeredAbility { rule, .. } = &mut ab {
+                                        *rule = rule.replace("{this}", "this creature");
+                                    }
+                                    granted.push((*id, ab.clone(), None));
+                                    granted.push((other, ab, None));
+                                }
                             }
                         }
                         // Bootleggers' Stash: lands you control have "{T}: Create a Treasure token."
@@ -22559,7 +22719,129 @@ fn apply_each_effect(
                     }
                 }
             }
-            EffectDef::CantGainLifeOpponentsEffect | EffectDef::CantBeBlockedByMoreThanOneAllEffect { .. } => {}
+            EffectDef::SquadEffectETB => {
+                if item.x > 0 {
+                    token_copy_modified(game, d, source.0, controller, item.x as u32, &|_| {});
+                }
+            }
+            EffectDef::SacrificeTargetAtEndOfCombatEffect => {
+                let targets = if !legal.is_empty() { legal.to_vec() } else { item.targets.clone() };
+                let zccs = item.target_zcc.clone();
+                let delayed = Delayed {
+                    rule: "At end of combat, that permanent's controller sacrifices it.".into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::SacrificeTargetEffect],
+                    source_zcc: source.1,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.at_end_of_combat.push(StackItem {
+                    delayed: Some(Arc::new(delayed)),
+                    targets,
+                    target_zcc: zccs,
+                    ..StackItem::spell(source.0, controller)
+                });
+            }
+            EffectDef::TakeTheInitiativeEffect => {
+                let p = match legal.first().and_then(|l| l.first()).copied() {
+                    Some(Target::Player(p)) => p,
+                    _ => match item.targets.first().and_then(|l| l.first()).copied() {
+                        Some(Target::Player(p)) => p,
+                        _ => controller,
+                    },
+                };
+                set_initiative(game, p);
+            }
+            EffectDef::InitiativeUndercityEffect => {
+                let p = match legal.first().and_then(|l| l.first()).copied() {
+                    Some(Target::Player(p)) => p,
+                    _ => match item.targets.first().and_then(|l| l.first()).copied() {
+                        Some(Target::Player(p)) => p,
+                        _ => controller,
+                    },
+                };
+                if !venture_with(game, d, p, true) {
+                    return;
+                }
+            }
+            EffectDef::ThroneOfTheDeadThreeEffect => {
+                let top: Vec<ObjId> = game.player(controller).library.iter().take(10).copied().collect();
+                if !top.is_empty() {
+                    let shown: Vec<(ObjId, Zone)> = top.iter().map(|c| (*c, Zone::Library)).collect();
+                    game.revealed.push(crate::state::Revealed {
+                        source: source.0,
+                        zcc: source.1,
+                        paren: false,
+                        cards: shown,
+                    });
+                    let creatures: Vec<ObjId> =
+                        top.iter().copied().filter(|c| game.obj(*c).def.is(CardType::Creature)).collect();
+                    let picked = match creatures.len() {
+                        0 => None,
+                        1 => Some(creatures[0]),
+                        _ => {
+                            let Some(c) =
+                                choose_cards_rounds_rule(game, d, controller, &creatures, 1, 1, "a creature card")
+                            else {
+                                return;
+                            };
+                            c.into_iter().next()
+                        }
+                    };
+                    if let Some(c) = picked {
+                        enter_battlefield(game, d, c, controller, false);
+                        if game.obj(c).zone == Zone::Battlefield {
+                            add_counters_by(game, c, "+1/+1", 3, Some(controller));
+                            let zcc = game.obj(c).zcc;
+                            Arc::make_mut(&mut game.grants).push(Grant {
+                                target: c,
+                                zcc,
+                                ability: AbilityDef::HexproofAbility,
+                                until_end_of_turn: false,
+                                until_turn_of: Some(controller),
+                            });
+                        }
+                    }
+                    let mut library = std::mem::take(&mut game.player_mut(controller).library);
+                    game.rng.shuffle(&mut library);
+                    game.player_mut(controller).library = library;
+                }
+            }
+            EffectDef::TheRingTemptsYouEffect => {
+                if !tempt_with_the_ring(game, d, controller) {
+                    return;
+                }
+            }
+            EffectDef::ClashEffect => {
+                if do_clash(game, d, controller, source).is_none() {
+                    return;
+                }
+            }
+            EffectDef::DoIfClashWonEffect { effect, set_target_pointer } => {
+                let Some((won, opp)) = do_clash(game, d, controller, source) else { return };
+                if won {
+                    let mut sub = item.clone();
+                    let sub_legal;
+                    let pass_legal = if *set_target_pointer {
+                        sub.targets = vec![vec![Target::Player(opp)]];
+                        sub.target_zcc = vec![vec![0]];
+                        sub_legal = vec![vec![Target::Player(opp)]];
+                        sub_legal.as_slice()
+                    } else {
+                        legal
+                    };
+                    apply_effects(game, d, &sub, std::slice::from_ref(effect.as_ref()), pass_legal, source);
+                    if d.stopped() {
+                        return;
+                    }
+                }
+            }
+            EffectDef::CantGainLifeOpponentsEffect
+            | EffectDef::CantBeBlockedByMoreThanOneAllEffect { .. }
+            | EffectDef::GainAbilityPairedEffect { .. } => {}
             // "you gain hexproof until end of turn": `Game::player_has` reads it there
             EffectDef::GainAbilityControllerEffect { until_end_of_turn: true, .. }
             | EffectDef::PreventAllDamageByAllPermanentsEffect { .. } => {
@@ -26073,11 +26355,15 @@ fn complete_dungeon(game: &mut Game, id: ObjId) {
 /// moves to the first room or the next one, asking which of two (`DungeonRoom.chooseNextRoom`), and that room's
 /// ability triggers (`ROOM_ENTERED`). False: the decider stopped.
 fn venture(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
+    venture_with(game, d, seat, false)
+}
+
+fn venture_with(game: &mut Game, d: &mut dyn Decider, seat: Seat, force_undercity: bool) -> bool {
     // `VENTURE`, replaced by a rule-modifying effect (Keen-Eared Sentry): nothing happens
     if cards::cant_venture(game, seat) {
         return true;
     }
-    let ok = venture_rooms(game, d, seat);
+    let ok = venture_rooms_with(game, d, seat, force_undercity);
     // `VENTURED`
     if ok {
         game.watch.ventured.push(seat);
@@ -26086,7 +26372,7 @@ fn venture(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
 }
 
 /// `ventureIntoDungeon` after its `VENTURE` event: the dungeon and the room
-fn venture_rooms(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
+fn venture_rooms_with(game: &mut Game, d: &mut dyn Decider, seat: Seat, force_undercity: bool) -> bool {
     let current = player_dungeon(game, seat);
     let id = match current.filter(|c| dungeon_has_next_room(game, *c)) {
         Some(c) => c,
@@ -26094,19 +26380,23 @@ fn venture_rooms(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
             if let Some(c) = current {
                 complete_dungeon(game, c);
             }
-            let names: Vec<String> = crate::card::dungeons().iter().map(|x| x.def.name.clone()).collect();
-            if names.is_empty() {
-                return true;
-            }
-            let q = Query::Choice { message: "Choose a dungeon to venture into".into(), choices: names.clone() };
-            let name = loop {
-                match ask(game, d, seat, &q) {
-                    Answer::Text(t) if names.contains(&t) => break t,
-                    Answer::Stop => return false,
-                    _ => {}
+            let name = if force_undercity {
+                "Undercity".to_string()
+            } else {
+                let names: Vec<String> = crate::card::dungeons().iter().map(|x| x.def.name.clone()).collect();
+                if names.is_empty() {
+                    return true;
                 }
-                if d.stopped() {
-                    return false;
+                let q = Query::Choice { message: "Choose a dungeon to venture into".into(), choices: names.clone() };
+                loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Text(t) if names.contains(&t) => break t,
+                        Answer::Stop => return false,
+                        _ => {}
+                    }
+                    if d.stopped() {
+                        return false;
+                    }
                 }
             };
             let Some(def) = crate::card::dungeon(&name).map(|x| x.def.clone()) else { return true };
@@ -26858,6 +27148,57 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
                 target_zcc: vec![vec![0]],
                 ..StackItem::spell(source, p)
             });
+        }
+        // Initiative: whenever one or more creatures a player controls deal combat damage to the initiative holder
+        if combat && amount > 0 && game.initiative == Some(p) && game.has_type(source, CardType::Creature) {
+            let attacker_ctrl = game.obj(source).controller;
+            let rule = "Whenever one or more creatures a player controls deal combat damage to the player who has the initiative, the controller of those creatures takes the initiative.";
+            let already = game.pending.iter().any(|item| {
+                item.delayed.as_ref().is_some_and(|d| d.rule == rule)
+                    && item.targets.first().and_then(|t| t.first()) == Some(&Target::Player(attacker_ctrl))
+            });
+            if !already {
+                let init_obj =
+                    game.command.iter().copied().find(|o| game.obj(*o).def.name == "The Initiative").unwrap_or(source);
+                let init_ctrl = game.obj(init_obj).controller;
+                let delayed = Delayed {
+                    rule: rule.into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::TakeTheInitiativeEffect],
+                    source_zcc: 0,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.pending.push(StackItem {
+                    delayed: Some(Arc::new(delayed)),
+                    targets: vec![vec![Target::Player(attacker_ctrl)]],
+                    target_zcc: vec![vec![0]],
+                    ..StackItem::spell(init_obj, init_ctrl)
+                });
+            }
+        }
+        // The Ring (level 4): whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life
+        if combat && amount > 0 && game.obj(source).ring_bearer {
+            let ctrl = game.obj(source).controller;
+            if game.player(ctrl).tempted_count >= 4 {
+                let ring_obj = game.player(ctrl).ring_emblem.unwrap_or(source);
+                let delayed = Delayed {
+                    rule: "Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life."
+                        .into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::LoseLifeOpponentsEffect { amount: Amount::Fixed(3) }],
+                    source_zcc: 0,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(ring_obj, ctrl) });
+            }
         }
         // `DamagedPlayer`: a card's own `DAMAGED_PLAYER` trigger, its check on the source (`entering`)
         if amount > 0 {
@@ -27701,8 +28042,9 @@ pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
     {
         return false;
     }
-    // skulk: not by a creature with greater power
-    if game.has_ability(attacker, &AbilityDef::SkulkAbility)
+    // skulk / Ring-bearer level 1: not by a creature with greater power
+    if (game.has_ability(attacker, &AbilityDef::SkulkAbility)
+        || (game.obj(attacker).ring_bearer && game.player(game.obj(attacker).controller).tempted_count >= 1))
         && game.power_toughness(blocker).0 > game.power_toughness(attacker).0
     {
         return false;
@@ -28054,6 +28396,32 @@ fn block_triggers(game: &mut Game) {
                 t.target_zcc = vec![vec![0]];
             }
             game.pending.push(t);
+        }
+        // The Ring (level 3): whenever your Ring-bearer becomes blocked by a creature, that creature's controller
+        // sacrifices it at end of combat
+        if game.obj(a).ring_bearer && game.player(ctrl).tempted_count >= 3 {
+            let ring_obj = game.player(ctrl).ring_emblem.unwrap_or(a);
+            for b in &blockers {
+                let bz = game.obj(*b).zcc;
+                let delayed = Delayed {
+                    rule: "Whenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat."
+                        .into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::SacrificeTargetAtEndOfCombatEffect],
+                    source_zcc: 0,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.pending.push(StackItem {
+                    delayed: Some(Arc::new(delayed)),
+                    targets: vec![vec![Target::Obj(*b)]],
+                    target_zcc: vec![vec![bz]],
+                    ..StackItem::spell(ring_obj, ctrl)
+                });
+            }
         }
     }
     for b in all_blockers {
@@ -29691,6 +30059,216 @@ pub fn set_monarch(game: &mut Game, seat: Seat) {
     if log::kept(game) {
         log::inform(game, format!("{} is the monarch", seat));
     }
+}
+
+pub fn initiative_def() -> Arc<CardDef> {
+    static DEF: std::sync::OnceLock<Arc<CardDef>> = std::sync::OnceLock::new();
+    DEF.get_or_init(|| {
+        let json: crate::card::CardJson =
+            serde_json::from_str(r#"{"name": "The Initiative", "types": [], "abilities": []}"#)
+                .expect("the initiative designation");
+        Arc::new(CardDef::from_json(json).expect("the initiative designation"))
+    })
+    .clone()
+}
+
+pub fn set_initiative(game: &mut Game, seat: Seat) {
+    let init_obj = match game.command.iter().copied().find(|o| game.obj(*o).def.name == "The Initiative") {
+        Some(id) => id,
+        None => {
+            let id = game.create_obj(initiative_def(), seat, Zone::Library);
+            game.obj_mut(id).trigger_order = (1 << 32) + id.0 as u64;
+            game.move_to(id, Zone::Command);
+            id
+        }
+    };
+    game.initiative = Some(seat);
+    if log::kept(game) {
+        log::inform(game, format!("{} takes the initiative", log::player(seat)));
+    }
+    let init_ctrl = game.obj(init_obj).controller;
+    let delayed = Delayed {
+        rule: "Whenever you take the initiative and at the beginning of your upkeep, venture into Undercity.".into(),
+        sacrifice: Vec::new(),
+        warp_exile: Vec::new(),
+        effects: vec![EffectDef::InitiativeUndercityEffect],
+        source_zcc: 0,
+        fixed: Vec::new(),
+        return_tapped: Vec::new(),
+        targets: Vec::new(),
+        condition: None,
+    };
+    game.pending.push(StackItem {
+        delayed: Some(Arc::new(delayed)),
+        targets: vec![vec![Target::Player(seat)]],
+        target_zcc: vec![vec![0]],
+        ..StackItem::spell(init_obj, init_ctrl)
+    });
+}
+
+pub fn ring_emblem_def() -> Arc<CardDef> {
+    static DEF: std::sync::OnceLock<Arc<CardDef>> = std::sync::OnceLock::new();
+    DEF.get_or_init(|| {
+        let json: crate::card::CardJson =
+            serde_json::from_str(r#"{"name": "The Ring", "types": [], "abilities": []}"#).expect("the ring emblem");
+        Arc::new(CardDef::from_json(json).expect("the ring emblem"))
+    })
+    .clone()
+}
+
+fn tempt_with_the_ring(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
+    let current =
+        game.battlefield.iter().copied().find(|id| game.obj(*id).controller == seat && game.obj(*id).ring_bearer);
+    let ids: Vec<ObjId> = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|id| game.obj(*id).controller == seat && game.has_type(*id, CardType::Creature))
+        .collect();
+    if ids.is_empty() {
+        if log::kept(game) {
+            log::inform(game, format!("{} has no creature to be Ring-bearer.", log::player(seat)));
+        }
+    } else {
+        let chosen = if ids.len() == 1 {
+            Some(ids[0])
+        } else {
+            let must = current.is_none_or(|c| !game.has_type(c, CardType::Creature));
+            let choosing = if must {
+                true
+            } else {
+                let Some(yes) = choose_use(game, d, seat, "Choose a new Ring-bearer?") else { return false };
+                yes
+            };
+            if choosing {
+                let Some(picked) = choose_cards(game, d, seat, &ids, &ids, 1, 1, "to be your Ring-bearer") else {
+                    return false;
+                };
+                picked.into_iter().next()
+            } else {
+                current
+            }
+        };
+        if let Some(new_bearer) = chosen {
+            if current != Some(new_bearer) {
+                for id in game.battlefield.clone().iter().copied() {
+                    if game.obj(id).controller == seat && game.obj(id).ring_bearer {
+                        game.obj_mut(id).ring_bearer = false;
+                    }
+                }
+                game.obj_mut(new_bearer).ring_bearer = true;
+                if log::kept(game) {
+                    log::inform(
+                        game,
+                        format!("{} has chosen {} as Ring-bearer.", log::player(seat), log::object(game, new_bearer)),
+                    );
+                }
+            }
+            let sources = game.trigger_sources();
+            let fired = game.triggers(sources, |_, _, you, t| you == seat && matches!(t, Trigger::RingBearerChosen));
+            game.pending.extend(fired);
+        }
+    }
+    if game.player(seat).ring_emblem.is_none() {
+        let id = game.create_obj(ring_emblem_def(), seat, Zone::Library);
+        game.obj_mut(id).trigger_order = (1 << 32) + id.0 as u64;
+        game.move_to(id, Zone::Command);
+        game.player_mut(seat).ring_emblem = Some(id);
+    }
+    let count = game.player(seat).tempted_count;
+    if log::kept(game) {
+        let msg = match count {
+            0 => Some("Your Ring-bearer is legendary and can't be blocked by creatures with greater power."),
+            1 => Some("Whenever your Ring-bearer attacks, draw a card, then discard a card."),
+            2 => Some("Whenever your Ring-bearer becomes blocked by a creature, that creature's controller sacrifices it at end of combat."),
+            3 => Some("Whenever your Ring-bearer deals combat damage to a player, each opponent loses 3 life."),
+            _ => None,
+        };
+        if let Some(m) = msg {
+            log::inform(game, format!("{} gains a new Ring ability: \"{m}\"", log::player(seat)));
+        }
+    }
+    game.player_mut(seat).tempted_count = count + 1;
+    let sources = game.trigger_sources();
+    let fired = game.triggers(sources, |_, _, you, t| you == seat && matches!(t, Trigger::TemptedByRing));
+    game.pending.extend(fired);
+    true
+}
+
+fn do_clash(game: &mut Game, d: &mut dyn Decider, controller: Seat, source: (ObjId, u32)) -> Option<(bool, Seat)> {
+    let opps: Vec<Seat> = (0..game.seats()).filter(|s| *s != controller && !game.player(*s).lost).collect();
+    if opps.is_empty() {
+        return Some((false, controller));
+    }
+    let opp = {
+        let q = Query::Target { players: opps.clone(), objs: Vec::new(), required: true };
+        match ask(game, d, controller, &q) {
+            Answer::Player(p) if opps.contains(&p) => p,
+            Answer::Stop => return None,
+            _ => opps[0],
+        }
+    };
+    let c_ctrl = game.player(controller).library.first().copied();
+    let c_opp = game.player(opp).library.first().copied();
+    let cmc_ctrl = c_ctrl.map_or(i32::MIN, |c| game.obj(c).def.mana_value() as i32);
+    let cmc_opp = c_opp.map_or(i32::MIN, |c| game.obj(c).def.mana_value() as i32);
+    if let Some(c) = c_ctrl {
+        game.revealed.push(crate::state::Revealed {
+            source: source.0,
+            zcc: source.1,
+            paren: false,
+            cards: vec![(c, Zone::Library)],
+        });
+    }
+    if let Some(c) = c_opp {
+        game.revealed.push(crate::state::Revealed {
+            source: source.0,
+            zcc: source.1,
+            paren: false,
+            cards: vec![(c, Zone::Library)],
+        });
+    }
+    let mut top_ctrl = true;
+    let mut top_opp = true;
+    for k in 0..game.seats() {
+        let seat = (controller + k) % game.seats();
+        if seat == controller {
+            if let Some(c) = c_ctrl {
+                let name = game.obj(c).name().to_string();
+                top_ctrl = choose_use(
+                    game,
+                    d,
+                    seat,
+                    &format!("Put {name} back on top of your library? (otherwise it goes to bottom)"),
+                )?;
+            }
+        } else if seat == opp {
+            if let Some(c) = c_opp {
+                let name = game.obj(c).name().to_string();
+                top_opp = choose_use(
+                    game,
+                    d,
+                    seat,
+                    &format!("Put {name} back on top of your library? (otherwise it goes to bottom)"),
+                )?;
+            }
+        }
+    }
+    if let Some(c) = c_ctrl {
+        if !top_ctrl && game.player(controller).library.first() == Some(&c) {
+            let lib = &mut game.player_mut(controller).library;
+            lib.remove(0);
+            lib.push(c);
+        }
+    }
+    if let Some(c) = c_opp {
+        if !top_opp && game.player(opp).library.first() == Some(&c) {
+            let lib = &mut game.player_mut(opp).library;
+            lib.remove(0);
+            lib.push(c);
+        }
+    }
+    Some((cmc_ctrl > cmc_opp, opp))
 }
 
 fn time_counter_removed_trigger(game: &mut Game, src: ObjId) {

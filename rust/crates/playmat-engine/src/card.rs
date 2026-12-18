@@ -430,6 +430,8 @@ pub enum Pred {
         #[serde(default)]
         v: bool,
     },
+    /// `TheRingEmblemPredicate`: whether a creature is a Ring-bearer
+    RingBearer,
     /// a spell that targets a permanent of the filter (`TargetsPermanentPredicate`)
     TargetsPermanent {
         filter: Filter,
@@ -716,6 +718,12 @@ pub enum Trigger {
     ModularDies,
     /// `VanishingAbility`: the last time counter is removed from this permanent
     LastTimeCounterRemoved,
+    /// `SquadAbility`: enters with squad_count > 0
+    SquadEnters,
+    /// `TheRingTemptsYouEffect`: the Ring tempts you
+    TemptedByRing,
+    /// `PlayerImpl.chooseRingBearer`: a creature is chosen as your Ring-bearer
+    RingBearerChosen,
     /// dies, if it was a creature (the Enduring cycle's `EnduringGlimmerTriggeredAbility`)
     DiesIfCreature,
     EntersOrDies,
@@ -1635,6 +1643,8 @@ pub enum Condition {
     AttackedThisStep,
     /// `YouAreMonarch` / `MonarchIsSourceControllerCondition`
     YouAreMonarch,
+    /// `HaveInitiativeCondition`: you have the initiative
+    HaveInitiative,
     /// `PairedCondition`: whether this permanent is paired via soulbond
     Paired,
     /// `SoulbondAbility.checkInterveningIfClause`
@@ -4115,6 +4125,30 @@ pub enum EffectDef {
     BecomesMonarchSourceEffect,
     /// `BecomesMonarchTargetEffect`: target player becomes the monarch
     BecomesMonarchTargetEffect,
+    /// `GainAbilityPairedEffect`: source and its soulbond partner gain `ability`
+    GainAbilityPairedEffect {
+        ability: Box<AbilityDef>,
+    },
+    /// `ClashEffect`: clash with an opponent
+    ClashEffect,
+    /// `DoIfClashWonEffect`: clash with an opponent; if you win, apply `effect`
+    DoIfClashWonEffect {
+        effect: Box<EffectDef>,
+        #[serde(default)]
+        set_target_pointer: bool,
+    },
+    /// `TakeTheInitiativeEffect`: you take the initiative
+    TakeTheInitiativeEffect,
+    /// `InitiativeUndercityEffect`: target player ventures into Undercity
+    InitiativeUndercityEffect,
+    /// `ThroneOfTheDeadThreeEffect`: reveal top 10, put creature onto bf with 3 +1/+1 counters and hexproof, shuffle
+    ThroneOfTheDeadThreeEffect,
+    /// `TheRingTemptsYouEffect`: the Ring tempts you
+    TheRingTemptsYouEffect,
+    /// `SquadEffectETB`: create `item.x` token copies of the source
+    SquadEffectETB,
+    /// `TheRingEmblem` level 3: schedule target blocker to be sacrificed at end of combat
+    SacrificeTargetAtEndOfCombatEffect,
     /// `SkipDrawStepEffect`: skip your draw step
     SkipDrawStepEffect,
     /// `GoadAttachedEffect`: attached creature is goaded
@@ -5677,6 +5711,26 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// `AssistAbility`: another player can help pay generic mana of this spell's cost
+    AssistAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// `SquadAbility`: repeatable optional additional cost; creates that many token copies on ETB
+    SquadAbility {
+        #[serde(default)]
+        cost: String,
+        #[serde(default)]
+        costs: Vec<CostDef>,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `MoreThanMeetsTheEyeAbility`: cast this card's back face from hand for its alternate mana cost
+    MoreThanMeetsTheEyeAbility {
+        cost: String,
+        #[serde(default)]
+        rule: String,
+    },
     /// `DevourAbility`: as this enters, you may sacrifice any number of matching creatures to enter with counters
     DevourAbility {
         factor: i32,
@@ -6815,8 +6869,52 @@ pub fn dungeons() -> &'static [DungeonDef] {
     })
 }
 
+/// The Undercity dungeon (`UndercityDungeon`), entered only when venturing with the initiative.
+pub fn undercity() -> &'static DungeonDef {
+    static UNDERCITY: std::sync::OnceLock<DungeonDef> = std::sync::OnceLock::new();
+    UNDERCITY.get_or_init(|| {
+        let json = r#"{
+            "name": "Undercity",
+            "types": [],
+            "rooms": [
+                {"name": "Secret Entrance", "next": [1, 2]},
+                {"name": "Forge", "next": [3, 4]},
+                {"name": "Lost Well", "next": [4, 5]},
+                {"name": "Trap!", "next": [6]},
+                {"name": "Arena", "next": [6, 7]},
+                {"name": "Stash", "next": [7]},
+                {"name": "Archives", "next": [8]},
+                {"name": "Catacombs", "next": [8]},
+                {"name": "Throne of the Dead Three", "next": []}
+            ],
+            "abilities": [
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 0}, "optional": false, "rule": "When you enter this room, search your library for a basic land card, reveal it, put it into your hand, then shuffle. <i>(Secret Entrance)</i>", "effects": [{"class": "SearchLibraryEffect", "filter": [{"p": "type", "t": "LAND"}, {"p": "supertype", "s": "BASIC"}], "to": "HAND"}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 1}, "optional": false, "rule": "When you enter this room, put two +1/+1 counters on target creature. <i>(Forge)</i>", "effects": [{"class": "AddCountersTargetEffect", "counter": {"name": "+1/+1", "amount": 2}}], "targets": [{"class": "TargetPermanent", "filter": [{"p": "type", "t": "CREATURE"}]}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 2}, "optional": false, "rule": "When you enter this room, scry 2. <i>(Lost Well)</i>", "effects": [{"class": "ScryEffect", "amount": 2}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 3}, "optional": false, "rule": "When you enter this room, target player loses 5 life. <i>(Trap!)</i>", "effects": [{"class": "LoseLifeTargetEffect", "amount": 5}], "targets": [{"class": "TargetPlayer"}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 4}, "optional": false, "rule": "When you enter this room, goad target creature. <i>(Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)</i> <i>(Arena)</i>", "effects": [{"class": "GoadTargetEffect"}], "targets": [{"class": "TargetPermanent", "filter": [{"p": "type", "t": "CREATURE"}]}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 5}, "optional": false, "rule": "When you enter this room, create a Treasure token. <i>(Stash)</i>", "effects": [{"class": "CreateTokenEffect", "amount": 1, "token": {"name": "Treasure Token", "class": "TreasureToken", "types": ["ARTIFACT"], "subtypes": ["Treasure"], "colors": [], "abilities": [{"class": "AnyColorManaAbility", "cost": [{"class": "SacrificeSourceCost"}], "rule": "{T}, Sacrifice this artifact: Add one mana of any color."}]}}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 6}, "optional": false, "rule": "When you enter this room, draw a card. <i>(Archives)</i>", "effects": [{"class": "DrawCardSourceControllerEffect", "amount": 1}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 7}, "optional": false, "rule": "When you enter this room, create a 4/1 black Skeleton creature token with menace. <i>(Catacombs)</i>", "effects": [{"class": "CreateTokenEffect", "amount": 1, "token": {"name": "Skeleton Token", "class": "SkeletonMenaceToken", "types": ["CREATURE"], "subtypes": ["Skeleton"], "colors": ["B"], "power": 4, "toughness": 1, "abilities": [{"class": "MenaceAbility"}]}}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 8}, "optional": false, "rule": "When you enter this room, Reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle. <i>(Throne of the Dead Three)</i>", "effects": [{"class": "ThroneOfTheDeadThreeEffect"}]}
+            ]
+        }"#;
+        #[derive(Deserialize)]
+        struct Rooms {
+            rooms: Vec<RoomDef>,
+        }
+        let rooms: Rooms = serde_json::from_str(json).expect("undercity rooms");
+        let card: CardJson = serde_json::from_str(json).expect("undercity card");
+        let def = CardDef::from_json(card).expect("undercity def");
+        DungeonDef { def: Arc::new(def), rooms: rooms.rooms }
+    })
+}
+
 /// The dungeon of this name
 pub fn dungeon(name: &str) -> Option<&'static DungeonDef> {
+    if name == "Undercity" {
+        return Some(undercity());
+    }
     dungeons().iter().find(|d| d.def.name == name)
 }
 
@@ -7392,6 +7490,23 @@ impl CardDef {
                     },
                 ))
             }
+            _ => None,
+        })
+    }
+
+    /// More Than Meets the Eye: its ability index, and the back face cast converted from hand
+    pub fn more_than_meets_the_eye(&self) -> Option<(usize, CardDef)> {
+        let back = self.transform_back.as_ref()?;
+        self.abilities.iter().enumerate().find_map(|(k, a)| match a {
+            AbilityDef::MoreThanMeetsTheEyeAbility { cost, .. } => Some((
+                k,
+                CardDef {
+                    cost: ManaCost::parse(cost).ok()?,
+                    printed_cost: Some(back.printed().clone()),
+                    spell: back.spell.clone(),
+                    ..(**back).clone()
+                },
+            )),
             _ => None,
         })
     }
