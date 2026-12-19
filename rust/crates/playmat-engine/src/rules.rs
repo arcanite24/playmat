@@ -24451,7 +24451,7 @@ fn apply_each_effect(
                     _ => match item.targets.first().and_then(|l| l.first()).copied() {
                         Some(Target::Player(p)) => Some(p),
                         Some(Target::Obj(o)) => Some(game.obj(o).controller),
-                        _ => None,
+                        _ => game.active,
                     },
                 };
                 if let Some(payer) = target_player {
