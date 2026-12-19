@@ -9589,6 +9589,7 @@ Godtoucher
 Godtracker of Jund
 Goggles of Night
 Gogo, Master of Mimicry
+Gogo, Mysterious Mime
 Gohn, Town of Ruin
 Golbez, Crystal Collector
 Gold Myr
@@ -9596,6 +9597,7 @@ Gold Pan
 Gold Rush
 Gold-Forged Sentinel
 Gold-Forged Thopteryx
+Goldberry, River-Daughter
 Golden Bear
 Golden Demise
 Golden Egg
@@ -9626,6 +9628,7 @@ Goldspan Dragon
 Goldvein Hydra
 Goldvein Pick
 Goldwarden's Helm
+Goldwardens' Gambit
 Golem Artisan
 Golem Foundry
 Golem-Skin Gauntlets
@@ -9634,6 +9637,7 @@ Golgari Cluestone
 Golgari Decoy
 Golgari Findbroker
 Golgari Germination
+Golgari Grave-Troll
 Golgari Guildgate
 Golgari Guildmage
 Golgari Keyrune
@@ -9644,6 +9648,7 @@ Golgari Rot Farm
 Golgari Rotwurm
 Golgari Signet
 Golgari Thug
+Golgothian Sylex
 Goliath Beetle
 Goliath Hatchery
 Goliath Sphinx
@@ -9653,9 +9658,11 @@ Goliath, Mass Manipulator
 Gollum the Abandoned
 Gollum's Bite
 Gollum, Patient Plotter
+Gollum, Scheming Guide
 Gollum, Silent Slinker
 Golos, Tireless Pilgrim
 Goma Fada Vanguard
+Gomazoa
 Gone Missing
 Gongaga, Reactor Town
 Gonti's Aether Heart
@@ -9663,6 +9670,7 @@ Gonti's Machinations
 Gonti, Lord of Luxury
 Goobbue Gardener
 Good-Fortune Unicorn
+Gor Muldrak, Amphinologist
 Gore Swine
 Gore-House Chainwalker
 Goreclaw, Terror of Qal Sisma
@@ -9725,6 +9733,7 @@ Grand Crescendo
 Grand Entryway // Elegant Rotunda
 Grand Nagus Zek
 Grand Warlord Radha
+Grandmother Goby
 Grandmother Sengir
 Granger Guildmage
 Granite Gargoyle
@@ -9759,10 +9768,14 @@ Gratuitous Violence
 Gravblade Heavy
 Grave Birthing
 Grave Bramble
+Grave Consequences
 Grave Defiler
+Grave Endeavor
 Grave Exchange
+Grave Peril
 Grave Researcher
 Grave Robbers
+Grave Sifter
 Grave Strength
 Grave Titan
 Grave Upheaval
@@ -9827,6 +9840,7 @@ Great Goblin, Foul-Hearted
 Great Hall of Starnheim
 Great Hall of the Biblioplex
 Great Hart
+Great Intelligence's Plan
 Great Sable Stag
 Great Teacher's Decree
 Great Train Heist
@@ -9872,23 +9886,30 @@ Greenwheel Liberator
 Greenwood Sentinel
 Gregor, Shrewd Magistrate
 Gremlin Infestation
+Gremlin Mine
 Gremlin Tamer
 Grendel, Spawn of Knull
 Grenzo's Cutthroat
 Grenzo's Ruffians
+Grenzo, Dungeon Warden
 Greta, Sweettooth Scourge
 Gretchen Titchwillow
 Grey Havens Navigator
+Grey Host Reinforcements
+Grey Knight Paragon
+Greymond, Avacyn's Stalwart
 Gridlock
 Grief
 Grief Tyrant
 Griffin Aerie
+Griffin Canyon
 Griffin Dreamfinder
 Griffin Guide
 Griffin Protector
 Griffin Rider
 Griffin Sentinel
 Griffnaut Tracker
+Grifter's Blade
 Grim Affliction
 Grim Backwoods
 Grim Bauble
@@ -9910,23 +9931,30 @@ Grim Physician
 Grim Poppet
 Grim Reaper's Scythe
 Grim Reaper, Lethal Legionnaire
+Grim Reminder
 Grim Repriser
 Grim Return
 Grim Roustabout
 Grim Strider
 Grim Tutor
 Grim Wanderer
+Grima, Saruman's Footman
 Grimclaw Bats
 Grimdancer
+Grime Gorger
 Grimgrin, Corpse-Born
+Grimoire of the Dead
 Grind // Dust
 Grindclock
 Grinding Station
+Grindstone
 Grinning Demon
+Grip of Amnesia
 Grip of Desolation
 Grip of the Roil
 Griptide
 Griselbrand
+Grishnakh, Brash Instigator
 Grisly Ritual
 Grisly Salvage
 Grisly Sigil
@@ -9952,6 +9980,7 @@ Grizzly Bears
 Grizzly Fate
 Grizzly Ghoul
 Groffskithur
+Grollub
 Grond, the Gatebreaker
 Groom's Finery
 Grotag Bug-Catcher
@@ -10061,6 +10090,7 @@ Guerrilla Gorilla
 Guerrilla Tactics
 Guidance Failure
 Guide of Souls
+Guided Passage
 Guided Strike
 Guidelight Matrix
 Guidelight Optimizer
@@ -10068,6 +10098,7 @@ Guidelight Pathmaker
 Guidelight Synergist
 Guiding Bolt
 Guiding Hydra
+Guiding Spirit
 Guiding Voice
 Guild Artisan
 Guild Feud
@@ -10077,6 +10108,7 @@ Guild Thief
 Guildless Commons
 Guildpact Informant
 Guildscorn Ward
+Guinan, Ancient Advisor
 Guise of Fire
 Gulf Squid
 Gulping Scraptrap
@@ -10105,6 +10137,7 @@ Gut Shot
 Gutless Ghoul
 Gutless Plunderer
 Gutsplitter Gang
+Gutter Grime
 Gutter Skulk
 Gutter Skulker
 Gutterbones
@@ -10157,6 +10190,7 @@ Hajar, Loyal Bodyguard
 Hakoda, Selfless Commander
 Haktos the Unscarred
 Halana and Alena, Partners
+Halana, Kessig Ranger
 Halberdier
 Haldir, Lorien Lieutenant
 Half-Elf Monk
@@ -10173,6 +10207,7 @@ Hall of Storm Giants
 Hall of Tagsin
 Hall of Triumph
 Hallar, the Firefletcher
+Hallowed Burial
 Hallowed Fountain
 Hallowed Ground
 Hallowed Haunting
@@ -10195,7 +10230,9 @@ Hamlet Captain
 Hamlet Glutton
 Hamlet Vanguard
 Hammer Dropper
+Hammer Helper
 Hammer of Bogardan
+Hammer of Nazahn
 Hammer of Purphoros
 Hammer of Ruin
 Hammerfist Giant
@@ -10223,6 +10260,7 @@ Hangarback Walker
 Hanged Executioner
 Hanna's Custody
 Hanna, Ship's Navigator
+Hans Eriksson
 Hansk, Slayer Zealot
 Hanweir Battlements
 Hanweir Garrison
@@ -10248,6 +10286,7 @@ Harbinger of Night
 Harbinger of the Hunt
 Harbinger of the Tides
 Harbor Bandit
+Harbor Guardian
 Hard Cover
 Hard Evidence
 Hard-Hitting Question
@@ -10266,6 +10305,7 @@ Hare Apparent
 Harmattan Efreet
 Harmless Assault
 Harmless Offering
+Harmonic Convergence
 Harmonic Prodigy
 Harmonic Sliver
 Harmonious Archon
@@ -10274,11 +10314,13 @@ Harmonious Grovestrider
 Harmonize
 Harmonized Crescendo
 Harmonized Trio
+Harmony of Nature
 Harness Infinity
 Harness by Force
 Harnessed Lightning
 Harnessed Snubhorn
 Harnesser of Storms
+Harper Recruiter
 Harpoon Sniper
 Harried Artisan
 Harried Dronesmith
@@ -10291,6 +10333,7 @@ Harrowing Journey
 Harsh Annotation
 Harsh Deceiver
 Harsh Mentor
+Harsh Mercy
 Harsh Scrutiny
 Harsh Sustenance
 Haru, Hidden Talent
@@ -10307,10 +10350,13 @@ Harvestguard Alseids
 Harvestrite Host
 Harvesttide Infiltrator
 Harvesttide Sentry
+Hashaton, Scarab's Fist
 Hashep Oasis
+Hasran Ogress
 Haste Magic
 Hatchery Spider
 Hatching Plans
+Hate Mirage
 Hate Weaver
 Hateflayer
 Hateful Eidolon
@@ -10318,6 +10364,7 @@ Hatred
 Hatut Zeraze Strike Force
 Haughty Djinn
 Haunt the Network
+Haunted Angel
 Haunted Cadaver
 Haunted Cloak
 Haunted Crossroads
@@ -10330,8 +10377,10 @@ Haunted Mire
 Haunted Ridge
 Haunted Screen
 Haunter of Nightveil
+Haunting Echoes
 Haunting Figment
 Haunting Hymn
+Haunting Imitation
 Hauntwoods Shrieker
 Haven of the Spirit Dragon
 Havengul Runebinder
@@ -10342,6 +10391,7 @@ Havenwood Wurm
 Havoc
 Havoc Demon
 Havoc Devils
+Havoc Eater
 Havoc Festival
 Havoc Jester
 Havoc Sower
@@ -10350,6 +10400,7 @@ Hawkeye's Bow
 Hawkeye's Shot
 Hawkeye, Bowslinger
 Hawkeye, Clint Barton
+Hawkeye, Trick Shot
 Hawkeye, Young Avenger
 Haystack
 Haytham Kenway
@@ -10364,6 +10415,7 @@ Haze of Pollen
 Haze of Rage
 Hazel's Nocturne
 Hazerider Drake
+Hazezon Tamar
 Hazezon, Shaper of Sand
 Hazoret the Fervent
 Hazoret's Favor
@@ -10419,8 +10471,10 @@ Hearthborn Battler
 Hearthcage Giant
 Hearthfire Hobgoblin
 Heartless Act
+Heartless Conscription
 Heartless Pillage
 Heartless Summoning
+Heartmender
 Hearts on Fire
 Heartseeker
 Heartstabber Mosquito
@@ -10431,11 +10485,14 @@ Heartwood Giant
 Heartwood Shard
 Heartwood Treefolk
 Heat Ray
+Heat Shimmer
 Heat of Battle
 Heated Argument
 Heated Debate
 Heaven // Earth
+Heaven Sent
 Heaven's Gate
+Heavenly Blademaster
 Heavenly Qilin
 Heavy Ballista
 Heavy Infantry
@@ -10457,7 +10514,9 @@ Hedron Crawler
 Hedron Detonator
 Hedron Rover
 Hedron Scrabbler
+Heed the Mists
 Heedless One
+Hei Bai, Forest Guardian
 Hei Bai, Spirit of Balance
 Heidar, Rimewind Master
 Heightened Awareness
@@ -10467,6 +10526,7 @@ Heir of Falkenrath
 Heir of the Ancient Fang
 Heir of the Wilds
 Heirloom Auntie
+Heirloom Blade
 Heirloom Mirror
 Heirs of Stromkirk
 Hekma Sentinels
@@ -10490,9 +10550,14 @@ Hell's Kitchen
 Hell's Thunder
 Hell-Bent Raider
 Hellcat, Undying Vigilante
+Helldozer
+Hellfire
 Hellfire Mongrel
 Hellhole Flailer
+Hellion Eruption
+Hellish Rebuke
 Hellish Sideswipe
+Hellkite Charger
 Hellkite Igniter
 Hellkite Punisher
 Hellkite Tyrant
@@ -10501,6 +10566,8 @@ Hellraiser Goblin
 Hellspark Elemental
 Hellspur Brute
 Hellspur Posse Boss
+Helm of Kaldra
+Helm of Obedience
 Helm of Possession
 Helm of the Gods
 Helm of the Host
@@ -10519,6 +10586,7 @@ Henge Walker
 Henge of Ramos
 Hengegate Pathway
 Henrika Domnathi
+Herald of Amity
 Herald of Anafenza
 Herald of Anguish
 Herald of Dromoka
@@ -10526,6 +10594,7 @@ Herald of Eternal Dawn
 Herald of Faith
 Herald of Hadar
 Herald of Hoofbeats
+Herald of Ilharg
 Herald of Kozilek
 Herald of Secret Streams
 Herald of Serra
@@ -10590,6 +10659,7 @@ Heronblade Elite
 Hesitation
 Hewed Stone Retainers
 Hex Magic
+Hex Parasite
 Hexavus
 Hexbane Tortoise
 Hexdrinker
@@ -10655,6 +10725,7 @@ High-Society Hunter
 High-Speed Hoverbike
 Highborn Ghoul
 Highborn Vampire
+Highcliff Felidar
 Highland Berserker
 Highland Forest
 Highland Game
@@ -10679,6 +10750,7 @@ Hillcomber Giant
 Hinder
 Hindering Touch
 Hindervines
+Hint of Insanity
 Hinterland Drake
 Hinterland Harbor
 Hinterland Hermit
@@ -10688,9 +10760,11 @@ Hippo-Cows
 Hire a Crew
 Hired Blade
 Hired Claw
+Hired Giant
 Hired Hexblade
 Hired Poisoner
 Hired Torturer
+Hisoka, Minamo Sensei
 Hissing Iguanar
 Hissing Miasma
 Hissing Quagmire
@@ -10712,6 +10786,7 @@ Hivis of the Scale
 Hixus, Prison Warden
 Hoar Shade
 Hoard Robber
+Hoarder's Greed
 Hoarder's Overflow
 Hoarding Broodlord
 Hoarding Dragon
@@ -10728,6 +10803,8 @@ Hobgoblin Dragoon
 Hobgoblin, Mantled Marauder
 Hofri Ghostforge
 Hog-Monkey
+Hog-Monkey Rampage
+Hokori, Dust Drinker
 Hold Captive
 Hold at Bay
 Hold for Questioning
@@ -10738,6 +10815,7 @@ Holdout Settlement
 Hollow Dogs
 Hollow One
 Hollow Scavenger
+Hollow Specter
 Hollow Trees
 Hollowborn Barghest
 Hollowhead Sliver
@@ -10750,6 +10828,7 @@ Hollowsage
 Hologram Janeway
 Hologram Stalker
 Holy Armor
+Holy Avenger
 Holy Cow
 Holy Day
 Holy Justiciar
@@ -10767,6 +10846,7 @@ Homicidal Seclusion
 Homicide Investigator
 Homing Lightning
 Homunculus Horde
+Homura, Human Ascendant
 Honden of Cleansing Fire
 Honden of Infinite Rage
 Honden of Life's Web
@@ -10780,6 +10860,7 @@ Honor
 Honor Guard
 Honor Troll
 Honor of the Pure
+Honor the Fallen
 Honor the God-Pharaoh
 Honor's Reward
 Honor-Worn Shaku
@@ -10828,6 +10909,7 @@ Horizon of Progress
 Hormagaunt Horde
 Horn of Deafening
 Horn of Gondor
+Horn of Plenty
 Horn of Ramos
 Horn of Valhalla
 Horn of the Mark
@@ -10851,6 +10933,7 @@ Horobi's Whisper
 Horobi, Death's Wail
 Horrible Hordes
 Horribly Awry
+Horrid Shadowspinner
 Horrid Vigor
 Horrific Assault
 Horrifying Revelation
@@ -10971,6 +11054,7 @@ Hungering Yeti
 Hungry Flames
 Hungry Ghoul
 Hungry Graffalon
+Hungry Hungry Heifer
 Hungry Lynx
 Hungry Megasloth
 Hungry Mist
@@ -10990,6 +11074,7 @@ Hunted Nightmare
 Hunted Phantasm
 Hunted Troll
 Hunted Witness
+Hunted Wumpus
 Hunter of Eyeblights
 Hunter's Ambush
 Hunter's Axe
@@ -11009,7 +11094,9 @@ Hunting Moa
 Hunting Pack
 Hunting Triad
 Huntmaster Liger
+Hurkyl's Recall
 Hurkyl, Master Wizard
+Hurl Through Hell
 Hurl into History
 Hurler Cyclops
 Hurloon Battle Hymn
@@ -11031,6 +11118,7 @@ Hutt Palace
 Hyalopterous Lemure
 Hydra Broodmaster
 Hydra's Growth
+Hydradoodle
 Hydraulic Helper
 Hydro-Channeler
 Hydro-Man, Fluid Felon
@@ -11048,6 +11136,7 @@ Hylderblade
 Hymn of Rebirth
 Hymn of the Faller
 Hymn to Tourach
+Hypergenesis
 Hyperion Blacksmith
 Hypersonic Dragon
 Hypervolt Grasp
@@ -11065,12 +11154,14 @@ Hythonia the Cruel
 I Am Iron Man
 I.K.S. Negh'Var, Imperial Flagship
 Ian the Reckless
+Ib Halfheart, Goblin Tactician
 Icatian Crier
 Icatian Priest
 Icatian Scout
 Icatian Store
 Icatian Town
 Ice Cage
+Ice Cave
 Ice Cream Kitty
 Ice Flan
 Ice Floe
@@ -11116,6 +11207,7 @@ Icy Manipulator
 Icy Prison
 Icy Reception
 Ideas Unbound
+Identity Crisis
 Identity Echo
 Identity Thief
 Idle Thoughts
@@ -11134,15 +11226,19 @@ Igneous Inspiration
 Igneous Pouncer
 Ignis Scientia
 Ignite Disorder
+Ignite Memories
 Ignite the Beacon
+Ignite the Future
 Ignoble Hierarch
 Ignoble Soldier
+Ignorant Bliss
 Iguana Parrot
 Ihsan's Shade
 Iizuka the Ruthless
 Ikiral Outrider
 Il Mheg Pixie
 Ilharg, the Raze-Boar
+Ill-Gotten Gains
 Ill-Gotten Inheritance
 Ill-Tempered Cyclops
 Ill-Tempered Loner
@@ -11159,6 +11255,7 @@ Illusion Spinners
 Illusionary Armor
 Illusionary Forces
 Illusionary Informant
+Illusionary Presence
 Illusionary Servant
 Illusionary Wall
 Illusionist's Bracers
@@ -11179,6 +11276,7 @@ Ilysian Caryatid
 Imaginary Pet
 Imaginary Threats
 Imaryll, Elfhame Elite
+Immaculate Magistrate
 Immersturm Predator
 Immersturm Raider
 Immersturm Skullcairn
@@ -11233,6 +11331,7 @@ Implement of Malice
 Implements of Sacrifice
 Implode
 Impolite Entrance
+Imposing Grandeur
 Imposing Sovereign
 Imposing Vantasaur
 Imposing Visage
@@ -11243,6 +11342,7 @@ Impostor of the Sixth Pride
 Impractical Joke
 Imprisoned in the Moon
 Improbable Alliance
+Impromptu Raid
 Improvised Armor
 Improvised Arsenal
 Improvised Club
@@ -11250,12 +11350,14 @@ Improvised Weaponry
 Imps' Taunt
 Impulse
 Impulsive Pilferer
+Impulsive Wager
 Impulsivity
 In Bolas's Clutches
 In Garruk's Wake
 In Oketra's Name
 In Search of Greatness
 In Thrall to the Pit
+In the Eye of Chaos
 In the Pale Moonlight
 In the Presence of Ages
 In the Trenches
@@ -11263,12 +11365,17 @@ In the Web of War
 Inaction Injunction
 Incandescent Aria
 Incarnation Technique
+Incendiary Command
 Incendiary Flow
 Incendiary Sabotage
 Incinerating Blast
 Incinerator of the Guilty
 Incisor Glider
 Incite
+Incite Hysteria
+Incite Rebellion
+Incite War
+Incoming!
 Incorrigible Youths
 Increasing Ambition
 Increasing Confusion
@@ -11277,6 +11384,7 @@ Increasing Savagery
 Incremental Blight
 Incremental Growth
 Incriminate
+Incriminating Impetus
 Incubation // Incongruity
 Incubation Druid
 Incubation Sac
@@ -11288,6 +11396,7 @@ Indatha Triome
 Indebted Samurai
 Indebted Spirit
 Indelicate Healer
+Indentured Djinn
 Independent Troops
 Indestructibility
 Indestructible Aura
@@ -11298,6 +11407,8 @@ Indomitable Ancients
 Indomitable Archangel
 Indomitable Will
 Indrik Stomphowler
+Induce Despair
+Induce Paranoia
 Induced Amnesia
 Indulgent Aristocrat
 Indulgent Tormentor
@@ -11305,6 +11416,7 @@ Indulging Patrician
 Inertia Bubble
 Inescapable Blaze
 Inescapable Brute
+Inevitable Betrayal
 Inevitable Defeat
 Inevitable End
 Inexorable Blob
@@ -11317,6 +11429,7 @@ Infectious Bloodlust
 Infectious Horror
 Infectious Host
 Infectious Inquiry
+Infectious Rage
 Infernal Captor
 Infernal Caretaker
 Infernal Grasp
@@ -11329,6 +11442,7 @@ Infernal Reckoning
 Infernal Scarring
 Infernal Sovereign
 Infernal Tribute
+Infernal Tutor
 Infernal Vessel
 Inferno
 Inferno Elemental
@@ -11369,6 +11483,7 @@ Ingot Chewer
 Ingris Stingerquill
 Inheritance
 Inherited Envelope
+Inhumaniac
 Initiate's Companion
 Injector Crocodile
 Ink-Eyes, Servant of Oni
@@ -11396,12 +11511,14 @@ Innocuous Insect
 Innocuous Rat
 Innovative Commons
 Inordinate Rage
+Inquisition
 Inquisition of Kozilek
 Inquisitive Glimmer
 Inquisitive Puppet
 Inquisitor Exarch
 Inquisitor Greyfax
 Inquisitor's Ox
+Inquisitor's Snare
 Inquisitorial Rosette
 Insatiable Appetite
 Insatiable Avarice
@@ -11416,6 +11533,7 @@ Inside Information
 Inside Out
 Inside Source
 Insidious Bookworms
+Insidious Dreams
 Insidious Fungus
 Insidious Roots
 Insidious Will
@@ -11453,8 +11571,10 @@ Inspiring Unicorn
 Inspiring Vantage
 Inspiring Veteran
 Inspirit
+Inspirit, Flagship Vessel
 Inspirited Vanguard
 Instant Ramen
+Instigator
 Instigator Gang
 Instill Infection
 Instrument of the Bards
@@ -11463,15 +11583,18 @@ Insufferable Balladeer
 Insult // Injury
 Intangible Virtue
 Integrity // Intervention
+Intellectual Offering
 Intelligence Bobblehead
 Interceptor Mechan
 Interceptor, Shadow's Hound
 Intercessor's Arrest
+Interdict
 Interdimensional Web Watch
 Interdisciplinary Mascot
 Interface Ace
 Interjection
 Interpret the Signs
+Interrogation
 Interstellar Effigy
 Intervention Pact
 Inti, Seneschal of the Sun
@@ -11484,6 +11607,7 @@ Into the Fae Court
 Into the Fire
 Into the Flood Maw
 Into the Fray
+Into the Maw of Hell
 Into the Night
 Into the North
 Into the Roil
@@ -11551,9 +11675,11 @@ Inventor's Apprentice
 Inventor's Axe
 Inventor's Goggles
 Inventors' Fair
+Inventory Management
 Inversion Behemoth
 Invert the Skies
 Inverted Iceberg
+Inverter of Truth
 Investigator's Journal
 Invigorate
 Invigorated Rampage
@@ -11594,10 +11720,12 @@ Irencrag Pyromancer
 Irenicus's Vile Duplication
 Iridescent Angel
 Iridescent Blademaster
+Iridescent Drake
 Iridescent Hornbeetle
 Iridescent Tiger
 Iridescent Vinelasher
 Irini Sengir
+Irma, Part-Time Mutant
 Iroas's Blessing
 Iroas's Champion
 Iroas, God of Victory
@@ -11620,6 +11748,7 @@ Iron Lad, Diverging Destiny
 Iron Lad, Young Avenger
 Iron Lance
 Iron League Steed
+Iron Maiden
 Iron Man, Armored Avenger
 Iron Man, Master of Machines
 Iron Man, Modern Marvel
@@ -11667,10 +11796,14 @@ Ishi-Ishi, Akki Crackshot
 Ishkanah, Grafwidow
 Island
 Island Fish Jasconius
+Island of Wak-Wak
+Isochron Scepter
 Isolate
 Isolated Chapel
+Isolated Watchtower
 Isolation Zone
 Isolation at Orthanc
+Isperia the Inscrutable
 Isperia's Skywatch
 Isperia, Supreme Judge
 Isshin, Two Heavens as One
@@ -11690,15 +11823,19 @@ Ivory Crane Netsuke
 Ivory Giant
 Ivory Guardians
 Ivory Mask
+Ivory Tower
 Ivorytusk Fortress
 Ivy Dancer
 Ivy Elemental
 Ivy Lane Denizen
+Ivy Seer
 Ivy, Gleeful Spellthief
+Iwamori of the Open Fist
 Ixalan's Binding
 Ixalli's Diviner
 Ixalli's Keeper
 Ixalli's Lorekeeper
+Ixhel, Scion of Atraxa
 Ixidor's Will
 Ixidor, Reality Sculptor
 Iymrith, Desert Doom
@@ -11706,6 +11843,7 @@ Izoni, Center of the Web
 Izoni, Thousand-Eyed
 Izzet Boilerworks
 Izzet Charm
+Izzet Chemister
 Izzet Chronarch
 Izzet Cluestone
 Izzet Guildgate
@@ -11716,7 +11854,9 @@ Izzet Signet
 Izzet Staticaster
 J. Jonah Jameson
 Jabari's Banner
+Jabba the Hutt
 Jace Beleren
+Jace's Archivist
 Jace's Defeat
 Jace's Erasure
 Jace's Ingenuity
@@ -11746,6 +11886,7 @@ Jacked Rabbit
 Jackhammer
 Jacques le Vert
 Jadar, Ghoulcaller of Nephalia
+Jaddi Lifestrider
 Jaddi Offshoot
 Jade Avenger
 Jade Bearer
@@ -11756,6 +11897,7 @@ Jade Mage
 Jade-Cast Sentinel
 Jadecraft Artisan
 Jaded Analyst
+Jaded Response
 Jaded Sell-Sword
 Jadelight Ranger
 Jadelight Spelunker
@@ -11765,7 +11907,9 @@ Jagged Lightning
 Jagged Poppet
 Jagged-Scar Archers
 Jagwasp Swarm
+Jaheira's Respite
 Jaheira, Friend of the Forest
+Jailbreak
 Jailbreak Scheme
 Jake Sisko, War Correspondent
 Jalira, Master Polymorphist
@@ -11773,6 +11917,8 @@ Jalum Tome
 Jamuraan Lion
 Jan Jansen, Chaos Crafter
 Jandor's Saddlebags
+Jangling Automaton
+Jango Fett
 Janjeet Sentry
 Jar'Kai Battle Stance
 Jarad's Orders
@@ -11782,10 +11928,12 @@ Jarvis, Earth's Mightiest Butler
 Jasmine Boreal
 Jasmine Boreal of the Seven
 Jasmine Dragon Tea Shop
+Jasmine Seer
 Jaspera Sentinel
 Javelin of Lightning
 Jawbone Duelist
 Jawbone Skulkin
+Jaws of Defeat
 Jaws of Stone
 Jaxis, the Troublemaker
 Jaya's Firenado
@@ -11825,6 +11973,7 @@ Jeong Jeong's Deserters
 Jeong Jeong, the Deserter
 Jerrard of the Closed Fist
 Jerren, Corrupted Bishop
+Jeska's Will
 Jeska, Warrior Adept
 Jeskai Ascendancy
 Jeskai Banner
@@ -11851,15 +12000,18 @@ Jetmir, Nexus of Revels
 Jewel Thief
 Jewel-Eyed Cobra
 Jeweled Lotus
+Jeweled Spirit
 Jhessian Balmgiver
 Jhessian Infiltrator
 Jhessian Lookout
 Jhessian Thief
 Jhessian Zombies
 Jhoira's Familiar
+Jhoira's Timebug
 Jhoira's Toolbox
 Jhoira, Ageless Innovator
 Jhoira, Weatherlight Captain
+Jhoira, Weatherlight Corsair
 Jhovall Queen
 Jhovall Rider
 Jiang Yanggu
@@ -11872,10 +12024,12 @@ Jill, Shiva's Dominant
 Jilt
 Jin-Gitaxias, Progress Tyrant
 Jinx
+Jinxed Choker
 Jinxed Idol
 Jinxed Ring
 Jirina, Dauntless General
 Jiwari, the Earth Aflame
+Jocasta, Automaton Avenger
 Jodah's Codex
 Jodah, the Unifier
 Johann's Stopgap
@@ -11884,6 +12038,7 @@ Johnny, Combo Player
 Johtull Wurm
 Join Forces
 Join Shields
+Join the Collective
 Join the Dance
 Join the Dead
 Join the Maestros
@@ -11914,6 +12069,7 @@ Jorubai Murk Lurker
 Joshua, Phoenix's Dominant
 Josu Vess, Lich Knight
 Jotun Owl Keeper
+Journey for the Elixir
 Journey of Discovery
 Journey to Eternity
 Journey to Nowhere
@@ -11924,12 +12080,15 @@ Joust Through
 Jousting Dummy
 Jousting Lance
 Joven
+Joven's Ferrets
 Joven's Tools
+Jovial Evil
 Joyful Stormsculptor
 Joyous Respite
 Jubilant Mascot
 Jubilation
 Judge Magister Gabranth
+Judge Unworthy
 Judge of Currents
 Judge's Familiar
 Judgment Bolt
@@ -11960,6 +12119,7 @@ Jungle Patrol
 Jungle Shrine
 Jungle Troll
 Jungle Village
+Jungle Wayfinder
 Jungle Weaver
 Jungle Wurm
 Jungleborn Pioneer
@@ -11975,6 +12135,7 @@ Junkblade Bruiser
 Junktown
 Junktroller
 Junkyard Genius
+Junkyo Bell
 Juntu Stakes
 Junun Efreet
 Jurati, Cordial Queen
@@ -12030,6 +12191,7 @@ Kalonian Twingrove
 Kamahl's Desire
 Kamahl's Druidic Vow
 Kamahl's Sledge
+Kamahl's Will
 Kamahl, Fist of Krosa
 Kamahl, Heart of Krosa
 Kamahl, Pit Fighter
@@ -12056,6 +12218,7 @@ Kami of the Tended Garden
 Kami of the Waning Moon
 Kami's Flare
 Kamino Cloning Facility
+Kang Prime
 Kang, Temporal Tyrant
 Kangee's Lieutenant
 Kangee, Sky Warden
