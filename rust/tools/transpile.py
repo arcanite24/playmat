@@ -941,7 +941,7 @@ _TALLIES = ('GOLD', 'BLOODLINE', 'MUSTER', 'QUEST', 'ICE', 'WISH', 'REVIVAL', 'N
             'FILM', 'FATE', 'CRYSTAL', 'TASK', 'SUPPLY', 'SKEWER', 'SIN', 'DIVINITY', 'FORESHADOW', 'CHORUS', 'EMBER', 'BLOOD',
             'PROMOTION', 'NET', 'TIME', 'INCUBATION', 'JUDGMENT', 'BLAZE', 'DREAD', 'RITUAL', 'SUSPECT', 'INGENUITY',
             'KNOWLEDGE', 'LANDMARK', 'INVITATION', 'ISOLATION', 'POISON', 'COIN', 'FILIBUSTER', 'BLOODSTAIN',
-            'GEM', 'IMPOSTOR', 'DOOM', 'HARMONY', 'GHOSTFORM', 'FLAME', 'BURDEN', 'FADE')
+            'GEM', 'IMPOSTOR', 'DOOM', 'HARMONY', 'GHOSTFORM', 'FLAME', 'BURDEN', 'FADE', 'PHYLACTERY')
 # (a name may come with its article: `HOUR("hour", "an")`)
 for _m in re.finditer(r'^    (\w+)\("([a-z][a-z -]*)"(?:, "\w+")?\)', open(os.path.join(ROOT, 'Mage', 'src', 'main', 'java', 'mage', 'counters',
                                                                  'CounterType.java')).read(), re.M):
@@ -10078,6 +10078,8 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
         if re.fullmatch(r'\w+\.setRuleVisible\((?:true|false)\)', st):
             return
         if re.fullmatch(r'this\.getSpellAbility\(\)\.appendToRule\(".*"\)', st):
+            return
+        if re.fullmatch(r'(?:this\.getSpellAbility\(\)|\w+)\.setIdentifier\(MageIdentifier\.\w+\)', st):
             return
         raise Unsupported('statement ' + st)
 

@@ -8412,6 +8412,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     if phyrexian_life > 0 {
         lose_life(game, seat, phyrexian_life);
     }
+    let treasure = game.spent_treasure;
     let paid = pay_mana(game, d, seat, &mana);
     game.paying_for.set(paying.0);
     game.paying_ability.set(paying.1);
@@ -8419,6 +8420,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     if !paid {
         return false;
     }
+    game.obj_mut(id).treasure_spent = game.spent_treasure - treasure;
     game.mana_paid = game.unpaid;
     for c in costs {
         if !matches!(c, CostDef::ManaCost { .. } | CostDef::WaterbendCost { .. })

@@ -8858,6 +8858,7 @@ Gossamer Phantasm
 Gossip's Talent
 Gothmog, Morgul Lieutenant
 Gouged Zealot
+Govern the Guildless
 Graaz, Unstoppable Juggernaut
 Grab the Prize
 Grabby Giant
@@ -10545,6 +10546,7 @@ Insatiable Skittermaw
 Insatiable Souleater
 Inscribed Tablet
 Insectoid Exterminator
+Inside Information
 Inside Out
 Inside Source
 Insidious Bookworms
@@ -10961,6 +10963,7 @@ Jester's Cap
 Jet Medallion
 Jet's Brainwashing
 Jet, Freedom Fighter
+Jetmir's Fixer
 Jetmir's Garden
 Jetmir, Nexus of Revels
 Jewel Thief
@@ -15325,6 +15328,7 @@ Phyrexian Rager
 Phyrexian Reaper
 Phyrexian Reclamation
 Phyrexian Revoker
+Phyrexian Scriptures
 Phyrexian Slayer
 Phyrexian Snowcrusher
 Phyrexian Tower
@@ -15578,6 +15582,7 @@ Portent Tracker
 Portent of Betrayal
 Possessed Aven
 Possessed Centaur
+Possessed Goat
 Possessed Nomad
 Possessed Skaab
 Possibility Storm
@@ -15739,11 +15744,13 @@ Prismari Command
 Prismari Pledgemage
 Prismatic Ending
 Prismatic Geoscope
+Prismatic Lace
 Prismatic Lens
 Prismatic Omen
 Prismatic Undercurrents
 Prismatic Vista
 Prismite
+Prismwake Merrow
 Prison Barricade
 Prison Break
 Prison Realm
@@ -15886,6 +15893,7 @@ Pterodon Knight
 Pteron Ghost
 PuPu UFO
 Public Thoroughfare
+Puca's Eye
 Pugnacious Hammerskull
 Pugnacious Pugilist
 Pull Through the Weft
@@ -15935,6 +15943,7 @@ Pursue the Past
 Pursued Whale
 Pursuit of Flight
 Pus Kami
+Push // Pull
 Put Away
 Putrefax
 Putrefy
@@ -16047,6 +16056,7 @@ Quick Study
 Quick-Draw Dagger
 Quick-Draw Katana
 Quickbeam, Upstart Ent
+Quickchange
 Quicken
 Quickling
 Quicksand
@@ -16156,6 +16166,7 @@ Rage-Scarred Berserker
 Rageblood Shaman
 Ragefire
 Ragefire Hellkite
+Rageform
 Ragemonger
 Ragged Playmate
 Ragged Recluse
@@ -16246,6 +16257,7 @@ Rakshasa's Bargain
 Rakshasa's Disdain
 Rakshasa's Secret
 Ral Zarek
+Ral Zarek, Guest Lecturer
 Ral's Dispersal
 Ral's Outburst
 Ral's Reinforcements
@@ -16481,7 +16493,9 @@ Realmbreaker's Grasp
 Realmbreaker, the Invasion Tree
 Realms Uncharted
 Realmwalker
+Realmwright
 Reanimate
+Reap Intellect
 Reap What Is Sown
 Reap and Sow
 Reap the Seagraf
@@ -18031,6 +18045,7 @@ Scurry of Gremlins
 Scurry of Squirrels
 Scute Swarm
 Scuttlegator
+Scuttlemutt
 Scuttletide
 Scuttling Butler
 Scuttling Doom Engine
@@ -19496,6 +19511,7 @@ Soul Manipulation
 Soul Net
 Soul Parry
 Soul Partition
+Soul Ransom
 Soul Read
 Soul Salvage
 Soul Sear
@@ -19542,6 +19558,7 @@ Soulcatcher
 Soulcipher Board
 Soulcoil Viper
 Souldrinker
+Soulflayer
 Soulhunter Rakshasa
 Soulknife Spy
 Soulless Jailer
@@ -20057,6 +20074,7 @@ Starscape Cleric
 Starseer Mentor
 Starstorm
 Start // Finish
+Start Your Engines
 Start from Scratch
 Starting Column
 Starting Town
@@ -20299,6 +20317,7 @@ Storm the Seedcore
 Storm the Vault
 Storm's Wrath
 Storm, Shaker of Skies
+Storm, Windrider
 Storm-Kiln Artist
 Stormbeacon Blade
 Stormbind
@@ -20340,6 +20359,7 @@ Storrev, Devkarin Lich
 Storvald, Frost Giant Jarl
 Story Seeker
 Storyteller Pixie
+Storyweave
 Strafe
 Strands of Night
 Strands of Undeath
@@ -20779,6 +20799,7 @@ Swiftwater Cliffs
 Swiftwing Assailant
 Swimmer in Nightmares
 Swirling Sandstorm
+Swirling Spriggan
 Swirling Torrent
 Switcheroo
 Swooping Lookout
@@ -20892,6 +20913,7 @@ Tahngarth's Rage
 Taiga
 Taigam's Scheming
 Taigam's Strike
+Taigam, Master Opportunist
 Tail Slash
 Tail Swipe
 Tainted Adversary
@@ -20978,6 +21000,7 @@ Tamiyo's Immobilizer
 Tamiyo's Journal
 Tamiyo's Logbook
 Tamiyo's Safekeeping
+Tamiyo, Compleated Sage
 Tana, the Bloodsower
 Tanazir Quandrix
 Tandem Tactics
@@ -21258,6 +21281,7 @@ Terror of Towashi
 Terror of the Fairgrounds
 Terror of the Peaks
 Terrus Wurm
+Tersa Lightshatter
 Tervigon
 Teshar, Ancestor's Apostle
 Test of Conviction
@@ -21409,6 +21433,7 @@ The Gitrog Monster
 The Gitrog, Ravenous Ride
 The Gold Saucer
 The Goose Mother
+The Great Aurora
 The Great Goblin
 The Great Henge
 The Haunt of Hightower
@@ -21419,6 +21444,7 @@ The Huntsman's Redemption
 The Ice Dancer
 The Immortal Sun
 The Immortal Weapons
+The Irencrag
 The Jolly Balloon Man
 The Kami War
 The Kenriths' Royal Funeral
@@ -21500,6 +21526,7 @@ The Tale of Tamiyo
 The Tarrasque
 The Ten Rings
 The Terror of Serpent's Pass
+The Thanos-Copter
 The Theorist, Jace Beleren
 The Thing, Ben Grimm
 The Thirteenth Doctor
@@ -22379,6 +22406,7 @@ Tuktuk the Explorer
 Tumble Magnet
 Tumbleweed Rising
 Tundra
+Tundra Fumarole
 Tundra Tank
 Tundra Wall
 Tundra Wolves
@@ -22418,6 +22446,7 @@ Turtle Power!
 Turtle Van
 Turtle-Duck
 Turtle-Seals
+Turtles Forever
 Turtles in Time
 Turtleshell Changeling
 Tusked Colossodon
