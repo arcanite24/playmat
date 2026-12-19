@@ -952,6 +952,9 @@ pub enum Trigger {
         /// control", Loki's "a player or permanent")
         #[serde(default)]
         players: String,
+        /// only when a player is targeted, never a permanent (`BecomesTargetControllerTriggeredAbility`)
+        #[serde(default)]
+        player_only: bool,
         /// a spell doesn't count, only an ability (Loki)
         #[serde(default)]
         no_spells: bool,
@@ -1203,6 +1206,8 @@ pub enum Trigger {
     SpellCast {
         filter: Filter,
         who: String,
+        #[serde(default)]
+        from_exile: bool,
     },
     /// `SpellCastControllerTriggeredAbility(Zone.GRAVEYARD, …)`: while this card is in a graveyard, `who` casts a
     /// spell of the filter

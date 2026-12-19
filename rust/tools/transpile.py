@@ -6813,14 +6813,32 @@ class Translator:
             a['on']['graveyard'] = True
             return a
         if cls == 'PlayLandOrCastSpellTriggeredAbility' and len(args) in (1, 3):
-            who = 'any' if (len(args) == 3 and args[1].strip() == 'true') else 'you'
-            from_exile = len(args) == 3 and args[2].strip() == 'true'
+            from_exile = len(args) == 3 and args[1].strip() == 'true'
+            optional = len(args) == 3 and args[2].strip() == 'true'
+            phrase = 'Whenever you play a land from exile or cast a spell from exile, ' if from_exile else 'Whenever you play a land or cast a spell, '
             return {'class': 'TriggeredAbility',
                     'java': cls,
-                    'on': {'e': 'or', 'ts': [{'e': 'land_played', 'who': who, 'from_exile': from_exile}, {'e': 'spell_cast', 'filter': [], 'who': who}]},
+                    'on': {'e': 'or', 'ts': [{'e': 'land_played', 'who': 'you', 'from_exile': from_exile}, {'e': 'spell_cast', 'filter': [], 'who': 'you', 'from_exile': from_exile}]},
                     'effects': [self.effect(args[0])],
-                    'optional': False,
-                    'rule': 'Whenever you play a land or cast a spell, '}
+                    'optional': optional,
+                    'rule': phrase}
+        if cls == 'BecomesCrewedTriggeredAbility' and len(args) == 1:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'becomes_crewed'},
+                    'effects': [self.effect(args[0])], 'optional': False}
+        if cls == 'AttachedTriggeredAbility' and len(args) in (1, 2):
+            who = TARGET_CONTROLLERS.get(args[1].strip(), 'you') if len(args) == 2 else 'you'
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'attached', 'who': who},
+                    'effects': [self.effect(args[0])], 'optional': False}
+        if cls == 'DiscoveredTriggeredAbility' and len(args) == 1:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'discovered', 'who': 'you'},
+                    'effects': [self.effect(args[0])], 'optional': False}
+        if cls == 'LifePaidTriggeredAbility' and len(args) == 1:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'life_paid', 'who': 'you'},
+                    'effects': [self.effect(args[0])], 'optional': False}
         if cls == 'OneOrMoreDiceRolledTriggeredAbility' and len(args) in (1, 2):
             return {'class': 'TriggeredAbility',
                     'java': cls,
@@ -8552,13 +8570,23 @@ class Translator:
                            'optional': args[4].strip() == 'true'})
             a['on']['graveyard'] = True
             return a
-        if cls == 'BecomesTargetControllerTriggeredAbility' and len(args) in (2, 3):
-            a = triggered({'class': 'TriggeredAbility', 'java': cls,
-                           'on': {'e': 'becomes_target_any', 'players': 'you', 'abilities': True},
-                           'effects': [self.effect(args[0])],
-                           'optional': len(args) == 3 and args[2].strip() == 'true',
-                           'set_target_pointer': True})
-            return a
+        if cls == 'BecomesTargetControllerTriggeredAbility' and len(args) in (2, 3, 5):
+            if len(args) == 5:
+                filt = self.filter(args[2]) if args[2].strip() != 'null' else []
+                at = 'spell' if args[3].strip() == 'SetTargetPointer.SPELL' else 'none'
+                opt = args[4].strip() == 'true'
+                return triggered({'class': 'TriggeredAbility', 'java': cls,
+                                  'on': {'e': 'becomes_target_any', 'target': [], 'filter': filt,
+                                         'players': 'you', 'player_only': True, 'abilities': True, 'at': at},
+                                  'effects': [self.effect(args[0])],
+                                  'optional': opt,
+                                  'set_target_pointer': at == 'spell'})
+            return triggered({'class': 'TriggeredAbility', 'java': cls,
+                              'on': {'e': 'becomes_target_any', 'target': [], 'filter': [],
+                                     'players': 'you', 'player_only': True, 'abilities': True, 'at': 'spell'},
+                              'effects': [self.effect(args[0])],
+                              'optional': len(args) == 3 and args[2].strip() == 'true',
+                              'set_target_pointer': True})
         # "whenever a land card is put into your graveyard from anywhere"
         if cls == 'PutCardIntoGraveFromAnywhereAllTriggeredAbility' and n in (3, 4, 5) \
                 and (n < 5 or args[4] in ('SetTargetPointer.NONE', 'SetTargetPointer.CARD')) and args[n - 1 if n < 5 else 3] in TARGET_CONTROLLERS:
@@ -8902,13 +8930,20 @@ class Translator:
         # counters are put on …" once each time, X how many (effect, counter or null, filter, who, first time this
         # turn[, optional]). Both point at the permanent
         if cls in ('CounterAddedAllTriggeredAbility', 'CountersAddedAllTriggeredAbility') \
-                and n in ((4, 5) if cls == 'CounterAddedAllTriggeredAbility' else (5, 6)):
+                and n in ((4, 5) if cls == 'CounterAddedAllTriggeredAbility' else (5, 6, 7)):
+            graveyard = False
+            if cls == 'CountersAddedAllTriggeredAbility' and n in (6, 7) and args[0].strip() == 'Zone.GRAVEYARD':
+                graveyard = True
+                args = args[1:]
+                n -= 1
             counter = args[1].strip()
             if counter != 'null' and counter not in COUNTERS or args[3].strip() not in TARGET_CONTROLLERS:
                 raise Unsupported(cls + ' ' + ','.join(args[1:4]))
             batch = cls == 'CountersAddedAllTriggeredAbility'
             on = {'e': 'counters_added_all' if batch else 'counter_added_all', 'filter': self.filter(args[2]),
                   'who': TARGET_CONTROLLERS[args[3].strip()]}
+            if graveyard:
+                on['graveyard'] = True
             if counter != 'null':
                 on['counter'] = COUNTERS[counter]
             if batch and flag(args[4]):

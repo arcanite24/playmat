@@ -7241,7 +7241,13 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     // (a permanent that was targeted and then left as a cost is a source only for TARGETED: The Vision sacrificed to
     // Heartfire doesn't see the spell cast)
     let fired = game.triggers(sources.clone(), |g, src, you, t| match t {
-        Trigger::SpellCast { filter, who } | Trigger::SpellCastOrCopied { filter, who } => {
+        Trigger::SpellCast { filter, who, from_exile } => {
+            matches!(g.obj(src).zone, Zone::Battlefield | Zone::Command)
+                && Game::whose(who, you, seat)
+                && (!*from_exile || g.obj(spell).cast_from == Some(Zone::Exile))
+                && g.filter_matches(filter, you, Some(src), spell)
+        }
+        Trigger::SpellCastOrCopied { filter, who } => {
             matches!(g.obj(src).zone, Zone::Battlefield | Zone::Command)
                 && Game::whose(who, you, seat)
                 && g.filter_matches(filter, you, Some(src), spell)
@@ -8021,8 +8027,9 @@ fn becomes_target_any(
         }
         seen.push(*p);
         let fired = game.triggers(sources.iter().copied(), |g, src, you, t| match t {
-            Trigger::BecomesTargetAny { target, filter, abilities, no_spells, attached, .. } => {
-                stack_ok(g, src, you, filter, *abilities, *no_spells)
+            Trigger::BecomesTargetAny { target, filter, abilities, no_spells, attached, player_only, .. } => {
+                !*player_only
+                    && stack_ok(g, src, you, filter, *abilities, *no_spells)
                     && if *attached {
                         g.attached(src) == Some(*p)
                     } else {
@@ -20798,6 +20805,21 @@ fn apply_each_effect(
                     }
                     o.def = Arc::new(def);
                 }
+                if game.obj(src).zone == Zone::Battlefield
+                    && item.ability.is_some_and(|(idx, _)| {
+                        game.obj(src)
+                            .def
+                            .abilities
+                            .get(idx)
+                            .and_then(|a| a.activated())
+                            .is_some_and(|(_, _, _, costs, _)| {
+                                costs.iter().any(|c| matches!(c, CostDef::CrewCost { .. }))
+                            })
+                    })
+                {
+                    let crewed = game.triggers([src], |_, _, _, t| matches!(t, Trigger::BecomesCrewed));
+                    game.pending.extend(crewed);
+                }
             }
             EffectDef::KothTheGeomancerEffect => {
                 let opponent = game.opponent(controller);
@@ -28827,10 +28849,6 @@ fn crews_triggers(game: &mut Game, crew: &[ObjId], id: ObjId, saddled: bool) {
             t.target_zcc = vec![vec![zcc]];
         }
         game.pending.extend(fired);
-    }
-    if !saddled && !crew.is_empty() {
-        let crewed = game.triggers([id], |_, _, _, t| matches!(t, Trigger::BecomesCrewed));
-        game.pending.extend(crewed);
     }
 }
 

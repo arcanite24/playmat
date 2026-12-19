@@ -528,6 +528,7 @@ Alpine Moon
 Alpine Watchdog
 Alquist Proft, Master Sleuth
 Alrund's Epiphany
+Alrund, God of the Cosmos
 Alseid of Life's Bounty
 Altac Bloodseeker
 Altanak, the Thrice-Called
@@ -584,6 +585,7 @@ Amrou Scout
 Amrou Seekers
 Amugaba
 Amulet of Kroog
+Amulet of Safekeeping
 Amulet of Unmaking
 Amy Rose
 An Offer You Can't Refuse
@@ -4480,6 +4482,7 @@ Curate
 Curator Beastie
 Curator of Destinies
 Curator of Mysteries
+Curator of Sun's Creation
 Curator's Ward
 Curio Vendor
 Curiosity
@@ -5536,6 +5539,7 @@ Doorkeeper Thrull
 Doorman
 Doppelgang
 Dori, Bearer of Friends
+Dormant Gomazoa
 Dormant Grove
 Dormant Sliver
 Dormant Volcano
@@ -6540,6 +6544,7 @@ Eriette of the Charmed Apple
 Eriette's Lullaby
 Eriette's Tempting Apple
 Eriette's Whisper
+Eriette, the Beguiler
 Erinis, Gloom Stalker
 Erkenbrand, Lord of Westfold
 Erode
@@ -7643,6 +7648,7 @@ Folk of the Pines
 Follow the Lumarets
 Fomori Nomad
 Fomori Vault
+Font of Agonies
 Font of Fertility
 Font of Fortunes
 Font of Ire
@@ -9031,6 +9037,7 @@ Great Hall of the Biblioplex
 Great Hart
 Great Sable Stag
 Great Teacher's Decree
+Great Train Heist
 Great Ugly-Looking Goblin
 Great Whale
 Great-Horn Krushok
@@ -9240,6 +9247,7 @@ Guardian of Pilgrims
 Guardian of Solitude
 Guardian of Tazeem
 Guardian of Vitu-Ghazi
+Guardian of the Ages
 Guardian of the Forgotten
 Guardian of the Gateless
 Guardian of the Great Conduit
@@ -9368,6 +9376,7 @@ Hall of Triumph
 Hallar, the Firefletcher
 Hallowed Fountain
 Hallowed Ground
+Hallowed Haunting
 Hallowed Healer
 Hallowed Priest
 Hallowed Respite
@@ -13051,6 +13060,7 @@ Medicine Bag
 Medicine Runner
 Meditation Pools
 Meditation Puzzle
+Medomai the Ageless
 Medusa, Inhuman Queen
 Meek Attack
 Meekstone
@@ -13337,6 +13347,7 @@ Mindleech Ghoul
 Mindless Automaton
 Mindless Conscription
 Mindless Null
+Mindlink Mech
 Mindmelter
 Mindreaver
 Mindscour Dragon
@@ -13532,6 +13543,7 @@ Mobile Homestead
 Mobilization
 Mobilize
 Mobilized District
+Mobilizer Mech
 Mockery of Nature
 Mocking Sprite
 Mockingbird
@@ -13629,6 +13641,7 @@ Mondrak, Glory Dominus
 Mondronen Shaman
 Mongoose Lizard
 Monica Rambeau
+Monk Class
 Monk Idealist
 Monk Realist
 Monk of the Open Hand
@@ -13749,6 +13762,7 @@ Moss Diamond
 Moss Kami
 Moss Monster
 Moss Viper
+Moss-Pit Skeleton
 Mossbeard Ancient
 Mossborn Hydra
 Mosscoat Goriak
@@ -16507,6 +16521,7 @@ Ray of Erasure
 Ray of Revelation
 Ray of Ruin
 Rayblade Trooper
+Rayne, Academy Chancellor
 Razaketh's Rite
 Razaketh, the Foulblooded
 Raze
@@ -16728,6 +16743,7 @@ Regress
 Regression
 Regrowth
 Rehearsed Debater
+Reidane, God of the Worthy
 Reigning Victor
 Reinforced Bulwark
 Reinforced Ronin
@@ -19015,6 +19031,7 @@ Sinstriker's Will
 Sinuous Benthisaur
 Sinuous Striker
 Sinuous Vermin
+Siona, Captain of the Pyleas
 Sip of Hemlock
 Siphon Insight
 Sir Shandlar of Eberyn
@@ -19729,6 +19746,7 @@ Specter of the Fens
 Specter's Shriek
 Specter's Shroud
 Specter's Wail
+Spectral Adversary
 Spectral Denial
 Spectral Flight
 Spectral Gateguards
@@ -22082,6 +22100,7 @@ Tolsimir, Friend to Wolves
 Tolsimir, Midnight's Light
 Toluz, Clever Conductor
 Tom Paris, Risk-Taker
+Tom, Bert, and William
 Tomakul Honor Guard
 Tomakul Scrapsmith
 Tomb Fortress
@@ -23605,6 +23624,7 @@ Vraska, Relic Seeker
 Vraska, Scheming Gorgon
 Vraska, Soul of Stone
 Vraska, the Cutting Glare
+Vraska, the Silencer
 Vren, the Relentless
 Vrestin, Menoptra Leader
 Vrock
@@ -24028,6 +24048,7 @@ When We Were Young
 Where Ancients Tread
 Whetstone
 Whetwheel
+Whims of the Fates
 Whimwader
 Whip Sergeant
 Whip Silk
@@ -24533,6 +24554,7 @@ Yargle, Goliath of Otaria
 Yarok's Fenlurker
 Yarok's Wavecrasher
 Yarok, the Desecrated
+Yarus, Roar of the Old Gods
 Yasova Dragonclaw
 Yathan Roadwatcher
 Yathan Tombguard
@@ -24625,6 +24647,7 @@ Yuyan Archers
 Zacama, Primal Calamity
 Zack Fair
 Zada's Commando
+Zada, Hedron Grinder
 Zagoth Crystal
 Zagoth Mamba
 Zagoth Triome
