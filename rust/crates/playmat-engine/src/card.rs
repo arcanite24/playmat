@@ -679,6 +679,8 @@ pub enum Pred {
         cmp: Cmp,
         n: i32,
     },
+    /// this permanent is the attached permanent or shares a creature type with it (`AttachedOrShareCreatureTypePredicate`)
+    AttachedOrShareCreatureType,
     /// a predicate class a card declares for itself (or a framework one), written in Rust (`src/cards/`)
     Card {
         handler: crate::rules::cards::PredicateHandler,
@@ -993,6 +995,8 @@ pub enum Trigger {
         #[serde(default)]
         attacker_controller: bool,
     },
+    /// `EnchantedPlayerAttackedTriggeredAbility`: enchanted player is attacked
+    EnchantedPlayerAttacked,
     /// `YoureDealtDamageTriggeredAbility`: you're dealt a batch of damage
     YouDealtDamage,
     /// a permanent of `target` becomes the target of a spell (or, with `abilities`, an ability) of `filter`
@@ -3361,6 +3365,8 @@ pub enum EffectDef {
         #[serde(default)]
         until_end_of_next_turn: bool,
         #[serde(default)]
+        until_your_next_turn: bool,
+        #[serde(default)]
         once: bool,
         #[serde(default)]
         no_copy_targets: bool,
@@ -4137,6 +4143,14 @@ pub enum EffectDef {
     },
     /// `TimeTravelEffect`: add or remove a time counter on each suspended card you own / permanent with time counters
     TimeTravelEffect,
+    /// `RadiationEffect`: mill equal to rad counters; for each nonland milled, lose 1 life and remove 1 rad counter
+    RadiationEffect,
+    /// `RedirectDamageFromSourceToTargetEffect`: redirect damage dealt to source to target until EOT
+    RedirectDamageFromSourceToTargetEffect {
+        amount: i32,
+        #[serde(default)]
+        one_usage: bool,
+    },
     /// Lovestruck Beast: this can't attack unless you control a 1/1 creature
     LovestruckBeastEffect,
     /// Bloodletter of Aclazotz: an opponent who would lose life during your turn loses twice that much instead
@@ -5366,6 +5380,9 @@ pub enum EffectDef {
         /// "if you didn't put a card … this way, …" (`withOtherwiseEffect`: Adventure Awaits)
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         otherwise: Vec<EffectDef>,
+        /// `RevealLibraryPickControllerEffect`: reveal all looked cards (and do not re-reveal picked cards)
+        #[serde(default)]
+        reveal_all: bool,
     },
     /// a static ability's effect: the permanents of `filter` have `ability`
     /// a static ability's effect: the permanent this Aura enchants has the ability

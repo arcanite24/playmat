@@ -1017,6 +1017,8 @@ pub struct DelayedTrigger {
     pub end_of_turn: bool,
     /// `Duration.UntilEndOfYourNextTurn`: expires at cleanup of `seat`'s turn with `turn > created_turn`
     pub until_end_of_next_turn: Option<(Seat, u32)>,
+    /// `Duration.UntilYourNextTurn`: expires at the untap step of `seat`'s next turn
+    pub until_your_next_turn: Option<Seat>,
     /// `triggerOnlyOnce`: it's gone once it has triggered
     pub once: bool,
 }
@@ -1368,6 +1370,8 @@ pub struct Game {
     pub prevent_to_target: Vec<(Target, u32, i32, bool, ObjId)>,
     /// EOT spell cost reductions from `SpellsCostReductionControllerEffect` with `Duration::EndOfTurn`
     pub eot_spell_reductions: Vec<(Seat, ObjId, crate::card::Filter, i32)>,
+    /// `RedirectDamageFromSourceToTargetEffect`: (source, source_zcc, target, target_zcc, remaining, one_usage)
+    pub redirect_from_source: Vec<(ObjId, u32, Target, u32, i32, bool)>,
     /// CR 605.3c (`GameState.isActivatingManaAbility`): mana abilities currently paying their costs.
     pub activating_mana_abilities: Vec<(ObjId, usize)>,
     /// abilities that resolved (`AbilityResolvedWatcher`): the source, the ability's index, the source's zone change
@@ -2027,6 +2031,7 @@ impl Game {
             base_pt_sets: Vec::new(),
             prevent_to_target: Vec::new(),
             eot_spell_reductions: Vec::new(),
+            redirect_from_source: Vec::new(),
             activating_mana_abilities: Vec::new(),
             abilities_resolved: Vec::new(),
             step_start: false,
@@ -2885,6 +2890,54 @@ impl Game {
             Pred::Blocking => !o.blocking.is_empty(),
             Pred::Blocked => o.attacking.is_some() && o.blocked,
             Pred::ManaSpent { cmp, n } => cmp.holds(o.mana_spent as i32, *n),
+            Pred::AttachedOrShareCreatureType => {
+                // `AttachedOrShareCreatureTypePredicate`: uses LKI for sacrificed Auras (e.g. Crown of *).
+                let Some(att) =
+                    source.and_then(|s| self.attached(s).or_else(|| self.obj(s).lki_attached_to.map(|(a, _)| a)))
+                else {
+                    return false;
+                };
+                if id == att {
+                    return true;
+                }
+                let att_obj = self.obj(att);
+                let att_def = if att_obj.zone == Zone::Battlefield {
+                    &att_obj.def
+                } else {
+                    att_obj.lki_def.as_ref().unwrap_or(&att_obj.def)
+                };
+                let att_all = att_def.all_creature_types;
+                let id_obj = self.obj(id);
+                if att_all {
+                    return id_obj.def.all_creature_types
+                        || id_obj.def.subtypes.iter().any(|s| !crate::card::NON_CREATURE_TYPES.contains(&s.as_str()))
+                        || (id_obj.zone == Zone::Battlefield
+                            && id_obj.creature_types.as_ref().is_some_and(|ts| !ts.is_empty()));
+                }
+                if id_obj.def.all_creature_types {
+                    return att_def.subtypes.iter().any(|s| !crate::card::NON_CREATURE_TYPES.contains(&s.as_str()))
+                        || (att_obj.zone == Zone::Battlefield
+                            && att_obj.creature_types.as_ref().is_some_and(|ts| !ts.is_empty()));
+                }
+                if att_obj.zone == Zone::Battlefield {
+                    if let Some(types) = att_obj.creature_types.as_ref() {
+                        return types.iter().any(|s| {
+                            !crate::card::NON_CREATURE_TYPES.contains(&s.as_str()) && self.has_subtype(id, s)
+                        });
+                    }
+                    if self
+                        .added_subtypes(att)
+                        .iter()
+                        .any(|s| !crate::card::NON_CREATURE_TYPES.contains(s) && self.has_subtype(id, s))
+                    {
+                        return true;
+                    }
+                }
+                att_def
+                    .subtypes
+                    .iter()
+                    .any(|s| !crate::card::NON_CREATURE_TYPES.contains(&s.as_str()) && self.has_subtype(id, s))
+            }
             Pred::Card { handler } => (handler.f())(self, you, source, id),
             Pred::Not { x } => !self.pred_holds(x, you, source, id),
             Pred::Or { xs } => xs.iter().any(|x| self.pred_holds(x, you, source, id)),

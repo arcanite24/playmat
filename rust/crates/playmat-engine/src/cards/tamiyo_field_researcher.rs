@@ -58,6 +58,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         end_of_turn: false,
         // Cleaned up at the end of your next turn; `delayed_check` stops firing once your next turn begins.
         until_end_of_next_turn: Some((cx.controller(), game.turn)),
+        until_your_next_turn: None,
         once: false,
     });
     Some(())

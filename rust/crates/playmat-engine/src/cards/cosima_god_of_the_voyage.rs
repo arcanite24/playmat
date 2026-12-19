@@ -67,6 +67,7 @@ fn exile_cosima(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<(
         ability: Box::new(ability),
         end_of_turn: false,
         until_end_of_next_turn: false,
+        until_your_next_turn: false,
         once: false,
         no_copy_targets: false,
     };

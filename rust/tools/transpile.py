@@ -935,7 +935,7 @@ COUNTERS = {'CounterType.FINALITY': 'finality', 'CounterType.ENLIGHTENED': 'enli
             'CounterType.SHIELD': 'shield', 'CounterType.CHARGE': 'charge',
             'CounterType.EXPERIENCE': 'experience', 'CounterType.LEVEL': 'level', 'CounterType.AIM': 'aim',
             'CounterType.M1M1': '-1/-1', 'CounterType.INDESTRUCTIBLE': 'indestructible', 'CounterType.LORE': 'lore',
-            'CounterType.AGE': 'age'}
+            'CounterType.AGE': 'age', 'CounterType.RAD': 'rad'}
 # counters that are only a tally the card's own text reads (no rules of their own): by their Java names
 _TALLIES = ('GOLD', 'BLOODLINE', 'MUSTER', 'QUEST', 'ICE', 'WISH', 'REVIVAL', 'NEST', 'REV', 'UNITY', 'STORAGE', 'PLAGUE', 'SPORE',
             'FUNGUS', 'VERSE', 'OMEN', 'OIL', 'CORPSE', 'EGG', 'TIDE', 'LUCK', 'KI', 'DEPLETION', 'FLOOD', 'STUDY', 'VOID',
@@ -1260,6 +1260,8 @@ def predicate(text, subtypes):
         return {'p': 'blocking'}
     if text == 'BlockedPredicate.instance':
         return {'p': 'blocked'}
+    if text == 'AttachedOrShareCreatureTypePredicate.instance':
+        return {'p': 'attached_or_share_creature_type'}
     simple = {'MonocoloredPredicate.instance': 'monocolored', 'CounterAnyPredicate.instance': 'counter_any',
               'EnteredThisTurnPredicate.instance': 'entered_this_turn', 'EquippedPredicate.instance': 'equipped',
               'EnchantedPredicate.instance': 'enchanted', 'ModifiedPredicate.instance': 'modified',
@@ -1502,6 +1504,19 @@ def declared_filters_into(out, source, subtypes):
             out[name] = ANY_TARGET_PLAIN
             continue
         # a permanent of a filter or a player (an opponent with `FilterOpponent`)
+        if cls == 'FilterPermanentOrSuspendedCard' and len(args) <= 1 \
+                and not re.search(r'\b' + name + r'\.(?!add\(|getPermanentFilter\(\)\.add|getCardFilter\(\)\.add)\w', source):
+            try:
+                common = [predicate(preds.get(canonical(x), canonical(x)), subtypes)
+                          for x in re.findall(r'\b' + name + r'\.add\((.*?)\);', source, re.S)]
+                perm = common + [predicate(preds.get(canonical(x), canonical(x)), subtypes)
+                                 for x in re.findall(r'\b' + name + r'\.getPermanentFilter\(\)\.add\((.*?)\);', source, re.S)]
+                card_f = common + [predicate(preds.get(canonical(x), canonical(x)), subtypes)
+                                   for x in re.findall(r'\b' + name + r'\.getCardFilter\(\)\.add\((.*?)\);', source, re.S)]
+                out[name] = PermanentOrSuspendedFilter(perm, card_f)
+            except Unsupported as e:
+                out[name] = e
+            continue
         if cls == 'FilterPermanentOrPlayer' and len(args) in (1, 3) \
                 and not re.search(r'\b' + name + r'\.(?!getPermanentFilter\(\)\.add)\w', source):
             try:
@@ -1736,6 +1751,13 @@ IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'Ome
 
 class Unsupported(Exception):
     pass
+
+
+class PermanentOrSuspendedFilter(Unsupported):
+    """a `FilterPermanentOrSuspendedCard`: only a `TargetPermanentOrSuspendedCard` reads it"""
+    def __init__(self, permanent, card):
+        super().__init__('filter of permanents or suspended cards')
+        self.permanent, self.card = permanent, card
 
 
 class PermanentOrPlayerFilter(Unsupported):
@@ -2033,6 +2055,8 @@ class Translator:
             return {'v': 'player_counters', 'counter': COUNTERS[m.group(1)]}
         if arg == 'SourceControllerCountersCount.EXPERIENCE':
             return {'v': 'player_counters', 'counter': 'experience'}
+        if arg == 'SourceControllerCountersCount.RAD':
+            return {'v': 'player_counters', 'counter': 'rad'}
         if arg == 'InstantSorceryExileGraveyardCount.instance':
             return {'v': 'instant_sorcery_exile_graveyard'}
         if arg in ('CardsInControllerHandCount.ANY', 'CardsInControllerHandCount.ANY_SINGULAR'):
@@ -4982,6 +5006,9 @@ class Translator:
                         'rule': 'When you next cast a creature spell this turn, that creature enters with an '
                                 'additional +1/+1 counter on it.'}
             d = self.vars.get(args[0].strip()) or self.ability(args[0])
+            if d.get('class') == 'UntilYourNextTurnDelayed':
+                return {'class': 'CreateDelayedTriggerEffect', 'ability': d['ability'],
+                        'until_your_next_turn': True, 'once': False}
             if d.get('class') == 'WhenTargetDiesDelayed':
                 # its own trigger phrase (`.setTriggerPhrase("When it dies this turn, ")`: Turn Inside Out): the
                 # sentence of the spell's rule that starts with it
@@ -5049,6 +5076,29 @@ class Translator:
             out = {'class': cls, 'amount': 2 ** 31 - 1}
             if len(args) == 2 and int(args[1]) != 0:
                 out['plus'] = int(args[1])
+            return out
+        if cls == 'RedirectDamageFromSourceToTargetEffect' and len(args) == 3 \
+                and args[0].strip() == 'Duration.EndOfTurn' \
+                and args[2].strip() in (
+                    'UsageType.ONE_USAGE_RESETS_AFTER_USE',
+                    'UsageType.ONE_USAGE_ABSOLUTE',
+                    'UsageType.ACCORDING_DURATION',
+                    'RedirectionEffect.UsageType.ONE_USAGE_RESETS_AFTER_USE',
+                    'RedirectionEffect.UsageType.ONE_USAGE_ABSOLUTE',
+                    'RedirectionEffect.UsageType.ACCORDING_DURATION',
+                ):
+            amt_s = args[1].strip()
+            if amt_s == 'Integer.MAX_VALUE':
+                amt = 2 ** 31 - 1
+            elif re.fullmatch(r'\d+', amt_s):
+                amt = int(amt_s)
+            else:
+                raise Unsupported('RedirectDamageFromSourceToTargetEffect amount ' + amt_s)
+            return {'class': 'RedirectDamageFromSourceToTargetEffect', 'amount': amt,
+                    'one_usage': 'ONE_USAGE' in args[2]}
+        if cls == 'RevealLibraryPickControllerEffect':
+            out = self.look_library(args)
+            out['reveal_all'] = True
             return out
         if cls == 'LookLibraryAndPickControllerEffect':
             return self.look_library(args)
@@ -6025,6 +6075,10 @@ class Translator:
         if cls == 'TargetPermanentOrSuspendedCard' and len(args) == 0:
             return {'class': 'TargetPermanentOrSuspendedCard', 'perm_filter': [], 'card_filter': []}
         if cls == 'TargetPermanentOrSuspendedCard' and len(args) == 2 and args[1].strip() in ('true', 'false'):
+            raw = self.filters.get(args[0].strip())
+            if isinstance(raw, PermanentOrSuspendedFilter):
+                return {'class': 'TargetPermanentOrSuspendedCard', 'perm_filter': raw.permanent,
+                        'card_filter': raw.card}
             f = self.filter(args[0])
             return {'class': 'TargetPermanentOrSuspendedCard', 'perm_filter': f, 'card_filter': []}
         if cls == 'TargetPermanentOrSuspendedCard' and len(args) == 1:
@@ -6860,6 +6914,13 @@ class Translator:
                 'modes': [],
                 'rule': '',
             }
+        if cls == 'UntilYourNextTurnDelayedTriggeredAbility' and len(args) == 1:
+            inner = self.ability(args[0].strip())
+            if inner.get('class') == 'TriggeredAbility':
+                return {'class': 'UntilYourNextTurnDelayed', 'ability': inner}
+        if cls == 'EnchantedPlayerAttackedTriggeredAbility' and len(args) == 1:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'enchanted_player_attacked'}, 'effects': [self.effect(args[0].strip())]}
         if cls == 'CommanderStormAbility' and len(args) == 1 and args[0].strip() in ('true', 'false'):
             return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
                     'on': {'e': 'cast_this'}, 'effects': [{'class': 'CommanderStormEffect'}]}
@@ -12737,6 +12798,12 @@ def granted_rules(card):
         elif g.get('class') == 'TriggeredAbility' and not quotes \
                 and (m := re.search(r'\{this\} gains ((?:Whenever|When) [^.<"]*\.)(?: until end of turn\.)?$', rule or '')):
             g['rule'] = m.group(1)
+        elif g.get('class') == 'SimpleActivatedAbility' and not quotes \
+                and (m := re.search(r'^\{this\} has (.*)$', rule or '')):
+            g['rule'] = m.group(1)
+        elif g.get('class') == 'TriggeredAbility' and not quotes \
+                and g.get('java') == 'StormAbility':
+            g['rule'] = 'Storm'
         elif g.get('class') == 'TriggeredAbility' and not quotes \
                 and g.get('on', {}).get('e') == 'cast_this' \
                 and g.get('effects') == [{'class': 'CardEffect', 'handler': 'StormAbility'}]:

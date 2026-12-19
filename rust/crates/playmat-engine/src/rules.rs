@@ -376,6 +376,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             game.combat_phase_done = false;
             // "until your next turn" ends as it begins
             game.attacks_opponent.retain(|(s, _)| *s != active);
+            game.delayed_triggers.retain(|t| t.until_your_next_turn != Some(active));
             game.flash_until_next_turn.retain(|(s, _, _)| *s != active);
             game.max_hand_mods.retain(|(_, _, _, s)| *s != active);
             game.player_abilities_until_next_turn.retain(|(s, _, _)| *s != active);
@@ -844,6 +845,12 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                                         <= g.player(def).life
                             })
                     }
+                    Trigger::EnchantedPlayerAttacked => {
+                        g.obj(src).zone == Zone::Battlefield
+                            && g.attached_player(src).is_some_and(|p| {
+                                all.iter().any(|a| g.obj(*a).attacking == Some(p) && g.obj(*a).attacking_pw.is_none())
+                            })
+                    }
                     _ => false,
                 });
                 let mut fired = fired;
@@ -1048,6 +1055,27 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     });
                 game.at_next_main = rest;
                 game.pending.extend(mine.into_iter().map(|(_, _, t)| t));
+                // Radiation inherent trigger (`RadiationEmblem`): at the beginning of each player's precombat main phase
+                if pre {
+                    let rad =
+                        game.player(active).counters.iter().filter(|(n, _)| n == "rad").map(|(_, k)| *k).sum::<i32>();
+                    if rad > 0 {
+                        let rule = "At the beginning of each player's precombat main phase, if that player has one or more rad counters, mill that many cards. For each nonland card milled this way, you lose 1 life and remove one rad counter.";
+                        let delayed = Delayed {
+                            rule: rule.into(),
+                            sacrifice: Vec::new(),
+                            warp_exile: Vec::new(),
+                            effects: vec![EffectDef::RadiationEffect],
+                            source_zcc: 0,
+                            fixed: Vec::new(),
+                            return_tapped: Vec::new(),
+                            targets: Vec::new(),
+                            condition: None,
+                        };
+                        game.pending
+                            .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(ObjId(0), active) });
+                    }
+                }
             }
             // the draw step's draw comes before its triggers
             if step == Step::Draw {
@@ -1788,6 +1816,7 @@ pub fn devourer_first_upkeep(game: &mut Game, card: ObjId, seat: Seat) {
             optional: false,
             pick_x: false,
             otherwise: Vec::new(),
+            reveal_all: false,
         }],
         source_zcc: game.obj(card).zcc,
         fixed: Vec::new(),
@@ -18683,6 +18712,45 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::RadiationEffect => {
+                let amount = game
+                    .player(controller)
+                    .counters
+                    .iter()
+                    .filter(|(n, _)| n == "rad")
+                    .map(|(_, k)| *k)
+                    .sum::<i32>();
+                if amount <= 0 {
+                    continue;
+                }
+                let top: Vec<ObjId> =
+                    game.player(controller).library.iter().take(amount as usize).copied().collect();
+                note(game, EventKind::Milled, Some(controller), None, None, top.len() as i32);
+                let mut nonland = 0i32;
+                for c in top {
+                    if !game.obj(c).def.is(CardType::Land) {
+                        nonland += 1;
+                    }
+                    game.move_to(c, Zone::Graveyard);
+                }
+                if nonland > 0 {
+                    lose_life(game, controller, nonland);
+                    let counters = &mut game.player_mut(controller).counters;
+                    if let Some(entry) = counters.iter_mut().find(|(n, _)| n == "rad") {
+                        entry.1 = (entry.1 - nonland).max(0);
+                    }
+                    counters.retain(|(_, k)| *k > 0);
+                }
+            }
+            EffectDef::RedirectDamageFromSourceToTargetEffect { amount, one_usage } => {
+                if let Some(t) = legal.first().and_then(|ts| ts.first()).copied() {
+                    let target_zcc = match t {
+                        Target::Obj(o) => game.obj(o).zcc,
+                        Target::Player(_) => 0,
+                    };
+                    game.redirect_from_source.push((source.0, source.1, t, target_zcc, *amount, *one_usage));
+                }
+            }
             EffectDef::BackupEffect { amount, abilities } => {
                 let Some(Target::Obj(t)) = legal.first().and_then(|ts| ts.first()).copied() else { continue };
                 if game.obj(t).zone != Zone::Battlefield {
@@ -20685,6 +20753,7 @@ fn apply_each_effect(
                 optional,
                 pick_x,
                 otherwise,
+                reveal_all,
             } => {
                 let pick = if *pick_x { &item.x.max(0) } else { pick };
                 let n = match look_count {
@@ -20699,17 +20768,26 @@ fn apply_each_effect(
                 };
                 let cards: Vec<ObjId> =
                     game.player(controller).library.iter().take(n.max(0) as usize).copied().collect();
-                // `LookLibraryControllerEffect`: `lookAtCards`, titled by the source
+                // `LookLibraryControllerEffect`: `lookAtCards`, titled by the source (or `revealCards` for `RevealLibraryPickControllerEffect`)
                 if !cards.is_empty() {
                     let zcc = game.obj(source.0).zcc;
-                    let look = crate::state::LookedAt {
-                        viewer: controller,
-                        source: source.0,
-                        zcc,
-                        bare: false,
-                        cards: cards.clone(),
-                    };
-                    game.looked_at.push(look);
+                    if *reveal_all {
+                        game.revealed.push(crate::state::Revealed {
+                            source: source.0,
+                            zcc,
+                            paren: false,
+                            cards: cards.iter().map(|c| (*c, Zone::Library)).collect(),
+                        });
+                    } else {
+                        let look = crate::state::LookedAt {
+                            viewer: controller,
+                            source: source.0,
+                            zcc,
+                            bare: false,
+                            cards: cards.clone(),
+                        };
+                        game.looked_at.push(look);
+                    }
                 }
                 let fitting: Vec<ObjId> = cards
                     .iter()
@@ -20738,8 +20816,9 @@ fn apply_each_effect(
                         chosen = c;
                     }
                 }
-                // picked cards going to a hidden zone are revealed
-                if !chosen.is_empty()
+                // picked cards going to a hidden zone are revealed (already revealed if `reveal_all`)
+                if !*reveal_all
+                    && !chosen.is_empty()
                     && matches!(
                         picked,
                         crate::card::PutCards::Hand
@@ -22152,6 +22231,7 @@ fn apply_each_effect(
                 ability,
                 end_of_turn,
                 until_end_of_next_turn,
+                until_your_next_turn,
                 once,
                 no_copy_targets,
             } => {
@@ -22166,6 +22246,11 @@ fn apply_each_effect(
                     *until_end_of_next_turn,
                     *once,
                 );
+                if *until_your_next_turn {
+                    if let Some(last) = game.delayed_triggers.last_mut() {
+                        last.until_your_next_turn = Some(controller);
+                    }
+                }
             }
             EffectDef::GiveManaAbilityAndCastSourceEffect { colors } => {
                 let cur_zcc = game.obj(source.0).zcc;
@@ -28089,6 +28174,7 @@ fn create_delayed_trigger(
         target_zcc,
         end_of_turn,
         until_end_of_next_turn: until_next,
+        until_your_next_turn: None,
         once,
     });
 }
@@ -28582,6 +28668,38 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
             .count();
         amount += n as i32;
         flamecallers = n;
+    }
+    // `RedirectDamageFromSourceToTargetEffect`: redirect damage dealt to `dst` to the chosen target (CR 614.9)
+    if let Target::Obj(dst) = to {
+        if !game.redirect_from_source.is_empty() && game.obj(dst).zone == Zone::Battlefield {
+            let dst_zcc = game.obj(dst).zcc;
+            let mut total_dealt = 0;
+            while amount > 0 {
+                let pos = game.redirect_from_source.iter().position(|(s, sz, t, tz, rem, _)| {
+                    *s == dst
+                        && *sz == dst_zcc
+                        && *rem > 0
+                        && *t != Target::Obj(dst)
+                        && match *t {
+                            Target::Obj(o) => game.obj(o).zone == Zone::Battlefield && game.obj(o).zcc == *tz,
+                            Target::Player(p) => !game.player(p).lost,
+                        }
+                });
+                let Some(idx) = pos else { break };
+                let (_, _, target, _, rem, one_usage) = game.redirect_from_source[idx];
+                let take = amount.min(rem);
+                if one_usage || rem <= take {
+                    game.redirect_from_source.remove(idx);
+                } else {
+                    game.redirect_from_source[idx].4 -= take;
+                }
+                amount -= take;
+                total_dealt += deal_damage(game, source, target, take, combat);
+            }
+            if amount <= 0 {
+                return total_dealt;
+            }
+        }
     }
     // a shield counter: removed, and the damage prevented (unless damage can't be prevented this turn, or it's combat
     // damage of yours that can't be)
@@ -31375,6 +31493,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.base_pt_sets.retain(|b| !b.until_eot);
     game.prevent_to_target.clear();
     game.eot_spell_reductions.clear();
+    game.redirect_from_source.clear();
     game.next_spell_grants.clear();
     end_control(game, true);
     game.must_block_from.clear();

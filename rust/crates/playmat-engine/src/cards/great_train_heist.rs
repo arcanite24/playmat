@@ -89,6 +89,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         target_zcc: vec![vec![0]],
         end_of_turn: true,
         until_end_of_next_turn: None,
+        until_your_next_turn: None,
         once: false,
     });
     Some(())

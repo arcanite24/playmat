@@ -140,6 +140,7 @@ Acolyte of Xathrid
 Acolyte of the Inferno
 Acorn Harvest
 Acquire Target
+Acquired Mutation
 Acquisition Octopus
 Acquisitions Expert
 Acridian
@@ -2699,6 +2700,7 @@ Brilliant Spectrum
 Brilliant Wings
 Brimaz, King of Oreskos
 Brimstone Dragon
+Brimstone Mage
 Brimstone Roundup
 Brimstone Trebuchet
 Brimstone Vandal
@@ -4412,8 +4414,12 @@ Crowd of Cinders
 Crowd of True Believers
 Crowd's Favor
 Crowded Crypt
+Crown of Ascension
+Crown of Awe
 Crown of Flames
+Crown of Fury
 Crown of Skemfar
+Crown of Vigor
 Crowned Ceratok
 Crucible of Fire
 Crucible of Worlds
@@ -8583,6 +8589,7 @@ Glacial Fortress
 Glacial Grasp
 Glacial Plating
 Glacial Ray
+Glacial Revelation
 Glacial Stalker
 Glacial Wall
 Glacier Godmaw
@@ -9438,6 +9445,7 @@ Gutter Skulker
 Gutterbones
 Guttersnipe
 Gutwrencher Oni
+Guul Draz Assassin
 Guul Draz Mucklord
 Guul Draz Overseer
 Guul Draz Vampire
@@ -11411,6 +11419,7 @@ Karn, Argent Defender
 Karn, Gilded Guardian
 Karn, Scion of Urza
 Karok Wrangler
+Karona's Zealot
 Karoo
 Karoo Meerkat
 Karplusan Forest
@@ -11477,6 +11486,7 @@ Kazandu Mammoth
 Kazandu Nectarpot
 Kazandu Refuge
 Kazandu Stomper
+Kazandu Tuskcaller
 Kazarov, Sengir Pureblood
 Kazuul Warlord
 Kazuul's Fury
@@ -12027,6 +12037,7 @@ Lamplight Phoenix
 Lamplighter of Selhoff
 Lance
 Lancer Sliver
+Lancers en-Kor
 Land Cap
 Land Leeches
 Land Tax
@@ -13250,6 +13261,7 @@ Meeting of Minds
 Mega Flare
 Megantic Sliver
 Megatog
+Megaton's Fate
 Megrim
 Meishin, the Mind Cage
 Mek'leth Berserker
@@ -14612,6 +14624,7 @@ Nomad Decoy
 Nomad Outpost
 Nomad Stadium
 Nomadic Elf
+Nomads en-Kor
 Nomads' Assembly
 Noose Constrictor
 Noosegraf Mob
@@ -14670,6 +14683,7 @@ Nucklavee
 Nuisance Engine
 Null Brooch
 Null Caller
+Null Champion
 Null Elemental Blast
 Null Group Biological Assets
 Nulldrifter
@@ -15168,6 +15182,7 @@ Outnumber
 Outpace Oblivion
 Outpost Siege
 Outrageous Robbery
+Outrider en-Kor
 Outrider of Jhess
 Ovalchase Daredevil
 Ovalchase Dragster
@@ -18963,6 +18978,7 @@ Shivan Oasis
 Shivan Phoenix
 Shivan Raptor
 Shivan Reef
+Shivan Sand-Mage
 Shivan Wurm
 Shivan Zombie
 Shizo, Death's Storehouse
@@ -20182,6 +20198,7 @@ Spirit Mirror
 Spirit Summoning
 Spirit Weaver
 Spirit en-Dal
+Spirit en-Kor
 Spirit of Malevolence
 Spirit of the Aldergard
 Spirit of the Hearth
@@ -22282,6 +22299,8 @@ Time of Heroes
 Time of Ice
 Time of Need
 Time to Feed
+Timebender
+Timecrafting
 Timeless Dragon
 Timeless Lotus
 Timeless Witness
@@ -22463,6 +22482,7 @@ Torrent of Fire
 Torrent of Stone
 Torrential Gearhulk
 Torsten Von Ursus
+Torsten, Founder of Benalia
 Tortoise Formation
 Torture
 Tortured Existence
@@ -24152,6 +24172,7 @@ Warren Torchmaster
 Warren Warleader
 Warren-Scourge Elf
 Warrior Angel
+Warrior en-Kor
 Warrior's Charge
 Warrior's Honor
 Warrior's Oath
@@ -24984,6 +25005,7 @@ Zealots en-Dal
 Zealous Conscripts
 Zealous Display
 Zealous Guardian
+Zealous Inquisitor
 Zealous Lorecaster
 Zealous Persecution
 Zealous Strike
