@@ -623,6 +623,7 @@ Ancient Cornucopia
 Ancient Crab
 Ancient Craving
 Ancient Den
+Ancient Gold Dragon
 Ancient Greenwarden
 Ancient Grudge
 Ancient Hellkite
@@ -2478,6 +2479,7 @@ Boundary Lands Ranger
 Bounding Felidar
 Bounding Krasis
 Bounding Wolf
+Bounteous Kirin
 Bountiful Harvest
 Bountiful Landscape
 Bountiful Promenade
@@ -2890,6 +2892,7 @@ Call of the Death-Dweller
 Call of the Full Moon
 Call of the Herd
 Call of the Nightwing
+Call of the Wild
 Call the Bloodline
 Call the Cavalry
 Call the Gatewatch
@@ -3363,6 +3366,7 @@ Chaos Spewer
 Chaos Terminator Lord
 Chaos Wand
 Chaoslace
+Chaotic Goo
 Chaotic Transformation
 Chapel Geist
 Chaplain of Alms
@@ -7756,6 +7760,7 @@ Freewind Falcon
 Freeze in Place
 Frenetic Ogre
 Frenetic Raptor
+Frenetic Sliver
 Frenzied Arynx
 Frenzied Baloth
 Frenzied Devils
@@ -8553,6 +8558,7 @@ Gobbling Ooze
 Gobhobbler Rats
 Gobland
 Goblin Anarchomancer
+Goblin Archaeologist
 Goblin Arsonist
 Goblin Artillery
 Goblin Assailant
@@ -9093,6 +9099,7 @@ Growth Curve
 Growth Cycle
 Growth Spasm
 Growth Spiral
+Growth Spurt
 Growth-Chamber Guardian
 Grozoth
 Grub's Command
@@ -12619,6 +12626,7 @@ Man-o'-War
 Mana Bloom
 Mana Chains
 Mana Confluence
+Mana Crypt
 Mana Cylix
 Mana Flare
 Mana Geode
@@ -14049,6 +14057,7 @@ Nettletooth Djinn
 Network Disruptor
 Network Terminal
 Neurok Commando
+Neurok Familiar
 Neurok Hoversail
 Neurok Invisimancer
 Neurok Prodigy
@@ -14680,6 +14689,7 @@ Orcish Artillery
 Orcish Bloodpainter
 Orcish Cannonade
 Orcish Cannoneers
+Orcish Captain
 Orcish Hellraiser
 Orcish Lumberjack
 Orcish Mechanics
@@ -14886,6 +14896,7 @@ Pain Seer
 Painful Lesson
 Painful Quandary
 Painful Truths
+Painiac
 Painsmith
 Painted Bluffs
 Painter's Studio // Defaced Gallery
@@ -17846,6 +17857,7 @@ Scorchmark
 Scorchwalker
 Scoria Cat
 Scoria Elemental
+Scoria Wurm
 Scorn Effigy
 Scorn-Blade Berserker
 Scorned Villager
@@ -19460,6 +19472,7 @@ Soulless Jailer
 Soulless Revival
 Soulmender
 Soulreaper of Mogis
+Souls of the Faultless
 Souls of the Lost
 Soulstinger
 Soulstone Sanctuary
@@ -21757,6 +21770,7 @@ Tiger-Tribe Hunter
 Tigereye Cameo
 Tightening Coils
 Tigra, Feline Fury
+Tiller Engine
 Tiller of Flesh
 Tilling Treefolk
 Tilonalli's Crown
@@ -23060,6 +23074,7 @@ Viashino Runner
 Viashino Sandscout
 Viashino Sandsprinter
 Viashino Sandstalker
+Viashino Sandswimmer
 Viashino Shanktail
 Viashino Skeleton
 Viashino Slasher
@@ -23929,6 +23944,7 @@ Wild Slash
 Wild Unraveling
 Wild Wanderer
 Wild Wasteland
+Wild Wurm
 Wild-Field Scarecrow
 Wildborn Preserver
 Wildcall
@@ -24521,6 +24537,7 @@ Zombie Trailblazer
 Zombify
 Zoo Escapees
 Zookeeper Mechan
+Zoologist
 Zopandrel, Hunger Dominus
 Zoraline, Cosmos Caller
 Zorii Bliss

@@ -5261,6 +5261,10 @@ pub enum Quantity {
         #[serde(default)]
         filter: Option<Filter>,
     },
+    /// `player.rollDice(outcome, source, game, sides)`: roll a d`sides` (`RandomUtil.nextInt(sides) + 1`)
+    RollDie {
+        sides: i32,
+    },
 }
 
 /// A slot an `Effects` sequence names. `what`:

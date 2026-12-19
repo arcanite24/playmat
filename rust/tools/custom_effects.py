@@ -263,6 +263,11 @@ REFS = [
     (r'(?:MageObject|Card)', r'source\.getSourceObject\(game\)', ('source_object', None)),
     (r'(?:MageObject|Card)', r'game\.getObject\(source\)', ('source_object', None)),
     (r'(?:MageObject|Card)', r'source\.getSourceObjectIfItStillExists\(game\)', ('source_object', None)),
+    (r'Spell', r'game\.getStack\(\)\.getSpell\(' + FIRST_TARGET + r'\)', ('card', 'target')),
+    (r'Spell', r'game\.getSpellOrLKIStack\(' + FIRST_TARGET + r'\)', ('card', 'target')),
+    (r'Spell', r'\(Spell\)(?:this\.)?getValue\("spellCast"\)', ('card', 'spell')),
+    (r'(?:Permanent|MageObject)', r'game\.getPermanentEntering\(' + SOURCE_ID + r'\)', ('source', 'source')),
+    (r'(?:Permanent|Object)', r'(?:\(Permanent\))?(?:this\.)?getValue\("permanentEnteringBattlefield"\)', ('perm', 'entering')),
 ]
 
 PLAYERS = ('you', 'player')
@@ -507,6 +512,8 @@ class Body:
         expr = expr.strip()
         if re.fullmatch(CONTROLLER_ID, expr):
             return ('you', 'you')
+        if expr == 'game.getActivePlayerId()':
+            return ('player', 'active')
         if expr in self.refs and self.refs[expr][0] in PLAYERS:
             return self.refs[expr]
         m = re.fullmatch(r'(\w+)\.(getControllerId|getId|getOwnerId)\(\)', expr)
@@ -565,6 +572,9 @@ class Body:
         m = re.fullmatch(r'game\.getBattlefield\(\)\.count\((.*),' + CONTROLLER_ID + r',source,game\)', expr)
         if m:
             return {'v': 'permanents', 'filter': self.t.filter(m.group(1))}
+        m = re.fullmatch(r'(\w+)\.rollDice\((?:Outcome\.\w+|outcome),source,game,(\d+)\)', expr)
+        if m and self.kind(m.group(1)) in PLAYERS:
+            return ('quantity', {'q': 'roll_die', 'sides': int(m.group(2))})
         m = re.fullmatch(r'(\w+)\.getCounters\(game\)\.getCount\((CounterType\.\w+)\)', expr)
         if m and self.kind(m.group(1)) in SOURCES and m.group(2) in COUNTERS:
             return {'v': 'source_counters', 'counter': COUNTERS[m.group(2)]}
@@ -766,6 +776,8 @@ class Body:
             if no:
                 out['otherwise'] = _one(no)
             return [out]
+        if kind == 'flip':
+            return [{'class': 'FlipCoinEffect', 'won': yes, 'lost': no}]
         out = {'class': 'Effects', 'effects': yes}
         if no:
             out['otherwise'] = no
@@ -815,11 +827,14 @@ class Body:
         if m and self.kind(m.group(1)) in OBJECTS and m.group(2) in T.subtype_names():
             return ('filter', self.ref(m.group(1))[1], [{'p': 'subtype', 's': T.subtype_names()[m.group(2)]}])
         m = re.fullmatch(r'(\w+)\.chooseUse\((.*)\)', cond)
-        if m and self.kind(m.group(1)) in PLAYERS and _balanced(m.group(2)):
+        if m and m.group(1) in self.refs and self.kind(m.group(1)) in PLAYERS and _balanced(m.group(2)):
             args = _args(m.group(2))
             # (outcome, message[, secondMessage, trueText, falseText], source, game)
             if len(args) in (4, 7) and args[-2:] == ['source', 'game'] and re.fullmatch(r'Outcome\.\w+|outcome', args[0]):
                 return ('may', _text(args[1], self.strings), self.ref(m.group(1))[1])
+        m = re.fullmatch(r'(\w+)\.flipCoin\(source,game,true\)', cond)
+        if m and self.kind(m.group(1)) == 'you':
+            return ('flip',)
         m = re.fullmatch(r'(\w+)\.pay\(source,game,source,(\w+)\.getId\(\),false\)', cond)
         if m and m.group(1) in self.costs and self.kind(m.group(2)) in PLAYERS:
             return ('pay', self.costs[m.group(1)], self.ref(m.group(2))[1])
@@ -904,9 +919,13 @@ class Body:
         reqs = []
         for p in _split(cond, '&&'):
             m = re.fullmatch(r'(\w+)!=null', p)
-            if not m:
+            m3 = re.fullmatch(r'(\w+)\.getLibrary\(\)\.hasCards\(\)', p)
+            if m:
+                r = self.requirement(m.group(1))
+            elif m3 and self.kind(m3.group(1)) in PLAYERS:
+                r = {'slot': self.ref(m3.group(1))[1], 'is': 'library'}
+            else:
                 return None
-            r = self.requirement(m.group(1))
             if r == 'unknown':
                 return None
             reqs.append(r)

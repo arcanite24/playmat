@@ -14363,6 +14363,9 @@ fn first_slots(game: &Game, item: &StackItem, legal: &[Vec<Target>]) -> Slots {
         ("second".into(), legal.get(1).cloned().unwrap_or_default()),
         ("target.controller".into(), controller.into_iter().collect()),
         ("you".into(), vec![Target::Player(item.controller)]),
+        ("active".into(), game.active.into_iter().map(Target::Player).collect()),
+        ("spell".into(), item.cast_spell.into_iter().map(Target::Obj).collect()),
+        ("entering".into(), item.entering.into_iter().map(Target::Obj).collect()),
     ]
 }
 
@@ -14587,6 +14590,23 @@ fn apply_sequence(
                     })
                     .count() as i32
             }),
+            Quantity::RollDie { sides } => {
+                let result = game.rng.next_int_bound(*sides) + 1;
+                if crate::log::kept(game) {
+                    let from = format!(" (source: {})", crate::log::object(game, source.0));
+                    crate::log::inform(
+                        game,
+                        format!(
+                            "[Roll a die] {} rolled a d{}, result: {}{}",
+                            crate::log::player(item.controller),
+                            sides,
+                            result,
+                            from
+                        ),
+                    );
+                }
+                result
+            }
         };
     }
     // one run, or one for each player or permanent (named, with a permanent's controller)
