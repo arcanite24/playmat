@@ -720,6 +720,9 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     }
                     Trigger::AttacksAttached | Trigger::AttacksOrBlocksAttached => g.attached(src) == Some(a),
                     Trigger::AttacksThisOrAttached => src == a || g.attached(src) == Some(a),
+                    Trigger::AttackedByCreature { filter, .. } => {
+                        g.obj(a).attacking == Some(you) && g.filter_matches(filter, you, Some(src), a)
+                    }
                     _ => false,
                 });
                 for mut t in fired {
@@ -731,6 +734,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                                 | Trigger::AttacksAloneAll { .. }
                                 | Trigger::AttacksAttached
                                 | Trigger::AttacksThisOrAttached
+                                | Trigger::AttackedByCreature { .. }
                         )
                     );
                     if at_attacker && set_target_pointer(game, &t) {
@@ -759,7 +763,13 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     // at the defending player (in a duel, the attacker's controller's opponent), or the controller
                     if at_attacker && set_target_pointer_player(game, &t) {
                         let controller = game.obj(a).controller;
-                        let p = if matches!(all, Some(Trigger::AttacksAll { attacker_controller: true, .. })) {
+                        let p = if matches!(
+                            all,
+                            Some(
+                                Trigger::AttacksAll { attacker_controller: true, .. }
+                                    | Trigger::AttackedByCreature { attacker_controller: true, .. }
+                            )
+                        ) {
                             controller
                         } else {
                             game.opponent(controller)
@@ -820,6 +830,20 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                                 >= *min
                     }
                     Trigger::Battalion => all.len() >= 3 && all.contains(&src),
+                    Trigger::AttacksOpponentWithMostLife => {
+                        all.contains(&src)
+                            && g.obj(src).attacking_pw.is_none()
+                            && g.obj(src).attacking.is_some_and(|def| {
+                                def != you
+                                    && !g.player(def).lost
+                                    && (0..g.seats())
+                                        .filter(|p| *p != you && !g.player(*p).lost)
+                                        .map(|p| g.player(p).life)
+                                        .max()
+                                        .unwrap_or(i32::MIN)
+                                        <= g.player(def).life
+                            })
+                    }
                     _ => false,
                 });
                 let mut fired = fired;
@@ -5354,7 +5378,7 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         // a card cast from exile with other mana (airbend's {2}: `setCastSourceIdWithAlternateMana`) shows the picker
         // too, with its one spell
         let alternate = (zone == Zone::Exile).then(|| game.obj(id).play_cost.clone()).flatten();
-        let mdfc = mdfc || alternate.is_some();
+        let mdfc = mdfc || (alternate.is_some() && game.obj(id).def.mana_value() == 0);
         if !options.is_empty() || mdfc {
             let mut def = game.obj(id).def.clone();
             if alternate.is_some() {
@@ -7265,9 +7289,17 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         })
         .unwrap_or_default();
     // the rest of TARGETED
+    for &o in &targeted {
+        if game.obj(o).zone == Zone::Battlefield {
+            let z = game.obj(o).zcc;
+            game.targeted_this_turn.push((o, z));
+        }
+    }
     let mut fired = game.triggers(sources.clone(), |g, src, you, t| match t {
-        Trigger::BecomesTargetOfSpell { filter, .. } => {
-            targeted.contains(&src) && g.filter_matches(filter, you, Some(src), spell)
+        Trigger::BecomesTargetOfSpell { filter, first_time, .. } => {
+            targeted.contains(&src)
+                && g.filter_matches(filter, you, Some(src), spell)
+                && (!*first_time || g.targeted_this_turn.iter().filter(|x| **x == (src, g.obj(src).zcc)).count() == 1)
         }
         _ => false,
     });
@@ -8181,9 +8213,17 @@ fn ability_targeted(game: &mut Game) {
         return;
     }
     let sources: Vec<ObjId> = game.trigger_sources();
+    for &o in &hit {
+        if game.obj(o).zone == Zone::Battlefield {
+            let z = game.obj(o).zcc;
+            game.targeted_this_turn.push((o, z));
+        }
+    }
     let mut fired = game.triggers(sources.clone(), |g, src, you, t| match t {
-        Trigger::BecomesTargetOfSpell { filter, abilities: true, .. } => {
-            hit.contains(&src) && g.filter_matches(filter, you, Some(src), top.card)
+        Trigger::BecomesTargetOfSpell { filter, abilities: true, first_time, .. } => {
+            hit.contains(&src)
+                && g.filter_matches(filter, you, Some(src), top.card)
+                && (!*first_time || g.targeted_this_turn.iter().filter(|x| **x == (src, g.obj(src).zcc)).count() == 1)
         }
         _ => false,
     });
@@ -11492,19 +11532,13 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                     }
                     abilities.sort_by_key(|(i, _, _)| *i);
                 }
-                // Paying a mana ability's own mana cost: don't re-offer that exact same ability recursively.
-                if game.paying_ability.get() && paying == Some(id) {
-                    if let Some(self_idx) = game.paying_index.get() {
-                        if let Some((_, abilities)) = offered.as_mut() {
-                            let filtered: Vec<_> =
-                                abilities.iter().copied().filter(|(j, _, _)| *j != self_idx).collect();
-                            if !filtered.is_empty() {
-                                *abilities = filtered;
-                            }
-                        }
+                // CR 605.3c (`GameState.isActivatingManaAbility`): an already-activating mana ability can't be activated again until it resolves.
+                if !game.activating_mana_abilities.is_empty() {
+                    if let Some((_, abilities)) = offered.as_mut() {
+                        abilities.retain(|(j, _, _)| !game.activating_mana_abilities.contains(&(id, *j)));
                     }
                 }
-                if let Some((_, abilities)) = offered {
+                if let Some((_, abilities)) = offered.filter(|(_, a)| !a.is_empty()) {
                     let choices =
                         if game.pool_mode(seat).0 { abilities } else { auto_pay_abilities(&abilities, &unpaid) };
                     let chosen = if choices.len() == 1 {
@@ -12370,6 +12404,7 @@ fn pay_mana_ability_cost(
         return Some(true);
     };
     let before = game.clone();
+    game.activating_mana_abilities.push((id, ability_idx));
     let c = ManaCost::parse(&c).ok()?;
     let paying = (game.paying_for.get(), game.paying_ability.get(), game.paying_index.get());
     game.paying_for.set(Some(id));
@@ -12385,6 +12420,7 @@ fn pay_mana_ability_cost(
     game.paying_ability.set(paying.1);
     game.paying_index.set(paying.2);
     if paid {
+        game.activating_mana_abilities.pop();
         return Some(true);
     }
     if d.stopped() {
@@ -13886,7 +13922,7 @@ fn refresh_land_types(game: &mut Game) {
                 // an Aura that gives a keyword and an activated ability (Prophetic Ravings' haste and "{T}, Discard
                 // a card: Draw a card."): Java numbers both, the keyword first, so it goes into the list too
                 let gives_activated = effects.iter().any(|e| {
-                    matches!(e, EffectDef::GainAbilityAttachedEffect { ability }
+                    matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
                     if ability.mana().is_some()
                         || matches!(
                             **ability,
@@ -13925,7 +13961,7 @@ fn refresh_land_types(game: &mut Game) {
                                 }
                             }
                         }
-                        EffectDef::GainAbilityAttachedEffect { ability }
+                        EffectDef::GainAbilityAttachedEffect { ability, .. }
                             if gives_activated
                                 && ability.mana().is_none()
                                 && !matches!(
@@ -13954,7 +13990,7 @@ fn refresh_land_types(game: &mut Game) {
                             }
                         }
                         // (Skygames: enchanted land has "{T}: … Activate only as a sorcery.")
-                        EffectDef::GainAbilityAttachedEffect { ability }
+                        EffectDef::GainAbilityAttachedEffect { ability, .. }
                             if ability.mana().is_some()
                                 || matches!(
                                     **ability,
@@ -14058,14 +14094,14 @@ fn refresh_land_types(game: &mut Game) {
                         // any one color." (`ConditionalContinuousEffect` applies its `GainAbilityAttachedEffect`
                         // while the condition holds)
                         EffectDef::ConditionalContinuousEffect { effect, condition }
-                            if matches!(&**effect, EffectDef::GainAbilityAttachedEffect { ability }
+                            if matches!(&**effect, EffectDef::GainAbilityAttachedEffect { ability, .. }
                                 if ability.mana().is_some()
                                     || matches!(**ability, AbilityDef::SimpleActivatedAbility { .. }
                                         | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
                                         | AbilityDef::TriggeredAbility { .. })) =>
                         {
                             let you = game.obj(*id).controller;
-                            if let (EffectDef::GainAbilityAttachedEffect { ability }, Some(to)) =
+                            if let (EffectDef::GainAbilityAttachedEffect { ability, .. }, Some(to)) =
                                 (&**effect, game.attached(*id))
                             {
                                 if game.condition_holds(Some(condition), you, *id) {
@@ -14112,7 +14148,7 @@ fn refresh_land_types(game: &mut Game) {
             for a in &s.def.abilities {
                 let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
                 if effects.iter().any(|e| {
-                    matches!(e, EffectDef::GainAbilityAttachedEffect { ability }
+                    matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
                     if ability.mana().is_some()
                         || matches!(
                             **ability,
@@ -14124,7 +14160,7 @@ fn refresh_land_types(game: &mut Game) {
                     continue;
                 }
                 for e in effects {
-                    if let EffectDef::GainAbilityAttachedEffect { ability } = e {
+                    if let EffectDef::GainAbilityAttachedEffect { ability, .. } = e {
                         if !matches!(**ability, AbilityDef::WardAbility { .. }) {
                             out.push((s.attached_at, (**ability).clone(), *src, s.zcc));
                         }
@@ -14149,7 +14185,7 @@ fn refresh_land_types(game: &mut Game) {
         let Some(to) = game.attached(*id) else { continue };
         let gives = s.def.abilities.iter().any(|a| {
             matches!(a, AbilityDef::SimpleStaticAbility { effects, .. } if effects.iter().any(|e| {
-                matches!(e, EffectDef::GainAbilityAttachedEffect { ability }
+                matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
                     if ability.mana().is_some()
                         || matches!(
                             **ability,
@@ -16272,6 +16308,24 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::CommanderStormEffect => {
+                let (spell, zcc) = source;
+                let Some(original) =
+                    game.stack.iter().find(|i| i.card == spell && i.ability.is_none() && i.delayed.is_none()).cloned()
+                else {
+                    continue;
+                };
+                if game.obj(spell).zcc != zcc {
+                    continue;
+                }
+                let storm: u32 = game.player(controller).commander_casts.iter().map(|(_, n)| *n).sum();
+                for _ in 0..storm {
+                    copy_spell(game, d, &original, controller);
+                    if d.stopped() {
+                        return;
+                    }
+                }
+            }
             EffectDef::CopySourceSpellEffect => {
                 let (spell, zcc) = source;
                 let on_stack =
@@ -17409,8 +17463,6 @@ fn apply_each_effect(
                         let pb = game.power_toughness(b).0;
                         let pa = game.power_toughness(a).0;
                         deal_damage(game, b, Target::Obj(a), pb, false);
-                        // `fightWithExcess`: the second creature is dealt only lethal damage (`damageWithExcess`)
-                        let pa = pa.min(fight_lethal(game, b, a));
                         deal_damage(game, a, Target::Obj(b), pa, false);
                         fire_fight_triggers(game, a, b);
                     }
@@ -17447,6 +17499,16 @@ fn apply_each_effect(
                     let zcc = game.obj(source.0).zcc;
                     let cards = objs.iter().map(|c| (*c, game.obj(*c).zone)).collect();
                     game.revealed.push(crate::state::Revealed { source: source.0, zcc, paren: false, cards });
+                }
+            }
+            EffectDef::RevealHandTargetEffect => {
+                if let Some(Target::Player(p)) = target {
+                    let cards: Vec<(ObjId, Zone)> =
+                        game.player(p).hand.iter().map(|c| (*c, Zone::Hand)).collect();
+                    if !cards.is_empty() {
+                        let zcc = game.obj(source.0).zcc;
+                        game.revealed.push(crate::state::Revealed { source: source.0, zcc, paren: false, cards });
+                    }
                 }
             }
             EffectDef::LookAtTargetCardsEffect => {
@@ -20485,9 +20547,9 @@ fn apply_each_effect(
                     let z = game.obj(*o).zone;
                     if (z == Zone::Graveyard || (*from_exile && z == Zone::Exile)) && !game.obj(*o).token {
                         let under = if *owner { game.obj(*o).owner } else { controller };
-                        // the counters (`setEnterWithCounters`, by the card's id) don't find an Aura, which
-                        // `AuraReplacementEffect` puts there itself (Spiral into Solitude returned by Yuna); a
-                        // double-faced card gets them on the face that enters (`ZonesHandler` carries them there
+                        // Upstream 9ffb4f4e075 moved `applyEnterWithCounters` into `EntersTheBattlefieldEvent`, so
+                        // returning Auras receive `setEnterWithCounters` as well (Eternal Thirst returned by Zoraline);
+                        // a double-faced card gets them on the face that enters (`ZonesHandler` carries them there
                         // since 2bae2525ff8: Concealing Curtains returned by Coalstoke Gearhulk)
                         if *transformed {
                             if let Some(back) = game.obj(*o).def.transform_back.clone() {
@@ -20497,9 +20559,8 @@ fn apply_each_effect(
                                 continue;
                             }
                         }
-                        let aura = game.obj(*o).def.subtypes.iter().any(|s| s == "Aura");
                         enter_battlefield(game, d, *o, under, false);
-                        if let Some(c) = counters.as_ref().filter(|_| !aura) {
+                        if let Some(c) = counters.as_ref() {
                             add_counters_by(game, *o, &c.name, c.amount, Some(controller));
                         }
                         if *tapped {
@@ -20696,6 +20757,21 @@ fn apply_each_effect(
                         {
                             let z = game.obj(to).zcc;
                             game.attach_to(src, to, z);
+                        }
+                    }
+                }
+            }
+            EffectDef::ReturnSourceAttachedToItEffect => {
+                let (src, zcc) = source;
+                if game.obj(src).zone == Zone::Graveyard && game.obj(src).zcc == zcc {
+                    if let Some(&to) = objs.first() {
+                        if game.obj(to).zone == Zone::Battlefield {
+                            let z = game.obj(to).zcc;
+                            game.attach_entering = Some((src, to, z));
+                            enter_battlefield(game, d, src, controller, false);
+                            if game.attach_entering.is_some_and(|(a, _, _)| a == src) {
+                                game.attach_entering = None;
+                            }
                         }
                     }
                 }
@@ -27194,6 +27270,7 @@ fn player_damage_batch_triggers(game: &mut Game) {
             _ if g.obj(src).zone == Zone::Graveyard => false,
             Trigger::OpponentDealtNoncombatDamageBatch => noncombat && you != p,
             Trigger::YouDealtCombatDamage => combat && you == p,
+            Trigger::YouDealtDamage => you == p,
             _ => false,
         });
         for mut t in fired {
@@ -27202,7 +27279,7 @@ fn player_damage_batch_triggers(game: &mut Game) {
                     t.x = total(game, t.card, t.controller, &filter, only_combat);
                 }
                 // "damage": the batch's amount
-                Some(Trigger::OpponentDealtNoncombatDamageBatch) => t.x = dealt,
+                Some(Trigger::OpponentDealtNoncombatDamageBatch | Trigger::YouDealtDamage) => t.x = dealt,
                 _ => {}
             }
             if set_target_pointer_player(game, &t) {
@@ -30966,6 +31043,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.exile_if_dies.clear();
     game.exile_if_graveyard.clear();
     game.damaged_by_source.clear();
+    game.targeted_this_turn.clear();
     game.combat_damaged_players.clear();
     game.damaged_players.clear();
     game.attacked_this_turn.clear();

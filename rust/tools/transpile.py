@@ -1982,6 +1982,12 @@ class Translator:
             return {'v': 'source_power'}
         if arg == 'SourcePermanentToughnessValue.instance':
             return {'v': 'source_toughness'}
+        if arg == 'BlockingCreatureCount.SOURCE':
+            return {'v': 'blocking_creature_count'}
+        if arg == 'BlockingCreatureCount.TARGET':
+            return {'v': 'blocking_creature_count', 'target': True}
+        if arg == 'BlockingCreatureCount.BEYOND_FIRST':
+            return {'v': 'blocking_creature_count', 'beyond_first': True}
         # the number of times the source has mutated (the cards merged with it)
         if arg == 'SourceMutatedCount.instance':
             return {'v': 'source_mutated_count'}
@@ -3406,6 +3412,12 @@ class Translator:
                 out = self.effect(inner)
                 out['duration'] = 'EndOfTurn'
                 return out
+        if re.fullmatch(r'new GainAbilityAttachedEffect\(.*\)\.setDoesntRemoveItself\(true\)', s_expr, re.S):
+            inner = s_expr[:-len('.setDoesntRemoveItself(true)')]
+            if balanced(inner):
+                out = self.effect(inner)
+                out['doesnt_remove_itself'] = True
+                return out
         m = re.fullmatch(r'(new SpellsCostModificationThatTargetSourceEffect\(.*\))\.withTargetName\("[^"]*"\)',
                          self.strip_setters(expr.strip()), re.S)
         if m and balanced(m.group(1)):
@@ -4183,6 +4195,8 @@ class Translator:
         if cls == 'PreventDamageByChosenSourceEffect' and len(args) == 2 and args[1].strip() == 'true':
             return {'class': 'PreventCombatDamageByChosenEffect', 'filter': self.filter(args[0])}
         if cls == 'PreventAllDamageToSourceEffect' and [a.strip() for a in args] == ['Duration.EndOfTurn']:
+            return {'class': cls}
+        if cls == 'RevealHandTargetEffect' and len(args) <= 1:
             return {'class': cls}
         if cls == 'PreventDamageToSourceEffect' and len(args) == 2:
             dur, amt = args[0].strip(), args[1].strip()
@@ -6097,6 +6111,21 @@ class Translator:
             a = self.ability('new ActivateAsSorceryActivatedAbility(' + m.group(2) + ')')
             a['java'] = m.group(1)
             return a
+        # LieutenantAbility chained with `.addLieutenantEffect(effect, text)` (Thunderfoot Baloth)
+        lt_expr = self.strip_setters(expr.strip())
+        if re.fullmatch(r'new LieutenantAbility\(.*\)\.addLieutenantEffect\(.*\)', lt_expr, re.S):
+            m_add = re.search(r'\.addLieutenantEffect\(', lt_expr)
+            if m_add and balanced(lt_expr[:m_add.start()]):
+                a = self.ability(lt_expr[:m_add.start()])
+                rest = lt_expr[m_add.end():-1]
+                r_args = split_args(rest)
+                if len(r_args) in (1, 2):
+                    a['effects'].append({
+                        'class': 'ConditionalContinuousEffect',
+                        'effect': self.effect(r_args[0].strip()),
+                        'condition': {'c': 'control_commander'},
+                    })
+                    return a
         # hideaway N: an enters trigger exiling one of the top N in the source's exile zone (`HideawayAbility`)
         if (m := re.fullmatch(r'new HideawayAbility\(this,\s*(\d+)\)', expr.strip())):
             a = self.ability('new EntersBattlefieldTriggeredAbility(new HideawayExileEffect(%s))' % m.group(1))
@@ -6670,7 +6699,16 @@ class Translator:
                     'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': 'level', 'amount': 1}}],
                     'rule': f"Level up {mc['cost']} <i>({mc['cost']}: Put a level counter on this. Level up only as a sorcery.)</i>"}
         if cls == 'ProtectionAbility' and len(args) == 1:
-            return {'class': cls, 'filter': self.filter(args[0])}
+            raw_f = args[0].strip()
+            perm_only = (raw_f.startswith('StaticFilters.FILTER_PERMANENT')
+                         or bool(re.search(r'Filter\w*Permanent', raw_f))
+                         or bool(re.fullmatch(r'\w+', raw_f) and re.search(
+                             r'Filter\w*Permanent\s+' + re.escape(raw_f) + r'\b',
+                             getattr(self, 'source', None) or '')))
+            out_ab = {'class': cls, 'filter': self.filter(args[0])}
+            if perm_only:
+                out_ab['permanent_only'] = True
+            return out_ab
         # "protection from each of your opponents": its `canTarget` (which `hasProtectionFrom` asks) refuses objects
         # an opponent of its controller controls
         if cls == 'ProtectionFromEachOpponentAbility' and not args:
@@ -6740,6 +6778,95 @@ class Translator:
                     'effects': [self.effect('new MayPay2LifeEffect(' + args[0].strip() + ')')]}
         if cls == 'AttacksEachCombatStaticAbility' and not args:
             return {'class': 'SimpleStaticAbility', 'java': cls, 'effects': [{'class': 'AttacksIfAbleSourceEffect'}]}
+        if cls == 'LieutenantAbility' and len(args) in (1, 2):
+            return {
+                'class': 'SimpleStaticAbility',
+                'java': cls,
+                'effects': [
+                    {
+                        'class': 'ConditionalContinuousEffect',
+                        'effect': {'class': 'BoostSourceEffect', 'power': 2, 'toughness': 2,
+                                   'duration': 'WhileOnBattlefield'},
+                        'condition': {'c': 'control_commander'},
+                    },
+                    {
+                        'class': 'ConditionalContinuousEffect',
+                        'effect': self.effect(args[0].strip()),
+                        'condition': {'c': 'control_commander'},
+                    },
+                ],
+            }
+        if cls == 'CommanderStormAbility' and len(args) == 1 and args[0].strip() in ('true', 'false'):
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'cast_this'}, 'effects': [{'class': 'CommanderStormEffect'}]}
+        if cls == 'SanctuaryTriggeredAbility' and len(args) == 5 \
+                and (cm1 := re.fullmatch(r'ObjectColor\.(\w+)', args[2].strip())) and cm1.group(1) in COLORS \
+                and (cm2 := re.fullmatch(r'ObjectColor\.(\w+)', args[3].strip())) and cm2.group(1) in COLORS:
+            c1, c2 = COLORS[cm1.group(1)], COLORS[cm2.group(1)]
+            return {
+                'class': 'TriggeredAbility',
+                'java': cls,
+                'optional': False,
+                'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'you'},
+                'condition': {
+                    'c': 'permanents',
+                    'filter': [{'p': 'or', 'xs': [{'p': 'color', 'c': c1}, {'p': 'color', 'c': c2}]}, YOU],
+                    'cmp': 'MORE_THAN',
+                    'n': 0,
+                },
+                'effects': [{
+                    'class': 'ConditionalOneShotEffect',
+                    'effect': self.effect(args[1].strip()),
+                    'otherwise': self.effect(args[0].strip()),
+                    'condition': {
+                        'c': 'and',
+                        'xs': [
+                            {'c': 'permanents', 'filter': [{'p': 'color', 'c': c1}, YOU], 'cmp': 'MORE_THAN', 'n': 0},
+                            {'c': 'permanents', 'filter': [{'p': 'color', 'c': c2}, YOU], 'cmp': 'MORE_THAN', 'n': 0},
+                        ],
+                    },
+                }],
+            }
+        if cls == 'AttacksOpponentWithMostLifeTriggeredAbility' and len(args) == 2 \
+                and args[1].strip() in ('true', 'false'):
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': args[1].strip() == 'true',
+                    'on': {'e': 'attacks_opponent_with_most_life'}, 'effects': [self.effect(args[0].strip())]}
+        if cls == 'AttackedByCreatureTriggeredAbility' and 1 <= len(args) <= 5:
+            if args[0].strip() == 'Zone.BATTLEFIELD':
+                rest = args[1:]
+            else:
+                rest = args
+            if 1 <= len(rest) <= 4:
+                eff = self.effect(rest[0].strip())
+                opt = rest[1].strip() == 'true' if len(rest) >= 2 else False
+                tp = rest[2].strip() if len(rest) >= 3 else 'SetTargetPointer.NONE'
+                filt = self.filter(rest[3].strip()) if len(rest) >= 4 else [CREATURE]
+                if tp in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER') \
+                        and (len(rest) < 2 or rest[1].strip() in ('true', 'false')):
+                    return {
+                        'class': 'TriggeredAbility',
+                        'java': cls,
+                        'optional': opt,
+                        'on': {'e': 'attacked_by_creature', 'filter': filt,
+                               'attacker_controller': tp == 'SetTargetPointer.PLAYER'},
+                        'effects': [eff],
+                        'set_target_pointer': tp == 'SetTargetPointer.PERMANENT',
+                        'set_target_pointer_player': tp == 'SetTargetPointer.PLAYER',
+                    }
+        if cls == 'YoureDealtDamageTriggeredAbility' and len(args) in (2, 3):
+            rest = args[1:] if len(args) == 3 and args[0].strip() == 'Zone.BATTLEFIELD' else args
+            if len(rest) == 2 and rest[1].strip() in ('true', 'false'):
+                return {'class': 'TriggeredAbility', 'java': cls, 'optional': rest[1].strip() == 'true',
+                        'on': {'e': 'you_dealt_damage'}, 'effects': [self.effect(rest[0].strip())]}
+        if cls == 'EntersBattlefieldAnyReturnSourceFromGraveyardAttachedToItTriggeredAbility' and len(args) == 1:
+            return {
+                'class': 'TriggeredAbility',
+                'java': cls,
+                'optional': True,
+                'on': {'e': 'enters_all', 'filter': self.filter(args[0].strip()), 'graveyard': True},
+                'effects': [{'class': 'ReturnSourceAttachedToItEffect'}],
+                'set_target_pointer': True,
+            }
         # flashback for mana and another cost (Twinned Vision: "{1}{U/R}{U/R}, discard a card"): to Java a
         # `CompositeCost` isn't mana, so the spell has no mana cost, it's castable whatever mana there is, and the
         # mana is paid with the other costs, first
@@ -8499,6 +8626,13 @@ class Translator:
             # a `FilterStackObject`'s abilities count too (Tenured Concocter targeted by a fight ability)
             a = out({'e': 'becomes_target_of_spell', 'filter': self.filter(args[1])}, args[0], flag(args[3]),
                     args[2] == 'SetTargetPointer.PLAYER')
+            if self.stack_filter_abilities(args[1]):
+                a['on']['abilities'] = True
+            return a
+        if cls == 'BecomesTargetSourceFirstTimeTriggeredAbility' and n == 4 \
+                and args[2] in ('SetTargetPointer.PLAYER', 'SetTargetPointer.NONE'):
+            a = out({'e': 'becomes_target_of_spell', 'filter': self.filter(args[1]), 'first_time': True},
+                    args[0], flag(args[3]), args[2] == 'SetTargetPointer.PLAYER')
             if self.stack_filter_abilities(args[1]):
                 a['on']['abilities'] = True
             return a

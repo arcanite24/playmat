@@ -272,7 +272,7 @@ impl BoardLayerFlags {
                 EffectDef::GainAbilityAllEffect { ability, .. }
                 | EffectDef::GainAbilityControlledEffect { ability, .. }
                 | EffectDef::GainAbilitySourceEffect { ability, .. }
-                | EffectDef::GainAbilityAttachedEffect { ability } => {
+                | EffectDef::GainAbilityAttachedEffect { ability, .. } => {
                     if let Some(ki) = keyword_index(ability) {
                         flags.may_grant_mask |= 1 << ki;
                     }

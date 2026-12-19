@@ -687,7 +687,7 @@ pub(crate) fn each_static(game: &Game, f: &mut dyn FnMut(&'static Hook, &StaticC
             for e in effects {
                 let (EffectDef::GainAbilityControlledEffect { ability, .. }
                 | EffectDef::GainAbilityAllEffect { ability, .. }
-                | EffectDef::GainAbilityAttachedEffect { ability }) = e
+                | EffectDef::GainAbilityAttachedEffect { ability, .. }) = e
                 else {
                     continue;
                 };

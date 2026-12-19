@@ -308,6 +308,7 @@ Agent of Stromgald
 Agent of Treachery
 Agent of the Fates
 Agent of the Iron Throne
+Agent of the Shadow Thieves
 Agents of HYDRA
 Agents of S.H.I.E.L.D.
 Aggravated Assault
@@ -597,6 +598,7 @@ An Offer You Can't Refuse
 An Unexpected Party
 An-Havva Township
 Ana Disciple
+Ana Sanctuary
 Anaba Ancestor
 Anaba Bodyguard
 Anaba Shaman
@@ -688,15 +690,18 @@ Angel's Tomb
 Angelfire Crusader
 Angelfire Ignition
 Angelheart Protector
+Angelheart Vial
 Angelic Accord
 Angelic Ascension
 Angelic Benediction
 Angelic Blessing
 Angelic Captain
+Angelic Cub
 Angelic Curator
 Angelic Destiny
 Angelic Edict
 Angelic Exaltation
+Angelic Field Marshal
 Angelic Gift
 Angelic Guardian
 Angelic Intervention
@@ -1091,6 +1096,7 @@ Arvad the Cursed
 Arwen Undomiel
 Arwen's Gift
 Arwen, Mortal Queen
+Asajj Ventress
 Asari Captain
 Ascendant Dustspeaker
 Ascendant Evincar
@@ -1557,6 +1563,7 @@ Barbed Batterfist
 Barbed Battlegear
 Barbed Bloodletter
 Barbed Field
+Barbed Foliage
 Barbed Lightning
 Barbed Servitor
 Barbed Sextant
@@ -1758,6 +1765,7 @@ Beastbond Outcaster
 Beastbreaker of Bala Ged
 Beastcaller Savant
 Beastie Beatdown
+Beastmaster's Magemark
 Beastrider Vanguard
 Beasts of Bogardan
 Beatrix, Loyal General
@@ -1853,6 +1861,7 @@ Bequeathal
 Bereaved Survivor
 Beregond of the Guard
 Berg Strider
+Berserk Murlodont
 Berserkers of Blood Ridge
 Berserkers' Onslaught
 Berta, Wise Extrapolator
@@ -1977,6 +1986,7 @@ Black Scarab
 Black Sun's Twilight
 Black Tom Cassidy
 Black Waltz No. 3
+Black Ward
 Black Widow, Agile Avenger
 Black Widow, Daring Operative
 Black Widow, Deadly Hunter
@@ -2162,6 +2172,7 @@ Blood Fountain
 Blood Funnel
 Blood Glutton
 Blood Host
+Blood Hound
 Blood Hustler
 Blood Hypnotist
 Blood Knight
@@ -2290,6 +2301,7 @@ Blue Marvel, Adam Brashear
 Blue Scarab
 Blue Sun's Twilight
 Blue Sun's Zenith
+Blue Ward
 Blunt the Assault
 Blur
 Blur Sliver
@@ -2646,6 +2658,7 @@ Breezekeeper
 Bretagard Stronghold
 Bria, Riptide Rogue
 Briar Hydra
+Briar Patch
 Briar Shield
 Briarberry Cohort
 Briarblade Adept
@@ -3337,6 +3350,7 @@ Cerulean Wisps
 Cerulean Wyvern
 Cessation
 Ceta Disciple
+Ceta Sanctuary
 Cetacean Ops
 Cetavolver
 Ceti Eel
@@ -4677,6 +4691,7 @@ Daredevil's Billy Club
 Daredevil, Man Without Fear
 Daretti, Ingenious Iconoclast
 Daretti, Rocketeer Engineer
+Darien, King of Kjeldor
 Darigaaz's Attendant
 Darigaaz's Caldera
 Darigaaz's Charm
@@ -5085,6 +5100,7 @@ Deft Duelist
 Deftblade Elite
 Defy Gravity
 Dega Disciple
+Dega Sanctuary
 Degavolver
 Deglamer
 Dehydration
@@ -5124,6 +5140,7 @@ Demon of Catastrophes
 Demon of Dark Schemes
 Demon of Death's Gate
 Demon of Loathing
+Demon of Wailing Agonies
 Demon's Disciple
 Demon's Due
 Demon's Grasp
@@ -5657,8 +5674,10 @@ Dragon Appeasement
 Dragon Arch
 Dragon Bell Monk
 Dragon Blood
+Dragon Breath
 Dragon Egg
 Dragon Engine
+Dragon Fangs
 Dragon Fodder
 Dragon Grip
 Dragon Hatchling
@@ -5667,6 +5686,8 @@ Dragon Mage
 Dragon Mantle
 Dragon Moose
 Dragon Roost
+Dragon Scales
+Dragon Shadow
 Dragon Sniper
 Dragon Tempest
 Dragon Throne of Tarkir
@@ -5674,6 +5695,7 @@ Dragon Trainer
 Dragon Turtle
 Dragon Whelp
 Dragon Whisperer
+Dragon Wings
 Dragon's Approach
 Dragon's Claw
 Dragon's Desire
@@ -6137,6 +6159,7 @@ Ebony Treefolk
 Eccentric Farmer
 Eccentric Pestfinder
 Echo Inspector
+Echo Storm
 Echo Tracer
 Echo of Dusk
 Echo of Eons
@@ -6339,6 +6362,7 @@ Elvish Archdruid
 Elvish Archers
 Elvish Archivist
 Elvish Bard
+Elvish Berserker
 Elvish Champion
 Elvish Clancaller
 Elvish Doomsayer
@@ -6452,6 +6476,7 @@ Empyreal Voyager
 Empyrean Eagle
 Empyrial Armor
 Empyrial Plate
+Empyrial Storm
 Emrakul's Hatcher
 Emrakul's Influence
 Emrakul's Messenger
@@ -7760,6 +7785,7 @@ Force Scream
 Force Spark
 Force Spike
 Force Stasis
+Force Telepathy
 Force Void
 Force of Despair
 Force of Negation
@@ -8150,6 +8176,7 @@ Gandalf, Shadow's Foe
 Gandalf, Spark Starter
 Gandalf, Wandering Wizard
 Gang of Devils
+Gang of Elk
 Gangly Stompling
 Gangrenous Goliath
 Gangrenous Zombies
@@ -8267,6 +8294,7 @@ General Grievous
 General Kreat, the Boltbringer
 General Kudro of Drannith
 General Leo Cristophe
+General Marhault Elsdragon
 General Organa
 General Tazri
 General Thunderbolt Ross
@@ -9141,6 +9169,7 @@ Green Mana Battery
 Green Scarab
 Green Sun's Twilight
 Green Sun's Zenith
+Green Ward
 Greenbelt Guardian
 Greenbelt Radical
 Greenbelt Rampager
@@ -9351,6 +9380,7 @@ Guidelight Synergist
 Guiding Bolt
 Guiding Hydra
 Guiding Voice
+Guild Artisan
 Guild Feud
 Guild Globe
 Guild Summit
@@ -9540,6 +9570,7 @@ Hardened Scales
 Hardened Tactician
 Hardened-Scale Armor
 Hardlight Containment
+Hardy Outlander
 Hardy Veteran
 Hare Apparent
 Harmattan Efreet
@@ -9593,6 +9624,7 @@ Hatching Plans
 Hate Weaver
 Hateflayer
 Hateful Eidolon
+Hatut Zeraze Strike Force
 Haughty Djinn
 Haunt the Network
 Haunted Cadaver
@@ -9968,6 +10000,7 @@ Hired Hexblade
 Hired Poisoner
 Hired Torturer
 Hissing Iguanar
+Hissing Miasma
 Hissing Quagmire
 Historian of Zhalfir
 Historian's Wisdom
@@ -11154,6 +11187,7 @@ Jodah, the Unifier
 Johann's Stopgap
 Johann, Apprentice Sorcerer
 Johnny, Combo Player
+Johtull Wurm
 Join Forces
 Join Shields
 Join the Dance
@@ -11233,6 +11267,7 @@ Jungle Shrine
 Jungle Troll
 Jungle Village
 Jungle Weaver
+Jungle Wurm
 Jungleborn Pioneer
 Juniper Order Advocate
 Juniper Order Druid
@@ -12700,6 +12735,7 @@ Mabel's Mettle
 Mabel, Bitter Recluse
 Mabel, Heir to Cragflame
 Mabel, Valley Hero
+MacCready, Lamplight Mayor
 Macabre Mockery
 Macabre Reconstruction
 Macabre Waltz
@@ -14237,6 +14273,7 @@ Nebulon-B Frigate
 Neck Snap
 Necklace of Girion
 Necra Disciple
+Necra Sanctuary
 Necravolver
 Necrite
 Necrobite
@@ -16450,6 +16487,7 @@ Raised by Giants
 Raised by Wolves
 Raiyuu, Storm's Edge
 Raka Disciple
+Raka Sanctuary
 Rakalite
 Rakavolver
 Rakdos Cackler
@@ -16840,6 +16878,7 @@ Red Scarab
 Red Sun's Twilight
 Red Sun's Zenith
 Red Tiger Mechan
+Red Ward
 Red XIII, Proud Warrior
 Redcap Gutter-Dweller
 Redcap Heelslasher
@@ -18787,6 +18826,7 @@ Shauku's Minion
 She-Hulk, Attorney-at-Law
 She-Hulk, Jade Defender
 She-Hulk, Jennifer Walters
+She-Hulk, Wallbreaker
 Shed Weakness
 Sheer Drop
 Shefet Archfiend
@@ -19575,6 +19615,7 @@ Smitten Swordmaster
 Smog Elemental
 Smogsteed Rider
 Smoke Bomb
+Smoke Shroud
 Smoke Teller
 Smokespew Invoker
 Smoky Lounge // Misty Salon
@@ -19887,6 +19928,7 @@ Sparktongue Dragon
 Sparring Collar
 Sparring Construct
 Sparring Dummy
+Sparring Golem
 Sparring Mummy
 Sparring Regimen
 Spartan Veteran
@@ -20068,6 +20110,7 @@ Spined Basher
 Spined Fluke
 Spined Karok
 Spined Megalodon
+Spined Sliver
 Spined Thopter
 Spined Tyrranax
 Spined Wurm
@@ -20631,6 +20674,7 @@ Stormscape Familiar
 Stormscape Master
 Stormshriek Feral
 Stormsplitter
+Stormsurge Kraken
 Stormtide Leviathan
 Stormwatch Eagle
 Stormwild Capridor
@@ -20843,6 +20887,7 @@ Summoner's Grimoire
 Summoning Materia
 Summoning Station
 Sun Ce, Young Conquerer
+Sun Droplet
 Sun Quan, Lord of Wu
 Sun Sentinel
 Sun Titan
@@ -21089,6 +21134,7 @@ Swirling Torrent
 Switcheroo
 Swooping Lookout
 Swooping Protector
+Sword Coast Sailor
 Sword Coast Serpent
 Sword Dancer
 Sword of Fire and Ice
@@ -21345,6 +21391,7 @@ Tattered Ratter
 Tattermunge Duo
 Tattermunge Maniac
 Tattermunge Witch
+Tattoo Ward
 Tatyova, Benthic Druid
 Tatyova, Steward of Tides
 Taunting Arbormage
@@ -21960,6 +22007,7 @@ Thought-Stalker Warlock
 Thoughtbind
 Thoughtbound Phantasm
 Thoughtcast
+Thoughtcutter Agent
 Thoughtflare
 Thoughtlace
 Thoughtleech
@@ -22088,6 +22136,7 @@ Thunderclap Wyvern
 Thundercloud Elemental
 Thundercloud Shaman
 Thunderdrum Soloist
+Thunderfoot Baloth
 Thunderhawk Gunship
 Thunderhead Gunner
 Thunderhead Squadron
@@ -22818,6 +22867,7 @@ Tyrannical Pitlord
 Tyrant Guard
 Tyrant of Kher Ridges
 Tyrant of Valakut
+Tyrant's Familiar
 Tyrant's Machine
 Tyrant's Scorn
 Tyrite Sanctum
@@ -24317,6 +24367,7 @@ White Shield Crusader
 White Sun's Twilight
 White Tiger, Amulet Keeper
 White Tiger, Ava Ayala
+White Ward
 White Widow, Free Agent
 White Widow, Yelena Belova
 Whitemane Lion

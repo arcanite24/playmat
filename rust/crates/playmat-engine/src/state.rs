@@ -1360,6 +1360,8 @@ pub struct Game {
     pub prevent_to_target: Vec<(Target, u32, i32, bool, ObjId)>,
     /// EOT spell cost reductions from `SpellsCostReductionControllerEffect` with `Duration::EndOfTurn`
     pub eot_spell_reductions: Vec<(Seat, ObjId, crate::card::Filter, i32)>,
+    /// CR 605.3c (`GameState.isActivatingManaAbility`): mana abilities currently paying their costs.
+    pub activating_mana_abilities: Vec<(ObjId, usize)>,
     /// abilities that resolved (`AbilityResolvedWatcher`): the source, the ability's index, the source's zone change
     /// count then, the turn
     pub abilities_resolved: Vec<(ObjId, usize, u32, u32)>,
@@ -1566,6 +1568,8 @@ pub struct Game {
     /// creatures dealt damage this turn, by source (`DamagedByWatcher`): the source, the creature, its zone change
     /// count (Anger of the Gods exiles each one it damaged)
     pub damaged_by_source: Vec<(ObjId, ObjId, u32)>,
+    /// permanents targeted this turn `(obj, zcc)` for `BecomesTargetSourceFirstTimeTriggeredAbility`
+    pub targeted_this_turn: Vec<(ObjId, u32)>,
     /// players dealt combat damage this turn, by source (Steel Hellkite's watcher): the source, the player
     pub combat_damaged_players: Vec<(ObjId, Seat)>,
     /// players dealt any damage this turn, by source (`PlayerDamagedBySourceWatcher`): the source, its zone change
@@ -2011,6 +2015,7 @@ impl Game {
             base_pt_sets: Vec::new(),
             prevent_to_target: Vec::new(),
             eot_spell_reductions: Vec::new(),
+            activating_mana_abilities: Vec::new(),
             abilities_resolved: Vec::new(),
             step_start: false,
             loop_sources: Vec::new(),
@@ -2097,6 +2102,7 @@ impl Game {
             attack_taps: Vec::new(),
             control_changes: Vec::new(),
             damaged_by_source: Vec::new(),
+            targeted_this_turn: Vec::new(),
             combat_damaged_players: Vec::new(),
             damaged_players: Vec::new(),
             combat_damage_sources: Vec::new(),
@@ -3063,7 +3069,7 @@ impl Game {
                         _ => e,
                     };
                     if let EffectDef::GainAbilityControlledEffect { ability, .. }
-                    | EffectDef::GainAbilityAttachedEffect { ability } = e
+                    | EffectDef::GainAbilityAttachedEffect { ability, .. } = e
                     {
                         if matches!(**ability, AbilityDef::WardAbility { .. })
                             && self.static_gives(e, *src, s.controller, id, ability)
@@ -3091,46 +3097,85 @@ impl Game {
     /// Protection: `id` has protection from a color of `source`
     pub fn protected_from(&self, id: ObjId, source: ObjId) -> bool {
         let src_colors = self.colors(source);
-        src_colors.iter().any(|c| self.has_ability(id, &AbilityDef::ProtectionFromColorAbility { c: *c }))
-            || self.obj(id).def.abilities.iter().chain(self.granted_abilities(id).iter()).any(|a| match a {
-                AbilityDef::ProtectionAbility { filter } => {
-                    self.filter_matches(filter, self.obj(id).controller, Some(id), source)
-                }
-                _ => false,
-            })
-            || (!src_colors.is_empty()
-                && self.attachments(id).any(|aura| {
-                    let ao = self.obj(aura);
-                    let Some((_, text)) = ao.info.iter().find(|(k, _)| k == "chosen color") else {
-                        return false;
-                    };
-                    let names = ["White", "Blue", "Black", "Red", "Green"];
-                    let Some(k) = names.iter().position(|n| text.contains(&format!("Chosen color: {n}"))) else {
-                        return false;
-                    };
-                    let chosen = crate::card::Color::ALL[k];
-                    if !src_colors.contains(&chosen) {
-                        return false;
-                    }
-                    ao.def.abilities.iter().any(|a| match a {
+        let self_aura = self.obj(id).zone == Zone::Battlefield && self.attached(source) == Some(id);
+        let ignores_aura = |ab: &AbilityDef| {
+            self_aura
+                && self.obj(source).def.abilities.iter().any(|a| match a {
+                    AbilityDef::SimpleStaticAbility { effects, graveyard: false, .. } => effects.iter().any(|e| {
+                        matches!(e, EffectDef::GainAbilityAttachedEffect { ability, doesnt_remove_itself: true } if **ability == *ab)
+                    }),
+                    _ => false,
+                })
+        };
+        let granted = self.granted_abilities(id);
+        let has_prot = |ab: &AbilityDef| {
+            if self.obj(id).def.abilities.contains(ab) {
+                return true;
+            }
+            if !granted.contains(ab) {
+                return false;
+            }
+            if !ignores_aura(ab) {
+                return true;
+            }
+            // Slow path: `source` is an Aura with `doesnt_remove_itself: true` granting `ab`.
+            // Check if any OTHER source (counters, resolved grants, other battlefield statics) grants `ab`.
+            let o = self.obj(id);
+            if self.grants.iter().any(|g| g.target == id && g.zcc == o.zcc && g.ability == *ab) {
+                return true;
+            }
+            self.battlefield.iter().any(|src| {
+                *src != source
+                    && self.obj(*src).def.abilities.iter().any(|a| match a {
                         AbilityDef::SimpleStaticAbility { effects, graveyard: false, .. } => {
-                            effects.iter().any(|e| match e {
-                                EffectDef::ProtectionChosenColorAttachedEffect {
-                                    not_remove_itself,
-                                    not_remove_controlled,
-                                } => {
-                                    !(*not_remove_itself && source == aura)
-                                        && !(*not_remove_controlled
-                                            && self.obj(source).controller == ao.controller
-                                            && (self.has_subtype(source, "Aura")
-                                                || self.has_subtype(source, "Equipment")))
-                                }
-                                _ => false,
-                            })
+                            effects.iter().any(|e| self.static_gives(e, *src, self.obj(*src).controller, id, ab))
                         }
                         _ => false,
                     })
-                }))
+            })
+        };
+        src_colors.iter().any(|c| {
+            let ab = AbilityDef::ProtectionFromColorAbility { c: *c };
+            has_prot(&ab) && self.has_ability(id, &ab)
+        }) || self.obj(id).def.abilities.iter().chain(granted.iter()).any(|a| match a {
+            AbilityDef::ProtectionAbility { filter, permanent_only } => {
+                has_prot(a)
+                    && (!*permanent_only || self.obj(source).zone == Zone::Battlefield)
+                    && self.filter_matches(filter, self.obj(id).controller, Some(id), source)
+            }
+            _ => false,
+        }) || (!src_colors.is_empty()
+            && self.attachments(id).any(|aura| {
+                let ao = self.obj(aura);
+                let Some((_, text)) = ao.info.iter().find(|(k, _)| k == "chosen color") else {
+                    return false;
+                };
+                let names = ["White", "Blue", "Black", "Red", "Green"];
+                let Some(k) = names.iter().position(|n| text.contains(&format!("Chosen color: {n}"))) else {
+                    return false;
+                };
+                let chosen = crate::card::Color::ALL[k];
+                if !src_colors.contains(&chosen) {
+                    return false;
+                }
+                ao.def.abilities.iter().any(|a| match a {
+                    AbilityDef::SimpleStaticAbility { effects, graveyard: false, .. } => {
+                        effects.iter().any(|e| match e {
+                            EffectDef::ProtectionChosenColorAttachedEffect {
+                                not_remove_itself,
+                                not_remove_controlled,
+                            } => {
+                                !(*not_remove_itself && source == aura)
+                                    && !(*not_remove_controlled
+                                        && self.obj(source).controller == ao.controller
+                                        && (self.has_subtype(source, "Aura") || self.has_subtype(source, "Equipment")))
+                            }
+                            _ => false,
+                        })
+                    }
+                    _ => false,
+                })
+            }))
     }
 
     /// The abilities a permanent has that it doesn't print, in the order they apply: its counters' keywords, resolved
@@ -3297,16 +3342,18 @@ impl Game {
                 a.zcc == *z
                     && a.zone == Zone::Battlefield
                     && self.attached(*s) == Some(id)
-                    && a.def.abilities.iter().any(|b| match b {
-                        // (not what the same static gives it after: Stasis Field's "has defender, and loses all
-                        // other abilities", `removeAllAbilities` then `addAbility`)
-                        AbilityDef::SimpleStaticAbility { effects, .. } => effects
-                            .iter()
-                            .any(|e| matches!(e, EffectDef::LoseAllAbilitiesAttachedEffect))
-                            && !effects.iter().any(
-                                |e| matches!(e, EffectDef::GainAbilityAttachedEffect { ability: g } if **g == *ability),
-                            ),
-                        _ => false,
+                    && a.def.abilities.iter().any(|b| {
+                        match b {
+                    // (not what the same static gives it after: Stasis Field's "has defender, and loses all
+                    // other abilities", `removeAllAbilities` then `addAbility`)
+                    AbilityDef::SimpleStaticAbility { effects, .. } => effects
+                        .iter()
+                        .any(|e| matches!(e, EffectDef::LoseAllAbilitiesAttachedEffect))
+                        && !effects.iter().any(
+                            |e| matches!(e, EffectDef::GainAbilityAttachedEffect { ability: g, .. } if **g == *ability),
+                        ),
+                    _ => false,
+                }
                     })
             })
         {
@@ -3787,7 +3834,7 @@ impl Game {
                     .filter(|s| {
                         self.obj(*s).def.abilities.iter().any(|x| {
                             matches!(x, crate::card::AbilityDef::SimpleStaticAbility { effects, .. }
-                                if effects.iter().any(|e| matches!(e, crate::card::EffectDef::GainAbilityAttachedEffect { ability } if **ability == *a)))
+                                if effects.iter().any(|e| matches!(e, crate::card::EffectDef::GainAbilityAttachedEffect { ability, .. } if **ability == *a)))
                         })
                     })
                     .map(|s| self.obj(s).attached_key)
@@ -4455,6 +4502,27 @@ impl Game {
                     Some(p) if self.obj(source).zone != Zone::Battlefield => p,
                     _ => self.power_toughness(source).0,
                 },
+                Value::BlockingCreatureCount { target, beyond_first } => {
+                    let attacker = if *target {
+                        self.resolving_item
+                            .as_ref()
+                            .and_then(|i| i.targets.first().and_then(|ts| ts.first()))
+                            .and_then(|t| match t {
+                                Target::Obj(o) => Some(*o),
+                                Target::Player(_) => None,
+                            })
+                            .unwrap_or(source)
+                    } else {
+                        source
+                    };
+                    let n =
+                        self.battlefield.iter().filter(|b| self.obj(**b).blocking.contains(&attacker)).count() as i32;
+                    if *beyond_first {
+                        (n - 1).max(0)
+                    } else {
+                        n
+                    }
+                }
                 Value::SourceToughness => match self.obj(source).toughness_lki {
                     Some(t) if self.obj(source).zone != Zone::Battlefield => t,
                     _ => self.power_toughness(source).1,
@@ -5112,7 +5180,10 @@ impl Game {
         fn gives(g: &Game, e: &EffectDef, src: ObjId, you: Seat, source: ObjId) -> bool {
             match e {
                 EffectDef::GainAbilityControllerEffect { ability, .. } => match &**ability {
-                    AbilityDef::ProtectionAbility { filter } => g.filter_matches(filter, you, Some(src), source),
+                    AbilityDef::ProtectionAbility { filter, permanent_only } => {
+                        (!*permanent_only || g.obj(source).zone == Zone::Battlefield)
+                            && g.filter_matches(filter, you, Some(src), source)
+                    }
                     _ => false,
                 },
                 EffectDef::ConditionalContinuousEffect { effect, condition } => {
@@ -5124,7 +5195,7 @@ impl Game {
         self.any_static(|g, src, e| g.obj(src).controller == seat && gives(g, e, src, seat, source))
             || self.player_abilities_until_next_turn.iter().any(|(you, ability, src)| {
                 *you == seat
-                    && matches!(ability, AbilityDef::ProtectionAbility { filter }
+                    && matches!(ability, AbilityDef::ProtectionAbility { filter, .. }
                         if self.filter_matches(filter, seat, Some(*src), source))
             })
     }
@@ -5145,7 +5216,7 @@ impl Game {
             EffectDef::GainAbilitySourceEffect { ability: given, duration } => {
                 *duration != Duration::WhileOnStack && **given == *ability && id == src
             }
-            EffectDef::GainAbilityAttachedEffect { ability: given } => {
+            EffectDef::GainAbilityAttachedEffect { ability: given, .. } => {
                 **given == *ability && self.attached(src) == Some(id)
             }
             EffectDef::GainAbilityPairedEffect { ability: given } => {
@@ -6632,7 +6703,7 @@ fn given_ability(e: &EffectDef) -> Option<&AbilityDef> {
         EffectDef::GainAbilityAllEffect { ability, .. }
         | EffectDef::GainAbilityControlledEffect { ability, .. }
         | EffectDef::GainAbilitySourceEffect { ability, .. }
-        | EffectDef::GainAbilityAttachedEffect { ability }
+        | EffectDef::GainAbilityAttachedEffect { ability, .. }
         | EffectDef::GainAbilityPairedEffect { ability } => Some(ability),
         EffectDef::ConditionalContinuousEffect { effect, .. } => given_ability(effect),
         _ => None,

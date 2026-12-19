@@ -43,5 +43,5 @@ fn protection(game: &Game, cx: &StaticCx, _: ObjId) -> Vec<AbilityDef> {
     } else {
         return Vec::new();
     };
-    vec![AbilityDef::ProtectionAbility { filter: Filter(vec![Pred::Card { handler }]) }]
+    vec![AbilityDef::ProtectionAbility { filter: Filter(vec![Pred::Card { handler }]), permanent_only: false }]
 }

@@ -12,7 +12,8 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(name) = game.obj(source).chosen_name.clone().filter(|n| !n.is_empty()) else {
         return Some(());
     };
-    let protection = AbilityDef::ProtectionAbility { filter: Filter::of(vec![Pred::Name { n: name }]) };
+    let protection =
+        AbilityDef::ProtectionAbility { filter: Filter::of(vec![Pred::Name { n: name }]), permanent_only: false };
     let ability = AbilityDef::SimpleStaticAbility {
         effects: vec![EffectDef::GainAbilityControllerEffect {
             ability: Box::new(protection),

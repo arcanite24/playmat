@@ -963,7 +963,21 @@ pub enum Trigger {
         /// `SetTargetPointer.SPELL`: its effects point at that spell
         #[serde(default)]
         at_spell: bool,
+        /// `BecomesTargetSourceFirstTimeTriggeredAbility`: only the first time each turn
+        #[serde(default)]
+        first_time: bool,
     },
+    /// `AttacksOpponentWithMostLifeTriggeredAbility`: this creature attacks a player with the most life
+    AttacksOpponentWithMostLife,
+    /// `AttackedByCreatureTriggeredAbility`: a creature matching `filter` attacks you
+    AttackedByCreature {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        attacker_controller: bool,
+    },
+    /// `YoureDealtDamageTriggeredAbility`: you're dealt a batch of damage
+    YouDealtDamage,
     /// a permanent of `target` becomes the target of a spell (or, with `abilities`, an ability) of `filter`
     /// (`BecomesTargetAnyTriggeredAbility`), once for each such permanent; `at` is what its effects point at:
     /// "permanent", "player" (the targeting object's controller), "spell" or "none"
@@ -2290,6 +2304,13 @@ pub enum Value {
     },
     /// the source's power (`SourcePermanentPowerValue`)
     SourcePower,
+    /// `BlockingCreatureCount`: creatures blocking the source (or target attacker, or beyond the first)
+    BlockingCreatureCount {
+        #[serde(default)]
+        target: bool,
+        #[serde(default)]
+        beyond_first: bool,
+    },
     /// the source's toughness (`SourcePermanentToughnessValue`)
     SourceToughness,
     /// the number of times the source has mutated: the cards merged with it (`SourceMutatedCount`)
@@ -3459,6 +3480,12 @@ pub enum EffectDef {
     CopySourceSpellEffect,
     /// replicate's cast trigger: a copy of the spell for each time its replicate cost was paid
     ReplicateCopyEffect,
+    /// `CommanderStormEffect`: copy the spell once per time its controller cast their commander from command zone
+    CommanderStormEffect,
+    /// `RevealHandTargetEffect`: target player reveals their hand
+    RevealHandTargetEffect,
+    /// `ReturnSourceAttachedToItEffect`: return this Aura from graveyard to battlefield attached to the entering creature
+    ReturnSourceAttachedToItEffect,
     /// a Class gains level `level`
     SetClassLevelEffect {
         level: u32,
@@ -5292,6 +5319,8 @@ pub enum EffectDef {
     /// a static ability's effect: the permanent this Aura enchants has the ability
     GainAbilityAttachedEffect {
         ability: Box<AbilityDef>,
+        #[serde(default)]
+        doesnt_remove_itself: bool,
     },
     /// a Role token attached to each target (`CreateRoleAttachedTargetEffect`)
     CreateRoleAttachedTargetEffect {
@@ -6527,6 +6556,9 @@ pub enum AbilityDef {
     /// protection from objects of the filter (`ProtectionAbility`)
     ProtectionAbility {
         filter: Filter,
+        /// `FilterPermanent`: matches permanents only, not spells on the stack (`ProtectionAbility.java:canTarget`)
+        #[serde(default)]
+        permanent_only: bool,
     },
     /// creatures of the filter can't block this (given by `CantBeBlockedByCreaturesSourceEffect`)
     CantBeBlockedByAbility {
