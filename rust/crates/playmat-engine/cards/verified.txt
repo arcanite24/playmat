@@ -1006,6 +1006,7 @@ Armament of Nyx
 Armasaur Guide
 Armed // Dangerous
 Armed Assailant
+Armed Protocol Droid
 Armed Response
 Armed and Armored
 Armguard Familiar
@@ -1174,6 +1175,7 @@ Astral Steel
 Astral Wingspan
 Astrid Peth
 Astrologian's Planisphere
+Astromech Droid
 Asylum Visitor
 At Knifepoint
 Atalan Jackal
@@ -2330,6 +2332,7 @@ Boggart Cursecrafter
 Boggart Harbinger
 Boggart Loggers
 Boggart Mischief
+Boggart Mob
 Boggart Prankster
 Boggart Ram-Gang
 Boggart Shenanigans
@@ -2874,6 +2877,7 @@ Bygone Colossus
 Byrke, Long Ear of the Law
 Byway Barterer
 Byway Courier
+C-3PO and R2D2
 C-Pillar of the Paruns
 Cabal Archon
 Cabal Coffers
@@ -3409,8 +3413,11 @@ Chandra, the Firebrand
 Change of Fortune
 Change of Heart
 Change the Equation
+Changeling Berserker
+Changeling Hero
 Changeling Outcast
 Changeling Sentinel
+Changeling Titan
 Changeling Wayfinder
 Changing Loyalty
 Channel the Suns
@@ -4708,6 +4715,7 @@ Dark Revenant
 Dark Ritual
 Dark Salvation
 Dark Triumph
+Dark Trooper
 Dark Tutelage
 Dark Withering
 Dark-Dweller Oracle
@@ -5836,9 +5844,11 @@ Drogskol Infantry
 Drogskol Reaver
 Drogskol Reinforcements
 Drogskol Shieldmate
+Droid Commando
 Droid Factory
 Droid Foundry
 Droid Uprising
+Droideka
 Droidsmith
 Dromad Purebred
 Dromar's Attendant
@@ -9956,6 +9966,7 @@ Hive Stirrings
 Hive of the Eye Tyrant
 Hiveheart Shaman
 Hivespine Wolverine
+Hivestone
 Hivis of the Scale
 Hixus, Prison Warden
 Hoar Shade
@@ -12240,6 +12251,7 @@ Lightning Blast
 Lightning Blow
 Lightning Bolt
 Lightning Cloud
+Lightning Crafter
 Lightning Diadem
 Lightning Dragon
 Lightning Elemental
@@ -12254,6 +12266,7 @@ Lightning Reaver
 Lightning Reflexes
 Lightning Rift
 Lightning Runner
+Lightning Serpent
 Lightning Shrieker
 Lightning Skelemental
 Lightning Spear
@@ -13885,6 +13898,7 @@ Mourning Patrol
 Mourning Thrull
 Mournwhelk
 Mournwillow
+Mouse Droid
 Mouse Trapper
 Mouser Attack!
 Mouser Foundry
@@ -14539,6 +14553,7 @@ Notion Rain
 Notion Thief
 Notorious Assassin
 Nourish
+Nova Chaser
 Nova Cleric
 Nova Hellkite
 Novablast Wurm
@@ -18367,6 +18382,7 @@ Securitron Squadron
 Security Blockade
 Security Bypass
 Security Detail
+Security Droid
 Sedge Scorpion
 Sedge Sliver
 Sedge Troll
@@ -20876,6 +20892,7 @@ Sunstrike Legionnaire
 Suntail Hawk
 Suntouched Myr
 Sunweb
+Super Battle Droid
 Super Combo
 Super Intelligence
 Super Mutant Scavenger
@@ -20902,6 +20919,7 @@ Supply-Line Cranes
 Support Mission
 Supportive Parents
 Suppression Bonds
+Supreme Exemplar
 Supreme Inquisitor
 Supreme Phantom
 Supreme Verdict
@@ -21247,6 +21265,7 @@ Tanglepool Bridge
 Tanglesap
 Tanglespan Lookout
 Tangletrap
+Tank Droid
 Tannuk, Memorial Ensign
 Tanufel Rimespeaker
 Taoist Hermit
@@ -21907,6 +21926,7 @@ Thoughtseize
 Thoughtweft Charge
 Thoughtweft Imbuer
 Thoughtweft Lieutenant
+Thoughtweft Trio
 Thousand Moons Crackshot
 Thousand Moons Infantry
 Thousand Winds
@@ -22399,6 +22419,7 @@ Trained Orgg
 Trained Pronghorn
 Training Center
 Training Compound
+Training Droid
 Training Grounds
 Training Regimen
 Traitor's Clutch
@@ -22517,6 +22538,7 @@ Trestle Troll
 Treva's Attendant
 Treva's Charm
 Treva's Ruins
+Tri-Fighter
 Tri-Sentinel, Act of Vengeance
 Triad of Fates
 Trial of Agony
@@ -23019,6 +23041,7 @@ Unstable Hulk
 Unstable Molecule Suit
 Unstable Mutation
 Unstable Obelisk
+Unstoppable Ash
 Unstoppable Ogre
 Unstoppable Plan
 Unstoppable Slasher
@@ -23134,6 +23157,7 @@ Valakut Predator
 Valakut, the Molten Pinnacle
 Valduk, Keeper of the Flame
 Valentin, Dean of the Vein
+Valentina Allegra de Fontaine
 Valeron Outlander
 Valeron Wardens
 Valgavoth's Faithful
@@ -23899,6 +23923,7 @@ Wandertale Mentor
 Wanderwine Distracter
 Wanderwine Farewell
 Wanderwine Hub
+Wanderwine Prophets
 Waning Wurm
 Wanted Griffin
 Wanted Scoundrels
@@ -24628,6 +24653,7 @@ Wrecking Beast
 Wrecking Crew
 Wrecking Gecko
 Wrecking Ogre
+Wren's Run Packmaster
 Wren's Run Vanquisher
 Wrench
 Wrenn and Realmbreaker

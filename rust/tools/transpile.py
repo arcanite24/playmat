@@ -931,7 +931,7 @@ COUNTERS = {'CounterType.FINALITY': 'finality', 'CounterType.ENLIGHTENED': 'enli
             'CounterType.LIFELINK': 'lifelink', 'CounterType.TRAMPLE': 'trample', 'CounterType.FIRST_STRIKE': 'first strike',
             'CounterType.DOUBLE_STRIKE': 'double strike', 'CounterType.MENACE': 'menace', 'CounterType.VIGILANCE': 'vigilance',
             'CounterType.REACH': 'reach', 'CounterType.HEXPROOF': 'hexproof', 'CounterType.HASTE': 'haste',
-            'CounterType.P1P1': '+1/+1', 'CounterType.P2P2': '+2/+2', 'CounterType.BRICK': 'brick', 'CounterType.VELOCITY': 'velocity', 'CounterType.PAGE': 'page', 'CounterType.BLIGHT': 'blight', 'CounterType.LOYALTY': 'loyalty', 'CounterType.STUN': 'stun',
+            'CounterType.P1P1': '+1/+1', 'CounterType.P2P2': '+2/+2', 'CounterType.P1P0': '+1/+0', 'CounterType.BRICK': 'brick', 'CounterType.VELOCITY': 'velocity', 'CounterType.PAGE': 'page', 'CounterType.BLIGHT': 'blight', 'CounterType.LOYALTY': 'loyalty', 'CounterType.STUN': 'stun',
             'CounterType.SHIELD': 'shield', 'CounterType.CHARGE': 'charge',
             'CounterType.EXPERIENCE': 'experience', 'CounterType.LEVEL': 'level', 'CounterType.AIM': 'aim',
             'CounterType.M1M1': '-1/-1', 'CounterType.INDESTRUCTIBLE': 'indestructible', 'CounterType.LORE': 'lore'}
@@ -4554,6 +4554,17 @@ class Translator:
             if '.setNotRemoveControlled(true)' in expr:
                 eff['not_remove_controlled'] = True
             return eff
+        if cls == 'BecomesSubtypeAllEffect' and len(args) == 4 \
+                and args[0].strip() == 'Duration.WhileOnBattlefield' \
+                and args[3].strip() == 'false' \
+                and (sm := re.fullmatch(r'Arrays\.asList\((SubType\.\w+(?:,SubType\.\w+)*)\)', canonical(args[1]))):
+            sts = []
+            for raw in sm.group(1).split(','):
+                key = raw.strip().split('.')[-1]
+                if key not in self.subtypes:
+                    raise Unsupported('subtype ' + raw)
+                sts.append(self.subtypes[key])
+            return {'class': cls, 'subtypes': sts, 'filter': self.filter(args[2])}
         if cls == 'SpellsCostReductionControllerEffect' and len(args) == 2 and args[1].strip() == 'ControllerSpeedCount.instance':
             return {'class': cls, 'filter': self.filter(args[0].strip()), 'amount': 0, 'dynamic': {'v': 'speed'}}
         # "it gains your choice of …": the choice is each ability's rule text
@@ -10941,6 +10952,71 @@ def ability_statement(t, st, added):
                           'effects': [{'class': 'SuspendRemoveTimeCounterEffect'}]})
             added.append({'class': 'TriggeredAbility', 'java': 'SuspendPlayCardAbility', 'optional': False,
                           'on': {'e': 'suspend_last_counter'}, 'effects': [{'class': 'SuspendPlayCardEffect'}]})
+            return True
+        if (e := re.fullmatch(r'new ChampionAbility\(this(?:,(SubType\.\w+(?:,SubType\.\w+)?))?\)', canonical(','.join(args)))):
+            if e.group(1):
+                raw_sts = e.group(1).split(',')
+                sts = []
+                for r in raw_sts:
+                    k = r.split('.')[-1]
+                    if k not in t.subtypes:
+                        raise Unsupported('subtype ' + r)
+                    sts.append({'p': 'subtype', 's': t.subtypes[k]})
+                filt = (sts if len(sts) == 1 else [{'p': 'or', 'xs': sts}]) + [YOU, {'p': 'another'}]
+            else:
+                filt = [CREATURE, YOU, {'p': 'another'}]
+            added.append({
+                'class': 'SimpleStaticAbility',
+                'java': 'ChampionAbility',
+                'effects': [],
+            })
+            added.append({
+                'class': 'TriggeredAbility',
+                'java': 'EntersBattlefieldTriggeredAbility',
+                'on': {'e': 'enters'},
+                'optional': False,
+                'effects': [{
+                    'class': 'DoIfCostPaid',
+                    'cost': [{'class': 'ExileTargetCost', 'filter': filt}],
+                    'otherwise': [{'class': 'SacrificeSourceEffect'}],
+                    'rollback': False,
+                }],
+            })
+            added.append({
+                'class': 'TriggeredAbility',
+                'java': 'LeavesBattlefieldTriggeredAbility',
+                'on': {'e': 'leaves_battlefield'},
+                'optional': False,
+                'set_target_pointer': False,
+                'effects': [{'class': 'ReturnFromExileForSourceEffect', 'zone': 'battlefield'}],
+            })
+            return True
+        if (e := re.fullmatch(r'new RepairAbility\((\d+)\)', canonical(','.join(args)))):
+            cnt = int(e.group(1))
+            added.append({
+                'class': 'TriggeredAbility',
+                'java': 'RepairAbility',
+                'on': {'e': 'dies'},
+                'optional': False,
+                'effects': [{'class': 'AddRepairCountersEffect', 'amount': cnt}],
+                'rule': f"Repair {cnt} <i>(When this creature dies, put {cnt} repair counters on it. At the beginning of your upkeep, remove a repair counter. Whenever the last is removed, you may cast it from graveyard until end of turn.)</i>",
+            })
+            added.append({
+                'class': 'TriggeredAbility',
+                'java': 'BeginningOfUpkeepTriggeredAbility',
+                'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'you', 'graveyard': True},
+                'optional': False,
+                'effects': [{'class': 'RepairRemoveCounterEffect'}],
+                'rule': 'At the beginning of your upkeep, remove a repair counter from {this}.',
+            })
+            added.append({
+                'class': 'TriggeredAbility',
+                'java': 'RepairCastFromGraveyardTriggeredAbility',
+                'on': {'e': 'repair_last_counter'},
+                'optional': False,
+                'effects': [{'class': 'RepairCastFromGraveyardEffect'}],
+                'rule': 'Whenever the last repair counter is removed, you may cast {this} from your graveyard until end of turn',
+            })
             return True
         # dash: an alternative cost; cast that way, it gains haste and returns to hand at the next end step
         if (e := re.fullmatch(r'new DashAbility\(("\{[^"]*\}")\)', ','.join(args).strip())):

@@ -3006,6 +3006,10 @@ impl Game {
                     EffectDef::AddCardSubtypeAllEffect { filter, subtype } => {
                         subtype == s && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
                     }
+                    EffectDef::BecomesSubtypeAllEffect { subtypes, filter } => {
+                        subtypes.iter().any(|x| x == s)
+                            && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
+                    }
                     _ => false,
                 }))
     }
@@ -5351,7 +5355,7 @@ impl Game {
         // +1/+1 counters change only a creature's power and toughness (a Vehicle's, while it's crewed)
         if self.has_type(id, CardType::Creature) {
             let counters = o.counter("+1/+1") - o.counter("-1/-1") + 2 * o.counter("+2/+2");
-            p += counters;
+            p += counters + o.counter("+1/+0");
             t += counters;
         }
         // hone counters: each Equipment's give the creature it equips +1/+0 apiece (`ApplyStatusEffect`, layer 7c)

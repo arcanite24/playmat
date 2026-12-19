@@ -1184,6 +1184,8 @@ pub enum Trigger {
     },
     /// the last time counter was removed from this suspended card in exile (`SuspendPlayCardAbility`)
     SuspendLastCounter,
+    /// the last repair counter was removed from this card in your graveyard (`RepairAbility`)
+    RepairLastCounter,
     /// you gain life (`GainLifeControllerTriggeredAbility`)
     YouGainLife,
     /// day becomes night or night becomes day (`BecomesDayOrNightTriggeredAbility`)
@@ -4725,6 +4727,19 @@ pub enum EffectDef {
     ExileSpellWithTimeCountersEffect {
         #[serde(default)]
         gains_suspend: bool,
+    },
+    /// `RepairAbility`: put `amount` repair counters on `{this}` in your graveyard when it dies
+    AddRepairCountersEffect {
+        amount: i32,
+    },
+    /// `RepairAbility`: remove a repair counter at your upkeep while in graveyard; fire `RepairLastCounter` when 0 left
+    RepairRemoveCounterEffect,
+    /// `RepairAbility`: allow casting `{this}` from your graveyard until end of turn
+    RepairCastFromGraveyardEffect,
+    /// static continuous effect adding `subtypes` to permanents matching `filter` (`BecomesSubtypeAllEffect`, `loseOther = false`)
+    BecomesSubtypeAllEffect {
+        subtypes: Vec<String>,
+        filter: Filter,
     },
     /// venture into the dungeon: enter the first room of a dungeon you choose, or advance to the next room
     /// (`VentureIntoTheDungeonEffect`, `Game.ventureIntoDungeon`)

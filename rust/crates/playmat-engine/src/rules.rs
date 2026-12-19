@@ -21104,6 +21104,33 @@ fn apply_each_effect(
                     game.obj_mut(source.0).flashback = true;
                 }
             }
+            EffectDef::AddRepairCountersEffect { amount } => {
+                let (card, zcc) = source;
+                let o = game.obj(card);
+                if o.zone == Zone::Graveyard && (o.zcc == zcc || o.zcc == zcc + 1) && !o.token {
+                    game.obj_mut(card).add_counters("repair", *amount);
+                }
+            }
+            EffectDef::RepairRemoveCounterEffect => {
+                let (card, zcc) = source;
+                if game.obj(card).zone == Zone::Graveyard
+                    && game.obj(card).zcc == zcc
+                    && game.obj(card).counter("repair") > 0
+                {
+                    game.obj_mut(card).add_counters("repair", -1);
+                    if game.obj(card).counter("repair") == 0 {
+                        let fired = game.triggers([card], |_, _, _, t| matches!(t, Trigger::RepairLastCounter));
+                        game.pending.extend(fired);
+                    }
+                }
+            }
+            EffectDef::RepairCastFromGraveyardEffect => {
+                let (card, zcc) = source;
+                if game.obj(card).zone == Zone::Graveyard && game.obj(card).zcc == zcc {
+                    let turn = game.turn;
+                    game.obj_mut(card).may_play = Some((controller, turn));
+                }
+            }
             EffectDef::DemonstrateEffect => {
                 let target_spell = item.cast_spell.unwrap_or(source.0);
                 let orig = game
@@ -22848,6 +22875,7 @@ fn apply_each_effect(
             | EffectDef::EntersTappedChooseColorEffect { .. }
             | EffectDef::ChooseColorEffect { .. }
             | EffectDef::ProtectionChosenColorAttachedEffect { .. }
+            | EffectDef::BecomesSubtypeAllEffect { .. }
             | EffectDef::LeylineOfTheGuildpactEffect
             | EffectDef::BecomesCreatureAttachedEffect { .. }
             | EffectDef::InfoEffect
