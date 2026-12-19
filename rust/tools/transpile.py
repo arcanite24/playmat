@@ -4549,6 +4549,11 @@ class Translator:
                     'filter': self.filter(args[1].strip()), 'who': self.value('target_controller', args[2].strip())}
         if cls == 'ExileSpellWithTimeCountersEffect' and len(args) in (1, 2) and re.fullmatch(r'\d+', args[0].strip()):
             return {'class': cls, 'gains_suspend': len(args) == 2 and args[1].strip() == 'true'}
+        if cls == 'ProtectionChosenColorAttachedEffect' and len(args) == 1 and args[0].strip() in ('true', 'false'):
+            eff = {'class': cls, 'not_remove_itself': args[0].strip() == 'true'}
+            if '.setNotRemoveControlled(true)' in expr:
+                eff['not_remove_controlled'] = True
+            return eff
         if cls == 'SpellsCostReductionControllerEffect' and len(args) == 2 and args[1].strip() == 'ControllerSpeedCount.instance':
             return {'class': cls, 'filter': self.filter(args[0].strip()), 'amount': 0, 'dynamic': {'v': 'speed'}}
         # "it gains your choice of …": the choice is each ability's rule text
@@ -8337,6 +8342,43 @@ class Translator:
             return out({'e': 'any_cycle'}, args[0], flag(args[1]))
         if cls == 'DiscardedByOpponentTriggeredAbility' and n == 1:
             return out({'e': 'discarded_by_opponent'}, args[0])
+        if cls == 'GrandeurAbility' and n == 2 and re.fullmatch(r'"[^"]*"', args[1]):
+            name = args[1][1:-1]
+            return {
+                'class': 'SimpleActivatedAbility',
+                'java': cls,
+                'effects': [self.effect(args[0])],
+                'cost': [{'class': 'DiscardCardCost', 'filter': [{'p': 'name', 'n': name}, {'p': 'another'}], 'amount': 1}],
+            }
+        if cls == 'MeditateAbility' and n == 1:
+            return {
+                'class': 'ActivateAsSorceryActivatedAbility',
+                'java': cls,
+                'effects': [{'class': 'ReturnToHandSourceEffect', 'battlefield_only': True}],
+                'cost': [self.cost(args[0])],
+            }
+        if cls == 'RecoverAbility' and n == 2 and args[1] == 'this':
+            return {
+                'class': 'TriggeredAbility',
+                'java': cls,
+                'on': {'e': 'dies_all', 'filter': [CREATURE, {'p': 'owner', 'who': 'you'}], 'graveyard': True},
+                'effects': [{
+                    'class': 'DoIfCostPaid',
+                    'effect': {'class': 'ReturnToHandSourceEffect', 'battlefield_only': False},
+                    'otherwise': [{'class': 'CardEffect', 'handler': 'ExileSourceEffect'}],
+                    'cost': [self.cost(args[0])],
+                }],
+                'optional': False,
+            }
+        if cls == 'DemonstrateAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility',
+                'java': cls,
+                'on': {'e': 'cast_this'},
+                'effects': [{'class': 'DemonstrateEffect'}],
+                'optional': True,
+                'rule': "Demonstrate <i>(When you cast this spell, you may copy it. If you do, choose an opponent to also copy it. Players may choose new targets for their copies.)</i>",
+            }
         if cls == 'PutIntoGraveFromAnywhereSourceAbility' and n == 1 \
                 and canonical(args[0]) == 'new RevealAndShuffleIntoLibrarySourceEffect()':
             return {

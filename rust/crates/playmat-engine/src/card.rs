@@ -4711,6 +4711,16 @@ pub enum EffectDef {
     },
     /// the spell is exiled as it resolves, instead of going to the graveyard
     ExileSpellEffect,
+    /// demonstrate: copy this spell for yourself, then choose an opponent to also copy it (`DemonstrateAbility`)
+    DemonstrateEffect,
+    /// enchanted/equipped permanent has protection from the color chosen for this attachment
+    /// (`ProtectionChosenColorAttachedEffect`)
+    ProtectionChosenColorAttachedEffect {
+        #[serde(default)]
+        not_remove_itself: bool,
+        #[serde(default)]
+        not_remove_controlled: bool,
+    },
     /// exile `{this}` with time counters on it (`ExileSpellWithTimeCountersEffect`; XMage always puts 3 time counters)
     ExileSpellWithTimeCountersEffect {
         #[serde(default)]

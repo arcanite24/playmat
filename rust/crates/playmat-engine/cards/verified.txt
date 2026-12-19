@@ -3530,6 +3530,7 @@ Chlorophant
 Cho-Arrim Alchemist
 Cho-Arrim Bruiser
 Cho-Arrim Legate
+Cho-Manno's Blessing
 Cho-Manno, Revolutionary
 Choco, Seeker of Paradise
 Choco-Comet
@@ -4085,6 +4086,7 @@ Contradict
 Control Magic
 Control of the Court
 Controlled Instincts
+Controvert
 Convalescent Care
 Convenient Target
 Conversion Apparatus
@@ -7583,6 +7585,7 @@ Flicker
 Flicker of Fate
 Flickering Hound
 Flickering Spirit
+Flickering Ward
 Flickerwisp
 Flight
 Flight Spellbomb
@@ -8447,6 +8450,7 @@ Gift of Tusks
 Gift of Wrath
 Gift of the Viper
 Gifted Aetherborn
+Gifted Initiate
 Gifts Ungiven
 Gigadrowse
 Gigantic Big Bear
@@ -9153,6 +9157,7 @@ Grim Flayer
 Grim Flowering
 Grim Guardian
 Grim Haruspex
+Grim Harvest
 Grim Initiate
 Grim Javelineer
 Grim Lavamancer
@@ -9643,6 +9648,7 @@ Healing Grace
 Healing Hands
 Healing Leaves
 Healing Salve
+Healing Technique
 Heap Doll
 Heap Gate
 Heaped Harvest
@@ -10323,6 +10329,7 @@ Iceberg
 Iceberg Cancrix
 Icebind Pillar
 Icecave Crasher
+Icefall
 Icefall Regent
 Icefeather Aven
 Icehide Golem
@@ -10500,6 +10507,7 @@ In the Trenches
 In the Web of War
 Inaction Injunction
 Incandescent Aria
+Incarnation Technique
 Incendiary Flow
 Incendiary Sabotage
 Incinerating Blast
@@ -10918,6 +10926,7 @@ It's Clobberin' Time!
 Item Shopkeep
 Ith, High Arcanist
 Ithilien Kingfisher
+Ithorian Initiate
 Itzquinth, Firstborn of Gishath
 Ivory Charm
 Ivory Crane Netsuke
@@ -11031,8 +11040,13 @@ Jayemdae Tome
 Jazal Goldmane
 Jean-Luc Picard, Luminary
 Jecht, Reluctant Guardian
+Jedi Battle Healer
+Jedi Battle Mage
+Jedi Battle Sage
 Jedi Enclave
 Jedi Holocron
+Jedi Inquirer
+Jedi Instructor
 Jedi Sentinel
 Jedi Temple
 Jedit Ojanen of Efrava
@@ -11490,6 +11504,7 @@ Kheru Dreadmaw
 Kheru Goldkeeper
 Kheru Lich Lord
 Kheru Spellsnatcher
+Ki-Adi-Mundi
 Kianne, Dean of Substance
 Kibo, Uktabi Prince
 Kick in the Door
@@ -11733,6 +11748,7 @@ Kor Sky Climber
 Kor Skyfisher
 Kor Spiritdancer
 Kor, Cause of Vengeance
+Korlash, Heir to Blackblade
 Korlessa, Scale Singer
 Korozda Gorgon
 Korozda Guildmage
@@ -11815,6 +11831,7 @@ Krosan Wayfarer
 Krotiq Nestguard
 Krovikan Fetish
 Krovikan Mist
+Krovikan Rot
 Krovikan Scoundrel
 Krovod Haunch
 Kroxa and Kunoros
@@ -12648,6 +12665,7 @@ Mabel, Valley Hero
 Macabre Mockery
 Macabre Reconstruction
 Macabre Waltz
+Mace Windu
 Mace of the Valiant
 Macetail Hystrodon
 Machinate
@@ -13703,6 +13721,7 @@ Momo, Friendly Flier
 Momo, Playful Pet
 Momo, Rambunctious Rascal
 Mon Calamari Cruiser
+Mon Calamari Initiate
 Mona Lisa, Ever Adaptable
 Mona Lisa, Science Geek
 Monastery Flock
@@ -15121,6 +15140,7 @@ Pack's Favor
 Packsong Pup
 Pactdoll Terror
 Padeem, Consul of Innovation
+Page, Loose Leaf
 Pah-Wraith
 Pain // Suffering
 Pain 101
@@ -15318,6 +15338,7 @@ Pensive Minotaur
 Pensive Professor
 Pentad Prism
 Pentagram of the Ages
+Pentarch Ward
 Pentavus
 Penumbra Bobcat
 Penumbra Kavu
@@ -16214,6 +16235,7 @@ Quest for the Gravelord
 Questing Beast
 Questing Druid
 Queza, Augur of Agonies
+Qui-Gon Jinn
 Quick Draw
 Quick Study
 Quick-Draw Dagger
@@ -16934,6 +16956,7 @@ Repentant Vampire
 Replenish
 Replicating Ring
 Replication Specialist
+Replication Technique
 Replicator
 Repository Skaab
 Reprieve
@@ -16983,6 +17006,7 @@ Resistance Is Futile
 Resistance Reunited
 Resistance Skywarden
 Resistance Squad
+Resize
 Resolute Archangel
 Resolute Blademaster
 Resolute Reinforcements
@@ -19228,6 +19252,7 @@ Skitterskin
 Skittish Kavu
 Skizzik
 Skizzik Surger
+Skoa, Embermage
 Skola Grovedancer
 Skophos Reaver
 Skophos Warleader
@@ -20763,6 +20788,7 @@ Sun Quan, Lord of Wu
 Sun Sentinel
 Sun Titan
 Sun Warriors
+Sun's Bounty
 Sun-Blessed Guardian
 Sun-Blessed Healer
 Sun-Blessed Mount
@@ -21236,6 +21262,7 @@ Targ Nar, Demon-Fang Gnoll
 Target Minotaur
 Tarkir Duneshaper
 Tarmogoyf
+Tarox Bladewing
 Tarpan
 Tarrian's Soulcleaver
 Tasha's Hideous Laughter
@@ -23903,6 +23930,7 @@ Warchanter of Mogis
 Warchief Giant
 Warclamp Mastiff
 Warcry Phoenix
+Ward of Lights
 Warded Battlements
 Warden of Evos Isle
 Warden of Geometries

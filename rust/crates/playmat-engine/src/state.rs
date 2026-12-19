@@ -3073,13 +3073,47 @@ impl Game {
 
     /// Protection: `id` has protection from a color of `source`
     pub fn protected_from(&self, id: ObjId, source: ObjId) -> bool {
-        self.colors(source).iter().any(|c| self.has_ability(id, &AbilityDef::ProtectionFromColorAbility { c: *c }))
+        let src_colors = self.colors(source);
+        src_colors.iter().any(|c| self.has_ability(id, &AbilityDef::ProtectionFromColorAbility { c: *c }))
             || self.obj(id).def.abilities.iter().chain(self.granted_abilities(id).iter()).any(|a| match a {
                 AbilityDef::ProtectionAbility { filter } => {
                     self.filter_matches(filter, self.obj(id).controller, Some(id), source)
                 }
                 _ => false,
             })
+            || (!src_colors.is_empty()
+                && self.attachments(id).any(|aura| {
+                    let ao = self.obj(aura);
+                    let Some((_, text)) = ao.info.iter().find(|(k, _)| k == "chosen color") else {
+                        return false;
+                    };
+                    let names = ["White", "Blue", "Black", "Red", "Green"];
+                    let Some(k) = names.iter().position(|n| text.contains(&format!("Chosen color: {n}"))) else {
+                        return false;
+                    };
+                    let chosen = crate::card::Color::ALL[k];
+                    if !src_colors.contains(&chosen) {
+                        return false;
+                    }
+                    ao.def.abilities.iter().any(|a| match a {
+                        AbilityDef::SimpleStaticAbility { effects, graveyard: false, .. } => {
+                            effects.iter().any(|e| match e {
+                                EffectDef::ProtectionChosenColorAttachedEffect {
+                                    not_remove_itself,
+                                    not_remove_controlled,
+                                } => {
+                                    !(*not_remove_itself && source == aura)
+                                        && !(*not_remove_controlled
+                                            && self.obj(source).controller == ao.controller
+                                            && (self.has_subtype(source, "Aura")
+                                                || self.has_subtype(source, "Equipment")))
+                                }
+                                _ => false,
+                            })
+                        }
+                        _ => false,
+                    })
+                }))
     }
 
     /// The abilities a permanent has that it doesn't print, in the order they apply: its counters' keywords, resolved

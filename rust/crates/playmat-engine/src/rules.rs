@@ -21104,6 +21104,30 @@ fn apply_each_effect(
                     game.obj_mut(source.0).flashback = true;
                 }
             }
+            EffectDef::DemonstrateEffect => {
+                let target_spell = item.cast_spell.unwrap_or(source.0);
+                let orig = game
+                    .stack
+                    .iter()
+                    .rev()
+                    .find(|s| s.card == target_spell && s.ability.is_none() && s.delayed.is_none())
+                    .cloned();
+                if let Some(original) = orig {
+                    if copy_spell_with(game, d, &original, controller, true, false).is_none() {
+                        return;
+                    }
+                    game.choosing_player = true;
+                    let chosen =
+                        choose_target(game, d, controller, &TargetDef::TargetOpponent, Some(source.0), "", false);
+                    game.choosing_player = false;
+                    let Some(chosen) = chosen else { return };
+                    if let Some(Target::Player(opp)) = chosen.first() {
+                        if copy_spell_with(game, d, &original, *opp, true, false).is_none() {
+                            return;
+                        }
+                    }
+                }
+            }
             EffectDef::ExileSpellWithTimeCountersEffect { gains_suspend } => {
                 let (card, zcc) = source;
                 let o = game.obj(card);
@@ -22823,6 +22847,7 @@ fn apply_each_effect(
             | EffectDef::CantAttackBlockUnlessConditionSourceEffect { .. }
             | EffectDef::EntersTappedChooseColorEffect { .. }
             | EffectDef::ChooseColorEffect { .. }
+            | EffectDef::ProtectionChosenColorAttachedEffect { .. }
             | EffectDef::LeylineOfTheGuildpactEffect
             | EffectDef::BecomesCreatureAttachedEffect { .. }
             | EffectDef::InfoEffect
