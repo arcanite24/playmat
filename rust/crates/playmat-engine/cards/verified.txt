@@ -1196,6 +1196,7 @@ Ashen Firebeast
 Ashen Monstrosity
 Ashen Powder
 Ashen Rider
+Ashen-Skin Zubera
 Ashenmoor Cohort
 Ashenmoor Gouger
 Ashenmoor Liege
@@ -2701,6 +2702,7 @@ Bortuk Bonerattle
 Bosco, Just a Bear
 Boseiju Reaches Skyward
 Boseiju, Who Endures
+Bosh, Iron Golem
 Bosk Banneret
 Boss Uramon, Shadow's Reach
 Boss's Chauffeur
@@ -2709,6 +2711,7 @@ Botanical Brawler
 Botanical Plaza
 Botanical Sanctum
 Bothersome Noisemaker
+Bothersome Quasit
 Bottle Gnomes
 Bottle Golems
 Bottle of Suleiman
@@ -2916,6 +2919,7 @@ Bring to Light
 Bring to Trial
 Bringer of the Green Dawn
 Brink of Disaster
+Brink of Madness
 Brion Stoutarm
 Brisela, Voice of Nightmares
 Bristlebane Battler
@@ -4943,6 +4947,7 @@ Curse of Clinging Webs
 Curse of Death's Hold
 Curse of Marit Lage
 Curse of Misfortunes
+Curse of Oblivion
 Curse of Opulence
 Curse of Silence
 Curse of Unbinding
@@ -5277,6 +5282,7 @@ Dazzling Ramparts
 Dazzling Reflection
 Dazzling Sphinx
 Dazzling Theater // Prop Room
+De-evolve
 Dead // Gone
 Dead Before Sunrise
 Dead Drop
@@ -6355,6 +6361,7 @@ Drill Too Deep
 Drill-Skimmer
 Drillworks Mole
 Drinker of Sorrow
+Dripping-Tongue Zubera
 Driven // Despair
 Driver of the Dead
 Drivnod, Carnage Dominus
@@ -6639,6 +6646,7 @@ Earthshaker Giant
 Earthshaker Khenra
 Earthshaking Si
 Earthshape
+Earwig Squad
 East Wind Avatar
 East-Mark Cavalier
 Easterling Vanguard
@@ -6756,6 +6764,7 @@ Elder Cathar
 Elder Deep-Fiend
 Elder Druid
 Elder Gargaroth
+Elder Land Wurm
 Elder Mastery
 Elder Owyn Lyons
 Elder Pine of Jukai
@@ -6939,6 +6948,7 @@ Ember Shot
 Ember Swallower
 Ember Weaver
 Ember-Eye Wolf
+Ember-Fist Zubera
 Embercleave
 Embereth Paladin
 Embereth Shieldbreaker
@@ -7201,6 +7211,7 @@ Erratic Cyclops
 Erratic Explosion
 Erratic Mutation
 Erratic Visionary
+Ersatz Gnomes
 Erstwhile Trooper
 Ertai Resurrected
 Ertai's Scorn
@@ -7502,6 +7513,7 @@ Eye Spy
 Eye of Doom
 Eye of Jace
 Eye of Malcator
+Eye of Nidhogg
 Eye of Nowhere
 Eye of Ugin
 Eye of Vecna
@@ -7580,6 +7592,7 @@ Fain, the Broker
 Fairgrounds Patrol
 Fairgrounds Trumpeter
 Fairgrounds Warden
+Faith Healer
 Faith Unbroken
 Faith of the Devoted
 Faith's Fetters
@@ -8285,6 +8298,7 @@ Flip the Switch
 Flitterstep Eidolon
 Flitterwing Nuisance
 Flitting Guerrilla
+Floating-Dream Zubera
 Flock Impostor
 Flock of Rabid Sheep
 Flockchaser Phantom
@@ -8370,6 +8384,7 @@ Fog Bank
 Fog Elemental
 Fog of Gnats
 Fog of War
+Fog on the Barrow-Downs
 Foggy Bottom Swamp
 Foggy Nelson, On Retainer
 Foggy Swamp Hunters
@@ -8469,6 +8484,7 @@ Forest
 Forest Bear
 Forever Young
 Forfend
+Forge Armor
 Forge Boss
 Forge Devil
 Forge of Heroes
@@ -9781,6 +9797,7 @@ Grand Ball Guest
 Grand Coliseum
 Grand Crescendo
 Grand Entryway // Elegant Rotunda
+Grand Melee
 Grand Nagus Zek
 Grand Warlord Radha
 Grandmother Goby
@@ -9825,6 +9842,7 @@ Grave Exchange
 Grave Peril
 Grave Researcher
 Grave Robbers
+Grave Servitude
 Grave Sifter
 Grave Strength
 Grave Titan
@@ -10890,6 +10908,7 @@ Holy Mantle
 Holy Strength
 Homarid Explorer
 Homarid Shaman
+Homarid Spawning Bed
 Homarid Warrior
 Homer, the Hermit
 Homesickness
@@ -11306,6 +11325,7 @@ Illuminate
 Illuminate History
 Illuminated Wings
 Illuminator Virtuoso
+Illuminor Szeras
 Illuna, Apex of Wishes
 Illusion Spinners
 Illusionary Armor
@@ -11408,6 +11428,7 @@ Impulse
 Impulsive Pilferer
 Impulsive Wager
 Impulsivity
+Imskir Iron-Eater
 In Bolas's Clutches
 In Garruk's Wake
 In Oketra's Name
@@ -12589,6 +12610,7 @@ Kiora, Master of the Depths
 Kiora, Sovereign of the Deep
 Kiora, the Crashing Wave
 Kiora, the Rising Tide
+Kira, Great Glass-Spinner
 Kird Ape
 Kird Chieftain
 Kiri-Onna
@@ -13020,6 +13042,7 @@ Lasyd Prowler
 Lat-Nam Adept
 Lat-Nam's Legacy
 Latch Seeker
+Latchkey Faerie
 Late to Dinner
 Lathiel, the Bounteous Dawn
 Lathliss, Dragon Queen
@@ -13175,6 +13198,7 @@ Leonin Lightbringer
 Leonin Lightscribe
 Leonin Relic-Warder
 Leonin Scimitar
+Leonin Shikari
 Leonin Skyhunter
 Leonin Snarecaster
 Leonin Squire
@@ -14418,6 +14442,7 @@ Merfolk of the Depths
 Merfolk of the Pearl Trident
 Meria's Outrider
 Meria, Scholar of Antiquity
+Merrow Bonegnawer
 Merrow Commerce
 Merrow Grimeblotter
 Merrow Reejerey
@@ -14756,6 +14781,7 @@ Misshapen Fiend
 Mission Briefing
 Misstep
 Mist Dancer
+Mist Dragon
 Mist Intruder
 Mist Leopard
 Mist Raven
@@ -14983,6 +15009,7 @@ Moonglove Changeling
 Moonglove Extract
 Moonglove Extractor
 Moonglove Winnower
+Moonlace
 Moonlight Bargain
 Moonlight Geist
 Moonlight Hunt
@@ -15051,6 +15078,7 @@ Moroii
 Morophon, the Boundless
 Morphic Pool
 Morphling
+Morsel Theft
 Morska, Undersea Sleuth
 Mortal Combat
 Mortal Obstinacy
@@ -15820,6 +15848,7 @@ Nothic
 Notion Rain
 Notion Thief
 Notorious Assassin
+Notorious Throng
 Nourish
 Nova Chaser
 Nova Cleric
@@ -16165,6 +16194,7 @@ One-Clown Band
 One-Eyed Scarecrow
 Oneirophage
 Ongoing Investigation
+Oni Possession
 Oni of Wild Places
 Oni-Cult Anvil
 Onslaught
@@ -17237,6 +17267,7 @@ Predator, Flagship
 Predators' Hour
 Predatory Hunger
 Predatory Nightstalker
+Predatory Rampage
 Predatory Sliver
 Predatory Wurm
 Predict
@@ -17291,6 +17322,7 @@ Priest of Gix
 Priest of Iroas
 Priest of Titania
 Priest of Urabrask
+Priest of Yawgmoth
 Priest of the Blood Rite
 Priest of the Crossing
 Priest of the Haunted Edge
@@ -17689,6 +17721,7 @@ Questing Druid
 Queza, Augur of Agonies
 Qui-Gon Jinn
 Quick Draw
+Quick Sliver
 Quick Study
 Quick-Draw Dagger
 Quick-Draw Katana
@@ -19296,6 +19329,7 @@ Sacred Prey
 Sacred Rites
 Sacred White Deer
 Sacred Wolf
+Sacrifice
 Saddle of the Cavalier
 Saddleback Lagac
 Sadistic Augermage
@@ -19541,6 +19575,7 @@ Sarkhan, Dragonsoul
 Sarkhan, Fireblood
 Sarkhan, Soul Aflame
 Sarkhan, the Dragonspeaker
+Sarlacc Pit
 Sarpadian Simulacrum
 Saru, Unthreatened
 Sarulf's Packmate
@@ -20438,6 +20473,7 @@ Shimmercreep
 Shimmerdrift Vale
 Shimmering Barrier
 Shimmering Citadel
+Shimmering Glasskite
 Shimmering Grotto
 Shimmering Mirage
 Shimmering Wings
@@ -20809,6 +20845,7 @@ Sinister Monolith
 Sinister Possession
 Sinister Sabotage
 Sinister Starfish
+Sinister Strength
 Sink into Stupor
 Sinkhole
 Sinkhole Surveyor
@@ -21310,6 +21347,7 @@ Solar Transformer
 Solarion
 Solarium Sentry
 Sold Out
+Soldevi Adnate
 Soldevi Digger
 Soldevi Golem
 Soldevi Simulacrum
@@ -23193,6 +23231,7 @@ Teferi's Tutelage
 Teferi's Wavecaster
 Teferi, Hero of Dominaria
 Teferi, Master of Time
+Teferi, Temporal Archmage
 Teferi, Temporal Pilgrim
 Teferi, Time Raveler
 Teferi, Timebender
@@ -23611,6 +23650,7 @@ The Prima Vista
 The Princess Takes Flight
 The Prydwen, Steel Flagship
 The Queen of Dale
+The Rani
 The Raven Man
 The Raven's Warning
 The Reality Chip
@@ -23995,6 +24035,7 @@ Ticked Off
 Ticket Booth // Tunnel of Hate
 Ticket Tortoise
 Ticking Gnomes
+Tidal Barracuda
 Tidal Bore
 Tidal Control
 Tidal Courier
@@ -25098,6 +25139,7 @@ Urn of Godfire
 Ursapine
 Ursine Champion
 Ursine Fylgja
+Ursine Monstrosity
 Urtet, Remnant of Memnarch
 Uruk-hai Berserker
 Urza Assembles the Titans
@@ -25399,6 +25441,7 @@ Verix Bladewing
 Vermiculos
 Vermin Gorger
 Vernadi Shieldmate
+Vernal Equinox
 Vernal Fen
 Vertigo
 Vertigo Spawn
@@ -25672,6 +25715,7 @@ Vodalian Knights
 Vodalian Mage
 Vodalian Merchant
 Vodalian Mindsinger
+Vodalian Mystic
 Vodalian Serpent
 Vodalian Soldiers
 Vodalian Wave-Knight
@@ -26579,6 +26623,7 @@ Wispweaver Angel
 Wistful Selkie
 Wistful Thinking
 Wistfulness
+Wit's End
 Witch Enchanter
 Witch Engine
 Witch Hunter

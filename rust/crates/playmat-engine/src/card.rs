@@ -616,6 +616,8 @@ pub enum Pred {
     FaceDown,
     /// attacking and unblocked after blockers are declared (`UnblockedPredicate`)
     Unblocked,
+    /// goaded (`GoadedPredicate`)
+    Goaded,
     /// base power compared with `n` (`BasePowerPredicate`)
     BasePower {
         cmp: Cmp,
@@ -1632,6 +1634,8 @@ pub enum Condition {
     Offspring,
     /// `EvokedCondition`: cast for its evoke cost
     Evoked,
+    /// `ProwlCostWasPaidCondition`: cast for its prowl cost
+    ProwlCostWasPaid,
     /// `TwoOfManaColorSpentCondition`: at least `n` mana of the color was spent to cast it
     ManaColorSpent {
         color: Color,
@@ -2482,6 +2486,8 @@ pub enum Value {
     CardTypesInYourGraveyard,
     /// creatures that died this turn, anyone's (`CreaturesDiedThisTurnCount`)
     CreaturesDied,
+    /// Zuberas that died this turn (`ZuberasDiedDynamicValue`)
+    ZuberasDied,
     /// the controller's party: Clerics, Rogues, Warriors and Wizards they control, one of each, a creature counted
     /// for one type only (`PartyCount`)
     Party,
@@ -3106,6 +3112,8 @@ pub enum EffectDef {
     /// you may cast spells of the filter as though they had flash
     CastAsThoughItHadFlashAllEffect {
         filter: Filter,
+        #[serde(default)]
+        any_player: bool,
     },
     /// until your next turn, you may cast spells of the filter as though they had flash (Teferi, Time Raveler's +1)
     CastAsThoughItHadFlashUntilYourNextTurnEffect {
@@ -3191,6 +3199,8 @@ pub enum EffectDef {
     /// the source loses the ability until end of turn
     LoseAbilitySourceEffect {
         ability: Box<AbilityDef>,
+        #[serde(default)]
+        duration: Option<Duration>,
     },
     /// a static: the creature the source is attached to loses the ability
     LoseAbilityAttachedEffect {
@@ -4785,6 +4795,39 @@ pub enum EffectDef {
         #[serde(default = "one")]
         amount: usize,
     },
+    /// `ExileFromZoneTargetEffect(Zone.GRAVEYARD, ...)`: target player exiles cards from their graveyard
+    ExileFromGraveTargetEffect {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default = "one")]
+        amount: usize,
+        #[serde(default)]
+        with_source: bool,
+    },
+    /// `DealtDamageToCreatureBySourceDies(this, Duration.WhileOnBattlefield)`
+    ExileDealtDamageBySourceEffect,
+    /// `DiscardHandTargetEffect`: target player discards their hand
+    DiscardHandTargetEffect,
+    /// `BlocksIfAbleAllEffect`: matching creatures block each combat if able
+    BlocksIfAbleAllEffect {
+        filter: Filter,
+        #[serde(default)]
+        duration: Option<Duration>,
+    },
+    /// `AttackIfAbleTargetRandomOpponentSourceEffect`
+    AttackIfAbleTargetRandomOpponentSourceEffect,
+    /// `SetCardColorAttachedEffect`: attached permanent is set to these colors
+    SetCardColorAttachedEffect {
+        colors: Vec<Color>,
+    },
+    /// `SetCardSubtypeAttachedEffect`: attached creature loses creature types and becomes these subtypes
+    SetCardSubtypeAttachedEffect {
+        subtypes: Vec<String>,
+    },
+    /// `ActivateAbilitiesAnyTimeYouCouldCastInstantEffect`
+    ActivateAbilitiesAnyTimeYouCouldCastInstantEffect {
+        ability_class: String,
+    },
     /// rebound's upkeep trigger: its owner may cast the exiled card without paying its mana cost
     ReboundCastSpellFromExileEffect,
     /// returns the targets to their owners' hands
@@ -5584,6 +5627,8 @@ pub enum EffectDef {
     BecomesColorTargetEffect {
         #[serde(default)]
         color: Option<Color>,
+        #[serde(default)]
+        colorless: bool,
         #[serde(default)]
         retain: bool,
         duration: Duration,

@@ -444,6 +444,8 @@ pub struct Obj {
     pub warped: bool,
     /// cast for its evoke cost
     pub evoked: bool,
+    /// cast via its prowl alternative cost (`ProwlCostWasPaidCondition`)
+    pub prowled: bool,
     /// the phyrexian symbols of its cost paid with 2 life each as it was cast (on the stack, then on the
     /// battlefield: compleated)
     pub phyrexian_paid: i32,
@@ -1567,6 +1569,10 @@ pub struct Game {
     /// abilities lost until a player's next turn (`LoseAbilityTargetEffect(…, Duration.UntilYourNextTurn)`: Mu
     /// Yanling's "loses flying"): (permanent, its zcc, the ability, the player whose turn ends it)
     pub lost_until_turn_of: Vec<(ObjId, u32, AbilityDef, Seat)>,
+    /// abilities lost while permanent stays on battlefield (`LoseAbilitySourceEffect(…, Duration.WhileOnBattlefield | Custom)`)
+    pub lost_while_on_bf: Vec<(ObjId, u32, AbilityDef)>,
+    /// `BlocksIfAbleAllEffect(filter, Duration.EndOfTurn)`: `(source, filter, controller)`
+    pub blocks_if_able_eot: Vec<(ObjId, Filter, Seat)>,
     /// permanents a "becomes a creature until your next turn" made one (Nissa, Vital Force's land): (permanent, its
     /// zcc, the player whose turn ends it, and what it was before: its card, the card it goes back to as it leaves,
     /// its base power and toughness and their timestamp)
@@ -1855,6 +1861,8 @@ pub struct TurnWatch {
     pub crimes: Vec<Seat>,
     /// `CreaturesDiedWatcher`: the controller of each creature that died
     pub died: Vec<Seat>,
+    /// `ZuberasDiedWatcher`: number of Zuberas that died this turn
+    pub zuberas_died: i32,
     /// each permanent put into a graveyard from the battlefield (a dies event, `ZoneChangeEvent.isDiesEvent`), as
     /// (its controller, an artifact, a creature, a token): Ichor Shade's and Gadrak's watchers
     pub dies: Vec<(Seat, bool, bool, bool)>,
@@ -2124,6 +2132,8 @@ impl Game {
             effect_mana: Arc::new(Vec::new()),
             lost_until_eot: Vec::new(),
             lost_until_turn_of: Vec::new(),
+            lost_while_on_bf: Vec::new(),
+            blocks_if_able_eot: Vec::new(),
             animated_until_turn_of: Vec::new(),
             must_block_from: Vec::new(),
             log: None,
@@ -2602,6 +2612,7 @@ impl Game {
             pay_tax: 0,
             warped: false,
             evoked: false,
+            prowled: false,
             phyrexian_paid: 0,
             alternative_paid: false,
             impending: false,
@@ -2836,6 +2847,12 @@ impl Game {
             Pred::InCombat => o.attacking.is_some() || !o.blocking.is_empty(),
             Pred::Token { v } => o.token == *v,
             Pred::FaceDown => o.face_down,
+            Pred::Goaded => {
+                self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
+                    || self.any_static(|g, src, e| {
+                        matches!(e, EffectDef::GoadAttachedEffect) && g.attached(src) == Some(id)
+                    })
+            }
             Pred::Unblocked => {
                 o.attacking.is_some()
                     && !o.blocked
@@ -3099,6 +3116,25 @@ impl Game {
             }
             if self.added_subtypes(id).contains(&s) || crate::rules::cards::has_subtype(self, id, s) {
                 return true;
+            }
+            let attached_set: Option<Vec<String>> = self
+                .battlefield
+                .iter()
+                .filter(|src| self.attached(**src) == Some(id))
+                .filter_map(|src| {
+                    self.obj(*src).def.abilities.iter().find_map(|a| match a {
+                        AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().find_map(|e| match e {
+                            EffectDef::SetCardSubtypeAttachedEffect { subtypes } => Some(subtypes.clone()),
+                            _ => None,
+                        }),
+                        _ => None,
+                    })
+                })
+                .last();
+            if let Some(subtypes) = attached_set {
+                if !crate::card::NON_CREATURE_TYPES.contains(&s) {
+                    return subtypes.iter().any(|x| x == s);
+                }
             }
         } else if crate::rules::cards::has_subtype_any_zone(self, id, s) {
             return true;
@@ -3438,6 +3474,11 @@ impl Game {
         }
         if !self.lost_until_turn_of.is_empty()
             && self.lost_until_turn_of.iter().any(|(x, z, a, _)| *x == id && *z == o.zcc && a == ability)
+        {
+            return false;
+        }
+        if !self.lost_while_on_bf.is_empty()
+            && self.lost_while_on_bf.iter().any(|(x, z, a)| *x == id && *z == o.zcc && a == ability)
         {
             return false;
         }
@@ -4376,6 +4417,18 @@ impl Game {
             }
         }
         if o.zone == Zone::Battlefield {
+            for src in self.battlefield.iter() {
+                if self.attached(*src) == Some(id) {
+                    for a in &self.obj(*src).def.abilities {
+                        let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+                        for e in effects {
+                            if let EffectDef::SetCardColorAttachedEffect { colors } = e {
+                                out = colors.clone();
+                            }
+                        }
+                    }
+                }
+            }
             out = crate::rules::cards::apply_colors(self, id, out);
         }
         out
@@ -4822,6 +4875,7 @@ impl Game {
                     })
                     .count() as i32,
                 Value::CreaturesDied => self.creatures_died as i32,
+                Value::ZuberasDied => self.watch.zuberas_died,
                 Value::EquipmentAttached => {
                     self.attachments(source).filter(|a| self.has_subtype(*a, "Equipment")).count() as i32
                 }
@@ -5002,6 +5056,7 @@ impl Game {
             Condition::TreasureSpent => self.obj(source).treasure_spent > 0,
             Condition::Offspring => self.obj(source).offspring,
             Condition::Evoked => self.obj(source).evoked,
+            Condition::ProwlCostWasPaid => self.obj(source).prowled,
             Condition::Impending => self.obj(source).impending,
             Condition::ManaColorSpent { color, n } => {
                 let o = self.obj(source);
@@ -6071,9 +6126,23 @@ impl Game {
             self.etchings_left.push((id, c, t));
         }
         // "if it would die this turn, exile it instead"
+        let exile_dealt_by_source = from == Zone::Battlefield
+            && zone == Zone::Graveyard
+            && self.has_type(id, CardType::Creature)
+            && !self.damaged_by_source.is_empty()
+            && self.battlefield.iter().any(|src| {
+                self.damaged_by_source.iter().any(|(s, c, cz)| *s == *src && *c == id && *cz == self.obj(id).zcc)
+                    && self.obj(*src).def.abilities.iter().any(|a| match a {
+                        AbilityDef::SimpleStaticAbility { effects, .. } => {
+                            effects.iter().any(|e| matches!(e, EffectDef::ExileDealtDamageBySourceEffect))
+                        }
+                        _ => false,
+                    })
+            });
         let zone = if from == Zone::Battlefield
             && zone == Zone::Graveyard
             && (etching
+                || exile_dealt_by_source
                 || self.exile_if_dies.contains(&(id, self.obj(id).zcc))
                 || self.obj(id).exile_instead_of_dying
                 // a finality counter
@@ -6122,6 +6191,9 @@ impl Game {
             self.creature_died = true;
             self.creatures_died += 1;
             self.watch.died.push(died_controller);
+        }
+        if from == Zone::Battlefield && zone == Zone::Graveyard && self.has_subtype(id, "Zubera") {
+            self.watch.zuberas_died += 1;
         }
         if zone == Zone::Exile {
             self.watch.exiled += 1;
@@ -6577,6 +6649,7 @@ impl Game {
             if !(from == Zone::Stack && zone == Zone::Battlefield) {
                 o.warped = false;
                 o.evoked = false;
+                o.prowled = false;
                 o.phyrexian_paid = 0;
                 o.alternative_paid = false;
                 o.impending = false;

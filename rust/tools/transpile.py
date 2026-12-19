@@ -221,6 +221,8 @@ EFFECTS = {
     'CombatDamageByToughnessSourceEffect': [('duration', 'duration')],
     'CombatDamageByToughnessControlledEffect': [('filter', 'filter')],
     'DiscardHandControllerEffect': [],
+    'DiscardHandTargetEffect': [],
+    'AttackIfAbleTargetRandomOpponentSourceEffect': [],
     'CantBeCounteredSourceEffect': [],
     # (a static ability in the hand: `rules::discard_card` reads it there)
     'DiscardOntoBattlefieldEffect': [],
@@ -950,6 +952,7 @@ for _m in re.finditer(r'^    (\w+)\("([a-z][a-z -]*)"(?:, "\w+")?\)', open(os.pa
     COUNTERS.setdefault('CounterType.' + _m.group(1), _m.group(2))
 CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'KickedCondition.TWICE': {'c': 'kicked_twice'},
+              'ProwlCostWasPaidCondition.instance': {'c': 'prowl_cost_was_paid'},
               'TreasureSpentToCastCondition.instance': {'c': 'treasure_spent'},
               'MetalcraftCondition.instance': {'c': 'permanents', 'filter': [{'p': 'type', 't': 'ARTIFACT'}, {'p': 'controller', 'who': 'you'}], 'cmp': 'OR_GREATER', 'n': 3}, 'PlayLandCondition.instance': {'c': 'played_land'}, 'DeliriumCondition.instance': {'c': 'delirium'},
               # a bargained spell is kicked (`BargainAbility`)
@@ -1254,6 +1257,8 @@ def predicate(text, subtypes):
         return {'p': 'tapped', 'v': m.group(1) == 'TAPPED'}
     if text == 'AttackingPredicate.instance':
         return {'p': 'attacking'}
+    if text == 'GoadedPredicate.instance':
+        return {'p': 'goaded'}
     if text == 'AttackingOrBlockingPredicate.instance':
         return {'p': 'in_combat'}
     if text == 'BlockingPredicate.instance':
@@ -2045,10 +2050,18 @@ class Translator:
             return {'v': 'opponents_lost_life'}
         if arg == 'PermanentsSacrificedThisTurnCount.YOU':
             return {'v': 'sacrificed_this_turn'}
+        if arg == 'ZuberasDiedDynamicValue.instance':
+            return {'v': 'zuberas_died'}
         # what the spell or ability's costs sacrificed
         sacrificed = {'SacrificeCostCreaturesPower.instance': 'sacrificed_power',
                       'SacrificeCostCreaturesToughness.instance': 'sacrificed_toughness',
-                      'SacrificeCostManaValue.PERMANENT': 'sacrificed_mana_value'}
+                      'SacrificeCostManaValue.PERMANENT': 'sacrificed_mana_value',
+                      'SacrificeCostManaValue.CREATURE': 'sacrificed_mana_value',
+                      'SacrificeCostManaValue.ARTIFACT': 'sacrificed_mana_value',
+                      'SacrificeCostManaValue.ENCHANTMENT': 'sacrificed_mana_value',
+                      'SacrificeCostManaValue.LAND': 'sacrificed_mana_value',
+                      'SacrificeCostManaValue.PLANESWALKER': 'sacrificed_mana_value',
+                      'SacrificeCostManaValue.BATTLE': 'sacrificed_mana_value'}
         if arg in sacrificed:
             return {'v': sacrificed[arg]}
         if (m := re.fullmatch(r'new PermanentsTargetOpponentControlsCount\((.*)\)', arg)) and balanced(arg[4:]):
@@ -3708,6 +3721,8 @@ class Translator:
         # target
         if cls == 'DealtDamageToCreatureBySourceDies' and [a.strip() for a in args] == ['this', 'Duration.EndOfTurn']:
             return {'class': 'ExileTargetIfDiesEffect'}
+        if cls == 'DealtDamageToCreatureBySourceDies' and [a.strip() for a in args] == ['this', 'Duration.WhileOnBattlefield']:
+            return {'class': 'ExileDealtDamageBySourceEffect'}
         # `new DoWhenCostPaid(reflexive, cost, "Forage?")`
         if cls == 'DoWhenCostPaid' and len(args) == 3 and re.fullmatch(r'"[^"]*"', args[2].strip()):
             r = self.vars.get(args[0].strip()) or self.ability(args[0])
@@ -3924,6 +3939,8 @@ class Translator:
         if cls == 'BlocksIfAbleTargetEffect' and [a.strip() for a in args] == ['Duration.EndOfTurn']:
             return {'class': 'GainAbilityTargetEffect', 'ability': {'class': 'BlocksIfAbleAbility'}, 'duration': 'EndOfTurn'}
         # Urza's Saga's chapters: it gains the ability for as long as it's on the battlefield
+        if cls == 'GainAbilitySourceEffect' and len(args) == 1:
+            return {'class': cls, 'ability': self.ability(args[0]), 'duration': 'WhileOnBattlefield'}
         if cls == 'GainAbilitySourceEffect' and len(args) == 2 and args[1].strip() == 'Duration.Custom':
             gained = self.ability(args[0])
             if gained.get('class') == 'SimpleActivatedAbility':
@@ -4178,15 +4195,17 @@ class Translator:
         if cls == 'BecomesColorTargetEffect' and len(args) in (1, 2, 3):
             a = [x.strip() for x in args]
             dur_s = a[-1]
-            if dur_s in ('Duration.EndOfTurn', 'Duration.Custom', 'Duration.WhileOnBattlefield', 'Duration.EndOfGame'):
-                dur = 'EndOfTurn' if dur_s == 'Duration.EndOfTurn' else 'WhileOnBattlefield'
-                col, retain = None, False
+            if dur_s in ('Duration.EndOfTurn', 'Duration.Custom', 'Duration.WhileOnBattlefield', 'Duration.EndOfGame', 'Duration.WhileOnStack'):
+                dur = 'EndOfTurn' if dur_s == 'Duration.EndOfTurn' else ('WhileOnStack' if dur_s == 'Duration.WhileOnStack' else 'WhileOnBattlefield')
+                col, colorless, retain = None, False, False
                 cmap = {'ObjectColor.WHITE': 'W', 'ObjectColor.BLUE': 'U', 'ObjectColor.BLACK': 'B',
                         'ObjectColor.RED': 'R', 'ObjectColor.GREEN': 'G'}
                 ok = True
                 if len(a) >= 2:
                     if a[0] in cmap:
                         col = cmap[a[0]]
+                    elif a[0] == 'ObjectColor.COLORLESS':
+                        colorless = True
                     elif a[0] == 'null':
                         col = None
                     else:
@@ -4200,6 +4219,8 @@ class Translator:
                     out = {'class': cls, 'duration': dur}
                     if col is not None:
                         out['color'] = col
+                    if colorless:
+                        out['colorless'] = True
                     if retain:
                         out['retain'] = True
                     return out
@@ -4348,8 +4369,41 @@ class Translator:
                     'choose_one': len(args) == 3 and args[1].strip() == 'true',
                     'duration': args[-1].strip().split('.')[1]}
         if cls == 'CastAsThoughItHadFlashAllEffect' and len(args) == 3 and args[0].strip() == 'Duration.WhileOnBattlefield' \
-                and args[2].strip() == 'false':
-            return {'class': cls, 'filter': self.filter(args[1])}
+                and args[2].strip() in ('false', 'true'):
+            out = {'class': cls, 'filter': self.filter(args[1])}
+            if args[2].strip() == 'true':
+                out['any_player'] = True
+            return out
+        if cls == 'BlocksIfAbleAllEffect' and len(args) in (1, 2):
+            out = {'class': cls, 'filter': self.filter(args[0])}
+            if len(args) == 2:
+                ds = args[1].strip()
+                if ds == 'Duration.EndOfTurn':
+                    out['duration'] = 'EndOfTurn'
+                elif ds == 'Duration.WhileOnBattlefield':
+                    out['duration'] = 'WhileOnBattlefield'
+                else:
+                    raise Unsupported('effect ' + x)
+            return out
+        if cls == 'SetCardColorAttachedEffect' and len(args) == 3 \
+                and args[1].strip() == 'Duration.WhileOnBattlefield' \
+                and args[2].strip().startswith('AttachmentType.'):
+            cmap = {'ObjectColor.WHITE': 'W', 'ObjectColor.BLUE': 'U', 'ObjectColor.BLACK': 'B',
+                    'ObjectColor.RED': 'R', 'ObjectColor.GREEN': 'G'}
+            c0 = args[0].strip()
+            if c0 in cmap:
+                return {'class': cls, 'colors': [cmap[c0]]}
+            if c0 == 'ObjectColor.COLORLESS':
+                return {'class': cls, 'colors': []}
+        if cls == 'SetCardSubtypeAttachedEffect' and len(args) >= 3 \
+                and args[0].strip() == 'Duration.WhileOnBattlefield' \
+                and args[1].strip().startswith('AttachmentType.') \
+                and all(re.fullmatch(r'SubType\.\w+', a.strip()) for a in args[2:]):
+            return {'class': cls, 'subtypes': [subtype_names()[a.strip()[8:]] for a in args[2:]]}
+        if cls == 'ActivateAbilitiesAnyTimeYouCouldCastInstantEffect' and len(args) in (1, 2):
+            ac = args[0].strip()
+            if ac in ('EquipAbility.class', 'LoyaltyAbility.class'):
+                return {'class': cls, 'ability_class': ac[:-6]}
         if cls == 'CastAsThoughItHadFlashAllEffect' and len(args) == 2 and args[0].strip() == 'Duration.UntilYourNextTurn':
             return {'class': 'CastAsThoughItHadFlashUntilYourNextTurnEffect', 'filter': self.filter(args[1])}
         if cls == 'CastAsThoughItHadFlashAllEffect' and len(args) == 2 and args[0].strip() == 'Duration.EndOfTurn':
@@ -5655,6 +5709,10 @@ class Translator:
             return {'class': 'GainAbilityAttachedUntilEndOfTurnEffect', 'ability': self.ability(args[0])}
         if cls in ('LoseAbilityTargetEffect', 'LoseAbilitySourceEffect') and len(args) == 2 and args[1] == 'Duration.EndOfTurn':
             return {'class': cls, 'ability': self.ability(args[0])}
+        if cls == 'LoseAbilitySourceEffect' and len(args) == 1:
+            return {'class': cls, 'ability': self.ability(args[0]), 'duration': 'WhileOnBattlefield'}
+        if cls == 'LoseAbilitySourceEffect' and len(args) == 2 and args[1] in ('Duration.WhileOnBattlefield', 'Duration.Custom'):
+            return {'class': cls, 'ability': self.ability(args[0]), 'duration': 'WhileOnBattlefield'}
         # "… loses flying until your next turn" (Mu Yanling, Sky Dancer; Fear of Falling)
         if cls == 'LoseAbilityTargetEffect' and len(args) == 2 and args[1] == 'Duration.UntilYourNextTurn':
             return {'class': cls, 'ability': self.ability(args[0]), 'until_your_next_turn': True}
@@ -5917,6 +5975,14 @@ class Translator:
                 raise Unsupported('effect ' + x)
             return {'class': 'ExileFromHandTargetEffect', 'filter': self.filter(mid[0]) if mid else [],
                     'amount': int(mid[1]) if len(mid) == 2 else 1}
+        # `ExileFromZoneTargetEffect(Zone.GRAVEYARD, [filter, [amount,]] bool)`
+        if cls == 'ExileFromZoneTargetEffect' and 2 <= len(args) <= 4 and args[0] == 'Zone.GRAVEYARD' \
+                and args[-1] in ('false', 'true'):
+            mid = args[1:-1]
+            if len(mid) == 2 and not re.fullmatch(r'\d+', mid[1]):
+                raise Unsupported('effect ' + x)
+            return {'class': 'ExileFromGraveTargetEffect', 'filter': self.filter(mid[0]) if mid else [],
+                    'amount': int(mid[1]) if len(mid) == 2 else 1, 'with_source': args[-1] == 'true'}
         # `RevealLibraryPutIntoHandEffect(amount, filter, zone[, anyOrder])`
         if cls == 'RevealLibraryPutIntoHandEffect' and len(args) in (3, 4) and args[2] in ('Zone.LIBRARY', 'Zone.GRAVEYARD') \
                 and (len(args) == 3 or args[3] in ('true', 'false')):
@@ -8881,9 +8947,11 @@ class Translator:
                 a['on']['abilities'] = True
             return a
         if cls == 'BecomesTargetSourceFirstTimeTriggeredAbility' and n == 4 \
-                and args[2] in ('SetTargetPointer.PLAYER', 'SetTargetPointer.NONE'):
+                and args[2] in ('SetTargetPointer.PLAYER', 'SetTargetPointer.NONE', 'SetTargetPointer.SPELL'):
             a = out({'e': 'becomes_target_of_spell', 'filter': self.filter(args[1]), 'first_time': True},
                     args[0], flag(args[3]), args[2] == 'SetTargetPointer.PLAYER')
+            if args[2] == 'SetTargetPointer.SPELL':
+                a['on']['at_spell'] = True
             if self.stack_filter_abilities(args[1]):
                 a['on']['abilities'] = True
             return a
@@ -12211,7 +12279,7 @@ def balanced_args(source, start):
 NAMED_HINTS = {'CanPlayAdditionalLandsHint', 'DayNightHint', 'ClassLevelHint', 'OpenSideboardHint',
                'OpponentsLostLifeHint', 'CreaturesYouControlHint', 'RaidHint', 'MyTurnHint', 'MorbidHint',
                'FerociousHint', 'LandsYouControlHint', 'BargainCostWasPaidHint', 'TeamworkCostWasPaidHint',
-               'CurrentDungeonHint'}
+               'ProwlCostWasPaidHint', 'CurrentDungeonHint'}
 
 
 def _cond_hint(c, text):
