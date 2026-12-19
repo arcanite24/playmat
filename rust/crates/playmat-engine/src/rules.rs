@@ -12282,6 +12282,10 @@ fn activate_mana_paying(
                 }
             }
             CostDef::UntapSourceCost => untap_permanent(game, id),
+            CostDef::PutCountersSourceCost { counter } => {
+                game.obj_mut(id).add_counters(&counter.name, counter.amount);
+                counters_put_triggers(game, id, &counter.name, counter.amount, Some(seat));
+            }
             _ => {}
         }
     }
@@ -15778,6 +15782,125 @@ fn apply_each_effect(
                         Arc::make_mut(&mut game.stack)
                             .retain(|i| i.card != o || i.ability.is_some() || i.delayed.is_some());
                         game.move_to(o, Zone::Graveyard);
+                    }
+                }
+            }
+            EffectDef::CounterTargetWithReplacementEffect { put_it } => {
+                if let Some(Target::Obj(o)) = target {
+                    if game.obj(o).zone == Zone::Stack && !cant_be_countered(game, o) {
+                        note_countered(game, o, item.card, item.controller);
+                        let owner = game.obj(o).owner;
+                        Arc::make_mut(&mut game.stack)
+                            .retain(|i| i.card != o || i.ability.is_some() || i.delayed.is_some());
+                        match put_it.as_str() {
+                            "HAND" => {
+                                game.move_to(o, Zone::Hand);
+                            }
+                            "EXILED" => {
+                                game.move_to(o, Zone::Exile);
+                            }
+                            "TOP_ANY" => {
+                                game.move_to(o, Zone::Library);
+                                game.player_mut(owner).library.retain(|c| *c != o);
+                                game.player_mut(owner).library.insert(0, o);
+                            }
+                            "BOTTOM_ANY" => {
+                                game.move_to(o, Zone::Library);
+                                game.player_mut(owner).library.retain(|c| *c != o);
+                                game.player_mut(owner).library.push(o);
+                            }
+                            "TOP_OR_BOTTOM" => {
+                                let name = log::object(game, o);
+                                let prompt = format!("Put the {name} on the top or bottom of its owner's library?");
+                                let Some(on_top) = choose_use(game, d, controller, &prompt) else { return };
+                                game.move_to(o, Zone::Library);
+                                game.player_mut(owner).library.retain(|c| *c != o);
+                                if on_top {
+                                    game.player_mut(owner).library.insert(0, o);
+                                } else {
+                                    game.player_mut(owner).library.push(o);
+                                }
+                            }
+                            _ => {
+                                game.move_to(o, Zone::Graveyard);
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::DamageEachOtherEffect => {
+                // `DamageEachOtherEffect.java`: use LKI if source left battlefield or phased out.
+                if let Some(tgt) = objs.first().copied() {
+                    let src_obj = game.obj(source.0);
+                    let src_on_bf = src_obj.zone == Zone::Battlefield && src_obj.zcc == source.1;
+                    let src_is_creature = if src_on_bf {
+                        game.has_type(source.0, CardType::Creature)
+                    } else {
+                        src_obj.lki_def.as_ref().unwrap_or(&src_obj.def).types.contains(&CardType::Creature)
+                    };
+                    if src_is_creature && game.obj(tgt).zone == Zone::Battlefield && game.has_type(tgt, CardType::Creature) {
+                        let src_power = if src_on_bf {
+                            game.power_toughness(source.0).0
+                        } else {
+                            src_obj.power_lki.unwrap_or_else(|| {
+                                src_obj.lki_def.as_ref().unwrap_or(&src_obj.def).power
+                            })
+                        };
+                        let tgt_power = game.power_toughness(tgt).0;
+                        deal_damage(game, source.0, Target::Obj(tgt), src_power, false);
+                        if src_on_bf {
+                            deal_damage(game, tgt, Target::Obj(source.0), tgt_power, false);
+                        }
+                    }
+                }
+            }
+            EffectDef::PactEffect { cost } => {
+                let prompt = format!("Pay {cost} (otherwise you lose the game)?");
+                let paid = if let Some(yes) = choose_use(game, d, controller, &prompt) {
+                    if yes {
+                        if let Ok(mc) = ManaCost::parse(cost) {
+                            pay_mana(game, d, controller, &mc)
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                } else {
+                    return;
+                };
+                if !paid && !game.player(controller).lost && !game.player(controller).won && !game.over {
+                    game.player_mut(controller).lost = true;
+                    if log::kept(game) {
+                        let line = format!("{} has lost the game", log::player(controller));
+                        log::inform(game, line);
+                    }
+                    let alive: Vec<Seat> = (0..game.seats()).filter(|s| !game.player(*s).lost).collect();
+                    if alive.len() <= 1 {
+                        game.over = true;
+                    }
+                }
+            }
+            EffectDef::AddManaToManaPoolTargetControllerEffect { colored, colorless, until_end_of_turn } => {
+                let who = legal
+                    .first()
+                    .and_then(|ts| ts.first())
+                    .map(|t| match t {
+                        Target::Player(p) => *p,
+                        Target::Obj(o) => game.obj(*o).controller,
+                    })
+                    .or(game.active);
+                if let Some(seat) = who {
+                    let p = game.player_mut(seat);
+                    for (k, n) in colored.iter().enumerate() {
+                        p.mana_pool.colored[k] += n;
+                        if *until_end_of_turn {
+                            p.eot_mana.colored[k] += n;
+                        }
+                    }
+                    p.mana_pool.colorless += colorless;
+                    if *until_end_of_turn {
+                        p.eot_mana.colorless += colorless;
                     }
                 }
             }
@@ -23770,6 +23893,7 @@ fn apply_each_effect(
             // resolving, until end of turn (as statics they're `can_block`'s, `prevented`'s and
             // `Game::power_toughness`'s)
             EffectDef::CantBlockAllEffect { duration, .. }
+            | EffectDef::CantAttackBlockAllEffect { duration, .. }
             | EffectDef::CantBeBlockedAllEffect { duration, .. }
             | EffectDef::PreventAllDamageToAllEffect { duration, .. }
             | EffectDef::PreventCombatDamageToSourceEffect { duration, .. } => {
@@ -24366,6 +24490,9 @@ fn apply_each_effect(
                 for si in game.stack.iter() {
                     add_if(game, si.card);
                 }
+                if let Some((_, card)) = game.resolving {
+                    add_if(game, card);
+                }
                 for &o in game.battlefield.iter() {
                     add_if(game, o);
                 }
@@ -24391,6 +24518,54 @@ fn apply_each_effect(
                         let zcc = game.obj(c).zcc;
                         let only_to = (*to_you).then_some(controller);
                         game.prevent_next_from_chosen.push((c, zcc, only_to, *only_combat, *gain_life, controller, turn));
+                    }
+                }
+            }
+            EffectDef::PreventNextDamageFromChosenSourceToTargetEffect { filter, only_combat } => {
+                if let Some(tgt) = legal.first().and_then(|ts| ts.first()).copied() {
+                    let tgt_zcc = match tgt {
+                        Target::Obj(o) => game.obj(o).zcc,
+                        Target::Player(_) => 0,
+                    };
+                    let mut pool: Vec<ObjId> = Vec::new();
+                    let mut add_if = |game: &Game, o: ObjId| {
+                        if !pool.contains(&o)
+                            && filter.as_ref().is_none_or(|f| game.filter_matches(f, controller, Some(source.0), o))
+                        {
+                            pool.push(o);
+                        }
+                    };
+                    for si in game.stack.iter() {
+                        add_if(game, si.card);
+                    }
+                    if let Some((_, card)) = game.resolving {
+                        add_if(game, card);
+                    }
+                    for &o in game.battlefield.iter() {
+                        add_if(game, o);
+                    }
+                    for s in 0..game.seats() {
+                        for &o in game.player(s).graveyard.iter() {
+                            add_if(game, o);
+                        }
+                    }
+                    for &o in game.exile.iter() {
+                        add_if(game, o);
+                    }
+                    for &o in game.command.iter() {
+                        add_if(game, o);
+                    }
+                    if !pool.is_empty() {
+                        let Some(chosen) = choose_cards(game, d, controller, &pool, &pool, 1, 1, "source of your choice")
+                        else {
+                            return;
+                        };
+                        let turn = game.turn;
+                        game.prevent_next_from_chosen_to.retain(|x| x.5 == turn);
+                        for c in chosen {
+                            let zcc = game.obj(c).zcc;
+                            game.prevent_next_from_chosen_to.push((c, zcc, tgt, tgt_zcc, *only_combat, turn));
+                        }
                     }
                 }
             }
@@ -24679,13 +24854,16 @@ fn apply_each_effect(
             EffectDef::GainAbilityControllerEffect { ability, until_your_next_turn: true, .. } => {
                 game.player_abilities_until_next_turn.push((controller, (**ability).clone(), source.0));
             }
-            EffectDef::PreventDamageToTargetEffect { amount, combat_only } => {
-                for t in legal.first().cloned().unwrap_or_default() {
-                    let zcc = match t {
-                        Target::Obj(o) => game.obj(o).zcc,
-                        Target::Player(_) => 0,
-                    };
-                    game.prevent_to_target.push((t, zcc, amount.unwrap_or(i32::MAX), *combat_only, source.0));
+            EffectDef::PreventDamageToTargetEffect { amount, dynamic_amount, combat_only } => {
+                let amt = dynamic_amount.as_ref().map(|a| v!(a)).or(*amount).unwrap_or(i32::MAX);
+                if amt > 0 {
+                    for t in legal.first().cloned().unwrap_or_default() {
+                        let zcc = match t {
+                            Target::Obj(o) => game.obj(o).zcc,
+                            Target::Player(_) => 0,
+                        };
+                        game.prevent_to_target.push((t, zcc, amt, *combat_only, source.0));
+                    }
                 }
             }
             EffectDef::SetBasePowerToughnessTargetEffect { power, toughness, permanent } => {
@@ -24754,6 +24932,7 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::PreventDamageByColorEffect { .. } => {}
         }
     }
 }
@@ -28440,7 +28619,7 @@ fn token_image(game: &mut Game, token: &crate::card::TokenDef, source: ObjId) {
 /// the damaged player (the permanent's controller) is asked which applies first (`chooseReplacementEffect`); the
 /// ones that prevent all of it make that answer change nothing.
 fn prevented(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bool) -> i32 {
-    let (all, shields, distinct) = preventions(game, source, to, combat);
+    let (all, color_prevent, shields, distinct) = preventions(game, source, to, combat);
     if distinct >= 2 {
         let chooser = match to {
             Target::Player(p) => p,
@@ -28451,7 +28630,10 @@ fn prevented(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bo
     if all > 0 {
         return 0;
     }
-    let mut amount = amount;
+    let mut amount = (amount - color_prevent).max(0);
+    if amount == 0 {
+        return 0;
+    }
     for i in shields {
         let left = &mut game.prevent_to_target[i].2;
         let n = amount.min(*left);
@@ -28467,9 +28649,10 @@ fn prevented(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bo
 }
 
 /// The engine's prevention effects that apply to damage from `source` to `to`: how many prevent all of it, the
-/// shields on the target (`prevent_to_target`'s indexes), and the number of distinct `(source, effect)` choices
+/// total flat prevention from `PreventDamageByColorEffect`, the shields on the target (`prevent_to_target`'s indexes),
+/// and the number of distinct `(source, effect)` choices
 /// (`HumanPlayer.chooseReplacementEffect` auto-picks when all applicable choices have the same object and rule).
-fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, Vec<usize>, usize) {
+fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, i32, Vec<usize>, usize) {
     #[derive(PartialEq)]
     enum PrevKey {
         Effect(ObjId, Box<EffectDef>),
@@ -28502,6 +28685,7 @@ fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, 
         _ => false,
     };
     let mut all = 0usize;
+    let mut color_prevent = 0i32;
     for (e, you, src) in &game.eot_effects {
         if applies(game, e, *you, *src) {
             all += 1;
@@ -28522,6 +28706,12 @@ fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, 
         if matches!(e, EffectDef::PreventAllDamageToSourceEffect) && to == Target::Obj(src) {
             all += 1;
             push_key(PrevKey::Effect(src, Box::new(e.clone())));
+        }
+        if let EffectDef::PreventDamageByColorEffect { color, amount } = e {
+            if to == Target::Player(g.obj(src).controller) && g.colors(source).contains(color) {
+                color_prevent += *amount;
+                push_key(PrevKey::Effect(src, Box::new(e.clone())));
+            }
         }
         // `ConditionalPreventionEffect(new PreventAllDamageToSourceEffect(WhileOnBattlefield), condition)`: all damage
         // to it while the condition holds (Gideon Blackblade, during your turn)
@@ -28550,7 +28740,7 @@ fn preventions(game: &Game, source: ObjId, to: Target, combat: bool) -> (usize, 
             ok
         })
         .collect();
-    (all, shields, keys.len())
+    (all, color_prevent, shields, keys.len())
 }
 
 /// The `ModifyDamageEffect`s that apply to damage from `source` to `to`: (times, plus) for each, in battlefield order
@@ -28744,6 +28934,20 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
             return 0;
         }
     }
+    // `PreventNextDamageFromChosenSourceToTargetEffect`
+    if game.no_prevention_turn != Some(game.turn) && !game.prevent_next_from_chosen_to.is_empty() {
+        let (src_zcc, turn) = (game.obj(source).zcc, game.turn);
+        let to_zcc = match to {
+            Target::Obj(o) => game.obj(o).zcc,
+            Target::Player(_) => 0,
+        };
+        if let Some(pos) = game.prevent_next_from_chosen_to.iter().position(|(s, sz, t, tz, only_c, tn)| {
+            *s == source && *sz == src_zcc && *t == to && *tz == to_zcc && *tn == turn && (!*only_c || combat)
+        }) {
+            game.prevent_next_from_chosen_to.remove(pos);
+            return 0;
+        }
+    }
     // "prevent all damage that would be dealt to it this turn" (Gideon, Martial Paragon)
     if let Target::Obj(o) = to {
         let (zcc, turn) = (game.obj(o).zcc, game.turn);
@@ -28780,7 +28984,7 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
             preventable: !unpreventable,
             ..cards::Event::new(kind, player)
         };
-        let others = if unpreventable { 0 } else { preventions(game, source, to, combat).2 };
+        let others = if unpreventable { 0 } else { preventions(game, source, to, combat).3 };
         if cards::replace_event(game, &mut ev, others) {
             return 0;
         }
@@ -31492,6 +31696,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.base_pt_until_eot.clear();
     game.base_pt_sets.retain(|b| !b.until_eot);
     game.prevent_to_target.clear();
+    game.prevent_next_from_chosen_to.clear();
     game.eot_spell_reductions.clear();
     game.redirect_from_source.clear();
     game.next_spell_grants.clear();

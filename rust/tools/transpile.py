@@ -934,7 +934,7 @@ COUNTERS = {'CounterType.FINALITY': 'finality', 'CounterType.ENLIGHTENED': 'enli
             'CounterType.P1P1': '+1/+1', 'CounterType.P2P2': '+2/+2', 'CounterType.P1P0': '+1/+0', 'CounterType.BRICK': 'brick', 'CounterType.VELOCITY': 'velocity', 'CounterType.PAGE': 'page', 'CounterType.BLIGHT': 'blight', 'CounterType.LOYALTY': 'loyalty', 'CounterType.STUN': 'stun',
             'CounterType.SHIELD': 'shield', 'CounterType.CHARGE': 'charge',
             'CounterType.EXPERIENCE': 'experience', 'CounterType.LEVEL': 'level', 'CounterType.AIM': 'aim',
-            'CounterType.M1M1': '-1/-1', 'CounterType.INDESTRUCTIBLE': 'indestructible', 'CounterType.LORE': 'lore',
+            'CounterType.M1M1': '-1/-1', 'CounterType.M0M1': '-0/-1', 'CounterType.INDESTRUCTIBLE': 'indestructible', 'CounterType.LORE': 'lore',
             'CounterType.AGE': 'age', 'CounterType.RAD': 'rad'}
 # counters that are only a tally the card's own text reads (no rules of their own): by their Java names
 _TALLIES = ('GOLD', 'BLOODLINE', 'MUSTER', 'QUEST', 'ICE', 'WISH', 'REVIVAL', 'NEST', 'REV', 'UNITY', 'STORAGE', 'PLAGUE', 'SPORE',
@@ -1009,6 +1009,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'IsMainPhaseCondition.YOURS': {'c': 'my_main_phase'},
               'SourceInGraveyardCondition.instance': {'c': 'source_in_graveyard'},
               'FirstCombatPhaseCondition.instance': {'c': 'first_combat_phase'},
+              'AfterBlockersAreDeclaredCondition.instance': {'c': 'after_blockers_are_declared'},
               'MorbidCondition.instance': {'c': 'morbid'},
               'CompletedDungeonCondition.instance': {'c': 'completed_dungeon'},
               'LandfallCondition.instance': {'c': 'landfall'},
@@ -5617,10 +5618,51 @@ class Translator:
             return {'class': cls, 'ability': self.ability(args[0]), 'until_your_next_turn': True}
         if cls == 'LoseAbilityAttachedEffect' and len(args) == 2 and args[1] in attachment:
             return {'class': cls, 'ability': self.ability(args[0])}
-        # "it can't be regenerated this turn" (Rage of Purphoros)
+        # "it can't be regenerated this turn" (Rage of Purphoros, CantBeRegeneratedTargetEffect)
         if cls == 'CantRegenerateTargetEffect' and len(args) == 2 and args[0] == 'Duration.EndOfTurn' \
                 and re.fullmatch(r'"[^"]*"', args[1]):
             return {'class': cls}
+        if cls == 'CantBeRegeneratedTargetEffect' and len(args) == 1 and args[0].strip() == 'Duration.EndOfTurn':
+            return {'class': 'CantRegenerateTargetEffect'}
+        if cls == 'DamageEachOtherEffect' and not args:
+            return {'class': 'DamageEachOtherEffect'}
+        if cls == 'CounterTargetWithReplacementEffect' and len(args) == 1 \
+                and (m := re.fullmatch(r'PutCards\.(HAND|EXILED|TOP_ANY|BOTTOM_ANY|TOP_OR_BOTTOM)', args[0].strip())):
+            return {'class': 'CounterTargetWithReplacementEffect', 'put_it': m.group(1)}
+        if cls == 'CantAttackBlockAllEffect' and len(args) == 2 and args[0].strip() in DURATIONS:
+            return {'class': 'CantAttackBlockAllEffect', 'duration': DURATIONS[args[0].strip()],
+                    'filter': self.filter(args[1])}
+        if cls == 'PreventDamageByColorEffect' and len(args) == 2 \
+                and (m := re.fullmatch(r'ObjectColor\.(WHITE|BLUE|BLACK|RED|GREEN)', args[0].strip())) \
+                and re.fullmatch(r'\d+', args[1].strip()):
+            cmap = {'WHITE': 'W', 'BLUE': 'U', 'BLACK': 'B', 'RED': 'R', 'GREEN': 'G'}
+            return {'class': 'PreventDamageByColorEffect', 'color': cmap[m.group(1)], 'amount': int(args[1].strip())}
+        if cls == 'PreventNextDamageFromChosenSourceToTargetEffect' and len(args) in (1, 2, 3) \
+                and args[0].strip() == 'Duration.EndOfTurn':
+            out = {'class': 'PreventNextDamageFromChosenSourceToTargetEffect'}
+            if len(args) >= 2:
+                f_expr = args[1].strip()
+                if f_expr != 'new FilterSource()':
+                    out['filter'] = self.filter(f_expr)
+            if len(args) == 3:
+                out['only_combat'] = args[2].strip() == 'true'
+            return out
+        if cls == 'AddManaToManaPoolTargetControllerEffect' and len(args) in (2, 3):
+            m_expr = args[0].strip()
+            colored, colorless = [0, 0, 0, 0, 0], 0
+            if (mm := re.fullmatch(r'Mana\.(White|Blue|Black|Red|Green|Colorless)Mana\((\d+)\)', m_expr)):
+                idx = {'White': 0, 'Blue': 1, 'Black': 2, 'Red': 3, 'Green': 4, 'Colorless': 5}[mm.group(1)]
+                n = int(mm.group(2))
+                if idx < 5:
+                    colored[idx] = n
+                else:
+                    colorless = n
+                return {'class': 'AddManaToManaPoolTargetControllerEffect', 'colored': colored,
+                        'colorless': colorless, 'until_end_of_turn': len(args) == 3 and args[2].strip() == 'true'}
+            if (mm := re.fullmatch(r'new Mana\(ColoredManaSymbol\.([WUBRG])\)', m_expr)):
+                colored['WUBRG'.index(mm.group(1))] = 1
+                return {'class': 'AddManaToManaPoolTargetControllerEffect', 'colored': colored,
+                        'colorless': 0, 'until_end_of_turn': len(args) == 3 and args[2].strip() == 'true'}
         if cls == 'GainProtectionFromColorTargetEffect' and args == ['Duration.EndOfTurn']:
             return {'class': cls}
         if cls == 'AddCardTypeTargetEffect' and len(args) >= 2 and args[0] in ('Duration.EndOfTurn', 'Duration.EndOfGame') \
@@ -5663,6 +5705,10 @@ class Translator:
             if len(rest) <= 1 and all(a in flag for a in rest):
                 out['combat_only'] = rest == ['true']
                 return out
+        if cls == 'PreventDamageToTargetEffect' and len(args) == 4 and args[0].strip() == 'Duration.EndOfTurn' \
+                and args[1].strip() in flag and args[2].strip() in flag:
+            return {'class': cls, 'combat_only': args[1].strip() == 'true',
+                    'dynamic_amount': self.amount(args[3].strip())}
         # layer 7b: base power and toughness
         pt = r'-?\d+'
         # worked out as they're read (`SetBasePtEffect`): one characteristic alone, or a number that isn't fixed
@@ -7627,6 +7673,12 @@ class Translator:
         if cls == 'AtTheBeginOfYourNextUpkeepDelayedTriggeredAbility' and len(args) == 1:
             return {'class': 'YourNextUpkeepDelayed', 'effects': [self.effect(args[0])],
                     'rule': RULE_FROM + 'At the beginning of your next upkeep, >'}
+        if cls == 'PactDelayedTriggeredAbility' and len(args) == 1 \
+                and (m := re.fullmatch(r'new ManaCostsImpl<>\("([^"]+)"\)', args[0].strip())):
+            cost = m.group(1)
+            return {'class': 'YourNextUpkeepDelayed',
+                    'effects': [{'class': 'PactEffect', 'cost': cost}],
+                    'rule': '<br>At the beginning of your next upkeep, pay %s. If you don\'t, you lose the game.' % cost}
         # "transform {this} at the beginning of the next upkeep" (Archangel Avacyn): `getRule` is the effect's text
         # first, then " at the beginning of the next turn's upkeep."
         if cls == 'AtTheBeginOfNextUpkeepDelayedTriggeredAbility' and len(args) == 1 \
@@ -8480,6 +8532,11 @@ class Translator:
                                        self.strip_setters(args[0]))):
             return {'class': cls, 'java': cls, 'filter': self.filter(args[1]),
                     'color': {'White': 'W', 'Blue': 'U', 'Black': 'B', 'Red': 'R', 'Green': 'G'}[m.group(1)]}
+        if cls == 'TapForManaAllTriggeredManaAbility' and n == 3 and args[2] == 'SetTargetPointer.PLAYER' \
+                and (m := re.fullmatch(r'new AddManaToManaPoolTargetControllerEffect\(new Mana\(ColoredManaSymbol\.([WUBRG])\),"their"\)',
+                                       self.strip_setters(args[0]))):
+            return {'class': cls, 'java': cls, 'filter': self.filter(args[1]), 'color': m.group(1),
+                    'any_player': True}
         # "whenever a player taps a land for mana, that player adds one mana of any type that land produced"
         # (Zhur-Taa Ancient; the filter as Java matches it, so any player's unless it says "you")
         if cls == 'TapForManaAllTriggeredManaAbility' and n == 3 and args[2] == 'SetTargetPointer.PERMANENT' \

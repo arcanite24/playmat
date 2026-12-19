@@ -1649,6 +1649,8 @@ pub enum Condition {
     SourceInGraveyard,
     /// `FirstCombatPhaseCondition`: this turn's own combat phase isn't over (extra ones before it don't count)
     FirstCombatPhase,
+    /// `AfterBlockersAreDeclaredCondition`: not in begin combat or declare attackers
+    AfterBlockersAreDeclared,
     /// `CastFromEverywhereSourceCondition`: this permanent was cast
     CastFromEverywhere,
     /// `LifeCompareCondition`: your life (or an opponent's) compared with `n`
@@ -2587,6 +2589,23 @@ pub enum EffectDef {
     DestroyTargetEffect,
     /// counters the target spell
     CounterTargetEffect,
+    /// `CounterTargetWithReplacementEffect(PutCards)`: counters the target spell and moves it there instead
+    CounterTargetWithReplacementEffect {
+        put_it: String,
+    },
+    /// `DamageEachOtherEffect`: source and target creature deal damage equal to their powers to each other (LKI safe)
+    DamageEachOtherEffect,
+    /// `PactEffect`: pay mana cost or lose the game
+    PactEffect {
+        cost: String,
+    },
+    /// `AddManaToManaPoolTargetControllerEffect`: add mana to the target player's (or target's controller's) pool
+    AddManaToManaPoolTargetControllerEffect {
+        colored: [u32; 5],
+        colorless: u32,
+        #[serde(default)]
+        until_end_of_turn: bool,
+    },
     /// the target creature gets +power/+toughness
     BoostTargetEffect {
         power: Amount,
@@ -3079,6 +3098,11 @@ pub enum EffectDef {
         filter: Filter,
         duration: Duration,
     },
+    /// `CantAttackBlockAllEffect`: creatures of the filter can't attack or block
+    CantAttackBlockAllEffect {
+        filter: Filter,
+        duration: Duration,
+    },
     /// creatures of the filter can't be blocked, as `CantBlockAllEffect`
     CantBeBlockedAllEffect {
         filter: Filter,
@@ -3201,7 +3225,21 @@ pub enum EffectDef {
         #[serde(default)]
         amount: Option<i32>,
         #[serde(default)]
+        dynamic_amount: Option<Amount>,
+        #[serde(default)]
         combat_only: bool,
+    },
+    /// `PreventDamageByColorEffect`: if a source of `color` would deal damage to you, prevent `amount` of it
+    PreventDamageByColorEffect {
+        color: Color,
+        amount: i32,
+    },
+    /// `PreventNextDamageFromChosenSourceToTargetEffect`: choose a source; prevent the next damage it deals to target
+    PreventNextDamageFromChosenSourceToTargetEffect {
+        #[serde(default)]
+        filter: Option<Filter>,
+        #[serde(default)]
+        only_combat: bool,
     },
     /// layer 7b until end of turn: the target creatures have base power and toughness N/N
     SetBasePowerToughnessTargetEffect {

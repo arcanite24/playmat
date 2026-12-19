@@ -444,6 +444,7 @@ Alabaster Host Intercessor
 Alabaster Host Sanctifier
 Alabaster Kirin
 Alabaster Mage
+Alabaster Potion
 Alabaster Wall
 Alaborn Cavalier
 Alaborn Grenadier
@@ -1704,6 +1705,7 @@ Battle-Scarred Goblin
 Battle-Scarred Survivalist
 Battlefield Butcher
 Battlefield Forge
+Battlefield Medic
 Battlefield Percher
 Battlefield Promotion
 Battlefield Raptor
@@ -3464,6 +3466,7 @@ Chaos Terminator Lord
 Chaos Wand
 Chaoslace
 Chaotic Goo
+Chaotic Strike
 Chaotic Transformation
 Chapel Geist
 Chaplain of Alms
@@ -3496,6 +3499,7 @@ Charisma Bobblehead
 Charismatic Vanguard
 Charity Extractor
 Charix, the Raging Isle
+Charm Peddler
 Charmbreaker Devils
 Charmed Clothier
 Charmed Sleep
@@ -3637,6 +3641,7 @@ Cindering Cutthroat
 Cinderslash Ravager
 Cindervines
 Circle of Confinement
+Circle of Despair
 Circle of Dreams Druid
 Circle of Elders
 Circle of Flame
@@ -6248,6 +6253,7 @@ Ekundu Griffin
 El-Hajjaj
 Elaborate Firecannon
 Eladamri's Call
+Eladamri's Vineyard
 Eladamri, Lord of Leaves
 Eland Umbra
 Elas il-Kor, Sadistic Pilgrim
@@ -6703,6 +6709,7 @@ Essence Depleter
 Essence Drain
 Essence Extraction
 Essence Feed
+Essence Flare
 Essence Flux
 Essence Fracture
 Essence Harvest
@@ -8085,6 +8092,7 @@ Furious Reprisal
 Furious Resistance
 Furious Rise
 Furious Strength
+Furnace Brood
 Furnace Celebration
 Furnace Dragon
 Furnace Gremlin
@@ -9103,6 +9111,7 @@ Grave Strength
 Grave Titan
 Grave Upheaval
 Grave Venerations
+Gravebind
 Graveblade Marauder
 Graveborn Muse
 Gravebreaker Lamia
@@ -10011,6 +10020,7 @@ Hill Giant
 Hill Giant Herdgorger
 Hill Gigas
 Hillcomber Giant
+Hinder
 Hindering Touch
 Hindervines
 Hinterland Drake
@@ -10350,6 +10360,7 @@ Hurloon Battle Hymn
 Hurloon Minotaur
 Hurloon Shaman
 Hurly-Burly
+Hurr Jackal
 Hurricane
 Hurska Sweet-Tooth
 Hush
@@ -10806,6 +10817,7 @@ Interface Ace
 Interjection
 Interpret the Signs
 Interstellar Effigy
+Intervention Pact
 Inti, Seneschal of the Sun
 Intimidation
 Intimidation Campaign
@@ -11426,6 +11438,7 @@ Karplusan Forest
 Karplusan Giant
 Karplusan Hound
 Karplusan Wolverine
+Karplusan Yeti
 Karrthus, Tyrant of Jund
 Karstoderm
 Karsus Depthguard
@@ -11724,6 +11737,7 @@ Kiyomaro, First to Stand
 Kjeldoran Dead
 Kjeldoran Frostbeast
 Kjeldoran Gargoyle
+Kjeldoran Home Guard
 Kjeldoran Javelineer
 Kjeldoran Outpost
 Kjeldoran Outrider
@@ -12055,6 +12069,7 @@ Lantern Spirit
 Lantern of the Lost
 Lantern-Lit Graveyard
 Lapis Lazuli Talisman
+Lapse of Certainty
 Laquatus's Creativity
 Larder Zombie
 Large Bear
@@ -12320,6 +12335,7 @@ Lifetap
 Lifted by Clouds
 Light 'Em Up
 Light Up the Stage
+Light of Day
 Light of Hope
 Light of Judgment
 Light of Promise
@@ -12409,6 +12425,7 @@ Liliana, the Necromancer
 Lilting Refrain
 Lilypad Village
 Lilysplash Mentor
+Lim-Dul's Cohort
 Lim-Dul's High Guard
 Limestone Golem
 Liminal Hold
@@ -12866,6 +12883,7 @@ Magus of the Library
 Magus of the Moat
 Magus of the Moon
 Magus of the Order
+Magus of the Vineyard
 Magus of the Wheel
 Magus of the Will
 Maha, Its Feathers Night
@@ -13110,6 +13128,7 @@ Martyr of Dusk
 Martyr of Frost
 Martyr of Sands
 Martyr of Spores
+Martyr's Cause
 Martyr's Soul
 Martyred Rusalka
 Martyrs' Tomb
@@ -13293,6 +13312,7 @@ Memory Deluge
 Memory Drain
 Memory Erosion
 Memory Guardian
+Memory Lapse
 Memory Leak
 Memory Plunder
 Memory Sluice
@@ -15057,6 +15077,7 @@ Orcish Bloodpainter
 Orcish Cannonade
 Orcish Cannoneers
 Orcish Captain
+Orcish Healer
 Orcish Hellraiser
 Orcish Lumberjack
 Orcish Mechanics
@@ -15260,6 +15281,8 @@ Pack Rat
 Pack's Betrayal
 Pack's Favor
 Packsong Pup
+Pact of Negation
+Pact of the Titan
 Pactdoll Terror
 Padeem, Consul of Innovation
 Page, Loose Leaf
@@ -15309,6 +15332,7 @@ Panicked Bystander
 Panther Pounce
 Panther Robot
 Panther Warriors
+Paper Tiger
 Papercraft Decoy
 Paperfin Rascal
 Paradise Druid
@@ -17028,6 +17052,7 @@ Relm's Sketching
 Reluctant Dounguard
 Reluctant Role Model
 Rem Karolus, Stalwart Slayer
+Remand
 Remember the Fallen
 Remnant Elemental
 Remorseful Cleric
@@ -17969,6 +17994,7 @@ Sami, Ship's Engineer
 Sami, Wildcat Captain
 Samite Alchemist
 Samite Archer
+Samite Blessing
 Samite Healer
 Samite Herbalist
 Samite Sanctuary
@@ -18266,6 +18292,7 @@ Scion of Ugin
 Scion of Vitu-Ghazi
 Scion of the Swarm
 Scion of the Wild
+Scissors Lizard
 Scolding Administrator
 Scorch Rider
 Scorch Spitter
@@ -18901,6 +18928,7 @@ Shessra, Death's Whisper
 Shi'ar Soldier
 Shield Mare
 Shield Mate
+Shield Sphere
 Shield Wall
 Shield of Duty and Reason
 Shield of Kaldra
@@ -18982,6 +19010,7 @@ Shivan Sand-Mage
 Shivan Wurm
 Shivan Zombie
 Shizo, Death's Storehouse
+Shizuko, Caller of Autumn
 Shoal Kraken
 Shock
 Shock Brigade
@@ -19546,6 +19575,7 @@ Slaughter
 Slaughter Cry
 Slaughter Drone
 Slaughter Games
+Slaughter Pact
 Slaughter Singer
 Slaughter Specialist
 Slaughter the Strong
@@ -20034,6 +20064,7 @@ Speedball, New Warrior
 Speeder Trooper
 Speedway Fanatic
 Spell Contortion
+Spell Crumple
 Spell Pierce
 Spell Queller
 Spell Rupture
@@ -20063,8 +20094,13 @@ Spellweaver Eternal
 Spelunking
 Sphere Grid
 Sphere of Annihilation
+Sphere of Duty
+Sphere of Grace
+Sphere of Law
+Sphere of Reason
 Sphere of Resistance
 Sphere of Safety
+Sphere of Truth
 Sphinx Mindbreaker
 Sphinx Summoner
 Sphinx of Clear Skies
@@ -20932,6 +20968,7 @@ Summon: Titan
 Summoned Dromedary
 Summoner's Bane
 Summoner's Grimoire
+Summoner's Pact
 Summoning Materia
 Summoning Station
 Sun Ce, Young Conquerer
@@ -21404,6 +21441,7 @@ Tangled Florahedron
 Tangled Islet
 Tangled Skyline
 Tanglepool Bridge
+Tangleroot
 Tanglesap
 Tanglespan Lookout
 Tangletrap
@@ -22538,6 +22576,7 @@ Toxin Analysis
 Toxrill, the Corrosive
 Trace of Abundance
 Track Down
+Tracker
 Tracker's Instincts
 Tractor Beam
 Trade Federation Battleship
@@ -24034,6 +24073,7 @@ Wall of Putrid Flesh
 Wall of Razors
 Wall of Resurgence
 Wall of Reverence
+Wall of Roots
 Wall of Runes
 Wall of Shards
 Wall of Souls

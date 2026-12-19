@@ -1437,6 +1437,9 @@ pub struct Game {
     /// `PreventNextDamageFromChosenSourceEffect`: `(src, zcc, only_to_seat, only_combat, gain_life, controller, turn)`
     #[allow(clippy::type_complexity)]
     pub prevent_next_from_chosen: Vec<(ObjId, u32, Option<Seat>, bool, bool, Seat, u32)>,
+    /// `PreventNextDamageFromChosenSourceToTargetEffect`: `(src, src_zcc, target, target_zcc, only_combat, turn)`
+    #[allow(clippy::type_complexity)]
+    pub prevent_next_from_chosen_to: Vec<(ObjId, u32, Target, u32, bool, u32)>,
     /// `SkipNextTurnSourceEffect`: seats whose next turn is skipped (one entry per turn)
     pub skip_turns: Vec<Seat>,
     /// `SkipCombatStepEffect`: `(seat, end_of_turn)` whose next combat phase is skipped
@@ -2060,6 +2063,7 @@ impl Game {
             prevent_all_to: Vec::new(),
             prevent_combat_from: Vec::new(),
             prevent_next_from_chosen: Vec::new(),
+            prevent_next_from_chosen_to: Vec::new(),
             skip_turns: Vec::new(),
             skip_combat: Vec::new(),
             flash_eot: Vec::new(),
@@ -3808,6 +3812,10 @@ impl Game {
     }
 
     pub fn attach_to(&mut self, id: ObjId, to: ObjId, zcc: u32) {
+        // CardImpl.addAttachment: re-attaching to the same permanent is a no-op (keeps `attached_at`).
+        if self.obj(id).attached_to == Some((to, zcc)) || id == to {
+            return;
+        }
         let at = self.timestamp();
         let key = (1 << 40) + self.objs.len() as u64;
         let o = self.obj_mut(id);
@@ -3850,6 +3858,10 @@ impl Game {
 
     /// Attach an Aura (e.g. a Curse) to a player.
     pub fn attach_to_player(&mut self, id: ObjId, seat: Seat) {
+        // PlayerImpl.addAttachment: re-attaching to the same player is a no-op (keeps `attached_at`).
+        if self.obj(id).attached_to_player == Some(seat) {
+            return;
+        }
         let at = self.timestamp();
         let key = (1 << 40) + self.objs.len() as u64;
         let o = self.obj_mut(id);
@@ -4104,6 +4116,17 @@ impl Game {
 
     pub fn cant_attack_or_block(&self, id: ObjId) -> bool {
         let o = self.obj(id);
+        if self.eot_effects.iter().any(|(e, you, src)| match e {
+            EffectDef::CantAttackBlockAllEffect { filter, .. } => self.filter_matches(filter, *you, Some(*src), id),
+            _ => false,
+        }) || self.any_static(|g, src, e| match e {
+            EffectDef::CantAttackBlockAllEffect { filter, duration: Duration::WhileOnBattlefield } => {
+                g.filter_matches(filter, g.obj(src).controller, Some(src), id)
+            }
+            _ => false,
+        }) {
+            return true;
+        }
         if o.def.abilities.iter().any(|a| match a {
             AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
                 EffectDef::CantAttackBlockUnlessConditionSourceEffect { condition } => {
@@ -5117,6 +5140,9 @@ impl Game {
                 self.active == Some(you) && matches!(self.step, Some(Step::PrecombatMain | Step::PostcombatMain))
             }
             Condition::FirstCombatPhase => !self.combat_phase_done,
+            Condition::AfterBlockersAreDeclared => {
+                !matches!(self.step, Some(Step::BeginCombat | Step::DeclareAttackers))
+            }
             Condition::Morbid => self.creature_died,
             Condition::CompletedDungeon => !self.player(you).completed_dungeons.is_empty(),
             Condition::Landfall => self.player(you).lands_entered > 0,
@@ -5527,7 +5553,7 @@ impl Game {
         if self.has_type(id, CardType::Creature) {
             let counters = o.counter("+1/+1") - o.counter("-1/-1") + 2 * o.counter("+2/+2");
             p += counters + o.counter("+1/+0");
-            t += counters;
+            t += counters - o.counter("-0/-1");
         }
         // hone counters: each Equipment's give the creature it equips +1/+0 apiece (`ApplyStatusEffect`, layer 7c)
         if self.has_type(id, CardType::Creature) {
