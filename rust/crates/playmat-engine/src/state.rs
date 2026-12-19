@@ -6407,10 +6407,15 @@ impl Game {
         }
         let pt_lki = (from == Zone::Battlefield).then(|| self.power_toughness(id));
         if from == Zone::Battlefield {
-            let kept = [AbilityDef::DeathtouchAbility, AbilityDef::LifelinkAbility]
-                .into_iter()
-                .filter(|a| self.has_ability(id, a))
-                .collect();
+            let kept = [
+                AbilityDef::DeathtouchAbility,
+                AbilityDef::LifelinkAbility,
+                AbilityDef::InfectAbility,
+                AbilityDef::WitherAbility,
+            ]
+            .into_iter()
+            .filter(|a| self.has_ability(id, a))
+            .collect();
             self.obj_mut(id).lki_keywords = kept;
             let o = self.obj_mut(id);
             // (a face-down one had none of its card's: its dies triggers don't fire)

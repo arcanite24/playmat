@@ -7671,6 +7671,12 @@ class Translator:
                         'rule': "Draw %s %s at the beginning of the next turn's upkeep." % (words[n], noun)}
         # "at the beginning of your next upkeep, …": its text is the ability's sentence that starts so
         if cls == 'AtTheBeginOfYourNextUpkeepDelayedTriggeredAbility' and len(args) == 1:
+            if (m := re.fullmatch(r'new (\w+)\(\)', args[0].strip())) \
+                    and (text := class_static_text(getattr(self, 'source', None), m.group(1))) is not None:
+                e = self.effect(args[0])
+                if e.get('class') == 'CardEffect':
+                    return {'class': 'YourNextUpkeepDelayed', 'effects': [e],
+                            'rule': 'At the beginning of your next upkeep, ' + text + '.'}
             return {'class': 'YourNextUpkeepDelayed', 'effects': [self.effect(args[0])],
                     'rule': RULE_FROM + 'At the beginning of your next upkeep, >'}
         if cls == 'PactDelayedTriggeredAbility' and len(args) == 1 \

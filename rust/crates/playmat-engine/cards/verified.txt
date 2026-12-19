@@ -6710,6 +6710,7 @@ El-Hajjaj
 Elaborate Firecannon
 Eladamri's Call
 Eladamri's Vineyard
+Eladamri, Korvecdal
 Eladamri, Lord of Leaves
 Eland Umbra
 Elas il-Kor, Sadistic Pilgrim
@@ -6813,6 +6814,7 @@ Ellywick Tumblestrum
 Elminster's Simulacrum
 Eloise, Nephalia Sleuth
 Elrond, Lord of Rivendell
+Elsewhere Flask
 Elsha, Threefold Master
 Elspeth Conquers Death
 Elspeth Resplendent
@@ -6860,10 +6862,12 @@ Elvish Farmer
 Elvish Fury
 Elvish Handservant
 Elvish Harbinger
+Elvish Healer
 Elvish Herder
 Elvish Hexhunter
 Elvish Hunter
 Elvish Hydromancer
+Elvish Impersonators
 Elvish Lookout
 Elvish Lyrist
 Elvish Mystic
@@ -6889,6 +6893,7 @@ Embalmed Brawler
 Embalmer's Tools
 Embargo
 Ember Beast
+Ember Gale
 Ember Hauler
 Ember Island Production
 Ember Shot
@@ -6909,6 +6914,8 @@ Embersmith
 Emberstrike Duo
 Emberwilde Augur
 Emberwilde Caliph
+Emberwilde Djinn
+Embiggen
 Emblem of the Warmind
 Embodiment of Agonies
 Embodiment of Fury
@@ -6950,12 +6957,14 @@ Emet-Selch, Unsundered
 Emiel the Blessed
 Emil, Vastlands Roamer
 Emissary Escort
+Emissary Green
 Emissary of Hope
 Emissary of Sunrise
 Emissary of the Sleepless
 Emmara Tandris
 Emmara, Soul of the Accord
 Emmessi Tome
+Emperor of Bones
 Emperor's Vanguard
 Empress Galina
 Emptiness
@@ -7004,6 +7013,7 @@ Endless Obedience
 Endless One
 Endless Sands
 Endless Wurm
+Endling
 Endrek Sahr, Master Breeder
 Endrider Catalyzer
 Endrider Spikespitter
@@ -7095,7 +7105,9 @@ Environmental Scientist
 Envoy of Okinec Ahau
 Envoy of the Ancestors
 Eomer of the Riddermark
+Eomer, King of Rohan
 Eomer, Marshal of Rohan
+Eowyn, Lady of Rohan
 Ephara's Dispersal
 Ephara's Enlightenment
 Ephara's Radiance
@@ -7140,11 +7152,13 @@ Eron the Relentless
 Errand-Rider of Gondor
 Errant Doomsayers
 Errant Ephemeron
+Errant Minion
 Errant and Giada
 Errant, Street Artist
 Erratic Apparition
 Erratic Cyclops
 Erratic Explosion
+Erratic Mutation
 Erratic Visionary
 Erstwhile Trooper
 Ertai Resurrected
@@ -7155,6 +7169,7 @@ Ertha Jo, Frontier Mentor
 Erudite Wizard
 Eruth, Tormented Prophet
 Escape Artist
+Escape Pod
 Escape Protocol
 Escape Routes
 Escape Tunnel
@@ -7194,6 +7209,7 @@ Essence Flux
 Essence Fracture
 Essence Harvest
 Essence Infusion
+Essence Leak
 Essence Pulse
 Essence Reliquary
 Essence Scatter
@@ -7213,6 +7229,7 @@ Etched Familiar
 Etched Host Doombringer
 Etched Monstrosity
 Etched Oracle
+Etched Slith
 Etchings of the Chosen
 Eternal Dragon
 Eternal Flame
@@ -7234,6 +7251,7 @@ Ethereal Ambush
 Ethereal Armor
 Ethereal Champion
 Ethereal Elk
+Ethereal Forager
 Ethereal Guidance
 Ethereal Haze
 Ethereal Investigator
@@ -7251,6 +7269,9 @@ Etrata, Deadly Fugitive
 Etrata, the Silencer
 Ettercap
 Eumidian Terrabotanist
+Eumidian Wastewaker
+Eunuchs' Intrigues
+Eureka
 Eureka Moment
 Eusocial Engineering
 Eutropia the Twice-Favored
@@ -7263,6 +7284,7 @@ Evasive Action
 Evasive Maneuvers
 Even the Score
 Evendo, Waking Haven
+Eventide's Shadow
 Ever After
 Everbark Shaman
 Everdawn Champion
@@ -7274,6 +7296,7 @@ Everquill Phoenix
 Evershrike's Gift
 Everything Pizza
 Evidence Examiner
+Evie Frye
 Evil Eye of Orms-by-Gore
 Evil Eye of Urborg
 Evil Presence
@@ -7286,6 +7309,7 @@ Evolution Charm
 Evolution Sage
 Evolution Vat
 Evolution Witness
+Evolutionary Escalation
 Evolutionary Leap
 Evolved Sleeper
 Evolved Spinoderm
@@ -7293,6 +7317,7 @@ Evolving Adaptive
 Evolving Door
 Evolving Wilds
 Evra, Halcyon Witness
+Ewok Ambush
 Ewok Firedancers
 Ewok Village
 Exalted Angel
@@ -7307,7 +7332,9 @@ Excavation
 Excavation Elephant
 Excavation Explosion
 Excavation Mole
+Excavation Technique
 Excise
+Excise the Imperfect
 Exclude
 Exclusion Mage
 Excommunicate
@@ -7325,6 +7352,7 @@ Exhibition Tidecaller
 Exhilarating Elocution
 Exhume
 Exhumer Thrull
+Exile
 Exile into Darkness
 Exiled Boggart
 Exit Specialist
@@ -7340,6 +7368,7 @@ Expand the Sphere
 Expanded Anatomy
 Expanding Ooze
 Expansion // Explosion
+Expansion Algorithm
 Expedite
 Expedited Inheritance
 Expedition Champion
@@ -7362,14 +7391,17 @@ Experimental Augury
 Experimental Aviator
 Experimental Confectioner
 Experimental Frenzy
+Experimental Lab // Staff Room
 Experimental Overload
 Experimental Synthesizer
+Expert-Level Safe
 Exploding Borders
 Exploration
 Explore
 Explore the Underdark
 Explorer's Cache
 Explorer's Scope
+Explosion of Riches
 Explosive Apparatus
 Explosive Derailment
 Explosive Entry
@@ -7377,6 +7409,7 @@ Explosive Getaway
 Explosive Growth
 Explosive Impact
 Explosive Prodigy
+Explosive Revelation
 Explosive Shot
 Explosive Vegetation
 Explosive Welcome
@@ -7395,6 +7428,7 @@ Exsanguinate
 Exsanguinator Cavalry
 Extended Absence
 Exterminatus
+Extinction
 Extinction Event
 Extinguish All Hope
 Extinguish the Light
@@ -7402,11 +7436,15 @@ Extinguisher Battleship
 Extortion
 Extra Arms
 Extract
+Extract Brain
+Extract Power
 Extract a Confession
+Extract from Darkness
 Extract the Truth
 Extraction Specialist
 Extractor Demon
 Extravagant Replication
+Extravagant Spirit
 Extremis Elite
 Extricator of Sin
 Extruder
@@ -7418,11 +7456,13 @@ Exultant Skymarcher
 Eye Collector
 Eye Gouge
 Eye Spy
+Eye of Doom
 Eye of Jace
 Eye of Malcator
 Eye of Nowhere
 Eye of Ugin
 Eye of Vecna
+Eye of Yawgmoth
 Eyeblight Assassin
 Eyeblight Cullers
 Eyeblight Massacre
@@ -7444,6 +7484,7 @@ Ezuri's Brigade
 Ezuri, Claw of Progress
 Ezuri, Renegade Leader
 Ezuri, Stalker of Spheres
+Fa'adiyah Seer
 Fable of Wolf and Owl
 Fable of the Mirror-Breaker
 Fabled Hero
@@ -7457,6 +7498,7 @@ Faceless Devourer
 Faceless Haven
 Facet Reader
 Fact or Fiction
+Fade Away
 Fade from History
 Fade from Memory
 Fade into Antiquity
@@ -7465,6 +7507,7 @@ Fae Flight
 Fae of Wishes
 Faebloom Trick
 Faeburrow Elder
+Faerie Artisans
 Faerie Bladecrafter
 Faerie Conclave
 Faerie Dreamthief
@@ -7497,6 +7540,8 @@ Fairgrounds Warden
 Faith Unbroken
 Faith of the Devoted
 Faith's Fetters
+Faith's Reward
+Faith's Shield
 Faithbearer Paladin
 Faithful Mending
 Faithful Pikemaster
@@ -7520,6 +7565,7 @@ Falkenrath Perforator
 Falkenrath Pit Fighter
 Falkenrath Reaver
 Fall of Gil-galad
+Fall of the First Civilization
 Fall of the Gavel
 Fall of the Hammer
 Fall of the Impostor
@@ -7535,6 +7581,7 @@ Fallen Angel
 Fallen Askari
 Fallen Cleric
 Fallen Ferromancer
+Fallen Shinobi
 Faller's Faithful
 Fallow Earth
 Fallow Wurm
@@ -7567,6 +7614,7 @@ Fanatical Firebrand
 Fanatical Offering
 Fanatical Strength
 Fancy Footwork
+Fandaniel, Telophoroi Ascian
 Fang Dragon
 Fang Guardian
 Fang Skulkin
@@ -7602,6 +7650,7 @@ Farmer Cotton
 Farmstead
 Farmstead Gleaner
 Farrel's Zealot
+Farrelite Priest
 Farseek
 Farsight Adept
 Farsight Mask
@@ -7611,11 +7660,13 @@ Fast // Furious
 Fast Forward
 Fatal Attraction
 Fatal Fissure
+Fatal Frenzy
 Fatal Fumes
 Fatal Grudge
 Fatal Push
 Fate Foretold
 Fate Forgotten
+Fate Transfer
 Fate Unraveler
 Fate of the Sun-Cryst
 Fated Conflagration
@@ -7629,6 +7680,7 @@ Fateful Discovery
 Fateful End
 Fateful Handoff
 Fateful Showdown
+Fateful Tempest
 Fatehold Annex
 Fatehold Charm
 Fatehold Chronologist
@@ -7641,8 +7693,11 @@ Fathom Fleet Boarder
 Fathom Fleet Captain
 Fathom Fleet Cutthroat
 Fathom Fleet Firebrand
+Fathom Fleet Swordjack
 Fathom Mage
 Fathom Seer
+Fathom Trawl
+Fault Line
 Fault Riders
 Faultgrinder
 Fauna Shaman
@@ -7670,6 +7725,7 @@ Fear of Lost Teeth
 Fear of Missing Out
 Fear of Surveillance
 Fear of the Dark
+Fear, Fire, Foes!
 Fearful Villager
 Fearless Fledgling
 Fearless Halberdier
@@ -7684,6 +7740,7 @@ Feast of Dreams
 Feast of Flesh
 Feast of Sanity
 Feast of Succession
+Feast of Worms
 Feast of the Unicorn
 Feast of the Victorious Dead
 Feast on the Fallen
@@ -7713,8 +7770,10 @@ Feedback Bolt
 Feeding Frenzy
 Feeling of Dread
 Feign Death
+Feint
 Feisty Spikeling
 Feiyi Snake
+Feldon of the Third Path
 Feldon's Cane
 Feldon, Ronom Excavator
 Felhide Brawler
@@ -7730,17 +7789,20 @@ Felidar Umbra
 Feline Sovereign
 Fell
 Fell Beast of Mordor
+Fell Beast's Shriek
 Fell Flagship
 Fell Gravship
 Fell Horseman
 Fell Shepherd
 Fell Specter
 Fell Stinger
+Fell the Mighty
 Fell the Pheasant
 Fell the Profane
 Felling Blow
 Fellwar Stone
 Felonious Rage
+Felothar the Steadfast
 Felothar, Dawn of the Abzan
 Femeref Archers
 Femeref Enchantress
@@ -7755,6 +7817,7 @@ Fend Off
 Fendeep Summoner
 Feral Abomination
 Feral Animist
+Feral Appetite
 Feral Deathgorger
 Feral Deceiver
 Feral Ferocity
@@ -7784,6 +7847,7 @@ Ferropede
 Ferrous Lake
 Ferrovore
 Fertile Ground
+Fertile Imagination
 Fertile Thicket
 Fertilid
 Fertilid's Favor
@@ -7815,13 +7879,17 @@ Fetid Heath
 Fetid Horror
 Fetid Imp
 Fetid Pools
+Fettergeist
+Feudkiller's Verdict
 Fever Charm
 Fevered Convulsions
 Fevered Strength
+Fevered Suspicion
 Fevered Visions
 Fey Steed
 Feywild Caretaker
 Feywild Visitor
+Fickle Efreet
 Fiddlehead Kami
 Field Creeper
 Field Marshal
@@ -7838,6 +7906,7 @@ Fields of Strife
 Fiend Artisan
 Fiend Binder
 Fiend Hunter
+Fiend of the Shadows
 Fiendish Duo
 Fiendish Panda
 Fiendslayer Paladin
@@ -7846,12 +7915,15 @@ Fierce Invocation
 Fierce Retribution
 Fierce Witchstalker
 Fiery Annihilation
+Fiery Bombardment
 Fiery Cannonade
 Fiery Conclusion
 Fiery Confluence
 Fiery Emancipation
+Fiery Encore
 Fiery Fall
 Fiery Finish
+Fiery Gambit
 Fiery Hellhound
 Fiery Impulse
 Fiery Inscription
@@ -7863,16 +7935,20 @@ Fifty Feet of Rope
 Fight On!
 Fight Rigging
 Fight as One
+Fight or Flight
 Fight to the Death
 Fight with Fire
 Fighter Class
+Fighting Chance
 Fighting Drake
 Figure of Fable
 Fili and Kili, Joyous
 Fili the Pathfinder
+Filigree Angel
 Filigree Attendant
 Filigree Crawler
 Filigree Familiar
+Filigree Fracture
 Filigree Sages
 Filigree Vector
 Fill with Fright
@@ -7966,6 +8042,7 @@ Firedrinker Satyr
 Firefiend Elemental
 Firefist Adept
 Firefist Striker
+Fireflux Squad
 Firefly
 Fireforger's Puzzleknot
 Fireglass Mentor
@@ -7985,6 +8062,7 @@ Fireshrieker
 Fireslinger
 Firespitter Whelp
 Firespout
+Firestorm
 Firestorm Hellkite
 Firewake Sliver
 Firewild Borderpost
@@ -7997,6 +8075,7 @@ First Day of Class
 First Little Pig
 First Order Dreadnought
 First Order Jet Trooper
+First Responder
 First Response
 First Sliver's Chosen
 First Volley
@@ -8008,6 +8087,7 @@ Fisk Tower
 Fissure
 Fissure Vent
 Fissure Wizard
+Fistful of Force
 Fists of Flame
 Fists of Ironwood
 Fists of the Anvil
@@ -8038,6 +8118,7 @@ Flame Trooper
 Flame of Anor
 Flame-Blessed Bolt
 Flame-Chain Mauler
+Flame-Kin War Scout
 Flame-Kin Zealot
 Flame-Wreathed Phoenix
 Flameblade Adept
@@ -8071,6 +8152,7 @@ Flamewave Invoker
 Flamewright
 Flaming Fist
 Flaming Fist Officer
+Flaming Gambit
 Flaming Sword
 Flaming Tyrannosaurus
 Flanking Troops
@@ -8082,6 +8164,7 @@ Flare of Malice
 Flaring Cinder
 Flaring Flame-Kin
 Flaring Pain
+Flash
 Flash Conscription
 Flash Flood
 Flash Photography
@@ -8097,6 +8180,7 @@ Flawless Forgery
 Flawless Maneuver
 Flaxen Intruder
 Flay
+Flay Essence
 Flayed One
 Flayer Drone
 Flayer Husk
@@ -8158,6 +8242,7 @@ Flitterstep Eidolon
 Flitterwing Nuisance
 Flitting Guerrilla
 Flock Impostor
+Flock of Rabid Sheep
 Flockchaser Phantom
 Flood
 Flood Plain
@@ -8220,6 +8305,7 @@ Flurry of Horns
 Flurry of Wings
 Flusterstorm
 Flutterfox
+Flux
 Flux Channeler
 Fluxcharger
 Fly
@@ -8252,6 +8338,7 @@ Folk Medicine
 Folk of An-Havva
 Folk of the Pines
 Follow the Lumarets
+Followed Footsteps
 Fomori Nomad
 Fomori Vault
 Font of Agonies
@@ -8266,6 +8353,7 @@ Food Fight
 Fool's Demise
 Fool's Tome
 Foolish Fate
+Foot Chopper
 Foot Elite
 Foot Headquarters
 Foot Mystic
@@ -8275,18 +8363,24 @@ Footbottom Feast
 Footfall Crater
 Foothill Guide
 Footlight Fiend
+Footsteps of the Goryo
+For the Ancestors
 For the Common Good
 For the Emperor!
 For the Family
 Foratog
+Foray of Orcs
 Forbid
 Forbidden Alchemy
 Forbidden Friendship
 Forbidden Lore
+Forbidden Ritual
 Forbidding Watchtower
 Force Away
 Force Denial
+Force Drain
 Force Healing
+Force Lift
 Force Lightning
 Force Mastery
 Force Protection
@@ -8300,6 +8394,7 @@ Force Telepathy
 Force Void
 Force of Despair
 Force of Negation
+Force of Rage
 Force of Savagery
 Force of Vigor
 Force of Virtue
@@ -8308,6 +8403,7 @@ Forced Adaptation
 Forced Landing
 Forced Retreat
 Forced Worship
+Forcefield
 Forceful Denial
 Forcemage Advocate
 Forebear's Blade
@@ -8323,6 +8419,7 @@ Forerunner of the Coalition
 Forerunner of the Empire
 Forerunner of the Heralds
 Forerunner of the Legion
+Foreshadow
 Forest
 Forest Bear
 Forever Young
@@ -8333,16 +8430,20 @@ Forge of Heroes
 Forgeborn Oreads
 Forgehammer Centurion
 Forgestoker Dragon
+Forget
 Forging the Anchor
 Forging the Tyrite Sword
+Forgotten Ancient
 Forgotten Cave
 Forgotten Creation
 Forgotten Harvest
+Forgotten Lore
 Forgotten Monument
 Forgotten Sentinel
 Foriysian Brigade
 Foriysian Interceptor
 Foriysian Totem
+Fork
 Fork in the Road
 Forked Bolt
 Forked Lightning
@@ -8354,6 +8455,7 @@ Form of the Dragon
 Formation Breaker
 Formidable Commons
 Formidable Speaker
+Formless Genesis
 Formless Nurturing
 Forsake the Worldly
 Forsaken City
@@ -8361,6 +8463,7 @@ Forsaken Drifters
 Forsaken Miner
 Forsaken Monument
 Forsaken Sanctuary
+Forsworn Paladin
 Fortified Beachhead
 Fortified Rampart
 Fortified Village
@@ -8372,11 +8475,14 @@ Fortress Crab
 Fortress Cyclops
 Fortress Kin-Guard
 Fortuitous Find
+Fortunate Few
 Fortune's Favor
 Fortune, Loyal Steed
 Forum Familiar
+Forum Filibuster
 Forum Necroscribe
 Forum of Amity
+Fossil Find
 Foster
 Foul Familiar
 Foul Imp
@@ -8415,12 +8521,16 @@ Fowl Strike
 Foxfire
 Foxfire Oak
 Fractal Anomaly
+Fractal Harness
 Fractal Mascot
 Fractal Summoning
 Fractal Tender
 Fractalize
 Fracture
+Fractured Identity
+Fractured Loyalty
 Fractured Sanity
+Fracturing Gust
 Fragmentize
 Francisco, Fowl Marauder
 Franklin Richards, Ascendant
@@ -8444,6 +8554,7 @@ Freestrider Lookout
 Freewind Equenaut
 Freewind Falcon
 Freeze in Place
+Frenetic Efreet
 Frenetic Ogre
 Frenetic Raptor
 Frenetic Sliver
@@ -8468,6 +8579,7 @@ Friendly Ghost
 Friendly Rivalry
 Friendly Teddy
 Frightcrawler
+Frightful Delusion
 Frilled Cave-Wurm
 Frilled Deathspitter
 Frilled Mystic
@@ -8488,6 +8600,7 @@ Frolicking Familiar
 From Beyond
 From Father to Son
 From Under the Floorboards
+From the Ashes
 From the Rubble
 Frondland Felidar
 Front Porch Sentries
@@ -8497,6 +8610,7 @@ Frontier Mastodon
 Frontier Seeker
 Frontier Siege
 Frontline Devastator
+Frontline Heroism
 Frontline Medic
 Frontline Rebel
 Frontline Rush
@@ -8531,6 +8645,7 @@ Frozen Aether
 Frozen Shade
 Frozen in Ice
 Fruit of Tizerus
+Fruitcake Elemental
 Fruition
 Fry
 Fuel the Flames
@@ -8539,7 +8654,9 @@ Fugitive Druid
 Fugitive Listener
 Fugitive Wizard
 Fugue
+Fulgent Distraction
 Full Bore
+Full Flowering
 Full Moon's Rise
 Full Steam Ahead
 Full Throttle
@@ -8547,6 +8664,7 @@ Fully Grown
 Fulminator Mage
 Fulminous Forte
 Fumarole
+Fumble
 Fume Spitter
 Fumigate
 Fumiko the Lowblood
@@ -8554,6 +8672,7 @@ Fuming Effigy
 Fumulus, the Infestation
 Funeral Charm
 Funeral Longboat
+Funeral Pyre
 Funeral Rites
 Funeral Room // Awakening Hall
 Fungal Bloom
@@ -8662,6 +8781,7 @@ Gallantry
 Gallia of the Endless Dance
 Gallia, Tragic Host
 Gallia, the Merrymaker
+Gallifrey Stands
 Galloping Lizrog
 Gallows Warden
 Gallows at Willow Hill
@@ -8677,22 +8797,29 @@ Galvanic Key
 Galvanize
 Galvanizing Sawship
 Galvanizing Tenor
+Galvanoth
 Gamble
 Game Plan
+Game Preserve
 Game Trail
+Game of Chaos
 Game-Trail Changeling
 Gamekeeper
 Gamma Grotesque
+Gamorrean Prison Guard
 Ganax, Astral Hunter
 Gandalf, Goblins' Bane
 Gandalf, Shadow's Foe
 Gandalf, Spark Starter
 Gandalf, Wandering Wizard
+Gandalf, Westward Voyager
+Gandalf, White Rider
 Gang of Devils
 Gang of Elk
 Gangly Stompling
 Gangrenous Goliath
 Gangrenous Zombies
+Garbage Elemental
 Gardenize
 Garenbrig Carver
 Garenbrig Paladin
@@ -8736,6 +8863,7 @@ Gastal Thrillseeker
 Gate Colossus
 Gate Hound
 Gate to Phyrexia
+Gate to the Aether
 Gate to the Afterlife
 Gatebreaker Ram
 Gatecreeper Vine
@@ -8777,6 +8905,7 @@ Geier Reach Bandit
 Geier Reach Sanitarium
 Geist Trappers
 Geist of Saint Thalia
+Geist of Saint Traft
 Geist of the Archives
 Geist of the Lonely Vigil
 Geist of the Moors
@@ -8788,6 +8917,7 @@ Geistflame
 Geistflame Reservoir
 Geistlight Snare
 Geistwave
+Gelatinous Genesis
 Gelectrode
 Gelid Shackles
 Gemhide Sliver
@@ -8823,8 +8953,10 @@ Generous Revival
 Generous Stray
 Generous Visitor
 Genesis
+Genesis Chamber
 Genesis Effect
 Genesis Hydra
+Genesis Storm
 Genesis Ultimatum
 Genesis Wave
 Genghis Frog
@@ -8851,6 +8983,7 @@ Gerrard's Battle Cry
 Gerrard's Command
 Gerrard's Irregulars
 Gerrard's Wisdom
+Gerrard, Weatherlight Hero
 Gerrera's Revolutionary
 Gert and Old Lace, Runaways
 Get Lost
@@ -8862,6 +8995,7 @@ Getaway Car
 Getaway Glamer
 Geth's Grimoire
 Geth's Verdict
+Geth, Lord of the Vault
 Geth, Thane of Contracts
 Gev, Scaled Scorch
 Geyser Drake
@@ -8877,13 +9011,17 @@ Ghalta, Stampede Tyrant
 Ghastbark Twins
 Ghastly Conscription
 Ghastly Death Tyrant
+Ghastly Demise
+Ghastly Discovery
 Ghastly Gloomhunter
 Ghave, Guru of Spores
+Ghazban Ogre
 Ghirapur Aether Grid
 Ghirapur Gearcrafter
 Ghirapur Guide
 Ghirapur Orrery
 Ghirapur Osprey
+Ghired's Belligerence
 Ghired, Mirror of the Wilds
 Ghitu Amplifier
 Ghitu Chronicler
@@ -8931,6 +9069,7 @@ Ghostly Touch
 Ghostly Visit
 Ghostly Wings
 Ghosts of the Damned
+Ghostway
 Ghoul's Feast
 Ghoulcaller Gisa
 Ghoulcaller's Accomplice
@@ -8939,10 +9078,12 @@ Ghoulcaller's Chant
 Ghoulcaller's Harvest
 Ghoulish Procession
 Ghoulraiser
+Ghouls' Night Out
 Ghoulsteed
 Ghoultree
 Giada, Font of Hope
 Giant Adephage
+Giant Albatross
 Giant Ambush Beetle
 Giant Ankheg
 Giant Badger
@@ -8964,6 +9105,7 @@ Giant Opportunity
 Giant Ox
 Giant Scorpion
 Giant Shark
+Giant Slug
 Giant Solifuge
 Giant Space Amoeba
 Giant Spectacle
@@ -8977,7 +9119,9 @@ Giant's Boulder
 Giant's Grasp
 Giant's Ire
 Giant's Skewer
+Giant-Man, Gargantuan Genius
 Giant-Sized Flying Ant
+Giantbaiting
 Giantfall
 Gibbering Barricade
 Gibbering Fiend
@@ -9008,10 +9152,12 @@ Gift of Growth
 Gift of Immortality
 Gift of Orzhova
 Gift of Paradise
+Gift of Perfection
 Gift of Strands
 Gift of Strength
 Gift of Tusks
 Gift of Wrath
+Gift of the Gargantuan
 Gift of the Viper
 Gifted Aetherborn
 Gifted Initiate
@@ -9036,7 +9182,9 @@ Gilded Pinions
 Gilded Scuttler
 Gilded Sentinel
 Gilgamesh, Master-at-Arms
+Gilraen, Dunedain Protector
 Gilt-Blade Prowler
+Gilt-Leaf Ambush
 Gilt-Leaf Archdruid
 Gilt-Leaf Palace
 Gilt-Leaf Seer
@@ -9045,6 +9193,7 @@ Gilt-Leaf's Embrace
 Giltgrove Stalker
 Gimli of the Glittering Caves
 Gimli's Axe
+Gimli's Fury
 Gimli's Reckless Might
 Gin'tak Charge
 Gingerbread Cabin
@@ -9055,6 +9204,7 @@ Gird for Battle
 Girder Goons
 Gisa and Geralf
 Gisa's Bidding
+Gisa's Favorite Shovel
 Gisa, Glorious Resurrector
 Gisa, the Hellraiser
 Gisela, the Broken Blade
@@ -9091,8 +9241,10 @@ Gladehart Cavalry
 Gladewalker Ritualist
 Gladiolus Amicitia
 Glaive of the Guildpact
+Glamdring
 Glamdring, Foe-hammer
 Glamer Gifter
+Glamer Spinners
 Glamermite
 Glamorous Grapplers
 Glamorous Outlaw
@@ -9147,6 +9299,7 @@ Glimmerpoint Stag
 Glimmerpost
 Glimmervoid
 Glimpse of Freedom
+Glimpse of Tomorrow
 Glimpse the Core
 Glimpse the Future
 Glimpse the Sun God
@@ -9160,6 +9313,7 @@ Glint-Sleeve Artisan
 Glint-Sleeve Siphoner
 Glinting Creeper
 Glintwing Invoker
+Glissa Sunseeker
 Glissa Sunslayer
 Glissa's Courier
 Glissa's Scorn
@@ -9169,6 +9323,7 @@ Glistener Elf
 Glistener Seer
 Glistening Dawn
 Glistening Deluge
+Glistening Oil
 Glistening Sphere
 Glister Bairn
 Glitch Ghost Surveyor
@@ -9190,14 +9345,17 @@ Gloomdrifter
 Gloomfang Mauler
 Gloomhunter
 Gloomlake Verge
+Gloomlance
 Gloomshrieker
 Gloomwidow
+Gloomwidow's Feast
 Glorifier of Dusk
 Glorifier of Suffering
 Glorious Anthem
 Glorious Charge
 Glorious Decay
 Glorious End
+Glorious Gale
 Glorious Protector
 Glorious Sunrise
 Glory
@@ -9213,6 +9371,7 @@ Glowing Anemone
 Glowrider
 Glowspore Shaman
 Glowstone Recluse
+Gluntch, the Bestower
 Gluttonous Cyclops
 Gluttonous Guest
 Gluttonous Slime
@@ -9266,9 +9425,11 @@ Goblin Archaeologist
 Goblin Arsonist
 Goblin Artillery
 Goblin Assailant
+Goblin Assassin
 Goblin Assault
 Goblin Assault Team
 Goblin Balloon Brigade
+Goblin Bangchuckers
 Goblin Banneret
 Goblin Barrage
 Goblin Battle Jester
@@ -9287,6 +9448,7 @@ Goblin Cannon
 Goblin Cavaliers
 Goblin Chainwhirler
 Goblin Champion
+Goblin Charbelcher
 Goblin Chariot
 Goblin Chieftain
 Goblin Chirurgeon
@@ -9301,6 +9463,7 @@ Goblin Dirigible
 Goblin Dynamo
 Goblin Electromancer
 Goblin Elite Infantry
+Goblin Festival
 Goblin Fire Fiend
 Goblin Firebomb
 Goblin Firebug
@@ -9309,6 +9472,7 @@ Goblin Fireslinger
 Goblin Firestarter
 Goblin Flectomancer
 Goblin Freerunner
+Goblin Game
 Goblin Gang Leader
 Goblin Gardener
 Goblin Gathering
@@ -9331,6 +9495,8 @@ Goblin Legionnaire
 Goblin Locksmith
 Goblin Lookout
 Goblin Lore
+Goblin Lyre
+Goblin Machinist
 Goblin Marshal
 Goblin Maskmaker
 Goblin Masons
@@ -9354,11 +9520,13 @@ Goblin Raider
 Goblin Rally
 Goblin Razerunners
 Goblin Replica
+Goblin Researcher
 Goblin Rimerunner
 Goblin Ringleader
 Goblin Roughrider
 Goblin Ruinblaster
 Goblin Scouts
+Goblin Secret Agent
 Goblin Settler
 Goblin Sharpshooter
 Goblin Shortcutter
@@ -9371,19 +9539,23 @@ Goblin Snowman
 Goblin Soothsayer
 Goblin Spelunkers
 Goblin Spy
+Goblin Spymaster
 Goblin Striker
 Goblin Surprise
 Goblin Surveyor
 Goblin Swine-Rider
 Goblin Taskmaster
+Goblin Tinkerer
 Goblin Tomb Raider
 Goblin Trailblazer
 Goblin Trashmaster
 Goblin Trenches
 Goblin Tunneler
 Goblin Turncoat
+Goblin Tutor
 Goblin Vandal
 Goblin War Buggy
+Goblin War Cry
 Goblin War Drums
 Goblin War Paint
 Goblin War Party
@@ -9392,6 +9564,7 @@ Goblin War Wagon
 Goblin Warchief
 Goblin Wardriver
 Goblin Warrens
+Goblin Welder
 Goblin Wizardry
 Goblin-town
 Goblin-town Flunkies

@@ -19537,7 +19537,8 @@ fn apply_each_effect(
                     .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
             }
             EffectDef::ReturnToBattlefieldTargetEffect { your_control, tapped, counters } => {
-                let cards: Vec<ObjId> = objs.iter().copied().filter(|o| game.obj(*o).zone == Zone::Exile).collect();
+                let cards: Vec<ObjId> =
+                    objs.iter().copied().filter(|o| game.obj(*o).zone == Zone::Exile && !game.obj(*o).token).collect();
                 if cards.is_empty() {
                     continue;
                 }
