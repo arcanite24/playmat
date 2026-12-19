@@ -23947,11 +23947,13 @@ Timeless Witness
 Timely Hordemate
 Timely Interference
 Timely Ward
+Timesifter
 Timetwister
 Timid Drake
 Timid Shieldbearer
 Timin, Youthful Geist
 Timmy, Power Gamer
+Timothar, Baron of Bats
 Tin Street Cadet
 Tin Street Dodger
 Tin Street Gossip
@@ -23967,8 +23969,10 @@ Tinybones Joins Up
 Tinybones, Pocket Nuisance
 Tinybones, Trinket Thief
 Tinybones, the Pickpocket
+Tip the Scales
 Tireless Hauler
 Tireless Missionaries
+Tireless Provisioner
 Tireless Tracker
 Tireless Tribe
 Tishana's Tidebinder
@@ -23999,16 +24003,20 @@ Titanium Golem
 Titanium Man
 Titanoth Rex
 Titans' Vanguard
+Tithe
 Tithe Drinker
 Tithe Taker
 Tithebearer Giant
 Tithing Blade
 Tivadar of Thorn
 Tivadar's Crusade
+Tivash, Gloom Summoner
+Tizerus Charger
 To Arms!
 To the Slaughter
 Toadstool Admirer
 Tobias Andrion
+Tobias Beckett
 Toby, Beastie Befriender
 Tocasia's Dig Site
 Tocasia's Onulet
@@ -24020,6 +24028,7 @@ Together as One
 Toggo, Goblin Weaponsmith
 Toil // Trouble
 Toil to Renown
+Toils of Night and Day
 Tokka & Rahzar, Terrible Twos
 Tokka & Rahzar, Unsupervised
 Tolaria West
@@ -24048,7 +24057,9 @@ Tomb Hex
 Tomb Robber
 Tomb Trawler
 Tomb Tyrant
+Tomb of Horrors Adventurer
 Tomb of the Spirit Dragon
+Tombfire
 Tombstalker
 Tombstone, Career Criminal
 Tome Anima
@@ -24065,6 +24076,7 @@ Tonberry
 Tonic Peddler
 Tony Stark
 Too Evil to Stay Dead
+Too Greedily, Too Deep
 Took Reaper
 Toolcraft Exemplar
 Tooth Collector
@@ -24119,6 +24131,7 @@ Torpor Dust
 Torpor Orb
 Torrent Sculptor
 Torrent of Fire
+Torrent of Souls
 Torrent of Stone
 Torrential Gearhulk
 Torsten Von Ursus
@@ -24146,6 +24159,7 @@ Tovolar's Huntmaster
 Tovolar, Dire Overlord
 Towashi Guide-Bot
 Towashi Songshaper
+Tower Above
 Tower Defense
 Tower Drake
 Tower Gargoyle
@@ -24184,6 +24198,7 @@ Tractor Beam
 Trade Federation Battleship
 Trade Route Envoy
 Trade Routes
+Trade Secrets
 Trade the Helm
 Tradewind Rider
 Trading Post
@@ -24217,6 +24232,7 @@ Training Droid
 Training Grounds
 Training Regimen
 Traitor's Clutch
+Traitor's Roar
 Traitorous Blood
 Traitorous Greed
 Traitorous Instinct
@@ -24232,11 +24248,13 @@ Tranquil Thicket
 Tranquility
 Tranquilize
 Transcendent Archaic
+Transcendent Dragon
 Transcendent Envoy
 Transcendent Master
 Transcendent Message
 Transdimensional Bovine
 Transformative Commons
+Transforming Flourish
 Transgress the Mind
 Transguild Courier
 Transguild Promenade
@@ -24251,6 +24269,8 @@ Transplant Theorist
 Transporter Malfunction
 Transwarp Hub
 Trap Essence
+Trap the Trespassers
+Trapfinder's Trick
 Trapjaw Kelpie
 Trapjaw Tyrant
 Trapmaker's Snare
@@ -24270,6 +24290,7 @@ Traveling Chocobo
 Traveling Minister
 Traveling Philosopher
 Traverse Eternity
+Traverse the Outlands
 Traverse the Ulvenwald
 Trawler Drake
 Traxos, Academy Guardian
@@ -24277,6 +24298,7 @@ Traxos, Scourge Eternal
 Traxos, Scourge of Kroog
 Treacherous Blessing
 Treacherous Greed
+Treacherous Terrain
 Treacherous Werewolf
 Treachery
 Tread Upon
@@ -24284,6 +24306,7 @@ Treason of Isengard
 Treasure Chest
 Treasure Cruise
 Treasure Dredger
+Treasure Hunt
 Treasure Hunter
 Treasure Keeper
 Treasure Mage
@@ -24294,6 +24317,7 @@ Treasured Find
 Treasury Thrull
 Tree Monkey
 Tree of Perdition
+Tree of Redemption
 Tree of Tales
 Treebeard, Gracious Host
 Treefolk Harbinger
@@ -24323,6 +24347,8 @@ Trench Wurm
 Trenching Steed
 Trenchpost
 Treno, Dark City
+Trenzalore Clocktower
+Trepanation Blade
 Trespasser il-Vec
 Trespasser's Curse
 Trespassing Souleater
@@ -24332,6 +24358,7 @@ Trestle Troll
 Treva's Attendant
 Treva's Charm
 Treva's Ruins
+Treva, the Renewer
 Tri-Fighter
 Tri-Sentinel, Act of Vengeance
 Triad of Fates
@@ -24341,11 +24368,15 @@ Trial of Knowledge
 Trial of Solidarity
 Trial of Strength
 Trial of Zeal
+Trial of a Time Lord
 Triangle of War
 Triarch Praetorian
+Triarch Stalker
 Tribal Flames
 Tribal Golem
+Tribal Unity
 Tribble Cluster
+Tribune of Rot
 Tributary Instructor
 Tributary Vaulter
 Tribute Mage
@@ -24356,6 +24387,7 @@ Tribute to the World Tree
 Triceraton Commander
 Triceraton Regenta
 Trick Shot
+Trickbind
 Tricks of the Trade
 Trickster Mage
 Trickster's Elk
@@ -24398,6 +24430,7 @@ Troll-Horn Cameo
 Trollbred Guardian
 Trollhide
 Trolls of Tel-Jilad
+Tromell, Seymour's Butler
 Tromp the Domains
 Troop of Ponies
 Trooper Armor
@@ -24414,7 +24447,9 @@ Troublemaker Ouphe
 Troublesome Spirit
 Troubling Tribbles
 Trove Tracker
+Trove Warden
 Troyan, Gutsy Explorer
+Truce
 Truck Toss
 Trudge Garden
 True Ancestry
@@ -24441,6 +24476,8 @@ Trusty Companion
 Trusty Machete
 Trusty Packbeast
 Trusty Retriever
+Truth or Consequences
+Truth or Tale
 Trygon Predator
 Trygon Prime
 Trynn, Champion of Freedom
@@ -24466,6 +24503,7 @@ Tune the Narrative
 Tunnel Rats
 Tunnel Surveyor
 Tunnel Tipster
+Tunnel Vision
 Tunneler Wurm
 Tunneling Geopede
 Tura Kennerud, Skyknight
@@ -24487,6 +24525,7 @@ Turn the Tide
 Turn to Frog
 Turn to Mist
 Turn to Slag
+Turnabout
 Turntimber Ascetic
 Turntimber Basilisk
 Turntimber Grove
@@ -24531,10 +24570,12 @@ Twinflame Tyrant
 Twining Twins
 Twinmaw Stormbrood
 Twinned Vision
+Twins of Discord
 Twins of Maurer Estate
 Twinscroll Shaman
 Twinshot Sniper
 Twinstrike
+Twist Allegiance
 Twist Reality
 Twisted Abomination
 Twisted Embrace
@@ -24542,6 +24583,7 @@ Twisted Experiment
 Twisted Fates
 Twisted Fealty
 Twisted Image
+Twisted Justice
 Twisted Landscape
 Twisted Reflection
 Twisted Riddlekeeper
@@ -24549,6 +24591,7 @@ Twisted Sewer-Witch
 Twisted Spider-Clone
 Twitch
 Twitching Doll
+Two-Handed Axe
 Two-Headed Cerberus
 Two-Headed Dragon
 Two-Headed Giant
@@ -24562,14 +24605,18 @@ Ty Lee, Chi Blocker
 Tymaret Calls the Dead
 Tymaret, Chosen from Death
 Tymaret, the Murder King
+Tymna the Weaver
 Tymora's Invoker
 Type-2 Phaser
 Typhoid Rats
+Typhoon
 Tyranid Invasion
 Tyrannical Pitlord
 Tyrant Guard
+Tyrant of Discord
 Tyrant of Kher Ridges
 Tyrant of Valakut
+Tyrant's Choice
 Tyrant's Familiar
 Tyrant's Machine
 Tyrant's Scorn
@@ -24604,8 +24651,10 @@ Ugin's Insight
 Ugin's Labyrinth
 Ugin, Eye of the Storms
 Ugin, the Spirit Dragon
+Ugluk of the White Hand
 Ugnaught Scrap Worker
 Uhura, Xenolinguist
+Ukkima, Stalking Shadow
 Uktabi Drake
 Uktabi Efreet
 Uktabi Faerie
@@ -24618,7 +24667,9 @@ Ulamog's Despoiler
 Ulamog's Nullifier
 Ulamog's Reclaimer
 Ulamog, the Ceaseless Hunger
+Ulasht, the Hate Seed
 Ulcerate
+Uldaros Theorix
 Ulna Alley Shopkeep
 Ulrich of the Krallenhorde
 Ulrich's Kindred
@@ -24626,6 +24677,7 @@ Ultima
 Ultima Weapon
 Ultimate Alliance
 Ultimate Green Goblin
+Ultimate Magic: Meteor
 Ultimate Nullification
 Ultimate Price
 Ultimecia, Temporal Threat
@@ -24664,6 +24716,7 @@ Unblinking Observer
 Unbounded Potential
 Unbreakable Bond
 Unbreakable Formation
+Unbreathing Horde
 Unbridled Growth
 Unburden
 Unburial Rites
@@ -24698,6 +24751,7 @@ Under the Skin
 Undercellar Myconid
 Undercity Dire Rat
 Undercity Eliminator
+Undercity Informer
 Undercity Necrolisk
 Undercity Plague
 Undercity Scavenger
@@ -24713,6 +24767,7 @@ Undercover Operative
 Undercover Skrull
 Underdark Basilisk
 Underdark Explorer
+Underdark Rift
 Underfoot Underdogs
 Underground Forum
 Underground Mortuary
@@ -24750,18 +24805,22 @@ Unearthly Blizzard
 Uneasy Alliance
 Uneasy Partings
 Unending Whisper
+Unerring Sling
 Unesh, Criosphinx Sovereign
 Unexpected Assistance
 Unexpected Fangs
 Unexpected Request
 Unexpected Results
 Unexpected Windfall
+Unexpectedly Absent
 Unexplained Disappearance
 Unexplained Vision
 Unexplored Territory
 Unfathomable Truths
+Unfinished Business
 Unflinching Courage
 Unflinching Hortimancer
+Unforge
 Unforgiving Aim
 Unforgiving One
 Unfortunate Accident
@@ -24780,6 +24839,9 @@ Unholy Strength
 Unicycle
 Unidentified Hovership
 Unified Front
+Unified Strike
+Unified Will
+Unifying Theory
 Uninvited Geist
 Union of the Third Path
 United Battlefront
@@ -24808,6 +24870,7 @@ Unmoored Ego
 Unnatural Aggression
 Unnatural Endurance
 Unnatural Growth
+Unnatural Hunger
 Unnatural Moonrise
 Unnatural Predation
 Unnatural Restoration
@@ -24822,6 +24885,7 @@ Unravel the Aether
 Unraveling Mummy
 Unrooted Ancestor
 Unruly Catapult
+Unruly Krasis
 Unruly Mob
 Unruly Sureshot
 Unscrupulous Agent
@@ -24838,6 +24902,7 @@ Unstable Hulk
 Unstable Molecule Suit
 Unstable Mutation
 Unstable Obelisk
+Unstable Shapeshifter
 Unstoppable Ash
 Unstoppable Ogre
 Unstoppable Plan
@@ -24882,6 +24947,7 @@ Urban Daggertooth
 Urban Evolution
 Urban Utopia
 Urbis Protector
+Urborg
 Urborg Drake
 Urborg Elf
 Urborg Emissary
@@ -24893,11 +24959,14 @@ Urborg Scavengers
 Urborg Shambler
 Urborg Skeleton
 Urborg Stalker
+Urborg Syphon-Mage
 Urborg Uprising
 Urborg Volcano
 Urborg, Tomb of Yawgmoth
+Urdnan, Dromoka Warrior
 Ureni of the Unwritten
 Ureni's Rebuff
+Urge to Feed
 Urgent Exorcism
 Urgoros, the Empty One
 Uril, the Miststalker
@@ -24915,6 +24984,7 @@ Urza's Guilt
 Urza's Rebuff
 Urza's Ruinous Blast
 Urza's Saga
+Urza's Science Fair Project
 Urza's Tome
 Urza, Chief Artificer
 Urza, Powerstone Prodigy
@@ -24961,6 +25031,7 @@ Valgavoth's Faithful
 Valgavoth's Lair
 Valgavoth's Onslaught
 Valgavoth, Terror Eater
+Valiant Endeavor
 Valiant Guard
 Valiant Knight
 Valiant Rescuer
@@ -25031,6 +25102,7 @@ Vanguard of the Rose
 Vanille, Cheerful l'Cie
 Vanish from Sight
 Vanish into Eternity
+Vanish into Memory
 Vanishing Verse
 Vannifar, Evolved Enigma
 Vanquish
@@ -25045,6 +25117,7 @@ Vantress Transmuter
 Vapor Snag
 Vapor Snare
 Vaporkin
+Vaporous Djinn
 Varchild's Crusader
 Varchild, Betrayer of Kjeldor
 Variable Chaser
@@ -25054,6 +25127,7 @@ Vash, Freelance Archaeologist
 Vashta Nerada
 Vassal Soul
 Vastlands Scavenger
+Vastwood Animist
 Vastwood Fortification
 Vastwood Gorger
 Vastwood Hydra
@@ -25061,6 +25135,8 @@ Vastwood Surge
 Vastwood Zendikon
 Vat Emergence
 Vat of Rebirth
+Vault 112: Sadistic Simulation
+Vault 21: House Gambit
 Vault 75: Middle School
 Vault 87: Forced Evolution
 Vault Guardsman
@@ -25078,6 +25154,7 @@ Vayne's Treachery
 Vebulid
 Vec Townships
 Vectis Agents
+Vectis Dominator
 Vectis Gloves
 Vectis Silencers
 Vector Asp
@@ -25100,6 +25177,7 @@ Vedalken Orrery
 Vedalken Outlander
 Vedalken Plotter
 Vega, the Watcher
+Vegetation Abomination
 Veil of Assimilation
 Veil of Birds
 Veil of Secrecy
@@ -25114,9 +25192,12 @@ Veldrane of Sengir
 Veldt
 Veloheart Bike
 Velomachus Lorehold
+Velukan Dragon
 Velvetwing Butterflies
+Venarian Glimmer
 Venat, Heart of Hydaelyn
 Vendetta
+Vendilion Clique
 Venerable Knight
 Venerable Kumo
 Venerable Lammasu
@@ -25136,6 +25217,7 @@ Vengeful Dreams
 Vengeful Possession
 Vengeful Reaper
 Vengeful Rebel
+Vengeful Regrowth
 Vengeful Strangler
 Vengeful Townsfolk
 Vengeful Tracker
@@ -25146,9 +25228,11 @@ Venom Blast
 Venom Connoisseur
 Venom Sliver
 Venom's Hunger
+Venom, Deadly Devourer
 Venom, Evil Unleashed
 Venomcrawler
 Venomized Cat
+Venomous Breath
 Venomous Brutalizer
 Venomous Changeling
 Venomous Dragonfly
@@ -25162,6 +25246,8 @@ Venser's Sliver
 Venser, Corpse Puppet
 Venser, Shaper Savant
 Vent Sentinel
+Ventifact Bottle
+Venture Forth
 Venus, Torn Between Worlds
 Verazol, the Split Current
 Verdant Automaton
@@ -25207,26 +25293,33 @@ Veteran Beastrider
 Veteran Cathar
 Veteran Cavalier
 Veteran Dungeoneer
+Veteran Explorer
 Veteran Guardmouse
 Veteran Ice Climber
 Veteran Motorist
+Veteran Soldier
 Veteran Survivor
 Veteran Warleader
 Veteran of the Depths
 Veteran's Powerblade
 Veteran's Reflexes
 Veteran's Sidearm
+Vex
 Vexilus Praetor
+Vexing Arcanix
 Vexing Bauble
 Vexing Beetle
+Vexing Devil
 Vexing Drone
 Vexing Gull
+Vexing Radgull
 Vexing Scuttler
 Vexing Sphinx
 Vexis
 Vial Smasher, Gleeful Grenadier
 Vial of Dragonfire
 Vial of Poison
+Viashino Bey
 Viashino Bladescout
 Viashino Branchrider
 Viashino Cutthroat
@@ -25257,6 +25350,7 @@ Vibrant Cityscape
 Vibrant Outburst
 Vibrating Sphere
 Vic Fontaine, One Night Only
+Vicious Battlerager
 Vicious Betrayal
 Vicious Clown
 Vicious Conquistador
@@ -25273,6 +25367,8 @@ Victory's Envoy
 Victory's Herald
 Victual Sliver
 View from Above
+Vigean Intuition
+Vigil for the Lost
 Vigilance
 Vigilant Baloth
 Vigilant Drake
@@ -25283,6 +25379,7 @@ Vigorbloom Annex
 Vigorbloom Charm
 Vigorbloom Vanguard
 Vigorspore Wurm
+Vikya, Scorching Stalwart
 Vildin-Pack Outcast
 Vile Aggregate
 Vile Consumption
@@ -25360,6 +25457,7 @@ Virtue's Ruin
 Virtuous Charge
 Virtuous Variant
 Virtus the Veiled
+Virtus's Maneuver
 Virulent Emissary
 Virulent Plague
 Virulent Silencer
@@ -25376,12 +25474,14 @@ Viscerid Armor
 Viscerid Deepwalker
 Viscerid Drone
 Viscid Lemures
+Viseling
 Vision Quest
 Vision Skeins
 Vision of Love
 Vision, Synthezoid Avenger
 Visionary Augmenter
 Visionary's Dance
+Visions of Beyond
 Visions of Brutality
 Visions of Phyrexia
 Visions of Villainy
@@ -25454,6 +25554,7 @@ Vohar, Vodalian Desecrator
 Voice of Duty
 Voice of Grace
 Voice of Law
+Voice of Many
 Voice of Reason
 Voice of Resurgence
 Voice of Truth
@@ -25464,6 +25565,7 @@ Voice of the Vermin
 Voice of the Woods
 Voiceless Spirit
 Voices from the Void
+Void
 Void Attendant
 Void Beckoner
 Void Extrapolator
@@ -25473,6 +25575,7 @@ Void Rend
 Void Shatter
 Void Snare
 Void Squall
+Void Stalker
 Void Winnower
 Voidforged Titan
 Voidmage Apprentice
@@ -25518,7 +25621,9 @@ Voldaren Thrillseeker
 Volley Veteran
 Volo, Guide to Monsters
 Volrath the Fallen
+Volrath's Dungeon
 Volrath's Gardens
+Volrath's Laboratory
 Volrath's Stronghold
 Volshe Tideturner
 Volt Charge
@@ -25531,6 +25636,7 @@ Volunteer Militia
 Vona's Hunger
 Vona, Butcher of Magan
 Voracious Cobra
+Voracious Fell Beast
 Voracious Greatshark
 Voracious Hatchling
 Voracious Hydra
@@ -25593,6 +25699,7 @@ Vulpikeet
 Vulpine Goliath
 Vulptex
 Vulshok Battlegear
+Vulshok Battlemaster
 Vulshok Berserker
 Vulshok Heartstoker
 Vulshok Morningstar
@@ -25609,6 +25716,8 @@ Wail of War
 Wail of the Forgotten
 Wail of the Nim
 Wailing Ghoul
+Waiting in the Weeds
+Wakanda Forever!
 Wakandan Drone Flock
 Wakandan Royal Guard
 Wakandan Shield Guard
@@ -25636,8 +25745,10 @@ Walking Ballista
 Walking Bulwark
 Walking Corpse
 Walking Dead
+Walking Desecration
 Walking Sarcophagus
 Walking Skyscraper
+Walking Sponge
 Walking Wall
 Wall Crawl
 Wall Off
@@ -25646,6 +25757,7 @@ Wall of Blood
 Wall of Blossoms
 Wall of Bone
 Wall of Brambles
+Wall of Deceit
 Wall of Denial
 Wall of Distortion
 Wall of Earth
@@ -25666,6 +25778,7 @@ Wall of Light
 Wall of Limbs
 Wall of Lost Thoughts
 Wall of Mist
+Wall of Mourning
 Wall of Mulch
 Wall of Omens
 Wall of One Thousand Cuts
@@ -25684,6 +25797,7 @@ Wall of Stone
 Wall of Swords
 Wall of Tanglecord
 Wall of Tears
+Wall of Tombstones
 Wall of Torches
 Wall of Vapor
 Wall of Vines
@@ -25693,10 +25807,13 @@ Wall of Wood
 Walltop Sentries
 Waltz of Rage
 Wan Shi Tong, Librarian
+Wand of Denial
+Wand of Ith
 Wand of Orcus
 Wand of Vertebrae
 Wand of the Elements
 Wand of the Worldsoul
+Wanda's Vision
 Wander Off
 Wander in Death
 Wanderbrine Preacher
@@ -25743,6 +25860,7 @@ War Machine, Legacy of Iron
 War Mammoth
 War Oracle
 War Priest of Thune
+War Report
 War Screecher
 War Squeak
 War-Name Aspirant
@@ -25809,9 +25927,11 @@ Warping Wail
 Warrant // Warden
 Warren Elder
 Warren Instigator
+Warren Pilferers
 Warren Soultrader
 Warren Torchmaster
 Warren Warleader
+Warren Weirding
 Warren-Scourge Elf
 Warrior Angel
 Warrior en-Kor
@@ -25832,10 +25952,12 @@ Wary Okapi
 Wary Thespian
 Wary Watchdog
 Wash Away
+Wash Out
 Wasp Lancer
 Wasp of the Bitter End
 Wasp, Shrinking Savior
 Waste Away
+Waste Management
 Waste Not
 Wasteful Harvest
 Wasteland
@@ -25846,6 +25968,7 @@ Wastes
 Wastescape Battlemage
 Wastewood Verge
 Watcher Sliver
+Watcher for Tomorrow
 Watcher in the Mist
 Watcher in the Web
 Watcher of the Roost
@@ -25888,6 +26011,7 @@ Watery Grave
 Wave Elemental
 Wave Goodbye
 Wave of Indifference
+Wave of Reckoning
 Wave of Terror
 Wave-Wing Elemental
 Wavebreak Hippocamp
@@ -25914,6 +26038,7 @@ Way of the Wildspeaker
 Wayfarer's Bauble
 Wayfaring Giant
 Wayfaring Temple
+Waylay
 Waylaying Pirates
 Wayspeaker Bodyguard
 Wayward Angel
@@ -25968,6 +26093,7 @@ Weed-Pruner Poplar
 Weftblade Enhancer
 Weftstalker Ardent
 Wei Ambush Force
+Wei Assassins
 Wei Elite Companions
 Wei Infantry
 Wei Night Raiders
@@ -25975,7 +26101,9 @@ Wei Scout
 Wei Strike Force
 Weigh Down
 Weight of Memory
+Weight of Spires
 Weight of the Underworld
+Weird Harvest
 Weirded Vampire
 Weirding Shaman
 Weirding Wood
@@ -25994,8 +26122,10 @@ Welkin Tern
 Well Rested
 Well of Discovery
 Well of Life
+Well of Lost Dreams
 Well-Worn Spatula
 Wellgabber Apothecary
+Wellspring
 Wellwisher
 Werebear
 Werefox Bodyguard
@@ -26011,6 +26141,9 @@ Whalebone Glider
 Wharf Infiltrator
 Wheel of Fate
 Wheel of Fortune
+Wheel of Misfortune
+Wheel of Potential
+Wheel of Torture
 Whelming Wave
 When We Were Young
 Where Ancients Tread
@@ -26025,18 +26158,21 @@ Whip of Erebos
 Whip-Spine Drake
 Whipcorder
 Whipflare
+Whipkeeper
 Whiplash Wordsmith
 Whiplash, Vengeful Engineer
 Whipstitched Zombie
 Whiptail Moloch
 Whiptail Wurm
 Whiptongue Frog
+Whiptongue Hydra
 Whir of Invention
 Whirler Rogue
 Whirler Virtuoso
 Whirlermaker
 Whirling Catapult
 Whirling Strike
+Whirlpool Whelm
 Whirlwind
 Whirlwind Adept
 Whirlwind Denial
@@ -26055,6 +26191,7 @@ Whispergear Sneak
 Whispering Madness
 Whispering Shade
 Whispering Snitch
+Whispering Specter
 Whispering Wizard
 Whispers of Emrakul
 Whispers of the Muse
@@ -26069,6 +26206,7 @@ White Lotus Tile
 White Mage's Staff
 White Mana Battery
 White Orchid Phantom
+White Plume Adventurer
 White Scarab
 White Shield Crusader
 White Sun's Twilight
@@ -26111,7 +26249,9 @@ Wild Celebrants
 Wild Ceratok
 Wild Colos
 Wild Defiance
+Wild Dogs
 Wild Elephant
+Wild Endeavor
 Wild Griffin
 Wild Growth
 Wild Guess
@@ -26121,16 +26261,20 @@ Wild Hypothesis
 Wild Instincts
 Wild Jhovall
 Wild Leotau
+Wild Magic Surge
+Wild Mammoth
 Wild Might
 Wild Mongrel
 Wild Nacatl
 Wild Onslaught
 Wild Ox
 Wild Pack Squad
+Wild Research
 Wild Ricochet
 Wild Ride
 Wild Roads
 Wild Slash
+Wild Swing
 Wild Unraveling
 Wild Wanderer
 Wild Wasteland
@@ -26206,9 +26350,11 @@ Windborne Charge
 Windbrisk Raptor
 Windcaller Aven
 Windcrag Siege
+Windfall
 Windgrace Acolyte
 Windgrace's Judgment
 Winding Canyons
+Winding Way
 Winding Wurm
 Windreader Sphinx
 Windreaper Falcon
@@ -26216,6 +26362,7 @@ Windreaver
 Windrider Eel
 Windrider Patrol
 Windrider Wizard
+Winds of Change
 Winds of Qal Sisma
 Winds of Rath
 Winds of Rebuke
@@ -26223,13 +26370,16 @@ Windseeker Centaur
 Windstorm
 Windstorm Drake
 Windswept Heath
+Windswift Slice
 Windurst, Federation Center
 Wine of Blood and Iron
 Wing Commando
 Wing It
+Wing Puncture
 Wing Shards
 Wing Snare
 Wing Splicer
+Wing Storm
 Wingbeat Warrior
 Wingblade Disciple
 Wingcrafter
@@ -26258,6 +26408,7 @@ Wingsteed Rider
 Winnower Patrol
 Winnowing
 Winota, Joiner of Forces
+Winter Blast
 Winter Eladrin
 Winter Soldier, Bucky Barnes
 Winter Soldier, Icy Assassin
@@ -26292,6 +26443,7 @@ Wishclaw Talisman
 Wishcoin Crab
 Wishful Merfolk
 Wishing Well
+Wishmonger
 Wispdrinker Vampire
 Wispmare
 Wispweaver Angel
@@ -26311,11 +26463,13 @@ Witch's Mist
 Witch's Oven
 Witch's Vengeance
 Witch's Web
+Witchbane Orb
 Witches' Eye
 Witching Well
 Witchstalker
 Witchstalker Frenzy
 With Great Power . . .
+Withdraw
 Wither and Bloom
 Witherbloom Apprentice
 Witherbloom Campus
@@ -26330,6 +26484,7 @@ Withering Curse
 Withering Hex
 Withering Torment
 Witherscale Wurm
+Within Range
 Without Weakness
 Withstand
 Withstand Death
@@ -26340,6 +26495,7 @@ Witness the End
 Witness the Future
 Witty Roastmaster
 Wizard Class
+Wizard Mentor
 Wizard Replica
 Wizard's Lightning
 Wizard's Retort
@@ -26351,6 +26507,8 @@ Wizened Cenn
 Wizened Snitches
 Woe Strider
 Woebearer
+Woeleecher
+Wojek Apothecary
 Wojek Bodyguard
 Wojek Halberdiers
 Wojek Investigator
@@ -26361,6 +26519,7 @@ Wolf's Quarry
 Wolfbat
 Wolfbitten Captive
 Wolfbriar Elemental
+Wolfcaller's Howl
 Wolfhunter's Quiver
 Wolfir Avenger
 Wolfkin Bond
@@ -26376,6 +26535,7 @@ Wonder
 Wonder Man, Hollywood Hero
 Wondrous Revival
 Wood Elves
+Wood Sage
 Woodborn Behemoth
 Woodcaller Automaton
 Woodcloaker
@@ -26414,6 +26574,8 @@ Woolly Thoctar
 Word of Binding
 Word of Blasting
 Word of Seizing
+Word of Undoing
+Words of Wisdom
 Worf, Chief Tactical Officer
 Worf, Honor-Bound Warrior
 Worf, Son of Mogh
@@ -26424,8 +26586,12 @@ Workshop Elders
 Workshop Warchief
 World Breaker
 World Map
+World Queller
 World Shaper
+World at War
 World-Weary
+Worldgorger Dragon
+Worldly Counsel
 Worldly Tutor
 Worlds Within Worlds
 Worldsoul Colossus
