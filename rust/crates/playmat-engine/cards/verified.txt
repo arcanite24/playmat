@@ -19298,6 +19298,8 @@ Sami, Wildcat Captain
 Samite Alchemist
 Samite Archer
 Samite Blessing
+Samite Censer-Bearer
+Samite Elder
 Samite Healer
 Samite Herbalist
 Samite Sanctuary
@@ -19327,6 +19329,7 @@ Sanctuary Warden
 Sanctum Custodian
 Sanctum Gargoyle
 Sanctum Plowbeast
+Sanctum Prelate
 Sanctum Seeker
 Sanctum Spirit
 Sanctum Weaver
@@ -19363,9 +19366,11 @@ Sandsteppe War Riders
 Sandstone Bridge
 Sandstone Deadfall
 Sandstone Needle
+Sandstone Oracle
 Sandstone Warrior
 Sandstorm
 Sandstorm Charger
+Sandstorm Crasher
 Sandstorm Eidolon
 Sandstorm Salvager
 Sandstorm Verge
@@ -19382,6 +19387,7 @@ Sanguine Bond
 Sanguine Evangelist
 Sanguine Glorifier
 Sanguine Indulgence
+Sanguine Praetor
 Sanguine Sacrament
 Sanguine Savior
 Sanguine Spy
@@ -19390,10 +19396,15 @@ Sanguine Syphoner
 Sanitarium Skeleton
 Sanitation Automaton
 Sanity Gnawers
+Sanity Grinding
+Sanwell, Avenger Ace
 Sapling Nursery
+Sapling of Colfenor
 Sapphire Dragon
 Sapphire Drake
 Sapphire Medallion
+Saprazzan Bailiff
+Saprazzan Breaker
 Saprazzan Cove
 Saprazzan Heir
 Saprazzan Legate
@@ -19409,7 +19420,9 @@ Sarcatog
 Sarcomancy
 Sarcomite Myr
 Sarcophagus, Ship of the Dead
+Sardian Avenger
 Sardian Cliffstomper
+Sarek, Federation Ambassador
 Sarinth Greatwurm
 Sarinth Steelseeker
 Sarkhan Unbroken
@@ -19435,6 +19448,7 @@ Saruli Caretaker
 Saruli Gatekeepers
 Saruman the White
 Saruman's Trickery
+Saruman, the White Hand
 Saryth, the Viper's Fang
 Satoru, the Infiltrator
 Satsuki, the Living Lore
@@ -19450,8 +19464,10 @@ Satyr's Cunning
 Saurian Explorer
 Saurian Symbiote
 Sauroform Hybrid
+Sauron's Ransom
 Sauron, Lord of the Rings
 Sauron, the Lidless Eye
+Sauron, the Necromancer
 Sautekh Immortal
 Savage Beating
 Savage Conception
@@ -19467,6 +19483,7 @@ Savage Silhouette
 Savage Smash
 Savage Stomp
 Savage Surge
+Savage Swipe
 Savage Thallid
 Savage Twister
 Savage Ventmaw
@@ -19485,10 +19502,13 @@ Saving Grasp
 Savior of the Sleeping
 Savior of the Small
 Savor
+Savra, Queen of the Golgari
 Savvy Hunter
 Savvy Profiteer
+Savvy Trader
 Saw
 Saw It Coming
+Saw in Half
 Sawback Manticore
 Sawblade Scamp
 Sawblade Skinripper
@@ -19524,6 +19544,7 @@ Scaleguard Sentinels
 Scalelord Reckoner
 Scales of Shale
 Scalestorm Summoner
+Scalpelexis
 Scampering Scorcher
 Scampering Surveyor
 Scandalmonger
@@ -19531,6 +19552,7 @@ Scapegoat
 Scapeshift
 Scar
 Scarab Feast
+Scarab of the Unseen
 Scarblade Elite
 Scarblade Scout
 Scarblade's Malice
@@ -19552,6 +19574,7 @@ Scatter the Seeds
 Scatter to the Winds
 Scattered Groves
 Scattered Thoughts
+Scattering Stroke
 Scattershot
 Scattershot Archer
 Scavenged Blade
@@ -19567,8 +19590,14 @@ Scavenging Harpy
 Scavenging Ooze
 Scavenging Scarab
 Scene of the Crime
+Scent of Brine
+Scent of Cinder
+Scent of Ivy
+Scent of Jasmine
+Scent of Nightshade
 Scepter of Celebration
 Scepter of Dominance
+Scepter of Empires
 Scepter of Fugue
 Scepter of Insight
 Schema Thief
@@ -19577,6 +19606,7 @@ Scheming Silvertongue
 Scheming Symmetry
 Schismotivate
 Scholar of Athreos
+Scholar of Combustion
 Scholar of Stars
 Scholar of the Ages
 Scholar of the Lost Trove
@@ -19654,6 +19684,7 @@ Scrabbling Skullcrab
 Scragnoth
 Scrap
 Scrap Compactor
+Scrap Mastery
 Scrapheap Scrounger
 Scrapper Champion
 Scrappy Bruiser
@@ -19687,13 +19718,17 @@ Screeching Sliver
 Screeching Soulbreaker
 Scrib Nibblers
 Scribe of the Mindful
+Scriv, the Obligator
 Scrivener
+Scroll Rack
 Scroll Thief
 Scroll of Avacyn
+Scroll of Fate
 Scroll of Griselbrand
 Scroll of Origins
 Scroll of the Masters
 Scrollshift
+Scrounge
 Scrounge for Eternity
 Scrounger of Souls
 Scrounging Bandar
@@ -19701,6 +19736,8 @@ Scrounging Skyray
 Scrubland
 Scryb Ranger
 Scryb Sprites
+Scrying Glass
+Scrying Sheets
 Sculpted Perfection
 Sculpting Steel
 Sculptor of Winter
@@ -19722,6 +19759,7 @@ Scuzzback Scrapper
 Scuzzback Scrounger
 Scythe Leopard
 Scythe Tiger
+Scythecat Cub
 Scytheclaw
 Scytheclaw Raptor
 Sea Drake
@@ -19765,6 +19803,7 @@ Seal of Strength
 Sealed Fate
 Sealock Monster
 Seam Rip
+Seance
 Sear
 Search Party Captain
 Search Warrant
@@ -19782,6 +19821,7 @@ Searing Blood
 Searing Flesh
 Searing Light
 Searing Meditation
+Searing Rays
 Searing Spear
 Searing Spear Askari
 Searing Touch
@@ -19813,6 +19853,7 @@ Second Breakfast
 Second Chance
 Second Harvest
 Second Sight
+Second Sunrise
 Second Thoughts
 Second Wind
 Secret Door
@@ -19851,6 +19892,7 @@ Seedglaive Mentor
 Seedguide Ash
 Seedpod Caretaker
 Seedpod Squire
+Seeds of Innocence
 Seeds of Renewal
 Seeds of Strength
 Seedship Agrarian
@@ -19878,6 +19920,7 @@ Segmented Krotiq
 Segmented Wurm
 Segovian Angel
 Segovian Leviathan
+Seht's Tiger
 Seifer Almasy
 Seismic Assault
 Seismic Elemental
@@ -19899,7 +19942,9 @@ Seize the Initiative
 Seize the Secrets
 Seize the Soul
 Seize the Spoils
+Seize the Spotlight
 Seized from Slumber
+Seizures
 Sejiri Merfolk
 Sejiri Refuge
 Sejiri Shelter
@@ -19907,6 +19952,7 @@ Sejiri Steppe
 Sek'Kuar, Deathkeeper
 Sela, Tal Shiar Paradox
 Select for Inspection
+Selective Adaptation
 Selective Memory
 Selenia, Dark Angel
 Selesnya Charm
@@ -19927,6 +19973,7 @@ Self-Inflicted Wound
 Self-Reflection
 Selfcraft Mechan
 Selfless Cathar
+Selfless Exorcist
 Selfless Glyphweaver
 Selfless Police Captain
 Selfless Safewright
@@ -19938,6 +19985,8 @@ Selhoff Occultist
 Selkie Hedge-Mage
 Sell-Sword Brute
 Seller of Songbirds
+Selvala's Charge
+Selvala's Stampede
 Selvala, Eager Trailblazer
 Selvala, Heart of the Wilds
 Semester Foreseer
@@ -19955,6 +20004,7 @@ Sengir Autocrat
 Sengir Bats
 Sengir Connoisseur
 Sengir Vampire
+Sensational Spider-Man
 Senseless Rage
 Sensor Splicer
 Sensory Deprivation
@@ -19968,11 +20018,13 @@ Sentinel of the Pearl Trident
 Sentinel's Eyes
 Sentinel's Mark
 Sentinels of Glen Elendra
+Sentry Oak
 Sentry of the Underworld
 Separatist Voidmage
 Sephara, Sky's Blade
 Sephiroth's Intervention
 Sephiroth, Fabled SOLDIER
+Sephiroth, Fallen Hero
 Sephiroth, Planet's Heir
 Sepulcher Ghoul
 Sepulchral Primordial
@@ -20067,6 +20119,7 @@ Seven Dwarves
 Seven of Nine, Unassimilated
 Seven-Tail Mentor
 Sever Soul
+Sever the Bloodline
 Severance Priest
 Severed Legion
 Severed Strands
@@ -20075,6 +20128,7 @@ Sewer Rats
 Sewer Shambler
 Sewer-veillance Cam
 Sewerdreg
+Sewers of Estark
 Sewn-Eye Drake
 Seymour Flux
 Shaak Herd
@@ -20100,6 +20154,7 @@ Shadow Summoning
 Shadow Trooper
 Shadow Urchin
 Shadow of Mortality
+Shadow of the Enemy
 Shadow of the Grave
 Shadow-Rite Priest
 Shadowbeast Sighting
@@ -20110,6 +20165,7 @@ Shadowborn Demon
 Shadowcloak Vampire
 Shadowed Caravel
 Shadowfeed
+Shadowgrange Archfiend
 Shadowheart, Dark Justiciar
 Shadowmage Infiltrator
 Shadows of the Past
@@ -20121,6 +20177,7 @@ Shadowy Backstreet
 Shady Informant
 Shady Traveler
 Shagrat, Loot Bearer
+Shai-Hulud
 Shaile, Dean of Radiance
 Shake the Foundations
 Shakedown Heavy
@@ -20128,6 +20185,7 @@ Shalai's Acolyte
 Shalai, Voice of Plenty
 Shaleskin Bruiser
 Shaleskin Plower
+Shallow Grave
 Shaman of Forgotten Ways
 Shaman of Spring
 Shaman of the Great Hunt
@@ -20143,6 +20201,7 @@ Shambling Remains
 Shambling Strider
 Shambling Suit
 Shambling Vent
+Shameless Charlatan
 Shang-Chi, Martial Mentor
 Shang-Chi, Master of Kung Fu
 Shanid, Sleepers' Scourge
@@ -20151,10 +20210,14 @@ Shanna, Sisay's Legacy
 Shanodin Dryads
 Shantotto, Tactician Magician
 Shao Jun
+Shape Anew
+Shape Stealer
 Shape the Sands
 Shaper Apprentice
 Shapers of Nature
 Shapers' Sanctuary
+Shapesharer
+Shapeshifter
 Shard Phoenix
 Shard Volley
 Shard of Broken Glass
@@ -20162,8 +20225,10 @@ Sharding Sphinx
 Shardless Agent
 Shardless Outlander
 Shardmage's Rescue
+Shared Animosity
 Shared Roots
 Shared Summons
+Shared Trauma
 Shark Shredder, Killer Clone
 Shark Typhoon
 Sharktocrab
@@ -20173,6 +20238,7 @@ Sharpened Pitchfork
 Sharpshooter Elf
 Sharuum the Hegemon
 Shatter
+Shatter Assumptions
 Shatter the Oath
 Shatter the Sky
 Shatter the Source
@@ -20180,10 +20246,12 @@ Shattered Acolyte
 Shattered Angel
 Shattered Crypt
 Shattered Dreams
+Shattered Ego
 Shattered Landscape
 Shattered Sanctum
 Shattered Seraph
 Shattered Wings
+Shattergang Brothers
 Shattering Blow
 Shattering Pulse
 Shattering Spree
@@ -20206,6 +20274,8 @@ Shefet Dunes
 Shefet Monitor
 Shell Shield
 Shell Skulkin
+Shell of the Last Kappa
+Shellshock
 Shelob's Ambush
 Shelter
 Sheltered Aerie
@@ -20214,6 +20284,7 @@ Sheltered by Ghosts
 Sheltering Boughs
 Sheltering Landscape
 Sheltering Light
+Sheltering Word
 Sheoldred's Edict
 Sheoldred's Headcleaver
 Sheoldred's Restoration
@@ -20319,6 +20390,7 @@ Shock
 Shock Brigade
 Shock Trooper
 Shock Troops
+Shocker
 Shocker, Unshakable
 Shocking Grasp
 Shocking Sharpshooter
@@ -20345,6 +20417,7 @@ Shortcut Seeker
 Shoulder to Shoulder
 Shoving Match
 Show of Confidence
+Show of Dominance
 Show of Valor
 Showdown of the Skalds
 Shower of Arrows
@@ -20375,6 +20448,7 @@ Shrieking Grotesque
 Shrieking Mogg
 Shrieking Specter
 Shriekmaw
+Shriekwood Devourer
 Shrike Force
 Shrike Harpy
 Shrill Howler
@@ -20384,10 +20458,12 @@ Shrine of Boundless Growth
 Shrine of Burning Rage
 Shrine of Limitless Power
 Shrine of Loyal Legions
+Shrine of Piercing Vision
 Shrine of the Forsaken Gods
 Shrink
 Shrivel
 Shroofus Sproutsire
+Shrouded Lore
 Shrouded Shepherd
 Shroudstomper
 Shu Cavalry
@@ -20403,14 +20479,17 @@ Shu Yun, the Silent Tempest
 Shuko
 Shuri, Vibranium Technologist
 Shuri, Wakandan Inventor
+Shuriken
 Shuttle Ace
 Shuttle Crew
 Siani, Eye of the Storm
+Sibilant Spirit
 Sibling Rivalry
 Sibsig Appraiser
 Sibsig Host
 Sibsig Icebreakers
 Sibsig Muckdraggers
+Sibylline Soothsayer
 Sicarian Infiltrator
 Sick and Tired
 Sickbay
@@ -20442,6 +20521,7 @@ Siege Wurm
 Siege Zombie
 Siege of Towers
 Siege-Gang Commander
+Siege-Gang Lieutenant
 Siegebreaker Giant
 Siegecraft
 Siegehorn Ceratops
@@ -20461,6 +20541,7 @@ Sigarda, Heron's Grace
 Sigardian Paladin
 Sigardian Priest
 Sigardian Savior
+Sigardian Zealot
 Sight Beyond Sight
 Sight of the Scalelords
 Sighted-Caste Sorcerer
@@ -20468,6 +20549,7 @@ Sightless Brawler
 Sightless Ghoul
 Sigil Tracer
 Sigil of Distinction
+Sigil of Myrkul
 Sigil of Sleep
 Sigil of Valor
 Sigil of the Empty Throne
@@ -20483,6 +20565,7 @@ Sigiled Sword of Valeron
 Sign in Blood
 Signal Pest
 Signal the Clans
+Signature Slam
 Signpost Scarecrow
 Sigrid, God-Favored
 Silburlind Snapper
@@ -20502,6 +20585,7 @@ Silent Sentinel
 Silent Skimmer
 Silent Specter
 Silent Submersible
+Silent-Blade Oni
 Silhana Ledgewalker
 Silhana Starfletcher
 Silhana Wayfinder
@@ -20591,20 +20675,25 @@ Simic Manipulator
 Simic Ragworm
 Simic Signet
 Simic Sky Swallower
+Simoon
 Simplify
 Simulacrum Shaper
 Simulacrum Synthesizer
 Sin Collector
 Sin Prodder
 Sin, Spira's Punishment
+Sin, Unending Cataclysm
+Sindbad
 Sinew Dancer
 Sinew Sliver
 Singe
+Singe-Mind Ogre
 Singer of Swift Rivers
 Singing Bell Strike
 Singing Tree
 Single Combat
 Singularity Rupture
+Sinister Concierge
 Sinister Concoction
 Sinister Cryologist
 Sinister Gnarlbark
@@ -20616,6 +20705,7 @@ Sinister Starfish
 Sink into Stupor
 Sinkhole
 Sinkhole Surveyor
+Sins of the Father (Star Wars)
 Sins of the Past
 Sinstriker's Will
 Sinuous Benthisaur
@@ -20636,6 +20726,7 @@ Siren Stormtamer
 Siren of the Fanged Coast
 Siren of the Silent Song
 Siren's Ruse
+Sirocco
 Sisay's Ingenuity
 Sisay's Ring
 Sister Hospitaller
@@ -20643,8 +20734,11 @@ Sisterhood of Karn
 Sisters of the Flame
 Sith Assassin
 Sith Citadel
+Sith Eternal Lightning
+Sith Evoker
 Sith Holocron
 Sith Inquisitor
+Sith Lord
 Sith Marauder
 Sith Mindseer
 Sith Ruins
@@ -20652,7 +20746,9 @@ Sith Sorcerer
 Sith Thoughtseeker
 Sith Wayfinder
 Sivitri Scarzam
+Sivriss, Nightmare Speaker
 Sivvi's Ruse
+Six-Sided Die
 Sixth Sense
 Sizzle
 Sizzling Barrage
@@ -20681,6 +20777,7 @@ Skeleton Crew
 Skeleton Key
 Skeleton Shard
 Skeleton Ship
+Skeletonize
 Skemfar Avenger
 Skemfar Elderhall
 Skemfar Shadowsage
@@ -20696,6 +20793,7 @@ Skinthinner
 Skinwing
 Skirge Familiar
 Skirk Commando
+Skirk Drill Sergeant
 Skirk Fire Marshal
 Skirk Marauder
 Skirk Outrider
@@ -20712,6 +20810,7 @@ Skithiryx, the Blight Dragon
 Skitter Eel
 Skitter of Lizards
 Skitterbeam Battalion
+Skittering Cicada
 Skittering Crustacean
 Skittering Heartstopper
 Skittering Horror
@@ -20730,6 +20829,7 @@ Skophos Reaver
 Skophos Warleader
 Skorpekh Destroyer
 Skorpekh Lord
+Skred
 Skrelv's Hive
 Skrelv, Defector Mite
 Skulduggery
@@ -20754,8 +20854,11 @@ Skullknocker Ogre
 Skullmane Baku
 Skullmead Cauldron
 Skullport Merchant
+Skullscorch
+Skullslither Worm
 Skullsnap Nuisance
 Skulltap
+Skullwinder
 Sky Crier
 Sky Cycle
 Sky Diamond
@@ -20912,6 +21015,7 @@ Slick Sequence
 Slickshot Lockpicker
 Slickshot Show-Off
 Slickshot Vault-Buster
+Slight Malfunction
 Slime Against Humanity
 Slime Molding
 Slimebind
@@ -20931,6 +21035,7 @@ Slinza, the Spiked Stampede
 Slip On the Ring
 Slip Out the Back
 Slip Through Space
+Slippery Bogbonder
 Slippery Bogle
 Slippery Karst
 Slippery Scoundrel
@@ -20985,6 +21090,7 @@ Smelt-Ward Ignus
 Smelt-Ward Minotaur
 Smelted Chargebug
 Smile at Death
+Smirking Spelljacker
 Smite
 Smite the Deathless
 Smite the Monstrous
@@ -21047,6 +21153,7 @@ Sneaky Snacker
 Sneering Shadewriter
 Snooping Newsie
 Snooping Page
+Snort
 Snorting Gahr
 Snow Day
 Snow Fortress
@@ -21063,6 +21170,7 @@ So Tiny
 Soar
 Soaring Drake
 Soaring Hope
+Soaring Lightbringer
 Soaring Sandwing
 Soaring Seacliff
 Soaring Show-Off
@@ -21073,6 +21181,7 @@ Social Snub
 Sodden Verdure
 Soilshaper
 Sokenzan Bruiser
+Sokenzan Renegade
 Sokenzan Smelter
 Sokenzan, Crucible of Defiance
 Sokka's Charge
@@ -21093,6 +21202,7 @@ Solar Transformer
 Solarion
 Solarium Sentry
 Sold Out
+Soldevi Digger
 Soldevi Golem
 Soldevi Simulacrum
 Soldevi Steam Beast
@@ -21137,14 +21247,17 @@ Somberwald Vigilante
 Something Worth Saving
 Somnomancer
 Sonar Strike
+Song of Blood
 Song of Creation
 Song of Earendil
 Song of Freyalise
+Song of Inspiration
 Song of Stupefaction
 Song of Totentanz
 Song of the Worldsoul
 Song-Mad Treachery
 Songbird, Sonic Screamer
+Songbirds' Blessing
 Songs of the Damned
 Songstitcher
 Sonic Assault
@@ -21179,16 +21292,19 @@ Sorceress Queen
 Sorceress's Schemes
 Sorcerous Sight
 Sorcerous Spyglass
+Sorin Markov
 Sorin the Mirthless
 Sorin's Guide
 Sorin's Thirst
 Sorin, Grim Nemesis
 Sorin, Imperious Bloodlord
+Sorin, Lord of Innistrad
 Sorin, Solemn Visitor
 Sorin, Vampire Lord
 Sorin, Vengeful Bloodlord
 Sosuke's Summons
 Sothera, the Supervoid
+Soul Barrier
 Soul Bleed
 Soul Channeling
 Soul Charmer
@@ -21205,6 +21321,8 @@ Soul Parry
 Soul Partition
 Soul Ransom
 Soul Read
+Soul Reap
+Soul Rend
 Soul Salvage
 Soul Sear
 Soul Search
@@ -21235,6 +21353,7 @@ Soul of the Harvest
 Soul of the Rapids
 Soul's Attendant
 Soul's Fire
+Soul's Grace
 Soul's Majesty
 Soul-Guide Gryff
 Soul-Guide Lantern
@@ -21244,6 +21363,7 @@ Soul-Strike Technique
 Soulblade Djinn
 Soulblade Renewer
 Soulbound Guardians
+Soulbright Flamekin
 Soulbright Seeker
 Soulcage Fiend
 Soulcatcher
@@ -21256,9 +21376,11 @@ Soulknife Spy
 Soulless Jailer
 Soulless Revival
 Soulmender
+Soulquake
 Soulreaper of Mogis
 Souls of the Faultless
 Souls of the Lost
+Soulshriek
 Soulstinger
 Soulstone Sanctuary
 Soulsurge Elemental
@@ -21345,6 +21467,7 @@ Specter's Shriek
 Specter's Shroud
 Specter's Wail
 Spectral Adversary
+Spectral Arcanist
 Spectral Denial
 Spectral Flight
 Spectral Gateguards
@@ -21378,10 +21501,12 @@ Spell Snip
 Spell Snuff
 Spell Stutter
 Spell Swindle
+Spell Syphon
 Spellbinding Soprano
 Spellbook
 Spellbook Seeker
 Spellbook Vendor
+Spellbound Dragon
 Spellbreaker Behemoth
 Spelleater Wolverine
 Spellgorger Barbarian
@@ -21392,6 +21517,7 @@ Spellkeeper Weird
 Spellrune Painter
 Spellscorn Coven
 Spellseeker
+Spellskite
 Spellweaver Duo
 Spellweaver Eternal
 Spelunking
@@ -21404,6 +21530,7 @@ Sphere of Reason
 Sphere of Resistance
 Sphere of Safety
 Sphere of Truth
+Sphinx Ambassador
 Sphinx Mindbreaker
 Sphinx Summoner
 Sphinx of Clear Skies
@@ -21423,6 +21550,7 @@ Sphinx's Disciple
 Sphinx's Insight
 Sphinx's Revelation
 Sphinx's Tutelage
+Sphinx-Bone Wand
 Spicy Oatmeal Pizza
 Spider Climb
 Spider Food
@@ -21461,6 +21589,7 @@ Spidersilk Net
 Spiderwig Boggart
 Spidery Grasp
 Spike Breeder
+Spike Cannibal
 Spike Colony
 Spike Drone
 Spike Feeder
@@ -21477,6 +21606,8 @@ Spiked Pit Trap
 Spiked Ripsaw
 Spikefield Hazard
 Spikeshell Harrier
+Spikeshot Elder
+Spikeshot Goblin
 Spiketail Drake
 Spiketail Drakeling
 Spiketail Hatchling
@@ -21563,6 +21694,7 @@ Spiteful Hexmage
 Spiteful Motives
 Spiteful Prankster
 Spiteful Returned
+Spiteful Shadows
 Spiteful Sliver
 Spiteful Squad
 Spitemare
@@ -21589,7 +21721,10 @@ Splinter's Technique
 Splinter, Hamato Yoshi
 Splinter, Radical Rat
 Splinterfright
+Splintering Wind
+Split Decision
 Split Up
+Split the Spoils
 Split-Tail Miko
 Splitskin Doll
 Splitting Headache
@@ -21598,14 +21733,18 @@ Splitting the Powerstone
 Spock, Always Your Friend
 Spock, Logical Choice
 Spoils of Adventure
+Spoils of Blood
+Spoils of Evil
 Spoils of Victory
 Spoils of the Hunt
+Spoils of the Vault
 Spontaneous Artist
 Spontaneous Combustion
 Spontaneous Flight
 Spontaneous Generation
 Spontaneous Mutation
 Spore Burst
+Spore Cloud
 Spore Crawler
 Spore Flower
 Spore Frog
@@ -21617,6 +21756,7 @@ Sporecrown Thallid
 Sporemound
 Sporesower Thallid
 Sporeweb Weaver
+Sporocyst
 Sporogenic Infection
 Sporoloth Ancient
 Spot, Felis catus
@@ -21634,6 +21774,7 @@ Spring of Eternal Peace
 Spring-Leaf Avenger
 Spring-Loaded Sawblades
 Springbloom Druid
+Springheart Nantuko
 Springing Tiger
 Springjaw Trap
 Springleaf Drum
@@ -21654,6 +21795,7 @@ Spry and Mighty
 Spur Grappler
 Spurnmage Advocate
 Spyglass Siren
+Spymaster's Vault
 Squad Captain
 Squad Commander
 Squad Rallier
@@ -21668,6 +21810,7 @@ Squash
 Squawkroaster
 Squeaking Pie Grubfellows
 Squeaking Pie Sneak
+Squealing Devil
 Squee's Embrace
 Squee's Toy
 Squee, Dubious Monarch
@@ -21695,6 +21838,7 @@ Stabbing Pain
 Stable Wormhole
 Stadium Headliner
 Stadium Tidalmage
+Stadium Vendors
 Staff of Compleation
 Staff of Domination
 Staff of Eden, Vault's Key
