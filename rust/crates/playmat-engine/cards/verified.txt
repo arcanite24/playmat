@@ -136,6 +136,7 @@ Acolyte of Aclazotz
 Acolyte of Affliction
 Acolyte of Xathrid
 Acolyte of the Inferno
+Acorn Harvest
 Acquire Target
 Acquisition Octopus
 Acquisitions Expert
@@ -789,6 +790,7 @@ Apex of Power
 Aphemia, the Cacophony
 Aphetto Alchemist
 Aphetto Exterminator
+Aphetto Grifter
 Aphetto Vulture
 Aphotic Wisps
 Apocalypse
@@ -1387,6 +1389,7 @@ Aysen Bureaucrats
 Aysen Crusader
 Ayula's Influence
 Ayula, Queen Among Bears
+Azami, Lady of Scrolls
 Azimaet Drake
 Aziza, Mage Tower Captain
 Azor's Elocutors
@@ -1397,6 +1400,7 @@ Azorius Charm
 Azorius Cluestone
 Azorius First-Wing
 Azorius Guildgate
+Azorius Guildmage
 Azorius Herald
 Azorius Justiciar
 Azorius Keyrune
@@ -2732,6 +2736,7 @@ Brotherhood Vertibird
 Brotherhood's End
 Brothers of Fire
 Brought Back
+Brown Ouphe
 Browse
 Bruce Banner
 Bruenor Battlehammer
@@ -3171,6 +3176,8 @@ Catacomb Slug
 Catalog
 Catalyst Elemental
 Catapult Fodder
+Catapult Master
+Catapult Squad
 Cateran Brute
 Cateran Enforcer
 Cateran Kidnappers
@@ -3747,6 +3754,7 @@ Cloudcrest Lake
 Cloudcrown Oak
 Cloudfin Raptor
 Cloudform
+Cloudgoat Ranger
 Cloudheath Drake
 Cloudkin Seer
 Cloudpiercer
@@ -4314,6 +4322,7 @@ Crimson Roc
 Crimson Wisps
 Crippling Blight
 Crippling Chill
+Crippling Fatigue
 Crisis of Conscience
 Croaking Counterpart
 Crocanura
@@ -4962,6 +4971,7 @@ Dedicated Martyr
 Deduce
 Deem Inferior
 Deem Worthy
+Deep Analysis
 Deep Forest Hermit
 Deep Freeze
 Deep Goblin Skulltaker
@@ -5240,6 +5250,7 @@ Devouring Light
 Devouring Sugarmaw
 Devouring Swarm
 Devouring Tendrils
+Devout Chaplain
 Devout Decree
 Devout Invocation
 Devout Lightcaster
@@ -5972,6 +5983,7 @@ Dwalin, Weaponmaster
 Dwarfhold Champion
 Dwarven Berserker
 Dwarven Blastminer
+Dwarven Bloodboiler
 Dwarven Castle Guard
 Dwarven Demolition Team
 Dwarven Driller
@@ -7288,6 +7300,7 @@ Fin-Clade Fugitives
 Final Death
 Final Flare
 Final Flourish
+Final Fortune
 Final Frontier
 Final Judgment
 Final Parting
@@ -7489,6 +7502,7 @@ Flash Conscription
 Flash Flood
 Flash Photography
 Flash Thompson, Spider-Fan
+Flash of Defiance
 Flashback
 Flashfires
 Flashfreeze
@@ -8061,6 +8075,7 @@ Gallia, Tragic Host
 Gallia, the Merrymaker
 Galloping Lizrog
 Gallows Warden
+Gallows at Willow Hill
 Galuf's Final Act
 Galvanic Arc
 Galvanic Blast
@@ -11280,6 +11295,9 @@ Karsus Depthguard
 Karumonix, the Rat King
 Karvanista, Loyal Lupari
 Kaseto, Orochi Archmage
+Kashi-Tribe Elite
+Kashi-Tribe Reaver
+Kashi-Tribe Warriors
 Kasimir the Lone Wolf
 Kaslem's Stonetree
 Kasmina's Transmutation
@@ -11359,6 +11377,7 @@ Keeper of Progenitus
 Keeper of Tresserhorn
 Keeper of the Cadence
 Keeper of the Lens
+Keeper of the Nine Gales
 Keeper of the Quiet Hour
 Keepers of the Faith
 Keepsake Gorgon
@@ -11908,6 +11927,7 @@ Lashwrithe
 Lassoed by the Law
 Last Breath
 Last Caress
+Last Chance
 Last Gasp
 Last Kiss
 Last Light of Durin's Day
@@ -12443,6 +12463,7 @@ Lothlorien Lookout
 Lotho, Corrupt Shirriff
 Lotleth Giant
 Lotleth Troll
+Lotus Bloom
 Lotus Cobra
 Lotus Field
 Lotus Guardian
@@ -13010,6 +13031,8 @@ Masumaro, First to Live
 Matca Rioters
 Mathemagics
 Matoya, Archon Elder
+Matsu-Tribe Birdstalker
+Matsu-Tribe Decoy
 Matsu-Tribe Sniper
 Matt Murdock, Justice Seeker
 Matter Reshaper
@@ -13161,6 +13184,7 @@ Merciless Repurposing
 Merciless Resolve
 Mercurial Chemister
 Mercurial Geists
+Mercurial Kite
 Mercurial Pretender
 Mercurial Spelldancer
 Mercurial Transformation
@@ -13439,6 +13463,7 @@ Mirran Mettle
 Mirran Safehouse
 Mirran Spy
 Mirrex
+Mirri the Cursed
 Mirri's Guile
 Mirri, Cat Warrior
 Mirrodin Avenged
@@ -13824,6 +13849,7 @@ Mox Pearl
 Mox Poison
 Mox Ruby
 Mox Sapphire
+Mox Tantalite
 Mr. Orfeo, the Boulder
 Mr. Spock, Science Officer
 Ms. Bumbleflower
@@ -14917,6 +14943,7 @@ Ornithopter of Paradise
 Orochi Hatchery
 Orochi Leafcaller
 Orochi Merge-Keeper
+Orochi Ranger
 Orochi Sustainer
 Oroku Saki, Shredder Rising
 Oros, the Avenger
@@ -16891,6 +16918,7 @@ Reputable Merchant
 Requiem Monolith
 Requisition Raid
 Requiting Hex
+Reroute
 Reroute Systems
 Rescind
 Rescue
@@ -17139,6 +17167,7 @@ Rimefur Reindeer
 Rimekin Recluse
 Rimescale Dragon
 Rimeshield Frost Giant
+Rimewind Cryomancer
 Rimewind Taskmage
 Rimewood Falls
 Rimrock Knight
@@ -19511,6 +19540,7 @@ Sokka, Tenacious Tactician
 Sokka, Wolf Cove's Protector
 Sol Grail
 Sol Ring
+Sol Talisman
 Sol'Kanar the Tainted
 Solar Blast
 Solar Blaze
@@ -20089,6 +20119,7 @@ Squee, Dubious Monarch
 Squee, Goblin Nabob
 Squee, the Immortal
 Squeeze
+Squelch
 Squelching Leeches
 Squire
 Squire's Devotion
@@ -23378,6 +23409,7 @@ Village Watch
 Villagers of Estwald
 Villainous Hideout
 Villainous Ogre
+Villainous Syndication
 Villainous Wealth
 Villainous Wrath
 Vincent Valentine
@@ -23532,6 +23564,7 @@ Voice of Victory
 Voice of the Blessed
 Voice of the Provinces
 Voice of the Vermin
+Voice of the Woods
 Voiceless Spirit
 Voices from the Void
 Void Attendant
@@ -23546,6 +23579,7 @@ Void Squall
 Void Winnower
 Voidforged Titan
 Voidmage Apprentice
+Voidmage Husher
 Voidmage Prodigy
 Voidpouncer
 Voidslime
@@ -23879,6 +23913,7 @@ Warren-Scourge Elf
 Warrior Angel
 Warrior's Charge
 Warrior's Honor
+Warrior's Oath
 Warrior's Resolve
 Warrior's Sword
 Warriors of Wakanda

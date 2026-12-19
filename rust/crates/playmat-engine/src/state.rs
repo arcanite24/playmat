@@ -1511,6 +1511,10 @@ pub struct Game {
     pub enters_as: Option<(ObjId, Arc<CardDef>)>,
     /// extra turns to take, the last added first (`TurnMod`)
     pub extra_turns: Vec<Seat>,
+    /// `(index in extra_turns, source, source_zcc)` for extra turns whose controller loses at that turn's end step
+    pub extra_turn_lose: Vec<(usize, ObjId, u32)>,
+    /// set for the current turn if it was an extra turn with `lose_at_end` (`AddExtraTurnControllerEffect(true)`)
+    pub current_turn_lose: Option<(ObjId, u32)>,
     /// while extra turns are taken, the player whose turn in the normal order they came after: the normal order goes
     /// on from them (`GameImpl.playExtraTurns`, then `playerList.getNext`)
     pub extra_turns_after: Option<Seat>,
@@ -2063,6 +2067,8 @@ impl Game {
             exile_uncast_turn: None,
             enters_as: None,
             extra_turns: Vec::new(),
+            extra_turn_lose: Vec::new(),
+            current_turn_lose: None,
             extra_turns_after: None,
             control_next_turn: Vec::new(),
             controlled_by: Vec::new(),

@@ -4692,8 +4692,11 @@ pub enum EffectDef {
     },
     /// put this card from your hand onto the battlefield tapped and attacking (ninjutsu)
     NinjutsuEffect,
-    /// the controller takes an extra turn after this one
-    AddExtraTurnControllerEffect,
+    /// the controller takes an extra turn after this one (and loses at that turn's end step if `lose_at_end`)
+    AddExtraTurnControllerEffect {
+        #[serde(default)]
+        lose_at_end: bool,
+    },
     /// the spell is exiled as it resolves, instead of going to the graveyard
     ExileSpellEffect,
     /// venture into the dungeon: enter the first room of a dungeon you choose, or advance to the next room

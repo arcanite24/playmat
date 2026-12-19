@@ -88,13 +88,23 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                 // the extra turns first, then the normal order from the player whose turn they came after (an
                 // opponent's extra turn after yours: theirs, then their own turn too, Karn's Temporal Sundering)
                 let after = game.extra_turns_after.unwrap_or(ended);
+                game.current_turn_lose = None;
                 let next = loop {
                     let candidate = match game.extra_turns.pop() {
                         Some(s) if !game.player(s).lost => {
+                            let idx = game.extra_turns.len();
+                            if let Some(pos) = game.extra_turn_lose.iter().position(|(i, _, _)| *i == idx) {
+                                let (_, src, zcc) = game.extra_turn_lose.remove(pos);
+                                game.current_turn_lose = Some((src, zcc));
+                            }
                             game.extra_turns_after = Some(after);
                             s
                         }
-                        Some(_) => continue,
+                        Some(_) => {
+                            let idx = game.extra_turns.len();
+                            game.extra_turn_lose.retain(|(i, _, _)| *i != idx);
+                            continue;
+                        }
                         None => {
                             let prev_after = game.extra_turns_after.take().unwrap_or(after);
                             game.next_living_seat(prev_after)
@@ -1158,6 +1168,22 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             }
             // the delayed ones (the next upkeep's, rebound) before the others, as at the end step
             game.pending.extend(fired);
+            if step == Step::EndTurn {
+                if let Some((src, zcc)) = game.current_turn_lose.take() {
+                    let delayed = Delayed {
+                        rule: "At the beginning of that turn's end step, you lose the game".into(),
+                        sacrifice: Vec::new(),
+                        warp_exile: Vec::new(),
+                        effects: vec![EffectDef::LoseGameSourceControllerEffect],
+                        source_zcc: zcc,
+                        fixed: Vec::new(),
+                        return_tapped: Vec::new(),
+                        targets: Vec::new(),
+                        condition: None,
+                    };
+                    game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, active) });
+                }
+            }
             if step == Step::EndTurn && game.monarch == Some(active) {
                 let monarch_obj =
                     game.command.iter().copied().find(|o| game.obj(*o).def.name == "The Monarch").unwrap_or(ObjId(0));
@@ -20977,7 +21003,13 @@ fn apply_each_effect(
                 enter_battlefield(game, d, card, controller, false);
                 game.enters_as = None;
             }
-            EffectDef::AddExtraTurnControllerEffect => game.extra_turns.push(controller),
+            EffectDef::AddExtraTurnControllerEffect { lose_at_end } => {
+                let idx = game.extra_turns.len();
+                game.extra_turns.push(controller);
+                if *lose_at_end {
+                    game.extra_turn_lose.push((idx, source.0, source.1));
+                }
+            }
             EffectDef::ReturnToLibrarySpellEffect { top } => {
                 if game.obj(source.0).zone == Zone::Stack && game.obj(source.0).zcc == source.1 {
                     to_library(game, source.0, *top);

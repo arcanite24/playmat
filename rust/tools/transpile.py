@@ -122,7 +122,7 @@ EFFECTS = {
     'LookLibraryTopCardTargetPlayerEffect': [],
     'ExpressiveIterationEffect': [],
     'ExileGraveyardAllPlayersEffect': [],
-    'AddExtraTurnControllerEffect': [],
+    'AddExtraTurnControllerEffect': [('lose_at_end', 'bool')],
     'AddCombatAndMainPhaseEffect': [],
     'ExileSpellEffect': [],
     # enter the first room of a dungeon, or advance to the next (`Game.ventureIntoDungeon`)
@@ -2664,7 +2664,7 @@ class Translator:
             return {'class': cls, 'costs': [self.cost(args[1]), self.cost(args[2])]}
         if cls == 'TapTargetCost' and len(args) == 1:
             # (n, n, filter, notTarget): exactly n
-            n = re.fullmatch(r'new TargetControlledPermanent\((\d+),(\d+),(.*),true\)', canonical(args[0]))
+            n = re.fullmatch(r'new TargetControlledPermanent\((\d+),(\d+),(.*),(?:true|false)\)', canonical(args[0]))
             if n and n.group(1) == n.group(2):
                 return {'class': cls, 'filter': self.filter(n.group(3)), 'amount': int(n.group(1))}
             n = re.fullmatch(r'new TargetControlledPermanent\((?:(\d+),)?(.*)\)', args[0].strip())
@@ -5849,6 +5849,9 @@ class Translator:
         # `FilterStackObject` "you control" lets Java choose a spell too, Lithoform Engine's)
         if cls == 'TargetActivatedOrTriggeredAbility' and len(args) == 1:
             return {'class': 'TargetStackObject', 'filter': self.filter(args[0])}
+        if cls == 'TargetActivatedAbility' and len(args) <= 1:
+            act = [{'p': 'stack_object', 'kind': 'activated'}]
+            return {'class': 'TargetStackObject', 'filter': act + (self.filter(args[0]) if args else [])}
         if cls == 'TargetStackObject' and len(args) <= 1:
             return {'class': cls, 'filter': self.filter(args[0]) if args else []}
         # X divided among any number of creatures (one point each at least)
@@ -9597,6 +9600,8 @@ def aftermath_card(card_name, subtypes, facts, cls, source):
         if m and m.group(1) in t.vars:
             continue
         # a local the halves use (`Target target = new TargetArtifactPermanent()`)
+        if re.fullmatch(r'Ability \w+', st):
+            continue
         m = re.fullmatch(r'(?:final )?\w+ (\w+)=(.*)', st) or re.fullmatch(r'(\w+)=(new .*)', st)
         if m:
             t.assign(m.group(1), m.group(2))
@@ -10422,6 +10427,8 @@ def ability_statement(t, st, added):
     if m and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') == 'Effects':
         t.vars[m.group(1)]['effects'].append(t.effect(m.group(2)))
         return True
+    if re.fullmatch(r'Ability \w+', st):
+        return True
     m = re.fullmatch(r'(?:final )?\w+ (\w+)=(.*)', st) or re.fullmatch(r'(\w+)=(new .*)', st)
     if m:
         t.assign(m.group(1), m.group(2))
@@ -10766,7 +10773,7 @@ def ability_statement(t, st, added):
                 holder.setdefault('effects', []).extend(t.expand_effects(m.group(3)))
         elif m.group(2) == 'Target':
             holder.setdefault('targets', []).append(t.target(m.group(3)))
-        elif holder['class'] == 'AlternativeCostSourceAbility' or (
+        elif holder['class'] in ('AlternativeCostSourceAbility', 'FlashbackAbility') or (
                 holder['class'] == 'BuybackAbility' and not holder.get('cost')):
             holder.setdefault('costs', []).append(t.cost(m.group(3)))
         else:
@@ -10822,8 +10829,15 @@ def ability_statement(t, st, added):
             return True
         # evoke: the alternative cost, then its "when this enters, if evoked, sacrifice it" trigger
         # suspend: the special action, then its upkeep and last-counter triggers (a creature's haste isn't done yet)
-        if (e := re.fullmatch(r'new SuspendAbility\((\d+),new ManaCostsImpl<>\("(\{[^"]*\})"\),this\)', ','.join(args).strip())):
-            added.append({'class': 'SuspendAbility', 'java': 'SuspendAbility', 'time': int(e.group(1)), 'cost': e.group(2)})
+        if (e := re.fullmatch(r'new SuspendAbility\((\d+),(new ManaCostsImpl<>\("\{[^"]*\}"\)|new GenericManaCost\(\d+\)|new ColoredManaCost\(ColoredManaSymbol\.[WUBRGC]\)),this(?:,false)?\)', ','.join(args).strip())):
+            raw_cost = e.group(2)
+            if (cm := re.fullmatch(r'new ManaCostsImpl<>\("(\{[^"]*\})"\)', raw_cost)):
+                scost = cm.group(1)
+            elif (cm := re.fullmatch(r'new GenericManaCost\((\d+)\)', raw_cost)):
+                scost = '{' + cm.group(1) + '}'
+            else:
+                scost = '{' + re.search(r'ColoredManaSymbol\.([WUBRGC])', raw_cost).group(1) + '}'
+            added.append({'class': 'SuspendAbility', 'java': 'SuspendAbility', 'time': int(e.group(1)), 'cost': scost})
             added.append({'class': 'TriggeredAbility', 'java': 'SuspendUpkeepAbility', 'optional': False,
                           'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'you', 'suspended': True},
                           'effects': [{'class': 'SuspendRemoveTimeCounterEffect'}]})
