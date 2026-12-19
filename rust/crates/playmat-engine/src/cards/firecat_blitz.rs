@@ -31,7 +31,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if game.obj(id).token && game.obj(id).zone == Zone::Battlefield {
             let zcc = game.obj(id).zcc;
             let delayed = Delayed {
-                rule: "At the beginning of the next end step, exile it.".into(),
+                rule: "At the beginning of the next end step, exile that permanent.".into(),
                 sacrifice: Vec::new(),
                 warp_exile: Vec::new(),
                 effects: vec![EffectDef::ExileTargetEffect],

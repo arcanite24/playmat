@@ -28,6 +28,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         loyalty: None,
         images: std::collections::BTreeMap::new(),
         back: None,
+        cost: String::new(),
     };
     let effect = EffectDef::BecomesCreatureSourceEffect {
         token,

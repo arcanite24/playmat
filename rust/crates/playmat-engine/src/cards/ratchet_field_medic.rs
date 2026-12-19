@@ -42,7 +42,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         exiled: None,
     };
     let delayed = Delayed {
-        rule: "return target artifact card with mana value less than or equal to the amount of life you gained this turn from your graveyard to the battlefield tapped"
+        rule: "return target artifact card with mana value less than or equal to the amount of life you gained this turn from your graveyard to the battlefield tapped."
             .into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),

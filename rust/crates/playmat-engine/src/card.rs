@@ -348,6 +348,15 @@ pub enum TargetDef {
         #[serde(default)]
         exiled: Option<Filter>,
     },
+    /// a card in exile (`TargetCardInExile`)
+    TargetCardInExile {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
     /// a permanent on the battlefield or a suspended card in exile (`TargetPermanentOrSuspendedCard`)
     TargetPermanentOrSuspendedCard {
         #[serde(default)]
@@ -373,7 +382,8 @@ impl TargetDef {
             | TargetDef::TargetPermanentOrPlayer { min, max, .. }
             | TargetDef::TargetPermanentOrSuspendedCard { min, max, .. }
             | TargetDef::TargetStackObject { min, max, .. }
-            | TargetDef::TargetCardInGraveyard { min, max, .. } => {
+            | TargetDef::TargetCardInGraveyard { min, max, .. }
+            | TargetDef::TargetCardInExile { min, max, .. } => {
                 *min = 1;
                 *max = 1;
             }
@@ -1950,6 +1960,9 @@ pub struct TokenDef {
     /// a double-faced token's back face, what it transforms into (`TokenImpl.backFace`)
     #[serde(default)]
     pub back: Option<Box<TokenDef>>,
+    /// its mana cost, when the token class sets one (`manaCost = new ManaCostsImpl<>("{1}{G}")`)
+    #[serde(default)]
+    pub cost: String,
 }
 
 impl TokenDef {
@@ -1962,10 +1975,15 @@ impl TokenDef {
     }
 
     pub fn card(&self) -> CardDef {
+        let mut cost =
+            if self.cost.is_empty() { ManaCost::default() } else { ManaCost::parse(&self.cost).unwrap_or_default() };
+        if self.cost.trim().is_empty() {
+            cost.unpayable = true;
+        }
         CardDef {
             set: String::new(),
             name: self.name.clone(),
-            cost: ManaCost::default(),
+            cost,
             types: self.types.clone(),
             subtypes: self.subtypes.clone(),
             supertypes: self.supertypes.clone(),
@@ -2046,6 +2064,8 @@ pub enum CostDef {
     /// an additional cost: sacrifice any number (X, announced as the spell is cast) of the filter's permanents
     SacrificeXTargetCost {
         filter: Filter,
+        #[serde(default)]
+        min: usize,
     },
     /// tap X untapped permanents of the filter you control, X announced (Merchant's Dockhand); the ability's X
     TapXTargetCost {
@@ -3342,16 +3362,25 @@ pub enum EffectDef {
     /// gives the condition): each attacker's cost is asked as it's declared. `generic`, when set, replaces `cost`
     /// with {N} for that number (`getManaCostToPay` overridden), and no cost at all when it's 0
     CantAttackYouUnlessPayAllEffect {
+        #[serde(default)]
         cost: String,
         #[serde(default)]
         generic: Option<Amount>,
         #[serde(default)]
         planeswalkers: bool,
         #[serde(default)]
+        only_planeswalkers: bool,
+        #[serde(default)]
+        life: i32,
+        #[serde(default)]
+        until_your_next_turn: bool,
+        #[serde(default)]
         filter: Filter,
         #[serde(default)]
         condition: Option<Condition>,
     },
+    /// "you lose half your life, rounded up" (`LoseHalfLifeEffect`)
+    LoseHalfLifeEffect,
     /// "creatures can't block unless their controller pays `cost` for each blocking creature they control"
     /// (`CantBlockUnlessPayManaAllEffect` in a static ability; `condition`: while it holds, Archangel of Tithes' "as
     /// long as it's attacking"): each blocker's cost is asked as it's declared
@@ -6159,6 +6188,8 @@ pub enum AbilityDef {
     },
     /// `PhasingAbility`
     PhasingAbility,
+    /// `LivingMetalAbility`: as long as it's your turn, this Vehicle is also a creature
+    LivingMetalAbility,
     /// `RetraceAbility`: cast from your graveyard by discarding a land card in addition to paying its costs
     RetraceAbility {
         #[serde(default)]
@@ -6271,6 +6302,8 @@ pub enum AbilityDef {
         effects: Vec<EffectDef>,
         #[serde(default)]
         condition: Option<Condition>,
+        #[serde(default)]
+        optional: bool,
         /// none when it's given (Rhythm of the Wild's riot: its own replacement effect does the work)
         #[serde(default)]
         rule: String,

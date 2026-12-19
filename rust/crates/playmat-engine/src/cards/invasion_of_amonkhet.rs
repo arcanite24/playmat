@@ -20,10 +20,6 @@ fn copy_from_graveyard(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> O
     if possible.is_empty() {
         return Some(());
     }
-    let msg = format!("Use effect of {}?", game.obj(src).def.name);
-    if !choose_use(game, d, you, &msg)? {
-        return Some(());
-    }
     let chosen = choose_cards(game, d, you, &possible, &possible, 0, 1, "creature card in a graveyard")?;
     let Some(&copy_from) = chosen.first() else { return Some(()) };
     let mut copy = (*game.obj(copy_from).copiable()).clone();

@@ -19,21 +19,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if possible.is_empty() {
         return Some(());
     }
-    let msg = format!("Use effect of {}?", game.obj(src).def.name);
-    if !choose_use(game, d, you, &msg)? {
+    let Some(&copy_from) = choose_cards(game, d, you, &possible, &possible, 1, 1, "creature card")?.first() else {
         return Some(());
-    }
-    let q = Query::Cards { objs: possible.clone(), required: true };
-    let copy_from = loop {
-        match ask(game, d, you, &q) {
-            Answer::Obj(o) if possible.contains(&o) => break o,
-            Answer::Obj(_) => {}
-            Answer::Stop => return None,
-            _ => {}
-        }
-        if d.stopped() {
-            return None;
-        }
     };
     let mut copy = (*game.obj(copy_from).copiable()).clone();
     for sub in ["Klingon", "Spy"] {

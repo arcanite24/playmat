@@ -31,6 +31,7 @@ Abbey Gargoyles
 Abbey Griffin
 Abbey Matron
 Abbot of Keral Keep
+Abby, Merciless Soldier
 Abduction
 Aberrant
 Aberrant Manawurm
@@ -159,6 +160,7 @@ Act of Heroism
 Act of Treason
 Act on Impulse
 Action News Crew
+Activated Sleeper
 Active Volcano
 Ad Nauseam
 Adagia, Windswept Bastion
@@ -891,6 +893,7 @@ Approach of the Second Sun
 April O'Neil, Hacktivist
 April O'Neil, Human Element
 April O'Neil, Kunoichi Trainee
+April O'Neil, Live on the Scene
 April, Reporter of the Weird
 Aqualish Bounty Hunter
 Aquamoeba
@@ -1183,6 +1186,7 @@ Ash Barrens
 Ash Zealot
 Ash, Party Crasher
 Asha's Favor
+Ashaya's Enduring Bond
 Ashcloud Phoenix
 Ashcoat Bear
 Ashcoat of the Shadow Swarm
@@ -1293,6 +1297,7 @@ Atraxa's Skitterfang
 Atraxa, Grand Unifier
 Atraxa, Praetors' Voice
 Atraxi Warden
+Atreus, Impulsive Son
 Atris, Oracle of Half-Truths
 Atrocious Experiment
 Atsushi, the Blazing Sky
@@ -2110,6 +2115,7 @@ Bitterbow Sharpshooters
 Bitterheart Witch
 Bitterthorn, Nissa's Animus
 Bituminous Blast
+Bjorna, Nightfall Alchemist
 Black Bolt, Inhuman King
 Black Carriage
 Black Cat
@@ -3507,6 +3513,7 @@ Caves of Koilos
 Cazur, Ruthless Stalker
 Cease // Desist
 Ceaseless Conflict
+Cecily, Haunted Mage
 Celebr-8000
 Celebrate the Harvest
 Celebrate the Mountain-king
@@ -3629,6 +3636,7 @@ Champion of Arashin
 Champion of Dusan
 Champion of Dusk
 Champion of Rhonas
+Champion of Stray Souls
 Champion of Wits
 Champion of the Clachan
 Champion of the Flame
@@ -4451,6 +4459,7 @@ Copper Host Crusher
 Copper Longlegs
 Copper Myr
 Copper Tablet
+Copper-Leaf Angel
 Coppercoat Vanguard
 Copperhoof Vorrac
 Copperline Gorge
@@ -4706,6 +4715,7 @@ Crimson Wisps
 Crippling Blight
 Crippling Chill
 Crippling Fatigue
+Crippling Fear
 Crisis of Conscience
 Croaking Counterpart
 Crocanura
@@ -5318,6 +5328,7 @@ Death Trooper
 Death Ward
 Death Watch
 Death Wind
+Death Wish
 Death by Dragons
 Death in the Family
 Death of a Thousand Stings
@@ -6066,6 +6077,7 @@ Doorkeeper Thrull
 Doorman
 Doors of Durin
 Doppelgang
+Dora Milaje Elite
 Dori, Bearer of Friends
 Dormant Gomazoa
 Dormant Grove
@@ -6552,6 +6564,7 @@ Dwindle
 Dwynen's Elite
 Dwynen, Gilt-Leaf Daen
 Dyad Force Transfer
+Dyfed, the Guiding Hand
 Dying Wail
 Dying Wish
 Dying to Serve
@@ -6627,6 +6640,7 @@ Eater of the Dead
 Ebon Dragon
 Ebon Drake
 Ebon Stronghold
+Ebonblade Reaper
 Ebondeath, Dracolich
 Ebony Charm
 Ebony Fly
@@ -6647,6 +6661,7 @@ Echoing Assault
 Echoing Calm
 Echoing Courage
 Echoing Decay
+Echoing Deeps
 Echoing Ruin
 Echoing Truth
 Eclipsed Boggart
@@ -6781,6 +6796,7 @@ Elenda's Hierophant
 Elenda, Saint of Dusk
 Elenda, the Dusk Rose
 Elephant Ambush
+Elephant Grass
 Elephant Graveyard
 Elephant Guide
 Elephant Resurgence
@@ -6815,8 +6831,10 @@ Elixir
 Elixir of Immortality
 Elixir of Vitality
 Ellie and Alan, Paleontologists
+Ellie, Vengeful Hunter
 Ellivere of the Wild Court
 Ellywick Tumblestrum
+Elmar, Ulvenwald Informant
 Elminster's Simulacrum
 Eloise, Nephalia Sleuth
 Elrond, Lord of Rivendell
@@ -8382,6 +8400,7 @@ Forbidden Alchemy
 Forbidden Friendship
 Forbidden Lore
 Forbidden Ritual
+Forbidding Spirit
 Forbidding Watchtower
 Force Away
 Force Denial
@@ -9204,6 +9223,7 @@ Gimli's Axe
 Gimli's Fury
 Gimli's Reckless Might
 Gin'tak Charge
+Ginger, Queen of Sweets
 Gingerbread Cabin
 Gingerbread Hunter
 Gingerbrute
@@ -9931,6 +9951,7 @@ Grim Flowering
 Grim Guardian
 Grim Haruspex
 Grim Harvest
+Grim Hireling
 Grim Initiate
 Grim Javelineer
 Grim Lavamancer
@@ -10389,6 +10410,7 @@ Haunting Echoes
 Haunting Figment
 Haunting Hymn
 Haunting Imitation
+Haunting Voyage
 Hauntwoods Shrieker
 Haven of the Spirit Dragon
 Havengul Runebinder
@@ -11441,6 +11463,7 @@ Infectious Inquiry
 Infectious Rage
 Infernal Captor
 Infernal Caretaker
+Infernal Contract
 Infernal Grasp
 Infernal Idol
 Infernal Pet
@@ -11531,9 +11554,11 @@ Inquisitor's Snare
 Inquisitorial Rosette
 Insatiable Appetite
 Insatiable Avarice
+Insatiable Frugivore
 Insatiable Gorgers
 Insatiable Harpy
 Insatiable Hemophage
+Insatiable Rakghoul
 Insatiable Skittermaw
 Insatiable Souleater
 Inscribed Tablet
@@ -11645,6 +11670,7 @@ Invading Manticore
 Invasion Reinforcements
 Invasion Submersible
 Invasion Tactics
+Invasion of Amonkhet
 Invasion of Azgol
 Invasion of Belenon
 Invasion of Dominaria
@@ -12041,6 +12067,7 @@ Jiwari, the Earth Aflame
 Jocasta, Automaton Avenger
 Jodah's Codex
 Jodah, the Unifier
+Joel, Resolute Survivor
 Johann's Stopgap
 Johann, Apprentice Sorcerer
 Johnny, Combo Player
@@ -12491,8 +12518,10 @@ Kindly Ancestor
 Kindly Customer
 Kindly Stranger
 Kindred Boon
+Kindred Charge
 Kindred Dominance
 Kindred Judgment
+Kindred Summons
 Kinetic Augur
 King Cheetah
 King Crab
@@ -12718,6 +12747,7 @@ Korozda Guildmage
 Korozda Monitor
 Korvold and the Noble Thief
 Korvold, Fae-Cursed King
+Koskun Falls
 Koskun Keep
 Koth of the Homestead
 Koth's Courier
@@ -12762,6 +12792,7 @@ Kraul Warrior
 Kraul Whipcracker
 Kraum, Ludevic's Opus
 Kraum, Violent Cacophony
+Krav, the Unredeemed
 Kraven the Hunter
 Kraven's Cats
 Kraven's Last Hunt
@@ -13102,6 +13133,7 @@ Leonardo, Big Brother
 Leonardo, Cutting Edge
 Leonardo, Sewer Samurai
 Leonardo, Worldly Warrior
+Leonardo, the Balance
 Leonin Abunas
 Leonin Armorguard
 Leonin Battlemage
@@ -13468,6 +13500,7 @@ Longshot Squad
 Longshot, Rebel Bowman
 Longstalk Brawl
 Longtusk Cub
+Lonis, Cryptozoologist
 Lookout's Dispersal
 Looming Altisaur
 Looming Hoverguard
@@ -14415,6 +14448,7 @@ Michelangelo, Improviser
 Michelangelo, Mutant BFF
 Michelangelo, On the Scene
 Michelangelo, Weirdness to 11
+Michelangelo, the Heart
 Michiko Konda, Truth Seeker
 Michiko's Reign of Truth
 Micromancer
@@ -14591,6 +14625,7 @@ Minotaur Sureshot
 Minotaur Tactician
 Minotaur Warrior
 Minotaur, Roxxon CEO
+Minsc & Boo, Timeless Heroes
 Minsc, Beloved Ranger
 Mintstrosity
 Minwu, White Mage
@@ -15675,6 +15710,7 @@ Niv-Mizzet, Guildpact
 Niv-Mizzet, Parun
 Niv-Mizzet, Visionary
 Niv-Mizzet, the Firemind
+Nivea, Beloved Battlemage
 Niveous Wisps
 Nivix Barrier
 Nivix Cyclops
@@ -16066,6 +16102,7 @@ On the Job
 On the Shoulders of Giants
 On the Trail
 Onakke Javelineer
+Onakke Oathkeeper
 Onakke Ogre
 Once and Future
 Ondu Champion
@@ -16282,6 +16319,7 @@ Otarian Juggernaut
 Otawara, Soaring City
 Oteclan Landmark
 Otepec Huntmaster
+Othelm, Sigardian Outcast
 Otherworld Atlas
 Otherworldly Gaze
 Otherworldly Journey
@@ -16399,6 +16437,7 @@ Pack's Disdain
 Pack's Favor
 Packsong Pup
 Pact of Negation
+Pact of the Serpent
 Pact of the Titan
 Pactdoll Terror
 Padeem, Consul of Innovation
@@ -17642,6 +17681,8 @@ Quillmane Baku
 Quintessential Katana
 Quintorius Kand
 Quintorius, Field Historian
+Quintorius, History Chaser
+Quintorius, Loremaster
 Quirion Beastcaller
 Quirion Druid
 Quirion Dryad
@@ -17773,6 +17814,7 @@ Rainveil Rejuvenator
 Raise Dead
 Raise the Alarm
 Raise the Draugr
+Raise the Palisade
 Raise the Past
 Raised by Giants
 Raised by Wolves
@@ -17823,6 +17865,7 @@ Rakshasa's Disdain
 Rakshasa's Secret
 Ral Zarek
 Ral Zarek, Guest Lecturer
+Ral and the Implicit Maze
 Ral's Dispersal
 Ral's Outburst
 Ral's Reinforcements
@@ -18629,6 +18672,7 @@ Rift Bolt
 Rift Sower
 Riftburst Hellion
 Riftstone Portal
+Riftsweeper
 Riftwing Cloudskate
 Rig for War
 Rigging Runner
@@ -20022,6 +20066,7 @@ Sentinel Sarah Lyons
 Sentinel Sliver
 Sentinel Spider
 Sentinel Totem
+Sentinel of Lost Lore
 Sentinel of the Eternal Watch
 Sentinel of the Nameless City
 Sentinel of the Pearl Trident
@@ -20487,6 +20532,7 @@ Shu Grain Caravan
 Shu Soldier-Farmers
 Shu Yun, the Silent Tempest
 Shuko
+Shuri's Fabricator
 Shuri, Vibranium Technologist
 Shuri, Wakandan Inventor
 Shuriken
@@ -20538,6 +20584,7 @@ Siegehorn Ceratops
 Siegfried, Famed Swordsman
 Sierra, Nuka's Biggest Fan
 Sif's Spearmaster
+Sifa Grent
 Sift
 Sifter Wurm
 Sifter of Skulls
@@ -20756,6 +20803,7 @@ Sith Sorcerer
 Sith Thoughtseeker
 Sith Wayfinder
 Sivitri Scarzam
+Sivitri, Dragon Master
 Sivriss, Nightmare Speaker
 Sivvi's Ruse
 Six-Sided Die
@@ -21288,6 +21336,7 @@ Sootstoke Kindler
 Sootwalkers
 Sophia, Dogged Detective
 Sophic Centaur
+Sophina, Spearsage Deserter
 Soramaro, First to Dream
 Soratami Cloud Chariot
 Soratami Cloudskater
@@ -21730,6 +21779,7 @@ Splicer's Skill
 Splinter's Technique
 Splinter, Hamato Yoshi
 Splinter, Radical Rat
+Splinter, the Mentor
 Splinterfright
 Splintering Wind
 Split Decision
@@ -21786,6 +21836,7 @@ Spring-Loaded Sawblades
 Springbloom Druid
 Springheart Nantuko
 Springing Tiger
+Springjack Pasture
 Springjaw Trap
 Springleaf Drum
 Springleaf Parade
@@ -22584,6 +22635,7 @@ Super-Skrull
 Super-Soldier Serum
 Superior Foes of Spider-Man
 Superior Numbers
+Superior Spider-Man
 Supernatural Rescue
 Supernatural Stamina
 Suplex
@@ -22842,6 +22894,7 @@ Sythis, Harvest's Hand
 Szarekh, the Silent King
 Szat's Will
 T'Chaka, Venerable King
+T'Challa, the Black Panther
 T'Pol, Vulcan Representative
 T-45 Power Armor
 TCRI Building
@@ -22998,10 +23051,12 @@ Target Minotaur
 Tariff
 Tarkir Duneshaper
 Tarmogoyf
+Tarmogoyf Nest
 Tarox Bladewing
 Tarpan
 Tarrian's Soulcleaver
 Tasha's Hideous Laughter
+Tasha, the Witch Queen
 Tasigur's Cruelty
 Tasigur, the Golden Fang
 Task Force
@@ -23395,6 +23450,7 @@ The Crowd Goes Wild
 The Cruelty of Gix
 The Crystal's Chosen
 The Darkhold
+The Darkness Crystal
 The Dawning Archaic
 The Death Star
 The Death of Gwen Stacy
@@ -23441,6 +23497,7 @@ The Goose Mother
 The Great Aurora
 The Great Goblin
 The Great Henge
+The Great Mound
 The Haunt of Hightower
 The Hive
 The Howling Commandos
@@ -25295,6 +25352,7 @@ Vessel of Nascency
 Vessel of Paramnesia
 Vessel of Volatility
 Vestige of Emrakul
+Vesuva
 Vesuvan Drifter
 Veteran Adventurer
 Veteran Armorer
@@ -25355,6 +25413,7 @@ Viashino Warrior
 Viashino Weaponsmith
 Vibrance
 Vibranium Energy Daggers
+Vibranium Mining Mech
 Vibranium Strike Gauntlets
 Vibrant Cityscape
 Vibrant Outburst
@@ -25645,6 +25704,7 @@ Voltaic Whip
 Volunteer Militia
 Vona's Hunger
 Vona, Butcher of Magan
+Voq, Torchbearer
 Voracious Cobra
 Voracious Fell Beast
 Voracious Greatshark
@@ -26140,6 +26200,7 @@ Wellwisher
 Werebear
 Werefox Bodyguard
 Werewolf Pack Leader
+Wernog, Rider's Chaplain
 Wesley Crusher, Starfleet Cadet
 West Wind Avatar
 Western Paladin

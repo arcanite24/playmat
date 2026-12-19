@@ -30,6 +30,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         loyalty: None,
         images: Default::default(),
         back: None,
+        cost: String::new(),
     };
     let effect = EffectDef::CreateTokenEffect {
         token,

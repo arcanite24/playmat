@@ -5,8 +5,6 @@
 use super::*;
 use crate::card::PutCards;
 
-const COUNTERS_HANDLER: &str = "TheDarknessCrystal.TheDarknessCrystalCountersEffect";
-
 pub const HANDLERS: &[Handler] = &[
     Handler::predicate("TheDarknessCrystal.TheDarknessCrystalPredicate", exiled_with_this),
     Handler::replacement(
@@ -16,7 +14,6 @@ pub const HANDLERS: &[Handler] = &[
         replace,
     ),
     Handler::effect("TheDarknessCrystal.TheDarknessCrystalReturnEffect", return_card),
-    Handler::replacement(COUNTERS_HANDLER, &[EventType::EntersBattlefield], counters_applies, counters_replace),
 ];
 
 /// Checks whether `id` is currently exiled with `source`.
@@ -58,41 +55,12 @@ fn return_card(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()
     if game.obj(card).zone != Zone::Exile {
         return Some(());
     }
-    let handler = serde_json::from_value(serde_json::json!(COUNTERS_HANDLER)).ok()?;
-    let static_eff = EffectDef::CardStatic {
-        handler,
-        args: Vec::new(),
-        effects: Vec::new(),
-        filters: Vec::new(),
-        abilities: Vec::new(),
-    };
-    let before_len = game.card_statics.len();
-    cx.run_on(game, d, &[static_eff], vec![Target::Obj(card)]);
-    let ts = (game.card_statics.len() > before_len)
-        .then(|| game.card_statics.last().map(|r| r.timestamp))
-        .flatten();
     let moved = put_cards(game, d, cx.controller(), &[card], PutCards::BattlefieldTapped);
-    if let Some(ts) = ts {
-        game.card_statics.retain(|r| r.timestamp != ts);
-    }
     if !moved {
         return None;
     }
-    (!d.stopped()).then_some(())
-}
-
-/// Applies once to the specific creature card entering from The Darkness Crystal's activated ability.
-fn counters_applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
-    let Some(id) = ev.target else { return false };
-    cx.left(game, 1) > 0
-        && matches!(cx.targets.first(), Some((Target::Obj(o), zcc)) if *o == id && game.obj(id).zcc <= zcc + 1)
-}
-
-/// Adds two +1/+1 counters as the creature enters.
-fn counters_replace(game: &mut Game, cx: &StaticCx, ev: &mut Event) -> bool {
-    if let Some(id) = ev.target {
-        add_counters_by(game, id, "+1/+1", 2, Some(cx.controller));
-        cx.set_left(game, 0);
+    if game.obj(card).zone == Zone::Battlefield {
+        add_entering_counters_by(game, card, "+1/+1", 2, Some(cx.controller()));
     }
-    false
+    (!d.stopped()).then_some(())
 }

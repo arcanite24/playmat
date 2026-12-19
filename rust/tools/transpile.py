@@ -40,7 +40,7 @@ KEYWORDS = {
     'HexproofAbility', 'ShroudAbility', 'IndestructibleAbility', 'WhiteManaAbility', 'BlueManaAbility', 'BlackManaAbility',
     'RedManaAbility', 'GreenManaAbility', 'ColorlessManaAbility', 'CanBlockOnlyFlyingAbility', 'CantBeBlockedSourceAbility', 'CantBlockAbility', 'DauntAbility',
     'IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility', 'SkulkAbility', 'IntimidateAbility', 'DecayedAbility', 'WitherAbility', 'InfectAbility',
-    'FearAbility', 'ShadowAbility', 'HorsemanshipAbility', 'SpaceflightAbility', 'SplitSecondAbility', 'PartnerAbility', 'FlankingAbility', 'PhasingAbility',
+    'FearAbility', 'ShadowAbility', 'HorsemanshipAbility', 'SpaceflightAbility', 'SplitSecondAbility', 'PartnerAbility', 'FlankingAbility', 'PhasingAbility', 'LivingMetalAbility',
     'UmbraArmorAbility', 'CompleatedAbility', 'DamageAsThoughNotBlockedAbility',
     'ConvokeAbility', 'DayboundAbility', 'NightboundAbility', 'AscendAbility',
     'StartYourEnginesAbility', 'StoriedAbility', 'BecomeDayAsEntersAbility',
@@ -1601,6 +1601,7 @@ MANA_BUILDERS_MORE = {
     # a Powerstone's: "can't be spent to cast a nonartifact spell" (abilities take it)
     'makeBuilder()': {'filter': [_ARTIFACT], 'any_abilities': True},
     'PowerstoneToken.makeBuilder()': {'filter': [_ARTIFACT], 'any_abilities': True},
+    'new PowerstoneTokenManaBuilder()': {'filter': [_ARTIFACT], 'any_abilities': True},
     'new PurpleDragonPunksManaBuilder()': {'filter': [_ARTIFACT], 'any_abilities': True},
     'new AutomatedArtificerManaBuilder()': {'filter': [_ARTIFACT], 'any_abilities': True},
     # Guidelight Optimizer: "an artifact spell or activate an ability"
@@ -1725,6 +1726,7 @@ TARGET_CLASSES = {
     'TargetCardInYourGraveyard': ('TargetCardInGraveyard', [{'p': 'owner', 'who': 'you'}]),
     'TargetCardInOpponentsGraveyard': ('TargetCardInGraveyard', [{'p': 'owner', 'who': 'opponent'}]),
     'TargetCardInASingleGraveyard': ('TargetCardInGraveyard', []),
+    'TargetCardInExile': ('TargetCardInExile', []),
 }
 # targets of players (no arguments)
 PLAYER_TARGETS = {'TargetAnyTarget', 'TargetPlayer', 'TargetOpponent', 'TargetPlayerOrPlaneswalker', 'TargetOpponentOrPlaneswalker'}
@@ -2745,12 +2747,16 @@ class Translator:
             return out
         if cls == 'TapXTargetCost' and not args:
             return {'class': 'TapXTargetCost', 'filter': [type_pred('ARTIFACT')]}
-        if cls == 'SacrificeXTargetCost' and len(args) == 2 and args[1].strip() == 'true':
+        if cls == 'SacrificeXTargetCost' and len(args) == 1:
             return {'class': cls, 'filter': self.filter(args[0])}
-        # (filter, false): only spells' (Eliminate the Competition, Immoral Bargain), announced and paid as the
-        # additional cost is ("Sacrifice X creatures"; an activated ability's form has one argument)
-        if cls == 'SacrificeXTargetCost' and len(args) == 2 and args[1].strip() == 'false':
+        if cls == 'SacrificeXTargetCost' and len(args) == 2 and args[1].strip() in ('true', 'false'):
             return {'class': cls, 'filter': self.filter(args[0])}
+        if cls == 'SacrificeXTargetCost' and len(args) == 3 and args[1].strip() in ('true', 'false') \
+                and re.fullmatch(r'\d+', args[2].strip()):
+            out = {'class': cls, 'filter': self.filter(args[0])}
+            if int(args[2].strip()) > 0:
+                out['min'] = int(args[2].strip())
+            return out
         if cls == 'SacrificeTargetCost' and len(args) == 1:
             return {'class': cls, 'filter': self.filter(args[0])}
         if cls == 'SacrificeTargetCost' and len(args) == 2 and re.fullmatch(r'\d+', args[0].strip()):
@@ -5407,14 +5413,33 @@ class Translator:
         # looking at or revealing the top card only changes what players see
         if cls == 'LookAtTopCardOfLibraryAnyTimeEffect' and args in ([], ['Duration.WhileOnBattlefield']):
             return {'class': cls}
+        if cls == 'LoseHalfLifeEffect' and not args:
+            return {'class': cls}
         # "creatures can't attack you (or planeswalkers you control) unless their controller pays {1} for each", as a
         # static (a `ConditionalReplacementEffect` around it: while the condition holds)
-        if cls == 'CantAttackYouUnlessPayAllEffect' and len(args) in (2, 3) and args[0] == 'Duration.WhileOnBattlefield' \
-                and (c := re.fullmatch(r'new ManaCostsImpl(?:<>)?\("(\{[^"]*\})"\)', args[1])) \
+        if cls == 'CantAttackYouUnlessPayAllEffect' and len(args) in (2, 3, 4) \
+                and args[0] in ('Duration.WhileOnBattlefield', 'Duration.UntilYourNextTurn') \
                 and (len(args) == 2 or args[2] in ('CantAttackYouUnlessPayAllEffect.Scope.YOU_ONLY',
-                                                   'CantAttackYouUnlessPayAllEffect.Scope.YOU_AND_CONTROLLED_PLANESWALKERS')):
-            return {'class': cls, 'cost': c.group(1),
-                    'planeswalkers': len(args) == 3 and args[2].endswith('YOU_AND_CONTROLLED_PLANESWALKERS')}
+                                                   'CantAttackYouUnlessPayAllEffect.Scope.YOU_AND_CONTROLLED_PLANESWALKERS',
+                                                   'CantAttackYouUnlessPayAllEffect.Scope.CONTROLLED_PLANESWALKERS_ONLY')):
+            c = re.fullmatch(r'new ManaCostsImpl(?:<>)?\("(\{[^"]*\})"\)', args[1])
+            g = re.fullmatch(r'new GenericManaCost\((\d+)\)', args[1])
+            lf = re.fullmatch(r'new PayLifeCost\((\d+)\)', args[1])
+            if c or g or lf:
+                out = {
+                    'class': cls,
+                    'cost': c.group(1) if c else (f'{{{g.group(1)}}}' if g else ''),
+                    'planeswalkers': len(args) >= 3 and args[2].endswith('YOU_AND_CONTROLLED_PLANESWALKERS'),
+                }
+                if len(args) >= 3 and args[2].endswith('CONTROLLED_PLANESWALKERS_ONLY'):
+                    out['only_planeswalkers'] = True
+                if lf:
+                    out['life'] = int(lf.group(1))
+                if args[0] == 'Duration.UntilYourNextTurn':
+                    out['until_your_next_turn'] = True
+                if len(args) == 4:
+                    out['filter'] = self.filter(args[3])
+                return out
         if cls == 'ConditionalReplacementEffect' and len(args) == 2 \
                 and args[0].startswith('new CantAttackYouUnlessPayAllEffect('):
             e = self.effect(args[0])
@@ -6236,6 +6261,8 @@ class Translator:
         return out
 
     def ability(self, expr):
+        if re.fullmatch(r'PartnerVariantType\.\w+\.makeAbility\(\)', expr.strip()):
+            return {'class': 'PartnerAbility', 'java': 'PartnerVariantAbility'}
         # a card's own activated ability class that is only a sorcery-speed one (Undercity Necrolisk's, there for its
         # rule text's order)
         if (m := re.fullmatch(r'new (\w+)\((.*)\)', expr.strip(), re.S)) and balanced(expr.strip()) \
@@ -6772,7 +6799,7 @@ class Translator:
                 return {'class': 'ChosenColorManaAbility', 'java': cls, 'amount': 1}
             if (n := re.fullmatch(r'new AddConditionalManaChosenColorEffect\((\d+),new SunkenCitadelManaBuilder\(\)\)', canonical(args[1]))):
                 return {'class': 'ChosenColorManaAbility', 'java': cls, 'amount': int(n.group(1)), 'land_abilities': True}
-        if cls in ('ChooseABackgroundAbility', 'DoctorsCompanionAbility') and not args:
+        if cls in ('ChooseABackgroundAbility', 'DoctorsCompanionAbility', 'CanBeYourCommanderAbility') and not args:
             return {'class': 'PartnerAbility', 'java': cls}
         if cls in ('IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility') \
                 and args in (['true'], ['false']):
@@ -7150,18 +7177,21 @@ class Translator:
             expanded = self.expand_effects(args[0])
             if len(expanded) > 1 or (expanded and 'CompoundAbility' in args[0]):
                 return {'class': 'SimpleStaticAbility', 'java': cls, 'effects': expanded}
-        # "you may have this enter as a copy of …" (`EntersBattlefieldAbility(copyEffect, true[, condition, text, text])`)
-        if cls == 'EntersBattlefieldAbility' and len(args) in (2, 5) and args[1].strip() == 'true':
+        if cls == 'EntersBattlefieldAbility' and args == ['new MockingbirdEffect()', 'true']:
+            return {'class': cls, 'effects': [{'class': 'MockingbirdEffect'}]}
+        # "you may have this enter with ..." (`EntersBattlefieldAbility(effect, true[, condition, text, text])`)
+        if cls == 'EntersBattlefieldAbility' and len(args) in (2, 5) and args[1].strip() in ('true', 'false'):
+            opt = args[1].strip() == 'true'
             e = self.vars.get(args[0].strip())
-            if not isinstance(e, dict) and re.match(r'new CopyPermanentEffect\(', args[0].strip()):
+            if not isinstance(e, dict):
                 e = self.effect(args[0])
-            if isinstance(e, dict) and e.get('class') == 'CopyPermanentEffect':
+            if isinstance(e, dict):
                 out = {'class': cls, 'effects': [e]}
+                if opt and e.get('class') not in ('CopyPermanentEffect', 'MockingbirdEffect'):
+                    out['optional'] = True
                 if len(args) == 5 and args[2].strip() != 'null':
                     out['condition'] = self.condition(args[2])
                 return out
-        if cls == 'EntersBattlefieldAbility' and args == ['new MockingbirdEffect()', 'true']:
-            return {'class': cls, 'effects': [{'class': 'MockingbirdEffect'}]}
         if cls == 'EntersBattlefieldAbility' and len(args) == 2 and re.fullmatch(r'"[^"]*"(?:\s*\+\s*"[^"]*")*', args[1].strip()):
             return {'class': cls, 'effects': [self.effect(args[0])]}
         # (its text a string constant of the card's: Shambling Ghoul)
@@ -11265,7 +11295,11 @@ def ability_statement(t, st, added):
             holder.setdefault('targets', []).append(t.target(m.group(3)))
         elif holder['class'] in ('AlternativeCostSourceAbility', 'FlashbackAbility') or (
                 holder['class'] == 'BuybackAbility' and not holder.get('cost')):
-            holder.setdefault('costs', []).append(t.cost(m.group(3)))
+            c = t.cost(m.group(3))
+            if holder['class'] == 'FlashbackAbility' and c.get('class') == 'ManaCost':
+                holder['cost'] = (holder.get('cost') or '') + c['cost']
+            else:
+                holder.setdefault('costs', []).append(c)
         else:
             if not isinstance(holder.setdefault('cost', []), list):
                 # a keyword's own mana cost (flashback "{2}{R}") with another cost added
@@ -12090,6 +12124,8 @@ def token(cls):
             out[n.group(1)] = int(n.group(2))
         elif (n := re.fullmatch(r'(?:this\.)?startingLoyalty=(\d+)', st)):
             out['loyalty'] = int(n.group(1))
+        elif (n := re.fullmatch(r'(?:this\.)?manaCost=new ManaCostsImpl<>\("([^"]*)"\)', st)):
+            out['cost'] = n.group(1)
         # a double-faced token's back face (the Incubator's Phyrexian)
         elif (n := re.fullmatch(r'(?:this\.)?backFace=new (\w+Token)\(\)', st)):
             out['back'] = token(n.group(1))
@@ -13039,9 +13075,6 @@ def translate_card(name, subtypes, facts):
         card['set'] = EXTRA[card['name']]['set']
     granted_rules(card)
     reflexive_rules(card)
-    # a creature type chosen as a spell resolves: the engine asks only as a permanent enters (Crippling Fear)
-    if 'ChooseCreatureTypeEffect' in json.dumps(card.get('spell')):
-        raise Unsupported('effect ChooseCreatureTypeEffect on a spell')
     that_player_names(card)
     defending_player_targets(card)
     copies_spells_only(card)

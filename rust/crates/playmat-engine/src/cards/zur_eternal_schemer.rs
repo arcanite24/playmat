@@ -29,6 +29,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         loyalty: None,
         images: Default::default(),
         back: None,
+        cost: String::new(),
     };
     // `Duration::WhileOnBattlefield` takes the non-EoT, non-UntilYourNextTurn branch in `BecomesCreatureTargetEffect`,
     // saving `printed_def` so the change lasts until the target leaves the battlefield.

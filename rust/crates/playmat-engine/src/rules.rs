@@ -378,6 +378,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             game.attacks_opponent.retain(|(s, _)| *s != active);
             game.delayed_triggers.retain(|t| t.until_your_next_turn != Some(active));
             game.flash_until_next_turn.retain(|(s, _, _)| *s != active);
+            game.attack_taxes_until_your_next_turn.retain(|(s, ..)| *s != active);
             game.max_hand_mods.retain(|(_, _, _, s)| *s != active);
             game.player_abilities_until_next_turn.retain(|(s, _, _)| *s != active);
             game.goaded.retain(|(_, _, goader)| *goader != active);
@@ -2812,8 +2813,11 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         CostDef::TapTargetCost { filter, amount } | CostDef::UntapTargetCost { filter, amount } => {
             matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count() >= *amount
         }
-        CostDef::SacrificeXTargetCost { .. }
-        | CostDef::SacrificeAnyNumberCopyCost { .. }
+        CostDef::SacrificeXTargetCost { filter, min } => {
+            *min == 0
+                || matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count() >= *min
+        }
+        CostDef::SacrificeAnyNumberCopyCost { .. }
         | CostDef::TapXTargetCost { .. }
         | CostDef::RemoveXCountersSourceCost { .. }
         | CostDef::PayVariableLifeCost { .. }
@@ -3175,7 +3179,7 @@ fn sacrifice_x_reduction(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> O
             if effects.contains(&EffectDef::RottenmouthViperCostReductionEffect))
     });
     def.spell.costs.iter().find_map(|c| match c {
-        CostDef::SacrificeXTargetCost { filter } if reduces => {
+        CostDef::SacrificeXTargetCost { filter, .. } if reduces => {
             Some(matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count())
         }
         _ => None,
@@ -6954,15 +6958,18 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     // `handleOtherXCosts`: a `SacrificeXTargetCost`'s X is announced before targets (asked only with a choice)
     let mut sacrifice_x = None;
     for c in &def.spell.costs {
-        if let CostDef::SacrificeXTargetCost { filter } = c {
+        if let CostDef::SacrificeXTargetCost { filter, min } = c {
             let max = matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count();
-            let n = if max == 0 {
-                0
+            if max < *min {
+                return false;
+            }
+            let n = if max <= *min {
+                *min
             } else {
-                let q = Query::Amount { min: 0, max: max as i32 };
+                let q = Query::Amount { min: *min as i32, max: max as i32 };
                 loop {
                     match ask(game, d, seat, &q) {
-                        Answer::Int(n) if (0..=max as i32).contains(&n) => break n as usize,
+                        Answer::Int(n) if (*min as i32..=max as i32).contains(&n) => break n as usize,
                         Answer::Bool(false) | Answer::Stop => return false,
                         _ => {}
                     }
@@ -8233,6 +8240,7 @@ fn choose_targets_of_modes(
         }
         if matches!(t, TargetDef::TargetAnyTarget { not_first: true, .. })
             || matches!(t, TargetDef::TargetPermanent { filter, .. } | TargetDef::TargetCardInGraveyard { filter, .. }
+                | TargetDef::TargetCardInExile { filter, .. }
                 if filter.0.contains(&Pred::ControlledByFirstTarget) || filter.0.contains(&Pred::AnotherTarget)
                     || filter.0.iter().any(|p| matches!(p, Pred::Card { .. })))
         {
@@ -8759,6 +8767,29 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
             loop {
                 match ask(game, d, seat, &Query::Amount { min: 0, max }) {
                     Answer::Int(n) if (0..=max).contains(&n) => break n,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
+            }
+        };
+        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            top.x = x;
+        }
+    }
+    if let Some(CostDef::SacrificeXTargetCost { filter, min }) =
+        costs.iter().find(|c| matches!(c, CostDef::SacrificeXTargetCost { .. }))
+    {
+        let max =
+            matching(game, filter, seat, id).into_iter().filter(|p| game.obj(*p).controller == seat).count() as i32;
+        if max < *min as i32 {
+            return false;
+        }
+        let x = if max <= *min as i32 {
+            *min as i32
+        } else {
+            loop {
+                match ask(game, d, seat, &Query::Amount { min: *min as i32, max }) {
+                    Answer::Int(n) if (*min as i32..=max).contains(&n) => break n,
                     Answer::Bool(false) | Answer::Stop => return false,
                     _ => {}
                 }
@@ -10085,8 +10116,15 @@ fn pay_cost_att(
             let zcc = game.obj(id).zcc;
             game.exiled_for_source.push((id, zcc, o));
         }
-        // announced and paid as a `SacrificeTargetCost` in `cast_with`
-        CostDef::SacrificeXTargetCost { .. } => {}
+        // spells announce and pay as a `SacrificeTargetCost` in `cast_with`; activated abilities pay X here
+        CostDef::SacrificeXTargetCost { filter, .. } => {
+            let x = game.stack.last().map_or(0, |t| t.x).max(0) as usize;
+            if x > 0
+                && !pay_cost(game, d, seat, id, &CostDef::SacrificeTargetCost { filter: filter.clone(), amount: x })
+            {
+                return false;
+            }
+        }
         CostDef::DiscardCardCost { filter, amount, different_names, random } => {
             let hand = game.player(seat).hand.clone();
             let possible: Vec<ObjId> =
@@ -10927,6 +10965,7 @@ fn choose_target_by(
 /// reads this target's choices so far
 fn own_target_class(def: &TargetDef) -> bool {
     matches!(def, TargetDef::TargetPermanent { filter, .. } | TargetDef::TargetCardInGraveyard { filter, .. }
+        | TargetDef::TargetCardInExile { filter, .. }
         if filter.0.iter().any(|p| matches!(p, Pred::Card { .. } | Pred::ManaValueUnlikeChosen)))
 }
 
@@ -11300,6 +11339,9 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
             }
             (Vec::new(), objs)
         }
+        TargetDef::TargetCardInExile { filter, .. } => {
+            (Vec::new(), game.exile.iter().copied().filter(|c| game.filter_matches(filter, seat, src, *c)).collect())
+        }
     }
 }
 
@@ -11527,6 +11569,7 @@ fn target_counts(def: &TargetDef) -> (usize, usize) {
     match def {
         TargetDef::TargetPermanent { min, max, .. }
         | TargetDef::TargetCardInGraveyard { min, max, .. }
+        | TargetDef::TargetCardInExile { min, max, .. }
         | TargetDef::TargetStackAbility { min, max }
         | TargetDef::TargetSpell { min, max, .. }
         | TargetDef::TargetSpellOrPermanent { min, max, .. }
@@ -14066,6 +14109,28 @@ pub(crate) fn refresh_becomes(game: &mut Game) {
                 o.becomes_base = Some(base);
                 o.becomes_auras = ids;
                 o.def = Arc::new(def);
+            }
+            continue;
+        }
+        // living metal: as long as it's your turn, this Vehicle is also a creature (layer 4)
+        let living_metal = base.abilities.iter().any(|a| matches!(a, AbilityDef::LivingMetalAbility));
+        if living_metal && o.becomes_auras.is_empty() && found.is_none() {
+            let holds = lost.is_none() && game.active == Some(o.controller);
+            let applied = o.becomes_base.is_some();
+            if holds && !applied {
+                let mut def = (*base).clone();
+                for t in [CardType::Artifact, CardType::Creature] {
+                    if !def.types.contains(&t) {
+                        def.types.push(t);
+                    }
+                }
+                let o = game.obj_mut(id);
+                o.becomes_base = Some(base);
+                o.def = Arc::new(def);
+            } else if !holds && applied {
+                let o = game.obj_mut(id);
+                o.def = o.becomes_base.take().unwrap();
+                remove_from_combat(game, id);
             }
             continue;
         }
@@ -19145,7 +19210,7 @@ fn apply_each_effect(
             | EffectDef::PlayFromTopOfLibraryEffect { .. }
             | EffectDef::LookAtTopCardOfLibraryAnyTimeEffect
             | EffectDef::LookAtOpponentFaceDownCreaturesAnyTimeEffect
-            | EffectDef::CantAttackYouUnlessPayAllEffect { .. }
+            | EffectDef::CantAttackYouUnlessPayAllEffect { until_your_next_turn: false, .. }
             | EffectDef::CantBlockUnlessPayManaAllEffect { .. }
             | EffectDef::CastFromGraveyardOnceEffect { .. }
             | EffectDef::CastFromHandWithoutPayingManaCostEffect { .. }
@@ -19165,6 +19230,45 @@ fn apply_each_effect(
             | EffectDef::ChooseCreatureEffect { .. }
             | EffectDef::SpellCostReductionSourceEffect { .. }
             | EffectDef::SpellCostIncreaseSourceEffect { .. } => {}
+            EffectDef::CantAttackYouUnlessPayAllEffect {
+                cost,
+                planeswalkers,
+                only_planeswalkers,
+                life,
+                until_your_next_turn: true,
+                filter,
+                ..
+            } => {
+                game.attack_taxes_until_your_next_turn.push((
+                    controller,
+                    cost.clone(),
+                    *life,
+                    *planeswalkers,
+                    *only_planeswalkers,
+                    filter.clone(),
+                    source.0,
+                ));
+            }
+            EffectDef::LoseHalfLifeEffect => {
+                let amount = (game.player(controller).life + 1) / 2;
+                if amount > 0 {
+                    lose_life(game, controller, amount);
+                }
+            }
+            EffectDef::ChooseCreatureTypeEffect { only } => {
+                let q = Query::Choice { message: "Choose a creature type".into(), choices: only.clone() };
+                let chosen = loop {
+                    match ask(game, d, controller, &q) {
+                        Answer::Text(t) => break t,
+                        Answer::Stop => return,
+                        _ => {}
+                    }
+                };
+                if game.obj(source.0).zone == Zone::Battlefield {
+                    game.obj_mut(source.0).add_info("chosen type", &format!("Chosen type: {}", chosen));
+                }
+                game.obj_mut(source.0).chosen_type = Some(chosen);
+            }
             EffectDef::SpellsCostReductionControllerEffect {
                 amount,
                 filter,
@@ -21341,6 +21445,7 @@ fn apply_each_effect(
                         loyalty: None,
                         images: Default::default(),
                         back: None,
+                        cost: String::new(),
                     };
                     let old = game.obj(src).def.clone();
                     let def = becomes_creature(&old, &token, true);
@@ -23582,9 +23687,12 @@ fn apply_each_effect(
                 }
             }
             EffectDef::ReturnToHandFromBattlefieldAllEffect { filter } => {
-                for o in matching(game, filter, controller, source.0) {
+                let ids = matching(game, filter, controller, source.0);
+                let prev = std::mem::replace(&mut game.lookback, game.battlefield.iter().copied().collect());
+                for o in ids {
                     game.move_to(o, Zone::Hand);
                 }
+                game.lookback = prev;
             }
             EffectDef::DiscardHandControllerEffect => {
                 for c in game.player(controller).hand.clone() {
@@ -23838,7 +23946,6 @@ fn apply_each_effect(
             | EffectDef::TenaciousUnderdogEffect
             | EffectDef::BoostAllEffect { .. }
             | EffectDef::ChooseBasicLandTypeEffect
-            | EffectDef::ChooseCreatureTypeEffect { .. }
             | EffectDef::ChooseModeEffect { .. }
             | EffectDef::CavernOfSoulsCantCounterEffect
             | EffectDef::MultiversalPassagePassageEffect
@@ -26213,16 +26320,24 @@ fn enter_as_copy(game: &mut Game, d: &mut dyn Decider, id: ObjId, controller: Se
     // a copy of a Mockingbird has the replacement again, a new one Java hasn't applied yet: it asks again
     loop {
         let def = game.obj(id).def.clone();
-        let Some((rule, copy_of)) = def.abilities.iter().find_map(|a| match a {
+        let Some((rule, copy_of, tap_too)) = def.abilities.iter().find_map(|a| match a {
             AbilityDef::EntersBattlefieldAbility { effects, rule, .. }
                 if matches!(effects.as_slice(), [EffectDef::MockingbirdEffect]) =>
             {
-                Some((rule.clone(), None))
+                Some((rule.clone(), None, false))
             }
-            AbilityDef::EntersBattlefieldAbility { effects, rule, condition }
+            AbilityDef::EntersBattlefieldAbility { effects, rule, condition, .. }
                 if matches!(effects.as_slice(), [EffectDef::CopyPermanentEffect { .. }]) =>
             {
-                Some((rule.clone(), Some((effects[0].clone(), condition.clone()))))
+                Some((rule.clone(), Some((effects[0].clone(), condition.clone())), false))
+            }
+            AbilityDef::EntersBattlefieldAbility { effects, rule, condition, .. }
+                if matches!(
+                    effects.as_slice(),
+                    [EffectDef::TapSourceEffect, EffectDef::CopyPermanentEffect { .. }]
+                ) =>
+            {
+                Some((rule.clone(), Some((effects[1].clone(), condition.clone())), true))
             }
             _ => None,
         }) else {
@@ -26237,6 +26352,9 @@ fn enter_as_copy(game: &mut Game, d: &mut dyn Decider, id: ObjId, controller: Se
         let q = Query::YesNo { message: format!("Use effect of {}?", def.name) };
         if ask(game, d, controller, &q) != Answer::Bool(true) {
             return;
+        }
+        if tap_too {
+            game.obj_mut(id).tapped = true;
         }
         let spent = if cast { game.obj(id).mana_spent } else { 0 };
         let possible: Vec<ObjId> = match &copy_of {
@@ -26402,6 +26520,7 @@ fn apply_copy_applier(
         copy.abilities.push(AbilityDef::EntersBattlefieldAbility {
             effects: vec![EffectDef::AddCountersSourceEffect { counter, amount: None }],
             condition: None,
+            optional: false,
             rule: c.rule.clone(),
         });
     }
@@ -27427,8 +27546,20 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         }
     }
     game.entering_from_hand = None;
-    for a in &def.abilities {
-        if let AbilityDef::EntersBattlefieldAbility { effects, condition, .. } = a {
+    let mut ran_enters = 0usize;
+    let mut guard = 0usize;
+    loop {
+        let cur_def = game.obj(id).def.clone();
+        let Some(a) = cur_def.abilities.get(ran_enters).cloned() else {
+            break;
+        };
+        ran_enters += 1;
+        if let AbilityDef::EntersBattlefieldAbility { effects, condition, optional, .. } = &a {
+            // `enter_as_copy` already prompted and applied these
+            if effects.iter().any(|e| matches!(e, EffectDef::CopyPermanentEffect { .. } | EffectDef::MockingbirdEffect))
+            {
+                continue;
+            }
             // Java checks it as the permanent enters (`EntersBattlefieldEffect`, a replacement): it isn't on the
             // battlefield yet, so it doesn't count itself (Hive of the Eye Tyrant's "two or more other lands")
             let holds = condition.as_ref().is_none_or(|c| {
@@ -27444,6 +27575,12 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 holds
             });
             if holds {
+                if *optional {
+                    let q = Query::YesNo { message: format!("Use effect of {}?", game.obj(id).name()) };
+                    if ask(game, d, controller, &q) != Answer::Bool(true) {
+                        continue;
+                    }
+                }
                 let mut item = StackItem::spell(id, controller);
                 item.x = game.obj(id).cast_x;
                 item.kicked = kicked;
@@ -27464,7 +27601,17 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                         *a = Amount::Fixed(n);
                     }
                 }
+                let before_copied = game.obj(id).copied_def.clone();
                 apply_effects(game, d, &item, &effects, &[], (id, zcc));
+                let changed = match (&before_copied, &game.obj(id).copied_def) {
+                    (Some(a), Some(b)) => !Arc::ptr_eq(a, b),
+                    (None, Some(_)) => true,
+                    _ => false,
+                };
+                if changed && guard < 16 {
+                    guard += 1;
+                    ran_enters = 0;
+                }
             }
         }
     }
@@ -29993,24 +30140,50 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     }
 }
 
+enum AttackTax {
+    Mana(String),
+    Life(i32),
+}
+
 /// The costs to attack `defender` (or its planeswalker `pw`) with `id`: `CantAttackYouUnlessPayAllEffect`s of the
-/// defending player's permanents that apply, in battlefield order
-fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>) -> Vec<String> {
+/// defending player's permanents that apply, in battlefield order, plus floating `UntilYourNextTurn` taxes.
+fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>) -> Vec<AttackTax> {
     let mut out = Vec::new();
+    let applies = |pw: Option<(ObjId, u32)>, planeswalkers: bool, only_planeswalkers: bool| {
+        if only_planeswalkers {
+            pw.is_some()
+        } else {
+            pw.is_none() || planeswalkers
+        }
+    };
     game.any_static(|g, src, e| {
-        if let EffectDef::CantAttackYouUnlessPayAllEffect { cost, generic, planeswalkers, filter, condition } = e {
+        if let EffectDef::CantAttackYouUnlessPayAllEffect {
+            cost,
+            generic,
+            planeswalkers,
+            only_planeswalkers,
+            life,
+            until_your_next_turn: false,
+            filter,
+            condition,
+        } = e
+        {
             let you = g.obj(src).controller;
             if you == defender
-                && (pw.is_none() || *planeswalkers)
+                && applies(pw, *planeswalkers, *only_planeswalkers)
                 && (filter.0.is_empty() || g.filter_matches(filter, you, Some(src), id))
                 && g.condition_holds(condition.as_ref(), you, src)
             {
-                match generic {
-                    None => out.push(cost.clone()),
-                    Some(a) => {
-                        let n = g.value(a, you, src, 0);
-                        if n > 0 {
-                            out.push(format!("{{{n}}}"));
+                if *life > 0 {
+                    out.push(AttackTax::Life(*life));
+                } else {
+                    match generic {
+                        None => out.push(AttackTax::Mana(cost.clone())),
+                        Some(a) => {
+                            let n = g.value(a, you, src, 0);
+                            if n > 0 {
+                                out.push(AttackTax::Mana(format!("{{{n}}}")));
+                            }
                         }
                     }
                 }
@@ -30019,11 +30192,23 @@ fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>
         // its own "can't attack unless you pay" (Qal Sisma Behemoth)
         if let EffectDef::CantAttackBlockUnlessPaysSourceEffect { cost, attack: true, attached, .. } = e {
             if if *attached { g.attached(src) == Some(id) } else { src == id } {
-                out.push(cost.clone());
+                out.push(AttackTax::Mana(cost.clone()));
             }
         }
         false
     });
+    for (you, cost, life, planeswalkers, only_planeswalkers, filter, src) in &game.attack_taxes_until_your_next_turn {
+        if *you == defender
+            && applies(pw, *planeswalkers, *only_planeswalkers)
+            && (filter.0.is_empty() || game.filter_matches(filter, *you, Some(*src), id))
+        {
+            if *life > 0 {
+                out.push(AttackTax::Life(*life));
+            } else {
+                out.push(AttackTax::Mana(cost.clone()));
+            }
+        }
+    }
     out
 }
 
@@ -30038,27 +30223,48 @@ fn pay_attack_taxes(
     defender: Seat,
     pw: Option<(ObjId, u32)>,
 ) -> Option<bool> {
-    for cost in attack_taxes(game, id, defender, pw) {
-        let mana = ability_mana_cost(&[CostDef::ManaCost { cost }]);
-        let q = Query::YesNo { message: format!("Pay {} to attack?", mana.text) };
-        let yes = loop {
-            match ask(game, d, seat, &q) {
-                Answer::Bool(b) => break b,
-                Answer::Stop => return None,
-                _ => {}
+    for tax in attack_taxes(game, id, defender, pw) {
+        match tax {
+            AttackTax::Life(amount) => {
+                if game.player(seat).life < amount {
+                    return Some(false);
+                }
+                let q = Query::YesNo { message: format!("Pay {amount} life to attack?") };
+                let yes = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return None,
+                        _ => {}
+                    }
+                };
+                if !yes {
+                    return Some(false);
+                }
+                lose_life(game, seat, amount);
             }
-        };
-        // `payOrRollback`: a payment given up part way is undone (the lands tapped for it untap)
-        let before = yes.then(|| game.clone());
-        let paid = yes && pay_mana(game, d, seat, &mana);
-        if d.stopped() {
-            return None;
-        }
-        if !paid {
-            if let Some(before) = before {
-                *game = before;
+            AttackTax::Mana(cost) => {
+                let mana = ability_mana_cost(&[CostDef::ManaCost { cost }]);
+                let q = Query::YesNo { message: format!("Pay {} to attack?", mana.text) };
+                let yes = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return None,
+                        _ => {}
+                    }
+                };
+                // `payOrRollback`: a payment given up part way is undone (the lands tapped for it untap)
+                let before = yes.then(|| game.clone());
+                let paid = yes && pay_mana(game, d, seat, &mana);
+                if d.stopped() {
+                    return None;
+                }
+                if !paid {
+                    if let Some(before) = before {
+                        *game = before;
+                    }
+                    return Some(false);
+                }
             }
-            return Some(false);
         }
     }
     Some(true)
@@ -31909,6 +32115,7 @@ fn transform(game: &mut Game, id: ObjId) {
     }
     match o.front.take() {
         Some(front) => {
+            o.becomes_base = None;
             o.def = front;
         }
         None => {
@@ -31917,6 +32124,7 @@ fn transform(game: &mut Game, id: ObjId) {
             let mdfc = o.def.back.clone().filter(|b| b.is_permanent_card() && o.def.is_permanent_card());
             match o.def.transform_back.clone().or(mdfc) {
                 Some(back) => {
+                    o.becomes_base = None;
                     o.front = Some(std::mem::replace(&mut o.def, back));
                     o.transformed_in_place = true;
                 }

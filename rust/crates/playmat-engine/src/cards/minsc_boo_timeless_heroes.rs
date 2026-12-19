@@ -39,7 +39,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         count: None,
     };
     let delayed = Delayed {
-        rule: "deals X damage to any target, where X is that creature's power. If the sacrificed creature was a Hamster, draw X cards".into(),
+        rule: "Deals X damage to any target, where X is that creature's power. If the sacrificed creature was a Hamster, draw X cards.".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects,

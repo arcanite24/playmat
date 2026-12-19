@@ -45,6 +45,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                     amount: None,
                 }],
                 condition: None,
+                optional: false,
                 rule: String::new(),
             });
         }

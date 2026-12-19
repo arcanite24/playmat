@@ -1460,6 +1460,9 @@ pub struct Game {
     /// "until your next turn, you may cast spells of the filter as though they had flash": the player, the filter,
     /// the effect's source (Teferi, Time Raveler's +1)
     pub flash_until_next_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
+    /// "until your next turn, creatures can't attack you unless their controller pays ...": `(controller, cost, life,
+    /// planeswalkers, only_planeswalkers, filter, src)` (Forbidding Spirit, Sivitri, Summon: Yojimbo)
+    pub attack_taxes_until_your_next_turn: Vec<(Seat, String, i32, bool, bool, crate::card::Filter, ObjId)>,
     /// "you gain <ability> until your next turn" (`GainAbilityControllerEffect`, The One Ring): player, ability, source
     pub player_abilities_until_next_turn: Vec<(Seat, crate::card::AbilityDef, ObjId)>,
     /// `BecomesColorTargetEffect` overrides: `(target, zcc, colors, retain, until_eot)`
@@ -2075,6 +2078,7 @@ impl Game {
             no_lifegain_turn: None,
             attach_entering: None,
             flash_until_next_turn: Vec::new(),
+            attack_taxes_until_your_next_turn: Vec::new(),
             player_abilities_until_next_turn: Vec::new(),
             color_overrides: Vec::new(),
             goaded: Vec::new(),
@@ -6185,7 +6189,10 @@ impl Game {
             }
             fired
         } else if from == Zone::Battlefield && zone != Zone::Battlefield {
-            let sources: Vec<ObjId> = self.battlefield.iter().copied().chain(self.delayed_holders()).collect();
+            let mut sources: Vec<ObjId> =
+                self.lookback.iter().copied().filter(|o| !self.battlefield.contains(o)).collect();
+            sources.extend(self.battlefield.iter().copied());
+            sources.extend(self.delayed_holders());
             self.triggers(sources, |g, src, you, t| match t {
                 Trigger::LeavesBattlefield | Trigger::EntersOrLeaves => src == id,
                 Trigger::LeavesAll { filter, to_hand } => {
