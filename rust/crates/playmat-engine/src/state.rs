@@ -2919,6 +2919,8 @@ impl Game {
             if let Some(types) = crate::rules::cards::card_types(self, id) {
                 return types.contains(&t);
             }
+        } else if crate::rules::cards::has_type_any_zone(self, id, t) {
+            return true;
         }
         o.is(t)
     }
@@ -3624,6 +3626,18 @@ impl Game {
                 player,
                 ..GameEvent::new(EventKind::Attached)
             });
+        }
+        let att_controller = self.obj(id).controller;
+        let sources = self.trigger_sources();
+        let fired = self.triggers(sources, |_, _, you, t| match t {
+            Trigger::Attached { who } => who.is_empty() || Game::whose(who, you, att_controller),
+            _ => false,
+        });
+        for mut t in fired {
+            t.entering = Some(id);
+            t.targets = vec![vec![Target::Obj(to)]];
+            t.target_zcc = vec![vec![zcc]];
+            self.pending.push(t);
         }
     }
 
@@ -5813,7 +5827,12 @@ impl Game {
                 fired.retain(|t| from.contains(&t.card));
             }
             for t in fired.iter_mut() {
-                if matches!(self.trigger_of(t), Some(Trigger::DiesAll { .. })) {
+                let is_dies_all = match self.trigger_of(t) {
+                    Some(Trigger::DiesAll { .. }) => true,
+                    Some(Trigger::Or { ts }) => ts.iter().any(|x| matches!(x, Trigger::DiesAll { .. })),
+                    _ => false,
+                };
+                if is_dies_all {
                     t.died = Some((id, died_controller));
                 }
                 if matches!(self.trigger_of(t), Some(Trigger::ModularDies)) {
@@ -5911,6 +5930,17 @@ impl Game {
                     }
                     _ => {}
                 }
+            }
+            if zone == Zone::Graveyard
+                && from != Zone::Graveyard
+                && matches!(self.trigger_of(t), Some(Trigger::PutIntoGraveyardAll { .. }))
+                && matches!(
+                    t.ability.and_then(|(i, _)| self.item_def(t).abilities.get(i)),
+                    Some(crate::card::AbilityDef::TriggeredAbility { set_target_pointer: true, .. })
+                )
+            {
+                t.targets = vec![vec![Target::Obj(id)]];
+                t.target_zcc = vec![vec![self.obj(id).zcc + 1]];
             }
             if matches!(self.trigger_of(t), Some(Trigger::LeavesAll { .. })) {
                 t.x = p1p1;

@@ -3354,7 +3354,8 @@ fn play_ways_now(game: &Game, seat: Seat, id: ObjId, face: &CardDef) -> Vec<(Obj
             // Indomitable with nothing to sacrifice), or else for an alternate mana cost
             // (`setCastSourceIdWithAlternateMana`), whose `ManaCosts.canPay` doesn't count the mana available, with
             // the way's other costs payable (Raffine's Guidance with no white source)
-            castable(game, seat, id, face)
+            (castable(game, seat, id, face)
+                && (w.mana.is_some() || w.costs.iter().all(|c| can_pay_cost(game, seat, id, c))))
                 || (w.mana.is_some()
                     && castable(game, seat, id, &CardDef { cost: ManaCost::default(), ..face.clone() })
                     && w.costs.iter().all(|c| can_pay_cost(game, seat, id, c)))
@@ -3553,15 +3554,14 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
                 o.adventurer = Some(def.clone());
                 o.def = if life { Arc::new(valgavoth_def(&face)) } else { face };
             } else if let Some(w) = &way {
-                if let Some(mana) = &w.mana {
-                    let mut spell = face.spell.clone();
-                    for c in &w.costs {
-                        spell.costs.push(c.clone());
-                    }
-                    let o = game.obj_mut(id);
-                    o.adventurer = Some(def.clone());
-                    o.def = Arc::new(CardDef { cost: mana.clone(), spell, ..(*face).clone() });
+                let mut spell = face.spell.clone();
+                for c in &w.costs {
+                    spell.costs.push(c.clone());
                 }
+                let cost = w.mana.clone().unwrap_or_else(|| face.cost.clone());
+                let o = game.obj_mut(id);
+                o.adventurer = Some(def.clone());
+                o.def = Arc::new(CardDef { cost, spell, ..(*face).clone() });
             }
             if !cast(game, d, seat, id) {
                 *game = before;
@@ -9686,6 +9686,15 @@ fn pay_cost_att(
             }
             if pay > 0 {
                 lose_life(game, seat, pay);
+                let sources = game.trigger_sources();
+                let fired = game.triggers(sources, |_, _, you, t| match t {
+                    Trigger::LifePaid { who } => Game::whose(who, you, seat),
+                    _ => false,
+                });
+                for mut t in fired {
+                    t.x = pay;
+                    game.pending.push(t);
+                }
             }
         }
         CostDef::PayLifeSourcePowerCost => {
@@ -10928,10 +10937,26 @@ pub fn add_poison(game: &mut Game, seat: Seat, n: i32) {
     if n <= 0 {
         return;
     }
+    let mut amount = n;
+    if cards::any_replacement(game, cards::EventType::AddCounters) {
+        let mut ev = cards::Event {
+            target: None,
+            amount,
+            counter: Some("poison".to_string()),
+            ..cards::Event::new(cards::EventType::AddCounters, seat)
+        };
+        if cards::replace_event(game, &mut ev, 0) {
+            return;
+        }
+        amount = ev.amount.max(0);
+    }
+    if amount <= 0 {
+        return;
+    }
     let counters = &mut game.player_mut(seat).counters;
     match counters.iter_mut().find(|(c, _)| c == "poison") {
-        Some((_, k)) => *k += n,
-        None => counters.push(("poison".to_string(), n)),
+        Some((_, k)) => *k += amount,
+        None => counters.push(("poison".to_string(), amount)),
     }
 }
 
@@ -24425,13 +24450,20 @@ fn counters_put_triggers(game: &mut Game, o: ObjId, name: &str, n: i32, by: Opti
         });
         game.pending.extend(chapters);
     }
-    let sources = game.trigger_sources();
+    let mut sources = game.trigger_sources();
+    for s in 0..game.seats() {
+        sources.extend(game.player(s).graveyard.iter().copied());
+    }
     let fired = game.triggers(sources, |g, src, you, t| match t {
         Trigger::CountersPut { filter, counter } => {
-            you == by && (counter.is_empty() || counter == name) && g.filter_matches(filter, you, Some(src), o)
+            g.obj(src).zone != Zone::Graveyard
+                && you == by
+                && (counter.is_empty() || counter == name)
+                && g.filter_matches(filter, you, Some(src), o)
         }
-        Trigger::CountersAddedAll { filter, counter, who, first_time } => {
-            (counter.is_empty() || counter == name)
+        Trigger::CountersAddedAll { filter, counter, who, first_time, graveyard } => {
+            (if *graveyard { g.obj(src).zone == Zone::Graveyard } else { g.obj(src).zone != Zone::Graveyard })
+                && (counter.is_empty() || counter == name)
                 && Game::whose(who, you, by)
                 && g.filter_matches(filter, you, Some(src), o)
                 && (!*first_time || {
@@ -28796,6 +28828,10 @@ fn crews_triggers(game: &mut Game, crew: &[ObjId], id: ObjId, saddled: bool) {
         }
         game.pending.extend(fired);
     }
+    if !saddled && !crew.is_empty() {
+        let crewed = game.triggers([id], |_, _, _, t| matches!(t, Trigger::BecomesCrewed));
+        game.pending.extend(crewed);
+    }
 }
 
 /// Undoes a cost's tap (the cost wasn't paid): the "whenever this becomes tapped" triggers it fired go too
@@ -30614,10 +30650,13 @@ pub fn turn_face_up_by(game: &mut Game, id: ObjId, megamorph: bool, by: Seat) {
     }
     let mut sources = vec![id];
     sources.extend(game.trigger_sources().into_iter().filter(|s| *s != id));
+    for s in 0..game.seats() {
+        sources.extend(game.player(s).graveyard.iter().copied());
+    }
     let fired = game.triggers(sources, |g, src, you, t| match t {
         Trigger::TurnedFaceUp | Trigger::EntersOrTurnedFaceUp => src == id,
-        Trigger::TurnedFaceUpAll { filter } => {
-            g.obj(src).zone == Zone::Battlefield
+        Trigger::TurnedFaceUpAll { filter, graveyard } => {
+            (if *graveyard { g.obj(src).zone == Zone::Graveyard } else { g.obj(src).zone == Zone::Battlefield })
                 && (src == id || !g.obj(src).face_down)
                 && g.filter_matches(filter, you, Some(src), id)
         }
@@ -30837,7 +30876,19 @@ fn discover(game: &mut Game, d: &mut dyn Decider, seat: Seat, n: i32) -> bool {
         }
     }
     let rest: Vec<ObjId> = exiled.into_iter().filter(|c| game.obj(*c).zone == Zone::Exile).collect();
-    put_on_library(game, d, seat, &rest, false, false)
+    let ok = put_on_library(game, d, seat, &rest, false, false);
+    if ok {
+        let sources = game.trigger_sources();
+        let fired = game.triggers(sources, |_, _, you, t| match t {
+            Trigger::Discovered { who } => who.is_empty() || Game::whose(who, you, seat),
+            _ => false,
+        });
+        for mut t in fired {
+            t.x = n;
+            game.pending.push(t);
+        }
+    }
+    ok
 }
 
 /// Cascade (MTG 702.84a): cards exiled from the top until a nonland card with mana value strictly less than

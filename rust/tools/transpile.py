@@ -6812,9 +6812,12 @@ class Translator:
             a = self.ability('new ' + cls + '(' + ','.join(args[1:]) + ')')
             a['on']['graveyard'] = True
             return a
-        if cls == 'PlayLandOrCastSpellTriggeredAbility' and len(args) == 1:
+        if cls == 'PlayLandOrCastSpellTriggeredAbility' and len(args) in (1, 3):
+            who = 'any' if (len(args) == 3 and args[1].strip() == 'true') else 'you'
+            from_exile = len(args) == 3 and args[2].strip() == 'true'
             return {'class': 'TriggeredAbility',
-                    'on': {'e': 'or', 'ts': [{'e': 'land_played', 'who': 'you'}, {'e': 'spell_cast', 'filter': [], 'who': 'you'}]},
+                    'java': cls,
+                    'on': {'e': 'or', 'ts': [{'e': 'land_played', 'who': who, 'from_exile': from_exile}, {'e': 'spell_cast', 'filter': [], 'who': who}]},
                     'effects': [self.effect(args[0])],
                     'optional': False,
                     'rule': 'Whenever you play a land or cast a spell, '}
@@ -6825,7 +6828,7 @@ class Translator:
                     'effects': [self.effect(args[0])],
                     'optional': len(args) == 2 and flag(args[1]),
                     'rule': 'Whenever you roll one or more dice, '}
-        if cls == 'EntersBattlefieldAllTriggeredAbility' and len(args) == 4 and args[0].strip() == 'Zone.BATTLEFIELD' \
+        if cls == 'EntersBattlefieldAllTriggeredAbility' and len(args) == 4 and args[0].strip() in ('Zone.BATTLEFIELD', 'Zone.COMMAND') \
                 and args[3].strip() in ('true', 'false'):
             args = args[1:]
         # (Zone.GRAVEYARD, effect, filter, optional): it triggers from its owner's graveyard (Prized Amalgam)
@@ -8542,12 +8545,27 @@ class Translator:
         if cls == 'DealsDamageToYouAllTriggeredAbility' and n == 3 and args[2] == 'true':
             on = {'e': 'combat_damage_to_player_all', 'filter': self.filter(args[0]), 'who': 'you'}
             return out(on, args[1], False, True)
+        if cls == 'TurnedFaceUpAllTriggeredAbility' and len(args) == 5 and args[0].strip() == 'Zone.GRAVEYARD' \
+                and args[4].strip() in ('true', 'false'):
+            a = triggered({'class': cls, 'java': cls, 'effects': [self.effect(args[1])], 'filter': self.filter(args[2]),
+                           'set_target_pointer': args[3].strip() == 'SetTargetPointer.PERMANENT',
+                           'optional': args[4].strip() == 'true'})
+            a['on']['graveyard'] = True
+            return a
+        if cls == 'BecomesTargetControllerTriggeredAbility' and len(args) in (2, 3):
+            a = triggered({'class': 'TriggeredAbility', 'java': cls,
+                           'on': {'e': 'becomes_target_any', 'players': 'you', 'abilities': True},
+                           'effects': [self.effect(args[0])],
+                           'optional': len(args) == 3 and args[2].strip() == 'true',
+                           'set_target_pointer': True})
+            return a
         # "whenever a land card is put into your graveyard from anywhere"
         if cls == 'PutCardIntoGraveFromAnywhereAllTriggeredAbility' and n in (3, 4, 5) \
-                and (n < 5 or args[4] == 'SetTargetPointer.NONE') and args[n - 1 if n < 5 else 3] in TARGET_CONTROLLERS:
+                and (n < 5 or args[4] in ('SetTargetPointer.NONE', 'SetTargetPointer.CARD')) and args[n - 1 if n < 5 else 3] in TARGET_CONTROLLERS:
             tc = args[n - 1 if n < 5 else 3]
             return out({'e': 'put_into_graveyard_all', 'filter': self.filter(args[2]) if n >= 4 else [],
-                        'who': TARGET_CONTROLLERS[tc]}, args[0], flag(args[1]))
+                        'who': TARGET_CONTROLLERS[tc]}, args[0], flag(args[1]),
+                       n == 5 and args[4] == 'SetTargetPointer.CARD')
         # "whenever you discard one or more cards": once per discard, X the cards of the filter
         if cls == 'DiscardOneOrMoreCardsTriggeredAbility' and n in (1, 2, 4):
             if n == 4 and args[0] != 'Zone.BATTLEFIELD':

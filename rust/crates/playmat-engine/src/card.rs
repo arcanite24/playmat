@@ -715,6 +715,8 @@ pub enum Trigger {
     /// unless it's this one
     TurnedFaceUpAll {
         filter: Filter,
+        #[serde(default)]
+        graveyard: bool,
     },
     /// this transforms into this face (`TransformIntoSourceTriggeredAbility`)
     TransformsInto,
@@ -1323,6 +1325,23 @@ pub enum Trigger {
         #[serde(default)]
         who: String,
     },
+    /// a Vehicle becomes crewed (`VEHICLE_CREWED`)
+    BecomesCrewed,
+    /// an Aura or Equipment becomes attached to a permanent (`ATTACHED`)
+    Attached {
+        #[serde(default)]
+        who: String,
+    },
+    /// you discover (`DISCOVERED`)
+    Discovered {
+        #[serde(default)]
+        who: String,
+    },
+    /// you pay life (`LIFE_PAID`)
+    LifePaid {
+        #[serde(default)]
+        who: String,
+    },
     /// a creature or creature spell you control becomes the target of a spell or ability an opponent controls
     /// (Surrak, Elusive Hunter)
     SurrakTargeted,
@@ -1371,6 +1390,8 @@ pub enum Trigger {
         who: String,
         #[serde(default)]
         first_time: bool,
+        #[serde(default)]
+        graveyard: bool,
     },
     /// a permanent of the filter becomes renowned (`BECOMES_RENOWNED`, a card's own trigger class: Valeron
     /// Wardens); it points at the permanent

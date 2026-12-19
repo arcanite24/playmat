@@ -982,6 +982,31 @@ pub(crate) fn has_subtype(game: &Game, id: ObjId, s: &str) -> bool {
     out
 }
 
+/// Layer 4 (non-battlefield): whether an `any_zone` `Layer::CardType` handler adds `t` to `id`.
+pub(crate) fn has_type_any_zone(game: &Game, id: ObjId, t: crate::card::CardType) -> bool {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return false;
+    }
+    let mut out = false;
+    each_static(game, &mut |h, cx, e| {
+        let EffectDef::CardStatic { handler, .. } = e else { return };
+        if !handler.0.any_zone {
+            return;
+        }
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::CardType(f) = layer {
+                if !out && (c.affects)(game, cx, id) && f(game, cx, id).contains(&t) {
+                    out = true;
+                }
+            }
+        }
+    });
+    INSIDE.with(|x| x.set(false));
+    out
+}
+
 /// Layer 4 (non-battlefield): whether an `any_zone` handler gives `id` the subtype `s`.
 pub(crate) fn has_subtype_any_zone(game: &Game, id: ObjId, s: &str) -> bool {
     thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });

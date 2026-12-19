@@ -3382,6 +3382,7 @@ Chandra, Hope's Beacon
 Chandra, Novice Pyromancer
 Chandra, Pyrogenius
 Chandra, Pyromaster
+Chandra, Spark Hunter
 Chandra, Torch of Defiance
 Chandra, the Firebrand
 Change of Fortune
@@ -4911,6 +4912,7 @@ Deathless Pilot
 Deathmark
 Deathmark Prelate
 Deathmask Nezumi
+Deathmist Raptor
 Deathpact Angel
 Deathreap Ritual
 Deathrite Shaman
@@ -9308,6 +9310,7 @@ Guul Draz Vampire
 Guy in the Chair
 Gwaihir the Windlord
 Gwaihir, Greatest of the Eagles
+Gwen Stacy
 Gwendlyn Di Corci
 Gwenna, Eyes of Gaea
 Gwyllion Hedge-Mage
@@ -10501,6 +10504,7 @@ Infernal Plunge
 Infernal Rebirth
 Infernal Reckoning
 Infernal Scarring
+Infernal Sovereign
 Infernal Tribute
 Infernal Vessel
 Inferno
@@ -10985,6 +10989,7 @@ Jenova, Ancient Calamity
 Jeong Jeong's Deserters
 Jeong Jeong, the Deserter
 Jerrard of the Closed Fist
+Jerren, Corrupted Bishop
 Jeska, Warrior Adept
 Jeskai Ascendancy
 Jeskai Banner
@@ -14516,6 +14521,7 @@ Oath of Chandra
 Oath of Eorl
 Oath of Gideon
 Oath of Jace
+Oath of Kaya
 Oath of Liliana
 Oath of Nissa
 Oath of Teferi
@@ -15248,6 +15254,7 @@ Perimeter Sergeant
 Perish
 Perpetual Timepiece
 Perplex
+Perplexing Chimera
 Perplexing Test
 Persist
 Persistent Petitioners
@@ -15479,6 +15486,7 @@ Pirate's Pillage
 Pirate's Prize
 Piston Sledge
 Piston-Fist Cyclops
+Pit Automaton
 Pit Fight
 Pit Imp
 Pit Keeper
@@ -17320,6 +17328,7 @@ Romulan Bird-of-Prey
 Romulus
 Rona's Vortex
 Rona, Disciple of Gix
+Rona, Herald of Invasion
 Rona, Sheoldred's Faithful
 Ronin Cavekeeper
 Ronin Cliffrider
@@ -18164,6 +18173,7 @@ Sear
 Search Party Captain
 Search Warrant
 Search for Azcanta
+Search for Glory
 Search for Tomorrow
 Search the City
 Search the Premises
@@ -18472,6 +18482,7 @@ Shabraz, the Skyshark
 Shackle Slinger
 Shacklegeist
 Shackles
+Shackles of Treachery
 Shade of Trokair
 Shade's Form
 Shadewing Laureate
@@ -21136,6 +21147,7 @@ Tavern Ruffian
 Tavern Swindler
 Tawnos's Tinkering
 Tawnos's Wand
+Tawnos, Urza's Apprentice
 Tawnos, the Toymaker
 Taxi Driver
 Tazeem Raptor
@@ -21460,6 +21472,7 @@ The Celestus
 The Chase Is On
 The Chief Warg
 The Circle of Loyalty
+The Cloning of Shredder
 The Coming of Galactus
 The Crowd Goes Wild
 The Cruelty of Gix
@@ -21484,6 +21497,7 @@ The Elderspell
 The Eldest Reborn
 The Emperor of Palamecia
 The End
+The Endstone
 The Fabulous Frog-Man
 The Fair Basilica
 The Falcon, Airship Restored
@@ -21562,6 +21576,7 @@ The Princess Takes Flight
 The Prydwen, Steel Flagship
 The Queen of Dale
 The Raven Man
+The Raven's Warning
 The Reality Chip
 The Reaver Cleaver
 The Regalia
@@ -22126,6 +22141,7 @@ Torgal, A Fine Hound
 Tori D'Avenant, Fury Rider
 Torment
 Torment of Hailfire
+Torment of Scarabs
 Torment of Venom
 Tormented Angel
 Tormented Hero
@@ -22344,6 +22360,7 @@ Trenching Steed
 Trenchpost
 Treno, Dark City
 Trespasser il-Vec
+Trespasser's Curse
 Trespassing Souleater
 Tresserhorn Sinks
 Tresserhorn Skyknight
@@ -22669,6 +22686,7 @@ Umbral Juke
 Umbral Mantle
 Umezawa's Charm
 Umezawa's Jitte
+Umori, the Collector
 Una Chin-Riley, Number One
 Unagi's Spray
 Unassuming Sage
@@ -23451,6 +23469,7 @@ Vodalian Illusionist
 Vodalian Knights
 Vodalian Mage
 Vodalian Merchant
+Vodalian Mindsinger
 Vodalian Serpent
 Vodalian Soldiers
 Vodalian Wave-Knight
