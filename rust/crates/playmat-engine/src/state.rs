@@ -3779,7 +3779,18 @@ impl Game {
 
     /// The card face a spell or ability comes from (an ability keeps the face it came from)
     pub fn item_def<'a>(&'a self, t: &'a StackItem) -> &'a Arc<CardDef> {
-        t.def.as_ref().unwrap_or(&self.obj(t.card).def)
+        if let Some(d) = &t.def {
+            return d;
+        }
+        let o = self.obj(t.card);
+        if let Some((i, zcc)) = t.ability {
+            if o.face_down && (o.zcc != zcc || i >= o.def.abilities.len()) {
+                if let Some(up) = &o.face_up {
+                    return up;
+                }
+            }
+        }
+        &o.def
     }
 
     /// Pelt Collector's intervening "if": the creature's power is greater than its source's (still on the
