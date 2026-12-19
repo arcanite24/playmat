@@ -720,6 +720,7 @@ Anim Pakal, Thousandth Moon
 Animal Sanctuary
 Animate Land
 Animating Faerie
+Animation Module
 Animist's Awakening
 Animist's Might
 Anje's Ravager
@@ -835,6 +836,7 @@ Arashin Cleric
 Arashin Foremost
 Arashin Sovereign
 Arashin Sunshield
+Arashin War Beast
 Arasta of the Endless Web
 Arbaaz Mir
 Arbalest Elite
@@ -874,6 +876,7 @@ Arcane Subtraction
 Arcane Teachings
 Arcanis the Omnipotent
 Arcanist's Owl
+Arcbond
 Arch of Orazca
 Archaeological Dig
 Archaeomancer
@@ -1698,6 +1701,7 @@ Beacon of Creation
 Beacon of Destruction
 Beaming Defiance
 Beamsaw Prospector
+Beamsplitter Mage
 Beamtown Beatstick
 Beanstalk Giant
 Beanstalk Wurm
@@ -3984,6 +3988,7 @@ Constant Mists
 Constricting Sliver
 Constricting Tendrils
 Constrictor Sage
+Construct a Cosmic Cube
 Consul's Lieutenant
 Consul's Shieldguard
 Consulate Crackdown
@@ -4258,6 +4263,7 @@ Creeping Mold
 Creeping Peeper
 Creeping Tar Pit
 Creeping Trailblazer
+Creepy Puppeteer
 Cremate
 Crenellated Wall
 Creosote Heath
@@ -5456,6 +5462,7 @@ Dogged Detective
 Dogged Hunter
 Dogged Pursuit
 Dokuchi Shadow-Walker
+Dokuchi Silencer
 Dollhouse of Horrors
 Dollmaker's Shop // Porcelain Gallery
 Dolmen Gate
@@ -5732,6 +5739,7 @@ Dreamtide Whale
 Dreamwinder
 Dredge
 Dredger's Insight
+Dredging Claw
 Dreg Mangler
 Dreg Reaver
 Dreg Recycler
@@ -7512,6 +7520,7 @@ Flint Golem
 Flinthoof Boar
 Flip the Switch
 Flitterstep Eidolon
+Flitterwing Nuisance
 Flitting Guerrilla
 Flock Impostor
 Flood
@@ -7784,6 +7793,7 @@ Frantic Salvage
 Frantic Search
 Frantic Strength
 Fraying Omnipotence
+Fraying Sanity
 Frazzle
 Free Borg Revolutionaries
 Free from Flesh
@@ -8291,6 +8301,7 @@ Giant Adephage
 Giant Ambush Beetle
 Giant Ankheg
 Giant Badger
+Giant Beaver
 Giant Caterpillar
 Giant Cindermaw
 Giant Cockroach
@@ -13287,6 +13298,7 @@ Mindmelter
 Mindreaver
 Mindscour Dragon
 Mindseeker Oculus
+Mindslaver
 Mindslicer
 Mindsparker
 Mindsplice Apparatus
@@ -22628,6 +22640,7 @@ Uncomfortable Chill
 Uncontrollable Anger
 Unconventional Tactics
 Uncovered Clues
+Unctus, Grand Metatect
 Undead Augur
 Undead Butler
 Undead Executioner
@@ -23075,6 +23088,7 @@ Vengeful Devil
 Vengeful Possession
 Vengeful Reaper
 Vengeful Rebel
+Vengeful Strangler
 Vengeful Townsfolk
 Vengeful Tracker
 Vengeful Vampire
@@ -23481,6 +23495,7 @@ Vorosh, the Hunter
 Vorpal Sword
 Vorrac Battlehorns
 Vorstclaw
+Vortex Elemental
 Vortex Runner
 Votary of the Conclave
 Vote Out
@@ -23652,6 +23667,7 @@ Wanderlust
 Wandermare
 Wandertale Mentor
 Wanderwine Distracter
+Wanderwine Farewell
 Wanderwine Hub
 Waning Wurm
 Wanted Griffin
@@ -23919,6 +23935,7 @@ Wellgabber Apothecary
 Wellwisher
 Werebear
 Werefox Bodyguard
+Werewolf Pack Leader
 Wesley Crusher, Starfleet Cadet
 West Wind Avatar
 Western Paladin
@@ -24206,6 +24223,7 @@ Wisedrafter's Will
 Wishclaw Talisman
 Wishcoin Crab
 Wishful Merfolk
+Wishing Well
 Wispdrinker Vampire
 Wispmare
 Wispweaver Angel
@@ -24424,6 +24442,7 @@ Xerex Strobe-Knight
 Xiahou Dun, the One-Eyed
 Xindi Surveyors
 Xira Arien
+Xu-Ifit, Osteoharmonist
 Xun Yu, Wei Advisor
 Xyston Star Destroyer
 Y-Wing
@@ -24582,6 +24601,7 @@ Zephyr Winder
 Zerapa Minotaur
 Zeriam, Golden Wind
 Zero Point Ballad
+Zero, Incorporeal Sensate
 Zetalpa, Primal Dawn
 Zhalfirin Commander
 Zhalfirin Knight
