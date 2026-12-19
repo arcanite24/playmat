@@ -889,6 +889,8 @@ pub enum Trigger {
     YouCycle,
     /// any player cycles a card (`CycleAllTriggeredAbility`, `ACTIVATED_ABILITY`)
     AnyCycle,
+    /// a spell or ability an opponent controls causes you to discard this card (`DiscardedByOpponentTriggeredAbility`)
+    DiscardedByOpponent,
     /// any player taps a permanent matching `filter` for mana (`TapForManaAllTriggeredAbility`, `TAPPED_FOR_MANA`)
     TapForManaAll {
         filter: Filter,
@@ -2834,6 +2836,9 @@ pub enum EffectDef {
         /// only while this holds (`ConditionalCostModificationEffect`: Paladin Class, during your turn)
         #[serde(default)]
         condition: Option<Condition>,
+        /// colored mana increase (`SpellsCostIncreasingAllEffect(new ManaCostsImpl<>("{W}"), ...)`)
+        #[serde(default)]
+        mana: Option<String>,
     },
     /// a static ability's effect (`DAMAGE_PLAYER`/`DAMAGE_PERMANENT` replacements: City on Fire, Tomik, Charging
     /// Tuskodon): damage from a source of `source` (as seen by its controller; `this_source`: this permanent,
@@ -4706,6 +4711,11 @@ pub enum EffectDef {
     },
     /// the spell is exiled as it resolves, instead of going to the graveyard
     ExileSpellEffect,
+    /// exile `{this}` with time counters on it (`ExileSpellWithTimeCountersEffect`; XMage always puts 3 time counters)
+    ExileSpellWithTimeCountersEffect {
+        #[serde(default)]
+        gains_suspend: bool,
+    },
     /// venture into the dungeon: enter the first room of a dungeon you choose, or advance to the next room
     /// (`VentureIntoTheDungeonEffect`, `Game.ventureIntoDungeon`)
     VentureIntoTheDungeonEffect,
@@ -5704,6 +5714,8 @@ pub enum AbilityDef {
     PlayLandAbility,
     SimpleStaticAbility {
         effects: Vec<EffectDef>,
+        #[serde(default)]
+        graveyard: bool,
         rule: String,
     },
     /// a triggered ability: what it triggers on, then what it does (Java's many `…TriggeredAbility` classes, each
@@ -8232,7 +8244,8 @@ impl FaceDown {
 /// The rules a face-down permanent shows for its way to turn face up (`BecomesFaceDownCreatureEffect`'s
 /// `InfoEffect`s); disguised or cloaked, the info, then ward {2} and its info
 fn face_down_info(disguise: bool) -> Vec<AbilityDef> {
-    let info = |rule: &str| AbilityDef::SimpleStaticAbility { effects: Vec::new(), rule: rule.to_string() };
+    let info =
+        |rule: &str| AbilityDef::SimpleStaticAbility { effects: Vec::new(), graveyard: false, rule: rule.to_string() };
     if !disguise {
         return vec![info("Turn it face up any time for its morph cost.")];
     }

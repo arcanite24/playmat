@@ -47,6 +47,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         {
             aura.abilities.push(AbilityDef::SimpleStaticAbility {
                 effects: Vec::new(),
+                graveyard: false,
                 rule: "Enchant creature".to_string(),
             });
         }

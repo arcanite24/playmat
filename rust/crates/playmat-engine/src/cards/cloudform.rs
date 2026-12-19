@@ -43,6 +43,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if !aura.abilities.iter().any(|a| matches!(a, AbilityDef::SimpleStaticAbility { rule, .. } if rule == "Enchant creature")) {
             aura.abilities.push(AbilityDef::SimpleStaticAbility {
                 effects: Vec::new(),
+                graveyard: false,
                 rule: "Enchant creature".to_string(),
             });
         }

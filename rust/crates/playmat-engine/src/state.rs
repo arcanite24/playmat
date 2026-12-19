@@ -1511,6 +1511,8 @@ pub struct Game {
     pub enters_as: Option<(ObjId, Arc<CardDef>)>,
     /// extra turns to take, the last added first (`TurnMod`)
     pub extra_turns: Vec<Seat>,
+    /// objects currently in a graveyard that have a `SimpleStaticAbility { graveyard: true, .. }`
+    pub graveyard_statics: Vec<ObjId>,
     /// `(index in extra_turns, source, source_zcc)` for extra turns whose controller loses at that turn's end step
     pub extra_turn_lose: Vec<(usize, ObjId, u32)>,
     /// set for the current turn if it was an extra turn with `lose_at_end` (`AddExtraTurnControllerEffect(true)`)
@@ -2067,6 +2069,7 @@ impl Game {
             exile_uncast_turn: None,
             enters_as: None,
             extra_turns: Vec::new(),
+            graveyard_statics: Vec::new(),
             extra_turn_lose: Vec::new(),
             current_turn_lose: None,
             extra_turns_after: None,
@@ -3115,18 +3118,24 @@ impl Game {
             add(&g.ability, &mut out);
         }
         let lost_at = self.abilities_lost_at(id);
-        let mut static_sources: Vec<ObjId> = self.battlefield.iter().chain(self.command.iter()).copied().collect();
+        let mut static_sources: Vec<ObjId> =
+            self.battlefield.iter().chain(self.command.iter()).chain(self.graveyard_statics.iter()).copied().collect();
         static_sources.sort_by_key(|src| (self.obj(*src).zone != Zone::Battlefield, self.static_at(*src), src.0));
         for src in &static_sources {
             let s = self.obj(*src);
-            if lost_at.is_some_and(|at| self.static_at(*src) < at) {
+            let in_gy = s.zone == Zone::Graveyard;
+            let ctrl = if in_gy { s.owner } else { s.controller };
+            if lost_at.is_some_and(|at| !in_gy && self.static_at(*src) < at) {
                 continue;
             }
             for a in &s.def.abilities {
-                let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+                let AbilityDef::SimpleStaticAbility { effects, graveyard, .. } = a else { continue };
+                if *graveyard != in_gy {
+                    continue;
+                }
                 for e in effects {
                     if let Some(given) = given_ability(e) {
-                        if self.static_gives(e, *src, s.controller, id, given) {
+                        if self.static_gives(e, *src, ctrl, id, given) {
                             add(given, &mut out);
                         }
                     }
@@ -3315,29 +3324,32 @@ impl Game {
         thread_local! {
             static CHECKING_STATIC_SRC: std::cell::RefCell<Vec<ObjId>> = const { std::cell::RefCell::new(Vec::new()) };
         }
-        let from_static = self.battlefield.iter().chain(self.command.iter()).any(|src| {
-            let s = self.obj(*src);
-            if lost_at.is_some_and(|at| self.static_at(*src) < at) {
-                return false;
-            }
-            // Guard against self-referential ability-granting statics (e.g., Cavalry Master:
-            // "Other creatures you control with flanking have flanking").
-            let already = CHECKING_STATIC_SRC.with(|v| v.borrow().contains(src));
-            if already {
-                return false;
-            }
-            CHECKING_STATIC_SRC.with(|v| v.borrow_mut().push(*src));
-            let matched = s.def.abilities.iter().any(|a| match a {
-                AbilityDef::SimpleStaticAbility { effects, .. } => {
-                    effects.iter().any(|e| self.static_gives(e, *src, s.controller, id, ability))
+        let from_static =
+            self.battlefield.iter().chain(self.command.iter()).chain(self.graveyard_statics.iter()).any(|src| {
+                let s = self.obj(*src);
+                let in_gy = s.zone == Zone::Graveyard;
+                let ctrl = if in_gy { s.owner } else { s.controller };
+                if lost_at.is_some_and(|at| !in_gy && self.static_at(*src) < at) {
+                    return false;
                 }
-                _ => false,
+                // Guard against self-referential ability-granting statics (e.g., Cavalry Master:
+                // "Other creatures you control with flanking have flanking").
+                let already = CHECKING_STATIC_SRC.with(|v| v.borrow().contains(src));
+                if already {
+                    return false;
+                }
+                CHECKING_STATIC_SRC.with(|v| v.borrow_mut().push(*src));
+                let matched = s.def.abilities.iter().any(|a| match a {
+                    AbilityDef::SimpleStaticAbility { effects, graveyard, .. } if *graveyard == in_gy => {
+                        effects.iter().any(|e| self.static_gives(e, *src, ctrl, id, ability))
+                    }
+                    _ => false,
+                });
+                CHECKING_STATIC_SRC.with(|v| {
+                    v.borrow_mut().pop();
+                });
+                matched
             });
-            CHECKING_STATIC_SRC.with(|v| {
-                v.borrow_mut().pop();
-            });
-            matched
-        });
         from_static || crate::rules::cards::abilities(self, id, lost_at).contains(ability)
     }
 
@@ -6477,6 +6489,9 @@ impl Game {
             }
             return;
         }
+        if from == Zone::Graveyard && zone != Zone::Graveyard {
+            self.graveyard_statics.retain(|x| *x != id);
+        }
         match zone {
             Zone::Library => {
                 if shuffle_to_lib {
@@ -6491,6 +6506,16 @@ impl Game {
             }
             Zone::Hand => self.player_mut(owner).hand.push(id),
             Zone::Graveyard => {
+                if self
+                    .obj(id)
+                    .def
+                    .abilities
+                    .iter()
+                    .any(|a| matches!(a, AbilityDef::SimpleStaticAbility { graveyard: true, .. }))
+                    && !self.graveyard_statics.contains(&id)
+                {
+                    self.graveyard_statics.push(id);
+                }
                 if self.obj(id).def.is_permanent_card() {
                     self.player_mut(owner).descended += 1;
                 }

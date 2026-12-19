@@ -370,6 +370,7 @@ Ajani's Anguish
 Ajani's Chosen
 Ajani's Comrade
 Ajani's Influence
+Ajani's Last Stand
 Ajani's Mantra
 Ajani's Presence
 Ajani's Pridemate
@@ -534,6 +535,7 @@ Alseid of Life's Bounty
 Altac Bloodseeker
 Altanak, the Thrice-Called
 Altar Golem
+Altar of Bhaal
 Altar of Bone
 Altar of the Brood
 Altar of the Goyf
@@ -652,6 +654,7 @@ Ancient Tomb
 Ancient Vendetta
 Ancient Ziggurat
 Andoria
+Andradite Leech
 Andromedan Automatons
 Anduril, Narsil Reforged
 Anep, Vizier of Hazoret
@@ -709,6 +712,7 @@ Angelic Sleuth
 Angelic Voices
 Angelic Wall
 Angelsong
+Anger
 Anger of the Gods
 Angler Drake
 Angler Turtle
@@ -2588,6 +2592,7 @@ Brave-Kin Duo
 Brawl
 Brawl-Bash Ogre
 Brawler's Plate
+Brawn
 Brawn, Amadeus Cho
 Brazen Blademaster
 Brazen Borrower
@@ -3618,6 +3623,7 @@ Citizen's Crowbar
 City Pigeon
 City of Brass
 City of Death
+City of Shadows
 City on Fire
 Cityscape Leveler
 Citywatch Sphinx
@@ -4560,6 +4566,7 @@ Cybermat
 Cybermen Squadron
 Cybernetic Specialist
 Cycle of Renewal
+Cyclical Evolution
 Cyclone Sire
 Cyclone Summoner
 Cyclonic Rift
@@ -5155,6 +5162,7 @@ Deranged Hermit
 Deranged Outcast
 Deranged Whelp
 Derelict Attic // Widow's Walk
+Derelor
 Descend upon the Sinful
 Descendant of Soramaro
 Descendant of Storms
@@ -6559,6 +6567,7 @@ Epicure of Blood
 Epiphany Storm
 Epiphany at the Drownyard
 Epitaph Golem
+Epochrasite
 Equestrian Skill
 Equilibrium
 Equilibrium Adept
@@ -7231,6 +7240,7 @@ Festergloom
 Festerhide Boar
 Festering Goblin
 Festering Gulch
+Festering March
 Festering Mummy
 Festering Newt
 Festering Thicket
@@ -9299,6 +9309,7 @@ Guardians of Oboro
 Guardians' Pledge
 Gudul Lurker
 Guerrilla Gorilla
+Guerrilla Tactics
 Guidance Failure
 Guide of Souls
 Guided Strike
@@ -10672,6 +10683,7 @@ Inspiring Commander
 Inspiring Leader
 Inspiring Overseer
 Inspiring Paladin
+Inspiring Refrain
 Inspiring Roar
 Inspiring Statuary
 Inspiring Unicorn
@@ -10973,6 +10985,7 @@ Jade Avenger
 Jade Bearer
 Jade Guardian
 Jade Idol
+Jade Leech
 Jade Mage
 Jade-Cast Sentinel
 Jadecraft Artisan
@@ -13282,6 +13295,7 @@ Meticulous Archive
 Meticulous Artisan
 Meticulous Commons
 Meticulous Excavation
+Metrognome
 Metropolis Angel
 Metropolis Reformer
 Metropolis Sprite
@@ -16637,6 +16651,7 @@ Reality Hemorrhage
 Reality Ripple
 Reality Shift
 Reality Smasher
+Reality Strobe
 Realm Seekers
 Realm of Koh
 Realm-Cloaked Giant
@@ -17164,6 +17179,7 @@ Rienne, Angel of Rebirth
 Rift Bolt
 Rift Sower
 Riftburst Hellion
+Riftstone Portal
 Riftwing Cloudskate
 Rig for War
 Rigging Runner
@@ -17536,6 +17552,7 @@ Rubblebelt Rioters
 Rubblebelt Runner
 Rubblehulk
 Rubinia Soulsinger
+Ruby Leech
 Ruby Medallion
 Ruby, Daring Tracker
 Rufus Shinra
@@ -20907,6 +20924,7 @@ Survive the Night
 Survivor of Korlis
 Survivors' Bond
 Survivors' Encampment
+Suspended Sentence
 Suspension Field
 Suspicious Bookcase
 Suspicious Detonation
@@ -23112,6 +23130,7 @@ Valley Questcaller
 Valley Rally
 Valley Rannet
 Valley Rotcaller
+Valor
 Valor Made Real
 Valor Singer
 Valor in Akros
@@ -24492,6 +24511,7 @@ Wolverine Pack
 Wolverine, Claws Out
 Wolverine, Fierce Fighter
 Womp Rat
+Wonder
 Wonder Man, Hollywood Hero
 Wondrous Revival
 Wood Elves
@@ -24551,6 +24571,7 @@ Worldsoul Colossus
 Worldsoul's Rage
 Worldspine Wurm
 Worm Harvest
+Wormfang Drake
 Wormhole Serpent
 Wormwood Dryad
 Worn Powerstone

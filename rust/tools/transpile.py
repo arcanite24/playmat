@@ -2600,6 +2600,11 @@ class Translator:
         if (m := re.fullmatch(r'new ExileTargetCost\(new TargetControlledPermanent\((StaticFilters\.\w+)\)\)', canonical(expr))) \
                 and 'this.getSpellAbility().addCost(new ExileTargetCost(' in (getattr(self, 'source', '') or ''):
             return {'class': 'ExileTargetCost', 'filter': self.filter(m.group(1))}
+        # permanent `ExileTargetCost` when the card never reads back the exiled card (`Altar of Bhaal`, `City of Shadows`, etc.)
+        if (m := re.fullmatch(r'new ExileTargetCost\(new TargetControlledPermanent\((?:1,1,)?([^,()]+)(?:,true)?\)\)', canonical(expr))) \
+                and 'ExileZone' not in (getattr(self, 'source', '') or '') \
+                and 'getPermanents()' not in (getattr(self, 'source', '') or ''):
+            return {'class': 'ExileTargetCost', 'filter': self.filter(m.group(1))}
         # Ormos, Archive Keeper: "discard three cards with different names" (its `TargetCardInHand(3, …)` leaves out
         # the names already chosen)
         if canonical(expr) == 'new DiscardTargetCost(new OrmosArchiveKeeperTarget())' \
@@ -4538,6 +4543,12 @@ class Translator:
         if cls == 'SpellsCostReductionControllerEffect' and len(args) == 2 \
                 and (m := re.fullmatch(r'new ManaCostsImpl(?:<>)?\("((?:\{[WUBRGC0-9]\})+)"\)', args[1].strip())):
             return {'class': cls, 'filter': self.filter(args[0].strip()), 'amount': 0, 'mana': m.group(1)}
+        if cls == 'SpellsCostIncreasingAllEffect' and len(args) == 3 \
+                and (m := re.fullmatch(r'new ManaCostsImpl(?:<>)?\("((?:\{[WUBRGC0-9]\})+)"\)', args[0].strip())):
+            return {'class': cls, 'amount': 0, 'mana': m.group(1),
+                    'filter': self.filter(args[1].strip()), 'who': self.value('target_controller', args[2].strip())}
+        if cls == 'ExileSpellWithTimeCountersEffect' and len(args) in (1, 2) and re.fullmatch(r'\d+', args[0].strip()):
+            return {'class': cls, 'gains_suspend': len(args) == 2 and args[1].strip() == 'true'}
         if cls == 'SpellsCostReductionControllerEffect' and len(args) == 2 and args[1].strip() == 'ControllerSpeedCount.instance':
             return {'class': cls, 'filter': self.filter(args[0].strip()), 'amount': 0, 'dynamic': {'v': 'speed'}}
         # "it gains your choice of …": the choice is each ability's rule text
@@ -6621,6 +6632,11 @@ class Translator:
                 and (h := card_handlers.find(getattr(self, 'source', None), g.group(1), 'effect', own_only=True)) \
                 and card_handlers.handlers()[h]['kind'] == 'as_though':
             args = args[1:]
+        elif cls == 'SimpleStaticAbility' and len(args) == 2 and args[0].strip() == 'Zone.GRAVEYARD':
+            eff = self.effect(args[1])
+            inner = eff.get('effect') if eff.get('class') == 'ConditionalContinuousEffect' else eff
+            if isinstance(inner, dict) and inner.get('class') in ('GainAbilityControlledEffect', 'GainAbilityAllEffect'):
+                return {'class': 'SimpleStaticAbility', 'java': cls, 'effects': [eff], 'graveyard': True}
         # "… as long as …. Otherwise, …" (`ConditionalContinuousEffect(effect, otherwise, condition, text)`): each
         # effect under its side of the condition
         if cls == 'SimpleStaticAbility' and len(args) == 1 \
@@ -8319,6 +8335,8 @@ class Translator:
             return out({'e': 'cycled'}, args[0], n == 2 and flag(args[1]))
         if cls == 'CycleAllTriggeredAbility' and n == 2:
             return out({'e': 'any_cycle'}, args[0], flag(args[1]))
+        if cls == 'DiscardedByOpponentTriggeredAbility' and n == 1:
+            return out({'e': 'discarded_by_opponent'}, args[0])
         if cls == 'PutIntoGraveFromAnywhereSourceAbility' and n == 1 \
                 and canonical(args[0]) == 'new RevealAndShuffleIntoLibrarySourceEffect()':
             return {

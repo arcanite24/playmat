@@ -34,6 +34,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 toughness: constructs.clone(),
                 duration: Duration::WhileOnBattlefield,
             }],
+            graveyard: false,
             rule: "This creature gets +1/+1 for each Construct you control.".into(),
         });
     };

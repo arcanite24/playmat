@@ -63,6 +63,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     };
     let boost = AbilityDef::SimpleStaticAbility {
         effects: vec![EffectDef::BoostEnchantedEffect { power: Amount::Fixed(3), toughness: Amount::Fixed(3) }],
+        graveyard: false,
         rule: "Equipped creature gets +3/+3.".into(),
     };
     let old = game.obj(src).def.clone();

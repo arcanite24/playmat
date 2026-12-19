@@ -19,6 +19,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             until_end_of_turn: false,
             until_your_next_turn: false,
         }],
+        graveyard: false,
         rule: "You have protection from the chosen card name.".to_string(),
     };
     let original = game.obj(source).def.clone();

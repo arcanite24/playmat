@@ -327,6 +327,7 @@ pub fn apply_horde(game: &mut Game, human: Seat, horde_seat: Seat, spec: &HordeS
         ModeAction::HordeFlip { survive: spec.survive, flip: spec.flip.max(1), ramp_every: spec.ramp_every.max(1) },
     );
     let haste_static = AbilityDef::SimpleStaticAbility {
+        graveyard: false,
         rule: "Creatures you control have haste.".into(),
         effects: vec![EffectDef::GainAbilityControlledEffect {
             ability: Box::new(AbilityDef::HasteAbility),
@@ -336,6 +337,7 @@ pub fn apply_horde(game: &mut Game, human: Seat, horde_seat: Seat, spec: &HordeS
         }],
     };
     let attack_static = AbilityDef::SimpleStaticAbility {
+        graveyard: false,
         rule: "Creatures you control attack each combat if able.".into(),
         effects: vec![EffectDef::AttacksIfAbleAllEffect { filter: my_creatures, this_turn: false }],
     };

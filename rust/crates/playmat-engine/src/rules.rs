@@ -3487,7 +3487,7 @@ fn choose_permitting(game: &mut Game, d: &mut dyn Decider, seat: Seat, permits: 
                 .abilities
                 .iter()
                 .find_map(|a| match a {
-                    AbilityDef::SimpleStaticAbility { effects, rule }
+                    AbilityDef::SimpleStaticAbility { effects, rule, .. }
                         if effects.iter().any(|e| match e {
                             EffectDef::ConditionalAsThoughEffect { effect, .. } => {
                                 matches!(**effect, EffectDef::PlayFromTopOfLibraryEffect { .. })
@@ -7659,12 +7659,22 @@ fn modified_cost_of(game: &Game, seat: Seat, id: ObjId, face: &CardDef, mut cost
         for a in &s.def.abilities {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
                 for e in effects {
-                    if let EffectDef::SpellsCostIncreasingAllEffect { amount, filter, who, condition } = e {
+                    if let EffectDef::SpellsCostIncreasingAllEffect { amount, filter, who, condition, mana } = e {
                         if Game::whose(who, s.controller, seat)
                             && face_matches(game, filter, s.controller, *src, id, face)
                             && game.condition_holds(condition.as_ref(), s.controller, *src)
                         {
-                            cost.generic += *amount as u32;
+                            if let Some(ms) = mana.as_deref() {
+                                if let Ok(add) = ManaCost::parse(ms) {
+                                    cost.generic += add.generic;
+                                    cost.colorless += add.colorless;
+                                    for c in 0..5 {
+                                        cost.colored[c] += add.colored[c];
+                                    }
+                                }
+                            } else {
+                                cost.generic += *amount as u32;
+                            }
                         }
                     }
                     if let EffectDef::SpellsCostReductionControllerEffect { amount, filter, condition, dynamic, mana } =
@@ -9706,6 +9716,8 @@ fn pay_cost_att(
             };
             let Some(&o) = chosen.first() else { return false };
             game.move_to(o, Zone::Exile);
+            let zcc = game.obj(id).zcc;
+            game.exiled_for_source.push((id, zcc, o));
         }
         // announced and paid as a `SacrificeTargetCost` in `cast_with`
         CostDef::SacrificeXTargetCost { .. } => {}
@@ -10309,7 +10321,12 @@ fn discard_card(game: &mut Game, seat: Seat, c: ObjId) {
         enter_battlefield(game, &mut crate::decide::Passer, c, owner, false);
         return;
     }
+    let by_opponent = game.resolving_item.as_ref().is_some_and(|i| i.controller != seat);
     game.move_to(c, Zone::Graveyard);
+    if by_opponent {
+        let fired = game.triggers([c], |_, _, _, t| matches!(t, Trigger::DiscardedByOpponent));
+        game.pending.extend(fired);
+    }
 }
 
 /// `PlayerImpl.searchLibrary` with `TargetCardInLibrary.choose`: the whole library is shown (sorted by name,
@@ -13573,11 +13590,16 @@ fn refresh_land_types(game: &mut Game) {
     let mut granted: Vec<GrantedAbility> = Vec::new();
     let mut aura_becomes: Vec<(ObjId, Vec<String>)> = Vec::new();
     // (and an emblem's: Mu Yanling, Sky Dancer's "Islands you control have '{T}: Draw a card.'")
-    let mut static_sources: Vec<ObjId> = game.battlefield.iter().chain(game.command.iter()).copied().collect();
+    let mut static_sources: Vec<ObjId> =
+        game.battlefield.iter().chain(game.command.iter()).chain(game.graveyard_statics.iter()).copied().collect();
     static_sources.sort_by_key(|id| (game.obj(*id).zone != Zone::Battlefield, game.static_at(*id), id.0));
     for id in &static_sources {
+        let in_gy = game.obj(*id).zone == Zone::Graveyard;
         for a in &game.obj(*id).def.abilities {
-            if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
+            if let AbilityDef::SimpleStaticAbility { effects, graveyard, .. } = a {
+                if *graveyard != in_gy {
+                    continue;
+                }
                 // an Aura that gives a keyword and an activated ability (Prophetic Ravings' haste and "{T}, Discard
                 // a card: Draw a card."): Java numbers both, the keyword first, so it goes into the list too
                 let gives_activated = effects.iter().any(|e| {
@@ -13610,7 +13632,7 @@ fn refresh_land_types(game: &mut Game) {
                                         | AbilityDef::WardAbility { .. }
                                 ) =>
                         {
-                            let you = game.obj(*id).controller;
+                            let you = if in_gy { game.obj(*id).owner } else { game.obj(*id).controller };
                             for to in game.battlefield.iter() {
                                 if !(*exclude_source && to == id)
                                     && game.obj(*to).controller == you
@@ -13694,7 +13716,7 @@ fn refresh_land_types(game: &mut Game) {
                                 // Great Divide Guide: each land and Ally you control has "{T}: Add one mana of any color."
                                 || ability.mana().is_some() =>
                         {
-                            let you = game.obj(*id).controller;
+                            let you = if in_gy { game.obj(*id).owner } else { game.obj(*id).controller };
                             for to in game.battlefield.iter() {
                                 if !(*exclude_source && to == id)
                                     && game.obj(*to).controller == you
@@ -13780,7 +13802,7 @@ fn refresh_land_types(game: &mut Game) {
                                         | AbilityDef::TriggeredAbility { .. }
                                 ) =>
                         {
-                            let you = game.obj(*id).controller;
+                            let you = if in_gy { game.obj(*id).owner } else { game.obj(*id).controller };
                             for to in game.battlefield.iter() {
                                 if !(*exclude_source && *to == *id) && game.filter_matches(filter, you, Some(*id), *to)
                                 {
@@ -21080,6 +21102,76 @@ fn apply_each_effect(
             EffectDef::ExileSpellEffect => {
                 if game.obj(source.0).zone == Zone::Stack {
                     game.obj_mut(source.0).flashback = true;
+                }
+            }
+            EffectDef::ExileSpellWithTimeCountersEffect { gains_suspend } => {
+                let (card, zcc) = source;
+                let o = game.obj(card);
+                let ok = !o.token
+                    && (o.zone == Zone::Stack
+                        || (o.zone == Zone::Graveyard && (o.zcc == zcc || o.zcc == zcc + 1)));
+                if ok {
+                    game.move_to(card, Zone::Exile);
+                    // Matches XMage's ExileSpellWithTimeCountersEffect.java:57 (hardcoded 3 time counters).
+                    let o = game.obj_mut(card);
+                    o.add_counters("time", 3);
+                    o.suspended = true;
+                    if *gains_suspend
+                        && !o.def.abilities.iter().any(|a| {
+                            matches!(a.trigger(), Some(Trigger::StepBegins { suspended: true, .. }))
+                        })
+                    {
+                        let old = o.def.clone();
+                        let mut def = (*old).clone();
+                        def.abilities.push(AbilityDef::TriggeredAbility {
+                            on: Trigger::StepBegins {
+                                step: "upkeep".into(),
+                                who: "you".into(),
+                                graveyard: false,
+                                suspended: true,
+                                command: false,
+                            },
+                            effects: vec![EffectDef::SuspendRemoveTimeCounterEffect],
+                            targets: Vec::new(),
+                            optional: false,
+                            condition: None,
+                            trigger_condition: None,
+                            set_target_pointer: false,
+                            set_target_pointer_player: false,
+                            limit_per_turn: None,
+                            once_each_turn: false,
+                            modes: Vec::new(),
+                            mode_count: None,
+                            that_player_controls: false,
+                            that_player_name: None,
+                            that_player_owned: false,
+                            check: None,
+                            rule: "At the beginning of your upkeep, if this card is suspended, remove a time counter from it.".into(),
+                        });
+                        def.abilities.push(AbilityDef::TriggeredAbility {
+                            on: Trigger::SuspendLastCounter,
+                            effects: vec![EffectDef::SuspendPlayCardEffect],
+                            targets: Vec::new(),
+                            optional: false,
+                            condition: None,
+                            trigger_condition: None,
+                            set_target_pointer: false,
+                            set_target_pointer_player: false,
+                            limit_per_turn: None,
+                            once_each_turn: false,
+                            modes: Vec::new(),
+                            mode_count: None,
+                            that_player_controls: false,
+                            that_player_name: None,
+                            that_player_owned: false,
+                            check: None,
+                            rule: "When the last time counter is removed from {this}, if it's exiled, ".into(),
+                        });
+                        if o.printed_def.is_none() {
+                            o.printed_def = Some(old);
+                        }
+                        o.def = Arc::new(def);
+                    }
                 }
             }
             EffectDef::NinjutsuEffect => {
