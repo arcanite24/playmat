@@ -14618,6 +14618,7 @@ Mirri the Cursed
 Mirri's Guile
 Mirri, Cat Warrior
 Mirrodin Avenged
+Mirrodin Besieged
 Mirrodin's Core
 Mirror Box
 Mirror Gallery
@@ -14627,7 +14628,10 @@ Mirror Mockery
 Mirror Room // Fractured Realm
 Mirror Shield
 Mirror Wall
+Mirror of the Forebears
+Mirror-Mad Phantasm
 Mirror-Sigil Sergeant
+Mirror-Style Master
 Mirrorhall Mimic
 Mirrormade
 Mirrormere Guardian
@@ -14645,8 +14649,10 @@ Mischievous Poltergeist
 Mischievous Pup
 Mischievous Sneakling
 Misdirection
+Mise
 Misery Charm
 Misery's Shadow
+Misfortune's Gain
 Misguided Rage
 Mishra's Bauble
 Mishra's Command
@@ -14661,7 +14667,9 @@ Mishra's Research Desk
 Mishra's Self-Replicator
 Mishra's Workshop
 Mishra, Claimed by Gix
+Mishra, Eminent One
 Mishra, Excavation Prodigy
+Misinformation
 Misleading Motes
 Misshapen Fiend
 Mission Briefing
@@ -14670,6 +14678,7 @@ Mist Dancer
 Mist Intruder
 Mist Leopard
 Mist Raven
+Mist of Stagnation
 Mist-Cloaked Herald
 Mist-Syndicate Naga
 Mistblade Shinobi
@@ -14685,10 +14694,13 @@ Mistfire Adept
 Mistfire Weaver
 Mistford River Turtle
 Mistform Dreamer
+Mistform Mask
 Mistform Seaswift
 Mistform Shrieker
 Mistform Skyreaver
+Mistform Sliver
 Mistform Stalker
+Mistform Wakecaster
 Mistform Wall
 Misthios's Fury
 Misthoof Kirin
@@ -14700,7 +14712,9 @@ Mistral Charger
 Mistral Singer
 Mistrise Village
 Mists of Littjara
+Mists of Lorien
 Mistvault Bridge
+Mistveil Plains
 Mistvein Borderpost
 Mistwalker
 Misty Knight, Hero for Hire
@@ -14709,13 +14723,16 @@ Misty Palms Oasis
 Misty Rainforest
 Mite Overseer
 Mithril Coat
+Mitotic Manipulation
 Mizzium Mortars
 Mizzium Skin
 Mizzium Tank
+Mizzix, Replica Rider
 Mjolnir's Might
 Mm'menon, Uthros Exile
 Mm'menon, the Right Hand
 Mnemonic Betrayal
+Mnemonic Nexus
 Mnemonic Sliver
 Mnemonic Sphere
 Mnemonic Wall
@@ -14728,6 +14745,7 @@ Mob
 Mob Justice
 Mob Lookout
 Mob Rule
+Mob Verdict
 Mobile Fort
 Mobile Garrison
 Mobile Homestead
@@ -14746,6 +14764,7 @@ Mogg Bombers
 Mogg Fanatic
 Mogg Flunkies
 Mogg Hollows
+Mogg Infestation
 Mogg Mob
 Mogg Raider
 Mogg Salvage
@@ -14757,6 +14776,7 @@ Mogis's Favor
 Mogis's Marauder
 Mogis's Warhound
 Mogis, God of Slaughter
+Mohiam, Imperial Truthsayer
 Moira, Urborg Haunt
 Moisture Farm
 Moku, Meandering Drummer
@@ -14784,6 +14804,7 @@ Molten Birth
 Molten Blast
 Molten Collapse
 Molten Duplication
+Molten Echoes
 Molten Frame
 Molten Gatekeeper
 Molten Man, Inferno Incarnate
@@ -14791,8 +14812,11 @@ Molten Monstrosity
 Molten Note
 Molten Nursery
 Molten Primordial
+Molten Psyche
+Molten Rain
 Molten Ravager
 Molten Rebuke
+Molten Sentry
 Molten Tributary
 Molten Vortex
 Molten-Core Maestro
@@ -14815,6 +14839,7 @@ Momentous Fall
 Momentum
 Momentum Breaker
 Momentum Rumbler
+Momir Vig, Simic Visionary
 Momo's Heist
 Momo, Friendly Flier
 Momo, Playful Pet
@@ -14838,11 +14863,15 @@ Monk Idealist
 Monk Realist
 Monk of the Open Hand
 Monk's Fist
+Monkey Cage
 Monoist Circuit-Feeder
 Monoist Sentry
 Monologue Tax
+Monomania
 Monoskelion
 Mons's Goblin Raiders
+Monsoon
+Monster Manual
 Monster Mashup
 Monstrify
 Monstrosity of the Lake
@@ -14851,6 +14880,7 @@ Monstrous Growth
 Monstrous Onslaught
 Monstrous Rage
 Monstrous Step
+Monstrous Vortex
 Monstrous War-Leech
 Monument to Endurance
 Monumental Corruption
@@ -14872,12 +14902,14 @@ Moonglove Changeling
 Moonglove Extract
 Moonglove Extractor
 Moonglove Winnower
+Moonlight Bargain
 Moonlight Geist
 Moonlight Hunt
 Moonlit Lamenter
 Moonlit Scavengers
 Moonlit Strider
 Moonlit Wake
+Moonmist
 Moonrager's Slash
 Moonring Island
 Moonrise Cleric
@@ -14899,7 +14931,11 @@ Moorish Cavalry
 Moorland Drifter
 Moorland Haunt
 Moorland Inquisitor
+Moorland Rescuer
 Morale
+Morality Shift
+Moratorium Stone
+Morbid Bloom
 Morbid Curiosity
 Morbid Hunger
 Morbid Opportunist
@@ -14910,6 +14946,7 @@ Morcant's Loyalist
 Mordant Dragon
 Mordenkainen's Polymorph
 Mordor Muster
+Mordor on the March
 More of That Strange Oil...
 Morgue Burst
 Morgue Theft
@@ -14970,6 +15007,8 @@ Mother Bear
 Mother of Runes
 Mothrider Patrol
 Mothrider Samurai
+Mount Doom
+Mount Velus Manticore
 Mountain
 Mountain Bandit
 Mountain Goat
@@ -15010,6 +15049,7 @@ Ms. Marvel, Elastic Ally
 Ms. Marvel, Kamala Khan
 Mtenda Griffin
 Mtenda Herder
+Mtenda Lion
 Mu Yanling
 Mu Yanling, Celestial Wind
 Mu Yanling, Sky Dancer
@@ -15023,8 +15063,10 @@ Mudbrawler Raiders
 Mudbutton Cursetosser
 Mudbutton Torchrunner
 Muddle the Mixture
+Muddle, the Ever-Changing
 Mudflat Village
 Mudhole
+Mudslide
 Muerra, Trash Tactician
 Mugato
 Mugging
@@ -15033,6 +15075,7 @@ Mukotai Soulripper
 Mulch
 Mulldrifter
 Multani's Acolyte
+Multani's Decree
 Multani's Harmony
 Multani, Maro-Sorcerer
 Multani, Yavimaya's Avatar
@@ -15060,7 +15103,9 @@ Murder Investigation
 Murderer's Axe
 Murderous Compulsion
 Murderous Cut
+Murderous Redcap
 Murderous Rider
+Murderous Spoils
 Murdock's Crusade
 Murk Strider
 Murkfiend Liege
@@ -15070,9 +15115,11 @@ Murmuring Bosk
 Murmuring Mystic
 Murmuring Phantasm
 Murmuring Volume
+Murmurs from Beyond
 Muscle Sliver
 Muse Drake
 Muse Seeker
+Muse Vortex
 Muse's Encouragement
 Museum Nightwatch
 Mushroom Watchdogs
@@ -15081,17 +15128,21 @@ Mutable Explorer
 Mutagen Connoisseur
 Mutagen Man, Living Ooze
 Mutagenic Growth
+Mutalith Vortex Beast
 Mutant Chain Reaction
 Mutant Surveyor
 Mutant Town
 Mutant Town Musicians
 Mutant's Prey
+Mutated Cultist
 Mutational Advantage
 Mutavault
 Mutilate
 Mutinous Massacre
 Mutiny
 Mutual Destruction
+Muxus, Goblin Grandee
+Muzzio, Visionary Architect
 Muzzle
 Mwonvuli Acid-Moss
 Mwonvuli Beast Tracker
@@ -15104,12 +15155,15 @@ Mycosynth Wellspring
 Myojin of Blooming Dawn
 Myojin of Cleansing Fire
 Myojin of Cryptic Dreams
+Myojin of Grim Betrayal
+Myojin of Life's Web
 Myojin of Roaring Blades
 Myojin of Towering Might
 Myr Adapter
 Myr Convert
 Myr Custodian
 Myr Enforcer
+Myr Galvanizer
 Myr Kinsmith
 Myr Landshaper
 Myr Matrix
@@ -15121,8 +15175,10 @@ Myr Retriever
 Myr Scrapling
 Myr Sire
 Myr Turbine
+Myr Welder
 Myrel, Shield of Argive
 Myriad Construct
+Myrkul's Edict
 Myrkul's Invoker
 Mysidian Elder
 Mysteries of the Deep
@@ -15167,6 +15223,7 @@ Mystical Dispute
 Mystical Teachings
 Mystical Tether
 Mystical Tutor
+Mystifying Maze
 Myth Realized
 Mythic Proportions
 Mythos of Brokkos
@@ -15182,6 +15239,7 @@ Nacatl Outlander
 Nacre Talisman
 Nadaar, Selfless Paladin
 Nadier's Nightblade
+Nadier, Agent of the Duskenel
 Nadir Kraken
 Nael, Avizoa Aeronaut
 Naga Eternal
@@ -15205,6 +15263,7 @@ Naiad of Hidden Coves
 Najal, the Storm Runner
 Nakaya Shade
 Nakia, Wakandan Operative
+Nalfeshnee
 Nalia de'Arnise
 Namazu Trader
 Nameless Inversion
@@ -15213,14 +15272,18 @@ Namor the Sub-Mariner
 Namor, Scourge of the Seas
 Namora, the Sea Queen
 Nanoform Sentinel
+Nanogene Conversion
 Nantuko Blightcutter
 Nantuko Calmer
+Nantuko Cultivator
 Nantuko Disciple
 Nantuko Elder
 Nantuko Husk
+Nantuko Mentor
 Nantuko Monastery
 Nantuko Shade
 Nantuko Shaman
+Nantuko Shrine
 Nantuko Tracer
 Nantuko Vigilante
 Naomi, Pillar of Order
@@ -15242,6 +15305,7 @@ Narset, Parter of Veils
 Narstad Scrapper
 Naru Meha, Master Wizard
 Narwhal
+Nascent Metamorph
 Nashi, Moon's Legacy
 Nashi, Searcher in the Dark
 Nasty Little Rabbit
@@ -15249,6 +15313,7 @@ Nath of the Gilt-Leaf
 Nath's Buffoon
 Nath's Elite
 Natural Affinity
+Natural Balance
 Natural Connection
 Natural Emergence
 Natural End
@@ -15283,6 +15348,7 @@ Naya Charm
 Naya Hushblade
 Naya Panorama
 Naya Sojourners
+Naya Soulbeast
 Near-Death Experience
 Nearheath Chaplain
 Nearheath Pilgrim
@@ -15290,6 +15356,7 @@ Nearheath Stalker
 Nebelgast Beguiler
 Nebelgast Herald
 Nebelgast Intruder
+Nebuchadnezzar
 Nebula Dragon
 Nebulon-B Frigate
 Neck Snap
@@ -15300,6 +15367,7 @@ Necravolver
 Necrite
 Necrobite
 Necroblossom Snarl
+Necrodominance
 Necroduality
 Necrogen Censer
 Necrogen Communion
@@ -15310,8 +15378,10 @@ Necrogen Spellbomb
 Necrogenesis
 Necrogoyf
 Necromancer's Assistant
+Necromancer's Covenant
 Necromancer's Familiar
 Necromancer's Stockpile
+Necromantic Selection
 Necromantic Summons
 Necromantic Thirst
 Necromaster Dragon
@@ -15342,6 +15412,7 @@ Needletooth Pack
 Needletooth Raptor
 Needleverge Pathway
 Neelix, Moral Support
+Neera, Wild Mage
 Nef-Crop Entangler
 Nefarox, Overlord of Grixis
 Nefashu
@@ -15358,6 +15429,7 @@ Nema Siltlurker
 Nemata, Grove Guardian
 Nemata, Primeval Warden
 Nemesis Mask
+Nemesis Trap
 Neoform
 Neonate's Rush
 Neophyte Hateflayer
@@ -15367,6 +15439,7 @@ Nephalia Seakite
 Nephalia Smuggler
 Nephilim Epochal
 Nerd Rage
+Neriv, Crackling Vanguard
 Neriv, Heart of the Storm
 Nervous Gardener
 Nessian Asp
@@ -15391,6 +15464,8 @@ Netcaster Spider
 Nether Horror
 Nether Traitor
 Nether Void
+Netherborn Altar
+Netherborn Phalanx
 Nethroi, Apex of Death
 Netter en-Dal
 Nettle Drone
@@ -15416,22 +15491,27 @@ Never // Return
 Never Happened
 Nevermaker
 Neverwinter Dryad
+Neverwinter Hydra
 Nevinyrral's Disk
 New Benalia
+New Frontiers
 New Generation's Technique
 New Horizons
 New Prahv Guildmage
 News Helicopter
+Next of Kin
 Nexu Stalker
 Nexus Wardens
 Nexus of Becoming
 Nexus of Fate
+Neyam Shai Murad
 Neyith of the Dire Hunt
 Nezahal, Primal Tide
 Nezumi Bladeblesser
 Nezumi Bone-Reader
 Nezumi Cutthroat
 Nezumi Freewheeler
+Nezumi Graverobber
 Nezumi Informant
 Nezumi Linkbreaker
 Nezumi Prowler
@@ -15450,6 +15530,7 @@ Niblis of the Urn
 Nicanzil, Current Conductor
 Nick Fury, Agent of S.H.I.E.L.D.
 Nick Valentine, Private Eye
+Nico Minoru, Runaway
 Nicol Bolas, Planeswalker
 Nicol Bolas, the Deceiver
 Nicol Bolas, the Ravager
@@ -15477,9 +15558,11 @@ Nighthaze
 Nighthowl Pursuer
 Nighthowler
 Nightmare
+Nightmare Incursion
 Nightmare Lash
 Nightmare Shepherd
 Nightmare Sower
+Nightmare Unmaking
 Nightmare's Thirst
 Nightmarish End
 Nightpack Ambusher
@@ -15487,6 +15570,7 @@ Nightscape Apprentice
 Nightscape Battlemage
 Nightscape Familiar
 Nightscape Master
+Nightshade Assassin
 Nightshade Dryad
 Nightshade Harvester
 Nightshade Peddler
@@ -15507,6 +15591,7 @@ Nihil Spellbomb
 Nihilistic Glee
 Nikara, Lair Scavenger
 Nikko-Onna
+Niko, Light of Hope
 Nim Abomination
 Nim Devourer
 Nim Grotesque
@@ -15530,6 +15615,7 @@ Nimble Trapfinder
 Nimble-Blade Khenra
 Nimbleclaw Adept
 Nimblewright Schematic
+Nimbus Champion
 Nimbus Maze
 Nimbus Naiad
 Nimbus Swimmer
@@ -15583,6 +15669,7 @@ Niveous Wisps
 Nivix Barrier
 Nivix Cyclops
 Nivix Guildmage
+Nivix, Aerie of the Firemind
 No Admittance
 No Escape
 No Mercy
@@ -15593,6 +15680,7 @@ No Way Out
 No Witnesses
 No-Dachi
 Nobilis of War
+Noble Benefactor
 Noble Hierarch
 Noble Panther
 Noble Purpose
@@ -15606,17 +15694,20 @@ Noctis, Prince of Lucis
 Nocturnal Feeder
 Nocturnal Hunger
 Nocturnal Raid
+Noetic Scales
 Noggle Bandit
 Noggle Bridgebreaker
 Noggle Hedge-Mage
 Noggle Robber
 Noggle the Mind
 Nomad Decoy
+Nomad Mythmaker
 Nomad Outpost
 Nomad Stadium
 Nomadic Elf
 Nomads en-Kor
 Nomads' Assembly
+Non-Human Cannonball
 Noose Constrictor
 Noosegraf Mob
 Nori, Teller of Tales
@@ -15648,6 +15739,7 @@ Notorious Assassin
 Nourish
 Nova Chaser
 Nova Cleric
+Nova Flame
 Nova Hellkite
 Novablast Wurm
 Novel Nunchaku
@@ -15657,6 +15749,7 @@ Novice Dissector
 Novice Inspector
 Novice Knight
 Novice Occultist
+Novijen, Heart of Progress
 Now for Wrath, Now for Ruin!
 Nowhere to Run
 Noxious Assault
@@ -15669,6 +15762,7 @@ Noxious Hatchling
 Noxious Newt
 Noxious Revival
 Noxious Toad
+Noxious Vapors
 Noyan Dar, Roil Shaper
 Nucklavee
 Nuisance Engine
@@ -15682,8 +15776,10 @@ Nullify
 Nullmage Advocate
 Nullmage Shepherd
 Nullpriest of Oblivion
+Numa, Joraga Chieftain
 Numai Outcast
 Numot, the Devastator
+Nurgle's Conscription
 Nurgle's Rot
 Nurturer Initiate
 Nurturing Bristleback
@@ -15744,6 +15840,7 @@ Oath of Gideon
 Oath of Jace
 Oath of Kaya
 Oath of Liliana
+Oath of Lim-Dul
 Oath of Nissa
 Oath of Teferi
 Oath of the Ancient Wood
@@ -15755,8 +15852,10 @@ Ob Nixilis Reignited
 Ob Nixilis's Cruelty
 Ob Nixilis, Captive Kingpin
 Ob Nixilis, Unshackled
+Ob Nixilis, the Ascended
 Ob Nixilis, the Fallen
 Ob Nixilis, the Hate-Twisted
+Obeka, Brute Chronologist
 Obelisk Spider
 Obelisk of Alara
 Obelisk of Bant
@@ -15768,11 +15867,13 @@ Obelisk of Undoing
 Obelisk of Urd
 Oberth-Class Starship
 Obi-Wan Kenobi
+Oblation
 Obliterate
 Obliterating Bolt
 Oblivion Crown
 Oblivion Ring
 Oblivion Sower
+Oblivion Stone
 Oblivion Strike
 Oblivion's Hunger
 Oblivious Bookworm
@@ -15782,12 +15883,14 @@ Oboro, Palace in the Clouds
 Obosh, the Preypiercer
 Obscura Ascendancy
 Obscura Charm
+Obscura Confluence
 Obscura Initiate
 Obscura Interceptor
 Obscura Storefront
 Obscuring Aether
 Obscuring Haze
 Observant Alseid
+Observed Stasis
 Obsessive Astronomer
 Obsessive Pursuit
 Obsessive Search
@@ -15796,14 +15899,17 @@ Obsessive Stitcher
 Obsianus Golem
 Obsidian Acolyte
 Obsidian Battle-Axe
+Obsidian Fireheart
 Obsidian Giant
 Obsidian Obelisk
 Obstinate Baloth
 Obstinate Gargoyle
+Obuun, Mul Daya Ancestor
 Obyra's Attendants
 Obyra, Dreaming Duelist
 Obzedat's Aid
 Obzedat, Ghost Council
+Occult Epiphany
 Oceanus Dragon
 Ocelot Pride
 Ochran Assassin
@@ -15815,6 +15921,7 @@ Octopus Umbra
 Ocular Halo
 Oculus
 Oculus Whelp
+Odds // Ends
 Odious Trow
 Odric's Outrider
 Odric, Blood-Cursed
@@ -15829,9 +15936,11 @@ Offender at Large
 Offer Immortality
 Offering to Asha
 Offspring's Revenge
+Oft-Nabbed Goat
 Oggyar Battle-Seer
 Ognis, the Dragon's Lash
 Ogre Arsonist
+Ogre Battlecaster
 Ogre Battledriver
 Ogre Berserker
 Ogre Chitterlord
@@ -15839,6 +15948,7 @@ Ogre Errant
 Ogre Gatecrasher
 Ogre Jailbreaker
 Ogre Leadfoot
+Ogre Marauder
 Ogre Menial
 Ogre Painbringer
 Ogre Recluse
@@ -15907,6 +16017,7 @@ Olivia, Mobilized for War
 Olivia, Opulent Outlaw
 Ollenbock Escort
 Olog-hai Crusher
+Olorin's Searing Light
 Oltec Archaeologists
 Oltec Cloud Guard
 Oltec Matterweaver
@@ -15916,6 +16027,7 @@ Omega Myr
 Omega, Heartless Evolution
 Omen
 Omen Hawker
+Omen of Fire
 Omen of the Dead
 Omen of the Forge
 Omen of the Hunt
@@ -15979,6 +16091,8 @@ Onyx Talisman
 Oona's Gatewarden
 Oona's Grace
 Oona's Prowler
+Oona, Queen of the Fae
+Ooze Garden
 Ooze Patrol
 Ooze Spill
 Opal Archangel
@@ -15996,6 +16110,7 @@ Open the Armory
 Open the Gates
 Open the Graves
 Open the Omenpaths
+Open the Vaults
 Opera Love Song
 Operations Officer
 Ophidian
@@ -16005,10 +16120,12 @@ Opportunist
 Opportunity
 Opposition
 Oppressive Rays
+Oppressive Will
 Opt
 Optimistic Scavenger
 Optimization Annex
 Opulent Palace
+Oracle en-Vec
 Oracle of Bones
 Oracle of Dust
 Oracle of Mul Daya
@@ -16040,6 +16157,7 @@ Orbweaver Kumo
 Orc General
 Orc Sureshot
 Orca, Siege Demon
+Orchard Elemental
 Orchard Spirit
 Orchard Strider
 Orchard Warden
@@ -16050,6 +16168,7 @@ Orcish Cannoneers
 Orcish Captain
 Orcish Healer
 Orcish Hellraiser
+Orcish Librarian
 Orcish Lumberjack
 Orcish Mechanics
 Orcish Medicine
@@ -16070,6 +16189,7 @@ Order 66
 Order of Leitbur
 Order of Midnight
 Order of Sacred Dusk
+Order of Succession
 Order of Yawgmoth
 Order of the Golden Cricket
 Order of the Mirror
@@ -16083,12 +16203,14 @@ Ore Gorger
 Ore-Scale Guardian
 Oread of Mountain's Blaze
 Oreplate Pangolin
+Oreskos Explorer
 Oreskos Sun Guide
 Oreskos Swiftclaw
 Organ Grinder
 Organ Hoarder
 Organic Avulsion Unit
 Ori, Keeper of Songs
+Ori, Plate Stacker
 Origin Spellbomb
 Origin of Black Widow
 Origin of Captain America
@@ -16098,8 +16220,10 @@ Origin of the Avengers
 Origin of the Hulk
 Orion
 Oriq Loremage
+Oriss, Samite Guardian
 Ormos, Archive Keeper
 Ornamental Courage
+Ornate Kanzashi
 Ornery Dilophosaur
 Ornery Goblin
 Ornery Kudu
@@ -16111,6 +16235,7 @@ Orochi Hatchery
 Orochi Leafcaller
 Orochi Merge-Keeper
 Orochi Ranger
+Orochi Soul-Reaver
 Orochi Sustainer
 Oroku Saki, Shredder Rising
 Oros, the Avenger
@@ -16119,6 +16244,7 @@ Orthion, Hero of Lavabrink
 Orthodoxy Enforcer
 Ortolan Keyboardist
 Orysa, Tide Choreographer
+Orzhov Advokist
 Orzhov Basilica
 Orzhov Charm
 Orzhov Cluestone
@@ -16146,17 +16272,21 @@ Otarian Juggernaut
 Otawara, Soaring City
 Oteclan Landmark
 Otepec Huntmaster
+Otherworld Atlas
 Otherworldly Gaze
 Otherworldly Journey
 Otherworldly Outburst
 Otter-Penguin
 Otterball Antics
+Oubliette
+Ouphe Vandals
 Ouroboroid
 Oust
 Out Cold
 Out of Air
 Out of Bounds
 Out of the Way
+Outbreak
 Outcaster Greenblade
 Outcaster Trailblazer
 Outer Rim Gang
@@ -16197,6 +16327,7 @@ Overgrown Zealot
 Overgrowth Elemental
 Overkill
 Overlaid Terrain
+Overload
 Overlord of the Balemurk
 Overlord of the Boilerbilges
 Overlord of the Floodpits
@@ -16206,6 +16337,7 @@ Overprotect
 Overrule
 Overrun
 Overseer of Vault 76
+Oversimplify
 Oversold Cemetery
 Oversoul of Dusk
 Overtaker
@@ -16218,12 +16350,14 @@ Overwhelming Instinct
 Overwhelming Remorse
 Overwhelming Stampede
 Overwhelming Surge
+Overwhelming Victory
 Overwrite the Multiverse
 Overzealous Muscle
 Ovika, Enigma Goliath
 Ovinize
 Oviya Pashiri, Sage Lifecrafter
 Oviya, Automech Artisan
+Owen Grady, Raptor Trainer
 Owl Familiar
 Owlbear
 Owlbear Shepherd
@@ -16246,10 +16380,12 @@ Pacesetter Paragon
 Pacification Array
 Pacifism
 Pack Guardian
+Pack Hunt
 Pack Leader
 Pack Mastiff
 Pack Rat
 Pack's Betrayal
+Pack's Disdain
 Pack's Favor
 Packsong Pup
 Pact of Negation
@@ -16262,7 +16398,9 @@ Pain // Suffering
 Pain 101
 Pain Kami
 Pain Seer
+Pain's Reward
 Painful Lesson
+Painful Memories
 Painful Quandary
 Painful Truths
 Painiac
@@ -16271,6 +16409,7 @@ Painted Bluffs
 Painter's Studio // Defaced Gallery
 Painwracker Oni
 Paired Tactician
+Pako, Arcane Retriever
 Palace Familiar
 Palace Guard
 Palace Sentinels
@@ -16303,9 +16442,12 @@ Panicked Bystander
 Panther Pounce
 Panther Robot
 Panther Warriors
+Pantlaza, Sun-Favored
+Papalymo Totolymo
 Paper Tiger
 Papercraft Decoy
 Paperfin Rascal
+Paradigm Shift
 Paradise Druid
 Paradise Mantle
 Paradox Engine
@@ -16322,6 +16464,8 @@ Paragon of Open Graves
 Parallax Dementia
 Parallax Tide
 Parallax Wave
+Parallectric Feedback
+Parallel Evolution
 Parallel Lives
 Paralyzing Grasp
 Paramecia Coloniex
@@ -16330,6 +16474,7 @@ Paranoid Parish-Blade
 Paranormal Analyst
 Parapet
 Parapet Watchers
+Paraselene
 Parasitic Grasp
 Parasitic Impetus
 Parasitic Implant
@@ -16347,11 +16492,13 @@ Parish-Blade Trainee
 Park Heights Maverick
 Park Heights Pegasus
 Parker Luck
+Paroxysm
 Part Water
 Part in Friendship
 Part the Veil
 Part the Waterveil
 Parting Gust
+Parting Thoughts
 Party Dude
 Party Thrasher
 Pashalik Mons
@@ -16373,6 +16520,7 @@ Path of Annihilation
 Path of Bravery
 Path of Discovery
 Path of Mettle
+Path of Peace
 Path of Peril
 Path to Exile
 Path to Redemption
@@ -16428,6 +16576,7 @@ Peema Aether-Seer
 Peema Outrider
 Peema Trailblazer
 Peer Past the Veil
+Peer Pressure
 Peer Through Depths
 Peer into the Abyss
 Peerless Recycling
@@ -16444,10 +16593,13 @@ Pelakka Wurm
 Pelargir Survivor
 Pelia, Immortal Innovator
 Pelt Collector
+Pemmin's Aura
 Penance Stare
+Pendant of Prosperity
 Pendelhaven
 Pendelhaven Elder
 Pendrell Drake
+Pendrell Flux
 Pendulum of Patterns
 Pennon Blade
 Penregon Strongbull
@@ -16462,6 +16614,7 @@ Penumbra Kavu
 Penumbra Spider
 Penumbra Wurm
 Peppersmoke
+Perception Bobblehead
 Peregrination
 Peregrine Drake
 Peregrine Griffin
@@ -16486,10 +16639,12 @@ Perimeter Enforcer
 Perimeter Patrol
 Perimeter Sergeant
 Perish
+Perish the Thought
 Perpetual Timepiece
 Perplex
 Perplexing Chimera
 Perplexing Test
+Persecute
 Persist
 Persistent Petitioners
 Persistent Specimen
@@ -16519,16 +16674,19 @@ Pestilent Wolf
 Pests of Honor
 Pet Avengers
 Pet Sehlat
+Petals of Insight
 Peter Parker's Camera
 Petradon
 Petrahydrox
 Petravark
 Petrified Field
 Petrified Hamlet
+Petrified Wood-Kin
 Petrify
 Petrifying Meddler
 Petty Larceny
 Pewter Golem
+Phabine, Boss's Confidant
 Phalanx Formation
 Phalanx Leader
 Phalanx Tactics
@@ -16540,6 +16698,7 @@ Phantasmal Dreadmaw
 Phantasmal Fiend
 Phantasmal Forces
 Phantasmal Image
+Phantasmal Mount
 Phantasmal Shieldback
 Phantatog
 Phantom Beast
@@ -16554,10 +16713,12 @@ Phantom Nantuko
 Phantom Ninja
 Phantom Nishoba
 Phantom Nomad
+Phantom Steed
 Phantom Tiger
 Phantom Train
 Phantom Warrior
 Phantom Whelp
+Phantom Wings
 Phantom Wurm
 Pharagax Giant
 Pharaoh Rama-Tut
@@ -16581,11 +16742,14 @@ Phoenix Chick
 Phoenix Down
 Phoenix Fleet Airship
 Phoenix of Ash
+Phosphorescent Feast
 Photon Blast Barrage
 Photon, Lady of Light
+Photon, Mighty Marvel
 Photosynthetic Physician
 Phylath, World Sculptor
 Phyresis
+Phyresis Outbreak
 Phyrexia's Core
 Phyrexian Altar
 Phyrexian Archivist
@@ -16601,6 +16765,7 @@ Phyrexian Colossus
 Phyrexian Crusader
 Phyrexian Debaser
 Phyrexian Defiler
+Phyrexian Delver
 Phyrexian Denouncer
 Phyrexian Digester
 Phyrexian Dragon Engine
