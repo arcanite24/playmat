@@ -357,6 +357,7 @@ Airdrop Condor
 Airlift Chaplain
 Airship Crash
 Airship Engine Room
+Airtight Alibi
 Aisling Leprechaun
 Ajani Goldmane
 Ajani Resolute
@@ -479,6 +480,7 @@ Ali Baba
 Alibou, Ancient Witness
 Alicia Masters, Skilled Sculptor
 Alien Invasion
+Alien Symbiosis
 Aligned Hedron Network
 Alirios, Enraptured
 Alisaie Leveilleur
@@ -522,6 +524,7 @@ Alpine Grizzly
 Alpine Guide
 Alpine Houndmaster
 Alpine Meadow
+Alpine Moon
 Alpine Watchdog
 Alquist Proft, Master Sleuth
 Alrund's Epiphany
@@ -859,6 +862,7 @@ Arc Spitter
 Arc Trail
 Arcades Sabboth
 Arcades, the Strategist
+Arcane Adaptation
 Arcane Amphisbaena
 Arcane Encyclopedia
 Arcane Epiphany
@@ -1108,6 +1112,7 @@ Ashiok, Dream Render
 Ashiok, Nightmare Muse
 Ashiok, Nightmare Weaver
 Ashiok, Sculptor of Fears
+Ashiok, Wicked Manipulator
 Ashling's Command
 Ashling, Flame Dancer
 Ashling, Rekindled
@@ -1143,6 +1148,7 @@ Assault Strobe
 Assault Zeppelid
 Assault on Osgiliath
 Assemble the Legion
+Assemble the Players
 Assembled Alphas
 Assembly Specialist
 Assembly-Worker
@@ -1970,6 +1976,7 @@ Blade Sliver
 Blade Splicer
 Blade of Selves
 Blade of the Bloodchief
+Blade of the Oni
 Blade of the Sixth Pride
 Blade-Blizzard Kitsune
 Blade-Tribe Berserkers
@@ -2576,6 +2583,7 @@ Brazen Blademaster
 Brazen Borrower
 Brazen Buccaneers
 Brazen Collector
+Brazen Dwarf
 Brazen Freebooter
 Brazen Scourge
 Brazen Upstart
@@ -3045,6 +3053,7 @@ Capture Sphere
 Capture of Jingzhou
 Captured Sunlight
 Captured by Lagacs
+Captured by the Consulate
 Caradora, Heart of Alacria
 Carapace
 Carapace Forger
@@ -3243,6 +3252,7 @@ Celestial Unicorn
 Celestus Sanctifier
 Cement Shoes
 Cemetery Gate
+Cemetery Illuminator
 Cemetery Protector
 Cemetery Prowler
 Cemetery Reaper
@@ -3572,6 +3582,7 @@ Circle of Flame
 Circle of Power
 Circle of Protection: Shadow
 Circle of the Land Druid
+Circle of the Moon Druid
 Circuit Mender
 Circuitous Route
 Circular Logic
@@ -4217,6 +4228,7 @@ Cradle of Vitality
 Cradle of the Accursed
 Cradle to Grave
 Craftwork Crusher
+Crafty Cutpurse
 Crafty Pathmage
 Crag Puca
 Crag Saurian
@@ -4606,6 +4618,7 @@ Danitha Capashen, Paragon
 Danitha, Benalia's Hope
 Danitha, New Benalia's Light
 Danitha, Spear of Agony
+Danitha, Sword of Hope
 Dapper Shieldmate
 Daraja Griffin
 Darba
@@ -6977,6 +6990,7 @@ Farfinder
 Farhaven Elf
 Farid, Enterprising Salvager
 Farideh's Fireball
+Farideh, Devil's Chosen
 Farm // Market
 Farmer Cotton
 Farmstead
@@ -7073,6 +7087,7 @@ Feasting Hobbit
 Feasting Troll King
 Feat of Resistance
 Feather of Flight
+Feather, the Redeemed
 Featherbrained Filcher
 Fecund Greenshell
 Federation Field Medic
@@ -7971,6 +7986,7 @@ Fuss // Bother
 Future Flight
 Future Sight
 Futurist Forge
+Futurist Operative
 Futurist Sentinel
 Fylamarid
 Fyndhorn Bow
@@ -8207,6 +8223,7 @@ Geralf's Masterpiece
 Geralf's Messenger
 Geralf's Mindcrusher
 Geralf, Visionary Stitcher
+Geralf, the Fleshwright
 Germinate Recruits
 Germinating Wurm
 Gerrard Capashen
@@ -10194,6 +10211,7 @@ Hydra Broodmaster
 Hydra's Growth
 Hydraulic Helper
 Hydro-Channeler
+Hydro-Man, Fluid Felon
 Hydroelectric Specimen
 Hydroform
 Hydroid Krasis
@@ -10398,6 +10416,7 @@ Impossible Inferno
 Impostor Syndrome
 Impostor of the Sixth Pride
 Impractical Joke
+Imprisoned in the Moon
 Improbable Alliance
 Improvised Armor
 Improvised Arsenal
@@ -10677,6 +10696,7 @@ Invasion of Kaladesh
 Invasion of Kaldheim
 Invasion of Kamigawa
 Invasion of Karsus
+Invasion of Kylem
 Invasion of Lorwyn
 Invasion of Mercadia
 Invasion of Moag
@@ -11019,6 +11039,7 @@ Jiwari, the Earth Aflame
 Jodah's Codex
 Jodah, the Unifier
 Johann's Stopgap
+Johann, Apprentice Sorcerer
 Johnny, Combo Player
 Join Forces
 Join Shields
@@ -12054,6 +12075,7 @@ Leyline of Combustion
 Leyline of Hope
 Leyline of Resonance
 Leyline of Sanctity
+Leyline of Transformation
 Leyline of Vitality
 Leyline of the Guildpact
 Leyline of the Meek
@@ -12905,6 +12927,7 @@ Masked Blackguard
 Masked Gorgon
 Masked Meower
 Masked Vandal
+Maskwood Nexus
 Mass Appeal
 Mass Calcify
 Mass Hysteria
@@ -13250,6 +13273,7 @@ Migratory Route
 Mikaeus, the Lunarch
 Mikey & Leo, Chaos & Order
 Mikokoro, Center of the Sea
+Mila, Crafty Companion
 Mild-Mannered Librarian
 Militant Angel
 Militant Inquisitor
@@ -13402,6 +13426,7 @@ Mirrormade
 Mirrormere Guardian
 Mirrorpool
 Mirrorshell Crab
+Mirrorwing Dragon
 Mirrorworks
 Miscalculation
 Miscast
@@ -13991,6 +14016,7 @@ Narfi, Betrayer King
 Narnam Cobra
 Narnam Renegade
 Narrow Escape
+Narset Transcendent
 Narset of the Ancient Way
 Narset's Rebuke
 Narset's Reversal
@@ -14709,6 +14735,7 @@ One With the Wind
 One with Nature
 One with Nothing
 One with the Machine
+One with the Stars
 One, Borg Evolved
 One-Clown Band
 One-Eyed Scarecrow
@@ -18789,6 +18816,7 @@ Sidisi, Brood Tyrant
 Sidisi, Undead Vizier
 Siege Dragon
 Siege Mastodon
+Siege Modification
 Siege Rhino
 Siege Smash
 Siege Striker
@@ -19040,6 +19068,7 @@ Skemfar Elderhall
 Skemfar Shadowsage
 Skewer Slinger
 Skewer the Critics
+Skilled Animator
 Skilled Battlecarver
 Skillful Lunge
 Skin Invasion
@@ -19640,6 +19669,7 @@ Spark Harvest
 Spark Jolt
 Spark Mage
 Spark Reaper
+Spark Rupture
 Spark Spray
 Spark Trooper
 Spark of Creativity
@@ -21156,6 +21186,7 @@ Teferi, Timebender
 Teferi, Who Slows the Sunset
 Tegwyll, Duke of Splendor
 Tek
+Tekuthal, Inquiry Dominus
 Tel-Jilad Archers
 Tel-Jilad Chosen
 Tel-Jilad Exile

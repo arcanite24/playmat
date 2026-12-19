@@ -1708,7 +1708,7 @@ PLAYER_TARGETS = {'TargetAnyTarget', 'TargetPlayer', 'TargetOpponent', 'TargetPl
 # chained calls that only change texts, hints or the AI's view
 TEXT_SETTERS = {'setText', 'withTextThatCard', 'withText', 'withShowSacText', 'setAbilityWord', 'withFlavorWord', 'addHint', 'concatBy', 'setTriggerPhrase', 'withChooseHint',
                 'setOutcome', 'setRuleAtTheTop', 'withRuleTextReplacement', 'withDurationRuleAtStart', 'withTargetDescription',
-                'withTextOptions', 'setTargetTag', 'setRuleVisible', 'setIdentifier', 'withForceQuotes',
+                'withTextOptions', 'setTargetTag', 'setRuleVisible', 'setIdentifier', 'withForceQuotes', 'withQuotes',
                 'withConditionText', 'setModeTag', 'setOtherwiseText'}
 
 # watchers whose bookkeeping the engine keeps (`Game::watch`, the players' turn counters): adding one to an ability
@@ -4983,6 +4983,8 @@ class Translator:
             # (affinity: the spell's cost reduction, Tezzeret, Master of the Bridge)
             if out['ability'].get('class') not in SPELL_GRANTED \
                     and out['ability'].get('java') not in ('AffinityForArtifactsAbility', 'AffinityAbility'):
+                if (h := card_handlers.effect(self, cls, args)) is not None:
+                    return h
                 raise Unsupported('effect GainAbilityControlledSpellsEffect of ' + str(out['ability'].get('class')))
             return out
         try:
@@ -6816,6 +6818,13 @@ class Translator:
                     'effects': [self.effect(args[0])],
                     'optional': False,
                     'rule': 'Whenever you play a land or cast a spell, '}
+        if cls == 'OneOrMoreDiceRolledTriggeredAbility' and len(args) in (1, 2):
+            return {'class': 'TriggeredAbility',
+                    'java': cls,
+                    'on': {'e': 'one_or_more_dice_rolled', 'who': 'you'},
+                    'effects': [self.effect(args[0])],
+                    'optional': len(args) == 2 and flag(args[1]),
+                    'rule': 'Whenever you roll one or more dice, '}
         if cls == 'EntersBattlefieldAllTriggeredAbility' and len(args) == 4 and args[0].strip() == 'Zone.BATTLEFIELD' \
                 and args[3].strip() in ('true', 'false'):
             args = args[1:]
@@ -6957,7 +6966,8 @@ class Translator:
         if cls == 'FoodAbility' and not args:
             return {'class': 'SimpleActivatedAbility', 'java': cls, 'effects': [{'class': 'GainLifeEffect', 'amount': 3}],
                     'cost': [{'class': 'ManaCost', 'cost': '{2}'}, {'class': 'TapSourceCost'},
-                             {'class': 'SacrificeSourceCost'}]}
+                             {'class': 'SacrificeSourceCost'}],
+                    'rule': '{2}, {T}, Sacrifice {this}: You gain 3 life.'}
         if cls == 'ClueAbility' and args in (['true'], ['false']):
             who = '{this}' if args == ['true'] else 'this artifact'
             return {'class': 'SimpleActivatedAbility', 'java': cls,
@@ -10034,7 +10044,7 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
                     if tg['class'] == 'TargetCardInGraveyard':
                         tg['max_x'] = True
             return
-        m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new XManaValueTargetAdjuster\((?:ComparisonType\.(OR_LESS|EQUAL_TO))?\)\)', st)
+        m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new XManaValueTargetAdjuster\((?:ComparisonType\.(OR_LESS|EQUAL_TO|FEWER_THAN))?\)\)', st)
         if m and spell['targets']:
             spell['targets'] = [spell['targets'][-1]]
             spell['targets'][0].setdefault('filter', []).append({'p': 'mana_value_x', 'cmp': m.group(1) or 'EQUAL_TO'})

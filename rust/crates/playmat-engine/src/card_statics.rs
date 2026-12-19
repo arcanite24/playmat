@@ -151,15 +151,28 @@ impl StaticCx<'_> {
 /// The objects a continuous effect or restriction applies to
 pub(crate) type AffectsFn = fn(&Game, &StaticCx, ObjId) -> bool;
 
+/// A Layer 5 color change: `Some((colors, replace))` to set (`replace = true`) or add colors
+pub(crate) type ColorFn = fn(&Game, &StaticCx, ObjId) -> Option<(Vec<crate::card::Color>, bool)>;
+
 /// A continuous effect's layer (Java's `Layer` and `SubLayer`), with what it does to an object it affects there
 #[allow(dead_code)]
 pub(crate) enum Layer {
     /// layer 4, `TypeChangingEffects_4`: the subtypes it adds
     Type(fn(&Game, &StaticCx, ObjId) -> Vec<String>),
+    /// layer 4, `TypeChangingEffects_4`: replaces all subtypes when `Some` is returned
+    SetSubTypes(fn(&Game, &StaticCx, ObjId) -> Option<Vec<String>>),
+    /// layer 4, `TypeChangingEffects_4`: the card types it adds
+    CardType(fn(&Game, &StaticCx, ObjId) -> Vec<crate::card::CardType>),
+    /// layer 4, `TypeChangingEffects_4`: replaces all card types when `Some` is returned
+    SetCardTypes(fn(&Game, &StaticCx, ObjId) -> Option<Vec<crate::card::CardType>>),
     /// layer 4, `TypeChangingEffects_4`: the supertypes it adds (e.g. "LEGENDARY": Super-Soldier Serum)
     SuperType(fn(&Game, &StaticCx, ObjId) -> Vec<String>),
+    /// layer 5, `ColorChangingEffects_5`: `Some((colors, replace))` to set (`replace = true`) or add colors
+    Color(ColorFn),
     /// layer 6, `AbilityAddingRemovingEffects_6`: the abilities it adds
     Ability(fn(&Game, &StaticCx, ObjId) -> Vec<AbilityDef>),
+    /// layer 6, `AbilityAddingRemovingEffects_6`: removes all abilities with timestamp `cx.timestamp`
+    LoseAllAbilities,
     /// layer 7b, `PTChangingEffects_7` / `SetPT_7b`: the base power and toughness it sets
     SetPt(fn(&Game, &StaticCx, ObjId) -> (i32, i32)),
     /// layer 7b, the base toughness alone (`getToughness().setModifiedBaseValue`: Maha, Its Feathers Night)
@@ -176,8 +189,13 @@ impl Layer {
     #[allow(dead_code)]
     pub fn java(&self) -> (&'static str, &'static str) {
         match self {
-            Layer::Type(_) | Layer::SuperType(_) => ("TypeChangingEffects_4", "NA"),
-            Layer::Ability(_) => ("AbilityAddingRemovingEffects_6", "NA"),
+            Layer::Type(_)
+            | Layer::SetSubTypes(_)
+            | Layer::CardType(_)
+            | Layer::SetCardTypes(_)
+            | Layer::SuperType(_) => ("TypeChangingEffects_4", "NA"),
+            Layer::Color(_) => ("ColorChangingEffects_5", "NA"),
+            Layer::Ability(_) | Layer::LoseAllAbilities => ("AbilityAddingRemovingEffects_6", "NA"),
             Layer::SetPt(_) | Layer::SetToughness(_) | Layer::SetPower(_) => ("PTChangingEffects_7", "SetPT_7b"),
             Layer::ModifyPt(_) => ("PTChangingEffects_7", "ModifyPT_7c"),
         }
@@ -252,6 +270,18 @@ pub(crate) enum EventType {
     /// `BECOME_SUSPECTED`: the permanent `target`, controlled by `player`, would become suspected; "replaced" prevents
     /// it.
     BecomeSuspected,
+    /// `CREATE_TOKEN`: `player` would create `amount` tokens (`combat` true when the base token is a creature);
+    /// change `amount` or return "replaced" to skip creating them.
+    CreateToken,
+    /// `FLIP_COINS`: `player` flipped a coin (`amount` = 1 heads / 0 tails, `combat` = player's call); change `amount`
+    /// to override the face, or return "replaced" to force the player to win.
+    FlipCoins,
+    /// `PAY_LIFE`: `player` would pay `amount` life for `source`; change `amount` or return "replaced" to prevent it.
+    PayLife,
+    /// `PROLIFERATE`: `player` would proliferate `amount` times (default 1); change `amount` or return "replaced".
+    Proliferate,
+    /// `ROLL_DICE`: `player` would roll `amount` dice; change `amount` or return "replaced".
+    RollDice,
 }
 
 /// The event a replacement handler sees and may change (Java's `GameEvent`)
@@ -478,6 +508,8 @@ pub(crate) enum Rule {
     /// a `Layer.PlayerEffects` continuous effect's `player.setMaxHandSize`: `seat`'s maximum hand size, where it
     /// sets one (Winter, Misanthropic Guide); None leaves it. Read by `rules::max_hand_size`, after the engine's own.
     MaxHandSize(fn(&Game, &StaticCx, Seat) -> Option<usize>),
+    /// `PHASE_IN`: the phased-out permanent `id` can't phase in during its controller's untap step.
+    CantPhaseIn(fn(&Game, &StaticCx, ObjId) -> bool),
     /// `GameState.addPowerInsteadOfToughnessForDamageLethalityFilter`: lethal damage to the creature `id` is
     /// determined by its power rather than its toughness (Zilortha, Strength Incarnate), read by the state-based
     /// actions (`max(power, 1)`) and `Permanent.getLethalDamage` (power)
@@ -809,6 +841,135 @@ pub(crate) fn abilities(game: &Game, id: ObjId, lost_at: Option<u64>) -> Vec<Abi
     out
 }
 
+/// Layer 6: the latest timestamp of any `Layer::LoseAllAbilities` handler affecting `id`
+pub(crate) fn abilities_lost_at(game: &Game, id: ObjId) -> Option<u64> {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return None;
+    }
+    let mut out: Option<u64> = None;
+    each_static(game, &mut |h, cx, _| {
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if matches!(layer, Layer::LoseAllAbilities) && (c.affects)(game, cx, id) {
+                out = Some(out.map_or(cx.timestamp, |t| t.max(cx.timestamp)));
+            }
+        }
+    });
+    INSIDE.with(|x| x.set(false));
+    out
+}
+
+/// Layer 4: evaluates `id`'s card types after `Layer::SetCardTypes` and `Layer::CardType` handlers.
+/// Returns `None` if no Layer 4 card-type handler affects `id` (or when re-entering).
+pub(crate) fn card_types(game: &Game, id: ObjId) -> Option<Vec<crate::card::CardType>> {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return None;
+    }
+    let mut replaced: Option<(u64, Vec<crate::card::CardType>)> = None;
+    let mut added: Vec<crate::card::CardType> = Vec::new();
+    let mut any = false;
+    each_static(game, &mut |h, cx, _| {
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            match layer {
+                Layer::SetCardTypes(f) if (c.affects)(game, cx, id) => {
+                    if let Some(ts) = f(game, cx, id) {
+                        any = true;
+                        if replaced.as_ref().is_none_or(|(t, _)| cx.timestamp >= *t) {
+                            replaced = Some((cx.timestamp, ts));
+                        }
+                    }
+                }
+                Layer::CardType(f) if (c.affects)(game, cx, id) => {
+                    let ts = f(game, cx, id);
+                    if !ts.is_empty() {
+                        any = true;
+                        for t in ts {
+                            if !added.contains(&t) {
+                                added.push(t);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    });
+    INSIDE.with(|x| x.set(false));
+    if !any {
+        return None;
+    }
+    let mut out = replaced.map(|(_, ts)| ts).unwrap_or_else(|| game.obj(id).def.types.clone());
+    for t in added {
+        if !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    Some(out)
+}
+
+/// Layer 4: whether a `Layer::SetSubTypes` handler replaces `id`'s subtypes.
+pub(crate) fn set_subtypes(game: &Game, id: ObjId) -> Option<Vec<String>> {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return None;
+    }
+    let mut out: Option<(u64, Vec<String>)> = None;
+    each_static(game, &mut |h, cx, _| {
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::SetSubTypes(f) = layer {
+                if (c.affects)(game, cx, id) {
+                    if let Some(st) = f(game, cx, id) {
+                        if out.as_ref().is_none_or(|(t, _)| cx.timestamp >= *t) {
+                            out = Some((cx.timestamp, st));
+                        }
+                    }
+                }
+            }
+        }
+    });
+    INSIDE.with(|x| x.set(false));
+    out.map(|(_, st)| st)
+}
+
+/// Layer 5: applies `Layer::Color` handlers to `base` colors for `id` (with re-entrancy guard).
+pub(crate) fn apply_colors(game: &Game, id: ObjId, mut base: Vec<crate::card::Color>) -> Vec<crate::card::Color> {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return base;
+    }
+    let mut effects: Vec<(u64, Vec<crate::card::Color>, bool)> = Vec::new();
+    each_static(game, &mut |h, cx, _| {
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::Color(f) = layer {
+                if (c.affects)(game, cx, id) {
+                    if let Some((cols, replace)) = f(game, cx, id) {
+                        effects.push((cx.timestamp, cols, replace));
+                    }
+                }
+            }
+        }
+    });
+    effects.sort_by_key(|(ts, _, _)| *ts);
+    for (_, cols, replace) in effects {
+        if replace {
+            base = cols;
+        } else {
+            for c in cols {
+                if !base.contains(&c) {
+                    base.push(c);
+                }
+            }
+        }
+    }
+    INSIDE.with(|x| x.set(false));
+    base
+}
+
 /// Layer 4: whether a handler gives `id` the subtype `s`. A handler's own test asking about subtypes sees only the
 /// others' (no handler's), so a filter of subtypes can't loop.
 pub(crate) fn has_subtype(game: &Game, id: ObjId, s: &str) -> bool {
@@ -817,6 +978,31 @@ pub(crate) fn has_subtype(game: &Game, id: ObjId, s: &str) -> bool {
         return false;
     }
     let out = has_subtype_now(game, id, s);
+    INSIDE.with(|x| x.set(false));
+    out
+}
+
+/// Layer 4 (non-battlefield): whether an `any_zone` handler gives `id` the subtype `s`.
+pub(crate) fn has_subtype_any_zone(game: &Game, id: ObjId, s: &str) -> bool {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return false;
+    }
+    let mut out = false;
+    each_static(game, &mut |h, cx, e| {
+        let EffectDef::CardStatic { handler, .. } = e else { return };
+        if !handler.0.any_zone {
+            return;
+        }
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::Type(f) = layer {
+                if !out && (c.affects)(game, cx, id) && f(game, cx, id).iter().any(|x| x == s) {
+                    out = true;
+                }
+            }
+        }
+    });
     INSIDE.with(|x| x.set(false));
     out
 }
@@ -1033,6 +1219,19 @@ pub(crate) fn keeps_damage(game: &Game, id: ObjId) -> bool {
     out
 }
 
+/// Whether a rule-modifying handler stops `id` from phasing in (`PHASE_IN`)
+pub(crate) fn cant_phase_in(game: &Game, id: ObjId) -> bool {
+    let mut out = false;
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::CantPhaseIn(f) = r {
+                out = out || f(game, cx, id);
+            }
+        }
+    });
+    out
+}
+
 /// Whether a rule-modifying handler says `seat` can't venture into the dungeon (`VENTURE`)
 pub(crate) fn cant_venture(game: &Game, seat: Seat) -> bool {
     let mut out = false;
@@ -1223,7 +1422,7 @@ pub(crate) fn activate_haste(game: &Game, id: ObjId) -> bool {
 /// with the way it allows, the statics in play first, then the card's own
 pub(crate) fn play_ways(game: &Game, seat: Seat, id: ObjId, face: &CardDef) -> Vec<(ObjId, PlayWay)> {
     let mut out: Vec<(ObjId, PlayWay)> = Vec::new();
-    if !matches!(game.obj(id).zone, Zone::Graveyard | Zone::Exile) {
+    if !matches!(game.obj(id).zone, Zone::Graveyard | Zone::Exile | Zone::Library) {
         return out;
     }
     let mut check = |h: &'static Hook, cx: &StaticCx, _: &EffectDef| {

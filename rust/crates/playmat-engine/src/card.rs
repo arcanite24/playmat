@@ -1318,6 +1318,11 @@ pub enum Trigger {
         #[serde(default)]
         from_exile: bool,
     },
+    /// you roll one or more dice (`OneOrMoreDiceRolledTriggeredAbility`)
+    OneOrMoreDiceRolled {
+        #[serde(default)]
+        who: String,
+    },
     /// a creature or creature spell you control becomes the target of a spell or ability an opponent controls
     /// (Surrak, Elusive Hunter)
     SurrakTargeted,

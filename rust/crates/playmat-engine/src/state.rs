@@ -2914,7 +2914,13 @@ impl Game {
     }
 
     pub fn has_type(&self, id: ObjId, t: CardType) -> bool {
-        self.obj(id).is(t)
+        let o = self.obj(id);
+        if o.zone == Zone::Battlefield {
+            if let Some(types) = crate::rules::cards::card_types(self, id) {
+                return types.contains(&t);
+            }
+        }
+        o.is(t)
     }
 
     /// Whether an object has a subtype now.
@@ -2968,9 +2974,14 @@ impl Game {
 
     pub fn has_subtype(&self, id: ObjId, s: &str) -> bool {
         let o = self.obj(id);
-        if o.zone == Zone::Battlefield
-            && (self.added_subtypes(id).contains(&s) || crate::rules::cards::has_subtype(self, id, s))
-        {
+        if o.zone == Zone::Battlefield {
+            if let Some(replaced) = crate::rules::cards::set_subtypes(self, id) {
+                return replaced.iter().any(|x| x == s) || self.added_subtypes(id).contains(&s);
+            }
+            if self.added_subtypes(id).contains(&s) || crate::rules::cards::has_subtype(self, id, s) {
+                return true;
+            }
+        } else if crate::rules::cards::has_subtype_any_zone(self, id, s) {
             return true;
         }
         let def = &o.def;
@@ -3157,7 +3168,7 @@ impl Game {
                 }
             }
         }
-        for src in self.battlefield.iter() {
+        for src in self.battlefield.iter().chain(self.command.iter()) {
             let s = self.obj(*src);
             let seat = s.controller;
             let theirs = match o.zone {
@@ -3328,6 +3339,9 @@ impl Game {
     pub fn abilities_lost_at(&self, id: ObjId) -> Option<u64> {
         let o = self.obj(id);
         let own = (o.lost_all_at > 0 && o.zone == Zone::Battlefield).then_some(o.lost_all_at);
+        let static_lost =
+            (o.zone == Zone::Battlefield).then(|| crate::rules::cards::abilities_lost_at(self, id)).flatten();
+        let own = own.max(static_lost);
         if o.becomes_auras.is_empty() {
             return own;
         }
@@ -3835,7 +3849,7 @@ impl Game {
                 && matches!(e, EffectDef::LovestruckBeastEffect)
                 && !g.battlefield.iter().any(|c| {
                     let o = g.obj(*c);
-                    o.controller == you && o.is(CardType::Creature) && g.power_toughness(*c) == (1, 1)
+                    o.controller == you && g.has_type(*c, CardType::Creature) && g.power_toughness(*c) == (1, 1)
                 })
         })
     }
@@ -4026,11 +4040,13 @@ impl Game {
     /// An object's colors: all five for a nonland permanent under Leyline of the Guildpact, plus Layer 5 overrides
     pub fn colors(&self, id: ObjId) -> Vec<crate::card::Color> {
         let o = self.obj(id);
-        let mut out = if o.zone == Zone::Battlefield && !o.is(CardType::Land) && self.guildpact(o.controller, false) {
-            crate::card::Color::ALL.to_vec()
-        } else {
-            o.def.colors.clone()
-        };
+        let mut out =
+            if o.zone == Zone::Battlefield && !self.has_type(id, CardType::Land) && self.guildpact(o.controller, false)
+            {
+                crate::card::Color::ALL.to_vec()
+            } else {
+                o.def.colors.clone()
+            };
         for (target, zcc, cols, retain, _) in &self.color_overrides {
             if *target == id && *zcc == o.zcc {
                 if *retain {
@@ -4044,6 +4060,9 @@ impl Game {
                 }
             }
         }
+        if o.zone == Zone::Battlefield {
+            out = crate::rules::cards::apply_colors(self, id, out);
+        }
         out
     }
 
@@ -4053,7 +4072,8 @@ impl Game {
     /// another static gave (Urborg) keep their mana ability, after the any-color one, when that static came later than
     /// the Leyline (Java applies layer 4 by timestamp: the Leyline's removal ran before Urborg added its ability)
     pub fn update_guildpact(&mut self) {
-        let lands: Vec<ObjId> = self.battlefield.iter().copied().filter(|l| self.obj(*l).is(CardType::Land)).collect();
+        let lands: Vec<ObjId> =
+            self.battlefield.iter().copied().filter(|l| self.has_type(*l, CardType::Land)).collect();
         for l in lands {
             let on = self.guildpact(self.obj(l).controller, true);
             match (on, self.obj(l).pre_guildpact.is_some()) {
@@ -4461,7 +4481,7 @@ impl Game {
                     .filter(|t| {
                         self.battlefield.iter().any(|b| {
                             let o = self.obj(*b);
-                            o.controller == you && o.is(CardType::Land) && self.has_subtype(*b, t)
+                            o.controller == you && self.has_type(*b, CardType::Land) && self.has_subtype(*b, t)
                         })
                     })
                     .count() as i32,
@@ -5072,7 +5092,7 @@ impl Game {
                             if effects.iter().any(|e| matches!(e, EffectDef::BecomesCreatureAttachedEffect { .. })))
                     })
             });
-        for a in o.def.abilities.iter().filter(|_| !ensouled) {
+        for a in o.def.abilities.iter().filter(|_| !ensouled && self.abilities_lost_at(id).is_none()) {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
                 for mut e in effects {
                     let mut inner = e;
@@ -5134,7 +5154,7 @@ impl Game {
                                 .iter()
                                 .filter(|b| {
                                     let x = self.obj(**b);
-                                    x.controller == o.controller && x.is(ty)
+                                    x.controller == o.controller && self.has_type(**b, ty)
                                 })
                                 .count() as i32;
                             p = n;

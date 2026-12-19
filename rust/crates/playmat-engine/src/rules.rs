@@ -440,7 +440,9 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 })
                 .collect();
             for id in phasing_in {
-                game.phase_in(id);
+                if !cards::cant_phase_in(game, id) {
+                    game.phase_in(id);
+                }
             }
             for id in phasing_out {
                 phase_out(game, id);
@@ -3375,6 +3377,7 @@ fn top_of_library_castable(game: &Game, seat: Seat, id: ObjId, face: &CardDef) -
     let permits = top_of_library_permits(game, seat, id, face);
     (permits.iter().any(|(_, life)| !life) && castable(game, seat, id, face))
         || (permits.iter().any(|(_, life)| *life) && castable(game, seat, id, &valgavoth_def(face)))
+        || !play_ways_now(game, seat, id, face).is_empty()
 }
 
 /// The top card of `seat`'s library, if an effect lets them play it now: the ways it can be played (its land, its
@@ -3387,7 +3390,10 @@ fn top_of_library_plays(game: &Game, seat: Seat, id: ObjId) -> Vec<LibraryPlay> 
     }
     let def = &o.def;
     if def.is(CardType::Land) {
-        if can_play_land(game, seat) && !top_of_library_permits(game, seat, id, def).is_empty() {
+        if can_play_land(game, seat)
+            && (!top_of_library_permits(game, seat, id, def).is_empty()
+                || !play_ways_now(game, seat, id, def).is_empty())
+        {
             out.push(LibraryPlay::Land);
         }
     } else if top_of_library_castable(game, seat, id, def) {
@@ -3399,7 +3405,10 @@ fn top_of_library_plays(game: &Game, seat: Seat, id: ObjId) -> Vec<LibraryPlay> 
         }
     }
     if let Some(back) = def.back.as_ref().filter(|b| b.is(CardType::Land) && !def.is(CardType::Land)) {
-        if can_play_land(game, seat) && !top_of_library_permits(game, seat, id, back).is_empty() {
+        if can_play_land(game, seat)
+            && (!top_of_library_permits(game, seat, id, back).is_empty()
+                || !play_ways_now(game, seat, id, back).is_empty())
+        {
             out.push(LibraryPlay::Back);
         }
     }
@@ -3505,16 +3514,21 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
         LibraryPlay::Back => def.back.clone().expect("a back"),
     };
     let permits = top_of_library_permits(game, seat, id, &face);
+    let ways = play_ways_now(game, seat, id, &face);
     let before = game.clone();
-    let sources: Vec<ObjId> = permits.iter().map(|(s, _)| *s).collect();
+    let mut sources: Vec<ObjId> = permits.iter().map(|(s, _)| *s).collect();
+    for (s, _) in &ways {
+        if !sources.contains(s) {
+            sources.push(*s);
+        }
+    }
     let Some(k) = choose_permitting(game, d, seat, &sources) else {
         *game = before;
         return;
     };
-    // Bolas's Citadel's life cost (`setCastSourceIdWithAlternateMana`) when it's the permitting object. With more than
-    // one, Java lists them from a `HashSet` of objects without their own hash, so which one an index names isn't
-    // reproducible (shadow game 00506 of the cast-permissions factory)
-    let life = permits.get(k).is_some_and(|(_, life)| *life);
+    let chosen_source = sources.get(k).copied();
+    let life = permits.iter().any(|(s, l)| Some(*s) == chosen_source && *l);
+    let way = chosen_source.and_then(|cs| ways.iter().find(|(s, _)| *s == cs).map(|(_, w)| w.clone()));
     match play {
         LibraryPlay::Land | LibraryPlay::Back => {
             if play == LibraryPlay::Back {
@@ -3538,9 +3552,23 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
                 let o = game.obj_mut(id);
                 o.adventurer = Some(def.clone());
                 o.def = if life { Arc::new(valgavoth_def(&face)) } else { face };
+            } else if let Some(w) = &way {
+                if let Some(mana) = &w.mana {
+                    let mut spell = face.spell.clone();
+                    for c in &w.costs {
+                        spell.costs.push(c.clone());
+                    }
+                    let o = game.obj_mut(id);
+                    o.adventurer = Some(def.clone());
+                    o.def = Arc::new(CardDef { cost: mana.clone(), spell, ..(*face).clone() });
+                }
             }
             if !cast(game, d, seat, id) {
                 *game = before;
+                return;
+            }
+            if let Some(cs) = chosen_source.filter(|_| way.is_some()) {
+                let _ = cards::cast_this_way(game, d, seat, cs, id);
             }
         }
     }
@@ -9642,7 +9670,24 @@ fn pay_cost_att(
                 game.move_to(o, Zone::Graveyard);
             }
         }
-        CostDef::PayLifeCost { amount } => lose_life(game, seat, *amount),
+        CostDef::PayLifeCost { amount } => {
+            let mut pay = *amount;
+            if cards::any_replacement(game, cards::EventType::PayLife) {
+                let mut ev = cards::Event {
+                    amount: pay,
+                    source: Some(id),
+                    ..cards::Event::new(cards::EventType::PayLife, seat)
+                };
+                if cards::replace_event(game, &mut ev, 0) {
+                    pay = 0;
+                } else {
+                    pay = ev.amount.max(0);
+                }
+            }
+            if pay > 0 {
+                lose_life(game, seat, pay);
+            }
+        }
         CostDef::PayLifeSourcePowerCost => {
             let life = source_power(game, id);
             lose_life(game, seat, life)
@@ -13741,7 +13786,7 @@ fn refresh_land_types(game: &mut Game) {
     for id in ids {
         let lost_at = game.abilities_lost_at(id);
         for a in cards::abilities(game, id, lost_at) {
-            if a.mana().is_some() && !granted.iter().any(|(t, x, _)| *t == id && *x == a) {
+            if (a.mana().is_some() || a.activated().is_some()) && !granted.iter().any(|(t, x, _)| *t == id && *x == a) {
                 granted.push((id, a, None));
             }
         }
@@ -14685,7 +14730,7 @@ fn apply_sequence(
                     .count() as i32
             }),
             Quantity::RollDie { sides } => {
-                let result = game.rng.next_int_bound(*sides) + 1;
+                let result = roll_die(game, item.controller, *sides, source.0);
                 if crate::log::kept(game) {
                     let from = format!(" (source: {})", crate::log::object(game, source.0));
                     crate::log::inform(
@@ -15098,6 +15143,9 @@ fn apply_each_effect(
                 let (o, _) = source;
                 if game.obj(o).zone == Zone::Battlefield {
                     boost(game, o, *power, *toughness, *duration);
+                    if let Some(b) = Arc::make_mut(&mut game.boosts).last_mut() {
+                        b.noncreature_too = true;
+                    }
                     until_next_turn(game, *duration, controller);
                 }
             }
@@ -15214,20 +15262,35 @@ fn apply_each_effect(
                 attach_source,
             } => {
                 let def = Arc::new(token.card());
-                let n = v!(amount) * token_copies(game, controller, &def) as i32;
+                let mut token_controller = controller;
+                let mut n = v!(amount) * token_copies(game, controller, &def) as i32;
+                if n > 0 && cards::any_replacement(game, cards::EventType::CreateToken) {
+                    let mut ev = cards::Event {
+                        amount: n,
+                        target: Some(source.0),
+                        combat: def.is(CardType::Creature),
+                        ..cards::Event::new(cards::EventType::CreateToken, controller)
+                    };
+                    if cards::replace_event(game, &mut ev, 0) {
+                        n = 0;
+                    } else {
+                        n = ev.amount.max(0);
+                        token_controller = ev.player;
+                    }
+                }
                 // `TokenImpl.putOntoBattlefield`: none to make, no image picked
                 if n > 0 {
                     token_image(game, token, source.0);
                 }
                 let mut created = Vec::new();
                 for _ in 0..n {
-                    let token_def = made_token(game, controller, def.clone());
-                    let id = game.create_obj(token_def, controller, Zone::Library);
+                    let token_def = made_token(game, token_controller, def.clone());
+                    let id = game.create_obj(token_def, token_controller, Zone::Library);
                     let o = game.obj_mut(id);
                     o.token = true;
                     // registered after every card
                     o.trigger_order = (1 << 32) + id.0 as u64;
-                    enter_battlefield(game, d, id, controller, false);
+                    enter_battlefield(game, d, id, token_controller, false);
                     if *tapped_and_attacking || *attacking {
                         // `Combat.addAttackingCreature`: with planeswalkers or battles to attack too, asked which
                         let defender = game.opponent(controller);
@@ -17851,7 +17914,7 @@ fn apply_each_effect(
             }
             // `PlayerImpl.rollDieResult`: one die, `RandomUtil.nextInt(sides) + 1`; the first row it falls in
             EffectDef::RollDieWithResultTableEffect { sides, table } => {
-                let result = game.rng.next_int_bound(*sides) + 1;
+                let result = roll_die(game, controller, *sides, source.0);
                 if crate::log::kept(game) {
                     let from = format!(" (source: {})", crate::log::object(game, source.0));
                     crate::log::inform(
@@ -20590,7 +20653,7 @@ fn apply_each_effect(
                     continue;
                 }
                 for o in &objs {
-                    if game.obj(*o).zone == Zone::Battlefield && game.obj(*o).is(CardType::Land) {
+                    if game.obj(*o).zone == Zone::Battlefield && game.has_type(*o, CardType::Land) {
                         let lz = game.obj(*o).zcc;
                         game.land_becomes.push(LandBecomes {
                             land: *o,
@@ -21229,7 +21292,7 @@ fn apply_each_effect(
                     .battlefield
                     .iter()
                     .copied()
-                    .filter(|b| game.obj(*b).is(CardType::Land) && game.obj(*b).tapped)
+                    .filter(|b| game.has_type(*b, CardType::Land) && game.obj(*b).tapped)
                     .filter(|b| !*only_controlled || game.obj(*b).controller == controller)
                     .collect();
                 let yours: Vec<ObjId> =
@@ -22086,7 +22149,20 @@ fn apply_each_effect(
             // `PlayerImpl.flipCoins`: "Heads or tails?" (yes: heads), then `RandomUtil.nextBoolean()`
             EffectDef::FlipCoinEffect { won, lost } => {
                 let Some(chosen) = choose_use(game, d, controller, "Heads or tails?") else { return };
-                let result = game.rng.next_boolean();
+                let mut result = game.rng.next_boolean();
+                if cards::any_replacement(game, cards::EventType::FlipCoins) {
+                    let mut ev = cards::Event {
+                        amount: i32::from(result),
+                        combat: chosen,
+                        source: Some(source.0),
+                        ..cards::Event::new(cards::EventType::FlipCoins, controller)
+                    };
+                    if cards::replace_event(game, &mut ev, 0) {
+                        result = chosen;
+                    } else {
+                        result = ev.amount != 0;
+                    }
+                }
                 if log::kept(game) {
                     let name = |b: bool| if b { "Heads" } else { "Tails" };
                     let from =
@@ -25043,7 +25119,7 @@ fn enters_with(game: &Game, id: ObjId) -> Vec<(Option<crate::card::CounterDef>, 
                         if *per_land_entered {
                             // (a land entering was counted as it moved: the watcher sees it after this event)
                             let mut n = game.player(you).lands_entered as i32;
-                            if game.obj(id).is(CardType::Land) && game.obj(id).controller == you {
+                            if game.has_type(id, CardType::Land) && game.obj(id).controller == you {
                                 n -= 1;
                             }
                             counter = counter.filter(|_| n > 0).map(|mut c| {
@@ -25298,7 +25374,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             until_turn_of: None,
         });
     }
-    if game.obj(id).is(CardType::Land) {
+    if game.has_type(id, CardType::Land) {
         game.player_mut(controller).lands_entered += 1;
     }
     enter_as_copy(game, d, id, controller, cast);
@@ -28046,6 +28122,51 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
     }
 }
 
+fn roll_die(game: &mut Game, seat: Seat, sides: i32, source: ObjId) -> i32 {
+    let mut rolls = 1;
+    if cards::any_replacement(game, cards::EventType::RollDice) {
+        let mut ev =
+            cards::Event { amount: 1, source: Some(source), ..cards::Event::new(cards::EventType::RollDice, seat) };
+        if cards::replace_event(game, &mut ev, 0) {
+            return 0;
+        }
+        rolls = ev.amount.max(1);
+    }
+    let mut best = 0;
+    for _ in 0..rolls {
+        best = best.max(game.rng.next_int_bound(sides) + 1);
+    }
+    let sources = game.trigger_sources();
+    let fired = game.triggers(sources, |_, _, you, t| match t {
+        Trigger::OneOrMoreDiceRolled { who } => Game::whose(who, you, seat),
+        _ => false,
+    });
+    for mut t in fired {
+        t.x = best;
+        game.pending.push(t);
+    }
+    best
+}
+
+#[allow(dead_code)]
+pub(crate) fn suspect(game: &mut Game, id: ObjId) -> bool {
+    if game.obj(id).zone != Zone::Battlefield {
+        return false;
+    }
+    if cards::any_replacement(game, cards::EventType::BecomeSuspected) {
+        let ev = cards::Event {
+            target: Some(id),
+            ..cards::Event::new(cards::EventType::BecomeSuspected, game.obj(id).controller)
+        };
+        let mut ev = ev;
+        if cards::replace_event(game, &mut ev, 0) {
+            return false;
+        }
+    }
+    game.obj_mut(id).set_suspected(true);
+    true
+}
+
 fn land_played_triggers(game: &mut Game, seat: Seat, id: ObjId, from_exile: bool) {
     let sources: Vec<ObjId> = game.trigger_sources();
     let fired = game.triggers(sources, |_, _, you, t| match t {
@@ -28271,7 +28392,7 @@ fn first_strike_in_combat(game: &Game) -> bool {
 pub fn can_attack(game: &Game, seat: Seat, id: ObjId) -> bool {
     let o = game.obj(id);
     o.controller == seat
-        && o.is(CardType::Creature)
+        && game.has_type(id, CardType::Creature)
         && !o.tapped
         && o.attacking.is_none()
         && (!o.sick || game.has_ability(id, &AbilityDef::HasteAbility))
@@ -28959,7 +29080,10 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                 .iter()
                 .filter(|b| {
                     let o = game.obj(**b);
-                    o.controller == seat && o.is(CardType::Creature) && !o.tapped && can_block(game, **b, a)
+                    o.controller == seat
+                        && game.has_type(**b, CardType::Creature)
+                        && !o.tapped
+                        && can_block(game, **b, a)
                 })
                 .count();
             if possible >= min {
@@ -28976,7 +29100,10 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                     && live_blockers(game, a).is_empty()
                     && game.battlefield.iter().any(|b| {
                         let o = game.obj(*b);
-                        o.controller == seat && o.is(CardType::Creature) && !o.tapped && can_block(game, *b, a)
+                        o.controller == seat
+                            && game.has_type(*b, CardType::Creature)
+                            && !o.tapped
+                            && can_block(game, *b, a)
                     })
                 {
                     legal = false;
@@ -29323,7 +29450,7 @@ fn forced_blockers(game: &mut Game, seat: Seat) -> Vec<(ObjId, Vec<ObjId>)> {
     let mut forced: Vec<(ObjId, Vec<ObjId>)> = Vec::new();
     for b in Arc::clone(&game.battlefield).iter().copied() {
         let o = game.obj(b);
-        if o.controller != seat || !o.is(CardType::Creature) || o.tapped || o.attacking.is_some() {
+        if o.controller != seat || !game.has_type(b, CardType::Creature) || o.tapped || o.attacking.is_some() {
             continue;
         }
         if !can_block_more(game, b) {
@@ -29458,7 +29585,7 @@ fn select_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             .copied()
             .filter(|id| {
                 let o = g.obj(*id);
-                o.controller == seat && o.is(CardType::Creature) && !o.tapped && can_block_more(g, *id)
+                o.controller == seat && g.has_type(*id, CardType::Creature) && !o.tapped && can_block_more(g, *id)
             })
             .collect()
     };
@@ -29499,7 +29626,7 @@ fn select_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             return;
         }
         let o = game.obj(blocker);
-        if o.controller != seat || !o.is(CardType::Creature) || o.zone != Zone::Battlefield {
+        if o.controller != seat || !game.has_type(blocker, CardType::Creature) || o.zone != Zone::Battlefield {
             continue;
         }
         // one that can block more is asked which attacker (again); one that can't is taken out of its blocks
@@ -29597,6 +29724,23 @@ fn lethal_damage(game: &Game, blocker: ObjId, attacker: ObjId) -> i32 {
 /// targeted), asked even with nothing to choose; then, in the order chosen, one more counter of each kind there (a
 /// permanent's in `Counters`' hash order). False: the decider stopped.
 fn proliferate(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
+    let mut times = 1;
+    if cards::any_replacement(game, cards::EventType::Proliferate) {
+        let mut ev = cards::Event { amount: 1, ..cards::Event::new(cards::EventType::Proliferate, seat) };
+        if cards::replace_event(game, &mut ev, 0) {
+            return true;
+        }
+        times = ev.amount.max(0);
+    }
+    for _ in 0..times {
+        if !proliferate_once(game, d, seat) {
+            return false;
+        }
+    }
+    true
+}
+
+fn proliferate_once(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
     let has = |c: &[(String, i32)]| c.iter().any(|(_, k)| *k > 0);
     let objs: Vec<ObjId> = game.battlefield.iter().copied().filter(|o| has(&game.obj(*o).counters)).collect();
     let players: Vec<Seat> =
@@ -31408,7 +31552,7 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                     return true;
                 }
                 // 704.5m: an Aura attached to nothing, or to what it can't enchant
-                if o.def.has_subtype("Aura") && !o.is(CardType::Creature) {
+                if o.def.has_subtype("Aura") && !game.has_type(*id, CardType::Creature) {
                     if let Some(seat) = game.attached_player(*id) {
                         if matches!(o.def.spell.targets.first(), Some(TargetDef::TargetOpponent))
                             && seat == o.controller
@@ -31438,7 +31582,7 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                         }
                     }
                 }
-                if !o.is(CardType::Creature) {
+                if !game.has_type(*id, CardType::Creature) {
                     return false;
                 }
                 let (p, t) = game.power_toughness(*id);
