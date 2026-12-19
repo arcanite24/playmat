@@ -614,6 +614,18 @@ pub enum Pred {
     InCombat,
     /// face down (`FaceDownPredicate`): a face-down permanent or spell
     FaceDown,
+    /// attacking and unblocked after blockers are declared (`UnblockedPredicate`)
+    Unblocked,
+    /// base power compared with `n` (`BasePowerPredicate`)
+    BasePower {
+        cmp: Cmp,
+        n: i32,
+    },
+    /// base toughness compared with `n` (`BaseToughnessPredicate`)
+    BaseToughness {
+        cmp: Cmp,
+        n: i32,
+    },
     /// `TokenPredicate.TRUE` (true) or `.FALSE`
     Token {
         v: bool,
@@ -838,6 +850,8 @@ pub enum Trigger {
     /// this becomes blocked (`BecomesBlockedSourceTriggeredAbility`, `CREATURE_BLOCKED`); with a player target
     /// pointer, at the defending player
     BecomesBlocked,
+    /// the creature this Aura/Equipment is attached to becomes blocked (`BecomesBlockedAttachedTriggeredAbility`)
+    BecomesBlockedAttached,
     /// this attacks and isn't blocked (`AttacksAndIsNotBlockedTriggeredAbility`, `UNBLOCKED_ATTACKER`); with a player
     /// target pointer, at the defending player
     AttacksUnblocked,
@@ -3611,6 +3625,8 @@ pub enum EffectDef {
         #[serde(default)]
         only: Vec<String>,
     },
+    /// as it enters (or as an effect): choose a player (`ChoosePlayerEffect`)
+    ChoosePlayerEffect,
     /// a spell its conditional mana was spent on can't be countered (Cavern of Souls; the mana marks the spell)
     CavernOfSoulsCantCounterEffect,
     /// "This land is the chosen type." (applied as the type is chosen)
@@ -4863,6 +4879,15 @@ pub enum EffectDef {
     /// "cards in graveyards can't be the targets of spells or abilities" (a static's
     /// `CantBeTargetedCardsGraveyardsEffect`, read by `possible_targets`)
     CantBeTargetedCardsGraveyardsEffect,
+    /// "{this} can't be sacrificed" (`CantBeSacrificedSourceEffect`)
+    CantBeSacrificedSourceEffect,
+    /// "enchanted/equipped creature can't be the target of <filter>" (`CantBeTargetedAttachedEffect`)
+    CantBeTargetedAttachedEffect {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        opponents_only: bool,
+    },
     /// "enchanted creature can't attack" (a static's `CantAttackAttachedEffect`: a restriction, not an ability, so a
     /// "loses all abilities" leaves it: Retro-Mutation)
     CantAttackAttachedEffect,
@@ -7309,8 +7334,25 @@ impl AbilityDef {
     pub fn mana_kind(&self) -> ManaKind {
         match self {
             // "two mana of any one color" is a `SimpleManaAbility` with an `AddManaOfAnyColorEffect` (Gift of Paradise)
-            AbilityDef::AnyColorManaAbility { amount, .. } if *amount != 1 => ManaKind::Other,
+            AbilityDef::AnyColorManaAbility { amount, cost, effects, no_tap, .. }
+                if *amount != 1
+                    || !effects.is_empty()
+                    || usize::from(!*no_tap)
+                        + cost.iter().filter(|c| !matches!(c, CostDef::ManaCost { .. })).count()
+                        > 1 =>
+            {
+                ManaKind::Other
+            }
             AbilityDef::AnyColorManaAbility { .. } => ManaKind::AnyColor,
+            AbilityDef::WhiteManaAbility { effects, cost }
+            | AbilityDef::BlueManaAbility { effects, cost }
+            | AbilityDef::BlackManaAbility { effects, cost }
+            | AbilityDef::RedManaAbility { effects, cost }
+            | AbilityDef::GreenManaAbility { effects, cost }
+                if !effects.is_empty() || cost.iter().any(|c| !matches!(c, CostDef::ManaCost { .. })) =>
+            {
+                ManaKind::Other
+            }
             AbilityDef::ActivateIfConditionManaAbility { .. }
             | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
             | AbilityDef::NykthosShrineToNyxManaAbility { .. }
@@ -8025,7 +8067,7 @@ impl CardDef {
         self.abilities.iter().find_map(|a| match a {
             AbilityDef::EscapeAbility { cost, exile, .. } => {
                 let mut spell = self.spell.clone();
-                spell.costs.push(CostDef::ExileFromGraveCost { amount: *exile, filter: Filter::default() });
+                spell.costs.push(CostDef::ExileFromGraveCost { amount: *exile, filter: Filter(vec![Pred::Another]) });
                 Some(CardDef {
                     cost: ManaCost::parse(cost).ok()?,
                     printed_cost: Some(self.printed().clone()),

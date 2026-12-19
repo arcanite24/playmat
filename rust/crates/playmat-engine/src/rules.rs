@@ -729,16 +729,20 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 });
                 for mut t in fired {
                     let all = t.ability.and_then(|(i, _)| game.item_def(&t).abilities[i].trigger().cloned());
-                    let at_attacker = matches!(
-                        all,
-                        Some(
+                    let is_attack_trigger = |tr: &Trigger| {
+                        matches!(
+                            tr,
                             Trigger::AttacksAll { .. }
                                 | Trigger::AttacksAloneAll { .. }
                                 | Trigger::AttacksAttached
                                 | Trigger::AttacksThisOrAttached
                                 | Trigger::AttackedByCreature { .. }
                         )
-                    );
+                    };
+                    let at_attacker = all.as_ref().is_some_and(|tr| match tr {
+                        Trigger::Or { ts } => ts.iter().any(is_attack_trigger),
+                        _ => is_attack_trigger(tr),
+                    });
                     if at_attacker && set_target_pointer(game, &t) {
                         t.targets = vec![vec![Target::Obj(a)]];
                         t.target_zcc = vec![vec![game.obj(a).zcc]];
@@ -2765,7 +2769,8 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
                 && !cards::activate_haste(game, id);
             o.tapped && !sick
         }
-        CostDef::SacrificeSourceCost | CostDef::ExileSourceCost => true,
+        CostDef::SacrificeSourceCost => !cant_be_sacrificed(game, id),
+        CostDef::ExileSourceCost => true,
         CostDef::SacrificeAttachmentCost => attached.is_some_and(|(att, zcc)| {
             let a = game.obj(att);
             a.zone == Zone::Battlefield && a.zcc == zcc && game.attached(att) == Some(id) && a.controller == seat
@@ -2779,11 +2784,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         CostDef::ExileSourceFromHandCost => o.zone == Zone::Hand,
         CostDef::ExileOpponentsCardFromExileToGraveyardCost => game.exile.iter().any(|c| game.obj(*c).owner != seat),
         CostDef::ExileFromGraveCost { amount, filter } => {
-            game.player(seat)
-                .graveyard
-                .iter()
-                .filter(|c| **c != id && game.filter_matches(filter, seat, Some(id), **c))
-                .count()
+            game.player(seat).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
                 >= *amount
         }
         CostDef::ReturnAttackerToHandTargetCost => !unblocked_attackers(game, seat).is_empty(),
@@ -2808,14 +2809,22 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         }
         // you can only sacrifice your own permanents
         CostDef::SacrificeTargetCost { filter, amount } => {
-            matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count() >= *amount
+            matching(game, filter, seat, id)
+                .iter()
+                .filter(|p| game.obj(**p).controller == seat && !cant_be_sacrificed(game, **p))
+                .count()
+                >= *amount
         }
         CostDef::TapTargetCost { filter, amount } | CostDef::UntapTargetCost { filter, amount } => {
             matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count() >= *amount
         }
         CostDef::SacrificeXTargetCost { filter, min } => {
             *min == 0
-                || matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count() >= *min
+                || matching(game, filter, seat, id)
+                    .iter()
+                    .filter(|p| game.obj(**p).controller == seat && !cant_be_sacrificed(game, **p))
+                    .count()
+                    >= *min
         }
         CostDef::SacrificeAnyNumberCopyCost { .. }
         | CostDef::TapXTargetCost { .. }
@@ -3985,6 +3994,7 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                     }
                     CostDef::PayLifeCost { amount } => game.player(seat).life >= *amount,
                     CostDef::PayEnergyCost { amount } => energy(game, seat) >= *amount,
+                    CostDef::RemoveXCountersSourceCost { counter, min } => game.obj(*id).counter(counter) >= *min,
                     CostDef::SacrificeTargetCost { .. }
                     | CostDef::DiscardCardCost { .. }
                     | CostDef::RemoveCountersSourceCost { .. }
@@ -9622,7 +9632,9 @@ fn pay_cost_att(
             }
             untap_permanent(game, id);
         }
-        CostDef::SacrificeSourceCost if game.obj(id).zone != Zone::Battlefield => return false,
+        CostDef::SacrificeSourceCost if game.obj(id).zone != Zone::Battlefield || cant_be_sacrificed(game, id) => {
+            return false;
+        }
         CostDef::SacrificeSourceCost => {
             let power = game.power_toughness(id).0;
             if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
@@ -10014,8 +10026,10 @@ fn pay_cost_att(
                 CostDef::SacrificeAnyNumberCopyCost { filter } => (filter, 0, true),
                 _ => return false,
             };
-            let possible: Vec<ObjId> =
-                matching(game, filter, seat, id).into_iter().filter(|p| game.obj(*p).controller == seat).collect();
+            let possible: Vec<ObjId> = matching(game, filter, seat, id)
+                .into_iter()
+                .filter(|p| game.obj(*p).controller == seat && !cant_be_sacrificed(game, *p))
+                .collect();
             // not enough left (the mana paid first used them): `canPay` fails, nothing asked
             if possible.len() < amount {
                 return false;
@@ -10298,7 +10312,7 @@ fn pay_cost_att(
                 .graveyard
                 .iter()
                 .copied()
-                .filter(|c| *c != id && game.filter_matches(filter, seat, Some(id), *c))
+                .filter(|c| game.filter_matches(filter, seat, Some(id), *c))
                 .collect();
             let rule = game.obj(id).def.abilities.iter().find_map(|a| match a {
                 AbilityDef::EscapeAbility { rule, .. } => Some(rule.clone()),
@@ -11361,6 +11375,38 @@ fn targetable(game: &Game, seat: Seat, id: ObjId, src: Option<ObjId>) -> bool {
                 && !cards::ignore_hexproof(game, seat, Target::Obj(id))
         })
         && !src.is_some_and(|s| cards::cant_be_targeted(game, seat, id, s))
+        && !cant_be_targeted_attached(game, seat, id, src)
+}
+
+/// Checks `CantBeTargetedAttachedEffect` on Auras/Equipment attached to `id`.
+fn cant_be_targeted_attached(game: &Game, seat: Seat, id: ObjId, src: Option<ObjId>) -> bool {
+    let Some(s) = src else { return false };
+    game.battlefield.iter().any(|&att| {
+        if game.attached(att) != Some(id) {
+            return false;
+        }
+        let att_ctrl = game.obj(att).controller;
+        game.obj(att).def.abilities.iter().any(|a| match a {
+            AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
+                EffectDef::CantBeTargetedAttachedEffect { filter, opponents_only } => {
+                    (!*opponents_only || seat != att_ctrl)
+                        && (filter.0.is_empty() || game.filter_matches(filter, att_ctrl, Some(att), s))
+                }
+                _ => false,
+            }),
+            _ => false,
+        })
+    })
+}
+
+/// Checks `CantBeSacrificedSourceEffect` on `id`.
+fn cant_be_sacrificed(game: &Game, id: ObjId) -> bool {
+    game.obj(id).def.abilities.iter().chain(game.granted_abilities(id).iter()).any(|a| match a {
+        AbilityDef::SimpleStaticAbility { effects, .. } => {
+            effects.iter().any(|e| matches!(e, EffectDef::CantBeSacrificedSourceEffect))
+        }
+        _ => false,
+    })
 }
 
 /// `HexproofBaseAbility.checkObject`: one of `id`'s "hexproof from" abilities covers the object `s`
@@ -12311,6 +12357,14 @@ fn activate_mana_paying(
             }
             CostDef::RemoveXCountersSourceCost { counter, min } => {
                 let max = game.obj(id).counter(&counter).max(0);
+                if max < min {
+                    match before_costs {
+                        Some(b) => *game = b,
+                        None if taps => untap_undo(game, id),
+                        None => {}
+                    }
+                    return true;
+                }
                 let x = if max <= min {
                     min
                 } else {
@@ -19255,6 +19309,27 @@ fn apply_each_effect(
                     lose_life(game, controller, amount);
                 }
             }
+            EffectDef::ChoosePlayerEffect => {
+                let prev = game.choosing_player;
+                game.choosing_player = true;
+                let chosen = choose_target(
+                    game,
+                    d,
+                    controller,
+                    &TargetDef::TargetPlayer { min: 1, max: 1 },
+                    Some(source.0),
+                    "choose a player",
+                    false,
+                );
+                game.choosing_player = prev;
+                if let Some(Target::Player(p)) = chosen.as_ref().and_then(|c| c.first()) {
+                    if game.obj(source.0).zone == Zone::Battlefield {
+                        game.obj_mut(source.0)
+                            .add_info("chosen player", &format!("Chosen player: {}", log::player(*p)));
+                    }
+                    game.obj_mut(source.0).chosen_player = Some(*p);
+                }
+            }
             EffectDef::ChooseCreatureTypeEffect { only } => {
                 let q = Query::Choice { message: "Choose a creature type".into(), choices: only.clone() };
                 let chosen = loop {
@@ -21115,7 +21190,7 @@ fn apply_each_effect(
                 for p in players {
                     let possible: Vec<ObjId> = matching(game, filter, p, source.0)
                         .into_iter()
-                        .filter(|o| game.obj(*o).controller == p)
+                        .filter(|o| game.obj(*o).controller == p && !cant_be_sacrificed(game, *o))
                         .collect();
                     let n = (amount.max(0) as usize).min(possible.len());
                     if n == 0 {
@@ -23987,6 +24062,8 @@ fn apply_each_effect(
             | EffectDef::CantAttackBlockAttachedEffect
             | EffectDef::CantAttackAttachedEffect
             | EffectDef::CantBeTargetedCardsGraveyardsEffect
+            | EffectDef::CantBeSacrificedSourceEffect
+            | EffectDef::CantBeTargetedAttachedEffect { .. }
             | EffectDef::CantBeBlockedByMoreThanOneAttachedEffect
             | EffectDef::MockingbirdEffect
             | EffectDef::CopyPermanentEffect { .. }
@@ -25692,8 +25769,8 @@ fn explore_once(game: &mut Game, d: &mut dyn Decider, seat: Seat, explorer: ObjI
 /// Sacrifices a permanent: it goes to its owner's graveyard (dies), then `SACRIFICED_PERMANENT` for "whenever
 /// you sacrifice" triggers.
 fn sacrifice(game: &mut Game, id: ObjId) {
-    // (`PermanentImpl.sacrifice`: only a phased-in permanent)
-    if game.obj(id).zone != Zone::Battlefield || game.obj(id).phased_out {
+    // (`PermanentImpl.sacrifice`: only a phased-in permanent that can be sacrificed)
+    if game.obj(id).zone != Zone::Battlefield || game.obj(id).phased_out || cant_be_sacrificed(game, id) {
         return;
     }
     let who = game.obj(id).controller;
@@ -27338,6 +27415,27 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                         _ => None,
                     };
                 }
+                if matches!(e, EffectDef::ChoosePlayerEffect) {
+                    let prev = game.choosing_player;
+                    game.choosing_player = true;
+                    let chosen = choose_target(
+                        game,
+                        d,
+                        controller,
+                        &TargetDef::TargetPlayer { min: 1, max: 1 },
+                        Some(id),
+                        "choose a player",
+                        false,
+                    );
+                    game.choosing_player = prev;
+                    if d.stopped() {
+                        return;
+                    }
+                    if let Some(Target::Player(p)) = chosen.as_ref().and_then(|c| c.first()) {
+                        game.obj_mut(id).add_info("chosen player", &format!("Chosen player: {}", log::player(*p)));
+                        game.obj_mut(id).chosen_player = Some(*p);
+                    }
+                }
                 if let EffectDef::ChooseCreatureTypeEffect { only } = e {
                     let q = Query::Choice { message: "Choose a creature type".into(), choices: only.clone() };
                     let chosen = loop {
@@ -27677,7 +27775,12 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         }
     }
     for t in fired.iter_mut() {
-        if matches!(game.trigger_of(t), Some(Trigger::Evolve | Trigger::EntersAll { .. })) {
+        let is_entering = match game.trigger_of(t) {
+            Some(Trigger::Evolve | Trigger::EntersAll { .. }) => true,
+            Some(Trigger::Or { ts }) => ts.iter().any(|x| matches!(x, Trigger::EntersAll { .. })),
+            _ => false,
+        };
+        if is_entering {
             t.entering = Some(id);
         }
     }
@@ -30970,11 +31073,14 @@ fn block_triggers(game: &mut Game) {
         let sources = game.trigger_sources();
         let fired = game.triggers(sources, |g, src, you, t| match t {
             Trigger::BecomesBlocked | Trigger::BlocksOrBecomesBlocked => src == a,
+            Trigger::BecomesBlockedAttached => g.attached(src) == Some(a),
             Trigger::BecomesBlockedAll { filter } => g.filter_matches(filter, you, Some(src), a),
             _ => false,
         });
         for mut t in fired {
-            if matches!(game.trigger_of(&t), Some(Trigger::BecomesBlockedAll { .. })) && set_target_pointer(game, &t) {
+            if matches!(game.trigger_of(&t), Some(Trigger::BecomesBlockedAll { .. } | Trigger::BecomesBlockedAttached))
+                && set_target_pointer(game, &t)
+            {
                 point(game, &mut t, a);
             }
             if set_target_pointer_player(game, &t) {

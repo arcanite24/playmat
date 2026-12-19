@@ -307,6 +307,8 @@ pub struct Obj {
     pub granted_attachments: Vec<(usize, ObjId, u32)>,
     /// the creature type chosen as it entered (Cavern of Souls)
     pub chosen_type: Option<String>,
+    /// the player chosen as it entered (`ChoosePlayerEffect`)
+    pub chosen_player: Option<Seat>,
     /// the card name chosen as it entered (Petrified Hamlet), while it's on the battlefield
     pub chosen_name: Option<String>,
     /// the lines a permanent adds to its rules in a view, by key (`Permanent.addInfo`: "Chosen color: Black")
@@ -2536,6 +2538,7 @@ impl Game {
             land_type_base: None,
             granted_attachments: Vec::new(),
             chosen_type: None,
+            chosen_player: None,
             info: Vec::new(),
             chosen_name: None,
             prepared_copy: None,
@@ -2833,6 +2836,16 @@ impl Game {
             Pred::InCombat => o.attacking.is_some() || !o.blocking.is_empty(),
             Pred::Token { v } => o.token == *v,
             Pred::FaceDown => o.face_down,
+            Pred::Unblocked => {
+                o.attacking.is_some()
+                    && !o.blocked
+                    && matches!(
+                        self.step,
+                        Some(Step::DeclareBlockers | Step::FirstCombatDamage | Step::CombatDamage | Step::EndCombat)
+                    )
+            }
+            Pred::BasePower { cmp, n } => cmp.holds(self.base_power_toughness(id).0, *n),
+            Pred::BaseToughness { cmp, n } => cmp.holds(self.base_power_toughness(id).1, *n),
             Pred::ChosenSubtype { v } => {
                 source.and_then(|s| self.obj(s).chosen_type.as_ref()).is_some_and(|t| self.has_subtype(id, t)) == *v
             }
@@ -3496,6 +3509,8 @@ impl Game {
                 AbilityDef::ReachAbility => "reach",
                 AbilityDef::HexproofAbility => "hexproof",
                 AbilityDef::HasteAbility => "haste",
+                AbilityDef::ShadowAbility => "shadow",
+                AbilityDef::DecayedAbility => "decayed",
                 _ => "",
             };
             if !keyword.is_empty() && o.counter(keyword) > 0 {
@@ -3666,6 +3681,52 @@ impl Game {
                             fired.push(StackItem {
                                 ability: Some((idx, o.zcc)),
                                 def: Some(Arc::new(d)),
+                                ..StackItem::spell(src, o.controller)
+                            });
+                        }
+                    }
+                }
+                let exalted = o.counter("exalted");
+                if exalted > 0 && o.lost_all == 0 {
+                    let trigger = Trigger::AttacksAloneAll {
+                        filter: Filter(vec![
+                            Pred::Type { t: CardType::Creature },
+                            Pred::Controller { who: "you".to_string() },
+                        ]),
+                        player: false,
+                    };
+                    if fires(self, src, o.controller, &trigger) {
+                        let a = AbilityDef::TriggeredAbility {
+                            on: trigger,
+                            effects: vec![EffectDef::BoostTargetEffect {
+                                power: Amount::Fixed(1),
+                                toughness: Amount::Fixed(1),
+                                duration: Duration::EndOfTurn,
+                            }],
+                            targets: Vec::new(),
+                            optional: false,
+                            condition: None,
+                            trigger_condition: None,
+                            set_target_pointer: true,
+                            set_target_pointer_player: false,
+                            limit_per_turn: None,
+                            once_each_turn: false,
+                            modes: Vec::new(),
+                            mode_count: None,
+                            that_player_controls: false,
+                            that_player_name: None,
+                            that_player_owned: false,
+                            check: None,
+                            rule: "exalted <i>(Whenever a creature you control attacks alone, that creature gets +1/+1 until end of turn.)</i>".to_string(),
+                        };
+                        let mut d = (**lki.unwrap_or(&o.def)).clone();
+                        let idx = d.abilities.len();
+                        d.abilities.push(a);
+                        let d = Arc::new(d);
+                        for _ in 0..exalted {
+                            fired.push(StackItem {
+                                ability: Some((idx, o.zcc)),
+                                def: Some(Arc::clone(&d)),
                                 ..StackItem::spell(src, o.controller)
                             });
                         }
