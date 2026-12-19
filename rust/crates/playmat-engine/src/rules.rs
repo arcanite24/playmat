@@ -6059,6 +6059,7 @@ fn pay_spell_mana(
     let tally = game.spent_tally;
     let nested = game.nested_spent;
     let treasure = game.spent_treasure;
+    let snow = game.spent_snow;
     if phyrexian_life > 0 {
         lose_life(game, seat, phyrexian_life);
     }
@@ -6075,6 +6076,7 @@ fn pay_spell_mana(
     }
     game.obj_mut(id).spent_colors = spent;
     game.obj_mut(id).treasure_spent = game.spent_treasure - treasure;
+    game.obj_mut(id).snow_spent = game.spent_snow - snow;
     true
 }
 
@@ -6113,6 +6115,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         o.on_adventure = false;
         o.mana_spent = 0;
         o.treasure_spent = 0;
+        o.snow_spent = 0;
         o.delved_cards.clear();
     }
     Arc::make_mut(&mut game.stack).push(StackItem::spell(id, seat));
@@ -12083,6 +12086,7 @@ fn pay_from_pool(
     let mut tally = [0u32; 6];
     // the mana a Treasure made among it (`ManaPaidSourceWatcher`)
     let mut treasure = 0u32;
+    let mut snow_paid = 0u32;
     // `snow`: a snow symbol's source filter, only mana a snow permanent made pays it
     let mut spend = |pool: &mut Mana, stock: &mut Mana, unlocked: &mut Mana, k: usize, want: u32, snow: bool| -> u32 {
         let mut paid = 0;
@@ -12122,6 +12126,7 @@ fn pay_from_pool(
                 if !fresh {
                     *kind(unlocked, k) -= 1;
                 }
+                let c_snow = game.is_snow(conditional[c].1);
                 let m = &mut conditional[c].0;
                 let colors = if several { 1 } else { m.colored.iter().filter(|n| **n > 0).count() };
                 if k < 5 {
@@ -12137,17 +12142,24 @@ fn pay_from_pool(
                     }
                     conditional.remove(c);
                 }
+                if c_snow {
+                    snow_paid += 1;
+                }
             } else if fresh && (!snow || fresh_unit.is_some()) && *kind(pool, k) > *kind(stock, k) {
                 *kind(pool, k) -= 1;
                 if let Some(u) = fresh_unit {
-                    treasure += u32::from(units.remove(u).2);
+                    let unit = units.remove(u);
+                    snow_paid += u32::from(unit.1);
+                    treasure += u32::from(unit.2);
                 }
             } else if (!snow || any_unit.is_some()) && *kind(unlocked, k) > 0 && *kind(pool, k) > 0 {
                 *kind(unlocked, k) -= 1;
                 *kind(stock, k) = kind(stock, k).saturating_sub(1);
                 *kind(pool, k) -= 1;
                 if let Some(u) = any_unit {
-                    treasure += u32::from(units.remove(u).2);
+                    let unit = units.remove(u);
+                    snow_paid += u32::from(unit.1);
+                    treasure += u32::from(unit.2);
                 }
             } else {
                 break;
@@ -12222,6 +12234,7 @@ fn pay_from_pool(
         game.spent_tally[k] += n;
     }
     game.spent_treasure += treasure;
+    game.spent_snow += snow_paid;
     let p = game.player_mut(seat);
     p.mana_pool = pool;
     p.pool_units = units;

@@ -466,6 +466,8 @@ pub struct Obj {
     pub mana_spent: u32,
     /// of it, the mana a Treasure made (`ManaPaidSourceWatcher.getTreasurePaid`)
     pub treasure_spent: u32,
+    /// of it, the mana a snow source made (`ManaPaidSourceWatcher.getSnowPaid`)
+    pub snow_spent: u32,
     /// the turn it last entered the battlefield
     pub entered_turn: u32,
     /// the turn and how many times this permanent became a target in it
@@ -1395,6 +1397,7 @@ pub struct Game {
     pub spent_tally: [u32; 6],
     /// of `spent_tally`, the mana a Treasure made
     pub spent_treasure: u32,
+    pub spent_snow: u32,
     /// of `spent_tally`, what paid a mana ability's own mana cost while paying for something else (Guild Globe's
     /// {2}): not spent on that spell, for its colors spent
     pub nested_spent: [u32; 6],
@@ -2008,6 +2011,7 @@ impl Game {
             foraging: std::cell::Cell::new(false),
             spent_tally: [0; 6],
             spent_treasure: 0,
+            spent_snow: 0,
             nested_spent: [0; 6],
             no_prevention_turn: None,
             prevent_all_to: Vec::new(),
@@ -2547,6 +2551,7 @@ impl Game {
             warp_from: None,
             mana_spent: 0,
             treasure_spent: 0,
+            snow_spent: 0,
             entered_turn: 0,
             targeted: (0, 0),
             on_adventure: false,
@@ -3405,6 +3410,31 @@ impl Game {
                             kicked_costs: o.kicked_costs.clone(),
                             ..StackItem::spell(src, o.controller)
                         });
+                    }
+                }
+            }
+            // triggered abilities granted by Layer 6 static handlers (`Dire Flail // Dire Blunderbuss`, etc.)
+            if o.zone == Zone::Battlefield {
+                let extra = crate::rules::cards::abilities(self, src, self.abilities_lost_at(src));
+                for a in extra {
+                    if let Some(t) = a.trigger() {
+                        let hit = match t {
+                            Trigger::Or { ts } => ts.iter().any(|x| fires(self, src, o.controller, x)),
+                            _ => fires(self, src, o.controller, t),
+                        };
+                        if hit
+                            && self.condition_holds(a.intervening_if(), o.controller, src)
+                            && self.condition_holds(a.trigger_condition(), o.controller, src)
+                        {
+                            let mut d = (**lki.unwrap_or(&o.def)).clone();
+                            let idx = d.abilities.len();
+                            d.abilities.push(a);
+                            fired.push(StackItem {
+                                ability: Some((idx, o.zcc)),
+                                def: Some(Arc::new(d)),
+                                ..StackItem::spell(src, o.controller)
+                            });
+                        }
                     }
                 }
             }

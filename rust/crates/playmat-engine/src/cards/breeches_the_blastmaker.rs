@@ -4,8 +4,7 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("BreechesTheBlastmaker.BreechesTheBlastmakerEffect", apply)
-    .effects(&["new CopyStackObjectEffect()"])];
+pub const HANDLERS: &[Handler] = &[Handler::effect("BreechesTheBlastmaker.BreechesTheBlastmakerEffect", apply)];
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
@@ -27,10 +26,14 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             .map(|s| vec![(s, game.obj(s).zcc)])
             .unwrap_or_default();
         Delayed {
-            rule: "copy that spell. You may choose new targets for the copy".into(),
+            rule: "copy that spell. You may choose new targets for the copy.".into(),
             sacrifice: Vec::new(),
             warp_exile: Vec::new(),
-            effects: vec![cx.effects[0].clone()],
+            effects: vec![EffectDef::CopyTargetSpellEffect {
+                keep_targets: false,
+                not_legendary: false,
+                abilities: false,
+            }],
             source_zcc: cx.source.1,
             fixed,
             return_tapped: Vec::new(),

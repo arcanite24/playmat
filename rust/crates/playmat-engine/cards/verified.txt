@@ -24,6 +24,7 @@ Abandon the Post
 Abandoned Air Temple
 Abandoned Campground
 Abandoned Outpost
+Abandoned Sarcophagus
 Abattoir Ghoul
 Abbey Gargoyles
 Abbey Griffin
@@ -64,6 +65,7 @@ Abstergo Entertainment
 Abstract Paintmage
 Abstruse Interference
 Abu Ja'far
+Abuelo's Awakening
 Abuelo, Ancestral Echo
 Abuna Acolyte
 Abuna's Chant
@@ -120,6 +122,7 @@ Accursed Duneyard
 Accursed Horde
 Accursed Marauder
 Accursed Spirit
+Accursed Witch
 Ace, Fearless Rebel
 Acererak the Archlich
 Achilles Davenport
@@ -128,6 +131,7 @@ Acid Web Spider
 Acid-Spewer Dragon
 Acidic Slime
 Acidic Sliver
+Aclazotz, Deepest Betrayal
 Acolyte of Aclazotz
 Acolyte of Affliction
 Acolyte of Xathrid
@@ -1813,6 +1817,7 @@ Beorn, Reluctant Host
 Bequeathal
 Bereaved Survivor
 Beregond of the Guard
+Berg Strider
 Berserkers of Blood Ridge
 Berserkers' Onslaught
 Berta, Wise Extrapolator
@@ -1843,6 +1848,7 @@ Bhaal's Invoker
 Bib Fortuna
 Biblioplex Assistant
 Biblioplex Kraken
+Biblioplex Tomekeeper
 Bident of Thassa
 Big Bertha
 Big Game Hunter
@@ -2026,6 +2032,7 @@ Blessed Spirits
 Blessed Wine
 Blessing
 Blessing of Belzenlok
+Blessing of Frost
 Blessing of Leeches
 Blex, Vexing Pest
 Blight
@@ -2500,6 +2507,7 @@ Brackish Blunder
 Brackish Trudge
 Brackwater Elemental
 Brago, King Eternal
+Braided Net
 Braids's Frightful Return
 Braids, Arisen Nightmare
 Braids, Cabal Minion
@@ -3350,6 +3358,7 @@ Chandra, Flame's Fury
 Chandra, Flamecaller
 Chandra, Flameshaper
 Chandra, Heart of Fire
+Chandra, Hope's Beacon
 Chandra, Novice Pyromancer
 Chandra, Pyrogenius
 Chandra, Pyromaster
@@ -3711,6 +3720,7 @@ Cloudchaser Kestrel
 Cloudcrest Lake
 Cloudcrown Oak
 Cloudfin Raptor
+Cloudform
 Cloudheath Drake
 Cloudkin Seer
 Cloudpiercer
@@ -3761,6 +3771,7 @@ Code of Constraint
 Codecracker Hound
 Codespell Cleric
 Codex Shredder
+Codie, Vociferous Codex
 Coerced Confession
 Coerced to Kill
 Coercion
@@ -4727,6 +4738,7 @@ Dawnfluke
 Dawnglade Regent
 Dawnglare Invoker
 Dawnglow Infusion
+Dawnhand Dissident
 Dawnhand Eulogist
 Dawnhart Disciple
 Dawnhart Geist
@@ -5051,6 +5063,7 @@ Demonic Vigor
 Demonlord Belzenlok
 Demonmail Hauberk
 Demoralize
+Demotion
 Demystify
 Den Protector
 Den of the Bugbear
@@ -5258,6 +5271,7 @@ Diplomacy of the Wastes
 Diplomatic Immunity
 Diplomatic Relations
 Dire Downdraft
+Dire Flail
 Dire Fleet Captain
 Dire Fleet Daredevil
 Dire Fleet Hoarder
@@ -5438,6 +5452,7 @@ Dogged Detective
 Dogged Hunter
 Dogged Pursuit
 Dokuchi Shadow-Walker
+Dollmaker's Shop // Porcelain Gallery
 Dolmen Gate
 Domesticated Hydra
 Domestication
@@ -7512,6 +7527,7 @@ Flora Colossus
 Floral Evoker
 Floral Spuzzem
 Floriferous Vinewall
+Flotsam // Jetsam
 Flourishing Bloom-Kin
 Flourishing Fox
 Flourishing Grapple
@@ -7662,6 +7678,7 @@ Forge Devil
 Forge of Heroes
 Forgeborn Oreads
 Forgehammer Centurion
+Forgestoker Dragon
 Forging the Anchor
 Forging the Tyrite Sword
 Forgotten Cave
@@ -8008,6 +8025,7 @@ Game-Trail Changeling
 Gamekeeper
 Gamma Grotesque
 Ganax, Astral Hunter
+Gandalf, Goblins' Bane
 Gandalf, Shadow's Foe
 Gandalf, Spark Starter
 Gandalf, Wandering Wizard
@@ -8111,6 +8129,7 @@ Geistflame Reservoir
 Geistlight Snare
 Geistwave
 Gelectrode
+Gelid Shackles
 Gemhide Sliver
 Gempalm Avenger
 Gempalm Incinerator
@@ -8488,6 +8507,7 @@ Glister Bairn
 Glitch Ghost Surveyor
 Glitch Interpreter
 Glitterfang
+Glittering Frost
 Glittering Lion
 Glittering Lynx
 Glittering Massif
@@ -9121,6 +9141,7 @@ Growth Spurt
 Growth-Chamber Guardian
 Grozoth
 Grub's Command
+Grub, Storied Matriarch
 Gruesome Deformity
 Gruesome Fate
 Gruesome Menagerie
@@ -9190,6 +9211,7 @@ Guerrilla Gorilla
 Guidance Failure
 Guide of Souls
 Guided Strike
+Guidelight Matrix
 Guidelight Optimizer
 Guidelight Pathmaker
 Guidelight Synergist
@@ -9279,6 +9301,7 @@ Hailstorm Valkyrie
 Hair-Strung Koto
 Hajar, Loyal Bodyguard
 Hakoda, Selfless Commander
+Haktos the Unscarred
 Halana and Alena, Partners
 Halberdier
 Haldir, Lorien Lieutenant
@@ -9356,6 +9379,7 @@ Hapatra's Mark
 Hapatra, Vizier of Poisons
 Hapatra, the Desert Fang
 Hapatra, the Desert Frost
+Haphazard Bombardment
 Hapless Researcher
 Happily Ever After
 Happy Hogan, Bodyguard
@@ -9714,6 +9738,7 @@ Hexgold Hoverwings
 Hexgold Slash
 Hexgold Slith
 Hexhaven Battalion
+Hexhaven Dueling Arena
 Hexhaven Invigorator
 Hexing Squelcher
 Hexmark Destroyer
@@ -10351,6 +10376,7 @@ Imps' Taunt
 Impulse
 Impulsive Pilferer
 Impulsivity
+In Bolas's Clutches
 In Garruk's Wake
 In Oketra's Name
 In Search of Greatness
@@ -11539,6 +11565,7 @@ Kolaghan's Command
 Kolaghan, the Storm's Fury
 Kolinahr Priest
 Koll, the Forgemaster
+Kolodin, Triumph Caster
 Kolvori, God of Kinship
 Koma's Faithful
 Koma, Cosmos Serpent
@@ -14602,6 +14629,7 @@ Omnibian
 Omniscience
 Omnispell Adept
 Omnivorous Flytrap
+On Serra's Wings
 On Wings of Gold
 On the Job
 On the Shoulders of Giants
@@ -19037,6 +19065,7 @@ Skyclave Squid
 Skycloud Egg
 Skycloud Expanse
 Skycoach Conductor
+Skycoach Waypoint
 Skycrash
 Skyfisher Spider
 Skygames

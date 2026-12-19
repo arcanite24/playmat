@@ -932,7 +932,7 @@ COUNTERS = {'CounterType.FINALITY': 'finality', 'CounterType.ENLIGHTENED': 'enli
             'CounterType.REACH': 'reach', 'CounterType.HEXPROOF': 'hexproof', 'CounterType.HASTE': 'haste',
             'CounterType.P1P1': '+1/+1', 'CounterType.P2P2': '+2/+2', 'CounterType.BRICK': 'brick', 'CounterType.VELOCITY': 'velocity', 'CounterType.PAGE': 'page', 'CounterType.BLIGHT': 'blight', 'CounterType.LOYALTY': 'loyalty', 'CounterType.STUN': 'stun',
             'CounterType.SHIELD': 'shield', 'CounterType.CHARGE': 'charge',
-            'CounterType.EXPERIENCE': 'experience', 'CounterType.LEVEL': 'level',
+            'CounterType.EXPERIENCE': 'experience', 'CounterType.LEVEL': 'level', 'CounterType.AIM': 'aim',
             'CounterType.M1M1': '-1/-1', 'CounterType.INDESTRUCTIBLE': 'indestructible', 'CounterType.LORE': 'lore'}
 # counters that are only a tally the card's own text reads (no rules of their own): by their Java names
 _TALLIES = ('GOLD', 'BLOODLINE', 'MUSTER', 'QUEST', 'ICE', 'WISH', 'REVIVAL', 'NEST', 'REV', 'UNITY', 'STORAGE', 'PLAGUE', 'SPORE',
@@ -10069,8 +10069,10 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             added.append({'class': 'OverloadAbility', 'java': 'OverloadAbility', 'cost': t.cost(a[0])['cost'],
                           'effects': each})
             return
-        # an effect's outcome only steers the Java AI
+        # an effect's outcome only steers the Java AI; rule visibility only hides reminder text
         if re.fullmatch(r'\w+\.setOutcome\(Outcome\.\w+\)', st):
+            return
+        if re.fullmatch(r'\w+\.setRuleVisible\((?:true|false)\)', st):
             return
         raise Unsupported('statement ' + st)
 
