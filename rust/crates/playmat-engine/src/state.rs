@@ -5564,7 +5564,7 @@ impl Game {
         if self.has_type(id, CardType::Creature) {
             let counters = o.counter("+1/+1") - o.counter("-1/-1") + 2 * o.counter("+2/+2");
             p += counters + o.counter("+1/+0");
-            t += counters - o.counter("-0/-1");
+            t += counters + o.counter("+0/+1") - o.counter("-0/-1");
         }
         // hone counters: each Equipment's give the creature it equips +1/+0 apiece (`ApplyStatusEffect`, layer 7c)
         if self.has_type(id, CardType::Creature) {
