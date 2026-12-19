@@ -16772,11 +16772,14 @@ Phyrexian Dragon Engine
 Phyrexian Driver
 Phyrexian Espionage
 Phyrexian Fleshgorger
+Phyrexian Furnace
 Phyrexian Gargantua
 Phyrexian Ghoul
 Phyrexian Gremlins
+Phyrexian Grimoire
 Phyrexian Hulk
 Phyrexian Infiltrator
+Phyrexian Ingester
 Phyrexian Ironfoot
 Phyrexian Ironworks
 Phyrexian Juggernaut
@@ -16787,9 +16790,11 @@ Phyrexian Negator
 Phyrexian Obliterator
 Phyrexian Pegasus
 Phyrexian Plaguelord
+Phyrexian Processor
 Phyrexian Prowler
 Phyrexian Rager
 Phyrexian Reaper
+Phyrexian Rebirth
 Phyrexian Reclamation
 Phyrexian Revoker
 Phyrexian Scriptures
@@ -16843,6 +16848,7 @@ Pillage
 Pillage the Bog
 Pillaging Horde
 Pillar Launch
+Pillar Tombs of Aku
 Pillar of Flame
 Pillar of Light
 Pillar of Origins
@@ -16873,8 +16879,10 @@ Pious Wayfarer
 Piper of the Swarm
 Piper's Melody
 Pippin's Bravery
+Pippin, Guard of the Citadel
 Pippin, Warden of Isengard
 Pipsqueak, Rebel Strongarm
+Pir's Whim
 Piracy Charm
 Piranha Fly
 Piranha Marsh
@@ -16909,17 +16917,21 @@ Pizza Face, Gastromancer
 Placid Rottentail
 Plague Beetle
 Plague Belcher
+Plague Boiler
 Plague Dogs
 Plague Engineer
+Plague Fiend
 Plague Mare
 Plague Myr
 Plague Nurse
 Plague Rats
+Plague Reaver
 Plague Spitter
 Plague Stinger
 Plague Wight
 Plague Wind
 Plague Witch
+Plague of Vermin
 Plaguebearer
 Plaguecrafter
 Plagued Rusalka
@@ -16929,17 +16941,27 @@ Plan for All Outcomes
 Plan the Heist
 Planar Ally
 Planar Atlas
+Planar Birth
 Planar Bridge
+Planar Chaos
 Planar Cleansing
 Planar Collapse
 Planar Despair
 Planar Disruption
 Planar Engineering
 Planar Gate
+Planar Guide
 Planar Incision
 Planar Outburst
 Planar Portal
+Planebound Accomplice
+Planeswalker's Favor
+Planeswalker's Fury
+Planeswalker's Mirth
+Planeswalker's Mischief
+Planeswalker's Scorn
 Planetarium of Wan Shi Tong
+Planetary Annihilation
 Planetary Bombardment
 Planetary Patrol
 Planewide Celebration
@@ -16971,6 +16993,7 @@ Play with Fire
 Playful Shove
 Plaza of Heroes
 Plea for Guidance
+Plea for Power
 Pledge of Unity
 Plover Knights
 Plow Through
@@ -17003,6 +17026,7 @@ Poison-Blade Mentor
 Poison-Tip Archer
 Poisonbelly Ogre
 Poisoner's Apprentice
+Pol Jamaar, Illusionist
 Polis Crusher
 Political Trickery
 Pollen Lullaby
@@ -17017,6 +17041,7 @@ Polukranos Reborn
 Polukranos, Unchained
 Polygoyf
 Polygraph Orb
+Polymorph
 Polymorphist's Jest
 Polymorphous Rush
 Polyraptor
@@ -17042,6 +17067,7 @@ Port of Karfell
 Portable Hole
 Portal of Sanctuary
 Portal to Phyrexia
+Portcullis
 Portcullis Vine
 Portent
 Portent Tracker
@@ -17059,6 +17085,7 @@ Pothole Mole
 Potion of Healing
 Potioner's Trove
 Poultice Sliver
+Poultrygeist
 Pounce
 Pouncing Cheetah
 Pouncing Jaguar
@@ -17069,15 +17096,19 @@ Power Armor
 Power Boost
 Power Conduit
 Power Fist
+Power Leak
 Power Plant Worker
+Power Sink
 Power Taint
 Power Word Kill
 Power of Fire
 Power of Persuasion
+Powerbalance
 Powerful Broker
 Powerstone Engineer
 Powerstone Fracture
 Powerstone Shard
+Pox
 Pox Plague
 Poxwalkers
 Practical Research
@@ -17085,6 +17116,7 @@ Practiced Offense
 Practiced Scrollsmith
 Practiced Tactics
 Pradesh Gypsies
+Praetor's Grasp
 Praetorian Trooper
 Prahv, Spires of Order
 Prairie Dog
@@ -17093,12 +17125,14 @@ Prakhata Club Security
 Prakhata Pillar-Bug
 Prava of the Steel Legion
 Prayer of Binding
+Pre-War Formalwear
 Preacher of the Schism
 Precinct Captain
 Precipitous Drop
 Precise Redaction
 Precise Strike
 Precision Bolt
+Precognition
 Precognition Field
 Precognitive Perception
 Predation Steward
@@ -17114,10 +17148,12 @@ Predatory Hunger
 Predatory Nightstalker
 Predatory Sliver
 Predatory Wurm
+Predict
 Predictive Preparations
 Preeminent Captain
 Preemptive Strike
 Preening Champion
+Preferred Selection
 Prehistoric Pet
 Prehistoric Turtlesaurus
 Preordain
@@ -17129,7 +17165,9 @@ Presence of the Wise
 Press for Answers
 Press into Service
 Press the Advantage
+Press the Enemy
 Pressure Point
+Preston Garvey, Minuteman
 Presumed Dead
 Pretending Poxbearers
 Prey Upon
@@ -17138,7 +17176,9 @@ Preyseizer Dragon
 Price of Betrayal
 Price of Fame
 Price of Freedom
+Price of Knowledge
 Price of Loyalty
+Price of Progress
 Prickleboar
 Prickly Boggart
 Prickly Marmoset
@@ -17167,12 +17207,14 @@ Priests of Norn
 Primal Bellow
 Primal Boost
 Primal Cocoon
+Primal Command
 Primal Druid
 Primal Empathy
 Primal Forcemage
 Primal Frenzy
 Primal Growth
 Primal Huntbeast
+Primal Instinct
 Primal Might
 Primal Rage
 Primal Visitation
@@ -17194,12 +17236,14 @@ Primevals' Glorious Rebirth
 Primoc Escapee
 Primordial Gnawer
 Primordial Hydra
+Primordial Ooze
 Primordial Pachyderm
 Primordial Sage
 Primordial Wurm
 Prince Imrahil the Fair
 Princess Leia
 Princess Lucrezia
+Printlifter Ooze
 Prishe's Wanderings
 Prism Array
 Prism Ring
@@ -17209,11 +17253,13 @@ Prismari Campus
 Prismari Charm
 Prismari Command
 Prismari Pledgemage
+Prismatic Boon
 Prismatic Ending
 Prismatic Geoscope
 Prismatic Lace
 Prismatic Lens
 Prismatic Omen
+Prismatic Strands
 Prismatic Undercurrents
 Prismatic Vista
 Prismite
@@ -17222,6 +17268,8 @@ Prison Barricade
 Prison Break
 Prison Realm
 Prison Sentence
+Prison Term
+Prisoner's Dilemma
 Pristine Angel
 Pristine Skywise
 Pristine Talisman
@@ -17236,6 +17284,7 @@ Prized Unicorn
 Prizefight
 Prizefighter Construct
 Probe
+Probe Droid
 Processor Assault
 Proclamation of Rebirth
 Procrastinate
@@ -17267,10 +17316,12 @@ Proft, Sinister Mastermind
 Progenitor Exarch
 Progenitor Mimic
 Prognostic Sphinx
+Prohibit
 Project Deathlok Soldier
 Projektor Inspector
 Prologue to Phyresis
 Promise of Aclazotz
+Promise of Bunrei
 Promise of Tomorrow
 Promised Kannushi
 Promising Duskmage
@@ -17278,6 +17329,7 @@ Promising Vein
 Prompto Argentum
 Propaganda
 Propeller Pioneer
+Prophecy
 Prophesied End
 Prophet of Distortion
 Prophet of Kruphix
@@ -17299,6 +17351,7 @@ Protean Raider
 Protect // Serve
 Protect the Negotiators
 Protection Magic
+Protection Racket
 Protection of the Hekma
 Protective Bubble
 Protective Parents
@@ -17306,6 +17359,7 @@ Protective Response
 Protector of Gondor
 Protege's Awakening
 Proteus Machine
+Proteus Staff
 Protocol Knight
 Protomatter Powder
 Proud Mentor
@@ -17323,6 +17377,7 @@ Prowler, Misguided Mentor
 Prowling Caracal
 Prowling Felidar
 Prowling Nightstalker
+Prowling Pangolin
 Prowling Serpopard
 Prudent Fateseer
 Prying Blade
@@ -17339,6 +17394,7 @@ Psychic Drain
 Psychic Frog
 Psychic Intrusion
 Psychic Membrane
+Psychic Miasma
 Psychic Overload
 Psychic Pickpocket
 Psychic Puppetry
@@ -17347,10 +17403,12 @@ Psychic Spear
 Psychic Spiral
 Psychic Strike
 Psychic Symbiont
+Psychic Theft
 Psychic Trance
 Psychic Venom
 Psychic Whorl
 Psychosis Crawler
+Psychotic Episode
 Psychotic Fury
 Psychotic Haze
 Psychotrope Thallid
@@ -17359,8 +17417,10 @@ Pteramander
 Pterodon Knight
 Pteron Ghost
 PuPu UFO
+Public Execution
 Public Thoroughfare
 Puca's Eye
+Puffer Extract
 Pugnacious Hammerskull
 Pugnacious Pugilist
 Pull Through the Weft
@@ -17372,6 +17432,10 @@ Pulsar Squadron Ace
 Pulsating Illusion
 Pulse Tracker
 Pulse of Murasa
+Pulse of the Dross
+Pulse of the Fields
+Pulse of the Tangle
+Pulsemage Advocate
 Pulverize
 Pummeler for Hire
 Pumpkin Bombardment
@@ -17384,14 +17448,19 @@ Punk Frogs
 Puppet Conjurer
 Puppet Crafting
 Puppet Strings
+Puppet's Verdict
 Puppeteer
+Puppeteer Clique
 Pure // Simple
 Pure Energy
+Pure Reflection
 Purelace
+Puresight Merrow
 Puresteel Paladin
 Purestrain Genestealer
 Purge
 Purge the Profane
+Purging Scythe
 Purging Stormbrood
 Purify
 Purify the Grave
@@ -17414,6 +17483,7 @@ Push // Pull
 Put Away
 Putrefax
 Putrefy
+Putrid Cyclops
 Putrid Goblin
 Putrid Imp
 Putrid Leech
@@ -17437,17 +17507,20 @@ Pyre of Heroes
 Pyre-Sledge Arsonist
 Pyreheart Wolf
 Pyreswipe Hawk
+Pyretic Charge
 Pyretic Prankster
 Pyretic Ritual
 Pyrewild Shaman
 Pyrewood Gearhulk
 Pyric Salamander
 Pyrite Spellbomb
+Pyroblast
 Pyroceratops
 Pyroclasm
 Pyroclastic Elemental
 Pyroclastic Hellion
 Pyroconvergence
+Pyrogoyf
 Pyrohemia
 Pyrokinesis
 Pyromancer's Assault
@@ -17460,6 +17533,7 @@ Pyrophobia
 Pyrotechnic Performer
 Pyrotechnics
 Pyrrhic Blast
+Pyrrhic Revival
 Pyrrhic Strike
 Python
 Pyxis of Pandemonium
@@ -17516,6 +17590,7 @@ Quest for Renewal
 Quest for Ula's Temple
 Quest for the Goblin Lord
 Quest for the Gravelord
+Quest for the Holy Relic
 Questing Beast
 Questing Druid
 Queza, Augur of Agonies
@@ -17533,6 +17608,7 @@ Quicksand Whirlpool
 Quicksilver Amulet
 Quicksilver Behemoth
 Quicksilver Dagger
+Quicksilver Dragon
 Quicksilver Fisher
 Quicksilver Geyser
 Quicksilver Wall
@@ -17593,6 +17669,7 @@ Radha, Coalition Warlord
 Radha, Heart of Keld
 Radha, Heir to Keld
 Radiant Destiny
+Radiant Epicure
 Radiant Essence
 Radiant Flames
 Radiant Fountain
@@ -17622,9 +17699,11 @@ Raffine, Scheming Seer
 Rafiq of the Many
 Rafter Demon
 Rag Dealer
+Rag Man
 Ragamuffin Raptor
 Ragamuffyn
 Ragavan, Nimble Pilferer
+Rage Forger
 Rage Nimbus
 Rage Reflection
 Rage Thrower
@@ -17655,6 +17734,7 @@ Raging Ravine
 Raging Redcap
 Raging Reek
 Raging Regisaur
+Raging River
 Raging Swordtooth
 Ragnar
 Ragnarok, Divine Deliverance
@@ -17664,8 +17744,10 @@ Raiders' Karve
 Raiders' Spoils
 Raiders' Wake
 Raiding Nightstalker
+Raiding Party
 Railway Brawler
 Rain of Blades
+Rain of Daggers
 Rain of Embers
 Rain of Filth
 Rain of Revelation
@@ -17676,6 +17758,7 @@ Rain of Thorns
 Rain-Slicked Copse
 Rainbow Crow
 Rainbow Efreet
+Rainbow Vale
 Rainveil Rejuvenator
 Raise Dead
 Raise the Alarm
@@ -17688,6 +17771,7 @@ Raka Disciple
 Raka Sanctuary
 Rakalite
 Rakavolver
+Rakdos Augermage
 Rakdos Cackler
 Rakdos Carnarium
 Rakdos Charm
@@ -17695,6 +17779,7 @@ Rakdos Cluestone
 Rakdos Drake
 Rakdos Firewheeler
 Rakdos Guildgate
+Rakdos Guildmage
 Rakdos Headliner
 Rakdos Ickspitter
 Rakdos Joins Up
@@ -17742,9 +17827,11 @@ Rally for the Throne
 Rally of Wings
 Rally the Ancestors
 Rally the Forces
+Rally the Horde
 Rally the Monastery
 Rally the Peasants
 Rally the Ranks
+Rally the Righteous
 Rally to Battle
 Rallying Fire
 Rallying Roar
@@ -17752,6 +17839,7 @@ Ram Through
 Rambling Possum
 Rambunctious Mutt
 Ramirez DePietro
+Ramirez DePietro, Pillager
 Rammas Echor, Ancient Shield
 Ramos, Dragon Engine
 Ramosian Captain
@@ -17764,6 +17852,7 @@ Ramosian Sergeant
 Ramosian Sky Marshal
 Rampage of the Clans
 Rampage of the Valkyries
+Rampaging Aetherhood
 Rampaging Baloths
 Rampaging Brontodon
 Rampaging Ceratops
@@ -17792,6 +17881,7 @@ Rancid Earth
 Rancid Rats
 Rancor
 Rancorous Archaic
+Range Trooper
 Ranger Class
 Ranger en-Vec
 Ranger of Eos
@@ -17822,6 +17912,7 @@ Raphael, Ninja Destroyer
 Raphael, Tough Turtle
 Raphael, the Nightwatcher
 Rapid Decay
+Rapid Fire
 Rapid Hybridization
 Rapid Rescue
 Rapier Wit
@@ -17829,6 +17920,7 @@ Rappelling Scouts
 Raptor Companion
 Raptor Hatchling
 Rapturous Moment
+Rasaad yn Bashir
 Rashel, Fist of Torm
 Rashida Scalebane
 Rashmi, Eternities Crafter
@@ -17893,11 +17985,13 @@ Ravenous Lindwurm
 Ravenous Necrotitan
 Ravenous Rats
 Ravenous Robots
+Ravenous Rotbelly
 Ravenous Sailback
 Ravenous Skirge
 Ravenous Squirrel
 Ravenous Vampire
 Ravine Raider
+Raving Oni-Slave
 Raving Visionary
 Ravnica at War
 Ravos, Soultender
@@ -17956,6 +18050,7 @@ Reality Anchor
 Reality Heist
 Reality Hemorrhage
 Reality Ripple
+Reality Scramble
 Reality Shift
 Reality Smasher
 Reality Strobe
@@ -17971,6 +18066,7 @@ Reanimate
 Reap Intellect
 Reap What Is Sown
 Reap and Sow
+Reap the Past
 Reap the Seagraf
 Reaper King
 Reaper from the Abyss
@@ -18000,6 +18096,7 @@ Rebuild the City
 Rebuke
 Rebuking Ceremony
 Recalibrate
+Recall
 Recantation
 Reciprocate
 Reckless Abandon
@@ -18007,12 +18104,14 @@ Reckless Air Strike
 Reckless Amplimancer
 Reckless Assault
 Reckless Barbarian
+Reckless Blaze
 Reckless Brute
 Reckless Bushwhacker
 Reckless Charge
 Reckless Cohort
 Reckless Crew
 Reckless Detective
+Reckless Endeavor
 Reckless Fireweaver
 Reckless Handling
 Reckless Imp
@@ -18044,6 +18143,7 @@ Reclusive Wight
 Recoil
 Recollect
 Recommission
+Recon Craft Theta
 Reconnaissance
 Reconnaissance Mission
 Reconnaissance Partition
@@ -18089,6 +18189,7 @@ Redemption Choir
 Redirect
 Redirect Lightning
 Rediscover the Way
+Redoubled Stormsinger
 Redrock Sentinel
 Redtooth Genealogist
 Redtooth Vanguard
@@ -18130,19 +18231,26 @@ Regeneration
 Regenesis
 Regent's Authority
 Regisaur Alpha
+Regna's Sanction
 Regress
 Regression
 Regrowth
 Rehearsed Debater
 Reidane, God of the Worthy
+Reign of Terror
 Reigning Victor
+Reincarnation
 Reinforced Bulwark
 Reinforced Ronin
 Reinforcements
+Reins of Power
+Reins of the Vinesteed
+Reinterpret
 Reito Lantern
 Reito Sentinel
 Reject
 Reject Imperfection
+Rejoin the Fight
 Rejuvenate
 Rejuvenating Springs
 Rejuvenation Chamber
@@ -18152,6 +18260,7 @@ Reknit
 Release the Ants
 Release the Dogs
 Release the Gremlins
+Release to Memory
 Release to the Wind
 Relentless Advance
 Relentless Assault
@@ -18190,6 +18299,7 @@ Reluctant Role Model
 Rem Karolus, Stalwart Slayer
 Remand
 Remember the Fallen
+Reminisce
 Remnant Elemental
 Remorseful Cleric
 Remorseless Punishment
@@ -18204,6 +18314,7 @@ Render Inert
 Render Silent
 Render Speechless
 Rending Flame
+Rending Vines
 Rending Volley
 Renegade Demon
 Renegade Firebrand
@@ -18221,14 +18332,17 @@ Renegade's Getaway
 Renet, Temporal Apprentice
 Renewal
 Renewed Faith
+Renewed Solidarity
 Renewing Dawn
 Renewing Touch
 Reno and Rude
+Renounce
 Renounce the Guilds
 Renowned Weaponsmith
 Renowned Weaver
 Rent Is Due
 Repair and Recharge
+Repay in Kind
 Repeal
 Repeat Offender
 Repeating Barrage
@@ -18249,6 +18363,7 @@ Repository Skaab
 Reprieve
 Reprisal
 Reprobation
+Reprocess
 Reptil, Dinomorpher
 Reptilian Recruiter
 Reptilian Reflection
@@ -18275,6 +18390,7 @@ Rescue Leopard
 Rescue Retriever
 Rescue Skiff
 Rescue from the Underworld
+Rescue, Pepper Potts
 Rescuer Chwinga
 Rescuer Sphinx
 Resculpt
@@ -18307,6 +18423,7 @@ Resounding Scream
 Resounding Silence
 Resounding Thunder
 Resounding Wave
+Resourceful Defense
 Resourceful Return
 Respite
 Resplendent Angel
@@ -18337,6 +18454,7 @@ Restoration Gearsmith
 Restoration Magic
 Restoration Specialist
 Restorative Technique
+Restore
 Restore the Peace
 Restore with Empathy
 Restrain
@@ -18350,6 +18468,8 @@ Retaliate
 Retaliation
 Retaliator Griffin
 Retched Wretch
+Rethink
+Retraced Image
 Retract
 Retraction Helix
 Retreat to Coralhelm
@@ -18417,15 +18537,18 @@ Revival of the Ancestors
 Revive the Fallen
 Revive the Shire
 Reviving Melody
+Reviving Vapors
 Revoke Existence
 Revoke Privileges
 Revolutionary Rebuff
 Revolutionist
 Reward the Faithful
 Rewards of Diversity
+Reweave
 Rewind
 Rewrite History
 Rewrite Regrets
+Rey
 Rey Skywalker
 Rey's Lightsaber
 Reyav, Master Smith
@@ -18453,6 +18576,7 @@ Rhox Veteran
 Rhox War Monk
 Rhuk, Hexgold Nabber
 Rhys the Exiled
+Rhys the Redeemed
 Rhys, the Evermore
 Rhystic Circle
 Rhystic Deluge
@@ -18480,6 +18604,7 @@ Ride Down
 Ride the Shoopuf
 Ride's End
 Riders of Rohan
+Riders of the Mark
 Ridge Rannet
 Ridged Kusite
 Ridgeline Rager
@@ -18503,6 +18628,7 @@ Righteous Avengers
 Righteous Blow
 Righteous Charge
 Righteous Confluence
+Righteous Fury
 Righteous Valkyrie
 Righteous War
 Righteousness
@@ -18554,18 +18680,24 @@ Riparian Tiger
 Ripchain Razorkin
 Ripclaw Wrangler
 Ripjaw Raptor
+Ripples of Undeath
 Ripscale Predator
 Riptide
 Riptide Biologist
 Riptide Chimera
+Riptide Chronologist
 Riptide Crab
 Riptide Director
 Riptide Gearhulk
 Riptide Laboratory
+Riptide Mangler
 Riptide Pilferer
+Riptide Replicator
+Riptide Shapeshifter
 Riptide Survivor
 Riptide Turtle
 Risa
+Rise // Fall
 Rise Again
 Rise and Shine
 Rise from the Grave
@@ -18578,7 +18710,9 @@ Rise of the Ants
 Rise of the Dark Realms
 Rise of the Deathbringer
 Rise of the Dread Marn
+Rise of the Hobgoblins
 Rise of the Varmints
+Rise of the Witch-king
 Rise to Glory
 Rise to the Challenge
 Risen Executioner
@@ -18588,17 +18722,20 @@ Risen Riptide
 Risen Sanctuary
 Rishadan Airship
 Rishadan Dockhand
+Rishadan Pawnshop
 Rishadan Port
 Rishkar's Expertise
 Rishkar, Peema Renegade
 Rising Miasma
 Rising Populace
+Rising Waters
 Rising of the Day
 Risk Factor
 Risky Research
 Risky Shortcut
 Risona, Asari Commander
 Rite of Belzenlok
+Rite of Consumption
 Rite of Harmony
 Rite of Oblivion
 Rite of Passage
@@ -18608,11 +18745,13 @@ Rite of Undoing
 Rite of the Dragoncaller
 Rite of the Moth
 Rite of the Serpent
+Rites of Initiation
 Rites of Reaping
 Rith's Attendant
 Rith's Charm
 Rith's Grove
 Rith, Liberated Primeval
+Rith, the Awakener
 Ritual Guardian
 Ritual of Hope
 Ritual of Rejuvenation
@@ -18659,6 +18798,7 @@ Rix Maadi, Dungeon Palace
 Ro Laren, Double Agent
 Road // Ruin
 Road Rage
+Road of Return
 Roadkill Rodney
 Roadside Assistance
 Roadside Blowout
@@ -18670,6 +18810,7 @@ Roaming Throne
 Roar of Challenge
 Roar of Endless Song
 Roar of Jukai
+Roar of the Crowd
 Roar of the Kha
 Roar of the Wurm
 Roaring Earth
@@ -18678,8 +18819,10 @@ Roaring Primadox
 Roaring Slagwurm
 Roast
 Rob the Archives
+Robber Fly
 Robber of the Rich
 Robe of Mirrors
+Robe of Stars
 Robobrain War Mind
 Robotics Mastery
 Roc Charger
@@ -18708,6 +18851,7 @@ Rocky Tar Pit
 Rod of Ruin
 Rod of Spanking
 Rodeo Pyromancers
+Rofellos's Gift
 Rofellos, Llanowar Emissary
 Rograkh, Son of Rohgahh
 Rogue Artificial Intelligence
@@ -18717,6 +18861,7 @@ Rogue Refiner
 Rogue's Gloves
 Rogue's Passage
 Rogues' Gallery
+Rohgahh of Kher Keep
 Rohgahh, Kher Keep Overlord
 Rohirrim Lancer
 Roil Cartographer
@@ -18779,7 +18924,9 @@ Rootbound Crag
 Rootbreaker Wurm
 Rootcast Apprenticeship
 Rootgrapple
+Rootha, Mastering the Moment
 Rootha, Mercurial Artist
+Rooting Kavu
 Rooting Moloch
 Rootless Yew
 Rootrider Faun
@@ -18793,11 +18940,13 @@ Rootwater Diver
 Rootwater Hunter
 Rootwater Matriarch
 Rootwater Mystic
+Rootweaver Druid
 Rootwire Amalgam
 Rootwise Survivor
 Rope
 Rorix Bladewing
 Rosa, Resolute White Mage
+Rose Room Treasurer
 Rosecot Knight
 Rosemane Centaur
 Rosethorn Acolyte
@@ -18832,6 +18981,8 @@ Roughshod Duo
 Roughshod Mentor
 Rouse the Mob
 Rousing Read
+Rousing Refrain
+Rousing of Souls
 Rout
 Rover Blades
 Roving Actuator
@@ -18874,10 +19025,12 @@ Ruby Medallion
 Ruby, Daring Tracker
 Rude Awakening
 Rufus Shinra
+Rug of Smothering
 Rugged Highlands
 Rugged Prairie
 Ruin Crab
 Ruin Ghost
+Ruin Grinder
 Ruin Processor
 Ruin Raider
 Ruin Rat
@@ -18887,6 +19040,7 @@ Ruination Guide
 Ruination Rioter
 Ruination Wurm
 Ruinous Gremlin
+Ruinous Intrusion
 Ruinous Minotaur
 Ruinous Path
 Ruinous Rampage
@@ -18904,6 +19058,7 @@ Rumbling Rockslide
 Rumbling Ruin
 Rumbling Sentry
 Rumbling Slum
+Rumination
 Rummaging Goblin
 Rummaging Wizard
 Rumor Gatherer
@@ -18947,6 +19102,7 @@ Runic Armasaur
 Runic Shot
 Runner's Bane
 Runo Stromkirk
+Rupture
 Rupture Spire
 Rural Recruit
 Ruric Thar, Biomagus
@@ -18959,6 +19115,7 @@ Rush of Dread
 Rush of Ice
 Rush of Knowledge
 Rush of Vitality
+Rush the Room
 Rushblade Commander
 Rushed Rebirth
 Rushing River
@@ -18968,6 +19125,7 @@ Rushwood Grove
 Rushwood Herbalist
 Rushwood Legate
 Russet Wolves
+Rust Elemental
 Rust Goliath
 Rust Harvester
 Rust Monster
@@ -18998,8 +19156,10 @@ Ruthless Ripper
 Ruthless Sniper
 Ruthless Waterbender
 Ruthless Winnower
+Ryan Sinclair
 Rydia's Return
 Rydia, Summoner of Mist
+Rysorian Badger
 Ryusei, the Falling Star
 S.H.I.E.L.D. Deployment Drone
 S.H.I.E.L.D. Flying Car
@@ -19007,6 +19167,7 @@ S.H.I.E.L.D. Helicarrier
 S.H.I.E.L.D. Spy Kit
 Saavik, Stoic Student
 Sab-Sunen, Luxa Embodied
+Sabacc Game
 Saber Ants
 Saber-Tooth Moose-Lion
 Saberclaw Golem
@@ -19031,13 +19192,16 @@ Sacred Mesa
 Sacred Nectar
 Sacred Peaks
 Sacred Prey
+Sacred Rites
 Sacred White Deer
 Sacred Wolf
 Saddle of the Cavalier
 Saddleback Lagac
+Sadistic Augermage
 Sadistic Glee
 Sadistic Hypnotist
 Sadistic Obsession
+Sadistic Shell Game
 Sadistic Skymarcher
 Sadistic Slash
 Safana, Calimport Cutthroat
@@ -19077,10 +19241,12 @@ Sagu Wildling
 Sahagin
 Saheeli Rai
 Saheeli's Artistry
+Saheeli's Directive
 Saheeli's Silverwing
 Saheeli, Consul of Oversight
 Saheeli, Filigree Master
 Saheeli, Jewel of Avishkar
+Saheeli, Radiant Creator
 Saheeli, Sublime Artificer
 Saheeli, the Sun's Brilliance
 Sai of the Shinobi
@@ -19088,6 +19254,7 @@ Sai, Master Thopterist
 Saiba Cryptomancer
 Saiba Trespassers
 Said // Done
+Sail into the West
 Sailor of Means
 Saint Traft and Rem Karolus
 Sakashima's Protege
