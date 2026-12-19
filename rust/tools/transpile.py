@@ -12753,6 +12753,11 @@ def granted_rules(card):
                 # `.setText("this creature gets +1/+1 until end of turn")`)
                 kept = [t for t in re.findall(r'\.setText\("([^"]*)"\)', card_source(card.get('name')))
                         if 'this creature' in t and t in quoted.group(1)]
+                for m in re.finditer(r'(?:this\.)?staticText\s*=\s*((?:"(?:\\.|[^"\\])*"\s*\+\s*)*"(?:\\.|[^"\\])*")\s*;',
+                                     card_source(card.get('name'))):
+                    st = ''.join(re.findall(r'"((?:\\.|[^"\\])*)"', m.group(1)))
+                    if 'this creature' in st and st in quoted.group(1):
+                        kept.append(st)
                 # so does a damage effect named "this creature" (Black Mage's Rod's `DamagePlayersEffect`)
                 kept += ['this creature deals %s damage to each opponent' % m.group(1) for m in re.finditer(
                     r'new DamagePlayersEffect\((\d+),\s*TargetController\.OPPONENT,\s*"this creature"\)',

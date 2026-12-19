@@ -10788,6 +10788,13 @@ fn search_library_cards(
             .collect()
     };
     loop {
+        if max == 0 {
+            let sources = game.trigger_sources();
+            let fired =
+                game.triggers(sources, |_, _, you, t| matches!(t, Trigger::OpponentSearchesLibrary) && you != seat);
+            game.pending.extend(fired);
+            return Some(Vec::new());
+        }
         let before = chosen.len();
         // `HumanPlayer.chooseTarget(cards)`: until complete (`isChoiceCompleted`: the most, or nothing left), or done
         let mut complete = false;
@@ -14931,7 +14938,7 @@ fn copy_spell_with(
             let single = tdef.single();
             let rule = item_rule(game, &item);
             loop {
-                let chosen = choose_target(game, d, controller, &single, Some(copy), &rule, false);
+                let chosen = choose_target(game, d, controller, &single, Some(copy), &rule, true);
                 if d.stopped() {
                     return None;
                 }
@@ -16084,6 +16091,7 @@ fn apply_each_effect(
                     let id = game.create_obj(token_def, token_controller, Zone::Library);
                     let o = game.obj_mut(id);
                     o.token = true;
+                    o.tapped = *tapped || *tapped_and_attacking;
                     // registered after every card
                     o.trigger_order = (1 << 32) + id.0 as u64;
                     enter_battlefield(game, d, id, token_controller, false);
