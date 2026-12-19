@@ -582,6 +582,8 @@ pub enum Pred {
     Tapped {
         v: bool,
     },
+    /// `SharesColorWithSourcePredicate`: shares at least one color with the source
+    SharesColorWithSource,
     /// `AttackingPredicate`
     Attacking,
     /// mentor: power less than the source's (`MentorAbilityPredicate`)
@@ -1066,10 +1068,13 @@ pub enum Trigger {
     /// event (after what triggers on each sacrifice and on them leaving)
     /// Ketramose: one or more cards put into exile from graveyards and/or the battlefield during your turn (once a batch)
     ExiledFromGraveyardOrBattlefieldBatch,
-    /// "when you cast this spell" (`CastSourceTriggeredAbility`); `replicated`: only when its replicate cost was paid
+    /// "when you cast this spell" (`CastSourceTriggeredAbility`); `replicated`: only when its replicate cost was paid;
+    /// `conspired`: only when its conspire cost was paid
     CastThis {
         #[serde(default)]
         replicated: bool,
+        #[serde(default)]
+        conspired: bool,
     },
     SacrificedBatch {
         filter: Filter,
@@ -2082,6 +2087,14 @@ pub enum CostDef {
         #[serde(default)]
         filter: Filter,
     },
+    /// exile the top `amount` cards of your library (`ExileFromTopOfLibraryCost`)
+    ExileFromTopOfLibraryCost {
+        amount: usize,
+    },
+    /// an opponent gains `amount` life (`GainLifeOpponentCost`)
+    GainLifeOpponentCost {
+        amount: i32,
+    },
     /// collect evidence `amount`: exile cards with total mana value `amount` or greater from your graveyard
     /// station: tap another untapped creature you control (its power is read as the ability resolves)
     StationCost,
@@ -2927,6 +2940,12 @@ pub enum EffectDef {
         /// "cost {B}{R} less" (`ManaCosts`: Ragemonger), taken off as `SpellCostReductionSourceEffect`'s `mana` is
         #[serde(default)]
         mana: Option<String>,
+        /// `upTo` sliding scale choice for generic mana reduction
+        #[serde(default)]
+        up_to: bool,
+        /// when set (e.g. `Duration::EndOfTurn`), resolved as a one-shot effect adding an EOT reduction
+        #[serde(default)]
+        duration: Option<Duration>,
     },
     /// a static ability's effect: this spell costs {amount} less (if the condition holds; `stack_only`: only while
     /// it's being cast, not for the playable check)
@@ -3855,6 +3874,10 @@ pub enum EffectDef {
     TapEnchantedEffect,
     /// prevent all damage that would be dealt to the source this turn
     PreventAllDamageToSourceEffect,
+    /// prevent the next `amount` damage that would be dealt to the source this turn (`PreventDamageToSourceEffect`)
+    PreventDamageToSourceEffect {
+        amount: i32,
+    },
     /// choose a permanent of the filter: prevent all combat damage it would deal this turn (Ajani's Aid)
     PreventCombatDamageByChosenEffect {
         filter: Filter,
@@ -4967,6 +4990,20 @@ pub enum EffectDef {
         #[serde(default)]
         named: Option<String>,
     },
+    /// all permanents matching `filter` become the token's kind of creature (`BecomesCreatureAllEffect`)
+    BecomesCreatureAllEffect {
+        token: TokenDef,
+        filter: Filter,
+        duration: Duration,
+        #[serde(default)]
+        lose_color: bool,
+        #[serde(default)]
+        keep_prior: bool,
+        #[serde(default)]
+        lose_types: bool,
+        #[serde(default)]
+        lose_name: bool,
+    },
     /// if this isn't a creature, it becomes the token's kind of creature for good; still a land
     GreatHallOfTheBiblioplexEffect {
         token: TokenDef,
@@ -6039,6 +6076,13 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// conspire: as you cast this spell, you may tap two untapped creatures you control sharing a color with it
+    ConspireAbility {
+        #[serde(default)]
+        java: String,
+        #[serde(default)]
+        rule: String,
+    },
     KickerAbility {
         cost: String,
         rule: String,
@@ -6473,6 +6517,8 @@ pub enum AbilityDef {
     SpliceAbility {
         subtype: String,
         cost: String,
+        #[serde(default)]
+        extra_cost: Option<CostDef>,
         #[serde(default)]
         rule: String,
     },

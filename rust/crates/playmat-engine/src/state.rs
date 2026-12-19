@@ -891,6 +891,8 @@ pub struct StackItem {
     pub controller: Seat,
     /// the times its replicate cost was paid
     pub replicated: u32,
+    /// whether its conspire cost was paid
+    pub conspired: bool,
     /// the times its squad cost was paid
     pub squad: i32,
     /// the chosen targets, per target of the spell or ability (a target can take several, "up to two")
@@ -1058,6 +1060,7 @@ impl StackItem {
             card,
             controller,
             replicated: 0,
+            conspired: false,
             squad: 0,
             targets: Vec::new(),
             target_zcc: Vec::new(),
@@ -1355,6 +1358,8 @@ pub struct Game {
     /// "prevent the next N damage that would be dealt to target …" this turn: the target, its zone change count,
     /// what's left to prevent (`i32::MAX`: all), combat damage only, the effect's source
     pub prevent_to_target: Vec<(Target, u32, i32, bool, ObjId)>,
+    /// EOT spell cost reductions from `SpellsCostReductionControllerEffect` with `Duration::EndOfTurn`
+    pub eot_spell_reductions: Vec<(Seat, ObjId, crate::card::Filter, i32)>,
     /// abilities that resolved (`AbilityResolvedWatcher`): the source, the ability's index, the source's zone change
     /// count then, the turn
     pub abilities_resolved: Vec<(ObjId, usize, u32, u32)>,
@@ -1398,6 +1403,7 @@ pub struct Game {
     pub cast_permit: Option<(ObjId, crate::rules::cards::PlayWay)>,
     /// paying a forage cost: its rule reads "forage" (no feel-bad word for the auto-choice)
     pub foraging: std::cell::Cell<bool>,
+    pub cumulative_upkeep: std::cell::Cell<bool>,
     /// the mana spent on payments so far, by kind (WUBRG, colorless): a spell's colors spent are read from it
     pub spent_tally: [u32; 6],
     /// of `spent_tally`, the mana a Treasure made
@@ -2004,6 +2010,7 @@ impl Game {
             base_pt_until_eot: Vec::new(),
             base_pt_sets: Vec::new(),
             prevent_to_target: Vec::new(),
+            eot_spell_reductions: Vec::new(),
             abilities_resolved: Vec::new(),
             step_start: false,
             loop_sources: Vec::new(),
@@ -2021,6 +2028,7 @@ impl Game {
             paying_index: std::cell::Cell::new(None),
             any_time: std::cell::Cell::new(false),
             foraging: std::cell::Cell::new(false),
+            cumulative_upkeep: std::cell::Cell::new(false),
             spent_tally: [0; 6],
             spent_treasure: 0,
             spent_snow: 0,
@@ -2730,6 +2738,11 @@ impl Game {
             }
             Pred::Toughness { cmp, n } => cmp.holds(self.power_toughness(id).1, *n),
             Pred::Tapped { v } => o.tapped == *v,
+            Pred::SharesColorWithSource => source.is_some_and(|s| {
+                let sc = self.colors(s);
+                let oc = self.colors(id);
+                oc.iter().any(|c| sc.contains(c))
+            }),
             // a target adjuster: not applied while checking what's playable (the spell not yet cast)
             Pred::ManaValueX { cmp, resolving: true, .. } => match &self.resolving_item {
                 Some(i) => cmp.holds(o.def.mana_value() as i32, i.x),
@@ -5172,11 +5185,16 @@ impl Game {
         // Collective Drone enchanted by Ensoul Artifact is 5/5)
         let ensouled = o.becomes_base.is_some()
             && self.battlefield.iter().any(|a| {
-                self.attached(*a) == Some(id)
-                    && self.obj(*a).def.abilities.iter().any(|b| {
-                        matches!(b, AbilityDef::SimpleStaticAbility { effects, .. }
-                            if effects.iter().any(|e| matches!(e, EffectDef::BecomesCreatureAttachedEffect { .. })))
-                    })
+                self.obj(*a).def.abilities.iter().any(|b| {
+                    matches!(b, AbilityDef::SimpleStaticAbility { effects, .. }
+                    if effects.iter().any(|e| match e {
+                        EffectDef::BecomesCreatureAttachedEffect { .. } => self.attached(*a) == Some(id),
+                        EffectDef::BecomesCreatureAllEffect { filter, duration: Duration::WhileOnBattlefield, .. } => {
+                            self.filter_matches(filter, self.obj(*a).controller, Some(*a), id)
+                        }
+                        _ => false,
+                    }))
+                })
             });
         for a in o.def.abilities.iter().filter(|_| !ensouled && self.abilities_lost_at(id).is_none()) {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
@@ -5413,6 +5431,11 @@ impl Game {
             // an Aura's "enchanted … is a 1/1 Frog": its base power and toughness in timestamp order with the others
             EffectDef::BecomesCreatureAttachedEffect { token, .. } if self.attached(src) == Some(id) => {
                 Some((self.obj(src).attached_at, token.power, token.toughness))
+            }
+            EffectDef::BecomesCreatureAllEffect { token, filter, duration: Duration::WhileOnBattlefield, .. }
+                if self.filter_matches(filter, you, Some(src), id) =>
+            {
+                Some((self.obj(src).entered_at, token.power, token.toughness))
             }
             EffectDef::SetBasePowerToughnessAllEffect {
                 power,

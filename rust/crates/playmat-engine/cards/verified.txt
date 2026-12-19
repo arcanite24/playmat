@@ -50,6 +50,7 @@ Abomination of Llanowar
 Abomination, Irradiated Brute
 Abomination, Terrifying Titan
 Abomination, World Ravager
+Aboroth
 Aboshan's Desire
 Aboshan, Cephalid Emperor
 About Face
@@ -565,6 +566,7 @@ Ambulatory Edifice
 Ambuscade
 Ambuscade Shaman
 Ambush
+Ambush Commander
 Ambush Gigapede
 Ambush Krotiq
 Ambush Paratrooper
@@ -868,6 +870,7 @@ Arc Reactor
 Arc Runner
 Arc Spitter
 Arc Trail
+Arc-Slogger
 Arcades Sabboth
 Arcades, the Strategist
 Arcane Adaptation
@@ -949,6 +952,7 @@ Arclight Phoenix
 Arco-Flagellant
 Arctic Aven
 Arctic Flats
+Arctic Nishoba
 Arctic Treeline
 Arctic Wolves
 Ardbert, Warrior of Darkness
@@ -1464,6 +1468,7 @@ Balduvian Berserker
 Balduvian Conjurer
 Balduvian Frostwaker
 Balduvian Horde
+Balduvian Hydra
 Balduvian Rage
 Balduvian Trading Post
 Balduvian War-Makers
@@ -1478,6 +1483,7 @@ Baleful Strix
 Balemurk Leech
 Balin, Loremaster
 Ball Lightning
+Ballad of the Black Flag
 Ballista Charger
 Ballista Squad
 Ballista Watcher
@@ -1573,6 +1579,7 @@ Barkchannel Pathway
 Barkform Harvester
 Barkhide Mauler
 Barkhide Troll
+Barkshell Blessing
 Barktooth Warbeard
 Barkweave Crusher
 Barl's Cage
@@ -2816,6 +2823,7 @@ Burly Breaker
 Burn Away
 Burn Bright
 Burn Down the House
+Burn Trail
 Burn from Within
 Burn the Accursed
 Burn, Burn, Tree and Fern
@@ -2917,6 +2925,7 @@ Cactusfolk Sureshot
 Cadaver Imp
 Cadaverous Knight
 Cadira, Caller of the Small
+Caduceus, Staff of Hermes
 Caelorna, Coral Tyrant
 Cage of Hands
 Caged Zombie
@@ -5469,6 +5478,7 @@ Disturbed Burial
 Disturbed Slumber
 Disturbing Conversion
 Disturbing Mirth
+Disturbing Plot
 Dive Bomber
 Dive Down
 Divebomber Griffin
@@ -6097,6 +6107,7 @@ Earthbrawn
 Earthcraft
 Earthen Ally
 Earthen Arms
+Earthen Goo
 Earthquake
 Earthrumbler
 Earthshaker
@@ -6688,6 +6699,7 @@ Ethercaste Knight
 Ethereal Absolution
 Ethereal Ambush
 Ethereal Armor
+Ethereal Champion
 Ethereal Elk
 Ethereal Guidance
 Ethereal Haze
@@ -6721,6 +6733,7 @@ Evendo, Waking Haven
 Ever After
 Everbark Shaman
 Everdawn Champion
+Everdream
 Everflame Eidolon
 Everflowing Chalice
 Everglades
@@ -8524,6 +8537,7 @@ Glacial Dragonhunt
 Glacial Floodplain
 Glacial Fortress
 Glacial Grasp
+Glacial Plating
 Glacial Ray
 Glacial Stalker
 Glacial Wall
@@ -8569,6 +8583,7 @@ Gleaming Splendor
 Gleancrawler
 Gleeful Arsonist
 Gleeful Demolition
+Gleeful Sabotage
 Gleemox
 Glen Elendra Archmage
 Glen Elendra Guardian
@@ -8875,6 +8890,7 @@ Golden Urn
 Golden Wish
 Golden-Scale Aeronaut
 Golden-Tail Disciple
+Golden-Tail Trainer
 Goldenglow Moth
 Goldenhide Ox
 Goldfury Strider
@@ -10106,6 +10122,7 @@ Hornet Nest
 Hornet Queen
 Hornet Sting
 Hornswoggle
+Horobi's Whisper
 Horobi, Death's Wail
 Horrible Hordes
 Horribly Awry
@@ -10219,6 +10236,7 @@ Humpback Whales
 Hunding Gjornersen
 Hundred-Battle Veteran
 Hundred-Handed One
+Hundred-Talon Strike
 Hundroog
 Hunger of the Howlpack
 Hunger of the Nim
@@ -10810,6 +10828,7 @@ Inversion Behemoth
 Invert the Skies
 Inverted Iceberg
 Investigator's Journal
+Invigorate
 Invigorated Rampage
 Invigorating Boon
 Invigorating Falls
@@ -11166,6 +11185,7 @@ Jorn, God of Winter
 Jorubai Murk Lurker
 Joshua, Phoenix's Dominant
 Josu Vess, Lich Knight
+Jotun Owl Keeper
 Journey of Discovery
 Journey to Eternity
 Journey to Nowhere
@@ -11641,6 +11661,7 @@ Kiyomaro, First to Stand
 Kjeldoran Dead
 Kjeldoran Frostbeast
 Kjeldoran Gargoyle
+Kjeldoran Javelineer
 Kjeldoran Outpost
 Kjeldoran Outrider
 Kjeldoran War Cry
@@ -11761,6 +11782,7 @@ Kor Spiritdancer
 Kor, Cause of Vengeance
 Korlash, Heir to Blackblade
 Korlessa, Scale Singer
+Kormus Bell
 Korozda Gorgon
 Korozda Guildmage
 Korozda Monitor
@@ -11844,6 +11866,7 @@ Krovikan Fetish
 Krovikan Mist
 Krovikan Rot
 Krovikan Scoundrel
+Krovikan Whispers
 Krovod Haunch
 Kroxa and Kunoros
 Kroxa, Titan of Death's Hunger
@@ -12366,6 +12389,7 @@ Living Airship
 Living Conundrum
 Living History
 Living Hive
+Living Lands
 Living Lectern
 Living Library
 Living Lies of Loki
@@ -12373,6 +12397,7 @@ Living Lightning
 Living Lightning, Charged Up
 Living Lore
 Living Phone
+Living Plane
 Living Tempest
 Living Terrain
 Living Totem
@@ -12753,6 +12778,7 @@ Magmaquake
 Magmaroth
 Magmatic Channeler
 Magmatic Chasm
+Magmatic Core
 Magmatic Hellkite
 Magmatic Insight
 Magmatic Sinkhole
@@ -12857,6 +12883,7 @@ Mana Geode
 Mana Geyser
 Mana Leak
 Mana Leech
+Mana Matrix
 Mana Sculpt
 Mana Severance
 Mana Tithe
@@ -13202,6 +13229,7 @@ Memory Erosion
 Memory Guardian
 Memory Leak
 Memory Plunder
+Memory Sluice
 Memory Theft
 Memory Trap
 Memory Vessel
@@ -13472,6 +13500,7 @@ Mindwrack Harpy
 Mindwrack Liege
 Mine Bearer
 Mine Collapse
+Mine Excavation
 Mine Raider
 Mine Worker
 Minecart Daredevil
@@ -14161,7 +14190,9 @@ Nasty Little Rabbit
 Nath of the Gilt-Leaf
 Nath's Buffoon
 Nath's Elite
+Natural Affinity
 Natural Connection
+Natural Emergence
 Natural End
 Natural Obsolescence
 Natural Order
@@ -14177,6 +14208,7 @@ Nature's Embrace
 Nature's Lore
 Nature's Panoply
 Nature's Resurgence
+Nature's Revolt
 Nature's Rhythm
 Nature's Ruin
 Nature's Spiral
@@ -14982,6 +15014,7 @@ Order of the Sacred Bell
 Order of the White Shield
 Ordered Migration
 Ordinary Bear
+Ordruun Commando
 Ordruun Veteran
 Ore Gorger
 Ore-Scale Guardian
@@ -15667,6 +15700,7 @@ Planar Collapse
 Planar Despair
 Planar Disruption
 Planar Engineering
+Planar Gate
 Planar Incision
 Planar Outburst
 Planar Portal
@@ -17128,6 +17162,8 @@ Revenge of the Drowned
 Revenge of the Rats
 Reverberating Summons
 Revered Dead
+Revered Elder
+Revered Unicorn
 Reverence
 Reverent Hoplite
 Reverent Howl
@@ -17394,6 +17430,7 @@ Roaming Ghostlight
 Roaming Throne
 Roar of Challenge
 Roar of Endless Song
+Roar of Jukai
 Roar of the Kha
 Roar of the Wurm
 Roaring Earth
@@ -17573,6 +17610,7 @@ Roxanne, Starfall Savant
 Roxxon Brutes
 Royal Assassin
 Royal Falcon
+Royal Herbalist
 Royal Talon Fighter Jet
 Royal Treatment
 Royal Trooper
@@ -17594,6 +17632,7 @@ Rubinia Soulsinger
 Ruby Leech
 Ruby Medallion
 Ruby, Daring Tracker
+Rude Awakening
 Rufus Shinra
 Rugged Highlands
 Rugged Prairie
@@ -18354,6 +18393,7 @@ Seasoned Dungeoneer
 Seasoned Hallowblade
 Seasoned Marshal
 Seasoned Pyromancer
+Seasoned Tactician
 Seasoned Warrenguard
 Seasons Past
 Seat of the Synod
@@ -19916,6 +19956,7 @@ Spell Snip
 Spell Snuff
 Spell Stutter
 Spell Swindle
+Spellbinding Soprano
 Spellbook
 Spellbook Seeker
 Spellbook Vendor
@@ -20114,6 +20155,7 @@ Splatter Thug
 Splendid Agony
 Splendid Reclamation
 Splendor Mare
+Splicer's Skill
 Splinter's Technique
 Splinter, Hamato Yoshi
 Splinter, Radical Rat
@@ -20482,6 +20524,7 @@ Stomp and Howl
 Stomped by the Foot
 Stomper Cub
 Stomping Ground
+Stone Calendar
 Stone Catapult
 Stone Docent
 Stone Golem
@@ -22329,6 +22372,7 @@ Torpor Dust
 Torpor Orb
 Torrent Sculptor
 Torrent of Fire
+Torrent of Stone
 Torrential Gearhulk
 Torsten Von Ursus
 Tortoise Formation
@@ -23305,6 +23349,7 @@ Vedalken Plotter
 Vega, the Watcher
 Veil of Assimilation
 Veil of Birds
+Veil of Secrecy
 Veilborn Ghoul
 Veiled Ascension
 Veiled Shade
@@ -23423,6 +23468,7 @@ Vexing Beetle
 Vexing Drone
 Vexing Gull
 Vexing Scuttler
+Vexing Sphinx
 Vexis
 Vial Smasher, Gleeful Grenadier
 Vial of Dragonfire
@@ -23876,6 +23922,7 @@ Wall of Razors
 Wall of Resurgence
 Wall of Reverence
 Wall of Runes
+Wall of Shards
 Wall of Souls
 Wall of Spears
 Wall of Stone
@@ -24084,6 +24131,7 @@ Watery Grave
 Wave Elemental
 Wave Goodbye
 Wave of Indifference
+Wave of Terror
 Wave-Wing Elemental
 Wavebreak Hippocamp
 Wavecrash Triton
@@ -24230,6 +24278,7 @@ Whir of Invention
 Whirler Rogue
 Whirler Virtuoso
 Whirlermaker
+Whirling Catapult
 Whirling Strike
 Whirlwind
 Whirlwind Adept
