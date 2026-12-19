@@ -348,6 +348,17 @@ pub enum TargetDef {
         #[serde(default)]
         exiled: Option<Filter>,
     },
+    /// a permanent on the battlefield or a suspended card in exile (`TargetPermanentOrSuspendedCard`)
+    TargetPermanentOrSuspendedCard {
+        #[serde(default)]
+        perm_filter: Filter,
+        #[serde(default)]
+        card_filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
 }
 
 impl TargetDef {
@@ -360,6 +371,7 @@ impl TargetDef {
             | TargetDef::TargetSpell { min, max, .. }
             | TargetDef::TargetSpellOrPermanent { min, max, .. }
             | TargetDef::TargetPermanentOrPlayer { min, max, .. }
+            | TargetDef::TargetPermanentOrSuspendedCard { min, max, .. }
             | TargetDef::TargetStackObject { min, max, .. }
             | TargetDef::TargetCardInGraveyard { min, max, .. } => {
                 *min = 1;
@@ -696,6 +708,11 @@ pub struct DieTableEntry {
 pub enum Trigger {
     /// this enters (`EntersBattlefieldTriggeredAbility`)
     Enters,
+    /// this enters the battlefield from a graveyard (`EntersBattlefieldFromGraveyardTriggeredAbility`)
+    EntersFromGraveyard {
+        #[serde(default)]
+        only_yours: bool,
+    },
     /// the last defense counter was removed from this battle (`SiegeDefeatedTriggeredAbility`)
     SiegeDefeated,
     /// this becomes monstrous (`BecomesMonstrousSourceTriggeredAbility`, `BECOMES_MONSTROUS`)
@@ -2035,6 +2052,19 @@ pub enum CostDef {
         #[serde(default)]
         min: i32,
     },
+    /// pay X life (`PayVariableLifeCost`), X announced with the other X costs
+    PayVariableLifeCost {
+        #[serde(default)]
+        additional: bool,
+    },
+    /// discard X cards matching `filter` (`DiscardXTargetCost`), X announced with the other X costs
+    DiscardXTargetCost {
+        filter: Filter,
+        #[serde(default)]
+        random: bool,
+        #[serde(default)]
+        additional: bool,
+    },
     /// tap `amount` permanents of the filter you control (chosen, not targeted)
     TapTargetCost {
         filter: Filter,
@@ -3312,6 +3342,12 @@ pub enum EffectDef {
         /// under another player's control)
         #[serde(default)]
         only_controlled: bool,
+        /// `SetTargetPointer.CARD`: target pointer points at the card in the graveyard
+        #[serde(default)]
+        to_card: bool,
+        /// `SetTargetPointer.PERMANENT`: target pointer points at the permanent's LKI
+        #[serde(default)]
+        to_permanent: bool,
     },
     /// `CreateDelayedTriggeredAbilityEffect` (or a handler's `game.addDelayedTriggeredAbility`) of a card's own
     /// `DelayedTriggeredAbility` class with an event trigger: `ability` is it as a triggered ability (a trigger
@@ -4085,6 +4121,22 @@ pub enum EffectDef {
         per: i32,
         amount: Amount,
     },
+    /// `RippleEffect`: reveal top `n` cards, optionally cast same-name cards for free, bottom the rest
+    RippleEffect {
+        n: u32,
+    },
+    /// `HauntEffect`: exile this card from graveyard haunting target creature
+    HauntExileEffect,
+    /// `NextSpellCastHasAbilityEffect`: grant `ability` to the next matching spell cast this turn
+    NextSpellCastHasAbilityEffect {
+        ability: Box<AbilityDef>,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        target_player: bool,
+    },
+    /// `TimeTravelEffect`: add or remove a time counter on each suspended card you own / permanent with time counters
+    TimeTravelEffect,
     /// Lovestruck Beast: this can't attack unless you control a 1/1 creature
     LovestruckBeastEffect,
     /// Bloodletter of Aclazotz: an opponent who would lose life during your turn loses twice that much instead
@@ -6448,6 +6500,26 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// ripple N: when you cast this spell, you may reveal the top N cards of your library and cast any with the same
+    /// name without paying their mana costs (`RippleAbility`)
+    RippleAbility {
+        n: u32,
+        #[serde(default)]
+        rule: String,
+    },
+    /// haunt: exiles itself haunting target creature when it dies (creatures) or resolves into a graveyard (spells),
+    /// and triggers its effect on ETB (creatures) and when the haunted creature dies (`HauntAbility`)
+    HauntAbility {
+        #[serde(default)]
+        creature: bool,
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        #[serde(default)]
+        modes: Vec<ModeDef>,
+        #[serde(default)]
+        rule: String,
+    },
     /// this can't block
     CantBlockAbility,
     /// this can't be blocked by creatures with power 2 or less
@@ -6912,6 +6984,41 @@ impl AbilityDef {
                 let rule = if rule.is_empty() { "cascade" } else { rule.as_str() };
                 Some((rule, CASCADE, &[], false))
             }
+            AbilityDef::RippleAbility { n, rule } => {
+                let (effs, default_rule): (&[EffectDef], &str) = match *n {
+                    1 => (
+                        &[EffectDef::RippleEffect { n: 1 }],
+                        "ripple 1 <i>(When you cast this spell, you may reveal the top one card of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    2 => (
+                        &[EffectDef::RippleEffect { n: 2 }],
+                        "ripple 2 <i>(When you cast this spell, you may reveal the top two cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    3 => (
+                        &[EffectDef::RippleEffect { n: 3 }],
+                        "ripple 3 <i>(When you cast this spell, you may reveal the top three cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    4 => (
+                        &[EffectDef::RippleEffect { n: 4 }],
+                        "ripple 4 <i>(When you cast this spell, you may reveal the top four cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    5 => (
+                        &[EffectDef::RippleEffect { n: 5 }],
+                        "ripple 5 <i>(When you cast this spell, you may reveal the top five cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    6 => (
+                        &[EffectDef::RippleEffect { n: 6 }],
+                        "ripple 6 <i>(When you cast this spell, you may reveal the top six cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    _ => (
+                        &[EffectDef::RippleEffect { n: 4 }],
+                        "ripple 4 <i>(When you cast this spell, you may reveal the top four cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                };
+                let rule = if rule.is_empty() { default_rule } else { rule.as_str() };
+                Some((rule, effs, &[], false))
+            }
+            AbilityDef::HauntAbility { effects, targets, rule, .. } => Some((rule, effects, targets, false)),
             _ => None,
         }
     }
@@ -7030,6 +7137,7 @@ impl AbilityDef {
     pub fn trigger_modes(&self) -> Vec<(&[EffectDef], &[TargetDef])> {
         match self {
             AbilityDef::TriggeredAbility { effects, targets, modes, .. }
+            | AbilityDef::HauntAbility { effects, targets, modes, .. }
             | AbilityDef::SimpleActivatedAbility { effects, targets, modes, .. }
                 if !modes.is_empty() =>
             {

@@ -58,6 +58,7 @@ Abrade
 Abraded Bluffs
 Abrupt Decay
 Absolute Virtue
+Absolver Thrull
 Absolving Lammasu
 Absorb
 Absorb Identity
@@ -491,6 +492,7 @@ Alisaie Leveilleur
 Alistair, the Brigadier
 Alive // Well
 All That Glitters
+All of History, All at Once
 All-Fates Scroll
 All-Fates Stalker
 All-Seeing Arbiter
@@ -951,6 +953,7 @@ Archpriest of Iona
 Archpriest of Shadows
 Archway Angel
 Archway Commons
+Archway of Innovation
 Archweaver
 Archwing Dragon
 Arclight Phoenix
@@ -1803,6 +1806,7 @@ Belbe's Armor
 Belbe's Percher
 Belbe's Portal
 Beledros Witherbloom
+Belfry Spirit
 Belladonna Took
 Belle of the Brawl
 Belligerent Brontodon
@@ -2110,6 +2114,7 @@ Blightsoil Druid
 Blightspeaker
 Blightstep Pathway
 Blightwidow
+Blind Hunter
 Blind Obedience
 Blind Phantasm
 Blind Seer
@@ -3019,6 +3024,7 @@ Candy Trail
 Cankerbloom
 Canonized in Blood
 Canoptek Spyder
+Canoptek Tomb Sentinel
 Canopy Baloth
 Canopy Claws
 Canopy Crawler
@@ -4025,6 +4031,7 @@ Confidence from Strength
 Confirm Suspicions
 Confiscate
 Confiscation Coup
+Conflagrate
 Confound
 Confounding Conundrum
 Confounding Riddle
@@ -4451,6 +4458,7 @@ Crushing Disappointment
 Crushing Vines
 Crustacean Commando
 Crux of Fate
+Cry of Contrition
 Cry of the Carnarium
 Cryoclasm
 Cryogen Relic
@@ -4470,6 +4478,7 @@ Crypt of Agadeem
 Cryptborn Horror
 Cryptbreaker
 Cryptcaller Chariot
+Cryptek
 Cryptex
 Cryptic Annelid
 Cryptic Caves
@@ -4710,6 +4719,7 @@ Daring Sleuth
 Daring Thief
 Daring Thunder-Thief
 Daring Waverider
+Dark Apostle
 Dark Apprenticeship
 Dark Banishing
 Dark Bargain
@@ -5273,6 +5283,7 @@ Detention Chariot
 Detention Sphere
 Detention Vortex
 Devastate
+Devastating Dreams
 Devastating Mastery
 Devastating Onslaught
 Devastation
@@ -5578,6 +5589,7 @@ Domri's Nodorog
 Domri, Anarch of Bolas
 Domri, City Smasher
 Don & Leo, Problem Solvers
+Don & Raph, Hard Science
 Don't Make a Sound
 Donald Blake, Guise of Thor
 Donate
@@ -6816,6 +6828,7 @@ Exhibition Magician
 Exhibition Tidecaller
 Exhilarating Elocution
 Exhume
+Exhumer Thrull
 Exile into Darkness
 Exiled Boggart
 Exit Specialist
@@ -7403,6 +7416,7 @@ Fire // Ice
 Fire Ambush
 Fire Ants
 Fire Bowman
+Fire Covenant
 Fire Diamond
 Fire Drake
 Fire Elemental
@@ -7648,6 +7662,7 @@ Flitterstep Eidolon
 Flitterwing Nuisance
 Flitting Guerrilla
 Flock Impostor
+Flockchaser Phantom
 Flood
 Flood Plain
 Flood of Recollection
@@ -8081,6 +8096,7 @@ Furtive Analyst
 Furtive Courier
 Furtive Homunculus
 Fury
+Fury Charm
 Fury Sliver
 Furyblade Vampire
 Furyborn Hellkite
@@ -9095,6 +9111,7 @@ Gravelgill Scoundrel
 Gravelighter
 Graven Abomination
 Graven Cairns
+Graven Dominator
 Gravepurge
 Graverobber Spider
 Graveshifter
@@ -9624,6 +9641,7 @@ Hatching Plans
 Hate Weaver
 Hateflayer
 Hateful Eidolon
+Hatred
 Hatut Zeraze Strike Force
 Haughty Djinn
 Haunt the Network
@@ -14175,6 +14193,7 @@ Nahiri's Machinations
 Nahiri's Resolve
 Nahiri's Stoneblades
 Nahiri's Warcrafting
+Nahiri's Wrath
 Nahiri, Forged in Fury
 Nahiri, Heir of the Ancients
 Nahiri, Storm of Stone
@@ -14613,6 +14632,7 @@ Norwood Priestess
 Norwood Ranger
 Norwood Riders
 Norwood Warrior
+Nostalgic Dreams
 Nosy Goblin
 Not Dead After All
 Not Forgotten
@@ -15097,10 +15117,12 @@ Orzhov Basilica
 Orzhov Charm
 Orzhov Cluestone
 Orzhov Enforcer
+Orzhov Euthanist
 Orzhov Guildgate
 Orzhov Guildmage
 Orzhov Keyrune
 Orzhov Locket
+Orzhov Pontiff
 Orzhov Racketeers
 Orzhov Signet
 Orzhova, the Church of Deals
@@ -15571,6 +15593,7 @@ Phyrexian Debaser
 Phyrexian Defiler
 Phyrexian Denouncer
 Phyrexian Digester
+Phyrexian Dragon Engine
 Phyrexian Driver
 Phyrexian Espionage
 Phyrexian Fleshgorger
@@ -17124,6 +17147,7 @@ Restless Bloodseeker
 Restless Bones
 Restless Cottage
 Restless Dead
+Restless Dreams
 Restless Fortress
 Restless Prairie
 Restless Reef
@@ -17609,6 +17633,7 @@ Rot Hulk
 Rot Shambler
 Rot Wolf
 Rot-Tide Gargantua
+Rotating Fireplace
 Rotcrown Ghoul
 Roterothopter
 Rotfeaster Maggot
@@ -18481,6 +18506,7 @@ Seedglaive Mentor
 Seedguide Ash
 Seedpod Caretaker
 Seedpod Squire
+Seeds of Renewal
 Seeds of Strength
 Seedship Agrarian
 Seedship Broodtender
@@ -18526,6 +18552,7 @@ Seize Opportunity
 Seize the Day
 Seize the Initiative
 Seize the Secrets
+Seize the Soul
 Seize the Spoils
 Seized from Slumber
 Sejiri Merfolk
@@ -19041,6 +19068,7 @@ Sick and Tired
 Sickbay
 Sickbay Orderly
 Sicken
+Sickening Dreams
 Sickle Dancer
 Sickle Ripper
 Sickleslicer
@@ -19578,6 +19606,7 @@ Sliver Overlord
 Sliversmith
 Slobad, Goblin Tinkerer
 Slogurk, the Overslime
+Sloppity Bilepiper
 Sludge Crawler
 Sluggishness
 Sluiceway Scorpion
@@ -19626,6 +19655,7 @@ Smoldering Efreet
 Smoldering Egg
 Smoldering Marsh
 Smoldering Spires
+Smoldering Stagecoach
 Smoldering Tar
 Smoldering Werewolf
 Smother
@@ -20804,6 +20834,7 @@ Subjugate the Hobbits
 Subjugator Angel
 Sublime Archangel
 Sublime Epiphany
+Sublime Exhalation
 Submerge
 Submerged Boneyard
 Subspace Anomaly
@@ -21030,6 +21061,11 @@ Surgespanner
 Surgical Precision
 Surgical Skullbomb
 Surgical Suite // Hospital Room
+Surging Aether
+Surging Dementia
+Surging Flame
+Surging Might
+Surging Sentinels
 Surly Badgersaur
 Surly Farrier
 Surprise Maneuver
@@ -22111,6 +22147,7 @@ Thrull Champion
 Thrull Parasite
 Thrull Surgeon
 Thrumming Hivepool
+Thrumming Stone
 Thrummingbird
 Thrun, Breaker of Silence
 Thrun, the Last Troll
@@ -22233,6 +22270,7 @@ Timbermare
 Timbermaw Larva
 Timberpack Wolf
 Timberwatch Elf
+Time Beetle
 Time Bomb
 Time Ebb
 Time Reversal
@@ -22318,6 +22356,7 @@ Tocasia's Onulet
 Tocasia's Welcome
 Tocasia, Dig Site Mentor
 Tocatli Honor Guard
+Together Forever
 Together as One
 Toggo, Goblin Weaponsmith
 Toil // Trouble
@@ -22470,6 +22509,7 @@ Town Gossipmonger
 Town Greeter
 Town Sentry
 Toxic Abomination
+Toxic Deluge
 Toxic Iguanar
 Toxic Nim
 Toxic Scorpion
@@ -22641,6 +22681,7 @@ Trial of Solidarity
 Trial of Strength
 Trial of Zeal
 Triangle of War
+Triarch Praetorian
 Tribal Flames
 Tribal Golem
 Tribble Cluster
@@ -22768,6 +22809,7 @@ Tunneler Wurm
 Tunneling Geopede
 Tura Kennerud, Skyknight
 Turbulent Crater
+Turbulent Dreams
 Turbulent Fields
 Turbulent Moor
 Turbulent Springs
@@ -23429,6 +23471,7 @@ Vengeful Bloodwitch
 Vengeful Creeper
 Vengeful Dead
 Vengeful Devil
+Vengeful Dreams
 Vengeful Possession
 Vengeful Reaper
 Vengeful Rebel
@@ -23991,6 +24034,7 @@ Wan Shi Tong, Librarian
 Wand of Orcus
 Wand of Vertebrae
 Wand of the Elements
+Wand of the Worldsoul
 Wander Off
 Wander in Death
 Wanderbrine Preacher
@@ -24375,6 +24419,7 @@ Whiteout
 Whitesun's Passage
 Whitewater Naiads
 Whoosh!
+Wibbly-wobbly, Timey-wimey
 Wiccan, Rising Magician
 Wiccan, Young Avenger
 Wick's Patrol

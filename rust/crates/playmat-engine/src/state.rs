@@ -1304,6 +1304,14 @@ pub struct Game {
     /// the `when_dies` triggers that only trigger when it dies under their controller's control ("when that
     /// creature dies under your control this turn"), by the trigger's source and the creature
     pub when_dies_controlled: Vec<(ObjId, ObjId, u32)>,
+    /// the `when_dies` triggers with `SetTargetPointer.CARD` (points at the card in the graveyard)
+    pub when_dies_card: Vec<(ObjId, ObjId, u32)>,
+    /// the `when_dies` triggers with `SetTargetPointer.PERMANENT` (points at the permanent's LKI)
+    pub when_dies_perm: Vec<(ObjId, ObjId, u32)>,
+    /// haunted links (`HauntAbility`): (haunting_card, exile_zcc, haunted_creature, creature_zcc)
+    pub haunting: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `NextSpellCastHasAbilityEffect`: (player, source, ability, filter), cleared on matching spell cast or cleanup
+    pub next_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
     /// "at the beginning of the next turn's upkeep" delayed triggers
     pub at_next_upkeep: Vec<StackItem>,
     /// `PreventDamageAndRemoveCountersWatcher`: the sources whose `PreventDamageAndRemoveCountersEffect` removed a
@@ -1991,6 +1999,10 @@ impl Game {
             damage_doubled_to: Vec::new(),
             when_dies: Vec::new(),
             when_dies_controlled: Vec::new(),
+            when_dies_card: Vec::new(),
+            when_dies_perm: Vec::new(),
+            haunting: Vec::new(),
+            next_spell_grants: Vec::new(),
             at_next_upkeep: Vec::new(),
             at_next_main: Vec::new(),
             counter_removed_batch: Vec::new(),
@@ -3255,9 +3267,16 @@ impl Game {
         }
         SPELL_GRANTS_BUSY.with(|b| b.set(true));
         let push_grant = |ability: &AbilityDef, out: &mut Vec<AbilityDef>| {
-            // MTG 702.84c: each instance of cascade triggers separately, so never deduplicate CascadeAbility.
-            let is_cascade = matches!(ability, AbilityDef::CascadeAbility { .. });
-            if is_cascade || (!o.has(ability) && !out.contains(ability)) {
+            // MTG 702.84c / 702.60a / 702.40a: each instance of cascade, ripple, or storm triggers separately.
+            let stacks = matches!(ability, AbilityDef::CascadeAbility { .. } | AbilityDef::RippleAbility { .. })
+                || matches!(
+                    ability,
+                    AbilityDef::TriggeredAbility {
+                        on: Trigger::CastThis { .. },
+                        ..
+                    } if matches!(ability, AbilityDef::TriggeredAbility { rule, .. } if rule.to_lowercase().contains("storm"))
+                );
+            if stacks || (!o.has(ability) && !out.contains(ability)) {
                 out.push(ability.clone());
             }
         };
@@ -3311,6 +3330,16 @@ impl Game {
                         }
                     }
                 }
+            }
+        }
+        for (seat, src, ability, filter) in &self.next_spell_grants {
+            let theirs = match o.zone {
+                Zone::Exile => true,
+                Zone::Stack => o.controller == *seat,
+                _ => o.owner == *seat,
+            };
+            if theirs && self.filter_matches(filter, *seat, Some(*src), id) {
+                push_grant(ability, &mut out);
             }
         }
         SPELL_GRANTS_BUSY.with(|b| b.set(false));
@@ -6164,8 +6193,63 @@ impl Game {
                 if to_player {
                     item.targets = vec![vec![Target::Player(died_controller)]];
                     item.target_zcc = vec![vec![0]];
+                } else if self.when_dies_card.contains(&(item.card, id, zcc)) {
+                    let mut d = item.delayed.as_deref().cloned().unwrap();
+                    d.fixed = vec![(id, zcc + 1)];
+                    item.delayed = Some(Arc::new(d));
+                } else if self.when_dies_perm.contains(&(item.card, id, zcc)) {
+                    let mut d = item.delayed.as_deref().cloned().unwrap();
+                    d.fixed = vec![(id, zcc)];
+                    item.delayed = Some(Arc::new(d));
                 }
                 dies.insert(k, item);
+            }
+        }
+        // haunt (`HauntAbility`): dying haunt creature exiles itself haunting target creature;
+        // dying haunted creature triggers any exiled card haunting it
+        if from == Zone::Battlefield && zone == Zone::Graveyard {
+            let zcc = self.obj(id).zcc;
+            if self.obj(id).def.abilities.iter().any(|a| matches!(a, AbilityDef::HauntAbility { creature: true, .. })) {
+                let owner = self.obj(id).owner;
+                let delayed = Delayed {
+                    rule: "Haunt <i>(When this creature dies, exile it haunting target creature.)</i>".into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::HauntExileEffect],
+                    source_zcc: zcc + 1,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: vec![crate::card::TargetDef::TargetPermanent {
+                        filter: crate::card::Filter(vec![crate::card::Pred::Type { t: CardType::Creature }]),
+                        min: 1,
+                        max: 1,
+                        distribute: None,
+                        x_count: false,
+                        count: None,
+                    }],
+                    condition: None,
+                };
+                dies.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, owner) });
+            }
+            if !self.haunting.is_empty() {
+                let (triggered, kept): (Vec<_>, Vec<_>) =
+                    std::mem::take(&mut self.haunting).into_iter().partition(|(_, _, c, cz)| *c == id && *cz == zcc);
+                self.haunting = kept;
+                for (card_id, exile_zcc, _, _) in triggered {
+                    let o = self.obj(card_id);
+                    if o.zone == Zone::Exile && o.zcc == exile_zcc {
+                        let owner = o.owner;
+                        if let Some((i, _)) = o
+                            .def
+                            .abilities
+                            .iter()
+                            .enumerate()
+                            .find(|(_, a)| matches!(a, AbilityDef::HauntAbility { .. }))
+                        {
+                            dies.push(StackItem { ability: Some((i, exile_zcc)), ..StackItem::spell(card_id, owner) });
+                        }
+                    }
+                }
             }
         }
         // earthbend's delayed trigger (delayed triggers are checked before the others)
