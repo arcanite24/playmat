@@ -693,8 +693,17 @@ function VictoryStamp({ id }: { id: string }) {
   return <img className={styles.victoryStamp} src={stampArt(id)} alt="" aria-hidden="true" draggable={false} onError={() => setFailed(true)} />;
 }
 
-/** A zone's cards laid out to read (graveyard, exile, revealed). */
-export function ZoneViewer({ title, cards, note, counts, onClose }: { title: string; cards: CardView[]; note?: string; counts?: Record<string, number>; onClose(): void }) {
+/** A zone's cards laid out to read (graveyard, exile, revealed), with optional targeting when opened mid-choice. */
+export function ZoneViewer({ title, cards, note, counts, clickable, selected, onPick, onClose }: {
+  title: string;
+  cards: CardView[];
+  note?: string;
+  counts?: Record<string, number>;
+  clickable?: ReadonlySet<string>;
+  selected?: ReadonlySet<string>;
+  onPick?(id: string): void;
+  onClose(): void;
+}) {
   const t = useT();
   const keyboard = useChoiceKeyboard();
   const zoom = useHoverZoom();
@@ -709,9 +718,31 @@ export function ZoneViewer({ title, cards, note, counts, onClose }: { title: str
         {cards.length === 0 ? <p className={styles.panelText}>Empty.</p> : (
           <div className={styles.grid}>
             {cards.map((card) => {
-              const copies = counts?.[card.id!] ?? 1;
+              const id = card.id;
+              const copies = id ? (counts?.[id] ?? 1) : 1;
+              const isClickable = !!id && !!clickable?.has(id);
+              const isSelected = !!id && !!selected?.has(id);
+              if (onPick && id && (isClickable || isSelected)) {
+                return (
+                  <button
+                    key={id}
+                    data-choice
+                    type="button"
+                    className={[styles.pick, isClickable ? styles.pickable : styles.unpickable, isSelected ? styles.picked : ''].join(' ')}
+                    disabled={!isClickable}
+                    aria-pressed={isSelected}
+                    data-card-id={id}
+                    aria-label={`${card.name}${isSelected ? ', chosen' : ''}`}
+                    onClick={() => onPick(id)}
+                    {...zoom(card)}
+                  >
+                    <CardFace card={card} size="normal" />
+                    {copies > 1 && <span className={styles.viewerCount} aria-label={t('match.viewer.copies', { count: copies })}>×{copies}</span>}
+                  </button>
+                );
+              }
               return (
-                <div key={card.id} className={styles.pick} data-card-id={card.id} tabIndex={0} aria-label={card.name} {...zoom(card)}>
+                <div key={id} className={styles.pick} data-card-id={id} tabIndex={0} aria-label={card.name} {...zoom(card)}>
                   <CardFace card={card} size="normal" />
                   {copies > 1 && <span className={styles.viewerCount} aria-label={t('match.viewer.copies', { count: copies })}>×{copies}</span>}
                 </div>

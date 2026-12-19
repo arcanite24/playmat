@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { GameView } from '../../protocol/generated/views';
-import { offBoardTargets } from './offBoardTargets';
+import { mixedOffBoardTargets, offBoardTargets } from './offBoardTargets';
 
 const view = {
   players: [
@@ -26,5 +26,11 @@ describe('offBoardTargets', () => {
     expect(offBoardTargets(view, ['v1', 'them'])).toBeNull();
     expect(offBoardTargets(view, [])).toBeNull();
     expect(offBoardTargets(null, ['v1'])).toBeNull();
+  });
+
+  test('mixedOffBoardTargets returns the graveyard and exile subset when board targets are also present', () => {
+    expect(mixedOffBoardTargets(view, ['v1', 'p1', 'x1', 'them']).map((card) => card.id)).toEqual(['v1', 'x1']);
+    expect(mixedOffBoardTargets(view, ['p1', 'them'])).toEqual([]);
+    expect(mixedOffBoardTargets(null, ['v1'])).toEqual([]);
   });
 });
