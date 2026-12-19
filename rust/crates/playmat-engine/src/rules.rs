@@ -24947,6 +24947,22 @@ fn apply_each_effect(
 
 /// A spell's or ability's rule text (auto-targeting reads it).
 fn item_rule(game: &Game, item: &StackItem) -> String {
+    if let Some(delayed) = &item.delayed {
+        let rule = delayed.rule.as_str();
+        let low = rule.to_lowercase();
+        let mut rest = rule;
+        if ["when", "whenever", "at "].iter().any(|w| low.starts_with(w)) {
+            if let Some(k) = rest.find(", ") {
+                rest = &rest[k + 2..];
+                if rest.starts_with("if ") {
+                    if let Some(k) = rest.find(", ") {
+                        rest = &rest[k + 2..];
+                    }
+                }
+            }
+        }
+        return rest.to_string();
+    }
     let def = game.item_def(item);
     match item.ability {
         // a triggered ability's `getRule(true)` is `AbilityImpl`'s: its effects' text, without the trigger phrase or
@@ -28249,7 +28265,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     .delayed
                     .as_ref()
                     .filter(|dl| !dl.targets.is_empty())
-                    .map(|dl| (dl.rule.clone(), dl.targets.clone()));
+                    .map(|dl| (item_rule(game, &t), dl.targets.clone()));
                 // `PlayerImpl.triggerAbility` checks `canChooseTarget` before it pushes the trigger: a one-mode one
                 // can't count itself as a stack object to target (Overcharged Amalgam exploiting itself with nothing
                 // else on the stack)

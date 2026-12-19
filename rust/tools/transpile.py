@@ -10023,7 +10023,7 @@ def translate(card_name, subtypes, facts):
         if 'first_mode_paw_print' in spell:
             first['paw_print'] = spell['first_mode_paw_print']
         card['spell'] = {'modes': [first] + modes, 'rule': rule}
-        for k in ('min_modes', 'max_modes', 'more_modes', 'max_paw_prints', 'repeat_modes'):
+        for k in ('min_modes', 'max_modes', 'more_modes', 'max_paw_prints', 'repeat_modes', 'costs'):
             if k in spell:
                 card['spell'][k] = spell[k]
     elif spell['effects'] or spell['targets'] or spell.get('costs'):
