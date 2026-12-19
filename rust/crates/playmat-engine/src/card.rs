@@ -880,6 +880,16 @@ pub enum Trigger {
     },
     /// you cycle a card (`CycleControllerTriggeredAbility`, `ACTIVATED_ABILITY`)
     YouCycle,
+    /// any player cycles a card (`CycleAllTriggeredAbility`, `ACTIVATED_ABILITY`)
+    AnyCycle,
+    /// any player taps a permanent matching `filter` for mana (`TapForManaAllTriggeredAbility`, `TAPPED_FOR_MANA`)
+    TapForManaAll {
+        filter: Filter,
+    },
+    /// this spell is cast any time a sorcery couldn't have been cast (`SacrificeIfCastAtInstantTimeTriggeredAbility`)
+    SacrificeIfCastAtInstantTime,
+    /// beginning of the next cleanup step (`AtTheBeginOfNextCleanupDelayedTriggeredAbility`, `CLEANUP_STEP_PRE`)
+    CleanupStepPre,
     /// your first spell during each opponent's turn (`FirstSpellOpponentsTurnTriggeredAbility`)
     FirstSpellOpponentsTurn,
     /// this enters untapped (`EntersBattlefieldUntappedTriggeredAbility`)
@@ -919,10 +929,14 @@ pub enum Trigger {
         #[serde(default)]
         graveyard: bool,
     },
-    /// you attack a player with one or more creatures of the filter (`AttacksPlayerWithCreaturesTriggeredAbility`,
+    /// you attack a player with `min` or more creatures of the filter (`AttacksPlayerWithCreaturesTriggeredAbility`,
     /// `DEFENDER_ATTACKED`: a planeswalker attacked doesn't count)
     AttacksPlayerWith {
         filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default)]
+        only_opponents: bool,
     },
     /// this leaves the battlefield
     LeavesBattlefield,
@@ -1649,6 +1663,12 @@ pub enum Condition {
     IsStep {
         step: String,
         #[serde(default = "yes")]
+        only_yours: bool,
+    },
+    /// `IsPhaseCondition`: current phase matches `phase` (and active player is you when `only_yours`)
+    IsPhase {
+        phase: String,
+        #[serde(default)]
         only_yours: bool,
     },
     SourceEnteredThisTurn,
@@ -2602,6 +2622,12 @@ pub enum EffectDef {
     },
     /// sacrifices the source
     SacrificeSourceEffect,
+    /// creates a one-shot delayed trigger that sacrifices `{this}` at the beginning of the next cleanup step
+    /// (`SacrificeIfCastAtInstantTimeTriggeredAbility`)
+    SacrificeSourceAtNextCleanupEffect,
+    /// `{this}`'s controller sacrifices it, matching `source.1` or `source.1 + 1` for a spell-installed delayed trigger
+    /// (`SacrificeSourceEffect(true)`)
+    SacrificeSourceControllerEffect,
     /// a permanent's gift, from the trigger `GiftAbility` adds: "when this permanent enters, if the gift was
     /// promised, they draw a card" (the opponent gets the gift, `GiftType.applyGift`)
     GiveGiftEffect,

@@ -1010,6 +1010,7 @@ Armor Sliver
 Armor Wars
 Armor of Faith
 Armor of Shadows
+Armor of Thorns
 Armorcraft Judge
 Armored Armadillo
 Armored Ascension
@@ -2804,6 +2805,7 @@ Burner Rocket
 Burning Anger
 Burning Cloak
 Burning Curiosity
+Burning Earth
 Burning Fields
 Burning Hands
 Burning Oil
@@ -3970,6 +3972,7 @@ Confidence from Strength
 Confirm Suspicions
 Confiscate
 Confiscation Coup
+Confound
 Confounding Conundrum
 Confounding Riddle
 Confront the Unknown
@@ -5303,6 +5306,7 @@ Dinotomaton
 Dinrova Horror
 Dion, Bahamut's Dominant
 Diplomacy of the Wastes
+Diplomatic Escort
 Diplomatic Immunity
 Diplomatic Relations
 Dire Downdraft
@@ -5460,6 +5464,7 @@ Djeru's Renunciation
 Djeru's Resolve
 Djeru, With Eyes Open
 Djinn of Fool's Fall
+Djinn of Infinite Deceits
 Djinn of Wishes
 Djinn of the Fountain
 Djinn of the Lamp
@@ -7512,6 +7517,7 @@ Fleetfeather Cockatrice
 Fleetfeather Sandals
 Fleetfoot Dancer
 Fleetfoot Panther
+Fleeting Aven
 Fleeting Distraction
 Fleeting Effigy
 Fleeting Flight
@@ -10024,6 +10030,7 @@ Horn of Deafening
 Horn of Gondor
 Horn of Ramos
 Horn of Valhalla
+Horn of the Mark
 Hornbash Mentor
 Horncaller's Chant
 Horned Cheetah
@@ -10228,6 +10235,8 @@ Hydroelectric Specimen
 Hydroform
 Hydroid Krasis
 Hydrolash
+Hydromorph Guardian
+Hydromorph Gull
 Hydrosurge
 Hyena Pack
 Hyena Umbra
@@ -10739,6 +10748,7 @@ Inversion Behemoth
 Inverted Iceberg
 Investigator's Journal
 Invigorated Rampage
+Invigorating Boon
 Invigorating Falls
 Invigorating Hot Spring
 Invigorating Surge
@@ -11869,6 +11879,7 @@ Land Leeches
 Land Tax
 Landbind Ritual
 Lando Calrissian
+Landroval, Horizon Witness
 Landscape Painter
 Landscaper Colos
 Languish
@@ -12172,6 +12183,8 @@ Lightning Mare
 Lightning Mauler
 Lightning Phoenix
 Lightning Reaver
+Lightning Reflexes
+Lightning Rift
 Lightning Runner
 Lightning Shrieker
 Lightning Skelemental
@@ -12362,6 +12375,7 @@ Long-Bodied Grey Dog
 Long-Finned Skywhale
 Long-Forgotten Gohei
 Long-Lost Lances
+Long-Range Sensor
 Longbow Archer
 Longhorn Sharpshooter
 Longshot Squad
@@ -12764,6 +12778,7 @@ Mana Sculpt
 Mana Severance
 Mana Tithe
 Mana Vault
+Manabarbs
 Manaforce Mace
 Manaforge Cinder
 Managorger Hydra
@@ -13965,6 +13980,7 @@ Mystic Skyfish
 Mystic Snake
 Mystic Speculation
 Mystic Subdual
+Mystic Veil
 Mystic Visionary
 Mystic Zealot
 Mystic of the Hidden Way
@@ -14967,6 +14983,7 @@ Ovalchase Daredevil
 Ovalchase Dragster
 Over the Edge
 Over the Top
+Overabundance
 Overbeing of Myth
 Overcharged Amalgam
 Overcome
@@ -15110,6 +15127,7 @@ Paramecia Coloniex
 Paranoid Delusions
 Paranoid Parish-Blade
 Paranormal Analyst
+Parapet
 Parapet Watchers
 Parasitic Grasp
 Parasitic Impetus
@@ -16784,6 +16802,7 @@ Relic Runner
 Relic Seeker
 Relic Sloth
 Relic Vial
+Relic Ward
 Relic of Legends
 Relic of Progenitus
 Relic of Sauron
@@ -17126,6 +17145,7 @@ Rimrock Knight
 Rin and Seri, Inseparable
 Ring of Evos Isle
 Ring of Gix
+Ring of Immortals
 Ring of Kalonia
 Ring of Renewal
 Ring of Three Wishes
@@ -17741,6 +17761,7 @@ Sanar, Unfinished Genius
 Sanctified Charge
 Sanctifier of Souls
 Sanctify
+Sanctimony
 Sanctuary Cat
 Sanctuary Lockdown
 Sanctuary Raptor
@@ -17927,6 +17948,7 @@ Scab-Clan Berserker
 Scab-Clan Charger
 Scab-Clan Mauler
 Scabland
+Scald
 Scalding Cauldron
 Scalding Devil
 Scalding Salamander
@@ -19465,6 +19487,7 @@ Snowslope Hunter
 Snubhorn Sentry
 So Shiny
 So Tiny
+Soar
 Soaring Drake
 Soaring Hope
 Soaring Sandwing
@@ -19819,6 +19842,7 @@ Sphinx's Insight
 Sphinx's Revelation
 Sphinx's Tutelage
 Spicy Oatmeal Pizza
+Spider Climb
 Spider Food
 Spider Manifestation
 Spider Spawning
@@ -20327,6 +20351,7 @@ Stocking the Pantry
 Stockman, Mad Fly-entist
 Stockpiling Celebrant
 Stoic Builder
+Stoic Champion
 Stoic Ephemera
 Stoic Farmer
 Stoic Grove-Guide
@@ -20391,6 +20416,7 @@ Stonybrook Schoolmaster
 Stop Cold
 Storied Veteran
 Storm Caller
+Storm Cauldron
 Storm Crow
 Storm Fleet Aerialist
 Storm Fleet Arsonist
@@ -20993,6 +21019,7 @@ Szarekh, the Silent King
 T'Chaka, Venerable King
 T'Pol, Vulcan Representative
 TCRI Building
+TIE Bomber
 TIE Interceptor
 TIE Striker
 TVA Bureaucrat
@@ -23840,6 +23867,7 @@ Warpath
 Warpath Ghoul
 Warped Landscape
 Warped Physique
+Warped Researcher
 Warping Wail
 Warrant // Warden
 Warren Elder
@@ -24356,6 +24384,7 @@ Withercrown
 Withered Wretch
 Withering Boon
 Withering Curse
+Withering Hex
 Withering Torment
 Witherscale Wurm
 Without Weakness
@@ -24773,6 +24802,7 @@ Zuko's Exile
 Zuko's Offense
 Zuko, Avatar Hunter
 Zuko, Exiled Prince
+Zuko, Firebending Master
 Zuko, Seeking Honor
 Zul Ashur, Lich Lord
 Zulaport Chainmage

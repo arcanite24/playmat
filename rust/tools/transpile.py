@@ -1310,6 +1310,10 @@ def predicate(text, subtypes):
     if (m := re.fullmatch(r'new (TargetsPermanentPredicate|HasOnlySingleTargetPermanentPredicate)\((\w+(?:\.\w+)?)\)', text)):
         return {'p': 'targets_permanent' if m.group(1).startswith('Targets') else 'single_target_permanent',
                 'filter': named_filter(m.group(2), subtypes)}
+    if (m := re.fullmatch(r'new (TargetsPermanentPredicate|HasOnlySingleTargetPermanentPredicate)\(new (\w+)\((.*)\)\)', text)):
+        fa = m.group(3).strip()
+        return {'p': 'targets_permanent' if m.group(1).startswith('Targets') else 'single_target_permanent',
+                'filter': filter_object(m.group(2), split_args(fa) if fa else [], [], subtypes)}
     # attached to a permanent of the filter (`AttachedToPredicate`)
     if (m := re.fullmatch(r'new AttachedToPredicate\((\w+(?:\.\w+)?)\)', text)):
         return {'p': 'attached_to', 'filter': named_filter(m.group(1), subtypes)}
@@ -2157,6 +2161,8 @@ class Translator:
             return {'c': 'or', 'xs': [{'c': 'source_entered_this_turn'}, self.condition('YouControlABasicLandCondition.instance')]}
         if (m := re.fullmatch(r'new IsStepCondition\(PhaseStep\.(\w+)(?:,(true|false))?\)', arg)):
             return {'c': 'is_step', 'step': m.group(1), 'only_yours': m.group(2) != 'false'}
+        if (m := re.fullmatch(r'new IsPhaseCondition\(TurnPhase\.(\w+)(?:,(true|false))?\)', arg)):
+            return {'c': 'is_phase', 'phase': m.group(1), 'only_yours': m.group(2) == 'true'}
         if arg == 'YouControlABasicLandCondition.instance':
             return {'c': 'permanents', 'filter': [LAND, {'p': 'supertype', 's': 'BASIC'}], 'cmp': 'OR_GREATER', 'n': 1}
         # any player controls a permanent of the filter (`game.getBattlefield().count(filter, …) > 0`)
@@ -8040,9 +8046,27 @@ class Translator:
             return out(on, args[1], n == 6 and flag(args[5]), n >= 5 and flag(args[4]))
         if cls == 'AttacksWithCreaturesTriggeredAbility':
             raise Unsupported(cls + ' overload')
-        # "whenever you attack a player with one or more creatures of the filter" (no target pointer)
-        if cls == 'AttacksPlayerWithCreaturesTriggeredAbility' and n == 3 and args[2] == 'SetTargetPointer.NONE':
-            return out({'e': 'attacks_player_with', 'filter': self.filter(args[1])}, args[0])
+        # "whenever you attack a player with N or more creatures of the filter"
+        if cls == 'AttacksPlayerWithCreaturesTriggeredAbility':
+            tp, min_atk, only_opp, opt, filt, eff = None, 1, False, False, [CREATURE, YOU], None
+            if n == 2:
+                eff, tp = args[0], args[1]
+            elif n == 3:
+                eff, filt, tp = args[0], self.filter(args[1]), args[2]
+            elif n == 5 and re.fullmatch(r'\d+', args[1]):
+                eff, min_atk, filt, tp, only_opp = args[0], int(args[1]), self.filter(args[2]), args[3], flag(args[4])
+            elif n == 7 and args[0] == 'Zone.BATTLEFIELD' and re.fullmatch(r'\d+', args[2]):
+                eff, min_atk, filt, tp, only_opp, opt = args[1], int(args[2]), self.filter(args[3]), args[4], flag(args[5]), flag(args[6])
+            if tp in ('SetTargetPointer.NONE', 'SetTargetPointer.PLAYER', 'SetTargetPointer.PERMANENT'):
+                on = {'e': 'attacks_player_with', 'filter': filt}
+                if min_atk != 1:
+                    on['min'] = min_atk
+                if only_opp:
+                    on['only_opponents'] = True
+                a = out(on, eff, opt, tp == 'SetTargetPointer.PERMANENT')
+                if tp == 'SetTargetPointer.PLAYER':
+                    a['set_target_pointer_player'] = True
+                return a
         if cls == 'AttacksCreatureYouControlTriggeredAbility':
             filt, pointer = [CREATURE, YOU], False
             if n == 3 and args[2] in ('true', 'false'):
@@ -8100,6 +8124,14 @@ class Translator:
                 and self.strip_setters(args[0]) == 'new AddManaOfAnyTypeProducedEffect()':
             return {'class': cls, 'java': cls, 'filter': self.filter(args[1]), 'color': 'produced',
                     'any_player': True}
+        # non-mana "whenever <filter> is tapped for mana" trigger (Manabarbs, Burning Earth, Sanctimony, etc.)
+        if cls == 'TapForManaAllTriggeredAbility' and n in (3, 4) \
+                and args[2] in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER'):
+            a = out({'e': 'tap_for_mana_all', 'filter': self.filter(args[1])}, args[0],
+                    n == 4 and flag(args[3]), args[2] == 'SetTargetPointer.PERMANENT')
+            if args[2] == 'SetTargetPointer.PLAYER':
+                a['set_target_pointer_player'] = True
+            return a
         # "whenever enchanted land is tapped for mana, its controller adds …"
         if cls == 'EnchantedTappedTriggeredManaAbility' and n == 1:
             e = self.strip_setters(args[0])
@@ -8266,6 +8298,16 @@ class Translator:
             return out({'e': 'exerted_creature_you'}, args[0])
         if cls == 'CycleTriggeredAbility' and n in (1, 2):
             return out({'e': 'cycled'}, args[0], n == 2 and flag(args[1]))
+        if cls == 'CycleAllTriggeredAbility' and n == 2:
+            return out({'e': 'any_cycle'}, args[0], flag(args[1]))
+        if cls == 'SacrificeIfCastAtInstantTimeTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility',
+                'java': cls,
+                'on': {'e': 'sacrifice_if_cast_at_instant_time'},
+                'effects': [{'class': 'SacrificeSourceAtNextCleanupEffect'}],
+                'rule': "If you cast it any time a sorcery couldn't have been cast, the controller of the permanent it becomes sacrifices it at the beginning of the next cleanup step.",
+            }
         if cls == 'CommittedCrimeTriggeredAbility' and n == 1:
             return out({'e': 'committed_crime'}, args[0])
         if cls == 'EntersBattlefieldOrLeavesSourceTriggeredAbility' and n == 2:

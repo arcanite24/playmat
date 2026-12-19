@@ -2644,7 +2644,6 @@ impl Game {
             Pred::RingBearer => self.obj(id).ring_bearer,
             Pred::TargetsPermanent { filter } => self.stack.iter().any(|i| {
                 i.card == id
-                    && i.ability.is_none()
                     && i.targets.iter().flatten().any(|t| match t {
                         // `getPermanentOrLKIBattlefield`: a target that left the battlefield since (Fugitive Droid
                         // sacrificed to counter the spell that targets it) as it was; the stack hasn't emptied since
@@ -4719,6 +4718,23 @@ impl Game {
             }
             Condition::IsStep { step, only_yours } => {
                 self.step.is_some_and(|st| st.name() == step.as_str()) && (!*only_yours || self.active == Some(you))
+            }
+            Condition::IsPhase { phase, only_yours } => {
+                self.step.is_some_and(|st| {
+                    let cur = match st {
+                        Step::Untap | Step::Upkeep | Step::Draw => "BEGINNING",
+                        Step::PrecombatMain => "PRECOMBAT_MAIN",
+                        Step::BeginCombat
+                        | Step::DeclareAttackers
+                        | Step::DeclareBlockers
+                        | Step::FirstCombatDamage
+                        | Step::CombatDamage
+                        | Step::EndCombat => "COMBAT",
+                        Step::PostcombatMain => "POSTCOMBAT_MAIN",
+                        Step::EndTurn | Step::Cleanup => "END",
+                    };
+                    cur == phase.as_str()
+                }) && (!*only_yours || self.active == Some(you))
             }
             Condition::InstantsSorceriesCast { n } => self.player(you).instants_sorceries_cast >= *n,
             // `getStackObject`: the spell is still on the stack as it resolves, and its targets are as they last were

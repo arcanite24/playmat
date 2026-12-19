@@ -796,10 +796,19 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         (if who.is_empty() { you == active } else { Game::whose(who, you, active) })
                             && all.iter().filter(|a| g.filter_matches(filter, you, Some(src), **a)).count() >= *min
                     }
-                    // (whoever attacks: the filter says whose creatures)
-                    Trigger::AttacksPlayerWith { filter } => all
-                        .iter()
-                        .any(|a| g.obj(*a).attacking_pw.is_none() && g.filter_matches(filter, you, Some(src), *a)),
+                    Trigger::AttacksPlayerWith { filter, min, only_opponents } => {
+                        let defending = g.opponent(active);
+                        (!*only_opponents || defending != you)
+                            && all
+                                .iter()
+                                .filter(|a| {
+                                    g.obj(**a).attacking_pw.is_none()
+                                        && g.obj(**a).attacking == Some(defending)
+                                        && g.filter_matches(filter, you, Some(src), **a)
+                                })
+                                .count()
+                                >= *min
+                    }
                     Trigger::Battalion => all.len() >= 3 && all.contains(&src),
                     _ => false,
                 });
@@ -819,6 +828,26 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                                 .iter()
                                 .copied()
                                 .filter(|a| game.filter_matches(&filter, you, Some(t.card), *a))
+                                .collect();
+                            t.target_zcc = vec![hit.iter().map(|a| game.obj(*a).zcc).collect()];
+                            t.targets = vec![hit.into_iter().map(Target::Obj).collect()];
+                        }
+                    }
+                    if let Some(Trigger::AttacksPlayerWith { filter, .. }) = game.trigger_of(t).cloned() {
+                        let defending = game.opponent(active);
+                        if set_target_pointer_player(game, t) {
+                            t.targets = vec![vec![Target::Player(defending)]];
+                            t.target_zcc = vec![vec![0]];
+                        } else if set_target_pointer(game, t) {
+                            let you = t.controller;
+                            let hit: Vec<ObjId> = all
+                                .iter()
+                                .copied()
+                                .filter(|a| {
+                                    game.obj(*a).attacking_pw.is_none()
+                                        && game.obj(*a).attacking == Some(defending)
+                                        && game.filter_matches(&filter, you, Some(t.card), *a)
+                                })
                                 .collect();
                             t.target_zcc = vec![hit.iter().map(|a| game.obj(*a).zcc).collect()];
                             t.targets = vec![hit.into_iter().map(Target::Obj).collect()];
@@ -2887,12 +2916,13 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
                 _ => false,
             })
         }
-        // the card's own "as though it had flash" while a condition holds (Swift Reckoning)
+        // the card's own "as though it had flash" (always, or while a condition holds: Swift Reckoning)
         || def.abilities.iter().any(|a| match a {
             AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| {
-                matches!(e, EffectDef::ConditionalAsThoughEffect { effect, condition }
-                    if matches!(**effect, EffectDef::CastAsThoughItHadFlashSourceEffect)
-                        && game.condition_holds(Some(condition), seat, id))
+                matches!(e, EffectDef::CastAsThoughItHadFlashSourceEffect)
+                    || matches!(e, EffectDef::ConditionalAsThoughEffect { effect, condition }
+                        if matches!(**effect, EffectDef::CastAsThoughItHadFlashSourceEffect)
+                            && game.condition_holds(Some(condition), seat, id))
             }),
             _ => false,
         })
@@ -7271,6 +7301,17 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         _ => false,
     });
     let mut fired = fired;
+    // SacrificeIfCastAtInstantTimeTriggeredAbility: triggers from the stack when cast any time a sorcery couldn't
+    // have been cast (exact match to Java's `!(isMainPhase && isActivePlayer && stack.size() == 1)`)
+    if !(matches!(game.step, Some(Step::PrecombatMain | Step::PostcombatMain))
+        && game.active == Some(seat)
+        && game.stack.len() == 1)
+    {
+        let stack_cast = game.triggers([spell], |g, src, _, t| {
+            src == spell && g.obj(src).zone == Zone::Stack && matches!(t, Trigger::SacrificeIfCastAtInstantTime)
+        });
+        fired.extend(stack_cast);
+    }
     // the cards in graveyards that trigger there (Kozilek's Return, Lingering Phantom)
     let in_graveyard = |a: &AbilityDef| matches!(a.trigger(), Some(Trigger::SpellCastInGraveyard { .. }));
     let graveyards: Vec<ObjId> = game
@@ -8484,6 +8525,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         let fired = game.triggers(sources, |_, src, you, t| match t {
             Trigger::Cycled => src == id,
             Trigger::YouCycle => src != id && you == seat,
+            Trigger::AnyCycle => src != id,
             _ => false,
         });
         game.pending.extend(fired.into_iter().map(|t| StackItem { x, ..t }));
@@ -12040,6 +12082,19 @@ fn activate_mana_paying(
         let fired =
             game.triggers(vec![id], |_, src, you, t| matches!(t, Trigger::TappedForMana) && src == id && you == seat);
         game.pending.extend(fired);
+        let all_fired = game.triggers(game.trigger_sources(), |g, src, you, t| {
+            matches!(t, Trigger::TapForManaAll { filter } if g.filter_matches(filter, you, Some(src), id))
+        });
+        for mut t in all_fired {
+            if set_target_pointer(game, &t) {
+                t.targets = vec![vec![Target::Obj(id)]];
+                t.target_zcc = vec![vec![game.obj(id).zcc]];
+            } else if set_target_pointer_player(game, &t) {
+                t.targets = vec![vec![Target::Player(game.obj(id).controller)]];
+                t.target_zcc = vec![vec![0]];
+            }
+            game.pending.push(t);
+        }
     }
     // a mana ability's other effects happen at once (a pain land's damage)
     let effects = def.abilities[i].mana_effects().to_vec();
@@ -16647,6 +16702,36 @@ fn apply_each_effect(
                 if game.obj(o).zone == Zone::Battlefield
                     && game.obj(o).zcc == zcc
                     && game.obj(o).controller == controller
+                {
+                    sacrifice(game, o);
+                }
+            }
+            EffectDef::SacrificeSourceAtNextCleanupEffect => {
+                let delayed_ability = AbilityDef::TriggeredAbility {
+                    on: Trigger::CleanupStepPre,
+                    effects: vec![EffectDef::SacrificeSourceControllerEffect],
+                    targets: Vec::new(),
+                    optional: false,
+                    condition: None,
+                    trigger_condition: None,
+                    set_target_pointer: false,
+                    set_target_pointer_player: false,
+                    limit_per_turn: None,
+                    once_each_turn: false,
+                    modes: Vec::new(),
+                    mode_count: None,
+                    that_player_controls: false,
+                    that_player_name: None,
+                    that_player_owned: false,
+                    check: None,
+                    rule: "{this}'s controller sacrifices it at the beginning of the next cleanup step.".into(),
+                };
+                create_delayed_trigger(game, item, &delayed_ability, &[], source, false, false, true);
+            }
+            EffectDef::SacrificeSourceControllerEffect => {
+                let (o, zcc) = source;
+                if game.obj(o).zone == Zone::Battlefield
+                    && (game.obj(o).zcc == zcc || game.obj(o).zcc == zcc + 1)
                 {
                     sacrifice(game, o);
                 }
@@ -30245,6 +30330,12 @@ fn unreduced_max_hand(game: &Game, seat: Seat) -> usize {
 
 /// Discard to hand size (one card per answer, as `HumanPlayer.choose` asks), then damage wears off.
 fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
+    // `CLEANUP_STEP_PRE`: delayed triggered abilities waiting for the beginning of the next cleanup step
+    if !game.delayed_triggers.is_empty() {
+        let holders: Vec<ObjId> = game.delayed_holders().collect();
+        let fired = game.triggers(holders, |_, _, _, t| matches!(t, Trigger::CleanupStepPre));
+        game.pending.extend(fired);
+    }
     let unlimited = game.player(seat).no_max_hand_size
         || game.any_static(|g, src, e| {
             matches!(e, EffectDef::NoMaximumHandSizeAllEffect)
