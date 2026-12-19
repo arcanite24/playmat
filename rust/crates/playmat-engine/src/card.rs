@@ -6013,6 +6013,7 @@ pub enum AbilityDef {
         effects: Vec<EffectDef>,
         #[serde(default)]
         graveyard: bool,
+        #[serde(default)]
         rule: String,
     },
     /// a triggered ability: what it triggers on, then what it does (Java's many `…TriggeredAbility` classes, each
@@ -6064,6 +6065,7 @@ pub enum AbilityDef {
         /// intervening "if" about the event, checked as it triggers and as it resolves
         #[serde(default)]
         check: Option<crate::rules::cards::TriggerHandler>,
+        #[serde(default)]
         rule: String,
     },
     EntersBattlefieldTappedAbility {
@@ -6529,6 +6531,7 @@ pub enum AbilityDef {
         cost: Vec<CostDef>,
         #[serde(default)]
         targets: Vec<TargetDef>,
+        #[serde(default)]
         rule: String,
         /// the least X it can be activated with (`VariableManaCost.setMinX`)
         #[serde(default)]

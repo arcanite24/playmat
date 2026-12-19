@@ -3654,7 +3654,17 @@ impl Game {
             let o = self.obj(src);
             // one that left in the same action: the abilities it had
             let lki = o.lki_def.as_ref().filter(|_| o.zone != Zone::Battlefield && self.lookback.contains(&src));
+            // if a battlefield permanent lost all abilities (e.g. Humility), skip its base/printed abilities while
+            // keeping any granted abilities added by `refresh_becomes` with a newer timestamp
+            let lost_base = if o.zone == Zone::Battlefield && self.abilities_lost_at(src).is_some() {
+                Some(o.land_type_base.as_ref().map_or(o.def.abilities.len(), |(b, _, _)| b.abilities.len()))
+            } else {
+                None
+            };
             for (i, a) in lki.unwrap_or(&o.def).abilities.iter().enumerate() {
+                if lost_base.is_some_and(|n| i < n) {
+                    continue;
+                }
                 if let Some(t) = a.trigger() {
                     let hit = match t {
                         Trigger::Or { ts } => ts.iter().any(|x| fires(self, src, o.controller, x)),

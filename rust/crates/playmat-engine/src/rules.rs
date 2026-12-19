@@ -14654,7 +14654,9 @@ fn refresh_land_types(game: &mut Game) {
     for id in ids {
         let lost_at = game.abilities_lost_at(id);
         for a in cards::abilities(game, id, lost_at) {
-            if (a.mana().is_some() || a.activated().is_some()) && !granted.iter().any(|(t, x, _)| *t == id && *x == a) {
+            if (a.mana().is_some() || a.activated().is_some() || matches!(a, AbilityDef::SimpleStaticAbility { .. }))
+                && !granted.iter().any(|(t, x, _)| *t == id && *x == a)
+            {
                 granted.push((id, a, None));
             }
         }
