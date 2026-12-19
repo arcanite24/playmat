@@ -5040,7 +5040,11 @@ impl Game {
                 let turn = format!("attacked{}", self.turn);
                 self.obj(source).marks.contains(&turn)
             }
-            Condition::SourceHasCounters => self.obj(source).counters.iter().any(|(_, n)| *n > 0),
+            Condition::SourceHasCounters => {
+                let o = self.obj(source);
+                let cs = if o.zone == Zone::Battlefield { &o.counters } else { &o.lki_counters };
+                cs.iter().any(|(_, n)| *n > 0)
+            }
             Condition::Meld { with, card_type, attacking } => {
                 let s = self.obj(source);
                 s.zone == Zone::Battlefield

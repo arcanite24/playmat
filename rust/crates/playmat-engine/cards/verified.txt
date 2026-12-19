@@ -969,6 +969,7 @@ Archaic's Agony
 Archangel
 Archangel Avacyn
 Archangel Elspeth
+Archangel of Strife
 Archangel of Thune
 Archangel of Tithes
 Archangel of Wrath
@@ -1977,6 +1978,7 @@ Benefaction of Rhonas
 Benevolent Ancestor
 Benevolent Bodyguard
 Benevolent Hydra
+Benevolent Offering
 Benjamin Sisko, Besieged
 Benthic Anomaly
 Benthic Behemoth
@@ -3687,6 +3689,7 @@ Changeling Sentinel
 Changeling Titan
 Changeling Wayfinder
 Changing Loyalty
+Chani, Blade of Sietch Tabr
 Channel the Suns
 Channeled Dragonfire
 Channeled Force
@@ -5036,6 +5039,7 @@ Damning Verdict
 Dampen Thought
 Dampening Pulse
 Damping Sphere
+Dance of Many
 Dance of Shadows
 Dance of the Skywise
 Dance of the Tumbleweeds
@@ -5606,6 +5610,7 @@ Descendant of Masumaro
 Descendant of Soramaro
 Descendant of Storms
 Descendants' Path
+Descent into Madness
 Descent of the Dragons
 Desculpting Blast
 Desecrated Earth
@@ -5832,6 +5837,7 @@ Disarm
 Discerning Financier
 Discerning Peddler
 Disciple of Bolas
+Disciple of Caelus Nin
 Disciple of Deceit
 Disciple of Grace
 Disciple of Griselbrand
@@ -7941,6 +7947,7 @@ Fight with Fire
 Fighter Class
 Fighting Chance
 Fighting Drake
+Figure of Destiny
 Figure of Fable
 Fili and Kili, Joyous
 Fili the Pathfinder
@@ -8934,6 +8941,7 @@ Genemorph Imago
 General Chang, Cold Warrior
 General Ferrous Rokiric
 General Grievous
+General Jarkeld
 General Kreat, the Boltbringer
 General Kudro of Drannith
 General Leo Cristophe
@@ -11406,6 +11414,7 @@ Indoctrination Attendant
 Indomitable Ancients
 Indomitable Archangel
 Indomitable Will
+Indoraptor, the Perfect Hybrid
 Indrik Stomphowler
 Induce Despair
 Induce Paranoia
@@ -12130,6 +12139,7 @@ Juniper Order Rootweaver
 Junji, the Midnight Sky
 Junk Diver
 Junk Golem
+Junk Jet
 Junk Winder
 Junkblade Bruiser
 Junktown
@@ -26598,6 +26608,7 @@ Worldsoul Colossus
 Worldsoul's Rage
 Worldspine Wurm
 Worm Harvest
+Wormfang Crab
 Wormfang Drake
 Wormhole Serpent
 Wormwood Dryad
@@ -26608,6 +26619,7 @@ Worthy Cause
 Worthy Cost
 Worthy Knight
 Wose Pathfinder
+Wrack with Madness
 Wraith, Vicious Vigilante
 Wrangle
 Wrangler of the Damned
@@ -26617,8 +26629,10 @@ Wrath of God
 Wrath of Leknif
 Wrath of Marit Lage
 Wrath of the Bloodmane
+Wrath of the Skies
 Wreak Havoc
 Wreath of Geists
+Wreck Hunter
 Wreck Remover
 Wreck and Rebuild
 Wreckage Wickerfolk
@@ -26630,10 +26644,12 @@ Wrecking Ogre
 Wren's Run Packmaster
 Wren's Run Vanquisher
 Wrench
+Wrench Mind
 Wrenn and Realmbreaker
 Wrenn and Seven
 Wrenn's Resolve
 Wretched Anurid
+Wretched Banquet
 Wretched Camel
 Wretched Confluence
 Wretched Doll
@@ -26656,6 +26672,7 @@ Wu Longbowman
 Wu Scout
 Wu Spy
 Wu Warship
+Wurmcalling
 Wurmcoil Engine
 Wurmcoil Larva
 Wurmskin Forger
@@ -26670,6 +26687,7 @@ X-Wing
 Xande, Dark Mage
 Xander's Lounge
 Xanthic Statue
+Xathrid Demon
 Xathrid Necromancer
 Xathrid Slyblade
 Xavier Sal, Infested Captain
@@ -26723,14 +26741,17 @@ Yawgmoth's Will
 Yawgmoth, Thran Physician
 Yawning Fissure
 Year of Hell
+Yedora, Grave Gardener
 Yellow Scarves Cavalry
 Yellow Scarves General
 Yellow Scarves Troops
 Yellowjacket, Heartless Marauder
 Yenna, Redtooth Regent
+Yennett, Cryptic Sovereign
 Yeva's Forcemage
 Yeva, Nature's Herald
 Yew Spirit
+Yggdrasil, Rebirth Engine
 Yip Yip!
 Yisan, the Wanderer Bard
 Yoke of the Damned
@@ -26781,14 +26802,17 @@ Yuki-Onna
 Yukora, the Prisoner
 Yuma, Proud Protector
 Yuna's Decision
+Yuna's Whistle
 Yuna, Hope of Spira
 Yuriko, Blade of the Mighty
 Yuriko, Hope from the Shadows
+Yusri, Fortune's Flame
 Yuyan Archers
 Zacama, Primal Calamity
 Zack Fair
 Zada's Commando
 Zada, Hedron Grinder
+Zaffai, Thunder Conductor
 Zagoth Crystal
 Zagoth Mamba
 Zagoth Triome
@@ -26802,6 +26826,7 @@ Zanarkand, Ancient Metropolis
 Zanikev Locust
 Zap
 Zar Ojanen, Scion of Efrava
+Zara, Renegade Recruiter
 Zarda, the Power Princess
 Zarichi Tiger
 Zariel, Archduke of Avernus
@@ -26819,6 +26844,7 @@ Zealous Persecution
 Zealous Strike
 Zebra Unicorn
 Zegana, Utopian Speaker
+Zektar Shrine Expedition
 Zell Dincht
 Zendikar Farguide
 Zendikar Incarnate
@@ -26869,9 +26895,11 @@ Zilortha, Strength Incarnate
 Zimone and Dina
 Zimone's Experiment
 Zimone, All-Questioning
+Zimone, Mystery Unraveler
 Zimone, Paradox Sculptor
 Zimone, Quandrix Prodigy
 Zirda, the Dawnwaker
+Zndrsplt's Judgment
 Zoanthrope
 Zodiac Dog
 Zodiac Goat
@@ -26892,11 +26920,13 @@ Zof Shade
 Zog, Triceraton Castaway
 Zombie Apocalypse
 Zombie Assassin
+Zombie Boa
 Zombie Brute
 Zombie Cutthroat
 Zombie Goliath
 Zombie Infestation
 Zombie Master
+Zombie Mob
 Zombie Ogre
 Zombie Outlander
 Zombie Trailblazer
@@ -26931,3 +26961,4 @@ Zurgo Bellstriker
 Zurgo Helmsmasher
 Zurgo's Vanguard
 Zuri, Warrior of Wakanda
+Zzzyxas's Abyss
