@@ -344,6 +344,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 p.attackers_this_turn = 0;
                 p.life_lost_last_turn = p.life_lost;
                 p.life_lost = 0;
+                p.noncombat_damaged_last_turn = p.noncombat_damaged;
+                p.noncombat_damaged = false;
                 p.life_lost_combat = 0;
                 p.drawn = 0;
                 p.drawn_in_draw_step = 0;
@@ -6060,6 +6062,7 @@ fn pay_spell_mana(
     let nested = game.nested_spent;
     let treasure = game.spent_treasure;
     let snow = game.spent_snow;
+    let snow_colors = game.spent_snow_colors;
     if phyrexian_life > 0 {
         lose_life(game, seat, phyrexian_life);
     }
@@ -6077,6 +6080,8 @@ fn pay_spell_mana(
     game.obj_mut(id).spent_colors = spent;
     game.obj_mut(id).treasure_spent = game.spent_treasure - treasure;
     game.obj_mut(id).snow_spent = game.spent_snow - snow;
+    let snow_delta = std::array::from_fn(|k| game.spent_snow_colors[k] - snow_colors[k]);
+    game.obj_mut(id).snow_spent_colors = snow_delta;
     true
 }
 
@@ -6116,6 +6121,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         o.mana_spent = 0;
         o.treasure_spent = 0;
         o.snow_spent = 0;
+        o.snow_spent_colors = [0; 5];
         o.delved_cards.clear();
     }
     Arc::make_mut(&mut game.stack).push(StackItem::spell(id, seat));
@@ -12087,6 +12093,7 @@ fn pay_from_pool(
     // the mana a Treasure made among it (`ManaPaidSourceWatcher`)
     let mut treasure = 0u32;
     let mut snow_paid = 0u32;
+    let mut snow_colors_paid = [0u32; 5];
     // `snow`: a snow symbol's source filter, only mana a snow permanent made pays it
     let mut spend = |pool: &mut Mana, stock: &mut Mana, unlocked: &mut Mana, k: usize, want: u32, snow: bool| -> u32 {
         let mut paid = 0;
@@ -12144,12 +12151,18 @@ fn pay_from_pool(
                 }
                 if c_snow {
                     snow_paid += 1;
+                    if k < 5 {
+                        snow_colors_paid[k] += 1;
+                    }
                 }
             } else if fresh && (!snow || fresh_unit.is_some()) && *kind(pool, k) > *kind(stock, k) {
                 *kind(pool, k) -= 1;
                 if let Some(u) = fresh_unit {
                     let unit = units.remove(u);
                     snow_paid += u32::from(unit.1);
+                    if unit.1 && k < 5 {
+                        snow_colors_paid[k] += 1;
+                    }
                     treasure += u32::from(unit.2);
                 }
             } else if (!snow || any_unit.is_some()) && *kind(unlocked, k) > 0 && *kind(pool, k) > 0 {
@@ -12159,6 +12172,9 @@ fn pay_from_pool(
                 if let Some(u) = any_unit {
                     let unit = units.remove(u);
                     snow_paid += u32::from(unit.1);
+                    if unit.1 && k < 5 {
+                        snow_colors_paid[k] += 1;
+                    }
                     treasure += u32::from(unit.2);
                 }
             } else {
@@ -12235,6 +12251,9 @@ fn pay_from_pool(
     }
     game.spent_treasure += treasure;
     game.spent_snow += snow_paid;
+    for (k, n) in snow_colors_paid.iter().enumerate() {
+        game.spent_snow_colors[k] += n;
+    }
     let p = game.player_mut(seat);
     p.mana_pool = pool;
     p.pool_units = units;
@@ -24394,6 +24413,15 @@ fn destroy_with(game: &mut Game, id: ObjId, regenerates: bool) {
         && !umbra_armor(game, id)
         && !(regenerates && regenerate(game, id))
     {
+        if cards::any_replacement(game, cards::EventType::DestroyPermanent) {
+            let mut ev = cards::Event {
+                target: Some(id),
+                ..cards::Event::new(cards::EventType::DestroyPermanent, game.obj(id).controller)
+            };
+            if cards::replace_event(game, &mut ev, 0) {
+                return;
+            }
+        }
         let creature = game.has_type(id, CardType::Creature);
         let token = game.obj(id).token;
         game.move_to(id, Zone::Graveyard);
@@ -28015,6 +28043,7 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
 /// Noncombat damage to `seat`: "whenever one or more opponents are dealt noncombat damage" triggers, once per batch
 /// (a resolution's damage is one batch: a trigger already waiting isn't added again).
 fn damaged_opponent_triggers(game: &mut Game, seat: Seat) {
+    game.player_mut(seat).noncombat_damaged = true;
     let sources: Vec<ObjId> = game.trigger_sources();
     let batch = game.mana_batch;
     // a mana ability's damage (a painland's) is a batch of its own: one waiting from an earlier one still adds
@@ -28045,6 +28074,13 @@ fn lose_life_by(game: &mut Game, seat: Seat, amount: i32, source: Option<ObjId>,
     // `LOSE_LIFE` replaced: Bloodletter of Aclazotz doubles what an opponent of its controller loses during their
     // turn (each one again)
     let mut amount = amount;
+    if cards::any_replacement(game, cards::EventType::LoseLife) {
+        let mut ev = cards::Event { amount, source, ..cards::Event::new(cards::EventType::LoseLife, seat) };
+        if cards::replace_event(game, &mut ev, 0) {
+            return;
+        }
+        amount = ev.amount;
+    }
     if amount > 0 {
         let mut doublers = 0;
         game.any_static(|g, src, e| {

@@ -2146,6 +2146,7 @@ Blood Speaker
 Blood Tithe
 Blood Vassal
 Blood for Bones
+Blood on the Snow
 Blood-Chin Fanatic
 Blood-Chin Rager
 Blood-Cursed Knight
@@ -2344,6 +2345,7 @@ Bond Beetle
 Bond of Discipline
 Bond of Flourishing
 Bond of Insight
+Bond of Passion
 Bond of Revival
 Bonded Construct
 Bonded Fetch
@@ -3861,6 +3863,7 @@ Command Decision
 Command Subadjunct
 Command Tower
 Command the Dreadhorde
+Command the Stage
 Command the Storm
 Commander Eesha
 Commander Greven il-Vec
@@ -4193,6 +4196,7 @@ Crackling Club
 Crackling Cyclops
 Crackling Doom
 Crackling Drake
+Crackling Emergence
 Crackling Perimeter
 Crackling Triton
 Cradle Clearcutter
@@ -5452,6 +5456,7 @@ Dogged Detective
 Dogged Hunter
 Dogged Pursuit
 Dokuchi Shadow-Walker
+Dollhouse of Horrors
 Dollmaker's Shop // Porcelain Gallery
 Dolmen Gate
 Domesticated Hydra
@@ -6388,6 +6393,7 @@ Endless Wurm
 Endrider Catalyzer
 Endrider Spikespitter
 Endurance Bobblehead
+Enduring Angel
 Enduring Bondwarden
 Enduring Courage
 Enduring Curiosity
@@ -7415,6 +7421,7 @@ Flames of the Firebrand
 Flames of the Raze-Boar
 Flameshadow Conjuring
 Flameshot
+Flameskull
 Flamespeaker Adept
 Flamespeaker's Will
 Flametongue Kavu
@@ -9413,6 +9420,7 @@ Harmless Offering
 Harmonic Prodigy
 Harmonic Sliver
 Harmonious Archon
+Harmonious Emergence
 Harmonious Grovestrider
 Harmonize
 Harmonized Crescendo
@@ -10143,6 +10151,7 @@ Hunting Moa
 Hunting Pack
 Hunting Triad
 Huntmaster Liger
+Hurkyl, Master Wizard
 Hurl into History
 Hurler Cyclops
 Hurloon Battle Hymn
@@ -10165,6 +10174,7 @@ Hydra Broodmaster
 Hydra's Growth
 Hydraulic Helper
 Hydro-Channeler
+Hydroelectric Specimen
 Hydroform
 Hydroid Krasis
 Hydrolash
@@ -10808,6 +10818,7 @@ Ivorytusk Fortress
 Ivy Dancer
 Ivy Elemental
 Ivy Lane Denizen
+Ivy, Gleeful Spellthief
 Ixalan's Binding
 Ixalli's Diviner
 Ixalli's Keeper
@@ -10902,6 +10913,7 @@ Jaxis, the Troublemaker
 Jaya's Firenado
 Jaya's Greeting
 Jaya's Immolating Inferno
+Jaya, Fiery Negotiator
 Jaya, Venerated Firemage
 Jayemdae Tome
 Jazal Goldmane
@@ -11032,6 +11044,7 @@ Judge Magister Gabranth
 Judge of Currents
 Judge's Familiar
 Judgment Bolt
+Judith, Carnage Connoisseur
 Judith, the Scourge Diva
 Jugan Defends the Temple
 Jugan, the Rising Star
@@ -11212,6 +11225,7 @@ Katilda and Lier
 Katilda, Dawnhart Martyr
 Katilda, Dawnhart Prime
 Katsumasa, the Animator
+Kav Landseeker
 Kavaron Harrier
 Kavaron Skywarden
 Kavaron Turbodrone
@@ -11354,6 +11368,7 @@ Kher Keep
 Kheru Bloodsucker
 Kheru Dreadmaw
 Kheru Goldkeeper
+Kheru Lich Lord
 Kheru Spellsnatcher
 Kibo, Uktabi Prince
 Kick in the Door
@@ -12411,6 +12426,7 @@ Lucky the Pizza Dog
 Luke Cage, Hero for Hire
 Luke Cage, Power Man
 Luke's Lightsaber
+Lukka, Coppercoat Outcast
 Lull
 Lullmage Mentor
 Lullmage's Domination
@@ -13021,6 +13037,7 @@ Memory Leak
 Memory Plunder
 Memory Theft
 Memory Trap
+Memory Vessel
 Memory Worm
 Memory's Journey
 Menagerie Liberator
@@ -13148,6 +13165,7 @@ Miara, Thorn of the Glade
 Miasma Demon
 Miasmic Mummy
 Mica, Reader of Ruins
+Michelangelo's Technique
 Michelangelo, Game Master
 Michelangelo, Improviser
 Michelangelo, Mutant BFF
@@ -13334,6 +13352,7 @@ Mirran Banesplitter
 Mirran Bardiche
 Mirran Crusader
 Mirran Mettle
+Mirran Safehouse
 Mirran Spy
 Mirrex
 Mirri's Guile
@@ -13545,6 +13564,7 @@ Monastery Flock
 Monastery Loremaster
 Monastery Mentor
 Monastery Messenger
+Monastery Siege
 Monastery Swiftspear
 Mondrak, Glory Dominus
 Mondronen Shaman
@@ -13728,6 +13748,7 @@ Mu Yanling, Celestial Wind
 Mu Yanling, Sky Dancer
 Mu Yanling, Wind Rider
 Muad'Dib, Prophet Foretold
+Muck Drubb
 Muck Rats
 Mud Trooper
 Mudbrawler Cohort
@@ -13901,6 +13922,7 @@ Naga Vitalist
 Nagao, Bound by Honor
 Nagging Thoughts
 Nahiri's Binding
+Nahiri's Lithoforming
 Nahiri's Machinations
 Nahiri's Resolve
 Nahiri's Stoneblades
@@ -14396,6 +14418,7 @@ Nylea's Emissary
 Nylea's Forerunner
 Nylea's Huntmaster
 Nylea's Intervention
+Nylea's Presence
 Nylea, God of the Hunt
 Nylea, Keen-Eyed
 Nymris, Oona's Trickster
@@ -14479,6 +14502,7 @@ Obscura Charm
 Obscura Initiate
 Obscura Interceptor
 Obscura Storefront
+Obscuring Aether
 Obscuring Haze
 Observant Alseid
 Obsessive Astronomer
@@ -14595,6 +14619,7 @@ Olivia's Bloodsworn
 Olivia's Dragoon
 Olivia's Midnight Ambush
 Olivia's Wrath
+Olivia, Crimson Bride
 Olivia, Mobilized for War
 Olivia, Opulent Outlaw
 Ollenbock Escort
@@ -15043,6 +15068,7 @@ Patched Plaything
 Patchwork Automaton
 Patchwork Banner
 Patchwork Beastie
+Patchwork Crawler
 Patchwork Gnomes
 Path of Anger's Flame
 Path of Annihilation
@@ -18301,6 +18327,7 @@ Serra Advocate
 Serra Angel
 Serra Ascendant
 Serra Avatar
+Serra Avenger
 Serra Aviary
 Serra Disciple
 Serra Paladin

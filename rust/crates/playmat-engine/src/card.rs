@@ -1662,6 +1662,8 @@ pub enum Condition {
     SourceIsEnchantment,
     /// `AttackedThisStepCondition`: a creature is attacking you this step
     AttackedThisStep,
+    /// `OpponentDealtNoncombatDamageCondition.LAST_TURN`: an opponent was dealt noncombat damage last turn
+    OpponentDealtNoncombatDamageLastTurn,
     /// `YouAreMonarch` / `MonarchIsSourceControllerCondition`
     YouAreMonarch,
     /// `HaveInitiativeCondition`: you have the initiative

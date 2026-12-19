@@ -243,6 +243,15 @@ pub(crate) enum EventType {
     /// `LOSES`: `player` would lose the game (the state-based check, `PlayerImpl.lost` through `canLose`); "replaced"
     /// and they don't (Exquisite Archangel). Not when another player wins (`lostForced`)
     Loses,
+    /// `DESTROY_PERMANENT`: the permanent `target`, controlled by `player`, would be destroyed
+    /// (`rules::destroy_with`); "replaced" stops the destruction.
+    DestroyPermanent,
+    /// `LOSE_LIFE`: `player` would lose `amount` life (`rules::lose_life_by`); change `amount` to modify the loss or
+    /// return "replaced" to prevent it.
+    LoseLife,
+    /// `BECOME_SUSPECTED`: the permanent `target`, controlled by `player`, would become suspected; "replaced" prevents
+    /// it.
+    BecomeSuspected,
 }
 
 /// The event a replacement handler sees and may change (Java's `GameEvent`)

@@ -468,6 +468,8 @@ pub struct Obj {
     pub treasure_spent: u32,
     /// of it, the mana a snow source made (`ManaPaidSourceWatcher.getSnowPaid`)
     pub snow_spent: u32,
+    /// of it, the snow mana spent by color WUBRG (`ManaPaidSourceWatcher.checkSnowColor`)
+    pub snow_spent_colors: [u32; 5],
     /// the turn it last entered the battlefield
     pub entered_turn: u32,
     /// the turn and how many times this permanent became a target in it
@@ -736,6 +738,9 @@ pub struct Player {
     pub descended: u32,
     /// life lost last turn (`PlayerLostLifeWatcher.getLifeLostLastTurn`)
     pub life_lost_last_turn: i32,
+    /// whether this player was dealt noncombat damage this turn / last turn (`OpponentDealtNoncombatDamageCondition`)
+    pub noncombat_damaged: bool,
+    pub noncombat_damaged_last_turn: bool,
     /// "you gain hexproof until end of turn" (Lazotep Plating): the turn
     pub hexproof_turn: Option<u32>,
     /// the last turn a permanent entered face down under their control or they turned one face up (Oblivious
@@ -1398,6 +1403,7 @@ pub struct Game {
     /// of `spent_tally`, the mana a Treasure made
     pub spent_treasure: u32,
     pub spent_snow: u32,
+    pub spent_snow_colors: [u32; 5],
     /// of `spent_tally`, what paid a mana ability's own mana cost while paying for something else (Guild Globe's
     /// {2}): not spent on that spell, for its colors spent
     pub nested_spent: [u32; 6],
@@ -2012,6 +2018,7 @@ impl Game {
             spent_tally: [0; 6],
             spent_treasure: 0,
             spent_snow: 0,
+            spent_snow_colors: [0; 5],
             nested_spent: [0; 6],
             no_prevention_turn: None,
             prevent_all_to: Vec::new(),
@@ -2552,6 +2559,7 @@ impl Game {
             mana_spent: 0,
             treasure_spent: 0,
             snow_spent: 0,
+            snow_spent_colors: [0; 5],
             entered_turn: 0,
             targeted: (0, 0),
             on_adventure: false,
@@ -4786,6 +4794,9 @@ impl Game {
             }
             Condition::SourceIsEnchantment => self.has_type(source, CardType::Enchantment),
             Condition::AttackedThisStep => self.battlefield.iter().any(|o| self.obj(*o).attacking == Some(you)),
+            Condition::OpponentDealtNoncombatDamageLastTurn => {
+                self.players.iter().enumerate().any(|(i, p)| i != you && p.noncombat_damaged_last_turn)
+            }
             Condition::YouAreMonarch => self.monarch == Some(you),
             Condition::HaveInitiative => self.initiative == Some(you),
             Condition::CastXAtLeast { n } => self.obj(source).cast_x >= *n,

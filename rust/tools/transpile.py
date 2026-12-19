@@ -988,6 +988,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'HateCondition.instance': {'c': 'hate'},
               'SourceIsEnchantmentCondition.instance': {'c': 'source_is_enchantment'},
               'AttackedThisStepCondition.instance': {'c': 'attacked_this_step'},
+              'OpponentDealtNoncombatDamageCondition.LAST_TURN': {'c': 'opponent_dealt_noncombat_damage_last_turn'},
               'ControlACommanderCondition.instance': {'c': 'never'},
               'TwoOrMoreOpponentsCondition.instance': {'c': 'never'},
               'FlippedCondition.instance': {'c': 'flipped'},
@@ -2575,7 +2576,7 @@ class Translator:
             return {'class': 'ExileFromGraveCost', 'amount': int(m.group(1))}
         # "exile N cards of the filter from your graveyard" ((n, n, filter): exactly n; a text argument only names
         # the cost in the rule)
-        if (m := re.fullmatch(r'new ExileFromGraveCost\(new TargetCardInYourGraveyard\((?:(\d+),(?:(\d+),)?)?(.*?)\)(?:,"[^"]*")?\)'
+        if (m := re.fullmatch(r'new ExileFromGraveCost\(new TargetCardInYourGraveyard\((?:(\d+),(?:(\d+),)?)?(.*?)\)(?:,"[^"]*")?(?:,(?:true|false))?\)'
                               r'(?:\.withSourceExileZone\((?:true|false)\))?', canonical(expr))) \
                 and (m.group(2) is None or m.group(2) == m.group(1)) and not re.fullmatch(r'\d+', m.group(3)):
             out = {'class': 'ExileFromGraveCost', 'amount': int(m.group(1) or 1)}
@@ -4738,6 +4739,8 @@ class Translator:
                 text = None
                 if (c := re.fullmatch(r'new (\w+)\(\)', inner_args[0].strip())):
                     text = class_static_text(getattr(self, 'source', None), c.group(1))
+                elif inner_args[0].strip() == 'new DamageTargetEffect(new AttackingCreatureCount())':
+                    text = '{this} deals X damage to target creature an opponent controls for each attacking creature'
                 rule = ('Whenever you attack this turn, ' + text + '.') if text else 'Whenever you attack this turn.'
                 return {'class': 'CreateDelayedTriggerEffect', 'end_of_turn': True, 'ability': {
                     'class': 'TriggeredAbility',
@@ -9130,7 +9133,7 @@ class Translator:
             self.vars[var] = self.cost(expr)
         elif cls == 'TargetCardInLibrary':
             self.vars[var] = {'library_target': self.library_target(expr)}
-        elif cls in TARGET_CLASSES or cls in PLAYER_TARGETS:
+        elif cls in TARGET_CLASSES or cls in PLAYER_TARGETS or cls == 'TargetPermanentOrPlayer':
             self.vars[var] = self.target(expr)
         else:
             self.vars[var] = self.ability(expr)
@@ -10069,10 +10072,12 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             added.append({'class': 'OverloadAbility', 'java': 'OverloadAbility', 'cost': t.cost(a[0])['cost'],
                           'effects': each})
             return
-        # an effect's outcome only steers the Java AI; rule visibility only hides reminder text
+        # an effect's outcome only steers the Java AI; rule visibility only hides reminder text; appendToRule only adds text
         if re.fullmatch(r'\w+\.setOutcome\(Outcome\.\w+\)', st):
             return
         if re.fullmatch(r'\w+\.setRuleVisible\((?:true|false)\)', st):
+            return
+        if re.fullmatch(r'this\.getSpellAbility\(\)\.appendToRule\(".*"\)', st):
             return
         raise Unsupported('statement ' + st)
 
