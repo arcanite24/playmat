@@ -919,7 +919,7 @@ SIMPLE_TRIGGERS = {'EntersBattlefieldTriggeredAbility': 'enters', 'EntersBattlef
 
 # the triggers an `OrTriggeredAbility` may combine: those whose events the engine checks with `Game::triggers` alone
 # (nothing after it looks at which trigger it was)
-OR_PARTS = {'enters', 'attacks', 'dies', 'spell_cast', 'step_begins', 'becomes_target_of_spell',
+OR_PARTS = {'enters', 'attacks', 'dies', 'spell_cast', 'step_begins', 'becomes_target_of_spell', 'land_played',
             'combat_damage_to_player', 'enters_all', 'blocks', 'becomes_blocked', 'discards', 'cast_this', 'dies_all',
             'attacks_attached', 'transforms_into', 'sacrificed', 'expend', 'draws_nth', 'turned_face_up_all'}
 
@@ -6810,6 +6810,12 @@ class Translator:
             a = self.ability('new ' + cls + '(' + ','.join(args[1:]) + ')')
             a['on']['graveyard'] = True
             return a
+        if cls == 'PlayLandOrCastSpellTriggeredAbility' and len(args) == 1:
+            return {'class': 'TriggeredAbility',
+                    'on': {'e': 'or', 'ts': [{'e': 'land_played', 'who': 'you'}, {'e': 'spell_cast', 'filter': [], 'who': 'you'}]},
+                    'effects': [self.effect(args[0])],
+                    'optional': False,
+                    'rule': 'Whenever you play a land or cast a spell, '}
         if cls == 'EntersBattlefieldAllTriggeredAbility' and len(args) == 4 and args[0].strip() == 'Zone.BATTLEFIELD' \
                 and args[3].strip() in ('true', 'false'):
             args = args[1:]
@@ -9625,6 +9631,8 @@ def transforming_double_faced(card_name, subtypes, facts, cls, source):
             continue
         # a watcher is the engine's own bookkeeping
         if re.fullmatch(r'\w+\.addWatcher\(new \w+Watcher\(\)\)', st):
+            continue
+        if re.fullmatch(r'(?:this\.get(?:Left|Right)HalfCard\(\)\.getSpellAbility\(\)|\w+)\.setIdentifier\(MageIdentifier\.\w+\)', st):
             continue
         # a Saga front: its lore counter and chapters are the front's abilities
         saga = re.search(r'new SagaAbility\((?:this\.)?get(Left|Right)HalfCard\(\)\)|\.addChapterEffect\((?:this\.)?get(Left|Right)HalfCard\(\),', st)

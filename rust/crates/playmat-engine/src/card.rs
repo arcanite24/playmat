@@ -1311,6 +1311,13 @@ pub enum Trigger {
         #[serde(default)]
         your_turn: bool,
     },
+    /// a player plays a land (`LAND_PLAYED`, `PlayLandOrCastSpellTriggeredAbility`, `CemeteryProtectorTriggeredAbility`)
+    LandPlayed {
+        #[serde(default)]
+        who: String,
+        #[serde(default)]
+        from_exile: bool,
+    },
     /// a creature or creature spell you control becomes the target of a spell or ability an opponent controls
     /// (Surrak, Elusive Hunter)
     SurrakTargeted,

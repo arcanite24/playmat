@@ -995,6 +995,7 @@ Armasaur Guide
 Armed // Dangerous
 Armed Assailant
 Armed Response
+Armed and Armored
 Armguard Familiar
 Armillary Sphere
 Armistice
@@ -1369,6 +1370,7 @@ Axis of Mortality
 Aya of Alexandria
 Ayara's Oathsworn
 Ayara, First of Locthwain
+Ayara, Widow of the Realm
 Ayesha Tanaka, Armorer
 Ayli, Eternal Pilgrim
 Aysen Abbey
@@ -1817,6 +1819,7 @@ Benthic Djinn
 Benthic Giant
 Benthic Infiltrator
 Benthicore
+Beorn the Fierce
 Beorn, Reluctant Host
 Bequeathal
 Bereaved Survivor
@@ -3240,6 +3243,7 @@ Celestial Unicorn
 Celestus Sanctifier
 Cement Shoes
 Cemetery Gate
+Cemetery Protector
 Cemetery Prowler
 Cemetery Reaper
 Cemetery Recruitment
@@ -3777,6 +3781,7 @@ Code of Constraint
 Codecracker Hound
 Codespell Cleric
 Codex Shredder
+Codie, Ravenous Codex
 Codie, Vociferous Codex
 Coerced Confession
 Coerced to Kill
@@ -4123,6 +4128,7 @@ Corsair Captain
 Corsairs of Umbar
 Coruscation Mage
 Cosi's Ravager
+Cosima, God of the Voyage
 Cosmic Cube
 Cosmic Epiphany
 Cosmic Hunger
@@ -4479,6 +4485,7 @@ Curse of Chains
 Curse of Clinging Webs
 Curse of Death's Hold
 Curse of Marit Lage
+Curse of Silence
 Curse of the Bloody Tome
 Curse of the Restless Dead
 Curse of the Swine
@@ -6756,6 +6763,7 @@ Explosive Vegetation
 Explosive Welcome
 Exponential Growth
 Expose Evil
+Expose the Culprit
 Expose to Daylight
 Expressive Firedancer
 Expressive Iteration
@@ -10268,6 +10276,7 @@ Ideas Unbound
 Identity Echo
 Identity Thief
 Idle Thoughts
+Idol of Endurance
 Idol of the Deep King
 Idolized
 Idyllic Beachfront
@@ -10660,6 +10669,7 @@ Invasion of Belenon
 Invasion of Dominaria
 Invasion of Eldraine
 Invasion of Ergamon
+Invasion of Gobakhan
 Invasion of Ikoria
 Invasion of Innistrad
 Invasion of Ixalan
@@ -10837,6 +10847,7 @@ Ixalli's Diviner
 Ixalli's Keeper
 Ixalli's Lorekeeper
 Ixidor's Will
+Ixidor, Reality Sculptor
 Iymrith, Desert Doom
 Izoni, Center of the Web
 Izoni, Thousand-Eyed
@@ -11036,6 +11047,7 @@ Joraga Treespeaker
 Joraga Visionary
 Joraga Warcaller
 Jori En, Ruin Diver
+Jorn, God of Winter
 Jorubai Murk Lurker
 Joshua, Phoenix's Dominant
 Josu Vess, Lich Knight
@@ -11384,6 +11396,7 @@ Kheru Dreadmaw
 Kheru Goldkeeper
 Kheru Lich Lord
 Kheru Spellsnatcher
+Kianne, Dean of Substance
 Kibo, Uktabi Prince
 Kick in the Door
 Kickoff Celebrations
@@ -11795,6 +11808,7 @@ Lagonna-Band Elder
 Lagonna-Band Storyteller
 Lagonna-Band Trailblazer
 Lagorin, Soul of Alacria
+Lagrella, the Magpie
 Laid to Rest
 Lair Delve
 Lair of the Hydra
@@ -13920,6 +13934,7 @@ Mythos of Brokkos
 Mythos of Illuna
 Mythos of Nethroi
 Mythos of Snapdax
+Mythos of Vadrok
 N'Yami-Class Mother Ship
 N-1 Starfighter
 Naban, Dean of Iteration
@@ -14661,6 +14676,7 @@ Ominous Parcel
 Ominous Roost
 Ominous Seas
 Ominous Sphinx
+Omnath, Locus of All
 Omnath, Locus of Creation
 Omnath, Locus of Rage
 Omnath, Locus of the Roil
@@ -14821,6 +14837,7 @@ Origin Spellbomb
 Origin of Black Widow
 Origin of Captain America
 Origin of Metalbending
+Origin of Spider-Man
 Origin of the Avengers
 Origin of the Hulk
 Orion
@@ -15089,6 +15106,7 @@ Path of Anger's Flame
 Path of Annihilation
 Path of Bravery
 Path of Discovery
+Path of Mettle
 Path of Peril
 Path to Exile
 Path to Redemption
@@ -15592,6 +15610,7 @@ Portcullis Vine
 Portent
 Portent Tracker
 Portent of Betrayal
+Portent of Calamity
 Possessed Aven
 Possessed Centaur
 Possessed Goat
@@ -16007,6 +16026,7 @@ Pyrotechnics
 Pyrrhic Blast
 Pyrrhic Strike
 Python
+Pyxis of Pandemonium
 Q Continuum
 Qal Sisma Behemoth
 Qala, Ajani's Pridemate
@@ -16304,6 +16324,7 @@ Ramosian Rally
 Ramosian Revivalist
 Ramosian Sergeant
 Ramosian Sky Marshal
+Rampage of the Clans
 Rampage of the Valkyries
 Rampaging Baloths
 Rampaging Brontodon
@@ -17203,6 +17224,7 @@ Roaring Primadox
 Roaring Slagwurm
 Roast
 Rob the Archives
+Robber of the Rich
 Robe of Mirrors
 Robobrain War Mind
 Robotics Mastery
@@ -17775,6 +17797,7 @@ Sarkhan, Dragon Ascendant
 Sarkhan, Dragonsoul
 Sarkhan, Fireblood
 Sarkhan, Soul Aflame
+Sarkhan, the Dragonspeaker
 Sarpadian Simulacrum
 Saru, Unthreatened
 Sarulf's Packmate
@@ -18115,6 +18138,7 @@ Search Party Captain
 Search Warrant
 Search for Azcanta
 Search for Tomorrow
+Search the City
 Search the Premises
 Searchlight Companion
 Searchlight Geist
@@ -18134,6 +18158,7 @@ Seascape Aerialist
 Seashell Cameo
 Seaside Citadel
 Seaside Haven
+Season of Gathering
 Season of Growth
 Season of Loss
 Season of Renewal
@@ -19207,6 +19232,7 @@ Slaughter Drone
 Slaughter Games
 Slaughter Singer
 Slaughter Specialist
+Slaughter the Strong
 Slaughter-Priest of Mogis
 Slaughterhorn
 Slaughterhouse Bouncer

@@ -3527,6 +3527,7 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
                 game.player_mut(seat).lands_played += 1;
             }
             note(game, EventKind::Land, Some(seat), Some(id), None, 0);
+            land_played_triggers(game, seat, id, false);
             if log::kept(game) {
                 let line = format!("{} plays {}", log::player(seat), log::object(game, id));
                 log::inform(game, line);
@@ -4941,6 +4942,7 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                 enter_battlefield(game, d, id, seat, false);
                 game.player_mut(seat).lands_played += 1;
                 note(game, EventKind::Land, Some(seat), Some(id), None, 0);
+                land_played_triggers(game, seat, id, false);
                 if log::kept(game) {
                     let line = format!("{} plays {}", log::player(seat), log::object(game, id));
                     log::inform(game, line);
@@ -5560,7 +5562,8 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         }
         let play_tapped = game.obj(id).play_tapped;
         // `LAND_PLAYED` from exile (Visions of Phyrexia's watcher)
-        if game.obj(id).zone == Zone::Exile {
+        let from_exile = game.obj(id).zone == Zone::Exile;
+        if from_exile {
             game.watch.played_from_exile.push(seat);
         }
         enter_battlefield(game, d, id, seat, false);
@@ -5571,6 +5574,7 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
             game.player_mut(seat).lands_played += 1;
         }
         note(game, EventKind::Land, Some(seat), Some(id), None, 0);
+        land_played_triggers(game, seat, id, from_exile);
         if log::kept(game) {
             // `PlayerImpl.playLand`
             let line = match game
@@ -28039,6 +28043,22 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
         lifelink
     } else {
         amount
+    }
+}
+
+fn land_played_triggers(game: &mut Game, seat: Seat, id: ObjId, from_exile: bool) {
+    let sources: Vec<ObjId> = game.trigger_sources();
+    let fired = game.triggers(sources, |_, _, you, t| match t {
+        Trigger::LandPlayed { who, from_exile: ex } => Game::whose(who, you, seat) && (!*ex || from_exile),
+        _ => false,
+    });
+    for mut t in fired {
+        t.entering = Some(id);
+        if set_target_pointer(game, &t) {
+            t.targets = vec![vec![Target::Obj(id)]];
+            t.target_zcc = vec![vec![game.obj(id).zcc]];
+        }
+        game.pending.push(t);
     }
 }
 

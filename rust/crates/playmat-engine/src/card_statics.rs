@@ -738,7 +738,9 @@ pub(crate) fn resolve_static(
         if handler.0.until_your_next_turn || args.first().is_some_and(|a| a.trim() == "Duration.UntilYourNextTurn") {
             until_turn_of = Some(controller);
         }
-        lasting = handler.0.lasting;
+        lasting = handler.0.lasting
+            || (handler.0.java == "EntersWithCountersControlledEffect"
+                && args.first().is_some_and(|a| a.trim() == "Duration.WhileOnBattlefield"));
     }
     let r = ResolvedStatic { effect: effect.clone(), source, controller, timestamp, targets, until_turn_of, lasting };
     game.card_statics.push(r);
@@ -1548,12 +1550,15 @@ pub(crate) fn extra_triggers(game: &Game, t: &StackItem) -> usize {
 /// applies first. True when one replaced the event (it doesn't happen).
 pub(crate) fn replace_event(game: &mut Game, ev: &mut Event, others: usize) -> bool {
     type Found = (EffectDef, ObjId, Seat, u64, Vec<(Target, u32)>);
+    let initial_applied = ev.applied.clone();
+    let mut applied_instances: Vec<(ObjId, u64)> = Vec::new();
     loop {
         let mut found: Vec<Found> = Vec::new();
         let mut find = |h: &'static Hook, cx: &StaticCx, e: &EffectDef| {
             if let Hook::Replacement(Replacement { events, applies, .. }) = h {
                 if events.contains(&ev.kind)
-                    && !ev.applied.contains(&cx.source)
+                    && !initial_applied.contains(&cx.source)
+                    && !applied_instances.contains(&(cx.source, cx.timestamp))
                     && !own_entering(ev, cx)
                     && applies(game, cx, ev)
                 {
@@ -1579,6 +1584,7 @@ pub(crate) fn replace_event(game: &mut Game, ev: &mut Event, others: usize) -> b
         let EffectDef::CardStatic { handler, args, effects, filters, abilities } = &e else { unreachable!() };
         let Hook::Replacement(r) = handler.hook() else { unreachable!() };
         let cx = StaticCx { source, controller, timestamp, args, effects, filters, abilities, targets: &targets };
+        applied_instances.push((source, timestamp));
         ev.applied.push(source);
         if (r.replace)(game, &cx, ev) {
             return true;
