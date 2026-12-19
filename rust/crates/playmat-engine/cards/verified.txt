@@ -285,6 +285,7 @@ Agatha's Champion
 Ageless Entity
 Ageless Guardian
 Agency Coroner
+Agency Outfitter
 Agent 13, Sharon Carter
 Agent Bishop, Man in Black
 Agent Frank Horrigan
@@ -375,6 +376,7 @@ Ajani, Inspiring Leader
 Ajani, Mentor of Heroes
 Ajani, Nacatl Pariah
 Ajani, Outland Chaperone
+Ajani, Sleeper Agent
 Ajani, Strength of the Pride
 Ajani, Valiant Protector
 Ajani, Wise Counselor
@@ -568,6 +570,7 @@ Amorphous Axe
 Amphibian Downpour
 Amphin Cutthroat
 Amphin Pathmage
+Amplifire
 Ampryn Tactician
 Amrou Kithkin
 Amrou Scout
@@ -833,6 +836,7 @@ Arbaaz Mir
 Arbalest Elite
 Arbalest Engineers
 Arbiter of Woe
+Arbiter of the Ideal
 Arbor Adherent
 Arbor Armament
 Arbor Colossus
@@ -1220,6 +1224,7 @@ Aura of Silence
 Auramancer
 Auramancer's Guise
 Auratog
+Aurelia's Fury
 Aurelia, Exemplar of Justice
 Aurelia, the Law Above
 Aurelia, the Warleader
@@ -2374,6 +2379,7 @@ Bonethorn Valesk
 Boneyard Desecrator
 Boneyard Lurker
 Boneyard Mycodrax
+Boneyard Parley
 Boneyard Wurm
 Bonny Pall, Clearcutter
 Bontu the Glorified
@@ -2673,6 +2679,7 @@ Bronze Sable
 Bronze Sword
 Bronze Walrus
 Bronzebeak Moa
+Bronzehide Lion
 Bronzeplate Boar
 Brood Butcher
 Brood Monitor
@@ -2871,6 +2878,7 @@ Calamitous Tide
 Calamity Bearer
 Calamity of Cinders
 Calamity's Wake
+Calamity, Galloping Inferno
 Calciderm
 Calcite Snapper
 Calculated Dismissal
@@ -4230,6 +4238,7 @@ Creeperhulk
 Creeping Chill
 Creeping Corrosion
 Creeping Crystal Coating
+Creeping Dread
 Creeping Mold
 Creeping Peeper
 Creeping Tar Pit
@@ -4387,6 +4396,7 @@ Crystal Vein
 Crystalline Armor
 Crystalline Crawler
 Crystalline Entity
+Crystalline Giant
 Crystalline Nautilus
 Crystalline Sliver
 Crystallization
@@ -4763,6 +4773,7 @@ Dead Revels
 Dead Weight
 Dead of Winter
 Deadapult
+Deadbridge Chant
 Deadbridge Goliath
 Deadbridge Shaman
 Deadeye Brawler
@@ -5437,6 +5448,7 @@ Domineer
 Dominion Assault Force
 Dominion Supervisor
 Dominus of Fealty
+Domri Rade
 Domri's Ambush
 Domri's Nodorog
 Domri, Anarch of Bolas
@@ -5666,6 +5678,7 @@ Dreadwaters
 Dreadwing Scavenger
 Dreadwurm
 Dream Beavers
+Dream Eater
 Dream Fighter
 Dream Fracture
 Dream Harvest
@@ -6510,6 +6523,7 @@ Esgaroth Garrison
 Eshki Dragonclaw
 Esika's Chariot
 Esika, God of the Tree
+Esoteric Duplicator
 Esper Battlemage
 Esper Charm
 Esper Cormorants
@@ -7973,6 +7987,7 @@ Gallantry
 Gallia of the Endless Dance
 Gallia, Tragic Host
 Gallia, the Merrymaker
+Galloping Lizrog
 Gallows Warden
 Galuf's Final Act
 Galvanic Arc
@@ -8161,6 +8176,7 @@ Get Lost
 Get Out
 Get a Leg Up
 Get the Point
+Getaway Barrel
 Getaway Car
 Getaway Glamer
 Geth's Grimoire
@@ -8178,6 +8194,7 @@ Ghalta the Unstoppable
 Ghalta, Primal Hunger
 Ghalta, Stampede Tyrant
 Ghastbark Twins
+Ghastly Conscription
 Ghastly Death Tyrant
 Ghastly Gloomhunter
 Ghave, Guru of Spores
@@ -8974,6 +8991,7 @@ Green Goblin, Nemesis
 Green Goblin, Revenant
 Green Mana Battery
 Green Scarab
+Green Sun's Twilight
 Green Sun's Zenith
 Greenbelt Guardian
 Greenbelt Radical
@@ -9410,6 +9428,7 @@ Harvesttide Infiltrator
 Harvesttide Sentry
 Hashep Oasis
 Haste Magic
+Hatchery Spider
 Hatching Plans
 Hate Weaver
 Hateflayer
@@ -9819,6 +9838,7 @@ Hobgoblin Bandit Lord
 Hobgoblin Captain
 Hobgoblin Dragoon
 Hobgoblin, Mantled Marauder
+Hofri Ghostforge
 Hog-Monkey
 Hold Captive
 Hold at Bay

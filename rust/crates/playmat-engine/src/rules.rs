@@ -4118,12 +4118,17 @@ fn can_pay_extra(game: &Game, seat: Seat, cost: &ManaCost, extra: Vec<Vec<Mana>>
         return can_pay_extra(game, seat, &cost.snow_as_generic(), extra);
     }
     // a phyrexian symbol can be paid with 2 life
-    if cost.phyrexian.iter().any(|n| *n > 0) {
+    if cost.phyrexian.iter().any(|n| *n > 0) || !cost.hybrid_phyrexian.is_empty() {
         let mut c = cost.clone();
         for k in 0..5 {
             c.colored[k] -= c.phyrexian[k];
         }
         c.phyrexian = [0; 5];
+        for pair in c.hybrid_phyrexian.drain(..) {
+            if let Some(i) = c.hybrid.iter().position(|h| *h == pair) {
+                c.hybrid.remove(i);
+            }
+        }
         return can_pay_extra(game, seat, &c, extra);
     }
     let alternatives = alternative_mana_sources(game, seat);
@@ -5674,7 +5679,10 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         {
             // `suppressAbilityPicker`: a {0} spell is picked (a0); a prepare card's creature always is (a1)
             let k = prepare_spell_index(&game.obj(id).def);
-            if game.obj(id).def.cost.mana_value() == 0 || game.obj(id).def.prepare.is_some() {
+            if game.obj(id).def.cost.mana_value() == 0
+                || game.obj(id).def.prepare.is_some()
+                || ways.iter().any(|(_, w)| w.mana.as_ref().is_some_and(ManaCost::is_empty))
+            {
                 match ask(game, d, seat, &Query::ChooseAbility { source: id, abilities: vec![k] }) {
                     Answer::Ability(o, i) if o == id && i == k => {}
                     _ => return,
@@ -5860,12 +5868,28 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
     // a prepare card (`CardWithSpellOption`) off the battlefield never hides it either: its creature (a1), the
     // prepare spell not being castable (`PrepareCardSpellAbility.spellCanBeActivatedNow`, upstream 31c3adcc8cf)
     let free = game.obj(id).zone == Zone::Exile && game.obj(id).play_free;
+    let ways = if game.obj(id).zone == Zone::Exile && !free && !game.may_play_now(id, seat) {
+        play_ways_now(game, seat, id, &game.obj(id).def.clone())
+    } else {
+        Vec::new()
+    };
+    let way_zero = ways.iter().any(|(_, w)| w.mana.as_ref().is_some_and(ManaCost::is_empty));
     let k = prepare_spell_index(&game.obj(id).def);
-    if (game.obj(id).def.cost.mana_value() == 0 || free || game.obj(id).def.prepare.is_some()) && !picked {
+    if (game.obj(id).def.cost.mana_value() == 0 || free || way_zero || game.obj(id).def.prepare.is_some()) && !picked {
         match ask(game, d, seat, &Query::ChooseAbility { source: id, abilities: vec![k] }) {
             Answer::Ability(o, i) if o == id && i == k => {}
             _ => return,
         }
+    }
+    if let Some((src, way)) = ways.first() {
+        let src = *src;
+        game.cast_permit = Some((id, way.clone()));
+        if !cast(game, d, seat, id) {
+            *game = before;
+            return;
+        }
+        let _ = cards::cast_this_way(game, d, seat, src, id);
+        return;
     }
     if !(if free { cast_free(game, d, seat, id) } else { cast(game, d, seat, id) }) {
         // `PlayerImpl.cast` restores the game as it was before the cast
@@ -6641,6 +6665,13 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     // is paid with the mana)
     let Some(phyrexian_life) = ask_phyrexian(game, d, seat, &mut cost) else { return false };
     game.obj_mut(id).phyrexian_paid = phyrexian_life / 2;
+    // waterbend: after X and phyrexian mana, before the modes and targets (`AbilityImpl.handleWaterbendingCosts`)
+    for c in &alternative_costs {
+        if let CostDef::WaterbendCost { amount } = c {
+            let Some(tapped) = waterbend(game, d, seat, *amount) else { return false };
+            cost.generic += amount - tapped;
+        }
+    }
     // `Modes.choose` / `HumanPlayer.chooseMode`: a mode per question until the most are chosen; any other answer ends
     // the choice (Cancel clears it), and fewer than the least cancels the cast
     let mut modes: Vec<usize> = Vec::new();
@@ -6896,8 +6927,11 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     if !fused && !pay_spell_mana(game, d, seat, id, &cost, phyrexian_life) {
         return false;
     }
-    // 601.2g: then the other costs
+    // 601.2g: then the other costs (waterbend was handled before targets and folded into `cost.generic`)
     for c in &alternative_costs {
+        if matches!(c, CostDef::WaterbendCost { .. }) {
+            continue;
+        }
         if !pay_cost(game, d, seat, id, c) {
             return false;
         }
@@ -7617,6 +7651,7 @@ fn modified_cost_of(game: &Game, seat: Seat, id: ObjId, face: &CardDef, mut cost
         cost.generic += cost.colored.iter().sum::<u32>() + cost.hybrid.len() as u32;
         cost.colored = [0; 5];
         cost.hybrid.clear();
+        cost.hybrid_phyrexian.clear();
     }
     cost
 }
@@ -8880,6 +8915,7 @@ fn adjusted_mana_cost_own(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, co
         cost.generic += cost.colored.iter().sum::<u32>() + cost.hybrid.len() as u32;
         cost.colored = [0; 5];
         cost.hybrid.clear();
+        cost.hybrid_phyrexian.clear();
     }
     // power-up the turn it entered: less its own mana cost
     if matches!(a, AbilityDef::PowerUpAbility { .. }) && game.obj(id).entered_turn == game.turn {
@@ -10990,7 +11026,8 @@ fn pay_mana(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCost) -
 /// and the life to pay is returned (none when the player stopped)
 fn ask_phyrexian(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &mut ManaCost) -> Option<i32> {
     let mut life = 0;
-    for (k, l) in ["W", "U", "B", "R", "G"].iter().enumerate() {
+    const LETTERS: [&str; 5] = ["W", "U", "B", "R", "G"];
+    for (k, l) in LETTERS.iter().enumerate() {
         for _ in 0..cost.phyrexian[k] {
             if game.player(seat).life < 2 {
                 continue;
@@ -11009,6 +11046,25 @@ fn ask_phyrexian(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &mut Ma
             }
         }
         cost.phyrexian[k] = 0;
+    }
+    for (a, b) in std::mem::take(&mut cost.hybrid_phyrexian) {
+        if game.player(seat).life < 2 {
+            continue;
+        }
+        let q = Query::YesNo { message: format!("Pay 2 life instead of {{{}/{}}}?", LETTERS[a], LETTERS[b]) };
+        let yes = loop {
+            match ask(game, d, seat, &q) {
+                Answer::Bool(b) => break b,
+                Answer::Stop => return None,
+                _ => {}
+            }
+        };
+        if yes {
+            if let Some(i) = cost.hybrid.iter().position(|h| *h == (a, b)) {
+                cost.hybrid.remove(i);
+            }
+            life += 2;
+        }
     }
     Some(life)
 }

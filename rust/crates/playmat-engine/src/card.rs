@@ -55,6 +55,8 @@ pub struct ManaCost {
     pub phyrexian: [u32; 5],
     /// hybrid symbols (`{G/W}`): each paid with either color, the first tried first
     pub hybrid: Vec<(usize, usize)>,
+    /// of `hybrid`, the hybrid phyrexian symbols (`{G/W/P}`): each payable with 2 life instead
+    pub hybrid_phyrexian: Vec<(usize, usize)>,
     /// monocolored hybrid symbols (`{2/R}`, `MonoHybridManaCost`): each paid with its color or two generic mana
     pub mono: Vec<usize>,
     /// of a payment's unpaid part, the monocolored hybrid symbols with one generic mana paid: still paid in full by
@@ -93,6 +95,16 @@ impl ManaCost {
                 }
                 p if p.len() == 3 && p.starts_with("2/") && "WUBRG".contains(&p[2..]) => {
                     cost.mono.push("WUBRG".find(&p[2..]).unwrap());
+                }
+                p if p.len() == 5
+                    && &p[1..2] == "/"
+                    && p.ends_with("/P")
+                    && "WUBRG".contains(&p[..1])
+                    && "WUBRG".contains(&p[2..3]) =>
+                {
+                    let pair = ("WUBRG".find(&p[..1]).unwrap(), "WUBRG".find(&p[2..3]).unwrap());
+                    cost.hybrid.push(pair);
+                    cost.hybrid_phyrexian.push(pair);
                 }
                 p if p.len() == 3 && p.ends_with("/P") => {
                     let k = "WUBRG".find(&p[..1]).ok_or_else(|| format!("mana symbol {{{}}} not supported", p))?;
@@ -172,6 +184,7 @@ impl ManaCost {
             c.phyrexian[i] += other.phyrexian[i];
         }
         c.hybrid.extend(other.hybrid.iter().copied());
+        c.hybrid_phyrexian.extend(other.hybrid_phyrexian.iter().copied());
         c.mono.extend(other.mono.iter().copied());
         c.mono_half.extend(other.mono_half.iter().copied());
         c.snow += other.snow;
