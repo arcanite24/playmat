@@ -878,6 +878,13 @@ pub enum Trigger {
     Or {
         ts: Vec<Trigger>,
     },
+    /// a permanent matching `filter` deals damage (or combat damage when `only_combat`) to you
+    /// (`DealsDamageToYouAllTriggeredAbility`)
+    DealsDamageToYouAll {
+        filter: Filter,
+        #[serde(default)]
+        only_combat: bool,
+    },
     /// you cycle a card (`CycleControllerTriggeredAbility`, `ACTIVATED_ABILITY`)
     YouCycle,
     /// any player cycles a card (`CycleAllTriggeredAbility`, `ACTIVATED_ABILITY`)
@@ -5060,8 +5067,11 @@ pub enum EffectDef {
         #[serde(default)]
         except: Option<String>,
     },
-    /// `ChooseColorEffect` as this enters: its controller chooses a color (its chosen-color mana abilities make it)
-    ChooseColorEffect,
+    /// `ChooseColorEffect` as this enters: its controller chooses a color (other than `except` when set)
+    ChooseColorEffect {
+        #[serde(default)]
+        except: Option<String>,
+    },
     /// a Case's "to solve": the source permanent becomes solved
     SolveEffect,
     /// creature cards in your graveyard may be cast from there until end of turn
@@ -5569,6 +5579,12 @@ pub enum AbilityDef {
     /// a disturbed back face's: put into a graveyard from anywhere, it's exiled instead
     /// (`PutIntoGraveFromAnywhereSourceAbility` with `ExileSourceEffect`)
     DisturbExileAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// if this would be put into a graveyard from anywhere, reveal it and shuffle it into its owner's library instead
+    /// (`PutIntoGraveFromAnywhereSourceAbility` with `RevealAndShuffleIntoLibrarySourceEffect`)
+    PutIntoGraveShuffleIntoLibraryAbility {
         #[serde(default)]
         rule: String,
     },

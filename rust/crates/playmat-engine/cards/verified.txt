@@ -1261,6 +1261,7 @@ Aurochs
 Aurochs Herd
 Auron's Inspiration
 Aurora Awakener
+Aurora Champion
 Aurora Eidolon
 Aurora Griffin
 Aurora Phoenix
@@ -1525,6 +1526,7 @@ Banshee's Blade
 Bant Battlemage
 Bant Charm
 Bant Panorama
+Bant Sojourners
 Bant Sureblade
 Bar the Door
 Bar the Gate
@@ -1947,6 +1949,7 @@ Black Carriage
 Black Cat
 Black Cat, Cunning Thief
 Black Dragon
+Black Dragon Gate
 Black Knight
 Black Lotus
 Black Mage's Rod
@@ -2607,6 +2610,7 @@ Break Out
 Break Through the Line
 Break Ties
 Break Under Pressure
+Break of Day
 Break the Spell
 Breaker of Armies
 Breaking // Entering
@@ -2778,6 +2782,7 @@ Bull Hippo
 Bull Rancor
 Bull Rush
 Bull's Strength
+Bull-Rush Bruiser
 Bullseye, Death Dealer
 Bullwhip
 Bulwark Giant
@@ -3600,6 +3605,7 @@ Circuitous Route
 Circular Logic
 Cirith Ungol Patrol
 Citadel Castellan
+Citadel Gate
 Citadel Siege
 Citanul Centaurs
 Citanul Druid
@@ -3691,6 +3697,7 @@ Clever Impersonator
 Clever Lumimancer
 Clickslither
 Cliff Threader
+Cliffgate
 Cliffhaven Kitesail
 Cliffhaven Sell-Sword
 Cliffhaven Vampire
@@ -3830,6 +3837,7 @@ Cold Case Cracker
 Cold-Blooded Crew
 Cold-Eyed Selkie
 Cold-Water Snapper
+Coldsteel Heart
 Coliseum Behemoth
 Collar the Culprit
 Collateral Damage
@@ -4060,6 +4068,7 @@ Contemplation
 Contentious Plan
 Contested Cliffs
 Contested Game Ball
+Contested War Zone
 Contingency Plan
 Continue?
 Contortionist Troupe
@@ -4962,6 +4971,7 @@ Decommission
 Decompose
 Deconstruct
 Deconstruction Hammer
+Decorated Champion
 Decorated Griffin
 Decoy Ploy
 Decree of Savagery
@@ -5424,6 +5434,7 @@ Dissection Practice
 Dissection Tools
 Dissenter's Deliverance
 Dissipate
+Dissipation Field
 Dissolve
 Distemper of the Blood
 Distended Mindbender
@@ -5712,6 +5723,7 @@ Draugr Recruiter
 Draugr Thought-Thief
 Draugr's Helm
 Drawn from Dreams
+Dread
 Dread Defiler
 Dread Drone
 Dread Fugue
@@ -5863,6 +5875,7 @@ Drowner of Secrets
 Drownyard Amalgam
 Drownyard Behemoth
 Drownyard Explorers
+Drownyard Lurker
 Drownyard Temple
 Drowsing Tyrannodon
 Drudge Beetle
@@ -6603,6 +6616,7 @@ Esper Cormorants
 Esper Origins
 Esper Panorama
 Esper Sentinel
+Esper Sojourners
 Esper Stormblade
 Esperzoa
 Essence Anchor
@@ -9170,6 +9184,7 @@ Grixis Grimblade
 Grixis Illusionist
 Grixis Panorama
 Grixis Slavedriver
+Grixis Sojourners
 Grizzled Angler
 Grizzled Leotau
 Grizzled Outcasts
@@ -9229,6 +9244,7 @@ Gruul Beastmaster
 Gruul Charm
 Gruul Cluestone
 Gruul Guildgate
+Gruul Guildmage
 Gruul Keyrune
 Gruul Locket
 Gruul Nodorog
@@ -10760,6 +10776,7 @@ Inventor's Axe
 Inventor's Goggles
 Inventors' Fair
 Inversion Behemoth
+Invert the Skies
 Inverted Iceberg
 Investigator's Journal
 Invigorated Rampage
@@ -12040,6 +12057,7 @@ Leering Emblem
 Leering Gargoyle
 Leering Onlooker
 Leery Fogbeast
+Legacy Weapon
 Legion Angel
 Legion Conquistador
 Legion Extruder
@@ -12822,6 +12840,7 @@ Manifest Dread
 Manifestation Sage
 Manifold Key
 Manifold Mouse
+Manor Gate
 Manor Skeleton
 Manriki-Gusari
 Manta Ray
@@ -13325,6 +13344,7 @@ Migration Path
 Migratory Greathorn
 Migratory Route
 Mikaeus, the Lunarch
+Mikaeus, the Unhallowed
 Mikey & Leo, Chaos & Order
 Mikokoro, Center of the Sea
 Mila, Crafty Companion
@@ -14125,6 +14145,7 @@ Naya Battlemage
 Naya Charm
 Naya Hushblade
 Naya Panorama
+Naya Sojourners
 Near-Death Experience
 Nearheath Chaplain
 Nearheath Pilgrim
@@ -14266,6 +14287,7 @@ News Helicopter
 Nexu Stalker
 Nexus Wardens
 Nexus of Becoming
+Nexus of Fate
 Neyith of the Dire Hunt
 Nezahal, Primal Tide
 Nezumi Bladeblesser
@@ -14425,6 +14447,7 @@ Nivix Cyclops
 Nivix Guildmage
 No Admittance
 No Escape
+No Mercy
 No More Lies
 No One Left Behind
 No Rest for the Wicked
@@ -17601,6 +17624,7 @@ Rush of Dread
 Rush of Ice
 Rush of Knowledge
 Rush of Vitality
+Rushblade Commander
 Rushed Rebirth
 Rushing River
 Rushwood Dryad
@@ -18198,6 +18222,7 @@ Scytheclaw
 Scytheclaw Raptor
 Sea Drake
 Sea Eagle
+Sea Gate
 Sea Gate Banneret
 Sea Gate Colossus
 Sea Gate Loremaster
@@ -18879,6 +18904,7 @@ Sick and Tired
 Sickbay
 Sickbay Orderly
 Sicken
+Sickle Dancer
 Sickle Ripper
 Sickleslicer
 Sidar Jabari
@@ -21001,6 +21027,7 @@ Sylvan Scrying
 Sylvan Shepherd
 Sylvan Tutor
 Sylvan Yeti
+Sylvia Brightspear
 Sylvia Tilly, Joy of Discovery
 Sylvok Battle-Chair
 Sylvok Explorer
@@ -23902,6 +23929,7 @@ Warpath Ghoul
 Warped Landscape
 Warped Physique
 Warped Researcher
+Warped Tusker
 Warping Wail
 Warrant // Warden
 Warren Elder

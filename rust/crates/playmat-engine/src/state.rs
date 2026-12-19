@@ -5549,6 +5549,18 @@ impl Game {
         } else {
             zone
         };
+        // `PutIntoGraveFromAnywhereSourceAbility(RevealAndShuffleIntoLibrarySourceEffect)`:
+        // Blightsteel Colossus, Darksteel Colossus, Nexus of Fate, Progenitus
+        let shuffle_to_lib = zone == Zone::Graveyard
+            && !self.obj(id).token
+            && (from != Zone::Battlefield || self.abilities_lost_at(id).is_none())
+            && self
+                .obj(id)
+                .def
+                .abilities
+                .iter()
+                .any(|a| matches!(a, AbilityDef::PutIntoGraveShuffleIntoLibraryAbility { .. }));
+        let zone = if shuffle_to_lib { Zone::Library } else { zone };
         // a spell's copy its own effect exiles (`ExileSpellEffect` moves the copy's card): it's in exile until the
         // next state check (704.5e), where a copy countered or moved any other way just leaves the stack
         let copy_exiled = from == Zone::Stack && zone == Zone::Exile && self.obj(id).flashback && self.obj(id).token;
@@ -6466,7 +6478,17 @@ impl Game {
             return;
         }
         match zone {
-            Zone::Library => self.player_mut(owner).library.push(id),
+            Zone::Library => {
+                if shuffle_to_lib {
+                    let lib = &mut self.player_mut(owner).library;
+                    lib.insert(0, id);
+                    let mut library = lib.clone();
+                    self.rng.shuffle(&mut library);
+                    self.player_mut(owner).library = library;
+                } else {
+                    self.player_mut(owner).library.push(id);
+                }
+            }
             Zone::Hand => self.player_mut(owner).hand.push(id),
             Zone::Graveyard => {
                 if self.obj(id).def.is_permanent_card() {

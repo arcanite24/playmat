@@ -8550,6 +8550,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         sources.extend(game.trigger_sources());
         let fired = game.triggers(sources, |_, src, you, t| match t {
             Trigger::Cycled => src == id,
+            Trigger::Or { ts } if ts.iter().any(|u| matches!(u, Trigger::Cycled)) => src == id,
             Trigger::YouCycle => src != id && you == seat,
             Trigger::AnyCycle => src != id,
             _ => false,
@@ -22729,7 +22730,7 @@ fn apply_each_effect(
             | EffectDef::ValgavothTerrorEaterPlayEffect
             | EffectDef::CantAttackBlockUnlessConditionSourceEffect { .. }
             | EffectDef::EntersTappedChooseColorEffect { .. }
-            | EffectDef::ChooseColorEffect
+            | EffectDef::ChooseColorEffect { .. }
             | EffectDef::LeylineOfTheGuildpactEffect
             | EffectDef::BecomesCreatureAttachedEffect { .. }
             | EffectDef::InfoEffect
@@ -26043,10 +26044,12 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                     o.marks.push(format!("mode:{chosen}"));
                     o.add_info("_modeChoice", &format!("Chosen mode: {}", chosen));
                 }
-                if matches!(e, EffectDef::EntersTappedChooseColorEffect { .. } | EffectDef::ChooseColorEffect) {
+                if matches!(e, EffectDef::EntersTappedChooseColorEffect { .. } | EffectDef::ChooseColorEffect { .. }) {
                     let mut except = None;
                     if let EffectDef::EntersTappedChooseColorEffect { except: x } = e {
                         game.obj_mut(id).tapped = true;
+                        except = x.as_deref();
+                    } else if let EffectDef::ChooseColorEffect { except: x } = e {
                         except = x.as_deref();
                     }
                     let names = ["White", "Blue", "Black", "Red", "Green"];
@@ -28096,6 +28099,28 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
         let fired = game.triggers([source], |_, _, you, t| {
             matches!(t, Trigger::DealsDamageToOpponent { only_combat, any } if (p != you || *any) && (combat || !*only_combat))
         });
+        // `DealsDamageToYouAllTriggeredAbility`: a permanent matching `filter` dealt (combat) damage to you
+        if amount > 0 && game.obj(source).zone == Zone::Battlefield {
+            let sources = game.trigger_sources();
+            let you_fired = game.triggers(sources, |g, src, you, t| {
+                matches!(
+                    t,
+                    Trigger::DealsDamageToYouAll { filter, only_combat }
+                        if p == you && (combat || !*only_combat) && g.filter_matches(filter, you, Some(src), source)
+                )
+            });
+            for mut t in you_fired {
+                if set_target_pointer(game, &t) {
+                    t.targets = vec![vec![Target::Obj(source)]];
+                    t.target_zcc = vec![vec![game.obj(source).zcc]];
+                } else if set_target_pointer_player(game, &t) {
+                    t.targets = vec![vec![Target::Player(game.obj(source).controller)]];
+                    t.target_zcc = vec![vec![0]];
+                }
+                t.x = amount;
+                game.pending.push(t);
+            }
+        }
         for mut t in fired {
             if set_target_pointer(game, &t) {
                 t.targets = vec![vec![Target::Player(p)]];

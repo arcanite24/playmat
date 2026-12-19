@@ -921,10 +921,11 @@ SIMPLE_TRIGGERS = {'EntersBattlefieldTriggeredAbility': 'enters', 'EntersBattlef
 # (nothing after it looks at which trigger it was)
 OR_PARTS = {'enters', 'attacks', 'dies', 'spell_cast', 'step_begins', 'becomes_target_of_spell', 'land_played',
             'combat_damage_to_player', 'enters_all', 'blocks', 'becomes_blocked', 'discards', 'cast_this', 'dies_all',
-            'attacks_attached', 'transforms_into', 'sacrificed', 'expend', 'draws_nth', 'turned_face_up_all'}
+            'attacks_attached', 'transforms_into', 'sacrificed', 'expend', 'draws_nth', 'turned_face_up_all',
+            'cycled'}
 
 TARGET_CONTROLLERS = {'TargetController.YOU': 'you', 'TargetController.NEXT': 'any', 'TargetController.ANY': 'any',
-                      'TargetController.OPPONENT': 'opponent'}
+                      'TargetController.OPPONENT': 'opponent', 'TargetController.TEAM': 'you'}
 
 COUNTERS = {'CounterType.FINALITY': 'finality', 'CounterType.ENLIGHTENED': 'enlightened', 'CounterType.FLYING': 'flying', 'CounterType.DEATHTOUCH': 'deathtouch',
             'CounterType.LIFELINK': 'lifelink', 'CounterType.TRAMPLE': 'trample', 'CounterType.FIRST_STRIKE': 'first strike',
@@ -1125,6 +1126,7 @@ FILTER_CLASSES = {
     'FilterAttackingCreature': [CREATURE, {'p': 'attacking'}],
     'FilterArtifactCreaturePermanent': [type_pred('ARTIFACT'), CREATURE],
     'FilterPermanent': [], 'FilterCreaturePermanent': [CREATURE], 'FilterControlledPermanent': [YOU],
+    'FilterTeamPermanent': [YOU],
     'FilterControlledCreaturePermanent': [CREATURE, YOU], 'FilterLandPermanent': [LAND],
     'FilterControlledLandPermanent': [LAND, YOU], 'FilterNonlandPermanent': [{'p': 'not', 'x': LAND}],
     'FilterArtifactPermanent': [type_pred('ARTIFACT')], 'FilterControlledArtifactPermanent': [type_pred('ARTIFACT'), YOU],
@@ -4036,7 +4038,8 @@ class Translator:
         # "gets +2/+2 until end of turn if …" with no otherwise: worked out as it resolves (`LockedInCondition`)
         if cls == 'ConditionalContinuousEffect' and len(args) == 3 \
                 and (re.fullmatch(r'new Boost(Target|Source)Effect\(-?\d+,-?\d+(,Duration\.EndOfTurn)?\)', canonical(args[0].strip()))
-                     or re.fullmatch(r'new GainAbilityTargetEffect\((new \w+Ability\(\)|\w+Ability\.getInstance\(\))(,Duration\.EndOfTurn)?\)', canonical(args[0].strip()))) \
+                     or re.fullmatch(r'new GainAbilityTargetEffect\((new \w+Ability\(\)|\w+Ability\.getInstance\(\))(,Duration\.EndOfTurn)?\)', canonical(args[0].strip()))
+                     or re.fullmatch(r'new (GainAbilityControlled|GainAbilityAll|LoseAbilityAll)Effect\(.*,Duration\.EndOfTurn(?:,[^()]+)*\)', canonical(args[0].strip()))) \
                 and (l := re.fullmatch(r'new LockedInCondition\((.*)\)', args[1].strip(), re.S)):
             return {'class': 'ConditionalOneShotEffect', 'effect': self.effect(args[0]), 'condition': self.condition(l.group(1))}
         # a spell's "+2/+2, or +4/+4 instead if …": worked out as it resolves (`LockedInCondition`)
@@ -5831,6 +5834,9 @@ class Translator:
         if cls == 'TargetPlayer' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
             n = int(args[0])
             return {'class': cls} if n == 1 else {'class': cls, 'min': n, 'max': n}
+        if cls == 'TargetPlayerOrPlaneswalker' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
+            n = int(args[0])
+            return {'class': cls} if n == 1 else {'class': cls, 'min': n, 'max': n}
         # `TargetPlayer(1, 1, false, filter)` with a filter that only names the players (Collective Effort)
         if cls == 'TargetPlayer' and len(args) == 4 and [a.strip() for a in args[:3]] == ['1', '1', 'false'] \
                 and re.fullmatch(r'[a-z]\w*', args[3].strip()) \
@@ -6500,9 +6506,19 @@ class Translator:
         # "as this enters, choose a color" (only as it enters: the engine's choice rewrites its mana abilities)
         # (a card with a handler of its own for it keeps that: Heraldic Banner)
         if cls == 'AsEntersBattlefieldAbility' and len(args) == 1 \
-                and re.fullmatch(r'new ChooseColorEffect\(Outcome\.\w+\)', canonical(args[0].strip())) \
+                and (cm := re.fullmatch(r'new ChooseColorEffect\(Outcome\.\w+(?:,"(White|Blue|Black|Red|Green)")?\)', canonical(args[0].strip()))) \
                 and not card_handlers.find(getattr(self, 'source', None), 'ChooseColorEffect', 'effect', own_only=True):
-            return {'class': 'AsEntersBattlefieldAbility', 'java': cls, 'effects': [{'class': 'ChooseColorEffect'}]}
+            eff = {'class': 'ChooseColorEffect'}
+            if cm.group(1):
+                eff['except'] = cm.group(1)
+            return {'class': 'AsEntersBattlefieldAbility', 'java': cls, 'effects': [eff]}
+        if cls == 'EntersBattlefieldAbility' and len(args) == 4 and args[1].strip() == 'null' and args[3].strip() == 'null' \
+                and (cm := re.fullmatch(r'new ChooseColorEffect\(Outcome\.\w+(?:,"(White|Blue|Black|Red|Green)")?\)', canonical(args[0].strip()))) \
+                and not card_handlers.find(getattr(self, 'source', None), 'ChooseColorEffect', 'effect', own_only=True):
+            eff = {'class': 'ChooseColorEffect'}
+            if cm.group(1):
+                eff['except'] = cm.group(1)
+            return {'class': 'AsEntersBattlefieldAbility', 'java': cls, 'effects': [eff]}
         if cls == 'EntersBattlefieldTappedAsItEntersChooseColorAbility' and not args:
             return {'class': 'AsEntersBattlefieldAbility', 'java': cls, 'effects': [{'class': 'EntersTappedChooseColorEffect'}]}
         # "choose a color other than red" (the Thriving lands)
@@ -8303,6 +8319,28 @@ class Translator:
             return out({'e': 'cycled'}, args[0], n == 2 and flag(args[1]))
         if cls == 'CycleAllTriggeredAbility' and n == 2:
             return out({'e': 'any_cycle'}, args[0], flag(args[1]))
+        if cls == 'PutIntoGraveFromAnywhereSourceAbility' and n == 1 \
+                and canonical(args[0]) == 'new RevealAndShuffleIntoLibrarySourceEffect()':
+            return {
+                'class': 'PutIntoGraveShuffleIntoLibraryAbility',
+                'java': cls,
+                'rule': "If {this} would be put into a graveyard from anywhere, reveal {this} and shuffle it into its owner's library instead.",
+            }
+        if cls == 'DealsDamageToYouAllTriggeredAbility':
+            if n == 3:
+                filt, eff, opt, only_combat, tp = self.filter(args[0]), args[1], False, flag(args[2]), 'SetTargetPointer.PERMANENT'
+            elif n == 6 and args[0] == 'Zone.BATTLEFIELD':
+                filt, eff, opt, only_combat, tp = self.filter(args[1]), args[2], flag(args[3]), flag(args[4]), args[5]
+            else:
+                tp = None
+            if tp in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER'):
+                on = {'e': 'deals_damage_to_you_all', 'filter': filt}
+                if only_combat:
+                    on['only_combat'] = True
+                a = out(on, eff, opt, tp == 'SetTargetPointer.PERMANENT')
+                if tp == 'SetTargetPointer.PLAYER':
+                    a['set_target_pointer_player'] = True
+                return a
         if cls == 'SacrificeIfCastAtInstantTimeTriggeredAbility' and n == 0:
             return {
                 'class': 'TriggeredAbility',
