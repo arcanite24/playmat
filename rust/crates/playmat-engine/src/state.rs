@@ -970,6 +970,9 @@ pub struct StackItem {
     pub exiled_hand_zcc: Option<u32>,
     /// the attachment (and its zone-change count) that granted this ability (`GainAbilityWithAttachmentEffect`)
     pub attached_source: Option<(ObjId, u32)>,
+    /// the creature (and its zone-change count) that dealt combat damage to a player for
+    /// `Trigger::CombatDamageToPlayerAll`
+    pub combat_damager: Option<(ObjId, u32)>,
 }
 
 /// An ability a resolved effect gave one object.
@@ -1099,6 +1102,7 @@ impl StackItem {
             exiled_hand_zcc: None,
             from_delayed: None,
             attached_source: None,
+            combat_damager: None,
         }
     }
 }
@@ -3608,6 +3612,7 @@ impl Game {
                         // it gone)
                         // (a transformed one's face: Wayward Disciple dying, its card Pious Evangel again)
                         let def = (o.until_end_of_turn_def.is_some()
+                            || o.printed_def.is_some()
                             || room
                             || o.land_type_base.is_some()
                             || (o.front.is_some() && o.zone == Zone::Battlefield))

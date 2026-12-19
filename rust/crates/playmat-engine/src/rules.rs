@@ -29575,6 +29575,7 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
                     _ => None,
                 };
                 if let Some(damaged) = all {
+                    t.combat_damager = Some((source, game.obj(source).zcc));
                     if set_target_pointer(game, &t) {
                         t.targets = vec![vec![Target::Obj(source)]];
                         t.target_zcc = vec![vec![game.obj(source).zcc]];
