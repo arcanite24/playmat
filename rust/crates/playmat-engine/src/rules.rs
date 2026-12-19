@@ -151,6 +151,13 @@ fn advance(game: &mut Game, step: Step) -> Option<Step> {
     if next.is_some_and(|n| phase_of(n) == phase) || step == Step::Cleanup {
         return next;
     }
+    if next == Some(Step::BeginCombat) {
+        let active = game.active.unwrap_or(0);
+        if let Some(pos) = game.skip_combat.iter().position(|(s, _)| *s == active) {
+            game.skip_combat.remove(pos);
+            return Some(Step::PostcombatMain);
+        }
+    }
     if phase == Step::BeginCombat && game.resume_step.is_none() {
         game.combat_phase_done = true;
     }
@@ -2518,6 +2525,13 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
         }
         // cycling works from hand, everything else on the battlefield
         if a.from_hand() != (o.zone == Zone::Hand) || a.from_graveyard() != (o.zone == Zone::Graveyard) {
+            continue;
+        }
+        if matches!(a, AbilityDef::ForecastAbility { .. })
+            && (game.step != Some(Step::Upkeep)
+                || game.active != Some(seat)
+                || game.activated_this_turn.contains(&(id, i)))
+        {
             continue;
         }
         if let AbilityDef::GraveyardActivatedAbility { condition, .. } = a {
@@ -8172,8 +8186,14 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     let attached = game.obj(id).granted_attachments.iter().find(|(k, _, _)| *k == index).map(|&(_, s, z)| (s, z));
     // (a permanent's ability whose cost exiles it: `getPermanentOrLKIBattlefield` still finds it, as it was)
     let on_battlefield = game.obj(id).zone == Zone::Battlefield;
-    if let AbilityDef::LimitedTimesPerTurnActivatedAbility { .. } = def.abilities[index] {
+    if matches!(
+        def.abilities[index],
+        AbilityDef::LimitedTimesPerTurnActivatedAbility { .. } | AbilityDef::ForecastAbility { .. }
+    ) {
         game.activated_this_turn.push((id, index));
+    }
+    if matches!(def.abilities[index], AbilityDef::ForecastAbility { .. }) {
+        game.revealed.push(crate::state::Revealed { source: id, zcc, paren: false, cards: vec![(id, Zone::Hand)] });
     }
     if let AbilityDef::PowerUpAbility { .. } = def.abilities[index] {
         game.obj_mut(id).powered_up = game.obj(id).powered_up.saturating_add(1);
@@ -23113,6 +23133,92 @@ fn apply_each_effect(
             EffectDef::CastAsThoughItHadFlashThisTurnEffect { filter } => {
                 game.flash_eot.push((controller, filter.clone(), source.0));
             }
+            EffectDef::DamageEachOtherOpponentThatMuchEffect => {
+                // In 2-player games there are no other opponents.
+                let _ = (legal, item, source, controller);
+            }
+            EffectDef::RemoveFromCombatSourceEffect => {
+                let (src, zcc) = source;
+                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
+                    remove_from_combat(game, src);
+                }
+            }
+            EffectDef::SkipCombatStepEffect { eot } => {
+                let target_p = match legal.first().and_then(|l| l.first()).copied() {
+                    Some(Target::Player(p)) => p,
+                    _ => match item.targets.first().and_then(|l| l.first()).copied() {
+                        Some(Target::Player(p)) => p,
+                        _ => controller,
+                    },
+                };
+                game.skip_combat.push((target_p, *eot));
+            }
+            EffectDef::DoUnlessAnyPlayerPaysEffect { effects, cost, generic_amount, prompt } => {
+                let mut costs = cost.clone();
+                if let Some(g_amt) = generic_amount {
+                    let n = v!(g_amt).max(0);
+                    if n > 0 {
+                        costs.push(CostDef::ManaCost { cost: format!("{{{n}}}") });
+                    }
+                }
+                let msg = if prompt.is_empty() { "Pay cost to prevent effect?".to_string() } else { prompt.clone() };
+                let mut paid = false;
+                for offset in 0..game.seats() {
+                    let payer = (controller + offset) % game.seats();
+                    if game.player(payer).lost {
+                        continue;
+                    }
+                    let can = costs
+                        .iter()
+                        .all(|c| matches!(c, CostDef::ManaCost { .. }) || can_pay_cost(game, payer, source.0, c));
+                    if can {
+                        if let Some(true) = choose_use(game, d, payer, &msg) {
+                            // XMage does not roll back tapped lands if a player cancels paying mana here.
+                            if costs.iter().all(|c| pay_cost(game, d, payer, source.0, c)) {
+                                paid = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if !paid {
+                    apply_effects(game, d, item, effects, legal, source);
+                }
+            }
+            EffectDef::MustBlockSourceTargetEffect => {
+                let (src, _) = source;
+                if let Some(Target::Obj(o)) = legal.first().and_then(|l| l.first()).copied() {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        let zcc = game.obj(o).zcc;
+                        game.must_block_from.push((o, zcc, src));
+                    }
+                }
+            }
+            EffectDef::KinshipEffect { effects } => {
+                let (src, zcc) = source;
+                if let Some(top) = game.player(controller).library.first().copied() {
+                    let shares = game.obj(top).def.subtypes.iter().any(|s| {
+                        !crate::card::NON_CREATURE_TYPES.contains(&s.as_str())
+                            && game.obj(src).zone == Zone::Battlefield
+                            && game.obj(src).zcc == zcc
+                            && game.has_subtype(src, s)
+                    });
+                    if shares {
+                        let Some(yes) = choose_use(game, d, controller, "Reveal the top card of your library?") else {
+                            return;
+                        };
+                        if yes {
+                            game.revealed.push(crate::state::Revealed {
+                                source: src,
+                                zcc,
+                                paren: false,
+                                cards: vec![(top, Zone::Library)],
+                            });
+                            apply_effects(game, d, item, effects, legal, source);
+                        }
+                    }
+                }
+            }
             EffectDef::TakeTheInitiativeEffect => {
                 let p = match legal.first().and_then(|l| l.first()).copied() {
                     Some(Target::Player(p)) => p,
@@ -29007,6 +29113,12 @@ fn forcing_attackers(game: &Game, b: ObjId) -> Vec<ObjId> {
             out.push(a);
         }
     };
+    let bz = game.obj(b).zcc;
+    for &(blk, zcc, src) in &game.must_block_from {
+        if blk == b && zcc == bz {
+            add(src, &mut out);
+        }
+    }
     for src in game.battlefield.iter().copied() {
         if game.entering_obj == Some(src) {
             continue;
@@ -29839,6 +29951,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.prevent_to_target.clear();
     end_control(game, true);
     game.must_block_from.clear();
+    game.skip_combat.retain(|(_, eot)| !*eot);
     game.extra_blocks.clear();
     game.requirements.clear();
     game.exile_if_dies.clear();

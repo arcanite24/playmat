@@ -1410,6 +1410,8 @@ pub struct Game {
     pub prevent_next_from_chosen: Vec<(ObjId, u32, Option<Seat>, bool, bool, Seat, u32)>,
     /// `SkipNextTurnSourceEffect`: seats whose next turn is skipped (one entry per turn)
     pub skip_turns: Vec<Seat>,
+    /// `SkipCombatStepEffect`: `(seat, end_of_turn)` whose next combat phase is skipped
+    pub skip_combat: Vec<(Seat, bool)>,
     /// `CastAsThoughItHadFlashAllEffect(Duration.EndOfTurn, filter)`: `(seat, filter, source)`
     pub flash_eot: Vec<(Seat, Filter, ObjId)>,
     /// `MaximumHandSizeControllerEffect(Duration.UntilYourNextTurn)`: `(affected, mod_kind, amount, source_controller)`
@@ -2012,6 +2014,7 @@ impl Game {
             prevent_combat_from: Vec::new(),
             prevent_next_from_chosen: Vec::new(),
             skip_turns: Vec::new(),
+            skip_combat: Vec::new(),
             flash_eot: Vec::new(),
             max_hand_mods: Vec::new(),
             no_lifegain_turn: None,
@@ -4407,6 +4410,9 @@ impl Game {
                         o.lki_counters.iter().filter(|(c, _)| c == counter).map(|c| c.1).sum()
                     }
                 }
+                Value::PlayerCounters { counter } => {
+                    self.player(you).counters.iter().filter(|(c, _)| c == counter).map(|(_, n)| *n).sum()
+                }
                 Value::AurasAttached => self
                     .battlefield
                     .iter()
@@ -4895,6 +4901,11 @@ impl Game {
                     .all(|s| mine > self.player(s).hand.len())
             }
             Condition::BeforeBlockersAreDeclared => self.step.is_some_and(|s| s < Step::DeclareBlockers),
+            Condition::ControlCommander => self
+                .player(you)
+                .commanders
+                .iter()
+                .any(|c| self.obj(*c).zone == Zone::Battlefield && self.obj(*c).controller == you),
         }
     }
 
@@ -5196,7 +5207,7 @@ impl Game {
         }
         // +1/+1 counters change only a creature's power and toughness (a Vehicle's, while it's crewed)
         if self.has_type(id, CardType::Creature) {
-            let counters = o.counter("+1/+1") - o.counter("-1/-1");
+            let counters = o.counter("+1/+1") - o.counter("-1/-1") + 2 * o.counter("+2/+2");
             p += counters;
             t += counters;
         }

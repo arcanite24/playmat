@@ -1661,6 +1661,8 @@ pub enum Condition {
     MoreCardsInHandThanOpponents,
     /// `BeforeBlockersAreDeclaredCondition`: current step is before declare blockers
     BeforeBlockersAreDeclared,
+    /// `ControlYourCommanderCondition`: you control a commander on the battlefield
+    ControlCommander,
     /// `FreerunningAbility`: you dealt combat damage to a player this turn with an Assassin
     Freerunning,
     /// `ProwlAbility`: you dealt combat damage to a player this turn with a creature sharing a subtype with source
@@ -2207,6 +2209,10 @@ pub enum Value {
     },
     /// counters of a kind on the source while it's on the battlefield
     SourceCounters {
+        counter: String,
+    },
+    /// counters of a kind on the controller (`CountersControllerCount`)
+    PlayerCounters {
         counter: String,
     },
     /// minus a value (`-X`)
@@ -4259,6 +4265,31 @@ pub enum EffectDef {
     CastAsThoughItHadFlashThisTurnEffect {
         filter: Filter,
     },
+    /// `DamageEachOtherOpponentThatMuchEffect`: deals stored damage to each opponent other than the target
+    DamageEachOtherOpponentThatMuchEffect,
+    /// `RemoveFromCombatSourceEffect`: removes the source from combat
+    RemoveFromCombatSourceEffect,
+    /// `SkipCombatStepEffect`: target player skips their next combat phase
+    SkipCombatStepEffect {
+        #[serde(default)]
+        eot: bool,
+    },
+    /// `DoUnlessAnyPlayerPaysEffect`: any player may pay to prevent the effects
+    DoUnlessAnyPlayerPaysEffect {
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        generic_amount: Option<Amount>,
+        #[serde(default)]
+        prompt: String,
+    },
+    /// `ProvokeRequirementEffect`: target creature must block the source this turn if able
+    MustBlockSourceTargetEffect,
+    /// `KinshipBaseEffect`: look at top card of library; if it shares a creature type with source, may reveal and run effects
+    KinshipEffect {
+        effects: Vec<EffectDef>,
+    },
     /// `SkipDrawStepEffect`: skip your draw step
     SkipDrawStepEffect,
     /// `GoadAttachedEffect`: attached creature is goaded
@@ -6242,6 +6273,15 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// `ForecastAbility`: activate from hand only during your upkeep and only once each turn
+    ForecastAbility {
+        cost: Vec<CostDef>,
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        #[serde(default)]
+        rule: String,
+    },
     /// umbra armor: if the enchanted creature would be destroyed, its damage is removed and this Aura is destroyed
     UmbraArmorAbility,
     /// an adventurer card's adventure spell (its first ability; the card's own spell is the second)
@@ -6708,6 +6748,7 @@ impl AbilityDef {
             AbilityDef::ChannelAbility { effects, cost, targets, rule, sorcery, .. } => {
                 Some((rule, effects, targets, cost, *sorcery))
             }
+            AbilityDef::ForecastAbility { effects, cost, targets, rule } => Some((rule, effects, targets, cost, false)),
             AbilityDef::NinjutsuAbility { effects, cost, rule } => Some((rule, effects, &[], cost, false)),
             // a special action (no stack): `rules::play` turns it face up
             AbilityDef::TurnFaceUpAbility { costs, .. } => Some(("", &[], &[], costs, false)),
@@ -6753,6 +6794,7 @@ impl AbilityDef {
             self,
             AbilityDef::CyclingAbility { .. }
                 | AbilityDef::ChannelAbility { .. }
+                | AbilityDef::ForecastAbility { .. }
                 | AbilityDef::NinjutsuAbility { .. }
                 | AbilityDef::GiveManaAbilityAndCastSourceAbility { .. }
         )

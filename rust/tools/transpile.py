@@ -930,7 +930,7 @@ COUNTERS = {'CounterType.FINALITY': 'finality', 'CounterType.ENLIGHTENED': 'enli
             'CounterType.LIFELINK': 'lifelink', 'CounterType.TRAMPLE': 'trample', 'CounterType.FIRST_STRIKE': 'first strike',
             'CounterType.DOUBLE_STRIKE': 'double strike', 'CounterType.MENACE': 'menace', 'CounterType.VIGILANCE': 'vigilance',
             'CounterType.REACH': 'reach', 'CounterType.HEXPROOF': 'hexproof', 'CounterType.HASTE': 'haste',
-            'CounterType.P1P1': '+1/+1', 'CounterType.BRICK': 'brick', 'CounterType.VELOCITY': 'velocity', 'CounterType.PAGE': 'page', 'CounterType.BLIGHT': 'blight', 'CounterType.LOYALTY': 'loyalty', 'CounterType.STUN': 'stun',
+            'CounterType.P1P1': '+1/+1', 'CounterType.P2P2': '+2/+2', 'CounterType.BRICK': 'brick', 'CounterType.VELOCITY': 'velocity', 'CounterType.PAGE': 'page', 'CounterType.BLIGHT': 'blight', 'CounterType.LOYALTY': 'loyalty', 'CounterType.STUN': 'stun',
             'CounterType.SHIELD': 'shield', 'CounterType.CHARGE': 'charge',
             'CounterType.EXPERIENCE': 'experience', 'CounterType.LEVEL': 'level',
             'CounterType.M1M1': '-1/-1', 'CounterType.INDESTRUCTIBLE': 'indestructible', 'CounterType.LORE': 'lore'}
@@ -967,6 +967,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'YouControlALegendaryCreatureCondition.instance': {'c': 'permanents', 'filter': [{'p': 'type', 't': 'CREATURE'}, {'p': 'supertype', 's': 'LEGENDARY'}, {'p': 'controller', 'who': 'you'}], 'cmp': 'OR_GREATER', 'n': 1},
               'MoreCardsInHandThanOpponentsCondition.instance': {'c': 'more_cards_in_hand_than_opponents'},
               'BeforeBlockersAreDeclaredCondition.instance': {'c': 'before_blockers_are_declared'},
+              'ControlYourCommanderCondition.instance': {'c': 'control_commander'},
               'IsStepCondition.getMyUpkeep()': {'c': 'is_step', 'step': 'UPKEEP', 'only_yours': True},
               'CastFromHandSourcePermanentCondition.instance': {'c': 'cast_from_hand'},
               'ManaWasSpentCondition.WHITE': {'c': 'mana_color_spent', 'color': 'W', 'n': 1},
@@ -2011,8 +2012,12 @@ class Translator:
         if (m := re.fullmatch(r'new PermanentsTargetOpponentControlsCount\((.*)\)', arg)) and balanced(arg[4:]):
             return {'v': 'target_player_permanents', 'filter': self.filter(m.group(1))}
         # (`TargetManaValue.CARD` since the 23 Nov upstream merge: the first target card's own mana value, Reanimate)
-        if arg in ('TargetManaValue.instance', 'TargetManaValue.CARD'):
+        if arg in ('TargetManaValue.instance', 'TargetManaValue.CARD', 'TargetManaValue.CREATURE'):
             return {'v': 'target_mana_value'}
+        if (m := re.fullmatch(r'new CountersControllerCount\((CounterType\.\w+)\)', arg)) and m.group(1) in COUNTERS:
+            return {'v': 'player_counters', 'counter': COUNTERS[m.group(1)]}
+        if arg == 'SourceControllerCountersCount.EXPERIENCE':
+            return {'v': 'player_counters', 'counter': 'experience'}
         if arg == 'InstantSorceryExileGraveyardCount.instance':
             return {'v': 'instant_sorcery_exile_graveyard'}
         if arg in ('CardsInControllerHandCount.ANY', 'CardsInControllerHandCount.ANY_SINGULAR'):
@@ -4807,17 +4812,25 @@ class Translator:
                 std_texts = {
                     'new DestroyTargetEffect()': 'destroy that creature',
                     'new DestroyTargetEffect(true)': 'destroy that creature. It can\'t be regenerated',
+                    'new DestroyTargetEffect("destroy that creature at end of combat")': 'destroy that creature at end of combat',
                     'new DestroySourceEffect()': 'destroy {this}',
                     'new SacrificeSourceEffect()': 'sacrifice {this}',
                     'new ReturnToHandTargetEffect()': 'return that creature to its owner\'s hand',
+                    'new ReturnToHandSourceEffect(true)': 'return {this} to its owner\'s hand',
                     'new ExileTargetEffect()': 'exile it',
                     'new SacrificeTargetEffect()': 'sacrifice it',
+                    'new PhaseOutTargetEffect()': 'it phases out',
+                    'new AddCountersSourceEffect(CounterType.P1P1.createInstance())': 'put a +1/+1 counter on {this}',
+                    'new AddCountersSourceEffect(CounterType.M1M1.createInstance())': 'put a -1/-1 counter on {this}',
                 }
                 t = re.fullmatch(r'(new \w+\(.*\))\.setText\("([^"]*)"\)', inner, re.S)
                 if t and balanced(t.group(1)):
                     text = t.group(2)
                 elif canonical(inner) in std_texts:
                     text = std_texts[canonical(inner)]
+                elif (dm := re.fullmatch(r'new DamageTargetEffect\((\d+)\)(?:\.withTargetDescription\("([^"]*)"\))?', canonical(inner))):
+                    text = '{this} deals %s damage to %s' % (dm.group(1), dm.group(2) or 'it')
+                    inner = 'new DamageTargetEffect(%s)' % dm.group(1)
                 elif (c := re.fullmatch(r'new (\w+)\(\)', inner)):
                     text = class_static_text(getattr(self, 'source', None), c.group(1))
                 elif (c := re.fullmatch(r'new ExileAndReturnSourceEffect\(PutCards\.(BATTLEFIELD|BATTLEFIELD_TRANSFORMED),'
@@ -5092,6 +5105,25 @@ class Translator:
             return {'class': 'SearchLibraryAndExileTargetEffect', 'amount': int(args[0].strip()), 'up_to': args[1].strip() == 'true'}
         if cls == 'EnterBattlefieldPayCostOrPutGraveyardEffect' and len(args) == 1:
             return {'class': 'EnterBattlefieldPayCostOrPutGraveyardEffect', 'cost': [self.cost(args[0])]}
+        if cls == 'DamageEachOtherOpponentThatMuchEffect' and not args:
+            return {'class': 'DamageEachOtherOpponentThatMuchEffect'}
+        if cls == 'RemoveFromCombatSourceEffect' and not args:
+            return {'class': 'RemoveFromCombatSourceEffect'}
+        if cls == 'SkipCombatStepEffect' and len(args) == 1:
+            return {'class': 'SkipCombatStepEffect', 'eot': args[0].strip() == 'Duration.EndOfTurn'}
+        if cls == 'DoUnlessAnyPlayerPaysEffect' and len(args) in (2, 3):
+            eff = self.effect(args[0])
+            c_raw = args[1].strip()
+            prompt = args[2].strip()[1:-1] if len(args) == 3 and text(args[2].strip()) else ''
+            if len(args) == 2 and (re.fullmatch(r'new \w+Value\(.*\)|[\w.]+\.instance', c_raw) or c_raw.startswith('new ')):
+                try:
+                    c = self.cost(c_raw)
+                    return {'class': 'DoUnlessAnyPlayerPaysEffect', 'effects': [eff], 'cost': [c], 'prompt': prompt}
+                except Unsupported:
+                    amt = self.amount(c_raw)
+                    return {'class': 'DoUnlessAnyPlayerPaysEffect', 'effects': [eff], 'generic_amount': amt, 'prompt': prompt}
+            c = self.cost(c_raw)
+            return {'class': 'DoUnlessAnyPlayerPaysEffect', 'effects': [eff], 'cost': [c], 'prompt': prompt}
         if cls == 'DoIfClashWonEffect' and len(args) in (1, 2):
             tp = len(args) == 2 and args[1].strip() == 'true'
             return {'class': 'DoIfClashWonEffect', 'effect': self.effect(args[0]), 'set_target_pointer': tp}
@@ -6478,6 +6510,50 @@ class Translator:
         if cls == 'LandwalkAbility' and len(args) in (1, 2):
             flt = self.filter(args[0])
             return {'class': 'LandwalkAbility', 'filter': flt}
+        if cls == 'ProvokeAbility' and len(args) in (0, 1):
+            rule = args[0].strip()[1:-1] if len(args) == 1 and text(args[0].strip()) else \
+                'Provoke <i>(Whenever this attacks, you may have target creature defending player controls untap and block it if able.)</i>'
+            return {
+                'class': 'TriggeredAbility',
+                'java': 'ProvokeAbility',
+                'on': {'e': 'attacks'},
+                'optional': True,
+                'targets': [{'class': 'TargetPermanent', 'filter': [{'p': 'type', 't': 'CREATURE'}, {'p': 'controller', 'who': 'opponent'}]}],
+                'effects': [{'class': 'UntapTargetEffect'}, {'class': 'MustBlockSourceTargetEffect'}],
+                'rule': rule,
+            }
+        if cls == 'BountyAbility' and len(args) in (1, 2, 3):
+            eff = self.effect(args[0])
+            opt = len(args) >= 2 and args[1].strip() == 'true'
+            return {
+                'class': 'TriggeredAbility',
+                'java': 'BountyAbility',
+                'on': {'e': 'dies_all', 'filter': [{'p': 'type', 't': 'CREATURE'}, {'p': 'controller', 'who': 'opponent'}, {'p': 'counter', 'name': 'bounty', 'n': 1}], 'include_self': True},
+                'optional': opt,
+                'effects': [eff],
+                'rule': '<i>Bounty</i> &mdash; Whenever a creature an opponent controls with a bounty counter on it dies, do its effect.',
+            }
+        if cls == 'KinshipAbility' and len(args) == 1:
+            eff = self.effect(args[0])
+            return {
+                'class': 'TriggeredAbility',
+                'java': 'KinshipAbility',
+                'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'you'},
+                'optional': True,
+                'effects': [{'class': 'KinshipEffect', 'effects': [eff]}],
+                'rule': '<i>Kinship</i> &mdash; At the beginning of your upkeep, you may look at the top card of your library. If it shares a creature type with {this}, you may reveal it.',
+            }
+        if cls == 'ForecastAbility' and len(args) == 2:
+            eff = self.effect(args[0])
+            c = self.cost(args[1])
+            ctext = c.get('cost', '') if isinstance(c, dict) else ''
+            return {
+                'class': 'ForecastAbility',
+                'cost': [c],
+                'effects': [eff],
+                'targets': [],
+                'rule': 'Forecast &mdash; ' + ctext + ' <i>(Activate only during your upkeep and only once each turn.)</i>',
+            }
         if cls == 'LevelUpAbility' and len(args) == 1:
             mc = self.cost(args[0])
             if mc.get('class') != 'ManaCost':
