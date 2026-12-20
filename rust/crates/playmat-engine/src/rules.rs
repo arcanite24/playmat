@@ -1524,6 +1524,9 @@ fn win_game(game: &mut Game, seat: Seat) {
 /// One `DRAW_CARD` event; `applied`: the replacement effects (their sources) already applied to it.
 fn draw_one(game: &mut Game, seat: Seat, applied: &[ObjId]) {
     {
+        if cards::cant_draw(game, seat) {
+            return;
+        }
         // Narset, Parter of Veils: each opponent can't draw more than one card each turn
         if game.player(seat).drawn >= 1
             && game.any_static(|g, src, e| {
@@ -2895,6 +2898,10 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         CostDef::PayLifeCost { amount } => game.player(seat).life >= *amount,
         CostDef::PayLifeSourcePowerCost => game.player(seat).life >= source_power(game, id),
         CostDef::MillCardsCost { amount } => game.player(seat).library.len() >= *amount,
+        CostDef::CardCost { handler, args, filters } => {
+            let cx = cards::PayCostCx { seat, source: id, args, filters };
+            (handler.fns().can_pay)(game, &cx)
+        }
         CostDef::PayEnergyCost { amount } => energy(game, seat) >= *amount,
         CostDef::RevealDragonFromHandCost => true,
         CostDef::RevealTargetFromHandCost { filter, min, .. } => {
@@ -10322,6 +10329,12 @@ fn pay_cost_att(
                 game.move_to(c, Zone::Graveyard);
             }
         }
+        CostDef::CardCost { handler, args, filters } => {
+            let cx = cards::PayCostCx { seat, source: id, args, filters };
+            if !matches!((handler.fns().pay)(game, d, &cx), Some(true)) {
+                return false;
+            }
+        }
         CostDef::PayEnergyCost { amount } => add_energy(game, seat, -*amount),
         CostDef::RevealTargetFromHandCost { filter, min, max } => {
             let hand = game.player(seat).hand.clone();
@@ -10717,6 +10730,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::MillCardsCost { amount } => {
             format!("mill {amount} card{}", if *amount == 1 { "" } else { "s" })
         }
+        CostDef::CardCost { .. } => String::new(),
         CostDef::WaterbendCost { amount } => format!("waterbend {{{amount}}}"),
         CostDef::ReturnToHandChosenControlledPermanentCost { filter, amount } => {
             format!("return {} to your hand", filter_phrase(filter, *amount, false))
@@ -16330,9 +16344,11 @@ fn apply_each_effect(
                         amount: n,
                         target: Some(source.0),
                         combat: def.is(CardType::Creature),
+                        token: Some(token.clone()),
                         ..cards::Event::new(cards::EventType::CreateToken, controller)
                     };
-                    if cards::replace_event(game, &mut ev, 0) {
+                    let Some(replaced) = cards::replace_event_d(game, d, &mut ev, 0) else { return };
+                    if replaced {
                         n = 0;
                     } else {
                         n = ev.amount.max(0);
@@ -26524,8 +26540,18 @@ fn regenerate(game: &mut Game, id: ObjId) -> bool {
         .eot_effects
         .iter()
         .any(|(e, _, _)| matches!(e, EffectDef::CantRegenerateTargetEffect { target: Some(t) } if *t == (id, zcc)))
+        || cards::cant_regenerate(game, id)
     {
         return false;
+    }
+    if cards::any_replacement(game, cards::EventType::Regenerate) {
+        let mut ev = cards::Event {
+            target: Some(id),
+            ..cards::Event::new(cards::EventType::Regenerate, game.obj(id).controller)
+        };
+        if cards::replace_event(game, &mut ev, 0) {
+            return false;
+        }
     }
     tap(game, id);
     let (attacking, blocking) = {
@@ -28467,6 +28493,7 @@ fn counters_added_triggers(game: &mut Game) {
 fn state_triggers(game: &mut Game) {
     let sources: Vec<ObjId> = game.battlefield.to_vec();
     let fired = game.triggers(sources, |g, src, you, t| match t {
+        Trigger::State => true,
         Trigger::SourceCountersAtLeast { counter, n } => g.obj(src).counter(counter) >= *n,
         Trigger::ControlsPermanents { filter, cmp, n } => {
             let count = g
@@ -29725,9 +29752,25 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
             if src_infect {
                 add_poison(game, s, amount);
             } else {
-                lose_life_by(game, s, amount, Some(source), combat);
-                if combat && amount > 0 {
-                    game.player_mut(s).life_lost_combat += amount;
+                let mut loss = amount;
+                if loss > 0 && cards::any_replacement(game, cards::EventType::DamageCausesLifeLoss) {
+                    let mut ev = cards::Event {
+                        source: Some(source),
+                        amount: loss,
+                        combat,
+                        ..cards::Event::new(cards::EventType::DamageCausesLifeLoss, s)
+                    };
+                    if cards::replace_event(game, &mut ev, 0) {
+                        loss = 0;
+                    } else {
+                        loss = ev.amount.max(0);
+                    }
+                }
+                if loss > 0 {
+                    lose_life_by(game, s, loss, Some(source), combat);
+                    if combat {
+                        game.player_mut(s).life_lost_combat += loss;
+                    }
                 }
             }
             if amount > 0 {
@@ -30324,6 +30367,7 @@ pub fn gain_life(game: &mut Game, seat: Seat, amount: i32) {
             matches!(e, EffectDef::CantGainLifeAllEffect)
                 || matches!(e, EffectDef::CantGainLifeOpponentsEffect) && g.obj(src).controller != seat
         })
+        || cards::cant_gain_life(game, seat)
     {
         return;
     }
@@ -30427,7 +30471,8 @@ pub fn can_attack(game: &Game, seat: Seat, id: ObjId) -> bool {
         && o.attacking.is_none()
         && (!o.sick || game.has_ability(id, &AbilityDef::HasteAbility))
         && (!game.has_ability(id, &AbilityDef::DefenderAbility)
-            || game.has_ability(id, &AbilityDef::CanAttackAsThoughNoDefenderAbility))
+            || game.has_ability(id, &AbilityDef::CanAttackAsThoughNoDefenderAbility)
+            || cards::no_defender(game, id))
         && !game.cant_attack_or_block(id)
         && !game.cant_attack_alone(id)
         && !game.has_ability(id, &AbilityDef::CantAttackAbility)
@@ -31237,6 +31282,10 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                             && min_blocked_by(game, *a) < 2
                             && (!max_blocked_by_one(game, *a) || live_blockers(game, *a).is_empty())
                     })
+                    || (o.controller == seat
+                        && !o.tapped
+                        && o.blocking.is_empty()
+                        && attacking.iter().any(|a| can_block(game, *b, *a) && cards::must_block(game, *b, *a)))
             });
         }
         // the creatures forced to block (`creatureMustBlockAttackers`): each blocks one of the attackers forcing it

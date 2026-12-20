@@ -282,6 +282,11 @@ pub(crate) enum EventType {
     Proliferate,
     /// `ROLL_DICE`: `player` would roll `amount` dice; change `amount` or return "replaced".
     RollDice,
+    /// `REGENERATE`: the permanent `target`, controlled by `player`, would regenerate; return "replaced" to stop it.
+    Regenerate,
+    /// `DAMAGE_CAUSES_LIFE_LOSS`: `amount` damage from `source` would cause `player` to lose life; change `amount`
+    /// or return "replaced" to stop the life loss.
+    DamageCausesLifeLoss,
 }
 
 /// The event a replacement handler sees and may change (Java's `GameEvent`)
@@ -311,6 +316,8 @@ pub(crate) struct Event {
     /// `TappedForMana`: the mana it produces (`ManaEvent.getMana()`), which a `replace` may change (Virtue of
     /// Strength's three times as much); `colorless` wins over it
     pub mana: Option<crate::card::Mana>,
+    /// `CreateToken`: the token definition being created (if available)
+    pub token: Option<crate::card::TokenDef>,
 }
 
 impl Event {
@@ -329,6 +336,7 @@ impl Event {
             colorless: None,
             counter: None,
             mana: None,
+            token: None,
         }
     }
 }
@@ -375,11 +383,14 @@ pub(crate) type ReplacesFn = fn(&Game, &StaticCx, &Event) -> bool;
 /// `replaceEvent(event, source, game)`: true when the event is replaced (it doesn't happen), false when it goes on
 /// as changed
 pub(crate) type ReplaceFn = fn(&mut Game, &StaticCx, &mut Event) -> bool;
+/// Decider-capable `replaceEvent`: returns `None` when the decider stopped.
+pub(crate) type ReplaceDFn = fn(&mut Game, &mut dyn Decider, &StaticCx, &mut Event) -> Option<bool>;
 
 pub(crate) struct Replacement {
     pub events: &'static [EventType],
     pub applies: ReplacesFn,
     pub replace: ReplaceFn,
+    pub replace_d: Option<ReplaceDFn>,
 }
 
 /// `CostModificationType`: the order cost changes apply in
@@ -445,6 +456,22 @@ pub(crate) struct Restriction {
     /// `applies(permanent)`: the attacker for `CantBeBlocked` and `CantAttack`, the blocker for `CantBlock`
     pub applies: AffectsFn,
     pub restrict: &'static [Restrict],
+}
+
+/// What a requirement forces (Java's `RequirementEffect` methods), for a permanent it applies to
+#[allow(dead_code, clippy::enum_variant_names)]
+pub(crate) enum Require {
+    /// `mustAttack`: creature `id` must attack each combat if able
+    MustAttack(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `mustBlock`: creature `blocker` must block `attacker` if able
+    MustBlock(fn(&Game, &StaticCx, ObjId, ObjId) -> bool),
+    /// `mustAttackDefender`: creature `id` must attack the returned player if able
+    MustAttackPlayer(fn(&Game, &StaticCx, ObjId) -> Option<Seat>),
+}
+
+pub(crate) struct RequirementHook {
+    pub applies: AffectsFn,
+    pub require: &'static [Require],
 }
 
 /// What a rule-modifying effect stops (Java's `ContinuousRuleModifyingEffect` event types: each a "can't")
@@ -514,6 +541,12 @@ pub(crate) enum Rule {
     /// determined by its power rather than its toughness (Zilortha, Strength Incarnate), read by the state-based
     /// actions (`max(power, 1)`) and `Permanent.getLethalDamage` (power)
     LethalByPower(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `REGENERATE`: permanent `id` can't be regenerated
+    CantRegenerate(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `DRAW_CARD`: `seat` can't draw cards
+    CantDraw(fn(&Game, &StaticCx, Seat) -> bool),
+    /// `GAIN_LIFE`: `seat` can't gain life
+    CantGainLife(fn(&Game, &StaticCx, Seat) -> bool),
 }
 
 /// The rules a rule-modifying handler's hook has (`Rule::Several`'s, or its one); none for another kind
@@ -561,6 +594,10 @@ pub(crate) enum AsThough {
     DamageNotBlocked(fn(&Game, &StaticCx, ObjId) -> Option<bool>),
     /// `ALLOW_FORETELL_ANYTIME`: `seat` may foretell cards on any player's turn (Cosmos Charger)
     ForetellAnyTime(fn(&Game, &StaticCx, Seat) -> bool),
+    /// `ATTACK_AS_THOUGH_NO_DEFENDER`: permanent `id` can attack as though it didn't have defender
+    NoDefender(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `SPEND_OTHER_MANA`: `seat` may spend mana as though it were mana of any color when paying for `id`
+    SpendManaAsAnyColor(fn(&Game, &StaticCx, Seat, ObjId) -> bool),
 }
 
 /// What casting a spell by an `AsThough::PlayThen` way does: (the permitting source, its controller, the spell).
@@ -612,6 +649,7 @@ impl<'de> serde::Deserialize<'de> for StaticHandler {
                         | Hook::Replacement(_)
                         | Hook::Cost(_)
                         | Hook::Restriction(_)
+                        | Hook::Requirement(_)
                         | Hook::Rule(_)
                         | Hook::AsThough(_)
                         | Hook::KeepsMana(_),
@@ -1778,14 +1816,32 @@ pub(crate) fn extra_triggers(game: &Game, t: &StackItem) -> usize {
 /// own applying to it: each applies once, in timestamp order; two or more owe the event's player the question which
 /// applies first. True when one replaced the event (it doesn't happen).
 pub(crate) fn replace_event(game: &mut Game, ev: &mut Event, others: usize) -> bool {
+    replace_event_inner(game, None, ev, others).unwrap_or(false)
+}
+
+/// Decider-capable version of `replace_event`: runs `Handler::replacement_d` handlers as well. Returns `None` if
+/// the decider stopped.
+#[allow(dead_code)]
+pub(crate) fn replace_event_d(game: &mut Game, d: &mut dyn Decider, ev: &mut Event, others: usize) -> Option<bool> {
+    replace_event_inner(game, Some(d), ev, others)
+}
+
+fn replace_event_inner(
+    game: &mut Game,
+    mut d: Option<&mut dyn Decider>,
+    ev: &mut Event,
+    others: usize,
+) -> Option<bool> {
     type Found = (EffectDef, ObjId, Seat, u64, Vec<(Target, u32)>);
     let initial_applied = ev.applied.clone();
     let mut applied_instances: Vec<(ObjId, u64)> = Vec::new();
+    let has_decider = d.is_some();
     loop {
         let mut found: Vec<Found> = Vec::new();
         let mut find = |h: &'static Hook, cx: &StaticCx, e: &EffectDef| {
-            if let Hook::Replacement(Replacement { events, applies, .. }) = h {
+            if let Hook::Replacement(Replacement { events, applies, replace_d, .. }) = h {
                 if events.contains(&ev.kind)
+                    && (has_decider || replace_d.is_none())
                     && !initial_applied.contains(&cx.source)
                     && !applied_instances.contains(&(cx.source, cx.timestamp))
                     && !own_entering(ev, cx)
@@ -1798,7 +1854,7 @@ pub(crate) fn replace_event(game: &mut Game, ev: &mut Event, others: usize) -> b
         each_static(game, &mut find);
         each_static_left(game, ev.kind, ev.from, &mut find);
         if found.is_empty() {
-            return false;
+            return Some(false);
         }
         let mut distinct: Vec<(ObjId, &EffectDef)> = Vec::new();
         for (e, src, _, _, _) in &found {
@@ -1815,8 +1871,93 @@ pub(crate) fn replace_event(game: &mut Game, ev: &mut Event, others: usize) -> b
         let cx = StaticCx { source, controller, timestamp, args, effects, filters, abilities, targets: &targets };
         applied_instances.push((source, timestamp));
         ev.applied.push(source);
-        if (r.replace)(game, &cx, ev) {
-            return true;
+        let replaced = match (r.replace_d, d.as_deref_mut()) {
+            (Some(fd), Some(dec)) => fd(game, dec, &cx, ev)?,
+            (Some(_), None) => continue,
+            (None, _) => (r.replace)(game, &cx, ev),
+        };
+        if replaced {
+            return Some(true);
         }
     }
+}
+
+/// Whether a `Handler::requirement` forces `id` to attack if able
+pub(crate) fn must_attack(game: &Game, id: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        if let Hook::Requirement(RequirementHook { applies, require }) = h {
+            if applies(game, cx, id)
+                && require.iter().any(|r| match r {
+                    Require::MustAttack(f) => f(game, cx, id),
+                    Require::MustAttackPlayer(f) => f(game, cx, id).is_some(),
+                    _ => false,
+                })
+            {
+                yes = true;
+            }
+        }
+    });
+    yes
+}
+
+/// Whether a `Handler::requirement` forces `blocker` to block `attacker` if able
+pub(crate) fn must_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        if let Hook::Requirement(RequirementHook { applies, require }) = h {
+            if applies(game, cx, blocker)
+                && require.iter().any(|r| matches!(r, Require::MustBlock(f) if f(game, cx, blocker, attacker)))
+            {
+                yes = true;
+            }
+        }
+    });
+    yes
+}
+
+/// Whether a `Rule::CantRegenerate` stops `id` from regenerating
+pub(crate) fn cant_regenerate(game: &Game, id: ObjId) -> bool {
+    let mut no = false;
+    each_static(game, &mut |h, cx, _| {
+        no = no || rule_parts(h).iter().any(|r| matches!(r, Rule::CantRegenerate(f) if f(game, cx, id)));
+    });
+    no
+}
+
+/// Whether a `Rule::CantDraw` stops `seat` from drawing cards
+pub(crate) fn cant_draw(game: &Game, seat: Seat) -> bool {
+    let mut no = false;
+    each_static(game, &mut |h, cx, _| {
+        no = no || rule_parts(h).iter().any(|r| matches!(r, Rule::CantDraw(f) if f(game, cx, seat)));
+    });
+    no
+}
+
+/// Whether a `Rule::CantGainLife` stops `seat` from gaining life
+pub(crate) fn cant_gain_life(game: &Game, seat: Seat) -> bool {
+    let mut no = false;
+    each_static(game, &mut |h, cx, _| {
+        no = no || rule_parts(h).iter().any(|r| matches!(r, Rule::CantGainLife(f) if f(game, cx, seat)));
+    });
+    no
+}
+
+/// Whether an `AsThough::NoDefender` lets `id` attack as though it didn't have defender
+pub(crate) fn no_defender(game: &Game, id: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        yes = yes || matches!(h, Hook::AsThough(AsThough::NoDefender(f)) if f(game, cx, id));
+    });
+    yes
+}
+
+/// Whether an `AsThough::SpendManaAsAnyColor` lets `seat` spend mana as any color for `id`
+#[allow(dead_code)]
+pub(crate) fn spend_mana_as_any_color(game: &Game, seat: Seat, id: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        yes = yes || matches!(h, Hook::AsThough(AsThough::SpendManaAsAnyColor(f)) if f(game, cx, seat, id));
+    });
+    yes
 }

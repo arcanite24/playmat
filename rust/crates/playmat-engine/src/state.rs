@@ -877,6 +877,8 @@ pub enum TriggerCause {
     Entered(ObjId),
     /// a permanent dying
     Died(ObjId),
+    /// a permanent leaving the battlefield (to any non-graveyard zone)
+    Left(ObjId),
     /// creatures attacking (`ATTACKER_DECLARED`, `DECLARED_ATTACKERS`)
     Attacked,
     /// a player gaining life (`GAINED_LIFE`)
@@ -1324,6 +1326,8 @@ pub struct Game {
     pub next_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
     /// `EpicEffect`: (player, spell card, zcc) for spells copied at the beginning of that player's upkeep
     pub epic_spells: Vec<(Seat, ObjId, u32)>,
+    /// per-card game-scoped watcher counters (`get_game_watch` / `inc_game_watch`)
+    pub game_watch: Vec<(String, ObjId, i32)>,
     /// "at the beginning of the next turn's upkeep" delayed triggers
     pub at_next_upkeep: Vec<StackItem>,
     /// `PreventDamageAndRemoveCountersWatcher`: the sources whose `PreventDamageAndRemoveCountersEffect` removed a
@@ -1809,6 +1813,8 @@ pub type ObjRef = (ObjId, u32);
 /// What Java's watchers that reset each turn saw this turn, for the conditions, values and predicates that read them
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TurnWatch {
+    /// per-card turn-scoped watcher counters (`get_turn_watch` / `inc_turn_watch`)
+    pub card_watch: Vec<(String, ObjId, i32)>,
     /// the players who ventured into the dungeon this turn (`VENTURED`: `KeenEaredSentryWatcher`)
     pub ventured: Vec<Seat>,
     /// `(controller, subtypes)` of creatures that dealt combat damage to a player this turn (`Freerunning`/`Prowl`)
@@ -2032,6 +2038,7 @@ impl Game {
             haunting: Vec::new(),
             next_spell_grants: Vec::new(),
             epic_spells: Vec::new(),
+            game_watch: Vec::new(),
             at_next_upkeep: Vec::new(),
             at_next_main: Vec::new(),
             counter_removed_batch: Vec::new(),
@@ -4215,6 +4222,58 @@ impl Game {
     }
 
     /// `checkAttackRequirements`: it attacks each combat if able
+    /// Get a turn-scoped per-card watcher value (defaults to 0).
+    #[allow(dead_code)]
+    pub fn get_turn_watch(&self, key: &str, obj: ObjId) -> i32 {
+        self.watch.card_watch.iter().find(|(k, o, _)| k == key && *o == obj).map_or(0, |(_, _, v)| *v)
+    }
+
+    /// Increment a turn-scoped per-card watcher value by `delta`.
+    #[allow(dead_code)]
+    pub fn inc_turn_watch(&mut self, key: &str, obj: ObjId, delta: i32) {
+        if let Some(e) = self.watch.card_watch.iter_mut().find(|(k, o, _)| k == key && *o == obj) {
+            e.2 += delta;
+        } else {
+            self.watch.card_watch.push((key.to_string(), obj, delta));
+        }
+    }
+
+    /// Set a turn-scoped per-card watcher value.
+    #[allow(dead_code)]
+    pub fn set_turn_watch(&mut self, key: &str, obj: ObjId, val: i32) {
+        if let Some(e) = self.watch.card_watch.iter_mut().find(|(k, o, _)| k == key && *o == obj) {
+            e.2 = val;
+        } else {
+            self.watch.card_watch.push((key.to_string(), obj, val));
+        }
+    }
+
+    /// Get a game-scoped per-card watcher value (defaults to 0).
+    #[allow(dead_code)]
+    pub fn get_game_watch(&self, key: &str, obj: ObjId) -> i32 {
+        self.game_watch.iter().find(|(k, o, _)| k == key && *o == obj).map_or(0, |(_, _, v)| *v)
+    }
+
+    /// Increment a game-scoped per-card watcher value by `delta`.
+    #[allow(dead_code)]
+    pub fn inc_game_watch(&mut self, key: &str, obj: ObjId, delta: i32) {
+        if let Some(e) = self.game_watch.iter_mut().find(|(k, o, _)| k == key && *o == obj) {
+            e.2 += delta;
+        } else {
+            self.game_watch.push((key.to_string(), obj, delta));
+        }
+    }
+
+    /// Set a game-scoped per-card watcher value.
+    #[allow(dead_code)]
+    pub fn set_game_watch(&mut self, key: &str, obj: ObjId, val: i32) {
+        if let Some(e) = self.game_watch.iter_mut().find(|(k, o, _)| k == key && *o == obj) {
+            e.2 = val;
+        } else {
+            self.game_watch.push((key.to_string(), obj, val));
+        }
+    }
+
     pub fn must_attack(&self, id: ObjId) -> bool {
         let o = self.obj(id);
         o.def.abilities.iter().any(|a| match a {
@@ -4236,7 +4295,8 @@ impl Game {
             EffectDef::AttacksIfAbleAttachedEffect | EffectDef::GoadAttachedEffect => g.attached(src) == Some(id),
             EffectDef::GoadAllEffect { filter } => g.filter_matches(filter, g.obj(src).controller, Some(src), id),
             _ => false,
-        }) || self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
+        }) || crate::rules::cards::must_attack(self, id)
+            || self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
             || self.eot_effects.iter().any(|(e, you, src)| match e {
                 // "attack this turn if able" (Bident of Thassa): `AttackedThisTurnWatcher`'s creatures are done
                 EffectDef::AttacksIfAbleAllEffect { filter, this_turn: true } => {
@@ -6343,13 +6403,16 @@ impl Game {
                 self.lookback.iter().copied().filter(|o| !self.battlefield.contains(o)).collect();
             sources.extend(self.battlefield.iter().copied());
             sources.extend(self.delayed_holders());
-            self.triggers(sources, |g, src, you, t| match t {
+            self.trigger_cause = Some(TriggerCause::Left(id));
+            let fired = self.triggers(sources, |g, src, you, t| match t {
                 Trigger::LeavesBattlefield | Trigger::EntersOrLeaves => src == id,
                 Trigger::LeavesAll { filter, to_hand } => {
                     (!*to_hand || zone == Zone::Hand) && g.filter_matches(filter, you, Some(src), id)
                 }
                 _ => false,
-            })
+            });
+            self.trigger_cause = None;
+            fired
         } else if zone == Zone::Graveyard && from != Zone::Graveyard {
             let sources: Vec<ObjId> = self.battlefield.iter().copied().chain(self.delayed_holders()).collect();
             self.triggers(sources, |g, src, you, t| {

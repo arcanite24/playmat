@@ -160,15 +160,72 @@ pub(crate) enum Hook {
     Replacement(Replacement),
     Cost(CostMod),
     Restriction(Restriction),
+    Requirement(RequirementHook),
     Rule(Rule),
     AsThough(AsThough),
     Predicate(PredicateFn),
     KeepsMana(KeepsManaFn),
     /// a mana ability's mana (`ManaEffect.getNetMana` and `produceMana`): `AbilityDef::CardManaAbility`
     Mana(ManaFns),
+    /// a custom cost's `canPay` and `pay` (`CostImpl`): `CostDef::CardCost`
+    PayCost(PayCostFns),
     /// what conditional mana can be spent on (a card's `ConditionalManaBuilder`: its `ConditionalMana`'s
     /// conditions): `ConditionalManaAbility::spend`
     Spend(SpendFn),
+}
+
+/// What a custom cost handler gets (`CostImpl.canPay` / `pay`)
+#[allow(dead_code)]
+pub(crate) struct PayCostCx<'a> {
+    pub seat: Seat,
+    pub source: ObjId,
+    pub args: &'a [String],
+    pub filters: &'a [Filter],
+}
+
+pub(crate) type CanPayCostFn = fn(&Game, &PayCostCx) -> bool;
+pub(crate) type PayCostFn = fn(&mut Game, &mut dyn Decider, &PayCostCx) -> Option<bool>;
+
+pub(crate) struct PayCostFns {
+    pub can_pay: CanPayCostFn,
+    pub pay: PayCostFn,
+}
+
+/// A cards.json reference to a custom cost handler (`CostDef::CardCost`), checked as the card loads
+#[derive(Clone, Copy)]
+pub struct PayCostHandler(&'static str, &'static PayCostFns);
+
+impl PayCostHandler {
+    pub fn java(&self) -> &'static str {
+        self.0
+    }
+
+    pub(crate) fn fns(&self) -> &'static PayCostFns {
+        self.1
+    }
+}
+
+impl std::fmt::Debug for PayCostHandler {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl PartialEq for PayCostHandler {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for PayCostHandler {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let name = String::deserialize(d)?;
+        match find(&name) {
+            Some(Handler { java, hook: Hook::PayCost(f), .. }) => Ok(PayCostHandler(java, f)),
+            Some(_) => Err(serde::de::Error::custom(format!("card handler {name} isn't a cost one"))),
+            None => Err(serde::de::Error::custom(format!("no card handler {name}"))),
+        }
+    }
 }
 
 /// What a spend handler gets (`ConditionalMana.apply(game, source)`): who pays, the source that made the mana,
@@ -460,7 +517,33 @@ impl Handler {
         applies: ReplacesFn,
         replace: ReplaceFn,
     ) -> Handler {
-        Handler::new(java, Hook::Replacement(Replacement { events, applies, replace }))
+        Handler::new(java, Hook::Replacement(Replacement { events, applies, replace, replace_d: None }))
+    }
+
+    /// a `ReplacementEffect` whose `replaceEvent` can prompt a `Decider` (skipped at non-Decider sites)
+    pub const fn replacement_d(
+        java: &'static str,
+        events: &'static [EventType],
+        applies: ReplacesFn,
+        replace_d: ReplaceDFn,
+    ) -> Handler {
+        fn noop(_: &mut Game, _: &StaticCx, _: &mut Event) -> bool {
+            false
+        }
+        Handler::new(
+            java,
+            Hook::Replacement(Replacement { events, applies, replace: noop, replace_d: Some(replace_d) }),
+        )
+    }
+
+    /// a `RequirementEffect`: the permanents it `applies` to, and what they must do
+    pub const fn requirement(java: &'static str, applies: AffectsFn, require: &'static [Require]) -> Handler {
+        Handler::new(java, Hook::Requirement(RequirementHook { applies, require }))
+    }
+
+    /// a `CostImpl`: its `canPay` and `pay`
+    pub const fn pay_cost(java: &'static str, can_pay: CanPayCostFn, pay: PayCostFn) -> Handler {
+        Handler::new(java, Hook::PayCost(PayCostFns { can_pay, pay }))
     }
 
     /// a `CostModificationEffect` of a `CostModificationType`: its `applies` to a spell or ability, and its `apply`,

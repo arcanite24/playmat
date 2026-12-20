@@ -734,6 +734,8 @@ pub struct DieTableEntry {
 pub enum Trigger {
     /// this enters (`EntersBattlefieldTriggeredAbility`)
     Enters,
+    /// `StateTriggeredAbility`: checked when state-based actions run; fires once while not already on stack/pending
+    State,
     /// this enters the battlefield from a graveyard (`EntersBattlefieldFromGraveyardTriggeredAbility`)
     EntersFromGraveyard {
         #[serde(default)]
@@ -2044,6 +2046,14 @@ pub enum CostDef {
     /// mill `amount` cards (only with that many in the library)
     MillCardsCost {
         amount: usize,
+    },
+    /// a custom cost class written in Rust (`Handler::pay_cost`)
+    CardCost {
+        handler: crate::rules::cards::PayCostHandler,
+        #[serde(default)]
+        args: Vec<String>,
+        #[serde(default)]
+        filters: Vec<Filter>,
     },
     TapSourceCost,
     /// `{Q}`: untap the source permanent (`UntapSourceCost`)

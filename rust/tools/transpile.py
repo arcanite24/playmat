@@ -2631,6 +2631,10 @@ class Translator:
             return self.vars[expr.strip()]
         if (m := re.fullmatch(r'new VariableManaCost\(VariableCostType\.NORMAL\)', canonical(expr))):
             return {'class': 'ManaCost', 'cost': '{X}'}
+        # custom cost written in Rust (`Handler::pay_cost`)
+        if (m := re.fullmatch(r'new (\w+)\((.*)\)', canonical(expr), re.S)):
+            if (h := card_handlers.pay_cost(self, m.group(1), split_args(m.group(2)) if m.group(2).strip() else [])) is not None:
+                return h
         # collect evidence N (Forensic Researcher; not with the source's exile zone)
         if (m := re.fullmatch(r'new CollectEvidenceCost\((\d+)\)', canonical(expr))):
             return {'class': 'CollectEvidenceCost', 'amount': int(m.group(1))}
@@ -7943,6 +7947,10 @@ class Translator:
             a = self.ability('new AttacksAttachedTriggeredAbility(' + ','.join(args) + ')')
             a['java'], a['check'] = cls, 'AttacksAloneAttachedTriggeredAbility'
             return a
+        # `StateTriggeredAbility` handler: emits `on: {'e': 'state'}` directly
+        if (h := card_handlers.find(getattr(self, 'source', None), cls, 'trigger')) \
+                and card_handlers.handlers()[h]['base'] == 'StateTriggeredAbility':
+            return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'state'}, 'check': h, 'effects': [], 'targets': []}
         # a trigger class written by hand in Rust (src/cards/, card_handlers.py)
         if cls not in ABILITIES and (h := card_handlers.trigger(self, cls, args)) is not None:
             # a keyword's trigger reads as its `getRule`
