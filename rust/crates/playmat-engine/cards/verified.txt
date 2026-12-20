@@ -347,6 +347,7 @@ Agent of the Shadow Thieves
 Agents of HYDRA
 Agents of S.H.I.E.L.D.
 Aggravated Assault
+Aggression
 Aggressive Biomancy
 Aggressive Instinct
 Aggressive Mammoth
@@ -551,6 +552,7 @@ Alley Strangler
 Alliance of Arms
 Allied Assault
 Allied Reinforcements
+Allied Strategies
 Allied Teamwork
 Allies at Last
 Allosaurus Rider
@@ -563,6 +565,7 @@ Alluring Suitor
 Ally Encampment
 Almighty Brushwagg
 Almost Perfect
+Alms
 Alms Beast
 Alms of the Vein
 Aloe Alchemist
@@ -926,6 +929,7 @@ Aquus Steed
 Araba Mothrider
 Arabella, Abandoned Doll
 Arachnoform
+Arachnogenesis
 Arachnoid
 Arachnoid Adaptation
 Arachnus Spinner
@@ -1194,6 +1198,7 @@ Artful Dodge
 Artful Maneuver
 Artful Takedown
 Artifact Blast
+Artifact Mutation
 Artifact Ward
 Artificer's Assistant
 Artificer's Dragon
@@ -1388,6 +1393,7 @@ Aura Finesse
 Aura Flux
 Aura Fracture
 Aura Gnarlid
+Aura Mutation
 Aura Shards
 Aura Thief
 Aura of Dominion
@@ -1690,6 +1696,7 @@ Banefire
 Baneful Omen
 Banehound
 Baneslayer Angel
+Banewasp Affliction
 Banewhip Punisher
 Banish from Edoras
 Banish into Fable
@@ -1712,6 +1719,7 @@ Bant Charm
 Bant Panorama
 Bant Sojourners
 Bant Sureblade
+Bantha Herd
 Bar the Door
 Bar the Gate
 Barad-dur
@@ -2298,6 +2306,7 @@ Blessed Light
 Blessed Orator
 Blessed Reincarnation
 Blessed Respite
+Blessed Reversal
 Blessed Sanctuary
 Blessed Spirits
 Blessed Wine
@@ -2455,6 +2464,7 @@ Bloodfire Colossus
 Bloodfire Dwarf
 Bloodfire Enforcers
 Bloodfire Expert
+Bloodfire Infusion
 Bloodfire Kavu
 Bloodfire Mentor
 Bloodflow Connoisseur
@@ -3991,6 +4001,7 @@ Chronicler of Heroes
 Chronomancer
 Chronomaton
 Chronostutter
+Chronozoa
 Chub Toad
 Chulane, Teller of Tales
 Chupacabra Echo
@@ -3999,6 +4010,7 @@ Cid, Freeflier Pilot
 Cid, Timeless Artificer
 Cinder Barrens
 Cinder Cloud
+Cinder Crawler
 Cinder Elemental
 Cinder Giant
 Cinder Glade
@@ -4303,6 +4315,7 @@ Cold-Water Snapper
 Coldsteel Heart
 Colfenor's Urn
 Coliseum Behemoth
+Collapsing Borders
 Collar the Culprit
 Collateral Damage
 Collation Trimatrix
@@ -4370,6 +4383,7 @@ Comforting Counsel
 Coming In Hot
 Command Beacon
 Command Bridge
+Command Chair
 Command Decision
 Command Subadjunct
 Command Tower
@@ -4383,6 +4397,7 @@ Commander Sofia Daguerre
 Commander William Riker
 Commander's Authority
 Commander's Insight
+Commander's Insignia
 Commander's Sphere
 Commanding Presence
 Commence the Endgame
@@ -5454,6 +5469,7 @@ Deadly Cover-Up
 Deadly Derision
 Deadly Dispute
 Deadly Embrace
+Deadly Grub
 Deadly Insect
 Deadly Plot
 Deadly Precision
@@ -6137,6 +6153,7 @@ Divine Congregation
 Divine Favor
 Divine Gambit
 Divine Light
+Divine Offering
 Divine Presence
 Divine Reckoning
 Divine Resilience
@@ -6648,6 +6665,8 @@ Dune Drifter
 Dune Mover
 Duneblast
 Dunedain Blade
+Dunedain Rangers
+Dunerider Outlaw
 Dunes of the Dead
 Dungeon Crawler
 Dungeon Delver
@@ -6973,6 +6992,7 @@ Elegant Entourage
 Elegant Parlor
 Elegy Acolyte
 Elektra, Daughter of the Hand
+Elektra, Femme Fatale
 Elemental Augury
 Elemental Bond
 Elemental Expressionist
@@ -7026,6 +7046,7 @@ Elixir of Vitality
 Ellie and Alan, Paleontologists
 Ellie, Vengeful Hunter
 Ellivere of the Wild Court
+Ellyn Harbreeze, Busybody
 Ellywick Tumblestrum
 Elmar, Ulvenwald Informant
 Elminster's Simulacrum
@@ -8924,6 +8945,7 @@ Frozen Aether
 Frozen Shade
 Frozen in Ice
 Fruit of Tizerus
+Fruit of the First Tree
 Fruitcake Elemental
 Fruition
 Fry
@@ -10433,6 +10455,7 @@ Guild Thief
 Guildless Commons
 Guildpact Informant
 Guildscorn Ward
+Guiltfeeder
 Guinan, Ancient Advisor
 Guise of Fire
 Gulf Squid
@@ -10696,6 +10719,7 @@ Hasran Ogress
 Haste Magic
 Hatchery Sliver
 Hatchery Spider
+Hatchet Bully
 Hatching Plans
 Hate Mirage
 Hate Weaver
@@ -11678,6 +11702,7 @@ Impeccable Timing
 Impede Momentum
 Impending Disaster
 Impending Doom
+Impending Flux
 Imperial Aerosaur
 Imperial Ceratops
 Imperial Cosmographer
@@ -11971,6 +11996,7 @@ Instigator Gang
 Instill Infection
 Instrument of the Bards
 Instruments of War
+Insubordination
 Insufferable Balladeer
 Insult // Injury
 Intangible Virtue
@@ -12261,6 +12287,7 @@ Jace's Erasure
 Jace's Ingenuity
 Jace's Machinations
 Jace's Mindseeker
+Jace's Phantasm
 Jace's Projection
 Jace's Ruse
 Jace's Sanctum
@@ -12429,6 +12456,7 @@ Jinx
 Jinxed Choker
 Jinxed Idol
 Jinxed Ring
+Jirina Kudro
 Jirina, Dauntless General
 Jiwari, the Earth Aflame
 Jocasta, Automaton Avenger
@@ -13476,6 +13504,7 @@ Leaping Ambush
 Leaping Lizard
 Leaping Master
 Learn from the Past
+Leashling
 Leather Armor
 Leatherback Baloth
 Leave // Chance
@@ -14101,6 +14130,7 @@ Lupine Prototype
 Lupinflower Village
 Lurching Rotbeast
 Lure of Prey
+Lurker
 Lurking Arynx
 Lurking Chupacabra
 Lurking Crocodile
@@ -15660,6 +15690,7 @@ Mycoid Shepherd
 Mycologist
 Mycoloth
 Myconid Spore Tender
+Mycosynth Fiend
 Mycosynth Wellspring
 Myojin of Blooming Dawn
 Myojin of Cleansing Fire
@@ -15839,6 +15870,7 @@ Nature's Chosen
 Nature's Claim
 Nature's Cloak
 Nature's Embrace
+Nature's Kiss
 Nature's Lore
 Nature's Panoply
 Nature's Resurgence
@@ -15875,6 +15907,7 @@ Neck Snap
 Necklace of Girion
 Necra Disciple
 Necra Sanctuary
+Necratog
 Necravolver
 Necrite
 Necrobite
@@ -17149,6 +17182,7 @@ Pelargir Survivor
 Pelia, Immortal Innovator
 Pelt Collector
 Pemmin's Aura
+Penance
 Penance Stare
 Pendant of Prosperity
 Pendelhaven
@@ -18862,6 +18896,7 @@ Rejuvenate
 Rejuvenating Springs
 Rejuvenation Chamber
 Reki, the History of Kamigawa
+Rekindled Flame
 Rekindling Phoenix
 Reknit
 Release the Ants
@@ -19007,6 +19042,7 @@ Research Thief
 Resentful Revelation
 Reservoir Kraken
 Reservoir Walker
+Reset
 Resilient Khenra
 Resilient Roadrunner
 Resilient Wanderer
@@ -19138,6 +19174,7 @@ Reverent Hoplite
 Reverent Howl
 Reverent Hunter
 Reverent Mantra
+Reverent Silence
 Reverse Damage
 Reverse Engineer
 Revitalize
@@ -20309,6 +20346,7 @@ Scourge of Skola Vale
 Scourge of Valkas
 Scourge of the Nobilis
 Scourge of the Skyclaves
+Scourge of the Throne
 Scourge of the Undercity
 Scourgemark
 Scourglass
@@ -20671,6 +20709,7 @@ Sentinel of the Pearl Trident
 Sentinel's Eyes
 Sentinel's Mark
 Sentinels of Glen Elendra
+Sentry Bot
 Sentry Oak
 Sentry of the Underworld
 Separatist Voidmage
@@ -20695,6 +20734,7 @@ Seraphic Steed
 Serendib Efreet
 Serendib Sorcerer
 Serene Heart
+Serene Offering
 Serene Remembrance
 Serene Sleuth
 Serene Steward
@@ -21613,6 +21653,7 @@ Skyshroud Behemoth
 Skyshroud Blessing
 Skyshroud Claim
 Skyshroud Condor
+Skyshroud Cutter
 Skyshroud Elite
 Skyshroud Falcon
 Skyshroud Forest
@@ -22161,6 +22202,7 @@ Specter's Shroud
 Specter's Wail
 Spectral Adversary
 Spectral Arcanist
+Spectral Cloak
 Spectral Denial
 Spectral Flight
 Spectral Gateguards
@@ -23318,6 +23360,7 @@ Surestrike Trident
 Surge Conductor
 Surge Mare
 Surge Node
+Surge of Brilliance
 Surge of Righteousness
 Surge of Salvation
 Surge of Strength
@@ -24055,6 +24098,7 @@ Thalia's Lieutenant
 Thalia, Guardian of Thraben
 Thalia, Heretic Cathar
 Thalia, the Survivor
+Thalisse, Reverent Medium
 Thallid
 Thallid Devourer
 Thallid Germinator
@@ -24075,6 +24119,7 @@ Thassa's Rebuff
 Thassa, Deep-Dwelling
 Thassa, God of the Sea
 That Which Was Taken
+That's Rough Buddy
 Thatcher Revolt
 Thaumatic Compass
 Thaumatog
@@ -24271,6 +24316,7 @@ The Squadron Sinister
 The Stasis Coffin
 The Stone Brain
 The Surgical Bay
+The Swarmlord
 The Swarmweaver
 The Sword of Kahless
 The Tabernacle at Pendrell Vale
@@ -24705,6 +24751,7 @@ Timely Hordemate
 Timely Interference
 Timely Ward
 Timesifter
+Timestream Navigator
 Timetwister
 Timid Drake
 Timid Shieldbearer
@@ -25479,6 +25526,7 @@ Umara Mystic
 Umara Raptor
 Umara Wizard
 Umbilicus
+Umbra Mystic
 Umbral Collar Zealot
 Umbral Expanse
 Umbral Juke
@@ -25770,11 +25818,14 @@ Urza's Chalice
 Urza's Command
 Urza's Factory
 Urza's Guilt
+Urza's Mine
+Urza's Power Plant
 Urza's Rebuff
 Urza's Ruinous Blast
 Urza's Saga
 Urza's Science Fair Project
 Urza's Tome
+Urza's Tower
 Urza, Chief Artificer
 Urza, Powerstone Prodigy
 Urza, Prince of Kroog
@@ -25891,6 +25942,7 @@ Vandalblast
 Vandalize
 Vanguard Seraph
 Vanguard of Brimaz
+Vanguard of the Restless
 Vanguard of the Rose
 Vanille, Cheerful l'Cie
 Vanish from Sight
@@ -26275,6 +26327,7 @@ Viscerid Deepwalker
 Viscerid Drone
 Viscid Lemures
 Viseling
+Vishgraz, the Doomhive
 Vision Quest
 Vision Skeins
 Vision of Love
@@ -26288,6 +26341,7 @@ Visions of Villainy
 Vital Splicer
 Vital Surge
 Vitality Charm
+Vitality Hunter
 Vitalize
 Vitalizing Cascade
 Vitalizing Wind
@@ -26987,6 +27041,7 @@ Whirler Rogue
 Whirler Virtuoso
 Whirlermaker
 Whirling Catapult
+Whirling Dervish
 Whirling Strike
 Whirlpool Whelm
 Whirlwind
@@ -27522,6 +27577,7 @@ Yahenni, Undying Partisan
 Yamabushi's Flame
 Yamabushi's Storm
 Yanling's Harbinger
+Yare
 Yargle and Multani
 Yargle, Glutton of Urborg
 Yargle, Goliath of Otaria
@@ -27747,6 +27803,7 @@ Zombie Master
 Zombie Mob
 Zombie Ogre
 Zombie Outlander
+Zombie Scavengers
 Zombie Trailblazer
 Zombify
 Zoo Escapees
