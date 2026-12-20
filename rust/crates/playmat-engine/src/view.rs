@@ -145,7 +145,7 @@ fn face_down_objects(game: &Game, seat: Seat, v: &mut Value) {
         }
         if !on_stack {
             for a in &o.def.abilities {
-                if let crate::card::AbilityDef::SimpleStaticAbility { effects, rule } = a {
+                if let crate::card::AbilityDef::SimpleStaticAbility { effects, rule, .. } = a {
                     if effects.is_empty() && !rule.is_empty() {
                         rules.push(json!(rule));
                     }

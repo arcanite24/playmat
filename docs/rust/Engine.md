@@ -3405,6 +3405,17 @@ too, and Command Tower's ability with no commander isn't counted as a mana sourc
     Bonds of Faith, 3 games; and `DiscardCardCost` support in mana abilities for Bog Witch, 2 games) brought it to
     **484/530 matching (91.3%, 0 skipped)** and **+627 newly verified cards -> 16,483 verified**. Two regression games
     under `shadow/full-catalog/` cover these fixes.
+  - **Card parity milestone (`2026-12-20`, `rust/card-parity-100`, 64 commits since PR #608):** Raised coverage from
+    `24,244` translated / `23,686` verified to **`29,396` translated (`89.4%` of `32,877` playable cards, `+5,152`)**
+    and **`27,999` verified (`85.2%`, `+4,313`)**, with `0` cards in `upstream-pending.txt`, `0` transpiler crashes,
+    and `1,918` checked-in shadow games across `165` directories under `rust/crates/playmat-engine/shadow/`.
+    Pool breakdown: Career `121/121` (`100.0%`), Server `46/46` (`100.0%`), Pioneer `14,706` translated (`96.4%`) /
+    `14,534` verified (`95.2%`), Full `14,436` translated (`83.1%`) / `13,211` verified (`76.1%`). Regenerated
+    `cards/views.json.gz` to **`81,590` entries** (`6.54 MiB`), covering all `27,999` verified cards (`0` missing).
+    Includes Stage 0 through Stage 2, Pioneer Waves 1-2H, Shared Mechanics Waves 1-19 (Banding, Pacts, Radiation,
+    Levelers, Vanishing/Fading, Modular, Annihilator, Monarch, Initiative, Soulbond, Flip cards, Genjus), Handler
+    Waves 1-18, Track 1A engine hooks, and Track 2 framework waves `FW-1`..`FW-4`. See
+    [ParityPlan-29k-to-100.md](ParityPlan-29k-to-100.md) for the Track 0-2 log and remaining Track 3-5 plan.
 
 To regenerate after the pool or the Java cards change (in this order; the files are generated, so on a merge conflict
 regenerate them rather than merge by hand, and `site/rust/progress.json` with `progress.py`):

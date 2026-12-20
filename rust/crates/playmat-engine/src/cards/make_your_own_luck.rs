@@ -24,6 +24,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         optional: true,
         pick_x: false,
         otherwise: Vec::new(),
+        reveal_all: false,
     };
     cx.run(game, d, &[e]);
     if d.stopped() {

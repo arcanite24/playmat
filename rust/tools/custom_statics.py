@@ -227,6 +227,14 @@ class StaticTest:
         m = re.fullmatch(r'event\.getData\(\)\.equals\((CounterType\.\w+)\.getName\(\)\)|(CounterType\.\w+)\.getName\(\)\.equals\(event\.getData\(\)\)', a)
         if m and (m.group(1) or m.group(2)) in T.COUNTERS:
             return ('counter', T.COUNTERS[m.group(1) or m.group(2)])
+        m = re.fullmatch(r'\(\(AddCountersEvent\)event\)\.hasCounters\((CounterType\.\w+|null)(?:,source\.getControllerId\(\))?\)', a)
+        if m:
+            if m.group(1) == 'null':
+                return ('t',)
+            if m.group(1) in T.COUNTERS:
+                return ('counter', T.COUNTERS[m.group(1)])
+        if a == '((AddCountersEvent)event).hasCounters()':
+            return ('t',)
         m = re.fullmatch(r'event\.getAmount\(\)(<=|>=|<|>|==|!=)(\d+)', a)
         if m:
             # the engine asks only with one or more: "> 0" always holds, "< 1" never does
@@ -440,17 +448,40 @@ def _replace_body(body):
 
 def _modify_counters(t, body):
     """"if one or more counters would be put on …, twice that many (that many plus one) are put on it instead":
-    `event.setAmountForCounters(…, true)`"""
+    `event.setAmountForCounters(…, true)` or `((AddCountersEvent) event).multiply/addPerCounterType/removePerCounterType(...)`"""
     r = _replace_body(body)
+    out = {'class': 'ModifyCountersAddedEffect', 'filter': []}
     m = re.fullmatch(r'event\.setAmountForCounters\((CardUtil\.overflowMultiply\(event\.getAmount\(\),(\d+)\)|'
                      r'CardUtil\.overflowInc\(event\.getAmount\(\),(\d+)\)|event\.getAmount\(\)([+-]\d+)),true\);returnfalse;', r)
-    if not m:
-        raise Unsupported('replaceEvent ' + r[:70])
-    out = {'class': 'ModifyCountersAddedEffect', 'filter': []}
-    if m.group(2):
+    if m:
+        if m.group(2):
+            out['times'] = int(m.group(2))
+        else:
+            out['plus'] = int(m.group(3) or m.group(4))
+    elif (m := re.fullmatch(r'\(\(AddCountersEvent\)event\)\.(multiply|addPerCounterType|removePerCounterType)\((?:CounterType\.\w+|null),(null|source\.getControllerId\(\)),(\d+)\);returnfalse;', r)):
+        op, who, n = m.group(1), m.group(2), int(m.group(3))
+        if op == 'multiply':
+            out['times'] = n
+        elif op == 'addPerCounterType':
+            out['plus'] = n
+        else:
+            out['plus'] = -n
+        if who == 'source.getControllerId()':
+            out['by_you'] = True
+    elif (m := re.fullmatch(r'for\(AddCountersEvent\.CounterEntry(\w+):\(\(AddCountersEvent\)event\)\.getCounters\(\)\)\{'
+                            r'if\(\1\.getCount\(\)>0&&\1\.isEffect\(\)\)\{'
+                            r'\1\.setAmountForCounters\(CardUtil\.overflowMultiply\(\1\.getCount\(\),(\d+)\),true\);\}\}returnfalse;', r)):
         out['times'] = int(m.group(2))
+        out['effects_only'] = True
+        _, applies = method_body(body, 'applies')
+        ap = re.sub(r'\s+', '', applies or '')
+        ap = re.sub(r'boolean\w+=false;for\(AddCountersEvent\.CounterEntry(\w+):\(\(AddCountersEvent\)event\)\.getCounters\(\)\)\{'
+                    r'if\(\1\.getCount\(\)>0&&\1\.isEffect\(\)\)\{\w+=true;break;\}\}if\(!\w+\)\{returnfalse;\}', '', ap)
+        body = body.replace(applies, re.sub(
+            r'boolean\s+\w+\s*=\s*false;\s*for\s*\(\s*AddCountersEvent\.CounterEntry\s+\w+\s*:\s*\(\(AddCountersEvent\)\s*event\)\.getCounters\(\)\s*\)\s*\{[^}]*\{[^}]*\}\s*\}\s*if\s*\(\s*!\w+\s*\)\s*\{\s*return\s+false;\s*\}',
+            '', applies, flags=re.S))
     else:
-        out['plus'] = int(m.group(3) or m.group(4))
+        raise Unsupported('replaceEvent ' + r[:70])
     for c in _conjuncts(_applies(t, body, class_filters(t, body))):
         if c == ('you',):
             out['by_you'] = True
@@ -519,12 +550,15 @@ ENTERING = r'Permanent(\w+)=\(\(EntersTheBattlefieldEvent\)event\)\.getTarget\(\
 RIOT = re.compile(ENTERING + r'Playerplayer=game\.getPlayer\(source\.getControllerId\(\)\);'
                   r'if\(\1==null\|\|player==null\)\{returnfalse;\}'
                   r'if\(player\.chooseUse\(outcome,"[^"]*"\+\1\.getLogName\(\)\+"[^"]*",null,"\+1/\+1counter","Haste",source,game\)\)\{'
-                  r'\1\.addCounters\(CounterType\.P1P1\.createInstance\(\),source\.getControllerId\(\),source,game,event\.getAppliedEffects\(\)\);'
+                  r'(?:\1\.addCounters\(CounterType\.P1P1\.createInstance\(\),source\.getControllerId\(\),source,game,event\.getAppliedEffects\(\)\);'
+                  r'|\(\(EntersTheBattlefieldEvent\)event\)\.addEnteringCounters\(CounterType\.P1P1\.createInstance\(\),source\.getControllerId\(\),source\);)'
                   r'\}else\{ContinuousEffecteffect=newGainAbilityTargetEffect\(HasteAbility\.getInstance\(\),Duration\.Custom\);'
                   r'effect\.setTargetPointer\(newFixedTarget\(\1\.getId\(\),\1\.getZoneChangeCounter\(game\)\+1\)\);'
                   r'game\.addEffect\(effect,source\);\}returnfalse;')
-ENTERS_WITH = re.compile(ENTERING + r'if\(\1!=null\)\{\1\.addCounters\((CounterType\.\w+)\.createInstance\((\d*)\),'
-                         r'source\.getControllerId\(\),source,game,event\.getAppliedEffects\(\)\);\}returnfalse;')
+ENTERS_WITH = re.compile(ENTERING + r'if\(\1!=null\)\{(?:\1\.addCounters\((CounterType\.\w+)\.createInstance\((\d*)\),'
+                         r'source\.getControllerId\(\),source,game,event\.getAppliedEffects\(\)\);'
+                         r'|\(\(EntersTheBattlefieldEvent\)event\)\.addEnteringCounters\((CounterType\.\w+)\.createInstance\((\d*)\),'
+                         r'source\.getControllerId\(\),source\);)\}returnfalse;')
 
 
 def _enters_with(t, body):
@@ -534,8 +568,8 @@ def _enters_with(t, body):
     out = {'class': 'EntersWithCountersAllEffect', 'filter': []}
     if RIOT.fullmatch(r):
         out['riot'] = True
-    elif (m := ENTERS_WITH.fullmatch(r)) and m.group(2) in T.COUNTERS:
-        out['counter'] = {'name': T.COUNTERS[m.group(2)], 'amount': int(m.group(3) or 1)}
+    elif (m := ENTERS_WITH.fullmatch(r)) and (m.group(2) or m.group(4)) in T.COUNTERS:
+        out['counter'] = {'name': T.COUNTERS[m.group(2) or m.group(4)], 'amount': int(m.group(3) or m.group(5) or 1)}
     else:
         raise Unsupported('replaceEvent ' + r[:70])
     for c in _conjuncts(_applies(t, body, class_filters(t, body))):

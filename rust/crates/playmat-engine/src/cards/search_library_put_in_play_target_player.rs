@@ -21,12 +21,16 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         crate::card::PutCards::Battlefield
     };
     let filter = cx.filters.last().cloned().unwrap_or_default();
+    let may_search = cx.args.get(3).map(|a| a.trim()) == Some("true");
     let players: Vec<Seat> = cx
         .legal
         .first()
         .map(|ts| ts.iter().filter_map(|t| if let Target::Player(p) = t { Some(*p) } else { None }).collect())
         .unwrap_or_default();
     for p in players {
+        if may_search && !choose_use(game, d, p, "Search your library for a card?")? {
+            continue;
+        }
         let found = search_library(game, d, p, &filter, min, max, cx.source_id())?;
         if !found.is_empty() && !put_cards(game, d, p, &found, to) {
             return None;

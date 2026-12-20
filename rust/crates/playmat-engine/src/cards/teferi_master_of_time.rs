@@ -21,7 +21,7 @@ fn own_loyalty(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, index: usize) 
 
 /// two extra turns for its controller (`TurnMod.withExtraTurn`, twice)
 fn two_turns(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let e = EffectDef::AddExtraTurnControllerEffect;
+    let e = EffectDef::AddExtraTurnControllerEffect { lose_at_end: false };
     cx.run(game, d, &[e.clone(), e]);
     Some(())
 }

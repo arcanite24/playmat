@@ -46,7 +46,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
 /// The card, while it's still in exile, returns under its owner's control with a +1/+1 counter
 fn return_with_counter(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let cards = cx.objs(0);
-    cx.run(game, d, &[EffectDef::ReturnToBattlefieldTargetEffect { your_control: false, tapped: false }]);
+    cx.run(game, d, &[EffectDef::ReturnToBattlefieldTargetEffect { your_control: false, tapped: false, counters: None }]);
     for c in cards {
         if game.obj(c).zone == Zone::Battlefield {
             add_counters_by(game, c, "+1/+1", 1, Some(cx.controller()));

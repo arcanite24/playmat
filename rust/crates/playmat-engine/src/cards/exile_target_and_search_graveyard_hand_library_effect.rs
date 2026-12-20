@@ -8,18 +8,32 @@ use super::*;
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("ExileTargetAndSearchGraveyardHandLibraryEffect", exile_and_search)
-        .args(&["one_of:true", "text", "text"]),
+        .args(&["bool", "text", "text"]),
     Handler::effect("CounterTargetAndSearchGraveyardHandLibraryEffect", counter_and_search)
-        .args(&["one_of:true", "text", "text", "bool"]),
+        .args(&["bool", "text", "text", "bool"]),
 ];
 
-/// the target permanent exiled by you, then its name searched for among its controller's cards (the graveyard's
-/// optional: the constructors written here take `true`)
+/// the target permanent exiled by you, then its name searched for among its controller's cards
 fn exile_and_search(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let graveyard_optional = match cx.args {
+        [opt, _, _] => opt.as_str() == "true",
+        _ => true,
+    };
     let Some(o) = cx.obj(0) else { return Some(()) };
     let name = game.obj(o).def.name.clone();
     let controller = game.obj(o).controller;
     cx.run(game, d, &[EffectDef::ExileTargetEffect]);
+    if !graveyard_optional {
+        let grave = game.player(controller).graveyard.clone();
+        let in_grave: Vec<ObjId> = grave.iter().copied().filter(|c| game.obj(*c).def.name == name).collect();
+        if !in_grave.is_empty() {
+            let n = in_grave.len();
+            let chosen = choose_cards(game, d, cx.controller(), &grave, &in_grave, n, n, "exile")?;
+            for c in chosen {
+                game.move_to(c, Zone::Exile);
+            }
+        }
+    }
     search_and_exile_named(game, d, cx.controller(), controller, &name, usize::MAX, false)
 }
 

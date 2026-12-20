@@ -36,8 +36,8 @@ import re
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 DIR = os.path.join(ROOT, 'rust', 'crates', 'playmat-engine', 'src', 'cards')
 
-STATIC_KINDS = ('continuous', 'replacement', 'cost', 'restriction', 'rule', 'as_though', 'keeps_mana')
-_DECL = re.compile(r'Handler::(effect|condition|value|trigger|target|predicate|mana|spend|' + '|'.join(STATIC_KINDS) + r')\(\s*"([\w.]+)"\s*,')
+STATIC_KINDS = ('continuous', 'replacement', 'replacement_d', 'cost', 'restriction', 'requirement', 'rule', 'as_though', 'keeps_mana')
+_DECL = re.compile(r'Handler::(effect|condition|value|trigger|target|predicate|mana|pay_cost|spend|' + '|'.join(STATIC_KINDS) + r')\(\s*"([\w.]+)"\s*,')
 _FN = re.compile(r'\s*[\w:]+\s*,?\s*\)')
 _PART = re.compile(r'\s*\.(tokens|effects|filters|args|abilities)\(\s*&\[')
 # `.in_any_zone()`, `.on_start(f)` and `.stack_info(f)`: the engine's business only
@@ -77,7 +77,7 @@ def _parse(text, path):
                 raise SyntaxError(f'{path}: Handler::{m.group(1)} takes its base as a string literal')
             h['base'] = _unescape(b.group(1)) if b.group(1) is not None else b.group(3)
             i = b.end()
-        if m.group(1) in STATIC_KINDS or m.group(1) == 'mana':
+        if m.group(1) in STATIC_KINDS or m.group(1) in ('mana', 'pay_cost'):
             # the rest of the arguments, to the closing parenthesis
             depth = 1
             while depth and i < len(text):
@@ -284,6 +284,20 @@ def mana_ability(t, expr, cost, no_tap):
     return out
 
 
+def pay_cost(t, cls, args):
+    """`{"class": "CardCost", ...}` for a `CostImpl` with a `Handler::pay_cost` handler; or None"""
+    name = find(getattr(t, 'source', None), cls, 'pay_cost')
+    if not name:
+        return None
+    h = handlers()[name]
+    out = {'class': 'CardCost', 'handler': name}
+    if args:
+        out['args'] = [a.strip() for a in args if a.strip()]
+    if h['filters']:
+        out['filters'] = [t.filter(x) for x in h['filters']]
+    return out
+
+
 def spend(t, expr):
     """the spend handler's name (`Handler::spend`) for a `ConditionalManaBuilder` expression `new XManaBuilder()`
     (one the card declares, or a framework one by its bare name), or None"""
@@ -318,7 +332,7 @@ def value(t, expr):
 
 def predicate(expr):
     """`{"p": "card", …}` for `XPredicate.instance` or `new XPredicate()` with a predicate handler, or None"""
-    m = re.fullmatch(r'new (\w+)\(\)|(\w+)\.instance', expr.strip())
+    m = re.fullmatch(r'new (\w+)\(\)|(\w+)\.(?:instance|INSTANCE)', expr.strip())
     name = m and find(SOURCE, m.group(1) or m.group(2), 'predicate')
     # `new XPredicate(…)` with arguments: only a handler named for the card (written for the card's arguments)
     if not m and (m := re.fullmatch(r'new (\w+)\(.+\)', expr.strip(), re.S)):

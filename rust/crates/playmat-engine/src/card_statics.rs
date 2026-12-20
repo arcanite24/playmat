@@ -151,15 +151,28 @@ impl StaticCx<'_> {
 /// The objects a continuous effect or restriction applies to
 pub(crate) type AffectsFn = fn(&Game, &StaticCx, ObjId) -> bool;
 
+/// A Layer 5 color change: `Some((colors, replace))` to set (`replace = true`) or add colors
+pub(crate) type ColorFn = fn(&Game, &StaticCx, ObjId) -> Option<(Vec<crate::card::Color>, bool)>;
+
 /// A continuous effect's layer (Java's `Layer` and `SubLayer`), with what it does to an object it affects there
 #[allow(dead_code)]
 pub(crate) enum Layer {
     /// layer 4, `TypeChangingEffects_4`: the subtypes it adds
     Type(fn(&Game, &StaticCx, ObjId) -> Vec<String>),
+    /// layer 4, `TypeChangingEffects_4`: replaces all subtypes when `Some` is returned
+    SetSubTypes(fn(&Game, &StaticCx, ObjId) -> Option<Vec<String>>),
+    /// layer 4, `TypeChangingEffects_4`: the card types it adds
+    CardType(fn(&Game, &StaticCx, ObjId) -> Vec<crate::card::CardType>),
+    /// layer 4, `TypeChangingEffects_4`: replaces all card types when `Some` is returned
+    SetCardTypes(fn(&Game, &StaticCx, ObjId) -> Option<Vec<crate::card::CardType>>),
     /// layer 4, `TypeChangingEffects_4`: the supertypes it adds (e.g. "LEGENDARY": Super-Soldier Serum)
     SuperType(fn(&Game, &StaticCx, ObjId) -> Vec<String>),
+    /// layer 5, `ColorChangingEffects_5`: `Some((colors, replace))` to set (`replace = true`) or add colors
+    Color(ColorFn),
     /// layer 6, `AbilityAddingRemovingEffects_6`: the abilities it adds
     Ability(fn(&Game, &StaticCx, ObjId) -> Vec<AbilityDef>),
+    /// layer 6, `AbilityAddingRemovingEffects_6`: removes all abilities with timestamp `cx.timestamp`
+    LoseAllAbilities,
     /// layer 7b, `PTChangingEffects_7` / `SetPT_7b`: the base power and toughness it sets
     SetPt(fn(&Game, &StaticCx, ObjId) -> (i32, i32)),
     /// layer 7b, the base toughness alone (`getToughness().setModifiedBaseValue`: Maha, Its Feathers Night)
@@ -176,8 +189,13 @@ impl Layer {
     #[allow(dead_code)]
     pub fn java(&self) -> (&'static str, &'static str) {
         match self {
-            Layer::Type(_) | Layer::SuperType(_) => ("TypeChangingEffects_4", "NA"),
-            Layer::Ability(_) => ("AbilityAddingRemovingEffects_6", "NA"),
+            Layer::Type(_)
+            | Layer::SetSubTypes(_)
+            | Layer::CardType(_)
+            | Layer::SetCardTypes(_)
+            | Layer::SuperType(_) => ("TypeChangingEffects_4", "NA"),
+            Layer::Color(_) => ("ColorChangingEffects_5", "NA"),
+            Layer::Ability(_) | Layer::LoseAllAbilities => ("AbilityAddingRemovingEffects_6", "NA"),
             Layer::SetPt(_) | Layer::SetToughness(_) | Layer::SetPower(_) => ("PTChangingEffects_7", "SetPT_7b"),
             Layer::ModifyPt(_) => ("PTChangingEffects_7", "ModifyPT_7c"),
         }
@@ -243,6 +261,32 @@ pub(crate) enum EventType {
     /// `LOSES`: `player` would lose the game (the state-based check, `PlayerImpl.lost` through `canLose`); "replaced"
     /// and they don't (Exquisite Archangel). Not when another player wins (`lostForced`)
     Loses,
+    /// `DESTROY_PERMANENT`: the permanent `target`, controlled by `player`, would be destroyed
+    /// (`rules::destroy_with`); "replaced" stops the destruction.
+    DestroyPermanent,
+    /// `LOSE_LIFE`: `player` would lose `amount` life (`rules::lose_life_by`); change `amount` to modify the loss or
+    /// return "replaced" to prevent it.
+    LoseLife,
+    /// `BECOME_SUSPECTED`: the permanent `target`, controlled by `player`, would become suspected; "replaced" prevents
+    /// it.
+    BecomeSuspected,
+    /// `CREATE_TOKEN`: `player` would create `amount` tokens (`combat` true when the base token is a creature);
+    /// change `amount` or return "replaced" to skip creating them.
+    CreateToken,
+    /// `FLIP_COINS`: `player` flipped a coin (`amount` = 1 heads / 0 tails, `combat` = player's call); change `amount`
+    /// to override the face, or return "replaced" to force the player to win.
+    FlipCoins,
+    /// `PAY_LIFE`: `player` would pay `amount` life for `source`; change `amount` or return "replaced" to prevent it.
+    PayLife,
+    /// `PROLIFERATE`: `player` would proliferate `amount` times (default 1); change `amount` or return "replaced".
+    Proliferate,
+    /// `ROLL_DICE`: `player` would roll `amount` dice; change `amount` or return "replaced".
+    RollDice,
+    /// `REGENERATE`: the permanent `target`, controlled by `player`, would regenerate; return "replaced" to stop it.
+    Regenerate,
+    /// `DAMAGE_CAUSES_LIFE_LOSS`: `amount` damage from `source` would cause `player` to lose life; change `amount`
+    /// or return "replaced" to stop the life loss.
+    DamageCausesLifeLoss,
 }
 
 /// The event a replacement handler sees and may change (Java's `GameEvent`)
@@ -272,6 +316,8 @@ pub(crate) struct Event {
     /// `TappedForMana`: the mana it produces (`ManaEvent.getMana()`), which a `replace` may change (Virtue of
     /// Strength's three times as much); `colorless` wins over it
     pub mana: Option<crate::card::Mana>,
+    /// `CreateToken`: the token definition being created (if available)
+    pub token: Option<crate::card::TokenDef>,
 }
 
 impl Event {
@@ -290,6 +336,7 @@ impl Event {
             colorless: None,
             counter: None,
             mana: None,
+            token: None,
         }
     }
 }
@@ -336,11 +383,14 @@ pub(crate) type ReplacesFn = fn(&Game, &StaticCx, &Event) -> bool;
 /// `replaceEvent(event, source, game)`: true when the event is replaced (it doesn't happen), false when it goes on
 /// as changed
 pub(crate) type ReplaceFn = fn(&mut Game, &StaticCx, &mut Event) -> bool;
+/// Decider-capable `replaceEvent`: returns `None` when the decider stopped.
+pub(crate) type ReplaceDFn = fn(&mut Game, &mut dyn Decider, &StaticCx, &mut Event) -> Option<bool>;
 
 pub(crate) struct Replacement {
     pub events: &'static [EventType],
     pub applies: ReplacesFn,
     pub replace: ReplaceFn,
+    pub replace_d: Option<ReplaceDFn>,
 }
 
 /// `CostModificationType`: the order cost changes apply in
@@ -408,6 +458,22 @@ pub(crate) struct Restriction {
     pub restrict: &'static [Restrict],
 }
 
+/// What a requirement forces (Java's `RequirementEffect` methods), for a permanent it applies to
+#[allow(dead_code, clippy::enum_variant_names)]
+pub(crate) enum Require {
+    /// `mustAttack`: creature `id` must attack each combat if able
+    MustAttack(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `mustBlock`: creature `blocker` must block `attacker` if able
+    MustBlock(fn(&Game, &StaticCx, ObjId, ObjId) -> bool),
+    /// `mustAttackDefender`: creature `id` must attack the returned player if able
+    MustAttackPlayer(fn(&Game, &StaticCx, ObjId) -> Option<Seat>),
+}
+
+pub(crate) struct RequirementHook {
+    pub applies: AffectsFn,
+    pub require: &'static [Require],
+}
+
 /// What a rule-modifying effect stops (Java's `ContinuousRuleModifyingEffect` event types: each a "can't")
 #[allow(dead_code, clippy::enum_variant_names)]
 pub(crate) enum Rule {
@@ -469,10 +535,18 @@ pub(crate) enum Rule {
     /// a `Layer.PlayerEffects` continuous effect's `player.setMaxHandSize`: `seat`'s maximum hand size, where it
     /// sets one (Winter, Misanthropic Guide); None leaves it. Read by `rules::max_hand_size`, after the engine's own.
     MaxHandSize(fn(&Game, &StaticCx, Seat) -> Option<usize>),
+    /// `PHASE_IN`: the phased-out permanent `id` can't phase in during its controller's untap step.
+    CantPhaseIn(fn(&Game, &StaticCx, ObjId) -> bool),
     /// `GameState.addPowerInsteadOfToughnessForDamageLethalityFilter`: lethal damage to the creature `id` is
     /// determined by its power rather than its toughness (Zilortha, Strength Incarnate), read by the state-based
     /// actions (`max(power, 1)`) and `Permanent.getLethalDamage` (power)
     LethalByPower(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `REGENERATE`: permanent `id` can't be regenerated
+    CantRegenerate(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `DRAW_CARD`: `seat` can't draw cards
+    CantDraw(fn(&Game, &StaticCx, Seat) -> bool),
+    /// `GAIN_LIFE`: `seat` can't gain life
+    CantGainLife(fn(&Game, &StaticCx, Seat) -> bool),
 }
 
 /// The rules a rule-modifying handler's hook has (`Rule::Several`'s, or its one); none for another kind
@@ -520,6 +594,10 @@ pub(crate) enum AsThough {
     DamageNotBlocked(fn(&Game, &StaticCx, ObjId) -> Option<bool>),
     /// `ALLOW_FORETELL_ANYTIME`: `seat` may foretell cards on any player's turn (Cosmos Charger)
     ForetellAnyTime(fn(&Game, &StaticCx, Seat) -> bool),
+    /// `ATTACK_AS_THOUGH_NO_DEFENDER`: permanent `id` can attack as though it didn't have defender
+    NoDefender(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `SPEND_OTHER_MANA`: `seat` may spend mana as though it were mana of any color when paying for `id`
+    SpendManaAsAnyColor(fn(&Game, &StaticCx, Seat, ObjId) -> bool),
 }
 
 /// What casting a spell by an `AsThough::PlayThen` way does: (the permitting source, its controller, the spell).
@@ -571,6 +649,7 @@ impl<'de> serde::Deserialize<'de> for StaticHandler {
                         | Hook::Replacement(_)
                         | Hook::Cost(_)
                         | Hook::Restriction(_)
+                        | Hook::Requirement(_)
                         | Hook::Rule(_)
                         | Hook::AsThough(_)
                         | Hook::KeepsMana(_),
@@ -624,40 +703,51 @@ fn visit(
 pub(crate) fn each_static(game: &Game, f: &mut dyn FnMut(&'static Hook, &StaticCx, &EffectDef)) {
     for src in game.battlefield.iter().chain(game.command.iter()) {
         let o = game.obj(*src);
+        let zcc = o.zcc;
         for a in &o.def.abilities {
             let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+            if game.lost_until_eot.iter().any(|(id, z, ab, t)| *id == *src && *z == zcc && *t == game.turn && ab == a)
+                || game.lost_until_turn_of.iter().any(|(id, z, ab, _)| *id == *src && *z == zcc && ab == a)
+            {
+                continue;
+            }
             for e in effects {
                 visit(game, e, *src, o.controller, game.static_at(*src), &[], f);
             }
         }
     }
     // a static ability a static gives ("creatures and enchantments you control have 'spells your opponents cast that
-    // target this permanent cost {1} more'": Callaphe), each permanent it's given to its source
-    for src in game.battlefield.iter() {
-        let s = game.obj(*src);
-        for a in &s.def.abilities {
-            let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
-            for e in effects {
-                let (EffectDef::GainAbilityControlledEffect { ability, .. }
-                | EffectDef::GainAbilityAllEffect { ability, .. }
-                | EffectDef::GainAbilityAttachedEffect { ability }) = e
-                else {
-                    continue;
-                };
-                let AbilityDef::SimpleStaticAbility { effects: given, .. } = &**ability else { continue };
-                if !given.iter().any(|g| matches!(g, EffectDef::CardStatic { .. })) {
-                    continue;
-                }
-                for id in game.battlefield.iter() {
-                    if game.static_gives(e, *src, s.controller, *id, ability) {
-                        let o = game.obj(*id);
-                        for g in given {
-                            visit(game, g, *id, o.controller, game.static_at(*src), &[], f);
+    // target this permanent cost {1} more'": Callaphe), each permanent it's given to its source. Guard against
+    // cross-layer re-entrancy (`static_gives -> pred_holds -> has_subtype/has_type -> each_static`).
+    thread_local!(static IN_GIVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if !IN_GIVEN.with(|x| x.replace(true)) {
+        for src in game.battlefield.iter() {
+            let s = game.obj(*src);
+            for a in &s.def.abilities {
+                let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+                for e in effects {
+                    let (EffectDef::GainAbilityControlledEffect { ability, .. }
+                    | EffectDef::GainAbilityAllEffect { ability, .. }
+                    | EffectDef::GainAbilityAttachedEffect { ability, .. }) = e
+                    else {
+                        continue;
+                    };
+                    let AbilityDef::SimpleStaticAbility { effects: given, .. } = &**ability else { continue };
+                    if !given.iter().any(|g| matches!(g, EffectDef::CardStatic { .. })) {
+                        continue;
+                    }
+                    for id in game.battlefield.iter() {
+                        if game.static_gives(e, *src, s.controller, *id, ability) {
+                            let o = game.obj(*id);
+                            for g in given {
+                                visit(game, g, *id, o.controller, game.static_at(*src), &[], f);
+                            }
                         }
                     }
                 }
             }
         }
+        IN_GIVEN.with(|x| x.set(false));
     }
     for g in game.grants.iter() {
         let AbilityDef::SimpleStaticAbility { effects, .. } = &g.ability else { continue };
@@ -723,7 +813,9 @@ pub(crate) fn resolve_static(
         if handler.0.until_your_next_turn || args.first().is_some_and(|a| a.trim() == "Duration.UntilYourNextTurn") {
             until_turn_of = Some(controller);
         }
-        lasting = handler.0.lasting;
+        lasting = handler.0.lasting
+            || (handler.0.java == "EntersWithCountersControlledEffect"
+                && args.first().is_some_and(|a| a.trim() == "Duration.WhileOnBattlefield"));
     }
     let r = ResolvedStatic { effect: effect.clone(), source, controller, timestamp, targets, until_turn_of, lasting };
     game.card_statics.push(r);
@@ -792,6 +884,135 @@ pub(crate) fn abilities(game: &Game, id: ObjId, lost_at: Option<u64>) -> Vec<Abi
     out
 }
 
+/// Layer 6: the latest timestamp of any `Layer::LoseAllAbilities` handler affecting `id`
+pub(crate) fn abilities_lost_at(game: &Game, id: ObjId) -> Option<u64> {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return None;
+    }
+    let mut out: Option<u64> = None;
+    each_static(game, &mut |h, cx, _| {
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if matches!(layer, Layer::LoseAllAbilities) && (c.affects)(game, cx, id) {
+                out = Some(out.map_or(cx.timestamp, |t| t.max(cx.timestamp)));
+            }
+        }
+    });
+    INSIDE.with(|x| x.set(false));
+    out
+}
+
+/// Layer 4: evaluates `id`'s card types after `Layer::SetCardTypes` and `Layer::CardType` handlers.
+/// Returns `None` if no Layer 4 card-type handler affects `id` (or when re-entering).
+pub(crate) fn card_types(game: &Game, id: ObjId) -> Option<Vec<crate::card::CardType>> {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return None;
+    }
+    let mut replaced: Option<(u64, Vec<crate::card::CardType>)> = None;
+    let mut added: Vec<crate::card::CardType> = Vec::new();
+    let mut any = false;
+    each_static(game, &mut |h, cx, _| {
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            match layer {
+                Layer::SetCardTypes(f) if (c.affects)(game, cx, id) => {
+                    if let Some(ts) = f(game, cx, id) {
+                        any = true;
+                        if replaced.as_ref().is_none_or(|(t, _)| cx.timestamp >= *t) {
+                            replaced = Some((cx.timestamp, ts));
+                        }
+                    }
+                }
+                Layer::CardType(f) if (c.affects)(game, cx, id) => {
+                    let ts = f(game, cx, id);
+                    if !ts.is_empty() {
+                        any = true;
+                        for t in ts {
+                            if !added.contains(&t) {
+                                added.push(t);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    });
+    INSIDE.with(|x| x.set(false));
+    if !any {
+        return None;
+    }
+    let mut out = replaced.map(|(_, ts)| ts).unwrap_or_else(|| game.obj(id).def.types.clone());
+    for t in added {
+        if !out.contains(&t) {
+            out.push(t);
+        }
+    }
+    Some(out)
+}
+
+/// Layer 4: whether a `Layer::SetSubTypes` handler replaces `id`'s subtypes.
+pub(crate) fn set_subtypes(game: &Game, id: ObjId) -> Option<Vec<String>> {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return None;
+    }
+    let mut out: Option<(u64, Vec<String>)> = None;
+    each_static(game, &mut |h, cx, _| {
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::SetSubTypes(f) = layer {
+                if (c.affects)(game, cx, id) {
+                    if let Some(st) = f(game, cx, id) {
+                        if out.as_ref().is_none_or(|(t, _)| cx.timestamp >= *t) {
+                            out = Some((cx.timestamp, st));
+                        }
+                    }
+                }
+            }
+        }
+    });
+    INSIDE.with(|x| x.set(false));
+    out.map(|(_, st)| st)
+}
+
+/// Layer 5: applies `Layer::Color` handlers to `base` colors for `id` (with re-entrancy guard).
+pub(crate) fn apply_colors(game: &Game, id: ObjId, mut base: Vec<crate::card::Color>) -> Vec<crate::card::Color> {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return base;
+    }
+    let mut effects: Vec<(u64, Vec<crate::card::Color>, bool)> = Vec::new();
+    each_static(game, &mut |h, cx, _| {
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::Color(f) = layer {
+                if (c.affects)(game, cx, id) {
+                    if let Some((cols, replace)) = f(game, cx, id) {
+                        effects.push((cx.timestamp, cols, replace));
+                    }
+                }
+            }
+        }
+    });
+    effects.sort_by_key(|(ts, _, _)| *ts);
+    for (_, cols, replace) in effects {
+        if replace {
+            base = cols;
+        } else {
+            for c in cols {
+                if !base.contains(&c) {
+                    base.push(c);
+                }
+            }
+        }
+    }
+    INSIDE.with(|x| x.set(false));
+    base
+}
+
 /// Layer 4: whether a handler gives `id` the subtype `s`. A handler's own test asking about subtypes sees only the
 /// others' (no handler's), so a filter of subtypes can't loop.
 pub(crate) fn has_subtype(game: &Game, id: ObjId, s: &str) -> bool {
@@ -800,6 +1021,56 @@ pub(crate) fn has_subtype(game: &Game, id: ObjId, s: &str) -> bool {
         return false;
     }
     let out = has_subtype_now(game, id, s);
+    INSIDE.with(|x| x.set(false));
+    out
+}
+
+/// Layer 4 (non-battlefield): whether an `any_zone` `Layer::CardType` handler adds `t` to `id`.
+pub(crate) fn has_type_any_zone(game: &Game, id: ObjId, t: crate::card::CardType) -> bool {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return false;
+    }
+    let mut out = false;
+    each_static(game, &mut |h, cx, e| {
+        let EffectDef::CardStatic { handler, .. } = e else { return };
+        if !handler.0.any_zone {
+            return;
+        }
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::CardType(f) = layer {
+                if !out && (c.affects)(game, cx, id) && f(game, cx, id).contains(&t) {
+                    out = true;
+                }
+            }
+        }
+    });
+    INSIDE.with(|x| x.set(false));
+    out
+}
+
+/// Layer 4 (non-battlefield): whether an `any_zone` handler gives `id` the subtype `s`.
+pub(crate) fn has_subtype_any_zone(game: &Game, id: ObjId, s: &str) -> bool {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return false;
+    }
+    let mut out = false;
+    each_static(game, &mut |h, cx, e| {
+        let EffectDef::CardStatic { handler, .. } = e else { return };
+        if !handler.0.any_zone {
+            return;
+        }
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::Type(f) = layer {
+                if !out && (c.affects)(game, cx, id) && f(game, cx, id).iter().any(|x| x == s) {
+                    out = true;
+                }
+            }
+        }
+    });
     INSIDE.with(|x| x.set(false));
     out
 }
@@ -1016,6 +1287,19 @@ pub(crate) fn keeps_damage(game: &Game, id: ObjId) -> bool {
     out
 }
 
+/// Whether a rule-modifying handler stops `id` from phasing in (`PHASE_IN`)
+pub(crate) fn cant_phase_in(game: &Game, id: ObjId) -> bool {
+    let mut out = false;
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::CantPhaseIn(f) = r {
+                out = out || f(game, cx, id);
+            }
+        }
+    });
+    out
+}
+
 /// Whether a rule-modifying handler says `seat` can't venture into the dungeon (`VENTURE`)
 pub(crate) fn cant_venture(game: &Game, seat: Seat) -> bool {
     let mut out = false;
@@ -1206,7 +1490,7 @@ pub(crate) fn activate_haste(game: &Game, id: ObjId) -> bool {
 /// with the way it allows, the statics in play first, then the card's own
 pub(crate) fn play_ways(game: &Game, seat: Seat, id: ObjId, face: &CardDef) -> Vec<(ObjId, PlayWay)> {
     let mut out: Vec<(ObjId, PlayWay)> = Vec::new();
-    if !matches!(game.obj(id).zone, Zone::Graveyard | Zone::Exile) {
+    if !matches!(game.obj(id).zone, Zone::Graveyard | Zone::Exile | Zone::Library) {
         return out;
     }
     let mut check = |h: &'static Hook, cx: &StaticCx, _: &EffectDef| {
@@ -1532,13 +1816,34 @@ pub(crate) fn extra_triggers(game: &Game, t: &StackItem) -> usize {
 /// own applying to it: each applies once, in timestamp order; two or more owe the event's player the question which
 /// applies first. True when one replaced the event (it doesn't happen).
 pub(crate) fn replace_event(game: &mut Game, ev: &mut Event, others: usize) -> bool {
+    replace_event_inner(game, None, ev, others).unwrap_or(false)
+}
+
+/// Decider-capable version of `replace_event`: runs `Handler::replacement_d` handlers as well. Returns `None` if
+/// the decider stopped.
+#[allow(dead_code)]
+pub(crate) fn replace_event_d(game: &mut Game, d: &mut dyn Decider, ev: &mut Event, others: usize) -> Option<bool> {
+    replace_event_inner(game, Some(d), ev, others)
+}
+
+fn replace_event_inner(
+    game: &mut Game,
+    mut d: Option<&mut dyn Decider>,
+    ev: &mut Event,
+    others: usize,
+) -> Option<bool> {
     type Found = (EffectDef, ObjId, Seat, u64, Vec<(Target, u32)>);
+    let initial_applied = ev.applied.clone();
+    let mut applied_instances: Vec<(ObjId, u64)> = Vec::new();
+    let has_decider = d.is_some();
     loop {
         let mut found: Vec<Found> = Vec::new();
         let mut find = |h: &'static Hook, cx: &StaticCx, e: &EffectDef| {
-            if let Hook::Replacement(Replacement { events, applies, .. }) = h {
+            if let Hook::Replacement(Replacement { events, applies, replace_d, .. }) = h {
                 if events.contains(&ev.kind)
-                    && !ev.applied.contains(&cx.source)
+                    && (has_decider || replace_d.is_none())
+                    && !initial_applied.contains(&cx.source)
+                    && !applied_instances.contains(&(cx.source, cx.timestamp))
                     && !own_entering(ev, cx)
                     && applies(game, cx, ev)
                 {
@@ -1549,7 +1854,7 @@ pub(crate) fn replace_event(game: &mut Game, ev: &mut Event, others: usize) -> b
         each_static(game, &mut find);
         each_static_left(game, ev.kind, ev.from, &mut find);
         if found.is_empty() {
-            return false;
+            return Some(false);
         }
         let mut distinct: Vec<(ObjId, &EffectDef)> = Vec::new();
         for (e, src, _, _, _) in &found {
@@ -1564,9 +1869,95 @@ pub(crate) fn replace_event(game: &mut Game, ev: &mut Event, others: usize) -> b
         let EffectDef::CardStatic { handler, args, effects, filters, abilities } = &e else { unreachable!() };
         let Hook::Replacement(r) = handler.hook() else { unreachable!() };
         let cx = StaticCx { source, controller, timestamp, args, effects, filters, abilities, targets: &targets };
+        applied_instances.push((source, timestamp));
         ev.applied.push(source);
-        if (r.replace)(game, &cx, ev) {
-            return true;
+        let replaced = match (r.replace_d, d.as_deref_mut()) {
+            (Some(fd), Some(dec)) => fd(game, dec, &cx, ev)?,
+            (Some(_), None) => continue,
+            (None, _) => (r.replace)(game, &cx, ev),
+        };
+        if replaced {
+            return Some(true);
         }
     }
+}
+
+/// Whether a `Handler::requirement` forces `id` to attack if able
+pub(crate) fn must_attack(game: &Game, id: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        if let Hook::Requirement(RequirementHook { applies, require }) = h {
+            if applies(game, cx, id)
+                && require.iter().any(|r| match r {
+                    Require::MustAttack(f) => f(game, cx, id),
+                    Require::MustAttackPlayer(f) => f(game, cx, id).is_some(),
+                    _ => false,
+                })
+            {
+                yes = true;
+            }
+        }
+    });
+    yes
+}
+
+/// Whether a `Handler::requirement` forces `blocker` to block `attacker` if able
+pub(crate) fn must_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        if let Hook::Requirement(RequirementHook { applies, require }) = h {
+            if applies(game, cx, blocker)
+                && require.iter().any(|r| matches!(r, Require::MustBlock(f) if f(game, cx, blocker, attacker)))
+            {
+                yes = true;
+            }
+        }
+    });
+    yes
+}
+
+/// Whether a `Rule::CantRegenerate` stops `id` from regenerating
+pub(crate) fn cant_regenerate(game: &Game, id: ObjId) -> bool {
+    let mut no = false;
+    each_static(game, &mut |h, cx, _| {
+        no = no || rule_parts(h).iter().any(|r| matches!(r, Rule::CantRegenerate(f) if f(game, cx, id)));
+    });
+    no
+}
+
+/// Whether a `Rule::CantDraw` stops `seat` from drawing cards
+pub(crate) fn cant_draw(game: &Game, seat: Seat) -> bool {
+    let mut no = false;
+    each_static(game, &mut |h, cx, _| {
+        no = no || rule_parts(h).iter().any(|r| matches!(r, Rule::CantDraw(f) if f(game, cx, seat)));
+    });
+    no
+}
+
+/// Whether a `Rule::CantGainLife` stops `seat` from gaining life
+pub(crate) fn cant_gain_life(game: &Game, seat: Seat) -> bool {
+    let mut no = false;
+    each_static(game, &mut |h, cx, _| {
+        no = no || rule_parts(h).iter().any(|r| matches!(r, Rule::CantGainLife(f) if f(game, cx, seat)));
+    });
+    no
+}
+
+/// Whether an `AsThough::NoDefender` lets `id` attack as though it didn't have defender
+pub(crate) fn no_defender(game: &Game, id: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        yes = yes || matches!(h, Hook::AsThough(AsThough::NoDefender(f)) if f(game, cx, id));
+    });
+    yes
+}
+
+/// Whether an `AsThough::SpendManaAsAnyColor` lets `seat` spend mana as any color for `id`
+#[allow(dead_code)]
+pub(crate) fn spend_mana_as_any_color(game: &Game, seat: Seat, id: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        yes = yes || matches!(h, Hook::AsThough(AsThough::SpendManaAsAnyColor(f)) if f(game, cx, seat, id));
+    });
+    yes
 }

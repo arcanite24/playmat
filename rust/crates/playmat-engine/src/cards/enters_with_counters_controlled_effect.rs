@@ -14,6 +14,12 @@ pub const HANDLERS: &[Handler] = &[Handler::replacement(
 
 fn applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
     let Some(id) = ev.target else { return false };
+    // `Duration.WhileOnBattlefield` on a resolved loyalty/activated ability ends if the source leaves (Arlinn, the Pack's Hope).
+    if cx.args.first().is_some_and(|a| a.trim() == "Duration.WhileOnBattlefield")
+        && game.obj(cx.source).zone != Zone::Battlefield
+    {
+        return false;
+    }
     // excludeSource
     if cx.arg_bool(3) && id == cx.source {
         return false;

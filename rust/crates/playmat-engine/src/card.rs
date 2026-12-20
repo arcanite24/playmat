@@ -55,6 +55,8 @@ pub struct ManaCost {
     pub phyrexian: [u32; 5],
     /// hybrid symbols (`{G/W}`): each paid with either color, the first tried first
     pub hybrid: Vec<(usize, usize)>,
+    /// of `hybrid`, the hybrid phyrexian symbols (`{G/W/P}`): each payable with 2 life instead
+    pub hybrid_phyrexian: Vec<(usize, usize)>,
     /// monocolored hybrid symbols (`{2/R}`, `MonoHybridManaCost`): each paid with its color or two generic mana
     pub mono: Vec<usize>,
     /// of a payment's unpaid part, the monocolored hybrid symbols with one generic mana paid: still paid in full by
@@ -93,6 +95,16 @@ impl ManaCost {
                 }
                 p if p.len() == 3 && p.starts_with("2/") && "WUBRG".contains(&p[2..]) => {
                     cost.mono.push("WUBRG".find(&p[2..]).unwrap());
+                }
+                p if p.len() == 5
+                    && &p[1..2] == "/"
+                    && p.ends_with("/P")
+                    && "WUBRG".contains(&p[..1])
+                    && "WUBRG".contains(&p[2..3]) =>
+                {
+                    let pair = ("WUBRG".find(&p[..1]).unwrap(), "WUBRG".find(&p[2..3]).unwrap());
+                    cost.hybrid.push(pair);
+                    cost.hybrid_phyrexian.push(pair);
                 }
                 p if p.len() == 3 && p.ends_with("/P") => {
                     let k = "WUBRG".find(&p[..1]).ok_or_else(|| format!("mana symbol {{{}}} not supported", p))?;
@@ -172,6 +184,7 @@ impl ManaCost {
             c.phyrexian[i] += other.phyrexian[i];
         }
         c.hybrid.extend(other.hybrid.iter().copied());
+        c.hybrid_phyrexian.extend(other.hybrid_phyrexian.iter().copied());
         c.mono.extend(other.mono.iter().copied());
         c.mono_half.extend(other.mono_half.iter().copied());
         c.snow += other.snow;
@@ -335,6 +348,26 @@ pub enum TargetDef {
         #[serde(default)]
         exiled: Option<Filter>,
     },
+    /// a card in exile (`TargetCardInExile`)
+    TargetCardInExile {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
+    /// a permanent on the battlefield or a suspended card in exile (`TargetPermanentOrSuspendedCard`)
+    TargetPermanentOrSuspendedCard {
+        #[serde(default)]
+        perm_filter: Filter,
+        #[serde(default)]
+        card_filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
 }
 
 impl TargetDef {
@@ -347,8 +380,10 @@ impl TargetDef {
             | TargetDef::TargetSpell { min, max, .. }
             | TargetDef::TargetSpellOrPermanent { min, max, .. }
             | TargetDef::TargetPermanentOrPlayer { min, max, .. }
+            | TargetDef::TargetPermanentOrSuspendedCard { min, max, .. }
             | TargetDef::TargetStackObject { min, max, .. }
-            | TargetDef::TargetCardInGraveyard { min, max, .. } => {
+            | TargetDef::TargetCardInGraveyard { min, max, .. }
+            | TargetDef::TargetCardInExile { min, max, .. } => {
                 *min = 1;
                 *max = 1;
             }
@@ -378,6 +413,10 @@ fn one_u32() -> u32 {
 
 fn one() -> usize {
     1
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// How long a continuous effect lasts (Java's `Duration`).
@@ -425,6 +464,13 @@ impl Cmp {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(tag = "p", rename_all = "snake_case")]
 pub enum Pred {
+    /// `PairedPredicate`: whether a creature is paired via soulbond
+    Paired {
+        #[serde(default)]
+        v: bool,
+    },
+    /// `TheRingEmblemPredicate`: whether a creature is a Ring-bearer
+    RingBearer,
     /// a spell that targets a permanent of the filter (`TargetsPermanentPredicate`)
     TargetsPermanent {
         filter: Filter,
@@ -558,6 +604,8 @@ pub enum Pred {
     Tapped {
         v: bool,
     },
+    /// `SharesColorWithSourcePredicate`: shares at least one color with the source
+    SharesColorWithSource,
     /// `AttackingPredicate`
     Attacking,
     /// mentor: power less than the source's (`MentorAbilityPredicate`)
@@ -566,6 +614,20 @@ pub enum Pred {
     InCombat,
     /// face down (`FaceDownPredicate`): a face-down permanent or spell
     FaceDown,
+    /// attacking and unblocked after blockers are declared (`UnblockedPredicate`)
+    Unblocked,
+    /// goaded (`GoadedPredicate`)
+    Goaded,
+    /// base power compared with `n` (`BasePowerPredicate`)
+    BasePower {
+        cmp: Cmp,
+        n: i32,
+    },
+    /// base toughness compared with `n` (`BaseToughnessPredicate`)
+    BaseToughness {
+        cmp: Cmp,
+        n: i32,
+    },
     /// `TokenPredicate.TRUE` (true) or `.FALSE`
     Token {
         v: bool,
@@ -641,6 +703,8 @@ pub enum Pred {
         cmp: Cmp,
         n: i32,
     },
+    /// this permanent is the attached permanent or shares a creature type with it (`AttachedOrShareCreatureTypePredicate`)
+    AttachedOrShareCreatureType,
     /// a predicate class a card declares for itself (or a framework one), written in Rust (`src/cards/`)
     Card {
         handler: crate::rules::cards::PredicateHandler,
@@ -670,6 +734,13 @@ pub struct DieTableEntry {
 pub enum Trigger {
     /// this enters (`EntersBattlefieldTriggeredAbility`)
     Enters,
+    /// `StateTriggeredAbility`: checked when state-based actions run; fires once while not already on stack/pending
+    State,
+    /// this enters the battlefield from a graveyard (`EntersBattlefieldFromGraveyardTriggeredAbility`)
+    EntersFromGraveyard {
+        #[serde(default)]
+        only_yours: bool,
+    },
     /// the last defense counter was removed from this battle (`SiegeDefeatedTriggeredAbility`)
     SiegeDefeated,
     /// this becomes monstrous (`BecomesMonstrousSourceTriggeredAbility`, `BECOMES_MONSTROUS`)
@@ -691,6 +762,8 @@ pub enum Trigger {
     /// unless it's this one
     TurnedFaceUpAll {
         filter: Filter,
+        #[serde(default)]
+        graveyard: bool,
     },
     /// this transforms into this face (`TransformIntoSourceTriggeredAbility`)
     TransformsInto,
@@ -707,6 +780,22 @@ pub enum Trigger {
     TappedForMana,
     /// this dies (`DiesSourceTriggeredAbility`)
     Dies,
+    /// `PutIntoGraveFromBattlefieldSourceTriggeredAbility` with `onlyToControllerGraveyard = true`
+    DiesOwner,
+    /// `ModularAbility`: this dies with one or more +1/+1 counters on it (X = that count)
+    ModularDies,
+    /// `VanishingAbility`: the last time counter is removed from this permanent
+    LastTimeCounterRemoved,
+    /// `SquadAbility`: enters with squad_count > 0
+    SquadEnters,
+    /// `TheRingTemptsYouEffect`: the Ring tempts you
+    TemptedByRing,
+    /// `PlayerImpl.chooseRingBearer`: a creature is chosen as your Ring-bearer
+    RingBearerChosen,
+    /// `DethroneAbility`: attacks the player with the most life or tied for most life
+    Dethrone,
+    /// `GraftAbility`: another creature enters while this has a +1/+1 counter
+    GraftEnters,
     /// dies, if it was a creature (the Enduring cycle's `EnduringGlimmerTriggeredAbility`)
     DiesIfCreature,
     EntersOrDies,
@@ -767,6 +856,8 @@ pub enum Trigger {
     /// this becomes blocked (`BecomesBlockedSourceTriggeredAbility`, `CREATURE_BLOCKED`); with a player target
     /// pointer, at the defending player
     BecomesBlocked,
+    /// the creature this Aura/Equipment is attached to becomes blocked (`BecomesBlockedAttachedTriggeredAbility`)
+    BecomesBlockedAttached,
     /// this attacks and isn't blocked (`AttacksAndIsNotBlockedTriggeredAbility`, `UNBLOCKED_ATTACKER`); with a player
     /// target pointer, at the defending player
     AttacksUnblocked,
@@ -838,8 +929,27 @@ pub enum Trigger {
     Or {
         ts: Vec<Trigger>,
     },
+    /// a permanent matching `filter` deals damage (or combat damage when `only_combat`) to you
+    /// (`DealsDamageToYouAllTriggeredAbility`)
+    DealsDamageToYouAll {
+        filter: Filter,
+        #[serde(default)]
+        only_combat: bool,
+    },
     /// you cycle a card (`CycleControllerTriggeredAbility`, `ACTIVATED_ABILITY`)
     YouCycle,
+    /// any player cycles a card (`CycleAllTriggeredAbility`, `ACTIVATED_ABILITY`)
+    AnyCycle,
+    /// a spell or ability an opponent controls causes you to discard this card (`DiscardedByOpponentTriggeredAbility`)
+    DiscardedByOpponent,
+    /// any player taps a permanent matching `filter` for mana (`TapForManaAllTriggeredAbility`, `TAPPED_FOR_MANA`)
+    TapForManaAll {
+        filter: Filter,
+    },
+    /// this spell is cast any time a sorcery couldn't have been cast (`SacrificeIfCastAtInstantTimeTriggeredAbility`)
+    SacrificeIfCastAtInstantTime,
+    /// beginning of the next cleanup step (`AtTheBeginOfNextCleanupDelayedTriggeredAbility`, `CLEANUP_STEP_PRE`)
+    CleanupStepPre,
     /// your first spell during each opponent's turn (`FirstSpellOpponentsTurnTriggeredAbility`)
     FirstSpellOpponentsTurn,
     /// this enters untapped (`EntersBattlefieldUntappedTriggeredAbility`)
@@ -879,10 +989,14 @@ pub enum Trigger {
         #[serde(default)]
         graveyard: bool,
     },
-    /// you attack a player with one or more creatures of the filter (`AttacksPlayerWithCreaturesTriggeredAbility`,
+    /// you attack a player with `min` or more creatures of the filter (`AttacksPlayerWithCreaturesTriggeredAbility`,
     /// `DEFENDER_ATTACKED`: a planeswalker attacked doesn't count)
     AttacksPlayerWith {
         filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default)]
+        only_opponents: bool,
     },
     /// this leaves the battlefield
     LeavesBattlefield,
@@ -898,7 +1012,23 @@ pub enum Trigger {
         /// `SetTargetPointer.SPELL`: its effects point at that spell
         #[serde(default)]
         at_spell: bool,
+        /// `BecomesTargetSourceFirstTimeTriggeredAbility`: only the first time each turn
+        #[serde(default)]
+        first_time: bool,
     },
+    /// `AttacksOpponentWithMostLifeTriggeredAbility`: this creature attacks a player with the most life
+    AttacksOpponentWithMostLife,
+    /// `AttackedByCreatureTriggeredAbility`: a creature matching `filter` attacks you
+    AttackedByCreature {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        attacker_controller: bool,
+    },
+    /// `EnchantedPlayerAttackedTriggeredAbility`: enchanted player is attacked
+    EnchantedPlayerAttacked,
+    /// `YoureDealtDamageTriggeredAbility`: you're dealt a batch of damage
+    YouDealtDamage,
     /// a permanent of `target` becomes the target of a spell (or, with `abilities`, an ability) of `filter`
     /// (`BecomesTargetAnyTriggeredAbility`), once for each such permanent; `at` is what its effects point at:
     /// "permanent", "player" (the targeting object's controller), "spell" or "none"
@@ -912,6 +1042,9 @@ pub enum Trigger {
         /// control", Loki's "a player or permanent")
         #[serde(default)]
         players: String,
+        /// only when a player is targeted, never a permanent (`BecomesTargetControllerTriggeredAbility`)
+        #[serde(default)]
+        player_only: bool,
         /// a spell doesn't count, only an ability (Loki)
         #[serde(default)]
         no_spells: bool,
@@ -1000,10 +1133,13 @@ pub enum Trigger {
     /// event (after what triggers on each sacrifice and on them leaving)
     /// Ketramose: one or more cards put into exile from graveyards and/or the battlefield during your turn (once a batch)
     ExiledFromGraveyardOrBattlefieldBatch,
-    /// "when you cast this spell" (`CastSourceTriggeredAbility`); `replicated`: only when its replicate cost was paid
+    /// "when you cast this spell" (`CastSourceTriggeredAbility`); `replicated`: only when its replicate cost was paid;
+    /// `conspired`: only when its conspire cost was paid
     CastThis {
         #[serde(default)]
         replicated: bool,
+        #[serde(default)]
+        conspired: bool,
     },
     SacrificedBatch {
         filter: Filter,
@@ -1098,6 +1234,9 @@ pub enum Trigger {
         /// `ZONE_CHANGE_BATCH`)
         #[serde(default)]
         batch: bool,
+        /// `PutIntoGraveFromBattlefieldAllTriggeredAbility` with `onlyToControllerGraveyard`
+        #[serde(default)]
+        only_to_controller_graveyard: bool,
     },
     /// at the beginning of `step` ("upkeep", "combat", "end") of `who`'s turn: "you", "opponent" or "any"
     StepBegins {
@@ -1109,9 +1248,14 @@ pub enum Trigger {
         /// it triggers from exile, while the card is suspended (`SuspendUpkeepAbility`)
         #[serde(default)]
         suspended: bool,
+        /// it triggers from the command zone only (Oloro, Ageless Ascetic; emblems)
+        #[serde(default)]
+        command: bool,
     },
     /// the last time counter was removed from this suspended card in exile (`SuspendPlayCardAbility`)
     SuspendLastCounter,
+    /// the last repair counter was removed from this card in your graveyard (`RepairAbility`)
+    RepairLastCounter,
     /// you gain life (`GainLifeControllerTriggeredAbility`)
     YouGainLife,
     /// day becomes night or night becomes day (`BecomesDayOrNightTriggeredAbility`)
@@ -1157,6 +1301,8 @@ pub enum Trigger {
     SpellCast {
         filter: Filter,
         who: String,
+        #[serde(default)]
+        from_exile: bool,
     },
     /// `SpellCastControllerTriggeredAbility(Zone.GRAVEYARD, …)`: while this card is in a graveyard, `who` casts a
     /// spell of the filter
@@ -1267,6 +1413,35 @@ pub enum Trigger {
         #[serde(default)]
         your_turn: bool,
     },
+    /// a player plays a land (`LAND_PLAYED`, `PlayLandOrCastSpellTriggeredAbility`, `CemeteryProtectorTriggeredAbility`)
+    LandPlayed {
+        #[serde(default)]
+        who: String,
+        #[serde(default)]
+        from_exile: bool,
+    },
+    /// you roll one or more dice (`OneOrMoreDiceRolledTriggeredAbility`)
+    OneOrMoreDiceRolled {
+        #[serde(default)]
+        who: String,
+    },
+    /// a Vehicle becomes crewed (`VEHICLE_CREWED`)
+    BecomesCrewed,
+    /// an Aura or Equipment becomes attached to a permanent (`ATTACHED`)
+    Attached {
+        #[serde(default)]
+        who: String,
+    },
+    /// you discover (`DISCOVERED`)
+    Discovered {
+        #[serde(default)]
+        who: String,
+    },
+    /// you pay life (`LIFE_PAID`)
+    LifePaid {
+        #[serde(default)]
+        who: String,
+    },
     /// a creature or creature spell you control becomes the target of a spell or ability an opponent controls
     /// (Surrak, Elusive Hunter)
     SurrakTargeted,
@@ -1315,6 +1490,8 @@ pub enum Trigger {
         who: String,
         #[serde(default)]
         first_time: bool,
+        #[serde(default)]
+        graveyard: bool,
     },
     /// a permanent of the filter becomes renowned (`BECOMES_RENOWNED`, a card's own trigger class: Valeron
     /// Wardens); it points at the permanent
@@ -1461,6 +1638,10 @@ pub enum Condition {
     Offspring,
     /// `EvokedCondition`: cast for its evoke cost
     Evoked,
+    /// `ProwlCostWasPaidCondition`: cast for its prowl cost
+    ProwlCostWasPaid,
+    /// `SourceOnBattlefieldCondition`: the source permanent is still on the battlefield
+    SourceOnBattlefield,
     /// `TwoOfManaColorSpentCondition`: at least `n` mana of the color was spent to cast it
     ManaColorSpent {
         color: Color,
@@ -1502,6 +1683,8 @@ pub enum Condition {
     SourceInGraveyard,
     /// `FirstCombatPhaseCondition`: this turn's own combat phase isn't over (extra ones before it don't count)
     FirstCombatPhase,
+    /// `AfterBlockersAreDeclaredCondition`: not in begin combat or declare attackers
+    AfterBlockersAreDeclared,
     /// `CastFromEverywhereSourceCondition`: this permanent was cast
     CastFromEverywhere,
     /// `LifeCompareCondition`: your life (or an opponent's) compared with `n`
@@ -1569,6 +1752,12 @@ pub enum Condition {
         #[serde(default = "yes")]
         only_yours: bool,
     },
+    /// `IsPhaseCondition`: current phase matches `phase` (and active player is you when `only_yours`)
+    IsPhase {
+        phase: String,
+        #[serde(default)]
+        only_yours: bool,
+    },
     SourceEnteredThisTurn,
     /// `SourceAttackingCondition`
     SourceAttacking,
@@ -1612,6 +1801,55 @@ pub enum Condition {
     },
     /// `OpponentsLostLifeCondition`: an opponent lost life this turn
     OpponentsLostLife,
+    /// `HateCondition`: an opponent lost life from a source other than combat damage this turn
+    Hate,
+    /// `SourceIsEnchantmentCondition`: the source permanent is an enchantment
+    SourceIsEnchantment,
+    /// `AttackedThisStepCondition`: a creature is attacking you this step
+    AttackedThisStep,
+    /// `OpponentDealtNoncombatDamageCondition.LAST_TURN`: an opponent was dealt noncombat damage last turn
+    OpponentDealtNoncombatDamageLastTurn,
+    /// `YouAreMonarch` / `MonarchIsSourceControllerCondition`
+    YouAreMonarch,
+    /// `MonarchIsNotSetCondition`: nobody is the monarch yet
+    MonarchIsNotSet,
+    /// `CardsInAnyLibraryCondition`: any player's library size compares to `n`
+    CardsInAnyLibrary {
+        cmp: Cmp,
+        n: i32,
+    },
+    /// `MostCommonColorCondition`: `color` is (tied for, unless `mono`) the most common color among active permanents
+    MostCommonColor {
+        color: Color,
+        #[serde(default)]
+        mono: bool,
+    },
+    /// `HaveInitiativeCondition`: you have the initiative
+    HaveInitiative,
+    /// `RavenousAbilityCondition`: X cast value >= n
+    CastXAtLeast {
+        n: i32,
+    },
+    /// `MoreCardsInHandThanOpponentsCondition`: you have more cards in hand than each opponent
+    MoreCardsInHandThanOpponents,
+    /// `BeforeBlockersAreDeclaredCondition`: current step is before declare blockers
+    BeforeBlockersAreDeclared,
+    /// `ControlYourCommanderCondition`: you control a commander on the battlefield
+    ControlCommander,
+    /// `FreerunningAbility`: you dealt combat damage to a player this turn with an Assassin
+    Freerunning,
+    /// `ProwlAbility`: you dealt combat damage to a player this turn with a creature sharing a subtype with source
+    Prowl,
+    /// `PairedCondition`: whether this permanent is paired via soulbond
+    Paired,
+    /// `SoulbondAbility.checkInterveningIfClause`
+    SoulbondSelfCanPair,
+    /// `SoulbondEntersOtherAbility.checkInterveningIfClause`
+    SoulbondOtherCanPair,
+    /// `FlippedCondition`: whether the source permanent is flipped
+    Flipped,
+    /// `ControlACommanderCondition`, `TwoOrMoreOpponentsCondition`: always false in non-commander 1v1 duels
+    Never,
     /// `OpponentControlsMoreCondition`: an opponent controls more permanents of the filter than you
     OpponentControlsMore {
         filter: Filter,
@@ -1674,6 +1912,8 @@ pub struct CopyApplierDef {
     pub add_supertypes: Vec<String>,
     #[serde(default)]
     pub remove_supertypes: Vec<String>,
+    #[serde(default)]
+    pub add_card_types: Vec<CardType>,
     /// abilities the copy has (`AbilityCopyApplier`)
     #[serde(default)]
     pub abilities: Vec<AbilityDef>,
@@ -1759,6 +1999,9 @@ pub struct TokenDef {
     /// a double-faced token's back face, what it transforms into (`TokenImpl.backFace`)
     #[serde(default)]
     pub back: Option<Box<TokenDef>>,
+    /// its mana cost, when the token class sets one (`manaCost = new ManaCostsImpl<>("{1}{G}")`)
+    #[serde(default)]
+    pub cost: String,
 }
 
 impl TokenDef {
@@ -1771,10 +2014,15 @@ impl TokenDef {
     }
 
     pub fn card(&self) -> CardDef {
+        let mut cost =
+            if self.cost.is_empty() { ManaCost::default() } else { ManaCost::parse(&self.cost).unwrap_or_default() };
+        if self.cost.trim().is_empty() {
+            cost.unpayable = true;
+        }
         CardDef {
             set: String::new(),
             name: self.name.clone(),
-            cost: ManaCost::default(),
+            cost,
             types: self.types.clone(),
             subtypes: self.subtypes.clone(),
             supertypes: self.supertypes.clone(),
@@ -1816,7 +2064,27 @@ pub enum CostDef {
     MillCardsCost {
         amount: usize,
     },
+    /// a custom cost class written in Rust (`Handler::pay_cost`)
+    CardCost {
+        handler: crate::rules::cards::PayCostHandler,
+        #[serde(default)]
+        args: Vec<String>,
+        #[serde(default)]
+        filters: Vec<Filter>,
+    },
     TapSourceCost,
+    /// `TapAttachedCost`: tap the permanent this Aura/Equipment is attached to
+    TapAttachedCost,
+    /// `ExileXFromYourGraveCost`: exile X matching cards from your graveyard
+    ExileXFromYourGraveCost {
+        filter: Filter,
+    },
+    /// `TapVariableTargetCost`: tap X matching permanents you control
+    TapVariableTargetCost {
+        filter: Filter,
+    },
+    /// `{Q}`: untap the source permanent (`UntapSourceCost`)
+    UntapSourceCost,
     /// exert this: it doesn't untap during its controller's next untap step
     ExertSourceCost,
     SacrificeSourceCost,
@@ -1853,6 +2121,8 @@ pub enum CostDef {
     /// an additional cost: sacrifice any number (X, announced as the spell is cast) of the filter's permanents
     SacrificeXTargetCost {
         filter: Filter,
+        #[serde(default)]
+        min: usize,
     },
     /// tap X untapped permanents of the filter you control, X announced (Merchant's Dockhand); the ability's X
     TapXTargetCost {
@@ -1864,6 +2134,19 @@ pub enum CostDef {
         counter: String,
         #[serde(default)]
         min: i32,
+    },
+    /// pay X life (`PayVariableLifeCost`), X announced with the other X costs
+    PayVariableLifeCost {
+        #[serde(default)]
+        additional: bool,
+    },
+    /// discard X cards matching `filter` (`DiscardXTargetCost`), X announced with the other X costs
+    DiscardXTargetCost {
+        filter: Filter,
+        #[serde(default)]
+        random: bool,
+        #[serde(default)]
+        additional: bool,
     },
     /// tap `amount` permanents of the filter you control (chosen, not targeted)
     TapTargetCost {
@@ -1931,6 +2214,14 @@ pub enum CostDef {
         #[serde(default)]
         filter: Filter,
     },
+    /// exile the top `amount` cards of your library (`ExileFromTopOfLibraryCost`)
+    ExileFromTopOfLibraryCost {
+        amount: usize,
+    },
+    /// an opponent gains `amount` life (`GainLifeOpponentCost`)
+    GainLifeOpponentCost {
+        amount: i32,
+    },
     /// collect evidence `amount`: exile cards with total mana value `amount` or greater from your graveyard
     /// station: tap another untapped creature you control (its power is read as the ability resolves)
     StationCost,
@@ -1946,6 +2237,10 @@ pub enum CostDef {
     },
     /// one of these, the player's choice when both can be paid
     OrCost {
+        costs: Vec<CostDef>,
+    },
+    /// all of these paid together (used inside `OrCost`, e.g. Mirrodin Shards' "{3}, {T} or {W}, {T}")
+    CompositeCost {
         costs: Vec<CostDef>,
     },
     /// discard a card of the filter
@@ -1975,10 +2270,15 @@ pub enum CostDef {
     /// `RevealDragonFromHandCost`: you may reveal a Dragon card from your hand; paid either way, and if you revealed
     /// one or control a Dragon as it's paid, the spell counts as kicked (`RevealedOrControlledDragonCondition`)
     RevealDragonFromHandCost,
-    /// exile a card of the filter from your hand (not this one)
+    /// exile `amount` card(s) of the filter from your hand (not this one); with `set_x_from_cmc`, sets X on the stack
+    /// to the total mana value of the exiled cards (the Shoals)
     ExileFromHandCost {
         #[serde(default)]
         filter: Filter,
+        #[serde(default = "one")]
+        amount: usize,
+        #[serde(default)]
+        set_x_from_cmc: bool,
     },
     PayLifeCost {
         amount: i32,
@@ -2105,6 +2405,15 @@ pub enum Value {
     TargetPlayerCardsInHand,
     /// the controller's speed (`ControllerSpeedCount`)
     Speed,
+    /// distinct opponents you attacked directly this turn (`AttackedThisTurnOpponentsCount`)
+    AttackedThisTurnOpponentsCount,
+    /// distinct opponents you attacked directly this combat (`MeleeDynamicValue`)
+    AttackedThisCombatOpponentsCount,
+    /// `BlockingCreatureCount.BEYOND_FIRST * factor` (`RampageAbility`)
+    BlockingCreaturesBeyondFirst {
+        #[serde(default = "one_i32")]
+        factor: i32,
+    },
     /// cards of the filter in the controller's graveyard (every graveyard: `CardsInAllGraveyardsCount`)
     CardsInGraveyard {
         filter: Filter,
@@ -2113,6 +2422,13 @@ pub enum Value {
     },
     /// the source's power (`SourcePermanentPowerValue`)
     SourcePower,
+    /// `BlockingCreatureCount`: creatures blocking the source (or target attacker, or beyond the first)
+    BlockingCreatureCount {
+        #[serde(default)]
+        target: bool,
+        #[serde(default)]
+        beyond_first: bool,
+    },
     /// the source's toughness (`SourcePermanentToughnessValue`)
     SourceToughness,
     /// the number of times the source has mutated: the cards merged with it (`SourceMutatedCount`)
@@ -2129,6 +2445,10 @@ pub enum Value {
     },
     /// counters of a kind on the source while it's on the battlefield
     SourceCounters {
+        counter: String,
+    },
+    /// counters of a kind on the controller (`CountersControllerCount`)
+    PlayerCounters {
         counter: String,
     },
     /// minus a value (`-X`)
@@ -2200,6 +2520,14 @@ pub enum Value {
         #[serde(default)]
         c2: Option<Color>,
     },
+    /// `TotalPermanentsManaValue`: sum of mana values of matching permanents on the battlefield
+    TotalPermanentsManaValue {
+        filter: Filter,
+    },
+    /// `ChromaCount`: sum of colored mana symbols (non-hybrid) of color `c` in mana costs of permanents you control
+    Chroma {
+        c: Color,
+    },
     /// basic land types among lands the controller controls (`DomainValue.REGULAR`)
     Domain,
     /// Auras attached to the source (`AuraAttachedCount`)
@@ -2210,6 +2538,10 @@ pub enum Value {
     CardTypesInYourGraveyard,
     /// creatures that died this turn, anyone's (`CreaturesDiedThisTurnCount`)
     CreaturesDied,
+    /// Zuberas that died this turn (`ZuberasDiedDynamicValue`)
+    ZuberasDied,
+    /// Number of lands returned by `SweepEffect` (`SweepNumber`)
+    SweepNumber,
     /// the controller's party: Clerics, Rogues, Warriors and Wizards they control, one of each, a creature counted
     /// for one type only (`PartyCount`)
     Party,
@@ -2351,6 +2683,23 @@ pub enum EffectDef {
     DestroyTargetEffect,
     /// counters the target spell
     CounterTargetEffect,
+    /// `CounterTargetWithReplacementEffect(PutCards)`: counters the target spell and moves it there instead
+    CounterTargetWithReplacementEffect {
+        put_it: String,
+    },
+    /// `DamageEachOtherEffect`: source and target creature deal damage equal to their powers to each other (LKI safe)
+    DamageEachOtherEffect,
+    /// `PactEffect`: pay mana cost or lose the game
+    PactEffect {
+        cost: String,
+    },
+    /// `AddManaToManaPoolTargetControllerEffect`: add mana to the target player's (or target's controller's) pool
+    AddManaToManaPoolTargetControllerEffect {
+        colored: [u32; 5],
+        colorless: u32,
+        #[serde(default)]
+        until_end_of_turn: bool,
+    },
     /// the target creature gets +power/+toughness
     BoostTargetEffect {
         power: Amount,
@@ -2465,6 +2814,12 @@ pub enum EffectDef {
     },
     /// sacrifices the source
     SacrificeSourceEffect,
+    /// creates a one-shot delayed trigger that sacrifices `{this}` at the beginning of the next cleanup step
+    /// (`SacrificeIfCastAtInstantTimeTriggeredAbility`)
+    SacrificeSourceAtNextCleanupEffect,
+    /// `{this}`'s controller sacrifices it, matching `source.1` or `source.1 + 1` for a spell-installed delayed trigger
+    /// (`SacrificeSourceEffect(true)`)
+    SacrificeSourceControllerEffect,
     /// a permanent's gift, from the trigger `GiftAbility` adds: "when this permanent enters, if the gift was
     /// promised, they draw a card" (the opponent gets the gift, `GiftType.applyGift`)
     GiveGiftEffect,
@@ -2664,6 +3019,9 @@ pub enum EffectDef {
         /// only while this holds (`ConditionalCostModificationEffect`: Paladin Class, during your turn)
         #[serde(default)]
         condition: Option<Condition>,
+        /// colored mana increase (`SpellsCostIncreasingAllEffect(new ManaCostsImpl<>("{W}"), ...)`)
+        #[serde(default)]
+        mana: Option<String>,
     },
     /// a static ability's effect (`DAMAGE_PLAYER`/`DAMAGE_PERMANENT` replacements: City on Fire, Tomik, Charging
     /// Tuskodon): damage from a source of `source` (as seen by its controller; `this_source`: this permanent,
@@ -2750,6 +3108,12 @@ pub enum EffectDef {
         /// "cost {B}{R} less" (`ManaCosts`: Ragemonger), taken off as `SpellCostReductionSourceEffect`'s `mana` is
         #[serde(default)]
         mana: Option<String>,
+        /// `upTo` sliding scale choice for generic mana reduction
+        #[serde(default)]
+        up_to: bool,
+        /// when set (e.g. `Duration::EndOfTurn`), resolved as a one-shot effect adding an EOT reduction
+        #[serde(default)]
+        duration: Option<Duration>,
     },
     /// a static ability's effect: this spell costs {amount} less (if the condition holds; `stack_only`: only while
     /// it's being cast, not for the playable check)
@@ -2802,6 +3166,8 @@ pub enum EffectDef {
     /// you may cast spells of the filter as though they had flash
     CastAsThoughItHadFlashAllEffect {
         filter: Filter,
+        #[serde(default)]
+        any_player: bool,
     },
     /// until your next turn, you may cast spells of the filter as though they had flash (Teferi, Time Raveler's +1)
     CastAsThoughItHadFlashUntilYourNextTurnEffect {
@@ -2825,6 +3191,11 @@ pub enum EffectDef {
     /// creatures of the filter can't block: a static, or until end of turn as it resolves. Either way the filter is
     /// looked at each time (Java's `RestrictionEffect` locks nothing in)
     CantBlockAllEffect {
+        filter: Filter,
+        duration: Duration,
+    },
+    /// `CantAttackBlockAllEffect`: creatures of the filter can't attack or block
+    CantAttackBlockAllEffect {
         filter: Filter,
         duration: Duration,
     },
@@ -2882,6 +3253,8 @@ pub enum EffectDef {
     /// the source loses the ability until end of turn
     LoseAbilitySourceEffect {
         ability: Box<AbilityDef>,
+        #[serde(default)]
+        duration: Option<Duration>,
     },
     /// a static: the creature the source is attached to loses the ability
     LoseAbilityAttachedEffect {
@@ -2950,7 +3323,21 @@ pub enum EffectDef {
         #[serde(default)]
         amount: Option<i32>,
         #[serde(default)]
+        dynamic_amount: Option<Amount>,
+        #[serde(default)]
         combat_only: bool,
+    },
+    /// `PreventDamageByColorEffect`: if a source of `color` would deal damage to you, prevent `amount` of it
+    PreventDamageByColorEffect {
+        color: Color,
+        amount: i32,
+    },
+    /// `PreventNextDamageFromChosenSourceToTargetEffect`: choose a source; prevent the next damage it deals to target
+    PreventNextDamageFromChosenSourceToTargetEffect {
+        #[serde(default)]
+        filter: Option<Filter>,
+        #[serde(default)]
+        only_combat: bool,
     },
     /// layer 7b until end of turn: the target creatures have base power and toughness N/N
     SetBasePowerToughnessTargetEffect {
@@ -3053,16 +3440,25 @@ pub enum EffectDef {
     /// gives the condition): each attacker's cost is asked as it's declared. `generic`, when set, replaces `cost`
     /// with {N} for that number (`getManaCostToPay` overridden), and no cost at all when it's 0
     CantAttackYouUnlessPayAllEffect {
+        #[serde(default)]
         cost: String,
         #[serde(default)]
         generic: Option<Amount>,
         #[serde(default)]
         planeswalkers: bool,
         #[serde(default)]
+        only_planeswalkers: bool,
+        #[serde(default)]
+        life: i32,
+        #[serde(default)]
+        until_your_next_turn: bool,
+        #[serde(default)]
         filter: Filter,
         #[serde(default)]
         condition: Option<Condition>,
     },
+    /// "you lose half your life, rounded up" (`LoseHalfLifeEffect`)
+    LoseHalfLifeEffect,
     /// "creatures can't block unless their controller pays `cost` for each blocking creature they control"
     /// (`CantBlockUnlessPayManaAllEffect` in a static ability; `condition`: while it holds, Archangel of Tithes' "as
     /// long as it's attacking"): each blocker's cost is asked as it's declared
@@ -3095,6 +3491,12 @@ pub enum EffectDef {
         /// under another player's control)
         #[serde(default)]
         only_controlled: bool,
+        /// `SetTargetPointer.CARD`: target pointer points at the card in the graveyard
+        #[serde(default)]
+        to_card: bool,
+        /// `SetTargetPointer.PERMANENT`: target pointer points at the permanent's LKI
+        #[serde(default)]
+        to_permanent: bool,
     },
     /// `CreateDelayedTriggeredAbilityEffect` (or a handler's `game.addDelayedTriggeredAbility`) of a card's own
     /// `DelayedTriggeredAbility` class with an event trigger: `ability` is it as a triggered ability (a trigger
@@ -3107,6 +3509,8 @@ pub enum EffectDef {
         end_of_turn: bool,
         #[serde(default)]
         until_end_of_next_turn: bool,
+        #[serde(default)]
+        until_your_next_turn: bool,
         #[serde(default)]
         once: bool,
         #[serde(default)]
@@ -3263,6 +3667,12 @@ pub enum EffectDef {
     CopySourceSpellEffect,
     /// replicate's cast trigger: a copy of the spell for each time its replicate cost was paid
     ReplicateCopyEffect,
+    /// `CommanderStormEffect`: copy the spell once per time its controller cast their commander from command zone
+    CommanderStormEffect,
+    /// `RevealHandTargetEffect`: target player reveals their hand
+    RevealHandTargetEffect,
+    /// `ReturnSourceAttachedToItEffect`: return this Aura from graveyard to battlefield attached to the entering creature
+    ReturnSourceAttachedToItEffect,
     /// a Class gains level `level`
     SetClassLevelEffect {
         level: u32,
@@ -3279,6 +3689,8 @@ pub enum EffectDef {
         #[serde(default)]
         only: Vec<String>,
     },
+    /// as it enters (or as an effect): choose a player (`ChoosePlayerEffect`)
+    ChoosePlayerEffect,
     /// a spell its conditional mana was spent on can't be countered (Cavern of Souls; the mana marks the spell)
     CavernOfSoulsCantCounterEffect,
     /// "This land is the chosen type." (applied as the type is chosen)
@@ -3678,6 +4090,10 @@ pub enum EffectDef {
     TapEnchantedEffect,
     /// prevent all damage that would be dealt to the source this turn
     PreventAllDamageToSourceEffect,
+    /// prevent the next `amount` damage that would be dealt to the source this turn (`PreventDamageToSourceEffect`)
+    PreventDamageToSourceEffect {
+        amount: i32,
+    },
     /// choose a permanent of the filter: prevent all combat damage it would deal this turn (Ajani's Aid)
     PreventCombatDamageByChosenEffect {
         filter: Filter,
@@ -3857,6 +4273,30 @@ pub enum EffectDef {
     SpellCostReductionForEachSourceEffect {
         per: i32,
         amount: Amount,
+    },
+    /// `RippleEffect`: reveal top `n` cards, optionally cast same-name cards for free, bottom the rest
+    RippleEffect {
+        n: u32,
+    },
+    /// `HauntEffect`: exile this card from graveyard haunting target creature
+    HauntExileEffect,
+    /// `NextSpellCastHasAbilityEffect`: grant `ability` to the next matching spell cast this turn
+    NextSpellCastHasAbilityEffect {
+        ability: Box<AbilityDef>,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        target_player: bool,
+    },
+    /// `TimeTravelEffect`: add or remove a time counter on each suspended card you own / permanent with time counters
+    TimeTravelEffect,
+    /// `RadiationEffect`: mill equal to rad counters; for each nonland milled, lose 1 life and remove 1 rad counter
+    RadiationEffect,
+    /// `RedirectDamageFromSourceToTargetEffect`: redirect damage dealt to source to target until EOT
+    RedirectDamageFromSourceToTargetEffect {
+        amount: i32,
+        #[serde(default)]
+        one_usage: bool,
     },
     /// Lovestruck Beast: this can't attack unless you control a 1/1 creature
     LovestruckBeastEffect,
@@ -4056,6 +4496,182 @@ pub enum EffectDef {
     ExileAndGainLifeEqualPowerTargetEffect,
     /// `ExileThenReturnTargetEffect`: exile the targets, then return them under their owner's control
     ExileThenReturnTargetEffect,
+    /// exile target, return it, then if any returned permanent matches `filter`, draw a card (`SplashPortalDrawEffect`)
+    ExileThenReturnDrawIfEffect {
+        filter: Filter,
+    },
+    /// flip this permanent and apply its flip-side token characteristics (`FlipSourceEffect`)
+    FlipSourceEffect {
+        token: TokenDef,
+    },
+    /// `FadingAbility`: remove a fade counter from this; if you can't, sacrifice it
+    FadingUpkeepEffect,
+    /// `ModularAbility`: put item.x +1/+1 counters on the target artifact creature
+    ModularEffect,
+    /// `BecomesMonarchSourceEffect`: you become the monarch
+    BecomesMonarchSourceEffect,
+    /// `BecomesMonarchTargetEffect`: target player becomes the monarch
+    BecomesMonarchTargetEffect,
+    /// `GainAbilityPairedEffect`: source and its soulbond partner gain `ability`
+    GainAbilityPairedEffect {
+        ability: Box<AbilityDef>,
+    },
+    /// `ClashEffect`: clash with an opponent
+    ClashEffect,
+    /// `DoIfClashWonEffect`: clash with an opponent; if you win, apply `effect`
+    DoIfClashWonEffect {
+        effect: Box<EffectDef>,
+        #[serde(default)]
+        set_target_pointer: bool,
+    },
+    /// `TakeTheInitiativeEffect`: you take the initiative
+    TakeTheInitiativeEffect,
+    /// `InitiativeUndercityEffect`: target player ventures into Undercity
+    InitiativeUndercityEffect,
+    /// `ThroneOfTheDeadThreeEffect`: reveal top 10, put creature onto bf with 3 +1/+1 counters and hexproof, shuffle
+    ThroneOfTheDeadThreeEffect,
+    /// `TheRingTemptsYouEffect`: the Ring tempts you
+    TheRingTemptsYouEffect,
+    /// `SquadEffectETB`: create `item.x` token copies of the source
+    SquadEffectETB,
+    /// `TheRingEmblem` level 3: schedule target blocker to be sacrificed at end of combat
+    SacrificeTargetAtEndOfCombatEffect,
+    /// `GraftAbility`: move one +1/+1 counter from source to target creature
+    GraftMoveCounterEffect,
+    /// `TransmuteAbility`: search library for a card with same mana value as source, reveal, put into hand, shuffle
+    TransmuteEffect,
+    /// `DoUnlessTargetPlayerOrTargetsControllerPaysEffect`
+    DoUnlessTargetPlayerOrTargetsControllerPaysEffect {
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        otherwise: Vec<EffectDef>,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        generic_amount: Option<Amount>,
+        #[serde(default)]
+        prompt: String,
+    },
+    /// `PreventNextDamageFromChosenSourceEffect`
+    PreventNextDamageFromChosenSourceEffect {
+        #[serde(default)]
+        to_you: bool,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        only_combat: bool,
+        #[serde(default)]
+        gain_life: bool,
+    },
+    /// `MaximumHandSizeControllerEffect` (SET / INCREASE / REDUCE, TargetController, WhileOnBattlefield or UntilYourNextTurn)
+    MaximumHandSizeControllerEffect {
+        amount: Amount,
+        #[serde(default)]
+        mod_kind: String,
+        #[serde(default)]
+        target_controller: String,
+        #[serde(default)]
+        until_next_turn: bool,
+    },
+    /// `GoadAllEffect`: goad all matching permanents until your next turn
+    GoadAllEffect {
+        filter: Filter,
+    },
+    /// `ReturnToHandSpellEffect`: return the resolving spell from the stack to its owner's hand
+    ReturnToHandSpellEffect,
+    /// `ShuffleSpellEffect`: shuffle the resolving spell from the stack into its owner's library
+    ShuffleSpellEffect,
+    /// `CantAttackControllerAttachedEffect`: attached creature can't attack controller (or planeswalkers)
+    CantAttackControllerAttachedEffect {
+        #[serde(default)]
+        or_planeswalker: bool,
+    },
+    /// `BecomesChosenCreatureTypeSourceEffect`: source becomes a chosen creature type
+    BecomesChosenCreatureTypeSourceEffect {
+        #[serde(default)]
+        non_wall: bool,
+        #[serde(default = "default_true")]
+        until_eot: bool,
+    },
+    /// `SkipNextTurnSourceEffect`: controller skips their next `count` turns
+    SkipNextTurnSourceEffect {
+        #[serde(default = "one_u32")]
+        count: u32,
+    },
+    /// `PlayWithHandRevealedEffect`: players play with hands revealed (visibility only)
+    PlayWithHandRevealedEffect {
+        #[serde(default)]
+        who: String,
+    },
+    /// `BecomesBasicLandEnchantedEffect`: enchanted land becomes basic land type(s) with intrinsic mana abilities
+    BecomesBasicLandEnchantedEffect {
+        subtypes: Vec<String>,
+    },
+    /// `SearchLibraryAndExileTargetEffect`: search target player's library for N cards and exile them
+    SearchLibraryAndExileTargetEffect {
+        amount: u32,
+        #[serde(default)]
+        up_to: bool,
+    },
+    /// `EnterBattlefieldPayCostOrPutGraveyardEffect`: as this enters, pay cost or put into graveyard
+    EnterBattlefieldPayCostOrPutGraveyardEffect {
+        cost: Vec<CostDef>,
+    },
+    /// `CastAsThoughItHadFlashAllEffect(Duration.EndOfTurn, filter)`
+    CastAsThoughItHadFlashThisTurnEffect {
+        filter: Filter,
+    },
+    /// `DamageEachOtherOpponentThatMuchEffect`: deals stored damage to each opponent other than the target
+    DamageEachOtherOpponentThatMuchEffect,
+    /// `RemoveFromCombatSourceEffect`: removes the source from combat
+    RemoveFromCombatSourceEffect,
+    /// `SkipCombatStepEffect`: target player skips their next combat phase
+    SkipCombatStepEffect {
+        #[serde(default)]
+        eot: bool,
+    },
+    /// `DoUnlessAnyPlayerPaysEffect`: any player may pay to prevent the effects
+    DoUnlessAnyPlayerPaysEffect {
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        generic_amount: Option<Amount>,
+        #[serde(default)]
+        prompt: String,
+    },
+    /// `ProvokeRequirementEffect`: target creature must block the source this turn if able
+    MustBlockSourceTargetEffect,
+    /// `KinshipBaseEffect`: look at top card of library; if it shares a creature type with source, may reveal and run effects
+    KinshipEffect {
+        effects: Vec<EffectDef>,
+    },
+    /// `SkipDrawStepEffect`: skip your draw step
+    SkipDrawStepEffect,
+    /// `GoadAttachedEffect`: attached creature is goaded
+    GoadAttachedEffect,
+    /// `RegenerateAttachedEffect`: regenerate the attached creature (LKI-aware)
+    RegenerateAttachedEffect,
+    /// `DestroyAttachedToEffect`: destroy the attached permanent (LKI-aware)
+    DestroyAttachedToEffect {
+        #[serde(default)]
+        no_regen: bool,
+    },
+    /// `BecomesColorSourceEffect`: source becomes a color (chosen if `None`)
+    BecomesColorSourceEffect {
+        #[serde(default)]
+        color: Option<Color>,
+        duration: Duration,
+    },
+    /// `AssignNoCombatDamageSourceEffect`: source assigns no combat damage
+    AssignNoCombatDamageSourceEffect {
+        #[serde(default)]
+        end_of_combat: bool,
+    },
+    /// `SoulbondEntersSelfEffect`
+    SoulbondEntersSelfEffect,
+    /// `SoulbondEntersOtherEffect`
+    SoulbondEntersOtherEffect,
     /// `ExileThenReturnTargetEffect(yourControl, …, PutCards)`: the same, under your control (`your_control`) or
     /// tapped
     ExileThenReturnUnderTargetEffect {
@@ -4111,6 +4727,8 @@ pub enum EffectDef {
         your_control: bool,
         #[serde(default)]
         tapped: bool,
+        #[serde(default)]
+        counters: Option<CounterDef>,
     },
     /// the delayed half of `ExileReturnBattlefieldNextEndStepTargetEffect`: its fixed targets, cards still in exile,
     /// return to the battlefield (`ReturnToBattlefieldUnder…ControlTargetEffect`)
@@ -4119,6 +4737,8 @@ pub enum EffectDef {
         your_control: bool,
         #[serde(default)]
         tapped: bool,
+        #[serde(default)]
+        counters: Option<CounterDef>,
     },
     /// `ExileAndReturnSourceEffect(PutCards.BATTLEFIELD[_TAPPED])`: exile this permanent, then return it under its
     /// owner's (or your) control
@@ -4229,6 +4849,67 @@ pub enum EffectDef {
         #[serde(default = "one")]
         amount: usize,
     },
+    /// `ExileFromZoneTargetEffect(Zone.GRAVEYARD, ...)`: target player exiles cards from their graveyard
+    ExileFromGraveTargetEffect {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default = "one")]
+        amount: usize,
+        #[serde(default)]
+        with_source: bool,
+    },
+    /// `DealtDamageToCreatureBySourceDies(this, Duration.WhileOnBattlefield)`
+    ExileDealtDamageBySourceEffect,
+    /// `DiscardHandTargetEffect`: target player discards their hand
+    DiscardHandTargetEffect,
+    /// `BlocksIfAbleAllEffect`: matching creatures block each combat if able
+    BlocksIfAbleAllEffect {
+        filter: Filter,
+        #[serde(default)]
+        duration: Option<Duration>,
+    },
+    /// `AttackIfAbleTargetRandomOpponentSourceEffect`
+    AttackIfAbleTargetRandomOpponentSourceEffect,
+    /// `SetCardColorAttachedEffect`: attached permanent is set to these colors
+    SetCardColorAttachedEffect {
+        colors: Vec<Color>,
+    },
+    /// `SetCardSubtypeAttachedEffect`: attached creature loses creature types and becomes these subtypes
+    SetCardSubtypeAttachedEffect {
+        subtypes: Vec<String>,
+    },
+    /// `ActivateAbilitiesAnyTimeYouCouldCastInstantEffect`
+    ActivateAbilitiesAnyTimeYouCouldCastInstantEffect {
+        ability_class: String,
+    },
+    /// `SweepEffect`: return any number of lands of `subtype` you control to hand and store count
+    SweepEffect {
+        subtype: String,
+    },
+    /// `BecomeBlockedTargetEffect`: marks target attacking creatures as blocked
+    BecomeBlockedTargetEffect,
+    /// `BecomesChosenCreatureTypeTargetEffect`: target creature becomes a chosen creature type
+    BecomesChosenCreatureTypeTargetEffect {
+        #[serde(default)]
+        non_wall: bool,
+        #[serde(default)]
+        until_eot: bool,
+    },
+    /// `CanBlockAsThoughtItHadShadowEffect`: this creature can block creatures with shadow
+    CanBlockAsThoughtItHadShadowEffect,
+    /// `EachSpellYouCastHasReplicateEffect`: each matching spell you cast has replicate
+    EachSpellYouCastHasReplicateEffect {
+        filter: Filter,
+        #[serde(default)]
+        fixed_cost: Option<String>,
+    },
+    /// `EpicEffect`: for the rest of the game you can't cast spells; at each of your upkeeps copy this spell without epic
+    EpicEffect,
+    /// internal upkeep delayed effect created by `EpicEffect`
+    EpicCopyEffect {
+        card: u32,
+        zcc: u32,
+    },
     /// rebound's upkeep trigger: its owner may cast the exiled card without paying its mana cost
     ReboundCastSpellFromExileEffect,
     /// returns the targets to their owners' hands
@@ -4323,6 +5004,15 @@ pub enum EffectDef {
     /// "cards in graveyards can't be the targets of spells or abilities" (a static's
     /// `CantBeTargetedCardsGraveyardsEffect`, read by `possible_targets`)
     CantBeTargetedCardsGraveyardsEffect,
+    /// "{this} can't be sacrificed" (`CantBeSacrificedSourceEffect`)
+    CantBeSacrificedSourceEffect,
+    /// "enchanted/equipped creature can't be the target of <filter>" (`CantBeTargetedAttachedEffect`)
+    CantBeTargetedAttachedEffect {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        opponents_only: bool,
+    },
     /// "enchanted creature can't attack" (a static's `CantAttackAttachedEffect`: a restriction, not an ability, so a
     /// "loses all abilities" leaves it: Retro-Mutation)
     CantAttackAttachedEffect,
@@ -4349,10 +5039,41 @@ pub enum EffectDef {
     },
     /// put this card from your hand onto the battlefield tapped and attacking (ninjutsu)
     NinjutsuEffect,
-    /// the controller takes an extra turn after this one
-    AddExtraTurnControllerEffect,
+    /// the controller takes an extra turn after this one (and loses at that turn's end step if `lose_at_end`)
+    AddExtraTurnControllerEffect {
+        #[serde(default)]
+        lose_at_end: bool,
+    },
     /// the spell is exiled as it resolves, instead of going to the graveyard
     ExileSpellEffect,
+    /// demonstrate: copy this spell for yourself, then choose an opponent to also copy it (`DemonstrateAbility`)
+    DemonstrateEffect,
+    /// enchanted/equipped permanent has protection from the color chosen for this attachment
+    /// (`ProtectionChosenColorAttachedEffect`)
+    ProtectionChosenColorAttachedEffect {
+        #[serde(default)]
+        not_remove_itself: bool,
+        #[serde(default)]
+        not_remove_controlled: bool,
+    },
+    /// exile `{this}` with time counters on it (`ExileSpellWithTimeCountersEffect`; XMage always puts 3 time counters)
+    ExileSpellWithTimeCountersEffect {
+        #[serde(default)]
+        gains_suspend: bool,
+    },
+    /// `RepairAbility`: put `amount` repair counters on `{this}` in your graveyard when it dies
+    AddRepairCountersEffect {
+        amount: i32,
+    },
+    /// `RepairAbility`: remove a repair counter at your upkeep while in graveyard; fire `RepairLastCounter` when 0 left
+    RepairRemoveCounterEffect,
+    /// `RepairAbility`: allow casting `{this}` from your graveyard until end of turn
+    RepairCastFromGraveyardEffect,
+    /// static continuous effect adding `subtypes` to permanents matching `filter` (`BecomesSubtypeAllEffect`, `loseOther = false`)
+    BecomesSubtypeAllEffect {
+        subtypes: Vec<String>,
+        filter: Filter,
+    },
     /// venture into the dungeon: enter the first room of a dungeon you choose, or advance to the next room
     /// (`VentureIntoTheDungeonEffect`, `Game.ventureIntoDungeon`)
     VentureIntoTheDungeonEffect,
@@ -4436,6 +5157,32 @@ pub enum EffectDef {
     /// a characteristic-defining ability: the source's base power is a number (Lumbering Worldwagon)
     SetBasePowerSourceEffect {
         amount: Amount,
+    },
+    /// a characteristic-defining ability: the source's base toughness is a number (Traproot Kami)
+    SetBaseToughnessSourceEffect {
+        amount: Amount,
+    },
+    /// `BoostAllOfChosenSubtypeEffect`: all creatures of the source's chosen creature type get +p/+t
+    BoostAllOfChosenSubtypeEffect {
+        power: Amount,
+        toughness: Amount,
+        #[serde(default)]
+        exclude_source: bool,
+    },
+    /// `BecomesCreatureAttachedWithActivatedAbilityOrSpellEffect`: the enchanted permanent becomes a creature (Genju)
+    BecomesCreatureAttachedWithActivatedAbilityOrSpellEffect {
+        token: TokenDef,
+        duration: Duration,
+    },
+    /// `ConditionalContinuousEffect(BoostTargetEffect(p, t, Duration.Custom), SourceTappedCondition.TAPPED)`
+    BoostTargetWhileSourceTappedEffect {
+        power: Amount,
+        toughness: Amount,
+    },
+    /// `DoUnlessControllerPaysEffect`: the controller may pay `cost`; otherwise `effect` runs
+    DoUnlessControllerPaysEffect {
+        effect: Box<EffectDef>,
+        cost: CostDef,
     },
     /// a static ability's effect: a card or token that would be put into a graveyard from anywhere is exiled
     /// instead (Rest in Peace); `only_you`: only a card (or token) you own, into your graveyard (Hades, Sorcerer of
@@ -4579,6 +5326,20 @@ pub enum EffectDef {
         #[serde(default)]
         named: Option<String>,
     },
+    /// all permanents matching `filter` become the token's kind of creature (`BecomesCreatureAllEffect`)
+    BecomesCreatureAllEffect {
+        token: TokenDef,
+        filter: Filter,
+        duration: Duration,
+        #[serde(default)]
+        lose_color: bool,
+        #[serde(default)]
+        keep_prior: bool,
+        #[serde(default)]
+        lose_types: bool,
+        #[serde(default)]
+        lose_name: bool,
+    },
     /// if this isn't a creature, it becomes the token's kind of creature for good; still a land
     GreatHallOfTheBiblioplexEffect {
         token: TokenDef,
@@ -4604,6 +5365,12 @@ pub enum EffectDef {
         /// under its owner's control (`ReturnToBattlefieldUnderOwnerControlTargetEffect`)
         #[serde(default)]
         owner: bool,
+        /// also returns exiled cards (`ReturnToBattlefieldUnderOwnerControlTargetEffect` after exiling)
+        #[serde(default)]
+        from_exile: bool,
+        /// enter transformed on its back face (`withTransformed(true)`)
+        #[serde(default)]
+        transformed: bool,
         /// it enters with these counters (`…WithCounterTargetEffect`)
         #[serde(default)]
         counters: Option<CounterDef>,
@@ -4708,8 +5475,11 @@ pub enum EffectDef {
         #[serde(default)]
         except: Option<String>,
     },
-    /// `ChooseColorEffect` as this enters: its controller chooses a color (its chosen-color mana abilities make it)
-    ChooseColorEffect,
+    /// `ChooseColorEffect` as this enters: its controller chooses a color (other than `except` when set)
+    ChooseColorEffect {
+        #[serde(default)]
+        except: Option<String>,
+    },
     /// a Case's "to solve": the source permanent becomes solved
     SolveEffect,
     /// creature cards in your graveyard may be cast from there until end of turn
@@ -4771,9 +5541,17 @@ pub enum EffectDef {
     DamageControllerEffect {
         amount: Amount,
     },
-    /// the target players draw `amount` cards
+    /// `DamageAttachedControllerEffect`: source deals `amount` damage to the controller of what it is attached to
+    DamageAttachedControllerEffect {
+        amount: Amount,
+    },
+    /// `CantBeCopiedSourceEffect`: this spell on the stack can't be copied
+    CantBeCopiedSourceEffect,
+    /// the target players draw `amount` cards (optionally, when `optional` is true)
     DrawCardTargetEffect {
         amount: Amount,
+        #[serde(default)]
+        optional: bool,
     },
     /// the controller scries `amount`
     ScryEffect {
@@ -4853,11 +5631,16 @@ pub enum EffectDef {
         /// "if you didn't put a card … this way, …" (`withOtherwiseEffect`: Adventure Awaits)
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         otherwise: Vec<EffectDef>,
+        /// `RevealLibraryPickControllerEffect`: reveal all looked cards (and do not re-reveal picked cards)
+        #[serde(default)]
+        reveal_all: bool,
     },
     /// a static ability's effect: the permanents of `filter` have `ability`
     /// a static ability's effect: the permanent this Aura enchants has the ability
     GainAbilityAttachedEffect {
         ability: Box<AbilityDef>,
+        #[serde(default)]
+        doesnt_remove_itself: bool,
     },
     /// a Role token attached to each target (`CreateRoleAttachedTargetEffect`)
     CreateRoleAttachedTargetEffect {
@@ -4961,6 +5744,8 @@ pub enum EffectDef {
         #[serde(default)]
         color: Option<Color>,
         #[serde(default)]
+        colorless: bool,
+        #[serde(default)]
         retain: bool,
         duration: Duration,
     },
@@ -4990,6 +5775,10 @@ pub enum Quantity {
         of: String,
         #[serde(default)]
         filter: Option<Filter>,
+    },
+    /// `player.rollDice(outcome, source, game, sides)`: roll a d`sides` (`RandomUtil.nextInt(sides) + 1`)
+    RollDie {
+        sides: i32,
     },
 }
 
@@ -5216,6 +6005,12 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// if this would be put into a graveyard from anywhere, reveal it and shuffle it into its owner's library instead
+    /// (`PutIntoGraveFromAnywhereSourceAbility` with `RevealAndShuffleIntoLibrarySourceEffect`)
+    PutIntoGraveShuffleIntoLibraryAbility {
+        #[serde(default)]
+        rule: String,
+    },
     /// sneak: the spell cast for `cost` instead, returning an unblocked attacker you control to hand, any time it
     /// could be cast at instant speed but only during the declare blockers step (`SneakAbility`, a spell ability)
     SneakAbility {
@@ -5332,6 +6127,9 @@ pub enum AbilityDef {
     PlayLandAbility,
     SimpleStaticAbility {
         effects: Vec<EffectDef>,
+        #[serde(default)]
+        graveyard: bool,
+        #[serde(default)]
         rule: String,
     },
     /// a triggered ability: what it triggers on, then what it does (Java's many `…TriggeredAbility` classes, each
@@ -5383,6 +6181,7 @@ pub enum AbilityDef {
         /// intervening "if" about the event, checked as it triggers and as it resolves
         #[serde(default)]
         check: Option<crate::rules::cards::TriggerHandler>,
+        #[serde(default)]
         rule: String,
     },
     EntersBattlefieldTappedAbility {
@@ -5496,6 +6295,8 @@ pub enum AbilityDef {
         /// unless it says so, and the mana goes to the player who tapped it
         #[serde(default)]
         any_player: bool,
+        #[serde(default)]
+        condition: Option<Condition>,
     },
     /// "whenever enchanted land is tapped for mana, its controller adds …" (`EnchantedTappedTriggeredManaAbility`, a
     /// mana ability that triggers, resolved at once): `amount` mana of `color` ("any": each asked, as
@@ -5575,9 +6376,67 @@ pub enum AbilityDef {
         #[serde(default)]
         keyword: String,
     },
+    /// `PhasingAbility`
+    PhasingAbility,
+    /// `LivingMetalAbility`: as long as it's your turn, this Vehicle is also a creature
+    LivingMetalAbility,
+    /// `RetraceAbility`: cast from your graveyard by discarding a land card in addition to paying its costs
+    RetraceAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// `AssistAbility`: another player can help pay generic mana of this spell's cost
+    AssistAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// `SquadAbility`: repeatable optional additional cost; creates that many token copies on ETB
+    SquadAbility {
+        #[serde(default)]
+        cost: String,
+        #[serde(default)]
+        costs: Vec<CostDef>,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `MoreThanMeetsTheEyeAbility`: cast this card's back face from hand for its alternate mana cost
+    MoreThanMeetsTheEyeAbility {
+        cost: String,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `DredgeAbility`: if you would draw, you may mill `amount` cards and return this from graveyard to hand
+    DredgeAbility {
+        amount: usize,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `AmplifyAbility`: as this enters, reveal any number of matching-subtype cards from hand for +1/+1 counters
+    AmplifyAbility {
+        factor: i32,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `DevourAbility`: as this enters, you may sacrifice any number of matching creatures to enter with counters
+    DevourAbility {
+        factor: i32,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        filter_msg: String,
+        #[serde(default)]
+        rule: String,
+    },
     /// replicate: pay this cost any number of times as you cast it; a cast trigger copies it that many times
     ReplicateAbility {
         cost: String,
+        #[serde(default)]
+        rule: String,
+    },
+    /// conspire: as you cast this spell, you may tap two untapped creatures you control sharing a color with it
+    ConspireAbility {
+        #[serde(default)]
+        java: String,
         #[serde(default)]
         rule: String,
     },
@@ -5591,6 +6450,9 @@ pub enum AbilityDef {
         /// costs; `cost` is empty then
         #[serde(default)]
         costs: Vec<CostDef>,
+        /// `MultikickerAbility`: repeatable kicker cost
+        #[serde(default)]
+        multi: bool,
     },
     /// "Entwine <cost>": as you cast it, you may pay the cost to choose all modes
     EntwineAbility {
@@ -5630,6 +6492,8 @@ pub enum AbilityDef {
         effects: Vec<EffectDef>,
         #[serde(default)]
         condition: Option<Condition>,
+        #[serde(default)]
+        optional: bool,
         /// none when it's given (Rhythm of the Wild's riot: its own replacement effect does the work)
         #[serde(default)]
         rule: String,
@@ -5716,6 +6580,8 @@ pub enum AbilityDef {
         #[serde(default)]
         targets: Vec<TargetDef>,
         rule: String,
+        #[serde(default)]
+        may_activate: Option<String>,
     },
     /// a planeswalker's `+N:`/`-N:` ability: sorcery speed, one loyalty ability per permanent each turn; its cost
     /// is a `PayLoyaltyCost`
@@ -5739,6 +6605,8 @@ pub enum AbilityDef {
         /// "… and only as a sorcery" (`setTiming(TimingRule.SORCERY)`)
         #[serde(default)]
         sorcery: bool,
+        #[serde(default)]
+        may_activate: Option<String>,
     },
     /// activated from hand: pay, exile this from hand, target land gains mana abilities until this is cast from exile
     GiveManaAbilityAndCastSourceAbility {
@@ -5773,12 +6641,15 @@ pub enum AbilityDef {
         rule: String,
         #[serde(default)]
         legendary_discount: bool,
+        #[serde(default)]
+        sorcery: bool,
     },
     SimpleActivatedAbility {
         effects: Vec<EffectDef>,
         cost: Vec<CostDef>,
         #[serde(default)]
         targets: Vec<TargetDef>,
+        #[serde(default)]
         rule: String,
         /// the least X it can be activated with (`VariableManaCost.setMinX`)
         #[serde(default)]
@@ -5791,6 +6662,8 @@ pub enum AbilityDef {
         modes: Vec<ModeDef>,
         #[serde(default)]
         mode_count: Option<ModeCount>,
+        #[serde(default)]
+        may_activate: Option<String>,
     },
     /// an activated ability of a card in your graveyard (`ActivateIfConditionActivatedAbility` with
     /// `Zone.GRAVEYARD`), only while the condition holds, at sorcery speed when `sorcery`
@@ -5877,6 +6750,19 @@ pub enum AbilityDef {
     PartnerAbility,
     /// whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn
     FlankingAbility,
+    /// `BandingAbility` (CR 702.22)
+    BandingAbility,
+    /// `BandsWithOtherAbility` (CR 702.22)
+    BandsWithOtherAbility {
+        #[serde(default)]
+        subtype: Option<String>,
+        #[serde(default)]
+        supertype: Option<String>,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        rule: String,
+    },
     /// `CastOnlyDuringPhaseStepSourceAbility`: cast this spell only during `phase`/`step` when `condition` holds
     CastOnlyDuringPhaseStepSourceAbility {
         #[serde(default)]
@@ -5903,6 +6789,26 @@ pub enum AbilityDef {
     /// whose mana value is less than this spell's; you may cast it without paying its mana cost; put the rest on the
     /// bottom in a random order (`CascadeAbility`)
     CascadeAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// ripple N: when you cast this spell, you may reveal the top N cards of your library and cast any with the same
+    /// name without paying their mana costs (`RippleAbility`)
+    RippleAbility {
+        n: u32,
+        #[serde(default)]
+        rule: String,
+    },
+    /// haunt: exiles itself haunting target creature when it dies (creatures) or resolves into a graveyard (spells),
+    /// and triggers its effect on ETB (creatures) and when the haunted creature dies (`HauntAbility`)
+    HauntAbility {
+        #[serde(default)]
+        creature: bool,
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        #[serde(default)]
+        modes: Vec<ModeDef>,
         #[serde(default)]
         rule: String,
     },
@@ -5937,6 +6843,21 @@ pub enum AbilityDef {
     MountainwalkAbility,
     /// … a Forest (`ForestwalkAbility`)
     ForestwalkAbility,
+    /// `LandwalkAbility(filter)`: unblockable if defending player controls a matching land
+    LandwalkAbility {
+        filter: Filter,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `ForecastAbility`: activate from hand only during your upkeep and only once each turn
+    ForecastAbility {
+        cost: Vec<CostDef>,
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        #[serde(default)]
+        rule: String,
+    },
     /// umbra armor: if the enchanted creature would be destroyed, its damage is removed and this Aura is destroyed
     UmbraArmorAbility,
     /// an adventurer card's adventure spell (its first ability; the card's own spell is the second)
@@ -5990,6 +6911,8 @@ pub enum AbilityDef {
         subtype: String,
         cost: String,
         #[serde(default)]
+        extra_cost: Option<CostDef>,
+        #[serde(default)]
         rule: String,
     },
     /// this can't be blocked (`CantBeBlockedSourceAbility`, or given by `CantBeBlockedTargetEffect`)
@@ -5997,6 +6920,9 @@ pub enum AbilityDef {
     /// protection from objects of the filter (`ProtectionAbility`)
     ProtectionAbility {
         filter: Filter,
+        /// `FilterPermanent`: matches permanents only, not spells on the stack (`ProtectionAbility.java:canTarget`)
+        #[serde(default)]
+        permanent_only: bool,
     },
     /// creatures of the filter can't block this (given by `CantBeBlockedByCreaturesSourceEffect`)
     CantBeBlockedByAbility {
@@ -6241,6 +7167,9 @@ pub enum AbilityDef {
         /// activations each turn (`LimitedTimesPerTurnActivatedManaAbility`: once)
         #[serde(default)]
         per_turn: Option<u32>,
+        /// other effects that happen at once when activated (Astrolabe's delayed draw)
+        #[serde(default)]
+        effects: Vec<EffectDef>,
         #[serde(default)]
         rule: String,
     },
@@ -6264,6 +7193,8 @@ pub enum AbilityDef {
         opponent: bool,
         #[serde(default)]
         any_type: bool,
+        #[serde(default)]
+        cost: Vec<CostDef>,
         #[serde(default)]
         rule: String,
     },
@@ -6345,6 +7276,41 @@ impl AbilityDef {
                 let rule = if rule.is_empty() { "cascade" } else { rule.as_str() };
                 Some((rule, CASCADE, &[], false))
             }
+            AbilityDef::RippleAbility { n, rule } => {
+                let (effs, default_rule): (&[EffectDef], &str) = match *n {
+                    1 => (
+                        &[EffectDef::RippleEffect { n: 1 }],
+                        "ripple 1 <i>(When you cast this spell, you may reveal the top one card of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    2 => (
+                        &[EffectDef::RippleEffect { n: 2 }],
+                        "ripple 2 <i>(When you cast this spell, you may reveal the top two cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    3 => (
+                        &[EffectDef::RippleEffect { n: 3 }],
+                        "ripple 3 <i>(When you cast this spell, you may reveal the top three cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    4 => (
+                        &[EffectDef::RippleEffect { n: 4 }],
+                        "ripple 4 <i>(When you cast this spell, you may reveal the top four cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    5 => (
+                        &[EffectDef::RippleEffect { n: 5 }],
+                        "ripple 5 <i>(When you cast this spell, you may reveal the top five cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    6 => (
+                        &[EffectDef::RippleEffect { n: 6 }],
+                        "ripple 6 <i>(When you cast this spell, you may reveal the top six cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                    _ => (
+                        &[EffectDef::RippleEffect { n: 4 }],
+                        "ripple 4 <i>(When you cast this spell, you may reveal the top four cards of your library. You may cast any revealed cards with the same name as this spell without paying their mana costs. Put the rest on the bottom of your library.)</i>",
+                    ),
+                };
+                let rule = if rule.is_empty() { default_rule } else { rule.as_str() };
+                Some((rule, effs, &[], false))
+            }
+            AbilityDef::HauntAbility { effects, targets, rule, .. } => Some((rule, effects, targets, false)),
             _ => None,
         }
     }
@@ -6375,7 +7341,7 @@ impl AbilityDef {
     /// an activated ability's rule text, effects, targets, costs and whether it's sorcery speed
     pub fn activated(&self) -> Option<Activated<'_>> {
         match self {
-            AbilityDef::ActivateAsSorceryActivatedAbility { effects, cost, targets, rule }
+            AbilityDef::ActivateAsSorceryActivatedAbility { effects, cost, targets, rule, .. }
             | AbilityDef::ClassLevelAbility { effects, cost, targets, rule, .. } => {
                 Some((rule, effects, targets, cost, true))
             }
@@ -6395,15 +7361,26 @@ impl AbilityDef {
             AbilityDef::LimitedTimesPerTurnActivatedAbility { effects, cost, targets, rule, sorcery, .. } => {
                 Some((rule, effects, targets, cost, *sorcery))
             }
-            AbilityDef::ChannelAbility { effects, cost, targets, rule, .. } => {
-                Some((rule, effects, targets, cost, false))
+            AbilityDef::ChannelAbility { effects, cost, targets, rule, sorcery, .. } => {
+                Some((rule, effects, targets, cost, *sorcery))
             }
+            AbilityDef::ForecastAbility { effects, cost, targets, rule } => Some((rule, effects, targets, cost, false)),
             AbilityDef::NinjutsuAbility { effects, cost, rule } => Some((rule, effects, &[], cost, false)),
             // a special action (no stack): `rules::play` turns it face up
             AbilityDef::TurnFaceUpAbility { costs, .. } => Some(("", &[], &[], costs, false)),
             AbilityDef::GraveyardActivatedAbility { effects, cost, targets, rule, sorcery, .. } => {
                 Some((rule, effects, targets, cost, *sorcery))
             }
+            _ => None,
+        }
+    }
+
+    /// Who may activate this ability (`ActivatedAbilityImpl.mayActivate`)
+    pub fn may_activate(&self) -> Option<&str> {
+        match self {
+            AbilityDef::SimpleActivatedAbility { may_activate, .. }
+            | AbilityDef::ActivateAsSorceryActivatedAbility { may_activate, .. }
+            | AbilityDef::LimitedTimesPerTurnActivatedAbility { may_activate, .. } => may_activate.as_deref(),
             _ => None,
         }
     }
@@ -6433,6 +7410,7 @@ impl AbilityDef {
             self,
             AbilityDef::CyclingAbility { .. }
                 | AbilityDef::ChannelAbility { .. }
+                | AbilityDef::ForecastAbility { .. }
                 | AbilityDef::NinjutsuAbility { .. }
                 | AbilityDef::GiveManaAbilityAndCastSourceAbility { .. }
         )
@@ -6451,6 +7429,7 @@ impl AbilityDef {
     pub fn trigger_modes(&self) -> Vec<(&[EffectDef], &[TargetDef])> {
         match self {
             AbilityDef::TriggeredAbility { effects, targets, modes, .. }
+            | AbilityDef::HauntAbility { effects, targets, modes, .. }
             | AbilityDef::SimpleActivatedAbility { effects, targets, modes, .. }
                 if !modes.is_empty() =>
             {
@@ -6534,8 +7513,25 @@ impl AbilityDef {
     pub fn mana_kind(&self) -> ManaKind {
         match self {
             // "two mana of any one color" is a `SimpleManaAbility` with an `AddManaOfAnyColorEffect` (Gift of Paradise)
-            AbilityDef::AnyColorManaAbility { amount, .. } if *amount != 1 => ManaKind::Other,
+            AbilityDef::AnyColorManaAbility { amount, cost, effects, no_tap, .. }
+                if *amount != 1
+                    || !effects.is_empty()
+                    || usize::from(!*no_tap)
+                        + cost.iter().filter(|c| !matches!(c, CostDef::ManaCost { .. })).count()
+                        > 1 =>
+            {
+                ManaKind::Other
+            }
             AbilityDef::AnyColorManaAbility { .. } => ManaKind::AnyColor,
+            AbilityDef::WhiteManaAbility { effects, cost }
+            | AbilityDef::BlueManaAbility { effects, cost }
+            | AbilityDef::BlackManaAbility { effects, cost }
+            | AbilityDef::RedManaAbility { effects, cost }
+            | AbilityDef::GreenManaAbility { effects, cost }
+                if !effects.is_empty() || cost.iter().any(|c| !matches!(c, CostDef::ManaCost { .. })) =>
+            {
+                ManaKind::Other
+            }
             AbilityDef::ActivateIfConditionManaAbility { .. }
             | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
             | AbilityDef::NykthosShrineToNyxManaAbility { .. }
@@ -6605,6 +7601,7 @@ impl AbilityDef {
             | AbilityDef::DynamicManaAbility { cost, .. }
             | AbilityDef::ManaAbility { cost, .. }
             | AbilityDef::CardManaAbility { cost, .. }
+            | AbilityDef::AnyColorLandsProduceManaAbility { cost, .. }
             | AbilityDef::ActivateIfConditionAnyColorManaAbility { cost, .. }
             | AbilityDef::NykthosShrineToNyxManaAbility { cost, .. } => cost,
             _ => &[],
@@ -6634,6 +7631,7 @@ impl AbilityDef {
             | AbilityDef::ColorlessManaAbility { effects, .. }
             | AbilityDef::ColoredManaAbility { effects, .. }
             | AbilityDef::CardManaAbility { effects, .. }
+            | AbilityDef::ManaAbility { effects, .. }
             | AbilityDef::AnyColorManaAbility { effects, .. } => effects,
             _ => &[],
         }
@@ -6677,8 +7675,52 @@ pub fn dungeons() -> &'static [DungeonDef] {
     })
 }
 
+/// The Undercity dungeon (`UndercityDungeon`), entered only when venturing with the initiative.
+pub fn undercity() -> &'static DungeonDef {
+    static UNDERCITY: std::sync::OnceLock<DungeonDef> = std::sync::OnceLock::new();
+    UNDERCITY.get_or_init(|| {
+        let json = r#"{
+            "name": "Undercity",
+            "types": [],
+            "rooms": [
+                {"name": "Secret Entrance", "next": [1, 2]},
+                {"name": "Forge", "next": [3, 4]},
+                {"name": "Lost Well", "next": [4, 5]},
+                {"name": "Trap!", "next": [6]},
+                {"name": "Arena", "next": [6, 7]},
+                {"name": "Stash", "next": [7]},
+                {"name": "Archives", "next": [8]},
+                {"name": "Catacombs", "next": [8]},
+                {"name": "Throne of the Dead Three", "next": []}
+            ],
+            "abilities": [
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 0}, "optional": false, "rule": "When you enter this room, search your library for a basic land card, reveal it, put it into your hand, then shuffle. <i>(Secret Entrance)</i>", "effects": [{"class": "SearchLibraryEffect", "filter": [{"p": "type", "t": "LAND"}, {"p": "supertype", "s": "BASIC"}], "to": "HAND"}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 1}, "optional": false, "rule": "When you enter this room, put two +1/+1 counters on target creature. <i>(Forge)</i>", "effects": [{"class": "AddCountersTargetEffect", "counter": {"name": "+1/+1", "amount": 2}}], "targets": [{"class": "TargetPermanent", "filter": [{"p": "type", "t": "CREATURE"}]}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 2}, "optional": false, "rule": "When you enter this room, scry 2. <i>(Lost Well)</i>", "effects": [{"class": "ScryEffect", "amount": 2}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 3}, "optional": false, "rule": "When you enter this room, target player loses 5 life. <i>(Trap!)</i>", "effects": [{"class": "LoseLifeTargetEffect", "amount": 5}], "targets": [{"class": "TargetPlayer"}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 4}, "optional": false, "rule": "When you enter this room, goad target creature. <i>(Until your next turn, that creature attacks each combat if able and attacks a player other than you if able.)</i> <i>(Arena)</i>", "effects": [{"class": "GoadTargetEffect"}], "targets": [{"class": "TargetPermanent", "filter": [{"p": "type", "t": "CREATURE"}]}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 5}, "optional": false, "rule": "When you enter this room, create a Treasure token. <i>(Stash)</i>", "effects": [{"class": "CreateTokenEffect", "amount": 1, "token": {"name": "Treasure Token", "class": "TreasureToken", "types": ["ARTIFACT"], "subtypes": ["Treasure"], "colors": [], "abilities": [{"class": "AnyColorManaAbility", "cost": [{"class": "SacrificeSourceCost"}], "rule": "{T}, Sacrifice this artifact: Add one mana of any color."}]}}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 6}, "optional": false, "rule": "When you enter this room, draw a card. <i>(Archives)</i>", "effects": [{"class": "DrawCardSourceControllerEffect", "amount": 1}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 7}, "optional": false, "rule": "When you enter this room, create a 4/1 black Skeleton creature token with menace. <i>(Catacombs)</i>", "effects": [{"class": "CreateTokenEffect", "amount": 1, "token": {"name": "Skeleton Token", "class": "SkeletonMenaceToken", "types": ["CREATURE"], "subtypes": ["Skeleton"], "colors": ["B"], "power": 4, "toughness": 1, "abilities": [{"class": "MenaceAbility"}]}}]},
+                {"class": "TriggeredAbility", "on": {"e": "room_entered", "room": 8}, "optional": false, "rule": "When you enter this room, Reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle. <i>(Throne of the Dead Three)</i>", "effects": [{"class": "ThroneOfTheDeadThreeEffect"}]}
+            ]
+        }"#;
+        #[derive(Deserialize)]
+        struct Rooms {
+            rooms: Vec<RoomDef>,
+        }
+        let rooms: Rooms = serde_json::from_str(json).expect("undercity rooms");
+        let card: CardJson = serde_json::from_str(json).expect("undercity card");
+        let def = CardDef::from_json(card).expect("undercity def");
+        DungeonDef { def: Arc::new(def), rooms: rooms.rooms }
+    })
+}
+
 /// The dungeon of this name
 pub fn dungeon(name: &str) -> Option<&'static DungeonDef> {
+    if name == "Undercity" {
+        return Some(undercity());
+    }
     dungeons().iter().find(|d| d.def.name == name)
 }
 
@@ -7204,13 +8246,29 @@ impl CardDef {
         self.abilities.iter().find_map(|a| match a {
             AbilityDef::EscapeAbility { cost, exile, .. } => {
                 let mut spell = self.spell.clone();
-                spell.costs.push(CostDef::ExileFromGraveCost { amount: *exile, filter: Filter::default() });
+                spell.costs.push(CostDef::ExileFromGraveCost { amount: *exile, filter: Filter(vec![Pred::Another]) });
                 Some(CardDef {
                     cost: ManaCost::parse(cost).ok()?,
                     printed_cost: Some(self.printed().clone()),
                     spell,
                     ..self.clone()
                 })
+            }
+            _ => None,
+        })
+    }
+
+    pub fn retrace(&self) -> Option<CardDef> {
+        self.abilities.iter().find_map(|a| match a {
+            AbilityDef::RetraceAbility { .. } => {
+                let mut spell = self.spell.clone();
+                spell.costs.push(CostDef::DiscardCardCost {
+                    filter: Filter(vec![Pred::Type { t: CardType::Land }]),
+                    amount: 1,
+                    different_names: false,
+                    random: false,
+                });
+                Some(CardDef { spell, ..self.clone() })
             }
             _ => None,
         })
@@ -7238,6 +8296,23 @@ impl CardDef {
                     },
                 ))
             }
+            _ => None,
+        })
+    }
+
+    /// More Than Meets the Eye: its ability index, and the back face cast converted from hand
+    pub fn more_than_meets_the_eye(&self) -> Option<(usize, CardDef)> {
+        let back = self.transform_back.as_ref()?;
+        self.abilities.iter().enumerate().find_map(|(k, a)| match a {
+            AbilityDef::MoreThanMeetsTheEyeAbility { cost, .. } => Some((
+                k,
+                CardDef {
+                    cost: ManaCost::parse(cost).ok()?,
+                    printed_cost: Some(back.printed().clone()),
+                    spell: back.spell.clone(),
+                    ..(**back).clone()
+                },
+            )),
             _ => None,
         })
     }
@@ -7689,7 +8764,8 @@ impl FaceDown {
 /// The rules a face-down permanent shows for its way to turn face up (`BecomesFaceDownCreatureEffect`'s
 /// `InfoEffect`s); disguised or cloaked, the info, then ward {2} and its info
 fn face_down_info(disguise: bool) -> Vec<AbilityDef> {
-    let info = |rule: &str| AbilityDef::SimpleStaticAbility { effects: Vec::new(), rule: rule.to_string() };
+    let info =
+        |rule: &str| AbilityDef::SimpleStaticAbility { effects: Vec::new(), graveyard: false, rule: rule.to_string() };
     if !disguise {
         return vec![info("Turn it face up any time for its morph cost.")];
     }

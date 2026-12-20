@@ -27,6 +27,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         loyalty: None,
         images: Default::default(),
         back: None,
+        cost: String::new(),
     };
     let Some(t) = cx.obj(0) else { return Some(()) };
     if game.obj(t).zone != Zone::Battlefield {

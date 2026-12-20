@@ -175,12 +175,15 @@ public class ShadowGamesTest {
         // TokenRepository.init() is not synchronized; initialize it before spawning worker threads
         // so token lists are never populated twice (which would alter RandomUtil image selection).
         mage.cards.repository.TokenRepository.instance.init();
+        boolean rerecord = Boolean.getBoolean(PREFIX + ".rerecord");
+        int threads = Math.max(1, Integer.getInteger(PREFIX + ".threads", 1));
         File out = new File(dir);
         out.mkdirs();
         Gson gson = new GsonBuilder().disableHtmlEscaping().create();
         File[] files = new File(in).listFiles((d, name) -> name.endsWith(".json"));
         Assume.assumeTrue("no games in " + in, files != null);
         Arrays.sort(files);
+        List<Runnable> tasks = new ArrayList<>(files.length);
         for (File file : files) {
             Map<?, ?> game = gson.fromJson(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8), Map.class);
             List<String> names = new ArrayList<>();
@@ -201,19 +204,58 @@ public class ShadowGamesTest {
                 decks.add(DeckImporter.importDeckFromFile(tmp.toString(), errors, false));
                 names.add((String) deck.get("name"));
             }
-            List<DecisionLog.Decision> decisions = new ArrayList<>();
-            for (Object o : (List<?>) game.get("decisions")) {
-                Map<?, ?> d = (Map<?, ?>) o;
-                decisions.add(new DecisionLog.Decision(((Number) d.get("seat")).intValue(), (String) d.get("target"),
-                        (Boolean) d.get("bool"), d.get("integer") == null ? null : ((Number) d.get("integer")).intValue(),
-                        (String) d.get("string"), (String) d.get("manaType"), (String) d.get("manaPlayer")));
+            List<DecisionLog.Decision> decisions = rerecord ? null : new ArrayList<>();
+            if (!rerecord) {
+                for (Object o : (List<?>) game.get("decisions")) {
+                    Map<?, ?> d = (Map<?, ?>) o;
+                    decisions.add(new DecisionLog.Decision(((Number) d.get("seat")).intValue(), (String) d.get("target"),
+                            (Boolean) d.get("bool"), d.get("integer") == null ? null : ((Number) d.get("integer")).intValue(),
+                            (String) d.get("string"), (String) d.get("manaType"), (String) d.get("manaPlayer")));
+                }
             }
             long seed = ((Number) game.get("seed")).longValue();
             int turns = ((Number) game.get("turns")).intValue();
-            Map<String, Object> record = play(seed, names.get(0), decks.get(0), names.get(1), decks.get(1), turns, decisions);
-            Files.write(new File(out, file.getName()).toPath(), gson.toJson(record).getBytes(StandardCharsets.UTF_8));
-            System.out.println("[shadow] replayed " + file.getName() + ": " + record.get("result") + ", "
-                    + decisions.size() + " answers, " + ((List<?>) record.get("trace")).size() + " trace entries");
+            String fileName = file.getName();
+            tasks.add(() -> {
+                try {
+                    Map<String, Object> record = play(seed, names.get(0), decks.get(0), names.get(1), decks.get(1), turns, decisions);
+                    File target = new File(out, fileName);
+                    File tmp = new File(out, "." + fileName + ".tmp");
+                    Files.write(tmp.toPath(), gson.toJson(record).getBytes(StandardCharsets.UTF_8));
+                    Files.move(tmp.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    int ansCount = rerecord ? ((List<?>) record.get("decisions")).size() : decisions.size();
+                    System.out.println("[shadow] " + (rerecord ? "rerecorded " : "replayed ") + fileName + ": " + record.get("result") + ", "
+                            + ansCount + " answers, " + ((List<?>) record.get("trace")).size() + " trace entries");
+                } catch (Exception e) {
+                    throw new RuntimeException("failed on " + fileName, e);
+                }
+            });
+        }
+        if (threads == 1 || tasks.size() <= 1) {
+            for (Runnable task : tasks) {
+                task.run();
+            }
+        } else {
+            ExecutorService pool = Executors.newFixedThreadPool(Math.min(threads, tasks.size()));
+            List<java.util.concurrent.Future<?>> futures = new ArrayList<>(tasks.size());
+            for (Runnable task : tasks) {
+                futures.add(pool.submit(task));
+            }
+            pool.shutdown();
+            Throwable firstErr = null;
+            for (java.util.concurrent.Future<?> f : futures) {
+                try {
+                    f.get();
+                } catch (java.util.concurrent.ExecutionException e) {
+                    if (firstErr == null) {
+                        firstErr = e.getCause();
+                    }
+                    e.getCause().printStackTrace();
+                }
+            }
+            if (firstErr != null) {
+                throw new RuntimeException("shadow game replay/rerecord failed", firstErr);
+            }
         }
     }
 

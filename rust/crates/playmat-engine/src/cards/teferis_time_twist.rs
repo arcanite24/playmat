@@ -51,7 +51,7 @@ fn return_it(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
     if cards.is_empty() {
         return Some(());
     }
-    cx.run(game, d, &[EffectDef::ReturnToBattlefieldTargetEffect { your_control: false, tapped: false }]);
+    cx.run(game, d, &[EffectDef::ReturnToBattlefieldTargetEffect { your_control: false, tapped: false, counters: None }]);
     for c in cards {
         if game.obj(c).zone == Zone::Battlefield && game.has_type(c, CardType::Creature) {
             add_counters_by(game, c, "+1/+1", 1, Some(cx.controller()));

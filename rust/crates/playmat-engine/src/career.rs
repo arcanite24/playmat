@@ -316,11 +316,18 @@ pub fn apply_horde(game: &mut Game, human: Seat, horde_seat: Seat, spec: &HordeS
     let creature_filter = Filter(vec![Pred::Type { t: CardType::Creature }]);
     let my_creatures = Filter(vec![Pred::Type { t: CardType::Creature }, Pred::Controller { who: "you".into() }]);
     let flip_trigger = triggered_mode_ability(
-        Trigger::StepBegins { step: "upkeep".into(), who: "you".into(), graveyard: false, suspended: false },
+        Trigger::StepBegins {
+            step: "upkeep".into(),
+            who: "you".into(),
+            graveyard: false,
+            suspended: false,
+            command: false,
+        },
         "At the beginning of your upkeep, flip the horde's cards.",
         ModeAction::HordeFlip { survive: spec.survive, flip: spec.flip.max(1), ramp_every: spec.ramp_every.max(1) },
     );
     let haste_static = AbilityDef::SimpleStaticAbility {
+        graveyard: false,
         rule: "Creatures you control have haste.".into(),
         effects: vec![EffectDef::GainAbilityControlledEffect {
             ability: Box::new(AbilityDef::HasteAbility),
@@ -330,6 +337,7 @@ pub fn apply_horde(game: &mut Game, human: Seat, horde_seat: Seat, spec: &HordeS
         }],
     };
     let attack_static = AbilityDef::SimpleStaticAbility {
+        graveyard: false,
         rule: "Creatures you control attack each combat if able.".into(),
         effects: vec![EffectDef::AttacksIfAbleAllEffect { filter: my_creatures, this_turn: false }],
     };
@@ -369,7 +377,13 @@ pub fn apply_archenemy(game: &mut Game, human: Seat, spec: &ArchenemySpec) {
     }
     if let Some(holder_seat) = holder {
         let trigger = triggered_mode_ability(
-            Trigger::StepBegins { step: "upkeep".into(), who: "you".into(), graveyard: false, suspended: false },
+            Trigger::StepBegins {
+                step: "upkeep".into(),
+                who: "you".into(),
+                graveyard: false,
+                suspended: false,
+                command: false,
+            },
             "At the beginning of your upkeep, set the next Scheme in motion.",
             ModeAction::ArchenemyScheme { schemes: spec.schemes.clone() },
         );
@@ -409,7 +423,13 @@ pub fn apply_thg(game: &mut Game, human: Seat, names: &[String], spec: &ThgSpec)
     game.ends_when_humans_out = true;
     let partner_label = spec.partner_name.as_deref().unwrap_or("AI Partner");
     let trigger = triggered_mode_ability(
-        Trigger::StepBegins { step: "upkeep".into(), who: "any".into(), graveyard: false, suspended: false },
+        Trigger::StepBegins {
+            step: "upkeep".into(),
+            who: "any".into(),
+            graveyard: false,
+            suspended: false,
+            command: false,
+        },
         "When both opposing heads are eliminated, your team wins the game.",
         ModeAction::ThgCheck { human },
     );

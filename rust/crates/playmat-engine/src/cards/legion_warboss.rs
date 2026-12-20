@@ -24,6 +24,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let attacks = AbilityDef::SimpleStaticAbility {
         effects: vec![EffectDef::AttacksIfAbleSourceEffect { condition: None }],
+        graveyard: false,
         rule: "This creature attacks this combat if able.".into(),
     };
     for t in &made {
