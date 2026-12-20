@@ -1277,7 +1277,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     rule: "At the beginning of the monarch's end step, that player draws a card.".into(),
                     sacrifice: Vec::new(),
                     warp_exile: Vec::new(),
-                    effects: vec![EffectDef::DrawCardTargetEffect { amount: Amount::Fixed(1) }],
+                    effects: vec![EffectDef::DrawCardTargetEffect { amount: Amount::Fixed(1), optional: false }],
                     source_zcc: 0,
                     fixed: Vec::new(),
                     return_tapped: Vec::new(),
@@ -15336,6 +15336,15 @@ fn copy_spell_with(
     not_legendary: bool,
 ) -> Option<ObjId> {
     let mut def = game.obj(original.card).def.clone();
+    if def.abilities.iter().any(|a| {
+        matches!(
+            a,
+            AbilityDef::SimpleStaticAbility { effects, .. }
+                if effects.iter().any(|e| matches!(e, EffectDef::CantBeCopiedSourceEffect))
+        )
+    }) {
+        return None;
+    }
     if not_legendary && def.supertypes.iter().any(|s| s == "LEGENDARY") {
         Arc::make_mut(&mut def).supertypes.retain(|s| s != "LEGENDARY");
     }
@@ -18180,9 +18189,22 @@ fn apply_each_effect(
                     lose_life(game, *s, *amount);
                 }
             }
-            EffectDef::DrawCardTargetEffect { amount } => {
+            EffectDef::DrawCardTargetEffect { amount, optional } => {
                 let amount = &v!(amount);
                 for s in &players {
+                    if *optional {
+                        let q = Query::YesNo { message: "Use draw effect?".into() };
+                        let yes = loop {
+                            match ask(game, d, *s, &q) {
+                                Answer::Bool(b) => break b,
+                                Answer::Stop => return,
+                                _ => {}
+                            }
+                        };
+                        if !yes {
+                            continue;
+                        }
+                    }
                     draw(game, *s, *amount as usize);
                 }
             }
@@ -21096,6 +21118,27 @@ fn apply_each_effect(
                 let amount = &v!(amount);
                 deal_damage(game, source.0, Target::Player(controller), *amount, false);
             }
+            EffectDef::DamageAttachedControllerEffect { amount } => {
+                let amount = &v!(amount);
+                let src = game.obj(source.0);
+                let host = if src.zcc == source.1 {
+                    src.attached_to.or(src.lki_attached_to)
+                } else {
+                    src.lki_attached_to
+                };
+                if let Some((h, _)) = host {
+                    let target_player = game
+                        .watch
+                        .left_battlefield
+                        .iter()
+                        .rev()
+                        .find(|l| l.id == h)
+                        .filter(|_| game.obj(h).zone != Zone::Battlefield)
+                        .map_or_else(|| game.obj(h).controller, |l| l.controller);
+                    deal_damage(game, source.0, Target::Player(target_player), *amount, false);
+                }
+            }
+            EffectDef::CantBeCopiedSourceEffect => {}
             EffectDef::ScryEffect { amount } => {
                 let amount = &v!(amount);
                 if !scry(game, d, controller, *amount, &item_rule(game, item)) {
@@ -27109,6 +27152,11 @@ fn apply_copy_applier(
     for t in &ap.add_supertypes {
         if !copy.supertypes.contains(t) {
             copy.supertypes.push(t.clone());
+        }
+    }
+    for t in &ap.add_card_types {
+        if !copy.types.contains(t) {
+            copy.types.push(*t);
         }
     }
     copy.abilities.extend(ap.abilities.iter().cloned());

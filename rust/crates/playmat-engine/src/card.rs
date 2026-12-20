@@ -780,6 +780,8 @@ pub enum Trigger {
     TappedForMana,
     /// this dies (`DiesSourceTriggeredAbility`)
     Dies,
+    /// `PutIntoGraveFromBattlefieldSourceTriggeredAbility` with `onlyToControllerGraveyard = true`
+    DiesOwner,
     /// `ModularAbility`: this dies with one or more +1/+1 counters on it (X = that count)
     ModularDies,
     /// `VanishingAbility`: the last time counter is removed from this permanent
@@ -1809,6 +1811,19 @@ pub enum Condition {
     OpponentDealtNoncombatDamageLastTurn,
     /// `YouAreMonarch` / `MonarchIsSourceControllerCondition`
     YouAreMonarch,
+    /// `MonarchIsNotSetCondition`: nobody is the monarch yet
+    MonarchIsNotSet,
+    /// `CardsInAnyLibraryCondition`: any player's library size compares to `n`
+    CardsInAnyLibrary {
+        cmp: Cmp,
+        n: i32,
+    },
+    /// `MostCommonColorCondition`: `color` is (tied for, unless `mono`) the most common color among active permanents
+    MostCommonColor {
+        color: Color,
+        #[serde(default)]
+        mono: bool,
+    },
     /// `HaveInitiativeCondition`: you have the initiative
     HaveInitiative,
     /// `RavenousAbilityCondition`: X cast value >= n
@@ -1897,6 +1912,8 @@ pub struct CopyApplierDef {
     pub add_supertypes: Vec<String>,
     #[serde(default)]
     pub remove_supertypes: Vec<String>,
+    #[serde(default)]
+    pub add_card_types: Vec<CardType>,
     /// abilities the copy has (`AbilityCopyApplier`)
     #[serde(default)]
     pub abilities: Vec<AbilityDef>,
@@ -2502,6 +2519,14 @@ pub enum Value {
         c: Color,
         #[serde(default)]
         c2: Option<Color>,
+    },
+    /// `TotalPermanentsManaValue`: sum of mana values of matching permanents on the battlefield
+    TotalPermanentsManaValue {
+        filter: Filter,
+    },
+    /// `ChromaCount`: sum of colored mana symbols (non-hybrid) of color `c` in mana costs of permanents you control
+    Chroma {
+        c: Color,
     },
     /// basic land types among lands the controller controls (`DomainValue.REGULAR`)
     Domain,
@@ -5516,9 +5541,17 @@ pub enum EffectDef {
     DamageControllerEffect {
         amount: Amount,
     },
-    /// the target players draw `amount` cards
+    /// `DamageAttachedControllerEffect`: source deals `amount` damage to the controller of what it is attached to
+    DamageAttachedControllerEffect {
+        amount: Amount,
+    },
+    /// `CantBeCopiedSourceEffect`: this spell on the stack can't be copied
+    CantBeCopiedSourceEffect,
+    /// the target players draw `amount` cards (optionally, when `optional` is true)
     DrawCardTargetEffect {
         amount: Amount,
+        #[serde(default)]
+        optional: bool,
     },
     /// the controller scries `amount`
     ScryEffect {

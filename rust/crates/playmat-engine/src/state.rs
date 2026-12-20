@@ -5061,6 +5061,20 @@ impl Game {
                         }) as i32
                     })
                     .sum(),
+                Value::TotalPermanentsManaValue { filter } => self
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|o| self.filter_matches(filter, you, Some(source), *o))
+                    .map(|o| self.obj(o).def.mana_value() as i32)
+                    .sum(),
+                Value::Chroma { c } => self
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|o| self.obj(*o).controller == you)
+                    .map(|o| self.obj(o).def.cost.colored[c.index()] as i32)
+                    .sum(),
             },
         }
     }
@@ -5317,6 +5331,22 @@ impl Game {
                 self.players.iter().enumerate().any(|(i, p)| i != you && p.noncombat_damaged_last_turn)
             }
             Condition::YouAreMonarch => self.monarch == Some(you),
+            Condition::MonarchIsNotSet => self.monarch.is_none(),
+            Condition::CardsInAnyLibrary { cmp, n } => {
+                self.players.iter().any(|p| cmp.holds(p.library.len() as i32, *n))
+            }
+            Condition::MostCommonColor { color, mono } => {
+                let mut counts = [0u32; 5];
+                for &o in self.battlefield.iter() {
+                    for c in self.colors(o) {
+                        counts[c.index()] += 1;
+                    }
+                }
+                let most = counts.iter().copied().max().unwrap_or(0);
+                most > 0
+                    && counts[color.index()] == most
+                    && (!*mono || counts.iter().filter(|&&n| n == most).count() == 1)
+            }
             Condition::HaveInitiative => self.initiative == Some(you),
             Condition::CastXAtLeast { n } => self.obj(source).cast_x >= *n,
             Condition::Freerunning => self
@@ -6336,6 +6366,7 @@ impl Game {
                 | Trigger::OpponentCastsOnYourTurnOrDies
                 | Trigger::EntersOrLeaves
                 | Trigger::LeavesBattlefield => src == id,
+                Trigger::DiesOwner => src == id && g.obj(id).owner == you,
                 Trigger::ModularDies => src == id && g.obj(id).counter("+1/+1") > 0,
                 Trigger::DiesIfCreature => src == id && g.has_type(id, CardType::Creature),
                 // the source counts too unless it says "another", but it must match like the others

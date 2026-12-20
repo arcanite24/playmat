@@ -21,7 +21,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             rule: "At the beginning of the next end step, that player draws a card.".into(),
             sacrifice: Vec::new(),
             warp_exile: Vec::new(),
-            effects: vec![EffectDef::DrawCardTargetEffect { amount: crate::card::Amount::Fixed(1) }],
+            effects: vec![EffectDef::DrawCardTargetEffect { amount: crate::card::Amount::Fixed(1), optional: false }],
             source_zcc: cx.source.1,
             fixed: Vec::new(),
             return_tapped: Vec::new(),

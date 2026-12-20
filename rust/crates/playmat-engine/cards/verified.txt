@@ -61,6 +61,8 @@ About Face
 Abrade
 Abraded Bluffs
 Abrupt Decay
+Absolute Grace
+Absolute Law
 Absolute Virtue
 Absolver Thrull
 Absolving Lammasu
@@ -722,6 +724,7 @@ Ancient Holocron
 Ancient Hydra
 Ancient Kavu
 Ancient Lumberknot
+Ancient Ooze
 Ancient Runes
 Ancient Silver Dragon
 Ancient Silverback
@@ -1448,6 +1451,7 @@ Automated Artificer
 Automated Assembly Line
 Automated Warfare System
 Automatic Librarian
+Auton Soldier
 Autonomous Assembler
 Autumn Willow, Harmony
 Autumnal Gloom
@@ -1610,6 +1614,7 @@ Back on Track
 Back to Basics
 Back to Nature
 Backdraft Hellkite
+Backfire
 Backlash
 Backstreet Bruiser
 Backup Agent
@@ -1813,6 +1818,7 @@ Barroom Brawl
 Barrow Naughty
 Barrow Witches
 Barrowgoyf
+Barrowin of Clan Undurr
 Bartel Runeaxe
 Barter in Blood
 Bartered Cow
@@ -2147,6 +2153,7 @@ Bill the Pony
 Billiard Room
 Billowing Shriekmass
 Bind the Monster
+Binding Agony
 Binding Geist
 Binding Grasp
 Binding Mummy
@@ -2830,6 +2837,7 @@ Boulderbranch Golem
 Boulderfall
 Bounce Off
 Bouncer's Beatdown
+Bouncing Beebles
 Bound by Moonsilver
 Bound in Gold
 Bound in Silence
@@ -3071,6 +3079,7 @@ Brood Butcher
 Brood Monitor
 Brood Sliver
 Brood Weaver
+Brood of Cockroaches
 Broodbirth Viper
 Broodguard Elite
 Broodhatch Nantuko
@@ -3119,6 +3128,7 @@ Brute Suit
 Bubble Matrix
 Bubble Smuggler
 Bubble Snare
+Bubbling Beebles
 Bubbling Cauldron
 Buccaneer's Bravado
 Bucknard's Everfull Purse
@@ -5334,6 +5344,7 @@ Darkest Hour
 Darkheart Sliver
 Darklight Phoenix
 Darkling Stalker
+Darklit Gargoyle
 Darkmoss Bridge
 Darkness
 Darkness Descends
@@ -8409,6 +8420,7 @@ Fit of Rage
 Five Hundred Year Diary
 Five-Alarm Fire
 Fixer, Techno Terror
+Flagstones of Trokair
 Flailing Drake
 Flailing Manticore
 Flailing Ogre
@@ -9959,6 +9971,7 @@ Godtracker of Jund
 Goggles of Night
 Gogo, Master of Mimicry
 Gogo, Mysterious Mime
+Goham Djinn
 Gohn, Town of Ruin
 Golbez, Crystal Collector
 Gold Myr
@@ -10579,6 +10592,7 @@ Hair-Strung Koto
 Hajar, Loyal Bodyguard
 Hakoda, Selfless Commander
 Haktos the Unscarred
+Halam Djinn
 Halana and Alena, Partners
 Halana, Kessig Ranger
 Halberdier
@@ -10828,6 +10842,7 @@ Hazoret's Favor
 Hazoret's Monument
 Hazoret's Undying Fury
 Hazoret, Godseeker
+Hazy Homunculus
 He Who Hungers
 He's Dead, Jim
 Head Games
@@ -10878,6 +10893,7 @@ Hearth Kami
 Hearthborn Battler
 Hearthcage Giant
 Hearthfire Hobgoblin
+Heartlash Cinder
 Heartless Act
 Heartless Conscription
 Heartless Pillage
@@ -12259,6 +12275,7 @@ Ishkanah, Grafwidow
 Island
 Island Fish Jasconius
 Island of Wak-Wak
+Isleback Spawn
 Isochron Scepter
 Isolate
 Isolated Chapel
@@ -14299,6 +14316,7 @@ Magistrate's Veto
 Magitek Armor
 Magitek Infantry
 Magitek Scythe
+Magma Burst
 Magma Giant
 Magma Jet
 Magma Mine
@@ -14910,6 +14928,7 @@ Meria, Scholar of Antiquity
 Merrow Bonegnawer
 Merrow Commerce
 Merrow Grimeblotter
+Merrow Harbinger
 Merrow Reejerey
 Merrow Skyswimmer
 Merrow Wavebreakers
@@ -14923,6 +14942,7 @@ Mesa Falcon
 Mesa Lynx
 Mesa Pegasus
 Mesa Unicorn
+Mesmeric Sliver
 Mesmeric Trance
 Mesmerizing Benthid
 Mesmerizing Dose
@@ -15160,6 +15180,7 @@ Minsc & Boo, Timeless Heroes
 Minsc, Beloved Ranger
 Mintstrosity
 Minwu, White Mage
+Miracle Worker
 Miraculous Recovery
 Mirage Mesa
 Mirage Mirror
@@ -16091,6 +16112,7 @@ Neurok Hoversail
 Neurok Invisimancer
 Neurok Prodigy
 Neurok Replica
+Neurok Spy
 Neurok Stealthsuit
 Neutralize
 Neutralize the Guards
@@ -16429,6 +16451,7 @@ Nyx Weaver
 Nyx-Fleece Ram
 Nyxathid
 Nyxbloom Ancient
+Nyxborn Behemoth
 Nyxborn Brute
 Nyxborn Colossus
 Nyxborn Courser
@@ -16943,6 +16966,7 @@ Outmuscle
 Outnumber
 Outpace Oblivion
 Outpost Siege
+Outrage Shaman
 Outrageous Robbery
 Outrider en-Kor
 Outrider of Jhess
@@ -17085,6 +17109,7 @@ Pang Tong, "Young Phoenix"
 Panharmonicon
 Panic
 Panic Attack
+Panic Spellbomb
 Panicked Altisaur
 Panicked Bystander
 Panther Pounce
@@ -17388,6 +17413,7 @@ Pharika's Libation
 Pharika's Mender
 Pharika, God of Affliction
 Phase Dolphin
+Phelddagrif
 Phenax, God of Deception
 Pheres-Band Brawler
 Pheres-Band Centaurs
@@ -17444,6 +17470,7 @@ Phyrexian Ironfoot
 Phyrexian Ironworks
 Phyrexian Juggernaut
 Phyrexian Lens
+Phyrexian Metamorph
 Phyrexian Missionary
 Phyrexian Monitor
 Phyrexian Negator
@@ -17491,6 +17518,7 @@ Pierce the Sky
 Piercing Exhale
 Piercing Light
 Piety
+Piety Charm
 Piggy Bank
 Pigment Storm
 Pigment Wrangler
@@ -17900,6 +17928,7 @@ Primal Rage
 Primal Visitation
 Primal Whisperer
 Primal Witchstalker
+Primalcrux
 Primaris Chaplain
 Primaris Eliminator
 Primary Research
@@ -18286,6 +18315,7 @@ Quest for the Holy Relic
 Quest for the Nihil Stone
 Questing Beast
 Questing Druid
+Questing Phelddagrif
 Queza, Augur of Agonies
 Qui-Gon Jinn
 Quick Draw
@@ -19764,6 +19794,7 @@ Rufus Shinra
 Rug of Smothering
 Rugged Highlands
 Rugged Prairie
+Ruham Djinn
 Ruin Crab
 Ruin Ghost
 Ruin Grinder
@@ -20098,6 +20129,7 @@ Sand Scout
 Sand Silos
 Sand Squid
 Sand Strangler
+Sand Trooper
 Sandals of Abdallah
 Sandbar Crocodile
 Sandbar Merfolk
@@ -20447,6 +20479,7 @@ Scrap
 Scrap Compactor
 Scrap Mastery
 Scrapbasket
+Scrapdiver Serpent
 Scrapheap
 Scrapheap Scrounger
 Scrapper Champion
@@ -20648,6 +20681,7 @@ Sedge Troll
 Sedgemoor Witch
 Sedraxis Alchemist
 Sedraxis Specter
+See Double
 See Red
 See the Truth
 See the Unwritten
@@ -20659,6 +20693,7 @@ Seedborn Muse
 Seedcradle Witch
 Seedglaive Mentor
 Seedguide Ash
+Seedling Charm
 Seedpod Caretaker
 Seedpod Squire
 Seeds of Innocence
@@ -21061,6 +21096,7 @@ Shelkin Brownie
 Shell Shield
 Shell Skulkin
 Shell of the Last Kappa
+Shelldock Isle
 Shellshock
 Shelob's Ambush
 Shelter
@@ -21272,6 +21308,7 @@ Shuko
 Shuri's Fabricator
 Shuri, Vibranium Technologist
 Shuri, Wakandan Inventor
+Shuri, the Black Panther
 Shuriken
 Shuttle Ace
 Shuttle Crew
@@ -22015,6 +22052,7 @@ Sold Out
 Soldevi Adnate
 Soldevi Digger
 Soldevi Golem
+Soldevi Heretic
 Soldevi Sage
 Soldevi Simulacrum
 Soldevi Steam Beast
@@ -22607,6 +22645,7 @@ Springbloom Druid
 Springheart Nantuko
 Springing Tiger
 Springjack Pasture
+Springjack Shepherd
 Springjaw Trap
 Springleaf Drum
 Springleaf Parade
@@ -23125,6 +23164,7 @@ Strength of Arms
 Strength of Cedars
 Strength of Isolation
 Strength of Lunacy
+Strength of Night
 Strength of Solidarity
 Strength of Unity
 Strength of Will
@@ -23254,6 +23294,7 @@ Suit Up
 Suki, Courageous Rescuer
 Suki, Kyoshi Captain
 Suki, Kyoshi Warrior
+Sulam Djinn
 Suleiman's Legacy
 Sulfur Elemental
 Sulfur Falls
@@ -24463,6 +24504,7 @@ Theorist's Sanctum
 Theorix Annex
 Theorix Charm
 Theorix Metamage
+There and Back Again
 There's Coffee in that Nebula
 Thermal Blast
 Thermal Glider
@@ -24473,6 +24515,7 @@ Thermopod
 Thespian's Stage
 They Came from the Pipes
 They Went This Way
+Thickest in the Thicket
 Thicket Crasher
 Thicket Elemental
 Thief of Blood
@@ -25329,6 +25372,8 @@ Triton Shorethief
 Triton Tactics
 Triton Wavebreaker
 Triton Waverider
+Triumph of Cruelty
+Triumph of Ferocity
 Triumph of Gerrard
 Triumph of the Hordes
 Triumphant Adventurer
@@ -25806,6 +25851,7 @@ Unnerve
 Unnerving Assault
 Unnerving Grasp
 Unpleasant Discovery
+Unquenchable Fury
 Unquenchable Thirst
 Unquestioned Authority
 Unravel
@@ -26022,6 +26068,7 @@ Vampire Sovereign
 Vampire Spawn
 Vampire Warlord
 Vampire of the Dire Moon
+Vampire's Bite
 Vampire's Kiss
 Vampire's Zeal
 Vampires' Vengeance
@@ -26649,6 +26696,8 @@ Vraska, the Silencer
 Vren, the Relentless
 Vrestin, Menoptra Leader
 Vrock
+Vrondiss, Rage of Ancients
+Vronos, Masked Inquisitor
 Vryn Wingmare
 Vug Lizard
 Vulcan
@@ -27801,6 +27850,7 @@ Zahur, Glory's Past
 Zalto, Fire Giant Duke
 Zameck Guildmage
 Zamriel, Seraph of Steel
+Zanam Djinn
 Zanarkand, Ancient Metropolis
 Zanikev Locust
 Zap

@@ -25,7 +25,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let mut def = (*old).clone();
     def.abilities.push(AbilityDef::TriggeredAbility {
         on: Trigger::LeavesBattlefield,
-        effects: vec![EffectDef::DrawCardTargetEffect { amount: Amount::Fixed(1) }],
+        effects: vec![EffectDef::DrawCardTargetEffect { amount: Amount::Fixed(1), optional: false }],
         targets: vec![TargetDef::TargetOpponent],
         optional: false,
         condition: None,
