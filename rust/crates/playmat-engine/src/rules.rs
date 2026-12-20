@@ -28847,9 +28847,33 @@ fn waiting(game: &mut Game, pending: Vec<StackItem>) -> Vec<StackItem> {
 fn same_trigger(game: &Game, a: &StackItem, b: &StackItem) -> bool {
     // `getRule(sourceName)`: "{this}" reads as the source's name
     let name = game.stack_name(a);
+    let trigger_targets = |t: &StackItem| -> Vec<Vec<Target>> {
+        let java = t.ability.and_then(|(i, _)| game.item_def(t).abilities.get(i)).and_then(|ab| match ab {
+            AbilityDef::TriggeredAbility { check: Some(h), .. } => Some(h.java()),
+            _ => None,
+        });
+        match java {
+            // In Java these effects have empty targetPointers (chosen on stack or GainLifeEffect).
+            Some(
+                "ForbiddenOrchard.ForbiddenOrchardTriggeredAbility"
+                | "IkraShidiqiTheUsurper.IkraShidiqiTheUsurperTriggeredAbility",
+            ) => Vec::new(),
+            // CurseOfTheForsaken sets FixedTarget(attacker.controller), not the attacking creature.
+            Some("CurseOfTheForsaken.CurseOfTheForsakenTriggeredAbility") => t
+                .targets
+                .first()
+                .and_then(|g| g.first())
+                .map(|tg| match tg {
+                    Target::Obj(id) => vec![vec![Target::Player(game.obj(*id).controller)]],
+                    other => vec![vec![*other]],
+                })
+                .unwrap_or_default(),
+            _ => t.targets.clone(),
+        }
+    };
     name == game.stack_name(b)
         && (!name.contains("{this}") || game.obj(a.card).name() == game.obj(b.card).name())
-        && a.targets == b.targets
+        && trigger_targets(a) == trigger_targets(b)
         // delayed ones: their fixed targets, as `FixedTarget.getTargets` sees them (none once it changed zones)
         && live_fixed(game, a) == live_fixed(game, b)
 }
