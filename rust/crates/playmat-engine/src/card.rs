@@ -2249,10 +2249,15 @@ pub enum CostDef {
     /// `RevealDragonFromHandCost`: you may reveal a Dragon card from your hand; paid either way, and if you revealed
     /// one or control a Dragon as it's paid, the spell counts as kicked (`RevealedOrControlledDragonCondition`)
     RevealDragonFromHandCost,
-    /// exile a card of the filter from your hand (not this one)
+    /// exile `amount` card(s) of the filter from your hand (not this one); with `set_x_from_cmc`, sets X on the stack
+    /// to the total mana value of the exiled cards (the Shoals)
     ExileFromHandCost {
         #[serde(default)]
         filter: Filter,
+        #[serde(default = "one")]
+        amount: usize,
+        #[serde(default)]
+        set_x_from_cmc: bool,
     },
     PayLifeCost {
         amount: i32,
@@ -5128,6 +5133,13 @@ pub enum EffectDef {
     SetBaseToughnessSourceEffect {
         amount: Amount,
     },
+    /// `BoostAllOfChosenSubtypeEffect`: all creatures of the source's chosen creature type get +p/+t
+    BoostAllOfChosenSubtypeEffect {
+        power: Amount,
+        toughness: Amount,
+        #[serde(default)]
+        exclude_source: bool,
+    },
     /// `DoUnlessControllerPaysEffect`: the controller may pay `cost`; otherwise `effect` runs
     DoUnlessControllerPaysEffect {
         effect: Box<EffectDef>,
@@ -6236,6 +6248,8 @@ pub enum AbilityDef {
         /// unless it says so, and the mana goes to the player who tapped it
         #[serde(default)]
         any_player: bool,
+        #[serde(default)]
+        condition: Option<Condition>,
     },
     /// "whenever enchanted land is tapped for mana, its controller adds …" (`EnchantedTappedTriggeredManaAbility`, a
     /// mana ability that triggers, resolved at once): `amount` mana of `color` ("any": each asked, as
@@ -6689,6 +6703,19 @@ pub enum AbilityDef {
     PartnerAbility,
     /// whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn
     FlankingAbility,
+    /// `BandingAbility` (CR 702.22)
+    BandingAbility,
+    /// `BandsWithOtherAbility` (CR 702.22)
+    BandsWithOtherAbility {
+        #[serde(default)]
+        subtype: Option<String>,
+        #[serde(default)]
+        supertype: Option<String>,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        rule: String,
+    },
     /// `CastOnlyDuringPhaseStepSourceAbility`: cast this spell only during `phase`/`step` when `condition` holds
     CastOnlyDuringPhaseStepSourceAbility {
         #[serde(default)]

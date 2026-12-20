@@ -206,6 +206,7 @@ Advent of the Wurm
 Adventure Awaits
 Adventurer's Airship
 Adventurer's Inn
+Adventurers' Guildhouse
 Adventuring Gear
 Adventurous Eater
 Adventurous Impulse
@@ -552,6 +553,7 @@ Allied Assault
 Allied Reinforcements
 Allied Teamwork
 Allies at Last
+Allosaurus Rider
 Allosaurus Shepherd
 Alloy Animist
 Alloy Myr
@@ -1545,6 +1547,7 @@ Aya of Alexandria
 Ayara's Oathsworn
 Ayara, First of Locthwain
 Ayara, Widow of the Realm
+Ayesha Tanaka
 Ayesha Tanaka, Armorer
 Ayli, Eternal Pilgrim
 Aysen Abbey
@@ -2024,7 +2027,9 @@ Benalish Cavalry
 Benalish Emissary
 Benalish Faithbonder
 Benalish Heralds
+Benalish Hero
 Benalish Honor Guard
+Benalish Infantry
 Benalish Knight
 Benalish Lancer
 Benalish Marshal
@@ -2272,6 +2277,7 @@ Blazing Hellhound
 Blazing Hope
 Blazing Rootwalla
 Blazing Salvo
+Blazing Shoal
 Blazing Specter
 Blazing Torch
 Blazing Volley
@@ -2442,6 +2448,7 @@ Bloodcrazed Neonate
 Bloodcrazed Paladin
 Bloodcrazed Socialite
 Bloodcrusher of Khorne
+Bloodcurdling Scream
 Bloodfell Caves
 Bloodfire Colossus
 Bloodfire Dwarf
@@ -2862,6 +2869,7 @@ Brand
 Brandywine Farmer
 Brash Taunter
 Brass Gnat
+Brass Herald
 Brass Knuckles
 Brass Man
 Brass Secretary
@@ -3555,6 +3563,7 @@ Cathartic Pyre
 Cathartic Reunion
 Cathedral Acolyte
 Cathedral Sanctifier
+Cathedral of Serra
 Cathedral of War
 Cathodion
 Caught Red-Handed
@@ -4571,6 +4580,7 @@ Convincing Mirage
 Convolute
 Cool but Rude
 Cooped Up
+Cooperation
 Coordinated Assault
 Coordinated Barrage
 Coordinated Charge
@@ -5361,6 +5371,7 @@ Dawn Gryff
 Dawn of Hope
 Dawn to Dusk
 Dawn's Light Archer
+Dawn's Reflection
 Dawn's Truce
 Dawn-Blessed Pennant
 Dawnbreak Reclaimer
@@ -5979,6 +5990,7 @@ Dire Mimic
 Dire Tactics
 Dire Undercurrents
 Dire Wolf Prowler
+Dire Wolves
 Dire-Strain Rampage
 Direct Current
 Direct Hit
@@ -7365,6 +7377,7 @@ Erkenbrand, Lord of Westfold
 Erode
 Eroded Canyon
 Eron the Relentless
+Errand of Duty
 Errand-Rider of Gondor
 Errant Doomsayers
 Errant Ephemeron
@@ -8707,6 +8720,7 @@ Forlorn Pseudamma
 Form a Posse
 Form of the Dinosaur
 Form of the Dragon
+Formation
 Formation Breaker
 Formidable Commons
 Formidable Speaker
@@ -8976,6 +8990,7 @@ Furtive Homunculus
 Fury
 Fury Charm
 Fury Sliver
+Fury of the Horde
 Furyblade Vampire
 Furyborn Hellkite
 Furycalm Snarl
@@ -9150,6 +9165,7 @@ Gatstaf Arsonists
 Gatstaf Shepherd
 Gatta and Luzzu
 Gau, Feral Youth
+Gauntlet of Might
 Gauntlets of Light
 Gavony Dawnguard
 Gavony Ironwright
@@ -10894,6 +10910,7 @@ Hellraiser Goblin
 Hellspark Elemental
 Hellspur Brute
 Hellspur Posse Boss
+Helm of Chatzuk
 Helm of Kaldra
 Helm of Obedience
 Helm of Possession
@@ -11501,6 +11518,7 @@ Ib Halfheart, Goblin Tactician
 Icatian Crier
 Icatian Javelineers
 Icatian Moneychanger
+Icatian Phalanx
 Icatian Priest
 Icatian Scout
 Icatian Store
@@ -12974,7 +12992,10 @@ Kjeldoran Javelineer
 Kjeldoran Outpost
 Kjeldoran Outrider
 Kjeldoran Royal Guard
+Kjeldoran Skycaptain
+Kjeldoran Skyknight
 Kjeldoran War Cry
+Kjeldoran Warrior
 Klingon Strike Force
 Klothys's Design
 Klothys, God of Destiny
@@ -13025,6 +13046,7 @@ Knighthood
 Knightly Valor
 Knights of Dol Amroth
 Knights of Ren
+Knights of Thorn
 Knights' Charge
 Knockout Blow
 Knockout Maneuver
@@ -13550,6 +13572,7 @@ Leyline Invocation
 Leyline Phantom
 Leyline Prowler
 Leyline Tyrant
+Leyline of Abundance
 Leyline of Anticipation
 Leyline of Combustion
 Leyline of Hope
@@ -14805,6 +14828,7 @@ Mesa Cavalier
 Mesa Enchantress
 Mesa Falcon
 Mesa Lynx
+Mesa Pegasus
 Mesa Unicorn
 Mesmeric Trance
 Mesmerizing Benthid
@@ -15048,6 +15072,7 @@ Mirage Mesa
 Mirage Mirror
 Mirage Mockery
 Mirari
+Mirari's Wake
 Mire Blight
 Mire Boa
 Mire Kavu
@@ -15485,6 +15510,7 @@ Mount Velus Manticore
 Mountain
 Mountain Bandit
 Mountain Goat
+Mountain Stronghold
 Mountain Titan
 Mountain Valley
 Mountain Yeti
@@ -16075,6 +16101,7 @@ Nihilistic Glee
 Nikara, Lair Scavenger
 Nikko-Onna
 Niko, Light of Hope
+Nikya of the Old Ways
 Nim Abomination
 Nim Devourer
 Nim Grotesque
@@ -16224,6 +16251,7 @@ Notion Thief
 Notorious Assassin
 Notorious Throng
 Nourish
+Nourishing Shoal
 Nova Chaser
 Nova Cleric
 Nova Flame
@@ -16487,6 +16515,7 @@ Okoye, Dora Milaje Leader
 Okoye, Mighty and Adored
 Old Fat Spider
 Old Flitterfang
+Old Fogey
 Old Ghastbark
 Old Gnawbone
 Old Hob, Alleycat Blues
@@ -16830,6 +16859,7 @@ Overgrown Farmland
 Overgrown Pest
 Overgrown Tomb
 Overgrown Zealot
+Overgrowth
 Overgrowth Elemental
 Overkill
 Overlaid Terrain
@@ -19206,6 +19236,7 @@ Righteous Indignation
 Righteous Valkyrie
 Righteous War
 Righteousness
+Rikala, Homarid King
 Riku of Two Reflections
 Rile
 Riling Dawnbreaker
@@ -20394,6 +20425,7 @@ Sea's Claim
 Sea-Dasher Octopus
 Seachrome Coast
 Seacoast Drake
+Seafarer's Quay
 Seafloor Debris
 Seafloor Oracle
 Seafloor Stalker
@@ -20614,6 +20646,7 @@ Sengir Bats
 Sengir Connoisseur
 Sengir Vampire
 Sensational Spider-Man
+Sensei Golden-Tail
 Senseless Rage
 Sensor Splicer
 Sensory Deprivation
@@ -20892,6 +20925,7 @@ Sheer Drop
 Shefet Archfiend
 Shefet Dunes
 Shefet Monitor
+Shelkin Brownie
 Shell Shield
 Shell Skulkin
 Shell of the Last Kappa
@@ -20921,6 +20955,7 @@ Shepherding Spirits
 Sheriff of Safe Passage
 Shessra, Death's Whisper
 Shi'ar Soldier
+Shield Bearer
 Shield Mare
 Shield Mate
 Shield Sphere
@@ -21122,6 +21157,7 @@ Sickbay
 Sickbay Orderly
 Sicken
 Sickening Dreams
+Sickening Shoal
 Sickle Dancer
 Sickle Ripper
 Sickleslicer
@@ -21929,6 +21965,7 @@ Soratami Mindsweeper
 Soratami Mirror-Guard
 Soratami Rainshaper
 Soratami Savant
+Soraya the Falconer
 Sorcerer of the Fang
 Sorcerer's Broom
 Sorcerer's Wand
@@ -21975,6 +22012,7 @@ Soul Shatter
 Soul Shepherd
 Soul Shred
 Soul Snuffers
+Soul Spike
 Soul Stair Expedition
 Soul Strings
 Soul Summons
@@ -23202,6 +23240,7 @@ Sunscape Master
 Sunscorch Regent
 Sunscorched Desert
 Sunscorched Divide
+Sunscour
 Sunscourge Champion
 Sunseed Nurturer
 Sunset Pyramid
@@ -24621,6 +24660,7 @@ Tilonalli's Knight
 Tilonalli's Skinshifter
 Tilonalli's Summoner
 Timber Gorge
+Timber Wolves
 Timberland Ancient
 Timberland Guide
 Timberland Ruins
@@ -24738,6 +24778,7 @@ Toil to Renown
 Toils of Night and Day
 Tokka & Rahzar, Terrible Twos
 Tokka & Rahzar, Unsupervised
+Tolaria
 Tolaria West
 Tolarian Academy
 Tolarian Contempt
@@ -25559,6 +25600,7 @@ Unhallowed Pact
 Unhallowed Phalanx
 Unhinge
 Unholy Annex // Ritual Chamber
+Unholy Citadel
 Unholy Grotto
 Unholy Heat
 Unholy Hunger
@@ -25710,6 +25752,7 @@ Ursine Monstrosity
 Urtet, Remnant of Memnarch
 Uruk-hai Berserker
 Urza Assembles the Titans
+Urza's Avenger
 Urza's Blueprints
 Urza's Cave
 Urza's Chalice
@@ -26381,6 +26424,7 @@ Voltaic Key
 Voltaic Servant
 Voltaic Whip
 Volunteer Militia
+Volunteer Reserves
 Vona's Hunger
 Vona, Butcher of Magan
 Voq, Torchbearer
@@ -26541,6 +26585,7 @@ Wall of Reverence
 Wall of Roots
 Wall of Runes
 Wall of Shards
+Wall of Shields
 Wall of Souls
 Wall of Spears
 Wall of Stone
@@ -26603,6 +26648,7 @@ War Behemoth
 War Chariot
 War Dance
 War Effort
+War Elephant
 War Falcon
 War Flare
 War Historian
@@ -27606,6 +27652,7 @@ Zektar Shrine Expedition
 Zell Dincht
 Zendikar Farguide
 Zendikar Incarnate
+Zendikar Resurgent
 Zendikar's Roil
 Zenith Chronicler
 Zenith Festival

@@ -255,6 +255,8 @@ pub struct Obj {
     pub attacking: Option<Seat>,
     /// the planeswalker it attacks (and its zone change count), if it attacks one
     pub attacking_pw: Option<(ObjId, u32)>,
+    /// creatures currently banded with this attacker (`Permanent.getBandedCards`)
+    pub banded_cards: Vec<ObjId>,
     /// a battle's protector
     pub protector: Option<Seat>,
     /// how many times its loyalty abilities were activated this turn
@@ -2560,6 +2562,7 @@ impl Game {
             land_type_base: None,
             granted_attachments: Vec::new(),
             chosen_type: None,
+            banded_cards: Vec::new(),
             chosen_player: None,
             info: Vec::new(),
             chosen_name: None,
@@ -5871,6 +5874,13 @@ impl Game {
             {
                 (self.value(power, you, src, 0), self.value(toughness, you, src, 0))
             }
+            EffectDef::BoostAllOfChosenSubtypeEffect { power, toughness, exclude_source }
+                if !(*exclude_source && src == id)
+                    && self.has_type(id, CardType::Creature)
+                    && self.obj(src).chosen_type.as_ref().is_some_and(|st| self.has_subtype(id, st)) =>
+            {
+                (self.value(power, you, src, 0), self.value(toughness, you, src, 0))
+            }
             // what the effect would add first: its condition (Drowsing Tyrannodon's "a creature with power 4 or
             // greater") only for one that adds something, as Java checks it only in that effect's layer
             EffectDef::ConditionalContinuousEffect { effect, condition } => {
@@ -6776,6 +6786,7 @@ impl Game {
                 o.counters.clear();
                 o.attacking = None;
                 o.attacking_pw = None;
+                o.banded_cards.clear();
                 o.loyalty_used = 0;
                 o.kicked = false;
                 o.kicked_costs.clear();

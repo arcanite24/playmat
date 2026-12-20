@@ -142,7 +142,7 @@ fn or_cost_option_payable(game: &Game, seat: Seat, src: ObjId, c: &CostDef) -> b
             me.graveyard.iter().filter(|&&cid| cid != src && game.filter_matches(filter, seat, Some(src), cid)).count()
                 >= *amount
         }
-        CostDef::ExileFromHandCost { filter } => {
+        CostDef::ExileFromHandCost { filter, .. } => {
             me.hand.iter().any(|&cid| game.filter_matches(filter, seat, Some(src), cid))
         }
         CostDef::SacrificeTargetCost { filter, amount }

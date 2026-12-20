@@ -1413,10 +1413,16 @@ fn end_step(game: &mut Game, step: Step) {
         game.no_combat_damage.retain(|(_, _, eoc)| !*eoc);
         for id in Arc::clone(&game.battlefield).iter().copied() {
             let o = game.obj(id);
-            if o.attacking.is_some() || !o.blocking.is_empty() || o.blocks > 0 || o.blocked {
+            if o.attacking.is_some()
+                || !o.blocking.is_empty()
+                || o.blocks > 0
+                || o.blocked
+                || !o.banded_cards.is_empty()
+            {
                 let o = game.obj_mut(id);
                 o.attacking = None;
                 o.attacking_pw = None;
+                o.banded_cards.clear();
                 o.blocking.clear();
                 o.blocks = 0;
                 o.blocked = false;
@@ -2914,8 +2920,9 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         }
         // (while it's checked as playable, a card in hand counts itself: Solitude's evoke, Force of Negation's
         // alternative cost)
-        CostDef::ExileFromHandCost { filter } => {
-            game.player(seat).hand.iter().any(|c| game.filter_matches(filter, seat, Some(id), *c))
+        CostDef::ExileFromHandCost { filter, amount, .. } => {
+            game.player(seat).hand.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
+                >= *amount
         }
         CostDef::BeholdCost { subtype } | CostDef::BeholdAndExileCost { subtype } => {
             let (perms, cards) = beholdable(game, seat, subtype);
@@ -4296,7 +4303,18 @@ fn tap_for_mana_extra(game: &Game, seat: Seat, id: ObjId, made: &[Mana], taps: b
     for b in game.battlefield.iter() {
         let s = game.obj(*b);
         for a in &s.def.abilities {
-            if let AbilityDef::TapForManaAllTriggeredManaAbility { filter, color, colorless_made, any_player, .. } = a {
+            if let AbilityDef::TapForManaAllTriggeredManaAbility {
+                filter,
+                color,
+                colorless_made,
+                any_player,
+                condition,
+                ..
+            } = a
+            {
+                if condition.as_ref().is_some_and(|c| !game.condition_holds(Some(c), s.controller, *b)) {
+                    continue;
+                }
                 if if *any_player { !taps } else { s.controller != seat } {
                     continue;
                 }
@@ -4337,6 +4355,8 @@ fn enchanted_tapped_extra(game: &Game, id: ObjId) -> Vec<(ObjId, Vec<Mana>)> {
             if let AbilityDef::EnchantedTappedTriggeredManaAbility { color, amount, .. } = a {
                 let kinds: Vec<Mana> = if color == "any" {
                     Color::ALL.iter().map(|c| Mana::of(*c, 1)).collect()
+                } else if color == "chosen" {
+                    continue;
                 } else {
                     vec![Mana::of(Color::ALL["WUBRG".find(color.as_str()).unwrap_or(4)], 1)]
                 };
@@ -10469,18 +10489,27 @@ fn pay_cost_att(
                 }
             }
         }
-        CostDef::ExileFromHandCost { filter } => {
+        CostDef::ExileFromHandCost { filter, amount, set_x_from_cmc } => {
             let hand = game.player(seat).hand.clone();
             let possible: Vec<ObjId> =
                 hand.iter().copied().filter(|c| *c != id && game.filter_matches(filter, seat, Some(id), *c)).collect();
-            let Some(chosen) = choose_cards(game, d, seat, &hand, &possible, 1, 1, "exile") else {
-                return false;
-            };
-            if chosen.is_empty() {
+            if possible.len() < *amount {
                 return false;
             }
+            let Some(chosen) = choose_cards(game, d, seat, &hand, &possible, *amount, *amount, "exile") else {
+                return false;
+            };
+            if chosen.len() < *amount {
+                return false;
+            }
+            let cmc: u32 = chosen.iter().map(|o| game.obj(*o).def.mana_value()).sum();
             for o in chosen {
                 game.move_to(o, Zone::Exile);
+            }
+            if *set_x_from_cmc {
+                if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                    top.x = cmc as i32;
+                }
             }
         }
         // `BeholdType.beholdOne`
@@ -10804,7 +10833,9 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::ExileXFromYourGraveCost { filter } => {
             format!("exile X {} from your graveyard", filter_phrase(filter, 2, true))
         }
-        CostDef::ExileFromHandCost { filter } => format!("exile {} from your hand", filter_phrase(filter, 1, true)),
+        CostDef::ExileFromHandCost { filter, amount, .. } => {
+            format!("exile {} from your hand", filter_phrase(filter, *amount, true))
+        }
         CostDef::ExileTargetCost { filter } => format!("exile {}", filter_phrase(filter, 1, false)),
         CostDef::ExileSourceFromGraveCost => "exile it from your graveyard".into(),
         CostDef::ExileSourceFromHandCost => "exile it from your hand".into(),
@@ -12860,6 +12891,8 @@ fn activate_mana_paying(
                             Some(c) => c,
                             None => return false,
                         }
+                    } else if color == "chosen" {
+                        continue;
                     } else {
                         Color::ALL["WUBRG".find(color.as_str()).unwrap_or(4)]
                     };
@@ -19498,6 +19531,7 @@ fn apply_each_effect(
             | EffectDef::CanBlockAsThoughtItHadShadowEffect
             | EffectDef::EachSpellYouCastHasReplicateEffect { .. }
             | EffectDef::SetBaseToughnessSourceEffect { .. }
+            | EffectDef::BoostAllOfChosenSubtypeEffect { .. }
             | EffectDef::CantAttackControllerAttachedEffect { .. }
             | EffectDef::PlayWithHandRevealedEffect { .. }
             | EffectDef::BecomesBasicLandEnchantedEffect { .. }
@@ -27908,6 +27942,11 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                     };
                     let mut land = (*game.obj(id).def).clone();
                     for a in land.abilities.iter_mut() {
+                        if let AbilityDef::EnchantedTappedTriggeredManaAbility { color, .. } = a {
+                            if color == "chosen" {
+                                *color = ["W", "U", "B", "R", "G"][c.index()].to_string();
+                            }
+                        }
                         if let AbilityDef::ChosenColorManaAbility { amount, land_abilities, rule } = a {
                             *a = if *land_abilities {
                                 AbilityDef::ConditionalManaAbility {
@@ -30697,10 +30736,187 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         let o = game.obj_mut(alone);
         o.attacking = None;
         o.attacking_pw = None;
+        o.banded_cards.clear();
         if !vigilance {
             o.tapped = false;
         }
         game.combat_groups.retain(|g| g.attacker != alone);
+    }
+    form_bands(game, d, seat);
+}
+
+fn has_bands_with_other(game: &Game, id: ObjId) -> Vec<(Option<String>, Option<String>, Option<String>)> {
+    let mut out = Vec::new();
+    for a in &game.obj(id).def.abilities {
+        if let AbilityDef::BandsWithOtherAbility { subtype, supertype, name, .. } = a {
+            out.push((subtype.clone(), supertype.clone(), name.clone()));
+        }
+    }
+    out
+}
+
+fn matches_band_quality(game: &Game, id: ObjId, q: &(Option<String>, Option<String>, Option<String>)) -> bool {
+    if let Some(st) = &q.0 {
+        if game.has_subtype(id, st) {
+            return true;
+        }
+    }
+    if let Some(sup) = &q.1 {
+        if game.obj(id).def.supertypes.iter().any(|s| s.eq_ignore_ascii_case(sup)) {
+            return true;
+        }
+    }
+    if let Some(nm) = &q.2 {
+        if game.obj(id).def.name == *nm {
+            return true;
+        }
+    }
+    false
+}
+
+/// Mirror `CombatGroup.appliesBandsWithOther` (CR 702.22j/k).
+fn applies_bands_with_other(game: &Game, ids: &[ObjId]) -> bool {
+    for &c in ids {
+        let qs = has_bands_with_other(game, c);
+        if qs.is_empty() {
+            continue;
+        }
+        for q in &qs {
+            if matches_band_quality(game, c, q) {
+                for &other in ids {
+                    if other != c && matches_band_quality(game, other, q) {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Mirror `Combat.formBand` (Combat.java:420-548), iterating in `combat_groups` declaration order.
+fn form_bands(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
+    let attacking: Vec<ObjId> = game
+        .combat_groups
+        .iter()
+        .filter(|g| g.left.is_none())
+        .map(|g| g.attacker)
+        .filter(|&a| game.obj(a).controller == seat && game.obj(a).attacking.is_some())
+        .collect();
+    if attacking.len() <= 1 {
+        return;
+    }
+    for attacker in attacking.clone() {
+        if !game.obj(attacker).banded_cards.is_empty() || game.obj(attacker).attacking.is_none() {
+            continue;
+        }
+        let mut can_band = game.has_ability(attacker, &AbilityDef::BandingAbility);
+        let bwo = has_bands_with_other(game, attacker);
+        let mut can_bwo = !bwo.is_empty();
+        if !can_band && !can_bwo {
+            continue;
+        }
+        let def = game.obj(attacker).attacking;
+        let def_pw = game.obj(attacker).attacking_pw;
+        let mut active_quals: Vec<(Option<String>, Option<String>, Option<String>)> =
+            if !can_band && can_bwo { bwo.clone() } else { Vec::new() };
+        let mut require_banding_perm = false;
+        let mut is_banded = false;
+        loop {
+            let candidates: Vec<ObjId> = game
+                .battlefield
+                .iter()
+                .copied()
+                .filter(|&c| {
+                    c != attacker
+                        && game.obj(c).controller == seat
+                        && game.obj(c).attacking == def
+                        && game.obj(c).attacking_pw == def_pw
+                        && game.obj(c).banded_cards.is_empty()
+                        && (!require_banding_perm || game.has_ability(c, &AbilityDef::BandingAbility))
+                        && (active_quals.is_empty() || active_quals.iter().any(|q| matches_band_quality(game, c, q)))
+                })
+                .collect();
+            can_band = can_band && !candidates.is_empty();
+            can_bwo = can_bwo && !candidates.is_empty();
+            if !can_band && !can_bwo {
+                break;
+            }
+            let name = log::object(game, attacker);
+            let msg = if is_banded {
+                format!("Band {name} with another attacking creature?")
+            } else {
+                format!("Form a band with {name} and an attacking creature?")
+            };
+            match choose_use(game, d, seat, &msg) {
+                Some(true) => {}
+                Some(false) => break,
+                None => return,
+            }
+            if can_band && can_bwo {
+                match ask_choice_bool(
+                    game,
+                    d,
+                    seat,
+                    "Choose type of banding ability to apply:".into(),
+                    "Banding",
+                    "Bands with other",
+                ) {
+                    Some(true) => can_bwo = false,
+                    Some(false) => {
+                        can_band = false;
+                        active_quals = bwo.clone();
+                    }
+                    None => return,
+                }
+            }
+            let pool: Vec<ObjId> = game
+                .battlefield
+                .iter()
+                .copied()
+                .filter(|&c| {
+                    c != attacker
+                        && game.obj(c).controller == seat
+                        && game.obj(c).attacking == def
+                        && game.obj(c).attacking_pw == def_pw
+                        && game.obj(c).banded_cards.is_empty()
+                        && (!require_banding_perm || game.has_ability(c, &AbilityDef::BandingAbility))
+                        && (active_quals.is_empty() || active_quals.iter().any(|q| matches_band_quality(game, c, q)))
+                })
+                .collect();
+            if pool.is_empty() {
+                break;
+            }
+            let Some(chosen) = choose_cards(game, d, seat, &pool, &pool, 1, 1, "band") else {
+                return;
+            };
+            let Some(&other) = chosen.first() else { break };
+            is_banded = true;
+            let existing = game.obj(attacker).banded_cards.clone();
+            for &b in &existing {
+                if !game.obj(other).banded_cards.contains(&b) {
+                    game.obj_mut(other).banded_cards.push(b);
+                }
+                if !game.obj(b).banded_cards.contains(&other) {
+                    game.obj_mut(b).banded_cards.push(other);
+                }
+            }
+            if !game.obj(other).banded_cards.contains(&attacker) {
+                game.obj_mut(other).banded_cards.push(attacker);
+            }
+            if !game.obj(attacker).banded_cards.contains(&other) {
+                game.obj_mut(attacker).banded_cards.push(other);
+            }
+            if can_band {
+                if !game.has_ability(other, &AbilityDef::BandingAbility) {
+                    require_banding_perm = true;
+                    can_bwo = false;
+                }
+            } else if can_bwo {
+                active_quals.retain(|q| matches_band_quality(game, other, q));
+                can_band = false;
+            }
+        }
     }
 }
 
@@ -31746,6 +31962,18 @@ fn forced_blockers(game: &mut Game, seat: Seat) -> Vec<(ObjId, Vec<ObjId>)> {
             by.retain(|x| *x != b);
             by.push(b);
             game.obj_mut(first).blocked = true;
+            let banded = game.obj(first).banded_cards.clone();
+            for mate in banded {
+                if mate != first && game.obj(mate).attacking.is_some() {
+                    if !game.obj(b).blocking.contains(&mate) {
+                        game.obj_mut(b).blocking.push(mate);
+                    }
+                    let mby = &mut game.obj_mut(mate).blocked_by;
+                    mby.retain(|x| *x != b);
+                    mby.push(b);
+                    game.obj_mut(mate).blocked = true;
+                }
+            }
         }
     }
     forced
@@ -31924,11 +32152,21 @@ fn select_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                 _ => None,
             }
         };
-        // `Combat.removeBlockerGromGroup`: an attacker it already blocks is unblocked by it
+        // `Combat.removeBlockerGromGroup`: an attacker it already blocks is unblocked by it (along with its bandmates)
         if let Some(a) = chosen.filter(|a| game.obj(blocker).blocking.contains(a)) {
-            game.obj_mut(blocker).blocking.retain(|x| *x != a);
-            game.obj_mut(blocker).blocks -= 1;
-            game.obj_mut(a).blocked_by.retain(|x| *x != blocker);
+            let mut group = vec![a];
+            for mate in game.obj(a).banded_cards.clone() {
+                if mate != a && !group.contains(&mate) {
+                    group.push(mate);
+                }
+            }
+            for g in group {
+                game.obj_mut(blocker).blocking.retain(|x| *x != g);
+                game.obj_mut(g).blocked_by.retain(|x| *x != blocker);
+            }
+            if game.obj(blocker).blocks > 0 {
+                game.obj_mut(blocker).blocks -= 1;
+            }
             refresh_blocked(game);
         } else if let Some(a) = chosen {
             // `CombatGroup.addBlocker`: the costs to block (`DECLARE_BLOCKER`), asked and paid first
@@ -31944,6 +32182,19 @@ fn select_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             by.retain(|x| *x != blocker);
             by.push(blocker);
             game.obj_mut(a).blocked = true;
+            // `Combat.addBlockingGroup`: blocking an attacker in a band blocks its entire band (without raising `blocks`)
+            let banded = game.obj(a).banded_cards.clone();
+            for mate in banded {
+                if mate != a && game.obj(mate).attacking.is_some() {
+                    if !game.obj(blocker).blocking.contains(&mate) {
+                        game.obj_mut(blocker).blocking.push(mate);
+                    }
+                    let mby = &mut game.obj_mut(mate).blocked_by;
+                    mby.retain(|x| *x != blocker);
+                    mby.push(blocker);
+                    game.obj_mut(mate).blocked = true;
+                }
+            }
         }
         if d.stopped() {
             return;
@@ -31952,8 +32203,12 @@ fn select_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
 }
 
 fn refresh_blocked(game: &mut Game) {
-    for a in attackers(game) {
-        let blocked = game.battlefield.iter().any(|b| game.obj(*b).blocking.contains(&a));
+    let atks = attackers(game);
+    let directly_blocked: Vec<ObjId> =
+        atks.iter().copied().filter(|&a| game.battlefield.iter().any(|b| game.obj(*b).blocking.contains(&a))).collect();
+    for a in atks {
+        let blocked =
+            directly_blocked.contains(&a) || game.obj(a).banded_cards.iter().any(|b| directly_blocked.contains(b));
         game.obj_mut(a).blocked = blocked;
     }
 }
@@ -32268,7 +32523,9 @@ fn combat_damage(game: &mut Game, d: &mut dyn Decider, first: bool) {
             defaults.push(n);
         }
         let ranges = vec![(0, damage); blockers.len()];
-        let seat = game.obj(a).controller;
+        let def_assigns = blockers.iter().any(|&b| game.has_ability(b, &AbilityDef::BandingAbility))
+            || applies_bands_with_other(game, &blockers);
+        let seat = if def_assigns { defender } else { game.obj(a).controller };
         let amounts = if trample {
             if remaining > 0 || blockers.len() > 1 {
                 match multi_amount(
@@ -32327,7 +32584,7 @@ fn combat_damage(game: &mut Game, d: &mut dyn Decider, first: bool) {
         // one that blocks several (`Combat.blockingGroups`, `CombatGroup.attackerDamage`): its controller divides
         // its damage among them (the first two in combat group order, then as declared), lethal damage to each
         // in turn by default and the rest to the first
-        if game.obj(b).blocks > 1 {
+        if game.obj(b).blocks > 1 || blocking.len() > 1 {
             let mut blocked: Vec<ObjId> =
                 blocking.iter().copied().filter(|a| game.obj(*a).zone == Zone::Battlefield).collect();
             if blocked.len() >= 2 {
@@ -32351,7 +32608,9 @@ fn combat_damage(game: &mut Game, d: &mut dyn Decider, first: bool) {
                 defaults[0] += remaining;
             }
             let ranges = vec![(0, damage); blocked.len()];
-            let seat = game.obj(b).controller;
+            let atk_assigns = blocked.iter().any(|&a| game.has_ability(a, &AbilityDef::BandingAbility))
+                || applies_bands_with_other(game, &blocked);
+            let seat = if atk_assigns { game.obj(blocked[0]).controller } else { game.obj(b).controller };
             let amounts =
                 match multi_amount(game, d, seat, defaults, ranges, (damage, damage), (Some(b), blocked.clone())) {
                     Some(v) => v,

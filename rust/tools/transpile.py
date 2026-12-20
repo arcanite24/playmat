@@ -40,7 +40,7 @@ KEYWORDS = {
     'HexproofAbility', 'ShroudAbility', 'IndestructibleAbility', 'WhiteManaAbility', 'BlueManaAbility', 'BlackManaAbility',
     'RedManaAbility', 'GreenManaAbility', 'ColorlessManaAbility', 'CanBlockOnlyFlyingAbility', 'CantBeBlockedSourceAbility', 'CantBlockAbility', 'DauntAbility',
     'IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility', 'SkulkAbility', 'IntimidateAbility', 'DecayedAbility', 'WitherAbility', 'InfectAbility',
-    'FearAbility', 'ShadowAbility', 'HorsemanshipAbility', 'SpaceflightAbility', 'SplitSecondAbility', 'PartnerAbility', 'FlankingAbility', 'PhasingAbility', 'LivingMetalAbility',
+    'FearAbility', 'ShadowAbility', 'HorsemanshipAbility', 'SpaceflightAbility', 'SplitSecondAbility', 'PartnerAbility', 'FlankingAbility', 'BandingAbility', 'PhasingAbility', 'LivingMetalAbility',
     'UmbraArmorAbility', 'CompleatedAbility', 'DamageAsThoughNotBlockedAbility',
     'ConvokeAbility', 'DayboundAbility', 'NightboundAbility', 'AscendAbility',
     'StartYourEnginesAbility', 'StoriedAbility', 'BecomeDayAsEntersAbility',
@@ -2006,6 +2006,7 @@ class Translator:
             return self.amount(self.values[arg])
         # the life a "whenever you gain life" trigger saw is its X (The Ooze: the +1/+1 counters on what left)
         if arg in ('GetXValue.instance', 'ManacostVariableValue.REGULAR', 'ManacostVariableValue.ETB',
+                   'ExileFromHandCostCardConvertedMana.instance',
                    'SavedGainedLifeValue.MUCH', 'SavedGainedLifeValue.MANY', 'TheOozeValue.instance', 'SavedDamageValue.MUCH', 'SavedDamageValue.MANY', 'SavedDamageValue.AMOUNT',
                    'SavedLifeLossValue.MUCH', 'SavedLifeLossValue.MANY', 'SavedDiscardValue.MANY', 'SavedDiscardValue.MUCH'):
             return {'v': 'x'}
@@ -2793,15 +2794,34 @@ class Translator:
             return {'class': cls, 'filter': self.filter(args[1]), 'amount': int(args[0])}
         if cls == 'RevealDragonFromHandCost' and not args:
             return {'class': cls}
-        if cls in ('RevealTargetFromHandCost', 'ExileFromHandCost') and len(args) == 1:
+        if cls in ('RevealTargetFromHandCost', 'ExileFromHandCost') and len(args) in (1, 2):
+            set_x = False
+            if len(args) == 2:
+                if cls != 'ExileFromHandCost' or args[1].strip() not in ('true', 'false'):
+                    raise Unsupported('cost ' + cls)
+                set_x = args[1].strip() == 'true'
+            # `new TargetCardInHand(2, filter)` (two-arg exact count: Allosaurus Rider, Commandeer, Force spells)
+            n2 = re.fullmatch(r'new TargetCardInHand\((\d+),([^,]+)\)', canonical(args[0]))
+            if n2 and cls == 'ExileFromHandCost':
+                out = {'class': cls, 'filter': self.filter(n2.group(2))}
+                if int(n2.group(1)) != 1:
+                    out['amount'] = int(n2.group(1))
+                if set_x:
+                    out['set_x_from_cmc'] = True
+                return out
             n = re.fullmatch(r'new TargetCardInHand\((?:(\d+),(\d+|Integer\.MAX_VALUE),)?(.*)\)', canonical(args[0]))
             if n:
                 out = {'class': cls, 'filter': self.filter(n.group(3))}
                 lo, hi = (n.group(1), n.group(2)) if n.group(1) else ('1', '1')
                 if cls == 'RevealTargetFromHandCost':
                     out['min'], out['max'] = int(lo), 99 if hi == 'Integer.MAX_VALUE' else int(hi)
-                elif (lo, hi) != ('1', '1'):
+                elif lo != hi:
                     raise Unsupported('cost ' + cls)
+                else:
+                    if int(lo) != 1:
+                        out['amount'] = int(lo)
+                    if set_x:
+                        out['set_x_from_cmc'] = True
                 return out
         # "discard two cards"
         if cls == 'DiscardTargetCost' and len(args) == 1 \
@@ -4500,6 +4520,11 @@ class Translator:
             return {'class': 'BoostAllEffect', 'power': int(args[0]), 'toughness': int(args[1]),
                     'duration': self.value('duration', args[2].strip()),
                     'filter': [CREATURE, {'p': 'controller', 'who': 'opponent'}], 'exclude_source': False}
+        # `BoostAllOfChosenSubtypeEffect(power, toughness, duration, excludeSource)`
+        if cls == 'BoostAllOfChosenSubtypeEffect' and len(args) == 4 and args[3].strip() in ('true', 'false') \
+                and re.fullmatch(r'-?\d+', args[0].strip()) and re.fullmatch(r'-?\d+', args[1].strip()):
+            return {'class': cls, 'power': int(args[0]), 'toughness': int(args[1]),
+                    'exclude_source': args[3].strip() == 'true'}
         # `BoostAllEffect(power, toughness, duration, excludeSource)`: all creatures (`FILTER_PERMANENT_CREATURES`),
         # "all other creatures" with `true`
         if cls == 'BoostAllEffect' and len(args) == 4 and args[3].strip() in ('true', 'false') \
@@ -5803,6 +5828,8 @@ class Translator:
             if len(args) == 3:
                 out['only_combat'] = args[2].strip() == 'true'
             return out
+        if cls == 'AddManaOfAnyTypeProducedEffect' and not args:
+            return {'class': cls}
         if cls == 'AddManaToManaPoolTargetControllerEffect' and len(args) in (2, 3):
             m_expr = args[0].strip()
             colored, colorless = [0, 0, 0, 0, 0], 0
@@ -6800,6 +6827,20 @@ class Translator:
                 raise Unsupported('equip ' + ','.join(args))
             return {'class': cls, 'java': cls, 'effects': [{'class': 'EquipEffect'}], 'cost': [cost],
                     'targets': [{'class': 'TargetPermanent', 'filter': target}]}
+        # `BandsWithOtherAbility` (0-arg, SubType, SuperType, or card name)
+        if cls == 'BandsWithOtherAbility' and len(args) == 0:
+            return {'class': cls, 'java': cls, 'rule': 'all "bands with other" abilities'}
+        if cls == 'BandsWithOtherAbility' and len(args) == 1:
+            a0 = args[0].strip()
+            if a0.startswith('SubType.'):
+                st = subtype_names()[a0[8:]]
+                return {'class': cls, 'java': cls, 'subtype': st, 'rule': f'bands with other {st}s'}
+            if a0.startswith('SuperType.'):
+                sup = a0[10:].lower()
+                return {'class': cls, 'java': cls, 'supertype': a0[10:], 'rule': f'bands with other {sup} creatures'}
+            if re.fullmatch(r'"[^"]*"', a0):
+                nm = a0[1:-1]
+                return {'class': cls, 'java': cls, 'name': nm, 'rule': f'bands with other creatures named {nm}'}
         # Mox Amber: "Add one mana of any color among legendary creatures and planeswalkers you control"
         if cls == 'AnyColorPermanentTypesManaAbility' and len(args) == 2 and args[0].strip() == 'TargetController.YOU':
             return {'class': cls, 'java': cls, 'filter': self.filter(args[1])}
@@ -8717,22 +8758,32 @@ class Translator:
                 a['condition'] = self.condition(args[4])
             return a
         # "whenever you tap a creature for mana, add an additional {G}"
-        if cls == 'TapForManaAllTriggeredManaAbility' and n == 3 and args[2] == 'SetTargetPointer.NONE' \
-                and (m := re.fullmatch(r'new BasicManaEffect\(Mana\.(White|Blue|Black|Red|Green)Mana\(1\)\)',
-                                       self.strip_setters(args[0]))):
-            return {'class': cls, 'java': cls, 'filter': self.filter(args[1]),
-                    'color': {'White': 'W', 'Blue': 'U', 'Black': 'B', 'Red': 'R', 'Green': 'G'}[m.group(1)]}
-        if cls == 'TapForManaAllTriggeredManaAbility' and n == 3 and args[2] == 'SetTargetPointer.PLAYER' \
-                and (m := re.fullmatch(r'new AddManaToManaPoolTargetControllerEffect\(new Mana\(ColoredManaSymbol\.([WUBRG])\),"their"\)',
-                                       self.strip_setters(args[0]))):
-            return {'class': cls, 'java': cls, 'filter': self.filter(args[1]), 'color': m.group(1),
-                    'any_player': True}
-        # "whenever a player taps a land for mana, that player adds one mana of any type that land produced"
-        # (Zhur-Taa Ancient; the filter as Java matches it, so any player's unless it says "you")
-        if cls == 'TapForManaAllTriggeredManaAbility' and n == 3 and args[2] == 'SetTargetPointer.PERMANENT' \
-                and self.strip_setters(args[0]) == 'new AddManaOfAnyTypeProducedEffect()':
-            return {'class': cls, 'java': cls, 'filter': self.filter(args[1]), 'color': 'produced',
-                    'any_player': True}
+        if cls == 'TapForManaAllTriggeredManaAbility' and n == 3:
+            raw_eff = re.sub(r'^\(\s*ManaEffect\s*\)\s*', '', self.strip_setters(args[0])).strip()
+            var_eff = self.vars.get(raw_eff)
+            if args[2] == 'SetTargetPointer.NONE' \
+                    and (m := re.fullmatch(r'new BasicManaEffect\(Mana\.(White|Blue|Black|Red|Green)Mana\(1\)\)',
+                                           self.strip_setters(raw_eff))):
+                return {'class': cls, 'java': cls, 'filter': self.filter(args[1]),
+                        'color': {'White': 'W', 'Blue': 'U', 'Black': 'B', 'Red': 'R', 'Green': 'G'}[m.group(1)]}
+            if args[2] == 'SetTargetPointer.PLAYER' \
+                    and (m := re.fullmatch(r'new AddManaToManaPoolTargetControllerEffect\(new Mana\(ColoredManaSymbol\.([WUBRG])\),"their"\)',
+                                           self.strip_setters(raw_eff))):
+                return {'class': cls, 'java': cls, 'filter': self.filter(args[1]), 'color': m.group(1),
+                        'any_player': True}
+            if args[2] == 'SetTargetPointer.PLAYER' and isinstance(var_eff, dict) \
+                    and var_eff.get('class') == 'AddManaToManaPoolTargetControllerEffect' \
+                    and var_eff.get('colorless', 0) == 0 and sum(var_eff.get('colored', [])) == 1:
+                cidx = var_eff['colored'].index(1)
+                return {'class': cls, 'java': cls, 'filter': self.filter(args[1]), 'color': 'WUBRG'[cidx],
+                        'any_player': True}
+            # "whenever a player taps a land for mana, that player adds one mana of any type that land produced"
+            # (Zhur-Taa Ancient; the filter as Java matches it, so any player's unless it says "you")
+            if args[2] == 'SetTargetPointer.PERMANENT' \
+                    and (raw_eff == 'new AddManaOfAnyTypeProducedEffect()'
+                         or (isinstance(var_eff, dict) and var_eff.get('class') == 'AddManaOfAnyTypeProducedEffect')):
+                return {'class': cls, 'java': cls, 'filter': self.filter(args[1]), 'color': 'produced',
+                        'any_player': True}
         # non-mana "whenever <filter> is tapped for mana" trigger (Manabarbs, Burning Earth, Sanctimony, etc.)
         if cls == 'TapForManaAllTriggeredAbility' and n in (3, 4) \
                 and args[2] in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER'):
@@ -8742,16 +8793,26 @@ class Translator:
                 a['set_target_pointer_player'] = True
             return a
         # "whenever enchanted land is tapped for mana, its controller adds …"
-        if cls == 'EnchantedTappedTriggeredManaAbility' and n == 1:
+        if cls == 'EnchantedTappedTriggeredManaAbility' and n in (1, 2):
             e = self.strip_setters(args[0])
             if e == 'new AddManaAnyColorAttachedControllerEffect()':
                 return {'class': cls, 'java': cls, 'color': 'any', 'amount': 1}
+            if e == 'new DawnsReflectionManaEffect()':
+                return {'class': cls, 'java': cls, 'color': 'any', 'amount': 2}
+            if e == 'new UtopiaSprawlEffect()':
+                return {'class': cls, 'java': cls, 'color': 'chosen', 'amount': 1}
             if e == 'new MarketFestivalManaEffect()':
                 return {'class': cls, 'java': cls, 'color': 'any', 'amount': 2, 'aura_controller': True}
             m = re.fullmatch(r'new AddManaToManaPoolTargetControllerEffect\(new Mana\(ColoredManaSymbol\.([WUBRG])\),'
                              r'"their"\)', e)
             if m:
                 return {'class': cls, 'java': cls, 'color': m.group(1), 'amount': 1}
+            m2 = re.fullmatch(r'new AddManaToManaPoolTargetControllerEffect\(Mana\.(White|Blue|Black|Red|Green)Mana\((\d+)\),'
+                              r'"their"\)', e)
+            if m2:
+                return {'class': cls, 'java': cls,
+                        'color': {'White': 'W', 'Blue': 'U', 'Black': 'B', 'Red': 'R', 'Green': 'G'}[m2.group(1)],
+                        'amount': int(m2.group(2))}
         # gift (an instant's or sorcery's: the gift is given as it resolves, before its effects)
         if cls == 'GiftAbility' and n == 2 and args[0] == 'this' and args[1] in GIFTS:
             name, tok = GIFTS[args[1]]
@@ -10892,6 +10953,15 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
         m = re.fullmatch(r'OverloadAbility\.implementOverloadAbility\(this,(.*)\)', st)
         if m and len(a := split_args(m.group(1))) >= 3:
             target = t.target(a[1])
+            if target.get('class') == 'TargetPlayer' and set(target) <= {'class', 'min', 'max'}:
+                effs = [t.effect(e) for e in a[2:]]
+                if all(e.get('class') == 'DiscardTargetEffect' and isinstance(e.get('amount'), int) for e in effs):
+                    spell['effects'].extend(effs)
+                    spell['targets'].append(target)
+                    each = [{'class': 'DiscardEachPlayerEffect', 'amount': e['amount'], 'who': 'any'} for e in effs]
+                    added.append({'class': 'OverloadAbility', 'java': 'OverloadAbility', 'cost': t.cost(a[0])['cost'],
+                                  'effects': each})
+                    return
             if target.get('class') != 'TargetPermanent' or set(target) - {'class', 'filter'}:
                 raise Unsupported('statement ' + st)
             each = []
@@ -13158,6 +13228,14 @@ def granted_rules(card):
                 and g.get('java') == 'StormAbility':
             g['rule'] = 'Storm'
         elif g.get('class') == 'TriggeredAbility' and not quotes \
+                and g.get('java') == 'BushidoAbility':
+            eff0 = (g.get('effects') or [{}])[0]
+            n_val = eff0.get('power') if isinstance(eff0.get('power'), int) else None
+            if n_val is not None:
+                g['rule'] = f'Bushido {n_val}  <i>(Whenever this creature blocks or becomes blocked, it gets +{n_val}/+{n_val} until end of turn.)</i>'
+            else:
+                g['rule'] = 'Bushido'
+        elif g.get('class') == 'TriggeredAbility' and not quotes \
                 and g.get('on', {}).get('e') == 'cast_this' \
                 and g.get('effects') == [{'class': 'CardEffect', 'handler': 'StormAbility'}]:
             g['rule'] = 'Storm'
@@ -13178,6 +13256,16 @@ def granted_rules(card):
             # written, but for the effects that write their own: `ReturnToHandSourceEffect`'s "return {this}")
             for g in (x.get('applier') or {}).get('abilities', []) if isinstance(x.get('applier'), dict) else []:
                 if isinstance(g, dict) and 'rule' not in g:
+                    if g.get('java') == 'DethroneAbility':
+                        g['rule'] = 'Dethrone <i>(Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)</i>'
+                        continue
+                    if g.get('java') == 'BushidoAbility':
+                        g['rule'] = 'Bushido'
+                        continue
+                    if g.get('class') == 'SimpleStaticAbility' and g.get('effects') \
+                            and all(e.get('class') == 'LegendRuleDoesntApplyEffect' for e in g['effects']):
+                        g['rule'] = "The \"legend rule\" doesn't apply to permanents you control."
+                        continue
                     quotes = re.findall(r'"([^"]*)"', rule or '')
                     if seen[0] >= len(quotes):
                         raise Unsupported('copy applier ability without its rule text')
