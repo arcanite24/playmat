@@ -3089,6 +3089,7 @@ class Translator:
                         'colors': [c[-1] for c in m.group(3).split(',') if c]}
             if e == 'new AddManaOfTwoDifferentColorsEffect()':
                 return {'k': 'two_different'}
+            e = self.strip_setters(canonical(e))
             if (m := re.fullmatch(r'new AddManaOfAnyColorEffect\((\d*)\)', e)):
                 return {'k': 'any_one_color', 'amount': int(m.group(1) or 1)}
             if (m := re.fullmatch(r'new AddManaFromColorChoicesEffect\(((?:ManaType\.(?:WHITE|BLUE|BLACK|RED|GREEN),?)+)\)', e)):
@@ -3097,6 +3098,9 @@ class Translator:
                 return {'k': 'fixed_x', 'color': COLOR_LETTERS[m.group(1)], 'amount': self.amount(m.group(2))}
             return None
 
+        if cls == 'AnyColorManaAbility' and len(args) == 2 and args[1].strip() == 'true':
+            cost, no_tap = self.mana_cost_part(args[0])
+            return {'class': 'ManaAbility', 'make': {'k': 'any_one_color', 'amount': 1}, 'cost': cost, 'no_tap': no_tap}
         # "{T}: Add {W}{U}{B}{R}{G}", "{2}: Add two mana in any combination of colors", "Add two mana of different
         # colors"
         if cls == 'SimpleManaAbility' and len(args) == 2 and (k := make(args[0])):
@@ -4094,7 +4098,7 @@ class Translator:
                      or card_handlers.condition(self, args[1]) is not None
                      or re.fullmatch(r'new InvertCondition\(\w+Condition\.\w+\)', args[1].strip())
                      or re.fullmatch(r'new \w+Condition\(.*\)', args[1].strip(), re.S)):
-            return {'class': cls, 'effect': self.effect(args[0]), 'condition': self.condition(args[1])}
+            return {'class': cls, 'effect': self.effect(args[0]), 'condition': self.condition(locked_in(args[1]))}
         # (null, otherwise, condition, text): the otherwise unless the condition holds (Mindwrack Demon)
         if cls == 'ConditionalOneShotEffect' and len(args) == 4 and args[0].strip() == 'null':
             return {'class': cls, 'effect': self.effect(args[1]),
@@ -4110,16 +4114,19 @@ class Translator:
                 inner = self.effect(args[0])
             except Unsupported:
                 inner = None
-            if inner == {'class': 'DontUntapInControllersUntapStepSourceEffect'}:
+            if inner in ({'class': 'DontUntapInControllersUntapStepSourceEffect'},
+                         {'class': 'DontUntapInControllersUntapStepEnchantedEffect'}):
                 return {'class': 'ConditionalContinuousEffect', 'effect': inner, 'condition': self.condition(args[1])}
         # a spell's "if …, damage can't be prevented this turn" (Wild Slash's ferocious): worked out as it resolves
         # (`LockedInCondition`)
         if cls == 'ConditionalContinuousRuleModifyingEffect' and len(args) == 2 \
                 and (l := re.fullmatch(r'new LockedInCondition\((.*)\)', args[1].strip(), re.S)):
             inner = self.effect(args[0])
-            # (Icy Blast's ferocious: "those creatures don't untap during their controllers' next untap steps")
+            # (Icy Blast's ferocious: "those creatures don't untap during their controllers' next untap steps";
+            # Scorching Lava: "that creature can't be regenerated this turn")
             if (inner.get('class') != 'DamageCantBePreventedEffect' or inner.get('duration') != 'EndOfTurn') \
-                    and inner.get('class') != 'DontUntapInControllersNextUntapStepTargetEffect':
+                    and inner.get('class') not in ('DontUntapInControllersNextUntapStepTargetEffect',
+                                                   'CantRegenerateTargetEffect'):
                 raise Unsupported('effect ' + cls)
             return {'class': 'ConditionalOneShotEffect', 'effect': inner, 'condition': self.condition(l.group(1))}
         # a static "can't be countered" or "doesn't untap during your untap step" while a condition holds
@@ -5357,6 +5364,17 @@ class Translator:
                 return {'class': 'SweepEffect', 'subtype': st}
         if cls == 'BecomeBlockedTargetEffect' and len(args) == 0:
             return {'class': 'BecomeBlockedTargetEffect'}
+        if cls == 'EpicEffect' and len(args) == 0:
+            return {'class': 'EpicEffect'}
+        if cls == 'EachSpellYouCastHasReplicateEffect' and len(args) in (2, 3):
+            filt = self.filter(args[0])
+            fixed_cost = None
+            if len(args) == 3 and args[2].strip() != 'null':
+                m = re.fullmatch(r'new ManaCostsImpl<>\("([^"]+)"\)', canonical(args[2].strip()))
+                if not m:
+                    raise Unsupported('effect ' + cls)
+                fixed_cost = m.group(1)
+            return {'class': cls, 'filter': filt, 'fixed_cost': fixed_cost}
         if cls == 'CanBlockAsThoughtItHadShadowEffect' and len(args) == 1 and args[0].strip() == 'Duration.WhileOnBattlefield':
             return {'class': 'CanBlockAsThoughtItHadShadowEffect'}
         if cls == 'SkipNextTurnSourceEffect' and len(args) in (0, 1):
@@ -8543,8 +8561,9 @@ class Translator:
                            flag(args[1]), ptr)
             if n in (2, 3, 4):
                 another = n >= 3 and flag(args[2])
+                ptr = n == 4 and (args[3] == 'SetTargetPointer.PERMANENT' if args[3] not in ('true', 'false') else flag(args[3]))
                 return out({'e': 'dies_all', 'filter': [CREATURE] + ([{'p': 'another'}] if another else []),
-                            'include_self': not another}, args[0], flag(args[1]), n == 4 and flag(args[3]))
+                            'include_self': not another}, args[0], flag(args[1]), ptr)
             raise Unsupported(cls + ' overload')
         # "whenever a creature dealt damage by this creature this turn dies" (Sengir Vampire): a dies trigger of any
         # creature the source damaged this turn (the `DealtDamageAndDiedTriggeredAbility` predicate handler), its
@@ -10725,6 +10744,14 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             return
         # a card's own target adjuster with a target handler (`Handler::target` named `Outer.XAdjuster`): its base
         # target, with the handler as a predicate, in place of the spell's targets
+        m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new ForEachPlayerTargetsAdjuster\((true|false),(true|false)\)\)', st)
+        if m and len(spell.get('targets', [])) == 1:
+            owner_pred = 'owner' if m.group(1) == 'true' else 'controller'
+            whos = ['opponent'] if m.group(2) == 'true' else ['you', 'opponent']
+            bp = spell['targets'][0]
+            spell['targets'] = [dict(bp, filter=[dict(p) for p in bp.get('filter', [])] + [{'p': owner_pred, 'who': who}])
+                                for who in whos]
+            return
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\((?:(\w+)\.instance|new (\w+)\(\))\)', st)
         if m and card_handlers.own_kind(t, m.group(1) or m.group(2)) == 'target' \
                 and (adj := card_handlers.target(t, m.group(1) or m.group(2), [])) is not None:
@@ -11186,6 +11213,15 @@ def ability_statement(t, st, added):
             src))
         if not has_static and not has_set_text:
             t.vars[m.group(1)]['that_player_controls'] = True
+        return True
+    # `ForEachPlayerTargetsAdjuster(owner, onlyOpponents)`: one copy of the blueprint target per player (2-player: you, opponent)
+    m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new ForEachPlayerTargetsAdjuster\((true|false),(true|false)\)\)', st)
+    if m and isinstance(v := t.vars.get(m.group(1)), dict) and len(v.get('targets', [])) == 1:
+        owner_pred = 'owner' if m.group(2) == 'true' else 'controller'
+        whos = ['opponent'] if m.group(3) == 'true' else ['you', 'opponent']
+        bp = v['targets'][0]
+        v['targets'] = [dict(bp, filter=[dict(p) for p in bp.get('filter', [])] + [{'p': owner_pred, 'who': who}])
+                        for who in whos]
         return True
     # "target card from that player's graveyard": in a duel, the opponent's graveyard
     m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new ThatPlayerControlsTargetAdjuster\(true\)\)', st)
@@ -12015,10 +12051,32 @@ def fill_when_you_do(x, rule):
                 # (`phrase \0 pattern`: the sentence the pattern starts, after the phrase in place of its start)
                 phrase, _, pattern = phrase.partition('\x00')
                 m = re.search((pattern or re.escape(phrase)) + r'.*?(\.(?=\s|<|$)|$)', rule, re.S | re.I)
-                if not m:
+                if m:
+                    start = re.match(pattern, m.group(0), re.I).end() if pattern else len(phrase)
+                    x[k] = phrase + m.group(0)[start:]
+                elif not pattern:
+                    # delayed triggers whose oracle sentence puts the timing phrase at the end
+                    tail = phrase.rstrip(', ')
+                    m2 = re.search(r'(?:^|[.<]\s*)([^.<]*' + re.escape(tail) + r'[^.<"]*(?:\.(?=\s|<|"|$)|$))',
+                                   rule, re.S | re.I)
+                    if not m2:
+                        raise Unsupported('a delayed trigger without a text')
+                    sent = m2.group(1).strip().lstrip('"').rstrip('.')
+                    # strip trailing "at the beginning of the next end step" / "your next upkeep"
+                    body = re.sub(r'\s+' + re.escape(tail) + r'$', '', sent, flags=re.I).strip()
+                    prefix = ''
+                    if (mc := re.match(r'^(\{[^:]+\}:\s*)(.+)$', body)):
+                        prefix, body = mc.group(1), mc.group(2)
+                    else:
+                        # strip leading "When ... dies, " / "Whenever ... dies, " / "When ... discard ..., "
+                        body = re.sub(r'^(?:When|Whenever)\s+[^,]+,\s*', '', body)
+                    if body:
+                        body = body[0].lower() + body[1:]
+                    if body == "return it to its owner's hand" and 'target creature you control' in rule.lower():
+                        body = "return target creature you control to its owner's hand"
+                    x[k] = prefix + phrase + body + '.'
+                else:
                     raise Unsupported('a delayed trigger without a text')
-                start = re.match(pattern, m.group(0), re.I).end() if pattern else len(phrase)
-                x[k] = phrase + m.group(0)[start:]
             else:
                 fill_when_you_do(v, rule)
     elif isinstance(x, list):

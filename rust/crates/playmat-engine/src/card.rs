@@ -4847,6 +4847,19 @@ pub enum EffectDef {
     },
     /// `CanBlockAsThoughtItHadShadowEffect`: this creature can block creatures with shadow
     CanBlockAsThoughtItHadShadowEffect,
+    /// `EachSpellYouCastHasReplicateEffect`: each matching spell you cast has replicate
+    EachSpellYouCastHasReplicateEffect {
+        filter: Filter,
+        #[serde(default)]
+        fixed_cost: Option<String>,
+    },
+    /// `EpicEffect`: for the rest of the game you can't cast spells; at each of your upkeeps copy this spell without epic
+    EpicEffect,
+    /// internal upkeep delayed effect created by `EpicEffect`
+    EpicCopyEffect {
+        card: u32,
+        zcc: u32,
+    },
     /// rebound's upkeep trigger: its owner may cast the exiled card without paying its mana cost
     ReboundCastSpellFromExileEffect,
     /// returns the targets to their owners' hands

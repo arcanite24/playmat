@@ -2893,6 +2893,7 @@ Breath of Life
 Breath of Malfegor
 Breath of the Sleepless
 Breathe Your Last
+Breathkeeper Seraph
 Breathstealer
 Bred for the Hunt
 Breeches, Eager Pillager
@@ -3597,6 +3598,7 @@ Celestial Messenger
 Celestial Prism
 Celestial Purge
 Celestial Regulator
+Celestial Sword
 Celestial Unicorn
 Celestus Sanctifier
 Cellar Door
@@ -6110,6 +6112,7 @@ Djeru and Hazoret
 Djeru's Renunciation
 Djeru's Resolve
 Djeru, With Eyes Open
+Djinn Illuminatus
 Djinn of Fool's Fall
 Djinn of Infinite Deceits
 Djinn of Wishes
@@ -7177,6 +7180,7 @@ Endless Obedience
 Endless One
 Endless Sands
 Endless Scream
+Endless Swarm
 Endless Wurm
 Endling
 Endrek Sahr, Master Breeder
@@ -7938,6 +7942,7 @@ Feather of Flight
 Feather, the Redeemed
 Featherbrained Filcher
 Fecund Greenshell
+Fecundity
 Federation Field Medic
 Federation Outpost
 Federation Probe
@@ -10319,6 +10324,7 @@ Guardians' Pledge
 Gudul Lurker
 Guerrilla Gorilla
 Guerrilla Tactics
+Guff Rewrites History
 Guidance Failure
 Guide of Souls
 Guided Passage
@@ -10594,6 +10600,7 @@ Hashaton, Scarab's Fist
 Hashep Oasis
 Hasran Ogress
 Haste Magic
+Hatchery Sliver
 Hatchery Spider
 Hatching Plans
 Hate Mirage
@@ -11409,6 +11416,7 @@ Hystrodon
 Hythonia the Cruel
 I Am Iron Man
 I.K.S. Negh'Var, Imperial Flagship
+Ian Chesterton
 Ian the Reckless
 Ib Halfheart, Goblin Tactician
 Icatian Crier
@@ -13073,6 +13081,7 @@ Krenko's Enforcer
 Krenko, Baron of Tin Street
 Krenko, Mob Boss
 Krenko, Tin Street Kingpin
+Kresh the Bloodbraided
 Kris Mage
 Kronch Wrangler
 Krond the Dawn-Clad
@@ -14250,6 +14259,7 @@ Mandibular Kite
 Mandroid Squadron
 Maned Serval
 Mangara of Corondor
+Mangara's Blessing
 Mangara, the Diplomat
 Manglehorn
 Manhole Cover
@@ -18919,6 +18929,7 @@ Resupply
 Resurgent Belief
 Resurrected Cultist
 Resurrection
+Resurrection Orb
 Resuscitate
 Retaliate
 Retaliation
@@ -19512,6 +19523,7 @@ Ruinous Ultimatum
 Ruins Recluse
 Ruins of Oran-Rief
 Ruins of Trokair
+Rukh Egg
 Rule of Law
 Rule of Two
 Rulik Mons, Warren Chief
@@ -19731,6 +19743,7 @@ Said // Done
 Sail into the West
 Sailor of Means
 Saint Traft and Rem Karolus
+Sakashima the Impostor
 Sakashima's Protege
 Sakiko, Mother of Summer
 Sakura-Tribe Elder
@@ -19817,6 +19830,7 @@ Sanctum of Shattered Heights
 Sanctum of Stone Fangs
 Sanctum of Tranquil Light
 Sanctum of Ugin
+Sand Golem
 Sand Scout
 Sand Silos
 Sand Squid
@@ -25609,6 +25623,7 @@ Vadmir, New Blood
 Vadrik, Astral Archmage
 Vadrok, Apex of Thunder
 Vaevictis Asmadi
+Vaevictis Asmadi, the Dire
 Vagrant Plowbeasts
 Valakut Awakening
 Valakut Exploration

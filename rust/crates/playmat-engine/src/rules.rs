@@ -485,11 +485,19 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         }
                         _ => false,
                     }) || game.any_static(|g, src, e| {
-                        matches!(e, EffectDef::DontUntapInControllersUntapStepEnchantedEffect)
-                            && g.attached(src) == Some(id)
-                            || matches!(e, EffectDef::DontUntapInControllersUntapStepAllEffect { controller, filter, .. }
-                                if (controller != "you" || g.obj(src).controller == active)
-                                    && g.filter_matches(filter, g.obj(src).controller, Some(src), id))
+                        match e {
+                            EffectDef::DontUntapInControllersUntapStepEnchantedEffect => g.attached(src) == Some(id),
+                            EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                                matches!(**effect, EffectDef::DontUntapInControllersUntapStepEnchantedEffect)
+                                    && g.attached(src) == Some(id)
+                                    && g.condition_holds(Some(condition), g.obj(src).controller, src)
+                            }
+                            EffectDef::DontUntapInControllersUntapStepAllEffect { controller, filter, .. } => {
+                                (controller != "you" || g.obj(src).controller == active)
+                                    && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
+                            }
+                            _ => false,
+                        }
                     }) || dont_untap_now(game, id, active)
                         || cards::cant_untap(game, id);
                     // `DontUntapInControllersNextUntapStepTargetEffect`: used up by this untap step
@@ -1161,6 +1169,22 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             if step == Step::Upkeep {
                 let delayed = std::mem::take(&mut game.at_next_upkeep);
                 game.pending.extend(delayed);
+                let epic_due: Vec<(Seat, ObjId, u32)> =
+                    game.epic_spells.iter().copied().filter(|(s, _, _)| *s == active).collect();
+                for (s, card, zcc) in epic_due {
+                    let delayed = Delayed {
+                        rule: "Epic <i>(For the rest of the game, you can't cast spells. At the beginning of each of your upkeeps for the rest of the game, copy this spell except for its epic ability. If the spell has targets, you may choose new targets for the copy)</i>".into(),
+                        sacrifice: Vec::new(),
+                        warp_exile: Vec::new(),
+                        effects: vec![EffectDef::EpicCopyEffect { card: card.0, zcc }],
+                        source_zcc: zcc,
+                        fixed: Vec::new(),
+                        return_tapped: Vec::new(),
+                        targets: Vec::new(),
+                        condition: None,
+                    };
+                    game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(card, s) });
+                }
                 let (mine, rest): (Vec<_>, Vec<_>) =
                     std::mem::take(&mut game.at_first_upkeep).into_iter().partition(|i| i.controller == active);
                 game.at_first_upkeep = rest;
@@ -3064,6 +3088,7 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
         && !cards::cant_cast(game, seat, id, def)
         && (game.player(seat).no_noncreature_turn != Some(game.turn) || def.is(CardType::Creature))
         && game.player(seat).no_spells_turn != Some(game.turn)
+        && !game.epic_spells.iter().any(|(s, _, _)| *s == seat)
         && !type_cast_forbidden(game, seat, def)
         && !split_second_on_stack(game)
         && cast_phase_step_allowed(game, seat, id, def)
@@ -6593,35 +6618,68 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         }
     }
     // replicate: `ReplicateAbility.addOptionalAdditionalCosts` asks again after each payment
-    for a in &def.abilities {
-        if let AbilityDef::ReplicateAbility { cost: more, .. } = a {
-            let Ok(k) = ManaCost::parse(more) else { return false };
-            let mut times = 0;
-            loop {
-                let n = times + 1;
-                let q = Query::YesNo {
-                    message: format!(
-                        "Pay {} Replicate {} ?",
-                        if n == 1 { "1 time".to_string() } else { format!("{n} times") },
-                        more
-                    ),
-                };
-                let pay = loop {
-                    match ask(game, d, seat, &q) {
-                        Answer::Bool(b) => break b,
-                        Answer::Stop => return false,
-                        _ => {}
+    let mut replicate_costs: Vec<(ManaCost, String)> = def
+        .abilities
+        .iter()
+        .filter_map(|a| match a {
+            AbilityDef::ReplicateAbility { cost: more, .. } => ManaCost::parse(more).ok().map(|k| (k, more.clone())),
+            _ => None,
+        })
+        .collect();
+    if !game.obj(id).token {
+        for &perm in game.battlefield.iter() {
+            let p = game.obj(perm);
+            if p.controller != seat || p.phased_out {
+                continue;
+            }
+            for ab in p.def.abilities.iter().chain(game.granted_abilities(perm).iter()) {
+                if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {
+                    for eff in effects {
+                        if let EffectDef::EachSpellYouCastHasReplicateEffect { filter, fixed_cost } = eff {
+                            if game.filter_matches(filter, seat, Some(perm), id) {
+                                if let Some(fc) = fixed_cost {
+                                    if let Ok(k) = ManaCost::parse(fc) {
+                                        replicate_costs.push((k, fc.clone()));
+                                    }
+                                } else {
+                                    let txt = unpaid_text(&def.cost);
+                                    if !txt.is_empty() {
+                                        replicate_costs.push((def.cost.clone(), txt));
+                                    }
+                                }
+                            }
+                        }
                     }
-                };
-                if !pay {
-                    break;
                 }
-                times += 1;
-                cost = cost.plus(&k);
             }
-            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
-                top.replicated = times;
+        }
+    }
+    for (k, more) in replicate_costs {
+        let mut times = 0;
+        loop {
+            let n = times + 1;
+            let q = Query::YesNo {
+                message: format!(
+                    "Pay {} Replicate {} ?",
+                    if n == 1 { "1 time".to_string() } else { format!("{n} times") },
+                    more
+                ),
+            };
+            let pay = loop {
+                match ask(game, d, seat, &q) {
+                    Answer::Bool(b) => break b,
+                    Answer::Stop => return false,
+                    _ => {}
+                }
+            };
+            if !pay {
+                break;
             }
+            times += 1;
+            cost = cost.plus(&k);
+        }
+        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            top.replicated = times;
         }
     }
     // conspire: `ConspireAbility.addOptionalAdditionalCosts`
@@ -19328,6 +19386,7 @@ fn apply_each_effect(
             | EffectDef::SetCardSubtypeAttachedEffect { .. }
             | EffectDef::ActivateAbilitiesAnyTimeYouCouldCastInstantEffect { .. }
             | EffectDef::CanBlockAsThoughtItHadShadowEffect
+            | EffectDef::EachSpellYouCastHasReplicateEffect { .. }
             | EffectDef::CantAttackControllerAttachedEffect { .. }
             | EffectDef::PlayWithHandRevealedEffect { .. }
             | EffectDef::BecomesBasicLandEnchantedEffect { .. }
@@ -24993,6 +25052,29 @@ fn apply_each_effect(
                         game.obj_mut(id).blocked = true;
                     }
                 }
+            }
+            EffectDef::EpicEffect => {
+                let (card, zcc) = source;
+                game.epic_spells.push((controller, card, zcc));
+            }
+            EffectDef::EpicCopyEffect { card, zcc: _ } => {
+                let card = ObjId(*card);
+                let mut def = game.obj(card).def.clone();
+                if let Some(m) = Arc::make_mut(&mut def).spell.modes.first_mut() {
+                    m.effects.retain(|e| !matches!(e, EffectDef::EpicEffect));
+                }
+                Arc::make_mut(&mut def).spell.effects.retain(|e| !matches!(e, EffectDef::EpicEffect));
+                let orig = StackItem {
+                    card,
+                    controller,
+                    targets: Vec::new(),
+                    target_zcc: Vec::new(),
+                    x: 0,
+                    kicked: false,
+                    def: Some(def),
+                    ..StackItem::spell(card, controller)
+                };
+                copy_spell(game, d, &orig, controller);
             }
             EffectDef::SweepEffect { subtype } => {
                 let possible: Vec<ObjId> = game

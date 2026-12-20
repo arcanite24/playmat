@@ -1322,6 +1322,8 @@ pub struct Game {
     pub haunting: Vec<(ObjId, u32, ObjId, u32)>,
     /// `NextSpellCastHasAbilityEffect`: (player, source, ability, filter), cleared on matching spell cast or cleanup
     pub next_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
+    /// `EpicEffect`: (player, spell card, zcc) for spells copied at the beginning of that player's upkeep
+    pub epic_spells: Vec<(Seat, ObjId, u32)>,
     /// "at the beginning of the next turn's upkeep" delayed triggers
     pub at_next_upkeep: Vec<StackItem>,
     /// `PreventDamageAndRemoveCountersWatcher`: the sources whose `PreventDamageAndRemoveCountersEffect` removed a
@@ -2029,6 +2031,7 @@ impl Game {
             when_dies_perm: Vec::new(),
             haunting: Vec::new(),
             next_spell_grants: Vec::new(),
+            epic_spells: Vec::new(),
             at_next_upkeep: Vec::new(),
             at_next_main: Vec::new(),
             counter_removed_batch: Vec::new(),
