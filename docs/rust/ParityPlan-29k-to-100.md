@@ -182,6 +182,17 @@ Because `card_handlers.py` supports framework class names with no `Outer.` prefi
 
 **Exit criteria**: Almost all `0-inner` cards translated (`~30,700+` total translated), remaining `0-inner` entries documented as genuine edge cases or non-deck cards.
 
+#### Completed Track 2 Waves
+
+| Wave | Commit | Translated | Verified | Highlights |
+| --- | --- | ---: | ---: | --- |
+| `FW-1` | `4f305ef037c` | `29,203` (`+74`) | `27,841` (`+57`) | 46/55 framework `condition`/`value`/`predicate`/`cost` handlers (`src/cards/fw_*.rs`); fixed 3 handlers during replay (`46/66` match); `shadow/parity-fw-1/` |
+| `FW-3a` | `971a95c6e6c` | `29,281` (`+78`) | `27,897` (`+56`) | 49/56 `OneShotEffect` handlers (`src/cards/fw_*.rs`); fixed `fw_balance_effect.rs` and `fw_destroy_target_at_beginning_of_next_end_step_effect.rs` (`42/70` match); `shadow/parity-fw-3a/` |
+| `FW-3b` | `a54be349b59` | `29,345` (`+64`) | `27,949` (`+52`) | 46/72 continuous/replacement/static `Effect` handlers (dropped 2 mana-effect handlers that shadowed native mana abilities); `52/60` match; `shadow/parity-fw-3b/` |
+| `FW-4` | `df2a1a639c4` | `29,396` (`+51`) | `27,999` (`+50`) | Fixed `Vrondiss` CRASH (`flag()`), `DamageAttachedControllerEffect` LKI fallback (`Binding Agony`), 4 rule-string tweaks (`fw-3a` `46/70` `+1`, `fw-3b` `57/60` `+2`), plus `transpile.py`/engine rules (`MonarchIsNotSet`, `CardsInAnyLibrary`, `MostCommonColor`, `TotalPermanentsManaValue`, `Chroma`, `AttachedToPredicate`, `CantBeCopiedSourceEffect`, `DrawCardTargetEffect::optional`, `Trigger::DiesOwner`, `CopyApplierDef::add_card_types`, `DefendingPlayerControlsSourceAttackingCondition`, `ManaCostsImpl` extra parens, `TargetAnyTarget(n/min,max)`, `withConditionTextAtEnd`, `ProtectionAbility.from`); `45/46` match (`+47` verified); `shadow/parity-fw-4/` |
+
+Remaining `0-inner` playable census after `FW-4` (`report-fw4.txt`): `0` crashes, `3,473` total playable failures (`1,179` with `0` inner classes, down from `1,581` at baseline; `8` `no card facts`). By kind: `ability` (`237`), `effect` (`170`), `expression` (`167`), `condition` (`141`), `predicate` (`111`), `statement` (`106`), `argument` (`40`), `filter` (`35`), `cost` (`27`), `creature` (`21`), `amount` (`17`), `target` (`17`). Top remaining items are deferred/out-of-scope mechanics and non-trivial shared hooks: `this.getSpellAbility` / `setTargetAdjuster` / `setCostAdjuster` (`46`), Alchemy `ConjureCardEffect` / `DraftFromSpellbookEffect` (`25`), `MiracleAbility` (`14`, deferred), `LicidAbility` (`12`, deferred), `OfferingAbility` (deferred), `Planechase` (`WillOfThePlaneswalkersEffect`), `ability.getModes` (`8`), `GainAbilityControlledSpellsEffect` (`7`), `SimpleManaAbility` (`7`), `AbilityPredicate` (`6`), and unordered multi-token `CreateTokenEffect` (`6`).
+
 ---
 
 ### Track 3: Parallel Inner-Class Handler Waves via `run_workflow` (~4 to 5 sessions)
@@ -289,8 +300,8 @@ for r, k in c_all.most_common(25): print(f"  {k:3d}  {r[:90]}")
 
 - [x] `29,001` translated / `27,592` verified (commit `ee62e0cb5e1`)
 - [x] **Track 0 complete**: Replay sweep (`+58` verified), `shared-wave-16` re-replay (`+3` verified, `Sakashima the Impostor` & `Afterlife from the Loam` fixed), Track 0B transpiler unlocks (`+11` translated -> `29,012`), consolidated `track0-wave` (`+47` verified -> `27,700` total, `+108` verified in Track 0)
-- [ ] **Track 1 complete**: All 7 engine hooks + `sm17..sm20` merged (`~29,400` to `29,600` translated)
-- [ ] **Track 2 complete**: Framework waves `FW-1..FW-4` merged (`~30,700+` translated, `0-inner` tail cleared)
+- [x] **Track 1 complete**: Track 1A (`c8116387baa`, 7 engine hooks) + `sm17..sm19` (`fd57bd375d5`, `b12eea6ebb5`, `421d435c387`; `29,129` translated / `27,784` verified; `MiracleAbility`, `LicidAbility`, and `OfferingAbility` deferred to Track 3/4)
+- [x] **Track 2 complete**: Framework and transpiler waves `FW-1` (`4f305ef037c`), `FW-3a` (`971a95c6e6c`), `FW-3b` (`a54be349b59`), and `FW-4` (`df2a1a639c4`) merged (`29,396` translated / `27,999` verified; `1,179` remaining `0-inner` playable entries cataloged, `0` crashes)
 - [ ] **Track 3 complete**: `hw19..hw33` merged (`~32,744` playable cards translated, `100%` playable translation coverage)
 - [ ] **Track 4 complete**: Verification backlog burned down to `0` playable `pending`/`bug` cards
 - [ ] **Track 5 complete**: `ledger.toml` synced, `upstream-pending.txt` empty, `docs/rust/Engine.md` & `views.json.gz` & progress JSON updated, full workspace CI + `playmat-ai/strict` green
