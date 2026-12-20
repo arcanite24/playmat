@@ -130,9 +130,18 @@ No new handler files needed, just unlock cards whose `.rs` files are already wri
 
 ---
 
-### Track 1: 7 High-Leverage Engine Hooks + Big Shared Mechanics (~2 to 3 sessions, unblocks ~800+ cards)
+### Track 1: 7 High-Leverage Engine Hooks + Big Shared Mechanics (COMPLETE)
 
-Build the engine hooks cleanly **once**, commit each hook with minimal smoke tests, so Track 2 and Track 3 parallel workflows stop skipping cards.
+Committed on `rust/card-parity-100` (all 4 CI gates green at each milestone):
+
+| Milestone | Commit | Translated | Verified | Summary |
+| --- | --- | ---: | ---: | --- |
+| Track 1A (engine hooks) | `c8116387baa` | `29,012` | `27,700` | `Trigger::State` + `TriggerCause::Left`, `Handler::replacement_d` + `Event::token`, `RequirementHook`, `Rule::CantRegenerate/CantDraw/CantGainLife`, `AsThough::NoDefender/SpendManaAsAnyColor`, `Handler::pay_cost` + `CostDef::CardCost`, `TurnWatch`/`Game::game_watch` |
+| `sm17` | `fd57bd375d5` | `29,043` (`+31`) | `27,725` (`+25`) | `TapAttachedCost`, `ExileXFromYourGraveCost`, `ReturnToHandChosenControlledPermanentCost`, `SetBaseToughnessSourceEffect`, `DoUnlessControllerPaysEffect`, `FilterLandPermanent.nonbasicLand(s)`; fixed `Flash of Insight` (`item_rule` with costs) and `Winter, Cursed Rider` (`granted_wards` for `GainAbilityAllEffect`); `28/34` match |
+| `sm18` | `b12eea6ebb5` | `29,107` (`+64`) | `27,772` (`+47`) | `BandingAbility` + `BandsWithOtherAbility` (combat formation, band blocking, damage assignment), `ExileFromHandCost` (`amount` + `set_x_from_cmc` + `ExileFromHandCostCardConvertedMana`), `TapForManaAllTriggeredManaAbility` (local vars + `condition`), `EnchantedTappedTriggeredManaAbility` (`Dawn's Reflection`, `Utopia Sprawl`, `Overgrowth`), `BoostAllOfChosenSubtypeEffect`, `OverloadAbility` (`TargetPlayer`), `BushidoAbility` rule text; `37/54` match |
+| `sm19` | `421d435c387` | `29,129` (`+22`) | `27,784` (`+12`) | `BecomesCreatureAttachedWithActivatedAbilityOrSpellEffect` (6 `Genju`s), `TapVariableTargetCost`, `BoostTargetWhileSourceTappedEffect` (`Duration.Custom` + `SourceTappedCondition.TAPPED`, pruned in `fire_untapped`), `creature token` `BushidoAbility`/`BoostSourceEffect` rule texts; `14/24` match |
+
+Deferred from Track 1B to Track 3/4: `MiracleAbility` (`draw()` has 21+ call sites without `Decider`), `LicidAbility` (requires dynamic `SpecialAction` removal), and `OfferingAbility` (instant-timing sacrifice cost reduction).
 
 #### 1A. The 7 Engine Hooks (`card.rs`, `state.rs`, `rules.rs`, `card_statics.rs`, `cards/mod.rs`, `transpile.py`, `card_handlers.py`)
 
