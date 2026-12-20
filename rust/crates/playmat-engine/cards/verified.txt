@@ -16592,8 +16592,11 @@ Origin of Black Widow
 Origin of Captain America
 Origin of Metalbending
 Origin of Spider-Man
+Origin of Thor
 Origin of the Avengers
+Origin of the Hidden Ones
 Origin of the Hulk
+Orim's Prayer
 Orion
 Oriq Loremage
 Oriss, Samite Guardian
@@ -16834,6 +16837,7 @@ Paperfin Rascal
 Paradigm Shift
 Paradise Druid
 Paradise Mantle
+Paradise Plume
 Paradox Engine
 Paradox Gardens
 Paradox Shaper
@@ -17295,6 +17299,7 @@ Pit Scorpion
 Pit Spawn
 Pit Trap
 Pitchburn Devils
+Pitchstone Wall
 Pith Driller
 Pithing Needle
 Pitiless Fists
@@ -17577,6 +17582,7 @@ Preyseizer Dragon
 Price of Betrayal
 Price of Fame
 Price of Freedom
+Price of Glory
 Price of Knowledge
 Price of Loyalty
 Price of Progress
@@ -17787,6 +17793,7 @@ Prudent Fateseer
 Prying Blade
 Prying Eyes
 Prying Questions
+Psemilla, Meletian Poet
 Pseudodragon Familiar
 Psionic Blast
 Psionic Gift
@@ -17801,7 +17808,9 @@ Psychic Membrane
 Psychic Miasma
 Psychic Overload
 Psychic Pickpocket
+Psychic Possession
 Psychic Puppetry
+Psychic Purge
 Psychic Rebuttal
 Psychic Spear
 Psychic Spiral
@@ -17811,6 +17820,7 @@ Psychic Theft
 Psychic Trance
 Psychic Venom
 Psychic Whorl
+Psychomancer
 Psychosis Crawler
 Psychotic Episode
 Psychotic Fury
@@ -17937,6 +17947,7 @@ Pyromania
 Pyromantic Pilgrim
 Pyromatics
 Pyrophobia
+Pyrostatic Pillar
 Pyrotechnic Performer
 Pyrotechnics
 Pyrrhic Blast
@@ -17998,6 +18009,7 @@ Quest for Ula's Temple
 Quest for the Goblin Lord
 Quest for the Gravelord
 Quest for the Holy Relic
+Quest for the Nihil Stone
 Questing Beast
 Questing Druid
 Queza, Augur of Agonies
@@ -18150,6 +18162,7 @@ Ragnar
 Ragnarok, Divine Deliverance
 Ragost, Deft Gastronaut
 Rags // Riches
+Raid Bombardment
 Raiders' Karve
 Raiders' Spoils
 Raiders' Wake
@@ -18210,8 +18223,10 @@ Rakdos, Lord of Riots
 Rakdos, Patron of Chaos
 Rakdos, the Muscle
 Rakdos, the Showstopper
+Raking Canopy
 Raking Claws
 Rakish Crew
+Rakish Heir
 Rakish Revelers
 Rakish Scoundrel
 Rakka Mar
@@ -18317,6 +18332,7 @@ Ransack the Lab
 Ransom Note
 Rapacious Dragon
 Rapacious Guest
+Rapacious One
 Raph & Leo, Sibling Rivals
 Raph's Bravado
 Raphael's Technique
@@ -18337,6 +18353,7 @@ Rapturous Moment
 Rasaad yn Bashir
 Rashel, Fist of Torm
 Rashida Scalebane
+Rashka the Slayer
 Rashmi, Eternities Crafter
 Rasputin, the Oneiromancer
 Rat Colony
@@ -18761,6 +18778,7 @@ Renowned Weaponsmith
 Renowned Weaver
 Rent Is Due
 Repair and Recharge
+Reparations
 Repay in Kind
 Repeal
 Repeat Offender
@@ -18926,6 +18944,7 @@ Returned Reveler
 Rev, Tithe Extractor
 Revealing Wind
 Reveillark
+Reveille Squad
 Reveka, Wizard Savant
 Revel Ruiner
 Revel in Riches
@@ -19049,6 +19068,7 @@ Righteous Blow
 Righteous Charge
 Righteous Confluence
 Righteous Fury
+Righteous Indignation
 Righteous Valkyrie
 Righteous War
 Righteousness
@@ -19165,6 +19185,7 @@ Rite of Undoing
 Rite of the Dragoncaller
 Rite of the Moth
 Rite of the Serpent
+Rites of Flourishing
 Rites of Initiation
 Rites of Reaping
 Rith's Attendant
@@ -19230,6 +19251,7 @@ Roaming Throne
 Roar of Challenge
 Roar of Endless Song
 Roar of Jukai
+Roar of Resistance
 Roar of the Crowd
 Roar of the Kha
 Roar of the Wurm
@@ -19372,6 +19394,7 @@ Rosecot Knight
 Rosemane Centaur
 Rosethorn Acolyte
 Rosethorn Halberd
+Rosie Cotton of South Lane
 Rosnakht, Heir of Rohgahh
 Rot Farm Mortipede
 Rot Farm Skeleton
@@ -19684,6 +19707,7 @@ Sail into the West
 Sailor of Means
 Saint Traft and Rem Karolus
 Sakashima's Protege
+Sakiko, Mother of Summer
 Sakura-Tribe Elder
 Sakura-Tribe Scout
 Sakura-Tribe Springcaller
@@ -20114,6 +20138,7 @@ Scrap
 Scrap Compactor
 Scrap Mastery
 Scrapbasket
+Scrapheap
 Scrapheap Scrounger
 Scrapper Champion
 Scrappy Bruiser
@@ -20175,6 +20200,7 @@ Scurrilous Sentry
 Scurry Oak
 Scurry of Gremlins
 Scurry of Squirrels
+Scute Mob
 Scute Swarm
 Scuttlegator
 Scuttlemutt
@@ -20352,6 +20378,7 @@ Segovian Angel
 Segovian Leviathan
 Seht's Tiger
 Seifer Almasy
+Seifer, Balamb Rival
 Seismic Assault
 Seismic Elemental
 Seismic Mage
@@ -20531,6 +20558,7 @@ Servant of the Scale
 Servant of the Stinger
 Servo Exhibition
 Servo Schematic
+Seshiro the Anointed
 Set Adrift
 Set Phasers to . . .
 Setessan Battle Priest
@@ -20557,6 +20585,7 @@ Severance Priest
 Severed Legion
 Severed Strands
 Sewer Crocodile
+Sewer Nemesis
 Sewer Rats
 Sewer Shambler
 Sewer-veillance Cam
@@ -20636,6 +20665,7 @@ Shambling Strider
 Shambling Suit
 Shambling Vent
 Shameless Charlatan
+Shang-Chi and the Ten Rings
 Shang-Chi, Martial Mentor
 Shang-Chi, Master of Kung Fu
 Shanid, Sleepers' Scourge
@@ -20656,6 +20686,7 @@ Shapeshifter
 Shard Phoenix
 Shard Volley
 Shard of Broken Glass
+Shard of the Void Dragon
 Sharding Sphinx
 Shardless Agent
 Shardless Outlander
@@ -20881,6 +20912,7 @@ Shriek Raptor
 Shriek of Dread
 Shriek, Treblemaker
 Shriekdiver
+Shriekgeist
 Shriekhorn
 Shrieking Affliction
 Shrieking Drake
@@ -20990,6 +21022,7 @@ Sight of the Scalelords
 Sighted-Caste Sorcerer
 Sightless Brawler
 Sightless Ghoul
+Sigil Captain
 Sigil Tracer
 Sigil of Distinction
 Sigil of Myrkul
@@ -21436,6 +21469,7 @@ Slaughterhorn
 Slaughterhouse Bouncer
 Slave I
 Slavering Branchsnapper
+Slavering Nulls
 Slayer of the Wicked
 Slayer's Plate
 Slayers' Stronghold
@@ -21645,6 +21679,7 @@ Sol Grail
 Sol Ring
 Sol Talisman
 Sol'Kanar the Tainted
+Sol'kanar the Swamp King
 Solar Blast
 Solar Blaze
 Solar Tide
@@ -21973,6 +22008,7 @@ Spellkeeper Weird
 Spellrune Painter
 Spellscorn Coven
 Spellseeker
+Spellshock
 Spellskite
 Spellweaver Duo
 Spellweaver Eternal
@@ -22660,6 +22696,7 @@ Storm the Festival
 Storm the Seedcore
 Storm the Vault
 Storm's Wrath
+Storm, Queen of Wakanda
 Storm, Shaker of Skies
 Storm, Windrider
 Storm-Kiln Artist
@@ -22979,6 +23016,7 @@ Sungold Sentinel
 Sungrace Pegasus
 Sungrass Egg
 Sungrass Prairie
+Sunhome Enforcer
 Sunhome Guildmage
 Sunhome Stalwart
 Sunhome, Fortress of the Legion
@@ -23130,6 +23168,7 @@ Susur Secundi, Void Altar
 Susurian Dirgecraft
 Susurian Voidborn
 Sutina, Speaker of the Tajuru
+Suture Priest
 Suture Spirit
 Suurok-Class Science Vessel
 Suus Mahna Practitioner
@@ -23204,6 +23243,8 @@ Swooping Pteranodon
 Sword Coast Sailor
 Sword Coast Serpent
 Sword Dancer
+Sword of Body and Mind
+Sword of Feast and Famine
 Sword of Fire and Ice
 Sword of Forge and Frontier
 Sword of Hearth and Home
@@ -23280,6 +23321,7 @@ Syndicate Liquidators
 Syndicate Messenger
 Syndicate Trafficker
 Synod Artificer
+Synod Centurion
 Synth Eradicator
 Synthesizer Labship
 Synthetic Destiny
@@ -23322,6 +23364,7 @@ Taborax, Hope's Demise
 Tackle Artist
 Tactical Officer
 Tadeas, Juniper Ascendant
+Taeko, the Patient Avalanche
 Tah-Crop Elite
 Tah-Crop Skirmisher
 Tahngarth's Glare
@@ -23412,6 +23455,7 @@ Talruum Piper
 Tam's Resistance
 Tam, Observant Sequencer
 Tam, the Possibility
+Tamanoa
 Tameshi, Reality Architect
 Tamiyo's Compleation
 Tamiyo's Epiphany
@@ -23470,6 +23514,7 @@ Tasha, the Witch Queen
 Tasigur's Cruelty
 Tasigur, the Golden Fang
 Task Force
+Task Mage Assembly
 Taskmaster, Mercenary Mimic
 Tasseled Dromedary
 Taste for Mayhem
@@ -23678,6 +23723,7 @@ Tentative Connection
 Tenth District Guard
 Tenth District Legionnaire
 Tenth District Veteran
+Tenuous Truce
 Tenured Concocter
 Tenured Inkcaster
 Tenured Oilcaster
@@ -23791,6 +23837,7 @@ Thalakos Scout
 Thalakos Seer
 Thalakos Sentry
 Thalia and The Gitrog Monster
+Thalia's Geistcaller
 Thalia's Lancers
 Thalia's Lieutenant
 Thalia, Guardian of Thraben
@@ -23870,6 +23917,7 @@ The Dawning Archaic
 The Death Star
 The Death of Gwen Stacy
 The Destined Black Mage
+The Destined Thief
 The Destined Warrior
 The Destined White Mage
 The Doctor, EMH
@@ -23893,6 +23941,7 @@ The Fair Basilica
 The Falcon, Airship Restored
 The Falcon, Sam Wilson
 The Fall of Lord Konda
+The Fantastic Four
 The Filigree Sylex
 The Final Days
 The Fire Crystal
@@ -23940,6 +23989,7 @@ The Locust God
 The Lonely Mountain
 The Long Reach of Night
 The Lord of the Eagles
+The Lost and the Damned
 The Lunar Whale
 The Magic Mirror
 The Mana Rig
@@ -23962,6 +24012,7 @@ The Monumental Facade
 The Mountain-king's Return
 The Mycosynth Gardens
 The Mycotyrant
+The Naked Time
 The Neutrinos
 The Night of the Doctor
 The Nipton Lottery
@@ -23978,6 +24029,7 @@ The Rani
 The Raven Man
 The Raven's Warning
 The Reality Chip
+The Reaper, King No More
 The Reaver Cleaver
 The Regalia
 The Restoration of Eiganjo
@@ -24054,6 +24106,7 @@ Thelon's Curse
 Thelonite Hermit
 Thelonite Monk
 Theoden, King of Rohan
+Theoretical Duplication
 Theoretical Necromancer
 Theorist's Proxy
 Theorist's Sanctum
@@ -24268,6 +24321,7 @@ Throatseeker
 Throes of Chaos
 Thromok the Insatiable
 Throne Warden
+Throne of Bone
 Throne of Empires
 Throne of Geth
 Throne of Makindi
@@ -24365,6 +24419,7 @@ Tidal Bore
 Tidal Control
 Tidal Courier
 Tidal Flats
+Tidal Influence
 Tidal Kraken
 Tidal Surge
 Tidal Terror
@@ -25029,6 +25084,7 @@ Turntimber Ascetic
 Turntimber Basilisk
 Turntimber Grove
 Turntimber Ranger
+Turntimber Sower
 Turntimber Symbiosis
 Turret Ogre
 Turtle Blimp
@@ -25263,6 +25319,7 @@ Undercity Troll
 Undercity Upheaval
 Undercity Uprising
 Undercity's Embrace
+Undercover Butler
 Undercover Crocodelf
 Undercover Operative
 Undercover Skrull
@@ -25482,6 +25539,7 @@ Uruk-hai Berserker
 Urza Assembles the Titans
 Urza's Blueprints
 Urza's Cave
+Urza's Chalice
 Urza's Command
 Urza's Factory
 Urza's Guilt
@@ -25529,6 +25587,7 @@ Valakut, the Molten Pinnacle
 Valduk, Keeper of the Flame
 Valentin, Dean of the Vein
 Valentina Allegra de Fontaine
+Valeria Richards, Precocious
 Valeron Outlander
 Valeron Wardens
 Valgavoth's Faithful
@@ -25626,6 +25685,7 @@ Vaporous Djinn
 Varchild's Crusader
 Varchild, Betrayer of Kjeldor
 Variable Chaser
+Varina, Lich Queen
 Varis, Silverymoon Ranger
 Varragoth, Bloodsky Sire
 Vash, Freelance Archaeologist
@@ -25903,6 +25963,7 @@ Vile Requiem
 Vilespawn Spider
 Vilis, Broker of Blood
 Village Bell-Ringer
+Village Cannibals
 Village Elder
 Village Ironsmith
 Village Messenger
@@ -26361,6 +26422,7 @@ Waning Wurm
 Wanted Griffin
 Wanted Scoundrels
 War Balloon
+War Barge
 War Behemoth
 War Chariot
 War Dance
@@ -26434,6 +26496,7 @@ Warp Artifact
 Warp Core
 Warpath
 Warpath Ghoul
+Warped Devotion
 Warped Landscape
 Warped Physique
 Warped Researcher
@@ -26752,6 +26815,7 @@ Wicker Witch
 Wickerbough Elder
 Wickerfolk Indomitable
 Wickerfolk Thresher
+Wickersmith's Tools
 Widespread Brutality
 Widespread Thieving
 Widow's Bite
@@ -27063,6 +27127,7 @@ Wooded Bastion
 Wooded Foothills
 Wooded Ridgeline
 Wooden Cane
+Wooden Sphere
 Woodfall Primus
 Woodland Acolyte
 Woodland Bellower
@@ -27181,6 +27246,7 @@ Wu Longbowman
 Wu Scout
 Wu Spy
 Wu Warship
+Wurm's Tooth
 Wurmcalling
 Wurmcoil Engine
 Wurmcoil Larva
@@ -27411,6 +27477,7 @@ Zimone, Paradox Sculptor
 Zimone, Quandrix Prodigy
 Zirda, the Dawnwaker
 Zndrsplt's Judgment
+Zo-Zu the Punisher
 Zoanthrope
 Zodiac Dog
 Zodiac Goat
