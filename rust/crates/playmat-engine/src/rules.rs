@@ -2940,6 +2940,14 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         }
         CostDef::ExileFromTopOfLibraryCost { amount } => game.player(seat).library.len() >= *amount,
         CostDef::GainLifeOpponentCost { .. } => true,
+        CostDef::TapAttachedCost => {
+            if let Some(target) = game.attached(id) {
+                game.obj(target).zone == Zone::Battlefield && !game.obj(target).tapped
+            } else {
+                false
+            }
+        }
+        CostDef::ExileXFromYourGraveCost { .. } => true,
     }
 }
 
@@ -7145,6 +7153,29 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 top.x = n;
             }
         }
+        if let CostDef::ExileXFromYourGraveCost { filter } = c {
+            let max = game
+                .player(seat)
+                .graveyard
+                .iter()
+                .filter(|c| **c != id && game.filter_matches(filter, seat, Some(id), **c))
+                .count() as i32;
+            let n = if max == 0 {
+                0
+            } else {
+                let q = Query::Amount { min: 0, max };
+                loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Int(n) if (0..=max).contains(&n) => break n,
+                        Answer::Bool(false) | Answer::Stop => return false,
+                        _ => {}
+                    }
+                }
+            };
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.x = n;
+            }
+        }
     }
     // a fused split card: both halves' mana is paid as the card's spell ability is activated, before the halves'
     // targets (`Spell.activate`)
@@ -8326,6 +8357,7 @@ fn spell_rule_with_costs(rule: &str, costs: &[CostDef]) -> String {
             | CostDef::ExileSourceFromGraveCost
             | CostDef::ExileSourceFromHandCost
             | CostDef::ExileFromGraveCost { .. }
+            | CostDef::ExileXFromYourGraveCost { .. }
             | CostDef::ExileFromHandCost { .. }
             | CostDef::BeholdAndExileCost { .. } => Some("exile"),
             _ => None,
@@ -8882,6 +8914,30 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         let max = game
             .player(seat)
             .hand
+            .iter()
+            .filter(|c| **c != id && game.filter_matches(filter, seat, Some(id), **c))
+            .count() as i32;
+        let x = if max == 0 {
+            0
+        } else {
+            loop {
+                match ask(game, d, seat, &Query::Amount { min: 0, max }) {
+                    Answer::Int(n) if (0..=max).contains(&n) => break n,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
+            }
+        };
+        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            top.x = x;
+        }
+    }
+    if let Some(CostDef::ExileXFromYourGraveCost { filter }) =
+        costs.iter().find(|c| matches!(c, CostDef::ExileXFromYourGraveCost { .. }))
+    {
+        let max = game
+            .player(seat)
+            .graveyard
             .iter()
             .filter(|c| **c != id && game.filter_matches(filter, seat, Some(id), **c))
             .count() as i32;
@@ -9739,6 +9795,40 @@ fn pay_cost_att(
                 return false;
             }
             tap(game, id);
+        }
+        CostDef::TapAttachedCost => {
+            let Some(target) = game.attached(id) else { return false };
+            if game.obj(target).zone != Zone::Battlefield || game.obj(target).tapped {
+                return false;
+            }
+            tap(game, target);
+        }
+        CostDef::ExileXFromYourGraveCost { filter } => {
+            let x = game.stack.last().map_or(0, |t| t.x).max(0) as usize;
+            if x > 0 {
+                let possible: Vec<ObjId> = game
+                    .player(seat)
+                    .graveyard
+                    .iter()
+                    .copied()
+                    .filter(|c| game.filter_matches(filter, seat, Some(id), *c))
+                    .collect();
+                if possible.len() < x {
+                    return false;
+                }
+                let Some(chosen) = choose_cards(game, d, seat, &possible, &possible, x, x, "exile") else {
+                    return false;
+                };
+                if chosen.len() < x {
+                    return false;
+                }
+                if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                    top.cost_exiled.extend(chosen.iter().copied());
+                }
+                for c in chosen {
+                    game.move_to(c, Zone::Exile);
+                }
+            }
         }
         CostDef::UntapSourceCost => {
             if !game.obj(id).tapped || game.obj(id).zone != Zone::Battlefield {
@@ -10711,6 +10801,9 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::ExileFromGraveCost { amount, filter } => {
             format!("exile {} from your graveyard", filter_phrase(filter, *amount, true))
         }
+        CostDef::ExileXFromYourGraveCost { filter } => {
+            format!("exile X {} from your graveyard", filter_phrase(filter, 2, true))
+        }
         CostDef::ExileFromHandCost { filter } => format!("exile {} from your hand", filter_phrase(filter, 1, true)),
         CostDef::ExileTargetCost { filter } => format!("exile {}", filter_phrase(filter, 1, false)),
         CostDef::ExileSourceFromGraveCost => "exile it from your graveyard".into(),
@@ -10721,6 +10814,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::ForageCost => "forage".into(),
         CostDef::CollectEvidenceCost { amount } => format!("collect evidence {amount}"),
         CostDef::TapSourceCost => "tap it".into(),
+        CostDef::TapAttachedCost => "tap enchanted creature".into(),
         CostDef::UntapSourceCost => "untap it".into(),
         CostDef::TapTargetCost { filter, amount } => format!("tap {}", filter_phrase(filter, *amount, false)),
         CostDef::UntapTargetCost { filter, amount } => format!("untap {}", filter_phrase(filter, *amount, false)),
@@ -19403,6 +19497,7 @@ fn apply_each_effect(
             | EffectDef::ActivateAbilitiesAnyTimeYouCouldCastInstantEffect { .. }
             | EffectDef::CanBlockAsThoughtItHadShadowEffect
             | EffectDef::EachSpellYouCastHasReplicateEffect { .. }
+            | EffectDef::SetBaseToughnessSourceEffect { .. }
             | EffectDef::CantAttackControllerAttachedEffect { .. }
             | EffectDef::PlayWithHandRevealedEffect { .. }
             | EffectDef::BecomesBasicLandEnchantedEffect { .. }
@@ -25069,6 +25164,23 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::DoUnlessControllerPaysEffect { effect, cost } => {
+                let mut paid = false;
+                let can = matches!(cost, CostDef::ManaCost { .. }) || can_pay_cost(game, controller, source.0, cost);
+                if can {
+                    let prompt = format!("Pay {} to prevent effect?", cost_text(cost));
+                    if let Some(true) = choose_use(game, d, controller, &prompt) {
+                        let before = game.clone();
+                        paid = pay_cost(game, d, controller, source.0, cost);
+                        if !paid {
+                            *game = before;
+                        }
+                    }
+                }
+                if !paid {
+                    apply_effects(game, d, item, std::slice::from_ref(effect.as_ref()), legal, source);
+                }
+            }
             EffectDef::EpicEffect => {
                 let (card, zcc) = source;
                 game.epic_spells.push((controller, card, zcc));
@@ -25468,7 +25580,7 @@ fn item_rule(game: &Game, item: &StackItem) -> String {
         Some((i, _)) => {
             def.abilities.get(i).and_then(|a| a.on_stack()).map(|(r, ..)| r.to_string()).unwrap_or_default()
         }
-        None => def.spell.rule.clone(),
+        None => spell_rule_with_costs(&def.spell.rule, &def.spell.costs),
     }
 }
 

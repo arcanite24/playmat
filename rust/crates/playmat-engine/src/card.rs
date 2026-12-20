@@ -2056,6 +2056,12 @@ pub enum CostDef {
         filters: Vec<Filter>,
     },
     TapSourceCost,
+    /// `TapAttachedCost`: tap the permanent this Aura/Equipment is attached to
+    TapAttachedCost,
+    /// `ExileXFromYourGraveCost`: exile X matching cards from your graveyard
+    ExileXFromYourGraveCost {
+        filter: Filter,
+    },
     /// `{Q}`: untap the source permanent (`UntapSourceCost`)
     UntapSourceCost,
     /// exert this: it doesn't untap during its controller's next untap step
@@ -5117,6 +5123,15 @@ pub enum EffectDef {
     /// a characteristic-defining ability: the source's base power is a number (Lumbering Worldwagon)
     SetBasePowerSourceEffect {
         amount: Amount,
+    },
+    /// a characteristic-defining ability: the source's base toughness is a number (Traproot Kami)
+    SetBaseToughnessSourceEffect {
+        amount: Amount,
+    },
+    /// `DoUnlessControllerPaysEffect`: the controller may pay `cost`; otherwise `effect` runs
+    DoUnlessControllerPaysEffect {
+        effect: Box<EffectDef>,
+        cost: CostDef,
     },
     /// a static ability's effect: a card or token that would be put into a graveyard from anywhere is exiled
     /// instead (Rest in Peace); `only_you`: only a card (or token) you own, into your graveyard (Hades, Sorcerer of

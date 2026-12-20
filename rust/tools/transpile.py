@@ -1380,6 +1380,8 @@ _STATIC_SUBTYPES = set()
 
 def named_filter(name, subtypes):
     """a filter a predicate names: a `StaticFilters` one or a field the card declared before"""
+    if name in ('FilterLandPermanent.nonbasicLands()', 'FilterLandPermanent.nonbasicLand()'):
+        return [dict(LAND), {'p': 'not', 'x': {'p': 'supertype', 's': 'BASIC'}}]
     if name.startswith('StaticFilters.'):
         found = static_filters(subtypes).get(name[len('StaticFilters.'):])
     else:
@@ -2411,6 +2413,8 @@ class Translator:
         # daunt's "creatures with power 2 or less"
         if arg == 'DauntAbility.getFilter()':
             found = [CREATURE, {'p': 'power', 'cmp': 'OR_LESS', 'n': 2}]
+        if arg in ('FilterLandPermanent.nonbasicLands()', 'FilterLandPermanent.nonbasicLand()'):
+            found = [dict(LAND), {'p': 'not', 'x': {'p': 'supertype', 's': 'BASIC'}}]
         if found is None and re.fullmatch(r'FILTER_\w+', name):
             found = static_filters(self.subtypes).get(name)
         if found is None and (m := re.fullmatch(r'new (Filter\w+)\((.*)\)', arg, re.S)):
@@ -2850,6 +2854,13 @@ class Translator:
             return {'class': cls, 'amount': int(args[0])}
         if cls == 'BlightCost' and len(args) == 1 and re.fullmatch(r'\d+', args[0]):
             return {'class': cls, 'amount': int(args[0])}
+        if cls == 'TapAttachedCost' and not args:
+            return {'class': 'TapAttachedCost'}
+        if cls == 'ExileXFromYourGraveCost' and len(args) in (1, 2):
+            return {'class': 'ExileXFromYourGraveCost', 'filter': self.filter(args[0])}
+        if cls == 'ReturnToHandChosenControlledPermanentCost' and len(args) == 1 \
+                and args[0].strip() == 'new TargetControlledCreaturePermanent()':
+            return {'class': cls, 'filter': [dict(CREATURE)], 'amount': 1}
         if cls == 'ReturnToHandChosenControlledPermanentCost' and len(args) == 1 \
                 and (t := re.fullmatch(r'new TargetControlledPermanent\((.*)\)', args[0].strip(), re.S)):
             targs = split_args(t.group(1))
@@ -2857,7 +2868,7 @@ class Translator:
                 return {'class': cls, 'filter': [], 'amount': 1}
             if len(targs) == 1:
                 return {'class': cls, 'filter': self.filter(targs[0]), 'amount': 1}
-            if len(targs) == 4 and targs[0] == targs[1] and targs[0].isdigit() and targs[3] == 'true':
+            if len(targs) == 4 and targs[0] == targs[1] and targs[0].isdigit() and targs[3].strip() in ('true', 'false'):
                 return {'class': cls, 'filter': self.filter(targs[2]), 'amount': int(targs[0])}
         raise Unsupported('cost ' + expr)
 
@@ -3853,6 +3864,10 @@ class Translator:
                 and all(re.fullmatch(r'SubType\.\w+', a.strip()) for a in args[1:]):
             names = subtype_names()
             return {'class': 'BecomesSubtypesSourceEffect', 'subtypes': [names[a.strip()[8:]] for a in args[1:]]}
+        if cls == 'SetBaseToughnessSourceEffect' and len(args) == 1:
+            return {'class': 'SetBaseToughnessSourceEffect', 'amount': self.amount(args[0])}
+        if cls == 'DoUnlessControllerPaysEffect' and len(args) in (2, 3):
+            return {'class': cls, 'effect': self.effect(args[0]), 'cost': self.cost(args[1])}
         if cls == 'SetBasePowerToughnessSourceEffect' and len(args) == 3 and args[2].strip() == 'Duration.Custom' \
                 and all(re.fullmatch(r'\d+', a.strip()) for a in args[:2]):
             return {'class': 'SetBasePowerToughnessUntilLeavesEffect', 'power': int(args[0]), 'toughness': int(args[1])}

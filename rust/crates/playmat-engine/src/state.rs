@@ -3183,7 +3183,10 @@ impl Game {
                     // (or while a condition holds: Thorin Oakenshield's "as long as you have an enduring story")
                     let e = match e {
                         EffectDef::ConditionalContinuousEffect { effect, condition }
-                            if matches!(**effect, EffectDef::GainAbilityControlledEffect { .. }) =>
+                            if matches!(
+                                **effect,
+                                EffectDef::GainAbilityControlledEffect { .. } | EffectDef::GainAbilityAllEffect { .. }
+                            ) =>
                         {
                             if !self.condition_holds(Some(condition), s.controller, *src) {
                                 continue;
@@ -3207,6 +3210,7 @@ impl Game {
                         _ => e,
                     };
                     if let EffectDef::GainAbilityControlledEffect { ability, .. }
+                    | EffectDef::GainAbilityAllEffect { ability, .. }
                     | EffectDef::GainAbilityAttachedEffect { ability, .. } = e
                     {
                         if matches!(**ability, AbilityDef::WardAbility { .. })
@@ -5602,6 +5606,7 @@ impl Game {
                     if !matches!(
                         inner,
                         EffectDef::SetBasePowerSourceEffect { .. }
+                            | EffectDef::SetBaseToughnessSourceEffect { .. }
                             | EffectDef::SetBasePowerToughnessPlusOneSourceEffect { .. }
                             | EffectDef::SetBasePowerToughnessAmountSourceEffect { .. }
                             | EffectDef::SetBasePowerToughnessSourceEffect { .. }
@@ -5621,6 +5626,9 @@ impl Game {
                     }
                     if let EffectDef::SetBasePowerSourceEffect { amount } = e {
                         p = self.value(amount, o.controller, id, 0);
+                    }
+                    if let EffectDef::SetBaseToughnessSourceEffect { amount } = e {
+                        t = self.value(amount, o.controller, id, 0);
                     }
                     if let EffectDef::SetBasePowerToughnessPlusOneSourceEffect { amount } = e {
                         p = self.value(amount, o.controller, id, 0);

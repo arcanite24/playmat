@@ -1059,6 +1059,7 @@ Arclight Phoenix
 Arco-Flagellant
 Arctic Aven
 Arctic Flats
+Arctic Merfolk
 Arctic Nishoba
 Arctic Treeline
 Arctic Wolves
@@ -1488,6 +1489,7 @@ Aven Squire
 Aven Sunstriker
 Aven Surveyor
 Aven Tactician
+Aven Trailblazer
 Aven Trooper
 Aven Warcraft
 Aven Warhawk
@@ -1584,6 +1586,7 @@ Baboon Spirit
 Back for More
 Back for Seconds
 Back on Track
+Back to Basics
 Back to Nature
 Backdraft Hellkite
 Backlash
@@ -3093,6 +3096,7 @@ Bulette
 Bulk Up
 Bull Aurochs
 Bull Cerodon
+Bull Elephant
 Bull Hippo
 Bull Rancor
 Bull Rush
@@ -3894,6 +3898,7 @@ Child of the Pack
 Child of the Volcano
 Childhood Horror
 Chill
+Chill Haunting
 Chill of Foreboding
 Chill of the Grave
 Chill to the Bone
@@ -5829,6 +5834,7 @@ Destiny Spinner
 Destroy Evil
 Destroy the Evidence
 Destructive Digger
+Destructive Flow
 Destructive Force
 Destructive Revelry
 Destructive Tampering
@@ -6781,6 +6787,7 @@ Earthcraft
 Earthen Ally
 Earthen Arms
 Earthen Goo
+Earthlore
 Earthquake
 Earthrumbler
 Earthshaker
@@ -7822,6 +7829,7 @@ False Summoning
 Falter
 Falthis, Shadowcat Familiar
 Familiar Ground
+Familiar's Ruse
 Family Reunion
 Family's Favor
 Famine
@@ -8405,6 +8413,7 @@ Flash Flood
 Flash Photography
 Flash Thompson, Spider-Fan
 Flash of Defiance
+Flash of Insight
 Flashback
 Flashfires
 Flashfreeze
@@ -10646,6 +10655,7 @@ Haru-Onna
 Haruspex
 Harvest Gwyllion
 Harvest Hand
+Harvest Pyre
 Harvest Season
 Harvester Druid
 Harvester Troll
@@ -10687,6 +10697,7 @@ Haunting Echoes
 Haunting Figment
 Haunting Hymn
 Haunting Imitation
+Haunting Misery
 Haunting Voyage
 Hauntwoods Shrieker
 Haven of the Spirit Dragon
@@ -13177,6 +13188,7 @@ Krosan Wayfarer
 Krotiq Nestguard
 Krovikan Fetish
 Krovikan Mist
+Krovikan Plague
 Krovikan Rot
 Krovikan Scoundrel
 Krovikan Whispers
@@ -15009,6 +15021,7 @@ Mines of Moria
 Mineshaft Spider
 Minion Missile
 Minion of Leshrac
+Minion of Tevesh Szat
 Minion of the Mighty
 Minion's Return
 Minions' Murmurs
@@ -15410,6 +15423,7 @@ Morgue Burst
 Morgue Theft
 Morgue Thrull
 Morgue Toad
+Morgul-Knife Wound
 Moria Marauder
 Morinfen
 Moriok Reaver
@@ -15786,6 +15800,7 @@ Natural Spring
 Natural State
 Naturalize
 Nature's Chant
+Nature's Chosen
 Nature's Claim
 Nature's Cloak
 Nature's Embrace
@@ -16891,6 +16906,7 @@ Pain 101
 Pain Kami
 Pain Seer
 Pain's Reward
+Painbringer
 Painful Lesson
 Painful Memories
 Painful Quandary
@@ -17113,6 +17129,7 @@ Penumbra Bobcat
 Penumbra Kavu
 Penumbra Spider
 Penumbra Wurm
+People of the Woods
 Peppersmoke
 Perception Bobblehead
 Peregrination
@@ -19683,6 +19700,7 @@ Rush of Battle
 Rush of Blood
 Rush of Dread
 Rush of Ice
+Rush of Inspiration
 Rush of Knowledge
 Rush of Vitality
 Rush the Room
@@ -21549,6 +21567,7 @@ Skyshroud Behemoth
 Skyshroud Blessing
 Skyshroud Claim
 Skyshroud Condor
+Skyshroud Elite
 Skyshroud Falcon
 Skyshroud Forest
 Skyshroud Poacher
@@ -23105,6 +23124,7 @@ Summoner's Pact
 Summoner's Sending
 Summoning Materia
 Summoning Station
+Summons of Saruman
 Sun Ce, Young Conquerer
 Sun Clasp
 Sun Droplet
@@ -24843,6 +24863,7 @@ Touch the Spirit Realm
 Touchstone
 Tough Cookie
 Tourach's Canticle
+Tourach's Gate
 Tournament Grounds
 Tovolar's Huntmaster
 Tovolar, Dire Overlord
@@ -24970,6 +24991,7 @@ Trapjaw Tyrant
 Trapmaker's Snare
 Trapped in the Screen
 Trapped in the Tower
+Traproot Kami
 Trash for Treasure
 Trash the Town
 Traumatic Critique
@@ -24994,6 +25016,7 @@ Treacherous Blessing
 Treacherous Greed
 Treacherous Pit-Dweller
 Treacherous Terrain
+Treacherous Vampire
 Treacherous Werewolf
 Treachery
 Tread Upon
@@ -25018,6 +25041,7 @@ Treebeard, Gracious Host
 Treefolk Harbinger
 Treefolk Healer
 Treefolk Mystic
+Treefolk Seedlings
 Treefolk Umbra
 Treeguard Duo
 Treeshaker Chimera
@@ -27151,6 +27175,7 @@ Winter Soldier, Bucky Barnes
 Winter Soldier, Icy Assassin
 Winter's Grasp
 Winter's Intervention
+Winter, Cursed Rider
 Winter, Misanthropic Guide
 Winter, Team Player
 Winter, Tormented Loner
