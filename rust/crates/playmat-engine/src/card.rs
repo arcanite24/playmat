@@ -2062,6 +2062,10 @@ pub enum CostDef {
     ExileXFromYourGraveCost {
         filter: Filter,
     },
+    /// `TapVariableTargetCost`: tap X matching permanents you control
+    TapVariableTargetCost {
+        filter: Filter,
+    },
     /// `{Q}`: untap the source permanent (`UntapSourceCost`)
     UntapSourceCost,
     /// exert this: it doesn't untap during its controller's next untap step
@@ -5139,6 +5143,16 @@ pub enum EffectDef {
         toughness: Amount,
         #[serde(default)]
         exclude_source: bool,
+    },
+    /// `BecomesCreatureAttachedWithActivatedAbilityOrSpellEffect`: the enchanted permanent becomes a creature (Genju)
+    BecomesCreatureAttachedWithActivatedAbilityOrSpellEffect {
+        token: TokenDef,
+        duration: Duration,
+    },
+    /// `ConditionalContinuousEffect(BoostTargetEffect(p, t, Duration.Custom), SourceTappedCondition.TAPPED)`
+    BoostTargetWhileSourceTappedEffect {
+        power: Amount,
+        toughness: Amount,
     },
     /// `DoUnlessControllerPaysEffect`: the controller may pay `cost`; otherwise `effect` runs
     DoUnlessControllerPaysEffect {

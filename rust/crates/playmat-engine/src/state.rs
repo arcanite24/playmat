@@ -1373,6 +1373,8 @@ pub struct Game {
     /// continuous effects that started as a spell or ability resolved and last until end of turn, with no object
     /// locked in (Java's `RestrictionEffect`s): the effect, its controller, its source
     pub eot_effects: Vec<(EffectDef, Seat, ObjId)>,
+    /// `(src, src_zcc, target, target_zcc, power, toughness)`: boosts active while `src` remains tapped
+    pub while_tapped_boosts: Vec<(ObjId, u32, ObjId, u32, i32, i32)>,
     /// static handlers' effects (`EffectDef::CardStatic`) that resolved, until the turn's cleanup
     pub card_statics: Vec<ResolvedStatic>,
     /// what's left of a static handler's amount (a prevention shield's), by its source and timestamp
@@ -2058,6 +2060,7 @@ impl Game {
             piles: Vec::new(),
             attach_clock: 0,
             eot_effects: Vec::new(),
+            while_tapped_boosts: Vec::new(),
             cast_permit: None,
             card_statics: Vec::new(),
             static_amounts: Vec::new(),
@@ -5814,6 +5817,18 @@ impl Game {
                 p += b.power;
                 t += b.toughness;
                 switched ^= b.switch;
+            }
+        }
+        for &(src, src_zcc, tgt, tgt_zcc, dp, dt) in &self.while_tapped_boosts {
+            if tgt == id
+                && tgt_zcc == o.zcc
+                && creature
+                && self.obj(src).zone == Zone::Battlefield
+                && self.obj(src).zcc == src_zcc
+                && self.obj(src).tapped
+            {
+                p += dp;
+                t += dt;
             }
         }
         // layer 7d: switched power and toughness

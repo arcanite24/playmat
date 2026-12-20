@@ -2955,6 +2955,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             }
         }
         CostDef::ExileXFromYourGraveCost { .. } => true,
+        CostDef::TapVariableTargetCost { .. } => true,
     }
 }
 
@@ -7196,6 +7197,27 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 top.x = n;
             }
         }
+        if let CostDef::TapVariableTargetCost { filter } = c {
+            let max = matching(game, filter, seat, id)
+                .into_iter()
+                .filter(|p| game.obj(*p).controller == seat && !game.obj(*p).tapped)
+                .count() as i32;
+            let n = if max == 0 {
+                0
+            } else {
+                let q = Query::Amount { min: 0, max };
+                loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Int(n) if (0..=max).contains(&n) => break n,
+                        Answer::Bool(false) | Answer::Stop => return false,
+                        _ => {}
+                    }
+                }
+            };
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.x = n;
+            }
+        }
     }
     // a fused split card: both halves' mana is paid as the card's spell ability is activated, before the halves'
     // targets (`Spell.activate`)
@@ -8976,6 +8998,28 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
             top.x = x;
         }
     }
+    if let Some(CostDef::TapVariableTargetCost { filter }) =
+        costs.iter().find(|c| matches!(c, CostDef::TapVariableTargetCost { .. }))
+    {
+        let max = matching(game, filter, seat, id)
+            .into_iter()
+            .filter(|p| game.obj(*p).controller == seat && !game.obj(*p).tapped)
+            .count() as i32;
+        let x = if max == 0 {
+            0
+        } else {
+            loop {
+                match ask(game, d, seat, &Query::Amount { min: 0, max }) {
+                    Answer::Int(n) if (0..=max).contains(&n) => break n,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
+            }
+        };
+        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            top.x = x;
+        }
+    }
     if let Some(CostDef::SacrificeXTargetCost { filter, min }) =
         costs.iter().find(|c| matches!(c, CostDef::SacrificeXTargetCost { .. }))
     {
@@ -9822,6 +9866,27 @@ fn pay_cost_att(
                 return false;
             }
             tap(game, target);
+        }
+        CostDef::TapVariableTargetCost { filter } => {
+            let x = game.stack.last().map_or(0, |t| t.x).max(0) as usize;
+            if x > 0 {
+                let possible: Vec<ObjId> = matching(game, filter, seat, id)
+                    .into_iter()
+                    .filter(|p| game.obj(*p).controller == seat && !game.obj(*p).tapped)
+                    .collect();
+                if possible.len() < x {
+                    return false;
+                }
+                let Some(chosen) = choose_cards(game, d, seat, &possible, &possible, x, x, "tap") else {
+                    return false;
+                };
+                if chosen.len() < x {
+                    return false;
+                }
+                for p in chosen {
+                    tap(game, p);
+                }
+            }
         }
         CostDef::ExileXFromYourGraveCost { filter } => {
             let x = game.stack.last().map_or(0, |t| t.x).max(0) as usize;
@@ -10846,6 +10911,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::CollectEvidenceCost { amount } => format!("collect evidence {amount}"),
         CostDef::TapSourceCost => "tap it".into(),
         CostDef::TapAttachedCost => "tap enchanted creature".into(),
+        CostDef::TapVariableTargetCost { filter } => format!("tap X {}", filter_phrase(filter, 2, false)),
         CostDef::UntapSourceCost => "untap it".into(),
         CostDef::TapTargetCost { filter, amount } => format!("tap {}", filter_phrase(filter, *amount, false)),
         CostDef::UntapTargetCost { filter, amount } => format!("untap {}", filter_phrase(filter, *amount, false)),
@@ -25198,6 +25264,29 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::BecomesCreatureAttachedWithActivatedAbilityOrSpellEffect { token, duration } => {
+                if let Some(att) = game.attached(source.0) {
+                    let eff = EffectDef::BecomesCreatureTargetEffect {
+                        token: token.clone(),
+                        duration: *duration,
+                        lose_abilities: false,
+                        still_land: true,
+                        named: None,
+                    };
+                    let targets = [vec![Target::Obj(att)]];
+                    apply_effects(game, d, item, &[eff], &targets, source);
+                }
+            }
+            EffectDef::BoostTargetWhileSourceTappedEffect { power, toughness } => {
+                let p = v!(power);
+                let t = v!(toughness);
+                for &id in &objs {
+                    if game.obj(id).zone == Zone::Battlefield {
+                        let zcc = game.obj(id).zcc;
+                        game.while_tapped_boosts.push((source.0, source.1, id, zcc, p, t));
+                    }
+                }
+            }
             EffectDef::DoUnlessControllerPaysEffect { effect, cost } => {
                 let mut paid = false;
                 let can = matches!(cost, CostDef::ManaCost { .. }) || can_pay_cost(game, controller, source.0, cost);
@@ -28402,6 +28491,8 @@ fn fire_untapped(game: &mut Game, id: ObjId) {
     if game.dont_untap_while.iter().any(|x| x.2 == id && x.4.is_none()) {
         game.dont_untap_while.retain(|x| !(x.2 == id && x.4.is_none()));
     }
+    let zcc = game.obj(id).zcc;
+    game.while_tapped_boosts.retain(|&(src, src_zcc, ..)| !(src == id && src_zcc == zcc));
     let fired = game.triggers([id], |_, _, _, t| matches!(t, Trigger::BecomesUntapped));
     game.pending.extend(fired);
 }

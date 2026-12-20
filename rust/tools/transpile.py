@@ -2788,6 +2788,8 @@ class Translator:
             if int(args[2].strip()) > 0:
                 out['min'] = int(args[2].strip())
             return out
+        if cls == 'TapVariableTargetCost' and len(args) in (1, 3):
+            return {'class': cls, 'filter': self.filter(args[0])}
         if cls == 'SacrificeTargetCost' and len(args) == 1:
             return {'class': cls, 'filter': self.filter(args[0])}
         if cls == 'SacrificeTargetCost' and len(args) == 2 and re.fullmatch(r'\d+', args[0].strip()):
@@ -4180,6 +4182,13 @@ class Translator:
                                           'CardStatic'):
                 raise Unsupported('effect ' + cls)
             return {'class': 'ConditionalContinuousEffect', 'effect': inner, 'condition': self.condition(args[1])}
+        # "gets +P/+T for as long as {this} remains tapped"
+        if cls == 'ConditionalContinuousEffect' and len(args) in (2, 3) \
+                and args[1].strip() == 'SourceTappedCondition.TAPPED' \
+                and (bt := re.fullmatch(r'new BoostTargetEffect\(([^,]+),([^,]+),Duration\.Custom\)', canonical(args[0].strip()))):
+            return {'class': 'BoostTargetWhileSourceTappedEffect',
+                    'power': self.value('amount', bt.group(1).strip()),
+                    'toughness': self.value('amount', bt.group(2).strip())}
         # "gets +2/+2 until end of turn if …" with no otherwise: worked out as it resolves (`LockedInCondition`)
         if cls == 'ConditionalContinuousEffect' and len(args) == 3 \
                 and (re.fullmatch(r'new Boost(Target|Source)Effect\(-?\d+,-?\d+(,Duration\.EndOfTurn)?\)', canonical(args[0].strip()))
@@ -4699,10 +4708,15 @@ class Translator:
                 if getattr(self, 'source', None) and re.search(r'\bclass\s+' + re.escape(tcls) + r'\s+extends\s+TokenImpl\b', self.source):
                     raise Unsupported('effect FlipSourceEffect ' + tcls)
                 tok = token(tcls)
+            elif tok_expr in getattr(self, 'sources', {}):
+                tok = self.creature_token(self.sources[tok_expr])
             elif tok_expr.startswith('new CreatureToken(') or re.fullmatch(r'\w+', tok_expr):
                 tok = self.creature_token(tok_expr)
             if tok is not None:
                 return {'class': 'FlipSourceEffect', 'token': tok}
+        if cls == 'BecomesCreatureAttachedWithActivatedAbilityOrSpellEffect' and len(args) == 3:
+            return {'class': cls, 'token': self.creature_token(args[0]),
+                    'duration': self.value('duration', args[2].strip())}
         if cls == 'CreateTokenAttachSourceEffect' and len(args) in (1, 2, 3):
             return {'class': 'CreateTokenEffect', 'token': self.value('token', args[0].strip()), 'amount': 1,
                     'attach_source': len(args) == 3 and args[2].strip() == 'true'}
@@ -8189,6 +8203,18 @@ class Translator:
                                       canonical(self.strip_setters(text))):
                         a['rule'] = re.search(r'"(\{[^"]*\})"', text).group(1) + \
                             ": Switch {this}'s power and toughness until end of turn."
+                    elif (mb := re.fullmatch(r'new SimpleActivatedAbility\(new BoostSourceEffect\((-?\d+),(-?\d+),Duration\.EndOfTurn\),new ManaCostsImpl<>\("(\{[^"]*\})"\)\)',
+                                             canonical(self.strip_setters(text)))):
+                        p, t = int(mb.group(1)), int(mb.group(2))
+                        sp, st = (f'+{p}' if p >= 0 else str(p)), (f'+{t}' if t >= 0 else str(t))
+                        a['rule'] = f'{mb.group(3)}: {{this}} gets {sp}/{st} until end of turn.'
+                    elif a.get('java') == 'BushidoAbility':
+                        eff0 = (a.get('effects') or [{}])[0]
+                        nv = eff0.get('power') if isinstance(eff0.get('power'), int) else None
+                        if nv is not None:
+                            a['rule'] = f'Bushido {nv}  <i>(Whenever this creature blocks or becomes blocked, it gets +{nv}/+{nv} until end of turn.)</i>'
+                        else:
+                            a['rule'] = 'Bushido'
                     elif a.get('class') == 'WardAbility' and a['effects'][0]['cost'][0]['class'] == 'ManaCost' \
                             and len(split_args(arg[len('new WardAbility('):-1])) == 1:
                         # `WardAbility.getRule` with its hint

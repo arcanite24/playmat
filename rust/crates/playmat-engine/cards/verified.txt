@@ -1258,6 +1258,7 @@ Ashling, Flame Dancer
 Ashling, Rekindled
 Ashmouth Hound
 Ashnod's Altar
+Ashnod's Battle Gear
 Ashnod's Cylix
 Ashnod's Harvester
 Ashnod's Intervention
@@ -3178,6 +3179,7 @@ Burst of Energy
 Burst of Speed
 Burst of Strength
 Bury in Books
+Bushi Tenderfoot
 Bushmaster, Coiled Henchman
 Bushmeat Poacher
 Bushwhack
@@ -7235,6 +7237,7 @@ Endless Scream
 Endless Swarm
 Endless Wurm
 Endling
+Endoskeleton
 Endrek Sahr, Master Breeder
 Endrider Catalyzer
 Endrider Spikespitter
@@ -8401,6 +8404,7 @@ Flameshot
 Flameskull
 Flamespeaker Adept
 Flamespeaker's Will
+Flamestick Courier
 Flametongue Kavu
 Flametongue Yearling
 Flamewake Phoenix
@@ -8854,6 +8858,7 @@ Friendly Rivalry
 Friendly Teddy
 Frightcrawler
 Frightful Delusion
+Frightshroud Courier
 Frilled Cave-Wurm
 Frilled Deathspitter
 Frilled Mystic
@@ -9246,6 +9251,10 @@ Genestealer Locus
 Genestealer Patriarch
 Genghis Frog
 Genji Glove
+Genju of the Cedars
+Genju of the Fens
+Genju of the Fields
+Genju of the Spires
 Geode Rager
 Geological Appraiser
 Geology Enthusiast
@@ -20488,6 +20497,7 @@ Seasons Past
 Seat of the Synod
 Secluded Courtyard
 Secluded Glen
+Secluded Starforge
 Secluded Steppe
 Second Breakfast
 Second Chance
@@ -22350,6 +22360,7 @@ Spirit Loop
 Spirit Mantle
 Spirit Mascot
 Spirit Mirror
+Spirit Shield
 Spirit Summoning
 Spirit Weaver
 Spirit en-Dal
@@ -27650,6 +27661,7 @@ Zebra Unicorn
 Zegana, Utopian Speaker
 Zektar Shrine Expedition
 Zell Dincht
+Zelyon Sword
 Zendikar Farguide
 Zendikar Incarnate
 Zendikar Resurgent
