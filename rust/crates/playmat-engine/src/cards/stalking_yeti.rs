@@ -15,7 +15,6 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let p1 = game.power_toughness(src).0;
     let p2_before = game.power_toughness(target).0;
     deal_damage(game, src, Target::Obj(target), p1, false);
-    state_based_actions(game);
     let p2 = if game.obj(target).zone == Zone::Battlefield && game.obj(target).zcc == target_zcc {
         game.power_toughness(target).0
     } else {

@@ -19327,6 +19327,7 @@ fn apply_each_effect(
             | EffectDef::SetCardColorAttachedEffect { .. }
             | EffectDef::SetCardSubtypeAttachedEffect { .. }
             | EffectDef::ActivateAbilitiesAnyTimeYouCouldCastInstantEffect { .. }
+            | EffectDef::CanBlockAsThoughtItHadShadowEffect
             | EffectDef::CantAttackControllerAttachedEffect { .. }
             | EffectDef::PlayWithHandRevealedEffect { .. }
             | EffectDef::BecomesBasicLandEnchantedEffect { .. }
@@ -24961,6 +24962,66 @@ fn apply_each_effect(
                     game.obj_mut(src).creature_types = Some(vec![chosen]);
                 }
             }
+            EffectDef::BecomesChosenCreatureTypeTargetEffect { non_wall, until_eot } => {
+                if let Some(&id) = objs.first() {
+                    if game.obj(id).zone == Zone::Battlefield {
+                        let msg = if *non_wall {
+                            "Choose a creature type other than Wall"
+                        } else {
+                            "Choose a creature type"
+                        };
+                        let q = Query::Choice { message: msg.into(), choices: Vec::new() };
+                        let chosen = loop {
+                            match ask(game, d, controller, &q) {
+                                Answer::Text(t) => break t,
+                                Answer::Stop => return,
+                                _ => {}
+                            }
+                        };
+                        let zcc = game.obj(id).zcc;
+                        if *until_eot && !game.creature_types_until_eot.iter().any(|(x, z, _)| *x == id && *z == zcc) {
+                            let prev = game.obj(id).creature_types.clone();
+                            game.creature_types_until_eot.push((id, zcc, prev));
+                        }
+                        game.obj_mut(id).creature_types = Some(vec![chosen]);
+                    }
+                }
+            }
+            EffectDef::BecomeBlockedTargetEffect => {
+                for &id in &objs {
+                    if game.obj(id).zone == Zone::Battlefield && game.obj(id).attacking.is_some() {
+                        game.obj_mut(id).blocked = true;
+                    }
+                }
+            }
+            EffectDef::SweepEffect { subtype } => {
+                let possible: Vec<ObjId> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|&id| {
+                        let o = game.obj(id);
+                        o.controller == controller
+                            && !o.phased_out
+                            && game.has_type(id, CardType::Land)
+                            && game.has_subtype(id, subtype)
+                    })
+                    .collect();
+                let picked = if possible.is_empty() {
+                    Vec::new()
+                } else {
+                    let Some(p) = choose_cards(game, d, controller, &[], &possible, 0, usize::MAX, "") else {
+                        return;
+                    };
+                    p
+                };
+                game.watch.sweep_count = picked.len() as i32;
+                for id in picked {
+                    if game.obj(id).zone == Zone::Battlefield {
+                        game.move_to(id, Zone::Hand);
+                    }
+                }
+            }
             EffectDef::SkipNextTurnSourceEffect { count } => {
                 for _ in 0..*count {
                     game.skip_turns.push(controller);
@@ -29354,7 +29415,7 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
         let (zcc, turn) = (game.obj(source).zcc, game.turn);
         let to_seat = match to {
             Target::Player(s) => Some(s),
-            Target::Obj(o) => Some(game.obj(o).controller),
+            Target::Obj(_) => None,
         };
         if let Some(pos) = game.prevent_next_from_chosen.iter().position(|(s, sz, only_to, only_c, _, _, t)| {
             *s == source
@@ -30907,8 +30968,19 @@ pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
     {
         return false;
     }
-    // shadow: can block or be blocked only by creatures with shadow
-    if game.has_ability(attacker, &AbilityDef::ShadowAbility) != game.has_ability(blocker, &AbilityDef::ShadowAbility) {
+    // shadow: can block or be blocked only by creatures with shadow (or CanBlockAsThoughtItHadShadowEffect)
+    let blocker_blocks_shadow = game.has_ability(blocker, &AbilityDef::ShadowAbility)
+        || game.obj(blocker).def.abilities.iter().chain(game.granted_abilities(blocker).iter()).any(|a| match a {
+            AbilityDef::SimpleStaticAbility { effects, .. } => {
+                effects.iter().any(|e| matches!(e, EffectDef::CanBlockAsThoughtItHadShadowEffect))
+            }
+            _ => false,
+        });
+    if game.has_ability(attacker, &AbilityDef::ShadowAbility) {
+        if !blocker_blocks_shadow {
+            return false;
+        }
+    } else if game.has_ability(blocker, &AbilityDef::ShadowAbility) {
         return false;
     }
     // horsemanship: can't be blocked except by creatures with horsemanship

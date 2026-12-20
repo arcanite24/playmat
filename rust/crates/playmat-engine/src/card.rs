@@ -1636,6 +1636,8 @@ pub enum Condition {
     Evoked,
     /// `ProwlCostWasPaidCondition`: cast for its prowl cost
     ProwlCostWasPaid,
+    /// `SourceOnBattlefieldCondition`: the source permanent is still on the battlefield
+    SourceOnBattlefield,
     /// `TwoOfManaColorSpentCondition`: at least `n` mana of the color was spent to cast it
     ManaColorSpent {
         color: Color,
@@ -2488,6 +2490,8 @@ pub enum Value {
     CreaturesDied,
     /// Zuberas that died this turn (`ZuberasDiedDynamicValue`)
     ZuberasDied,
+    /// Number of lands returned by `SweepEffect` (`SweepNumber`)
+    SweepNumber,
     /// the controller's party: Clerics, Rogues, Warriors and Wizards they control, one of each, a creature counted
     /// for one type only (`PartyCount`)
     Party,
@@ -4828,6 +4832,21 @@ pub enum EffectDef {
     ActivateAbilitiesAnyTimeYouCouldCastInstantEffect {
         ability_class: String,
     },
+    /// `SweepEffect`: return any number of lands of `subtype` you control to hand and store count
+    SweepEffect {
+        subtype: String,
+    },
+    /// `BecomeBlockedTargetEffect`: marks target attacking creatures as blocked
+    BecomeBlockedTargetEffect,
+    /// `BecomesChosenCreatureTypeTargetEffect`: target creature becomes a chosen creature type
+    BecomesChosenCreatureTypeTargetEffect {
+        #[serde(default)]
+        non_wall: bool,
+        #[serde(default)]
+        until_eot: bool,
+    },
+    /// `CanBlockAsThoughtItHadShadowEffect`: this creature can block creatures with shadow
+    CanBlockAsThoughtItHadShadowEffect,
     /// rebound's upkeep trigger: its owner may cast the exiled card without paying its mana cost
     ReboundCastSpellFromExileEffect,
     /// returns the targets to their owners' hands

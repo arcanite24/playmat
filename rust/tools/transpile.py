@@ -953,6 +953,7 @@ for _m in re.finditer(r'^    (\w+)\("([a-z][a-z -]*)"(?:, "\w+")?\)', open(os.pa
 CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'KickedCondition.TWICE': {'c': 'kicked_twice'},
               'ProwlCostWasPaidCondition.instance': {'c': 'prowl_cost_was_paid'},
+              'SourceOnBattlefieldCondition.instance': {'c': 'source_on_battlefield'},
               'TreasureSpentToCastCondition.instance': {'c': 'treasure_spent'},
               'MetalcraftCondition.instance': {'c': 'permanents', 'filter': [{'p': 'type', 't': 'ARTIFACT'}, {'p': 'controller', 'who': 'you'}], 'cmp': 'OR_GREATER', 'n': 3}, 'PlayLandCondition.instance': {'c': 'played_land'}, 'DeliriumCondition.instance': {'c': 'delirium'},
               # a bargained spell is kicked (`BargainAbility`)
@@ -1143,7 +1144,7 @@ FILTER_CLASSES = {
     'FilterOpponentsCreaturePermanent': [CREATURE, OPPONENT],
     'FilterSpell': [], 'FilterCreatureSpell': [CREATURE], 'FilterNoncreatureSpell': [{'p': 'not', 'x': CREATURE}],
     'FilterInstantOrSorcerySpell': [{'p': 'or', 'xs': [type_pred('INSTANT'), type_pred('SORCERY')]}],
-    'FilterCard': [], 'FilterObject': [], 'FilterOwnedCard': [{'p': 'owner', 'who': 'you'}], 'FilterCreatureCard': [CREATURE], 'FilterLandCard': [LAND], 'FilterArtifactCard': [{'p': 'type', 't': 'ARTIFACT'}],
+    'FilterCard': [], 'FilterObject': [], 'FilterSource': [], 'FilterOwnedCard': [{'p': 'owner', 'who': 'you'}], 'FilterCreatureCard': [CREATURE], 'FilterLandCard': [LAND], 'FilterArtifactCard': [{'p': 'type', 't': 'ARTIFACT'}],
     'FilterNonlandCard': [{'p': 'not', 'x': LAND}], 'FilterPermanentCard': [{'p': 'permanent_card'}],
     'FilterInstantOrSorceryCard': [{'p': 'or', 'xs': [type_pred('INSTANT'), type_pred('SORCERY')]}],
     'FilterBasicLandCard': [LAND, {'p': 'supertype', 's': 'BASIC'}],
@@ -1306,7 +1307,7 @@ def predicate(text, subtypes):
     if (m := re.fullmatch(r'new AbilityPredicate\((\w+)\.class\)', text)) and m.group(1) in KEYWORDS:
         return {'p': 'ability', 'a': {'class': m.group(1)}}
     # one with parameters: any of that class (the engine's ability of that name)
-    if (m := re.fullmatch(r'new AbilityPredicate\((Toxic|Kicker|Cycling|Awaken|Disturb|Flashback|Cascade)Ability\.class\)', text)):
+    if (m := re.fullmatch(r'new AbilityPredicate\((Toxic|Kicker|Cycling|Awaken|Disturb|Flashback|Cascade|Morph)Ability\.class\)', text)):
         return {'p': 'ability_class', 'class': m.group(1) + 'Ability'}
     if (m := re.fullmatch(r'new NamePredicate\("([^"]*)"\)', text)):
         return {'p': 'name', 'n': m.group(1)}
@@ -1328,9 +1329,11 @@ def predicate(text, subtypes):
         fa = m.group(3).strip()
         return {'p': 'targets_permanent' if m.group(1).startswith('Targets') else 'single_target_permanent',
                 'filter': filter_object(m.group(2), split_args(fa) if fa else [], [], subtypes)}
-    # attached to a permanent of the filter (`AttachedToPredicate`)
+    # attached to a permanent of the filter (`AttachedToPredicate`) or card type (`AttachmentAttachedToCardTypePredicate`)
     if (m := re.fullmatch(r'new AttachedToPredicate\((\w+(?:\.\w+)?)\)', text)):
         return {'p': 'attached_to', 'filter': named_filter(m.group(1), subtypes)}
+    if (m := re.fullmatch(r'new AttachmentAttachedToCardTypePredicate\(CardType\.(\w+)\)', text)):
+        return {'p': 'attached_to', 'filter': [{'p': 'type', 't': m.group(1)}]}
     # a predicate class written by hand in Rust (src/cards/, card_handlers.py)
     if (h := card_handlers.predicate(text)) is not None:
         return h
@@ -2052,6 +2055,8 @@ class Translator:
             return {'v': 'sacrificed_this_turn'}
         if arg == 'ZuberasDiedDynamicValue.instance':
             return {'v': 'zuberas_died'}
+        if arg in ('SweepNumber.PLAINS', 'SweepNumber.MOUNTAIN', 'SweepNumber.SWAMP'):
+            return {'v': 'sweep_number'}
         # what the spell or ability's costs sacrificed
         sacrificed = {'SacrificeCostCreaturesPower.instance': 'sacrificed_power',
                       'SacrificeCostCreaturesToughness.instance': 'sacrificed_toughness',
@@ -4181,7 +4186,7 @@ class Translator:
         # "target creature becomes a Dinosaur in addition to its other types" (until end of turn, or for as long as
         # it stays: `Duration.Custom`; `WhileOnBattlefield` would end with the source, which the engine doesn't keep)
         if cls == 'AddCardSubTypeTargetEffect' and len(args) == 2 and re.fullmatch(r'SubType\.\w+', args[0].strip()) \
-                and args[1].strip() in ('Duration.EndOfTurn', 'Duration.Custom'):
+                and args[1].strip() in ('Duration.EndOfTurn', 'Duration.Custom', 'Duration.WhileOnBattlefield'):
             return {'class': cls, 'subtype': subtype_names()[args[0].strip()[8:]],
                     'duration': 'EndOfTurn' if args[1].strip() == 'Duration.EndOfTurn' else 'WhileOnBattlefield'}
         # `BecomesCreatureTypeTargetEffect(duration, subtype, false)`: "it becomes a Vampire in addition to its other
@@ -5342,6 +5347,18 @@ class Translator:
             non_wall = len(args) == 2 and args[0].strip() == 'true'
             until_eot = len(args) == 0 or args[1].strip() == 'Duration.EndOfTurn'
             return {'class': 'BecomesChosenCreatureTypeSourceEffect', 'non_wall': non_wall, 'until_eot': until_eot}
+        if cls == 'BecomesChosenCreatureTypeTargetEffect' and len(args) in (0, 1, 2):
+            non_wall = len(args) >= 1 and args[0].strip() == 'true'
+            until_eot = len(args) < 2 or args[1].strip() == 'Duration.EndOfTurn'
+            return {'class': 'BecomesChosenCreatureTypeTargetEffect', 'non_wall': non_wall, 'until_eot': until_eot}
+        if cls == 'SweepEffect' and len(args) == 1 and args[0].strip().startswith('SubType.'):
+            st = subtype_names().get(args[0].strip().split('.')[1])
+            if st:
+                return {'class': 'SweepEffect', 'subtype': st}
+        if cls == 'BecomeBlockedTargetEffect' and len(args) == 0:
+            return {'class': 'BecomeBlockedTargetEffect'}
+        if cls == 'CanBlockAsThoughtItHadShadowEffect' and len(args) == 1 and args[0].strip() == 'Duration.WhileOnBattlefield':
+            return {'class': 'CanBlockAsThoughtItHadShadowEffect'}
         if cls == 'SkipNextTurnSourceEffect' and len(args) in (0, 1):
             cnt = int(args[0].strip()) if len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()) else 1
             return {'class': 'SkipNextTurnSourceEffect', 'count': cnt}

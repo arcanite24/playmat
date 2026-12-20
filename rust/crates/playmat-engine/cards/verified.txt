@@ -279,6 +279,7 @@ Aether Tunnel
 Aether Vial
 Aetherblade Agent
 Aetherborn Marauder
+Aetherflame Wall
 Aetherflux Conduit
 Aetherflux Reservoir
 Aethergeode Miner
@@ -1744,6 +1745,7 @@ Barrage Ogre
 Barrage Tyrant
 Barrage of Boulders
 Barrage of Expendables
+Barrel Down Sokenzan
 Barreling Attack
 Barrels of Blasting Jelly
 Barren Glory
@@ -3915,6 +3917,7 @@ Choking Miasma
 Choking Restraints
 Choking Sands
 Choking Tethers
+Choking Vines
 Chomping Changeling
 Chomping Kavu
 Choose Your Weapon
@@ -3979,6 +3982,11 @@ Circle of Dreams Druid
 Circle of Elders
 Circle of Flame
 Circle of Power
+Circle of Protection: Artifacts
+Circle of Protection: Black
+Circle of Protection: Blue
+Circle of Protection: Green
+Circle of Protection: Red
 Circle of Protection: Shadow
 Circle of Solace
 Circle of the Land Druid
@@ -4850,6 +4858,7 @@ Crown of Flames
 Crown of Fury
 Crown of Skemfar
 Crown of Vigor
+Crown of the Ages
 Crown-Hunter Hireling
 Crowned Ceratok
 Crucible of Fire
@@ -7294,6 +7303,7 @@ Equilibrium
 Equilibrium Adept
 Era of Enlightenment
 Era of Innovation
+Eradicate
 Eradicator Valkyrie
 Erase
 Erdwal Ripper
@@ -10068,6 +10078,7 @@ Greater Basilisk
 Greater Forgeling
 Greater Good
 Greater Mossdog
+Greater Realm of Preservation
 Greater Sandwurm
 Greater Stone Spirit
 Greater Tanuki
@@ -10713,6 +10724,7 @@ Heartstone
 Heartstring Puller
 Heartwarming Redemption
 Heartwood Crafter
+Heartwood Dryad
 Heartwood Giant
 Heartwood Shard
 Heartwood Treefolk
@@ -11521,6 +11533,7 @@ Illvoi Infiltrator
 Illvoi Light Jammer
 Illvoi Operative
 Ilysian Caryatid
+Imagecrafter
 Imaginary Pet
 Imaginary Threats
 Imaryll, Elfhame Elite
@@ -14457,6 +14470,7 @@ Master of Waves
 Master of Winds
 Master of the Feast
 Master of the Pearl Trident
+Master of the Veil
 Master of the Wild Hunt
 Master the Way
 Master's Call
@@ -15045,6 +15059,7 @@ Mistfire Weaver
 Mistford River Turtle
 Mistform Dreamer
 Mistform Mask
+Mistform Mutant
 Mistform Seaswift
 Mistform Shrieker
 Mistform Skyreaver
@@ -15530,6 +15545,7 @@ Myr Propagator
 Myr Quadropod
 Myr Retriever
 Myr Scrapling
+Myr Servitor
 Myr Sire
 Myr Turbine
 Myr Welder
@@ -17235,6 +17251,8 @@ Pilfer
 Pilfered Plans
 Pilfering Hawk
 Pilfering Imp
+Pilgrim of Justice
+Pilgrim of Virtue
 Pilgrim of the Ages
 Pilgrim of the Fires
 Pilgrim's Eye
@@ -17398,6 +17416,7 @@ Plea for Power
 Pledge of Unity
 Plover Knights
 Plow Through
+Plow Through Reito
 Plow Under
 Plumb the Forbidden
 Plumecreed Escort
@@ -19527,6 +19546,12 @@ Rune Snag
 Rune of Flight
 Rune of Might
 Rune of Mortality
+Rune of Protection: Artifacts
+Rune of Protection: Black
+Rune of Protection: Green
+Rune of Protection: Lands
+Rune of Protection: Red
+Rune of Protection: White
 Rune of Speed
 Rune of Sustenance
 Rune-Brand Juggler
@@ -20103,6 +20128,7 @@ Scorpion Sentinel
 Scorpion's Sting
 Scorpion, Seething Striker
 Scotty, Chief Engineer
+Scour
 Scour All Possibilities
 Scour for Scrap
 Scour from Existence
@@ -21181,6 +21207,7 @@ Sinister Sabotage
 Sinister Starfish
 Sinister Strength
 Sink into Stupor
+Sink into Takenuma
 Sinkhole
 Sinkhole Surveyor
 Sins of the Father (Star Wars)
@@ -22211,6 +22238,7 @@ Splendid Agony
 Splendid Reclamation
 Splendor Mare
 Splicer's Skill
+Splinter
 Splinter's Technique
 Splinter, Hamato Yoshi
 Splinter, Radical Rat
@@ -22362,6 +22390,7 @@ Stalking Bloodsucker
 Stalking Drone
 Stalking Stones
 Stalking Tiger
+Stalking Yeti
 Stall Out
 Stall for Time
 Stallion of Ashmouth
@@ -24818,6 +24847,7 @@ Transporter Malfunction
 Transwarp Hub
 Trap Digger
 Trap Essence
+Trap Runner
 Trap the Trespassers
 Trapfinder's Trick
 Trapjaw Kelpie
@@ -24938,6 +24968,7 @@ Triceraton Commander
 Triceraton Regenta
 Trick Shot
 Trickbind
+Trickery Charm
 Tricks of the Trade
 Trickster Mage
 Trickster's Elk
@@ -25432,6 +25463,7 @@ Unnatural Hunger
 Unnatural Moonrise
 Unnatural Predation
 Unnatural Restoration
+Unnatural Selection
 Unnatural Speed
 Unnerve
 Unnerving Assault
@@ -26333,6 +26365,7 @@ Wall of Bone
 Wall of Brambles
 Wall of Deceit
 Wall of Denial
+Wall of Diffusion
 Wall of Distortion
 Wall of Earth
 Wall of Essence
@@ -26655,6 +26688,7 @@ Weave Fate
 Weaver of Blossoms
 Weaver of Currents
 Weaver of Harmony
+Weaver of Lies
 Weaver of Lightning
 Web
 Web Up

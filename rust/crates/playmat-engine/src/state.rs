@@ -1863,6 +1863,8 @@ pub struct TurnWatch {
     pub died: Vec<Seat>,
     /// `ZuberasDiedWatcher`: number of Zuberas that died this turn
     pub zuberas_died: i32,
+    /// number of lands returned by the resolving `SweepEffect` (`SweepNumber`)
+    pub sweep_count: i32,
     /// each permanent put into a graveyard from the battlefield (a dies event, `ZoneChangeEvent.isDiesEvent`), as
     /// (its controller, an artifact, a creature, a token): Ichor Shade's and Gadrak's watchers
     pub dies: Vec<(Seat, bool, bool, bool)>,
@@ -4886,6 +4888,7 @@ impl Game {
                     .count() as i32,
                 Value::CreaturesDied => self.creatures_died as i32,
                 Value::ZuberasDied => self.watch.zuberas_died,
+                Value::SweepNumber => self.watch.sweep_count,
                 Value::EquipmentAttached => {
                     self.attachments(source).filter(|a| self.has_subtype(*a, "Equipment")).count() as i32
                 }
@@ -5067,6 +5070,7 @@ impl Game {
             Condition::Offspring => self.obj(source).offspring,
             Condition::Evoked => self.obj(source).evoked,
             Condition::ProwlCostWasPaid => self.obj(source).prowled,
+            Condition::SourceOnBattlefield => self.obj(source).zone == Zone::Battlefield,
             Condition::Impending => self.obj(source).impending,
             Condition::ManaColorSpent { color, n } => {
                 let o = self.obj(source);
