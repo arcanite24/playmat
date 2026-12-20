@@ -2629,6 +2629,8 @@ class Translator:
     def cost(self, expr):
         if isinstance(self.vars.get(expr.strip()), dict) and self.vars[expr.strip()].get('class', '').endswith('Cost'):
             return self.vars[expr.strip()]
+        if (m := re.fullmatch(r'new VariableManaCost\(VariableCostType\.NORMAL\)', canonical(expr))):
+            return {'class': 'ManaCost', 'cost': '{X}'}
         # collect evidence N (Forensic Researcher; not with the source's exile zone)
         if (m := re.fullmatch(r'new CollectEvidenceCost\((\d+)\)', canonical(expr))):
             return {'class': 'CollectEvidenceCost', 'amount': int(m.group(1))}
@@ -6181,8 +6183,8 @@ class Translator:
             return h
         if cls in PLAYER_TARGETS and not args:
             return {'class': cls}
-        # "any number of target players" / "up to one target player": `TargetPlayer(min, max, false)`
-        if cls == 'TargetPlayer' and len(args) in (2, 3) and re.fullmatch(r'\d+', args[0].strip()) \
+        # "any number of target players/opponents" / "up to one target player/opponent": `TargetPlayer/TargetOpponent(min, max, false)`
+        if cls in ('TargetPlayer', 'TargetOpponent') and len(args) in (2, 3) and re.fullmatch(r'\d+', args[0].strip()) \
                 and (re.fullmatch(r'\d+', args[1].strip()) or args[1].strip() == 'Integer.MAX_VALUE') \
                 and (len(args) == 2 or args[2].strip() == 'false'):
             lo, hi = int(args[0]), 99 if args[1].strip() == 'Integer.MAX_VALUE' else int(args[1])
@@ -6672,6 +6674,9 @@ class Translator:
         m = re.fullmatch(r'(.*\))\s*\.setTiming\(TimingRule\.SORCERY\)', self.strip_setters(expr), re.S)
         if m and balanced(m.group(1)):
             a = self.ability(m.group(1))
+            if a.get('class') == 'SimpleActivatedAbility':
+                a['class'] = 'ActivateAsSorceryActivatedAbility'
+                return a
             if a.get('class') not in ('GraveyardActivatedAbility', 'LimitedTimesPerTurnActivatedAbility'):
                 raise Unsupported('sorcery timing on ' + a.get('class', '?'))
             a['sorcery'] = True
@@ -10751,6 +10756,12 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             bp = spell['targets'][0]
             spell['targets'] = [dict(bp, filter=[dict(p) for p in bp.get('filter', [])] + [{'p': owner_pred, 'who': who}])
                                 for who in whos]
+            if len(whos) == 2:
+                wrap_cls = {'ReturnFromGraveyardToBattlefieldTargetEffect', 'AddCardSubTypeTargetEffect',
+                            'DestroyTargetEffect', 'ExileUntilSourceLeavesEffect', 'GainControlTargetEffect',
+                            'UntapTargetEffect', 'GainAbilityTargetEffect', 'TapTargetEffect', 'GoadTargetEffect'}
+                spell['effects'] = [{'class': 'EachTargetEffect', 'effect': e} if e.get('class') in wrap_cls else e
+                                    for e in spell.get('effects', [])]
             return
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\((?:(\w+)\.instance|new (\w+)\(\))\)', st)
         if m and card_handlers.own_kind(t, m.group(1) or m.group(2)) == 'target' \
@@ -11061,13 +11072,32 @@ def ability_statement(t, st, added):
         if lam:
             effects = []
             for part in split_statements(lam.group(2)):
-                c = re.fullmatch(re.escape(lam.group(1)) + r'\.(addEffect|addTarget|withFlavorWord|addHint)\((.*)\)', part.strip(), re.S)
+                c = re.fullmatch(re.escape(lam.group(1)) + r'\.(addEffect|addTarget|withFlavorWord|addHint|setTargetAdjuster|getEffects)\((.*)\)', part.strip(), re.S)
                 if not c or not balanced(part.strip()):
+                    # allow ability.getEffects().setTargetPointer(new EachTargetPointer())
+                    if re.fullmatch(re.escape(lam.group(1)) + r'\.getEffects\(\)\.setTargetPointer\(new EachTargetPointer\(\)\)', part.strip()):
+                        each_ptr = True
+                        continue
                     raise Unsupported('statement ' + st)
                 if c.group(1) == 'addEffect':
                     effects.append(t.effect(c.group(2)))
                 elif c.group(1) == 'addTarget':
                     targets.append(t.target(c.group(2)))
+                elif c.group(1) == 'setTargetAdjuster':
+                    am = re.fullmatch(r'new ForEachPlayerTargetsAdjuster\((true|false),(true|false)\)', c.group(2).strip())
+                    if not am or len(targets) != 1:
+                        raise Unsupported('statement ' + st)
+                    owner_pred = 'owner' if am.group(1) == 'true' else 'controller'
+                    whos = ['opponent'] if am.group(2) == 'true' else ['you', 'opponent']
+                    bp = targets[0]
+                    targets = [dict(bp, filter=[dict(p) for p in bp.get('filter', [])] + [{'p': owner_pred, 'who': who}])
+                               for who in whos]
+                    if len(whos) == 2:
+                        wrap_cls = {'ReturnFromGraveyardToBattlefieldTargetEffect', 'AddCardSubTypeTargetEffect',
+                                    'DestroyTargetEffect', 'ExileUntilSourceLeavesEffect', 'GainControlTargetEffect',
+                                    'UntapTargetEffect', 'GainAbilityTargetEffect', 'TapTargetEffect', 'GoadTargetEffect'}
+                        effects = [{'class': 'EachTargetEffect', 'effect': e} if e.get('class') in wrap_cls else e
+                                   for e in effects]
             args = []
         if args and args[-1].strip().startswith('new Target'):
             targets = [t.target(args[-1])]
@@ -11222,6 +11252,12 @@ def ability_statement(t, st, added):
         bp = v['targets'][0]
         v['targets'] = [dict(bp, filter=[dict(p) for p in bp.get('filter', [])] + [{'p': owner_pred, 'who': who}])
                         for who in whos]
+        if len(whos) == 2:
+            wrap_cls = {'ReturnFromGraveyardToBattlefieldTargetEffect', 'AddCardSubTypeTargetEffect',
+                        'DestroyTargetEffect', 'ExileUntilSourceLeavesEffect', 'GainControlTargetEffect',
+                        'UntapTargetEffect', 'GainAbilityTargetEffect', 'TapTargetEffect', 'GoadTargetEffect'}
+            v['effects'] = [{'class': 'EachTargetEffect', 'effect': e} if e.get('class') in wrap_cls else e
+                            for e in v.get('effects', [])]
         return True
     # "target card from that player's graveyard": in a duel, the opponent's graveyard
     m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new ThatPlayerControlsTargetAdjuster\(true\)\)', st)
@@ -13125,6 +13161,11 @@ def granted_rules(card):
                     g['rule'] = quotes[seen[0]]
                     if [e.get('class') for e in g.get('effects', [])] == ['ReturnToHandSourceEffect']:
                         g['rule'] = re.sub(r'\b([Rr])eturn this creature\b', r'\1eturn {this}', g['rule'])
+                    if [e.get('class') for e in g.get('effects', [])] == ['CreateNextEndStepDelayedEffect']:
+                        if (ms := re.fullmatch(r'^(\{[^:]+\}:\s*)(.+?) at the beginning of the next end step\.$', g['rule'], re.I)):
+                            b = ms.group(2).strip()
+                            g['rule'] = ms.group(1) + 'At the beginning of the next end step, ' + b[0].lower() + b[1:] + '.'
+                            g['effects'][0]['rule'] = 'At the beginning of the next end step, ' + b[0].lower() + b[1:] + '.'
                     seen[0] += 1
             # (a token copy's triggered ability: the quoted text, the token {this}, as its effect writes it:
             # `SacrificeSourceEffect`'s "sacrifice {this}")
