@@ -188,6 +188,7 @@ Adeline, Resplendent Cathar
 Adeliz, the Cinder Wind
 Adept Watershaper
 Adherent of Hope
+Admiral Brass, Unsinkable
 Admiral's Order
 Admonition Angel
 Adorned Crocodile
@@ -562,6 +563,7 @@ Alloy Animist
 Alloy Myr
 Allure of the Unknown
 Alluring Scent
+Alluring Siren
 Alluring Suitor
 Ally Encampment
 Almighty Brushwagg
@@ -718,6 +720,7 @@ Ancient Grudge
 Ancient Hellkite
 Ancient Holocron
 Ancient Hydra
+Ancient Kavu
 Ancient Lumberknot
 Ancient Runes
 Ancient Silver Dragon
@@ -768,6 +771,7 @@ Angelheart Protector
 Angelheart Vial
 Angelic Aberration
 Angelic Accord
+Angelic Armaments
 Angelic Ascension
 Angelic Benediction
 Angelic Blessing
@@ -981,6 +985,7 @@ Arcane Heist
 Arcane Infusion
 Arcane Investigator
 Arcane Laboratory
+Arcane Melee
 Arcane Omens
 Arcane Proxy
 Arcane Sanctum
@@ -2288,6 +2293,7 @@ Blaze
 Blaze Commando
 Blazemire Verge
 Blazethorn Scarecrow
+Blazing Blade Askari
 Blazing Bomb
 Blazing Crescendo
 Blazing Firesinger
@@ -2647,6 +2653,7 @@ Bold Biochemist
 Bold Defense
 Bold Impaler
 Boldwyr Aggressor
+Boldwyr Intimidator
 Bolg of the North
 Bolg's Company
 Bolg, Erebor's Reckoning
@@ -3240,6 +3247,7 @@ Cabal Inquisitor
 Cabal Paladin
 Cabal Patriarch
 Cabal Pit
+Cabal Ritual
 Cabal Slaver
 Cabal Stronghold
 Cabal Surgeon
@@ -5645,6 +5653,7 @@ Deepglow Skate
 Deepmuck Desperado
 Deeproot Champion
 Deeproot Elite
+Deeproot Historian
 Deeproot Pilgrimage
 Deeproot Warrior
 Deeproot Waters
@@ -6496,6 +6505,7 @@ Dreadwing Scavenger
 Dreadwurm
 Dream Beavers
 Dream Cache
+Dream Chisel
 Dream Coat
 Dream Eater
 Dream Fighter
@@ -6635,6 +6645,7 @@ Druid of the Cowl
 Druid of the Spade
 Druid's Call
 Druid's Deliverance
+Druid's Familiar
 Druidic Ritual
 Druidic Satchel
 Drumbellower
@@ -8463,6 +8474,7 @@ Flare
 Flare of Cultivation
 Flare of Denial
 Flare of Faith
+Flare of Fortitude
 Flare of Malice
 Flaring Cinder
 Flaring Flame-Kin
@@ -9182,6 +9194,7 @@ Garruk, Veiled Butcher
 Garza Zol, Plague Queen
 Gas Guzzler
 Gaseous Anomaly
+Gaseous Form
 Gastal Blockbuster
 Gastal Raider
 Gastal Thrillroller
@@ -9404,6 +9417,7 @@ Ghostly Dancers
 Ghostly Flicker
 Ghostly Keybearer
 Ghostly Pilferer
+Ghostly Possession
 Ghostly Prison
 Ghostly Sentinel
 Ghostly Touch
@@ -9418,6 +9432,7 @@ Ghoulcaller's Accomplice
 Ghoulcaller's Bell
 Ghoulcaller's Chant
 Ghoulcaller's Harvest
+Ghoulflesh
 Ghoulish Procession
 Ghoulraiser
 Ghouls' Night Out
@@ -12287,6 +12302,7 @@ Ixalli's Lorekeeper
 Ixhel, Scion of Atraxa
 Ixidor's Will
 Ixidor, Reality Sculptor
+Ixidron
 Iymrith, Desert Doom
 Izoni, Center of the Web
 Izoni, Thousand-Eyed
@@ -12699,6 +12715,7 @@ Kardur, Doomscourge
 Karfell Harbinger
 Karfell Kennel-Master
 Kargan Dragonrider
+Kargan Intimidator
 Kargan Warleader
 Kari Zev's Expertise
 Kari Zev, Skyship Raider
@@ -13147,6 +13164,7 @@ Kolaghan, the Storm's Fury
 Kolinahr Priest
 Koll, the Forgemaster
 Kolodin, Triumph Caster
+Koloth, Tribble Hunter
 Kolvori, God of Kinship
 Koma's Faithful
 Koma, Cosmos Serpent
@@ -13159,6 +13177,7 @@ Kongming's Contraptions
 Konstrari Annex
 Konstrari Charm
 Konstrari Improviser
+Kookus
 Kopala, Warden of Waves
 Kor Aeronaut
 Kor Blademaster
@@ -14204,6 +14223,7 @@ M.O.D.O.K.
 M.O.D.O.K., Evil Intellect
 MACO Strike Team
 MJ, Rising Star
+Ma Chao, Western Warrior
 Maalfeld Twins
 Mabel's Mettle
 Mabel, Bitter Recluse
@@ -14426,6 +14446,7 @@ Mana Tithe
 Mana Vault
 Manabarbs
 Manabond
+Manacles of Decay
 Manaforce Mace
 Manaforge Cinder
 Managorger Hydra
@@ -14451,6 +14472,7 @@ Manifestation Sage
 Manifold Insights
 Manifold Key
 Manifold Mouse
+Mannichi, the Fevered Dream
 Manor Gate
 Manor Skeleton
 Manriki-Gusari
@@ -14775,6 +14797,7 @@ Melek, Reforged Researcher
 Melesse Spirit
 Meletis Astronomer
 Meletis Charlatan
+Melira's Keepers
 Meloku the Clouded Mirror
 Melt Terrain
 Meltdown
@@ -15205,6 +15228,7 @@ Mischievous Chimera
 Mischievous Mystic
 Mischievous Poltergeist
 Mischievous Pup
+Mischievous Quanar
 Mischievous Sneakling
 Misdirection
 Mise
@@ -15652,6 +15676,7 @@ Multani's Decree
 Multani's Harmony
 Multani, Maro-Sorcerer
 Multani, Yavimaya's Avatar
+Multiclass Baldric
 Multiform Wonder
 Multiple Choice
 Multiply by Zero
@@ -16057,6 +16082,7 @@ Nettle Sentinel
 Nettle Swine
 Nettlecyst
 Nettletooth Djinn
+Nettling Curse
 Network Disruptor
 Network Terminal
 Neurok Commando
@@ -16800,6 +16826,7 @@ Order of the Ebon Hand
 Order of the Golden Cricket
 Order of the Mirror
 Order of the Sacred Bell
+Order of the Stars
 Order of the White Shield
 Ordered Migration
 Ordinary Bear
@@ -16827,6 +16854,7 @@ Origin of the Avengers
 Origin of the Hidden Ones
 Origin of the Hulk
 Orim's Prayer
+Orim's Touch
 Orion
 Oriq Loremage
 Oriss, Samite Guardian
@@ -17552,6 +17580,7 @@ Pixie Queen
 Pizza Face, Gastromancer
 Placid Rottentail
 Plagiarize
+Plagon, Lord of the Beach
 Plague Beetle
 Plague Belcher
 Plague Boiler
@@ -17625,6 +17654,7 @@ Plated Sliver
 Plated Spider
 Plated Wurm
 Platinum Angel
+Platinum Emperion
 Platoon Dispenser
 Platypus-Bear
 Plaxcaster Frogling
@@ -17671,6 +17701,7 @@ Pol Jamaar, Illusionist
 Polis Crusher
 Political Trickery
 Pollen Lullaby
+Pollen Remedy
 Pollen-Shield Hare
 Pollenbright Druid
 Polliwallop
@@ -18400,6 +18431,7 @@ Raging Redcap
 Raging Reek
 Raging Regisaur
 Raging River
+Raging Spirit
 Raging Swordtooth
 Ragnar
 Ragnarok, Divine Deliverance
@@ -18980,6 +19012,7 @@ Reluctant Dounguard
 Reluctant Role Model
 Rem Karolus, Stalwart Slayer
 Remand
+Remedy
 Remember the Fallen
 Reminisce
 Remnant Elemental
@@ -19218,6 +19251,7 @@ Reverent Mantra
 Reverent Silence
 Reverse Damage
 Reverse Engineer
+Reverse the Polarity
 Revitalize
 Revitalizing Repast
 Revival // Revenge
@@ -19650,6 +19684,7 @@ Rosecot Knight
 Rosemane Centaur
 Rosethorn Acolyte
 Rosethorn Halberd
+Roshan, Hidden Magister
 Rosie Cotton of South Lane
 Rosnakht, Heir of Rohgahh
 Rot Farm Mortipede
@@ -20073,6 +20108,7 @@ Sandblast
 Sandcrafter Mage
 Sandman's Quicksand
 Sandman, Shifting Scoundrel
+Sandskin
 Sandskitter Outrider
 Sandsower
 Sandstalker Moloch
@@ -20818,6 +20854,7 @@ Serra's Blessing
 Serra's Boon
 Serra's Embrace
 Serra's Guardian
+Serra's Hymn
 Serra's Liturgy
 Serra's Sanctum
 Serrated Arrows
@@ -21412,6 +21449,7 @@ Silverquill Charm
 Silverquill Command
 Silverquill Pledgemage
 Silverquill Silencer
+Silverskin Armor
 Silversmote Ghoul
 Silverstorm Samurai
 Silverstrike
@@ -22253,6 +22291,7 @@ Spectral Cloak
 Spectral Denial
 Spectral Flight
 Spectral Gateguards
+Spectral Grasp
 Spectral Guardian
 Spectral Hunt-Caller
 Spectral Interference
@@ -22285,6 +22324,7 @@ Spell Snuff
 Spell Stutter
 Spell Swindle
 Spell Syphon
+Spellbane Centaur
 Spellbinding Soprano
 Spellbook
 Spellbook Seeker
@@ -22846,6 +22886,7 @@ Stick Together
 Sticky Fingers
 Stickytongue Sentinel
 Stifle
+Stigma Lasher
 Still Life
 Stillmoon Cavalier
 Stillness in Motion
@@ -23829,6 +23870,7 @@ Tattered Drake
 Tattered Haunter
 Tattered Mummy
 Tattered Ratter
+Tatterkite
 Tattermunge Duo
 Tattermunge Maniac
 Tattermunge Witch
@@ -23909,6 +23951,7 @@ Tek
 Tekuthal, Inquiry Dominus
 Tel-Jilad Archers
 Tel-Jilad Chosen
+Tel-Jilad Defiance
 Tel-Jilad Exile
 Tel-Jilad Fallen
 Tel-Jilad Justice
@@ -25030,6 +25073,7 @@ Tower of Coireall
 Tower of Eons
 Tower of Fortunes
 Tower of Murmurs
+Tower of the Magistrate
 Towering Baloth
 Towering Gibbon
 Towering Indrik
@@ -25338,6 +25382,7 @@ Trumpeting Carnosaur
 Trumpeting Gnarr
 Trumpeting Herd
 Trusted Advisor
+Trusted Forcemage
 Trusted Pegasus
 Trustworthy Scout
 Trusty Boomerang
@@ -25869,6 +25914,7 @@ Urza's Chalice
 Urza's Command
 Urza's Factory
 Urza's Guilt
+Urza's Incubator
 Urza's Mine
 Urza's Power Plant
 Urza's Rebuff
@@ -26327,6 +26373,7 @@ Vineglimmer Snarl
 Vinelasher Adept
 Vinelasher Kudzu
 Vinereap Mentor
+Vines of Vastwood
 Vines of the Recluse
 Vineshaper Mystic
 Vineshaper Prodigy
@@ -27454,6 +27501,7 @@ Wolfbriar Elemental
 Wolfcaller's Howl
 Wolfhunter's Quiver
 Wolfir Avenger
+Wolfir Silverheart
 Wolfkin Bond
 Wolfkin Outcast
 Wolfrider's Saddle
@@ -27570,6 +27618,7 @@ Wrench
 Wrench Mind
 Wrenn and Realmbreaker
 Wrenn and Seven
+Wrenn and Six
 Wrenn's Resolve
 Wretched Anurid
 Wretched Banquet
@@ -27595,6 +27644,7 @@ Wu Longbowman
 Wu Scout
 Wu Spy
 Wu Warship
+Wulfgar of Icewind Dale
 Wurm's Tooth
 Wurmcalling
 Wurmcoil Engine
@@ -27624,6 +27674,7 @@ Xerex Strobe-Knight
 Xiahou Dun, the One-Eyed
 Xindi Surveyors
 Xira Arien
+Xorn
 Xu-Ifit, Osteoharmonist
 Xun Yu, Wei Advisor
 Xyston Star Destroyer
@@ -27721,6 +27772,7 @@ Your Temple Is Under Attack
 Youthful Knight
 Youthful Scholar
 Youthful Valkyrie
+Yuan Shao's Infantry
 Yuan Shao, the Indecisive
 Yuan-Ti Fang-Blade
 Yuan-Ti Malison
