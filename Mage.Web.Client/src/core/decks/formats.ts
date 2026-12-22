@@ -4,9 +4,9 @@
  * judge of legality; these rules only shape the builder and the table setup.
  */
 
-export type FormatFamily = 'constructed' | 'commander' | 'highlander' | 'limited' | 'variant';
+type FormatFamily = 'constructed' | 'commander' | 'highlander' | 'limited' | 'variant';
 
-export interface CommandZoneRules {
+interface CommandZoneRules {
   /** what the zone is called in this format */
   label: string;
   /** what one card in it is called */
@@ -94,13 +94,17 @@ export function isCommanderFormat(deckType: string | null | undefined): boolean 
   return formatRules(deckType).commandZone !== null;
 }
 
-/** Formats a deck can be built for, grouped for a menu; Momir Basic needs no deck, Limited only comes from events. */
+export function isVariantFormat(deckType: string | null | undefined): boolean {
+  return formatRules(deckType).family === 'variant';
+}
+
 export function formatMenu(deckTypes: readonly string[]): { label: string; types: string[] }[] {
   const groups: { label: string; test(type: string): boolean }[] = [
     { label: 'Constructed', test: (type) => /^Constructed - /.test(type) && !/Highlander/.test(type) },
     { label: 'Commander', test: (type) => isCommanderFormat(type) },
     { label: 'Singleton', test: (type) => /Highlander/.test(type) },
     { label: 'Block', test: (type) => /^Block Constructed/.test(type) },
+    { label: 'Variant', test: (type) => isVariantFormat(type) },
   ];
   return groups
     .map((group) => ({ label: group.label, types: deckTypes.filter(group.test) }))
@@ -115,6 +119,7 @@ export function gameTypesFor(deckType: string, available: readonly string[]): st
   const rules = formatRules(deckType);
   const own = rules.gameTypes.filter((type) => available.includes(type));
   if (rules.commandZone) return own.length > 0 ? own : available.filter((type) => /Commander|Brawl|Oathbreaker|Leaders/.test(type));
+  if (isVariantFormat(deckType)) return own;
   const plain = available.filter((type) => !/Commander|Brawl|Oathbreaker|Leaders|Momir|Highlander|Pillar/.test(type) || own.includes(type));
   return [...own, ...plain.filter((type) => !own.includes(type))];
 }

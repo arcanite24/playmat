@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canCommand, commanderIdentity, formatMenu, formatRules, gameTypesFor, isCommanderFormat, parseIdentity, withinIdentity } from './formats';
+import { canCommand, commanderIdentity, formatMenu, formatRules, gameTypesFor, isCommanderFormat, isVariantFormat, parseIdentity, withinIdentity } from './formats';
 
 const SERVER_GAME_TYPES = [
   'Two Player Duel', 'Free For All', 'Commander Two Player Duel', 'Commander Free For All', 'Tiny Leaders Two Player Duel',
@@ -24,13 +24,14 @@ describe('formatRules', () => {
 });
 
 describe('formatMenu', () => {
-  it('groups formats and leaves out Limited and Momir', () => {
+  it('groups formats and leaves out Limited', () => {
     const menu = formatMenu(['Constructed - Modern', 'Variant Magic - Commander', 'Variant Magic - Momir Basic', 'Limited', 'Constructed - Canadian Highlander', 'Block Constructed - Theros']);
     expect(menu).toEqual([
       { label: 'Constructed', types: ['Constructed - Modern'] },
       { label: 'Commander', types: ['Variant Magic - Commander'] },
       { label: 'Singleton', types: ['Constructed - Canadian Highlander'] },
       { label: 'Block', types: ['Block Constructed - Theros'] },
+      { label: 'Variant', types: ['Variant Magic - Momir Basic'] },
     ]);
   });
 });
@@ -39,6 +40,12 @@ describe('gameTypesFor', () => {
   it('offers the commander game types for commander decks', () => {
     expect(gameTypesFor('Variant Magic - Commander', SERVER_GAME_TYPES)).toEqual(['Commander Two Player Duel', 'Commander Free For All']);
     expect(gameTypesFor('Variant Magic - Tiny Leaders', SERVER_GAME_TYPES)).toEqual(['Tiny Leaders Two Player Duel']);
+  });
+
+  it('offers only the Momir game types for Momir Basic', () => {
+    expect(isVariantFormat('Variant Magic - Momir Basic')).toBe(true);
+    expect(gameTypesFor('Variant Magic - Momir Basic', SERVER_GAME_TYPES)).toEqual(['Momir Basic Two Player Duel']);
+    expect(gameTypesFor('Variant Magic - Momir Basic', ['Two Player Duel'])).toEqual([]);
   });
 
   it('offers the plain game types for constructed decks', () => {
