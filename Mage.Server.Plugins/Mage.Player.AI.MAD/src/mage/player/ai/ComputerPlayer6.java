@@ -313,6 +313,12 @@ public class ComputerPlayer6 extends ComputerPlayer {
                 ));
                 if (!ability.getTargets().isEmpty()) {
                     for (Target target : ability.getTargets()) {
+                        // A simulated pick made for another player (e.g. Mogg Assassin) must be cleared so the real
+                        // target controller chooses when activateAbility runs.
+                        if (target.getTargetController() != null && !target.getTargetController().equals(this.playerId)) {
+                            target.clearChosen();
+                            continue;
+                        }
                         for (UUID id : target.getTargets()) {
                             target.updateTarget(id, game);
                             if (!target.isNotTarget()) {

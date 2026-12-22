@@ -114,4 +114,27 @@ describe('rememberRevealedHands', () => {
     } as GameView);
     expect([...revealedHandKeySet(afterPlay, ME)]).toEqual([]);
   });
+
+  it('remembers opponent hand cards from lookedAt without marking our own hand as revealed (GH #630)', () => {
+    const probe = view(player(THEM, 4), {
+      lookedAt: [{
+        name: 'Gitaxian Probe [1a2] [1]',
+        cards: { c2: { ...bolt, zone: 'HAND' } },
+      }],
+    } as unknown as Partial<GameView>);
+    let hands = rememberRevealedHands(NO_REVEALED_HANDS, probe);
+    expect(names(hands)).toEqual(['Lightning Bolt']);
+    hands = rememberRevealedHands(hands, view(player(THEM, 5, 29)));
+    expect(names(hands)).toEqual(['Lightning Bolt']);
+
+    // If a lookedAt entry ever refers to our own hand card, never mark it revealed to opponents
+    const myCard: CardView = { id: 'p1', cardId: 'phys1', ownerId: ME, name: 'Plains', zone: 'HAND' };
+    const selfLook = rememberRevealedHands(NO_REVEALED_HANDS, {
+      myPlayerId: ME,
+      myHand: { p1: myCard },
+      players: [player(ME, 1), player(THEM, 5)],
+      lookedAt: [{ name: 'Private Look', cards: { p1: myCard } }],
+    } as GameView);
+    expect([...revealedHandKeySet(selfLook, ME)]).toEqual([]);
+  });
 });

@@ -71,5 +71,9 @@ describe('canCommand', () => {
     expect(canCommand(walker, 'Variant Magic - Brawl')).toBe(true);
     expect(canCommand({ cardTypes: ['INSTANT'] }, 'Variant Magic - Oathbreaker')).toBe(true);
     expect(canCommand({ cardTypes: ['CREATURE'] }, 'Variant Magic - Commander')).toBe(false);
+    expect(canCommand({ cardTypes: ['CREATURE'] }, 'Variant Magic - Freeform Commander')).toBe(true);
+    expect(canCommand({ cardTypes: ['CREATURE'] }, 'Variant Magic - Freeform Unlimited Commander')).toBe(true);
+    expect(canCommand({ superTypes: ['LEGENDARY'], cardTypes: ['ARTIFACT'] }, 'Variant Magic - Freeform Commander')).toBe(true);
+    expect(canCommand({ cardTypes: ['SORCERY'] }, 'Variant Magic - Freeform Commander')).toBe(false);
   });
 });

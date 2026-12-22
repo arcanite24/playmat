@@ -62,9 +62,12 @@ export function revealGroups(view: GameView | null | undefined): RevealGroup[] {
   // it as a look on every update, which would only flash a strip
   const myTop = (view.players ?? []).find((player) => player.playerId === view.myPlayerId)?.topCard?.id;
   for (const looked of view.lookedAt ?? []) {
-    const cards = Object.entries(looked.cards ?? {}).map(([id, simple]): CardView => {
-      const cardId = simple.id ?? id;
-      return known.get(cardId) ?? { id: cardId, expansionSetCode: simple.expansionSetCode, cardNumber: simple.cardNumber, usesVariousArt: simple.usesVariousArt };
+    const cards = Object.entries(looked.cards ?? {}).map(([id, entry]): CardView => {
+      const cardId = entry.id ?? id;
+      const full = entry as CardView;
+      const knownCard = known.get(cardId);
+      if (knownCard) return { ...knownCard, ...full, id: cardId };
+      return { ...full, id: cardId, expansionSetCode: entry.expansionSetCode, cardNumber: entry.cardNumber, usesVariousArt: entry.usesVariousArt };
     });
     if (cards.length === 0 || (myTop && cards.every((card) => card.id === myTop))) continue;
     groups.push({

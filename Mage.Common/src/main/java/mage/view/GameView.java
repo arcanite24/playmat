@@ -14,6 +14,7 @@ import mage.designations.Designation;
 import mage.game.ExileZone;
 import mage.game.Game;
 import mage.game.GameState;
+import mage.game.LookedAt;
 import mage.game.combat.CombatGroup;
 import mage.game.command.Dungeon;
 import mage.game.command.Emblem;
@@ -197,8 +198,9 @@ public class GameView implements Serializable {
             revealed.add(new RevealedView(name, state.getRevealed().get(name), game));
         }
         if (this.myPlayerId != null) {
-            for (String name : state.getLookedAt(this.myPlayerId).keySet()){
-                lookedAt.add(new LookedAtView(name, state.getLookedAt(this.myPlayerId).get(name), game));
+            LookedAt myLookedAt = state.getLookedAt(this.myPlayerId);
+            for (String name : myLookedAt.keySet()) {
+                lookedAt.add(new LookedAtView(name, myLookedAt.get(name), game, myLookedAt));
             }
         }
         for (String name : state.getCompanion().keySet()) {

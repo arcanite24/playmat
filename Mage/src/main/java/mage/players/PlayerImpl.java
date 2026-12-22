@@ -2004,6 +2004,7 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public void lookAtCards(String titleSuffix, Card card, Game game) {
         game.getState().getLookedAt(this.playerId).add(titleSuffix, card);
+        game.getState().getLookedAt(this.playerId).noteZone(card, game);
         game.fireUpdatePlayersEvent();
     }
 
@@ -2015,6 +2016,7 @@ public abstract class PlayerImpl implements Player, Serializable {
     @Override
     public void lookAtCards(Ability source, String titleSuffix, Cards cards, Game game) {
         game.getState().getLookedAt(this.playerId).add(CardUtil.createObjectRelatedWindowTitle(source, game, titleSuffix), cards);
+        game.getState().getLookedAt(this.playerId).noteZones(cards, game);
         game.fireUpdatePlayersEvent();
     }
 

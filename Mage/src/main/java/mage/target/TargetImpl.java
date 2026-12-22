@@ -2,6 +2,7 @@ package mage.target;
 
 import mage.MageObject;
 import mage.abilities.Ability;
+import mage.abilities.keyword.EquipAbility;
 import mage.cards.Card;
 import mage.cards.Cards;
 import mage.constants.AbilityType;
@@ -921,9 +922,10 @@ public abstract class TargetImpl implements Target {
                     }
                 }
 
-                // If you control (or own the card) the target, check if it's one of the feel-bad effects.
+                // If you control (or own the card) the target, check if it's one of the feel-bad effects or Equip.
                 if (targetingOwnThing) {
-                    if (abilityText.contains("discard")
+                    if (source instanceof EquipAbility
+                            || abilityText.contains("discard")
                             || abilityText.contains("sacrifice")
                             || abilityText.contains("destroy")
                             || abilityText.contains("exile")) {

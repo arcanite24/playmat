@@ -363,7 +363,7 @@ function PrintingOption({ card, onPick }: { card: CardView; onPick(): void }) {
   );
 }
 
-const COMMANDER_FORMATS = /^Variant Magic - (Commander|Duel Commander|MTGO 1v1 Commander|Brawl|Oathbreaker|Freeform Commander|Penny Dreadful Commander|Tiny Leaders|Centurion Commander)$/;
+const COMMANDER_FORMATS = /^Variant Magic - (Commander|Duel Commander|MTGO 1v1 Commander|Brawl|Oathbreaker|Freeform Commander|Freeform Unlimited Commander|Penny Dreadful Commander|Tiny Leaders|Centurion Commander)$/;
 
 function PreviewStep({ flow, draft, onDone }: { flow: Flow; draft: ImportDraft; onDone(): void }) {
   const navigate = useNavigate();

@@ -12,4 +12,10 @@ describe('cleanText', () => {
     expect(cleanText('Draw a card , then discard .')).toBe('Draw a card, then discard.');
     expect(cleanText('Choose a number from 0 to .5')).toBe('Choose a number from 0 to .5');
   });
+
+  it('preserves boundary spaces when trim is false (GH #629)', () => {
+    expect(cleanText(' draws a card', false)).toBe(' draws a card');
+    expect(cleanText(' casts ', false)).toBe(' casts ');
+    expect(cleanText(' from Evolving Wilds [a16] ', false)).toBe(' from Evolving Wilds ');
+  });
 });

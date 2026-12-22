@@ -44,10 +44,19 @@ export function rememberRevealedHands(previous: RevealedHands, view: GameView): 
     addSeen(player.graveyard);
     addSeen(player.exile);
   }
-  // the reveals still listed, each card with the zone it was revealed from
-  const revealed: { key: string; card: CardView }[] = [];
+  // the reveals still listed (and looked-at cards from opponent hands), each card with the zone it came from
+  const revealed: { key: string; card: CardView; privateLook?: boolean }[] = [];
   for (const group of view.revealed ?? []) {
     for (const [id, card] of Object.entries(group.cards ?? {})) revealed.push({ key: physicalId(card, id), card: { ...card, id: card.id ?? id } });
+  }
+  for (const group of view.lookedAt ?? []) {
+    for (const [id, entry] of Object.entries(group.cards ?? {})) {
+      const card = entry as CardView;
+      // Only opponent cards looked at by this player stay visible; never mark our own hand as revealed to opponents.
+      if (card.ownerId && card.ownerId !== view.myPlayerId && card.zone === 'HAND') {
+        revealed.push({ key: physicalId(card, id), card: { ...card, id: card.id ?? id }, privateLook: true });
+      }
+    }
   }
   const listed = new Set(revealed.map(({ key }) => key));
 
@@ -79,8 +88,8 @@ export function rememberRevealedHands(previous: RevealedHands, view: GameView): 
           forgotten.add(key);
         }
       }
-      for (const { key, card } of revealed) {
-        if (card.ownerId !== playerId || card.zone !== 'HAND' || !exactHand.has(key) || forgotten.has(key)) continue;
+      for (const { key, card, privateLook } of revealed) {
+        if (privateLook || card.ownerId !== playerId || card.zone !== 'HAND' || !exactHand.has(key) || forgotten.has(key)) continue;
         if (!cards.has(key)) cards.set(key, card);
       }
       next.set(playerId, { cards, handCount, inPublic, forgotten });

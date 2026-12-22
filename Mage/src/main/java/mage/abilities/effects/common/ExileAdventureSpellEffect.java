@@ -95,6 +95,7 @@ class AdventureCastFromExileEffect extends AsThoughEffectImpl {
             this.discard();
         } else if (objectId.equals(targetId)
                 && affectedControllerId.equals(source.getControllerId())
+                && adventureExileZone != null
                 && adventureExileZone.contains(objectId)) {
             Card card = game.getCard(objectId);
             return card != null;
