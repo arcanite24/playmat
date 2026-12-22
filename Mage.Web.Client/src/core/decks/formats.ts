@@ -151,5 +151,8 @@ export function canCommand(card: { superTypes?: string[]; cardTypes?: string[]; 
   if (/can be your commander/i.test(rules)) return true;
   if (deckType === 'Variant Magic - Oathbreaker') return types.includes('PLANESWALKER') || types.includes('INSTANT') || types.includes('SORCERY');
   if (deckType === 'Variant Magic - Brawl' && legendary && types.includes('PLANESWALKER')) return true;
+  if (deckType === 'Variant Magic - Freeform Commander' || deckType === 'Variant Magic - Freeform Unlimited Commander') {
+    return types.includes('CREATURE') || legendary;
+  }
   return legendary && types.includes('CREATURE');
 }

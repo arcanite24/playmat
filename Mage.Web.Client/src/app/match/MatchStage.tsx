@@ -76,6 +76,7 @@ import { useMatchZoomKeys } from './matchZoomKeys';
 import { Hand } from './Hand';
 import './matchMessages';
 import { useMatchUi } from './matchUi';
+import { isTriggerOrderPrompt } from '../../core/game/autoAnswer';
 import { promptSourceId } from '../../core/game/promptSource';
 import { abilityChooserSource } from '../../core/game/prompt';
 import { useGameCues } from './useGameCues';
@@ -626,9 +627,12 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     () => (interaction.mode === 'target' && !pregamePick ? offBoardTargets(view, clickable) : null),
     [interaction.mode, pregamePick, view, clickable],
   );
+  const isAbilityPick = prompt?.kind === 'target' && (prompt.options.queryType === 'PICK_ABILITY' || isTriggerOrderPrompt(prompt));
   const pickerCards = interaction.mode === 'pickCards' && prompt?.kind === 'target' && prompt.cards
     ? Object.values(prompt.cards)
-    : choosingFromHand ? hand : offBoard;
+    : isAbilityPick && prompt?.kind === 'target' && prompt.targets.length > 0
+      ? prompt.targets.map((id) => ({ id, name: 'Ability', isAbility: true } as CardView))
+      : choosingFromHand ? hand : offBoard;
   const canAct = mode === 'play' && !state.gameOver;
   // several opponents: the server asks what each attacker attacks
   const defenders = useMemo(() => (canAct && !awaitingServer ? defenderChoice(prompt, view) : null), [canAct, awaitingServer, prompt, view]);

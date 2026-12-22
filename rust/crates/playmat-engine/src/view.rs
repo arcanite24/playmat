@@ -570,16 +570,9 @@ fn looked_at_view(game: &Game, seat: Seat) -> Vec<Value> {
             let mut cards = Map::new();
             for c in &l.cards {
                 let rf = reference(game, *c);
-                let full = card_view(game, *c, &rf, true);
-                let mut v = Map::new();
-                v.insert("id".into(), json!(rf));
-                for k in ["expansionSetCode", "cardNumber", "usesVariousArt"] {
-                    v.insert(k.into(), full.get(k).cloned().unwrap_or(Value::Null));
-                }
-                v.insert("gameObject".into(), json!(false));
-                v.insert("isChoosable".into(), json!(false));
-                v.insert("isSelected".into(), json!(false));
-                cards.insert(rf, Value::Object(v));
+                let mut v = card_view(game, *c, &rf, true);
+                v["zone"] = json!(zone_name(game.obj(*c).zone));
+                cards.insert(rf, v);
             }
             json!({"name": name, "cards": cards})
         })

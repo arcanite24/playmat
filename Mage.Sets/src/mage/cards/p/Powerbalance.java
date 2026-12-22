@@ -65,7 +65,10 @@ class PowerbalanceEffect extends OneShotEffect {
         Player controller = game.getPlayer(source.getControllerId());
         Permanent sourcePermanent = game.getPermanentOrLKIBattlefield(source.getSourceId());
         if (controller != null && sourcePermanent != null) {
-            Spell spell = (Spell) game.getStack().getStackObject(getTargetPointer().getFirst(game, source));
+            Spell spell = game.getSpellOrLKIStack(getTargetPointer().getFirst(game, source));
+            if (spell == null && getValue("spellCast") instanceof Spell) {
+                spell = (Spell) getValue("spellCast");
+            }
             if (spell != null) {
                 Card topcard = controller.getLibrary().getFromTop(game);
                 if (topcard != null) {

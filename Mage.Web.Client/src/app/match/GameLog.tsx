@@ -452,7 +452,7 @@ const LogLine = memo(function LogLine({ entry, cards }: { entry: LogEntry; cards
 function Segment({ segment, cards }: { segment: LogSegment; cards: { current: Map<string, CardView> } }) {
   const setZoom = useMatchUi((state) => state.setZoom);
   const openDetail = useMatchUi((state) => state.openDetail);
-  if (segment.kind === 'text') return <PromptText text={segment.text} />;
+  if (segment.kind === 'text') return <PromptText text={segment.text} preserveSpaces />;
   if (segment.kind === 'player') return <span className={styles.player}>{segment.name}</span>;
   // looked up when used: the card may have moved since the line was written
   const find = () => findLogCard(cards.current, segment);

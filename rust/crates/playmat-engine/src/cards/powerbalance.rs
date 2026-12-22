@@ -29,6 +29,12 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(top) = game.player(controller).library.first().copied() else {
         return Some(());
     };
+    game.revealed.push(crate::state::Revealed {
+        source: cx.source_id(),
+        zcc: cx.source.1,
+        paren: false,
+        cards: vec![(top, Zone::Library)],
+    });
     log::inform(game, format!("{} reveals {}", game.obj(cx.source_id()).name(), log::object(game, top)));
     let top_mv = game.obj(top).def.cost.mana_value() as i32;
     if top_mv == spell_mv {

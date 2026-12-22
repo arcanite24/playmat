@@ -161,4 +161,67 @@ describe('autoPlayerTargetPick', () => {
     expect(autoPlayerTargetPick(sib, duelView(['Target player draws two cards and loses 2 life.']), 'me')).toBe('me');
     expect(autoPlayerTargetPick(sib, duelView(['Target player draws two cards and loses 2 life.'], {}, 2), 'me')).toBeNull();
   });
+
+  it('keeps self-mill and library-to-graveyard target player prompts manual (GH #627)', () => {
+    const pick = target(['me', 'opp'], { text: 'Select target player', required: false, options: { targetOutcome: 'bad' } });
+    // Balustrade Spy
+    expect(autoPlayerTargetPick(pick, duelView(['Target player reveals cards from the top of their library until they reveal a land card, then puts those cards into their graveyard.']), 'me')).toBeNull();
+    // Atrocious Experiment
+    expect(autoPlayerTargetPick(pick, duelView(['Target player mills two cards and draws two cards.']), 'me')).toBeNull();
+    // Scavenger's Talent
+    expect(autoPlayerTargetPick(pick, duelView(['Target player mills three cards.']), 'me')).toBeNull();
+    // Glimpse the Unthinkable
+    expect(autoPlayerTargetPick(pick, duelView(['Target player mills ten cards.']), 'me')).toBeNull();
+    // Pure target opponent still auto-picks opponent
+    const oppOnly = target(['opp'], { text: 'Select target opponent', required: false });
+    expect(autoPlayerTargetPick(oppOnly, duelView(['Target opponent mills four cards.']), 'me')).toBe('opp');
+  });
+});
+
+describe('trigger ordering and identical replacement effects', () => {
+  it('never auto-picks from Pick triggered ability prompts (Ko-fi)', () => {
+    const prompt = target(['a1', 'a2'], {
+      text: 'Pick triggered ability (goes to the stack first)',
+      options: { queryType: 'PICK_ABILITY' },
+      cards: {
+        a1: { id: 'a1', name: 'Ability', rules: ['Whenever you cast an enchantment spell, gain 1 life and draw a card.'] },
+        a2: { id: 'a2', name: 'Ability', rules: ['At the beginning of each main phase, add mana.'] },
+      },
+    });
+    expect(identicalPick(prompt, undefined)).toBeNull();
+  });
+
+  it('auto-picks identical replacement-effect choices ignoring [hex] ids (GH #645)', () => {
+    const prompt: Prompt = {
+      ...base,
+      text: 'Choose replacement effect to resolve first',
+      kind: 'chooseChoice',
+      choice: {
+        required: true,
+        specialEnabled: true,
+        message: 'Choose replacement effect to resolve first',
+        keyChoices: {
+          k1: 'Echoes of Eternity [a1b]: copy that spell',
+          k2: 'Echoes of Eternity [c2d]: copy that spell',
+        },
+      },
+    };
+    expect(singleChoice(prompt)).toEqual({ type: 'string', value: 'k1' });
+
+    const different: Prompt = {
+      ...base,
+      text: 'Choose replacement effect to resolve first',
+      kind: 'chooseChoice',
+      choice: {
+        required: true,
+        specialEnabled: true,
+        message: 'Choose replacement effect to resolve first',
+        keyChoices: {
+          k1: 'Echoes of Eternity [a1b]: copy that spell',
+          k2: 'Doubling Season [e3f]: create twice that many tokens',
+        },
+      },
+    };
+    expect(singleChoice(different)).toBeNull();
+  });
 });

@@ -1,4 +1,6 @@
 import type { CardView, GameView, PermanentView } from '../../protocol/generated/views';
+import { cleanText } from '../../app/ui/text';
+import { isStackAbility } from './cards';
 import type { Command } from './interaction';
 import { abilityChooserSource, stripMarkup, type Prompt } from './prompt';
 import { promptSourceId } from './promptSource';
@@ -43,9 +45,15 @@ export function singleChoice(prompt: Prompt | null | undefined, view?: GameView 
   }
   if (prompt?.kind === 'chooseChoice' && prompt.choice.required) {
     if (MULTI_OR_OPTIONAL_TEXT.test(prompt.text)) return null;
-    const keyed = Object.keys(prompt.choice.keyChoices ?? {});
-    const values = keyed.length > 0 ? keyed : prompt.choice.choices ?? [];
+    const keyed = Object.entries(prompt.choice.keyChoices ?? {});
+    const values = keyed.length > 0 ? keyed.map(([key]) => key) : prompt.choice.choices ?? [];
     if (values.length === 1 && !CONTROL_CHOICE.test(values[0].trim())) return { type: 'string', value: values[0] };
+    // Auto-pick when a replacement-effect order prompt has 2+ identical options (e.g. multiple Echoes of Eternity)
+    const isReplacement = !!prompt.choice.specialEnabled || /choose replacement effect/i.test(prompt.choice.message ?? prompt.text);
+    if (isReplacement && keyed.length >= 2) {
+      const normalized = new Set(keyed.map(([, label]) => cleanText(stripMarkup(label)).toLowerCase()));
+      if (normalized.size === 1) return { type: 'string', value: keyed[0][0] };
+    }
   }
   return null;
 }
@@ -67,8 +75,12 @@ export function permanentKind(permanent: PermanentView, controllerId: string | u
   ]);
 }
 
-/** Cards off the battlefield are told apart by name and printing. */
+/** Cards off the battlefield are told apart by name and printing; stack abilities include source name and rules text. */
 export function cardKind(card: CardView): string {
+  if (isStackAbility(card)) {
+    const sourceName = card.sourceCard?.name ?? card.name ?? '';
+    return JSON.stringify(['ability', sourceName, (card.rules ?? []).join('|')]);
+  }
   return JSON.stringify(['card', card.name, card.expansionSetCode ?? null]);
 }
 
@@ -93,6 +105,7 @@ function kinds(prompt: Extract<Prompt, { kind: 'target' }>, view: GameView | nul
  */
 export function identicalPick(prompt: Prompt | null | undefined, view: GameView | null | undefined): string | null {
   if (prompt?.kind !== 'target' || !prompt.required || prompt.doneLabel) return null;
+  if (prompt.options.queryType === 'PICK_ABILITY' || (prompt.cards !== null && prompt.options.queryType === undefined && /^Pick triggered ability/i.test(prompt.text))) return null;
   if (prompt.chosen.length > 0 && MULTI_OR_OPTIONAL_TEXT.test(prompt.text)) return null;
   const open = prompt.targets.filter((id) => !prompt.chosen.includes(id));
   // Picking among identical options requires at least two choices; a single remaining option must stay manual
@@ -149,7 +162,6 @@ const HARMFUL_PLAYER_RULES = [
   /\b(?:target|that) (?:player|opponent)\b[^.]*\bloses?\b[^.]*\blife\b/i,
   /\b(?:target|that) (?:player|opponent)\b[^.]*\bdiscards?\b/i,
   /\b(?:target|that) (?:player|opponent)\b[^.]*\bsacrifices?\b/i,
-  /\b(?:target|that) (?:player|opponent)\b[^.]*\bmills?\b/i,
   /\b(?:target|that) (?:player|opponent) reveals? their hand\b/i,
   /\blook at target (?:player|opponent)'s hand\b/i,
   /\b(?:target|that) (?:player|opponent) exiles?\b/i,
@@ -210,6 +222,12 @@ export function classifyPlayerTargetDirection(
     && /\bloses?\b[^.]*\blife\b/i.test(rulesText);
   if (drawAndLoseLife) {
     return opponentLife !== undefined && opponentLife <= 4 ? null : 'self';
+  }
+
+  // Self-mill and library-to-graveyard effects targeting "target player" are often used on yourself (Balustrade Spy,
+  // Atrocious Experiment, Scavenger's Talent), so keep them manual even when the server marks the outcome as bad.
+  if (/\b(?:target|that) player\b[^.]*(?:\bmills?\b|\bputs? (?:those|the top|cards)[^.]*into their graveyard\b|\breveals? cards from the top of their library\b)/i.test(rulesText)) {
+    return null;
   }
 
   if (serverOutcome === 'good') {

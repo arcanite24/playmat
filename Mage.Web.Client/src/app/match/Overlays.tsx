@@ -410,11 +410,13 @@ function ChoiceList({ prompt, onCommand, sourceId, peeking, onPeekChange }: { pr
     ? [...entries].sort((a, b) => (choice.sortData![a.value] ?? 0) - (choice.sortData![b.value] ?? 0))
     : entries;
   const [query, setQuery] = useState('');
+  const [remember, setRemember] = useState(false);
   const filtered = useMemo(
     () => sorted.filter((entry) => stripMarkup(entry.label).toLowerCase().includes(query.trim().toLowerCase())),
     [sorted, query],
   );
   const title = stripMarkup(choice.message) || prompt.text || 'Choose one';
+  const canRemember = !!choice.specialEnabled || /choose replacement effect/i.test(title);
   if (isDungeonChoice(choice)) {
     return <DungeonChooser title={title} names={sorted.map((entry) => entry.value)} onCommand={onCommand} peeking={peeking} onPeekChange={onPeekChange} />;
   }
@@ -433,17 +435,25 @@ function ChoiceList({ prompt, onCommand, sourceId, peeking, onPeekChange }: { pr
       )}
       <div className={[styles.options, entries.length > 8 ? styles.optionsScroll : ''].join(' ')}>
         {filtered.map((entry, index) => (
-          <button key={entry.value} data-choice type="button" className={styles.option} onClick={() => onCommand({ type: 'string', value: entry.value })}>
+          <button key={entry.value} data-choice type="button" className={styles.option} onClick={() => onCommand({ type: 'string', value: canRemember && remember ? `#${entry.value}` : entry.value })}>
             {index < 10 && <span className={styles.optionKey} aria-hidden="true">{(index + 1) % 10}</span>}
             <span><PromptText text={stripMarkup(entry.label)} /></span>
           </button>
         ))}
       </div>
-      {!choice.required && (
+      {(canRemember || !choice.required) && (
         <footer className={styles.panelFoot}>
-          <KeyTip keys="Esc / Alt+1">
-            <Button data-secondary data-cancel variant="quiet" onClick={() => onCommand({ type: 'string', value: '' })}>Skip{hints && <kbd aria-hidden="true">Alt+1</kbd>}</Button>
-          </KeyTip>
+          {canRemember && (
+            <label className={styles.panelText} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginRight: 'auto', cursor: 'pointer' }}>
+              <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+              <span>{choice.specialText || 'Remember this choice'}</span>
+            </label>
+          )}
+          {!choice.required && (
+            <KeyTip keys="Esc / Alt+1">
+              <Button data-secondary data-cancel variant="quiet" onClick={() => onCommand({ type: 'string', value: '' })}>Skip{hints && <kbd aria-hidden="true">Alt+1</kbd>}</Button>
+            </KeyTip>
+          )}
         </footer>
       )}
     </PanelShell>

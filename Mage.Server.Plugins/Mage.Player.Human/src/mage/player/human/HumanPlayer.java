@@ -701,16 +701,12 @@ public class HumanPlayer extends PlayerImpl {
             );
         });
 
-        // if same choices then select first
-        int differentChoices = 0;
-        String lastChoice = "";
+        // if same choices then select first (ignoring object short ids like [a1b] so identical copies match)
+        Set<String> distinctChoices = new HashSet<>();
         for (String value : replacementEffectChoice.getKeyChoices().values()) {
-            if (!lastChoice.equalsIgnoreCase(value)) {
-                lastChoice = value;
-                differentChoices++;
-            }
+            distinctChoices.add(prepareReplacementText(value, true).toLowerCase(Locale.ENGLISH));
         }
-        if (differentChoices <= 1) {
+        if (distinctChoices.size() <= 1) {
             return 0;
         }
 

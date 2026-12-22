@@ -49,7 +49,7 @@ FROM rust:1.94-slim-bookworm AS gateway
 WORKDIR /src
 COPY rust/ .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    cargo build --release --locked -p playmat-gateway -p playmat-ai --bin playmat-gateway --bin playmat-ai-bridge \
+    CARGO_BUILD_JOBS=2 cargo build --release --locked -p playmat-gateway -p playmat-ai --bin playmat-gateway --bin playmat-ai-bridge \
  && cp target/release/playmat-gateway target/release/playmat-ai-bridge /usr/local/bin/
 
 FROM ${JAVA_IMAGE}

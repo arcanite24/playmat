@@ -91,7 +91,14 @@ public class CardsView extends LinkedHashMap<UUID, CardView> {
                     if (sourceObject == null) {
                         sourceObject = game.getLastKnownInformation(ability.getSourceId(), Zone.BATTLEFIELD);
                     }
-                    isPermanent = true;
+                    if (sourceObject == null) {
+                        sourceObject = game.getCard(ability.getSourceId());
+                    }
+                    if (sourceObject == null) {
+                        sourceObject = game.getObject(ability.getSourceId());
+                    }
+                    isPermanent = sourceObject instanceof Permanent;
+                    isCard = !isPermanent && sourceObject instanceof Card;
                     break;
                 case STACK:
                 case HAND: // Miracle
@@ -127,12 +134,20 @@ public class CardsView extends LinkedHashMap<UUID, CardView> {
                     }
                     break;
             }
-            if (sourceObject != null) {
+            if (sourceObject == null && abilityView == null) {
+                sourceObject = game.getCard(ability.getSourceId());
+                if (sourceObject == null) {
+                    sourceObject = game.getObject(ability.getSourceId());
+                }
+                isPermanent = sourceObject instanceof Permanent;
+                isCard = !isPermanent && sourceObject instanceof Card;
+            }
+            if (sourceObject != null || abilityView != null) {
                 if (abilityView == null) {
                     CardView sourceCardView;
-                    if (isPermanent) {
+                    if (isPermanent && sourceObject instanceof Permanent) {
                         sourceCardView = new CardView((Permanent) sourceObject, game);
-                    } else if (isCard) {
+                    } else if (isCard && sourceObject instanceof Card) {
                         sourceCardView = new CardView((Card) sourceObject, game);
                     } else {
                         sourceCardView = new CardView(sourceObject, game);
@@ -171,6 +186,9 @@ public class CardsView extends LinkedHashMap<UUID, CardView> {
                     }
                 }
                 this.put(ability.getId(), abilityView);
+            } else {
+                // Never drop an ability whose source object is no longer resolvable, or PICK_ABILITY prompts can soft-lock.
+                this.put(ability.getId(), new AbilityView(ability, "Ability", null));
             }
         }
 

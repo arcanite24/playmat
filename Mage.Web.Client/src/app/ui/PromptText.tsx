@@ -6,8 +6,8 @@ import { cleanText } from './text';
  * Server text with its mana symbols drawn ("Pay {G}{1}") and internal object ids ("[32a]") removed.
  * Expects text already stripped of markup.
  */
-export function PromptText({ text }: { text: string }) {
-  const clean = cleanText(text);
+export function PromptText({ text, preserveSpaces = false }: { text: string; preserveSpaces?: boolean }) {
+  const clean = cleanText(text, !preserveSpaces);
   const parts = clean.split(/(\{[^}]+\})/g).filter(Boolean);
   return (
     <>

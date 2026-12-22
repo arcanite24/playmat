@@ -11366,7 +11366,13 @@ fn choose_target_in(
         }
     }
     let rule = rule.to_lowercase();
-    let feel_bad = ["discard", "sacrifice", "destroy", "exile"].iter().any(|w| rule.contains(w));
+    let is_equip = rule.starts_with("equip ")
+        || game.stack.last().is_some_and(|i| {
+            i.ability.is_some_and(|(idx, _)| {
+                matches!(game.obj(i.card).def.abilities.get(idx), Some(AbilityDef::EquipAbility { .. }))
+            })
+        });
+    let feel_bad = is_equip || ["discard", "sacrifice", "destroy", "exile"].iter().any(|w| rule.contains(w));
     let mut chosen: Vec<Target> = Vec::new();
     let mut selected = false;
     let mut added_in_prompt = false;
@@ -37913,5 +37919,105 @@ mod tests {
         play(&mut game, &mut d2, 0, ent);
         assert!(d2.asked, "must show ChooseAbility instead of auto-cycling while a spell is on the stack");
         assert_eq!(game.obj(ent).zone, Zone::Hand, "cancelling must keep Generous Ent in hand");
+    }
+
+    #[test]
+    fn equip_does_not_auto_target_at_level_one() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        let bear = on_battlefield(&mut game, &db, "Bear Cub", 0);
+        let sword = on_battlefield(&mut game, &db, "Short Sword", 0);
+        let equip_idx = game
+            .obj(sword)
+            .def
+            .abilities
+            .iter()
+            .position(|a| matches!(a, AbilityDef::EquipAbility { .. }))
+            .expect("Shortsword has Equip");
+        let target_def = match &game.obj(sword).def.abilities[equip_idx] {
+            AbilityDef::EquipAbility { .. } => TargetDef::TargetPermanent {
+                min: 1,
+                max: 1,
+                filter: crate::card::Filter::of(vec![
+                    Pred::Type { t: CardType::Creature },
+                    Pred::Controller { who: "you".into() },
+                ]),
+                distribute: None,
+                x_count: false,
+                count: None,
+            },
+            _ => unreachable!(),
+        };
+
+        struct TargetWatcher {
+            asked: bool,
+            bear: ObjId,
+        }
+        impl Decider for TargetWatcher {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                if matches!(q, Query::Target { .. }) {
+                    self.asked = true;
+                    return Answer::Obj(self.bear);
+                }
+                Answer::Stop
+            }
+        }
+
+        // Level 1: must prompt even when only one creature is legal
+        game.player_mut(0).auto_target_off = false;
+        game.player_mut(0).auto_target_all = false;
+        let mut d1 = TargetWatcher { asked: false, bear };
+        let res1 = choose_target(&mut game, &mut d1, 0, &target_def, Some(sword), "Equip {1}", true);
+        assert!(d1.asked, "Equip must prompt at auto_target_level=1");
+        assert_eq!(res1, Some(vec![Target::Obj(bear)]));
+
+        // Level 2: still auto-targets
+        game.player_mut(0).auto_target_all = true;
+        let mut d2 = TargetWatcher { asked: false, bear };
+        let res2 = choose_target(&mut game, &mut d2, 0, &target_def, Some(sword), "Equip {1}", true);
+        assert!(!d2.asked, "Equip should still auto-choose at auto_target_level=2");
+        assert_eq!(res2, Some(vec![Target::Obj(bear)]));
+    }
+
+    #[test]
+    fn powerbalance_reveals_top_card_into_revealed_view() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        let pb = on_battlefield(&mut game, &db, "Powerbalance", 0);
+        let top = game.create_obj(db.get("Bear Cub").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library.insert(0, top);
+        let opp_spell = game.create_obj(db.get("Runeclaw Bear").unwrap(), 1, Zone::Stack);
+        Arc::make_mut(&mut game.stack).push(StackItem::spell(opp_spell, 1));
+        let mut item = StackItem::spell(pb, 0);
+        item.targets = vec![vec![Target::Obj(opp_spell)]];
+        let cx = cards::EffectCx {
+            item: &item,
+            legal: &item.targets,
+            source: (pb, game.obj(pb).zcc),
+            args: &[],
+            tokens: &[],
+            effects: &[],
+            filters: &[],
+        };
+        struct DeclineAll;
+        impl Decider for DeclineAll {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::YesNo { .. } => Answer::Bool(false),
+                    _ => Answer::Stop,
+                }
+            }
+        }
+        let mut d = DeclineAll;
+        let Some(cards::Handler { hook: cards::Hook::Effect(f), .. }) = cards::find("Powerbalance.PowerbalanceEffect")
+        else {
+            panic!("Powerbalance handler must be registered");
+        };
+        let ran = f(&mut game, &mut d, &cx);
+        assert_eq!(ran, Some(()));
+        assert!(
+            game.revealed.iter().any(|r| r.cards.iter().any(|(id, z)| *id == top && *z == Zone::Library)),
+            "Powerbalance must push the revealed top card into game.revealed"
+        );
     }
 }
