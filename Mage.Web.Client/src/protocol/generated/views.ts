@@ -170,12 +170,20 @@ export interface BatchJob {
     nameA?: string;
     nameB?: string;
     result?: JobResult;
+    seatNames?: string[];
     seed?: number;
     skillA?: number;
     skillB?: number;
     started?: number;
     status?: string;
     user?: string;
+}
+
+export interface BatchSeat {
+    ai?: string;
+    deck?: DeckCardLists;
+    name?: string;
+    skill?: number;
 }
 
 export interface BatchStatus {
@@ -1617,6 +1625,7 @@ export interface GameRecord {
     first?: string;
     lifeA?: number;
     lifeB?: number;
+    lifeBySeat?: number[];
     mined?: number;
     n?: number;
     replayId?: string;
@@ -1761,6 +1770,7 @@ export interface JobResult {
     turns?: number;
     winsA?: number;
     winsB?: number;
+    winsBySeat?: number[];
 }
 
 export interface JobSpec {
@@ -1769,6 +1779,7 @@ export interface JobSpec {
     deckA?: DeckCardLists;
     deckB?: DeckCardLists;
     deckType?: string;
+    extraSeats?: BatchSeat[];
     gameType?: string;
     games?: number;
     keepReplays?: number;

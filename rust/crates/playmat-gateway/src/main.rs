@@ -103,6 +103,7 @@ async fn main() {
         sessions.clone(),
         lobby.clone(),
         games.clone(),
+        config.java_url.is_some(),
     )
     .await
     .expect("solo manager");

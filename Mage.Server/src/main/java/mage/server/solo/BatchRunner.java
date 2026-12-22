@@ -3,6 +3,7 @@ package mage.server.solo;
 import com.google.gson.Gson;
 import mage.cards.decks.Deck;
 import mage.cards.decks.DeckCardLists;
+import mage.constants.MultiplayerAttackOption;
 import mage.constants.PhaseStep;
 import mage.constants.RangeOfInfluence;
 import mage.game.Game;
@@ -23,6 +24,7 @@ import org.apache.log4j.Logger;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,10 +36,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 /**
  * AI-against-AI games in the background (S004): a player (or a mode, such as a deck simulator) asks for so many
- * games between two decks, and the runner plays them, a few at a time, and keeps score. Every game is seeded, so a
+ * games between decks, and the runner plays them, a few at a time, and keeps score. Every game is seeded, so a
  * surprising one can be played again. Jobs live in {@link SoloStore}: they survive a restart and carry on.
  * <p>
  * Staff set how many games run at once (0 stops the runner) and how many games a player may ask for in a day.
@@ -56,6 +59,8 @@ public final class BatchRunner {
 
     public static final int MAX_GAMES_PER_JOB = 500;
     public static final int MAX_TURNS = 60;
+    public static final int MAX_SEATS = 6;
+    private static final String COMMANDER_POD = "Commander Free For All";
     /** a player's jobs waiting or running at once */
     public static final int MAX_OPEN_JOBS = 3;
     static final long GAME_TIMEOUT_MS = TimeUnit.MINUTES.toMillis(15);
@@ -71,6 +76,8 @@ public final class BatchRunner {
         /** each side's AI (S044): COMPUTER_MAD (the default) or COMPUTER_MONTE_CARLO */
         public String aiA;
         public String aiB;
+        /** Seats C onward, in order; absent for existing two-player jobs. */
+        public List<BatchSeat> extraSeats;
         /** keep the positions where a player found lethal as puzzles (S031) */
         public boolean minePuzzles;
         public int games = 10;
@@ -82,6 +89,41 @@ public final class BatchRunner {
         public String deckType = "Constructed - Freeform";
         /** keep the replays of this many of the closest games (the matchup lab); 0 records none */
         public int keepReplays;
+
+        List<BatchSeat> seats() {
+            List<BatchSeat> seats = new ArrayList<>();
+            seats.add(new BatchSeat(nameA, deckA, skillA, aiA));
+            seats.add(new BatchSeat(nameB, deckB, skillB, aiB));
+            if (extraSeats != null) {
+                seats.addAll(extraSeats);
+            }
+            return seats;
+        }
+
+        int seatCount() {
+            return 2 + (extraSeats == null ? 0 : extraSeats.size());
+        }
+    }
+
+    public static class BatchSeat {
+        public String name;
+        public DeckCardLists deck;
+        public int skill = 4;
+        public String ai;
+
+        public BatchSeat() {
+        }
+
+        BatchSeat(String name, DeckCardLists deck, int skill, String ai) {
+            this.name = name;
+            this.deck = deck;
+            this.skill = skill;
+            this.ai = ai;
+        }
+    }
+
+    static String seatLabel(int index) {
+        return String.valueOf((char) ('A' + index));
     }
 
     /** replays a job may keep */
@@ -90,7 +132,8 @@ public final class BatchRunner {
     public static final List<String> GAME_TYPES = java.util.Arrays.asList(
             "Two Player Duel",
             "Commander Two Player Duel",
-            "Freeform Commander Two Player Duel"
+            "Freeform Commander Two Player Duel",
+            COMMANDER_POD
     );
     /** the AIs a batch can seat */
     public static final List<String> AI_TYPES = java.util.Arrays.asList(PlayerType.COMPUTER_MAD.name(), PlayerType.COMPUTER_MONTE_CARLO.name());
@@ -99,14 +142,16 @@ public final class BatchRunner {
     public static class GameRecord {
         public int n;
         public long seed;
-        /** "A", "B", "draw" or "error" */
+        /** Seat letter, "draw" or "error". */
         public String winner;
         public int turns;
-        /** who played first: "A" or "B" */
+        /** Seat letter of the first player. */
         public String first;
         /** life totals when it ended */
         public int lifeA;
         public int lifeB;
+        /** Life totals in seat order, for multiplayer games. */
+        public List<Integer> lifeBySeat;
         /** the recorded game, while it's one of the job's closest */
         public String replayId;
         /** puzzles the miner kept from this game */
@@ -114,7 +159,20 @@ public final class BatchRunner {
 
         /** how close it was: the smaller, the closer (a draw at the turn limit is close; a blowout isn't) */
         public int margin() {
-            return "draw".equals(winner) ? 0 : Math.abs(lifeA - lifeB);
+            if ("draw".equals(winner)) {
+                return 0;
+            }
+            if (lifeBySeat == null) {
+                return Math.abs(lifeA - lifeB);
+            }
+            int winningSeat = winner.charAt(0) - 'A';
+            int bestOpponent = Integer.MIN_VALUE;
+            for (int i = 0; i < lifeBySeat.size(); i++) {
+                if (i != winningSeat) {
+                    bestOpponent = Math.max(bestOpponent, lifeBySeat.get(i));
+                }
+            }
+            return Math.abs(lifeBySeat.get(winningSeat) - bestOpponent);
         }
     }
 
@@ -122,6 +180,8 @@ public final class BatchRunner {
     public static class JobResult {
         public int winsA;
         public int winsB;
+        /** Wins in seat order, for multiplayer jobs. */
+        public List<Integer> winsBySeat;
         public int draws;
         public int errors;
         public long turns;
@@ -136,6 +196,38 @@ public final class BatchRunner {
 
         int played() {
             return games.size();
+        }
+
+        void add(GameRecord record, int seatCount) {
+            games.add(record);
+            if (seatCount > 2 && winsBySeat == null) {
+                winsBySeat = new ArrayList<>(Collections.nCopies(seatCount, 0));
+            }
+            if ("draw".equals(record.winner)) {
+                draws++;
+            } else if ("error".equals(record.winner)) {
+                errors++;
+            } else {
+                int winner = record.winner.charAt(0) - 'A';
+                if (winsBySeat != null) {
+                    winsBySeat.set(winner, winsBySeat.get(winner) + 1);
+                }
+                if (winner == 0) {
+                    winsA++;
+                } else if (winner == 1) {
+                    winsB++;
+                }
+            }
+            if (!"error".equals(record.winner)) {
+                turns += record.turns;
+                if ("A".equals(record.first)) {
+                    aFirst++;
+                    if ("A".equals(record.winner)) {
+                        aFirstWins++;
+                    }
+                }
+            }
+            mined += record.mined;
         }
     }
 
@@ -277,16 +369,22 @@ public final class BatchRunner {
         spec.keepReplays = Math.max(0, Math.min(MAX_KEPT_REPLAYS, spec.keepReplays));
         spec.skillA = Math.max(1, Math.min(10, spec.skillA));
         spec.skillB = Math.max(1, Math.min(10, spec.skillB));
-        for (String ai : new String[]{spec.aiA, spec.aiB}) {
-            if (ai != null && !AI_TYPES.contains(ai)) {
-                throw new IllegalArgumentException("A batch's AI is " + String.join(" or ", AI_TYPES) + ".");
-            }
-        }
         if (spec.gameType == null || spec.gameType.trim().isEmpty()) {
             spec.gameType = "Two Player Duel";
         }
         if (!GAME_TYPES.contains(spec.gameType)) {
-            throw new IllegalArgumentException("Batches play two-player duels or two-player Commander duels for now.");
+            throw new IllegalArgumentException("Batches play two-player duels or Commander games.");
+        }
+        int seatCount = spec.seatCount();
+        if (COMMANDER_POD.equals(spec.gameType)) {
+            if (seatCount < 3 || seatCount > MAX_SEATS) {
+                throw new IllegalArgumentException("A multiplayer Commander batch needs 3 to " + MAX_SEATS + " seats.");
+            }
+            if (spec.minePuzzles) {
+                throw new IllegalArgumentException("Puzzles can only be mined from two-player batches.");
+            }
+        } else if (seatCount != 2) {
+            throw new IllegalArgumentException("Extra seats require Commander Free For All.");
         }
         if (spec.gameType.contains("Commander")) {
             if (spec.deckType == null || spec.deckType.trim().isEmpty() || "Constructed - Freeform".equals(spec.deckType)) {
@@ -297,11 +395,25 @@ public final class BatchRunner {
         } else if (spec.deckType == null || spec.deckType.trim().isEmpty()) {
             spec.deckType = "Constructed - Freeform";
         }
-        for (DeckCardLists deck : new DeckCardLists[]{spec.deckA, spec.deckB}) {
-            int cards = deck.getCards().stream().mapToInt(card -> card.getAmount()).sum();
+        List<BatchSeat> seats = spec.seats();
+        for (int i = 0; i < seats.size(); i++) {
+            BatchSeat seat = seats.get(i);
+            if (seat == null || seat.deck == null) {
+                throw new IllegalArgumentException("Seat " + seatLabel(i) + " needs a deck.");
+            }
+            if (seat.name == null || seat.name.trim().isEmpty()) {
+                seat.name = "Deck " + seatLabel(i);
+            }
+            if (seat.ai != null && !AI_TYPES.contains(seat.ai)) {
+                throw new IllegalArgumentException("A batch's AI is " + String.join(" or ", AI_TYPES) + ".");
+            }
+            seat.skill = Math.max(1, Math.min(10, seat.skill));
+            int cards = seat.deck.getCards().stream().mapToInt(card -> card.getAmount()).sum();
             if (cards < 1 || cards > 250) {
                 throw new IllegalArgumentException("Each deck needs 1 to 250 cards.");
             }
+            spec.nameA = seats.get(0).name;
+            spec.nameB = seats.get(1).name;
         }
     }
 
@@ -375,28 +487,7 @@ public final class BatchRunner {
         boolean last;
         synchronized (job) {
             if (record != null && !job.cancelled.get()) {
-                job.result.games.add(record);
-                switch (record.winner) {
-                    case "A":
-                        job.result.winsA++;
-                        break;
-                    case "B":
-                        job.result.winsB++;
-                        break;
-                    case "draw":
-                        job.result.draws++;
-                        break;
-                    default:
-                        job.result.errors++;
-                }
-                job.result.turns += record.turns;
-                job.result.mined += record.mined;
-                if ("A".equals(record.first)) {
-                    job.result.aFirst++;
-                    if ("A".equals(record.winner)) {
-                        job.result.aFirstWins++;
-                    }
-                }
+                job.result.add(record, job.spec.seatCount());
                 keepIfClose(job, record);
             } else if (record != null && record.replayId != null) {
                 ReplayStore.get().remove(record.replayId);
@@ -460,22 +551,30 @@ public final class BatchRunner {
         }
     }
 
-    /** one seeded game between the two decks; even games A plays first, odd ones B */
+    /** One seeded game, rotating the first player through the selected seats. */
     static GameRecord playGame(JobSpec spec, int n, long seed, String owner) throws Exception {
+        List<BatchSeat> seats = spec.seats();
+        boolean pod = seats.size() > 2;
         MatchOptions options = new MatchOptions("batch", spec.gameType, false);
         options.setDeckType(spec.deckType);
+        if (pod) {
+            options.setAttackOption(MultiplayerAttackOption.MULTIPLE);
+        }
         Match match = GameFactory.instance.createMatch(spec.gameType, options);
         if (match == null) {
             throw new GameException("No game type " + spec.gameType);
         }
-        PlayerType typeA = spec.aiA == null ? PlayerType.COMPUTER_MAD : PlayerType.valueOf(spec.aiA);
-        PlayerType typeB = spec.aiB == null ? PlayerType.COMPUTER_MAD : PlayerType.valueOf(spec.aiB);
-        Player a = PlayerFactory.instance.createPlayer(typeA, spec.nameA, RangeOfInfluence.ALL, spec.skillA)
-                .orElseThrow(() -> new GameException("The " + typeA + " AI isn't loaded"));
-        Player b = PlayerFactory.instance.createPlayer(typeB, spec.nameB.equals(spec.nameA) ? spec.nameB + " 2" : spec.nameB,
-                RangeOfInfluence.ALL, spec.skillB).orElseThrow(() -> new GameException("The " + typeB + " AI isn't loaded"));
-        match.addPlayer(a, Deck.load(spec.deckA, false, false));
-        match.addPlayer(b, Deck.load(spec.deckB, false, false));
+        List<UUID> playerIds = new ArrayList<>();
+        for (int i = 0; i < seats.size(); i++) {
+            BatchSeat seat = seats.get(i);
+            PlayerType type = seat.ai == null ? PlayerType.COMPUTER_MAD : PlayerType.valueOf(seat.ai);
+            String name = pod ? seatLabel(i) + ": " + seat.name
+                    : i == 1 && spec.nameB.equals(spec.nameA) ? seat.name + " 2" : seat.name;
+            Player player = PlayerFactory.instance.createPlayer(type, name, RangeOfInfluence.ALL, seat.skill)
+                    .orElseThrow(() -> new GameException("The " + type + " AI isn't loaded"));
+            match.addPlayer(player, Deck.load(seat.deck, false, false));
+            playerIds.add(player.getId());
+        }
         match.startMatch();
         // the match shuffles its seats from the thread's generator: seed that too
         RandomUtil.withRandom(new java.util.Random(seed), () -> {
@@ -494,18 +593,22 @@ public final class BatchRunner {
         GameRecord record = new GameRecord();
         record.n = n;
         record.seed = seed;
+        String title = seats.stream().map(seat -> seat.name).collect(Collectors.joining(" vs "));
         ReplayRecorder recorder = spec.keepReplays > 0
-                ? ReplayRecorder.startBatch(game, spec.nameA + " vs " + spec.nameB + " #" + (n + 1), owner) : null;
+                ? ReplayRecorder.startBatch(game, title + " #" + (n + 1), owner) : null;
         if (recorder != null) {
             record.replayId = recorder.gameId();
         }
         PuzzleMiner miner = spec.minePuzzles ? PuzzleMiner.attach(game) : null;
-        boolean aFirst = n % 2 == 0;
-        record.first = aFirst ? "A" : "B";
+        int first = n % playerIds.size();
+        record.first = seatLabel(first);
+        if (pod) {
+            game.setStartingPlayerId(playerIds.get(first));
+        }
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Thread thread = new Thread(() -> {
             try {
-                game.start(aFirst ? a.getId() : b.getId());
+                game.start(playerIds.get(first));
             } catch (Throwable e) {
                 failure.set(e);
             }
@@ -514,8 +617,10 @@ public final class BatchRunner {
         thread.start();
         thread.join(GAME_TIMEOUT_MS);
         record.turns = game.getTurnNum();
-        record.lifeA = game.getPlayer(a.getId()).getLife();
-        record.lifeB = game.getPlayer(b.getId()).getLife();
+        List<Integer> life = playerIds.stream().map(id -> game.getPlayer(id).getLife()).collect(Collectors.toList());
+        record.lifeA = life.get(0);
+        record.lifeB = life.get(1);
+        record.lifeBySeat = pod ? life : null;
         if (recorder != null) {
             recorder.finish(game.getWinner());
         }
@@ -525,18 +630,18 @@ public final class BatchRunner {
             record.winner = "error";
             return record;
         }
-        if (miner != null && failure.get() == null) {
-            record.mined = miner.keep(owner, spec.nameA + " vs " + spec.nameB);
-        }
         if (failure.get() != null) {
             logger.warn("Batch: game " + n + " failed", failure.get());
             record.winner = "error";
-        } else if (game.getPlayer(a.getId()).hasWon()) {
-            record.winner = "A";
-        } else if (game.getPlayer(b.getId()).hasWon()) {
-            record.winner = "B";
+        } else if (game.getTechnicalErrorReason() != null) {
+            logger.warn("Batch: game " + n + " failed: " + game.getTechnicalErrorReason());
+            record.winner = "error";
         } else {
-            record.winner = "draw";
+            if (miner != null) {
+                record.mined = miner.keep(owner, title);
+            }
+            record.winner = playerIds.stream().filter(id -> game.getPlayer(id).hasWon()).findFirst()
+                    .map(id -> seatLabel(playerIds.indexOf(id))).orElse("draw");
         }
         return record;
     }
