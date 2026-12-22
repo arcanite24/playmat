@@ -162,10 +162,16 @@ public final class BatchRunner {
             if ("draw".equals(winner)) {
                 return 0;
             }
+            if (winner == null || winner.isEmpty() || "error".equals(winner)) {
+                return Integer.MAX_VALUE;
+            }
             if (lifeBySeat == null) {
                 return Math.abs(lifeA - lifeB);
             }
             int winningSeat = winner.charAt(0) - 'A';
+            if (lifeBySeat.size() < 2 || winningSeat < 0 || winningSeat >= lifeBySeat.size()) {
+                return Integer.MAX_VALUE;
+            }
             int bestOpponent = Integer.MIN_VALUE;
             for (int i = 0; i < lifeBySeat.size(); i++) {
                 if (i != winningSeat) {
@@ -203,22 +209,29 @@ public final class BatchRunner {
             if (seatCount > 2 && winsBySeat == null) {
                 winsBySeat = new ArrayList<>(Collections.nCopies(seatCount, 0));
             }
+            boolean validOutcome = true;
             if ("draw".equals(record.winner)) {
                 draws++;
-            } else if ("error".equals(record.winner)) {
+            } else if (record.winner == null || record.winner.isEmpty() || "error".equals(record.winner)) {
                 errors++;
+                validOutcome = false;
             } else {
                 int winner = record.winner.charAt(0) - 'A';
-                if (winsBySeat != null) {
-                    winsBySeat.set(winner, winsBySeat.get(winner) + 1);
-                }
-                if (winner == 0) {
-                    winsA++;
-                } else if (winner == 1) {
-                    winsB++;
+                if (winner < 0 || winner >= seatCount || (winsBySeat != null && winner >= winsBySeat.size())) {
+                    errors++;
+                    validOutcome = false;
+                } else {
+                    if (winsBySeat != null) {
+                        winsBySeat.set(winner, winsBySeat.get(winner) + 1);
+                    }
+                    if (winner == 0) {
+                        winsA++;
+                    } else if (winner == 1) {
+                        winsB++;
+                    }
                 }
             }
-            if (!"error".equals(record.winner)) {
+            if (validOutcome) {
                 turns += record.turns;
                 if ("A".equals(record.first)) {
                     aFirst++;
@@ -412,9 +425,9 @@ public final class BatchRunner {
             if (cards < 1 || cards > 250) {
                 throw new IllegalArgumentException("Each deck needs 1 to 250 cards.");
             }
-            spec.nameA = seats.get(0).name;
-            spec.nameB = seats.get(1).name;
         }
+        spec.nameA = seats.get(0).name;
+        spec.nameB = seats.get(1).name;
     }
 
     // ---- running

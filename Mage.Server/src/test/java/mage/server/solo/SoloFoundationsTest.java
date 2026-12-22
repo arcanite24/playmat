@@ -491,6 +491,44 @@ public class SoloFoundationsTest {
     }
 
     @Test
+    public void gameRecordMarginAndJobResultAddGuardInvalidWinners() {
+        BatchRunner.GameRecord errorRecord = new BatchRunner.GameRecord();
+        errorRecord.winner = "error";
+        errorRecord.turns = 12;
+        errorRecord.first = "A";
+        errorRecord.lifeBySeat = Arrays.asList(40, 30, 20);
+        assertEquals(Integer.MAX_VALUE, errorRecord.margin());
+
+        BatchRunner.GameRecord nullWinner = new BatchRunner.GameRecord();
+        nullWinner.winner = null;
+        nullWinner.turns = 5;
+        nullWinner.lifeBySeat = Arrays.asList(40, 30, 20);
+        assertEquals(Integer.MAX_VALUE, nullWinner.margin());
+
+        BatchRunner.GameRecord outOfRange = new BatchRunner.GameRecord();
+        outOfRange.winner = "Z";
+        outOfRange.turns = 7;
+        outOfRange.first = "A";
+        outOfRange.lifeBySeat = Arrays.asList(40, 30, 20);
+        assertEquals(Integer.MAX_VALUE, outOfRange.margin());
+
+        BatchRunner.GameRecord singleLife = new BatchRunner.GameRecord();
+        singleLife.winner = "A";
+        singleLife.lifeBySeat = Collections.singletonList(40);
+        assertEquals(Integer.MAX_VALUE, singleLife.margin());
+
+        BatchRunner.JobResult result = new BatchRunner.JobResult();
+        result.add(errorRecord, 3);
+        result.add(nullWinner, 3);
+        result.add(outOfRange, 3);
+        assertEquals(3, result.errors);
+        assertEquals(0, result.draws);
+        assertEquals(0L, result.turns);
+        assertEquals(0, result.aFirst);
+        assertEquals(Arrays.asList(0, 0, 0), result.winsBySeat);
+    }
+
+    @Test
     public void runtimeSettingsTakeBatchLimits() throws Exception {
         assertEquals(RuntimeSettings.BATCH_CONCURRENCY_DEFAULT, RuntimeSettings.get().batchConcurrency());
         assertEquals(RuntimeSettings.BATCH_GAMES_PER_DAY_DEFAULT, RuntimeSettings.get().batchGamesPerDay());

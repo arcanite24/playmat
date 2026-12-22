@@ -95,6 +95,12 @@ describe('MatchupLab Commander format (#594)', () => {
       cards: [{ cardName: 'Plains', amount: 99 }],
       sideboard: [{ cardName: 'Isamaru, Hound of Konda', amount: 1 }],
     }, { forceNew: true })));
+    const duelId = await deckStorage.saveDeck({
+      name: 'Standard',
+      format: 'Constructed - Standard',
+      cards: [{ cardName: 'Plains', amount: 60 }],
+      sideboard: [],
+    }, { forceNew: true });
     await useDecks.getState().refresh();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><MatchupLab /></MemoryRouter></QueryClientProvider>);
@@ -105,6 +111,15 @@ describe('MatchupLab Commander format (#594)', () => {
     fireEvent.change(screen.getByLabelText('Deck C'), { target: { value: ids[2] } });
     const run = screen.getByRole<HTMLButtonElement>('button', { name: 'Run the games' });
     expect(run.disabled).toBe(true);
+
+    // swapping A and B to non-Commander decks after selecting 4 seats keeps the Commander pod form active
+    fireEvent.change(screen.getByLabelText('Deck A'), { target: { value: duelId } });
+    fireEvent.change(screen.getByLabelText('Deck B'), { target: { value: duelId } });
+    expect((screen.getByLabelText('Format') as HTMLSelectElement).value).toBe('commander');
+    expect(screen.getByLabelText('Deck C')).toBeTruthy();
+    expect(screen.getByLabelText('Deck D')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Deck A'), { target: { value: ids[0] } });
+    fireEvent.change(screen.getByLabelText('Deck B'), { target: { value: ids[1] } });
 
     fireEvent.change(screen.getByLabelText('Deck D'), { target: { value: ids[3] } });
     fireEvent.click(run);
@@ -147,7 +162,7 @@ describe('MatchupLab Commander format (#594)', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MemoryRouter><MatchupLab /></MemoryRouter></QueryClientProvider>);
 
-    expect(await screen.findByText('C: Three: 2 won (50%)')).toBeTruthy();
+    expect(await screen.findByText('C: Three (2 won, 50%)')).toBeTruthy();
     expect(screen.getByText('4 games played')).toBeTruthy();
     expect(screen.getByText('1 game failed')).toBeTruthy();
     expect(screen.getByRole('button', { name: /C: Three won/ })).toBeTruthy();

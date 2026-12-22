@@ -1014,7 +1014,7 @@ export default {
   'solo.batch.turnLimit': 'Turn limit per game',
   'solo.batch.turnLimitHint': 'Turns count across all seats. Games still going at the limit count as draws.',
   'solo.batch.missingDeck': 'Choose a deck for every seat.',
-  'solo.batch.seatScore': '{name}: {wins} won ({rate})',
+  'solo.batch.seatScore': '{name} ({wins} won, {rate})',
   'solo.batch.draws': '{count} drawn',
   'solo.batch.failedGames': { one: '{count} game failed', other: '{count} games failed' },
   'solo.batch.format': 'Format',

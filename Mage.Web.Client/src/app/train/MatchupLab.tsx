@@ -120,7 +120,7 @@ export function MatchupLab() {
         {format === 'commander' && (
           <label className={styles.field}>
             <span>{t('solo.batch.seats')}</span>
-            <select value={seatCount} onChange={(event) => setSeatCount(Number(event.target.value))}>
+            <select value={seatCount} onChange={(event) => { setFormatOverride('commander'); setSeatCount(Number(event.target.value)); }}>
               {SEAT_LABELS.slice(1).map((_, i) => <option key={i + 2} value={i + 2}>{i + 2}</option>)}
             </select>
           </label>
@@ -230,11 +230,15 @@ function JobCard({ job, onWatch }: { job: BatchJob; onWatch(replayId: string): v
       {closest.length > 0 && (
         <div className={styles.controls}>
           <span className={styles.quiet}>Closest games:</span>
-          {closest.map((game) => (
-            <Button key={game.replayId} size="sm" variant="quiet" icon={<Eye size={14} />} onClick={() => onWatch(game.replayId!)}>
-              #{(game.n ?? 0) + 1} · {game.winner === 'draw' ? 'draw' : `${names[SEAT_LABELS.indexOf(game.winner ?? '')]} won`} · {game.turns} turns
-            </Button>
-          ))}
+          {closest.map((game) => {
+            const winnerIndex = SEAT_LABELS.indexOf(game.winner ?? '');
+            const winnerName = (winnerIndex >= 0 ? names[winnerIndex] : undefined) ?? game.winner;
+            return (
+              <Button key={game.replayId} size="sm" variant="quiet" icon={<Eye size={14} />} onClick={() => onWatch(game.replayId!)}>
+                #{(game.n ?? 0) + 1} · {game.winner === 'draw' ? 'draw' : `${winnerName} won`} · {game.turns} turns
+              </Button>
+            );
+          })}
         </div>
       )}
       {job.error && <p className={styles.error}>{job.error}</p>}

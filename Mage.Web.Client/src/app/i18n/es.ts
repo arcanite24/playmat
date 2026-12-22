@@ -2315,7 +2315,7 @@ const es: Catalog = {
   'solo.batch.turnLimit': 'Límite de turnos por partida',
   'solo.batch.turnLimitHint': 'Se cuentan los turnos de todos los jugadores. Si la partida sigue al llegar al límite, cuenta como empate.',
   'solo.batch.missingDeck': 'Elige un mazo para cada jugador.',
-  'solo.batch.seatScore': '{name}: {wins} ganadas ({rate})',
+  'solo.batch.seatScore': '{name} ({wins} ganadas, {rate})',
   'solo.batch.draws': '{count} en empate',
   'solo.batch.failedGames': { one: 'Falló {count} partida', other: 'Fallaron {count} partidas' },
   'solo.batch.format': 'Formato',

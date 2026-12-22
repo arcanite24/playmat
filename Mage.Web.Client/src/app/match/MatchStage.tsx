@@ -644,8 +644,9 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     () => (mixedOffBoardIds.length > 0 ? mixedOffBoardTargets(view, mixedOffBoardIds) : []),
     [view, mixedOffBoardIds],
   );
-  const [mixedPickerPrompt, setMixedPickerPrompt] = useState<typeof prompt>(null);
-  const showMixedPicker = !!prompt && mixedPickerPrompt === prompt && mixedOffBoard.length > 0 && !awaitingServer;
+  const mixedPromptKey = interaction.mode === 'target' && prompt?.kind === 'target' ? prompt.text : null;
+  const [mixedPickerKey, setMixedPickerKey] = useState<string | null>(null);
+  const showMixedPicker = mixedPromptKey !== null && mixedPickerKey === mixedPromptKey && mixedOffBoard.length > 0 && !awaitingServer;
   const activePickerCards = pickerCards ?? (showMixedPicker ? mixedOffBoard : null);
   const canAct = mode === 'play' && !state.gameOver;
   // several opponents: the server asks what each attacker attacks
@@ -955,7 +956,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                   prompt?.kind === 'ask'
                     ? <AlwaysAnswerMenu gameId={state.gameId} prompt={prompt} onCommand={onCommand} />
                     : canAct && interaction.mode === 'target' && !activePickerCards && mixedOffBoard.length > 0
-                      ? <Button variant="print" size="md" onClick={() => setMixedPickerPrompt(prompt)}>{`Exile / graveyard (${mixedOffBoard.length})`}</Button>
+                      ? <Button variant="print" size="md" onClick={() => setMixedPickerKey(mixedPromptKey)}>{`Exile / graveyard (${mixedOffBoard.length})`}</Button>
                       : undefined
                 }
                 fullControl={fullControl}
@@ -1045,7 +1046,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 sleeve={sleeves.mine}
                 footer={prompt ? <TriggerOrderOptions gameId={state.gameId} prompt={prompt} onCommand={onCommand} /> : undefined}
                 peeking={showMixedPicker ? false : peeking}
-                onPeekChange={showMixedPicker ? (next) => { if (next) setMixedPickerPrompt(null); } : setPeeking}
+                onPeekChange={showMixedPicker ? (next) => { if (next) setMixedPickerKey(null); } : setPeeking}
                 onCommand={onCommand}
               />
             )}

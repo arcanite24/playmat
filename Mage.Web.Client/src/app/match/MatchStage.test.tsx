@@ -186,7 +186,7 @@ test('mixed battlefield and exile targeting offers both an Exile / graveyard pic
   fireEvent.click(ninthInPicker);
   expect(sendPlayerUUID).toHaveBeenCalledWith('g-mix', 'ex1');
 
-  // server responds with updated multi-target prompt (ex1 chosen); opening Your exile directly also allows picking it
+  // server responds with updated multi-target prompt (ex1 chosen); the mixed picker stays open with ex1 pressed
   emit('GAME_TARGET', {
     message: 'Select permanent you control with a time counter or suspended card you own to ADD a time counter to',
     required: false,
@@ -210,6 +210,15 @@ test('mixed battlefield and exile targeting offers both an Exile / graveyard pic
       ],
     },
   });
+
+  const updatedPicker = screen.getByRole('dialog', { name: 'Choose cards' });
+  const ninthStillInPicker = updatedPicker.querySelector('[data-card-id="ex1"]') as HTMLButtonElement;
+  expect(ninthStillInPicker).toBeTruthy();
+  expect(ninthStillInPicker.getAttribute('aria-pressed')).toBe('true');
+
+  // closing the picker returns to the board, where opening Your exile directly also allows picking it
+  fireEvent.click(screen.getByRole('button', { name: 'See the board' }));
+  expect(screen.queryByRole('dialog', { name: 'Choose cards' })).toBeNull();
 
   const exilePile = screen.getByRole('button', { name: /Your exile/i });
   fireEvent.click(exilePile);
