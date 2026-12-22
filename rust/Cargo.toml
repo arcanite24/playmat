@@ -24,6 +24,11 @@ lto = false
 codegen-units = 16
 strip = true
 
+# playmat-engine (rules.rs + 3,600+ card handlers) OOMs 16 GiB CI runners at opt-level 3;
+# opt-level 1 builds ~6x faster with a fraction of the RAM while playmat-ai / playmat-infer stay at opt-level 3.
+[profile.release.package.playmat-engine]
+opt-level = 1
+
 [profile.shadow]
 inherits = "release"
 lto = false

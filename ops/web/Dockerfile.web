@@ -36,7 +36,7 @@ FROM --platform=$BUILDPLATFORM rust:1.94-slim-bookworm AS wasm-ai
 WORKDIR /src/rust
 RUN rustup target add wasm32-unknown-unknown
 COPY rust/ ./
-RUN RUSTFLAGS="-C target-feature=+simd128" \
+RUN CARGO_BUILD_JOBS=2 RUSTFLAGS="-C target-feature=+simd128" \
     cargo build --release -p playmat-browser-ai-wasm --target wasm32-unknown-unknown
 
 # Caddy with the per-address rate limit module, pinned to a known commit (2026-06-12)

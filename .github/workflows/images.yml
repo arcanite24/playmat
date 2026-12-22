@@ -219,6 +219,14 @@ jobs:
             org.opencontainers.image.revision=${{ needs.meta.outputs.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.licenses=MIT
+      - name: Add swap space for concurrent Maven and Rust builds
+        if: matrix.image == 'server' || matrix.image == 'web'
+        run: |
+          avail_gb=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
+          if [ "${avail_gb:-0}" -ge 12 ] && [ ! -f /swapfile ]; then
+            sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+          fi
+          free -h
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
