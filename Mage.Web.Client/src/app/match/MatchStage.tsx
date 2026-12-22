@@ -25,7 +25,7 @@ import { spectatorHand } from '../../core/game/spectatorHand';
 import { controlledTurn } from '../../core/game/turnControl';
 import { matchProgress } from '../../core/game/matchProgress';
 import { pregameChoice } from '../../core/game/pregame';
-import { offBoardTargets } from '../../core/game/offBoardTargets';
+import { mixedOffBoardTargets, offBoardTargets } from '../../core/game/offBoardTargets';
 import { NO_OFF_ZONE_HOLD, nextOffZoneHold, offZonePlayables, type OffZoneHold } from '../../core/game/offZonePlayables';
 import { predict, withPredictedAttack, withPrediction } from '../../core/game/prediction';
 import type { CardView, ChatMessage, GameView, PlayerAction, PlayerLook, PlayerView } from '../../protocol/generated/views';
@@ -633,6 +633,20 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     : isAbilityPick && prompt?.kind === 'target' && prompt.targets.length > 0
       ? prompt.targets.map((id) => ({ id, name: 'Ability', isAbility: true } as CardView))
       : choosingFromHand ? hand : offBoard;
+  // mixed targeting (board permanents plus exile/graveyard cards): keep the board open and offer a button for the off-board subset
+  const mixedOffBoardIds = useMemo(() => {
+    if (interaction.mode !== 'target' || pregamePick || pickerCards) return [] as string[];
+    const ids = new Set<string>(clickable);
+    for (const id of interaction.selected) ids.add(id);
+    return [...ids];
+  }, [interaction.mode, pregamePick, pickerCards, clickable, interaction.selected]);
+  const mixedOffBoard = useMemo(
+    () => (mixedOffBoardIds.length > 0 ? mixedOffBoardTargets(view, mixedOffBoardIds) : []),
+    [view, mixedOffBoardIds],
+  );
+  const [mixedPickerPrompt, setMixedPickerPrompt] = useState<typeof prompt>(null);
+  const showMixedPicker = !!prompt && mixedPickerPrompt === prompt && mixedOffBoard.length > 0 && !awaitingServer;
+  const activePickerCards = pickerCards ?? (showMixedPicker ? mixedOffBoard : null);
   const canAct = mode === 'play' && !state.gameOver;
   // several opponents: the server asks what each attacker attacks
   const defenders = useMemo(() => (canAct && !awaitingServer ? defenderChoice(prompt, view) : null), [canAct, awaitingServer, prompt, view]);
@@ -660,10 +674,10 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const peeking = !!prompt && peekingPrompt === prompt;
   const setPeeking = useCallback((next: boolean) => setPeekingPrompt(next ? prompt : null), [prompt]);
   // one decision, one set of controls: an overlay owns the choice while it's open
-  const overlayOpen = (interaction.mode === 'mulligan' || choosingStarter || !!pickerCards || interaction.mode === 'panel') && !awaitingServer;
-  const handHidden = (interaction.mode === 'mulligan' || choosingStarter || (!!pickerCards && !peeking)) && !awaitingServer;
+  const overlayOpen = (interaction.mode === 'mulligan' || choosingStarter || !!activePickerCards || interaction.mode === 'panel') && !awaitingServer;
+  const handHidden = (interaction.mode === 'mulligan' || choosingStarter || (!!activePickerCards && !peeking)) && !awaitingServer;
   // a choice among cards in hand (discard, reveal...): eligible cards take the decision edge
-  const choosingInHand = interaction.mode === 'target' && !pickerCards && [...clickable].some((id) => handIds.has(id));
+  const choosingInHand = interaction.mode === 'target' && !activePickerCards && [...clickable].some((id) => handIds.has(id));
   const opponentIds = useMemo(() => board.opponents.map((opponent) => opponent.player.playerId!), [board.opponents]);
   const matCloth = useSettings((state) => state.settings.matCloth);
   const matArt = useSettings((state) => state.settings.matArt);
@@ -937,7 +951,13 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 holdingPriority={holding}
                 undoable={(board.me?.player.statesSavedSize ?? 0) > 0}
                 autoPassing={!!autoPassing}
-                extra={prompt?.kind === 'ask' ? <AlwaysAnswerMenu gameId={state.gameId} prompt={prompt} onCommand={onCommand} /> : undefined}
+                extra={
+                  prompt?.kind === 'ask'
+                    ? <AlwaysAnswerMenu gameId={state.gameId} prompt={prompt} onCommand={onCommand} />
+                    : canAct && interaction.mode === 'target' && !activePickerCards && mixedOffBoard.length > 0
+                      ? <Button variant="print" size="md" onClick={() => setMixedPickerPrompt(prompt)}>{`Exile / graveyard (${mixedOffBoard.length})`}</Button>
+                      : undefined
+                }
                 fullControl={fullControl}
                 onFullControl={onFullControl}
                 passTurn={passTurn}
@@ -1017,15 +1037,15 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 onChoose={onClick}
               />
             )}
-            {pickerCards && !awaitingServer && (
+            {activePickerCards && !awaitingServer && (
               <CardPicker
                 title={choosingFromHand ? 'Put cards on the bottom' : 'Choose cards'}
-                cards={pickerCards}
+                cards={activePickerCards}
                 interaction={interaction}
                 sleeve={sleeves.mine}
                 footer={prompt ? <TriggerOrderOptions gameId={state.gameId} prompt={prompt} onCommand={onCommand} /> : undefined}
-                peeking={peeking}
-                onPeekChange={setPeeking}
+                peeking={showMixedPicker ? false : peeking}
+                onPeekChange={showMixedPicker ? (next) => { if (next) setMixedPickerPrompt(null); } : setPeeking}
                 onCommand={onCommand}
               />
             )}
@@ -1048,7 +1068,15 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 startAtLimit={automation.xDefaultsToMax}
               />
             )}
-            {viewer && <ZoneViewer {...viewer} onClose={() => openViewer(null)} />}
+            {viewer && (
+              <ZoneViewer
+                {...viewer}
+                clickable={canAct && targeting ? clickable : undefined}
+                selected={canAct && targeting ? interaction.selected : undefined}
+                onPick={canAct && targeting ? onClick : undefined}
+                onClose={() => openViewer(null)}
+              />
+            )}
             {shownDungeon && shownDungeonPlayer && (
               <DungeonViewer
                 title={shownDungeonPlayer.playerId === board.me?.player.playerId ? `Your dungeon: ${shownDungeon.name}` : `${shownDungeonPlayer.name}'s dungeon: ${shownDungeon.name}`}
@@ -1087,7 +1115,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
               </Dialog>
             )}
             <CardZoom large={spectating && largeZoom} big={bigZoom} view={view} attackTargets={attackTargetNames} />
-            <CardDetail view={view} extra={pickerCards ?? viewer?.cards ?? NO_CARDS} sleeveOf={sleeveOf} attacking={attacking} blocking={blocking} />
+            <CardDetail view={view} extra={activePickerCards ?? viewer?.cards ?? NO_CARDS} sleeveOf={sleeveOf} attacking={attacking} blocking={blocking} />
           </div>
         );
       }}

@@ -1,9 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useSyncExternalStore } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { GameSession } from '../../core/game/gameSession';
 import { EventBus } from '../../core/rpc/EventBus';
+import type { ServerEvent } from '../../core/rpc/RpcClient';
+import type { Api } from '../../protocol/generated/api';
 import { loadTestCatalog } from '../../test/catalog';
 import { api, rpc } from '../connection';
 import { queryClient } from '../queries';
@@ -118,4 +121,106 @@ test('4-player tables place opponent names above their land row and outline the 
   const activeFrames = container.querySelectorAll('[class*="activeBoard"]');
   expect(activeFrames).toHaveLength(1);
   dispose();
+});
+
+test('mixed battlefield and exile targeting offers both an Exile / graveyard picker button and clickable Exile viewer', () => {
+  const listeners = new Set<(event: ServerEvent) => void>();
+  const bus = new EventBus({
+    onEvent: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    onSessionStart: () => () => undefined,
+    onStatus: () => () => undefined,
+  });
+  const sendPlayerUUID = vi.fn(async () => undefined);
+  const testApi = { sendPlayerUUID } as unknown as Api;
+  const session = new GameSession(testApi, bus, { gameId: 'g-mix', playerId: 'me', mode: 'play' });
+  let messageId = 0;
+  const emit = (method: ServerEvent['method'], data: unknown) =>
+    act(() => listeners.forEach((listener) => listener({ method, data, objectId: 'g-mix', messageId: ++messageId } as ServerEvent)));
+
+  function LiveStage() {
+    const state = useSyncExternalStore(session.store.subscribe, session.store.getState);
+    return <MatchStage session={session} state={state} />;
+  }
+
+  const rendered = render(<QueryClientProvider client={queryClient}><MemoryRouter><LiveStage /></MemoryRouter></QueryClientProvider>);
+  emit('GAME_TARGET', {
+    message: 'Select permanent you control with a time counter or suspended card you own to ADD a time counter to',
+    required: false,
+    targets: ['bf1', 'ex1'],
+    options: { chosenTargets: [] },
+    gameView: {
+      myPlayerId: 'me',
+      activePlayerId: 'me',
+      turn: 5,
+      step: 'PRECOMBAT_MAIN',
+      players: [
+        {
+          playerId: 'me',
+          name: 'Alice',
+          life: 40,
+          handCount: 0,
+          battlefield: { bf1: { id: 'bf1', name: 'Rotating Fireplace' } },
+          exile: { ex1: { id: 'ex1', name: 'The Ninth Doctor' } },
+        },
+        { playerId: 'them', name: 'Bob', life: 40, handCount: 0 },
+      ],
+    },
+  });
+
+  // opens the off-board picker from ActionCluster without blocking the board
+  fireEvent.click(screen.getByRole('button', { name: 'Exile / graveyard (1)' }));
+  expect(screen.getByRole('dialog', { name: 'Choose cards' })).toBeTruthy();
+
+  // "See the board" closes the mixed picker back to the board
+  fireEvent.click(screen.getByRole('button', { name: 'See the board' }));
+  expect(screen.queryByRole('dialog', { name: 'Choose cards' })).toBeNull();
+
+  // clicking The Ninth Doctor inside the mixed picker sends its uuid
+  fireEvent.click(screen.getByRole('button', { name: 'Exile / graveyard (1)' }));
+  const picker = screen.getByRole('dialog', { name: 'Choose cards' });
+  const ninthInPicker = picker.querySelector('[data-card-id="ex1"]') as HTMLButtonElement;
+  expect(ninthInPicker).toBeTruthy();
+  fireEvent.click(ninthInPicker);
+  expect(sendPlayerUUID).toHaveBeenCalledWith('g-mix', 'ex1');
+
+  // server responds with updated multi-target prompt (ex1 chosen); opening Your exile directly also allows picking it
+  emit('GAME_TARGET', {
+    message: 'Select permanent you control with a time counter or suspended card you own to ADD a time counter to',
+    required: false,
+    targets: ['bf1', 'ex1'],
+    options: { chosenTargets: ['ex1'] },
+    gameView: {
+      myPlayerId: 'me',
+      activePlayerId: 'me',
+      turn: 5,
+      step: 'PRECOMBAT_MAIN',
+      players: [
+        {
+          playerId: 'me',
+          name: 'Alice',
+          life: 40,
+          handCount: 0,
+          battlefield: { bf1: { id: 'bf1', name: 'Rotating Fireplace' } },
+          exile: { ex1: { id: 'ex1', name: 'The Ninth Doctor' } },
+        },
+        { playerId: 'them', name: 'Bob', life: 40, handCount: 0 },
+      ],
+    },
+  });
+
+  const exilePile = screen.getByRole('button', { name: /Your exile/i });
+  fireEvent.click(exilePile);
+  const viewer = screen.getByRole('dialog', { name: 'Your exile' });
+  const ninthInViewer = viewer.querySelector('[data-card-id="ex1"]') as HTMLButtonElement;
+  expect(ninthInViewer.tagName).toBe('BUTTON');
+  expect(ninthInViewer.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(ninthInViewer);
+  expect(sendPlayerUUID).toHaveBeenCalledTimes(2);
+
+  rendered.unmount();
+  session.dispose();
+  bus.dispose();
 });
