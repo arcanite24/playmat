@@ -1192,8 +1192,8 @@ def predicate(text, subtypes):
         return {'p': 'subtype', 's': subtypes[m.group(1)]}
     if (m := re.fullmatch(r'SuperType\.(\w+)\.getPredicate\(\)', text)):
         return {'p': 'supertype', 's': m.group(1)}
-    if (m := re.fullmatch(r'TargetController\.(YOU|OPPONENT|NOT_YOU|ENCHANTED)\.get(Controller|Owner)Predicate\(\)', text)):
-        who = 'you' if m.group(1) == 'YOU' else 'enchanted' if m.group(1) == 'ENCHANTED' else 'opponent'
+    if (m := re.fullmatch(r'TargetController\.(YOU|TEAM|OPPONENT|NOT_YOU|ENCHANTED)\.get(Controller|Owner)Predicate\(\)', text)):
+        who = 'you' if m.group(1) in ('YOU', 'TEAM') else 'enchanted' if m.group(1) == 'ENCHANTED' else 'opponent'
         return {'p': m.group(2).lower(), 'who': who}
     # controlled by the active player, or not (`ControllerIsActivePlayerPredicate`'s handler)
     if text == 'TargetController.ACTIVE.getControllerPredicate()':
@@ -1787,7 +1787,7 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'CompletedDungeonWatcher', 'LandfallWatcher', 'BlockedThisTurnWatcher', 'NoncombatDamageToPlayersWatcher',
                  'CreatureLeftBattlefieldWatcher', 'CreaturePutIntoGraveyardWatcher',
                  'PlayerAttackedStepWatcher', 'PlayersAttackedThisTurnWatcher', 'DamagedByWatcher',
-                 'CardsAmountDrawnThisTurnWatcher'}
+                 'CardsAmountDrawnThisTurnWatcher', 'WasBlockedThisTurnWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -6336,6 +6336,15 @@ class Translator:
                 and (len(args) == 2 or args[2].strip() == 'false'):
             lo, hi = int(args[0]), 99 if args[1].strip() == 'Integer.MAX_VALUE' else int(args[1])
             return {'class': cls} if (lo, hi) == (1, 1) else {'class': cls, 'min': lo, 'max': hi}
+        # `TargetOpponentsChoicePermanent(min, max, filter, false)` (Arena, Diaochan, Echo Chamber, Evangelize, Preacher)
+        if cls == 'TargetOpponentsChoicePermanent' and len(args) == 4 \
+                and re.fullmatch(r'\d+', args[0].strip()) and re.fullmatch(r'\d+', args[1].strip()) \
+                and args[3].strip() == 'false':
+            out = {'class': cls, 'filter': self.filter(args[2])}
+            lo, hi = int(args[0].strip()), int(args[1].strip())
+            if (lo, hi) != (1, 1):
+                out['min'], out['max'] = lo, hi
+            return out
         # `TargetPlayer(filter)` or `TargetPlayer(1, 1, false, filter)` with a filter that only names the players
         if cls == 'TargetPlayer' and (
                 (len(args) == 1 and re.fullmatch(r'[a-z]\w*', args[0].strip()))
@@ -6857,6 +6866,11 @@ class Translator:
         if cls == 'CantBeBlockedSourceAbility' and len(args) == 1 and re.fullmatch(r'"[^"]*"', args[0].strip()):
             return {'class': cls}
         # `SimpleActivatedAbility(Zone.BATTLEFIELD, effect, cost)`: the same as without the zone (Glaring Spotlight)
+        if cls == 'ActivateOnlyByOpponentActivatedAbility' and len(args) == 3 and args[0].strip() == 'Zone.BATTLEFIELD':
+            out = self.ability('new SimpleActivatedAbility(' + args[1] + ', ' + args[2] + ')')
+            out['java'] = cls
+            out['may_activate'] = 'OPPONENT'
+            return out
         if cls == 'SimpleActivatedAbility' and len(args) == 3 and args[0].strip() == 'Zone.BATTLEFIELD':
             return self.ability('new SimpleActivatedAbility(' + args[1] + ', ' + args[2] + ')')
         # "{cost}: …" from your graveyard, at any time
@@ -8134,9 +8148,13 @@ class Translator:
                 inner = cls.split('.')[-1]
                 bm = re.search(r'class ' + re.escape(inner) + r' extends StateTriggeredAbility\b[^{]*\{(.*?)\n\}',
                                getattr(self, 'source', '') or '', re.S)
-                sup = bm and re.search(r'\bsuper\s*\(\s*Zone\.BATTLEFIELD\s*,\s*(new .*?)\)\s*;', bm.group(1), re.S)
+                sup = bm and re.search(r'\bsuper\s*\(\s*Zone\.BATTLEFIELD\s*,\s*(.*)\)\s*;', bm.group(1), re.S)
                 if sup:
-                    effs = [self.effect(sup.group(1))]
+                    sup_arg = sup.group(1).strip()
+                    # split top-level comma if super has a 3rd arg (text), taking the 2nd arg (effect)
+                    sup_parts = split_args(sup_arg)
+                    if sup_parts:
+                        effs = [self.effect(sup_parts[0])]
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'state'}, 'check': h, 'effects': effs, 'targets': []}
         # a trigger class written by hand in Rust (src/cards/, card_handlers.py)
         if cls not in ABILITIES and (h := card_handlers.trigger(self, cls, args)) is not None:
@@ -9023,9 +9041,12 @@ class Translator:
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'enters'}, 'optional': False,
                     'effects': [{'class': 'BackupEffect', 'amount': int(args[1]), 'abilities': []}],
                     'targets': [{'class': 'TargetPermanent', 'filter': [CREATURE]}]}
+        # miracle: when drawn as the first card this turn, may reveal and cast for this cost
+        if cls == 'MiracleAbility' and n == 1 and (m := re.fullmatch(r'"((\{[^"]*\})+)"', args[0].strip())):
+            return {'class': cls, 'java': cls, 'cost': m.group(1)}
         # madness: the static (its replacement: discarded into exile), then its "when this card is exiled this way"
         # trigger, listed on its own (`MadnessTriggeredAbility`, a sub-ability)
-        if cls == 'MadnessAbility' and n in (1, 2) and (m := re.fullmatch(r'new ManaCostsImpl<>\("((\{[^"]*\})+)"\)', args[0].strip())) \
+        if cls == 'MadnessAbility' and n in (1, 2) and (m := re.fullmatch(r'new ManaCostsImpl<>\("((\{[^"]*\})+)"\)(?:\.setText\([^)]*\))?', canonical(args[0].strip()))) \
                 and (n == 1 or args[1].strip().isdigit()):
             return {'class': cls, 'java': cls, 'cost': m.group(1), 'life': int(args[1]) if n == 2 else 0}
         # disturb: the card's back face cast from the graveyard for this cost (`SpellTransformedAbility`)
@@ -11009,10 +11030,14 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             spell['targets'] = [adj]
             return
         # kicked, the spell's target is another (`ConditionalTargetAdjuster(KickedCondition.ONCE, blueprint, kicked)`)
-        m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new ConditionalTargetAdjuster\(KickedCondition\.ONCE,(.*)\)\)', st)
-        if m and len(a := split_args(m.group(1))) == 2 and a[0].strip() not in ('true', 'false'):
-            spell['kicked_targets'] = ([t.target(a[0])], [t.target(a[1])])
-            return
+        m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new ConditionalTargetAdjuster\((?:KickedCondition\.)?ONCE,(.*)\)\)', st)
+        if m and len(a := split_args(m.group(1))) in (1, 2) and a[0].strip() not in ('true', 'false'):
+            if len(a) == 1 and len(spell['targets']) <= 1:
+                spell['kicked_targets'] = ([dict(x) for x in spell['targets']], [t.target(a[0])])
+                return
+            if len(a) == 2:
+                spell['kicked_targets'] = ([t.target(a[0])], [t.target(a[1])])
+                return
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new ConditionalTargetAdjuster\(GiftWasPromisedCondition\.TRUE,(.*)\)\)', st)
         if m and len(a := split_args(m.group(1))) == 2 and a[0].strip() not in ('true', 'false'):
             spell['gift_targets'] = ([t.target(a[0])], [t.target(a[1])])
@@ -11570,7 +11595,7 @@ def ability_statement(t, st, added):
     if m and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') == 'TriggeredAbility':
         return True
     # (a dependency only orders Java's layer system; the engine reads each effect where it's asked)
-    m = re.fullmatch(r'(\w+)\.(?:set(?:Outcome|Text|TargetPointer|RuleAtTheTop|AbilityWord)|addHint|concatBy|withFlavorWord|withTargetDescription|withFirstModeFlavorWord'
+    m = re.fullmatch(r'(\w+)\.(?:set(?:Outcome|Text|TargetPointer|RuleAtTheTop|AbilityWord|RuleVisible)|addHint|concatBy|withFlavorWord|withTargetDescription|withFirstModeFlavorWord'
                      r'|getModes\(\)\.getMode\(\)\.withFlavorWord|getEffects\(\)\.get\(\d+\)\.setText|getDependedToTypes\(\)\.add|addDependedToType|setDependedToType)\(.*\)', st)
     if m and m.group(1) in t.vars:
         return True
@@ -11597,6 +11622,10 @@ def ability_statement(t, st, added):
         return True
     # an activated ability's "costs {1} less to activate for each …" (`COST_ADJUSTERS`): a cost of its own the engine
     # reads as it works out the mana cost
+    m = re.fullmatch(r'(\w+)\.setCostAdjuster\(ImprintedManaValueXCostAdjuster\.instance\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict) and isinstance(t.vars[m.group(1)].get('cost'), list):
+        t.vars[m.group(1)]['cost'].append({'class': 'ImprintedManaValueXCost'})
+        return True
     m = re.fullmatch(r'(\w+)\.setCostAdjuster\((\w+)\.instance\)', st)
     if m and m.group(2) in COST_ADJUSTERS and isinstance(t.vars.get(m.group(1)), dict) \
             and isinstance(t.vars[m.group(1)].get('cost'), list) and t.vars[m.group(1)].get('class') != 'EquipAbility':

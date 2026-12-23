@@ -1483,7 +1483,52 @@ fn dredge_or_draw(game: &mut Game, d: &mut dyn Decider, seat: Seat, n: usize) {
             }
         }
         if !dredged {
+            let miracle = if game.player(seat).drawn == 0 {
+                game.player(seat).library.first().copied().and_then(|c| {
+                    game.obj(c).def.abilities.iter().find_map(|a| match a {
+                        AbilityDef::MiracleAbility { cost, .. } => Some((c, cost.clone())),
+                        _ => None,
+                    })
+                })
+            } else {
+                None
+            };
+            let revealed = if let Some((c, _)) = &miracle {
+                let msg = format!("Reveal {} to be able to use Miracle?", log::object(game, *c));
+                let Some(yes) = choose_use(game, d, seat, &msg) else { return };
+                yes
+            } else {
+                false
+            };
             draw_one(game, seat, &[]);
+            if revealed {
+                if let Some((c, cost)) = miracle {
+                    if game.obj(c).zone == Zone::Hand {
+                        let zcc = game.obj(c).zcc;
+                        game.revealed.push(crate::state::Revealed {
+                            source: c,
+                            zcc,
+                            paren: false,
+                            cards: vec![(c, Zone::Hand)],
+                        });
+                        let rule = format!(
+                            "Miracle {cost} <i>(You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)</i>"
+                        );
+                        let delayed = Delayed {
+                            rule,
+                            sacrifice: Vec::new(),
+                            warp_exile: Vec::new(),
+                            effects: vec![EffectDef::MiracleCastEffect { cost }],
+                            source_zcc: zcc,
+                            fixed: Vec::new(),
+                            return_tapped: Vec::new(),
+                            targets: Vec::new(),
+                            condition: None,
+                        };
+                        game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(c, seat) });
+                    }
+                }
+            }
         }
     }
 }
@@ -2945,6 +2990,10 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         // its options are {0} to {N-1} generic (`WaterbendCost`): `canPay` holds with nothing to tap or pay
         CostDef::WaterbendCost { .. } => true,
         CostDef::CostAdjusterReduction { .. } => true,
+        CostDef::ImprintedManaValueXCost => {
+            let zcc = game.obj(id).zcc;
+            game.exiled_for_source.iter().any(|&(s, z, c)| s == id && z == zcc && game.obj(c).zone == Zone::Exile)
+        }
         CostDef::ReturnToHandChosenControlledPermanentCost { filter, amount } => {
             matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count() >= *amount
         }
@@ -9715,6 +9764,16 @@ fn adjusted_mana_cost_own(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, co
             .count();
         cost.generic = cost.generic.saturating_sub(legends as u32);
     }
+    if costs.iter().any(|c| matches!(c, CostDef::ImprintedManaValueXCost)) && cost.x > 0 {
+        let zcc = game.obj(id).zcc;
+        if let Some(&(_, _, card)) =
+            game.exiled_for_source.iter().find(|&&(s, z, c)| s == id && z == zcc && game.obj(c).zone == Zone::Exile)
+        {
+            let mv = game.obj(card).def.mana_value() as u32;
+            cost.generic += mv.saturating_mul(cost.x);
+            cost.x = 0;
+        }
+    }
     // static handlers' (`card_statics.rs`), by `CostModificationType`; the ability's own cost adjuster
     // (`adjustCostsModify`) before the effects of each type
     let of = cards::CostCx { seat, card: id, face: &game.obj(id).def, ability: Some(a) };
@@ -10150,7 +10209,7 @@ fn pay_cost_att(
             counters_put_triggers(game, id, "loyalty", -x, Some(seat));
         }
         // (it changes the mana cost: `adjusted_mana_cost_own`)
-        CostDef::CostAdjusterReduction { .. } => {}
+        CostDef::CostAdjusterReduction { .. } | CostDef::ImprintedManaValueXCost => {}
         // any kinds: `getMultiAmount` over the kinds on it, in the order Java's `Counters` (a `HashMap`) lists them;
         // with one kind there is nothing to ask
         CostDef::RemoveAnyCountersSourceCost { amount } => {
@@ -11356,6 +11415,8 @@ fn choose_target_in(
     cancellable: bool,
     of_ability: bool,
 ) -> Option<Vec<Target>> {
+    let asker =
+        if matches!(def, TargetDef::TargetOpponentsChoicePermanent { .. }) { game.opponent(seat) } else { asker };
     let own_target = own_target_class(def);
     let before = game.chosen_before.len();
     let (mut min, mut max) = target_counts(def);
@@ -11643,6 +11704,10 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
         ),
         TargetDef::TargetPermanent { filter, .. } => {
             (Vec::new(), permanents(&|id| game.filter_matches(filter, seat, src, id)))
+        }
+        TargetDef::TargetOpponentsChoicePermanent { filter, .. } => {
+            let opp = game.opponent(seat);
+            (Vec::new(), permanents(&|id| game.filter_matches(filter, opp, src, id)))
         }
         TargetDef::TargetSpell { filter, .. } => (
             Vec::new(),
@@ -11981,6 +12046,7 @@ fn scried(game: &mut Game, seat: Seat, amount: i32, surveiled: bool) {
 fn target_counts(def: &TargetDef) -> (usize, usize) {
     match def {
         TargetDef::TargetPermanent { min, max, .. }
+        | TargetDef::TargetOpponentsChoicePermanent { min, max, .. }
         | TargetDef::TargetCardInGraveyard { min, max, .. }
         | TargetDef::TargetCardInExile { min, max, .. }
         | TargetDef::TargetStackAbility { min, max }
@@ -19208,6 +19274,34 @@ fn apply_each_effect(
                 let z = game.obj(o).zone;
                 if matches!(z, Zone::Graveyard | Zone::Battlefield | Zone::Stack) && game.obj(o).zcc == zcc {
                     to_library(game, o, *top);
+                }
+            }
+            EffectDef::MiracleCastEffect { cost } => {
+                let (card, zcc) = source;
+                if game.obj(card).zone != Zone::Hand || game.obj(card).zcc != zcc {
+                    continue;
+                }
+                let message = format!("Cast {} for its miracle cost ({cost})?", log::object(game, card));
+                let Some(yes) = choose_use(game, d, controller, &message) else { return };
+                if yes {
+                    if let Ok(mana) = ManaCost::parse(cost) {
+                        let before = game.clone();
+                        let full = game.obj(card).def.clone();
+                        let def = CardDef {
+                            cost: mana,
+                            printed_cost: Some(full.printed().clone()),
+                            ..(*full).clone()
+                        };
+                        let o = game.obj_mut(card);
+                        o.adventurer = Some(full);
+                        o.def = Arc::new(def);
+                        if !cast(game, d, controller, card) {
+                            if d.stopped() {
+                                return;
+                            }
+                            *game = before;
+                        }
+                    }
                 }
             }
             EffectDef::MadnessCastEffect { cost, life } => {
@@ -26738,6 +26832,7 @@ fn destroy_with(game: &mut Game, id: ObjId, regenerates: bool) {
         if cards::any_replacement(game, cards::EventType::DestroyPermanent) {
             let mut ev = cards::Event {
                 target: Some(id),
+                amount: i32::from(!regenerates),
                 ..cards::Event::new(cards::EventType::DestroyPermanent, game.obj(id).controller)
             };
             if cards::replace_event(game, &mut ev, 0) {

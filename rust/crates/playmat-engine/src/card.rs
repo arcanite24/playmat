@@ -243,6 +243,14 @@ pub enum TargetDef {
         max: usize,
     },
     TargetOpponent,
+    /// a permanent chosen by an opponent (`TargetOpponentsChoicePermanent`)
+    TargetOpponentsChoicePermanent {
+        filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
     /// a spell on the stack, of the filter
     TargetSpell {
         #[serde(default)]
@@ -377,6 +385,7 @@ impl TargetDef {
         match &mut t {
             TargetDef::TargetAnyTarget { min, max, .. }
             | TargetDef::TargetPermanent { min, max, .. }
+            | TargetDef::TargetOpponentsChoicePermanent { min, max, .. }
             | TargetDef::TargetSpell { min, max, .. }
             | TargetDef::TargetSpellOrPermanent { min, max, .. }
             | TargetDef::TargetPermanentOrPlayer { min, max, .. }
@@ -2186,6 +2195,8 @@ pub enum CostDef {
         #[serde(default)]
         condition: Option<Condition>,
     },
+    /// `ImprintedManaValueXCostAdjuster`: sets X to the mana value of the card exiled with `{this}` (unpayable if none)
+    ImprintedManaValueXCost,
     /// `RemoveCountersSourceCost(amount)`: remove `amount` counters of any kinds from the source
     RemoveAnyCountersSourceCost {
         amount: i32,
@@ -4440,6 +4451,10 @@ pub enum EffectDef {
     /// exiles the targets
     ExileTargetEffect,
     /// madness's trigger: its owner may cast it from exile by paying `cost` (and `life` life) rather than its mana
+    /// miracle: the delayed trigger cast for the card's miracle cost (`MiracleStaticCostCastEffect`)
+    MiracleCastEffect {
+        cost: String,
+    },
     /// cost; if they don't, it goes to the graveyard (`MadnessCastEffect`, `MadnessTriggeredAbility.resolve`)
     MadnessCastEffect {
         cost: String,
@@ -5986,6 +6001,12 @@ pub enum AbilityDef {
     /// morph, megamorph or disguise: cast the card face down as a 2/2 creature for {3} (`MorphAbility`,
     /// `DisguiseAbility`, both `SpellAbility`s); turned face up for these costs. The `FaceDownAbility` its card lists
     /// after it is its face-down effect
+    /// miracle: when drawn as the first card this turn, may reveal and cast for `cost` (`MiracleAbility`)
+    MiracleAbility {
+        cost: String,
+        #[serde(default)]
+        rule: String,
+    },
     /// madness: discarded, this card goes to exile instead of the graveyard (`MadnessReplacementEffect`); its
     /// trigger comes after it
     MadnessAbility {

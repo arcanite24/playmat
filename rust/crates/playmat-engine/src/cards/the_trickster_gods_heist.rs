@@ -29,7 +29,7 @@ fn nonbasic_noncreature_sharing_type(game: &Game, _you: Seat, _source: Option<Ob
     if game.obj(id).zone != Zone::Battlefield {
         return false;
     }
-    if game.obj(id).def.supertypes.iter().any(|s| s == "Basic") || game.has_type(id, CardType::Creature) {
+    if game.obj(id).def.supertypes.iter().any(|s| s == "BASIC") || game.has_type(id, CardType::Creature) {
         return false;
     }
     let Some(first) = game.chosen_before.first().and_then(|t| if let Target::Obj(o) = *t { Some(o) } else { None }) else {

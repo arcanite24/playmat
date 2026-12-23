@@ -6,7 +6,7 @@ use crate::card::TargetDef;
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("ChooseOpponentEffect", choose)
-        .args(&["one_of:Outcome.Detriment|Outcome.Benefit|Outcome.Neutral|Outcome.BoostCreature"]),
+        .args(&["one_of:Outcome.Detriment|Outcome.Benefit|Outcome.Neutral|Outcome.BoostCreature|Outcome.Damage"]),
     Handler::value("Nyxathid.CardsInChosenPlayerHandCount", chosen_hand),
 ];
 

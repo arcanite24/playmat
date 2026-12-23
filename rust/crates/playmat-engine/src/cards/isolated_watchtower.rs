@@ -27,7 +27,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         paren: false,
         cards: vec![(card, Zone::Library)],
     });
-    if game.has_supertype(card, "Basic") && game.has_type(card, CardType::Land) {
+    if game.has_supertype(card, "BASIC") && game.has_type(card, CardType::Land) {
         enter_battlefield(game, d, card, you, false);
         if game.obj(card).zone == Zone::Battlefield {
             game.obj_mut(card).tapped = true;
