@@ -61,7 +61,7 @@ fn run_effect(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()>
         duration: crate::card::Duration::EndOfTurn,
     };
     for id in mine {
-        cx.run_on(game, d, &[e.clone()], vec![Target::Obj(id)]);
+        cx.run_on(game, d, std::slice::from_ref(&e), vec![Target::Obj(id)]);
     }
     Some(())
 }

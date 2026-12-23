@@ -43,10 +43,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         game.move_to(spell, Zone::Exile);
     }
     let mut found: Option<ObjId> = None;
-    loop {
-        let Some(&top) = game.player(you).library.first() else {
-            break;
-        };
+    while let Some(&top) = game.player(you).library.first() {
         game.move_to(top, Zone::Exile);
         if game.obj(top).zone == Zone::Exile && !game.obj(top).def.is(CardType::Land) {
             found = Some(top);

@@ -38,9 +38,7 @@ fn play_one_creature_gy(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, face:
     if !face.is(CardType::Creature) || face.is(CardType::Land) {
         return None;
     }
-    let Some(&(_, before)) = cx.targets.first() else {
-        return None;
-    };
+    let &(_, before) = cx.targets.first()?;
     if gy_creature_cast_count(game, seat) != before {
         return None;
     }

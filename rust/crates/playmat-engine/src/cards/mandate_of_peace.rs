@@ -26,7 +26,7 @@ fn end_combat(game: &mut Game, _d: &mut dyn Decider, _cx: &EffectCx) -> Option<(
         remove_from_combat(game, id);
     }
     game.combat_groups.clear();
-    let items: Vec<StackItem> = Arc::make_mut(&mut game.stack).drain(..).collect();
+    let items: Vec<StackItem> = std::mem::take(Arc::make_mut(&mut game.stack));
     for item in items {
         if item.ability.is_none() && game.obj(item.card).zone == Zone::Stack {
             game.move_to(item.card, Zone::Exile);
