@@ -4,8 +4,15 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("ChargingCinderhorn.ChargingCinderhornDamageTargetEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("ChargingCinderhorn.ChargingCinderhornDamageTargetEffect", apply),
+    Handler::condition("ChargingCinderhorn.ChargingCinderhornCondition", no_creatures_attacked),
+];
+
+/// True when no player declared an attacker this turn (`AttackedThisTurnWatcher`).
+fn no_creatures_attacked(game: &Game, _you: Seat, _src: ObjId) -> bool {
+    game.players.iter().all(|p| !p.attacked)
+}
 
 /// Adds a fury counter if still on the battlefield, then deals damage equal to the fury counter count (using LKI
 /// counters if it already left the battlefield) to the targeted player.
