@@ -5,7 +5,7 @@ use super::*;
 
 pub const HANDLERS: &[Handler] = &[Handler::trigger(
     "ShadowOfTheGoblin.ShadowOfTheGoblinTriggeredAbility",
-    "new PlayLandOrCastSpellTriggeredAbility(new DamagePlayersEffect(1, TargetController.OPPONENT))",
+    "new PlayLandOrCastSpellTriggeredAbility($0)",
     from_outside_hand,
 )];
 
