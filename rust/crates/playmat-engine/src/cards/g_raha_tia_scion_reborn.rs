@@ -2,8 +2,18 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("GrahaTiaScionReborn.GrahaTiaScionRebornEffect", apply).tokens(&["HeroToken"])];
+pub const HANDLERS: &[Handler] = &[
+    Handler::value("GrahaTiaScionReborn.GrahaTiaScionRebornValue", cast_spell_mv),
+    Handler::effect("GrahaTiaScionReborn.GrahaTiaScionRebornEffect", apply).tokens(&["HeroToken"]),
+];
+
+fn cast_spell_mv(game: &Game, _you: Seat, _src: ObjId, _x: i32) -> i32 {
+    let Some(spell) = game.resolving_item.as_ref().and_then(|i| i.cast_spell) else {
+        return 0;
+    };
+    let o = game.obj(spell);
+    o.lki_def.as_ref().unwrap_or(&o.def).mana_value() as i32
+}
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(token) = cx.tokens.first() else {
