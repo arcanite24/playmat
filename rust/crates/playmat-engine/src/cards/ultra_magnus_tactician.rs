@@ -4,7 +4,24 @@
 use super::*;
 use crate::card::PutCards;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("UltraMagnusTactician.UltraMagnusTacticianEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("UltraMagnusTactician.UltraMagnusTacticianEffect", apply),
+    Handler::condition("UltraMagnusTactician.UltraMagnusArmoredCarrierCondition", formidable_attacking),
+];
+
+fn formidable_attacking(game: &Game, you: Seat, _source: ObjId) -> bool {
+    let total: i32 = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&o| {
+            let obj = game.obj(o);
+            obj.controller == you && obj.attacking.is_some() && game.has_type(o, CardType::Creature)
+        })
+        .map(|o| game.power_toughness(o).0)
+        .sum();
+    total >= 8
+}
 
 /// Lets the controller put an artifact creature card from hand onto the battlefield tapped and attacking, and
 /// schedules converting the source at end of combat.

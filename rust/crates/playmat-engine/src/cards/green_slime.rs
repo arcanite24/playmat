@@ -4,7 +4,14 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("GreenSlime.GreenSlimeEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("GreenSlime.GreenSlimeEffect", apply),
+    Handler::predicate("GreenSlime.GreenSlimePredicate", from_artifact_or_enchantment),
+];
+
+fn from_artifact_or_enchantment(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    game.has_type(id, CardType::Artifact) || game.has_type(id, CardType::Enchantment)
+}
 
 /// Counters the targeted activated or triggered ability on the stack; if its source permanent still exists, destroys
 /// that permanent.

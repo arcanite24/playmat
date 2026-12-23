@@ -3,7 +3,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("SengirNosferatu.ReturnSengirNosferatuEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("SengirNosferatu.ReturnSengirNosferatuEffect", apply),
+    Handler::effect("SengirNosferatuBatToken.ReturnSengirNosferatuEffect", apply),
+];
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();

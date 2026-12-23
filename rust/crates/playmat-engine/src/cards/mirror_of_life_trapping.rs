@@ -3,7 +3,15 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("MirrorOfLifeTrapping.MirrorOfLifeTrappingEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("MirrorOfLifeTrapping.MirrorOfLifeTrappingEffect", apply),
+    Handler::predicate("MirrorOfLifeTrapping.MirrorOfLifeTrappingCastPredicate", was_cast),
+];
+
+fn was_cast(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    let o = game.obj(id);
+    o.zone == Zone::Battlefield && o.cast
+}
 
 /// Snapshots permanent cards previously exiled with this source, exiles the entering creature into this source's exile
 /// zone, then returns the previously exiled permanent cards under their owners' control.

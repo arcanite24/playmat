@@ -4,7 +4,14 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("EowynFearlessKnight.EowynFearlessKnightEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("EowynFearlessKnight.EowynFearlessKnightEffect", apply),
+    Handler::predicate("EowynFearlessKnight.EowynFearlessKnightPredicate", greater_power),
+];
+
+fn greater_power(game: &Game, _you: Seat, source: Option<ObjId>, id: ObjId) -> bool {
+    source.is_some_and(|s| game.power_toughness(s).0 < game.power_toughness(id).0)
+}
 
 /// Exiles the target creature, then gives legendary creatures the controller controls protection from each of that
 /// creature's colors until end of turn.

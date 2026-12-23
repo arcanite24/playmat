@@ -4,7 +4,17 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("PortalManipulator.PortalManipulatorEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("PortalManipulator.PortalManipulatorEffect", apply),
+    Handler::predicate("PortalManipulator.PortalManipulatorPredicate", opp_of_target_player),
+];
+
+fn opp_of_target_player(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    let Some(Target::Player(p)) = game.chosen_before.first() else {
+        return false;
+    };
+    game.obj(id).controller != *p
+}
 
 /// Redirects the targeted attacking creatures so they are now attacking the targeted player.
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
