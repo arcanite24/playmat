@@ -1,0 +1,58 @@
+//! Planar Genesis: "Look at the top four cards of your library. You may put a land card from among them onto the
+//! battlefield tapped. If you don't, put a card from among them into your hand. Put the rest on the bottom of your
+//! library in a random order."
+
+use super::*;
+use crate::card::PutCards;
+
+pub const HANDLERS: &[Handler] = &[Handler::effect("PlanarGenesis.PlanarGenesisEffect", apply)];
+
+fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let you = cx.controller();
+    let cards: Vec<ObjId> = game.player(you).library.iter().take(4).copied().collect();
+    if cards.is_empty() {
+        return Some(());
+    }
+    let lands: Vec<ObjId> = cards.iter().copied().filter(|&c| game.has_type(c, CardType::Land)).collect();
+    let picked = if lands.is_empty() {
+        Vec::new()
+    } else {
+        choose_cards(
+            game,
+            d,
+            you,
+            &cards,
+            &lands,
+            0,
+            1,
+            "a land card to put onto the battlefield tapped",
+        )?
+    };
+    if !picked.is_empty() {
+        if !put_cards(game, d, you, &picked, PutCards::BattlefieldTapped) {
+            return None;
+        }
+    } else {
+        let rest: Vec<ObjId> = cards.iter().copied().filter(|&c| game.obj(c).zone == Zone::Library).collect();
+        if !rest.is_empty() {
+            let to_hand = choose_cards(
+                game,
+                d,
+                you,
+                &rest,
+                &rest,
+                0,
+                1,
+                "a card to put into your hand",
+            )?;
+            if !to_hand.is_empty() && !put_cards(game, d, you, &to_hand, PutCards::Hand) {
+                return None;
+            }
+        }
+    }
+    let remaining: Vec<ObjId> = cards.into_iter().filter(|&c| game.obj(c).zone == Zone::Library).collect();
+    if !remaining.is_empty() && !put_on_library(game, d, you, &remaining, false, false) {
+        return None;
+    }
+    Some(())
+}

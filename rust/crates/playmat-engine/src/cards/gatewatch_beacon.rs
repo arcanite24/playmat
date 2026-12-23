@@ -3,7 +3,14 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("GatewatchBeacon.GatewatchBeaconMoveCounterEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::condition("GatewatchBeacon.GatewatchBeaconCondition", has_loyalty),
+    Handler::effect("GatewatchBeacon.GatewatchBeaconMoveCounterEffect", apply),
+];
+
+fn has_loyalty(game: &Game, _you: Seat, src: ObjId) -> bool {
+    game.obj(src).zone == Zone::Battlefield && game.obj(src).counter("loyalty") > 0
+}
 
 /// Moves one loyalty counter from Gatewatch Beacon onto the entering planeswalker if both remain on the battlefield
 /// and Gatewatch Beacon has at least one loyalty counter.
