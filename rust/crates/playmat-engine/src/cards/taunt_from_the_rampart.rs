@@ -14,17 +14,18 @@ pub const HANDLERS: &[Handler] = &[
 /// Goads every creature opponents currently control and prevents those creatures from blocking until your next turn.
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let targets: Vec<(Target, u32)> = game
+    let creatures: Vec<(ObjId, u32)> = game
         .battlefield
         .iter()
         .copied()
         .filter(|&id| game.obj(id).controller != you && game.has_type(id, CardType::Creature))
-        .map(|id| {
-            let zcc = game.obj(id).zcc;
-            game.goaded.push((id, zcc, you));
-            (Target::Obj(id), zcc)
-        })
+        .map(|id| (id, game.obj(id).zcc))
         .collect();
+    let mut targets: Vec<(Target, u32)> = Vec::with_capacity(creatures.len());
+    for (id, zcc) in creatures {
+        game.goaded.push((id, zcc, you));
+        targets.push((Target::Obj(id), zcc));
+    }
     if !targets.is_empty() {
         let effect: EffectDef =
             serde_json::from_value(serde_json::json!({"class": "CardStatic", "handler": CANT_BLOCK})).ok()?;

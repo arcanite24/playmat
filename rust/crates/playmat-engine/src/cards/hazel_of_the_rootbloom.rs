@@ -11,9 +11,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if game.obj(target).zone != Zone::Battlefield {
         return Some(());
     }
-    let count = if game.has_subtype(target, "Squirrel") { 2 } else { 1 };
+    let count: u32 = if game.has_subtype(target, "Squirrel") { 2 } else { 1 };
     let e = EffectDef::CreateTokenCopyTargetEffect {
-        number: Some(Amount::Fixed(count)),
+        number: Some(count),
         becomes_artifact: false,
         not_legendary: false,
         add_types: Vec::new(),
