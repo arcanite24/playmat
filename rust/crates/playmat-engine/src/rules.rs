@@ -9769,7 +9769,7 @@ fn adjusted_mana_cost_own(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, co
         if let Some(&(_, _, card)) =
             game.exiled_for_source.iter().find(|&&(s, z, c)| s == id && z == zcc && game.obj(c).zone == Zone::Exile)
         {
-            let mv = game.obj(card).def.mana_value() as u32;
+            let mv = game.obj(card).def.mana_value();
             cost.generic += mv.saturating_mul(cost.x);
             cost.x = 0;
         }
