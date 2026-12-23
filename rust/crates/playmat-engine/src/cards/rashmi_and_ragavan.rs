@@ -44,8 +44,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         (g.obj(c).def.mana_value() as i32) < artifacts
     })?;
     if !cast && game.obj(card).zone == Zone::Exile {
+        let turn = game.turn;
         let o = game.obj_mut(card);
-        o.may_play = Some((you, game.turn));
+        o.may_play = Some((you, turn));
         o.may_play_end_step = false;
         o.may_play_while = None;
         o.any_mana = false;
