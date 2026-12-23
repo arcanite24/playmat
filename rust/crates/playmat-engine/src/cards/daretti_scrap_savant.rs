@@ -39,7 +39,7 @@ fn emblem_delay(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<
             attacking: false,
         }],
         source_zcc: cx.source.1,
-        fixed: vec![card],
+        fixed: vec![(card, game.obj(card).zcc)],
         return_tapped: Vec::new(),
         targets: Vec::new(),
         condition: None,

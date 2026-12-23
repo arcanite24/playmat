@@ -12,7 +12,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let src = cx.source_id();
     let mut defenders: Vec<Seat> = Vec::new();
-    for &o in &game.battlefield {
+    for &o in game.battlefield.iter() {
         if let Some(def) = game.obj(o).attacking {
             if !defenders.contains(&def) {
                 defenders.push(def);
