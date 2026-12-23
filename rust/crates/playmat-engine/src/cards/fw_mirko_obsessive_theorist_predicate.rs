@@ -14,12 +14,12 @@ fn pred(game: &Game, _you: Seat, source: Option<ObjId>, id: ObjId) -> bool {
     } else if let Some(p) = so.power_lki {
         p
     } else {
-        so.def.power.unwrap_or(0)
+        so.def.power
     };
     let obj_power = if game.obj(id).zone == Zone::Battlefield {
         game.power_toughness(id).0
     } else {
-        game.obj(id).def.power.unwrap_or(0)
+        game.obj(id).def.power
     };
     obj_power < src_power
 }

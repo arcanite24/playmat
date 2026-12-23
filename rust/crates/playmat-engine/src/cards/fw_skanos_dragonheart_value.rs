@@ -18,6 +18,6 @@ fn calc(game: &Game, you: Seat, source: ObjId, _x: i32) -> i32 {
         .graveyard
         .iter()
         .filter(|&&id| game.has_subtype(id, "Dragon"))
-        .map(|&id| game.obj(id).def.power.unwrap_or(0));
+        .map(|&id| game.obj(id).def.power);
     bf_max.chain(gy_max).max().unwrap_or(0)
 }

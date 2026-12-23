@@ -11,7 +11,7 @@ fn check(game: &Game, _you: Seat, source: ObjId) -> bool {
     } else if let Some(p) = o.power_lki {
         p
     } else {
-        o.def.power.unwrap_or(0)
+        o.def.power
     };
     power >= 7
 }

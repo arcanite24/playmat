@@ -14,7 +14,7 @@ fn pred(game: &Game, _you: Seat, source: Option<ObjId>, id: ObjId) -> bool {
     } else if let Some(p) = o.power_lki {
         p
     } else {
-        o.def.power.unwrap_or(0)
+        o.def.power
     };
     game.power_toughness(id).0 <= src_power
 }
