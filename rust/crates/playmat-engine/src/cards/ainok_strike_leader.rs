@@ -44,7 +44,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
         // In multiplayer, point the newly created token(s) at this specific opponent.
         if seats > 2 && game.battlefield.len() > before_len {
-            for &id in &game.battlefield[before_len..] {
+            let created: Vec<ObjId> = game.battlefield[before_len..].to_vec();
+            for id in created {
                 if game.obj(id).token && game.obj(id).attacking.is_some() {
                     game.obj_mut(id).attacking = Some(opp);
                 }
