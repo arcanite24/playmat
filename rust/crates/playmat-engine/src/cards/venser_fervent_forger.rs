@@ -8,7 +8,7 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("VenserFerventForger.VenserFe
     .effects(&["new CreateTokenCopyTargetEffect(null, null, false, 2)"])];
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let before: Vec<ObjId> = game.battlefield.clone();
+    let before: Vec<ObjId> = game.battlefield.to_vec();
     cx.run(game, d, &cx.effects[..1]);
     if d.stopped() {
         return None;
@@ -35,7 +35,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             targets: Vec::new(),
             condition: None,
         };
-        game.at_end_step
+        game.at_next_end_step
             .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), cx.controller()) });
     }
     Some(())

@@ -14,7 +14,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     let eq_zcc = game.obj(equipment).zcc;
-    let before: Vec<ObjId> = game.battlefield.clone();
+    let before: Vec<ObjId> = game.battlefield.to_vec();
     cx.create_tokens(game, d, &cx.tokens[0], 1);
     let germ = game.battlefield.iter().copied().find(|id| !before.contains(id));
     if let Some(germ_id) = germ {
