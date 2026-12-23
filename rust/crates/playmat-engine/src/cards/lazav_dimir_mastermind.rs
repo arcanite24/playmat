@@ -6,7 +6,8 @@ use super::*;
 
 const EFFECT: &str = "LazavDimirMastermind.LazavDimirMastermindEffect";
 
-pub const HANDLERS: &[Handler] = &[Handler::effect(EFFECT, apply)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::effect("LazavDimirMastermind.LazavDimirMastermindEffect", apply)];
 
 /// `game.addEffect(new CopyEffect(Duration.Custom, newBluePrint, lazav.getId()), source)` with Lazav's name,
 /// legendary supertype, hexproof, and this triggered ability added to the copy's blueprint.
