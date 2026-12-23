@@ -27,10 +27,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             }
         }
     }
-    if paid && cx.source_on_battlefield(game) {
-        if !put_on_library(game, d, you, &[src], true, false) {
-            return None;
-        }
+    if paid && cx.source_on_battlefield(game) && !put_on_library(game, d, you, &[src], true, false) {
+        return None;
     }
     Some(())
 }

@@ -30,7 +30,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         return Some(false);
     }
     let lands = controlled_lands(game, cx.seat);
-    let count = (1 + lands.len()) / 2;
+    let count = lands.len().div_ceil(2);
     if count == 0 {
         return Some(true);
     }

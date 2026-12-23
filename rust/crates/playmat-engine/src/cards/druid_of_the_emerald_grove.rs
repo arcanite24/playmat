@@ -18,11 +18,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         log::inform(game, format!("{} reveals {}", log::player(you), names.join(", ")));
     }
     let roll = roll_die(game, you, 20, cx.source_id());
-    if roll >= 1 && roll <= 9 {
+    if (1..=9).contains(&roll) {
         for c in cards {
             game.move_to(c, Zone::Hand);
         }
-    } else if roll >= 10 && roll <= 19 {
+    } else if (10..=19).contains(&roll) {
         if !cards.is_empty() {
             let chosen_bf = if cards.len() == 1 {
                 cards.remove(0)
@@ -39,10 +39,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         for c in cards {
             game.move_to(c, Zone::Hand);
         }
-    } else if roll >= 20 {
-        if !cards.is_empty() && !put_cards(game, d, you, &cards, PutCards::BattlefieldTapped) {
-            return None;
-        }
+    } else if roll >= 20 && !cards.is_empty() && !put_cards(game, d, you, &cards, PutCards::BattlefieldTapped) {
+        return None;
     }
     let mut library = std::mem::take(&mut game.player_mut(you).library);
     game.rng.shuffle(&mut library);

@@ -14,10 +14,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(filter) = cx.filters.first() else { return Some(()) };
     let found = search_library(game, d, you, filter, 0, 1, cx.source_id())?;
     if let Some(&card) = found.first() {
-        if game.obj(card).zone == Zone::Library {
-            if !put_cards(game, d, target_player, &[card], crate::card::PutCards::BattlefieldTapped) {
-                return None;
-            }
+        if game.obj(card).zone == Zone::Library
+            && !put_cards(game, d, target_player, &[card], crate::card::PutCards::BattlefieldTapped)
+        {
+            return None;
         }
     }
     let mut lib = game.player(you).library.clone();

@@ -12,7 +12,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
     let eligible: Vec<ObjId> = (0..game.seats())
         .flat_map(|p| {
             let gy = &game.player(p).graveyard;
-            if gy.len() >= 2 { gy.iter().copied().collect::<Vec<_>>() } else { Vec::new() }
+            if gy.len() >= 2 { gy.to_vec() } else { Vec::new() }
         })
         .collect();
     if eligible.is_empty() {

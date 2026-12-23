@@ -16,10 +16,9 @@ fn mana_kind(cx: &ManaCx) -> Option<(Color, u32)> {
         (Color::W, r)
     } else if let Some(r) = raw.strip_prefix("Mana.BlueMana(") {
         (Color::U, r)
-    } else if let Some(r) = raw.strip_prefix("Mana.RedMana(") {
-        (Color::R, r)
     } else {
-        return None;
+        let r = raw.strip_prefix("Mana.RedMana(")?;
+        (Color::R, r)
     };
     let n = rest.strip_suffix(')')?.trim().parse::<u32>().ok()?;
     Some((color, n))
