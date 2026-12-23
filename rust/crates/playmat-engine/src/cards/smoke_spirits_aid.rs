@@ -4,8 +4,28 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("SmokeSpiritsAid.SmokeSpiritsAidEffect", apply).tokens(&["SmokeBlessingToken"])];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("SmokeSpiritsAid.SmokeSpiritsAidEffect", apply).tokens(&["SmokeBlessingToken"]),
+    Handler::effect("SmokeBlessingToken.SmokeBlessingTokenEffect", smoke_blessing_dies)
+        .tokens(&["TreasureToken"]),
+];
+
+/// Smoke Blessing: "When enchanted creature dies, it deals 1 damage to its controller and you create a Treasure token."
+fn smoke_blessing_dies(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let src = game.obj(cx.source_id());
+    let attached = if src.zone == Zone::Battlefield { src.attached_to } else { src.lki_attached_to };
+    if let Some((creature, _zcc)) = attached {
+        let controller = game.obj(creature).controller;
+        deal_damage(game, creature, Target::Player(controller), 1, false);
+    }
+    if let Some(treasure) = cx.tokens.first() {
+        cx.create_tokens(game, d, treasure, 1);
+        if d.stopped() {
+            return None;
+        }
+    }
+    Some(())
+}
 
 /// Creates a Smoke Blessing Aura token attached to each target creature still on the battlefield.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
