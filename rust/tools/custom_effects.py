@@ -1580,9 +1580,16 @@ def _translate(t, cls, args, source):
         raise Unsupported('no apply')
     if not re.fullmatch(r'\s*Game game\s*,\s*Ability source\s*', params or ''):
         raise Unsupported('apply(' + params + ')')
-    b = Body(t, fields)
-    b.real_x = bool(re.search(r'"X"|getX\(\)|GetXValue|ManacostVariableValue', apply))
-    effects = b.nodes(parse(apply))
+    saved_filters = t.filters
+    inner_filters = T.declared_filters(body, t.subtypes)
+    if inner_filters:
+        t.filters = {**t.filters, **inner_filters}
+    try:
+        b = Body(t, fields)
+        b.real_x = bool(re.search(r'"X"|getX\(\)|GetXValue|ManacostVariableValue', apply))
+        effects = b.nodes(parse(apply))
+    finally:
+        t.filters = saved_filters
     if not effects:
         raise Unsupported('nothing done')
     return effects[0] if len(effects) == 1 else {'class': 'Effects', 'effects': effects}

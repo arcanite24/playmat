@@ -1672,6 +1672,9 @@ pub struct Game {
     /// permanents sacrificed together: where in `pending` the next one's sacrifice triggers go (before what their
     /// leaving triggers)
     pub sac_insert: Option<usize>,
+    /// set by `put_cards(..., BattlefieldTapped)` so `enter_battlefield` marks the permanent tapped before
+    /// `EventType::EntersBattlefield` replacements (`EnterUntappedAllEffect`) run
+    pub entering_tapped: bool,
     /// the cards an effect is putting onto the battlefield at once, in order (they see each other enter)
     pub entering_together: Vec<ObjId>,
     /// the color the last "any color" mana was made in without asking (one color owed): Java asks it
@@ -2188,6 +2191,7 @@ impl Game {
             career_fired: Vec::new(),
             targeted_later: None,
             sac_insert: None,
+            entering_tapped: false,
             entering_together: Vec::new(),
             any_color_made: None,
             combat_keywords: Vec::new(),

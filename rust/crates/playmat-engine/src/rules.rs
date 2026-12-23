@@ -8275,7 +8275,7 @@ fn spend_as_any_color(game: &Game, seat: Seat, spell: Option<ObjId>, source: Obj
                 }
         }
         _ => false,
-    })
+    }) || cards::spend_mana_as_any_color(game, seat, spell.unwrap_or(source))
 }
 
 /// Chooses the top stack object's targets, in order. False: cancelled (or, for a trigger, no legal targets).
@@ -9907,7 +9907,7 @@ fn pay_cost_att(
                 if chosen.len() < x {
                     return false;
                 }
-                if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                if let Some(top) = game.resolving_item.as_mut().or_else(|| Arc::make_mut(&mut game.stack).last_mut()) {
                     top.cost_exiled.extend(chosen.iter().copied());
                 }
                 for c in chosen {
@@ -10636,7 +10636,7 @@ fn pay_cost_att(
             if chosen.len() < *amount {
                 return false;
             }
-            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            if let Some(top) = game.resolving_item.as_mut().or_else(|| Arc::make_mut(&mut game.stack).last_mut()) {
                 top.cost_exiled.extend(chosen.iter().copied());
             }
             for c in chosen {
@@ -14931,7 +14931,8 @@ fn refresh_land_types(game: &mut Game) {
         let lost_at = game.abilities_lost_at(id);
         for a in cards::abilities(game, id, lost_at) {
             if (a.mana().is_some() || a.activated().is_some() || matches!(a, AbilityDef::SimpleStaticAbility { .. }))
-                && !granted.iter().any(|(t, x, _)| *t == id && *x == a)
+                && (matches!(a, AbilityDef::SimpleStaticAbility { .. })
+                    || !granted.iter().any(|(t, x, _)| *t == id && *x == a))
             {
                 granted.push((id, a, None));
             }
@@ -19037,6 +19038,11 @@ fn apply_each_effect(
                         } else {
                             (Vec::new(), Vec::new())
                         };
+                        let cost_exiled = game
+                            .resolving_item
+                            .as_mut()
+                            .map(|r| std::mem::take(&mut r.cost_exiled))
+                            .unwrap_or_default();
                         game.pending.insert(
                             at,
                             StackItem {
@@ -19046,6 +19052,7 @@ fn apply_each_effect(
                                 lki_power: item.lki_power,
                                 lki_toughness: item.lki_toughness,
                                 attached_source: item.attached_source,
+                                cost_exiled,
                                 ..StackItem::spell(source.0, controller)
                             },
                         );
@@ -26285,10 +26292,9 @@ fn put_cards(game: &mut Game, d: &mut dyn Decider, seat: Seat, cards: &[ObjId], 
             game.entering_together = cards.to_vec();
             let pending_before = game.pending.len();
             for c in cards {
+                game.entering_tapped = to == P::BattlefieldTapped;
                 enter_battlefield(game, d, *c, seat, false);
-                if to == P::BattlefieldTapped {
-                    game.obj_mut(*c).tapped = true;
-                }
+                game.entering_tapped = false;
             }
             game.entering_together.clear();
             // `GameImpl.moveCards`: the enter events come after they're all in, each in turn, and each one's
@@ -27610,10 +27616,11 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         && game.any_static(|_, _, e| matches!(e, EffectDef::NonbasicLandsAreMountainsEffect));
     // the counters it enters with, put once it's set up (replacement effects see them: Doubling Season)
     let mut entering: Vec<(&str, i32)> = Vec::new();
+    let enter_tapped = std::mem::take(&mut game.entering_tapped);
     let zcc = {
         let o = game.obj_mut(id);
         o.controller = controller;
-        if tapped_by_static || (!blood_mooned && def.abilities.iter().any(|a| a.is_enters_tapped())) {
+        if enter_tapped || tapped_by_static || (!blood_mooned && def.abilities.iter().any(|a| a.is_enters_tapped())) {
             o.tapped = true;
         }
         // compleated: two fewer for each phyrexian symbol paid with life (none at all when that leaves none)

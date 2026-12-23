@@ -1978,7 +1978,6 @@ pub(crate) fn no_defender(game: &Game, id: ObjId) -> bool {
 }
 
 /// Whether an `AsThough::SpendManaAsAnyColor` lets `seat` spend mana as any color for `id`
-#[allow(dead_code)]
 pub(crate) fn spend_mana_as_any_color(game: &Game, seat: Seat, id: ObjId) -> bool {
     let mut yes = false;
     each_static(game, &mut |h, cx, _| {
