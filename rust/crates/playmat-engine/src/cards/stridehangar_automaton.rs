@@ -34,7 +34,7 @@ fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, _ev: &mut Even
         back: None,
         cost: String::new(),
     };
-    let token_def = token.card();
+    let token_def = Arc::new(token.card());
     let id = game.create_obj(token_def, cx.controller, Zone::Library);
     let o = game.obj_mut(id);
     o.token = true;

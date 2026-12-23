@@ -50,7 +50,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         back: None,
         cost: String::new(),
     };
-    let token_def = token.card();
+    let token_def = Arc::new(token.card());
     let id = game.create_obj(token_def, opp, Zone::Library);
     let o = game.obj_mut(id);
     o.token = true;

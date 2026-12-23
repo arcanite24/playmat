@@ -44,9 +44,9 @@ fn replace(game: &mut Game, cx: &StaticCx, ev: &mut Event) -> bool {
         back: None,
         cost: String::new(),
     };
-    let token_def = token.card();
+    let token_def = Arc::new(token.card());
     for _ in 0..damage {
-        let id = game.create_obj(token_def.clone(), cx.controller, Zone::Library);
+        let id = game.create_obj(Arc::clone(&token_def), cx.controller, Zone::Library);
         let o = game.obj_mut(id);
         o.token = true;
         o.trigger_order = (1 << 32) + id.0 as u64;

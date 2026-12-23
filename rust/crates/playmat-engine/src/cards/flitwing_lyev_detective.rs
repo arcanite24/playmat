@@ -47,9 +47,9 @@ fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, ev: &mut Event
         back: None,
         cost: String::new(),
     };
-    let clue_def = clue.card();
+    let clue_def = Arc::new(clue.card());
     for _ in 0..amount {
-        let id = game.create_obj(clue_def.clone(), cx.controller, Zone::Library);
+        let id = game.create_obj(Arc::clone(&clue_def), cx.controller, Zone::Library);
         let o = game.obj_mut(id);
         o.token = true;
         o.trigger_order = (1 << 32) + id.0 as u64;
