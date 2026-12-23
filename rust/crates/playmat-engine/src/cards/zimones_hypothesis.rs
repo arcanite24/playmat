@@ -30,15 +30,7 @@ fn maybe_put_counter(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opt
 
 fn bounce_parity(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let q = Query::Choice { message: "Odd or even?".into(), choices: vec!["Odd".into(), "Even".into()] };
-    let want_odd = loop {
-        match ask(game, d, you, &q) {
-            Answer::Index(0) => break true,
-            Answer::Index(1) => break false,
-            Answer::Stop => return None,
-            _ => {}
-        }
-    };
+    let want_odd = choose_use(game, d, you, "Odd or even?")?;
     let rem = if want_odd { 1 } else { 0 };
     let to_bounce: Vec<ObjId> = game
         .battlefield

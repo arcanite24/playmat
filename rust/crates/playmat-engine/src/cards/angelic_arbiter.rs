@@ -15,7 +15,7 @@ pub const HANDLERS: &[Handler] = &[
 
 fn applies_cant_attack(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
     let ctrl = game.obj(id).controller;
-    cx.opponent(ctrl) && game.active == ctrl && game.player(ctrl).spells_cast > 0
+    cx.opponent(ctrl) && game.active == Some(ctrl) && game.player(ctrl).spells_cast > 0
 }
 
 fn always_true(_game: &Game, _cx: &StaticCx, _id: ObjId) -> bool {
@@ -23,5 +23,5 @@ fn always_true(_game: &Game, _cx: &StaticCx, _id: ObjId) -> bool {
 }
 
 fn cant_cast(game: &Game, cx: &StaticCx, seat: Seat, _id: ObjId, _face: &crate::card::CardDef) -> bool {
-    cx.opponent(seat) && game.active == seat && game.player(seat).attackers_this_turn > 0
+    cx.opponent(seat) && game.active == Some(seat) && game.player(seat).attackers_this_turn > 0
 }
