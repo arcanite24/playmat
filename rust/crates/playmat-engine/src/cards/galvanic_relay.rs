@@ -12,7 +12,7 @@ pub const HANDLERS: &[Handler] = &[
 
 fn exile_and_allow(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let Some(&top) = game.player(you).library.last() else {
+    let Some(&top) = game.player(you).library.first() else {
         return Some(());
     };
     game.move_to(top, Zone::Exile);

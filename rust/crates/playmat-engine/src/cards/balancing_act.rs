@@ -23,14 +23,18 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             game.battlefield.iter().copied().filter(|&o| game.obj(o).controller == p).collect();
         let mut to_keep = Vec::new();
         if min_perm > 0 {
-            let chosen = choose_cards_rounds(game, d, p, &perms, min_perm, min_perm)?;
-            to_keep.extend(chosen);
-            for &perm in &perms {
-                if to_keep.len() >= min_perm {
-                    break;
-                }
-                if !to_keep.contains(&perm) {
-                    to_keep.push(perm);
+            if perms.len() <= min_perm {
+                to_keep.extend(perms.iter().copied());
+            } else {
+                let chosen = choose_cards_rounds(game, d, p, &perms, min_perm, min_perm)?;
+                to_keep.extend(chosen);
+                for &perm in &perms {
+                    if to_keep.len() >= min_perm {
+                        break;
+                    }
+                    if !to_keep.contains(&perm) {
+                        to_keep.push(perm);
+                    }
                 }
             }
         }
@@ -58,14 +62,18 @@ fn discard_effect(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option
         let hand = game.player(p).hand.clone();
         let mut to_keep = Vec::new();
         if min_hand > 0 {
-            let chosen = choose_cards_rounds(game, d, p, &hand, min_hand, min_hand)?;
-            to_keep.extend(chosen);
-            for &c in &hand {
-                if to_keep.len() >= min_hand {
-                    break;
-                }
-                if !to_keep.contains(&c) {
-                    to_keep.push(c);
+            if hand.len() <= min_hand {
+                to_keep.extend(hand.iter().copied());
+            } else {
+                let chosen = choose_cards_rounds(game, d, p, &hand, min_hand, min_hand)?;
+                to_keep.extend(chosen);
+                for &c in &hand {
+                    if to_keep.len() >= min_hand {
+                        break;
+                    }
+                    if !to_keep.contains(&c) {
+                        to_keep.push(c);
+                    }
                 }
             }
         }

@@ -33,7 +33,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         "handler": REFLEXIVE_HANDLER,
     }))
     .ok()?;
-    let rule = format!("Choose one &mdash;<br>&bull  {MODE_DRAW}<br>&bull  {MODE_TREASURE}");
+    let rule = format!("choose one &mdash;<br>&bull {MODE_DRAW}<br>&bull {MODE_TREASURE}<br>");
     let delayed = Delayed {
         rule,
         sacrifice: Vec::new(),
