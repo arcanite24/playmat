@@ -3,7 +3,22 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("PorphyryNodes.PorphyryNodesEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("PorphyryNodes.PorphyryNodesEffect", apply),
+    Handler::trigger(
+        "PorphyryNodes.PorphyryNodesStateTriggeredAbility",
+        "new ControlsPermanentsControllerTriggeredAbility(StaticFilters.FILTER_PERMANENT_CREATURE, ComparisonType.EQUAL_TO, 0, new SacrificeSourceEffect())",
+        no_creatures,
+    ),
+];
+
+/// Matches `PorphyryNodesStateTriggeredAbility.checkTrigger`: there are no creatures on the battlefield.
+fn no_creatures(game: &Game, item: &StackItem) -> bool {
+    if game.resolving_item.as_ref().is_some_and(|r| r.card == item.card && r.ability == item.ability) {
+        return true;
+    }
+    game.battlefield.iter().all(|id| !game.has_type(*id, CardType::Creature))
+}
 
 /// Destroys (no regeneration) the creature with the least power on the battlefield; chooses among ties.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
