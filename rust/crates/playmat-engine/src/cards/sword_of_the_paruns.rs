@@ -2,6 +2,7 @@
 //! - "As long as equipped creature is tapped, tapped creatures you control get +2/+0."
 //! - "As long as equipped creature is untapped, untapped creatures you control get +0/+2."
 //! - "{3}: You may tap or untap equipped creature."
+//!
 //! (`AttachedToTappedCondition.UNTAPPED` is registered in `fw_attached_to_tapped_condition_untapped.rs`.)
 
 use super::*;
