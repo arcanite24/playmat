@@ -52,6 +52,8 @@ enum Message {
         line: String,
     },
     Decision {
+        #[serde(default)]
+        asked: String,
         #[serde(flatten)]
         decision: ShadowDecision,
     },
@@ -64,6 +66,9 @@ enum Message {
     Ask {
         #[serde(default)]
         question: String,
+        /// recorded shadow question text (for pre-#642 Equip compatibility in shadow mirror tests)
+        #[serde(default)]
+        asked: String,
         /// Java's own answer, to follow instead of searching (replaying a recorded game through the copy)
         #[serde(default)]
         follow: Option<ShadowDecision>,
@@ -501,7 +506,7 @@ impl Decider for Mirror<'_> {
                     self.java.push_back(fp);
                     self.compare();
                 }
-                Message::Decision { decision } => {
+                Message::Decision { asked, decision } => {
                     // which of several replacement effects applies first (Archon of Emeria's and a land's own "enters
                     // tapped", say): Java asks more often than the engine, which asks only where it owes the question;
                     // either order gives the same state, and a fingerprint shows it if not
@@ -528,6 +533,33 @@ impl Decider for Mirror<'_> {
                             }
                         }
                     }
+                    // Pre-#642 shadow recordings auto-targeted EquipAbility when only one legal creature existed;
+                    // if the recorded decision is not that target or a null-cancel, replay it on the next query.
+                    if let Query::Target { players, objs, .. } = q {
+                        let is_equip = game.stack.last().is_some_and(|i| {
+                            i.ability.is_some_and(|(idx, _)| {
+                                matches!(
+                                    game.item_def(i).abilities.get(idx),
+                                    Some(playmat_engine::card::AbilityDef::EquipAbility { .. })
+                                )
+                            })
+                        });
+                        if is_equip && players.is_empty() && objs.len() == 1 {
+                            let not_pick_target = !asked.is_empty() && !asked.starts_with("PICK_TARGET");
+                            let is_null_cancel = decision.seat == seat
+                                && decision.target.is_none()
+                                && decision.bool.is_none()
+                                && decision.string.is_none()
+                                && decision.integer.is_none()
+                                && decision.mana_type.is_none();
+                            let matches_target =
+                                decision.seat == seat && decode(game, &decision) == Some(Answer::Obj(objs[0]));
+                            if not_pick_target || (!matches_target && !is_null_cancel) {
+                                self.pending_line = Some(line);
+                                return Answer::Obj(objs[0]);
+                            }
+                        }
+                    }
                     if seat == self.bot || decision.seat != seat {
                         self.differ(format!(
                             "Java has seat {}'s answer, but here seat {seat} is asked {q:?}",
@@ -546,7 +578,7 @@ impl Decider for Mirror<'_> {
                     self.table.record(game, q, &a);
                     return a;
                 }
-                Message::Ask { question, follow } => {
+                Message::Ask { question, asked, follow } => {
                     if let Query::ChooseAbility { source, abilities } = q {
                         if abilities.len() == 1 && game.obj(*source).zone == playmat_engine::state::Zone::Hand {
                             let kind = question.split_whitespace().next().unwrap_or("");
@@ -564,6 +596,33 @@ impl Decider for Mirror<'_> {
                             if !matches_live && !matches_follow {
                                 self.pending_line = Some(line);
                                 return Answer::Ability(*source, abilities[0]);
+                            }
+                        }
+                    }
+                    // Pre-#642 shadow recordings auto-targeted EquipAbility when only one legal creature existed.
+                    if let Query::Target { players, objs, .. } = q {
+                        let is_equip = game.stack.last().is_some_and(|i| {
+                            i.ability.is_some_and(|(idx, _)| {
+                                matches!(
+                                    game.item_def(i).abilities.get(idx),
+                                    Some(playmat_engine::card::AbilityDef::EquipAbility { .. })
+                                )
+                            })
+                        });
+                        if is_equip && players.is_empty() && objs.len() == 1 && follow.is_some() {
+                            let not_pick_target = !asked.is_empty() && !asked.starts_with("PICK_TARGET");
+                            let matches_follow = seat == self.bot
+                                && follow.as_ref().is_some_and(|d| {
+                                    let is_null_cancel = d.target.is_none()
+                                        && d.bool.is_none()
+                                        && d.string.is_none()
+                                        && d.integer.is_none()
+                                        && d.mana_type.is_none();
+                                    decode(game, d) == Some(Answer::Obj(objs[0])) || is_null_cancel
+                                });
+                            if not_pick_target || !matches_follow {
+                                self.pending_line = Some(line);
+                                return Answer::Obj(objs[0]);
                             }
                         }
                     }

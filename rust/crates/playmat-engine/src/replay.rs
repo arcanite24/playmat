@@ -544,6 +544,19 @@ impl<'a> Decider for ReplayDecider<'a> {
                 return Answer::Ability(*source, abilities[0]);
             }
         }
+        // Historical shadow traces recorded before #642 auto-targeted EquipAbility when only one legal
+        // creature existed at autoTargetLevel=1. Auto-take the lone target when the trace did not record
+        // a PICK_TARGET prompt so pre-#642 shadow fixtures keep replaying without rewriting 178 recordings.
+        if let Query::Target { players, objs, .. } = query {
+            let is_equip = game.stack.last().is_some_and(|i| {
+                i.ability.is_some_and(|(idx, _)| {
+                    matches!(game.item_def(i).abilities.get(idx), Some(crate::card::AbilityDef::EquipAbility { .. }))
+                })
+            });
+            if is_equip && players.is_empty() && objs.len() == 1 && !asked.starts_with("PICK_TARGET") {
+                return Answer::Obj(objs[0]);
+            }
+        }
         self.take_log(game);
         if let Some(f) = self.on_prompt.as_mut() {
             let prompts = &self.shadow.prompts;

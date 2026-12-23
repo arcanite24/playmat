@@ -71,11 +71,19 @@ fn check(dir: &Path, f: &Path, db: &CardDb) -> Option<Option<String>> {
             t += 1;
         }
         let d = &raw["decisions"][k];
+        let asked = shadow.questions.get(k).map(String::as_str).unwrap_or("");
         if shadow.decisions[k].seat == 1 {
-            lines.push(json!({"type": "ask", "follow": d}).to_string());
+            if asked.is_empty() {
+                lines.push(json!({"type": "ask", "follow": d}).to_string());
+            } else {
+                lines.push(json!({"type": "ask", "asked": asked, "follow": d}).to_string());
+            }
         } else {
             let mut m = d.clone();
             m["type"] = json!("decision");
+            if !asked.is_empty() {
+                m["asked"] = json!(asked);
+            }
             lines.push(m.to_string());
         }
     }
