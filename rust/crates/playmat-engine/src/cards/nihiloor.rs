@@ -36,7 +36,7 @@ fn apply_control(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<
         if game.obj(perm).zone != Zone::Battlefield || game.obj(perm).tapped {
             continue;
         }
-        tap_permanent(game, perm);
+        tap(game, perm);
         let power = game.power_toughness(perm).0;
         let filter = Filter(vec![
             Pred::Type { t: CardType::Creature },

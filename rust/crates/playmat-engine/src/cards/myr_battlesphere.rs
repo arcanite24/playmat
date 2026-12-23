@@ -37,7 +37,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             break;
         };
         if game.obj(myr).zone == Zone::Battlefield && !game.obj(myr).tapped {
-            tap_permanent(game, myr);
+            tap(game, myr);
             tapped += 1;
         }
     }
