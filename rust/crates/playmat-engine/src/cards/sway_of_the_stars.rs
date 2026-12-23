@@ -3,7 +3,27 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("SwayOfTheStars.SwayOfTheStarsEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("SwayOfTheStars.SwayOfTheStarsEffect", apply),
+    Handler::effect("SetPlayerLifeAllEffect", set_all_life).args(&["int"]),
+];
+
+/// Sets each non-lost player's life total to the integer argument (in APNAP order starting with the controller).
+fn set_all_life(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let Some(to) = cx.arg_int(0) else {
+        return Some(());
+    };
+    let you = cx.controller();
+    let n = game.seats();
+    for offset in 0..n {
+        let p = (you + offset) % n;
+        if game.player(p).lost {
+            continue;
+        }
+        super::set_player_life_source_effect::set_life(game, p, to);
+    }
+    Some(())
+}
 
 /// Moves each player's hand, graveyard, and active permanents they own into their library and shuffles when
 /// permanents are moved in. (Drawing seven cards and setting life totals to 7 follow in the card definition.)
