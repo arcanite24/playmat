@@ -3,7 +3,40 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("InfiniteReflection.InfiniteReflectionTriggeredEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("InfiniteReflection.InfiniteReflectionTriggeredEffect", apply),
+    Handler::replacement(
+        "InfiniteReflection.InfiniteReflectionEntersBattlefieldEffect",
+        &[EventType::EntersBattlefield],
+        applies_nontoken_creature,
+        replace_as_copy,
+    ),
+];
+
+fn applies_nontoken_creature(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
+    if ev.player != cx.controller || game.obj(cx.source).zone != Zone::Battlefield {
+        return false;
+    }
+    let Some(target) = ev.target else { return false };
+    let o = game.obj(target);
+    !o.token && game.has_type(target, CardType::Creature) && game.attached(cx.source).is_some()
+}
+
+fn replace_as_copy(game: &mut Game, cx: &StaticCx, ev: &mut Event) -> bool {
+    let Some(target) = ev.target else { return false };
+    let Some(from) = game.attached(cx.source) else { return false };
+    if game.obj(from).zone != Zone::Battlefield {
+        return false;
+    }
+    let copy_def = game.obj(from).copiable();
+    let ob = game.obj_mut(target);
+    if ob.printed_def.is_none() {
+        ob.printed_def = Some(ob.def.clone());
+    }
+    ob.copied_def = Some(copy_def.clone());
+    ob.def = copy_def;
+    false
+}
 
 /// Makes each other nontoken creature the controller controls become a copy of the creature this Aura is attached to.
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {

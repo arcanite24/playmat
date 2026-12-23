@@ -5,7 +5,20 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("GaladrielElvenQueen.GaladrielElvenQueenEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("GaladrielElvenQueen.GaladrielElvenQueenEffect", apply),
+    Handler::condition("GaladrielElvenQueen.GaladrielElvenQueenCondition", another_elf_entered),
+];
+
+/// True when another Elf entered the battlefield under your control this turn.
+fn another_elf_entered(game: &Game, you: Seat, source: ObjId) -> bool {
+    let src_zcc = game.obj(source).zcc;
+    game.watch.entered_permanents.iter().any(|&(id, zcc, ctrl)| {
+        ctrl == you
+            && !(id == source && zcc == src_zcc)
+            && game.obj(id).def.subtypes.iter().any(|s| s == "Elf")
+    })
+}
 
 /// Starting with the controller, each living player votes for dominion (true) or guidance (false).
 /// If dominion gets more votes, the Ring tempts you and you put a +1/+1 counter on your Ring-bearer.

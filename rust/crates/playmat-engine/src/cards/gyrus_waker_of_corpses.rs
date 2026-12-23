@@ -5,7 +5,19 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("GyrusWakerOfCorpses.GyrusWakerOfCorpsesEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("GyrusWakerOfCorpses.GyrusWakerOfCorpsesEffect", apply),
+    Handler::predicate(
+        "GyrusWakerOfCorpses.GyrusWakerOfCorpsesPowerLessThanSourcePredicate",
+        lesser_power,
+    ),
+];
+
+/// True when the candidate creature card's power is strictly less than Gyrus's current power.
+fn lesser_power(game: &Game, _you: Seat, source: Option<ObjId>, id: ObjId) -> bool {
+    let Some(src) = source else { return false };
+    game.obj(id).def.power < game.power_toughness(src).0
+}
 
 /// Exiles the targeted creature card from your graveyard, creates a token copy of it tapped and attacking, and
 /// schedules exiling the token at the end of combat.

@@ -3,8 +3,30 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("LivioOathswornSentinel.LivioOathswornSentinelExileEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("LivioOathswornSentinel.LivioOathswornSentinelExileEffect", apply),
+    Handler::effect("LivioOathswornSentinel.LivioOathswornSentinelReturnEffect", return_aegis),
+];
+
+/// Returns all exiled cards with aegis counters on them to the battlefield under their owners' control.
+fn return_aegis(game: &mut Game, d: &mut dyn Decider, _cx: &EffectCx) -> Option<()> {
+    let cards: Vec<ObjId> = game
+        .exile
+        .iter()
+        .copied()
+        .filter(|&c| game.obj(c).counter("aegis") > 0)
+        .collect();
+    for card in cards {
+        if game.obj(card).zone == Zone::Exile {
+            let owner = game.obj(card).owner;
+            put_onto_battlefield(game, d, card, owner);
+            if d.stopped() {
+                return None;
+            }
+        }
+    }
+    Some(())
+}
 
 /// Asks the target creature's controller if they want to exile it; if so, exiles it and puts an aegis counter on the
 /// exiled card.

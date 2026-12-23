@@ -3,8 +3,16 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("MastermindPlum.MastermindPlumEffect", apply).tokens(&["TreasureToken"])];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("MastermindPlum.MastermindPlumEffect", apply).tokens(&["TreasureToken"]),
+    Handler::condition("MastermindPlum.MastermindPlumCondition", treasure_spent),
+];
+
+/// True when mana from a Treasure was spent to cast the triggering spell.
+fn treasure_spent(game: &Game, _you: Seat, _source: ObjId) -> bool {
+    let Some(item) = game.resolving_item.as_ref().or(game.checking_item.as_ref()) else { return true };
+    item.cast_spell.is_some_and(|s| game.obj(s).treasure_spent > 0)
+}
 
 /// Exiles the targeted card(s) from graveyards; if an artifact card ends up in exile this way, creates a Treasure
 /// token.

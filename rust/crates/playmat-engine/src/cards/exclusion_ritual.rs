@@ -2,7 +2,24 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("ExclusionRitual.ExclusionRitualImprintEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("ExclusionRitual.ExclusionRitualImprintEffect", apply),
+    Handler::rule(
+        "ExclusionRitual.ExclusionRitualReplacementEffect",
+        Rule::CantCast(cant_cast_imprinted),
+    ),
+];
+
+/// True when the spell being cast shares a name with the card imprinted on Exclusion Ritual.
+fn cant_cast_imprinted(game: &Game, cx: &StaticCx, _seat: Seat, _id: ObjId, face: &CardDef) -> bool {
+    if game.obj(cx.source).zone != Zone::Battlefield {
+        return false;
+    }
+    let zcc = game.obj(cx.source).zcc;
+    game.exiled_for_source
+        .iter()
+        .any(|&(s, z, card)| s == cx.source && z == zcc && game.obj(card).zone == Zone::Exile && game.obj(card).name() == face.name)
+}
 
 /// Exiles the targeted nonland permanent and imprints it on Exclusion Ritual.
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
