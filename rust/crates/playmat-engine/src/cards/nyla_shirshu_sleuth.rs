@@ -3,8 +3,16 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("NylaShirshuSleuth.NylaShirshuSleuthEffect", apply).tokens(&["ClueArtifactToken"])];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("NylaShirshuSleuth.NylaShirshuSleuthEffect", apply).tokens(&["ClueArtifactToken"]),
+    Handler::predicate("NylaShirshuSleuth.NylaShirshuSleuthPredicate", exiled_with_source),
+];
+
+/// Matches cards currently in exile that were exiled by this permanent.
+fn exiled_with_source(game: &Game, _you: Seat, source: Option<ObjId>, id: ObjId) -> bool {
+    let Some(src) = source else { return false };
+    game.obj(id).zone == Zone::Exile && game.obj(id).exiled_with == Some((src, game.obj(src).zcc))
+}
 
 /// Exiles the targeted creature card from the controller's graveyard (linked to this source via `exiled_with`), then
 /// if its mana value is positive, the controller loses that much life and creates that many Clue tokens.
