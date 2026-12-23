@@ -33,7 +33,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npm run build
+      - run: npm run build:vite
       # fails when the app's JS grows past the budget in scripts/check-bundle-size.mjs; prints the sizes
       - run: npm run size
 

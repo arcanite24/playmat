@@ -9,6 +9,7 @@
     "dev:all": "bash scripts/dev-with-server.sh",
     "dev:kill": "bash scripts/kill-dev-servers.sh",
     "build": "tsc -b && vite build",
+    "build:vite": "vite build",
     "build:browser-ai-wasm": "bash scripts/build-browser-ai-wasm.sh",
     "android:build": "tsc -b && vite build --mode android && cap sync android",
     "android": "npm run android:build && cd android && ./gradlew assembleRelease",
@@ -19,12 +20,13 @@
     "test:e2e:ci": "MAGE_WEB_E2E_PREVIEW=1 playwright test e2e --project=chromium-desktop",
     "test:e2e:app": "MAGE_E2E_REQUIRE_SERVER=1 playwright test e2e/app- --project=chromium-desktop --workers=1",
     "test:e2e:import": "MAGE_E2E_REQUIRE_SERVER=1 playwright test e2e/deck-import.spec.ts --project=chromium-desktop --workers=1",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "eslint . --max-warnings 0 --cache",
     "perf": "bash ../ops/perf/perf.sh",
     "preview": "vite preview",
     "test:unit": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.5.2",

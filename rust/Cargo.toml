@@ -19,6 +19,9 @@ anyhow = "1"
 toml = "0.8"
 flate2 = "1"
 
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.release]
 lto = false
 codegen-units = 16
@@ -41,3 +44,4 @@ strip = false
 # workspace about 6 times slower (rules.rs). Plain `cargo build` / `cargo run` stay unoptimized for quick edits.
 [profile.test]
 opt-level = 1
+debug = "line-tables-only"

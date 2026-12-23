@@ -37,7 +37,6 @@ fn main() {
             "src/cards/{}: a handler file's name must be snake_case (the card's name, as `etali_primal_storm.rs`)",
             rel.display()
         );
-        println!("cargo:rerun-if-changed={}", f.display());
         writeln!(code, "#[path = {:?}]\nmod {};", f.display().to_string(), name).unwrap();
         names.push(name);
     }
@@ -47,5 +46,7 @@ fn main() {
     }
     code.push_str("];\n");
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("card_handlers.rs");
-    std::fs::write(out, code).unwrap();
+    if std::fs::read_to_string(&out).ok().as_deref() != Some(code.as_str()) {
+        std::fs::write(out, code).unwrap();
+    }
 }
