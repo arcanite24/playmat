@@ -2,7 +2,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("ShelobDreadWeaver.ShelobDreadWeaverExileEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("ShelobDreadWeaver.ShelobDreadWeaverExileEffect", apply),
+    Handler::pay_cost("ShelobDreadWeaver.ShelobDreadWeaverCost", can_pay, pay),
+];
 
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if !cx.source_on_battlefield(game) {
@@ -19,4 +22,35 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
     }
     Some(())
+}
+
+/// Creature cards currently in exile linked to this Shelob, Dread Weaver.
+fn linked_creatures(game: &Game, source: ObjId) -> Vec<ObjId> {
+    let zcc = game.obj(source).zcc;
+    game.exile
+        .iter()
+        .copied()
+        .filter(|&c| game.obj(c).exiled_with == Some((source, zcc)) && game.obj(c).def.is(CardType::Creature))
+        .collect()
+}
+
+fn can_pay(game: &Game, cx: &PayCostCx) -> bool {
+    !linked_creatures(game, cx.source).is_empty()
+}
+
+/// Puts a chosen creature card exiled with Shelob into its owner's graveyard.
+fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
+    let cards = linked_creatures(game, cx.source);
+    if cards.is_empty() {
+        return Some(false);
+    }
+    let chosen = choose_cards(game, d, cx.seat, &cards, &cards, 1, 1, "creature card exiled with this permanent")?;
+    let Some(&card) = chosen.first() else {
+        return Some(false);
+    };
+    if game.obj(card).zone != Zone::Exile {
+        return Some(false);
+    }
+    game.move_to(card, Zone::Graveyard);
+    Some(game.obj(card).zone == Zone::Graveyard)
 }

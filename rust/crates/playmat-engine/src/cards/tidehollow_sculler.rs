@@ -4,8 +4,11 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("TidehollowSculler.TidehollowScullerExileEffect", apply)
-    .filters(&["StaticFilters.FILTER_CARD_NON_LAND"])];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("TidehollowSculler.TidehollowScullerExileEffect", apply)
+        .filters(&["StaticFilters.FILTER_CARD_NON_LAND"]),
+    Handler::effect("TidehollowSculler.TidehollowScullerLeaveEffect", return_exiled),
+];
 
 /// Reveals target opponent's hand, lets you choose a nonland card from it, and exiles it linked to Tidehollow
 /// Sculler's exile zone so the leaves-the-battlefield trigger returns it.
@@ -36,6 +39,24 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         o.exiled_face_down = false;
         o.face_down = false;
         game.exiled_for_source.push((src, zcc, card));
+    }
+    Some(())
+}
+
+/// Returns the card exiled with Tidehollow Sculler to its owner's hand.
+fn return_exiled(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let (src, zcc) = cx.source;
+    let bf_zcc = if game.obj(src).token { zcc } else { zcc.saturating_sub(1) };
+    let cards: Vec<ObjId> = game
+        .exiled_for_source
+        .iter()
+        .filter(|&&(s, z, c)| s == src && z == bf_zcc && game.obj(c).zone == Zone::Exile)
+        .map(|&(_, _, c)| c)
+        .collect();
+    for card in cards {
+        if game.obj(card).zone == Zone::Exile {
+            game.move_to(card, Zone::Hand);
+        }
     }
     Some(())
 }
