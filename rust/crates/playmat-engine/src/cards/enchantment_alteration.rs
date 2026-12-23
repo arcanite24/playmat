@@ -2,7 +2,24 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("EnchantmentAlteration.EnchantmentAlterationEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("EnchantmentAlteration.EnchantmentAlterationEffect", apply),
+    Handler::predicate("EnchantmentAlteration.SharesEnchantedCardTypePredicate", shares_enchanted_card_type),
+];
+
+fn shares_enchanted_card_type(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    let Some(Target::Obj(aura)) = game.chosen_before.first().copied() else {
+        return true;
+    };
+    let Some(host) = game.attached(aura) else {
+        return false;
+    };
+    if host == id {
+        return false;
+    }
+    (game.has_type(host, CardType::Creature) && game.has_type(id, CardType::Creature))
+        || (game.has_type(host, CardType::Land) && game.has_type(id, CardType::Land))
+}
 
 /// Moves the targeted Aura from its current host to the second targeted permanent if it is a legal target for the
 /// Aura.
