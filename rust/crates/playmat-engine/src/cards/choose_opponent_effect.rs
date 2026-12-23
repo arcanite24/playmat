@@ -5,7 +5,8 @@ use super::*;
 use crate::card::TargetDef;
 
 pub const HANDLERS: &[Handler] = &[
-    Handler::effect("ChooseOpponentEffect", choose).args(&["one_of:Outcome.Detriment|Outcome.Benefit|Outcome.Neutral"]),
+    Handler::effect("ChooseOpponentEffect", choose)
+        .args(&["one_of:Outcome.Detriment|Outcome.Benefit|Outcome.Neutral|Outcome.BoostCreature"]),
     Handler::value("Nyxathid.CardsInChosenPlayerHandCount", chosen_hand),
 ];
 
@@ -27,6 +28,7 @@ fn choose(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(Target::Player(p)) = chosen.as_ref().and_then(|c| c.first()).copied() else { return Some(()) };
     let name = log::player(p);
     let o = game.obj_mut(id);
+    o.chosen_player = Some(p);
     o.marks.retain(|m| !m.starts_with(MARK));
     o.marks.push(format!("{MARK}{p}"));
     o.add_info("chosen opponent", &format!("Chosen player: {name}"));

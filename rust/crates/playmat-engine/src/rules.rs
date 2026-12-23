@@ -12420,7 +12420,7 @@ fn pick_objects(
     min: usize,
     max: usize,
 ) -> Option<Vec<ObjId>> {
-    if min >= objs.len() && !objs.is_empty() && !game.player(seat).auto_target_off {
+    if min == max && min == objs.len() && !objs.is_empty() && !game.player(seat).auto_target_off {
         return Some(objs.to_vec());
     }
     let mut chosen: Vec<ObjId> = Vec::new();
@@ -23696,28 +23696,29 @@ fn apply_each_effect(
                 }
             }
             EffectDef::FabricateEffect { amount, token } => {
-                // `FabricateEffect`: "Fabricate N" (counters, or tokens), while the card still exists
+                // `FabricateEffect`: "Fabricate N" (counters while the permanent still exists, otherwise tokens)
                 let (o, zcc) = source;
-                if game.obj(o).zcc == zcc || game.obj(o).zone == Zone::Battlefield {
+                let here = game.obj(o).zone == Zone::Battlefield && game.obj(o).zcc == zcc;
+                let counters = if here {
                     let s = if *amount == 1 { "" } else { "s" };
-                    let Some(counters) = ask_choice_bool(
+                    ask_choice_bool(
                         game,
                         d,
                         controller,
                         format!("Fabricate {amount}"),
                         format!("Put {amount} +1/+1 counter{s}"),
                         format!("Create {amount} Servo token{s}"),
-                    ) else {
-                        return;
-                    };
-                    if counters {
-                        if game.obj(o).zone == Zone::Battlefield && game.obj(o).zcc == zcc {
-                            put_counters(game, o, "+1/+1", *amount, controller);
-                        }
-                    } else {
-                        let e = token_effect(token, *amount);
-                        apply_effects(game, d, item, &[e], legal, source);
+                    )?
+                } else {
+                    false
+                };
+                if counters {
+                    if game.obj(o).zone == Zone::Battlefield && game.obj(o).zcc == zcc {
+                        put_counters(game, o, "+1/+1", *amount, controller);
                     }
+                } else {
+                    let e = token_effect(token, *amount);
+                    apply_effects(game, d, item, &[e], legal, source);
                 }
             }
             EffectDef::EndureSourceEffect { amount, token } => {

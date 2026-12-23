@@ -40,14 +40,18 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if can.is_empty() {
         return Some(());
     }
-    let chosen = loop {
-        match ask(game, d, you, &Query::Cards { objs: can.clone(), required: true }) {
-            Answer::Obj(o) if can.contains(&o) => break o,
-            Answer::Stop => return None,
-            _ => {}
-        }
-        if d.stopped() {
-            return None;
+    let chosen = if can.len() == 1 && !game.player(you).auto_target_off {
+        can[0]
+    } else {
+        loop {
+            match ask(game, d, you, &Query::Cards { objs: can.clone(), required: true }) {
+                Answer::Obj(o) if can.contains(&o) => break o,
+                Answer::Stop => return None,
+                _ => {}
+            }
+            if d.stopped() {
+                return None;
+            }
         }
     };
     if log::kept(game) {

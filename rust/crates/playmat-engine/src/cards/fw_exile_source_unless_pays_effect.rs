@@ -28,17 +28,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 random: false,
             };
             let msg = format!("Discard a creature card to keep {name} (otherwise exile it)?");
-            can_pay_cost(game, you, src, &cost)
-                && choose_use(game, d, you, &msg)?
-                && pay_cost(game, d, you, src, &cost)
+            choose_use(game, d, you, &msg)? && can_pay_cost(game, you, src, &cost) && pay_cost(game, d, you, src, &cost)
         }
         Some("new SacrificeTargetCost(StaticFilters.FILTER_CONTROLLED_ANOTHER_CREATURE)") => {
             let Some(filter) = cx.filters.get(1) else { return Some(()) };
             let cost = CostDef::SacrificeTargetCost { filter: filter.clone(), amount: 1 };
             let msg = format!("Sacrifice another creature to keep {name} (otherwise exile it)?");
-            can_pay_cost(game, you, src, &cost)
-                && choose_use(game, d, you, &msg)?
-                && pay_cost(game, d, you, src, &cost)
+            choose_use(game, d, you, &msg)? && can_pay_cost(game, you, src, &cost) && pay_cost(game, d, you, src, &cost)
         }
         _ => return Some(()),
     };

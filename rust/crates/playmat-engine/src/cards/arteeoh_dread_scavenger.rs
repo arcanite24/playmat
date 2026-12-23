@@ -46,7 +46,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }))
     .expect("Arteeoh copy effect");
     let delayed = Delayed {
-        rule: "When you do, create a token that's a copy of target artifact you don't control, except it's a 1/1 green Squirrel creature token in addition to its other colors and types.".into(),
+        rule: "Create a token that's a copy of target artifact you don't control, except it's a 1/1 green Squirrel creature token in addition to its other colors and types.".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![copy_def],

@@ -9,26 +9,22 @@ pub const HANDLERS: &[Handler] = &[Handler::continuous(
     on_battlefield,
     Layer::Type(add_equipment),
 )
-.and_layers(&[Layer::Ability(equipment_abilities), Layer::ModifyPt(equipped_bonus)])];
+.and_layers(&[Layer::Ability(equipment_abilities)])];
 
 fn on_battlefield(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
     game.obj(cx.source).zone == Zone::Battlefield && game.obj(id).zone == Zone::Battlefield
 }
 
-/// Checks whether `id` is already an Equipment without querying Layer 4 `card_statics::has_subtype`,
-/// so Dan Lewis's own Layer 4 addition does not prevent its Layer 6 or Layer 7c contributions from applying.
-fn is_already_equipment(game: &Game, id: ObjId) -> bool {
-    game.obj(id).def.subtypes.iter().any(|s| s == "Equipment") || game.added_subtypes(id).contains(&"Equipment")
-}
-
-/// Matches noncreature, non-Equipment artifacts on the battlefield controlled by Dan Lewis's controller.
+/// Matches noncreature, non-Equipment artifacts on the battlefield controlled by Dan Lewis's controller,
+/// checking Equipment status before Dan Lewis's own Layer 4 timestamp so earlier Layer 4 effects (e.g. Bludgeon Brawl)
+/// still exclude them while Dan Lewis's own Layer 4 addition does not hide them from Layer 6.
 fn qualifies(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
     let o = game.obj(id);
     o.zone == Zone::Battlefield
         && o.controller == cx.controller
         && game.has_type(id, CardType::Artifact)
         && !game.has_type(id, CardType::Creature)
-        && !is_already_equipment(game, id)
+        && !has_subtype_before(game, id, "Equipment", cx.timestamp)
 }
 
 /// Adds the Equipment subtype in Layer 4.
@@ -70,15 +66,4 @@ fn equipment_abilities(game: &Game, cx: &StaticCx, id: ObjId) -> Vec<AbilityDef>
         rule: "Equip {1}".into(),
     };
     vec![boost, equip]
-}
-
-/// Applies the +1/+0 boost from each artifact Dan Lewis turns into an Equipment attached to `id`.
-/// Handled directly in Layer 7c because `state.rs::power_toughness` scans printed `BoostEnchantedEffect`
-/// statics rather than ones granted through Layer 6.
-fn equipped_bonus(game: &Game, cx: &StaticCx, id: ObjId) -> (i32, i32) {
-    let count = game
-        .attachments(id)
-        .filter(|&att| qualifies(game, cx, att))
-        .count() as i32;
-    (count, 0)
 }

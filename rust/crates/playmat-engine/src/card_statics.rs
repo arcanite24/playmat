@@ -1093,6 +1093,31 @@ fn has_subtype_now(game: &Game, id: ObjId, s: &str) -> bool {
     out
 }
 
+/// Layer 4: whether `id` already has subtype `s` before a Layer 4 handler at `before_ts` runs (printed subtypes,
+/// non-handler added subtypes, or any Layer 4 `Layer::Type` handler with an earlier timestamp). Because `cx.timestamp`
+/// strictly decreases on nested calls, evaluation is acyclic.
+pub(crate) fn has_subtype_before(game: &Game, id: ObjId, s: &str, before_ts: u64) -> bool {
+    if game.obj(id).def.subtypes.iter().any(|x| x == s) || game.added_subtypes(id).contains(&s) {
+        return true;
+    }
+    let mut out = false;
+    each_static(game, &mut |h, cx, _| {
+        if out || cx.timestamp >= before_ts {
+            return;
+        }
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::Type(f) = layer {
+                if (c.affects)(game, cx, id) && f(game, cx, id).iter().any(|x| x == s) {
+                    out = true;
+                    return;
+                }
+            }
+        }
+    });
+    out
+}
+
 /// Layer 4: whether a handler gives `id` the supertype `s` (e.g. "LEGENDARY")
 pub(crate) fn has_supertype(game: &Game, id: ObjId, s: &str) -> bool {
     thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });

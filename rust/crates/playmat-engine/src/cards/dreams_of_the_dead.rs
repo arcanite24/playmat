@@ -21,7 +21,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if game.obj(card).zone == Zone::Battlefield {
         let upkeep: AbilityDef = serde_json::from_value(serde_json::json!({
             "class": "TriggeredAbility",
-            "rule": "cumulative upkeep {2}",
+            "rule": "Cumulative upkeep {2}",
             "on": {"e": "step_begins", "step": "upkeep", "who": "you"},
             "effects": [
                 {"class": "AddCountersSourceEffect", "counter": {"name": "age", "amount": 1}},

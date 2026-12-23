@@ -63,7 +63,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         let rule = item_rule(game, cx.item);
         let picked = choose_cards(game, d, you, &spells, &spells, 0, 1, &rule)?;
         if let Some(&card) = picked.first() {
-            cast_free_face(game, d, you, card);
+            let cast_eff = EffectDef::MayCastTargetCardEffect { any_mana: false, free: true, then_exile: false };
+            cx.run_on(game, d, &[cast_eff], vec![Target::Obj(card)]);
             if d.stopped() {
                 return None;
             }

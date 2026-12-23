@@ -32,8 +32,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             continue;
         }
         let rule = "lands you control to assign to the first pile (lands not chosen will be assigned to the second pile)";
-        let first = choose_cards(game, d, *seat, &all, &all, 0, usize::MAX, rule)?;
-        let second: Vec<ObjId> = all.into_iter().filter(|id| !first.contains(id)).collect();
+        let chosen = choose_cards(game, d, *seat, &all, &all, 0, usize::MAX, rule)?;
+        let (first, second): (Vec<ObjId>, Vec<ObjId>) = all.into_iter().partition(|id| chosen.contains(id));
         if log::kept(game) {
             let names = |game: &Game, ids: &[ObjId]| {
                 ids.iter().map(|id| log::object(game, *id)).collect::<Vec<_>>().join(", ")

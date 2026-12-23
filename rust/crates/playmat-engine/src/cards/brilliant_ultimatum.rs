@@ -71,9 +71,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if log::kept(game) {
         log::inform(game, format!("{} chose {}.", log::player(you), pile_name));
     }
+    let rule = item_rule(game, cx.item);
     let prompt = format!("Play a card for free from {pile_name}?");
     while !selected.is_empty() && choose_use(game, d, you, &prompt)? {
-        let picked = choose_cards(game, d, you, &selected, &selected, 1, 1, "")?;
+        let picked = choose_cards(game, d, you, &selected, &selected, 1, 1, &rule)?;
         let Some(&card) = picked.first() else { continue };
         if game.obj(card).zone != Zone::Exile {
             selected.retain(|c| *c != card);

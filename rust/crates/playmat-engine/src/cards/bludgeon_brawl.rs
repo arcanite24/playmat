@@ -18,7 +18,7 @@ fn is_target_artifact(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
         && game.obj(id).zone == Zone::Battlefield
         && game.has_type(id, CardType::Artifact)
         && !game.has_type(id, CardType::Creature)
-        && !game.obj(id).def.subtypes.iter().any(|s| s == "Equipment")
+        && !has_subtype_before(game, id, "Equipment", cx.timestamp)
 }
 
 /// Applies to target artifacts (Layer 4/6) and creatures (Layer 7c, for the boost from attached target artifacts).

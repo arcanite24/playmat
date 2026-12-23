@@ -26,7 +26,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let mut moved: Option<ObjId> = None;
     if !creatures.is_empty() {
         let rule = item_rule(game, cx.item);
-        let picked = choose_cards(game, d, you, &top, &creatures, 0, 1, &rule)?;
+        let picked = choose_cards_with(game, d, you, &top, &creatures, 1, 1, &rule, true)?;
         if let Some(&card) = picked.first() {
             if !put_cards(game, d, you, &[card], crate::card::PutCards::Battlefield) {
                 return None;
@@ -55,7 +55,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                     that_player_name: None,
                     that_player_owned: false,
                     check: None,
-                    rule: "At the beginning of your end step, return this creature to its owner's hand.".into(),
+                    rule: "At the beginning of your end step, return {this} to its owner's hand.".into(),
                 };
                 let zcc = game.obj(card).zcc;
                 Arc::make_mut(&mut game.grants).push(Grant {

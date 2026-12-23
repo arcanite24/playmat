@@ -10,24 +10,33 @@ pub const HANDLERS: &[Handler] = &[
 ];
 
 /// Exiles a chosen nonartifact, nonland card from the controller's hand and imprints it on this permanent.
+/// Mirrors XMage's `TargetCard(Zone.HAND, filter)` which enumerates matching cards across all players' hands
+/// in range and then checks `controller.getHand().get(target.getFirstTarget(), game)`.
 fn imprint(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let (src, zcc) = cx.source;
     let hand = game.player(you).hand.clone();
-    let eligible: Vec<ObjId> = hand
-        .iter()
-        .copied()
-        .filter(|&c| !game.has_type(c, CardType::Land) && !game.has_type(c, CardType::Artifact))
-        .collect();
+    let mut eligible: Vec<ObjId> = Vec::new();
+    for offset in 0..game.seats() {
+        let s = (you + offset) % game.seats();
+        if game.player(s).lost {
+            continue;
+        }
+        for &c in &game.player(s).hand {
+            if !game.has_type(c, CardType::Land) && !game.has_type(c, CardType::Artifact) {
+                eligible.push(c);
+            }
+        }
+    }
     let chosen = if !hand.is_empty() && !eligible.is_empty() {
-        choose_cards(game, d, you, &hand, &eligible, 1, 1, &item_rule(game, cx.item))?.first().copied()
+        choose_cards(game, d, you, &eligible, &eligible, 1, 1, &item_rule(game, cx.item))?.first().copied()
     } else {
         None
     };
     if !cx.source_on_battlefield(game) {
         return Some(());
     }
-    if let Some(card) = chosen {
+    if let Some(card) = chosen.filter(|c| hand.contains(c) && game.obj(*c).zone == Zone::Hand) {
         game.move_to(card, Zone::Exile);
         if game.obj(card).zone == Zone::Exile {
             game.obj_mut(card).exiled_with = Some((src, zcc));
