@@ -40,8 +40,8 @@ STATIC_KINDS = ('continuous', 'replacement', 'replacement_d', 'cost', 'restricti
 _DECL = re.compile(r'Handler::(effect|condition|value|trigger|target|predicate|mana|pay_cost|spend|' + '|'.join(STATIC_KINDS) + r')\(\s*"([\w.]+)"\s*,')
 _FN = re.compile(r'\s*[\w:]+\s*,?\s*\)')
 _PART = re.compile(r'\s*\.(tokens|effects|filters|args|abilities)\(\s*&\[')
-# `.in_any_zone()`, `.on_start(f)` and `.stack_info(f)`: the engine's business only
-_ANY_ZONE = re.compile(r'\s*\.(?:in_any_zone\(\)|(?:on_start|stack_info)\(\s*[\w:]+\s*\))')
+# `.in_any_zone()`, `.lasting()`, `.until_your_next_turn()`, `.on_start(f)` and `.stack_info(f)`: the engine's business only
+_ANY_ZONE = re.compile(r'\s*\.(?:(?:in_any_zone|lasting|until_your_next_turn)\(\)|(?:on_start|stack_info)\(\s*[\w:]+\s*\))')
 _STR = re.compile(r'\s*(?:"((?:[^"\\]|\\.)*)"|r(#*)"(.*?)"\2)\s*,?', re.S)
 
 _cache = None
@@ -306,9 +306,9 @@ def spend(t, expr):
 
 
 def condition(t, expr):
-    """`{"c": "card", …}` for `new XCondition()`, `XCondition.instance` or an enum's constant
-    (`XCondition.TEN`, the handler `Outer.XCondition.TEN`) with a condition handler, or None"""
-    m = re.fullmatch(r'new (\w+)\(\)|(\w+)\.instance|(\w+\.[A-Z][A-Z0-9_]*)', expr.strip())
+    """`{"c": "card", …}` for `new XCondition()`, `XCondition.instance`, `XCondition.getInstance()` or an enum's
+    constant (`XCondition.TEN`, the handler `Outer.XCondition.TEN`) with a condition handler, or None"""
+    m = re.fullmatch(r'new (\w+)\(\)|(\w+)\.(?:instance|getInstance\(\))|(\w+\.[A-Z][A-Z0-9_]*)', expr.strip())
     name = m and find(getattr(t, 'source', None), m.group(1) or m.group(2) or m.group(3), 'condition')
     # `new XCondition(…)` with arguments: only a handler named for the card (`OuterCardClass.XCondition`, written
     # for the card's arguments)
@@ -321,9 +321,10 @@ def condition(t, expr):
 
 
 def value(t, expr):
-    """`{"v": "card", …}` for `new XValue()` or `XValue.instance` with a value handler, or None; `new XValue(…)` with
-    arguments only with a handler named for the card (`OuterCardClass.XValue`, written for the card's arguments)"""
-    m = re.fullmatch(r'new (\w+)\(\)|(\w+)\.instance|(\w+\.[A-Z][A-Z0-9_]*)', expr.strip())
+    """`{"v": "card", …}` for `new XValue()`, `XValue.instance`, `XValue.getInstance()` or an enum constant with a
+    value handler, or None; `new XValue(…)` with arguments only with a handler named for the card
+    (`OuterCardClass.XValue`, written for the card's arguments)"""
+    m = re.fullmatch(r'new (\w+)\(\)|(\w+)\.(?:instance|getInstance\(\))|(\w+\.[A-Z][A-Z0-9_]*)', expr.strip())
     name = m and find(getattr(t, 'source', None), m.group(1) or m.group(2) or m.group(3), 'value')
     if not m and (m := re.fullmatch(r'new (\w+)\(.+\)', expr.strip(), re.S)):
         name = find(getattr(t, 'source', None), m.group(1), 'value', own_only=True)
@@ -331,9 +332,10 @@ def value(t, expr):
 
 
 def predicate(expr):
-    """`{"p": "card", …}` for `XPredicate.instance` or `new XPredicate()` with a predicate handler, or None"""
-    m = re.fullmatch(r'new (\w+)\(\)|(\w+)\.(?:instance|INSTANCE)', expr.strip())
-    name = m and find(SOURCE, m.group(1) or m.group(2), 'predicate')
+    """`{"p": "card", …}` for `XPredicate.instance`, `XPredicate.CONST` or `new XPredicate()` with a predicate
+    handler, or None"""
+    m = re.fullmatch(r'new (\w+)\(\)|(\w+)\.(?:instance|INSTANCE)|(\w+\.[A-Z][A-Z0-9_]*)', expr.strip())
+    name = m and find(SOURCE, m.group(1) or m.group(2) or m.group(3), 'predicate')
     # `new XPredicate(…)` with arguments: only a handler named for the card (written for the card's arguments)
     if not m and (m := re.fullmatch(r'new (\w+)\(.+\)', expr.strip(), re.S)):
         name = find(SOURCE, m.group(1), 'predicate', own_only=True)

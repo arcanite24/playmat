@@ -1765,7 +1765,7 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'PermanentsEnteredBattlefieldWatcher', 'CardsExiledThisTurnWatcher', 'PlayerGainedLifeWatcher',
                  'CompletedDungeonWatcher', 'LandfallWatcher', 'BlockedThisTurnWatcher', 'NoncombatDamageToPlayersWatcher',
                  'CreatureLeftBattlefieldWatcher', 'CreaturePutIntoGraveyardWatcher',
-                 'PlayerAttackedStepWatcher', 'PlayersAttackedThisTurnWatcher'}
+                 'PlayerAttackedStepWatcher', 'PlayersAttackedThisTurnWatcher', 'DamagedByWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -1889,7 +1889,7 @@ def delayed_class(source, cls):
     `setTriggerPhrase` ('phrase') and a `getRule` returning a string literal ('rule'); or None"""
     if not source:
         return None
-    m = re.search(r'^(?:final |abstract )*class ' + cls + r' extends DelayedTriggeredAbility\b', source, re.M)
+    m = re.search(r'^(?:final |abstract )*class ' + cls + r' extends (?:DelayedTriggeredAbility|WhenTargetDiesDelayedTriggeredAbility)\b', source, re.M)
     if not m:
         return None
     nxt = re.search(r'^(?:final |abstract )*(?:class|enum) ', source[m.end():], re.M)
@@ -2461,8 +2461,8 @@ class Translator:
                     break
                 i -= 1
             m = re.search(r'\.(\w+)$', expr[:i])
-            kept = m and m.group(1) == 'addWatcher' and re.fullmatch(r'\(new (\w+)\(\)\)', expr[i:]) \
-                and re.fullmatch(r'\(new (\w+)\(\)\)', expr[i:]).group(1) in KEPT_WATCHERS
+            wm = m and m.group(1) == 'addWatcher' and re.fullmatch(r'\(new (\w+)\((?:true|false)?\)\)', expr[i:])
+            kept = bool(wm and wm.group(1) in KEPT_WATCHERS)
             if not m or (m.group(1) not in TEXT_SETTERS and not kept):
                 break
             expr = expr[:m.start()].strip()
@@ -6174,6 +6174,8 @@ class Translator:
             filt, lo, hi = self.library_target('new TargetCardInLibrary(' + ','.join(obj[1]) + ')')
             return filt + [{'p': 'different_name'}], lo, hi
         if isinstance(obj, dict) or obj[0] != 'TargetCardInLibrary':
+            if not isinstance(obj, dict) and (ht := card_handlers.target(self, obj[0], obj[1])) is not None:
+                return ht.get('filter', []), ht.get('min', 1), ht.get('max', 1)
             raise Unsupported('library target ' + expr)
         cls, args = obj
         # "any number of": (0, Integer.MAX_VALUE), the engine's 99 (The World Tree's Gods)
@@ -8067,7 +8069,16 @@ class Translator:
         # `StateTriggeredAbility` handler: emits `on: {'e': 'state'}` directly
         if (h := card_handlers.find(getattr(self, 'source', None), cls, 'trigger')) \
                 and card_handlers.handlers()[h]['base'] == 'StateTriggeredAbility':
-            return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'state'}, 'check': h, 'effects': [], 'targets': []}
+            hd = card_handlers.handlers()[h]
+            effs = [self.effect(x) for x in hd['effects']]
+            if not effs:
+                inner = cls.split('.')[-1]
+                bm = re.search(r'class ' + re.escape(inner) + r' extends StateTriggeredAbility\b[^{]*\{(.*?)\n\}',
+                               getattr(self, 'source', '') or '', re.S)
+                sup = bm and re.search(r'\bsuper\s*\(\s*Zone\.BATTLEFIELD\s*,\s*(new .*?)\)\s*;', bm.group(1), re.S)
+                if sup:
+                    effs = [self.effect(sup.group(1))]
+            return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'state'}, 'check': h, 'effects': effs, 'targets': []}
         # a trigger class written by hand in Rust (src/cards/, card_handlers.py)
         if cls not in ABILITIES and (h := card_handlers.trigger(self, cls, args)) is not None:
             # a keyword's trigger reads as its `getRule`
@@ -8271,6 +8282,8 @@ class Translator:
                         c = a['effects'][0]['cost'][0]['cost']
                         a['rule'] = ('ward ' + c + ' <i>(Whenever this creature becomes the target of a spell or ability'
                                      ' an opponent controls, counter it unless that player pays ' + c + '.)</i>')
+                    elif a.get('class') in ('SimpleStaticAbility', 'ProtectionAbility'):
+                        a['rule'] = ''
                     elif a.get('class') not in KEYWORDS:
                         raise Unsupported('creature token ability without a text ' + arg[:60])
                 a.pop('java', None)
@@ -10573,7 +10586,7 @@ def transforming_double_faced(card_name, subtypes, facts, cls, source):
                     a['back_effects'] = len(back.get('spell', {}).get('effects', []))
             continue
         # a watcher is the engine's own bookkeeping
-        if re.fullmatch(r'\w+\.addWatcher\(new \w+Watcher\(\)\)', st):
+        if re.fullmatch(r'\w+\.addWatcher\(new \w+Watcher\((?:true|false)?\)\)', st):
             continue
         if re.fullmatch(r'(?:this\.get(?:Left|Right)HalfCard\(\)\.getSpellAbility\(\)|\w+)\.setIdentifier\(MageIdentifier\.\w+\)', st):
             continue
@@ -11181,7 +11194,7 @@ CHAPTERS = {'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6}
 
 def ability_statement(t, st, added):
     # a watcher whose bookkeeping the engine keeps itself (`Game::watch` and the turn counters)
-    m = re.fullmatch(r'\w+\.addWatcher\(new (\w+Watcher)\(\)\)', st)
+    m = re.fullmatch(r'\w+\.addWatcher\(new (\w+Watcher)\((?:true|false)?\)\)', st)
     if m and m.group(1) in KEPT_WATCHERS:
         return True
     # `Condition condition = new …Condition(…)`: a local the abilities name
@@ -11702,7 +11715,7 @@ def ability_statement(t, st, added):
     if m:
         args = split_args(m.group(1))
         # `addAbility(ability, new SomeWatcher())`: the watcher is the engine's own bookkeeping
-        if len(args) == 2 and re.fullmatch(r'new \w+Watcher\((ability\.getOriginalId\(\))?\)', args[1].strip()):
+        if len(args) == 2 and re.fullmatch(r'new \w+Watcher\((ability\.getOriginalId\(\)|true|false)?\)', args[1].strip()):
             args = args[:1]
         # (`PreventDamageAndRemoveCountersWatcher`: its handler keeps that, `Game::counter_removed_batch`)
         if len(args) == 2 and args[1].strip() == 'PreventDamageAndRemoveCountersEffect.createWatcher()':
