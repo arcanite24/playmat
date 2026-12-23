@@ -43,11 +43,15 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
 /// Returns the card exiled with this permanent to its owner's hand.
 fn return_exiled(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let (src, zcc) = cx.source;
+    let prev = zcc.saturating_sub(1);
     let cards: Vec<ObjId> = game
         .exile
         .iter()
         .copied()
-        .filter(|&c| game.obj(c).exiled_with == Some((src, zcc)))
+        .filter(|&c| {
+            let ew = game.obj(c).exiled_with;
+            ew == Some((src, zcc)) || ew == Some((src, prev))
+        })
         .collect();
     for card in cards {
         if game.obj(card).zone == Zone::Exile {

@@ -10,6 +10,10 @@ pub const HANDLERS: &[Handler] =
 /// tapped (`dont_untap_next` with "you" for that player, used up by that untap step)
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(player) = cx.player(0) else { return Some(()) };
+    // `DontUntapInPlayersNextUntapStepAllEffect.java`: only applies when target player is an opponent of controller
+    if player == cx.controller() {
+        return Some(());
+    }
     let filter = cx.filters.last().cloned().unwrap_or_default();
     let turn = game.turn;
     game.dont_untap_next.push((player, "you".to_string(), filter, cx.source_id(), turn));

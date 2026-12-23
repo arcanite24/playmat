@@ -8341,9 +8341,9 @@ class Translator:
                         c = a['effects'][0]['cost'][0]['cost']
                         a['rule'] = ('ward ' + c + ' <i>(Whenever this creature becomes the target of a spell or ability'
                                      ' an opponent controls, counter it unless that player pays ' + c + '.)</i>')
-                    elif a.get('class') in ('SimpleStaticAbility', 'ProtectionAbility'):
+                    elif a.get('class') == 'SimpleStaticAbility':
                         a['rule'] = ''
-                    elif a.get('class') not in KEYWORDS:
+                    elif a.get('class') not in KEYWORDS and a.get('class') != 'ProtectionAbility':
                         raise Unsupported('creature token ability without a text ' + arg[:60])
                 a.pop('java', None)
                 out['abilities'].append(a)

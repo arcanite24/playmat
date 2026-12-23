@@ -8,25 +8,32 @@ pub const HANDLERS: &[Handler] = &[
     Handler::rule("LimitedResources.CantPlayLandEffect", Rule::CantPlayLands(cant_play_land)),
 ];
 
-fn cant_play_land(_game: &Game, _cx: &StaticCx, _seat: Seat) -> bool {
-    true
+fn cant_play_land(game: &Game, _cx: &StaticCx, _seat: Seat) -> bool {
+    game.battlefield.iter().filter(|&&o| game.has_type(o, CardType::Land)).count() >= 10
 }
 
-/// Each player in turn order starting from the controller chooses up to five lands they control and sacrifices the rest.
+/// Each player in turn order starting from the controller chooses `min(5, own_lands)` lands on the battlefield
+/// (`new TargetLandPermanent(min(5, lands))` in XMage) and sacrifices the rest of their lands.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let players: Vec<Seat> =
         (0..game.seats()).map(|i| (you + i) % game.seats()).filter(|s| !game.player(*s).lost).collect();
     for p in players {
-        let lands: Vec<ObjId> = game
+        let own_lands: Vec<ObjId> = game
             .battlefield
             .iter()
             .copied()
             .filter(|o| game.obj(*o).controller == p && game.has_type(*o, CardType::Land))
             .collect();
-        let keep = 5.min(lands.len());
-        let chosen = if keep > 0 { choose_cards(game, d, p, &lands, &lands, keep, keep, "")? } else { Vec::new() };
-        for land in lands {
+        let all_lands: Vec<ObjId> =
+            game.battlefield.iter().copied().filter(|o| game.has_type(*o, CardType::Land)).collect();
+        let keep = 5.min(own_lands.len());
+        let chosen = if keep > 0 {
+            choose_cards(game, d, p, &all_lands, &all_lands, keep, keep, "")?
+        } else {
+            Vec::new()
+        };
+        for land in own_lands {
             if !chosen.contains(&land) && game.obj(land).zone == Zone::Battlefield {
                 sacrifice(game, land);
             }

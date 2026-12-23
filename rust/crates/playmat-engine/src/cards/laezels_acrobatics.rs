@@ -27,25 +27,23 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let result = roll_die(game, you, 20, cx.source_id());
     if result <= 9 {
-        if !exiled.is_empty() {
-            let delayed = Delayed {
-                rule: "At the beginning of the next end step, return those cards to the battlefield under their owner's control.".into(),
-                sacrifice: Vec::new(),
-                warp_exile: Vec::new(),
-                effects: vec![EffectDef::ReturnToBattlefieldTargetEffect {
-                    your_control: false,
-                    tapped: false,
-                    counters: None,
-                }],
-                source_zcc: cx.source.1,
-                fixed: exiled,
-                return_tapped: Vec::new(),
-                targets: Vec::new(),
-                condition: None,
-            };
-            game.at_next_end_step
-                .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), you) });
-        }
+        let delayed = Delayed {
+            rule: "At the beginning of the next end step, return that card to the battlefield under its owner's control.".into(),
+            sacrifice: Vec::new(),
+            warp_exile: Vec::new(),
+            effects: vec![EffectDef::ReturnToBattlefieldTargetEffect {
+                your_control: false,
+                tapped: false,
+                counters: None,
+            }],
+            source_zcc: cx.source.1,
+            fixed: exiled,
+            return_tapped: Vec::new(),
+            targets: Vec::new(),
+            condition: None,
+        };
+        game.at_next_end_step
+            .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), you) });
     } else {
         let mut returned: Vec<Target> = Vec::new();
         for (card, zcc) in exiled {
