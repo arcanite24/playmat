@@ -31649,10 +31649,13 @@ fn tap_as(game: &mut Game, id: ObjId, attacking: bool) {
             || matches!(t, Trigger::BecomesTappedAttached) && g.attached(src) == Some(id)
     });
     for mut t in fired {
-        let attached = matches!(
-            game.item_def(&t).abilities.get(t.ability.map_or(usize::MAX, |(i, _)| i)).and_then(|a| a.trigger()),
-            Some(Trigger::BecomesTappedAttached)
-        );
+        // (an `OrTriggeredAbility` with a `BecomesTappedAttachedTriggeredAbility` part points at it too: Cryoshatter)
+        let attached =
+            match game.item_def(&t).abilities.get(t.ability.map_or(usize::MAX, |(i, _)| i)).and_then(|a| a.trigger()) {
+                Some(Trigger::BecomesTappedAttached) => true,
+                Some(Trigger::Or { ts }) => ts.iter().any(|x| matches!(x, Trigger::BecomesTappedAttached)),
+                _ => false,
+            };
         if attached && set_target_pointer(game, &t) {
             t.targets = vec![vec![Target::Obj(id)]];
             t.target_zcc = vec![vec![game.obj(id).zcc]];
