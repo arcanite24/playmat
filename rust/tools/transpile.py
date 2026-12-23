@@ -8158,13 +8158,11 @@ class Translator:
                 inner = cls.split('.')[-1]
                 bm = re.search(r'class ' + re.escape(inner) + r' extends StateTriggeredAbility\b[^{]*\{(.*?)\n\}',
                                getattr(self, 'source', '') or '', re.S)
-                sup = bm and re.search(r'\bsuper\s*\(\s*Zone\.BATTLEFIELD\s*,\s*(.*)\)\s*;', bm.group(1), re.S)
+                sup = bm and re.search(r'\bsuper\s*\(', bm.group(1))
                 if sup:
-                    sup_arg = sup.group(1).strip()
-                    # split top-level comma if super has a 3rd arg (text), taking the 2nd arg (effect)
-                    sup_parts = split_args(sup_arg)
-                    if sup_parts:
-                        effs = [self.effect(sup_parts[0])]
+                    sup_parts = split_args(balanced_args(bm.group(1), sup.end() - 1))
+                    if len(sup_parts) >= 2 and sup_parts[0].strip() == 'Zone.BATTLEFIELD':
+                        effs = [self.effect(sup_parts[1])]
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'state'}, 'check': h, 'effects': effs, 'targets': []}
         # a trigger class written by hand in Rust (src/cards/, card_handlers.py)
         if cls not in ABILITIES and (h := card_handlers.trigger(self, cls, args)) is not None:
