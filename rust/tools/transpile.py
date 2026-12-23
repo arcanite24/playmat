@@ -5321,15 +5321,15 @@ class Translator:
                 and re.fullmatch(r'DevotionCount\.[WUBRG]+\.getReminder\(\)', args[0].strip()):
             return {'class': cls}
         if cls == 'GainAbilityAllEffect' and len(args) == 4 and args[3].strip().startswith('"'):
-            # (the text names the granted ability in quotes: an activated ability without a rule of its own takes it,
-            # `{this}` for "this permanent"/"this creature": Dementia Sliver)
-            granted_text = re.search(r'\\"(.*?)\\"', args[3])
+            # (the text names the granted ability in quotes: a `LimitedTimesPerTurnActivatedAbility` without a rule of
+            # its own takes it, joining concatenated Java strings: Dementia Sliver)
+            joined = re.sub(r'"\s*\+\s*"', '', args[3])
+            granted_text = re.search(r'\\"(.*?)\\"', joined)
             args = args[:3]
             e = self.effect('new GainAbilityAllEffect(' + ','.join(args) + ')')
             g = e.get('ability') if isinstance(e, dict) else None
             if isinstance(g, dict) and not g.get('rule') and granted_text \
-                    and g.get('class') in ('LimitedTimesPerTurnActivatedAbility', 'SimpleActivatedAbility',
-                                           'ActivateAsSorceryActivatedAbility'):
+                    and g.get('class') == 'LimitedTimesPerTurnActivatedAbility':
                 g['rule'] = re.sub(r'\b[Tt]his (?:permanent|creature)\b', '{this}', granted_text.group(1))
             return e
         # `LoseLifeSourceControllerEffect(n, youLose)`: the flag only changes the text ("you lose" or "lose")
