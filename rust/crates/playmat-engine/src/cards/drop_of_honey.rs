@@ -4,7 +4,18 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("DropOfHoney.DropOfHoneyEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("DropOfHoney.DropOfHoneyEffect", apply),
+    Handler::trigger(
+        "DropOfHoney.DropOfHoneyStateTriggeredAbility",
+        "StateTriggeredAbility",
+        no_creatures,
+    ),
+];
+
+fn no_creatures(game: &Game, _item: &StackItem) -> bool {
+    game.battlefield.iter().all(|&id| !game.has_type(id, CardType::Creature))
+}
 
 /// Destroys the creature with the least power (no regeneration), letting the controller choose among ties.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
