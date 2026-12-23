@@ -2,6 +2,7 @@
 //! put a +0/+1 counter on it for each 1 damage prevented this way at the beginning of the next end step."
 
 use super::*;
+use crate::card::CounterDef;
 use crate::state::Delayed;
 use std::sync::Arc;
 

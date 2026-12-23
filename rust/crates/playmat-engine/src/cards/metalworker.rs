@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::card::Mana;
+use crate::state::Revealed;
 
 pub const HANDLERS: &[Handler] = &[Handler::mana(
     "Metalworker.MetalworkerManaEffect",

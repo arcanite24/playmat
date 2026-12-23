@@ -2,6 +2,7 @@
 //! of your library and put that card into your hand. Each opponent loses life equal to that card's mana value."
 
 use super::*;
+use crate::state::Revealed;
 
 pub const HANDLERS: &[Handler] = &[Handler::effect("YurikoTheTigersShadow.YurikoTheTigersShadowEffect", apply)];
 

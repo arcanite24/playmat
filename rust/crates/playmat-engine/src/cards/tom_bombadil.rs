@@ -3,6 +3,7 @@
 //! library in a random order. This ability triggers only once each turn."
 
 use super::*;
+use crate::state::Revealed;
 
 pub const HANDLERS: &[Handler] = &[Handler::effect("TomBombadil.TomBombadilEffect", apply)];
 

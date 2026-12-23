@@ -24,7 +24,7 @@ fn produce(game: &mut Game, d: &mut dyn Decider, cx: &ManaCx) -> Option<Mana> {
         let q = Query::Target { players: players.clone(), objs: Vec::new(), required: true };
         loop {
             match ask(game, d, cx.seat, &q) {
-                Answer::Target(Target::Player(p)) if players.contains(&p) => break p,
+                Answer::Player(p) if players.contains(&p) => break p,
                 Answer::Stop => return None,
                 _ => {}
             }
