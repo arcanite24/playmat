@@ -7,7 +7,7 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("Foresight.ForesightEffect", 
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let found = search_library(game, d, you, &[], 3, 3, cx.source_id())?;
+    let found = search_library(game, d, you, &Filter::default(), 3, 3, cx.source_id())?;
     for c in found {
         game.move_to(c, Zone::Exile);
     }
