@@ -2,8 +2,58 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("EstridTheMasked.EstridTheMaskedTokenEffect", apply).tokens(&["MaskToken"])];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("EstridTheMasked.EstridTheMaskedTokenEffect", apply).tokens(&["MaskToken"]),
+    Handler::effect("EstridTheMasked.EstridTheMaskedGraveyardEffect", return_enchantments),
+];
+
+/// Mills seven cards, then returns all non-Aura enchantment cards from your graveyard to the battlefield,
+/// then does the same for Aura cards.
+fn return_enchantments(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let you = cx.controller();
+    let mill_eff = EffectDef::MillCardsControllerEffect { amount: crate::card::Amount::Fixed(7) };
+    cx.run(game, d, &[mill_eff]);
+    if d.stopped() {
+        return None;
+    }
+    let non_auras: Vec<ObjId> = game
+        .player(you)
+        .graveyard
+        .iter()
+        .copied()
+        .filter(|&c| {
+            let def = &game.obj(c).def;
+            def.types.contains(&CardType::Enchantment) && !def.subtypes.iter().any(|s| s == "Aura")
+        })
+        .collect();
+    for c in non_auras {
+        if game.obj(c).zone == Zone::Graveyard {
+            put_onto_battlefield(game, d, c, you);
+            if d.stopped() {
+                return None;
+            }
+        }
+    }
+    let auras: Vec<ObjId> = game
+        .player(you)
+        .graveyard
+        .iter()
+        .copied()
+        .filter(|&c| {
+            let def = &game.obj(c).def;
+            def.types.contains(&CardType::Enchantment) && def.subtypes.iter().any(|s| s == "Aura")
+        })
+        .collect();
+    for c in auras {
+        if game.obj(c).zone == Zone::Graveyard {
+            put_onto_battlefield(game, d, c, you);
+            if d.stopped() {
+                return None;
+            }
+        }
+    }
+    Some(())
+}
 
 /// Creates a Mask Aura token entering the battlefield attached to the target permanent.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {

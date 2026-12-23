@@ -3,7 +3,14 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("LimitedResources.LimitedResourcesEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("LimitedResources.LimitedResourcesEffect", apply),
+    Handler::rule("LimitedResources.CantPlayLandEffect", Rule::CantPlayLands(cant_play_land)),
+];
+
+fn cant_play_land(_game: &Game, _cx: &StaticCx, _seat: Seat) -> bool {
+    true
+}
 
 /// Each player in turn order starting from the controller chooses up to five lands they control and sacrifices the rest.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
