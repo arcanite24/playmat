@@ -49,6 +49,7 @@ Abjure
 Abnormal Endurance
 Abolish
 Abominable Treefolk
+Abomination
 Abomination of Gudul
 Abomination of Llanowar
 Abomination, Irradiated Brute
@@ -190,12 +191,14 @@ Adeline, Resplendent Cathar
 Adeliz, the Cinder Wind
 Adept Watershaper
 Adherent of Hope
+Admiral Beckett Brass
 Admiral Brass, Unsinkable
 Admiral's Order
 Admonition Angel
 Adorned Crocodile
 Adorned Pouncer
 Adrenaline Jockey
+Adriana, Captain of the Guard
 Adric, Mathematical Genius
 Adrix and Nev, Twincasters
 Adroit Hateflayer
@@ -216,6 +219,7 @@ Adventurous Impulse
 Adversary by Algorithm
 Adverse Conditions
 Advocate of the Beast
+Aegar, the Freezing Flame
 Aegis Angel
 Aegis Automaton
 Aegis Sculptor
@@ -234,6 +238,7 @@ Aerial Engineer
 Aerial Formation
 Aerial Guide
 Aerial Maneuver
+Aerial Modification
 Aerial Predation
 Aerial Responder
 Aerial Volley
@@ -293,6 +298,7 @@ Aetherjacket
 Aetherling
 Aetherplasm
 Aethershield Artificer
+Aethersnatch
 Aethersnipe
 Aethersphere Harvester
 Aetherspouts
@@ -301,6 +307,7 @@ Aetherstorm Roc
 Aetherstream Leopard
 Aethertide Whale
 Aethertorch Renegade
+Aethertow
 Aetherwind Basker
 Aetherworks Marvel
 Aettir and Priwen
@@ -482,12 +489,14 @@ Akroma, Vision of Ixidor
 Akron Legionnaire
 Aku Djinn
 Akul the Unrepentant
+Akuta, Born of Ash
 Al Bhed Salvagers
 Al-abara's Carpet
 Alabaster Dragon
 Alabaster Host Intercessor
 Alabaster Host Sanctifier
 Alabaster Kirin
+Alabaster Leech
 Alabaster Mage
 Alabaster Potion
 Alabaster Wall
@@ -514,6 +523,7 @@ Alchemist's Refuge
 Alchemist's Retrieval
 Alchemist's Vial
 Alchor's Tomb
+Aleatory
 Alela, Artful Provocateur
 Alela, Cunning Conqueror
 Alena, Kessig Trapper
@@ -668,6 +678,7 @@ An Unexpected Party
 An-Havva Constable
 An-Havva Inn
 An-Havva Township
+Ana Battlemage
 Ana Disciple
 Ana Sanctuary
 Anaba Ancestor
@@ -709,6 +720,7 @@ Ancient Adamantoise
 Ancient Amphitheater
 Ancient Animus
 Ancient Brontodon
+Ancient Bronze Dragon
 Ancient Carp
 Ancient Copper Dragon
 Ancient Cornucopia
@@ -822,6 +834,7 @@ Anim Pakal, Thousandth Moon
 Animal Boneyard
 Animal Magnetism
 Animal Sanctuary
+Animate Artifact
 Animate Land
 Animating Faerie
 Animation Module
@@ -856,6 +869,7 @@ Another Round
 Anowon, the Ruin Sage
 Anowon, the Ruin Thief
 Anrakyr the Traveller
+Answered Prayers
 Ant-Man's Air Force
 Ant-Man's Army
 Ant-Man, Colony Commander
@@ -977,6 +991,7 @@ Arc Runner
 Arc Spitter
 Arc Trail
 Arc-Slogger
+Arcade Cabinet
 Arcades Sabboth
 Arcades, the Strategist
 Arcane Adaptation
@@ -1005,11 +1020,15 @@ Arcbound Fiend
 Arcbound Hybrid
 Arcbound Javelineer
 Arcbound Mouser
+Arcbound Prototype
 Arcbound Ravager
 Arcbound Reclaimer
 Arcbound Shikari
 Arcbound Slasher
+Arcbound Slith
+Arcbound Stinger
 Arcbound Tracker
+Arcbound Whelp
 Arcbound Worker
 Arch of Orazca
 Archaeological Dig
@@ -1123,11 +1142,13 @@ Aria of Flame
 Arid Archway
 Arid Mesa
 Arisen Gorgon
+Arixmethes, Slumbering Isle
 Arjun, the Shifting Flame
 Ark of Blight
 Ark of Hunger
 Arlinn's Wolf
 Arlinn, Voice of the Pack
+Arlinn, the Pack's Hope
 Arm the Cathars
 Arm with Aether
 Armada Wurm
@@ -1197,6 +1218,7 @@ Aron, Benalia's Ruin
 Arrest
 Arrester's Admonition
 Arrester's Zeal
+Arrogant Bloodlord
 Arrogant Outlaw
 Arrogant Poet
 Arrogant Vampire
@@ -1229,6 +1251,7 @@ Arwen Undomiel
 Arwen's Gift
 Arwen, Mortal Queen
 Arwen, Weaver of Hope
+Aryel, Knight of Windgrace
 Asajj Ventress
 Asari Captain
 Ascendant Dustspeaker
@@ -1257,6 +1280,7 @@ Ashenmoor Cohort
 Ashenmoor Gouger
 Ashenmoor Liege
 Ashes of the Abhorrent
+Ashes of the Fallen
 Ashes to Ashes
 Ashiok's Adept
 Ashiok's Erasure
@@ -1296,6 +1320,7 @@ Aspiring Champion
 Assassin Den
 Assassin Gauntlet
 Assassin Initiate
+Assassin's Blade
 Assassin's Ink
 Assassin's Strike
 Assassin's Trophy
@@ -1308,6 +1333,7 @@ Assault Intercessor
 Assault Strobe
 Assault Zeppelid
 Assault on Osgiliath
+Assaultron Dominator
 Assemble the Entmoot
 Assemble the Legion
 Assemble the Players
@@ -1547,6 +1573,7 @@ Awaken the Ancient
 Awaken the Bear
 Awaken the Honored Dead
 Awaken the Inferno
+Awaken the Sky Tyrant
 Awaken the Sleeper
 Awaken the Woods
 Awakened Amalgam
@@ -1554,6 +1581,7 @@ Awakened Awareness
 Awakening
 Awakening Zone
 Awakening of Vitu-Ghazi
+Awe Strike
 Awe for the Guilds
 Axebane Beast
 Axebane Ferox
@@ -1575,11 +1603,14 @@ Ayli, Eternal Pilgrim
 Aysen Abbey
 Aysen Bureaucrats
 Aysen Crusader
+Aysen Highway
 Ayula's Influence
 Ayula, Queen Among Bears
+Ayumi, the Last Visitor
 Azami, Lady of Scrolls
 Azimaet Drake
 Aziza, Mage Tower Captain
+Azlask, the Swelling Scourge
 Azog, Moria's Ruin
 Azor's Elocutors
 Azor's Gateway
@@ -1601,6 +1632,7 @@ Azorius Skyguard
 Azra Bladeseeker
 Azra Smokeshaper
 Azula Always Lies
+Azula, Cunning Usurper
 Azula, On the Hunt
 Azure Drake
 Azure Mage
@@ -1707,6 +1739,7 @@ Bandit's Talent
 Bane Alley Blackguard
 Bane of Bala Ged
 Bane of Progress
+Bane's Contingency
 Bane's Invoker
 Baneblade Scoundrel
 Banefire
@@ -1867,7 +1900,9 @@ Bat Whisperer
 Bat'leth
 Bathe in Bacta
 Bathe in Dragonfire
+Bathe in Light
 Baton of Courage
+Baton of Morale
 Batroc the Leaper
 Battalion Foot Soldier
 Batterbone
@@ -1899,6 +1934,7 @@ Battle Strain
 Battle Tactics
 Battle at the Bridge
 Battle for Bretagard
+Battle of Frost and Fire
 Battle of Hoover Dam
 Battle of Wolf 359
 Battle-Mad Ronin
@@ -1952,6 +1988,7 @@ Beacon of Destiny
 Beacon of Destruction
 Beacon of Immortality
 Beacon of Tomorrows
+Beacon of Unrest
 Beaming Defiance
 Beamsaw Prospector
 Beamsplitter Mage
@@ -1971,6 +2008,7 @@ Bearscape
 Beast Attack
 Beast Hunt
 Beast Mode
+Beast Walkers
 Beast Whisperer
 Beast Within
 Beast in Show
@@ -2034,6 +2072,7 @@ Belligerent Sliver
 Belligerent Whiptail
 Belligerent Yearling
 Belligerent of the Ball
+Bello, Bard of the Brambles
 Bellowing Aegisaur
 Bellowing Bruiser
 Bellowing Crier
@@ -2135,6 +2174,7 @@ Big Play
 Big Score
 Big Wheel
 Bigfin Bouncer
+Bigger on the Inside
 Bighorner Rancher
 Bilbo Baggins, Burglar
 Bilbo's Burglaring
@@ -2142,6 +2182,7 @@ Bilbo's Deadly Slice
 Bilbo's Gambit
 Bilbo's Ring
 Bilbo, Luckwearer
+Bilbo, Retired Burglar
 Bilbo, Thief in the Night
 Bilbo, Unexpected Adventurer
 Bile Blight
@@ -2331,6 +2372,7 @@ Blessed Respite
 Blessed Reversal
 Blessed Sanctuary
 Blessed Spirits
+Blessed Wind
 Blessed Wine
 Blessing
 Blessing of Belzenlok
@@ -2361,6 +2403,7 @@ Blighted Gorge
 Blighted Shaman
 Blighted Steppe
 Blighted Woodland
+Blightning
 Blightreaper Thallid
 Blightsoil Druid
 Blightspeaker
@@ -2467,8 +2510,10 @@ Blood-Chin Rager
 Blood-Cursed Knight
 Blood-Sport Champion
 Blood-Toll Harpy
+Bloodboil Sorcerer
 Bloodbond March
 Bloodbond Vampire
+Bloodborn Scoundrels
 Bloodbraid Challenger
 Bloodbraid Elf
 Bloodbraid Marauder
@@ -2571,6 +2616,7 @@ Blot Out
 Blot Out the Sky
 Blow Your House Down
 Blowfly Infestation
+Bludgeon Brawl
 Bludgeoning Pain
 Blue Dragon
 Blue Elemental Blast
@@ -2581,6 +2627,7 @@ Blue Scarab
 Blue Sun's Twilight
 Blue Sun's Zenith
 Blue Ward
+Blue, Loyal Raptor
 Blunt the Assault
 Blur
 Blur Sliver
@@ -2649,6 +2696,7 @@ Boilerbilges Ripper
 Boiling Blood
 Boiling Earth
 Boiling Rock Prison
+Boiling Rock Rioter
 Boiling Seas
 Boing!
 Bojuka Bog
@@ -2660,6 +2708,7 @@ Bold Biochemist
 Bold Defense
 Bold Impaler
 Boldwyr Aggressor
+Boldwyr Heavyweights
 Boldwyr Intimidator
 Bolg of the North
 Bolg's Company
@@ -2740,6 +2789,7 @@ Book of Rass
 Bookwurm
 Boom // Bust
 Boom Box
+Boom Scholar
 Boomerang
 Boomerang Basics
 Boomerang, Blade Flinger
@@ -2751,6 +2801,7 @@ Boon of Boseiju
 Boon of Emrakul
 Boon of Erebos
 Boon of Safety
+Boon of the Spirit Realm
 Boon of the Wish-Giver
 Boon-Bringer Valkyrie
 Boonweaver Giant
@@ -2773,6 +2824,7 @@ Boreal Centaur
 Boreal Druid
 Boreal Elemental
 Boreal Griffin
+Boreal Outrider
 Boreal Shelf
 Boreas Charger
 Borg Cube
@@ -2854,6 +2906,7 @@ Bounty Agent
 Bounty Board
 Bounty Collector
 Bounty Hunter
+Bounty Sniper
 Bounty Spotter
 Bounty of Might
 Bounty of Skemfar
@@ -2917,6 +2970,7 @@ Brass's Bounty
 Brass-Talon Chimera
 Brassclaw Orcs
 Braulios of Pheres Band
+Bravado
 Brave Brawler
 Brave the Elements
 Brave the Sands
@@ -2966,14 +3020,17 @@ Breath of Malfegor
 Breath of the Sleepless
 Breathe Your Last
 Breathkeeper Seraph
+Breathless Knight
 Breathstealer
 Bred for the Hunt
 Breeches, Eager Pillager
 Breeding Pit
 Breeding Pool
 Breezekeeper
+Brenard, Ginger Sculptor
 Bretagard Stronghold
 Breya's Apprentice
+Breya, Etherium Shaper
 Bria, Riptide Rogue
 Briar Hydra
 Briar Patch
@@ -3000,6 +3057,7 @@ Brightfield Glider
 Brightfield Mustang
 Brightflame
 Brightglass Gearhulk
+Brighthearth Banneret
 Brightmare
 Brightspear Zealot
 Brightstone Ritual
@@ -3058,6 +3116,7 @@ Broken Bond
 Broken Concentration
 Broken Dam
 Broken Fall
+Broken Visage
 Broken Wings
 Brokers Ascendancy
 Brokers Charm
@@ -3154,6 +3213,7 @@ Bull's Strength
 Bull-Rush Bruiser
 Bullseye, Death Dealer
 Bullwhip
+Bulwark
 Bulwark Giant
 Bulwark Ox
 Bumbleflower's Sharepot
@@ -3207,8 +3267,10 @@ Burning-Tree Emissary
 Burning-Tree Vandal
 Burning-Yard Trainer
 Burnished Hart
+Burnout
 Burnout Bashtronaut
 Burr Grafter
+Burrenton Bombardier
 Burrenton Shield-Bearers
 Burrog Banemaker
 Burrog Barrage
@@ -3305,6 +3367,7 @@ Calamity of Cinders
 Calamity's Wake
 Calamity, Galloping Inferno
 Calciderm
+Calciform Pools
 Calcite Snapper
 Calculated Dismissal
 Caldaia Guardian
@@ -3382,10 +3445,12 @@ Candy Trail
 Canker Abomination
 Cankerbloom
 Cankerous Thirst
+Cannibalize
 Canonized in Blood
 Canoptek Scarab Swarm
 Canoptek Spyder
 Canoptek Tomb Sentinel
+Canoptek Wraith
 Canopy Baloth
 Canopy Claws
 Canopy Cover
@@ -3403,6 +3468,7 @@ Cantankerous Keepers
 Cantina Band
 Cantivore
 Canto Bight Enforcer
+Cantonica Casino
 Canyon Crab
 Canyon Crawler
 Canyon Drake
@@ -3423,6 +3489,7 @@ Capenna Express
 Capital City
 Capital Guard
 Caprichrome
+Capricious Efreet
 Capricious Sliver
 Capricious Sorcerer
 Capsize
@@ -3519,6 +3586,7 @@ Carrion Grub
 Carrion Howler
 Carrion Imp
 Carrion Locust
+Carrion Rats
 Carrion Screecher
 Carrion Thrash
 Carrion Wall
@@ -3580,6 +3648,7 @@ Cat Collector
 Cat Warriors
 Cat-Gator
 Cat-Owl
+Cataclysm
 Cataclysmic Gearhulk
 Catacomb Crocodile
 Catacomb Dragon
@@ -3654,6 +3723,7 @@ Cavern Thoctar
 Cavern Whisperer
 Cavern of Souls
 Cavernous Maw
+Caves of Chaos Adventurer
 Caves of Koilos
 Cazur, Ruthless Stalker
 Cease // Desist
@@ -3712,6 +3782,7 @@ Centaur Safeguard
 Centaur Veteran
 Centaur's Herald
 Center Soul
+Central Elevator // Promising Stairs
 Cephalid Aristocrat
 Cephalid Broker
 Cephalid Coliseum
@@ -3798,6 +3869,7 @@ Champion of the Perished
 Champion of the Weird
 Champions from Beyond
 Champions of the Perfect
+Chance for Glory
 Chance-Met Elves
 Chancellor Gorkon
 Chancellor of Tales
@@ -3857,6 +3929,7 @@ Channeler Initiate
 Chant of the Skifsang
 Chaos Channeler
 Chaos Charm
+Chaos Defiler
 Chaos Imps
 Chaos Maw
 Chaos Orb
@@ -3934,6 +4007,7 @@ Cheering Fanatic
 Chelonian Tackle
 Chemister's Insight
 Chemister's Trick
+Cherished Hatchling
 Chevill, Bane of Monsters
 Chewbacca
 Chewbacca, the Beast
@@ -4036,6 +4110,7 @@ Chronicle of Victory
 Chronicler of Heroes
 Chronomancer
 Chronomaton
+Chronosavant
 Chronostutter
 Chronozoa
 Chub Toad
@@ -4076,6 +4151,7 @@ Circle of Protection: Blue
 Circle of Protection: Green
 Circle of Protection: Red
 Circle of Protection: Shadow
+Circle of Protection: White
 Circle of Solace
 Circle of the Land Druid
 Circle of the Moon Druid
@@ -4102,6 +4178,7 @@ City Pigeon
 City of Brass
 City of Death
 City of Shadows
+City of Solitude
 City of Traitors
 City on Fire
 Cityscape Leveler
@@ -4275,6 +4352,7 @@ Cloudsculpt Technician
 Cloudseeder
 Cloudshift
 Cloudshredder Sliver
+Cloudskate
 Cloudspire Captain
 Cloudspire Coordinator
 Cloudspire Skycycle
@@ -4314,6 +4392,7 @@ Cobalt Golem
 Cobblebrute
 Cobbled Lancer
 Cobbled Wings
+Cockatrice
 Code Slice
 Code of Constraint
 Codecracker Hound
@@ -4337,6 +4416,7 @@ Cogwork Spy
 Cogwork Wrestler
 Cogworker's Puzzleknot
 Coiled Tinviper
+Coiling Oracle
 Coiling Rebirth
 Coiling Stalker
 Coiling Woodworm
@@ -4380,6 +4460,7 @@ Colorful Feiyi Sparrow
 Colorstorm Stallion
 Colos Yearling
 Colossadactyl
+Colossal Badger
 Colossal Collision
 Colossal Dreadmask
 Colossal Dreadmaw
@@ -4525,6 +4606,7 @@ Confront the Unknown
 Confusticate and Bebother
 Congregate
 Congregation Gryff
+Congregation at Dawn
 Conifer Strider
 Conifer Wurm
 Conjured Currency
@@ -4553,6 +4635,7 @@ Consign to Dust
 Consign to Memory
 Consign to the Pit
 Conspicuous Snoop
+Conspiracy Theorist
 Constable Odo
 Constable of the Realm
 Constant Mists
@@ -4626,6 +4709,7 @@ Convenient Target
 Convergence of Dominion
 Conversion Apparatus
 Conversion Chamber
+Convert to Slime
 Converter Beast
 Convicted Killer
 Conviction
@@ -4683,6 +4767,7 @@ Corpse Appraiser
 Corpse Blockade
 Corpse Churn
 Corpse Cur
+Corpse Dance
 Corpse Explosion
 Corpse Hauler
 Corpse Knight
@@ -4722,6 +4807,7 @@ Cosmic Larva
 Cosmic Rebirth
 Cosmic Spider-Man
 Cosmium Blast
+Cosmium Confluence
 Cosmogoyf
 Cosmogrand Zenith
 Cosmos Charger
@@ -4767,6 +4853,7 @@ Court of Ardenvale
 Court of Bounty
 Court of Cunning
 Court of Embereth
+Court of Garenbrig
 Court of Grace
 Court of Ire
 Courtly Provocateur
@@ -4840,6 +4927,7 @@ Crashing Drawbridge
 Crashing Footfalls
 Crashing Tide
 Crater Elemental
+Crater Hellion
 Crater's Claws
 Craterclaw Colossus
 Craterhoof Behemoth
@@ -4872,6 +4960,7 @@ Creeping Crystal Coating
 Creeping Dread
 Creeping Mold
 Creeping Peeper
+Creeping Renaissance
 Creeping Tar Pit
 Creeping Trailblazer
 Creepy Puppeteer
@@ -4894,6 +4983,7 @@ Criminal Past
 Crimson Acolyte
 Crimson Caravaneer
 Crimson Cowl, Master of Evil
+Crimson Fleet Commodore
 Crimson Honor Guard
 Crimson Kobolds
 Crimson Mage
@@ -4950,6 +5040,7 @@ Crown of Empires
 Crown of Flames
 Crown of Fury
 Crown of Skemfar
+Crown of Suspicion
 Crown of Vigor
 Crown of the Ages
 Crown-Hunter Hireling
@@ -4960,6 +5051,7 @@ Crude Bent Blade
 Crude Rampart
 Cruel Administrator
 Cruel Alliance
+Cruel Bargain
 Cruel Calculations
 Cruel Celebrant
 Cruel Cut
@@ -5130,6 +5222,7 @@ Curse of Oblivion
 Curse of Opulence
 Curse of Predation
 Curse of Silence
+Curse of Stalked Prey
 Curse of Unbinding
 Curse of Verbosity
 Curse of Vitality
@@ -5151,9 +5244,11 @@ Cursed Monstrosity
 Cursed Rack
 Cursed Recording
 Cursed Ronin
+Cursed Scroll
 Cursed Totem
 Cursed Windbreaker
 Cursed Wombat
+Curtain of Light
 Curzon Dax, Bound by Blood
 Custodi Soulbinders
 Custodian of the Trove
@@ -5390,6 +5485,7 @@ Data, Exploring Humanity
 Data, New Life
 Data, Professor of Humanities
 Dathon and Picard at El-Adrel
+Daughter of Autumn
 Daughter of the Deep
 Daunting Defender
 Dauntless Aven
@@ -5423,6 +5519,8 @@ Dawn Elemental
 Dawn Evangel
 Dawn Gryff
 Dawn of Hope
+Dawn of a New Age
+Dawn of the Dead
 Dawn to Dusk
 Dawn's Light Archer
 Dawn's Reflection
@@ -5458,6 +5556,7 @@ Daxos, Blessed by the Sun
 Day of Black Sun
 Day of Destiny
 Day of Judgment
+Day of the Dragons
 Day's Undoing
 Daybreak Chaplain
 Daybreak Charger
@@ -5513,6 +5612,8 @@ Deadly Plot
 Deadly Precision
 Deadly Recluse
 Deadly Riposte
+Deadly Rollick
+Deadly Tempest
 Deadly Visit
 Deadly Wanderings
 Deadshot
@@ -5696,6 +5797,7 @@ Defenders of Humanity
 Defenestrate
 Defenestrated Phantom
 Defense Force Aggressor
+Defense Grid
 Defensive Maneuvers
 Defensive Stance
 Defiant Bloodlord
@@ -5705,6 +5807,7 @@ Defiant Greatmaw
 Defiant Khenra
 Defiant Ogre
 Defiant Salvager
+Defiant Stand
 Defiant Strike
 Defiant Survivor
 Defibrillating Current
@@ -5807,6 +5910,7 @@ Denied!
 Denizen of the Deep
 Dennick, Pious Apprentice
 Dense Canopy
+Dense Foliage
 Deny Entry
 Deny Existence
 Deny Reality
@@ -5827,6 +5931,7 @@ Depressurize
 Deprive
 Depth Charge Colossus
 Depths of Desire
+Deputized Protester
 Deputy of Acquittals
 Deputy of Detention
 Deranged Assistant
@@ -5951,6 +6056,7 @@ Devourer of Destiny
 Devourer of Memory
 Devouring Deep
 Devouring Light
+Devouring Strossus
 Devouring Sugarmaw
 Devouring Swarm
 Devouring Tendrils
@@ -6012,6 +6118,7 @@ Dimir Cutpurse
 Dimir Doppelganger
 Dimir Guildgate
 Dimir Guildmage
+Dimir House Guard
 Dimir Infiltrator
 Dimir Informant
 Dimir Keyrune
@@ -6131,6 +6238,7 @@ Dispersal Technician
 Disperse
 Dispersing Orb
 Displace
+Displaced Dinosaurs
 Displacement Wave
 Displacer Beast
 Displacer Kitten
@@ -6190,6 +6298,7 @@ Divide by Zero
 Divination
 Divine Arrow
 Divine Congregation
+Divine Deflection
 Divine Favor
 Divine Gambit
 Divine Light
@@ -6270,7 +6379,9 @@ Domri, Anarch of Bolas
 Domri, City Smasher
 Don & Leo, Problem Solvers
 Don & Raph, Hard Science
+Don Andres, the Renegade
 Don't Make a Sound
+Donal, Herald of Wings
 Donald Blake, Guise of Thor
 Donate
 Donatello's Science Lesson
@@ -6288,6 +6399,7 @@ Doom Whisperer
 Doom's Servo-Guards
 Doom's Time Platform
 Doombot Harbinger
+Doomed Artisan
 Doomed Dissenter
 Doomed Necromancer
 Doomed Traveler
@@ -6342,6 +6454,7 @@ Dovin, Hand of Control
 Down // Dirty
 Down in the Valley
 Down, Down to Goblin-town
+Downdraft
 Downhill Charge
 Downpour
 Downsize
@@ -6458,6 +6571,7 @@ Drake-Skull Cameo
 Drakestown Forgotten
 Drakewing Krasis
 Drakuseth, Maw of Flames
+Dralnu's Crusade
 Dramatic Accusation
 Dramatic Entrance
 Dramatic Finale
@@ -6490,6 +6604,7 @@ Dread Return
 Dread Rider
 Dread Shade
 Dread Slag
+Dread Specter
 Dread Statuary
 Dread Summons
 Dread Tiller
@@ -6534,6 +6649,7 @@ Dream Trawler
 Dream Twist
 Dream's Grip
 Dream-Thief's Bandana
+Dreamborn Muse
 Dreamcaller Siren
 Dreamcatcher
 Dreamdew Entrancer
@@ -6609,6 +6725,7 @@ Dromoka's Gift
 Dromoka, the Eternal
 Dromosaur
 Drone Holocron
+Droning Bureaucrats
 Drooling Groodion
 Drooling Ogre
 Dropkick Bomber
@@ -6827,6 +6944,7 @@ Eager First-Year
 Eager Glyphmage
 Eager Trufflesnout
 Eagle Vision
+Eagle of Deliverance
 Eagle of the Great Shelf
 Eagle of the Watch
 Eagle's Rescue
@@ -6882,6 +7000,7 @@ Easy Prey
 Eat to Extinction
 Eaten Alive
 Eaten by Piranhas
+Eaten by Spiders
 Eater of Days
 Eater of Hope
 Eater of Virtue
@@ -6897,6 +7016,7 @@ Ebony Horse
 Ebony Owl Netsuke
 Ebony Rhino
 Ebony Treefolk
+Eccentric Apprentice
 Eccentric Farmer
 Eccentric Pestfinder
 Echo Base Commando
@@ -6925,12 +7045,14 @@ Eclipsed Steppe
 Ecological Appreciation
 Ecologist's Terrarium
 Ecstatic Awakener
+Ecstatic Beauty
 Ecstatic Electromancer
 Eddie Brock
 Eddymurk Crab
 Eddytrail Hawk
 Edea, Possessed Sorceress
 Eden, Seat of the Sanctum
+Edgar's Awakening
 Edgar, Ancient Bloodlord
 Edgar, Charmed Groom
 Edgar, Moonlit Sovereign
@@ -6973,6 +7095,7 @@ Eiganjo Free-Riders
 Eiganjo Uprising
 Eiganjo, Seat of the Empire
 Eight-and-a-Half-Tails
+Eightfold Maze
 Eirdu, Carrier of Dawn
 Eivor, Battle-Ready
 Eivor, Wolf-Kissed
@@ -7009,6 +7132,7 @@ Eldrazi Confluence
 Eldrazi Devastator
 Eldrazi Displacer
 Eldrazi Mimic
+Eldrazi Monument
 Eldrazi Obligator
 Eldrazi Ravager
 Eldrazi Repurposer
@@ -7041,6 +7165,8 @@ Elemental Bond
 Elemental Expressionist
 Elemental Mascot
 Elemental Masterpiece
+Elemental Mastery
+Elemental Resonance
 Elemental Spectacle
 Elemental Summoning
 Elemental Teachings
@@ -7086,6 +7212,8 @@ Elite Vanguard
 Elixir
 Elixir of Immortality
 Elixir of Vitality
+Elkin Bottle
+Elkin Lair
 Ellie and Alan, Paleontologists
 Ellie, Vengeful Hunter
 Ellivere of the Wild Court
@@ -7108,6 +7236,7 @@ Elspeth, Sun's Nemesis
 Elspeth, Undaunted Hero
 Elturel Survivors
 Elturgard Ranger
+Eluge, the Shoreless Sea
 Elusive Krasis
 Elusive Otter
 Elusive Spellfist
@@ -7134,6 +7263,7 @@ Elvish Archers
 Elvish Archivist
 Elvish Bard
 Elvish Berserker
+Elvish Branchbender
 Elvish Champion
 Elvish Clancaller
 Elvish Doomsayer
@@ -7203,6 +7333,7 @@ Embodiment of Agonies
 Embodiment of Fury
 Embodiment of Insight
 Embodiment of Spring
+Embolden
 Embraal Bruiser
 Embraal Gear-Smasher
 Embrace Oblivion
@@ -7282,6 +7413,7 @@ Encounter the Unknown
 Encouraging Aviator
 Encroach
 Encroaching Dragonstorm
+Encroaching Mycosynth
 Encroaching Wastes
 Encrust
 Encumbered Reejerey
@@ -7344,6 +7476,7 @@ Enhanced Awareness
 Enhanced Surveillance
 Enigma Drake
 Enigma Eidolon
+Enigma Thief
 Enigmatic Incarnation
 Enlarge
 Enlightened Ascetic
@@ -7363,6 +7496,7 @@ Enraged Killbot
 Enraged Revolutionary
 Enshrined Memories
 Enshrouding Mist
+Enslave
 Enslaved Dwarf
 Enslaved Horror
 Enslaved Scout
@@ -7386,6 +7520,7 @@ Entish Restoration
 Entity Tracker
 Entomb
 Entomber Exarch
+Entourage of Trest
 Entrails Feaster
 Entrancing Lyre
 Entrancing Melody
