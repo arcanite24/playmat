@@ -1,8 +1,24 @@
-//! Dimir Strandcatcher: "Whenever you attack, surveil X, where X is the number of opponents being attacked."
+//! Dimir Strandcatcher: "Whenever you attack, surveil X, where X is the number of opponents being attacked.
+//! At the beginning of each end step, if three or more cards were put into your graveyard from anywhere other than
+//! the battlefield this turn, draw a card."
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("DimirStrandcatcher.DimirStrandcatcherEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("DimirStrandcatcher.DimirStrandcatcherEffect", apply),
+    Handler::condition("DimirStrandcatcher.DimirStrandcatcherCondition", three_or_more_to_gy),
+];
+
+/// True if three or more cards owned by `you` were put into a graveyard from anywhere other than the battlefield this
+/// turn (matching `DimirStrandcatcherWatcher`).
+fn three_or_more_to_gy(game: &Game, you: Seat, _source: ObjId) -> bool {
+    game.watch
+        .to_graveyard
+        .iter()
+        .filter(|&&(id, _, from_bf)| !from_bf && game.obj(id).owner == you)
+        .count()
+        >= 3
+}
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let controller = cx.controller();
