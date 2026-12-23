@@ -5,7 +5,30 @@
 use super::*;
 use crate::card::{Filter, Pred};
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("ShaunAndRebeccaAgents.ShaunAndRebeccaAgentsEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("ShaunAndRebeccaAgents.ShaunAndRebeccaAgentsEffect", apply),
+    Handler::effect("ShaunAndRebeccaAgents.ShaunAndRebeccaMillEffect", mill_reflexive),
+];
+
+/// Fires a reflexive triggered ability that mills two cards.
+fn mill_reflexive(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let delayed = crate::state::Delayed {
+        rule: "Mill two cards.".into(),
+        sacrifice: Vec::new(),
+        warp_exile: Vec::new(),
+        effects: vec![EffectDef::MillCardsControllerEffect { amount: crate::card::Amount::Fixed(2) }],
+        source_zcc: cx.source.1,
+        fixed: Vec::new(),
+        return_tapped: Vec::new(),
+        targets: Vec::new(),
+        condition: None,
+    };
+    game.pending.push(StackItem {
+        delayed: Some(Arc::new(delayed)),
+        ..StackItem::spell(cx.source_id(), cx.controller())
+    });
+    Some(())
+}
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();

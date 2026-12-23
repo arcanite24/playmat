@@ -3,7 +3,15 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("NullChamber.NullChamberChooseEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("NullChamber.NullChamberChooseEffect", apply),
+    Handler::rule("NullChamber.NullChamberReplacementEffect", Rule::CantCast(cant_cast)),
+];
+
+/// Blocks casting spells with either card name chosen as Null Chamber entered.
+fn cant_cast(game: &Game, cx: &StaticCx, _seat: Seat, _id: ObjId, face: &CardDef) -> bool {
+    game.names_chosen.iter().any(|(src, name)| *src == cx.source && name == &face.name)
+}
 
 /// As Null Chamber enters, the controller chooses an opponent, then both choose a card name other than a basic land
 /// card name. Stores the names in `game.names_chosen` (and the controller's in `chosen_name` on the source).

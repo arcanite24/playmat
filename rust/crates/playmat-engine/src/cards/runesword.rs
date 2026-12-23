@@ -9,12 +9,25 @@ const DELAYED_CHECK: &str = "Runesword.RuneswordLeaveDelayedTriggeredAbility";
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("Runesword.RuneswordCreateTriggeredAbilityEffect", apply),
+    Handler::rule(
+        "Runesword.RuneswordCantBeRegeneratedEffect",
+        Rule::CantRegenerate(cant_regenerate_damaged),
+    ),
     Handler::trigger(
         DELAYED_CHECK,
         "new LeavesBattlefieldAllTriggeredAbility(new SacrificeTargetEffect(), StaticFilters.FILTER_PERMANENT)",
         check_left,
     ),
 ];
+
+/// Creatures dealt damage this turn by the targeted creature cannot be regenerated this turn.
+fn cant_regenerate_damaged(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
+    let Some(attacker) = cx.target_obj(game, 0) else {
+        return false;
+    };
+    let zcc = game.obj(id).zcc;
+    game.damaged_by_source.iter().any(|&(s, o, z)| s == attacker && o == id && z == zcc)
+}
 
 /// Registers a one-shot delayed leaves-the-battlefield trigger for this turn: when the targeted creature leaves the
 /// battlefield, sacrifice Runesword.
