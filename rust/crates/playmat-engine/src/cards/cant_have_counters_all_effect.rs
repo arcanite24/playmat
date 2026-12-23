@@ -8,5 +8,5 @@ pub const HANDLERS: &[Handler] = &[Handler::rule("CantHaveCountersAllEffect", Ru
     .args(&["filter", "counter_type"])];
 
 fn cant(game: &Game, cx: &StaticCx, id: ObjId, counter: &str) -> bool {
-    cx.args.get(1).is_some_and(|c| c == counter) && cx.matches(game, 0, id)
+    cx.args.get(1).is_some_and(|c| c.is_empty() || c == counter) && cx.matches(game, 0, id)
 }

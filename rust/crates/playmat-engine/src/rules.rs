@@ -2902,6 +2902,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
                 >= *amount
         }
         CostDef::PayLifeCost { amount } => game.player(seat).life >= *amount,
+        CostDef::PayLifeDynamicCost { amount } => game.player(seat).life >= game.value(amount, seat, id, 0).max(0),
         CostDef::PayLifeSourcePowerCost => game.player(seat).life >= source_power(game, id),
         CostDef::MillCardsCost { amount } => game.player(seat).library.len() >= *amount,
         CostDef::CardCost { handler, args, filters } => {
@@ -4063,6 +4064,9 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                             >= *amount
                     }
                     CostDef::PayLifeCost { amount } => game.player(seat).life >= *amount,
+                    CostDef::PayLifeDynamicCost { amount } => {
+                        game.player(seat).life >= game.value(amount, seat, *id, 0).max(0)
+                    }
                     CostDef::PayEnergyCost { amount } => energy(game, seat) >= *amount,
                     CostDef::RemoveXCountersSourceCost { counter, min } => game.obj(*id).counter(counter) >= *min,
                     CostDef::SacrificeTargetCost { .. }
@@ -10500,6 +10504,37 @@ fn pay_cost_att(
                 }
             }
         }
+        CostDef::PayLifeDynamicCost { amount } => {
+            let x = game.stack.last().map(|i| i.x).unwrap_or(0);
+            let mut pay = game.value(amount, seat, id, x).max(0);
+            if game.player(seat).life < pay {
+                return false;
+            }
+            if cards::any_replacement(game, cards::EventType::PayLife) {
+                let mut ev = cards::Event {
+                    amount: pay,
+                    source: Some(id),
+                    ..cards::Event::new(cards::EventType::PayLife, seat)
+                };
+                if cards::replace_event(game, &mut ev, 0) {
+                    pay = 0;
+                } else {
+                    pay = ev.amount.max(0);
+                }
+            }
+            if pay > 0 {
+                lose_life(game, seat, pay);
+                let sources = game.trigger_sources();
+                let fired = game.triggers(sources, |_, _, you, t| match t {
+                    Trigger::LifePaid { who } => Game::whose(who, you, seat),
+                    _ => false,
+                });
+                for mut t in fired {
+                    t.x = pay;
+                    game.pending.push(t);
+                }
+            }
+        }
         CostDef::PayLifeSourcePowerCost => {
             let life = source_power(game, id);
             lose_life(game, seat, life)
@@ -10662,8 +10697,16 @@ fn pay_cost_att(
             if chosen.len() < *min {
                 return false;
             }
+            let target_zcc = if game.obj(id).zone == Zone::Exile {
+                game.obj(id).zcc + 1
+            } else {
+                game.obj(id).zcc + 2
+            };
             for c in chosen {
                 game.move_to(c, Zone::Exile);
+                if game.obj(c).zone == Zone::Exile {
+                    game.obj_mut(c).exiled_with = Some((id, target_zcc));
+                }
             }
         }
         CostDef::StationCost => {
@@ -10881,6 +10924,7 @@ fn cost_text(c: &CostDef) -> String {
     match c {
         CostDef::ManaCost { cost } => format!("pay {cost}"),
         CostDef::PayLifeCost { amount } => format!("pay {amount} life"),
+        CostDef::PayLifeDynamicCost { .. } => "pay life".into(),
         CostDef::PayLifeSourcePowerCost => "pay life equal to its power".into(),
         CostDef::PayEnergyCost { amount } => format!("pay {amount} energy"),
         CostDef::DiscardCardCost { filter, amount, random, .. } => {
@@ -16213,10 +16257,10 @@ fn apply_each_effect(
                     apply_each_effect(game, d, item, std::slice::from_ref(&**effect), &only, source);
                 }
             }
-            EffectDef::DamageTargetEffect { amount } => {
+            EffectDef::DamageTargetEffect { amount, unpreventable } => {
                 let amount = &v!(amount);
                 for t in legal.first().cloned().unwrap_or_default() {
-                    deal_damage(game, source.0, t, *amount, false);
+                    deal_damage_with(game, source.0, t, *amount, false, *unpreventable);
                 }
             }
             EffectDef::DamageTargetFromAttachedEffect { amount } => {
@@ -29779,6 +29823,17 @@ fn note_combat_damage_source(game: &mut Game, source: ObjId, combat: bool) {
 }
 
 pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bool) -> i32 {
+    deal_damage_with(game, source, to, amount, combat, false)
+}
+
+fn deal_damage_with(
+    game: &mut Game,
+    source: ObjId,
+    to: Target,
+    amount: i32,
+    combat: bool,
+    cant_be_prevented: bool,
+) -> i32 {
     let applied = game.damage_applied.take().unwrap_or_default();
     if amount <= 0 {
         return 0;
@@ -29837,12 +29892,13 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
             }
         }
     }
+    let no_prevent = cant_be_prevented || game.no_prevention_turn == Some(game.turn);
     // a shield counter: removed, and the damage prevented (unless damage can't be prevented this turn, or it's combat
     // damage of yours that can't be)
     if let Target::Obj(o) = to {
         if game.obj(o).zone == Zone::Battlefield && game.obj(o).counter("shield") > 0 {
             game.obj_mut(o).add_counters("shield", -1);
-            let unpreventable = game.no_prevention_turn == Some(game.turn)
+            let unpreventable = no_prevent
                 || combat
                     && game.any_static(|g, src, e| {
                         matches!(e, EffectDef::DamageCantBePreventedEffect { .. }) && g.obj(src).controller == you
@@ -29853,14 +29909,14 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
         }
     }
     // "prevent all combat damage a source of your choice would deal this turn" (Ajani's Aid)
-    if combat && game.no_prevention_turn != Some(game.turn) {
+    if combat && !no_prevent {
         let (zcc, turn) = (game.obj(source).zcc, game.turn);
         if game.prevent_combat_from.contains(&(source, zcc, turn)) {
             return 0;
         }
     }
     // "prevent the next damage that would be dealt by a source of your choice"
-    if game.no_prevention_turn != Some(game.turn) && !game.prevent_next_from_chosen.is_empty() {
+    if !no_prevent && !game.prevent_next_from_chosen.is_empty() {
         let (zcc, turn) = (game.obj(source).zcc, game.turn);
         let to_seat = match to {
             Target::Player(s) => Some(s),
@@ -29881,7 +29937,7 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
         }
     }
     // `PreventNextDamageFromChosenSourceToTargetEffect`
-    if game.no_prevention_turn != Some(game.turn) && !game.prevent_next_from_chosen_to.is_empty() {
+    if !no_prevent && !game.prevent_next_from_chosen_to.is_empty() {
         let (src_zcc, turn) = (game.obj(source).zcc, game.turn);
         let to_zcc = match to {
             Target::Obj(o) => game.obj(o).zcc,
@@ -29897,12 +29953,12 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
     // "prevent all damage that would be dealt to it this turn" (Gideon, Martial Paragon)
     if let Target::Obj(o) = to {
         let (zcc, turn) = (game.obj(o).zcc, game.turn);
-        if game.prevent_all_to.contains(&(o, zcc, turn)) && game.no_prevention_turn != Some(turn) {
+        if game.prevent_all_to.contains(&(o, zcc, turn)) && !no_prevent {
             return 0;
         }
     }
     // prevention effects (`PreventionEffectImpl`): until end of turn, statics, shields on targets
-    let unpreventable = game.no_prevention_turn == Some(game.turn)
+    let unpreventable = no_prevent
         || combat
             && game.any_static(|g, src, e| {
                 matches!(e, EffectDef::DamageCantBePreventedEffect { .. }) && g.obj(src).controller == you
@@ -29952,7 +30008,7 @@ pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i3
         Target::Player(p) => game.player_protected_from(p, source),
     };
     if protected {
-        let unpreventable = game.no_prevention_turn == Some(game.turn)
+        let unpreventable = no_prevent
             || combat
                 && game.any_static(|g, src, e| {
                     matches!(e, EffectDef::DamageCantBePreventedEffect { .. }) && g.obj(src).controller == you

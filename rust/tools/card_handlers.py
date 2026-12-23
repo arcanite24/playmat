@@ -194,10 +194,13 @@ def effect(t, cls, args, own_only=False):
                 raise _unsupported(f'counter {args[i]}')
             args[i] = f"{c['name']} {c['amount']}"
         elif kind == 'counter_type':
-            # `CounterType.M1M1`: the engine's name for the counter ("-1/-1")
-            if args[i] not in T.COUNTERS:
+            # `CounterType.M1M1`: the engine's name for the counter ("-1/-1"); `null` means any counter ("")
+            if args[i] == 'null':
+                args[i] = ''
+            elif args[i] in T.COUNTERS:
+                args[i] = T.COUNTERS[args[i]]
+            else:
                 raise _unsupported(f'argument {args[i]}')
-            args[i] = T.COUNTERS[args[i]]
         elif kind == 'put_cards':
             # `PutCards.X`: its engine name (`BATTLEFIELD_TAPPED`)
             m = re.fullmatch(r'PutCards\.(\w+)', args[i])
@@ -339,6 +342,9 @@ def predicate(expr):
     # `new XPredicate(…)` with arguments: only a handler named for the card (written for the card's arguments)
     if not m and (m := re.fullmatch(r'new (\w+)\(.+\)', expr.strip(), re.S)):
         name = find(SOURCE, m.group(1), 'predicate', own_only=True)
+    # a method reference (`XWatcher::checkSpell`): only a handler named for the card (`OuterCardClass.X.method`)
+    elif not m and (m := re.fullmatch(r'(\w+)::(\w+)', expr.strip())):
+        name = find(SOURCE, f'{m.group(1)}.{m.group(2)}', 'predicate', own_only=True)
     return {'p': 'card', 'handler': name} if name else None
 
 

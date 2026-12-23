@@ -2283,6 +2283,10 @@ pub enum CostDef {
     PayLifeCost {
         amount: i32,
     },
+    /// pay life equal to `amount` (`PayLifeCost(DynamicValue, ...)`)
+    PayLifeDynamicCost {
+        amount: Amount,
+    },
     /// pay life equal to the source's power, at least 0 (`PayLifeCost(SourcePermanentPowerValue.NOT_NEGATIVE, …)`:
     /// Raubahn's and Phyrexian Fleshgorger's ward)
     PayLifeSourcePowerCost,
@@ -2665,6 +2669,8 @@ pub enum EffectDef {
     /// deals `amount` damage to the ability's target
     DamageTargetEffect {
         amount: Amount,
+        #[serde(default)]
+        unpreventable: bool,
     },
     /// deals `amount` damage from the attachment granting this ability (`NinjasKunaiEffect`, `BlazingTorchEffect`,
     /// `RazorBoomerangEffect`) to the ability's target
