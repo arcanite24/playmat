@@ -11,8 +11,7 @@ pub const HANDLERS: &[Handler] = &[Handler::predicate(
 
 /// `ManaValueLessThanControlledLandCountPredicate`: its mana value is at most the number of lands the source's
 /// controller controls
-fn at_most_your_lands(game: &Game, you: Seat, source: Option<ObjId>, id: ObjId) -> bool {
-    let you = source.map(|s| game.obj(s).controller).unwrap_or(you);
+fn at_most_your_lands(game: &Game, you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
     let lands = game
         .battlefield
         .iter()

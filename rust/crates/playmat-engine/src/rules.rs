@@ -8722,11 +8722,18 @@ fn ward(game: &mut Game) {
             if game.obj(o).zone != Zone::Battlefield || stack_slots.get(k) == Some(&true) {
                 continue;
             }
-            let turn = game.turn;
-            let o_ = game.obj_mut(o);
-            o_.targeted = if o_.targeted.0 == turn { (turn, o_.targeted.1 + 1) } else { (turn, 1) };
-            if o_.targeted.1 == 1 && o_.controller == top.controller {
-                first.push(o);
+            if game.obj(o).controller == top.controller {
+                let turn = game.turn;
+                let ctrl = top.controller;
+                let o_ = game.obj_mut(o);
+                o_.targeted = if o_.targeted.0 == turn && o_.targeted.1 == ctrl {
+                    (turn, ctrl, o_.targeted.2 + 1)
+                } else {
+                    (turn, ctrl, 1)
+                };
+                if o_.targeted.2 == 1 {
+                    first.push(o);
+                }
             }
         }
     }
@@ -19191,6 +19198,10 @@ fn apply_each_effect(
                 }
                 if game.obj(card).zone == Zone::Exile {
                     game.move_to(card, Zone::Graveyard);
+                    let at = (card, game.obj(card).zcc);
+                    if !game.discarded_this_turn.contains(&at) {
+                        game.discarded_this_turn.push(at);
+                    }
                 }
             }
             EffectDef::AwakenEffect { amount } => {
@@ -21998,12 +22009,15 @@ fn apply_each_effect(
                         continue;
                     }
                     match choose_cards(game, d, p, &hand, &hand, m, m, "discard") {
-                        Some(c) => chosen_all.extend(c),
+                        Some(cs) => chosen_all.extend(cs.into_iter().map(|c| (p, c))),
                         None => return,
                     }
                 }
-                for c in chosen_all {
-                    game.move_to(c, Zone::Graveyard);
+                for (p, c) in &chosen_all {
+                    discard_card(game, *p, *c);
+                }
+                if !chosen_all.is_empty() {
+                    game.discarded_cards();
                 }
             }
             EffectDef::FabledPassageSearchForLandEffect { filter } => {

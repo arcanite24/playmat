@@ -479,7 +479,7 @@ pub struct Obj {
     /// the turn it last entered the battlefield
     pub entered_turn: u32,
     /// the turn and how many times this permanent became a target in it
-    pub targeted: (u32, u32),
+    pub targeted: (u32, Seat, u32),
     /// exiled "on an adventure": its owner may cast the creature from exile
     pub on_adventure: bool,
     /// the zone Java keeps for an adventurer card's adventure part (`CardWithSpellOption`): it follows the card,
@@ -2652,7 +2652,7 @@ impl Game {
             snow_spent: 0,
             snow_spent_colors: [0; 5],
             entered_turn: 0,
-            targeted: (0, 0),
+            targeted: (0, 0, 0),
             on_adventure: false,
             attached_at: 0,
             attached_key: 0,

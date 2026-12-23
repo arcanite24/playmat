@@ -14,9 +14,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let n = game.seats();
     let players: Vec<Seat> = (0..n).map(|i| (you + i) % n).filter(|p| !game.player(*p).lost).collect();
     let most = players.iter().map(|p| count(game, *p)).max().unwrap_or(0);
-    if most == 0 {
-        return Some(());
-    }
     for p in players {
         if count(game, p) >= most {
             cx.run_as(game, d, cx.effects, p);
