@@ -27,15 +27,18 @@ fn draw_later(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()
         rule: "That player draws a card at the beginning of the next turn's upkeep.".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
-        effects: vec![EffectDef::DrawCardTargetEffect { amount: Amount::Fixed(1) }],
+        effects: vec![EffectDef::DrawCardTargetEffect { amount: Amount::Fixed(1), optional: false }],
         source_zcc: cx.source.1,
         fixed: Vec::new(),
         return_tapped: Vec::new(),
-        targets: vec![vec![Target::Player(target_player)]],
+        targets: Vec::new(),
         condition: None,
     };
-    game.at_next_upkeep
-        .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), cx.controller()) });
+    let mut item = StackItem::spell(cx.source_id(), cx.controller());
+    item.delayed = Some(Arc::new(delayed));
+    item.targets = vec![vec![Target::Player(target_player)]];
+    item.target_zcc = vec![vec![0]];
+    game.at_next_upkeep.push(item);
     Some(())
 }
 
