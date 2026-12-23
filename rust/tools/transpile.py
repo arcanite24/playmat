@@ -3742,8 +3742,7 @@ class Translator:
             e = self.effect(m.group(1))
             if e.get('class') != 'DamageTargetEffect':
                 raise Unsupported('withCantBePrevented on ' + e.get('class', ''))
-            e['unpreventable'] = True
-            return e
+            return {'class': 'DamageTargetUnpreventableEffect', 'amount': e['amount']}
         # a cost reduction that only counts while the spell is cast
         if (m := re.fullmatch(r'(.*)\.setCanWorksOnStackOnly\(true\)', self.strip_setters(expr).strip(), re.S)):
             e = self.effect(m.group(1))

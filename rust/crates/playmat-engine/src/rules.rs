@@ -1225,6 +1225,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         match e {
                             EffectDef::MillCardsTargetEffect { .. }
                             | EffectDef::DamageTargetEffect { .. }
+                            | EffectDef::DamageTargetUnpreventableEffect { .. }
                             | EffectDef::DrawCardTargetEffect { .. }
                             | EffectDef::DiscardTargetEffect { .. }
                             | EffectDef::LoseLifeTargetEffect { .. }
@@ -16262,10 +16263,16 @@ fn apply_each_effect(
                     apply_each_effect(game, d, item, std::slice::from_ref(&**effect), &only, source);
                 }
             }
-            EffectDef::DamageTargetEffect { amount, unpreventable } => {
+            EffectDef::DamageTargetEffect { amount } => {
                 let amount = &v!(amount);
                 for t in legal.first().cloned().unwrap_or_default() {
-                    deal_damage_with(game, source.0, t, *amount, false, *unpreventable);
+                    deal_damage(game, source.0, t, *amount, false);
+                }
+            }
+            EffectDef::DamageTargetUnpreventableEffect { amount } => {
+                let amount = &v!(amount);
+                for t in legal.first().cloned().unwrap_or_default() {
+                    deal_damage_with(game, source.0, t, *amount, false, true);
                 }
             }
             EffectDef::DamageTargetFromAttachedEffect { amount } => {
@@ -23792,14 +23799,17 @@ fn apply_each_effect(
                 let here = game.obj(o).zone == Zone::Battlefield && game.obj(o).zcc == zcc;
                 let counters = if here {
                     let s = if *amount == 1 { "" } else { "s" };
-                    ask_choice_bool(
+                    let Some(c) = ask_choice_bool(
                         game,
                         d,
                         controller,
                         format!("Fabricate {amount}"),
                         format!("Put {amount} +1/+1 counter{s}"),
                         format!("Create {amount} Servo token{s}"),
-                    )?
+                    ) else {
+                        return;
+                    };
+                    c
                 } else {
                     false
                 };

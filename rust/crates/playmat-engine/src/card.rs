@@ -2669,8 +2669,10 @@ pub enum EffectDef {
     /// deals `amount` damage to the ability's target
     DamageTargetEffect {
         amount: Amount,
-        #[serde(default)]
-        unpreventable: bool,
+    },
+    /// deals `amount` damage to the ability's target that can't be prevented (`DamageTargetEffect.withCantBePrevented()`)
+    DamageTargetUnpreventableEffect {
+        amount: Amount,
     },
     /// deals `amount` damage from the attachment granting this ability (`NinjasKunaiEffect`, `BlazingTorchEffect`,
     /// `RazorBoomerangEffect`) to the ability's target
