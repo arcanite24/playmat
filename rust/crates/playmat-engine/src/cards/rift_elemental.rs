@@ -19,7 +19,7 @@ fn candidates(game: &Game, cx: &PayCostCx) -> Vec<ObjId> {
             !o.phased_out && o.controller == cx.seat && o.counter("time") > 0
         })
         .collect();
-    for &id in &game.exile {
+    for &id in game.exile.iter() {
         let o = game.obj(id);
         if o.owner == cx.seat && o.suspended && o.counter("time") > 0 {
             out.push(id);

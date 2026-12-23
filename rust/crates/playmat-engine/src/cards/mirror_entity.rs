@@ -13,7 +13,7 @@ pub const HANDLERS: &[Handler] = &[Handler::continuous(
 
 fn snapshot(game: &mut Game, _: &mut dyn Decider, cx: &StaticCx) -> Option<Vec<(Target, u32)>> {
     let mut out = Vec::new();
-    for &id in &game.battlefield {
+    for &id in game.battlefield.iter() {
         let o = game.obj(id);
         if !o.phased_out && o.controller == cx.controller && game.has_type(id, CardType::Creature) {
             out.push((Target::Obj(id), o.zcc));
