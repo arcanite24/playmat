@@ -5,7 +5,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("BrainstealerDragon.BrainstealerDragonExileEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("BrainstealerDragon.BrainstealerDragonExileEffect", apply),
+    Handler::effect("BrainstealerDragon.BrainstealerDragonLifeEffect", life_effect),
+];
 
 /// Exiles the top card of each opponent's library and allows the controller to play them for as long as they remain
 /// exiled, spending mana as though it were mana of any color to cast them.
@@ -28,6 +31,19 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             o.any_mana = true;
             o.cast_only = false;
         }
+    }
+    Some(())
+}
+
+/// Causes the owner of the entering nonland permanent to lose life equal to its mana value.
+fn life_effect(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let Some(perm) = cx.obj(0) else {
+        return Some(());
+    };
+    let owner = game.obj(perm).owner;
+    let mv = game.obj(perm).def.mana_value() as i32;
+    if mv > 0 {
+        lose_life(game, owner, mv);
     }
     Some(())
 }

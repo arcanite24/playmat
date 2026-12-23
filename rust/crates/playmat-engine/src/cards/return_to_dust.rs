@@ -3,8 +3,17 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("ReturnToDust.ReturnToDustConditionalExileEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("ReturnToDust.ReturnToDustConditionalExileEffect", apply),
+    Handler::condition("ReturnToDust.ReturnToDustCondition", cast_during_main_phase),
+];
+
+fn cast_during_main_phase(game: &Game, you: Seat, source: ObjId) -> bool {
+    if game.active != Some(you) || !matches!(game.step, Some(Step::PrecombatMain | Step::PostcombatMain)) {
+        return false;
+    }
+    game.stack.iter().any(|it| it.card == source && it.ability.is_none())
+}
 
 /// Optionally exiles the second targeted artifact or enchantment if it is still a legal target on the battlefield.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {

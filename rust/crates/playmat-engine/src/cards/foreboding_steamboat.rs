@@ -3,7 +3,11 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("ForebodingSteamboat.ForebodingSteamboatExileEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("ForebodingSteamboat.ForebodingSteamboatExileEffect", apply),
+    Handler::effect("ForebodingSteamboat.ForebodingSteamboatInvestigateEffect", investigate_effect)
+        .effects(&["new InvestigateEffect()"]),
+];
 
 /// Each player chooses two nontoken, non-Vehicle creatures they control (or all of them if they control two or
 /// fewer), and exiles them until Foreboding Steamboat leaves the battlefield.
@@ -49,5 +53,40 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             }
         }
     }
+    Some(())
+}
+
+/// Puts a card exiled with Foreboding Steamboat into its owner's graveyard; if it does, investigates.
+fn investigate_effect(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let you = cx.controller();
+    let (src, zcc) = cx.source;
+    let exiled: Vec<ObjId> = game
+        .exiled_for_source
+        .iter()
+        .filter(|&&(s, sz, c)| s == src && sz == zcc && game.obj(c).zone == Zone::Exile)
+        .map(|&(_, _, c)| c)
+        .collect();
+    let card = match exiled.as_slice() {
+        [] => return Some(()),
+        [one] => *one,
+        _ => {
+            let chosen = choose_cards(
+                game,
+                d,
+                you,
+                &exiled,
+                &exiled,
+                1,
+                1,
+                "card exiled with it to put into its owner's graveyard",
+            )?;
+            let Some(&picked) = chosen.first() else {
+                return Some(());
+            };
+            picked
+        }
+    };
+    game.move_to(card, Zone::Graveyard);
+    cx.run(game, d, cx.effects);
     Some(())
 }

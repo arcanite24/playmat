@@ -3,7 +3,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("HitRun.HitEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("HitRun.HitEffect", apply),
+    Handler::effect("HitRun.RunEffect", run_effect),
+];
 
 /// The targeted player chooses and sacrifices an artifact or creature they control, then takes damage equal to its MV.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -32,6 +35,33 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 deal_damage(game, cx.source_id(), Target::Player(p), mv, false);
             }
         }
+    }
+    Some(())
+}
+
+/// Attacking creatures you control get +1/+0 until end of turn for each other attacking creature.
+fn run_effect(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let you = cx.controller();
+    let mine: Vec<ObjId> = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&id| {
+            let o = game.obj(id);
+            o.controller == you && o.attacking.is_some() && game.has_type(id, CardType::Creature)
+        })
+        .collect();
+    if mine.len() <= 1 {
+        return Some(());
+    }
+    let boost = (mine.len() - 1) as i32;
+    let e = EffectDef::BoostTargetEffect {
+        power: crate::card::Amount::Fixed(boost),
+        toughness: crate::card::Amount::Fixed(0),
+        duration: crate::card::Duration::EndOfTurn,
+    };
+    for id in mine {
+        cx.run_on(game, d, &[e.clone()], vec![Target::Obj(id)]);
     }
     Some(())
 }
