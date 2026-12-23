@@ -4,7 +4,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("GargantuanGorilla.GargantuanGorillaSacrificeEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("GargantuanGorilla.GargantuanGorillaSacrificeEffect", apply),
+    Handler::effect("GargantuanGorilla.GargantuanGorillaFightEffect", fight),
+];
 
 /// Offers to sacrifice a Forest you control. If a snow Forest is sacrificed, grants trample until end of turn.
 /// Otherwise, sacrifices Gargantuan Gorilla and deals 7 damage to you.
@@ -36,6 +39,23 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         deal_damage(game, src, Target::Player(you), 7, false);
     } else if was_snow && cx.source_on_battlefield(game) {
         grant(game, src, &AbilityDef::TrampleAbility);
+    }
+    Some(())
+}
+
+/// Deals damage equal to Gargantuan Gorilla's power to another target creature, and vice versa.
+fn fight(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let src = cx.source_id();
+    let Some(target) = cx.obj(0) else { return Some(()) };
+    if cx.source_on_battlefield(game)
+        && game.obj(target).zone == Zone::Battlefield
+        && game.has_type(src, CardType::Creature)
+        && game.has_type(target, CardType::Creature)
+    {
+        let tp = game.power_toughness(target).0;
+        let sp = game.power_toughness(src).0;
+        deal_damage(game, target, Target::Obj(src), tp, false);
+        deal_damage(game, src, Target::Obj(target), sp, false);
     }
     Some(())
 }

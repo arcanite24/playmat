@@ -3,7 +3,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("NogAmbitiousCadet.NogAmbitiousCadetScoutEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("NogAmbitiousCadet.NogAmbitiousCadetScoutEffect", apply),
+    Handler::effect("NogAmbitiousCadet.NogAmbitiousCadetOfficerEffect", officer),
+];
 
 /// If the source is still on the battlefield as a Rogue, adds Ferengi and Scout subtypes, sets base P/T to 3/4, and
 /// grants "Whenever this creature becomes tapped, surveil 2." for as long as it remains on the battlefield.
@@ -47,5 +50,40 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         until_end_of_turn: false,
         until_turn_of: None,
     });
+    Some(())
+}
+
+/// If the source is still on the battlefield as a Scout, adds Ferengi and Officer subtypes and grants
+/// "You may play lands from your graveyard" and "You may play an additional land on each of your turns."
+fn officer(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let (src, zcc) = cx.source;
+    if !cx.source_on_battlefield(game) || !game.has_subtype(src, "Scout") {
+        return Some(());
+    }
+    for sub in ["Ferengi", "Officer"] {
+        if !game.has_subtype(src, sub) {
+            game.subtypes_while_there.push((src, zcc, sub.into()));
+        }
+    }
+    let play_lands = AbilityDef::SimpleStaticAbility {
+        effects: vec![EffectDef::PlayLandsFromGraveyardControllerEffect],
+        graveyard: false,
+        rule: "You may play lands from your graveyard.".into(),
+    };
+    let extra_land = AbilityDef::SimpleStaticAbility {
+        effects: vec![EffectDef::PlayAdditionalLandsControllerEffect { amount: 1, all: false }],
+        graveyard: false,
+        rule: "You may play an additional land on each of your turns.".into(),
+    };
+    let grants = Arc::make_mut(&mut game.grants);
+    for ability in [play_lands, extra_land] {
+        grants.push(Grant {
+            target: src,
+            zcc,
+            ability,
+            until_end_of_turn: false,
+            until_turn_of: None,
+        });
+    }
     Some(())
 }
