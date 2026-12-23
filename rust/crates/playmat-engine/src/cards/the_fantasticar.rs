@@ -13,6 +13,6 @@ fn is_fourth_noncreature(game: &Game, item: &StackItem) -> bool {
     let Some(Target::Obj(spell)) = item.targets.first().and_then(|ts| ts.first().copied()) else {
         return false;
     };
-    let mut noncreatures = game.turn_watch.spells.iter().filter(|s| s.caster == item.controller && !s.creature);
+    let mut noncreatures = game.watch.spells.iter().filter(|s| s.caster == item.controller && !s.creature);
     noncreatures.nth(3).is_some_and(|s| s.card == spell)
 }

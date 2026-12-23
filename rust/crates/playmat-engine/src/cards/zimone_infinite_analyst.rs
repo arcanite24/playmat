@@ -29,7 +29,7 @@ fn is_first_x_spell(game: &Game, item: &StackItem) -> bool {
     if !has_x(game, spell) {
         return false;
     }
-    let first = game.turn_watch.spells.iter().find(|s| s.caster == item.controller && has_x(game, s.card));
+    let first = game.watch.spells.iter().find(|s| s.caster == item.controller && has_x(game, s.card));
     first.is_some_and(|s| s.card == spell)
 }
 
@@ -37,7 +37,7 @@ fn applies_cost(game: &Game, cx: &StaticCx, of: &CostCx) -> bool {
     if of.ability.is_some() || of.seat != cx.controller || of.face.cost.x == 0 {
         return false;
     }
-    !game.turn_watch.spells.iter().any(|s| s.caster == cx.controller && has_x(game, s.card))
+    !game.watch.spells.iter().any(|s| s.caster == cx.controller && has_x(game, s.card))
 }
 
 fn apply_cost(game: &Game, cx: &StaticCx, _of: &CostCx, cost: &mut ManaCost) {

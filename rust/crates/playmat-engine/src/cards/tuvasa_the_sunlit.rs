@@ -13,7 +13,7 @@ fn is_first_enchantment(game: &Game, item: &StackItem) -> bool {
         return false;
     };
     let first = game
-        .turn_watch
+        .watch
         .spells
         .iter()
         .find(|s| s.caster == item.controller && game.has_type(s.card, CardType::Enchantment));
