@@ -2,11 +2,30 @@
 //! to cast for each of the chosen colors it is."
 
 use super::*;
+use crate::card::Color;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("SealOfTheGuildpact.SealOfTheGuildpactChooseColorEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("SealOfTheGuildpact.SealOfTheGuildpactChooseColorEffect", apply),
+    Handler::cost(
+        "SealOfTheGuildpact.SealOfTheGuildpactCostReductionEffect",
+        CostKind::Reduce,
+        applies_cost,
+        apply_cost,
+    ),
+];
 
 const COLOR_NAMES: [&str; 5] = ["White", "Blue", "Black", "Red", "Green"];
+
+fn color_from_name(name: &str) -> Option<Color> {
+    match name {
+        "White" => Some(Color::W),
+        "Blue" => Some(Color::U),
+        "Black" => Some(Color::B),
+        "Red" => Some(Color::R),
+        "Green" => Some(Color::G),
+        _ => None,
+    }
+}
 
 fn choose_color_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, choices: &[String]) -> Option<String> {
     let q = Query::Choice { message: "Choose color".into(), choices: choices.to_vec() };
@@ -44,4 +63,27 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     o.marks.push(format!("chosen color2 {color2}"));
     o.add_info("chosen colors", &format!("Chosen colors: {color1} and {color2}"));
     Some(())
+}
+
+fn applies_cost(_game: &Game, cx: &StaticCx, of: &CostCx) -> bool {
+    of.ability.is_none() && of.seat == cx.controller
+}
+
+fn apply_cost(game: &Game, cx: &StaticCx, of: &CostCx, cost: &mut ManaCost) {
+    let marks = &game.obj(cx.source).marks;
+    let c1 = marks.iter().find_map(|m| m.strip_prefix("chosen color1 ").and_then(color_from_name));
+    let c2 = marks.iter().find_map(|m| m.strip_prefix("chosen color2 ").and_then(color_from_name));
+    let spell_colors = game.colors(of.card);
+    let mut reduction = 0u32;
+    if let Some(c) = c1 {
+        if spell_colors.contains(&c) {
+            reduction += 1;
+        }
+    }
+    if let Some(c) = c2 {
+        if spell_colors.contains(&c) {
+            reduction += 1;
+        }
+    }
+    cost.generic = cost.generic.saturating_sub(reduction);
 }

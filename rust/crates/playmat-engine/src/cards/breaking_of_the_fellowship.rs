@@ -3,7 +3,14 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("BreakingOfTheFellowship.BreakingOfTheFellowshipEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("BreakingOfTheFellowship.BreakingOfTheFellowshipEffect", apply),
+    Handler::target(
+        "BreakingOfTheFellowship.BreakingOfTheFellowshipSecondTarget",
+        "new TargetPermanent(StaticFilters.FILTER_OPPONENTS_PERMANENT_CREATURE)",
+        can_target_second,
+    ),
+];
 
 /// First target creature deals damage equal to its power to the second target creature.
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -20,4 +27,17 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
     }
     Some(())
+}
+
+/// Second target must be a different creature controlled by the same opponent as the first target.
+fn can_target_second(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    let Some(Target::Obj(first)) = game.chosen_before.first().copied() else {
+        return true;
+    };
+    if id == first {
+        return false;
+    }
+    game.obj(id).zone == Zone::Battlefield
+        && game.obj(first).zone == Zone::Battlefield
+        && game.obj(id).controller == game.obj(first).controller
 }

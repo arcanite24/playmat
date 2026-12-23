@@ -1,37 +1,42 @@
-//! Nihiloor: "When Nihiloor enters, for each opponent, tap up to one untapped creature you control. When you do, gain
-//! control of target creature that player controls with power less than or equal to the tapped creature's power for as
-//! long as you control Nihiloor."
+//! Nihiloor: "Whenever you attack with a creature you don't own, you gain 2 life and that player loses 2 life."
 
 use super::*;
-use crate::card::{Cmp, TargetDef};
-use crate::state::Delayed;
+use crate::card::{Cmp, Filter, Pred, TargetDef};
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("Nihiloor.NihiloorControlEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("Nihiloor.NihiloorControlEffect", apply_control),
+    Handler::effect("Nihiloor.NihiloorLoseLifeEffect", apply_lose_life),
+];
 
-/// For each opponent, offers to tap up to one untapped creature you control; when one is tapped, queues a reflexive
-/// triggered ability to gain control of a target creature an opponent controls with power at most the tapped
-/// creature's power while you control Nihiloor. (In 2-player games this targets that exact opponent's creatures;
-/// `Filter` cannot pin a specific opponent seat in multiplayer.)
-fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+/// For each opponent, optionally taps an untapped creature you control and queues a reflexive trigger to gain control
+/// of a creature that opponent controls with power less than or equal to the tapped creature's power.
+fn apply_control(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let src = cx.source_id();
-    for _opp in game.opponents_of(you) {
+    let opps: Vec<Seat> = (0..game.seats()).filter(|&p| p != you && !game.player(p).lost).collect();
+    for _opp in opps {
         let untapped: Vec<ObjId> = game
             .battlefield
             .iter()
             .copied()
             .filter(|&o| {
-                game.obj(o).controller == you && !game.obj(o).tapped && game.has_type(o, CardType::Creature)
+                !game.obj(o).phased_out
+                    && game.obj(o).controller == you
+                    && game.has_type(o, CardType::Creature)
+                    && !game.obj(o).tapped
             })
             .collect();
-        let chosen = choose_cards(game, d, you, &untapped, &untapped, 0, 1, "")?;
+        if untapped.is_empty() {
+            continue;
+        }
+        let chosen = choose_cards_rounds(game, d, you, &untapped, 0, 1)?;
         let Some(&perm) = chosen.first() else {
             continue;
         };
         if game.obj(perm).zone != Zone::Battlefield || game.obj(perm).tapped {
             continue;
         }
-        tap(game, perm);
+        tap_permanent(game, perm);
         let power = game.power_toughness(perm).0;
         let filter = Filter(vec![
             Pred::Type { t: CardType::Creature },
@@ -58,5 +63,15 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         };
         game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, you) });
     }
+    Some(())
+}
+
+/// Owner of the attacking creature loses 2 life.
+fn apply_lose_life(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let Some(creature) = cx.obj(0) else {
+        return Some(());
+    };
+    let owner = game.obj(creature).owner;
+    lose_life_by(game, owner, 2, Some(cx.source_id()), false);
     Some(())
 }
