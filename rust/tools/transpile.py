@@ -1496,6 +1496,13 @@ def declared_filters_into(out, source, subtypes):
     # first, the card's, wins)
     starts = [m.start() for m in re.finditer(r'^(?:public |final |abstract )*(?:class|enum) ', source, re.M)] + [len(source)]
     whole = source
+    # handle `static final FilterX name;` followed by `name = new FilterY(...);` in a static initializer
+    whole = re.sub(
+        r'static\s+(?:final\s+|private\s+|public\s+|protected\s+)*(\w+(?:<[\w<>?, ]*>)?)\s+(\w+)\s*;(.*?)\b\2\s*=\s*(new Filter\w+(?:<[\w<>?, ]*>)?\(.*?\));',
+        r'static final \1 \2 = \4;\3',
+        whole,
+        flags=re.S,
+    )
     # (a wildcard type too: `FilterObject<?>`, Argentum Masticore and Spectrum Sentinel)
     for m in re.finditer(r'static (?:final |private |public |protected )*(?:\w+(?:<[\w<>?, ]*>)?) (\w+)\s*=\s*new (Filter\w+)(?:<[\w<>?, ]*>)?\((.*?)\);', whole, re.S):
         name, cls, args = m.group(1), m.group(2), split_args(canonical(m.group(3)))
@@ -6330,13 +6337,16 @@ class Translator:
                 and (len(args) == 2 or args[2].strip() == 'false'):
             lo, hi = int(args[0]), 99 if args[1].strip() == 'Integer.MAX_VALUE' else int(args[1])
             return {'class': cls} if (lo, hi) == (1, 1) else {'class': cls, 'min': lo, 'max': hi}
-        # `TargetPlayer(1, 1, false, filter)` with a filter that only names the players (Collective Effort)
-        if cls == 'TargetPlayer' and len(args) == 4 and [a.strip() for a in args[:3]] == ['1', '1', 'false'] \
-                and re.fullmatch(r'[a-z]\w*', args[3].strip()) \
-                and re.search(r'static final FilterPlayer ' + args[3].strip() + r'\s*=\s*new FilterPlayer\("[^"]*"\);',
-                              getattr(self, 'source', None) or '') \
-                and not re.search(r'\b' + args[3].strip() + r'\.add\(', getattr(self, 'source', None) or ''):
-            return {'class': cls}
+        # `TargetPlayer(filter)` or `TargetPlayer(1, 1, false, filter)` with a filter that only names the players
+        if cls == 'TargetPlayer' and (
+                (len(args) == 1 and re.fullmatch(r'[a-z]\w*', args[0].strip()))
+                or (len(args) == 4 and [a.strip() for a in args[:3]] == ['1', '1', 'false']
+                    and re.fullmatch(r'[a-z]\w*', args[3].strip()))):
+            fname = args[-1].strip()
+            src = getattr(self, 'source', None) or ''
+            if re.search(r'FilterPlayer\s+' + fname + r'\s*=\s*new FilterPlayer\("[^"]*"\);', src) \
+                    and not re.search(r'\b' + fname + r'\.add\(', src):
+                return {'class': cls}
         # `TargetOpponent(false)`: `notTarget` false, the default
         if cls == 'TargetOpponent' and [a.strip() for a in args] == ['false']:
             return {'class': cls}
@@ -11562,7 +11572,7 @@ def ability_statement(t, st, added):
         return True
     # (a dependency only orders Java's layer system; the engine reads each effect where it's asked)
     m = re.fullmatch(r'(\w+)\.(?:set(?:Outcome|Text|TargetPointer|RuleAtTheTop|AbilityWord)|addHint|concatBy|withFlavorWord|withTargetDescription|withFirstModeFlavorWord'
-                     r'|getModes\(\)\.getMode\(\)\.withFlavorWord|getDependedToTypes\(\)\.add|addDependedToType|setDependedToType)\(.*\)', st)
+                     r'|getModes\(\)\.getMode\(\)\.withFlavorWord|getEffects\(\)\.get\(\d+\)\.setText|getDependedToTypes\(\)\.add|addDependedToType|setDependedToType)\(.*\)', st)
     if m and m.group(1) in t.vars:
         return True
     # (a mana ability's undo is the human client's rollback of a payment: nothing the game rules see; Ether)
@@ -13431,6 +13441,8 @@ def granted_rules(card):
             # written, but for the effects that write their own: `ReturnToHandSourceEffect`'s "return {this}")
             for g in (x.get('applier') or {}).get('abilities', []) if isinstance(x.get('applier'), dict) else []:
                 if isinstance(g, dict) and 'rule' not in g:
+                    if g.get('class') in KEYWORDS:
+                        continue
                     if g.get('java') == 'DethroneAbility':
                         g['rule'] = 'Dethrone <i>(Whenever this creature attacks the player with the most life or tied for most life, put a +1/+1 counter on it.)</i>'
                         continue
