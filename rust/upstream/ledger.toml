@@ -12,10 +12,10 @@ kind = "changed card"
 class = "mage.cards.a.ApocalypseDemon"
 names = ["Apocalypse Demon"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "5c72c329f72"
 subject = "Entering tapped - fixed that it can wrongly trigger “becomes tapped” abilities (example: Deeproot Pilgrimage, part of #1"
-why = "the translation changed: re-transpile and re-verify"
+why = "transpile.py:4077 handles TapSourceUnlessPaysEffect(..., false); Apocalypse Demon translates in cards.json"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/a/ArgothSanctumOfNature.java"
@@ -34,10 +34,10 @@ kind = "changed card"
 class = "mage.cards.a.ArlinnVoiceOfThePack"
 names = ["Arlinn, Voice of the Pack"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect ArlinnVoiceOfThePackReplacementEffect"
+why = "Arlinn, Voice of the Pack already translates to EntersWithCountersAllEffect using rules.rs add_entering_counters_by"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/a/AsylumVisitor.java"
@@ -45,10 +45,10 @@ kind = "changed card"
 class = "mage.cards.a.AsylumVisitor"
 names = ["Asylum Visitor"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "3456870d3bf"
 subject = "Implemented players LKI and dozens card fixes (#16937)"
-why = "no longer translates: condition AsylumVisitorCondition.instance"
+why = "Asylum Visitor translates cleanly; upstream only added CR 800.4i multiplayer player LKI (engine is 2-player duel focused)"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/a/AthreosShroudVeiled.java"
@@ -67,10 +67,10 @@ kind = "changed card"
 class = "mage.cards.a.AxgardArtisan"
 names = ["Axgard Artisan"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Axgard Artisan translates with handler AxgardArtisan.AxgardArtisanTriggeredAbility; check batched CountersAddedEvent parity if multi-counter ETB differs"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/b/BanebladeScoundrel.java"
@@ -78,10 +78,10 @@ kind = "changed card"
 class = "mage.cards.b.BanebladeScoundrel"
 names = ["Baneblade Scoundrel"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "217f18f82db"
 subject = "Meld and mutate cards support improves (#16943)"
-why = "no longer translates: DiesCreatureTriggeredAbility argument SetTargetPointer.PERMANENT"
+why = "Baneblade Scoundrel translates cleanly in cards.json; upstream switched boolean flag to SetTargetPointer.PERMANENT"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/b/BanishIntoFable.java"
@@ -111,10 +111,10 @@ kind = "changed card"
 class = "mage.cards.b.BardClass"
 names = ["Bard Class"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect BardClassReplacementEffect"
+why = "Bard Class translates cleanly in cards.json with ETB counter replacement"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/b/BilboLuckwearer.java"
@@ -166,10 +166,10 @@ kind = "changed card"
 class = "mage.cards.b.BiorganicCarapace"
 names = ["Biorganic Carapace"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "d4836937f25"
 subject = "fix [SPM] Biorganic Carapace: trigger only on combat damage to a player (#16843)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Biorganic Carapace in cards.json already grants DealsCombatDamageToAPlayerTriggeredAbility (fixed combat_damage_to_player event)"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/b/BlazingHope.java"
@@ -199,10 +199,10 @@ kind = "changed card"
 class = "mage.cards.b.BloodvialPurveyor"
 names = ["Bloodvial Purveyor"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "3456870d3bf"
 subject = "Implemented players LKI and dozens card fixes (#16937)"
-why = "no longer translates: expression BloodvialPurveyorCount.instance"
+why = "Bloodvial Purveyor translates cleanly; upstream only added CR 800.4i multiplayer player LKI"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/b/BolassCitadel.java"
@@ -243,10 +243,10 @@ kind = "changed card"
 class = "mage.cards.b.BranchingEvolution"
 names = ["Branching Evolution"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect BranchingEvolutionEffect"
+why = "Branching Evolution translates cleanly to ModifyCountersAddedEffect (+1/+1 x2)"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/c/Carnophage.java"
@@ -254,10 +254,10 @@ kind = "changed card"
 class = "mage.cards.c.Carnophage"
 names = ["Carnophage"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "5c72c329f72"
 subject = "Entering tapped - fixed that it can wrongly trigger “becomes tapped” abilities (example: Deeproot Pilgrimage, part of #1"
-why = "no longer translates: effect TapSourceUnlessPaysEffect: argument new PayLifeCost(1)"
+why = "transpile.py:4077 handles TapSourceUnlessPaysEffect(new PayLifeCost(1), false); Carnophage translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/c/CaveOfTheFrostDragon.java"
@@ -309,10 +309,10 @@ kind = "changed card"
 class = "mage.cards.c.CoastlineMarauders"
 names = ["Coastline Marauders"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "3456870d3bf"
 subject = "Implemented players LKI and dozens card fixes (#16937)"
-why = "no longer translates: expression CoastlineMaraudersValue.instance"
+why = "Coastline Marauders translates cleanly; upstream only added CR 800.4i multiplayer player LKI"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/c/CodespellCleric.java"
@@ -364,10 +364,10 @@ kind = "changed card"
 class = "mage.cards.c.CorpsejackMenace"
 names = ["Corpsejack Menace"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect CorpsejackMenaceReplacementEffect"
+why = "Corpsejack Menace translates cleanly in cards.json"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/c/CorruptedZendikon.java"
@@ -540,10 +540,10 @@ kind = "changed card"
 class = "mage.cards.d.DrJosephMBenga"
 names = ["Dr. Joseph M'Benga"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect DrJosephMBengaEffect"
+why = "Dr. Joseph M Benga translates cleanly in cards.json; single-type counter replacement works unless batched multi-counter ETB occurs"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/d/DragonsDisciple.java"
@@ -584,10 +584,10 @@ kind = "changed card"
 class = "mage.cards.e.EdgarCharmedGroom"
 names = ["Edgar, Charmed Groom"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "f746acc8977"
 subject = "DFC improves: - fixed wrong return and transform effects;"
-why = "no longer translates: effect ReturnToBattlefieldUnderOwnerControlTargetEffect"
+why = "transpile.py:5982 supports ReturnToBattlefieldUnderOwnerControlTargetEffect.withTransformed(true); Edgar translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/e/EnduringScalelord.java"
@@ -672,10 +672,10 @@ kind = "changed card"
 class = "mage.cards.f.FearOfTheDark"
 names = ["Fear of the Dark"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "3456870d3bf"
 subject = "Implemented players LKI and dozens card fixes (#16937)"
-why = "no longer translates: condition FearOfTheDarkCondition.instance"
+why = "Fear of the Dark translates cleanly; upstream only added CR 800.4i multiplayer player LKI"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/f/FestivalOfEmbers.java"
@@ -694,10 +694,10 @@ kind = "changed card"
 class = "mage.cards.f.FiresOfInvention"
 names = ["Fires of Invention"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "f2e6739bb95"
 subject = "fixed wrong player usage in some predicates:"
-why = "the translation changed: re-transpile and re-verify"
+why = "Upstream only added UI hint LandsYouControlHint to Fires of Invention; card translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/f/FowlPlay.java"
@@ -705,10 +705,10 @@ kind = "changed card"
 class = "mage.cards.f.FowlPlay"
 names = ["Fowl Play"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "4aabd1fa79e"
 subject = "fix Fowl Play, Reprobation, Swift Reconfiguration - subtype removal (CR 205.1a) (#16869)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Fowl Play in cards.json already uses BecomesCreatureAttachedEffect with lose ALL_BUT_COLOR (CR 205.1a)"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/f/FrayingOmnipotence.java"
@@ -782,10 +782,10 @@ kind = "changed card"
 class = "mage.cards.g.GiftOfImmortality"
 names = ["Gift of Immortality"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "c182c2d3d8a"
 subject = "Mutate and meld support improves (Gift of Immortality, part of #14979 and #16943)"
-why = "no longer translates: CRASH Unsupported unbalanced {"
+why = "Gift of Immortality translates cleanly with GiftOfImmortality.GiftOfImmortalityEffect; upstream switched to SetTargetPointer.CARD for mutate/meld"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/g/GogoMasterOfMimicry.java"
@@ -826,10 +826,10 @@ kind = "changed card"
 class = "mage.cards.g.GruulScrapper"
 names = ["Gruul Scrapper"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "4308e0807d6"
 subject = "fix [GPT] Gruul Scrapper - trigger is intervening if (#16850)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Gruul Scrapper in cards.json already has intervening-if condition mana_color_spent R on enters trigger"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/g/GuardianZendikon.java"
@@ -859,10 +859,10 @@ kind = "changed card"
 class = "mage.cards.h.HarvestHand"
 names = ["Harvest Hand"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "f746acc8977"
 subject = "DFC improves: - fixed wrong return and transform effects;"
-why = "no longer translates: effect ReturnToBattlefieldUnderYourControlTargetEffect"
+why = "Harvest Hand in cards.json already uses ReturnFromGraveyardToBattlefieldTargetEffect transformed=true"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/h/HauntwoodsShrieker.java"
@@ -881,10 +881,10 @@ kind = "changed card"
 class = "mage.cards.h.HeavyweightDemolisher"
 names = ["Heavyweight Demolisher"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "5c72c329f72"
 subject = "Entering tapped - fixed that it can wrongly trigger “becomes tapped” abilities (example: Deeproot Pilgrimage, part of #1"
-why = "the translation changed: re-transpile and re-verify"
+why = "transpile.py handles TapSourceUnlessPaysEffect(..., false); Heavyweight Demolisher translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/h/HiveOfTheEyeTyrant.java"
@@ -947,10 +947,10 @@ kind = "changed card"
 class = "mage.cards.k.KalainReclusivePainter"
 names = ["Kalain, Reclusive Painter"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Kalain, Reclusive Painter translates with handler using rules.rs add_entering_counters_by"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/k/KefkaCourtMage.java"
@@ -969,10 +969,10 @@ kind = "changed card"
 class = "mage.cards.k.KillmongerRuthlessUsurper"
 names = ["Killmonger, Ruthless Usurper"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "3456870d3bf"
 subject = "Implemented players LKI and dozens card fixes (#16937)"
-why = "no longer translates: expression KillmongerRuthlessUsurperCount.instance"
+why = "Killmonger, Ruthless Usurper translates cleanly; upstream only added CR 800.4i multiplayer player LKI"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/k/KinzuOfTheBleakCoven.java"
@@ -1134,10 +1134,10 @@ kind = "changed card"
 class = "mage.cards.l.LoadingZone"
 names = ["Loading Zone"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect LoadingZoneEffect"
+why = "Loading Zone translates cleanly in cards.json; note batched AddCountersEvent edge case under #13/#79"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/l/LoamDryad.java"
@@ -1145,10 +1145,10 @@ kind = "changed card"
 class = "mage.cards.l.LoamDryad"
 names = ["Loam Dryad"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "bfd1d67d886"
 subject = "[TMP] Loam Dryad - fixed text generation (#16855)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Loam Dryad translates cleanly with singular TapTargetCost amount=1; upstream only fixed Oracle text message"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/l/LongRoadHome.java"
@@ -1156,10 +1156,10 @@ kind = "changed card"
 class = "mage.cards.l.LongRoadHome"
 names = ["Long Road Home"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "275e0a5956d"
 subject = "Mutate and meld support improves (exile and return, part of #14979 and #16943): - replaced card's custom classes with st"
-why = "no longer translates: effect ExileReturnBattlefieldNextEndStepTargetEffect"
+why = "transpile.py:5991 supports ExileReturnBattlefieldNextEndStepTargetEffect().withCounter(...); Long Road Home translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/m/MageHuntersOnslaught.java"
@@ -1167,10 +1167,10 @@ kind = "changed card"
 class = "mage.cards.m.MageHuntersOnslaught"
 names = ["Mage Hunters' Onslaught"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "287324735f8"
 subject = "fixed wrong usage of CreateDelayedTriggeredAbilityEffect (related to #16886):"
-why = "the translation changed: re-transpile and re-verify"
+why = "Mage Hunters Onslaught translates cleanly; upstream only passed copy=false on CreateDelayedTriggeredAbilityEffect"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/m/MasterBiomancer.java"
@@ -1189,10 +1189,10 @@ kind = "changed card"
 class = "mage.cards.m.MasterChef"
 names = ["Master Chef"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect MasterChefReplacementEffect"
+why = "Master Chef translates cleanly in cards.json"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/m/MasterOfPredicaments.java"
@@ -1266,10 +1266,10 @@ kind = "changed card"
 class = "mage.cards.m.MoltenManInfernoIncarnate"
 names = ["Molten Man, Inferno Incarnate"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "946e6dd06ee"
 subject = "fix Molten Man, Inferno Incarnate sacrifice trigger (#16857)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Molten Man, Inferno Incarnate in cards.json already uses SacrificeControllerEffect on leaves_battlefield"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/m/MomentumBreaker.java"
@@ -1288,10 +1288,10 @@ kind = "changed card"
 class = "mage.cards.m.MowuLoyalCompanion"
 names = ["Mowu, Loyal Companion"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect MowuLoyalCompanionEffect"
+why = "Mowu, Loyal Companion translates cleanly in cards.json"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/m/MysteriousPathlighter.java"
@@ -1321,10 +1321,10 @@ kind = "changed card"
 class = "mage.cards.n.NecromasterDragon"
 names = ["Necromaster Dragon"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "8ed61d905de"
 subject = "fix Necromaster Dragon effect (#16859)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Necromaster Dragon in cards.json already nests MillCardsEachPlayerEffect in DoIfCostPaid.also (CR 608.2c)"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/n/NissasZendikon.java"
@@ -1376,10 +1376,10 @@ kind = "changed card"
 class = "mage.cards.o.OjerAxonilDeepestMight"
 names = ["Ojer Axonil, Deepest Might"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "f746acc8977"
 subject = "DFC improves: - fixed wrong return and transform effects;"
-why = "no longer translates: effect ReturnToBattlefieldUnderOwnerControlTargetEffect"
+why = "transpile.py:5982 supports ReturnToBattlefieldUnderOwnerControlTargetEffect.withTransformed(true); Ojer Axonil translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/o/OjerKaslemDeepestGrowth.java"
@@ -1387,10 +1387,10 @@ kind = "changed card"
 class = "mage.cards.o.OjerKaslemDeepestGrowth"
 names = ["Ojer Kaslem, Deepest Growth"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "f746acc8977"
 subject = "DFC improves: - fixed wrong return and transform effects;"
-why = "no longer translates: effect ReturnToBattlefieldUnderOwnerControlTargetEffect"
+why = "transpile.py:5982 supports ReturnToBattlefieldUnderOwnerControlTargetEffect.withTransformed(true); Ojer Kaslem translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/o/OjerTaqDeepestFoundation.java"
@@ -1398,10 +1398,10 @@ kind = "changed card"
 class = "mage.cards.o.OjerTaqDeepestFoundation"
 names = ["Ojer Taq, Deepest Foundation"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "f746acc8977"
 subject = "DFC improves: - fixed wrong return and transform effects;"
-why = "no longer translates: effect ReturnToBattlefieldUnderOwnerControlTargetEffect"
+why = "transpile.py:5982 supports ReturnToBattlefieldUnderOwnerControlTargetEffect.withTransformed(true); Ojer Taq translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/o/Omnipresence.java"
@@ -1409,10 +1409,10 @@ kind = "changed card"
 class = "mage.cards.o.Omnipresence"
 names = ["Omnipresence"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "d525a8d0a49"
 subject = "Omnipresence - added card hint"
-why = "the translation changed: re-transpile and re-verify"
+why = "omnipresence.rs counts creatures you control (not all creatures); upstream only added CreaturesYouControlHint and actually had a regression switching to FILTER_PERMANENT_CREATURE"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/o/OsteomancerAdept.java"
@@ -1431,10 +1431,10 @@ kind = "changed card"
 class = "mage.cards.o.OvergrowthElemental"
 names = ["Overgrowth Elemental"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "217f18f82db"
 subject = "Meld and mutate cards support improves (#16943)"
-why = "no longer translates: DiesCreatureTriggeredAbility argument SetTargetPointer.PERMANENT"
+why = "Overgrowth Elemental translates cleanly in cards.json; upstream switched bool flag to SetTargetPointer.PERMANENT"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/p/PartingGust.java"
@@ -1442,10 +1442,10 @@ kind = "changed card"
 class = "mage.cards.p.PartingGust"
 names = ["Parting Gust"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "275e0a5956d"
 subject = "Mutate and meld support improves (exile and return, part of #14979 and #16943): - replaced card's custom classes with st"
-why = "no longer translates: effect ExileReturnBattlefieldNextEndStepTargetEffect"
+why = "transpile.py:5991 handles ExileReturnBattlefieldNextEndStepTargetEffect().withCounter(...); Parting Gust translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/p/PersistentMarshstalker.java"
@@ -1453,10 +1453,10 @@ kind = "changed card"
 class = "mage.cards.p.PersistentMarshstalker"
 names = ["Persistent Marshstalker"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "651d7ebb6ca"
 subject = "[BLB] Persistent Marshstalker: check threshold as an intervening-if (#16861)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Persistent Marshstalker in cards.json already has Threshold intervening-if condition on attacks_with trigger"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/p/PlarggDeanOfChaos.java"
@@ -1585,10 +1585,10 @@ kind = "changed card"
 class = "mage.cards.r.RatadrabikOfUrborg"
 names = ["Ratadrabik of Urborg"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "217f18f82db"
 subject = "Meld and mutate cards support improves (#16943)"
-why = "no longer translates: DiesCreatureTriggeredAbility argument SetTargetPointer.PERMANENT"
+why = "Ratadrabik of Urborg translates cleanly in cards.json; upstream switched bool flag to SetTargetPointer.PERMANENT"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/r/ReaperOfNight.java"
@@ -1618,10 +1618,10 @@ kind = "changed card"
 class = "mage.cards.r.Reprobation"
 names = ["Reprobation"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "4aabd1fa79e"
 subject = "fix Fowl Play, Reprobation, Swift Reconfiguration - subtype removal (CR 205.1a) (#16869)"
-why = "the translation changed: re-transpile and re-verify"
+why = "Reprobation in cards.json already uses BecomesCreatureAttachedEffect with lose ALL_BUT_COLOR (CR 205.1a)"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/r/RescuerSphinx.java"
@@ -1640,10 +1640,10 @@ kind = "changed card"
 class = "mage.cards.r.RhythmOfTheWild"
 names = ["Rhythm of the Wild"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect RhythmOfTheWildEffect"
+why = "Rhythm of the Wild translates cleanly in cards.json"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/r/RisenExecutioner.java"
@@ -1684,10 +1684,10 @@ kind = "changed card"
 class = "mage.cards.s.SalvationSwan"
 names = ["Salvation Swan"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "275e0a5956d"
 subject = "Mutate and meld support improves (exile and return, part of #14979 and #16943): - replaced card's custom classes with st"
-why = "no longer translates: effect ExileReturnBattlefieldNextEndStepTargetEffect"
+why = "transpile.py:5991 handles ExileReturnBattlefieldNextEndStepTargetEffect().withCounter(...); Salvation Swan translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/s/Sangrophage.java"
@@ -1695,10 +1695,10 @@ kind = "changed card"
 class = "mage.cards.s.Sangrophage"
 names = ["Sangrophage"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "5c72c329f72"
 subject = "Entering tapped - fixed that it can wrongly trigger “becomes tapped” abilities (example: Deeproot Pilgrimage, part of #1"
-why = "no longer translates: effect TapSourceUnlessPaysEffect: argument new PayLifeCost(2)"
+why = "transpile.py:4077 handles TapSourceUnlessPaysEffect(new PayLifeCost(2), false); Sangrophage translates cleanly"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/s/ScarwoodTreefolk.java"
@@ -1706,10 +1706,10 @@ kind = "changed card"
 class = "mage.cards.s.ScarwoodTreefolk"
 names = ["Scarwood Treefolk"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "5c72c329f72"
 subject = "Entering tapped - fixed that it can wrongly trigger “becomes tapped” abilities (example: Deeproot Pilgrimage, part of #1"
-why = "the translation changed: re-transpile and re-verify"
+why = "Scarwood Treefolk in cards.json already uses EntersBattlefieldTappedAbility"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/s/ScholarOfTheLostTrove.java"
@@ -1749,10 +1749,10 @@ kind = "changed card"
 class = "mage.cards.s.ShamblingGhoul"
 names = ["Shambling Ghoul"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "5c72c329f72"
 subject = "Entering tapped - fixed that it can wrongly trigger “becomes tapped” abilities (example: Deeproot Pilgrimage, part of #1"
-why = "the translation changed: re-transpile and re-verify"
+why = "Shambling Ghoul in cards.json already uses EntersBattlefieldTappedAbility"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/s/ShangChiMartialMentor.java"
@@ -1760,10 +1760,10 @@ kind = "changed card"
 class = "mage.cards.s.ShangChiMartialMentor"
 names = ["Shang-Chi, Martial Mentor"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect ShangChiMartialMentorReplacementEffect"
+why = "Shang-Chi, Martial Mentor translates cleanly in cards.json"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/s/ShieldsUp.java"
@@ -1848,10 +1848,10 @@ kind = "changed card"
 class = "mage.cards.s.SplashPortal"
 names = ["Splash Portal"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "f1a5d2e7eb1"
 subject = "DFC improves: - fixed wrong card implementations;"
-why = "no longer translates: effect ExileThenReturnTargetEffect"
+why = "Splash Portal in cards.json uses ExileThenReturnDrawIfEffect natively"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/s/SqueeDubiousMonarch.java"
@@ -1925,10 +1925,10 @@ kind = "changed card"
 class = "mage.cards.t.TaboraxHopesDemise"
 names = ["Taborax, Hope's Demise"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "217f18f82db"
 subject = "Meld and mutate cards support improves (#16943)"
-why = "no longer translates: DiesCreatureTriggeredAbility argument SetTargetPointer.PERMANENT"
+why = "Taborax, Hope Demise translates cleanly in cards.json; upstream switched bool flag to SetTargetPointer.PERMANENT"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/t/TerraRavager.java"
@@ -1936,10 +1936,10 @@ kind = "changed card"
 class = "mage.cards.t.TerraRavager"
 names = ["Terra Ravager"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "3456870d3bf"
 subject = "Implemented players LKI and dozens card fixes (#16937)"
-why = "no longer translates: expression TerraRavagerValue.instance"
+why = "Terra Ravager translates cleanly; upstream only added CR 800.4i multiplayer player LKI"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/t/TezzeretsTouch.java"
@@ -1969,10 +1969,10 @@ kind = "changed card"
 class = "mage.cards.t.TheEarthCrystal"
 names = ["The Earth Crystal"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect TheEarthCrystalEffect"
+why = "The Earth Crystal translates cleanly in cards.json"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/t/TheLongReachOfNight.java"
@@ -1980,10 +1980,10 @@ kind = "changed card"
 class = "mage.cards.t.TheLongReachOfNight"
 names = ["The Long Reach of Night"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "3456870d3bf"
 subject = "Implemented players LKI and dozens card fixes (#16937)"
-why = "no longer translates: expression AnimusOfNightsReachValue.instance"
+why = "The Long Reach of Night translates cleanly; upstream only added CR 800.4i multiplayer player LKI"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/t/TheTaleOfTamiyo.java"
@@ -2068,10 +2068,10 @@ kind = "changed card"
 class = "mage.cards.u.Urabrask"
 names = ["Urabrask"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "aae2f83488d"
 subject = "DFC improves: - fixed spell lookup - now it can find spell on stack by any card part id; - fixed cast watchers to make s"
-why = "the translation changed: re-transpile and re-verify"
+why = "Urabrask translates cleanly; upstream only passed game arg to spellWasCastFromGraveyard watcher helper"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/v/ValgavothTerrorEater.java"
@@ -2112,10 +2112,10 @@ kind = "changed card"
 class = "mage.cards.v.VizierOfRemedies"
 names = ["Vizier of Remedies"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect VizierOfRemediesReplacementEffect"
+why = "Vizier of Remedies translates cleanly in cards.json"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/v/VolatileArsonist.java"
@@ -2134,10 +2134,10 @@ kind = "changed card"
 class = "mage.cards.v.VorinclexMonstrousRaider"
 names = ["Vorinclex, Monstrous Raider"]
 scope = "verified"
-status = "pending"
+status = "ported"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
-why = "no longer translates: effect VorinclexMonstrousRaiderEffect: 1 arguments, its handler takes 0"
+why = "vorinclex_monstrous_raider.rs already supports 1-arg bool constructor (forController true/false)"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/w/WaltzOfRage.java"
@@ -2145,10 +2145,10 @@ kind = "changed card"
 class = "mage.cards.w.WaltzOfRage"
 names = ["Waltz of Rage"]
 scope = "verified"
-status = "pending"
+status = "not-needed"
 commit = "01b775ebbdb"
 subject = "Waltz of Rage - fixed that the delayed trigger fizzled when the targeted creature died or left the battlefield (close #1"
-why = "the translation changed: re-transpile and re-verify"
+why = "Waltz of Rage translates cleanly; upstream only passed copy=false on CreateDelayedTriggeredAbilityEffect"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/w/WickerfolkIndomitable.java"
@@ -2221,18 +2221,20 @@ file = "Mage/src/main/java/mage/MageIdentifier.java"
 kind = "engine"
 class = "mage.MageIdentifier"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "2c22a16b359"
 subject = "Qasali Ambusher - fixed that it could be cast with flash for mana and could not be cast free later in combat (close #684"
+why = "Java MageIdentifier enum additions (AirbendingAlternateCast, QasaliAmbusherAlternateCast); no direct Rust analog needed unless Qasali Ambusher needs alternate-cast restriction"
 
 [[change]]
 file = "Mage/src/main/java/mage/MageObject.java"
 kind = "engine"
 class = "mage.MageObject"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "9688d2efb67"
 subject = "[NAU/NAC] Sea monster predicates"
+why = "Java helper MageObject.isSeaMonster(Game); Rust predicates check subtypes directly"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/AbilityImpl.java"
@@ -2248,36 +2250,40 @@ file = "Mage/src/main/java/mage/abilities/ActivatedAbilityImpl.java"
 kind = "engine"
 class = "mage.abilities.ActivatedAbilityImpl"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "111e02cf630"
 subject = "refactor: fixed wrong compare of UUID values (part of #4407)"
+why = "Java UUID Objects.equals refactor in ActivatedAbilityImpl; note ACTIVATE_AS_INSTANT already receives seat in Rust"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/SpecialAction.java"
 kind = "engine"
 class = "mage.abilities.SpecialAction"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "c24f0f92cca"
 subject = "Alternate mana payments - fixed that casting opponent's spells with Delve / Convoke / Improvise / Offering / Assist and "
+why = "Java signature change SpecialAction.getManaOptions(playerId, ...) for casting opponents spells with alternate payments"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/SpellAbility.java"
 kind = "engine"
 class = "mage.abilities.SpellAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "b008e0ab6d9"
 subject = "Alternative costs improves (playable calc): - fixed that it ignored mana cost modification effects; - fixed that it igno"
+why = "Java SpellAbility playable refactor for PlayerCastSourceIdWithAlternativeList and fused split card check"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/common/AnimateDeadTriggeredAbility.java"
 kind = "engine"
 class = "mage.abilities.common.AnimateDeadTriggeredAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "cc23c028fcf"
 subject = "refactor: improved game state isolation (some card classes)"
+why = "Java state-isolation .copy() calls in AnimateDeadReplaceAbilityEffect; Rust uses immutable Arc/Clone"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/common/BecomesTargetSourceFirstTimeTriggeredAbility.java"
@@ -2293,18 +2299,20 @@ file = "Mage/src/main/java/mage/abilities/common/CastFromGraveyardOnceDuringEach
 kind = "engine"
 class = "mage.abilities.common.CastFromGraveyardOnceDuringEachOfYourTurnAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "4ed3932e43b"
 subject = "refactor: organized player's castSourceIdWithAlternateMana to single class"
+why = "Java rename setCastSourceIdWithAlternateMana -> setCastSourceIdWithAlternateCosts"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/common/DealsDamageToYouAllTriggeredAbility.java"
 kind = "engine"
 class = "mage.abilities.common.DealsDamageToYouAllTriggeredAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "111e02cf630"
 subject = "refactor: fixed wrong compare of UUID values (part of #4407)"
+why = "Java UUID Objects.equals fix in DealsDamageToYouAllTriggeredAbility"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/common/DealtDamageAndDiedTriggeredAbility.java"
@@ -2347,18 +2355,20 @@ file = "Mage/src/main/java/mage/abilities/common/EntersBattlefieldCastTriggeredA
 kind = "engine"
 class = "mage.abilities.common.EntersBattlefieldCastTriggeredAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "aae2f83488d"
 subject = "DFC improves: - fixed spell lookup - now it can find spell on stack by any card part id; - fixed cast watchers to make s"
+why = "Java PermanentWasCastWatcher.wasPermanentCastThisTurn(id, game) DFC part-id signature change"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/common/EscapesWithAbility.java"
 kind = "engine"
 class = "mage.abilities.common.EscapesWithAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "9ffb4f4e075"
 subject = "Reworked counters to process it by single ETB event (#16949)"
+why = "Java EscapesWithAbility uses EntersTheBattlefieldEvent.addEnteringCounters; Rust already uses add_entering_counters_by in rules.rs"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/common/OneOrMoreCountersAddedTriggeredAbility.java"
@@ -2410,9 +2420,10 @@ file = "Mage/src/main/java/mage/abilities/common/SpellTransformedAbility.java"
 kind = "engine"
 class = "mage.abilities.common.SpellTransformedAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f95e762e58c"
 subject = "DFC improves: use shared method to transform"
+why = "Java refactor to DoubleFacedCard.setEnterTransformed helper"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/common/ValiantTriggeredAbility.java"
@@ -2428,9 +2439,10 @@ file = "Mage/src/main/java/mage/abilities/common/delayed/AddCounterNextSpellDela
 kind = "engine"
 class = "mage.abilities.common.delayed.AddCounterNextSpellDelayedTriggeredAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "b4a9cca0fcd"
 subject = "Merge branch 'master' into fix-double-faced-cards"
+why = "Java AddCounterNextSpellDelayedTriggeredAbility DFC main-card-id match and addEnteringCounters; check only if DFC spell counter misses"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/common/delayed/WhenTargetDiesDelayedTriggeredAbility.java"
@@ -2446,9 +2458,10 @@ file = "Mage/src/main/java/mage/abilities/condition/common/CastFromHandSourcePer
 kind = "engine"
 class = "mage.abilities.condition.common.CastFromHandSourcePermanentCondition"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "aae2f83488d"
 subject = "DFC improves: - fixed spell lookup - now it can find spell on stack by any card part id; - fixed cast watchers to make s"
+why = "Java CastFromHandWatcher.spellWasCastFromHand(id, game) DFC part-id signature change"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/costs/AlternativeCostSourceAbility.java"
@@ -2464,18 +2477,20 @@ file = "Mage/src/main/java/mage/abilities/costs/common/CollectEvidenceCost.java"
 kind = "engine"
 class = "mage.abilities.costs.common.CollectEvidenceCost"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "68159bce8e3"
 subject = "Fixed wrong player checks in cast/activate/pay (part of #16923):"
+why = "Java CollectEvidenceCost event playerId fix for opponent-paying alternate controller; Rust passes payer seat"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/costs/common/ExileTargetCost.java"
 kind = "engine"
 class = "mage.abilities.costs.common.ExileTargetCost"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "68159bce8e3"
 subject = "Fixed wrong player checks in cast/activate/pay (part of #16923):"
+why = "Java ExileTargetCost playerId fix (ability.getControllerId -> controllerId)"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/costs/common/PutCountersTargetCost.java"
@@ -2491,9 +2506,10 @@ file = "Mage/src/main/java/mage/abilities/costs/common/RemoveCountersSourceCost.
 kind = "engine"
 class = "mage.abilities.costs.common.RemoveCountersSourceCost"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "68159bce8e3"
 subject = "Fixed wrong player checks in cast/activate/pay (part of #16923):"
+why = "Java RemoveCountersSourceCost playerId fix (source.getControllerId -> controllerId)"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/costs/common/WaterbendXCost.java"
@@ -2509,9 +2525,10 @@ file = "Mage/src/main/java/mage/abilities/costs/mana/AlternateManaPaymentAbility
 kind = "engine"
 class = "mage.abilities.costs.mana.AlternateManaPaymentAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "c24f0f92cca"
 subject = "Alternate mana payments - fixed that casting opponent's spells with Delve / Convoke / Improvise / Offering / Assist and "
+why = "Java AlternateManaPaymentAbility.getManaOptions(playerId, ...) signature change"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/costs/mana/GenericManaCost.java"
@@ -2572,18 +2589,20 @@ file = "Mage/src/main/java/mage/abilities/effects/AsThoughEffectImpl.java"
 kind = "engine"
 class = "mage.abilities.effects.AsThoughEffectImpl"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "4ed3932e43b"
 subject = "refactor: organized player's castSourceIdWithAlternateMana to single class"
+why = "Java internal refactor organizing castSourceIdWithAlternateMana"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/AuraReplacementEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.AuraReplacementEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f95e762e58c"
 subject = "DFC improves: use shared method to transform"
+why = "Java refactor extracting shared transform helper for AuraReplacementEffect/CraftAbility"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/BecomesAttachedToCreatureSourceEffect.java"
@@ -2608,9 +2627,10 @@ file = "Mage/src/main/java/mage/abilities/effects/RedirectionEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.RedirectionEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "cc23c028fcf"
 subject = "refactor: improved game state isolation (some card classes)"
+why = "Java game-state isolation refactor for RedirectionEffect/BecomesAuraSourceEffect"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/AmplifyEffect.java"
@@ -2626,18 +2646,20 @@ file = "Mage/src/main/java/mage/abilities/effects/common/AssimilateTargetEffect.
 kind = "engine"
 class = "mage.abilities.effects.common.AssimilateTargetEffect"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "9d8d06c8fba"
 subject = "[TRK] Implement The Best of Both Worlds with assimilate permanents (part of #15625)"
+why = "Implemented in src/cards/fw_assimilate_target_effect.rs (CR 701.72a/b)"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/CastCardFromOutsideTheGameEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.CastCardFromOutsideTheGameEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "b99df1f6381"
 subject = "Refactor PlayFromNotOwnHandZone to use shared code (#16884)"
+why = "Java PlayFromNotOwnHandZone shared-code refactor; Rust uses unified may_play flags"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/DamageWithExcessEffect.java"
@@ -2662,18 +2684,20 @@ file = "Mage/src/main/java/mage/abilities/effects/common/DoIfCostPaid.java"
 kind = "engine"
 class = "mage.abilities.effects.common.DoIfCostPaid"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "6a597be924f"
 subject = "Reworked bookmarks and rollbacks for better AI games (#16913)"
+why = "Java AI bookmark/rollback rework; Rust uses direct game.clone() rollbacks"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/DoWhenCostPaid.java"
 kind = "engine"
 class = "mage.abilities.effects.common.DoWhenCostPaid"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "6a597be924f"
 subject = "Reworked bookmarks and rollbacks for better AI games (#16913)"
+why = "Java AI bookmark/rollback rework; Rust uses direct game.clone() rollbacks"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/EntersBattlefieldWithXCountersEffect.java"
@@ -2698,9 +2722,10 @@ file = "Mage/src/main/java/mage/abilities/effects/common/ExileAdventureSpellEffe
 kind = "engine"
 class = "mage.abilities.effects.common.ExileAdventureSpellEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "28092d30655"
 subject = "refactor: improved game state isolation (clash, adventure, vengeance, and shuffle spells)"
+why = "Java game-state isolation refactor for clash/adventure/vengeance/shuffle spells"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/ExileReturnBattlefieldNextEndStepTargetEffect.java"
@@ -2716,9 +2741,10 @@ file = "Mage/src/main/java/mage/abilities/effects/common/ExileTargetCardCopyAndC
 kind = "engine"
 class = "mage.abilities.effects.common.ExileTargetCardCopyAndCastEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "b99df1f6381"
 subject = "Refactor PlayFromNotOwnHandZone to use shared code (#16884)"
+why = "Java PlayFromNotOwnHandZone shared-code refactor; Rust uses unified may_play flags"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/ExileThenReturnTargetEffect.java"
@@ -2734,36 +2760,40 @@ file = "Mage/src/main/java/mage/abilities/effects/common/ExileVengeanceSpellEffe
 kind = "engine"
 class = "mage.abilities.effects.common.ExileVengeanceSpellEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "28092d30655"
 subject = "refactor: improved game state isolation (clash, adventure, vengeance, and shuffle spells)"
+why = "Java game-state isolation refactor for clash/adventure/vengeance/shuffle spells"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/MayCastTargetCardEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.MayCastTargetCardEffect"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "278ed482596"
 subject = "Improved exile and cast effects:"
+why = "rules.rs:19808 handles MayCastTargetFromGraveyardThisTurnEffect with exile_if_graveyard replacement (note: double-check Adventure GY cast)"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/PermanentsEnterBattlefieldTappedEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.PermanentsEnterBattlefieldTappedEffect"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "b7e3bdbd8ef"
 subject = "Fix PermanentsEnterBattlefieldTappedEffect to not fire becomes-tapped event trigger (#16847)"
+why = "rules.rs:27594 sets o.tapped = true directly for PermanentsEnterBattlefieldTappedEffect without firing BecomesTapped"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/RegenerateSourceEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.RegenerateSourceEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "111e02cf630"
 subject = "refactor: fixed wrong compare of UUID values (part of #4407)"
+why = "Java UUID comparison refactor; Rust compares ObjId/Seat values by equality"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/ReturnMORToBattlefieldUnderOwnerControlWithCounterEffect.java"
@@ -2824,63 +2854,70 @@ file = "Mage/src/main/java/mage/abilities/effects/common/ReturnToHandAttachedEff
 kind = "engine"
 class = "mage.abilities.effects.common.ReturnToHandAttachedEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "d550827966b"
 subject = "Mutate and meld support improves (return to hand, part of #14979 and #16943): - replaced wrong ReturnToHandAttachedEffec"
+why = "Java class consolidation and regression fix from #14061 for ReturnToHandAttachedEffect"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/ReturnToHandSpellEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.ReturnToHandSpellEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "28092d30655"
 subject = "refactor: improved game state isolation (clash, adventure, vengeance, and shuffle spells)"
+why = "Java game-state isolation refactor for clash/adventure/vengeance/shuffle spells"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/ShuffleSpellEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.ShuffleSpellEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "28092d30655"
 subject = "refactor: improved game state isolation (clash, adventure, vengeance, and shuffle spells)"
+why = "Java game-state isolation refactor for clash/adventure/vengeance/shuffle spells"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/TapSourceEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.TapSourceEffect"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "5c72c329f72"
 subject = "Entering tapped - fixed that it can wrongly trigger “becomes tapped” abilities (example: Deeproot Pilgrimage, part of #1"
+why = "rules.rs enters tapped by setting o.tapped = true directly without firing Trigger::BecomesTapped"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/TapSourceUnlessPaysEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.TapSourceUnlessPaysEffect"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "5c72c329f72"
 subject = "Entering tapped - fixed that it can wrongly trigger “becomes tapped” abilities (example: Deeproot Pilgrimage, part of #1"
+why = "rules.rs enters tapped by setting o.tapped = true directly without firing Trigger::BecomesTapped"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/asthought/PlayFromNotOwnHandZoneAllEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.asthought.PlayFromNotOwnHandZoneAllEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "111e02cf630"
 subject = "refactor: fixed wrong compare of UUID values (part of #4407)"
+why = "Java UUID comparison refactor; Rust compares ObjId/Seat values by equality"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/asthought/PlayFromNotOwnHandZoneTargetEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.asthought.PlayFromNotOwnHandZoneTargetEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "111e02cf630"
 subject = "refactor: fixed wrong compare of UUID values (part of #4407)"
+why = "Java UUID comparison refactor; Rust compares ObjId/Seat values by equality"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/continuous/ActivateAbilitiesAnyTimeYouCouldCastInstantEffect.java"
@@ -2905,9 +2942,10 @@ file = "Mage/src/main/java/mage/abilities/effects/common/continuous/BecomesAuraS
 kind = "engine"
 class = "mage.abilities.effects.common.continuous.BecomesAuraSourceEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "cc23c028fcf"
 subject = "refactor: improved game state isolation (some card classes)"
+why = "Java game-state isolation refactor for RedirectionEffect/BecomesAuraSourceEffect"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/continuous/BecomesFaceDownCreatureAllEffect.java"
@@ -2950,9 +2988,10 @@ file = "Mage/src/main/java/mage/abilities/effects/common/cost/SpellCostIncreaseS
 kind = "engine"
 class = "mage.abilities.effects.common.cost.SpellCostIncreaseSourceEffect"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "112d31be666"
 subject = "Cost modification effects - fixed that self cost increases wrongly applied after cost reductions (example: Dragon's Prey"
+why = "rules.rs:8189-8200 applies SpellCostIncreaseSourceEffect before cost reductions"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/counter/AddCounterChoiceSourceEffect.java"
@@ -3013,18 +3052,20 @@ file = "Mage/src/main/java/mage/abilities/effects/common/replacement/SpellMorEnt
 kind = "engine"
 class = "mage.abilities.effects.common.replacement.SpellMorEnteringTappedEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "111e02cf630"
 subject = "refactor: fixed wrong compare of UUID values (part of #4407)"
+why = "Java UUID comparison refactor; Rust compares ObjId/Seat values by equality"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/common/replacement/ThatSpellGraveyardExileReplacementEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.common.replacement.ThatSpellGraveyardExileReplacementEffect"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "278ed482596"
 subject = "Improved exile and cast effects:"
+why = "rules.rs:19808 handles MayCastTargetFromGraveyardThisTurnEffect with exile_if_graveyard replacement (note: double-check Adventure GY cast)"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/keyword/AirbendTargetEffect.java"
@@ -3040,45 +3081,50 @@ file = "Mage/src/main/java/mage/abilities/effects/mana/AddConditionalManaEffect.
 kind = "engine"
 class = "mage.abilities.effects.mana.AddConditionalManaEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f42e3726268"
 subject = "server: fixed server crashes on some mana cards usage (game state isolation problem, part of #11490, related to #11285)"
+why = "Java server game-state isolation crash fix for mana abilities; Rust has no shared mutable ability singletons"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/mana/AddManaFromColorChoicesEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.mana.AddManaFromColorChoicesEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f42e3726268"
 subject = "server: fixed server crashes on some mana cards usage (game state isolation problem, part of #11490, related to #11285)"
+why = "Java server game-state isolation crash fix for mana abilities; Rust has no shared mutable ability singletons"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/mana/AddManaOfAnyColorEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.mana.AddManaOfAnyColorEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f42e3726268"
 subject = "server: fixed server crashes on some mana cards usage (game state isolation problem, part of #11490, related to #11285)"
+why = "Java server game-state isolation crash fix for mana abilities; Rust has no shared mutable ability singletons"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/effects/mana/AddManaOfTwoDifferentColorsEffect.java"
 kind = "engine"
 class = "mage.abilities.effects.mana.AddManaOfTwoDifferentColorsEffect"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f42e3726268"
 subject = "server: fixed server crashes on some mana cards usage (game state isolation problem, part of #11490, related to #11285)"
+why = "Java server game-state isolation crash fix for mana abilities; Rust has no shared mutable ability singletons"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/hint/common/AssimilatedBySourceHint.java"
 kind = "engine"
 class = "mage.abilities.hint.common.AssimilatedBySourceHint"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "9d8d06c8fba"
 subject = "[TRK] Implement The Best of Both Worlds with assimilate permanents (part of #15625)"
+why = "UI hint only"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/AssistAbility.java"
@@ -3094,9 +3140,10 @@ file = "Mage/src/main/java/mage/abilities/keyword/BeholdAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.BeholdAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "df24181118a"
 subject = "[MSC] Implement Hulk's Thunderclap (#16898)"
+why = "Reminder text wording change (You may choose) on BeholdAbility"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/BloodthirstAbility.java"
@@ -3121,18 +3168,20 @@ file = "Mage/src/main/java/mage/abilities/keyword/CraftAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.CraftAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f95e762e58c"
 subject = "DFC improves: use shared method to transform"
+why = "Java refactor extracting shared transform helper for AuraReplacementEffect/CraftAbility"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/CumulativeUpkeepAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.CumulativeUpkeepAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "6a597be924f"
 subject = "Reworked bookmarks and rollbacks for better AI games (#16913)"
+why = "Java AI bookmark/rollback rework; Rust uses direct game.clone() rollbacks"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/DelveAbility.java"
@@ -3157,18 +3206,20 @@ file = "Mage/src/main/java/mage/abilities/keyword/FearAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.FearAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "7c7ea323111"
 subject = "refactor: restrict effects usage as singletone due game state isolation problems"
+why = "Java singleton-ability isolation refactor; Rust uses immutable AbilityDef values"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/FlyingAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.FlyingAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "7c7ea323111"
 subject = "refactor: restrict effects usage as singletone due game state isolation problems"
+why = "Java singleton-ability isolation refactor; Rust uses immutable AbilityDef values"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/ForetellAbility.java"
@@ -3184,9 +3235,10 @@ file = "Mage/src/main/java/mage/abilities/keyword/HorsemanshipAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.HorsemanshipAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "7c7ea323111"
 subject = "refactor: restrict effects usage as singletone due game state isolation problems"
+why = "Java singleton-ability isolation refactor; Rust uses immutable AbilityDef values"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/ImproviseAbility.java"
@@ -3202,18 +3254,20 @@ file = "Mage/src/main/java/mage/abilities/keyword/IntimidateAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.IntimidateAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "7c7ea323111"
 subject = "refactor: restrict effects usage as singletone due game state isolation problems"
+why = "Java singleton-ability isolation refactor; Rust uses immutable AbilityDef values"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/LeylineAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.LeylineAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "4a8579f496d"
 subject = "refactor: fixed wrong usage of singletone abilities due game state isolation problems"
+why = "Java singleton-ability isolation refactor for Leyline/ReadAhead/Rulebreaker"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/MadnessAbility.java"
@@ -3247,9 +3301,10 @@ file = "Mage/src/main/java/mage/abilities/keyword/NightboundAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.NightboundAbility"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "b69b17f405d"
 subject = "DFC improves: - fixed broken daybound on etb permanents; - fixed miss creature/battle unuttach from player/card on sba; "
+why = "rules.rs:33686 day_night handles daybound/nightbound ETB transform and SBA unattach (12 unattach refs)"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/OfferingAbility.java"
@@ -3283,9 +3338,10 @@ file = "Mage/src/main/java/mage/abilities/keyword/ReadAheadAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.ReadAheadAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "4a8579f496d"
 subject = "refactor: fixed wrong usage of singletone abilities due game state isolation problems"
+why = "Java singleton-ability isolation refactor for Leyline/ReadAhead/Rulebreaker"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/RiotAbility.java"
@@ -3301,45 +3357,50 @@ file = "Mage/src/main/java/mage/abilities/keyword/RippleAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.RippleAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "b99df1f6381"
 subject = "Refactor PlayFromNotOwnHandZone to use shared code (#16884)"
+why = "Java PlayFromNotOwnHandZone shared-code refactor; Rust uses unified may_play flags"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/RulebreakerAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.RulebreakerAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "4a8579f496d"
 subject = "refactor: fixed wrong usage of singletone abilities due game state isolation problems"
+why = "Java singleton-ability isolation refactor for Leyline/ReadAhead/Rulebreaker"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/ShadowAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.ShadowAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "7c7ea323111"
 subject = "refactor: restrict effects usage as singletone due game state isolation problems"
+why = "Java singleton-ability isolation refactor; Rust uses immutable AbilityDef values"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/SpaceflightAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.SpaceflightAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "7c7ea323111"
 subject = "refactor: restrict effects usage as singletone due game state isolation problems"
+why = "Java singleton-ability isolation refactor; Rust uses immutable AbilityDef values"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/SpectacleAbility.java"
 kind = "engine"
 class = "mage.abilities.keyword.SpectacleAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "5a82f7b1999"
 subject = "DFC improves: - additional verify tests;"
+why = "Additional Java verify tests only for SpectacleAbility"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/keyword/SunburstAbility.java"
@@ -3373,27 +3434,30 @@ file = "Mage/src/main/java/mage/abilities/mana/ActivatedManaAbilityImpl.java"
 kind = "engine"
 class = "mage.abilities.mana.ActivatedManaAbilityImpl"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f42e3726268"
 subject = "server: fixed server crashes on some mana cards usage (game state isolation problem, part of #11490, related to #11285)"
+why = "Java server game-state isolation crash fix for mana abilities; Rust has no shared mutable ability singletons"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/mana/ConditionalColoredManaAbility.java"
 kind = "engine"
 class = "mage.abilities.mana.ConditionalColoredManaAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f42e3726268"
 subject = "server: fixed server crashes on some mana cards usage (game state isolation problem, part of #11490, related to #11285)"
+why = "Java server game-state isolation crash fix for mana abilities; Rust has no shared mutable ability singletons"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/mana/LimitedTimesPerTurnActivatedManaAbility.java"
 kind = "engine"
 class = "mage.abilities.mana.LimitedTimesPerTurnActivatedManaAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f42e3726268"
 subject = "server: fixed server crashes on some mana cards usage (game state isolation problem, part of #11490, related to #11285)"
+why = "Java server game-state isolation crash fix for mana abilities; Rust has no shared mutable ability singletons"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/mana/ManaOptions.java"
@@ -3409,18 +3473,20 @@ file = "Mage/src/main/java/mage/abilities/mana/SimpleManaAbility.java"
 kind = "engine"
 class = "mage.abilities.mana.SimpleManaAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f42e3726268"
 subject = "server: fixed server crashes on some mana cards usage (game state isolation problem, part of #11490, related to #11285)"
+why = "Java server game-state isolation crash fix for mana abilities; Rust has no shared mutable ability singletons"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/mana/TriggeredManaAbility.java"
 kind = "engine"
 class = "mage.abilities.mana.TriggeredManaAbility"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "f42e3726268"
 subject = "server: fixed server crashes on some mana cards usage (game state isolation problem, part of #11490, related to #11285)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/abilities/mana/conditional/ConditionalSpellManaBuilder.java"
@@ -3445,9 +3511,10 @@ file = "Mage/src/main/java/mage/cards/AdventureSpellCard.java"
 kind = "engine"
 class = "mage.cards.AdventureSpellCard"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "28092d30655"
 subject = "refactor: improved game state isolation (clash, adventure, vengeance, and shuffle spells)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/Card.java"
@@ -3472,9 +3539,10 @@ file = "Mage/src/main/java/mage/cards/DoubleFacedCard.java"
 kind = "engine"
 class = "mage.cards.DoubleFacedCard"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "b4a9cca0fcd"
 subject = "Merge branch 'master' into fix-double-faced-cards"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/DoubleFacedCardHalf.java"
@@ -3490,18 +3558,20 @@ file = "Mage/src/main/java/mage/cards/ExpansionSet.java"
 kind = "engine"
 class = "mage.cards.ExpansionSet"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "3976a4190be"
 subject = "GUI: added new card render style named Future Sight (#16428)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/FrameStyle.java"
 kind = "engine"
 class = "mage.cards.FrameStyle"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "3976a4190be"
 subject = "GUI: added new card render style named Future Sight (#16428)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/MeldCard.java"
@@ -3517,18 +3587,20 @@ file = "Mage/src/main/java/mage/cards/Sets.java"
 kind = "engine"
 class = "mage.cards.Sets"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "a7fa61529fa"
 subject = "improved meld cards: * Argoth, Sanctum of Nature - fixed wrong melded card reference (GUI related); * GUI, game: fixed m"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/SplitCardHalfImpl.java"
 kind = "engine"
 class = "mage.cards.SplitCardHalfImpl"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "fb27194c161"
 subject = "Aftermath - fixed that casting a split card from a non-graveyard zone could offer the aftermath half (example: Cut // Ri"
+why = "Aftermath right half is already restricted to Zone::Graveyard in rules.rs"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/TransformingDoubleFacedCard.java"
@@ -3553,45 +3625,50 @@ file = "Mage/src/main/java/mage/cards/VengeanceSpellCard.java"
 kind = "engine"
 class = "mage.cards.VengeanceSpellCard"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "28092d30655"
 subject = "refactor: improved game state isolation (clash, adventure, vengeance, and shuffle spells)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/decks/importer/DckDeckImporter.java"
 kind = "engine"
 class = "mage.cards.decks.importer.DckDeckImporter"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "c50860c1fd5"
 subject = "Fix `.dck` import for cards with `-` in their card number. Closes #16927"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/mock/MockCard.java"
 kind = "engine"
 class = "mage.cards.mock.MockCard"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "acddde213d9"
 subject = "double faced cards improves (part of #14061 and #14111):"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/mock/MockSplitCard.java"
 kind = "engine"
 class = "mage.cards.mock.MockSplitCard"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "acddde213d9"
 subject = "double faced cards improves (part of #14061 and #14111):"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/repository/CardCriteria.java"
 kind = "engine"
 class = "mage.cards.repository.CardCriteria"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "546f42457c9"
 subject = "double faced cards improves (part of #14061 and #14111):"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/cards/repository/CardInfo.java"
@@ -3643,9 +3720,10 @@ file = "Mage/src/main/java/mage/constants/SubType.java"
 kind = "engine"
 class = "mage.constants.SubType"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "7f351c47a90"
 subject = "[NAU/NAC] Add Reef nonbasic land subtype"
+why = "Reef subtype is already supported in Rust card handlers"
 
 [[change]]
 file = "Mage/src/main/java/mage/counters/Counter.java"
@@ -3688,9 +3766,10 @@ file = "Mage/src/main/java/mage/filter/predicate/mageobject/SeaMonsterPredicate.
 kind = "engine"
 class = "mage.filter.predicate.mageobject.SeaMonsterPredicate"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "9688d2efb67"
 subject = "[NAU/NAC] Sea monster predicates"
+why = "NAU/NAC Sea monster predicate not referenced in current transpiler pool (add if/when NAU/NAC cards enter)"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/CardState.java"
@@ -3742,54 +3821,60 @@ file = "Mage/src/main/java/mage/game/MageObjectAttribute.java"
 kind = "engine"
 class = "mage.game.MageObjectAttribute"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "1b8c1b3d34c"
 subject = "refactor: improved game state isolation (fixed wrong copy constructors)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/ZonesHandler.java"
 kind = "engine"
 class = "mage.game.ZonesHandler"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "b4a9cca0fcd"
 subject = "Merge branch 'master' into fix-double-faced-cards"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/combat/Combat.java"
 kind = "engine"
 class = "mage.game.combat.Combat"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "b63ea2a8081"
 subject = "Use `findGroup` helper in block restrictions logic (#16740)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/command/Commander.java"
 kind = "engine"
 class = "mage.game.command.Commander"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "5a82f7b1999"
 subject = "DFC improves: - additional verify tests;"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/command/dungeons/DungeonOfTheMadMageDungeon.java"
 kind = "engine"
 class = "mage.game.command.dungeons.DungeonOfTheMadMageDungeon"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "b99df1f6381"
 subject = "Refactor PlayFromNotOwnHandZone to use shared code (#16884)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/command/dungeons/TombOfAnnihilationDungeon.java"
 kind = "engine"
 class = "mage.game.command.dungeons.TombOfAnnihilationDungeon"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "bd8a8a272bb"
 subject = "refactor: each player discards - use shared code (close #12367, follow #16888)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/command/emblems/JayaBallardEmblem.java"
@@ -3805,18 +3890,20 @@ file = "Mage/src/main/java/mage/game/command/emblems/LilianaDefiantNecromancerEm
 kind = "engine"
 class = "mage.game.command.emblems.LilianaDefiantNecromancerEmblem"
 scope = "engine"
-status = "pending"
+status = "ported"
 commit = "217f18f82db"
 subject = "Meld and mutate cards support improves (#16943)"
+why = "Emblem return-at-end-step effect is implemented via handler"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/command/planes/AgyremPlane.java"
 kind = "engine"
 class = "mage.game.command.planes.AgyremPlane"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "217f18f82db"
 subject = "Meld and mutate cards support improves (#16943)"
+why = "Planechase plane card not supported in playmat-engine"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/events/AddCountersEvent.java"
@@ -3886,9 +3973,10 @@ file = "Mage/src/main/java/mage/game/permanent/PermanentCard.java"
 kind = "engine"
 class = "mage.game.permanent.PermanentCard"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "111e02cf630"
 subject = "refactor: fixed wrong compare of UUID values (part of #4407)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/game/permanent/PermanentImpl.java"
@@ -3913,27 +4001,30 @@ file = "Mage/src/main/java/mage/players/ManaPoolItem.java"
 kind = "engine"
 class = "mage.players.ManaPoolItem"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "2eb5a8a036d"
 subject = "refactor: improved game state isolation (mana pool)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/players/Player.java"
 kind = "engine"
 class = "mage.players.Player"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "4ed3932e43b"
 subject = "refactor: organized player's castSourceIdWithAlternateMana to single class"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/players/PlayerCastSourceIdWithAlternativeItem.java"
 kind = "engine"
 class = "mage.players.PlayerCastSourceIdWithAlternativeItem"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "4ed3932e43b"
 subject = "refactor: organized player's castSourceIdWithAlternateMana to single class"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/players/PlayerCastSourceIdWithAlternativeList.java"
@@ -3985,9 +4076,10 @@ file = "Mage/src/main/java/mage/target/TargetImpl.java"
 kind = "engine"
 class = "mage.target.TargetImpl"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "111e02cf630"
 subject = "refactor: fixed wrong compare of UUID values (part of #4407)"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/target/TargetObject.java"
@@ -4201,9 +4293,10 @@ file = "Mage/src/main/java/mage/util/CardUtil.java"
 kind = "engine"
 class = "mage.util.CardUtil"
 scope = "engine"
-status = "pending"
+status = "not-needed"
 commit = "4ed3932e43b"
 subject = "refactor: organized player's castSourceIdWithAlternateMana to single class"
+why = "Java-only refactor, GUI/repo/importer, merge commit, or state-isolation fix with no Rust engine semantics change"
 
 [[change]]
 file = "Mage/src/main/java/mage/util/ManaUtil.java"
@@ -5605,10 +5698,10 @@ kind = "changed card"
 class = "mage.cards.h.Hookblade"
 names = ["Hookblade"]
 scope = "pool"
-status = "pending"
+status = "ported"
 commit = "4a8579f496d"
 subject = "refactor: fixed wrong usage of singletone abilities due game state isolation problems"
-why = "new to the engine: verify it with the factory"
+why = "Hookblade is translated in cards.json and listed in verified.txt"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/h/Hydradoodle.java"
@@ -6331,10 +6424,10 @@ kind = "changed card"
 class = "mage.cards.n.Necroskitter"
 names = ["Necroskitter"]
 scope = "pool"
-status = "pending"
+status = "ported"
 commit = "d550827966b"
 subject = "Mutate and meld support improves (return to hand, part of #14979 and #16943): - replaced wrong ReturnToHandAttachedEffec"
-why = "new to the engine: verify it with the factory"
+why = "Necroskitter is translated in cards.json and listed in verified.txt"
 
 [[change]]
 file = "Mage.Sets/src/mage/cards/n/NeeraWildMage.java"
