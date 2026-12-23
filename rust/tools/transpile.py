@@ -5321,7 +5321,17 @@ class Translator:
                 and re.fullmatch(r'DevotionCount\.[WUBRG]+\.getReminder\(\)', args[0].strip()):
             return {'class': cls}
         if cls == 'GainAbilityAllEffect' and len(args) == 4 and args[3].strip().startswith('"'):
+            # (the text names the granted ability in quotes: an activated ability without a rule of its own takes it,
+            # `{this}` for "this permanent"/"this creature": Dementia Sliver)
+            granted_text = re.search(r'\\"(.*?)\\"', args[3])
             args = args[:3]
+            e = self.effect('new GainAbilityAllEffect(' + ','.join(args) + ')')
+            g = e.get('ability') if isinstance(e, dict) else None
+            if isinstance(g, dict) and not g.get('rule') and granted_text \
+                    and g.get('class') in ('LimitedTimesPerTurnActivatedAbility', 'SimpleActivatedAbility',
+                                           'ActivateAsSorceryActivatedAbility'):
+                g['rule'] = re.sub(r'\b[Tt]his (?:permanent|creature)\b', '{this}', granted_text.group(1))
+            return e
         # `LoseLifeSourceControllerEffect(n, youLose)`: the flag only changes the text ("you lose" or "lose")
         if cls == 'LoseLifeSourceControllerEffect' and len(args) == 2 and args[1].strip() in ('true', 'false'):
             args = args[:1]
@@ -12771,8 +12781,14 @@ def hint_of(t, expr, d):
     if (m := re.fullmatch(r'new (?:ConditionHint|ConditionPermanentHint)\((.*)\)', expr, re.S)):
         cond = split_args(m.group(1))[0]
         return dict({'h': 'condition', 'condition': t.condition(cond), 'icons': icons}, **texts)
+    # (a hint's `Value` must be a dynamic value: a plain number, `OpponentsCount` in a duel, is left unknown)
+    def hint_value(v):
+        a = t.amount(v)
+        if not isinstance(a, dict):
+            raise Unsupported('hint value ' + v)
+        return a
     if (m := re.fullmatch(r'new ValueHint\((".*?"),(.*)\)', expr, re.S)):
-        return {'h': 'value', 'name': d.get('name', json.loads(m.group(1))), 'value': t.amount(m.group(2))}
+        return {'h': 'value', 'name': d.get('name', json.loads(m.group(1))), 'value': hint_value(m.group(2))}
     if (m := re.fullmatch(r'(.+)\.getHint\(\)', expr, re.S)):
         inner = m.group(1)
         if d['class'] == 'ValueHint':
@@ -12783,7 +12799,7 @@ def hint_of(t, expr, d):
                 raise Unsupported('hint value ' + inner)
             for v in (inner, inner + '.instance'):
                 try:
-                    return {'h': 'value', 'name': d['name'], 'value': t.amount(v)}
+                    return {'h': 'value', 'name': d['name'], 'value': hint_value(v)}
                 except Unsupported:
                     pass
             raise Unsupported('hint value ' + inner)
