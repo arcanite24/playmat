@@ -15,11 +15,13 @@ fn dies_during_combat(game: &Game, item: &StackItem) -> bool {
     }
     matches!(
         game.step,
-        Step::BeginCombat
-            | Step::DeclareAttackers
-            | Step::DeclareBlockers
-            | Step::FirstCombatDamage
-            | Step::CombatDamage
-            | Step::EndCombat
+        Some(
+            Step::BeginCombat
+                | Step::DeclareAttackers
+                | Step::DeclareBlockers
+                | Step::FirstCombatDamage
+                | Step::CombatDamage
+                | Step::EndCombat
+        )
     )
 }
