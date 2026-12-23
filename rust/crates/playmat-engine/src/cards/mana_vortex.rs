@@ -1,40 +1,49 @@
-//! Mana Vortex: "When you cast this spell, counter it unless you sacrifice a land."
+//! Mana Vortex:
+//! - "When you cast Mana Vortex, counter it unless you sacrifice a land."
+//! - "At the beginning of each player's upkeep, that player sacrifices a land."
+//! - "When there are no lands on the battlefield, sacrifice Mana Vortex."
 
 use super::*;
-use crate::card::{Filter, Pred};
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("ManaVortex.CounterSourceEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("ManaVortex.CounterSourceEffect", counter_unless_sac_land),
+    Handler::trigger(
+        "ManaVortex.ManaVortexStateTriggeredAbility",
+        "StateTriggeredAbility",
+        no_lands,
+    ),
+];
 
-/// Offers to sacrifice a land to prevent countering the source spell on the stack.
-/// Matches XMage Java: only counters when `chooseUse` returns true and paying the sacrifice cost fails.
-fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let you = cx.controller();
+fn counter_unless_sac_land(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let src = cx.source_id();
-    let on_stack = game.stack.iter().any(|i| i.card == src && i.ability.is_none() && i.delayed.is_none());
-    if !on_stack || game.obj(src).zone != Zone::Stack {
+    let you = cx.controller();
+    let Some(spell_idx) = game.stack.iter().position(|it| it.card == src && it.ability.is_none()) else {
         return Some(());
-    }
-    let spell_name = game.obj(src).name().to_string();
-    let prompt = format!("Sacrifice a land to not counter {spell_name}?");
-    if choose_use(game, d, you, &prompt)? {
-        let cost = CostDef::SacrificeTargetCost { filter: Filter::of(vec![Pred::Type { t: CardType::Land }]), amount: 1 };
-        if pay_cost(game, d, you, src, &cost) {
-            if log::kept(game) {
-                log::inform(game, format!("{} sacrifices a land to not counter {}.", log::player(you), spell_name));
-            }
+    };
+    let name = game.obj(src).name().to_string();
+    let lands: Vec<ObjId> = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&id| game.obj(id).controller == you && game.has_type(id, CardType::Land))
+        .collect();
+    if !lands.is_empty() && choose_use(game, d, you, &format!("Sacrifice a land to not counter {name}?"))? {
+        let chosen = choose_cards(game, d, you, &lands, &lands, 1, 1, "land to sacrifice")?;
+        if let Some(&land) = chosen.first() {
+            sacrifice(game, land);
             return Some(());
         }
-        if d.stopped() {
-            return None;
-        }
-        if game.obj(src).zone == Zone::Stack
-            && game.stack.iter().any(|i| i.card == src && i.ability.is_none() && i.delayed.is_none())
-            && !cant_be_countered(game, src)
-        {
-            note_countered(game, src, src, you);
-            Arc::make_mut(&mut game.stack).retain(|i| i.card != src || i.ability.is_some() || i.delayed.is_some());
-            game.move_to(src, Zone::Graveyard);
-        }
+    }
+    if spell_idx < game.stack.len() && game.stack[spell_idx].card == src && !cant_be_countered(game, src) {
+        note_countered(game, src, src, you);
+        Arc::make_mut(&mut game.stack).retain(|it| it.card != src || it.ability.is_some() || it.delayed.is_some());
     }
     Some(())
+}
+
+fn no_lands(game: &Game, item: &StackItem) -> bool {
+    if game.resolving_item.as_ref().is_some_and(|r| r.card == item.card && r.ability == item.ability) {
+        return true;
+    }
+    game.battlefield.iter().all(|id| !game.has_type(*id, CardType::Land))
 }
