@@ -73,6 +73,7 @@ Absorb Vis
 Absorbing Man and Titania
 Abstergo Entertainment
 Abstract Paintmage
+Abstract Performance
 Abstruse Interference
 Abu Ja'far
 Abuelo's Awakening
@@ -335,6 +336,7 @@ Agate Instigator
 Agate-Blade Assassin
 Agatha of the Vile Cauldron
 Agatha's Champion
+Agatha's Soul Cauldron
 Age of Ultron
 Ageless Entity
 Ageless Guardian
@@ -790,6 +792,7 @@ Angel of the Dire Hour
 Angel of the God-Pharaoh
 Angel of the Ruins
 Angel's Feather
+Angel's Grace
 Angel's Mercy
 Angel's Tomb
 Angel's Trumpet
@@ -1251,6 +1254,7 @@ Arrogant Vampire
 Arrogant Wurm
 Arrows of Justice
 Arsenal Thresher
+Arteeoh, Dread Scavenger
 Arterial Alchemy
 Arterial Flow
 Artful Dodge
@@ -1290,6 +1294,7 @@ Ascendant Packleader
 Ascendant Spirit
 Ascended Lawmage
 Ascending Aven
+Ascent of the Worthy
 Asceticism
 Asgardian Citadel
 Ash Barrens
@@ -2153,6 +2158,7 @@ Benalish Missionary
 Benalish Sleeper
 Benalish Trapper
 Benalish Veteran
+Bend or Break
 Bender's Waterskin
 Beneath the Sands
 Benefaction of Rhonas
@@ -2332,6 +2338,7 @@ Black Scarab
 Black Sun's Twilight
 Black Sun's Zenith
 Black Tom Cassidy
+Black Vise
 Black Waltz No. 3
 Black Ward
 Black Widow, Agile Avenger
@@ -3141,6 +3148,7 @@ Brilliant Halo
 Brilliant Plan
 Brilliant Restoration
 Brilliant Spectrum
+Brilliant Ultimatum
 Brilliant Wings
 Brimaz, Blight of Oreskos
 Brimaz, King of Oreskos
@@ -3165,6 +3173,8 @@ Bring Low
 Bring the Ending
 Bring to Light
 Bring to Trial
+Bringer of the Black Dawn
+Bringer of the Blue Dawn
 Bringer of the Green Dawn
 Bringer of the Last Gift
 Bringer of the Red Dawn
@@ -3314,6 +3324,7 @@ Burn Away
 Burn Bright
 Burn Down the House
 Burn Trail
+Burn at the Stake
 Burn from Within
 Burn the Accursed
 Burn the Impure
@@ -3809,6 +3820,7 @@ Cavernous Maw
 Caverns of Despair
 Caves of Chaos Adventurer
 Caves of Koilos
+Cayth, Famed Mechanist
 Cazur, Ruthless Stalker
 Cease // Desist
 Cease-Fire
@@ -4030,6 +4042,7 @@ Chaos Shrine's Black Crystal
 Chaos Spewer
 Chaos Terminator Lord
 Chaos Wand
+Chaos Warp
 Chaoslace
 Chaotic Backlash
 Chaotic Goo
@@ -4198,6 +4211,7 @@ Chrome Replicator
 Chrome Steed
 Chromescale Drake
 Chromeshell Crab
+Chromium
 Chronatog
 Chronatog Totem
 Chronic Flooding
@@ -4607,6 +4621,7 @@ Command Chair
 Command Decision
 Command Subadjunct
 Command Tower
+Command of Unsummoning
 Command the Dreadhorde
 Command the Stage
 Command the Storm
@@ -5201,6 +5216,7 @@ Crush Contraband
 Crush Dissent
 Crush Underfoot
 Crush of Tentacles
+Crush of Wurms
 Crush the Weak
 Crusher Zendikon
 Crushing Canopy
@@ -6035,6 +6051,7 @@ Demonic Torment
 Demonic Tutor
 Demonic Vigor
 Demonlord Belzenlok
+Demonlord of Ashmouth
 Demonmail Hauberk
 Demoralize
 Demotion
@@ -6279,6 +6296,7 @@ Dinosaur Stampede
 Dinotomaton
 Dinrova Horror
 Dion, Bahamut's Dominant
+Dionus, Elvish Archdruid
 Diplomacy of the Wastes
 Diplomatic Escort
 Diplomatic Immunity
@@ -6325,6 +6343,7 @@ Disappearing Act
 Disarm
 Discerning Financier
 Discerning Peddler
+Discerning Taste
 Disciple of Bolas
 Disciple of Caelus Nin
 Disciple of Deceit
@@ -6463,6 +6482,7 @@ Divine Transformation
 Divine Verdict
 Divine Visitation
 Diviner Spirit
+Diviner of Mist
 Diviner of Victory
 Diviner's Lockbox
 Diving Griffin
@@ -6709,6 +6729,7 @@ Dragonsoul Knight
 Dragonspark Reactor
 Dragonspeaker Shaman
 Dragonstalker
+Dragonstorm
 Dragonstorm Forecaster
 Dragonstorm Globe
 Dragonwing Glider
@@ -6813,6 +6834,7 @@ Dreampod Druid
 Dreamroot Cascade
 Dreams of Laguna
 Dreams of Steel and Oil
+Dreams of the Dead
 Dreamscape Artist
 Dreamshackle Geist
 Dreamshaper Shaman
@@ -7145,6 +7167,7 @@ Earthen Arms
 Earthen Goo
 Earthlore
 Earthquake
+Earthquake Dragon
 Earthrumbler
 Earthshaker
 Earthshaker Dreadmaw
@@ -7715,6 +7738,7 @@ Entrancing Lyre
 Entrancing Melody
 Entrapment Maneuver
 Entropic Eidolon
+Entropic Specter
 Entrust the Spark
 Envelop
 Environmental Sciences
@@ -7782,6 +7806,7 @@ Erratic Apparition
 Erratic Cyclops
 Erratic Explosion
 Erratic Mutation
+Erratic Portal
 Erratic Visionary
 Ersatz Gnomes
 Erstwhile Trooper
@@ -8126,6 +8151,7 @@ Ezio, Blade of Vengeance
 Ezrim, Agency Chief
 Ezuri's Archers
 Ezuri's Brigade
+Ezuri's Predation
 Ezuri, Claw of Progress
 Ezuri, Renegade Leader
 Ezuri, Stalker of Spheres
@@ -8315,6 +8341,7 @@ Fascination
 Fast // Furious
 Fast Forward
 Fatal Attraction
+Fatal Blow
 Fatal Fissure
 Fatal Frenzy
 Fatal Fumes
@@ -8854,6 +8881,7 @@ Flash
 Flash Conscription
 Flash Counter
 Flash Flood
+Flash Foliage
 Flash Photography
 Flash Thompson, Spider-Fan
 Flash of Defiance
@@ -9672,6 +9700,7 @@ Geistwave
 Gelatinous Genesis
 Gelectrode
 Gelid Shackles
+Gemcutter Buccaneer
 Gemhide Sliver
 Gempalm Avenger
 Gempalm Incinerator
@@ -9963,6 +9992,7 @@ Gilt-Leaf Seer
 Gilt-Leaf Winnower
 Gilt-Leaf's Embrace
 Giltgrove Stalker
+Gimbal, Gremlin Prodigy
 Gimli of the Glittering Caves
 Gimli's Axe
 Gimli's Fury
@@ -10693,6 +10723,7 @@ Green Ward
 Greenbelt Guardian
 Greenbelt Radical
 Greenbelt Rampager
+Greener Pastures
 Greenhouse // Rickety Gazebo
 Greenhouse Propagator
 Greenseeker
