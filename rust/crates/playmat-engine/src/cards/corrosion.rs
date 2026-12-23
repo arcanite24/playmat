@@ -4,7 +4,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("Corrosion.CorrosionUpkeepEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("Corrosion.CorrosionUpkeepEffect", apply),
+    Handler::effect("Corrosion.CorrosionRemoveCountersEffect", remove_rust),
+];
 
 /// Puts a rust counter on each artifact the target opponent controls, then destroys every artifact on the battlefield
 /// with mana value less than or equal to its rust counters (no regeneration).
@@ -29,6 +32,15 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         {
             destroy_with(game, perm, false);
         }
+    }
+    Some(())
+}
+
+/// Removes all rust counters from all permanents on the battlefield.
+fn remove_rust(game: &mut Game, _d: &mut dyn Decider, _cx: &EffectCx) -> Option<()> {
+    let perms = game.battlefield.to_vec();
+    for id in perms {
+        game.obj_mut(id).counters.retain(|(n, _)| n != "rust");
     }
     Some(())
 }

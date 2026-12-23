@@ -3,8 +3,11 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("MesmericFiend.MesmericFiendExileEffect", apply)
-    .filters(&["StaticFilters.FILTER_CARD_NON_LAND"])];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("MesmericFiend.MesmericFiendExileEffect", apply)
+        .filters(&["StaticFilters.FILTER_CARD_NON_LAND"]),
+    Handler::effect("MesmericFiend.MesmericFiendLeaveEffect", return_exiled),
+];
 
 /// Reveals target opponent's hand, lets you choose a nonland card from it, and exiles that card linked to this
 /// permanent's exile zone (so the leaves-the-battlefield trigger returns it to its owner's hand).
@@ -33,6 +36,23 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         o.exiled_face_down = false;
         o.face_down = false;
         game.exiled_for_source.push((src, zcc, card));
+    }
+    Some(())
+}
+
+/// Returns the card exiled with this permanent to its owner's hand.
+fn return_exiled(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let (src, zcc) = cx.source;
+    let cards: Vec<ObjId> = game
+        .exile
+        .iter()
+        .copied()
+        .filter(|&c| game.obj(c).exiled_with == Some((src, zcc)))
+        .collect();
+    for card in cards {
+        if game.obj(card).zone == Zone::Exile {
+            game.move_to(card, Zone::Hand);
+        }
     }
     Some(())
 }

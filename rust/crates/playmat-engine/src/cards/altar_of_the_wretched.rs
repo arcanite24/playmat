@@ -3,7 +3,66 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("AltarOfTheWretched.AltarOfTheWretchedEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("AltarOfTheWretched.AltarOfTheWretchedEffect", apply),
+    Handler::value("AltarOfTheWretched.WretchedBonemassDynamicValue", crafted_power),
+    Handler::continuous(
+        "AltarOfTheWretched.WretchedBonemassGainAbilityEffect",
+        is_self,
+        Layer::Ability(crafted_abilities),
+    ),
+];
+
+fn crafted_cards(game: &Game, source: ObjId) -> Vec<ObjId> {
+    let zcc = game.obj(source).zcc;
+    let prev = zcc.saturating_sub(1);
+    game.exile
+        .iter()
+        .copied()
+        .filter(|&c| {
+            let ew = game.obj(c).exiled_with;
+            ew == Some((source, prev)) || ew == Some((source, zcc))
+        })
+        .collect()
+}
+
+fn crafted_power(game: &Game, _you: Seat, source: ObjId, _x: i32) -> i32 {
+    if game.obj(source).zone != Zone::Battlefield {
+        return 0;
+    }
+    crafted_cards(game, source).into_iter().map(|c| game.obj(c).def.power).sum()
+}
+
+fn is_self(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
+    id == cx.source && game.obj(id).zone == Zone::Battlefield
+}
+
+fn crafted_abilities(game: &Game, cx: &StaticCx, _id: ObjId) -> Vec<AbilityDef> {
+    let mut out = Vec::new();
+    for c in crafted_cards(game, cx.source) {
+        for a in &game.obj(c).def.abilities {
+            if matches!(
+                a,
+                AbilityDef::FlyingAbility
+                    | AbilityDef::FirstStrikeAbility
+                    | AbilityDef::DoubleStrikeAbility
+                    | AbilityDef::DeathtouchAbility
+                    | AbilityDef::HasteAbility
+                    | AbilityDef::HexproofAbility
+                    | AbilityDef::IndestructibleAbility
+                    | AbilityDef::LifelinkAbility
+                    | AbilityDef::MenaceAbility
+                    | AbilityDef::ProtectionAbility { .. }
+                    | AbilityDef::ReachAbility
+                    | AbilityDef::TrampleAbility
+                    | AbilityDef::VigilanceAbility
+            ) {
+                out.push(a.clone());
+            }
+        }
+    }
+    out
+}
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let controller = cx.controller();

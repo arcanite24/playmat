@@ -6,7 +6,16 @@ use super::*;
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("BrimazBlightOfOreskos.BrimazBlightOfOreskosEffect", apply).tokens(&["IncubatorToken"]),
+    Handler::condition("BrimazBlightOfOreskos.BrimazBlightOfOreskosCondition", phyrexian_died),
 ];
+
+/// True if a Phyrexian died under `you`'s control this turn.
+fn phyrexian_died(game: &Game, you: Seat, _source: ObjId) -> bool {
+    game.watch
+        .left_battlefield
+        .iter()
+        .any(|l| l.died && l.controller == you && l.subtypes.iter().any(|s| s == "Phyrexian"))
+}
 
 /// Incubates X, where X is the triggering spell's mana value.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
