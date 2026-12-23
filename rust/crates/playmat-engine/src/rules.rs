@@ -23058,6 +23058,27 @@ fn apply_each_effect(
                 }
             }
             EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                if matches!(condition, crate::card::Condition::SourceTappedIs { v: true }) {
+                    if let EffectDef::GainAbilityTargetEffect {
+                        ability,
+                        duration: Duration::WhileOnBattlefield,
+                        ..
+                    } = &**effect
+                    {
+                        if game.obj(source.0).zone == Zone::Battlefield
+                            && game.obj(source.0).zcc == source.1
+                            && game.obj(source.0).tapped
+                        {
+                            for &id in &objs {
+                                if game.obj(id).zone == Zone::Battlefield {
+                                    let zcc = game.obj(id).zcc;
+                                    game.while_tapped_grants.push((source.0, source.1, id, zcc, (**ability).clone()));
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                }
                 if game.condition_holds(Some(condition), controller, source.0) {
                     apply_effects(game, d, item, std::slice::from_ref(&**effect), legal, source);
                 }
@@ -28548,6 +28569,7 @@ fn fire_untapped(game: &mut Game, id: ObjId) {
     }
     let zcc = game.obj(id).zcc;
     game.while_tapped_boosts.retain(|&(src, src_zcc, ..)| !(src == id && src_zcc == zcc));
+    game.while_tapped_grants.retain(|(src, src_zcc, ..)| !(*src == id && *src_zcc == zcc));
     let fired = game.triggers([id], |_, _, _, t| matches!(t, Trigger::BecomesUntapped));
     game.pending.extend(fired);
 }

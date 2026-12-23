@@ -1375,6 +1375,8 @@ pub struct Game {
     pub eot_effects: Vec<(EffectDef, Seat, ObjId)>,
     /// `(src, src_zcc, target, target_zcc, power, toughness)`: boosts active while `src` remains tapped
     pub while_tapped_boosts: Vec<(ObjId, u32, ObjId, u32, i32, i32)>,
+    /// `(src, src_zcc, target, target_zcc, ability)`: granted abilities active while `src` remains tapped
+    pub while_tapped_grants: Vec<(ObjId, u32, ObjId, u32, AbilityDef)>,
     /// static handlers' effects (`EffectDef::CardStatic`) that resolved, until the turn's cleanup
     pub card_statics: Vec<ResolvedStatic>,
     /// what's left of a static handler's amount (a prevention shield's), by its source and timestamp
@@ -2061,6 +2063,7 @@ impl Game {
             attach_clock: 0,
             eot_effects: Vec::new(),
             while_tapped_boosts: Vec::new(),
+            while_tapped_grants: Vec::new(),
             cast_permit: None,
             card_statics: Vec::new(),
             static_amounts: Vec::new(),
@@ -3361,6 +3364,16 @@ impl Game {
         for g in self.grants.iter().filter(|g| g.target == id && g.zcc == o.zcc) {
             add(&g.ability, &mut out);
         }
+        for (src, src_zcc, tgt, tgt_zcc, ab) in &self.while_tapped_grants {
+            if *tgt == id
+                && *tgt_zcc == o.zcc
+                && self.obj(*src).zone == Zone::Battlefield
+                && self.obj(*src).zcc == *src_zcc
+                && self.obj(*src).tapped
+            {
+                add(ab, &mut out);
+            }
+        }
         let lost_at = self.abilities_lost_at(id);
         let mut static_sources: Vec<ObjId> =
             self.battlefield.iter().chain(self.command.iter()).chain(self.graveyard_statics.iter()).copied().collect();
@@ -3588,6 +3601,16 @@ impl Game {
             return self.spell_grants(id).contains(ability);
         }
         if self.grants.iter().any(|g| g.target == id && g.zcc == o.zcc && g.ability == *ability) {
+            return true;
+        }
+        if self.while_tapped_grants.iter().any(|(src, src_zcc, tgt, tgt_zcc, ab)| {
+            *tgt == id
+                && *tgt_zcc == o.zcc
+                && ab == ability
+                && self.obj(*src).zone == Zone::Battlefield
+                && self.obj(*src).zcc == *src_zcc
+                && self.obj(*src).tapped
+        }) {
             return true;
         }
         let lost_at = self.abilities_lost_at(id);
