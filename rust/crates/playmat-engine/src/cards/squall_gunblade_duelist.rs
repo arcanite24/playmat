@@ -4,8 +4,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("SquallGunbladeDuelist.SquallGunbladeDuelistChooseEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("SquallGunbladeDuelist.SquallGunbladeDuelistChooseEffect", apply),
+    Handler::effect("SquallGunbladeDuelist.SquallGunbladeDuelistDamageEffect", deal_power_damage),
+];
 
 /// As Squall enters, asks the controller to choose a non-negative number and records it on the permanent.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -27,6 +29,20 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if log::kept(game) {
         let line = format!("{}, chosen number: {n}", log::object(game, id));
         log::inform(game, line);
+    }
+    Some(())
+}
+
+fn deal_power_damage(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let Some(player) = cx.player(0) else { return Some(()) };
+    let src = cx.source_id();
+    let power = if cx.source_on_battlefield(game) {
+        game.power_toughness(src).0
+    } else {
+        game.obj(src).power_lki.unwrap_or(game.obj(src).def.power)
+    };
+    if power > 0 {
+        deal_damage(game, src, Target::Player(player), power, false);
     }
     Some(())
 }

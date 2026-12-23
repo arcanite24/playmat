@@ -3,8 +3,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("TeveshSzatDoomOfFools.TeveshSzatDoomOfFoolsSacrificeEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("TeveshSzatDoomOfFools.TeveshSzatDoomOfFoolsSacrificeEffect", apply),
+    Handler::effect("TeveshSzatDoomOfFools.TeveshSzatDoomOfFoolsCommanderEffect", gain_all_commanders),
+];
 
 /// Sacrifices another creature or planeswalker controlled by the player, then draws two cards (plus one more if the
 /// sacrificed permanent was a commander).
@@ -41,6 +43,43 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     draw(game, you, 2);
     if is_commander {
         draw(game, you, 1);
+    }
+    Some(())
+}
+
+fn gain_all_commanders(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let you = cx.controller();
+    let bf_commanders: Vec<ObjId> = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&id| game.obj(id).is_commander)
+        .collect();
+    for id in bf_commanders {
+        let before = game.obj(id).controller;
+        let zcc = game.obj(id).zcc;
+        game.control_changes.push(crate::state::ControlChange {
+            target: id,
+            zcc,
+            to: you,
+            before,
+            until: crate::state::ControlUntil::Forever,
+        });
+        if before != you {
+            set_controller(game, id, you);
+        }
+    }
+    refresh_control(game);
+    let cmd_commanders: Vec<ObjId> = game
+        .command
+        .iter()
+        .copied()
+        .filter(|&id| game.obj(id).is_commander)
+        .collect();
+    if !cmd_commanders.is_empty()
+        && !put_cards(game, d, you, &cmd_commanders, crate::card::PutCards::Battlefield)
+    {
+        return None;
     }
     Some(())
 }

@@ -5,7 +5,11 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("WillOfTheJeskai.WillOfTheJeskaiEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("WillOfTheJeskai.WillOfTheJeskaiEffect", apply),
+    Handler::as_though("WillOfTheJeskai.WillOfTheJeskaiFlashbackEffect", AsThough::Play(play_flashback))
+        .on_start(snapshot_instants_sorceries),
+];
 
 fn players_in_range(game: &Game, you: Seat) -> Vec<Seat> {
     let n = game.seats();
@@ -35,4 +39,31 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
     }
     Some(())
+}
+
+fn snapshot_instants_sorceries(game: &mut Game, _d: &mut dyn Decider, cx: &StaticCx) -> Option<Vec<(Target, u32)>> {
+    let out = game
+        .player(cx.controller)
+        .graveyard
+        .iter()
+        .copied()
+        .filter(|&id| {
+            let def = &game.obj(id).def;
+            def.is(CardType::Instant) || def.is(CardType::Sorcery)
+        })
+        .map(|id| (Target::Obj(id), game.obj(id).zcc))
+        .collect();
+    Some(out)
+}
+
+fn play_flashback(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, _face: &CardDef) -> Option<PlayWay> {
+    if seat != cx.controller || game.obj(id).zone != Zone::Graveyard {
+        return None;
+    }
+    let zcc = game.obj(id).zcc;
+    if cx.targets.iter().any(|(t, z)| *t == Target::Obj(id) && *z == zcc) {
+        Some(PlayWay::default())
+    } else {
+        None
+    }
 }

@@ -6,7 +6,8 @@ use crate::state::AnimatedUntil;
 
 const EFFECT: &str = "VolrathTheShapestealer.VolrathTheShapestealerEffect";
 
-pub const HANDLERS: &[Handler] = &[Handler::effect(EFFECT, apply)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::effect("VolrathTheShapestealer.VolrathTheShapestealerEffect", apply)];
 
 /// Until the controller's next turn begins, turns Volrath into a copy of the targeted creature except it is 7/5 and
 /// keeps this activated ability.

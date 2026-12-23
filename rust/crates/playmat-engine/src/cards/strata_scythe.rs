@@ -5,6 +5,7 @@ use super::*;
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("StrataScythe.StrataScytheImprintEffect", apply).filters(&["new FilterLandCard()"]),
+    Handler::value("StrataScythe.SameNameAsExiledCountValue", same_name_count),
 ];
 
 /// Searches the controller's library for a land card, exiles and imprints it on Strata Scythe if still on the
@@ -27,4 +28,25 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     game.rng.shuffle(&mut library);
     game.player_mut(you).library = library;
     Some(())
+}
+
+fn same_name_count(game: &Game, _you: Seat, source: ObjId, _x: i32) -> i32 {
+    let zcc = game.obj(source).zcc;
+    let imprinted = game
+        .exiled_for_source
+        .iter()
+        .find(|&&(s, z, c)| s == source && z == zcc && game.obj(c).zone == Zone::Exile)
+        .map(|&(_, _, c)| c)
+        .or_else(|| {
+            game.exile
+                .iter()
+                .copied()
+                .find(|&c| game.obj(c).exiled_with == Some((source, zcc)))
+        });
+    let Some(card) = imprinted else { return 0 };
+    let name = game.obj(card).name();
+    game.battlefield
+        .iter()
+        .filter(|&&id| game.obj(id).name() == name)
+        .count() as i32
 }

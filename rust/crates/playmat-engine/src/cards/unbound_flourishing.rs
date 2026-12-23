@@ -2,7 +2,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("UnboundFlourishing.UnboundFlourishingDoubleXEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("UnboundFlourishing.UnboundFlourishingDoubleXEffect", apply),
+    Handler::predicate("UnboundFlourishing.UnboundFlourishingCostContainsXPredicate", cost_contains_x),
+];
 
 /// Doubles the value of X on the triggered permanent spell if it is still on the stack.
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -23,4 +26,8 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         game.obj_mut(spell_id).cast_x = next_x;
     }
     Some(())
+}
+
+fn cost_contains_x(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    game.obj(id).def.cost.x > 0
 }

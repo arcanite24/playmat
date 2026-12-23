@@ -3,7 +3,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("TheFifteenthDoctor.TheFifteenthDoctorEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("TheFifteenthDoctor.TheFifteenthDoctorEffect", apply),
+    Handler::predicate("TheFifteenthDoctor.TheFifteenthDoctorCastSpellPredicate", first_nonartifact),
+];
 
 /// Mills three cards and lets the controller put an artifact card with mana value 2 or 3 from among them into their
 /// hand.
@@ -33,4 +36,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         game.move_to(card, Zone::Hand);
     }
     Some(())
+}
+
+fn first_nonartifact(game: &Game, you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    if game.obj(id).def.is(CardType::Artifact) || game.has_type(id, CardType::Artifact) {
+        return false;
+    }
+    !game.watch.spells.iter().any(|s| {
+        s.caster == you && !game.obj(s.card).def.is(CardType::Artifact) && !game.has_type(s.card, CardType::Artifact)
+    })
 }

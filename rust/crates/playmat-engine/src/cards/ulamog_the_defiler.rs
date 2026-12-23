@@ -2,7 +2,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("UlamogTheDefiler.UlamogTheDefilerTargetEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("UlamogTheDefiler.UlamogTheDefilerTargetEffect", apply),
+    Handler::value("UlamogTheDefiler.UlamogTheDefilerValue", max_exile_mv),
+];
 
 /// Exiles the top half (rounded up) of the target opponent's library.
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -15,4 +18,12 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         game.move_to(c, Zone::Exile);
     }
     Some(())
+}
+
+fn max_exile_mv(game: &Game, _you: Seat, _source: ObjId, _x: i32) -> i32 {
+    game.exile
+        .iter()
+        .map(|&id| game.obj(id).def.mana_value() as i32)
+        .max()
+        .unwrap_or(0)
 }
