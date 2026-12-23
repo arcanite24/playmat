@@ -7,7 +7,7 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("HeraldsHorn.HeraldsHornEffec
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let Some(&top) = game.player(you).library.last() else {
+    let Some(&top) = game.player(you).library.first() else {
         return Some(());
     };
     let Some(chosen_type) = game.obj(cx.source_id()).chosen_type.clone() else {

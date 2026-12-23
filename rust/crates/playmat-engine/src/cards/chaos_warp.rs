@@ -27,7 +27,7 @@ fn reveal(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     };
     let owner = game.obj(perm).owner;
-    let Some(&top) = game.player(owner).library.last() else {
+    let Some(&top) = game.player(owner).library.first() else {
         return Some(());
     };
     let src = cx.source_id();

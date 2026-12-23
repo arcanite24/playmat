@@ -1229,6 +1229,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                             | EffectDef::DiscardTargetEffect { .. }
                             | EffectDef::LoseLifeTargetEffect { .. }
                             | EffectDef::GainLifeTargetEffect { .. }
+                            | EffectDef::CreateTokenTargetEffect { .. }
                             // (Sorin, Solemn Visitor's emblem: "that player sacrifices a creature of their choice")
                             | EffectDef::SacrificeEffect { .. } => true,
                             EffectDef::CardEffect { handler, .. } => {
@@ -15058,7 +15059,7 @@ fn refresh_land_types(game: &mut Game) {
         let o = game.obj(id);
         let own = o.pre_guildpact.as_ref().unwrap_or(&o.def);
         let stale = o.land_type_base.as_ref().is_some_and(|(_, t, g)| {
-            !t.iter().any(|x| x.starts_with('='))
+            !t.iter().any(|x| x.starts_with('=') || x == "~lose_all")
                 && (t.iter().any(|x| !own.abilities.contains(&land_type_mana(x)))
                     || g.iter().any(|a| !own.abilities.contains(a)))
         });
@@ -15099,6 +15100,9 @@ fn refresh_land_types(game: &mut Game) {
                 given.extend(b.land_types.iter().cloned());
             }
         }
+        if cards::abilities_lost_at(game, id).is_some() {
+            given.push("~lose_all".into());
+        }
         // (a keyword that's a `MageSingleton` is one ability however many times it's given, or printed: a second
         // Prophetic Ravings' haste takes no index, its "{T}, Discard a card: Draw a card." is `a4`)
         let printed = o.land_type_base.as_ref().map(|(b, _, _)| b.clone()).unwrap_or_else(|| o.def.clone());
@@ -15135,7 +15139,7 @@ fn refresh_land_types(game: &mut Game) {
             let o = game.obj_mut(id);
             let (base, types, gave) = o.land_type_base.take().unwrap();
             o.granted_attachments.clear();
-            if types.iter().any(|t| t.starts_with('=')) {
+            if types.iter().any(|t| t.starts_with('=') || t == "~lose_all") {
                 o.def = base;
                 continue;
             }
@@ -15170,6 +15174,11 @@ fn refresh_land_types(game: &mut Game) {
         // Saga's chapter abilities follow Yavimaya's {T}: Add {G})
         let mut at = o.printed_def.as_ref().map(|p| p.abilities.len()).filter(|n| *n <= land.abilities.len());
         for t in &given {
+            if t == "~lose_all" {
+                land.abilities.clear();
+                at = None;
+                continue;
+            }
             if t.starts_with('=') {
                 land.subtypes.retain(|s| !LAND_SUBTYPES.contains(&s.as_str()));
                 land.abilities.clear();

@@ -12,7 +12,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     let take_n = lib_len.min(4);
-    let top: Vec<ObjId> = game.player(you).library[lib_len - take_n..].iter().rev().copied().collect();
+    let top: Vec<ObjId> = game.player(you).library.iter().take(take_n).copied().collect();
     let picked = choose_cards(game, d, you, &top, &top, 1, 1, "card to put into your hand")?;
     let mut max_power = 0;
     for c in top {

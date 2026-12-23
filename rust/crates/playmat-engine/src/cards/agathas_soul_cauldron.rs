@@ -7,8 +7,6 @@
 
 use super::*;
 
-const REFLEXIVE_HANDLER: &str = "AgathasSoulCauldron.AgathasSoulCauldronReflexiveEffect";
-
 pub const HANDLERS: &[Handler] = &[
     Handler::as_though(
         "AgathasSoulCauldron.AgathasSoulCauldronManaEffect",
@@ -20,7 +18,6 @@ pub const HANDLERS: &[Handler] = &[
         Layer::Ability(exiled_activated_abilities),
     ),
     Handler::effect("AgathasSoulCauldron.AgathasSoulCauldronExileEffect", exile_from_gy),
-    Handler::effect("AgathasSoulCauldron.AgathasSoulCauldronReflexiveEffect", reflexive_counter),
 ];
 
 fn spend_any_for_your_creature(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId) -> bool {
@@ -78,8 +75,14 @@ fn exile_from_gy(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option
         return Some(());
     }
     let Ok(effect) = serde_json::from_value::<EffectDef>(serde_json::json!({
-        "class": "CardEffect",
-        "handler": REFLEXIVE_HANDLER,
+        "class": "AddCountersTargetEffect",
+        "counter": { "name": "+1/+1", "amount": 1 },
+    })) else {
+        return Some(());
+    };
+    let Ok(target) = serde_json::from_value::<TargetDef>(serde_json::json!({
+        "class": "TargetPermanent",
+        "filter": [{"p": "type", "t": "CREATURE"}, {"p": "controller", "who": "you"}],
     })) else {
         return Some(());
     };
@@ -91,32 +94,9 @@ fn exile_from_gy(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option
         source_zcc: zcc,
         fixed: Vec::new(),
         return_tapped: Vec::new(),
-        targets: Vec::new(),
+        targets: vec![target],
         condition: None,
     };
     game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, you) });
-    Some(())
-}
-
-fn reflexive_counter(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let you = cx.controller();
-    let possible: Vec<ObjId> = game
-        .battlefield
-        .iter()
-        .copied()
-        .filter(|&id| {
-            let o = game.obj(id);
-            !o.phased_out && o.controller == you && game.has_type(id, CardType::Creature)
-        })
-        .collect();
-    if possible.is_empty() {
-        return Some(());
-    }
-    let chosen = choose_cards(game, d, you, &possible, &possible, 1, 1, "target creature you control")?;
-    if let Some(&target) = chosen.first() {
-        if game.obj(target).zone == Zone::Battlefield {
-            put_counters(game, target, "+1/+1", 1, you);
-        }
-    }
     Some(())
 }
