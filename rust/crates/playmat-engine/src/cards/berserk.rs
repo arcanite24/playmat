@@ -41,7 +41,7 @@ fn schedule_destroy(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Opt
         source_zcc: cx.source.1,
         fixed: vec![(target, zcc)],
         return_tapped: Vec::new(),
-        targets: vec![Target::Obj(target)],
+        targets: Vec::new(),
         condition: None,
     };
     game.at_next_end_step
