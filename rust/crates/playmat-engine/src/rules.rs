@@ -10698,11 +10698,7 @@ fn pay_cost_att(
             if chosen.len() < *min {
                 return false;
             }
-            let target_zcc = if game.obj(id).zone == Zone::Exile {
-                game.obj(id).zcc + 1
-            } else {
-                game.obj(id).zcc + 2
-            };
+            let target_zcc = if game.obj(id).zone == Zone::Exile { game.obj(id).zcc + 1 } else { game.obj(id).zcc + 2 };
             for c in chosen {
                 game.move_to(c, Zone::Exile);
                 if game.obj(c).zone == Zone::Exile {
