@@ -1,5 +1,5 @@
-//! Call to Arms: the chosen color must be tied for the most common color among the chosen player's nontoken
-//! permanents for its condition to hold.
+//! Call to Arms: the chosen color must be uniquely most common among the chosen player's nontoken permanents for its
+//! bonus to apply.
 
 use super::*;
 use crate::card::Color;
@@ -26,10 +26,11 @@ fn chosen_color_is_most_common(game: &Game, _you: Seat, source: ObjId) -> bool {
         }
     }
     let Some(index) = Color::ALL.iter().position(|color| *color == chosen) else { return false };
-    counts[index] == counts.iter().copied().max().unwrap_or(0)
+    let most_common = counts.iter().copied().max().unwrap_or(0);
+    counts[index] == most_common && counts.iter().filter(|&&count| count == most_common).count() == 1
 }
 
-/// A state trigger resolves even if the condition changes after it triggers.
+/// A state trigger resolves even if the chosen color becomes uniquely most common after it triggers.
 fn no_longer_most_common(game: &Game, item: &StackItem) -> bool {
     if game
         .resolving_item
