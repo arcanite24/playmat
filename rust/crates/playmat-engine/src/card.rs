@@ -6836,6 +6836,16 @@ pub enum AbilityDef {
     SplitSecondAbility,
     /// commander marker keyword (`PartnerAbility`)
     PartnerAbility,
+    /// commander deckbuilding marker (`RulebreakerAbility`)
+    RulebreakerAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// commander pre-game color choice (`CommanderChooseColorAbility`)
+    CommanderChooseColorAbility {
+        #[serde(default)]
+        rule: String,
+    },
     /// whenever a creature without flanking blocks this creature, the blocking creature gets -1/-1 until end of turn
     FlankingAbility,
     /// `BandingAbility` (CR 702.22)

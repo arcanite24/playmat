@@ -152,7 +152,7 @@ EFFECTS = {
     'CantBeBlockedTargetEffect': [('duration', 'duration')],
     'AttachEffect': [(None, 'outcome'), (None, 'string')],
     'BoostEnchantedEffect': [('power', 'int'), ('toughness', 'int'), (None, 'while_on_battlefield')],
-    'GainAbilityAttachedEffect': [('ability', 'ability'), (None, 'aura_or_null'), (None, 'while_on_battlefield'), (None, 'string')],
+    'GainAbilityAttachedEffect': [('ability', 'ability'), (None, 'aura_or_null'), (None, 'while_on_battlefield_or_custom'), (None, 'string')],
     'CantAttackBlockAttachedEffect': [(None, 'aura')],
     'FightTargetsEffect': [],
     'FightTargetSourceEffect': [],
@@ -2676,6 +2676,9 @@ class Translator:
         elif kind == 'while_on_battlefield':
             if arg == 'Duration.WhileOnBattlefield':
                 return None
+        elif kind == 'while_on_battlefield_or_custom':
+            if arg in ('Duration.WhileOnBattlefield', 'Duration.Custom'):
+                return None
         elif kind == 'subtype':
             if re.fullmatch(r'SubType\.\w+', arg):
                 return subtype_names()[arg[8:]]
@@ -3359,7 +3362,7 @@ class Translator:
         return None
 
     def build(self, cls, args, spec, what):
-        if len(args) > len(spec) or any(k not in ('bool', 'string', 'false', 'no_pointer', 'outcome', 'while_on_battlefield') and n not in DEFAULTS
+        if len(args) > len(spec) or any(k not in ('bool', 'string', 'false', 'no_pointer', 'outcome', 'while_on_battlefield', 'while_on_battlefield_or_custom') and n not in DEFAULTS
                                         for n, k in spec[len(args):]):
             raise Unsupported(what + ' ' + cls + '(' + ','.join(args) + ')')
         out = {'class': cls}
@@ -7232,6 +7235,8 @@ class Translator:
                 return {'class': 'ChosenColorManaAbility', 'java': cls, 'amount': int(n.group(1)), 'land_abilities': True}
         if cls in ('ChooseABackgroundAbility', 'DoctorsCompanionAbility', 'CanBeYourCommanderAbility') and not args:
             return {'class': 'PartnerAbility', 'java': cls}
+        if cls in ('RulebreakerAbility', 'CommanderChooseColorAbility'):
+            return {'class': cls, 'java': cls}
         if cls in ('IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility') \
                 and args in (['true'], ['false']):
             return {'class': cls}

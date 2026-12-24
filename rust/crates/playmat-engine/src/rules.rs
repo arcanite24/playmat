@@ -1983,6 +1983,45 @@ fn chancellor_reveal(game: &mut Game, card: ObjId, seat: Seat, kind: &str, effec
 /// player going second). False: the decider stopped.
 pub fn opening_hand_actions(game: &mut Game, d: &mut dyn Decider, first: Seat) -> bool {
     let order: Vec<Seat> = (0..game.seats()).map(|k| (first + k) % game.seats()).collect();
+    if game.commander_rules.enabled {
+        let names = ["White", "Blue", "Black", "Red", "Green"];
+        for &seat in &order {
+            let commanders: Vec<ObjId> = game
+                .command
+                .iter()
+                .copied()
+                .filter(|c| {
+                    let o = game.obj(*c);
+                    o.owner == seat
+                        && o.is_commander
+                        && o.def.abilities.iter().any(|a| matches!(a, AbilityDef::CommanderChooseColorAbility { .. }))
+                })
+                .collect();
+            for cmd in commanders {
+                let choices: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+                let q = Query::Choice { message: "Choose color".into(), choices };
+                let color = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Text(t) => {
+                            if let Some(k) = names.iter().position(|n| *n == t) {
+                                break Color::ALL[k];
+                            }
+                        }
+                        Answer::Stop => return false,
+                        _ => {}
+                    }
+                };
+                let o = game.obj_mut(cmd);
+                if o.printed_def.is_none() {
+                    o.printed_def = Some(o.def.clone());
+                }
+                let mut def = (*o.def).clone();
+                def.colors = vec![color];
+                o.def = Arc::new(def);
+                o.add_info("chosen color", &format!("<font color = 'blue'>Chosen color: {}</font>", names[color.index()]));
+            }
+        }
+    }
     for seat in order {
         let mut cards: Vec<ObjId> = game
             .player(seat)
