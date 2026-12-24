@@ -5174,8 +5174,10 @@ class Translator:
         copy_targets = False
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) in (2, 3) and args[1].strip() == 'true' \
                 and (len(args) == 2 or re.fullmatch(r'"[^"]*"', args[2].strip())) \
-                and re.match(r'new (WhenTargetDiesDelayedTriggeredAbility|AtTheEndOfCombatDelayedTriggeredAbility|AtTheBeginOfNextEndStepDelayedTriggeredAbility)\(',
-                             args[0].strip()):
+                and (re.match(r'new (WhenTargetDiesDelayedTriggeredAbility|AtTheEndOfCombatDelayedTriggeredAbility|AtTheBeginOfNextEndStepDelayedTriggeredAbility|AtTheBeginOfNextUpkeepDelayedTriggeredAbility)\(',
+                              args[0].strip())
+                     or (args[0].strip() in self.vars and self.vars[args[0].strip()].get('class') in (
+                         'EndOfCombatDelayed', 'NextEndStepDelayed', 'NextUpkeepDelayed'))):
             args = args[:1]
             copy_targets = True
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1:
@@ -5248,6 +5250,8 @@ class Translator:
                 elif (dm := re.fullmatch(r'new DamageTargetEffect\((\d+)\)(?:\.withTargetDescription\("([^"]*)"\))?', canonical(inner))):
                     text = '{this} deals %s damage to %s' % (dm.group(1), dm.group(2) or 'it')
                     inner = 'new DamageTargetEffect(%s)' % dm.group(1)
+                elif (c := re.fullmatch(r'new PutOnLibrarySourceEffect\((?:true|false),"([^"]*)"\)', canonical(inner))):
+                    text = c.group(1)
                 elif (c := re.fullmatch(r'new (\w+)\(\)', inner)):
                     text = class_static_text(getattr(self, 'source', None), c.group(1))
                 elif (c := re.fullmatch(r'new ExileAndReturnSourceEffect\(PutCards\.(BATTLEFIELD|BATTLEFIELD_TRANSFORMED),'
@@ -5293,7 +5297,17 @@ class Translator:
                 if d.get('to_permanent'):
                     out['to_permanent'] = True
                 return out
+            if d.get('class') == 'EndOfCombatDelayed':
+                rule_s = d['rule']
+                if not rule_s.endswith('.'):
+                    rule_s += '.'
+                out = {'class': 'CreateEndOfCombatDelayedEffect', 'effects': d['effects'], 'rule': rule_s}
+                if copy_targets or d.get('copy_targets'):
+                    out['copy_targets'] = True
+                return out
             if d.get('class') == 'NextUpkeepDelayed':
+                if d.get('has_targets'):
+                    return {'class': 'CreateNextUpkeepDelayedWithTargetsEffect', 'effects': d['effects'], 'rule': d['rule']}
                 return {'class': 'CreateNextUpkeepDelayedEffect', 'effects': d['effects'], 'rule': d['rule']}
             if d.get('class') == 'YourNextUpkeepDelayed':
                 return {'class': 'CreateYourNextUpkeepDelayedEffect', 'effects': d['effects'], 'rule': d['rule']}
@@ -5307,10 +5321,12 @@ class Translator:
                 out['your_next_end_step'] = True
             # the delayed trigger points at the creating ability's targets when copying targets for a target-reading
             # effect (`CreateDelayedTriggeredAbilityEffect` copies its target pointer: In Thrall to the Pit)
-            if not no_copy_targets and any(
+            if not no_copy_targets and (any(
                 e.get('class', '').endswith('TargetEffect') or e.get('class') in ('EachTargetEffect', 'TargetPointerEffect')
                 for e in d['effects']
-            ):
+            ) or (copy_targets and any(
+                e.get('handler') == 'EndlessWhispers.ReturnSourceToBattlefieldEffect' for e in d['effects']
+            ))):
                 out['fixed_targets'] = True
             return out
         if cls == 'UntapLandsEffect' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
@@ -8134,6 +8150,24 @@ class Translator:
                 raise Unsupported('delayed ability ' + args[0])
             return {'class': 'NextUpkeepDelayed', 'effects': [e],
                     'rule': "At the beginning of the next turn's upkeep, " + text + '.'}
+        if cls == 'AtTheBeginOfNextUpkeepDelayedTriggeredAbility' and len(args) == 1 \
+                and (v := args[0].strip()) in self.vars \
+                and (m := re.search(r'\b' + v + r'\.setText\("([^"\\]*)"\);', getattr(self, 'source', None) or '')):
+            return {'class': 'NextUpkeepDelayed', 'effects': [self.vars[v]], 'has_targets': True,
+                    'rule': m.group(1) + " at the beginning of the next turn's upkeep."}
+        if cls == 'AtTheEndOfCombatDelayedTriggeredAbility' and len(args) == 1:
+            tp = re.search(r'\.setTriggerPhrase\("([^"]*)"\)', expr)
+            phrase = tp.group(1) if tp else 'At end of combat, '
+            inner = args[0].strip()
+            t = re.fullmatch(r'(new \w+\(.*\))\.setText\("([^"]*)"\)', inner, re.S)
+            if t and balanced(t.group(1)):
+                eff = self.effect(t.group(1))
+                text = t.group(2)
+            else:
+                eff = self.effect(inner)
+                text = ''
+            return {'class': 'EndOfCombatDelayed', 'effects': [eff], 'rule': phrase + text,
+                    'copy_targets': eff.get('class', '').endswith('TargetEffect')}
         if cls == 'AtTheBeginOfNextEndStepDelayedTriggeredAbility' and len(args) in (1, 2) \
                 and (len(args) == 1 or args[1].strip() in ('TargetController.YOU', 'TargetController.ANY')):
             you = len(args) == 2 and args[1].strip() == 'TargetController.YOU'
@@ -11910,6 +11944,10 @@ def ability_statement(t, st, added):
                 holder.setdefault('also', []).append(t.effect(m.group(3)))
             else:
                 holder.setdefault('effects', []).extend(t.expand_effects(m.group(3)))
+                if holder.get('class') == 'EndOfCombatDelayed':
+                    tm = re.search(r'\.setText\("([^"]*)"\)', m.group(3))
+                    if tm:
+                        holder['rule'] = (holder.get('rule', '') + ' ' + tm.group(1)).strip()
         elif m.group(2) == 'Target':
             holder.setdefault('targets', []).append(t.target(m.group(3)))
         elif holder['class'] in ('AlternativeCostSourceAbility', 'FlashbackAbility') or (

@@ -3566,6 +3566,11 @@ pub enum EffectDef {
         effects: Vec<EffectDef>,
         rule: String,
     },
+    /// same, copying the creating ability's targets (Sapphire Charm)
+    CreateNextUpkeepDelayedWithTargetsEffect {
+        effects: Vec<EffectDef>,
+        rule: String,
+    },
     /// "at the beginning of your next upkeep, …" (`AtTheBeginOfYourNextUpkeepDelayedTriggeredAbility`): the
     /// controller's next upkeep
     CreateYourNextUpkeepDelayedEffect {

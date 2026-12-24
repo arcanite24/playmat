@@ -23329,7 +23329,16 @@ fn apply_each_effect(
                 };
                 let queue =
                     if *your_next_end_step { &mut game.at_your_next_end_step } else { &mut game.at_next_end_step };
-                queue.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
+                let targets = if *fixed_targets && fixed.is_empty() && !legal.is_empty() {
+                    legal.to_vec()
+                } else {
+                    Vec::new()
+                };
+                queue.push(StackItem {
+                    delayed: Some(Arc::new(delayed)),
+                    targets,
+                    ..StackItem::spell(source.0, controller)
+                });
             }
             EffectDef::CreateNextUpkeepDelayedEffect { effects, rule } => {
                 let delayed = Delayed {
@@ -23349,6 +23358,43 @@ fn apply_each_effect(
                 game.at_next_upkeep.push(StackItem {
                     delayed: Some(Arc::new(delayed)),
                     def,
+                    ..StackItem::spell(source.0, controller)
+                });
+            }
+            EffectDef::CreateNextUpkeepDelayedWithTargetsEffect { effects, rule } => {
+                let fixed: Vec<(ObjId, u32)> = legal
+                    .iter()
+                    .flatten()
+                    .filter_map(|t| if let Target::Obj(o) = t { Some((*o, game.obj(*o).zcc)) } else { None })
+                    .collect();
+                let target_zcc: Vec<Vec<u32>> = legal
+                    .iter()
+                    .map(|g| {
+                        g.iter()
+                            .map(|t| match t {
+                                Target::Obj(o) => game.obj(*o).zcc,
+                                Target::Player(_) => 0,
+                            })
+                            .collect()
+                    })
+                    .collect();
+                let delayed = Delayed {
+                    rule: rule.clone(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: effects.clone(),
+                    source_zcc: source.1,
+                    fixed,
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                let def = delayed_transform_face(game, effects, source);
+                game.at_next_upkeep.push(StackItem {
+                    delayed: Some(Arc::new(delayed)),
+                    def,
+                    targets: legal.to_vec(),
+                    target_zcc,
                     ..StackItem::spell(source.0, controller)
                 });
             }
