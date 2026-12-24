@@ -1186,8 +1186,6 @@ def predicate(text, subtypes):
         names = [re.fullmatch(r'new AbilityPredicate\((\w+)\.class\)', x) for x in xs]
         if all(names) and names[0].group(1) == 'CyclingAbility' and all(n.group(1) in LANDCYCLING for n in names[1:]):
             return {'p': 'ability_class', 'class': 'CyclingAbility'}
-    if (m := re.fullmatch(r'new AbilityPredicate\((\w+)\.class\)', text)):
-        return {'p': 'ability_class', 'class': m.group(1)}
     if (m := re.fullmatch(r'CardType\.(\w+)\.getPredicate\(\)', text)):
         return type_pred(m.group(1))
     if (m := re.fullmatch(r'SubType\.(\w+)\s*\.getPredicate\(\)', text)) and m.group(1) in subtypes:
@@ -1316,6 +1314,8 @@ def predicate(text, subtypes):
     # one with parameters: any of that class (the engine's ability of that name)
     if (m := re.fullmatch(r'new AbilityPredicate\((Toxic|Kicker|Cycling|Awaken|Disturb|Flashback|Cascade|Morph|Delve|Mutate|Offspring|Warp)Ability\.class\)', text)):
         return {'p': 'ability_class', 'class': m.group(1) + 'Ability'}
+    if (m := re.fullmatch(r'new AbilityPredicate\((\w+)\.class\)', text)):
+        return {'p': 'ability_class', 'class': m.group(1)}
     if (m := re.fullmatch(r'new NamePredicate\("([^"]*)"\)', text)):
         return {'p': 'name', 'n': m.group(1)}
     if (m := re.fullmatch(r'Predicates\.not\((.*)\)', text)):
