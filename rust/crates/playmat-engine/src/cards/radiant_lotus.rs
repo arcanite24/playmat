@@ -7,7 +7,7 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("RadiantLotus.RadiantLotusEff
 
 /// Chooses a color and adds three mana of that color to the targeted player for each artifact sacrificed.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let mana_count = cx.item.x.max(0).saturating_mul(3) as u32;
+    let mana_count = cx.item.sacrificed.len().saturating_mul(3) as u32;
     let prompt = format!("Select a color of mana to add {mana_count} of it");
     let color = any_color_asking(game, d, cx.controller(), &crate::card::ManaCost::default(), &prompt)?;
     if let Some(target_player) = cx.player(0) {
