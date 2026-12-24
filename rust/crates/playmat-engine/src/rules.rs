@@ -297,6 +297,14 @@ fn note_countered(game: &mut Game, spell: ObjId, source: ObjId, by: Seat) {
     game.pending.extend(fired);
 }
 
+/// A spell's controller and mana value while it is still on the stack, including its announced X.
+fn countered_spell_lki(game: &Game, spell: ObjId) -> Option<(Seat, i32)> {
+    let item =
+        game.stack.iter().rev().find(|item| item.card == spell && item.ability.is_none() && item.delayed.is_none())?;
+    let cost = game.item_def(item).printed();
+    Some((item.controller, cost.mana_value() as i32 + item.x * cost.x as i32))
+}
+
 /// Whether a resolved "doesn't untap" effect keeps `id` tapped in `active`'s untap step: one for as long as its
 /// source stays under the controller it had (`DontUntapInControllersUntapStepTargetEffect`), or one for the next
 /// untap step of its controller's turn (`DontUntapInControllersUntapStepAllEffect` until your next turn)
@@ -16377,10 +16385,12 @@ fn apply_each_effect(
             EffectDef::CounterTargetExileEffect => {
                 if let Some(Target::Obj(o)) = target {
                     if game.obj(o).zone == Zone::Stack && !cant_be_countered(game, o) {
+                        let lki = countered_spell_lki(game, o);
                         note_countered(game, o, item.card, item.controller);
                         Arc::make_mut(&mut game.stack)
                             .retain(|i| i.card != o || i.ability.is_some() || i.delayed.is_some());
                         game.move_to(o, Zone::Exile);
+                        game.obj_mut(o).countered_spell_lki = lki;
                     }
                 }
             }
@@ -16409,16 +16419,19 @@ fn apply_each_effect(
                 }
                 if let Some(Target::Obj(o)) = target {
                     if game.obj(o).zone == Zone::Stack && !cant_be_countered(game, o) {
+                        let lki = countered_spell_lki(game, o);
                         note_countered(game, o, item.card, item.controller);
                         Arc::make_mut(&mut game.stack)
                             .retain(|i| i.card != o || i.ability.is_some() || i.delayed.is_some());
                         game.move_to(o, Zone::Graveyard);
+                        game.obj_mut(o).countered_spell_lki = lki;
                     }
                 }
             }
             EffectDef::CounterTargetWithReplacementEffect { put_it } => {
                 if let Some(Target::Obj(o)) = target {
                     if game.obj(o).zone == Zone::Stack && !cant_be_countered(game, o) {
+                        let lki = countered_spell_lki(game, o);
                         note_countered(game, o, item.card, item.controller);
                         let owner = game.obj(o).owner;
                         Arc::make_mut(&mut game.stack)
@@ -16426,17 +16439,21 @@ fn apply_each_effect(
                         match put_it.as_str() {
                             "HAND" => {
                                 game.move_to(o, Zone::Hand);
+                                game.obj_mut(o).countered_spell_lki = lki;
                             }
                             "EXILED" => {
                                 game.move_to(o, Zone::Exile);
+                                game.obj_mut(o).countered_spell_lki = lki;
                             }
                             "TOP_ANY" => {
                                 game.move_to(o, Zone::Library);
+                                game.obj_mut(o).countered_spell_lki = lki;
                                 game.player_mut(owner).library.retain(|c| *c != o);
                                 game.player_mut(owner).library.insert(0, o);
                             }
                             "BOTTOM_ANY" => {
                                 game.move_to(o, Zone::Library);
+                                game.obj_mut(o).countered_spell_lki = lki;
                                 game.player_mut(owner).library.retain(|c| *c != o);
                                 game.player_mut(owner).library.push(o);
                             }
@@ -16445,6 +16462,7 @@ fn apply_each_effect(
                                 let prompt = format!("Put the {name} on the top or bottom of its owner's library?");
                                 let Some(on_top) = choose_use(game, d, controller, &prompt) else { return };
                                 game.move_to(o, Zone::Library);
+                                game.obj_mut(o).countered_spell_lki = lki;
                                 game.player_mut(owner).library.retain(|c| *c != o);
                                 if on_top {
                                     game.player_mut(owner).library.insert(0, o);

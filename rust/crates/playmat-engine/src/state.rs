@@ -349,6 +349,8 @@ pub struct Obj {
     pub uncounterable: bool,
     /// the X it was cast with, while it's on the battlefield
     pub cast_x: i32,
+    /// a spell's controller and mana value as it was countered, for following effects such as Illumination
+    pub countered_spell_lki: Option<(Seat, i32)>,
     /// what it was before an effect changed its characteristics (`def`) for as long as it stays on the battlefield
     pub printed_def: Option<Arc<CardDef>>,
     /// a land's card as it was before Leyline of the Guildpact made it every basic land type
@@ -2603,6 +2605,7 @@ impl Game {
             copied_def: None,
             eot_copy: None,
             cast_x: 0,
+            countered_spell_lki: None,
             attached_to: None,
             attached_to_player: None,
             adventurer: None,
@@ -6080,6 +6083,7 @@ impl Game {
     /// leaves the battlefield is gone (it goes to no zone's list).
     pub fn move_to(&mut self, id: ObjId, zone: Zone) {
         let from = self.obj(id).zone;
+        self.obj_mut(id).countered_spell_lki = None;
         let attachments: Vec<(ObjId, u32)> = if from == Zone::Battlefield && zone != Zone::Battlefield {
             self.attachments(id).map(|a| (a, self.obj(a).zcc)).collect()
         } else {
