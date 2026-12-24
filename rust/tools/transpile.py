@@ -3214,7 +3214,7 @@ class Translator:
                     out['cost'], out['no_tap'] = cost, True
                 return out
             if k['k'] == 'any_one_color' and not no_tap:
-                return None
+                return {'class': 'AnyColorManaAbility', 'amount': k['amount'], 'cost': cost, 'no_tap': False}
             return {'class': 'ManaAbility', 'make': k, 'cost': cost, 'no_tap': no_tap}
         # "{1}: Add one mana of any color. Activate only once each turn."
         if cls == 'LimitedTimesPerTurnActivatedManaAbility' and len(args) in (2, 3) and (k := make(args[0])):
