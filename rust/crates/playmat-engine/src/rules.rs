@@ -1678,16 +1678,26 @@ fn draw_one(game: &mut Game, seat: Seat, applied: &[ObjId]) {
                     .collect();
                 sources.extend(graveyard.iter().copied());
                 let drawn = game.player(seat).drawn;
-                let fired = game.triggers(sources, |_, src, you, t| match t {
+                let fired = game.triggers(sources, |g, src, you, t| match t {
                     _ if graveyard.contains(&src) => match t {
                         Trigger::DrawsNth { n, who, graveyard: true } => {
-                            Game::whose(who.as_deref().unwrap_or("you"), you, seat) && drawn == *n
+                            let ok = if who.as_deref() == Some("active") {
+                                g.active == Some(seat)
+                            } else {
+                                Game::whose(who.as_deref().unwrap_or("you"), you, seat)
+                            };
+                            ok && drawn == *n
                         }
                         _ => false,
                     },
                     Trigger::Draws { who } => Game::whose(who, you, seat),
                     Trigger::DrawsNth { n, who, graveyard: false } => {
-                        Game::whose(who.as_deref().unwrap_or("you"), you, seat) && drawn == *n
+                        let ok = if who.as_deref() == Some("active") {
+                            g.active == Some(seat)
+                        } else {
+                            Game::whose(who.as_deref().unwrap_or("you"), you, seat)
+                        };
+                        ok && drawn == *n
                     }
                     _ => false,
                 });
@@ -7874,7 +7884,10 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         Trigger::SpellCastTargetingThis => {
             you == seat && targeted.contains(&src) && g.obj(src).zone == Zone::Battlefield
         }
-        Trigger::CastSecondSpell { who } => Game::whose(who, you, seat) && g.player(seat).spells_cast == 2,
+        Trigger::CastSecondSpell { who } => {
+            let ok = if who == "active" { g.active == Some(seat) } else { Game::whose(who, you, seat) };
+            ok && g.player(seat).spells_cast == 2
+        }
         Trigger::FirstSpellOpponentsTurn => {
             you == seat && g.active.is_some_and(|a| a != you) && g.player(seat).spells_cast == 1
         }

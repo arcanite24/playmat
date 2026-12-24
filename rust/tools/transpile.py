@@ -9359,7 +9359,8 @@ class Translator:
         if cls == 'FlurryAbility' and n == 1:
             return out({'e': 'cast_second_spell', 'who': 'you'}, args[0])
         if cls == 'CastSecondSpellTriggeredAbility' and n == 2:
-            return out({'e': 'cast_second_spell', 'who': self.value('target_controller', args[1])}, args[0])
+            who = 'active' if args[1].strip() == 'TargetController.ACTIVE' else self.value('target_controller', args[1])
+            return out({'e': 'cast_second_spell', 'who': who}, args[0])
         if cls == 'BecomesExertSourceTriggeredAbility' and n == 1:
             return out({'e': 'exerted'}, args[0])
         if cls == 'ExertCreatureControllerTriggeredAbility' and n == 1:
@@ -9812,11 +9813,14 @@ class Translator:
             if args[0] == 'Zone.GRAVEYARD':
                 a['on']['graveyard'] = True
             return a
-        # an opponent (any player) draws their `n`th card each turn
-        if cls == 'DrawNthCardTriggeredAbility' and n == 4 and re.fullmatch(r'\d+', args[3]) \
-                and args[2] in ('TargetController.YOU', 'TargetController.OPPONENT', 'TargetController.ANY'):
-            who = {'TargetController.YOU': None, 'TargetController.OPPONENT': 'opponent', 'TargetController.ANY': 'any'}[args[2]]
-            return out(dict({'e': 'draws_nth', 'n': int(args[3])}, **({'who': who} if who else {})), args[0], flag(args[1]))
+        # an opponent (any player, or active player) draws their `n`th card each turn
+        if cls == 'DrawNthCardTriggeredAbility' and n in (4, 5) and re.fullmatch(r'\d+', args[3]) \
+                and (n == 4 or args[4] in ('true', 'false')) \
+                and args[2] in ('TargetController.YOU', 'TargetController.OPPONENT', 'TargetController.ANY', 'TargetController.ACTIVE'):
+            who = {'TargetController.YOU': None, 'TargetController.OPPONENT': 'opponent',
+                   'TargetController.ANY': 'any', 'TargetController.ACTIVE': 'active'}[args[2]]
+            return out(dict({'e': 'draws_nth', 'n': int(args[3])}, **({'who': who} if who else {})),
+                       args[0], flag(args[1]), n == 5 and flag(args[4]))
         if cls == 'CastSecondSpellTriggeredAbility' and n == 1:
             return out({'e': 'cast_second_spell', 'who': 'you'}, args[0])
         # whenever an opponent casts a spell of the filter; with a target pointer at that player or that spell
