@@ -20652,7 +20652,11 @@ fn apply_each_effect(
                 }
             }
             EffectDef::ExileFromGraveTargetEffect { filter, amount, with_source } => {
-                let Some(Target::Player(p)) = target else { continue };
+                let p = match target {
+                    Some(Target::Player(p)) => p,
+                    None => controller,
+                    _ => continue,
+                };
                 let grave = game.player(p).graveyard.clone();
                 let possible: Vec<ObjId> =
                     grave.iter().copied().filter(|c| game.filter_matches(filter, p, Some(source.0), *c)).collect();
