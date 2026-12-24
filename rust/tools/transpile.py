@@ -10571,21 +10571,24 @@ def translate(card_name, subtypes, facts):
     if not os.path.exists(path):
         raise Unsupported('no card class ' + cls)
     source = open(path).read()
+    class_m = re.search(r'public (?:final )?class (\w+)\s+extends \w+', source)
+    if class_m:
+        cls = class_m.group(1)
     global _STATIC_SUBTYPES
     _STATIC_SUBTYPES = set(re.findall(r'import static mage\.constants\.SubType\.([A-Z_]+);', source))
     if INLINE_CONSTANTS:
         source = inline_constants(source)
-    if 'extends ModalDoubleFacedCard' in re.search(r'public (?:final )?class \w+\s+extends \w+', source).group(0):
+    if 'extends ModalDoubleFacedCard' in class_m.group(0):
         return modal_double_faced(card_name, subtypes, facts, cls, source)
-    if 'extends TransformingDoubleFacedCard' in re.search(r'public (?:final )?class \w+\s+extends \w+', source).group(0):
+    if 'extends TransformingDoubleFacedCard' in class_m.group(0):
         return transforming_double_faced(card_name, subtypes, facts, cls, source)
-    if 'extends RoomCard' in re.search(r'public (?:final )?class \w+\s+extends \w+', source).group(0):
+    if 'extends RoomCard' in class_m.group(0):
         return room_card(card_name, subtypes, facts, cls, source)
-    if 'extends SplitCard' in re.search(r'public (?:final )?class \w+\s+extends \w+', source).group(0) \
+    if 'extends SplitCard' in class_m.group(0) \
             and re.search(r'SpellAbilityType\.SPLIT(?:_AFTERMATH|_FUSED)?\s*\)', source):
         return aftermath_card(card_name, subtypes, facts, cls, source)
-    meld_card = 'extends MeldCard' in re.search(r'public (?:final )?class \w+\s+extends \w+', source).group(0)
-    if not meld_card and re.search(r'extends (?!CardImpl\b|AdventureCard\b|OmenCard\b|PrepareCard\b|LevelerCard\b)\w+', re.search(r'public (?:final )?class \w+\s+extends \w+', source).group(0)):
+    meld_card = 'extends MeldCard' in class_m.group(0)
+    if not meld_card and re.search(r'extends (?!CardImpl\b|AdventureCard\b|OmenCard\b|PrepareCard\b|LevelerCard\b)\w+', class_m.group(0)):
         if 'SpellAbilityType.SPLIT_FUSED' in source:
             raise Unsupported('fused split card')
         raise Unsupported('card class is not a CardImpl')
@@ -10917,7 +10920,7 @@ def transforming_double_faced(card_name, subtypes, facts, cls, source):
         side = added[(saga.group(1) or saga.group(2)) == 'Right'] if saga else []
         if not ability_statement(t, st, side):
             raise Unsupported('transforming double-faced card statement ' + st)
-    if 'types' not in front or not java_abilities or java_abilities[0]['class'] != 'SpellAbility':
+    if 'types' not in front or not java_abilities or java_abilities[0]['class'] not in ('SpellAbility', 'PlayLandAbility'):
         raise Unsupported('transforming double-faced card without its faces')
     split = 1 + len(added[0])
     front['abilities'] = in_java_order(java_abilities[:split], added[0])
