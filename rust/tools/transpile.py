@@ -9058,6 +9058,10 @@ class Translator:
                 pointer = n == 4 and flag(args[3])
             return out({'e': 'attacks_all', 'filter': filt}, args[0], n >= 2 and flag(args[1]), pointer)
         # "when you sacrifice {this}": a sacrifice of the source itself (`SACRIFICED_PERMANENT` naming it)
+        if cls == 'BlocksOrBecomesBlockedByOneOrMoreTriggeredAbility' and n in (2, 3, 4):
+            filt = self.filter(args[1] if n >= 3 else 'StaticFilters.FILTER_PERMANENT_CREATURE')
+            opt = flag(args[1] if n == 2 else args[2])
+            return out({'e': 'blocks_or_becomes_blocked_by_one_or_more', 'filter': filt}, args[0], opt)
         if cls == 'WonCoinFlipControllerTriggeredAbility' and n in (1, 2):
             return out({'e': 'won_coin_flip'}, args[0], n == 2 and flag(args[1]))
         if cls == 'WonCoinFlipControllerTriggeredAbility' and n == 3 and args[0] == 'Zone.BATTLEFIELD':

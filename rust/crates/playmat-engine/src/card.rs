@@ -880,6 +880,10 @@ pub enum Trigger {
     /// this blocks or becomes blocked (`BlocksOrBlockedSourceTriggeredAbility`: `CREATURE_BLOCKS` or
     /// `CREATURE_BLOCKED`, once each)
     BlocksOrBecomesBlocked,
+    /// this blocks or becomes blocked by one or more matching creatures (`BlocksOrBecomesBlockedByOneOrMoreTriggeredAbility`)
+    BlocksOrBecomesBlockedByOneOrMore {
+        filter: Filter,
+    },
     /// a creature of the filter becomes blocked (`BecomesBlockedAllTriggeredAbility`); with a target pointer, at it
     BecomesBlockedAll {
         filter: Filter,

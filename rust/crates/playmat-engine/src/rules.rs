@@ -32263,6 +32263,9 @@ fn block_triggers(game: &mut Game) {
         let sources = game.trigger_sources();
         let fired = game.triggers(sources, |g, src, you, t| match t {
             Trigger::BecomesBlocked | Trigger::BlocksOrBecomesBlocked => src == a,
+            Trigger::BlocksOrBecomesBlockedByOneOrMore { filter } => {
+                src == a && blockers.iter().any(|bl| g.filter_matches(filter, you, Some(src), *bl))
+            }
             Trigger::BecomesBlockedAttached => g.attached(src) == Some(a),
             Trigger::BecomesBlockedAll { filter } => g.filter_matches(filter, you, Some(src), a),
             _ => false,
@@ -32307,9 +32310,13 @@ fn block_triggers(game: &mut Game) {
         }
     }
     for b in all_blockers {
+        let blocked_attackers = game.obj(b).blocking.clone();
         let sources = game.trigger_sources();
         let fired = game.triggers(sources, |g, src, you, t| match t {
             Trigger::Blocks | Trigger::AttacksOrBlocks | Trigger::BlocksOrBecomesBlocked => src == b,
+            Trigger::BlocksOrBecomesBlockedByOneOrMore { filter } => {
+                src == b && blocked_attackers.iter().any(|att| g.filter_matches(filter, you, Some(src), *att))
+            }
             Trigger::AttacksOrBlocksAttached => g.attached(src) == Some(b),
             Trigger::BlocksAll { filter } => g.filter_matches(filter, you, Some(src), b),
             _ => false,
