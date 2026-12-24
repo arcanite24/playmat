@@ -935,6 +935,8 @@ pub struct StackItem {
     pub target_amounts: Vec<i32>,
     /// a delayed triggered ability (it has no ability index)
     pub delayed: Option<Arc<Delayed>>,
+    /// optional mode text and targets for a modal reflexive trigger, chosen as it goes on the stack
+    pub delayed_modes: Vec<(String, Vec<crate::card::TargetDef>)>,
     /// a modal spell's chosen modes, in printed order (empty: the first)
     pub modes: Vec<usize>,
     /// the X announced as it was cast or activated
@@ -1091,6 +1093,7 @@ impl StackItem {
             tapped_for_cost: Vec::new(),
             target_amounts: Vec::new(),
             delayed: None,
+            delayed_modes: Vec::new(),
             modes: Vec::new(),
             x: 0,
             ward_of: None,

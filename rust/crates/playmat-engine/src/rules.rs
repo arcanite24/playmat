@@ -29374,6 +29374,44 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     t.modes = vec![k];
                     mode_targets = Some(modes[k].1.to_vec());
                 }
+                if !t.delayed_modes.is_empty() {
+                    let available: Vec<usize> = t
+                        .delayed_modes
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, (_, targets))| {
+                            targets.iter().all(|target| target_possible(game, seat, target, Some(t.card)))
+                        })
+                        .map(|(k, _)| k)
+                        .collect();
+                    if available.is_empty() {
+                        continue;
+                    }
+                    let choices: Vec<String> = available.iter().map(|k| t.delayed_modes[*k].0.clone()).collect();
+                    let chosen = loop {
+                        match ask(
+                            game,
+                            d,
+                            seat,
+                            &Query::Choice { message: "Choose one".into(), choices: choices.clone() },
+                        ) {
+                            Answer::Text(text) => match choices.iter().position(|choice| choice == &text) {
+                                Some(index) => break Some(available[index]),
+                                None => continue,
+                            },
+                            Answer::Stop => return happened,
+                            _ => continue,
+                        }
+                    };
+                    let Some(k) = chosen else { continue };
+                    let (rule, targets) = t.delayed_modes[k].clone();
+                    let Some(mut delayed) = t.delayed.as_deref().cloned() else { continue };
+                    delayed.rule = rule;
+                    delayed.targets = targets;
+                    t.delayed = Some(Arc::new(delayed));
+                    t.modes = vec![k];
+                    t.delayed_modes.clear();
+                }
                 let reflexive = t
                     .delayed
                     .as_ref()

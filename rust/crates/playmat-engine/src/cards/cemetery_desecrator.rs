@@ -55,54 +55,65 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         targets: Vec::new(),
         condition: None,
     };
-    game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, you) });
+    let modes = vec![
+        (
+            MODE_REMOVE.to_string(),
+            vec![TargetDef::TargetPermanent {
+                filter: Filter::default(),
+                min: 1,
+                max: 1,
+                distribute: None,
+                x_count: false,
+                count: None,
+            }],
+        ),
+        (
+            MODE_UNBOOST.to_string(),
+            vec![TargetDef::TargetPermanent {
+                filter: Filter::of(vec![
+                    Pred::Type { t: CardType::Creature },
+                    Pred::Controller { who: "opponent".into() },
+                ]),
+                min: 1,
+                max: 1,
+                distribute: None,
+                x_count: false,
+                count: None,
+            }],
+        ),
+    ];
+    game.pending.push(StackItem {
+        delayed: Some(Arc::new(delayed)),
+        delayed_modes: modes,
+        ..StackItem::spell(src, you)
+    });
     Some(())
 }
 
-/// Resolves the reflexive modal choice: remove X counters from target permanent or give an opponent's creature -X/-X
-/// until end of turn.
+/// Resolves the mode and target chosen as the reflexive trigger went on the stack.
 fn reflexive(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let x = cx.arg_int(0).unwrap_or(0);
-    let choices = vec![MODE_REMOVE.to_string(), MODE_UNBOOST.to_string()];
-    let q = Query::Choice { message: "Choose one".into(), choices: choices.clone() };
-    let pick = loop {
-        match ask(game, d, you, &q) {
-            Answer::Text(t) if choices.contains(&t) => break t,
-            Answer::Stop => return None,
-            _ => {}
-        }
-        if d.stopped() {
-            return None;
-        }
-    };
-    if pick == choices[0] {
-        let perms: Vec<ObjId> = game.battlefield.iter().copied().collect();
-        if perms.is_empty() {
+    let Some(target) = cx.obj(0) else { return Some(()) };
+    if cx.item.modes.first().copied().unwrap_or(0) == 0 {
+        if x < 1 || game.obj(target).zone != Zone::Battlefield {
             return Some(());
         }
-        let chosen = choose_cards(game, d, you, &perms, &perms, 1, 1, MODE_REMOVE)?;
-        let Some(&perm) = chosen.first() else {
-            return Some(());
-        };
-        if x < 1 || game.obj(perm).zone != Zone::Battlefield {
-            return Some(());
-        }
-        let counters = game.obj(perm).counters.clone();
+        let counters = game.obj(target).counters.clone();
         let total: i32 = counters.iter().map(|(_, n)| *n).sum();
         if total == 0 {
             return Some(());
         }
         if total <= x {
-            game.obj_mut(perm).counters.clear();
+            game.obj_mut(target).counters.clear();
             return Some(());
         }
         if counters.len() == 1 {
             let name = counters[0].0.clone();
-            if let Some((_, count)) = game.obj_mut(perm).counters.iter_mut().find(|(n, _)| n == &name) {
+            if let Some((_, count)) = game.obj_mut(target).counters.iter_mut().find(|(n, _)| n == &name) {
                 *count -= x;
             }
-            game.obj_mut(perm).counters.retain(|(_, k)| *k > 0);
+            game.obj_mut(target).counters.retain(|(_, k)| *k > 0);
             return Some(());
         }
         let mut remaining = total;
@@ -126,7 +137,7 @@ fn reflexive(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
                     }
                 }
             };
-            if let Some((_, count)) = game.obj_mut(perm).counters.iter_mut().find(|(n, _)| n == &name) {
+            if let Some((_, count)) = game.obj_mut(target).counters.iter_mut().find(|(n, _)| n == &name) {
                 *count -= to_remove;
             }
             left -= to_remove;
@@ -134,21 +145,8 @@ fn reflexive(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
                 break;
             }
         }
-        game.obj_mut(perm).counters.retain(|(_, k)| *k > 0);
+        game.obj_mut(target).counters.retain(|(_, k)| *k > 0);
     } else {
-        let opps: Vec<ObjId> = game
-            .battlefield
-            .iter()
-            .copied()
-            .filter(|&o| game.obj(o).controller != you && game.has_type(o, CardType::Creature))
-            .collect();
-        if opps.is_empty() {
-            return Some(());
-        }
-        let chosen = choose_cards(game, d, you, &opps, &opps, 1, 1, MODE_UNBOOST)?;
-        let Some(&target) = chosen.first() else {
-            return Some(());
-        };
         if game.obj(target).zone == Zone::Battlefield {
             let e = EffectDef::BoostTargetEffect {
                 power: crate::card::Amount::Fixed(-x),
