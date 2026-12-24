@@ -2306,6 +2306,11 @@ impl Game {
         &self.objs[id.0 as usize]
     }
 
+    /// The object's current name after continuous text-changing effects
+    pub fn name(&self, id: ObjId) -> String {
+        crate::rules::cards::set_name(self, id).unwrap_or_else(|| self.obj(id).name().to_string())
+    }
+
     pub fn obj_mut(&mut self, id: ObjId) -> &mut Obj {
         Arc::make_mut(&mut Arc::make_mut(&mut self.objs)[id.0 as usize])
     }
@@ -2903,14 +2908,15 @@ impl Game {
                         && self.grants.iter().any(|g| g.target == id && g.zcc == o.zcc && named(&g.ability)))
                     || (o.zone == Zone::Stack && self.spell_grants(id).iter().any(named))
             }
-            Pred::Name { n } => o.name() == n,
+            Pred::Name { n } => self.name(id) == n.as_str(),
             Pred::PermanentCard => o.def.is_permanent_card(),
             Pred::Monocolored => self.colors(id).len() == 1,
             Pred::CounterAny => o.counters.iter().any(|(_, n)| *n > 0),
             Pred::EnteredThisTurn => o.zone == Zone::Battlefield && o.entered_turn == self.turn,
             // `CardUtil.haveSameNames`: a nameless card shares no name
             Pred::DifferentName => self.searching.as_ref().is_none_or(|(_, chosen)| {
-                o.name().is_empty() || chosen.iter().all(|c| *c == id || self.obj(*c).name() != o.name())
+                let name = self.name(id);
+                name.is_empty() || chosen.iter().all(|c| *c == id || self.name(*c) != name)
             }),
             Pred::ToGraveyardThisTurn { battlefield } => {
                 o.zone == Zone::Graveyard
@@ -5002,14 +5008,13 @@ impl Game {
                 Value::NonlandsEntered => self.player(you).nonlands_entered as i32,
                 Value::Descended => self.player(you).descended as i32,
                 Value::DifferentNames { filter } => {
-                    let mut names: Vec<&str> = Vec::new();
+                    let mut names: Vec<String> = Vec::new();
                     for b in self.battlefield.iter() {
-                        let o = self.obj(*b);
-                        if !o.face_down
+                        if !self.obj(*b).face_down
                             && self.filter_matches(filter, you, Some(source), *b)
-                            && !names.contains(&o.name())
+                            && !names.contains(&self.name(*b))
                         {
-                            names.push(o.name());
+                            names.push(self.name(*b));
                         }
                     }
                     names.len() as i32
@@ -5312,7 +5317,7 @@ impl Game {
                         o.controller == you
                             && o.owner == you
                             && self.has_type(*b, *card_type)
-                            && o.name() == with
+                            && self.name(*b) == *with
                             && (!*attacking || o.attacking.is_some())
                     })
             }
@@ -6010,7 +6015,7 @@ impl Game {
         let rule = self.that_player_rule(item, rule);
         if let Some((att, _)) = item.attached_source {
             if rule.contains("{attached}") {
-                return rule.replace("{attached}", self.obj(att).name());
+                return rule.replace("{attached}", &self.name(att));
             }
         }
         rule

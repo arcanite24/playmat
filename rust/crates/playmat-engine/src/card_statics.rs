@@ -154,9 +154,14 @@ pub(crate) type AffectsFn = fn(&Game, &StaticCx, ObjId) -> bool;
 /// A Layer 5 color change: `Some((colors, replace))` to set (`replace = true`) or add colors
 pub(crate) type ColorFn = fn(&Game, &StaticCx, ObjId) -> Option<(Vec<crate::card::Color>, bool)>;
 
+/// A Layer 3 text change: `Some(name)` replaces an object's name
+pub(crate) type NameFn = fn(&Game, &StaticCx, ObjId) -> Option<String>;
+
 /// A continuous effect's layer (Java's `Layer` and `SubLayer`), with what it does to an object it affects there
 #[allow(dead_code)]
 pub(crate) enum Layer {
+    /// layer 3, `TextChangingEffects_3`: the object's name
+    SetName(NameFn),
     /// layer 4, `TypeChangingEffects_4`: the subtypes it adds
     Type(fn(&Game, &StaticCx, ObjId) -> Vec<String>),
     /// layer 4, `TypeChangingEffects_4`: replaces all subtypes when `Some` is returned
@@ -189,6 +194,7 @@ impl Layer {
     #[allow(dead_code)]
     pub fn java(&self) -> (&'static str, &'static str) {
         match self {
+            Layer::SetName(_) => ("TextChangingEffects_3", "NA"),
             Layer::Type(_)
             | Layer::SetSubTypes(_)
             | Layer::CardType(_)
@@ -976,6 +982,26 @@ pub(crate) fn set_subtypes(game: &Game, id: ObjId) -> Option<Vec<String>> {
     });
     INSIDE.with(|x| x.set(false));
     out.map(|(_, st)| st)
+}
+
+/// Layer 3: the latest name-changing effect that affects `id`
+pub(crate) fn set_name(game: &Game, id: ObjId) -> Option<String> {
+    let mut out: Option<(u64, String)> = None;
+    each_static(game, &mut |h, cx, _| {
+        let Hook::Continuous(c) = h else { return };
+        for layer in c.layers() {
+            if let Layer::SetName(f) = layer {
+                if (c.affects)(game, cx, id) {
+                    if let Some(name) = f(game, cx, id) {
+                        if out.as_ref().is_none_or(|(timestamp, _)| cx.timestamp >= *timestamp) {
+                            out = Some((cx.timestamp, name));
+                        }
+                    }
+                }
+            }
+        }
+    });
+    out.map(|(_, name)| name)
 }
 
 /// Layer 5: applies `Layer::Color` handlers to `base` colors for `id` (with re-entrancy guard).
