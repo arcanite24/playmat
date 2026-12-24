@@ -22373,13 +22373,11 @@ fn apply_each_effect(
                         game.eoc_defs.push((src, old.clone()));
                     }
                     let o = game.obj_mut(src);
-                    if *duration == Duration::EndOfCombat {
-                        // restored by `game.eoc_defs` at end of combat or on leaving
-                    } else if *duration == Duration::EndOfTurn {
+                    if *duration == Duration::EndOfTurn {
                         if o.until_end_of_turn_def.is_none() {
                             o.until_end_of_turn_def = Some(old);
                         }
-                    } else if o.printed_def.is_none() {
+                    } else if *duration != Duration::EndOfCombat && o.printed_def.is_none() {
                         // for as long as it stays: the card it was comes back when it leaves (Soulstone Sanctuary in
                         // a graveyard isn't a creature card)
                         o.printed_def = Some(o.until_end_of_turn_def.clone().unwrap_or(old));
