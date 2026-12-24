@@ -177,10 +177,10 @@ jobs:
       - name: Add swap for wasm-ai build on arm64
         if: matrix.image == 'web' && matrix.arch == 'arm64'
         run: |
-          sudo fallocate -l 8G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          sudo fallocate -l 8G /swapfile-wasm
+          sudo chmod 600 /swapfile-wasm
+          sudo mkswap /swapfile-wasm
+          sudo swapon /swapfile-wasm
           free -h
       - id: args
         name: Build arguments
