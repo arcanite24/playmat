@@ -24266,7 +24266,8 @@ fn apply_each_effect(
             EffectDef::AttacksIfAbleAttachedEffect
             | EffectDef::BlocksIfAbleSourceEffect
             | EffectDef::BlocksIfAbleAttachedEffect
-            | EffectDef::MustBeBlockedByAllAttachedEffect => {}
+            | EffectDef::MustBeBlockedByAllAttachedEffect
+            | EffectDef::MustBeBlockedByAtLeastOneAttachedEffect => {}
             EffectDef::BlocksIfAbleAllEffect { filter, duration } => {
                 if matches!(duration, Some(Duration::EndOfTurn)) {
                     game.blocks_if_able_eot.push((source.0, filter.clone(), controller));
@@ -24711,6 +24712,7 @@ fn apply_each_effect(
             | EffectDef::LoseAllAbilitiesAttachedEffect
             | EffectDef::GainAbilityControlledSpellsEffect { .. }
             | EffectDef::MustBeBlockedByAtLeastOneSourceEffect
+            | EffectDef::MustBeBlockedByAtLeastOneAttachedEffect
             | EffectDef::ValgavothTerrorEaterReplacementEffect
             | EffectDef::ValgavothTerrorEaterPlayEffect
             | EffectDef::CantAttackBlockUnlessConditionSourceEffect { .. }
@@ -32230,7 +32232,29 @@ fn block_triggers(game: &mut Game) {
 
 fn must_be_blocked(game: &Game, a: ObjId) -> bool {
     let zcc = game.obj(a).zcc;
-    has_static(game, a, |e| matches!(e, EffectDef::MustBeBlockedByAtLeastOneSourceEffect))
+    let static_requirement = game.battlefield.iter().copied().any(|src| {
+        let you = game.obj(src).controller;
+        game.obj(src).def.abilities.iter().any(|ability| {
+            let AbilityDef::SimpleStaticAbility { effects, .. } = ability else { return false };
+            effects.iter().any(|effect| {
+                let mut current = effect;
+                loop {
+                    match current {
+                        EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                            if !game.condition_holds(Some(condition), you, src) {
+                                return false;
+                            }
+                            current = effect;
+                        }
+                        EffectDef::MustBeBlockedByAtLeastOneSourceEffect => return src == a,
+                        EffectDef::MustBeBlockedByAtLeastOneAttachedEffect => return game.attached(src) == Some(a),
+                        _ => return false,
+                    }
+                }
+            })
+        })
+    });
+    static_requirement
         || game.has_ability(a, &AbilityDef::MustBeBlockedIfAbleAbility)
         || game.requirements.iter().any(|r| r.kind == RequirementKind::MustBeBlockedByAtLeastOne && r.obj == (a, zcc))
 }

@@ -2238,6 +2238,10 @@ class Translator:
     def condition(self, arg):
         """a condition argument: a known instance, a field of the card, or `new XCondition(…)`"""
         arg = canonical(arg)
+        if arg == 'AttachedAttackingCondition.instance':
+            return {'c': 'card', 'handler': 'AttachedAttackingCondition'}
+        if arg == 'SourceIsRingBearerCondition.instance':
+            return {'c': 'source_matches', 'filter': [{'p': 'ring_bearer'}]}
         if arg in CONDITIONS:
             return CONDITIONS[arg]
         if arg in self.conditions:
@@ -3775,6 +3779,12 @@ class Translator:
         m = re.fullmatch(r'new ConditionalRequirementEffect\(new AttacksIfAbleSourceEffect\(Duration\.WhileOnBattlefield(?:,(?:true|false))?\),(.*?)(?:,"[^"]*")?\)', canonical(self.strip_setters(expr)), re.S)
         if m:
             return {'class': 'AttacksIfAbleSourceEffect', 'condition': self.condition(m.group(1))}
+        m = re.fullmatch(r'new ConditionalRequirementEffect\((.*)\)', self.strip_setters(expr), re.S)
+        if m and balanced(self.strip_setters(expr)):
+            args = split_args(m.group(1))
+            if len(args) in (2, 3) and args[0].strip().startswith('new '):
+                return {'class': 'ConditionalContinuousEffect', 'effect': self.effect(args[0]),
+                        'condition': self.condition(args[1])}
         if re.fullmatch(r'new AttacksIfAbleSourceEffect\(Duration\.WhileOnBattlefield(?:,(?:true|false))?\)', canonical(self.strip_setters(expr))):
             return {'class': 'AttacksIfAbleSourceEffect'}
         if expr.strip() == 'PlayFromGraveyardControllerEffect.playLands()':
@@ -4420,6 +4430,8 @@ class Translator:
         if cls in ('TapEnchantedEffect', 'DontUntapInControllersUntapStepEnchantedEffect') and len(args) <= 1:
             return {'class': cls}
         if cls in ('DiscardHandDrawSameNumberSourceEffect', 'MustBeBlockedByAtLeastOneSourceEffect') and not args:
+            return {'class': cls}
+        if cls == 'MustBeBlockedByAtLeastOneAttachedEffect' and not args:
             return {'class': cls}
         if cls == 'MustBeBlockedByAtLeastOneSourceEffect' and [a.strip() for a in args] == ['Duration.WhileOnBattlefield']:
             return {'class': cls}

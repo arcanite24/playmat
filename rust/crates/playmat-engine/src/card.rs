@@ -4011,6 +4011,8 @@ pub enum EffectDef {
     /// a static: all creatures able to block the attacking creature this is attached to do so
     /// (`MustBeBlockedByAllAttachedEffect`: Noble Quarry)
     MustBeBlockedByAllAttachedEffect,
+    /// the creature this is attached to must be blocked if able (`MustBeBlockedByAtLeastOneAttachedEffect`)
+    MustBeBlockedByAtLeastOneAttachedEffect,
     /// flip a coin, calling it (`PlayerImpl.flipCoin`, winnable): `won` if you win the flip, else `lost`
     FlipCoinEffect {
         won: Vec<EffectDef>,
