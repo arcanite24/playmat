@@ -7019,7 +7019,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         .abilities
         .iter()
         .filter_map(|a| match a {
-            AbilityDef::ReplicateAbility { cost: more, .. } => ManaCost::parse(more).ok().map(|k| (k, more.clone())),
+            AbilityDef::ReplicateAbility { cost: more, costs, .. } if costs.is_empty() && !more.is_empty() => {
+                ManaCost::parse(more).ok().map(|k| (k, more.clone()))
+            }
             _ => None,
         })
         .collect();
@@ -7077,6 +7079,83 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         }
         if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
             top.replicated = times;
+        }
+    }
+    let replicate_extra: Vec<(Vec<CostDef>, String)> = def
+        .abilities
+        .iter()
+        .filter_map(|a| match a {
+            AbilityDef::ReplicateAbility { costs, rule, .. } if !costs.is_empty() => {
+                let text = rule.split(" <i>").next().unwrap_or("").trim();
+                let label = if text.is_empty() { "Replicate".to_string() } else { text.to_string() };
+                Some((costs.clone(), label))
+            }
+            _ => None,
+        })
+        .collect();
+    for (extra, label) in replicate_extra {
+        let mut times = 0u32;
+        loop {
+            let can_more = extra.iter().all(|c| match c {
+                CostDef::PayEnergyCost { amount } => energy(game, seat) >= *amount * (times + 1),
+                CostDef::TapTargetCost { filter, amount } => {
+                    matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count()
+                        >= *amount * (times as usize + 1)
+                }
+                CostDef::SacrificeTargetCost { filter, amount } => {
+                    matching(game, filter, seat, id)
+                        .iter()
+                        .filter(|p| game.obj(**p).controller == seat && !cant_be_sacrificed(game, **p))
+                        .count()
+                        >= *amount * (times as usize + 1)
+                }
+                CostDef::PayLifeCost { amount } => game.player(seat).life >= *amount * (times as i32 + 1),
+                CostDef::DiscardCardCost { filter, amount, .. } => {
+                    game.player(seat)
+                        .hand
+                        .iter()
+                        .filter(|c| game.filter_matches(filter, seat, Some(id), **c))
+                        .count()
+                        >= *amount * (times as usize + 1)
+                }
+                other => can_pay_cost(game, seat, id, other),
+            });
+            if !can_more {
+                break;
+            }
+            let n = times + 1;
+            let q = Query::YesNo {
+                message: format!(
+                    "Pay {} {} ?",
+                    if n == 1 { "1 time".to_string() } else { format!("{n} times") },
+                    label
+                ),
+            };
+            let pay = loop {
+                match ask(game, d, seat, &q) {
+                    Answer::Bool(b) => break b,
+                    Answer::Stop => return false,
+                    _ => {}
+                }
+            };
+            if !pay {
+                break;
+            }
+            times += 1;
+            for c in &extra {
+                if let CostDef::ManaCost { cost: m } = c {
+                    if let Ok(parsed) = ManaCost::parse(m) {
+                        cost = cost.plus(&parsed);
+                    }
+                } else {
+                    alternative_costs.push(c.clone());
+                }
+            }
+        }
+        if times > 0 {
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.replicated += times;
+            }
         }
     }
     // conspire: `ConspireAbility.addOptionalAdditionalCosts`

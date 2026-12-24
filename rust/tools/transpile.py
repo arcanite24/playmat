@@ -12287,8 +12287,12 @@ def ability_statement(t, st, added):
                           'rule': 'When you pay the conspire costs, copy it and you may choose a new target for the copy.'})
             return True
         # replicate: its cost, then the cast trigger that copies the spell
-        if (e := re.fullmatch(r'new ReplicateAbility\("(\{[^"]*\})"\)', ','.join(args).strip())):
-            added.append({'class': 'ReplicateAbility', 'java': 'ReplicateAbility', 'cost': e.group(1)})
+        if (e := re.fullmatch(r'new ReplicateAbility\((.*)\)', ','.join(args).strip(), re.S)) and balanced(e.group(0)):
+            arg = e.group(1).strip()
+            if re.fullmatch(r'"(\{[^"]*\})"', arg):
+                added.append({'class': 'ReplicateAbility', 'java': 'ReplicateAbility', 'cost': arg[1:-1]})
+            else:
+                added.append({'class': 'ReplicateAbility', 'java': 'ReplicateAbility', 'cost': '', 'costs': [t.cost(arg)]})
             added.append({'class': 'TriggeredAbility', 'java': 'ReplicateTriggeredAbility', 'optional': False,
                           'on': {'e': 'cast_this', 'replicated': True}, 'effects': [{'class': 'ReplicateCopyEffect'}],
                           'rule': 'Replicate <i>(When you cast this spell, copy it for each time you paid its replicate '

@@ -6515,7 +6515,10 @@ pub enum AbilityDef {
     },
     /// replicate: pay this cost any number of times as you cast it; a cast trigger copies it that many times
     ReplicateAbility {
+        #[serde(default)]
         cost: String,
+        #[serde(default)]
+        costs: Vec<CostDef>,
         #[serde(default)]
         rule: String,
     },
