@@ -2567,6 +2567,15 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                     }
                 }
                 out.extend(activatable(game, seat, id).into_iter().map(|k| (id, k, PlayKind::Other, None)));
+                if o.zone == Zone::Hand {
+                    for (k, a) in def.abilities.iter().enumerate() {
+                        if matches!(a, AbilityDef::HandManaAbility { .. })
+                            && a.mana_costs().iter().all(|c| can_pay_cost(game, seat, id, c))
+                        {
+                            out.push((id, k, PlayKind::Other, None));
+                        }
+                    }
+                }
             }
             Zone::Command => {
                 if can_cast_commander(game, seat, id) {
@@ -2877,6 +2886,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
     match c {
         CostDef::HarmonizeCost | CostDef::ExertSourceCost => true,
         CostDef::ManaCost { cost } => ManaCost::parse(cost).map(|m| can_pay(game, seat, &m)).unwrap_or(false),
+        CostDef::ColoredXCost { .. } => true,
         CostDef::TapSourceCost => {
             let sick = game.has_type(id, CardType::Creature)
                 && o.sick
@@ -3079,6 +3089,7 @@ fn ability_mana_cost(costs: &[CostDef]) -> ManaCost {
         .iter()
         .filter_map(|c| match c {
             CostDef::ManaCost { cost } => ManaCost::parse(cost).ok(),
+            CostDef::ColoredXCost { .. } => ManaCost::parse("{X}").ok(),
             _ => None,
         })
         .fold(ManaCost::default(), |a, b| a.plus(&b))
@@ -4324,6 +4335,24 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             out.push((*id, abilities));
         }
     }
+    for id in game.player(seat).hand.iter() {
+        if CHECKING_MANA_COST.with(|f| f.borrow().contains(id)) {
+            continue;
+        }
+        let abilities: Vec<(usize, Mana, ManaKind)> = game
+            .obj(*id)
+            .def
+            .abilities
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| matches!(a, AbilityDef::HandManaAbility { .. }))
+            .filter(|(_, a)| a.mana_costs().iter().all(|c| can_pay_cost(game, seat, *id, c)))
+            .filter_map(|(i, a)| a.mana().map(|m| (i, m, a.mana_kind())))
+            .collect();
+        if !abilities.is_empty() {
+            out.push((*id, abilities));
+        }
+    }
     out
 }
 
@@ -5511,7 +5540,19 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
     // the picker already asked, with the spell among its choices (a prepare card's isn't asked again below)
     let mut picked = false;
     if (zone == Zone::Hand || zone == Zone::Exile) && game.obj(id).def.adventure.is_none() {
-        let mut options = if zone == Zone::Hand { activatable(game, seat, id) } else { Vec::new() };
+        let mut options = if zone == Zone::Hand {
+            let mut opts = activatable(game, seat, id);
+            for (k, a) in game.obj(id).def.abilities.iter().enumerate() {
+                if matches!(a, AbilityDef::HandManaAbility { .. })
+                    && a.mana_costs().iter().all(|c| can_pay_cost(game, seat, id, c))
+                {
+                    opts.push(k);
+                }
+            }
+            opts
+        } else {
+            Vec::new()
+        };
         // foretell, a special action: during your turn, with {2} to pay
         let foretell = foretell(game, seat, id);
         if let Some(k) = foretell {
@@ -5847,6 +5888,16 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                 o.def = back;
                 if !cast(game, d, seat, id) {
                     *game = before;
+                }
+                return;
+            } else if let Some(AbilityDef::HandManaAbility { color, amount, .. }) =
+                (zone == Zone::Hand).then(|| game.obj(id).def.abilities.get(index).cloned()).flatten()
+            {
+                let owed = ManaCost { colored: [1; 5], ..ManaCost::default() };
+                if activate_mana(game, d, seat, id, index, Mana::of(color, amount), ManaKind::Other, &owed) {
+                    for s in 0..game.seats() {
+                        game.player_mut(s).passed = false;
+                    }
                 }
                 return;
             } else if index != 0 {
@@ -8970,7 +9021,13 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
                 _ => {}
             }
         };
-        mana.generic += x as u32 * mana.x;
+        if let Some(CostDef::ColoredXCost { color }) =
+            costs.iter().find(|c| matches!(c, CostDef::ColoredXCost { .. }))
+        {
+            mana.colored[color.index()] += x as u32 * mana.x;
+        } else {
+            mana.generic += x as u32 * mana.x;
+        }
         mana.x = 0;
         if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
             top.x = x;
@@ -9235,7 +9292,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     game.obj_mut(id).treasure_spent = game.spent_treasure - treasure;
     game.mana_paid = game.unpaid;
     for c in costs {
-        if !matches!(c, CostDef::ManaCost { .. } | CostDef::WaterbendCost { .. })
+        if !matches!(c, CostDef::ManaCost { .. } | CostDef::ColoredXCost { .. } | CostDef::WaterbendCost { .. })
             && !pay_cost_att(game, d, seat, id, c, attached)
         {
             return false;
@@ -10853,6 +10910,7 @@ fn pay_cost_att(
             let Ok(m) = ManaCost::parse(cost) else { return false };
             return pay_mana(game, d, seat, &m);
         }
+        CostDef::ColoredXCost { .. } => {}
         // `OrCost.pay`: one payable cost is paid; with two, ASK (yes: the first) with each cost as its button label
         CostDef::OrCost { costs } => {
             let usable: Vec<&CostDef> =
@@ -11017,6 +11075,7 @@ fn filter_phrase(filter: &crate::card::Filter, amount: usize, card: bool) -> Str
 fn cost_text(c: &CostDef) -> String {
     match c {
         CostDef::ManaCost { cost } => format!("pay {cost}"),
+        CostDef::ColoredXCost { .. } => "pay {X}".into(),
         CostDef::PayLifeCost { amount } => format!("pay {amount} life"),
         CostDef::PayLifeDynamicCost { .. } => "pay life".into(),
         CostDef::PayLifeSourcePowerCost => "pay life equal to its power".into(),
@@ -12833,7 +12892,7 @@ fn activate_mana_paying(
         match c {
             CostDef::SacrificeSourceCost => sacrifice(game, id),
             // "{T}, Exile Ether: Add {U}."
-            CostDef::ExileSourceCost => game.move_to(id, Zone::Exile),
+            CostDef::ExileSourceCost | CostDef::ExileSourceFromHandCost => game.move_to(id, Zone::Exile),
             CostDef::PayLifeCost { amount } => lose_life(game, seat, amount),
             CostDef::PayEnergyCost { amount } => add_energy(game, seat, -amount),
             CostDef::RemoveCountersSourceCost { counter } => {

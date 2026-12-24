@@ -7919,6 +7919,11 @@ class Translator:
                     return out
                 out['cost'], out['no_tap'] = [cost], True
             return out
+        if cls == 'SimpleManaAbility' and len(args) == 3 and args[0].strip() == 'Zone.HAND' \
+                and args[2].strip() == 'new ExileSourceFromHandCost()' \
+                and (n := re.fullmatch(r'Mana\.(White|Blue|Black|Red|Green)Mana\((\d+)\)', args[1].strip())):
+            return {'class': 'HandManaAbility', 'java': cls, 'color': COLOR_LETTERS[n.group(1)],
+                    'amount': int(n.group(2)), 'cost': [{'class': 'ExileSourceFromHandCost'}]}
         if cls == 'SimpleManaAbility' and len(args) == 3 and args[0].strip() == 'Zone.BATTLEFIELD' \
                 and args[2].strip() == 'new TapSourceCost()':
             if (n := re.fullmatch(r'new AddManaOfAnyColorEffect\((\d+)\)', args[1].strip())):
@@ -11507,6 +11512,23 @@ def ability_statement(t, st, added):
     m = re.fullmatch(r'CardUtil\.castStream\((\w+)\.getCosts\(\),VariableManaCost\.class\)\.forEach\(cost ->\s*cost\.setMinX\((\d+)\)\)', st)
     if m and t.vars.get(m.group(1), {}).get('class') == 'SimpleActivatedAbility':
         return True
+    m = re.fullmatch(r'VariableCost (\w+)=(\w+)\.getManaCostsToPay\(\)\.getVariableCosts\(\)\.get\(0\)', st)
+    if m and isinstance(t.vars.get(m.group(2)), dict):
+        t.vars[m.group(1)] = {'variable_cost_of': m.group(2)}
+        return True
+    m = re.fullmatch(r'if\((\w+) instanceof VariableManaCost\)\{\(\(VariableManaCost\)\1\)\.setColorFilter\((\w+)\);\}(.*)', st, re.S)
+    if m and (av := t.vars.get(m.group(1), {}).get('variable_cost_of')) and av in t.vars:
+        cm = re.search(r'\b' + re.escape(m.group(2)) + r'\.set(White|Blue|Black|Red|Green)\(true\)',
+                       getattr(t, 'source', '') or '')
+        if cm:
+            holder = t.vars[av]
+            holder['cost'] = [
+                ({'class': 'ColoredXCost', 'color': COLOR_LETTERS[cm.group(1)]}
+                 if c == {'class': 'ManaCost', 'cost': '{X}'} else c)
+                for c in holder.get('cost', [])
+            ]
+            rest = m.group(3).strip().rstrip(';')
+            return ability_statement(t, rest, added) if rest else True
     m = re.fullmatch(r'for\(Object cost : (\w+)\)\{if\(cost instanceof VariableManaCost\)\{\(\(VariableManaCost\)cost\)\.setMinX\((\d+)\);\s*break;\}\}(.*)', st, re.S)
     if m and m.group(1) in t.vars:
         t.min_x = int(m.group(2))

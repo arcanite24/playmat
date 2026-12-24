@@ -1142,6 +1142,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::WardAbility { rule, .. }
             | A::CascadeAbility { rule }
             | A::ColoredManaAbility { rule, .. }
+            | A::HandManaAbility { rule, .. }
             | A::SimpleActivatedAbility { rule, .. }
             | A::GiveManaAbilityAndCastSourceAbility { rule, .. }
             | A::EntwineAbility { rule, .. }
@@ -1231,7 +1232,8 @@ fn land_frame(game: &Game, id: ObjId, m: &mut Map<String, Value>) {
         let def = if left { printed(&o.def.name).unwrap_or_else(|| o.def.clone()) } else { o.def.clone() };
         for a in &def.abilities {
             match a {
-                crate::card::AbilityDef::ColoredManaAbility { color, .. } => makes[color.index()] = true,
+                crate::card::AbilityDef::ColoredManaAbility { color, .. }
+                | crate::card::AbilityDef::HandManaAbility { color, .. } => makes[color.index()] = true,
                 crate::card::AbilityDef::NykthosShrineToNyxManaAbility { .. } => {
                     for c in crate::card::Color::ALL {
                         makes[c.index()] |= crate::rules::devotion(game, o.controller, c) > 0;
@@ -1975,6 +1977,7 @@ fn permanent_icons(game: &Game, id: ObjId) -> Vec<Value> {
 fn x_cost(costs: &[crate::card::CostDef]) -> bool {
     costs.iter().any(|c| match c {
         crate::card::CostDef::ManaCost { cost } => cost.contains("{X}"),
+        crate::card::CostDef::ColoredXCost { .. } => true,
         crate::card::CostDef::SacrificeXTargetCost { .. } => true,
         _ => false,
     })

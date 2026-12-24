@@ -2085,6 +2085,10 @@ pub enum CostDef {
     ManaCost {
         cost: String,
     },
+    /// `{X}` payable only with mana of `color` (`VariableManaCost.setColorFilter`)
+    ColoredXCost {
+        color: Color,
+    },
     /// mill `amount` cards (only with that many in the library)
     MillCardsCost {
         amount: usize,
@@ -7101,6 +7105,15 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// A mana ability activated from the player's hand (`SimpleManaAbility(Zone.HAND, …)`)
+    HandManaAbility {
+        color: Color,
+        amount: u32,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        rule: String,
+    },
     /// `{T}: Add {otherwise}. If <condition>, add {color} instead` (River of Tears)
     ConditionalColorManaAbility {
         color: Color,
@@ -7525,7 +7538,8 @@ impl AbilityDef {
             AbilityDef::RedManaAbility { .. } => Some(Mana::of(Color::R, 1)),
             AbilityDef::GreenManaAbility { .. } => Some(Mana::of(Color::G, 1)),
             AbilityDef::ColorlessManaAbility { amount, .. } => Some(Mana { colorless: *amount, ..Mana::default() }),
-            AbilityDef::ColoredManaAbility { color, amount, .. } => Some(Mana::of(*color, *amount)),
+            AbilityDef::ColoredManaAbility { color, amount, .. }
+            | AbilityDef::HandManaAbility { color, amount, .. } => Some(Mana::of(*color, *amount)),
             // at least one, as far as this can tell (the game counts the rest)
             AbilityDef::DynamicManaAbility { color: None, .. } => Some(Mana { colorless: 1, ..Mana::default() }),
             AbilityDef::DynamicManaAbility { color: Some(c), .. } => Some(Mana::of(*c, 1)),
@@ -7609,7 +7623,8 @@ impl AbilityDef {
             | AbilityDef::ManaAbility { .. }
             | AbilityDef::CardManaAbility { .. }
             | AbilityDef::AddEachControlledColorManaAbility { .. }
-            | AbilityDef::DynamicManaAbility { .. } => ManaKind::Other,
+            | AbilityDef::DynamicManaAbility { .. }
+            | AbilityDef::HandManaAbility { .. } => ManaKind::Other,
             // a `BasicManaAbility` makes one mana; "{T}: Add {G}{G}" or a `SimpleManaAbility` with a cost isn't one
             AbilityDef::ColoredManaAbility { amount, simple, cost, .. }
                 if *amount != 1 || *simple || !cost.is_empty() =>
@@ -7631,6 +7646,7 @@ impl AbilityDef {
         !matches!(
             self,
             AbilityDef::ColoredManaAbility { no_tap: true, .. }
+                | AbilityDef::HandManaAbility { .. }
                 | AbilityDef::ColorlessManaAbility { no_tap: true, .. }
                 | AbilityDef::AnyColorManaAbility { no_tap: true, .. }
                 | AbilityDef::DynamicManaAbility { no_tap: true, .. }
@@ -7663,6 +7679,7 @@ impl AbilityDef {
             | AbilityDef::GreenManaAbility { cost, .. }
             | AbilityDef::ColorlessManaAbility { cost, .. }
             | AbilityDef::ColoredManaAbility { cost, .. }
+            | AbilityDef::HandManaAbility { cost, .. }
             | AbilityDef::ConditionalManaAbility { cost, .. }
             | AbilityDef::DynamicManaAbility { cost, .. }
             | AbilityDef::ManaAbility { cost, .. }
