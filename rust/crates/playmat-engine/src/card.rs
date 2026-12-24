@@ -3984,6 +3984,11 @@ pub enum EffectDef {
     ReconfigureAttachEffect,
     /// reconfigure's unattach (`ReconfigureUnattachEffect`): the source becomes unattached
     ReconfigureUnattachEffect,
+    /// licid (`LicidEffect`): the source loses its Licid ability, becomes an Aura enchantment with enchant creature,
+    /// and attaches to target creature; its controller may pay `end_cost` as a special action to end this effect
+    LicidEffect {
+        end_cost: String,
+    },
     LoseCreatureTypeSourceEffect {
         amount: Amount,
         less_than: i32,
@@ -6843,6 +6848,12 @@ pub enum AbilityDef {
     },
     /// commander pre-game color choice (`CommanderChooseColorAbility`)
     CommanderChooseColorAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// special action to end a Licid's Aura continuous effect (`LicidSpecialAction`)
+    LicidEndAbility {
+        cost: String,
         #[serde(default)]
         rule: String,
     },

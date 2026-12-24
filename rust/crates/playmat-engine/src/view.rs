@@ -1139,6 +1139,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::ShroudAbility => "Shroud",
             A::IndestructibleAbility => "Indestructible",
             A::FlashAbility => "Flash",
+            A::EnchantAbility => "Enchant creature",
             A::WardAbility { rule, .. }
             | A::CascadeAbility { rule }
             | A::ColoredManaAbility { rule, .. }
@@ -1148,6 +1149,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             | A::OfferingAbility { rule, .. }
             | A::RulebreakerAbility { rule }
             | A::CommanderChooseColorAbility { rule }
+            | A::LicidEndAbility { rule, .. }
             | A::SimpleActivatedAbility { rule, .. }
             | A::GiveManaAbilityAndCastSourceAbility { rule, .. }
             | A::EntwineAbility { rule, .. }

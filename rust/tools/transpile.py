@@ -7237,6 +7237,13 @@ class Translator:
             return {'class': 'PartnerAbility', 'java': cls}
         if cls in ('RulebreakerAbility', 'CommanderChooseColorAbility'):
             return {'class': cls, 'java': cls}
+        if cls == 'LicidAbility' and len(args) == 2:
+            c1, c2 = self.cost(args[0]), self.cost(args[1])
+            if c1.get('class') == 'ManaCost' and c2.get('class') == 'ManaCost':
+                return {'class': 'SimpleActivatedAbility', 'java': cls,
+                        'cost': [c1, {'class': 'TapSourceCost'}],
+                        'effects': [{'class': 'LicidEffect', 'end_cost': c2['cost']}],
+                        'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE)]}]}
         if cls in ('IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility') \
                 and args in (['true'], ['false']):
             return {'class': cls}

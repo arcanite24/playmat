@@ -2832,6 +2832,25 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             }
             continue;
         }
+        // a Licid's special action to end its Aura effect
+        if let AbilityDef::LicidEndAbility { cost, .. } = a {
+            if o.zone == Zone::Battlefield
+                && o.controller == seat
+                && ManaCost::parse(cost).is_ok_and(|c| {
+                    let paying = game.paying_for.get();
+                    game.paying_for.set(Some(ANY_SPELL));
+                    let paying_ab = game.paying_ability.get();
+                    game.paying_ability.set(true);
+                    let ok = can_pay(game, seat, &c);
+                    game.paying_for.set(paying);
+                    game.paying_ability.set(paying_ab);
+                    ok
+                })
+            {
+                out.push(i);
+            }
+            continue;
+        }
         let Some((_, _, targets, costs, sorcery)) = a.activated() else { continue };
         let may = a.may_activate();
         let allowed_seat = match may {
@@ -5479,7 +5498,10 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         // otherwise the picker
         let direct = abilities.len() == 1
             && (mana.iter().any(|(i, _, _)| *i == abilities[0])
-                || matches!(game.obj(id).def.abilities[abilities[0]], AbilityDef::RoomUnlockAbility { .. })
+                || matches!(
+                    game.obj(id).def.abilities[abilities[0]],
+                    AbilityDef::RoomUnlockAbility { .. } | AbilityDef::LicidEndAbility { .. }
+                )
                 || {
                     let (_, _, _, costs, _) = game.obj(id).def.abilities[abilities[0]].activated().unwrap();
                     // (waterbend is a mana cost in Java: `WaterbendCost` is among `getManaCosts`)
@@ -5575,6 +5597,21 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                 return;
             }
             unlock_door(game, id, if left { 0 } else { 1 });
+            for s in 0..game.seats() {
+                game.player_mut(s).passed = false;
+            }
+            return;
+        }
+        // `LicidEndAbility`, a special action: its cost paid, the Aura effect ends (no stack)
+        if let AbilityDef::LicidEndAbility { cost, .. } = game.obj(id).def.abilities[index].clone() {
+            let paid = ManaCost::parse(&cost).is_ok_and(|c| pay_special_action(game, d, seat, id, index, &c));
+            if !paid {
+                *game = before;
+                return;
+            }
+            game.obj_mut(id).licid_aura = None;
+            game.unattach(id);
+            refresh_becomes(game);
             for s in 0..game.seats() {
                 game.player_mut(s).passed = false;
             }
@@ -14843,22 +14880,37 @@ pub(crate) fn refresh_becomes(game: &mut Game) {
                 matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
                     if effects.iter().any(|e| matches!(e, EffectDef::ReconfigureTypeEffect)))
             });
-        if devotion.is_some() || reconfigure {
-            let holds = lost.is_none()
-                && match devotion {
-                    _ if reconfigure => game.attached(id).is_some(),
-                    Some(Some((amount, less_than))) => game.value(&amount, o.controller, id, 0) < less_than,
-                    _ => o.impending && o.counter("time") > 0,
-                };
+        let licid_end = o.licid_aura.clone();
+        if devotion.is_some() || reconfigure || licid_end.is_some() {
+            let holds = licid_end.is_some()
+                || (lost.is_none()
+                    && match devotion {
+                        _ if reconfigure => game.attached(id).is_some(),
+                        Some(Some((amount, less_than))) => game.value(&amount, o.controller, id, 0) < less_than,
+                        _ => o.impending && o.counter("time") > 0,
+                    });
             let applied = o.becomes_base.is_some();
             if holds && !applied {
                 let mut def = (*base).clone();
-                def.types.retain(|t| *t != CardType::Creature);
-                if bestowed {
-                    def.become_aura();
-                } else if !def.types.contains(&CardType::Kindred) {
-                    def.subtypes.retain(|s| crate::card::NON_CREATURE_TYPES.contains(&s.as_str()));
+                if let Some(end_cost) = licid_end {
+                    def.types = vec![CardType::Enchantment];
+                    def.subtypes = vec!["Aura".into()];
                     def.all_creature_types = false;
+                    def.abilities.retain(|a| {
+                        !matches!(a, AbilityDef::SimpleActivatedAbility { effects, .. }
+                            if effects.iter().any(|e| matches!(e, EffectDef::LicidEffect { .. })))
+                    });
+                    def.abilities.push(AbilityDef::EnchantAbility);
+                    let end_rule = format!("End {} Effect", def.name);
+                    def.abilities.push(AbilityDef::LicidEndAbility { cost: end_cost, rule: end_rule });
+                } else {
+                    def.types.retain(|t| *t != CardType::Creature);
+                    if bestowed {
+                        def.become_aura();
+                    } else if !def.types.contains(&CardType::Kindred) {
+                        def.subtypes.retain(|s| crate::card::NON_CREATURE_TYPES.contains(&s.as_str()));
+                        def.all_creature_types = false;
+                    }
                 }
                 let o = game.obj_mut(id);
                 o.becomes_base = Some(base);
@@ -22445,6 +22497,19 @@ fn apply_each_effect(
                 if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
                     game.unattach(src);
                     refresh_becomes(game);
+                }
+            }
+            EffectDef::LicidEffect { end_cost } => {
+                let (src, zcc) = source;
+                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
+                    if let Some(&to) = objs.first() {
+                        if game.obj(to).zone == Zone::Battlefield && game.has_type(to, CardType::Creature) {
+                            game.obj_mut(src).licid_aura = Some(end_cost.clone());
+                            let z = game.obj(to).zcc;
+                            game.attach_to(src, to, z);
+                            refresh_becomes(game);
+                        }
+                    }
                 }
             }
             EffectDef::EquipEffect | EffectDef::AttachEffect => {
@@ -35039,7 +35104,7 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                         // a Role token (no spell to carry its target) enchants a creature: one on a land whose
                         // animation ended goes (Restless Anchorage at cleanup)
                         if o.def.spell.targets.is_empty()
-                            && o.def.has_subtype("Role")
+                            && (o.def.has_subtype("Role") || o.licid_aura.is_some())
                             && !game.has_type(to, CardType::Creature)
                         {
                             return true;

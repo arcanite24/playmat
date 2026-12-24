@@ -297,6 +297,8 @@ pub struct Obj {
     pub lost_all_at: u64,
     /// a static "as long as …, it's a creature" applied: the card as it is without it
     pub becomes_base: Option<Arc<CardDef>>,
+    /// a Licid turned into an Aura enchantment (`LicidEffect`): the mana cost of its special action to end the effect
+    pub licid_aura: Option<String>,
     /// the Auras whose "enchanted … is a …" (`BecomesCreatureAttachedEffect`) `def` has, in timestamp order
     pub becomes_auras: Vec<ObjId>,
     /// the Auras' "is a creature" applied over a def it had until end of turn (`until_end_of_turn_def`): as that
@@ -2582,6 +2584,7 @@ impl Game {
             lost_all: 0,
             lost_all_at: 0,
             becomes_base: None,
+            licid_aura: None,
             becomes_auras: Vec::new(),
             becomes_over_eot: false,
             land_type_base: None,
@@ -6941,6 +6944,7 @@ impl Game {
                 if let Some(def) = o.becomes_base.take() {
                     o.def = def;
                 }
+                o.licid_aura = None;
                 // a mutated permanent's own card (its merged cards follow it below); what made it a creature applied
                 // over the merged permanent
                 if let Some(def) = o.merge_base.take() {
