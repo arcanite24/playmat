@@ -78,6 +78,8 @@ EFFECTS = {
     'DrawCardSourceControllerEffect': [('amount', 'int'), (None, 'bool')],
     'GainLifeEffect': [('amount', 'int'), (None, 'string')],
     'DestroyTargetEffect': [],
+    'DestroyEquippedEffect': [],
+    'SacrificeEquippedEffect': [],
     'CounterTargetEffect': [],
     'BoostTargetEffect': [('power', 'int'), ('toughness', 'int'), ('duration', 'duration_eoc')],
     'SwitchPowerToughnessSourceEffect': [('duration', 'duration')],
@@ -5409,6 +5411,10 @@ class Translator:
                 g['rule'] = re.sub(r'\b[Tt]his (?:permanent|creature)\b', '{this}', granted_text.group(1))
             return e
         # `LoseLifeSourceControllerEffect(n, youLose)`: the flag only changes the text ("you lose" or "lose")
+        if cls == 'DestroyEquippedEffect' and not args:
+            return {'class': 'DestroyTargetEffect'}
+        if cls == 'SacrificeEquippedEffect' and not args:
+            return {'class': 'SacrificeTargetEffect'}
         if cls == 'LoseLifeSourceControllerEffect' and len(args) == 2 and args[1].strip() in ('true', 'false'):
             args = args[:1]
         # `DamageMultiEffect("it")`: the text's name for the source only
@@ -9066,6 +9072,8 @@ class Translator:
                 pointer = n == 4 and flag(args[3])
             return out({'e': 'attacks_all', 'filter': filt}, args[0], n >= 2 and flag(args[1]), pointer)
         # "when you sacrifice {this}": a sacrifice of the source itself (`SACRIFICED_PERMANENT` naming it)
+        if cls == 'UnattachedTriggeredAbility' and n == 2:
+            return out({'e': 'unattached'}, args[0], flag(args[1]))
         if cls == 'BlocksOrBecomesBlockedByOneOrMoreTriggeredAbility' and n in (2, 3, 4):
             filt = self.filter(args[1] if n >= 3 else 'StaticFilters.FILTER_PERMANENT_CREATURE')
             opt = flag(args[1] if n == 2 else args[2])

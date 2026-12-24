@@ -10054,7 +10054,7 @@ fn pay_cost_att(
             if a.zone != Zone::Battlefield || a.zcc != zcc || game.attached(att) != Some(id) {
                 return false;
             }
-            game.obj_mut(att).attached_to = None;
+            game.unattach(att);
             refresh_becomes(game);
         }
         CostDef::ExileAttachmentCost => {
@@ -14334,7 +14334,7 @@ fn unattach_equipment(game: &mut Game) -> bool {
                 || game.has_type(id, CardType::Creature)
                 || !game.has_subtype(id, "Equipment"))
         {
-            game.obj_mut(id).attached_to = None;
+            game.unattach(id);
             happened = true;
         }
     }
@@ -22109,7 +22109,7 @@ fn apply_each_effect(
             EffectDef::ReconfigureUnattachEffect => {
                 let (src, zcc) = source;
                 if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
-                    game.obj_mut(src).attached_to = None;
+                    game.unattach(src);
                     refresh_becomes(game);
                 }
             }
@@ -34656,7 +34656,7 @@ pub fn state_based_actions(game: &mut Game) -> bool {
             .collect();
         if !unattach.is_empty() {
             for id in unattach {
-                game.obj_mut(id).attached_to = None;
+                game.unattach(id);
             }
             refresh_becomes(game);
             any = true;

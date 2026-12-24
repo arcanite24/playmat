@@ -4018,10 +4018,30 @@ impl Game {
         self.attach_clock
     }
 
+    pub fn unattach(&mut self, id: ObjId) {
+        let Some((to, zcc)) = self.obj_mut(id).attached_to.take() else {
+            return;
+        };
+        if self.obj(id).zone == Zone::Battlefield
+            && self.obj(to).zone == Zone::Battlefield
+            && self.obj(to).zcc == zcc
+        {
+            let fired = self.triggers([id], |_, _, _, t| matches!(t, Trigger::Unattached));
+            for mut t in fired {
+                t.targets = vec![vec![Target::Obj(to)]];
+                t.target_zcc = vec![vec![zcc]];
+                self.pending.push(t);
+            }
+        }
+    }
+
     pub fn attach_to(&mut self, id: ObjId, to: ObjId, zcc: u32) {
         // CardImpl.addAttachment: re-attaching to the same permanent is a no-op (keeps `attached_at`).
         if self.obj(id).attached_to == Some((to, zcc)) || id == to {
             return;
+        }
+        if self.obj(id).attached_to.is_some() {
+            self.unattach(id);
         }
         let at = self.timestamp();
         let key = (1 << 40) + self.objs.len() as u64;

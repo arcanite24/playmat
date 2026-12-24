@@ -806,6 +806,8 @@ pub enum Trigger {
     TemptedByRingChooseAnother,
     /// `WonCoinFlipControllerTriggeredAbility`: you win a coin flip
     WonCoinFlip,
+    /// `UnattachedTriggeredAbility`: this permanent becomes unattached from a permanent
+    Unattached,
     /// `PlayerImpl.chooseRingBearer`: a creature is chosen as your Ring-bearer
     RingBearerChosen,
     /// `DethroneAbility`: attacks the player with the most life or tied for most life
