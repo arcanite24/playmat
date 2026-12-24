@@ -10144,7 +10144,7 @@ fn pay_unless_inner(
         }
         return Some(paid);
     }
-    // ward—waterbend {N} (The Unagi of Kyoshi Island): ask "Waterbend {N}?", then waterbend with rollback
+    // ward: waterbend {N} (The Unagi of Kyoshi Island): ask "Waterbend {N}?", then waterbend with rollback
     if let [c @ CostDef::WaterbendCost { amount }] = cost {
         let q = Query::YesNo { message: with_pay_reason(format!("Waterbend {{{amount}}}"), reason) };
         let yes = loop {
