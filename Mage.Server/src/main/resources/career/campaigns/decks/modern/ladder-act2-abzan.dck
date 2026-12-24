@@ -3,11 +3,11 @@ NAME:Abzan Midrange
 4 [FDN:232] Scavenging Ooze
 4 [KTK:200] Siege Rhino
 3 [SOI:233] Tireless Tracker
-3 [DKA:63] Geralf's Messenger
+3 [SHM:229] Kitchen Finks
 4 [CON:15] Path to Exile
 4 [AER:57] Fatal Push
 3 [THS:107] Thoughtseize
-3 [SOS:308] Antiquities on the Loose
+3 [DKA:12] Lingering Souls
 2 [DMU:373] Liliana of the Veil
 2 [FDN:661] Maelstrom Pulse
 3 [TRK:289] Overgrown Tomb
@@ -16,6 +16,7 @@ NAME:Abzan Midrange
 4 [ZEN:229] Verdant Catacombs
 4 [ZEN:219] Marsh Flats
 2 [KTK:248] Windswept Heath
-3 [KTK:258] Swamp
+1 [EVE:180] Twilight Mire
 2 [TRK:325] Forest
 2 [TRK:317] Plains
+2 [TRK:321] Swamp
