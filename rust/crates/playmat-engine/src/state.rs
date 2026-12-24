@@ -6901,6 +6901,12 @@ impl Game {
                 }
             }
         }
+        let eoc_def = if zone != Zone::Battlefield {
+            let pos = self.eoc_defs.iter().position(|(x, _)| *x == id);
+            pos.map(|pos| self.eoc_defs.remove(pos).1)
+        } else {
+            None
+        };
         {
             let o = self.obj_mut(id);
             if zone != Zone::Battlefield {
@@ -6945,8 +6951,6 @@ impl Game {
                 if let Some(def) = o.until_end_of_turn_def.take() {
                     o.def = def;
                 }
-                let eoc_def = self.eoc_defs.iter().position(|(x, _)| *x == id).map(|pos| self.eoc_defs.remove(pos).1);
-                let o = self.obj_mut(id);
                 if let Some(def) = eoc_def {
                     o.def = def;
                 }
