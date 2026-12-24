@@ -1470,6 +1470,16 @@ pub enum Trigger {
     Attached {
         #[serde(default)]
         who: String,
+        #[serde(default)]
+        source_only: bool,
+    },
+    /// a creature you control connives (`CreatureConnivesTriggeredAbility`)
+    CreatureConnives,
+    /// a creature dealt damage by the attached permanent this turn dies (`DealtDamageAttachedAndDiedTriggeredAbility`)
+    DealtDamageAttachedAndDied {
+        filter: Filter,
+        #[serde(default)]
+        target_creature: bool,
     },
     /// you discover (`DISCOVERED`)
     Discovered {
@@ -2218,6 +2228,8 @@ pub enum CostDef {
     ExileSourceFromGraveCost,
     /// exile this card from your hand
     ExileSourceFromHandCost,
+    /// reveal this card from your hand (`RevealSourceFromYourHandCost`)
+    RevealSourceFromHandCost,
     /// put a card an opponent owns from exile into its owner's graveyard (the processors' `Ingest` payoff)
     ExileOpponentsCardFromExileToGraveyardCost,
     /// remove counters from the source
@@ -6554,6 +6566,9 @@ pub enum AbilityDef {
         /// `MultikickerAbility`: repeatable kicker cost
         #[serde(default)]
         multi: bool,
+        /// `KickerWithAnyNumberModesAbility`: if kicked, choose any number of modes (0..=modes.len())
+        #[serde(default)]
+        any_number_modes: bool,
     },
     /// "Entwine <cost>": as you cast it, you may pay the cost to choose all modes
     EntwineAbility {
@@ -6763,6 +6778,8 @@ pub enum AbilityDef {
         legendary_discount: bool,
         #[serde(default)]
         sorcery: bool,
+        #[serde(default)]
+        condition: Option<Condition>,
     },
     SimpleActivatedAbility {
         effects: Vec<EffectDef>,
@@ -6797,6 +6814,8 @@ pub enum AbilityDef {
         sorcery: bool,
         #[serde(default)]
         condition: Option<Condition>,
+        #[serde(default)]
+        zones: Vec<String>,
     },
     /// power-up: once each game, and for its mana cost less the turn this entered
     PowerUpAbility {
@@ -7598,7 +7617,7 @@ impl AbilityDef {
 
     /// activated from your graveyard, not the battlefield
     pub fn from_graveyard(&self) -> bool {
-        matches!(self, AbilityDef::GraveyardActivatedAbility { .. })
+        matches!(self, AbilityDef::GraveyardActivatedAbility { zones, .. } if zones.is_empty())
     }
 
     pub fn is_enters_tapped(&self) -> bool {

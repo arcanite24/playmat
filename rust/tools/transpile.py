@@ -929,7 +929,7 @@ OR_PARTS = {'enters', 'attacks', 'dies', 'spell_cast', 'step_begins', 'becomes_t
             'combat_damage_to_player', 'enters_all', 'blocks', 'becomes_blocked', 'discards', 'cast_this', 'dies_all',
             'attacks_attached', 'transforms_into', 'sacrificed', 'expend', 'draws_nth', 'turned_face_up_all',
             'cycled', 'becomes_tapped', 'becomes_tapped_all', 'becomes_tapped_attached', 'dealt_damage_attached',
-            'you_gain_life', 'attacks_or_blocks', 'becomes_monstrous', 'play_card', 'one_or_more_milled'}
+            'you_gain_life', 'attacks_or_blocks', 'becomes_monstrous', 'play_card', 'one_or_more_milled', 'creature_connives'}
 
 TARGET_CONTROLLERS = {'TargetController.YOU': 'you', 'TargetController.NEXT': 'any', 'TargetController.ANY': 'any',
                       'TargetController.OPPONENT': 'opponent', 'TargetController.TEAM': 'you'}
@@ -1762,6 +1762,10 @@ COST_ADJUSTERS = {
     'RazorlashTransmograntAdjuster': (4, {'c': 'permanents', 'filter': [
         {'p': 'type', 't': 'LAND'}, {'p': 'not', 'x': {'p': 'supertype', 's': 'BASIC'}},
         {'p': 'controller', 'who': 'opponent'}], 'cmp': 'OR_GREATER', 'n': 4, 'all': True}),
+    'GrimGiganotosaurusAdjuster': ({'v': 'permanents', 'filter': [
+        {'p': 'type', 't': 'CREATURE'}, {'p': 'controller', 'who': 'opponent'},
+        {'p': 'power', 'cmp': 'MORE_THAN', 'n': 3}]}, None),
+    'NemesisOfMortalsAdjuster': ('new CardsInControllerGraveyardCount(StaticFilters.FILTER_CARD_CREATURE)', None),
 }
 
 # a `FilterSpellOrPermanent` of any spell or a creature
@@ -2898,6 +2902,8 @@ class Translator:
             return {'class': cls, 'filter': self.filter(args[1]), 'amount': int(args[0])}
         if cls == 'RevealDragonFromHandCost' and not args:
             return {'class': cls}
+        if cls == 'RevealSourceFromYourHandCost' and not args:
+            return {'class': 'RevealSourceFromHandCost'}
         if cls in ('RevealTargetFromHandCost', 'ExileFromHandCost') and len(args) in (1, 2):
             set_x = False
             if len(args) == 2:
@@ -7022,6 +7028,19 @@ class Translator:
         if cls == 'ActivateIfConditionActivatedAbility' and len(args) == 4 and args[0].strip() == 'Zone.GRAVEYARD':
             return {'class': 'GraveyardActivatedAbility', 'java': cls, 'effects': [self.effect(args[1])],
                     'cost': [self.cost(args[2])], 'condition': self.condition(args[3])}
+        if cls == 'ActivateIfConditionActivatedAbility' and len(args) == 4 and args[0].strip() == 'Zone.HAND':
+            return {'class': 'ChannelAbility', 'java': cls, 'effects': [self.effect(args[1])],
+                    'cost': [self.cost(args[2])], 'condition': self.condition(args[3])}
+        if cls == 'ActivateIfConditionActivatedAbility' and len(args) == 4 and args[0].strip() == 'Zone.ALL' \
+                and (cm := re.fullmatch(r'(\w+)\.instance', args[3].strip())) and getattr(self, 'source', None):
+            eb = re.search(r'enum\s+' + re.escape(cm.group(1)) + r'\s+implements\s+Condition\s*\{([\s\S]*?)\n\}', self.source)
+            if eb and 'zones.contains(game.getState().getZone(source.getSourceId()))' in re.sub(r'\s+', '', eb.group(1)):
+                zm = re.search(r'Arrays\.asList\(([^)]+)\)', eb.group(1))
+                if zm:
+                    zs = [z.strip().split('.')[-1] for z in zm.group(1).split(',') if z.strip().startswith('Zone.')]
+                    if zs and all(z in ('BATTLEFIELD', 'GRAVEYARD', 'EXILED') for z in zs):
+                        return {'class': 'GraveyardActivatedAbility', 'java': cls, 'effects': [self.effect(args[1])],
+                                'cost': [self.cost(args[2])], 'zones': zs}
         # "{cost}: … Activate only if …" (a Case's solved ability): any number of times, while the condition holds
         if cls == 'ActivateIfConditionActivatedAbility' and len(args) == 4 and args[0].strip() == 'Zone.BATTLEFIELD':
             return {'class': 'LimitedTimesPerTurnActivatedAbility', 'java': cls, 'effects': [self.effect(args[1])],
@@ -7246,7 +7265,13 @@ class Translator:
                 return {'class': 'ChosenColorManaAbility', 'java': cls, 'amount': int(n.group(1)), 'land_abilities': True}
         if cls in ('ChooseABackgroundAbility', 'DoctorsCompanionAbility', 'CanBeYourCommanderAbility') and not args:
             return {'class': 'PartnerAbility', 'java': cls}
-        if cls in ('RulebreakerAbility', 'CommanderChooseColorAbility'):
+        if cls == 'KickerWithAnyNumberModesAbility' and len(args) == 1:
+            a = self.ability('new KickerAbility(' + args[0].strip() + ')')
+            if a.get('class') == 'KickerAbility':
+                a['java'] = cls
+                a['any_number_modes'] = True
+                return a
+        if cls == 'RulebreakerAbility' or cls == 'CommanderChooseColorAbility':
             return {'class': cls, 'java': cls}
         if cls == 'LicidAbility' and len(args) == 2:
             c1, c2 = self.cost(args[0]), self.cost(args[1])
@@ -8723,12 +8748,16 @@ class Translator:
             return trig({'e': 'combat_damage_to_player'}, [{'class': 'BecomesRenownedSourceEffect', 'amount': int(args[0])}],
                         condition={'c': 'not', 'x': {'c': 'source_renowned'}})
         # monstrosity N: an activated ability ({X} paid: N is X); "when this becomes monstrous" is a trigger of its own
-        if cls == 'MonstrosityAbility' and n == 2 and re.fullmatch(r'"(\{[^"]*\})+"', args[0].strip()) \
-                and (args[1].strip().isdigit() or args[1].strip() == 'Integer.MAX_VALUE'):
+        if cls == 'MonstrosityAbility' and n in (2, 4) and re.fullmatch(r'"(\{[^"]*\})+"', args[0].strip()) \
+                and (args[1].strip().isdigit() or args[1].strip() == 'Integer.MAX_VALUE') \
+                and (n == 2 or args[2].strip() == 'null' or (
+                    (adj := re.fullmatch(r'(\w+)\.instance', args[2].strip())) and adj.group(1) in COST_ADJUSTERS)):
             amount = {'v': 'x'} if args[1].strip() == 'Integer.MAX_VALUE' else int(args[1])
+            costs = [{'class': 'ManaCost', 'cost': args[0].strip()[1:-1]}]
+            if n == 4 and args[2].strip() != 'null':
+                costs.append(self.cost_adjuster(re.fullmatch(r'(\w+)\.instance', args[2].strip()).group(1)))
             return {'class': 'SimpleActivatedAbility', 'java': cls, 'targets': [],
-                    'cost': [{'class': 'ManaCost', 'cost': args[0].strip()[1:-1]}],
-                    'effects': [{'class': 'BecomeMonstrousSourceEffect', 'amount': amount}]}
+                    'cost': costs, 'effects': [{'class': 'BecomeMonstrousSourceEffect', 'amount': amount}]}
         # tribute N: as this enters, an opponent may put N +1/+1 counters on it
         if cls == 'TributeAbility' and n == 1 and args[0].isdigit():
             return {'class': 'EntersBattlefieldAbility', 'java': cls, 'effects': [{'class': 'TributeEffect', 'amount': int(args[0])}]}
@@ -9821,6 +9850,16 @@ class Translator:
         if cls == 'OneOrMoreMilledTriggeredAbility' and n in (2, 3):
             opt = n == 3 and flag(args[2])
             return out({'e': 'one_or_more_milled', 'filter': self.filter(args[0])}, args[1], opt)
+        if cls == 'CreatureConnivesTriggeredAbility' and n in (1, 2):
+            return out({'e': 'creature_connives'}, args[0], False, n == 2 and args[1] == 'SetTargetPointer.PERMANENT')
+        if cls == 'DealtDamageAttachedAndDiedTriggeredAbility' and n == 5 \
+                and args[3] in ('SetTargetPointer.NONE', 'SetTargetPointer.CARD', 'SetTargetPointer.PERMANENT'):
+            on = {'e': 'dealt_damage_attached_and_died', 'filter': self.filter(args[2])}
+            if args[3] == 'SetTargetPointer.PERMANENT':
+                on['target_creature'] = True
+            return out(on, args[0], flag(args[1]), args[3] == 'SetTargetPointer.CARD')
+        if cls == 'AttachedToCreatureSourceTriggeredAbility' and n == 2:
+            return out({'e': 'attached', 'who': '', 'source_only': True}, args[0], flag(args[1]))
         if cls == 'TurnedFaceUpAllTriggeredAbility' and len(args) == 5 and args[0].strip() == 'Zone.GRAVEYARD' \
                 and args[4].strip() in ('true', 'false'):
             a = triggered({'class': cls, 'java': cls, 'effects': [self.effect(args[1])], 'filter': self.filter(args[2]),

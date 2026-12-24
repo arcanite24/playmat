@@ -2868,8 +2868,17 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
         if cards::cant_activate(game, seat, id, i) {
             continue;
         }
-        // cycling works from hand, everything else on the battlefield
-        if a.from_hand() != (o.zone == Zone::Hand) || a.from_graveyard() != (o.zone == Zone::Graveyard) {
+        // cycling works from hand, graveyard abilities from graveyard (or listed zones), everything else on battlefield
+        let in_zone = match a {
+            AbilityDef::GraveyardActivatedAbility { zones, .. } if !zones.is_empty() => zones.iter().any(|z| {
+                matches!(
+                    (z.as_str(), o.zone),
+                    ("BATTLEFIELD", Zone::Battlefield) | ("GRAVEYARD", Zone::Graveyard) | ("EXILED", Zone::Exile)
+                )
+            }),
+            _ => a.from_hand() == (o.zone == Zone::Hand) && a.from_graveyard() == (o.zone == Zone::Graveyard),
+        };
+        if !in_zone {
             continue;
         }
         if matches!(a, AbilityDef::ForecastAbility { .. })
@@ -2881,6 +2890,11 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
         }
         if let AbilityDef::GraveyardActivatedAbility { condition, .. } = a {
             if !game.condition_holds(condition.as_ref(), seat, id) {
+                continue;
+            }
+        }
+        if let AbilityDef::ChannelAbility { condition: Some(c), .. } = a {
+            if !game.condition_holds(Some(c), seat, id) {
                 continue;
             }
         }
@@ -3122,6 +3136,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             !perms.is_empty() || !cards.is_empty()
         }
         CostDef::DiscardSourceCost => o.zone == Zone::Hand,
+        CostDef::RevealSourceFromHandCost => o.zone == Zone::Hand && o.owner == seat,
         CostDef::DiscardHandCost => true,
         // either one (`OrCost`)
         CostDef::OrCost { costs } => costs.iter().any(|c| or_cost_payable_att(game, seat, id, c, attached)),
@@ -7475,7 +7490,14 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     let mut modes: Vec<usize> = Vec::new();
     let n = def.spell.modes.len();
     if n > 1 {
-        let (min, mut max) = if entwined { (n, n) } else { (def.spell.min_modes, def.spell.max_modes) };
+        let (mut min, mut max) = if entwined { (n, n) } else { (def.spell.min_modes, def.spell.max_modes) };
+        if !entwined
+            && def.abilities.iter().any(|a| matches!(a, AbilityDef::KickerAbility { any_number_modes: true, .. }))
+            && game.stack.last().is_some_and(|t| t.kicked)
+        {
+            min = 0;
+            max = n;
+        }
         // `Modes.getMaxModes`: more modes while the condition holds
         if !entwined {
             if let Some((more, c)) = &def.spell.more_modes {
@@ -9818,6 +9840,27 @@ fn connive_replaced(game: &mut Game, o: ObjId, seat: Seat) -> bool {
     cards::replace_event(game, &mut ev, 0)
 }
 
+fn creature_connived(game: &mut Game, o: ObjId, seat: Seat) {
+    let is_creature = if game.obj(o).zone == Zone::Battlefield {
+        game.has_type(o, CardType::Creature)
+    } else {
+        game.obj(o).lki_def.as_ref().unwrap_or(&game.obj(o).def).is(CardType::Creature)
+    };
+    if !is_creature {
+        return;
+    }
+    let sources = game.trigger_sources();
+    let fired = game.triggers(sources, |_, _, you, t| matches!(t, Trigger::CreatureConnives) && you == seat);
+    let oz = game.obj(o).zcc;
+    for mut t in fired {
+        if set_target_pointer(game, &t) {
+            t.targets = vec![vec![Target::Obj(o)]];
+            t.target_zcc = vec![vec![oz]];
+        }
+        game.pending.push(t);
+    }
+}
+
 /// Waterbend N: up to N untapped artifacts and creatures you control chosen (`TargetControlledPermanent(0, N)`,
 /// `Player.choose`) and tapped. How many were tapped; None: stopped.
 fn waterbend(game: &mut Game, d: &mut dyn Decider, seat: Seat, amount: u32) -> Option<u32> {
@@ -11150,6 +11193,13 @@ fn pay_cost_att(
         }
         // `RevealDragonFromHandCost.pay`: a `TargetCardInHand(0, 1)` of Dragons, then whether one was revealed or a
         // Dragon is controlled (the spell's kicked flag, read by `RevealedOrControlledDragonCondition`)
+        CostDef::RevealSourceFromHandCost => {
+            if game.obj(id).zone != Zone::Hand || game.obj(id).owner != seat {
+                return false;
+            }
+            let zcc = game.obj(id).zcc;
+            game.revealed.push(crate::state::Revealed { source: id, zcc, paren: false, cards: vec![(id, Zone::Hand)] });
+        }
         CostDef::RevealDragonFromHandCost => {
             let hand = game.player(seat).hand.clone();
             let possible: Vec<ObjId> =
@@ -11510,6 +11560,7 @@ fn cost_text(c: &CostDef) -> String {
         }
         CostDef::DiscardSourceCost => "discard it".into(),
         CostDef::DiscardHandCost => "discard your hand".into(),
+        CostDef::RevealSourceFromHandCost => "reveal it from your hand".into(),
         CostDef::SacrificeTargetCost { filter, amount } => {
             format!("sacrifice {}", filter_phrase(filter, *amount, false))
         }
@@ -19581,6 +19632,7 @@ fn apply_each_effect(
                 if there && n > 0 {
                     add_counters_by(game, o, "+1/+1", n as i32, Some(controller));
                 }
+                creature_connived(game, o, p);
             }
             EffectDef::TributeEffect { amount } => {
                 // the permanent entering, and the one opponent (`TargetOpponent` is asked only with more)
@@ -24759,6 +24811,7 @@ fn apply_each_effect(
                     if n > 0 && game.obj(o).zone == Zone::Battlefield && game.obj(o).zcc == zcc {
                         put_counters(game, o, "+1/+1", n, p);
                     }
+                    creature_connived(game, o, p);
                 }
             }
             EffectDef::BecomeMonstrousSourceEffect { amount } => {
