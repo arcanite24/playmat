@@ -2060,6 +2060,8 @@ class Translator:
             return {'v': 'source_mutated_count'}
         if arg == 'ControllerLifeCount.instance':
             return {'v': 'controller_life'}
+        if (m := re.fullmatch(r'new ControllerLifeDividedValue\((\d+)\)', arg)) and int(m.group(1)) > 0:
+            return {'v': 'controller_life_divided', 'divisor': int(m.group(1))}
         if arg in COUNT_FILTERS:
             return {'v': 'permanents', 'filter': [dict(p) for p in COUNT_FILTERS[arg]]}
         if arg == 'CardTypesInGraveyardCount.ALL':
@@ -3110,13 +3112,24 @@ class Translator:
         # `new Mana(ManaType.GREEN, 2)` (Find the Path's granted "{T}: Add {G}{G}")
         if not m and (t := re.fullmatch(r'new Mana\(\s*ManaType\.(WHITE|BLUE|BLACK|RED|GREEN|COLORLESS)\s*,\s*(\d+)\s*\)', mana)):
             m = re.fullmatch(r'(\w+) (\d+)', t.group(1).capitalize() + ' ' + t.group(2))
-        if not m:
-            return None
-        n = int(m.group(2))
-        if m.group(1) == 'Colorless':
+        if m:
+            color, n = m.group(1), int(m.group(2))
+        else:
+            fixed = self.java_mana(mana)
+            if fixed is None:
+                return None
+            colors = [i for i, amount in enumerate(fixed['colored']) if amount]
+            if fixed['colorless'] and not colors:
+                color, n = 'Colorless', fixed['colorless']
+            elif not fixed['colorless'] and len(colors) == 1:
+                color, n = 'WUBRG'[colors[0]], fixed['colored'][colors[0]]
+                color = {'W': 'White', 'U': 'Blue', 'B': 'Black', 'R': 'Red', 'G': 'Green'}[color]
+            else:
+                return None
+        if color == 'Colorless':
             out = {'class': 'ColorlessManaAbility', 'amount': n}
         else:
-            out = {'class': 'ColoredManaAbility', 'color': COLOR_LETTERS[m.group(1)], 'amount': n}
+            out = {'class': 'ColoredManaAbility', 'color': COLOR_LETTERS[color], 'amount': n}
         if cost != 'new TapSourceCost()':
             out['cost'], out['no_tap'] = [self.cost(cost)], True
         if net is not None:
@@ -3139,6 +3152,9 @@ class Translator:
                 out['colorless'] = n
             else:
                 out['colored']['WUBRG'.index(COLOR_LETTERS[k])] = n
+            return out
+        if (m := re.fullmatch(r'new Mana\(ColoredManaSymbol\.([WUBRG])(?:,(\d+))?\)', e)):
+            out['colored']['WUBRG'.index(m.group(1))] = int(m.group(2) or 1)
             return out
         if (m := re.fullmatch(r'new Mana\((\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)\)', e)):
             v = [int(x) for x in m.groups()]

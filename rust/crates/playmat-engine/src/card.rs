@@ -2450,6 +2450,10 @@ pub enum Value {
     SourceMutatedCount,
     /// the controller's life total (`ControllerLifeCount`)
     ControllerLife,
+    /// the controller's life divided by `divisor` (`ControllerLifeDividedValue`)
+    ControllerLifeDivided {
+        divisor: i32,
+    },
     /// the total power of the permanents of the filter
     TotalPower {
         filter: Filter,
