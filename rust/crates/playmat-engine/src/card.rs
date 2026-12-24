@@ -2450,6 +2450,10 @@ pub enum Value {
     SourceMutatedCount,
     /// the controller's life total (`ControllerLifeCount`)
     ControllerLife,
+    /// the controller's life divided by `divisor` (`ControllerLifeDividedValue`)
+    ControllerLifeDivided {
+        divisor: i32,
+    },
     /// the total power of the permanents of the filter
     TotalPower {
         filter: Filter,
@@ -2805,6 +2809,9 @@ pub enum EffectDef {
         /// another token created with these (`withAdditionalTokens`)
         #[serde(default)]
         also: Option<TokenDef>,
+        /// the other token types created by `withAdditionalTokens` (kept separate from `also` for old card JSON)
+        #[serde(default)]
+        additional_tokens: Vec<TokenDef>,
         /// then this Equipment is attached to it (`CreateTokenAttachSourceEffect`); true: if its controller wants
         #[serde(default)]
         attach_source: Option<bool>,
@@ -4008,6 +4015,8 @@ pub enum EffectDef {
     /// a static: all creatures able to block the attacking creature this is attached to do so
     /// (`MustBeBlockedByAllAttachedEffect`: Noble Quarry)
     MustBeBlockedByAllAttachedEffect,
+    /// the creature this is attached to must be blocked if able (`MustBeBlockedByAtLeastOneAttachedEffect`)
+    MustBeBlockedByAtLeastOneAttachedEffect,
     /// flip a coin, calling it (`PlayerImpl.flipCoin`, winnable): `won` if you win the flip, else `lost`
     FlipCoinEffect {
         won: Vec<EffectDef>,
@@ -7222,6 +7231,8 @@ pub enum AbilityDef {
         opponent: bool,
         #[serde(default)]
         any_type: bool,
+        #[serde(default)]
+        filter: Option<Filter>,
         #[serde(default)]
         cost: Vec<CostDef>,
         #[serde(default)]

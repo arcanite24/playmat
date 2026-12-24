@@ -1186,6 +1186,8 @@ def predicate(text, subtypes):
         names = [re.fullmatch(r'new AbilityPredicate\((\w+)\.class\)', x) for x in xs]
         if all(names) and names[0].group(1) == 'CyclingAbility' and all(n.group(1) in LANDCYCLING for n in names[1:]):
             return {'p': 'ability_class', 'class': 'CyclingAbility'}
+    if (m := re.fullmatch(r'new AbilityPredicate\((\w+)\.class\)', text)):
+        return {'p': 'ability_class', 'class': m.group(1)}
     if (m := re.fullmatch(r'CardType\.(\w+)\.getPredicate\(\)', text)):
         return type_pred(m.group(1))
     if (m := re.fullmatch(r'SubType\.(\w+)\s*\.getPredicate\(\)', text)) and m.group(1) in subtypes:
@@ -1436,6 +1438,28 @@ def filter_object(cls, args, adds, subtypes):
     return preds
 
 
+def custom_filter_object(source, cls, subtypes):
+    """Recognize two custom filter match overrides that reduce to existing engine predicates."""
+    m = re.search(r'(?m)^(?:public\s+)?(?:final\s+)?class\s+' + re.escape(cls)
+                  + r'\s+extends\s+(\w+)\s*\{([\s\S]*?)(?=^\})', source)
+    if not m or m.group(1) not in FILTER_CLASSES:
+        return None
+    base, body = m.group(1), m.group(2)
+    if base == 'FilterAttackingCreature' and all(s in body for s in (
+            'super.match(permanent, playerId, source, game)', 'game.getCombat().getGroups()',
+            'group.getAttackers()', 'attacker.equals(permanent.getId())',
+            'group.getDefenderId()', 'defenderId.equals(playerId)')):
+        return [dict(p) for p in FILTER_CLASSES['FilterCreatureAttackingYou']]
+    compact = re.sub(r'\s+', '', body)
+    if base == 'FilterTeamPermanent' and 'super.match(permanent,playerId,source,game)' in compact \
+            and 'source.getSourceId().equals(permanent.getId())' in compact \
+            and (subtype := re.search(r'permanent\.hasSubtype\(SubType\.(\w+),game\)', compact)) \
+            and subtype.group(1) in subtypes:
+        return [dict(p) for p in FILTER_CLASSES[base]] + [{'p': 'or', 'xs': [
+            {'p': 'not', 'x': {'p': 'another'}}, {'p': 'subtype', 's': subtypes[subtype.group(1)]}]}]
+    return None
+
+
 ANY_OTHER_TARGET = [{'p': 'any_other_target'}]
 # a `FilterAnyTarget` with nothing added
 ANY_TARGET_PLAIN = [{'p': 'any_target_plain'}]
@@ -1504,7 +1528,7 @@ def declared_filters_into(out, source, subtypes):
         flags=re.S,
     )
     # (a wildcard type too: `FilterObject<?>`, Argentum Masticore and Spectrum Sentinel)
-    for m in re.finditer(r'static (?:final |private |public |protected )*(?:\w+(?:<[\w<>?, ]*>)?) (\w+)\s*=\s*new (Filter\w+)(?:<[\w<>?, ]*>)?\((.*?)\);', whole, re.S):
+    for m in re.finditer(r'(?:(?:static|final|private|public|protected) )*(?:\w+(?:<[\w<>?, ]*>)?) (\w+)\s*=\s*new ((?:Filter\w+|\w+Filter))(?:<[\w<>?, ]*>)?\((.*?)\);', whole, re.S):
         name, cls, args = m.group(1), m.group(2), split_args(canonical(m.group(3)))
         if name in out:
             continue
@@ -1619,7 +1643,7 @@ def declared_filters_into(out, source, subtypes):
                 [{'p': 'or', 'xs': [{'p': 'not', 'x': {'p': 'another'}}, {'p': 'and', 'xs': out[args[0].strip()]}]}]
             continue
         try:
-            out[name] = filter_object(cls, args, adds, subtypes)
+            out[name] = custom_filter_object(whole, cls, subtypes) or filter_object(cls, args, adds, subtypes)
         except Unsupported as e:
             out[name] = e
     return out
@@ -2060,6 +2084,8 @@ class Translator:
             return {'v': 'source_mutated_count'}
         if arg == 'ControllerLifeCount.instance':
             return {'v': 'controller_life'}
+        if (m := re.fullmatch(r'new ControllerLifeDividedValue\((\d+)\)', arg)) and int(m.group(1)) > 0:
+            return {'v': 'controller_life_divided', 'divisor': int(m.group(1))}
         if arg in COUNT_FILTERS:
             return {'v': 'permanents', 'filter': [dict(p) for p in COUNT_FILTERS[arg]]}
         if arg == 'CardTypesInGraveyardCount.ALL':
@@ -2238,6 +2264,10 @@ class Translator:
     def condition(self, arg):
         """a condition argument: a known instance, a field of the card, or `new XCondition(…)`"""
         arg = canonical(arg)
+        if arg == 'AttachedAttackingCondition.instance':
+            return {'c': 'card', 'handler': 'AttachedAttackingCondition'}
+        if arg == 'SourceIsRingBearerCondition.instance':
+            return {'c': 'source_matches', 'filter': [{'p': 'ring_bearer'}]}
         if arg in CONDITIONS:
             return CONDITIONS[arg]
         if arg in self.conditions:
@@ -3106,13 +3136,24 @@ class Translator:
         # `new Mana(ManaType.GREEN, 2)` (Find the Path's granted "{T}: Add {G}{G}")
         if not m and (t := re.fullmatch(r'new Mana\(\s*ManaType\.(WHITE|BLUE|BLACK|RED|GREEN|COLORLESS)\s*,\s*(\d+)\s*\)', mana)):
             m = re.fullmatch(r'(\w+) (\d+)', t.group(1).capitalize() + ' ' + t.group(2))
-        if not m:
-            return None
-        n = int(m.group(2))
-        if m.group(1) == 'Colorless':
+        if m:
+            color, n = m.group(1), int(m.group(2))
+        else:
+            fixed = self.java_mana(mana)
+            if fixed is None:
+                return None
+            colors = [i for i, amount in enumerate(fixed['colored']) if amount]
+            if fixed['colorless'] and not colors:
+                color, n = 'Colorless', fixed['colorless']
+            elif not fixed['colorless'] and len(colors) == 1:
+                color, n = 'WUBRG'[colors[0]], fixed['colored'][colors[0]]
+                color = {'W': 'White', 'U': 'Blue', 'B': 'Black', 'R': 'Red', 'G': 'Green'}[color]
+            else:
+                return None
+        if color == 'Colorless':
             out = {'class': 'ColorlessManaAbility', 'amount': n}
         else:
-            out = {'class': 'ColoredManaAbility', 'color': COLOR_LETTERS[m.group(1)], 'amount': n}
+            out = {'class': 'ColoredManaAbility', 'color': COLOR_LETTERS[color], 'amount': n}
         if cost != 'new TapSourceCost()':
             out['cost'], out['no_tap'] = [self.cost(cost)], True
         if net is not None:
@@ -3135,6 +3176,9 @@ class Translator:
                 out['colorless'] = n
             else:
                 out['colored']['WUBRG'.index(COLOR_LETTERS[k])] = n
+            return out
+        if (m := re.fullmatch(r'new Mana\(ColoredManaSymbol\.([WUBRG])(?:,(\d+))?\)', e)):
+            out['colored']['WUBRG'.index(m.group(1))] = int(m.group(2) or 1)
             return out
         if (m := re.fullmatch(r'new Mana\((\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)\)', e)):
             v = [int(x) for x in m.groups()]
@@ -3210,7 +3254,7 @@ class Translator:
                     out['cost'], out['no_tap'] = cost, True
                 return out
             if k['k'] == 'any_one_color' and not no_tap:
-                return None
+                return {'class': 'AnyColorManaAbility', 'amount': k['amount'], 'cost': cost, 'no_tap': False}
             return {'class': 'ManaAbility', 'make': k, 'cost': cost, 'no_tap': no_tap}
         # "{1}: Add one mana of any color. Activate only once each turn."
         if cls == 'LimitedTimesPerTurnActivatedManaAbility' and len(args) in (2, 3) and (k := make(args[0])):
@@ -3754,16 +3798,17 @@ class Translator:
                 raise Unsupported('setCanWorksOnStackOnly on ' + e.get('class'))
             e['stack_only'] = True
             return e
-        m = re.fullmatch(r'(new CreateTokenEffect\(.*\))\.withAdditionalTokens\((new \w+Token\(\))\)', self.strip_setters(expr), re.S)
+        m = re.fullmatch(r'(new CreateTokenEffect\(.*\))\.withAdditionalTokens\((.*)\)', self.strip_setters(expr), re.S)
         if m and balanced(m.group(1)):
-            e = self.effect(m.group(1))
-            e['also'] = self.value('token', m.group(2))
-            return e
-        # (two or more more tokens enter in `CreateTokenEvent`'s `HashMap` order, which isn't the order written:
-        # Trostani's Summoner's three tokens; left out)
-        if re.fullmatch(r'new CreateTokenEffect\(.*\)\.withAdditionalTokens\(.*,.*\)', canonical(self.strip_setters(expr)),
-                        re.S):
-            raise Unsupported('CreateTokenEffect with two or more additional tokens (unordered)')
+            additional = split_args(m.group(2))
+            if additional and all(re.fullmatch(r'new \w+Token\(\)', token.strip()) for token in additional):
+                e = self.effect(m.group(1))
+                tokens = [self.value('token', token.strip()) for token in additional]
+                e['also'] = tokens[0]
+                if len(tokens) > 1:
+                    e['additional_tokens'] = tokens[1:]
+                return e
+            raise Unsupported('CreateTokenEffect with unsupported additional tokens')
         # `new DoIfCostPaid(…).addEffect(…)`: more effects if it's paid
         m = re.fullmatch(r'(new DoIfCostPaid\(.*\))\.addEffect\((new .*)\)', self.strip_setters(expr), re.S)
         if m and balanced(m.group(1)):
@@ -3774,6 +3819,12 @@ class Translator:
         m = re.fullmatch(r'new ConditionalRequirementEffect\(new AttacksIfAbleSourceEffect\(Duration\.WhileOnBattlefield(?:,(?:true|false))?\),(.*?)(?:,"[^"]*")?\)', canonical(self.strip_setters(expr)), re.S)
         if m:
             return {'class': 'AttacksIfAbleSourceEffect', 'condition': self.condition(m.group(1))}
+        m = re.fullmatch(r'new ConditionalRequirementEffect\((.*)\)', self.strip_setters(expr), re.S)
+        if m and balanced(self.strip_setters(expr)):
+            args = split_args(m.group(1))
+            if len(args) in (2, 3) and args[0].strip().startswith('new '):
+                return {'class': 'ConditionalContinuousEffect', 'effect': self.effect(args[0]),
+                        'condition': self.condition(args[1])}
         if re.fullmatch(r'new AttacksIfAbleSourceEffect\(Duration\.WhileOnBattlefield(?:,(?:true|false))?\)', canonical(self.strip_setters(expr))):
             return {'class': 'AttacksIfAbleSourceEffect'}
         if expr.strip() == 'PlayFromGraveyardControllerEffect.playLands()':
@@ -4419,6 +4470,8 @@ class Translator:
         if cls in ('TapEnchantedEffect', 'DontUntapInControllersUntapStepEnchantedEffect') and len(args) <= 1:
             return {'class': cls}
         if cls in ('DiscardHandDrawSameNumberSourceEffect', 'MustBeBlockedByAtLeastOneSourceEffect') and not args:
+            return {'class': cls}
+        if cls == 'MustBeBlockedByAtLeastOneAttachedEffect' and not args:
             return {'class': cls}
         if cls == 'MustBeBlockedByAtLeastOneSourceEffect' and [a.strip() for a in args] == ['Duration.WhileOnBattlefield']:
             return {'class': cls}
@@ -6864,6 +6917,19 @@ class Translator:
         cls, args = obj
         if cls in KEYWORDS and not args:
             return {'class': cls}
+        if cls == 'AlternativeCostSourceAbility':
+            if len(args) == 1:
+                try:
+                    costs, condition = [self.cost(args[0])], None
+                except Unsupported:
+                    costs, condition = [], self.condition(args[0])
+            elif len(args) in (2, 3) and (len(args) == 2 or args[2].strip() == 'null'
+                                           or args[2].strip().startswith('"')):
+                costs = [] if args[0].strip() == 'null' else [self.cost(args[0])]
+                condition = None if args[1].strip() == 'null' else self.condition(args[1])
+            else:
+                raise Unsupported('ability ' + cls)
+            return {'class': cls, 'java': cls, 'costs': costs, 'condition': condition}
         # companion: a special action from outside the game (the sideboard's companion), which games without one
         # never offer (`CompanionAbility.canActivate`); its condition is only checked as the deck is built
         if cls == 'CompanionAbility' and len(args) == 1:
@@ -6982,11 +7048,12 @@ class Translator:
             return {'class': cls, 'java': cls, 'filter': self.filter(args[1])}
         # Exotic Orchard, Fellwar Stone, Naga Vitalist: "Add one mana of any color (type) that a land you control (an
         # opponent controls) could produce"
-        if cls == 'AnyColorLandsProduceManaAbility' and len(args) in (1, 2) \
+        if cls == 'AnyColorLandsProduceManaAbility' and len(args) in (1, 2, 3) \
                 and args[0].strip() in ('TargetController.YOU', 'TargetController.OPPONENT') \
                 and (len(args) == 1 or args[1].strip() in ('true', 'false')):
             return {'class': cls, 'java': cls, 'opponent': args[0].strip() == 'TargetController.OPPONENT',
-                    'any_type': len(args) == 2 and args[1].strip() == 'false'}
+                    'any_type': len(args) >= 2 and args[1].strip() == 'false',
+                    **({'filter': self.filter(args[2])} if len(args) == 3 else {})}
         # Command Tower, Arcane Signet: no commander in a duel, so it makes nothing (the engine's)
         if cls == 'AddEachControlledColorManaAbility' and not args:
             return {'class': cls, 'java': cls}

@@ -4881,6 +4881,13 @@ impl Game {
                 // (`getSourcePermanentOrLKI`: as it last was on the battlefield, once it's gone)
                 Value::SourceMutatedCount => self.obj(source).merged.len() as i32,
                 Value::ControllerLife => self.player(you).life,
+                Value::ControllerLifeDivided { divisor } => {
+                    if *divisor > 0 {
+                        self.player(you).life / divisor
+                    } else {
+                        0
+                    }
+                }
                 Value::TotalPower { filter } => self
                     .battlefield
                     .iter()
