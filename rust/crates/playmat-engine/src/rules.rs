@@ -1413,6 +1413,13 @@ fn end_step(game: &mut Game, step: Step) {
         game.combat_groups.clear();
         game.requirements.retain(|r| !r.end_of_combat);
         game.no_combat_damage.retain(|(_, _, eoc)| !*eoc);
+        game.boosts_eoc.clear();
+        game.grants_eoc.clear();
+        for (id, def) in std::mem::take(&mut game.eoc_defs) {
+            if game.obj(id).zone == Zone::Battlefield {
+                game.obj_mut(id).def = def;
+            }
+        }
         for id in Arc::clone(&game.battlefield).iter().copied() {
             let o = game.obj(id);
             if o.attacking.is_some()
@@ -15044,7 +15051,7 @@ fn refresh_land_types(game: &mut Game) {
     // combat damage to a player, draw a card"): Java adds it to the permanent, so it triggers like its own (an
     // activated one too, activated like its own: Retraction Helix's "{T}: Return target nonland permanent …")
     // (a mana ability too: Song of Freyalise's "{T}: Add one mana of any color" until your next turn)
-    for g in game.grants.iter() {
+    for g in game.grants.iter().chain(game.grants_eoc.iter()) {
         if (matches!(g.ability, AbilityDef::TriggeredAbility { .. } | AbilityDef::SimpleActivatedAbility { .. })
             || g.ability.mana().is_some())
             && game.obj(g.target).zone == Zone::Battlefield
@@ -16570,7 +16577,12 @@ fn apply_each_effect(
                 let (o, _) = source;
                 if game.obj(o).zone == Zone::Battlefield {
                     boost(game, o, *power, *toughness, *duration);
-                    if let Some(b) = Arc::make_mut(&mut game.boosts).last_mut() {
+                    let last = if *duration == Duration::EndOfCombat {
+                        game.boosts_eoc.last_mut()
+                    } else {
+                        Arc::make_mut(&mut game.boosts).last_mut()
+                    };
+                    if let Some(b) = last {
                         b.noncreature_too = true;
                     }
                     until_next_turn(game, *duration, controller);
@@ -22046,8 +22058,13 @@ fn apply_each_effect(
                 if game.obj(src).zone == Zone::Battlefield {
                     let old = game.obj(src).def.clone();
                     let def = becomes_creature(&old, token, *retain);
+                    if *duration == Duration::EndOfCombat && !game.eoc_defs.iter().any(|(x, _)| *x == src) {
+                        game.eoc_defs.push((src, old.clone()));
+                    }
                     let o = game.obj_mut(src);
-                    if *duration == Duration::EndOfTurn {
+                    if *duration == Duration::EndOfCombat {
+                        // restored by `game.eoc_defs` at end of combat or on leaving
+                    } else if *duration == Duration::EndOfTurn {
                         if o.until_end_of_turn_def.is_none() {
                             o.until_end_of_turn_def = Some(old);
                         }
@@ -24647,6 +24664,15 @@ fn apply_each_effect(
                 if game.obj(source.0).zone == Zone::Battlefield && game.obj(source.0).zcc == source.1 {
                     if *duration == Duration::EndOfTurn {
                         grant(game, source.0, ability);
+                    } else if *duration == Duration::EndOfCombat {
+                        let zcc = source.1;
+                        game.grants_eoc.push(Grant {
+                            target: source.0,
+                            zcc,
+                            ability: (**ability).clone(),
+                            until_end_of_turn: false,
+                            until_turn_of: None,
+                        });
                     } else if *duration == Duration::WhileOnBattlefield {
                         // for as long as it stays on the battlefield (Flame-Wreathed Phoenix's haste)
                         let zcc = source.1;
@@ -27200,7 +27226,7 @@ fn until_next_turn(game: &mut Game, duration: Duration, controller: Seat) {
 
 fn boost(game: &mut Game, target: ObjId, power: i32, toughness: i32, duration: Duration) {
     let zcc = game.obj(target).zcc;
-    Arc::make_mut(&mut game.boosts).push(Boost {
+    let entry = Boost {
         target,
         zcc,
         power,
@@ -27209,7 +27235,12 @@ fn boost(game: &mut Game, target: ObjId, power: i32, toughness: i32, duration: D
         until_turn_of: None,
         noncreature_too: false,
         switch: false,
-    });
+    };
+    if duration == Duration::EndOfCombat {
+        game.boosts_eoc.push(entry);
+    } else {
+        Arc::make_mut(&mut game.boosts).push(entry);
+    }
 }
 
 /// A permanent enters: under `controller`, tapped if it says so, with what its "enters with" abilities give it; then
@@ -31856,7 +31887,7 @@ pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
     }
     // Gingerbrute: creatures of a filter can't block it this turn
     let a = game.obj(attacker);
-    if game.grants.iter().any(|g| {
+    if game.grants.iter().chain(game.grants_eoc.iter()).any(|g| {
         g.target == attacker
             && g.zcc == a.zcc
             && matches!(&g.ability, AbilityDef::CantBeBlockedByAbility { filter }
@@ -33187,6 +33218,13 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     }
     if game.grants.iter().any(|g| g.until_end_of_turn) {
         Arc::make_mut(&mut game.grants).retain(|g| !g.until_end_of_turn);
+    }
+    game.boosts_eoc.clear();
+    game.grants_eoc.clear();
+    for (id, def) in std::mem::take(&mut game.eoc_defs) {
+        if game.obj(id).zone == Zone::Battlefield {
+            game.obj_mut(id).def = def;
+        }
     }
     game.eot_effects.clear();
     game.blocks_if_able_eot.clear();

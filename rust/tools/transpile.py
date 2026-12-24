@@ -79,10 +79,10 @@ EFFECTS = {
     'GainLifeEffect': [('amount', 'int'), (None, 'string')],
     'DestroyTargetEffect': [],
     'CounterTargetEffect': [],
-    'BoostTargetEffect': [('power', 'int'), ('toughness', 'int'), ('duration', 'duration')],
+    'BoostTargetEffect': [('power', 'int'), ('toughness', 'int'), ('duration', 'duration_eoc')],
     'SwitchPowerToughnessSourceEffect': [('duration', 'duration')],
     'SwitchPowerToughnessTargetEffect': [('duration', 'duration')],
-    'BoostSourceEffect': [('power', 'int'), ('toughness', 'int'), ('duration', 'duration'), (None, 'string')],
+    'BoostSourceEffect': [('power', 'int'), ('toughness', 'int'), ('duration', 'duration_eoc'), (None, 'string')],
     'BoostControlledEffect': [('power', 'int'), ('toughness', 'int'), ('duration', 'duration'), ('filter', 'filter'),
                               ('exclude_source', 'bool')],
     'AddCountersSourceEffect': [('counter', 'counter')],
@@ -100,7 +100,7 @@ EFFECTS = {
     'GainAbilityControlledEffect': [('ability', 'ability'), ('duration', 'duration'), ('filter', 'filter'),
                                     ('exclude_source', 'bool')],
     'GainAbilityTargetEffect': [('ability', 'ability'), ('duration', 'duration')],
-    'GainAbilitySourceEffect': [('ability', 'ability'), ('duration', 'duration')],
+    'GainAbilitySourceEffect': [('ability', 'ability'), ('duration', 'duration_eoc')],
     'LoseAbilityAllEffect': [('ability', 'ability'), ('duration', 'duration'), ('filter', 'filter')],
     'ConditionalContinuousEffect': [('effect', 'effect'), ('condition', 'condition'), (None, 'string')],
     'SetBasePowerToughnessSourceEffect': [('count', 'count')],
@@ -2601,6 +2601,11 @@ class Translator:
         elif kind == 'no_pointer':
             if arg == 'SetTargetPointer.NONE':
                 return None
+        elif kind == 'duration_eoc':
+            if arg == 'Duration.EndOfCombat':
+                return 'EndOfCombat'
+            if arg in DURATIONS:
+                return DURATIONS[arg]
         elif kind == 'duration':
             if arg in DURATIONS:
                 return DURATIONS[arg]
@@ -5083,8 +5088,9 @@ class Translator:
                 raise Unsupported('becomes creature retaining ' + retain)
             # `Duration.Custom`: the source as it was (`affectedObjectList`) until it leaves, as a resolved
             # "while on the battlefield"
-            duration = 'WhileOnBattlefield' if args[2].strip() == 'Duration.Custom' else self.value('duration', args[2].strip())
-            if duration not in ('EndOfTurn', 'WhileOnBattlefield'):
+            duration = 'WhileOnBattlefield' if args[2].strip() == 'Duration.Custom' else (
+                'EndOfCombat' if args[2].strip() == 'Duration.EndOfCombat' else self.value('duration', args[2].strip()))
+            if duration not in ('EndOfTurn', 'EndOfCombat', 'WhileOnBattlefield'):
                 raise Unsupported('becomes creature ' + args[2])
             return {'class': cls, 'token': self.creature_token(args[0]), 'retain': retain != 'null',
                     'duration': duration}
@@ -13571,6 +13577,9 @@ def granted_rules(card):
             g['rule'] = 'W' + m.group(1)[1:]
         elif g.get('class') == 'TriggeredAbility' and not quotes \
                 and (m := re.search(r'[Uu]ntil your next turn, ((?:whenever|when) [^.<"]*\.)', rule or '')):
+            g['rule'] = m.group(1)[0].upper() + m.group(1)[1:]
+        elif g.get('class') == 'TriggeredAbility' and not quotes \
+                and (m := re.search(r'unless you pay \{[^}]+\}, ((?:whenever|when) [^.<"]*\.)', rule or '')):
             g['rule'] = m.group(1)[0].upper() + m.group(1)[1:]
         elif g.get('class') == 'TriggeredAbility' and not quotes \
                 and (m := re.search(r'\{this\} gains ((?:Whenever|When) [^.<"]*\.)(?: until end of turn\.)?$', rule or '')):

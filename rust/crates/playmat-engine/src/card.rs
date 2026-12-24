@@ -432,6 +432,7 @@ fn default_true() -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Duration {
     EndOfTurn,
+    EndOfCombat,
     WhileOnBattlefield,
     WhileOnStack,
     UntilYourNextTurn,
