@@ -27,8 +27,5 @@ fn ability_has_tap(ab: &AbilityDef) -> bool {
             return true;
         }
     }
-    if ab.mana().is_some() && ab.taps_source() {
-        return true;
-    }
-    false
+    ab.mana().is_some() && ab.taps_source()
 }
