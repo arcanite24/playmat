@@ -804,6 +804,8 @@ pub enum Trigger {
     TemptedByRingGraveyard,
     /// `TheRingTemptsYouChooseAnotherTriggeredAbility`: chose a Ring-bearer other than this
     TemptedByRingChooseAnother,
+    /// `WonCoinFlipControllerTriggeredAbility`: you win a coin flip
+    WonCoinFlip,
     /// `PlayerImpl.chooseRingBearer`: a creature is chosen as your Ring-bearer
     RingBearerChosen,
     /// `DethroneAbility`: attacks the player with the most life or tied for most life

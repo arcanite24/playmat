@@ -9058,6 +9058,10 @@ class Translator:
                 pointer = n == 4 and flag(args[3])
             return out({'e': 'attacks_all', 'filter': filt}, args[0], n >= 2 and flag(args[1]), pointer)
         # "when you sacrifice {this}": a sacrifice of the source itself (`SACRIFICED_PERMANENT` naming it)
+        if cls == 'WonCoinFlipControllerTriggeredAbility' and n in (1, 2):
+            return out({'e': 'won_coin_flip'}, args[0], n == 2 and flag(args[1]))
+        if cls == 'WonCoinFlipControllerTriggeredAbility' and n == 3 and args[0] == 'Zone.BATTLEFIELD':
+            return out({'e': 'won_coin_flip'}, args[1], flag(args[2]))
         if cls == 'TheRingTemptsYouTriggeredAbility' and n == 1:
             return out({'e': 'tempted_by_ring'}, args[0])
         if cls == 'TheRingTemptsYouTriggeredAbility' and n == 3 and args[0] in ('Zone.BATTLEFIELD', 'Zone.GRAVEYARD'):

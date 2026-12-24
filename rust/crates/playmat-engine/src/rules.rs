@@ -24392,6 +24392,15 @@ fn apply_each_effect(
                     let outcome = if result == chosen { "won" } else { "lost" };
                     log::inform(game, format!("{} {} the flip{}", p, outcome, from));
                 }
+                if result == chosen {
+                    let sources = game.trigger_sources();
+                    let fired = game.triggers(sources, |g, src, you, t| {
+                        you == controller
+                            && matches!(t, Trigger::WonCoinFlip)
+                            && g.obj(src).zone == Zone::Battlefield
+                    });
+                    game.pending.extend(fired);
+                }
                 let effects = if result == chosen { won } else { lost };
                 apply_effects(game, d, item, effects, legal, source);
             }
