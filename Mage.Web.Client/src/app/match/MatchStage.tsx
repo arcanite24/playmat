@@ -644,8 +644,11 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     () => (mixedOffBoardIds.length > 0 ? mixedOffBoardTargets(view, mixedOffBoardIds) : []),
     [view, mixedOffBoardIds],
   );
-  const mixedPromptKey = interaction.mode === 'target' && prompt?.kind === 'target' ? prompt.text : null;
+  // the server counts picks in the message ("... (selected 2 of 3)"), so the count is left out of the prompt's identity
+  const mixedPromptKey = interaction.mode === 'target' && prompt?.kind === 'target' ? prompt.text.replace(/ \(selected \d+[^)]*\)/, '') : null;
   const [mixedPickerKey, setMixedPickerKey] = useState<string | null>(null);
+  // another question (ADD then REMOVE, the next Time Travel...) starts with the picker closed
+  if (prompt && mixedPickerKey !== null && (prompt.kind !== 'target' || (mixedPromptKey !== null && mixedPromptKey !== mixedPickerKey))) setMixedPickerKey(null);
   const showMixedPicker = mixedPromptKey !== null && mixedPickerKey === mixedPromptKey && mixedOffBoard.length > 0 && !awaitingServer;
   const activePickerCards = pickerCards ?? (showMixedPicker ? mixedOffBoard : null);
   const canAct = mode === 'play' && !state.gameOver;

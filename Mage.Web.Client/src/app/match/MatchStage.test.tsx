@@ -147,7 +147,7 @@ test('mixed battlefield and exile targeting offers both an Exile / graveyard pic
 
   const rendered = render(<QueryClientProvider client={queryClient}><MemoryRouter><LiveStage /></MemoryRouter></QueryClientProvider>);
   emit('GAME_TARGET', {
-    message: 'Select permanent you control with a time counter or suspended card you own to ADD a time counter to',
+    message: 'Select permanent you control with a time counter or suspended card you own to ADD a time counter to (selected 0)',
     required: false,
     targets: ['bf1', 'ex1'],
     options: { chosenTargets: [] },
@@ -188,7 +188,7 @@ test('mixed battlefield and exile targeting offers both an Exile / graveyard pic
 
   // server responds with updated multi-target prompt (ex1 chosen); the mixed picker stays open with ex1 pressed
   emit('GAME_TARGET', {
-    message: 'Select permanent you control with a time counter or suspended card you own to ADD a time counter to',
+    message: 'Select permanent you control with a time counter or suspended card you own to ADD a time counter to (selected 1)',
     required: false,
     targets: ['bf1', 'ex1'],
     options: { chosenTargets: ['ex1'] },
@@ -215,6 +215,28 @@ test('mixed battlefield and exile targeting offers both an Exile / graveyard pic
   const ninthStillInPicker = updatedPicker.querySelector('[data-card-id="ex1"]') as HTMLButtonElement;
   expect(ninthStillInPicker).toBeTruthy();
   expect(ninthStillInPicker.getAttribute('aria-pressed')).toBe('true');
+
+  // the next question (REMOVE) starts with the picker closed, and so does a later ADD
+  for (const verb of ['REMOVE a time counter from', 'ADD a time counter to']) {
+    emit('GAME_TARGET', {
+      message: `Select permanent you control with a time counter or suspended card you own to ${verb} (selected 0)`,
+      required: false,
+      targets: ['bf1', 'ex1'],
+      options: { chosenTargets: verb.startsWith('ADD') ? ['ex1'] : [] },
+      gameView: {
+        myPlayerId: 'me',
+        activePlayerId: 'me',
+        turn: 5,
+        step: 'PRECOMBAT_MAIN',
+        players: [
+          { playerId: 'me', name: 'Alice', life: 40, handCount: 0, battlefield: { bf1: { id: 'bf1', name: 'Rotating Fireplace' } }, exile: { ex1: { id: 'ex1', name: 'The Ninth Doctor' } } },
+          { playerId: 'them', name: 'Bob', life: 40, handCount: 0 },
+        ],
+      },
+    });
+    expect(screen.queryByRole('dialog', { name: 'Choose cards' })).toBeNull();
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Exile / graveyard (1)' }));
 
   // closing the picker returns to the board, where opening Your exile directly also allows picking it
   fireEvent.click(screen.getByRole('button', { name: 'See the board' }));
