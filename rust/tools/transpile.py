@@ -8692,6 +8692,8 @@ class Translator:
         if cls == 'TributeAbility' and n == 1 and args[0].isdigit():
             return {'class': 'EntersBattlefieldAbility', 'java': cls, 'effects': [{'class': 'TributeEffect', 'amount': int(args[0])}]}
         # exploit: when this enters, you may sacrifice a creature
+        if cls == 'OfferingAbility' and n == 1:
+            return {'class': cls, 'java': cls, 'filter': self.filter(args[0])}
         if cls == 'SkipExtraTurnsAbility' and n in (0, 1):
             return {'class': cls, 'java': cls, 'only_opponents': n == 1 and flag(args[0])}
         if cls == 'ExploitAbility' and n == 0:

@@ -2214,6 +2214,7 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
             || web_slinging(game, seat, *id).is_some()
             || sneak(game, seat, *id).is_some()
             || emerge(game, seat, *id).is_some()
+            || offering(game, seat, *id).is_some()
             || warp(game, seat, *id).is_some()
             || cleave(game, seat, *id).is_some()
             || overload(game, seat, *id).is_some()
@@ -2572,6 +2573,7 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                         web_slinging(game, seat, id).map(|x| x.0),
                         sneak(game, seat, id).map(|x| x.0),
                         emerge(game, seat, id).map(|x| x.0),
+                        offering(game, seat, id).map(|x| x.0),
                         disturb(game, seat, id).map(|x| x.0),
                         warp(game, seat, id).map(|x| x.0),
                         cleave(game, seat, id).map(|x| x.0),
@@ -3975,6 +3977,37 @@ fn emerge(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef, Vec<Obj
     let mut cheapest = def.clone();
     cheapest.cost.generic = cheapest.cost.generic.saturating_sub(most);
     castable(game, seat, id, &cheapest).then_some((k, def, possible))
+}
+
+fn reduce_offering_cost(base: &mut ManaCost, sac_cost: &ManaCost) {
+    for c in 0..5 {
+        let paid = sac_cost.colored[c].min(base.colored[c]);
+        base.colored[c] -= paid;
+        let excess = sac_cost.colored[c] - paid;
+        base.generic = base.generic.saturating_sub(excess);
+    }
+    base.generic = base.generic.saturating_sub(sac_cost.generic);
+    base.colorless = base.colorless.saturating_sub(sac_cost.colorless);
+}
+
+fn offering(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef, Vec<ObjId>)> {
+    if game.obj(id).zone != Zone::Hand {
+        return None;
+    }
+    let (k, def, filter) = game.obj(id).def.offering()?;
+    let possible: Vec<ObjId> = matching(game, &filter, seat, id)
+        .into_iter()
+        .filter(|p| game.obj(*p).controller == seat && !cant_be_sacrificed(game, *p))
+        .collect();
+    if possible.is_empty() {
+        return None;
+    }
+    let any = possible.iter().any(|p| {
+        let mut d = def.clone();
+        reduce_offering_cost(&mut d.cost, game.obj(*p).def.printed());
+        castable(game, seat, id, &d)
+    });
+    any.then_some((k, def, possible))
 }
 
 /// Sneak: from hand, at instant speed, with an unblocked attacker to return (`SneakAbility`)
@@ -5652,6 +5685,10 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         if let Some((k, _, _)) = &emerge {
             options.push(*k);
         }
+        let offering = offering(game, seat, id);
+        if let Some((k, _, _)) = &offering {
+            options.push(*k);
+        }
         let warp = warp(game, seat, id);
         if let Some((k, _)) = &warp {
             options.push(*k);
@@ -5835,6 +5872,37 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                 sacrifice(game, sac);
                 // (Java sacrifices inside `activate`, before `SPELL_CAST` is fired: the sacrifice's triggers wait
                 // ahead of the cast's, Distended Mindbender's cast trigger after an outlaw's dies trigger)
+                if game.pending.len() > cast_triggers {
+                    game.pending[waiting..].rotate_left(cast_triggers - waiting);
+                }
+                return;
+            }
+            if let Some((k, mut def, possible)) = offering.filter(|(k, _, _)| *k == index) {
+                let before = game.clone();
+                let rule = match game.obj(id).def.abilities.get(k) {
+                    Some(AbilityDef::OfferingAbility { rule, .. }) => rule.clone(),
+                    _ => String::new(),
+                };
+                let Some(chosen) = choose_cards(game, d, seat, &possible, &possible, 1, 1, &rule) else {
+                    return;
+                };
+                let Some(&sac) = chosen.first() else {
+                    *game = before;
+                    return;
+                };
+                let sac_cost = game.obj(sac).def.printed().clone();
+                reduce_offering_cost(&mut def.cost, &sac_cost);
+                let full = game.obj(id).def.clone();
+                let o = game.obj_mut(id);
+                o.adventurer = Some(full);
+                o.def = Arc::new(def);
+                let waiting = game.pending.len();
+                if !cast(game, d, seat, id) {
+                    *game = before;
+                    return;
+                }
+                let cast_triggers = game.pending.len().max(waiting);
+                sacrifice(game, sac);
                 if game.pending.len() > cast_triggers {
                     game.pending[waiting..].rotate_left(cast_triggers - waiting);
                 }

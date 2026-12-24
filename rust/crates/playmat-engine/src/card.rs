@@ -6913,6 +6913,13 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// offering: cast as though it had flash by sacrificing a permanent of `filter`, reducing its cost by the
+    /// sacrificed permanent's mana cost (`OfferingAbility`)
+    OfferingAbility {
+        filter: Filter,
+        #[serde(default)]
+        rule: String,
+    },
     /// this crews Vehicles as though its power were 2 greater
     CrewIncreasedPowerAbility,
     /// this saddles Mounts and crews Vehicles as though its power were 2 greater
@@ -8642,6 +8649,21 @@ impl CardDef {
                 },
                 filter.clone().unwrap_or_else(|| Filter(vec![Pred::Type { t: CardType::Creature }])),
             )),
+            _ => None,
+        })
+    }
+
+    /// The offering ability's index, the card with flash, and the filter of permanents it may sacrifice.
+    pub fn offering(&self) -> Option<(usize, CardDef, Filter)> {
+        self.abilities.iter().enumerate().find_map(|(k, a)| match a {
+            AbilityDef::OfferingAbility { filter, .. } => {
+                let mut def = self.clone();
+                if !def.has(&AbilityDef::FlashAbility) {
+                    def.abilities.push(AbilityDef::FlashAbility);
+                }
+                def.printed_cost = Some(self.printed().clone());
+                Some((k, def, filter.clone()))
+            }
             _ => None,
         })
     }
