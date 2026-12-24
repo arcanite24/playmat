@@ -184,6 +184,7 @@ Adaptive Snapjaw
 Adaptive Sporesinger
 Adaptive Training Post
 Adarkar Sentinel
+Adarkar Unicorn
 Adarkar Wastes
 Adarkar Windform
 Adder-Staff Boggart
@@ -304,6 +305,7 @@ Aethergeode Miner
 Aetherize
 Aetherjacket
 Aetherling
+Aethermage's Touch
 Aetherplasm
 Aethershield Artificer
 Aethersnatch
@@ -399,6 +401,7 @@ Aim for the Head
 Ainok Artillerist
 Ainok Bond-Kin
 Ainok Guide
+Ainok Strike Leader
 Ainok Survivalist
 Ainok Tracker
 Ainok Wayfarer
@@ -1402,6 +1405,7 @@ Astarion's Thirst
 Astelli Reclaimer
 Astonishing Spider-Man
 Astor, Bearer of Blades
+Astral Confrontation
 Astral Cornucopia
 Astral Dragon
 Astral Slide
@@ -1586,6 +1590,7 @@ Aven Heartstabber
 Aven Initiate
 Aven Interrupter
 Aven Liberator
+Aven Mimeomancer
 Aven Mindcensor
 Aven Redeemer
 Aven Reedstalker
@@ -1692,6 +1697,7 @@ Azorius Ploy
 Azorius Signet
 Azorius Skyguard
 Azra Bladeseeker
+Azra Oddsmaker
 Azra Smokeshaper
 Azula Always Lies
 Azula, Cunning Usurper
@@ -2100,6 +2106,7 @@ Beatrix, Loyal General
 Bebop & Rocksteady
 Bebop, Skull & Crossbones
 Bebop, Warthog Warrior
+Beck // Call
 Beckett Mariner, Impetuous Ensign
 Beckon Apparition
 Beckoning Will-o'-Wisp
@@ -2185,6 +2192,7 @@ Benalish Veteran
 Bend or Break
 Bender's Waterskin
 Beneath the Sands
+Benediction of Moons
 Benefaction of Rhonas
 Benefactor's Draught
 Benevolent Ancestor
@@ -2680,6 +2688,7 @@ Bloodstone Goblin
 Bloodsworn Squire
 Bloodsworn Steward
 Bloodtallow Candle
+Bloodthirster
 Bloodthirsty Adversary
 Bloodthirsty Aerialist
 Bloodthirsty Blade
@@ -2881,6 +2890,7 @@ Boneyard Mycodrax
 Boneyard Parley
 Boneyard Scourge
 Boneyard Wurm
+Bonfire of the Damned
 Bonny Pall, Clearcutter
 Bontu the Glorified
 Bontu's Last Reckoning
@@ -2936,6 +2946,7 @@ Borg Queen, Perfection Manifest
 Borg Scout Sphere
 Boris Devilboon
 Born to Drive
+Borne Upon a Wind
 Boromir, Gondor's Hope
 Boromir, Warden of the Tower
 Boros Battleshaper
@@ -3505,6 +3516,7 @@ Caligo Skin-Witch
 Calix, Destiny's Hand
 Calix, Guided by Fate
 Call Damage Control
+Call Forth the Tempest
 Call In a Professional
 Call a Surprise Witness
 Call for Unity
@@ -3559,6 +3571,7 @@ Canal Monitor
 Cancel
 Candelabra of Tawnos
 Candlegrove Witch
+Candlekeep Inspiration
 Candlekeep Sage
 Candlelight Vigil
 Candlelit Cavalry
@@ -4753,6 +4766,7 @@ Conclave's Blessing
 Concord with the Kami
 Concordant Crossroads
 Concordia Pegasus
+Concussive Bolt
 Condemn
 Condescend
 Conduct Electricity
@@ -4873,6 +4887,7 @@ Contraband Kingpin
 Contraband Livestock
 Contract Hero
 Contract Killing
+Contractual Safeguard
 Contradict
 Control Magic
 Control of the Court
@@ -5489,6 +5504,7 @@ Cynette, Jelly Drover
 Cynical Loner
 Cystbearer
 Cytoplast Manipulator
+Cytoplast Root-Kin
 Cytoshape
 Cytospawn Shambler
 D'Avenant Archer
@@ -5561,11 +5577,13 @@ Dancing Scimitar
 Dancing from Dark to Dawn
 Dandan
 Dangerous Wager
+Daniels, Temporal Agent
 Danitha Capashen, Paragon
 Danitha, Benalia's Hope
 Danitha, New Benalia's Light
 Danitha, Spear of Agony
 Danitha, Sword of Hope
+Danse Macabre
 Dapper Shieldmate
 Daraja Griffin
 Darba
@@ -6162,6 +6180,7 @@ Derelor
 Dermoplasm
 Dermotaxi
 Descend upon the Sinful
+Descendant of Kiyomaro
 Descendant of Masumaro
 Descendant of Soramaro
 Descendant of Storms
@@ -6643,6 +6662,7 @@ Doomed Necromancer
 Doomed Traveler
 Doomfall
 Doomgape
+Doomsday
 Doomsday Excruciator
 Doomsday Specter
 Doomskar
@@ -6716,6 +6736,7 @@ Draconic Muralists
 Draconic Roar
 Draconic Visitor
 Dracosaur Auxiliary
+Drafna's Restoration
 Drafna, Founder of Lat-Nam
 Drag Down
 Drag Under
@@ -7016,6 +7037,7 @@ Drudge Skeletons
 Drudge Spell
 Druid Lyrist
 Druid of Horns
+Druid of Purification
 Druid of the Anima
 Druid of the Cowl
 Druid of the Emerald Grove
@@ -7192,6 +7214,7 @@ Dynacharge
 Dynamite Diver
 Dynavolt Tower
 Dystopia
+ED-E, Lonesome Eyebot
 EMP Blast
 EPF Point Squad
 Eager Cadet
@@ -8344,6 +8367,7 @@ Fallen Angel
 Fallen Askari
 Fallen Cleric
 Fallen Ferromancer
+Fallen Ideal
 Fallen Shinobi
 Faller's Faithful
 Fallow Earth
@@ -8888,6 +8912,7 @@ Fists of the Demigod
 Fit of Rage
 Five Hundred Year Diary
 Five-Alarm Fire
+Fix What's Broken
 Fixer, Techno Terror
 Flagstones of Trokair
 Flailing Drake
@@ -9490,6 +9515,7 @@ Frostveil Ambush
 Frostwalk Bastion
 Frostwalla
 Frostweb Spider
+Frostwielder
 Frostwind Invoker
 Frozen Aether
 Frozen Shade
@@ -9724,6 +9750,7 @@ Garruk, Primal Hunter
 Garruk, Savage Herald
 Garruk, Unleashed
 Garruk, Veiled Butcher
+Garrulous Sycophant
 Gary Clone
 Garza Zol, Plague Queen
 Garza's Assassin
@@ -9851,6 +9878,7 @@ Genju of the Cedars
 Genju of the Falls
 Genju of the Fens
 Genju of the Fields
+Genju of the Realm
 Genju of the Spires
 Genku, Future Shaper
 Geode Rager
@@ -9955,6 +9983,7 @@ Ghostfire Blade
 Ghostfire Slice
 Ghostflame Sliver
 Ghostform
+Ghosthelm Courier
 Ghostly Changeling
 Ghostly Dancers
 Ghostly Flicker
@@ -10219,6 +10248,7 @@ Glimpse the Unthinkable
 Glint
 Glint Hawk
 Glint Hawk Idol
+Glint Raker
 Glint Weaver
 Glint-Eye Nephilim
 Glint-Horn Buccaneer
@@ -10728,6 +10758,7 @@ Grave Strength
 Grave Titan
 Grave Upheaval
 Grave Venerations
+Grave-Shell Scarab
 Gravebind
 Graveblade Marauder
 Graveborn Muse
@@ -10824,6 +10855,7 @@ Green Goblin, Nemesis
 Green Goblin, Revenant
 Green Mana Battery
 Green Scarab
+Green Slime
 Green Sun's Twilight
 Green Sun's Zenith
 Green Ward
@@ -10851,6 +10883,7 @@ Grenzo's Ruffians
 Grenzo, Dungeon Warden
 Greta, Sweettooth Scourge
 Gretchen Titchwillow
+Greven, Predator Captain
 Grey Havens Navigator
 Grey Host Reinforcements
 Grey Knight Paragon
@@ -11098,6 +11131,7 @@ Gurmag Nightwatch
 Gurmag Rakshasa
 Gurmag Swiftwing
 Guru Pathik
+Gurzigost
 Gust Walker
 Gust of Wind
 Gust-Skimmer
@@ -11228,6 +11262,7 @@ Hammerfist Giant
 Hammerhand
 Hammerhead Corvette
 Hammerhead Shark
+Hammerhead Tyrant
 Hammerhead, Maggia Boss
 Hammerheim Deadeye
 Hammers of Moradin
@@ -11244,6 +11279,7 @@ Hand of Emrakul
 Hand of Honor
 Hand of Justice
 Hand of Silumgar
+Hand of Vecna
 Hand of the Praetors
 Hand to Hand
 Hands of Binding
@@ -11503,6 +11539,7 @@ Heartwood Shard
 Heartwood Treefolk
 Heat Ray
 Heat Shimmer
+Heat Stroke
 Heat of Battle
 Heated Argument
 Heated Debate
@@ -11541,6 +11578,7 @@ Heedless One
 Hei Bai, Forest Guardian
 Hei Bai, Spirit of Balance
 Heidar, Rimewind Master
+Heidegger, Shinra Executive
 Heightened Awareness
 Heightened Reflexes
 Heiko Yamazaki, the General
@@ -11731,6 +11769,7 @@ Hidden Lair
 Hidden Necropolis
 Hidden Nursery
 Hidden Path
+Hidden Predators
 Hidden Retreat
 Hidden Spider
 Hidden Stockpile
@@ -12027,6 +12066,7 @@ Hour of Promise
 Hour of Reckoning
 Hour of Revelation
 Hour of Victory
+Hourglass of the Lost
 House Cartographer
 House Guildmage
 Hovel Hurler
@@ -12124,6 +12164,7 @@ Hungry Mist
 Hungry Ridgewolf
 Hungry Spriggan
 Hungry for More
+Hunt Down
 Hunt for Specimens
 Hunt the Hunter
 Hunt the Weak
@@ -12232,6 +12273,7 @@ Icatian Moneychanger
 Icatian Phalanx
 Icatian Priest
 Icatian Scout
+Icatian Skirmishers
 Icatian Store
 Icatian Town
 Ice Cage
