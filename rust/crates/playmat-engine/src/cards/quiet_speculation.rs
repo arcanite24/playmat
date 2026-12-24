@@ -60,8 +60,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             }
         }
     }
-    let mut lib = game.player(target_player).library.clone();
+    let mut lib = game.player(you).library.clone();
     game.rng.shuffle(&mut lib);
-    game.player_mut(target_player).library = lib;
+    game.player_mut(you).library = lib;
     Some(())
 }
