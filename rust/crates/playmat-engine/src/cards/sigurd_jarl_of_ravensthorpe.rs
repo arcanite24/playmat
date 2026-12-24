@@ -4,7 +4,14 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("SigurdJarlOfRavensthorpe.SigurdJarlOfRavensthorpeEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("SigurdJarlOfRavensthorpe.SigurdJarlOfRavensthorpeEffect", apply),
+    Handler::trigger(
+        "SigurdJarlOfRavensthorpe.SigurdJarlOfRavensthorpeTriggeredAbility",
+        "new CounterAddedAllTriggeredAbility(new AddCountersTargetEffect(CounterType.P1P1.createInstance()), CounterType.LORE, new FilterControlledPermanent(SubType.SAGA, \"Saga you control\"), TargetController.YOU)",
+        any_batch,
+    ),
+];
 
 /// Asks whether to add a lore counter to or remove one from the targeted Saga, then performs the choice.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {

@@ -5,9 +5,45 @@
 use super::*;
 
 pub const HANDLERS: &[Handler] = &[
+    Handler::condition("SquallGunbladeDuelist.SquallGunbladeDuelistCondition", any_attacker_matches),
     Handler::effect("SquallGunbladeDuelist.SquallGunbladeDuelistChooseEffect", apply),
     Handler::effect("SquallGunbladeDuelist.SquallGunbladeDuelistDamageEffect", deal_power_damage),
 ];
+
+/// Checks whether any creature attacking the targeted defending player has power or toughness equal to the chosen number.
+fn any_attacker_matches(game: &Game, _you: Seat, source: ObjId) -> bool {
+    let Some(chosen) = game
+        .obj(source)
+        .marks
+        .iter()
+        .find_map(|m| m.strip_prefix("chosen number ").and_then(|s| s.parse::<i32>().ok()))
+    else {
+        return false;
+    };
+    let Some(item) = game.checking_item.as_ref().or(game.resolving_item.as_ref()) else {
+        return false;
+    };
+    let Some(Target::Player(defending)) = item.targets.first().and_then(|g| g.first()).copied() else {
+        return false;
+    };
+    game.combat_groups.iter().any(|g| {
+        let a = g.attacker;
+        let (matches_def, p, t) = match g.left {
+            None => {
+                let o = game.obj(a);
+                let (p, t) = game.power_toughness(a);
+                (o.attacking == Some(defending) && o.attacking_pw.is_none(), p, t)
+            }
+            Some((def, pw, _, _)) => {
+                let o = game.obj(a);
+                let p = o.power_lki.unwrap_or(o.def.power);
+                let t = o.toughness_lki.unwrap_or(o.def.toughness);
+                (def == defending && pw.is_none(), p, t)
+            }
+        };
+        matches_def && (p == chosen || t == chosen)
+    })
+}
 
 /// As Squall enters, asks the controller to choose a non-negative number and records it on the permanent.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
