@@ -3076,6 +3076,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         | CostDef::TapXTargetCost { .. }
         | CostDef::RemoveXCountersSourceCost { .. }
         | CostDef::PayVariableLifeCost { .. }
+        | CostDef::PayVariableEnergyCost
         | CostDef::DiscardXTargetCost { .. } => true,
         // `CrewCost.canPay` looks without a source, so "another" doesn't leave out the vehicle itself (crewed, it
         // counts its own power)
@@ -7610,6 +7611,24 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 top.x = n;
             }
         }
+        if matches!(c, CostDef::PayVariableEnergyCost) {
+            let max = energy(game, seat).max(0);
+            let n = if max == 0 {
+                0
+            } else {
+                let q = Query::Amount { min: 0, max };
+                loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Int(n) if (0..=max).contains(&n) => break n,
+                        Answer::Bool(false) | Answer::Stop => return false,
+                        _ => {}
+                    }
+                }
+            };
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.x = n;
+            }
+        }
         if let CostDef::DiscardXTargetCost { filter, .. } = c {
             let max = game
                 .player(seat)
@@ -9461,6 +9480,23 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
             top.x = x;
         }
     }
+    if costs.iter().any(|c| matches!(c, CostDef::PayVariableEnergyCost)) {
+        let max = energy(game, seat).max(0);
+        let x = if max == 0 {
+            0
+        } else {
+            loop {
+                match ask(game, d, seat, &Query::Amount { min: 0, max }) {
+                    Answer::Int(n) if (0..=max).contains(&n) => break n,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
+            }
+        };
+        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            top.x = x;
+        }
+    }
     if let Some(CostDef::DiscardXTargetCost { filter, .. }) =
         costs.iter().find(|c| matches!(c, CostDef::DiscardXTargetCost { .. }))
     {
@@ -10639,6 +10675,15 @@ fn pay_cost_att(
                 lose_life(game, seat, x);
             }
         }
+        CostDef::PayVariableEnergyCost => {
+            let x = game.stack.last().map_or(0, |t| t.x).max(0);
+            if x > 0 {
+                if energy(game, seat) < x {
+                    return false;
+                }
+                add_energy(game, seat, -x);
+            }
+        }
         CostDef::DiscardXTargetCost { filter, random, .. } => {
             let x = game.stack.last().map_or(0, |t| t.x).max(0) as usize;
             if x > 0 {
@@ -11073,11 +11118,7 @@ fn pay_cost_att(
             lose_life(game, seat, life)
         }
         CostDef::MillCardsCost { amount } => {
-            let top: Vec<ObjId> = game.player(seat).library.iter().take(*amount).copied().collect();
-            note(game, EventKind::Milled, Some(seat), None, None, top.len() as i32);
-            for c in top {
-                game.move_to(c, Zone::Graveyard);
-            }
+            mill_cards(game, seat, *amount);
         }
         CostDef::CardCost { handler, args, filters } => {
             let cx = cards::PayCostCx { seat, source: id, args, filters };
@@ -11458,6 +11499,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::PayLifeDynamicCost { .. } => "pay life".into(),
         CostDef::PayLifeSourcePowerCost => "pay life equal to its power".into(),
         CostDef::PayEnergyCost { amount } => format!("pay {amount} energy"),
+        CostDef::PayVariableEnergyCost => "pay X energy".into(),
         CostDef::DiscardCardCost { filter, amount, random, .. } => {
             let what = filter_phrase(filter, *amount, true);
             if *random {
@@ -12514,6 +12556,35 @@ fn scried(game: &mut Game, seat: Seat, amount: i32, surveiled: bool) {
             && matches!(t, Trigger::YouSurveilOrScry { surveil, graveyard: true } if *surveil == surveiled)
     });
     game.pending.extend(fired.into_iter().map(|t| StackItem { x: amount, ..t }));
+}
+
+/// Mills up to `n` cards from `seat`'s library and fires `OneOrMoreMilled` batch triggers.
+fn mill_cards(game: &mut Game, seat: Seat, n: usize) -> Vec<ObjId> {
+    let top: Vec<ObjId> = game.player(seat).library.iter().take(n).copied().collect();
+    note(game, EventKind::Milled, Some(seat), None, None, top.len() as i32);
+    for &c in &top {
+        game.move_to(c, Zone::Graveyard);
+    }
+    if !top.is_empty() {
+        let sources = game.trigger_sources();
+        let fired = game.triggers(sources, |g, src, you, t| match t {
+            Trigger::OneOrMoreMilled { filter } => {
+                top.iter().any(|&c| g.filter_matches(filter, you, Some(src), c))
+            }
+            _ => false,
+        });
+        for mut t in fired {
+            let n_matched = match game.trigger_of(&t).cloned() {
+                Some(Trigger::OneOrMoreMilled { filter }) => {
+                    top.iter().filter(|&&c| game.filter_matches(&filter, t.controller, Some(t.card), c)).count() as i32
+                }
+                _ => 0,
+            };
+            t.x = n_matched;
+            game.pending.push(t);
+        }
+    }
+    top
 }
 
 /// How many objects a target takes: at least, at most.
@@ -16404,14 +16475,7 @@ fn bind_slot(
         }
         "first" => return Some(objs_of(&b.from).first().map(|o| Target::Obj(*o)).into_iter().collect()),
         "top_cards" => game.player(of).library.iter().take(n(game)).copied().collect(),
-        "mill" => {
-            let top: Vec<ObjId> = game.player(of).library.iter().take(n(game)).copied().collect();
-            note(game, EventKind::Milled, Some(of), None, None, top.len() as i32);
-            for c in &top {
-                game.move_to(*c, Zone::Graveyard);
-            }
-            top
-        }
+        "mill" => mill_cards(game, of, n(game)),
         "hand" => game.player(of).hand.clone(),
         "graveyard" => game.player(of).graveyard.clone(),
         "targets" => item
@@ -20117,16 +20181,8 @@ fn apply_each_effect(
                 if amount <= 0 {
                     continue;
                 }
-                let top: Vec<ObjId> =
-                    game.player(controller).library.iter().take(amount as usize).copied().collect();
-                note(game, EventKind::Milled, Some(controller), None, None, top.len() as i32);
-                let mut nonland = 0i32;
-                for c in top {
-                    if !game.obj(c).def.is(CardType::Land) {
-                        nonland += 1;
-                    }
-                    game.move_to(c, Zone::Graveyard);
-                }
+                let top = mill_cards(game, controller, amount as usize);
+                let nonland = top.iter().filter(|c| !game.obj(**c).def.is(CardType::Land)).count() as i32;
                 if nonland > 0 {
                     lose_life(game, controller, nonland);
                     let counters = &mut game.player_mut(controller).counters;
@@ -20782,22 +20838,14 @@ fn apply_each_effect(
                         continue;
                     }
                     let n = v!(amount).max(0) as usize;
-                    let top: Vec<ObjId> = game.player(p).library.iter().take(n).copied().collect();
-                    note(game, EventKind::Milled, Some(p), None, None, top.len() as i32);
-                    for c in top {
-                        game.move_to(c, Zone::Graveyard);
-                    }
+                    mill_cards(game, p, n);
                 }
             }
             EffectDef::MillHalfLibraryTargetEffect { round_up } => {
                 for p in &players {
                     let count = game.player(*p).library.len();
                     let n = count / 2 + if *round_up { count % 2 } else { 0 };
-                    let top: Vec<ObjId> = game.player(*p).library.iter().take(n).copied().collect();
-                    note(game, EventKind::Milled, Some(*p), None, None, top.len() as i32);
-                    for c in top {
-                        game.move_to(c, Zone::Graveyard);
-                    }
+                    mill_cards(game, *p, n);
                 }
             }
             EffectDef::PutOnTopOrBottomLibraryTargetEffect { n } => {
@@ -22750,11 +22798,7 @@ fn apply_each_effect(
             EffectDef::MillCardsTargetEffect { amount } => {
                 let n = v!(amount).max(0) as usize;
                 for p in players.iter().copied() {
-                    let top: Vec<ObjId> = game.player(p).library.iter().take(n).copied().collect();
-                    note(game, EventKind::Milled, Some(p), None, None, top.len() as i32);
-                    for c in top {
-                        game.move_to(c, Zone::Graveyard);
-                    }
+                    mill_cards(game, p, n);
                 }
             }
             EffectDef::DiscardEachPlayerEffect { amount, who } => {
@@ -25159,11 +25203,7 @@ fn apply_each_effect(
             EffectDef::MillCardsControllerEffect { amount } => {
                 let amount = &v!(amount);
                 let n = (*amount).max(0) as usize;
-                let top: Vec<ObjId> = game.player(controller).library.iter().take(n).copied().collect();
-                note(game, EventKind::Milled, Some(controller), None, None, top.len() as i32);
-                for c in top {
-                    game.move_to(c, Zone::Graveyard);
-                }
+                mill_cards(game, controller, n);
             }
             // ward against an ability: counter (remove) it unless its controller pays
             EffectDef::CounterUnlessPaysEffect { cost, .. } if item.ward_of.is_some() => {
@@ -29531,7 +29571,9 @@ fn damaged_permanent_triggers(game: &mut Game, source: ObjId, to: Target, amount
     let from = game.obj(source).controller;
     let sources = game.trigger_sources();
     let fired = game.triggers(sources, |g, src, you, t| match (t, to) {
-        (Trigger::DamagedPermanent { of, filter, combat: only, source_filter }, Target::Obj(o)) if combat || !*only => {
+        (Trigger::DamagedPermanent { of, filter, combat: only, source_filter, .. }, Target::Obj(o))
+            if combat || !*only =>
+        {
             match of.as_str() {
                 "to_this" => src == o,
                 "source_to" => {
@@ -29554,7 +29596,11 @@ fn damaged_permanent_triggers(game: &mut Game, source: ObjId, to: Target, amount
     });
     for mut t in fired {
         t.x = amount;
-        if let (true, Target::Obj(o)) = (set_target_pointer(game, &t), to) {
+        let target_src = matches!(game.trigger_of(&t), Some(Trigger::DamagedPermanent { target_source: true, .. }));
+        if target_src {
+            t.targets = vec![vec![Target::Obj(source)]];
+            t.target_zcc = vec![vec![game.obj(source).zcc]];
+        } else if let (true, Target::Obj(o)) = (set_target_pointer(game, &t), to) {
             t.targets = vec![vec![Target::Obj(o)]];
             t.target_zcc = vec![vec![game.obj(o).zcc]];
         } else if set_target_pointer_player(game, &t) {
@@ -29657,6 +29703,28 @@ fn player_damage_batch_triggers(game: &mut Game) {
                 }
                 // "damage": the batch's amount
                 Some(Trigger::OpponentDealtNoncombatDamageBatch | Trigger::YouDealtDamage) => t.x = dealt,
+                Some(Trigger::YouDealtCombatDamage) => {
+                    if set_target_pointer_player(game, &t) {
+                        let attacker = game.active.unwrap_or(p);
+                        t.targets = vec![vec![Target::Player(attacker)]];
+                        t.target_zcc = vec![vec![0]];
+                    } else if set_target_pointer(game, &t) {
+                        let mut objs = Vec::new();
+                        let mut zccs = Vec::new();
+                        for &(s, _, c) in &events {
+                            if c && game.obj(s).zone == Zone::Battlefield && !objs.contains(&Target::Obj(s)) {
+                                objs.push(Target::Obj(s));
+                                zccs.push(game.obj(s).zcc);
+                            }
+                        }
+                        if !objs.is_empty() {
+                            t.targets = vec![objs];
+                            t.target_zcc = vec![zccs];
+                        }
+                    }
+                    game.pending.push(t);
+                    continue;
+                }
                 _ => {}
             }
             if set_target_pointer_player(game, &t) {

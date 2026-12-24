@@ -929,7 +929,7 @@ OR_PARTS = {'enters', 'attacks', 'dies', 'spell_cast', 'step_begins', 'becomes_t
             'combat_damage_to_player', 'enters_all', 'blocks', 'becomes_blocked', 'discards', 'cast_this', 'dies_all',
             'attacks_attached', 'transforms_into', 'sacrificed', 'expend', 'draws_nth', 'turned_face_up_all',
             'cycled', 'becomes_tapped', 'becomes_tapped_all', 'becomes_tapped_attached', 'dealt_damage_attached',
-            'you_gain_life', 'attacks_or_blocks', 'becomes_monstrous', 'play_card'}
+            'you_gain_life', 'attacks_or_blocks', 'becomes_monstrous', 'play_card', 'one_or_more_milled'}
 
 TARGET_CONTROLLERS = {'TargetController.YOU': 'you', 'TargetController.NEXT': 'any', 'TargetController.ANY': 'any',
                       'TargetController.OPPONENT': 'opponent', 'TargetController.TEAM': 'you'}
@@ -1408,12 +1408,18 @@ def filter_object(cls, args, adds, subtypes):
     # "this or another <filter>" (`FilterPermanentThisOrAnother(otherFilter, onlyControlled)`): the source, or a
     # permanent of the other filter; controlled by you with `onlyControlled`
     if cls == 'FilterPermanentThisOrAnother' and len(args) in (2, 3) and args[1].strip() in ('true', 'false') \
-            and (m := re.fullmatch(r'StaticFilters\.(FILTER_\w+)', args[0].strip())) and not adds:
-        other = static_filters(subtypes).get(m.group(1))
-        if other is None or isinstance(other, Unsupported):
-            raise Unsupported('filter ' + args[0].strip())
-        return ([YOU] if args[1].strip() == 'true' else []) + \
-            [{'p': 'or', 'xs': [{'p': 'not', 'x': {'p': 'another'}}, {'p': 'and', 'xs': other}]}]
+            and not adds:
+        a0 = args[0].strip()
+        other = None
+        if (m := re.fullmatch(r'StaticFilters\.(FILTER_\w+)', a0)):
+            other = static_filters(subtypes).get(m.group(1))
+        elif (m := re.fullmatch(r'new (Filter\w+)\((.*)\)', a0, re.S)) and balanced(a0):
+            other = filter_object(m.group(1), split_args(m.group(2)), [], subtypes)
+        if other is not None:
+            if isinstance(other, Unsupported):
+                raise Unsupported('filter ' + a0)
+            return ([YOU] if args[1].strip() == 'true' else []) + \
+                [{'p': 'or', 'xs': [{'p': 'not', 'x': {'p': 'another'}}, {'p': 'and', 'xs': other}]}]
     if cls not in FILTER_CLASSES:
         raise Unsupported('filter class ' + cls)
     preds = [dict(p) for p in FILTER_CLASSES[cls]]
@@ -2064,7 +2070,8 @@ class Translator:
                    'MorphManacostVariableValue.instance',
                    'ExileFromHandCostCardConvertedMana.instance',
                    'SavedGainedLifeValue.MUCH', 'SavedGainedLifeValue.MANY', 'TheOozeValue.instance', 'SavedDamageValue.MUCH', 'SavedDamageValue.MANY', 'SavedDamageValue.AMOUNT',
-                   'SavedLifeLossValue.MUCH', 'SavedLifeLossValue.MANY', 'SavedDiscardValue.MANY', 'SavedDiscardValue.MUCH'):
+                   'SavedLifeLossValue.MUCH', 'SavedLifeLossValue.MANY', 'SavedDiscardValue.MANY', 'SavedDiscardValue.MUCH',
+                   'SavedMilledValue.MUCH', 'SavedMilledValue.MANY'):
             return {'v': 'x'}
         if (m := re.fullmatch(r'new CountersSourceCount\((CounterType\.\w+)\)', arg)) and m.group(1) in COUNTERS:
             return {'v': 'source_counters', 'counter': COUNTERS[m.group(1)]}
@@ -2860,6 +2867,8 @@ class Translator:
                     'min': mins[0] if mins else 0}
         if cls == 'PayVariableLifeCost' and len(args) <= 1 and (not args or args[0].strip() in ('true', 'false')):
             return {'class': 'PayVariableLifeCost', 'additional': bool(args and args[0].strip() == 'true')}
+        if cls == 'PayVariableEnergyCost' and not args:
+            return {'class': 'PayVariableEnergyCost'}
         if cls == 'DiscardXTargetCost' and 1 <= len(args) <= 2 and (len(args) == 1 or args[1].strip() in ('true', 'false')):
             out = {'class': 'DiscardXTargetCost', 'filter': self.filter(args[0]),
                    'additional': len(args) == 2 and args[1].strip() == 'true'}
@@ -9781,6 +9790,37 @@ class Translator:
         if cls == 'DealsDamageToYouAllTriggeredAbility' and n == 3 and args[2] == 'true':
             on = {'e': 'combat_damage_to_player_all', 'filter': self.filter(args[0]), 'who': 'you'}
             return out(on, args[1], False, True)
+        if cls == 'DealsDamageToACreatureAllTriggeredAbility' and n == 5 \
+                and args[3] in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT',
+                                'SetTargetPointer.PERMANENT_TARGET', 'SetTargetPointer.PLAYER') \
+                and args[4] in ('true', 'false'):
+            on = {'e': 'damaged_permanent', 'of': 'source_to', 'source_filter': self.filter(args[2]),
+                  'filter': [dict(CREATURE)]}
+            if args[4] == 'true':
+                on['combat'] = True
+            if args[3] == 'SetTargetPointer.PERMANENT':
+                on['target_source'] = True
+            a = out(on, args[0], flag(args[1]), args[3] == 'SetTargetPointer.PERMANENT_TARGET')
+            if args[3] == 'SetTargetPointer.PLAYER':
+                a['set_target_pointer_player'] = True
+            return a
+        if cls == 'CombatDamageDealtToYouTriggeredAbility' and n in (1, 2, 4):
+            eff, opt, ptr = args[0], False, 'SetTargetPointer.NONE'
+            if n == 2:
+                ptr = args[1]
+            elif n == 4:
+                if args[0] != 'Zone.BATTLEFIELD':
+                    raise Unsupported(cls + ' ' + args[0])
+                eff, ptr, opt = args[1], args[2], flag(args[3])
+            if ptr not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER'):
+                raise Unsupported(cls + ' ' + ptr)
+            a = out({'e': 'you_dealt_combat_damage'}, eff, opt, ptr == 'SetTargetPointer.PERMANENT')
+            if ptr == 'SetTargetPointer.PLAYER':
+                a['set_target_pointer_player'] = True
+            return a
+        if cls == 'OneOrMoreMilledTriggeredAbility' and n in (2, 3):
+            opt = n == 3 and flag(args[2])
+            return out({'e': 'one_or_more_milled', 'filter': self.filter(args[0])}, args[1], opt)
         if cls == 'TurnedFaceUpAllTriggeredAbility' and len(args) == 5 and args[0].strip() == 'Zone.GRAVEYARD' \
                 and args[4].strip() in ('true', 'false'):
             a = triggered({'class': cls, 'java': cls, 'effects': [self.effect(args[1])], 'filter': self.filter(args[2]),

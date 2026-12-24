@@ -1204,6 +1204,12 @@ pub enum Trigger {
         combat: bool,
         #[serde(default)]
         source_filter: Filter,
+        #[serde(default)]
+        target_source: bool,
+    },
+    /// one or more cards matching `filter` are milled (`OneOrMoreMilledTriggeredAbility`)
+    OneOrMoreMilled {
+        filter: Filter,
     },
     /// you draw your `n`th card this turn (`DrawNthCardTriggeredAbility`); `who` another `TargetController`
     /// ("opponent": an opponent draws their `n`th card, "any": a player does)
@@ -2177,6 +2183,8 @@ pub enum CostDef {
         #[serde(default)]
         additional: bool,
     },
+    /// pay X `{E}` (`PayVariableEnergyCost`), X announced with the other X costs
+    PayVariableEnergyCost,
     /// discard X cards matching `filter` (`DiscardXTargetCost`), X announced with the other X costs
     DiscardXTargetCost {
         filter: Filter,
