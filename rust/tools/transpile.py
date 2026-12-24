@@ -9054,6 +9054,13 @@ class Translator:
                 pointer = n == 4 and flag(args[3])
             return out({'e': 'attacks_all', 'filter': filt}, args[0], n >= 2 and flag(args[1]), pointer)
         # "when you sacrifice {this}": a sacrifice of the source itself (`SACRIFICED_PERMANENT` naming it)
+        if cls == 'TheRingTemptsYouTriggeredAbility' and n == 1:
+            return out({'e': 'tempted_by_ring'}, args[0])
+        if cls == 'TheRingTemptsYouTriggeredAbility' and n == 3 and args[0] in ('Zone.BATTLEFIELD', 'Zone.GRAVEYARD'):
+            ev = 'tempted_by_ring_graveyard' if args[0] == 'Zone.GRAVEYARD' else 'tempted_by_ring'
+            return out({'e': ev}, args[1], flag(args[2]))
+        if cls == 'TheRingTemptsYouChooseAnotherTriggeredAbility' and n in (1, 2):
+            return out({'e': 'tempted_by_ring_choose_another'}, args[0], n == 2 and flag(args[1]))
         if cls == 'SacrificeSourceTriggeredAbility' and n in (1, 2) and (n == 1 or args[1] in ('true', 'false')):
             return out({'e': 'sacrificed', 'filter': [{'p': 'not', 'x': {'p': 'another'}}], 'who': 'you'}, args[0],
                        n == 2 and flag(args[1]))

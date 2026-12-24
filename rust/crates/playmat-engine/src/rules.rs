@@ -34169,6 +34169,7 @@ fn tempt_with_the_ring(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool
         .copied()
         .filter(|id| game.obj(*id).controller == seat && game.has_type(*id, CardType::Creature))
         .collect();
+    let mut chosen_bearer: Option<ObjId> = None;
     if ids.is_empty() {
         if log::kept(game) {
             log::inform(game, format!("{} has no creature to be Ring-bearer.", log::player(seat)));
@@ -34194,6 +34195,7 @@ fn tempt_with_the_ring(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool
             }
         };
         if let Some(new_bearer) = chosen {
+            chosen_bearer = Some(new_bearer);
             if current != Some(new_bearer) {
                 for id in game.battlefield.clone().iter().copied() {
                     if game.obj(id).controller == seat && game.obj(id).ring_bearer {
@@ -34233,8 +34235,19 @@ fn tempt_with_the_ring(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool
         }
     }
     game.player_mut(seat).tempted_count = count + 1;
-    let sources = game.trigger_sources();
-    let fired = game.triggers(sources, |_, _, you, t| you == seat && matches!(t, Trigger::TemptedByRing));
+    let mut sources = game.trigger_sources();
+    sources.extend(game.player(seat).graveyard.iter().copied());
+    let fired = game.triggers(sources, |g, src, you, t| {
+        you == seat
+            && match t {
+                Trigger::TemptedByRing => g.obj(src).zone == Zone::Battlefield,
+                Trigger::TemptedByRingGraveyard => g.obj(src).zone == Zone::Graveyard,
+                Trigger::TemptedByRingChooseAnother => {
+                    g.obj(src).zone == Zone::Battlefield && chosen_bearer.is_some_and(|b| src != b)
+                }
+                _ => false,
+            }
+    });
     game.pending.extend(fired);
     true
 }

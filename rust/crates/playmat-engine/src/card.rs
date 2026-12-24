@@ -800,6 +800,10 @@ pub enum Trigger {
     SquadEnters,
     /// `TheRingTemptsYouEffect`: the Ring tempts you
     TemptedByRing,
+    /// `TheRingTemptsYouTriggeredAbility(Zone.GRAVEYARD, …)`
+    TemptedByRingGraveyard,
+    /// `TheRingTemptsYouChooseAnotherTriggeredAbility`: chose a Ring-bearer other than this
+    TemptedByRingChooseAnother,
     /// `PlayerImpl.chooseRingBearer`: a creature is chosen as your Ring-bearer
     RingBearerChosen,
     /// `DethroneAbility`: attacks the player with the most life or tied for most life
