@@ -7892,6 +7892,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 warp_exile: Vec::new(),
                 effects: vec![EffectDef::CounterUnlessPaysEffect {
                     cost: vec![CostDef::ManaCost { cost: "{1}".into() }],
+                    generic: None,
+                    exile: false,
+                    if_they_do: Vec::new(),
                 }],
                 source_zcc: zcc,
                 fixed: Vec::new(),
@@ -9194,8 +9197,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
                 _ => {}
             }
         };
-        if let Some(CostDef::ColoredXCost { color }) =
-            costs.iter().find(|c| matches!(c, CostDef::ColoredXCost { .. }))
+        if let Some(CostDef::ColoredXCost { color }) = costs.iter().find(|c| matches!(c, CostDef::ColoredXCost { .. }))
         {
             mana.colored[color.index()] += x as u32 * mana.x;
         } else {
@@ -23629,6 +23631,11 @@ fn apply_each_effect(
                 } else {
                     Vec::new()
                 };
+                let targets = if *fixed_targets && fixed.is_empty() && !legal.is_empty() {
+                    legal.to_vec()
+                } else {
+                    Vec::new()
+                };
                 let delayed = Delayed {
                     rule: rule.clone(),
                     sacrifice: Vec::new(),
@@ -23642,11 +23649,6 @@ fn apply_each_effect(
                 };
                 let queue =
                     if *your_next_end_step { &mut game.at_your_next_end_step } else { &mut game.at_next_end_step };
-                let targets = if *fixed_targets && fixed.is_empty() && !legal.is_empty() {
-                    legal.to_vec()
-                } else {
-                    Vec::new()
-                };
                 queue.push(StackItem {
                     delayed: Some(Arc::new(delayed)),
                     targets,

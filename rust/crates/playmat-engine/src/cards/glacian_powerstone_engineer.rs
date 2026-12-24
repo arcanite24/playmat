@@ -30,7 +30,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
             _ => {}
         }
     };
-    if let Some(item) = game.stack.last_mut() {
+    if let Some(item) = Arc::make_mut(&mut game.stack).last_mut() {
         item.x = x;
     }
     if x == 0 {

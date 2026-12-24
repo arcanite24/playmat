@@ -8,6 +8,6 @@ fn count_counters(game: &Game, you: Seat, _source: ObjId, _x: i32) -> i32 {
     game.battlefield
         .iter()
         .filter(|&&id| game.obj(id).controller == you && game.has_type(id, CardType::Creature))
-        .map(|&&id| game.obj(id).counter("+1/+1"))
+        .map(|&id| game.obj(id).counter("+1/+1"))
         .sum()
 }

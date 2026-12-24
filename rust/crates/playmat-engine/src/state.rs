@@ -4025,10 +4025,7 @@ impl Game {
         let Some((to, zcc)) = self.obj_mut(id).attached_to.take() else {
             return;
         };
-        if self.obj(id).zone == Zone::Battlefield
-            && self.obj(to).zone == Zone::Battlefield
-            && self.obj(to).zcc == zcc
-        {
+        if self.obj(id).zone == Zone::Battlefield && self.obj(to).zone == Zone::Battlefield && self.obj(to).zcc == zcc {
             let fired = self.triggers([id], |_, _, _, t| matches!(t, Trigger::Unattached));
             for mut t in fired {
                 t.targets = vec![vec![Target::Obj(to)]];
@@ -6948,11 +6945,11 @@ impl Game {
                 if let Some(def) = o.until_end_of_turn_def.take() {
                     o.def = def;
                 }
-                if let Some(pos) = self.eoc_defs.iter().position(|(x, _)| *x == id) {
-                    let (_, def) = self.eoc_defs.remove(pos);
-                    self.obj_mut(id).def = def;
-                }
+                let eoc_def = self.eoc_defs.iter().position(|(x, _)| *x == id).map(|pos| self.eoc_defs.remove(pos).1);
                 let o = self.obj_mut(id);
+                if let Some(def) = eoc_def {
+                    o.def = def;
+                }
                 o.lost_all = 0;
                 o.lost_all_at = 0;
                 o.copied_def = None;
