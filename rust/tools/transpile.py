@@ -7008,11 +7008,12 @@ class Translator:
             return {'class': cls, 'java': cls, 'filter': self.filter(args[1])}
         # Exotic Orchard, Fellwar Stone, Naga Vitalist: "Add one mana of any color (type) that a land you control (an
         # opponent controls) could produce"
-        if cls == 'AnyColorLandsProduceManaAbility' and len(args) in (1, 2) \
+        if cls == 'AnyColorLandsProduceManaAbility' and len(args) in (1, 2, 3) \
                 and args[0].strip() in ('TargetController.YOU', 'TargetController.OPPONENT') \
                 and (len(args) == 1 or args[1].strip() in ('true', 'false')):
             return {'class': cls, 'java': cls, 'opponent': args[0].strip() == 'TargetController.OPPONENT',
-                    'any_type': len(args) == 2 and args[1].strip() == 'false'}
+                    'any_type': len(args) >= 2 and args[1].strip() == 'false',
+                    **({'filter': self.filter(args[2])} if len(args) == 3 else {})}
         # Command Tower, Arcane Signet: no commander in a duel, so it makes nothing (the engine's)
         if cls == 'AddEachControlledColorManaAbility' and not args:
             return {'class': cls, 'java': cls}

@@ -4285,8 +4285,8 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                         let cx = cards::ManaCx { seat, source: *id, args, filters, unpaid: &ManaCost::default() };
                         (i, (handler.fns().net)(game, &cx), a.mana_kind())
                     }
-                    AbilityDef::AnyColorLandsProduceManaAbility { opponent, any_type, .. } => {
-                        let (colors, colorless) = lands_could_produce(game, seat, *id, *opponent);
+                    AbilityDef::AnyColorLandsProduceManaAbility { opponent, any_type, filter, .. } => {
+                        let (colors, colorless) = lands_could_produce(game, seat, *id, *opponent, filter.as_ref());
                         let mut m = Mana::default();
                         for c in colors {
                             m.colored[c.index()] = 1;
@@ -5014,9 +5014,15 @@ fn color_among(
 /// `AnyColorLandsProduceManaEffect.getManaTypes`: the colors (and whether colorless) the mana abilities of the lands
 /// `seat` (`opponent`: an opponent) controls could make, other than `source`'s; guards recursion per source
 /// (`inManaTypeCalculation`) so two opposing Exotic Orchards can still see each other's controller's other lands
-fn lands_could_produce(game: &Game, seat: Seat, source: ObjId, opponent: bool) -> (Vec<Color>, bool) {
+fn lands_could_produce(
+    game: &Game,
+    seat: Seat,
+    source: ObjId,
+    opponent: bool,
+    filter: Option<&crate::card::Filter>,
+) -> (Vec<Color>, bool) {
     let mut visited = vec![source];
-    lands_could_produce_inner(game, seat, source, opponent, &mut visited)
+    lands_could_produce_inner(game, seat, source, opponent, filter, &mut visited)
 }
 
 fn lands_could_produce_inner(
@@ -5024,20 +5030,28 @@ fn lands_could_produce_inner(
     seat: Seat,
     source: ObjId,
     opponent: bool,
+    filter: Option<&crate::card::Filter>,
     visited: &mut Vec<ObjId>,
 ) -> (Vec<Color>, bool) {
     let mut colors = Vec::new();
     let mut colorless = false;
     for &o in game.battlefield.iter() {
         let c = game.obj(o).controller;
-        if o == source || !game.has_type(o, CardType::Land) || (opponent == (c == seat)) {
+        let matches = filter.map_or_else(
+            || game.has_type(o, CardType::Land),
+            |filter| game.filter_matches(filter, seat, Some(source), o),
+        );
+        if o == source || !matches || (opponent == (c == seat)) {
             continue;
         }
         for a in &game.obj(o).def.abilities {
-            if let AbilityDef::AnyColorLandsProduceManaAbility { opponent: opp2, any_type: any2, .. } = a {
+            if let AbilityDef::AnyColorLandsProduceManaAbility {
+                opponent: opp2, any_type: any2, filter: filter2, ..
+            } = a
+            {
                 if !visited.contains(&o) {
                     visited.push(o);
-                    let (c2, cl2) = lands_could_produce_inner(game, c, o, *opp2, visited);
+                    let (c2, cl2) = lands_could_produce_inner(game, c, o, *opp2, filter2.as_ref(), visited);
                     visited.pop();
                     for col in c2 {
                         if !colors.contains(&col) {
@@ -12921,8 +12935,8 @@ fn activate_mana_paying(
     }
     // Exotic Orchard: one mana of a type the lands could make (`AnyColorLandsProduceManaEffect.produceMana`); none,
     // no mana
-    if let AbilityDef::AnyColorLandsProduceManaAbility { opponent, any_type, .. } = def.abilities[i] {
-        let (colors, colorless) = lands_could_produce(game, seat, id, opponent);
+    if let AbilityDef::AnyColorLandsProduceManaAbility { opponent, any_type, filter, .. } = def.abilities[i].clone() {
+        let (colors, colorless) = lands_could_produce(game, seat, id, opponent, filter.as_ref());
         m = Mana::default();
         if !colors.is_empty() || any_type && colorless {
             match mana_type_among(game, d, seat, choosing, &colors, any_type && colorless, any_type) {

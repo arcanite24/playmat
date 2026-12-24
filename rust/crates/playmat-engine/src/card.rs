@@ -7228,6 +7228,8 @@ pub enum AbilityDef {
         #[serde(default)]
         any_type: bool,
         #[serde(default)]
+        filter: Option<Filter>,
+        #[serde(default)]
         cost: Vec<CostDef>,
         #[serde(default)]
         rule: String,
