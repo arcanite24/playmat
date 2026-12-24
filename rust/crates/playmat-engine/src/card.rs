@@ -1142,6 +1142,9 @@ pub enum Trigger {
         /// from its card in its owner's graveyard (`Zone.GRAVEYARD`: Curious Cadaver)
         #[serde(default)]
         graveyard: bool,
+        /// `SetTargetPointer.PERMANENT`: points at the sacrificed card in its new zone (It That Betrays)
+        #[serde(default)]
+        to_permanent: bool,
     },
     /// `SacrificeOneOrMorePermanentsTriggeredAbility`: once for the permanents sacrificed together, from the batch
     /// event (after what triggers on each sacrifice and on them leaving)

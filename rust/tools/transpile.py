@@ -5447,6 +5447,10 @@ class Translator:
             except (Unsupported, custom_effects.Unsupported) as e:
                 custom_effects.log(getattr(self, 'card_name', ''), cls, e)
                 raise Unsupported('effect ' + cls)
+        if cls == 'DoUnlessTargetPlayerOrTargetsControllerPaysEffect' \
+                and re.search(r'\)\.withTheyText\(\)$', self.strip_setters(expr)):
+            stripped = re.sub(r'\.withTheyText\(\)$', '', self.strip_setters(expr))
+            return self.effect(stripped)
         if cls not in EFFECTS:
             raise Unsupported('effect ' + cls)
         # the abilities the engine reads on a card outside the battlefield or a spell
@@ -9075,12 +9079,12 @@ class Translator:
                             'who': self.value('target_controller', args[3])}, args[1], flag(args[5]),
                            args[4] == 'SetTargetPointer.PLAYER')
             # `SetTargetPointer.PERMANENT` for a card's own effect, which reads the sacrificed permanent
-            # (`StackItem::sacrificed_permanent`): Rakdos, the Muscle
+            # (`StackItem::sacrificed_permanent`: Rakdos, the Muscle), or target-reading effects (It That Betrays)
             if n == 6 and args[0] == 'Zone.BATTLEFIELD' and args[4] == 'SetTargetPointer.PERMANENT':
                 a = out({'e': 'sacrificed', 'filter': self.filter(args[2]),
                          'who': self.value('target_controller', args[3])}, args[1], flag(args[5]))
                 if a['effects'][0].get('class') != 'CardEffect':
-                    raise Unsupported(cls + ' overload')
+                    a['on']['to_permanent'] = True
                 return a
             if n in (2, 3):
                 return out({'e': 'sacrificed', 'filter': self.filter(args[1]),

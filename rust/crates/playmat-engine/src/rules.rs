@@ -26676,7 +26676,7 @@ fn sacrifice(game: &mut Game, id: ObjId) {
     }
     game.short_lki.push(id);
     let fired = game.triggers(sources.clone(), |g, src, you, t| {
-        matches!(t, Trigger::Sacrificed { filter, who: w, graveyard: false } if Game::whose(w, you, who) && g.filter_matches(filter, you, Some(src), id))
+        matches!(t, Trigger::Sacrificed { filter, who: w, graveyard: false, .. } if Game::whose(w, you, who) && g.filter_matches(filter, you, Some(src), id))
     });
     // "when you sacrifice …" of a card in its owner's graveyard (Curious Cadaver)
     let grave: Vec<ObjId> = (0..game.seats())
@@ -26685,7 +26685,7 @@ fn sacrifice(game: &mut Game, id: ObjId) {
         .collect();
     let fired_grave = game.triggers(grave, |g, src, you, t| {
         g.obj(src).zone == Zone::Graveyard
-            && matches!(t, Trigger::Sacrificed { filter, who: w, graveyard: true } if Game::whose(w, you, who) && g.filter_matches(filter, you, Some(src), id))
+            && matches!(t, Trigger::Sacrificed { filter, who: w, graveyard: true, .. } if Game::whose(w, you, who) && g.filter_matches(filter, you, Some(src), id))
     });
     let mut fired = fired;
     for t in fired_grave {
@@ -26703,7 +26703,10 @@ fn sacrifice(game: &mut Game, id: ObjId) {
     game.move_to(id, Zone::Graveyard);
     let mut sac = Vec::new();
     for mut t in fired {
-        if set_target_pointer(game, &t) {
+        if matches!(game.trigger_of(&t), Some(Trigger::Sacrificed { to_permanent: true, .. })) {
+            t.targets = vec![vec![Target::Obj(id)]];
+            t.target_zcc = vec![vec![game.obj(id).zcc]];
+        } else if set_target_pointer(game, &t) {
             t.targets = vec![vec![Target::Player(who)]];
             t.target_zcc = vec![vec![0]];
         }
