@@ -366,6 +366,7 @@ Agent of Treachery
 Agent of the Fates
 Agent of the Iron Throne
 Agent of the Shadow Thieves
+Agent's Toolkit
 Agents of HYDRA
 Agents of S.H.I.E.L.D.
 Aggravate
@@ -1308,6 +1309,7 @@ Arwen's Gift
 Arwen, Mortal Queen
 Arwen, Weaver of Hope
 Aryel, Knight of Windgrace
+Arzakon
 Asajj Ventress
 Asari Captain
 Ascend from Avernus
@@ -1571,6 +1573,7 @@ Avatar Enthusiasts
 Avatar Kyoshi, Earthbender
 Avatar of Burgeoning Echoes
 Avatar of Discord
+Avatar of Fury
 Avatar of Growth
 Avatar of Might
 Avatar of Slaughter
@@ -1825,6 +1828,7 @@ Bane of Bala Ged
 Bane of Progress
 Bane's Contingency
 Bane's Invoker
+Bane, Lord of Darkness
 Baneblade Scoundrel
 Banefire
 Baneful Omen
@@ -3237,6 +3241,7 @@ Bringer of the Blue Dawn
 Bringer of the Green Dawn
 Bringer of the Last Gift
 Bringer of the Red Dawn
+Bringer of the White Dawn
 Brink of Disaster
 Brink of Madness
 Brion Stoutarm
@@ -3845,6 +3850,7 @@ Cathodion
 Caught Red-Handed
 Caught in the Brights
 Caught in the Crossfire
+Cauldron Dance
 Cauldron Familiar
 Cauldron Haze
 Cauldron of Essence
@@ -4807,6 +4813,7 @@ Conformer Shuriken
 Confound
 Confounding Conundrum
 Confounding Riddle
+Confront the Assault
 Confront the Unknown
 Confusticate and Bebother
 Congregate
@@ -5220,6 +5227,7 @@ Crisis of Conscience
 Croaking Counterpart
 Crocanura
 Crocodile of the Crossing
+Cromat
 Crook of Condemnation
 Crookclaw Elder
 Crookclaw Transmuter
@@ -6895,6 +6903,7 @@ Dread Return
 Dread Rider
 Dread Shade
 Dread Slag
+Dread Slaver
 Dread Specter
 Dread Statuary
 Dread Summons
@@ -7864,6 +7873,7 @@ Entrails Feaster
 Entrancing Lyre
 Entrancing Melody
 Entrapment Maneuver
+Entreat the Dead
 Entropic Battlecruiser
 Entropic Eidolon
 Entropic Specter
@@ -8119,6 +8129,7 @@ Exalted Sunborn
 Exava, Rakdos Blood Witch
 Excalbian Gamemaster
 Excalibur II
+Excalibur, Sword of Eden
 Excava, the Risen Past
 Excavated Wall
 Excavating Anurid
@@ -8725,6 +8736,7 @@ Fevered Suspicion
 Fevered Visions
 Fey Steed
 Feywild Caretaker
+Feywild Trickster
 Feywild Visitor
 Fickle Efreet
 Fiddlehead Kami
@@ -9045,6 +9057,7 @@ Flayed Nim
 Flayed One
 Flayer Drone
 Flayer Husk
+Flayer of Loyalties
 Flaying Tendrils
 Fledgling Djinn
 Fledgling Dragon
@@ -9735,6 +9748,7 @@ Gamekeeper
 Gamma Grotesque
 Gamorrean Prison Guard
 Ganax, Astral Hunter
+Gandalf the Grey
 Gandalf, Goblins' Bane
 Gandalf, Party Guest
 Gandalf, Shadow's Foe
@@ -10679,6 +10693,7 @@ Gonti's Aether Heart
 Gonti's Machinations
 Gonti, Canny Acquisitor
 Gonti, Lord of Luxury
+Gonti, Night Minister
 Goobbue Gardener
 Good-Fortune Unicorn
 Gor Muldrak, Amphinologist
@@ -10865,6 +10880,7 @@ Great Hall of the Biblioplex
 Great Hall of the Citadel
 Great Hart
 Great Intelligence's Plan
+Great Oak Guardian
 Great Sable Stag
 Great Teacher's Decree
 Great Train Heist
@@ -11001,6 +11017,7 @@ Grisly Spectacle
 Grisly Survivor
 Grisly Transformation
 Grismold, the Dreadsower
+Grist, Voracious Larva
 Gristle Glutton
 Gristle Grinner
 Gristleback
@@ -11282,6 +11299,7 @@ Hallway Heckler
 Halo Forager
 Halo Fountain
 Halo Hopper
+Halo Hunter
 Halo Scarab
 Halo-Charged Skaab
 Halsin, Emerald Archdruid
@@ -11823,6 +11841,7 @@ Hidden Spider
 Hidden Stockpile
 Hidden Strings
 Hidden Volcano
+Hide // Seek
 Hide in Plain Sight
 Hide on the Ceiling
 Hideous End
@@ -12354,6 +12373,7 @@ Icetill Explorer
 Icewind Elemental
 Icewind Stalwart
 Ich-Tekik, Salvage Splicer
+Ichneumon Druid
 Ichor Drinker
 Ichor Rats
 Ichor Shade
@@ -12631,6 +12651,7 @@ Infernal Captor
 Infernal Caretaker
 Infernal Contract
 Infernal Darkness
+Infernal Denizen
 Infernal Genesis
 Infernal Grasp
 Infernal Idol
@@ -12952,6 +12973,7 @@ Iridescent Drake
 Iridescent Hornbeetle
 Iridescent Tiger
 Iridescent Vinelasher
+Iridian Maelstrom
 Irini Sengir
 Irma, Part-Time Mutant
 Iroas's Blessing
@@ -13312,6 +13334,7 @@ Joint Assault
 Joint Exploration
 Jokulhaups
 Jolene, Plundering Pugilist
+Jolene, the Plunder Queen
 Jolly Gerbils
 Jolrael's Centaur
 Jolrael's Favor
@@ -13408,6 +13431,7 @@ Junkyo Bell
 Juntu Stakes
 Junun Efreet
 Jurati, Cordial Queen
+Juri, Master of the Revue
 Jurin, Leading the Charge
 Just Fate
 Just the Wind
@@ -13576,6 +13600,7 @@ Katara, Bending Prodigy
 Katara, Heroic Healer
 Katara, Waterbending Master
 Katara, the Fearless
+Kate Stewart
 Kathari Bomber
 Kathari Remnant
 Kathari Screecher
@@ -13824,6 +13849,7 @@ Kinjalli's Sunwing
 Kinnan, Bonder Prodigy
 Kinsbaile Aspirant
 Kinsbaile Balloonist
+Kinsbaile Borderguard
 Kinsbaile Cavalier
 Kinsbaile Courier
 Kinsbaile Skirmisher
@@ -14079,6 +14105,7 @@ Kraken Hatchling
 Kraken of the Straits
 Kraken's Eye
 Krakilin
+Krang & Shredder
 Krang, Master Mind
 Krang, Utrom Warlord
 Kranioceros
@@ -14219,6 +14246,7 @@ La Forge, Perceptive Engineer
 La'An Noonien-Singh, Security
 Lab Rats
 Laboratory Brute
+Laboratory Maniac
 Labyrinth Adversary
 Labyrinth Champion
 Labyrinth Guardian
@@ -14338,6 +14366,7 @@ Lathliss, Dragon Queen
 Lathnu Hellion
 Lathnu Sailback
 Lathril, Blade of the Elves
+Lattice Library
 Lattice-Blade Mantis
 Latulla's Orders
 Latulla, Keldon Overseer
@@ -14362,6 +14391,7 @@ Lava Storm
 Lava Tubes
 Lava Zombie
 Lava-Field Overlord
+Lavaball Trap
 Lavabelly Sliver
 Lavaborn Muse
 Lavabrink Floodgates
@@ -14573,11 +14603,13 @@ Lich's Tomb
 Lich-Knights' Conquest
 Lichenthrope
 Licia, Sanguine Tribune
+Lictor
 Lidless Gaze
 Lie in Wait
 Liege of the Axe
 Liege of the Hollows
 Liege of the Pit
+Liege of the Tangle
 Lier, Disciple of the Drowned
 Liesa, Forgotten Archangel
 Liesa, Shroud of Dusk
@@ -14762,6 +14794,7 @@ Littjara Mirrorlake
 Little Bear
 Liturgy of Blood
 Liu Bei, Lord of Shu
+Livaan, Cultist of Tiamat
 Live Fast
 Live or Die
 Lively Dirge
@@ -14863,6 +14896,7 @@ Lokhust Heavy Destroyer
 Loki's Scepter
 Loki, God of Lies
 Loki, God of Mischief
+Loki, the Deceiver
 Lolth, Spider Queen
 Lone Missionary
 Lone Revenant
@@ -14918,6 +14952,7 @@ Lord of Change
 Lord of Tresserhorn
 Lord of the Accursed
 Lord of the Forsaken
+Lord of the Nazgul
 Lord of the Pit
 Lord of the Undead
 Lord of the Unreal
@@ -14942,6 +14977,7 @@ Lose Focus
 Lose Hope
 Losheel, Clockwork Scholar
 Lossarnach Captain
+Lost Auramancers
 Lost Days
 Lost Hours
 Lost Isle Calling
@@ -15099,6 +15135,7 @@ Lurking Deadeye
 Lurking Evil
 Lurking Green Dragon
 Lurking Informant
+Lurking Jackals
 Lurking Lizards
 Lurking Nightstalker
 Lurking Predators
@@ -15123,6 +15160,7 @@ Lyev Decree
 Lyev Skyknight
 Lyla, Holographic Assistant
 Lymph Sliver
+Lynde, Cheerful Tormentor
 Lynx
 Lyra Dawnbringer
 Lyra, Archangel of Dawn
@@ -15183,6 +15221,7 @@ Maelstrom Wanderer
 Maelstrom of the Spirit Dragon
 Maestros Ascendancy
 Maestros Charm
+Maestros Confluence
 Maestros Diabolist
 Maestros Initiate
 Maestros Theater
@@ -15238,6 +15277,7 @@ Magmasaur
 Magmatic Channeler
 Magmatic Chasm
 Magmatic Core
+Magmatic Force
 Magmatic Hellkite
 Magmatic Insight
 Magmatic Sinkhole
@@ -15264,6 +15304,7 @@ Magus of the Candelabra
 Magus of the Coffers
 Magus of the Disk
 Magus of the Future
+Magus of the Jar
 Magus of the Library
 Magus of the Mind
 Magus of the Mirror
@@ -15297,6 +15338,7 @@ Make Your Mark
 Make Your Move
 Make Your Own Luck
 Make a Stand
+Make a Wish
 Make an Example
 Makeshift Battalion
 Makeshift Binding
@@ -15567,6 +15609,7 @@ Martyr's Soul
 Martyred Rusalka
 Martyrs of Korlis
 Martyrs' Tomb
+Marut
 Marvelous Melee
 Marvin, Murderous Mimic
 Marwyn, the Clearcutter
@@ -15586,6 +15629,7 @@ Mask of the Jadecrafter
 Mask of the Mimic
 Mask of the Schemer
 Masked Admirers
+Masked Bandits
 Masked Blackguard
 Masked Gorgon
 Masked Meower
@@ -15634,6 +15678,7 @@ Master of Predicaments
 Master of Waves
 Master of Winds
 Master of the Feast
+Master of the Hunt
 Master of the Pearl Trident
 Master of the Veil
 Master of the Wild Hunt
@@ -15709,6 +15754,7 @@ Meanders Guide
 Measure of Wickedness
 Meat Locker // Drowned Diner
 Meathook Massacre II
+Meatsqueak, Hoard Lord
 Mech Hangar
 Mechan Assembler
 Mechan Navigator
@@ -15886,6 +15932,7 @@ Mesa Falcon
 Mesa Lynx
 Mesa Pegasus
 Mesa Unicorn
+Mesmeric Fiend
 Mesmeric Sliver
 Mesmeric Trance
 Mesmerizing Benthid
@@ -15949,10 +15996,12 @@ Michiko's Reign of Truth
 Micromancer
 Midgar, City of Mako
 Midnight Angel Armor
+Midnight Arsonist
 Midnight Assassin
 Midnight Banshee
 Midnight Charm
 Midnight Clock
+Midnight Covenant
 Midnight Crusader Shuttle
 Midnight Duelist
 Midnight Entourage
@@ -15981,6 +16030,7 @@ Might of Old Krosa
 Might of the Ancestors
 Might of the Masses
 Might of the Meek
+Might of the Nephilim
 Might of the Old Ways
 Might of the Wild
 Mightform Harmonizer
@@ -16116,6 +16166,7 @@ Minion Reflector
 Minion of Leshrac
 Minion of Tevesh Szat
 Minion of the Mighty
+Minion of the Wastes
 Minion's Return
 Minions' Murmurs
 Minister of Impediments
@@ -16273,6 +16324,7 @@ Mistform Sliver
 Mistform Stalker
 Mistform Wakecaster
 Mistform Wall
+Mistform Warchief
 Misthios's Fury
 Misthollow Griffin
 Misthoof Kirin
@@ -16436,6 +16488,7 @@ Monastery Flock
 Monastery Loremaster
 Monastery Mentor
 Monastery Messenger
+Monastery Raid
 Monastery Siege
 Monastery Swiftspear
 Mondo Gecko
@@ -16463,6 +16516,7 @@ Monstrify
 Monstrosity of the Lake
 Monstrous Carabid
 Monstrous Growth
+Monstrous Hound
 Monstrous Onslaught
 Monstrous Rage
 Monstrous Step
@@ -16602,6 +16656,7 @@ Mother Bear
 Mother of Runes
 Mothrider Patrol
 Mothrider Samurai
+Motivated Pony
 Mount Doom
 Mount Velus Manticore
 Mountain
@@ -16786,6 +16841,7 @@ Myrel, Shield of Argive
 Myriad Construct
 Myrkul's Edict
 Myrkul's Invoker
+Myrkul, Lord of Bones
 Mysidian Elder
 Mysteries of the Deep
 Mysterio's Mirage
@@ -16872,6 +16928,7 @@ Najal, the Storm Runner
 Najeela, the Blade-Blossom
 Nakaya Shade
 Nakia, Wakandan Operative
+Naktamun Lorespinner
 Nalfeshnee
 Nalia de'Arnise
 Namazu Trader
@@ -17004,6 +17061,7 @@ Necromaster Dragon
 Necromentia
 Necron Deathmark
 Necron Monolith
+Necron Overlord
 Necropanther
 Necropede
 Necropolis Regent
@@ -17023,6 +17081,7 @@ Need for Speed
 Needle Specter
 Needle Spires
 Needle Storm
+Needlebite Trap
 Needlebug
 Needlepeak Spider
 Needleshot Gourna
@@ -17098,6 +17157,7 @@ Nettlecyst
 Nettletooth Djinn
 Nettlevine Blight
 Nettling Curse
+Nettling Nuisance
 Network Disruptor
 Network Terminal
 Neurok Commando
@@ -17108,6 +17168,7 @@ Neurok Prodigy
 Neurok Replica
 Neurok Spy
 Neurok Stealthsuit
+Neurok Transmuter
 Neutralize
 Neutralize the Guards
 Neutralizing Blast
@@ -17495,6 +17556,7 @@ Oakshade Stalker
 Oashra Cultivator
 Oasis
 Oasis Gardener
+Oasis Ritualist
 Oath of Ajani
 Oath of Chandra
 Oath of Eorl
@@ -17562,6 +17624,7 @@ Obsessive Stitcher
 Obsianus Golem
 Obsidian Acolyte
 Obsidian Battle-Axe
+Obsidian Charmaw
 Obsidian Fireheart
 Obsidian Giant
 Obsidian Obelisk
@@ -17659,6 +17722,7 @@ Oko, the Ringleader
 Oko, the Trickster
 Okoye, Dora Milaje Leader
 Okoye, Mighty and Adored
+Olag and Miau, New Friends
 Old Fat Spider
 Old Flitterfang
 Old Fogey
@@ -17673,6 +17737,7 @@ Old-Growth Dryads
 Old-Growth Educator
 Old-Growth Troll
 Oliphaunt
+Olivia Voldaren
 Olivia's Attendants
 Olivia's Bloodsworn
 Olivia's Dragoon
@@ -17712,6 +17777,7 @@ Omnath, Locus of All
 Omnath, Locus of Creation
 Omnath, Locus of Rage
 Omnath, Locus of the Roil
+Omnath, Locus of the Void
 Omni-Cheese Pizza
 Omnibian
 Omnipresence
@@ -17782,6 +17848,7 @@ Opaline Sliver
 Opaline Unicorn
 Open Communications
 Open Fire
+Open Season
 Open into Wonder
 Open the Armory
 Open the Gates
@@ -17796,6 +17863,7 @@ Ophiomancer
 Opportunist
 Opportunity
 Opposition
+Oppression
 Oppressive Rays
 Oppressive Will
 Opt
@@ -18147,6 +18215,7 @@ Palladia-Mors, the Ruiner
 Palladium Myr
 Palliation Accord
 Pallid Mycoderm
+Pallimud
 Panacea
 Pang Tong, "Young Phoenix"
 Panharmonicon
@@ -18182,6 +18251,7 @@ Paragon of New Dawns
 Paragon of Open Graves
 Paragon of the Amesha
 Parallax Dementia
+Parallax Inhibitor
 Parallax Tide
 Parallax Wave
 Parallectric Feedback
@@ -18228,6 +18298,7 @@ Party Thrasher
 Pashalik Mons
 Passageway Seer
 Passenger Ferry
+Passionate Archaeologist
 Passwall Adept
 Past in Flames
 Patagia Golem
@@ -18358,6 +18429,7 @@ Perennial Behemoth
 Perfect Intimidation
 Perfected Theory
 Perforating Artist
+Peri Brown
 Perigee Beckoner
 Perilous Forays
 Perilous Landscape
@@ -18375,6 +18447,7 @@ Perimeter Patrol
 Perimeter Sergeant
 Perish
 Perish the Thought
+Permeating Mass
 Permission Denied
 Pernicious Deed
 Perpetual Timepiece
@@ -18516,6 +18589,7 @@ Phyrexian Debaser
 Phyrexian Defiler
 Phyrexian Delver
 Phyrexian Denouncer
+Phyrexian Devourer
 Phyrexian Digester
 Phyrexian Dragon Engine
 Phyrexian Dreadnought
@@ -18554,10 +18628,12 @@ Phyrexian Scriptures
 Phyrexian Slayer
 Phyrexian Snowcrusher
 Phyrexian Soulgorger
+Phyrexian Swarmlord
 Phyrexian Totem
 Phyrexian Tower
 Phyrexian Tribute
 Phyrexian Triniform
+Phyrexian Unlife
 Phyrexian Vatmother
 Phyrexian Vault
 Phyrexian Vindicator
@@ -18695,6 +18771,7 @@ Plague Nurse
 Plague Rats
 Plague Reaver
 Plague Spitter
+Plague Spores
 Plague Stinger
 Plague Wight
 Plague Wind
@@ -18764,6 +18841,7 @@ Plaxcaster Frogling
 Plaxmanta
 Play with Fire
 Playful Shove
+Plaza of Harmony
 Plaza of Heroes
 Plea for Guidance
 Plea for Power
@@ -18811,6 +18889,7 @@ Pollenbright Druid
 Pollenbright Wings
 Polliwallop
 Polluted Bonds
+Polluted Cistern // Dim Oubliette
 Polluted Dead
 Polluted Delta
 Polluted Mire
@@ -18847,6 +18926,7 @@ Port Town
 Port of Karfell
 Portable Hole
 Portal Mage
+Portal Manipulator
 Portal of Sanctuary
 Portal to Phyrexia
 Portcullis
@@ -18883,6 +18963,7 @@ Power Conduit
 Power Depot
 Power Fist
 Power Leak
+Power Matrix
 Power Plant Worker
 Power Sink
 Power Taint
@@ -18914,6 +18995,7 @@ Prayer of Binding
 Pre-War Formalwear
 Preacher of the Schism
 Precinct Captain
+Precipice of Mortis
 Precipitous Drop
 Precise Redaction
 Precise Strike
@@ -18921,6 +19003,7 @@ Precision Bolt
 Precognition
 Precognition Field
 Precognitive Perception
+Precursor Golem
 Predation Steward
 Predator Dragon
 Predator Ooze
@@ -18932,6 +19015,7 @@ Predator, Flagship
 Predators' Hour
 Predatory Focus
 Predatory Hunger
+Predatory Impetus
 Predatory Nightstalker
 Predatory Rampage
 Predatory Sliver
@@ -19139,6 +19223,7 @@ Prophetic Bolt
 Prophetic Flamespeaker
 Prophetic Prism
 Prophetic Ravings
+Prosper, Tome-Bound
 Prosperity
 Prosperity Tycoon
 Prosperous Bandit
@@ -19158,6 +19243,7 @@ Protective Bubble
 Protective Parents
 Protective Response
 Protector of Gondor
+Protector of the Wastes
 Protege's Awakening
 Proteus Machine
 Proteus Staff
