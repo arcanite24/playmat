@@ -7,7 +7,7 @@ pub const HANDLERS: &[Handler] =
     &[Handler::condition("ArchaeomancersMap.ArchaeomancersMapCondition", opp_controls_more_lands)];
 
 fn opp_controls_more_lands(game: &Game, you: Seat, _source: ObjId) -> bool {
-    let entering = game.resolving_item.as_ref().and_then(|item| item.entering).or_else(|| match game.trigger_cause {
+    let entering = game.resolving_item.as_ref().and_then(|item| item.entering).or(match game.trigger_cause {
         Some(TriggerCause::Entered(id)) => Some(id),
         _ => None,
     });
