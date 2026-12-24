@@ -3250,6 +3250,10 @@ pub enum EffectDef {
     CantBlockCreaturesSourceEffect {
         filter: Filter,
     },
+    /// `{this} can't attack if defending player controls <filter>` (`CantAttackIfDefenderControlsPermanent`)
+    CantAttackIfDefenderControlsPermanent {
+        filter: Filter,
+    },
     /// creatures of the filter can't block: a static, or until end of turn as it resolves. Either way the filter is
     /// looked at each time (Java's `RestrictionEffect` locks nothing in)
     CantBlockAllEffect {
@@ -6869,6 +6873,12 @@ pub enum AbilityDef {
     /// special action to end a Licid's Aura continuous effect (`LicidSpecialAction`)
     LicidEndAbility {
         cost: String,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `{this} can be attached only to a <filter>` (`AttachableToRestrictedAbility`)
+    AttachableToRestrictedAbility {
+        filter: Filter,
         #[serde(default)]
         rule: String,
     },

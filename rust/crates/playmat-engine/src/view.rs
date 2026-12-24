@@ -1148,6 +1148,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             | A::ChancellorRevealAbility { rule, .. }
             | A::OfferingAbility { rule, .. }
             | A::WaterbendAbility { rule, .. }
+            | A::AttachableToRestrictedAbility { rule, .. }
             | A::RulebreakerAbility { rule }
             | A::CommanderChooseColorAbility { rule }
             | A::LicidEndAbility { rule, .. }

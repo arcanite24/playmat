@@ -5836,6 +5836,8 @@ class Translator:
             return {'class': cls}
         if cls == 'CantBlockCreaturesSourceEffect' and len(args) == 1:
             return {'class': cls, 'filter': self.filter(args[0])}
+        if cls == 'CantAttackIfDefenderControlsPermanent' and len(args) == 1:
+            return {'class': cls, 'filter': self.filter(args[0])}
         # "target creature can't be blocked by <filter> this turn"
         if cls == 'CantBeBlockedTargetEffect' and len(args) == 2 and args[1] == 'Duration.EndOfTurn':
             return gains('GainAbilityTargetEffect', {'class': 'CantBeBlockedByAbility', 'filter': self.filter(args[0])},
@@ -7246,6 +7248,10 @@ class Translator:
                         'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE)]}]}
         if cls == 'WaterbendAbility' and len(args) in (1, 2) and re.fullmatch(r'\d+', args[0].strip()):
             return {'class': 'WaterbendAbility', 'java': cls, 'amount': int(args[0].strip())}
+        if cls == 'AttachableToRestrictedAbility' and len(args) == 1:
+            t = self.target(args[0])
+            if t.get('class') == 'TargetPermanent':
+                return {'class': 'AttachableToRestrictedAbility', 'java': cls, 'filter': t['filter']}
         if cls in ('IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility') \
                 and args in (['true'], ['false']):
             return {'class': cls}
@@ -10435,7 +10441,7 @@ class Translator:
         if cls == 'Mode':
             args = self.new_expr(expr)[1]
             self.vars[var] = {'class': 'Mode', 'effects': [self.effect(a) for a in args], 'targets': []}
-        elif cls in EFFECTS or cls.endswith('Effect') or cls in ('DealtDamageToCreatureBySourceDies', 'AddContinuousEffectToGame'):
+        elif cls in EFFECTS or cls.endswith('Effect') or cls in ('DealtDamageToCreatureBySourceDies', 'AddContinuousEffectToGame', 'CantAttackIfDefenderControlsPermanent'):
             self.vars[var] = self.effect(expr)
         elif cls.endswith('Cost'):
             self.vars[var] = self.cost(expr)

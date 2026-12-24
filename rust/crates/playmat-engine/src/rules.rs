@@ -22666,6 +22666,7 @@ fn apply_each_effect(
                             && game.has_type(to, CardType::Creature)
                             && to != src
                             && !game.has_type(src, CardType::Creature)
+                            && can_attach_to(game, src, to)
                         {
                             let z = game.obj(to).zcc;
                             game.attach_to(src, to, z);
@@ -25416,6 +25417,7 @@ fn apply_each_effect(
             | EffectDef::CantBlockAttackActivateAttachedEffect
             | EffectDef::CantBeBlockedByMoreThanOneSourceEffect
             | EffectDef::CantBlockCreaturesSourceEffect { .. }
+            | EffectDef::CantAttackIfDefenderControlsPermanent { .. }
             | EffectDef::SetBasePowerToughnessAttachedEffect { .. } => {}
             // resolving, until end of turn (as statics they're `can_block`'s, `prevented`'s and
             // `Game::power_toughness`'s)
@@ -31666,6 +31668,25 @@ fn first_strike_in_combat(game: &Game) -> bool {
     })
 }
 
+fn can_attach_to(game: &Game, attachment: ObjId, target: ObjId) -> bool {
+    let ctrl = game.obj(attachment).controller;
+    game.obj(attachment).def.abilities.iter().all(|a| match a {
+        AbilityDef::AttachableToRestrictedAbility { filter, .. } => {
+            game.filter_matches(filter, ctrl, Some(attachment), target)
+        }
+        _ => true,
+    })
+}
+
+fn cant_attack_defender(game: &Game, attacker: ObjId, defender: Seat) -> bool {
+    has_static(game, attacker, |e| match e {
+        EffectDef::CantAttackIfDefenderControlsPermanent { filter } => game.battlefield.iter().any(|&p| {
+            game.obj(p).controller == defender && game.filter_matches(filter, defender, Some(attacker), p)
+        }),
+        _ => false,
+    })
+}
+
 pub fn can_attack(game: &Game, seat: Seat, id: ObjId) -> bool {
     let o = game.obj(id);
     o.controller == seat
@@ -31680,6 +31701,10 @@ pub fn can_attack(game: &Game, seat: Seat, id: ObjId) -> bool {
         && !game.cant_attack_alone(id)
         && !game.has_ability(id, &AbilityDef::CantAttackAbility)
         && !cards::cant_attack(game, id)
+        && {
+            let opps = game.attackable_opponents(seat);
+            opps.is_empty() || !opps.iter().all(|&opp| cant_attack_defender(game, id, opp))
+        }
         && !game.battlefield.iter().any(|src| {
             game.attached(*src) == Some(id)
                 && game.obj(*src).def.abilities.iter().any(|a| {
@@ -31709,9 +31734,12 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         |g: &Game| -> Vec<ObjId> { g.battlefield.iter().copied().filter(|id| can_attack(g, seat, *id)).collect() };
     // `checkAttackRequirements`, before the player is asked: what must attack does (not with a cost to attack)
     for id in possible(game) {
-        if game.must_attack(id) && attack_taxes(game, id, attackable[0], None).is_empty() {
+        if game.must_attack(id)
+            && !cant_attack_defender(game, id, attackable[0])
+            && attack_taxes(game, id, attackable[0], None).is_empty()
+        {
             let Some((defender, pw)) = choose_attack_defender(game, d, seat) else { return };
-            if attack_taxes(game, id, defender, pw).is_empty() {
+            if !cant_attack_defender(game, id, defender) && attack_taxes(game, id, defender, pw).is_empty() {
                 attack(game, id, defender, pw);
             }
         }
@@ -31736,7 +31764,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                 let Some((defender, pw)) = choose_attack_defender(game, d, seat) else { return };
                 // the All button leaves out what has a cost to attack (`checkIfThereArePayCostToAttackBlockEffects`)
                 for id in creatures {
-                    if attack_taxes(game, id, defender, pw).is_empty() {
+                    if !cant_attack_defender(game, id, defender) && attack_taxes(game, id, defender, pw).is_empty() {
                         attack(game, id, defender, pw);
                     }
                 }
@@ -31757,6 +31785,9 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             Answer::Obj(id) => {
                 if creatures.contains(&id) {
                     let Some((defender, pw)) = choose_attack_defender(game, d, seat) else { return };
+                    if cant_attack_defender(game, id, defender) {
+                        continue;
+                    }
                     let Some(paid) = pay_attack_taxes(game, d, seat, id, defender, pw) else { return };
                     if paid {
                         attack(game, id, defender, pw);
@@ -35198,9 +35229,11 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                 let equipment = o.def.has_subtype("Equipment") && !game.has_type(*id, CardType::Creature);
                 o.attached_to.is_some()
                     && (bestow_aura || equipment)
-                    && game
-                        .attached(*id)
-                        .is_none_or(|to| !game.has_type(to, CardType::Creature) || game.protected_from(to, *id))
+                    && game.attached(*id).is_none_or(|to| {
+                        !game.has_type(to, CardType::Creature)
+                            || game.protected_from(to, *id)
+                            || (equipment && !can_attach_to(game, *id, to))
+                    })
             })
             .collect();
         if !unattach.is_empty() {
