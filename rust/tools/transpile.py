@@ -1438,6 +1438,28 @@ def filter_object(cls, args, adds, subtypes):
     return preds
 
 
+def custom_filter_object(source, cls, subtypes):
+    """Recognize two custom filter match overrides that reduce to existing engine predicates."""
+    m = re.search(r'(?m)^(?:public\s+)?(?:final\s+)?class\s+' + re.escape(cls)
+                  + r'\s+extends\s+(\w+)\s*\{([\s\S]*?)(?=^\})', source)
+    if not m or m.group(1) not in FILTER_CLASSES:
+        return None
+    base, body = m.group(1), m.group(2)
+    if base == 'FilterAttackingCreature' and all(s in body for s in (
+            'super.match(permanent, playerId, source, game)', 'game.getCombat().getGroups()',
+            'group.getAttackers()', 'attacker.equals(permanent.getId())',
+            'group.getDefenderId()', 'defenderId.equals(playerId)')):
+        return [dict(p) for p in FILTER_CLASSES['FilterCreatureAttackingYou']]
+    compact = re.sub(r'\s+', '', body)
+    if base == 'FilterTeamPermanent' and 'super.match(permanent,playerId,source,game)' in compact \
+            and 'source.getSourceId().equals(permanent.getId())' in compact \
+            and (subtype := re.search(r'permanent\.hasSubtype\(SubType\.(\w+),game\)', compact)) \
+            and subtype.group(1) in subtypes:
+        return [dict(p) for p in FILTER_CLASSES[base]] + [{'p': 'or', 'xs': [
+            {'p': 'not', 'x': {'p': 'another'}}, {'p': 'subtype', 's': subtypes[subtype.group(1)]}]}]
+    return None
+
+
 ANY_OTHER_TARGET = [{'p': 'any_other_target'}]
 # a `FilterAnyTarget` with nothing added
 ANY_TARGET_PLAIN = [{'p': 'any_target_plain'}]
@@ -1506,7 +1528,7 @@ def declared_filters_into(out, source, subtypes):
         flags=re.S,
     )
     # (a wildcard type too: `FilterObject<?>`, Argentum Masticore and Spectrum Sentinel)
-    for m in re.finditer(r'(?:(?:static|final|private|public|protected) )*(?:\w+(?:<[\w<>?, ]*>)?) (\w+)\s*=\s*new (Filter\w+)(?:<[\w<>?, ]*>)?\((.*?)\);', whole, re.S):
+    for m in re.finditer(r'(?:(?:static|final|private|public|protected) )*(?:\w+(?:<[\w<>?, ]*>)?) (\w+)\s*=\s*new ((?:Filter\w+|\w+Filter))(?:<[\w<>?, ]*>)?\((.*?)\);', whole, re.S):
         name, cls, args = m.group(1), m.group(2), split_args(canonical(m.group(3)))
         if name in out:
             continue
@@ -1621,7 +1643,7 @@ def declared_filters_into(out, source, subtypes):
                 [{'p': 'or', 'xs': [{'p': 'not', 'x': {'p': 'another'}}, {'p': 'and', 'xs': out[args[0].strip()]}]}]
             continue
         try:
-            out[name] = filter_object(cls, args, adds, subtypes)
+            out[name] = custom_filter_object(whole, cls, subtypes) or filter_object(cls, args, adds, subtypes)
         except Unsupported as e:
             out[name] = e
     return out
