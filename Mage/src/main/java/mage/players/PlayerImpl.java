@@ -2488,12 +2488,17 @@ public abstract class PlayerImpl implements Player, Serializable {
 
     @Override
     public boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game) {
+        return addCounters(counter, playerAddingCounters, source, game, true);
+    }
+
+    @Override
+    public boolean addCounters(Counter counter, UUID playerAddingCounters, Ability source, Game game, boolean isEffect) {
         if (counter == null || counter.getCount() <= 0) {
             return false;
         }
         boolean returnCode = true;
         AddCountersEvent addingAllEvent = new AddCountersEvent(playerId, playerId, null);
-        addingAllEvent.addCounters(counter, playerAddingCounters, source, true);
+        addingAllEvent.addCounters(counter, playerAddingCounters, source, isEffect);
         if (!game.replaceEvent(addingAllEvent)) {
             CountersAddedEvent addedAllEvent = new CountersAddedEvent(playerId, playerId);
             for (AddCountersEvent.CounterEntry entry : addingAllEvent.getCounters()) {
@@ -4671,6 +4676,11 @@ public abstract class PlayerImpl implements Player, Serializable {
         List<Ability> options = new ArrayList<>();
         if (ability.isModal()) {
             ability.getModes().clearSelectedModes(); // clear default first mode too
+            if (ability.getModes().getChooseController() != TargetController.YOU) {
+                // 700.2e: another player chooses the modes, so AI can't preselect them;
+                // no options means the ability is activated as is and that player is asked
+                return options;
+            }
             addModeOptions(options, ability, game);
         } else if (ability.getTargets().getNextUnchosen(game) != null) {
             // TODO: Handle other variable costs than mana costs
