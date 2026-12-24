@@ -31760,7 +31760,8 @@ fn tap_as(game: &mut Game, id: ObjId, attacking: bool) {
     let sources = game.trigger_sources();
     let fired = game.triggers(sources, |g, src, you, t| {
         matches!(t, Trigger::BecomesTappedAll { filter, not_attacking }
-            if g.obj(src).zone == Zone::Battlefield && !(*not_attacking && attacking)
+            if (g.obj(src).zone == Zone::Battlefield || g.delayed_triggers.iter().any(|d| d.holder == src))
+                && !(*not_attacking && attacking)
                 && g.filter_matches(filter, you, Some(src), id))
             || matches!(t, Trigger::BecomesTappedAttached) && g.attached(src) == Some(id)
     });
@@ -31772,7 +31773,8 @@ fn tap_as(game: &mut Game, id: ObjId, attacking: bool) {
                 Some(Trigger::Or { ts }) => ts.iter().any(|x| matches!(x, Trigger::BecomesTappedAttached)),
                 _ => false,
             };
-        if attached && set_target_pointer(game, &t) {
+        let all_tapped = matches!(game.trigger_of(&t), Some(Trigger::BecomesTappedAll { .. }));
+        if (attached || all_tapped) && set_target_pointer(game, &t) {
             t.targets = vec![vec![Target::Obj(id)]];
             t.target_zcc = vec![vec![game.obj(id).zcc]];
         } else if attached && set_target_pointer_player(game, &t) {

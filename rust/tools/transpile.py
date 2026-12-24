@@ -8903,11 +8903,14 @@ class Translator:
         if cls == 'TappedNotAttackingTriggeredAbility' and n == 2:
             return out({'e': 'becomes_tapped_all', 'filter': [CREATURE, {'p': 'controller', 'who': 'opponent'}],
                         'not_attacking': True}, args[0], flag(args[1]))
-        # "whenever a <filter> becomes tapped" (effect, optional[, filter])
-        if cls == 'BecomesTappedTriggeredAbility' and n in (2, 3):
+        # "whenever a <filter> becomes tapped" ([Zone.BATTLEFIELD,] effect, optional[, filter[, setTargetPointer]])
+        if cls == 'BecomesTappedTriggeredAbility' and n in (2, 3, 4):
             return out({'e': 'becomes_tapped_all',
-                        'filter': self.filter(args[2] if n == 3 else 'StaticFilters.FILTER_PERMANENT_A')},
-                       args[0], flag(args[1]))
+                        'filter': self.filter(args[2] if n >= 3 else 'StaticFilters.FILTER_PERMANENT_A')},
+                       args[0], flag(args[1]), n == 4 and flag(args[3]))
+        if cls == 'BecomesTappedTriggeredAbility' and n == 5 and args[0] == 'Zone.BATTLEFIELD':
+            return out({'e': 'becomes_tapped_all', 'filter': self.filter(args[3])},
+                       args[1], flag(args[2]), flag(args[4]))
         if cls == 'AnnihilatorAbility' and n == 1 and re.fullmatch(r'\d+', args[0]):
             k = int(args[0])
             words = {1: 'a permanent', 2: 'two permanents', 3: 'three permanents', 4: 'four permanents',
