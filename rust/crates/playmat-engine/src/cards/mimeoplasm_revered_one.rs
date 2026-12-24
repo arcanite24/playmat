@@ -9,8 +9,19 @@ const COPY_EFFECT: &str = "MimeoplasmReveredOne.MimeoplasmReveredOneEffect";
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("MimeoplasmReveredOne.MimeoplasmReveredOneEntersEffect", enters)
         .filters(&["StaticFilters.FILTER_CARD_CREATURES"]),
-    Handler::effect(COPY_EFFECT, become_copy),
+    Handler::effect("MimeoplasmReveredOne.MimeoplasmReveredOneEffect", become_copy),
+    Handler::target(
+        "MimeoplasmReveredOne.MimeoPlasmReveredOneTargetAdjuster",
+        "new TargetCardInExile(StaticFilters.FILTER_CARD_CREATURES)",
+        exiled_with_source,
+    ),
 ];
+
+/// Matches creature cards in exile that were exiled by this permanent.
+fn exiled_with_source(game: &Game, _you: Seat, source: Option<ObjId>, id: ObjId) -> bool {
+    let Some(src) = source else { return false };
+    game.obj(id).zone == Zone::Exile && game.obj(id).exiled_with == Some((src, game.obj(src).zcc))
+}
 
 /// Exiles up to X creature cards from your graveyard into this permanent's exile zone and adds three +1/+1 counters
 /// for each creature card exiled this way.
