@@ -1143,6 +1143,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             | A::CascadeAbility { rule }
             | A::ColoredManaAbility { rule, .. }
             | A::HandManaAbility { rule, .. }
+            | A::ManaAbilityWithRider { rule, .. }
             | A::SimpleActivatedAbility { rule, .. }
             | A::GiveManaAbilityAndCastSourceAbility { rule, .. }
             | A::EntwineAbility { rule, .. }
@@ -1234,6 +1235,9 @@ fn land_frame(game: &Game, id: ObjId, m: &mut Map<String, Value>) {
             match a {
                 crate::card::AbilityDef::ColoredManaAbility { color, .. }
                 | crate::card::AbilityDef::HandManaAbility { color, .. } => makes[color.index()] = true,
+                crate::card::AbilityDef::ManaAbilityWithRider { color: Some(color), .. } => {
+                    makes[color.index()] = true;
+                }
                 crate::card::AbilityDef::NykthosShrineToNyxManaAbility { .. } => {
                     for c in crate::card::Color::ALL {
                         makes[c.index()] |= crate::rules::devotion(game, o.controller, c) > 0;

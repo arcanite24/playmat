@@ -7114,6 +7114,26 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// A mana ability with a mana-spent trigger or grant (`ManaSpentDelayedTriggeredAbility`,
+    /// `ManaSpentOnSpellGainsAbilityEffect`)
+    ManaAbilityWithRider {
+        #[serde(default)]
+        color: Option<Color>,
+        amount: u32,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        filter: Filter,
+        #[serde(default)]
+        grant: Option<Box<AbilityDef>>,
+        #[serde(default)]
+        grant_eot: bool,
+        #[serde(default)]
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        trigger_rule: String,
+        #[serde(default)]
+        rule: String,
+    },
     /// `{T}: Add {otherwise}. If <condition>, add {color} instead` (River of Tears)
     ConditionalColorManaAbility {
         color: Color,
@@ -7540,6 +7560,10 @@ impl AbilityDef {
             AbilityDef::ColorlessManaAbility { amount, .. } => Some(Mana { colorless: *amount, ..Mana::default() }),
             AbilityDef::ColoredManaAbility { color, amount, .. }
             | AbilityDef::HandManaAbility { color, amount, .. } => Some(Mana::of(*color, *amount)),
+            AbilityDef::ManaAbilityWithRider { color: Some(c), amount, .. } => Some(Mana::of(*c, *amount)),
+            AbilityDef::ManaAbilityWithRider { color: None, amount, .. } => {
+                Some(Mana { colorless: *amount, ..Mana::default() })
+            }
             // at least one, as far as this can tell (the game counts the rest)
             AbilityDef::DynamicManaAbility { color: None, .. } => Some(Mana { colorless: 1, ..Mana::default() }),
             AbilityDef::DynamicManaAbility { color: Some(c), .. } => Some(Mana::of(*c, 1)),
@@ -7624,7 +7648,8 @@ impl AbilityDef {
             | AbilityDef::CardManaAbility { .. }
             | AbilityDef::AddEachControlledColorManaAbility { .. }
             | AbilityDef::DynamicManaAbility { .. }
-            | AbilityDef::HandManaAbility { .. } => ManaKind::Other,
+            | AbilityDef::HandManaAbility { .. }
+            | AbilityDef::ManaAbilityWithRider { .. } => ManaKind::Other,
             // a `BasicManaAbility` makes one mana; "{T}: Add {G}{G}" or a `SimpleManaAbility` with a cost isn't one
             AbilityDef::ColoredManaAbility { amount, simple, cost, .. }
                 if *amount != 1 || *simple || !cost.is_empty() =>
@@ -7680,6 +7705,7 @@ impl AbilityDef {
             | AbilityDef::ColorlessManaAbility { cost, .. }
             | AbilityDef::ColoredManaAbility { cost, .. }
             | AbilityDef::HandManaAbility { cost, .. }
+            | AbilityDef::ManaAbilityWithRider { cost, .. }
             | AbilityDef::ConditionalManaAbility { cost, .. }
             | AbilityDef::DynamicManaAbility { cost, .. }
             | AbilityDef::ManaAbility { cost, .. }

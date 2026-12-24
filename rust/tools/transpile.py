@@ -11998,6 +11998,62 @@ def ability_statement(t, st, added):
                                                  'duration': 'WhileOnBattlefield'}]
             holder.clear()
             holder.update({'class': 'SimpleStaticAbility', 'java': 'CantBlockAbility', 'effects': effects + [e]})
+        elif m.group(2) == 'Effect' and holder['class'] in (
+                'WhiteManaAbility', 'BlueManaAbility', 'BlackManaAbility', 'RedManaAbility',
+                'GreenManaAbility', 'ColorlessManaAbility', 'ColoredManaAbility') \
+                and not holder.get('no_tap') and not holder.get('effects') \
+                and (dm := re.fullmatch(
+                    r'new CreateDelayedTriggeredAbilityEffect\(\s*new ManaSpentDelayedTriggeredAbility\((.*)\)\s*\)',
+                    canonical(m.group(3).strip()), re.S)):
+            dargs = split_args(dm.group(1))
+            if len(dargs) == 2 and balanced('x(' + dm.group(1) + ')'):
+                cmap = {'WhiteManaAbility': 'W', 'BlueManaAbility': 'U', 'BlackManaAbility': 'B',
+                        'RedManaAbility': 'R', 'GreenManaAbility': 'G', 'ColorlessManaAbility': None}
+                col = holder['color'] if holder['class'] == 'ColoredManaAbility' else cmap[holder['class']]
+                amt = holder.get('amount', 1)
+                cost_list = holder.get('cost', [])
+                orig_java = holder.get('java', holder['class'])
+                eff = t.effect(dargs[0].strip())
+                filt = t.filter(dargs[1].strip())
+                fmsg = t.filter_message(dargs[1].strip())
+                holder.clear()
+                holder.update({
+                    'class': 'ManaAbilityWithRider', 'java': orig_java,
+                    **({'color': col} if col else {}), 'amount': amt,
+                    **({'cost': cost_list} if cost_list else {}),
+                    'filter': filt, 'effects': [eff],
+                    'trigger_rule': f'When you spend this mana to cast {fmsg}, resolve its effect.',
+                })
+                return True
+        elif m.group(2) == 'Effect' and holder['class'] in (
+                'WhiteManaAbility', 'BlueManaAbility', 'BlackManaAbility', 'RedManaAbility',
+                'GreenManaAbility', 'ColorlessManaAbility', 'ColoredManaAbility') \
+                and not holder.get('no_tap') and not holder.get('effects') \
+                and (gm := re.fullmatch(
+                    r'new ManaSpentOnSpellGainsAbilityEffect\((.*)\)',
+                    canonical(m.group(3).strip()), re.S)):
+            gargs = split_args(gm.group(1))
+            if len(gargs) in (2, 3) and (len(gargs) == 2 or gargs[2].strip() in ('true', 'false')) \
+                    and (ge := re.fullmatch(
+                        r'new GainAbilityTargetEffect\(([^,]+),(Duration\.(?:EndOfTurn|Custom)),null,true\)',
+                        canonical(gargs[1].strip()))):
+                cmap = {'WhiteManaAbility': 'W', 'BlueManaAbility': 'U', 'BlackManaAbility': 'B',
+                        'RedManaAbility': 'R', 'GreenManaAbility': 'G', 'ColorlessManaAbility': None}
+                col = holder['color'] if holder['class'] == 'ColoredManaAbility' else cmap[holder['class']]
+                amt = holder.get('amount', 1)
+                cost_list = holder.get('cost', [])
+                filt = t.filter(gargs[0].strip())
+                ab = t.ability(ge.group(1).strip())
+                ab.pop('java', None)
+                holder.clear()
+                holder.update({
+                    'class': 'ManaAbilityWithRider', 'java': 'SimpleManaAbility',
+                    **({'color': col} if col else {}), 'amount': amt,
+                    **({'cost': cost_list} if cost_list else {}),
+                    'filter': filt, 'grant': ab,
+                    'grant_eot': ge.group(2) == 'Duration.EndOfTurn',
+                })
+                return True
         elif m.group(2) == 'Effect':
             # `doIfCostPaid.addEffect(e)`: e too, if it's paid
             if holder.get('class') == 'DoIfCostPaid':

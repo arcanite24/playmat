@@ -13242,6 +13242,48 @@ fn mana_spent_riders(game: &mut Game, id: ObjId, i: usize, unpaid: Option<&ManaC
             }
         }
     }
+    if let AbilityDef::ManaAbilityWithRider { color, filter, grant, grant_eot, effects, trigger_rule, .. } = ability {
+        let usable = unpaid.is_some_and(|u| match color {
+            Some(c) => u.generic > 0 || u.colored[c.index()] > 0,
+            None => u.generic > 0 || u.colorless > 0,
+        });
+        if !usable {
+            return;
+        }
+        if let Some(s) = game.paying_for.get().filter(|_| !game.paying_ability.get()) {
+            let controller = game.obj(id).controller;
+            if s != ANY_SPELL
+                && game.obj(s).zone == Zone::Stack
+                && game.filter_matches(&filter, controller, Some(id), s)
+            {
+                if let Some(ab) = grant {
+                    let zcc = game.obj(s).zcc + 1;
+                    Arc::make_mut(&mut game.grants).push(Grant {
+                        target: s,
+                        zcc,
+                        ability: *ab,
+                        until_end_of_turn: grant_eot,
+                        until_turn_of: None,
+                    });
+                }
+                if !effects.is_empty() {
+                    let delayed = Delayed {
+                        rule: trigger_rule,
+                        sacrifice: Vec::new(),
+                        warp_exile: Vec::new(),
+                        effects,
+                        source_zcc: game.obj(id).zcc,
+                        fixed: Vec::new(),
+                        return_tapped: Vec::new(),
+                        targets: Vec::new(),
+                        condition: None,
+                    };
+                    game.pending
+                        .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, controller) });
+                }
+            }
+        }
+    }
 }
 
 fn pay_mana_ability_cost(
