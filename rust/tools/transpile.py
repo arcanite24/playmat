@@ -6865,6 +6865,19 @@ class Translator:
         cls, args = obj
         if cls in KEYWORDS and not args:
             return {'class': cls}
+        if cls == 'AlternativeCostSourceAbility':
+            if len(args) == 1:
+                try:
+                    costs, condition = [self.cost(args[0])], None
+                except Unsupported:
+                    costs, condition = [], self.condition(args[0])
+            elif len(args) in (2, 3) and (len(args) == 2 or args[2].strip() == 'null'
+                                           or args[2].strip().startswith('"')):
+                costs = [] if args[0].strip() == 'null' else [self.cost(args[0])]
+                condition = None if args[1].strip() == 'null' else self.condition(args[1])
+            else:
+                raise Unsupported('ability ' + cls)
+            return {'class': cls, 'java': cls, 'costs': costs, 'condition': condition}
         # companion: a special action from outside the game (the sideboard's companion), which games without one
         # never offer (`CompanionAbility.canActivate`); its condition is only checked as the deck is built
         if cls == 'CompanionAbility' and len(args) == 1:
