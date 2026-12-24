@@ -5016,6 +5016,11 @@ pub enum EffectDef {
     },
     /// rebound's upkeep trigger: its owner may cast the exiled card without paying its mana cost
     ReboundCastSpellFromExileEffect,
+    /// paradigm's first main phase trigger: cast a copy of the exiled card without paying its mana cost
+    ParadigmCastCopyEffect {
+        card: u32,
+        zcc: u32,
+    },
     /// returns the targets to their owners' hands
     ReturnToHandTargetEffect,
     /// return this to its owner's hand: from the battlefield, or (unless `battlefield_only`) the graveyard or exile
@@ -7100,6 +7105,8 @@ pub enum AbilityDef {
     FlashAbility,
     /// rebound: cast from hand, it's exiled as it resolves, and its owner may cast it free at their next upkeep
     ReboundAbility,
+    /// paradigm: exiled as it resolves; after you first resolve a spell with this name, cast a copy free each first main
+    ParadigmAbility,
     /// devoid: no colors (the card's colors are set empty; this is its keyword)
     DevoidAbility,
     /// toxic N: combat damage to a player also gives them N poison counters

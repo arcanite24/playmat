@@ -1354,6 +1354,8 @@ pub struct Game {
     pub at_next_main: Vec<(String, u32, StackItem)>,
     /// cards exiled by rebound: (card, its exile zcc, owner), offered at the owner's next upkeep
     pub rebound: Vec<(ObjId, u32, Seat)>,
+    /// first resolved paradigm spell per (controller, card name): (card, its exile zcc, controller, name)
+    pub paradigm: Vec<(ObjId, u32, Seat, String)>,
     /// "when you next cast a creature spell this turn" delayed triggers: whose, the turn, and the trigger
     pub next_creature_spell: Vec<(Seat, u32, StackItem)>,
     /// "when you next cast an instant or sorcery spell this turn": the player, the turn, the delayed trigger, and the
@@ -2072,6 +2074,7 @@ impl Game {
             at_next_main: Vec::new(),
             counter_removed_batch: Vec::new(),
             rebound: Vec::new(),
+            paradigm: Vec::new(),
             attacks_opponent: Vec::new(),
             next_creature_spell: Vec::new(),
             next_instant_sorcery: Vec::new(),

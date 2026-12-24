@@ -1345,6 +1345,30 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             // `PreCombatMainStep.beginStep`: the Sagas' lore counters after the step's `PRE` event, so their chapter
             // abilities wait after "at the beginning of your precombat main phase" triggers (Ashling, Rekindled)
             if step == Step::PrecombatMain {
+                let paradigm_triggers: Vec<(ObjId, u32, Seat, String)> = game
+                    .paradigm
+                    .iter()
+                    .filter(|(card, zcc, s, _)| {
+                        *s == active && game.obj(*card).zone == Zone::Exile && game.obj(*card).zcc == *zcc
+                    })
+                    .cloned()
+                    .collect();
+                for (card, zcc, owner, name) in paradigm_triggers {
+                    let delayed = Delayed {
+                        rule: format!(
+                            "Paradigm - At the beginning of your first main phase, you may cast a copy of {name} from exile without paying its mana cost."
+                        ),
+                        sacrifice: Vec::new(),
+                        warp_exile: Vec::new(),
+                        effects: vec![EffectDef::ParadigmCastCopyEffect { card: card.0, zcc }],
+                        source_zcc: zcc,
+                        fixed: Vec::new(),
+                        return_tapped: Vec::new(),
+                        targets: Vec::new(),
+                        condition: None,
+                    };
+                    game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(card, owner) });
+                }
                 add_saga_lore(game, active);
             }
         }
@@ -14590,6 +14614,16 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
             game.move_to(id, Zone::Exile);
             let (zcc, owner) = (game.obj(id).zcc, game.obj(id).owner);
             game.rebound.push((id, zcc, owner));
+        } else if !fizzled && !game.obj(id).token && def.has(&AbilityDef::ParadigmAbility) {
+            // paradigm (`ParadigmReplacementEffect`): exiled instead; first time per (controller, name) registers
+            // a repeating precombat main phase trigger to cast a copy from exile without paying its mana cost
+            let name = def.name.clone();
+            game.move_to(id, Zone::Exile);
+            let zcc = game.obj(id).zcc;
+            let controller = item.controller;
+            if !game.paradigm.iter().any(|(_, _, s, n)| *s == controller && n == &name) {
+                game.paradigm.push((id, zcc, controller, name));
+            }
         } else if !fizzled && item.buyback {
             game.move_to(id, Zone::Hand);
         } else {
@@ -23226,6 +23260,32 @@ fn apply_each_effect(
                 };
                 if yes {
                     cast_free(game, d, owner, card);
+                    if d.stopped() {
+                        return;
+                    }
+                }
+            }
+            EffectDef::ParadigmCastCopyEffect { card, zcc } => {
+                let card = ObjId(*card);
+                if game.obj(card).zone != Zone::Exile || game.obj(card).zcc != *zcc {
+                    continue;
+                }
+                let message =
+                    format!("Cast a copy of {} from exile without paying its mana cost?", log::object(game, card));
+                let yes = loop {
+                    match ask(game, d, controller, &Query::YesNo { message: message.clone() }) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return,
+                        _ => {}
+                    }
+                };
+                if yes {
+                    let def = game.obj(card).def.clone();
+                    let copy = game.create_obj(def, controller, Zone::Exile);
+                    game.obj_mut(copy).token = true;
+                    if !cast_free(game, d, controller, copy) && !d.stopped() {
+                        Arc::make_mut(&mut game.exile).retain(|&id| id != copy);
+                    }
                     if d.stopped() {
                         return;
                     }
