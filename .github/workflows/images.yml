@@ -174,8 +174,8 @@ jobs:
             echo "::warning::no GitHub release named $TAG: the web client ships without release notes"
             rm -f Mage.Web.Client/release-notes.md
           fi
-      - name: Add swap for wasm-ai build on arm64
-        if: matrix.image == 'web' && matrix.arch == 'arm64'
+      - name: Add swap for wasm-ai build
+        if: matrix.image == 'web'
         run: |
           sudo fallocate -l 8G /swapfile-wasm
           sudo chmod 600 /swapfile-wasm
