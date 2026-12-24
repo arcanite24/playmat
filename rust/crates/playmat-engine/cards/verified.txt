@@ -630,6 +630,7 @@ Altar of Shadows
 Altar of the Brood
 Altar of the Goyf
 Altar of the Lost
+Altar of the Wretched
 Altar's Light
 Altar's Reap
 Altered Ego
@@ -855,6 +856,7 @@ Angry Rabble
 Anguished Unmaking
 Anikthea, Hand of Erebos
 Anim Pakal, Thousandth Moon
+Animal Attendant
 Animal Boneyard
 Animal Magnetism
 Animal Sanctuary
@@ -868,6 +870,7 @@ Animist's Might
 Anje Falkenrath
 Anje's Ravager
 Anje, Maid of Dishonor
+Ankh of Mishra
 Ankle Biter
 Ankle Shanker
 Annex
@@ -1012,6 +1015,7 @@ Arborea Pegasus
 Arboreal Alliance
 Arboreal Grazer
 Arboretum Elemental
+Arc Blade
 Arc Lightning
 Arc Mage
 Arc Reactor
@@ -1081,6 +1085,7 @@ Archelos, Lagoon Mystic
 Archenemy's Charm
 Archers of Qarsi
 Archers' Parapet
+Archery Training
 Archetype of Aggression
 Archetype of Courage
 Archetype of Endurance
@@ -1261,6 +1266,7 @@ Arrogant Poet
 Arrogant Vampire
 Arrogant Wurm
 Arrow Storm
+Arrow Volley Trap
 Arrows of Justice
 Arsenal Thresher
 Arteeoh, Dread Scavenger
@@ -1718,6 +1724,7 @@ Badgermole Cub
 Badgey, Malicious Glitch
 Badlands
 Badlands Revival
+Baeloth Barrityl, Entertainer
 Baffling End
 Bag End Banquet
 Bag End Porter
@@ -2202,6 +2209,7 @@ Bereaved Survivor
 Bereavement
 Beregond of the Guard
 Berg Strider
+Berserk
 Berserk Murlodont
 Berserkers of Blood Ridge
 Berserkers' Onslaught
@@ -2345,6 +2353,7 @@ Black Mage's Rod
 Black Mana Battery
 Black Market
 Black Market Connections
+Black Market Dealer
 Black Market Tycoon
 Black Oak of Odunos
 Black Panther, Claws of Bast
@@ -2463,6 +2472,7 @@ Blessing
 Blessing of Belzenlok
 Blessing of Frost
 Blessing of Leeches
+Blessings of Nature
 Blex, Vexing Pest
 Blight
 Blight Grenade
@@ -2658,6 +2668,7 @@ Bloodscale Prowler
 Bloodscent
 Bloodshed Fever
 Bloodshot Cyclops
+Bloodshot Trainee
 Bloodsky Berserker
 Bloodsoaked Altar
 Bloodsoaked Champion
@@ -3099,6 +3110,7 @@ Break Through the Line
 Break Ties
 Break Under Pressure
 Break of Day
+Break the Ice
 Break the Spell
 Breaker of Armies
 Breaker of Creation
@@ -3427,6 +3439,7 @@ Cabal Evangel
 Cabal Executioner
 Cabal Initiate
 Cabal Inquisitor
+Cabal Interrogator
 Cabal Paladin
 Cabal Patriarch
 Cabal Pit
@@ -3603,6 +3616,7 @@ Capital City
 Capital Guard
 Caprichrome
 Capricious Efreet
+Capricious Hellraiser
 Capricious Sliver
 Capricious Sorcerer
 Capsize
@@ -4063,8 +4077,10 @@ Chant of the Skifsang
 Chaos Channeler
 Chaos Charm
 Chaos Defiler
+Chaos Harlequin
 Chaos Imps
 Chaos Maw
+Chaos Mutation
 Chaos Orb
 Chaos Shrine's Black Crystal
 Chaos Spewer
@@ -4236,6 +4252,7 @@ Chrome Companion
 Chrome Courier
 Chrome Dome
 Chrome Host Seedshark
+Chrome Mox
 Chrome Prowler
 Chrome Replicator
 Chrome Steed
@@ -4670,6 +4687,7 @@ Commander's Insight
 Commander's Insignia
 Commander's Sphere
 Commanding Presence
+Commando Raid
 Commence the Endgame
 Commencement of Festivities
 Commercial District
@@ -4767,6 +4785,7 @@ Conifer Wurm
 Conjured Currency
 Conjurer's Bauble
 Conjurer's Closet
+Conjurer's Mantle
 Connecting the Dots
 Connive // Concoct
 Conquer
@@ -4976,6 +4995,7 @@ Cosmotronic Wave
 Cost of Brilliance
 Costly Plunder
 Costume Closet
+Council Guardian
 Council of Advisors
 Council of Echoes
 Council of Reeds
@@ -5242,6 +5262,7 @@ Crumble to Dust
 Crumbling Ashes
 Crumbling Colossus
 Crumbling Necropolis
+Crumbling Sanctuary
 Crumbling Vestige
 Crusade
 Crusader of Odric
@@ -5389,6 +5410,7 @@ Curse of Exhaustion
 Curse of Marit Lage
 Curse of Misfortunes
 Curse of Oblivion
+Curse of Obsession
 Curse of Opulence
 Curse of Predation
 Curse of Silence
@@ -5523,6 +5545,7 @@ Damn
 Damnable Pact
 Damnation
 Damning Verdict
+Damocles Base, Sword of Kang
 Dampen Thought
 Dampening Pulse
 Damping Matrix
@@ -5740,6 +5763,7 @@ Day of Black Sun
 Day of Destiny
 Day of Judgment
 Day of the Dragons
+Day of the Moon
 Day's Undoing
 Daybreak Chaplain
 Daybreak Charger
@@ -6331,6 +6355,7 @@ Dina's Guidance
 Dina, Essence Brewer
 Dina, Soul Steeper
 Dingus Egg
+Dingus Staff
 Dining Room
 Dinosaur Egg
 Dinosaur Hunter
@@ -6856,12 +6881,14 @@ Dream Eater
 Dream Fighter
 Dream Fracture
 Dream Harvest
+Dream Pillager
 Dream Prowler
 Dream Salvage
 Dream Seizer
 Dream Spoilers
 Dream Stalker
 Dream Strix
+Dream Thief
 Dream Thrush
 Dream Tides
 Dream Trawler
@@ -7100,6 +7127,7 @@ Duskworker
 Dust Animus
 Dust Bowl
 Dust Corona
+Dust Elemental
 Dust Stalker
 Dust of Moments
 Dust to Dust
@@ -8167,6 +8195,7 @@ Extravagant Spirit
 Extremis Elite
 Extricator of Sin
 Extruder
+Extus, Oriq Overlord
 Exuberant Firestoker
 Exuberant Fuseling
 Exuberant Wolfbear
@@ -8272,6 +8301,7 @@ Faith's Fetters
 Faith's Reward
 Faith's Shield
 Faithbearer Paladin
+Faithbound Judge
 Faithful Mending
 Faithful Pikemaster
 Faithful Watchdog
@@ -8905,6 +8935,7 @@ Flamekin Spitfire
 Flamekin Village
 Flamerush Rider
 Flames of Remembrance
+Flames of the Blood Hand
 Flames of the Firebrand
 Flames of the Raze-Boar
 Flameshadow Conjuring
@@ -9560,6 +9591,7 @@ Fyndhorn Pollen
 Fynn, the Fangbearer
 G'raha Tia
 G'raha Tia, Scion Reborn
+Gaddock Teeg
 Gadget Technician
 Gadrak, the Crown-Scourge
 Gadwick's First Duel
@@ -9733,6 +9765,7 @@ Gatta and Luzzu
 Gau, Feral Youth
 Gauntlet of Might
 Gauntlets of Light
+Gavel of the Righteous
 Gavony Dawnguard
 Gavony Ironwright
 Gavony Silversmith
@@ -10356,6 +10389,7 @@ Goblin Dirigible
 Goblin Dynamo
 Goblin Electromancer
 Goblin Elite Infantry
+Goblin Engineer
 Goblin Festival
 Goblin Fire Fiend
 Goblin Firebomb
@@ -10409,6 +10443,7 @@ Goblin Picker
 Goblin Piker
 Goblin Piledriver
 Goblin Plate Mail
+Goblin Psychopath
 Goblin Pyromancer
 Goblin Rabblemaster
 Goblin Racketeer
@@ -10629,6 +10664,7 @@ Grafted Butcher
 Grafted Growth
 Grafted Identity
 Grafted Skullcap
+Graham O'Brien
 Grakk the Pacifist
 Grakmaw, Skyclave Ravager
 Gran Pulse Ochu
@@ -10795,6 +10831,7 @@ Greenbelt Guardian
 Greenbelt Radical
 Greenbelt Rampager
 Greener Pastures
+Greenhilt Trainee
 Greenhouse // Rickety Gazebo
 Greenhouse Propagator
 Greenseeker
@@ -10949,6 +10986,7 @@ Grub's Command
 Grub, Storied Matriarch
 Gruesome Deformity
 Gruesome Discovery
+Gruesome Encore
 Gruesome Fate
 Gruesome Menagerie
 Gruesome Realization
@@ -11521,6 +11559,7 @@ Helicarrier Strike
 Heliod's Emissary
 Heliod's Intervention
 Heliod's Pilgrim
+Heliod's Punishment
 Heliod, God of the Sun
 Heliod, Sun-Crowned
 Heliod, the Radiant Dawn
@@ -11781,6 +11820,7 @@ Hit the Mother Lode
 Hit-Monkey
 Hitchclaw Recluse
 Hithlain Knots
+Hithlain Rope
 Hive Mind Coprocessor
 Hive Stirrings
 Hive of the Eye Tyrant
@@ -11792,6 +11832,7 @@ Hixus, Prison Warden
 Hoar Shade
 Hoard Hauler
 Hoard Robber
+Hoard-Smelter Dragon
 Hoarder's Greed
 Hoarder's Overflow
 Hoarding Broodlord
@@ -11819,6 +11860,7 @@ Hold the Gates
 Hold the Line
 Holdout Settlement
 Hollow Dogs
+Hollow Marauder
 Hollow One
 Hollow Scavenger
 Hollow Specter
@@ -11831,6 +11873,7 @@ Hollowhenge Scavenger
 Hollowhenge Spirit
 Hollowmurk Siege
 Hollowsage
+Holochess
 Hologram Janeway
 Hologram Stalker
 Holy Armor
@@ -11871,6 +11914,7 @@ Honor the Fallen
 Honor the God-Pharaoh
 Honor's Reward
 Honor-Worn Shaku
+Honorable Passage
 Honorbound Page
 Honored Crop-Captain
 Honored Dreyleader
@@ -12410,6 +12454,7 @@ Inaction Injunction
 Iname, Death Aspect
 Incandescent Aria
 Incarnation Technique
+Incendiary
 Incendiary Command
 Incendiary Flow
 Incendiary Oracle
@@ -12695,6 +12740,7 @@ Intrepid Ace
 Intrepid Adversary
 Intrepid Hero
 Intrepid Outlander
+Intrepid Paleontologist
 Intrepid Provisioner
 Intrepid Rabbit
 Intrepid Stablemaster
