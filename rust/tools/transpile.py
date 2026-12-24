@@ -7765,6 +7765,28 @@ class Translator:
         # Devourer of Destiny: revealed from the opening hand, its first-upkeep trigger (the host asks it)
         if cls == 'ChancellorAbility' and len(args) == 2 and args[0].strip() == 'new DevourerOfDestinyTriggeredAbility()':
             return {'class': 'ChancellorAbility', 'java': cls}
+        if cls == 'ChancellorAbility' and len(args) in (1, 2):
+            c_map = {
+                'new ChancellorOfTheAnnexEffect()': ('annex', None),
+                'new ChancellorOfTheDrossDelayedTriggeredAbility()': (
+                    'dross', {'class': 'DrainOpponentsEffect', 'amount': 3}),
+                'new ChancellorOfTheForgeDelayedTriggeredAbility()': (
+                    'forge', {'class': 'CreateTokenEffect', 'token': token('PhyrexianGoblinHasteToken'), 'amount': 1}),
+                'new ChancellorOfTheSpiresDelayedTriggeredAbility()': (
+                    'spires', {'class': 'MillCardsEachPlayerEffect', 'amount': 7, 'who': 'opponent'}),
+                'new ChancellorOfTheTangleDelayedTriggeredAbility()': (
+                    'tangle', {'class': 'BasicManaEffect', 'colored': [0, 0, 0, 0, 1]}),
+                'new ProvidenceDelayedTriggeredAbility()': (
+                    'providence', {'class': 'SetControllerLifeEffect', 'amount': 26}),
+                'new SphinxOfForesightDelayedTriggeredAbility()': (
+                    'sphinx', {'class': 'ScryEffect', 'amount': 3}),
+            }
+            if args[0].strip() in c_map:
+                kind, eff = c_map[args[0].strip()]
+                out_c = {'class': 'ChancellorRevealAbility', 'java': cls, 'kind': kind}
+                if eff is not None:
+                    out_c['effect'] = eff
+                return out_c
         # Gemstone Caverns: "{T}: Add {C}. If this has a luck counter on it, instead add one mana of any color."
         if cls == 'ConditionalManaAbility' and len(args) == 3 and 'SourceHasCounterCondition(CounterType.LUCK)' in args[1] \
                 and args[2].strip() == 'new TapSourceCost()':

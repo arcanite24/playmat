@@ -2975,6 +2975,14 @@ pub enum EffectDef {
     LoseLifeOpponentsEffect {
         amount: Amount,
     },
+    /// each opponent loses `amount` life, then you gain life equal to the total lost (`Chancellor of the Dross`)
+    DrainOpponentsEffect {
+        amount: i32,
+    },
+    /// your life total becomes `amount` (`SetPlayerLifeSourceEffect`)
+    SetControllerLifeEffect {
+        amount: i32,
+    },
     /// the controller loses `amount` life
     LoseLifeSourceControllerEffect {
         amount: Amount,
@@ -6626,6 +6634,14 @@ pub enum AbilityDef {
     /// "You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, look at
     /// the top four cards …" (Devourer of Destiny's `ChancellorAbility`; the host asks it before the first turn)
     ChancellorAbility,
+    /// Other `ChancellorAbility` variants (Sphinx of Foresight, Providence, and the Chancellor cycle)
+    ChancellorRevealAbility {
+        kind: String,
+        #[serde(default)]
+        effect: Option<Box<EffectDef>>,
+        #[serde(default)]
+        rule: String,
+    },
     /// it can't attack (given: `CantAttackTargetEffect`)
     CantAttackAbility,
     /// its activated abilities can't be activated (given: Edifice of Authority)

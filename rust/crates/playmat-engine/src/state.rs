@@ -1580,6 +1580,8 @@ pub struct Game {
     pub controlled_by: Vec<(Seat, Seat)>,
     /// "at the beginning of your first upkeep" delayed triggers (Devourer of Destiny's), each its controller's
     pub at_first_upkeep: Vec<StackItem>,
+    /// Chancellor of the Annex delayed triggers waiting for each opponent's first spell: `(opponent, controller, card, zcc)`
+    pub chancellor_annex: Vec<(Seat, Seat, ObjId, u32)>,
     pub grants: Arc<Vec<Grant>>,
     /// what conditional mana an effect made can be spent on (`AddConditionalManaEffect`'s ability): a
     /// `conditional_pool` entry names it by `rules::EFFECT_MANA` plus its place here
@@ -2163,6 +2165,7 @@ impl Game {
             control_next_turn: Vec::new(),
             controlled_by: Vec::new(),
             at_first_upkeep: Vec::new(),
+            chancellor_annex: Vec::new(),
             grants: Arc::new(Vec::new()),
             effect_mana: Arc::new(Vec::new()),
             lost_until_eot: Vec::new(),

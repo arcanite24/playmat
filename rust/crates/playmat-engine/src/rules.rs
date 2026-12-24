@@ -1937,6 +1937,37 @@ pub fn devourer_first_upkeep(game: &mut Game, card: ObjId, seat: Seat) {
     game.at_first_upkeep.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(card, seat) });
 }
 
+/// `ChancellorRevealAbility`: queues the opening-hand reveal trigger/effect for `card`
+fn chancellor_reveal(game: &mut Game, card: ObjId, seat: Seat, kind: &str, effect: Option<EffectDef>, rule: String) {
+    let zcc = game.obj(card).zcc;
+    if kind == "annex" {
+        for opp in 0..game.seats() {
+            if opp != seat {
+                game.chancellor_annex.push((opp, seat, card, zcc));
+            }
+        }
+        return;
+    }
+    let Some(eff) = effect else { return };
+    let delayed = Delayed {
+        rule,
+        sacrifice: Vec::new(),
+        warp_exile: Vec::new(),
+        effects: vec![eff],
+        source_zcc: zcc,
+        fixed: Vec::new(),
+        return_tapped: Vec::new(),
+        targets: Vec::new(),
+        condition: None,
+    };
+    let item = StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(card, seat) };
+    match kind {
+        "sphinx" => game.at_first_upkeep.push(item),
+        "tangle" => game.at_next_main.push(("precombat".into(), game.turn, item)),
+        _ => game.at_next_upkeep.push(item),
+    }
+}
+
 /// The opening hands' actions after the mulligans (`GameImpl.init`, 103.6), the starting player first: a card to act
 /// on when there are several, then whether to (Devourer of Destiny's reveal, a leyline, Gemstone Caverns for the
 /// player going second). False: the decider stopped.
@@ -1951,6 +1982,7 @@ pub fn opening_hand_actions(game: &mut Game, d: &mut dyn Decider, first: Seat) -
             .filter(|c| {
                 let def = &game.obj(*c).def;
                 def.has(&AbilityDef::ChancellorAbility)
+                    || def.abilities.iter().any(|a| matches!(a, AbilityDef::ChancellorRevealAbility { .. }))
                     || def.has(&AbilityDef::LeylineAbility)
                     || seat != first && def.has(&AbilityDef::GemstoneCavernsAbility)
             })
@@ -1970,6 +2002,18 @@ pub fn opening_hand_actions(game: &mut Game, d: &mut dyn Decider, first: Seat) -
             if game.obj(card).def.has(&AbilityDef::ChancellorAbility) {
                 match ask(game, d, seat, &Query::YesNo { message: format!("Reveal {name}?") }) {
                     Answer::Bool(true) => devourer_first_upkeep(game, card, seat),
+                    Answer::Stop => return false,
+                    _ => {}
+                }
+            }
+            if let Some((kind, effect, rule)) = game.obj(card).def.abilities.iter().find_map(|a| match a {
+                AbilityDef::ChancellorRevealAbility { kind, effect, rule } => {
+                    Some((kind.clone(), effect.as_deref().cloned(), rule.clone()))
+                }
+                _ => None,
+            }) {
+                match ask(game, d, seat, &Query::YesNo { message: format!("Reveal {name}?") }) {
+                    Answer::Bool(true) => chancellor_reveal(game, card, seat, &kind, effect, rule),
                     Answer::Stop => return false,
                     _ => {}
                 }
@@ -7737,6 +7781,34 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     }
     let at = pending_at_targets.min(game.pending.len());
     game.pending.splice(at..at, fired);
+    if !game.chancellor_annex.is_empty() {
+        let (mine, rest): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut game.chancellor_annex).into_iter().partition(|(opp, ..)| *opp == seat);
+        game.chancellor_annex = rest;
+        let sz = game.obj(spell).zcc;
+        for (_, ctrl, card, zcc) in mine {
+            let delayed = Delayed {
+                rule: "when each opponent casts their first spell of the game, counter that spell unless that player pays {1}."
+                    .into(),
+                sacrifice: Vec::new(),
+                warp_exile: Vec::new(),
+                effects: vec![EffectDef::CounterUnlessPaysEffect {
+                    cost: vec![CostDef::ManaCost { cost: "{1}".into() }],
+                }],
+                source_zcc: zcc,
+                fixed: Vec::new(),
+                return_tapped: Vec::new(),
+                targets: Vec::new(),
+                condition: None,
+            };
+            game.pending.push(StackItem {
+                delayed: Some(Arc::new(delayed)),
+                targets: vec![vec![Target::Obj(spell)]],
+                target_zcc: vec![vec![sz]],
+                ..StackItem::spell(card, ctrl)
+            });
+        }
+    }
     // delayed triggers first: "when you next cast a creature spell this turn"
     if game.obj(spell).is(CardType::Creature) {
         let turn = game.turn;
@@ -18475,6 +18547,27 @@ fn apply_each_effect(
                     if s != controller {
                         lose_life(game, s, *amount);
                     }
+                }
+            }
+            EffectDef::DrainOpponentsEffect { amount } => {
+                let mut lost = 0i32;
+                for s in 0..game.seats() {
+                    if s != controller && !game.player(s).lost {
+                        let before = game.player(s).life;
+                        lose_life(game, s, *amount);
+                        lost += (before - game.player(s).life).max(0);
+                    }
+                }
+                if lost > 0 {
+                    gain_life(game, controller, lost);
+                }
+            }
+            EffectDef::SetControllerLifeEffect { amount } => {
+                let cur = game.player(controller).life;
+                if *amount > cur {
+                    gain_life(game, controller, *amount - cur);
+                } else if *amount < cur {
+                    lose_life(game, controller, cur - *amount);
                 }
             }
             EffectDef::LoseLifeSourceControllerEffect { amount } => {

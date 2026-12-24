@@ -1144,6 +1144,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             | A::ColoredManaAbility { rule, .. }
             | A::HandManaAbility { rule, .. }
             | A::ManaAbilityWithRider { rule, .. }
+            | A::ChancellorRevealAbility { rule, .. }
             | A::SimpleActivatedAbility { rule, .. }
             | A::GiveManaAbilityAndCastSourceAbility { rule, .. }
             | A::EntwineAbility { rule, .. }
