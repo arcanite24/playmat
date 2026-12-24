@@ -8436,6 +8436,55 @@ class Translator:
                                      ' an opponent controls, counter it unless that player pays ' + c + '.)</i>')
                     elif a.get('class') == 'SimpleStaticAbility':
                         a['rule'] = ''
+                    elif a.get('class') in ('SimpleActivatedAbility', 'TriggeredAbility') and n.group(3) \
+                            and (tq := re.findall(r'"([^"]+)"', ''.join(
+                                json.loads('"' + p + '"') for p in re.findall(r'"((?:[^"\\]|\\.)*)"', n.group(3))
+                            ))):
+                        tok_rule = re.sub(r'\b([Tt])his (?:creature|permanent|artifact|land|enchantment)\b', '{this}', tq[-1])
+                        a['rule'] = tok_rule
+                    elif a.get('class') == 'SimpleActivatedAbility':
+                        # Flip-card tokens (`CreatureToken(..., "")` with a `SimpleActivatedAbility` variable)
+                        parts = []
+                        for c in a.get('cost', []):
+                            ck = c.get('class')
+                            if ck == 'ManaCost':
+                                parts.append(c['cost'])
+                            elif ck == 'TapSourceCost':
+                                parts.append('{T}')
+                            elif ck == 'RemoveCountersSourceCost':
+                                parts.append('Remove a %s counter from {this}' % c['counter']['name'])
+                            elif ck == 'SacrificeTargetCost':
+                                parts.append('Sacrifice a creature')
+                            else:
+                                parts = None
+                                break
+                        effs = a.get('effects', [])
+                        eff_rule = None
+                        if parts is not None and len(effs) == 1:
+                            e0 = effs[0]
+                            ek = e0.get('class')
+                            if ek == 'BoostTargetEffect' and isinstance(e0.get('power'), int) and isinstance(e0.get('toughness'), int):
+                                sp = ('+%d' % e0['power']) if e0['power'] >= 0 else str(e0['power'])
+                                st_ = ('+%d' % e0['toughness']) if e0['toughness'] >= 0 else str(e0['toughness'])
+                                eff_rule = 'Target creature gets %s/%s until end of turn.' % (sp, st_)
+                            elif ek == 'CounterUnlessPaysEffect' and len(e0.get('cost', [])) == 1 and e0['cost'][0].get('class') == 'ManaCost':
+                                eff_rule = 'Counter target spell unless its controller pays %s.' % e0['cost'][0]['cost']
+                            elif ek == 'GainControlTargetEffect' and e0.get('duration') == 'EndOfTurn':
+                                eff_rule = 'Gain control of target creature until end of turn.'
+                            elif ek == 'PreventDamageToTargetEffect':
+                                eff_rule = 'Prevent all damage that would be dealt to target creature this turn.'
+                            elif ek == 'GainAbilityTargetEffect' and e0.get('ability', {}).get('class') == 'FearAbility':
+                                eff_rule = 'Target creature gains fear until end of turn.'
+                            elif ek == 'DamageTargetEffect' and isinstance(e0.get('amount'), int):
+                                eff_rule = '{this} deals %d damage to target creature that was dealt damage this turn.' % e0['amount']
+                            elif ek == 'DrawCardTargetEffect' and e0.get('amount') == {'v': 'cards_in_hand'}:
+                                eff_rule = 'Target player draws X cards, where X is the number of cards in your hand.'
+                            elif ek == 'CardEffect' and e0.get('handler') == 'KitsuneMystic.AutumnTailEffect':
+                                eff_rule = 'Attach target Aura attached to a creature to another creature.'
+                        if parts is not None and eff_rule is not None:
+                            a['rule'] = ', '.join(parts) + ': ' + eff_rule
+                        else:
+                            raise Unsupported('creature token ability without a text ' + arg[:60])
                     elif a.get('class') not in KEYWORDS and a.get('class') != 'ProtectionAbility':
                         raise Unsupported('creature token ability without a text ' + arg[:60])
                 a.pop('java', None)
