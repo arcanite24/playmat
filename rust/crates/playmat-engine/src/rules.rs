@@ -8065,6 +8065,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 && Game::whose(who, you, seat)
                 && g.filter_matches(filter, you, Some(src), spell)
         }
+        Trigger::PlayCard { who } => {
+            g.obj(src).zone == Zone::Battlefield && Game::whose(who, you, seat) && !g.obj(spell).token
+        }
         Trigger::OpponentCastsOnYourTurnOrDies => {
             you != seat && g.active == Some(you) && g.obj(src).zone == Zone::Battlefield
         }
@@ -17753,6 +17756,24 @@ fn apply_each_effect(
                     continue;
                 }
                 let storm: u32 = game.player(controller).commander_casts.iter().map(|(_, n)| *n).sum();
+                for _ in 0..storm {
+                    copy_spell(game, d, &original, controller);
+                    if d.stopped() {
+                        return;
+                    }
+                }
+            }
+            EffectDef::GravestormEffect => {
+                let (spell, zcc) = source;
+                let Some(original) =
+                    game.stack.iter().find(|i| i.card == spell && i.ability.is_none() && i.delayed.is_none()).cloned()
+                else {
+                    continue;
+                };
+                if game.obj(spell).zcc != zcc {
+                    continue;
+                }
+                let storm = game.watch.dies.len();
                 for _ in 0..storm {
                     copy_spell(game, d, &original, controller);
                     if d.stopped() {
@@ -31346,6 +31367,7 @@ fn land_played_triggers(game: &mut Game, seat: Seat, id: ObjId, from_exile: bool
     let sources: Vec<ObjId> = game.trigger_sources();
     let fired = game.triggers(sources, |_, _, you, t| match t {
         Trigger::LandPlayed { who, from_exile: ex } => Game::whose(who, you, seat) && (!*ex || from_exile),
+        Trigger::PlayCard { who } => Game::whose(who, you, seat),
         _ => false,
     });
     for mut t in fired {

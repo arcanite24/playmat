@@ -1004,6 +1004,10 @@ pub enum Trigger {
         filter: Filter,
         who: String,
     },
+    /// `who` plays a land or casts a non-copy spell (`PlayCardTriggeredAbility`)
+    PlayCard {
+        who: String,
+    },
     /// you (or `who`: "opponent", "any" player) attack with `min` or more creatures of the filter
     /// (`AttacksWithCreaturesTriggeredAbility`; Aurelia, the Law Above's and Mangara, the Diplomat's `DECLARED_ATTACKERS`)
     AttacksWith {
@@ -3732,6 +3736,8 @@ pub enum EffectDef {
     ReplicateCopyEffect,
     /// `CommanderStormEffect`: copy the spell once per time its controller cast their commander from command zone
     CommanderStormEffect,
+    /// `GravestormEffect`: copy the spell once per permanent put into a graveyard from the battlefield this turn
+    GravestormEffect,
     /// `RevealHandTargetEffect`: target player reveals their hand
     RevealHandTargetEffect,
     /// `ReturnSourceAttachedToItEffect`: return this Aura from graveyard to battlefield attached to the entering creature

@@ -929,7 +929,7 @@ OR_PARTS = {'enters', 'attacks', 'dies', 'spell_cast', 'step_begins', 'becomes_t
             'combat_damage_to_player', 'enters_all', 'blocks', 'becomes_blocked', 'discards', 'cast_this', 'dies_all',
             'attacks_attached', 'transforms_into', 'sacrificed', 'expend', 'draws_nth', 'turned_face_up_all',
             'cycled', 'becomes_tapped', 'becomes_tapped_all', 'becomes_tapped_attached', 'dealt_damage_attached',
-            'you_gain_life', 'attacks_or_blocks', 'becomes_monstrous'}
+            'you_gain_life', 'attacks_or_blocks', 'becomes_monstrous', 'play_card'}
 
 TARGET_CONTROLLERS = {'TargetController.YOU': 'you', 'TargetController.NEXT': 'any', 'TargetController.ANY': 'any',
                       'TargetController.OPPONENT': 'opponent', 'TargetController.TEAM': 'you'}
@@ -7442,6 +7442,18 @@ class Translator:
         if cls == 'CommanderStormAbility' and len(args) == 1 and args[0].strip() in ('true', 'false'):
             return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
                     'on': {'e': 'cast_this'}, 'effects': [{'class': 'CommanderStormEffect'}]}
+        if cls == 'GravestormAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'cast_this'}, 'effects': [{'class': 'GravestormEffect'}]}
+        if cls == 'PlayCardTriggeredAbility' and len(args) in (3, 4) and args[1].strip() == 'Zone.BATTLEFIELD':
+            tc_map = dict(TARGET_CONTROLLERS, **{'TargetController.NOT_YOU': 'not_you'})
+            who = tc_map.get(args[0].strip())
+            opt = len(args) == 4 and args[3].strip() == 'true'
+            if who:
+                return triggered({'class': 'TriggeredAbility', 'java': cls,
+                                  'on': {'e': 'play_card', 'who': who},
+                                  'effects': [self.effect(args[2].strip())],
+                                  'optional': opt, 'set_target_pointer': False})
         if cls == 'SanctuaryTriggeredAbility' and len(args) == 5 \
                 and (cm1 := re.fullmatch(r'ObjectColor\.(\w+)', args[2].strip())) and cm1.group(1) in COLORS \
                 and (cm2 := re.fullmatch(r'ObjectColor\.(\w+)', args[3].strip())) and cm2.group(1) in COLORS:

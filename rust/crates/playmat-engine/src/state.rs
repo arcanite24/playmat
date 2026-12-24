@@ -4809,7 +4809,7 @@ impl Game {
     pub fn whose(who: &str, you: Seat, seat: Seat) -> bool {
         match who {
             "you" => you == seat,
-            "opponent" => you != seat,
+            "opponent" | "not_you" => you != seat,
             _ => true,
         }
     }
