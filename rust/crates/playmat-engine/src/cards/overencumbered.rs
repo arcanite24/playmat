@@ -62,12 +62,12 @@ fn apply_tax(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
         true
     } else {
         let cost = ManaCost { generic: amount, text: format!("{{{amount}}}"), ..ManaCost::default() };
-        if can_pay(game, opp, &cost) && choose_use(game, d, opp, &format!("Pay {{{amount}}}?"))? {
-            let ok = pay_mana(game, d, opp, &cost);
+        if can_pay(game, opp, &cost) {
+            let paid = pay_mana(game, d, opp, &cost);
             if d.stopped() {
                 return None;
             }
-            ok
+            paid
         } else {
             false
         }
