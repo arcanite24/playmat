@@ -9099,6 +9099,9 @@ class Translator:
                 pointer = n == 4 and flag(args[3])
             return out({'e': 'attacks_all', 'filter': filt}, args[0], n >= 2 and flag(args[1]), pointer)
         # "when you sacrifice {this}": a sacrifice of the source itself (`SACRIFICED_PERMANENT` naming it)
+        if cls == 'CounterRemovedFromSourceWhileExiledTriggeredAbility' and n in (2, 3) and args[0] in COUNTERS:
+            return out({'e': 'counter_removed_while_exiled', 'counter': COUNTERS[args[0]]}, args[1],
+                       n == 3 and flag(args[2]))
         if cls == 'UnattachedTriggeredAbility' and n == 2:
             return out({'e': 'unattached'}, args[0], flag(args[1]))
         if cls == 'BlocksOrBecomesBlockedByOneOrMoreTriggeredAbility' and n in (2, 3, 4):
@@ -12158,7 +12161,7 @@ def ability_statement(t, st, added):
             return True
         # evoke: the alternative cost, then its "when this enters, if evoked, sacrifice it" trigger
         # suspend: the special action, then its upkeep and last-counter triggers (a creature's haste isn't done yet)
-        if (e := re.fullmatch(r'new SuspendAbility\((\d+),(new ManaCostsImpl<>\("\{[^"]*\}"\)|new GenericManaCost\(\d+\)|new ColoredManaCost\(ColoredManaSymbol\.[WUBRGC]\)),this(?:,false)?\)', ','.join(args).strip())):
+        if (e := re.fullmatch(r'new SuspendAbility\((\d+|Integer\.MAX_VALUE),(new ManaCostsImpl<>\("\{[^"]*\}"\)|new GenericManaCost\(\d+\)|new ColoredManaCost\(ColoredManaSymbol\.[WUBRGC]\)),this(?:,(?:true|false))?\)', ','.join(args).strip())):
             raw_cost = e.group(2)
             if (cm := re.fullmatch(r'new ManaCostsImpl<>\("(\{[^"]*\})"\)', raw_cost)):
                 scost = cm.group(1)
@@ -12166,7 +12169,8 @@ def ability_statement(t, st, added):
                 scost = '{' + cm.group(1) + '}'
             else:
                 scost = '{' + re.search(r'ColoredManaSymbol\.([WUBRGC])', raw_cost).group(1) + '}'
-            added.append({'class': 'SuspendAbility', 'java': 'SuspendAbility', 'time': int(e.group(1)), 'cost': scost})
+            stime = 0 if e.group(1) == 'Integer.MAX_VALUE' else int(e.group(1))
+            added.append({'class': 'SuspendAbility', 'java': 'SuspendAbility', 'time': stime, 'cost': scost})
             added.append({'class': 'TriggeredAbility', 'java': 'SuspendUpkeepAbility', 'optional': False,
                           'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'you', 'suspended': True},
                           'effects': [{'class': 'SuspendRemoveTimeCounterEffect'}]})

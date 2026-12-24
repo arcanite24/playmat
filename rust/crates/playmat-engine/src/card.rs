@@ -808,6 +808,10 @@ pub enum Trigger {
     WonCoinFlip,
     /// `UnattachedTriggeredAbility`: this permanent becomes unattached from a permanent
     Unattached,
+    /// `CounterRemovedFromSourceWhileExiledTriggeredAbility`: a counter of `counter` is removed from this while exiled
+    CounterRemovedWhileExiled {
+        counter: String,
+    },
     /// `PlayerImpl.chooseRingBearer`: a creature is chosen as your Ring-bearer
     RingBearerChosen,
     /// `DethroneAbility`: attacks the player with the most life or tied for most life

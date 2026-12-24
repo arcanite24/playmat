@@ -3544,8 +3544,12 @@ fn suspend(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, i32, ManaCost)>
     if !instant_speed && !sorcery_speed(game, seat) {
         return None;
     }
+    let mut check_cost = cost.clone();
+    if time == 0 {
+        check_cost.generic += 1;
+    }
     game.paying_for.set(Some(ANY_SPELL));
-    let ok = can_pay(game, seat, &cost);
+    let ok = can_pay(game, seat, &check_cost);
     game.paying_for.set(None);
     ok.then_some((k, time, cost))
 }
@@ -5878,9 +5882,25 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                 }
                 return;
             }
-            if let Some((_, time, cost)) = suspend.filter(|(k, _, _)| *k == index) {
+            if let Some((_, time, mut cost)) = suspend.filter(|(k, _, _)| *k == index) {
                 // `SuspendExileEffect`: pay the suspend cost, then exile it with its time counters
                 let before = game.clone();
+                let time = if time == 0 {
+                    let x = loop {
+                        match ask(game, d, seat, &Query::Amount { min: 1, max: i32::MAX }) {
+                            Answer::Int(n) if n >= 1 => break n,
+                            Answer::Bool(false) | Answer::Stop => {
+                                *game = before;
+                                return;
+                            }
+                            _ => {}
+                        }
+                    };
+                    cost.generic += x as u32;
+                    x
+                } else {
+                    time
+                };
                 if !pay_mana(game, d, seat, &cost) {
                     *game = before;
                     return;
@@ -22738,6 +22758,10 @@ fn apply_each_effect(
                     let o = game.obj_mut(card);
                     o.add_counters("time", -1);
                     o.counters.retain(|(n, k)| n != "time" || *k > 0);
+                    let fired = game.triggers([card], |_, _, _, t| {
+                        matches!(t, Trigger::CounterRemovedWhileExiled { counter } if counter == "time")
+                    });
+                    game.pending.extend(fired);
                     if game.obj(card).counter("time") == 0 {
                         let fired = game.triggers([card], |_, _, _, t| matches!(t, Trigger::SuspendLastCounter));
                         game.pending.extend(fired);
