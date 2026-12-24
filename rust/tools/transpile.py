@@ -13239,6 +13239,10 @@ def granted_keyword_rule(g):
     if java == 'LivingWeaponAbility':
         return ('Living weapon <i>(When this Equipment enters, create a 0/0 black Phyrexian Germ creature token,'
                 ' then attach this to it.)</i>')
+    if java == 'RenownAbility' and isinstance(amount, int) and amount in words:
+        return ('Renown %d <i>(When this creature deals combat damage to a player, if it isn\'t renowned, put %s'
+                ' +1/+1 counter%s on it and it becomes renowned.)</i>'
+                % (amount, words[amount], 's' if amount > 1 else ''))
     crew = [c.get('value') for c in g.get('cost', []) if c.get('class') == 'CrewCost']
     if java == 'CrewAbility' and len(crew) == 1:
         return ('Crew %d <i>(Tap any number of creatures you control with total power %d or more: This Vehicle'
@@ -13500,12 +13504,16 @@ def granted_rules(card):
             if any(e.get('class') == 'SetBasePtEffect' for e in g.get('effects', [])):
                 raise Unsupported('granted SetBasePtEffect static')
             g['rule'] = quoted.group(1) if quoted else ''
-        elif g.get('class') == 'TriggeredAbility' and (ph := g.pop('delayed_phrase', None)) \
-                and (m := re.search(re.escape(ph) + r'[^.<]*\.', rule or '')):
-            # a card's own delayed trigger with a trigger phrase and no text of its base's: its sentence in the
-            # creating rule, which `CreateDelayedTriggeredAbilityEffect` writes as the ability's `getRule` (Full
-            # Throttle's "At the beginning of each combat this turn, untap all creatures that attacked this turn.")
-            g['rule'] = m.group(0)
+        elif g.get('class') == 'TriggeredAbility' and (ph := g.pop('delayed_phrase', None)):
+            if (m := re.search(re.escape(ph) + r'[^.<]*\.', rule or '')):
+                # a card's own delayed trigger with a trigger phrase and no text of its base's: its sentence in the
+                # creating rule, which `CreateDelayedTriggeredAbilityEffect` writes as the ability's `getRule` (Full
+                # Throttle's "At the beginning of each combat this turn, untap all creatures that attacked this turn.")
+                g['rule'] = m.group(0)
+            elif (m := re.search(re.escape(ph) + r'([^.<"]*\.)', rule or '', re.I)):
+                g['rule'] = ph + m.group(1)
+            else:
+                raise Unsupported('granted ' + g['class'] + ' without its rule text')
         elif g.get('class') == 'TriggeredAbility' and not quotes \
                 and (m := re.search(r'[Uu]ntil end of turn, (whenever \{this\} [^.<"]*\.)', rule or '')):
             # a trigger the source gains until end of turn, written unquoted ("{3}{U}{U}: Until end of turn,
@@ -13513,9 +13521,12 @@ def granted_rules(card):
             # (Lyra, Tolarian Archangel)
             g['rule'] = 'W' + m.group(1)[1:]
         elif g.get('class') == 'TriggeredAbility' and not quotes \
+                and (m := re.search(r'[Uu]ntil your next turn, ((?:whenever|when) [^.<"]*\.)', rule or '')):
+            g['rule'] = m.group(1)[0].upper() + m.group(1)[1:]
+        elif g.get('class') == 'TriggeredAbility' and not quotes \
                 and (m := re.search(r'\{this\} gains ((?:Whenever|When) [^.<"]*\.)(?: until end of turn\.)?$', rule or '')):
             g['rule'] = m.group(1)
-        elif g.get('class') == 'SimpleActivatedAbility' and not quotes \
+        elif g.get('class') in ('SimpleActivatedAbility', 'TriggeredAbility') and not quotes \
                 and (m := re.search(r'^\{this\} has (.*)$', rule or '')):
             g['rule'] = m.group(1)
         elif g.get('class') == 'TriggeredAbility' and not quotes \
@@ -13603,6 +13614,9 @@ def granted_rules(card):
                 # a card's own delayed trigger given only its phrase: Java's `getRule` is the phrase and its
                 # effects' text, which the creating ability's text ends with
                 g['rule'] = rule[rule.index(g['delayed_phrase']):]
+            elif isinstance(g, dict) and 'rule' not in g and 'delayed_phrase' in g \
+                    and g['delayed_phrase'] and (dm := re.search(re.escape(g['delayed_phrase']) + r'([^.<"]*\.)', rule or '', re.I)):
+                g['rule'] = g['delayed_phrase'] + dm.group(1)
             if isinstance(g, dict):
                 g.pop('delayed_phrase', None)
             if isinstance(g, dict) and 'rule' not in g:
