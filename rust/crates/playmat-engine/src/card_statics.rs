@@ -1809,14 +1809,13 @@ fn each_static_left(
 }
 
 /// How many replacement handlers apply to `ev` as it is (to count Java's "which first" questions with the engine's
-/// own replacements of the event)
+/// own replacements of the event). A permanent's own enters-the-battlefield replacement applies to its entry.
 pub(crate) fn replacements_applying(game: &Game, ev: &Event) -> usize {
     let mut keys: Vec<(ObjId, EffectDef)> = Vec::new();
     let mut count = |h: &'static Hook, cx: &StaticCx, e: &EffectDef| {
         if let Hook::Replacement(Replacement { events, applies, .. }) = h {
             if events.contains(&ev.kind)
                 && !ev.applied.contains(&cx.source)
-                && !own_entering(ev, cx)
                 && applies(game, cx, ev)
                 && !keys.iter().any(|(s, eff)| *s == cx.source && eff == e)
             {
@@ -1827,15 +1826,6 @@ pub(crate) fn replacements_applying(game: &Game, ev: &Event) -> usize {
     each_static(game, &mut count);
     each_static_left(game, ev.kind, ev.from, &mut count);
     keys.len()
-}
-
-/// A permanent's own statics don't see it entering (Java's aren't active until it's on the battlefield). An effect
-/// that resolved pointed at the entering card isn't one of them, even with that card as its source: the watcher's
-/// `AddCounterEnteringCreatureEffect` of a spell Osteomancer Adept let you cast has the spell's ability as its source.
-fn own_entering(ev: &Event, cx: &StaticCx) -> bool {
-    ev.kind == EventType::EntersBattlefield
-        && ev.target == Some(cx.source)
-        && !cx.targets.iter().any(|(t, _)| *t == Target::Obj(cx.source))
 }
 
 /// Whether a replacement handler for events of `kind` is in play
@@ -1895,7 +1885,6 @@ fn replace_event_inner(
                     && (has_decider || replace_d.is_none())
                     && !initial_applied.contains(&cx.source)
                     && !applied_instances.contains(&(cx.source, cx.timestamp))
-                    && !own_entering(ev, cx)
                     && applies(game, cx, ev)
                 {
                     found.push((e.clone(), cx.source, cx.controller, cx.timestamp, cx.targets.to_vec()));
