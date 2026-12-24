@@ -5353,6 +5353,7 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         // `TurnFaceUpAbility`, a special action: its costs paid, it's turned face up (no stack)
         if let AbilityDef::TurnFaceUpAbility { costs, megamorph } = game.obj(id).def.abilities[index].clone() {
             let mut mana = ability_mana_cost(&costs);
+            let mut morph_x = 0;
             // a manifested card's mana cost with X (Endless One): X announced first
             if mana.x > 0 {
                 let x = loop {
@@ -5365,6 +5366,7 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                         _ => {}
                     }
                 };
+                morph_x = x;
                 mana.generic += x as u32 * mana.x;
                 mana.x = 0;
             }
@@ -5382,7 +5384,8 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
             for s in 0..game.seats() {
                 game.player_mut(s).passed = false;
             }
-            turn_face_up(game, id, megamorph);
+            let by = game.obj(id).controller;
+            turn_face_up_by_x(game, id, megamorph, by, morph_x);
             return;
         }
         // `RoomUnlockAbility`, a special action: its cost paid, the door unlocks (no stack)
@@ -33638,11 +33641,15 @@ fn merged_def(game: &Game, id: ObjId) -> CardDef {
 /// up" of permanents that aren't face down themselves)
 pub fn turn_face_up(game: &mut Game, id: ObjId, megamorph: bool) {
     let controller = game.obj(id).controller;
-    turn_face_up_by(game, id, megamorph, controller);
+    turn_face_up_by_x(game, id, megamorph, controller, 0);
 }
 
 /// `turn_face_up` by `by` (the event's player): Hauntwoods Shrieker turns up a permanent it doesn't control
 pub fn turn_face_up_by(game: &mut Game, id: ObjId, megamorph: bool, by: Seat) {
+    turn_face_up_by_x(game, id, megamorph, by, 0);
+}
+
+fn turn_face_up_by_x(game: &mut Game, id: ObjId, megamorph: bool, by: Seat, morph_x: i32) {
     if game.obj(id).face_up.is_none() {
         return;
     }
@@ -33699,6 +33706,9 @@ pub fn turn_face_up_by(game: &mut Game, id: ObjId, megamorph: bool, by: Seat) {
     });
     let zcc = game.obj(id).zcc;
     for mut t in fired {
+        if t.card == id && matches!(game.trigger_of(&t), Some(Trigger::TurnedFaceUp | Trigger::EntersOrTurnedFaceUp)) {
+            t.x = morph_x;
+        }
         if set_target_pointer(game, &t) {
             t.targets = vec![vec![Target::Obj(id)]];
             t.target_zcc = vec![vec![zcc]];
