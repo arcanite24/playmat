@@ -22,13 +22,9 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         add_counters_by(game, src, "fury", 1, Some(cx.controller()));
         game.obj(src).counter("fury")
     } else {
-        game.obj(src)
-            .lki_counters
-            .iter()
-            .find(|(k, _)| k == "fury")
-            .map_or(0, |(_, v)| *v)
+        game.obj(src).lki_counters.iter().find(|(k, _)| k == "fury").map_or(0, |(_, v)| *v)
     };
-    if let Some(p) = cx.player(0) {
+    if let Some(p) = cx.player(0).or(game.active) {
         if !game.player(p).lost && count > 0 {
             deal_damage(game, src, Target::Player(p), count, false);
         }
