@@ -760,6 +760,12 @@ fn card_view(game: &Game, id: ObjId, r: &str, game_object: bool) -> Value {
         set_printing(&mut v, set, number, image);
     }
     if let Value::Object(m) = &mut v {
+        if game_object && o.zone == Zone::Battlefield {
+            let name = game.name(id);
+            for key in ["name", "displayName", "displayFullName"] {
+                m.insert(key.into(), json!(name));
+            }
+        }
         m.insert("id".into(), json!(r));
         m.entry("cardId").or_insert_with(|| json!(r));
         let mut hints = if game_object { hint_lines(game, id) } else { Vec::new() };
@@ -1298,7 +1304,7 @@ fn changed_rules(game: &Game, id: ObjId, rules: &mut Vec<Value>) {
             if !p.abilities.contains(a) {
                 if let Some(mut r) = ability_rule(a) {
                     if let Some(&(_, att, _)) = o.granted_attachments.iter().find(|(i, _, _)| *i == k) {
-                        r = r.replace("{attached}", game.obj(att).name());
+                        r = r.replace("{attached}", &game.name(att));
                     }
                     if !rules.iter().any(|x| x.as_str() == Some(&r)) {
                         rules.push(Value::String(r));
@@ -1695,7 +1701,7 @@ fn stack_view(game: &Game, names: &[&str]) -> Value {
             let mut v: Value = serde_json::from_str(STACK_ABILITY).unwrap_or_default();
             let def = game.item_def(item);
             let ability = item.ability.and_then(|(k, _)| def.abilities.get(k));
-            let rule = item_rule(game, item).replace("{this}", &o.def.name);
+            let rule = item_rule(game, item).replace("{this}", &game.name(item.card));
             let triggered = item.delayed.is_some() || ability.is_some_and(|a| a.triggered().is_some());
             let kind = if o.token { "ABILITY_STACK_FROM_TOKEN" } else { "ABILITY_STACK_FROM_CARD" };
             // (the decision log places a spell on the stack, not an ability's source; a token gone is nowhere)

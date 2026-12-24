@@ -8,11 +8,9 @@
 use super::*;
 
 pub const HANDLERS: &[Handler] = &[
-    Handler::rule(
-        "MegatronTyrant.MegatronTyrantCantCastSpellsEffect",
-        Rule::CantCast(opponents_during_combat),
-    ),
+    Handler::rule("MegatronTyrant.MegatronTyrantCantCastSpellsEffect", Rule::CantCast(opponents_during_combat)),
     Handler::effect("MegatronTyrant.MegatronDestructiveForceEffect", destructive_force),
+    Handler::effect("MegatronTyrant.MegatronDestructiveForceReflexiveEffect", reflexive_damage),
 ];
 
 fn opponents_during_combat(game: &Game, cx: &StaticCx, seat: Seat, _id: ObjId, _face: &CardDef) -> bool {
@@ -38,10 +36,7 @@ fn destructive_force(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opt
         .iter()
         .copied()
         .filter(|&p| {
-            p != src
-                && !game.obj(p).phased_out
-                && game.obj(p).controller == you
-                && game.has_type(p, CardType::Artifact)
+            p != src && !game.obj(p).phased_out && game.obj(p).controller == you && game.has_type(p, CardType::Artifact)
         })
         .collect();
     if arts.is_empty() {
@@ -54,44 +49,46 @@ fn destructive_force(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opt
     }
     let mv = game.obj(art).def.mana_value() as i32;
     sacrifice(game, art);
-    if mv < 1 {
-        return Some(());
-    }
-    let creatures: Vec<ObjId> = game
-        .battlefield
-        .iter()
-        .copied()
-        .filter(|&p| {
-            !game.obj(p).phased_out
-                && game.has_type(p, CardType::Creature)
-                && targetable(game, you, p, Some(src))
-        })
-        .collect();
-    if creatures.is_empty() {
-        return Some(());
-    }
-    let target_pick = choose_cards(game, d, you, &creatures, &creatures, 1, 1, "target creature")?;
-    let Some(&target) = target_pick.first() else { return Some(()) };
+    let effect: EffectDef = serde_json::from_value(serde_json::json!({
+        "class": "CardEffect",
+        "handler": "MegatronTyrant.MegatronDestructiveForceReflexiveEffect",
+        "args": [mv.to_string()]
+    }))
+    .ok()?;
+    let delayed = crate::state::Delayed {
+        rule: "{this} deals damage equal to the sacrificed artifact's mana value to target creature. If excess damage would be dealt to that creature this way, instead that damage is dealt to that creature's controller and you convert {this}.".into(),
+        sacrifice: Vec::new(),
+        warp_exile: Vec::new(),
+        effects: vec![effect],
+        source_zcc: cx.source.1,
+        fixed: Vec::new(),
+        return_tapped: Vec::new(),
+        targets: vec![TargetDef::TargetPermanent {
+            filter: Filter::of(vec![Pred::Type { t: CardType::Creature }]),
+            min: 1,
+            max: 1,
+            distribute: None,
+            x_count: false,
+            count: None,
+        }],
+        condition: None,
+    };
+    game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, you) });
+    Some(())
+}
+
+fn reflexive_damage(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let target = cx.obj(0)?;
     if game.obj(target).zone != Zone::Battlefield {
         return Some(());
     }
+    let amount = cx.arg_int(0)?;
     let target_ctrl = game.obj(target).controller;
-    let toughness = game.power_toughness(target).1;
-    let marked = game.obj(target).damage;
-    let lethal = if game.has_ability(src, &AbilityDef::DeathtouchAbility) {
-        1
-    } else {
-        (toughness - marked).max(0)
-    };
-    let excess = (mv - lethal).max(0);
-    let to_creature = mv - excess;
-    if to_creature > 0 {
-        deal_damage(game, src, Target::Obj(target), to_creature, false);
-    }
+    let excess = super::damage_with_excess_effect::damage_with_excess(game, cx.source_id(), target, amount);
     if excess > 0 {
-        deal_damage(game, src, Target::Player(target_ctrl), excess, false);
+        deal_damage(game, cx.source_id(), Target::Player(target_ctrl), excess, false);
         if cx.source_on_battlefield(game) {
-            transform(game, src);
+            transform(game, cx.source_id());
         }
     }
     Some(())

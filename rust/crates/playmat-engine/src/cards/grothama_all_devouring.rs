@@ -45,7 +45,7 @@ fn attack_fight_ability(_game: &Game, _cx: &StaticCx, _id: ObjId) -> Vec<Ability
         that_player_name: None,
         that_player_owned: false,
         check: None,
-        rule: "Whenever this creature attacks, you may have it fight Grothama, All-Devouring.".into(),
+        rule: "Whenever {this} attacks, you may have it fight Grothama, All-Devouring.".into(),
     };
     vec![ab]
 }

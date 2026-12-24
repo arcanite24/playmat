@@ -349,6 +349,8 @@ pub struct Obj {
     pub uncounterable: bool,
     /// the X it was cast with, while it's on the battlefield
     pub cast_x: i32,
+    /// a spell's controller and mana value as it was countered, for following effects such as Illumination
+    pub countered_spell_lki: Option<(Seat, i32)>,
     /// what it was before an effect changed its characteristics (`def`) for as long as it stays on the battlefield
     pub printed_def: Option<Arc<CardDef>>,
     /// a land's card as it was before Leyline of the Guildpact made it every basic land type
@@ -933,6 +935,8 @@ pub struct StackItem {
     pub target_amounts: Vec<i32>,
     /// a delayed triggered ability (it has no ability index)
     pub delayed: Option<Arc<Delayed>>,
+    /// optional mode text and targets for a modal reflexive trigger, chosen as it goes on the stack
+    pub delayed_modes: Vec<(String, Vec<crate::card::TargetDef>)>,
     /// a modal spell's chosen modes, in printed order (empty: the first)
     pub modes: Vec<usize>,
     /// the X announced as it was cast or activated
@@ -1089,6 +1093,7 @@ impl StackItem {
             tapped_for_cost: Vec::new(),
             target_amounts: Vec::new(),
             delayed: None,
+            delayed_modes: Vec::new(),
             modes: Vec::new(),
             x: 0,
             ward_of: None,
@@ -2321,6 +2326,11 @@ impl Game {
         &self.objs[id.0 as usize]
     }
 
+    /// The object's current name after continuous text-changing effects
+    pub fn name(&self, id: ObjId) -> String {
+        crate::rules::cards::set_name(self, id).unwrap_or_else(|| self.obj(id).name().to_string())
+    }
+
     pub fn obj_mut(&mut self, id: ObjId) -> &mut Obj {
         Arc::make_mut(&mut Arc::make_mut(&mut self.objs)[id.0 as usize])
     }
@@ -2613,6 +2623,7 @@ impl Game {
             copied_def: None,
             eot_copy: None,
             cast_x: 0,
+            countered_spell_lki: None,
             attached_to: None,
             attached_to_player: None,
             adventurer: None,
@@ -2922,14 +2933,15 @@ impl Game {
                             .any(|g| g.target == id && g.zcc == o.zcc && named(&g.ability)))
                     || (o.zone == Zone::Stack && self.spell_grants(id).iter().any(named))
             }
-            Pred::Name { n } => o.name() == n,
+            Pred::Name { n } => self.name(id) == n.as_str(),
             Pred::PermanentCard => o.def.is_permanent_card(),
             Pred::Monocolored => self.colors(id).len() == 1,
             Pred::CounterAny => o.counters.iter().any(|(_, n)| *n > 0),
             Pred::EnteredThisTurn => o.zone == Zone::Battlefield && o.entered_turn == self.turn,
             // `CardUtil.haveSameNames`: a nameless card shares no name
             Pred::DifferentName => self.searching.as_ref().is_none_or(|(_, chosen)| {
-                o.name().is_empty() || chosen.iter().all(|c| *c == id || self.obj(*c).name() != o.name())
+                let name = self.name(id);
+                name.is_empty() || chosen.iter().all(|c| *c == id || self.name(*c) != name)
             }),
             Pred::ToGraveyardThisTurn { battlefield } => {
                 o.zone == Zone::Graveyard
@@ -5048,14 +5060,13 @@ impl Game {
                 Value::NonlandsEntered => self.player(you).nonlands_entered as i32,
                 Value::Descended => self.player(you).descended as i32,
                 Value::DifferentNames { filter } => {
-                    let mut names: Vec<&str> = Vec::new();
+                    let mut names: Vec<String> = Vec::new();
                     for b in self.battlefield.iter() {
-                        let o = self.obj(*b);
-                        if !o.face_down
+                        if !self.obj(*b).face_down
                             && self.filter_matches(filter, you, Some(source), *b)
-                            && !names.contains(&o.name())
+                            && !names.contains(&self.name(*b))
                         {
-                            names.push(o.name());
+                            names.push(self.name(*b));
                         }
                     }
                     names.len() as i32
@@ -5358,7 +5369,7 @@ impl Game {
                         o.controller == you
                             && o.owner == you
                             && self.has_type(*b, *card_type)
-                            && o.name() == with
+                            && self.name(*b) == *with
                             && (!*attacking || o.attacking.is_some())
                     })
             }
@@ -6056,7 +6067,7 @@ impl Game {
         let rule = self.that_player_rule(item, rule);
         if let Some((att, _)) = item.attached_source {
             if rule.contains("{attached}") {
-                return rule.replace("{attached}", self.obj(att).name());
+                return rule.replace("{attached}", &self.name(att));
             }
         }
         rule
@@ -6121,6 +6132,7 @@ impl Game {
     /// leaves the battlefield is gone (it goes to no zone's list).
     pub fn move_to(&mut self, id: ObjId, zone: Zone) {
         let from = self.obj(id).zone;
+        self.obj_mut(id).countered_spell_lki = None;
         let attachments: Vec<(ObjId, u32)> = if from == Zone::Battlefield && zone != Zone::Battlefield {
             self.attachments(id).map(|a| (a, self.obj(a).zcc)).collect()
         } else {
@@ -6276,7 +6288,10 @@ impl Game {
                 ..crate::rules::cards::Event::new(crate::rules::cards::EventType::ZoneChange, player)
             };
             let others = if zone == Zone::Graveyard { rest_in_peace } else { 0 };
-            crate::rules::cards::replace_event(self, &mut ev, others);
+            let replaced = crate::rules::cards::replace_event(self, &mut ev, others);
+            if replaced && ev.to == Some(from) {
+                return;
+            }
             ev.to.unwrap_or(zone)
         } else {
             zone

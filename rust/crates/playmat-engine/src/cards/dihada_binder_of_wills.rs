@@ -16,7 +16,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if take == 0 {
         return Some(());
     }
-    let top: Vec<ObjId> = lib[lib.len() - take..].iter().rev().copied().collect();
+    let top: Vec<ObjId> = lib[..take].to_vec();
     if log::kept(game) {
         let names = top.iter().map(|&c| log::object(game, c)).collect::<Vec<_>>().join(", ");
         log::inform(game, format!("{} reveals {}", log::player(you), names));
