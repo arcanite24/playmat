@@ -6612,6 +6612,11 @@ pub enum AbilityDef {
     ClassReminderAbility,
     /// "If this card is in your opening hand, you may begin the game with it on the battlefield." (before the game)
     LeylineAbility,
+    /// "If a player / an opponent would begin an extra turn, that player skips that turn instead."
+    SkipExtraTurnsAbility {
+        #[serde(default)]
+        only_opponents: bool,
+    },
     /// "You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, look at
     /// the top four cards …" (Devourer of Destiny's `ChancellorAbility`; the host asks it before the first turn)
     ChancellorAbility,

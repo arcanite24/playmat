@@ -93,6 +93,18 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                     let candidate = match game.extra_turns.pop() {
                         Some(s) if !game.player(s).lost => {
                             let idx = game.extra_turns.len();
+                            let skipped = game.battlefield.iter().any(|id| {
+                                game.has_ability(*id, &AbilityDef::SkipExtraTurnsAbility { only_opponents: false })
+                                    || (game.obj(*id).controller != s
+                                        && game.has_ability(
+                                            *id,
+                                            &AbilityDef::SkipExtraTurnsAbility { only_opponents: true },
+                                        ))
+                            });
+                            if skipped {
+                                game.extra_turn_lose.retain(|(i, _, _)| *i != idx);
+                                continue;
+                            }
                             if let Some(pos) = game.extra_turn_lose.iter().position(|(i, _, _)| *i == idx) {
                                 let (_, src, zcc) = game.extra_turn_lose.remove(pos);
                                 game.current_turn_lose = Some((src, zcc));
@@ -385,6 +397,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             game.attacks_if_able_next.retain(|(s, _, _)| *s != active);
             game.card_statics.retain(|r| r.until_turn_of != Some(active));
             game.lost_until_turn_of.retain(|(_, _, _, s)| *s != active);
+            game.base_pt_sets_until_turn.retain(|(s, _)| *s != active);
             // (the latest first, so the oldest state is the one left)
             for was in std::mem::take(&mut game.animated_until_turn_of).into_iter().rev() {
                 if was.until_turn_of != active {
@@ -25993,7 +26006,11 @@ fn apply_each_effect(
                         at,
                         until_eot: *duration == Duration::EndOfTurn,
                     };
-                    game.base_pt_sets.push(b);
+                    if *duration == Duration::UntilYourNextTurn {
+                        game.base_pt_sets_until_turn.push((controller, b));
+                    } else {
+                        game.base_pt_sets.push(b);
+                    }
                 }
             }
             EffectDef::SetBasePowerToughness7bSourceEffect { power, toughness, duration } => {

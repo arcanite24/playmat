@@ -6091,6 +6091,11 @@ class Translator:
                 and args[2] in ('Duration.EndOfTurn', 'Duration.EndOfGame', 'Duration.Custom'):
             return {'class': cls, 'power': self.amount(args[0]), 'toughness': self.amount(args[1]),
                     **({'permanent': True} if args[2] in ('Duration.EndOfGame', 'Duration.Custom') else {})}
+        if cls == 'SetBasePowerToughnessTargetEffect' and len(args) == 3 \
+                and args[2] == 'Duration.UntilYourNextTurn':
+            return {'class': 'SetBasePtEffect', 'target': True,
+                    'power': self.amount(args[0]), 'toughness': self.amount(args[1]),
+                    'duration': 'UntilYourNextTurn'}
         if cls == 'SetBasePowerToughnessSourceEffect' and len(args) == 3 and re.fullmatch(pt, args[0]) \
                 and re.fullmatch(pt, args[1]) and args[2] in ('Duration.EndOfTurn', 'Duration.WhileOnBattlefield'):
             return {'class': 'SetBasePowerToughness7bSourceEffect', 'power': int(args[0]), 'toughness': int(args[1]),
@@ -8654,6 +8659,8 @@ class Translator:
         if cls == 'TributeAbility' and n == 1 and args[0].isdigit():
             return {'class': 'EntersBattlefieldAbility', 'java': cls, 'effects': [{'class': 'TributeEffect', 'amount': int(args[0])}]}
         # exploit: when this enters, you may sacrifice a creature
+        if cls == 'SkipExtraTurnsAbility' and n in (0, 1):
+            return {'class': cls, 'java': cls, 'only_opponents': n == 1 and flag(args[0])}
         if cls == 'ExploitAbility' and n == 0:
             return trig({'e': 'enters'}, [{'class': 'ExploitEffect'}], True)
         # "when this exploits a creature" (`EXPLOITED_CREATURE`)
