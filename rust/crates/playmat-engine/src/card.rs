@@ -432,6 +432,7 @@ fn default_true() -> bool {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Duration {
     EndOfTurn,
+    EndOfCombat,
     WhileOnBattlefield,
     WhileOnStack,
     UntilYourNextTurn,
@@ -799,6 +800,18 @@ pub enum Trigger {
     SquadEnters,
     /// `TheRingTemptsYouEffect`: the Ring tempts you
     TemptedByRing,
+    /// `TheRingTemptsYouTriggeredAbility(Zone.GRAVEYARD, …)`
+    TemptedByRingGraveyard,
+    /// `TheRingTemptsYouChooseAnotherTriggeredAbility`: chose a Ring-bearer other than this
+    TemptedByRingChooseAnother,
+    /// `WonCoinFlipControllerTriggeredAbility`: you win a coin flip
+    WonCoinFlip,
+    /// `UnattachedTriggeredAbility`: this permanent becomes unattached from a permanent
+    Unattached,
+    /// `CounterRemovedFromSourceWhileExiledTriggeredAbility`: a counter of `counter` is removed from this while exiled
+    CounterRemovedWhileExiled {
+        counter: String,
+    },
     /// `PlayerImpl.chooseRingBearer`: a creature is chosen as your Ring-bearer
     RingBearerChosen,
     /// `DethroneAbility`: attacks the player with the most life or tied for most life
@@ -873,6 +886,10 @@ pub enum Trigger {
     /// this blocks or becomes blocked (`BlocksOrBlockedSourceTriggeredAbility`: `CREATURE_BLOCKS` or
     /// `CREATURE_BLOCKED`, once each)
     BlocksOrBecomesBlocked,
+    /// this blocks or becomes blocked by one or more matching creatures (`BlocksOrBecomesBlockedByOneOrMoreTriggeredAbility`)
+    BlocksOrBecomesBlockedByOneOrMore {
+        filter: Filter,
+    },
     /// a creature of the filter becomes blocked (`BecomesBlockedAllTriggeredAbility`); with a target pointer, at it
     BecomesBlockedAll {
         filter: Filter,
@@ -1137,6 +1154,9 @@ pub enum Trigger {
         /// from its card in its owner's graveyard (`Zone.GRAVEYARD`: Curious Cadaver)
         #[serde(default)]
         graveyard: bool,
+        /// `SetTargetPointer.PERMANENT`: points at the sacrificed card in its new zone (It That Betrays)
+        #[serde(default)]
+        to_permanent: bool,
     },
     /// `SacrificeOneOrMorePermanentsTriggeredAbility`: once for the permanents sacrificed together, from the batch
     /// event (after what triggers on each sacrifice and on them leaving)
@@ -2069,6 +2089,10 @@ pub enum CostDef {
     ManaCost {
         cost: String,
     },
+    /// `{X}` payable only with mana of `color` (`VariableManaCost.setColorFilter`)
+    ColoredXCost {
+        color: Color,
+    },
     /// mill `amount` cards (only with that many in the library)
     MillCardsCost {
         amount: usize,
@@ -2955,6 +2979,14 @@ pub enum EffectDef {
     LoseLifeOpponentsEffect {
         amount: Amount,
     },
+    /// each opponent loses `amount` life, then you gain life equal to the total lost (`Chancellor of the Dross`)
+    DrainOpponentsEffect {
+        amount: i32,
+    },
+    /// your life total becomes `amount` (`SetPlayerLifeSourceEffect`)
+    SetControllerLifeEffect {
+        amount: i32,
+    },
     /// the controller loses `amount` life
     LoseLifeSourceControllerEffect {
         amount: Amount,
@@ -3562,6 +3594,11 @@ pub enum EffectDef {
     },
     /// "… at the beginning of the next turn's upkeep" (`AtTheBeginOfNextUpkeepDelayedTriggeredAbility`)
     CreateNextUpkeepDelayedEffect {
+        effects: Vec<EffectDef>,
+        rule: String,
+    },
+    /// same, copying the creating ability's targets (Sapphire Charm)
+    CreateNextUpkeepDelayedWithTargetsEffect {
         effects: Vec<EffectDef>,
         rule: String,
     },
@@ -6593,9 +6630,22 @@ pub enum AbilityDef {
     ClassReminderAbility,
     /// "If this card is in your opening hand, you may begin the game with it on the battlefield." (before the game)
     LeylineAbility,
+    /// "If a player / an opponent would begin an extra turn, that player skips that turn instead."
+    SkipExtraTurnsAbility {
+        #[serde(default)]
+        only_opponents: bool,
+    },
     /// "You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, look at
     /// the top four cards …" (Devourer of Destiny's `ChancellorAbility`; the host asks it before the first turn)
     ChancellorAbility,
+    /// Other `ChancellorAbility` variants (Sphinx of Foresight, Providence, and the Chancellor cycle)
+    ChancellorRevealAbility {
+        kind: String,
+        #[serde(default)]
+        effect: Option<Box<EffectDef>>,
+        #[serde(default)]
+        rule: String,
+    },
     /// it can't attack (given: `CantAttackTargetEffect`)
     CantAttackAbility,
     /// its activated abilities can't be activated (given: Edifice of Authority)
@@ -6863,6 +6913,13 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// offering: cast as though it had flash by sacrificing a permanent of `filter`, reducing its cost by the
+    /// sacrificed permanent's mana cost (`OfferingAbility`)
+    OfferingAbility {
+        filter: Filter,
+        #[serde(default)]
+        rule: String,
+    },
     /// this crews Vehicles as though its power were 2 greater
     CrewIncreasedPowerAbility,
     /// this saddles Mounts and crews Vehicles as though its power were 2 greater
@@ -7072,6 +7129,35 @@ pub enum AbilityDef {
         /// land's second ability): `ManaUtil.tryToAutoPay` doesn't tell it apart, so every ability is offered
         #[serde(default)]
         simple: bool,
+        #[serde(default)]
+        rule: String,
+    },
+    /// A mana ability activated from the player's hand (`SimpleManaAbility(Zone.HAND, …)`)
+    HandManaAbility {
+        color: Color,
+        amount: u32,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        rule: String,
+    },
+    /// A mana ability with a mana-spent trigger or grant (`ManaSpentDelayedTriggeredAbility`,
+    /// `ManaSpentOnSpellGainsAbilityEffect`)
+    ManaAbilityWithRider {
+        #[serde(default)]
+        color: Option<Color>,
+        amount: u32,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        filter: Filter,
+        #[serde(default)]
+        grant: Option<Box<AbilityDef>>,
+        #[serde(default)]
+        grant_eot: bool,
+        #[serde(default)]
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        trigger_rule: String,
         #[serde(default)]
         rule: String,
     },
@@ -7499,7 +7585,12 @@ impl AbilityDef {
             AbilityDef::RedManaAbility { .. } => Some(Mana::of(Color::R, 1)),
             AbilityDef::GreenManaAbility { .. } => Some(Mana::of(Color::G, 1)),
             AbilityDef::ColorlessManaAbility { amount, .. } => Some(Mana { colorless: *amount, ..Mana::default() }),
-            AbilityDef::ColoredManaAbility { color, amount, .. } => Some(Mana::of(*color, *amount)),
+            AbilityDef::ColoredManaAbility { color, amount, .. }
+            | AbilityDef::HandManaAbility { color, amount, .. } => Some(Mana::of(*color, *amount)),
+            AbilityDef::ManaAbilityWithRider { color: Some(c), amount, .. } => Some(Mana::of(*c, *amount)),
+            AbilityDef::ManaAbilityWithRider { color: None, amount, .. } => {
+                Some(Mana { colorless: *amount, ..Mana::default() })
+            }
             // at least one, as far as this can tell (the game counts the rest)
             AbilityDef::DynamicManaAbility { color: None, .. } => Some(Mana { colorless: 1, ..Mana::default() }),
             AbilityDef::DynamicManaAbility { color: Some(c), .. } => Some(Mana::of(*c, 1)),
@@ -7583,7 +7674,9 @@ impl AbilityDef {
             | AbilityDef::ManaAbility { .. }
             | AbilityDef::CardManaAbility { .. }
             | AbilityDef::AddEachControlledColorManaAbility { .. }
-            | AbilityDef::DynamicManaAbility { .. } => ManaKind::Other,
+            | AbilityDef::DynamicManaAbility { .. }
+            | AbilityDef::HandManaAbility { .. }
+            | AbilityDef::ManaAbilityWithRider { .. } => ManaKind::Other,
             // a `BasicManaAbility` makes one mana; "{T}: Add {G}{G}" or a `SimpleManaAbility` with a cost isn't one
             AbilityDef::ColoredManaAbility { amount, simple, cost, .. }
                 if *amount != 1 || *simple || !cost.is_empty() =>
@@ -7605,6 +7698,7 @@ impl AbilityDef {
         !matches!(
             self,
             AbilityDef::ColoredManaAbility { no_tap: true, .. }
+                | AbilityDef::HandManaAbility { .. }
                 | AbilityDef::ColorlessManaAbility { no_tap: true, .. }
                 | AbilityDef::AnyColorManaAbility { no_tap: true, .. }
                 | AbilityDef::DynamicManaAbility { no_tap: true, .. }
@@ -7637,6 +7731,8 @@ impl AbilityDef {
             | AbilityDef::GreenManaAbility { cost, .. }
             | AbilityDef::ColorlessManaAbility { cost, .. }
             | AbilityDef::ColoredManaAbility { cost, .. }
+            | AbilityDef::HandManaAbility { cost, .. }
+            | AbilityDef::ManaAbilityWithRider { cost, .. }
             | AbilityDef::ConditionalManaAbility { cost, .. }
             | AbilityDef::DynamicManaAbility { cost, .. }
             | AbilityDef::ManaAbility { cost, .. }
@@ -8553,6 +8649,21 @@ impl CardDef {
                 },
                 filter.clone().unwrap_or_else(|| Filter(vec![Pred::Type { t: CardType::Creature }])),
             )),
+            _ => None,
+        })
+    }
+
+    /// The offering ability's index, the card with flash, and the filter of permanents it may sacrifice.
+    pub fn offering(&self) -> Option<(usize, CardDef, Filter)> {
+        self.abilities.iter().enumerate().find_map(|(k, a)| match a {
+            AbilityDef::OfferingAbility { filter, .. } => {
+                let mut def = self.clone();
+                if !def.has(&AbilityDef::FlashAbility) {
+                    def.abilities.push(AbilityDef::FlashAbility);
+                }
+                def.printed_cost = Some(self.printed().clone());
+                Some((k, def, filter.clone()))
+            }
             _ => None,
         })
     }

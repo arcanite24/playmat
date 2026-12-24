@@ -1299,6 +1299,12 @@ pub struct Game {
     /// bottom first: the top is the last
     pub stack: Arc<Vec<StackItem>>,
     pub boosts: Arc<Vec<Boost>>,
+    /// boosts lasting until end of combat (`Duration::EndOfCombat`)
+    pub boosts_eoc: Vec<Boost>,
+    /// granted abilities lasting until end of combat (`Duration::EndOfCombat`)
+    pub grants_eoc: Vec<Grant>,
+    /// defs replaced until end of combat (`BecomesCreatureSourceEffect(..., Duration::EndOfCombat)`)
+    pub eoc_defs: Vec<(ObjId, Arc<CardDef>)>,
     /// triggered abilities waiting to be put on the stack, in the order they triggered
     pub pending: Vec<StackItem>,
     /// delayed triggers waiting for the end of combat
@@ -1385,6 +1391,8 @@ pub struct Game {
     pub base_pt_until_eot: Vec<(ObjId, u32, i32, i32, u64)>,
     /// layer 7b effects worked out as they're read (`EffectDef::SetBasePtEffect` resolved)
     pub base_pt_sets: Vec<BasePtSet>,
+    /// `SetBasePtEffect` lasting until a player's next turn (`Duration::UntilYourNextTurn`)
+    pub base_pt_sets_until_turn: Vec<(Seat, BasePtSet)>,
     /// "prevent the next N damage that would be dealt to target …" this turn: the target, its zone change count,
     /// what's left to prevent (`i32::MAX`: all), combat damage only, the effect's source
     pub prevent_to_target: Vec<(Target, u32, i32, bool, ObjId)>,
@@ -1572,6 +1580,8 @@ pub struct Game {
     pub controlled_by: Vec<(Seat, Seat)>,
     /// "at the beginning of your first upkeep" delayed triggers (Devourer of Destiny's), each its controller's
     pub at_first_upkeep: Vec<StackItem>,
+    /// Chancellor of the Annex delayed triggers waiting for each opponent's first spell: `(opponent, controller, card, zcc)`
+    pub chancellor_annex: Vec<(Seat, Seat, ObjId, u32)>,
     pub grants: Arc<Vec<Grant>>,
     /// what conditional mana an effect made can be spent on (`AddConditionalManaEffect`'s ability): a
     /// `conditional_pool` entry names it by `rules::EFFECT_MANA` plus its place here
@@ -2034,6 +2044,9 @@ impl Game {
             exile: Arc::new(Vec::new()),
             stack: Arc::new(Vec::new()),
             boosts: Arc::new(Vec::new()),
+            boosts_eoc: Vec::new(),
+            grants_eoc: Vec::new(),
+            eoc_defs: Vec::new(),
             pending: Vec::new(),
             at_end_of_combat: Vec::new(),
             at_next_end_step: Vec::new(),
@@ -2072,6 +2085,7 @@ impl Game {
             static_amounts: Vec::new(),
             base_pt_until_eot: Vec::new(),
             base_pt_sets: Vec::new(),
+            base_pt_sets_until_turn: Vec::new(),
             prevent_to_target: Vec::new(),
             eot_spell_reductions: Vec::new(),
             redirect_from_source: Vec::new(),
@@ -2151,6 +2165,7 @@ impl Game {
             control_next_turn: Vec::new(),
             controlled_by: Vec::new(),
             at_first_upkeep: Vec::new(),
+            chancellor_annex: Vec::new(),
             grants: Arc::new(Vec::new()),
             effect_mana: Arc::new(Vec::new()),
             lost_until_eot: Vec::new(),
@@ -2900,7 +2915,11 @@ impl Game {
                 let o = self.obj(id);
                 o.def.abilities.iter().any(named)
                     || (o.zone == Zone::Battlefield
-                        && self.grants.iter().any(|g| g.target == id && g.zcc == o.zcc && named(&g.ability)))
+                        && self
+                            .grants
+                            .iter()
+                            .chain(self.grants_eoc.iter())
+                            .any(|g| g.target == id && g.zcc == o.zcc && named(&g.ability)))
                     || (o.zone == Zone::Stack && self.spell_grants(id).iter().any(named))
             }
             Pred::Name { n } => o.name() == n,
@@ -3276,7 +3295,12 @@ impl Game {
             // Slow path: `source` is an Aura with `doesnt_remove_itself: true` granting `ab`.
             // Check if any OTHER source (counters, resolved grants, other battlefield statics) grants `ab`.
             let o = self.obj(id);
-            if self.grants.iter().any(|g| g.target == id && g.zcc == o.zcc && g.ability == *ab) {
+            if self
+                .grants
+                .iter()
+                .chain(self.grants_eoc.iter())
+                .any(|g| g.target == id && g.zcc == o.zcc && g.ability == *ab)
+            {
                 return true;
             }
             self.battlefield.iter().any(|src| {
@@ -3365,7 +3389,7 @@ impl Game {
         if o.zone != Zone::Battlefield {
             return out;
         }
-        for g in self.grants.iter().filter(|g| g.target == id && g.zcc == o.zcc) {
+        for g in self.grants.iter().chain(self.grants_eoc.iter()).filter(|g| g.target == id && g.zcc == o.zcc) {
             add(&g.ability, &mut out);
         }
         for (src, src_zcc, tgt, tgt_zcc, ab) in &self.while_tapped_grants {
@@ -3604,7 +3628,12 @@ impl Game {
         if o.zone != Zone::Battlefield {
             return self.spell_grants(id).contains(ability);
         }
-        if self.grants.iter().any(|g| g.target == id && g.zcc == o.zcc && g.ability == *ability) {
+        if self
+            .grants
+            .iter()
+            .chain(self.grants_eoc.iter())
+            .any(|g| g.target == id && g.zcc == o.zcc && g.ability == *ability)
+        {
             return true;
         }
         if self.while_tapped_grants.iter().any(|(src, src_zcc, tgt, tgt_zcc, ab)| {
@@ -3992,10 +4021,30 @@ impl Game {
         self.attach_clock
     }
 
+    pub fn unattach(&mut self, id: ObjId) {
+        let Some((to, zcc)) = self.obj_mut(id).attached_to.take() else {
+            return;
+        };
+        if self.obj(id).zone == Zone::Battlefield
+            && self.obj(to).zone == Zone::Battlefield
+            && self.obj(to).zcc == zcc
+        {
+            let fired = self.triggers([id], |_, _, _, t| matches!(t, Trigger::Unattached));
+            for mut t in fired {
+                t.targets = vec![vec![Target::Obj(to)]];
+                t.target_zcc = vec![vec![zcc]];
+                self.pending.push(t);
+            }
+        }
+    }
+
     pub fn attach_to(&mut self, id: ObjId, to: ObjId, zcc: u32) {
         // CardImpl.addAttachment: re-attaching to the same permanent is a no-op (keeps `attached_at`).
         if self.obj(id).attached_to == Some((to, zcc)) || id == to {
             return;
+        }
+        if self.obj(id).attached_to.is_some() {
+            self.unattach(id);
         }
         let at = self.timestamp();
         let key = (1 << 40) + self.objs.len() as u64;
@@ -4224,7 +4273,7 @@ impl Game {
                 AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| f(self, *src, e)),
                 _ => false,
             })
-        }) || self.grants.iter().any(|g| match &g.ability {
+        }) || self.grants.iter().chain(self.grants_eoc.iter()).any(|g| match &g.ability {
             // a static ability a resolved effect gave a permanent (backup's)
             AbilityDef::SimpleStaticAbility { effects, .. } => {
                 let o = self.obj(g.target);
@@ -5759,7 +5808,7 @@ impl Game {
         let mut power_only: Option<(u64, i32)> = None;
         let mut toughness_only: Option<(u64, i32)> = None;
         let mut dynamic: Vec<(u64, Option<i32>, Option<i32>)> = Vec::new();
-        for b in self.base_pt_sets.iter() {
+        for b in self.base_pt_sets.iter().chain(self.base_pt_sets_until_turn.iter().map(|(_, b)| b)) {
             if b.id == id && b.zcc == o.zcc {
                 let v =
                     |a: &Option<crate::card::Amount>| a.as_ref().map(|a| self.value(a, b.controller, b.source, b.x));
@@ -5836,7 +5885,7 @@ impl Game {
         // what targeted it (`BoostTargetEffect`) still applies
         if o.phased_out {
             let creature = self.has_type(id, CardType::Creature);
-            for b in self.boosts.iter() {
+            for b in self.boosts.iter().chain(self.boosts_eoc.iter()) {
                 if b.target == id && b.zcc == o.zcc && (creature || b.noncreature_too) {
                     p += b.power;
                     t += b.toughness;
@@ -5876,7 +5925,7 @@ impl Game {
         // (`BoostTargetEffect` changes only a creature: a Vehicle's boost counts once it's crewed)
         let creature = self.has_type(id, CardType::Creature);
         let mut switched = false;
-        for b in self.boosts.iter() {
+        for b in self.boosts.iter().chain(self.boosts_eoc.iter()) {
             if b.target == id && b.zcc == o.zcc && (creature || b.noncreature_too) {
                 p += b.power;
                 t += b.toughness;
@@ -6899,6 +6948,11 @@ impl Game {
                 if let Some(def) = o.until_end_of_turn_def.take() {
                     o.def = def;
                 }
+                if let Some(pos) = self.eoc_defs.iter().position(|(x, _)| *x == id) {
+                    let (_, def) = self.eoc_defs.remove(pos);
+                    self.obj_mut(id).def = def;
+                }
+                let o = self.obj_mut(id);
                 o.lost_all = 0;
                 o.lost_all_at = 0;
                 o.copied_def = None;

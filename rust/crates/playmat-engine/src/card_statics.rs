@@ -749,7 +749,7 @@ pub(crate) fn each_static(game: &Game, f: &mut dyn FnMut(&'static Hook, &StaticC
         }
         IN_GIVEN.with(|x| x.set(false));
     }
-    for g in game.grants.iter() {
+    for g in game.grants.iter().chain(game.grants_eoc.iter()) {
         let AbilityDef::SimpleStaticAbility { effects, .. } = &g.ability else { continue };
         let o = game.obj(g.target);
         if o.zone == Zone::Battlefield && o.zcc == g.zcc {
