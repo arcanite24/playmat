@@ -4,7 +4,10 @@
 use super::*;
 use crate::state::Step;
 
-pub const HANDLERS: &[Handler] = &[Handler::condition("DwarvenSeaClan.BeforeEndCombatCondition", check)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::condition("DwarvenSeaClan.BeforeEndCombatCondition", check),
+    Handler::predicate("DwarvenSeaClan.ControllerControlsIslandPredicate", controller_controls_island),
+];
 
 fn check(game: &Game, _you: Seat, _source: ObjId) -> bool {
     matches!(
@@ -21,4 +24,14 @@ fn check(game: &Game, _you: Seat, _source: ObjId) -> bool {
                 | Step::CombatDamage
         )
     )
+}
+
+fn controller_controls_island(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    let object = game.obj(id);
+    (object.attacking.is_some() || !object.blocking.is_empty())
+        && game.battlefield.iter().any(|land| {
+            game.obj(*land).controller == object.controller
+                && game.has_type(*land, CardType::Land)
+                && game.has_subtype(*land, "Island")
+        })
 }
