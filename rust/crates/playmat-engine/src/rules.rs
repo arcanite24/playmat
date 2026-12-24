@@ -16672,6 +16672,7 @@ fn apply_each_effect(
                 sacrifice_at_next_end_step,
                 haste_until_end_of_turn,
                 also,
+                additional_tokens,
                 attach_source,
             } => {
                 let def = Arc::new(token.card());
@@ -16783,14 +16784,31 @@ fn apply_each_effect(
                     let e = EffectDef::CreateTokenEffect {
                         token: t.clone(),
                         amount: amount.clone(),
-                        tapped_and_attacking: false,
-                        tapped: false,
-                        attacking: false,
-                        sacrifice_at_end_of_combat: false,
-                        sacrifice_at_next_end_step: false,
-                        haste_until_end_of_turn: false,
+                        tapped_and_attacking: *tapped_and_attacking,
+                        tapped: *tapped,
+                        attacking: *attacking,
+                        sacrifice_at_end_of_combat: *sacrifice_at_end_of_combat,
+                        sacrifice_at_next_end_step: *sacrifice_at_next_end_step,
+                        haste_until_end_of_turn: *haste_until_end_of_turn,
                         also: None,
-                        attach_source: None,
+                        additional_tokens: Vec::new(),
+                        attach_source: *attach_source,
+                    };
+                    apply_effects(game, d, item, std::slice::from_ref(&e), legal, source);
+                }
+                for t in additional_tokens {
+                    let e = EffectDef::CreateTokenEffect {
+                        token: t.clone(),
+                        amount: amount.clone(),
+                        tapped_and_attacking: *tapped_and_attacking,
+                        tapped: *tapped,
+                        attacking: *attacking,
+                        sacrifice_at_end_of_combat: *sacrifice_at_end_of_combat,
+                        sacrifice_at_next_end_step: *sacrifice_at_next_end_step,
+                        haste_until_end_of_turn: *haste_until_end_of_turn,
+                        also: None,
+                        additional_tokens: Vec::new(),
+                        attach_source: *attach_source,
                     };
                     apply_effects(game, d, item, std::slice::from_ref(&e), legal, source);
                 }
@@ -16855,6 +16873,7 @@ fn apply_each_effect(
                         sacrifice_at_next_end_step: false,
                         haste_until_end_of_turn: false,
                         also: None,
+                        additional_tokens: Vec::new(),
                         attach_source: None,
                     };
                     apply_effects(game, d, item, std::slice::from_ref(&e), legal, source);
@@ -19251,6 +19270,7 @@ fn apply_each_effect(
                         sacrifice_at_next_end_step: false,
                         haste_until_end_of_turn: false,
                         also: None,
+                        additional_tokens: Vec::new(),
                         attach_source: None,
                     };
                     apply_effects(game, d, item, std::slice::from_ref(&e), &[], source);
@@ -22416,6 +22436,7 @@ fn apply_each_effect(
                     sacrifice_at_next_end_step: false,
                     haste_until_end_of_turn: false,
                     also: None,
+                    additional_tokens: Vec::new(),
                     attach_source: None,
                 };
                 apply_effects(game, d, item, std::slice::from_ref(&e), legal, source);
@@ -23681,6 +23702,7 @@ fn apply_each_effect(
                         sacrifice_at_next_end_step: false,
                         haste_until_end_of_turn: false,
                         also: None,
+                        additional_tokens: Vec::new(),
                         attach_source: None,
                     };
                     apply_effects(game, d, item, std::slice::from_ref(&e), legal, source);
@@ -24188,6 +24210,7 @@ fn apply_each_effect(
                         sacrifice_at_next_end_step: false,
                         haste_until_end_of_turn: false,
                         also: None,
+                        additional_tokens: Vec::new(),
                         attach_source: None,
                     };
                     apply_effects(game, d, item, &[e], legal, source);
@@ -28719,6 +28742,7 @@ fn token_effect(token: &crate::card::TokenDef, amount: i32) -> EffectDef {
         sacrifice_at_next_end_step: false,
         haste_until_end_of_turn: false,
         also: None,
+        additional_tokens: Vec::new(),
         attach_source: None,
     }
 }

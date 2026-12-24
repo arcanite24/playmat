@@ -2805,6 +2805,9 @@ pub enum EffectDef {
         /// another token created with these (`withAdditionalTokens`)
         #[serde(default)]
         also: Option<TokenDef>,
+        /// the other token types created by `withAdditionalTokens` (kept separate from `also` for old card JSON)
+        #[serde(default)]
+        additional_tokens: Vec<TokenDef>,
         /// then this Equipment is attached to it (`CreateTokenAttachSourceEffect`); true: if its controller wants
         #[serde(default)]
         attach_source: Option<bool>,

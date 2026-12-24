@@ -3754,16 +3754,17 @@ class Translator:
                 raise Unsupported('setCanWorksOnStackOnly on ' + e.get('class'))
             e['stack_only'] = True
             return e
-        m = re.fullmatch(r'(new CreateTokenEffect\(.*\))\.withAdditionalTokens\((new \w+Token\(\))\)', self.strip_setters(expr), re.S)
+        m = re.fullmatch(r'(new CreateTokenEffect\(.*\))\.withAdditionalTokens\((.*)\)', self.strip_setters(expr), re.S)
         if m and balanced(m.group(1)):
-            e = self.effect(m.group(1))
-            e['also'] = self.value('token', m.group(2))
-            return e
-        # (two or more more tokens enter in `CreateTokenEvent`'s `HashMap` order, which isn't the order written:
-        # Trostani's Summoner's three tokens; left out)
-        if re.fullmatch(r'new CreateTokenEffect\(.*\)\.withAdditionalTokens\(.*,.*\)', canonical(self.strip_setters(expr)),
-                        re.S):
-            raise Unsupported('CreateTokenEffect with two or more additional tokens (unordered)')
+            additional = split_args(m.group(2))
+            if additional and all(re.fullmatch(r'new \w+Token\(\)', token.strip()) for token in additional):
+                e = self.effect(m.group(1))
+                tokens = [self.value('token', token.strip()) for token in additional]
+                e['also'] = tokens[0]
+                if len(tokens) > 1:
+                    e['additional_tokens'] = tokens[1:]
+                return e
+            raise Unsupported('CreateTokenEffect with unsupported additional tokens')
         # `new DoIfCostPaid(…).addEffect(…)`: more effects if it's paid
         m = re.fullmatch(r'(new DoIfCostPaid\(.*\))\.addEffect\((new .*)\)', self.strip_setters(expr), re.S)
         if m and balanced(m.group(1)):
