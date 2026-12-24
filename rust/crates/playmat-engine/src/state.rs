@@ -6230,7 +6230,10 @@ impl Game {
                 ..crate::rules::cards::Event::new(crate::rules::cards::EventType::ZoneChange, player)
             };
             let others = if zone == Zone::Graveyard { rest_in_peace } else { 0 };
-            crate::rules::cards::replace_event(self, &mut ev, others);
+            let replaced = crate::rules::cards::replace_event(self, &mut ev, others);
+            if replaced && ev.to == Some(from) {
+                return;
+            }
             ev.to.unwrap_or(zone)
         } else {
             zone

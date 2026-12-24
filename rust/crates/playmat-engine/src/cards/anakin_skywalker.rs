@@ -6,12 +6,7 @@
 use super::*;
 
 pub const HANDLERS: &[Handler] = &[
-    Handler::replacement(
-        "AnakinSkywalker.AnakinSkywalkerEffect",
-        &[EventType::ZoneChange],
-        applies_die,
-        replace_die,
-    ),
+    Handler::replacement("AnakinSkywalker.AnakinSkywalkerEffect", &[EventType::ZoneChange], applies_die, replace_die),
     Handler::continuous(
         "AnakinSkywalker.UnboostCreaturesDefendingPlayerEffect",
         affects_defending_creatures,
@@ -36,6 +31,7 @@ fn replace_die(game: &mut Game, cx: &StaticCx, _ev: &mut Event) -> bool {
     o.attacking_pw = None;
     o.blocking.clear();
     transform(game, src);
+    _ev.to = Some(Zone::Battlefield);
     true
 }
 
