@@ -6597,6 +6597,12 @@ pub enum AbilityDef {
         n: i32,
         rule: String,
     },
+    /// waterbend `amount`: as it's cast, you may waterbend `{amount}` (the spell is then kicked)
+    WaterbendAbility {
+        amount: u32,
+        #[serde(default)]
+        rule: String,
+    },
     /// "as an additional cost to cast this spell, you may collect evidence `n`" (the spell is then kicked)
     CollectEvidenceAbility {
         n: i32,

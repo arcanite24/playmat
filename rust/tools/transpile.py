@@ -969,7 +969,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               # blight is an optional additional cost the engine keeps as the spell's kicked flag
               'NoSpellsWereCastLastTurnCondition.instance': {'c': 'no_spells_last_turn'},
               'TwoOrMoreSpellsWereCastLastTurnCondition.instance': {'c': 'two_spells_last_turn'},
-              'BlightedCondition.instance': {'c': 'kicked'}, 'TeamworkCondition.instance': {'c': 'kicked'}, 'RaidCondition.instance': {'c': 'raid'},
+              'BlightedCondition.instance': {'c': 'kicked'}, 'TeamworkCondition.instance': {'c': 'kicked'}, 'WaterbendedCondition.instance': {'c': 'kicked'}, 'RaidCondition.instance': {'c': 'raid'},
               'RevoltCondition.instance': {'c': 'revolt'},
               'MyTurnBeforeAttackersDeclaredCondition.instance': {'c': 'my_turn_before_attackers_declared'},
               'OpponentsControlEightLandsCondition.instance': {'c': 'permanents', 'filter': [{'p': 'type', 't': 'LAND'}, {'p': 'controller', 'who': 'opponent'}], 'cmp': 'OR_GREATER', 'n': 8},
@@ -7244,6 +7244,8 @@ class Translator:
                         'cost': [c1, {'class': 'TapSourceCost'}],
                         'effects': [{'class': 'LicidEffect', 'end_cost': c2['cost']}],
                         'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE)]}]}
+        if cls == 'WaterbendAbility' and len(args) in (1, 2) and re.fullmatch(r'\d+', args[0].strip()):
+            return {'class': 'WaterbendAbility', 'java': cls, 'amount': int(args[0].strip())}
         if cls in ('IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility') \
                 and args in (['true'], ['false']):
             return {'class': cls}
@@ -13998,18 +14000,6 @@ def translate_card(name, subtypes, facts):
             and ('INSTANT' in card.get('types', []) or 'SORCERY' in card.get('types', [])
                  or any(k in card for k in ('back', 'transform_back', 'adventure'))):
         raise Unsupported('condition GiftWasPromisedCondition.TRUE outside the spell')
-    # waterbend is paid as an activated ability's cost (or on its own: a spell's "unless you waterbend",
-    # `DoIfCostPaid`); a spell's or a ward's isn't yet
-    def _no_do_if_paid_costs(x):
-        if isinstance(x, dict):
-            return {k: _no_do_if_paid_costs(v) for k, v in x.items()
-                    if not (x.get('class') == 'DoIfCostPaid' and k == 'cost')}
-        if isinstance(x, list):
-            return [_no_do_if_paid_costs(v) for v in x]
-        return x
-    if 'WaterbendCost' in json.dumps(_no_do_if_paid_costs(card.get('spell'))) or any(
-            'WaterbendCost' in json.dumps(a) for a in card.get('abilities', []) if a.get('class') == 'WardAbility'):
-        raise Unsupported('cost WaterbendCost of a spell or ward')
     if WHEN_YOU_DO in json.dumps(card) or RULE_FROM in json.dumps(card):
         raise Unsupported('a reflexive trigger without a text')
     # "you may cast this as though it had flash if you pay {2} more": the alternative spell ability's effects

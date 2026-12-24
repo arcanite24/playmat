@@ -7307,6 +7307,25 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             }
         }
     }
+    // waterbend: `WaterbendAbility.addOptionalAdditionalCosts`
+    for a in &def.abilities {
+        if let AbilityDef::WaterbendAbility { amount, .. } = a {
+            let q = Query::YesNo { message: format!("Waterbend {{{amount}}}?") };
+            let pay = loop {
+                match ask(game, d, seat, &q) {
+                    Answer::Bool(b) => break b,
+                    Answer::Stop => return false,
+                    _ => {}
+                }
+            };
+            if pay {
+                alternative_costs.push(CostDef::WaterbendCost { amount: *amount });
+                if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                    top.kicked = true;
+                }
+            }
+        }
+    }
     // gift: `GiftAbility.addOptionalAdditionalCosts`
     for a in &def.abilities {
         if let AbilityDef::GiftAbility { name, .. } = a {
@@ -7365,7 +7384,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     let Some(phyrexian_life) = ask_phyrexian(game, d, seat, &mut cost) else { return false };
     game.obj_mut(id).phyrexian_paid = phyrexian_life / 2;
     // waterbend: after X and phyrexian mana, before the modes and targets (`AbilityImpl.handleWaterbendingCosts`)
-    for c in &alternative_costs {
+    for c in alternative_costs.iter().chain(def.spell.costs.iter()) {
         if let CostDef::WaterbendCost { amount } = c {
             let Some(tapped) = waterbend(game, d, seat, *amount) else { return false };
             cost.generic += amount - tapped;
@@ -7728,6 +7747,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         }
     }
     for c in &def.spell.costs {
+        if matches!(c, CostDef::WaterbendCost { .. }) {
+            continue;
+        }
         if let (CostDef::SacrificeXTargetCost { .. }, Some((filter, n))) = (c, &sacrifice_x) {
             if *n > 0
                 && !pay_cost(game, d, seat, id, &CostDef::SacrificeTargetCost { filter: filter.clone(), amount: *n })
@@ -9950,6 +9972,29 @@ fn pay_unless_inner(
         let paid = yes && pay_cost(game, d, payer, id, c);
         if d.stopped() {
             return None;
+        }
+        return Some(paid);
+    }
+    // ward—waterbend {N} (The Unagi of Kyoshi Island): ask "Waterbend {N}?", then waterbend with rollback
+    if let [c @ CostDef::WaterbendCost { amount }] = cost {
+        let q = Query::YesNo { message: with_pay_reason(format!("Waterbend {{{amount}}}"), reason) };
+        let yes = loop {
+            match ask(game, d, payer, &q) {
+                Answer::Bool(b) => break b,
+                Answer::Stop => return None,
+                _ => {}
+            }
+        };
+        if !yes {
+            return Some(false);
+        }
+        let before = game.clone();
+        let paid = pay_cost(game, d, payer, id, c);
+        if d.stopped() {
+            return None;
+        }
+        if !paid {
+            *game = before;
         }
         return Some(paid);
     }
