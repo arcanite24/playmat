@@ -184,7 +184,7 @@ export function AiSettingsDialog({ open, onOpenChange, formatDeck = false }: { o
           />
           <p className={styles.detail}>
             {options.aiSource === 'browser'
-              ? 'Run Mana@Home neural models directly on your GPU or CPU (works online in Solo / Custom Tables and 100% offline).'
+              ? 'Run Mana@Home neural models directly on your GPU or CPU (works online in non-Commander 1v1 Solo / Custom Tables and 100% offline). Commander and multiplayer games fall back to the Server AI.'
               : 'Run the standard Playmat AI on the game server.'}
           </p>
         </section>

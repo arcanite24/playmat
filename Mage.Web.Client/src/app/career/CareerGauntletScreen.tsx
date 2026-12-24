@@ -1,7 +1,8 @@
 import { Check, Crown, Flag, Swords } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
-import type { CareerOffer, CareerOfferOption, CareerRun, CareerRunReward } from '../../protocol/generated/views';
+import type { CareerOffer, CareerOfferOption, CareerRun, CareerRunCard, CareerRunReward } from '../../protocol/generated/views';
+import { useCardImage } from '../../core/images/useCardImage';
 import { api } from '../connection';
 import { formatDate, registerMessages, useT } from '../i18n';
 import messages from '../i18n/en/career';
@@ -32,6 +33,8 @@ export function CareerGauntletScreen() {
   const state = useCareerState();
   const profile = state.data?.profile;
   const gauntlet = useGauntlet(!!profile);
+  const [preview, setPreview] = useState<{ card: CareerRunCard; rect: DOMRect } | null>(null);
+  const onPreview = (card: CareerRunCard | null, rect?: DOMRect) => setPreview(card && rect ? { card, rect } : null);
 
   if (state.isPending) return <p className={styles.note}>{t('career.loading')}</p>;
   if (!profile) return <Navigate to="/career" replace />;
@@ -54,24 +57,77 @@ export function CareerGauntletScreen() {
         {data && (
           <div className={styles.split}>
             <div className={styles.mainCol}>
-              {run?.offer ? <Offer offer={run.offer} run={run} /> : run ? <Ladder run={run} rewards={data.rewards ?? []} /> : <GauntletEntry data={data} coins={profile.coins ?? 0} />}
+              {run?.offer ? <Offer offer={run.offer} run={run} onPreview={onPreview} /> : run ? <Ladder run={run} rewards={data.rewards ?? []} /> : <GauntletEntry data={data} coins={profile.coins ?? 0} />}
             </div>
             <aside className={styles.sideCol}>
               <Rewards rewards={data.rewards ?? []} wins={run?.wins ?? -1} />
               {run?.mode && <RunStatus run={run} />}
-              {run && <RunDeck run={run} />}
+              {run && <RunDeck run={run} onPreview={onPreview} />}
               <Recent runs={data.recent ?? []} />
               {!run && <Boards recent={data.recent ?? []} />}
             </aside>
           </div>
         )}
       </div>
+      {preview && <GauntletCardPreview card={preview.card} rect={preview.rect} />}
     </div>
   );
 }
 
+type PreviewFn = (card: CareerRunCard | null, rect?: DOMRect) => void;
+
+function GauntletCardPreview({ card, rect }: { card: CareerRunCard; rect: DOMRect }) {
+  const src = useCardImage(card.name ? { name: card.name, setCode: card.setCode, cardNumber: card.cardNumber } : null, 'front', 'normal');
+  if (typeof src !== 'string') return null;
+  const width = 244;
+  const estHeight = 340;
+  const vw = typeof window === 'undefined' ? 1280 : window.innerWidth;
+  const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
+  const rightSpace = vw - rect.right;
+  const left = rightSpace >= width + 20 ? rect.right + 12 : Math.max(12, rect.left - width - 12);
+  const top = Math.min(Math.max(12, rect.top - 40), Math.max(12, vh - estHeight - 12));
+  return (
+    <div className={styles.previewFloat} style={{ left, top }} aria-hidden="true">
+      <img src={src} alt="" decoding="async" />
+    </div>
+  );
+}
+
+function CardNameList({ cards, label, className, onPreview }: { cards: readonly CareerRunCard[]; label?: string; className?: string; onPreview: PreviewFn }) {
+  const merged = useMemo(() => {
+    const byName = new Map<string, CareerRunCard>();
+    for (const card of cards) {
+      if (!card.name) continue;
+      const key = card.name.toLowerCase();
+      if (!byName.has(key)) byName.set(key, card);
+    }
+    return mergeByName(cards).map((entry) => ({
+      ...entry,
+      art: byName.get(entry.name.toLowerCase()) ?? { name: entry.name },
+    }));
+  }, [cards]);
+  return (
+    <ul className={className ?? styles.names} aria-label={label}>
+      {merged.map((item) => (
+        <li key={item.name}>
+          <button
+            type="button"
+            className={styles.cardLine}
+            onPointerEnter={(event) => onPreview(item.art, event.currentTarget.getBoundingClientRect())}
+            onPointerLeave={() => onPreview(null)}
+            onFocus={(event) => onPreview(item.art, event.currentTarget.getBoundingClientRect())}
+            onBlur={() => onPreview(null)}
+          >
+            {item.amount > 1 ? `${item.amount} × ${item.name}` : item.name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The waiting pick: starting packs or a bundle (choose, then confirm), or a draft pick, shop, rest, event or relic (one click each). */
-function Offer({ offer, run }: { offer: CareerOffer; run: CareerRun }) {
+function Offer({ offer, run, onPreview }: { offer: CareerOffer; run: CareerRun; onPreview: PreviewFn }) {
   const t = useT();
   const pick = offer.pick ?? 1;
   const [chosen, setChosen] = useState<string[]>([]);
@@ -130,9 +186,7 @@ function Offer({ offer, run }: { offer: CareerOffer; run: CareerRun }) {
                 </Button>
                 {option.text && <small>{option.text}</small>}
                 {cards.length > 0 && (
-                  <ul className={styles.names} aria-label={t('career.gauntlet.contents', { name: option.name ?? '' })}>
-                    {mergeByName(cards).map((card) => <li key={card.name}>{card.amount > 1 ? `${card.amount} × ${card.name}` : card.name}</li>)}
-                  </ul>
+                  <CardNameList cards={cards} label={t('career.gauntlet.contents', { name: option.name ?? '' })} onPreview={onPreview} />
                 )}
               </li>
             );
@@ -144,7 +198,7 @@ function Offer({ offer, run }: { offer: CareerOffer; run: CareerRun }) {
           <ul className={styles.offers}>
             {(offer.options ?? []).map((option) => (
               <li key={option.id}>
-                <OfferOption option={option} chosen={chosen.includes(option.id ?? '')} onToggle={() => setChosen((current) => toggleChoice(current, option.id ?? '', pick))} />
+                <OfferOption option={option} chosen={chosen.includes(option.id ?? '')} onToggle={() => setChosen((current) => toggleChoice(current, option.id ?? '', pick))} onPreview={onPreview} />
               </li>
             ))}
           </ul>
@@ -161,7 +215,7 @@ function Offer({ offer, run }: { offer: CareerOffer; run: CareerRun }) {
 
 const DIRECT = new Set(['shop', 'rest', 'event', 'relic', 'trim']);
 
-function OfferOption({ option, chosen, onToggle }: { option: CareerOfferOption; chosen: boolean; onToggle(): void }) {
+function OfferOption({ option, chosen, onToggle, onPreview }: { option: CareerOfferOption; chosen: boolean; onToggle(): void; onPreview: PreviewFn }) {
   const t = useT();
   const cards = option.cards ?? [];
   const count = cards.reduce((sum, card) => sum + (card.amount ?? 1), 0);
@@ -176,11 +230,7 @@ function OfferOption({ option, chosen, onToggle }: { option: CareerOfferOption; 
         <span className={styles.offerCheck} aria-hidden="true">{chosen ? <Check size={18} /> : null}</span>
       </button>
       {option.text && <p className={styles.small}>{option.text}</p>}
-      <ul className={styles.names} aria-label={t('career.gauntlet.contents', { name: option.name ?? '' })}>
-        {mergeByName(cards).map((card) => (
-          <li key={card.name}>{card.amount > 1 ? `${card.amount} × ${card.name}` : card.name}</li>
-        ))}
-      </ul>
+      <CardNameList cards={cards} label={t('career.gauntlet.contents', { name: option.name ?? '' })} onPreview={onPreview} />
     </div>
   );
 }
@@ -314,16 +364,14 @@ function Rewards({ rewards, wins }: { rewards: CareerRunReward[]; wins: number }
   );
 }
 
-function RunDeck({ run }: { run: CareerRun }) {
+function RunDeck({ run, onPreview }: { run: CareerRun; onPreview: PreviewFn }) {
   const t = useT();
-  const cards = useMemo(() => mergeByName(run.deck).sort((a, b) => a.name.localeCompare(b.name)), [run.deck]);
+  const cards = useMemo(() => [...(run.deck ?? [])].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '')), [run.deck]);
   if (cards.length === 0) return null;
   return (
     <section className={styles.card} aria-labelledby="gauntlet-deck">
       <h2 id="gauntlet-deck" className={styles.cardLabel}>{t('career.gauntlet.deck', { count: run.deckSize ?? 0 })}</h2>
-      <ul className={[styles.names, styles.namesScroll].join(' ')}>
-        {cards.map((card) => <li key={card.name}>{card.amount > 1 ? `${card.amount} × ${card.name}` : card.name}</li>)}
-      </ul>
+      <CardNameList cards={cards} className={[styles.names, styles.namesScroll].join(' ')} onPreview={onPreview} />
     </section>
   );
 }

@@ -375,7 +375,8 @@ final class CareerModesApi {
                                 String gameType = seats.size() > 1
                                         ? "Freeform Commander Free For All"
                                         : "Freeform Commander Two Player Duel";
-                                String tableId = CareerApi.startMatch(ctx, call, user, gameType, "Variant Magic - Freeform Commander",
+                                // Gauntlet builds a roguelike deck across packs and bundles, so allow any deck size.
+                                String tableId = CareerApi.startMatch(ctx, call, user, gameType, "Variant Magic - Freeform Unlimited Commander",
                                         1, plan.playerDeck, seats, plan.planeChase,
                                         id -> CareerService.get().register(id, user, "gauntlet", plan.runId, plan.setup));
                                 return match(tableId, "gauntlet:" + plan.runId, plan.opponentDeck);
