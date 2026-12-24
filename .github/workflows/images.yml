@@ -174,13 +174,13 @@ jobs:
             echo "::warning::no GitHub release named $TAG: the web client ships without release notes"
             rm -f Mage.Web.Client/release-notes.md
           fi
-      - name: Add swap for wasm-ai build
-        if: matrix.image == 'web'
+      - name: Add swap for Rust build
+        if: matrix.image == 'web' || matrix.image == 'server'
         run: |
-          sudo fallocate -l 8G /swapfile-wasm
-          sudo chmod 600 /swapfile-wasm
-          sudo mkswap /swapfile-wasm
-          sudo swapon /swapfile-wasm
+          sudo fallocate -l 8G /swapfile-rust
+          sudo chmod 600 /swapfile-rust
+          sudo mkswap /swapfile-rust
+          sudo swapon /swapfile-rust
           free -h
       - id: args
         name: Build arguments
