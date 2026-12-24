@@ -26,7 +26,7 @@ fn exile_and_schedule(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> O
     let ret_eff: EffectDef =
         serde_json::from_value(serde_json::json!({"class": "CardEffect", "handler": RETURN_EFFECT})).ok()?;
     let delayed = crate::state::Delayed {
-        rule: "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered under your control, put a +1/+1 counter on Phelia, Exuberant Shepherd.".into(),
+        rule: "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered under your control, put a +1/+1 counter on {this}.".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![ret_eff],

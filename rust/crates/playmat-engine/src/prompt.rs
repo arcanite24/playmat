@@ -29,13 +29,7 @@ pub fn object_html(game: &Game, id: ObjId) -> String {
     }
     let r = crate::view::stack_ref(game, id);
     let object = if r.starts_with('S') { "?".to_string() } else { r.clone() };
-    format!(
-        "<font color='{}' object_id='{}'>{}</font> [{}]",
-        log_color(&game.colors(id)),
-        object,
-        game.obj(id).name(),
-        r
-    )
+    format!("<font color='{}' object_id='{}'>{}</font> [{}]", log_color(&game.colors(id)), object, game.name(id), r)
 }
 
 /// `GameLog.getColoredPlayerName`
@@ -101,7 +95,7 @@ pub fn prompt_view(game: &Game, seat: Seat, query: &Query) -> Option<Value> {
         }
         Query::ChooseAbility { source, abilities } => {
             // `AbilityPickerView`: each ability's rule, numbered, by its id
-            let name = game.obj(*source).name().to_string();
+            let name = game.name(*source);
             let rules = crate::view::ability_rules(game, *source).unwrap_or_default();
             let r = reference(game, *source);
             let mut choices = Map::new();

@@ -5,16 +5,13 @@ use super::*;
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("HonestWork.HonestWorkCountersEffect", apply),
-    Handler::continuous(
-        "HonestWork.HonestWorkAbilityEffect",
-        is_attached,
-        Layer::SetSubTypes(citizen_only),
-    )
-    .and_layers(&[
-        Layer::LoseAllAbilities,
-        Layer::Ability(colorless_mana),
-        Layer::SetPt(one_one),
-    ]),
+    Handler::continuous("HonestWork.HonestWorkAbilityEffect", is_attached, Layer::SetSubTypes(citizen_only))
+        .and_layers(&[
+            Layer::SetName(humble_merchant),
+            Layer::LoseAllAbilities,
+            Layer::Ability(colorless_mana),
+            Layer::SetPt(one_one),
+        ]),
 ];
 
 /// Matches the creature this Aura is currently attached to.
@@ -24,6 +21,10 @@ fn is_attached(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
 
 fn citizen_only(_: &Game, _: &StaticCx, _: ObjId) -> Option<Vec<String>> {
     Some(vec!["Citizen".into()])
+}
+
+fn humble_merchant(_: &Game, _: &StaticCx, _: ObjId) -> Option<String> {
+    Some("Humble Merchant".into())
 }
 
 fn colorless_mana(_: &Game, _: &StaticCx, _: ObjId) -> Vec<AbilityDef> {

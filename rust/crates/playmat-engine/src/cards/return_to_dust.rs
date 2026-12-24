@@ -12,7 +12,7 @@ fn cast_during_main_phase(game: &Game, you: Seat, source: ObjId) -> bool {
     if game.active != Some(you) || !matches!(game.step, Some(Step::PrecombatMain | Step::PostcombatMain)) {
         return false;
     }
-    game.stack.iter().any(|it| it.card == source && it.ability.is_none())
+    game.stack.iter().any(|it| it.card == source && it.ability.is_none() && !game.obj(it.card).token)
 }
 
 /// Optionally exiles the second targeted artifact or enchantment if it is still a legal target on the battlefield.

@@ -309,6 +309,14 @@ fn note_countered(game: &mut Game, spell: ObjId, source: ObjId, by: Seat) {
     game.pending.extend(fired);
 }
 
+/// A spell's controller and mana value while it is still on the stack, including its announced X.
+fn countered_spell_lki(game: &Game, spell: ObjId) -> Option<(Seat, i32)> {
+    let item =
+        game.stack.iter().rev().find(|item| item.card == spell && item.ability.is_none() && item.delayed.is_none())?;
+    let cost = game.item_def(item).printed();
+    Some((item.controller, cost.mana_value() as i32 + item.x * cost.x as i32))
+}
+
 /// Whether a resolved "doesn't untap" effect keeps `id` tapped in `active`'s untap step: one for as long as its
 /// source stays under the controller it had (`DontUntapInControllersUntapStepTargetEffect`), or one for the next
 /// untap step of its controller's turn (`DontUntapInControllersUntapStepAllEffect` until your next turn)
@@ -17009,10 +17017,12 @@ fn apply_each_effect(
             EffectDef::CounterTargetExileEffect => {
                 if let Some(Target::Obj(o)) = target {
                     if game.obj(o).zone == Zone::Stack && !cant_be_countered(game, o) {
+                        let lki = countered_spell_lki(game, o);
                         note_countered(game, o, item.card, item.controller);
                         Arc::make_mut(&mut game.stack)
                             .retain(|i| i.card != o || i.ability.is_some() || i.delayed.is_some());
                         game.move_to(o, Zone::Exile);
+                        game.obj_mut(o).countered_spell_lki = lki;
                     }
                 }
             }
@@ -17041,16 +17051,19 @@ fn apply_each_effect(
                 }
                 if let Some(Target::Obj(o)) = target {
                     if game.obj(o).zone == Zone::Stack && !cant_be_countered(game, o) {
+                        let lki = countered_spell_lki(game, o);
                         note_countered(game, o, item.card, item.controller);
                         Arc::make_mut(&mut game.stack)
                             .retain(|i| i.card != o || i.ability.is_some() || i.delayed.is_some());
                         game.move_to(o, Zone::Graveyard);
+                        game.obj_mut(o).countered_spell_lki = lki;
                     }
                 }
             }
             EffectDef::CounterTargetWithReplacementEffect { put_it } => {
                 if let Some(Target::Obj(o)) = target {
                     if game.obj(o).zone == Zone::Stack && !cant_be_countered(game, o) {
+                        let lki = countered_spell_lki(game, o);
                         note_countered(game, o, item.card, item.controller);
                         let owner = game.obj(o).owner;
                         Arc::make_mut(&mut game.stack)
@@ -17058,17 +17071,21 @@ fn apply_each_effect(
                         match put_it.as_str() {
                             "HAND" => {
                                 game.move_to(o, Zone::Hand);
+                                game.obj_mut(o).countered_spell_lki = lki;
                             }
                             "EXILED" => {
                                 game.move_to(o, Zone::Exile);
+                                game.obj_mut(o).countered_spell_lki = lki;
                             }
                             "TOP_ANY" => {
                                 game.move_to(o, Zone::Library);
+                                game.obj_mut(o).countered_spell_lki = lki;
                                 game.player_mut(owner).library.retain(|c| *c != o);
                                 game.player_mut(owner).library.insert(0, o);
                             }
                             "BOTTOM_ANY" => {
                                 game.move_to(o, Zone::Library);
+                                game.obj_mut(o).countered_spell_lki = lki;
                                 game.player_mut(owner).library.retain(|c| *c != o);
                                 game.player_mut(owner).library.push(o);
                             }
@@ -17077,6 +17094,7 @@ fn apply_each_effect(
                                 let prompt = format!("Put the {name} on the top or bottom of its owner's library?");
                                 let Some(on_top) = choose_use(game, d, controller, &prompt) else { return };
                                 game.move_to(o, Zone::Library);
+                                game.obj_mut(o).countered_spell_lki = lki;
                                 game.player_mut(owner).library.retain(|c| *c != o);
                                 if on_top {
                                     game.player_mut(owner).library.insert(0, o);
@@ -17250,6 +17268,13 @@ fn apply_each_effect(
                     legal.get(1).map_or(Vec::new(), |ts| {
                         ts.iter().filter_map(|t| if let Target::Obj(o) = t { Some(*o) } else { None }).collect()
                     })
+                } else if game.obj(source.0).def.name == "Omo, Queen of Vesuva" {
+                    // Omo's Java effect uses EachTargetPointer for its separately targeted land and creature groups.
+                    legal
+                        .iter()
+                        .flat_map(|ts| ts.iter())
+                        .filter_map(|t| if let Target::Obj(o) = t { Some(*o) } else { None })
+                        .collect()
                 } else {
                     objs.clone()
                 };
@@ -19412,9 +19437,9 @@ fn apply_each_effect(
             EffectDef::DestroyAllNamedPermanentsEffect => {
                 if let Some(Target::Obj(t)) = target {
                     if game.obj(t).zone == Zone::Battlefield {
-                        let name = game.obj(t).name().to_string();
+                        let name = game.name(t);
                         let named: Vec<ObjId> =
-                            game.battlefield.iter().copied().filter(|b| game.obj(*b).name() == name).collect();
+                            game.battlefield.iter().copied().filter(|b| game.name(*b) == name).collect();
                         for o in named {
                             destroy(game, o);
                         }
@@ -19821,15 +19846,15 @@ fn apply_each_effect(
                     } else {
                         message.trim().trim_end_matches('?').trim().to_string()
                     };
-                    let clean = strip_html_rule(rule, game.obj(source.0).name());
+                    let clean = strip_html_rule(rule, &game.name(source.0));
                     if clean.is_empty() {
                         format!("{prefix}?")
                     } else {
                         format!("{prefix} to {}?", lowercase_first(&clean))
                     }
                 } else {
-                    let name = item.attached_source.map_or_else(|| game.obj(source.0).name(), |(a, _)| game.obj(a).name());
-                    message.replace("{this}", name)
+                    let name = item.attached_source.map_or_else(|| game.name(source.0), |(a, _)| game.name(a));
+                    message.replace("{this}", &name)
                 };
                 let q = Query::YesNo { message: prompt_msg };
                 let pay = !*optional
@@ -21313,7 +21338,11 @@ fn apply_each_effect(
                 }
             }
             EffectDef::ExileFromGraveTargetEffect { filter, amount, with_source } => {
-                let Some(Target::Player(p)) = target else { continue };
+                let p = match target {
+                    Some(Target::Player(p)) => p,
+                    None => controller,
+                    _ => continue,
+                };
                 let grave = game.player(p).graveyard.clone();
                 let possible: Vec<ObjId> =
                     grave.iter().copied().filter(|c| game.filter_matches(filter, p, Some(source.0), *c)).collect();
@@ -21387,17 +21416,17 @@ fn apply_each_effect(
                 // one card of each name
                 let mut cards: Vec<ObjId> = Vec::new();
                 for c in found {
-                    if !cards.iter().any(|x| game.obj(*x).name() == game.obj(c).name()) {
+                    if !cards.iter().any(|x| game.name(*x) == game.name(c)) {
                         cards.push(c);
                     }
                 }
                 if cards.len() < 3 {
                     for n in names {
-                        if cards.iter().any(|x| game.obj(*x).name() == n) {
+                        if cards.iter().any(|x| game.name(*x) == n) {
                             continue;
                         }
                         let grave = game.player(controller).graveyard.clone();
-                        let possible: Vec<ObjId> = grave.iter().copied().filter(|c| game.obj(*c).name() == n).collect();
+                        let possible: Vec<ObjId> = grave.iter().copied().filter(|c| game.name(*c) == n).collect();
                         if possible.is_empty() {
                             continue;
                         }
@@ -22130,7 +22159,7 @@ fn apply_each_effect(
                 let cost_phrase = costs_prompt(cost);
                 let reason = reflexive
                     .as_deref()
-                    .map(|r| strip_html_rule(r, game.obj(source.0).name()))
+                    .map(|r| strip_html_rule(r, &game.name(source.0)))
                     .filter(|r| !r.is_empty());
                 let mut times = 0;
                 loop {
@@ -26880,9 +26909,9 @@ fn choose_cards_different_names(
         if chosen.len() >= n {
             return Some(chosen);
         }
-        let names: Vec<String> = chosen.iter().map(|c| game.obj(*c).name().to_string()).collect();
+        let names: Vec<String> = chosen.iter().map(|c| game.name(*c)).collect();
         let left: Vec<ObjId> =
-            possible.iter().copied().filter(|c| !names.iter().any(|x| x == game.obj(*c).name())).collect();
+            possible.iter().copied().filter(|c| !names.iter().any(|x| x == &game.name(*c))).collect();
         if left.is_empty() {
             return Some(chosen);
         }
@@ -27702,7 +27731,7 @@ fn meld(
         .copied()
         .filter(|b| {
             let o = game.obj(*b);
-            o.controller == you && o.owner == you && o.name() == with && (!attacking || o.attacking.is_some())
+            o.controller == you && o.owner == you && game.name(*b) == with && (!attacking || o.attacking.is_some())
         })
         .collect();
     if possible.is_empty() {
@@ -30132,6 +30161,44 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     t.modes = vec![k];
                     mode_targets = Some(modes[k].1.to_vec());
                 }
+                if !t.delayed_modes.is_empty() {
+                    let available: Vec<usize> = t
+                        .delayed_modes
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, (_, targets))| {
+                            targets.iter().all(|target| target_possible(game, seat, target, Some(t.card)))
+                        })
+                        .map(|(k, _)| k)
+                        .collect();
+                    if available.is_empty() {
+                        continue;
+                    }
+                    let choices: Vec<String> = available.iter().map(|k| t.delayed_modes[*k].0.clone()).collect();
+                    let chosen = loop {
+                        match ask(
+                            game,
+                            d,
+                            seat,
+                            &Query::Choice { message: "Choose one".into(), choices: choices.clone() },
+                        ) {
+                            Answer::Text(text) => match choices.iter().position(|choice| choice == &text) {
+                                Some(index) => break Some(available[index]),
+                                None => continue,
+                            },
+                            Answer::Stop => return happened,
+                            _ => continue,
+                        }
+                    };
+                    let Some(k) = chosen else { continue };
+                    let (rule, targets) = t.delayed_modes[k].clone();
+                    let Some(mut delayed) = t.delayed.as_deref().cloned() else { continue };
+                    delayed.rule = rule;
+                    delayed.targets = targets;
+                    t.delayed = Some(Arc::new(delayed));
+                    t.modes = vec![k];
+                    t.delayed_modes.clear();
+                }
                 let reflexive = t
                     .delayed
                     .as_ref()
@@ -30355,7 +30422,7 @@ fn same_trigger(game: &Game, a: &StackItem, b: &StackItem) -> bool {
         }
     };
     name == game.stack_name(b)
-        && (!name.contains("{this}") || game.obj(a.card).name() == game.obj(b.card).name())
+        && (!name.contains("{this}") || game.name(a.card) == game.name(b.card))
         && trigger_targets(a) == trigger_targets(b)
         // delayed ones: their fixed targets, as `FixedTarget.getTargets` sees them (none once it changed zones)
         && live_fixed(game, a) == live_fixed(game, b)
