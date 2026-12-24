@@ -6500,14 +6500,9 @@ impl Game {
                 Trigger::DiesAttached { .. } => g.obj(src).attached_to.is_some_and(|(a, _)| a == id),
                 Trigger::DealtDamageAttachedAndDied { filter, .. } => {
                     g.filter_matches(filter, you, Some(src), id)
-                        && g.obj(src)
-                            .attached_to
-                            .or(g.obj(src).lki_attached_to)
-                            .is_some_and(|(a, _)| {
-                                g.damaged_by_source
-                                    .iter()
-                                    .any(|(s, c, cz)| *s == a && *c == id && *cz == g.obj(id).zcc)
-                            })
+                        && g.obj(src).attached_to.or(g.obj(src).lki_attached_to).is_some_and(|(a, _)| {
+                            g.damaged_by_source.iter().any(|(s, c, cz)| *s == a && *c == id && *cz == g.obj(id).zcc)
+                        })
                 }
                 Trigger::LeavesAll { filter, to_hand: false } => g.filter_matches(filter, you, Some(src), id),
                 Trigger::PutIntoGraveyardAll { .. } => into_graveyard(g, src, you, t),
@@ -6632,10 +6627,8 @@ impl Game {
                 && zone == Zone::Graveyard
                 && matches!(self.trigger_of(t), Some(Trigger::DealtDamageAttachedAndDied { .. }))
             {
-                if matches!(
-                    self.trigger_of(t),
-                    Some(Trigger::DealtDamageAttachedAndDied { target_creature: true, .. })
-                ) {
+                if matches!(self.trigger_of(t), Some(Trigger::DealtDamageAttachedAndDied { target_creature: true, .. }))
+                {
                     if let Some((att, az)) = self.obj(t.card).attached_to.or(self.obj(t.card).lki_attached_to) {
                         t.targets = vec![vec![Target::Obj(att)]];
                         t.target_zcc = vec![vec![az]];

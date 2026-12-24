@@ -2026,7 +2026,10 @@ pub fn opening_hand_actions(game: &mut Game, d: &mut dyn Decider, first: Seat) -
                 let mut def = (*o.def).clone();
                 def.colors = vec![color];
                 o.def = Arc::new(def);
-                o.add_info("chosen color", &format!("<font color = 'blue'>Chosen color: {}</font>", names[color.index()]));
+                o.add_info(
+                    "chosen color",
+                    &format!("<font color = 'blue'>Chosen color: {}</font>", names[color.index()]),
+                );
             }
         }
     }
@@ -7121,7 +7124,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         let mut times = 0u32;
         loop {
             let can_more = extra.iter().all(|c| match c {
-                CostDef::PayEnergyCost { amount } => energy(game, seat) >= *amount * (times + 1),
+                CostDef::PayEnergyCost { amount } => energy(game, seat) >= *amount * (times as i32 + 1),
                 CostDef::TapTargetCost { filter, amount } => {
                     matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count()
                         >= *amount * (times as usize + 1)
@@ -7135,11 +7138,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 }
                 CostDef::PayLifeCost { amount } => game.player(seat).life >= *amount * (times as i32 + 1),
                 CostDef::DiscardCardCost { filter, amount, .. } => {
-                    game.player(seat)
-                        .hand
-                        .iter()
-                        .filter(|c| game.filter_matches(filter, seat, Some(id), **c))
-                        .count()
+                    game.player(seat).hand.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
                         >= *amount * (times as usize + 1)
                 }
                 other => can_pay_cost(game, seat, id, other),
@@ -12627,9 +12626,7 @@ fn mill_cards(game: &mut Game, seat: Seat, n: usize) -> Vec<ObjId> {
     if !top.is_empty() {
         let sources = game.trigger_sources();
         let fired = game.triggers(sources, |g, src, you, t| match t {
-            Trigger::OneOrMoreMilled { filter } => {
-                top.iter().any(|&c| g.filter_matches(filter, you, Some(src), c))
-            }
+            Trigger::OneOrMoreMilled { filter } => top.iter().any(|&c| g.filter_matches(filter, you, Some(src), c)),
             _ => false,
         });
         for mut t in fired {
@@ -31868,9 +31865,10 @@ fn can_attach_to(game: &Game, attachment: ObjId, target: ObjId) -> bool {
 
 fn cant_attack_defender(game: &Game, attacker: ObjId, defender: Seat) -> bool {
     has_static(game, attacker, |e| match e {
-        EffectDef::CantAttackIfDefenderControlsPermanent { filter } => game.battlefield.iter().any(|&p| {
-            game.obj(p).controller == defender && game.filter_matches(filter, defender, Some(attacker), p)
-        }),
+        EffectDef::CantAttackIfDefenderControlsPermanent { filter } => game
+            .battlefield
+            .iter()
+            .any(|&p| game.obj(p).controller == defender && game.filter_matches(filter, defender, Some(attacker), p)),
         _ => false,
     })
 }
