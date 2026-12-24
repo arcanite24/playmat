@@ -12716,6 +12716,7 @@ Initiate's Companion
 Injector Crocodile
 Ink Dissolver
 Ink-Eyes, Servant of Oni
+Ink-Treader Nephilim
 Inkfathom Divers
 Inkfathom Infiltrator
 Inkfathom Witch
@@ -12837,6 +12838,7 @@ Interrogation
 Interstellar Effigy
 Intervene
 Intervention Pact
+Intet, the Dreamer
 Inti, Seneschal of the Sun
 Intimidation
 Intimidation Bolt
@@ -13117,6 +13119,7 @@ J. Jonah Jameson
 Jabari's Banner
 Jabba the Hutt
 Jace Beleren
+Jace Reawakened
 Jace's Archivist
 Jace's Defeat
 Jace's Erasure
@@ -13150,6 +13153,7 @@ Jackdaw
 Jackdaw Savior
 Jacked Rabbit
 Jackhammer
+Jacob Hauken, Inspector
 Jacques le Vert
 Jadar, Ghoulcaller of Nephalia
 Jaddi Lifestrider
@@ -13369,6 +13373,7 @@ Joust Through
 Jousting Dummy
 Jousting Lance
 Joven
+Joven and Chandler
 Joven's Ferrets
 Joven's Tools
 Jovial Evil
@@ -13558,6 +13563,7 @@ Kari Zev's Expertise
 Kari Zev, Skyship Raider
 Karlach, Fury of Avernus
 Karlov of the Ghost Council
+Karma
 Karmic Guide
 Karn's Bastion
 Karn's Temporal Sundering
@@ -13591,6 +13597,7 @@ Kasimir the Lone Wolf
 Kasla, the Broken Halo
 Kaslem's Stonetree
 Kasmina's Transmutation
+Kasmina, Enigma Sage
 Kasmina, Enigmatic Mentor
 Kassandra, Eagle Bearer
 Kastral, the Windcrested
@@ -14099,6 +14106,7 @@ Kozilek's Shrieker
 Kozilek's Translator
 Kozilek's Unsealing
 Kozilek, Butcher of Truth
+Kozilek, the Broken Reality
 Kragma Butcher
 Kragma Warcaller
 Kraken Hatchling
@@ -14482,6 +14490,7 @@ Leery Fogbeast
 Legacy Weapon
 Legacy of the Beloved
 Legate Lanius, Caesar's Ace
+Legerdemain
 Legion Angel
 Legion Conquistador
 Legion Extruder
@@ -14666,6 +14675,7 @@ Lightfoot Technique
 Lightform
 Lightkeeper of Emeria
 Lightless Evangel
+Lightmine Field
 Lightning Angel
 Lightning Axe
 Lightning Berserker
@@ -15179,6 +15189,7 @@ MACO Strike Team
 MJ, Rising Star
 Ma Chao, Western Warrior
 Maalfeld Twins
+Maarika, Brutal Gladiator
 Mabel's Mettle
 Mabel, Bitter Recluse
 Mabel, Heir to Cragflame
@@ -15212,6 +15223,7 @@ Madcap Skills
 Maddening Cacophony
 Maddening Wind
 Madrush Cyclops
+Maelstrom Archangel
 Maelstrom Artisan
 Maelstrom Blockade
 Maelstrom Colossus
@@ -16052,6 +16064,7 @@ Mikokoro, Center of the Sea
 Mila, Crafty Companion
 Mild-Mannered Librarian
 Miles "Tails" Prower
+Miles Morales
 Militant Angel
 Militant Inquisitor
 Militant Monk
@@ -16234,8 +16247,10 @@ Mirror Gallery
 Mirror Golem
 Mirror Image
 Mirror March
+Mirror Match
 Mirror Mockery
 Mirror Room // Fractured Realm
+Mirror Sheen
 Mirror Shield
 Mirror Strike
 Mirror Universe
@@ -16382,11 +16397,13 @@ Mobilize
 Mobilized District
 Mobilizer Mech
 Mockery of Nature
+Mocking Doppelganger
 Mocking Sprite
 Mockingbird
 Mockingbird, Ace Agent
 Mockingbird, Bobbi Morse
 Moderation
+Modify Memory
 Mog, Moogle Warrior
 Mogg Alarm
 Mogg Bombers
@@ -16823,6 +16840,7 @@ Myr Convert
 Myr Custodian
 Myr Enforcer
 Myr Galvanizer
+Myr Incubator
 Myr Kinsmith
 Myr Landshaper
 Myr Matrix
@@ -16842,6 +16860,7 @@ Myriad Construct
 Myrkul's Edict
 Myrkul's Invoker
 Myrkul, Lord of Bones
+Myrsmith
 Mysidian Elder
 Mysteries of the Deep
 Mysterio's Mirage
@@ -16935,6 +16954,7 @@ Namazu Trader
 Nameless Inversion
 Nameless One
 Namor the Sub-Mariner
+Namor, Atlantean King
 Namor, Scourge of the Seas
 Namora, the Sea Queen
 Nanoform Sentinel
@@ -16975,6 +16995,7 @@ Nascent Metamorph
 Nashi, Moon Sage's Scion
 Nashi, Moon's Legacy
 Nashi, Searcher in the Dark
+Nasty End
 Nasty Little Rabbit
 Nath of the Gilt-Leaf
 Nath's Buffoon
@@ -17108,6 +17129,7 @@ Nema Siltlurker
 Nemata, Grove Guardian
 Nemata, Primeval Warden
 Nemesis Mask
+Nemesis Phoenix
 Nemesis Trap
 Nemesis of Reason
 Neoform
@@ -17143,6 +17165,7 @@ Nesting Wurm
 Netcaster Spider
 Nether Horror
 Nether Shadow
+Nether Spirit
 Nether Traitor
 Nether Void
 Netherborn Altar
@@ -17172,6 +17195,7 @@ Neurok Transmuter
 Neutralize
 Neutralize the Guards
 Neutralizing Blast
+Nev, the Practical Dean
 Neva, Stalked by Nightmares
 Never // Return
 Never Happened
@@ -17376,6 +17400,7 @@ Nivix Cyclops
 Nivix Guildmage
 Nivix, Aerie of the Firemind
 Nivmagus Elemental
+Nix
 No Admittance
 No Escape
 No Mercy
@@ -17388,6 +17413,7 @@ No-Dachi
 Nobilis of War
 Noble Benefactor
 Noble Elephant
+Noble Heritage
 Noble Hierarch
 Noble Panther
 Noble Purpose
@@ -17495,6 +17521,7 @@ Nullify
 Nullmage Advocate
 Nullmage Shepherd
 Nullpriest of Oblivion
+Nullstone Gargoyle
 Nulltread Gargantuan
 Numa, Joraga Chieftain
 Numai Outcast
@@ -17765,6 +17792,7 @@ Omen of the Forge
 Omen of the Hunt
 Omen of the Sea
 Omen of the Sun
+Omenpath Journey
 Omenport Vigilante
 Omenspeaker
 Ominous Asylum
@@ -17809,6 +17837,7 @@ One Thousand Lashes
 One With the Wind
 One with Nature
 One with Nothing
+One with the Kami
 One with the Machine
 One with the Stars
 One, Borg Evolved
@@ -17861,6 +17890,7 @@ Ophidian
 Ophidian Eye
 Ophiomancer
 Opportunist
+Opportunistic Dragon
 Opportunity
 Opposition
 Oppression
@@ -18016,6 +18046,7 @@ Orzhov Signet
 Orzhova, the Church of Deals
 Osai Vultures
 Oscorp Research Team
+Osgood, Operation Double
 Oskar, Rubbish Reclaimer
 Osseous Exhale
 Osseous Sticktwister
@@ -18136,6 +18167,7 @@ Owlbear Cub
 Owlbear Shepherd
 Owlin Historian
 Owlin Shieldmage
+Owlin Spiralmancer
 Own the Day
 Ox Drover
 Ox of Agonas
@@ -18162,6 +18194,7 @@ Pack's Betrayal
 Pack's Disdain
 Pack's Favor
 Packsong Pup
+Pact Weapon
 Pact of Negation
 Pact of the Serpent
 Pact of the Titan
@@ -18344,6 +18377,7 @@ Patrol Signaler
 Patron Wizard
 Patron of the Arts
 Patron of the Valiant
+Patron of the Vein
 Patron of the Wild
 Pattern Buffer Preservation
 Pattern Matcher
@@ -18411,6 +18445,7 @@ Pensive Minotaur
 Pensive Professor
 Pentad Prism
 Pentagram of the Ages
+Pentarch Paladin
 Pentarch Ward
 Pentavus
 Penumbra Bobcat
@@ -18420,6 +18455,7 @@ Penumbra Wurm
 People of the Woods
 Peppersmoke
 Perception Bobblehead
+Peregrin Took
 Peregrination
 Peregrine Drake
 Peregrine Griffin
@@ -18644,6 +18680,7 @@ Phyrexian Warhorse
 Phytoburst
 Phytotitan
 Pia Nalaar
+Pia Nalaar, Chief Mechanic
 Pia Nalaar, Consul of Revival
 Pia and Kiran Nalaar
 Pia's Revolution
@@ -18743,6 +18780,7 @@ Pit Trap
 Pit of Offerings
 Pitchburn Devils
 Pitchstone Wall
+Pitfall Trap
 Pith Driller
 Pithing Needle
 Pitiless Fists
@@ -18813,6 +18851,7 @@ Planetary Bombardment
 Planetary Patrol
 Planewide Celebration
 Plant Elemental
+Plargg and Nassari
 Plargg, Dean of Chaos
 Plasm Capture
 Plasma Bolt
@@ -18839,6 +18878,7 @@ Platoon Dispenser
 Platypus-Bear
 Plaxcaster Frogling
 Plaxmanta
+Play of the Game
 Play with Fire
 Playful Shove
 Plaza of Harmony
@@ -18862,6 +18902,7 @@ Plunder the Trollshaws
 Plundering Barbarian
 Plundering Pirate
 Plundering Predator
+Plunge into Darkness
 Plunge into Winter
 Poe Dameron
 Poet's Quill
@@ -18952,12 +18993,14 @@ Poultrygeist
 Pounce
 Pouncing Cheetah
 Pouncing Jaguar
+Pouncing Kavu
 Pouncing Lynx
 Pouncing Shoreshark
 Pouncing Wurm
 Powder Ganger
 Powder Keg
 Power Armor
+Power Artifact
 Power Boost
 Power Conduit
 Power Depot
@@ -19081,6 +19124,7 @@ Priest of the Haunted Edge
 Priest of the Wakening Sun
 Priests of Norn
 Primal Bellow
+Primal Beyond
 Primal Boost
 Primal Cocoon
 Primal Command
@@ -19092,7 +19136,9 @@ Primal Growth
 Primal Huntbeast
 Primal Instinct
 Primal Might
+Primal Order
 Primal Rage
+Primal Surge
 Primal Vigor
 Primal Visitation
 Primal Whisperer
@@ -19107,6 +19153,7 @@ Prime Speaker Zegana
 Primeval Bounty
 Primeval Force
 Primeval Herald
+Primeval Light
 Primeval Protector
 Primeval Shambler
 Primeval Titan
@@ -19200,6 +19247,7 @@ Proft, Consulting Detective
 Proft, Sinister Mastermind
 Progenitor Exarch
 Progenitor Mimic
+Progenitor's Icon
 Prognostic Sphinx
 Prohibit
 Project Deathlok Soldier
@@ -19207,6 +19255,7 @@ Projektor Inspector
 Prologue to Phyresis
 Promise of Aclazotz
 Promise of Bunrei
+Promise of Power
 Promise of Tomorrow
 Promised Kannushi
 Promising Duskmage
@@ -19243,6 +19292,7 @@ Protective Bubble
 Protective Parents
 Protective Response
 Protector of Gondor
+Protector of the Crown
 Protector of the Wastes
 Protege's Awakening
 Proteus Machine
@@ -19278,6 +19328,7 @@ Psionic Entity
 Psionic Gift
 Psionic Snoop
 Psychatog
+Psychic Allergy
 Psychic Barrier
 Psychic Corrosion
 Psychic Drain
@@ -19298,7 +19349,9 @@ Psychic Strike
 Psychic Symbiont
 Psychic Theft
 Psychic Trance
+Psychic Transfer
 Psychic Venom
+Psychic Vortex
 Psychic Whorl
 Psychomancer
 Psychosis Crawler
@@ -19311,14 +19364,17 @@ Pteramander
 Pterodon Knight
 Pteron Ghost
 PuPu UFO
+Public Enemy
 Public Execution
 Public Thoroughfare
 Puca's Eye
+Puca's Mischief
 Puffer Extract
 Pugnacious Hammerskull
 Pugnacious Pugilist
 Pull Through the Weft
 Pull Under
+Pull from Eternity
 Pull from Tomorrow
 Pull from the Deep
 Pull from the Grave
@@ -19401,6 +19457,7 @@ Pyknite
 Pym Particles
 Pym Technologies
 Pyramid of the Pantheon
+Pyramids
 Pyre Charger
 Pyre Hound
 Pyre Spawn
@@ -19484,6 +19541,7 @@ Quartzwood Crasher
 Quasiduplicate
 Queen Brahne
 Queen Kayla bin-Kroog
+Queen Marchesa
 Queen Mother Ramonda
 Queen of Ice
 Queen's Agent
@@ -19492,6 +19550,7 @@ Queen's Bay Soldier
 Queen's Commission
 Quench
 Quest for Ancient Secrets
+Quest for Pure Flame
 Quest for Renewal
 Quest for Ula's Temple
 Quest for the Goblin Lord
@@ -19534,10 +19593,12 @@ Quietus Spike
 Quill-Blade Laureate
 Quill-Slinger Boggart
 Quilled Charger
+Quilled Greatwurm
 Quilled Slagwurm
 Quilled Sliver
 Quilled Wolf
 Quillmane Baku
+Quina, Qu Gourmet
 Quinjet Technician
 Quintessential Katana
 Quintorius Kand
@@ -19577,6 +19638,7 @@ Racers' Scoreboard
 Rack and Ruin
 Rackling
 Radagast of Rhosgobel
+Radagast the Brown
 Radagast, Wizard of Wilds
 Radha's Firebrand
 Radha, Coalition Warlord
@@ -19591,6 +19653,7 @@ Radiant Grace
 Radiant Grove
 Radiant Kavu
 Radiant Purge
+Radiant Scrollwielder
 Radiant Solar
 Radiant Strike
 Radiant Summit
@@ -19618,6 +19681,7 @@ Rag Man
 Ragamuffin Raptor
 Ragamuffyn
 Ragavan, Nimble Pilferer
+Rage Extractor
 Rage Forger
 Rage Nimbus
 Rage Reflection
@@ -19631,6 +19695,7 @@ Ragefire
 Ragefire Hellkite
 Rageform
 Ragemonger
+Raggadragga, Goreguts Boss
 Ragged Playmate
 Ragged Recluse
 Ragged Short Spear
@@ -19707,6 +19772,7 @@ Rakdos Locket
 Rakdos Pit Dragon
 Rakdos Ragemutt
 Rakdos Ringleader
+Rakdos Riteknife
 Rakdos Roustabout
 Rakdos Shred-Freak
 Rakdos Signet
@@ -19717,6 +19783,7 @@ Rakdos, Lord of Riots
 Rakdos, Patron of Chaos
 Rakdos, the Muscle
 Rakdos, the Showstopper
+Rakeclaw Gargantuan
 Raking Canopy
 Raking Claws
 Rakish Crew
@@ -19741,6 +19808,7 @@ Ral's Reinforcements
 Ral's Staticaster
 Ral, Caller of Storms
 Ral, Izzet Viceroy
+Ral, Monsoon Mage
 Ral, Storm Conduit
 Rally
 Rally Maneuver
@@ -19755,6 +19823,7 @@ Rally the Monastery
 Rally the Peasants
 Rally the Ranks
 Rally the Righteous
+Rally the Troops
 Rally to Battle
 Rallying Fire
 Rallying Roar
@@ -19785,6 +19854,7 @@ Rampaging Ferocidon
 Rampaging Geoderm
 Rampaging Hippo
 Rampaging Monument
+Rampaging Raptor
 Rampaging Rendhorn
 Rampaging Soulrager
 Rampaging Spiketail
@@ -19815,6 +19885,7 @@ Ranger's Hawk
 Ranger's Longbow
 Ranger's Path
 Ranger-Captain of Eos
+Rangers of Ithilien
 Rangers' Aetherhive
 Rangers' Refueler
 Ranging Raptors
@@ -19850,6 +19921,7 @@ Rasaad yn Bashir
 Rashel, Fist of Torm
 Rashida Scalebane
 Rashka the Slayer
+Rashmi and Ragavan
 Rashmi, Eternities Crafter
 Rasputin, the Oneiromancer
 Rat Colony
@@ -19860,6 +19932,7 @@ Ratadrabik of Urborg
 Ratcatcher
 Ratcatcher Trainee
 Ratchet Bomb
+Ratchet, Field Medic
 Rath's Edge
 Rathi Assassin
 Rathi Dragon
@@ -19899,6 +19972,7 @@ Ravenform
 Ravenhill Flock
 Ravening Warg
 Ravenous Amulet
+Ravenous Baboons
 Ravenous Baloth
 Ravenous Bloodseeker
 Ravenous Chupacabra
@@ -19988,6 +20062,7 @@ Reality Strobe
 Realm Seekers
 Realm of Koh
 Realm-Cloaked Giant
+Realm-Scorcher Hellkite
 Realmbreaker's Grasp
 Realmbreaker, the Invasion Tree
 Realms Uncharted
@@ -20017,6 +20092,7 @@ Reave Soul
 Reaver Ambush
 Reaver Drone
 Reaver Titan
+Rebbec, Architect of Ascension
 Rebel Informer
 Rebel Salvo
 Rebellious Captives
@@ -20091,6 +20167,7 @@ Recruitment Officer
 Recumbent Bliss
 Recuperate
 Recurring Insight
+Recurring Nightmare
 Recursive Recruitment
 Recycla-bird
 Red Alert!
@@ -20122,6 +20199,7 @@ Redirect
 Redirect Lightning
 Rediscover the Way
 Redoubled Stormsinger
+Redress Fate
 Redrock Sentinel
 Redtooth Genealogist
 Redtooth Vanguard
@@ -20131,6 +20209,7 @@ Reduce to Ashes
 Reduce to Dreams
 Reduce to Memory
 Redwood Treefolk
+Reed Richards, Smartest Man
 Reef Pirates
 Reef Roads
 Reef Shaman
@@ -20144,6 +20223,7 @@ Reflector Mage
 Reflex Sliver
 Reflexes
 Refocus
+Refraction Trap
 Refresh
 Refreshing Rain
 Refurbish
@@ -20157,6 +20237,7 @@ Regal Caracal
 Regal Force
 Regal Imperiosaur
 Regal Leosaur
+Regal Sliver
 Regal Unicorn
 Regathan Firecat
 Regenerate
@@ -20165,6 +20246,7 @@ Regenesis
 Regent's Authority
 Regisaur Alpha
 Regna's Sanction
+Regna, the Redeemer
 Regress
 Regression
 Regrowth
@@ -20172,6 +20254,7 @@ Rehearsed Debater
 Reidane, God of the Worthy
 Reign of Chaos
 Reign of Terror
+Reign of the Pit
 Reigning Victor
 Reincarnation
 Reinforced Bulwark
@@ -20252,6 +20335,7 @@ Render Speechless
 Rending Flame
 Rending Vines
 Rending Volley
+Renegade Bull
 Renegade Demon
 Renegade Firebrand
 Renegade Freighter
@@ -20289,13 +20373,16 @@ Repel Intruders
 Repel the Abominable
 Repel the Darkness
 Repel the Vile
+Repentance
 Repentant Blacksmith
 Repentant Vampire
+Repercussion
 Replenish
 Replicating Ring
 Replication Specialist
 Replication Technique
 Replicator
+Repopulate
 Repository Skaab
 Reprieve
 Reprisal
@@ -20315,6 +20402,7 @@ Repurpose
 Repurposed Enforcer
 Repurposing Bay
 Reputable Merchant
+Requiem Angel
 Requiem Monolith
 Requisition Raid
 Requiting Hex
@@ -20331,12 +20419,15 @@ Rescue, Pepper Potts
 Rescuer Chwinga
 Rescuer Sphinx
 Resculpt
+Research // Development
 Research Assistant
 Research Thief
+Research the Deep
 Resentful Revelation
 Reservoir Kraken
 Reservoir Walker
 Reset
+Reshape
 Resilient Khenra
 Resilient Roadrunner
 Resilient Wanderer
@@ -20444,6 +20535,7 @@ Returned Centaur
 Returned Pastcaller
 Returned Phalanx
 Returned Reveler
+Reunion of the House
 Rev, Tithe Extractor
 Revealing Wind
 Reveillark
@@ -20459,6 +20551,7 @@ Revenant
 Revenant Patriarch
 Revenge of Ravens
 Revenge of the Drowned
+Revenge of the Hunted
 Revenge of the Rats
 Reverberating Summons
 Revered Dead
@@ -20472,6 +20565,7 @@ Reverent Mantra
 Reverent Silence
 Reverse Damage
 Reverse Engineer
+Reverse Polarity
 Reverse the Polarity
 Revitalize
 Revitalizing Repast
@@ -20492,6 +20586,7 @@ Reweave
 Rewind
 Rewrite History
 Rewrite Regrets
+Rex, Cyber-Hound
 Rey
 Rey Skywalker
 Rey's Lightsaber
@@ -20547,6 +20642,7 @@ Riddlesmith
 Ride Down
 Ride the Shoopuf
 Ride's End
+Riders of Gavony
 Riders of Rohan
 Riders of the Mark
 Ridge Rannet
@@ -20560,6 +20656,7 @@ Riding the Dilu Horse
 Rielle, the Everwise
 Rienne, Angel of Rebirth
 Rift Bolt
+Rift Elemental
 Rift Sower
 Riftburst Hellion
 Riftstone Portal
@@ -20571,6 +20668,7 @@ Righteous Aura
 Righteous Authority
 Righteous Avengers
 Righteous Blow
+Righteous Cause
 Righteous Charge
 Righteous Confluence
 Righteous Fury
@@ -20578,6 +20676,7 @@ Righteous Indignation
 Righteous Valkyrie
 Righteous War
 Righteousness
+Rigo, Streetwise Mentor
 Rikala, Homarid King
 Riku of Two Reflections
 Rile
@@ -20610,9 +20709,11 @@ Ring of Valkas
 Ring of Xathrid
 Ring of the Lucii
 Ringing Strike Mastery
+Ringsight
 Ringskipper
 Ringwarden Owl
 Rinoa Heartilly
+Rionya, Fire Dancer
 Riot Control
 Riot Devils
 Riot Gear
@@ -20686,6 +20787,7 @@ Risky Shortcut
 Risona, Asari Commander
 Rite of Belzenlok
 Rite of Consumption
+Rite of Flame
 Rite of Harmony
 Rite of Oblivion
 Rite of Passage
@@ -20694,6 +20796,7 @@ Rite of Replication
 Rite of Undoing
 Rite of the Dragoncaller
 Rite of the Moth
+Rite of the Raging Storm
 Rite of the Serpent
 Rites of Flourishing
 Rites of Initiation
@@ -20708,8 +20811,11 @@ Ritual of Hope
 Ritual of Rejuvenation
 Ritual of Soot
 Ritual of Steel
+Ritual of Subdual
 Ritual of the Machine
 Ritual of the Returned
+Rivalry
+Rivals' Duel
 Riven Turnbull
 Rivendell
 River Bear
@@ -20771,6 +20877,7 @@ Roaring Primadox
 Roaring Slagwurm
 Roast
 Rob the Archives
+Robaran Mercenaries
 Robber Fly
 Robber of the Rich
 Robe of Mirrors
@@ -20783,10 +20890,13 @@ Roc Hunter
 Roc of Kher Ridges
 Rocco, Cabaretti Caterer
 Rock Badger
+Rock Basilisk
+Rock Lobster
 Rock Slide
 Rock Soldiers
 Rockalanche
 Rockcaster Platoon
+Rocket Launcher
 Rocket Trooper
 Rocket-Powered Goblin Glider
 Rocketeer Boostbuggy
@@ -20830,6 +20940,7 @@ Roiling Vortex
 Roiling Waters
 Roilmage's Trick
 Rok-Tahk, Budding Scientist
+Roku's Mastery
 Roll-Roll-Roll-Roll
 Rollick of Abandon
 Rolling Earthquake
@@ -20859,6 +20970,7 @@ Rooftop Assassin
 Rooftop Bypass
 Rooftop Nuisance
 Rooftop Percher
+Rooftop Storm
 Rook Turret
 Rookie Mistake
 Room of Refuge
@@ -20866,6 +20978,7 @@ Roon of the Hidden Realm
 Roost of Drakes
 Root Cage
 Root Elemental
+Root Greevil
 Root Manipulation
 Root Maze
 Root Out
@@ -20876,6 +20989,7 @@ Rootborn Defenses
 Rootbound Crag
 Rootbreaker Wurm
 Rootcast Apprenticeship
+Rootcoil Creeper
 Rootgrapple
 Rootha, Mastering the Moment
 Rootha, Mercurial Artist
@@ -20883,7 +20997,9 @@ Rooting Kavu
 Rooting Moloch
 Rootless Yew
 Rootrider Faun
+Rootrunner
 Roots
+Roots of Life
 Roots of Wisdom
 Rootwalla
 Rootwater Alligator
@@ -20893,6 +21009,7 @@ Rootwater Diver
 Rootwater Hunter
 Rootwater Matriarch
 Rootwater Mystic
+Rootwater Shaman
 Rootwater Thief
 Rootweaver Druid
 Rootwire Amalgam
@@ -20901,6 +21018,7 @@ Rope
 Rorix Bladewing
 Rosa, Resolute White Mage
 Rose Room Treasurer
+Rose Tyler
 Rosecot Knight
 Rosemane Centaur
 Rosethorn Acolyte
@@ -20986,6 +21104,7 @@ Rug of Smothering
 Rugged Highlands
 Rugged Prairie
 Ruham Djinn
+Ruhan of the Fomori
 Ruin Crab
 Ruin Ghost
 Ruin Grinder
@@ -20994,6 +21113,7 @@ Ruin Raider
 Ruin Rat
 Ruin in Their Wake
 Ruin-Lurker Bat
+Ruination
 Ruination Guide
 Ruination Rioter
 Ruination Wurm
@@ -21043,6 +21163,7 @@ Rune of Might
 Rune of Mortality
 Rune of Protection: Artifacts
 Rune of Protection: Black
+Rune of Protection: Blue
 Rune of Protection: Green
 Rune of Protection: Lands
 Rune of Protection: Red
@@ -21056,9 +21177,12 @@ Rune-Sealed Wall
 Runeboggle
 Runebound Wolf
 Runeclaw Bear
+Runed Arch
 Runed Crown
+Runed Halo
 Runed Servitor
 Runed Stalactite
+Runeflare Trap
 Runehorn Hellkite
 Runes of the Deus
 Runescale Stormbrood
@@ -21119,6 +21243,7 @@ Ruthless Knave
 Ruthless Lawbringer
 Ruthless Negotiation
 Ruthless Predation
+Ruthless Radrat
 Ruthless Ripper
 Ruthless Sniper
 Ruthless Waterbender
@@ -21167,6 +21292,7 @@ Sacred Wolf
 Sacrifice
 Saddle of the Cavalier
 Saddleback Lagac
+Saddled Rimestag
 Sadistic Augermage
 Sadistic Glee
 Sadistic Hypnotist
@@ -21195,6 +21321,7 @@ Sage of the Beyond
 Sage of the Falls
 Sage of the Fang
 Sage of the Inward Eye
+Sage of the Maze
 Sage of the Skies
 Sage's Dousing
 Sage's Nouliths
@@ -21212,6 +21339,7 @@ Sahagin
 Saheeli Rai
 Saheeli's Artistry
 Saheeli's Directive
+Saheeli's Lattice
 Saheeli's Silverwing
 Saheeli, Consul of Oversight
 Saheeli, Filigree Master
@@ -21225,14 +21353,18 @@ Saiba Cryptomancer
 Saiba Trespassers
 Said // Done
 Sail into the West
+Sailmonger
 Sailor of Means
 Saint Traft and Rem Karolus
+Sakashima of a Thousand Faces
 Sakashima the Impostor
 Sakashima's Protege
+Sakashima's Will
 Sakiko, Mother of Summer
 Sakura-Tribe Elder
 Sakura-Tribe Scout
 Sakura-Tribe Springcaller
+Salinae, the Ocean Mother
 Salivating Gremlins
 Sally Pride, Lioness Leader
 Sally Sparrow
@@ -21276,6 +21408,7 @@ Samite Censer-Bearer
 Samite Elder
 Samite Healer
 Samite Herbalist
+Samite Pilgrim
 Samite Sanctuary
 Sample Collector
 Samurai Enforcers
@@ -21302,6 +21435,7 @@ Sanctuary Wall
 Sanctuary Warden
 Sanctum Custodian
 Sanctum Gargoyle
+Sanctum Guardian
 Sanctum Plowbeast
 Sanctum Prelate
 Sanctum Seeker
@@ -21380,6 +21514,7 @@ Sapling Nursery
 Sapling of Colfenor
 Sapphire Dragon
 Sapphire Drake
+Sapphire Leech
 Sapphire Medallion
 Saprazzan Bailiff
 Saprazzan Breaker
@@ -21401,6 +21536,7 @@ Sarcophagus, Ship of the Dead
 Sardian Avenger
 Sardian Cliffstomper
 Sarek, Federation Ambassador
+Sarevok, Deathbringer
 Sarinth Greatwurm
 Sarinth Steelseeker
 Sarkhan Unbroken
@@ -21448,6 +21584,7 @@ Sauron, Lord of the Rings
 Sauron, the Lidless Eye
 Sauron, the Necromancer
 Sautekh Immortal
+Savaen Elves
 Savage Beating
 Savage Conception
 Savage Gorger
@@ -21457,6 +21594,7 @@ Savage Knuckleblade
 Savage Land Dinosaur
 Savage Lands
 Savage Mansion
+Savage Offensive
 Savage Punch
 Savage Silhouette
 Savage Smash
@@ -21518,6 +21656,7 @@ Scale the Heights
 Scalebane's Elite
 Scaled Behemoth
 Scaled Herbalist
+Scaled Hulk
 Scaled Wurm
 Scaleguard Sentinels
 Scalelord Reckoner
@@ -21537,12 +21676,14 @@ Scarblade Scout
 Scarblade's Malice
 Scare Tactics
 Scarecrone
+Scarecrow
 Scarecrow Guide
 Scaretiller
 Scarlet Spider, Kaine
 Scarlet Witch, Wanda Maximoff
 Scarred Vinebreeder
 Scarring Memories
+Scars of the Veteran
 Scarwood Goblins
 Scarwood Hag
 Scathe Zombies
@@ -21614,6 +21755,7 @@ Scorched Geyser
 Scorched Ruins
 Scorched Rusalka
 Scorching Dragonfire
+Scorching Lava
 Scorching Missile
 Scorching Shot
 Scorching Spear
@@ -21661,6 +21803,7 @@ Scout the Borders
 Scout the City
 Scout the Perimeter
 Scout the Wilderness
+Scout's Warning
 Scouting Hawk
 Scouting Trek
 Scrabbling Claws
@@ -21713,6 +21856,7 @@ Scroll Thief
 Scroll of Avacyn
 Scroll of Fate
 Scroll of Griselbrand
+Scroll of Isildur
 Scroll of Origins
 Scroll of the Masters
 Scrollshift
@@ -21772,6 +21916,7 @@ Sea Serpent
 Sea Snidd
 Sea Spirit
 Sea Sprite
+Sea Troll
 Sea of Clouds
 Sea's Claim
 Sea-Dasher Octopus
