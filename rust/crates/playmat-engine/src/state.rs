@@ -6065,6 +6065,14 @@ impl Game {
     /// `GainAbilityWithAttachmentEffect`).
     pub fn stack_rule(&self, item: &StackItem, rule: &str) -> String {
         let rule = self.that_player_rule(item, rule);
+        let rule = if self.has_type(item.card, CardType::Creature) {
+            rule.replace(
+                "sacrifice {this} unless it attacked this turn",
+                "sacrifice this creature unless it attacked this turn",
+            )
+        } else {
+            rule
+        };
         if let Some((att, _)) = item.attached_source {
             if rule.contains("{attached}") {
                 return rule.replace("{attached}", &self.name(att));

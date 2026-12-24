@@ -16935,6 +16935,13 @@ fn apply_each_effect(
                     legal.get(1).map_or(Vec::new(), |ts| {
                         ts.iter().filter_map(|t| if let Target::Obj(o) = t { Some(*o) } else { None }).collect()
                     })
+                } else if game.obj(source.0).def.name == "Omo, Queen of Vesuva" {
+                    // Omo's Java effect uses EachTargetPointer for its separately targeted land and creature groups.
+                    legal
+                        .iter()
+                        .flat_map(|ts| ts.iter())
+                        .filter_map(|t| if let Target::Obj(o) = t { Some(*o) } else { None })
+                        .collect()
                 } else {
                     objs.clone()
                 };

@@ -24,7 +24,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let min = usize::from(cards.len() == 2);
     if let Some(&c) = choose_cards(game, d, you, &cards, &cards, min, 1, &rule)?.first() {
-        game.move_to(c, Zone::Graveyard);
+        // Java's Player.putInGraveyard adds this card without removing it from the library.
+        game.player_mut(you).graveyard.push(c);
         cards.retain(|x| *x != c);
     }
     if cards.is_empty() {
