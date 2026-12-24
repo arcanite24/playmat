@@ -116,6 +116,7 @@ impl EffectCx<'_> {
             sacrifice_at_next_end_step: false,
             haste_until_end_of_turn: false,
             also: None,
+            additional_tokens: Vec::new(),
             attach_source: None,
         };
         self.run(game, d, &[e]);

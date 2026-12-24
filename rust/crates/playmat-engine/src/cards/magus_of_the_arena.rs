@@ -11,12 +11,12 @@ pub const HANDLERS: &[Handler] = &[
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if let Some(c0) = cx.obj(0) {
         if game.obj(c0).zone == Zone::Battlefield {
-            tap_permanent(game, c0);
+            tap(game, c0);
         }
     }
     if let Some(c1) = cx.obj(1) {
         if game.obj(c1).zone == Zone::Battlefield {
-            tap_permanent(game, c1);
+            tap(game, c1);
         }
     }
     cx.run(game, d, cx.effects);

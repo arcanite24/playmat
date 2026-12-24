@@ -33,8 +33,14 @@ fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, _ev: &mut Even
         let chosen = choose_cards_rounds(game, d, you, &pool, 0, pool.len())?;
         let mut sac = 0i32;
         for id in chosen {
-            if game.obj(id).zone == Zone::Battlefield && sacrifice(game, id) {
-                sac += 1;
+            let o = game.obj(id);
+            if o.zone == Zone::Battlefield {
+                let zcc = o.zcc;
+                sacrifice(game, id);
+                let after = game.obj(id);
+                if after.zone != Zone::Battlefield || after.zcc != zcc {
+                    sac += 1;
+                }
             }
         }
         sac

@@ -20,7 +20,7 @@ fn is_source(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
 
 fn cage_abilities(game: &Game, cx: &StaticCx, _id: ObjId) -> Vec<AbilityDef> {
     let mut out = Vec::new();
-    for &c in &game.exile {
+    for &c in game.exile.iter() {
         let co = game.obj(c);
         if co.owner != cx.controller || co.counter("cage") <= 0 {
             continue;
@@ -36,7 +36,7 @@ fn cage_abilities(game: &Game, cx: &StaticCx, _id: ObjId) -> Vec<AbilityDef> {
 
 fn as_once_per_turn(ab: &AbilityDef) -> Option<AbilityDef> {
     Some(match ab {
-        AbilityDef::SimpleActivatedAbility { effects, cost, targets, rule, may_activate } => {
+        AbilityDef::SimpleActivatedAbility { effects, cost, targets, rule, may_activate, .. } => {
             AbilityDef::LimitedTimesPerTurnActivatedAbility {
                 effects: effects.clone(),
                 cost: cost.clone(),

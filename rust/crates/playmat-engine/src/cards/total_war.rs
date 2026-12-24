@@ -17,16 +17,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, _cx: &EffectCx) -> Option<()> {
     let Some(active) = game.active else {
         return Some(());
     };
-    let in_combat: Vec<ObjId> = game
-        .combat
-        .as_ref()
-        .map(|c| {
-            c.groups
-                .iter()
-                .flat_map(|g| g.attackers.iter().map(|&(a, _)| a))
-                .collect()
-        })
-        .unwrap_or_default();
+    let in_combat: Vec<ObjId> = game.combat_groups.iter().filter(|g| g.left.is_none()).map(|g| g.attacker).collect();
     let candidates: Vec<ObjId> = game
         .battlefield
         .iter()

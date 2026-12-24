@@ -51,11 +51,12 @@ fn exile_aura(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()
         filters: Vec::new(),
         abilities: Vec::new(),
     };
+    let timestamp = game.timestamp();
     game.card_statics.push(ResolvedStatic {
         effect,
         source: cx.source_id(),
         controller: you,
-        timestamp: game.timestamp(),
+        timestamp,
         targets: vec![(Target::Obj(card), zcc)],
         until_turn_of: None,
         lasting: true,

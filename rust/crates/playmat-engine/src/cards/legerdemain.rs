@@ -19,7 +19,7 @@ fn shares_artifact_or_creature(game: &Game, _you: Seat, source: Option<ObjId>, i
                 .find(|it| it.card == src && it.ability.is_none())
                 .and_then(|it| it.targets.first())
                 .and_then(|g| g.first())
-                .and_then(|t| if let Target::Obj(o) = *t { Some(*o) } else { None })
+                .and_then(|t| if let Target::Obj(o) = *t { Some(o) } else { None })
         });
     let Some(first) = first else {
         return true;

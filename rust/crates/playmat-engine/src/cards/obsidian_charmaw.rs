@@ -10,8 +10,8 @@ fn can_produce_colorless(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef) -> 
         return true;
     }
     match a {
-        AbilityDef::AnyColorLandsProduceManaAbility { opponent, any_type: true, .. } => {
-            super::lands_could_produce(game, seat, id, *opponent).1
+        AbilityDef::AnyColorLandsProduceManaAbility { opponent, any_type: true, filter, .. } => {
+            super::lands_could_produce(game, seat, id, *opponent, filter.as_ref()).1
         }
         AbilityDef::CardManaAbility { handler, args, filters, .. } => {
             let cx = ManaCx { seat, source: id, args, filters, unpaid: &ManaCost::default() };

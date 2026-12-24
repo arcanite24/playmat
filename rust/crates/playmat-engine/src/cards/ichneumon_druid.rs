@@ -12,7 +12,7 @@ pub const HANDLERS: &[Handler] = &[Handler::trigger(
 fn is_instant_spell(game: &Game, card: ObjId, creature: bool) -> bool {
     let o = game.obj(card);
     o.def.is(CardType::Instant)
-        || (!creature && o.adventure.as_ref().is_some_and(|a| a.is(CardType::Instant)))
+        || (!creature && o.def.adventure.as_ref().is_some_and(|a| a.is(CardType::Instant)))
         || (!creature && o.def.room.iter().any(|r| r.is(CardType::Instant)))
 }
 

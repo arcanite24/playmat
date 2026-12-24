@@ -24726,7 +24726,6 @@ fn apply_each_effect(
             | EffectDef::LoseAllAbilitiesAttachedEffect
             | EffectDef::GainAbilityControlledSpellsEffect { .. }
             | EffectDef::MustBeBlockedByAtLeastOneSourceEffect
-            | EffectDef::MustBeBlockedByAtLeastOneAttachedEffect
             | EffectDef::ValgavothTerrorEaterReplacementEffect
             | EffectDef::ValgavothTerrorEaterPlayEffect
             | EffectDef::CantAttackBlockUnlessConditionSourceEffect { .. }

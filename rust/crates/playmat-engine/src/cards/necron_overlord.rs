@@ -36,7 +36,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
     }
     for a in chosen {
         if game.obj(a).zone == Zone::Battlefield && !game.obj(a).tapped {
-            tap_permanent(game, a);
+            tap(game, a);
         }
     }
     Some(true)

@@ -23,7 +23,7 @@ fn applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
         item.ability.is_some_and(|(k, _)| {
             matches!(
                 game.item_def(item).abilities.get(k),
-                Some(AbilityDef::TriggeredAbility { on: Trigger::Modular, .. })
+                Some(AbilityDef::TriggeredAbility { on: Trigger::ModularDies, .. })
             )
         })
     })

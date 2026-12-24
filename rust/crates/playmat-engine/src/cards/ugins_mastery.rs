@@ -23,13 +23,14 @@ fn attacked_power_six(game: &Game, item: &StackItem) -> bool {
     if game.active != Some(item.controller) {
         return false;
     }
-    let Some(combat) = &game.combat else {
+    if game.combat_groups.is_empty() {
         return false;
-    };
-    let total: i32 = combat
-        .groups
+    }
+    let total: i32 = game
+        .combat_groups
         .iter()
-        .flat_map(|g| g.attackers.iter().map(|&(a, _)| a))
+        .filter(|g| g.left.is_none())
+        .map(|g| g.attacker)
         .filter(|&a| game.obj(a).zone == Zone::Battlefield)
         .map(|a| game.power_toughness(a).0)
         .sum();

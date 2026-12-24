@@ -71,6 +71,7 @@ fn destroy_all(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()
                 sacrifice_at_next_end_step: false,
                 haste_until_end_of_turn: false,
                 also: None,
+                additional_tokens: Vec::new(),
                 attach_source: None,
             };
             cx.run_as(game, d, &[e], seat);

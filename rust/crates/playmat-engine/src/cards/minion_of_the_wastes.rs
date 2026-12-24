@@ -45,11 +45,12 @@ fn pay_life(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         filters: Vec::new(),
         abilities: Vec::new(),
     };
+    let timestamp = game.timestamp();
     game.card_statics.push(ResolvedStatic {
         effect,
         source: src,
         controller: you,
-        timestamp: game.timestamp(),
+        timestamp,
         targets: Vec::new(),
         until_turn_of: None,
         lasting: true,

@@ -18,7 +18,7 @@ fn amount(game: &Game, cx: &ManaCx) -> u32 {
 
 fn net(game: &Game, cx: &ManaCx) -> Mana {
     let n = amount(game, cx);
-    let (colors, colorless) = lands_could_produce(game, cx.seat, cx.source, false);
+    let (colors, colorless) = lands_could_produce(game, cx.seat, cx.source, false, None);
     let mut m = Mana::default();
     for c in colors {
         m.colored[c.index()] = n;
@@ -33,7 +33,7 @@ fn net(game: &Game, cx: &ManaCx) -> Mana {
 /// Orchard's is
 fn produce(game: &mut Game, d: &mut dyn Decider, cx: &ManaCx) -> Option<Mana> {
     let n = amount(game, cx);
-    let (colors, colorless) = lands_could_produce(game, cx.seat, cx.source, false);
+    let (colors, colorless) = lands_could_produce(game, cx.seat, cx.source, false, None);
     if colors.is_empty() && !colorless {
         return Some(Mana::default());
     }

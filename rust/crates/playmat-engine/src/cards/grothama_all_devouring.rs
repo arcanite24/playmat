@@ -28,14 +28,24 @@ fn attack_fight_ability(_game: &Game, _cx: &StaticCx, _id: ObjId) -> Vec<Ability
     })) else {
         return Vec::new();
     };
-    let Ok(ab) = serde_json::from_value::<AbilityDef>(serde_json::json!({
-        "class": "TriggeredAbility",
-        "on": {"e": "attacks"},
-        "effects": [eff],
-        "optional": true,
-        "rule": "Whenever this creature attacks, you may have it fight Grothama, All-Devouring.",
-    })) else {
-        return Vec::new();
+    let ab = AbilityDef::TriggeredAbility {
+        on: Trigger::Attacks,
+        effects: vec![eff],
+        targets: Vec::new(),
+        optional: true,
+        condition: None,
+        trigger_condition: None,
+        set_target_pointer: false,
+        set_target_pointer_player: false,
+        limit_per_turn: None,
+        once_each_turn: false,
+        modes: Vec::new(),
+        mode_count: None,
+        that_player_controls: false,
+        that_player_name: None,
+        that_player_owned: false,
+        check: None,
+        rule: "Whenever this creature attacks, you may have it fight Grothama, All-Devouring.".into(),
     };
     vec![ab]
 }
