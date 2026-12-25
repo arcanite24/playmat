@@ -6255,7 +6255,6 @@ impl Game {
                     && self.has_ability(*id, &AbilityDef::FlyingAbility)
             }),
             Condition::AttackedWithSubtypeThisTurn { subtype } => self
-                .watch
                 .attacked_this_turn
                 .iter()
                 .any(|(id, _)| self.obj(*id).controller == you && self.has_subtype(*id, subtype)),
