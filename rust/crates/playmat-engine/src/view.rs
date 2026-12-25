@@ -1867,6 +1867,9 @@ pub(crate) fn tooltip_color(colors: &[crate::card::Color]) -> &'static str {
 
 /// Every mode's text of a modal spell or ability on the stack, by mode (empty: no texts known)
 pub fn mode_texts(game: &Game, item: &crate::state::StackItem) -> Vec<String> {
+    if !item.delayed_modes.is_empty() {
+        return item.delayed_modes.iter().map(|(s, _)| s.clone()).collect();
+    }
     let o = game.obj(item.card);
     let name = o.printed_def.as_ref().map_or(&o.def.name, |p| &p.name);
     let k = item.ability.map(|(k, _)| k).or_else(|| {

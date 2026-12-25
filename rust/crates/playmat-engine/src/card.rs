@@ -4165,6 +4165,8 @@ pub enum EffectDef {
     ProliferateEffect,
     /// populate: a token that's a copy of a creature token the controller chooses among theirs
     PopulateEffect,
+    /// populate tapped and attacking (`PopulateEffect(true)`: Ghired, Conclave Exile)
+    PopulateTappedAndAttackingEffect,
     /// as long as `amount` is less than `less_than`, this isn't a creature (a Theros god's devotion)
     /// reconfigure's static (`ReconfigureTypeEffect`): while attached to a permanent, it isn't a creature and has no
     /// creature types

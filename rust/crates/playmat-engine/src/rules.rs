@@ -1045,6 +1045,19 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         }
                     }
                 }
+            } else {
+                let sources: Vec<ObjId> = game.trigger_sources();
+                let fired = game.triggers(sources, |_, _, you, t| match t {
+                    Trigger::AttacksWith { min: 0, who, graveyard: false, .. } => {
+                        if who.is_empty() {
+                            you == active
+                        } else {
+                            Game::whose(who, you, active)
+                        }
+                    }
+                    _ => false,
+                });
+                game.pending.extend(fired);
             }
             game.trigger_cause = None;
         }
@@ -1223,8 +1236,12 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             if step == Step::Upkeep {
                 let delayed = std::mem::take(&mut game.at_next_upkeep);
                 game.pending.extend(delayed);
-                let epic_due: Vec<(Seat, ObjId, u32)> =
-                    game.epic_spells.iter().copied().filter(|(s, _, _)| *s == active).collect();
+                let epic_due: Vec<(Seat, ObjId, u32)> = game
+                    .epic_spells
+                    .iter()
+                    .filter(|e| e.controller == active)
+                    .map(|e| (e.controller, e.card, e.zcc))
+                    .collect();
                 for (s, card, zcc) in epic_due {
                     let delayed = Delayed {
                         rule: "Epic <i>(For the rest of the game, you can't cast spells. At the beginning of each of your upkeeps for the rest of the game, copy this spell except for its epic ability. If the spell has targets, you may choose new targets for the copy)</i>".into(),
@@ -1585,7 +1602,7 @@ fn dredge_or_draw(game: &mut Game, d: &mut dyn Decider, seat: Seat, n: usize) {
             } else {
                 false
             };
-            draw_one(game, seat, &[]);
+            draw_one_d(game, Some(d), seat, &[]);
             if revealed {
                 if let Some((c, cost)) = miracle {
                     if game.obj(c).zone == Zone::Hand {
@@ -1661,6 +1678,10 @@ fn win_game(game: &mut Game, seat: Seat) {
 
 /// One `DRAW_CARD` event; `applied`: the replacement effects (their sources) already applied to it.
 fn draw_one(game: &mut Game, seat: Seat, applied: &[ObjId]) {
+    draw_one_d(game, None, seat, applied);
+}
+
+fn draw_one_d(game: &mut Game, mut d: Option<&mut dyn Decider>, seat: Seat, applied: &[ObjId]) {
     {
         if cards::cant_draw(game, seat) {
             return;
@@ -1687,7 +1708,14 @@ fn draw_one(game: &mut Game, seat: Seat, applied: &[ObjId]) {
             0
         };
         let mut ev = cards::Event { applied: applied.to_vec(), ..cards::Event::new(cards::EventType::DrawCard, seat) };
-        if cards::replace_event(game, &mut ev, riddlers) {
+        let replaced = match d.as_deref_mut() {
+            Some(dec) => match cards::replace_event_d(game, dec, &mut ev, riddlers) {
+                Some(b) => b,
+                None => return,
+            },
+            None => cards::replace_event(game, &mut ev, riddlers),
+        };
+        if replaced {
             return;
         }
         let applied = &ev.applied[..];
@@ -1710,8 +1738,8 @@ fn draw_one(game: &mut Game, seat: Seat, applied: &[ObjId]) {
             if let Some(r) = riddlers.first().copied() {
                 let mut applied = applied.to_vec();
                 applied.push(r);
-                draw_one(game, seat, &applied);
-                draw_one(game, seat, &applied);
+                draw_one_d(game, d.as_deref_mut(), seat, &applied);
+                draw_one_d(game, d, seat, &applied);
                 return;
             }
         }
@@ -2013,7 +2041,14 @@ pub fn devourer_first_upkeep(game: &mut Game, card: ObjId, seat: Seat) {
 }
 
 /// `ChancellorRevealAbility`: queues the opening-hand reveal trigger/effect for `card`
-fn chancellor_reveal(game: &mut Game, card: ObjId, seat: Seat, kind: &str, effect: Option<EffectDef>, rule: String) {
+pub(crate) fn chancellor_reveal(
+    game: &mut Game,
+    card: ObjId,
+    seat: Seat,
+    kind: &str,
+    effect: Option<EffectDef>,
+    rule: String,
+) {
     let zcc = game.obj(card).zcc;
     if kind == "annex" {
         for opp in 0..game.seats() {
@@ -2024,8 +2059,17 @@ fn chancellor_reveal(game: &mut Game, card: ObjId, seat: Seat, kind: &str, effec
         return;
     }
     let Some(eff) = effect else { return };
+    let trigger_rule = match kind {
+        "providence" => "your life total becomes 26.".into(),
+        "forge" => "create a 1/1 red Phyrexian Goblin creature token with haste.".into(),
+        "dross" => "each opponent loses 3 life. You gain life equal to the life lost this way.".into(),
+        "spires" => "each opponent mills seven cards.".into(),
+        "tangle" => "add {G}.".into(),
+        "sphinx" => "scry 3.".into(),
+        _ => rule,
+    };
     let delayed = Delayed {
-        rule,
+        rule: trigger_rule,
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![eff],
@@ -3412,7 +3456,7 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
         && !cards::cant_cast(game, seat, id, def)
         && (game.player(seat).no_noncreature_turn != Some(game.turn) || def.is(CardType::Creature))
         && game.player(seat).no_spells_turn != Some(game.turn)
-        && !game.epic_spells.iter().any(|(s, _, _)| *s == seat)
+        && !game.epic_spells.iter().any(|e| e.controller == seat)
         && !type_cast_forbidden(game, seat, def)
         && !split_second_on_stack(game)
         && cast_phase_step_allowed(game, seat, id, def)
@@ -8240,8 +8284,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         let sz = game.obj(spell).zcc;
         for (_, ctrl, card, zcc) in mine {
             let delayed = Delayed {
-                rule: "when each opponent casts their first spell of the game, counter that spell unless that player pays {1}."
-                    .into(),
+                rule: "counter it unless its controller pays {1}.".into(),
                 sacrifice: Vec::new(),
                 warp_exile: Vec::new(),
                 effects: vec![EffectDef::CounterUnlessPaysEffect {
@@ -12226,8 +12269,22 @@ fn choose_target_in(
     cancellable: bool,
     of_ability: bool,
 ) -> Option<Vec<Target>> {
-    let asker =
-        if matches!(def, TargetDef::TargetOpponentsChoicePermanent { .. }) { game.opponent(seat) } else { asker };
+    let (asker, cancellable) = if matches!(def, TargetDef::TargetOpponentsChoicePermanent { .. }) {
+        let opps = game.opponents_of(seat);
+        if opps.is_empty() {
+            return None;
+        }
+        let opp = loop {
+            match ask(game, d, seat, &Query::Target { players: opps.clone(), objs: Vec::new(), required: true }) {
+                Answer::Player(p) if opps.contains(&p) => break p,
+                Answer::Bool(false) | Answer::Stop => return None,
+                _ => {}
+            }
+        };
+        (opp, false)
+    } else {
+        (asker, cancellable)
+    };
     if let TargetDef::RandomTarget { inner } = def {
         let (min, _) = target_counts(inner);
         let (ps, os) = possible_targets(game, seat, inner, source);
@@ -16039,7 +16096,8 @@ fn refresh_land_types(game: &mut Game) {
     // activated one too, activated like its own: Retraction Helix's "{T}: Return target nonland permanent …")
     // (a mana ability too: Song of Freyalise's "{T}: Add one mana of any color" until your next turn)
     for g in game.grants.iter().chain(game.grants_eoc.iter()) {
-        if (matches!(g.ability, AbilityDef::TriggeredAbility { .. } | AbilityDef::SimpleActivatedAbility { .. })
+        if (matches!(g.ability, AbilityDef::TriggeredAbility { .. })
+            || g.ability.activated().is_some()
             || g.ability.mana().is_some())
             && game.obj(g.target).zone == Zone::Battlefield
             && game.obj(g.target).zcc == g.zcc
@@ -16473,7 +16531,7 @@ fn copy_spell_with(
     new_targets: bool,
     not_legendary: bool,
 ) -> Option<ObjId> {
-    let mut def = game.obj(original.card).def.clone();
+    let mut def = original.def.clone().unwrap_or_else(|| game.obj(original.card).def.clone());
     if def.abilities.iter().any(|a| {
         matches!(
             a,
@@ -25341,6 +25399,52 @@ fn apply_each_effect(
                     return;
                 }
             }
+            EffectDef::PopulateTappedAndAttackingEffect => {
+                // `PopulateEffect(true)`: populate, and the token enters tapped and attacking (Ghired, Conclave Exile)
+                let tokens: Vec<ObjId> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|o| {
+                        game.obj(*o).token
+                            && game.obj(*o).controller == controller
+                            && game.has_type(*o, CardType::Creature)
+                    })
+                    .collect();
+                if !tokens.is_empty() {
+                    let rule = item_rule(game, item);
+                    let Some(chosen) = choose_cards(game, d, controller, &tokens, &tokens, 1, 1, &rule) else {
+                        return;
+                    };
+                    if let Some(&o) = chosen.first() {
+                        if log::kept(game) {
+                            let line = format!("Token selected for populate: {}", log::object(game, o));
+                            log::inform(game, line);
+                        }
+                        let def = Arc::new((*game.obj(o).copiable()).clone());
+                        for _ in 0..token_copies(game, controller, &def) {
+                            let token_def = made_token(game, controller, def.clone());
+                            let id = game.create_obj(token_def, controller, Zone::Library);
+                            {
+                                let obj = game.obj_mut(id);
+                                obj.token = true;
+                                obj.tapped = true;
+                                obj.trigger_order = (1 << 32) + id.0 as u64;
+                            }
+                            enter_battlefield(game, d, id, controller, false);
+                            let defender = game.opponent(controller);
+                            let Some(pw) = choose_defender(game, d, controller, defender) else { return };
+                            {
+                                let obj = game.obj_mut(id);
+                                obj.tapped = true;
+                                obj.attacking = Some(defender);
+                                obj.attacking_pw = pw;
+                            }
+                            join_combat(game, id);
+                        }
+                    }
+                }
+            }
             EffectDef::PopulateEffect => {
                 // `PopulateEffect`: `choose` a creature token you control (not targeted), then copy it
                 let tokens: Vec<ObjId> = game
@@ -26792,14 +26896,19 @@ fn apply_each_effect(
             }
             EffectDef::DoUnlessControllerPaysEffect { effect, cost } => {
                 let mut paid = false;
-                let can = matches!(cost, CostDef::ManaCost { .. }) || can_pay_cost(game, controller, source.0, cost);
+                let is_mana = matches!(cost, CostDef::ManaCost { .. });
+                let can = is_mana || can_pay_cost(game, controller, source.0, cost);
                 if can {
                     let prompt = format!("Pay {} to prevent effect?", cost_text(cost));
                     if let Some(true) = choose_use(game, d, controller, &prompt) {
-                        let before = game.clone();
-                        paid = pay_cost(game, d, controller, source.0, cost);
-                        if !paid {
-                            *game = before;
+                        if is_mana {
+                            paid = pay_cost(game, d, controller, source.0, cost);
+                        } else {
+                            let before = game.clone();
+                            paid = pay_cost(game, d, controller, source.0, cost);
+                            if !paid {
+                                *game = before;
+                            }
                         }
                     }
                 }
@@ -26809,21 +26918,39 @@ fn apply_each_effect(
             }
             EffectDef::EpicEffect => {
                 let (card, zcc) = source;
-                game.epic_spells.push((controller, card, zcc));
+                game.epic_spells.push(crate::state::EpicSpell {
+                    controller,
+                    card,
+                    zcc,
+                    targets: item.targets.clone(),
+                    target_zcc: item.target_zcc.clone(),
+                    x: item.x,
+                    modes: item.modes.clone(),
+                });
             }
-            EffectDef::EpicCopyEffect { card, zcc: _ } => {
+            EffectDef::EpicCopyEffect { card, zcc } => {
                 let card = ObjId(*card);
                 let mut def = game.obj(card).def.clone();
                 if let Some(m) = Arc::make_mut(&mut def).spell.modes.first_mut() {
                     m.effects.retain(|e| !matches!(e, EffectDef::EpicEffect));
                 }
                 Arc::make_mut(&mut def).spell.effects.retain(|e| !matches!(e, EffectDef::EpicEffect));
+                let saved = game
+                    .epic_spells
+                    .iter()
+                    .find(|e| e.controller == controller && e.card == card && e.zcc == *zcc)
+                    .cloned();
+                let (targets, target_zcc, x, modes) = match saved {
+                    Some(s) => (s.targets, s.target_zcc, s.x, s.modes),
+                    None => (Vec::new(), Vec::new(), 0, Vec::new()),
+                };
                 let orig = StackItem {
                     card,
                     controller,
-                    targets: Vec::new(),
-                    target_zcc: Vec::new(),
-                    x: 0,
+                    targets,
+                    target_zcc,
+                    x,
+                    modes,
                     kicked: false,
                     def: Some(def),
                     ..StackItem::spell(card, controller)
@@ -29409,7 +29536,9 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
     if handlers > 0 {
         let mut ev =
             cards::Event { target: Some(id), ..cards::Event::new(cards::EventType::EntersBattlefield, controller) };
-        cards::replace_event(game, &mut ev, 0);
+        if cards::replace_event_d(game, d, &mut ev, 0).is_none() {
+            return;
+        }
     }
     // an Aura put onto the battlefield without being cast: its controller picks what it enchants (303.4f), unless
     // the effect said what it enters attached to (Gryff's Boon)
@@ -30671,20 +30800,23 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     if available.is_empty() {
                         continue;
                     }
-                    let choices: Vec<String> = available.iter().map(|k| t.delayed_modes[*k].0.clone()).collect();
-                    let chosen = loop {
-                        match ask(
-                            game,
-                            d,
-                            seat,
-                            &Query::Choice { message: "Choose one".into(), choices: choices.clone() },
-                        ) {
-                            Answer::Text(text) => match choices.iter().position(|choice| choice == &text) {
-                                Some(index) => break Some(available[index]),
-                                None => continue,
-                            },
-                            Answer::Stop => return happened,
-                            _ => continue,
+                    let chosen = if available.len() == 1 {
+                        Some(available[0])
+                    } else {
+                        let mut asked = 0;
+                        loop {
+                            asked += 1;
+                            if asked > 100 {
+                                break None;
+                            }
+                            game.moding = Some(t.clone());
+                            let answer = ask(game, d, seat, &Query::ChooseMode { modes: available.clone() });
+                            game.moding = None;
+                            match answer {
+                                Answer::Mode(k) if available.contains(&k) => break Some(k),
+                                Answer::Stop => return happened,
+                                _ => {}
+                            }
                         }
                     };
                     let Some(k) = chosen else { continue };
@@ -34895,6 +35027,10 @@ fn transform(game: &mut Game, id: ObjId) {
         let seat = game.obj(id).controller;
         let mut ev = cards::Event { target: Some(id), ..cards::Event::new(cards::EventType::Transforming, seat) };
         cards::replace_event(game, &mut ev, 0);
+    }
+    // CR 506.4: a permanent that transforms into a non-creature is removed from combat (Soul Seizer)
+    if !game.has_type(id, CardType::Creature) {
+        remove_from_combat(game, id);
     }
     // "enters or transforms into {this}": the face it transformed into, front or back (Wildsong Howler's)
     let fired = game.triggers([id], |_, _, _, t| matches!(t, Trigger::TransformsOrEnters));

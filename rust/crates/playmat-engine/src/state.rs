@@ -1244,6 +1244,19 @@ pub struct ModePrompt {
     pub paws_used: u32,
 }
 
+/// A spell that resolved with Epic (`EpicEffect`): copied at the beginning of each of its controller's upkeeps,
+/// preserving original targets, X, and modes.
+#[derive(Clone, Debug)]
+pub struct EpicSpell {
+    pub controller: Seat,
+    pub card: ObjId,
+    pub zcc: u32,
+    pub targets: Vec<Vec<Target>>,
+    pub target_zcc: Vec<Vec<u32>>,
+    pub x: i32,
+    pub modes: Vec<usize>,
+}
+
 /// Transient progress for an open `Query::Target` or `Query::Cards` prompt so `playmat-host` can expose
 /// `chosenTargets` and `"UI.right.btn.text": "Done"` when the player has met the minimum and may stop.
 #[derive(Clone, Debug, Default)]
@@ -1339,8 +1352,8 @@ pub struct Game {
     pub haunting: Vec<(ObjId, u32, ObjId, u32)>,
     /// `NextSpellCastHasAbilityEffect`: (player, source, ability, filter), cleared on matching spell cast or cleanup
     pub next_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
-    /// `EpicEffect`: (player, spell card, zcc) for spells copied at the beginning of that player's upkeep
-    pub epic_spells: Vec<(Seat, ObjId, u32)>,
+    /// `EpicEffect`: spells copied at the beginning of that player's upkeep
+    pub epic_spells: Vec<EpicSpell>,
     /// per-card game-scoped watcher counters (`get_game_watch` / `inc_game_watch`)
     pub game_watch: Vec<(String, ObjId, i32)>,
     /// "at the beginning of the next turn's upkeep" delayed triggers
@@ -4086,7 +4099,7 @@ impl Game {
         let Some((to, zcc)) = self.obj_mut(id).attached_to.take() else {
             return;
         };
-        if self.obj(id).zone == Zone::Battlefield && self.obj(to).zone == Zone::Battlefield && self.obj(to).zcc == zcc {
+        if self.obj(id).zone == Zone::Battlefield {
             let fired = self.triggers([id], |_, _, _, t| matches!(t, Trigger::Unattached));
             for mut t in fired {
                 t.targets = vec![vec![Target::Obj(to)]];
@@ -6528,6 +6541,19 @@ impl Game {
                 counters: o.counters.iter().filter(|(_, n)| *n > 0).map(|(c, n)| (c.clone(), *n)).collect(),
             };
             self.watch.left_battlefield.push(left);
+            if let Some((to, to_zcc)) = self.obj(id).attached_to {
+                if self.obj(to).zone == Zone::Battlefield
+                    && self.obj(to).zcc == to_zcc
+                    && self.abilities_lost_at(id).is_none()
+                {
+                    let fired = self.triggers([id], |_, _, _, t| matches!(t, Trigger::Unattached));
+                    for mut t in fired {
+                        t.targets = vec![vec![Target::Obj(to)]];
+                        t.target_zcc = vec![vec![to_zcc]];
+                        self.pending.push(t);
+                    }
+                }
+            }
         }
         if from == Zone::Battlefield && zone == Zone::Graveyard {
             let seen = (
@@ -7096,6 +7122,9 @@ impl Game {
         };
         {
             let o = self.obj_mut(id);
+            if zone == Zone::Battlefield && from != Zone::Battlefield {
+                o.counters.clear();
+            }
             if zone != Zone::Battlefield {
                 o.tapped = false;
                 o.damage = 0;

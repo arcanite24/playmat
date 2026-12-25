@@ -3811,13 +3811,22 @@ class Translator:
                     rest['effect'] = {'class': 'EachTargetEffect', 'effect': inner}
                     return rest
         # damage to each of the ability's targets (Dragonspark Reactor's player and creature), or each destroyed
-        # (Spiteful Blow's creature and land)
+        # (Spiteful Blow's creature and land), or counters / exile across multiple target groups (Turf War, The Spot)
         m = re.fullmatch(r'(new (?:Damage|Destroy)TargetEffect\((?:[^()]|\([^()]*\))*\))((?:\.setText\(.*\))?)'
                          r'\.setTargetPointer\(new EachTargetPointer\(\)\)', canonical(expr.strip()), re.S)
         if m:
             e = self.effect(m.group(1) + m.group(2))
             if e.get('class') in ('DamageTargetEffect', 'DestroyTargetEffect', 'DestroyNoRegenerateTargetEffect'):
                 return {'class': 'EachTargetEffect', 'effect': e}
+        m = re.fullmatch(r'(new (?:AddCountersTargetEffect|ExileTargetForSourceEffect)\((?:[^()]|\([^()]*\))*\))'
+                         r'\.setTargetPointer\(new EachTargetPointer\(\)\)((?:\.setText\(.*\))?)',
+                         canonical(expr.strip()), re.S)
+        if m:
+            src_txt = getattr(self, 'source', None) or ''
+            if len(re.findall(r'\.addTarget\(', src_txt)) > 1 or 'ForEachPlayerTargetsAdjuster(false, false)' in src_txt:
+                e = self.effect(m.group(1) + m.group(2))
+                if e.get('class') in ('AddCountersTargetEffect', 'ExileTargetForSourceEffect'):
+                    return {'class': 'EachTargetEffect', 'effect': e}
         # an ability given to each target of the ability's several targets (Arm the Cathars' "Those creatures gain
         # vigilance": its three target slots)
         m = re.fullmatch(r'(new GainAbilityTargetEffect\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))'
@@ -4110,6 +4119,8 @@ class Translator:
             return {'class': 'BecomesSubtypesSourceEffect', 'subtypes': [names[a.strip()[8:]] for a in args[1:]]}
         if cls == 'SetBaseToughnessSourceEffect' and len(args) == 1:
             return {'class': 'SetBaseToughnessSourceEffect', 'amount': self.amount(args[0])}
+        if cls == 'PopulateEffect' and len(args) == 1 and args[0].strip() == 'true':
+            return {'class': 'PopulateTappedAndAttackingEffect'}
         if cls == 'DoUnlessControllerPaysEffect' and len(args) in (2, 3):
             return {'class': cls, 'effect': self.effect(args[0]), 'cost': self.cost(args[1])}
         if cls == 'SetBasePowerToughnessSourceEffect' and len(args) == 3 and args[2].strip() == 'Duration.Custom' \
@@ -8459,6 +8470,9 @@ class Translator:
             if t and balanced(t.group(1)):
                 eff = self.effect(t.group(1))
                 text = t.group(2)
+            elif (pl := re.fullmatch(r'new PutOnLibrarySourceEffect\((?:true|false),"([^"]*)"\)', canonical(inner))):
+                eff = self.effect(inner)
+                text = pl.group(1)
             else:
                 eff = self.effect(inner)
                 text = ''
@@ -10463,7 +10477,11 @@ class Translator:
                 optional = flag(args[1])
             elif n >= 2:
                 filt, optional = self.filter(args[1]), n == 3 and flag(args[2])
-            return out({'e': 'blocker_declared', 'filter': filt, 'blocks': True, 'blocked': True}, args[0], optional)
+            res = out({'e': 'blocker_declared', 'filter': filt, 'blocks': True, 'blocked': True}, args[0], optional)
+            gm = re.fullmatch(r'new GainAbilityTargetEffect\([^,]+,[^,]+,"([^"]+)"\)', canonical(args[0].strip()), re.S)
+            if gm and filt == [CREATURE] and not optional:
+                res['rule'] = 'Whenever {this} blocks or becomes blocked by a creature, ' + gm.group(1) + '.'
+            return res
         # Mage Hunter's own class: "whenever an opponent casts or copies an instant or sorcery spell, they lose 1 life"
         # (`COPIED_STACKOBJECT` or `SPELL_CAST`, a `FixedTarget` at the spell's controller)
         if cls == 'MageHunterTriggeredAbility' and n == 0 \
@@ -11797,6 +11815,11 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
                 and spell['targets'][-1].get('class') in ('TargetPermanent', 'TargetAnyTarget', 'TargetCardInGraveyard') \
                 and not {'distribute', 'max_x', 'single'} & set(spell['targets'][-1]):
             spell['targets'][-1]['x_count'] = True
+            for md in modes:
+                if md.get('targets') \
+                        and md['targets'][-1].get('class') in ('TargetPermanent', 'TargetAnyTarget', 'TargetCardInGraveyard') \
+                        and not {'distribute', 'max_x', 'single'} & set(md['targets'][-1]):
+                    md['targets'][-1]['x_count'] = True
             return
         # "that many target creatures" (`TargetsCountAdjuster(value)`) on the spell's one target
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new TargetsCountAdjuster\((.*)\)\)', st)
@@ -12292,6 +12315,12 @@ def ability_statement(t, st, added):
         return True
     if m and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') == 'ReturnToHandTargetEffect':
         t.vars[m.group(1)]['class'] = 'ReturnToHandEachTargetEffect'
+        return True
+    if m and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') == 'DoIfCostPaid' \
+            and isinstance(t.vars[m.group(1)].get('effect'), dict) \
+            and t.vars[m.group(1)]['effect'].get('class') in (
+                'DamageTargetEffect', 'DestroyTargetEffect', 'DestroyNoRegenerateTargetEffect'):
+        t.vars[m.group(1)]['effect'] = {'class': 'EachTargetEffect', 'effect': t.vars[m.group(1)]['effect']}
         return True
     # each target player mills (the engine's mill already takes every player of the first target)
     if m and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') == 'MillCardsTargetEffect':
@@ -14073,6 +14102,11 @@ def granted_rules(card):
             if [e.get('handler') for e in g.get('effects', [])] == ['CantBeBlockedByTargetSourceEffect']:
                 g['rule'] = re.sub(r"can't block this (?:artifact|creature|permanent) ", "can't block {this} ",
                                    g['rule'], count=1)
+            if [e.get('handler') for e in g.get('effects', [])] == ['DamageTargetAndSelfEffect']:
+                g['rule'] = re.sub(r'\bThis creature deals\b', '{this} deals', g['rule'])
+            if effects == ['DamageEachOtherEffect']:
+                g['rule'] = re.sub(r'\bThis creature deals\b', '{this} deals', g['rule'])
+                g['rule'] = re.sub(r'\bto this creature\.', 'to {this}.', g['rule'])
             # `new SurveilEffect(1)` writes its reminder (Way of the Healer's "Surveil 1.")
             if 'SurveilEffect' in effects and g['rule'].endswith('Surveil 1.') \
                     and re.search(r'new SurveilEffect\(1\)\)', card_source(card.get('name'))):
