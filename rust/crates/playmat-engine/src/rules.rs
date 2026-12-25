@@ -39923,7 +39923,7 @@ fn apply_each_effect(
                         game.obj(o).controller == active
                             && game.has_type(o, CardType::Creature)
                             && !game.obj(o).tapped
-                            && !game.watch.attacked_this_turn.iter().any(|(a, _)| *a == o)
+                            && !game.attacked_this_turn.contains(&(o, game.obj(o).zcc))
                             && !game.has_ability(o, &AbilityDef::DefenderAbility)
                             && (!game.obj(o).sick || game.has_ability(o, &AbilityDef::HasteAbility))
                     })
@@ -47013,7 +47013,7 @@ pub(crate) fn suspect(game: &mut Game, id: ObjId) -> bool {
 
 fn land_played_triggers(game: &mut Game, seat: Seat, id: ObjId, from_exile: bool) {
     let sources: Vec<ObjId> = game.trigger_sources();
-    let fired = game.triggers(sources, |g, _, you, t| match t {
+    let fired = game.triggers(sources, |g, src, you, t| match t {
         Trigger::LandPlayed { who, from_exile: ex } => Game::whose(who, you, seat) && (!*ex || from_exile),
         Trigger::NonbasicLandPlayed { who } => Game::whose(who, you, seat) && !g.has_supertype(id, "BASIC"),
         Trigger::NonFirstLandPlayed => seat == you && g.player(seat).lands_played > 1,

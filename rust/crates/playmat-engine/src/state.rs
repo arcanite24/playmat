@@ -8855,8 +8855,12 @@ impl Game {
         if from == Zone::Battlefield && zone != Zone::Battlefield {
             let leaving_ctrl = self.obj(id).controller;
             let leaving_zcc = self.obj(id).zcc;
-            let attached_auras: Vec<ObjId> =
-                self.battlefield.iter().copied().filter(|&a| self.obj(a).attached_to == Some(id)).collect();
+            let attached_auras: Vec<ObjId> = self
+                .battlefield
+                .iter()
+                .copied()
+                .filter(|&a| self.obj(a).attached_to == Some((id, leaving_zcc)))
+                .collect();
             if !attached_auras.is_empty() {
                 let tp_fired = self
                     .triggers(attached_auras, |_, _, _, t| matches!(t, Trigger::EnchantedLeavesReturnFromGraveyard));
