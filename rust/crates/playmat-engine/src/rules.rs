@@ -17786,7 +17786,8 @@ fn activate_mana_paying(
             }
             ManaMake::ChoosePlayer { any_color } => {
                 game.choosing_player = true;
-                let chosen = choose_target(game, d, seat, &TargetDef::TargetPlayer, Some(id), "", false);
+                let chosen =
+                    choose_target(game, d, seat, &TargetDef::TargetPlayer { min: 1, max: 1 }, Some(id), "", false);
                 game.choosing_player = false;
                 let Some(chosen) = chosen else { return false };
                 let Some(Target::Player(p)) = chosen.first().copied() else { return false };
@@ -36198,7 +36199,7 @@ fn apply_each_effect(
             }
             EffectDef::MindstormCrownEffect => {
                 if game.watch.active_hand_at_turn_start == 0 {
-                    draw(game, d, controller, 1);
+                    draw(game, controller, 1);
                 } else {
                     deal_damage(game, source.0, Target::Player(controller), 1, false);
                 }
@@ -36261,7 +36262,7 @@ fn apply_each_effect(
                         }
                     };
                     if n > 0 {
-                        draw(game, d, p, n);
+                        draw(game, p, n as usize);
                     }
                 }
             }
@@ -36274,6 +36275,7 @@ fn apply_each_effect(
                                 who: "you".into(),
                                 graveyard: false,
                                 suspended: false,
+                                command: false,
                             },
                             effects: vec![EffectDef::MusicianUpkeepEffect],
                             targets: Vec::new(),
@@ -36423,11 +36425,12 @@ fn apply_each_effect(
                     graveyard: false,
                     rule: "Creatures you control of the chosen type get +3/+3 and have vigilance and hexproof.".into(),
                 };
-                let emblem_def = CardDef {
+                let emblem_def = crate::card::TokenDef {
                     name: "Emblem Oko".into(),
                     abilities: vec![ab],
-                    ..CardDef::default()
-                };
+                    ..crate::card::TokenDef::default()
+                }
+                .card();
                 let id = game.create_obj(Arc::new(emblem_def), controller, Zone::Library);
                 game.obj_mut(id).trigger_order = (1 << 32) + id.0 as u64;
                 game.move_to(id, Zone::Command);
@@ -43655,7 +43658,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             && game.turn > created
             && game.obj(gid).zone == Zone::Battlefield
             && game.obj(gid).zcc == gz)
-            .then_some((game.obj(gid).controller, gid))
+            .then_some((game.obj(gid).controller, gid, gz))
     });
     for id in possible(game) {
         if can_attack(game, seat, id)
@@ -43663,8 +43666,8 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             && !cant_attack_defender(game, id, attackable[0])
             && attack_taxes(game, id, attackable[0], None).is_empty()
         {
-            let (defender, pw) = if let Some((g_ctrl, gid)) = forced_gideon {
-                (g_ctrl, Some(gid))
+            let (defender, pw) = if let Some((g_ctrl, gid, gz)) = forced_gideon {
+                (g_ctrl, Some((gid, gz)))
             } else {
                 let Some(pair) = choose_attack_defender(game, d, seat) else { return };
                 pair
@@ -45076,7 +45079,7 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             refresh_blocked(game);
         }
         // `CantBeBlockedUnlessAllEffect` (`Tromokratis`): if blocked at all, every creature defending player controls must block it
-        for &a in &attacking {
+        for &a in &seat_attackers {
             if has_static(game, a, |e| matches!(e, EffectDef::CantBeBlockedUnlessAllEffect)) {
                 let blockers = live_blockers(game, a);
                 if !blockers.is_empty() {
@@ -46713,11 +46716,15 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.aladdins_lamp_eot.clear();
     let cur_turn = game.turn;
     let cur_active = game.active;
-    game.gideon_must_attack.retain(|&(opp, gid, gz, created)| {
-        !(cur_active == Some(opp) && cur_turn > created)
-            && game.obj(gid).zone == Zone::Battlefield
-            && game.obj(gid).zcc == gz
-    });
+    let gideon = std::mem::take(&mut game.gideon_must_attack);
+    game.gideon_must_attack = gideon
+        .into_iter()
+        .filter(|&(opp, gid, gz, created)| {
+            !(cur_active == Some(opp) && cur_turn > created)
+                && game.obj(gid).zone == Zone::Battlefield
+                && game.obj(gid).zcc == gz
+        })
+        .collect();
     // (a static handler's "until your next turn" lasts past it)
     game.card_statics.retain(|r| r.until_turn_of.is_some() || r.lasting);
     let kept: Vec<(ObjId, u64)> = game.card_statics.iter().map(|r| (r.source, r.timestamp)).collect();
