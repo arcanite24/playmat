@@ -730,6 +730,10 @@ pub enum Pred {
     },
     /// `ControlledFromStartOfControllerTurnPredicate`: controlled continuously since turn began (`!sick`)
     ControlledFromStartOfTurn,
+    /// `MilledThisTurnPredicate`: card was milled into its graveyard this turn
+    MilledThisTurn,
+    /// `DefendingPlayerControlsNoSourcePredicate`: controlled by a defending player during combat
+    DefendingPlayerControls,
     /// `BlockingPredicate`
     Blocking,
     /// `BlockedPredicate`: an attacking creature that's blocked (`Permanent.isBlocked`)
@@ -944,6 +948,13 @@ pub enum Trigger {
         #[serde(default)]
         filter: Filter,
         who: String,
+    },
+    /// while this card is in `zone` ("graveyard" or "exile"), a card of `filter` is put into `who`'s graveyard from anywhere
+    PutIntoGraveyardAllInZone {
+        #[serde(default)]
+        filter: Filter,
+        who: String,
+        zone: String,
     },
     /// you discard one or more cards of the filter (`DiscardOneOrMoreCardsTriggeredAbility`, `DISCARDED_CARDS`): X is
     /// how many
@@ -1985,6 +1996,10 @@ pub enum Condition {
         cmp: Cmp,
         n: i32,
     },
+    /// `AdamantCondition.COLORLESS`: at least `n` colorless mana was spent to cast the source
+    ColorlessManaSpent {
+        n: u32,
+    },
     /// `ProwlAbility`: you dealt combat damage to a player this turn with a creature sharing a subtype with source
     Prowl,
     /// `PairedCondition`: whether this permanent is paired via soulbond
@@ -2820,6 +2835,10 @@ pub enum EffectDef {
         sides: i32,
         #[serde(default)]
         table: Vec<DieTableEntry>,
+        #[serde(default)]
+        modifier: Option<Amount>,
+        #[serde(default)]
+        ignore_lowest: u32,
     },
     /// `FractalToken.getEffect`: `amount` 0/0 Fractal tokens, then `value` +1/+1 counters on each one made
     FractalTokenEffect {
@@ -3647,6 +3666,8 @@ pub enum EffectDef {
         #[serde(default)]
         sacrifice_filter: Option<Filter>,
     },
+    /// `TargetsHaveToTargetPermanentIfAbleEffect`: opponents must target a Flagbearer if able
+    TargetsHaveToTargetPermanentIfAbleEffect,
     /// `CastFromGraveyardOnceDuringEachOfYourTurnAbility`'s effect: once during each of your turns, you may cast a
     /// spell of the filter from your graveyard
     CastFromGraveyardOnceEffect {
@@ -5823,6 +5844,14 @@ pub enum EffectDef {
     EvolveEffect,
     /// a regeneration shield on the source until end of turn
     RegenerateSourceEffect,
+    /// regenerate {this}; when it regenerates this way, fire a reflexive trigger (`RegenerateSourceWithReflexiveEffect`)
+    RegenerateSourceWithReflexiveEffect {
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        copy_targets: bool,
+        #[serde(default)]
+        rule: String,
+    },
     /// Greasefang: the target Vehicle card returns with haste, back to hand at the next end step
     GreasefangOkibaBossEffect,
     /// pay `cost` any number of times, then `effects` with X the times paid (a reflexive trigger with that rule)
@@ -6165,6 +6194,9 @@ pub struct SpellDef {
     /// `Modes.setMaxPawPrints`: pawprint budget across chosen modes (Season of the Bold)
     #[serde(default)]
     pub max_paw_prints: u32,
+    /// `getModes().setChooseController(TargetController.OPPONENT)`: an opponent chooses the spell's modes
+    #[serde(default)]
+    pub opponent_chooses_modes: bool,
     /// `Modes.setMayChooseSameModeMoreThanOnce`: the same mode can be chosen multiple times
     #[serde(default)]
     pub repeat_modes: bool,

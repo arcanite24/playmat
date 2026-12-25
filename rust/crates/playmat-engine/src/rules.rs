@@ -7657,7 +7657,8 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 let can_end = modes.len() >= min && (max_paws == 0 || paws_used <= max_paws);
                 game.mode_prompt =
                     Some(crate::state::ModePrompt { selected: modes.len(), min, max, can_end, max_paws, paws_used });
-                let answer = ask(game, d, seat, &Query::ChooseMode { modes: available.clone() });
+                let mode_chooser = if def.spell.opponent_chooses_modes { game.opponent(seat) } else { seat };
+                let answer = ask(game, d, mode_chooser, &Query::ChooseMode { modes: available.clone() });
                 game.mode_prompt = None;
                 match answer {
                     Answer::Mode(k) if available.contains(&k) => {
@@ -12455,6 +12456,22 @@ pub fn possible_targets(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
     {
         objs.retain(|o| game.obj(*o).zone != Zone::Graveyard);
     }
+    if !game.choosing_player
+        && !objs.is_empty()
+        && target_counts(def) == (1, 1)
+        && game.any_static(|g, src, e| {
+            matches!(e, EffectDef::TargetsHaveToTargetPermanentIfAbleEffect) && g.obj(src).controller != seat
+        })
+    {
+        let flagbearers: Vec<ObjId> = objs
+            .iter()
+            .copied()
+            .filter(|o| game.obj(*o).zone == Zone::Battlefield && game.has_subtype(*o, "Flagbearer"))
+            .collect();
+        if !flagbearers.is_empty() {
+            objs = flagbearers;
+        }
+    }
     (players, objs)
 }
 
@@ -12889,6 +12906,10 @@ fn mill_cards(game: &mut Game, seat: Seat, n: usize) -> Vec<ObjId> {
     note(game, EventKind::Milled, Some(seat), None, None, top.len() as i32);
     for &c in &top {
         game.move_to(c, Zone::Graveyard);
+        if game.obj(c).zone == Zone::Graveyard {
+            let zcc = game.obj(c).zcc;
+            game.milled_this_turn.push((c, zcc));
+        }
     }
     if !top.is_empty() {
         let sources = game.trigger_sources();
@@ -20666,8 +20687,14 @@ fn apply_each_effect(
                 }
             }
             // `PlayerImpl.rollDieResult`: one die, `RandomUtil.nextInt(sides) + 1`; the first row it falls in
-            EffectDef::RollDieWithResultTableEffect { sides, table } => {
-                let result = roll_die(game, controller, *sides, source.0);
+            EffectDef::RollDieWithResultTableEffect { sides, table, modifier, ignore_lowest } => {
+                let mut result = roll_die(game, controller, *sides, source.0);
+                for _ in 0..*ignore_lowest {
+                    result = result.max(roll_die(game, controller, *sides, source.0));
+                }
+                if let Some(m) = modifier {
+                    result += v!(m);
+                }
                 if crate::log::kept(game) {
                     let from = format!(" (source: {})", crate::log::object(game, source.0));
                     crate::log::inform(
@@ -20852,6 +20879,7 @@ fn apply_each_effect(
             | EffectDef::CastFromHandWithoutPayingManaCostEffect { .. }
             | EffectDef::WubrgInsteadEffect
             | EffectDef::CantPayLifeOrSacrificeEffect { .. }
+            | EffectDef::TargetsHaveToTargetPermanentIfAbleEffect
             | EffectDef::PlayWithTheTopCardRevealedEffect { .. }
             | EffectDef::GevScaledScorchEntersEffect
             | EffectDef::LovestruckBeastEffect
@@ -22536,6 +22564,18 @@ fn apply_each_effect(
                 let (me, zcc) = source;
                 if game.obj(me).zone == Zone::Battlefield && game.obj(me).zcc == zcc {
                     game.obj_mut(me).regen_shields += 1;
+                }
+            }
+            EffectDef::RegenerateSourceWithReflexiveEffect { effects, copy_targets, rule } => {
+                let (me, zcc) = source;
+                if game.obj(me).zone == Zone::Battlefield && game.obj(me).zcc == zcc {
+                    game.obj_mut(me).regen_shields += 1;
+                    let (tgs, zccs) = if *copy_targets {
+                        (item.targets.clone(), item.target_zcc.clone())
+                    } else {
+                        (Vec::new(), Vec::new())
+                    };
+                    game.regen_reflexives.push((me, zcc, controller, effects.clone(), tgs, zccs, rule.clone()));
                 }
             }
             // return the Vehicle card; it gains haste, and goes back to your hand at the beginning of the next end step
@@ -28242,6 +28282,27 @@ fn regenerate(game: &mut Game, id: ObjId) -> bool {
         o.blocks = 0;
         (a, std::mem::take(&mut o.blocking))
     };
+    let id_zcc = game.obj(id).zcc;
+    if let Some(pos) = game.regen_reflexives.iter().position(|r| r.0 == id && r.1 == id_zcc) {
+        let (_, zcc, ctrl, effects, targets, target_zcc, rule) = game.regen_reflexives.remove(pos);
+        let delayed = Delayed {
+            rule,
+            sacrifice: Vec::new(),
+            warp_exile: Vec::new(),
+            effects,
+            source_zcc: zcc,
+            fixed: Vec::new(),
+            return_tapped: Vec::new(),
+            targets: Vec::new(),
+            condition: None,
+        };
+        game.pending.push(StackItem {
+            delayed: Some(Arc::new(delayed)),
+            targets,
+            target_zcc,
+            ..StackItem::spell(id, ctrl)
+        });
+    }
     let blockers = std::mem::take(&mut game.obj_mut(id).blocked_by);
     if attacking {
         for b in blockers {
@@ -34598,6 +34659,8 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.attacked_this_turn.clear();
     game.p1p1_put_this_turn.clear();
     game.discarded_this_turn.clear();
+    game.milled_this_turn.clear();
+    game.regen_reflexives.clear();
     if !game.all_basics_until_eot.is_empty() {
         game.all_basics_until_eot.clear();
         game.update_guildpact();
