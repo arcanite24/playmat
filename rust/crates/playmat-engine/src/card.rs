@@ -3846,6 +3846,9 @@ pub enum EffectDef {
         /// Bolas's Citadel: a spell cast this way costs life equal to its mana value rather than its mana cost
         #[serde(default)]
         pay_life: bool,
+        /// Mikey & Don, Party Planners: a creature spell cast this way enters with an additional +1/+1 counter
+        #[serde(default)]
+        plus_one_counter: bool,
     },
     /// `CastFromHandWithoutPayingManaCostEffect`: you may cast spells of the filter (from your hand with
     /// `from_hand`) without paying their mana costs (Omniscience): an alternative cost of yours

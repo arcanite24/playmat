@@ -4040,7 +4040,7 @@ fn top_of_library_permits(game: &Game, seat: Seat, id: ObjId, face: &CardDef) ->
             EffectDef::ConditionalAsThoughEffect { effect, condition } => (&**effect, Some(condition)),
             e => (e, None),
         };
-        if let EffectDef::PlayFromTopOfLibraryEffect { filter, pay_life } = inner {
+        if let EffectDef::PlayFromTopOfLibraryEffect { filter, pay_life, .. } = inner {
             if g.obj(src).controller == seat
                 && condition.is_none_or(|c| g.condition_holds(Some(c), seat, src))
                 && face_matches(g, filter, seat, src, id, face)
@@ -4318,6 +4318,18 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
     };
     let chosen_source = sources.get(k).copied();
     let life = permits.iter().any(|(s, l)| Some(*s) == chosen_source && *l);
+    let plus_one_counter = chosen_source.is_some_and(|cs| {
+        game.obj(cs).def.abilities.iter().any(|a| match a {
+            AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
+                EffectDef::PlayFromTopOfLibraryEffect { plus_one_counter: true, .. } => true,
+                EffectDef::ConditionalAsThoughEffect { effect, .. } => {
+                    matches!(**effect, EffectDef::PlayFromTopOfLibraryEffect { plus_one_counter: true, .. })
+                }
+                _ => false,
+            }),
+            _ => false,
+        })
+    });
     let way = chosen_source.and_then(|cs| ways.iter().find(|(s, _)| *s == cs).map(|(_, w)| w.clone()));
     match play {
         LibraryPlay::Land | LibraryPlay::Back => {
@@ -4355,6 +4367,10 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
             if !cast(game, d, seat, id) {
                 *game = before;
                 return;
+            }
+            if plus_one_counter && game.obj(id).zone == Zone::Stack && game.obj(id).is(CardType::Creature) {
+                let zcc = game.obj(id).zcc;
+                game.enter_counters.push((id, zcc, 1));
             }
             if let Some(cs) = chosen_source.filter(|_| way.is_some()) {
                 let _ = cards::cast_this_way(game, d, seat, cs, id);
@@ -4722,6 +4738,21 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                             })
                             .unwrap_or(1);
                         (i, Mana::of(*color, *amount * times as u32), a.mana_kind())
+                    }
+                    // Gemstone Array: `getNetMana` counts every counter it can remove
+                    AbilityDef::AnyColorManaAbility { amount, cost, no_tap: true, .. }
+                        if cost.iter().any(|c| matches!(c, CostDef::RemoveCountersSourceCost { .. })) =>
+                    {
+                        let times = cost
+                            .iter()
+                            .find_map(|c| match c {
+                                CostDef::RemoveCountersSourceCost { counter } if counter.amount > 0 => {
+                                    Some((o.counter(&counter.name).max(0) / counter.amount).max(1) as u32)
+                                }
+                                _ => None,
+                            })
+                            .unwrap_or(1);
+                        (i, Mana { colored: [*amount * times; 5], ..Mana::default() }, a.mana_kind())
                     }
                     // Ashnod's Altar / Krark-Clan Ironworks: `getNetMana` counts every matching permanent it can sacrifice
                     AbilityDef::ColorlessManaAbility { amount, cost, no_tap: true, .. }
@@ -13181,18 +13212,31 @@ fn search_library(
     max: usize,
     source: ObjId,
 ) -> Option<Vec<ObjId>> {
+    search_library_of(game, d, seat, seat, filter, min, max, source)
+}
+
+fn search_library_of(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    owner: Seat,
+    filter: &crate::card::Filter,
+    min: usize,
+    max: usize,
+    source: ObjId,
+) -> Option<Vec<ObjId>> {
     // `SEARCH_LIBRARY` replaced: the search doesn't happen (Ashiok, Dream Render)
-    if cards::cant_search_library(game, seat, seat, source) {
+    if cards::cant_search_library(game, seat, owner, source) {
         return Some(Vec::new());
     }
-    let mut shown = game.player(seat).library.clone();
+    let mut shown = game.player(owner).library.clone();
     // `SEARCH_LIBRARY`'s amount (Aven Mindcensor): only the top cards are searched
-    if let Some(n) = cards::search_limit(game, seat, seat) {
+    if let Some(n) = cards::search_limit(game, seat, owner) {
         shown.truncate(n);
     }
     shown.sort_by(|a, b| game.obj(*a).name().cmp(game.obj(*b).name()));
     game.searching = Some((shown, Vec::new()));
-    let chosen = search_library_cards(game, d, seat, filter, min, max, source);
+    let chosen = search_library_cards_of(game, d, seat, owner, filter, min, max, source);
     game.searching = None;
     chosen
 }
@@ -13206,8 +13250,21 @@ fn search_library_cards(
     max: usize,
     source: ObjId,
 ) -> Option<Vec<ObjId>> {
-    let mut library = game.player(seat).library.clone();
-    if let Some(n) = cards::search_limit(game, seat, seat) {
+    search_library_cards_of(game, d, seat, seat, filter, min, max, source)
+}
+
+fn search_library_cards_of(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    owner: Seat,
+    filter: &crate::card::Filter,
+    min: usize,
+    max: usize,
+    source: ObjId,
+) -> Option<Vec<ObjId>> {
+    let mut library = game.player(owner).library.clone();
+    if let Some(n) = cards::search_limit(game, seat, owner) {
         library.truncate(n);
     }
     let possible: Vec<ObjId> =
@@ -28954,11 +29011,20 @@ fn apply_each_effect(
                         _ => controller,
                     },
                 };
-                let lib = game.player(target_p).library.clone();
-                let max = (*amount as usize).min(lib.len());
+                let lib_len = game.player(target_p).library.len();
+                let max = (*amount as usize).min(lib_len);
                 let min = if *up_to { 0 } else { max };
                 if max > 0 {
-                    let Some(chosen) = choose_cards(game, d, controller, &lib, &lib, min, max, "exile") else {
+                    let Some(chosen) = search_library_of(
+                        game,
+                        d,
+                        controller,
+                        target_p,
+                        &crate::card::Filter::default(),
+                        min,
+                        max,
+                        source.0,
+                    ) else {
                         return;
                     };
                     for c in chosen {

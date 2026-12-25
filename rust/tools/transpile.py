@@ -3868,7 +3868,7 @@ class Translator:
             cname = COUNTERS[m.group(1)] if m.group(1) else '+1/+1'
             return {'class': 'DistributeCountersRemoveAtEotEffect', 'counter': cname}
         if re.fullmatch(r'\s*PlayerCanOnlyAttackInDirectionRestrictionEffect\.choiceEffect\(\)\s*', expr):
-            return {'class': 'ChooseModeEffect', 'modes': ['Left', 'Right']}
+            return {'class': 'ChooseModeEffect', 'modes': ['left', 'right']}
         # rummage: `DoIfCostPaid` of drawing a card and a discard cost, by name (Battlefield Scavenger)
         if re.fullmatch(r'\s*new RummageEffect\(\)\s*', expr):
             expr = 'new DoIfCostPaid(new DrawCardSourceControllerEffect(1),new DiscardCardCost())'
@@ -9250,6 +9250,10 @@ class Translator:
             elif (pl := re.fullmatch(r'new PutOnLibrarySourceEffect\((?:true|false),"([^"]*)"\)', canonical(inner))):
                 eff = self.effect(inner)
                 text = pl.group(1)
+            elif (c := re.fullmatch(r'new (\w+)\(\)', canonical(inner))) \
+                    and (stxt := class_static_text(getattr(self, 'source', None), c.group(1))) is not None:
+                eff = self.effect(inner)
+                text = stxt
             else:
                 eff = self.effect(inner)
                 text = ''
@@ -9281,6 +9285,13 @@ class Translator:
                     and (m := re.search(r'\b' + v + r'\s*=[^;]*\.setText\("([^"\\]*)"\)', getattr(self, 'source', None) or '', re.S)):
                 return {'class': 'NextEndStepDelayed', 'effects': [self.vars[v]],
                         'rule': m.group(1).rstrip('.') + '.', 'you': you}
+            if '.setTriggerPhrase("")' in expr \
+                    and (tm := re.fullmatch(r'(new ReturnToBattlefieldUnderOwnerControlTargetEffect\(.*\))\.setText\("([^"\\]*)"\)',
+                                            canonical(args[0].strip()), re.S)) \
+                    and balanced(tm.group(1)):
+                e = self.effect(tm.group(1))
+                return {'class': 'NextEndStepDelayed', 'effects': [e],
+                        'rule': tm.group(2).rstrip('.') + '.', 'you': you}
             e = self.effect(eff_expr)
             return {'class': 'NextEndStepDelayed', 'effects': [e], 'rule': RULE_FROM + phrase + '>', 'you': you}
         if cls == 'GiveManaAbilityAndCastSourceAbility' and len(args) in (1, 2):
@@ -12923,6 +12934,12 @@ CHAPTERS = {'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6}
 
 
 def ability_statement(t, st, added):
+    m = re.fullmatch(r'(\w+)\.addWatcher\(new MikeyAndDonWatcher\(\)\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        for e in t.vars[m.group(1)].get('effects', []):
+            if e.get('class') == 'PlayFromTopOfLibraryEffect':
+                e['plus_one_counter'] = True
+        return True
     # a watcher whose bookkeeping the engine keeps itself (`Game::watch` and the turn counters),
     # or a card-local watcher class whose card's own Rust handler tracks its state
     m = re.fullmatch(r'\w+\.addWatcher\(new (\w+Watcher)\((?:true|false)?\)\)', st)

@@ -6505,6 +6505,22 @@ impl Game {
                 }
                 return format!("{} (up to {n} targets).", rule.trim_end_matches('.'));
             }
+            if let ([EffectDef::DestroyTargetEffect], [crate::card::TargetDef::TargetPermanent { filter, .. }]) =
+                (effects.as_slice(), targets.as_slice())
+            {
+                if let Some(crate::card::Pred::ManaValueX { cmp, ability: true, .. }) =
+                    filter.0.iter().find(|p| matches!(p, crate::card::Pred::ManaValueX { ability: true, .. }))
+                {
+                    let op = match cmp {
+                        crate::card::Cmp::EqualTo => "==",
+                        crate::card::Cmp::OrLess => "<=",
+                        crate::card::Cmp::OrGreater => ">=",
+                        crate::card::Cmp::FewerThan => "<",
+                        crate::card::Cmp::MoreThan => ">",
+                    };
+                    return format!("{} (Mana Value {op} {}).", rule.trim_end_matches('.'), item.x);
+                }
+            }
         }
         let rule = self.that_player_rule(item, rule);
         let rule = if self.has_type(item.card, CardType::Creature) {
