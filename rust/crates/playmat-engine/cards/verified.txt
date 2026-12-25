@@ -2,6 +2,7 @@
 70,000 Light-Years from Home
 A Good Day to Die
 A Jedi's Fervor
+A Killer Among Us
 A Little Chat
 A Realm Reborn
 A Tale for the Ages
@@ -2775,6 +2776,7 @@ Blood Seeker
 Blood Servitor
 Blood Spatter Analysis
 Blood Speaker
+Blood Sun
 Blood Tithe
 Blood Tribute
 Blood Tyrant
@@ -3492,6 +3494,7 @@ Brotherhood Headquarters
 Brotherhood Outcast
 Brotherhood Patriarch
 Brotherhood Regalia
+Brotherhood Scribe
 Brotherhood Spy
 Brotherhood Vertibird
 Brotherhood's End
@@ -3609,6 +3612,7 @@ Burning-Fist Minotaur
 Burning-Rune Demon
 Burning-Tree Bloodscale
 Burning-Tree Emissary
+Burning-Tree Shaman
 Burning-Tree Vandal
 Burning-Yard Trainer
 Burnished Hart
@@ -5304,6 +5308,7 @@ Corrupted Resolve
 Corrupted Roots
 Corrupted Zendikon
 Corrupting Licid
+Corruption of Towashi
 Corsair Captain
 Corsairs of Umbar
 Coruscation Mage
@@ -9967,6 +9972,7 @@ Forum Necroscribe
 Forum of Amity
 Fossil Find
 Foster
+Foul Emissary
 Foul Familiar
 Foul Imp
 Foul Orchard
@@ -13597,6 +13603,7 @@ Inspirited Vanguard
 Instant Ramen
 Instigator
 Instigator Gang
+Instill Energy
 Instill Furor
 Instill Infection
 Instrument of the Bards
@@ -14592,6 +14599,7 @@ Kels, Fight Fixer
 Kelsien, the Plague
 Kelsinko Ranger
 Kemba's Banner
+Kemba's Legion
 Kemba's Skyguard
 Kemba, Kha Enduring
 Kemba, Kha Regent
@@ -14645,6 +14653,7 @@ Kheru Spellsnatcher
 Khorvath Brightflame
 Khorvath's Fury
 Ki-Adi-Mundi
+Kianne, Corrupted Memory
 Kianne, Dean of Substance
 Kibo, Uktabi Prince
 Kick in the Door
@@ -14867,6 +14876,7 @@ Knight of the Tusk
 Knight of the White Orchid
 Knight's Pledge
 Knight-Captain of Eos
+Knight-Errant of Eos
 Knighted Myr
 Knightfisher
 Knighthood
@@ -17429,6 +17439,7 @@ Moderation
 Modify Memory
 Mog, Moogle Warrior
 Mogg Alarm
+Mogg Assassin
 Mogg Bombers
 Mogg Cannon
 Mogg Conscripts
@@ -20795,6 +20806,7 @@ Queen's Agent
 Queen's Bay Paladin
 Queen's Bay Soldier
 Queen's Commission
+Queen's Diamond
 Quench
 Quenchable Fire
 Quest for Ancient Secrets
@@ -25952,6 +25964,7 @@ Steeling Stance
 Steelshaper Apprentice
 Steelshaper's Gift
 Steelswarm Operator
+Steely Resolve
 Steeple Creeper
 Steeple Roc
 Steer Clear
@@ -26038,6 +26051,7 @@ Stitched Drake
 Stitched Mangler
 Stitcher Geralf
 Stitcher's Apprentice
+Stitcher's Graft
 Stitcher's Supplier
 Stitchwing Skaab
 Stock Up
@@ -26794,6 +26808,7 @@ Sylvan Basilisk
 Sylvan Bounty
 Sylvan Brushstrider
 Sylvan Caryatid
+Sylvan Echoes
 Sylvan Hierophant
 Sylvan Messenger
 Sylvan Might
@@ -29592,6 +29607,7 @@ Vanguard Suppressor
 Vanguard of Brimaz
 Vanguard of the Restless
 Vanguard of the Rose
+Vanguard's Shield
 Vanille, Cheerful l'Cie
 Vanish from Sight
 Vanish into Eternity
@@ -30413,6 +30429,7 @@ Wall of Shards
 Wall of Shields
 Wall of Souls
 Wall of Spears
+Wall of Stolen Identity
 Wall of Stone
 Wall of Swords
 Wall of Tanglecord
@@ -31638,6 +31655,7 @@ Zealous Lorecaster
 Zealous Persecution
 Zealous Strike
 Zebra Unicorn
+Zedruu the Greathearted
 Zegana, Utopian Speaker
 Zektar Shrine Expedition
 Zell Dincht
