@@ -4808,16 +4808,16 @@ impl Game {
     /// that's gone keeps its index
     fn remap_abilities(&mut self, id: ObjId, map: &[Option<usize>]) {
         let moved = |i: usize| map.get(i).copied().flatten().unwrap_or(i);
-        let on_stack = self.stack.iter().any(|t| t.card == id && t.ability.is_some());
+        let on_stack = self.stack.iter().any(|t| t.card == id && t.ability.is_some() && t.def.is_none());
         if on_stack {
             for t in Arc::make_mut(&mut self.stack).iter_mut() {
-                if let (true, Some((i, z))) = (t.card == id, t.ability) {
+                if let (true, Some((i, z)), true) = (t.card == id, t.ability, t.def.is_none()) {
                     t.ability = Some((moved(i), z));
                 }
             }
         }
         for t in self.pending.iter_mut() {
-            if let (true, Some((i, z))) = (t.card == id, t.ability) {
+            if let (true, Some((i, z)), true) = (t.card == id, t.ability, t.def.is_none()) {
                 t.ability = Some((moved(i), z));
             }
         }
