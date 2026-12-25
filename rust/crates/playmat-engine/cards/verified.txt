@@ -1569,6 +1569,7 @@ Augury Owl
 Augury Raven
 Augusta, Order Returned
 Aunt May
+Auntie Blyte, Bad Influence
 Auntie Ool, Cursewretch
 Auntie's Hovel
 Auntie's Sentence
@@ -2347,6 +2348,7 @@ Beregond of the Guard
 Berg Strider
 Berserk
 Berserk Murlodont
+Berserker's Frenzy
 Berserkers of Blood Ridge
 Berserkers' Onslaught
 Berta, Wise Extrapolator
@@ -2442,6 +2444,7 @@ Biorhythm
 Bioshift
 Biosynthic Burst
 Biotech Specialist
+Biotransference
 Biovisionary
 Biowaste Blob
 Birchlore Rangers
@@ -3184,11 +3187,13 @@ Bounty Sniper
 Bounty Spotter
 Bounty of Might
 Bounty of Skemfar
+Bounty of the Hunt
 Bounty of the Luxa
 Bovine Intervention
 Bow of Nylea
 Bower Passage
 Box of Free-Range Goblins
+Boxing Ring
 Brace for Impact
 Brackish Blunder
 Brackish Trudge
@@ -5762,6 +5767,7 @@ Cursed Courtier
 Cursed Flesh
 Cursed Land
 Cursed Minotaur
+Cursed Mirror
 Cursed Monstrosity
 Cursed Rack
 Cursed Recording
@@ -5813,6 +5819,7 @@ Cyclopean Giant
 Cyclopean Mummy
 Cyclopean Snare
 Cyclops Electromancer
+Cyclops Gladiator
 Cyclops Superconductor
 Cyclops Tyrant
 Cyclops of Eternal Fury
@@ -5914,6 +5921,7 @@ Daraja Griffin
 Darba
 Daredevil Dragster
 Daredevil's Billy Club
+Daredevil, Fearless Fighter
 Daredevil, Man Without Fear
 Daretti, Ingenious Iconoclast
 Daretti, Rocketeer Engineer
@@ -6686,6 +6694,7 @@ Diamond City
 Diamond Faerie
 Diamond Kaleidoscope
 Diamond Knight
+Diamond Lion
 Diamond Mare
 Diamond Pick-Axe
 Diamond Valley
@@ -7250,6 +7259,7 @@ Drannith Magistrate
 Drannith Ruins
 Drannith Stinger
 Drastic Revelation
+Draugr Necromancer
 Draugr Recruiter
 Draugr Thought-Thief
 Draugr's Helm
@@ -8532,6 +8542,7 @@ Everglove Courier
 Everlasting Torment
 Evernight Shade
 Everquill Phoenix
+Evershrike
 Evershrike's Gift
 Everybody Lives!
 Everything Pizza
@@ -10413,6 +10424,7 @@ Genemorph Imago
 General Chang, Cold Warrior
 General Ferrous Rokiric
 General Grievous
+General Hux
 General Jarkeld
 General Kreat, the Boltbringer
 General Kudro of Drannith
@@ -11271,6 +11283,7 @@ Gorilla Berserkers
 Gorilla Chieftain
 Gorilla Pack
 Gorilla Shaman
+Gorilla Titan
 Gorilla War Cry
 Gorilla Warrior
 Goring Ceratops
@@ -12167,6 +12180,7 @@ Heap Gate
 Heaped Harvest
 Heart Sliver
 Heart Warden
+Heart Wolf
 Heart of Light
 Heart of Ramos
 Heart of Yavimaya
@@ -12207,6 +12221,7 @@ Heartwood Treefolk
 Heat Ray
 Heat Shimmer
 Heat Stroke
+Heat Wave
 Heat of Battle
 Heated Argument
 Heated Debate
@@ -13884,6 +13899,7 @@ Jamie McCrimmon
 Jamuraan Lion
 Jan Jansen, Chaos Crafter
 Jandor's Saddlebags
+Jandor, Fortuned Traveler
 Jangling Automaton
 Jango Fett
 Janjeet Sentry
@@ -14547,6 +14563,7 @@ Kiln Fiend
 Kiln Walker
 Kilnmouth Dragon
 Kilo, Apogee Mind
+Kimahri, Valiant Guardian
 Kimoyo Beads
 Kin-Tree Invocation
 Kin-Tree Nurturer
@@ -14689,6 +14706,7 @@ Kjeldoran Skyknight
 Kjeldoran War Cry
 Kjeldoran Warrior
 Klauth's Will
+Klauth, Unrivaled Ancient
 Klaw, Sonic Subjugator
 Klingon Strike Force
 Klothys's Design
@@ -15966,6 +15984,7 @@ Lutri, the Spellchaser
 Lux Artillery
 Lux Cannon
 Luxa River Shrine
+Luxior, Giada's Gift
 Luxknight Breacher
 Luxurious Libation
 Luxurious Locomotive
@@ -16011,6 +16030,7 @@ Mace Windu
 Mace of the Valiant
 Macetail Hystrodon
 Machinate
+Machine God's Effigy
 Machine Man, Model X-51
 Machine Over Matter
 Machinesmith Automaton
@@ -18631,6 +18651,7 @@ Odious Trow
 Odric's Outrider
 Odric, Blood-Cursed
 Odric, Lunarch Marshal
+Odric, Master Tactician
 Odunos River Trawler
 Odylic Wraith
 Of Herbs and Stewed Rabbit
@@ -18781,6 +18802,7 @@ On the Trail
 Onakke Javelineer
 Onakke Oathkeeper
 Onakke Ogre
+Once Upon a Time
 Once and Future
 Ondu Champion
 Ondu Cleric
@@ -18820,6 +18842,7 @@ Oona's Gatewarden
 Oona's Grace
 Oona's Prowler
 Oona, Queen of the Fae
+Ooze Flux
 Ooze Garden
 Ooze Patrol
 Ooze Spill
@@ -18902,6 +18925,7 @@ Orchard Strider
 Orchard Warden
 Orcish Artillery
 Orcish Bloodpainter
+Orcish Bowmasters
 Orcish Cannonade
 Orcish Cannoneers
 Orcish Captain
@@ -19829,6 +19853,7 @@ Plague Myr
 Plague Nurse
 Plague Rats
 Plague Reaver
+Plague Sliver
 Plague Spitter
 Plague Spores
 Plague Stinger
@@ -20407,6 +20432,7 @@ Psychic Transfer
 Psychic Venom
 Psychic Vortex
 Psychic Whorl
+Psychogenic Probe
 Psychomancer
 Psychosis Crawler
 Psychotic Episode
@@ -20492,6 +20518,7 @@ Pursue Glory
 Pursue the Past
 Pursued Whale
 Pursuit of Flight
+Pursuit of Knowledge
 Pus Kami
 Push // Pull
 Push the Limit
@@ -21167,6 +21194,7 @@ Realms Uncharted
 Realmwalker
 Realmwright
 Reanimate
+Reap
 Reap Intellect
 Reap What Is Sown
 Reap and Sow
@@ -22305,6 +22333,7 @@ Rule of Law
 Rule of Two
 Rulik Mons, Warren Chief
 Rumble Arena
+Rumbling Aftershocks
 Rumbling Baloth
 Rumbling Crescendo
 Rumbling Rockslide
@@ -22518,6 +22547,7 @@ Sage's Row Denizen
 Sage's Row Savant
 Sage-Eye Avengers
 Sage-Eye Harrier
+Sages of the Anima
 Sagittars' Volley
 Sagu Archer
 Sagu Mauler
@@ -22534,6 +22564,7 @@ Saheeli, Filigree Master
 Saheeli, Jewel of Avishkar
 Saheeli, Radiant Creator
 Saheeli, Sublime Artificer
+Saheeli, the Gifted
 Saheeli, the Sun's Brilliance
 Sai of the Shinobi
 Sai, Master Thopterist
@@ -23668,6 +23699,7 @@ Shapeshifter's Marrow
 Shard Phoenix
 Shard Volley
 Shard of Broken Glass
+Shard of the Nightbringer
 Shard of the Void Dragon
 Sharding Sphinx
 Shardless Agent
@@ -23804,6 +23836,7 @@ Shilgengar, Sire of Famine
 Shimatsu the Bloodcloaked
 Shimian Night Stalker
 Shimian Specter
+Shimmer
 Shimmer Dragon
 Shimmer Myr
 Shimmer of Possibility
@@ -23911,6 +23944,7 @@ Shower of Arrows
 Shower of Coals
 Shower of Sparks
 Showstopper
+Showstopping Surprise
 Shrapnel Blast
 Shrapnel Slinger
 Shred Memory
@@ -24040,6 +24074,7 @@ Sigarda's Vanguard
 Sigarda, Champion of Light
 Sigarda, Font of Blessings
 Sigarda, Heron's Grace
+Sigarda, Host of Herons
 Sigardian Paladin
 Sigardian Priest
 Sigardian Savior
@@ -24620,6 +24655,7 @@ Sliver Overlord
 Sliver Queen
 Sliversmith
 Slobad, Goblin Tinkerer
+Slobad, Iron Goblin
 Slogurk, the Overslime
 Sloppity Bilepiper
 Slow Motion
@@ -25229,6 +25265,7 @@ Spider-Man, To the Rescue
 Spider-Man, Web-Slinger
 Spider-Man, Web-Spinner
 Spider-Mobile
+Spider-Punk
 Spider-Rex, Daring Dino
 Spider-Sense
 Spider-Slayer, Hatred Honed
@@ -26907,6 +26944,7 @@ Tectonic Giant
 Tectonic Hazard
 Tectonic Hellion
 Tectonic Instability
+Tectonic Reformation
 Tectonic Rift
 Tectonic Split
 Teeka's Dragon
@@ -27525,6 +27563,7 @@ The Wandering Emperor
 The Wandering Minstrel
 The Wandering Rescuer
 The War Games
+The War in Heaven
 The Warring Triad
 The Wasp, Janet Van Dyne
 The Wasp, Winsome Avenger
@@ -27793,6 +27832,7 @@ Throes of Chaos
 Thromok the Insatiable
 Throne Warden
 Throne of Bone
+Throne of Eldraine
 Throne of Empires
 Throne of Geth
 Throne of Makindi
@@ -28511,6 +28551,7 @@ Trip Noose
 Trip Up
 Triple Triad
 Triplicate Spirits
+Triplicate Titan
 Triskaidekaphile
 Triskaidekaphobia
 Triskelavus
@@ -29724,6 +29765,7 @@ Violet Pall
 Viper's Kiss
 Viper, Cruel Conspirator
 Viral Drake
+Viral Spawning
 Viridescent Bog
 Viridescent Wisps
 Viridian Acolyte
@@ -30047,6 +30089,7 @@ Wakandan Drone Flock
 Wakandan Royal Guard
 Wakandan Shield Guard
 Wakandan Tusker
+Wake Thrasher
 Wake of Destruction
 Wake of Vultures
 Wake the Dragon
@@ -31062,6 +31105,7 @@ Wormfang Manta
 Wormfang Newt
 Wormfang Turtle
 Wormhole Serpent
+Worms of the Earth
 Wormwood Dryad
 Wormwood Treefolk
 Worn Powerstone
