@@ -1366,6 +1366,8 @@ pub struct Game {
     pub boosts_eoc: Vec<Boost>,
     /// granted abilities lasting until end of combat (`Duration::EndOfCombat`)
     pub grants_eoc: Vec<Grant>,
+    /// granted abilities lasting until end of `seat`'s next turn (`Duration::UntilEndOfYourNextTurn`)
+    pub grants_until_next_eot: Vec<(Seat, u32, Grant)>,
     /// defs replaced until end of combat (`BecomesCreatureSourceEffect(..., Duration::EndOfCombat)`)
     pub eoc_defs: Vec<(ObjId, Arc<CardDef>)>,
     /// triggered abilities waiting to be put on the stack, in the order they triggered
@@ -2194,6 +2196,7 @@ impl Game {
             boosts: Arc::new(Vec::new()),
             boosts_eoc: Vec::new(),
             grants_eoc: Vec::new(),
+            grants_until_next_eot: Vec::new(),
             eoc_defs: Vec::new(),
             pending: Vec::new(),
             at_end_of_combat: Vec::new(),
@@ -3070,6 +3073,8 @@ impl Game {
                 source.is_some_and(|s| self.obj(s).attacking == Some(self.obj(id).controller))
             }
             Pred::Mv { cmp, n } => cmp.holds(o.def.mana_value() as i32, *n),
+            Pred::MvAtMostDynamic { of } => o.def.mana_value() as i32 <= self.value(of, you, source.unwrap_or(id), 0),
+            Pred::Suspended => o.zone == Zone::Exile && o.suspended,
             Pred::Power { cmp, n } => cmp.holds(self.power_toughness(id).0, *n),
             Pred::TotalPowerToughness { n } => {
                 let (p, t) = self.power_toughness(id);
@@ -3175,6 +3180,7 @@ impl Game {
                             .grants
                             .iter()
                             .chain(self.grants_eoc.iter())
+                            .chain(self.grants_until_next_eot.iter().map(|(_, _, g)| g))
                             .any(|g| g.target == id && g.zcc == o.zcc && named(&g.ability)))
                     || (o.zone == Zone::Stack && self.spell_grants(id).iter().any(named))
             }
@@ -3742,6 +3748,7 @@ impl Game {
                 .grants
                 .iter()
                 .chain(self.grants_eoc.iter())
+                .chain(self.grants_until_next_eot.iter().map(|(_, _, g)| g))
                 .any(|g| g.target == id && g.zcc == o.zcc && g.ability == *ab)
             {
                 return true;
@@ -3838,7 +3845,13 @@ impl Game {
         if o.zone != Zone::Battlefield {
             return out;
         }
-        for g in self.grants.iter().chain(self.grants_eoc.iter()).filter(|g| g.target == id && g.zcc == o.zcc) {
+        for g in self
+            .grants
+            .iter()
+            .chain(self.grants_eoc.iter())
+            .chain(self.grants_until_next_eot.iter().map(|(_, _, g)| g))
+            .filter(|g| g.target == id && g.zcc == o.zcc)
+        {
             add(&g.ability, &mut out);
         }
         for (src, src_zcc, tgt, tgt_zcc, ab) in &self.while_tapped_grants {
@@ -4231,6 +4244,7 @@ impl Game {
             .grants
             .iter()
             .chain(self.grants_eoc.iter())
+            .chain(self.grants_until_next_eot.iter().map(|(_, _, g)| g))
             .any(|g| g.target == id && g.zcc == o.zcc && g.ability == *ability)
         {
             return true;
@@ -4903,14 +4917,19 @@ impl Game {
                 AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| f(self, *src, e)),
                 _ => false,
             })
-        }) || self.grants.iter().chain(self.grants_eoc.iter()).any(|g| match &g.ability {
-            // a static ability a resolved effect gave a permanent (backup's)
-            AbilityDef::SimpleStaticAbility { effects, .. } => {
-                let o = self.obj(g.target);
-                o.zone == Zone::Battlefield && o.zcc == g.zcc && effects.iter().any(|e| f(self, g.target, e))
-            }
-            _ => false,
-        })
+        }) || self
+            .grants
+            .iter()
+            .chain(self.grants_eoc.iter())
+            .chain(self.grants_until_next_eot.iter().map(|(_, _, g)| g))
+            .any(|g| match &g.ability {
+                // a static ability a resolved effect gave a permanent (backup's)
+                AbilityDef::SimpleStaticAbility { effects, .. } => {
+                    let o = self.obj(g.target);
+                    o.zone == Zone::Battlefield && o.zcc == g.zcc && effects.iter().any(|e| f(self, g.target, e))
+                }
+                _ => false,
+            })
     }
 
     /// `any_static` for the command zone: the static abilities of emblems

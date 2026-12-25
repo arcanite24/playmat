@@ -3654,6 +3654,12 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
                 false
             }
         }
+        CostDef::SacrificeAttachedCost => game.attached(id).is_some_and(|target| {
+            game.obj(target).zone == Zone::Battlefield
+                && game.obj(target).controller == seat
+                && !cant_be_sacrificed(game, target)
+                && !cant_sacrifice_permanent(game, target)
+        }),
         CostDef::ExileXFromYourGraveCost { .. } => true,
         CostDef::TapVariableTargetCost { .. } => true,
         CostDef::ManaSourceFilterCost { .. }
@@ -3661,7 +3667,9 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         | CostDef::PayLifePerTargetCost { .. }
         | CostDef::CollectEvidenceTargetsTotalMvCost
         | CostDef::OptionalSacrificeTargetCost { .. }
-        | CostDef::ManaChosenColorOnlyCost => true,
+        | CostDef::ManaChosenColorOnlyCost
+        | CostDef::PayEnergyTargetMvCost
+        | CostDef::PayManaTargetMvCost => true,
     }
 }
 
@@ -12114,6 +12122,17 @@ fn pay_cost_att(
             }
             tap(game, target);
         }
+        CostDef::SacrificeAttachedCost => {
+            let Some(target) = game.attached(id) else { return false };
+            if game.obj(target).zone != Zone::Battlefield
+                || game.obj(target).controller != seat
+                || cant_be_sacrificed(game, target)
+                || cant_sacrifice_permanent(game, target)
+            {
+                return false;
+            }
+            sacrifice(game, target);
+        }
         CostDef::TapVariableTargetCost { filter } => {
             let x = game.stack.last().map_or(0, |t| t.x).max(0) as usize;
             if x > 0 {
@@ -13394,7 +13413,9 @@ fn pay_cost_att(
         | CostDef::ManaSourceFilterCost { .. }
         | CostDef::PayLifePerTargetCost { .. }
         | CostDef::CollectEvidenceTargetsTotalMvCost
-        | CostDef::ManaChosenColorOnlyCost => {}
+        | CostDef::ManaChosenColorOnlyCost
+        | CostDef::PayEnergyTargetMvCost
+        | CostDef::PayManaTargetMvCost => {}
         CostDef::ChooseCreatureTypeCost => {
             let q = Query::Choice { message: "Choose a creature type".into(), choices: Vec::new() };
             let chosen = loop {
@@ -13673,6 +13694,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::CollectEvidenceCost { amount } => format!("collect evidence {amount}"),
         CostDef::TapSourceCost => "tap it".into(),
         CostDef::TapAttachedCost => "tap enchanted creature".into(),
+        CostDef::SacrificeAttachedCost => "sacrifice attached permanent".into(),
         CostDef::TapVariableTargetCost { filter } => format!("tap X {}", filter_phrase(filter, 2, false)),
         CostDef::SacrificeAnyNumberCost { filter } => {
             format!("sacrifice any number of {}", filter_phrase(filter, 2, false))
@@ -18765,6 +18787,7 @@ fn refresh_land_types(game: &mut Game) {
         .grants
         .iter()
         .chain(game.grants_eoc.iter())
+        .chain(game.grants_until_next_eot.iter().map(|(_, _, g)| g))
         .filter(|g| {
             grant_is_active(&g.ability)
                 && game.obj(g.target).zone == Zone::Battlefield
@@ -18772,7 +18795,9 @@ fn refresh_land_types(game: &mut Game) {
         })
         .map(|g| (g.target, g.zcc))
         .collect();
-    for g in game.grants.iter().chain(game.grants_eoc.iter()) {
+    for g in
+        game.grants.iter().chain(game.grants_eoc.iter()).chain(game.grants_until_next_eot.iter().map(|(_, _, g)| g))
+    {
         if game.obj(g.target).zone == Zone::Battlefield
             && game.obj(g.target).zcc == g.zcc
             && (grant_is_active(&g.ability) || active_grant_targets.contains(&(g.target, g.zcc)))
@@ -19689,6 +19714,7 @@ fn bind_slot(
                         .flat_map(|i| game.player((who + i) % game.seats()).graveyard.clone())
                         .collect(),
                     Some("battlefield") => game.battlefield.to_vec(),
+                    Some("exile") => game.exile.clone(),
                     _ => return None,
                 }
             };
@@ -23151,11 +23177,21 @@ fn apply_each_effect(
                 // a waterbend cost here is paid as the generic mana it is (`WaterbendCost` is a `GenericManaCost`:
                 // `DoIfCostPaid` asks for the mana only, with no permanents to tap: Waterbending Lesson)
                 let as_mana: Vec<CostDef>;
-                let cost = if cost.iter().any(|c| matches!(c, CostDef::WaterbendCost { .. })) {
+                let cost = if cost.iter().any(|c| {
+                    matches!(
+                        c,
+                        CostDef::WaterbendCost { .. }
+                            | CostDef::PayEnergyTargetMvCost
+                            | CostDef::PayManaTargetMvCost
+                    )
+                }) {
+                    let target_mv = objs.first().map_or(0, |o| game.obj(*o).def.cost.mv() as i32);
                     as_mana = cost
                         .iter()
                         .map(|c| match c {
                             CostDef::WaterbendCost { amount } => CostDef::ManaCost { cost: format!("{{{amount}}}") },
+                            CostDef::PayEnergyTargetMvCost => CostDef::PayEnergyCost { amount: target_mv },
+                            CostDef::PayManaTargetMvCost => CostDef::ManaCost { cost: format!("{{{target_mv}}}") },
                             c => c.clone(),
                         })
                         .collect();
@@ -23345,6 +23381,21 @@ fn apply_each_effect(
                             p.printed_def = Some(p.def.clone());
                         }
                         p.def = Arc::new(def);
+                        continue;
+                    }
+                    if *duration == Duration::UntilEndOfYourNextTurn {
+                        let zcc = game.obj(*o).zcc;
+                        game.grants_until_next_eot.push((
+                            controller,
+                            game.turn,
+                            Grant {
+                                target: *o,
+                                zcc,
+                                ability: (**ability).clone(),
+                                until_end_of_turn: false,
+                                until_turn_of: None,
+                            },
+                        ));
                         continue;
                     }
                     grant(game, *o, ability);
@@ -24039,6 +24090,91 @@ fn apply_each_effect(
             EffectDef::AddCountersSourceCardEffect { counter } => {
                 if counter.amount > 0 {
                     put_counters(game, source.0, &counter.name, counter.amount, controller);
+                }
+            }
+            EffectDef::AssignNoCombatDamageTargetEffect { end_of_combat } => {
+                for &o in &objs {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        game.no_combat_damage.push((o, game.obj(o).zcc, *end_of_combat));
+                    }
+                }
+            }
+            EffectDef::GainControlAllWhileControlledEffect { filter } => {
+                let src_on = game.obj(source.0).zone == Zone::Battlefield && game.obj(source.0).zcc == source.1;
+                if src_on && game.obj(source.0).controller == controller {
+                    let targets: Vec<ObjId> = game
+                        .battlefield
+                        .iter()
+                        .copied()
+                        .filter(|o| game.filter_matches(filter, controller, Some(source.0), *o))
+                        .collect();
+                    for o in targets {
+                        let before = game.obj(o).controller;
+                        let zcc = game.obj(o).zcc;
+                        game.control_changes.push(crate::state::ControlChange {
+                            target: o,
+                            zcc,
+                            to: controller,
+                            before,
+                            until: crate::state::ControlUntil::WhileControlled(source.0, source.1),
+                        });
+                        if before != controller {
+                            set_controller(game, o, controller);
+                        }
+                    }
+                    refresh_control(game);
+                }
+            }
+            EffectDef::BecomesCreatureTypeTargetEffect { subtype } => {
+                for &o in &objs {
+                    if game.obj(o).zone == Zone::Battlefield && !subtype.is_empty() {
+                        let p = game.obj_mut(o);
+                        let mut def = (*p.def).clone();
+                        def.subtypes.retain(|x| crate::card::NON_CREATURE_TYPES.contains(&x.as_str()));
+                        if !def.subtypes.iter().any(|x| x == subtype) {
+                            def.subtypes.push(subtype.clone());
+                        }
+                        if p.printed_def.is_none() {
+                            p.printed_def = Some(p.def.clone());
+                        }
+                        p.def = Arc::new(def);
+                    }
+                }
+            }
+            EffectDef::HideawayPlayOneEffect => {
+                let zone = (source.0, game.obj(source.0).zcc);
+                let cards: Vec<ObjId> = game
+                    .exile
+                    .iter()
+                    .copied()
+                    .filter(|c| game.obj(*c).zone == Zone::Exile && game.obj(*c).exiled_with == Some(zone))
+                    .collect();
+                if !cards.is_empty() {
+                    let Some(chosen) =
+                        choose_cards(game, d, controller, &cards, &cards, 0, 1, "cards to play (in order they're chosen)")
+                    else {
+                        return;
+                    };
+                    for card in chosen {
+                        if game.obj(card).zone != Zone::Exile {
+                            continue;
+                        }
+                        if game.obj(card).is(CardType::Land) {
+                            if game.active != Some(controller)
+                                || game.player(controller).lands_played >= lands_per_turn(game, controller)
+                            {
+                                continue;
+                            }
+                            enter_battlefield(game, d, card, controller, false);
+                            game.player_mut(controller).lands_played += 1;
+                            note(game, EventKind::Land, Some(controller), Some(card), None, 0);
+                        } else {
+                            cast_free(game, d, controller, card);
+                        }
+                        if d.stopped() {
+                            return;
+                        }
+                    }
                 }
             }
             EffectDef::SearchLibraryDistinctSubtypesPutInHandEffect { subtypes, basic_only, reveal } => {
@@ -31084,15 +31220,86 @@ fn apply_each_effect(
                             until_turn_of: None,
                         });
                     } else if *duration == Duration::WhileOnBattlefield {
-                        // for as long as it stays on the battlefield (Flame-Wreathed Phoenix's haste)
-                        let zcc = source.1;
-                        Arc::make_mut(&mut game.grants).push(Grant {
-                            target: source.0,
-                            zcc,
-                            ability: (**ability).clone(),
-                            until_end_of_turn: false,
-                            until_turn_of: None,
-                        });
+                        if matches!(&**ability, AbilityDef::VanishingAbility { .. }) {
+                            let p = game.obj_mut(source.0);
+                            let mut def = (*p.def).clone();
+                            def.abilities.push(AbilityDef::TriggeredAbility {
+                                on: Trigger::StepBegins {
+                                    step: "upkeep".into(),
+                                    who: "you".into(),
+                                    graveyard: false,
+                                    suspended: false,
+                                    command: false,
+                                },
+                                effects: vec![EffectDef::RemoveCounterSourceEffect {
+                                    counter: crate::card::CounterDef { name: "time".into(), amount: 1 },
+                                }],
+                                targets: Vec::new(),
+                                optional: false,
+                                condition: Some(crate::card::Condition::Value {
+                                    of: crate::card::Amount::Of(crate::card::Value::SourceCounters {
+                                        counter: "time".into(),
+                                    }),
+                                    cmp: crate::card::Cmp::OrGreater,
+                                    n: 1,
+                                }),
+                                trigger_condition: None,
+                                set_target_pointer: false,
+                                set_target_pointer_player: false,
+                                limit_per_turn: None,
+                                once_each_turn: false,
+                                modes: Vec::new(),
+                                mode_count: None,
+                                that_player_controls: false,
+                                that_player_name: None,
+                                that_player_owned: false,
+                                check: None,
+                                rule: "At the beginning of your upkeep, if {this} has a time counter on it, remove a time counter from it.".into(),
+                            });
+                            def.abilities.push(AbilityDef::TriggeredAbility {
+                                on: Trigger::LastTimeCounterRemoved,
+                                effects: vec![EffectDef::SacrificeSourceEffect],
+                                targets: Vec::new(),
+                                optional: false,
+                                condition: None,
+                                trigger_condition: None,
+                                set_target_pointer: false,
+                                set_target_pointer_player: false,
+                                limit_per_turn: None,
+                                once_each_turn: false,
+                                modes: Vec::new(),
+                                mode_count: None,
+                                that_player_controls: false,
+                                that_player_name: None,
+                                that_player_owned: false,
+                                check: None,
+                                rule: "When the last time counter is removed from {this}, sacrifice it.".into(),
+                            });
+                            if p.printed_def.is_none() {
+                                p.printed_def = Some(p.def.clone());
+                            }
+                            p.def = Arc::new(def);
+                        } else if matches!(&**ability, AbilityDef::SimpleStaticAbility { effects, .. } if effects.iter().any(|e| matches!(e, EffectDef::SetBasePtEffect { .. }))) {
+                            let ts = game.timestamp();
+                            let p = game.obj_mut(source.0);
+                            let mut def = (*p.def).clone();
+                            def.abilities.push((**ability).clone());
+                            if p.printed_def.is_none() {
+                                p.printed_def = Some(p.def.clone());
+                            }
+                            p.def = Arc::new(def);
+                            p.base_pt_at = ts;
+                        } else {
+                            // for as long as it stays on the battlefield (Flame-Wreathed Phoenix's haste)
+                            let zcc = source.1;
+                            Arc::make_mut(&mut game.grants).push(Grant {
+                                target: source.0,
+                                zcc,
+                                ability: (**ability).clone(),
+                                until_end_of_turn: false,
+                                until_turn_of: None,
+                            });
+                        }
                     }
                 }
             }
@@ -31453,7 +31660,13 @@ fn apply_each_effect(
                 }
             }
             // `GainsChoiceOfAbilitiesEffect`: no choice without a permanent to gain it
-            EffectDef::GainsChoiceOfAbilitiesEffect { abilities, names, source: own, target } => {
+            EffectDef::GainsChoiceOfAbilitiesEffect {
+                abilities,
+                names,
+                source: own,
+                target,
+                until_your_next_upkeep,
+            } => {
                 let mut to = Vec::new();
                 let (src, zcc) = source;
                 if *own && game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
@@ -31482,6 +31695,12 @@ fn apply_each_effect(
                 };
                 for o in to {
                     grant(game, o, &abilities[chosen]);
+                    if *until_your_next_upkeep {
+                        if let Some(g) = Arc::make_mut(&mut game.grants).last_mut() {
+                            g.until_end_of_turn = false;
+                            g.until_turn_of = Some(controller);
+                        }
+                    }
                 }
             }
             EffectDef::AddCardSubTypeTargetEffect { subtype, duration } => {
@@ -34124,6 +34343,11 @@ fn apply_copy_applier(
                 rule: "When the last time counter is removed from {this}, sacrifice it.".into(),
             });
         }
+    }
+    if let Some((proto, full)) = ap.prototype_pt {
+        let pt = if game.obj(id).face_down_card.is_some() { proto } else { full };
+        copy.power = pt;
+        copy.toughness = pt;
     }
     if let Some(n) = &ap.name {
         copy.name = n.clone();
@@ -39325,12 +39549,14 @@ pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
     }
     // Gingerbrute: creatures of a filter can't block it this turn
     let a = game.obj(attacker);
-    if game.grants.iter().chain(game.grants_eoc.iter()).any(|g| {
-        g.target == attacker
-            && g.zcc == a.zcc
-            && matches!(&g.ability, AbilityDef::CantBeBlockedByAbility { filter }
+    if game.grants.iter().chain(game.grants_eoc.iter()).chain(game.grants_until_next_eot.iter().map(|(_, _, g)| g)).any(
+        |g| {
+            g.target == attacker
+                && g.zcc == a.zcc
+                && matches!(&g.ability, AbilityDef::CantBeBlockedByAbility { filter }
                 if game.filter_matches(filter, a.controller, Some(attacker), blocker))
-    }) {
+        },
+    ) {
         return false;
     }
     // Stromkirk Noble: its own "can't be blocked by Humans" (`CantBeBlockedByCreaturesSourceEffect`), or one it
@@ -41042,6 +41268,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     }
     game.boosts_eoc.clear();
     game.grants_eoc.clear();
+    game.grants_until_next_eot.retain(|(s, t, _)| !(game.active == Some(*s) && game.turn > *t));
     for (id, def) in std::mem::take(&mut game.eoc_defs) {
         if game.obj(id).zone == Zone::Battlefield {
             game.obj_mut(id).def = def;
