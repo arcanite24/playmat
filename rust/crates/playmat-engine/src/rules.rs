@@ -16018,7 +16018,14 @@ fn enchanted_loses_all(game: &mut Game) {
         let o = game.obj(*id);
         if let Some((src, zcc, _)) = &o.lost_abilities {
             let s = game.obj(*src);
-            if s.def.has_subtype("Aura")
+            let has_cond_lose = s.def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| {
+                    matches!(e, EffectDef::ConditionalContinuousEffect { effect, .. }
+                        if matches!(**effect, EffectDef::LoseAllAbilitiesAttachedEffect))
+                }),
+                _ => false,
+            });
+            if has_cond_lose
                 && (s.zone != Zone::Battlefield
                     || s.zcc != *zcc
                     || game.attached(*src) != Some(*id)
@@ -22806,7 +22813,7 @@ fn apply_each_effect(
             }
             EffectDef::TapSourceUnlessPaysCostEffect { cost } => {
                 if game.obj(source.0).zone == Zone::Battlefield && game.obj(source.0).zcc == source.1 {
-                    match pay_unless(game, d, controller, source.0, std::slice::from_ref(cost), None) {
+                    match pay_unless(game, d, controller, source.0, std::slice::from_ref(cost.as_ref()), None) {
                         Some(true) => {}
                         Some(false) => tap(game, source.0),
                         None => return,
@@ -34040,7 +34047,7 @@ fn pay_attack_taxes(
                 if !can_pay_cost(game, seat, id, &cost) {
                     return Some(false);
                 }
-                match pay_unless(game, d, seat, id, std::slice::from_ref(&cost), None) {
+                match pay_unless(game, d, seat, id, std::slice::from_ref(cost.as_ref()), None) {
                     Some(true) => {}
                     Some(false) => return Some(false),
                     None => return None,

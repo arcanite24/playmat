@@ -4444,7 +4444,8 @@ class Translator:
         if cls == 'TapSourceUnlessPaysEffect' and len(args) == 2 and args[1].strip() == 'false' and (
                 m := re.fullmatch(r'new PayLifeCost\((\d+)\)', canonical(args[0]))):
             return {'class': 'TapSourceUnlessPaysEffect', 'life': int(m.group(1))}
-        if cls == 'TapSourceUnlessPaysEffect' and len(args) == 2 and args[1].strip() == 'false':
+        if cls == 'TapSourceUnlessPaysEffect' and len(args) == 2 and args[1].strip() == 'false' \
+                and args[0].strip().startswith('new PayEnergyCost('):
             return {'class': 'TapSourceUnlessPaysCostEffect', 'cost': self.cost(args[0])}
         if cls == 'TapSourceUnlessPaysEffect' and len(args) == 1 and (
                 m := re.fullmatch(r'new BeholdCost\(SubType\.(\w+)\)', args[0].strip())):
@@ -5395,7 +5396,8 @@ class Translator:
             return {'class': 'CantBeBlockedByAllThisTurnEffect', 'attacker_filter': self.filter(args[0]),
                     'blocker_filter': self.filter(args[1])}
         if cls == 'SpellsCostModificationThatTargetSourceEffect' and len(args) == 3 \
-                and re.fullmatch(r'-?\d+', args[0].strip()) and args[2].strip() in TARGET_CONTROLLERS:
+                and re.fullmatch(r'-?\d+', args[0].strip()) \
+                and args[2].strip() in ('TargetController.YOU', 'TargetController.ANY'):
             return {'class': 'SpellsCostModTargetingSourceEffect', 'amount': int(args[0].strip()),
                     'filter': self.filter(args[1]), 'who': TARGET_CONTROLLERS[args[2].strip()]}
         if cls == 'ConditionalContinuousEffect' and len(args) == 4 and args[1].strip() != 'null':
@@ -5895,7 +5897,8 @@ class Translator:
         if cls == 'InfoEffect' and len(args) == 1 \
                 and re.fullmatch(r'DevotionCount\.[WUBRG]+\.getReminder\(\)', args[0].strip()):
             return {'class': cls}
-        if cls == 'GainAbilityAllEffect' and len(args) == 4 and re.fullmatch(r'[a-z]\w*', args[3].strip()):
+        if cls == 'GainAbilityAllEffect' and len(args) == 4 and re.fullmatch(r'[a-z]\w*', args[3].strip()) \
+                and args[3].strip() not in ('true', 'false'):
             return {'class': cls, 'ability': self.ability(args[0]), 'duration': self.value('duration', args[1]),
                     'filter': self.filter(args[2]), 'exclude_source': False}
         if cls == 'GainAbilityAllEffect' and len(args) == 4 and args[3].strip().startswith('"'):
@@ -14739,7 +14742,7 @@ def granted_rules(card):
         # the nth granted ability without a text of the rule's: its nth quoted part (Swashbuckler's Whip's two)
         quotes = list(re.finditer(r'"([^"]*)"', rule or ''))
         if not quotes:
-            quotes = list(re.finditer(r"'([^']*)'", rule or ''))
+            quotes = list(re.finditer(r"(?:^|[\s\"])'([^']*:[^']*)'", rule or ''))
         quoted = quotes[nth] if nth < len(quotes) else (quotes[0] if quotes else None)
         cost = [c.get('cost') for x in g.get('effects', []) for c in x.get('cost', [])
                 if isinstance(c, dict) and c.get('class') == 'ManaCost']
