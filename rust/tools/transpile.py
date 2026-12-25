@@ -13274,7 +13274,11 @@ def ability_statement(t, st, added):
         return True
     m_kin = re.fullmatch(r'(\w+)\.addKinshipEffect\((.*)\)', st)
     if m_kin and m_kin.group(1) in t.vars and t.vars[m_kin.group(1)].get('java') == 'KinshipAbility':
-        t.vars[m_kin.group(1)].setdefault('effects', []).extend(t.expand_effects(m_kin.group(2)))
+        effs = t.vars[m_kin.group(1)].get('effects', [])
+        if effs and isinstance(effs[0], dict) and effs[0].get('class') == 'KinshipEffect':
+            effs[0].setdefault('effects', []).extend(t.expand_effects(m_kin.group(2)))
+        else:
+            t.vars[m_kin.group(1)].setdefault('effects', []).extend(t.expand_effects(m_kin.group(2)))
         return True
     m_fc = re.fullmatch(r'(\w+)\.addEffectWon\((.*)\)', st)
     if m_fc and isinstance(t.vars.get(m_fc.group(1)), dict) and t.vars[m_fc.group(1)].get('class') == 'FlipCoinEffect':

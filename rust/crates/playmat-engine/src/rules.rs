@@ -5163,7 +5163,69 @@ fn mana_options(
         || pool.colorless > 0
         || pool.colored.iter().any(|n| *n > 0)
         || !game.player(seat).conditional_pool.is_empty();
+    let mut mana_preview_game = cards::any_replacement(game, cards::EventType::TappedForMana).then(|| game.clone());
     for (id, a) in sources {
+        // `ManaOptions.checkManaReplacementAndTriggeredMana`: apply `TAPPED_FOR_MANA` replacements (Deep Water,
+        // Mana Reflection, Contamination, Damping Sphere, ...) when computing available mana options
+        let a: Vec<(usize, Mana)> = if let Some(scratch) = mana_preview_game.as_mut() {
+            a.into_iter()
+                .map(|(i, m)| {
+                    let ab = &game.obj(id).def.abilities[i];
+                    if !ab.taps_source() || m.total() == 0 {
+                        return (i, m);
+                    }
+                    let is_choose_one = matches!(
+                        ab,
+                        AbilityDef::AnyColorManaAbility { .. }
+                            | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
+                            | AbilityDef::CommanderColorIdentityManaAbility { .. }
+                            | AbilityDef::AnyColorPermanentTypesManaAbility { .. }
+                            | AbilityDef::AnyColorGraveyardCardsManaAbility { .. }
+                            | AbilityDef::AnyColorLandsProduceManaAbility { .. }
+                            | AbilityDef::NykthosShrineToNyxManaAbility { .. }
+                            | AbilityDef::ManaAbility {
+                                make: ManaMake::AnyOneColor { .. }
+                                    | ManaMake::Combination { .. }
+                                    | ManaMake::TwoDifferent,
+                                ..
+                            }
+                            | AbilityDef::ConditionalManaAbility { mana: None, .. }
+                            | AbilityDef::ColorlessManaAbility { any_color_with: Some(_), .. }
+                    );
+                    let replaced = if is_choose_one {
+                        let mut combined = Mana::default();
+                        for c in Color::ALL {
+                            let n = m.colored[c.index()];
+                            if n > 0 {
+                                let r = cards::preview_tapped_for_mana(scratch, seat, id, Mana::of(c, n));
+                                for k in 0..5 {
+                                    combined.colored[k] = combined.colored[k].max(r.colored[k]);
+                                }
+                                combined.colorless = combined.colorless.max(r.colorless);
+                            }
+                        }
+                        if m.colorless > 0 {
+                            let r = cards::preview_tapped_for_mana(
+                                scratch,
+                                seat,
+                                id,
+                                Mana { colorless: m.colorless, ..Mana::default() },
+                            );
+                            for k in 0..5 {
+                                combined.colored[k] = combined.colored[k].max(r.colored[k]);
+                            }
+                            combined.colorless = combined.colorless.max(r.colorless);
+                        }
+                        combined
+                    } else {
+                        cards::preview_tapped_for_mana(scratch, seat, id, m)
+                    };
+                    (i, replaced)
+                })
+                .collect()
+        } else {
+            a
+        };
         // the mana its tapping triggers: one more source each
         let made: Vec<Mana> = a.iter().map(|(_, m)| *m).collect();
         options.extend(tap_for_mana_extra(game, seat, id, &made, true));
@@ -10687,6 +10749,25 @@ fn pay_unless_inner(
     if let Some(c @ CostDef::SacrificeTargetCost { .. }) =
         cost.iter().find(|c| matches!(c, CostDef::SacrificeTargetCost { .. }))
     {
+        if !can_pay_cost(game, payer, id, c) {
+            return Some(false);
+        }
+        let q = Query::YesNo { message: with_pay_reason(capitalize(&cost_text(c)), reason) };
+        let yes = loop {
+            match ask(game, d, payer, &q) {
+                Answer::Bool(b) => break b,
+                Answer::Stop => return None,
+                _ => {}
+            }
+        };
+        let paid = yes && pay_cost(game, d, payer, id, c);
+        if d.stopped() {
+            return None;
+        }
+        return Some(paid);
+    }
+    // pay {E} unless-cost (Electrozoa's `TapSourceUnlessPaysEffect(new PayEnergyCost(1))` and energy ward costs)
+    if let [c @ CostDef::PayEnergyCost { .. }] = cost {
         if !can_pay_cost(game, payer, id, c) {
             return Some(false);
         }
@@ -22901,6 +22982,21 @@ fn apply_each_effect(
                     source.0,
                 ));
             }
+            EffectDef::ChooseModeEffect { modes } => {
+                let message = format!("{}? ({})", modes.join(" or "), game.obj(source.0).name());
+                let q = Query::Choice { message, choices: modes.clone() };
+                let chosen = loop {
+                    match ask(game, d, controller, &q) {
+                        Answer::Text(t) if modes.contains(&t) => break t,
+                        Answer::Stop => return,
+                        _ => {}
+                    }
+                };
+                let o = game.obj_mut(source.0);
+                o.marks.retain(|m| !m.starts_with("mode:"));
+                o.marks.push(format!("mode:{chosen}"));
+                o.add_info("_modeChoice", &format!("Chosen mode: {}", chosen));
+            }
             EffectDef::TapSourceUnlessPaysCostEffect { cost } => {
                 if game.obj(source.0).zone == Zone::Battlefield && game.obj(source.0).zcc == source.1 {
                     match pay_unless(game, d, controller, source.0, std::slice::from_ref(cost.as_ref()), None) {
@@ -27192,7 +27288,6 @@ fn apply_each_effect(
             | EffectDef::TenaciousUnderdogEffect
             | EffectDef::BoostAllEffect { .. }
             | EffectDef::ChooseBasicLandTypeEffect
-            | EffectDef::ChooseModeEffect { .. }
             | EffectDef::CavernOfSoulsCantCounterEffect
             | EffectDef::MultiversalPassagePassageEffect
             | EffectDef::QuantumRiddlerReplacementEffect
@@ -31359,6 +31454,11 @@ fn fire_untapped(game: &mut Game, id: ObjId) {
     let zcc = game.obj(id).zcc;
     game.while_tapped_boosts.retain(|&(src, src_zcc, ..)| !(src == id && src_zcc == zcc));
     game.while_tapped_grants.retain(|(src, src_zcc, ..)| !(*src == id && *src_zcc == zcc));
+    // resolved statics lasting "for as long as {this} / it remains tapped" discard permanently on untap
+    game.card_statics.retain(|r| {
+        !(r.source == id && cards::is_while_source_tapped_static(&r.effect))
+            && !(r.targets.first() == Some(&(Target::Obj(id), zcc)) && cards::is_while_target_tapped_static(&r.effect))
+    });
     let fired = game.triggers([id], |_, _, _, t| matches!(t, Trigger::BecomesUntapped));
     game.pending.extend(fired);
 }
