@@ -38,11 +38,12 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if game.obj(card).zone != Zone::Exile {
         return Some(());
     }
+    let turn = game.turn;
     let card_zcc = {
         let o = game.obj_mut(card);
         o.face_down = true;
         o.exiled_face_down = true;
-        o.foretold_turn = Some(game.turn);
+        o.foretold_turn = Some(turn);
         o.zcc
     };
     if let Ok(handler) = serde_json::from_value::<StaticHandler>(serde_json::json!(PLAY_FORETOLD)) {

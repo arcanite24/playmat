@@ -24,7 +24,7 @@ fn spend(game: &Game, cx: &SpendCx) -> bool {
 }
 
 fn first_outlaw_spell(game: &Game, item: &StackItem) -> bool {
-    let Some(Target::Obj(spell)) = item.targets.first() else {
+    let Some(Target::Obj(spell)) = item.targets.first().and_then(|v| v.first()) else {
         return false;
     };
     if !is_outlaw(game, *spell) {

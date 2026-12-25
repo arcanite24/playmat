@@ -38,7 +38,7 @@ fn set_subtypes(game: &Game, _cx: &StaticCx, id: ObjId) -> Option<Vec<String>> {
 
 /// Sets color to green.
 fn set_color(_game: &Game, _cx: &StaticCx, _id: ObjId) -> Option<(Vec<Color>, bool)> {
-    Some((vec![Color::Green], true))
+    Some((vec![Color::G], true))
 }
 
 /// Sets base power and toughness to 3/3.

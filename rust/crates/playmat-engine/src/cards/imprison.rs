@@ -47,7 +47,7 @@ fn unblock_effect(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Optio
         return Some(());
     }
     let mut blocked_attackers: Vec<ObjId> = Vec::new();
-    for &id in &game.battlefield {
+    for &id in game.battlefield.iter() {
         if game.obj(id).blocked_by.contains(&creature) {
             blocked_attackers.push(id);
         }

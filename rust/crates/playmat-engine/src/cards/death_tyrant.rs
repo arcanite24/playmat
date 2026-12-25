@@ -16,7 +16,7 @@ fn in_combat_step(game: &Game) -> bool {
         Some(
             Step::DeclareAttackers
                 | Step::DeclareBlockers
-                | Step::FirstStrikeDamage
+                | Step::FirstCombatDamage
                 | Step::CombatDamage
                 | Step::EndCombat
         )

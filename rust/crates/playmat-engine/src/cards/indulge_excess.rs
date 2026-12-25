@@ -20,7 +20,7 @@ fn controlled_attacker(game: &Game, item: &StackItem) -> bool {
     game.obj(attacker).controller == item.controller
 }
 
-fn combat_damaging_creatures(game: &Game, you: Seat, _source: ObjId) -> i32 {
+fn combat_damaging_creatures(game: &Game, you: Seat, _source: ObjId, _x: i32) -> i32 {
     let mut seen: Vec<(ObjId, u32)> = Vec::new();
     for d in &game.watch.damage {
         if !d.combat || d.source_controller != you {

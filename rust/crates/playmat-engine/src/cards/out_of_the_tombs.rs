@@ -15,7 +15,7 @@ fn applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
     ev.player == cx.controller && game.player(cx.controller).library.is_empty()
 }
 
-fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, ev: &mut Event) -> Option<bool> {
+fn replace_d(game: &mut Game, d: &mut dyn Decider, _cx: &StaticCx, ev: &mut Event) -> Option<bool> {
     let you = ev.player;
     let gy = game.player(you).graveyard.clone();
     let creatures: Vec<ObjId> = gy.iter().copied().filter(|&id| game.has_type(id, CardType::Creature)).collect();

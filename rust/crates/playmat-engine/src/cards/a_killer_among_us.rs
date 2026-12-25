@@ -4,6 +4,7 @@
 //! type, put three +1/+1 counters on it and it gains deathtouch until end of turn."
 
 use super::*;
+use crate::card::CounterDef;
 
 const SECRET_TYPE_KEY: &str = "AKillerAmongUs.type";
 const SECRET_OWNER_KEY: &str = "AKillerAmongUs.owner";

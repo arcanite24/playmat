@@ -19,7 +19,7 @@ fn spend(game: &Game, cx: &SpendCx) -> bool {
             })
         })
     } else {
-        ManaCost::parse(&game.obj(cx.on).def.cost).ok()
+        Some(game.obj(cx.on).def.cost.clone())
     };
     cost.is_some_and(|mc| {
         mc.colored.iter().any(|&c| c > 0)
