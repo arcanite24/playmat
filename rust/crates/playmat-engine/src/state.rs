@@ -1071,6 +1071,8 @@ pub struct StackItem {
     pub source_transform_count: Option<u32>,
     /// 5-bit WUBRG mask of colored mana spent to pay this activation's cost (`Protective Sphere`)
     pub spent_colors: u8,
+    /// counter name carried by a counter-added trigger (`Bold Plagiarist`)
+    pub counter_name: Option<String>,
 }
 
 /// An ability a resolved effect gave one object.
@@ -1221,6 +1223,7 @@ impl StackItem {
             combat_damager: None,
             source_transform_count: None,
             spent_colors: 0,
+            counter_name: None,
             damaged_player: None,
         }
     }
@@ -1680,6 +1683,14 @@ pub struct Game {
     pub harsh_justice_eot: Vec<(ObjId, Seat)>,
     /// `AladdinsLampEffect`: `(seat, x)` next draw replacement active this turn
     pub aladdins_lamp_eot: Vec<(Seat, usize)>,
+    /// `MagusLuceaKaneTriggeredAbility`: `(source, source_zcc, controller)` next X spell/ability copied this turn
+    pub lucea_kane_eot: Vec<(ObjId, u32, Seat)>,
+    /// `GazeOfPainDelayedTriggeredAbility`: `(source, source_zcc, controller)` active this turn
+    pub gaze_of_pain_eot: Vec<(ObjId, u32, Seat)>,
+    /// `GlyphOfLifeTriggeredAbility`: `(wall_id, wall_zcc, glyph_source, controller)` active this turn
+    pub glyph_of_life_eot: Vec<(ObjId, u32, ObjId, Seat)>,
+    /// `GatherSpecimensReplacementEffect`: controllers taking creatures entering under opponents' control this turn
+    pub gather_specimens_eot: Vec<Seat>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2156,6 +2167,10 @@ pub struct TurnWatch {
     pub played_from_non_hand: Vec<Seat>,
     /// `DesolationWatcher`: seats that tapped a land for mana this turn
     pub tapped_land_for_mana_this_turn: Vec<Seat>,
+    /// `KadenaSlinkingSorcererWatcher`: seats that cast a face-down creature spell this turn
+    pub cast_face_down_creature: Vec<Seat>,
+    /// `SilumgarScavengerExploitedWatcher`: `(creature, zcc)` exploited this turn
+    pub exploited_creatures: Vec<(ObjId, u32)>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2547,6 +2562,10 @@ impl Game {
             active_must_attack_eot: false,
             harsh_justice_eot: Vec::new(),
             aladdins_lamp_eot: Vec::new(),
+            lucea_kane_eot: Vec::new(),
+            gaze_of_pain_eot: Vec::new(),
+            glyph_of_life_eot: Vec::new(),
+            gather_specimens_eot: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -6962,6 +6981,12 @@ impl Game {
                     Some(Step::Untap | Step::Upkeep | Step::Draw | Step::PrecombatMain | Step::BeginCombat)
                 )
             }
+            Condition::EqualPermanentsAsOpponent => {
+                let mine = self.battlefield.iter().filter(|&&o| self.obj(o).controller == you).count();
+                (0..self.seats())
+                    .filter(|&s| s != you && !self.player(s).lost)
+                    .any(|s| self.battlefield.iter().filter(|&&o| self.obj(o).controller == s).count() == mine)
+            }
             Condition::IsStep { step, only_yours } => {
                 self.step.is_some_and(|st| st.name() == step.as_str()) && (!*only_yours || self.active == Some(you))
             }
@@ -7767,6 +7792,12 @@ impl Game {
             EffectDef::SetBasePowerToughnessAttachedEffect { power, toughness } if self.attached(src) == Some(id) => {
                 Some((self.obj(src).attached_at, *power, *toughness))
             }
+            EffectDef::BurdenOfProofEffect
+                if self.attached(src) == Some(id)
+                    && !(self.obj(id).controller == you && self.has_subtype(id, "Detective")) =>
+            {
+                Some((self.obj(src).attached_at, 1, 1))
+            }
             // an Aura's "enchanted … is a 1/1 Frog": its base power and toughness in timestamp order with the others
             EffectDef::BecomesCreatureAttachedEffect { token, .. } if self.attached(src) == Some(id) => {
                 Some((self.obj(src).attached_at, token.power, token.toughness))
@@ -7829,6 +7860,13 @@ impl Game {
             }
             EffectDef::BoostEnchantedEffect { power, toughness } if self.attached(src) == Some(id) => {
                 (self.value(power, you, src, 0), self.value(toughness, you, src, 0))
+            }
+            EffectDef::BurdenOfProofEffect
+                if self.attached(src) == Some(id)
+                    && self.obj(id).controller == you
+                    && self.has_subtype(id, "Detective") =>
+            {
+                (2, 2)
             }
             _ => (0, 0),
         }
@@ -9003,8 +9041,13 @@ impl Game {
             None
         };
         {
+            let keep_counters = !matches!(zone, Zone::Hand | Zone::Library)
+                && self.obj(id).def.abilities.iter().any(|a| {
+                    matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
+                        if effects.iter().any(|e| matches!(e, EffectDef::SkullbriarEffect)))
+                });
             let o = self.obj_mut(id);
-            if zone == Zone::Battlefield && from != Zone::Battlefield {
+            if zone == Zone::Battlefield && from != Zone::Battlefield && !keep_counters {
                 o.counters.clear();
             }
             if zone != Zone::Battlefield {
@@ -9021,9 +9064,11 @@ impl Game {
                     o.convoked.clear();
                 }
                 if from == Zone::Battlefield {
-                    o.lki_counters = std::mem::take(&mut o.counters);
+                    o.lki_counters = if keep_counters { o.counters.clone() } else { std::mem::take(&mut o.counters) };
                 }
-                o.counters.clear();
+                if !keep_counters {
+                    o.counters.clear();
+                }
                 o.attacking = None;
                 o.attacking_pw = None;
                 o.banded_cards.clear();

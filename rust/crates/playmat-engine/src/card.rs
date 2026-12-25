@@ -2080,6 +2080,16 @@ pub enum Trigger {
     OpponentScriesSurveilsOrSearches,
     /// `CurseOfShakenFaithTriggeredAbility`: whenever enchanted player casts a 2nd+ spell this turn or copies a spell
     CurseOfShakenFaith,
+    /// `AshnodTheUncaringTriggeredAbility`: whenever you activate a nonmana ability of an artifact or creature and sacrificed a permanent to activate it
+    AshnodActivatedSacrifice,
+    /// `KeranosGodOfStormsTriggeredAbility`: first card drawn on your turn is a land
+    KeranosDrawLand,
+    /// `KeranosGodOfStormsTriggeredAbility`: first card drawn on your turn is a nonland
+    KeranosDrawNonland,
+    /// `BoldPlagiaristTriggeredAbility`: whenever an opponent puts counters on a creature they control
+    OpponentPutsCountersOnOwnCreature,
+    /// `ParnesseTheSubtleBrushCopySpellTriggeredAbility`: whenever you copy a spell
+    YouCopySpell,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2462,6 +2472,8 @@ pub enum Condition {
     MyTurnBeforeAttackersDeclared,
     /// `BeforeAttackersAreDeclaredCondition`: during beginning, precombat main, or beginning of combat on any turn
     BeforeAttackersDeclared,
+    /// `ChaosLordTriggeredAbility`: you control the same number of permanents as an opponent
+    EqualPermanentsAsOpponent,
     /// `IsStepCondition`: current step matches `step` (and active player is you when `only_yours`)
     IsStep {
         step: String,
@@ -8123,6 +8135,57 @@ pub enum EffectDef {
     StudyHallRiderEffect,
     /// `AladdinsLampEffect`: next time you would draw this turn, look at top X, put all but 1 on bottom randomly, then draw 1
     AladdinsLampEffect,
+    /// Static alternative casting cost (`Aluren`, `Primal Prayers`, `Runeforge Champion`, `Conspiracy Unraveler`, `Weftwalking`, `Nissa, Worldsoul Speaker`)
+    StaticAlternativeCostEffect {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        costs: Vec<CostDef>,
+        #[serde(default)]
+        any_player: bool,
+        #[serde(default)]
+        active_first_spell_only: bool,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `Kadena, Slinking Sorcerer`: first face-down creature spell you cast each turn costs `amount` less
+    KadenaCostReductionEffect {
+        amount: u32,
+    },
+    /// `Pyromancer's Goggles`: when this mana is spent on a red instant or sorcery spell, copy it
+    PyromancersGogglesRiderEffect,
+    /// `Magus Lucea Kane`: next spell or activated ability with X in cost this turn is copied
+    MagusLuceaKaneDelayedEffect,
+    /// `Sunken Palace`: when this mana is spent to cast a spell or activate an ability, copy it
+    SunkenPalaceRiderEffect,
+    /// `Skullbriar, the Walking Grave`: counters remain on `{this}` across zones other than hand or library
+    SkullbriarEffect,
+    /// `Burden of Proof`: attached creature gets +2/+2 if Detective you control, else base PT 1/1
+    BurdenOfProofEffect,
+    /// `ChaosLordEffect`: `{this}` can attack as though it had haste unless it entered this turn
+    AttackAsHasteUnlessEnteredThisTurnEffect,
+    /// `SilumgarScavengerBoostEffect`: `{this}` gains haste until EOT if dying creature was exploited this turn
+    SilumgarScavengerBoostEffect,
+    /// `BoldPlagiaristEffect`: put `item.x` counters of `item.counter_name` on `{this}`
+    AddSameCountersSourceEffect,
+    /// `Gaze of Pain`: this turn, whenever a creature you control attacks unblocked, may deal its power to target creature and assign no combat damage
+    GazeOfPainCreateDelayedEffect,
+    /// `Gaze of Pain` delayed trigger resolution
+    GazeOfPainDamageEffect,
+    /// `Glyph of Life`: this turn, whenever target Wall is dealt damage by an attacking creature, gain that much life
+    GlyphOfLifeCreateDelayedEffect,
+    /// `Rebellion of the Flamekin`: create 3/1 Elemental Shaman token; if won clash (`item.x > 0`), haste until EOT
+    RebellionOfTheFlamekinEffect,
+    /// `Parnesse, the Subtle Brush`: target opponent may copy `item.entering` spell
+    TargetOpponentMayCopySpellEffect,
+    /// `Averna, the Chaos Bloom`: as you cascade, may put a land card from among exiled cards onto battlefield tapped
+    AvernaEffect,
+    /// `Retriever Phoenix`: while in graveyard, may return to battlefield instead of learning
+    RetrieverPhoenixEffect,
+    /// `Gather Specimens`: creatures entering under an opponent's control this turn enter under your control instead
+    GatherSpecimensEffect,
+    /// `Foggy Swamp Visions`: exile target creature cards from graveyards, create token copy of each, sacrifice at next your end step
+    FoggySwampVisionsEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -10000,6 +10063,8 @@ pub enum ManaMake {
     ChoosePlayer { any_color: bool },
     /// each player adds fixed mana (`Yurlok of Scorch Thrash`)
     EachPlayer { colored: [u32; 5], colorless: u32 },
+    /// double each type of unspent mana in controller's mana pool (`Doubling Cube`)
+    DoublePool,
 }
 
 /// An activated ability's parts: rule text, effects, targets, costs, sorcery speed.
@@ -10280,6 +10345,7 @@ impl AbilityDef {
                 ManaMake::ChoosePlayer { any_color: true } => Mana { colored: [1; 5], ..Mana::default() },
                 ManaMake::ChoosePlayer { any_color: false } => Mana { colorless: 1, ..Mana::default() },
                 ManaMake::EachPlayer { colored, colorless } => Mana { colored: *colored, colorless: *colorless },
+                ManaMake::DoublePool => Mana::default(),
             }),
             AbilityDef::ConditionalManaAbility { colorless: true, amount, .. } => {
                 Some(Mana { colorless: *amount, ..Mana::default() })

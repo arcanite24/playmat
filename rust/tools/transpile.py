@@ -1979,7 +1979,8 @@ TEXT_SETTERS = {'setText', 'withTextThatCard', 'withText', 'withShowSacText', 's
                 'setOutcome', 'setRuleAtTheTop', 'withRuleTextReplacement', 'withDurationRuleAtStart', 'withTargetDescription',
                 'withTextOptions', 'setTargetTag', 'setRuleVisible', 'setIdentifier', 'withForceQuotes', 'withQuotes',
                 'withConditionText', 'withConditionTextAtEnd', 'hideCondition', 'setModeTag', 'setOtherwiseText',
-                'addCustomOutcome', 'appendToRule', 'withFirstModeFlavorWord', 'withAdditionalRules', 'withTargetName'}
+                'addCustomOutcome', 'appendToRule', 'withFirstModeFlavorWord', 'withAdditionalRules', 'withTargetName',
+                'setPoolDependant'}
 
 # watchers whose bookkeeping the engine keeps (`Game::watch`, the players' turn counters): adding one to an ability
 # changes nothing the engine reads
@@ -3868,6 +3869,9 @@ class Translator:
             simple_cond = None
             if eff_c == 'new SpectralSearchlightManaEffect()' or (isinstance(eff_v, dict) and eff_v.get('class') == '_ChoosePlayerMana' and eff_v.get('any_color')):
                 return {'class': 'ManaAbility', 'make': {'k': 'choose_player', 'any_color': True},
+                        'cost': cost, 'no_tap': no_tap}
+            if eff_c == 'new DoublingCubeEffect()':
+                return {'class': 'ManaAbility', 'make': {'k': 'double_pool'},
                         'cost': cost, 'no_tap': no_tap}
             if re.fullmatch(r'new VictoryChimesManaEffect\([^)]*\)', eff_c) or (isinstance(eff_v, dict) and eff_v.get('class') == '_ChoosePlayerMana' and not eff_v.get('any_color')):
                 return {'class': 'ManaAbility', 'make': {'k': 'choose_player', 'any_color': False},
@@ -6727,6 +6731,14 @@ class Translator:
                 return {'class': 'PathOfAncestryRiderEffect'}
             if c0 == 'new StudyHallTriggeredAbility()':
                 return {'class': 'StudyHallRiderEffect'}
+            if c0 == 'new MagusLuceaKaneTriggeredAbility()':
+                return {'class': 'MagusLuceaKaneDelayedEffect'}
+            if c0 == 'new SunkenPalaceTriggeredAbility()':
+                return {'class': 'SunkenPalaceRiderEffect'}
+            if c0 == 'new GazeOfPainDelayedTriggeredAbility()':
+                return {'class': 'GazeOfPainCreateDelayedEffect'}
+            if c0 == 'new GlyphOfLifeTriggeredAbility()':
+                return {'class': 'GlyphOfLifeCreateDelayedEffect'}
             if c0 == 'new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new SirensCallDestroyEffect())':
                 return {'class': 'CreateNextEndStepDelayedEffect',
                         'effects': [{'class': 'SirensCallDestroyEffect'}],
@@ -7551,6 +7563,54 @@ class Translator:
             return {'class': 'ProtectiveSphereEffect'}
         if cls == 'AladdinsLampEffect' and not args:
             return {'class': 'AladdinsLampEffect'}
+        if cls == 'AlurenRuleEffect' and not args:
+            return {'class': 'StaticAlternativeCostEffect',
+                    'filter': [CREATURE, {'p': 'mv', 'cmp': 'OR_LESS', 'n': 3}],
+                    'costs': [], 'any_player': True,
+                    'rule': 'Any player may cast creature spells with mana value 3 or less without paying their mana costs'}
+        if cls == 'PrimalPrayersCastEffect' and not args:
+            return {'class': 'StaticAlternativeCostEffect',
+                    'filter': [CREATURE, {'p': 'mv', 'cmp': 'OR_LESS', 'n': 3}],
+                    'costs': [{'class': 'PayEnergyCost', 'amount': 1}],
+                    'rule': 'You may pay {E} rather than pay the mana cost for creature spells you cast with mana value 3 or less'}
+        if cls == 'RuneforgeChampionEffect' and not args:
+            return {'class': 'StaticAlternativeCostEffect',
+                    'filter': [{'p': 'subtype', 's': 'Rune'}],
+                    'costs': [{'class': 'ManaCost', 'cost': '{1}'}],
+                    'rule': 'You may pay {1} rather than pay the mana cost for Rune spells you cast'}
+        if cls == 'ConspiracyUnravelerInsteadEffect' and not args:
+            return {'class': 'StaticAlternativeCostEffect',
+                    'filter': [],
+                    'costs': [{'class': 'CollectEvidenceCost', 'amount': 10}],
+                    'rule': 'You may collect evidence 10 rather than pay the mana cost for spells that you cast'}
+        if cls == 'WeftwalkingEffect' and not args:
+            return {'class': 'StaticAlternativeCostEffect',
+                    'filter': [], 'costs': [], 'any_player': True, 'active_first_spell_only': True,
+                    'rule': 'The first spell each player casts during each of their turns may be cast without paying its mana cost'}
+        if cls == 'NissaWorldsoulSpeakerEffect' and not args:
+            return {'class': 'StaticAlternativeCostEffect',
+                    'filter': [{'p': 'permanent_card'}],
+                    'costs': [{'class': 'PayEnergyCost', 'amount': 8}],
+                    'rule': 'You may pay eight {E} rather than pay the mana cost for permanent spells you cast'}
+        if cls == 'FaceDownSpellsCostReductionControllerEffect' and len(args) == 2 \
+                and args[0].strip() == 'filterFirstFaceDownSpell' and re.fullmatch(r'\d+', args[1].strip()):
+            return {'class': 'KadenaCostReductionEffect', 'amount': int(args[1].strip())}
+        if cls == 'SkullbriarEffect' and not args:
+            return {'class': 'SkullbriarEffect'}
+        if cls == 'BurdenOfProofEffect' and not args:
+            return {'class': 'BurdenOfProofEffect'}
+        if cls == 'ChaosLordEffect' and not args:
+            return {'class': 'AttackAsHasteUnlessEnteredThisTurnEffect'}
+        if cls == 'SilumgarScavengerBoostEffect' and not args:
+            return {'class': 'SilumgarScavengerBoostEffect'}
+        if cls == 'AvernaTheChaosBloomReplacementEffect' and not args:
+            return {'class': 'AvernaEffect'}
+        if cls == 'RetrieverPhoenixEffect' and not args:
+            return {'class': 'RetrieverPhoenixEffect'}
+        if cls == 'GatherSpecimensReplacementEffect' and not args:
+            return {'class': 'GatherSpecimensEffect'}
+        if cls == 'FoggySwampVisionsEffect' and not args:
+            return {'class': 'FoggySwampVisionsEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -14060,6 +14120,40 @@ class Translator:
                     'targets': [{'class': 'TargetPermanent', 'filter': [CREATURE, OPPONENT]}],
                     'optional': False,
                     'rule': "Whenever you clash, tap target creature an opponent controls. If you won, that creature doesn't untap during its controller's next untap step."}
+        if cls == 'AshnodTheUncaringTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'ashnod_activated_sacrifice'},
+                    'effects': [{'class': 'CopyTargetSpellEffect', 'abilities': True}],
+                    'optional': True,
+                    'rule': "Whenever you activate an ability of an artifact or creature that isn't a mana ability, if one or more permanents were sacrificed to activate it, you may copy that ability. You may choose new targets for the copy."}
+        if cls == 'ChaosLordTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'step_begins', 'step': 'Upkeep', 'who': 'You'},
+                    'trigger_condition': {'c': 'equal_permanents_as_opponent'},
+                    'effects': [{'class': 'TargetPlayerGainControlSourceEffect'}],
+                    'optional': False,
+                    'rule': 'At the beginning of your upkeep, target opponent gains control of {this} if the number of permanents is even.'}
+        if cls == 'BoldPlagiaristTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_puts_counters_on_own_creature'},
+                    'effects': [{'class': 'AddSameCountersSourceEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever an opponent puts one or more counters on a creature they control, they put the same number and kind of counters on {this}.'}
+        if cls == 'RebellionOfTheFlamekinTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'clashed', 'only_won': False},
+                    'effects': [{'class': 'DoIfCostPaid',
+                                 'cost': [{'class': 'ManaCost', 'cost': '{1}'}],
+                                 'effect': {'class': 'RebellionOfTheFlamekinEffect'}}],
+                    'optional': False,
+                    'rule': 'Whenever you clash, you may pay {1}. If you do, create a 3/1 red Elemental Shaman creature token. If you won, that token gains haste until end of turn.'}
+        if cls == 'ParnesseTheSubtleBrushCopySpellTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'you_copy_spell'},
+                    'effects': [{'class': 'TargetOpponentMayCopySpellEffect'}],
+                    'targets': [{'class': 'TargetFilteredPlayer', 'min': 0, 'max': 1, 'kind': 'opponent'}],
+                    'optional': False,
+                    'rule': 'Whenever you copy a spell, up to one target opponent may also copy that spell. They may choose new targets for that copy.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -15283,7 +15377,8 @@ def copies_spells_only(card):
                 if any(t.get('e') in ('ability_activated', 'loyalty_activated') for t in on['ts']):
                     mark_abilities(x['effects'])
             # a spell or an ability (`TargetStackObject`): the engine copies whichever it is
-            if x.get('class') == 'CreateNextSpellDelayedEffect' or on.get('e') == 'creature_targeted_by_backup':
+            if x.get('class') == 'CreateNextSpellDelayedEffect' or on.get('e') in (
+                    'creature_targeted_by_backup', 'ashnod_activated_sacrifice'):
                 spell_trigger = True
             if len(targets) == 1 and targets[0].get('class') == 'TargetStackObject':
                 mark_abilities(x['effects'])
@@ -17671,6 +17766,25 @@ def ability_statement(t, st, added):
                           'effects': [{'class': 'CrystallineResonanceCopyEffect'}],
                           'rule': 'Whenever you cycle a card, you may have {this} become a copy of another target permanent until your next turn, except it has this ability.'})
             return True
+        if re.fullmatch(r'new PyromancersGogglesTriggeredAbility\(.*\)', ','.join(args).strip()):
+            if added and added[-1].get('class') == 'RedManaAbility':
+                added[-1].setdefault('effects', []).append({'class': 'PyromancersGogglesRiderEffect'})
+                added.append({'class': 'SimpleStaticAbility', 'java': 'PyromancersGogglesTriggeredAbility',
+                              'effects': []})
+                return True
+        if ','.join(args).strip() == 'new KeranosGodOfStormsTriggeredAbility()':
+            added.append({'class': 'TriggeredAbility', 'java': 'KeranosGodOfStormsTriggeredAbility',
+                          'on': {'e': 'keranos_draw_land'},
+                          'effects': [{'class': 'DrawCardSourceControllerEffect', 'amount': 1}],
+                          'optional': False,
+                          'rule': 'Reveal the first card you draw on each of your turns. Whenever you reveal a land card this way, draw a card.'})
+            added.append({'class': 'TriggeredAbility', 'java': 'KeranosGodOfStormsTriggeredAbility',
+                          'on': {'e': 'keranos_draw_nonland'},
+                          'effects': [{'class': 'DamageTargetEffect', 'amount': 3}],
+                          'targets': [{'class': 'TargetAnyTarget'}],
+                          'optional': False,
+                          'rule': 'Whenever you reveal a nonland card this way, {this} deals 3 damage to any target.'})
+            return True
         if len(args) == 2 and t.vars.get(args[1].strip()) == 'UrzasMiterWatcher':
             ab = t.vars.get(args[0].strip())
             if isinstance(ab, dict) and ab.get('class') == 'TriggeredAbility':
@@ -18372,6 +18486,14 @@ def in_java_order(java_abilities, added):
                 and not any(a.get('java', a['class']) == 'SimpleStaticAbility' for a in added):
             abilities.append({'class': 'SimpleStaticAbility', 'effects': [], 'rule': fact['rule']})
             continue
+        if fact['class'] == 'KeranosGodOfStormsTriggeredAbility':
+            matches = [a for a in added if a.get('java') == 'KeranosGodOfStormsTriggeredAbility']
+            if len(matches) == 2:
+                for m_ab in matches:
+                    added.remove(m_ab)
+                    m_ab.pop('java', None)
+                    abilities.append(m_ab)
+                continue
         match = next((a for a in added if a.get('java', a['class']) == fact['class']), None)
         if match is None:
             raise Unsupported('ability ' + fact['class'] + ' (added by another ability)')
