@@ -179,6 +179,43 @@ impl Hosted {
         text: Option<&str>,
         objective: Option<&str>,
     ) -> Result<Value, String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let sent = self
+            .calls
+            .lock()
+            .unwrap()
+            .send((
+                seat,
+                Call::ExportPuzzle {
+                    name: name.map(str::to_string),
+                    text: text.map(str::to_string),
+                    objective: objective.map(str::to_string),
+                    reply: tx,
+                },
+            ))
+            .is_ok();
+        if sent {
+            match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+                Ok(Ok(mut exported)) => {
+                    if let Some(puzzle) = exported.get_mut("puzzle").and_then(Value::as_object_mut) {
+                        let obj = puzzle.get("objective").and_then(Value::as_str).unwrap_or("win");
+                        let hash_input = json!([
+                            obj,
+                            puzzle.get("you").unwrap_or(&Value::Null),
+                            puzzle.get("opponent").unwrap_or(&Value::Null),
+                        ])
+                        .to_string();
+                        let hash = playmat_platform::session::sha256_hex(hash_input.as_bytes());
+                        puzzle.insert("id".into(), json!(format!("p-{}", &hash[..12])));
+                    }
+                    return Ok(exported);
+                }
+                Ok(Err(e)) => return Err(e),
+                Err(_) => {
+                    // Fall back to latest_views when no host thread is actively servicing calls.
+                }
+            }
+        }
         let views = self.latest_views.lock().unwrap().clone();
         let Some(view) = views.get(&seat) else {
             return Err("Save the puzzle when the game is waiting for you to act.".into());
@@ -2117,7 +2154,8 @@ mod tests {
 
     #[test]
     fn hosted_puzzle_export_snapshots_live_view_and_tracks_left_items() {
-        let (calls, _calls_in) = std::sync::mpsc::channel();
+        let (calls, calls_in) = std::sync::mpsc::channel();
+        drop(calls_in);
         let hosted = Hosted {
             calls: Mutex::new(calls),
             seats: vec![
@@ -2175,5 +2213,70 @@ mod tests {
         assert!(left.iter().any(|x| x.as_str().is_some_and(|s| s.contains("Goblin token"))));
         assert!(left.iter().any(|x| x.as_str().is_some_and(|s| s.contains("counters on Grizzly Bears"))));
         assert!(left.iter().any(|x| x.as_str().is_some_and(|s| s.contains("Pacifism, an aura"))));
+    }
+
+    #[test]
+    fn hosted_puzzle_export_uses_live_host_call_and_stamps_position_id() {
+        let (calls, calls_in) = std::sync::mpsc::channel();
+        let responder = std::thread::spawn(move || {
+            let (seat, call) = calls_in.recv().expect("export call");
+            assert_eq!(seat, 0);
+            let Call::ExportPuzzle { name, text, objective, reply } = call else {
+                panic!("expected Call::ExportPuzzle, got {call:?}");
+            };
+            assert_eq!(name.as_deref(), Some("Live Host"));
+            assert_eq!(text, None);
+            assert_eq!(objective.as_deref(), Some("win"));
+            reply
+                .send(Ok(json!({
+                    "puzzle": {
+                        "id": "p-placeholder0",
+                        "name": "Live Host",
+                        "text": "Your opponent is at 6 life. Win this turn.",
+                        "objective": "win",
+                        "you": {
+                            "life": 15,
+                            "hand": ["Lightning Bolt"],
+                            "battlefield": ["Mountain"],
+                            "graveyard": [],
+                            "library": ["Shock", "Mountain", "Forest"]
+                        },
+                        "opponent": {
+                            "life": 6,
+                            "hand": ["Opt", "Wind Drake"],
+                            "battlefield": [],
+                            "graveyard": [],
+                            "library": ["Island", "Plains", "Swamp"]
+                        }
+                    },
+                    "left": []
+                })))
+                .unwrap();
+        });
+        let hosted = Hosted {
+            calls: Mutex::new(calls),
+            seats: vec![
+                SeatInfo { player_id: "p1".into(), name: "Alice".into(), human: true },
+                SeatInfo { player_id: "p2".into(), name: "Computer".into(), human: false },
+            ],
+            subscribers: Mutex::new(Vec::new()),
+            watchers: Mutex::new(Vec::new()),
+            watched: Mutex::new(None),
+            latest_views: Mutex::new(HashMap::new()),
+            watch: 0,
+            human: "p1".into(),
+            chat_id: "chat-2".into(),
+            token: "tok".into(),
+            ai_eval_inbox: Mutex::new(None),
+        };
+        let exported = hosted.export_puzzle_for_seat(0, Some("Live Host"), None, Some("win")).unwrap();
+        responder.join().unwrap();
+        assert_eq!(exported["puzzle"]["opponent"]["hand"], json!(["Opt", "Wind Drake"]));
+        assert_eq!(exported["puzzle"]["opponent"]["library"], json!(["Island", "Plains", "Swamp"]));
+        assert_eq!(exported["puzzle"]["you"]["library"], json!(["Shock", "Mountain", "Forest"]));
+        let id = exported["puzzle"]["id"].as_str().unwrap();
+        assert!(id.starts_with("p-"));
+        assert_eq!(id.len(), 14);
+        assert_ne!(id, "p-placeholder0");
     }
 }
