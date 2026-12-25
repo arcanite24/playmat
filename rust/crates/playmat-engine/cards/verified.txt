@@ -746,6 +746,7 @@ Amulet of Unmaking
 Amulet of Vigor
 Amy Pond
 Amy Rose
+Amzu, Swarm's Hunger
 An Offer You Can't Refuse
 An Unearthly Child
 An Unexpected Party
@@ -3555,6 +3556,7 @@ Brutal Deceiver
 Brutal Expulsion
 Brutal Hordechief
 Brutal Nightstalker
+Brutal Suppression
 Brutalizer Exarch
 Brute Force
 Brute Strength
@@ -4402,6 +4404,7 @@ Chaos Charm
 Chaos Defiler
 Chaos Harlequin
 Chaos Imps
+Chaos Lord
 Chaos Maw
 Chaos Moon
 Chaos Mutation
@@ -4797,6 +4800,7 @@ Clive, Ifrit's Dominant
 Cloak and Dagger
 Cloak and Dagger, Entwined
 Cloak and Phaser
+Cloak of Confusion
 Cloak of Feathers
 Cloak of Invisibility
 Cloak of Mists
@@ -5856,6 +5860,7 @@ Curse of Oblivion
 Curse of Obsession
 Curse of Opulence
 Curse of Predation
+Curse of Shaken Faith
 Curse of Shallow Graves
 Curse of Silence
 Curse of Stalked Prey
@@ -7558,6 +7563,7 @@ Dross Scorpion
 Dross Skullbomb
 Drossclaw
 Drossforge Bridge
+Drought
 Drove of Elves
 Drover Grizzly
 Drover of the Mighty
@@ -10179,6 +10185,7 @@ Freya Crescent
 Freyalise Supplicant
 Freyalise's Charm
 Freyalise's Radiance
+Freyalise's Winds
 Freyalise, Llanowar's Fury
 Friendly Fire
 Friendly Ghost
@@ -10541,6 +10548,7 @@ Gateway Shade
 Gateway Sneak
 Gathan Raiders
 Gather Courage
+Gather Specimens
 Gather the Pack
 Gather the Townsfolk
 Gather the White Lotus
@@ -12316,6 +12324,7 @@ Haunting Hymn
 Haunting Imitation
 Haunting Misery
 Haunting Voyage
+Haunting Wind
 Hauntwoods Shrieker
 Haven of the Spirit Dragon
 Havengul Laboratory
@@ -12612,6 +12621,7 @@ Hermitic Herbalist
 Hermitic Nautilus
 Hero in Training
 Hero of Bladehold
+Hero of Bretagard
 Hero of Goma Fada
 Hero of Iroas
 Hero of Leina Tower
@@ -13421,6 +13431,7 @@ Imperial Recovery Unit
 Imperial Recruiter
 Imperial Seal
 Imperial Subduer
+Imperiosaur
 Imperious Inkmage
 Imperious Mindbreaker
 Imperious Oligarch
@@ -13600,6 +13611,7 @@ Infiltrate
 Infiltration Lens
 Infiltrator il-Kor
 Infiltrator's Magemark
+Infinite Authority
 Infinite Coursework
 Infinite Guideline Station
 Infinite Hourglass
@@ -14426,6 +14438,7 @@ Jurin, Leading the Charge
 Jushi Apprentice
 Just Fate
 Just the Wind
+Justice
 Justice Strike
 Justice, Vance Astrovik
 Justiciar's Portal
@@ -16980,6 +16993,7 @@ Melesse Spirit
 Meletis Astronomer
 Meletis Charlatan
 Melira's Keepers
+Melira, Sylvok Outcast
 Melira, the Living Cure
 Meloku the Clouded Mirror
 Melt Terrain
@@ -18406,6 +18420,7 @@ Nemesis of Reason
 Neoform
 Neonate's Rush
 Neophyte Hateflayer
+Nephalia Academy
 Nephalia Drownyard
 Nephalia Moondrakes
 Nephalia Seakite
@@ -20566,6 +20581,7 @@ Primal Instinct
 Primal Might
 Primal Order
 Primal Plasma
+Primal Prayers
 Primal Rage
 Primal Surge
 Primal Vigor
@@ -21492,6 +21508,7 @@ Ravenous Squirrel
 Ravenous Trap
 Ravenous Tyrannosaurus
 Ravenous Vampire
+Ravenous Wampa
 Ravine Raider
 Raving Dead
 Raving Oni-Slave
@@ -21868,6 +21885,7 @@ Render Speechless
 Rending Flame
 Rending Vines
 Rending Volley
+Rendmaw, Creaking Nest
 Renegade Bull
 Renegade Demon
 Renegade Doppelganger
@@ -21900,6 +21918,7 @@ Reparations
 Repay in Kind
 Repeal
 Repeat Offender
+Repeated Reverberation
 Repeating Barrage
 Repel
 Repel Calamity
@@ -25479,6 +25498,7 @@ Soulquake
 Soulreaper of Mogis
 Souls of the Faultless
 Souls of the Lost
+Soulscour
 Soulshriek
 Soulstealer Axe
 Soulstinger
@@ -26598,6 +26618,7 @@ Student of Warfare
 Studious First-Year
 Study
 Study Break
+Study Hall
 Study the Classics
 Stuffed Bear
 Stuffy Doll
@@ -28687,6 +28708,7 @@ Tome of Legends
 Tome of the Guildpact
 Tomebound Lich
 Tomik, Izzet Sparkmage
+Tomik, Orzhov Lawmage
 Tomik, Wielder of Law
 Tomorrow, Azami's Familiar
 Tonberry
@@ -29338,6 +29360,7 @@ Tyrranax
 Tyrranax Atrocity
 Tyrranax Rex
 Tyvar Kell
+Tyvar the Bellicose
 Tyvar's Stand
 Tyvar, Jubilant Brawler
 Tyvar, the Pummeler
@@ -29762,6 +29785,7 @@ Urza's Filter
 Urza's Guilt
 Urza's Incubator
 Urza's Mine
+Urza's Miter
 Urza's Power Plant
 Urza's Rage
 Urza's Rebuff
