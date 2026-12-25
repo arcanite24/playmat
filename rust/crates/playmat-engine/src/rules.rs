@@ -2414,11 +2414,35 @@ fn pass(game: &mut Game, seat: Seat) {
 /// `HumanPlayer.passWithManaPoolCheck`: passing with mana in the pool asks first, unless all of it is of kinds a
 /// `YouDontLoseManaEffect` keeps (`ManaPool.canLostManaOnEmpty`). False: the player didn't pass.
 fn pass_with_mana_pool_check(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
-    let pool = game.player(seat).mana_pool;
+    let p = game.player(seat);
+    let pool = p.mana_pool;
+    let end_phase = matches!(game.step, Some(Step::EndTurn | Step::Cleanup));
+    let in_combat = matches!(
+        game.step,
+        Some(
+            Step::BeginCombat
+                | Step::DeclareAttackers
+                | Step::DeclareBlockers
+                | Step::FirstCombatDamage
+                | Step::CombatDamage
+        )
+    );
+    let fire_keep = if in_combat { p.combat_red.min(pool.colored[Color::R.index()]) } else { 0 };
+    let eot = p.eot_mana;
     let lost = pool.total() > 0 && cards::mana_becomes(game, seat).is_none() && {
         let kept = cards::kept_mana_kinds(game, seat);
-        let kept_n: u32 =
-            (0..6).filter(|k| kept[*k]).map(|k| if k < 5 { pool.colored[k] } else { pool.colorless }).sum();
+        let kept_n: u32 = (0..6)
+            .map(|k| {
+                let (have, until_eot) =
+                    if k < 5 { (pool.colored[k], eot.colored[k]) } else { (pool.colorless, eot.colorless) };
+                let fire = if k == Color::R.index() { fire_keep } else { 0 };
+                if kept[k] {
+                    have
+                } else {
+                    have.min(fire + if end_phase { 0 } else { until_eot })
+                }
+            })
+            .sum();
         pool.total() > kept_n
     };
     if game.stack.is_empty() && lost && !game.player(seat).no_pool_check {
@@ -36674,7 +36698,7 @@ fn tap_as(game: &mut Game, id: ObjId, attacking: bool) {
         if (attached || all_tapped) && set_target_pointer(game, &t) {
             t.targets = vec![vec![Target::Obj(id)]];
             t.target_zcc = vec![vec![game.obj(id).zcc]];
-        } else if attached && set_target_pointer_player(game, &t) {
+        } else if (attached || all_tapped) && set_target_pointer_player(game, &t) {
             // its controller (Chronic Flooding's own class: `FixedTarget(attached.getControllerId())`)
             t.targets = vec![vec![Target::Player(game.obj(id).controller)]];
             t.target_zcc = vec![vec![0]];
@@ -38719,6 +38743,8 @@ fn transform(game: &mut Game, id: ObjId) {
         let mut ev = cards::Event { target: Some(id), ..cards::Event::new(cards::EventType::Transforming, seat) };
         cards::replace_event(game, &mut ev, 0);
     }
+    // apply layer 4 type-changing statics (e.g. LivingMetalAbility on a transformed Vehicle) before checking CR 506.4
+    refresh_becomes(game);
     // CR 506.4: a permanent that transforms into a non-creature is removed from combat (Soul Seizer)
     if !game.has_type(id, CardType::Creature) {
         remove_from_combat(game, id);
