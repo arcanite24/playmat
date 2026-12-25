@@ -11,6 +11,9 @@ pub const HANDLERS: &[Handler] = &[
 ];
 
 fn value(game: &Game, _you: Seat, _source: ObjId, _x: i32) -> i32 {
+    if game.over && game.seats() <= 2 {
+        return 0;
+    }
     let lost = (0..game.seats()).filter(|&p| game.player(p).lost).count() as i32;
     10 * lost
 }
