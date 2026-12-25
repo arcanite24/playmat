@@ -14418,8 +14418,14 @@ def ability_statement(t, st, added):
         t.vars[m.group(1)]['set_target_pointer'] = False
         # the target is renamed "<filter's message> (owned by B)", shown where the effect's text names it (Shark
         # Shredder, Killer Clone's "creature card from that player's graveyard")
-        # (an effect with its own text never shows it: Tinybones, the Pickpocket's `setText`)
-        if not re.search(r'\.setText\(|staticText', getattr(t, 'source', '') or ''):
+        # (an effect with its own text never shows it: Tinybones, the Pickpocket's `setText`, or a custom effect
+        # with `staticText` on this ability itself, not on another ability of the card like Zareth San)
+        src = getattr(t, 'source', '') or ''
+        effects = t.vars[m.group(1)].get('effects', [])
+        has_static = bool(effects and all(e.get('handler') and re.search(
+            r'\nclass ' + re.escape(e['handler'].split('.')[-1]) + r'\b(?:(?!\nclass ).)*?(?:this\.)?staticText = "',
+            src, re.S) for e in effects))
+        if not has_static and not re.search(r'\.setText\(', src):
             t.vars[m.group(1)]['that_player_controls'] = True
             t.vars[m.group(1)]['that_player_owned'] = True
         return True

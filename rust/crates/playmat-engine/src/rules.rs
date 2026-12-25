@@ -15226,6 +15226,31 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                             let mut mana_sac_stats = [0i32; 3];
                             let mut sac_cancelled = false;
                             for c in ability.mana_costs().to_vec() {
+                                if let CostDef::TapTargetCost { filter, amount } = c.clone() {
+                                    let possible = if taps {
+                                        mana_tap_targets(game, seat, id, &filter)
+                                    } else {
+                                        matching(game, &filter, seat, id)
+                                            .into_iter()
+                                            .filter(|o| game.obj(*o).controller == seat && !game.obj(*o).tapped)
+                                            .collect()
+                                    };
+                                    let Some(chosen) = choose_cards_with(
+                                        game, d, seat, &possible, &possible, amount, amount, "tap", true,
+                                    ) else {
+                                        return false;
+                                    };
+                                    if chosen.len() < amount {
+                                        if taps {
+                                            untap_undo(game, id);
+                                        }
+                                        sac_cancelled = true;
+                                        break;
+                                    }
+                                    for o in chosen {
+                                        tap(game, o);
+                                    }
+                                }
                                 if let CostDef::SacrificeTargetCost { .. } = c {
                                     Arc::make_mut(&mut game.stack).push(StackItem::spell(id, seat));
                                     let ok = pay_cost(game, d, seat, id, &c);
@@ -21115,6 +21140,16 @@ fn apply_each_effect(
                 if game.obj(src).zone != Zone::Battlefield || game.obj(src).zcc != zcc {
                     continue;
                 }
+                // `EntersBattlefieldEffect(optional=true)` asks `chooseUse` before `WallOfStolenIdentityCopyEffect`
+                // checks whether any other creature is on the battlefield
+                let q = Query::YesNo {
+                    message: format!("Have {} enter as a copy of a creature on the battlefield?", game.obj(src).name()),
+                };
+                match ask(game, d, controller, &q) {
+                    Answer::Bool(true) => {}
+                    Answer::Stop => return,
+                    _ => continue,
+                }
                 let creatures: Vec<ObjId> = game
                     .battlefield
                     .iter()
@@ -21122,12 +21157,6 @@ fn apply_each_effect(
                     .filter(|c| *c != src && game.has_type(*c, CardType::Creature))
                     .collect();
                 if creatures.is_empty() {
-                    continue;
-                }
-                let q = Query::YesNo {
-                    message: format!("Have {} enter as a copy of a creature on the battlefield?", game.obj(src).name()),
-                };
-                if ask(game, d, controller, &q) != Answer::Bool(true) {
                     continue;
                 }
                 let Some(chosen) = choose_cards_with(
@@ -21384,15 +21413,19 @@ fn apply_each_effect(
                 }
             }
             EffectDef::PutCardIntoPlayWithHasteAndSacrificeEffect { filter } => {
+                // `PutCardFromHandOntoBattlefieldEffect.apply` asks `chooseUse` unconditionally before checking hand
+                match choose_use(game, d, controller, "Put a card from your hand onto the battlefield?") {
+                    Some(true) => {}
+                    Some(false) => continue,
+                    None => return,
+                }
                 let hand = game.player(controller).hand.clone();
                 let possible: Vec<ObjId> = hand
                     .iter()
                     .copied()
                     .filter(|c| game.filter_matches(filter, controller, Some(source.0), *c))
                     .collect();
-                if !possible.is_empty()
-                    && choose_use(game, d, controller, "Put a card from your hand onto the battlefield?") == Some(true)
-                {
+                if !possible.is_empty() {
                     let Some(chosen) = choose_cards_with(
                         game,
                         d,
@@ -21588,9 +21621,9 @@ fn apply_each_effect(
             }
             EffectDef::ChooseSecretOpponentEffect => {
                 let opps = game.opponents_of(controller);
-                let chosen = if opps.len() == 1 {
-                    Some(opps[0])
-                } else if !opps.is_empty() {
+                // `ChooseSecretOpponentEffect.apply` always calls `controller.choose(Outcome.Neutral, new TargetOpponent(true), ...)`
+                // even with a single opponent in a 2-player duel
+                let chosen = if !opps.is_empty() {
                     match ask(game, d, controller, &Query::Target { players: opps.clone(), objs: Vec::new(), required: true })
                     {
                         Answer::Player(p) if opps.contains(&p) => Some(p),
