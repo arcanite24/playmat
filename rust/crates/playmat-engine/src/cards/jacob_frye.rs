@@ -26,12 +26,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if land {
         return Some(());
     }
-    let message = format!("Cast {}?", log::object(game, copy));
-    if choose_use(game, d, you, &message)? {
-        cast_allowed(game, d, you, copy);
-        if d.stopped() {
-            return None;
-        }
+    // Match JacobFrye.java / CardUtil.castSingle: offer casting directly without a prior YesNo confirmation.
+    cast_allowed(game, d, you, copy);
+    if d.stopped() {
+        return None;
     }
     Some(())
 }

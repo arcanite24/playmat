@@ -35,7 +35,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         }
     };
     let token = TokenDef {
-        name: "Survivor".into(),
+        name: "Survivor Token".into(),
         class: "SurvivorToken".into(),
         types: vec![CardType::Creature],
         colors: vec![Color::R],

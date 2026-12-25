@@ -13,25 +13,27 @@ pub const HANDLERS: &[Handler] = &[
 
 fn exile_and_schedule(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let Some(target) = cx.obj(0) else { return Some(()) };
-    if game.obj(target).zone != Zone::Battlefield {
-        return Some(());
+    let mut fixed = Vec::new();
+    if let Some(target) = cx.obj(0) {
+        if game.obj(target).zone == Zone::Battlefield {
+            game.move_to(target, Zone::Exile);
+            if game.obj(target).zone == Zone::Exile {
+                let zcc = game.obj(target).zcc;
+                game.obj_mut(target).exiled_with = Some(cx.source);
+                fixed.push((target, zcc));
+            }
+        }
     }
-    game.move_to(target, Zone::Exile);
-    if game.obj(target).zone != Zone::Exile {
-        return Some(());
-    }
-    let zcc = game.obj(target).zcc;
-    game.obj_mut(target).exiled_with = Some(cx.source);
     let ret_eff: EffectDef =
         serde_json::from_value(serde_json::json!({"class": "CardEffect", "handler": RETURN_EFFECT})).ok()?;
+    // Match PheliaExuberantShepherd.java: the delayed trigger is created even if exiling failed or had no target.
     let delayed = crate::state::Delayed {
         rule: "At the beginning of the next end step, return that card to the battlefield under its owner's control. If it entered under your control, put a +1/+1 counter on {this}.".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![ret_eff],
         source_zcc: cx.source.1,
-        fixed: vec![(target, zcc)],
+        fixed,
         return_tapped: Vec::new(),
         targets: Vec::new(),
         condition: None,
