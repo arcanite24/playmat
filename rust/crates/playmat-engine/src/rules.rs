@@ -778,6 +778,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     continue;
                 }
                 tap(game, c);
+                let a_zcc = game.obj(a).zcc;
+                game.watch.enlisted_this_combat.push((a, a_zcc));
                 let power = game.power_toughness(c).0;
                 let boost = EffectDef::BoostSourceEffect {
                     power: crate::card::Amount::Fixed(power),
@@ -802,6 +804,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             let alone = attackers(game).len() == 1;
             let alone_at_player = attackers(game).iter().filter(|a| game.obj(**a).attacking_pw.is_none()).count() == 1;
             for a in attackers(game) {
+                game.current_attacker = Some(a);
                 let sources: Vec<ObjId> = game.trigger_sources();
                 let fired = game.triggers(sources, |g, src, you, t| match t {
                     Trigger::EntersOrAttacks | Trigger::AttacksOrBlocks | Trigger::AttackerDeclared => src == a,
@@ -900,6 +903,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     game.pending.extend(fired_g);
                 }
             }
+            game.current_attacker = None;
             // then DECLARED_ATTACKERS, one event: "whenever this attacks" (`AttacksTriggeredAbility`), "whenever you
             // attack with N or more"
             let all = attackers(game);
@@ -10710,6 +10714,9 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
                                 || kind == "artifact_creature_or_land" && g.has_type(id, CardType::Land))
                     }
                     "attached" => g.obj(src).attached_to.map(|(to, _)| to) == Some(id),
+                    "contains_x" => {
+                        ability.activated().is_some_and(|(_, _, _, costs, _)| ability_mana_cost(costs).x > 0)
+                    }
                     // (a target on the stack is a spell or ability, whose id may be its source's)
                     "targets_creature_or_player" => activated.is_some_and(|at| {
                         let defs = item_target_defs(g, &g.stack[at]);
@@ -10748,10 +10755,16 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     let mut fired = fired;
     let zcc = game.obj(id).zcc;
     for t in fired.iter_mut() {
-        if matches!(
-            game.trigger_of(t),
-            Some(Trigger::AbilityActivated { pointer: true, .. } | Trigger::LoyaltyActivated { pointer: true, .. })
-        ) {
+        let has_pointer = |tr: &Trigger| {
+            matches!(
+                tr,
+                Trigger::AbilityActivated { pointer: true, .. } | Trigger::LoyaltyActivated { pointer: true, .. }
+            )
+        };
+        if game.trigger_of(t).is_some_and(|tr| match tr {
+            Trigger::Or { ts } => ts.iter().any(has_pointer),
+            _ => has_pointer(tr),
+        }) {
             t.targets = vec![vec![Target::Obj(id)]];
             t.target_zcc = vec![vec![zcc]];
         } else if matches!(game.trigger_of(t), Some(Trigger::AbilityActivated { .. }))
@@ -11306,6 +11319,31 @@ fn adjusted_mana_cost_own(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, co
             }
         }
         if kind == cards::CostKind::Reduce {
+            // `AbilitiesCostReductionControllerEffect`: e.g. Monstrosity abilities you activate cost {1} less
+            let is_monstrosity = a.activated().is_some_and(|(_, effects, _, _, _)| {
+                effects.iter().any(|e| matches!(e, EffectDef::BecomeMonstrousSourceEffect { .. }))
+            });
+            if is_monstrosity {
+                let mut mono_red = 0u32;
+                for &src in game.battlefield.iter() {
+                    let ob = game.obj(src);
+                    if ob.controller != seat || ob.phased_out {
+                        continue;
+                    }
+                    for ab in &ob.def.abilities {
+                        if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {
+                            for e in effects {
+                                if let EffectDef::AbilitiesCostReductionControllerEffect { filter, amount } = e {
+                                    if filter == "monstrosity" {
+                                        mono_red = mono_red.saturating_add(*amount);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                cost.generic = cost.generic.saturating_sub(mono_red);
+            }
             for c in costs {
                 if let CostDef::CostAdjusterReduction { amount, condition } = c {
                     if game.condition_holds(condition.as_ref(), seat, id) {
@@ -13492,6 +13530,12 @@ fn choose_target_in(
             }
         };
         (opp, false)
+    } else if matches!(
+        def,
+        TargetDef::TargetFilteredPlayer { kind, .. }
+            if matches!(kind.as_str(), "oath_druids" | "oath_ghouls" | "oath_scholars")
+    ) {
+        (game.active.unwrap_or(asker), cancellable)
     } else {
         (asker, cancellable)
     };
@@ -13823,6 +13867,27 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
                     "not_owner" => src.is_none_or(|so| game.obj(so).owner != s),
                     "more_life_opponent" => s != seat && game.player(s).life > game.player(seat).life,
                     "another_player" => !game.chosen_before.contains(&Target::Player(s)),
+                    "oath_druids" => {
+                        let active = game.active.unwrap_or(seat);
+                        let count = |p: Seat| {
+                            game.battlefield
+                                .iter()
+                                .filter(|&&o| game.obj(o).controller == p && game.has_type(o, CardType::Creature))
+                                .count()
+                        };
+                        s != active && count(s) > count(active)
+                    }
+                    "oath_ghouls" => {
+                        let active = game.active.unwrap_or(seat);
+                        let count = |p: Seat| {
+                            game.player(p).graveyard.iter().filter(|&&c| game.has_type(c, CardType::Creature)).count()
+                        };
+                        s != active && count(s) < count(active)
+                    }
+                    "oath_scholars" => {
+                        let active = game.active.unwrap_or(seat);
+                        s != active && game.player(s).hand.len() > game.player(active).hand.len()
+                    }
                     _ => true,
                 })
                 .collect();
@@ -24894,13 +24959,21 @@ fn apply_each_effect(
                     }
                     // its base power and toughness are a layer 7b effect with its own timestamp (an Aura's "has
                     // base power and toughness 0/2" from before gives way to it)
+                    let (zcc, at) = (game.obj(*o).zcc, game.timestamp());
                     if *duration == Duration::EndOfTurn {
-                        let (zcc, at) = (game.obj(*o).zcc, game.timestamp());
                         game.base_pt_until_eot.push((*o, zcc, token.power, token.toughness, at));
                     }
                     let ob = game.obj_mut(*o);
-                    if *duration == Duration::EndOfTurn && ob.until_end_of_turn_def.is_none() {
-                        ob.until_end_of_turn_def = Some(old);
+                    if *duration == Duration::EndOfTurn {
+                        if ob.until_end_of_turn_def.is_none() {
+                            ob.until_end_of_turn_def = Some(old);
+                        }
+                    } else {
+                        if ob.printed_def.is_none() {
+                            ob.printed_def = Some(ob.until_end_of_turn_def.clone().unwrap_or(old));
+                        }
+                        ob.base_pt = Some((token.power, token.toughness));
+                        ob.base_pt_at = at;
                     }
                     ob.def = Arc::new(def);
                 }
@@ -24948,6 +25021,34 @@ fn apply_each_effect(
                     o.def = Arc::new(def);
                 }
             }
+            EffectDef::BecomesCreatureSourceDynamicPtEffect { token, retain, duration, power, toughness } => {
+                let (src, _) = source;
+                if game.obj(src).zone == Zone::Battlefield {
+                    let p = game.value(power, controller, src, item.x);
+                    let t = game.value(toughness, controller, src, item.x);
+                    let mut tok = token.clone();
+                    tok.power = p;
+                    tok.toughness = t;
+                    let old = game.obj(src).def.clone();
+                    let def = becomes_creature(&old, &tok, *retain);
+                    let (zcc, at) = (game.obj(src).zcc, game.timestamp());
+                    if *duration == Duration::EndOfTurn {
+                        game.base_pt_until_eot.push((src, zcc, p, t, at));
+                    }
+                    if *duration == Duration::EndOfCombat && !game.eoc_defs.iter().any(|(x, _)| *x == src) {
+                        game.eoc_defs.push((src, old.clone()));
+                    }
+                    let o = game.obj_mut(src);
+                    if *duration == Duration::EndOfTurn {
+                        if o.until_end_of_turn_def.is_none() {
+                            o.until_end_of_turn_def = Some(old);
+                        }
+                    } else if *duration != Duration::EndOfCombat && o.printed_def.is_none() {
+                        o.printed_def = Some(o.until_end_of_turn_def.clone().unwrap_or(old));
+                    }
+                    o.def = Arc::new(def);
+                }
+            }
             // a triggered "attach {this} to it" attaches the Equipment as equip does (Stormrider Rig, Hero's Blade)
             EffectDef::ReconfigureAttachEffect => {
                 let (src, zcc) = source;
@@ -24957,6 +25058,7 @@ fn apply_each_effect(
                         {
                             let z = game.obj(to).zcc;
                             game.attach_to(src, to, z);
+                            on_attached_to_creature(game, d, src, to);
                             refresh_becomes(game);
                         }
                     }
@@ -24977,6 +25079,7 @@ fn apply_each_effect(
                             game.obj_mut(src).licid_aura = Some(end_cost.clone());
                             let z = game.obj(to).zcc;
                             game.attach_to(src, to, z);
+                            on_attached_to_creature(game, d, src, to);
                             refresh_becomes(game);
                         }
                     }
@@ -24995,6 +25098,7 @@ fn apply_each_effect(
                         {
                             let z = game.obj(to).zcc;
                             game.attach_to(src, to, z);
+                            on_attached_to_creature(game, d, src, to);
                         }
                     }
                 }
@@ -28131,6 +28235,7 @@ fn apply_each_effect(
             | EffectDef::AddBasicLandTypeAllLandsEffect { .. }
             | EffectDef::AddCardSubtypeAllEffect { .. }
             | EffectDef::RottenmouthViperCostReductionEffect
+            | EffectDef::AbilitiesCostReductionControllerEffect { .. }
             | EffectDef::PetrifiedHamletCostEffect
             | EffectDef::PithingNeedleEffect
             | EffectDef::PhyrexianRevokerEffect
@@ -36178,12 +36283,52 @@ fn must_be_blocked(game: &Game, a: ObjId) -> bool {
 
 /// Fires `Trigger::FightOrBecomesBlocked` once per fight when either fighting creature is controlled by `you`.
 pub fn fire_fight_triggers(game: &mut Game, a: ObjId, b: ObjId) {
+    if !game.watch.fought_this_turn.contains(&a) {
+        game.watch.fought_this_turn.push(a);
+    }
+    if !game.watch.fought_this_turn.contains(&b) {
+        game.watch.fought_this_turn.push(b);
+    }
     let ca = game.obj(a).controller;
     let cb = game.obj(b).controller;
     let sources = game.trigger_sources();
     let fired =
         game.triggers(sources, |_, _, you, t| matches!(t, Trigger::FightOrBecomesBlocked) && (ca == you || cb == you));
     game.pending.extend(fired);
+}
+
+/// Runs `AsBecomesAttachedToCreatureSourceAbility` replacement effects (e.g. Sanctuary Blade's color choice)
+/// when an Equipment or Aura becomes attached to a creature.
+fn on_attached_to_creature(game: &mut Game, d: &mut dyn Decider, id: ObjId, to: ObjId) {
+    if game.obj(id).zone != Zone::Battlefield || !game.has_type(to, CardType::Creature) {
+        return;
+    }
+    let controller = game.obj(id).controller;
+    let def = game.obj(id).def.clone();
+    for a in &def.abilities {
+        let AbilityDef::AsBecomesAttachedToCreatureSourceAbility { effects, .. } = a else { continue };
+        for e in effects {
+            if let EffectDef::ChooseColorEffect { except } = e {
+                let names = ["White", "Blue", "Black", "Red", "Green"];
+                let choices: Vec<String> =
+                    names.iter().filter(|n| except.as_deref() != Some(**n)).map(|n| (*n).to_string()).collect();
+                let q = Query::Choice { message: "Choose color".into(), choices };
+                let c = loop {
+                    match ask(game, d, controller, &q) {
+                        Answer::Text(t) => {
+                            if let Some(k) = names.iter().position(|n| *n == t && except.as_deref() != Some(*n)) {
+                                break Color::ALL[k];
+                            }
+                        }
+                        Answer::Stop => return,
+                        _ => {}
+                    }
+                };
+                let o = game.obj_mut(id);
+                o.add_info("chosen color", &format!("Chosen color: {}", names[c.index()]));
+            }
+        }
+    }
 }
 
 /// The attackers whose requirements force `b` to block them (`RequirementEffect.mustBlock`): lures (all creatures
@@ -38394,6 +38539,9 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                 if game.seats() > 2 && living_sides_count(game) > 1 {
                     eliminate_player(game, s);
                 }
+                let sources = game.trigger_sources();
+                let fired = game.triggers(sources, |_, _, _, t| matches!(t, Trigger::PlayerLoses));
+                game.pending.extend(fired);
                 any = true;
             }
         }

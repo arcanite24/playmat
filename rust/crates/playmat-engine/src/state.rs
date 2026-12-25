@@ -1609,6 +1609,8 @@ pub struct Game {
     pub owed_replacement_choices: std::cell::RefCell<Vec<Seat>>,
     /// what the event triggers are checked for now is (`NumberOfTriggersEvent`'s entered and died permanents)
     pub trigger_cause: Option<TriggerCause>,
+    /// the attacking creature currently being checked for attack triggers (`AradeshEnlistedCondition`)
+    pub current_attacker: Option<ObjId>,
     /// the replacement effects already applied to damage being redirected (`event.getAppliedEffects()` passed to
     /// `Permanent.damage`), for the next `deal_damage`'s event
     pub damage_applied: Option<Vec<ObjId>>,
@@ -2005,6 +2007,10 @@ pub struct TurnWatch {
     pub loyalty_activated: Vec<Seat>,
     /// `ACTIVATED_ABILITY` of a cycling ability: who cycled which card, in order (Valiant Rescuer's watcher)
     pub cycled: Vec<(Seat, ObjId)>,
+    /// creatures that fought this turn (`BoxingRingWatcher`)
+    pub fought_this_turn: Vec<ObjId>,
+    /// attackers that enlisted a creature this combat (`AradeshEnlistWatcher`)
+    pub enlisted_this_combat: Vec<(ObjId, u32)>,
 }
 
 /// One damage event a `TurnWatch` keeps: the source as it was and its controller then, what was dealt damage (a
@@ -2229,6 +2235,7 @@ impl Game {
             owed_meld_orders: Vec::new(),
             owed_replacement_choices: Default::default(),
             trigger_cause: None,
+            current_attacker: None,
             damage_applied: None,
             redirected_life: Vec::new(),
             exile_uncast_turn: None,
@@ -3228,6 +3235,19 @@ impl Game {
                 self.exiled_for_source.iter().any(|&(s, z, c)| s == src && z == zcc && c == id)
                     || self.exiled_until_leaves.iter().any(|&(s, z, c)| s == src && z == zcc && c == id)
             }),
+            Pred::SameManaValueAsEntering => {
+                let entering = self
+                    .checking_item
+                    .as_ref()
+                    .and_then(|t| t.entering)
+                    .or_else(|| self.resolving_item.as_ref().and_then(|t| t.entering))
+                    .or_else(|| self.stack.last().and_then(|t| t.entering))
+                    .or(match self.trigger_cause {
+                        Some(TriggerCause::Entered(e)) => Some(e),
+                        _ => None,
+                    });
+                entering.is_some_and(|e| self.obj(e).def.mana_value() == o.def.mana_value())
+            }
             Pred::TappedAsCast => {
                 if self.resolving_item.is_some() || source.is_some_and(|s| self.obj(s).zone == Zone::Battlefield) {
                     true
@@ -5608,6 +5628,27 @@ impl Game {
         let Some(c) = condition else { return true };
         match c {
             Condition::Card { handler } => handler.f()(self, you, source),
+            Condition::ControlledCreatureFoughtThisTurn => self.battlefield.iter().any(|&id| {
+                self.obj(id).controller == you
+                    && self.has_type(id, CardType::Creature)
+                    && self.watch.fought_this_turn.contains(&id)
+            }),
+            Condition::AttackerEnlistedThisCombat => {
+                let attacker = self
+                    .resolving_item
+                    .as_ref()
+                    .or(self.checking_item.as_ref())
+                    .and_then(|t| t.targets.first()?.first())
+                    .and_then(|t| match t {
+                        Target::Obj(id) => Some(*id),
+                        _ => None,
+                    })
+                    .or(self.current_attacker);
+                attacker.is_some_and(|a| {
+                    let zcc = self.obj(a).zcc;
+                    self.watch.enlisted_this_combat.contains(&(a, zcc))
+                })
+            }
             // a permanent that was cast kicked ("when this enters, if it was kicked")
             Condition::Kicked => {
                 self.obj(source).kicked

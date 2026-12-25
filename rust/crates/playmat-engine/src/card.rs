@@ -799,6 +799,8 @@ pub enum Pred {
     AttachedOrShareCreatureType,
     /// card exiled with the source permanent (`CardUtil.getExileZoneId(game, ability)`)
     ExiledWithSource,
+    /// `BoxingRingPredicate`: same mana value as the entering creature
+    SameManaValueAsEntering,
     /// `TargetTappedPermanentAsYouCast`: must be tapped while choosing targets on cast, ignored on resolve / SBA
     TappedAsCast,
     /// a predicate class a card declares for itself (or a framework one), written in Rust (`src/cards/`)
@@ -1788,6 +1790,8 @@ pub enum Trigger {
     /// you manifest dread (`MANIFESTED_DREAD`: Paranormal Analyst's own trigger class); the trigger points at the
     /// cards that manifest dread put into the graveyard
     YouManifestDread,
+    /// a player loses the game (`PlayerLosesTheGameTriggeredAbility`: Blood Tyrant)
+    PlayerLoses,
     /// this attacks for the first time each turn (`AttacksFirstTimeTriggeredAbility`)
     AttacksFirstTime,
     /// you surveil (`SurveilTriggeredAbility`, `SURVEILED`), or scry (`ScryTriggeredAbility`, `SCRIED`): X is the amount
@@ -2174,6 +2178,10 @@ pub enum Condition {
     AttachedMatches {
         filter: Filter,
     },
+    /// `BoxingRingCondition`: you control a creature that fought this turn
+    ControlledCreatureFoughtThisTurn,
+    /// `AradeshEnlistedCondition`: the attacking creature enlisted a creature this combat
+    AttackerEnlistedThisCombat,
 }
 
 /// Which objects a filter takes: those every predicate holds for. An empty filter takes everything.
@@ -6076,6 +6084,21 @@ pub enum EffectDef {
         retain: bool,
         duration: Duration,
     },
+    /// `BecomesCreatureSourceEffect(...).withDynamicPT(power, toughness)`: locks in dynamic P/T at resolution
+    BecomesCreatureSourceDynamicPtEffect {
+        token: TokenDef,
+        #[serde(default)]
+        retain: bool,
+        duration: Duration,
+        power: Amount,
+        toughness: Amount,
+    },
+    /// `AbilitiesCostReductionControllerEffect`: reduces generic activation cost of matching abilities you activate
+    AbilitiesCostReductionControllerEffect {
+        filter: String,
+        #[serde(default = "one_u32")]
+        amount: u32,
+    },
     /// mill four; you may put a permanent card from among them into your hand; then a Food if you control a
     /// Squirrel or returned one
     CacheGrabEffect {
@@ -6972,6 +6995,11 @@ pub enum AbilityDef {
     },
     /// a replacement effect applied as it enters (shock lands)
     AsEntersBattlefieldAbility {
+        effects: Vec<EffectDef>,
+        rule: String,
+    },
+    /// a replacement effect applied as this Equipment/Aura becomes attached to a creature (Sanctuary Blade)
+    AsBecomesAttachedToCreatureSourceAbility {
         effects: Vec<EffectDef>,
         rule: String,
     },
