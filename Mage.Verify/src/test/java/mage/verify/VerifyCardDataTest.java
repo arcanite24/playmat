@@ -25,10 +25,9 @@ import mage.cards.decks.CardNameUtil;
 import mage.cards.decks.Deck;
 import mage.cards.decks.DeckCardInfo;
 import mage.cards.decks.DeckCardLists;
-import mage.cards.decks.importer.DeckImporter;
 import mage.cards.repository.*;
 import mage.choices.Choice;
-import mage.client.remote.XmageURLConnection;
+import mage.verify.HttpDownload;
 import mage.constants.*;
 import mage.filter.Filter;
 import mage.filter.predicate.Predicate;
@@ -61,7 +60,6 @@ import org.apache.log4j.Logger;
 import org.junit.Assert;
 import org.junit.Ignore;
 import org.junit.Test;
-import org.mage.plugins.card.dl.sources.ScryfallImageSupportCards;
 import org.reflections.Reflections;
 
 import java.io.File;
@@ -69,7 +67,6 @@ import java.io.IOException;
 import java.lang.reflect.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -104,8 +101,6 @@ public class VerifyCardDataTest {
         }
     }
 
-    private static final boolean AUTO_FIX_SAMPLE_DECKS = false; // debug only: auto-fix sample decks by test_checkSampleDecks test run
-
     private static final Set<String> checkedNames = new HashSet<>(); // skip already checked cards
     private static final HashMap<String, Set<String>> skipCheckLists = new HashMap<>();
     private static final Set<String> subtypesToIgnore = new HashSet<>();
@@ -122,9 +117,7 @@ public class VerifyCardDataTest {
     private static final String SKIP_LIST_MISSING_ABILITIES = "MISSING_ABILITIES";
     private static final String SKIP_LIST_DOUBLE_RARE = "DOUBLE_RARE";
     private static final String SKIP_LIST_UNSUPPORTED_SETS = "UNSUPPORTED_SETS";
-    private static final String SKIP_LIST_SCRYFALL_DOWNLOAD_SETS = "SCRYFALL_DOWNLOAD_SETS";
     private static final String SKIP_LIST_WRONG_CARD_NUMBERS = "WRONG_CARD_NUMBERS";
-    private static final String SKIP_LIST_SAMPLE_DECKS = "SAMPLE_DECKS";
     private static final List<String> evergreenKeywords = Arrays.asList(
             "flying", "lifelink", "menace", "trample", "haste", "first strike", "hexproof", "fear",
             "deathtouch", "double strike", "indestructible", "reach", "flash", "defender", "vigilance",
@@ -266,15 +259,6 @@ public class VerifyCardDataTest {
         skipListAddName(SKIP_LIST_WRONG_CARD_NUMBERS, "SLD", "Propaganda"); // has alternative image as second side
         skipListAddName(SKIP_LIST_WRONG_CARD_NUMBERS, "SLD", "Stitch in Time"); // has alternative image as second side
         skipListAddName(SKIP_LIST_WRONG_CARD_NUMBERS, "SLD", "Zndrsplt, Eye of Wisdom"); // has alternative image as second side
-
-
-        // scryfall download sets (missing from scryfall website)
-        skipListAddName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, "SWS"); // Star Wars
-
-        // sample decks checking - some decks can contains unimplemented cards, so ignore it
-        // file name must be related to sample-decks folder
-        // for linux/windows build system use paths constructor
-        skipListAddName(SKIP_LIST_SAMPLE_DECKS, Paths.get("Jumpstart", "jumpstart_custom.txt").toString()); // it's not a deck file
     }
 
     private final ArrayList<String> outputMessages = new ArrayList<>();
@@ -618,68 +602,6 @@ public class VerifyCardDataTest {
     }
 
     @Test
-    public void test_checkSampleDecks() {
-        Collection<String> errorsList = new ArrayList<>();
-
-        // workaround to run verify test from IDE or from maven's project root folder
-        Path rootPath = Paths.get("Mage.Client", "release", "sample-decks");
-        if (!Files.exists(rootPath)) {
-            rootPath = Paths.get("..", "Mage.Client", "release", "sample-decks");
-        }
-        if (!Files.exists(rootPath)) {
-            Assert.fail("Sample decks: unknown root folder " + rootPath.toAbsolutePath());
-        }
-
-        // collect all files in all root's folders
-        Collection<Path> filesList = new ArrayList<>();
-        try {
-            Files.walkFileTree(rootPath, new SimpleFileVisitor<Path>() {
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                    filesList.add(file);
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        } catch (IOException e) {
-            e.printStackTrace();
-            errorsList.add("Error: sample deck - can't get folder content - " + e.getMessage());
-        }
-        Assert.assertTrue("Sample decks: can't find any deck files in " + rootPath.toAbsolutePath(), filesList.size() > 0);
-
-        // try to open deck files
-        int totalErrorFiles = 0;
-        for (Path deckFile : filesList) {
-            String deckName = rootPath.relativize(deckFile).toString();
-            if (!deckName.endsWith(".dck") || skipListHaveName(SKIP_LIST_SAMPLE_DECKS, deckName)) {
-                continue;
-            }
-
-            StringBuilder deckErrors = new StringBuilder();
-            DeckCardLists deckCards = DeckImporter.importDeckFromFile(deckFile.toString(), deckErrors, AUTO_FIX_SAMPLE_DECKS);
-
-            if (!deckErrors.toString().isEmpty()) {
-                errorsList.add("Error: sample deck contains errors " + deckName);
-                System.out.println("Errors in sample deck " + deckName + ":\n" + deckErrors);
-                totalErrorFiles++;
-                continue;
-            }
-
-            if ((deckCards.getCards().size() + deckCards.getSideboard().size()) < 10) {
-                // note: does not check whether cards are extra deck cards (contraptions/attractions);
-                // may succeed for decks with such cards when it should fail
-                errorsList.add("Error: sample deck contains too little cards (" + deckCards.getSideboard().size() + ") " + deckName);
-                totalErrorFiles++;
-                continue;
-            }
-        }
-
-        printMessages(errorsList);
-        if (errorsList.size() > 0) {
-            Assert.fail("Found sample decks: " + filesList.size() + "; with errors: " + totalErrorFiles);
-        }
-    }
-
-    @Test
     public void test_checkMissingSecondSideCardsInSets() {
         Collection<String> errorsList = new ArrayList<>();
 
@@ -853,107 +775,6 @@ public class VerifyCardDataTest {
         printMessages(errorsList);
         if (errorsList.size() > 0) {
             Assert.fail("Found wrong card frames, errors: " + errorsList.size());
-        }
-    }
-
-    @Test
-    @Ignore // TODO: enable after all missing cards and settings fixes
-    public void test_checkMissingScryfallSettingsAndCardNumbers() {
-        Collection<String> errorsList = new ArrayList<>();
-
-        Collection<ExpansionSet> xmageSets = Sets.getInstance().values();
-        Set<String> scryfallSets = ScryfallImageSupportCards.getSupportedSets();
-
-        // CHECK: missing sets in supported list
-        for (ExpansionSet set : xmageSets) {
-            if (skipListHaveName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, set.getCode())) {
-                continue;
-            }
-
-            if (!scryfallSets.contains(set.getCode())) {
-                errorsList.add("Error: scryfall download missing setting: " + set.getCode() + " - " + set.getName());
-            }
-        }
-
-        // CHECK: unknown sets in supported list
-        for (String scryfallCode : scryfallSets) {
-            if (xmageSets.stream().noneMatch(e -> e.getCode().equals(scryfallCode))) {
-                errorsList.add("Error: scryfall download unknown setting: " + scryfallCode);
-            }
-        }
-
-        // card numbers
-        // all cards with non-ascii numbers must be downloaded by direct links (api)
-        Set<String> foundedDirectDownloadKeys = new HashSet<>();
-        for (ExpansionSet set : xmageSets) {
-            if (skipListHaveName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, set.getCode())
-                    || skipListHaveName(SKIP_LIST_WRONG_CARD_NUMBERS, set.getCode())) {
-                continue;
-            }
-
-            for (ExpansionSet.SetCardInfo card : set.getSetCardInfo()) {
-                if (skipListHaveName(SKIP_LIST_WRONG_CARD_NUMBERS, set.getCode(), card.getName())) {
-                    continue;
-                }
-
-                MtgJsonCard jsonCard = MtgJsonService.cardFromSet(set.getCode(), card.getName(), card.getCardNumber());
-                if (jsonCard == null) {
-                    // see convertMtgJsonToXmageCardNumber for card number convert notation
-                    if (!skipListHaveName(SKIP_LIST_WRONG_CARD_NUMBERS, set.getCode(), card.getName())) {
-                        errorsList.add("Error: scryfall download can't find card from mtgjson " + set.getCode() + " - " + set.getName() + " - " + card.getName() + " - " + card.getCardNumber());
-                    }
-                    continue;
-                }
-
-                // CHECK: non-ascii numbers and direct download list
-                if (!CharMatcher.ascii().matchesAllOf(jsonCard.number)) {
-                    // non-ascii numbers
-                    // xmage card numbers can't have non-ascii numbers (it checked by test_checkMissingCardData)
-                    String key = ScryfallImageSupportCards.findDirectDownloadKey(set.getCode(), card.getName(), card.getCardNumber());
-                    if (key != null) {
-                        foundedDirectDownloadKeys.add(key);
-                    } else {
-                        // how-to fix: add miss images links in ScryfallImageSupportCards->directDownloadLinks
-                        errorsList.add("Error: scryfall download can't find non-ascii card link in direct download list " + set.getCode() + " - " + set.getName() + " - " + card.getName() + " - " + jsonCard.number);
-                    }
-                }
-
-                // CHECK: reversible_card must be in direct download list (xmage must have 2 cards with diff image face)
-                if (jsonCard.layout.equals("reversible_card")) {
-                    String key = ScryfallImageSupportCards.findDirectDownloadKey(set.getCode(), card.getName(), card.getCardNumber());
-                    if (key != null) {
-                        foundedDirectDownloadKeys.add(key);
-                    } else {
-                        errorsList.add("Error: scryfall download can't find face image of reversible_card in direct download list " + set.getCode() + " - " + set.getName() + " - " + card.getName() + " - " + jsonCard.number);
-                    }
-                }
-            }
-        }
-
-        // CHECK: unknown direct download links
-        // TODO: add same for tokens
-        for (Map.Entry<String, String> direct : ScryfallImageSupportCards.getDirectDownloadLinks().entrySet()) {
-            // skip custom sets
-            String setCode = ScryfallImageSupportCards.extractSetCodeFromDirectKey(direct.getKey());
-            String cardName = ScryfallImageSupportCards.extractCardNameFromDirectKey(direct.getKey());
-            if (skipListHaveName(SKIP_LIST_SCRYFALL_DOWNLOAD_SETS, setCode)
-                    || skipListHaveName(SKIP_LIST_WRONG_CARD_NUMBERS, setCode)) {
-                continue;
-            }
-
-            // skip non-implemented cards list
-            if (CardRepository.instance.findCard(cardName) == null) {
-                continue;
-            }
-
-            if (!foundedDirectDownloadKeys.contains(direct.getKey())) {
-                errorsList.add("Error: scryfall download found unknown direct download link " + direct.getKey() + " - " + direct.getValue());
-            }
-        }
-
-        printMessages(errorsList);
-        if (errorsList.size() > 0) {
-            Assert.fail("Found scryfall download errors: " + errorsList.size());
         }
     }
 
@@ -3920,7 +3741,7 @@ public class VerifyCardDataTest {
         while (nextUrl != null && !nextUrl.isEmpty()) {
             pageNumber++;
             System.out.println("downloading page " + pageNumber);
-            String res = XmageURLConnection.downloadText(nextUrl);
+            String res = HttpDownload.downloadText(nextUrl);
             page = new Gson().fromJson(res, SpellBookCardsPage.class);
             if (page == null || page.results == null) {
                 System.out.println("ERROR, unknown data format: " + res.substring(0, 10) + "...");

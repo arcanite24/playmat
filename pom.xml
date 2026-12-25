@@ -30,13 +30,9 @@
 
             Output file formats:
               * exec-files - generates in any runs, can be used by IntelliJ IDEA in show coverage data dialog: ./module_name/target/jacoco.exec
-              * XML - used by sonar for analysis and upload: ./Mage.Reports/target/site/jacoco-aggregate/jacoco.xml
-              * HTML - used by devs for offline view: ./Mage.Reports/target/site/jacoco-aggregate/index.html
-              * CSV - for something else: ./Mage.Reports/target/site/jacoco-aggregate/jacoco.csv
 
-            How to generate execute stats and reports:
-              * for IDE or sonar usage: mvn install -Djacoco.formats=XML -Djacoco.skip=false -Dmaven.test.failure.ignore=true
-              * for offline report: mvn install -Djacoco.skip=false -Dmaven.test.failure.ignore=true
+            How to generate execute stats:
+              * mvn install -Djacoco.formats=XML -Djacoco.skip=false -Dmaven.test.failure.ignore=true
         -->
         <jacoco.formats>XML,HTML</jacoco.formats>
         <jacoco.skip>true</jacoco.skip>
@@ -49,7 +45,6 @@
               1. Collect code coverage data in xml format (see jacoco above);
               2. mvn -e sonar:sonar -Dsonar.projectKey=magefree_mage -Dsonar.organization=magefree -Dsonar.host.url=https://sonarcloud.io -Dsonar.token=xxx
         -->
-        <sonar.coverage.jacoco.xmlReportPaths>${root.dir}/Mage.Reports/target/site/jacoco-aggregate/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
     <build>
@@ -79,7 +74,7 @@
 
             <!--
                 JaCoCo Code Coverage support
-                Agent must be injected for all modules, but real report generates in Mage.Reports
+                Agent can be injected for all modules when -Djacoco.skip=false
             -->
             <plugin>
                 <groupId>org.jacoco</groupId>
@@ -242,13 +237,10 @@
         <module>Mage.Common</module>
         <module>Mage.Server</module>
         <module>Mage.Sets</module>
-        <module>Mage.Client</module>
         <module>Mage.Plugins</module>
         <module>Mage.Server.Plugins</module>
-        <module>Mage.Server.Console</module>
         <module>Mage.Tests</module>
         <module>Mage.Verify</module>
-        <module>Mage.Reports</module>
     </modules>
 
     <repositories>

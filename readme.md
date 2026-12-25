@@ -158,7 +158,7 @@ To run it from source while you change it. Requirements: JDK 17 or later, Maven,
 
 ```bash
 # 1. build the server (a few minutes the first time)
-mvn -T 1C -pl '!Mage.Client,!Mage.Server.Console,!Mage.Tests,!Mage.Verify,!Mage.Reports' install -DskipTests
+mvn -T 1C -pl '!Mage.Tests,!Mage.Verify' install -DskipTests
 
 # 2. start it: the WebSocket bridge listens on ws://localhost:17172
 cd Mage.Server/release
@@ -197,7 +197,7 @@ checks: `git push --no-verify`.
 | [`docs`](docs) | The WebSocket API, data models and the upstream merge recipe. |
 | [`brand`](brand) | The Playmat logo, generated from the app's typeface by `build_logo.py`. |
 | [`site`](site) | The project website, published to GitHub Pages. |
-| Everything else | XMage: the rules engine, card implementations, AI, tests and the original desktop client. |
+| Everything else | XMage: the rules engine, card implementations, AI and tests. |
 
 ## Credits
 

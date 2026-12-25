@@ -1,7 +1,7 @@
 package mage.verify.mtgjson;
 
 import com.google.gson.Gson;
-import mage.client.remote.XmageURLConnection;
+import mage.verify.HttpDownload;
 import org.apache.log4j.Logger;
 
 import java.io.File;
@@ -71,8 +71,8 @@ public final class MtgJsonService {
         String url = "https://mtgjson.com/api/v5/" + filename;
         logger.info("mtgjson: downloading new file " + url);
         // mtgjson site require user-agent in headers (otherwise it return 403)
-        // XmageURLConnection done all the work (headers, error processing and other)
-        stream = XmageURLConnection.downloadBinary(url);
+        // HttpDownload handles headers and status checks without depending on Mage.Client
+        stream = HttpDownload.downloadBinary(url);
         if (stream != null) {
             Files.copy(stream, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             logger.info("mtgjson: download DONE, saved to " + file.getAbsolutePath());

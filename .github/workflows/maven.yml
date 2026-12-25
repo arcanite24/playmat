@@ -17,13 +17,11 @@ on:
       - "!ops/**"
       - "!*.md"
       - "!.github/**"
-      # ...except the files the Java tests read from them (WebClientApiDocsTest, StateDiffTest, CareerCapsulesTest,
-      # WebClientImageLinksExportTest)
+      # ...except the files the Java tests read from them (WebClientApiDocsTest, StateDiffTest, CareerCapsulesTest)
       - "rust/crates/playmat-protocol/methods.json"
       - "Mage.Web.Client/src/protocol/generated/**"
       - "Mage.Web.Client/src/core/rpc/__fixtures__/**"
       - "Mage.Web.Client/public/career-art/**"
-      - "Mage.Web.Client/public/data/**"
       - "docs/WebSocketAPI.md"
       - ".github/workflows/maven.yml"
   pull_request:
@@ -75,7 +73,7 @@ jobs:
       with:
         path: ~/.m2/repository
         key: maven-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-${{ steps.maven.outputs.version }}-${{ hashFiles('**/pom.xml') }}
-    # -T 1C: one thread per core, so modules that don't depend on each other build and test side by side (Mage.Client
-    # beside Mage.Sets, Mage.Verify beside Mage.Tests); each module's tests still run in their own JVM and folder
+    # -T 1C: one thread per core, so modules that don't depend on each other build and test side by side (Mage.Verify
+    # beside Mage.Tests); each module's tests still run in their own JVM and folder
     - name: Build and test
       run: mvn test -B -T 1C -Dxmage.dataCollectors.printGameLogs=false -Dlog4j.configuration="file:${GITHUB_WORKSPACE}/.travis/log4j.properties"

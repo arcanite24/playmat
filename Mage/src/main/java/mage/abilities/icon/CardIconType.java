@@ -8,8 +8,7 @@ package mage.abilities.icon;
 public enum CardIconType {
 
     /*
-      - Use svg icon file name from folder ..\Mage.Client\src\main\resources\card\icons
-      - Look at readme-icons.txt file for more info about files format
+      - Resource names correspond to prepared SVG icon filenames (previously in the retired Mage.Client module)
       - Sort order can be same for icons (it will be sorted by text)
       - Sort order goes from 0 to 1000 (from first to last icons in normal order like START,
         but CENTER and END order can be different)
