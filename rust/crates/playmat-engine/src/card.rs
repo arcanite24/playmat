@@ -536,6 +536,8 @@ pub enum Pred {
         #[serde(default)]
         cmp: Option<Cmp>,
     },
+    /// this creature convoked the source spell (`ConvokedSourcePredicate`)
+    ConvokedSource,
     /// `ManaValueLessThanOrEqualToSourcePowerPredicate`: mana value at most the source's power (as it last was)
     ManaValueAtMostSourcePower,
     /// `TargetCardWithDifferentNameInLibrary`: a card not named as one already chosen in the library search going on
@@ -795,6 +797,13 @@ pub enum Trigger {
     SiegeDefeated,
     /// this becomes monstrous (`BecomesMonstrousSourceTriggeredAbility`, `BECOMES_MONSTROUS`)
     BecomesMonstrous,
+    /// you foretell a card (`ForetellSourceControllerTriggeredAbility`)
+    Foretell,
+    /// this object moves from `from` zone to `to` zone (`ZoneChangeTriggeredAbility`)
+    SourceZoneChange {
+        from: String,
+        to: String,
+    },
     /// you tap an untapped permanent matching `filter` (`TapUntappedPermanentTriggeredAbility`)
     YouTapUntappedPermanent {
         filter: Filter,
@@ -2617,6 +2626,8 @@ pub enum Value {
         #[serde(default = "one_i32")]
         factor: i32,
     },
+    /// the number of creatures that convoked the source spell (`ConvokedSourceCount`)
+    ConvokedCount,
     /// the number of nonland cards revealed from the top of each player's library (`ParleyCount`)
     Parley,
     /// the number of attacking creatures (`AttacksWithCreaturesTriggeredAbility.VALUEKEY_NUMBER_ATTACKERS`)
@@ -5048,6 +5059,20 @@ pub enum EffectDef {
         #[serde(default)]
         p1p1: i32,
     },
+    /// `PutCardFromHandOntoBattlefieldEffect(..., true)`: target/active player may put a card of `filter` from hand onto bf
+    PutCardFromTargetHandOntoBattlefieldEffect {
+        filter: Filter,
+    },
+    /// spell/ability effect: if a creature dealt damage by source this turn would die, exile it instead
+    ExileDealtDamageBySourceThisTurnEffect,
+    /// static: cards matching `filter` in your hand have miracle (cost reduced by `reduction`, or fixed cost)
+    GainMiracleAllEffect {
+        filter: Filter,
+        #[serde(default)]
+        reduction: u32,
+        #[serde(default)]
+        fixed_cost: Option<String>,
+    },
     /// `PutCardFromHandOntoBattlefieldEffect`: you may (always asked) put a card of `filter` from your hand onto the
     /// battlefield, tapped or attacking
     PutCardFromHandOntoBattlefieldEffect {
@@ -6321,11 +6346,19 @@ pub struct ModeCount {
     /// each mode only once while the object stays where it is ("game") or each turn ("turn")
     #[serde(default)]
     pub once: Option<String>,
+    /// `getModes().setRandom(true)`: choose a legal mode at random (`Outlaws' Merriment`)
+    #[serde(default)]
+    pub random: bool,
+    /// `getModes().setMoreCondition(n, cond)`: when `more_condition` holds, max modes increases to `more_max`
+    #[serde(default)]
+    pub more_max: Option<usize>,
+    #[serde(default)]
+    pub more_condition: Option<Condition>,
 }
 
 impl Default for ModeCount {
     fn default() -> Self {
-        ModeCount { min: 1, max: 1, none: false, once: None }
+        ModeCount { min: 1, max: 1, none: false, once: None, random: false, more_max: None, more_condition: None }
     }
 }
 

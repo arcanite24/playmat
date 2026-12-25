@@ -228,6 +228,8 @@ pub struct Obj {
     pub damage: i32,
     /// number of creatures devoured as this entered the battlefield (`DevouredCreaturesCount`)
     pub devoured: i32,
+    /// creatures tapped to convoke this spell (`ConvokedSourcePredicate`, `ConvokedSourceCount`)
+    pub convoked: Vec<ObjId>,
     pub counters: Vec<(String, i32)>,
     /// its counters as it last left the battlefield
     pub lki_counters: Vec<(String, i32)>,
@@ -2629,6 +2631,7 @@ impl Game {
             tapped: false,
             damage: 0,
             devoured: 0,
+            convoked: Vec::new(),
             counters: Vec::new(),
             lki_counters: Vec::new(),
             lki_keywords: Vec::new(),
@@ -2887,6 +2890,7 @@ impl Game {
                 };
                 cmp.unwrap_or(crate::card::Cmp::EqualTo).holds(o.def.mana_value() as i32, n)
             }),
+            Pred::ConvokedSource => source.is_some_and(|src| self.obj(src).convoked.contains(&id)),
             Pred::AuraAttached => self
                 .battlefield
                 .iter()
@@ -4950,6 +4954,7 @@ impl Game {
                 Value::Card { handler } => handler.f()(self, you, source, x),
                 Value::X => x,
                 Value::DevouredCreatures { factor } => self.obj(source).devoured * *factor,
+                Value::ConvokedCount => self.obj(source).convoked.len() as i32,
                 Value::Parley => self
                     .players
                     .iter()
@@ -6559,7 +6564,7 @@ impl Game {
             && zone == Zone::Graveyard
             && self.has_type(id, CardType::Creature)
             && !self.damaged_by_source.is_empty()
-            && self.battlefield.iter().any(|src| {
+            && (self.battlefield.iter().any(|src| {
                 self.damaged_by_source.iter().any(|(s, c, cz)| *s == *src && *c == id && *cz == self.obj(id).zcc)
                     && self.obj(*src).def.abilities.iter().any(|a| match a {
                         AbilityDef::SimpleStaticAbility { effects, .. } => {
@@ -6567,7 +6572,10 @@ impl Game {
                         }
                         _ => false,
                     })
-            });
+            }) || self.eot_effects.iter().any(|(e, _, src)| {
+                matches!(e, EffectDef::ExileDealtDamageBySourceThisTurnEffect)
+                    && self.damaged_by_source.iter().any(|(s, c, cz)| *s == *src && *c == id && *cz == self.obj(id).zcc)
+            }));
         let zone = if from == Zone::Battlefield
             && zone == Zone::Graveyard
             && (etching
@@ -6636,6 +6644,25 @@ impl Game {
         }
         if from == Zone::Battlefield && zone == Zone::Graveyard && self.has_subtype(id, "Zubera") {
             self.watch.zuberas_died += 1;
+        }
+        if from != zone {
+            let zname = |z: Zone| match z {
+                Zone::Battlefield => "BATTLEFIELD",
+                Zone::Graveyard => "GRAVEYARD",
+                Zone::Hand => "HAND",
+                Zone::Exile => "EXILED",
+                Zone::Library => "LIBRARY",
+                Zone::Stack => "STACK",
+                Zone::Command => "COMMAND",
+                Zone::Outside => "OUTSIDE",
+            };
+            let fnm = zname(from);
+            let tnm = zname(zone);
+            let fired = self.triggers([id], |_, _, _, t| match t {
+                Trigger::SourceZoneChange { from: f, to: tz } => (f == "ALL" || f == fnm) && (tz == "ALL" || tz == tnm),
+                _ => false,
+            });
+            self.pending.extend(fired);
         }
         if zone == Zone::Library && from != Zone::Library {
             let owner = self.obj(id).owner;
@@ -7205,6 +7232,9 @@ impl Game {
                 o.tapped = false;
                 o.damage = 0;
                 o.devoured = 0;
+                if from != Zone::Stack {
+                    o.convoked.clear();
+                }
                 if from == Zone::Battlefield {
                     o.lki_counters = std::mem::take(&mut o.counters);
                 }

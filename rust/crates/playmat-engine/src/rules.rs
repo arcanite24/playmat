@@ -1602,10 +1602,34 @@ fn dredge_or_draw(game: &mut Game, d: &mut dyn Decider, seat: Seat, n: usize) {
         if !dredged {
             let miracle = if game.player(seat).drawn == 0 {
                 game.player(seat).library.first().copied().and_then(|c| {
-                    game.obj(c).def.abilities.iter().find_map(|a| match a {
-                        AbilityDef::MiracleAbility { cost, .. } => Some((c, cost.clone())),
-                        _ => None,
-                    })
+                    game.obj(c)
+                        .def
+                        .abilities
+                        .iter()
+                        .find_map(|a| match a {
+                            AbilityDef::MiracleAbility { cost, .. } => Some((c, cost.clone())),
+                            _ => None,
+                        })
+                        .or_else(|| {
+                            let mut found = None;
+                            game.any_static(|g, src, e| {
+                                if let EffectDef::GainMiracleAllEffect { filter, reduction, fixed_cost } = e {
+                                    if g.obj(src).controller == seat && g.filter_matches(filter, seat, Some(src), c) {
+                                        let mcost = if let Some(fc) = fixed_cost {
+                                            fc.clone()
+                                        } else {
+                                            let mut mc = g.obj(c).def.cost.clone();
+                                            mc.generic = mc.generic.saturating_sub(*reduction);
+                                            unpaid_text(&mc)
+                                        };
+                                        found = Some((c, mcost));
+                                        return true;
+                                    }
+                                }
+                                false
+                            });
+                            found
+                        })
                 })
             } else {
                 None
@@ -6328,6 +6352,9 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                 }
                 game.move_to(id, Zone::Exile);
                 game.obj_mut(id).foretold_turn = Some(game.turn);
+                let sources = game.trigger_sources();
+                let fired = game.triggers(sources, |_, _, you, t| matches!(t, Trigger::Foretell) && you == seat);
+                game.pending.extend(fired);
                 for s in 0..game.seats() {
                     game.player_mut(s).passed = false;
                 }
@@ -9204,14 +9231,29 @@ fn choose_ability_modes(
     };
     let mut selected: Vec<usize> = Vec::new();
     let unused: Vec<usize> = (0..modes.len()).filter(|k| !used.contains(k)).collect();
+    let max_modes = if let (Some(mm), Some(cond)) = (count.more_max, count.more_condition.as_ref()) {
+        if game.condition_holds(Some(cond), seat, src) {
+            mm
+        } else {
+            count.max
+        }
+    } else {
+        count.max
+    };
     if unused.is_empty() {
         // (nothing asked)
+    } else if count.random {
+        let avail: Vec<usize> = unused.iter().copied().filter(|k| possible(game, *k)).collect();
+        if !avail.is_empty() {
+            let idx = game.rng.next_int_bound(avail.len() as i32) as usize;
+            selected.push(avail[idx]);
+        }
     } else if modes.len() == count.min && !count.none {
         // "UX: check if all modes can be activated automatically"
         selected = unused.iter().copied().filter(|k| possible(game, *k)).collect();
     } else {
         let mut asked = 0;
-        'choose: while selected.len() < count.max {
+        'choose: while selected.len() < max_modes {
             loop {
                 asked += 1;
                 let available: Vec<usize> =
@@ -9223,7 +9265,7 @@ fn choose_ability_modes(
                 game.mode_prompt = Some(crate::state::ModePrompt {
                     selected: selected.len(),
                     min: count.min,
-                    max: count.max,
+                    max: max_modes,
                     can_end,
                     max_paws: 0,
                     paws_used: 0,
@@ -13894,6 +13936,7 @@ fn special_mana_payment(
             let chosen = pick_objects(game, d, seat, &creatures, 1, 1)?;
             let Some(c) = chosen.first().copied() else { return Some(false) };
             tap(game, c);
+            game.obj_mut(spell).convoked.push(c);
             // `ConvokeEffect.buildChoice`: its colors that are unpaid, and Colorless beside more than one
             let names = ["White", "Blue", "Black", "Red", "Green"];
             let mut choices: Vec<String> = Vec::new();
@@ -21207,6 +21250,7 @@ fn apply_each_effect(
             | EffectDef::AddForetellToHandEffect
             | EffectDef::GiveScavengeEffect
             | EffectDef::GainReadAheadEffect
+            | EffectDef::GainMiracleAllEffect { .. }
             | EffectDef::CantGainLifeAllEffect
             | EffectDef::AttacksIfAbleSourceEffect { .. }
             | EffectDef::DontUntapInControllersUntapStepSourceEffect
@@ -21574,6 +21618,42 @@ fn apply_each_effect(
                             p.attacking_pw = pw;
                             join_combat(game, o);
                         }
+                    }
+                }
+            }
+            EffectDef::ExileDealtDamageBySourceThisTurnEffect => {
+                game.eot_effects.push((EffectDef::ExileDealtDamageBySourceThisTurnEffect, controller, source.0));
+            }
+            EffectDef::PutCardFromTargetHandOntoBattlefieldEffect { filter } => {
+                let target_p = legal
+                    .first()
+                    .and_then(|ts| ts.first())
+                    .and_then(|t| match t {
+                        Target::Player(p) => Some(*p),
+                        _ => None,
+                    })
+                    .or(game.active)
+                    .unwrap_or(controller);
+                let Some(yes) = choose_use(game, d, target_p, "Put a card from your hand onto the battlefield?") else {
+                    return;
+                };
+                if !yes {
+                    continue;
+                }
+                let hand = game.player(target_p).hand.clone();
+                let possible: Vec<ObjId> = hand
+                    .iter()
+                    .copied()
+                    .filter(|c| game.filter_matches(filter, target_p, Some(source.0), *c))
+                    .collect();
+                if possible.is_empty() {
+                    continue;
+                }
+                let rule = item_rule(game, item);
+                let Some(chosen) = choose_cards(game, d, target_p, &hand, &possible, 1, 1, &rule) else { return };
+                if let Some(&c) = chosen.first() {
+                    if !put_cards(game, d, target_p, &[c], crate::card::PutCards::Battlefield) {
+                        return;
                     }
                 }
             }

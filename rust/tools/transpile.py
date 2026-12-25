@@ -1196,6 +1196,8 @@ def predicate(text, subtypes):
         names = [re.fullmatch(r'new AbilityPredicate\((\w+)\.class\)', x) for x in xs]
         if all(names) and names[0].group(1) == 'CyclingAbility' and all(n.group(1) in LANDCYCLING for n in names[1:]):
             return {'p': 'ability_class', 'class': 'CyclingAbility'}
+    if text == 'ConvokedSourcePredicate.instance':
+        return {'p': 'convoked_source'}
     if (m := re.fullmatch(r'CardType\.(\w+)\.getPredicate\(\)', text)):
         return type_pred(m.group(1))
     if (m := re.fullmatch(r'SubType\.(\w+)\s*\.getPredicate\(\)', text)) and m.group(1) in subtypes:
@@ -1539,9 +1541,9 @@ def declared_filters_into(out, source, subtypes):
     source = filter_copies(source)
     # the card being read, for a predicate class it declares with a handler (`card_handlers.predicate`)
     card_handlers.SOURCE = source
-    # predicate fields (`static final Predicate<…> predicate = Predicates.or(…);`), by name
+    # predicate fields and static-block locals (`[static final] [X]Predicate<...> name = ...;`), by name
     preds = {m.group(1): canonical(m.group(2))
-             for m in re.finditer(r'static final Predicate(?:<[\w<>, ]*>)? (\w+)\s*=\s*(.*?);', source, re.S)}
+             for m in re.finditer(r'(?:static\s+final\s+|final\s+)?\w*Predicate(?:<[\w<>, ?]*>)?\s+(\w+)\s*=\s*(.*?);', source, re.S)}
     # top-level classes: a field's `add`s are read from its own class (two classes may both have a `filter`; the
     # first, the card's, wins)
     starts = [m.start() for m in re.finditer(r'^(?:public |final |abstract )*(?:class|enum) ', source, re.M)] + [len(source)]
@@ -1835,7 +1837,8 @@ PLAYER_TARGETS = {'TargetAnyTarget', 'TargetPlayer', 'TargetOpponent', 'TargetPl
 TEXT_SETTERS = {'setText', 'withTextThatCard', 'withText', 'withShowSacText', 'setAbilityWord', 'withFlavorWord', 'addHint', 'concatBy', 'setTriggerPhrase', 'withChooseHint',
                 'setOutcome', 'setRuleAtTheTop', 'withRuleTextReplacement', 'withDurationRuleAtStart', 'withTargetDescription',
                 'withTextOptions', 'setTargetTag', 'setRuleVisible', 'setIdentifier', 'withForceQuotes', 'withQuotes',
-                'withConditionText', 'withConditionTextAtEnd', 'hideCondition', 'setModeTag', 'setOtherwiseText'}
+                'withConditionText', 'withConditionTextAtEnd', 'hideCondition', 'setModeTag', 'setOtherwiseText',
+                'addCustomOutcome', 'appendToRule'}
 
 # watchers whose bookkeeping the engine keeps (`Game::watch`, the players' turn counters): adding one to an ability
 # changes nothing the engine reads
@@ -2107,6 +2110,10 @@ class Translator:
             return {'v': 'exiled_with_source'}
         if arg == 'ParleyCount.getInstance()':
             return {'v': 'parley'}
+        if arg == 'ConvokedSourceCount.instance':
+            return {'v': 'convoked_count'}
+        if (m := re.fullmatch(r'new IntPlusDynamicValue\((-?\d+),(.*)\)', arg, re.S)):
+            return {'v': 'plus', 'n': int(m.group(1)), 'of': self.amount(m.group(2))}
         if (m := re.fullmatch(r'new DevouredCreaturesCount\((\d*)\)', arg)):
             return {'v': 'devoured_creatures', 'factor': int(m.group(1)) if m.group(1) else 1}
         if re.fullmatch(r'new EffectKeyValue\("cycleXValue"(?:,"[^"]*")?\)', arg):
@@ -2826,9 +2833,9 @@ class Translator:
         if (m := re.fullmatch(r'new SacrificeTargetCost\(new TargetSacrificeCreatureEachColor\("([WUBRG]+)"\)\)',
                               canonical(expr))):
             return {'class': 'SacrificeCreatureEachColorCost', 'colors': list(m.group(1))}
-        if (m := re.fullmatch(r'new RemoveVariableCountersTargetCost\((.*)\)', canonical(expr), re.S)):
+        if (m := re.fullmatch(r'new RemoveVariableCountersTargetCost\((.*)\)', self.strip_setters(canonical(expr)), re.S)):
             rargs = split_args(m.group(1))
-            if 1 <= len(rargs) <= 5:
+            if 1 <= len(rargs) <= 6:
                 filt = self.filter(rargs[0])
                 cname = ''
                 if len(rargs) >= 2 and rargs[1].strip() != 'null':
@@ -5149,17 +5156,25 @@ class Translator:
             return out
         if cls == 'MayCastFromGraveyardAsAdventureEffect' and not args:
             return {'class': 'MayCastFromGraveyardAsAdventureEffect'}
-        if cls == 'GiveScavengeContinuousEffect' and not args:
+        if cls == 'GiveScavengeContinuousEffect' and len(args) <= 2:
             return {'class': 'GiveScavengeEffect'}
+        if cls == 'PutCardFromHandOntoBattlefieldEffect' and len(args) == 2 and args[1].strip() == 'true':
+            return {'class': 'PutCardFromTargetHandOntoBattlefieldEffect', 'filter': self.filter(args[0])}
+        if cls == 'DealtDamageToCreatureBySourceDies' and len(args) == 2:
+            if args[1].strip() == 'Duration.Custom':
+                return {'class': 'ExileDealtDamageBySourceEffect'}
+            if args[1].strip() == 'Duration.EndOfTurn':
+                return {'class': 'ExileDealtDamageBySourceThisTurnEffect'}
         if cls == 'AddManaInAnyCombinationEffect' and len(args) >= 1:
             amt = self.amount(args[0])
             rest = [a.strip() for a in args[1:]]
             cols = []
             ok = True
-            for a in rest:
+            for i_a, a in enumerate(rest):
                 if (cm := re.fullmatch(r'ColoredManaSymbol\.([WUBRG])', a)):
                     cols.append(cm.group(1))
-                elif a in ('true', 'false') or a.startswith('"') or a.startswith('new '):
+                elif a in ('true', 'false') or a.startswith('"') or a.startswith('new ') \
+                        or (i_a == 0 and any(x.startswith('ColoredManaSymbol.') for x in rest[1:])):
                     continue
                 else:
                     ok = False
@@ -5180,7 +5195,7 @@ class Translator:
                     'affected_player_step': args[3].strip() == 'true',
                     'rule': args[4].strip()[1:-1],
                 }
-        if cls == 'CantBeCounteredControlledEffect' and len(args) in (1, 2):
+        if cls == 'CantBeCounteredControlledEffect' and len(args) in (1, 2, 3):
             return {'class': 'CantBeCounteredControlledEffect', 'filter': self.filter(args[0])}
         if cls == 'ChangeMaxNumberThatCanAttackSourceEffect' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
             return {'class': 'ChangeMaxNumberThatCanAttackSourceEffect', 'max': int(args[0].strip())}
@@ -6450,7 +6465,7 @@ class Translator:
             filt = self.filter(args[0]) if args else [{'p': 'permanent_card'}]
             flags = [self.value('bool', a) for a in args[1:]]
             if flags[:1] == [True]:
-                raise Unsupported('effect ' + x)
+                return {'class': 'PutCardFromTargetHandOntoBattlefieldEffect', 'filter': filt}
             return {'class': cls, 'filter': filt, 'tapped': flags[1:2] == [True], 'attacking': flags[2:3] == [True]}
         if cls == 'MillCardsEachPlayerEffect' and len(args) == 2:
             who = {'TargetController.OPPONENT': 'opponent', 'TargetController.ANY': 'any',
@@ -6971,6 +6986,20 @@ class Translator:
             a = self.ability(m.group(1))
             a['set_target_pointer'] = m.group(2) == 'true'
             return a
+        if re.fullmatch(r'SagaAbility\.makeGainReadAheadAbility\(\)', self.strip_setters(expr)):
+            return {'class': 'SimpleStaticAbility', 'java': 'GainReadAheadAbility',
+                    'effects': [{'class': 'GainReadAheadEffect'}]}
+        if (m_mir := re.fullmatch(r'GainMiracleAbilityAllEffect\.makeAbility\((.*)\)', self.strip_setters(expr), re.S)):
+            margs = split_args(m_mir.group(1))
+            if len(margs) == 2:
+                filt = self.filter(margs[0])
+                a1 = margs[1].strip()
+                if a1.isdigit():
+                    return {'class': 'SimpleStaticAbility', 'java': 'SimpleStaticAbility',
+                            'effects': [{'class': 'GainMiracleAllEffect', 'filter': filt, 'reduction': int(a1)}]}
+                if re.fullmatch(r'"[^"]*"', a1):
+                    return {'class': 'SimpleStaticAbility', 'java': 'SimpleStaticAbility',
+                            'effects': [{'class': 'GainMiracleAllEffect', 'filter': filt, 'fixed_cost': a1[1:-1]}]}
         if re.fullmatch(r'PartnerVariantType\.\w+\.makeAbility\(\)', expr.strip()):
             return {'class': 'PartnerAbility', 'java': 'PartnerVariantAbility'}
         # a card's own activated ability class that is only a sorcery-speed one (Undercity Necrolisk's, there for its
@@ -7963,10 +7992,28 @@ class Translator:
         if cls == 'BecomesMonstrousTriggeredAbility' and len(args) in (1, 2):
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'becomes_monstrous'},
                     'effects': [self.effect(args[0])], 'optional': len(args) == 2 and args[1].strip() == 'true'}
-        if cls == 'SourceDealsNoncombatDamageToOpponentTriggeredAbility' and len(args) in (1, 2):
+        if cls == 'ForetellSourceControllerTriggeredAbility' and len(args) in (1, 2):
+            return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'foretell'},
+                    'effects': [self.effect(args[0])], 'optional': len(args) == 2 and args[1].strip() == 'true'}
+        if cls == 'ZoneChangeTriggeredAbility' and len(args) in (4, 5, 6):
+            has_watch_zone = args[0].strip().startswith('Zone.') and args[1].strip().startswith('Zone.') and args[2].strip().startswith('Zone.')
+            z_from = args[1].strip().split('.')[-1] if has_watch_zone else args[0].strip().split('.')[-1]
+            z_to = args[2].strip().split('.')[-1] if has_watch_zone else args[1].strip().split('.')[-1]
+            rest = args[3:] if has_watch_zone else args[2:]
+            if rest and z_from in ('ALL', 'BATTLEFIELD', 'GRAVEYARD', 'HAND', 'EXILED', 'LIBRARY', 'STACK', 'COMMAND') \
+                    and z_to in ('ALL', 'BATTLEFIELD', 'GRAVEYARD', 'HAND', 'EXILED', 'LIBRARY', 'STACK', 'COMMAND'):
+                opt = rest[-1].strip() == 'true'
+                return {'class': 'TriggeredAbility', 'java': cls,
+                        'on': {'e': 'source_zone_change', 'from': z_from, 'to': z_to},
+                        'effects': [self.effect(rest[0])], 'optional': opt}
+        if cls == 'SourceDealsNoncombatDamageToOpponentTriggeredAbility' and 1 <= len(args) <= 4:
+            if args[0].strip() == 'Zone.GRAVEYARD':
+                return {'class': 'TriggeredAbility', 'java': cls,
+                        'on': {'e': 'deals_damage_to_player', 'combat': False, 'who': 'opponent', 'graveyard': True},
+                        'effects': [self.effect(args[1])], 'optional': len(args) >= 3 and args[2].strip() == 'true'}
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'deals_damage_to_player', 'combat': False, 'who': 'opponent'},
-                    'effects': [self.effect(args[0])], 'optional': len(args) == 2 and args[1].strip() == 'true'}
+                    'effects': [self.effect(args[0])], 'optional': len(args) >= 2 and args[1].strip() == 'true'}
         if cls == 'LeavesBattlefieldAllTriggeredAbility' and len(args) in (2, 3):
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'leaves_battlefield_all', 'filter': self.filter(args[1])},
@@ -12820,7 +12867,19 @@ def ability_statement(t, st, added):
             holder['cost'].append(t.cost(m.group(3)))
         return True
     m = re.fullmatch(r'(\w+)\.addKinshipEffect\((.*)\)', st)
-    if re.fullmatch(r'\w+\.addCustomOutcome\(.*\)', st):
+    if re.fullmatch(r'\w+\.(?:addCustomOutcome|appendToRule)\(.*\)', st):
+        return True
+    if re.fullmatch(r'\w+\.getModes\(\)\.setChooseText\(.*\)', st):
+        return True
+    m = re.fullmatch(r'(\w+)\.getModes\(\)\.setRandom\(true\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        t.vars[m.group(1)].setdefault('mode_count', {'min': 1, 'max': 1})['random'] = True
+        return True
+    m = re.fullmatch(r'(\w+)\.getModes\(\)\.setMoreCondition\((\d+),(.*)\)', st, re.S)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        mc = t.vars[m.group(1)].setdefault('mode_count', {'min': 1, 'max': 1})
+        mc['more_max'] = int(m.group(2))
+        mc['more_condition'] = t.condition(m.group(3))
         return True
     m = re.fullmatch(r'(\w+)\.setCondition\((.*)\)', st, re.S)
     if m and isinstance(t.vars.get(m.group(1)), dict) and 'class' in t.vars[m.group(1)]:
@@ -13151,12 +13210,28 @@ def ability_statement(t, st, added):
                           'condition': {'c': 'cast_x_at_least', 'n': 5},
                           'effects': [{'class': 'DrawCardSourceControllerEffect', 'amount': 1}]})
             return True
-        if (e := re.fullmatch(r'new ReinforceAbility\((\d+),(.*)\)', ','.join(args).strip(), re.S)):
-            amt = int(e.group(1))
+        if (e := re.fullmatch(r'GainMiracleAbilityAllEffect\.makeAbility\((.*)\)', t.strip_setters(','.join(args).strip()), re.S)):
+            margs = split_args(e.group(1))
+            if len(margs) == 2:
+                filt = t.filter(margs[0])
+                a1 = margs[1].strip()
+                eff = None
+                if a1.isdigit():
+                    eff = {'class': 'GainMiracleAllEffect', 'filter': filt, 'reduction': int(a1)}
+                elif re.fullmatch(r'"[^"]*"', a1):
+                    eff = {'class': 'GainMiracleAllEffect', 'filter': filt, 'fixed_cost': a1[1:-1]}
+                if eff is not None:
+                    added.append({'class': 'SimpleStaticAbility', 'java': 'SimpleStaticAbility', 'effects': [eff]})
+                    added.append({'class': 'SimpleStaticAbility', 'java': 'SimpleStaticAbility', 'effects': [{'class': 'InfoEffect'}]})
+                    return True
+        if (e := re.fullmatch(r'new ReinforceAbility\((GetXValue\.instance|\d+),(.*)\)', ','.join(args).strip(), re.S)):
             c = t.cost(e.group(2).strip())
+            eff = ({'class': 'AddCountersTargetEffect', 'counter': {'name': '+1/+1', 'amount': 1}, 'value': {'v': 'x'}}
+                   if e.group(1) == 'GetXValue.instance'
+                   else {'class': 'AddCountersTargetEffect', 'counter': {'name': '+1/+1', 'amount': int(e.group(1))}})
             added.append({'class': 'ChannelAbility', 'java': 'ReinforceAbility',
                           'cost': [c, {'class': 'DiscardSourceCost'}],
-                          'effects': [{'class': 'AddCountersTargetEffect', 'counter': {'name': '+1/+1', 'amount': amt}}],
+                          'effects': [eff],
                           'targets': [{'class': 'TargetPermanent', 'filter': [CREATURE]}]})
             return True
         if (e := re.fullmatch(r'new TransmuteAbility\("((?:\{[^"]*\})+)"\)', ','.join(args).strip())):
