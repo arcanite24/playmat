@@ -10479,10 +10479,11 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     }
     note(game, EventKind::Cast, Some(seat), None, Some(Target::Obj(spell)), 0);
     // `KadenaSlinkingSorcererWatcher`: record casting a face-down creature spell
-    if game.obj(spell).face_down && game.has_type(spell, CardType::Creature) {
-        if !game.watch.cast_face_down_creature.contains(&seat) {
-            game.watch.cast_face_down_creature.push(seat);
-        }
+    if game.obj(spell).face_down
+        && game.has_type(spell, CardType::Creature)
+        && !game.watch.cast_face_down_creature.contains(&seat)
+    {
+        game.watch.cast_face_down_creature.push(seat);
     }
     if let Some(pos) = game.marshland_bloodcaster_eot.iter().position(|&s| s == seat) {
         game.marshland_bloodcaster_eot.remove(pos);
