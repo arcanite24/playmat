@@ -26,12 +26,17 @@ fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, _ev: &mut Even
     if mine.is_empty() {
         return Some(false);
     }
-    let chosen = choose_cards(game, d, you, &mine, &mine, 0, usize::MAX, "permanents to sacrifice")?;
+    let chosen = choose_cards_rounds(game, d, you, &mine, 0, mine.len())?;
     let mut count = 0i32;
     for perm in chosen {
-        if game.obj(perm).zone == Zone::Battlefield && game.obj(perm).controller == you {
+        let o = game.obj(perm);
+        if o.zone == Zone::Battlefield && o.controller == you {
+            let zcc = o.zcc;
             sacrifice(game, perm);
-            count += 1;
+            let after = game.obj(perm);
+            if after.zone != Zone::Battlefield || after.zcc != zcc {
+                count += 1;
+            }
         }
     }
     if count > 0 {

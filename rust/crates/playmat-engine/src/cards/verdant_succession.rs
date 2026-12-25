@@ -32,16 +32,20 @@ fn search_same_name(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opti
     }
     let filter = Filter::of(vec![Pred::Name { n: name }]);
     let chosen = search_library(game, d, ctrl, &filter, 0, 1, cx.source_id())?;
+    let mut moved = false;
     if let Some(&card) = chosen.first() {
         if game.obj(card).zone == Zone::Library {
             enter_battlefield(game, d, card, ctrl, false);
             if d.stopped() {
                 return None;
             }
+            moved = game.obj(card).zone == Zone::Battlefield;
         }
     }
-    let mut library = std::mem::take(&mut game.player_mut(ctrl).library);
-    game.rng.shuffle(&mut library);
-    game.player_mut(ctrl).library = library;
+    if moved {
+        let mut library = std::mem::take(&mut game.player_mut(ctrl).library);
+        game.rng.shuffle(&mut library);
+        game.player_mut(ctrl).library = library;
+    }
     Some(())
 }
