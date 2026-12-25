@@ -130,6 +130,8 @@ pub enum ControlUntil {
     WhileTargetEnchanted,
     /// until the cleanup step of `seat`'s next turn after `cast_turn` (`Duration.UntilEndOfYourNextTurn`)
     UntilEndOfYourNextTurn(Seat, u32),
+    /// while the target permanent has at least one counter of the named kind (`Shield Broker`: `"shield"`)
+    WhileHasCounter(String),
 }
 
 /// A permanent's control change: who controls it, until when, and who controlled it before
@@ -1379,6 +1381,21 @@ pub struct Game {
     pub next_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
     /// `GainAbilityTurnSpellsEffect`: (player, source, ability, filter), cleared at cleanup (Yidris)
     pub turn_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
+    /// mana sources tapped/activated to pay for a spell on the stack: `(spell, mana_source)`
+    pub mana_paid_sources: Vec<(ObjId, ObjId)>,
+    /// delayed lose-control tap (`Magus of the Unseen`, `Ray of Command`): `(permanent, zcc, former_controller)`
+    pub tap_on_lose_control: Vec<(ObjId, u32, Seat)>,
+    /// delayed lose-control unattach this turn (`Stolen Uniform`): `(equipment, zcc, former_controller)`
+    pub unattach_on_lose_control: Vec<(ObjId, u32, Seat)>,
+    /// delayed leaves-BF sacrifice this turn (`Heart Wolf`): `(watched, watched_zcc, sac_source, sac_zcc, controller)`
+    pub delayed_leaves_sac: Vec<(ObjId, u32, ObjId, u32, Seat)>,
+    /// `ChooseBlockersEffect` until end of turn / end of combat: seat choosing blockers
+    pub choose_blockers_eot: Option<Seat>,
+    pub choose_blockers_eoc: Option<Seat>,
+    /// `Melee` delayed triggers active this combat: `(source, zcc, controller)`
+    pub melee_delayed: Vec<(ObjId, u32, Seat)>,
+    /// temporary copy effects lasting until `seat`'s next turn (`Absorbing Man`): `(perm, zcc, seat, saved_def)`
+    pub copy_until_next_turn: Vec<(ObjId, u32, Seat, Arc<CardDef>)>,
     /// `EpicEffect`: spells copied at the beginning of that player's upkeep
     pub epic_spells: Vec<EpicSpell>,
     /// per-card game-scoped watcher counters (`get_game_watch` / `inc_game_watch`)
@@ -2146,6 +2163,14 @@ impl Game {
             haunting: Vec::new(),
             next_spell_grants: Vec::new(),
             turn_spell_grants: Vec::new(),
+            mana_paid_sources: Vec::new(),
+            tap_on_lose_control: Vec::new(),
+            unattach_on_lose_control: Vec::new(),
+            delayed_leaves_sac: Vec::new(),
+            choose_blockers_eot: None,
+            choose_blockers_eoc: None,
+            melee_delayed: Vec::new(),
+            copy_until_next_turn: Vec::new(),
             epic_spells: Vec::new(),
             game_watch: Vec::new(),
             at_next_upkeep: Vec::new(),
@@ -6274,6 +6299,17 @@ impl Game {
             Condition::StartingDeckAtLeast { n } => {
                 self.objs.iter().filter(|o| o.owner == you && !o.token && o.zone != Zone::Outside).count() >= *n
             }
+            Condition::BeforeBlockersOrBeforeCombat => matches!(
+                self.step,
+                Some(
+                    Step::Untap
+                        | Step::Upkeep
+                        | Step::Draw
+                        | Step::PrecombatMain
+                        | Step::BeginCombat
+                        | Step::DeclareAttackers
+                )
+            ),
             Condition::OpponentGraveyard { n } => {
                 (0..self.seats()).any(|p| p != you && self.player(p).graveyard.len() >= *n)
             }
@@ -7202,6 +7238,32 @@ impl Game {
                 counters: o.counters.iter().filter(|(_, n)| *n > 0).map(|(c, n)| (c.clone(), *n)).collect(),
             };
             self.watch.left_battlefield.push(left);
+            if !self.delayed_leaves_sac.is_empty() {
+                let zcc = self.obj(id).zcc;
+                let mut fired_sacs = Vec::new();
+                self.delayed_leaves_sac.retain(|&(w, wz, wolf, wolf_z, ctrl)| {
+                    if w == id && wz == zcc {
+                        fired_sacs.push((wolf, wolf_z, ctrl));
+                        false
+                    } else {
+                        true
+                    }
+                });
+                for (wolf, wolf_z, ctrl) in fired_sacs {
+                    let delayed = Delayed {
+                        rule: "When that creature leaves the battlefield this turn, sacrifice it.".into(),
+                        sacrifice: vec![(wolf, wolf_z)],
+                        warp_exile: Vec::new(),
+                        effects: Vec::new(),
+                        source_zcc: wolf_z,
+                        fixed: Vec::new(),
+                        return_tapped: Vec::new(),
+                        targets: Vec::new(),
+                        condition: None,
+                    };
+                    self.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(wolf, ctrl) });
+                }
+            }
             if let Some((to, to_zcc)) = self.obj(id).attached_to {
                 if self.obj(to).zone == Zone::Battlefield
                     && self.obj(to).zcc == to_zcc

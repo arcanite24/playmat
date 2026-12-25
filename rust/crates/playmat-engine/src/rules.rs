@@ -467,6 +467,18 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     ob.base_pt_at = was.base_pt_at;
                 }
             }
+            for (obj, zcc, seat, saved_def) in std::mem::take(&mut game.copy_until_next_turn).into_iter().rev() {
+                if seat != active {
+                    game.copy_until_next_turn.insert(0, (obj, zcc, seat, saved_def));
+                    continue;
+                }
+                let ob = game.obj_mut(obj);
+                if ob.zone == Zone::Battlefield && ob.zcc == zcc {
+                    ob.def = saved_def;
+                    ob.copied_def = None;
+                    ob.becomes_base = None;
+                }
+            }
             game.damage_doubled_to.retain(|(_, s)| *s != active);
             if game.grants.iter().any(|g| g.until_turn_of == Some(active)) {
                 Arc::make_mut(&mut game.grants).retain(|g| g.until_turn_of != Some(active));
@@ -1630,6 +1642,8 @@ fn end_step(game: &mut Game, step: Step) {
         game.combat_groups.clear();
         game.requirements.retain(|r| !r.end_of_combat);
         game.no_combat_damage.retain(|(_, _, eoc)| !*eoc);
+        game.choose_blockers_eoc = None;
+        game.melee_delayed.clear();
         game.boosts_eoc.clear();
         game.grants_eoc.clear();
         for (id, def) in std::mem::take(&mut game.eoc_defs) {
@@ -3733,6 +3747,20 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
                 matches!(e, EffectDef::TeferiTimeRavelerEffect) && g.obj(src).controller != seat
             }))
         && !cant_cast_more(game, seat, def)
+        && !game.any_static(|g, src, e| {
+            matches!(e, EffectDef::OpponentsCantCastChosenNameEffect)
+                && g.obj(src).controller != seat
+                && g.obj(src).chosen_name.as_deref() == Some(def.name.as_str())
+        })
+        && !game.battlefield.iter().any(|src| {
+            let s = game.obj(*src);
+            s.controller != seat
+                && s.chosen_name.as_deref() == Some(def.name.as_str())
+                && s.def.abilities.iter().any(|a| {
+                    matches!(a, AbilityDef::AsEntersBattlefieldAbility { effects, .. }
+                        if effects.iter().any(|e| matches!(e, EffectDef::AlhammarretHighArbiterEffect)))
+                })
+        })
         && !cant_cast_from(game, seat, id, false)
         && !cards::cant_cast(game, seat, id, def)
         && (game.player(seat).no_noncreature_turn != Some(game.turn) || def.is(CardType::Creature))
@@ -9131,6 +9159,12 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 && (!*from_exile || g.obj(spell).cast_from == Some(Zone::Exile))
                 && g.filter_matches(filter, you, Some(src), spell)
         }
+        Trigger::CastSpellPaidBySource { filter } => {
+            g.obj(src).zone == Zone::Battlefield
+                && you == seat
+                && g.mana_paid_sources.iter().any(|&(sp, ms)| sp == spell && ms == src)
+                && g.filter_matches(filter, you, Some(src), spell)
+        }
         Trigger::SpellCastOrCopied { filter, who } => {
             matches!(g.obj(src).zone, Zone::Battlefield | Zone::Command)
                 && Game::whose(who, you, seat)
@@ -9331,7 +9365,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         let to_spell = matches!(
             a,
             Some(AbilityDef::TriggeredAbility {
-                on: Trigger::SpellCast { .. } | Trigger::SpellCastInGraveyard { .. },
+                on: Trigger::SpellCast { .. }
+                    | Trigger::SpellCastInGraveyard { .. }
+                    | Trigger::CastSpellPaidBySource { .. },
                 set_target_pointer: true,
                 ..
             })
@@ -9347,6 +9383,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         }
     }
     game.pending.extend(fired);
+    game.mana_paid_sources.retain(|&(sp, _)| sp != spell);
     // `NextSpellCastHasAbilityEffect`: consume matching grants once this spell has been cast and its triggers collected
     if !game.next_spell_grants.is_empty() {
         let grants = std::mem::take(&mut game.next_spell_grants);
@@ -15902,6 +15939,11 @@ fn activate_mana_paying(
         }
     }
     mana_spent_riders(game, id, i, Some(unpaid));
+    if let Some(s) = game.paying_for.get().filter(|_| !game.paying_ability.get()) {
+        if s != ANY_SPELL {
+            game.mana_paid_sources.push((s, id));
+        }
+    }
     let snow = game.is_snow(id);
     // (a Treasure sacrificed for its mana: what it was as it was sacrificed)
     let treasure = game.has_subtype(id, "Treasure");
@@ -17426,6 +17468,58 @@ fn lost_control_triggers(game: &mut Game, id: ObjId, prev: Seat, now: Seat) {
         }
         game.pending.push(t);
     }
+    if !game.tap_on_lose_control.is_empty() {
+        let mut to_tap = Vec::new();
+        game.tap_on_lose_control.retain(|&(o, oz, who)| {
+            if o == id && oz == zcc && who == prev {
+                to_tap.push(who);
+                false
+            } else {
+                true
+            }
+        });
+        for ctrl in to_tap {
+            let delayed = Delayed {
+                rule: "When you lose control of it, tap it.".into(),
+                sacrifice: Vec::new(),
+                warp_exile: Vec::new(),
+                effects: vec![EffectDef::TapTargetEffect],
+                source_zcc: zcc,
+                fixed: vec![(id, zcc)],
+                return_tapped: Vec::new(),
+                targets: Vec::new(),
+                condition: None,
+            };
+            game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, ctrl) });
+        }
+    }
+    if !game.unattach_on_lose_control.is_empty() {
+        let mut to_unattach = Vec::new();
+        game.unattach_on_lose_control.retain(|&(o, oz, who)| {
+            if o == id && oz == zcc && who == prev {
+                to_unattach.push(who);
+                false
+            } else {
+                true
+            }
+        });
+        for ctrl in to_unattach {
+            let delayed = Delayed {
+                rule: "When you lose control of that Equipment this turn, if it's attached to a creature you control, \
+                       unattach it."
+                    .into(),
+                sacrifice: Vec::new(),
+                warp_exile: Vec::new(),
+                effects: vec![EffectDef::UnattachIfControlledTargetEffect],
+                source_zcc: zcc,
+                fixed: vec![(id, zcc)],
+                return_tapped: Vec::new(),
+                targets: Vec::new(),
+                condition: None,
+            };
+            game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, ctrl) });
+        }
+    }
 }
 
 fn shuffle_library(game: &mut Game, seat: Seat) {
@@ -17510,6 +17604,7 @@ fn end_control(game: &mut Game, end_of_turn: bool) {
                     crate::state::ControlUntil::UntilEndOfYourNextTurn(seat, cast_turn) => {
                         !(end_of_turn && game.active == Some(seat) && game.turn > cast_turn)
                     }
+                    crate::state::ControlUntil::WhileHasCounter(ref name) => game.obj(c.target).counter(name) > 0,
                 }
         })
         .collect();
@@ -20508,6 +20603,549 @@ fn apply_each_effect(
                 for o in &objs {
                     if !game.obj(*o).def.abilities.contains(&AbilityDef::SunburstAbility) {
                         Arc::make_mut(&mut game.obj_mut(*o).def).abilities.push(AbilityDef::SunburstAbility);
+                    }
+                }
+            }
+            EffectDef::FaceVillainousChoiceOpponentsEffect { kind, token } => {
+                let (first_btn, second_btn) = match kind.as_str() {
+                    "dr_eggman" => (
+                        "Discard a card",
+                        "Let opponent put a Construct, Robot, or Vehicle card from hand onto the battlefield",
+                    ),
+                    "ensnared_by_the_mara" => (
+                        "Exile a card for opponent to cast for free",
+                        "exile four cards and take damage",
+                    ),
+                    "sycorax_commander" => (
+                        "Discard your hand and draw one less card",
+                        "Take damage equal to the number of cards in your hand",
+                    ),
+                    "the_dalek_emperor" => ("You sacrifice a creature", "Opponent creates a Dalek token"),
+                    _ => ("Choice 1", "Choice 2"),
+                };
+                let opps: Vec<Seat> = (1..game.seats())
+                    .map(|k| (controller + k) % game.seats())
+                    .filter(|s| !game.player(*s).lost)
+                    .collect();
+                for opp in opps {
+                    let ans = ask_yes_no_buttons(
+                        game,
+                        d,
+                        opp,
+                        "You face a villainous choice:".into(),
+                        first_btn,
+                        second_btn,
+                    );
+                    if d.stopped() {
+                        return;
+                    }
+                    let chose_first = ans == Answer::Bool(true);
+                    match kind.as_str() {
+                        "dr_eggman" => {
+                            if chose_first {
+                                let hand = game.player(opp).hand.clone();
+                                if !hand.is_empty() {
+                                    let Some(chosen) = choose_cards_with(
+                                        game,
+                                        d,
+                                        opp,
+                                        &hand,
+                                        &hand,
+                                        1,
+                                        1,
+                                        "discard a card",
+                                        false,
+                                    ) else {
+                                        return;
+                                    };
+                                    for c in chosen {
+                                        discard_card(game, opp, c);
+                                    }
+                                    game.discarded_cards();
+                                }
+                            } else {
+                                let filter = crate::card::Filter(vec![Pred::Or {
+                                    xs: vec![
+                                        Pred::Subtype { s: "Construct".into() },
+                                        Pred::Subtype { s: "Robot".into() },
+                                        Pred::Subtype { s: "Vehicle".into() },
+                                    ],
+                                }]);
+                                let hand: Vec<ObjId> = game.player(controller).hand.clone();
+                                let possible: Vec<ObjId> = hand
+                                    .iter()
+                                    .copied()
+                                    .filter(|c| game.filter_matches(&filter, controller, Some(source.0), *c))
+                                    .collect();
+                                if !possible.is_empty()
+                                    && ask(
+                                        game,
+                                        d,
+                                        controller,
+                                        &Query::YesNo {
+                                            message: "Put a Construct, Robot, or Vehicle card from your hand onto the \
+                                                      battlefield?"
+                                                .into(),
+                                        },
+                                    ) == Answer::Bool(true)
+                                {
+                                    let Some(chosen) = choose_cards_with(
+                                        game,
+                                        d,
+                                        controller,
+                                        &hand,
+                                        &possible,
+                                        0,
+                                        1,
+                                        "put onto the battlefield",
+                                        true,
+                                    ) else {
+                                        return;
+                                    };
+                                    for c in chosen {
+                                        enter_battlefield(game, d, c, controller, false);
+                                    }
+                                }
+                            }
+                        }
+                        "ensnared_by_the_mara" => {
+                            if chose_first {
+                                loop {
+                                    let Some(&top) = game.player(opp).library.first() else { break };
+                                    game.move_to(top, Zone::Exile);
+                                    if game.obj(top).zone == Zone::Exile && !game.obj(top).def.is(CardType::Land) {
+                                        let free_def =
+                                            CardDef { cost: ManaCost::default(), ..(*game.obj(top).def).clone() };
+                                        if castable(game, controller, top, &free_def)
+                                            && ask(
+                                                game,
+                                                d,
+                                                controller,
+                                                &Query::YesNo {
+                                                    message: format!(
+                                                        "Cast {} without paying its mana cost?",
+                                                        game.obj(top).name()
+                                                    ),
+                                                },
+                                            ) == Answer::Bool(true)
+                                        {
+                                            cast_free(game, d, controller, top);
+                                        }
+                                        break;
+                                    }
+                                }
+                            } else {
+                                let top4: Vec<ObjId> = game.player(opp).library.iter().take(4).copied().collect();
+                                let mut total_mv = 0i32;
+                                for c in top4 {
+                                    game.move_to(c, Zone::Exile);
+                                    if game.obj(c).zone == Zone::Exile {
+                                        total_mv += game.obj(c).def.mana_value() as i32;
+                                    }
+                                }
+                                if total_mv > 0 {
+                                    deal_damage(game, source.0, Target::Player(opp), total_mv, false);
+                                }
+                            }
+                        }
+                        "sycorax_commander" => {
+                            if chose_first {
+                                let hand = game.player(opp).hand.clone();
+                                let n = hand.len();
+                                for c in hand {
+                                    discard_card(game, opp, c);
+                                }
+                                game.discarded_cards();
+                                if n > 1 {
+                                    dredge_or_draw(game, d, opp, n - 1);
+                                }
+                            } else {
+                                let n = game.player(opp).hand.len() as i32;
+                                if n > 0 {
+                                    deal_damage(game, source.0, Target::Player(opp), n, false);
+                                }
+                            }
+                        }
+                        "the_dalek_emperor" => {
+                            if chose_first {
+                                let possible = controlled_creatures(game, opp);
+                                if !possible.is_empty() {
+                                    let Some(chosen) = choose_cards_with(
+                                        game,
+                                        d,
+                                        opp,
+                                        &possible,
+                                        &possible,
+                                        1,
+                                        1,
+                                        "sacrifice a creature",
+                                        false,
+                                    ) else {
+                                        return;
+                                    };
+                                    for c in chosen {
+                                        sacrifice(game, c);
+                                    }
+                                }
+                            } else if let Some(tok) = token {
+                                let e = EffectDef::CreateTokenEffect {
+                                    token: tok.clone(),
+                                    amount: Amount::Fixed(1),
+                                    tapped_and_attacking: false,
+                                    tapped: false,
+                                    attacking: false,
+                                    sacrifice_at_end_of_combat: false,
+                                    sacrifice_at_next_end_step: false,
+                                    haste_until_end_of_turn: false,
+                                    also: None,
+                                    additional_tokens: Vec::new(),
+                                    attach_source: false,
+                                };
+                                apply_effects(game, d, item, std::slice::from_ref(&e), legal, source);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            EffectDef::DiscoverCastSpellMvEffect => {
+                let spell_id = objs.first().copied().or(item.cast_spell);
+                let mv = spell_id.map_or(0, |s| game.obj(s).def.mana_value() as i32);
+                if !discover(game, d, controller, mv) {
+                    return;
+                }
+            }
+            EffectDef::CopyCastSpellTargetUntilEotEffect => {
+                if let (Some(&o), Some(spell_id)) = (objs.first(), item.cast_spell) {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        let copy = game.obj(spell_id).copiable();
+                        let ob = game.obj_mut(o);
+                        let old = ob.def.clone();
+                        if ob.until_end_of_turn_def.is_none() {
+                            ob.until_end_of_turn_def = Some(old);
+                        }
+                        ob.def = copy;
+                        ob.becomes_base = None;
+                        refresh_becomes(game);
+                    }
+                }
+            }
+            EffectDef::BecomeCopyModifiedTargetEffect {
+                until_next_turn,
+                keep_name,
+                power,
+                toughness,
+                add_types,
+                add_subtypes,
+                add_supertypes,
+                remove_legendary,
+                extra_ability,
+            } => {
+                let (src, zcc) = source;
+                if let Some(&o) = objs.first() {
+                    if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
+                        let mut new_def = (*game.obj(o).copiable()).clone();
+                        if let Some(name) = keep_name {
+                            new_def.name = name.clone();
+                        }
+                        if *remove_legendary {
+                            new_def.supertypes.retain(|s| s != "LEGENDARY");
+                        }
+                        for st in add_supertypes {
+                            if !new_def.supertypes.contains(st) {
+                                new_def.supertypes.push(st.clone());
+                            }
+                        }
+                        for t in add_types {
+                            if !new_def.types.contains(t) {
+                                new_def.types.push(*t);
+                            }
+                        }
+                        for st in add_subtypes {
+                            if !new_def.subtypes.contains(st) {
+                                new_def.subtypes.push(st.clone());
+                            }
+                        }
+                        if let Some(p) = power {
+                            new_def.remove_pt_cda();
+                            new_def.power = *p;
+                        }
+                        if let Some(t) = toughness {
+                            new_def.remove_pt_cda();
+                            new_def.toughness = *t;
+                        }
+                        if let Some(ab) = extra_ability {
+                            if !new_def.abilities.contains(ab.as_ref()) {
+                                new_def.abilities.push((**ab).clone());
+                            }
+                        }
+                        let arc = Arc::new(new_def);
+                        if *until_next_turn {
+                            let old = game.obj(src).def.clone();
+                            game.copy_until_next_turn.push((src, zcc, controller, old));
+                            let ob = game.obj_mut(src);
+                            ob.def = arc;
+                            ob.becomes_base = None;
+                        } else {
+                            let ob = game.obj_mut(src);
+                            let old = ob.def.clone();
+                            if ob.until_end_of_turn_def.is_none() {
+                                ob.until_end_of_turn_def = Some(old);
+                            }
+                            ob.def = arc;
+                            ob.becomes_base = None;
+                        }
+                        refresh_becomes(game);
+                    }
+                }
+            }
+            EffectDef::WallOfStolenIdentityCopyEffect => {
+                let (src, zcc) = source;
+                if game.obj(src).zone != Zone::Battlefield || game.obj(src).zcc != zcc {
+                    continue;
+                }
+                let creatures: Vec<ObjId> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|c| *c != src && game.has_type(*c, CardType::Creature))
+                    .collect();
+                if creatures.is_empty() {
+                    continue;
+                }
+                let q = Query::YesNo {
+                    message: format!("Have {} enter as a copy of a creature on the battlefield?", game.obj(src).name()),
+                };
+                if ask(game, d, controller, &q) != Answer::Bool(true) {
+                    continue;
+                }
+                let Some(chosen) = choose_cards_with(
+                    game,
+                    d,
+                    controller,
+                    &creatures,
+                    &creatures,
+                    1,
+                    1,
+                    "choose a creature to copy",
+                    true,
+                ) else {
+                    return;
+                };
+                let Some(&target_c) = chosen.first() else { continue };
+                let mut new_def = (*game.obj(target_c).copiable()).clone();
+                if !new_def.subtypes.iter().any(|s| s == "Wall") {
+                    new_def.subtypes.push("Wall".into());
+                }
+                if !new_def.abilities.contains(&AbilityDef::DefenderAbility) {
+                    new_def.abilities.push(AbilityDef::DefenderAbility);
+                }
+                let arc = Arc::new(new_def);
+                let ob = game.obj_mut(src);
+                ob.copied_def = Some(arc.clone());
+                ob.def = arc;
+                ob.becomes_base = None;
+                refresh_becomes(game);
+                if game.obj(target_c).zone == Zone::Battlefield {
+                    tap(game, target_c);
+                    let tzcc = game.obj(target_c).zcc;
+                    game.dont_untap_while.push((target_c, tzcc, src, zcc, Some(controller)));
+                }
+            }
+            EffectDef::TapOnLoseControlTargetEffect => {
+                for &o in &objs {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        let oz = game.obj(o).zcc;
+                        game.tap_on_lose_control.push((o, oz, controller));
+                    }
+                }
+            }
+            EffectDef::StolenUniformAttachEffect => {
+                let first = item.targets.first().and_then(|g| g.first()).copied();
+                let second = item.targets.get(1).and_then(|g| g.first()).copied();
+                if let (Some(Target::Obj(creature)), Some(Target::Obj(equip))) = (first, second) {
+                    if game.obj(creature).zone == Zone::Battlefield && game.obj(equip).zone == Zone::Battlefield {
+                        let cz = game.obj(creature).zcc;
+                        game.attach_to(equip, creature, cz);
+                    }
+                }
+            }
+            EffectDef::UnattachOnLoseControlTargetEffect => {
+                if let Some(Target::Obj(equip)) = item.targets.get(1).and_then(|g| g.first()).copied() {
+                    if game.obj(equip).zone == Zone::Battlefield {
+                        let ez = game.obj(equip).zcc;
+                        game.unattach_on_lose_control.push((equip, ez, controller));
+                    }
+                }
+            }
+            EffectDef::UnattachIfControlledTargetEffect => {
+                for &o in &objs {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        if let Some(to) = game.attached(o) {
+                            if game.obj(to).controller == controller && game.has_type(to, CardType::Creature) {
+                                game.unattach(o);
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::GlimpseTheImpossibleDelayedEffect { token } => {
+                let delayed = Delayed {
+                    rule: "At the beginning of the next end step, if any of those cards remain exiled, put them into \
+                           your graveyard, then create a 0/1 colorless Eldrazi Spawn creature token for each card put \
+                           into your graveyard this way."
+                        .into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::GlimpseTheImpossibleResolveEffect { token: token.clone() }],
+                    source_zcc: source.1,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.at_next_end_step
+                    .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
+            }
+            EffectDef::GlimpseTheImpossibleResolveEffect { token } => {
+                let exiled: Vec<ObjId> = game
+                    .exile
+                    .iter()
+                    .copied()
+                    .filter(|c| game.obj(*c).exiled_with == Some(source))
+                    .collect();
+                let mut put_in_gy = 0i32;
+                for c in exiled {
+                    game.move_to(c, Zone::Graveyard);
+                    if game.obj(c).zone == Zone::Graveyard {
+                        put_in_gy += 1;
+                    }
+                }
+                if put_in_gy > 0 {
+                    let e = EffectDef::CreateTokenEffect {
+                        token: token.clone(),
+                        amount: Amount::Fixed(put_in_gy),
+                        tapped_and_attacking: false,
+                        tapped: false,
+                        attacking: false,
+                        sacrifice_at_end_of_combat: false,
+                        sacrifice_at_next_end_step: false,
+                        haste_until_end_of_turn: false,
+                        also: None,
+                        additional_tokens: Vec::new(),
+                        attach_source: false,
+                    };
+                    apply_effects(game, d, item, std::slice::from_ref(&e), legal, source);
+                }
+            }
+            EffectDef::ShireiDelayedReturnEffect => {
+                for &c in &objs {
+                    if game.obj(c).zone == Zone::Graveyard {
+                        let cz = game.obj(c).zcc;
+                        let delayed = Delayed {
+                            rule: "You may return that card to the battlefield if {this} is still on the battlefield."
+                                .into(),
+                            sacrifice: Vec::new(),
+                            warp_exile: Vec::new(),
+                            effects: vec![EffectDef::ShireiResolveReturnEffect],
+                            source_zcc: source.1,
+                            fixed: vec![(c, cz)],
+                            return_tapped: Vec::new(),
+                            targets: Vec::new(),
+                            condition: None,
+                        };
+                        game.at_next_end_step.push(StackItem {
+                            delayed: Some(Arc::new(delayed)),
+                            ..StackItem::spell(source.0, controller)
+                        });
+                    }
+                }
+            }
+            EffectDef::ShireiResolveReturnEffect => {
+                if game.obj(source.0).zone != Zone::Battlefield || game.obj(source.0).zcc != source.1 {
+                    continue;
+                }
+                for &c in &objs {
+                    if game.obj(c).zone == Zone::Graveyard
+                        && ask(
+                            game,
+                            d,
+                            controller,
+                            &Query::YesNo { message: format!("Return {} to the battlefield?", game.obj(c).name()) },
+                        ) == Answer::Bool(true)
+                    {
+                        enter_battlefield(game, d, c, controller, false);
+                    }
+                }
+            }
+            EffectDef::HeartWolfDelayedSacrificeEffect => {
+                for &o in &objs {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        let oz = game.obj(o).zcc;
+                        game.delayed_leaves_sac.push((o, oz, source.0, source.1, controller));
+                    }
+                }
+            }
+            EffectDef::AlhammarretHighArbiterEffect => {
+                let mut revealed_nonlands: Vec<String> = Vec::new();
+                let mut revealed_cards: Vec<(ObjId, Zone)> = Vec::new();
+                for s in 0..game.seats() {
+                    if s == controller || game.player(s).lost {
+                        continue;
+                    }
+                    for &c in &game.player(s).hand {
+                        revealed_cards.push((c, Zone::Hand));
+                        if !game.obj(c).def.is(CardType::Land) {
+                            let name = game.obj(c).def.name.clone();
+                            if !revealed_nonlands.contains(&name) {
+                                revealed_nonlands.push(name);
+                            }
+                        }
+                    }
+                }
+                if !revealed_cards.is_empty() {
+                    game.revealed.push(crate::state::Revealed {
+                        source: source.0,
+                        zcc: source.1,
+                        paren: false,
+                        cards: revealed_cards,
+                    });
+                }
+                if !revealed_nonlands.is_empty() {
+                    let q = Query::Choice {
+                        message: "Choose a nonland card name".into(),
+                        choices: revealed_nonlands.clone(),
+                    };
+                    let chosen = match ask(game, d, controller, &q) {
+                        Answer::Text(t) if revealed_nonlands.contains(&t) => t,
+                        Answer::Stop => return,
+                        _ => revealed_nonlands[0].clone(),
+                    };
+                    game.names_chosen.push((source.0, chosen.clone()));
+                    if game.obj(source.0).zone == Zone::Battlefield {
+                        game.obj_mut(source.0).chosen_name = Some(chosen);
+                    }
+                }
+            }
+            EffectDef::PutSourceFromHandOntoBattlefieldEffect => {
+                if game.obj(source.0).zone == Zone::Hand && game.obj(source.0).owner == controller {
+                    enter_battlefield(game, d, source.0, controller, false);
+                }
+            }
+            EffectDef::ChooseBlockersEffect { end_of_combat } => {
+                if *end_of_combat {
+                    game.choose_blockers_eoc = Some(controller);
+                } else {
+                    game.choose_blockers_eot = Some(controller);
+                }
+            }
+            EffectDef::MeleeDelayedTriggerEffect => {
+                game.melee_delayed.push((source.0, source.1, controller));
+            }
+            EffectDef::RemoveFromCombatTargetEffect => {
+                for &o in &objs {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        remove_from_combat(game, o);
                     }
                 }
             }
@@ -25056,6 +25694,10 @@ fn apply_each_effect(
                         "UntilEndOfYourNextTurn" => {
                             (crate::state::ControlUntil::UntilEndOfYourNextTurn(controller, game.turn), true)
                         }
+                        "WhileHasShield" => (
+                            crate::state::ControlUntil::WhileHasCounter("shield".into()),
+                            game.obj(o).counter("shield") > 0,
+                        ),
                         "WhileControlled" => (
                             crate::state::ControlUntil::WhileControlled(source.0, source.1),
                             src_on && game.obj(source.0).controller == controller,
@@ -29331,7 +29973,8 @@ fn apply_each_effect(
             | EffectDef::StackSpellTargetTaxEffect { .. }
             | EffectDef::CommanderCostReductionPerCastEffect
             | EffectDef::GraveyardCardsLoseAllAbilitiesEffect
-            | EffectDef::GraveyardGainFlashbackSourceEffect { .. } => {}
+            | EffectDef::GraveyardGainFlashbackSourceEffect { .. }
+            | EffectDef::OpponentsCantCastChosenNameEffect => {}
             EffectDef::PayCostToAttackBlockEffect {
                 attack,
                 block,
@@ -32919,6 +33562,9 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                     EffectDef::CardEffect { .. }
                         | EffectDef::DiscardHandControllerEffect
                         | EffectDef::MillCardsControllerEffect { .. }
+                        | EffectDef::PrimalPlasmaReplacementEffect { .. }
+                        | EffectDef::WallOfStolenIdentityCopyEffect
+                        | EffectDef::AlhammarretHighArbiterEffect
                 ) {
                     let mut item = StackItem::spell(id, controller);
                     item.kicked = kicked;
@@ -37498,6 +38144,25 @@ fn unblocked_triggers(game: &mut Game) {
             }
             game.pending.push(t);
         }
+        if !game.melee_delayed.is_empty() {
+            let az = game.obj(a).zcc;
+            for (src, sz, ctrl) in game.melee_delayed.clone() {
+                let delayed = Delayed {
+                    rule: "Whenever a creature attacks and isn't blocked this combat, untap it and remove it from \
+                           combat."
+                        .into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::UntapTargetEffect, EffectDef::RemoveFromCombatTargetEffect],
+                    source_zcc: sz,
+                    fixed: vec![(a, az)],
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, ctrl) });
+            }
+        }
         let exiled: Vec<ObjId> = game.exile.iter().copied().collect();
         let fired_ex = game.triggers(exiled, |g, src, you, t| match t {
             Trigger::AttacksUnblockedAll { filter, exiled: true } => {
@@ -38168,7 +38833,8 @@ fn select_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         let all = attackers(game);
         let creatures: Vec<ObjId> =
             free(game).into_iter().filter(|b| all.iter().any(|a| can_block(game, *b, *a))).collect();
-        let answer = ask(game, d, seat, &Query::Blockers { creatures });
+        let chooser = game.choose_blockers_eoc.or(game.choose_blockers_eot).unwrap_or(seat);
+        let answer = ask(game, d, chooser, &Query::Blockers { creatures });
         let blocker = match answer {
             Answer::Obj(id) => id,
             Answer::Text(s) if s == "clear" => {
@@ -38217,7 +38883,8 @@ fn select_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         let chosen = if options.len() == 1 {
             Some(options[0])
         } else {
-            match ask(game, d, seat, &Query::BlockTarget { attackers: options.clone() }) {
+            let chooser = game.choose_blockers_eoc.or(game.choose_blockers_eot).unwrap_or(seat);
+            match ask(game, d, chooser, &Query::BlockTarget { attackers: options.clone() }) {
                 Answer::Obj(a) if options.contains(&a) => Some(a),
                 _ => None,
             }
@@ -38902,6 +39569,12 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.redirect_from_source.clear();
     game.next_spell_grants.clear();
     game.turn_spell_grants.clear();
+    game.mana_paid_sources.clear();
+    game.unattach_on_lose_control.clear();
+    game.delayed_leaves_sac.clear();
+    game.choose_blockers_eot = None;
+    game.choose_blockers_eoc = None;
+    game.melee_delayed.clear();
     end_control(game, true);
     game.must_block_from.clear();
     game.skip_combat.retain(|(_, eot)| !*eot);

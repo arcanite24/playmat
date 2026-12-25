@@ -1658,6 +1658,11 @@ pub enum Trigger {
     },
     /// your commander is put into the command zone from anywhere (`Myth Unbound`)
     CommanderPutIntoCommandZone,
+    /// you cast a spell matching `filter` using mana produced by this permanent (`CastSpellPaidBySourceTriggeredAbility`)
+    CastSpellPaidBySource {
+        #[serde(default)]
+        filter: Filter,
+    },
     /// you roll one or more dice (`OneOrMoreDiceRolledTriggeredAbility`)
     OneOrMoreDiceRolled {
         #[serde(default)]
@@ -2254,6 +2259,8 @@ pub enum Condition {
     StartingDeckAtLeast {
         n: usize,
     },
+    /// before combat or during combat before blockers are declared (`BerserkersFrenzyCondition`)
+    BeforeBlockersOrBeforeCombat,
     /// an opponent has `n` or more cards in their graveyard (`CardsInOpponentGraveyardCondition`)
     OpponentGraveyard {
         n: usize,
@@ -4317,6 +4324,78 @@ pub enum EffectDef {
     GainLifeHalfSpellXEffect,
     /// `SolarArrayEffect`: target spell on stack gains sunburst
     GrantSpellSunburstEffect,
+    /// `FaceVillainousChoiceOpponentsEffect`: each opponent faces a villainous choice (`Dr. Eggman`, `Ensnared by the
+    /// Mara`, `Sycorax Commander`, `The Dalek Emperor`)
+    FaceVillainousChoiceOpponentsEffect {
+        kind: String,
+        #[serde(default)]
+        token: Option<TokenDef>,
+    },
+    /// `TecutlanTheSearingRiftEffect`: discover X where X is the cast spell's mana value
+    DiscoverCastSpellMvEffect,
+    /// `TheMyriadPoolsCopyEffect`: target permanent becomes a copy of the cast spell until end of turn
+    CopyCastSpellTargetUntilEotEffect,
+    /// become a copy of target permanent (until EOT or until your next turn) with copy-applier modifications
+    /// (`Absorbing Man`, `Shore Leave Planet`)
+    BecomeCopyModifiedTargetEffect {
+        #[serde(default)]
+        until_next_turn: bool,
+        #[serde(default)]
+        keep_name: Option<String>,
+        #[serde(default)]
+        power: Option<i32>,
+        #[serde(default)]
+        toughness: Option<i32>,
+        #[serde(default)]
+        add_types: Vec<CardType>,
+        #[serde(default)]
+        add_subtypes: Vec<String>,
+        #[serde(default)]
+        add_supertypes: Vec<String>,
+        #[serde(default)]
+        remove_legendary: bool,
+        #[serde(default)]
+        extra_ability: Option<Box<AbilityDef>>,
+    },
+    /// `WallOfStolenIdentityCopyEffect`: optional enter as copy of any creature (Wall + defender), tap copied
+    /// creature and it doesn't untap as long as you control this
+    WallOfStolenIdentityCopyEffect,
+    /// delayed trigger: when you lose control of target permanent, tap it (`Magus of the Unseen`, `Ray of Command`)
+    TapOnLoseControlTargetEffect,
+    /// `StolenUniformAttachEffect`: attach target 1 (Equipment) to target 0 (creature)
+    StolenUniformAttachEffect,
+    /// `StolenUniformTriggerEffect`: when you lose control of target 1 this turn, if attached to a creature you
+    /// control, unattach it
+    UnattachOnLoseControlTargetEffect,
+    /// `Glimpse the Impossible` delayed trigger creator (next end step: put remaining exiled cards into GY and create
+    /// that many Eldrazi Spawn tokens)
+    GlimpseTheImpossibleDelayedEffect {
+        token: TokenDef,
+    },
+    /// `GlimpseTheImpossibleEffect` resolution at next end step
+    GlimpseTheImpossibleResolveEffect {
+        token: TokenDef,
+    },
+    /// `Shirei, Shizo's Caretaker` delayed trigger creator (next end step: if source is still on BF, may return died
+    /// card from GY to BF)
+    ShireiDelayedReturnEffect,
+    /// `Shirei, Shizo's Caretaker` delayed trigger resolution
+    ShireiResolveReturnEffect,
+    /// `HeartWolfDelayedTriggeredAbility`: when target creature leaves BF this turn, sacrifice source
+    HeartWolfDelayedSacrificeEffect,
+    /// `AlhammarretHighArbiterEffect`: opponents reveal hands, choose name of a revealed nonland card
+    AlhammarretHighArbiterEffect,
+    /// static: opponents can't cast spells with `source.chosen_name` (`Alhammarret, High Arbiter`)
+    OpponentsCantCastChosenNameEffect,
+    /// `TalonGatesOfMadaraEffect`: put source from your hand onto the battlefield
+    PutSourceFromHandOntoBattlefieldEffect,
+    /// `ChooseBlockersEffect`: controller chooses blockers until end of turn (or end of combat)
+    ChooseBlockersEffect {
+        #[serde(default)]
+        end_of_combat: bool,
+    },
+    /// `MeleeTriggeredAbility`: this combat, whenever a creature attacks and isn't blocked, untap and remove from combat
+    MeleeDelayedTriggerEffect,
     /// a static: the cards of the filter you own outside the battlefield (any card in exile) and the spells of it you
     /// control have the ability (`GainAbilityControlledSpellsEffect`: convoke, improvise, delve, lifelink, deathtouch)
     GainAbilityControlledSpellsEffect {
@@ -5565,6 +5644,10 @@ pub enum EffectDef {
     DamageEachOtherOpponentThatMuchEffect,
     /// `RemoveFromCombatSourceEffect`: removes the source from combat
     RemoveFromCombatSourceEffect,
+    /// `RemoveFromCombatTargetEffect`: removes target creature from combat (`Melee`)
+    RemoveFromCombatTargetEffect,
+    /// `Stolen Uniform` delayed resolution: if target Equipment is attached to a creature you control, unattach it
+    UnattachIfControlledTargetEffect,
     /// `SkipCombatStepEffect`: target player skips their next combat phase
     SkipCombatStepEffect {
         #[serde(default)]

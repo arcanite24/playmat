@@ -992,6 +992,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'YouControlALegendaryCreatureCondition.instance': {'c': 'permanents', 'filter': [{'p': 'type', 't': 'CREATURE'}, {'p': 'supertype', 's': 'LEGENDARY'}, {'p': 'controller', 'who': 'you'}], 'cmp': 'OR_GREATER', 'n': 1},
               'MoreCardsInHandThanOpponentsCondition.instance': {'c': 'more_cards_in_hand_than_opponents'},
               'BeforeBlockersAreDeclaredCondition.instance': {'c': 'before_blockers_are_declared'},
+              'BerserkersFrenzyCondition.instance': {'c': 'before_blockers_or_before_combat'},
               'ControlYourCommanderCondition.instance': {'c': 'control_commander'},
               'IsStepCondition.getMyUpkeep()': {'c': 'is_step', 'step': 'UPKEEP', 'only_yours': True},
               'CastFromHandSourcePermanentCondition.instance': {'c': 'cast_from_hand'},
@@ -1908,6 +1909,7 @@ TEXT_SETTERS = {'setText', 'withTextThatCard', 'withText', 'withShowSacText', 's
 # watchers whose bookkeeping the engine keeps (`Game::watch`, the players' turn counters): adding one to an ability
 # changes nothing the engine reads
 KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrificedWatcher', 'CardsLeftGraveyardWatcher',
+                 'ControlCombatRedundancyWatcher',
                  'DiscardedCardWatcher', 'PlayerLostLifeWatcher', 'AttackedThisTurnWatcher', 'CrewedVehicleWatcher',
                  'CardsPutIntoGraveyardWatcher', 'CommittedCrimeWatcher', 'DamagedPlayerThisCombatWatcher',
                  'CreaturesDiedWatcher', 'ArtifactEnteredControllerWatcher', 'CreatureEnteredControllerWatcher',
@@ -4253,10 +4255,10 @@ class Translator:
             ptr = r'\.setTargetPointer\(new %sTargetPointer\(\)\)' % nth
             second = re.sub(r'(?:\.concatBy\("[^"]*"\))+(' + ptr + ')', r'\1',
                             re.sub(r'(' + ptr + r')\.concatBy\("[^"]*"\)$', r'\1', canonical(expr)))
-            m = re.fullmatch(r'(new \w+\(.*\))((?:\.setText\("[^"]*"\))?)' + ptr + r'((?:\.setText\(.*\))?)', second, re.S)
+            m = re.fullmatch(r'(new \w+\(.*\))((?:\.setText\("[^"]*"(?:\+"[^"]*")*\))?)' + ptr + r'((?:\.setText\(.*\))?)', second, re.S)
             # (a text set before the pointer: the call is the shortest part that matches, Ragnarok's return)
             if m and not balanced(m.group(1)):
-                m = re.fullmatch(r'(new \w+\(.*?\))((?:\.setText\("[^"]*"\))?)' + ptr + r'((?:\.setText\(.*\))?)',
+                m = re.fullmatch(r'(new \w+\(.*?\))((?:\.setText\("[^"]*"(?:\+"[^"]*")*\))?)' + ptr + r'((?:\.setText\(.*\))?)',
                                  second, re.S)
             if m and balanced(m.group(1)) and not (index == 1 and m.group(1).startswith('new AddCountersTargetEffect(')):
                 return {'class': 'TargetPointerEffect', 'target': index, 'effect': self.effect(m.group(1))}
@@ -6098,6 +6100,20 @@ class Translator:
                          'EndOfCombatDelayed', 'NextEndStepDelayed', 'NextUpkeepDelayed'))):
             args = args[:1]
             copy_targets = True
+        if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) in (1, 2):
+            c0 = canonical(args[0].strip())
+            if c0 in ('new MagusOfTheUnseenDelayedTriggeredAbility()', 'new RayOfCommandDelayedTriggeredAbility()'):
+                return {'class': 'TapOnLoseControlTargetEffect'}
+            if c0 == 'new HeartWolfDelayedTriggeredAbility()':
+                return {'class': 'HeartWolfDelayedSacrificeEffect'}
+            if c0 == 'new MeleeTriggeredAbility()':
+                return {'class': 'MeleeDelayedTriggerEffect'}
+            if c0.startswith('new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new GlimpseTheImpossibleEffect(),'):
+                return {'class': 'GlimpseTheImpossibleDelayedEffect',
+                        'token': token('EldraziSpawnToken')}
+            if 'ReturnFromGraveyardToBattlefieldTargetEffect' in c0 and 'SourceOnBattlefieldCondition.instance' in c0 \
+                    and c0.startswith('new AtTheBeginOfNextEndStepDelayedTriggeredAbility('):
+                return {'class': 'ShireiDelayedReturnEffect'}
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1:
             if args[0].strip() == 'new CopyNextSpellDelayedTriggeredAbility()':
                 return {'class': 'CreateCopyNextSpellDelayedEffect'}
@@ -8211,6 +8227,10 @@ class Translator:
         # "{cost}, Discard this card: …" from your hand: a channel ability (its discard cost is added after; a hand
         # ability without one is left out, `hand_abilities_discard`)
         if cls == 'SimpleActivatedAbility' and len(args) == 3 and args[0].strip() == 'Zone.HAND':
+            if canonical(args[1]) == 'new TalonGatesOfMadaraEffect()':
+                return {'class': 'ChannelAbility', 'java': cls,
+                        'effects': [{'class': 'PutSourceFromHandOntoBattlefieldEffect'}],
+                        'cost': [self.cost(args[2])]}
             return {'class': 'ChannelAbility', 'java': cls, 'effects': [self.effect(args[1])],
                     'cost': [self.cost(args[2])], 'hand_activated': True}
         # "{cost}: … Activate only as a sorcery", from your graveyard
@@ -8620,6 +8640,16 @@ class Translator:
                     'effects': [{'class': 'PrimalPlasmaReplacementEffect', 'artifact': is_art}],
                     'rule': 'As {this} enters, it becomes your choice of a 3/3 %screature, a 2/2 %screature with flying, or a 1/6 %screature with defender.'
                             % (('artifact ',) * 3 if is_art else ('',) * 3)}
+        if cls == 'SimpleStaticAbility' and len(args) == 1 \
+                and canonical(args[0]).startswith('new EntersBattlefieldEffect(new WallOfStolenIdentityCopyEffect(),'):
+            return {'class': 'AsEntersBattlefieldAbility', 'java': cls,
+                    'effects': [{'class': 'WallOfStolenIdentityCopyEffect'}],
+                    'rule': "You may have {this} enter the battlefield as a copy of any creature on the battlefield, except it's a Wall in addition to its other types and it has defender. When you do, tap the copied creature and it doesn't untap during its controller's untap step for as long as you control {this}."}
+        if cls == 'SimpleStaticAbility' and len(args) == 1 \
+                and canonical(args[0]).startswith('new EntersBattlefieldEffect(new AlhammarretHighArbiterEffect(),'):
+            return {'class': 'AsEntersBattlefieldAbility', 'java': cls,
+                    'effects': [{'class': 'AlhammarretHighArbiterEffect'}],
+                    'rule': "As {this} enters, each opponent reveals their hand. You choose the name of a nonland card revealed this way. Your opponents can't cast spells with the chosen name."}
         if cls == 'SimpleStaticAbility' and len(args) == 2 and (args[0] in ('Zone.ALL', 'Zone.BATTLEFIELD', 'Zone.COMMAND') or (args[0] == 'Zone.STACK' and ('CantBeCounteredSourceEffect' in args[1] or 'CantBeCopiedSourceEffect' in args[1] or 'CascadeAbility' in args[1] or args[1].strip() == 'new BanefireCantCounterEffect()' or(self.vars.get(args[1].strip()) or {}).get('class') == 'CantBeCounteredSourceEffect' or ((self.vars.get(args[1].strip()) or {}).get('effect') or {}).get('class') == 'CantBeCounteredSourceEffect'))):
             args = args[1:]
         # "you may cast this from exile / your graveyard" (`Zone.EXILED`, `Zone.GRAVEYARD`): an as-though handler of
@@ -10155,6 +10185,41 @@ class Translator:
             return {'class': cls}
         if cls == 'VincentsLimitBreakEffect' and n == 2 and args[0].isdigit() and args[1].isdigit():
             return {'class': cls, 'power': int(args[0]), 'toughness': int(args[1])}
+        # Wave 21 shared effects
+        if cls == 'FaceVillainousChoiceOpponentsEffect' and n == 1 and getattr(self, 'source', None):
+            src = self.source
+            if 'class DrEggman ' in src:
+                return {'class': cls, 'kind': 'dr_eggman'}
+            if 'class EnsnaredByTheMara ' in src:
+                return {'class': cls, 'kind': 'ensnared_by_the_mara'}
+            if 'class SycoraxCommander ' in src:
+                return {'class': cls, 'kind': 'sycorax_commander'}
+            if 'class TheDalekEmperor ' in src:
+                return {'class': cls, 'kind': 'the_dalek_emperor', 'token': token('DalekToken')}
+        if cls == 'TalonGatesOfMadaraEffect' and n == 0:
+            return {'class': 'PutSourceFromHandOntoBattlefieldEffect'}
+        if cls == 'TecutlanTheSearingRiftEffect' and n == 0:
+            return {'class': 'DiscoverCastSpellMvEffect'}
+        if cls == 'TheMyriadPoolsCopyEffect' and n == 0:
+            return {'class': 'CopyCastSpellTargetUntilEotEffect'}
+        if cls == 'CopyPermanentEffect' and n == 3 and canonical(args[1]) == 'new AbsorbingManCopyApplier()':
+            return {'class': 'BecomeCopyModifiedTargetEffect', 'until_next_turn': True,
+                    'keep_name': 'Absorbing Man', 'power': 4, 'toughness': 4,
+                    'add_types': ['CREATURE'], 'add_subtypes': ['Human', 'Villain'],
+                    'add_supertypes': ['LEGENDARY'], 'extra_ability': {'class': 'VigilanceAbility'}}
+        if cls == 'CopyPermanentEffect' and n == 3 and canonical(args[1]) == 'new ShoreLeavePlanetCopyApplier()':
+            return {'class': 'BecomeCopyModifiedTargetEffect', 'remove_legendary': True,
+                    'add_types': ['ARTIFACT'], 'add_subtypes': ['Robot']}
+        if cls == 'StolenUniformAttachEffect' and n == 0:
+            return {'class': 'StolenUniformAttachEffect'}
+        if cls == 'StolenUniformTriggerEffect' and n == 0:
+            return {'class': 'UnattachOnLoseControlTargetEffect'}
+        if cls == 'GainControlTargetEffect' and n == 4 \
+                and canonical(args[0]) == 'Duration.Custom' \
+                and canonical(args[3]) == 'new TargetHasCounterCondition(CounterType.SHIELD)':
+            return {'class': 'GainControlTargetEffect', 'duration': 'WhileHasShield'}
+        if cls == 'ChooseBlockersEffect' and n == 1 and args[0].strip() in ('Duration.EndOfTurn', 'Duration.EndOfCombat'):
+            return {'class': cls, 'end_of_combat': args[0].strip() == 'Duration.EndOfCombat'}
         if cls == 'RollDiceEffect' and n == 1 and args[0].isdigit():
             return {'class': 'RollDiceEffect', 'sides': int(args[0])}
         if cls == 'GroundPounderEffect' and n == 0:
@@ -11941,6 +12006,18 @@ class Translator:
         # Myth Unbound: "Whenever your commander is put into the command zone from anywhere, draw a card."
         if cls == 'MythUnboundTriggeredAbility' and n == 0:
             return out({'e': 'commander_put_into_command_zone'}, 'new DrawCardSourceControllerEffect(1)')
+        # CastSpellPaidBySourceTriggeredAbility(effect, filter, setTargetPointer)
+        if cls == 'CastSpellPaidBySourceTriggeredAbility' and n == 3:
+            return out({'e': 'cast_spell_paid_by_source', 'filter': self.filter(args[1])},
+                       args[0], False, flag(args[2]))
+        # Brutal Hordechief: whenever a creature you control attacks, defending player loses 1 life and you gain 1 life
+        if cls == 'BrutalHordechiefTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'attacks_all', 'filter': [dict(CREATURE), dict(YOU)]},
+                    'effects': [{'class': 'LoseLifeTargetEffect', 'amount': 1},
+                                {'class': 'GainLifeEffect', 'amount': 1}],
+                    'optional': False, 'set_target_pointer_player': True,
+                    'rule': 'Whenever a creature you control attacks, defending player loses 1 life and you gain 1 life.'}
         # Multani's Presence: "Whenever a spell you've cast is countered, draw a card."
         if cls == 'MultanisPresenceTriggeredAbility' and n == 0:
             return out({'e': 'your_spell_countered'}, 'new DrawCardSourceControllerEffect(1)')
@@ -16362,8 +16439,9 @@ def strip_java(x):
     """the Java class names kept while translating (a granted ability's too): the engine doesn't read them"""
     if isinstance(x, dict):
         x.pop('java', None)
-        # a hand ability needs its discard-this cost to be a channel ability
-        if x.pop('hand_activated', None) and {'class': 'DiscardSourceCost'} not in x.get('cost', []):
+        # a hand ability needs its discard-this cost to be a channel ability (except put-self-onto-BF, Talon Gates)
+        if x.pop('hand_activated', None) and {'class': 'DiscardSourceCost'} not in x.get('cost', []) \
+                and not any(e.get('class') == 'PutSourceFromHandOntoBattlefieldEffect' for e in x.get('effects', [])):
             raise Unsupported('a hand ability without a discard-this cost')
         if x.get('class') == 'WardAbility':
             x.pop('hint', None)
