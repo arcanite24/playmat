@@ -423,6 +423,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             game.max_hand_mods.retain(|(_, _, _, s)| *s != active);
             game.enter_tapped_until_turn.retain(|(s, ..)| *s != active);
             game.cant_attack_you_until_turn.retain(|(s, ..)| *s != active);
+            game.cost_increases_until_turn.retain(|(s, ..)| *s != active);
             game.player_abilities_until_next_turn.retain(|(s, _, _)| *s != active);
             game.goaded.retain(|(_, _, goader)| *goader != active);
             game.attacks_if_able_next.retain(|(s, _, _)| *s != active);
@@ -3973,6 +3974,13 @@ fn top_of_library_permits(game: &Game, seat: Seat, id: ObjId, face: &CardDef) ->
         }
         false
     });
+    for (e, you, src) in &game.eot_effects {
+        if let EffectDef::PlayFromTopOfLibraryThisTurnEffect { filter } = e {
+            if *you == seat && face_matches(game, filter, seat, *src, id, face) && !out.iter().any(|(s, _)| s == src) {
+                out.push((*src, false));
+            }
+        }
+    }
     out
 }
 
@@ -9180,6 +9188,11 @@ fn modified_cost_of_inner(
         }
     }
     // static handlers' (`card_statics.rs`), each kind after the engine's own
+    for (you, amount, filter, who, src) in &game.cost_increases_until_turn {
+        if Game::whose(who, *you, seat) && face_matches(game, filter, *you, *src, id, face) {
+            cost.generic += *amount;
+        }
+    }
     let of = cards::CostCx { seat, card: id, face, ability: None };
     cards::change_cost(game, cards::CostKind::Increase, &of, &mut cost);
     // its own increases (a condition that only works on the stack doesn't count while checking what's playable)
@@ -13245,6 +13258,15 @@ fn targetable(game: &Game, seat: Seat, id: ObjId, src: Option<ObjId>) -> bool {
 /// Checks `CantBeTargetedAttachedEffect` on Auras/Equipment attached to `id`.
 fn cant_be_targeted_attached(game: &Game, seat: Seat, id: ObjId, src: Option<ObjId>) -> bool {
     let Some(s) = src else { return false };
+    if game.eot_effects.iter().any(|(e, you, esrc)| match e {
+        EffectDef::CantBeTargetedAllThisTurnEffect { filter, source_filter } => {
+            game.filter_matches(filter, *you, Some(*esrc), id)
+                && game.filter_matches(source_filter, *you, Some(*esrc), s)
+        }
+        _ => false,
+    }) {
+        return true;
+    }
     game.battlefield.iter().any(|&att| {
         if game.attached(att) != Some(id) {
             return false;
@@ -22683,6 +22705,59 @@ fn apply_each_effect(
                     revealed.into_iter().filter(|c| game.obj(*c).zone == Zone::Library).collect();
                 if !put_on_library(game, d, controller, &revealed, false, false) {
                     return;
+                }
+            }
+            EffectDef::CantBeTargetedAllThisTurnEffect { filter, source_filter } => {
+                game.eot_effects.push((
+                    EffectDef::CantBeTargetedAllThisTurnEffect {
+                        filter: filter.clone(),
+                        source_filter: source_filter.clone(),
+                    },
+                    controller,
+                    source.0,
+                ));
+            }
+            EffectDef::PlayFromTopOfLibraryThisTurnEffect { filter } => {
+                game.eot_effects.push((
+                    EffectDef::PlayFromTopOfLibraryThisTurnEffect { filter: filter.clone() },
+                    controller,
+                    source.0,
+                ));
+            }
+            EffectDef::SpellsCostIncreasingUntilYourNextTurnEffect { amount, filter, who } => {
+                game.cost_increases_until_turn.push((controller, *amount, filter.clone(), who.clone(), source.0));
+            }
+            EffectDef::DiscardYouChooseFromRevealedEffect { reveal, choose } => {
+                if let Some(Target::Player(p)) = legal.first().and_then(|ts| ts.first()).copied() {
+                    let hand = game.player(p).hand.clone();
+                    let revealed = if hand.len() <= *reveal {
+                        hand
+                    } else {
+                        let Some(picked) =
+                            choose_cards(game, d, p, &hand, &hand, *reveal, *reveal, "reveal from your hand")
+                        else {
+                            return;
+                        };
+                        picked
+                    };
+                    let n = (*choose).min(revealed.len());
+                    if n > 0 {
+                        let to_discard = if revealed.len() <= n {
+                            revealed
+                        } else {
+                            let Some(picked) =
+                                choose_cards(game, d, controller, &revealed, &revealed, n, n, "discard")
+                            else {
+                                return;
+                            };
+                            picked
+                        };
+                        for c in to_discard {
+                            if game.obj(c).zone == Zone::Hand {
+                                discard_card(game, p, c);
+                            }
+                        }
+                    }
                 }
             }
             EffectDef::PreventAllDamageByChosenEffect { filter } => {

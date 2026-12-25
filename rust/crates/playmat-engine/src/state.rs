@@ -1517,6 +1517,8 @@ pub struct Game {
     pub cant_attack_you_until_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
+    /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
+    pub cost_increases_until_turn: Vec<(Seat, u32, crate::card::Filter, String, ObjId)>,
     /// counters to remove at end of turn (`DistributeCountersEffect.withRemoveAtEndOfTurn`): `(obj, zcc, counter, n)`
     pub remove_counters_at_eot: Vec<(ObjId, u32, String, i32)>,
     /// delayed triggers waiting for a player's next draw step (`UnlessPaysDelayedEffect`)
@@ -2178,6 +2180,7 @@ impl Game {
             enter_tapped_until_turn: Vec::new(),
             cant_attack_you_until_turn: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
+            cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
             at_next_draw: Vec::new(),
             max_hand_mods: Vec::new(),
@@ -2913,6 +2916,14 @@ impl Game {
                 .iter()
                 .find(|s| s.card == id && s.ability.is_none() && s.delayed.is_none())
                 .is_some_and(|s| s.targets.iter().flatten().any(|t| matches!(t, Target::Player(_)))),
+            Pred::AttackingYouOrPlaneswalker => {
+                o.attacking == Some(you)
+                    || o.attacking_pw.is_some_and(|(pw, z)| {
+                        self.obj(pw).zone == Zone::Battlefield
+                            && self.obj(pw).zcc == z
+                            && self.obj(pw).controller == you
+                    })
+            }
             Pred::AuraAttached => self
                 .battlefield
                 .iter()
@@ -5066,6 +5077,12 @@ impl Game {
                         as i32
                 }
                 Value::EnergySpentOrLostThisTurn => self.player(you).energy_spent_this_turn,
+                Value::TargetToughnessMinusOne => {
+                    match self.resolving_item.as_ref().and_then(|i| i.targets.first()?.first().copied()) {
+                        Some(Target::Obj(o)) => self.power_toughness(o).1 - 1,
+                        _ => 0,
+                    }
+                }
                 Value::CardsInHand => self.player(you).hand.len() as i32,
                 Value::ActivePlayerCardsInHand => self.active.map_or(0, |a| self.player(a).hand.len() as i32),
                 Value::CardsInAllHands => self.players.iter().map(|p| p.hand.len() as i32).sum(),

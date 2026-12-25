@@ -540,6 +540,8 @@ pub enum Pred {
     ConvokedSource,
     /// this spell on the stack targets a player (`TargetsPlayerPredicate`)
     TargetsPlayer,
+    /// attacking you or a planeswalker you control (`FilterCreatureAttackingYou(true)`)
+    AttackingYouOrPlaneswalker,
     /// `ManaValueLessThanOrEqualToSourcePowerPredicate`: mana value at most the source's power (as it last was)
     ManaValueAtMostSourcePower,
     /// `TargetCardWithDifferentNameInLibrary`: a card not named as one already chosen in the library search going on
@@ -2667,6 +2669,8 @@ pub enum Value {
     },
     /// `EnergySpentOrLostThisTurnCount`: total energy you paid or lost this turn (`Blaster Hulk`)
     EnergySpentOrLostThisTurn,
+    /// `TargetPermanentToughnessMinus1Value`: first target creature's toughness minus 1 (`Blood Lust`)
+    TargetToughnessMinusOne,
     /// cards in the controller's hand
     CardsInHand,
     /// cards in the active player's hand (`CardsInHandCondition` with `TargetController.ACTIVE`)
@@ -4920,6 +4924,26 @@ pub enum EffectDef {
     /// static: source can't attack unless you pay `cost` (`Floodtide Serpent`)
     CantAttackUnlessPaysCostSourceEffect {
         cost: Box<CostDef>,
+    },
+    /// until end of turn, permanents matching `filter` can't be targeted by spells/abilities matching `source_filter` (`Autumn's Veil`)
+    CantBeTargetedAllThisTurnEffect {
+        filter: Filter,
+        source_filter: Filter,
+    },
+    /// until end of turn, you may play cards matching `filter` from the top of your library (`The Belligerent`)
+    PlayFromTopOfLibraryThisTurnEffect {
+        filter: Filter,
+    },
+    /// until your next turn, spells matching `filter` cast by `who` cost `amount` more (`Tax Collector`)
+    SpellsCostIncreasingUntilYourNextTurnEffect {
+        amount: u32,
+        filter: Filter,
+        who: String,
+    },
+    /// target player reveals `reveal` cards from their hand; you choose `choose` of them to discard (`Noggin Whack`)
+    DiscardYouChooseFromRevealedEffect {
+        reveal: usize,
+        choose: usize,
     },
     /// source can't be regenerated this turn (`CantBeRegeneratedSourceEffect(Duration.EndOfTurn)`)
     CantBeRegeneratedSourceEffect,
