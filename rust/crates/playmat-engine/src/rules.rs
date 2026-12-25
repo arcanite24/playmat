@@ -10602,7 +10602,8 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
                 }
         }
         Trigger::LoyaltyActivated { subtype, .. } => {
-            you == seat
+            g.obj(src).zone != Zone::Graveyard
+                && you == seat
                 && loyalty
                 && g.has_type(id, CardType::Planeswalker)
                 && (subtype.is_empty() || g.has_subtype(id, subtype))
