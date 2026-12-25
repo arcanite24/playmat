@@ -25,6 +25,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         .copied()
         .filter(|&id| {
             id != cx.source
+                && !game.obj(id).phased_out
                 && game.obj(id).controller == cx.seat
                 && game.has_type(id, CardType::Creature)
                 && !game.has_subtype(id, "Eldrazi")
@@ -32,22 +33,20 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         .collect();
     sacrifice(game, cx.source);
     let mut count: i32 = 1;
-    if !others.is_empty() {
-        let chosen = choose_cards(
-            game,
-            d,
-            cx.seat,
-            &others,
-            &others,
-            0,
-            others.len(),
-            "other non-Eldrazi creatures to sacrifice",
-        )?;
-        for id in chosen {
-            if game.obj(id).zone == Zone::Battlefield {
-                sacrifice(game, id);
-                count += 1;
-            }
+    let chosen = choose_cards(
+        game,
+        d,
+        cx.seat,
+        &others,
+        &others,
+        0,
+        usize::MAX,
+        "other non-Eldrazi creatures to sacrifice",
+    )?;
+    for id in chosen {
+        if game.obj(id).zone == Zone::Battlefield {
+            sacrifice(game, id);
+            count += 1;
         }
     }
     game.watch.card_watch.push(("emrakuls_evangel".to_string(), cx.source, count));
