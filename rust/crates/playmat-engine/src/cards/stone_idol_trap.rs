@@ -36,11 +36,12 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if d.stopped() {
         return None;
     }
-    let created: Vec<ObjId> = game
+    let created: Vec<(ObjId, u32)> = game
         .battlefield
         .iter()
         .copied()
         .filter(|id| !before.contains(id) && game.obj(*id).token && game.obj(*id).controller == you)
+        .map(|id| (id, game.obj(id).zcc))
         .collect();
     if !created.is_empty() {
         let delayed = Delayed {
