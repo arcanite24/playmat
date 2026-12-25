@@ -261,6 +261,15 @@ pub enum TargetDef {
         #[serde(default = "one")]
         max: usize,
     },
+    /// a permanent chosen by the active/attacking player (`target.setTargetController(activePlayer)`, e.g. Curse of Inertia)
+    TargetActiveChoicePermanent {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
     /// a spell on the stack, of the filter
     TargetSpell {
         #[serde(default)]
@@ -425,6 +434,7 @@ impl TargetDef {
             TargetDef::TargetAnyTarget { min, max, .. }
             | TargetDef::TargetPermanent { min, max, .. }
             | TargetDef::TargetOpponentsChoicePermanent { min, max, .. }
+            | TargetDef::TargetActiveChoicePermanent { min, max, .. }
             | TargetDef::TargetSpell { min, max, .. }
             | TargetDef::TargetSpellOrPermanent { min, max, .. }
             | TargetDef::TargetPermanentOrPlayer { min, max, .. }

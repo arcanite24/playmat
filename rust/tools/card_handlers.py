@@ -407,6 +407,25 @@ def trigger(t, cls, args):
     if not any('handler' in e for e in a.get('effects', [])):
         for m in re.finditer(r'(?:this\.)?addEffect\((new .*?)\);', body.group(1) if body else '', re.S):
             a.setdefault('effects', []).append(t.effect(m.group(1)))
+        # additional modal trigger modes (`this.addMode(new Mode(effect)...)`, e.g. Jin Sakai)
+        src_body = body.group(1) if body else ''
+        for m in re.finditer(r'(?:this\.)?addMode\s*\(', src_body):
+            inner_call = T.balanced_args(src_body, m.end() - 1).strip()
+            mm = re.match(r'new Mode\s*\(', inner_call)
+            if not mm:
+                continue
+            first_eff = T.balanced_args(inner_call, mm.end() - 1).strip()
+            tail = inner_call[mm.end() + len(first_eff) + 1:]
+            meffs = [t.effect(first_eff)]
+            mtgts = []
+            for em in re.finditer(r'\.addEffect\s*\(', tail):
+                meffs.append(t.effect(T.balanced_args(tail, em.end() - 1)))
+            for tm in re.finditer(r'\.addTarget\s*\(', tail):
+                mtgts.append(t.target(T.balanced_args(tail, tm.end() - 1)))
+            mode_def = {'effects': meffs}
+            if mtgts:
+                mode_def['targets'] = mtgts
+            a.setdefault('modes', []).append(mode_def)
     a['java'] = cls
     a['check'] = name
     return a

@@ -3609,9 +3609,20 @@ fn can_play_land(game: &Game, seat: Seat) -> bool {
 pub fn lands_per_turn(game: &Game, seat: Seat) -> u32 {
     let mut extra = 0;
     game.any_static(|g, src, e| {
-        if let EffectDef::PlayAdditionalLandsControllerEffect { amount, all, .. } = e {
-            if *all || g.obj(src).controller == seat {
-                extra += amount;
+        let mut inner = e;
+        let mut active = true;
+        while let EffectDef::ConditionalContinuousEffect { effect, condition } = inner {
+            if !g.condition_holds(Some(condition), g.obj(src).controller, src) {
+                active = false;
+                break;
+            }
+            inner = effect;
+        }
+        if active {
+            if let EffectDef::PlayAdditionalLandsControllerEffect { amount, all, .. } = inner {
+                if *all || g.obj(src).controller == seat {
+                    extra += amount;
+                }
             }
         }
         false
@@ -13570,7 +13581,8 @@ fn choose_target_in(
         def,
         TargetDef::TargetFilteredPlayer { kind, .. }
             if matches!(kind.as_str(), "oath_druids" | "oath_ghouls" | "oath_scholars")
-    ) {
+    ) || matches!(def, TargetDef::TargetActiveChoicePermanent { .. })
+    {
         (game.active.unwrap_or(asker), cancellable)
     } else {
         (asker, cancellable)
@@ -13962,6 +13974,10 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
         TargetDef::TargetOpponentsChoicePermanent { filter, .. } => {
             let opp = game.opponent(seat);
             (Vec::new(), permanents(&|id| game.filter_matches(filter, opp, src, id)))
+        }
+        TargetDef::TargetActiveChoicePermanent { filter, .. } => {
+            let active = game.active.unwrap_or(seat);
+            (Vec::new(), permanents(&|id| game.filter_matches(filter, active, src, id)))
         }
         TargetDef::TargetSpell { filter, .. } => (
             Vec::new(),
@@ -14403,6 +14419,7 @@ fn target_counts(def: &TargetDef) -> (usize, usize) {
     match def {
         TargetDef::TargetPermanent { min, max, .. }
         | TargetDef::TargetOpponentsChoicePermanent { min, max, .. }
+        | TargetDef::TargetActiveChoicePermanent { min, max, .. }
         | TargetDef::TargetCardInGraveyard { min, max, .. }
         | TargetDef::TargetCardInExile { min, max, .. }
         | TargetDef::TargetStackAbility { min, max }

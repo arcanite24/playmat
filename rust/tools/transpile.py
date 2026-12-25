@@ -7306,6 +7306,14 @@ class Translator:
                 and args[1].strip() == 'StaticFilters.FILTER_OPPONENTS_PERMANENT_CREATURES':
             n = int(args[0].strip())
             return {'class': 'TargetPermanent', 'filter': [CREATURE, OPPONENT], 'min': n, 'max': n}
+        if cls == 'TargetActiveChoicePermanent' and len(args) <= 3:
+            if not args:
+                return {'class': 'TargetActiveChoicePermanent', 'filter': []}
+            if len(args) == 1:
+                return {'class': 'TargetActiveChoicePermanent', 'filter': self.filter(args[0])}
+            if len(args) == 3 and all(re.fullmatch(r'\d+', a.strip()) for a in args[:2]):
+                return {'class': 'TargetActiveChoicePermanent', 'min': int(args[0]), 'max': int(args[1]),
+                        'filter': self.filter(args[2])}
         # a target class the card declares, written in Rust (`Handler::target`, card_handlers.py)
         if (h := card_handlers.target(self, cls, args)) is not None:
             return h

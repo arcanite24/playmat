@@ -842,11 +842,16 @@ pub(crate) fn each_static(game: &Game, f: &mut dyn FnMut(&'static Hook, &StaticC
 /// A card's own static abilities' handlers that work in every zone (`Handler::any_zone`: "this spell costs {2} less
 /// to cast"), while it isn't on the battlefield
 fn each_own_static(game: &Game, id: ObjId, f: &mut dyn FnMut(&'static Hook, &StaticCx, &EffectDef)) {
+    let def = &game.obj(id).def;
+    each_own_static_of(game, id, def, f);
+}
+
+fn each_own_static_of(game: &Game, id: ObjId, def: &CardDef, f: &mut dyn FnMut(&'static Hook, &StaticCx, &EffectDef)) {
     let o = game.obj(id);
     if o.zone == Zone::Battlefield {
         return;
     }
-    for a in &o.def.abilities {
+    for a in &def.abilities {
         let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
         for e in effects {
             if has_any_zone_card_static(e) {
@@ -1331,7 +1336,7 @@ pub(crate) fn cant_cast(game: &Game, seat: Seat, id: ObjId, face: &CardDef) -> b
         }
     };
     each_static(game, &mut check);
-    each_own_static(game, id, &mut check);
+    each_own_static_of(game, id, face, &mut check);
     out
 }
 
@@ -1348,7 +1353,7 @@ pub(crate) fn cant_cast_on_stack(game: &Game, seat: Seat, id: ObjId, face: &Card
     };
     each_static(game, &mut check);
     // the spell's own (`Zone.ALL`: `CastAsThoughItHadFlashIfConditionAbility`'s "can't flash unless")
-    each_own_static(game, id, &mut check);
+    each_own_static_of(game, id, face, &mut check);
     out
 }
 
