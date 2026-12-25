@@ -618,6 +618,11 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 game.battlefield.iter().copied().filter(|&id| !game.obj(id).tapped).collect();
             game.player_mut(active).combat_damaged_since_last_turn = false;
             game.player_mut(active).life_cant_change_until_next_turn = false;
+            for trap in &mut game.nuka_nuke_traps {
+                if trap.3 == active {
+                    trap.4 = true;
+                }
+            }
             for s in 0..game.seats() {
                 let life = game.player(s).life;
                 game.player_mut(s).start_of_turn_life = life;
@@ -2281,6 +2286,29 @@ fn draw_one_d<'a>(game: &mut Game, mut d: Option<&mut (dyn Decider + 'a)>, seat:
                     .collect();
                 sources.extend(graveyard.iter().copied());
                 let drawn = game.player(seat).drawn;
+                let booby_reveal: Vec<(ObjId, u32)> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|&b| {
+                        game.obj(b).chosen_player == Some(seat)
+                            && game
+                                .obj(b)
+                                .def
+                                .abilities
+                                .iter()
+                                .any(|a| matches!(a.trigger(), Some(Trigger::ChosenPlayerDrawsNamedCard)))
+                    })
+                    .map(|b| (b, game.obj(b).zcc))
+                    .collect();
+                for (b, bzcc) in booby_reveal {
+                    game.revealed.push(crate::state::Revealed {
+                        source: b,
+                        zcc: bzcc,
+                        paren: false,
+                        cards: vec![(id, Zone::Hand)],
+                    });
+                }
                 let fired = game.triggers(sources, |g, src, you, t| match t {
                     _ if graveyard.contains(&src) => match t {
                         Trigger::DrawsNth { n, who, graveyard: true } => {
@@ -2314,10 +2342,20 @@ fn draw_one_d<'a>(game: &mut Game, mut d: Option<&mut (dyn Decider + 'a)>, seat:
                         };
                         ok && drawn == *n
                     }
+                    Trigger::ChosenPlayerDrawsNamedCard => {
+                        g.obj(src).chosen_player == Some(seat)
+                            && g.names_chosen
+                                .iter()
+                                .rev()
+                                .find(|(s, _)| *s == src)
+                                .is_some_and(|(_, name)| name == &g.obj(id).def.name)
+                    }
                     _ => false,
                 });
                 for mut t in fired {
-                    if set_target_pointer(game, &t) {
+                    if set_target_pointer(game, &t)
+                        || matches!(game.trigger_of(&t), Some(Trigger::ChosenPlayerDrawsNamedCard))
+                    {
                         t.targets = vec![vec![Target::Player(seat)]];
                         t.target_zcc = vec![vec![0]];
                     }
@@ -4015,6 +4053,13 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         }),
         CostDef::ExileXFromYourGraveCost { .. } => true,
         CostDef::TapVariableTargetCost { .. } => true,
+        CostDef::RequireConditionCost { condition } => game.condition_holds(Some(condition), seat, id),
+        CostDef::OncePerGameCost => !game.obj(id).marks.contains(&"once_per_game".to_string()),
+        CostDef::OncePerTurnCost => !game.obj(id).marks.contains(&format!("once_turn_{}", game.turn)),
+        CostDef::ReduceTurnFaceUpByInstSorcGyCost => true,
+        CostDef::SacrificeXManaValueCost { filter } => matching(game, filter, seat, id).iter().any(|p| {
+            game.obj(*p).controller == seat && !cant_be_sacrificed(game, *p) && !cant_sacrifice_for_cost(game, *p)
+        }),
         CostDef::ManaSourceFilterCost { .. }
         | CostDef::ChooseCreatureTypeCost
         | CostDef::PayLifePerTargetCost { .. }
@@ -5330,7 +5375,8 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                     | CostDef::ExileFromGraveCost { .. }
                     | CostDef::CollectEvidenceCost { .. }
                     | CostDef::ForageCost
-                    | CostDef::UntapSourceCost => can_pay_cost(game, seat, *id, c),
+                    | CostDef::UntapSourceCost
+                    | CostDef::OncePerTurnCost => can_pay_cost(game, seat, *id, c),
                     _ => true,
                 })
             })
@@ -6795,7 +6841,8 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         let before = game.clone();
         // `TurnFaceUpAbility`, a special action: its costs paid, it's turned face up (no stack)
         if let AbilityDef::TurnFaceUpAbility { costs, megamorph } = game.obj(id).def.abilities[index].clone() {
-            let mut mana = ability_mana_cost(&costs);
+            let tfu_ab = AbilityDef::TurnFaceUpAbility { costs: costs.clone(), megamorph };
+            let mut mana = adjusted_mana_cost(game, seat, id, &tfu_ab, &costs);
             let mut morph_x = 0;
             // a manifested card's mana cost with X (Endless One): X announced first
             if mana.x > 0 {
@@ -9085,7 +9132,38 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     }
     // `handleOtherXCosts`: a `SacrificeXTargetCost`'s X is announced before targets (asked only with a choice)
     let mut sacrifice_x = None;
+    let mut sacrifice_mv_x = None;
     for c in &def.spell.costs {
+        if let CostDef::SacrificeXManaValueCost { filter } = c {
+            let candidates: Vec<ObjId> = matching(game, filter, seat, id)
+                .into_iter()
+                .filter(|p| {
+                    game.obj(*p).controller == seat
+                        && !cant_be_sacrificed(game, *p)
+                        && !cant_sacrifice_for_cost(game, *p)
+                })
+                .collect();
+            if candidates.is_empty() {
+                return false;
+            }
+            let max = candidates.iter().map(|p| game.obj(*p).def.mana_value() as i32).max().unwrap_or(0);
+            let n = if max <= 0 {
+                0
+            } else {
+                let q = Query::Amount { min: 0, max };
+                loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Int(n) if (0..=max).contains(&n) => break n,
+                        Answer::Bool(false) | Answer::Stop => return false,
+                        _ => {}
+                    }
+                }
+            };
+            sacrifice_mv_x = Some((filter.clone(), n));
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.x = n;
+            }
+        }
         if let CostDef::SacrificeXTargetCost { filter, min } = c {
             let max = matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count();
             if max < *min {
@@ -9445,6 +9523,14 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     }
     for c in &def.spell.costs {
         if matches!(c, CostDef::WaterbendCost { .. } | CostDef::WaterbendXCost { .. }) {
+            continue;
+        }
+        if let (CostDef::SacrificeXManaValueCost { .. }, Some((filter, n))) = (c, &sacrifice_mv_x) {
+            let mut mv_filter = filter.clone();
+            mv_filter.0.push(crate::card::Pred::Mv { cmp: crate::card::Cmp::EqualTo, n: *n });
+            if !pay_cost(game, d, seat, id, &CostDef::SacrificeTargetCost { filter: mv_filter, amount: 1 }) {
+                return false;
+            }
             continue;
         }
         if let (CostDef::SacrificeXTargetCost { .. }, Some((filter, n))) = (c, &sacrifice_x) {
@@ -9868,6 +9954,11 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         Trigger::RendmawEntersOrPlayMultiType => {
             g.obj(src).zone == Zone::Battlefield && you == seat && card_type_count(g, spell) >= 2
         }
+        Trigger::SpellCastWithMv { filter, who } => {
+            matches!(g.obj(src).zone, Zone::Battlefield | Zone::Command)
+                && Game::whose(who, you, seat)
+                && g.filter_matches(filter, you, Some(src), spell)
+        }
         Trigger::CommittedCrime { graveyard: false } => you == seat && crime,
         Trigger::OpponentCommitsCrime => you != seat && crime,
         // (heroic: not once it was sacrificed to cast the spell, War-Wing Siren to Bone Splinters)
@@ -9888,6 +9979,37 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         _ => false,
     });
     let mut fired = fired;
+    let spell_mv = game.obj(spell).def.mana_value() as i32;
+    for t in fired.iter_mut() {
+        if matches!(game.trigger_of(t), Some(Trigger::SpellCastWithMv { .. })) {
+            t.x = spell_mv;
+        }
+    }
+    let traps: Vec<(ObjId, u32, Seat, Seat)> =
+        game.nuka_nuke_traps.iter().filter(|t| t.3 == seat).map(|t| (t.0, t.1, t.2, t.3)).collect();
+    for (src, src_zcc, ctrl, victim) in traps {
+        let delayed = Delayed {
+            rule: "Whenever you cast a spell, you get two rad counters.".into(),
+            sacrifice: Vec::new(),
+            warp_exile: Vec::new(),
+            effects: vec![EffectDef::AddCountersTargetEffect {
+                counter: crate::card::CounterDef { name: "rad".into(), amount: 2 },
+                value: None,
+                second: false,
+            }],
+            source_zcc: src_zcc,
+            fixed: Vec::new(),
+            return_tapped: Vec::new(),
+            targets: Vec::new(),
+            condition: None,
+        };
+        game.pending.push(StackItem {
+            delayed: Some(Arc::new(delayed)),
+            targets: vec![vec![Target::Player(victim)]],
+            target_zcc: vec![vec![0]],
+            ..StackItem::spell(src, ctrl)
+        });
+    }
     // SacrificeIfCastAtInstantTimeTriggeredAbility: triggers from the stack when cast any time a sorcery couldn't
     // have been cast (exact match to Java's `!(isMainPhase && isActivePlayer && stack.size() == 1)`)
     if !(matches!(game.step, Some(Step::PrecombatMain | Step::PostcombatMain))
@@ -11321,6 +11443,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     // X: announced before the targets (`AbilityImpl.handleManaXCosts`)
     let mut mana = adjusted_mana_cost(game, seat, id, &def.abilities[index], costs);
     let untargeted = mana.clone();
+    let had_mana_x = mana.x > 0;
     if mana.x > 0 {
         let min = match def.abilities[index] {
             AbilityDef::SimpleActivatedAbility { min_x, .. } => min_x,
@@ -11387,25 +11510,27 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     }
     // "remove X counters from {this}": announced with the other X costs, `min` up to the counters it has
     // (`RemoveVariableCountersSourceCost.getMaxValue`)
-    if let Some(CostDef::RemoveXCountersSourceCost { counter, min }) =
-        costs.iter().find(|c| matches!(c, CostDef::RemoveXCountersSourceCost { .. }))
-    {
-        let max = game.obj(id).counter(counter).max(0);
-        // nothing to choose: not asked (`HumanPlayer.announceX`); fewer counters than `min` still announce `min`,
-        // and paying it fails after the targets
-        let x = if max <= *min {
-            *min
-        } else {
-            loop {
-                match ask(game, d, seat, &Query::Amount { min: *min, max }) {
-                    Answer::Int(n) if (*min..=max).contains(&n) => break n,
-                    Answer::Bool(false) | Answer::Stop => return false,
-                    _ => {}
+    if !had_mana_x {
+        if let Some(CostDef::RemoveXCountersSourceCost { counter, min }) =
+            costs.iter().find(|c| matches!(c, CostDef::RemoveXCountersSourceCost { .. }))
+        {
+            let max = game.obj(id).counter(counter).max(0);
+            // nothing to choose: not asked (`HumanPlayer.announceX`); fewer counters than `min` still announce `min`,
+            // and paying it fails after the targets
+            let x = if max <= *min {
+                *min
+            } else {
+                loop {
+                    match ask(game, d, seat, &Query::Amount { min: *min, max }) {
+                        Answer::Int(n) if (*min..=max).contains(&n) => break n,
+                        Answer::Bool(false) | Answer::Stop => return false,
+                        _ => {}
+                    }
                 }
+            };
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.x = x;
             }
-        };
-        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
-            top.x = x;
         }
     }
     // "remove X counters from among ...": announced with the other X costs before targets
@@ -12337,6 +12462,15 @@ fn adjusted_mana_cost(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, costs:
 
 fn adjusted_mana_cost_own(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, costs: &[CostDef]) -> ManaCost {
     let mut cost = ability_mana_cost(costs);
+    if costs.iter().any(|c| matches!(c, CostDef::ReduceTurnFaceUpByInstSorcGyCost)) {
+        let red = game
+            .player(seat)
+            .graveyard
+            .iter()
+            .filter(|&&c| game.has_type(c, CardType::Instant) || game.has_type(c, CardType::Sorcery))
+            .count() as u32;
+        cost.generic = cost.generic.saturating_sub(red);
+    }
     // "you may spend mana as though it were mana of any color" (Chromatic Orrery): abilities too
     if spend_as_any_color(game, seat, None, id) {
         cost.generic +=
@@ -14098,6 +14232,25 @@ fn pay_cost_att(
             let Ok(m) = ManaCost::parse(cost) else { return false };
             return pay_mana(game, d, seat, &m);
         }
+        CostDef::RequireConditionCost { .. } | CostDef::ReduceTurnFaceUpByInstSorcGyCost => {}
+        CostDef::OncePerGameCost => {
+            let mark = "once_per_game".to_string();
+            if !game.obj(id).marks.contains(&mark) {
+                game.obj_mut(id).marks.push(mark);
+            }
+        }
+        CostDef::OncePerTurnCost => {
+            let mark = format!("once_turn_{}", game.turn);
+            if !game.obj(id).marks.contains(&mark) {
+                game.obj_mut(id).marks.push(mark);
+            }
+        }
+        CostDef::SacrificeXManaValueCost { filter } => {
+            let x = game.stack.last().map_or(0, |t| t.x);
+            let mut mv_filter = filter.clone();
+            mv_filter.0.push(crate::card::Pred::Mv { cmp: crate::card::Cmp::EqualTo, n: x });
+            return pay_cost(game, d, seat, id, &CostDef::SacrificeTargetCost { filter: mv_filter, amount: 1 });
+        }
         CostDef::ColoredXCost { .. }
         | CostDef::ManaSourceFilterCost { .. }
         | CostDef::PayLifePerTargetCost { .. }
@@ -14604,7 +14757,11 @@ fn discard_card(game: &mut Game, seat: Seat, c: ObjId) {
         let sources = game.trigger_sources();
         let opp_disc = game
             .triggers(sources, |_, _, you, t| you == seat && matches!(t, Trigger::DiscardedByOpponentSpellOrAbility));
-        game.pending.extend(opp_disc);
+        for mut t in opp_disc {
+            t.targets = vec![vec![Target::Obj(c)]];
+            t.target_zcc = vec![vec![dz]];
+            game.pending.push(t);
+        }
     }
 }
 
@@ -24767,6 +24924,7 @@ fn apply_each_effect(
                 let ages = game.obj(source.0).counters.iter().find(|(n, _)| n == "age").map_or(0, |(_, n)| *n);
                 let total: Vec<CostDef> = (0..ages.max(0)).map(|_| cost.clone()).collect();
                 let reason = format!("for cumulative upkeep (otherwise sacrifice {})", game.obj(source.0).name());
+                let before_br = game.spent_tally[Color::B.index()] + game.spent_tally[Color::R.index()];
                 let paid = if !total.is_empty()
                     && total.iter().any(|c| !matches!(c, CostDef::ManaCost { .. } | CostDef::PayLifeCost { .. }))
                 {
@@ -24806,13 +24964,25 @@ fn apply_each_effect(
                 if d.stopped() {
                     return;
                 }
-                // `permanent.sacrifice` only while its controller still controls it
-                if !paid
-                    && game.obj(source.0).zone == Zone::Battlefield
-                    && game.obj(source.0).zcc == source.1
-                    && game.obj(source.0).controller == controller
-                {
-                    sacrifice(game, source.0);
+                if paid {
+                    let br_spent = (game.spent_tally[Color::B.index()] + game.spent_tally[Color::R.index()])
+                        .saturating_sub(before_br) as i32;
+                    let fired = game.triggers([source.0], |_, _, _, t| matches!(t, Trigger::PaidCumulativeUpkeepSource));
+                    for mut t in fired {
+                        t.x = br_spent;
+                        game.pending.push(t);
+                    }
+                } else {
+                    let fired =
+                        game.triggers([source.0], |_, _, _, t| matches!(t, Trigger::DidntPayCumulativeUpkeepSource));
+                    game.pending.extend(fired);
+                    // `permanent.sacrifice` only while its controller still controls it
+                    if game.obj(source.0).zone == Zone::Battlefield
+                        && game.obj(source.0).zcc == source.1
+                        && game.obj(source.0).controller == controller
+                    {
+                        sacrifice(game, source.0);
+                    }
                 }
             }
             EffectDef::BecomesColorTargetEffect { color, colorless, retain, duration } => {
@@ -29869,6 +30039,11 @@ fn apply_each_effect(
                 let (src, zcc) = source;
                 if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
                     game.obj_mut(src).solved = true;
+                    let sources = game.trigger_sources();
+                    let fired = game.triggers(sources, |_, _, you, t| {
+                        you == controller && matches!(t, Trigger::CaseSolved)
+                    });
+                    game.pending.extend(fired);
                 }
             }
             EffectDef::CaseOfTheUneatenFeastEffect => {
@@ -34917,6 +35092,120 @@ fn apply_each_effect(
                     gain_life(game, controller, exiled_noncreatures);
                 }
             }
+            EffectDef::GainLifeTargetLkiToughnessEffect => {
+                if let Some(Target::Obj(o)) = item.targets.first().and_then(|v| v.first()).copied() {
+                    let t = game.power_toughness(o).1;
+                    if t > 0 {
+                        gain_life(game, controller, t);
+                    }
+                }
+            }
+            EffectDef::HibernationsEndEffect => {
+                let ages = game.obj(source.0).counter("age");
+                let flt = crate::card::Filter(vec![
+                    crate::card::Pred::Type { t: CardType::Creature },
+                    crate::card::Pred::Mv { cmp: crate::card::Cmp::EqualTo, n: ages },
+                ]);
+                let Some(chosen) = search_library(game, d, controller, &flt, 0, 1, source.0) else {
+                    return;
+                };
+                if let Some(&c) = chosen.first() {
+                    enter_battlefield(game, d, c, controller, false);
+                    if d.stopped() {
+                        return;
+                    }
+                }
+                shuffle_library(game, controller);
+            }
+            EffectDef::ExileLibraryControllerEffect => {
+                let lib = game.player(controller).library.clone();
+                for c in lib {
+                    game.move_to(c, Zone::Exile);
+                }
+            }
+            EffectDef::NukaNukeLauncherDelayedEffect => {
+                if let Some(Target::Player(victim)) = target {
+                    game.nuka_nuke_traps.push((source.0, source.1, controller, victim, false));
+                }
+            }
+            EffectDef::SetBasePtSourcePermanentEffect { power, toughness } => {
+                let (s, zcc) = source;
+                if game.obj(s).zone == Zone::Battlefield && game.obj(s).zcc == zcc {
+                    let ts = game.timestamp();
+                    let o = game.obj_mut(s);
+                    o.base_pt = Some((*power, *toughness));
+                    o.base_pt_at = ts;
+                }
+            }
+            EffectDef::DoubleCountersSecondTargetEffect { name } => {
+                if let Some(group) = legal.get(1) {
+                    for t in group {
+                        if let Target::Obj(o) = *t {
+                            if game.obj(o).zone == Zone::Battlefield {
+                                let cur = game.obj(o).counter(name);
+                                if cur > 0 {
+                                    add_counters_by(game, o, name, cur, Some(controller));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::ExileAllButBottomOpponentsLibrariesEffect => {
+                for i in 1..game.seats() {
+                    let opp = (controller + i) % game.seats();
+                    if game.player(opp).lost {
+                        continue;
+                    }
+                    let lib = game.player(opp).library.clone();
+                    let count = lib.len().saturating_sub(1);
+                    for &c in lib.iter().take(count) {
+                        game.move_to(c, Zone::Exile);
+                    }
+                }
+            }
+            EffectDef::EchoControllerLifeEffect => {
+                if game.obj(source.0).zone != Zone::Battlefield || game.obj(source.0).zcc != source.1 {
+                    return;
+                }
+                let life = game.player(controller).life.max(0);
+                let cost = CostDef::ManaCost { cost: format!("{{{life}}}") };
+                let reason = format!("for echo (otherwise sacrifice {})", game.obj(source.0).name());
+                let paid =
+                    pay_unless(game, d, controller, source.0, std::slice::from_ref(&cost), Some(&reason))
+                        .unwrap_or(false);
+                if d.stopped() {
+                    return;
+                }
+                if !paid && game.obj(source.0).zone == Zone::Battlefield && game.obj(source.0).zcc == source.1 {
+                    sacrifice(game, source.0);
+                }
+            }
+            EffectDef::VolcanoHellionEffect => {
+                let amount = loop {
+                    match ask(game, d, controller, &Query::Amount { min: 0, max: i32::MAX }) {
+                        Answer::Int(n) if n >= 0 => break n,
+                        Answer::Stop => return,
+                        _ => {}
+                    }
+                };
+                if amount > 0 {
+                    deal_damage_with(game, Some(d), source.0, Target::Player(controller), amount, false, true);
+                    if let Some(&o) = objs.first() {
+                        if game.obj(o).zone == Zone::Battlefield {
+                            deal_damage_with(game, Some(d), source.0, Target::Obj(o), amount, false, true);
+                        }
+                    }
+                }
+            }
+            EffectDef::BecomesAnyColorMadeEotEffect => {
+                if let Some(c) = game.any_color_made {
+                    let (s, zcc) = source;
+                    if game.obj(s).zone == Zone::Battlefield && game.obj(s).zcc == zcc {
+                        game.color_overrides.push((s, zcc, vec![c], false, true));
+                    }
+                }
+            }
         }
     }
 }
@@ -38592,6 +38881,7 @@ fn state_triggers(game: &mut Game) {
     let fired = game.triggers(sources, |g, src, you, t| match t {
         Trigger::State => true,
         Trigger::SourceCountersAtLeast { counter, n } => g.obj(src).counter(counter) >= *n,
+        Trigger::YourLifeAtLeast { n } => g.player(you).life >= *n,
         Trigger::ControlsPermanents { filter, cmp, n } => {
             let count = g
                 .battlefield
@@ -44186,6 +44476,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     }
     game.eot_effects.clear();
     game.granted_unearth_eot.clear();
+    game.nuka_nuke_traps.retain(|t| !t.4);
     game.delayed_mana_triggers.clear();
     let mut goaded = std::mem::take(&mut game.goaded_until_source_leaves);
     goaded.retain(|&(t, tz, src, sz, _)| {

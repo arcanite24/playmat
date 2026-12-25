@@ -1669,6 +1669,8 @@ pub struct Game {
     pub goaded_forever: Vec<(ObjId, u32, Seat)>,
     /// `GhostArkEffect`: `(card_id, zcc, cost)` cards in graveyard granted unearth until end of turn
     pub granted_unearth_eot: Vec<(ObjId, u32, String)>,
+    /// `NukaNukeLauncherDelayedTriggeredAbility`: `(src, src_zcc, controller, victim, victim_turn_seen)`
+    pub nuka_nuke_traps: Vec<(ObjId, u32, Seat, Seat, bool)>,
     /// `CreateDelayedManaTriggerEffect`: `(subtype, color, only_controller)` until end of turn
     pub delayed_mana_triggers: Vec<(String, String, Option<Seat>)>,
     /// `CantPhaseOutTargetUntilYourNextUpkeepEffect`: `(target, zcc, controller)` until controller's next upkeep
@@ -2478,6 +2480,7 @@ impl Game {
             goaded_until_source_leaves: Vec::new(),
             goaded_forever: Vec::new(),
             granted_unearth_eot: Vec::new(),
+            nuka_nuke_traps: Vec::new(),
             delayed_mana_triggers: Vec::new(),
             cant_phase_out_until_next_upkeep: Vec::new(),
             conspired_granted: Vec::new(),
@@ -3746,6 +3749,8 @@ impl Game {
                 self.player(caster).spells_cast == 1
             }
             Pred::NotAttachedToSource => source.and_then(|s| self.attached(s)) != Some(id),
+            Pred::MvLeSourceCastX => source.is_some_and(|s| o.def.mana_value() as i32 <= self.obj(s).cast_x),
+            Pred::SourceCastXAtLeast { n } => source.is_some_and(|s| self.obj(s).cast_x >= *n),
         }
     }
 
@@ -6408,6 +6413,19 @@ impl Game {
                     .iter()
                     .filter(|(s, st)| *s == you && st.eq_ignore_ascii_case(subtype))
                     .count() as i32,
+                Value::PlayersDealtCombatDamageThisTurn => {
+                    let mut players: Vec<Seat> = Vec::new();
+                    for d in &self.watch.damage {
+                        if d.combat && d.amount > 0 {
+                            if let Target::Player(p) = d.to {
+                                if !players.contains(&p) {
+                                    players.push(p);
+                                }
+                            }
+                        }
+                    }
+                    players.len() as i32
+                }
                 Value::Devotion { c, c2 } => {
                     let base: i32 = self
                         .battlefield
@@ -7086,6 +7104,26 @@ impl Game {
                 .commanders
                 .iter()
                 .any(|c| self.obj(*c).zone == Zone::Battlefield && self.obj(*c).controller == you),
+            Condition::AnyGraveyardAtLeast { n } => {
+                (0..self.seats()).any(|s| !self.player(s).lost && self.player(s).graveyard.len() >= *n)
+            }
+            Condition::SourceDoesntHaveDefender => {
+                self.obj(source).zone == Zone::Battlefield && !self.has_ability(source, &AbilityDef::DefenderAbility)
+            }
+            Condition::CastXAtLeast { n } => self.obj(source).cast_x >= *n,
+            Condition::JaceLoyaltyAtLeast { n } => {
+                let total: i32 = self
+                    .battlefield
+                    .iter()
+                    .filter(|&&b| {
+                        self.obj(b).controller == you
+                            && self.has_type(b, CardType::Planeswalker)
+                            && self.has_subtype(b, "Jace")
+                    })
+                    .map(|&b| self.obj(b).counter("loyalty"))
+                    .sum();
+                total >= *n
+            }
         }
     }
 
@@ -8190,6 +8228,11 @@ impl Game {
                         && (!*only_to_controller_graveyard || g.obj(id).owner == you)
                 }
                 Trigger::ArtifactDiesToGyWithMv => died_controller == you && g.has_type(id, CardType::Artifact),
+                Trigger::ArtifactDiesNotSacrificed => {
+                    died_controller == you
+                        && g.has_type(id, CardType::Artifact)
+                        && !g.watch.sacrificed_objs.iter().any(|&(_, sid, _)| sid == id)
+                }
                 Trigger::PeltCollector => src != id && died_controller == you,
                 Trigger::SyrKonrad => src != id && g.has_type(id, CardType::Creature),
                 Trigger::DiesAttached { .. } => g.obj(src).attached_to.is_some_and(|(a, _)| a == id),

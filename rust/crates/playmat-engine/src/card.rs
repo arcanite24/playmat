@@ -941,6 +941,12 @@ pub enum Pred {
     FirstSpellCastThisTurn,
     /// `VeteransVoiceAdjuster`: permanent is not attached by `source`
     NotAttachedToSource,
+    /// `KineticOozeTargetAdjuster`: mana value is less than or equal to source's `cast_x`
+    MvLeSourceCastX,
+    /// `KineticOozeTargetAdjuster`: source's `cast_x` is at least `n`
+    SourceCastXAtLeast {
+        n: i32,
+    },
 }
 
 /// A die-roll table's row: results `min` to `max`, and what's done on one (`RollDieWithResultTableEffect.TableEntry`)
@@ -2187,6 +2193,26 @@ pub enum Trigger {
     AttackOpponentMoreLife,
     /// `TheMillenniumCalendarTriggeredAbility`: you untap one or more permanents during your untap step (X = count)
     UntappedDuringUntapStepBatch,
+    /// `BalduvianFallenAbility` / `HibernationsEndAbility`: source's cumulative upkeep was paid (X = B+R spent)
+    PaidCumulativeUpkeepSource,
+    /// `ThoughtLashTriggeredAbility`: player didn't pay source's cumulative upkeep
+    DidntPayCumulativeUpkeepSource,
+    /// `UrzasMiter`: an artifact you control is put into a graveyard from the battlefield without being sacrificed
+    ArtifactDiesNotSacrificed,
+    /// `BoobyTrapTriggeredAbility`: chosen player draws the card named for source (revealing each draw)
+    ChosenPlayerDrawsNamedCard,
+    /// `NightmaresAndDaydreamsTriggeredAbility`: `who` casts a spell matching `filter` (X = spell mana value)
+    SpellCastWithMv {
+        filter: Filter,
+        #[serde(default)]
+        who: String,
+    },
+    /// `CaseFileAuditorTriggeredAbility`: you solve a Case
+    CaseSolved,
+    /// `RuneTailKitsuneAscendantFlipAbility`: state trigger when your life is at least `n`
+    YourLifeAtLeast {
+        n: i32,
+    },
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -2652,6 +2678,20 @@ pub enum Condition {
     },
     /// `BlockedOrBeenBlockedSinceYourLastUpkeepCondition`: source blocked or was blocked since your last upkeep
     SourceBlockedOrBeenBlockedSinceLastUpkeep,
+    /// `NightmaresAndDaydreamsCondition`: any player's graveyard has at least `n` cards
+    AnyGraveyardAtLeast {
+        n: usize,
+    },
+    /// `SurgeEngineCondition`: source permanent doesn't have defender
+    SourceDoesntHaveDefender,
+    /// `KineticOozeXOrMoreCondition`: source's announced cast X is at least `n`
+    CastXAtLeast {
+        n: i32,
+    },
+    /// `JaceRealitySculptorLoyaltyCondition`: total loyalty counters among Jace planeswalkers you control >= `n`
+    JaceLoyaltyAtLeast {
+        n: i32,
+    },
 }
 
 /// Which objects a filter takes: those every predicate holds for. An empty filter takes everything.
@@ -3233,6 +3273,20 @@ pub enum CostDef {
     PayEnergyTargetMvCost,
     /// `DynamicValueGenericManaCost(TargetManaValue.CARD, "{X}")`: pay generic mana equal to the target card's mana value (`Relentless Dead`)
     PayManaTargetMvCost,
+    /// Activation condition attached as a cost (`Jace, Reality Sculptor`'s conditional loyalty ability)
+    RequireConditionCost {
+        condition: Condition,
+    },
+    /// `maxActivationsPerGame = 1` on this object (`Surge Engine`)
+    OncePerGameCost,
+    /// `LimitedTimesPerTurnActivatedManaAbility`: at most once each turn on this object (`Foraging Wickermaw`)
+    OncePerTurnCost,
+    /// `FugitiveCodebreakerDisguiseAbility`: reduces TurnFaceUp generic mana cost by instant/sorcery cards in your graveyard
+    ReduceTurnFaceUpByInstSorcGyCost,
+    /// `SacrificeXManaValueCost`: announce X and sacrifice a controlled permanent matching `filter` with mana value X (`Nahiri's Sacrifice`)
+    SacrificeXManaValueCost {
+        filter: Filter,
+    },
 }
 
 fn put_hand() -> PutCards {
@@ -3589,6 +3643,8 @@ pub enum Value {
     TokensCreatedSubtypeThisTurn {
         subtype: String,
     },
+    /// `ViviensStampedeValue`: number of distinct players dealt combat damage this turn
+    PlayersDealtCombatDamageThisTurn,
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -7774,6 +7830,31 @@ pub enum EffectDef {
     GhostArkEffect,
     /// `FroghemothEffect`: exile target graveyard cards, +1/+1 counter per creature, gain 1 life per noncreature
     FroghemothEffect,
+    /// `GarrukApexPredatorEffect3`: controller gains life equal to target creature's LKI toughness
+    GainLifeTargetLkiToughnessEffect,
+    /// `HibernationsEndEffect`: search library for a creature card with mana value equal to age counters on source, put onto BF, shuffle
+    HibernationsEndEffect,
+    /// `ThoughtLashExileLibraryEffect`: controller exiles all cards from their library
+    ExileLibraryControllerEffect,
+    /// `NukaNukeLauncherDelayedTriggeredAbility`: until end of target defending player's next turn, they get 2 rad counters whenever they cast a spell
+    NukaNukeLauncherDelayedEffect,
+    /// `Surge Engine`: permanently sets source's base power and toughness while on the battlefield
+    SetBasePtSourcePermanentEffect {
+        power: i32,
+        toughness: i32,
+    },
+    /// `Kinetic Ooze`: double `name` counters on all legal targets in the second target group
+    DoubleCountersSecondTargetEffect {
+        name: String,
+    },
+    /// `JaceRealitySculptorExileLibrariesEffect`: exile all but the bottom card of each opponent's library
+    ExileAllButBottomOpponentsLibrariesEffect,
+    /// `Volcano Hellion`: echo {X} where X is your life total
+    EchoControllerLifeEffect,
+    /// `VolcanoHellionEffect`: choose an amount of damage; deal that much unpreventable damage to you and target creature
+    VolcanoHellionEffect,
+    /// `ForagingWickermawManaEffect`: source becomes the color of mana just produced until end of turn
+    BecomesAnyColorMadeEotEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
