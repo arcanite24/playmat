@@ -315,6 +315,7 @@ Aetherflame Wall
 Aetherflux Conduit
 Aetherflux Reservoir
 Aethergeode Miner
+Aetheric Amplifier
 Aetherize
 Aetherjacket
 Aetherling
@@ -481,6 +482,7 @@ Akki Blizzard-Herder
 Akki Coalflinger
 Akki Drillmaster
 Akki Ember-Keeper
+Akki Lavarunner
 Akki Raider
 Akki Rockspeaker
 Akki Ronin
@@ -1118,6 +1120,7 @@ Arcbound Worker
 Arch of Orazca
 Archaeological Dig
 Archaeomancer
+Archaeomancer's Map
 Archaeomender
 Archaic's Agony
 Archangel
@@ -1812,6 +1815,7 @@ Baeloth Barrityl, Entertainer
 Baffling End
 Bag End Banquet
 Bag End Porter
+Bag of Devouring
 Bag of Holding
 Bag of Tricks
 Bagel and Schmear
@@ -3394,6 +3398,7 @@ Bronze Horse
 Bronze Sable
 Bronze Sword
 Bronze Walrus
+Bronzebeak Foragers
 Bronzebeak Moa
 Bronzehide Lion
 Bronzeplate Boar
@@ -4055,6 +4060,7 @@ Celestial Force
 Celestial Gatekeeper
 Celestial Judgment
 Celestial Kirin
+Celestial Mantle
 Celestial Messenger
 Celestial Prism
 Celestial Purge
@@ -4198,6 +4204,7 @@ Chancellor Gorkon
 Chancellor of Tales
 Chancellor of the Annex
 Chancellor of the Spires
+Chancellor of the Tangle
 Chandler
 Chandra Ablaze
 Chandra Nalaar
@@ -5660,6 +5667,7 @@ Curse of Death's Hold
 Curse of Disturbance
 Curse of Echoes
 Curse of Exhaustion
+Curse of Hospitality
 Curse of Leeches
 Curse of Marit Lage
 Curse of Misfortunes
@@ -5667,6 +5675,7 @@ Curse of Oblivion
 Curse of Obsession
 Curse of Opulence
 Curse of Predation
+Curse of Shallow Graves
 Curse of Silence
 Curse of Stalked Prey
 Curse of Thirst
@@ -5675,6 +5684,7 @@ Curse of Verbosity
 Curse of Vitality
 Curse of Wizardry
 Curse of the Bloody Tome
+Curse of the Cabal
 Curse of the Forsaken
 Curse of the Nightly Hunt
 Curse of the Pierced Heart
@@ -6937,6 +6947,7 @@ Donate
 Donatello's Science Lesson
 Donatello's Technique
 Donatello, Gadget Master
+Donatello, Mutant Mechanic
 Donatello, Rad Scientist
 Donatello, Turtle Techie
 Donatello, Way with Machines
@@ -7125,6 +7136,7 @@ Dragonstorm Globe
 Dragonwing Glider
 Dragoon's Lance
 Dragoon's Wyvern
+Drain Power
 Drain the Well
 Draining Whelk
 Drainpipe Vermin
@@ -7493,6 +7505,7 @@ Dwarven Hammer
 Dwarven Hold
 Dwarven Landslide
 Dwarven Lieutenant
+Dwarven Lightsmith
 Dwarven Mattock
 Dwarven Mauler
 Dwarven Mine
@@ -8545,6 +8558,7 @@ Expert-Level Safe
 Exploding Barrel
 Exploding Borders
 Exploration
+Exploration Broodship
 Explore
 Explore the Underdark
 Explorer's Cache
@@ -9909,6 +9923,7 @@ Frontier Guide
 Frontier Mastodon
 Frontier Seeker
 Frontier Siege
+Frontier Warmonger
 Frontline Devastator
 Frontline Heroism
 Frontline Medic
@@ -9983,6 +9998,7 @@ Funeral March
 Funeral Pyre
 Funeral Rites
 Funeral Room // Awakening Hall
+Fungal Behemoth
 Fungal Bloom
 Fungal Colossus
 Fungal Fortitude
@@ -10106,6 +10122,7 @@ Gallia of the Endless Dance
 Gallia, Tragic Host
 Gallia, the Merrymaker
 Gallifrey Council Chamber
+Gallifrey Falls // No More
 Gallifrey Stands
 Galloping Lizrog
 Gallowbraid
@@ -11119,6 +11136,7 @@ Gonti, Night Minister
 Goobbue Gardener
 Good-Fortune Unicorn
 Gor Muldrak, Amphinologist
+Gorbag of Minas Morgul
 Gore Swine
 Gore Vassal
 Gore-House Chainwalker
@@ -12652,6 +12670,7 @@ Huatli's Raptor
 Huatli's Snubhorn
 Huatli's Spurring
 Huatli, Dinosaur Knight
+Huatli, Poet of Unity
 Huatli, Radiant Champion
 Huatli, Warrior Poet
 Huatli, the Sun's Heart
@@ -12922,6 +12941,7 @@ Ill-Tempered Loner
 Ill-Timed Explosion
 Illegitimate Business
 Illicit Auction
+Illicit Masquerade
 Illicit Shipment
 Illithid Harvester
 Illness in the Ranks
@@ -13157,6 +13177,7 @@ Infernal Grasp
 Infernal Idol
 Infernal Kirin
 Infernal Medusa
+Infernal Offering
 Infernal Pet
 Infernal Phantom
 Infernal Plunge
@@ -14212,6 +14233,7 @@ Kazarov, Sengir Pureblood
 Kazuul Warlord
 Kazuul's Fury
 Kazuul's Toll Collector
+Kazuul, Tyrant of the Cliffs
 Kederekt Creeper
 Kederekt Leviathan
 Kederekt Parasite
@@ -14507,6 +14529,7 @@ Kjeldoran Skycaptain
 Kjeldoran Skyknight
 Kjeldoran War Cry
 Kjeldoran Warrior
+Klauth's Will
 Klaw, Sonic Subjugator
 Klingon Strike Force
 Klothys's Design
@@ -15071,6 +15094,7 @@ Leering Onlooker
 Leery Fogbeast
 Legacy Weapon
 Legacy of the Beloved
+Legacy's Allure
 Legate Lanius, Caesar's Ace
 Legerdemain
 Legion Angel
@@ -16178,6 +16202,7 @@ Marionette Apprentice
 Marionette Master
 Mariposa Military Base
 Marisi's Twinclaws
+Marisi, Breaker of the Coil
 Marit Lage's Slumber
 Maritime Guard
 Marjhan
@@ -16452,6 +16477,7 @@ Meltdown
 Meltstrider Eulogist
 Meltstrider's Gear
 Meltstrider's Resolve
+Memnarch
 Memnite
 Memorial Team Leader
 Memorial Vault
@@ -16947,6 +16973,7 @@ Mishra's Juggernaut
 Mishra's Onslaught
 Mishra's Research Desk
 Mishra's Self-Replicator
+Mishra's War Machine
 Mishra's Workshop
 Mishra, Artificer Prodigy
 Mishra, Claimed by Gix
@@ -17601,6 +17628,7 @@ Naban, Dean of Iteration
 Nacatl Hunt-Pride
 Nacatl Outlander
 Nacatl Savage
+Nacatl War-Pride
 Nacre Talisman
 Nadaar, Selfless Paladin
 Nadier's Nightblade
@@ -19750,6 +19778,7 @@ Possessed Goat
 Possessed Nomad
 Possessed Portal
 Possessed Skaab
+Possession Engine
 Possibility Storm
 Possibility Technician
 Postmortem Professor
@@ -20086,6 +20115,7 @@ Proteus Machine
 Proteus Staff
 Protocol Knight
 Protomatter Powder
+Prototype Portal
 Proud Mentor
 Proud Pack-Rhino
 Proud Wildbonder
@@ -20113,6 +20143,7 @@ Pseudodragon Familiar
 Psionic Blast
 Psionic Entity
 Psionic Gift
+Psionic Sliver
 Psionic Snoop
 Psychatog
 Psychic Allergy
@@ -21795,6 +21826,7 @@ Rogue Class
 Rogue Elephant
 Rogue Kavu
 Rogue Refiner
+Rogue Skycaptain
 Rogue's Gloves
 Rogue's Passage
 Rogues' Gallery
@@ -22307,6 +22339,7 @@ Samite Censer-Bearer
 Samite Elder
 Samite Healer
 Samite Herbalist
+Samite Ministration
 Samite Pilgrim
 Samite Sanctuary
 Sample Collector
@@ -22648,6 +22681,7 @@ Scepter of Insight
 Sceptre of Eternal Glory
 Schema Thief
 Scheming Aspirant
+Scheming Fence
 Scheming Silvertongue
 Scheming Symmetry
 Schismotivate
@@ -22946,6 +22980,7 @@ Secret Plans
 Secret Rendezvous
 Secret Salvage
 Secret Tunnel
+Secretkeeper
 Secrets of the Dead
 Secrets of the Golden City
 Secrets of the Key
@@ -23047,6 +23082,7 @@ Selective Adaptation
 Selective Memory
 Selective Obliteration
 Selenia, Dark Angel
+Selenia, the Cursed Heart
 Selesnya Charm
 Selesnya Cluestone
 Selesnya Eulogist
@@ -23271,6 +23307,7 @@ Shadow Guildmage
 Shadow Kin
 Shadow Lance
 Shadow Prophecy
+Shadow Puppeteers
 Shadow Rider
 Shadow Rift
 Shadow Slice
@@ -24826,6 +24863,7 @@ Spellgorger Weird
 Spellgyre
 Spellheart Chimera
 Spellkeeper Weird
+Spellpyre Phoenix
 Spellrune Painter
 Spellscorn Coven
 Spellseeker
@@ -24863,6 +24901,7 @@ Sphinx of Lost Truths
 Sphinx of Magosi
 Sphinx of New Prahv
 Sphinx of Uthuun
+Sphinx of the Chimes
 Sphinx of the Final Word
 Sphinx of the Guildpact
 Sphinx of the Revelation
@@ -25582,6 +25621,7 @@ Storm Strike
 Storm World
 Storm of Forms
 Storm of Memories
+Storm of Saruman
 Storm of Souls
 Storm of Steel
 Storm the Citadel
@@ -26266,6 +26306,7 @@ Syndicate Messenger
 Syndicate Trafficker
 Synod Artificer
 Synod Centurion
+Synod Sanctum
 Synth Eradicator
 Synthesis Pod
 Synthesizer Labship
@@ -26572,6 +26613,7 @@ Teferi's Drake
 Teferi's Honor Guard
 Teferi's Isle
 Teferi's Moat
+Teferi's Protection
 Teferi's Protege
 Teferi's Puzzle Box
 Teferi's Realm
@@ -27180,6 +27222,7 @@ Thelon's Curse
 Thelonite Druid
 Thelonite Hermit
 Thelonite Monk
+Themberchaud
 Theoden, King of Rohan
 Theoretical Duplication
 Theoretical Necromancer
@@ -27261,6 +27304,7 @@ Thorn Lieutenant
 Thorn Mammoth
 Thorn Thallid
 Thorn of Amethyst
+Thorn of the Black Rose
 Thorn-Thrash Viashino
 Thornado
 Thornbite Staff
@@ -27603,6 +27647,7 @@ Timecrafting
 Timeless Dragon
 Timeless Lotus
 Timeless Witness
+Timeline Inquiry
 Timely Hordemate
 Timely Interference
 Timely Reinforcements
@@ -27811,6 +27856,7 @@ Tornado Elemental
 Torpid Moloch
 Torpor Dust
 Torpor Orb
+Torrent Elemental
 Torrent Sculptor
 Torrent of Fire
 Torrent of Souls
@@ -28135,6 +28181,7 @@ Triton Waverider
 Triumph of Cruelty
 Triumph of Ferocity
 Triumph of Gerrard
+Triumph of Saint Katherine
 Triumph of the Hordes
 Triumphant Adventurer
 Triumphant Chomp
@@ -28176,6 +28223,7 @@ True Believer
 True Conviction
 True Identity
 True Love's Kiss
+True Polymorph
 True-Faith Censer
 Truefire Captain
 Truefire Paladin
@@ -28469,6 +28517,7 @@ Unauthorized Exit
 Unbender Tine
 Unblinking Bleb
 Unblinking Observer
+Unbound Flourishing
 Unbounded Potential
 Unbreakable Bond
 Unbreakable Formation
@@ -28666,6 +28715,7 @@ Unscrupulous Contractor
 Unscythe, Killer of Kings
 Unseal the Necropolis
 Unseen Walker
+Unsettled Mariner
 Unsettling Twins
 Unshakable Tail
 Unsparing Boltcaster
@@ -29051,6 +29101,7 @@ Vengeful Firebrand
 Vengeful Possession
 Vengeful Reaper
 Vengeful Rebel
+Vengeful Rebirth
 Vengeful Regrowth
 Vengeful Strangler
 Vengeful Townsfolk
@@ -29871,6 +29922,7 @@ Warrior's Charge
 Warrior's Honor
 Warrior's Oath
 Warrior's Resolve
+Warrior's Stand
 Warrior's Sword
 Warriors of Wakanda
 Warriors' Lesson
@@ -29948,6 +30000,7 @@ Watery Grave
 Wave Elemental
 Wave Goodbye
 Wave of Indifference
+Wave of Rats
 Wave of Reckoning
 Wave of Terror
 Wave of Vitriol
@@ -30114,6 +30167,7 @@ Whip-Spine Drake
 Whipcorder
 Whipflare
 Whipkeeper
+Whiplash Trap
 Whiplash Wordsmith
 Whiplash, Vengeful Engineer
 Whipstitched Zombie
@@ -30329,6 +30383,7 @@ Windfall
 Windgrace Acolyte
 Windgrace's Judgment
 Winding Canyons
+Winding Constrictor
 Winding Way
 Winding Wurm
 Windreader Sphinx
@@ -30714,6 +30769,7 @@ X-23, Deadly Weapon
 X-Wing
 Xande, Dark Mage
 Xander's Lounge
+Xander's Pact
 Xanthic Statue
 Xathrid Demon
 Xathrid Gorgon
