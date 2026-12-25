@@ -1,0 +1,20 @@
+# name: Train1200 tribal-g-elf-02
+# archetype: tribal (Elf)
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Allosaurus Shepherd
+2 Architect of the Untamed
+1 Armorcraft Judge
+2 Collective Resistance
+3 Dawn's Light Archer
+3 Dwynen's Elite
+3 Dwynen, Gilt-Leaf Daen
+2 Earthshaker Dreadmaw
+1 Elaborate Firecannon
+4 Elvish Warmaster
+1 Larger Than Life
+3 Maraleaf Rider
+3 Sprouting Renewal
+4 Thorn Lieutenant
+3 Vinebred Brawler
+23 Forest

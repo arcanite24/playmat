@@ -1,0 +1,23 @@
+# name: Train1200 guild-gu-aggro-01
+# archetype: aggro
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ambuscade
+1 Bee Sting
+3 Cactuar
+2 Decisive Denial
+4 Dynavolt Tower
+4 Geometer's Arthropod
+4 Harrier Strix
+2 Horizon Chimera
+3 Kiora, Master of the Depths
+4 Kishla Skimmer
+2 Thassa, Deep-Dwelling
+2 The Goose Mother
+2 Vilespawn Spider
+3 Zegana, Utopian Speaker
+4 Botanical Sanctum
+6 Forest
+4 Hinterland Harbor
+6 Island
+2 Transformative Commons

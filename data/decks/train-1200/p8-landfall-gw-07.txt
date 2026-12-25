@@ -1,0 +1,27 @@
+# name: Train1200 p8-landfall-gw-07
+# archetype: landfall
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Brightfield Glider
+1 Brightwood Tracker
+3 Brigid, Hero of Kinsbaile
+2 Cavalry Drillmaster
+1 Crop Rotation
+2 Curse of the Werefox
+2 Excavation Mole
+2 Gnarlwood Dryad
+3 Imperial Ceratops
+2 Jiang Yanggu, Wildcrafter
+3 Murdock's Crusade
+2 Riling Dawnbreaker
+1 Saruli Gatekeepers
+3 Selesnya Keyrune
+2 Spawnbinder Mage
+1 Strength of the Coalition
+1 Vanquisher's Banner
+4 Etched Cornfield
+2 Forest
+2 Overgrown Farmland
+10 Plains
+4 Sunpetal Grove
+3 Vibrant Cityscape

@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-rw-05
+# archetype: vehicles
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Flameseeker
+2 Ashen Monstrosity
+1 Belligerent Yearling
+4 Burdened Stoneback
+2 Devilthorn Fox
+4 Doomskar Oracle
+2 Emeritus of Truce
+3 Hoard Hauler
+1 Lightning Helix
+2 Maelstrom Artisan
+4 Personify
+4 Savai Thundermane
+3 Scrawling Crawler
+4 Skyseer's Chariot
+4 Clifftop Retreat
+4 Dalkovan Encampment
+3 Mountain
+10 Plains
+2 Raucous Carnival

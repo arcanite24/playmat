@@ -1,0 +1,27 @@
+# name: Train1200 p8-reanim-wbg-06
+# archetype: reanimator
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Against All Odds
+1 Azra Smokeshaper
+4 Builder's Talent
+2 Burrowing Razormaw
+2 Cityscape Leveler
+1 Craw Wurm
+3 Crawling Sensation
+2 Garnet, Princess of Alexandria
+2 Glint-Sleeve Siphoner
+3 Glowspore Shaman
+2 Invoke Justice
+2 Pheres-Band Raiders
+1 Satyr Wayfinder
+1 Scale Blessing
+3 Silverquill Command
+3 Terra Stomper
+4 Brushland
+4 Canopy Vista
+2 Etched Cornfield
+3 Forest
+2 Plains
+6 Swamp
+4 Vigorbloom Annex

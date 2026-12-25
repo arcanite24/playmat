@@ -1,0 +1,27 @@
+# name: Train1200 tri-wub-midrange-05
+# archetype: midrange
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arrester's Admonition
+1 Blight Herder
+2 Cabal Trainee
+4 Crypt Lurker
+4 Dakkon, Shadow Slayer
+3 Darkblade Agent
+2 Dorothea, Vengeful Victim
+3 Furtive Courier
+3 Hidetsugu and Kairi
+1 Last Breath
+1 Pitiless Pontiff
+2 Queza, Augur of Agonies
+1 Slitherwisp
+2 Teferi, Hero of Dominaria
+2 Urza's Command
+3 Wretched Doll
+4 Darkslick Shores
+4 Drowned Catacomb
+2 Island
+4 Murky Sewer
+6 Plains
+2 Swamp
+2 Underground River

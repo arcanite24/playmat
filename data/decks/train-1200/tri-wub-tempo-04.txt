@@ -1,0 +1,26 @@
+# name: Train1200 tri-wub-tempo-04
+# archetype: tempo
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Balemurk Leech
+4 Bishop's Soldier
+3 Cunning Nightbonder
+3 Dakkon, Shadow Slayer
+3 Daring Skyjek
+4 Disruption Protocol
+2 Don't Make a Sound
+1 Earth Kingdom Jailer
+2 Intimidation Campaign
+1 Into the Fae Court
+3 School Daze
+3 Syr Vondam, Sunstar Exemplar
+3 Teysa, Opulent Oligarch
+3 Thraben Charm
+2 Traxos, Scourge Eternal
+4 Adarkar Wastes
+4 Fortified Beachhead
+2 Island
+2 Plains
+2 Prairie Stream
+4 Seachrome Coast
+4 Swamp

@@ -1,0 +1,40 @@
+# name: Train1200 lim-g-wb-mid-05
+# archetype: limited_mid
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aether Inspector
+1 Ashnod's Intervention
+2 Augur il-Vec
+1 Auspicious Arrival
+1 Automatic Librarian
+2 Azula Always Lies
+2 Bane Alley Blackguard
+1 Black Widow, Double Agent
+1 Blight Keeper
+1 Burrog Banemaker
+1 Cartel Aristocrat
+1 Crossroads Candleguide
+2 Crossway Troublemakers
+1 General's Enforcer
+1 Gisa, the Hellraiser
+2 Ketramose, the New Dawn
+1 Knight of the Keep
+1 Markov Purifier
+1 Pitiless Pontiff
+1 Purging Stormbrood
+1 Relentless Drednok
+1 Revitalize
+1 Salvaged Manaworker
+1 Seraph of the Sword
+1 Sigrid, God-Favored
+1 Swift Justice
+1 Swift Response
+1 Trench Stalker
+1 Twilight Prophet
+1 Undercity Scrounger
+1 Worthy Cost
+1 Concealed Courtyard
+2 Great Arashin City
+2 Neglected Manor
+7 Plains
+11 Swamp

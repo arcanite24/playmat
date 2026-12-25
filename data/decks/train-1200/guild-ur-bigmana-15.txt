@@ -1,0 +1,23 @@
+# name: Train1200 guild-ur-bigmana-15
+# archetype: bigmana
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ancient Hellkite
+1 Burn Down the House
+4 Chandra, Novice Pyromancer
+4 Culmination of Studies
+2 Mardu Blazebringer
+2 Overlord of the Floodpits
+3 Ovika, Enigma Goliath
+2 Prismari Charm
+2 Professional Face-Breaker
+4 Reckless Racer
+1 Red Death, Shipwrecker
+1 Slaying Fire
+1 Sticky Fingers
+3 Volshe Tideturner
+2 Island
+14 Mountain
+4 Shivan Reef
+4 Spirebluff Canal
+2 Stormcarved Coast

@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-wb-ctrl-07
+# archetype: brawl_ctrl
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adherent of Hope
+1 Ammit Eternal
+1 Archon of the Wild Rose
+1 Assassinate
+1 Baleful Beholder
+1 Boon-Bringer Valkyrie
+1 Brotherhood Outcast
+1 Campus Guide
+1 Cliff Threader
+1 Cliffhaven Vampire
+1 Cogwork Assembler
+1 Contract Killing
+1 Eviscerate
+1 God-Eternal Bontu
+1 Harvestguard Alseids
+1 Immortal Servitude
+1 Infectious Inquiry
+1 Mister Negative
+1 Mutual Destruction
+1 Niveous Wisps
+1 Old Flitterfang
+1 Radiant, Serra Archangel
+1 Ransom Note
+1 Rat Out
+1 Ruinous Path
+1 Scarab Feast
+1 Secret Salvage
+1 Shatter the Oath
+1 Silverflame Ritual
+1 Silverstrike
+1 Sunspire Gatekeepers
+1 TIE Striker
+1 The Darkhold
+1 Transmogrifying Wand
+1 Villainous Wrath
+1 Ballroom
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+3 Plains
+1 Restless Fortress
+1 Shattered Sanctum
+13 Swamp

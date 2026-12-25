@@ -1,0 +1,26 @@
+# name: Train1200 tri-urw-aggro-01
+# archetype: aggro
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Brazen Borrower
+1 Chandra, Pyromaster
+2 Drannith Healer
+2 Fry
+2 Garrison Cat
+3 Goblin Picker
+2 Hope Estheim
+3 Jeskai Charm
+2 Leonin of the Lost Pride
+2 Mantis Rider
+4 Narset of the Ancient Way
+4 Narset, Jeskai Waymaster
+4 Prehistoric Pet
+4 Relic Seeker
+2 Resistance Reunited
+4 Dedicated Commons
+5 Island
+2 Mountain
+1 Plains
+4 Raucous Carnival
+4 Sacred Foundry
+2 Sundown Pass

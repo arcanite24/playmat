@@ -1,0 +1,23 @@
+# name: Train1200 p8-dragons-ur-01
+# archetype: tribal_big (Dragon)
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Attuma, Atlantean Warlord
+3 Bewilder
+3 Captain Storm, Cosmium Raider
+1 End the Festivities
+3 Endrider Catalyzer
+3 Galazeth Prismari
+3 Master of the Pearl Trident
+4 Mindscour Dragon
+2 Niv-Mizzet, Parun
+3 Sarkhan, Soul Aflame
+3 Scorching Shot
+2 Terror of Mount Velus
+1 Vessel of Paramnesia
+1 Wildfire Howl
+9 Island
+6 Mountain
+4 Peculiar Lighthouse
+4 Shivan Reef
+2 Stormcarved Coast

@@ -1,0 +1,27 @@
+# name: Train1200 tri-brg-midrange-05
+# archetype: midrange
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Anzrag, the Quake-Mole
+2 Cleansing Screech
+2 Glissa Sunslayer
+2 Goblin Assailant
+1 Grab the Prize
+1 Kogla and Yidaro
+3 Mintstrosity
+2 Provoke the Trolls
+2 Punish the Enemy
+3 Pyrewood Gearhulk
+1 Pyroconvergence
+1 Rakdos Charm
+3 Raze to the Ground
+4 Sentinel of the Nameless City
+3 Wandertale Mentor
+3 Warden of the Chained
+4 Copperline Gorge
+4 Darigaaz's Caldera
+2 Forest
+6 Mountain
+2 Rootbound Crag
+4 Stomping Ground
+2 Swamp

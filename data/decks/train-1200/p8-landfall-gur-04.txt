@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-gur-04
+# archetype: landfall
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Augury Raven
+2 Brothers of Fire
+1 Case of the Ransacked Lab
+4 Dragonlord Atarka
+2 Elusive Spellfist
+4 Fated Conflagration
+3 Headstrong Brute
+2 Izzet Cluestone
+2 Skyserpent Seeker
+2 Song of Creation
+1 Soul of Shandalar
+1 Stress Dream
+4 Sylvan Advocate
+4 Volshe Tideturner
+4 Cabaretti Courtyard
+2 Forest
+4 Frontier Bivouac
+2 Island
+2 Ketria Triome
+4 Mountain
+4 Spirebluff Canal
+4 Stormcarved Coast

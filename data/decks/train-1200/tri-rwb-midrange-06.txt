@@ -1,0 +1,25 @@
+# name: Train1200 tri-rwb-midrange-06
+# archetype: midrange
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Angrath's Fury
+4 Colleen Wing, Street Samurai
+2 Gutsplitter Gang
+3 Heirloom Auntie
+3 Invasion of Tarkir
+3 Kunoros, Hound of Athreos
+3 Mutant Surveyor
+4 Rakdos, Patron of Chaos
+1 Roil Eruption
+2 Sarkhan's Rage
+4 Tiger-Dillo
+2 Vizier of Deferment
+1 Voidforged Titan
+2 Weldfast Engineer
+2 Badlands
+4 Dragonskull Summit
+4 Haunted Ridge
+2 Mountain
+6 Plains
+4 Sulfurous Springs
+2 Swamp

@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-ubr-01
+# archetype: reanimator
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Broadside Barrage
+1 Dose of Dawnglow
+2 Effortless Master
+1 Enthusiastic Mechanaut
+4 Gloomfang Mauler
+2 Izzet Charm
+4 Kardur's Vicious Return
+4 Kitsa, Otterball Elite
+4 Maestros Charm
+3 Maestros Initiate
+4 Niv-Mizzet, Parun
+3 Prismari Charm
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+5 Island
+4 Mountain
+2 Peculiar Lighthouse
+2 Swamp
+4 Xander's Lounge

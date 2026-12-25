@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rw-ctrl-07
+# archetype: brawl_ctrl
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anarchy
+1 Angelic Captain
+1 Archon of Emeria
+1 Axiom Engraver
+1 Caparocti Sunborn
+1 Capashen Standard
+1 Cleansing Screech
+1 Curious Colossus
+1 Demand Answers
+1 Depala, Pilot Exemplar
+1 Dual-Sun Technique
+1 Explosive Entry
+1 Final Flare
+1 Firehoof Cavalry
+1 Hazardous Blast
+1 Hovel Hurler
+1 Iron Hills Stalwart
+1 Kami of Industry
+1 Kirol, Attentive First-Year
+1 Leonin Lightscribe
+1 Magnificent End
+1 Mazemind Tome
+1 Molten Birth
+1 Pyre Spawn
+1 Razorfoot Griffin
+1 Secure the Scene
+1 Skrelv, Defector Mite
+1 Solitary Cell
+1 Spikewheel Acrobat
+1 Structural Assault
+1 Tears of Valakut
+1 Valkyrie Harbinger
+1 Valor Singer
+1 Witch's Mark
+1 Zuko's Exile
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Inspiring Vantage
+11 Mountain
+5 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

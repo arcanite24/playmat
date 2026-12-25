@@ -1,0 +1,27 @@
+# name: Train1200 tri-bgu-midrange-05
+# archetype: midrange
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Argothian Sprite
+2 Campus Composer
+4 Champion of Dusan
+2 Encouraging Aviator
+2 Foot Mystic
+1 Kiora, Behemoth Beckoner
+3 Pouncing Shoreshark
+2 Rebellious Captives
+2 Ruric Thar, Magecrusher
+2 Sagu Mauler
+1 Siege Zombie
+1 Silver Bolt
+3 Timberpack Wolf
+3 Ulcerate
+2 Vulturous Aven
+3 Zimone and Dina
+4 Blooming Marsh
+4 Dreamroot Cascade
+3 Forest
+5 Island
+4 Llanowar Wastes
+2 Swamp
+2 Woodland Cemetery

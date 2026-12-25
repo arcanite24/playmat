@@ -1,0 +1,18 @@
+# name: Train1200 p8-angels-w-03
+# archetype: tribal_big (Angel)
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alabaster Mage
+4 Angel of Flight Alabaster
+4 Archangel of Tithes
+1 Brave Brawler
+1 Congregate
+3 Daybreak Chaplain
+2 Food Coma
+3 Gleaming Barrier
+4 Makeshift Binding
+4 Metropolis Reformer
+2 Stalwart Valkyrie
+4 Steel Seraph
+1 Wall of Forgotten Pharaohs
+25 Plains

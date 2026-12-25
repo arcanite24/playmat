@@ -1,0 +1,27 @@
+# name: Train1200 tri-wub-bigmana-10
+# archetype: bigmana
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Collector's Vault
+1 Darkwater Egg
+4 Docent of Perfection
+2 Gravestone Strider
+1 Gruesome Fate
+3 Hydrosurge
+3 Linvala, Shield of Sea Gate
+2 Metropolis Reformer
+2 Orzhov Locket
+2 Sanguine Spy
+4 Serra's Guardian
+2 Spawn of Mayhem
+2 Station Monitor
+2 Tolarian Geyser
+1 Vile Mutilator
+2 Wring Flesh
+4 Adarkar Wastes
+2 Fortified Beachhead
+4 Glacial Fortress
+2 Island
+2 Plains
+4 Seachrome Coast
+7 Swamp

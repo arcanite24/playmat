@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-br-ramp-06
+# archetype: brawl_ramp
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Firebird
+1 Ali Baba
+1 Amethyst Dragon
+1 Assembled Alphas
+1 Boggart Trawler
+1 Coalstoke Gearhulk
+1 Doom Whisperer
+1 Dreadfeast Demon
+1 Dubious Delicacy
+1 Embodiment of Fury
+1 Erebos, God of the Dead
+1 Fable of the Mirror-Breaker
+1 Fathom Fleet Cutthroat
+1 Flamebraider
+1 Hazoret, Godseeker
+1 Improvised Weaponry
+1 Kalevan Star Yacht
+1 Makindi Sliderunner
+1 Network Terminal
+1 Omen of the Forge
+1 Omni-Cheese Pizza
+1 Rakdos Cluestone
+1 Rearing Embermare
+1 Redcap Thief
+1 Redrock Sentinel
+1 Reduce to Ashes
+1 Runebound Wolf
+1 Sarkhan, Dragon Ascendant
+1 Sire of Seven Deaths
+1 Spark Jolt
+1 Terminal Velocity
+1 Territorial Bruntar
+1 The Bloodsky Massacre
+1 Thunderhead Gunner
+1 Zell Dincht
+1 Auntie's Hovel
+1 Badlands
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Haunted Ridge
+13 Mountain
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+2 Swamp
+1 Vibrant Cityscape

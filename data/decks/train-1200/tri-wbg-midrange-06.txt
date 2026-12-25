@@ -1,0 +1,26 @@
+# name: Train1200 tri-wbg-midrange-06
+# archetype: midrange
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abrupt Decay
+2 Abzan Charm
+2 Anafenza, the Foremost
+3 Black Sun's Twilight
+2 Blight Pile
+4 Company Commander
+1 Fear of Lost Teeth
+4 Fleshtaker
+4 Ivorytusk Fortress
+2 Justiciar's Portal
+2 Mudbutton Cursetosser
+2 Orator of Ojutai
+2 Pharika's Cure
+3 Spark Reaper
+3 Spider-Man, To the Rescue
+4 Forest
+4 Great Arashin City
+4 Isolated Chapel
+2 Meticulous Commons
+4 Neglected Manor
+2 Plains
+3 Swamp

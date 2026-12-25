@@ -1,0 +1,25 @@
+# name: Train1200 guild-wb-midrange-11
+# archetype: midrange
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Annihilate
+4 Archdemon of Paliano
+3 Clockwork Fox
+3 Cremate
+3 Defiler of Flesh
+2 Devouring Sugarmaw
+2 Edgar, Ancient Bloodlord
+2 Elesh Norn, Mother of Machines
+2 Exalted Sunborn
+2 Go for the Throat
+4 Graf Reaver
+1 Liliana, Untouched by Death
+3 Puncturing Light
+2 Seeker of the Way
+2 Test of Loyalty
+1 Vraska's Final Mercy
+4 Concealed Courtyard
+4 Great Arashin City
+2 Plains
+2 Shattered Sanctum
+11 Swamp

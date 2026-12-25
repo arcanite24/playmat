@@ -1,0 +1,23 @@
+# name: Train1200 p8-control-wu-07
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aberrant Mind Sorcerer
+2 Abjure
+2 Arm with Aether
+1 Basri's Acolyte
+3 Chilling Trap
+4 Code of Constraint
+4 Damning Verdict
+2 Don & Leo, Problem Solvers
+2 Dragon's Eye Sentry
+1 Intrusive Packbeast
+2 Render Silent
+3 Swan Song
+3 Trained Condor
+4 Waterbender Ascension
+2 Abandoned Campground
+4 Cloudcrest Lake
+12 Island
+3 Plains
+4 Seachrome Coast

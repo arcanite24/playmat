@@ -1,0 +1,26 @@
+# name: Train1200 guild-rw-tempo-08
+# archetype: tempo
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arcane Teachings
+2 Armory Paladin
+2 Boros Charm
+1 Devilthorn Fox
+2 Exquisite Firecraft
+2 Fiery Temper
+4 Fleeting Spirit
+4 Heartflame Duelist
+2 Keldon Raider
+2 Lorehold Command
+2 Nahiri, the Harbinger
+2 Rem Karolus, Stalwart Slayer
+4 Tome Blast
+1 Uncaged Fury
+4 Veteran Motorist
+1 Weapons Manufacturing
+2 Wild Slash
+4 Dalkovan Encampment
+4 Dedicated Commons
+9 Mountain
+3 Plains
+2 Sundown Pass

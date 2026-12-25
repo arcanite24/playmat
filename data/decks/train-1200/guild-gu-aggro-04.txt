@@ -1,0 +1,24 @@
+# name: Train1200 guild-gu-aggro-04
+# archetype: aggro
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Avatar of Burgeoning Echoes
+3 Decisive Denial
+2 Glint-Nest Crane
+2 Grazilaxx, Illithid Scholar
+3 Growth-Chamber Guardian
+1 Insatiable Appetite
+2 Kiora, Master of the Depths
+4 Monument to Endurance
+2 Mortal's Resolve
+3 Mysterio's Phantasm
+1 Pack Guardian
+4 Plumecreed Escort
+3 Seeker of Insight
+4 Shapers of Nature
+2 Wargling
+4 Botanical Sanctum
+4 Forest
+8 Island
+4 Lakeside Shack
+2 Yavimaya Coast

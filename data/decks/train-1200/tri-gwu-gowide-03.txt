@@ -1,0 +1,26 @@
+# name: Train1200 tri-gwu-gowide-03
+# archetype: gowide
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bant Charm
+3 Bellowing Crier
+3 Boreal Centaur
+3 Centaur Peacemaker
+4 Cid, Freeflier Pilot
+3 Compassionate Healer
+3 Flare of Faith
+1 Kaya's Onslaught
+1 Multiple Choice
+4 Nimble Obstructionist
+2 Skystinger
+2 Swooping Lookout
+2 Thunderous Orator
+1 Undercity Troll
+2 Weather Maker
+2 Brushland
+4 Canopy Vista
+2 Forest
+4 Grove of the Guardian
+4 Island
+2 Plains
+4 Razorverge Thicket

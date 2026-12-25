@@ -1,0 +1,22 @@
+# name: Train1200 mono-g-gowide-05
+# archetype: gowide
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Brambleguard Veteran
+2 Confront the Unknown
+2 Dawn's Light Archer
+3 Flaxen Intruder
+4 Frenzied Baloth
+1 Garruk, Curse Breaker
+2 Glorious Decay
+2 Heritage Reclamation
+2 Hiveheart Shaman
+4 Insidious Fungus
+2 Oracle's Restoration
+1 Oviya Pashiri, Sage Lifecrafter
+2 Reptil, Dinomorpher
+2 Retributive Wand
+1 Slice in Twain
+4 Spiders-Man, Heroic Horde
+3 Ulvenwald Oddity
+21 Forest

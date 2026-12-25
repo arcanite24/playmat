@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-rg-10
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ardent Electromancer
+1 Audacity
+3 Bloodstone Goblin
+4 Brushfire Elemental
+3 Combustible Gearhulk
+2 Furnace Host Charger
+3 Glittering Stockpile
+2 Gnottvold Recluse
+1 Hazoret, Godseeker
+2 Labyrinth Champion
+3 Pit Fight
+3 Rodeo Pyromancers
+3 Skullknocker Ogre
+2 Smoldering Werewolf
+1 Zell Dincht
+3 Escape Tunnel
+2 Forest
+4 Karplusan Forest
+10 Mountain
+4 Rootbound Crag
+2 Stomping Ground

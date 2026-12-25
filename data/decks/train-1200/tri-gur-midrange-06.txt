@@ -1,0 +1,28 @@
+# name: Train1200 tri-gur-midrange-06
+# archetype: midrange
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bewilder
+2 Black Widow, Natasha Romanoff
+2 Call to Heel
+1 Chandra, Pyromaster
+3 Eshki Dragonclaw
+2 Illuna, Apex of Wishes
+2 Leafkin Avenger
+1 Powerful Broker
+2 Raging Swordtooth
+2 Salvage Drone
+3 Sarkhan Unbroken
+2 Simic Charm
+4 Skyship Stalker
+1 Smoldering Egg
+2 Vivien's Crocodile
+2 You Find Some Prisoners
+4 Zameck Guildmage
+2 Forest
+4 Frontier Bivouac
+5 Island
+4 Ketria Triome
+3 Mountain
+4 Rootbound Crag
+2 Stomping Ground

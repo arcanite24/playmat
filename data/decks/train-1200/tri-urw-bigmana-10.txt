@@ -1,0 +1,24 @@
+# name: Train1200 tri-urw-bigmana-10
+# archetype: bigmana
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Barrels of Blasting Jelly
+1 Basilica Shepherd
+3 Conduit of Storms
+1 Culmination of Studies
+4 Don & Leo, Problem Solvers
+4 Enterprising Scallywag
+2 Flamehold Grappler
+4 Heliod, the Radiant Dawn
+4 Jeskai Banner
+3 Narset's Rebuke
+1 Time Wipe
+2 Tome of the Guildpact
+3 Yorion, Sky Nomad
+2 Dalkovan Encampment
+4 Inspiring Vantage
+7 Island
+2 Mountain
+3 Plains
+4 Sacred Foundry
+4 Sunbaked Canyon

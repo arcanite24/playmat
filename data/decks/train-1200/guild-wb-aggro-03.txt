@@ -1,0 +1,25 @@
+# name: Train1200 guild-wb-aggro-03
+# archetype: aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abyssal Harvester
+2 Bridled Bighorn
+2 Burdened Stoneback
+4 Defacing Duskmage
+2 Edgar, Ancient Bloodlord
+3 Fan Bearer
+2 Hardened Tactician
+2 Judge Magister Gabranth
+3 Lunar Convocation
+2 Riding Red Hare
+2 Salt Road Skirmish
+3 Seasoned Hallowblade
+3 Silverquill Charm
+3 Soldier of the Pantheon
+2 Treacherous Greed
+2 Yathan Tombguard
+4 Concealed Courtyard
+4 Meticulous Commons
+2 Neglected Manor
+9 Plains
+3 Swamp

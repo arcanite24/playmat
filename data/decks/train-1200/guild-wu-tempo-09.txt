@@ -1,0 +1,25 @@
+# name: Train1200 guild-wu-tempo-09
+# archetype: tempo
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aether Spellbomb
+2 Arcane Subtraction
+2 Blasting Station
+2 Cosmogrand Zenith
+1 Elaborate Firecannon
+4 Fleeting Spirit
+2 Kasmina, Enigmatic Mentor
+4 Keep Safe
+2 Ori, Keeper of Songs
+2 Rustwing Falcon
+2 Statute of Denial
+2 Stolen by the Fae
+2 Teferi, Hero of Dominaria
+2 The Mighty Thor, Jane Foster
+3 Trained Arynx
+4 Warden of the Inner Sky
+2 Abandoned Campground
+4 Fortified Beachhead
+4 Glacial Fortress
+6 Island
+6 Plains

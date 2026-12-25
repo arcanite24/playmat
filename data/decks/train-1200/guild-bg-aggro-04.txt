@@ -1,0 +1,23 @@
+# name: Train1200 guild-bg-aggro-04
+# archetype: aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ayula, Queen Among Bears
+2 Charnel Troll
+3 Cursed Wombat
+4 Fathom Fleet Captain
+1 Faunsbane Troll
+4 Glissa Sunslayer
+2 Grow Extra Arms
+1 Lluwen, Imperfect Naturalist
+4 Maraleaf Rider
+3 Melancholic Poet
+4 Reaver Drone
+2 Storrev, Devkarin Lich
+3 Vraska, Golgari Queen
+2 Wicked Visitor
+4 Forest
+4 Formidable Commons
+2 Llanowar Wastes
+8 Swamp
+4 Woodland Cemetery

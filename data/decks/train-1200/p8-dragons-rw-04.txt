@@ -1,0 +1,24 @@
+# name: Train1200 p8-dragons-rw-04
+# archetype: tribal_big (Dragon)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Acclaimed Contender
+3 Appa, the Vigilant
+3 Atsushi, the Blazing Sky
+2 Balin, Loremaster
+2 Birgi, God of Storytelling
+2 Boulderborn Dragon
+1 Conduit of Storms
+1 Dragon's Approach
+4 Expedition Healer
+1 Incinerator of the Guilty
+1 Kozilek's Return
+2 Mummy Paramount
+4 Munda, Ambush Leader
+4 Sacred Fire
+2 Smaug, the Great Calamity
+4 Clifftop Retreat
+9 Mountain
+6 Plains
+2 Sacred Foundry
+4 Sundown Pass

@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-ubr-ramp-04
+# archetype: brawl_ramp
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Angler Turtle
+1 Arguel's Blood Fast
+1 Belligerent Whiptail
+1 Blight Keeper
+1 Boneclad Necromancer
+1 Cormela, Glamour Thief
+1 Deadeye Plunderers
+1 Dire Mimic
+1 Fire Elemental
+1 Fire Lord Azula
+1 Genesis Effect
+1 Goblin Shortcutter
+1 Grim Physician
+1 Guardian of Tazeem
+1 Injector Crocodile
+1 Izzet Cluestone
+1 J. Jonah Jameson
+1 Jokulhaups
+1 Kazarov, Sengir Pureblood
+1 Kraum, Violent Cacophony
+1 Mirkwood Meditator
+1 Pillar of Flame
+1 Rakdos Cluestone
+1 Rakdos Locket
+1 Resonating Lute
+1 Rubblebelt Braggart
+1 Sadistic Skymarcher
+1 Smashing Success
+1 Stoke the Flames
+1 Territorial Bruntar
+1 Towashi Songshaper
+1 Violent Impact
+1 Weaselback Redcap
+1 Weldfast Engineer
+1 Zulaport Chainmage
+1 Badlands
+1 Blackcleave Cliffs
+1 Brokers Hideout
+1 Cinder Marsh
+1 Crosis's Catacombs
+1 Crumbling Necropolis
+1 Dragonskull Summit
+1 Haunted Ridge
+3 Island
+6 Mountain
+1 Peculiar Lighthouse
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Stormcarved Coast
+1 Sulfurous Springs
+2 Swamp
+1 Xander's Lounge

@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-bg-mid-04
+# archetype: brawl_mid
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adaptive Sporesinger
+1 Balduvian Bears
+1 Basal Sliver
+1 Bashful Beastie
+1 Broodspinner
+1 Consumed by Greed
+1 Copper Longlegs
+1 Creakwood Safewright
+1 Death Stroke
+1 Duskwalker
+1 Epic Downfall
+1 Fade from History
+1 Frilled Sandwalla
+1 God-Eternal Rhonas
+1 Golgari Cluestone
+1 Grim Flayer
+1 Gwenna, Eyes of Gaea
+1 Hollowmurk Siege
+1 Ice Cream Kitty
+1 Karn, Argent Defender
+1 Krotiq Nestguard
+1 Mindwrack Demon
+1 Old Fat Spider
+1 Organic Avulsion Unit
+1 Pet Avengers
+1 Pummeler for Hire
+1 Savor
+1 Stalwart Successor
+1 Stampeding Rhino
+1 Supportive Parents
+1 The End
+1 Treeguard Duo
+1 Unliving Legionnaire
+1 Weaver of Blossoms
+1 Whisper of the Dross
+1 Wildwood Tracker
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+8 Forest
+1 Formidable Commons
+1 Illegitimate Business
+1 Llanowar Wastes
+1 Overgrown Tomb
+1 Strangled Cemetery
+7 Swamp
+1 Woodland Cemetery

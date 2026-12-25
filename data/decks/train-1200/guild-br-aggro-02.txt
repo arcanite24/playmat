@@ -1,0 +1,24 @@
+# name: Train1200 guild-br-aggro-02
+# archetype: aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archwing Dragon
+1 Brambleback Brute
+2 Collateral Damage
+4 Daring Buccaneer
+2 Feldon, Ronom Excavator
+3 Felonious Rage
+4 Fleeting Effigy
+2 Keeper of the Lens
+3 Kroxa, Titan of Death's Hunger
+3 Osteomancer Adept
+4 Ripchain Razorkin
+1 Serrated Scorpion
+3 Spark Jolt
+2 Sudden Shock
+3 Zariel, Archduke of Avernus
+4 Haunted Ridge
+9 Mountain
+4 Smoldering Marsh
+2 Sulfurous Springs
+2 Swamp

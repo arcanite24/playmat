@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rg-mid-04
+# archetype: brawl_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ainok Survivalist
+1 Bear Cub
+1 Bloom Hulk
+1 Branchsnap Lorian
+1 Caller of the Pack
+1 Conduit of Storms
+1 Fanatic of Xenagos
+1 Forge Devil
+1 Foundry Street Denizen
+1 Granitic Titan
+1 Heart-Piercer Bow
+1 Hexbane Tortoise
+1 Hunt the Weak
+1 Instant Ramen
+1 Kin-Tree Warden
+1 Mage Duel
+1 Mindsparker
+1 Murasa Sproutling
+1 Neverwinter Dryad
+1 Nissa, Vital Force
+1 Nyx Herald
+1 Oin the Brave
+1 Outland Liberator
+1 Pyroconvergence
+1 Railway Brawler
+1 Reclaiming Vines
+1 Relic Golem
+1 Ruination Wurm
+1 Sagu Pummeler
+1 Seed Guardian
+1 Signpost Scarecrow
+1 Skyway Sniper
+1 Titan of Industry
+1 Turn to Slag
+1 Wildfire Howl
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+13 Forest
+1 Gruul Guildgate
+1 Karplusan Forest
+1 Los Diablos Missile Base
+3 Mountain
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground

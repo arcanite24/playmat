@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-gu-07
+# archetype: landfall
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Banishing Betrayal
+3 Creeping Peeper
+1 Displacer Beast
+4 Draugr Thought-Thief
+2 Foggy Swamp Vinebender
+1 Frog Butler
+3 Galvanic Giant
+4 Gearseeker Serpent
+4 Genemorph Imago
+1 Illusionist's Stratagem
+2 Natural Connection
+1 Old Thrush
+2 Phyrexian Atlas
+1 Prognostic Sphinx
+3 Rapid Hybridization
+1 Sword of the Animist
+2 Dreamroot Cascade
+2 Forest
+4 Hinterland Harbor
+9 Island
+4 Lakeside Shack
+4 Vibrant Cityscape

@@ -1,0 +1,23 @@
+# name: Train1200 tribal-wb-vampire-02
+# archetype: tribal (Vampire)
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bat Whisperer
+3 Bishop of Binding
+2 Bishop of the Bloodstained
+2 Bloodline Recollector
+4 Child of Night
+1 Clavileno, First of the Blessed
+4 Emeritus of Woe
+3 Forerunner of the Legion
+4 Gatekeeper of Malakir
+4 Indulgent Aristocrat
+2 Legion Lieutenant
+2 Sunder the Gateway
+1 Tandem Tactics
+1 Wispdrinker Vampire
+4 Great Arashin City
+2 Isolated Chapel
+2 Plains
+4 Shattered Sanctum
+11 Swamp

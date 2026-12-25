@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-gwu-02
+# archetype: hard_control
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Chulane, Teller of Tales
+3 Cleanfall
+4 Dragonlord Ojutai
+2 Even the Score
+2 Glint-Nest Crane
+4 Louisoix's Sacrifice
+2 No Escape
+1 Planar Outburst
+1 Plasm Capture
+4 Prime Speaker Vannifar
+4 Refute Destiny
+1 Savage Punch
+2 School Daze
+3 Forest
+4 Fortified Beachhead
+4 Glacial Fortress
+7 Island
+2 Plains
+4 Prairie Stream
+2 Spara's Headquarters

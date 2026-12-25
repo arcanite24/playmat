@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-ubr-01
+# archetype: hard_control
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Baron Vladimir Harkonnen
+3 Case the Joint
+1 Corpse Appraiser
+2 Disciple of Deceit
+4 Ill-Timed Explosion
+4 Quench
+4 Reckless Air Strike
+1 Sengir Connoisseur
+1 Shriek, Treblemaker
+3 Sound the Trumpets
+3 Spite of Mogis
+3 Thallid Omnivore
+2 The Death of Gwen Stacy
+2 Underworld Cerberus
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+7 Island
+2 Mountain
+2 Sulfur Falls
+2 Swamp
+4 Xander's Lounge

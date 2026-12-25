@@ -1,0 +1,26 @@
+# name: Train1200 guild-wu-aggro-04
+# archetype: aggro
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Academy Loremaster
+1 Aeolipile
+2 Alquist Proft, Master Sleuth
+2 Armored Warhorse
+3 Blessed Defiance
+3 Brinebarrow Intruder
+1 Capricious Sorcerer
+4 Cubwarden
+3 Explosive Apparatus
+2 Famished Paladin
+3 Force Away
+2 Hemmer, Fixing What Is Broken
+1 Lunar Rejection
+3 Nyxborn Shieldmate
+4 Recruitment Officer
+2 Shocking Grasp
+1 Steamcore Scholar
+2 Adarkar Wastes
+4 Cloudcrest Lake
+4 Island
+6 Plains
+4 Prairie Stream

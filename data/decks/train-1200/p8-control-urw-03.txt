@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-urw-03
+# archetype: hard_control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Academic Dispute
+2 Candlekeep Sage
+2 Divine Gambit
+2 Drogskol Cavalry
+4 Failed Inspection
+4 Ghostly Keybearer
+4 Impractical Joke
+3 Nahiri, Forged in Fury
+3 Shiko, Paragon of the Way
+1 Solar Blaze
+2 Tin Street Dodger
+3 Volcanic Fallout
+3 Wild Unraveling
+4 Island
+3 Mountain
+4 Mystic Monastery
+4 Plains
+4 Raugrin Triome
+2 Stormcarved Coast
+4 Sulfur Falls

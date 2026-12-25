@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-gw-aggro-04
+# archetype: limited_aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adamant Will
+2 Ahn-Crop Champion
+1 Ambassador Oak
+1 Anointer Priest
+2 Avenging Arrow
+2 Beastrider Vanguard
+1 Brightglass Gearhulk
+1 Clarion Conqueror
+1 Contagious Vorrac
+2 Dragon's Disciple
+1 Eddytrail Hawk
+1 Eumidian Terrabotanist
+1 Formidable Speaker
+1 Goblin Boom Keg
+1 Icingdeath, Frost Tyrant
+1 Juniper Order Rootweaver
+2 Omenport Vigilante
+1 Penance Stare
+2 Refuse to Yield
+1 Rehearsed Debater
+1 Sunstar Chaplain
+1 Swarmborn Giant
+2 Teachings of the Kirin
+1 Throwing Knife
+2 Toolcraft Exemplar
+1 Ulvenwald Oddity
+1 Voice of Resurgence
+2 Vorinclex, Monstrous Raider
+1 Brushland
+8 Forest
+10 Plains
+2 Razorverge Thicket
+2 Vigorbloom Annex

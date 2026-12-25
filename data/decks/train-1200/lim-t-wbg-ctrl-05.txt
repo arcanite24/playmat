@@ -1,0 +1,41 @@
+# name: Train1200 lim-t-wbg-ctrl-05
+# archetype: limited_ctrl
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abigale, Eloquent First-Year
+1 Abzan Banner
+2 Akroma's Devoted
+1 Arcane Encyclopedia
+1 Armada Wurm
+1 Arrogant Wurm
+1 Baird, Steward of Argive
+1 Cast Out
+1 Contagious Vorrac
+1 Cruel Cut
+1 Diary of Dreams
+2 Drag to the Underworld
+1 Emergency Eject
+2 Encampment Keeper
+1 Frontline Medic
+1 Generous Visitor
+1 Guardian of the Great Conduit
+1 Ironclad Slayer
+1 Kinscaer Sentry
+1 Knight of the New Coalition
+1 Mage Hunter
+1 Olivia's Midnight Ambush
+1 Pheres-Band Centaurs
+1 Pledge of Unity
+1 Practiced Offense
+1 Pressure Point
+1 Supply Caravan
+1 Sweettooth Witch
+2 Thrun, Breaker of Silence
+2 Undercity's Embrace
+2 Canopy Vista
+2 Forest
+2 Horizon Canopy
+2 Overgrown Farmland
+6 Plains
+9 Swamp
+2 Vigorbloom Annex

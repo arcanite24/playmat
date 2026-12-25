@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-gw-mid-03
+# archetype: brawl_mid
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Angel of Condemnation
+1 Arborback Stomper
+1 Azor's Gateway
+1 Basking Capybara
+1 Birthing Hulk
+1 Brightglass Gearhulk
+1 Calix, Destiny's Hand
+1 Carnivorous Canopy
+1 Chronicler of Heroes
+1 Collective Effort
+1 Crowned Ceratok
+1 Darkthicket Wolf
+1 Dawn to Dusk
+1 Defiler of Vigor
+1 Despondent Killbot
+1 Eager First-Year
+1 Experiment One
+1 Lake-town Lookout
+1 Lassoed by the Law
+1 Leaf Gilder
+1 Luminollusk
+1 Makeshift Binding
+1 Malfunctioning Holodeck
+1 Plated Crusher
+1 Provisions Merchant
+1 Ravenous Baloth
+1 Redtooth Vanguard
+1 Shefet Monitor
+1 Skyclave Sentinel
+1 Thousand Moons Infantry
+1 Tithe Taker
+1 Topple the Statue
+1 Veteran Beastrider
+1 War Historian
+1 Warden of the Beyond
+1 Brushland
+1 Canopy Vista
+1 Etched Cornfield
+10 Forest
+1 Grove of the Guardian
+1 Horizon Canopy
+1 Overgrown Farmland
+6 Plains
+1 Razorverge Thicket
+1 Sunpetal Grove
+1 Vigorbloom Annex

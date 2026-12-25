@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-bgu-ctrl-05
+# archetype: limited_ctrl
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Al Bhed Salvagers
+1 Awaken the Honored Dead
+1 Bounce Off
+1 Constricting Tendrils
+1 Corrupted Conviction
+2 Death Wind
+1 Eye of Vecna
+1 Forensic Gadgeteer
+1 Geist-Fueled Scarecrow
+2 Geyser Leaper
+1 Gild
+2 Goreclaw, Terror of Qal Sisma
+1 Gurmag Rakshasa
+1 Interstellar Effigy
+1 Kang, Temporal Tyrant
+1 Katara, Bending Prodigy
+2 Lotleth Troll
+1 Mystical Dispute
+1 Plunder the Trollshaws
+1 Popular Egotist
+2 Rhox Maulers
+2 River Hoopoe
+1 Rootrider Faun
+1 Spider-Sense
+2 Titania's Command
+1 Troyan, Gutsy Explorer
+1 Tuinvale Treefolk
+2 Bayou
+4 Forest
+7 Island
+2 Lakeside Shack
+2 Llanowar Wastes
+6 Swamp
+2 Transformative Commons

@@ -1,0 +1,28 @@
+# name: Train1200 guild-br-tempo-10
+# archetype: tempo
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Acidic Sliver
+1 Arc Trail
+2 Chain Lightning
+3 Collateral Damage
+1 Incendiary Flow
+2 Legion Extruder
+1 Magmaroth
+3 Order of Midnight
+2 Phoenix Chick
+2 Playful Shove
+2 Price of Freedom
+1 Searing Spear
+3 Skizzik
+2 Smaug the Magnificent
+2 Sokenzan Smelter
+2 Speed, Young Avenger
+1 Sugar Rush
+3 Transporter Malfunction
+2 Volcanic Spite
+4 Cinder Marsh
+9 Mountain
+4 Razortrap Gorge
+2 Smoldering Marsh
+2 Swamp

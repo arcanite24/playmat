@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-ur-ctrl-08
+# archetype: brawl_ctrl
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Accumulated Knowledge
+1 Adeliz, the Cinder Wind
+1 Air Servant
+1 Amazing Acrobatics
+1 Baithook Angler
+1 Boiling Seas
+1 Broken Concentration
+1 Brush Off
+1 Brutal Expulsion
+1 Cascade Seer
+1 Cinder Strike
+1 Coal Stoker
+1 Cryoclasm
+1 Deface
+1 Desert Sandstorm
+1 Exquisite Firecraft
+1 Fiery Cannonade
+1 Fire Nation Cadets
+1 Hard Cover
+1 Ice Out
+1 Jaded Sell-Sword
+1 Knightfisher
+1 Knowledge and Power
+1 Ogre Chitterlord
+1 Overwhelming Surge
+1 Pyroclastic Elemental
+1 Ral's Outburst
+1 Reckless Stormseeker
+1 Rust Harvester
+1 Scaldkin
+1 Snaremaster Sprite
+1 Sphinx Mindbreaker
+1 The Locust God
+1 Urza's Command
+1 Viashino Racketeer
+1 Andoria
+1 Highland Lake
+9 Island
+7 Mountain
+1 Peculiar Lighthouse
+1 Restless Spire
+1 Shivan Reef
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Volatile Fjord

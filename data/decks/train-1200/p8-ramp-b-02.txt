@@ -1,0 +1,21 @@
+# name: Train1200 p8-ramp-b-02
+# archetype: bigmana_ramp
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Azula, On the Hunt
+2 Bellowing Saddlebrute
+1 Bitterthorn, Nissa's Animus
+2 Blackbloom Rogue
+3 Cirith Ungol Patrol
+1 Consume the Meek
+3 Death Wind
+2 Decode Transmissions
+1 Dissection Practice
+3 Echo of Dusk
+3 Extruder
+1 Gnawing Zombie
+3 Skullport Merchant
+1 Sneering Shadewriter
+4 The Speed Demon
+2 Undercity Dire Rat
+26 Swamp

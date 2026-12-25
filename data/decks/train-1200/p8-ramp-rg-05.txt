@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-rg-05
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arni Slays the Troll
+4 Barret, Avalanche Leader
+3 Catalyst Elemental
+2 Charming Scoundrel
+3 Clive, Ifrit's Dominant
+3 Decanter of Endless Water
+4 Frenzied Tilling
+2 Gilgamesh, Master-at-Arms
+1 Honored Heirloom
+2 Lightning Shrieker
+2 Pyrotechnic Performer
+1 Sozin's Comet
+3 Thor, God of Thunder
+3 Thunderherd Migration
+4 Bleeding Woods
+2 Cinder Glade
+2 Forest
+14 Mountain
+4 Rockfall Vale

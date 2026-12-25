@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-bgu-05
+# archetype: bigmana_ramp
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ashnod, Flesh Mechanist
+3 Cogwork Librarian
+1 Consume the Meek
+4 Culling the Weak
+2 Delraich
+2 Dihada's Ploy
+3 Disruptive Stormbrood
+1 Fatal Push
+4 Keruga, the Macrosage
+3 Salvage Scuttler
+2 Skitter Eel
+4 Sultai Banner
+1 Syr Konrad, the Grim
+1 Yellowjacket, Heartless Marauder
+4 Darkslick Shores
+5 Forest
+2 Island
+4 Murky Sewer
+2 Shipwreck Marsh
+5 Swamp
+4 Underground River

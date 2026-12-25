@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-wb-aggro-01
+# archetype: brawl_aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agonizing Syphon
+1 Alaborn Musketeer
+1 Arnyn, Deathbloom Botanist
+1 Asphodel Wanderer
+1 Barrow Naughty
+1 Besotted Knight
+1 Caged Zombie
+1 Cartel Aristocrat
+1 Caustic Rain
+1 Chief of the Scale
+1 Company Commander
+1 Doom Reigns Supreme
+1 Doorkeeper Thrull
+1 Fancy Footwork
+1 Fleeting Spirit
+1 Ghoulcaller Gisa
+1 Glider Kids
+1 Goldmeadow Nomad
+1 Inquisitor's Ox
+1 Ironclad Krovod
+1 Leech Collector
+1 Legion's End
+1 Naomi, Pillar of Order
+1 Pain Seer
+1 Sanctum Seeker
+1 Savior of the Sleeping
+1 Seraph of the Scales
+1 Siege Zombie
+1 Silverbeak Griffin
+1 Snooping Page
+1 Starfield Mystic
+1 Stern Constable
+1 Terror of Towashi
+1 Tithe Drinker
+1 Treacherous Greed
+1 Vote Out
+1 Ballroom
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+6 Plains
+1 Shattered Sanctum
+1 Sunlit Marsh
+9 Swamp

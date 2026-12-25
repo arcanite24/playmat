@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-ur-ctrl-10
+# archetype: limited_ctrl
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Air Elemental
+1 All-Seeing Arbiter
+1 Aquatic Alchemist
+1 Blink of an Eye
+1 Broadside Bombardiers
+1 Call to Heel
+1 Chrome Host Seedshark
+2 Consuming Vortex
+2 Disperse
+2 Dori, Bearer of Friends
+2 Fiery Cannonade
+2 Firedrinker Satyr
+1 Gastal Blockbuster
+1 Ghitu Slinger
+2 Hyena Pack
+1 La'An Noonien-Singh, Security
+1 Lithomantic Barrage
+1 Mechan Shieldmate
+1 Messenger Drake
+1 Mounted Dreadknight
+1 Nobody
+1 Quench
+1 Rebel Salvo
+1 Silburlind Snapper
+1 Spell Rupture
+1 Spikeshell Harrier
+1 Terror of Mount Velus
+1 Three Tree Mascot
+1 Uncomfortable Chill
+10 Island
+10 Mountain
+1 Peculiar Lighthouse
+2 Stormcarved Coast
+2 Sulfur Falls

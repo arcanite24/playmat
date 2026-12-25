@@ -1,0 +1,27 @@
+# name: Train1200 p8-vehicles-urw-02
+# archetype: vehicles
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Angelic Shield
+2 Bespoke Battlewagon
+4 Cephalid Illusionist
+4 Enraged Flamecaster
+4 Light 'Em Up
+2 Nettle Guard
+4 Odric, Blood-Cursed
+1 Playful Shove
+2 Ranger's Hawk
+2 Stormshriek Feral
+3 Subterranean Schooner
+1 Thistledown Players
+2 Unlicensed Hearse
+3 Valiant Rescuer
+1 Witching Well
+1 Cloudcrest Lake
+4 Deserted Beach
+4 Glacial Fortress
+2 Island
+6 Mountain
+4 Mystic Monastery
+1 Plains
+1 Raugrin Triome

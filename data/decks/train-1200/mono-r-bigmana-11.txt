@@ -1,0 +1,20 @@
+# name: Train1200 mono-r-bigmana-11
+# archetype: bigmana
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ashling, Flame Dancer
+2 Atsushi, the Blazing Sky
+1 Burn Down the House
+1 Flick a Coin
+3 Generous Plunderer
+2 Improvised Weaponry
+3 Incinerator of the Guilty
+1 Ogre Chitterlord
+2 Playful Shove
+4 Redrock Sentinel
+3 Sarkhan, Fireblood
+3 Sontaran General
+4 Spikefield Hazard
+1 Sunset Strikemaster
+1 Zalto, Fire Giant Duke
+26 Mountain

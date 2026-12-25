@@ -1,0 +1,24 @@
+# name: Train1200 guild-rg-tempo-08
+# archetype: tempo
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Artillerize
+4 Bonecrusher Giant
+2 Brimstone Volley
+2 Cackling Flames
+1 Channeled Dragonfire
+4 Draconautics Engineer
+3 Fire Nation Cadets
+2 Furnace Punisher
+3 Goblin Maskmaker
+3 Hungry Flames
+1 Legion Loyalist
+2 Plasma Bolt
+2 Sharp-Eyed Rookie
+4 Tweeze
+1 Wildsize
+4 Cinder Glade
+2 Forest
+2 Karplusan Forest
+10 Mountain
+4 Rootbound Crag

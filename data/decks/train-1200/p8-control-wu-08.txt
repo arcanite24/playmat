@@ -1,0 +1,22 @@
+# name: Train1200 p8-control-wu-08
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Axgard Braggart
+2 Blazing Hope
+4 Clear the Mind
+4 Convolute
+4 Flamecast Wheel
+2 Gideon's Battle Cry
+3 Jace, the Perfected Mind
+2 Judge's Familiar
+4 Loxodon Battle Priest
+1 Splashy Spellcaster
+2 Supreme Verdict
+3 Unravel
+1 Valorous Steed
+4 Cloudcrest Lake
+4 Deserted Beach
+2 Fortified Beachhead
+10 Island
+5 Plains

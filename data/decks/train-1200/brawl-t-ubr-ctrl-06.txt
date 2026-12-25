@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-ubr-ctrl-06
+# archetype: brawl_ctrl
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aku Djinn
+1 Anticognition
+1 Baleful Strix
+1 Bonethorn Valesk
+1 Casey Jones, Vigilante
+1 Combat Research
+1 Corpse Traders
+1 Defiler of Souls
+1 Disappearing Act
+1 Draugr Recruiter
+1 Eclipsed Boggart
+1 Fiery Intervention
+1 Fires of Victory
+1 Five-Alarm Fire
+1 Frostburn Weird
+1 Mind Spring
+1 Mizzium Mortars
+1 Nyxborn Eidolon
+1 Price of Freedom
+1 Radiant Flames
+1 Reasonable Doubt
+1 Replication Specialist
+1 Sarkhan's Rage
+1 Scourge of Nel Toth
+1 Severed Strands
+1 Spark Harvest
+1 Stitched Mangler
+1 Sweep Away
+1 Talion, the Kindly Lord
+1 Terminal Velocity
+1 Urza's Rebuff
+1 Vampires' Vengeance
+1 Voracious Tome-Skimmer
+1 Welkin Tern
+1 Windreader Sphinx
+1 Badlands
+1 Crosis's Catacombs
+1 Crumbling Necropolis
+1 Darkslick Shores
+4 Island
+5 Mountain
+1 Murky Sewer
+1 Peculiar Lighthouse
+1 Shipwreck Marsh
+1 Shivan Reef
+1 Spirebluff Canal
+1 Sulfur Falls
+1 Sunken Hollow
+3 Swamp
+1 Underground River
+1 Xander's Lounge

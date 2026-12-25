@@ -1,0 +1,19 @@
+# name: Train1200 mono-b-control-11
+# archetype: control
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Acererak the Archlich
+1 Afflict
+4 Annihilate
+4 Archdemon of Unx
+2 Circle of Power
+1 Doomsday Excruciator
+2 Impossible Choice
+1 Lead Pipe
+4 Liliana, the Last Hope
+2 Nezumi Prowler
+3 Revenge of the Rats
+1 Sedgemoor Witch
+3 Underhanded Designs
+2 You Are Already Dead
+26 Swamp

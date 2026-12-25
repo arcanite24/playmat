@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-wb-08
+# archetype: vehicles
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ashnod's Harvester
+2 Braids, Arisen Nightmare
+2 Clandestine Meddler
+3 Fleeting Spirit
+3 Fleshbag Marauder
+3 Fungal Infection
+2 Geth, Thane of Contracts
+2 Grimdancer
+3 Guide of Souls
+1 Midnight Reaper
+4 Mobile Homestead
+1 Okiba Reckoner Raid
+2 Scathing Shadelock
+3 Tangle Tumbler
+3 Umbral Collar Zealot
+1 Vraska's Finisher
+4 Caves of Koilos
+4 Great Arashin City
+2 Plains
+2 Shattered Sanctum
+11 Swamp

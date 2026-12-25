@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-gwu-03
+# archetype: hard_control
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arrogant Wurm
+3 Aura Blast
+1 Chill of the Grave
+4 Collective Unconscious
+4 Epic Confrontation
+3 Lady Zhurong, Warrior Queen
+2 Ledger Shredder
+2 Overwhelming Denial
+1 Seedpod Squire
+2 Static Net
+1 Swan Song
+2 Tower Drake
+3 Ugin's Insight
+4 Urza's Rebuff
+2 Botanical Sanctum
+4 Dreamroot Cascade
+2 Forest
+4 Hinterland Harbor
+6 Island
+4 Plains
+4 Yavimaya Coast

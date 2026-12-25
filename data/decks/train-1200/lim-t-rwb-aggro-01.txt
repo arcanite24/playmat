@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-rwb-aggro-01
+# archetype: limited_aggro
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adrenaline Jockey
+1 Aegis of the Heavens
+1 Angelheart Protector
+2 Aviary Mechanic
+1 Battle Cry Goblin
+1 Despark
+1 Flame-Blessed Bolt
+2 Kaalia, Zenith Seeker
+1 Kargan Dragonrider
+1 Lonesome Unicorn
+2 Monstrous Rage
+1 Neriv, Heart of the Storm
+1 Obsessive Astronomer
+1 Pride of the Road
+2 Ranger-Captain of Eos
+1 Relentless Raptor
+2 Relic Robber
+1 Scarlet Spider, Kaine
+1 Skyknight Vanguard
+2 Slaughter-Priest of Mogis
+1 Soul Partition
+2 Spit Flame
+1 Stinging Hivemaster
+1 Stirring Honormancer
+2 Thalia, Guardian of Thraben
+2 Thunder of Unity
+2 Warren Elder
+2 Dalkovan Encampment
+2 Inspiring Vantage
+3 Mountain
+6 Plains
+2 Sacred Foundry
+2 Sunbaked Canyon
+6 Swamp

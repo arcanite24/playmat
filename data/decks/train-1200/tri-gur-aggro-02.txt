@@ -1,0 +1,24 @@
+# name: Train1200 tri-gur-aggro-02
+# archetype: aggro
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Arwen Undomiel
+4 Badgermole Cub
+2 Blossoming Defense
+3 Chandra, the Firebrand
+4 Eshki Dragonclaw
+1 Insidious Fungus
+4 Lambholt Harrier
+2 Reality Hemorrhage
+2 Saheeli, the Sun's Brilliance
+3 Savage Knuckleblade
+2 Shredded Sails
+4 Snarespinner
+3 Temur Charm
+4 Bleeding Woods
+2 Forest
+4 Frontier Bivouac
+5 Island
+2 Karplusan Forest
+1 Mountain
+4 Rockfall Vale

@@ -1,0 +1,32 @@
+# name: Train1200 lim-g-bg-ctrl-11
+# archetype: limited_ctrl
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arbor Adherent
+1 Axebane Beast
+1 Bloodtallow Candle
+2 Cruel Alliance
+1 Demonic Taskmaster
+1 Eclipsed Elf
+1 Flesh to Dust
+1 Fog of War
+2 Funeral Rites
+2 Ironscale Hydra
+2 Kessig Dire Swine
+2 Murderous Compulsion
+2 Overlord of the Balemurk
+1 Putrefy
+1 Risky Research
+1 Sagittars' Volley
+2 Servant of the Conduit
+2 Starving Revenant
+2 Transdimensional Bovine
+2 Vaultborn Tyrant
+1 Vinereap Mentor
+2 Vizier of the Menagerie
+2 Whiplash, Vengeful Engineer
+2 Blooming Marsh
+10 Forest
+1 Formidable Commons
+2 Overgrown Tomb
+10 Swamp

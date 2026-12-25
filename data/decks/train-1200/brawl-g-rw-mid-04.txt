@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rw-mid-04
+# archetype: brawl_mid
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akroan Jailer
+1 Angelic Sleuth
+1 Arana, Heart of the Spider
+1 Armistice
+1 Bagel and Schmear
+1 Bonded Horncrest
+1 Boros Challenger
+1 Boros Swiftblade
+1 Brutal Deceiver
+1 Bureau Headmaster
+1 Bygone Bishop
+1 Cone of Flame
+1 Cut Short
+1 Cybernetic Specialist
+1 Dawn Evangel
+1 Deafening Clarion
+1 Dromosaur
+1 Goblin Barrage
+1 Guiding Hydra
+1 Haazda Vigilante
+1 Idol of the Deep King
+1 Ixalan's Binding
+1 Kinsbaile Aspirant
+1 Odric, Blood-Cursed
+1 Outpost Siege
+1 Oxidda Finisher
+1 Rehearsed Debater
+1 Scarecrow Guide
+1 Sephara, Sky's Blade
+1 Shuttle Ace
+1 Soaring Sandwing
+1 Stonebound Mentor
+1 Thalia, Heretic Cathar
+1 Wingsteed Rider
+1 Zurgo Bellstriker
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Inspiring Vantage
+5 Mountain
+11 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

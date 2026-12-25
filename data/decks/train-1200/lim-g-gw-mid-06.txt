@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-gw-mid-06
+# archetype: limited_mid
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Action News Crew
+2 Aerith, Last Ancient
+2 Angelic Guardian
+2 Bark-Knuckle Boxer
+1 Bovine Intervention
+1 Burly Breaker
+1 Clash of the Eikons
+1 Deeproot Wayfinder
+2 Dragonlord Dromoka
+1 Drowsing Tyrannodon
+1 Fate Forgotten
+1 Flock Impostor
+1 Kellan, Daring Traveler
+1 King Harald's Revenge
+2 Marwyn, the Preserver
+2 Pet Avengers
+1 Refute Destiny
+1 Set Phasers to . . .
+1 Shalai, Voice of Plenty
+1 Sightless Brawler
+1 Spined Karok
+1 Strength of the Coalition
+1 Sunspire Griffin
+1 Those Who Serve
+2 Topple the Statue
+1 Vastlands Scavenger
+2 Wary Farmer
+1 Woodland Acolyte
+1 Canopy Vista
+2 Etched Cornfield
+9 Forest
+2 Horizon Canopy
+10 Plains

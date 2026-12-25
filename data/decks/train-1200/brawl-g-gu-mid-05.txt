@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-gu-mid-05
+# archetype: brawl_mid
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Academy Drake
+1 Academy Loremaster
+1 Aether Helix
+1 Assault Zeppelid
+1 Boreal Elemental
+1 Bosk Banneret
+1 Cloaked Siren
+1 Consign to Dust
+1 Corellian Corvette
+1 Den Protector
+1 Depart the Realm
+1 Dreamdew Entrancer
+1 Elvish Mystic
+1 Giant Koi
+1 Gust of Wind
+1 Hulkling, Burgeoning Bruiser
+1 Icefeather Aven
+1 Invasive Surgery
+1 Jolrael, Mwonvuli Recluse
+1 Natural State
+1 Sinister Cryologist
+1 Soulblade Djinn
+1 Springsage Ritual
+1 Stinging Lionfish
+1 Sunbringer's Touch
+1 Surrak, the Hunt Caller
+1 Thirst for Knowledge
+1 Thopter Mechanic
+1 Tide Skimmer
+1 Traveling Botanist
+1 Void Grafter
+1 Wakandan Royal Guard
+1 Waker of the Wilds
+1 Wildvine Pummeler
+1 Winged Words
+1 Botanical Sanctum
+1 Dreamroot Cascade
+1 Elvenking's Halls
+8 Forest
+1 Hinterland Harbor
+8 Island
+1 Lakeside Shack
+1 Quandrix Campus
+1 Restless Vinestalk
+1 Transformative Commons
+1 Yavimaya Coast

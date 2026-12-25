@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-urw-01
+# archetype: hard_control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Benthic Giant
+3 Blindblast
+1 Breath Weapon
+1 Cryoclasm
+2 First Day of Class
+2 Hanged Executioner
+3 Incendiary Sabotage
+2 Iron Man, Master of Machines
+2 Jeskai Devotee
+3 Joust
+4 Lonesome Unicorn
+4 Memory Drain
+3 Minor Misstep
+4 Shore Lurker
+2 Island
+7 Mountain
+4 Mystic Monastery
+2 Plains
+4 Raugrin Triome
+4 Spirebluff Canal
+2 Stormcarved Coast

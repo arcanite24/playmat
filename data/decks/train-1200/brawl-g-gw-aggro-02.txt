@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-gw-aggro-02
+# archetype: brawl_aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Angelic Gift
+1 Aven Gagglemaster
+1 Brave-Kin Duo
+1 Broken Wings
+1 Caldaia Guardian
+1 Canopy Stalker
+1 Casal, Lurkwood Pathfinder
+1 Cloud, Midgar Mercenary
+1 Cloudchaser Kestrel
+1 Dusk Legion Duelist
+1 Eiganjo Exemplar
+1 Fan Bearer
+1 Groundskeeper
+1 Hero of Leina Tower
+1 Hotshot Mechanic
+1 Kellan, Daring Traveler
+1 Kor Castigator
+1 Kor Scythemaster
+1 Lightwalker
+1 Loran of the Third Path
+1 Overprotect
+1 Peema Outrider
+1 Portable Hole
+1 Sage of Shaila's Claim
+1 Sandstalker Moloch
+1 Savannah Sage
+1 Sigardian Paladin
+1 Silkwrap
+1 Soulmender
+1 Springjaw Trap
+1 Squad Commander
+1 Sun-Dappled Celebrant
+1 Sunblade Elf
+1 Survey Mechan
+1 Swift Reckoning
+1 Woodland Patrol
+1 Brushland
+1 Canopy Vista
+1 Etched Cornfield
+3 Forest
+1 Grove of the Guardian
+1 Horizon Canopy
+1 Overgrown Farmland
+12 Plains
+1 Razorverge Thicket
+1 Sunpetal Grove
+1 Vigorbloom Annex

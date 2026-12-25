@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-urw-ctrl-05
+# archetype: limited_ctrl
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anarchy
+2 Azure Drake
+1 Banishing Betrayal
+1 Chandra's Outrage
+1 Confounding Riddle
+1 Conjurer's Closet
+1 Cryogenic Stasis
+1 Customs Depot
+2 Dwalin, Weaponmaster
+1 Encounter the Unknown
+1 Glacial Grasp
+1 Heated Argument
+1 Jeskai Charm
+2 Keening Apparition
+2 Lyev Skyknight
+1 Master of Predicaments
+1 Metallic Rebuke
+1 Panicked Altisaur
+2 Shattering Blow
+1 Skyline Predator
+2 Spectacle Mage
+1 Startled Relic Sloth
+1 Tocatli Honor Guard
+2 Tyrant of Kher Ridges
+1 Wanted Griffin
+2 Water Tribe Captain
+1 Zalto, Fire Giant Duke
+4 Island
+6 Mountain
+2 Peculiar Lighthouse
+7 Plains
+2 Raugrin Triome
+2 Shivan Reef
+2 Spirebluff Canal

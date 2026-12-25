@@ -1,0 +1,24 @@
+# name: Train1200 tribal-gw-human-02
+# archetype: tribal (Human)
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Artful Maneuver
+2 Dawnhart Disciple
+4 Edgewall Innkeeper
+2 Exuberant Wolfbear
+1 Flicker of Fate
+2 Hamlet Captain
+4 Heron's Grace Champion
+4 Intrepid Provisioner
+2 Kogla, the Titan Ape
+1 Mild-Mannered Librarian
+4 Red Guardian, Super-Soldier
+4 Soldier of the Pantheon
+1 Survey Mechan
+4 Veteran Cathar
+1 Warlord's Elite
+2 Brushland
+11 Forest
+4 Overgrown Farmland
+2 Plains
+4 Sunpetal Grove

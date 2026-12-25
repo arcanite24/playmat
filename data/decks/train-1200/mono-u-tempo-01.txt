@@ -1,0 +1,22 @@
+# name: Train1200 mono-u-tempo-01
+# archetype: tempo
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bazaar Trademage
+4 Brinebarrow Intruder
+2 Confusticate and Bebother
+2 Flip the Switch
+2 Glen Elendra Guardian
+2 Illusory Angel
+2 Jace, the Perfected Mind
+1 Mizzium Skin
+3 Mortarpod
+2 Mu Yanling, Sky Dancer
+3 Multiple Choice
+4 Mysterio's Phantasm
+3 Quickling
+2 Startle
+1 Teferi, Temporal Pilgrim
+2 Tiger-Seal
+2 Unravel
+21 Island

@@ -1,0 +1,25 @@
+# name: Train1200 p8-dragons-rw-06
+# archetype: tribal_big (Dragon)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Acceptable Losses
+4 Champion of the Clachan
+2 Dangerous Wager
+1 Deafening Clarion
+1 Discerning Financier
+1 Explosive Entry
+4 Inspiring Veteran
+2 Lantern Scout
+2 Mesa Unicorn
+1 Omen of the Forge
+2 Pigment Storm
+2 Rubble Rouser
+1 Siege Dragon
+2 Traxos, Scourge of Kroog
+3 Tyrant of Valakut
+4 Velomachus Lorehold
+4 Battlefield Forge
+2 Clifftop Retreat
+12 Mountain
+3 Plains
+4 Sundown Pass

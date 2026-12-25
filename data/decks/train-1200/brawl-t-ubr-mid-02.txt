@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-ubr-mid-02
+# archetype: brawl_mid
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abstract Paintmage
+1 Adroit Hateflayer
+1 Alania's Pathmaker
+1 Bladecoil Serpent
+1 Conceited Witch
+1 Courier's Capsule
+1 Crude Bent Blade
+1 Cruelty of the Sith
+1 Deadeye Brawler
+1 Felhide Brawler
+1 Flowstone Kavu
+1 Goblin Tomb Raider
+1 Hostile Takeover
+1 Humpback Whales
+1 Hungering Yeti
+1 Keldon Flamesage
+1 Kels, Fight Fixer
+1 Kozilek's Sentinel
+1 Kroxa, Titan of Death's Hunger
+1 Kurkesh, Onakke Ancient
+1 Maestros Diabolist
+1 Processor Assault
+1 Rakdos, the Showstopper
+1 Scrapwork Mutt
+1 Showstopper
+1 Skull Skaab
+1 Solphim, Mayhem Dominus
+1 Spare Supplies
+1 Spellscorn Coven
+1 Steel Wrecking Ball
+1 Stitcher's Supplier
+1 Stone-Giant of High Pass
+1 Tenacious Dead
+1 The Witch's Vanity
+1 Voldaren Bloodcaster
+1 Badlands
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Crosis's Catacombs
+1 Crumbling Necropolis
+1 Dragonskull Summit
+1 Haunted Ridge
+4 Island
+4 Mountain
+1 Peculiar Lighthouse
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Stormcarved Coast
+1 Sulfurous Springs
+4 Swamp
+1 Xander's Lounge

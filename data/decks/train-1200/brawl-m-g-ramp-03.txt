@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-g-ramp-03
+# archetype: brawl_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agonasaur Rex
+1 Architect of the Untamed
+1 Attercop
+1 Baloth Woodcrasher
+1 Beanstalk Wurm
+1 Blitzball
+1 Bridgeworks Battle
+1 Captain Kathryn Janeway
+1 Colossal Dreadmaw
+1 Deconstruct
+1 Dryad of the Ilysian Grove
+1 Embodiment of Insight
+1 Eumidian Terrabotanist
+1 Frontier Siege
+1 Glacier Godmaw
+1 Hidden Herbalists
+1 Icecave Crasher
+1 Karametra's Favor
+1 Kazandu Mammoth
+1 Khalni Ambush
+1 Letter of Acceptance
+1 Lifecrafter's Gift
+1 Loot, Exuberant Explorer
+1 Mightform Harmonizer
+1 Nissa, Resurgent Animist
+1 Rampaging Baloths
+1 Seedship Agrarian
+1 Snapping Gnarlid
+1 Sporemound
+1 Summon: Fenrir
+1 Territorial Baloth
+1 They Went This Way
+1 Tifa Lockhart
+1 Wayward Swordtooth
+1 You Find a Cursed Idol
+24 Forest
+1 Hobbit Hole

@@ -1,0 +1,23 @@
+# name: Train1200 guild-ur-bigmana-17
+# archetype: bigmana
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Combustion Man
+2 Energy Refractor
+3 Famished Foragers
+2 Fearless Swashbuckler
+3 Gloin the Mighty
+2 Implement of Combustion
+3 Improvised Weaponry
+3 Izzet Keyrune
+2 Serum Sovereign
+1 Shake the Foundations
+4 Surtland Elementalist
+2 Ticket Tortoise
+2 Vault Robber
+2 Wizard's Lightning
+3 Island
+13 Mountain
+2 Peculiar Lighthouse
+4 Shivan Reef
+4 Stormcarved Coast

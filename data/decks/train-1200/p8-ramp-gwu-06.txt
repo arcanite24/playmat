@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-gwu-06
+# archetype: bigmana_ramp
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bant Sureblade
+2 Crossroads Watcher
+1 Generous Gift
+4 Gilded Goose
+1 Inspiring Roar
+2 Isperia, Supreme Judge
+3 Servant of the Conduit
+4 Stagecoach Security
+2 Teferi, Master of Time
+3 Triumphant Surge
+4 Trostani, Selesnya's Voice
+4 Tura Kennerud, Skyknight
+4 Brushland
+2 Forest
+2 Fortified Beachhead
+4 Grove of the Guardian
+6 Island
+4 Plains
+4 Spara's Headquarters

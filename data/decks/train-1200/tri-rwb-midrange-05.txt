@@ -1,0 +1,26 @@
+# name: Train1200 tri-rwb-midrange-05
+# archetype: midrange
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bone-Cairn Butcher
+3 Butcher of the Horde
+4 Desolation Prowler
+1 Erebos, God of the Dead
+1 Foul Play
+1 Galvanic Blast
+3 Kroxa and Kunoros
+2 Mardu Siegebreaker
+4 Omen of the Forge
+1 Ozai, the Phoenix King
+3 Reito Sentinel
+3 Scorchmark
+3 Slaughter-Priest of Mogis
+3 Thunder of Unity
+1 Trained Arynx
+4 Cinder Marsh
+2 Haunted Ridge
+2 Mountain
+6 Plains
+4 Smoldering Marsh
+4 Sulfurous Springs
+2 Swamp

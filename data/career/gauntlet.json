@@ -1,0 +1,917 @@
+{
+ "entryCoins": 50,
+ "startPacks": 3,
+ "pickStart": 2,
+ "bundleSize": 4,
+ "bundles": 3,
+ "maxWins": 8,
+ "rewards": [
+  {
+   "wins": 0,
+   "coins": 10
+  },
+  {
+   "wins": 1,
+   "coins": 30
+  },
+  {
+   "wins": 2,
+   "coins": 50
+  },
+  {
+   "wins": 3,
+   "coins": 80
+  },
+  {
+   "wins": 4,
+   "coins": 100,
+   "packs": 1
+  },
+  {
+   "wins": 5,
+   "coins": 130,
+   "packs": 1
+  },
+  {
+   "wins": 6,
+   "coins": 160,
+   "packs": 1,
+   "wildcard": "rare"
+  },
+  {
+   "wins": 7,
+   "coins": 200,
+   "packs": 2,
+   "wildcard": "rare"
+  },
+  {
+   "wins": 8,
+   "coins": 300,
+   "packs": 3,
+   "wildcard": "mythic"
+  }
+ ],
+ "bosses": [
+  {
+   "name": "The Gatekeeper",
+   "deck": "white-1.dck",
+   "skill": 1
+  },
+  {
+   "name": "Rust and Ruin",
+   "deck": "blue-1.dck",
+   "skill": 1
+  },
+  {
+   "name": "Thornwood Scout",
+   "deck": "green-1.dck",
+   "skill": 1
+  },
+  {
+   "name": "Cinder Raider",
+   "deck": "red-1.dck",
+   "skill": 2
+  },
+  {
+   "name": "Graveyard Stalker",
+   "deck": "black-1.dck",
+   "skill": 2
+  },
+  {
+   "name": "Sunblade Initiate",
+   "deck": "white-2.dck",
+   "skill": 2
+  },
+  {
+   "name": "Tidepool Scholar",
+   "deck": "blue-2.dck",
+   "skill": 3
+  },
+  {
+   "name": "The Howling Pack",
+   "deck": "black-3.dck",
+   "skill": 3
+  },
+  {
+   "name": "Iron Matron",
+   "deck": "red-3.dck",
+   "skill": 3,
+   "twists": {
+    "startingLife": 24
+   }
+  },
+  {
+   "name": "Briar Warden",
+   "deck": "green-2.dck",
+   "skill": 3
+  },
+  {
+   "name": "Cinderheart Berserker",
+   "deck": "red-2.dck",
+   "skill": 4
+  },
+  {
+   "name": "Blight Herald",
+   "deck": "black-2.dck",
+   "skill": 4
+  },
+  {
+   "name": "The Tidecaller",
+   "deck": "blue-3.dck",
+   "skill": 4
+  },
+  {
+   "name": "Bastion Captain",
+   "deck": "white-3.dck",
+   "skill": 4
+  },
+  {
+   "name": "Canopy Behemoth",
+   "deck": "green-3.dck",
+   "skill": 5
+  },
+  {
+   "name": "Ember Twins",
+   "deck": "black-4.dck",
+   "skill": 5
+  },
+  {
+   "name": "Tempest Arcanist",
+   "deck": "blue-4.dck",
+   "skill": 5
+  },
+  {
+   "name": "Valkyrie Vanguard",
+   "deck": "white-4.dck",
+   "skill": 6
+  },
+  {
+   "name": "The Pale Lord",
+   "deck": "white-5.dck",
+   "skill": 6,
+   "twists": {
+    "extraCards": 1
+   }
+  },
+  {
+   "name": "The Last Gate",
+   "deck": "blue-5.dck",
+   "skill": 7,
+   "twists": {
+    "startingLife": 30,
+    "extraCards": 1
+   }
+  }
+ ],
+ "map": {
+  "rows": 10,
+  "minNodes": 2,
+  "maxNodes": 3,
+  "fightCoins": 10,
+  "eliteCoins": 25,
+  "bundlePrice": 20,
+  "relicPrice": 45,
+  "healPrice": 15,
+  "woundLife": 2,
+  "eliteTwists": {
+   "lifeBonus": 5,
+   "extraCards": 1
+  }
+ },
+ "relics": [
+  {
+   "id": "signet",
+   "name": "Pocket Signet",
+   "text": "Start each fight with a Mind Stone in play.",
+   "you": {
+    "permanents": [
+     "Mind Stone"
+    ]
+   }
+  },
+  {
+   "id": "charm",
+   "name": "Healer's Charm",
+   "text": "Start each fight with 3 more life.",
+   "you": {
+    "lifeBonus": 3
+   }
+  },
+  {
+   "id": "satchel",
+   "name": "Scholar's Satchel",
+   "text": "Draw an extra card at the start of each fight.",
+   "you": {
+    "extraCards": 1
+   }
+  },
+  {
+   "id": "banner",
+   "name": "Banner of the Host",
+   "text": "Your creatures get +1/+1 (a Glorious Anthem emblem).",
+   "you": {
+    "emblem": "Glorious Anthem"
+   }
+  },
+  {
+   "id": "drum",
+   "name": "War Drum",
+   "text": "Your creatures have haste (a Fervor emblem).",
+   "you": {
+    "emblem": "Fervor"
+   }
+  },
+  {
+   "id": "second-wind",
+   "name": "Second Wind",
+   "text": "On turn five, gain 5 life.",
+   "you": {
+    "timed": [
+     {
+      "when": "turn",
+      "turn": 5,
+      "gainLife": 5,
+      "message": "Second Wind: 5 life."
+     }
+    ]
+   }
+  },
+  {
+   "id": "bauble",
+   "name": "Traveller's Bauble",
+   "text": "Start each fight with a Wayfarer's Bauble in play.",
+   "you": {
+    "permanents": [
+     "Wayfarer's Bauble"
+    ]
+   }
+  },
+  {
+   "id": "hedge",
+   "name": "Living Hedge",
+   "text": "Start each fight with a Wall of Wood in play.",
+   "you": {
+    "permanents": [
+     "Wall of Wood"
+    ]
+   }
+  },
+  {
+   "id": "thorns",
+   "name": "Crown of Thorns",
+   "text": "Every opponent starts with 3 less life.",
+   "opponent": {
+    "lifeBonus": -3
+   }
+  },
+  {
+   "id": "purse",
+   "name": "Coin Purse",
+   "text": "Each win pays 10 more run coins.",
+   "run": "purse"
+  },
+  {
+   "id": "map",
+   "name": "Smuggler's Map",
+   "text": "Shops cost a quarter less.",
+   "run": "discount"
+  },
+  {
+   "id": "bandages",
+   "name": "Field Bandages",
+   "text": "Elites leave no wound.",
+   "run": "bandages"
+  },
+  {
+   "id": "arcane-signet",
+   "name": "Arcane Signet",
+   "text": "Start each fight with an Arcane Signet in play.",
+   "you": {
+    "permanents": [
+     "Arcane Signet"
+    ]
+   }
+  },
+  {
+   "id": "command-beacon",
+   "name": "Command Tower Shard",
+   "text": "Start each fight with a Command Tower in play.",
+   "you": {
+    "permanents": [
+     "Command Tower"
+    ]
+   }
+  },
+  {
+   "id": "swiftfoot-boots",
+   "name": "Swiftfoot Boots",
+   "text": "Start each fight with Swiftfoot Boots in play.",
+   "you": {
+    "permanents": [
+     "Swiftfoot Boots"
+    ]
+   }
+  },
+  {
+   "id": "elvish-boon",
+   "name": "Elvish Mystic's Boon",
+   "text": "Start each fight with Llanowar Elves in play.",
+   "you": {
+    "permanents": [
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "id": "chromatic-lantern",
+   "name": "Dragon's Lantern",
+   "text": "Start each fight with a Chromatic Lantern in play.",
+   "you": {
+    "permanents": [
+     "Chromatic Lantern"
+    ]
+   }
+  },
+  {
+   "id": "soul-bell",
+   "name": "Soul Warden's Bell",
+   "text": "Start each fight with a Soul Warden in play.",
+   "you": {
+    "permanents": [
+     "Soul Warden"
+    ]
+   }
+  },
+  {
+   "id": "heros-blade",
+   "name": "Hero's Blade",
+   "text": "Start each fight with Hero's Blade in play.",
+   "you": {
+    "permanents": [
+     "Hero's Blade"
+    ]
+   }
+  },
+  {
+   "id": "goblin-horn",
+   "name": "Goblin War Horn",
+   "text": "Your creatures deal 1 damage to each opponent on entry (an Impact Tremors emblem).",
+   "you": {
+    "emblem": "Impact Tremors"
+   }
+  },
+  {
+   "id": "intangible-crest",
+   "name": "Crest of the Swarm",
+   "text": "Your creature tokens get +1/+1 and vigilance (an Intangible Virtue emblem).",
+   "you": {
+    "emblem": "Intangible Virtue"
+   }
+  },
+  {
+   "id": "primal-uprising",
+   "name": "Primal Uprising",
+   "text": "Your creatures have trample and big creatures draw cards (a Garruk's Uprising emblem).",
+   "you": {
+    "emblem": "Garruk's Uprising"
+   }
+  },
+  {
+   "id": "rhystic-tome",
+   "name": "Rhystic Tome",
+   "text": "Draw an extra card on turn 3 and turn 6.",
+   "you": {
+    "timed": [
+     {
+      "when": "turn",
+      "turn": 3,
+      "who": "you",
+      "then": {
+       "extraCards": 1
+      },
+      "message": "Rhystic Tome: draw a card."
+     },
+     {
+      "when": "turn",
+      "turn": 6,
+      "who": "you",
+      "then": {
+       "extraCards": 1
+      },
+      "message": "Rhystic Tome: draw a card."
+     }
+    ]
+   }
+  },
+  {
+   "id": "vampiric-pact",
+   "name": "Vampiric Pact",
+   "text": "Start with 5 less life, but draw 2 extra cards.",
+   "you": {
+    "lifeBonus": -5,
+    "extraCards": 2
+   }
+  },
+  {
+   "id": "aegis-table",
+   "name": "Aegis of the Spire",
+   "text": "Start each fight with 6 more life.",
+   "you": {
+    "lifeBonus": 6
+   }
+  },
+  {
+   "id": "blood-chalice",
+   "name": "Blood Artist's Chalice",
+   "text": "Every opponent starts with 5 less life; you start with 2 less life.",
+   "you": {
+    "lifeBonus": -2
+   },
+   "opponent": {
+    "lifeBonus": -5
+   }
+  },
+  {
+   "id": "rations",
+   "name": "Spire Rations",
+   "text": "On turn 4, gain 4 life and draw a card.",
+   "you": {
+    "timed": [
+     {
+      "when": "turn",
+      "turn": 4,
+      "who": "you",
+      "gainLife": 4,
+      "then": {
+       "extraCards": 1
+      },
+      "message": "Spire Rations: gain 4 life and draw a card."
+     }
+    ]
+   }
+  }
+ ],
+ "events": [
+  {
+   "id": "merchant",
+   "name": "A wandering merchant",
+   "text": "A cart blocks the road. The merchant has one thing left.",
+   "options": [
+    {
+     "id": "buy",
+     "label": "Pay 20 run coins for a relic",
+     "coins": -20,
+     "relic": true
+    },
+    {
+     "id": "pass",
+     "label": "Walk on"
+    }
+   ]
+  },
+  {
+   "id": "shrine",
+   "name": "A cracked shrine",
+   "text": "Something old hums in the stone. It wants a little of you.",
+   "options": [
+    {
+     "id": "pray",
+     "label": "Take a wound, gain a relic",
+     "wound": 1,
+     "relic": true
+    },
+    {
+     "id": "leave",
+     "label": "Leave it be"
+    }
+   ]
+  },
+  {
+   "id": "library",
+   "name": "An abandoned library",
+   "text": "Shelves of spellbooks, most of them burnt.",
+   "options": [
+    {
+     "id": "read",
+     "label": "Take a bundle for your deck",
+     "bundle": true
+    },
+    {
+     "id": "rest",
+     "label": "Sleep among the shelves: heal a wound",
+     "heal": 1
+    }
+   ]
+  },
+  {
+   "id": "gambler",
+   "name": "The gambler",
+   "text": "Heads, you win. Tails, you bleed.",
+   "options": [
+    {
+     "id": "bet",
+     "label": "Flip: 30 run coins or a wound",
+     "gamble": true
+    },
+    {
+     "id": "pass",
+     "label": "No thanks"
+    }
+   ]
+  },
+  {
+   "id": "spring",
+   "name": "A clear spring",
+   "text": "Cold water, and quiet.",
+   "options": [
+    {
+     "id": "drink",
+     "label": "Heal every wound",
+     "heal": 99
+    },
+    {
+     "id": "fill",
+     "label": "Fill your flasks: 15 run coins",
+     "coins": 15
+    }
+   ]
+  },
+  {
+   "id": "forge",
+   "name": "A roadside forge",
+   "text": "The smith offers to trade.",
+   "options": [
+    {
+     "id": "trade",
+     "label": "Pay 10 run coins for a bundle",
+     "coins": -10,
+     "bundle": true
+    },
+    {
+     "id": "pass",
+     "label": "Walk on"
+    }
+   ]
+  },
+  {
+   "id": "foil-forge",
+   "name": "The Foil Forge",
+   "text": "An anvil glows with mythic heat. You can temper a rare bomb for your deck, or burn away dead weight.",
+   "options": [
+    {
+     "id": "upgrade",
+     "label": "Forge a rare bomb in your colors",
+     "upgrade": true
+    },
+    {
+     "id": "trim",
+     "label": "Burn away a weak card from your deck",
+     "trim": true
+    },
+    {
+     "id": "pass",
+     "label": "Walk on"
+    }
+   ]
+  }
+ ],
+ "ascension": [
+  {
+   "level": 1,
+   "title": "Ascendant I",
+   "text": "The final boss starts with 5 more life.",
+   "target": "boss",
+   "twists": {
+    "lifeBonus": 5
+   }
+  },
+  {
+   "level": 2,
+   "title": "Ascendant II",
+   "text": "Elites draw another card.",
+   "target": "elite",
+   "twists": {
+    "extraCards": 1
+   }
+  },
+  {
+   "level": 3,
+   "title": "Ascendant III",
+   "text": "Every opponent starts with 2 more life.",
+   "target": "all",
+   "twists": {
+    "lifeBonus": 2
+   }
+  },
+  {
+   "level": 4,
+   "title": "Ascendant IV",
+   "text": "Shops cost a quarter more.",
+   "target": "run",
+   "run": "markup"
+  },
+  {
+   "level": 5,
+   "title": "Ascendant V",
+   "text": "You start every fight with 2 less life.",
+   "target": "you",
+   "twists": {
+    "lifeBonus": -2
+   }
+  },
+  {
+   "level": 6,
+   "title": "Ascendant VI",
+   "text": "Bundles offer two choices, not three.",
+   "target": "run",
+   "run": "fewerBundles"
+  },
+  {
+   "level": 7,
+   "title": "Ascendant VII",
+   "text": "Opponents play one skill higher.",
+   "target": "all",
+   "skill": 1
+  },
+  {
+   "level": 8,
+   "title": "Ascendant VIII",
+   "text": "Wounds cost 3 life, not 2.",
+   "target": "run",
+   "run": "deepWounds"
+  },
+  {
+   "level": 9,
+   "title": "Ascendant IX",
+   "text": "The final boss has a Glorious Anthem emblem.",
+   "target": "boss",
+   "twists": {
+    "emblem": "Glorious Anthem"
+   }
+  },
+  {
+   "level": 10,
+   "title": "Ascendant X",
+   "text": "Every opponent draws an extra card.",
+   "target": "all",
+   "twists": {
+    "extraCards": 1
+   }
+  }
+ ],
+ "endless": {
+  "lifeStep": 2,
+  "cardEvery": 2,
+  "skillStep": 1,
+  "maxSkill": 10
+ },
+ "variants": [
+  {
+   "id": "jumpstart",
+   "name": "Jumpstart",
+   "text": "Two of three themed 20-card packs."
+  },
+  {
+   "id": "pauper",
+   "name": "Pauper",
+   "text": "Packs of commons only, from Jumpstart and Core Set 2021."
+  },
+  {
+   "id": "singleton",
+   "name": "Singleton",
+   "text": "Highlander packs: one copy of every card, any rarity."
+  },
+  {
+   "id": "cube",
+   "name": "Cube",
+   "text": "Packs cut from a cube uploaded to this server."
+  },
+  {
+   "id": "draft",
+   "name": "Draft",
+   "text": "Draft three packs against seven bots, then run the deck."
+  },
+  {
+   "id": "commander",
+   "name": "Commanders of the Spire",
+   "text": "Draft a Legendary Commander with a signature Command Relic and two color-matched singleton packs. Elites are 3-player skirmishes."
+  }
+ ],
+ "modes": [
+  {
+   "id": "map",
+   "name": "The map",
+   "text": "A branching route: fights, elites, shops, rests and events up to the last boss."
+  },
+  {
+   "id": "bossrush",
+   "name": "Boss rush",
+   "text": "Every ladder opponent back to back with one deck. No bundles."
+  },
+  {
+   "id": "endless",
+   "name": "Endless",
+   "text": "Opponents that keep getting tougher until you lose. Score is your wins."
+  }
+ ],
+ "finalBosses": [
+  {
+   "name": "The Last Gate",
+   "deck": "blue-5.dck",
+   "skill": 7,
+   "twists": {
+    "startingLife": 30,
+    "extraCards": 1
+   }
+  },
+  {
+   "name": "Archon of the Ivory Spire",
+   "deck": "white-5.dck",
+   "skill": 7,
+   "twists": {
+    "startingLife": 30,
+    "emblem": "Glorious Anthem"
+   }
+  },
+  {
+   "name": "Dread Sovereign",
+   "deck": "black-5.dck",
+   "skill": 7,
+   "twists": {
+    "startingLife": 28,
+    "extraCards": 1
+   }
+  },
+  {
+   "name": "Inferno Overlord",
+   "deck": "red-5.dck",
+   "skill": 7,
+   "twists": {
+    "startingLife": 28,
+    "emblem": "Impact Tremors"
+   }
+  },
+  {
+   "name": "Primal Worldbreaker",
+   "deck": "green-5.dck",
+   "skill": 7,
+   "twists": {
+    "startingLife": 32,
+    "permanents": [
+     "Llanowar Elves"
+    ]
+   }
+  },
+  {
+   "name": "Chronicle Architect",
+   "deck": "blue-path.dck",
+   "skill": 7,
+   "twists": {
+    "startingLife": 30,
+    "extraCards": 1
+   }
+  }
+ ],
+ "commanderBosses": [
+  {
+   "name": "Krenko's Alley",
+   "deck": "commander/act1-goblins.dck",
+   "skill": 2
+  },
+  {
+   "name": "Oloro's Chapel",
+   "deck": "commander/act1-lifegain.dck",
+   "skill": 2
+  },
+  {
+   "name": "Ghalta's Clearing",
+   "deck": "commander/starter.dck",
+   "skill": 3
+  },
+  {
+   "name": "Rakdos Carnival",
+   "deck": "commander/act1-rakdos.dck",
+   "skill": 3
+  },
+  {
+   "name": "Gruul Stampede",
+   "deck": "commander/act2-gruul.dck",
+   "skill": 4
+  },
+  {
+   "name": "Sram's Armory",
+   "deck": "commander/act2-voltron.dck",
+   "skill": 4
+  },
+  {
+   "name": "Talrand's Aerie",
+   "deck": "commander/act2-control.dck",
+   "skill": 5
+  },
+  {
+   "name": "Meren's Ossuary",
+   "deck": "commander/act2-midrange.dck",
+   "skill": 5
+  },
+  {
+   "name": "Aurelia's Citadel",
+   "deck": "commander/act2-boros.dck",
+   "skill": 6
+  },
+  {
+   "name": "Dragonlord's Roost",
+   "deck": "commander/act3-dragons.dck",
+   "skill": 7,
+   "twists": {
+    "lifeBonus": 10,
+    "extraCards": 1
+   }
+  }
+ ],
+ "commanders": [
+  {
+   "id": "krenko",
+   "name": "Krenko, Mob Boss",
+   "colors": "R",
+   "relic": "goblin-horn",
+   "text": "Overwhelm the board with exponential Goblin tokens."
+  },
+  {
+   "id": "talrand",
+   "name": "Talrand, Sky Summoner",
+   "colors": "U",
+   "relic": "rhystic-tome",
+   "text": "Cast instants and sorceries to fill the sky with Drakes."
+  },
+  {
+   "id": "ghalta",
+   "name": "Ghalta, Primal Hunger",
+   "colors": "G",
+   "relic": "elvish-boon",
+   "text": "Ramp into huge creatures and drop a 12/12 trampler for GG."
+  },
+  {
+   "id": "trostani",
+   "name": "Trostani, Selesnya's Voice",
+   "colors": "WG",
+   "relic": "aegis-table",
+   "text": "Populate tokens and gain life equal to their toughness."
+  },
+  {
+   "id": "meren",
+   "name": "Meren of Clan Nel Toth",
+   "colors": "BG",
+   "relic": "vampiric-pact",
+   "text": "Turn sacrifice and attrition into relentless reanimation."
+  },
+  {
+   "id": "teysa",
+   "name": "Teysa Karlov",
+   "colors": "WB",
+   "relic": "soul-bell",
+   "text": "Double death triggers and command an army of spirits."
+  },
+  {
+   "id": "aurelia",
+   "name": "Aurelia, the Warleader",
+   "colors": "WR",
+   "relic": "heros-blade",
+   "text": "Lead extra combat phases with haste and vigilance."
+  },
+  {
+   "id": "tatyova",
+   "name": "Tatyova, Benthic Druid",
+   "colors": "UG",
+   "relic": "command-beacon",
+   "text": "Turn every land drop into life and card draw."
+  },
+  {
+   "id": "niv-mizzet",
+   "name": "Niv-Mizzet, Parun",
+   "colors": "UR",
+   "relic": "arcane-signet",
+   "text": "Uncounterable card draw that pings every foe."
+  },
+  {
+   "id": "lathril",
+   "name": "Lathril, Blade of the Elves",
+   "colors": "BG",
+   "relic": "intangible-crest",
+   "text": "Build an Elf swarm and drain the entire table."
+  },
+  {
+   "id": "giada",
+   "name": "Giada, Font of Hope",
+   "colors": "W",
+   "relic": "banner",
+   "text": "Ramp and supercharge an angelic air force."
+  },
+  {
+   "id": "ayara",
+   "name": "Ayara, First of Locthwain",
+   "colors": "B",
+   "relic": "blood-chalice",
+   "text": "Drain life whenever black creatures enter and sacrifice for cards."
+  }
+ ]
+}

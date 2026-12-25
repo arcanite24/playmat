@@ -1,0 +1,24 @@
+# name: Train1200 guild-ub-gowide-06
+# archetype: gowide
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Afflict
+1 Agent Venom
+2 Bloodvial Purveyor
+2 Circle of Power
+4 Desperate Measures
+4 Dhund Operative
+2 Drag Under
+4 Emeritus of Woe
+1 Expendable Lackey
+3 Glint-Sleeve Siphoner
+2 HYDRA Troopers
+1 Kaito Shizuki
+2 Merchant's Dockhand
+4 Scarblade Scout
+4 Toxic Abomination
+4 Darkslick Shores
+2 Island
+4 Sunken Hollow
+10 Swamp
+2 Underground River

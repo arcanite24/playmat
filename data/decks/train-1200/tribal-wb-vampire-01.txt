@@ -1,0 +1,26 @@
+# name: Train1200 tribal-wb-vampire-01
+# archetype: tribal (Vampire)
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bishop's Soldier
+3 Blacklance Paragon
+3 Cleansing Ray
+2 Cordial Vampire
+1 Edgar, Charmed Groom
+1 Enshrouding Mist
+2 Expedition Skulker
+3 Forerunner of the Legion
+3 Gatekeeper of Malakir
+2 Gifted Aetherborn
+1 Henrika Domnathi
+2 Legion Lieutenant
+2 Markov Crusader
+1 Restless Bloodseeker
+2 Ruthless Lawbringer
+3 Sanguine Glorifier
+4 Voracious Vampire
+4 Isolated Chapel
+2 Meticulous Commons
+2 Plains
+4 Shattered Sanctum
+11 Swamp

@@ -1,0 +1,25 @@
+# name: Train1200 tri-brg-bigmana-09
+# archetype: bigmana
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archfiend of Depravity
+2 Bloodroot Apothecary
+2 Chandra, Torch of Defiance
+1 Chorus of Might
+2 Dragonlord Atarka
+3 Frenzied Tilling
+3 Groundchuck & Dirtbag
+4 Invasion of Ergamon
+1 Rakdos Cluestone
+4 Rodeo Pyromancers
+2 Roxanne, Starfall Savant
+3 Stonework Packbeast
+2 The Bloodsky Massacre
+3 Tovolar, Dire Overlord
+4 Darigaaz's Caldera
+5 Forest
+2 Karplusan Forest
+5 Mountain
+4 Rockfall Vale
+4 Rootbound Crag
+2 Swamp

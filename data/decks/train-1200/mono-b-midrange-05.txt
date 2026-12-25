@@ -1,0 +1,18 @@
+# name: Train1200 mono-b-midrange-05
+# archetype: midrange
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bloodvial Purveyor
+2 Cremate
+4 Deadly Embrace
+3 Garruk, Veiled Butcher
+3 Gnarlbark Elm
+4 Grim Wanderer
+2 Kothophed, Soul Hoarder
+3 Preacher of the Schism
+4 Sheoldred, the Apocalypse
+2 Sorin the Mirthless
+2 The Speed Demon
+4 Thornbow Archer
+1 Underhanded Designs
+24 Swamp

@@ -1,0 +1,21 @@
+# name: Train1200 p8-landfall-g-09
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Baloth Pup
+4 Brambleguard Veteran
+2 Dancing from Dark to Dawn
+1 Devoted Druid
+3 Fang Guardian
+2 Gwenna, Eyes of Gaea
+3 Hunt the Weak
+1 Leaves from the Vine
+4 Letter of Acceptance
+2 Mutant Chain Reaction
+1 Nature's Embrace
+1 Nyxborn Wolf
+2 Riveteers Decoy
+4 Serpent Specialist
+3 Syndicate Liquidators
+22 Forest
+3 Riveteers Overlook

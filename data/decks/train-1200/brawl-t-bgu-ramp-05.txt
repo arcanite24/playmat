@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-bgu-ramp-05
+# archetype: brawl_ramp
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arwen Undomiel
+1 Baboon Spirit
+1 Beacon Behemoth
+1 Bellowing Tanglewurm
+1 Cliffrunner Behemoth
+1 Colossapede
+1 Corpsejack Menace
+1 Cram Session
+1 Dark Ritual
+1 Dusk Feaster
+1 Eat to Extinction
+1 Felhide Petrifier
+1 Finishing Blow
+1 Geyserfield Stalker
+1 Golgari Locket
+1 Grapple with Death
+1 Groundchuck & Dirtbag
+1 Hardy Veteran
+1 Janjeet Sentry
+1 Kheru Goldkeeper
+1 Kiora, the Crashing Wave
+1 Meteorite
+1 Mole Man, Moloid Master
+1 Null Caller
+1 Outland Colossus
+1 Simic Locket
+1 Sink into Stupor
+1 Skullport Merchant
+1 Sultai Banner
+1 Ticket Tortoise
+1 Ulvenwald Captive
+1 Untamed Kavu
+1 Vastwood Surge
+1 Venom, Evil Unleashed
+1 Wardscale Crocodile
+1 Bayou
+1 Blooming Marsh
+1 Botanical Sanctum
+1 Deathcap Glade
+7 Forest
+1 Formidable Commons
+1 Hinterland Harbor
+2 Island
+1 Llanowar Wastes
+1 Maestros Theater
+1 Opulent Palace
+1 Overgrown Tomb
+1 Strangled Cemetery
+2 Swamp
+1 Transformative Commons
+1 Woodland Cemetery
+1 Zagoth Triome

@@ -1,0 +1,22 @@
+# name: Train1200 p8-control-ub-03
+# archetype: hard_control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Artful Takedown
+4 Bontu's Last Reckoning
+3 Circular Logic
+4 Clear the Stage
+2 Epic Downfall
+2 Jaded Analyst
+2 Keep Safe
+4 Kozilek's Translator
+2 Lookout's Dispersal
+1 Mahamoti Djinn
+1 Ordeal of Thassa
+3 Scroll Thief
+3 Ukud Cobra
+4 Drowned Catacomb
+6 Island
+4 Murky Sewer
+10 Swamp
+2 Underground River

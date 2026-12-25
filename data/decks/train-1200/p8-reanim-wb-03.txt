@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-wb-03
+# archetype: reanimator
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Against All Odds
+2 Ajani, Adversary of Tyrants
+4 Angel of Deliverance
+1 Extraction Specialist
+3 Forum Necroscribe
+3 Found Footage
+2 Funeral Rites
+4 Imperious Inkmage
+1 Moonshaker Cavalry
+2 Orzhov Charm
+2 Season of the Burrow
+3 Silverquill Command
+2 Sorin, Vengeful Bloodlord
+2 Stitcher's Supplier
+2 The Last Ride
+1 Zephyr Boots
+4 Meticulous Commons
+2 Neglected Manor
+12 Plains
+4 Shattered Sanctum
+3 Swamp

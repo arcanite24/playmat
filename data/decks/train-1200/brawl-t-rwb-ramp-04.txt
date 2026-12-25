@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-rwb-ramp-04
+# archetype: brawl_ramp
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Firebird
+1 Ballyrush Banneret
+1 Beamtown Beatstick
+1 Bib Fortuna
+1 Cindering Cutthroat
+1 Crowded Crypt
+1 Crush the Weak
+1 Damn
+1 Djeru and Hazoret
+1 Dragon Whelp
+1 Embodiment of Fury
+1 Emergency Eject
+1 Gloomfang Mauler
+1 Grasping Shadows
+1 Hollow One
+1 Kazuul's Fury
+1 Mardu Banner
+1 Meticulous Artisan
+1 Old Hob, Alleycat Blues
+1 Orzhov Cluestone
+1 Ozai, the Phoenix King
+1 Seer of Stolen Sight
+1 Shady Traveler
+1 Silversmote Ghoul
+1 Slice from the Shadows
+1 Sonic Shrieker
+1 Sparkmage's Gambit
+1 Steadfast Cathar
+1 Storm Fleet Arsonist
+1 Vault Robber
+1 Vengeant Vampire
+1 Warbringer
+1 Wild Celebrants
+1 Wretched Camel
+1 You're Ambushed on the Road
+1 Badlands
+1 Blackcleave Cliffs
+1 Cinder Barrens
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Goblin-town
+1 Haunted Ridge
+5 Mountain
+1 Nomad Outpost
+1 Ominous Asylum
+3 Plains
+1 Razortrap Gorge
+1 Savai Triome
+1 Smoldering Marsh
+1 Sulfurous Springs
+3 Swamp
+1 Warped Landscape

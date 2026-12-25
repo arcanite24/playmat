@@ -1,0 +1,25 @@
+# name: Train1200 tri-wbg-control-11
+# archetype: control
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Acrobatic Maneuver
+2 Aetherwind Basker
+4 Coffin Purge
+2 Cylian Elf
+4 Flunk
+3 Ghastbark Twins
+1 Keeper of Fables
+2 Lluwen, Exchange Student
+2 Nissa's Judgment
+1 Planar Cleansing
+3 The Fall of Lord Konda
+2 Thrun, Breaker of Silence
+3 Topiary Stomper
+2 Widow's Bite
+4 Bayou
+6 Forest
+4 Formidable Commons
+2 Overgrown Tomb
+4 Plains
+2 Swamp
+4 Woodland Cemetery

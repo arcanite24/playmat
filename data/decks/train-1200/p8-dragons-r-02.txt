@@ -1,0 +1,19 @@
+# name: Train1200 p8-dragons-r-02
+# archetype: tribal_big (Dragon)
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Atsushi, the Blazing Sky
+2 Balin, Loremaster
+2 Chandra, Heart of Fire
+4 Fin Fang Foom
+1 Into the Fire
+3 Reckless Lackey
+3 Scourge of Valkas
+4 Smoldering Egg
+3 Stingerback Terror
+3 Stormscale Scion
+2 Stormwing Dragon
+1 Tectonic Hazard
+1 Thunderkin Awakener
+3 Voldaren Stinger
+25 Mountain

@@ -1,0 +1,27 @@
+# name: Train1200 p8-landfall-gu-08
+# archetype: landfall
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Arni, Humble Scribe
+1 Aven Reedstalker
+2 Bala Ged Recovery
+1 Blue Dragon
+1 Clan Crafter
+2 Copy Catchers
+1 Desecration Plague
+4 Expel from Orazca
+2 Fang of Shigeki
+4 Geralf's Masterpiece
+2 Hoarding Recluse
+2 Ruination Guide
+1 Seacoast Drake
+1 Simic Locket
+3 Skyclave Squid
+2 Slogurk, the Overslime
+3 Wayward Swordtooth
+3 Cabaretti Courtyard
+2 Dreamroot Cascade
+2 Forest
+4 Hinterland Harbor
+10 Island
+4 Transformative Commons

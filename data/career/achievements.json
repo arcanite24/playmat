@@ -1,0 +1,3575 @@
+[
+  {
+    "id": "first-win",
+    "name": "First blood",
+    "text": "Win your first Career game",
+    "scope": "total",
+    "counter": "wins",
+    "target": 1,
+    "secret": false,
+    "coins": 25,
+    "xp": 100,
+    "family": "play"
+  },
+  {
+    "id": "wins-10",
+    "name": "Regular",
+    "text": "Win 10 games",
+    "scope": "total",
+    "counter": "wins",
+    "target": 10,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "play"
+  },
+  {
+    "id": "wins-50",
+    "name": "Veteran",
+    "text": "Win 50 games",
+    "scope": "total",
+    "counter": "wins",
+    "target": 50,
+    "secret": false,
+    "coins": 100,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "veteran"
+    },
+    "family": "play"
+  },
+  {
+    "id": "wins-100",
+    "name": "Centurion",
+    "text": "Win 100 games",
+    "scope": "total",
+    "counter": "wins",
+    "target": 100,
+    "secret": false,
+    "coins": 150,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "centurion"
+    },
+    "family": "play"
+  },
+  {
+    "id": "wins-250",
+    "name": "Legend of the table",
+    "text": "Win 250 games",
+    "scope": "total",
+    "counter": "wins",
+    "target": 250,
+    "secret": false,
+    "coins": 250,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "legend"
+    },
+    "family": "play"
+  },
+  {
+    "id": "games-10",
+    "name": "Settling in",
+    "text": "Play 10 games",
+    "scope": "total",
+    "counter": "games",
+    "target": 10,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "play"
+  },
+  {
+    "id": "games-100",
+    "name": "Hundred games",
+    "text": "Play 100 games",
+    "scope": "total",
+    "counter": "games",
+    "target": 100,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "play"
+  },
+  {
+    "id": "spells-100",
+    "name": "Spellslinger",
+    "text": "Cast 100 spells",
+    "scope": "total",
+    "counter": "spells",
+    "target": 100,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "spells-1000",
+    "name": "Archmage",
+    "text": "Cast 1,000 spells",
+    "scope": "total",
+    "counter": "spells",
+    "target": 1000,
+    "secret": false,
+    "coins": 100,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "archmage"
+    },
+    "family": "mechanics"
+  },
+  {
+    "id": "white-100",
+    "name": "Lightbringer",
+    "text": "Cast 100 white spells",
+    "scope": "total",
+    "counter": "spells_W",
+    "target": 100,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "lightbringer"
+    },
+    "family": "colors"
+  },
+  {
+    "id": "blue-100",
+    "name": "Tidecaller",
+    "text": "Cast 100 blue spells",
+    "scope": "total",
+    "counter": "spells_U",
+    "target": 100,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "tidecaller"
+    },
+    "family": "colors"
+  },
+  {
+    "id": "black-100",
+    "name": "Gravecaller",
+    "text": "Cast 100 black spells",
+    "scope": "total",
+    "counter": "spells_B",
+    "target": 100,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "gravecaller"
+    },
+    "family": "colors"
+  },
+  {
+    "id": "red-100",
+    "name": "Firebrand",
+    "text": "Cast 100 red spells",
+    "scope": "total",
+    "counter": "spells_R",
+    "target": 100,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "firebrand"
+    },
+    "family": "colors"
+  },
+  {
+    "id": "green-100",
+    "name": "Wildspeaker",
+    "text": "Cast 100 green spells",
+    "scope": "total",
+    "counter": "spells_G",
+    "target": 100,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "wildspeaker"
+    },
+    "family": "colors"
+  },
+  {
+    "id": "colorless-50",
+    "name": "Artificer",
+    "text": "Cast 50 colorless spells",
+    "scope": "total",
+    "counter": "spells_colorless",
+    "target": 50,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "colors"
+  },
+  {
+    "id": "multicolor-50",
+    "name": "Guildmage",
+    "text": "Cast 50 multicolored spells",
+    "scope": "total",
+    "counter": "spells_multicolor",
+    "target": 50,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "colors"
+  },
+  {
+    "id": "damage-1000",
+    "name": "Thousand cuts",
+    "text": "Deal 1,000 damage to opponents",
+    "scope": "total",
+    "counter": "damage_to_opponents",
+    "target": 1000,
+    "secret": false,
+    "coins": 100,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "burn-200",
+    "name": "Pyromancer",
+    "text": "Deal 200 noncombat damage to opponents",
+    "scope": "total",
+    "counter": "noncombat_damage_to_opponents",
+    "target": 200,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "life-500",
+    "name": "Lifeblood",
+    "text": "Gain 500 life",
+    "scope": "total",
+    "counter": "life_gained",
+    "target": 500,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "tokens-100",
+    "name": "Army in a box",
+    "text": "Create 100 tokens",
+    "scope": "total",
+    "counter": "tokens_created",
+    "target": 100,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "creatures-250",
+    "name": "Menagerie",
+    "text": "Have 250 creatures enter under your control",
+    "scope": "total",
+    "counter": "creatures_entered",
+    "target": 250,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "kills-250",
+    "name": "Exterminator",
+    "text": "Have 250 opposing creatures die",
+    "scope": "total",
+    "counter": "opponent_creatures_died",
+    "target": 250,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "draw-1000",
+    "name": "Bookworm",
+    "text": "Draw 1,000 cards",
+    "scope": "total",
+    "counter": "cards_drawn",
+    "target": 1000,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "lands-500",
+    "name": "Landlord",
+    "text": "Play 500 lands",
+    "scope": "total",
+    "counter": "lands_played",
+    "target": 500,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "attacks-500",
+    "name": "Relentless",
+    "text": "Attack with 500 creatures",
+    "scope": "total",
+    "counter": "attacks",
+    "target": 500,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "blocks-200",
+    "name": "Wall of the table",
+    "text": "Block 200 times",
+    "scope": "total",
+    "counter": "blocks",
+    "target": 200,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "counters-300",
+    "name": "Counting up",
+    "text": "Put 300 counters on your permanents",
+    "scope": "total",
+    "counter": "counters_added",
+    "target": 300,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "mechanics"
+  },
+  {
+    "id": "quests-10",
+    "name": "Errand runner",
+    "text": "Finish 10 quests",
+    "scope": "total",
+    "counter": "quests_completed",
+    "target": 10,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "career"
+  },
+  {
+    "id": "quests-50",
+    "name": "Questing knight",
+    "text": "Finish 50 quests",
+    "scope": "total",
+    "counter": "quests_completed",
+    "target": 50,
+    "secret": false,
+    "coins": 100,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "questing-knight"
+    },
+    "family": "career"
+  },
+  {
+    "id": "packs-10",
+    "name": "Pack rat",
+    "text": "Open 10 packs",
+    "scope": "total",
+    "counter": "packs_opened",
+    "target": 10,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "career"
+  },
+  {
+    "id": "packs-50",
+    "name": "Collector",
+    "text": "Open 50 packs",
+    "scope": "total",
+    "counter": "packs_opened",
+    "target": 50,
+    "secret": false,
+    "coins": 100,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "collector"
+    },
+    "family": "career"
+  },
+  {
+    "id": "craft-10",
+    "name": "Crafter",
+    "text": "Craft 10 cards",
+    "scope": "total",
+    "counter": "cards_crafted",
+    "target": 10,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "career"
+  },
+  {
+    "id": "level-10",
+    "name": "Rising",
+    "text": "Reach level 10",
+    "scope": "total",
+    "counter": "level",
+    "target": 10,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "long"
+  },
+  {
+    "id": "level-25",
+    "name": "Seasoned",
+    "text": "Reach level 25",
+    "scope": "total",
+    "counter": "level",
+    "target": 25,
+    "secret": false,
+    "coins": 100,
+    "xp": 100,
+    "family": "long"
+  },
+  {
+    "id": "level-50",
+    "name": "At the summit",
+    "text": "Reach level 50",
+    "scope": "total",
+    "counter": "level",
+    "target": 50,
+    "secret": false,
+    "coins": 250,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "summit"
+    },
+    "family": "long"
+  },
+  {
+    "id": "tier-2",
+    "name": "Climbing",
+    "text": "Open the second tier of opponents",
+    "scope": "total",
+    "counter": "tiers_open",
+    "target": 2,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "career"
+  },
+  {
+    "id": "tier-3",
+    "name": "At the top table",
+    "text": "Open the third tier of opponents",
+    "scope": "total",
+    "counter": "tiers_open",
+    "target": 3,
+    "secret": false,
+    "coins": 100,
+    "xp": 100,
+    "family": "career"
+  },
+  {
+    "id": "beat-all",
+    "name": "Undefeated roster",
+    "text": "Beat every opponent in the roster at least once",
+    "scope": "total",
+    "counter": "opponents_beaten",
+    "target": 12,
+    "secret": false,
+    "coins": 200,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "champion"
+    },
+    "family": "career"
+  },
+  {
+    "id": "weekly-15",
+    "name": "Full week",
+    "text": "Reach 15 wins in one week",
+    "scope": "total",
+    "counter": "weekly_best",
+    "target": 15,
+    "secret": false,
+    "coins": 100,
+    "xp": 100,
+    "family": "long"
+  },
+  {
+    "id": "one-life",
+    "name": "By a thread",
+    "text": "Win a game at exactly 1 life",
+    "scope": "game",
+    "counter": "won_at_one_life",
+    "target": 1,
+    "secret": true,
+    "coins": 50,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "by-a-thread"
+    },
+    "family": "moments"
+  },
+  {
+    "id": "comeback",
+    "name": "Comeback",
+    "text": "Win a game after falling to 5 life or less",
+    "scope": "game",
+    "counter": "won_from_five_life",
+    "target": 1,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "flawless",
+    "name": "Flawless",
+    "text": "Win a game without taking damage",
+    "scope": "game",
+    "counter": "won_flawless",
+    "target": 1,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "fast-win",
+    "name": "Blitz",
+    "text": "Win by your fourth turn",
+    "scope": "game",
+    "counter": "won_by_turn_four",
+    "target": 1,
+    "secret": true,
+    "coins": 50,
+    "xp": 100,
+    "cosmetic": {
+      "kind": "title",
+      "id": "blitz"
+    },
+    "family": "moments"
+  },
+  {
+    "id": "mill",
+    "name": "Out of pages",
+    "text": "Win a game by emptying the opponent's library",
+    "scope": "game",
+    "counter": "won_by_mill",
+    "target": 1,
+    "secret": true,
+    "coins": 50,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "poison",
+    "name": "Venomous",
+    "text": "Win a game with poison counters",
+    "scope": "game",
+    "counter": "won_by_poison",
+    "target": 1,
+    "secret": true,
+    "coins": 50,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "overkill",
+    "name": "Overkill",
+    "text": "Win with the opponent at -10 life or lower",
+    "scope": "game",
+    "counter": "won_overkill",
+    "target": 1,
+    "secret": true,
+    "coins": 50,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "no-creatures",
+    "name": "Pure spellcraft",
+    "text": "Win a game without casting a creature spell",
+    "scope": "game",
+    "counter": "won_without_creatures",
+    "target": 1,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "above-start",
+    "name": "Healthier than ever",
+    "text": "Win a game with more life than you started with",
+    "scope": "game",
+    "counter": "won_above_starting_life",
+    "target": 1,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "big-hit",
+    "name": "Haymaker",
+    "text": "Deal 10 or more damage to an opponent at once",
+    "scope": "game",
+    "counter": "biggest_hit",
+    "target": 10,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "giant",
+    "name": "Giant",
+    "text": "Hit an opponent with a creature of power 10 or more",
+    "scope": "game",
+    "counter": "max_attacker_power",
+    "target": 10,
+    "secret": true,
+    "coins": 50,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "storm",
+    "name": "Storm",
+    "text": "Cast 5 spells in one turn",
+    "scope": "game",
+    "counter": "most_spells_in_a_turn",
+    "target": 5,
+    "secret": false,
+    "coins": 50,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "token-flood",
+    "name": "Swarm",
+    "text": "Create 10 tokens in one game",
+    "scope": "game",
+    "counter": "tokens_created",
+    "target": 10,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "life-20",
+    "name": "Second wind",
+    "text": "Gain 20 life in one game",
+    "scope": "game",
+    "counter": "life_gained",
+    "target": 20,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "creatures-10",
+    "name": "Full board",
+    "text": "Have 10 creatures enter under your control in one game",
+    "scope": "game",
+    "counter": "creatures_entered",
+    "target": 10,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "counters-20",
+    "name": "Stacked",
+    "text": "Put 20 counters on your permanents in one game",
+    "scope": "game",
+    "counter": "counters_added",
+    "target": 20,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "draw-15",
+    "name": "Card advantage",
+    "text": "Draw 15 cards in one game",
+    "scope": "game",
+    "counter": "cards_drawn",
+    "target": 15,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "kills-8",
+    "name": "Board wipe",
+    "text": "Have 8 opposing creatures die in one game",
+    "scope": "game",
+    "counter": "opponent_creatures_died",
+    "target": 8,
+    "secret": false,
+    "coins": 0,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "long-game",
+    "name": "Marathon",
+    "text": "Play a game that lasts 30 turns",
+    "scope": "game",
+    "counter": "turns",
+    "target": 30,
+    "secret": true,
+    "coins": 0,
+    "xp": 100,
+    "family": "moments"
+  },
+  {
+    "id": "graduate-1",
+    "name": "First diploma",
+    "text": "Graduate from a format school",
+    "scope": "total",
+    "counter": "schools_graduated",
+    "target": 1,
+    "secret": false,
+    "coins": 100,
+    "xp": 200,
+    "family": "career"
+  },
+  {
+    "id": "graduate-3",
+    "name": "Well read",
+    "text": "Graduate from three format schools",
+    "scope": "total",
+    "counter": "schools_graduated",
+    "target": 3,
+    "secret": false,
+    "coins": 150,
+    "xp": 300,
+    "cosmetic": {
+      "kind": "title",
+      "id": "scholar"
+    },
+    "family": "career"
+  },
+  {
+    "id": "graduate-9",
+    "name": "Every format",
+    "text": "Graduate from all nine format schools",
+    "scope": "total",
+    "counter": "schools_graduated",
+    "target": 9,
+    "secret": false,
+    "coins": 300,
+    "xp": 500,
+    "cosmetic": {
+      "kind": "title",
+      "id": "headmaster"
+    },
+    "family": "career"
+  },
+  {
+    "id": "t-games",
+    "family": "play",
+    "name": "Regular",
+    "text": "Play {n} games of any kind.",
+    "scope": "total",
+    "counter": "games",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 25,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 100,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 500,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "regular"
+        }
+      },
+      {
+        "target": 2000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-chain"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-wins",
+    "family": "play",
+    "name": "Victor",
+    "text": "Win {n} games of any kind.",
+    "scope": "total",
+    "counter": "wins",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 25,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 100,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "avatar",
+          "id": "lion"
+        }
+      },
+      {
+        "target": 500,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "victor"
+        }
+      },
+      {
+        "target": 1500,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-crown"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-ai-games",
+    "family": "play",
+    "name": "Sparring partner",
+    "text": "Play {n} games against the AI.",
+    "scope": "total",
+    "counter": "games_kind_ai",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 25,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 100,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 400,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "sparring-partner"
+        }
+      },
+      {
+        "target": 1000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "clockwork-owl"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-ai-wins",
+    "family": "play",
+    "name": "Machine breaker",
+    "text": "Beat the AI {n} times.",
+    "scope": "total",
+    "counter": "wins_kind_ai",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "machine-breaker"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "rust"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-event-games",
+    "family": "play",
+    "name": "Contender",
+    "text": "Play {n} games in events.",
+    "scope": "total",
+    "counter": "games_kind_event",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 5,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 25,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 100,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "contender"
+        }
+      },
+      {
+        "target": 300,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "playmat",
+          "id": "frost"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-event-wins",
+    "family": "play",
+    "name": "Podium",
+    "text": "Win {n} games in events.",
+    "scope": "total",
+    "counter": "wins_kind_event",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 3,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 15,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "stamp",
+          "id": "stamp-laurel"
+        }
+      },
+      {
+        "target": 60,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "podium"
+        }
+      },
+      {
+        "target": 200,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "stamp",
+          "id": "stamp-crown"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-bo3",
+    "family": "play",
+    "name": "Best of three",
+    "text": "Win {n} best-of-three matches.",
+    "scope": "total",
+    "counter": "bo3_match_wins",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 3,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 15,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 50,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "closer"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "arrow",
+          "id": "gold"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-person-games",
+    "family": "social",
+    "name": "Good company",
+    "text": "Play {n} games against people.",
+    "scope": "total",
+    "counter": "games_kind_person",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "emote",
+          "id": "critters"
+        }
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "good-company"
+        }
+      },
+      {
+        "target": 750,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "grove-hare"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-person-wins",
+    "family": "social",
+    "name": "Rival",
+    "text": "Beat people {n} times.",
+    "scope": "total",
+    "counter": "wins_kind_person",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 5,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 25,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "arrow",
+          "id": "ember"
+        }
+      },
+      {
+        "target": 100,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "rival"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-sun"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-pod-games",
+    "family": "social",
+    "name": "Round table",
+    "text": "Play {n} games with three or more players.",
+    "scope": "total",
+    "counter": "games_kind_pod",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 5,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 25,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "emote",
+          "id": "table"
+        }
+      },
+      {
+        "target": 100,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "round-table"
+        }
+      },
+      {
+        "target": 300,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "playmat",
+          "id": "amber"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-pod-wins",
+    "family": "social",
+    "name": "Last one standing",
+    "text": "Win {n} games with three or more players.",
+    "scope": "total",
+    "counter": "wins_kind_pod",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 1,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 10,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 40,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "last-standing"
+        }
+      },
+      {
+        "target": 120,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "mimic-chest"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-eliminations",
+    "family": "social",
+    "name": "Kingslayer",
+    "text": "Knock {n} players out of games with three or more players.",
+    "scope": "total",
+    "counter": "pod_eliminations",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 5,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 25,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 100,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "kingslayer"
+        }
+      },
+      {
+        "target": 300,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "spark",
+          "id": "stars"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-format-standard",
+    "family": "formats",
+    "name": "Standard regular",
+    "text": "Play {n} Standard games.",
+    "scope": "total",
+    "counter": "games_format_standard",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "ash"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-banner"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "standard-devotee"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-format-pioneer",
+    "family": "formats",
+    "name": "Pioneer regular",
+    "text": "Play {n} Pioneer games.",
+    "scope": "total",
+    "counter": "games_format_pioneer",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "pine"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-trail"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "pioneer-devotee"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-format-modern",
+    "family": "formats",
+    "name": "Modern regular",
+    "text": "Play {n} Modern games.",
+    "scope": "total",
+    "counter": "games_format_modern",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "storm"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-clockwork"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "modern-devotee"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-format-legacy",
+    "family": "formats",
+    "name": "Legacy regular",
+    "text": "Play {n} Legacy games.",
+    "scope": "total",
+    "counter": "games_format_legacy",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "ink"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-archive"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "legacy-devotee"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-format-vintage",
+    "family": "formats",
+    "name": "Vintage regular",
+    "text": "Play {n} Vintage games.",
+    "scope": "total",
+    "counter": "games_format_vintage",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "clay"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-vault"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "vintage-devotee"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-format-pauper",
+    "family": "formats",
+    "name": "Pauper regular",
+    "text": "Play {n} Pauper games.",
+    "scope": "total",
+    "counter": "games_format_pauper",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "bone"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-market"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "pauper-devotee"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-format-commander",
+    "family": "formats",
+    "name": "Commander regular",
+    "text": "Play {n} Commander games.",
+    "scope": "total",
+    "counter": "games_format_commander",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "wine"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-war-table"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "commander-devotee"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-format-brawl",
+    "family": "formats",
+    "name": "Brawl regular",
+    "text": "Play {n} Brawl games.",
+    "scope": "total",
+    "counter": "games_format_brawl",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "ember"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-arena"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "brawl-devotee"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-format-limited",
+    "family": "formats",
+    "name": "Limited regular",
+    "text": "Play {n} Limited games.",
+    "scope": "total",
+    "counter": "games_format_limited",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "amber"
+        }
+      },
+      {
+        "target": 150,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-draft"
+        }
+      },
+      {
+        "target": 400,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "limited-devotee"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-color-w",
+    "family": "colors",
+    "name": "White champion",
+    "text": "Win {n} games with a deck that plays white.",
+    "scope": "total",
+    "counter": "wins_color_W",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "arrow",
+          "id": "ivory"
+        }
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "w-champion"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-laurel"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-color-u",
+    "family": "colors",
+    "name": "Blue champion",
+    "text": "Win {n} games with a deck that plays blue.",
+    "scope": "total",
+    "counter": "wins_color_U",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "arrow",
+          "id": "frost"
+        }
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "u-champion"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-tide"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-color-b",
+    "family": "colors",
+    "name": "Black champion",
+    "text": "Win {n} games with a deck that plays black.",
+    "scope": "total",
+    "counter": "wins_color_B",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "arrow",
+          "id": "venom"
+        }
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "b-champion"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-thorn"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-color-r",
+    "family": "colors",
+    "name": "Red champion",
+    "text": "Win {n} games with a deck that plays red.",
+    "scope": "total",
+    "counter": "wins_color_R",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "spark",
+          "id": "embers"
+        }
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "r-champion"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-ember"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-color-g",
+    "family": "colors",
+    "name": "Green champion",
+    "text": "Win {n} games with a deck that plays green.",
+    "scope": "total",
+    "counter": "wins_color_G",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "spark",
+          "id": "petals"
+        }
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "g-champion"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-grove"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-color-multicolor",
+    "family": "colors",
+    "name": "Multicolor champion",
+    "text": "Win {n} games with a deck that plays multicolor.",
+    "scope": "total",
+    "counter": "wins_color_multicolor",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "arrow",
+          "id": "violet"
+        }
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "multicolor-champion"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-star"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-color-colorless",
+    "family": "colors",
+    "name": "Colorless champion",
+    "text": "Win {n} games with a deck that plays colorless.",
+    "scope": "total",
+    "counter": "wins_color_colorless",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "spark",
+          "id": "shards"
+        }
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "colorless-champion"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-rune"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-spells",
+    "family": "mechanics",
+    "name": "Spellslinger",
+    "text": "Cast {n} spells.",
+    "scope": "total",
+    "counter": "spells",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 100,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 1000,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 5000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "spellslinger"
+        }
+      },
+      {
+        "target": 20000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "emote",
+          "id": "legends"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-countered",
+    "family": "mechanics",
+    "name": "Denied",
+    "text": "Counter {n} spells.",
+    "scope": "total",
+    "counter": "spells_countered",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 5,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "denier"
+        }
+      },
+      {
+        "target": 500,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "indigo"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-loyalty",
+    "family": "mechanics",
+    "name": "Oathkeeper",
+    "text": "Activate {n} loyalty abilities.",
+    "scope": "total",
+    "counter": "loyalty_abilities",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 100,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 500,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "oathkeeper"
+        }
+      },
+      {
+        "target": 1500,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "playmat",
+          "id": "indigo"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-auras",
+    "family": "mechanics",
+    "name": "Enchanter",
+    "text": "Attach {n} Auras.",
+    "scope": "total",
+    "counter": "auras_attached",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 100,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 400,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "enchanter"
+        }
+      },
+      {
+        "target": 1000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "lantern-moth"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-equipment",
+    "family": "mechanics",
+    "name": "Armorer",
+    "text": "Attach Equipment {n} times.",
+    "scope": "total",
+    "counter": "equipment_attached",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 100,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 400,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "armorer"
+        }
+      },
+      {
+        "target": 1000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "jade"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-exiled",
+    "family": "mechanics",
+    "name": "Banisher",
+    "text": "Exile {n} of your opponents' cards.",
+    "scope": "total",
+    "counter": "cards_exiled",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 25,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 250,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 1000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "banisher"
+        }
+      },
+      {
+        "target": 3000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "playmat",
+          "id": "jade"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-sacrificed",
+    "family": "mechanics",
+    "name": "Offering",
+    "text": "Sacrifice {n} permanents.",
+    "scope": "total",
+    "counter": "sacrificed",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 25,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 250,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 1000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "high-priest"
+        }
+      },
+      {
+        "target": 3000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "arrow",
+          "id": "rose"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-discards",
+    "family": "mechanics",
+    "name": "Mind rot",
+    "text": "Make your opponents discard {n} cards.",
+    "scope": "total",
+    "counter": "opponent_discards",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 100,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 400,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "mindbreaker"
+        }
+      },
+      {
+        "target": 1000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "emote",
+          "id": "moods"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-milled",
+    "family": "mechanics",
+    "name": "Millstone",
+    "text": "Mill {n} of your opponents' cards.",
+    "scope": "total",
+    "counter": "opponent_milled",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 50,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 500,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 2500,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "millwright"
+        }
+      },
+      {
+        "target": 10000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "paper-crane"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-graveyard",
+    "family": "mechanics",
+    "name": "Second life",
+    "text": "Cast {n} spells from a graveyard.",
+    "scope": "total",
+    "counter": "cast_from_graveyard",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 5,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "necromancer"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "moss-tortoise"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-commander-damage",
+    "family": "mechanics",
+    "name": "General's blade",
+    "text": "Deal {n} combat damage with your commander.",
+    "scope": "total",
+    "counter": "commander_damage",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 21,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 210,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 1000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "warlord"
+        }
+      },
+      {
+        "target": 3000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "frame",
+          "id": "frame-storm"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-tokens",
+    "family": "mechanics",
+    "name": "Swarm",
+    "text": "Create {n} tokens.",
+    "scope": "total",
+    "counter": "tokens_created",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 100,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 1000,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 5000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "swarmlord"
+        }
+      },
+      {
+        "target": 15000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "emote",
+          "id": "weather"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-creatures",
+    "family": "mechanics",
+    "name": "Beastmaster",
+    "text": "Have {n} creatures enter under your control.",
+    "scope": "total",
+    "counter": "creatures_entered",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 100,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 1000,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 5000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "beastmaster"
+        }
+      },
+      {
+        "target": 15000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "tide-otter"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-damage",
+    "family": "mechanics",
+    "name": "Devastator",
+    "text": "Deal {n} damage to opponents.",
+    "scope": "total",
+    "counter": "damage_to_opponents",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 500,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 5000,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 25000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "devastator"
+        }
+      },
+      {
+        "target": 75000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "pocket-drake"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-life",
+    "family": "mechanics",
+    "name": "Lifebloom",
+    "text": "Gain {n} life.",
+    "scope": "total",
+    "counter": "life_gained",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 200,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 2000,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 10000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "lifebinder"
+        }
+      },
+      {
+        "target": 30000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "playmat",
+          "id": "aurora"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-draw",
+    "family": "mechanics",
+    "name": "Scholar of cards",
+    "text": "Draw {n} cards.",
+    "scope": "total",
+    "counter": "cards_drawn",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 250,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 2500,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 10000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "archivist"
+        }
+      },
+      {
+        "target": 30000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "star-cat"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-lands",
+    "family": "mechanics",
+    "name": "Landfall",
+    "text": "Play {n} lands.",
+    "scope": "total",
+    "counter": "lands_played",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 250,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 2500,
+        "coins": 50,
+        "xp": 100,
+        "points": 10,
+        "cosmetic": {
+          "kind": "land",
+          "id": "znr"
+        }
+      },
+      {
+        "target": 10000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "land",
+          "id": "neo"
+        }
+      },
+      {
+        "target": 25000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "land",
+          "id": "ust"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-attacks",
+    "family": "mechanics",
+    "name": "On the attack",
+    "text": "Attack with {n} creatures.",
+    "scope": "total",
+    "counter": "attacks",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 250,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 2500,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 10000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "vanguard"
+        }
+      },
+      {
+        "target": 30000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "arrow",
+          "id": "storm"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-blocks",
+    "family": "mechanics",
+    "name": "Wall",
+    "text": "Block with {n} creatures.",
+    "scope": "total",
+    "counter": "blocks",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 100,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 1000,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 4000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "bulwark"
+        }
+      },
+      {
+        "target": 12000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "stamp",
+          "id": "stamp-sun"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-counters",
+    "family": "mechanics",
+    "name": "Growth",
+    "text": "Put {n} counters on your permanents.",
+    "scope": "total",
+    "counter": "counters_added",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 100,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 1000,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 5000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "cultivator"
+        }
+      },
+      {
+        "target": 15000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "pet",
+          "id": "ember-fox"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-kills",
+    "family": "mechanics",
+    "name": "Reaper",
+    "text": "Have {n} opposing creatures die.",
+    "scope": "total",
+    "counter": "opponent_creatures_died",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 100,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 1000,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 5000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "reaper"
+        }
+      },
+      {
+        "target": 15000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "stamp",
+          "id": "stamp-dragon"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-mana-turn",
+    "family": "moments",
+    "name": "Mana surge",
+    "text": "Make {n} mana in one turn.",
+    "scope": "game",
+    "counter": "most_mana_in_a_turn",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 6,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 10,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 15,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-mana-well"
+        }
+      },
+      {
+        "target": 25,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "avatar",
+          "id": "octopus"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-big-hit",
+    "family": "moments",
+    "name": "Haymaker",
+    "text": "Deal {n} damage with one hit.",
+    "scope": "game",
+    "counter": "biggest_hit",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 20,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 40,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-anvil"
+        }
+      },
+      {
+        "target": 80,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "avatar",
+          "id": "tiger"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-storm",
+    "family": "moments",
+    "name": "Storm",
+    "text": "Cast {n} spells in one turn.",
+    "scope": "game",
+    "counter": "most_spells_in_a_turn",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 4,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 6,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 9,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-stormsea"
+        }
+      },
+      {
+        "target": 13,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "avatar",
+          "id": "serpent"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-life-game",
+    "family": "moments",
+    "name": "Overflowing",
+    "text": "Gain {n} life in one game.",
+    "scope": "game",
+    "counter": "life_gained",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 25,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 50,
+        "coins": 100,
+        "xp": 150,
+        "points": 25
+      },
+      {
+        "target": 100,
+        "coins": 150,
+        "xp": 250,
+        "points": 50
+      }
+    ]
+  },
+  {
+    "id": "t-draw-game",
+    "family": "moments",
+    "name": "Library raid",
+    "text": "Draw {n} cards in one game.",
+    "scope": "game",
+    "counter": "cards_drawn",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 20,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 35,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-book-tower"
+        }
+      },
+      {
+        "target": 60,
+        "coins": 150,
+        "xp": 250,
+        "points": 50
+      }
+    ]
+  },
+  {
+    "id": "t-quests",
+    "family": "career",
+    "name": "Quest giver's friend",
+    "text": "Complete {n} quests.",
+    "scope": "total",
+    "counter": "quests_completed",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "pathfinder"
+        }
+      },
+      {
+        "target": 600,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "avatar",
+          "id": "manticore"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-packs",
+    "family": "career",
+    "name": "Pack rat",
+    "text": "Open {n} packs.",
+    "scope": "total",
+    "counter": "packs_opened",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "hoarder"
+        }
+      },
+      {
+        "target": 500,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "land",
+          "id": "unh"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-crafted",
+    "family": "career",
+    "name": "Artisan",
+    "text": "Craft {n} cards.",
+    "scope": "total",
+    "counter": "cards_crafted",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 200,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "artisan"
+        }
+      },
+      {
+        "target": 500,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "land",
+          "id": "hou"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-masteries",
+    "family": "career",
+    "name": "Many paths",
+    "text": "Reach {n} mastery ranks.",
+    "scope": "total",
+    "counter": "mastery_ranks",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 5,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 25,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 80,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "polymath"
+        }
+      },
+      {
+        "target": 160,
+        "coins": 150,
+        "xp": 250,
+        "points": 50
+      }
+    ]
+  },
+  {
+    "id": "t-levels",
+    "family": "career",
+    "name": "Ascent",
+    "text": "Reach level {n}.",
+    "scope": "total",
+    "counter": "level",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 30,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 60,
+        "coins": 100,
+        "xp": 150,
+        "points": 25
+      },
+      {
+        "target": 100,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-summit"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-graduated",
+    "family": "career",
+    "name": "Alumnus",
+    "text": "Graduate from {n} schools.",
+    "scope": "total",
+    "counter": "schools_graduated",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 1,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 3,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 6,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "alumnus"
+        }
+      },
+      {
+        "target": 9,
+        "coins": 150,
+        "xp": 250,
+        "points": 50
+      }
+    ]
+  },
+  {
+    "id": "t-days",
+    "family": "long",
+    "name": "Old friend",
+    "text": "Play on {n} different days.",
+    "scope": "total",
+    "counter": "days_played",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 7,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 30,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 100,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "old-friend"
+        }
+      },
+      {
+        "target": 365,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-sun-moon"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-turns",
+    "family": "long",
+    "name": "Turn after turn",
+    "text": "Take {n} turns.",
+    "scope": "total",
+    "counter": "turns_taken",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 500,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 5000,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 20000,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "timeless"
+        }
+      },
+      {
+        "target": 60000,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "sleeve",
+          "id": "scene-hourglass"
+        }
+      }
+    ]
+  },
+  {
+    "id": "t-renown",
+    "family": "long",
+    "name": "Renowned",
+    "text": "Earn {n} Renown stars past level 100.",
+    "scope": "total",
+    "counter": "renown",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 1,
+        "coins": 25,
+        "xp": 50,
+        "points": 5
+      },
+      {
+        "target": 5,
+        "coins": 50,
+        "xp": 100,
+        "points": 10
+      },
+      {
+        "target": 15,
+        "coins": 100,
+        "xp": 150,
+        "points": 25,
+        "cosmetic": {
+          "kind": "title",
+          "id": "renowned"
+        }
+      },
+      {
+        "target": 40,
+        "coins": 150,
+        "xp": 250,
+        "points": 50,
+        "cosmetic": {
+          "kind": "title",
+          "id": "mythmaker"
+        }
+      }
+    ]
+  }
+]

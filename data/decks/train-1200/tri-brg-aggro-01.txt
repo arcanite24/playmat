@@ -1,0 +1,28 @@
+# name: Train1200 tri-brg-aggro-01
+# archetype: aggro
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bitterbloom Bearer
+2 Dauthi Slayer
+2 Drannith Stinger
+2 Duskwielder
+4 Eddie Brock
+2 Fiery Temper
+1 Haste Magic
+2 House Cartographer
+2 Kolaghan's Command
+3 Koth, Fire of Resistance
+3 Mogis's Warhound
+3 Rampart Smasher
+1 Repeating Barrage
+3 Silumgar Assassin
+1 Swell of Growth
+4 Vindictive Flamestoker
+2 Wizard's Lightning
+4 Blackcleave Cliffs
+4 Darigaaz's Caldera
+4 Dragonskull Summit
+1 Forest
+2 Haunted Ridge
+5 Mountain
+2 Swamp

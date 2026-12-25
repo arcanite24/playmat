@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-rg-08
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Capture
+2 Cavalier of Flame
+2 Champion of the Path
+2 Chandra, Novice Pyromancer
+1 Charging Hooligan
+1 Cosmotronic Wave
+2 Flame Spill
+2 Freejam Regent
+2 Greater Tanuki
+2 Hellspur Posse Boss
+4 Lurking Arynx
+2 Magmatic Insight
+4 Norin, Swift Survivalist
+3 Patchwork Banner
+3 Riveteers Requisitioner
+2 Bleeding Woods
+4 Copperline Gorge
+2 Forest
+14 Mountain
+4 Stomping Ground

@@ -1,0 +1,40 @@
+# name: Train1200 brawl-m-r-mid-04
+# archetype: brawl_mid
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agate Assault
+1 Battlefield Scavenger
+1 Blood Rites
+1 Book Devourer
+1 Breakneck Rider
+1 Bronzeplate Boar
+1 Everquill Phoenix
+1 Flummoxed Cyclops
+1 Gargoyle Sentinel
+1 Gibbering Fiend
+1 Goblin Bombardment
+1 Goblin Elite Infantry
+1 Goldlust Triad
+1 Goma Fada Vanguard
+1 Havoc Devils
+1 Hazoret the Fervent
+1 Howlpack Wolf
+1 Inscribed Tablet
+1 Irascible Wolverine
+1 Jokulhaups
+1 Mage-Ring Bully
+1 Minotaur Aggressor
+1 Onakke Javelineer
+1 Orbital Plunge
+1 Power Plant Worker
+1 Rubble Reading
+1 Sizzling Changeling
+1 Skinbrand Goblin
+1 Sparring Construct
+1 Spinneret and Spiderling
+1 Tyrox, Saurid Tyrant
+1 Vandalize
+1 Volatile Wanderglyph
+1 Warmind Infantry
+1 Witty Roastmaster
+25 Mountain

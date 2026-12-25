@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-gu-mid-09
+# archetype: limited_mid
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerie Worshippers
+1 Agent of Horizons
+1 Aim High
+1 Backwoods Survivalists
+2 Basking Broodscale
+1 Bloated Contaminator
+1 Citanul Hierophants
+1 Emeritus of Abundance
+1 Fully Grown
+2 Honey Mammoth
+1 Incursion Specialist
+1 Johann's Stopgap
+1 Kishla Trawlers
+2 Mu Yanling, Sky Dancer
+1 Quicksilver Fisher
+1 Rapid Hybridization
+1 Renowned Weaponsmith
+1 Reservoir Kraken
+1 Rookie Mistake
+2 Runeclaw Bear
+2 Saurian Explorer
+1 School Daze
+1 Sedge Scorpion
+1 Seedship Impact
+1 Storm Fleet Aerialist
+1 Tam, Observant Sequencer
+2 Terrian, World Tyrant
+1 Three Tree Rootweaver
+1 Transplant Theorist
+1 Yarok's Wavecrasher
+11 Forest
+2 Hinterland Harbor
+8 Island
+1 Lakeside Shack
+2 Transformative Commons

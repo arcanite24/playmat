@@ -1,0 +1,21 @@
+# name: Train1200 p8-landfall-g-10
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Decoction Module
+3 Edgewall Innkeeper
+2 Elfhame Druid
+3 Emeritus of Abundance
+2 Epic Fight
+2 Flesh Burrower
+3 Giant Mantis
+1 Halo Scarab
+4 Kodama of the West Tree
+1 Maze Skullbomb
+4 Nyxborn Colossus
+3 Poison Dart Frog
+1 Riparian Tiger
+3 Roamer's Routine
+1 Zuko's Exile
+21 Forest
+4 Maestros Theater

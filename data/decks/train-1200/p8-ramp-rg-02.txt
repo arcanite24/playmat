@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-rg-02
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Akoum Warrior
+1 Ancient Cornucopia
+3 Brazen Collector
+3 Captivating Crew
+4 Class-F Shuttlecraft
+3 Earthbender Ascension
+1 Flame Sweep
+2 Glorious Sunrise
+4 Manhole Missile
+1 Mishra's Juggernaut
+3 Molten Primordial
+3 Ojer Axonil, Deepest Might
+1 Tiger-Dillo
+1 Ulrich of the Krallenhorde
+2 Copperline Gorge
+2 Forest
+14 Mountain
+4 Rockfall Vale
+4 Stomping Ground

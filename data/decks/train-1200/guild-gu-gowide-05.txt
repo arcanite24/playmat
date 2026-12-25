@@ -1,0 +1,24 @@
+# name: Train1200 guild-gu-gowide-05
+# archetype: gowide
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bitterblade Warrior
+2 Civic Gardener
+3 Diviner of Victory
+4 Dreamdew Entrancer
+2 Genemorph Imago
+4 Kellan, Inquisitive Prodigy
+1 Kiora, the Crashing Wave
+1 Llanowar Greenwidow
+2 Longtusk Cub
+2 Lost in the Spirit World
+2 MACO Strike Team
+2 Mortarpod
+2 Quandrix Charm
+4 Spidery Grasp
+3 The Wondrous Wasp
+8 Forest
+4 Hinterland Harbor
+4 Island
+2 Transformative Commons
+4 Yavimaya Coast

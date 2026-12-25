@@ -1,0 +1,39 @@
+# name: Train1200 p8-lim-ramp-bgu-18
+# archetype: limited_ramp
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Augury Owl
+2 Chambered Nautilus
+1 Coastal Drake
+1 Collective Nightmare
+1 Didact Echo
+1 Dimir Keyrune
+1 Dune Mover
+2 Elderleaf Mentor
+1 Falthis, Shadowcat Familiar
+1 Grip of the Roil
+2 Headwater Sentries
+1 Kiora, Behemoth Beckoner
+2 Morkrut Behemoth
+1 Murderous Cut
+1 Nashi, Searcher in the Dark
+2 Nessian Asp
+1 Putrefy
+2 Renowned Weaver
+1 Rosethorn Acolyte
+1 Simic Keyrune
+2 Skulduggery
+1 Skyclave Relic
+2 Stampeding Rhino
+1 Syndicate Enforcer
+1 Thraxodemon
+1 Tidal Terror
+1 Urborg Scavengers
+6 Forest
+2 Formidable Commons
+5 Island
+2 Murky Sewer
+2 Opulent Palace
+2 Promising Vein
+4 Swamp
+2 Underground River

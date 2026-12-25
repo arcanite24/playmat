@@ -1,0 +1,27 @@
+# name: Train1200 tri-bgu-tempo-04
+# archetype: tempo
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Battery Bearer
+2 Dina, Soul Steeper
+3 Drudge Beetle
+2 Gravelgill Scoundrel
+4 Lluwen, Imperfect Naturalist
+4 Ms. Marvel, Kamala Khan
+2 Nael, Avizoa Aeronaut
+2 Nightsquad Commando
+2 Quandrix Command
+2 Spider-Sense
+2 Stern Dismissal
+2 Triskaidekaphile
+1 Vohar, Vodalian Desecrator
+4 Voyage's End
+2 Wash Away
+2 Weaver of Harmony
+4 Botanical Sanctum
+4 Dreamroot Cascade
+2 Forest
+4 Hinterland Harbor
+1 Island
+5 Swamp
+2 Transformative Commons

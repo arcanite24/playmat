@@ -1,0 +1,27 @@
+# name: Train1200 tribal-gw-human-01
+# archetype: tribal (Human)
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Banisher Priest
+1 Bestow Greatness
+2 Cleric of the Forward Order
+1 Dawnhart Disciple
+2 Diligent Zookeeper
+3 Freestrider Lookout
+2 Glory-Bound Initiate
+3 Hamlet Captain
+2 Heron's Grace Champion
+2 Intrepid Provisioner
+1 Perilous Myr
+2 Perimeter Sergeant
+4 Precinct Captain
+1 South Pole Voyager
+2 Spider-Slayer, Hatred Honed
+2 Spinewoods Paladin
+1 Swift Reckoning
+2 Veteran Cathar
+4 Brushland
+2 Forest
+11 Plains
+4 Sunpetal Grove
+2 Vigorbloom Annex

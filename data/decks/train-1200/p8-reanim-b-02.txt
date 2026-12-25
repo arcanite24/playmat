@@ -1,0 +1,19 @@
+# name: Train1200 p8-reanim-b-02
+# archetype: reanimator
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Cavalier of Night
+2 Diresight
+3 Forum Necroscribe
+3 Grim Reaper, Lethal Legionnaire
+4 Liliana, Death's Majesty
+3 Live or Die
+3 Rat King, Verminister
+1 Razaketh, the Foulblooded
+2 Resistance Is Futile
+4 Risky Research
+2 Terror of Towashi
+2 The Echoverse Fulcrum
+4 Vilis, Broker of Blood
+1 Wailing Ghoul
+25 Swamp

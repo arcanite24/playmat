@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-rg-aggro-04
+# archetype: limited_aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Automated Artificer
+1 Flaxen Intruder
+1 Gallia of the Endless Dance
+1 Gnarlwood Dryad
+1 Gnoll Hunter
+1 HYDRA Assault Robot
+1 Horta
+1 Howlpack Wolf
+1 Kessig Flamebreather
+1 Magmatic Sprinter
+2 Raging Regisaur
+2 Raphael, Tough Turtle
+1 Ravenous Baloth
+2 Reckless Fireweaver
+2 Root Out
+2 Sarkhan's Unsealing
+1 Saryth, the Viper's Fang
+1 Sawblade Scamp
+1 Screaming Nemesis
+2 Searing Spear
+1 Shopkeeper's Bane
+1 Siege Smash
+1 Slavering Branchsnapper
+2 Snapping Gnarlid
+2 Thunder Strike
+2 Uncle Iroh
+1 War-Trained Slasher
+1 Wolf Strike
+1 Copperline Gorge
+7 Forest
+2 Karplusan Forest
+11 Mountain
+2 Rootbound Crag

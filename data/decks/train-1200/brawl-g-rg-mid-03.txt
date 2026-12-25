@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rg-mid-03
+# archetype: brawl_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Basalt Ravager
+1 Beastbond Outcaster
+1 Bloodcrazed Neonate
+1 Bloodlust Inciter
+1 Bow of Nylea
+1 Bristlepack Sentry
+1 Brittle Effigy
+1 Challenger Troll
+1 Charging Tuskodon
+1 Crumble to Dust
+1 Dawn's Light Archer
+1 Decoction Module
+1 Druid of Horns
+1 Galactic Wayfarer
+1 Gilded Goose
+1 Gladiolus Amicitia
+1 Joraga Invocation
+1 Kodama of the West Tree
+1 Korozda Monitor
+1 Kraul Harpooner
+1 Lacerate Flesh
+1 Mage Tower Referee
+1 Magebane Lizard
+1 Prophetic Ravings
+1 Redcap Raiders
+1 Rubble Rouser
+1 Soul-Guide Lantern
+1 Sting-Slinger
+1 Summon: Titan
+1 Tanglespan Lookout
+1 Tyrranax Atrocity
+1 Virtue of Courage
+1 Vivien's Grizzly
+1 Wandertale Mentor
+1 Woodland Champion
+1 Bleeding Woods
+1 Bristling Backwoods
+1 Cinder Glade
+1 Copperline Gorge
+11 Forest
+1 Karplusan Forest
+5 Mountain
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground
+1 Timber Gorge

@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-gur-05
+# archetype: bigmana_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Cavern Stomper
+1 Chain Reaction
+4 Constrictor Sage
+3 Draconic Disciple
+4 Fractal Mascot
+3 Hypothesizzle
+1 Leafkin Avenger
+4 Oblivious Bookworm
+2 Plundering Pirate
+3 Sanar, Unfinished Genius
+1 Survey the Wreckage
+2 Temur Banner
+2 Three Tree Mascot
+2 Waylaying Pirates
+4 Botanical Sanctum
+2 Forest
+4 Frontier Bivouac
+4 Island
+4 Ketria Triome
+6 Mountain
+2 Transformative Commons

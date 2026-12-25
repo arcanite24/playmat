@@ -1,0 +1,25 @@
+# name: Train1200 tri-wub-gowide-03
+# archetype: gowide
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aang, Swift Savior
+4 Dennick, Pious Apprentice
+2 Dreg Recycler
+4 Evangel of Synthesis
+4 Huatli's Snubhorn
+2 Knight of Dusk's Shadow
+2 Liliana, the Last Hope
+4 Mourner's Surprise
+4 Spider-UK
+2 Sun Sentinel
+1 Teferi, Temporal Pilgrim
+2 Thraxodemon
+1 Woe Strider
+2 You Come to a River
+2 Arcane Sanctum
+4 Great Arashin City
+5 Island
+4 Isolated Chapel
+4 Meticulous Commons
+2 Plains
+1 Swamp

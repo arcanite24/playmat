@@ -1,0 +1,28 @@
+# name: Train1200 tri-ubr-control-11
+# archetype: control
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ares, God of War
+1 Cleansing Wildfire
+2 Coerced Confession
+1 Cosmos Charger
+3 Cruelty of the Sith
+2 Dimir Charm
+3 Flame Lash
+2 Gravelighter
+2 Hive Mind Coprocessor
+3 Ogre Chitterlord
+1 Reject
+2 Roil Eruption
+3 Searing Barb
+2 Sokenzan Smelter
+3 The Royal Scions
+1 Touch of the Void
+1 Villainous Wrath
+4 Badlands
+4 Crosis's Catacombs
+4 Dragonskull Summit
+2 Haunted Ridge
+4 Island
+6 Mountain
+2 Swamp

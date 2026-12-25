@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-wu-aggro-02
+# archetype: brawl_aggro
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acrobatic Maneuver
+1 Arrester's Admonition
+1 Attentive Skywarden
+1 Bane's Invoker
+1 Battlewise Hoplite
+1 Benevolent Bodyguard
+1 Biblioplex Kraken
+1 Complex Automaton
+1 Deft Duelist
+1 Devoted Grafkeeper
+1 Devout Monk
+1 Dour Port-Mage
+1 Dragon Hunter
+1 Earth Kingdom Jailer
+1 Expendable Lackey
+1 Flight-Deck Coordinator
+1 Gran-Gran
+1 Griffnaut Tracker
+1 Herald of Anafenza
+1 Knight Luminary
+1 Knight of the Tusk
+1 Lightshield Parry
+1 Lunarch Veteran
+1 Mental Modulation
+1 Midnight Guard
+1 Militant Inquisitor
+1 Monument to Endurance
+1 Paranormal Analyst
+1 Perilous Myr
+1 Raffine's Informant
+1 Relic Seeker
+1 Silumgar Spell-Eater
+1 Smite
+1 Spellbook Seeker
+1 Tazeem Raptor
+1 Tolarian Geyser
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Fortified Beachhead
+1 Glacial Fortress
+3 Island
+12 Plains
+1 Prairie Stream
+1 Seachrome Coast
+1 Sharlayan, Nation of Scholars

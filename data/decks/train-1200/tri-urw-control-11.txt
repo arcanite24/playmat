@@ -1,0 +1,23 @@
+# name: Train1200 tri-urw-control-11
+# archetype: control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Blood Hypnotist
+3 Chandra's Fury
+2 Concerted Defense
+2 Harsh Mentor
+4 Ill-Timed Explosion
+4 Open Fire
+2 Sabertooth Outrider
+3 Sontaran General
+4 Statute of Denial
+2 Stockman, Mad Fly-entist
+2 Vibrant Outburst
+3 Weapons Manufacturing
+2 Island
+8 Mountain
+4 Peculiar Lighthouse
+2 Plains
+4 Shivan Reef
+4 Spirebluff Canal
+2 Stormcarved Coast

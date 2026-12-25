@@ -1,0 +1,40 @@
+# name: Train1200 lim-t-gur-aggro-01
+# archetype: limited_aggro
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aftershock
+1 Afterthought Sentry
+1 Arbalest Engineers
+1 Beluna Grandsquall
+2 Biomathematician
+1 Bruce Banner
+1 Compelled Duel
+1 Cragplate Baloth
+1 Cut In
+2 Daring Buccaneer
+1 Deeproot Warrior
+1 Dragon Whisperer
+1 Drannith Stinger
+1 Eidolon of the Great Revel
+1 Gigantic Big Bear
+1 Incendiary Flow
+2 Itzquinth, Firstborn of Gishath
+1 Maelstrom Artisan
+1 Oculus Whelp
+1 Peak Eruption
+1 Roadside Blowout
+1 Rydia, Summoner of Mist
+1 Shrapnel Slinger
+2 Sokenzan Smelter
+1 Tatyova, Steward of Tides
+2 Tunnel Surveyor
+1 Weapons Manufacturing
+2 Witch's Web
+2 Wolverine, Fierce Fighter
+2 Bleeding Woods
+2 Cinder Glade
+3 Forest
+5 Island
+2 Karplusan Forest
+7 Mountain
+2 Rootbound Crag

@@ -1,0 +1,39 @@
+# name: Train1200 p8-lim-ramp-gur-20
+# archetype: limited_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Atarka Monument
+1 Blazing Rootwalla
+1 Capture
+1 Careless Celebrant
+1 Coastal Discovery
+1 Deliberate
+1 Fiery Temper
+2 Greater Sandwurm
+1 Halimar Tidecaller
+2 Hazoret the Fervent
+1 Izzet Keyrune
+1 Ketria Crystal
+2 Khan, Despot by Design
+2 Nezahal, Primal Tide
+1 Obliterating Bolt
+2 Open Fire
+1 Quirion Beastcaller
+2 Ral's Staticaster
+1 Reservoir Kraken
+1 Roving Actuator
+2 Siegebreaker Giant
+1 Thopter Mechanic
+1 Vastlands Scavenger
+2 Verdant Automaton
+1 Vizier of the Menagerie
+1 Volo, Guide to Monsters
+1 Voracious Wurm
+4 Forest
+2 Frontier Bivouac
+3 Island
+2 Ketria Triome
+8 Mountain
+2 Peculiar Lighthouse
+2 Shivan Reef
+2 Terramorphic Expanse

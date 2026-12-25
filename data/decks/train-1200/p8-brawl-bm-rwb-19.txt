@@ -1,0 +1,55 @@
+# name: Train1200 p8-brawl-bm-rwb-19
+# archetype: brawl_bigmana
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agent 13, Sharon Carter
+1 Ambush Party
+1 Aven Battle Priest
+1 Axegrinder Giant
+1 Boros Battleshaper
+1 Boros Recruit
+1 Chandra, Fire of Kaladesh
+1 Circle of Confinement
+1 Crash and Burn
+1 Deafening Clarion
+1 Demon's Grasp
+1 Djeru and Hazoret
+1 Flick a Coin
+1 Foundry Champion
+1 Fugitive Listener
+1 Gleaming Splendor
+1 Goblin Roughrider
+1 Hand of Silumgar
+1 Hedron Archive
+1 Hero in Training
+1 Irreverent Revelers
+1 Mardu Banner
+1 Mardu Devotee
+1 Martyr of Sands
+1 Minotaur Abomination
+1 Rakdos Cluestone
+1 Ready to Rumble
+1 Relentless Rats
+1 Runed Servitor
+1 Swaggering Corsair
+1 Syr Gwyn, Hero of Ashvale
+1 The Neutrinos
+1 Thoughtrender Lamia
+1 Towering Thunderfist
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Dragonskull Summit
+1 Inspiring Vantage
+4 Mountain
+1 Nomad Outpost
+2 Plains
+1 Raucous Carnival
+1 Razortrap Gorge
+1 Sacred Foundry
+1 Savai Triome
+1 Sunbaked Canyon
+1 Sundown Pass
+6 Swamp
+1 Unexplored Territory

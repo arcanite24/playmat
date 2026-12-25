@@ -1,0 +1,19 @@
+# name: Train1200 p8-angels-w-01
+# archetype: tribal_big (Angel)
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Angel of Sanctions
+2 Boon-Bringer Valkyrie
+3 Bruna, the Fading Light
+2 Command Decision
+4 Court Cleric
+2 Expedition Healer
+4 Gisela, the Broken Blade
+2 Herald of Serra
+2 Inspiring Overseer
+3 Redrock Sentinel
+2 Righteous Valkyrie
+1 Shepherd of Heroes
+2 Valkyrie Harbinger
+2 Wojek Investigator
+25 Plains

@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-br-ctrl-12
+# archetype: limited_ctrl
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Academic Dispute
+1 Brimstone Volley
+1 Case of the Crimson Pulse
+1 Casey Jones, Back Alley Brute
+1 Chandra's Flame Wave
+1 Cinder Strike
+1 Corpse Explosion
+2 Dark Matter Manipulator
+2 Demanding Dragon
+2 Demon Bolt
+1 Dismember
+1 Douse in Gloom
+1 Elder Auntie
+1 Embodiment of Fury
+1 Forgeborn Oreads
+1 Gargadon
+2 Magic Pot
+1 Misty Knight, Hero for Hire
+1 Olivia, Mobilized for War
+1 Purphoros, God of the Forge
+1 Salt Road Skirmish
+2 Samut, Hazoret's Champion
+1 Sandworm
+1 Steel Hellkite
+1 Taborax, Hope's Demise
+1 Upriser Renegade
+2 Vindictive Warden
+1 Wedding Security
+1 Zhao, Ruthless Admiral
+2 Blackcleave Cliffs
+15 Mountain
+1 Razortrap Gorge
+2 Smoldering Marsh
+5 Swamp

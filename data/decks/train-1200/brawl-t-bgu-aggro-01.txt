@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-bgu-aggro-01
+# archetype: brawl_aggro
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agony Warp
+1 Applied Biomancy
+1 Archmage Emeritus
+1 Assassin Gauntlet
+1 Bastion of Remembrance
+1 Blood Tithe
+1 Bog-Strider Ash
+1 Chief Engineer
+1 Crosstown Courier
+1 Darklight Phoenix
+1 Deathgorge Scavenger
+1 Deeptread Merrow
+1 Defiant Elf
+1 Devourer of Memory
+1 Drakewing Krasis
+1 Dukhara Peafowl
+1 Duskmantle Guildmage
+1 Elusive Otter
+1 Fangkeeper's Familiar
+1 Fathom Feeder
+1 Forsaken Miner
+1 Hellish Sideswipe
+1 Kiora, Sovereign of the Deep
+1 Kitesail Corsair
+1 Krydle of Baldur's Gate
+1 Novice Dissector
+1 Pharika's Chosen
+1 Qarsi Sadist
+1 Riding the Dilu Horse
+1 Shoal Kraken
+1 Steamcore Scholar
+1 Taken by Nightmares
+1 The Master of Lake-town
+1 Tuskguard Captain
+1 Venom Connoisseur
+1 Wildborn Preserver
+1 Botanical Sanctum
+1 Darkslick Shores
+1 Dreamroot Cascade
+1 Drowned Catacomb
+2 Forest
+1 Formidable Commons
+5 Island
+1 Murky Sewer
+1 Opulent Palace
+1 Overgrown Tomb
+1 Shipwreck Marsh
+1 Strangled Cemetery
+1 Sunken Hollow
+4 Swamp
+1 Underground River
+1 Zagoth Triome

@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-gur-aggro-01
+# archetype: brawl_aggro
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agate Instigator
+1 Avalanche Tusker
+1 Betrayer's Bargain
+1 Blightwidow
+1 Blitz Automaton
+1 Blood Petal Celebrant
+1 Bloodfray Giant
+1 Bristlebane Battler
+1 Canyon Wildcat
+1 Clutch of Currents
+1 Electrickery
+1 Firebending Lesson
+1 Frostpeak Yeti
+1 Gingerbrute
+1 Goblin Bombardment
+1 Hearthborn Battler
+1 Igneous Inspiration
+1 Impetuous Sunchaser
+1 Initiate's Companion
+1 Kessig Forgemaster
+1 Kheru Spellsnatcher
+1 Loathsome Chimera
+1 Loch Dragon
+1 Mardu Scout
+1 Mischievous Chimera
+1 Opal Lake Gatekeepers
+1 Press for Answers
+1 Prismari Apprentice
+1 Quicksilver, Brash Blur
+1 Repository Skaab
+1 Savage Surge
+1 Scrapshooter
+1 Stormkeld Prowler
+1 Tome Anima
+1 Torch Courier
+1 Triskaidekaphile
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+2 Forest
+1 Frontier Bivouac
+3 Island
+1 Ketria Triome
+6 Mountain
+1 Peculiar Lighthouse
+1 Rockfall Vale
+1 Rootbound Crag
+1 Shivan Reef
+1 Spirebluff Canal
+1 Stomping Ground
+1 Stormcarved Coast
+1 Sulfur Falls

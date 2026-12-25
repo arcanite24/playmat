@@ -1,0 +1,27 @@
+# name: Train1200 p8-dragons-rwb-02
+# archetype: tribal_big (Dragon)
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alabaster Dragon
+2 Aphotic Wisps
+1 Citywide Bust
+3 General Kudro of Drannith
+1 Kor Sky Climber
+3 Mardu Banner
+2 Munda, Ambush Leader
+3 Murderous Cut
+3 Neriv, Heart of the Storm
+1 Northern Air Temple
+4 Shattered Acolyte
+2 Shieldhide Dragon
+2 Skarrgan Hellkite
+2 Sunscorch Regent
+2 Vindictive Warden
+2 Wayward Servant
+3 Isolated Chapel
+2 Mountain
+4 Neglected Manor
+4 Nomad Outpost
+7 Plains
+3 Savai Triome
+2 Swamp

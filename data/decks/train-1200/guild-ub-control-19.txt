@@ -1,0 +1,25 @@
+# name: Train1200 guild-ub-control-19
+# archetype: control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Biting-Palm Ninja
+3 Coerced Confession
+2 Dalek Squadron
+2 Downwind Ambusher
+3 Failed Inspection
+1 Hornswoggle
+1 Jace, Cunning Castaway
+2 Jwari Disruption
+3 Kaito Shizuki
+3 Kothophed, Soul Hoarder
+3 Ritual of the Returned
+3 Rotten Reunion
+2 Shadowborn Demon
+3 Splash Portal
+2 The Ancient One
+1 Urza's Command
+4 Darkslick Shores
+2 Drowned Catacomb
+6 Island
+9 Swamp
+4 Underground River

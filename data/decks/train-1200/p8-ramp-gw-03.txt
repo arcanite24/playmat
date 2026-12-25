@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-gw-03
+# archetype: bigmana_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bandage
+2 Brigone, Soldier of Meletis
+2 Dance of the Tumbleweeds
+2 Faerie Guidemother
+4 Ghalta and Mavren
+1 Gideon's Battle Cry
+4 Opaline Unicorn
+4 Pictures of Spider-Man
+1 Priest of Ancient Lore
+1 Rune of Sustenance
+4 Shepherd of the Clouds
+2 Stasis Snare
+2 Stonehorn Chanter
+2 Sunder the Gateway
+2 Tend the Sprigs
+2 Canopy Vista
+4 Etched Cornfield
+3 Forest
+4 Horizon Canopy
+13 Plains

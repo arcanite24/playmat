@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-rw-aggro-01
+# archetype: brawl_aggro
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Baird, Argivian Recruiter
+1 Blistering Firecat
+1 Boros Reckoner
+1 Bucky Barnes, Eager Ally
+1 Chained to the Rocks
+1 Champion of the Clachan
+1 Chapel Geist
+1 Charging Strifeknight
+1 Dinotomaton
+1 Fireblade Charger
+1 Fresh-Faced Recruit
+1 Gallant Fowlknight
+1 Grand Abolisher
+1 Harried Artisan
+1 Heartflame Duelist
+1 Hellkite Punisher
+1 Hewed Stone Retainers
+1 Hopeful Initiate
+1 Insolent Neonate
+1 Jessica Jones, Private Eye
+1 Light 'Em Up
+1 Martyr of Sands
+1 Oswald Fiddlebender
+1 Phalanx Tactics
+1 Playful Shove
+1 Rotisserie Elemental
+1 Sacred Fire
+1 Simian Sling
+1 Steadfast Paladin
+1 Steward of Solidarity
+1 Sungrace Pegasus
+1 Thunderous Orator
+1 Towering Thunderfist
+1 Urabrask, Heretic Praetor
+1 Warcry Phoenix
+1 Warleader's Helix
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Inspiring Vantage
+8 Mountain
+7 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

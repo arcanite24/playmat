@@ -1,0 +1,26 @@
+# name: Train1200 tri-brg-midrange-08
+# archetype: midrange
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Centaur Archer
+4 Creeperhulk
+2 Excavation Explosion
+1 Fanatic of Xenagos
+2 Feral Maaka
+1 Greed's Gambit
+3 Gruul Locket
+1 Moonrager's Slash
+2 Pharika, God of Affliction
+4 Planetary Patrol
+4 Precision Bolt
+4 Sunder Shaman
+2 The Vision
+2 Warren Torchmaster
+1 Zariel, Archduke of Avernus
+4 Cinder Glade
+4 Copperline Gorge
+4 Darigaaz's Caldera
+2 Forest
+2 Karplusan Forest
+6 Mountain
+2 Swamp

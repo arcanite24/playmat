@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-gu-09
+# archetype: landfall
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Barbed Sextant
+3 Bow of Nylea
+3 Canopy Baloth
+2 Captain Kathryn Janeway
+2 Chromatic Sphere
+2 Cunning Survivor
+3 Errant Ephemeron
+3 Kellan, Inquisitive Prodigy
+4 Molt Tender
+2 Pinion Feast
+2 Return from the Wilds
+2 Sharp-Eyed Rookie
+1 Thopter Spy Network
+2 Wiccan, Rising Magician
+2 Wild Ceratok
+4 Dreamroot Cascade
+10 Forest
+2 Island
+4 Lakeside Shack
+3 Riveteers Overlook
+2 Yavimaya Coast

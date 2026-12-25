@@ -1,0 +1,19 @@
+# name: Train1200 mono-u-tempo-04
+# archetype: tempo
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Abhorrent Oculus
+2 Cobbled Lancer
+2 Drake Hatcher
+2 Eidolon of Philosophy
+3 Elaborate Firecannon
+3 Exclude
+1 Geistwave
+2 Jace, the Perfected Mind
+3 Mu Yanling, Sky Dancer
+4 Oracle of Tragedy
+3 Picklock Prankster
+3 Scatter Arc
+2 Skycoach Conductor
+4 Startle
+22 Island

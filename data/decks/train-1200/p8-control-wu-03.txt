@@ -1,0 +1,23 @@
+# name: Train1200 p8-control-wu-03
+# archetype: hard_control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Admiral's Order
+2 Bard, King of Dale
+2 Blessed Hippogriff
+3 Callous Dismissal
+2 Damning Verdict
+4 Dispelling Exhale
+2 Flip the Switch
+2 Gathering Throng
+3 Goldmane Griffin
+2 Mischievous Catgeist
+2 Ominous Parcel
+2 Restore the Peace
+4 Sunder the Gateway
+4 The Spirit Oasis
+4 Cloudcrest Lake
+4 Fortified Beachhead
+7 Island
+8 Plains
+2 Prairie Stream

@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-wu-ctrl-07
+# archetype: brawl_ctrl
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agent of Kotis
+1 Ambush Paratrooper
+1 Angel of Sanctions
+1 Arashin Foremost
+1 Artificer's Epiphany
+1 Aven Mindcensor
+1 Cavalier of Dawn
+1 Cid, Freeflier Pilot
+1 Cyclonic Rift
+1 Dazzling Denial
+1 Didn't Say Please
+1 Dimensional Exile
+1 Erase
+1 Ertai's Scorn
+1 Expose to Daylight
+1 Falcon, Winged Wonder
+1 Frostfist Strider
+1 Hammers of Moradin
+1 Hieromancer's Cage
+1 Insidious Will
+1 Kemba, Kha Enduring
+1 Kraken of the Straits
+1 Linvala, Shield of Sea Gate
+1 Moogles' Valor
+1 Ominous Sphinx
+1 Planar Outburst
+1 Quick Study
+1 Resculpt
+1 River Darter
+1 Sage's Row Denizen
+1 Supreme Verdict
+1 Swallow Whole
+1 Take Inventory
+1 Umara Wizard
+1 Wing Commando
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Boreal Shelf
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Fortified Beachhead
+1 Glacial Fortress
+8 Island
+8 Plains
+1 Prairie Stream
+1 Seachrome Coast

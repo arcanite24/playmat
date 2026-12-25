@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-bg-09
+# archetype: reanimator
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Blood Curdle
+2 Bond of Revival
+2 Circle of the Land Druid
+3 Colossus of Akros
+2 Copper Host Crusher
+1 Extinction Event
+2 Gorging Vulture
+2 Leaves from the Vine
+2 Nyx Weaver
+3 Soul of Innistrad
+4 The Soul Stone
+2 Twilight Diviner
+3 Underworld Sentinel
+4 Wild Hypothesis
+3 Forest
+4 Llanowar Wastes
+4 Overgrown Tomb
+2 Strangled Cemetery
+12 Swamp

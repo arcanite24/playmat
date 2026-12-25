@@ -1,0 +1,25 @@
+# name: Train1200 tri-rwb-midrange-04
+# archetype: midrange
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Chandra's Magmutt
+2 Dragonmaster Outcast
+2 Drogskol Infantry
+4 Dual Shot
+3 Jaded Sell-Sword
+2 Kargan Warleader
+1 Mardu Charm
+3 Ripchain Razorkin
+3 Searing Blaze
+4 Spider-Gwen, Free Spirit
+4 Syr Gwyn, Hero of Ashvale
+2 The Master of Lake-town
+2 Thunder of Unity
+2 Timid Shieldbearer
+4 Blackcleave Cliffs
+2 Dalkovan Encampment
+6 Mountain
+2 Plains
+4 Sunbaked Canyon
+4 Sundown Pass
+2 Swamp

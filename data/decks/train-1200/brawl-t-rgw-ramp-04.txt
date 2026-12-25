@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-rgw-ramp-04
+# archetype: brawl_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bonded Herdbeast
+1 Boros Reckoner
+1 Chandra, Torch of Defiance
+1 Cleanup Crew
+1 Cleveland Booker, Empath
+1 Colossus of the Blood Age
+1 Culber and Stamets, Star-Crossed
+1 Demon Bolt
+1 Elvish Reclaimer
+1 Explore
+1 Flame-Blessed Bolt
+1 Freestrider Commando
+1 Gangly Stompling
+1 Gladehart Cavalry
+1 Goblin Smuggler
+1 Golden Hind
+1 Gruul Cluestone
+1 Gruul Locket
+1 Healing Hands
+1 Hugs, Grisly Guardian
+1 Kogla and Yidaro
+1 Lay Down Arms
+1 Noggle Robber
+1 Phylath, World Sculptor
+1 Pillar of Origins
+1 Prizefight
+1 Riot Control
+1 Rok-Tahk, Budding Scientist
+1 Sarinth Greatwurm
+1 Spider-Girl, Legacy Hero
+1 Spiked Pit Trap
+1 Sunstar Expansionist
+1 Tireless Tracker
+1 Troop of Ponies
+1 Twinmaw Stormbrood
+1 Bleeding Woods
+1 Brushland
+1 Canopy Vista
+1 Cinder Glade
+1 Copperline Gorge
+1 Etched Cornfield
+5 Forest
+1 Jetmir's Garden
+1 Karplusan Forest
+4 Mountain
+2 Plains
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground
+1 Sunpetal Grove
+1 Unexplored Territory
+1 Vigorbloom Annex

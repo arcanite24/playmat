@@ -1,0 +1,20 @@
+# name: Train1200 p8-dragons-r-03
+# archetype: tribal_big (Dragon)
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Avaricious Dragon
+1 Boil
+1 Dragon's Approach
+2 Dragonstorm Globe
+3 Furnace Whelp
+1 Hellkite Punisher
+2 Ondu Champion
+1 Piggy Bank
+2 Planetary Bombardment
+4 Scourge of Valkas
+3 Smoldering Efreet
+4 Sparktongue Dragon
+3 Terror of the Peaks
+3 Verix Bladewing
+3 Wingnut, Bat on the Belfry
+25 Mountain

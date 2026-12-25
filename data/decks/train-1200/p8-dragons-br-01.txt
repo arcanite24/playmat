@@ -1,0 +1,23 @@
+# name: Train1200 p8-dragons-br-01
+# archetype: tribal_big (Dragon)
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Acid-Spewer Dragon
+4 Belle of the Brawl
+4 Bladewing the Risen
+3 Boggart Cursecrafter
+3 Bolg's Company
+2 Bone Devourer
+1 Corpse Explosion
+2 Fathom Fleet Boarder
+1 Ghitu Slinger
+3 Grim Lavamancer
+2 Immersturm Predator
+3 Persistent Marshstalker
+1 Rakdos Charm
+2 Succumb to Temptation
+4 Cinder Marsh
+4 Haunted Ridge
+3 Mountain
+2 Smoldering Marsh
+12 Swamp

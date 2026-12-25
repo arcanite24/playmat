@@ -1,0 +1,26 @@
+# name: Train1200 tri-brg-midrange-04
+# archetype: midrange
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bebop & Rocksteady
+3 Cabal Evangel
+3 Dal R'El, Augment Orphan
+1 Deep-Slumber Titan
+1 Direct Current
+3 Dreg Mangler
+1 Eddie Brock
+1 End the Festivities
+1 Gallia of the Endless Dance
+2 Meria, Scholar of Antiquity
+4 Molten Nursery
+3 Play with Fire
+4 Quartzwood Crasher
+4 Spider Manifestation
+3 Titania, Rugged Rumbler
+4 Cinder Glade
+4 Darigaaz's Caldera
+1 Forest
+5 Mountain
+2 Rootbound Crag
+4 Stomping Ground
+3 Swamp

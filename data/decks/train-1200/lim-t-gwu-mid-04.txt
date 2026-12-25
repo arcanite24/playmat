@@ -1,0 +1,40 @@
+# name: Train1200 lim-t-gwu-mid-04
+# archetype: limited_mid
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerial Predation
+2 Ambush Viper
+1 Argothian Opportunist
+1 Balamb T-Rexaur
+2 Blade Banish
+1 Brave Brawler
+1 Cat-Owl
+1 Chitinous Graspling
+1 Cloudcrown Oak
+1 Collective Resistance
+1 Court Cleric
+1 Dragon Sniper
+1 Dromoka, the Eternal
+2 Elfhame Wurm
+1 Emmara, Soul of the Accord
+1 Gigantoad
+1 Glimmerbell
+1 Heron of Hope
+2 Hope Estheim
+1 Hussar Patrol
+1 Justice, Vance Astrovik
+1 Luminous Broodmoth
+2 Oasis Gardener
+2 Parhelion Patrol
+2 Radical Idea
+1 Revelation of Power
+1 Species Gorger
+1 Stone by Sunlight
+1 Thwip!
+2 Brushland
+2 Canopy Vista
+2 Etched Cornfield
+4 Forest
+2 Grove of the Guardian
+7 Island
+5 Plains

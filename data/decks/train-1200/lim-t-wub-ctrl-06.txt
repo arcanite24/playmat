@@ -1,0 +1,42 @@
+# name: Train1200 lim-t-wub-ctrl-06
+# archetype: limited_ctrl
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Athreos, God of Passage
+1 Automated Warfare System
+1 Bladed Ambassador
+1 Boomerang
+1 Cloud Elemental
+1 Collation Trimatrix
+1 Consul's Lieutenant
+1 Death Pulse
+1 Deceive the Messenger
+1 Dovin's Veto
+1 Dragoon's Wyvern
+1 Eldrazi Skyspawner
+1 Fading Hope
+1 Fear of Infinity
+1 Feral Abomination
+1 Flexible Waterbender
+1 Harbinger of the Tides
+1 Hemmer, Fixing What Is Broken
+1 Horribly Awry
+2 Hound of the Farbogs
+1 Imperial Subduer
+1 Myrel, Shield of Argive
+1 Niambi, Esteemed Speaker
+1 Opt
+1 Pestilent Spirit
+2 Ruthless Deathfang
+2 Silverflame Ritual
+1 Spider-Man Noir
+1 Swords to Plowshares
+2 Taken by Nightmares
+1 Volshe Tideturner
+2 Abandoned Campground
+2 Arcane Sanctum
+7 Island
+4 Plains
+2 Raffine's Tower
+2 Sunken Hollow
+6 Swamp

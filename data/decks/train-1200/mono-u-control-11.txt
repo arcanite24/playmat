@@ -1,0 +1,18 @@
+# name: Train1200 mono-u-control-11
+# archetype: control
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Asinine Antics
+2 Chainbreaker
+2 Consider the Prime Directive
+2 Curator of Mysteries
+3 Glen Elendra Guardian
+3 Iymrith, Desert Doom
+2 Jace, Cunning Castaway
+4 Jace, the Perfected Mind
+2 Knightfisher
+2 Siren's Ruse
+4 Statute of Denial
+3 Take the Fall
+2 Tezzeret, Artifice Master
+26 Island

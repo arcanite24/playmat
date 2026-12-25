@@ -1,0 +1,27 @@
+# name: Train1200 tri-wbg-midrange-04
+# archetype: midrange
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abzan Charm
+1 Archers' Parapet
+2 Betor, Kin to All
+2 Centaur Healer
+3 Conciliator's Duelist
+4 Deathcap Cultivator
+4 Fracture
+2 Herald of Anguish
+2 Hero of Precinct One
+2 Jecht, Reluctant Guardian
+3 Kraven the Hunter
+2 Malamet Brawler
+2 Morkrut Behemoth
+2 Reluctant Dounguard
+1 Scorpion's Sting
+2 Thalia and The Gitrog Monster
+4 Caves of Koilos
+6 Forest
+2 Isolated Chapel
+4 Neglected Manor
+2 Plains
+4 Sandsteppe Citadel
+2 Swamp

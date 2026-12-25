@@ -1,0 +1,41 @@
+# name: Train1200 lim-t-wbg-aggro-01
+# archetype: limited_aggro
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Armored Pegasus
+1 Belbe's Percher
+1 Boot Nipper
+1 Built to Last
+2 Citadel Castellan
+2 Devkarin Dissident
+1 Eye Gouge
+1 Fear of Lost Teeth
+1 Felothar, Dawn of the Abzan
+1 Flare of Faith
+1 Gift of Growth
+1 Harvesttide Sentry
+1 Hooded Blightfang
+1 Insatiable Hemophage
+1 Koma's Faithful
+1 Morlun, Devourer of Spiders
+1 Nezumi Linkbreaker
+2 Not on My Watch
+1 Paladin of Predation
+1 Rankle, Master of Pranks
+1 Renegade Rallier
+1 Skirmish Rhino
+1 Spider-Slayer, Hatred Honed
+1 Teething Wurmlet
+2 Torens, Fist of the Angels
+2 Vanguard of the Rose
+2 Vicious Offering
+1 Voice of Resurgence
+1 Vona, Butcher of Magan
+1 Wretched Doll
+8 Forest
+2 Meticulous Commons
+2 Neglected Manor
+3 Plains
+2 Sandsteppe Citadel
+2 Shattered Sanctum
+4 Swamp

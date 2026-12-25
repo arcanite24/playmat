@@ -1,0 +1,24 @@
+# name: Train1200 tribal-rw-human-01
+# archetype: tribal (Human)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Alpine Guide
+3 Benalish Honor Guard
+2 Beskir Shieldmate
+3 Coppercoat Vanguard
+3 Dog Walker
+1 Farid, Enterprising Salvager
+2 Fire Nation Cadets
+3 Grand Ball Guest
+2 Grim Lavamancer
+1 Heartflame Duelist
+4 Monica Rambeau
+2 Titan of Eternal Fire
+4 Wartime Protestors
+3 Weaver of Lightning
+1 Whirling Strike
+4 Battlefield Forge
+4 Dalkovan Encampment
+2 Inspiring Vantage
+9 Mountain
+4 Plains

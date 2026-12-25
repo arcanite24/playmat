@@ -1,0 +1,24 @@
+# name: Train1200 guild-wb-gowide-06
+# archetype: gowide
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Abnormal Endurance
+4 Beckon Apparition
+4 Chief of the Scale
+4 Concordia Pegasus
+2 Famished Paladin
+4 Fear of Surveillance
+1 Masterful Flourish
+2 Panicked Bystander
+2 Serene Steward
+1 Silverquill Charm
+4 Taborax, Hope's Demise
+4 Tomik, Wielder of Law
+1 Trading Post
+2 Treacherous Greed
+1 Zoraline, Cosmos Caller
+2 Concealed Courtyard
+4 Meticulous Commons
+8 Plains
+4 Shattered Sanctum
+3 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 p8-reanim-wb-05
+# archetype: reanimator
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ajani, Adversary of Tyrants
+2 Ashen Rider
+2 Breaker of Armies
+3 Corroding Dragonstorm
+1 Deathcap Marionette
+2 Greasefang, Okiba Boss
+3 Orzhov Charm
+1 Path of Peril
+1 Season of the Burrow
+3 Silverquill Command
+4 Slumbering Walker
+2 Smuggler's Copter
+2 Sorin, Vengeful Bloodlord
+3 Tymaret Calls the Dead
+3 Zoraline, Cosmos Caller
+2 Concealed Courtyard
+4 Meticulous Commons
+4 Neglected Manor
+9 Plains
+6 Swamp

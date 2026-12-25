@@ -1,0 +1,25 @@
+# name: Train1200 guild-rw-midrange-12
+# archetype: midrange
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Black Panther, Claws of Bast
+2 Chain Lightning
+1 Depala, Pilot Exemplar
+2 Gila Courser
+4 Idol of the Deep King
+3 Magmatic Hellkite
+1 Molten Vortex
+1 Plasma Cascade
+4 Red Hulk
+3 Rile
+1 Sarkhan's Dragonfire
+4 Sentinel Sliver
+1 Tectonic Hazard
+1 Whiskerquill Scribe
+2 Wild Pack Squad
+3 Zookeeper Mechan
+4 Battlefield Forge
+2 Clifftop Retreat
+4 Dalkovan Encampment
+11 Mountain
+2 Plains

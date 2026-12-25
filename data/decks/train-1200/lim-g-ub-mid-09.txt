@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-ub-mid-09
+# archetype: limited_mid
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 A Good Day to Die
+2 Abyssal Harvester
+1 Arisen Gorgon
+2 Ashnod, Flesh Mechanist
+2 Brittle Effigy
+2 Bushmeat Poacher
+1 Demonic Gifts
+2 Dirgur Island Dragon
+1 Gravewaker
+1 Grotesque Demise
+2 Highborn Vampire
+1 Kaito Shizuki
+1 Kingpin's Enforcers
+1 Merfolk Cave-Diver
+2 Moon-Circuit Hacker
+1 Nightdrinker Moroii
+1 Oko's Accomplices
+1 Pile On
+1 Pursued Whale
+1 Reenact the Crime
+1 Sharding Sphinx
+1 Teferi, Master of Time
+1 Thornbow Archer
+1 Ugin's Construct
+1 Undercity Necrolisk
+2 Wight
+2 Wishful Merfolk
+7 Island
+2 Murky Sewer
+2 Sunken Hollow
+12 Swamp
+1 Underground River

@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-wub-03
+# archetype: reanimator
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abiding Grace
+2 Anti-Venom, Horrifying Healer
+3 Brine Giant
+4 Dakkon, Shadow Slayer
+1 Furtive Courier
+2 House Guildmage
+4 Keen Buccaneer
+3 Lotleth Giant
+2 Ojutai's Command
+1 Pirate Hat
+3 Qiqirn Merchant
+2 Rangers' Refueler
+2 Shimmer Dragon
+2 The Modern Age
+3 Vohar, Vodalian Desecrator
+2 Abandoned Campground
+4 Arcane Sanctum
+7 Island
+2 Plains
+4 Prairie Stream
+4 Raffine's Tower
+2 Swamp

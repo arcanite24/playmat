@@ -1,0 +1,41 @@
+# name: Train1200 lim-t-wub-aggro-01
+# archetype: limited_aggro
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerial Boost
+1 Ajani's Presence
+1 Alaborn Grenadier
+1 Arcanist's Owl
+1 Azorius First-Wing
+1 Burrog Befuddler
+1 Canyon Vaulter
+1 Compelling Deterrence
+2 Conciliator's Duelist
+1 Cruel Feeding
+1 Dakkon, Shadow Slayer
+2 Dhund Operative
+1 Duskmantle Seer
+1 Emet-Selch, Unsundered
+1 Falkenrath Forebear
+1 Invasion Reinforcements
+1 Kill Shot
+2 Kor Castigator
+1 Moonlit Scavengers
+1 Moseo, Vein's New Dean
+1 Obzedat, Ghost Council
+2 Repel the Vile
+1 Skyward Spider
+1 Stone Haven Medic
+2 The Meathook Massacre
+1 Thraxodemon
+2 Triad of Fates
+2 Voidwing Hybrid
+1 Warren Warleader
+1 Waterspout Warden
+2 Arcane Sanctum
+2 Caves of Koilos
+5 Island
+2 Isolated Chapel
+6 Plains
+2 Shattered Sanctum
+4 Swamp

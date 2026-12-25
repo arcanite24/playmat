@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-gwu-02
+# archetype: landfall
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alistair, the Brigadier
+1 Bilbo's Gambit
+1 Bitter Chill
+4 Last Breath
+3 Metropolis Angel
+3 Ondu Greathorn
+3 Pristine Skywise
+2 Serum Sovereign
+2 Sidequest: Raise a Chocobo
+2 Stealer of Secrets
+3 Stone Haven Medic
+4 Vastwood Fortification
+2 Vernadi Shieldmate
+3 Watcher of the Spheres
+4 Abandoned Campground
+4 Deserted Beach
+4 Forest
+1 Island
+2 Plains
+2 Prairie Stream
+4 Seachrome Coast
+4 Warped Landscape

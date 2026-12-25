@@ -1,0 +1,40 @@
+# name: Train1200 lim-g-rw-aggro-04
+# archetype: limited_aggro
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ainok Bond-Kin
+1 Arc Trail
+2 Bureau Headmaster
+2 Charmed Stray
+2 Cleaving Skyrider
+1 Conscripted Infantry
+1 Erode
+1 Esper Sentinel
+1 Faerie Guidemother
+1 Frost Bite
+2 Goblin Rabblemaster
+2 Goblin Trailblazer
+1 Hammer Dropper
+1 Hero in Training
+1 Hill Gigas
+2 Lightning, Army of One
+1 Martial Glory
+1 Meddling Youths
+1 Otherworldly Outburst
+1 Samut's Sprint
+1 Scorchmark
+1 Serra Ascendant
+1 Skyknight Legionnaire
+1 Soul Sear
+1 Spirit Mascot
+1 Stiltzkin, Moogle Merchant
+1 Stonebound Mentor
+1 Tibalt, Rakish Instigator
+1 Triumphant Surge
+2 War Screecher
+1 Warclamp Mastiff
+2 Dedicated Commons
+8 Mountain
+9 Plains
+1 Sacred Foundry
+2 Sundown Pass

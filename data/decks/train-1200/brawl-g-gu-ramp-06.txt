@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-gu-ramp-06
+# archetype: brawl_ramp
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aesi, Tyrant of Gyre Strait
+1 Avatar of Burgeoning Echoes
+1 Callous Dismissal
+1 Canopy Baloth
+1 Chorus of Might
+1 Esper Origins
+1 Genemorph Imago
+1 Germinating Wurm
+1 Greater Tanuki
+1 Icecave Crasher
+1 Icetill Explorer
+1 Jaddi Offshoot
+1 Jiang Yanggu, Wildcrafter
+1 Ka-Zar of the Savage Land
+1 Kazandu Nectarpot
+1 Kellan, Inquisitive Prodigy
+1 Leave in the Dust
+1 Loot, Exuberant Explorer
+1 Lotus Cobra
+1 Mirkwood Meditator
+1 Narset's Reversal
+1 Overgrown Armasaur
+1 Rampaging Baloths
+1 Return from the Wilds
+1 Shared Roots
+1 Simic Cluestone
+1 Simic Locket
+1 Sporemound
+1 Syndicate Liquidators
+1 Tam, Observant Sequencer
+1 Tatyova, Steward of Tides
+1 Thranduil, Sindarin Liege
+1 Undercover Crocodelf
+1 Unexpected Results
+1 Urn of Godfire
+1 Botanical Sanctum
+1 Dreamroot Cascade
+13 Forest
+1 Hinterland Harbor
+2 Island
+1 Lakeside Shack
+1 Lush Oasis
+1 Meditation Pools
+1 Temple of Mystery
+1 Transformative Commons
+1 Unexplored Territory
+1 Yavimaya Coast

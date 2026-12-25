@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-bgu-mid-03
+# archetype: brawl_mid
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Accursed Centaur
+1 Aisling Leprechaun
+1 Arashi, the Sky Asunder
+1 Ayara's Oathsworn
+1 Beast, Erudite Aerialist
+1 Cling to Dust
+1 Coerced Confession
+1 Data, Exploring Humanity
+1 Diluvian Primordial
+1 Ertai Resurrected
+1 Ferocious Werefox
+1 Get Out
+1 Gnarlbark Elm
+1 Greater Sandwurm
+1 H.E.R.B.I.E. Scout Unit
+1 Hired Poisoner
+1 Moldering Karok
+1 Murderous Rider
+1 Osseous Sticktwister
+1 Placid Rottentail
+1 Rage into the Valley
+1 Rona's Vortex
+1 Shadowstorm Vizier
+1 Silumgar's Command
+1 Sire of Stagnation
+1 Snapping Drake
+1 Sold Out
+1 Sparring Dummy
+1 Sultai Banner
+1 Tezzeret's Betrayal
+1 Tidy Conclusion
+1 Trumpeting Gnarr
+1 Trygon Predator
+1 Underworld Charger
+1 Whisper Agent
+1 Blooming Marsh
+1 Darkslick Shores
+1 Drowned Catacomb
+3 Forest
+5 Island
+1 Llanowar Wastes
+1 Murky Sewer
+1 Opulent Palace
+1 Overgrown Tomb
+1 Shipwreck Marsh
+1 Strangled Cemetery
+1 Sunken Hollow
+4 Swamp
+1 Underground River
+1 Woodland Cemetery
+1 Zagoth Triome

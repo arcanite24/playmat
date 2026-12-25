@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-wu-aggro-01
+# archetype: brawl_aggro
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherflux Reservoir
+1 Alabaster Mage
+1 Alley Evasion
+1 Ant-Man's Air Force
+1 Azorius First-Wing
+1 Boros Elite
+1 Brass Man
+1 Bubbling Cauldron
+1 Bullwhip
+1 Caller of Gales
+1 Cerulean Wisps
+1 Chase Inspiration
+1 Combat Courier
+1 Displacer Beast
+1 East Wind Avatar
+1 Harvestrite Host
+1 Headwater Sentries
+1 Heliod, Sun-Crowned
+1 Hundred-Handed One
+1 Lakeshore Apothecary
+1 Mechan Navigator
+1 Mysterious Pathlighter
+1 Naban, Dean of Iteration
+1 Phyrexian Pegasus
+1 Poised Practitioner
+1 Proft, Consulting Detective
+1 Reduce to Memory
+1 Revoke Existence
+1 Sea Gate Stormcaller
+1 Seeker of Insight
+1 Sentinel of the Eternal Watch
+1 Silver Raven
+1 Splitskin Doll
+1 Tura Kennerud, Skyknight
+1 Velvetwing Butterflies
+1 Will, Scion of Peace
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Fortified Beachhead
+1 Glacial Fortress
+7 Island
+8 Plains
+1 Prairie Stream
+1 Seachrome Coast
+1 Skybridge Towers

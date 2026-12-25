@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-bgu-04
+# archetype: hard_control
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Blizzard Brawl
+1 Brush Off
+1 Coerced Confession
+4 Contact Other Plane
+4 Dark Nourishment
+2 Gnarled Sage
+3 It'll Quench Ya!
+2 Knowledge Seeker
+3 Lofty Denial
+1 Master Biomancer
+3 Mudbutton Cursetosser
+2 Parcelbeast
+3 Vastwood Surge
+3 Warden of the Woods
+4 Botanical Sanctum
+3 Forest
+4 Hinterland Harbor
+2 Island
+7 Swamp
+4 Transformative Commons
+2 Yavimaya Coast

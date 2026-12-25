@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-wu-02
+# archetype: vehicles
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Canyon Vaulter
+4 Daring Mechanic
+2 Devoted Crop-Mate
+2 Hixus, Prison Warden
+2 Knight of New Benalia
+4 Lunatic Pandora
+3 Oreskos Swiftclaw
+3 Prodigy's Prototype
+3 Resplendent Angel
+2 Rimekin Recluse
+1 Silent Submersible
+1 The Black Arrow
+4 Thopter Fabricator
+2 Tiger-Seal
+2 Abandoned Campground
+4 Fortified Beachhead
+4 Glacial Fortress
+2 Island
+11 Plains

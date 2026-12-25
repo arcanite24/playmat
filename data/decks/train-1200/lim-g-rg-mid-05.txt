@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-rg-mid-05
+# archetype: limited_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bramble Wurm
+1 Brushstrider
+2 Burning Cloak
+1 Concord with the Kami
+2 Craven Giant
+1 Destiny Spinner
+1 Draconic Disciple
+1 Flamekin Gildweaver
+1 Galewind Moose
+1 Generous Plunderer
+2 Get a Leg Up
+1 Gruul Spellbreaker
+1 Hoarding Ogre
+2 Hulk, Gamma Goliath
+1 Invasive Maneuvers
+1 Iron Hills Stalwart
+1 Leafcrown Dryad
+1 Lightning Mare
+1 Meria, Scholar of Antiquity
+1 Migloz, Maze Crusher
+1 Oviya Pashiri, Sage Lifecrafter
+2 Rhonas the Indomitable
+1 Shaman of Forgotten Ways
+1 Shang-Chi, Master of Kung Fu
+2 Strangle
+1 The First Iroan Games
+2 Venerated Rotpriest
+1 Warden of the Chained
+2 Wayward Swordtooth
+2 Bleeding Woods
+2 Cinder Glade
+11 Forest
+7 Mountain
+1 Rootbound Crag

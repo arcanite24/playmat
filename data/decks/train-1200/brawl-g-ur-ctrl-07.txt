@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-ur-ctrl-07
+# archetype: brawl_ctrl
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Argentum Masticore
+1 Backstreet Bruiser
+1 Battlefield Thaumaturge
+1 Bedhead Beastie
+1 Bloodrock Cyclops
+1 Boil
+1 Cavalier of Flame
+1 Chandra's Outrage
+1 Chandra, Heart of Fire
+1 Collective Defiance
+1 Complicate
+1 Cool but Rude
+1 Crackling Club
+1 Daze
+1 Farideh's Fireball
+1 Fire Nation Raider
+1 Furnace Strider
+1 Hekma Sentinels
+1 Hungry Ridgewolf
+1 Lightning Volley
+1 Nezahal, Primal Tide
+1 Penregon Strongbull
+1 Rhystic Study
+1 Rishadan Airship
+1 Scrapskin Drake
+1 Secrets of the Golden City
+1 Sorcerer's Broom
+1 Sound the Trumpets
+1 Spell Rupture
+1 Splash Lasher
+1 Sweltering Suns
+1 Ultimecia, Temporal Threat
+1 Void Snare
+1 Volcanic Fallout
+1 Watchful Blisterzoa
+1 Airship Engine Room
+1 Frostboil Snarl
+6 Island
+10 Mountain
+1 Peculiar Lighthouse
+1 Shivan Reef
+1 Spectacle Summit
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Wandering Fumarole

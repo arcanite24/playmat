@@ -1,0 +1,27 @@
+# name: Train1200 p8-landfall-gur-06
+# archetype: landfall
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Altac Bloodseeker
+1 Catalog
+3 Crag Saurian
+2 Crossover Collaboration
+2 Eddymurk Crab
+3 Festival Crasher
+2 Hydro-Channeler
+1 Nightveil Sprite
+3 Niv-Mizzet, Dracogenius
+2 Queen Brahne
+3 Resistance Bomber
+4 Rubblebelt Boar
+1 Sand Strangler
+2 Soulbright Seeker
+2 Winterflame
+2 Forest
+1 Island
+4 Maestros Theater
+4 Mountain
+2 Peculiar Lighthouse
+4 Shivan Reef
+4 Spirebluff Canal
+4 Sulfur Falls

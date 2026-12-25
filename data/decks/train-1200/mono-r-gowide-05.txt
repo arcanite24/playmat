@@ -1,0 +1,20 @@
+# name: Train1200 mono-r-gowide-05
+# archetype: gowide
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Boundary Lands Ranger
+2 Chandra, Novice Pyromancer
+2 Chandra, Torch of Defiance
+2 Cunning Coyote
+3 Discerning Peddler
+3 Dragon Whisperer
+2 Goldnight Castigator
+2 Koth, Fire of Resistance
+4 Moonveil Regent
+4 Mouser Attack!
+3 Munitions Enthusiast
+1 Sarkhan, Fireblood
+3 Shatterskull Charger
+2 Stark Industries Executive
+4 Yuyan Archers
+22 Mountain

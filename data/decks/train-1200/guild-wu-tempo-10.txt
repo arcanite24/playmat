@@ -1,0 +1,24 @@
+# name: Train1200 guild-wu-tempo-10
+# archetype: tempo
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Arrester's Admonition
+4 Bazaar Trademage
+1 Befuddle
+1 Blasting Station
+4 Bold Biochemist
+2 Boomerang Basics
+4 Consider the Prime Directive
+2 Kinscaer Sentry
+2 Leave in the Dust
+4 Senate Guildmage
+2 Splash Portal
+2 Storyteller Pixie
+3 Summit Sentinel
+2 Throwing Knife
+2 Unravel
+4 Deserted Beach
+4 Fortified Beachhead
+10 Island
+2 Plains
+2 Prairie Stream

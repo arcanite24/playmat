@@ -1,0 +1,20 @@
+# name: Train1200 mono-g-bigmana-09
+# archetype: bigmana
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Beorn, Reluctant Host
+3 Brightcap Badger
+1 Bugenhagen, Wise Elder
+1 Collector's Vault
+3 Elder Gargaroth
+2 Garruk, Curse Breaker
+3 Gene Pollinator
+3 Herd Heirloom
+2 Jewel Thief
+3 Ojer Kaslem, Deepest Growth
+2 Prizefight
+1 Sagittars' Volley
+1 Sidequest: Raise a Chocobo
+3 Staff of Compleation
+4 Topiary Stomper
+25 Forest

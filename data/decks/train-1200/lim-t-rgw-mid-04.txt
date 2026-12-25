@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-rgw-mid-04
+# archetype: limited_mid
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Accelerate
+1 Altac Bloodseeker
+1 Ancient Spider
+2 Armored Griffin
+2 Balthier and Fran
+2 Black Market Tycoon
+2 Bonded Horncrest
+1 Bumi Bash
+1 Burning Hands
+1 Calix, Destiny's Hand
+2 Captain Marvel, Earth's Protector
+1 Coati Scavenger
+2 Colossal Growth
+1 Dauntless Cathar
+1 Fleecemane Lion
+1 Great Forest Druid
+1 Gruul Cluestone
+1 Hurloon Battle Hymn
+1 Immolating Glare
+1 Meticulous Artisan
+1 Minsc, Beloved Ranger
+1 Primordial Sage
+2 Rampaging Brontodon
+1 Sami, Ship's Engineer
+1 Shrewd Storyteller
+1 Sky Terror
+1 Solarium Sentry
+2 Wildfire Wickerfolk
+2 Canopy Vista
+6 Forest
+2 Horizon Canopy
+2 Jetmir's Garden
+8 Mountain
+2 Overgrown Farmland
+2 Plains

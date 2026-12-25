@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-ubr-mid-04
+# archetype: limited_mid
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Banewhip Punisher
+1 Beckett Mariner, Impetuous Ensign
+1 Captivating Crew
+1 Conceited Witch
+1 Cruel Administrator
+1 Defeat
+1 Dimir Locket
+2 Gleaming Barrier
+2 Gravpack Monoist
+1 Gwendlyn Di Corci
+1 Hearth Elemental
+2 Heightened Reflexes
+2 Hypothesizzle
+1 Isareth the Awakener
+1 Kolaghan's Command
+1 Minecart Daredevil
+2 Mintstrosity
+1 Perigee Beckoner
+2 Prickly Pair
+2 Rakdos Shred-Freak
+2 Stormcrag Elemental
+1 Synapse Necromage
+2 The Emperor of Palamecia
+1 The Tale of Tamiyo
+1 Timely Interference
+1 Viv Vision, Teen Synthezoid
+1 Wreck Remover
+2 Badlands
+2 Crosis's Catacombs
+4 Island
+6 Mountain
+2 Razortrap Gorge
+2 Smoldering Marsh
+6 Swamp

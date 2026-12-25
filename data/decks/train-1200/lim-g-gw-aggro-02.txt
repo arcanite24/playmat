@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-gw-aggro-02
+# archetype: limited_aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ancestor Dragon
+1 Appetite for the Unnatural
+2 Archon of the Wild Rose
+1 Break Down the Door
+1 Expose to Daylight
+1 Fang Guardian
+1 Gold Rush
+1 Grand Abolisher
+2 Guardian of the Great Door
+1 Hammers of Moradin
+1 Hornbash Mentor
+1 Leaping Ambush
+1 Lightshield Parry
+2 Lion Heart
+2 Nessian Wanderer
+1 Park Heights Pegasus
+2 Seasoned Consultant
+1 Seeker of the Way
+1 Sephara, Sky's Blade
+2 Shredding Winds
+1 Silvercoat Lion
+1 Stoneforge Acolyte
+1 Territorial Allosaurus
+2 Territorial Roc
+2 Treetop Sentries
+1 Trelasarra, Moon Dancer
+1 Void Attendant
+2 Warchanter Skald
+1 Etched Cornfield
+5 Forest
+2 Horizon Canopy
+13 Plains
+2 Vigorbloom Annex

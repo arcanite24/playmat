@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-wbg-05
+# archetype: reanimator
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aetherwind Basker
+2 Baleful Beholder
+1 Blacklance Paragon
+4 Cauldron of Essence
+1 Collective Effort
+3 Commune with the Gods
+2 Daredevil Dragster
+4 Devoted Crop-Mate
+3 Final Payment
+3 Grim Bauble
+1 Primal Witchstalker
+3 Shepherd of the Cosmos
+2 Sorin, Vengeful Bloodlord
+1 Thorn Elemental
+3 Triad of Fates
+2 Caves of Koilos
+7 Forest
+4 Great Arashin City
+4 Neglected Manor
+2 Plains
+4 Sandsteppe Citadel
+2 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 guild-gw-aggro-01
+# archetype: aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bee Sting
+3 Civil Servant
+1 Conclave Cavalier
+1 Dawnwing Marshal
+3 Descendant of Storms
+3 Expedition Envoy
+3 Herald of Anafenza
+3 Hinterland Sanctifier
+4 Monument to Endurance
+2 Polukranos Reborn
+3 Riding the Dilu Horse
+3 Selesnya Charm
+3 Seraphic Steed
+2 Teachings of the Kirin
+4 Wylie Duke, Atiin Hero
+5 Forest
+4 Horizon Canopy
+4 Overgrown Farmland
+6 Plains
+2 Vigorbloom Annex

@@ -1,0 +1,23 @@
+# name: Train1200 guild-br-aggro-01
+# archetype: aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ball Lightning
+3 Goblin Surveyor
+3 Gurmag Swiftwing
+3 Heartfire
+3 Igneous Inspiration
+2 Leering Onlooker
+2 Magma Jet
+3 Rix Maadi Reveler
+3 Spectrum Sentinel
+2 Spike Jester
+3 Sudden Breakthrough
+4 The Duras Sisters
+2 Tibalt, Rakish Instigator
+2 Zurgo Bellstriker
+4 Badlands
+2 Blackcleave Cliffs
+4 Haunted Ridge
+9 Mountain
+2 Swamp

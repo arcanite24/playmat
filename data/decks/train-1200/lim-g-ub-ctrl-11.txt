@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-ub-ctrl-11
+# archetype: limited_ctrl
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alley Assailant
+2 Ashiok, Nightmare Muse
+1 Bontu's Last Reckoning
+1 Burdened Aerialist
+1 Cavalier of Night
+2 Concerted Defense
+2 Covert Technician
+1 Cremate
+1 Crumbling Ashes
+1 Daggerfang Duo
+1 Damnation
+2 Demon of Loathing
+1 Desert's Due
+2 Elusive Tormentor
+1 Epic Downfall
+1 Fogwalker
+2 Lord of the Void
+1 Lunatic Pandora
+1 Mr. Spock, Science Officer
+1 Nightveil Specter
+1 Phyrexian Vivisector
+2 Rottenmouth Viper
+1 Stronghold Confessor
+1 Swarm Culler
+1 Thopter Mechanic
+1 Triton Fortune Hunter
+1 Typhoid Rats
+1 Village Rites
+1 Darkslick Shores
+2 Drowned Catacomb
+3 Island
+2 Sunken Hollow
+17 Swamp

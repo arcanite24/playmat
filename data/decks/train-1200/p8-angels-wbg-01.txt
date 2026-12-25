@@ -1,0 +1,26 @@
+# name: Train1200 p8-angels-wbg-01
+# archetype: tribal_big (Angel)
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Deep-Cavern Bat
+1 Devastating Mastery
+3 Edgar, Charmed Groom
+2 Energybending
+1 Eviscerate
+1 Goldvein Hydra
+2 Harvester of Misery
+3 Lazotep Reaver
+3 Nightmare Sower
+4 Resolute Rider
+2 Serra's Guardian
+2 Shalai's Acolyte
+3 Shredder's Technique
+1 Social Snub
+4 The Haunt of Hightower
+4 Caves of Koilos
+2 Concealed Courtyard
+2 Forest
+4 Neglected Manor
+2 Plains
+4 Shattered Sanctum
+7 Swamp

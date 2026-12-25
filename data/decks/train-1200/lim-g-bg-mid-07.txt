@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-bg-mid-07
+# archetype: limited_mid
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aftermath Analyst
+1 Ankle Biter
+1 Annihilate
+1 Baloth Prime
+1 Beetle-Headed Merchants
+1 Beifong's Bounty Hunters
+2 Bilbo's Deadly Slice
+1 Black Sun's Twilight
+1 Blech, Loafing Pest
+1 Blind Zealot
+1 Clear the Stage
+1 Cowl Prowler
+1 Crossbones, Malicious Mercenary
+1 Daemogoth Titan
+1 Eternal Taskmaster
+1 Honor Troll
+1 Kalastria Nightwatch
+1 Keeper of Fables
+1 Lattice-Blade Mantis
+1 Loam Dryad
+2 Manticore
+2 Might of the Masses
+2 Oashra Cultivator
+1 Ogre Slumlord
+1 Skyfisher Spider
+2 Stalwart Successor
+1 Studious First-Year
+1 Sudden Death
+1 Westgate Regent
+2 Xenobotanist
+1 Deathcap Glade
+8 Forest
+2 Llanowar Wastes
+11 Swamp
+2 Woodland Cemetery

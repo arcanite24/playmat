@@ -1,0 +1,42 @@
+# name: Train1200 lim-t-gur-mid-03
+# archetype: limited_mid
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerid Konstrari
+1 Avid Reclaimer
+1 Blisterspit Gremlin
+1 Cautious Survivor
+1 Daggermaw Megalodon
+1 Dreamstalker Manticore
+1 Eternal Scourge
+1 High Stride
+1 Iridescent Hornbeetle
+1 Light of Judgment
+2 Lightning Axe
+1 Ogre-Head Helm
+2 Overgrown Zealot
+1 Overlord of the Hauntwoods
+2 Piston-Fist Cyclops
+2 Rattleclaw Mystic
+1 S.H.I.E.L.D. Deployment Drone
+1 Shape the Sands
+1 Siani, Eye of the Storm
+1 Spock, Always Your Friend
+2 Tangleclaw Werewolf
+1 Temur Banner
+1 Temur Charm
+1 Temur Devotee
+1 Tolarian Scholar
+1 Traumatic Critique
+1 Volcanic Dragon
+1 Wanderlight Spirit
+1 Zephyr Sentinel
+1 Zhur-Taa Ancient
+1 Zuko, Exiled Prince
+2 Cinder Glade
+6 Forest
+2 Frontier Bivouac
+7 Island
+2 Karplusan Forest
+3 Mountain
+2 Stomping Ground

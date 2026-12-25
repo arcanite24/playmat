@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rw-mid-03
+# archetype: brawl_mid
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aang, Air Nomad
+1 Aether Inspector
+1 Angel of the Dawn
+1 Anointer of Champions
+1 Archon of Redemption
+1 Astor, Bearer of Blades
+1 Aurelia, Exemplar of Justice
+1 Basalt Gargoyle
+1 Battlegate Mimic
+1 Brazen Blademaster
+1 Cathedral Sanctifier
+1 Dog Walker
+1 Doomskar
+1 Expel
+1 Fanatic of Mogis
+1 General Traag, Heart of Stone
+1 Hellkite Tyrant
+1 Immersturm Raider
+1 Karplusan Hound
+1 Karsus Depthguard
+1 Kolaghan Warmonger
+1 Light of Hope
+1 Machinesmith Automaton
+1 Molten Rebuke
+1 Novice Knight
+1 Orthodoxy Enforcer
+1 Plargg, Dean of Chaos
+1 Selfless Cathar
+1 Spearpoint Oread
+1 Squash
+1 Thrilling Discovery
+1 Treasure Map
+1 Vengeful Tracker
+1 Vildin-Pack Outcast
+1 Wandering Musicians
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Inspiring Vantage
+9 Mountain
+7 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

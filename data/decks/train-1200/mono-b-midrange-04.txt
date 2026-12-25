@@ -1,0 +1,21 @@
+# name: Train1200 mono-b-midrange-04
+# archetype: midrange
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Clackbridge Troll
+2 Cornered by Black Mages
+3 Deadly Embrace
+4 Desecration Demon
+1 Egon, God of Death
+4 Faerie Dreamthief
+3 Garruk, Veiled Butcher
+2 Hunted Nightmare
+2 Liliana, the Last Hope
+1 Lolth, Spider Queen
+2 Maha, Its Feathers Night
+3 Massacre Girl, Known Killer
+2 Proft, Sinister Mastermind
+1 Sorin the Mirthless
+2 Tangled Colony
+2 The Sackville-Bagginses
+24 Swamp

@@ -1,0 +1,40 @@
+# name: Train1200 lim-t-brg-mid-03
+# archetype: limited_mid
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bottle Golems
+1 Bristling Boar
+2 Canopy Baloth
+2 Chance-Met Elves
+1 Coat with Venom
+1 Cult of the Waxing Moon
+2 Deserter's Disciple
+2 Dragon-Scarred Bear
+2 Drana, the Last Bloodchief
+1 Furious Resistance
+1 Grave Researcher
+1 Hunt for Specimens
+1 Kalain, Reclusive Painter
+1 Korvold, Fae-Cursed King
+1 Kraul Whipcracker
+1 Molten Collapse
+1 Muerra, Trash Tactician
+1 Murderous Cut
+2 Papercraft Decoy
+1 Proft, Sinister Mastermind
+1 Raucous Audience
+1 Riot Piker
+2 Rootwire Amalgam
+1 Rulik Mons, Warren Chief
+1 Shrill Howler
+1 Slice from the Shadows
+1 Tar Snare
+1 Untimely Malfunction
+1 Zhur-Taa Goblin
+2 Blooming Marsh
+2 Darigaaz's Caldera
+4 Forest
+2 Formidable Commons
+8 Mountain
+2 Overgrown Tomb
+4 Swamp

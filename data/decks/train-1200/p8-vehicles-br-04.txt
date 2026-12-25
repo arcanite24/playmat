@@ -1,0 +1,26 @@
+# name: Train1200 p8-vehicles-br-04
+# archetype: vehicles
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Apocalypse Runner
+3 Bloated Processor
+3 Commander Raffi Musiker
+1 Dread Shade
+2 Dreamstalker Manticore
+2 Grim Reaper, Lethal Legionnaire
+1 Hunted Bonebrute
+1 Invasion of Tarkir
+2 Lawless Broker
+2 Luxurious Locomotive
+2 Maze Rusher
+2 Ovalchase Dragster
+2 Scrapheap Scrounger
+1 Silversmote Ghoul
+3 Stronghold Confessor
+4 Sunset Saboteur
+2 Vial Smasher, Gleeful Grenadier
+4 Blackcleave Cliffs
+2 Mountain
+4 Smoldering Marsh
+2 Sulfurous Springs
+12 Swamp

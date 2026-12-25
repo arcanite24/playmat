@@ -1,0 +1,26 @@
+# name: Train1200 p8-control-ubr-07
+# archetype: hard_control
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Brainstorm
+4 Cogwork Archivist
+2 Frantic Inventory
+3 Hostile Investigator
+2 Hostile Takeover
+1 Iceridge Serpent
+4 Ionize
+2 Lithobraking
+3 Molten Collapse
+2 Necrotic Fumes
+2 Neutralize
+1 Spectral Denial
+1 Stormchaser Chimera
+3 Structural Distortion
+2 Wicked Visitor
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+6 Island
+4 Mountain
+2 Sunken Hollow
+2 Swamp
+4 Xander's Lounge

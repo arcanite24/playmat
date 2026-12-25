@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-br-03
+# archetype: reanimator
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akki Underling
+3 Anoint with Affliction
+1 Anzrag's Rampage
+2 Balduvian Atrocity
+4 Brimstone Dragon
+2 Case of the Crimson Pulse
+2 Defossilize
+4 Faithless Looting
+4 Fear of Missing Out
+2 Kardur's Vicious Return
+2 Risky Research
+2 Sterling Hound
+4 Utvara Hellkite
+2 Weirded Vampire
+2 Badlands
+4 Dragonskull Summit
+13 Mountain
+4 Smoldering Marsh
+2 Swamp

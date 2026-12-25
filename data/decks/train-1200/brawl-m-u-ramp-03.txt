@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-u-ramp-03
+# archetype: brawl_ramp
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Advanced Stitchwing
+1 Aerie Worshippers
+1 Bilbo, Thief in the Night
+1 Calcite Snapper
+1 Captain of Umbar
+1 Clever Conjurer
+1 Cloudreader Sphinx
+1 Creeping Peeper
+1 Depower
+1 Elven Raft-Steerer
+1 First-Time Flyer
+1 Giant's Boulder
+1 Guardian of Tazeem
+1 Guidelight Optimizer
+1 Hornswoggle
+1 Marang River Regent
+1 Merfolk Spy
+1 Mirkwood Meditator
+1 Organ Hoarder
+1 Polymorphist's Jest
+1 Prophetic Prism
+1 Sink into Stupor
+1 Skyclave Squid
+1 Splitting the Powerstone
+1 Staff of Compleation
+1 Stockman, Mad Fly-entist
+1 Tamiyo's Logbook
+1 Terrarion
+1 Test of Priorities
+1 Tidal Terror
+1 Unesh, Criosphinx Sovereign
+1 Uthros Psionicist
+1 Vortex Runner
+1 Wave-Wing Elemental
+1 Windrider Patrol
+24 Island
+1 Promising Vein

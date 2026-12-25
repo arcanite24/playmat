@@ -1,0 +1,40 @@
+# name: Train1200 lim-t-wbg-aggro-02
+# archetype: limited_aggro
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Assert Perfection
+2 Banehound
+1 Beskir Shieldmate
+1 Bonebind Orator
+2 Charging Troll
+1 Charming Prince
+1 Colossal Heroics
+2 Daybreak Chaplain
+2 Decommission
+1 Drogskol Infantry
+2 Duelcraft Trainer
+1 Elas il-Kor, Sadistic Pilgrim
+1 Fear of Exposure
+1 Gale Swooper
+1 Gust Walker
+2 Imperious Oligarch
+1 Liliana's Standard Bearer
+2 Nethroi, Apex of Death
+1 Phyrexian Warhorse
+1 Reave Soul
+1 Reno and Rude
+1 Reprisal
+1 Ronom Unicorn
+2 Scorpion, Seething Striker
+1 Steady Aim
+1 Thraben Charm
+1 Tithing Blade
+1 Unraveling Mummy
+1 Wanderbrine Preacher
+2 Caves of Koilos
+2 Concealed Courtyard
+5 Forest
+2 Isolated Chapel
+7 Plains
+2 Shattered Sanctum
+3 Swamp

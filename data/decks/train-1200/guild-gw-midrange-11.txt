@@ -1,0 +1,21 @@
+# name: Train1200 guild-gw-midrange-11
+# archetype: midrange
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Abomination, Irradiated Brute
+4 Ageless Guardian
+3 Archon of Justice
+2 Cliffrunner Behemoth
+1 Explosive Apparatus
+4 Glade Watcher
+4 Pawpatch Formation
+3 Scrapshooter
+4 Soul of the Harvest
+2 Sparkhunter Masticore
+4 The First Iroan Games
+2 The Unbeatable Squirrel Girl
+4 Etched Cornfield
+12 Forest
+2 Grove of the Guardian
+2 Plains
+4 Razorverge Thicket

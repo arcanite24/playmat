@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-rg-10
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Anzrag, the Quake-Mole
+3 Azusa's Many Journeys
+2 Barbed Sextant
+1 Fiery Cannonade
+3 Fiery Impulse
+2 Gleaming Barrier
+1 HULK SMASH!
+3 Hamlet Glutton
+2 Irreverent Gremlin
+1 Karametra's Favor
+3 Misty Mountains Raider
+3 Onakke Javelineer
+4 Orb of Dragonkind
+4 Relentless Hunter
+4 Cinder Glade
+4 Copperline Gorge
+5 Forest
+2 Karplusan Forest
+10 Mountain

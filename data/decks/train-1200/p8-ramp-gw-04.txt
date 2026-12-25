@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-gw-04
+# archetype: bigmana_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Archon of Sun's Grace
+1 Burly Breaker
+1 Congregate
+2 Fountainport Bell
+2 Knight of Grace
+3 Kwia Vigorbloom
+3 Legion's Landing
+3 Loyal Gryff
+3 Rampaging Rendhorn
+2 Return from the Wilds
+3 Selesnya Cluestone
+3 Starling, Aerial Ally
+4 Stone by Sunlight
+1 Undercover Skrull
+2 Forest
+2 Horizon Canopy
+13 Plains
+4 Razorverge Thicket
+4 Vigorbloom Annex

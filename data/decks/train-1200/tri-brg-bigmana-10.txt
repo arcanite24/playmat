@@ -1,0 +1,24 @@
+# name: Train1200 tri-brg-bigmana-10
+# archetype: bigmana
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Battle Hymn
+3 Birgi, God of Storytelling
+2 Clay Revenant
+2 Cornered Crook
+2 Genesis Effect
+3 Gladiolus Amicitia
+2 Golgari Cluestone
+2 Hallar, the Firefletcher
+2 Myr Convert
+4 Redcap Thief
+4 Sidequest: Raise a Chocobo
+3 Smashing Success
+4 Terrian, World Tyrant
+4 Bleeding Woods
+2 Copperline Gorge
+7 Forest
+4 Karplusan Forest
+3 Mountain
+4 Rockfall Vale
+2 Swamp

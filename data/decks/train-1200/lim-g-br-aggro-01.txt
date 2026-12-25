@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-br-aggro-01
+# archetype: limited_aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Adrenaline Jockey
+1 Annihilating Fire
+2 Arcane Teachings
+1 Arni Brokenbrow
+1 Ashnod's Harvester
+1 Bloodtithe Harvester
+1 Bonecrusher Giant
+1 Brute Force
+2 Chained Brute
+2 Cindering Cutthroat
+2 Embereth Veteran
+1 Gallia, the Merrymaker
+1 Hand of Silumgar
+1 Hired Claw
+1 Kethek, Crucible Goliath
+1 Kolaghan Stormsinger
+1 Legion Extruder
+1 Lightning Volley
+2 Magmatic Channeler
+2 Nahiri's Stoneblades
+1 Novice Occultist
+1 Quilled Charger
+2 Rakdos, the Muscle
+1 Razorkin Needlehead
+1 Redcap Melee
+1 Scavenger Regent
+1 Squee, Dubious Monarch
+1 Storm Herald
+1 Untimely Malfunction
+1 Badlands
+2 Blackcleave Cliffs
+16 Mountain
+2 Smoldering Marsh
+2 Swamp

@@ -1,0 +1,41 @@
+# name: Train1200 lim-t-gwu-ctrl-06
+# archetype: limited_ctrl
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alistair, the Brigadier
+1 Bant Charm
+1 Beast Within
+1 Brago, King Eternal
+1 Carnivorous Plant
+1 Chains of Custody
+1 Cloudkin Seer
+2 Coliseum Behemoth
+1 Crippling Chill
+1 Dispel
+2 Docent of Perfection
+1 Don't Make a Sound
+1 Gearsmith Prodigy
+1 Hemosymbic Mite
+1 Implement of Ferocity
+1 Just the Wind
+1 Karametra, God of Harvests
+1 Kiora, Sovereign of the Deep
+1 Lifecrafter's Gift
+1 Pop Quiz
+2 Shalai, Voice of Plenty
+1 Shoot Down
+2 Sigiled Contender
+1 Simic Charm
+1 Spirit of the Spires
+1 Steelswarm Operator
+1 Storm the Citadel
+1 Ultron Drone
+1 Winged Portent
+2 Zimone, Quandrix Prodigy
+2 Botanical Sanctum
+4 Forest
+2 Hinterland Harbor
+7 Island
+6 Plains
+2 Transformative Commons
+2 Yavimaya Coast

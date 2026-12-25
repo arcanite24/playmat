@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-wb-04
+# archetype: reanimator
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 A.I.M. Synthoids
+2 Against All Odds
+3 Ajani, Adversary of Tyrants
+3 Angel of Deliverance
+2 Bag of Holding
+1 Builder's Talent
+3 Demon of Loathing
+1 Eerie Gravestone
+4 Grave Strength
+2 Invasion of Tolvada
+2 Meanders Guide
+3 Necropanther
+1 Ninja's Blades
+2 Orzhov Charm
+2 Season of the Burrow
+3 Tonberry
+2 Concealed Courtyard
+4 Isolated Chapel
+4 Meticulous Commons
+10 Plains
+5 Swamp

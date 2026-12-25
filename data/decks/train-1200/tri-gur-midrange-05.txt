@@ -1,0 +1,27 @@
+# name: Train1200 tri-gur-midrange-05
+# archetype: midrange
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Abomination, Terrifying Titan
+3 Ancient Grudge
+1 Borborygmos and Fblthp
+3 Essence Flux
+3 Fire Sages
+3 Loch Dragon
+3 Mardu Blazebringer
+3 Photosynthetic Physician
+2 Pinnacle Emissary
+2 Quilled Wolf
+3 Sarkhan Unbroken
+1 Spark Jolt
+2 Thoughtbound Phantasm
+1 Thraben Gargoyle
+1 Unauthorized Exit
+1 Voracious Greatshark
+6 Forest
+2 Island
+2 Mountain
+2 Peculiar Lighthouse
+4 Shivan Reef
+4 Spirebluff Canal
+4 Sulfur Falls

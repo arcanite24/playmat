@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-b-05
+# archetype: reanimator
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archon of Cruelty
+2 Armaggon, Future Shark
+1 Extinguish All Hope
+1 Festerleech
+4 Geth, Thane of Contracts
+3 HYDRA Troopers
+2 Liliana, Death's Majesty
+2 Live or Die
+2 Locust Spray
+2 Matzalantli, the Great Door
+1 Renegade Reaper
+2 Return Upon the Tide
+2 Sheoldred, Whispering One
+1 Smuggler's Copter
+1 The Last Ride
+4 Undead Butler
+2 Vilis, Broker of Blood
+1 Zephyr Boots
+25 Swamp

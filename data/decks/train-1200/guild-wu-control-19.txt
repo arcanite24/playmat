@@ -1,0 +1,22 @@
+# name: Train1200 guild-wu-control-19
+# archetype: control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Admonition Angel
+3 Blink of an Eye
+3 Crumbling Colossus
+1 Gust of Wind
+3 Hour of Revelation
+4 Into the Roil
+3 King T'Challa
+4 Protect the Negotiators
+2 Rook Turret
+2 Sleep-Cursed Faerie
+3 Teferi, Temporal Pilgrim
+2 Temporal Machinations
+2 You Find the Villains' Lair
+2 Abandoned Campground
+4 Glacial Fortress
+12 Island
+4 Plains
+4 Prairie Stream

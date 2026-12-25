@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-ub-mid-07
+# archetype: limited_mid
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acererak the Archlich
+1 Appendage Amalgam
+1 Attack-in-the-Box
+1 Blur
+2 Chrome Dome
+1 Cloud Sprite
+2 Deadeye Rig-Hauler
+1 Doomsday Excruciator
+1 Federation Probe
+2 Fleshmad Steed
+1 Girder Goons
+1 Grim Wanderer
+1 He's Dead, Jim
+2 Indulgent Tormentor
+1 Kothophed, Soul Hoarder
+1 Lupine Prototype
+2 Moment of Defiance
+1 Nashi, Searcher in the Dark
+2 Plaguecrafter
+2 Preening Champion
+2 Ral's Dispersal
+1 South Wind Avatar
+1 Thieving Otter
+1 Tidecaller Mentor
+1 Ulna Alley Shopkeep
+2 Ultimecia, Time Sorceress
+1 Vraska's Final Mercy
+2 Darkslick Shores
+5 Island
+2 Shipwreck Marsh
+1 Sunken Hollow
+14 Swamp

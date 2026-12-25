@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-gu-aggro-04
+# archetype: limited_aggro
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Barrier Breach
+1 Beast, Erudite Aerialist
+2 Brinebarrow Intruder
+1 Cloudseeder
+1 Copy Catchers
+2 Daring Saboteur
+1 Elvish Hydromancer
+1 Frilled Oculus
+1 Gaea's Might
+1 Grow Extra Arms
+1 Icefeather Aven
+1 Jace's Scrutiny
+1 Jungleborn Pioneer
+1 Kami of Transience
+1 Ledger Shredder
+2 Lion Heart
+1 Master's Councillors
+1 Meletis Astronomer
+1 Molt Tender
+2 Naga Eternal
+1 Pack's Favor
+2 Pounce
+1 Renegade Krasis
+1 Retraction Helix
+1 Silvergill Mentor
+1 Solitary Hunter
+2 Spellbook Seeker
+2 Timberland Ancient
+2 Traveling Chocobo
+10 Forest
+2 Hinterland Harbor
+8 Island
+1 Lakeside Shack
+2 Transformative Commons

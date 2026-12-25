@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-wb-06
+# archetype: reanimator
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Adventurer's Airship
+1 Ajani, Adversary of Tyrants
+3 Back on Track
+2 Coffin Purge
+1 Conciliator's Duelist
+2 Duelist of Deep Faith
+4 Feral Abomination
+2 Gorging Vulture
+2 Knight of Malice
+2 Morkrut Necropod
+1 Paramecia Coloniex
+2 Phyrexian Fleshgorger
+4 Season of the Burrow
+2 Sorin, Vengeful Bloodlord
+3 Tethmos High Priest
+2 Thror's Map
+2 Great Arashin City
+4 Meticulous Commons
+8 Plains
+4 Shattered Sanctum
+7 Swamp

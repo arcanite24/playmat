@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-bgu-02
+# archetype: reanimator
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Anthropological Mission
+2 Archpriest of Shadows
+4 Awaken the Honored Dead
+2 Bond of Revival
+2 Bramble Wurm
+2 Caustic Exhale
+2 Diluvian Primordial
+2 Drag the Canal
+4 Glarb, Calamity's Augur
+3 Pilfering Hawk
+4 Sin, Spira's Punishment
+2 Snooping Newsie
+2 Soulcipher Board
+2 Tomebound Lich
+2 Drowned Catacomb
+2 Forest
+6 Island
+4 Murky Sewer
+4 Opulent Palace
+3 Swamp
+4 Zagoth Triome

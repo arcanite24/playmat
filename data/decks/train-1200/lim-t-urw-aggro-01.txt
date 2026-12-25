@@ -1,0 +1,43 @@
+# name: Train1200 lim-t-urw-aggro-01
+# archetype: limited_aggro
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anax and Cymede
+1 Arbaaz Mir
+1 Blade of the Sixth Pride
+1 Blazing Bomb
+2 Crazed Goblin
+1 Feral Maaka
+1 Fry
+1 Hobgoblin, Mantled Marauder
+1 Horde Ambusher
+2 Howler's Heavy
+2 Loki, God of Mischief
+1 Maze Rusher
+1 Moon-Circuit Hacker
+1 Narset of the Ancient Way
+1 Ornery Goblin
+1 Ral's Staticaster
+1 Rally Maneuver
+1 Ravenous Robots
+1 Rem Karolus, Stalwart Slayer
+1 Shore Up
+2 Sizzling Barrage
+1 Sokka, Tenacious Tactician
+1 Stormchaser Mage
+1 Stormshriek Feral
+1 Tal Shiar Analyst
+1 Tandem Tactics
+1 Teferi's Time Twist
+2 The Neutrinos
+1 Transporter Malfunction
+1 Unwanted Remake
+1 Veteran Dungeoneer
+1 War-Trained Slasher
+2 Battlefield Forge
+2 Dalkovan Encampment
+2 Inspiring Vantage
+6 Island
+7 Mountain
+2 Plains
+2 Sunbaked Canyon

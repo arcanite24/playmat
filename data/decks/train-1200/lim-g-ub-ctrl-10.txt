@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-ub-ctrl-10
+# archetype: limited_ctrl
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alpharael, Dreaming Acolyte
+1 Artful Takedown
+2 Campus Composer
+1 Carnifex Demon
+2 Caustic Bronco
+1 Cyclonic Rift
+1 Deadly Embrace
+1 Deathless Behemoth
+1 Diligent Excavator
+1 Final Flourish
+2 Geyser Drake
+2 Inner Demons Gangsters
+1 Make Disappear
+1 Qiqirn Merchant
+2 Riddlemaster Sphinx
+2 Scrapheap Scrounger
+1 Sedgemoor Witch
+1 Siren's Ruse
+1 The End
+1 Thopter Spy Network
+2 Unholy Hunger
+2 Vengeant Vampire
+1 Visions of Villainy
+1 We Say Thee Nay!
+1 Whisper Agent
+1 Withering Curse
+2 Drowned Catacomb
+8 Island
+1 Murky Sewer
+2 Sunken Hollow
+12 Swamp

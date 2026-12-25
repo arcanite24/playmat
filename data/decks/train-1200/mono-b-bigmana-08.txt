@@ -1,0 +1,18 @@
+# name: Train1200 mono-b-bigmana-08
+# archetype: bigmana
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Archdemon of Paliano
+1 Arguel's Blood Fast
+4 Barrels of Blasting Jelly
+1 Body Count
+2 Bone Miser
+4 Boneyard Desecrator
+2 Garruk, Veiled Butcher
+3 Harvester of Misery
+1 Heirloom Mirror
+4 Lord of the Forsaken
+1 The Master of Lake-town
+4 Waste Not
+4 Wight
+26 Swamp

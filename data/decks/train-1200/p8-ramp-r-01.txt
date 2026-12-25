@@ -1,0 +1,21 @@
+# name: Train1200 p8-ramp-r-01
+# archetype: bigmana_ramp
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Coal Golem
+1 Contract Hero
+1 Devastate
+2 Dracosaur Auxiliary
+2 Grab the Prize
+2 Granitic Titan
+2 Impossible Inferno
+2 Kazuul's Toll Collector
+3 Kessig Wolfrider
+2 Krenko, Baron of Tin Street
+3 Razorkin Hordecaller
+1 Reckless Fireweaver
+1 Rhuk, Hexgold Nabber
+4 Staff of Compleation
+3 Sunset Strikemaster
+2 Unleash Shell
+26 Mountain

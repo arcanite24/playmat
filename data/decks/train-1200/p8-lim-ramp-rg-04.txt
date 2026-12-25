@@ -1,0 +1,39 @@
+# name: Train1200 p8-lim-ramp-rg-04
+# archetype: limited_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anara, Wolvid Familiar
+1 Ancestors' Aid
+1 Atraxa's Fall
+1 Bala Ged Recovery
+1 Baloth Woodcrasher
+1 Beamtown Beatstick
+1 Bedhead Beastie
+2 Bone Pit Brute
+1 Carnivorous Cultivator
+1 Chandra's Magmutt
+1 Crazed Goblin
+1 Deadshot Minotaur
+1 Dominating Vampire
+1 Gnarled Professor
+1 Hylda's Crown of Winter
+2 Insatiable Gorgers
+1 Introduction to Prophecy
+1 J. Jonah Jameson
+1 Krosan Grip
+2 Lightning Wolf
+1 Plundering Pirate
+1 Rhonas the Indomitable
+2 Rumbling Baloth
+1 Scurrid Colony
+2 Silverback Shaman
+1 Sneaking Guide
+2 Squash
+1 Unstable Obelisk
+1 Vengeful Tracker
+2 Bleeding Woods
+2 Cinder Glade
+2 Escape Tunnel
+7 Forest
+1 Karplusan Forest
+11 Mountain

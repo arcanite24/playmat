@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-brg-ramp-05
+# archetype: brawl_ramp
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adaptive Snapjaw
+1 Black Market Tycoon
+1 Bugenhagen, Wise Elder
+1 Conduct Electricity
+1 Courser of Kruphix
+1 Cryptolith Rite
+1 Daemogoth Woe-Eater
+1 Demolish
+1 Domri, Anarch of Bolas
+1 Fuel the Flames
+1 Glorious Sunrise
+1 Golgari Longlegs
+1 Grove Rumbler
+1 Hulk, Gamma Goliath
+1 Khalni Ambush
+1 Koth, the Geomancer
+1 Maha, Its Feathers Night
+1 Mayhem Devil
+1 Mina and Denn, Wildborn
+1 Murasa Ranger
+1 Omnath, Locus of Rage
+1 Prompto Argentum
+1 Savage Smash
+1 Servant of the Conduit
+1 Shadowborn Demon
+1 Shefet Monitor
+1 Sidequest: Raise a Chocobo
+1 Springleaf Drum
+1 Talisman of Resilience
+1 Tannuk, Memorial Ensign
+1 The Gitrog Monster
+1 Thorn Elemental
+1 Tifa Lockhart
+1 Tome of the Guildpact
+1 Xindi Surveyors
+1 Bayou
+1 Bleeding Woods
+1 Brokers Hideout
+1 Cinder Glade
+1 Copperline Gorge
+1 Darigaaz's Caldera
+1 Deathcap Glade
+7 Forest
+1 Formidable Commons
+1 Karplusan Forest
+1 Llanowar Wastes
+2 Mountain
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground
+2 Swamp
+1 Ziatora's Proving Ground

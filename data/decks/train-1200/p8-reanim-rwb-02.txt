@@ -1,0 +1,27 @@
+# name: Train1200 p8-reanim-rwb-02
+# archetype: reanimator
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ancestor Dragon
+3 Archfiend's Vessel
+2 Bogardan Hellkite
+3 Cemetery Reaper
+2 Chaos Imps
+2 Despark
+1 Explosive Getaway
+2 Fear of Missing Out
+1 Fiendslayer Paladin
+4 Kroxa and Kunoros
+2 Lorehold Charm
+2 Radiant, Serra Archangel
+2 Sky Scourer
+2 Smaug, Wicked Worm
+4 Teshar, Ancestor's Apostle
+1 Tomakul Scrapsmith
+4 Haunted Ridge
+2 Inspiring Vantage
+2 Mountain
+4 Nomad Outpost
+6 Plains
+4 Savai Triome
+3 Swamp

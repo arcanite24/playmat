@@ -1,0 +1,26 @@
+# name: Train1200 p8-vehicles-br-05
+# archetype: vehicles
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 By Force
+3 Eldrazi Obligator
+3 Fire Nation Warship
+1 Fire Shrine Keeper
+2 Fireglass Mentor
+2 Gastal Blockbuster
+1 Hidetsugu's Second Rite
+2 Isareth the Awakener
+2 Kazarov, Sengir Pureblood
+1 Koma's Faithful
+3 Magmatic Sprinter
+3 Mizzium Tank
+1 Ruthless Knave
+1 Sleek Schooner
+4 Transmogrify
+3 Typhoid Rats
+3 Zoyowa Lava-Tongue
+4 Badlands
+2 Blackcleave Cliffs
+9 Mountain
+4 Razortrap Gorge
+4 Swamp

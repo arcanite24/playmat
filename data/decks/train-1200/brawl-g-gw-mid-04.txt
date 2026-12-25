@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-gw-mid-04
+# archetype: brawl_mid
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerie Auxiliary
+1 Agatha's Champion
+1 Agent of Atlas
+1 Airship Crash
+1 Alabaster Kirin
+1 Arbor Elf
+1 Armored Scrapgorger
+1 Austere Command
+1 Borrowed Time
+1 Bramblecrush
+1 Break Down the Door
+1 Champions of the Perfect
+1 Circle of Confinement
+1 Circle of Elders
+1 Clarion Cathars
+1 Cosmogrand Zenith
+1 Enraged Ceratok
+1 Gallant Cavalry
+1 Hushbringer
+1 Keen-Eared Sentry
+1 Lady of Laughter
+1 Light-Paws, Emperor's Voice
+1 Metallic Mimic
+1 Nessian Boar
+1 Pheres-Band Warchief
+1 Purple Worm
+1 Regal Imperiosaur
+1 Rumbling Sentry
+1 Shapers' Sanctuary
+1 Smite
+1 Terrain Elemental
+1 Territorial Allosaurus
+1 The Unbeatable Squirrel Girl
+1 Unlucky Cabbage Merchant
+1 Yuna, Hope of Spira
+1 Brushland
+1 Canopy Vista
+1 Etched Cornfield
+11 Forest
+1 Grove of the Guardian
+1 Horizon Canopy
+1 Overgrown Farmland
+5 Plains
+1 Razorverge Thicket
+1 Sunpetal Grove
+1 Vigorbloom Annex

@@ -1,0 +1,24 @@
+# name: Train1200 guild-gw-control-19
+# archetype: control
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alley Evasion
+4 Audience with Trostani
+2 Bovine Intervention
+2 Cult of the Waxing Moon
+3 Guardian of Ghirapur
+2 King Harald's Revenge
+4 Kwia Vigorbloom
+2 Lambholt Pacifist
+1 Mugato
+3 Ojer Taq, Deepest Foundation
+2 Photosynthetic Physician
+2 Plummet
+1 Tangletrap
+2 Trade Route Envoy
+2 Unwanted Remake
+4 Canopy Vista
+7 Forest
+2 Overgrown Farmland
+9 Plains
+4 Vigorbloom Annex

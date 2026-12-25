@@ -1,0 +1,27 @@
+# name: Train1200 p8-ramp-brg-01
+# archetype: bigmana_ramp
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ancient Grudge
+1 Bilious Skulldweller
+1 Burning Shield Askari
+2 Fatal Grudge
+3 Garruk's Horde
+4 Hazard of the Dunes
+2 Kolaghan Monument
+3 Lingering Phantom
+2 Overwhelming Remorse
+3 Pilfering Imp
+1 Sweltering Suns
+2 The Bloodsky Massacre
+1 Tithebearer Giant
+2 Ultimate Green Goblin
+2 Valakut Awakening
+3 Zombie Ogre
+2 Blackcleave Cliffs
+4 Darigaaz's Caldera
+2 Forest
+2 Mountain
+4 Razortrap Gorge
+8 Swamp
+4 Ziatora's Proving Ground

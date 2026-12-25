@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-urw-ramp-05
+# archetype: brawl_ramp
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Boulderfoot
+1 Akoum Stonewaker
+1 Black Widow, Agile Avenger
+1 Calamitous Cave-In
+1 Chandra's Incinerator
+1 Cryptothrall
+1 Curator of Mysteries
+1 Deepwater Hypnotist
+1 Dowsing Device
+1 Dragon Mantle
+1 Entity Tracker
+1 Glorious Protector
+1 Horned Stoneseeker
+1 Hurler Cyclops
+1 Hydraulic Helper
+1 Inga Rune-Eyes
+1 Izzet Cluestone
+1 Izzet Locket
+1 Jeskai Banner
+1 Narset of the Ancient Way
+1 Narset's Rebuke
+1 Oaken Siren
+1 Ovika, Enigma Goliath
+1 Riddlemaster Sphinx
+1 River Serpent
+1 Rowan's Stalwarts
+1 Sanctifier of Souls
+1 Season of the Bold
+1 Sharding Sphinx
+1 Shiko, Paragon of the Way
+1 Silver Scrutiny
+1 Skyclave Geopede
+1 Skyswirl Harrier
+1 Steel Hellkite
+1 Vraska, Soul of Stone
+1 Adarkar Wastes
+1 Airship Engine Room
+1 Caldera Lake
+1 Glacial Fortress
+3 Island
+6 Mountain
+1 Mystic Monastery
+1 Peculiar Lighthouse
+2 Plains
+1 Raugrin Triome
+1 Riveteers Overlook
+1 Shivan Reef
+1 Spectacle Summit
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Wandering Fumarole

@@ -1,0 +1,24 @@
+# name: Train1200 tri-bgu-bigmana-09
+# archetype: bigmana
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aesi, Tyrant of Gyre Strait
+4 Blood Scrivener
+3 Crumbling Colossus
+1 Giant's Boulder
+1 Glarb, Calamity's Augur
+4 Jiang Yanggu, Wildcrafter
+4 Kindly Stranger
+4 Kulrath Mystic
+3 Ray of Enfeeblement
+2 Rona's Vortex
+1 Singularity Rupture
+2 Sultai Banner
+3 Topiary Panther
+4 Bayou
+4 Deathcap Glade
+2 Forest
+7 Island
+2 Llanowar Wastes
+4 Overgrown Tomb
+2 Swamp

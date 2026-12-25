@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-rg-04
+# archetype: vehicles
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Basalt Gargoyle
+4 Captain America's Motorcycle
+1 Destructive Digger
+2 Freestrider Lookout
+3 Hobgoblin Captain
+2 Identity Echo
+2 Legion Loyalist
+4 Nest Robber
+4 Pia and Kiran Nalaar
+2 Rubblebelt Maverick
+2 Scalestorm Summoner
+1 Skullcrack
+3 Tovolar, Dire Overlord
+3 Weatherlight
+2 Xenagos, God of Revels
+4 Cinder Glade
+2 Forest
+11 Mountain
+2 Rockfall Vale
+4 Rootbound Crag

@@ -1,0 +1,25 @@
+# name: Train1200 tri-gur-control-12
+# archetype: control
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Abstruse Interference
+4 Blooming Blast
+1 Boomerang
+2 Dal R'El, Augment Orphan
+1 Fiery Conclusion
+4 HULK SMASH!
+3 Malamet Veteran
+3 Mutant Town Musicians
+2 Rampaging Brontodon
+2 Sab-Sunen, Luxa Embodied
+2 Sanar, Unfinished Genius
+3 Shake the Foundations
+2 Tanufel Rimespeaker
+2 Thassa's Rebuff
+7 Forest
+2 Island
+2 Mountain
+4 Shivan Reef
+2 Spirebluff Canal
+4 Stormcarved Coast
+4 Sulfur Falls

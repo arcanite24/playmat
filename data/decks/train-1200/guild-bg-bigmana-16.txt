@@ -1,0 +1,26 @@
+# name: Train1200 guild-bg-bigmana-16
+# archetype: bigmana
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archdemon of Unx
+2 Blech, Loafing Pest
+1 Compound Fracture
+1 Contested Game Ball
+4 Crowded Crypt
+2 Dawntreader Elk
+2 Gingerbread Hunter
+1 Grasping Shadows
+1 Guild Globe
+2 Hapatra, Vizier of Poisons
+2 Llanowar Envoy
+2 Meteorite
+4 Prismabasher
+2 Savvy Hunter
+1 Titania's Command
+3 Voidforged Titan
+2 Weaver of Blossoms
+2 Blooming Marsh
+4 Deathcap Glade
+10 Forest
+6 Swamp
+4 Woodland Cemetery

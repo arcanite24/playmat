@@ -1,0 +1,20 @@
+# name: Train1200 mono-b-aggro-02
+# archetype: aggro
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archfiend's Vessel
+1 Cling to Dust
+2 Cornered by Black Mages
+2 Demon of Catastrophes
+1 Erebos, God of the Dead
+4 Knight of the Ebon Legion
+4 Liliana, the Last Hope
+2 Master of the Feast
+2 Moment of Defiance
+3 Piper of the Swarm
+2 Sheoldred, the Apocalypse
+3 Skemfar Avenger
+4 Slaughter Specialist
+3 Sorin the Mirthless
+3 Tonberry
+22 Swamp

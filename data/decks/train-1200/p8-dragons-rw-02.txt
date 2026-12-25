@@ -1,0 +1,23 @@
+# name: Train1200 p8-dragons-rw-02
+# archetype: tribal_big (Dragon)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Crystal Dragon
+3 Earth Kingdom Protectors
+1 Encounter the Unknown
+1 Furnace Whelp
+2 Headstrong Brute
+3 Hellkite Whelp
+4 Icingdeath, Frost Tyrant
+2 Kili the Resourceful
+2 Reckless Cohort
+3 Scuzzback Scrounger
+4 Shieldhide Dragon
+2 Sparkmage's Gambit
+3 Traxos, Scourge of Kroog
+1 Warleader's Helix
+4 Battlefield Forge
+2 Dalkovan Encampment
+4 Mountain
+11 Plains
+4 Raucous Carnival

@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-ubr-ctrl-06
+# archetype: limited_ctrl
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agent of Stromgald
+1 Angel of Suffering
+1 Balduvian Atrocity
+1 Battered Golem
+2 Brotherhood's End
+1 Cavern Whisperer
+2 Cling to Dust
+1 Consider the Prime Directive
+1 Dreadwurm
+2 Far Fortune, End Boss
+1 Final Death
+1 Gas Guzzler
+1 Gravepurge
+1 Mindwhisker
+2 Mishra, Claimed by Gix
+1 Rakdos Trumpeter
+1 Rakdos, Lord of Riots
+1 Rakshasa Gravecaller
+2 Reckless Rage
+1 Rogue Artificial Intelligence
+2 Romantic Rendezvous
+1 Roughshod Duo
+1 Roxxon Brutes
+1 Shambling Ghoul
+1 Spectral Interference
+1 Vampire Champion
+1 Vraska's Contempt
+1 Wail of the Forgotten
+2 Badlands
+2 Cinder Marsh
+2 Crosis's Catacombs
+2 Island
+5 Mountain
+2 Smoldering Marsh
+10 Swamp

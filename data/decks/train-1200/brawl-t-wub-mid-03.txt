@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-wub-mid-03
+# archetype: brawl_mid
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 A.I.M. Bot
+1 Aerial Doombot
+1 Ashiok, Nightmare Muse
+1 Avenging Arrow
+1 Bishop's Soldier
+1 Blizzard Strix
+1 Bloodcrazed Hoplite
+1 Chardalyn Dragon
+1 Coerced Confession
+1 Dark Leo & Shredder
+1 Death Cultist
+1 Deep Goblin Skulltaker
+1 Does Machines
+1 Dragonlord Silumgar
+1 Drown in Ichor
+1 Galedrifter
+1 Hinterland Drake
+1 Hussar Patrol
+1 Jace's Mindseeker
+1 Jace, Cunning Castaway
+1 Kellan's Lightblades
+1 Mahamoti Djinn
+1 Nighthowl Pursuer
+1 Referee Squad
+1 Reflector Mage
+1 Riverwalk Technique
+1 Shaile, Dean of Radiance
+1 Slaughter Specialist
+1 Spire Patrol
+1 Starlit Soothsayer
+1 Tocasia's Onulet
+1 Triton Shorestalker
+1 Trusty Packbeast
+1 Voyager Quickwelder
+1 You Come to a River
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Arcane Sanctum
+1 Cloudcrest Lake
+1 Darkslick Shores
+1 Deserted Beach
+1 Drowned Catacomb
+1 Glacial Fortress
+6 Island
+1 Murky Sewer
+2 Plains
+1 Prairie Stream
+1 Seachrome Coast
+1 Sunken Hollow
+4 Swamp
+1 Underground River

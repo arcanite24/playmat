@@ -1,0 +1,29 @@
+# name: Train1200 p8-vehicles-urw-03
+# archetype: vehicles
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Acolyte of the Inferno
+2 Alpine Guide
+2 Angel of Fury
+4 Boommobile
+2 Bounty Agent
+4 Brazen Borrower
+3 Devoted Grafkeeper
+2 Donatello, Gadget Master
+1 Dragonfly Suit
+2 First-Time Flyer
+4 Flamehold Grappler
+2 Futurist Sentinel
+1 God-Favored General
+2 Oreskos Sun Guide
+2 Roil Eruption
+1 Searing Spear
+1 Svyelun of Sea and Sky
+1 Cloudcrest Lake
+4 Deserted Beach
+2 Island
+6 Mountain
+1 Mystic Monastery
+2 Plains
+4 Raugrin Triome
+4 Seachrome Coast

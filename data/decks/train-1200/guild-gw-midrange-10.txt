@@ -1,0 +1,20 @@
+# name: Train1200 guild-gw-midrange-10
+# archetype: midrange
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Black Panther, Vanguard
+3 Bright Reprisal
+4 Brushstrider
+3 Cadira, Caller of the Small
+4 Calix, Destiny's Hand
+3 Krotiq Nestguard
+3 Kutzil, Malamet Exemplar
+4 Love Song of Night and Day
+1 Retributive Wand
+4 Silverback Shaman
+4 Veteran Survivor
+4 Canopy Vista
+9 Forest
+2 Horizon Canopy
+4 Overgrown Farmland
+5 Plains

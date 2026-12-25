@@ -1,0 +1,23 @@
+# name: Train1200 guild-br-bigmana-16
+# archetype: bigmana
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Battle Hymn
+1 Burn Down the House
+1 Chandra, Novice Pyromancer
+4 Chandra, Torch of Defiance
+2 Flick a Coin
+3 Goldspan Dragon
+2 Hazoret, Godseeker
+3 Mine Raider
+1 Raging Kronch
+3 Rakdos, Patron of Chaos
+3 Rakdos, the Muscle
+2 Soulbright Seeker
+2 Spikefield Hazard
+4 Summon: G.F. Ifrit
+4 Badlands
+14 Mountain
+4 Razortrap Gorge
+2 Smoldering Marsh
+2 Swamp

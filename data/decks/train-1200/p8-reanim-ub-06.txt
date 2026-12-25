@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-ub-06
+# archetype: reanimator
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Assassin Gauntlet
+2 Bilbo, Luckwearer
+3 Canyon Crawler
+2 Cityscape Leveler
+1 Curate
+2 Deathless Behemoth
+2 Depressurize
+4 Drag the Canal
+3 Lore, Positronic Provocateur
+3 Okiba Salvage
+1 Pearl Lake Ancient
+2 Rewrite History
+3 Seeker of Insight
+2 Ulcerate
+2 Vat of Rebirth
+2 Winter's Intervention
+2 Darkslick Shores
+4 Drowned Catacomb
+5 Island
+4 Shipwreck Marsh
+10 Swamp

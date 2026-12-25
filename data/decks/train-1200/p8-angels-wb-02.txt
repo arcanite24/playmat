@@ -1,0 +1,23 @@
+# name: Train1200 p8-angels-wb-02
+# archetype: tribal_big (Angel)
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Anointer of Valor
+3 Archangel of Thune
+2 Ayli, Eternal Pilgrim
+2 Deep-Cavern Bat
+4 Eradicator Valkyrie
+4 Hateful Eidolon
+4 Orah, Skyclave Hierophant
+2 Preacher of the Schism
+2 Priest of Forgotten Gods
+2 Seraph of the Scales
+3 Sinister Concoction
+3 Sunblade Angel
+1 Undercity Scrounger
+1 Villainous Wrath
+4 Caves of Koilos
+4 Meticulous Commons
+2 Plains
+2 Shattered Sanctum
+13 Swamp

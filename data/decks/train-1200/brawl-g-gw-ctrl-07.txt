@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-gw-ctrl-07
+# archetype: brawl_ctrl
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Augur of Autumn
+1 Balustrade Wurm
+1 Blizzard Brawl
+1 Bramble Wurm
+1 Bring to Trial
+1 Bulwark Ox
+1 Celestus Sanctifier
+1 Cleanse
+1 Dune Diviner
+1 Elfhame Wurm
+1 Enduring Scalelord
+1 Field Trip
+1 Flycatcher Giraffid
+1 Fumigate
+1 Hill Giant Herdgorger
+1 In the Trenches
+1 Invasive Species
+1 Inventive Wingsmith
+1 Iron Golem
+1 Longstalk Brawl
+1 Mind Stone
+1 Nylea, Keen-Eyed
+1 Ossification
+1 Over the Edge
+1 Party Dude
+1 Picard, Leading by Example
+1 Selesnya Charm
+1 Slavering Branchsnapper
+1 Spear of Heliod
+1 Spectacular Pileup
+1 Swordwise Centaur
+1 Test of Courage
+1 Thorn Mammoth
+1 Wall of Omens
+1 Wargling
+1 Brushland
+1 Canopy Vista
+1 Etched Cornfield
+11 Forest
+1 Grove of the Guardian
+1 Horizon Canopy
+1 Overgrown Farmland
+5 Plains
+1 Razorverge Thicket
+1 Sunpetal Grove
+1 Vigorbloom Annex

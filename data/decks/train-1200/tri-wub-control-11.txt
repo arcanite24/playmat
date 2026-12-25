@@ -1,0 +1,26 @@
+# name: Train1200 tri-wub-control-11
+# archetype: control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Anticognition
+2 Banishing Betrayal
+2 Benalish Sleeper
+1 Clash of Wills
+2 Crossway Troublemakers
+3 Dire Tactics
+3 Egon, God of Death
+1 Expel from Orazca
+4 Locust Spray
+3 Protect the Negotiators
+3 Rally for the Throne
+3 Sidisi, Undead Vizier
+2 Starving Revenant
+2 The Theorist, Jace Beleren
+2 Wedding Announcement
+2 Darkslick Shores
+4 Drowned Catacomb
+2 Island
+7 Plains
+4 Sunken Hollow
+2 Swamp
+4 Underground River

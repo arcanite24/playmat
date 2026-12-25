@@ -1,0 +1,29 @@
+# name: Train1200 tri-gur-gowide-03
+# archetype: gowide
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Acridian
+3 Ahn-Crop Crasher
+2 Barbary Apes
+2 Chittering Dispatcher
+1 Crush
+3 Fathom Fleet Firebrand
+2 Hermit of the Natterknolls
+2 Kozilek's Sentinel
+4 Malcolm, the Eyes
+2 Mask of Immolation
+2 Rescue
+2 Resculpt
+1 Sarkhan Unbroken
+1 Shipwreck Looter
+2 Shore Up
+2 Smaug's Fury
+3 Sprouting Goblin
+2 Temur Battlecrier
+5 Forest
+2 Frontier Bivouac
+1 Island
+1 Mountain
+4 Peculiar Lighthouse
+4 Spirebluff Canal
+4 Sulfur Falls

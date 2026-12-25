@@ -1,0 +1,27 @@
+# name: Train1200 tri-bgu-midrange-06
+# archetype: midrange
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Baleful Beholder
+1 Baral, Chief of Compliance
+2 Combat Courier
+4 Daemogoth Woe-Eater
+1 Demonic Pact
+1 Dread Wanderer
+4 Ruthless Knave
+1 Sin, Spira's Punishment
+3 Skull Skaab
+3 Spore Crawler
+3 Tail Swipe
+3 The Speed Demon
+3 Tyrant's Scorn
+1 Vicious Offering
+2 Vineshaper Prodigy
+4 Viv Vision, Teen Synthezoid
+4 Bayou
+2 Forest
+4 Formidable Commons
+4 Island
+4 Overgrown Tomb
+2 Strangled Cemetery
+3 Swamp

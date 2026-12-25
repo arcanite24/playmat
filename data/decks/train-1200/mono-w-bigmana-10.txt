@@ -1,0 +1,21 @@
+# name: Train1200 mono-w-bigmana-10
+# archetype: bigmana
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Collective Effort
+4 Crested Sunmare
+1 Dragon's Eye Sentry
+3 Dusk Legion Duelist
+2 Gleaming Splendor
+2 Guardian Sunmare
+2 Hakoda, Selfless Commander
+3 Legion's Landing
+2 Master Trinketeer
+1 Meteorite
+1 Rally the Monastery
+2 Sunset Revelry
+3 Trapjaw Tyrant
+1 Warlord's Elite
+4 Warren Warleader
+3 Weather Maker
+25 Plains

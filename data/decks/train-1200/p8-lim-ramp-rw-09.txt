@@ -1,0 +1,37 @@
+# name: Train1200 p8-lim-ramp-rw-09
+# archetype: limited_ramp
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Akki Coalflinger
+2 Akoum Hellkite
+2 Ashling, Flame Dancer
+1 Blade Banish
+1 Bloodfire Expert
+2 Chandra's Embercat
+2 Daredevil, Man Without Fear
+1 Dawnfeather Eagle
+2 Dawnstrike Vanguard
+1 Goma Fada Vanguard
+2 Hero of Precinct One
+1 Immortal Phoenix
+1 Ironclad Krovod
+1 Kabira Takedown
+1 Liliana the Faultless
+1 Lunarch Veteran
+1 Ogre-Head Helm
+1 Parhelion Patrol
+1 Prickly Pair
+2 Rile
+1 Rockslide Sorcerer
+1 Strength of Arms
+1 Tiller of Flesh
+1 Valakut Awakening
+1 Vildin-Pack Outcast
+1 Wilt in the Heat
+1 Yuriko, Blade of the Mighty
+2 Cabaretti Courtyard
+2 Clifftop Retreat
+1 Dedicated Commons
+13 Mountain
+5 Plains
+2 Sacred Foundry

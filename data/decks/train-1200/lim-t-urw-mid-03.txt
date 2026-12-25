@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-urw-mid-03
+# archetype: limited_mid
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aya of Alexandria
+1 Burning Prophet
+2 Chambered Nautilus
+2 Coastal Bulwark
+1 Forgehammer Centurion
+1 Geist of Saint Thalia
+1 Glacial Crasher
+1 Glimmer Seeker
+2 Grazilaxx, Illithid Scholar
+1 Ill-Tempered Cyclops
+1 Illustrious Historian
+2 Interjection
+1 Invoke the Divine
+2 Jeskai Devotee
+1 Kulrath Zealot
+1 Kykar, Wind's Fury
+1 Last Breath
+1 Mesmerizing Benthid
+1 Pinecone Strike
+1 Quicksilver, Brash Blur
+1 Ravenform
+1 Refocus
+1 Resonating Lute
+2 Rowan's Battleguard
+2 Skarrgan Hellkite
+2 Squad Rallier
+1 Thraben Standard Bearer
+1 Unleash Shell
+3 Island
+6 Mountain
+7 Plains
+2 Shivan Reef
+2 Spirebluff Canal
+2 Stormcarved Coast
+2 Sulfur Falls

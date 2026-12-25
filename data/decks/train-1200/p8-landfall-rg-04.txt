@@ -1,0 +1,23 @@
+# name: Train1200 p8-landfall-rg-04
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Escape to the Wilds
+2 Ghitu Chronicler
+4 Gilded Ghoda
+2 Kessig Naturalist
+4 Raze the Effigy
+1 Reckless Ransacking
+3 Redcap Gutter-Dweller
+4 Sabotender
+1 Stensia Banquet
+2 The First Eruption
+4 Thrashing Mossdog
+3 Unstoppable Ogre
+2 Zendikar's Roil
+2 Bleeding Woods
+2 Forest
+4 Karplusan Forest
+9 Mountain
+4 Rockfall Vale
+4 Terramorphic Expanse

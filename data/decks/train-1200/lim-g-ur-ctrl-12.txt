@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-ur-ctrl-12
+# archetype: limited_ctrl
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Divert Disaster
+1 Dreamshackle Geist
+1 Electrickery
+2 Giant Koi
+1 Gleeful Demolition
+2 Guardians of Oboro
+1 Ill-Timed Explosion
+1 Into the Fire
+1 Khan, Despot by Design
+1 Kraum, Violent Cacophony
+1 Maelstrom Muse
+1 Mizzium Mortars
+2 Mutant Town Musicians
+1 Plumecreed Escort
+1 Redcap Melee
+2 Roving Actuator
+1 Shoal Kraken
+1 Skystreak Engineer
+1 Stegron the Dinosaur Man
+1 Stitched Assistant
+1 Suit Up
+1 Synchronized Spellcraft
+1 Syr Ginger, the Meal Ender
+1 Virtue of Courage
+1 Volcanic Upheaval
+2 Warkite Marauder
+1 Weldfast Monitor
+1 Wrecking Crew
+1 Yargle, Goliath of Otaria
+11 Island
+9 Mountain
+2 Peculiar Lighthouse
+2 Shivan Reef
+1 Sulfur Falls

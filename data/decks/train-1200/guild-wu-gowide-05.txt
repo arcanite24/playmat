@@ -1,0 +1,27 @@
+# name: Train1200 guild-wu-gowide-05
+# archetype: gowide
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Blessed Defiance
+2 Chilling Trap
+4 Dauntless Bodyguard
+2 Dennick, Pious Apprentice
+2 Desculpting Blast
+1 Elesh Norn
+2 Entity Tracker
+2 Goblin Boom Keg
+2 Iron Lad, Diverging Destiny
+2 Iron Spider, Stark Upgrade
+2 King T'Challa
+2 Loch Mare
+4 Raff, Weatherlight Stalwart
+2 Spider-Woman, Stunning Savior
+1 Startle
+3 Strength of Arms
+4 Sunstar Expansionist
+1 The Theorist, Jace Beleren
+2 Adarkar Wastes
+4 Cloudcrest Lake
+4 Glacial Fortress
+5 Island
+6 Plains

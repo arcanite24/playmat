@@ -1,0 +1,25 @@
+# name: Train1200 tribal-rg-warrior-01
+# archetype: tribal (Warrior)
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Centaur Courser
+4 Channeled Dragonfire
+3 Chimney Rabble
+2 Frillscare Mentor
+1 Hammerheim Deadeye
+2 Hardy Veteran
+1 Igneous Inspiration
+1 Keldon Raider
+2 Raubahn, Bull of Ala Mhigo
+2 Shape the Sands
+2 Stormkeld Vanguard
+2 Swift Warden
+2 Teeterpeak Ambusher
+3 Thorn Lieutenant
+3 Valley Mightcaller
+4 Voltaic Brawler
+2 Bleeding Woods
+4 Copperline Gorge
+8 Forest
+4 Mountain
+4 Rockfall Vale

@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-gw-09
+# archetype: bigmana_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Assault Griffin
+4 Cataclysmic Gearhulk
+2 Danitha, Benalia's Hope
+2 Dawntreader Elk
+2 Deconstruct
+3 Dromoka Monument
+4 Geist of the Lonely Vigil
+3 High-Flying Ace
+2 Light of the Legion
+2 Natural End
+1 Planar Outburst
+2 Platoon Dispenser
+3 Relic of Legends
+2 Test of Conviction
+4 Etched Cornfield
+2 Forest
+14 Plains
+2 Razorverge Thicket
+4 Sunpetal Grove

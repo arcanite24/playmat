@@ -1,0 +1,22 @@
+# name: Train1200 guild-ub-midrange-12
+# archetype: midrange
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ashiok, Nightmare Muse
+4 Bontu the Glorified
+4 Demon of Loathing
+1 Demonic Pact
+4 Dune Beetle
+2 Ebondeath, Dracolich
+4 Eradicator Valkyrie
+2 Kaito Shizuki
+2 Kels, Fight Fixer
+2 Lost in the Spirit World
+2 Necromancer's Stockpile
+2 Test of Loyalty
+4 Wight
+4 Drowned Catacomb
+2 Island
+2 Shipwreck Marsh
+12 Swamp
+4 Underground River

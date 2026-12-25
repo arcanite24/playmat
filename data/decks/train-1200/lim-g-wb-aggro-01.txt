@@ -1,0 +1,40 @@
+# name: Train1200 lim-g-wb-aggro-01
+# archetype: limited_aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abigale, Poet Laureate
+1 Archon of Emeria
+1 Chained to the Rocks
+1 Cheeky House-Mouse
+1 Courageous Outrider
+1 Devouring Sugarmaw
+2 Drossclaw
+2 Eager First-Year
+1 Eradicator Valkyrie
+1 Federation Field Medic
+1 Gravkill
+1 Hour of Glory
+1 Killian's Confidence
+1 Killian, Ink Duelist
+1 Kolaghan Skirmisher
+1 Lotusguard Disciple
+1 Marketwatch Phantom
+1 Null Caller
+1 Platoon Dispenser
+1 Ray of Enfeeblement
+1 Reaping Willow
+2 Recruitment Officer
+1 Setessan Battle Priest
+1 Squall, SeeD Mercenary
+1 Streaking Oilgorger
+2 Sungold Sentinel
+2 Take Heart
+1 Tenacious Underdog
+1 Universal Solvent
+2 Warehouse Tabby
+1 Whiskervale Forerunner
+2 Great Arashin City
+1 Meticulous Commons
+2 Neglected Manor
+10 Plains
+8 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 p8-angels-rw-04
+# archetype: tribal_big (Angel)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Angel of Serenity
+2 Archangel of Thune
+3 Ardent Electromancer
+2 Change of Fortune
+1 Consuming Sinkhole
+1 Fiery Cannonade
+1 Flameblade Angel
+4 Garrison Griffin
+3 Hidden Dragonslayer
+1 Lavakin Brawler
+3 Misthoof Kirin
+3 Neonate's Rush
+2 Pack Leader
+2 Reaper of Flight Moonsilver
+4 Serene Steward
+2 Battlefield Forge
+2 Mountain
+13 Plains
+4 Raucous Carnival
+4 Sacred Foundry

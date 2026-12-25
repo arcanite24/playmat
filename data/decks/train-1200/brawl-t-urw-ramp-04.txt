@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-urw-ramp-04
+# archetype: brawl_ramp
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aegis Sculptor
+1 Blind-Spot Giant
+1 Canyon Minotaur
+1 Coal Golem
+1 Cosi's Ravager
+1 Crush
+1 Dreadmaw's Ire
+1 Drowner of Hope
+1 Endrider Catalyzer
+1 Erratic Visionary
+1 Excavation Explosion
+1 Fearless Fledgling
+1 Fellwar Stone
+1 Gilded Pinions
+1 Invading Manticore
+1 Jeskai Banner
+1 Kabira Takedown
+1 Keldon Strike Team
+1 Kykar, Wind's Fury
+1 Lutri, the Spellchaser
+1 Mantis Rider
+1 Martyr of Dusk
+1 Narset of the Ancient Way
+1 Narset's Rebuke
+1 Observant Alseid
+1 Pirate's Prize
+1 Shake the Foundations
+1 Shining Aerosaur
+1 Skyclave Cleric
+1 Sphinx of Magosi
+1 Stone Golem
+1 Tellah, Great Sage
+1 The Celestus
+1 Thor Odinson
+1 Trueheart Twins
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Escape Tunnel
+1 Inspiring Vantage
+6 Island
+3 Mountain
+1 Mystic Monastery
+1 Peculiar Lighthouse
+2 Plains
+1 Sacred Foundry
+1 Shivan Reef
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sunbaked Canyon
+1 Sundown Pass

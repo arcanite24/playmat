@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-ub-01
+# archetype: reanimator
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archpriest of Shadows
+1 Aven Heartstabber
+1 Bazaar Trademage
+2 Careful Study
+2 Dazzling Lights
+2 Deny Entry
+2 Evangel of Synthesis
+1 Hard Cover
+2 Jace, Cunning Castaway
+2 Kitsa, Otterball Elite
+4 Overwhelmed Archivist
+4 Slinn Voda, the Rising Deep
+2 Star Whale
+2 Stormtide Leviathan
+4 Test of Priorities
+1 The Tale of Tamiyo
+1 U.S.S. Reliant, From Hell's Heart
+13 Island
+2 Murky Sewer
+4 Shipwreck Marsh
+2 Swamp
+4 Underground River

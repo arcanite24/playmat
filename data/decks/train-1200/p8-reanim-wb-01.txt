@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-wb-01
+# archetype: reanimator
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Adventurer's Airship
+4 Ajani, Adversary of Tyrants
+4 Angel of Deliverance
+2 Devoted Crop-Mate
+4 Eerie Gravestone
+1 Eerie Soultender
+3 Moonshaker Cavalry
+2 Nullpriest of Oblivion
+4 Orzhov Charm
+2 Primary Research
+2 Season of the Burrow
+2 Sorin, Vengeful Bloodlord
+2 Sterling Hound
+1 Void Beckoner
+2 Isolated Chapel
+4 Meticulous Commons
+4 Neglected Manor
+13 Plains
+2 Swamp

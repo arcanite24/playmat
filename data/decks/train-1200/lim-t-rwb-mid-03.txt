@@ -1,0 +1,44 @@
+# name: Train1200 lim-t-rwb-mid-03
+# archetype: limited_mid
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agent Venom
+1 Armor of Shadows
+1 Ashes to Ashes
+1 Atsushi, the Blazing Sky
+1 Battlefly Swarm
+1 Bellowing Bruiser
+1 Brazen Freebooter
+1 Calamity Bearer
+1 Carnage Altar
+1 Cirith Ungol Patrol
+1 Dire Fleet Captain
+2 Easy Prey
+1 Feisty Spikeling
+1 Fourth Bridge Prowler
+1 Glory Seeker
+1 Hamato Guardian Stance
+1 Heliod, God of the Sun
+1 Hour of Defeat
+1 Imposing Sovereign
+2 Isshin, Two Heavens as One
+1 Kroxa and Kunoros
+1 Manticore of the Gauntlet
+1 Salivating Gremlins
+1 Shepherd of the Clouds
+1 Spinal Centipede
+1 Sun-Collared Raptor
+1 Tattered Ratter
+2 Thallid Soothsayer
+1 The Scorpion God
+1 Tonberry
+1 Vaan, Street Thief
+1 Wilt in the Heat
+1 Winota, Joiner of Forces
+2 Dragonskull Summit
+2 Haunted Ridge
+4 Mountain
+7 Plains
+2 Razortrap Gorge
+2 Smoldering Marsh
+5 Swamp

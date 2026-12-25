@@ -1,0 +1,24 @@
+# name: Train1200 guild-rg-aggro-04
+# archetype: aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Annihilating Fire
+4 Armory Veteran
+3 Balthier and Fran
+3 Bayou Groff
+2 Dal R'El, Augment Orphan
+4 Destiny Spinner
+2 Galvanic Blast
+2 Ghitu Lavarunner
+2 Hajar, Loyal Bodyguard
+1 Lightning Volley
+2 Samut, Vizier of Naktamun
+2 Scaleguard Sentinels
+4 Stoke the Flames
+2 Swordwise Centaur
+2 Unnatural Moonrise
+4 Bleeding Woods
+5 Forest
+2 Karplusan Forest
+7 Mountain
+4 Stomping Ground

@@ -1,0 +1,26 @@
+# name: Train1200 p8-vehicles-gw-04
+# archetype: vehicles
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Angelic Purge
+1 Black Widow, Intel Expert
+2 Devout Decree
+1 Dragon-Scarred Bear
+1 Fire Nation Warship
+4 Fleetwheel Cruiser
+2 Glorifier of Suffering
+2 Karametra, God of Harvests
+2 Lifecraft Engine
+4 Loyal Warhound
+2 Moorland Inquisitor
+4 Perimeter Patrol
+3 Savai Sabertooth
+2 Serra Disciple
+1 Springjaw Trap
+1 Struggle for Skemfar
+2 Witchstalker
+4 Canopy Vista
+2 Forest
+4 Grove of the Guardian
+11 Plains
+2 Sunpetal Grove

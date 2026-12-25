@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-bg-01
+# archetype: bigmana_ramp
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abrupt Decay
+1 Almighty Brushwagg
+3 Basal Sliver
+3 Carnival of Souls
+4 Cateran Overlord
+2 Go for the Throat
+2 Grave Birthing
+3 Grizzly Ghoul
+2 Iron Giant
+2 Outcaster Trailblazer
+3 Pelakka Predation
+1 Ritual of Soot
+3 Snapping Sailback
+3 Wanted Scoundrels
+2 Bayou
+4 Blooming Marsh
+2 Forest
+4 Formidable Commons
+14 Swamp

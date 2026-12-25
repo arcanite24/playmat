@@ -1,0 +1,41 @@
+# name: Train1200 lim-t-urw-aggro-02
+# archetype: limited_aggro
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Amy Rose
+1 Baral and Kari Zev
+2 Blistercoil Weird
+1 Blooming Blast
+1 Bothersome Noisemaker
+1 Brutal Expulsion
+2 Captain America, Team Leader
+1 Commander William Riker
+1 Crash and Burn
+1 Dain of the Ancient Halls
+1 Daybreak Charger
+1 Enlightened Confidant
+1 Fiery Conclusion
+1 Frontline Rush
+1 Glamer Gifter
+2 Harried Artisan
+1 Hero of Precinct One
+1 Jeskai Devotee
+1 Pigment Wrangler
+1 Raph & Leo, Sibling Rivals
+2 Reality Hemorrhage
+1 Salvage Drone
+1 Shivan Fire
+1 Sonic Assault
+1 Sunhome Guildmage
+2 Tiger-Seal
+1 Ty Lee, Artful Acrobat
+1 Vadrok, Apex of Thunder
+2 Veteran Motorist
+1 Vow to Erebor
+2 Dalkovan Encampment
+2 Inspiring Vantage
+6 Island
+7 Mountain
+2 Plains
+2 Raucous Carnival
+2 Sundown Pass

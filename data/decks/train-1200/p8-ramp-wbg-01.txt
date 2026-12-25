@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-wbg-01
+# archetype: bigmana_ramp
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abzan Devotee
+3 Arwen, Mortal Queen
+1 Buster Sword
+2 Dark Ritual
+1 Forever Young
+2 Isolate
+2 Kabira Outrider
+2 Katilda, Dawnhart Prime
+1 Kaya's Wrath
+3 Massacre Wurm
+4 Profane Procession
+2 Scarblade Scout
+3 Scream Puff
+2 Sephiroth's Intervention
+4 Tusked Colossodon
+4 Concealed Courtyard
+4 Forest
+2 Formidable Commons
+4 Isolated Chapel
+2 Plains
+4 Sandsteppe Citadel
+6 Swamp

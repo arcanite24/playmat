@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-gu-05
+# archetype: bigmana_ramp
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Embodiment of Spring
+4 Energy Refractor
+2 Kiora, Master of the Depths
+2 Lost in the Spirit World
+4 Messenger Drake
+3 Minister of Inquiries
+1 Mr. Spock, Science Officer
+2 Patient Naturalist
+3 Peerless Ropemaster
+2 Pym Particles
+4 Sylvan Shepherd
+3 Thundering Spineback
+3 Volshe Tideturner
+1 Wild Onslaught
+4 Botanical Sanctum
+4 Dreamroot Cascade
+3 Forest
+12 Island
+2 Yavimaya Coast

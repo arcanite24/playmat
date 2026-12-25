@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-rgw-ctrl-06
+# archetype: brawl_ctrl
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abolish
+1 Ahn-Crop Champion
+1 Angel of the God-Pharaoh
+1 Bring Low
+1 Brotherhood's End
+1 Demonic Ruckus
+1 Elemental Bond
+1 Expel the Interlopers
+1 Hulking Devil
+1 Kinsbaile Skirmisher
+1 Kutzil, Malamet Exemplar
+1 Origin of the Avengers
+1 Ox of Agonas
+1 Palladia-Mors, the Ruiner
+1 Pelt Collector
+1 Pinion Feast
+1 Pyrrhic Blast
+1 Pyrrhic Strike
+1 Raging Kronch
+1 Ran and Shaw
+1 Raph & Leo, Sibling Rivals
+1 Ride's End
+1 Rough Rhino Cavalry
+1 Rumbling Ruin
+1 Scorchwalker
+1 Shivan Fire
+1 Silicate Surveyor
+1 Silvercoat Lion
+1 Solar Blaze
+1 Stand Up for Yourself
+1 Sudden Strike
+1 Swarmborn Giant
+1 Vaultguard Trooper
+1 Village Watch
+1 Vizier of Remedies
+1 Bajor
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+6 Forest
+1 Furycalm Snarl
+1 Inspiring Vantage
+1 Jetmir's Garden
+3 Mountain
+3 Plains
+1 Raucous Carnival
+1 Restless Bivouac
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

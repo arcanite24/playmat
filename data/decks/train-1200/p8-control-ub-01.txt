@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-ub-01
+# archetype: hard_control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Body Count
+2 Carrion Imp
+2 Dakmor Plague
+1 Defeat
+4 Diregraf Colossus
+4 Energize
+3 Gateway Sneak
+3 Koilos Roc
+3 Minor Misstep
+1 Rewind
+2 Spikeshell Harrier
+1 Teachings of the Archaics
+2 Vantress Gargoyle
+3 Wash Away
+2 Wind Strider
+2 Drowned Catacomb
+13 Island
+4 Shipwreck Marsh
+4 Sunken Hollow
+2 Swamp

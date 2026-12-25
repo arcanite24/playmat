@@ -1,0 +1,22 @@
+# name: Train1200 tribal-u-wizard-01
+# archetype: tribal (Wizard)
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Academy Loremaster
+4 Azure Mage
+4 Benthic Biomancer
+1 Boomerang Basics
+4 Force Away
+2 Frost Augur
+2 Frost Trickster
+1 Hapatra, the Desert Frost
+3 Mindspring Merfolk
+3 Naru Meha, Master Wizard
+1 Ravenous Amulet
+2 Ruric Thar, Biomagus
+2 Shell Shield
+2 Silumgar Sorcerer
+2 Silvergill Adept
+3 Storyteller Pixie
+1 Teferi's Protege
+22 Island

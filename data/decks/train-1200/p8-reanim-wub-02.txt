@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-wub-02
+# archetype: reanimator
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Absolute Virtue
+2 Ajani, Adversary of Tyrants
+1 Assassin Gauntlet
+4 Beluna's Gatekeeper
+3 Benthic Biomancer
+1 Black Bolt, Inhuman King
+2 Cloistered Telepath
+2 Dakkon, Shadow Slayer
+2 Dihada's Ploy
+2 Fen Hauler
+3 Hemmer, Fixing What Is Broken
+4 Ojutai's Command
+1 Planar Cleansing
+2 Sphinx's Tutelage
+4 Zephyr Scribe
+4 Abandoned Campground
+4 Adarkar Wastes
+4 Cloudcrest Lake
+2 Glacial Fortress
+5 Island
+2 Plains
+4 Swamp

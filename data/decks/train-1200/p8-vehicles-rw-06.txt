@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-rw-06
+# archetype: vehicles
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Anointed Peacekeeper
+2 Aradara Express
+4 Armory Mice
+1 Bonecrusher Giant
+1 Burner Rocket
+2 Demolish
+3 Dromoka Warrior
+4 Envoy of Okinec Ahau
+1 Farsight Adept
+2 Forgehammer Centurion
+4 Gilded Assault Cart
+3 High Noon
+2 Meanders Guide
+1 Seasoned Hallowblade
+3 Weapons Trainer
+2 Dedicated Commons
+5 Mountain
+9 Plains
+4 Raucous Carnival
+4 Sundown Pass

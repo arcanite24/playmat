@@ -1,0 +1,26 @@
+# name: Train1200 p8-control-wub-05
+# archetype: hard_control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bleed Dry
+2 Bloodtallow Candle
+1 Bog Wraith
+3 Countervailing Winds
+2 Culling Sun
+2 Cunning Nightbonder
+2 Despoil
+1 Fate Foretold
+3 Focus the Mind
+4 Gisa, the Hellraiser
+3 Make Disappear
+4 Mutual Destruction
+2 Planar Cleansing
+1 Psychic Strike
+3 Sabotage Strategist
+4 Arcane Sanctum
+2 Darkslick Shores
+4 Island
+2 Plains
+4 Raffine's Tower
+4 Shipwreck Marsh
+6 Swamp

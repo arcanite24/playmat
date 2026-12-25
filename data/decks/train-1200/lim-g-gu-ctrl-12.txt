@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-gu-ctrl-12
+# archetype: limited_ctrl
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aven Eternal
+1 Bring the Ending
+1 Broken Wings
+2 Caustic Caterpillar
+2 Claws of Wirewood
+2 Crushing Canopy
+2 Crushing Vines
+2 Djinn of Wishes
+1 Foundry Inspector
+1 Howling Golem
+1 Hyrax Tower Scout
+1 Juggernaut
+1 Long River's Pull
+2 Maze Behemoth
+1 Mirkwood Nurturer
+1 Narset's Reversal
+1 Patient Naturalist
+1 Retrieval Agent
+1 Rousing Read
+1 Sentinel of the Nameless City
+1 Soulcipher Board
+2 Staunch Crewmate
+2 Thorn Mammoth
+1 Topiary Stomper
+1 Unwelcome Sprite
+1 Vorinclex
+1 Zhalfirin Shapecraft
+2 Botanical Sanctum
+11 Forest
+9 Island
+1 Transformative Commons
+2 Yavimaya Coast

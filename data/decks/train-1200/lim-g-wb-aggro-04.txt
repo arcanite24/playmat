@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-wb-aggro-04
+# archetype: limited_aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alarum
+2 Argivian Cavalier
+1 Ayli, Eternal Pilgrim
+1 Clattering Skeletons
+1 Command Subadjunct
+1 Complete Disregard
+1 Dawnbringer Cleric
+1 Dragon's Prey
+2 Fungal Infection
+1 Gloryheath Lynx
+2 Hamato Guardian Stance
+2 Herald of the Fair
+2 Hullcarver
+2 Informed Inkwright
+2 Josu Vess, Lich Knight
+2 Kitesail Scout
+1 Miner's Guidewing
+2 Moonrise Cleric
+1 Mourning Patrol
+1 Outlaw Medic
+2 Ruthless Ripper
+1 Shadows of the Past
+2 Suspension Field
+2 Tyrannical Pitlord
+1 Vito, Fanatic of Aclazotz
+1 Voyager Quickwelder
+2 Concealed Courtyard
+1 Great Arashin City
+9 Plains
+2 Shattered Sanctum
+8 Swamp

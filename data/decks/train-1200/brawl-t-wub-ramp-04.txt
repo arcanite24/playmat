@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-wub-ramp-04
+# archetype: brawl_ramp
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abuelo, Ancestral Echo
+1 Akrasan Squire
+1 Alloy Myr
+1 Azorius Cluestone
+1 Bard, King of Dale
+1 Bloodchief's Thirst
+1 Bloodline Recollector
+1 Calcite Snapper
+1 Chief Kyle, Transporter Tech
+1 Darkwater Egg
+1 Devouring Sugarmaw
+1 Dimir Cluestone
+1 Don & Leo, Problem Solvers
+1 Dragon's Hoard
+1 Dreadwurm
+1 Etrata, the Silencer
+1 Ezrim, Agency Chief
+1 Fell Horseman
+1 Flesh to Dust
+1 Foolish Fate
+1 Gogo, Master of Mimicry
+1 Grasping Giant
+1 Guul Draz Overseer
+1 Hidetsugu and Kairi
+1 Loran, Disciple of History
+1 Lotus Path Djinn
+1 Orzhov Cluestone
+1 Priest of Forgotten Gods
+1 Rabaroo Troop
+1 Settle the Score
+1 Skycat Sovereign
+1 Starting Column
+1 Supreme Verdict
+1 Traveling Minister
+1 Voracious Greatshark
+1 Arcane Sanctum
+1 Cloudcrest Lake
+1 Concealed Courtyard
+1 Deserted Beach
+1 Drowned Catacomb
+1 Fortified Beachhead
+1 Glacial Fortress
+1 Hobbit Hole
+3 Island
+2 Plains
+1 Prairie Stream
+1 Raffine's Tower
+1 Seachrome Coast
+1 Shattered Sanctum
+1 Sunken Hollow
+6 Swamp
+1 Underground River

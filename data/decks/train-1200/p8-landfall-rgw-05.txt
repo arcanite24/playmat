@@ -1,0 +1,27 @@
+# name: Train1200 p8-landfall-rgw-05
+# archetype: landfall
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Action News Crew
+2 Boros Cluestone
+1 Cathartic Reunion
+2 Forging the Tyrite Sword
+2 Iroas's Champion
+1 Molecular Modifier
+2 Nebula Dragon
+2 Omenport Vigilante
+3 Redcap Melee
+3 Serra's Guardian
+2 Skirk Prospector
+4 Storm-Kiln Artist
+2 Torch the Tower
+3 Vitu-Ghazi Inspector
+3 Zealot of the God-Pharaoh
+2 Battlefield Forge
+2 Forest
+3 Hobbit Hole
+5 Mountain
+1 Plains
+4 Raucous Carnival
+4 Sunbaked Canyon
+4 Sundown Pass

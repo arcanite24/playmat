@@ -1,0 +1,24 @@
+# name: Train1200 tribal-ub-zombie-01
+# archetype: tribal (Zombie)
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alchemist's Gift
+4 Bladestitched Skaab
+1 Bludgeoning Pain
+4 Champion of the Perished
+2 Eternal Student
+4 Gravecrawler
+1 Lamplighter of Selhoff
+3 Marauding Boneslasher
+1 Plague Belcher
+2 Project Deathlok Soldier
+4 Rotting Regisaur
+4 Serum Snare
+2 Sidisi, Undead Vizier
+2 Suspicious Shambler
+2 Zul Ashur, Lich Lord
+2 Drowned Catacomb
+2 Island
+4 Shipwreck Marsh
+10 Swamp
+4 Underground River

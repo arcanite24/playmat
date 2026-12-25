@@ -1,0 +1,25 @@
+# name: Train1200 tri-rgw-bigmana-10
+# archetype: bigmana
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Devastate
+3 Fleetfoot Dancer
+1 Gilded Goose
+3 Ixalli's Lorekeeper
+3 Khenra Charioteer
+3 Polukranos Reborn
+4 Quartzwood Crasher
+2 Return from the Wilds
+2 Rok-Tahk, Budding Scientist
+4 Run Afoul
+3 Sarinth Greatwurm
+2 Scale the Heights
+1 White Auracite
+3 Wrenn and Realmbreaker
+2 Bleeding Woods
+4 Copperline Gorge
+7 Forest
+4 Karplusan Forest
+2 Mountain
+2 Plains
+4 Rootbound Crag

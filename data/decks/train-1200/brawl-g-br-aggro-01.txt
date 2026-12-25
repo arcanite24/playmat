@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-br-aggro-01
+# archetype: brawl_aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arnim Zola, Bio-Fanatic
+1 Black Widow, Natasha Romanoff
+1 Bloodrage Brawler
+1 Bloodsoaked Champion
+1 Bonecaller Cleric
+1 Boss Uramon, Shadow's Reach
+1 Bullseye, Death Dealer
+1 Chandra's Pyreling
+1 Chandra's Triumph
+1 Craven Hulk
+1 Defiant Bloodlord
+1 Dust Stalker
+1 Elite Headhunter
+1 Fear of Being Hunted
+1 Fireblade Artist
+1 Goblin Patrol
+1 Goldnight Castigator
+1 Hero of the Games
+1 Inventor's Apprentice
+1 Invigorated Rampage
+1 Laughing Mad
+1 Lightning Javelin
+1 Lithomantic Barrage
+1 Midnight Entourage
+1 Overzealous Muscle
+1 Phyrexian Vivisector
+1 Provoke the Trolls
+1 Rakdos Trumpeter
+1 Ratcatcher Trainee
+1 Shatterskull Charger
+1 Suplex
+1 Swab Goblin
+1 Tenacious Underdog
+1 Tetsuko Umezawa, Pursuer
+1 Tormented Soul
+1 Tunnel Rats
+1 Badlands
+1 Billiard Room
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Haunted Ridge
+11 Mountain
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+4 Swamp

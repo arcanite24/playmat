@@ -1,0 +1,37 @@
+# name: Train1200 p8-lim-ramp-rwb-19
+# archetype: limited_ramp
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bog Witch
+2 Bullseye, Death Dealer
+2 Cateran Brute
+1 Cha'DIch Investigator
+1 Chandra's Outrage
+2 Combat Professor
+1 Cut of the Profits
+2 Desolation Angel
+1 Disturbing Mirth
+1 Eirdu, Carrier of Dawn
+1 Exquisite Firecraft
+1 Fili the Pathfinder
+1 Fire Urchin
+2 Goblin Marshal
+1 Grasping Scoundrel
+1 Heroes of the Revel
+2 Huntmaster Liger
+1 Indoctrination Attendant
+2 Judge Magister Gabranth
+2 Kardur, Doomscourge
+2 Orzhov Locket
+1 Overwhelming Remorse
+1 Overzealous Muscle
+2 Phyrexian Vivisector
+1 Savai Crystal
+2 Blackcleave Cliffs
+2 Cinder Marsh
+2 Mountain
+2 Nomad Outpost
+5 Plains
+2 Promising Vein
+2 Smoldering Marsh
+8 Swamp

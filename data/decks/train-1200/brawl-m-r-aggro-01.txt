@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-r-aggro-01
+# archetype: brawl_aggro
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bloodfire Dwarf
+1 Bloodthirsty Adversary
+1 Brazen Wolves
+1 Capital Guard
+1 Cinder Giant
+1 Clockwork Percussionist
+1 Crowd's Favor
+1 Direct Current
+1 Discerning Peddler
+1 Falkenrath Pit Fighter
+1 Fallaji Chaindancer
+1 Frilled Deathspitter
+1 Ghirapur Aether Grid
+1 Hostile Minotaur
+1 Impetuous Devils
+1 Inferno Fist
+1 Inti, Seneschal of the Sun
+1 Ironhoof Boar
+1 K'un-Lun Warrior
+1 Lightning Elemental
+1 Most Valuable Slayer
+1 Myr Custodian
+1 Plasma Bolt
+1 Pompous Battlemage
+1 Raze to the Ground
+1 Screamreach Brawler
+1 Seven Dwarves
+1 Shivan Branch-Burner
+1 Smoldering Efreet
+1 Squee, Dubious Monarch
+1 Stingcaster Mage
+1 Storm Fleet Swashbuckler
+1 Tectonic Rift
+1 Tormenting Voice
+1 Valley Dasher
+1 Wayward Guide-Beast
+24 Mountain

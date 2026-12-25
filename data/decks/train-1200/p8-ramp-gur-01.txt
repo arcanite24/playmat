@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-gur-01
+# archetype: bigmana_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Air Elemental
+1 Anger of the Gods
+1 Armguard Familiar
+2 Bounce Off
+2 Cathartic Pyre
+3 Culmination of Studies
+2 Daggerback Basilisk
+2 Ember Beast
+2 Eshki Dragonclaw
+3 Izzet Locket
+3 Skysnare Spider
+2 Sokka's Haiku
+3 Striking Sliver
+4 Summon: Shiva
+2 Temur Devotee
+2 Forest
+4 Frontier Bivouac
+7 Island
+2 Mountain
+4 Shivan Reef
+4 Stormcarved Coast
+2 Sulfur Falls

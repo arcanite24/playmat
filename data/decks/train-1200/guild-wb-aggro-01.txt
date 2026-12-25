@@ -1,0 +1,23 @@
+# name: Train1200 guild-wb-aggro-01
+# archetype: aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alms Beast
+2 Ayli, Eternal Pilgrim
+3 Beckon Apparition
+4 Dark Leo & Shredder
+4 Devouring Sugarmaw
+3 Dusk Legion Duelist
+2 Edgar, Charmed Groom
+4 General's Enforcer
+2 Kaya, Orzhov Usurper
+3 Killian's Confidence
+1 Lunar Convocation
+4 Silverquill Charm
+4 Syr Vondam, Sunstar Exemplar
+2 Twilight Panther
+4 Caves of Koilos
+2 Concealed Courtyard
+5 Plains
+4 Shattered Sanctum
+6 Swamp

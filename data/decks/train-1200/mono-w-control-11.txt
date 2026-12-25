@@ -1,0 +1,20 @@
+# name: Train1200 mono-w-control-11
+# archetype: control
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Admonition Angel
+2 Aeolipile
+2 Chivalric Alliance
+4 Command Decision
+2 Dawn of Hope
+1 God-Eternal Oketra
+4 Halo Fountain
+4 Icingdeath, Frost Tyrant
+2 Joined Researchers
+3 Moogles' Valor
+1 Soaring Stoneglider
+2 Springjaw Trap
+2 Test of Conviction
+1 The Fall of Lord Konda
+1 The Wanderer
+25 Plains

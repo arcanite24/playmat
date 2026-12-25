@@ -1,0 +1,26 @@
+# name: Train1200 guild-ub-bigmana-15
+# archetype: bigmana
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ammit Eternal
+2 Backstreet Bruiser
+3 Barrels of Blasting Jelly
+1 Chromatic Star
+3 Deadly Dispute
+3 Gibbering Barricade
+2 Lolth, Spider Queen
+3 Maha, Its Feathers Night
+3 Morkrut Necropod
+1 Necromaster Dragon
+1 Qarsi Revenant
+1 Revenge of the Rats
+2 Shakedown Heavy
+2 The Sackville-Bagginses
+2 Unfortunate Accident
+1 Waste Not
+2 Yargle, Glutton of Urborg
+4 Darkslick Shores
+4 Drowned Catacomb
+2 Island
+2 Shipwreck Marsh
+13 Swamp

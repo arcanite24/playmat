@@ -1,0 +1,23 @@
+# name: Train1200 p8-ramp-bgu-06
+# archetype: bigmana_ramp
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ana Disciple
+2 Crowded Crypt
+1 Damnation
+4 Death-Rattle Oni
+4 Dimir Guildmage
+2 Final Reward
+4 Heartless Pillage
+3 Kingpin's Enforcers
+2 Metalspinner's Puzzleknot
+4 Spire Mangler
+2 The Celestus
+4 Toxrill, the Corrosive
+2 Deathcap Glade
+4 Drowned Catacomb
+2 Forest
+2 Island
+4 Shipwreck Marsh
+8 Swamp
+4 Woodland Cemetery

@@ -1,0 +1,25 @@
+# name: Train1200 tribal-wu-soldier-01
+# archetype: tribal (Soldier)
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Blazing Hope
+1 Brigone, Soldier of Meletis
+3 Cenn's Tactician
+3 Disperse
+3 Dwarven Castle Guard
+2 Karametra's Blessing
+2 Kor Bladewhirl
+2 Lavinia, Azorius Renegade
+3 Leonin Warleader
+1 Mouse Trapper
+2 Rescue Retriever
+3 Skymarcher Aspirant
+3 Thousand Moons Infantry
+1 Throwing Knife
+3 Valiant Veteran
+4 Yotian Tactician
+4 Abandoned Campground
+4 Adarkar Wastes
+2 Glacial Fortress
+2 Island
+10 Plains

@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-gw-04
+# archetype: landfall
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 All-Fates Scroll
+3 Alseid of Life's Bounty
+3 Andromedan Automatons
+2 Cliffhaven Sell-Sword
+2 Dromoka Monument
+3 Dwarfhold Champion
+2 Eriette's Lullaby
+1 Get a Leg Up
+2 Jennika, Bad Apple Big Sister
+1 Maja, Bretagard Protector
+3 Retreat to Emeria
+2 Spider-Man India
+3 Take Vengeance
+3 Wayspeaker Bodyguard
+1 Wedding Announcement
+2 Forest
+4 Horizon Canopy
+2 Overgrown Farmland
+9 Plains
+4 Sunpetal Grove
+4 Unexplored Territory

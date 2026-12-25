@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-ubr-06
+# archetype: hard_control
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bladecoil Serpent
+2 Cabal Initiate
+4 Cancel
+3 Countermand
+2 Crush the Weak
+1 Cunning Geysermage
+2 Devouring Swarm
+4 Glimmerburst
+1 High Fae Negotiator
+4 Legion's End
+3 Murderous Compulsion
+2 Radiating Lightning
+2 Spicy Oatmeal Pizza
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+2 Darkslick Shores
+7 Island
+2 Mountain
+4 Sunken Hollow
+3 Swamp

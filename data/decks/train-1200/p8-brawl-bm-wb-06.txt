@@ -1,0 +1,50 @@
+# name: Train1200 p8-brawl-bm-wb-06
+# archetype: brawl_bigmana
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agadeem's Awakening
+1 Agency Coroner
+1 Airdrop Aeronauts
+1 Aku Djinn
+1 Archfiend of Ifnir
+1 Black Widow, Super Spy
+1 Blessed Spirits
+1 Cavalier of Dawn
+1 Charcoal Diamond
+1 Chromatic Star
+1 Crypt Lurker
+1 Fear of the Dark
+1 Heron-Blessed Geist
+1 Hour of Defeat
+1 Hour of Glory
+1 Ichor Drinker
+1 Kambal, Profiteering Mayor
+1 Kaya's Wrath
+1 Key to the City
+1 Paired Tactician
+1 Panicked Bystander
+1 Pestilent Spirit
+1 Profane Procession
+1 Rite of Oblivion
+1 Rot-Tide Gargantua
+1 Rottenheart Ghoul
+1 Secret Salvage
+1 Spider-Man Noir
+1 Teysa, Envoy of Ghosts
+1 Tocasia's Welcome
+1 Treasure Dredger
+1 Ubul Sar Gatekeepers
+1 Warden of the Inner Sky
+1 White Auracite
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Fisk Tower
+1 Foot Headquarters
+1 Great Arashin City
+1 Isolated Chapel
+1 Maestros Theater
+1 Meticulous Commons
+1 Neglected Manor
+5 Plains
+1 Shattered Sanctum
+11 Swamp

@@ -1,0 +1,22 @@
+# name: Train1200 guild-rw-bigmana-15
+# archetype: bigmana
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Avacyn, Guardian Angel
+2 Bandit's Haul
+3 Boros Locket
+1 Chandra's Fury
+2 Daily Bugle Newspaper
+2 Hurler Cyclops
+3 Incendiary Flow
+4 Joshua, Phoenix's Dominant
+3 Mine Raider
+2 Professional Face-Breaker
+4 Prompto Argentum
+2 Repeating Barrage
+4 Vaultguard Trooper
+4 Inspiring Vantage
+13 Mountain
+2 Plains
+4 Raucous Carnival
+2 Sunbaked Canyon

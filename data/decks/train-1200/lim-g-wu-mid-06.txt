@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-wu-mid-06
+# archetype: limited_mid
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adept Watershaper
+1 Arc Spitter
+2 Beluna's Gatekeeper
+1 Bold Biochemist
+2 Brackwater Elemental
+1 Brightblade Stoat
+1 Celestial Messenger
+1 Celestial Regulator
+1 Chapel Geist
+1 Clutch of Currents
+1 Confirm Suspicions
+2 Daring Thunder-Thief
+1 Defiant Strike
+1 Elesh Norn, Mother of Machines
+2 Felidar Cub
+2 Glass Casket
+2 Humpback Whales
+1 Inquisitive Glimmer
+1 Luminous Broodmoth
+1 Phyrexian Censor
+1 Scrap Compactor
+1 Sokka's Haiku
+1 Spectrum Sentinel
+1 Surveillance Monitor
+1 Thousand Moons Crackshot
+1 Traxos, Scourge of Kroog
+1 Triton Tactics
+2 Valley Questcaller
+1 Will, Scion of Peace
+2 Abandoned Campground
+1 Deserted Beach
+10 Island
+9 Plains
+2 Seachrome Coast

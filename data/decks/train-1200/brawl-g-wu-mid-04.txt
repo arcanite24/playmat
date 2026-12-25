@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-wu-mid-04
+# archetype: brawl_mid
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aang, Swift Savior
+1 Aeromoeba
+1 Angelic Edict
+1 Ascendant Spirit
+1 Barkform Harvester
+1 Bastion Protector
+1 Brainstorm
+1 Brokers Veteran
+1 Broodbirth Viper
+1 Coveted Falcon
+1 Data, Professor of Humanities
+1 Dramatic Rescue
+1 Flutterfox
+1 Frost Walker
+1 Hero of Iroas
+1 High Sentinels of Arashin
+1 Koilos Roc
+1 Lavabrink Venturer
+1 Lucky Offering
+1 Quicksmith Spy
+1 Ruin-Lurker Bat
+1 Scatter Ray
+1 Shatter the Sky
+1 Shipwreck Looter
+1 Sightless Brawler
+1 Skystrike Officer
+1 Soul-Guide Gryff
+1 Spined Megalodon
+1 Starnheim Courser
+1 Stasis Snare
+1 Sunblade Angel
+1 The Fall of Lord Konda
+1 Ureni's Rebuff
+1 War Oracle
+1 Wojek Investigator
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Fortified Beachhead
+1 Glacial Fortress
+7 Island
+1 Lake-town
+9 Plains
+1 Prairie Stream
+1 Seachrome Coast

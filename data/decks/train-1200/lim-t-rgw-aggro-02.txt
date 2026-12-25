@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-rgw-aggro-02
+# archetype: limited_aggro
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akroan Phalanx
+2 Arc Runner
+2 Ardenvale Paladin
+1 Arm the Cathars
+1 Boon of Boseiju
+1 Clarion Spirit
+1 Clear
+2 Cloudspire Coordinator
+1 Colossal Might
+1 Ember-Eye Wolf
+1 Feed the Flames
+1 Gallant Strike
+1 Goblin Assailant
+2 Koth, Fire of Resistance
+1 Legion Loyalist
+1 Mardu Scout
+1 Monastery Mentor
+2 Mosscoat Goriak
+1 Night Nurse, Healer of Heroes
+2 Rip Apart
+2 Samut, Voice of Dissent
+1 Savai Sabertooth
+1 Spore Crawler
+1 Sun-Blessed Guardian
+1 Sylvan Shepherd
+1 Ulrich's Kindred
+2 Vernadi Shieldmate
+2 Yavimaya Iconoclast
+2 Clifftop Retreat
+2 Dedicated Commons
+7 Forest
+5 Mountain
+3 Plains
+2 Sacred Foundry
+2 Sunbaked Canyon

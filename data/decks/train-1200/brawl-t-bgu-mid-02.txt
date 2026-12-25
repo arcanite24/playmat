@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-bgu-mid-02
+# archetype: brawl_mid
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ashnod's Intervention
+1 Battle Brawler
+1 Black Sun's Twilight
+1 Bubble Smuggler
+1 Celestial Messenger
+1 Citanul Centaurs
+1 Combine Guildmage
+1 Consider the Prime Directive
+1 Coral Colony
+1 Cowl Prowler
+1 Deceit
+1 Festive Funeral
+1 Futurist Forge
+1 Gilded Sentinel
+1 Hermitic Herbalist
+1 Historian of Zhalfir
+1 House Guildmage
+1 Lullmage's Familiar
+1 Meletis Astronomer
+1 Mortality Spear
+1 Nashi, Moon's Legacy
+1 Overkill
+1 Rampaging Hippo
+1 Scavenger Regent
+1 Scuttlegator
+1 Singularity Rupture
+1 Slithering Cryptid
+1 Soulknife Spy
+1 Tainted Indulgence
+1 Tatsunari, Toad Rider
+1 Transplant Theorist
+1 Undergrowth Leopard
+1 Voyage's End
+1 Westgate Regent
+1 Yuriko, Hope from the Shadows
+1 Darkslick Shores
+1 Dreamroot Cascade
+1 Drowned Catacomb
+3 Forest
+1 Hinterland Harbor
+5 Island
+1 Lakeside Shack
+1 Murky Sewer
+1 Opulent Palace
+1 Shipwreck Marsh
+1 Sunken Hollow
+4 Swamp
+1 Transformative Commons
+1 Underground River
+1 Yavimaya Coast
+1 Zagoth Triome

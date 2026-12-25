@@ -1,0 +1,26 @@
+# name: Train1200 tri-wub-aggro-01
+# archetype: aggro
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aethergeode Miner
+4 Alpine Watchdog
+3 Azorius First-Wing
+2 Dakkon, Shadow Slayer
+4 Emet-Selch, Unsundered
+1 Gold-Forged Thopteryx
+3 Harvestrite Host
+3 Homicide Investigator
+3 Intimidation Campaign
+2 Iron-Shield Elf
+4 Stone Docent
+3 Tolarian Geyser
+1 Vampire's Zeal
+2 Vraan, Executioner Thane
+1 You're Not Alone
+2 Glacial Fortress
+4 Island
+4 Meticulous Commons
+2 Plains
+4 Prairie Stream
+4 Shattered Sanctum
+2 Swamp

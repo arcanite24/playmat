@@ -1,0 +1,26 @@
+# name: Train1200 p8-dragons-brg-02
+# archetype: tribal_big (Dragon)
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Arclight Phoenix
+2 Bloomvine Regent
+4 Clay Revenant
+1 Cosmotronic Wave
+3 Disruptive Stormbrood
+1 Earth Village Ruffians
+3 Footlight Fiend
+3 Gnarlroot Trapper
+1 Gonti's Machinations
+2 Immersturm Predator
+3 Junji, the Midnight Sky
+2 Shadowborn Apostle
+2 Soul of Windgrace
+1 Taster of Wares
+3 Tyrant of Kher Ridges
+4 Blackcleave Cliffs
+4 Darigaaz's Caldera
+4 Dragonskull Summit
+5 Forest
+2 Mountain
+2 Smoldering Marsh
+4 Swamp

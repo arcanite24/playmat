@@ -1,0 +1,34 @@
+# name: Train1200 lim-g-br-ctrl-11
+# archetype: limited_ctrl
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Akoum Stonewaker
+2 Aku Djinn
+1 Belligerent of the Ball
+2 Bladewing, Deathless Tyrant
+2 Bloodchief's Thirst
+2 Boilerbilges Ripper
+2 Brimstone Vandal
+2 Carnage Interpreter
+2 Charging Monstrosaur
+1 Coalition Warbrute
+2 Cosmotronic Wave
+1 Dinosaur Hunter
+1 Explosive Entry
+2 Five-Alarm Fire
+1 Lightning Javelin
+1 Manhole Missile
+1 Mogis, God of Slaughter
+1 Oread of Mountain's Blaze
+1 Prakhata Pillar-Bug
+1 Smelt
+1 The Mightstone and Weakstone
+1 Thorin, Mountain-king
+1 Treasure Dredger
+1 Undercity Dire Rat
+1 Weary Prisoner
+2 Dragonskull Summit
+1 Haunted Ridge
+14 Mountain
+2 Sulfurous Springs
+6 Swamp

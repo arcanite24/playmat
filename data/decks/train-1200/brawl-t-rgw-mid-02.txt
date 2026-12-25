@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-rgw-mid-02
+# archetype: brawl_mid
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adept Watershaper
+1 Affa Guard Hound
+1 Ahn-Crop Crasher
+1 Albino Troll
+1 Alpha Myr
+1 Armored Wolf-Rider
+1 Ash, Party Crasher
+1 Attended Knight
+1 Baylen, the Haymaker
+1 Boros Mastiff
+1 Bruse Tarl, Boorish Herder
+1 Burn Away
+1 Choose Your Weapon
+1 Compassionate Healer
+1 Conclave Cavalier
+1 Dawnwing Marshal
+1 Deafening Clarion
+1 Fleecemane Lion
+1 Hornbash Mentor
+1 Kinjalli's Sunwing
+1 Leaping Master
+1 Light of Judgment
+1 Lightning Helix
+1 Planetary Bombardment
+1 Rienne, Angel of Rebirth
+1 Rogue's Gloves
+1 Shockmaw Dragon
+1 Sumala Sentry
+1 Tail Swipe
+1 Thorned Moloch
+1 Tiana, Ship's Caretaker
+1 Toph, Hardheaded Teacher
+1 Trollbred Guardian
+1 Urabrask's Anointer
+1 White Lotus Reinforcements
+1 Battlefield Forge
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Etched Cornfield
+6 Forest
+1 Horizon Canopy
+1 Inspiring Vantage
+1 Jetmir's Garden
+4 Mountain
+1 Overgrown Farmland
+2 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass
+1 Sunpetal Grove

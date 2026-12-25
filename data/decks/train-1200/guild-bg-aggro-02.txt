@@ -1,0 +1,24 @@
+# name: Train1200 guild-bg-aggro-02
+# archetype: aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Blech, Loafing Pest
+4 Blightreaper Thallid
+3 Bristlebane Battler
+2 Cankerbloom
+3 Daemogoth Woe-Eater
+2 Deathrite Shaman
+3 Lead Pipe
+2 Leech Fanatic
+1 Nameless Inversion
+2 Pharika, God of Affliction
+3 Professor Dellian Fel
+4 Swordwise Centaur
+2 Thoughtweft Charge
+4 Tonberry
+2 Vraska, Golgari Queen
+2 Blooming Marsh
+6 Forest
+4 Overgrown Tomb
+4 Strangled Cemetery
+5 Swamp

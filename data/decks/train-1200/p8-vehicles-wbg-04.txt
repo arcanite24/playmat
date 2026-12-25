@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-wbg-04
+# archetype: vehicles
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bloated Contaminator
+1 Bog Badger
+3 Frenzied Baloth
+1 Gladewalker Ritualist
+3 Hedge Shredder
+4 Maulfist Revolutionary
+3 Mythos of Nethroi
+2 Railway Brawler
+2 Renegade Rallier
+1 Skirmish Rhino
+4 Sunstar Chaplain
+4 Terrain Elemental
+4 Thunderous Velocipede
+4 Canopy Vista
+4 Etched Cornfield
+6 Forest
+2 Plains
+4 Razorverge Thicket
+2 Swamp
+2 Vigorbloom Annex

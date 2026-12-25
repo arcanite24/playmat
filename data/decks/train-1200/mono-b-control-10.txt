@@ -1,0 +1,18 @@
+# name: Train1200 mono-b-control-10
+# archetype: control
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Cornered by Black Mages
+3 Deadly Embrace
+2 Doom Whisperer
+2 Foul Play
+4 Garruk, Veiled Butcher
+2 Hellish Sideswipe
+1 Josu Vess, Lich Knight
+3 Lolth, Spider Queen
+3 Mage-Ring Responder
+2 Ob Nixilis, the Hate-Twisted
+3 Rotten Reunion
+2 Tenacious Underdog
+4 Tragedy Feaster
+26 Swamp

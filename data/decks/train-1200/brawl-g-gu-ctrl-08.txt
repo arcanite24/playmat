@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-gu-ctrl-08
+# archetype: brawl_ctrl
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alchemist's Retrieval
+1 Champion of Rhonas
+1 Chancellor of Tales
+1 Chilling Trap
+1 Condescend
+1 Council of Echoes
+1 Deepfathom Echo
+1 Deepmuck Desperado
+1 Desynchronization
+1 Embodiment of Spring
+1 Exemplar of Strength
+1 Honey Mammoth
+1 I Am Iron Man
+1 Jace's Scrutiny
+1 Lasyd Prowler
+1 Lost in a Labyrinth
+1 Louisoix's Sacrifice
+1 Mana Sculpt
+1 Mindscour Dragon
+1 Nissa's Judgment
+1 Overgrown Battlement
+1 Phytotitan
+1 Pierce the Sky
+1 Psychic Corrosion
+1 Sagittars' Volley
+1 Saruli Caretaker
+1 Scatter Arc
+1 Setessan Training
+1 Sewer Crocodile
+1 Shamanic Revelation
+1 Siren's Ruse
+1 Titanic Brawl
+1 Watcher in the Mist
+1 Wishcoin Crab
+1 Xerex Strobe-Knight
+1 Botanical Sanctum
+1 Dreamroot Cascade
+5 Forest
+1 Guadosalam, Farplane Gateway
+1 Hinterland Harbor
+11 Island
+1 Lakeside Shack
+1 Lush Oasis
+1 Quandrix Campus
+1 Transformative Commons
+1 Yavimaya Coast

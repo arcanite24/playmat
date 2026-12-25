@@ -1,0 +1,24 @@
+# name: Train1200 guild-ub-tempo-10
+# archetype: tempo
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Cling to Dust
+3 Creakwood Safewright
+3 Desecration Demon
+2 Dour Port-Mage
+2 Drown in the Loch
+3 Evolved Sleeper
+3 Foggy Swamp Spirit Keeper
+3 Foul Play
+2 Kasmina, Enigmatic Mentor
+3 Mai, Scornful Striker
+2 Scatter Arc
+2 Shocking Grasp
+3 Sinister Monolith
+2 Soothsayer Adept
+2 Spellgyre
+4 Drowned Catacomb
+3 Island
+4 Shipwreck Marsh
+9 Swamp
+2 Underground River

@@ -1,0 +1,55 @@
+# name: Train1200 p8-brawl-bm-ubr-12
+# archetype: brawl_bigmana
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Amugaba
+1 Anzrag's Rampage
+1 Bloodstone Cameo
+1 Cunning Strike
+1 Death to Our Enemies
+1 Deathbringer Thoctar
+1 Demon Bolt
+1 Deranged Whelp
+1 Dragonlord Silumgar
+1 Dungeon Crawler
+1 Exava, Rakdos Blood Witch
+1 Fuming Effigy
+1 Gilded Pinions
+1 Haunter of Nightveil
+1 Khenra Eternal
+1 Khenra Spellspear
+1 Kree Sentinel
+1 Marauding Looter
+1 Marchesa, Dealer of Death
+1 Moodmark Painter
+1 Organ Hoarder
+1 Pyroceratops
+1 Pyroclastic Hellion
+1 Raiders' Spoils
+1 Sidisi, Undead Vizier
+1 Spark Harvest
+1 Springleaf Drum
+1 Stockman, Mad Fly-entist
+1 Summit Intimidator
+1 The Scorpion God
+1 Unblinking Observer
+1 Vote Out
+1 Wick's Patrol
+1 Winterflame
+1 Badlands
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Crosis's Catacombs
+1 Crumbling Necropolis
+1 Dragonskull Summit
+1 Haunted Ridge
+7 Island
+3 Mountain
+1 Razortrap Gorge
+1 Restless Vents
+1 Smoldering Marsh
+1 Sulfurous Springs
+2 Swamp
+1 Vector, Imperial Capital
+1 Vibrant Cityscape
+1 Xander's Lounge

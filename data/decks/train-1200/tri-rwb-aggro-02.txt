@@ -1,0 +1,25 @@
+# name: Train1200 tri-rwb-aggro-02
+# archetype: aggro
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Acidic Sliver
+4 Butcher of the Horde
+3 Conspicuous Snoop
+2 Desperate Stand
+1 Fear of Being Hunted
+2 Goma Fada Vanguard
+3 Herald of Anafenza
+4 Keening Apparition
+1 Make Mischief
+4 Mardu Charm
+4 Scheming Silvertongue
+3 Snapdax, Apex of the Hunt
+2 Torch the Tower
+2 Zoraline, Cosmos Caller
+2 Mountain
+4 Nomad Outpost
+2 Plains
+4 Sacred Foundry
+4 Sunbaked Canyon
+2 Sundown Pass
+4 Swamp

@@ -1,0 +1,27 @@
+# name: Train1200 guild-wb-aggro-04
+# archetype: aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anoint with Affliction
+2 Baron Bertram Graywater
+2 Blood-Sport Champion
+3 Boggart Mischief
+1 Coat with Venom
+2 Firja's Retribution
+3 Hotshot Mechanic
+3 Killian, Ink Duelist
+2 Knight of Dawn's Light
+2 Knight of the Ebon Legion
+4 Kunoros, Hound of Athreos
+2 Light of Hope
+2 Lunar Convocation
+2 Oketra's Avenger
+3 Outlaw Medic
+2 Phyrexian Missionary
+1 Reaping Willow
+2 Return to Action
+4 Concealed Courtyard
+4 Great Arashin City
+2 Isolated Chapel
+7 Plains
+4 Swamp

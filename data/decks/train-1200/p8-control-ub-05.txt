@@ -1,0 +1,23 @@
+# name: Train1200 p8-control-ub-05
+# archetype: hard_control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Abattoir Ghoul
+3 Armored Galleon
+3 Covert Cutpurse
+2 Crashing Tide
+4 Dakmor Plague
+1 Eldrazi Skyspawner
+2 Markov Dreadknight
+3 Silumgar's Scorn
+3 Silver Bolt
+2 Statute of Denial
+2 Tormented Hero
+4 Toxin Analysis
+1 Venom's Hunger
+2 Wizard's Retort
+2 Darkslick Shores
+4 Drowned Catacomb
+7 Island
+4 Murky Sewer
+8 Swamp

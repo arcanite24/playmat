@@ -1,0 +1,41 @@
+# name: Train1200 lim-g-wu-aggro-01
+# archetype: limited_aggro
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alquist Proft, Master Sleuth
+2 Amateur Hero
+1 Angelic Blessing
+1 Arcane Subtraction
+1 Captain America, Unbowed
+2 Chilling Trap
+1 Chrome Prowler
+1 Cleric of Chill Depths
+1 Daughter of the Deep
+1 Dawnbringer Charioteers
+2 Desperate Lunge
+1 Divine Gambit
+1 Dreamtail Heron
+1 Exorcise
+1 Gogo, Master of Mimicry
+1 Gust Walker
+1 Hushbringer
+1 Into the Flood Maw
+1 Iron Lad, Diverging Destiny
+2 Isamaru, Hound of Konda
+1 Iymrith, Desert Doom
+2 Light-Paws, Emperor's Voice
+2 Moorland Inquisitor
+1 Paladin of the Bloodstained
+1 Speaker of the Heavens
+1 Springjaw Trap
+1 Sundial, Dawn Tyrant
+1 Survey Mechan
+1 Thassa's Emissary
+1 Thistledown Players
+1 Wanderbrine Trapper
+1 Wandering Champion
+1 Cloudcrest Lake
+2 Glacial Fortress
+4 Island
+13 Plains
+2 Prairie Stream

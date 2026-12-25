@@ -1,0 +1,27 @@
+# name: Train1200 p8-vehicles-urw-01
+# archetype: vehicles
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archon of the Triumvirate
+2 Ardoz, Cobbler of War
+3 Boulder Dash
+3 Burner Rocket
+3 Case of the Burning Masks
+1 Compulsion
+3 Fervent Champion
+2 Funeral Longboat
+1 Legion Extruder
+2 Lone Rider
+4 Mantis Rider
+4 Riptide Chimera
+2 The Regalia
+2 Venerable Warsinger
+1 Waterspout Warden
+2 Weapons Trainer
+4 Dalkovan Encampment
+2 Dedicated Commons
+4 Inspiring Vantage
+3 Island
+5 Mountain
+1 Plains
+4 Raugrin Triome

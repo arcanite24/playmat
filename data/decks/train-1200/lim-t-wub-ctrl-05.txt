@@ -1,0 +1,35 @@
+# name: Train1200 lim-t-wub-ctrl-05
+# archetype: limited_ctrl
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Chain to Memory
+2 Countersquall
+2 Cunning Nightbonder
+2 Dark Dabbling
+1 Dream Trawler
+1 Eriette of the Charmed Apple
+2 Errant and Giada
+2 Granite Witness
+1 Hydrosurge
+1 Nightveil Sprite
+1 Old Thrush
+1 Overlord of the Mistmoors
+1 Phyrexian Missionary
+1 Prized Amalgam
+1 Reach of Shadows
+1 Resolute Rider
+1 Rimefur Reindeer
+2 Riptide Chimera
+2 Ruin Processor
+2 Runic Shot
+1 Sai, Master Thopterist
+1 Scorpion's Sting
+2 Shatter the Sky
+2 Shredder, Unrelenting
+2 Adarkar Wastes
+2 Cloudcrest Lake
+2 Fortified Beachhead
+4 Island
+4 Plains
+2 Prairie Stream
+9 Swamp

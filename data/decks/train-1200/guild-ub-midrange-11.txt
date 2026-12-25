@@ -1,0 +1,26 @@
+# name: Train1200 guild-ub-midrange-11
+# archetype: midrange
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ashiok, Nightmare Muse
+1 Boggart Mischief
+3 Contradict
+1 Foggy Swamp Spirit Keeper
+2 Force Away
+4 Gnarlbark Elm
+3 Hidetsugu and Kairi
+1 Impossible Choice
+4 Mindwrack Demon
+2 Minister of Inquiries
+2 Returned Phalanx
+1 Shipwreck Sentry
+2 Silumgar's Command
+1 Sokka's Haiku
+3 Talion, the Kindly Lord
+3 The Ancient One
+1 Uchbenbak, the Great Mistake
+4 Darkslick Shores
+7 Island
+2 Shipwreck Marsh
+4 Sunken Hollow
+7 Swamp

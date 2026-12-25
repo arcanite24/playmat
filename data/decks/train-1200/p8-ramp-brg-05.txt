@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-brg-05
+# archetype: bigmana_ramp
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avengers Disassembled
+1 Blade-Tribe Berserkers
+4 Bloodstone Cameo
+2 Catacomb Crocodile
+2 Disturbing Mirth
+2 Hearth Elemental
+1 Kalain, Reclusive Painter
+3 Malakir Rebirth
+4 Mind Raker
+2 Miner's Bane
+2 Thriving Grubs
+2 Throttle
+2 Tin Street Gossip
+2 Tribute to Hunger
+4 Twinblade Assassins
+4 Badlands
+4 Cinder Marsh
+4 Darigaaz's Caldera
+2 Forest
+2 Haunted Ridge
+4 Mountain
+6 Swamp

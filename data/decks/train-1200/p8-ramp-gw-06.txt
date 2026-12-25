@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-gw-06
+# archetype: bigmana_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bender's Waterskin
+2 Conclave Cavalier
+2 Earth Kingdom Soldier
+3 Gleaming Splendor
+4 Great-Horn Krushok
+3 Grounded for Life
+2 Inkshape Demonstrator
+3 Kaheera, the Orphanguard
+1 Keep Out
+1 Moogles' Valor
+2 Network Terminal
+2 Sidequest: Catch a Fish
+1 Sidequest: Raise a Chocobo
+2 Syr Armont, the Redeemer
+4 Unyielding Gatekeeper
+4 Canopy Vista
+2 Etched Cornfield
+2 Forest
+14 Plains
+4 Sunpetal Grove

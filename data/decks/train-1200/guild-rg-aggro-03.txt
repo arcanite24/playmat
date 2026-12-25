@@ -1,0 +1,24 @@
+# name: Train1200 guild-rg-aggro-03
+# archetype: aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Basking Broodscale
+2 Bloodstone Goblin
+3 Bristlebud Farmer
+2 Carnivorous Cultivator
+2 Crocodile of the Crossing
+2 Hugs, Grisly Guardian
+4 Infirmary Healer
+3 Make Mischief
+2 Might of the Old Ways
+4 Old-Growth Dryads
+2 Ordeal of Purphoros
+2 Red Herring
+3 Searing Blaze
+2 Transporter Malfunction
+2 Wildfire Wickerfolk
+7 Forest
+2 Karplusan Forest
+5 Mountain
+4 Rootbound Crag
+4 Stomping Ground

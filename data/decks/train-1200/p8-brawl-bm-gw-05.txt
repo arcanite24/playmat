@@ -1,0 +1,50 @@
+# name: Train1200 p8-brawl-bm-gw-05
+# archetype: brawl_bigmana
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agatha's Champion
+1 Arbor Colossus
+1 Broodwarden
+1 Capashen Templar
+1 Crude Rampart
+1 Crushing Vines
+1 Defiant Survivor
+1 Eidolon of Inspiration
+1 Gideon's Memorial
+1 Grunn, the Lonely King
+1 Honorbound Page
+1 Huatli, Radiant Champion
+1 Infestation Expert
+1 Kellan's Lightblades
+1 Map the Wastes
+1 Oakhame Ranger
+1 Ojer Kaslem, Deepest Growth
+1 Phyrexian Vindicator
+1 Pyramid of the Pantheon
+1 Racers' Scoreboard
+1 Relic of Legends
+1 Rumbling Sentry
+1 Sagittars' Volley
+1 Soul-Guide Gryff
+1 Squad Rallier
+1 Sunblade Samurai
+1 Supply Caravan
+1 Tempered Veteran
+1 Three Bowls of Porridge
+1 Thunderherd Migration
+1 Troll Negotiations
+1 Troublemaker Ouphe
+1 Valley Mightcaller
+1 Youthful Knight
+1 Brushland
+1 Canopy Vista
+1 Etched Cornfield
+8 Forest
+1 Grove of the Guardian
+1 Horizon Canopy
+1 Overgrown Farmland
+8 Plains
+1 Razorverge Thicket
+1 Sunpetal Grove
+1 Vigorbloom Annex
+1 Warped Landscape

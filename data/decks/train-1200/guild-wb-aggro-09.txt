@@ -1,0 +1,23 @@
+# name: Train1200 guild-wb-aggro-09
+# archetype: aggro
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agent Phil Coulson
+1 Dissection Practice
+2 Elas il-Kor, Sadistic Pilgrim
+4 Foul Play
+3 Glimmer Seeker
+2 Grafted Butcher
+4 Hunted Bonebrute
+3 Prowling Caracal
+3 Relic Vial
+2 Reverent Howl
+3 Scolding Administrator
+4 Selfless Samurai
+2 Wreckage Wickerfolk
+3 Zahur, Glory's Past
+4 Great Arashin City
+2 Meticulous Commons
+5 Plains
+4 Shattered Sanctum
+7 Swamp

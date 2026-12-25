@@ -1,0 +1,22 @@
+# name: Train1200 guild-rw-aggro-01
+# archetype: aggro
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aya of Alexandria
+4 Cloudspire Coordinator
+3 Dog Walker
+2 High Noon
+3 Lightning Helix
+3 Make Your Mark
+4 Plargg, Dean of Chaos
+4 Relentless Raptor
+2 Sacred Fire
+4 Savai Thundermane
+2 Solitary Cell
+3 Tajic, Legion's Edge
+1 Warleader's Helix
+4 Dedicated Commons
+6 Mountain
+5 Plains
+4 Raucous Carnival
+2 Sundown Pass

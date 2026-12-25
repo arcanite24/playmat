@@ -1,0 +1,24 @@
+# name: Train1200 p8-reanim-ub-05
+# archetype: reanimator
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bazaar Trademage
+2 Bespoke Battlewagon
+3 Captain of Umbar
+1 Careful Study
+3 Daggermaw Megalodon
+2 Defenestrate
+4 Fearsome Awakening
+1 Hard Cover
+3 Most Decrepit Old Bird
+1 Polymorphist's Jest
+3 Pursued Whale
+2 Shipwreck Sifters
+4 Snooping Newsie
+2 Toxrill, the Corrosive
+2 Whip of Erebos
+2 Drowned Catacomb
+13 Island
+4 Murky Sewer
+2 Swamp
+4 Underground River

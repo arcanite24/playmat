@@ -1,0 +1,21 @@
+# name: Train1200 p8-control-wb-02
+# archetype: hard_control
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bellowing Fiend
+4 Bladebrand
+2 Cult Conscript
+4 Defiler of Flesh
+1 Dragon's Prey
+2 Gild
+4 Isolate
+2 Naomi, Pillar of Order
+2 Penance Stare
+3 Rage-Scarred Berserker
+4 Silverflame Ritual
+4 Tea, Earl Grey, Hot
+2 Great Arashin City
+4 Neglected Manor
+2 Plains
+4 Shattered Sanctum
+13 Swamp

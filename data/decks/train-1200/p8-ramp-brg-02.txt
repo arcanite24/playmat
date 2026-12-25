@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-brg-02
+# archetype: bigmana_ramp
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Axebane Stag
+2 Beast in Show
+1 Boggart Prankster
+4 Carnage, Crimson Chaos
+3 Charforger
+1 Diamond Pick-Axe
+4 Dreadbore
+2 Morbid Opportunist
+3 Mystic Skull
+1 Radiating Lightning
+4 Rakdos Locket
+3 Risen Necroregent
+3 Sinkhole Surveyor
+2 Cinder Marsh
+4 Darigaaz's Caldera
+4 Dragonskull Summit
+3 Forest
+2 Mountain
+4 Sulfurous Springs
+7 Swamp

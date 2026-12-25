@@ -1,0 +1,24 @@
+# name: Train1200 p8-landfall-rg-07
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Carven Caryatid
+3 Disciple of the Old Ways
+1 Enterprising Scallywag
+4 Flamebraider
+1 Gore Swine
+4 Loot, Exuberant Explorer
+2 Memorial Team Leader
+4 Phylath, World Sculptor
+1 Reckless Ransacking
+1 Ruric Thar, Magecrusher
+2 Salvaged Manaworker
+3 Summon: Esper Ramuh
+4 Synchronized Spellcraft
+3 Undergrowth Champion
+3 Cabaretti Courtyard
+4 Cinder Glade
+6 Forest
+7 Mountain
+2 Rootbound Crag
+4 Stomping Ground

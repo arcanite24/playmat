@@ -1,0 +1,23 @@
+# name: Train1200 guild-wu-midrange-14
+# archetype: midrange
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Anointed Peacekeeper
+2 Bewilder
+2 Corridor Monitor
+3 Depower
+2 Geist of the Lonely Vigil
+2 Geistwave
+2 Hewed Stone Retainers
+4 Marang River Regent
+2 Ray Fillet, Man Ray
+1 Relic Vial
+4 Skyclave Squid
+3 Sokka, Lateral Strategist
+2 Stoic Sphinx
+4 Teferi, Who Slows the Sunset
+4 Deserted Beach
+12 Island
+2 Plains
+2 Prairie Stream
+4 Seachrome Coast

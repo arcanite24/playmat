@@ -1,0 +1,26 @@
+# name: Train1200 tri-gur-midrange-07
+# archetype: midrange
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Brambleback Brute
+1 Chain Lightning
+2 Fiery Impulse
+2 Garruk's Packleader
+2 Hookhand Mariner
+2 Karakyk Guardian
+1 Lasyd Prowler
+4 Mouser Mark III
+2 Pit Fight
+3 Ral Zarek
+3 Sandstalker Moloch
+2 Sarkhan Unbroken
+3 Savage Knuckleblade
+4 Temur Devotee
+2 The Legend of Kuruk
+4 Dreamroot Cascade
+2 Forest
+4 Frontier Bivouac
+2 Island
+4 Ketria Triome
+6 Mountain
+2 Yavimaya Coast

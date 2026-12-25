@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-ur-02
+# archetype: vehicles
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Benthic Biomancer
+4 Colorstorm Stallion
+3 Demolition Stomper
+3 Exit Specialist
+1 Halo Hopper
+4 Lightning Mare
+1 Multiple Choice
+2 Orbital Plunge
+4 Passenger Ferry
+1 Phyrexian Archivist
+4 Pinnacle Emissary
+3 Raze to the Ground
+1 Slick Sequence
+1 Thopter Spy Network
+2 Zada's Commando
+4 Island
+10 Mountain
+4 Peculiar Lighthouse
+4 Spirebluff Canal
+2 Sulfur Falls

@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-br-07
+# archetype: reanimator
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anarchy
+2 Bonecaller Cleric
+4 Case of the Crimson Pulse
+1 Dark Banishing
+3 Fallaji Dragon Engine
+3 Galvanize
+3 Gev, Scaled Scorch
+2 HYDRA Troopers
+2 Herald of Anguish
+2 Hoarding Broodlord
+2 Ogre Siegebreaker
+1 Stormcrag Elemental
+2 The Last Ride
+1 Two-Headed Zombie
+2 U.S.S. Reliant, From Hell's Heart
+4 Vat of Rebirth
+2 Blackcleave Cliffs
+2 Mountain
+4 Razortrap Gorge
+4 Sulfurous Springs
+13 Swamp

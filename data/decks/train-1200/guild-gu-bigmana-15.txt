@@ -1,0 +1,22 @@
+# name: Train1200 guild-gu-bigmana-15
+# archetype: bigmana
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aesi, Tyrant of Gyre Strait
+3 Baloth Prime
+4 Bristlebud Farmer
+3 Depths of Desire
+2 Eject
+1 Emeritus of Ideation
+2 Kiora, the Crashing Wave
+4 Maraleaf Pixie
+1 Network Terminal
+4 Prizefight
+2 Saurian Explorer
+3 Soul of Ravnica
+1 Winged Portent
+2 Botanical Sanctum
+9 Forest
+4 Hinterland Harbor
+7 Island
+4 Transformative Commons
