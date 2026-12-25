@@ -2354,7 +2354,7 @@ fn draw_one_d<'a>(game: &mut Game, mut d: Option<&mut (dyn Decider + 'a)>, seat:
                                 .iter()
                                 .rev()
                                 .find(|(s, _)| *s == src)
-                                .is_some_and(|(_, name)| name == &g.obj(id).def.name)
+                                .is_some_and(|(_, name)| *name == g.obj(id).def.name)
                     }
                     _ => false,
                 });
@@ -2916,7 +2916,7 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
             // (a land with disguise, Branch of Vitu-Ghazi: cast face down, with or without a land to play)
             if can_play_land(game, seat)
                 && !cards::cant_play_lands_from_hand(game, seat)
-                && !game.cant_play_or_cast_named_until_turn.iter().any(|(_, n)| n == &o.def.name)
+                && !game.cant_play_or_cast_named_until_turn.iter().any(|(_, n)| *n == o.def.name)
                 || !activatable(game, seat, *id).is_empty()
                 || o.def.adventure.as_ref().is_some_and(|a| castable(game, seat, *id, a))
                 || morph(game, seat, *id).is_some()
@@ -4248,7 +4248,7 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
                 && g.obj(src).controller != seat
                 && g.obj(src).chosen_name.as_deref() == Some(def.name.as_str())
         })
-        && !game.cant_play_or_cast_named_until_turn.iter().any(|(_, n)| n == &def.name)
+        && !game.cant_play_or_cast_named_until_turn.iter().any(|(_, n)| *n == def.name)
         && !game.battlefield.iter().any(|src| {
             let s = game.obj(*src);
             s.controller != seat
@@ -35005,7 +35005,7 @@ fn apply_each_effect(
                 }
             }
             EffectDef::InfiniteAuthorityEffect => {
-                let enchanted = game.attached(source.0).or(game.obj(source.0).attached_to);
+                let enchanted = game.attached(source.0).or_else(|| game.obj(source.0).attached_to.map(|(a, _)| a));
                 if let (Some(ench), Some(&other)) = (enchanted, objs.first()) {
                     if game.obj(other).zone == Zone::Battlefield {
                         let zcc_before = game.obj(other).zcc;
@@ -35260,15 +35260,6 @@ fn apply_each_effect(
                     game.nuka_nuke_traps.push((source.0, source.1, controller, victim, false));
                 }
             }
-            EffectDef::SetBasePtSourcePermanentEffect { power, toughness } => {
-                let (s, zcc) = source;
-                if game.obj(s).zone == Zone::Battlefield && game.obj(s).zcc == zcc {
-                    let ts = game.timestamp();
-                    let o = game.obj_mut(s);
-                    o.base_pt = Some((*power, *toughness));
-                    o.base_pt_at = ts;
-                }
-            }
             EffectDef::DoubleCountersSecondTargetEffect { name } => {
                 if let Some(group) = legal.get(1) {
                     for t in group {
@@ -35459,7 +35450,7 @@ fn apply_each_effect(
                         if let Some(&c) = list.first() {
                             if game.obj(c).zone == Zone::Graveyard {
                                 let owner = game.obj(c).owner;
-                                enter_battlefield(game, d, c, owner, true);
+                                enter_battlefield(game, d, c, owner, false);
                                 if d.stopped() {
                                     return;
                                 }
@@ -37774,8 +37765,9 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         for a in def_ab {
             if let AbilityDef::EscapesWithTriggerAbility { effects, rule, .. } = a {
                 if !effects.is_empty() {
+                    let trig_rule = rule.find("When ").map(|i| rule[i..].to_string()).unwrap_or(rule);
                     let delayed = Delayed {
-                        rule,
+                        rule: trig_rule,
                         sacrifice: Vec::new(),
                         warp_exile: Vec::new(),
                         effects,

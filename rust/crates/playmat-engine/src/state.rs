@@ -7188,7 +7188,6 @@ impl Game {
             Condition::SourceDoesntHaveDefender => {
                 self.obj(source).zone == Zone::Battlefield && !self.has_ability(source, &AbilityDef::DefenderAbility)
             }
-            Condition::CastXAtLeast { n } => self.obj(source).cast_x >= *n,
             Condition::JaceLoyaltyAtLeast { n } => {
                 let total: i32 = self
                     .battlefield

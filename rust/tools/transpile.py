@@ -4884,7 +4884,7 @@ class Translator:
             return {'class': cls, 'effect': self.effect(args[0]), 'cost': self.cost(args[1])}
         if cls == 'SetBasePowerToughnessSourceEffect' and len(args) == 3 and args[2].strip() == 'Duration.Custom' \
                 and all(re.fullmatch(r'\d+', a.strip()) for a in args[:2]):
-            return {'class': 'SetBasePtSourcePermanentEffect', 'power': int(args[0]), 'toughness': int(args[1])}
+            return {'class': 'SetBasePowerToughnessUntilLeavesEffect', 'power': int(args[0]), 'toughness': int(args[1])}
         # (amount[, withReminderText]): the flag is only text
         if cls == 'EarthbendTargetEffect' and (len(args) == 1 or (len(args) == 2 and args[1].strip() in ('true', 'false'))):
             return {'class': cls, 'amount': self.value('amount', args[0].strip())}

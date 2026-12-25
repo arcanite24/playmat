@@ -2688,10 +2688,6 @@ pub enum Condition {
     },
     /// `SurgeEngineCondition`: source permanent doesn't have defender
     SourceDoesntHaveDefender,
-    /// `KineticOozeXOrMoreCondition`: source's announced cast X is at least `n`
-    CastXAtLeast {
-        n: i32,
-    },
     /// `JaceRealitySculptorLoyaltyCondition`: total loyalty counters among Jace planeswalkers you control >= `n`
     JaceLoyaltyAtLeast {
         n: i32,
@@ -7848,11 +7844,6 @@ pub enum EffectDef {
     ExileLibraryControllerEffect,
     /// `NukaNukeLauncherDelayedTriggeredAbility`: until end of target defending player's next turn, they get 2 rad counters whenever they cast a spell
     NukaNukeLauncherDelayedEffect,
-    /// `Surge Engine`: permanently sets source's base power and toughness while on the battlefield
-    SetBasePtSourcePermanentEffect {
-        power: i32,
-        toughness: i32,
-    },
     /// `Kinetic Ooze`: double `name` counters on all legal targets in the second target group
     DoubleCountersSecondTargetEffect {
         name: String,
