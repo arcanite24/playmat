@@ -5247,13 +5247,20 @@ class Translator:
         if cls == 'UnlessPaysDelayedEffect' and len(args) == 5:
             step_m = {'PhaseStep.UPKEEP': 'upkeep', 'PhaseStep.DRAW': 'draw'}.get(args[2].strip())
             if step_m and args[3].strip() in ('true', 'false') and re.fullmatch(r'"[^"]*"', args[4].strip()):
+                rule_txt = args[4].strip()[1:-1]
+                v = args[1].strip()
+                if re.fullmatch(r'\w+', v):
+                    prefix = (getattr(self, 'source', None) or '').split('new UnlessPaysDelayedEffect')[0]
+                    ms = re.findall(r'\b' + v + r'\.setText\("([^"\\]*)"\);', prefix)
+                    if ms:
+                        rule_txt = ms[-1]
                 return {
                     'class': 'UnlessPaysDelayedEffect',
                     'cost': self.cost(args[0]),
                     'effect': self.effect(args[1]),
                     'step': step_m,
                     'affected_player_step': args[3].strip() == 'true',
-                    'rule': args[4].strip()[1:-1],
+                    'rule': rule_txt,
                 }
         if cls == 'ChangeMaxNumberThatCanAttackSourceEffect' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
             return {'class': 'ChangeMaxNumberThatCanAttackSourceEffect', 'max': int(args[0].strip())}
@@ -14864,7 +14871,7 @@ def granted_rules(card):
         elif g.get('class') == 'ActivateAsSorceryActivatedAbility' and not quotes \
                 and g.get('java') == 'OutlastAbility':
             mc = (g.get('cost') or [{}])[0].get('cost', '')
-            g['rule'] = f'Outlast {mc} <i>({mc}, {{T}}: Put a +1/+1 counter on this creature. Outlast only as a sorcery.)</i>'
+            g['rule'] = f'Outlast {mc} <i>({mc}, {{T}}:  Put a +1/+1 counter on this creature. Outlast only as a sorcery.)</i>'
         elif g.get('class') == 'TriggeredAbility' and not quotes \
                 and g.get('java') == 'StormAbility':
             g['rule'] = 'Storm'

@@ -16201,19 +16201,22 @@ pub(crate) fn refresh_becomes(game: &mut Game) {
         };
         let applied = o.becomes_base.is_some();
         if holds && !applied {
-            let mut def = becomes_creature(&base, &token, retain);
+            let clean_base = o.land_type_base.as_ref().map(|(b, _, _)| b.clone()).unwrap_or_else(|| base.clone());
+            let mut def = becomes_creature(&clean_base, &token, retain);
             if lost.is_some() {
                 def.abilities.clear();
-                (def.power, def.toughness) = (base.power, base.toughness);
+                (def.power, def.toughness) = (clean_base.power, clean_base.toughness);
             }
             let def = Arc::new(def);
             let o = game.obj_mut(id);
             o.becomes_over_eot = o.until_end_of_turn_def.is_some();
-            o.becomes_base = Some(base);
+            o.becomes_base = Some(clean_base);
+            o.land_type_base = None;
             o.def = def;
         } else if !holds && applied {
             let o = game.obj_mut(id);
             o.def = o.becomes_base.take().unwrap();
+            o.land_type_base = None;
             o.becomes_auras.clear();
         }
     }
@@ -24105,33 +24108,20 @@ fn apply_each_effect(
                 }
             }
             EffectDef::AddManaInAnyCombinationEffect { amount, colors } => {
-                const NAMES: [&str; 5] = ["White", "Blue", "Black", "Red", "Green"];
-                let n = v!(amount).max(0) as usize;
-                let allowed: Vec<Color> = if colors.is_empty() { Color::ALL.to_vec() } else { colors.clone() };
-                for _ in 0..n {
-                    let chosen = if allowed.len() == 1 {
-                        allowed[0]
-                    } else {
-                        let names: Vec<String> = allowed.iter().map(|c| NAMES[c.index()].to_string()).collect();
-                        let q = Query::Choice { message: "Choose color".into(), choices: names.clone() };
-                        loop {
-                            match ask(game, d, controller, &q) {
-                                Answer::Text(t) => {
-                                    if let Some(pos) = names.iter().position(|x| x.eq_ignore_ascii_case(&t)) {
-                                        break allowed[pos];
-                                    }
-                                }
-                                Answer::ManaType(t) => {
-                                    if let Some(pos) = names.iter().position(|x| x.eq_ignore_ascii_case(&t)) {
-                                        break allowed[pos];
-                                    }
-                                }
-                                Answer::Stop => return,
-                                _ => {}
-                            }
-                        }
+                let n = v!(amount).max(0);
+                if n > 0 {
+                    let allowed: Vec<Color> = if colors.is_empty() { Color::ALL.to_vec() } else { colors.clone() };
+                    let k = allowed.len();
+                    let mut defaults = vec![0; k];
+                    defaults[0] = n;
+                    let Some(values) =
+                        multi_amount(game, d, controller, defaults, vec![(0, n); k], (n, n), (None, Vec::new()))
+                    else {
+                        return;
                     };
-                    game.player_mut(controller).mana_pool.colored[chosen.index()] += 1;
+                    for (c, v) in allowed.iter().zip(values.into_iter()) {
+                        game.player_mut(controller).mana_pool.colored[c.index()] += v.max(0) as u32;
+                    }
                 }
             }
             EffectDef::MayCastFromGraveyardAsAdventureEffect => {
@@ -31623,9 +31613,8 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                         }
                     };
                     let Some(k) = chosen else { continue };
-                    let (rule, targets) = t.delayed_modes[k].clone();
+                    let (_, targets) = t.delayed_modes[k].clone();
                     let Some(mut delayed) = t.delayed.as_deref().cloned() else { continue };
-                    delayed.rule = rule;
                     delayed.targets = targets;
                     t.delayed = Some(Arc::new(delayed));
                     t.modes = vec![k];
