@@ -226,6 +226,8 @@ pub struct Obj {
     pub zone: Zone,
     pub tapped: bool,
     pub damage: i32,
+    /// number of times this permanent has transformed (`PermanentImpl.transformCount`, CR 701.28f)
+    pub transform_count: u32,
     /// number of creatures devoured as this entered the battlefield (`DevouredCreaturesCount`)
     pub devoured: i32,
     /// creatures tapped to convoke this spell (`ConvokedSourcePredicate`, `ConvokedSourceCount`)
@@ -993,6 +995,8 @@ pub struct StackItem {
     /// the creature (and its zone-change count) that dealt combat damage to a player for
     /// `Trigger::CombatDamageToPlayerAll`
     pub combat_damager: Option<(ObjId, u32)>,
+    /// `AbilityImpl.sourcePermanentTransformCount`: the source permanent's transform count when activated or triggered
+    pub source_transform_count: Option<u32>,
 }
 
 /// An ability a resolved effect gave one object.
@@ -1124,6 +1128,7 @@ impl StackItem {
             from_delayed: None,
             attached_source: None,
             combat_damager: None,
+            source_transform_count: None,
         }
     }
 }
@@ -2630,6 +2635,7 @@ impl Game {
             harmonize_tap: None,
             tapped: false,
             damage: 0,
+            transform_count: 0,
             devoured: 0,
             convoked: Vec::new(),
             counters: Vec::new(),
@@ -3892,6 +3898,7 @@ impl Game {
                             ability: Some((i, o.zcc)),
                             def,
                             attached_source,
+                            source_transform_count: (o.zone == Zone::Battlefield).then_some(o.transform_count),
                             kicked: o.kicked,
                             kicked_costs: o.kicked_costs.clone(),
                             ..StackItem::spell(src, o.controller)
@@ -7231,6 +7238,7 @@ impl Game {
             if zone != Zone::Battlefield {
                 o.tapped = false;
                 o.damage = 0;
+                o.transform_count = 0;
                 o.devoured = 0;
                 if from != Zone::Stack {
                     o.convoked.clear();
