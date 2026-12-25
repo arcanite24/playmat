@@ -13,7 +13,7 @@ pub const HANDLERS: &[Handler] = &[Handler::trigger(
 
 fn entered_or_cast_from_graveyard(game: &Game, item: &StackItem) -> bool {
     let same = |r: &StackItem| r.card == item.card && r.ability == item.ability;
-    if game.checking_item.as_ref().is_some_and(same) || game.resolving_item.as_ref().is_some_and(same) {
+    if game.resolving_item.as_ref().is_some_and(same) {
         return true;
     }
     item.batch.iter().any(|&(id, _zcc, from)| {
@@ -24,6 +24,7 @@ fn entered_or_cast_from_graveyard(game: &Game, item: &StackItem) -> bool {
                     .spells
                     .iter()
                     .rev()
-                    .any(|s| s.card == id && s.from == Some(Zone::Graveyard)))
+                    .find(|s| s.card == id)
+                    .is_some_and(|s| s.from == Some(Zone::Graveyard)))
     })
 }

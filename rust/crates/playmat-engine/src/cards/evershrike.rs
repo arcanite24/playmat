@@ -39,7 +39,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
         return Some(());
     }
-    let mut exile_source = true;
     let hand = game.player(you).hand.clone();
     let auras: Vec<ObjId> = hand
         .iter()
@@ -68,12 +67,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 if d.stopped() {
                     return None;
                 }
-                exile_source = false;
             }
         }
     }
-    if exile_source && game.obj(src).zone == Zone::Battlefield {
-        game.move_to(src, Zone::Exile);
-    }
+    // Java's EvershrikeEffect passes the Card object (not the Permanent) to moveCards(Zone.EXILED), so
+    // CardImpl.removeFromZone is a no-op when Evershrike is already on the battlefield.
     Some(())
 }

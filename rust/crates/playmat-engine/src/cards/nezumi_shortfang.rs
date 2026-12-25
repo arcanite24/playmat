@@ -18,7 +18,9 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
 }
 
 fn hand_empty(game: &Game, _you: Seat, _source: ObjId) -> bool {
-    let Some(item) = game.stack.last() else { return false };
+    let Some(item) = game.resolving_item.as_ref().or_else(|| game.stack.last()) else {
+        return false;
+    };
     let Some(Target::Player(p)) = item.targets.first().and_then(|g| g.first()) else { return false };
     game.player(*p).hand.is_empty()
 }
