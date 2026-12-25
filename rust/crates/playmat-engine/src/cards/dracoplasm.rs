@@ -5,12 +5,8 @@
 use super::*;
 use crate::card::Amount;
 
-pub const HANDLERS: &[Handler] = &[Handler::replacement_d(
-    "Dracoplasm.DracoplasmEffect",
-    &[EventType::EntersBattlefield],
-    applies,
-    replace_d,
-)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::replacement_d("Dracoplasm.DracoplasmEffect", &[EventType::EntersBattlefield], applies, replace_d)];
 
 fn applies(_: &Game, cx: &StaticCx, ev: &Event) -> bool {
     ev.kind == EventType::EntersBattlefield && ev.target == Some(cx.source)
@@ -30,19 +26,7 @@ fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, _ev: &mut Even
                 && !cant_be_sacrificed(game, id)
         })
         .collect();
-    if others.is_empty() {
-        return Some(false);
-    }
-    let chosen = choose_cards(
-        game,
-        d,
-        you,
-        &others,
-        &others,
-        0,
-        others.len(),
-        "creatures to sacrifice for Dracoplasm",
-    )?;
+    let chosen = choose_cards(game, d, you, &others, &others, 0, usize::MAX, "creatures to sacrifice for Dracoplasm")?;
     if chosen.is_empty() {
         return Some(false);
     }

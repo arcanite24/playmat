@@ -3,12 +3,8 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::replacement_d(
-    "WoodElemental.WoodElementalEffect",
-    &[EventType::EntersBattlefield],
-    applies,
-    replace_d,
-)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::replacement_d("WoodElemental.WoodElementalEffect", &[EventType::EntersBattlefield], applies, replace_d)];
 
 fn applies(_game: &Game, cx: &StaticCx, ev: &Event) -> bool {
     ev.kind == EventType::EntersBattlefield && ev.target == Some(cx.source)
@@ -27,24 +23,19 @@ fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, _ev: &mut Even
             o.controller == you && !o.tapped && game.has_subtype(id, "Forest")
         })
         .collect();
-    let count = if pool.is_empty() {
-        0
-    } else {
-        let chosen = choose_cards_rounds(game, d, you, &pool, 0, pool.len())?;
-        let mut sac = 0i32;
-        for id in chosen {
-            let o = game.obj(id);
-            if o.zone == Zone::Battlefield {
-                let zcc = o.zcc;
-                sacrifice(game, id);
-                let after = game.obj(id);
-                if after.zone != Zone::Battlefield || after.zcc != zcc {
-                    sac += 1;
-                }
+    let chosen = choose_cards(game, d, you, &pool, &pool, 0, usize::MAX, "")?;
+    let mut count = 0i32;
+    for id in chosen {
+        let o = game.obj(id);
+        if o.zone == Zone::Battlefield {
+            let zcc = o.zcc;
+            sacrifice(game, id);
+            let after = game.obj(id);
+            if after.zone != Zone::Battlefield || after.zcc != zcc {
+                count += 1;
             }
         }
-        sac
-    };
+    }
     let ts = game.timestamp();
     let o = game.obj_mut(src);
     o.base_pt = Some((count, count));

@@ -15,9 +15,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     let artifacts: Vec<ObjId> = hand.iter().copied().filter(|&c| game.has_type(c, CardType::Artifact)).collect();
-    if artifacts.is_empty() {
-        return Some(());
-    }
     let chosen = choose_cards(game, d, you, &hand, &artifacts, 1, 1, "exile an artifact card")?;
     let Some(&card) = chosen.first() else {
         return Some(());
@@ -49,5 +46,9 @@ fn create_copy(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()
         return Some(());
     };
     token_copy(game, d, card, cx.controller(), None);
-    if d.stopped() { None } else { Some(()) }
+    if d.stopped() {
+        None
+    } else {
+        Some(())
+    }
 }

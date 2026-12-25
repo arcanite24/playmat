@@ -5,9 +5,8 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[
-    Handler::effect("JourneyToTheLostCity.JourneyToTheLostCityEffect", apply).tokens(&["WolfToken"]),
-];
+pub const HANDLERS: &[Handler] =
+    &[Handler::effect("JourneyToTheLostCity.JourneyToTheLostCityEffect", apply).tokens(&["WolfToken"])];
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
@@ -24,11 +23,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let mut rolls = 1i32;
     if cards::any_replacement(game, cards::EventType::RollDice) {
-        let mut ev = cards::Event {
-            amount: 1,
-            source: Some(src),
-            ..cards::Event::new(cards::EventType::RollDice, you)
-        };
+        let mut ev =
+            cards::Event { amount: 1, source: Some(src), ..cards::Event::new(cards::EventType::RollDice, you) };
         if cards::replace_event(game, &mut ev, 0) {
             return Some(());
         }
@@ -53,8 +49,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             .copied()
             .filter(|&c| game.obj(c).zone == Zone::Exile && game.has_type(c, CardType::Land))
             .collect();
-        if !lands.is_empty() {
-            let chosen = choose_cards(game, d, you, &lands, &lands, 0, 1, "land card to put onto the battlefield")?;
+        if !exiled.is_empty() {
+            let chosen = choose_cards(game, d, you, &exiled, &lands, 0, 1, "land card to put onto the battlefield")?;
             if let Some(&land) = chosen.first() {
                 put_onto_battlefield(game, d, land, you);
             }

@@ -25,14 +25,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
 
     let possible: Vec<ObjId> =
         top.iter().copied().filter(|c| shares_creature_type(game, cx.source_id(), cx.source.1, *c)).collect();
-    let mut picked: Option<ObjId> = None;
-    if !possible.is_empty() {
-        let src_name = game.obj(cx.source_id()).name().to_string();
-        let prompt = format!("card that shares a creature type with {src_name}");
-        picked = choose_cards(game, d, you, &top, &possible, 0, 1, &prompt)?.first().copied();
-        if let Some(card) = picked {
-            game.move_to(card, Zone::Hand);
-        }
+    let src_name = game.obj(cx.source_id()).name().to_string();
+    let prompt = format!("card that shares a creature type with {src_name}");
+    let picked = choose_cards(game, d, you, &top, &possible, 0, 1, &prompt)?.first().copied();
+    if let Some(card) = picked {
+        game.move_to(card, Zone::Hand);
     }
 
     let mut rest: Vec<ObjId> =

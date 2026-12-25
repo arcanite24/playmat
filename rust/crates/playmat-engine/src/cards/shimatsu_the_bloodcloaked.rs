@@ -17,16 +17,12 @@ fn applies(_game: &Game, cx: &StaticCx, ev: &Event) -> bool {
 fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, _ev: &mut Event) -> Option<bool> {
     let you = cx.controller;
     let src = cx.source;
-    let mine: Vec<ObjId> = game
-        .battlefield
-        .iter()
-        .copied()
-        .filter(|&o| o != src && game.obj(o).controller == you)
-        .collect();
+    let mine: Vec<ObjId> =
+        game.battlefield.iter().copied().filter(|&o| o != src && game.obj(o).controller == you).collect();
     if mine.is_empty() {
         return Some(false);
     }
-    let chosen = choose_cards_rounds(game, d, you, &mine, 0, mine.len())?;
+    let chosen = choose_cards(game, d, you, &mine, &mine, 0, usize::MAX, "")?;
     let mut count = 0i32;
     for perm in chosen {
         let o = game.obj(perm);

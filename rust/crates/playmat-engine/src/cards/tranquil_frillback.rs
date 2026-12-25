@@ -5,12 +5,14 @@
 //! - You gain 4 life."
 
 use super::*;
-use crate::card::TargetDef;
+use crate::card::{Amount, ModeCount, ModeDef, TargetDef};
+use crate::state::Delayed;
 
 pub const HANDLERS: &[Handler] = &[Handler::effect("TranquilFrillback.TranquilFrillbackEffect", apply)
     .filters(&["StaticFilters.FILTER_PERMANENT_ARTIFACT_OR_ENCHANTMENT"])];
 
-/// Prompts the controller to pay `{G}` up to three times, then resolves up to that many distinct modes.
+/// Prompts the controller to pay `{G}` up to three times, then fires the modal reflexive trigger for up to `paid`
+/// distinct modes.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let g_cost = ManaCost::parse("{G}").ok()?;
@@ -27,64 +29,52 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if paid == 0 {
         return Some(());
     }
-    let m_destroy = "Destroy target artifact or enchantment.".to_string();
-    let m_exile = "Exile target player's graveyard.".to_string();
-    let m_life = "You gain 4 life.".to_string();
-    let done = "Done choosing modes".to_string();
-    let mut remaining = vec![m_destroy.clone(), m_exile.clone(), m_life.clone()];
-    let mut chosen_modes: Vec<String> = Vec::new();
-    for _ in 0..paid {
-        let mut choices = remaining.clone();
-        choices.push(done.clone());
-        let q = Query::Choice { message: "Choose a mode for Tranquil Frillback".into(), choices: choices.clone() };
-        let pick = loop {
-            match ask(game, d, you, &q) {
-                Answer::Text(t) if choices.contains(&t) => break t,
-                Answer::Stop => return None,
-                _ => {}
-            }
-            if d.stopped() {
-                return None;
-            }
-        };
-        if pick == done {
-            break;
-        }
-        remaining.retain(|m| m != &pick);
-        chosen_modes.push(pick);
-    }
-    for mode in chosen_modes {
-        if mode == m_destroy {
-            if let Some(filter) = cx.filters.first() {
-                let tdef = TargetDef::TargetPermanent {
-                    min: 1,
-                    max: 1,
-                    filter: filter.clone(),
-                    distribute: None,
-                    x_count: false,
-                    count: None,
-                };
-                let chosen = choose_target(game, d, you, &tdef, Some(cx.source_id()), &m_destroy, false)?;
-                if let Some(Target::Obj(id)) = chosen.first().copied() {
-                    if game.obj(id).zone == Zone::Battlefield {
-                        destroy(game, id);
-                    }
-                }
-            }
-        } else if mode == m_exile {
-            let tdef = TargetDef::TargetPlayer { min: 1, max: 1 };
-            let chosen = choose_target(game, d, you, &tdef, Some(cx.source_id()), &m_exile, false)?;
-            if let Some(Target::Player(p)) = chosen.first().copied() {
-                let gy = game.player(p).graveyard.clone();
-                for card in gy {
-                    if game.obj(card).zone == Zone::Graveyard {
-                        game.move_to(card, Zone::Exile);
-                    }
-                }
-            }
-        } else if mode == m_life {
-            gain_life(game, you, 4);
-        }
-    }
+    let Some(filter) = cx.filters.first().cloned() else {
+        return Some(());
+    };
+    let all_modes = vec![
+        ModeDef {
+            effects: vec![EffectDef::DestroyTargetEffect],
+            targets: vec![TargetDef::TargetPermanent {
+                min: 1,
+                max: 1,
+                filter,
+                distribute: None,
+                x_count: false,
+                count: None,
+            }],
+            cost: None,
+            paw_print: 0,
+        },
+        ModeDef {
+            effects: vec![EffectDef::ExileGraveyardAllTargetPlayerEffect],
+            targets: vec![TargetDef::TargetPlayer { min: 1, max: 1 }],
+            cost: None,
+            paw_print: 0,
+        },
+        ModeDef {
+            effects: vec![EffectDef::GainLifeEffect { amount: Amount::Fixed(4) }],
+            targets: Vec::new(),
+            cost: None,
+            paw_print: 0,
+        },
+    ];
+    let mc = ModeCount { min: 0, max: paid, ..ModeCount::default() };
+    let delayed = Delayed {
+        rule: "choose up to that many &mdash;<br>&bull Destroy target artifact or enchantment.<br>&bull Exile target player's graveyard.<br>&bull You gain 4 life.<br>".into(),
+        sacrifice: Vec::new(),
+        warp_exile: Vec::new(),
+        effects: Vec::new(),
+        source_zcc: cx.source.1,
+        fixed: Vec::new(),
+        return_tapped: Vec::new(),
+        targets: Vec::new(),
+        condition: None,
+    };
+    game.pending.push(StackItem {
+        delayed: Some(Arc::new(delayed)),
+        reflexive_modes: Some(Arc::new((all_modes, mc))),
+        ..StackItem::spell(cx.source_id(), you)
+    });
     Some(())
 }

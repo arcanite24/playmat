@@ -3,8 +3,7 @@
 
 use super::*;
 use crate::card::ManaCost;
-
-const SACRIFICE_TOKEN: &str = "StoneIdolTrap.StoneIdolTrapSacrificeTokenEffect";
+use crate::state::Delayed;
 
 pub const HANDLERS: &[Handler] = &[
     Handler::cost(
@@ -15,7 +14,6 @@ pub const HANDLERS: &[Handler] = &[
     )
     .in_any_zone(),
     Handler::effect("StoneIdolTrap.StoneIdolTrapEffect", apply).tokens(&["StoneIdolToken"]),
-    Handler::effect(SACRIFICE_TOKEN, sacrifice_token),
 ];
 
 fn is_this_spell(_game: &Game, cx: &StaticCx, of: &CostCx) -> bool {
@@ -44,38 +42,20 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .copied()
         .filter(|id| !before.contains(id) && game.obj(*id).token && game.obj(*id).controller == you)
         .collect();
-    if let Some(&tok) = created.first() {
-        let tok_zcc = game.obj(tok).zcc;
-        let ability: AbilityDef = serde_json::from_value(serde_json::json!({
-            "class": "TriggeredAbility",
-            "on": {"e": "step_begins", "step": "end", "who": "you"},
-            "effects": [{"class": "CardEffect", "handler": SACRIFICE_TOKEN}],
-            "rule": "At the beginning of your next end step, sacrifice those tokens."
-        }))
-        .expect("StoneIdolTrap delayed trigger");
-        let mut def = (*game.obj(cx.source_id()).def).clone();
-        def.abilities = vec![ability];
-        let holder = game.create_obj(Arc::new(def), you, Zone::Command);
-        game.obj_mut(holder).trigger_order = (1 << 32) + holder.0 as u64;
-        game.delayed_triggers.push(crate::state::DelayedTrigger {
-            holder,
-            source: cx.source,
-            targets: vec![vec![Target::Obj(tok)]],
-            target_zcc: vec![vec![tok_zcc]],
-            end_of_turn: false,
-            until_end_of_next_turn: None,
-            until_your_next_turn: None,
-            once: true,
-        });
-    }
-    Some(())
-}
-
-fn sacrifice_token(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    for tok in cx.objs(0) {
-        if game.obj(tok).zone == Zone::Battlefield {
-            sacrifice(game, tok);
-        }
+    if !created.is_empty() {
+        let delayed = Delayed {
+            rule: "At the beginning of your next end step, sacrifice those tokens.".into(),
+            sacrifice: created,
+            warp_exile: Vec::new(),
+            effects: Vec::new(),
+            source_zcc: 0,
+            fixed: Vec::new(),
+            return_tapped: Vec::new(),
+            targets: Vec::new(),
+            condition: None,
+        };
+        game.at_your_next_end_step
+            .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), you) });
     }
     Some(())
 }

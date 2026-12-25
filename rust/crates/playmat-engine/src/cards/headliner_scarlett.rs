@@ -16,7 +16,6 @@ fn exile_top_and_play(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> O
         let turn = game.turn;
         let (src, zcc) = cx.source;
         let o = game.obj_mut(top);
-        o.face_down = true;
         o.exiled_face_down = true;
         o.exiled_with = Some((src, zcc));
         o.may_play = Some((you, turn));
@@ -29,10 +28,7 @@ fn exile_top_and_play(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> O
 /// Adds an end-of-turn restriction preventing creatures the target player controls from blocking.
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(target_player) = cx.player(0) else { return Some(()) };
-    let filter = Filter(vec![
-        Pred::Type { t: CardType::Creature },
-        Pred::Controller { who: "you".into() },
-    ]);
+    let filter = Filter(vec![Pred::Type { t: CardType::Creature }, Pred::Controller { who: "you".into() }]);
     game.eot_effects.push((
         EffectDef::CantBlockAllEffect { filter, duration: Duration::EndOfTurn },
         target_player,
