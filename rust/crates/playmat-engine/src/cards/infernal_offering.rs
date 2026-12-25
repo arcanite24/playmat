@@ -2,6 +2,7 @@
 //! sacrificed a creature this way draws two cards."
 
 use super::*;
+use crate::card::{Filter, Pred, TargetDef};
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("InfernalOffering.InfernalOfferingSacrificeEffect", apply),
@@ -11,10 +12,8 @@ pub const HANDLERS: &[Handler] = &[
 /// Chooses an opponent. You return a creature card from your graveyard to the battlefield, then that player does.
 fn return_creatures(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let ctrl = cx.controller();
-    let opps: Vec<Seat> = (1..game.seats())
-        .map(|k| (ctrl + k) % game.seats())
-        .filter(|&p| !game.player(p).lost)
-        .collect();
+    let opps: Vec<Seat> =
+        (1..game.seats()).map(|k| (ctrl + k) % game.seats()).filter(|&p| !game.player(p).lost).collect();
     if opps.is_empty() {
         return Some(());
     }
@@ -28,19 +27,27 @@ fn return_creatures(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opti
             return None;
         }
     };
+    let rule = item_rule(game, cx.item);
+    let filter = Filter::of(vec![Pred::Owner { who: "you".into() }, Pred::Type { t: CardType::Creature }]);
+    let tdef = TargetDef::TargetCardInGraveyard {
+        filter,
+        min: 1,
+        max: 1,
+        single: false,
+        max_x: false,
+        x_count: false,
+        count: None,
+        permanents: None,
+        exiled: None,
+    };
     for p in [ctrl, opp] {
-        let creatures: Vec<ObjId> = game
-            .player(p)
-            .graveyard
-            .iter()
-            .copied()
-            .filter(|&c| game.obj(c).def.types.contains(&CardType::Creature))
-            .collect();
-        if creatures.is_empty() {
+        let Some(chosen) = choose_target(game, d, p, &tdef, Some(cx.source_id()), &rule, false) else {
+            if d.stopped() {
+                return None;
+            }
             continue;
-        }
-        let chosen = choose_cards(game, d, p, &creatures, &creatures, 1, 1, "creature card in your graveyard")?;
-        if let Some(&card) = chosen.first() {
+        };
+        if let Some(Target::Obj(card)) = chosen.first().copied() {
             if game.obj(card).zone == Zone::Graveyard {
                 put_onto_battlefield(game, d, card, p);
                 if d.stopped() {
@@ -56,10 +63,8 @@ fn return_creatures(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opti
 /// sacrificed one draws two cards.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let ctrl = cx.controller();
-    let opps: Vec<Seat> = (1..game.seats())
-        .map(|k| (ctrl + k) % game.seats())
-        .filter(|&p| !game.player(p).lost)
-        .collect();
+    let opps: Vec<Seat> =
+        (1..game.seats()).map(|k| (ctrl + k) % game.seats()).filter(|&p| !game.player(p).lost).collect();
     if opps.is_empty() {
         return Some(());
     }

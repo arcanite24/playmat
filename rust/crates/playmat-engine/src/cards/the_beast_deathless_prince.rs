@@ -11,17 +11,24 @@ pub const HANDLERS: &[Handler] = &[Handler::trigger(
 )];
 
 fn dealt_combat_to_owner(game: &Game, item: &StackItem) -> bool {
-    if game
-        .resolving_item
-        .as_ref()
-        .is_some_and(|r| r.card == item.card && r.ability == item.ability)
-    {
+    if game.resolving_item.as_ref().is_some_and(|r| r.card == item.card && r.ability == item.ability) {
         return true;
     }
     let Some((damager, _)) = item.combat_damager else {
         return false;
     };
-    let Some(Target::Player(damaged)) = item.targets.first().and_then(|ts| ts.first()).copied() else {
+    // `DealsDamageToAPlayerAllTriggeredAbility` with `affectController=false` populates `item.targets` with the
+    // damager's controller rather than the damaged player; read the actual damaged player from `game.watch.damage`.
+    let Some(damaged) = game.watch.damage.iter().rev().find_map(|d| {
+        if d.source == damager && d.combat {
+            match d.to {
+                Target::Player(p) => Some(p),
+                Target::Obj(_) => None,
+            }
+        } else {
+            None
+        }
+    }) else {
         return false;
     };
     game.obj(damager).owner == damaged

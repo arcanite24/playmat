@@ -50,7 +50,7 @@ fn schedule_return(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Optio
             counters: None,
             attacking: false,
         }],
-        rule: "return that card to the battlefield under your control at the beginning of the next end step".into(),
+        rule: "At the beginning of the next end step, return that card to the battlefield under your control at the beginning of the next end step.".into(),
         fixed_targets: true,
         your_next_end_step: false,
     };

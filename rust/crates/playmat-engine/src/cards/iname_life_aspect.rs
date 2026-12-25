@@ -16,7 +16,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     let o = game.obj(src);
-    if !o.token && o.zone == Zone::Graveyard && (o.zcc == cx.source.1 || o.zcc == cx.source.1 + 1) {
+    // XMage's `ExileSourceEffect` uses `getSourceCardIfItStillExists` (`stackMomentSourceZCC == currentZCC`), so it
+    // does not exile Iname after its ZCC incremented from battlefield to graveyard.
+    if !o.token && o.zone == Zone::Graveyard && o.zcc == cx.source.1 {
         game.move_to(src, Zone::Exile);
     }
     for c in targets {

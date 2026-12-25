@@ -21,15 +21,18 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let copy = game.create_obj(def, you, Zone::Exile);
     Arc::make_mut(&mut game.exile).push(copy);
-    game.obj_mut(copy).token = true;
     let land = game.obj(copy).is(CardType::Land) && game.obj(copy).def.back.is_none();
     if land {
         return Some(());
     }
     // Match JacobFrye.java / CardUtil.castSingle: offer casting directly without a prior YesNo confirmation.
-    cast_allowed(game, d, you, copy);
+    // Leave uncast copies in exile (matching XMage's `GameState.copyCard`) instead of deleting them in SBA 704.5e.
+    let cast = cast_allowed(game, d, you, copy);
     if d.stopped() {
         return None;
+    }
+    if cast {
+        game.obj_mut(copy).token = true;
     }
     Some(())
 }
