@@ -16253,13 +16253,10 @@ fn conditional_mana_allows(game: &Game, seat: Seat, src: ObjId, ability: &Abilit
         }
         AbilityDef::ConditionalManaAbility { x_cost_only: true, .. } => {
             if game.paying_ability.get() {
-                game.paying_index
-                    .get()
-                    .and_then(|idx| game.obj(s).def.abilities.get(idx))
-                    .is_some_and(|ab| {
-                        ab.activated().is_some_and(|(_, _, _, costs, _)| ability_mana_cost(costs).x > 0)
-                            || matches!(ab, AbilityDef::EquipAbility { cost, .. } if ManaCost::parse(cost).is_ok_and(|m| m.x > 0))
-                    })
+                game.paying_index.get().and_then(|idx| game.obj(s).def.abilities.get(idx)).is_some_and(|ab| {
+                    ab.activated().is_some_and(|(_, _, _, costs, _)| ability_mana_cost(costs).x > 0)
+                        || matches!(ab, AbilityDef::EquipAbility { cost, .. } if ability_mana_cost(cost).x > 0)
+                })
             } else {
                 game.obj(s).def.cost.x > 0
             }
