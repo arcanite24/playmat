@@ -18,18 +18,23 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let players: Vec<Seat> =
         (0..game.seats()).map(|i| (you + i) % game.seats()).filter(|s| !game.player(*s).lost).collect();
+    let rule = item_rule(game, cx.item);
     for p in players {
         let own_lands: Vec<ObjId> = game
             .battlefield
             .iter()
             .copied()
-            .filter(|o| game.obj(*o).controller == p && game.has_type(*o, CardType::Land))
+            .filter(|o| !game.obj(*o).phased_out && game.obj(*o).controller == p && game.has_type(*o, CardType::Land))
             .collect();
-        let all_lands: Vec<ObjId> =
-            game.battlefield.iter().copied().filter(|o| game.has_type(*o, CardType::Land)).collect();
+        let all_lands: Vec<ObjId> = game
+            .battlefield
+            .iter()
+            .copied()
+            .filter(|o| !game.obj(*o).phased_out && game.has_type(*o, CardType::Land))
+            .collect();
         let keep = 5.min(own_lands.len());
         let chosen = if keep > 0 {
-            choose_cards(game, d, p, &all_lands, &all_lands, keep, keep, "")?
+            choose_cards(game, d, p, &all_lands, &all_lands, keep, keep, &rule)?
         } else {
             Vec::new()
         };
