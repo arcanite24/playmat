@@ -6314,6 +6314,7 @@ Death Denied
 Death Frenzy
 Death Grasp
 Death Is Irrelevant
+Death Match
 Death Mutation
 Death Pit Offering
 Death Pits of Rath
@@ -6646,6 +6647,7 @@ Depower
 Depressurize
 Deprive
 Depth Charge Colossus
+Depth Defiler
 Depths of Desire
 Depthshaker Titan
 Deputized Protester
@@ -9261,6 +9263,7 @@ Felidar Sovereign
 Felidar Umbra
 Feline Sovereign
 Felisa, Fang of Silverquill
+Felix Five-Boots
 Fell
 Fell Beast of Mordor
 Fell Beast's Shriek
@@ -11912,6 +11915,7 @@ Guarded Heir
 Guardian Archon
 Guardian Augmenter
 Guardian Automaton
+Guardian Beast
 Guardian Gladewalker
 Guardian Idol
 Guardian Kirin
@@ -13132,6 +13136,7 @@ Hunting Moa
 Hunting Pack
 Hunting Triad
 Hunting Velociraptor
+Hunting Wilds
 Huntmaster Liger
 Huntmaster of the Fells
 Hurkyl's Final Meditation
@@ -18015,6 +18020,7 @@ Muse Vortex
 Muse's Encouragement
 Museum Nightwatch
 Mushroom Watchdogs
+Musician
 Muster the Departed
 Mutable Explorer
 Mutagen Connoisseur
@@ -19586,6 +19592,7 @@ Palliation Accord
 Pallid Mycoderm
 Pallimud
 Panacea
+Pandemonium
 Pang Tong, "Young Phoenix"
 Pangosaur
 Panharmonicon
@@ -25671,6 +25678,7 @@ Spider-Girl, Legacy Hero
 Spider-Gwen, Free Spirit
 Spider-Ham, Peter Porker
 Spider-Islanders
+Spider-Man 2099
 Spider-Man 2099, Miguel O'Hara
 Spider-Man India
 Spider-Man No More
@@ -27259,6 +27267,7 @@ Tamiyo's Immobilizer
 Tamiyo's Journal
 Tamiyo's Logbook
 Tamiyo's Safekeeping
+Tamiyo, Collector of Tales
 Tamiyo, Compleated Sage
 Tamiyo, Field Researcher
 Tamiyo, Inquisitive Student
@@ -28297,6 +28306,7 @@ Thresher Lizard
 Thrill of Possibility
 Thrill of the Hunt
 Thrill-Kill Assassin
+Thrill-Kill Disciple
 Thrilling Discovery
 Thrilling Encore
 Thriss, Nantuko Primus
@@ -29072,6 +29082,7 @@ Trollbred Guardian
 Trollhide
 Trolls of Tel-Jilad
 Tromell, Seymour's Butler
+Tromokratis
 Tromp the Domains
 Troop of Ponies
 Trooper Armor
@@ -30789,6 +30800,7 @@ War Screecher
 War Squeak
 War Tax
 War of the Last Alliance
+War's Toll
 War-Name Aspirant
 War-Spike Changeling
 War-Torch Goblin
