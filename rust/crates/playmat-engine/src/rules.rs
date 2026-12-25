@@ -13221,6 +13221,7 @@ fn search_library(
     search_library_of(game, d, seat, seat, filter, min, max, source)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn search_library_of(
     game: &mut Game,
     d: &mut dyn Decider,
@@ -13259,6 +13260,7 @@ fn search_library_cards(
     search_library_cards_of(game, d, seat, seat, filter, min, max, source)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn search_library_cards_of(
     game: &mut Game,
     d: &mut dyn Decider,
