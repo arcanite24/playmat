@@ -893,6 +893,9 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     },
                     Trigger::AttacksWith { graveyard: true, .. } => false,
                     Trigger::Attacks => all.contains(&src),
+                    Trigger::AttacksWhileSaddled => {
+                        all.contains(&src) && g.obj(src).marks.contains(&format!("saddled{}", g.turn))
+                    }
                     Trigger::AttacksAlone => all == [src],
                     Trigger::Training => {
                         all.contains(&src) && {
@@ -3391,7 +3394,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         }
         CostDef::BlightCost { .. } => !controlled_creatures(game, seat).is_empty(),
         // its options are {0} to {N-1} generic (`WaterbendCost`): `canPay` holds with nothing to tap or pay
-        CostDef::WaterbendCost { .. } => true,
+        CostDef::WaterbendCost { .. } | CostDef::WaterbendXCost { .. } => true,
         CostDef::CostAdjusterReduction { .. } => true,
         CostDef::ImprintedManaValueXCost => {
             let zcc = game.obj(id).zcc;
@@ -7793,6 +7796,19 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         if let CostDef::WaterbendCost { amount } = c {
             let Some(tapped) = waterbend(game, d, seat, *amount) else { return false };
             cost.generic += amount - tapped;
+        } else if let CostDef::WaterbendXCost { min } = c {
+            let x = loop {
+                match ask(game, d, seat, &Query::Amount { min: *min as i32, max: i32::MAX }) {
+                    Answer::Int(n) if n >= *min as i32 => break n as u32,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
+            };
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.x = x as i32;
+            }
+            let Some(tapped) = waterbend(game, d, seat, x) else { return false };
+            cost.generic += x - tapped;
         }
     }
     // `Modes.choose` / `HumanPlayer.chooseMode`: a mode per question until the most are chosen; any other answer ends
@@ -8178,7 +8194,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         }
     }
     for c in &def.spell.costs {
-        if matches!(c, CostDef::WaterbendCost { .. }) {
+        if matches!(c, CostDef::WaterbendCost { .. } | CostDef::WaterbendXCost { .. }) {
             continue;
         }
         if let (CostDef::SacrificeXTargetCost { .. }, Some((filter, n))) = (c, &sacrifice_x) {
@@ -9060,6 +9076,15 @@ fn modified_cost_of_inner(
                             } else {
                                 cost.generic += *amount as u32;
                             }
+                        }
+                    }
+                    if let EffectDef::SpellsCostReductionChosenCardTypeEffect { amount, you_only } = e {
+                        if (!*you_only || s.controller == seat)
+                            && s.chosen_type
+                                .as_deref()
+                                .is_some_and(|ct| face.types.iter().any(|t| format!("{t:?}").eq_ignore_ascii_case(ct)))
+                        {
+                            reduce += *amount;
                         }
                     }
                     if let EffectDef::SpellsCostReductionControllerEffect {
@@ -11706,6 +11731,23 @@ fn pay_cost_att(
                 }
             }
         }
+        CostDef::WaterbendXCost { min } => {
+            let x = loop {
+                match ask(game, d, seat, &Query::Amount { min: *min as i32, max: i32::MAX }) {
+                    Answer::Int(n) if n >= *min as i32 => break n as u32,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
+            };
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.x = x as i32;
+            }
+            let Some(tapped) = waterbend(game, d, seat, x) else { return false };
+            let rest = ManaCost { generic: x - tapped, ..ManaCost::default() };
+            if rest.generic > 0 && !pay_mana(game, d, seat, &rest) {
+                return false;
+            }
+        }
         CostDef::BeholdMultipleCost { subtype, amount } => {
             let (perms, cards) = beholdable(game, seat, subtype);
             let mut pool: Vec<ObjId> = perms;
@@ -12236,6 +12278,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::ExileSourceFromHandCost => "exile it from your hand".into(),
         CostDef::BeholdCost { subtype } => format!("behold {} {subtype}", article_for(subtype)),
         CostDef::BeholdMultipleCost { subtype, amount } => format!("behold {amount} {subtype}s"),
+        CostDef::WaterbendXCost { .. } => "waterbend {X}".into(),
         CostDef::BeholdAndExileCost { subtype } => format!("behold {} {subtype} and exile it", article_for(subtype)),
         CostDef::BlightCost { amount } => format!("blight {amount}"),
         CostDef::ForageCost => "forage".into(),
@@ -13167,6 +13210,11 @@ fn hexproof_from(game: &Game, id: ObjId, s: ObjId) -> bool {
             "planeswalkers" => game.has_type(s, CardType::Planeswalker),
             // `HexproofFromInstantsAbility` (Elenda, Saint of Dusk)
             "instants" => game.has_type(s, CardType::Instant),
+            "artifacts_creatures_enchantments" => {
+                game.has_type(s, CardType::Artifact)
+                    || game.has_type(s, CardType::Creature)
+                    || game.has_type(s, CardType::Enchantment)
+            }
             c => kinds.iter().position(|k| *k == c).is_some_and(|i| colors.iter().any(|x| *x as usize == i)),
         },
         _ => false,
@@ -21305,6 +21353,8 @@ fn apply_each_effect(
             | EffectDef::CanAttackOnlyAloneEffect
             | EffectDef::SplitSecondIfKickedEffect
             | EffectDef::IncreaseDevotionEffect
+            | EffectDef::SpellsCostReductionChosenCardTypeEffect { .. }
+            | EffectDef::ActivateAbilitiesAsInstantEffect
             | EffectDef::PlayerCanOnlyAttackInDirectionRestrictionEffect
             | EffectDef::MustBeBlockedByFilterAttachedEffect { .. }
             | EffectDef::AddForetellToHandEffect
@@ -24161,7 +24211,7 @@ fn apply_each_effect(
                 ));
             }
             EffectDef::GainAbilityAllOfChosenSubtypeThisTurnEffect { ability, filter } => {
-                if let Some(sub) = game.obj(source.0).chosen_subtype.clone() {
+                if let Some(sub) = game.obj(source.0).chosen_type.clone() {
                     let hits: Vec<(ObjId, u32)> = game
                         .battlefield
                         .iter()
@@ -24203,6 +24253,32 @@ fn apply_each_effect(
                             .retain(|i| i.card != sp || i.ability.is_some() || i.delayed.is_some());
                         game.move_to(sp, Zone::Graveyard);
                         game.obj_mut(sp).countered_spell_lki = lki;
+                    }
+                }
+            }
+            EffectDef::DamageWithExcessDynamicEffect { amount } => {
+                let amt = v!(amount);
+                if amt > 0 {
+                    if let Some(&o) = objs.first() {
+                        if game.obj(o).zone == Zone::Battlefield {
+                            let lethal = lethal_damage(game, o, source.0).max(0);
+                            let excess = (amt - lethal).max(0);
+                            let opp = game.obj(o).controller;
+                            deal_damage(game, source.0, Target::Obj(o), amt, false);
+                            if excess > 0 {
+                                deal_damage(game, source.0, Target::Player(opp), excess, false);
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::DamageAttachedDynamicEffect { amount } => {
+                let amt = v!(amount);
+                if amt > 0 {
+                    if let Some(att) = game.attached(source.0) {
+                        if game.obj(att).zone == Zone::Battlefield {
+                            deal_damage(game, source.0, Target::Obj(att), amt, false);
+                        }
                     }
                 }
             }

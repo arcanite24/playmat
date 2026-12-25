@@ -538,6 +538,8 @@ pub enum Pred {
     },
     /// this creature convoked the source spell (`ConvokedSourcePredicate`)
     ConvokedSource,
+    /// this spell on the stack targets a player (`TargetsPlayerPredicate`)
+    TargetsPlayer,
     /// `ManaValueLessThanOrEqualToSourcePowerPredicate`: mana value at most the source's power (as it last was)
     ManaValueAtMostSourcePower,
     /// `TargetCardWithDifferentNameInLibrary`: a card not named as one already chosen in the library search going on
@@ -806,6 +808,8 @@ pub enum Trigger {
     },
     /// this permanent is sacrificed (`SacrificeSourceTriggeredAbility`)
     SacrificeSource,
+    /// this creature attacks while saddled (`AttacksWhileSaddledTriggeredAbility`)
+    AttacksWhileSaddled,
     /// you tap an untapped permanent matching `filter` (`TapUntappedPermanentTriggeredAbility`)
     YouTapUntappedPermanent {
         filter: Filter,
@@ -2558,6 +2562,11 @@ pub enum CostDef {
     /// waterbend N: {N}, each untapped artifact or creature you tap paying {1} of it (`WaterbendCost`)
     WaterbendCost {
         amount: u32,
+    },
+    /// waterbend {X}: choose X >= min, tap up to X artifacts/creatures, pay remaining generic (`WaterbendXCost`)
+    WaterbendXCost {
+        #[serde(default)]
+        min: usize,
     },
     /// return `amount` permanents of the filter you control to their owner's hand
     /// (`ReturnToHandChosenControlledPermanentCost`, chosen, not targeted)
@@ -4846,6 +4855,22 @@ pub enum EffectDef {
     CounterAllSpellsEffect {
         filter: Filter,
     },
+    /// deal `amount` damage to target creature; excess damage is dealt to its controller (`DamageWithExcessEffect`)
+    DamageWithExcessDynamicEffect {
+        amount: Amount,
+    },
+    /// deal `amount` damage to the permanent this Aura/Equipment is attached to (`DamageAttachedEffect`)
+    DamageAttachedDynamicEffect {
+        amount: Amount,
+    },
+    /// static: spells of source's chosen card type cost `amount` less (`SpellsCostReductionAllOfChosenCardTypeEffect`)
+    SpellsCostReductionChosenCardTypeEffect {
+        amount: u32,
+        #[serde(default)]
+        you_only: bool,
+    },
+    /// static: activate matching abilities as though they had flash (`ActivateAbilitiesAnyTimeYouCouldCastInstantEffect`)
+    ActivateAbilitiesAsInstantEffect,
     /// source can't be regenerated this turn (`CantBeRegeneratedSourceEffect(Duration.EndOfTurn)`)
     CantBeRegeneratedSourceEffect,
     /// a static ability's effect: players can't gain life

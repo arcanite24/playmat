@@ -2903,6 +2903,11 @@ impl Game {
                 cmp.unwrap_or(crate::card::Cmp::EqualTo).holds(o.def.mana_value() as i32, n)
             }),
             Pred::ConvokedSource => source.is_some_and(|src| self.obj(src).convoked.contains(&id)),
+            Pred::TargetsPlayer => self
+                .stack
+                .iter()
+                .find(|s| s.card == id && s.ability.is_none() && s.delayed.is_none())
+                .is_some_and(|s| s.targets.iter().flatten().any(|t| matches!(t, Target::Player(_)))),
             Pred::AuraAttached => self
                 .battlefield
                 .iter()
