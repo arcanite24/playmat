@@ -23,7 +23,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     game.discarded_cards();
     let num = chosen.len();
-    let found = search_library(game, d, you, &cx.filters[0], 0, num, cx.source_id())?;
+    let found = search_library(game, d, you, &cx.filters[0], num, num, cx.source_id())?;
     for c in found {
         if game.obj(c).zone == Zone::Library {
             game.move_to(c, Zone::Hand);
