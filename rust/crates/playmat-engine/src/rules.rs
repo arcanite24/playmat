@@ -24119,7 +24119,7 @@ fn apply_each_effect(
                     else {
                         return;
                     };
-                    for (c, v) in allowed.iter().zip(values.into_iter()) {
+                    for (c, v) in allowed.iter().zip(values) {
                         game.player_mut(controller).mana_pool.colored[c.index()] += v.max(0) as u32;
                     }
                 }
