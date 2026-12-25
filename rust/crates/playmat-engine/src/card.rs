@@ -1674,6 +1674,8 @@ pub enum Trigger {
         #[serde(default)]
         who: String,
     },
+    /// `Fastbond` (`PlayALandTriggeredAbility`): whenever you play a land, if it wasn't the first land you played this turn
+    NonFirstLandPlayed,
     /// an opponent draws a card except the first one in each of their draw steps (`Orcish Bowmasters`)
     OpponentDrawsExtra,
     /// a player rolls a numerical die (`DIE_ROLLED`), setting `t.x = result`
@@ -2070,6 +2072,10 @@ pub enum Condition {
     NoSpellsLastTurn,
     /// `TwoOrMoreSpellsWereCastLastTurnCondition`
     TwoSpellsLastTurn,
+    /// `EzioAuditoreDaFirenzeCondition`: target player has `n` or less life
+    TargetPlayerLifeAtMost {
+        n: i32,
+    },
     /// a permanent you controlled left the battlefield this turn
     Revolt,
     /// `CitysBlessingCondition`: you have the city's blessing
@@ -3002,6 +3008,8 @@ pub enum Value {
     ManaSpent,
     /// the number of times the source was kicked (`MultikickerCount`)
     KickedCount,
+    /// number of other spells cast this turn (`ThrastaDynamicValue`)
+    OtherSpellsCastThisTurn,
     /// for each two mana of this color spent to cast the source (`EachTwoManaSpentToCastValue`)
     EachTwoSpent {
         color: Color,
@@ -7140,6 +7148,34 @@ pub enum EffectDef {
     },
     /// `HideawayPlayEffect(true)` (`Evercoat Ursine`): play up to one card from source's linked exile zone without paying its mana cost
     HideawayPlayOneEffect,
+    /// `FortifyAbility`: attach this fortification to target land you control (`Darksteel Garrison`)
+    FortifyAttachEffect,
+    /// `CastFromHandWithoutPayingManaCostEffect(..., Duration.EndOfTurn)` (`Chandra, Flame's Catalyst`)
+    CastFromHandFreeThisTurnEffect {
+        filter: Filter,
+        #[serde(default = "yes")]
+        from_hand: bool,
+    },
+    /// `AuraSwapAbility`: exchange this Aura with an Aura card in your hand (`Arcanum Wings`)
+    AuraSwapEffect,
+    /// `SkipUpkeepStepEffect` (`Eon Hub`): players skip their upkeep steps
+    SkipUpkeepStepEffect,
+    /// `SkipDrawStepThisTurn` (`Elfhame Sanctuary`): skip your draw step this turn
+    SkipDrawStepThisTurnEffect,
+    /// `CantBeEquippedSourceEffect` (`Goblin Brawler`): this creature can't be equipped
+    CantBeEquippedSourceEffect,
+    /// `CanAttackAsThoughItHadHasteEnchantedEffect` (`Instill Energy`): enchanted creature can attack as though it had haste
+    CanAttackAsThoughItHadHasteEnchantedEffect,
+    /// `BlockTappedEffect` (`Masako the Humorless`): tapped creatures you control can block as though they were untapped
+    BlockTappedEffect,
+    /// `CantAttackIfAttackedLastTurnEffect` (`Giant Turtle`): this creature can't attack if it attacked during your last turn
+    CantAttackIfAttackedLastTurnEffect,
+    /// `CantAttackIfAttackedLastTurnAllEffect` (`Halls of Mist`): creatures that attacked during their controller's last turn can't attack
+    CantAttackIfAttackedLastTurnAllEffect,
+    /// `DontUntapIfAttackedLastTurnSourceEffect` (`Goblin Rock Sled`): doesn't untap during your untap step if it attacked during your last turn
+    DontUntapIfAttackedLastTurnSourceEffect,
+    /// `DontUntapIfAttackedLastTurnEnchantedEffect` (`Tangle Kelp`): enchanted creature doesn't untap during its controller's untap step if it attacked during their last turn
+    DontUntapIfAttackedLastTurnEnchantedEffect,
     /// `SubTypeAssignment` library searches (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`)
     SearchLibraryDistinctSubtypesPutInHandEffect {
         subtypes: Vec<String>,
@@ -7996,6 +8032,8 @@ pub enum AbilityDef {
     CollectEvidenceAbility {
         n: i32,
         #[serde(default)]
+        discount: u32,
+        #[serde(default)]
         rule: String,
     },
     /// `DiscardXCardsCostAdjuster`: as an additional cost, discard X cards matching `filter`
@@ -8395,6 +8433,10 @@ pub enum AbilityDef {
         #[serde(default)]
         amount: i32,
     },
+    /// `MayhemLandAbility` (`Oscorp Industries`): may play this land from your graveyard if you discarded it this turn
+    MayhemLandAbility,
+    /// `TrampleOverPlaneswalkersAbility` (`Thrasta, Tempest's Roar`)
+    TrampleOverPlaneswalkersAbility,
     /// this can't be blocked by creatures with power 2 or less
     DauntAbility,
     /// emerge: cast from hand by sacrificing a permanent of the filter (a creature) and paying `cost` reduced by its

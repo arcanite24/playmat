@@ -1752,6 +1752,8 @@ pub struct Game {
     pub combat_damage_sources: Vec<(ObjId, u32)>,
     /// the creatures that attacked this turn, as they were (`AttackedThisTurnWatcher.getAttackedThisTurnCreatures`)
     pub attacked_this_turn: Vec<(ObjId, u32)>,
+    /// creatures that attacked during each player's last turn (`AttackedLastTurnWatcher`)
+    pub attacked_last_turn: Vec<(Seat, Vec<(ObjId, u32)>)>,
     /// the permanents each player put one or more +1/+1 counters on this turn, as they were (Kid Loki's watcher)
     pub p1p1_put_this_turn: Vec<(Seat, ObjId, u32)>,
     /// the cards discarded this turn, as the cards they became in the graveyard (`MayhemWatcher`)
@@ -2364,6 +2366,7 @@ impl Game {
             damaged_players: Vec::new(),
             combat_damage_sources: Vec::new(),
             attacked_this_turn: Vec::new(),
+            attacked_last_turn: Vec::new(),
             p1p1_put_this_turn: Vec::new(),
             discarded_this_turn: Vec::new(),
             milled_this_turn: Vec::new(),
@@ -5927,6 +5930,14 @@ impl Game {
                 Value::ColorsSpent => self.obj(source).spent_colors.iter().filter(|n| **n > 0).count() as i32,
                 Value::ManaSpent => self.obj(source).mana_spent as i32,
                 Value::KickedCount => self.kicked_count_of(source) as i32,
+                Value::OtherSpellsCastThisTurn => {
+                    let n: i32 = self.players.iter().map(|p| p.spells_cast as i32).sum();
+                    if self.obj(source).zone == Zone::Stack {
+                        (n - 1).max(0)
+                    } else {
+                        n
+                    }
+                }
                 Value::EachTwoSpent { color } => self.obj(source).spent_colors[color.index()] as i32 / 2,
                 Value::SourceCountersAny => {
                     let o = self.obj(source);
@@ -6164,6 +6175,12 @@ impl Game {
             // or more spells last turn"
             Condition::NoSpellsLastTurn => self.turn >= 2 && self.players.iter().all(|p| p.spells_cast_last_turn == 0),
             Condition::TwoSpellsLastTurn => self.players.iter().any(|p| p.spells_cast_last_turn >= 2),
+            Condition::TargetPlayerLifeAtMost { n } => self
+                .resolving_item
+                .as_ref()
+                .and_then(|it| it.targets.first().and_then(|ts| ts.first()))
+                .and_then(|t| if let Target::Player(p) = t { Some(*p) } else { None })
+                .is_some_and(|p| self.player(p).life <= *n),
             Condition::Revolt => self.player(you).permanent_left,
             Condition::MyTurnBeforeAttackersDeclared => {
                 self.active == Some(you)

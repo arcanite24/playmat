@@ -36,6 +36,7 @@ BASIC_LANDS = {
 # abilities used as X.getInstance() or new X() with no arguments
 KEYWORDS = {
     'FlyingAbility', 'ReachAbility', 'HasteAbility', 'VigilanceAbility', 'TrampleAbility', 'FirstStrikeAbility',
+    'TrampleOverPlaneswalkersAbility',
     'CantBeCounteredSourceAbility', 'DoubleStrikeAbility', 'LifelinkAbility', 'DeathtouchAbility', 'DefenderAbility', 'MenaceAbility', 'FlashAbility', 'ReboundAbility', 'ParadigmAbility', 'ImproviseAbility', 'DevoidAbility',
     'HexproofAbility', 'ShroudAbility', 'IndestructibleAbility', 'WhiteManaAbility', 'BlueManaAbility', 'BlackManaAbility',
     'RedManaAbility', 'GreenManaAbility', 'ColorlessManaAbility', 'CanBlockOnlyFlyingAbility', 'CantBeBlockedSourceAbility', 'CantBlockAbility', 'DauntAbility',
@@ -247,13 +248,15 @@ EFFECTS = {
 # the abilities `GainAbilityControlledSpellsEffect` can give that the engine reads through `Game::spell_grants`
 SPELL_GRANTED = {'ConvokeAbility', 'ImproviseAbility', 'DelveAbility', 'LifelinkAbility', 'DeathtouchAbility',
                  'CascadeAbility', 'RippleAbility', 'CasualtyAbility', 'ReboundAbility', 'SplitSecondAbility',
-                 'ProwlAbility', 'ConspireAbility', 'OffspringAbility', 'EntersBattlefieldAbility'}
+                 'ProwlAbility', 'ConspireAbility', 'OffspringAbility', 'EntersBattlefieldAbility',
+                 'AlternativeCostSourceAbility'}
 
 COUNTS = {'CreaturesYouControlCount.PLURAL': 'creatures_you_control',
           'CreaturesYouControlCount.SINGULAR': 'creatures_you_control',
           'LandsYouControlCount.instance': 'lands_you_control', 'ManaSpentToCastCount.instance': 'mana_spent',
           'UnlicensedHearseValue.instance': 'exiled_with_source', 'ArtifactYouControlCount.instance': 'artifacts_you_control',
-          'ControllerLifeCount.instance': 'controller_life'}
+          'ControllerLifeCount.instance': 'controller_life',
+          'ThrastaDynamicValue.instance': 'other_spells_cast_this_turn'}
 PUT_CARDS = {'HAND', 'GRAVEYARD', 'BATTLEFIELD', 'BATTLEFIELD_TAPPED', 'BATTLEFIELD_TAPPED_ATTACKING',
              'EXILED', 'TOP_ANY', 'BOTTOM_ANY', 'BOTTOM_RANDOM', 'SHUFFLE'}
 
@@ -972,6 +975,7 @@ for _m in re.finditer(r'^    (\w+)\("([a-z][a-z -]*)"(?:, "\w+")?\)', open(os.pa
                                                                  'CounterType.java')).read(), re.M):
     COUNTERS.setdefault('CounterType.' + _m.group(1), _m.group(2))
 CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
+              'EzioAuditoreDaFirenzeCondition.instance': {'c': 'target_player_life_at_most', 'n': 10},
               'KickedCondition.TWICE': {'c': 'kicked_twice'},
               'ProwlCostWasPaidCondition.instance': {'c': 'prowl_cost_was_paid'},
               'SourceOnBattlefieldCondition.instance': {'c': 'source_on_battlefield'},
@@ -4608,8 +4612,8 @@ class Translator:
         if cls == 'AttacksIfAbleAllEffect' and len(args) == 2 and args[1].strip() == 'Duration.UntilYourNextTurn':
             return {'class': 'AttacksIfAbleAllUntilYourNextTurnEffect', 'filter': self.filter(args[0])}
         if cls == 'PlayAdditionalLandsControllerEffect' and len(args) == 2 and args[1].strip() == 'Duration.WhileOnBattlefield' \
-                and re.fullmatch(r'\d+', args[0].strip()):
-            return {'class': cls, 'amount': int(args[0])}
+                and (re.fullmatch(r'\d+', args[0].strip()) or args[0].strip() == 'Integer.MAX_VALUE'):
+            return {'class': cls, 'amount': 999 if args[0].strip() == 'Integer.MAX_VALUE' else int(args[0])}
         if cls == 'CreaturesCantGetOrHaveAbilityEffect' and len(args) == 2 and args[1].strip() == 'Duration.WhileOnBattlefield':
             return {'class': cls, 'ability': self.ability(args[0]),
                     'filter': self.filter('StaticFilters.FILTER_OPPONENTS_PERMANENT_CREATURES')}
@@ -6788,14 +6792,41 @@ class Translator:
             return {'class': 'BecomeBlockedTargetEffect'}
         if cls == 'EpicEffect' and len(args) == 0:
             return {'class': 'EpicEffect'}
+        if cls == 'CastFromHandWithoutPayingManaCostEffect' and len(args) == 3 \
+                and args[1].strip() in ('true', 'false') and args[2].strip() == 'Duration.EndOfTurn':
+            return {'class': 'CastFromHandFreeThisTurnEffect', 'filter': self.filter(args[0]),
+                    'from_hand': args[1].strip() == 'true'}
+        if cls == 'SkipUpkeepStepEffect' and not args:
+            return {'class': 'SkipUpkeepStepEffect'}
+        if cls == 'SkipDrawStepThisTurn' and not args:
+            return {'class': 'SkipDrawStepThisTurnEffect'}
+        if cls == 'CantBeEquippedSourceEffect' and not args:
+            return {'class': 'CantBeEquippedSourceEffect'}
+        if cls == 'CanAttackAsThoughItHadHasteEnchantedEffect' and len(args) == 1 \
+                and args[0].strip() == 'Duration.WhileOnBattlefield':
+            return {'class': 'CanAttackAsThoughItHadHasteEnchantedEffect'}
+        if cls == 'BlockTappedEffect' and not args:
+            return {'class': 'BlockTappedEffect'}
+        if cls == 'CantAttackIfAttackedLastTurnEffect' and not args:
+            return {'class': 'CantAttackIfAttackedLastTurnEffect'}
+        if cls == 'CantAttackIfAttackedLastTurnAllEffect' and not args:
+            return {'class': 'CantAttackIfAttackedLastTurnAllEffect'}
+        if cls == 'DontUntapIfAttackedLastTurnSourceEffect' and not args:
+            return {'class': 'DontUntapIfAttackedLastTurnSourceEffect'}
+        if cls == 'DontUntapIfAttackedLastTurnEnchantedEffect' and not args:
+            return {'class': 'DontUntapIfAttackedLastTurnEnchantedEffect'}
         if cls == 'EachSpellYouCastHasReplicateEffect' and len(args) in (2, 3):
             filt = self.filter(args[0])
             fixed_cost = None
             if len(args) == 3 and args[2].strip() != 'null':
                 m = re.fullmatch(r'new ManaCostsImpl<>\("([^"]+)"\)', canonical(args[2].strip()))
-                if not m:
+                gm = re.fullmatch(r'new GenericManaCost\((\d+)\)', canonical(args[2].strip()))
+                if m:
+                    fixed_cost = m.group(1)
+                elif gm:
+                    fixed_cost = '{' + gm.group(1) + '}'
+                else:
                     raise Unsupported('effect ' + cls)
-                fixed_cost = m.group(1)
             return {'class': cls, 'filter': filt, 'fixed_cost': fixed_cost}
         if cls == 'CanBlockAsThoughtItHadShadowEffect' and len(args) == 1 and args[0].strip() == 'Duration.WhileOnBattlefield':
             return {'class': 'CanBlockAsThoughtItHadShadowEffect'}
@@ -6993,9 +7024,12 @@ class Translator:
                     elif tg.get('class') == 'TargetCardInExile':
                         spec = {'zone': 'exile', 'filter': tg.get('filter', []),
                                 'min': tg.get('min', 1), 'max': tg.get('max', 1)}
+                    elif tg.get('class') == 'TargetStackObject':
+                        spec = {'zone': 'stack', 'filter': tg.get('filter', []),
+                                'min': tg.get('min', 1), 'max': tg.get('max', 1)}
                 except Unsupported:
                     pass
-            if not spec or spec['zone'] not in ('graveyard', 'graveyards', 'battlefield', 'hand', 'exile'):
+            if not spec or spec['zone'] not in ('graveyard', 'graveyards', 'battlefield', 'hand', 'exile', 'stack'):
                 raise Unsupported('effect OneShotNonTargetEffect of ' + args[1][:60])
             filt = spec['filter']
             if adjuster:
@@ -9007,6 +9041,33 @@ class Translator:
         # collect evidence N: as you cast it, you may exile cards with total mana value N or more from your graveyard
         if cls == 'CollectEvidenceAbility' and len(args) == 1 and args[0].strip().isdigit():
             return {'class': cls, 'java': cls, 'n': int(args[0].strip())}
+        if cls == 'CollectEvidenceAbility' and len(args) == 2 and args[0].strip().isdigit() \
+                and (dm := re.fullmatch(r'"This spell costs \{(\d+)\} less to cast if evidence was collected"', args[1].strip())):
+            return {'class': cls, 'java': cls, 'n': int(args[0].strip()), 'discount': int(dm.group(1))}
+        if cls == 'MayhemLandAbility' and not args:
+            return {'class': 'MayhemLandAbility', 'java': 'MayhemLandAbility'}
+        if cls == 'PlanCounterThresholdTriggeredAbility' and len(args) == 1 and args[0].strip().isdigit():
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'counter_added_source', 'counter': 'plan', 'threshold': int(args[0].strip())},
+                    'effects': [{'class': 'SacrificeSourceEffect'}], 'optional': False}
+        if cls == 'FortifyAbility' and len(args) == 1 and args[0].strip().isdigit():
+            return {'class': 'ActivateAsSorceryActivatedAbility', 'java': cls,
+                    'cost': [{'class': 'ManaCost', 'cost': '{' + args[0].strip() + '}'}],
+                    'targets': [{'class': 'TargetPermanent', 'filter': [LAND, YOU]}],
+                    'effects': [{'class': 'FortifyAttachEffect'}]}
+        if cls == 'AuraSwapAbility' and len(args) == 1:
+            return {'class': 'SimpleActivatedAbility', 'java': cls,
+                    'cost': [self.cost(args[0])],
+                    'effects': [{'class': 'AuraSwapEffect'}]}
+        if cls == 'PlayALandTriggeredAbility' and not args \
+                and 'class PlayALandTriggeredAbility extends TriggeredAbilityImpl' in (getattr(self, 'source', None) or ''):
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'non_first_land_played'},
+                    'effects': [{'class': 'DamageControllerEffect', 'amount': 1}], 'optional': False}
+        if cls == 'FreerunningAbility' and len(args) == 1 and re.fullmatch(r'"((?:\{[^"]*\})+)"', args[0].strip()):
+            return {'class': 'AlternativeCostSourceAbility', 'java': cls,
+                    'costs': [{'class': 'ManaCost', 'cost': args[0].strip()[1:-1]}],
+                    'condition': {'c': 'freerunning'}}
         # foretell: during your turn, pay {2} and exile it face down; cast it on a later turn for the foretell cost
         if cls == 'ForetellAbility' and len(args) == 2 and args[0].strip() == 'this' \
                 and re.fullmatch(r'"(\{[^"]*\})"', args[1].strip()):
@@ -13731,6 +13792,8 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             return
         if st == 'this.getSpellAbility().setCostAdjuster(OpenTheWayCostAdjuster.instance)':
             spell.setdefault('costs', []).append({'class': 'MaxXPlayers'})
+            return
+        if st == 'this.getSpellAbility().setCostAdjuster(BiteDownOnCrimeAdjuster.instance)':
             return
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setCostAdjuster\((IceOut|HamletGlutton|JohannsStopgap)Adjuster\.instance\)', st)
         if m:
