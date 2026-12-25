@@ -38829,7 +38829,7 @@ fn block_triggers(game: &mut Game) {
             }
         }
     }
-    for b in all_blockers {
+    for &b in &all_blockers {
         let blocked_attackers = game.obj(b).blocking.clone();
         let sources = game.trigger_sources();
         let fired = game.triggers(sources, |g, src, you, t| match t {
