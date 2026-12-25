@@ -14320,9 +14320,9 @@ fn activate_mana_paying(
     if k == ManaKind::AnyColor || conditional_any || matches!(def.abilities[i], AbilityDef::AnyColorManaAbility { .. })
     {
         let n = match &def.abilities[i] {
-            AbilityDef::AnyColorManaAbility { amount, .. } | AbilityDef::ConditionalManaAbility { amount, .. } => {
-                *amount
-            }
+            AbilityDef::AnyColorManaAbility { amount, .. }
+            | AbilityDef::ActivateIfConditionAnyColorManaAbility { amount, .. }
+            | AbilityDef::ConditionalManaAbility { amount, .. } => *amount,
             _ => 1,
         };
         m = match mana_combination(game, d, seat, &def.abilities[i]) {

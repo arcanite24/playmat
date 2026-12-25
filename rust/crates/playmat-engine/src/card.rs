@@ -7615,9 +7615,11 @@ pub enum AbilityDef {
         condition: Condition,
         rule: String,
     },
-    /// `{T}[, other costs]: Add one mana of any color. Activate only if …` (Spire of Industry)
+    /// `{T}[, other costs]: Add one (or `amount`) mana of any color. Activate only if …` (Spire of Industry, Abyssal Lotus)
     ActivateIfConditionAnyColorManaAbility {
         condition: Condition,
+        #[serde(default = "one_u32")]
+        amount: u32,
         #[serde(default)]
         cost: Vec<CostDef>,
         rule: String,
@@ -8001,8 +8003,8 @@ impl AbilityDef {
             // one of each: whichever is needed
             AbilityDef::AnyColorManaAbility { amount, .. } => Some(Mana { colored: [*amount; 5], ..Mana::default() }),
             AbilityDef::ActivateIfConditionManaAbility { color, .. } => Some(Mana::of(*color, 1)),
-            AbilityDef::ActivateIfConditionAnyColorManaAbility { .. } => {
-                Some(Mana { colored: [1; 5], ..Mana::default() })
+            AbilityDef::ActivateIfConditionAnyColorManaAbility { amount, .. } => {
+                Some(Mana { colored: [*amount; 5], ..Mana::default() })
             }
             // counted by the game (devotion)
             AbilityDef::NykthosShrineToNyxManaAbility { .. } => Some(Mana { colored: [1; 5], ..Mana::default() }),

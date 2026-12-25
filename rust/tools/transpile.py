@@ -5195,8 +5195,6 @@ class Translator:
                     'affected_player_step': args[3].strip() == 'true',
                     'rule': args[4].strip()[1:-1],
                 }
-        if cls == 'CantBeCounteredControlledEffect' and len(args) in (1, 2, 3):
-            return {'class': 'CantBeCounteredControlledEffect', 'filter': self.filter(args[0])}
         if cls == 'ChangeMaxNumberThatCanAttackSourceEffect' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
             return {'class': 'ChangeMaxNumberThatCanAttackSourceEffect', 'max': int(args[0].strip())}
         if cls == 'PlayerCanOnlyAttackInDirectionRestrictionEffect' and len(args) in (1, 2):
@@ -5535,7 +5533,7 @@ class Translator:
                         filt = self.filter(aargs[0])
                 elif len(aargs) == 2 and aargs[0].strip().isdigit():
                     amt, filt = int(aargs[0].strip()), self.filter(aargs[1])
-                else:
+                elif aargs:
                     amt = None
                 if amt is not None:
                     out = {'class': 'CreateNextCreatureSpellDelayedEffect', 'amount': amt,
@@ -6702,7 +6700,7 @@ class Translator:
             filt = self.filter(args[0]) if args else []
             return {'class': 'TargetPermanent', 'filter': filt + [{'p': 'tapped', 'v': True}]}
         if cls == 'TargetPermanent' and len(args) == 4 and re.fullmatch(r'\d+', args[0].strip()) \
-                and re.fullmatch(r'\d+', args[1].strip()) and args[3].strip() in ('true', 'false'):
+                and re.fullmatch(r'\d+', args[1].strip()) and args[3].strip() == 'true':
             lo, hi = int(args[0].strip()), int(args[1].strip())
             out = {'class': 'TargetPermanent', 'filter': self.filter(args[2])}
             if (lo, hi) != (1, 1):
@@ -8006,18 +8004,6 @@ class Translator:
                 return {'class': 'TriggeredAbility', 'java': cls,
                         'on': {'e': 'source_zone_change', 'from': z_from, 'to': z_to},
                         'effects': [self.effect(rest[0])], 'optional': opt}
-        if cls == 'SourceDealsNoncombatDamageToOpponentTriggeredAbility' and 1 <= len(args) <= 4:
-            if args[0].strip() == 'Zone.GRAVEYARD':
-                return {'class': 'TriggeredAbility', 'java': cls,
-                        'on': {'e': 'deals_damage_to_player', 'combat': False, 'who': 'opponent', 'graveyard': True},
-                        'effects': [self.effect(args[1])], 'optional': len(args) >= 3 and args[2].strip() == 'true'}
-            return {'class': 'TriggeredAbility', 'java': cls,
-                    'on': {'e': 'deals_damage_to_player', 'combat': False, 'who': 'opponent'},
-                    'effects': [self.effect(args[0])], 'optional': len(args) >= 2 and args[1].strip() == 'true'}
-        if cls == 'LeavesBattlefieldAllTriggeredAbility' and len(args) in (2, 3):
-            return {'class': 'TriggeredAbility', 'java': cls,
-                    'on': {'e': 'leaves_battlefield_all', 'filter': self.filter(args[1])},
-                    'effects': [self.effect(args[0])], 'optional': len(args) == 3 and args[2].strip() == 'true'}
         if cls == 'LeylineAbility' and not args:
             return {'class': cls, 'java': cls}
         if cls == 'ClassReminderAbility' and not args:
@@ -10221,9 +10207,14 @@ class Translator:
         if cls == 'DealsDamageToAPlayerTriggeredAbility' and n in (2, 3, 4) and (n < 4 or args[3] == 'false'):
             return out({'e': 'deals_damage_to_opponent', 'any': True}, args[0], flag(args[1]), n >= 3 and flag(args[2]))
         # "whenever a source you control deals noncombat damage to an opponent" ([optional,] pointer at that player)
-        if cls == 'SourceDealsNoncombatDamageToOpponentTriggeredAbility' and n in (2, 3) and args[0] == 'Zone.GRAVEYARD':
-            return out({'e': 'source_deals_noncombat_damage_to_opponent_in_graveyard'}, args[1],
-                       n == 3 and flag(args[2]))
+        if cls == 'SourceDealsNoncombatDamageToOpponentTriggeredAbility' and n in (2, 3, 4) \
+                and args[0] == 'Zone.GRAVEYARD' \
+                and (n < 4 or args[3] in ('SetTargetPointer.NONE', 'SetTargetPointer.PLAYER')):
+            a = out({'e': 'source_deals_noncombat_damage_to_opponent_in_graveyard'}, args[1],
+                    n >= 3 and flag(args[2]))
+            if n == 4 and args[3] == 'SetTargetPointer.PLAYER':
+                a['set_target_pointer_player'] = True
+            return a
         if cls == 'SourceDealsNoncombatDamageToOpponentTriggeredAbility' and n in (1, 2, 3) \
                 and (n == 1 or args[-1] in ('SetTargetPointer.NONE', 'SetTargetPointer.PLAYER')) \
                 and (n < 3 or args[1] in ('true', 'false')):
@@ -12882,9 +12873,22 @@ def ability_statement(t, st, added):
         mc['more_condition'] = t.condition(m.group(3))
         return True
     m = re.fullmatch(r'(\w+)\.setCondition\((.*)\)', st, re.S)
-    if m and isinstance(t.vars.get(m.group(1)), dict) and 'class' in t.vars[m.group(1)]:
-        t.vars[m.group(1)]['condition'] = t.condition(m.group(2))
-        return True
+    if m and isinstance(v := t.vars.get(m.group(1)), dict) and 'class' in v:
+        cond = t.condition(m.group(2))
+        if v['class'] == 'AnyColorManaAbility':
+            v['class'] = 'ActivateIfConditionAnyColorManaAbility'
+            v['condition'] = cond
+            return True
+        if v['class'] == 'SimpleActivatedAbility' and not v.get('modes') and not v.get('min_x') \
+                and not v.get('cant_be_copied'):
+            v['class'] = 'ActivateIfConditionActivatedAbility'
+            v['condition'] = cond
+            return True
+        if v['class'] in ('ExhaustAbility', 'GraveyardActivatedAbility', 'TriggeredAbility',
+                          'ActivateIfConditionActivatedAbility', 'ActivateIfConditionAnyColorManaAbility',
+                          'DynamicManaAbility'):
+            v['condition'] = cond
+            return True
     if re.fullmatch(r'\w+\.withChooseHint\("[^"]*"\)', st):
         return True
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('java') == 'KinshipAbility':
