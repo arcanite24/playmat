@@ -19,11 +19,18 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     };
     let (src, src_zcc) = cx.source;
     let src_obj = game.obj(src);
-    let attached = if src_obj.zcc == src_zcc { src_obj.attached_to } else { src_obj.lki_attached_to };
-    let Some((creature, _)) = attached else {
+    let creature = cx.item.entering.or_else(|| {
+        let attached = if src_obj.zcc == src_zcc { src_obj.attached_to } else { src_obj.lki_attached_to };
+        attached.map(|(c, _)| c)
+    });
+    let Some(creature) = creature else {
         return Some(());
     };
-    let damage = game.power_toughness(creature).0;
+    let damage = if game.obj(creature).zone == Zone::Battlefield {
+        game.power_toughness(creature).0
+    } else {
+        game.obj(creature).power_lki.unwrap_or_else(|| game.power_toughness(creature).0)
+    };
     if damage < 1 {
         return Some(());
     }
