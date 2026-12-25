@@ -38,6 +38,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     game.goaded.push((creature, zcc, usize::MAX));
     let cant_sac = AbilityDef::SimpleStaticAbility {
         effects: vec![EffectDef::CantBeSacrificedSourceEffect],
+        graveyard: false,
         rule: "This creature can't be sacrificed.".into(),
     };
     let e = EffectDef::GainAbilityTargetEffect {
