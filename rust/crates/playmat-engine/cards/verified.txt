@@ -1357,6 +1357,7 @@ Artificial Anomaly
 Artifist Acumen
 Artillerize
 Artillery Blast
+Artisan of Forms
 Artisan of Kozilek
 Artisan's Sorrow
 Artist's Talent
@@ -1370,6 +1371,7 @@ Arwen, Mortal Queen
 Arwen, Weaver of Hope
 Aryel, Knight of Windgrace
 Arzakon
+As Luck Would Have It
 Asajj Ventress
 Asari Captain
 Ascend from Avernus
@@ -3228,6 +3230,7 @@ Brandywine Farmer
 Brash Taunter
 Brass Gnat
 Brass Herald
+Brass Infiniscope
 Brass Knuckles
 Brass Man
 Brass Secretary
@@ -3294,6 +3297,7 @@ Breathe Your Last
 Breathkeeper Seraph
 Breathless Knight
 Breathstealer
+Breathstealer's Crypt
 Bred for the Hunt
 Breeches, Eager Pillager
 Breeches, the Blastmaker
@@ -3983,6 +3987,7 @@ Catapult Fodder
 Catapult Master
 Catapult Squad
 Catastrophe
+Catch // Release
 Cateran Brute
 Cateran Enforcer
 Cateran Kidnappers
@@ -4541,6 +4546,7 @@ Circuit Mender
 Circuitous Route
 Circuits Act
 Circular Logic
+Cirdan the Shipwright
 Cirith Ungol Patrol
 Citadel Castellan
 Citadel Gate
@@ -4935,6 +4941,7 @@ Commencement of Festivities
 Commercial District
 Commissar Severina Raine
 Commit // Memory
+Commodore Guff
 Common Bond
 Common Cause
 Common Crook
@@ -5378,6 +5385,7 @@ Crashing Centaur
 Crashing Drawbridge
 Crashing Footfalls
 Crashing Tide
+Crashing Wave
 Crater Elemental
 Crater Hellion
 Crater's Claws
@@ -5772,6 +5780,7 @@ Cyclone
 Cyclone Sire
 Cyclone Summoner
 Cyclonic Rift
+Cyclonus, the Saboteur
 Cyclopean Giant
 Cyclopean Mummy
 Cyclopean Snare
@@ -6117,6 +6126,7 @@ Deadeye Quartermaster
 Deadeye Rig-Hauler
 Deadeye Tormentor
 Deadeye Tracker
+Deadfall
 Deadlock Trap
 Deadly Alliance
 Deadly Allure
@@ -7048,6 +7058,7 @@ Douse
 Douse in Gloom
 Douser of Lights
 Dovescape
+Dovin Baan
 Dovin's Acuity
 Dovin's Automaton
 Dovin's Dismissal
@@ -9633,6 +9644,7 @@ Flycatcher Giraffid
 Flying Carpet
 Flying Crane Technique
 Flying Dolphin-Fish
+Flying Drone
 Flying Men
 Flying Octobot
 Flywheel Racer
@@ -11223,6 +11235,7 @@ Goryo's Vengeance
 Gossamer Chains
 Gossamer Phantasm
 Gossip's Talent
+Gosta Dirk
 Gothmog, Morgul Lieutenant
 Gouged Zealot
 Gourmand's Talent
@@ -12192,6 +12205,7 @@ Heirs of Stromkirk
 Hekma Sentinels
 Hela's Arcanum
 Helbrute
+Helga, Skittish Seer
 Helica Glider
 Helicarrier Strike
 Heliod's Emissary
@@ -12220,6 +12234,7 @@ Hellfire
 Hellfire Mongrel
 Hellhole Flailer
 Hellhole Rats
+Hellion Crucible
 Hellion Eruption
 Hellish Rebuke
 Hellish Sideswipe
@@ -12554,6 +12569,7 @@ Homeward Path
 Homicidal Seclusion
 Homicide Investigator
 Homing Lightning
+Homing Sliver
 Homunculus Horde
 Homura, Human Ascendant
 Honden of Cleansing Fire
@@ -12942,6 +12958,7 @@ Icewrought Sentry
 Ich-Tekik, Salvage Splicer
 Ichneumon Druid
 Ichor Drinker
+Ichor Explosion
 Ichor Rats
 Ichor Shade
 Ichor Slick
@@ -14760,6 +14777,7 @@ Koth's Courier
 Koth, Fire of Resistance
 Koth, the Geomancer
 Kothophed, Soul Hoarder
+Kotis, Sibsig Champion
 Kotis, the Fangkeeper
 Kotori, Pilot Prodigy
 Kotose, the Silent Spider
@@ -16468,6 +16486,7 @@ Maulfist Squad
 Mausoleum Guard
 Mausoleum Harpy
 Mausoleum Secrets
+Mausoleum Turnkey
 Mausoleum Wanderer
 Maverick Thopterist
 Mavren Fein, Dusk Apostle
@@ -17627,6 +17646,7 @@ Myojin of Blooming Dawn
 Myojin of Cleansing Fire
 Myojin of Cryptic Dreams
 Myojin of Grim Betrayal
+Myojin of Infinite Rage
 Myojin of Life's Web
 Myojin of Night's Reach
 Myojin of Roaring Blades
@@ -17782,6 +17802,7 @@ Narci, Fable Singer
 Narcissism
 Narcolepsy
 Narcomoeba
+Nardole, Resourceful Cyborg
 Narfi, Betrayer King
 Narnam Cobra
 Narnam Renegade
@@ -18529,6 +18550,7 @@ Offalsnout
 Offender at Large
 Offer Immortality
 Offering to Asha
+Officious Interrogation
 Offspring's Revenge
 Oft-Nabbed Goat
 Oggyar Battle-Seer
@@ -20446,6 +20468,7 @@ Qo'noS
 Quag Feast
 Quag Sickness
 Quag Vampires
+Quagmire
 Quagmire Druid
 Quagmire Lamprey
 Quagnoth
@@ -20966,6 +20989,7 @@ Ray of Enfeeblement
 Ray of Erasure
 Ray of Revelation
 Ray of Ruin
+Rayami, First of the Fallen
 Rayblade Trooper
 Rayne, Academy Chancellor
 Razaketh's Rite
@@ -23499,6 +23523,7 @@ Shambling Remains
 Shambling Shell
 Shambling Strider
 Shambling Suit
+Shambling Swarm
 Shambling Vent
 Shameless Charlatan
 Shang-Chi and the Ten Rings
@@ -24944,6 +24969,7 @@ Specter of the Fens
 Specter's Shriek
 Specter's Shroud
 Specter's Wail
+Spectra Ward
 Spectral Adversary
 Spectral Arcanist
 Spectral Bears
@@ -27031,6 +27057,7 @@ Tezzeret's Strider
 Tezzeret's Touch
 Tezzeret, Agent of Bolas
 Tezzeret, Artifice Master
+Tezzeret, Betrayer of Flesh
 Tezzeret, Cruel Captain
 Tezzeret, Master of Metal
 Tezzeret, Master of the Bridge
@@ -27254,6 +27281,7 @@ The Meep
 The Mending of Dominaria
 The Mightstone and Weakstone
 The Mighty Thor, Jane Foster
+The Mimeoplasm
 The Mind Stone
 The Mindskinner
 The Mirari Conjecture
@@ -28463,6 +28491,7 @@ Turbulent Springs
 Turbulent Steppe
 Turbulent Wetlands
 Turbulent Wilderness
+Turf War
 Turf Wound
 Turn // Burn
 Turn Against
@@ -28627,6 +28656,7 @@ Uktabi Kong
 Uktabi Orangutan
 Uktabi Wildcats
 Ukud Cobra
+Ulalek, Fused Atrocity
 Ulamog's Crusher
 Ulamog's Despoiler
 Ulamog's Nullifier
@@ -28716,6 +28746,7 @@ Unconventional Tactics
 Uncovered Clues
 Unctus's Retrofitter
 Unctus, Grand Metatect
+Undead Alchemist
 Undead Augur
 Undead Butler
 Undead Executioner
@@ -29029,6 +29060,7 @@ Utter End
 Utter Insignificance
 Utvara Hellkite
 Utvara Scalper
+Uugguu, the Omniplasm
 Uurg, Spawn of Turg
 Uyo, Silent Prophet
 V'Ger, the Intruder
@@ -29744,6 +29776,7 @@ Voldaren Stinger
 Voldaren Thrillseeker
 Volition Reins
 Volley Veteran
+Volley of Boulders
 Volo, Guide to Monsters
 Volrath the Fallen
 Volrath's Dungeon
@@ -30991,6 +31024,7 @@ Yahenni, Undying Partisan
 Yamabushi's Flame
 Yamabushi's Storm
 Yanling's Harbinger
+Yannik, Scavenging Sentinel
 Yare
 Yargle and Multani
 Yargle, Glutton of Urborg
