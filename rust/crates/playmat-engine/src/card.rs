@@ -2773,15 +2773,6 @@ pub enum Value {
     TargetToughnessMinusOne,
     /// `TargetPermanentToughnessCount`: first target creature's toughness (`World War Hulk`)
     TargetToughness,
-    /// greatest power among permanents on the battlefield matching `filter` (`Baru, Wurmspeaker`)
-    GreatestPower {
-        filter: Filter,
-    },
-    /// total number of `counter` counters on permanents matching `filter` (`Deepwood Denizen`)
-    CountersOnPermanents {
-        filter: Filter,
-        counter: String,
-    },
     /// cards in the controller's hand
     CardsInHand,
     /// cards in the active player's hand (`CardsInHandCondition` with `TargetController.ACTIVE`)
