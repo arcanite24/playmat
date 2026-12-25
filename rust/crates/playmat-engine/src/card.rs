@@ -59,6 +59,8 @@ pub struct ManaCost {
     pub hybrid_phyrexian: Vec<(usize, usize)>,
     /// monocolored hybrid symbols (`{2/R}`, `MonoHybridManaCost`): each paid with its color or two generic mana
     pub mono: Vec<usize>,
+    /// colorless hybrid symbols (`{C/W}`, `ColorlessHybridManaCost`): each paid with `{C}` or its color
+    pub colorless_hybrid: Vec<usize>,
     /// of a payment's unpaid part, the monocolored hybrid symbols with one generic mana paid: still paid in full by
     /// their color, or by one more generic (a `MonoHybridManaCost` is unpaid until its color or two generic)
     pub mono_half: Vec<usize>,
@@ -96,6 +98,9 @@ impl ManaCost {
                 p if p.len() == 3 && p.starts_with("2/") && "WUBRG".contains(&p[2..]) => {
                     cost.mono.push("WUBRG".find(&p[2..]).unwrap());
                 }
+                p if p.len() == 3 && p.starts_with("C/") && "WUBRG".contains(&p[2..]) => {
+                    cost.colorless_hybrid.push("WUBRG".find(&p[2..]).unwrap());
+                }
                 p if p.len() == 5
                     && &p[1..2] == "/"
                     && p.ends_with("/P")
@@ -125,6 +130,7 @@ impl ManaCost {
             + self.colored.iter().sum::<u32>()
             + self.colorless
             + self.hybrid.len() as u32
+            + self.colorless_hybrid.len() as u32
             + self.snow
             + 2 * self.mono.len() as u32
             + self.mono_half.len() as u32
@@ -147,6 +153,7 @@ impl ManaCost {
                 self.colored[c.index()] > 0
                     || self.hybrid.iter().any(|(a, b)| *a == c.index() || *b == c.index())
                     || self.mono.contains(&c.index())
+                    || self.colorless_hybrid.contains(&c.index())
             })
             .collect()
     }
@@ -159,12 +166,14 @@ impl ManaCost {
             + if i == j { 0 } else { self.colored[j] }
             + self.hybrid.iter().filter(|(a, b)| [*a, *b].iter().any(|x| *x == i || *x == j)).count() as u32
             + self.mono.iter().filter(|m| **m == i || **m == j).count() as u32
+            + self.colorless_hybrid.iter().filter(|m| **m == i || **m == j).count() as u32
     }
 
     pub fn symbols_of(&self, c: Color) -> u32 {
         self.colored[c.index()]
             + self.hybrid.iter().filter(|(a, b)| *a == c.index() || *b == c.index()).count() as u32
             + self.mono.iter().filter(|m| **m == c.index()).count() as u32
+            + self.colorless_hybrid.iter().filter(|m| **m == c.index()).count() as u32
     }
 
     pub fn is_empty(&self) -> bool {
@@ -186,6 +195,7 @@ impl ManaCost {
         c.hybrid.extend(other.hybrid.iter().copied());
         c.hybrid_phyrexian.extend(other.hybrid_phyrexian.iter().copied());
         c.mono.extend(other.mono.iter().copied());
+        c.colorless_hybrid.extend(other.colorless_hybrid.iter().copied());
         c.mono_half.extend(other.mono_half.iter().copied());
         c.snow += other.snow;
         c.text.push_str(&other.text);
@@ -4495,7 +4505,9 @@ pub enum EffectDef {
     },
     /// adds mana to the controller's pool (WUBRG, then colorless)
     BasicManaEffect {
+        #[serde(default)]
         colored: [u32; 5],
+        #[serde(default)]
         colorless: u32,
         /// it stays in the pool until end of turn (`UntilEndOfTurnManaEffect`: "until end of turn, you don't lose
         /// this mana as steps and phases end")
@@ -6858,6 +6870,8 @@ pub enum AbilityDef {
     SkipExtraTurnsAbility {
         #[serde(default)]
         only_opponents: bool,
+        #[serde(default)]
+        rule: String,
     },
     /// "You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, look at
     /// the top four cards …" (Devourer of Destiny's `ChancellorAbility`; the host asks it before the first turn)

@@ -94,12 +94,16 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                         Some(s) if !game.player(s).lost => {
                             let idx = game.extra_turns.len();
                             let skipped = game.battlefield.iter().any(|id| {
-                                game.has_ability(*id, &AbilityDef::SkipExtraTurnsAbility { only_opponents: false })
-                                    || (game.obj(*id).controller != s
-                                        && game.has_ability(
-                                            *id,
-                                            &AbilityDef::SkipExtraTurnsAbility { only_opponents: true },
-                                        ))
+                                let o = game.obj(*id);
+                                let lost = game.abilities_lost_at(*id).is_some();
+                                let granted = game.granted_abilities(*id);
+                                o.def.abilities.iter().filter(|_| !lost).chain(granted.iter()).any(|a| {
+                                    matches!(
+                                        a,
+                                        AbilityDef::SkipExtraTurnsAbility { only_opponents, .. }
+                                            if !*only_opponents || o.controller != s
+                                    )
+                                })
                             });
                             if skipped {
                                 game.extra_turn_lose.retain(|(i, _, _)| *i != idx);
@@ -4837,9 +4841,11 @@ fn pay_with_costly(
 ) -> bool {
     let owed = |k: usize| {
         if k < 5 {
-            cost.colored[k] > 0 || cost.hybrid.iter().any(|(a, b)| *a == k || *b == k)
+            cost.colored[k] > 0
+                || cost.hybrid.iter().any(|(a, b)| *a == k || *b == k)
+                || cost.colorless_hybrid.contains(&k)
         } else {
-            cost.colorless > 0
+            cost.colorless > 0 || !cost.colorless_hybrid.is_empty()
         }
     };
     for (n, (id, m, own)) in costly.iter().enumerate().skip(from) {
@@ -5103,16 +5109,19 @@ fn options_pay(options: &[Vec<Mana>], cost: &ManaCost) -> bool {
         needs.extend(std::iter::repeat_n(c.index(), cost.colored[c.index()] as usize));
     }
     needs.extend(std::iter::repeat_n(5, cost.colorless as usize));
-    // a hybrid symbol: 6 + its two colors
+    // a hybrid symbol: 6 + its two colors; a colorless hybrid symbol: 31 + its color
     needs.extend(cost.hybrid.iter().map(|(a, b)| 6 + a * 5 + b));
+    needs.extend(cost.colorless_hybrid.iter().map(|k| 31 + k));
     let mut used = vec![false; options.len()];
     fn fits(m: &Mana, k: usize) -> bool {
         if k < 5 {
             m.colored[k] > 0
         } else if k == 5 {
             m.colorless > 0
-        } else {
+        } else if k < 31 {
             m.colored[(k - 6) / 5] > 0 || m.colored[(k - 6) % 5] > 0
+        } else {
+            m.colorless > 0 || m.colored[k - 31] > 0
         }
     }
     fn assign(needs: &[usize], options: &[Vec<Mana>], used: &mut [bool]) -> bool {
@@ -5140,7 +5149,7 @@ fn options_pay(options: &[Vec<Mana>], cost: &ManaCost) -> bool {
 fn auto_pay_abilities(abilities: &[(usize, Mana, ManaKind)], unpaid: &ManaCost) -> Vec<(usize, Mana, ManaKind)> {
     // (a snow symbol's mana is generic mana: `SnowManaCost`'s cost)
     let unpaid = &unpaid.snow_as_generic();
-    if abilities.iter().any(|a| a.2 == ManaKind::Other) {
+    if abilities.iter().any(|a| a.2 == ManaKind::Other) || !unpaid.colorless_hybrid.is_empty() {
         return abilities.to_vec();
     }
     let hybrid: Vec<(usize, usize)> = unpaid.hybrid.iter().map(|(a, b)| ((*a).min(*b), (*a).max(*b))).collect();
@@ -8921,16 +8930,24 @@ fn modified_cost_of_inner(
     cards::change_cost(game, cards::CostKind::Set, &of, &mut cost);
     // "mana of any type can be spent to cast it" (Cruelclaw's Heist): its colored symbols take any mana
     if o.any_mana {
-        cost.generic += cost.colored.iter().sum::<u32>() + cost.colorless;
+        cost.generic += cost.colored.iter().sum::<u32>()
+            + cost.colorless
+            + cost.hybrid.len() as u32
+            + cost.colorless_hybrid.len() as u32;
         cost.colored = [0; 5];
         cost.colorless = 0;
+        cost.hybrid.clear();
+        cost.hybrid_phyrexian.clear();
+        cost.colorless_hybrid.clear();
     } else if spend_as_any_color(game, seat, Some(id), id) {
         // "as though it were mana of any color" (Chromatic Orrery, Oath of Nissa's planeswalker spells): its colored
         // and hybrid symbols take any mana
-        cost.generic += cost.colored.iter().sum::<u32>() + cost.hybrid.len() as u32;
+        cost.generic +=
+            cost.colored.iter().sum::<u32>() + cost.hybrid.len() as u32 + cost.colorless_hybrid.len() as u32;
         cost.colored = [0; 5];
         cost.hybrid.clear();
         cost.hybrid_phyrexian.clear();
+        cost.colorless_hybrid.clear();
     }
     cost
 }
@@ -10417,10 +10434,12 @@ fn adjusted_mana_cost_own(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, co
     let mut cost = ability_mana_cost(costs);
     // "you may spend mana as though it were mana of any color" (Chromatic Orrery): abilities too
     if spend_as_any_color(game, seat, None, id) {
-        cost.generic += cost.colored.iter().sum::<u32>() + cost.hybrid.len() as u32;
+        cost.generic +=
+            cost.colored.iter().sum::<u32>() + cost.hybrid.len() as u32 + cost.colorless_hybrid.len() as u32;
         cost.colored = [0; 5];
         cost.hybrid.clear();
         cost.hybrid_phyrexian.clear();
+        cost.colorless_hybrid.clear();
     }
     // power-up the turn it entered: less its own mana cost
     if matches!(a, AbilityDef::PowerUpAbility { .. }) && game.obj(id).entered_turn == game.turn {
@@ -14303,6 +14322,14 @@ fn pay_from_pool(
         }
     }
     unpaid.hybrid = left;
+    // `ColorlessHybridManaCost.assignPayment`: colorless first, else its color
+    let mut left_ch = Vec::new();
+    for k in std::mem::take(&mut unpaid.colorless_hybrid) {
+        if spend(&mut pool, stock, unlocked, 5, 1, false) == 0 && spend(&mut pool, stock, unlocked, k, 1, false) == 0 {
+            left_ch.push(k);
+        }
+    }
+    unpaid.colorless_hybrid = left_ch;
     // `MonoHybridManaCost`: its color first, then (each in turn) its two generic; one with one generic paid is
     // still paid by its color (the ones partly paid come first: the generic goes to them in order)
     let mut half = Vec::new();
@@ -14459,6 +14486,9 @@ fn unpaid_text(c: &ManaCost) -> String {
     for (a, b) in &c.hybrid {
         let l = ["W", "U", "B", "R", "G"];
         s.push_str(&format!("{{{}/{}}}", l[*a], l[*b]));
+    }
+    for k in &c.colorless_hybrid {
+        s.push_str(&format!("{{C/{}}}", ["W", "U", "B", "R", "G"][*k]));
     }
     for _ in 0..c.snow {
         s.push_str("{S}");

@@ -2440,6 +2440,11 @@ impl Game {
                     ci[c] = true;
                 }
             }
+            for &c in &mc.colorless_hybrid {
+                if c < 5 {
+                    ci[c] = true;
+                }
+            }
         }
         fn collect(def: &CardDef, ci: &mut [bool; 5]) {
             for c in &def.colors {

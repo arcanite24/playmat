@@ -1186,7 +1186,10 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
                 }
                 return (!cost.is_empty()).then(|| format!("Buyback {}", cost));
             }
-            A::SkipExtraTurnsAbility { only_opponents } => {
+            A::SkipExtraTurnsAbility { only_opponents, rule } => {
+                if !rule.is_empty() {
+                    return Some(rule.clone());
+                }
                 if *only_opponents {
                     "If an opponent would begin an extra turn, that player skips that turn instead."
                 } else {
