@@ -27,16 +27,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             })
             .collect();
         game.searching = Some((shown.clone(), Vec::new()));
-        let chosen = choose_cards(
-            game,
-            d,
-            you,
-            &shown,
-            &matches,
-            0,
-            1,
-            "an artifact, creature, enchantment, or land card",
-        );
+        let chosen =
+            choose_cards(game, d, you, &shown, &matches, 0, 1, "an artifact, creature, enchantment, or land card");
         game.searching = None;
         let chosen = chosen?;
         let sources = game.trigger_sources();
@@ -44,7 +36,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             game.triggers(sources, |_, _, seat, t| matches!(t, Trigger::OpponentSearchesLibrary) && seat != you);
         game.pending.extend(fired);
         if let Some(card) = chosen.first().copied() {
-            if game.obj(card).zone == Zone::Library {
+            if game.obj(card).zone == Zone::Library && can_enter_as_aura(game, you, card) {
                 put_onto_battlefield(game, d, card, you);
             }
         }
@@ -53,4 +45,18 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     game.rng.shuffle(&mut library);
     game.player_mut(opponent).library = library;
     Some(())
+}
+
+/// CR 303.4g (`ZonesHandler`): an Aura put onto the battlefield without being cast remains in its current zone if
+/// there is no legal object or player for it to enchant.
+fn can_enter_as_aura(game: &Game, you: Seat, card: ObjId) -> bool {
+    let def = &game.obj(card).def;
+    if !def.has_subtype("Aura") {
+        return true;
+    }
+    let Some(target) = def.spell.targets.first() else {
+        return true;
+    };
+    let (players, objs) = possible_targets(game, you, target, Some(card));
+    !players.is_empty() || objs.iter().any(|&o| o != card)
 }

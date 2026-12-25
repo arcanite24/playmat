@@ -14,8 +14,8 @@ fn can_pay(game: &Game, cx: &PayCostCx) -> bool {
     if amount == 0 {
         return true;
     }
-    let gy = &game.player(cx.seat).graveyard;
-    gy.len() >= amount && gy.iter().any(|&c| game.has_type(c, CardType::Creature))
+    // Match XMage ExileTopCreatureCardOfGraveyardCost.java: checks only graveyard size, not creature presence.
+    game.player(cx.seat).graveyard.len() >= amount
 }
 
 fn pay(game: &mut Game, _d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
@@ -27,12 +27,7 @@ fn pay(game: &mut Game, _d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         return Some(false);
     }
     // Match XMage ExileTopCreatureCardOfGraveyardCost.java: getCards().stream().filter(isCreature).findFirst()
-    let top = game
-        .player(cx.seat)
-        .graveyard
-        .iter()
-        .copied()
-        .find(|&c| game.has_type(c, CardType::Creature));
+    let top = game.player(cx.seat).graveyard.iter().copied().find(|&c| game.has_type(c, CardType::Creature));
     let Some(card) = top else {
         return Some(false);
     };
