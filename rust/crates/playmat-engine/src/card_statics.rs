@@ -673,7 +673,19 @@ impl<'de> serde::Deserialize<'de> for StaticHandler {
 fn has_card_static(e: &EffectDef) -> bool {
     match e {
         EffectDef::CardStatic { .. } => true,
-        EffectDef::ConditionalContinuousEffect { effect, .. } => has_card_static(effect),
+        EffectDef::ConditionalContinuousEffect { effect, .. } | EffectDef::ConditionalAsThoughEffect { effect, .. } => {
+            has_card_static(effect)
+        }
+        _ => false,
+    }
+}
+
+fn has_any_zone_card_static(e: &EffectDef) -> bool {
+    match e {
+        EffectDef::CardStatic { handler, .. } => handler.0.any_zone,
+        EffectDef::ConditionalContinuousEffect { effect, .. } | EffectDef::ConditionalAsThoughEffect { effect, .. } => {
+            has_any_zone_card_static(effect)
+        }
         _ => false,
     }
 }
@@ -697,7 +709,10 @@ fn visit(
         // the condition only for a handler's effect: a condition can ask the queries the handlers answer. Guard
         // against re-entering the same conditional effect (e.g. Galactus checking Pred::Name -> set_name ->
         // each_static -> Galactus).
-        EffectDef::ConditionalContinuousEffect { effect, condition } if has_card_static(effect) => {
+        EffectDef::ConditionalContinuousEffect { effect, condition }
+        | EffectDef::ConditionalAsThoughEffect { effect, condition }
+            if has_card_static(effect) =>
+        {
             thread_local!(static IN_COND: std::cell::RefCell<Vec<(ObjId, u64, usize)>> = const { std::cell::RefCell::new(Vec::new()) });
             let key = (source, timestamp, e as *const EffectDef as usize);
             let entered = IN_COND.with(|s| {
@@ -802,10 +817,8 @@ fn each_own_static(game: &Game, id: ObjId, f: &mut dyn FnMut(&'static Hook, &Sta
     for a in &o.def.abilities {
         let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
         for e in effects {
-            if let EffectDef::CardStatic { handler, .. } = e {
-                if handler.0.any_zone {
-                    visit(game, e, id, o.controller, 0, &[], f);
-                }
+            if has_any_zone_card_static(e) {
+                visit(game, e, id, o.controller, 0, &[], f);
             }
         }
     }

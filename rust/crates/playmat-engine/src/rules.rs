@@ -8053,6 +8053,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     }
     // X: `announceX` (AMOUNT) asks until an answer is in range; X's mana is then generic
     if cost.x > 0 {
+        let min_x = def.spell.min_x;
         let max_x = def
             .abilities
             .iter()
@@ -8067,13 +8068,16 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 _ => None,
             })
             .unwrap_or(i32::MAX);
-        let x = if max_x == 0 {
-            0
+        if max_x < min_x {
+            return false;
+        }
+        let x = if max_x == min_x {
+            min_x
         } else {
-            let q = Query::Amount { min: 0, max: max_x };
+            let q = Query::Amount { min: min_x, max: max_x };
             loop {
                 match ask(game, d, seat, &q) {
-                    Answer::Int(n) if (0..=max_x).contains(&n) => break n,
+                    Answer::Int(n) if (min_x..=max_x).contains(&n) => break n,
                     Answer::Bool(false) | Answer::Stop => return false,
                     _ => {}
                 }
@@ -28362,6 +28366,26 @@ fn apply_each_effect(
                     for o in &objs {
                         if game.obj(*o).zone == Zone::Battlefield {
                             add_counters_by(game, *o, "+1/+1", item.x, Some(controller));
+                        }
+                    }
+                }
+            }
+            EffectDef::PutSavedPermanentCountersTargetEffect => {
+                let left_id = item.died.map(|(id, _)| id).or(item.left).unwrap_or(source.0);
+                let counters: Vec<(String, i32)> = game
+                    .watch
+                    .left_battlefield
+                    .iter()
+                    .rev()
+                    .find(|l| l.id == left_id)
+                    .map(|l| l.counters.clone())
+                    .unwrap_or_default();
+                if let Some(&o) = objs.first() {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        for (name, n) in counters {
+                            if n > 0 {
+                                add_counters_by(game, o, &name, n, Some(controller));
+                            }
                         }
                     }
                 }

@@ -3223,6 +3223,10 @@ impl Game {
                     .iter()
                     .any(|s| !crate::card::NON_CREATURE_TYPES.contains(&s.as_str()) && self.has_subtype(id, s))
             }
+            Pred::ExiledWithSource => source.is_some_and(|src| {
+                let zcc = self.obj(src).zcc;
+                self.exiled_for_source.iter().any(|&(s, z, c)| s == src && z == zcc && c == id)
+            }),
             Pred::Card { handler } => (handler.f())(self, you, source, id),
             Pred::Not { x } => !self.pred_holds(x, you, source, id),
             Pred::Or { xs } => xs.iter().any(|x| self.pred_holds(x, you, source, id)),

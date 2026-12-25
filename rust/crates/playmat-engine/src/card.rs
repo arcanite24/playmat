@@ -797,6 +797,8 @@ pub enum Pred {
     },
     /// this permanent is the attached permanent or shares a creature type with it (`AttachedOrShareCreatureTypePredicate`)
     AttachedOrShareCreatureType,
+    /// card exiled with the source permanent (`CardUtil.getExileZoneId(game, ability)`)
+    ExiledWithSource,
     /// a predicate class a card declares for itself (or a framework one), written in Rust (`src/cards/`)
     Card {
         handler: crate::rules::cards::PredicateHandler,
@@ -5201,6 +5203,8 @@ pub enum EffectDef {
     FadingUpkeepEffect,
     /// `ModularAbility`: put item.x +1/+1 counters on the target artifact creature
     ModularEffect,
+    /// `PutSavedPermanentCountersTargetEffect`: put all counters from the permanent that left/died onto target permanent
+    PutSavedPermanentCountersTargetEffect,
     /// `BecomesMonarchSourceEffect`: you become the monarch
     BecomesMonarchSourceEffect,
     /// `BecomesMonarchTargetEffect`: target player becomes the monarch
@@ -6650,6 +6654,9 @@ pub struct SpellDef {
     /// `Modes.setMayChooseSameModeMoreThanOnce`: the same mode can be chosen multiple times
     #[serde(default)]
     pub repeat_modes: bool,
+    /// the least X the spell can be cast with (`VariableManaCost.setMinX`)
+    #[serde(default)]
+    pub min_x: i32,
 }
 
 /// `Modes`' counts for a modal ability that isn't "choose one": "choose up to one" (`setMinModes(0)`), "choose one or

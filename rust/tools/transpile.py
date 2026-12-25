@@ -3474,6 +3474,13 @@ class Translator:
         if cls == 'SimpleManaAbility' and len(args) == 2 \
                 and (h := card_handlers.mana_ability(self, args[0], *self.mana_cost_part(args[1]))) is not None:
             return h
+        # Vedalken Engineer: "{T}: Add two mana of any one color. Spend this mana only to cast artifact spells or
+        # activate abilities of artifacts."
+        if cls == 'SimpleManaAbility' and len(args) == 2 \
+                and canonical(args[0]) == 'new VedalkenEngineerEffect(2,new VedalkenEngineerManaBuilder())' \
+                and canonical(args[1]) == 'new TapSourceCost()':
+            return {'class': 'ConditionalManaAbility', 'amount': 2,
+                    'filter': [type_pred('ARTIFACT')], 'filter_abilities': True}
 
         def make(effect):
             e = canonical(self.strip_setters(effect))
@@ -3891,7 +3898,7 @@ class Translator:
         # land": the token sets the card types, so its types replace the old ones either way (`applyTypes`)
         se = self.strip_setters(expr)
         m = re.fullmatch(r'\s*(new BecomesCreatureTargetEffect\((.*)\))\.withLoseOtherCardTypes\(true\)\s*', se, re.S)
-        if m and balanced(m.group(1)) and len(a := split_args(m.group(2))) == 4 and a[2].strip() == 'false' \
+        if m and balanced(m.group(1)) and len(a := split_args(m.group(2))) in (4, 5) and a[2].strip() == 'false' \
                 and ('CreatureToken(' in a[0] or 'CreatureToken(' in getattr(self, 'sources', {}).get(a[0].strip(), '')):
             expr = m.group(1)
         # `BecomesCreatureTargetEffect(...).withKeepPriorTypes(true).withKeepPriorColors(true)` (Phantasmal Form)
@@ -4889,6 +4896,16 @@ class Translator:
             return self.effect('new GainAbilityTargetEffect(' + args[0] + ',Duration.WhileOnBattlefield)')
         if cls == 'GainAbilityTargetEffect' and len(args) == 2 and args[1].strip() == 'Duration.WhileControlled':
             return self.effect('new GainAbilityTargetEffect(' + args[0] + ',Duration.WhileOnBattlefield)')
+        if cls == 'GainAbilityTargetEffect' and len(args) == 2 and args[1].strip() == 'Duration.WhileOnBattlefield' \
+                and canonical(args[0].strip()) == 'new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new SacrificeSourceEffect())':
+            return {'class': 'GainAbilityTargetEffect',
+                    'ability': {'class': 'TriggeredAbility',
+                                'java': 'AtTheBeginOfNextEndStepDelayedTriggeredAbility',
+                                'optional': False,
+                                'on': {'e': 'step_begins', 'step': 'end', 'who': 'any'},
+                                'effects': [{'class': 'SacrificeSourceEffect'}],
+                                'rule': 'At the beginning of the next end step, sacrifice {this}.'},
+                    'duration': 'WhileOnBattlefield'}
         # "this spell has flash as long as …" (`Zone.ALL`): the card's own conditional "as though it had flash"
         if cls == 'ConditionalContinuousEffect' and len(args) == 3 and re.fullmatch(
                 r'new GainAbilitySourceEffect\(FlashAbility\.getInstance\(\),Duration\.(?:WhileOnBattlefield|EndOfGame),true\)',
@@ -5189,6 +5206,9 @@ class Translator:
                 and all(a.strip() in ('true', 'false') for a in args[1:]) and args[3].strip() == 'false':
             return {'class': 'ReturnFromGraveyardToBattlefieldTargetEffect', 'tapped': args[2].strip() == 'true',
                     'owner': True, 'counters': self.value('counter', args[0].strip())}
+        if cls == 'PutSavedPermanentCountersTargetEffect' and len(args) == 1 \
+                and args[0].strip() == '"permanentDied"':
+            return {'class': 'PutSavedPermanentCountersTargetEffect'}
         if cls == 'AddCountersAllEffect' and len(args) == 3:
             return {'class': cls, 'counter': self.value('counter', args[0].strip()), 'amount': self.amount(args[1]),
                     'filter': self.filter(args[2].strip())}
@@ -5608,7 +5628,8 @@ class Translator:
                 and ([a.strip() for a in args[1:3]] != ['false', 'false'] or (len(args) == 5 and args[4].strip() != 'false')):
             lose, still = args[1].strip(), args[2].strip()
             durations = {'Duration.EndOfTurn': 'EndOfTurn', 'Duration.Custom': 'WhileOnBattlefield',
-                         'Duration.WhileOnBattlefield': 'WhileOnBattlefield', 'Duration.EndOfGame': 'WhileOnBattlefield'}
+                         'Duration.WhileOnBattlefield': 'WhileOnBattlefield', 'Duration.EndOfGame': 'WhileOnBattlefield',
+                         'EndOfGame': 'WhileOnBattlefield'}
             # "until your next turn, it becomes a 5/5 Elemental creature with haste. It's still a land." (Nissa, Vital
             # Force; Wrenn and Realmbreaker)
             if lose == 'false' and still == 'true' and len(args) == 4:
@@ -6361,7 +6382,8 @@ class Translator:
             if inner.get('class') == 'GainAbilitySourceEffect' and inner['duration'] == 'WhileOnBattlefield':
                 return {'class': 'ConditionalContinuousEffect', 'effect': inner, 'condition': self.condition(args[1])}
             if inner.get('class') in ('CastAsThoughItHadFlashAllEffect', 'CastAsThoughItHadFlashSourceEffect',
-                                      'PlayFromTopOfLibraryEffect', 'PlayFromGraveyardControllerEffect'):
+                                      'PlayFromTopOfLibraryEffect', 'PlayFromGraveyardControllerEffect',
+                                      'CardStatic'):
                 return {'class': 'ConditionalAsThoughEffect', 'effect': inner, 'condition': self.condition(args[1])}
             raise Unsupported('conditional as-though ' + inner.get('class', ''))
         if cls == 'CastAsThoughItHadFlashSourceEffect' and args == ['Duration.EndOfGame']:
@@ -6785,10 +6807,10 @@ class Translator:
         when the expression isn't one of them"""
         x = canonical(self.strip_setters(expr))
         # `ReturnToBattlefieldUnderYourControlTargetEffect` / `ReturnToBattlefieldUnderOwnerControlTargetEffect`
-        # with `.withTransformed(true)` (Dec 17 upstream DFC rework)
-        m = re.fullmatch(r'(new ReturnToBattlefieldUnder(?:Your|Owner)ControlTargetEffect\([^)]*\))\.withTransformed\(true\)',
+        # (and `WithCounter`) with `.withTransformed(true)` (Dec 17 upstream DFC rework)
+        m = re.fullmatch(r'(new ReturnToBattlefieldUnder(?:Your|Owner)Control(?:WithCounter)?TargetEffect\(.*\))\.withTransformed\(true\)',
                          canonical(self.strip_setters(expr)), re.S)
-        if m:
+        if m and balanced(m.group(1)):
             e = self.effect(m.group(1))
             if e.get('class') == 'ReturnFromGraveyardToBattlefieldTargetEffect':
                 e['transformed'] = True
@@ -9999,7 +10021,7 @@ class Translator:
             return out({'e': 'becomes_tapped_all',
                         'filter': self.filter(args[2] if n >= 3 else 'StaticFilters.FILTER_PERMANENT_A')},
                        args[0], flag(args[1]), n == 4 and flag(args[3]))
-        if cls == 'BecomesTappedTriggeredAbility' and n == 5 and args[0] == 'Zone.BATTLEFIELD':
+        if cls == 'BecomesTappedTriggeredAbility' and n == 5 and args[0] in ('Zone.BATTLEFIELD', 'Zone.COMMAND'):
             return out({'e': 'becomes_tapped_all', 'filter': self.filter(args[3])},
                        args[1], flag(args[2]), flag(args[4]))
         if cls == 'AnnihilatorAbility' and n == 1 and re.fullmatch(r'\d+', args[0]):
@@ -12655,6 +12677,19 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
                     mode['targets'] = [{'class': 'TargetCardInGraveyard', 'filter': [], 'min': 0, 'max': 1,
                                         'count': {'v': 'times', 'of': {'v': 'x'}, 'n': 2}}]
             return
+        m = re.fullmatch(r'for\(VariableCost cost : this\.getSpellAbility\(\)\.getManaCosts\(\)\.getVariableCosts\(\)\)\{if\(cost instanceof VariableManaCost\)\{\(\(VariableManaCost\)cost\)\.setMinX\((\d+)\);\s*break;\}\}', st)
+        if m:
+            spell['min_x'] = int(m.group(1))
+            return
+        if st == 'this.getSpellAbility().setTargetAdjuster(ProfaneCommandAdjuster.instance)':
+            for mode in [spell] + modes:
+                if any(e.get('class') == 'ReturnFromGraveyardToBattlefieldTargetEffect' for e in mode.get('effects', [])):
+                    for tg in mode.get('targets', []):
+                        tg.setdefault('filter', []).append({'p': 'mana_value_x', 'cmp': 'OR_LESS'})
+                if any(e.get('class') == 'GainAbilityTargetEffect' for e in mode.get('effects', [])):
+                    for tg in mode.get('targets', []):
+                        tg['min'], tg['max'], tg['x_count'] = 0, 1, True
+            return
         # Confront the Past: return target planeswalker card with mana value X or less from your graveyard
         if st == 'this.getSpellAbility().setTargetAdjuster(ConfrontThePastAdjuster.instance)' and not spell['targets']:
             spell['targets'].append({'class': 'TargetCardInGraveyard', 'filter': [
@@ -13091,6 +13126,22 @@ def ability_statement(t, st, added):
     if m and isinstance(t.vars.get(m.group(1)), dict) \
             and t.vars[m.group(1)].get('class') in ('GraveyardActivatedAbility', 'LimitedTimesPerTurnActivatedAbility'):
         t.vars[m.group(1)]['sorcery'] = True
+        return True
+    # Dino DNA / Gelatinous Cube / Bronzebeak Foragers / Declaration of Naught target adjusters
+    m = re.fullmatch(r'(\w+)\.setTargetAdjuster\((DinoDNACopyAdjuster|GelatinousCubeAdjuster|BronzebeakForagerDissolveAdjuster|DeclarationOfNaughtAdjuster)\.instance\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        v, adj_name = m.group(1), m.group(2)
+        if adj_name == 'DinoDNACopyAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetCardInExile', 'filter': [CREATURE, {'p': 'exiled_with_source'}]}]
+        elif adj_name == 'GelatinousCubeAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetCardInExile', 'filter': [
+                CREATURE, {'p': 'exiled_with_source'}, {'p': 'mana_value_x', 'cmp': 'EQUAL_TO', 'ability': True}]}]
+        elif adj_name == 'BronzebeakForagerDissolveAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetCardInExile', 'filter': [
+                {'p': 'exiled_with_source'}, {'p': 'mana_value_x', 'cmp': 'EQUAL_TO', 'ability': True}]}]
+        elif adj_name == 'DeclarationOfNaughtAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetSpell', 'filter': [{'p': 'chosen_name'}]}]
+            t.__dict__.setdefault('locked_targets', set()).add(id(t.vars[v]))
         return True
     # a card's own target adjuster with a target handler (`Handler::target` named `Outer.XAdjuster`): its base
     # target, with the handler as a predicate, in place of the ability's targets
@@ -13569,7 +13620,8 @@ def ability_statement(t, st, added):
                     if tm:
                         holder['rule'] = (holder.get('rule', '') + ' ' + tm.group(1)).strip()
         elif m.group(2) == 'Target':
-            holder.setdefault('targets', []).append(t.target(m.group(3)))
+            if id(holder) not in getattr(t, 'locked_targets', ()):
+                holder.setdefault('targets', []).append(t.target(m.group(3)))
         elif holder['class'] in ('AlternativeCostSourceAbility', 'FlashbackAbility') or (
                 holder['class'] == 'BuybackAbility' and not holder.get('cost')):
             c = t.cost(m.group(3))
