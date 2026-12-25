@@ -376,6 +376,18 @@ pub enum TargetDef {
         #[serde(default = "one")]
         max: usize,
     },
+    /// wrapper around any target with `target.setRandom(true)`: chooses legal targets at random
+    RandomTarget {
+        inner: Box<TargetDef>,
+    },
+    /// a player matching a named player-filter predicate (`TargetPlayer(min, max, false, filter)`)
+    TargetFilteredPlayer {
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+        kind: String,
+    },
 }
 
 impl TargetDef {
@@ -392,9 +404,13 @@ impl TargetDef {
             | TargetDef::TargetPermanentOrSuspendedCard { min, max, .. }
             | TargetDef::TargetStackObject { min, max, .. }
             | TargetDef::TargetCardInGraveyard { min, max, .. }
-            | TargetDef::TargetCardInExile { min, max, .. } => {
+            | TargetDef::TargetCardInExile { min, max, .. }
+            | TargetDef::TargetFilteredPlayer { min, max, .. } => {
                 *min = 1;
                 *max = 1;
+            }
+            TargetDef::RandomTarget { inner } => {
+                **inner = inner.single();
             }
             _ => {}
         }
@@ -704,6 +720,16 @@ pub enum Pred {
     DamagedPlayerThisTurn {
         who: String,
     },
+    /// `DamagedPlayerThisTurnPredicate(who, true)`: dealt combat damage this turn to `who`
+    CombatDamagedPlayerThisTurn {
+        who: String,
+    },
+    /// `ManaValueParityPredicate`: mana value is even (`even: true`) or odd (`even: false`)
+    ManaValueParity {
+        even: bool,
+    },
+    /// `ControlledFromStartOfControllerTurnPredicate`: controlled continuously since turn began (`!sick`)
+    ControlledFromStartOfTurn,
     /// `BlockingPredicate`
     Blocking,
     /// `BlockedPredicate`: an attacking creature that's blocked (`Permanent.isBlocked`)
@@ -1948,6 +1974,17 @@ pub enum Condition {
     ControlCommander,
     /// `FreerunningAbility`: you dealt combat damage to a player this turn with an Assassin
     Freerunning,
+    /// `SuspendedCondition`: source is suspended in exile
+    Suspended,
+    /// `TopLibraryCardTypeCondition`: top card of your library has `card_type`
+    TopLibraryCardType {
+        card_type: CardType,
+    },
+    /// `CardsInHandCondition(..., TargetController.EACH_PLAYER)`: every player's hand size compares to `n`
+    EachPlayerCardsInHand {
+        cmp: Cmp,
+        n: i32,
+    },
     /// `ProwlAbility`: you dealt combat damage to a player this turn with a creature sharing a subtype with source
     Prowl,
     /// `PairedCondition`: whether this permanent is paired via soulbond
@@ -2429,6 +2466,12 @@ pub enum CostDef {
     DiscardSourceCost,
     /// `DiscardHandCost`: discard your hand (always payable, even with none)
     DiscardHandCost,
+    /// `ExileHandCost`: exile your hand (always payable, even with none)
+    ExileHandCost,
+    /// `SacrificeAllCost`: sacrifice all permanents you control matching `filter`
+    SacrificeAllCost {
+        filter: Filter,
+    },
     /// forage: exile three cards from your graveyard or sacrifice a Food, then "whenever you forage" triggers
     ForageCost,
     /// blight N: N -1/-1 counters on a creature you control (`BlightCost`, chosen, not targeted)
@@ -2641,6 +2684,27 @@ pub enum Value {
     },
     /// opponents who lost life this turn (`PlayerLostLifeWatcher`)
     OpponentsLostLife,
+    /// maximum life lost by an opponent this turn (`OpponentLostLifeCondition`)
+    OpponentLifeLost,
+    /// total counters of `counter` across permanents matching `filter` (`CountersCount`, `CountersOnPermanentsCondition`)
+    CountersOnPermanents {
+        counter: String,
+        filter: Filter,
+    },
+    /// cards matching `filter` in the first target player's graveyard (`CardsInTargetPlayersGraveyardCount`)
+    TargetPlayerGraveyardCards {
+        filter: Filter,
+    },
+    /// maximum of two dynamic values (`MaximumDynamicValue`)
+    Max {
+        a: Box<Amount>,
+        b: Box<Amount>,
+    },
+    /// amount of mana of `color` (or colorless when None) in controller's mana pool (`ManaTypeInManaPoolCount`)
+    ManaInPool {
+        #[serde(default)]
+        color: Option<Color>,
+    },
     /// the controller's devotion to a color (and `c2`, for two): its mana symbols among the mana costs of permanents
     /// they control, a hybrid symbol of both counted once
     Devotion {
@@ -3573,6 +3637,15 @@ pub enum EffectDef {
         filter: Filter,
         #[serde(default)]
         from_hand: bool,
+    },
+    /// `WUBRGInsteadEffect`: you may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast
+    WubrgInsteadEffect,
+    /// `CantPayLifeOrSacrificeAbility`: players can't pay life (or sacrifice permanents of `sacrifice_filter`) to cast spells or activate abilities
+    CantPayLifeOrSacrificeEffect {
+        #[serde(default)]
+        non_mana_only: bool,
+        #[serde(default)]
+        sacrifice_filter: Option<Filter>,
     },
     /// `CastFromGraveyardOnceDuringEachOfYourTurnAbility`'s effect: once during each of your turns, you may cast a
     /// spell of the filter from your graveyard
@@ -4630,6 +4703,8 @@ pub enum EffectDef {
     /// a static: the creature this is attached to assigns combat damage equal to its toughness
     /// (`CombatDamageByToughnessAttachedEffect`, Gauntlets of Light)
     CombatDamageByToughnessAttachedEffect,
+    /// a static: each creature assigns combat damage equal to its toughness (`CombatDamageByToughnessAllEffect`)
+    CombatDamageByToughnessAllEffect,
     /// backup: +1/+1 counters on the target creature; another creature gains these abilities until end of turn
     BackupEffect {
         amount: i32,
@@ -5195,6 +5270,8 @@ pub enum EffectDef {
     },
     /// exile the target player's graveyard
     ExileGraveyardAllTargetPlayerEffect,
+    /// exile the target player's graveyard into the source's exile zone (`ExileGraveyardAllTargetPlayerEffect(true)`)
+    ExileGraveyardAllTargetPlayerForSourceEffect,
     /// exile all cards from all graveyards
     ExileGraveyardAllPlayersEffect,
     /// exile the target into this permanent's exile zone (Skyclave Apparition)

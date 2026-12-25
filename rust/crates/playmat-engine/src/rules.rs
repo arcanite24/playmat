@@ -3093,7 +3093,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
                 && !cards::activate_haste(game, id);
             o.tapped && !sick
         }
-        CostDef::SacrificeSourceCost => !cant_be_sacrificed(game, id),
+        CostDef::SacrificeSourceCost => !cant_be_sacrificed(game, id) && !cant_sacrifice_for_cost(game, id),
         CostDef::ExileSourceCost => true,
         CostDef::SacrificeAttachmentCost => attached.is_some_and(|(att, zcc)| {
             let a = game.obj(att);
@@ -3135,7 +3135,11 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         CostDef::SacrificeTargetCost { filter, amount } => {
             matching(game, filter, seat, id)
                 .iter()
-                .filter(|p| game.obj(**p).controller == seat && !cant_be_sacrificed(game, **p))
+                .filter(|p| {
+                    game.obj(**p).controller == seat
+                        && !cant_be_sacrificed(game, **p)
+                        && !cant_sacrifice_for_cost(game, **p)
+                })
                 .count()
                 >= *amount
         }
@@ -3146,10 +3150,18 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             *min == 0
                 || matching(game, filter, seat, id)
                     .iter()
-                    .filter(|p| game.obj(**p).controller == seat && !cant_be_sacrificed(game, **p))
+                    .filter(|p| {
+                        game.obj(**p).controller == seat
+                            && !cant_be_sacrificed(game, **p)
+                            && !cant_sacrifice_for_cost(game, **p)
+                    })
                     .count()
                     >= *min
         }
+        CostDef::SacrificeAllCost { filter } => matching(game, filter, seat, id)
+            .iter()
+            .filter(|p| game.obj(**p).controller == seat)
+            .all(|p| !cant_be_sacrificed(game, *p) && !cant_sacrifice_for_cost(game, *p)),
         CostDef::SacrificeAnyNumberCopyCost { .. }
         | CostDef::TapXTargetCost { .. }
         | CostDef::RemoveXCountersSourceCost { .. }
@@ -3171,9 +3183,17 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             game.player(seat).hand.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
                 >= *amount
         }
-        CostDef::PayLifeCost { amount } => game.player(seat).life >= *amount,
-        CostDef::PayLifeDynamicCost { amount } => game.player(seat).life >= game.value(amount, seat, id, 0).max(0),
-        CostDef::PayLifeSourcePowerCost => game.player(seat).life >= source_power(game, id),
+        CostDef::PayLifeCost { amount } => {
+            game.player(seat).life >= *amount && (*amount <= 0 || !cant_pay_life_for_cost(game))
+        }
+        CostDef::PayLifeDynamicCost { amount } => {
+            let n = game.value(amount, seat, id, 0).max(0);
+            game.player(seat).life >= n && (n == 0 || !cant_pay_life_for_cost(game))
+        }
+        CostDef::PayLifeSourcePowerCost => {
+            let n = source_power(game, id);
+            game.player(seat).life >= n && (n <= 0 || !cant_pay_life_for_cost(game))
+        }
         CostDef::MillCardsCost { amount } => game.player(seat).library.len() >= *amount,
         CostDef::CardCost { handler, args, filters } => {
             let cx = cards::PayCostCx { seat, source: id, args, filters };
@@ -3201,7 +3221,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         }
         CostDef::DiscardSourceCost => o.zone == Zone::Hand,
         CostDef::RevealSourceFromHandCost => o.zone == Zone::Hand && o.owner == seat,
-        CostDef::DiscardHandCost => true,
+        CostDef::DiscardHandCost | CostDef::ExileHandCost => true,
         // either one (`OrCost`)
         CostDef::OrCost { costs } => costs.iter().any(|c| or_cost_payable_att(game, seat, id, c, attached)),
         CostDef::CompositeCost { costs } => costs.iter().all(|c| can_pay_cost_att(game, seat, id, c, attached)),
@@ -3448,7 +3468,9 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
                 // an alternate mana cost an effect set (`getCastSourceIdWithAlternateMana`): `ManaCosts.canPay`
                 // doesn't count the mana available, so it's playable whatever there is to pay with
                 || game.obj(id).pay_tax > 0
-                || free_cast_playable(game, seat, id, def, game.obj(id).zone);
+                || free_cast_playable(game, seat, id, def, game.obj(id).zone)
+                || (!wubrg_cast_sources(game, seat).is_empty()
+                    && ManaCost::parse("{W}{U}{B}{R}{G}").is_ok_and(pays));
             game.paying_for.set(None);
             ok
         }
@@ -3470,6 +3492,18 @@ fn free_cast_sources(game: &Game, seat: Seat, id: ObjId, face: &CardDef, from: Z
             {
                 out.push(src);
             }
+        }
+        false
+    });
+    out
+}
+
+/// Sources of `WubrgInsteadEffect` controlled by `seat` (`Fist of Suns`, `Jodah`, `Leyline of Mutation`)
+fn wubrg_cast_sources(game: &Game, seat: Seat) -> Vec<ObjId> {
+    let mut out = Vec::new();
+    game.any_static(|g, src, e| {
+        if matches!(e, EffectDef::WubrgInsteadEffect) && g.obj(src).controller == seat && !out.contains(&src) {
+            out.push(src);
         }
         false
     });
@@ -6957,6 +6991,38 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             // `CardUtil.reduceCost` by its mana cost, X left out: what splice added stays
             cost = splice_cost.clone();
         }
+    } else if !free && def.printed_cost.is_none() && !own_alternative && sources.is_empty() {
+        let wubrg_sources = wubrg_cast_sources(game, seat);
+        if !wubrg_sources.is_empty() {
+            let mut choices: Vec<String> = wubrg_sources
+                .iter()
+                .map(|s| {
+                    format!(
+                        "Pay {{W}}{{U}}{{B}}{{R}}{{G}} rather than pay the mana cost (source: {})",
+                        game.obj(*s).name()
+                    )
+                })
+                .collect();
+            choices.push(format!("Cast with no alternative cost: {}", def.cost.text));
+            let q = Query::Choice { message: "You may choose an alternative cost".into(), choices };
+            let pick = loop {
+                match ask(game, d, seat, &q) {
+                    Answer::Text(t) => {
+                        break match t.parse::<usize>() {
+                            Ok(k) => (1..=wubrg_sources.len()).contains(&k),
+                            Err(_) => t.starts_with("Pay {W}{U}{B}{R}{G}"),
+                        }
+                    }
+                    Answer::Stop => return false,
+                    _ => {}
+                }
+            };
+            if pick {
+                if let Ok(w) = ManaCost::parse("{W}{U}{B}{R}{G}") {
+                    cost = w.plus(&splice_cost);
+                }
+            }
+        }
     }
     // kicker: `KickerAbility.addOptionalAdditionalCosts` asks before targets (its `canPay` holds for any mana cost)
     let mut kicker_costs: Vec<CostDef> = Vec::new();
@@ -9011,9 +9077,11 @@ fn spell_rule_with_costs(rule: &str, costs: &[CostDef]) -> String {
             | CostDef::SacrificeAttachmentCost
             | CostDef::SacrificeTargetCost { .. }
             | CostDef::SacrificeAnyNumberCopyCost { .. }
-            | CostDef::SacrificeXTargetCost { .. } => Some("sacrifice"),
+            | CostDef::SacrificeXTargetCost { .. }
+            | CostDef::SacrificeAllCost { .. } => Some("sacrifice"),
             CostDef::ExileSourceCost
             | CostDef::ExileAttachmentCost
+            | CostDef::ExileHandCost
             | CostDef::ExileSourceFromGraveCost
             | CostDef::ExileSourceFromHandCost
             | CostDef::ExileFromGraveCost { .. }
@@ -9051,6 +9119,7 @@ fn choose_targets_of_modes(
             return false;
         }
         if matches!(t, TargetDef::TargetAnyTarget { not_first: true, .. })
+            || matches!(t, TargetDef::TargetFilteredPlayer { kind, .. } if kind == "another_player")
             || matches!(t, TargetDef::TargetPermanent { filter, .. } | TargetDef::TargetCardInGraveyard { filter, .. }
                 | TargetDef::TargetCardInExile { filter, .. }
                 if filter.0.contains(&Pred::ControlledByFirstTarget) || filter.0.contains(&Pred::AnotherTarget)
@@ -11131,6 +11200,36 @@ fn pay_cost_att(
                 game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, seat) });
             }
         }
+        CostDef::SacrificeAllCost { filter } => {
+            let chosen: Vec<ObjId> = matching(game, filter, seat, id)
+                .into_iter()
+                .filter(|p| game.obj(*p).controller == seat && !cant_be_sacrificed(game, *p))
+                .collect();
+            let outer = std::mem::replace(&mut game.lookback, game.battlefield.to_vec());
+            let toughness = chosen.iter().map(|o| game.power_toughness(*o).1).max();
+            let mut stats = [0; 3];
+            for o in &chosen {
+                let (p, t) = game.power_toughness(*o);
+                stats[0] += p;
+                stats[1] += t;
+                stats[2] += game.obj(*o).def.mana_value() as i32;
+            }
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.sacrificed_toughness = toughness;
+                for (k, n) in stats.into_iter().enumerate() {
+                    top.sacrificed_stats[k] += n;
+                }
+                top.sacrificed.extend(chosen.iter().copied());
+            }
+            let start = game.pending.len();
+            let insert = game.sac_insert.replace(start);
+            for o in chosen {
+                sacrifice(game, o);
+            }
+            let after = game.sac_insert;
+            game.sac_insert = insert.map(|i| if i == start { after.unwrap_or(i) } else { i });
+            game.lookback = outer;
+        }
         // `ExileTargetCost.pay`: the permanent chosen (`Targets.choose`), then exiled
         CostDef::ExileTargetCost { filter } => {
             let possible: Vec<ObjId> =
@@ -11471,6 +11570,11 @@ fn pay_cost_att(
             }
             game.discarded_cards();
         }
+        CostDef::ExileHandCost => {
+            for c in game.player(seat).hand.clone() {
+                game.move_to(c, Zone::Exile);
+            }
+        }
         CostDef::ManaCost { cost } => {
             let Ok(m) = ManaCost::parse(cost) else { return false };
             return pay_mana(game, d, seat, &m);
@@ -11483,7 +11587,7 @@ fn pay_cost_att(
             let chosen = match usable.len() {
                 0 => return false,
                 1 => usable[0],
-                _ => {
+                2 => {
                     let first = cost_text(usable[0]);
                     let second = cost_text(usable[1]);
                     let first_cap = capitalize(&first);
@@ -11494,6 +11598,28 @@ fn pay_cost_att(
                         Answer::Stop => return false,
                         _ => usable[1],
                     }
+                }
+                _ => {
+                    let choices: Vec<String> = usable.iter().map(|c| capitalize(&cost_text(c))).collect();
+                    let q = Query::Choice { message: "Choose a cost to pay".into(), choices: choices.clone() };
+                    let idx = loop {
+                        match ask(game, d, seat, &q) {
+                            Answer::Text(t) => {
+                                if let Ok(k) = t.parse::<usize>() {
+                                    if (1..=usable.len()).contains(&k) {
+                                        break k - 1;
+                                    }
+                                }
+                                if let Some(pos) = choices.iter().position(|c| c == &t) {
+                                    break pos;
+                                }
+                                break 0;
+                            }
+                            Answer::Stop => return false,
+                            _ => {}
+                        }
+                    };
+                    usable[idx]
                 }
             };
             return pay_cost_att(game, d, seat, id, chosen, attached);
@@ -11656,6 +11782,8 @@ fn cost_text(c: &CostDef) -> String {
         }
         CostDef::DiscardSourceCost => "discard it".into(),
         CostDef::DiscardHandCost => "discard your hand".into(),
+        CostDef::ExileHandCost => "exile your hand".into(),
+        CostDef::SacrificeAllCost { .. } => "sacrifice all permanents".into(),
         CostDef::RevealSourceFromHandCost => "reveal it from your hand".into(),
         CostDef::SacrificeTargetCost { filter, amount } => {
             format!("sacrifice {}", filter_phrase(filter, *amount, false))
@@ -12080,6 +12208,20 @@ fn choose_target_in(
 ) -> Option<Vec<Target>> {
     let asker =
         if matches!(def, TargetDef::TargetOpponentsChoicePermanent { .. }) { game.opponent(seat) } else { asker };
+    if let TargetDef::RandomTarget { inner } = def {
+        let (min, _) = target_counts(inner);
+        let (ps, os) = possible_targets(game, seat, inner, source);
+        let mut pool: Vec<Target> = ps.into_iter().map(Target::Player).chain(os.into_iter().map(Target::Obj)).collect();
+        if pool.len() < min {
+            return None;
+        }
+        let mut picked = Vec::with_capacity(min);
+        for _ in 0..min {
+            let idx = game.rng.next_int_bound(pool.len() as i32) as usize;
+            picked.push(pool.swap_remove(idx));
+        }
+        return Some(picked);
+    }
     let own_target = own_target_class(def);
     let before = game.chosen_before.len();
     let (mut min, mut max) = target_counts(def);
@@ -12344,6 +12486,27 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
             }),
         ),
         TargetDef::TargetPlayer { .. } => (players, Vec::new()),
+        TargetDef::RandomTarget { inner } => possible_targets_all(game, seat, inner, src),
+        TargetDef::TargetFilteredPlayer { kind, .. } => {
+            let filtered = players
+                .into_iter()
+                .filter(|&s| match kind.as_str() {
+                    "opponent" => s != seat,
+                    "lost_life" => game.player(s).life_lost > 0,
+                    "attacked_this_turn" => game.player(s).attacked,
+                    "dealt_damage_by_source" => src.is_some_and(|so| {
+                        let zcc = game.obj(so).zcc;
+                        game.damaged_players.iter().any(|(d, z, p)| *d == so && *z == zcc && *p == s)
+                    }),
+                    "active_opponent" => s != seat && game.active == Some(s),
+                    "not_owner" => src.is_none_or(|so| game.obj(so).owner != s),
+                    "more_life_opponent" => s != seat && game.player(s).life > game.player(seat).life,
+                    "another_player" => !game.chosen_before.contains(&Target::Player(s)),
+                    _ => true,
+                })
+                .collect();
+            (filtered, Vec::new())
+        }
         TargetDef::TargetOpponent => (players.into_iter().filter(|s| *s != seat).collect(), Vec::new()),
         TargetDef::TargetPlayerOrPlaneswalker => (players, permanents(&|id| game.has_type(id, CardType::Planeswalker))),
         TargetDef::TargetPermanentOrPlayer { filter, opponents, .. } => (
@@ -12499,6 +12662,21 @@ fn cant_be_sacrificed(game: &Game, id: ObjId) -> bool {
     game.obj(id).def.abilities.iter().chain(game.granted_abilities(id).iter()).any(|a| match a {
         AbilityDef::SimpleStaticAbility { effects, .. } => {
             effects.iter().any(|e| matches!(e, EffectDef::CantBeSacrificedSourceEffect))
+        }
+        _ => false,
+    })
+}
+
+/// Checks `CantPayLifeOrSacrificeAbility` statics preventing players from paying life for costs.
+fn cant_pay_life_for_cost(game: &Game) -> bool {
+    game.any_static(|_, _, e| matches!(e, EffectDef::CantPayLifeOrSacrificeEffect { .. }))
+}
+
+/// Checks `CantPayLifeOrSacrificeAbility` statics preventing sacrificing `id` for a cost.
+fn cant_sacrifice_for_cost(game: &Game, id: ObjId) -> bool {
+    game.any_static(|g, src, e| match e {
+        EffectDef::CantPayLifeOrSacrificeEffect { sacrifice_filter: Some(f), .. } => {
+            g.filter_matches(f, g.obj(src).controller, Some(src), id)
         }
         _ => false,
     })
@@ -12766,7 +12944,9 @@ fn target_counts(def: &TargetDef) -> (usize, usize) {
         | TargetDef::TargetPermanentOrSuspendedCard { min, max, .. }
         | TargetDef::TargetStackObject { min, max, .. }
         | TargetDef::TargetPlayer { min, max }
+        | TargetDef::TargetFilteredPlayer { min, max, .. }
         | TargetDef::TargetAnyTarget { min, max, .. } => (*min, *max),
+        TargetDef::RandomTarget { inner } => target_counts(inner),
         _ => (1, 1),
     }
 }
@@ -19355,6 +19535,7 @@ fn apply_each_effect(
             | EffectDef::CombatDamageByToughnessSourceEffect { .. }
             | EffectDef::CombatDamageByToughnessControlledEffect { .. }
             | EffectDef::CombatDamageByToughnessAttachedEffect
+            | EffectDef::CombatDamageByToughnessAllEffect
             | EffectDef::CantBeBlockedByOneEffect { .. }
             | EffectDef::CantBeBlockedByOneAllEffect { .. }
             | EffectDef::LegendRuleDoesntApplyEffect { .. } => {}
@@ -20669,6 +20850,8 @@ fn apply_each_effect(
             | EffectDef::CantBlockUnlessPayManaAllEffect { .. }
             | EffectDef::CastFromGraveyardOnceEffect { .. }
             | EffectDef::CastFromHandWithoutPayingManaCostEffect { .. }
+            | EffectDef::WubrgInsteadEffect
+            | EffectDef::CantPayLifeOrSacrificeEffect { .. }
             | EffectDef::PlayWithTheTopCardRevealedEffect { .. }
             | EffectDef::GevScaledScorchEntersEffect
             | EffectDef::LovestruckBeastEffect
@@ -23890,6 +24073,21 @@ fn apply_each_effect(
                 let cards: Vec<ObjId> = players.iter().flat_map(|p| game.player(*p).graveyard.clone()).collect();
                 for c in cards {
                     game.move_to(c, Zone::Exile);
+                }
+            }
+            EffectDef::ExileGraveyardAllTargetPlayerForSourceEffect => {
+                let players: Vec<Seat> = legal
+                    .first()
+                    .map(|ts| {
+                        ts.iter().filter_map(|t| if let Target::Player(p) = t { Some(*p) } else { None }).collect()
+                    })
+                    .unwrap_or_default();
+                let cards: Vec<ObjId> = players.iter().flat_map(|p| game.player(*p).graveyard.clone()).collect();
+                for c in cards {
+                    game.move_to(c, Zone::Exile);
+                    if game.obj(c).zone == Zone::Exile {
+                        game.exiled_for_source.push((source.0, source.1, c));
+                    }
                 }
             }
             EffectDef::CantBeBlockedByCreaturesSourceEffect { filter, .. } => {
@@ -34017,6 +34215,13 @@ fn combat_damage(game: &mut Game, d: &mut dyn Decider, first: bool) {
             let by_toughness = game.any_static(|game, src, e| match e {
                 EffectDef::CombatDamageByToughnessSourceEffect { .. } => src == *o,
                 EffectDef::CombatDamageByToughnessAttachedEffect => game.attached(src) == Some(*o),
+                EffectDef::CombatDamageByToughnessAllEffect => game.has_type(*o, CardType::Creature),
+                EffectDef::ConditionalContinuousEffect { effect, condition }
+                    if matches!(**effect, EffectDef::CombatDamageByToughnessAllEffect) =>
+                {
+                    game.has_type(*o, CardType::Creature)
+                        && game.condition_holds(Some(condition), game.obj(src).controller, src)
+                }
                 // "as long as enchanted creature has vigilance, it assigns …" (Solid Footing, Bark of Doran)
                 EffectDef::ConditionalContinuousEffect { effect, condition }
                     if matches!(**effect, EffectDef::CombatDamageByToughnessAttachedEffect) =>

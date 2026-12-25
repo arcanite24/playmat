@@ -2998,6 +2998,16 @@ impl Game {
                         _ => true,
                     }
             }),
+            Pred::CombatDamagedPlayerThisTurn { who } => self.combat_damaged_players.iter().any(|(s, p)| {
+                *s == id
+                    && match who.as_str() {
+                        "you" => *p == you,
+                        "opponent" => *p != you,
+                        _ => true,
+                    }
+            }),
+            Pred::ManaValueParity { even } => (o.def.mana_value() % 2 == 0) == *even,
+            Pred::ControlledFromStartOfTurn => !o.sick,
             Pred::Blocking => !o.blocking.is_empty(),
             Pred::Blocked => o.attacking.is_some() && o.blocked,
             Pred::ManaSpent { cmp, n } => cmp.holds(o.mana_spent as i32, *n),
@@ -4921,6 +4931,38 @@ impl Game {
                 Value::OpponentsLostLife => {
                     (0..self.seats()).filter(|p| *p != you && self.player(*p).life_lost > 0).count() as i32
                 }
+                Value::OpponentLifeLost => {
+                    (0..self.seats()).filter(|p| *p != you).map(|p| self.player(p).life_lost).max().unwrap_or(0)
+                }
+                Value::CountersOnPermanents { counter, filter } => self
+                    .battlefield
+                    .iter()
+                    .filter(|id| self.filter_matches(filter, you, Some(source), **id))
+                    .map(|id| self.obj(*id).counter(counter).max(0))
+                    .sum(),
+                Value::TargetPlayerGraveyardCards { filter } => {
+                    match self.resolving_item.as_ref().and_then(|i| i.targets.first()?.first().copied()) {
+                        Some(Target::Player(p)) => self
+                            .player(p)
+                            .graveyard
+                            .iter()
+                            .filter(|id| self.filter_matches(filter, you, Some(source), **id))
+                            .count() as i32,
+                        _ => 0,
+                    }
+                }
+                Value::Max { a, b } => self.value(a, you, source, x).max(self.value(b, you, source, x)),
+                Value::ManaInPool { color } => {
+                    let pool = &self.player(you).mana_pool;
+                    match color {
+                        Some(crate::card::Color::W) => pool.colored[0] as i32,
+                        Some(crate::card::Color::U) => pool.colored[1] as i32,
+                        Some(crate::card::Color::B) => pool.colored[2] as i32,
+                        Some(crate::card::Color::R) => pool.colored[3] as i32,
+                        Some(crate::card::Color::G) => pool.colored[4] as i32,
+                        None => pool.colorless as i32,
+                    }
+                }
                 Value::CardsInGraveyard { filter, all } => (0..self.seats())
                     .filter(|s| *all || *s == you)
                     .flat_map(|s| self.player(s).graveyard.iter())
@@ -5544,8 +5586,23 @@ impl Game {
             Condition::SourceEnteredThisTurn => self.obj(source).entered_turn == self.turn,
             Condition::StartingTown => self.active == Some(you) && self.turn.div_ceil(self.seats() as u32) <= 3,
             Condition::LifeCompare { who, cmp, n } => (0..self.seats())
-                .filter(|s| if who == "you" { *s == you } else { *s != you })
+                .filter(|s| {
+                    if who == "active" {
+                        self.active == Some(*s)
+                    } else if who == "you" {
+                        *s == you
+                    } else {
+                        *s != you
+                    }
+                })
                 .any(|s| cmp.holds(self.player(s).life, *n)),
+            Condition::Suspended => self.obj(source).suspended && self.obj(source).zone == Zone::Exile,
+            Condition::TopLibraryCardType { card_type } => {
+                self.player(you).library.first().is_some_and(|c| self.has_type(*c, *card_type))
+            }
+            Condition::EachPlayerCardsInHand { cmp, n } => {
+                (0..self.seats()).all(|s| cmp.holds(self.player(s).hand.len() as i32, *n))
+            }
             Condition::Permanents { filter, cmp, n, all } => {
                 let count = self
                     .battlefield
