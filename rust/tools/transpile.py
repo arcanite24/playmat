@@ -2273,6 +2273,8 @@ class Translator:
             if len(pa) == 2 and re.fullmatch(r'\d+', pa[1].strip()):
                 return {'v': 'times', 'of': {'v': 'target_player_permanents', 'filter': self.filter(pa[0])},
                         'n': int(pa[1].strip())}
+        if arg == 'OfficiousInterrogationCount.instance':
+            return {'v': 'targeted_players_creature_count'}
         # (`TargetManaValue.CARD` since the 23 Nov upstream merge: the first target card's own mana value, Reanimate)
         if arg in ('TargetManaValue.instance', 'TargetManaValue.CARD', 'TargetManaValue.CREATURE'):
             return {'v': 'target_mana_value'}
@@ -8535,6 +8537,15 @@ class Translator:
             return {'class': cls}
         if cls == 'SimpleStaticAbility' and args == ['Zone.HAND', 'new DiscardOntoBattlefieldEffect()']:
             args = args[1:]
+        if cls == 'SimpleStaticAbility' and args == ['Zone.HAND', 'new DodecapodEffect()']:
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'DiscardOntoBattlefieldWithCountersEffect',
+                                 'counter': {'name': '+1/+1', 'amount': 2}}]}
+        if cls == 'SimpleStaticAbility' and args == ['Zone.STACK', 'new KaerveksTorchCostIncreaseEffect()']:
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'StackSpellTargetTaxEffect', 'amount': 2}]}
+        if cls == 'SimpleStaticAbility' and args == ['Zone.STACK', 'new OfficiousInterrogationCostIncreasingEffect()']:
+            return {'class': 'StriveAbility', 'java': cls, 'cost': '{W}{U}'}
         if cls == 'SimpleStaticAbility' and len(args) == 2 and (args[0] in ('Zone.ALL', 'Zone.BATTLEFIELD', 'Zone.COMMAND') or (args[0] == 'Zone.STACK' and ('CantBeCounteredSourceEffect' in args[1] or 'CantBeCopiedSourceEffect' in args[1] or 'CascadeAbility' in args[1] or args[1].strip() == 'new BanefireCantCounterEffect()' or(self.vars.get(args[1].strip()) or {}).get('class') == 'CantBeCounteredSourceEffect' or ((self.vars.get(args[1].strip()) or {}).get('effect') or {}).get('class') == 'CantBeCounteredSourceEffect'))):
             args = args[1:]
         # "you may cast this from exile / your graveyard" (`Zone.EXILED`, `Zone.GRAVEYARD`): an as-though handler of
@@ -8547,7 +8558,8 @@ class Translator:
         elif cls == 'SimpleStaticAbility' and len(args) == 2 and args[0].strip() == 'Zone.GRAVEYARD':
             eff = self.effect(args[1])
             inner = eff.get('effect') if eff.get('class') == 'ConditionalContinuousEffect' else eff
-            if isinstance(inner, dict) and inner.get('class') in ('GainAbilityControlledEffect', 'GainAbilityAllEffect'):
+            if isinstance(inner, dict) and inner.get('class') in (
+                    'GainAbilityControlledEffect', 'GainAbilityAllEffect', 'GraveyardGainFlashbackSourceEffect'):
                 return {'class': 'SimpleStaticAbility', 'java': cls, 'effects': [eff], 'graveyard': True}
         # "… as long as …. Otherwise, …" (`ConditionalContinuousEffect(effect, otherwise, condition, text)`): each
         # effect under its side of the condition
@@ -10014,6 +10026,55 @@ class Translator:
         # (`CardUtil.castSpellWithAttributesForFree` over the hand)
         if cls == 'CastFromHandForFreeEffect' and n == 1:
             return {'class': cls, 'filter': self.filter(args[0])}
+        # Off-battlefield zone keyword-grant and static effects (Wave 19)
+        if cls == 'DregscapeSliverEffect' and n == 0:
+            return {'class': 'GrantUnearthInGraveyardEffect',
+                    'filter': [CREATURE, {'p': 'subtype', 's': 'Sliver'}], 'cost': '{2}'}
+        if cls == 'MishraTamerOfMakFawaEffect' and n == 0:
+            return {'class': 'GrantUnearthInGraveyardEffect',
+                    'filter': [type_pred('ARTIFACT')], 'cost': '{1}{B}{R}'}
+        if cls == 'SedrisTheTraitorKingEffect' and n == 0:
+            return {'class': 'GrantUnearthInGraveyardEffect',
+                    'filter': [CREATURE], 'cost': '{2}{B}'}
+        if cls == 'SolemnDoomguideEffect' and n == 0:
+            return {'class': 'GrantUnearthInGraveyardEffect',
+                    'filter': [CREATURE, {'p': 'or', 'xs': [
+                        {'p': 'subtype', 's': 'Cleric'}, {'p': 'subtype', 's': 'Rogue'},
+                        {'p': 'subtype', 's': 'Warrior'}, {'p': 'subtype', 's': 'Wizard'}]}],
+                    'cost': '{1}{B}'}
+        if cls == 'TectonicReformationEffect' and n == 0:
+            return {'class': 'GrantCyclingInHandEffect', 'filter': [type_pred('LAND')], 'cost': '{R}'}
+        if cls == 'HomingSliverEffect' and n == 0:
+            return {'class': 'GrantCyclingInHandEffect',
+                    'filter': [{'p': 'subtype', 's': 'Sliver'}], 'cost': '{3}',
+                    'search_filter': [{'p': 'subtype', 's': 'Sliver'}], 'all_players': True,
+                    'label': 'Slivercycling'}
+        if cls == 'JoGrantEffect' and n == 0:
+            return {'class': 'GrantCyclingInHandEffect',
+                    'filter': [{'p': 'or', 'xs': [type_pred('ARTIFACT'), {'p': 'supertype', 's': 'LEGENDARY'},
+                                                  {'p': 'subtype', 's': 'Saga'}]}],
+                    'cost': '{2}{W}'}
+        if cls == 'RhetTombMysticEffect' and n == 0:
+            return {'class': 'GrantCyclingInHandEffect', 'filter': [CREATURE], 'cost': '{1}{U}'}
+        if cls == 'FalkenrathGorgerEffect' and n == 0:
+            return {'class': 'GrantMadnessInHandEffect', 'filter': [CREATURE, {'p': 'subtype', 's': 'Vampire'}]}
+        if cls == 'MaelstromNexusGainCascadeFirstSpellEffect' and n == 0:
+            return {'class': 'GainAbilityFirstSpellEffect',
+                    'ability': {'class': 'CascadeAbility', 'rule': 'cascade'}, 'from_exile': False}
+        if cls == 'WildMagicSorcererGainCascadeFirstSpellCastFromExileEffect' and n == 0:
+            return {'class': 'GainAbilityFirstSpellEffect',
+                    'ability': {'class': 'CascadeAbility', 'rule': 'cascade'}, 'from_exile': True}
+        if cls == 'YidrisMaelstromWielderGainCascadeEffect' and n == 0:
+            return {'class': 'GainAbilityTurnSpellsEffect',
+                    'ability': {'class': 'CascadeAbility', 'rule': 'cascade'},
+                    'filter': [{'p': 'cast_from', 'zone': 'hand'}]}
+        if cls == 'MythUnboundCostReductionEffect' and n == 0:
+            return {'class': 'CommanderCostReductionPerCastEffect'}
+        if cls in ('YixlidJailerEffect', 'YixlidJailerRulesEffect') and n == 0:
+            return {'class': 'GraveyardCardsLoseAllAbilitiesEffect'}
+        if cls == 'GainAbilitySourceEffect' and n in (2, 3) and args[1].strip() == 'Duration.WhileInGraveyard' \
+                and (fm := re.fullmatch(r'new FlashbackAbility\(this,new ManaCostsImpl<>\("([^"]+)"\)\)', canonical(args[0]))):
+            return {'class': 'GraveyardGainFlashbackSourceEffect', 'cost': fm.group(1)}
         if cls == 'RollDiceEffect' and n == 1 and args[0].isdigit():
             return {'class': 'RollDiceEffect', 'sides': int(args[0])}
         if cls == 'GroundPounderEffect' and n == 0:
@@ -11793,6 +11854,9 @@ class Translator:
         # "whenever a spell or ability you control counters a spell" (`COUNTERED`, effect[, optional]: Baral)
         if cls == 'SpellCounteredControllerTriggeredAbility' and n in (1, 2):
             return out({'e': 'spell_countered_you'}, args[0], n == 2 and flag(args[1]))
+        # Myth Unbound: "Whenever your commander is put into the command zone from anywhere, draw a card."
+        if cls == 'MythUnboundTriggeredAbility' and n == 0:
+            return out({'e': 'commander_put_into_command_zone'}, 'new DrawCardSourceControllerEffect(1)')
         # Multani's Presence: "Whenever a spell you've cast is countered, draw a card."
         if cls == 'MultanisPresenceTriggeredAbility' and n == 0:
             return out({'e': 'your_spell_countered'}, 'new DrawCardSourceControllerEffect(1)')

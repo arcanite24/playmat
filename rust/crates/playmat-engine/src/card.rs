@@ -1639,6 +1639,8 @@ pub enum Trigger {
         #[serde(default)]
         who: String,
     },
+    /// your commander is put into the command zone from anywhere (`Myth Unbound`)
+    CommanderPutIntoCommandZone,
     /// you roll one or more dice (`OneOrMoreDiceRolledTriggeredAbility`)
     OneOrMoreDiceRolled {
         #[serde(default)]
@@ -2972,6 +2974,8 @@ pub enum Value {
     TargetPlayerPermanents {
         filter: Filter,
     },
+    /// total creatures controlled by all targeted players in target group 0 (`OfficiousInterrogationCount`)
+    TargetedPlayersCreatureCount,
     /// opponents who lost life this turn (`PlayerLostLifeWatcher`)
     OpponentsLostLife,
     /// maximum life lost by an opponent this turn (`OpponentLostLifeCondition`)
@@ -4173,6 +4177,58 @@ pub enum EffectDef {
     ArtistsTalentEffect {
         #[serde(default)]
         condition: Option<Condition>,
+    },
+    /// static: cards in your graveyard matching `filter` have unearth `cost` (`Dregscape Sliver`, `Mishra, Tamer of
+    /// Mak Fawa`, `Sedris, the Traitor King`, `Solemn Doomguide`)
+    GrantUnearthInGraveyardEffect {
+        filter: Filter,
+        cost: String,
+    },
+    /// static: cards in your hand (or each player's hand when `all_players`) matching `filter` have cycling (or
+    /// typecycling searching `search_filter`) `cost` (`Tectonic Reformation`, `Homing Sliver`, `Jo Grant`,
+    /// `Rhet-Tomb Mystic`)
+    GrantCyclingInHandEffect {
+        filter: Filter,
+        cost: String,
+        #[serde(default)]
+        search_filter: Option<Filter>,
+        #[serde(default)]
+        all_players: bool,
+        #[serde(default)]
+        label: String,
+    },
+    /// static: cards you own matching `filter` have madness equal to their mana cost (`Falkenrath Gorger`)
+    GrantMadnessInHandEffect {
+        filter: Filter,
+    },
+    /// static: the first spell you cast each turn (or from exile when `from_exile`) has `ability` (`Maelstrom Nexus`,
+    /// `Wild-Magic Sorcerer`)
+    GainAbilityFirstSpellEffect {
+        ability: Box<AbilityDef>,
+        #[serde(default)]
+        from_exile: bool,
+    },
+    /// one-shot: spells you cast matching `filter` this turn gain `ability` (`Yidris, Maelstrom Wielder`)
+    GainAbilityTurnSpellsEffect {
+        ability: Box<AbilityDef>,
+        #[serde(default)]
+        filter: Filter,
+    },
+    /// static in hand (`Zone.HAND`): discarded by an opponent's spell or ability, enters with `counter` (`Dodecapod`)
+    DiscardOntoBattlefieldWithCountersEffect {
+        counter: CounterDef,
+    },
+    /// static on stack (`Zone.STACK`): spells targeting this spell on the stack cost `{amount}` more (`Kaervek's Torch`)
+    StackSpellTargetTaxEffect {
+        amount: u32,
+    },
+    /// static: your commander costs `{1}` less to cast for each time it's been cast from the command zone (`Myth Unbound`)
+    CommanderCostReductionPerCastEffect,
+    /// static: cards in graveyards lose all abilities (`Yixlid Jailer`)
+    GraveyardCardsLoseAllAbilitiesEffect,
+    /// static: a card in your graveyard gains `ability` while in your graveyard (`Viral Spawning` flashback)
+    GraveyardGainFlashbackSourceEffect {
+        cost: String,
     },
     /// a static: the cards of the filter you own outside the battlefield (any card in exile) and the spells of it you
     /// control have the ability (`GainAbilityControlledSpellsEffect`: convoke, improvise, delve, lifelink, deathtouch)

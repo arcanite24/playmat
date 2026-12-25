@@ -100,7 +100,12 @@ pub fn prompt_view(game: &Game, seat: Seat, query: &Query) -> Option<Value> {
             let r = reference(game, *source);
             let mut choices = Map::new();
             for (n, k) in abilities.iter().enumerate() {
-                let rule = rules.get(*k).cloned().unwrap_or_default().replace("{this}", &name);
+                let rule = rules
+                    .get(*k)
+                    .cloned()
+                    .or_else(|| game.ability_at(*source, *k).and_then(|a| a.activated().map(|(r, ..)| r.to_string())))
+                    .unwrap_or_default()
+                    .replace("{this}", &name);
                 let spell =
                     matches!(game.obj(*source).def.abilities.get(*k), Some(crate::card::AbilityDef::SpellAbility));
                 let adventure = game.obj(*source).def.adventure.as_ref().filter(|_| rule.starts_with("Adventure "));

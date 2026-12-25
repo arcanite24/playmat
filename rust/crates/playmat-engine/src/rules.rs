@@ -426,6 +426,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 p.life_gained = 0;
                 p.spells_cast_last_turn = p.spells_cast;
                 p.spells_cast = 0;
+                p.first_spell_cast = None;
+                p.first_spell_from_exile = None;
                 p.instants_sorceries_cast = 0;
                 p.sacrificed = 0;
                 p.expended = 0;
@@ -2898,12 +2900,13 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                     out.extend(alternatives.into_iter().flatten().map(|k| (id, k, PlayKind::Other, None)));
                     // an aftermath card's right half (`h1`)
                     if o.zone == Zone::Graveyard
+                        && !game.graveyard_loses_abilities()
                         && def.aftermath
                         && game.flashback_def(id).is_some_and(|f| castable(game, seat, id, &f))
                     {
                         out.push((id, 1, PlayKind::RoomHalf, None));
                     }
-                    if o.zone == Zone::Graveyard {
+                    if o.zone == Zone::Graveyard && !game.graveyard_loses_abilities() {
                         if !def.aftermath {
                             for (k, f) in game.flashbacks(id) {
                                 if castable(game, seat, id, &f) {
@@ -3091,7 +3094,9 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
     {
         return Vec::new();
     }
-    if activations_forbidden(game, id) || o.zone == Zone::Graveyard && cant_cast_from(game, seat, id, true) {
+    if activations_forbidden(game, id)
+        || o.zone == Zone::Graveyard && (cant_cast_from(game, seat, id, true) || game.graveyard_loses_abilities())
+    {
         return Vec::new();
     }
     // Petrified Hamlet: (not mana abilities, which aren't asked here)
@@ -3102,8 +3107,9 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
     }) {
         return Vec::new();
     }
+    let extra = game.zone_granted_abilities(id);
     let mut out = Vec::new();
-    for (i, a) in o.def.abilities.iter().enumerate() {
+    for (i, a) in o.def.abilities.iter().chain(extra.iter()).enumerate() {
         // a Room's locked door: unlocked as a sorcery, paying its cost (the playable check counts conditional mana)
         if let AbilityDef::RoomUnlockAbility { .. } = a {
             if o.zone == Zone::Battlefield
@@ -4493,7 +4499,7 @@ fn more_than_meets_the_eye(game: &Game, seat: Seat, id: ObjId) -> Option<(usize,
 /// (`DisturbAbility.canActivate`)
 fn disturb(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef)> {
     let o = game.obj(id);
-    if o.zone != Zone::Graveyard || o.owner != seat {
+    if o.zone != Zone::Graveyard || o.owner != seat || game.graveyard_loses_abilities() {
         return None;
     }
     let (k, def) = o.def.disturb()?;
@@ -4712,7 +4718,7 @@ type ManaAbilities = Vec<(usize, Mana, ManaKind)>;
 /// Whether a graveyard mana ability (`GraveyardAnyColorManaAbility`) can be activated right now, excluding the card
 /// itself from paying its own mana cost.
 fn can_activate_gy_mana(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef) -> bool {
-    if !matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. }) {
+    if !matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. }) || game.graveyard_loses_abilities() {
         return false;
     }
     if CHECKING_MANA_COST.with(|f| f.borrow().contains(&id)) {
@@ -5034,31 +5040,33 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             out.push((*id, abilities));
         }
     }
-    for id in game.player(seat).graveyard.iter() {
-        if game.activating_mana_abilities.iter().any(|(s, _)| s == id)
-            || CHECKING_MANA_COST.with(|f| f.borrow().contains(id))
-        {
-            continue;
-        }
-        let abilities: Vec<(usize, Mana, ManaKind)> = game
-            .obj(*id)
-            .def
-            .abilities
-            .iter()
-            .enumerate()
-            .filter(|(_, a)| matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. }))
-            .filter(|(_, a)| {
-                a.mana_costs().iter().all(|c| match c {
-                    // `ManaCost` is checked by `pay_with_costly` (calling `can_pay_cost` here recurses back into
-                    // `mana_sources_with_kinds`)
-                    CostDef::ManaCost { .. } => true,
-                    _ => can_pay_cost(game, seat, *id, c),
+    if !game.graveyard_loses_abilities() {
+        for id in game.player(seat).graveyard.iter() {
+            if game.activating_mana_abilities.iter().any(|(s, _)| s == id)
+                || CHECKING_MANA_COST.with(|f| f.borrow().contains(id))
+            {
+                continue;
+            }
+            let abilities: Vec<(usize, Mana, ManaKind)> = game
+                .obj(*id)
+                .def
+                .abilities
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. }))
+                .filter(|(_, a)| {
+                    a.mana_costs().iter().all(|c| match c {
+                        // `ManaCost` is checked by `pay_with_costly` (calling `can_pay_cost` here recurses back into
+                        // `mana_sources_with_kinds`)
+                        CostDef::ManaCost { .. } => true,
+                        _ => can_pay_cost(game, seat, *id, c),
+                    })
                 })
-            })
-            .filter_map(|(i, a)| a.mana().map(|m| (i, m, a.mana_kind())))
-            .collect();
-        if !abilities.is_empty() {
-            out.push((*id, abilities));
+                .filter_map(|(i, a)| a.mana().map(|m| (i, m, a.mana_kind())))
+                .collect();
+            if !abilities.is_empty() {
+                out.push((*id, abilities));
+            }
         }
     }
     out
@@ -6921,7 +6929,10 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
     let before = game.clone();
     // an aftermath card: its left half cast from hand, its right half from the graveyard (then exiled), the half
     // always asked (`a0`, `a1`)
-    if game.obj(id).def.aftermath && matches!(game.obj(id).zone, Zone::Hand | Zone::Graveyard) {
+    if game.obj(id).def.aftermath
+        && matches!(game.obj(id).zone, Zone::Hand | Zone::Graveyard)
+        && (game.obj(id).zone != Zone::Graveyard || !game.graveyard_loses_abilities())
+    {
         let full = game.obj(id).def.clone();
         let k = usize::from(game.obj(id).zone == Zone::Graveyard);
         let Some(half) = full.room.get(k).cloned() else { return };
@@ -6956,12 +6967,14 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         if !abilities.is_empty() {
             // the picker is suppressed only for one ability with mana in its cost (Cauldron Familiar's is shown)
             let index = if abilities.len() == 1
-                && (game.obj(id).def.abilities[abilities[0]]
-                    .activated()
+                && (game
+                    .ability_at(id, abilities[0])
+                    .as_ref()
+                    .and_then(|a| a.activated())
                     .is_some_and(|(_, _, _, costs, _)| ability_mana_cost(costs).mana_value() > 0)
                     || matches!(
-                        &game.obj(id).def.abilities[abilities[0]],
-                        AbilityDef::GraveyardAnyColorManaAbility { cost, .. } if ability_mana_cost(cost).mana_value() > 0
+                        game.obj(id).def.abilities.get(abilities[0]),
+                        Some(AbilityDef::GraveyardAnyColorManaAbility { cost, .. }) if ability_mana_cost(cost).mana_value() > 0
                     )) {
                 abilities[0]
             } else {
@@ -8917,9 +8930,17 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             let zcc = game.obj(spell).zcc;
             game.watch.cast_with_mount.push((spell, zcc));
         }
+        let cast_from_exile = game.obj(spell).cast_from == Some(Zone::Exile);
+        let spell_zcc = game.obj(spell).zcc;
         let p = game.player_mut(seat);
         p.flier_cast |= flier;
         p.spells_cast += 1;
+        if p.first_spell_cast.is_none() {
+            p.first_spell_cast = Some((spell, spell_zcc));
+        }
+        if cast_from_exile && p.first_spell_from_exile.is_none() {
+            p.first_spell_from_exile = Some((spell, spell_zcc));
+        }
         p.cast_this_game.push(def.name.clone());
         if !def.is(CardType::Creature) {
             p.noncreature_cast += 1;
@@ -9643,6 +9664,13 @@ fn modified_cost_of_inner(
                             reduce += *amount;
                         }
                     }
+                    if let EffectDef::CommanderCostReductionPerCastEffect = e {
+                        if s.controller == seat && game.obj(id).is_commander {
+                            let casts =
+                                game.player(seat).commander_casts.iter().find(|(c, _)| *c == id).map_or(0, |(_, n)| *n);
+                            reduce += casts;
+                        }
+                    }
                     if let EffectDef::SpellsCostReductionAllEffect { filter, amount } = e {
                         if face_matches(game, filter, seat, *src, id, face) {
                             reduce += *amount;
@@ -9706,6 +9734,24 @@ fn modified_cost_of_inner(
         }
     }
     // static handlers' (`card_statics.rs`), each kind after the engine's own
+    if let Some(casting) = game.stack.last().filter(|st| st.card == id && st.ability.is_none()) {
+        for item in game.stack.iter() {
+            if item.ability.is_some() || item.card == id {
+                continue;
+            }
+            if !casting.targets.iter().flatten().any(|t| *t == Target::Obj(item.card)) {
+                continue;
+            }
+            for a in &game.item_def(item).abilities {
+                let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+                for e in effects {
+                    if let EffectDef::StackSpellTargetTaxEffect { amount } = e {
+                        cost.generic += *amount;
+                    }
+                }
+            }
+        }
+    }
     for (you, amount, filter, who, src) in &game.cost_increases_until_turn {
         if Game::whose(who, *you, seat) && face_matches(game, filter, *you, *src, id, face) {
             cost.generic += *amount;
@@ -10423,8 +10469,16 @@ fn activate(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, index: 
 }
 
 fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, index: usize) -> bool {
-    let def = game.obj(id).def.clone();
-    let Some((rule, _, targets, costs, _)) = def.abilities[index].activated() else { return false };
+    let mut def = game.obj(id).def.clone();
+    let extra = game.zone_granted_abilities(id);
+    if !extra.is_empty() {
+        let mut owned = (*def).clone();
+        owned.abilities.extend(extra);
+        def = Arc::new(owned);
+    }
+    let Some((rule, _, targets, costs, _)) = def.abilities.get(index).and_then(|a| a.activated()) else {
+        return false;
+    };
     let zcc = game.obj(id).zcc;
     let attached = game.obj(id).granted_attachments.iter().find(|(k, _, _)| *k == index).map(|&(_, s, z)| (s, z));
     // (a permanent's ability whose cost exiles it: `getPermanentOrLKIBattlefield` still finds it, as it was)
@@ -13428,15 +13482,27 @@ fn discard_card(game: &mut Game, seat: Seat, c: ObjId) {
     // `DiscardOntoBattlefieldEffect` (a static ability in the hand): discarded by a spell or ability an opponent
     // controls (the stack object resolving, `getStackObject(event.getSourceId())`), it goes onto the battlefield
     // under its owner's control instead (`owner.moveCards(card, BATTLEFIELD)`: nothing to ask as these enter)
-    let onto_battlefield = game.obj(c).zone == Zone::Hand
-        && game.obj(c).def.abilities.iter().any(|a| {
-            matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
-                if effects.iter().any(|e| matches!(e, EffectDef::DiscardOntoBattlefieldEffect)))
-        })
-        && game.resolving_item.as_ref().is_some_and(|i| i.controller != seat);
-    if onto_battlefield {
+    let onto_bf_counters =
+        if game.obj(c).zone == Zone::Hand && game.resolving_item.as_ref().is_some_and(|i| i.controller != seat) {
+            game.obj(c).def.abilities.iter().find_map(|a| {
+                let AbilityDef::SimpleStaticAbility { effects, .. } = a else { return None };
+                effects.iter().find_map(|e| match e {
+                    EffectDef::DiscardOntoBattlefieldEffect => Some(None),
+                    EffectDef::DiscardOntoBattlefieldWithCountersEffect { counter } => Some(Some(counter.clone())),
+                    _ => None,
+                })
+            })
+        } else {
+            None
+        };
+    if let Some(ctr) = onto_bf_counters {
         let owner = game.obj(c).owner;
         enter_battlefield(game, &mut crate::decide::Passer, c, owner, false);
+        if let Some(counter) = ctr {
+            if game.obj(c).zone == Zone::Battlefield {
+                add_counters_by(game, c, &counter.name, counter.amount, Some(owner));
+            }
+        }
         return;
     }
     let by_opponent = game.resolving_item.as_ref().is_some_and(|i| i.controller != seat);
@@ -22735,6 +22801,9 @@ fn apply_each_effect(
                 };
                 game.next_spell_grants.push((who, source.0, (**ability).clone(), filter.clone()));
             }
+            EffectDef::GainAbilityTurnSpellsEffect { ability, filter } => {
+                game.turn_spell_grants.push((controller, source.0, (**ability).clone(), filter.clone()));
+            }
             EffectDef::TimeTravelEffect => {
                 let mut candidates: Vec<ObjId> = game
                     .battlefield
@@ -28847,7 +28916,16 @@ fn apply_each_effect(
             | EffectDef::CantBeBlockedByMoreThanOneSourceEffect
             | EffectDef::CantBlockCreaturesSourceEffect { .. }
             | EffectDef::CantAttackIfDefenderControlsPermanent { .. }
-            | EffectDef::SetBasePowerToughnessAttachedEffect { .. } => {}
+            | EffectDef::SetBasePowerToughnessAttachedEffect { .. }
+            | EffectDef::GrantUnearthInGraveyardEffect { .. }
+            | EffectDef::GrantCyclingInHandEffect { .. }
+            | EffectDef::GrantMadnessInHandEffect { .. }
+            | EffectDef::GainAbilityFirstSpellEffect { .. }
+            | EffectDef::DiscardOntoBattlefieldWithCountersEffect { .. }
+            | EffectDef::StackSpellTargetTaxEffect { .. }
+            | EffectDef::CommanderCostReductionPerCastEffect
+            | EffectDef::GraveyardCardsLoseAllAbilitiesEffect
+            | EffectDef::GraveyardGainFlashbackSourceEffect { .. } => {}
             EffectDef::PayCostToAttackBlockEffect {
                 attack,
                 block,
@@ -38417,6 +38495,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.eot_spell_reductions.clear();
     game.redirect_from_source.clear();
     game.next_spell_grants.clear();
+    game.turn_spell_grants.clear();
     end_control(game, true);
     game.must_block_from.clear();
     game.skip_combat.retain(|(_, eot)| !*eot);

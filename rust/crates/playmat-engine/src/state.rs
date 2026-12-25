@@ -727,6 +727,10 @@ pub struct Player {
     pub life_gained: i32,
     /// spells they cast this turn, and how many of them were instants or sorceries
     pub spells_cast: u32,
+    /// first spell they cast this turn `(id, zcc)` (`FirstSpellCastThisTurnWatcher`: Maelstrom Nexus)
+    pub first_spell_cast: Option<(ObjId, u32)>,
+    /// first spell they cast from exile this turn `(id, zcc)` (`WildMagicSorcererWatcher`: Wild-Magic Sorcerer)
+    pub first_spell_from_exile: Option<(ObjId, u32)>,
     pub instants_sorceries_cast: u32,
     /// the names of the spells they cast this game, in order (`ApproachOfTheSecondSunWatcher`)
     pub cast_this_game: Vec<String>,
@@ -1370,6 +1374,8 @@ pub struct Game {
     pub haunting: Vec<(ObjId, u32, ObjId, u32)>,
     /// `NextSpellCastHasAbilityEffect`: (player, source, ability, filter), cleared on matching spell cast or cleanup
     pub next_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
+    /// `GainAbilityTurnSpellsEffect`: (player, source, ability, filter), cleared at cleanup (Yidris)
+    pub turn_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
     /// `EpicEffect`: spells copied at the beginning of that player's upkeep
     pub epic_spells: Vec<EpicSpell>,
     /// per-card game-scoped watcher counters (`get_game_watch` / `inc_game_watch`)
@@ -2136,6 +2142,7 @@ impl Game {
             when_dies_perm: Vec::new(),
             haunting: Vec::new(),
             next_spell_grants: Vec::new(),
+            turn_spell_grants: Vec::new(),
             epic_spells: Vec::new(),
             game_watch: Vec::new(),
             at_next_upkeep: Vec::new(),
@@ -3778,6 +3785,16 @@ impl Game {
                             push_grant(ability, &mut out);
                         }
                     }
+                    if let EffectDef::GainAbilityFirstSpellEffect { ability, from_exile } = e {
+                        let first = if *from_exile {
+                            self.player(seat).first_spell_from_exile
+                        } else {
+                            self.player(seat).first_spell_cast
+                        };
+                        if o.zone == Zone::Stack && o.controller == seat && first == Some((id, o.zcc)) {
+                            push_grant(ability, &mut out);
+                        }
+                    }
                 }
             }
         }
@@ -3791,8 +3808,123 @@ impl Game {
                 push_grant(ability, &mut out);
             }
         }
+        for (seat, src, ability, filter) in &self.turn_spell_grants {
+            if o.zone == Zone::Stack && o.controller == *seat && self.filter_matches(filter, *seat, Some(*src), id) {
+                push_grant(ability, &mut out);
+            }
+        }
         SPELL_GRANTS_BUSY.with(|b| b.set(false));
         out
+    }
+
+    /// True while a static on the battlefield causes cards in graveyards to lose all abilities (`Yixlid Jailer`)
+    pub fn graveyard_loses_abilities(&self) -> bool {
+        self.battlefield.iter().any(|src| {
+            self.obj(*src).def.abilities.iter().any(|a| {
+                matches!(
+                    a,
+                    AbilityDef::SimpleStaticAbility { effects, .. }
+                        if effects.iter().any(|e| matches!(e, EffectDef::GraveyardCardsLoseAllAbilitiesEffect))
+                )
+            })
+        })
+    }
+
+    /// Off-battlefield activated abilities granted to a card in hand or graveyard by battlefield statics
+    /// (unearth from `Dregscape Sliver`/`Mishra`/`Sedris`/`Solemn Doomguide`, cycling/typecycling from
+    /// `Tectonic Reformation`/`Homing Sliver`/`Jo Grant`/`Rhet-Tomb Mystic`).
+    pub fn zone_granted_abilities(&self, id: ObjId) -> Vec<AbilityDef> {
+        let o = self.obj(id);
+        let mut out = Vec::new();
+        match o.zone {
+            Zone::Graveyard => {
+                if self.graveyard_loses_abilities() {
+                    return out;
+                }
+                for src in self.battlefield.iter() {
+                    let s = self.obj(*src);
+                    if s.controller != o.owner {
+                        continue;
+                    }
+                    for a in &s.def.abilities {
+                        let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+                        for e in effects {
+                            if let EffectDef::GrantUnearthInGraveyardEffect { filter, cost } = e {
+                                if self.filter_matches(filter, s.controller, Some(*src), id) {
+                                    out.push(AbilityDef::GraveyardActivatedAbility {
+                                        effects: vec![EffectDef::UnearthEffect],
+                                        cost: vec![crate::card::CostDef::ManaCost { cost: cost.clone() }],
+                                        targets: Vec::new(),
+                                        rule: format!("Unearth {cost}"),
+                                        sorcery: true,
+                                        condition: None,
+                                        zones: Vec::new(),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Zone::Hand => {
+                for src in self.battlefield.iter() {
+                    let s = self.obj(*src);
+                    for a in &s.def.abilities {
+                        let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+                        for e in effects {
+                            if let EffectDef::GrantCyclingInHandEffect {
+                                filter,
+                                cost,
+                                search_filter,
+                                all_players,
+                                label,
+                            } = e
+                            {
+                                if (*all_players || s.controller == o.owner)
+                                    && self.filter_matches(filter, o.owner, Some(*src), id)
+                                {
+                                    let eff = match search_filter {
+                                        Some(sf) => EffectDef::SearchLibraryEffect {
+                                            filter: sf.clone(),
+                                            min: 1,
+                                            max: 1,
+                                            to: crate::card::PutCards::Hand,
+                                            optional: false,
+                                            target_controller: false,
+                                        },
+                                        None => EffectDef::DrawCardSourceControllerEffect {
+                                            amount: crate::card::Amount::Fixed(1),
+                                        },
+                                    };
+                                    let kind = if label.is_empty() { "Cycling" } else { label.as_str() };
+                                    out.push(AbilityDef::CyclingAbility {
+                                        effects: vec![eff],
+                                        cost: vec![
+                                            crate::card::CostDef::ManaCost { cost: cost.clone() },
+                                            crate::card::CostDef::DiscardSourceCost,
+                                        ],
+                                        targets: Vec::new(),
+                                        rule: format!("{kind} {cost}"),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+        out
+    }
+
+    /// Look up an ability of `id` by index, including any off-battlefield `zone_granted_abilities`
+    pub fn ability_at(&self, id: ObjId, index: usize) -> Option<AbilityDef> {
+        let o = self.obj(id);
+        if let Some(a) = o.def.abilities.get(index) {
+            return Some(a.clone());
+        }
+        let extra = self.zone_granted_abilities(id);
+        extra.get(index.saturating_sub(o.def.abilities.len())).cloned()
     }
 
     /// A card's own abilities and what `spell_grants` gives it (`Card.getAbilities(game)`)
@@ -4048,6 +4180,9 @@ impl Game {
         let mut fired = Vec::new();
         for src in sources {
             let o = self.obj(src);
+            if o.zone == Zone::Graveyard && self.graveyard_loses_abilities() {
+                continue;
+            }
             // one that left in the same action: the abilities it had
             let lki = o.lki_def.as_ref().filter(|_| o.zone != Zone::Battlefield && self.lookback.contains(&src));
             // if a battlefield permanent lost all abilities (e.g. Humility), skip its base/printed abilities while
@@ -4775,6 +4910,9 @@ impl Game {
     pub fn flashbacks(&self, id: ObjId) -> Vec<(usize, CardDef)> {
         let o = self.obj(id);
         let mut out = Vec::new();
+        if o.zone == Zone::Graveyard && self.graveyard_loses_abilities() {
+            return out;
+        }
         if let Some(mut f) = o.def.flashback() {
             let k = o.def.abilities.iter().position(|a| matches!(a, AbilityDef::FlashbackAbility { .. }));
             if k.is_some_and(|idx| {
@@ -4816,6 +4954,23 @@ impl Game {
         if o.zone == Zone::Graveyard {
             let owner = o.owner;
             let mut granted: Vec<Option<String>> = Vec::new();
+            for a in &o.def.abilities {
+                let AbilityDef::SimpleStaticAbility { effects, graveyard: true, .. } = a else { continue };
+                for e in effects {
+                    let e = match e {
+                        EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                            if !self.condition_holds(Some(condition), owner, id) {
+                                continue;
+                            }
+                            &**effect
+                        }
+                        _ => e,
+                    };
+                    if let EffectDef::GraveyardGainFlashbackSourceEffect { cost } = e {
+                        granted.push(Some(cost.clone()));
+                    }
+                }
+            }
             self.any_static(|g, src, e| {
                 if let EffectDef::GraveyardFlashbackEffect { filter, cost, your_turn } = e {
                     if g.obj(src).controller == owner
@@ -5247,6 +5402,25 @@ impl Game {
                             .count() as i32,
                         _ => 0,
                     }
+                }
+                Value::TargetedPlayersCreatureCount => {
+                    self.resolving_item.as_ref().and_then(|i| i.targets.first()).map_or(0, |group| {
+                        group
+                            .iter()
+                            .filter_map(|t| match t {
+                                Target::Player(p) => Some(*p),
+                                _ => None,
+                            })
+                            .map(|p| {
+                                self.battlefield
+                                    .iter()
+                                    .filter(|id| {
+                                        self.obj(**id).controller == p && self.has_type(**id, CardType::Creature)
+                                    })
+                                    .count() as i32
+                            })
+                            .sum()
+                    })
                 }
                 Value::TargetManaValue => self
                     .resolving_item
@@ -6701,9 +6875,29 @@ impl Game {
         let zone = if from == Zone::Battlefield && self.obj(id).unearthed { Zone::Exile } else { zone };
         // madness (`MadnessReplacementEffect`): a card with madness going from a hand to a graveyard is exiled
         // instead, and its trigger fires (`MADNESS_CARD_EXILED`)
-        let madness = from == Zone::Hand
+        let own_madness = from == Zone::Hand
             && zone == Zone::Graveyard
             && self.obj(id).def.abilities.iter().any(|a| matches!(a, AbilityDef::MadnessAbility { .. }));
+        let granted_madness = !own_madness
+            && from == Zone::Hand
+            && zone == Zone::Graveyard
+            && !self.obj(id).def.cost.unpayable
+            && self.battlefield.iter().any(|src| {
+                let s = self.obj(*src);
+                s.controller == self.obj(id).owner
+                    && s.def.abilities.iter().any(|a| {
+                        matches!(
+                            a,
+                            AbilityDef::SimpleStaticAbility { effects, .. }
+                                if effects.iter().any(|e| matches!(
+                                    e,
+                                    EffectDef::GrantMadnessInHandEffect { filter }
+                                        if self.filter_matches(filter, s.controller, Some(*src), id)
+                                ))
+                        )
+                    })
+            });
+        let madness = own_madness || granted_madness;
         let zone = if madness { Zone::Exile } else { zone };
         // a disturb card's back face's "if this would be put into a graveyard from anywhere, exile it instead": the
         // back face's, on the battlefield or the stack; Java's card in a hand or library has both faces' abilities,
@@ -7693,14 +7887,47 @@ impl Game {
             self.watch.library_to_graveyard.push(owner);
         }
         if madness && self.obj(id).zone == Zone::Exile {
-            let fired = self.triggers([id], |_, src, _, t| src == id && matches!(t, Trigger::MadnessExiled));
-            self.pending.extend(fired);
+            if own_madness {
+                let fired = self.triggers([id], |_, src, _, t| src == id && matches!(t, Trigger::MadnessExiled));
+                self.pending.extend(fired);
+            } else if granted_madness {
+                let (cost, mut d, zcc, card_owner) = {
+                    let o = self.obj(id);
+                    (o.def.cost.text.clone(), (*o.def).clone(), o.zcc, o.owner)
+                };
+                let idx = d.abilities.len();
+                d.abilities.push(AbilityDef::TriggeredAbility {
+                    on: Trigger::MadnessExiled,
+                    effects: vec![EffectDef::MadnessCastEffect { cost: cost.clone(), life: 0 }],
+                    targets: Vec::new(),
+                    optional: false,
+                    condition: None,
+                    trigger_condition: None,
+                    set_target_pointer: false,
+                    set_target_pointer_player: false,
+                    limit_per_turn: None,
+                    once_each_turn: false,
+                    modes: Vec::new(),
+                    mode_count: None,
+                    that_player_controls: false,
+                    that_player_name: None,
+                    that_player_owned: false,
+                    check: None,
+                    rule: format!("Madness {cost}"),
+                });
+                self.pending.push(StackItem {
+                    ability: Some((idx, zcc)),
+                    def: Some(Arc::new(d)),
+                    ..StackItem::spell(id, card_owner)
+                });
+            }
         }
         // "when this card is put into a graveyard from …" (`ZoneChangeTriggeredAbility` to the graveyard): the card
         // there triggers, with the batch's other triggers of this move
         if from != Zone::Graveyard
             && self.obj(id).zone == Zone::Graveyard
             && !self.obj(id).token
+            && (from == Zone::Battlefield || !self.graveyard_loses_abilities())
             && self
                 .obj(id)
                 .def
@@ -7935,6 +8162,16 @@ impl Game {
             } else {
                 self.obj_mut(id).commander_zone_pending = None;
             }
+        }
+        if from != Zone::Command
+            && self.obj(id).zone == Zone::Command
+            && !self.obj(id).token
+            && self.obj(id).is_commander
+        {
+            let sources = self.trigger_sources();
+            let fired = self
+                .triggers(sources, |_, _, you, t| matches!(t, Trigger::CommanderPutIntoCommandZone) && you == owner);
+            self.pending.extend(fired);
         }
     }
 }
