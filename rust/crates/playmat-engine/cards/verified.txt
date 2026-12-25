@@ -206,6 +206,7 @@ Adeliz, the Cinder Wind
 Adept Watershaper
 Adewale, Breaker of Chains
 Adherent of Hope
+Admiral Ackbar
 Admiral Beckett Brass
 Admiral Brass, Unsinkable
 Admiral's Order
@@ -720,6 +721,7 @@ Amulet of Unmaking
 Amulet of Vigor
 Amy Rose
 An Offer You Can't Refuse
+An Unearthly Child
 An Unexpected Party
 An-Havva Constable
 An-Havva Inn
@@ -1030,6 +1032,7 @@ Aragorn and Arwen, Wed
 Aragorn, Hornburg Hero
 Aragorn, King of Gondor
 Aragorn, the Uniter
+Arahbo, Roar of the World
 Arahbo, the First Fang
 Arana, Heart of the Spider
 Arashi, the Sky Asunder
@@ -1585,6 +1588,7 @@ Aurora Eidolon
 Aurora Griffin
 Aurora Phoenix
 Auroral Procession
+Aurra Sing, Bane of Jedi
 Auspicious Ancestor
 Auspicious Arrival
 Auspicious Starrix
@@ -1743,6 +1747,7 @@ Azlask, the Swelling Scourge
 Azog, Moria's Ruin
 Azor's Elocutors
 Azor's Gateway
+Azor, the Lawbringer
 Azorius Arrester
 Azorius Chancery
 Azorius Charm
@@ -2223,6 +2228,7 @@ Belbe's Portal
 Belbe, Corrupted Observer
 Beledros Witherbloom
 Belfry Spirit
+Belisarius Cawl
 Belladonna Took
 Belle of the Brawl
 Belligerent Brontodon
@@ -2248,6 +2254,7 @@ Belonging
 Beloved Beggar
 Beloved Chaplain
 Beloved Princess
+Belt of Giant Strength
 Beluna Grandsquall
 Beluna's Gatekeeper
 Ben Solo
@@ -2379,6 +2386,7 @@ Bioengineered Future
 Bioessence Hydra
 Biogenic Ooze
 Biogenic Upgrade
+Biolume Egg
 Biomantic Mastery
 Biomass Mutation
 Biomathematician
@@ -2623,6 +2631,7 @@ Blinding Powder
 Blinding Radiance
 Blinding Souleater
 Blinding Spray
+Blink
 Blink Dog
 Blink of an Eye
 Blinking Spirit
@@ -3130,6 +3139,7 @@ Bounty of the Luxa
 Bovine Intervention
 Bow of Nylea
 Bower Passage
+Box of Free-Range Goblins
 Brace for Impact
 Brackish Blunder
 Brackish Trudge
@@ -3155,6 +3165,7 @@ Brainstealer Dragon
 Brainstone
 Brainstorm
 Brainsurge
+Brainwash
 Brallin, Skyshark Rider
 Bramble Armor
 Bramble Creeper
@@ -6295,6 +6306,7 @@ Deity of Scars
 Deja Vu
 Delay
 Delay Tactic
+Delayed Blast Fireball
 Delaying Shield
 Delete
 Deliberate
@@ -6561,6 +6573,7 @@ Diamond Mare
 Diamond Pick-Axe
 Diamond Valley
 Diamond Weapon
+Diaochan, Artful Beauty
 Diary of Dreams
 Dichotomancy
 Dictate of Erebos
@@ -8253,6 +8266,7 @@ Esper Sojourners
 Esper Stormblade
 Espers to Magicite
 Esperzoa
+Esquire of the King
 Essence Anchor
 Essence Backlash
 Essence Burn
@@ -8322,6 +8336,7 @@ Ethereal Investigator
 Ethereal Whiskergill
 Etherium Abomination
 Etherium Astrolabe
+Etherium Pteramander
 Etherium Sculptor
 Etherium Spinner
 Etherium-Horn Sorcerer
@@ -9422,6 +9437,7 @@ Flitterstep Eidolon
 Flitterwing Nuisance
 Flitting Guerrilla
 Flitwing, Lyev Detective
+Floating Shield
 Floating-Dream Zubera
 Flock Impostor
 Flock of Rabid Sheep
@@ -10469,6 +10485,7 @@ Gift of Strands
 Gift of Strength
 Gift of Tusks
 Gift of Wrath
+Gift of the Deity
 Gift of the Gargantuan
 Gift of the Viper
 Gift of the Woods
@@ -10490,6 +10507,7 @@ Gilanra, Caller of Wirewood
 Gild
 Gilded Assault Cart
 Gilded Cerodon
+Gilded Drake
 Gilded Ghoda
 Gilded Goose
 Gilded Light
@@ -10861,6 +10879,7 @@ Goblin Medics
 Goblin Morningstar
 Goblin Motivator
 Goblin Mountaineer
+Goblin Mutant
 Goblin Negotiation
 Goblin Offensive
 Goblin Oriflamme
@@ -11812,6 +11831,7 @@ Harvest Gwyllion
 Harvest Hand
 Harvest Pyre
 Harvest Season
+Harvest Wurm
 Harvester Druid
 Harvester Troll
 Harvester of Misery
@@ -12968,6 +12988,7 @@ In Garruk's Wake
 In Oketra's Name
 In Search of Greatness
 In Thrall to the Pit
+In Too Deep
 In the Darkness Bind Them
 In the Eye of Chaos
 In the Pale Moonlight
@@ -13643,6 +13664,7 @@ Jawbone Skulkin
 Jaws of Defeat
 Jaws of Stone
 Jaxis, the Troublemaker
+Jaya Ballard
 Jaya Ballard, Task Mage
 Jaya's Firenado
 Jaya's Greeting
@@ -13963,6 +13985,7 @@ Kami of Empty Graves
 Kami of False Hope
 Kami of Fire's Roar
 Kami of Industry
+Kami of Jealous Thirst
 Kami of Lunacy
 Kami of Old Stone
 Kami of Restless Shadows
@@ -14372,6 +14395,7 @@ Kithkin Rabble
 Kithkin Shielddare
 Kithkin Spellduster
 Kithkin Zealot
+Kithkin Zephyrnaut
 Kitnap
 Kitsa, Otterball Elite
 Kitsune Ace
@@ -14701,6 +14725,7 @@ Kykar, Wind's Fury
 Kykar, Zephyr Awakener
 Kyler, Sigardian Emissary
 Kylo Ren
+Kylox's Voltstrider
 Kynaios and Tiro of Meletis
 Kyodai, Soul of Kamigawa
 Kyoki, Sanity's Eclipse
@@ -15113,6 +15138,7 @@ Life Insurance
 Life Matrix
 Life and Limb
 Life from the Loam
+Life of Toshiro Umezawa
 Life of the Party
 Life's Finale
 Life's Legacy
@@ -15451,6 +15477,7 @@ Lord Windgrace
 Lord Xander, the Collector
 Lord of Atlantis
 Lord of Change
+Lord of Extinction
 Lord of Shatterskull Pass
 Lord of Tresserhorn
 Lord of the Accursed
@@ -15807,6 +15834,7 @@ Magnigoth Treefolk
 Magnivore
 Magnus the Red
 Magosi, the Waterveil
+Magus of the Arena
 Magus of the Balance
 Magus of the Bazaar
 Magus of the Bridge
@@ -15928,6 +15956,7 @@ Mana Sculpt
 Mana Seism
 Mana Severance
 Mana Short
+Mana Skimmer
 Mana Tithe
 Mana Vapors
 Mana Vault
@@ -16130,6 +16159,7 @@ Martyred Rusalka
 Martyrs of Korlis
 Martyrs' Tomb
 Marut
+Marvel Boy, Noh-Varr
 Marvelous Melee
 Marvin, Murderous Mimic
 Marwyn, the Clearcutter
@@ -16739,6 +16769,7 @@ Mire in Misery
 Mire's Grasp
 Mire's Malice
 Mire's Toll
+Mirelurk Queen
 Miren, the Moaning Well
 Miriam, Herd Whisperer
 Mirko Vosk, Mind Drinker
@@ -16809,6 +16840,7 @@ Mise
 Misers' Cage
 Misery Charm
 Misery's Shadow
+Misfortune
 Misfortune Teller
 Misfortune's Gain
 Misguided Rage
@@ -16981,6 +17013,7 @@ Mole Man, Moloid Master
 Mole Module
 Mole Worms
 Molecular Modifier
+Molecule Man
 Molimo, Maro-Sorcerer
 Molly Hayes, Runaway
 Molt Tender
@@ -17253,6 +17286,7 @@ Mox Poison
 Mox Ruby
 Mox Sapphire
 Mox Tantalite
+Mr. Foxglove
 Mr. Orfeo, the Boulder
 Mr. Spock, Science Officer
 Ms. Bumbleflower
@@ -18078,6 +18112,7 @@ Noxious Toad
 Noxious Vapors
 Noyan Dar, Roil Shaper
 Nucklavee
+Nuclear Fallout
 Nuisance Engine
 Nuka-Cola Vending Machine
 Null Brooch
@@ -18233,6 +18268,7 @@ Obsidian Fireheart
 Obsidian Giant
 Obsidian Obelisk
 Obstinate Baloth
+Obstinate Familiar
 Obstinate Gargoyle
 Obuun, Mul Daya Ancestor
 Obyra's Attendants
@@ -18581,6 +18617,7 @@ Ori, Plate Stacker
 Origin Spellbomb
 Origin of Black Widow
 Origin of Captain America
+Origin of Iron Man
 Origin of Metalbending
 Origin of Spider-Man
 Origin of Thor
@@ -19817,6 +19854,7 @@ Prismari Charm
 Prismari Command
 Prismari Pianist
 Prismari Pledgemage
+Prismari, the Inspiration
 Prismatic Boon
 Prismatic Circle
 Prismatic Ending
@@ -20149,6 +20187,7 @@ Qarsi Deceiver
 Qarsi High Priest
 Qarsi Revenant
 Qarsi Sadist
+Qasali Ambusher
 Qasali Pridemage
 Qasali Slingers
 Qilin's Blessing
@@ -20510,6 +20549,7 @@ Rampaging Raptor
 Rampaging Rendhorn
 Rampaging Soulrager
 Rampaging Spiketail
+Rampaging War Mammoth
 Rampaging Yao Guai
 Rampant Elephant
 Rampant Frogantua
@@ -21015,6 +21055,7 @@ Rending Vines
 Rending Volley
 Renegade Bull
 Renegade Demon
+Renegade Doppelganger
 Renegade Firebrand
 Renegade Freighter
 Renegade Krasis
@@ -21994,6 +22035,7 @@ Saber Ants
 Saber-Tooth Moose-Lion
 Saberclaw Golem
 Sabertooth Alley Cat
+Sabertooth Cobra
 Sabertooth Mauler
 Sabertooth Nishoba
 Sabertooth Outrider
@@ -22478,6 +22520,7 @@ Scepter of Dominance
 Scepter of Empires
 Scepter of Fugue
 Scepter of Insight
+Sceptre of Eternal Glory
 Schema Thief
 Scheming Aspirant
 Scheming Silvertongue
@@ -22657,6 +22700,7 @@ Scuzzback Marauders
 Scuzzback Scrapper
 Scuzzback Scrounger
 Scythe Leopard
+Scythe Specter
 Scythe Tiger
 Scythe of the Wretched
 Scythecat Cub
@@ -24387,6 +24431,7 @@ Soratami Savant
 Soraya the Falconer
 Sorcerer of the Fang
 Sorcerer's Broom
+Sorcerer's Strongbox
 Sorcerer's Wand
 Sorceress Queen
 Sorceress's Schemes
@@ -24540,6 +24585,7 @@ Sparkcaster
 Sparkhunter Masticore
 Sparkmage Apprentice
 Sparkmage's Gambit
+Sparkshaper Visionary
 Sparksmith
 Sparkspitter
 Sparktongue Dragon
@@ -26055,6 +26101,7 @@ Symbiote Spawn
 Symbiotic Beast
 Symbiotic Deployment
 Symbiotic Elf
+Symbiotic Wurm
 Symbol of Unsummoning
 Symmetry Matrix
 Symmetry Sage
@@ -26319,6 +26366,7 @@ Tattoo Ward
 Tatyova, Benthic Druid
 Tatyova, Steward of Tides
 Taunt
+Taunt from the Rampart
 Taunting Arbormage
 Taunting Challenge
 Taunting Elf
@@ -26727,6 +26775,7 @@ The Book of Exalted Deeds
 The Book of Vile Darkness
 The Borg Queen
 The Boulder, Ready to Rumble
+The Brothers' War
 The Brute
 The Cabbage Merchant
 The Cauldron of Eternity
@@ -26795,6 +26844,7 @@ The Flame of Keld
 The Flesh Is Weak
 The Flood of Mars
 The Flux
+The Frightful Four
 The Fugitive Doctor
 The Gaffer
 The Ghoul, Gunslinger
@@ -26920,6 +26970,7 @@ The Spear of Leonidas
 The Speed Demon
 The Spirit Oasis
 The Spot's Portal
+The Spot, Living Portal
 The Squadron Sinister
 The Stasis Coffin
 The Stone Brain
@@ -27155,6 +27206,7 @@ Thranduil the Strategist
 Thranduil's Company
 Thranduil's Decree
 Thranduil, Sindarin Liege
+Thranduil, the Elvenking
 Thrash // Threat
 Thrash of Raptors
 Thrasher Brute
@@ -27377,6 +27429,7 @@ Time Bomb
 Time Ebb
 Time Elemental
 Time Out
+Time Reaper
 Time Reversal
 Time Sieve
 Time Spiral
@@ -27731,6 +27784,7 @@ Tranquil Path
 Tranquil Thicket
 Tranquility
 Tranquilize
+Transcendence
 Transcendent Archaic
 Transcendent Dragon
 Transcendent Envoy
@@ -28495,6 +28549,7 @@ Up the Beanstalk
 Updraft
 Updraft Elemental
 Upheaval
+Uphill Battle
 Upriser Renegade
 Uproot
 Upsilon-class Shuttle
@@ -28913,6 +28968,7 @@ Veteran Adventurer
 Veteran Armorer
 Veteran Armorsmith
 Veteran Beastrider
+Veteran Bodyguard
 Veteran Brawlers
 Veteran Cathar
 Veteran Cavalier
@@ -29718,6 +29774,7 @@ Wave Goodbye
 Wave of Indifference
 Wave of Reckoning
 Wave of Terror
+Wave of Vitriol
 Wave-Wing Elemental
 Wavebreak Hippocamp
 Wavecrash Triton
@@ -30338,6 +30395,7 @@ Wookiee Bounty Hunter
 Wookiee Raidleader
 Woolly Loxodon
 Woolly Mammoths
+Woolly Razorback
 Woolly Spider
 Woolly Thoctar
 Word of Binding
@@ -30454,6 +30512,7 @@ Wu Scout
 Wu Spy
 Wu Warship
 Wulfgar of Icewind Dale
+Wumpus Aberration
 Wurm's Tooth
 Wurmcalling
 Wurmcoil Engine
@@ -30532,6 +30591,7 @@ Yavimaya Wurm
 Yavimaya's Embrace
 Yavimaya, Cradle of Growth
 Yawgmoth Demon
+Yawgmoth's Agenda
 Yawgmoth's Bargain
 Yawgmoth's Edict
 Yawgmoth's Vile Offering
@@ -30551,6 +30611,7 @@ Yeva's Forcemage
 Yeva, Nature's Herald
 Yew Spirit
 Yggdrasil, Rebirth Engine
+Ygra, Eater of All
 Yip Yip!
 Yisan, the Wanderer Bard
 Yoke of the Damned
