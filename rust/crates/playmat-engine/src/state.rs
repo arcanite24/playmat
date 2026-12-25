@@ -3013,7 +3013,7 @@ impl Game {
                         _ => true,
                     }
             }),
-            Pred::ManaValueParity { even } => (o.def.mana_value() % 2 == 0) == *even,
+            Pred::ManaValueParity { even } => o.def.mana_value().is_multiple_of(2) == *even,
             Pred::ControlledFromStartOfTurn => !o.sick,
             Pred::MilledThisTurn => self.milled_this_turn.contains(&(id, o.zcc)),
             Pred::DefendingPlayerControls => {
