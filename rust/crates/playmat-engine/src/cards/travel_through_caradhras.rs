@@ -38,7 +38,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     if redhorn > 0 {
         let filter = Filter::of(vec![Pred::Type { t: CardType::Land }, Pred::Supertype { s: "BASIC".into() }]);
-        let chosen = search_library(game, d, you, &filter, 0, redhorn, cx.source_id())?;
+        // `TravelThroughCaradhras.java:83` uses `new TargetCardInLibrary(redhornPass, ...)` (`min == max == redhorn`).
+        let chosen = search_library(game, d, you, &filter, redhorn, redhorn, cx.source_id())?;
         if !chosen.is_empty() && !put_cards(game, d, you, &chosen, crate::card::PutCards::BattlefieldTapped) {
             return None;
         }

@@ -4,16 +4,12 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect(
-    "DonnieAndAprilAdorkableDuo.DonnieAndAprilAdorkableDuoEffect",
-    apply,
-)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::effect("DonnieAndAprilAdorkableDuo.DonnieAndAprilAdorkableDuoEffect", apply)];
 
 fn matches_card(game: &Game, c: ObjId) -> bool {
     let types = &game.obj(c).def.types;
-    types.contains(&CardType::Artifact)
-        || types.contains(&CardType::Instant)
-        || types.contains(&CardType::Sorcery)
+    types.contains(&CardType::Artifact) || types.contains(&CardType::Instant) || types.contains(&CardType::Sorcery)
 }
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -25,16 +21,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if eligible.is_empty() {
         return Some(());
     }
-    let chosen = choose_cards(
-        game,
-        d,
-        p,
-        &grave,
-        &eligible,
-        1,
-        1,
-        "artifact, instant, or sorcery card to return to your hand",
-    )?;
+    let rule = item_rule(game, cx.item);
+    let chosen = choose_cards(game, d, p, &grave, &eligible, 1, 1, &rule)?;
     if let Some(&card) = chosen.first() {
         if game.obj(card).zone == Zone::Graveyard {
             game.move_to(card, Zone::Hand);
