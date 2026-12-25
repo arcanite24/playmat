@@ -17497,6 +17497,7 @@ fn refresh_land_types(game: &mut Game) {
                                     **ability,
                                     AbilityDef::SimpleActivatedAbility { .. }
                                         | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                        | AbilityDef::LimitedTimesPerTurnActivatedAbility { .. }
                                         | AbilityDef::TriggeredAbility { .. }
                                 ) =>
                         {
