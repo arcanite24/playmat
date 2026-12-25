@@ -12,10 +12,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let opps: Vec<Seat> = game.opponents_of(you).into_iter().filter(|&p| !game.player(p).lost).collect();
     let mut chosen_all: Vec<ObjId> = Vec::new();
     for opp in opps {
-        let hand = game.player(opp).hand.clone();
-        let matching: Vec<ObjId> = hand
-            .iter()
-            .copied()
+        // Java uses `new TargetCard(0, Integer.MAX_VALUE, Zone.HAND, filter)` with `target.chooseTarget(...)`,
+        // which collects matching cards from all living players' hands in turn order and prompts in rounds.
+        let n = game.seats();
+        let matching: Vec<ObjId> = (0..n)
+            .map(|i| (opp + i) % n)
+            .filter(|&p| !game.player(p).lost)
+            .flat_map(|p| game.player(p).hand.iter().copied())
             .filter(|&c| {
                 game.has_type(c, CardType::Artifact)
                     || game.has_type(c, CardType::Creature)
@@ -23,7 +26,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                     || game.has_type(c, CardType::Land)
             })
             .collect();
-        let picked = choose_cards(game, d, opp, &hand, &matching, 0, usize::MAX, "put from hand to battlefield")?;
+        if matching.is_empty() {
+            continue;
+        }
+        let picked = choose_cards_rounds(game, d, opp, &matching, 0, usize::MAX)?;
         for c in picked {
             if !chosen_all.contains(&c) {
                 chosen_all.push(c);

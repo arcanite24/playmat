@@ -5,7 +5,7 @@ use super::*;
 
 pub const HANDLERS: &[Handler] = &[Handler::trigger(
     "MobMentality.MobMentalityTriggeredAbility",
-    "new AureliaTheLawAboveTriggeredAbility(new BoostEnchantedEffect(new AttackingCreatureCount(), StaticValue.get(0), Duration.EndOfTurn), 1)",
+    "new AureliaTheLawAboveTriggeredAbility(new BoostEnchantedEffect(new AttackingCreatureCount(), StaticValue.get(0), Duration.EndOfTurn), 0)",
     all_non_walls_attacking,
 )];
 

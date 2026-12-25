@@ -50,6 +50,7 @@ fn cast_up_to_free_instant_or_sorcery(
     mut cards: Vec<ObjId>,
     max: usize,
 ) -> Option<()> {
+    let max_cast = cards.len().min(max);
     let mut cast_count = 0;
     cards.retain(|&c| game.obj(c).zone != Zone::Stack);
     let castable = |game: &Game, cards: &[ObjId]| -> Vec<ObjId> {
@@ -82,17 +83,21 @@ fn cast_up_to_free_instant_or_sorcery(
                 }
             }
         }
+        // `CardUtil.castMultipleWithAttributeForFree`: `if (maxSpells == 1) { castSpellWithAttributesForFree(...); return; }`
+        if max == 1 {
+            break;
+        }
         cards.retain(|&c| game.obj(c).zone != Zone::Stack);
         if cards.is_empty() || castable(game, &cards).is_empty() {
             break;
         }
         if cast {
             cast_count += 1;
-            if cast_count >= max {
+            if cast_count >= max_cast {
                 break;
             }
         } else {
-            let message = format!("You can cast {} more spells for free. Continue casting?", max - cast_count);
+            let message = format!("You can cast {} more spells for free. Continue casting?", max_cast - cast_count);
             if !choose_use(game, d, you, &message)? {
                 break;
             }

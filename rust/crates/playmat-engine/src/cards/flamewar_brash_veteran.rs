@@ -37,6 +37,9 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .filter(|&c| game.obj(c).owner == controller && game.obj(c).counter("intel") > 0)
         .collect();
     for c in cards {
+        let o = game.obj_mut(c);
+        o.face_down = false;
+        o.exiled_face_down = false;
         game.move_to(c, Zone::Hand);
     }
     Some(())
