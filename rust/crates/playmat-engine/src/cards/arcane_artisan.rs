@@ -4,14 +4,17 @@
 
 use super::*;
 
+const EXILE_HANDLER: &str = "ArcaneArtisan.ArcaneArtisanExileEffect";
+
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("ArcaneArtisan.ArcaneArtisanCreateTokenEffect", apply),
     Handler::trigger(
         "ArcaneArtisan.ArcaneArtisanLeavesBattlefieldTriggeredAbility",
-        "new LeavesBattlefieldTriggeredAbility(new CreateDelayedTriggeredAbilityEffect(new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new ArcaneArtisanExileEffect())))",
+        "new LeavesBattlefieldTriggeredAbility(new ArcaneArtisanScheduleExileEffect())",
         any_batch,
     ),
-    Handler::effect("ArcaneArtisan.ArcaneArtisanExileEffect", exile_tokens),
+    Handler::effect("ArcaneArtisan.ArcaneArtisanScheduleExileEffect", schedule_exile),
+    Handler::effect(EXILE_HANDLER, exile_tokens),
 ];
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -36,15 +39,30 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return None;
     }
     let (src, src_zcc) = cx.source;
-    let added: Vec<ObjId> = game
-        .battlefield
-        .iter()
-        .copied()
-        .filter(|id| !before.contains(id) && game.obj(*id).token)
-        .collect();
+    let added: Vec<ObjId> =
+        game.battlefield.iter().copied().filter(|id| !before.contains(id) && game.obj(*id).token).collect();
     for tok in added {
         game.exiled_for_source.push((src, src_zcc, tok));
     }
+    Some(())
+}
+
+fn schedule_exile(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let eff: EffectDef =
+        serde_json::from_value(serde_json::json!({"class": "CardEffect", "handler": EXILE_HANDLER})).ok()?;
+    let delayed = crate::state::Delayed {
+        rule: "At the beginning of the next end step, exile all tokens created with {this}.".into(),
+        sacrifice: Vec::new(),
+        warp_exile: Vec::new(),
+        effects: vec![eff],
+        source_zcc: cx.source.1,
+        fixed: Vec::new(),
+        return_tapped: Vec::new(),
+        targets: Vec::new(),
+        condition: None,
+    };
+    game.at_next_end_step
+        .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), cx.controller()) });
     Some(())
 }
 

@@ -16,8 +16,9 @@ fn exile_and_schedule(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> O
     let mut fixed = Vec::new();
     if let Some(target) = cx.obj(0) {
         if game.obj(target).zone == Zone::Battlefield {
+            let is_token = game.obj(target).token;
             game.move_to(target, Zone::Exile);
-            if game.obj(target).zone == Zone::Exile {
+            if !is_token && game.obj(target).zone == Zone::Exile {
                 let zcc = game.obj(target).zcc;
                 game.obj_mut(target).exiled_with = Some(cx.source);
                 fixed.push((target, zcc));
@@ -38,15 +39,14 @@ fn exile_and_schedule(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> O
         targets: Vec::new(),
         condition: None,
     };
-    game.at_next_end_step
-        .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), you) });
+    game.at_next_end_step.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), you) });
     Some(())
 }
 
 fn return_and_counter(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let Some(card) = cx.obj(0) else { return Some(()) };
-    if game.obj(card).zone != Zone::Exile {
+    if game.obj(card).zone != Zone::Exile || game.obj(card).token {
         return Some(());
     }
     let owner = game.obj(card).owner;

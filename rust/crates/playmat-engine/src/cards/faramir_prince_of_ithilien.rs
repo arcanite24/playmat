@@ -31,7 +31,7 @@ fn schedule_choice(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Optio
     let src = cx.source_id();
     let src_zcc = cx.source.1;
     let delayed = Delayed {
-        rule: "At the beginning of that player's next end step, draw a card if they didn't attack you that turn; otherwise create three 1/1 white Human Soldier creature tokens.".into(),
+        rule: "At the beginning of its owners next end step, you draw a card if the chosen player didn't attack you that turn. Otherwise, create three 1/1 white Human Soldier creature tokens.".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![EffectDef::CardEffect {
@@ -47,8 +47,7 @@ fn schedule_choice(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Optio
         targets: Vec::new(),
         condition: None,
     };
-    game.at_next_end_step
-        .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, you) });
+    game.at_next_end_step.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, you) });
     Some(())
 }
 
@@ -57,11 +56,8 @@ fn resolve_delayed(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Optio
     let Some(opp) = cx.args.first().and_then(|s| s.parse::<Seat>().ok()) else {
         return Some(());
     };
-    let attacked_you = game
-        .watch
-        .attacked_players
-        .iter()
-        .any(|&(a, _, defender)| defender == you && game.obj(a).controller == opp);
+    let attacked_you =
+        game.watch.attacked_players.iter().any(|&(a, _, defender)| defender == you && game.obj(a).controller == opp);
     if attacked_you {
         if let Ok(soldier) = serde_json::from_value::<TokenDef>(serde_json::json!({
             "name": "Human Soldier Token",
