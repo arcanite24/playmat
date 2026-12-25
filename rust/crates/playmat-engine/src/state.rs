@@ -1598,6 +1598,8 @@ pub struct Game {
     /// paying a forage cost: its rule reads "forage" (no feel-bad word for the auto-choice)
     pub foraging: std::cell::Cell<bool>,
     pub cumulative_upkeep: std::cell::Cell<bool>,
+    /// recursion guard while computing enchanted creature's toughness for `Value::Snowblind`
+    pub snowblind_guard: std::cell::Cell<bool>,
     /// the mana spent on payments so far, by kind (WUBRG, colorless): a spell's colors spent are read from it
     pub spent_tally: [u32; 6],
     /// of `spent_tally`, the mana a Treasure made
@@ -2445,6 +2447,7 @@ impl Game {
             any_time: std::cell::Cell::new(false),
             foraging: std::cell::Cell::new(false),
             cumulative_upkeep: std::cell::Cell::new(false),
+            snowblind_guard: std::cell::Cell::new(false),
             spent_tally: [0; 6],
             spent_treasure: 0,
             spent_desert: 0,
@@ -6401,7 +6404,13 @@ impl Game {
                         })
                         .count() as i32;
                     if *is_y {
-                        -(x_val.min(self.power_toughness(c).1 - 1))
+                        if self.snowblind_guard.get() {
+                            return 0;
+                        }
+                        self.snowblind_guard.set(true);
+                        let t = self.power_toughness(c).1;
+                        self.snowblind_guard.set(false);
+                        -(x_val.min(t - 1))
                     } else {
                         -x_val
                     }
