@@ -2239,6 +2239,8 @@ class Translator:
             return {'v': 'x'}
         if arg == 'KaitoBaneOfNightmaresCount.instance':
             return {'v': 'opponents_lost_life'}
+        if arg == 'RavenousGigantotheriumAmount.instance':
+            return {'v': 'source_power'}
         if arg == 'PermanentsSacrificedThisTurnCount.YOU':
             return {'v': 'sacrificed_this_turn'}
         if arg == 'ZuberasDiedDynamicValue.instance':
@@ -3136,6 +3138,8 @@ class Translator:
         if cls == 'RevealSourceFromYourHandCost' and not args:
             return {'class': 'RevealSourceFromHandCost'}
         if cls in ('RevealTargetFromHandCost', 'ExileFromHandCost') and len(args) in (1, 2):
+            if (hv := self.vars.get(args[0].strip())) and isinstance(hv, dict) and 'hand_target' in hv:
+                args = ['new TargetCardInHand(' + hv['hand_target'] + ')'] + args[1:]
             set_x = False
             if len(args) == 2:
                 if cls != 'ExileFromHandCost' or args[1].strip() not in ('true', 'false'):
@@ -4692,7 +4696,7 @@ class Translator:
             # Scorching Lava: "that creature can't be regenerated this turn")
             if (inner.get('class') != 'DamageCantBePreventedEffect' or inner.get('duration') != 'EndOfTurn') \
                     and inner.get('class') not in ('DontUntapInControllersNextUntapStepTargetEffect',
-                                                   'CantRegenerateTargetEffect'):
+                                                   'CantRegenerateTargetEffect', 'CardStatic'):
                 raise Unsupported('effect ' + cls)
             return {'class': 'ConditionalOneShotEffect', 'effect': inner, 'condition': self.condition(l.group(1))}
         # a static "can't be countered" or "doesn't untap during your untap step" while a condition holds
@@ -5268,6 +5272,11 @@ class Translator:
             dur = canonical(args[0])
             if dur in ('Duration.EndOfCombat', 'Duration.EndOfTurn'):
                 return {'class': 'AssignNoCombatDamageSourceEffect', 'end_of_combat': dur == 'Duration.EndOfCombat'}
+        if cls == 'DisasterRadiusEffect' and not args:
+            return {'class': 'DamageAllEffect', 'amount': {'v': 'cost_revealed_mana_value'},
+                    'filter': [CREATURE, OPPONENT]}
+        if cls == 'LivingDestinyEffect' and not args:
+            return {'class': 'GainLifeEffect', 'amount': {'v': 'cost_revealed_mana_value'}}
         if cls == 'FlipSourceEffect' and len(args) == 1:
             tok_expr = args[0].strip()
             tok = None
@@ -5275,9 +5284,26 @@ class Translator:
                 tok = self.vars[tok_expr]
             elif (tm := re.fullmatch(r'new (\w+)\(\)', tok_expr)):
                 tcls = tm.group(1)
-                if getattr(self, 'source', None) and re.search(r'\bclass\s+' + re.escape(tcls) + r'\s+extends\s+TokenImpl\b', self.source):
+                if tcls == 'TokTokVolcanoBorn':
+                    tok = {
+                        'name': 'Tok-Tok, Volcano Born',
+                        'supertypes': ['LEGENDARY'],
+                        'types': ['CREATURE'],
+                        'colors': ['R'],
+                        'subtypes': ['Goblin', 'Shaman'],
+                        'power': 2,
+                        'toughness': 2,
+                        'abilities': [
+                            {'class': 'ProtectionAbility', 'filter': [{'p': 'color', 'c': 'R'}]},
+                            {'class': 'SimpleStaticAbility',
+                             'effects': [{'class': 'CardStatic', 'handler': 'AkkiLavarunner.TokTokVolcanoBornEffect'}],
+                             'rule': 'If a red source would deal damage to a player, it deals that much damage plus 1 to that player instead.'},
+                        ],
+                    }
+                elif getattr(self, 'source', None) and re.search(r'\bclass\s+' + re.escape(tcls) + r'\s+extends\s+TokenImpl\b', self.source):
                     raise Unsupported('effect FlipSourceEffect ' + tcls)
-                tok = token(tcls)
+                else:
+                    tok = token(tcls)
             elif tok_expr in getattr(self, 'sources', {}):
                 tok = self.creature_token(self.sources[tok_expr])
             elif tok_expr.startswith('new CreatureToken(') or re.fullmatch(r'\w+', tok_expr):
@@ -7128,6 +7154,10 @@ class Translator:
         if isinstance(obj, dict):
             return obj
         cls, args = obj
+        if cls == 'TargetPermanentSameController' and len(args) == 2 and re.fullmatch(r'\d+', args[0].strip()) \
+                and args[1].strip() == 'StaticFilters.FILTER_OPPONENTS_PERMANENT_CREATURES':
+            n = int(args[0].strip())
+            return {'class': 'TargetPermanent', 'filter': [CREATURE, OPPONENT], 'min': n, 'max': n}
         # a target class the card declares, written in Rust (`Handler::target`, card_handlers.py)
         if (h := card_handlers.target(self, cls, args)) is not None:
             return h
@@ -11704,12 +11734,14 @@ class Translator:
         if cls == 'Mode':
             args = self.new_expr(expr)[1]
             self.vars[var] = {'class': 'Mode', 'effects': [self.effect(a) for a in args], 'targets': []}
-        elif cls in EFFECTS or cls.endswith('Effect') or cls in ('DealtDamageToCreatureBySourceDies', 'AddContinuousEffectToGame', 'CantAttackIfDefenderControlsPermanent'):
+        elif cls in EFFECTS or re.search(r'Effect\d*$', cls) or cls in ('DealtDamageToCreatureBySourceDies', 'AddContinuousEffectToGame', 'CantAttackIfDefenderControlsPermanent'):
             self.vars[var] = self.effect(expr)
         elif cls.endswith('Cost'):
             self.vars[var] = self.cost(expr)
         elif cls == 'TargetCardInLibrary':
             self.vars[var] = {'library_target': self.library_target(expr)}
+        elif cls == 'TargetCardInHand' and len(obj[1]) == 1:
+            self.vars[var] = {'hand_target': obj[1][0].strip()}
         elif cls in TARGET_CLASSES or cls in PLAYER_TARGETS or cls in ('TargetPermanentOrPlayer', 'TargetTappedPermanentAsYouCast'):
             self.vars[var] = self.target(expr)
         else:
@@ -13117,7 +13149,12 @@ def ability_statement(t, st, added):
                         effects = [{'class': 'EachTargetEffect', 'effect': e} if e.get('class') in wrap_cls else e
                                    for e in effects]
             args = []
-        if args and args[-1].strip().startswith('new Target'):
+        if len(args) >= 2 and args[-1].strip() in ('true', 'false'):
+            ch_optional = args[-1].strip() == 'true'
+            args = args[:-1]
+        if args and (args[-1].strip().startswith('new Target')
+                     or ((tm := re.fullmatch(r'new (\w+)\(.*\)', canonical(args[-1].strip()), re.S))
+                         and card_handlers.own_kind(t, tm.group(1)) == 'target')):
             targets = [t.target(args[-1])]
             args = args[:-1]
         # `new Effects(a, b)`, or an `Effects` local: each effect
@@ -13455,6 +13492,15 @@ def ability_statement(t, st, added):
         return True
     # an activated ability's "costs {1} less to activate for each …" (`COST_ADJUSTERS`): a cost of its own the engine
     # reads as it works out the mana cost
+    m = re.fullmatch(r'(\w+)\.setCostAdjuster\(OsgirTheReconstructorCostAdjuster\.instance\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict) and isinstance(t.vars[m.group(1)].get('cost'), list):
+        t.vars[m.group(1)]['cost'] = [
+            ({'class': 'ExileFromGraveCost', 'amount': 1,
+              'filter': [type_pred('ARTIFACT'), {'p': 'mana_value_x', 'cmp': 'EQUAL_TO', 'ability': True}]}
+             if c.get('class') == 'ExileFromGraveCost' else c)
+            for c in t.vars[m.group(1)]['cost']
+        ]
+        return True
     m = re.fullmatch(r'(\w+)\.setCostAdjuster\(ImprintedManaValueXCostAdjuster\.instance\)', st)
     if m and isinstance(t.vars.get(m.group(1)), dict) and isinstance(t.vars[m.group(1)].get('cost'), list):
         t.vars[m.group(1)]['cost'].append({'class': 'ImprintedManaValueXCost'})

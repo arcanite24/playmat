@@ -5253,6 +5253,10 @@ impl Game {
                         None => pool.colorless as i32,
                     }
                 }
+                Value::CostRevealedManaValue => self
+                    .resolving_item
+                    .as_ref()
+                    .map_or(0, |i| i.cost_revealed.iter().map(|c| self.obj(*c).def.mana_value() as i32).sum()),
                 Value::CardsInGraveyard { filter, all } => (0..self.seats())
                     .filter(|s| *all || *s == you)
                     .flat_map(|s| self.player(s).graveyard.iter())

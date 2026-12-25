@@ -2920,6 +2920,8 @@ pub enum Value {
         #[serde(default)]
         color: Option<Color>,
     },
+    /// sum of mana values of cards revealed to pay the resolving spell or ability's `RevealTargetFromHandCost`
+    CostRevealedManaValue,
     /// the controller's devotion to a color (and `c2`, for two): its mana symbols among the mana costs of permanents
     /// they control, a hybrid symbol of both counted once
     Devotion {
