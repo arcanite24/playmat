@@ -8976,9 +8976,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                     })
                     .sum()
             });
-            if total > 0 {
-                escalate.push(CostDef::CollectEvidenceCost { amount: total });
-            }
+            escalate.push(CostDef::CollectEvidenceCost { amount: total });
         }
     }
     if let Some(more) = def.abilities.iter().find_map(|a| match a {
@@ -13449,6 +13447,12 @@ fn pay_cost_att(
         // add up to the amount; they're exiled then
         CostDef::CollectEvidenceCost { amount } => {
             let possible = game.player(seat).graveyard.clone();
+            if *amount == 0 && possible.is_empty() {
+                let sources = game.trigger_sources();
+                let fired = game.triggers(sources, |_, _, you, t| matches!(t, Trigger::CollectEvidence) && you == seat);
+                game.pending.extend(fired);
+                return true;
+            }
             let Some(chosen) = choose_cards_rounds(game, d, seat, &possible, 1, usize::MAX) else {
                 return false;
             };
@@ -14700,8 +14704,13 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
         TargetDef::TargetChosenCreatureTypePermanent { .. }
         | TargetDef::TargetChosenCreatureTypeCardInYourGraveyard { .. } => (Vec::new(), Vec::new()),
         TargetDef::TargetEnteringControllerChoicePermanent { filter } => {
-            let ent_ctrl =
-                game.checking_item.as_ref().and_then(|i| i.entering).map(|e| game.obj(e).controller).unwrap_or(seat);
+            let ent_ctrl = game
+                .checking_item
+                .as_ref()
+                .or(game.resolving_item.as_ref())
+                .and_then(|i| i.entering)
+                .map(|e| game.obj(e).controller)
+                .unwrap_or(seat);
             (
                 Vec::new(),
                 permanents(&|id| game.obj(id).controller != ent_ctrl && game.filter_matches(filter, ent_ctrl, src, id)),
@@ -19603,7 +19612,7 @@ fn legal_targets(game: &Game, item: &StackItem, defs: &[TargetDef]) -> Option<Ve
     }
     let mut any_chosen = false;
     let mut any_legal = false;
-    let legal: Vec<Vec<Target>> = defs
+    let mut legal: Vec<Vec<Target>> = defs
         .iter()
         .enumerate()
         .map(|(i, def)| {
@@ -19623,6 +19632,14 @@ fn legal_targets(game: &Game, item: &StackItem, defs: &[TargetDef]) -> Option<Ve
     if any_chosen && !any_legal {
         None
     } else {
+        if defs.len() == 1 && matches!(defs[0], TargetDef::TargetEnteringControllerChoicePermanent { .. }) && any_legal
+        {
+            if let Some(ent) = item.entering {
+                if game.obj(ent).zone == Zone::Battlefield {
+                    legal[0].insert(0, Target::Obj(ent));
+                }
+            }
+        }
         Some(legal)
     }
 }
@@ -21751,7 +21768,7 @@ fn apply_each_effect(
             EffectDef::ReturnSourceAtNextEndStepEffect => {
                 let sz = game.obj(source.0).zcc;
                 let delayed = Delayed {
-                    rule: "Return {this} to the battlefield at the beginning of the next end step.".into(),
+                    rule: "At the beginning of the next end step, return {this} to the battlefield.".into(),
                     sacrifice: Vec::new(),
                     warp_exile: Vec::new(),
                     effects: vec![EffectDef::ReturnSourceFromGyEffect],
@@ -36714,10 +36731,13 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                 // can't count itself as a stack object to target (Overcharged Amalgam exploiting itself with nothing
                 // else on the stack)
                 let possible_before = if modes.is_empty() {
-                    ability
+                    game.checking_item = Some(t.clone());
+                    let res = ability
                         .as_ref()
                         .and_then(|a| a.triggered())
-                        .map(|(_, _, targets, _)| targets.iter().all(|x| target_possible(game, seat, x, Some(t.card))))
+                        .map(|(_, _, targets, _)| targets.iter().all(|x| target_possible(game, seat, x, Some(t.card))));
+                    game.checking_item = None;
+                    res
                 } else {
                     None
                 };
@@ -36746,9 +36766,11 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     // (`PlayerImpl.triggerAbility`'s `canChooseTarget`: every target first, so a later "up to one"
                     // isn't asked when an earlier one has none: Invasion of Muraganda with no creature of yours)
                     let card = game.stack.last().map(|t| t.card);
+                    game.checking_item = game.stack.last().cloned();
                     let possible =
                         possible_before.unwrap_or_else(|| targets.iter().all(|x| target_possible(game, seat, x, card)));
                     if !possible {
+                        game.checking_item = None;
                         Arc::make_mut(&mut game.stack).pop();
                     } else if !targets.is_empty() {
                         game.targeting_trigger = true;
@@ -36756,6 +36778,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                         let chosen = choose_targets(game, d, seat, targets, None, rule, false);
                         game.targeting_optional_trigger = false;
                         game.targeting_trigger = false;
+                        game.checking_item = None;
                         if !chosen {
                             if d.stopped() {
                                 return happened;
@@ -36765,6 +36788,8 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                             // `TRIGGERED_ABILITY`
                             commit_crime(game, seat);
                         }
+                    } else {
+                        game.checking_item = None;
                     }
                 }
                 if game.stack.len() == at {
@@ -36902,6 +36927,28 @@ fn waiting(game: &mut Game, pending: Vec<StackItem>) -> Vec<StackItem> {
             return false;
         }
         game.triggered_this_turn.push(key);
+        true
+    });
+    pending.retain(|t| {
+        let Some((i, zcc)) = t.ability else { return true };
+        let limit = game.item_def(t).abilities.get(i).and_then(|a| match a {
+            AbilityDef::TriggeredAbility { trigger_condition: Some(c), .. } => match c {
+                crate::card::Condition::TriggersLimitEachGame { n } => Some(*n),
+                crate::card::Condition::And { xs } => xs.iter().find_map(|x| match x {
+                    crate::card::Condition::TriggersLimitEachGame { n } => Some(*n),
+                    _ => None,
+                }),
+                _ => None,
+            },
+            _ => None,
+        });
+        let Some(n) = limit else { return true };
+        let key = (t.card, zcc, i);
+        let seen = game.triggered_this_game.iter().filter(|x| **x == key).count() as u32;
+        if seen >= n {
+            return false;
+        }
+        game.triggered_this_game.push(key);
         true
     });
     pending
@@ -42883,22 +42930,31 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                             return true;
                         }
                     } else {
-                        let Some(to) = game.attached(*id) else { return true };
-                        if game.protected_from(to, *id) {
-                            return true;
-                        }
-                        if let Some(TargetDef::TargetPermanent { filter, .. }) = o.def.spell.targets.first() {
-                            if !game.filter_matches(filter, o.controller, Some(*id), to) {
+                        // Animate Dead / Dance of the Dead: Aura enchanting a creature card in a graveyard stays on the
+                        // battlefield while attached to that graveyard card (before AnimateDeadEtbEffect resolves)
+                        let gy_aura_ok =
+                            matches!(o.def.spell.targets.first(), Some(TargetDef::TargetCardInGraveyard { .. }))
+                                && o.attached_to.is_some_and(|(to, z)| {
+                                    game.obj(to).zone == Zone::Graveyard && game.obj(to).zcc == z
+                                });
+                        if !gy_aura_ok {
+                            let Some(to) = game.attached(*id) else { return true };
+                            if game.protected_from(to, *id) {
                                 return true;
                             }
-                        }
-                        // a Role token (no spell to carry its target) enchants a creature: one on a land whose
-                        // animation ended goes (Restless Anchorage at cleanup)
-                        if o.def.spell.targets.is_empty()
-                            && (o.def.has_subtype("Role") || o.licid_aura.is_some())
-                            && !game.has_type(to, CardType::Creature)
-                        {
-                            return true;
+                            if let Some(TargetDef::TargetPermanent { filter, .. }) = o.def.spell.targets.first() {
+                                if !game.filter_matches(filter, o.controller, Some(*id), to) {
+                                    return true;
+                                }
+                            }
+                            // a Role token (no spell to carry its target) enchants a creature: one on a land whose
+                            // animation ended goes (Restless Anchorage at cleanup)
+                            if o.def.spell.targets.is_empty()
+                                && (o.def.has_subtype("Role") || o.licid_aura.is_some())
+                                && !game.has_type(to, CardType::Creature)
+                            {
+                                return true;
+                            }
                         }
                     }
                 }

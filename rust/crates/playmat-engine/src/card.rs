@@ -2076,6 +2076,10 @@ pub enum Condition {
     TargetPlayerLifeAtMost {
         n: i32,
     },
+    /// `.setTriggersLimitEachGame(n)` (Acrobatic Cheerleader, Emerald Collector, Ruby Collector)
+    TriggersLimitEachGame {
+        n: u32,
+    },
     /// a permanent you controlled left the battlefield this turn
     Revolt,
     /// `CitysBlessingCondition`: you have the city's blessing
