@@ -949,6 +949,8 @@ pub struct StackItem {
     pub delayed: Option<Arc<Delayed>>,
     /// optional mode text and targets for a modal reflexive trigger, chosen as it goes on the stack
     pub delayed_modes: Vec<(String, Vec<crate::card::TargetDef>)>,
+    /// a modal reflexive trigger's modes and mode count (`DoWhenCostPaidModal`), chosen as it goes on the stack
+    pub reflexive_modes: Option<Arc<(Vec<crate::card::ModeDef>, crate::card::ModeCount)>>,
     /// a modal spell's chosen modes, in printed order (empty: the first)
     pub modes: Vec<usize>,
     /// the X announced as it was cast or activated
@@ -1108,6 +1110,7 @@ impl StackItem {
             target_amounts: Vec::new(),
             delayed: None,
             delayed_modes: Vec::new(),
+            reflexive_modes: None,
             modes: Vec::new(),
             x: 0,
             ward_of: None,
@@ -5551,6 +5554,19 @@ impl Game {
             Condition::Evoked => self.obj(source).evoked,
             Condition::ProwlCostWasPaid => self.obj(source).prowled,
             Condition::SourceOnBattlefield => self.obj(source).zone == Zone::Battlefield,
+            Condition::SourceInZones { zones } => {
+                let z = self.obj(source).zone;
+                zones.iter().any(|name| {
+                    matches!(
+                        (name.as_str(), z),
+                        ("BATTLEFIELD", Zone::Battlefield)
+                            | ("GRAVEYARD", Zone::Graveyard)
+                            | ("EXILED", Zone::Exile)
+                            | ("HAND", Zone::Hand)
+                            | ("COMMAND", Zone::Command)
+                    )
+                })
+            }
             Condition::SourceOnBattlefieldOrCommandZone => {
                 matches!(self.obj(source).zone, Zone::Battlefield | Zone::Command)
             }

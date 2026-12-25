@@ -811,6 +811,32 @@ fn each_own_static(game: &Game, id: ObjId, f: &mut dyn FnMut(&'static Hook, &Sta
     }
 }
 
+/// Whether `effect` is a resolved static that lasts "for as long as {this} remains tapped" and must be discarded
+/// permanently when its source untaps (rather than re-activating if the source taps again later).
+pub(crate) fn is_while_source_tapped_static(effect: &EffectDef) -> bool {
+    matches!(
+        effect,
+        EffectDef::CardStatic { handler, .. }
+            if matches!(
+                handler.0.java,
+                "TheBlackstaffOfWaterdeep.TheBlackstaffOfWaterdeepEffect"
+                    | "HisokasGuard.HisokasGuardGainAbilityTargetEffect"
+                    | "ImmovableRod.ImmovableRodAbilityEffect"
+                    | "ImmovableRod.ImmovableRodAttackBlockTargetEffect"
+                    | "ThranWeaponry.ThranWeaponryEffect"
+            )
+    )
+}
+
+/// Whether `effect` is a resolved static that lasts "for as long as [target 0] remains tapped" and must be discarded
+/// permanently when its target untaps.
+pub(crate) fn is_while_target_tapped_static(effect: &EffectDef) -> bool {
+    matches!(
+        effect,
+        EffectDef::CardStatic { handler, .. } if handler.0.java == "BraidedNet.BraidedNetEffect"
+    )
+}
+
 /// A `CardStatic` resolving as a one-shot effect: it lasts until the turn's cleanup, pointed at the resolving
 /// ability's targets (or what its `Handler::on_start` chooses). None when the decider stopped.
 pub(crate) fn resolve_static(
@@ -821,6 +847,10 @@ pub(crate) fn resolve_static(
     controller: Seat,
     legal: &[Vec<Target>],
 ) -> Option<()> {
+    if is_while_source_tapped_static(effect) && (game.obj(source).zone != Zone::Battlefield || !game.obj(source).tapped)
+    {
+        return Some(());
+    }
     let timestamp = game.timestamp();
     // (the first target's, as Java's target pointer)
     let mut targets: Vec<(Target, u32)> = legal
@@ -1883,6 +1913,28 @@ pub(crate) fn extra_triggers(game: &Game, t: &StackItem) -> usize {
         }
     });
     n
+}
+
+/// Preview what `TAPPED_FOR_MANA` replacements do to `m` when `id` is tapped for mana by `seat`, on a scratch
+/// `Game` clone so callers doing playable/mana-option checks never mutate live game state.
+pub(crate) fn preview_tapped_for_mana(
+    scratch: &mut Game,
+    seat: Seat,
+    id: ObjId,
+    m: crate::card::Mana,
+) -> crate::card::Mana {
+    let mut ev = Event::new(EventType::TappedForMana, seat);
+    ev.target = Some(id);
+    ev.amount = m.total() as i32;
+    ev.mana = Some(m);
+    replace_event(scratch, &mut ev, 0);
+    if let Some(n) = ev.colorless {
+        crate::card::Mana { colorless: n, ..crate::card::Mana::default() }
+    } else if let Some(changed) = ev.mana {
+        changed
+    } else {
+        m
+    }
 }
 
 /// The replacement handlers for `ev` (Java's `ContinuousEffects.replaceEvent`), with `others` more of the engine's
