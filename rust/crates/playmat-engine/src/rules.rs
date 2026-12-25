@@ -172,6 +172,13 @@ fn advance(game: &mut Game, step: Step) -> Option<Step> {
         game.resume_step = None;
         return Some(Step::Cleanup);
     }
+    if step == Step::Upkeep && !(game.turn == 1 && game.seats() == 2) {
+        let active = game.active.unwrap_or(0);
+        if game.player(active).skip_next_draws > 0 {
+            game.player_mut(active).skip_next_draws -= 1;
+            return Some(Step::PrecombatMain);
+        }
+    }
     let next = next_step(game, step);
     let phase = phase_of(step);
     if next.is_some_and(|n| phase_of(n) == phase) || step == Step::Cleanup {
@@ -218,8 +225,10 @@ fn next_step(game: &Game, step: Step) -> Option<Step> {
         Step::Upkeep if game.turn == 1 && game.seats() == 2 => Step::PrecombatMain,
         Step::Upkeep => {
             let active = game.active.unwrap_or(0);
-            if game
-                .any_static(|g, src, e| matches!(e, EffectDef::SkipDrawStepEffect) && g.obj(src).controller == active)
+            if game.player(active).skip_next_draws > 0
+                || game.any_static(|g, src, e| {
+                    matches!(e, EffectDef::SkipDrawStepEffect) && g.obj(src).controller == active
+                })
             {
                 Step::PrecombatMain
             } else {
@@ -3159,6 +3168,10 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             game.player(seat).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
                 >= *amount
         }
+        CostDef::ExileFromSingleGraveCost { amount, filter } => (0..game.seats()).any(|s| {
+            game.player(s).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
+                >= *amount
+        }),
         CostDef::ReturnAttackerToHandTargetCost => !unblocked_attackers(game, seat).is_empty(),
         CostDef::CollectEvidenceCost { amount } => evidence(game, seat) >= *amount,
         CostDef::StationCost => !station_candidates(game, seat, id).is_empty(),
@@ -8087,6 +8100,33 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         );
         game.pending.extend(fired);
     }
+    // `DiscardXCardsCostAdjuster`: as an additional cost, discard X cards matching filter
+    for a in &def.abilities {
+        if let AbilityDef::DiscardXCardsCostAdjusterAbility { filter, .. } = a {
+            let x = game.stack.last().map_or(0, |t| t.x).max(0) as usize;
+            if x > 0 {
+                let cards: Vec<ObjId> = game
+                    .player(seat)
+                    .hand
+                    .iter()
+                    .copied()
+                    .filter(|c| game.filter_matches(filter, seat, Some(id), *c))
+                    .collect();
+                if cards.len() < x {
+                    return false;
+                }
+                let Some(chosen) = choose_cards(game, d, seat, &cards, &cards, x, x, "discard") else {
+                    return false;
+                };
+                if chosen.len() < x {
+                    return false;
+                }
+                for c in chosen {
+                    discard_card(game, d, seat, c);
+                }
+            }
+        }
+    }
     if let Some((cards, n)) = exile_from_hand {
         let cards: Vec<ObjId> = cards.into_iter().filter(|c| game.obj(*c).zone == Zone::Hand).collect();
         let Some(chosen) = choose_cards(game, d, seat, &cards, &cards, n, n, "exile") else {
@@ -11567,6 +11607,48 @@ fn pay_cost_att(
                 game.move_to(c, Zone::Exile);
             }
         }
+        CostDef::ExileFromSingleGraveCost { amount, filter } => {
+            let eligible_seats: Vec<Seat> = (0..game.seats())
+                .filter(|s| {
+                    game.player(*s)
+                        .graveyard
+                        .iter()
+                        .filter(|c| game.filter_matches(filter, seat, Some(id), **c))
+                        .count()
+                        >= *amount
+                })
+                .collect();
+            if eligible_seats.is_empty() {
+                return false;
+            }
+            let mut chosen: Vec<ObjId> = Vec::new();
+            let mut locked_owner: Option<Seat> = None;
+            while chosen.len() < *amount {
+                let possible: Vec<ObjId> = eligible_seats
+                    .iter()
+                    .filter(|s| locked_owner.is_none_or(|lo| lo == **s))
+                    .flat_map(|s| game.player(*s).graveyard.iter().copied())
+                    .filter(|c| !chosen.contains(c) && game.filter_matches(filter, seat, Some(id), *c))
+                    .collect();
+                if possible.is_empty() {
+                    return false;
+                }
+                let Some(picked) = choose_cards(game, d, seat, &possible, &possible, 1, 1, "exile") else {
+                    return false;
+                };
+                let Some(&c) = picked.first() else {
+                    return false;
+                };
+                locked_owner = Some(game.obj(c).owner);
+                chosen.push(c);
+            }
+            if let Some(top) = game.resolving_item.as_mut().or_else(|| Arc::make_mut(&mut game.stack).last_mut()) {
+                top.cost_exiled.extend(chosen.iter().copied());
+            }
+            for c in chosen {
+                game.move_to(c, Zone::Exile);
+            }
+        }
         // station: `TapTargetCost` of another untapped creature you control, the tapped one kept for the effect
         CostDef::CraftCost { filter, min, max } => {
             let possible = craft_candidates(game, seat, id, filter);
@@ -11856,6 +11938,9 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::ExileSourceCost | CostDef::ExileAttachmentCost => "exile it".into(),
         CostDef::ExileFromGraveCost { amount, filter } => {
             format!("exile {} from your graveyard", filter_phrase(filter, *amount, true))
+        }
+        CostDef::ExileFromSingleGraveCost { amount, filter } => {
+            format!("exile {} from a single graveyard", filter_phrase(filter, *amount, true))
         }
         CostDef::ExileXFromYourGraveCost { filter } => {
             format!("exile X {} from your graveyard", filter_phrase(filter, 2, true))
@@ -20918,6 +21003,9 @@ fn apply_each_effect(
             | EffectDef::CardsCantEnterEffect { .. }
             | EffectDef::ReduceCostEquipTargetSourceEffect { .. }
             | EffectDef::PermanentsEnterBattlefieldTappedEffect { .. }
+            | EffectDef::ChangeMaxNumberThatCanAttackSourceEffect { .. }
+            | EffectDef::PlayerCanOnlyAttackInDirectionRestrictionEffect
+            | EffectDef::MustBeBlockedByFilterAttachedEffect { .. }
             | EffectDef::CantGainLifeAllEffect
             | EffectDef::AttacksIfAbleSourceEffect { .. }
             | EffectDef::DontUntapInControllersUntapStepSourceEffect
@@ -23556,8 +23644,31 @@ fn apply_each_effect(
                     }
                 }
             }
-            EffectDef::DistributeCountersEffect | EffectDef::DistributeM1M1CountersEffect => {
-                let counter = if matches!(e, EffectDef::DistributeM1M1CountersEffect) { "-1/-1" } else { "+1/+1" };
+            EffectDef::PermanentsEnterBattlefieldTappedThisTurnEffect { filter } => {
+                game.eot_effects.push((
+                    EffectDef::PermanentsEnterBattlefieldTappedThisTurnEffect { filter: filter.clone() },
+                    controller,
+                    source.0,
+                ));
+            }
+            EffectDef::SkipNextDrawStepControllerEffect => {
+                game.player_mut(controller).skip_next_draws += 1;
+            }
+            EffectDef::CantBeRegeneratedSourceEffect => {
+                game.eot_effects.push((
+                    EffectDef::CantRegenerateTargetEffect { target: Some(source) },
+                    controller,
+                    source.0,
+                ));
+            }
+            EffectDef::DistributeCountersEffect
+            | EffectDef::DistributeM1M1CountersEffect
+            | EffectDef::DistributeM2M1CountersEffect => {
+                let counter = match e {
+                    EffectDef::DistributeM1M1CountersEffect => "-1/-1",
+                    EffectDef::DistributeM2M1CountersEffect => "-2/-1",
+                    _ => "+1/+1",
+                };
                 let chosen = item.targets.first().cloned().unwrap_or_default();
                 let ok = legal.first().cloned().unwrap_or_default();
                 for (t, n) in chosen.iter().zip(item.target_amounts.iter()) {
@@ -29195,6 +29306,11 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             src != id && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
         }
         _ => false,
+    }) || game.eot_effects.iter().any(|(e, c, src)| match e {
+        EffectDef::PermanentsEnterBattlefieldTappedThisTurnEffect { filter } => {
+            game.filter_matches(filter, *c, Some(*src), id)
+        }
+        _ => false,
     });
     if let Some(def) = real_def {
         game.obj_mut(id).def = def;
@@ -29359,6 +29475,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         };
         let n = chosen.len() as i32;
         if n > 0 {
+            game.obj_mut(id).devoured += n;
             for c in chosen {
                 sacrifice(game, c);
             }
@@ -32519,6 +32636,19 @@ fn can_attach_to(game: &Game, attachment: ObjId, target: ObjId) -> bool {
 }
 
 fn cant_attack_defender(game: &Game, attacker: ObjId, defender: Seat) -> bool {
+    if game.any_static(|g, src, e| match e {
+        EffectDef::ChangeMaxNumberThatCanAttackSourceEffect { max } if g.obj(src).controller == defender => {
+            let cur = g
+                .battlefield
+                .iter()
+                .filter(|id| g.obj(**id).attacking == Some(defender) && g.obj(**id).attacking_pw.is_none())
+                .count();
+            cur >= *max as usize
+        }
+        _ => false,
+    }) {
+        return true;
+    }
     has_static(game, attacker, |e| match e {
         EffectDef::CantAttackIfDefenderControlsPermanent { filter } => game
             .battlefield
@@ -33853,6 +33983,13 @@ fn must_be_blocked(game: &Game, a: ObjId) -> bool {
                         }
                         EffectDef::MustBeBlockedByAtLeastOneSourceEffect => return src == a,
                         EffectDef::MustBeBlockedByAtLeastOneAttachedEffect => return game.attached(src) == Some(a),
+                        EffectDef::MustBeBlockedByFilterAttachedEffect { filter } => {
+                            return game.attached(src) == Some(a)
+                                && game.battlefield.iter().any(|b| {
+                                    game.obj(*b).controller != game.obj(a).controller
+                                        && game.filter_matches(filter, you, Some(src), *b)
+                                });
+                        }
                         _ => return false,
                     }
                 }
@@ -34749,6 +34886,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         game.pending.extend(fired);
     }
     let unlimited = game.player(seat).no_max_hand_size
+        || game.max_hand_mods.iter().any(|(s, mk, n, _)| *s == seat && mk == "SET" && *n == i32::MAX)
         || game.any_static(|g, src, e| {
             matches!(e, EffectDef::NoMaximumHandSizeAllEffect)
                 || matches!(e, EffectDef::NoMaximumHandSizeEffect) && g.obj(src).controller == seat

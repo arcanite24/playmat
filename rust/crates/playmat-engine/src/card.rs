@@ -2396,6 +2396,12 @@ pub enum CostDef {
         #[serde(default)]
         filter: Filter,
     },
+    /// exile `amount` cards of the filter from a single graveyard (`ExileFromGraveCost(TargetCardInASingleGraveyard)`)
+    ExileFromSingleGraveCost {
+        amount: usize,
+        #[serde(default)]
+        filter: Filter,
+    },
     /// exile the top `amount` cards of your library (`ExileFromTopOfLibraryCost`)
     ExileFromTopOfLibraryCost {
         amount: usize,
@@ -2583,6 +2589,13 @@ pub enum Value {
     EachTwoSpent {
         color: Color,
     },
+    /// the number of creatures devoured as the source entered, multiplied by `factor` (`DevouredCreaturesCount`)
+    DevouredCreatures {
+        #[serde(default = "one_i32")]
+        factor: i32,
+    },
+    /// the number of attacking creatures (`AttacksWithCreaturesTriggeredAbility.VALUEKEY_NUMBER_ATTACKERS`)
+    AttackersCount,
     /// permanents of the filter (`PermanentsOnBattlefieldCount`, `CreaturesYouControlCount`…)
     Permanents {
         filter: Filter,
@@ -4254,6 +4267,10 @@ pub enum EffectDef {
     /// a static: all creatures able to block the attacking creature this is attached to do so
     /// (`MustBeBlockedByAllAttachedEffect`: Noble Quarry)
     MustBeBlockedByAllAttachedEffect,
+    /// the creature this is attached to must be blocked by a creature matching `filter` if able
+    MustBeBlockedByFilterAttachedEffect {
+        filter: Filter,
+    },
     /// the creature this is attached to must be blocked if able (`MustBeBlockedByAtLeastOneAttachedEffect`)
     MustBeBlockedByAtLeastOneAttachedEffect,
     /// flip a coin, calling it (`PlayerImpl.flipCoin`, winnable): `won` if you win the flip, else `lost`
@@ -4683,6 +4700,20 @@ pub enum EffectDef {
     PermanentsEnterBattlefieldTappedEffect {
         filter: Filter,
     },
+    /// spell/ability effect: permanents of the filter enter tapped this turn (`PermanentsEnterBattlefieldTappedEffect(..., Duration.EndOfTurn)`)
+    PermanentsEnterBattlefieldTappedThisTurnEffect {
+        filter: Filter,
+    },
+    /// static: at most `max` creatures can attack you each combat (`ChangeMaxNumberThatCanAttackSourceEffect`)
+    ChangeMaxNumberThatCanAttackSourceEffect {
+        max: u32,
+    },
+    /// static: each player may attack only the nearest opponent in the chosen direction (`PlayerCanOnlyAttackInDirectionRestrictionEffect`)
+    PlayerCanOnlyAttackInDirectionRestrictionEffect,
+    /// controller skips their next draw step (`SkipNextDrawStepControllerEffect`)
+    SkipNextDrawStepControllerEffect,
+    /// source can't be regenerated this turn (`CantBeRegeneratedSourceEffect(Duration.EndOfTurn)`)
+    CantBeRegeneratedSourceEffect,
     /// a static ability's effect: players can't gain life
     CantGainLifeAllEffect,
     /// players can't gain life this turn (`CantGainLifeAllEffect(Duration.EndOfTurn)` as a spell's effect)
@@ -5712,6 +5743,8 @@ pub enum EffectDef {
     DistributeCountersEffect,
     /// -1/-1 counters, divided as the targets were chosen (Splendid Agony)
     DistributeM1M1CountersEffect,
+    /// -2/-1 counters, divided as the targets were chosen (Contagion)
+    DistributeM2M1CountersEffect,
     /// damage divided as the targets were chosen (`DamageMultiEffect`)
     DamageMultiEffect,
     /// each nonland permanent you control is all colors
@@ -6508,6 +6541,9 @@ pub enum AbilityDef {
         /// a cost that isn't mana (Lava Dart's "Sacrifice a Mountain")
         #[serde(default)]
         costs: Vec<CostDef>,
+        /// `CommanderManaValueAdjuster`: costs {X} less where X is greatest MV of a commander you own on bf/command
+        #[serde(default)]
+        commander_mv_discount: bool,
         rule: String,
     },
     /// cast from the graveyard for this cost, which tapping a creature reduces by its power, then exiled
@@ -6833,6 +6869,12 @@ pub enum AbilityDef {
     /// "as an additional cost to cast this spell, you may collect evidence `n`" (the spell is then kicked)
     CollectEvidenceAbility {
         n: i32,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `DiscardXCardsCostAdjuster`: as an additional cost, discard X cards matching `filter`
+    DiscardXCardsCostAdjusterAbility {
+        filter: Filter,
         #[serde(default)]
         rule: String,
     },

@@ -226,6 +226,8 @@ pub struct Obj {
     pub zone: Zone,
     pub tapped: bool,
     pub damage: i32,
+    /// number of creatures devoured as this entered the battlefield (`DevouredCreaturesCount`)
+    pub devoured: i32,
     pub counters: Vec<(String, i32)>,
     /// its counters as it last left the battlefield
     pub lki_counters: Vec<(String, i32)>,
@@ -698,6 +700,8 @@ pub struct Player {
     /// the maximum hand size reduced by this for the rest of the game (`MaximumHandSizeControllerEffect(n,
     /// Duration.EndOfGame, REDUCE)`: Inspired Idea)
     pub max_hand_reduction: u32,
+    /// number of upcoming draw steps this player must skip (`SkipNextDrawStepControllerEffect`)
+    pub skip_next_draws: u32,
     /// declared an attacker this turn (`PlayerAttackedWatcher`)
     pub attacked: bool,
     /// the attackers declared this turn, over every combat (`PlayerAttackedWatcher.getNumberOfAttackersCurrentTurn`)
@@ -2418,6 +2422,22 @@ impl Game {
         if opps.len() <= 1 {
             return opps;
         }
+        for &src in self.battlefield.iter() {
+            let o = self.obj(src);
+            if o.def.abilities.iter().any(|a| {
+                matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
+                    if effects.iter().any(|e| matches!(e, EffectDef::PlayerCanOnlyAttackInDirectionRestrictionEffect)))
+            }) {
+                if let Some(mode) = o.chosen_mode.as_deref() {
+                    if mode.eq_ignore_ascii_case("Left") {
+                        return vec![opps[0]];
+                    }
+                    if mode.eq_ignore_ascii_case("Right") {
+                        return vec![*opps.last().unwrap()];
+                    }
+                }
+            }
+        }
         match self.attack_option {
             MultiplayerAttackOption::Multiple => opps,
             MultiplayerAttackOption::Left => vec![opps[0]],
@@ -2599,6 +2619,7 @@ impl Game {
             harmonize_tap: None,
             tapped: false,
             damage: 0,
+            devoured: 0,
             counters: Vec::new(),
             lki_counters: Vec::new(),
             lki_keywords: Vec::new(),
@@ -4532,8 +4553,28 @@ impl Game {
     pub fn flashbacks(&self, id: ObjId) -> Vec<(usize, CardDef)> {
         let o = self.obj(id);
         let mut out = Vec::new();
-        if let Some(f) = o.def.flashback() {
+        if let Some(mut f) = o.def.flashback() {
             let k = o.def.abilities.iter().position(|a| matches!(a, AbilityDef::FlashbackAbility { .. }));
+            if k.is_some_and(|idx| {
+                matches!(
+                    o.def.abilities.get(idx),
+                    Some(AbilityDef::FlashbackAbility { commander_mv_discount: true, .. })
+                )
+            }) {
+                let owner = o.owner;
+                let max_mv = self
+                    .battlefield
+                    .iter()
+                    .chain(self.command.iter())
+                    .filter(|c| {
+                        let co = self.obj(**c);
+                        co.is_commander && co.owner == owner
+                    })
+                    .map(|c| self.obj(*c).def.mana_value())
+                    .max()
+                    .unwrap_or(0);
+                f.cost.generic = f.cost.generic.saturating_sub(max_mv);
+            }
             out.push((k.unwrap_or(1), f));
         }
         if o.flashback_turn == Some(self.turn) {
@@ -4899,6 +4940,10 @@ impl Game {
             Amount::Of(v) => match v {
                 Value::Card { handler } => handler.f()(self, you, source, x),
                 Value::X => x,
+                Value::DevouredCreatures { factor } => self.obj(source).devoured * *factor,
+                Value::AttackersCount => {
+                    self.battlefield.iter().filter(|id| self.obj(**id).attacking.is_some()).count() as i32
+                }
                 Value::Permanents { filter } => {
                     self.battlefield.iter().filter(|id| self.filter_matches(filter, you, Some(source), **id)).count()
                         as i32
@@ -6024,9 +6069,13 @@ impl Game {
         }
         // +1/+1 counters change only a creature's power and toughness (a Vehicle's, while it's crewed)
         if self.has_type(id, CardType::Creature) {
-            let counters = o.counter("+1/+1") - o.counter("-1/-1") + 2 * o.counter("+2/+2");
-            p += counters + o.counter("+1/+0");
-            t += counters + o.counter("+0/+1") - o.counter("-0/-1");
+            let counters = o.counter("+1/+1") - o.counter("-1/-1") + 2 * o.counter("+2/+2") - 2 * o.counter("-2/-2");
+            p += counters + o.counter("+1/+0") + 2 * o.counter("+2/+0") + o.counter("+1/+2")
+                - o.counter("-1/-0")
+                - 2 * o.counter("-2/-1");
+            t += counters + o.counter("+0/+1") + 2 * o.counter("+0/+2") + 2 * o.counter("+1/+2")
+                - o.counter("-0/-1")
+                - o.counter("-2/-1");
         }
         // hone counters: each Equipment's give the creature it equips +1/+0 apiece (`ApplyStatusEffect`, layer 7c)
         if self.has_type(id, CardType::Creature) {
@@ -7128,6 +7177,7 @@ impl Game {
             if zone != Zone::Battlefield {
                 o.tapped = false;
                 o.damage = 0;
+                o.devoured = 0;
                 if from == Zone::Battlefield {
                     o.lki_counters = std::mem::take(&mut o.counters);
                 }
