@@ -135,6 +135,7 @@ Accelerate
 Accelerated Evolution
 Accelerated Mutation
 Acceptable Losses
+Access Denied
 Access Tunnel
 Acclaimed Contender
 Accomplished Alchemist
@@ -636,6 +637,7 @@ Almighty Brushwagg
 Almost Perfect
 Alms
 Alms Beast
+Alms Collector
 Alms of the Vein
 Aloe Alchemist
 Along the Crooked Way
@@ -796,6 +798,7 @@ Ancient Brass Dragon
 Ancient Brontodon
 Ancient Bronze Dragon
 Ancient Carp
+Ancient Cellarspawn
 Ancient Copper Dragon
 Ancient Cornucopia
 Ancient Crab
@@ -1054,6 +1057,7 @@ Aquitect's Will
 Aquus Steed
 Araba Mothrider
 Arabella, Abandoned Doll
+Arachne, Psionic Weaver
 Arachnoform
 Arachnogenesis
 Arachnoid
@@ -1127,6 +1131,7 @@ Arcane Subtraction
 Arcane Teachings
 Arcanis the Omnipotent
 Arcanist's Owl
+Arcanum Wings
 Arcbond
 Arcbound Bruiser
 Arcbound Condor
@@ -1372,8 +1377,10 @@ Arterial Flow
 Artful Dodge
 Artful Maneuver
 Artful Takedown
+Arthur, Marigold Knight
 Artifact Blast
 Artifact Mutation
+Artifact Possession
 Artifact Ward
 Artificer Class
 Artificer's Assistant
@@ -1733,6 +1740,7 @@ Aven Wind Guide
 Aven Wind Mage
 Aven Windreader
 Aven of Enduring Hope
+Avenge
 Avenger en-Dal
 Avenger of Zendikar
 Avenger of the Fallen
@@ -2116,6 +2124,7 @@ Bastion Inventor
 Bastion Mastodon
 Bastion Protector
 Bastion of Remembrance
+Bat Colony
 Bat Whisperer
 Bat'leth
 Bathe in Bacta
@@ -3170,6 +3179,7 @@ Bortuk Bonerattle
 Bosco, Just a Bear
 Boseiju Reaches Skyward
 Boseiju, Who Endures
+Boseiju, Who Shelters All
 Bosh, Iron Golem
 Bosium Strip
 Bosk Banneret
@@ -4080,6 +4090,7 @@ Cathedral Sanctifier
 Cathedral of Serra
 Cathedral of War
 Cathodion
+Catti-brie of Mithral Hall
 Caught Red-Handed
 Caught in the Brights
 Caught in the Crossfire
@@ -4533,6 +4544,7 @@ Choking Tethers
 Choking Vines
 Chomping Changeling
 Chomping Kavu
+Chong and Lily, Nomads
 Choose Your Weapon
 Chorale of the Void
 Chord of Calling
@@ -6497,6 +6509,8 @@ Delayed Blast Fireball
 Delaying Shield
 Delete
 Deliberate
+Delif's Cone
+Delif's Cube
 Delighted Halfling
 Delighted Killbot
 Delightful Discovery
@@ -6791,6 +6805,7 @@ Digsite Engineer
 Dihada's Ploy
 Dihada, Binder of Wills
 Diligent Excavator
+Diligent Farmhand
 Diligent Zookeeper
 Diluvian Primordial
 Dimension X
@@ -8216,6 +8231,7 @@ Empty the Catacombs
 Empty the Laboratory
 Empty the Pits
 Empty the Warrens
+Empty-Shrine Kannushi
 Empyreal Voyager
 Empyrean Eagle
 Empyrial Archangel
@@ -9501,6 +9517,7 @@ Firemind Vessel
 Firemind's Foresight
 Firemind's Research
 Fires of Invention
+Fires of Mount Doom
 Fires of Undeath
 Fires of Victory
 Fires of Yavimaya
@@ -10328,6 +10345,7 @@ Galazeth Prismari
 Gale Force
 Gale Swooper
 Gale's Redirection
+Gale, Waterdeep Prodigy
 Galecaster Colossus
 Galedrifter
 Galepowder Mage
@@ -11595,6 +11613,7 @@ Greatbow Doyen
 Greater Auramancy
 Greater Basilisk
 Greater Forgeling
+Greater Gargadon
 Greater Good
 Greater Harvester
 Greater Krayt Dragon
@@ -13235,6 +13254,7 @@ Illithid Harvester
 Illness in the Ranks
 Illuminate
 Illuminate History
+Illuminated Folio
 Illuminated Wings
 Illumination
 Illuminator Virtuoso
@@ -14047,6 +14067,7 @@ James, Wandering Dad
 Jamie McCrimmon
 Jamuraan Lion
 Jan Jansen, Chaos Crafter
+Jandor's Ring
 Jandor's Saddlebags
 Jandor, Fortuned Traveler
 Jangling Automaton
@@ -14947,6 +14968,7 @@ Kobold Drill Sergeant
 Kobold Overlord
 Kobold Taskmaster
 Kobolds of Kher Keep
+Kodama of the Center Tree
 Kodama of the East Tree
 Kodama of the North Tree
 Kodama of the South Tree
@@ -15281,6 +15303,7 @@ Lantern-Lit Graveyard
 Lapis Lazuli Talisman
 Lapis Orb of Dragonkind
 Lapse of Certainty
+Laquatus's Champion
 Laquatus's Creativity
 Lara Croft, Tomb Raider
 Larceny
@@ -15461,6 +15484,7 @@ Legion Loyalty
 Legion Vanguard
 Legion Warboss
 Legion's End
+Legion's Initiative
 Legion's Judgment
 Legion's Landing
 Legions of Lim-Dul
@@ -15520,6 +15544,7 @@ Let's Play a Game
 Lethal Exploit
 Lethal Protection
 Lethal Sting
+Lethal Throwdown
 Lethal Vapors
 Lethargy Trap
 Letter of Acceptance
@@ -19183,6 +19208,7 @@ Ordruun Commando
 Ordruun Mentor
 Ordruun Veteran
 Ore Gorger
+Ore-Rich Stalactite
 Ore-Scale Guardian
 Oread of Mountain's Blaze
 Oreplate Pangolin
@@ -20292,6 +20318,7 @@ Powerful Broker
 Powerleech
 Powerstone Engineer
 Powerstone Fracture
+Powerstone Minefield
 Powerstone Shard
 Pox
 Pox Plague
@@ -20648,6 +20675,7 @@ Psychic Rebuttal
 Psychic Spear
 Psychic Spiral
 Psychic Strike
+Psychic Surgery
 Psychic Symbiont
 Psychic Theft
 Psychic Trance
@@ -21263,6 +21291,7 @@ Rashida Scalebane
 Rashka the Slayer
 Rashmi and Ragavan
 Rashmi, Eternities Crafter
+Rasputin Dreamweaver
 Rasputin, the Oneiromancer
 Rassilon, the War President
 Rat Colony
@@ -21663,6 +21692,7 @@ Relentless Rats
 Relentless Rohirrim
 Relentless Skaabs
 Relentless X-ATM092
+Relic Amulet
 Relic Axe
 Relic Bane
 Relic Barrier
@@ -22300,6 +22330,7 @@ Robe of Mirrors
 Robe of Stars
 Robe of the Archmagi
 Robobrain War Mind
+Robot Domination
 Robotics Mastery
 Roc Charger
 Roc Egg
@@ -23320,6 +23351,7 @@ Scrambleverse
 Scrap
 Scrap Compactor
 Scrap Mastery
+Scrap Trawler
 Scrapbasket
 Scrapdiver Serpent
 Scrapheap
@@ -23873,6 +23905,7 @@ Shadow of the Enemy
 Shadow of the Goblin
 Shadow of the Grave
 Shadow of the Second Sun
+Shadow the Hedgehog
 Shadow, Mysterious Assassin
 Shadow-Rite Priest
 Shadowbane
@@ -25139,6 +25172,7 @@ Somberwald Stag
 Somberwald Vigilante
 Something Worth Saving
 Somnomancer
+Somnophore
 Sonar Strike
 Song of Blood
 Song of Creation
@@ -27248,6 +27282,7 @@ Teferi's Care
 Teferi's Curse
 Teferi's Drake
 Teferi's Honor Guard
+Teferi's Imp
 Teferi's Isle
 Teferi's Moat
 Teferi's Protection
@@ -27502,6 +27537,7 @@ Tetsuo, Imperial Champion
 Tetzimoc, Primal Death
 Tetzin, Gnome Champion
 Teval's Judgment
+Teval, Arbiter of Virtue
 Teval, the Balanced Scale
 Tevesh Szat, Doom of Fools
 Textbook Tabulator
@@ -27574,6 +27610,7 @@ Thaumaton Torpedo
 Thaumaturge's Familiar
 Thawbringer
 Thawing Glaciers
+The Abyss
 The Akroan War
 The Ancient One
 The Animus
@@ -27764,6 +27801,7 @@ The Mirari Conjecture
 The Misty Mountains Cold
 The Modern Age
 The Monumental Facade
+The Motherlode, Excavator
 The Mountain-king's Return
 The Mouth of Sauron
 The Mycosynth Gardens
@@ -28924,6 +28962,7 @@ True Identity
 True Love's Kiss
 True Polymorph
 True-Faith Censer
+True-Name Nemesis
 Truefire Captain
 Truefire Paladin
 Trueheart Duelist
@@ -29729,6 +29768,7 @@ Vastwood Surge
 Vastwood Zendikon
 Vat Emergence
 Vat of Rebirth
+Vault 101: Birthday Party
 Vault 112: Sadistic Simulation
 Vault 11: Voter's Dilemma
 Vault 21: House Gambit
@@ -29939,6 +29979,7 @@ Veteran's Armaments
 Veteran's Powerblade
 Veteran's Reflexes
 Veteran's Sidearm
+Veteran's Voice
 Vex
 Vexilus Praetor
 Vexing Arcanix
@@ -30315,6 +30356,7 @@ Volrath's Stronghold
 Volrath, the Shapestealer
 Volshe Tideturner
 Volt Charge
+Voltage Surge
 Voltaic Brawler
 Voltaic Construct
 Voltaic Key
@@ -31019,6 +31061,7 @@ Wickerfolk Indomitable
 Wickerfolk Thresher
 Wickersmith's Tools
 Widespread Brutality
+Widespread Panic
 Widespread Thieving
 Widow's Bite
 Wielding the Green Dragon
