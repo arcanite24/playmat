@@ -7133,7 +7133,7 @@ class Translator:
             return h
         if cls == 'TargetTappedPermanentAsYouCast' and len(args) <= 1:
             filt = self.filter(args[0]) if args else []
-            return {'class': 'TargetPermanent', 'filter': filt + [{'p': 'tapped', 'v': True}]}
+            return {'class': 'TargetPermanent', 'filter': filt + [{'p': 'tapped_as_cast'}]}
         if cls == 'TargetPermanent' and len(args) == 4 and re.fullmatch(r'\d+', args[0].strip()) \
                 and re.fullmatch(r'\d+', args[1].strip()) and args[3].strip() == 'true':
             lo, hi = int(args[0].strip()), int(args[1].strip())
@@ -12005,7 +12005,8 @@ def translate(card_name, subtypes, facts):
         if 'first_mode_paw_print' in spell:
             first['paw_print'] = spell['first_mode_paw_print']
         card['spell'] = {'modes': [first] + modes, 'rule': rule}
-        for k in ('min_modes', 'max_modes', 'more_modes', 'max_paw_prints', 'opponent_chooses_modes', 'repeat_modes', 'costs'):
+        for k in ('min_modes', 'max_modes', 'more_modes', 'max_paw_prints', 'opponent_chooses_modes', 'repeat_modes',
+                  'costs', 'min_x', 'adjuster_mode_targets'):
             if k in spell:
                 card['spell'][k] = spell[k]
     elif spell['effects'] or spell['targets'] or spell.get('costs'):
@@ -12754,6 +12755,7 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             spell['targets'].append({'class': 'TargetCardInGraveyard', 'filter': [
                 type_pred('PLANESWALKER'), {'p': 'owner', 'who': 'you'},
                 {'p': 'mana_value_x', 'cmp': 'OR_LESS'}]})
+            spell['adjuster_mode_targets'] = [0]
             return
         # "with power (toughness) X or less": the spell's last target
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new (Power|Toughness)TargetAdjuster\(ComparisonType\.(OR_LESS|OR_GREATER|EQUAL_TO|FEWER_THAN)\)\)', st)

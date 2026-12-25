@@ -3227,6 +3227,13 @@ impl Game {
                 let zcc = self.obj(src).zcc;
                 self.exiled_for_source.iter().any(|&(s, z, c)| s == src && z == zcc && c == id)
             }),
+            Pred::TappedAsCast => {
+                if self.resolving_item.is_some() || source.is_some_and(|s| self.obj(s).zone == Zone::Battlefield) {
+                    true
+                } else {
+                    o.tapped
+                }
+            }
             Pred::Card { handler } => (handler.f())(self, you, source, id),
             Pred::Not { x } => !self.pred_holds(x, you, source, id),
             Pred::Or { xs } => xs.iter().any(|x| self.pred_holds(x, you, source, id)),
@@ -4025,20 +4032,9 @@ impl Game {
                         && self.condition_holds(a.intervening_if(), o.controller, src)
                         && self.condition_holds(a.trigger_condition(), o.controller, src)
                     {
-                        // a copy until end of turn (Shifting Woodland) keeps what it copied once it has left; a Room's
-                        // keeps the face it came from (the face is rebuilt as doors unlock)
-                        let room = o.printed_def.as_ref().is_some_and(|f| !f.room.is_empty());
-                        // (and one an effect gave it: the ability stays when the effect ends, Infernal Scarring's
-                        // "When this creature dies, draw a card." with the Aura gone, Antagonist Incorporator's with
-                        // it gone)
-                        // (a transformed one's face: Wayward Disciple dying, its card Pious Evangel again)
-                        let def = (o.until_end_of_turn_def.is_some()
-                            || o.printed_def.is_some()
-                            || room
-                            || o.land_type_base.is_some()
-                            || (o.front.is_some() && o.zone == Zone::Battlefield))
-                            .then(|| o.def.clone())
-                            .or_else(|| lki.cloned());
+                        // snapshot the source's face so later copy/transform effects on the source do not alter or
+                        // blank an already-triggered ability on the stack (CR 113.7a, Volrath, Wayward Disciple)
+                        let def = Some(Arc::clone(lki.unwrap_or(&o.def)));
                         // a card's delayed trigger: its source's, pointing where the ability that made it did
                         if let Some(dt) = self.delayed_triggers.iter().find(|t| t.holder == src) {
                             fired.push(StackItem {
@@ -6244,7 +6240,8 @@ impl Game {
             }
         }
         if o.zone == Zone::Battlefield {
-            for a in &o.def.abilities {
+            let orig_len = o.printed_def.as_ref().map_or(o.def.abilities.len(), |orig| orig.abilities.len());
+            for (i, a) in o.def.abilities.iter().enumerate() {
                 if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
                     for e in effects {
                         if let EffectDef::SetBasePtEffect {
@@ -6254,10 +6251,11 @@ impl Game {
                             duration: Duration::WhileOnBattlefield,
                         } = e
                         {
+                            let at = if i >= orig_len { o.entered_at.max(o.base_pt_at) } else { o.entered_at };
                             let v = |a: &Option<crate::card::Amount>| {
                                 a.as_ref().map(|a| self.value(a, o.controller, id, 0))
                             };
-                            dynamic.push((o.entered_at, v(power), v(toughness)));
+                            dynamic.push((at, v(power), v(toughness)));
                         }
                     }
                 }

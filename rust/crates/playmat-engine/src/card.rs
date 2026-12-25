@@ -799,6 +799,8 @@ pub enum Pred {
     AttachedOrShareCreatureType,
     /// card exiled with the source permanent (`CardUtil.getExileZoneId(game, ability)`)
     ExiledWithSource,
+    /// `TargetTappedPermanentAsYouCast`: must be tapped while choosing targets on cast, ignored on resolve / SBA
+    TappedAsCast,
     /// a predicate class a card declares for itself (or a framework one), written in Rust (`src/cards/`)
     Card {
         handler: crate::rules::cards::PredicateHandler,
@@ -6660,6 +6662,9 @@ pub struct SpellDef {
     /// the least X the spell can be cast with (`VariableManaCost.setMinX`)
     #[serde(default)]
     pub min_x: i32,
+    /// mode indices whose targets are added by a `TargetAdjuster` after mode selection (`Confront the Past`)
+    #[serde(default)]
+    pub adjuster_mode_targets: Vec<usize>,
 }
 
 /// `Modes`' counts for a modal ability that isn't "choose one": "choose up to one" (`setMinModes(0)`), "choose one or

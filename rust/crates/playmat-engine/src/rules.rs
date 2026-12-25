@@ -4543,7 +4543,7 @@ fn has_targets(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
     if spell.modes.is_empty() {
         all(&spell.targets)
     } else {
-        spell.modes.iter().any(|m| all(&m.targets))
+        spell.modes.iter().enumerate().any(|(k, m)| spell.adjuster_mode_targets.contains(&k) || all(&m.targets))
     }
 }
 
@@ -8174,7 +8174,11 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         // (an X-count target is an adjuster's, added after the mode is chosen: Heliod's Intervention's mode has none
         // to check yet)
         let possible = |game: &Game, k: usize| {
-            def.spell.modes[k].targets.iter().all(|t| x_count_target(t) || target_possible(game, seat, t, Some(id)))
+            def.spell.adjuster_mode_targets.contains(&k)
+                || def.spell.modes[k]
+                    .targets
+                    .iter()
+                    .all(|t| x_count_target(t) || target_possible(game, seat, t, Some(id)))
         };
         let max_paws = def.spell.max_paw_prints;
         let repeat = def.spell.repeat_modes;
@@ -8357,20 +8361,27 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 .iter()
                 .filter(|c| **c != id && game.filter_matches(filter, seat, Some(id), **c))
                 .count() as i32;
-            let n = if max == 0 {
-                0
-            } else {
-                let q = Query::Amount { min: 0, max };
-                loop {
-                    match ask(game, d, seat, &q) {
-                        Answer::Int(n) if (0..=max).contains(&n) => break n,
-                        Answer::Bool(false) | Answer::Stop => return false,
-                        _ => {}
-                    }
+            if def.cost.x > 0 {
+                let x = game.stack.last().map_or(0, |t| t.x);
+                if x > max {
+                    return false;
                 }
-            };
-            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
-                top.x = n;
+            } else {
+                let n = if max == 0 {
+                    0
+                } else {
+                    let q = Query::Amount { min: 0, max };
+                    loop {
+                        match ask(game, d, seat, &q) {
+                            Answer::Int(n) if (0..=max).contains(&n) => break n,
+                            Answer::Bool(false) | Answer::Stop => return false,
+                            _ => {}
+                        }
+                    }
+                };
+                if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                    top.x = n;
+                }
             }
         }
         if let CostDef::TapVariableTargetCost { filter } = c {
@@ -22591,12 +22602,39 @@ fn apply_each_effect(
                 }
             }
             EffectDef::ExileTargetEffect => {
-                for o in &objs {
-                    if game.obj(*o).zone == Zone::Stack {
-                        Arc::make_mut(&mut game.stack)
-                            .retain(|i| i.card != *o || i.ability.is_some() || i.delayed.is_some());
+                // Illicit Masquerade: DiesCreatureTriggeredAbility points ExileTargetEffect at the dying creature
+                // while resetting ReturnFromGraveyardToBattlefieldTargetEffect to target 0 (the graveyard card).
+                let exile_died = item.died.filter(|_| {
+                    item.ability
+                        .and_then(|(i, _)| game.item_def(item).abilities.get(i))
+                        .is_some_and(|a| match a {
+                            AbilityDef::TriggeredAbility {
+                                on: Trigger::DiesAll { .. },
+                                set_target_pointer: true,
+                                effects,
+                                targets,
+                                ..
+                            } => {
+                                !targets.is_empty()
+                                    && effects
+                                        .iter()
+                                        .any(|e| matches!(e, EffectDef::ReturnFromGraveyardToBattlefieldTargetEffect { .. }))
+                            }
+                            _ => false,
+                        })
+                });
+                if let Some((died, _)) = exile_died {
+                    if game.obj(died).zone == Zone::Graveyard {
+                        game.move_to(died, Zone::Exile);
                     }
-                    game.move_to(*o, Zone::Exile);
+                } else {
+                    for o in &objs {
+                        if game.obj(*o).zone == Zone::Stack {
+                            Arc::make_mut(&mut game.stack)
+                                .retain(|i| i.card != *o || i.ability.is_some() || i.delayed.is_some());
+                        }
+                        game.move_to(*o, Zone::Exile);
+                    }
                 }
             }
             EffectDef::AirbendTargetEffect => {
@@ -34322,7 +34360,13 @@ fn deal_damage_with(
             let mut own = std::mem::take(&mut damage_to_player);
             for mut t in fired {
                 let a = t.ability.and_then(|(i, _)| game.item_def(&t).abilities.get(i));
-                if matches!(a, Some(AbilityDef::TriggeredAbility { set_target_pointer: true, .. })) {
+                if matches!(
+                    a,
+                    Some(
+                        AbilityDef::TriggeredAbility { set_target_pointer: true, .. }
+                            | AbilityDef::TriggeredAbility { set_target_pointer_player: true, .. }
+                    )
+                ) {
                     t.targets = vec![vec![Target::Player(p)]];
                     t.target_zcc = vec![vec![0]];
                 }
