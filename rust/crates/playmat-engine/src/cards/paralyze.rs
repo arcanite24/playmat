@@ -17,8 +17,22 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     };
     let name = game.obj(attached).name().to_string();
-    if choose_use(game, d, paying, &format!("Pay {{4}} to untap {name}?"))? && pay_mana(game, d, paying, &cost) {
-        untap(game.obj_mut(attached));
+    if !can_pay(game, paying, &cost) {
+        return Some(());
+    }
+    if choose_use(game, d, paying, &format!("Pay {{4}} to untap {name}?"))? {
+        let before = game.clone();
+        let paid = pay_mana(game, d, paying, &cost);
+        if d.stopped() {
+            return None;
+        }
+        if paid {
+            if game.obj(attached).zone == Zone::Battlefield {
+                untap(game.obj_mut(attached));
+            }
+        } else {
+            *game = before;
+        }
     }
     Some(())
 }

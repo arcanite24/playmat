@@ -31,6 +31,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if !choose_use(game, d, p, &message)? {
             continue;
         }
+        let before = game.clone();
         let paid = pay_mana(game, d, p, &cost);
         if d.stopped() {
             return None;
@@ -42,6 +43,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             prevented = true;
             break;
         }
+        *game = before;
     }
     if prevented || !cx.source_on_battlefield(game) {
         return Some(());

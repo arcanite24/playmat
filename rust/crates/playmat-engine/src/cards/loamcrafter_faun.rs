@@ -40,8 +40,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         permanents: None,
         exiled: None,
     };
+    let count_word = if discarded == 1 { "one".to_string() } else { log::number(discarded) };
     let delayed = Delayed {
-        rule: format!("return up to {} target nonland permanent cards in your graveyard to your hand.", log::number(discarded)),
+        rule: format!("return up to {} target nonland permanent cards in your graveyard to your hand.", count_word),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![EffectDef::ReturnToHandTargetEffect],

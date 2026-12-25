@@ -3,7 +3,7 @@
 //! shuffle. Overload {4}{W}{W}"
 
 use super::*;
-use crate::card::{Filter, Pred};
+use crate::card::{Filter, Pred, PutCards};
 
 pub const HANDLERS: &[Handler] = &[Handler::effect("WindsOfAbandon.WindsOfAbandonEffect", apply)];
 
@@ -11,28 +11,27 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("WindsOfAbandon.WindsOfAbando
 /// this way, its controller searches their library for a basic land card, puts them onto the battlefield tapped,
 /// and shuffles.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let mut player_amounts: Vec<(Seat, usize)> = Vec::new();
-    let mut to_exile = Vec::new();
+    let mut to_exile: Vec<(ObjId, Seat, u32)> = Vec::new();
     for id in cx.objs(0) {
-        if game.obj(id).zone == Zone::Battlefield {
-            let ctrl = game.obj(id).controller;
+        let o = game.obj(id);
+        if o.zone == Zone::Battlefield {
+            to_exile.push((id, o.controller, o.zcc));
+        }
+    }
+    for &(id, _, _) in &to_exile {
+        game.move_to(id, Zone::Exile);
+    }
+    let mut player_amounts: Vec<(Seat, usize)> = Vec::new();
+    for (id, ctrl, zcc) in to_exile {
+        if game.obj(id).zone != Zone::Battlefield || game.obj(id).zcc != zcc {
             if let Some((_, count)) = player_amounts.iter_mut().find(|(p, _)| *p == ctrl) {
                 *count += 1;
             } else {
                 player_amounts.push((ctrl, 1));
             }
-            to_exile.push(id);
         }
     }
-    let mut moved_any = false;
-    for id in to_exile {
-        let zcc = game.obj(id).zcc;
-        game.move_to(id, Zone::Exile);
-        if game.obj(id).zone != Zone::Battlefield || game.obj(id).zcc != zcc {
-            moved_any = true;
-        }
-    }
-    if !moved_any {
+    if player_amounts.is_empty() {
         return Some(());
     }
     let filter = Filter::of(vec![Pred::Supertype { s: "BASIC".into() }, Pred::Type { t: CardType::Land }]);
@@ -41,16 +40,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             continue;
         }
         let found = search_library(game, d, player, &filter, 0, amount, cx.source_id())?;
-        for c in found {
-            if game.obj(c).zone == Zone::Library {
-                enter_battlefield(game, d, c, player, false);
-                if d.stopped() {
-                    return None;
-                }
-                if game.obj(c).zone == Zone::Battlefield {
-                    game.obj_mut(c).tapped = true;
-                }
-            }
+        if !found.is_empty() && !put_cards(game, d, player, &found, PutCards::BattlefieldTapped) {
+            return None;
         }
         let mut library = std::mem::take(&mut game.player_mut(player).library);
         game.rng.shuffle(&mut library);
