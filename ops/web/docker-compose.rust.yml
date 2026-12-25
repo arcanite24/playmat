@@ -1,0 +1,214 @@
+# Pure-Rust web deployment (staged M5 replacement for ops/web/docker-compose.yml).
+# Zero JRE, zero Maven, zero H2: runs standalone playmat-gateway behind Caddyfile.rust + nightly SQLite backups.
+#   cp ops/web/.env.example ops/web/.env   # then edit
+#   docker compose -f ops/web/docker-compose.rust.yml --env-file ops/web/.env up -d --build
+x-server-image: &server-image ${XMAGE_SERVER_IMAGE:-playmat-server-rust:local}
+
+services:
+  xmage:
+    image: *server-image
+    build:
+      context: ../..
+      dockerfile: ops/web/Dockerfile.server.rust
+      args:
+        SCRYFALL_BULK_URL: ${SCRYFALL_BULK_URL:-}
+    environment:
+      XMAGE_GATEWAY_JAVA_URL: none
+      XMAGE_GATEWAY_LISTEN: 0.0.0.0:17180
+      XMAGE_ROUTE_DEFAULT: rust
+      XMAGE_RUST_HOST: on
+      XMAGE_ALLOWED_ORIGINS: ${XMAGE_ALLOWED_ORIGINS:-https://${DOMAIN:?set DOMAIN}}
+      XMAGE_ADMIN_PASSWORD: ${XMAGE_ADMIN_PASSWORD:-}
+      XMAGE_TRUSTED_PROXIES: ${XMAGE_TRUSTED_PROXIES:-${CADDY_IP:-10.89.17.10}}
+      XMAGE_DISCORD_WEBHOOK: ${XMAGE_DISCORD_WEBHOOK:-}
+      XMAGE_DISCORD_STAFF_WEBHOOK: ${XMAGE_DISCORD_STAFF_WEBHOOK:-}
+      XMAGE_CAREER: ${XMAGE_CAREER:-on}
+      XMAGE_SEASON_START: ${XMAGE_SEASON_START:-}
+      XMAGE_SEASON_MONTHS: ${XMAGE_SEASON_MONTHS:-}
+      XMAGE_ACCESS: ${XMAGE_ACCESS:-open}
+      XMAGE_OWNER: ${XMAGE_OWNER:-}
+      XMAGE_ALLOWLIST: ${XMAGE_ALLOWLIST:-}
+      XMAGE_GITHUB_CLIENT_ID: ${XMAGE_GITHUB_CLIENT_ID:-}
+      XMAGE_GITHUB_CLIENT_SECRET: ${XMAGE_GITHUB_CLIENT_SECRET:-}
+      XMAGE_GITHUB_REPO: ${XMAGE_GITHUB_REPO:-}
+      XMAGE_GITHUB_TOKEN: ${XMAGE_GITHUB_TOKEN:-}
+      XMAGE_AUTH_TRUSTED_HEADER: ${AUTH_TRUSTED_HEADER:-}
+      XMAGE_PASSWORD_SIGNIN: ${XMAGE_PASSWORD_SIGNIN:-true}
+      XMAGE_TRUSTED_HEADER_STRIP_DOMAIN: ${XMAGE_TRUSTED_HEADER_STRIP_DOMAIN:-false}
+      XMAGE_OIDC_DISCOVERY: ${XMAGE_OIDC_DISCOVERY:-}
+      XMAGE_OIDC_CLIENT_ID: ${XMAGE_OIDC_CLIENT_ID:-}
+      XMAGE_OIDC_CLIENT_SECRET: ${XMAGE_OIDC_CLIENT_SECRET:-}
+      XMAGE_OIDC_LABEL: ${XMAGE_OIDC_LABEL:-}
+      XMAGE_OIDC_ONLY: ${XMAGE_OIDC_ONLY:-false}
+      XMAGE_OIDC_ADMIN_GROUP: ${XMAGE_OIDC_ADMIN_GROUP:-}
+      XMAGE_OIDC_SCOPE: ${XMAGE_OIDC_SCOPE:-}
+      XMAGE_OIDC_GROUPS_CLAIM: ${XMAGE_OIDC_GROUPS_CLAIM:-}
+      XMAGE_PUBLIC_URL: ${XMAGE_PUBLIC_URL:-https://${DOMAIN}}
+      XMAGE_SERVER_NAME: ${XMAGE_SERVER_NAME:-}
+      PLAYMAT_AI_POLICY: ${PLAYMAT_AI_POLICY:-playouts}
+      XMAGE_RUST_HOST_RECORDS_KEEP: ${XMAGE_RUST_HOST_RECORDS_KEEP:-500}
+      XMAGE_GATEWAY_TOTALS: ${XMAGE_GATEWAY_TOTALS:-/opt/xmage/saved/gateway-totals.json}
+      XMAGE_PLATFORM_DB_DIR: ${XMAGE_PLATFORM_DB_DIR:-/opt/xmage/db}
+      XMAGE_REPLAYS_DIR: ${XMAGE_REPLAYS_DIR:-/opt/xmage/saved/replays}
+      XMAGE_AUTH: ${XMAGE_AUTH:-false}
+      XMAGE_REPLAYS: ${XMAGE_REPLAYS:-true}
+      XMAGE_REPLAY_DAYS: ${XMAGE_REPLAY_DAYS:-30}
+      XMAGE_REPLAY_MAX: ${XMAGE_REPLAY_MAX:-300}
+      XMAGE_DISK_MIN_FREE_MB: ${XMAGE_DISK_MIN_FREE_MB:-3072}
+      XMAGE_MAILGUN_API_KEY: ${XMAGE_MAILGUN_API_KEY:-}
+      XMAGE_MAILGUN_DOMAIN: ${XMAGE_MAILGUN_DOMAIN:-}
+      XMAGE_MAILGUN_BASE_URL: ${XMAGE_MAILGUN_BASE_URL:-}
+      XMAGE_MAIL_SMTP_HOST: ${XMAGE_MAIL_SMTP_HOST:-}
+      XMAGE_MAIL_SMTP_PORT: ${XMAGE_MAIL_SMTP_PORT:-}
+      XMAGE_MAIL_USER: ${XMAGE_MAIL_USER:-}
+      XMAGE_MAIL_PASSWORD: ${XMAGE_MAIL_PASSWORD:-}
+      XMAGE_MAIL_FROM: ${XMAGE_MAIL_FROM:-}
+      XMAGE_MAIL_SMTP_STARTTLS: ${XMAGE_MAIL_SMTP_STARTTLS:-}
+      XMAGE_TURNSTILE_SITE_KEY: ${XMAGE_TURNSTILE_SITE_KEY:-}
+      XMAGE_TURNSTILE_SECRET: ${XMAGE_TURNSTILE_SECRET:-}
+      XMAGE_CONTACT_EMAIL: ${XMAGE_CONTACT_EMAIL:-}
+      XMAGE_UPDATE_CHECK: ${XMAGE_UPDATE_CHECK:-}
+      XMAGE_KOFI_TOKEN: ${XMAGE_KOFI_TOKEN:-}
+      XMAGE_GITHUB_SPONSORS_SECRET: ${XMAGE_GITHUB_SPONSORS_SECRET:-}
+      SWARM_BRIDGE_SECRET: ${SWARM_BRIDGE_SECRET:-}
+      MANA_COORDINATOR_URL: ${MANA_COORDINATOR_URL:-}
+    volumes:
+      - xmage-db:/opt/xmage/db
+      - xmage-cards:/opt/xmage/cards-db
+      - xmage-logs:/opt/xmage/logs
+      - xmage-saved:/opt/xmage/saved
+      - xmage-updates:/opt/xmage/updates
+      - xmage-selfplay:/opt/xmage/selfplay
+    networks:
+      - xmage
+    healthcheck:
+      test: ["CMD", "playmat-gateway", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  web:
+    image: ${XMAGE_WEB_IMAGE:-xmage-web:local}
+    build:
+      context: ../..
+      dockerfile: ops/web/Dockerfile.web
+      args:
+        VITE_APP_NAME: ${APP_NAME:-Playmat}
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+      TLS_MODE: ${TLS_MODE:-https}
+      LAN_IP: ${LAN_IP:-}
+      TLS_DEFAULT_SNI: ${LAN_IP:-${DOMAIN}}
+      PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-443}
+      PROXIED_HOST: ${PROXIED_HOST:-proxied.invalid}
+      UPSTREAM_PROXIES: ${UPSTREAM_PROXIES:-127.0.0.1/32}
+      AUTH_TRUSTED_HEADER: ${AUTH_TRUSTED_HEADER:-X-Playmat-Sign-On-Off}
+      AUTH_TRUSTED_PROXIES: ${AUTH_TRUSTED_PROXIES:-255.255.255.255/32}
+      WS_RATE_LIMIT: ${WS_RATE_LIMIT:-30}
+      WS_RATE_WINDOW: ${WS_RATE_WINDOW:-1m}
+      IMG_API_RATE_LIMIT: ${IMG_API_RATE_LIMIT:-300}
+      IMG_API_RATE_WINDOW: ${IMG_API_RATE_WINDOW:-1m}
+      HOOKS_RATE_LIMIT: ${HOOKS_RATE_LIMIT:-60}
+      HOOKS_RATE_WINDOW: ${HOOKS_RATE_WINDOW:-1m}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./Caddyfile.rust:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      xmage:
+        ipv4_address: ${CADDY_IP:-10.89.17.10}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      xmage:
+        condition: service_healthy
+      imgcache:
+        condition: service_healthy
+    restart: unless-stopped
+
+  imgcache:
+    image: nginx:1.30.5-alpine
+    environment:
+      IMGCACHE_IMAGES_MAX_SIZE: ${IMGCACHE_IMAGES_MAX_SIZE:-20g}
+      IMGCACHE_API_MAX_SIZE: ${IMGCACHE_API_MAX_SIZE:-1g}
+      IMGCACHE_API_RATE: ${IMGCACHE_API_RATE:-10r/s}
+      IMGCACHE_API_BURST: ${IMGCACHE_API_BURST:-20}
+      IMGCACHE_CARDS_UPSTREAM: ${IMGCACHE_CARDS_UPSTREAM:-https://cards.scryfall.io}
+      IMGCACHE_BACKS_UPSTREAM: ${IMGCACHE_BACKS_UPSTREAM:-https://backs.scryfall.io}
+      IMGCACHE_API_UPSTREAM: ${IMGCACHE_API_UPSTREAM:-https://api.scryfall.com}
+      IMGCACHE_FALLBACK: ${IMGCACHE_FALLBACK:-off}
+      IMGCACHE_UPSTREAM_TLS_VERIFY: ${IMGCACHE_UPSTREAM_TLS_VERIFY:-on}
+    volumes:
+      - ./imgcache.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - xmage-imgcache:/var/cache/nginx/scryfall
+    networks:
+      - xmage
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  backup:
+    image: *server-image
+    pull_policy: never
+    entrypoint: ["xmage-backup"]
+    command: ["daemon"]
+    init: true
+    environment:
+      BACKUP_AT: ${BACKUP_AT:-03:30}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      BACKUP_MIN_FREE_MB: ${BACKUP_MIN_FREE_MB:-1024}
+      BACKUP_SERVER_PORT: 17180
+      TZ: ${TZ:-UTC}
+    volumes:
+      - xmage-db:/opt/xmage/db
+      - xmage-backups:/backups
+    networks:
+      - xmage
+    depends_on:
+      - xmage
+    restart: unless-stopped
+
+  updater:
+    image: ${XMAGE_UPDATER_IMAGE:-ghcr.io/arcanite24/playmat-updater:master}
+    profiles: ["updater"]
+    command: ["daemon"]
+    network_mode: none
+    environment:
+      UPDATER_DRAIN_MINUTES: ${UPDATER_DRAIN_MINUTES:-}
+      UPDATER_HEALTH_TIMEOUT: ${UPDATER_HEALTH_TIMEOUT:-}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - xmage-updates:/updates
+    restart: unless-stopped
+
+networks:
+  xmage:
+    ipam:
+      config:
+        - subnet: ${XMAGE_SUBNET:-10.89.17.0/24}
+
+volumes:
+  xmage-db:
+  xmage-cards:
+  xmage-logs:
+  xmage-saved:
+  xmage-updates:
+  xmage-selfplay:
+  xmage-backups:
+  xmage-imgcache:
+  caddy-data:
+  caddy-config:
