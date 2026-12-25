@@ -17,19 +17,21 @@ fn another_player_attacks_not_you(game: &Game, t: &StackItem) -> bool {
         return true;
     }
     let you = t.controller;
-    let atks = attackers(game);
-    game.active.is_some_and(|a| a != you)
-        && atks.len() >= 2
-        && !atks.iter().any(|&a| {
-            let o = game.obj(a);
-            o.attacking == Some(you) && o.attacking_pw.is_none()
-        })
+    // Matches `FiremaneCommandoTriggeredAbility.checkTrigger`: always triggers when another player attacks with 2+
+    // creatures, and only draws if none of those creatures attacked `you`.
+    game.active.is_some_and(|a| a != you) && attackers(game).len() >= 2
 }
 
 fn draw_for_attacker(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    if let Some(attacker) = game.active.filter(|a| *a != you) {
-        draw_one(game, attacker, &[]);
+    let you_attacked = attackers(game).iter().any(|&a| {
+        let o = game.obj(a);
+        o.attacking == Some(you) && o.attacking_pw.is_none()
+    });
+    if !you_attacked {
+        if let Some(attacker) = game.active.filter(|a| *a != you) {
+            draw_one(game, attacker, &[]);
+        }
     }
     Some(())
 }

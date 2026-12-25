@@ -19,11 +19,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 def.is(CardType::Creature) && def.mana_value() as i32 <= max_mv
             })
             .collect();
-        let chosen = if eligible.is_empty() {
-            Vec::new()
-        } else {
-            choose_cards(game, d, you, &top, &eligible, 0, 2, "creature cards with mana value X or less")?
-        };
+        // `HumanPlayer.choose(Outcome.DrawCard, cards, new TargetCardInLibrary(0, 2, filter))` still prompts once
+        // even when no revealed card is eligible (`required == false`).
+        let chosen = choose_cards(game, d, you, &top, &eligible, 0, 2, "creature cards with mana value X or less")?;
         if !chosen.is_empty() {
             let zcc = game.obj(cx.source_id()).zcc;
             let revealed = chosen.iter().map(|&c| (c, Zone::Library)).collect();
@@ -35,8 +33,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             }
         }
     }
-    let mut lib = std::mem::take(&mut game.player_mut(you).library);
-    game.rng.shuffle(&mut lib);
-    game.player_mut(you).library = lib;
+    shuffle_library(game, you);
     Some(())
 }

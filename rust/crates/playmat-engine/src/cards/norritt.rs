@@ -26,7 +26,7 @@ fn schedule_destroy(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Opt
         filters: Vec::new(),
     };
     let delayed = Delayed {
-        rule: "Destroy that creature at the beginning of the next end step if it didn't attack this turn.".into(),
+        rule: "At the beginning of the next end step, destroy that creature.".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![effect],

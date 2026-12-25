@@ -38,7 +38,7 @@ fn exile_all(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()>
     if targets.is_empty() {
         return Some(());
     }
-    let rule = "At the beginning of the next combat, return those cards to the battlefield under their owner's \
+    let rule = " At the beginning of the next combat, return those cards to the battlefield under their owner's \
                 control and those creatures gain haste until end of turn";
     let ability: AbilityDef = serde_json::from_value(serde_json::json!({
         "class": "TriggeredAbility",

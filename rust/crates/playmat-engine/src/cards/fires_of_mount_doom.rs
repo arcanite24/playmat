@@ -2,7 +2,8 @@
 //! a card this way, Fires of Mount Doom deals 2 damage to each player."
 
 use super::*;
-use crate::state::ResolvedStatic;
+use crate::card::Amount;
+use crate::state::{Delayed, ResolvedStatic};
 
 const PLAY_HANDLER: &str = "FiresOfMountDoom.PlayTopExiled";
 
@@ -52,11 +53,18 @@ fn can_play(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, _face: &CardDef) 
     Some(PlayWay::default())
 }
 
-fn on_play(game: &mut Game, _d: &mut dyn Decider, source: ObjId, _controller: Seat, _spell: ObjId) -> Option<()> {
-    for s in 0..game.seats() {
-        if !game.player(s).lost {
-            deal_damage(game, source, Target::Player(s), 2, false);
-        }
-    }
+fn on_play(game: &mut Game, _d: &mut dyn Decider, source: ObjId, controller: Seat, _spell: ObjId) -> Option<()> {
+    let delayed = Delayed {
+        rule: "When you play a card this way, {this} deals 2 damage to each player".into(),
+        sacrifice: Vec::new(),
+        warp_exile: Vec::new(),
+        effects: vec![EffectDef::DamagePlayersEffect { amount: Amount::Fixed(2), controller: "any".into() }],
+        source_zcc: game.obj(source).zcc,
+        fixed: Vec::new(),
+        return_tapped: Vec::new(),
+        targets: Vec::new(),
+        condition: None,
+    };
+    game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source, controller) });
     Some(())
 }
