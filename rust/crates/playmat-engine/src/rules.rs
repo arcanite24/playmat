@@ -364,6 +364,12 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     let sources = game.trigger_sources();
                     let fired = game.triggers(sources, |_, _, _, t| matches!(t, Trigger::DayNightChanges));
                     game.pending.extend(fired);
+                    let graveyards: Vec<ObjId> =
+                        game.players.iter().flat_map(|p| p.graveyard.iter().copied()).collect();
+                    let fired_g = game.triggers(graveyards, |g, src, _, t| {
+                        g.obj(src).zone == Zone::Graveyard && matches!(t, Trigger::DayNightChangesInGraveyard)
+                    });
+                    game.pending.extend(fired_g);
                     day_night(game);
                 }
             }
@@ -745,6 +751,9 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     Trigger::EntersOrAttacks | Trigger::AttacksOrBlocks | Trigger::AttackerDeclared => src == a,
                     Trigger::AttacksFirstTime => src == a && first_attack.contains(&a),
                     Trigger::AttacksAll { filter, .. } => g.filter_matches(filter, you, Some(src), a),
+                    Trigger::EntersOrAttacksAll { filter, graveyard: false } => {
+                        g.filter_matches(filter, you, Some(src), a)
+                    }
                     Trigger::AttacksAloneAll { filter, player } => {
                         (if *player { alone_at_player && g.obj(a).attacking_pw.is_none() } else { alone })
                             && g.filter_matches(filter, you, Some(src), a)
@@ -762,6 +771,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         matches!(
                             tr,
                             Trigger::AttacksAll { .. }
+                                | Trigger::EntersOrAttacksAll { .. }
                                 | Trigger::AttacksAloneAll { .. }
                                 | Trigger::AttacksAttached
                                 | Trigger::AttacksThisOrAttached
@@ -813,6 +823,25 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         t.target_zcc = vec![vec![0]];
                     }
                     game.pending.push(t);
+                }
+                let graveyards: Vec<ObjId> =
+                    game.players
+                        .iter()
+                        .flat_map(|p| p.graveyard.iter().copied())
+                        .filter(|c| {
+                            game.obj(*c).def.abilities.iter().any(|ab| {
+                                matches!(ab.trigger(), Some(Trigger::EntersOrAttacksAll { graveyard: true, .. }))
+                            })
+                        })
+                        .collect();
+                if !graveyards.is_empty() {
+                    let fired_g = game.triggers(graveyards, |g, src, you, t| match t {
+                        Trigger::EntersOrAttacksAll { filter, graveyard: true } => {
+                            g.obj(src).zone == Zone::Graveyard && g.filter_matches(filter, you, Some(src), a)
+                        }
+                        _ => false,
+                    });
+                    game.pending.extend(fired_g);
                 }
             }
             // then DECLARED_ATTACKERS, one event: "whenever this attacks" (`AttacksTriggeredAbility`), "whenever you
@@ -8270,6 +8299,24 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             _ => false,
         }));
     }
+    let exiled_cast: Vec<ObjId> = game
+        .exile
+        .iter()
+        .copied()
+        .filter(|c| {
+            game.obj(*c).def.abilities.iter().any(|a| matches!(a.trigger(), Some(Trigger::SpellCastInExile { .. })))
+        })
+        .collect();
+    if !exiled_cast.is_empty() {
+        fired.extend(game.triggers(exiled_cast, |g, src, you, t| match t {
+            Trigger::SpellCastInExile { filter, who } => {
+                g.obj(src).zone == Zone::Exile
+                    && Game::whose(who, you, seat)
+                    && g.filter_matches(filter, you, Some(src), spell)
+            }
+            _ => false,
+        }));
+    }
     // "whenever you commit a crime" of a card in its owner's graveyard (Forsaken Miner)
     if crime {
         let grave: Vec<ObjId> = game.player(seat).graveyard.clone();
@@ -9189,6 +9236,15 @@ fn becomes_target_any(
                 Some(Trigger::BecomesTargetAny { at, .. }) if at == "spell" => {
                     t.targets = vec![vec![Target::Obj(by)]];
                     t.target_zcc = vec![vec![game.obj(by).zcc]];
+                    if ability {
+                        if let Some(top) = game.stack.last() {
+                            if let Some(ab) = top.ability {
+                                t.ward_of = Some((by, ab));
+                            } else if top.delayed.is_some() {
+                                t.ward_of = Some((by, (WARD_DELAYED, 0)));
+                            }
+                        }
+                    }
                 }
                 _ => {}
             }
@@ -9214,6 +9270,15 @@ fn becomes_target_any(
                 Some(Trigger::BecomesTargetAny { at, .. }) if at == "spell" => {
                     t.targets = vec![vec![Target::Obj(by)]];
                     t.target_zcc = vec![vec![game.obj(by).zcc]];
+                    if ability {
+                        if let Some(top) = game.stack.last() {
+                            if let Some(ab) = top.ability {
+                                t.ward_of = Some((by, ab));
+                            } else if top.delayed.is_some() {
+                                t.ward_of = Some((by, (WARD_DELAYED, 0)));
+                            }
+                        }
+                    }
                 }
                 _ => {}
             }
@@ -12662,6 +12727,26 @@ fn mill_cards(game: &mut Game, seat: Seat, n: usize) -> Vec<ObjId> {
             };
             t.x = n_matched;
             game.pending.push(t);
+        }
+        let bf_sources = game.trigger_sources();
+        let gy_sources: Vec<ObjId> = game.players.iter().flat_map(|p| p.graveyard.iter().copied()).collect();
+        for &c in &top {
+            let fired_bf = game.triggers(bf_sources.iter().copied(), |g, src, you, t| match t {
+                Trigger::CardMilled { filter, who, graveyard: false } => {
+                    (who.is_empty() || Game::whose(who, you, seat)) && g.filter_matches(filter, you, Some(src), c)
+                }
+                _ => false,
+            });
+            game.pending.extend(fired_bf);
+            let fired_gy = game.triggers(gy_sources.iter().copied(), |g, src, you, t| match t {
+                Trigger::CardMilled { filter, who, graveyard: true } => {
+                    g.obj(src).zone == Zone::Graveyard
+                        && (who.is_empty() || Game::whose(who, you, seat))
+                        && g.filter_matches(filter, you, Some(src), c)
+                }
+                _ => false,
+            });
+            game.pending.extend(fired_gy);
         }
     }
     top
@@ -25143,14 +25228,55 @@ fn apply_each_effect(
                 if result == chosen {
                     let sources = game.trigger_sources();
                     let fired = game.triggers(sources, |g, src, you, t| {
-                        you == controller
-                            && matches!(t, Trigger::WonCoinFlip)
-                            && g.obj(src).zone == Zone::Battlefield
+                        g.obj(src).zone == Zone::Battlefield
+                            && (matches!(t, Trigger::WonCoinFlip) && you == controller
+                                || matches!(t, Trigger::WonCoinFlipAny))
                     });
                     game.pending.extend(fired);
                 }
                 let effects = if result == chosen { won } else { lost };
                 apply_effects(game, d, item, effects, legal, source);
+            }
+            EffectDef::FlipUntilLoseEffect => {
+                for _ in 0..1000 {
+                    let Some(chosen) = choose_use(game, d, controller, "Heads or tails?") else { return };
+                    let mut result = game.rng.next_boolean();
+                    if cards::any_replacement(game, cards::EventType::FlipCoins) {
+                        let mut ev = cards::Event {
+                            amount: i32::from(result),
+                            combat: chosen,
+                            source: Some(source.0),
+                            ..cards::Event::new(cards::EventType::FlipCoins, controller)
+                        };
+                        if cards::replace_event(game, &mut ev, 0) {
+                            result = chosen;
+                        } else {
+                            result = ev.amount != 0;
+                        }
+                    }
+                    if log::kept(game) {
+                        let name = |b: bool| if b { "Heads" } else { "Tails" };
+                        let from = log::source(game)
+                            .map(|s| format!(" (source: {})", log::object(game, s)))
+                            .unwrap_or_default();
+                        let p = log::player(controller);
+                        log::inform(game, format!("{} chose {}", p, name(chosen)));
+                        log::inform(game, format!("{} flipped {}{}", p, name(result), from));
+                        let outcome = if result == chosen { "won" } else { "lost" };
+                        log::inform(game, format!("{} {} the flip{}", p, outcome, from));
+                    }
+                    if result == chosen {
+                        let sources = game.trigger_sources();
+                        let fired = game.triggers(sources, |g, src, you, t| {
+                            g.obj(src).zone == Zone::Battlefield
+                                && (matches!(t, Trigger::WonCoinFlip) && you == controller
+                                    || matches!(t, Trigger::WonCoinFlipAny))
+                        });
+                        game.pending.extend(fired);
+                    } else {
+                        break;
+                    }
+                }
             }
             EffectDef::AdditionalCombatPhaseEffect { amount } => {
                 let active = game.active.unwrap_or(0);
@@ -27856,6 +27982,8 @@ fn phase_out(game: &mut Game, id: ObjId) -> bool {
     for o in all {
         remove_from_combat(game, o);
     }
+    let fired = game.triggers([id], |_, src, _, t| src == id && matches!(t, Trigger::SourcePhaseOut));
+    game.pending.extend(fired);
     game.phase_out(id, false)
 }
 
@@ -29423,6 +29551,9 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             *graveyard == (g.obj(src).zone == Zone::Graveyard)
                 && ((src == id && *include_self) || g.filter_matches(filter, you, Some(src), id))
         }
+        Trigger::EntersOrAttacksAll { filter, graveyard } => {
+            *graveyard == (g.obj(src).zone == Zone::Graveyard) && g.filter_matches(filter, you, Some(src), id)
+        }
         Trigger::PeltCollector => src != id && g.obj(src).zone == Zone::Battlefield && controller == you,
         Trigger::Eerie { graveyard } => {
             g.obj(src).zone == if *graveyard { Zone::Graveyard } else { Zone::Battlefield }
@@ -29715,6 +29846,7 @@ fn damaged_permanent_triggers(game: &mut Game, source: ObjId, to: Target, amount
         {
             match of.as_str() {
                 "to_this" => src == o,
+                "source_to_this" => src == o && g.filter_matches(source_filter, you, Some(src), source),
                 "source_to" => {
                     g.filter_matches(source_filter, you, Some(src), source)
                         && g.filter_matches(filter, you, Some(src), o)
@@ -29839,6 +29971,25 @@ fn player_damage_batch_triggers(game: &mut Game) {
             match game.trigger_of(&t).cloned() {
                 Some(Trigger::DamagePlayerBatch { filter, only_combat, .. }) => {
                     t.x = total(game, t.card, t.controller, &filter, only_combat);
+                    if set_target_pointer(game, &t) {
+                        let mut objs = Vec::new();
+                        let mut zccs = Vec::new();
+                        for &(s, _, c) in &events {
+                            if (c || !only_combat)
+                                && game.obj(s).controller == t.controller
+                                && game.obj(s).zone == Zone::Battlefield
+                                && game.filter_matches(&filter, t.controller, Some(t.card), s)
+                                && !objs.contains(&Target::Obj(s))
+                            {
+                                objs.push(Target::Obj(s));
+                                zccs.push(game.obj(s).zcc);
+                            }
+                        }
+                        if !objs.is_empty() {
+                            t.targets = vec![objs];
+                            t.target_zcc = vec![zccs];
+                        }
+                    }
                 }
                 // "damage": the batch's amount
                 Some(Trigger::OpponentDealtNoncombatDamageBatch | Trigger::YouDealtDamage) => t.x = dealt,
@@ -31420,6 +31571,18 @@ fn deal_damage_with(
                 t.x = amount;
                 game.pending.push(t);
             }
+            let graveyards: Vec<ObjId> = game.players.iter().flat_map(|pl| pl.graveyard.iter().copied()).collect();
+            let fired_g = game.triggers(graveyards, |g, src, you, t| {
+                g.obj(src).zone == Zone::Graveyard
+                    && amount > 0
+                    && p != you
+                    && dealer == you
+                    && matches!(t, Trigger::SourceDealsNoncombatDamageToOpponentInGraveyard)
+            });
+            for mut t in fired_g {
+                t.x = amount;
+                game.pending.push(t);
+            }
         }
         let fired = game.triggers([source], |_, _, you, t| {
             matches!(t, Trigger::DealsDamageToOpponent { only_combat, any } if (p != you || *any) && (combat || !*only_combat))
@@ -31635,6 +31798,17 @@ fn deal_damage_with(
             }));
             own.sort_by_key(|t| game.trigger_key(t));
             game.pending.extend(own);
+            let graveyards: Vec<ObjId> = game.players.iter().flat_map(|pl| pl.graveyard.iter().copied()).collect();
+            let fired_g = game.triggers(graveyards, |g, src, you, t| match t {
+                Trigger::CombatDamageToPlayerAllInGraveyard { filter } => {
+                    g.obj(src).zone == Zone::Graveyard && g.filter_matches(filter, you, Some(src), source)
+                }
+                _ => false,
+            });
+            for mut t in fired_g {
+                t.x = amount;
+                game.pending.push(t);
+            }
         }
     }
     if combat {
@@ -33011,12 +33185,33 @@ fn unblocked_triggers(game: &mut Game) {
         .collect();
     for a in unblocked {
         let sources = game.trigger_sources();
-        let fired = game.triggers(sources, |_, src, _, t| matches!(t, Trigger::AttacksUnblocked) && src == a);
+        let fired = game.triggers(sources, |g, src, you, t| match t {
+            Trigger::AttacksUnblocked => src == a,
+            Trigger::AttacksUnblockedAll { filter, exiled: false } => g.filter_matches(filter, you, Some(src), a),
+            _ => false,
+        });
         for mut t in fired {
+            if matches!(game.trigger_of(&t), Some(Trigger::AttacksUnblockedAll { .. })) && set_target_pointer(game, &t)
+            {
+                point(game, &mut t, a);
+            }
             if set_target_pointer_player(game, &t) {
                 let def = game.obj(a).attacking.unwrap_or_else(|| game.opponent(game.obj(a).controller));
                 t.targets = vec![vec![Target::Player(def)]];
                 t.target_zcc = vec![vec![0]];
+            }
+            game.pending.push(t);
+        }
+        let exiled: Vec<ObjId> = game.exile.iter().copied().collect();
+        let fired_ex = game.triggers(exiled, |g, src, you, t| match t {
+            Trigger::AttacksUnblockedAll { filter, exiled: true } => {
+                g.obj(src).zone == Zone::Exile && g.filter_matches(filter, you, Some(src), a)
+            }
+            _ => false,
+        });
+        for mut t in fired_ex {
+            if set_target_pointer(game, &t) {
+                point(game, &mut t, a);
             }
             game.pending.push(t);
         }
@@ -33059,10 +33254,30 @@ fn block_triggers(game: &mut Game) {
                     (*blocks && src == b && g.filter_matches(filter, you, Some(src), a))
                         || (*blocked && src == a && g.filter_matches(filter, you, Some(src), b))
                 }
+                Trigger::BlocksAttached { target_blocked: true } => g.attached(src) == Some(b),
+                Trigger::BlocksOrBlockedAttached { target_other: true } => {
+                    g.attached(src) == Some(b) || g.attached(src) == Some(a)
+                }
                 _ => false,
             });
             for mut t in fired {
-                let other = if t.card == b { a } else { b };
+                let other = match game.trigger_of(&t) {
+                    Some(Trigger::BlocksAttached { target_blocked: true }) => a,
+                    Some(Trigger::BlocksOrBlockedAttached { target_other: true }) => {
+                        if game.attached(t.card) == Some(b) {
+                            a
+                        } else {
+                            b
+                        }
+                    }
+                    _ => {
+                        if t.card == b {
+                            a
+                        } else {
+                            b
+                        }
+                    }
+                };
                 point(game, &mut t, other);
                 game.pending.push(t);
             }
@@ -33112,13 +33327,21 @@ fn block_triggers(game: &mut Game) {
             Trigger::BlocksOrBecomesBlockedByOneOrMore { filter } => {
                 src == a && blockers.iter().any(|bl| g.filter_matches(filter, you, Some(src), *bl))
             }
-            Trigger::BecomesBlockedAttached => g.attached(src) == Some(a),
+            Trigger::BecomesBlockedAttached | Trigger::BlocksOrBlockedAttached { target_other: false } => {
+                g.attached(src) == Some(a)
+            }
             Trigger::BecomesBlockedAll { filter } => g.filter_matches(filter, you, Some(src), a),
             _ => false,
         });
         for mut t in fired {
-            if matches!(game.trigger_of(&t), Some(Trigger::BecomesBlockedAll { .. } | Trigger::BecomesBlockedAttached))
-                && set_target_pointer(game, &t)
+            if matches!(
+                game.trigger_of(&t),
+                Some(
+                    Trigger::BecomesBlockedAll { .. }
+                        | Trigger::BecomesBlockedAttached
+                        | Trigger::BlocksOrBlockedAttached { target_other: false }
+                )
+            ) && set_target_pointer(game, &t)
             {
                 point(game, &mut t, a);
             }
@@ -33163,7 +33386,9 @@ fn block_triggers(game: &mut Game) {
             Trigger::BlocksOrBecomesBlockedByOneOrMore { filter } => {
                 src == b && blocked_attackers.iter().any(|att| g.filter_matches(filter, you, Some(src), *att))
             }
-            Trigger::AttacksOrBlocksAttached => g.attached(src) == Some(b),
+            Trigger::AttacksOrBlocksAttached
+            | Trigger::BlocksAttached { target_blocked: false }
+            | Trigger::BlocksOrBlockedAttached { target_other: false } => g.attached(src) == Some(b),
             Trigger::BlocksAll { filter } => g.filter_matches(filter, you, Some(src), b),
             _ => false,
         });
@@ -34975,6 +35200,12 @@ pub fn set_monarch(game: &mut Game, seat: Seat) {
     if log::kept(game) {
         log::inform(game, format!("{} is the monarch", seat));
     }
+    let sources = game.trigger_sources();
+    let fired = game.triggers(sources, |_, _, you, t| match t {
+        Trigger::BecomesMonarch { who } => Game::whose(who, you, seat),
+        _ => false,
+    });
+    game.pending.extend(fired);
 }
 
 pub fn initiative_def() -> Arc<CardDef> {

@@ -2322,6 +2322,13 @@ impl Game {
             .copied()
             .filter(|a| self.obj(*a).phased_indirect && self.obj(*a).attached_to.is_some_and(|(t, _)| t == id))
             .collect();
+        let sources = self.trigger_sources();
+        let fired = self.triggers(sources, |g, src, you, t| match t {
+            Trigger::SourcePhaseIn => src == id,
+            Trigger::PhaseInAll { filter } => g.filter_matches(filter, you, Some(src), id),
+            _ => false,
+        });
+        self.pending.extend(fired);
         for a in attached {
             self.phase_in(a);
         }
@@ -4087,6 +4094,7 @@ impl Game {
                     who.is_empty() || Game::whose(who, you, att_controller)
                 }
             }
+            Trigger::AuraAttached => src == to && g.has_subtype(id, "Aura"),
             _ => false,
         });
         for mut t in fired {

@@ -1481,6 +1481,67 @@ pub enum Trigger {
         #[serde(default)]
         target_creature: bool,
     },
+    /// an Aura becomes attached to this permanent (`AuraAttachedTriggeredAbility`)
+    AuraAttached,
+    /// `who` becomes the monarch (`BecomesMonarchSourceControllerTriggeredAbility`)
+    BecomesMonarch {
+        #[serde(default)]
+        who: String,
+    },
+    /// attached creature blocks (`BlocksAttachedTriggeredAbility`); with `target_blocked`, points at each blocked attacker
+    BlocksAttached {
+        #[serde(default)]
+        target_blocked: bool,
+    },
+    /// attached creature blocks or becomes blocked (`BlocksOrBlockedAttachedTriggeredAbility`,
+    /// `BlocksOrBlockedByCreatureAttachedTriggeredAbility`); with `target_other`, points at each blocking/blocked creature
+    BlocksOrBlockedAttached {
+        #[serde(default)]
+        target_other: bool,
+    },
+    /// a permanent matching `filter` attacks and isn't blocked (`AttacksAndIsNotBlockedAllTriggeredAbility`)
+    AttacksUnblockedAll {
+        filter: Filter,
+        #[serde(default)]
+        exiled: bool,
+    },
+    /// while this card is exiled, `who` casts a spell of the filter (`SpellCastOpponentTriggeredAbility(Zone.EXILED, ...)`)
+    SpellCastInExile {
+        filter: Filter,
+        who: String,
+    },
+    /// while this card is in a graveyard, a permanent of the filter deals combat damage to a player
+    CombatDamageToPlayerAllInGraveyard {
+        filter: Filter,
+    },
+    /// a permanent of the filter enters the battlefield or attacks (`EntersBattlefieldOrAttacksAllTriggeredAbility`)
+    EntersOrAttacksAll {
+        filter: Filter,
+        #[serde(default)]
+        graveyard: bool,
+    },
+    /// while this card is in a graveyard, day becomes night or night becomes day
+    DayNightChangesInGraveyard,
+    /// while this card is in a graveyard, a source you control deals noncombat damage to an opponent
+    SourceDealsNoncombatDamageToOpponentInGraveyard,
+    /// this permanent phases in (`SourcePhaseInTriggeredAbility`)
+    SourcePhaseIn,
+    /// this permanent phases out (`SourcePhaseOutTriggeredAbility`)
+    SourcePhaseOut,
+    /// a permanent of the filter phases in (`PhaseInTriggeredAbility`)
+    PhaseInAll {
+        filter: Filter,
+    },
+    /// a card matching `filter` is milled by `who` (`MillTriggeredAbility`), once per card
+    CardMilled {
+        filter: Filter,
+        #[serde(default)]
+        who: String,
+        #[serde(default)]
+        graveyard: bool,
+    },
+    /// any player wins a coin flip (`WinsCoinFlipTriggeredAbility`)
+    WonCoinFlipAny,
     /// you discover (`DISCOVERED`)
     Discovered {
         #[serde(default)]
@@ -4094,6 +4155,8 @@ pub enum EffectDef {
         won: Vec<EffectDef>,
         lost: Vec<EffectDef>,
     },
+    /// flip a coin until you lose a flip (`FlipUntilLoseEffect`)
+    FlipUntilLoseEffect,
     /// after this phase, `amount` additional combat phases (`AdditionalCombatPhaseEffect`)
     AdditionalCombatPhaseEffect {
         amount: u32,

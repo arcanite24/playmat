@@ -5024,6 +5024,8 @@ class Translator:
         # a characteristic-defining power and toughness of any count (Pack Rat, Territorial Kavu)
         if cls == 'SetBasePowerToughnessSourceEffect' and len(args) == 1 and args[0].strip() not in COUNTS:
             return {'class': 'SetBasePowerToughnessAmountSourceEffect', 'amount': self.amount(args[0])}
+        if cls == 'FlipUntilLoseEffect' and not args:
+            return {'class': cls}
         if cls == 'CounterTargetWithReplacementEffect' and args == ['PutCards.EXILED']:
             return {'class': 'CounterTargetExileEffect'}
         if cls == 'LoseAllAbilitiesTargetEffect' and args == ['Duration.EndOfTurn']:
@@ -9157,11 +9159,17 @@ class Translator:
         if cls == 'DealsDamageToAPlayerAllTriggeredAbility' and n == 5 and args[3] == 'SetTargetPointer.NONE' \
                 and args[4] == 'true':
             return out({'e': 'combat_damage_to_player_all', 'filter': self.filter(args[1])}, args[0], flag(args[2]))
+        if cls == 'DealsDamageToAPlayerAllTriggeredAbility' and n in (6, 7) and args[0] == 'Zone.GRAVEYARD' \
+                and args[4] == 'SetTargetPointer.NONE' and args[5] == 'true':
+            return out({'e': 'combat_damage_to_player_all_in_graveyard', 'filter': self.filter(args[2])},
+                       args[1], flag(args[3]))
         if cls == 'AttacksAloneSourceTriggeredAbility' and n == 1:
             return out({'e': 'attacks_alone'}, args[0])
-        # "at end of combat" (every combat)
+        # "at end of combat" (every combat, or a player's combat)
         if cls == 'EndOfCombatTriggeredAbility' and n == 2 and args[1] in ('true', 'false'):
             return out({'e': 'step_begins', 'step': 'endcombat', 'who': 'any'}, args[0], flag(args[1]))
+        if cls == 'EndOfCombatTriggeredAbility' and n == 3 and args[1] in TARGET_CONTROLLERS and args[2] in ('true', 'false'):
+            return out({'e': 'step_begins', 'step': 'endcombat', 'who': TARGET_CONTROLLERS[args[1]]}, args[0], flag(args[2]))
         # "when enchanted artifact is put into a graveyard, return that card to its owner's hand"
         if cls == 'DiesAttachedTriggeredAbility' and n in (3, 4) and args[0] == 'new ReturnToHandAttachedEffect()' \
                 and args[2:] in (['false'], ['false', 'false']):
@@ -9229,9 +9237,63 @@ class Translator:
                 pointer = n == 4 and flag(args[3])
             return out({'e': 'attacks_all', 'filter': filt}, args[0], n >= 2 and flag(args[1]), pointer)
         # "when you sacrifice {this}": a sacrifice of the source itself (`SACRIFICED_PERMANENT` naming it)
-        if cls == 'CounterRemovedFromSourceWhileExiledTriggeredAbility' and n in (2, 3) and args[0] in COUNTERS:
+        if cls == 'CounterRemovedFromSourceWhileExiledTriggeredAbility' and n in (2, 3, 4) and args[0] in COUNTERS:
             return out({'e': 'counter_removed_while_exiled', 'counter': COUNTERS[args[0]]}, args[1],
-                       n == 3 and flag(args[2]))
+                       n >= 3 and flag(args[2]))
+        if cls == 'AuraAttachedTriggeredAbility' and n in (1, 2):
+            return out({'e': 'aura_attached'}, args[0], n == 2 and flag(args[1]))
+        if cls == 'BecomesMonarchSourceControllerTriggeredAbility' and n in (1, 2):
+            return out({'e': 'becomes_monarch', 'who': 'you'}, args[0], n == 2 and flag(args[1]))
+        if cls == 'BlocksAttachedTriggeredAbility' and 2 <= n <= 5:
+            opt = n >= 3 and flag(args[2])
+            ptr_self = n >= 4 and flag(args[3])
+            ptr_blocked = n == 5 and flag(args[4])
+            return out({'e': 'blocks_attached', 'target_blocked': ptr_blocked}, args[0], opt, ptr_self or ptr_blocked)
+        if cls == 'BlocksOrBlockedAttachedTriggeredAbility' and n in (2, 3) \
+                and args[1] in ('AttachmentType.AURA', 'AttachmentType.EQUIPMENT'):
+            return out({'e': 'blocks_or_blocked_attached', 'target_other': False}, args[0], n == 3 and flag(args[2]), True)
+        if cls == 'BlocksOrBlockedByCreatureAttachedTriggeredAbility' and n in (3, 4) \
+                and args[1] in ('AttachmentType.AURA', 'AttachmentType.EQUIPMENT'):
+            self_target = flag(args[2])
+            return out({'e': 'blocks_or_blocked_attached', 'target_other': not self_target}, args[0],
+                       n == 4 and flag(args[3]), True)
+        if cls == 'DealsDamageToACreatureAttachedTriggeredAbility' and n == 5:
+            return out({'e': 'damaged_permanent', 'of': 'attached_to', 'filter': [CREATURE], 'combat': flag(args[1])},
+                       args[0], flag(args[3]), flag(args[4]))
+        if cls == 'DealsDamageToThisAllTriggeredAbility' and n == 5 \
+                and args[3] in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT'):
+            return out({'e': 'damaged_permanent', 'of': 'source_to_this', 'filter': [],
+                        'source_filter': self.filter(args[2]), 'combat': flag(args[4]),
+                        'target_source': args[3] == 'SetTargetPointer.PERMANENT'},
+                       args[0], flag(args[1]), args[3] == 'SetTargetPointer.PERMANENT')
+        if cls == 'AttacksAndIsNotBlockedAllTriggeredAbility' and n in (3, 4, 5) \
+                and args[0] in ('Zone.BATTLEFIELD', 'Zone.EXILED'):
+            opt = n >= 4 and flag(args[3])
+            ptr = n == 5 and args[4] == 'SetTargetPointer.PERMANENT'
+            return out({'e': 'attacks_unblocked_all', 'filter': self.filter(args[2]), 'exiled': args[0] == 'Zone.EXILED'},
+                       args[1], opt, ptr)
+        if cls == 'EntersBattlefieldOrAttacksAllTriggeredAbility' and n in (3, 4) \
+                and args[0] in ('Zone.BATTLEFIELD', 'Zone.GRAVEYARD'):
+            return out({'e': 'enters_or_attacks_all', 'filter': self.filter(args[2]),
+                        'graveyard': args[0] == 'Zone.GRAVEYARD'}, args[1], n == 4 and flag(args[3]))
+        if cls == 'BecomesDayOrNightTriggeredAbility' and n == 2 and args[0] == 'Zone.GRAVEYARD':
+            return out({'e': 'day_night_changes_in_graveyard'}, args[1], False)
+        if cls == 'SourcePhaseInTriggeredAbility' and n in (1, 2):
+            return out({'e': 'source_phase_in'}, args[0], n == 2 and flag(args[1]))
+        if cls == 'SourcePhaseOutTriggeredAbility' and n in (1, 2):
+            return out({'e': 'source_phase_out'}, args[0], n == 2 and flag(args[1]))
+        if cls == 'PhaseInTriggeredAbility' and n in (2, 3):
+            return out({'e': 'phase_in_all', 'filter': self.filter(args[1])}, args[0], n == 3 and flag(args[2]))
+        if cls == 'MillTriggeredAbility' and n == 5 and args[0] in ('Zone.BATTLEFIELD', 'Zone.GRAVEYARD') \
+                and args[2] in TARGET_CONTROLLERS:
+            return out({'e': 'card_milled', 'filter': self.filter(args[3]), 'who': TARGET_CONTROLLERS[args[2]],
+                        'graveyard': args[0] == 'Zone.GRAVEYARD'}, args[1], flag(args[4]))
+        if cls == 'WinsCoinFlipTriggeredAbility' and n in (1, 2):
+            return out({'e': 'won_coin_flip_any'}, args[0], n == 2 and flag(args[1]))
+        if cls == 'OpponentPlaysLandTriggeredAbility' and n in (1, 2):
+            return out({'e': 'land_played', 'who': 'opponent'}, args[0], n == 2 and flag(args[1]))
+        if cls == 'ExertCreatureControllerTriggeredAbility' and n in (1, 2):
+            return out({'e': 'exerted_creature_you'}, args[0], False, n == 2 and flag(args[1]))
         if cls == 'UnattachedTriggeredAbility' and n == 2:
             return out({'e': 'unattached'}, args[0], flag(args[1]))
         if cls == 'BlocksOrBecomesBlockedByOneOrMoreTriggeredAbility' and n in (2, 3, 4):
@@ -9633,8 +9695,6 @@ class Translator:
                 raise Unsupported(cls + ' pointer ' + args[3])
             on = {'e': 'becomes_target_any', 'target': self.filter(args[1]), 'filter': self.filter(stack), 'at': at}
             if self.stack_filter_abilities(stack):
-                if at == 'spell':
-                    raise Unsupported(cls + ' at an ability')
                 on['abilities'] = True
             return out(on, args[0], n == 5 and flag(args[4]))
         # "when enchanted creature becomes the target of a spell or ability (of the filter)": once for the targeting
@@ -9765,6 +9825,9 @@ class Translator:
         if cls == 'DealsDamageToAPlayerTriggeredAbility' and n in (2, 3, 4) and (n < 4 or args[3] == 'false'):
             return out({'e': 'deals_damage_to_opponent', 'any': True}, args[0], flag(args[1]), n >= 3 and flag(args[2]))
         # "whenever a source you control deals noncombat damage to an opponent" ([optional,] pointer at that player)
+        if cls == 'SourceDealsNoncombatDamageToOpponentTriggeredAbility' and n in (2, 3) and args[0] == 'Zone.GRAVEYARD':
+            return out({'e': 'source_deals_noncombat_damage_to_opponent_in_graveyard'}, args[1],
+                       n == 3 and flag(args[2]))
         if cls == 'SourceDealsNoncombatDamageToOpponentTriggeredAbility' and n in (1, 2, 3) \
                 and (n == 1 or args[-1] in ('SetTargetPointer.NONE', 'SetTargetPointer.PLAYER')) \
                 and (n < 3 or args[1] in ('true', 'false')):
@@ -10010,7 +10073,9 @@ class Translator:
         # whenever an opponent casts a spell of the filter; with a target pointer at that player or that spell
         if cls == 'SpellCastOpponentTriggeredAbility':
             pointer = 'SetTargetPointer.NONE'
-            if n >= 4 and args[0] == 'Zone.BATTLEFIELD':
+            exiled = False
+            if n >= 4 and args[0] in ('Zone.BATTLEFIELD', 'Zone.EXILED'):
+                exiled = args[0] == 'Zone.EXILED'
                 args = args[1:]
                 if len(args) == 4 and args[3].startswith('SetTargetPointer.'):
                     pointer = args.pop()
@@ -10019,7 +10084,8 @@ class Translator:
                 args = [args[0], 'StaticFilters.FILTER_SPELL_A', args[1]]
             if len(args) != 3 or pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PLAYER', 'SetTargetPointer.SPELL'):
                 raise Unsupported(cls + ' overload')
-            a = out({'e': 'spell_cast', 'filter': self.filter(args[1]), 'who': 'opponent'}, args[0], flag(args[2]),
+            ev = 'spell_cast_in_exile' if exiled else 'spell_cast'
+            a = out({'e': ev, 'filter': self.filter(args[1]), 'who': 'opponent'}, args[0], flag(args[2]),
                     pointer == 'SetTargetPointer.SPELL')
             if pointer == 'SetTargetPointer.PLAYER':
                 a['set_target_pointer_player'] = True
@@ -10115,9 +10181,10 @@ class Translator:
                 filt, pointer, optional = self.filter(args[1]), args[2], flag(args[3])
             elif n != 1:
                 raise Unsupported(cls + ' overload')
-            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PLAYER'):
+            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PLAYER', 'SetTargetPointer.PERMANENT'):
                 raise Unsupported(cls + ' ' + pointer)
-            a = out({'e': 'damage_player_batch', 'filter': filt, 'only_combat': True}, args[0], optional)
+            a = out({'e': 'damage_player_batch', 'filter': filt, 'only_combat': True}, args[0], optional,
+                    pointer == 'SetTargetPointer.PERMANENT')
             if n == 5 and graveyard:
                 a['on']['graveyard'] = True
             if pointer == 'SetTargetPointer.PLAYER':
