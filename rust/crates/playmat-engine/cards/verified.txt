@@ -1523,6 +1523,7 @@ Astor, Bearer of Blades
 Astral Confrontation
 Astral Cornucopia
 Astral Dragon
+Astral Drift
 Astral Slide
 Astral Steel
 Astral Wingspan
@@ -1663,6 +1664,7 @@ Automated Warfare System
 Automatic Librarian
 Auton Soldier
 Autonomous Assembler
+Autumn Willow
 Autumn Willow, Harmony
 Autumn's Veil
 Autumnal Gloom
@@ -3251,6 +3253,7 @@ Brace for Impact
 Brackish Blunder
 Brackish Trudge
 Brackwater Elemental
+Brago's Representative
 Brago, King Eternal
 Braid of Fire
 Braided Net
@@ -3596,6 +3599,7 @@ Bumi Bash
 Bumi's Feast Lecture
 Bumi, Eclectic Earthbender
 Bumi, King of Three Trials
+Bumi, Unleashed
 Bump in the Night
 Buoyancy
 Burakos, Party Leader
@@ -5007,6 +5011,7 @@ Colossus of Sardia
 Colossus of the Blood Age
 Colossus, Steel Stalwart
 Coma Veil
+Combat Calligrapher
 Combat Celebrant
 Combat Courier
 Combat Medic
@@ -5318,6 +5323,7 @@ Cori Mountain Stalwart
 Cori-Steel Cutter
 Cormela, Glamour Thief
 Cornered Crook
+Cornered Market
 Cornered by Black Mages
 Coronation of Chaos
 Corporeal Projection
@@ -6314,6 +6320,7 @@ Death Denied
 Death Frenzy
 Death Grasp
 Death Is Irrelevant
+Death Kiss
 Death Match
 Death Mutation
 Death Pit Offering
@@ -8695,6 +8702,7 @@ Everquill Phoenix
 Evershrike
 Evershrike's Gift
 Everybody Lives!
+Everything Comes to Dust
 Everything Pizza
 Evidence Examiner
 Evie Frye
@@ -8865,6 +8873,7 @@ Extract from Darkness
 Extract the Truth
 Extraction Specialist
 Extractor Demon
+Extraplanar Lens
 Extravagant Replication
 Extravagant Spirit
 Extremis Elite
@@ -9180,6 +9189,7 @@ Favored of Iroas
 Fblthp, Impossibly Lost
 Fblthp, Knows the Way
 Fblthp, the Lost
+Fealty to the Realm
 Fear
 Fear of Abduction
 Fear of Being Hunted
@@ -10681,6 +10691,7 @@ Getaway Barrel
 Getaway Car
 Getaway Glamer
 Geth's Grimoire
+Geth's Summons
 Geth's Verdict
 Geth, Lord of the Vault
 Geth, Thane of Contracts
@@ -13377,6 +13388,7 @@ Immortal Servitude
 Immortus, Master of Eternity
 Immovable Rod
 Imodane's Recruiter
+Imodane, the Pyrohammer
 Imoen, Mystic Trickster
 Imotekh the Stormlord
 Imoti, Celebrant of Bounty
@@ -15667,6 +15679,7 @@ Library
 Library Larcenist
 Library of Alexandria
 Library of Lat-Nam
+Library of Leng
 Lich
 Lich Lord of Unx
 Lich's Caress
@@ -17240,6 +17253,7 @@ Militia Rallier
 Militia's Pride
 Millennial Gargoyle
 Millennium Falcon
+Millicent, Restless Revenant
 Millikin
 Millstone
 Mimeofacture
@@ -18656,6 +18670,7 @@ Nissa, Vastwood Seer
 Nissa, Vital Force
 Nissa, Voice of Zendikar
 Nissa, Who Shakes the World
+Nissa, Worldsoul Speaker
 Nissa, Worldwaker
 Nita, Forum Conciliator
 Niv-Mizzet Reborn
@@ -19045,6 +19060,7 @@ Okiba Salvage
 Okiba-Gang Shinobi
 Okina Nightwatch
 Okina, Temple to the Grandfathers
+Okk
 Oko's Accomplices
 Oko's Hospitality
 Oko, Thief of Crowns
@@ -19730,6 +19746,7 @@ Patriot, Shield Wielder
 Patriot, Young Avenger
 Patrol Hound
 Patrol Signaler
+Patrolling Peacemaker
 Patron Wizard
 Patron of the Akki
 Patron of the Arts
@@ -20350,6 +20367,7 @@ Pooling Venom
 Pop Quiz
 Poppet Stitcher
 Popular Egotist
+Popular Entertainer
 Porcelain Legionnaire
 Porcelain Zealot
 Porcuparrot
@@ -21587,6 +21605,7 @@ Reaver Titan
 Rebbec, Architect of Ascension
 Rebel Informer
 Rebel Salvo
+Rebellion of the Flamekin
 Rebellious Captives
 Rebellious Strike
 Reborn Hero
@@ -22122,6 +22141,7 @@ Rey Skywalker
 Rey's Lightsaber
 Reya Dawnbringer
 Reyav, Master Smith
+Reyhan, Last of the Abzan
 Rhet-Crop Spearmaster
 Rhet-Tomb Mystic
 Rhino's Rampage
@@ -23464,6 +23484,7 @@ Scrap
 Scrap Compactor
 Scrap Mastery
 Scrap Trawler
+Scrap Welder
 Scrapbasket
 Scrapdiver Serpent
 Scrapheap
@@ -24048,6 +24069,7 @@ Shadrix Silverquill
 Shady Informant
 Shady Traveler
 Shagrat, Loot Bearer
+Shah of Naar Isle
 Shai-Hulud
 Shaile, Dean of Radiance
 Shake the Foundations
@@ -24955,6 +24977,7 @@ Skyward Eye Prophets
 Skyward Spider
 Skywarp Skaab
 Skywatcher Adept
+Skyway Robber
 Skyway Sniper
 Skywhaler's Shot
 Skywinder Drake
@@ -27309,6 +27332,7 @@ Tanufel Rimespeaker
 Tanuki Transplanter
 Taoist Hermit
 Taoist Mystic
+Tapestry Warden
 Tapestry of the Ages
 Tapping at the Window
 Tar Fiend
@@ -28005,6 +28029,7 @@ The Sixth Doctor
 The Skullspore Nexus
 The Soul Stone
 The Sound of Drums
+The Space Family Goblinson
 The Spear of Bashenga
 The Spear of Leonidas
 The Speed Demon
@@ -29270,6 +29295,7 @@ Twisted Reflection
 Twisted Riddlekeeper
 Twisted Sewer-Witch
 Twisted Spider-Clone
+Twists and Turns
 Twitch
 Twitching Doll
 Two-Handed Axe
@@ -29511,6 +29537,7 @@ Underworld Hermit
 Underworld Rage-Hound
 Underworld Sentinel
 Underworld Slums
+Undiscovered Paradise
 Undo
 Undulating Witness
 Undying Beast
@@ -30206,6 +30233,7 @@ Victor Mancha, Runaway
 Victor Timely, Wily Tycoon
 Victor, Valgavoth's Seneschal
 Victorious Destruction
+Victory Chimes
 Victory of the Pyrohammer
 Victory's Envoy
 Victory's Herald
