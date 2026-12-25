@@ -32440,7 +32440,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     let mut aborted = false;
                     while chosen.len() < max_pick && !remaining.is_empty() {
                         if chosen.len() < min_need && remaining.len() == min_need - chosen.len() {
-                            chosen.extend(remaining.drain(..));
+                            chosen.append(&mut remaining);
                             break;
                         }
                         let mut asked = 0;
