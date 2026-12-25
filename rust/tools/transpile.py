@@ -977,7 +977,7 @@ _TALLIES = ('GOLD', 'BLOODLINE', 'MUSTER', 'QUEST', 'ICE', 'WISH', 'REVIVAL', 'N
             'FILM', 'FATE', 'CRYSTAL', 'TASK', 'SUPPLY', 'SKEWER', 'SIN', 'DIVINITY', 'FORESHADOW', 'CHORUS', 'EMBER', 'BLOOD',
             'PROMOTION', 'NET', 'TIME', 'INCUBATION', 'JUDGMENT', 'BLAZE', 'DREAD', 'RITUAL', 'SUSPECT', 'INGENUITY',
             'KNOWLEDGE', 'LANDMARK', 'INVITATION', 'ISOLATION', 'POISON', 'COIN', 'FILIBUSTER', 'BLOODSTAIN',
-            'GEM', 'IMPOSTOR', 'DOOM', 'HARMONY', 'GHOSTFORM', 'FLAME', 'BURDEN', 'FADE', 'PHYLACTERY')
+            'GEM', 'IMPOSTOR', 'DOOM', 'HARMONY', 'GHOSTFORM', 'FLAME', 'BURDEN', 'FADE', 'PHYLACTERY', 'WIND')
 # (a name may come with its article: `HOUR("hour", "an")`)
 for _m in re.finditer(r'^    (\w+)\("([a-z][a-z -]*)"(?:, "\w+")?\)', open(os.path.join(ROOT, 'Mage', 'src', 'main', 'java', 'mage', 'counters',
                                                                  'CounterType.java')).read(), re.M):
@@ -1445,6 +1445,8 @@ def predicate(text, subtypes):
         return {'p': 'attached_to', 'filter': [{'p': 'type', 't': m.group(1)}]}
     if (m := re.fullmatch(r'new SpellZonePredicate\(Zone\.(GRAVEYARD|EXILED|HAND)\)', text)):
         return {'p': 'cast_from', 'zone': {'GRAVEYARD': 'graveyard', 'EXILED': 'exile', 'HAND': 'hand'}[m.group(1)]}
+    if text == 'ToughnessGreaterThanPowerPredicate.instance':
+        return {'p': 'toughness_greater_than_power'}
     # a predicate class written by hand in Rust (src/cards/, card_handlers.py)
     if (h := card_handlers.predicate(text)) is not None:
         return h
@@ -3220,7 +3222,7 @@ class Translator:
                               canonical(expr))):
             return {'class': 'ExileFromGraveCost', 'amount': int(m.group(1))}
         # "exile min..max cards of the filter from your graveyard" (Corpseweft: 1..Integer.MAX_VALUE)
-        if (m := re.fullmatch(r'new ExileFromGraveCost\(new TargetCardInYourGraveyard\((\d+),(\d+|Integer\.MAX_VALUE),(.*?)\)(?:,"[^"]*")?(?:,(?:true|false))?\)'
+        if (m := re.fullmatch(r'new ExileFromGraveCost\(new TargetCardInYourGraveyard\((\d+),(\d+|Integer\.MAX_VALUE),(.*?)(?:,(?:true|false))?\)(?:,"[^"]*")?(?:,(?:true|false))?\)'
                               r'(?:\.withSourceExileZone\((?:true|false)\))?(?:\.setText\("[^"]*"\))?', canonical(expr))) \
                 and m.group(2) != m.group(1):
             hi = 99 if m.group(2) == 'Integer.MAX_VALUE' else int(m.group(2))
@@ -3871,6 +3873,9 @@ class Translator:
                         'cost': cost, 'no_tap': no_tap}
             if re.fullmatch(r'new VictoryChimesManaEffect\([^)]*\)', eff_c) or (isinstance(eff_v, dict) and eff_v.get('class') == '_ChoosePlayerMana' and not eff_v.get('any_color')):
                 return {'class': 'ManaAbility', 'make': {'k': 'choose_player', 'any_color': False},
+                        'cost': cost, 'no_tap': no_tap}
+            if eff_c == 'new YurlokOfScorchThrashManaEffect()':
+                return {'class': 'ManaAbility', 'make': {'k': 'each_player', 'colored': [0, 0, 1, 1, 1], 'colorless': 0},
                         'cost': cost, 'no_tap': no_tap}
             if eff_c == 'new ImmortusMasterOfEternityManaEffect()':
                 simple_cond = {'class': 'ConditionalManaAbility', 'color': 'U', 'amount': 1,
@@ -7423,6 +7428,69 @@ class Translator:
             return {'class': '_ChoosePlayerMana', 'any_color': True}
         if cls == 'VictoryChimesManaEffect' and len(args) <= 1:
             return {'class': '_ChoosePlayerMana', 'any_color': False}
+        if cls == 'MaularTheNextEvolutionEffect' and not args:
+            return {'class': 'DoublePowerToughnessTargetEffect'}
+        if cls == 'CoinOfMasteryEffect' and not args:
+            return {'class': 'CoinOfMasteryEffect'}
+        if cls == 'SpecterOfMortalityEffect' and not args:
+            return {'class': 'SpecterOfMortalityEffect'}
+        if cls == 'AmzuSwarmsHungerEffect' and not args:
+            return {'class': 'CreateTokenWithTriggerXCountersEffect',
+                    'token': {'name': 'Insect Token', 'types': ['CREATURE'], 'subtypes': ['Insect'],
+                              'colors': ['B', 'G'], 'power': 1, 'toughness': 1},
+                    'counter': '+1/+1'}
+        if cls == 'ErtaisFamiliarReplacementEffect' and not args:
+            return {'class': 'CantPhaseOutSourceUntilYourNextUpkeepEffect'}
+        if cls == 'FreyalisesWindsReplacementEffect' and not args:
+            return {'class': 'FreyalisesWindsEffect'}
+        if cls == 'BewitchingLeechcraftReplacementEffect' and not args:
+            return {'class': 'BewitchingLeechcraftEffect'}
+        if cls == 'TimeVaultReplacementEffect' and not args:
+            return {'class': 'TimeVaultEffect'}
+        if cls == 'TapestryWardenEffect' and not args:
+            return {'class': 'StationByToughnessEffect'}
+        if cls == 'MoxDiamondReplacementEffect' and not args:
+            return {'class': 'MoxDiamondEffect'}
+        if cls == 'ChampionsOfMinasTirithEffect' and not args:
+            return {'class': 'ChampionsOfMinasTirithEffect'}
+        if cls == 'NissaStewardOfElementsEffect' and not args:
+            return {'class': 'NissaStewardOfElementsEffect'}
+        if cls == 'JaredCarthalionTrueHeirMonarchEffect' and not args:
+            return {'class': 'CantBecomeMonarchThisTurnEffect'}
+        if cls == 'JaredCarthalionTrueHeirPreventionEffect' and not args:
+            return {'class': 'PreventDamageToSourcePutCountersWhileMonarchEffect'}
+        if cls == 'CorneredMarketReplacementEffect' and not args:
+            return {'class': 'CorneredMarketEffect'}
+        if cls == 'CrowdControlWardenReplacementEffect' and not args:
+            return {'class': 'EntersOrTurnedFaceUpWithCountersEffect', 'counter': '+1/+1',
+                    'amount': {'v': 'permanents', 'filter': [dict(CREATURE), dict(YOU), {'p': 'another'}]}}
+        if cls == 'MeliraSylvokOutcastEffect' and not args:
+            return {'class': 'CantGetPoisonCountersControllerEffect'}
+        if cls == 'CantHaveCountersAllEffect' and len(args) in (1, 2):
+            ctr = '' if len(args) == 1 else COUNTERS.get(args[1].strip(), '')
+            if len(args) == 1 or ctr:
+                return {'class': 'CantHaveCountersAllEffect', 'filter': self.filter(args[0].strip()), 'counter': ctr}
+        if cls == 'MeliraSylvokOutcastEffect3' and not args:
+            return {'class': 'LoseAbilityAllEffect', 'ability': {'class': 'InfectAbility'},
+                    'filter': [dict(CREATURE), {'p': 'controller', 'who': 'opponent'}]}
+        if cls == 'YurlokOfScorchThrashRuleEffect' and not args:
+            return {'class': 'ManaBurnEffect'}
+        if cls == 'AetherRevoltEffect' and not args:
+            return {'class': 'ArtistsTalentEffect'}
+        if cls == 'DesolationEffect' and not args:
+            return {'class': 'DesolationEffect'}
+        if cls == 'OkkAttackEffect' and not args:
+            return {'class': 'CantAttackUnlessGreaterPowerAttacksEffect'}
+        if cls == 'OkkBlockEffect' and not args:
+            return {'class': 'CantBlockUnlessGreaterPowerBlocksEffect'}
+        if cls == 'CloakOfConfusionEffect' and not args:
+            return {'class': 'AssignNoCombatDamageAttachedEffect'}
+        if cls == 'ShimmerwildsGrowthColorEffect' and not args:
+            return {'class': 'SetChosenColorAttachedEffect'}
+        if cls == 'TamiyoCollectorOfTalesRuleEffect' and not args:
+            return {'class': 'CantDiscardOrSacrificeOpponentsSourcesEffect'}
+        if cls == 'TamiyoCollectorOfTalesEffect' and not args:
+            return {'class': 'TamiyoCollectorOfTalesEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -7692,7 +7760,8 @@ class Translator:
                     out['filter'] = self.filter(args[3])
                 return out
         if cls == 'ConditionalReplacementEffect' and len(args) == 2 \
-                and args[0].startswith('new CantAttackYouUnlessPayAllEffect('):
+                and (args[0].startswith('new CantAttackYouUnlessPayAllEffect(')
+                     or canonical(args[0].strip()) == 'new AetherRevoltEffect()'):
             e = self.effect(args[0])
             e['condition'] = self.condition(args[1])
             return e
@@ -9798,6 +9867,26 @@ class Translator:
                     'on': {'e': 'echo_paid'},
                     'effects': [{'class': 'EachOpponentMayDrawUpToEffect', 'max': 3}],
                     'rule': "When {this}'s echo cost is paid, each opponent may draw up to three cards."}
+        if cls == 'AetherRevoltTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'you_get_energy'},
+                    'targets': [{'class': 'TargetAnyTarget'}],
+                    'effects': [{'class': 'DamageTargetEffect', 'amount': {'v': 'x'}}],
+                    'rule': 'Whenever you get one or more {E}, {this} deals that much damage to any target.'}
+        if cls == 'ReyhanLastOfTheAbzanTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': True,
+                    'on': {'e': 'creature_with_p1_p1_counters_dies_or_command_zone'},
+                    'effects': [{'class': 'AddCountersTargetEffect',
+                                 'counter': {'name': '+1/+1', 'amount': 1},
+                                 'value': {'v': 'x'}}],
+                    'rule': 'Whenever a creature you control dies or is put into the command zone, if it had one or more +1/+1 counters on it, you may put that many +1/+1 counters on target creature.'}
+        if cls == 'CloakOfConfusionTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'enchanted_attacks_unblocked'},
+                    'set_target_pointer_player': True,
+                    'effects': [{'class': 'DiscardTargetEffect', 'amount': 1, 'random': True},
+                                {'class': 'AssignNoCombatDamageAttachedEffect'}],
+                    'rule': "Whenever enchanted creature attacks and isn't blocked, you may have it assign no combat damage this turn. If you do, defending player discards a card at random."}
         if cls == 'MirkwoodTrapperTriggerAttackYou' and not args:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'player_attacks_you'},
@@ -12433,6 +12522,8 @@ class Translator:
             if e == 'new DawnsReflectionManaEffect()':
                 return {'class': cls, 'java': cls, 'color': 'any', 'amount': 2}
             if e == 'new UtopiaSprawlEffect()':
+                return {'class': cls, 'java': cls, 'color': 'chosen', 'amount': 1}
+            if e == 'new ShimmerwildsGrowthManaEffect()':
                 return {'class': cls, 'java': cls, 'color': 'chosen', 'amount': 1}
             if e == 'new MarketFestivalManaEffect()':
                 return {'class': cls, 'java': cls, 'color': 'any', 'amount': 2, 'aura_controller': True}
@@ -15744,7 +15835,7 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
                     raise Unsupported('melds with ' + m.group(2))
                 card['melds_with'] = named[0]
             return
-        m = re.fullmatch(r'this\.setStartingLoyalty\((\d+)\)', st)
+        m = re.fullmatch(r'this\.setStartingLoyalty\((-?\d+)\)', st)
         if m:
             card['loyalty'] = int(m.group(1))
             return
@@ -17008,6 +17099,11 @@ def ability_statement(t, st, added):
         return True
     m = re.fullmatch(r'(\w+)\.setWorksPhasedOut\(true\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') == 'TriggeredAbility':
+        return True
+    m = re.fullmatch(r'(\w+)\.setWorksFaceDown\(true\)', st)
+    if m and m.group(1) in t.vars and any(
+            e.get('class') == 'EntersOrTurnedFaceUpWithCountersEffect'
+            for e in (t.vars[m.group(1)].get('effects') or [])):
         return True
     m = re.fullmatch(r'(\w+)\.setCanFizzle\(false\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') == 'TriggeredAbility':

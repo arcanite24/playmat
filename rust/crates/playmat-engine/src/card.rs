@@ -944,6 +944,8 @@ pub enum Pred {
     AttackedYouThisTurn,
     /// `EldaFirstCastCreatureSpellPredicate`: nonlegendary creature and `you` haven't cast a nonlegendary creature spell this turn
     FirstNonlegendaryCreatureSpellThisTurn,
+    /// `ToughnessGreaterThanPowerPredicate`: creature's toughness is greater than its power
+    ToughnessGreaterThanPower,
     /// `CaptainNghathrodWatcher`: artifact or creature card put into a graveyard from a library this turn
     PutIntoGyFromLibraryThisTurn,
     /// `GhostOfRamirezDePietroPredicate`: card discarded or put into a graveyard from a library this turn
@@ -2065,6 +2067,10 @@ pub enum Trigger {
     EchoUpkeep,
     /// `ShahOfNaarIsleTriggeredAbility`: when `{this}`'s echo cost is paid
     EchoPaid,
+    /// `ReyhanLastOfTheAbzanTriggeredAbility`: whenever a creature you control dies or is put into the command zone with +1/+1 counters (X = count)
+    CreatureWithP1P1CountersDiesOrCommandZone,
+    /// `CloakOfConfusionTriggeredAbility`: whenever enchanted creature attacks and isn't blocked (target pointer = defending player)
+    EnchantedAttacksUnblocked,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -7969,6 +7975,73 @@ pub enum EffectDef {
     GainAllCreatureTypesTargetPermanentEffect,
     /// `OkoShadowmoorScionEffect`: choose a creature type; create Oko emblem giving +3/+3, vigilance, hexproof
     OkoShadowmoorScionEffect,
+    /// `MaularTheNextEvolutionEffect`: double target creature's power and toughness until end of turn
+    DoublePowerToughnessTargetEffect,
+    /// `CoinOfMasteryEffect`: creatures you control enter with +1/+1 counters equal to artifact mana spent to cast them
+    CoinOfMasteryEffect,
+    /// `SpecterOfMortalityEffect`: each other creature gets -X/-X until end of turn where X is `item.cost_exiled.len()`
+    SpecterOfMortalityEffect,
+    /// `AmzuSwarmsHungerEffect`: create token and put `item.x` counters of `counter` on it
+    CreateTokenWithTriggerXCountersEffect {
+        token: TokenDef,
+        counter: String,
+    },
+    /// `ErtaisFamiliarReplacementEffect`: until your next upkeep, `{this}` can't phase out
+    CantPhaseOutSourceUntilYourNextUpkeepEffect,
+    /// `FreyalisesWindsReplacementEffect`: permanent with wind counter removes all wind counters instead of untapping in untap step
+    FreyalisesWindsEffect,
+    /// `BewitchingLeechcraftReplacementEffect`: if this creature would untap in untap step, remove a +1/+1 counter instead; if you do, untap it
+    BewitchingLeechcraftEffect,
+    /// `TimeVaultReplacementEffect`: if you would begin your turn while `{this}` is tapped, you may skip that turn to untap `{this}`
+    TimeVaultEffect,
+    /// `TapestryWardenEffect`: creatures you control with toughness > power station permanents using toughness
+    StationByToughnessEffect,
+    /// `MoxDiamondReplacementEffect`: as `{this}` enters, discard a land card or put `{this}` into owner's graveyard
+    MoxDiamondEffect,
+    /// `ChampionsOfMinasTirithEffect`: target opponent may pay `{X}` (X = cards in their hand); if they don't, they can't attack you this combat
+    ChampionsOfMinasTirithEffect,
+    /// `NissaStewardOfElementsEffect`: look at top card of library; if land or creature with MV <= loyalty on `{this}`, may put onto battlefield
+    NissaStewardOfElementsEffect,
+    /// `JaredCarthalionTrueHeirMonarchEffect`: you can't become the monarch this turn
+    CantBecomeMonarchThisTurnEffect,
+    /// `JaredCarthalionTrueHeirPreventionEffect`: if damage would be dealt to `{this}` while you're monarch, prevent it and put that many +1/+1 counters on `{this}`
+    PreventDamageToSourcePutCountersWhileMonarchEffect,
+    /// `CorneredMarketReplacementEffect`: players can't cast spells or play nonbasic lands with same name as a nontoken permanent
+    CorneredMarketEffect,
+    /// `CrowdControlWardenReplacementEffect`: as `{this}` enters or is turned face up, put `amount` counters of `counter` on it
+    EntersOrTurnedFaceUpWithCountersEffect {
+        counter: String,
+        amount: Amount,
+    },
+    /// `MeliraSylvokOutcastEffect`: you can't get poison counters
+    CantGetPoisonCountersControllerEffect,
+    /// `CantHaveCountersAllEffect`: matching permanents can't have `counter` counters put on them (empty = any counter)
+    CantHaveCountersAllEffect {
+        filter: Filter,
+        #[serde(default)]
+        counter: String,
+    },
+    /// `MeliraSylvokOutcastEffect3`: matching permanents lose `ability`
+    LoseAbilityAllEffect {
+        ability: Box<AbilityDef>,
+        filter: Filter,
+    },
+    /// `YurlokOfScorchThrashRuleEffect`: a player losing unspent mana loses that much life
+    ManaBurnEffect,
+    /// `DesolationEffect`: each player who tapped a land for mana this turn sacrifices a land; deal 2 to each who sacrificed a Plains
+    DesolationEffect,
+    /// `OkkAttackEffect`: `{this}` can't attack unless a creature with greater power also attacks
+    CantAttackUnlessGreaterPowerAttacksEffect,
+    /// `OkkBlockEffect`: `{this}` can't block unless a creature with greater power also blocks
+    CantBlockUnlessGreaterPowerBlocksEffect,
+    /// `CloakOfConfusionEffect`: attached creature assigns no combat damage this turn
+    AssignNoCombatDamageAttachedEffect,
+    /// `ShimmerwildsGrowthColorEffect`: enchanted permanent is the color chosen for `{this}`
+    SetChosenColorAttachedEffect,
+    /// `TamiyoCollectorOfTalesRuleEffect`: spells and abilities your opponents control can't cause you to discard cards or sacrifice permanents
+    CantDiscardOrSacrificeOpponentsSourcesEffect,
+    /// `TamiyoCollectorOfTalesEffect`: choose nonland card name, reveal top 4, put chosen-name cards into hand and rest into graveyard
+    TamiyoCollectorOfTalesEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9842,6 +9915,8 @@ pub enum ManaMake {
     OneOf { colors: Vec<Color> },
     /// choose a player; that player adds 1 mana of any color they choose (`Spectral Searchlight`) or `{C}` (`Victory Chimes`)
     ChoosePlayer { any_color: bool },
+    /// each player adds fixed mana (`Yurlok of Scorch Thrash`)
+    EachPlayer { colored: [u32; 5], colorless: u32 },
 }
 
 /// An activated ability's parts: rule text, effects, targets, costs, sorcery speed.
@@ -10121,6 +10196,7 @@ impl AbilityDef {
                 }
                 ManaMake::ChoosePlayer { any_color: true } => Mana { colored: [1; 5], ..Mana::default() },
                 ManaMake::ChoosePlayer { any_color: false } => Mana { colorless: 1, ..Mana::default() },
+                ManaMake::EachPlayer { colored, colorless } => Mana { colored: *colored, colorless: *colorless },
             }),
             AbilityDef::ConditionalManaAbility { colorless: true, amount, .. } => {
                 Some(Mana { colorless: *amount, ..Mana::default() })

@@ -333,6 +333,8 @@ pub struct Obj {
     pub secret_opponent: Option<(Seat, bool)>,
     /// the card name chosen as it entered (Petrified Hamlet), while it's on the battlefield
     pub chosen_name: Option<String>,
+    /// the color chosen as it entered (`ChooseColorEffect`, `Shimmerwilds Growth`)
+    pub chosen_color: Option<crate::card::Color>,
     /// the lines a permanent adds to its rules in a view, by key (`Permanent.addInfo`: "Chosen color: Black")
     pub info: Vec<(String, String)>,
     /// prepared: the copy of its prepare spell in exile
@@ -1653,6 +1655,10 @@ pub struct Game {
     pub enter_tapped_until_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
     /// `CantAttackYouAllEffect(Duration.UntilYourNextTurn)`: `(defender, filter, source)`
     pub cant_attack_you_until_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
+    /// `ChampionsOfMinasTirithEffect`: `(attacker_controller, defender)` who can't attack `defender` this combat
+    pub cant_attack_player_eoc: Vec<(Seat, Seat)>,
+    /// `JaredCarthalionTrueHeirMonarchEffect`: seats that can't become the monarch this turn
+    pub cant_become_monarch_eot: Vec<Seat>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2127,6 +2133,8 @@ pub struct TurnWatch {
     pub active_hand_at_turn_start: usize,
     /// `SpiderMan2099Watcher`: seats that played a land or cast a spell from a non-hand zone this turn
     pub played_from_non_hand: Vec<Seat>,
+    /// `DesolationWatcher`: seats that tapped a land for mana this turn
+    pub tapped_land_for_mana_this_turn: Vec<Seat>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2507,6 +2515,8 @@ impl Game {
             flash_eot: Vec::new(),
             enter_tapped_until_turn: Vec::new(),
             cant_attack_you_until_turn: Vec::new(),
+            cant_attack_player_eoc: Vec::new(),
+            cant_become_monarch_eot: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3062,6 +3072,7 @@ impl Game {
             secret_opponent: None,
             info: Vec::new(),
             chosen_name: None,
+            chosen_color: None,
             prepared_copy: None,
             prepared_for: None,
             exiled_with: None,
@@ -3775,6 +3786,10 @@ impl Game {
                 self.has_type(id, CardType::Creature)
                     && !self.has_supertype(id, "LEGENDARY")
                     && !self.watch.nonlegendary_creatures_cast.contains(&you)
+            }
+            Pred::ToughnessGreaterThanPower => {
+                let (p, t) = self.power_toughness(id);
+                t > p
             }
             Pred::PutIntoGyFromLibraryThisTurn => {
                 (self.has_type(id, CardType::Creature) || self.has_type(id, CardType::Artifact))
@@ -4687,6 +4702,9 @@ impl Game {
                     **lost == *ability
                         && g.has_type(id, CardType::Creature)
                         && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
+                }
+                EffectDef::LoseAbilityAllEffect { ability: lost, filter } => {
+                    **lost == *ability && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
                 }
                 _ => false,
             })
@@ -5805,6 +5823,10 @@ impl Game {
                         for e in effects {
                             if let EffectDef::SetCardColorAttachedEffect { colors } = e {
                                 out = colors.clone();
+                            } else if matches!(e, EffectDef::SetChosenColorAttachedEffect) {
+                                if let Some(c) = self.obj(*src).chosen_color {
+                                    out = vec![c];
+                                }
                             }
                         }
                     }
@@ -8388,6 +8410,9 @@ impl Game {
                         && (!*only_to_controller_graveyard || g.obj(id).owner == you)
                 }
                 Trigger::ArtifactDiesToGyWithMv => died_controller == you && g.has_type(id, CardType::Artifact),
+                Trigger::CreatureWithP1P1CountersDiesOrCommandZone => {
+                    died_controller == you && g.has_type(id, CardType::Creature) && g.obj(id).counter("+1/+1") > 0
+                }
                 Trigger::ArtifactDiesNotSacrificed => {
                     died_controller == you
                         && g.has_type(id, CardType::Artifact)
@@ -8436,7 +8461,10 @@ impl Game {
                     t.died = Some((id, died_controller));
                     t.died_counters = self.obj(id).counters.iter().map(|(_, n)| *n).sum();
                 }
-                if matches!(self.trigger_of(t), Some(Trigger::ModularDies)) {
+                if matches!(
+                    self.trigger_of(t),
+                    Some(Trigger::ModularDies | Trigger::CreatureWithP1P1CountersDiesOrCommandZone)
+                ) {
                     t.x = self.obj(id).counter("+1/+1");
                 }
             }
@@ -8499,6 +8527,12 @@ impl Game {
                 Trigger::ExiledFromBattlefield { filter } => {
                     zone == Zone::Exile && g.filter_matches(filter, you, Some(src), id)
                 }
+                Trigger::CreatureWithP1P1CountersDiesOrCommandZone => {
+                    zone == Zone::Command
+                        && g.obj(id).controller == you
+                        && g.has_type(id, CardType::Creature)
+                        && g.obj(id).counter("+1/+1") > 0
+                }
                 _ => false,
             });
             self.trigger_cause = None;
@@ -8545,6 +8579,9 @@ impl Game {
         let (power, toughness) = self.power_toughness(id);
         let mut dies = dies;
         for t in dies.iter_mut() {
+            if matches!(self.trigger_of(t), Some(Trigger::CreatureWithP1P1CountersDiesOrCommandZone)) {
+                t.x = p1p1;
+            }
             // "whenever a creature dies, … that card": a fixed target pointer at the card in the graveyard
             // (`DiesCreatureTriggeredAbility`'s setTargetPointer)
             // (the card it becomes in the graveyard: the move comes after its triggers are found); `PLAYER`: at
@@ -8859,6 +8896,7 @@ impl Game {
             o.exiled_face_down = false;
             o.cast_only = false;
             o.chosen_name = None;
+            o.chosen_color = None;
             o.secret_opponent = None;
             o.info.clear();
             o.exiled_with = None;
