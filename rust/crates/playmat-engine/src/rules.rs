@@ -4664,6 +4664,9 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
                 let line = format!("{} plays {}", log::player(seat), log::object(game, id));
                 log::inform(game, line);
             }
+            if let Some(cs) = chosen_source.filter(|_| way.is_some()) {
+                let _ = cards::cast_this_way(game, d, seat, cs, id);
+            }
         }
         LibraryPlay::Cast | LibraryPlay::Adventure => {
             if play == LibraryPlay::Adventure || life {
@@ -7133,6 +7136,19 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         let play_tapped = game.obj(id).play_tapped;
         // `LAND_PLAYED` from exile (Visions of Phyrexia's watcher)
         let from_exile = game.obj(id).zone == Zone::Exile;
+        let land_way_src = if matches!(game.obj(id).zone, Zone::Exile | Zone::Graveyard) {
+            let ways = play_ways_now(game, seat, id, &game.obj(id).def.clone());
+            if ways.is_empty() {
+                None
+            } else if ways.len() == 1 {
+                Some(ways[0].0)
+            } else {
+                let sources: Vec<ObjId> = ways.iter().map(|(s, _)| *s).collect();
+                choose_permitting(game, d, seat, &sources).and_then(|k| sources.get(k).copied())
+            }
+        } else {
+            None
+        };
         if from_exile {
             game.watch.played_from_exile.push(seat);
         }
@@ -7145,6 +7161,11 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         }
         note(game, EventKind::Land, Some(seat), Some(id), None, 0);
         land_played_triggers(game, seat, id, from_exile);
+        if let Some(cs) = land_way_src {
+            if game.obj(id).zone == Zone::Battlefield {
+                let _ = cards::cast_this_way(game, d, seat, cs, id);
+            }
+        }
         if log::kept(game) {
             // `PlayerImpl.playLand`
             let line = match game
@@ -18692,23 +18713,27 @@ fn refresh_land_types(game: &mut Game) {
     static_sources.sort_by_key(|id| (game.obj(*id).zone != Zone::Battlefield, game.static_at(*id), id.0));
     for id in &static_sources {
         let in_gy = game.obj(*id).zone == Zone::Graveyard;
+        // an Aura/Equipment that gives a keyword and an activated/triggered/mana ability (even across separate
+        // `SimpleStaticAbility`s, e.g. Lightning Prowess's haste and "{T}: 1 damage"): Java numbers both, the
+        // keyword first, so it goes into the list too
+        let gives_activated = game.obj(*id).def.abilities.iter().any(|ab| match ab {
+            AbilityDef::SimpleStaticAbility { effects: ef, graveyard: g, .. } if *g == in_gy => ef.iter().any(|e| {
+                matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
+                if ability.mana().is_some()
+                    || matches!(
+                        **ability,
+                        AbilityDef::SimpleActivatedAbility { .. }
+                            | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                            | AbilityDef::TriggeredAbility { .. }
+                    ))
+            }),
+            _ => false,
+        });
         for a in &game.obj(*id).def.abilities {
             if let AbilityDef::SimpleStaticAbility { effects, graveyard, .. } = a {
                 if *graveyard != in_gy {
                     continue;
                 }
-                // an Aura that gives a keyword and an activated ability (Prophetic Ravings' haste and "{T}, Discard
-                // a card: Draw a card."): Java numbers both, the keyword first, so it goes into the list too
-                let gives_activated = effects.iter().any(|e| {
-                    matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
-                    if ability.mana().is_some()
-                        || matches!(
-                            **ability,
-                            AbilityDef::SimpleActivatedAbility { .. }
-                                | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
-                                | AbilityDef::TriggeredAbility { .. }
-                        ))
-                });
                 // the same for permanents you control (Esika's vigilance and "{T}: Add one mana of any color.", a
                 // `CompoundAbility`: Tony Stark's mana ability is `a4`)
                 let gives_controlled = effects.iter().any(|e| {
@@ -19969,8 +19994,11 @@ fn bind_slot(
                 shown.iter().copied().filter(|o| game.filter_matches(&f, who, Some(source.0), *o)).collect();
             let min = b.min.min(max);
             // `HumanPlayer.choose` with cards: an empty pile isn't asked about; with a target alone, nothing to
-            // pick when one must be picked isn't either
-            if shown.is_empty() || (!from_pile && (min > 0 || b.quiet) && possible.is_empty()) || max == 0 {
+            // pick when one must be picked isn't either (Boltbender's stack `TargetStackObject(0, MAX)` still prompts)
+            if (shown.is_empty() && b.zone.as_deref() != Some("stack"))
+                || (!from_pile && (min > 0 || b.quiet) && possible.is_empty())
+                || max == 0
+            {
                 Vec::new()
             } else {
                 let rule = item_rule(game, item);
@@ -24518,7 +24546,7 @@ fn apply_each_effect(
                                     controller,
                                     &hand,
                                     &possible,
-                                    0,
+                                    1,
                                     1,
                                     "Aura card to put onto the battlefield",
                                     true,
@@ -32581,12 +32609,14 @@ fn apply_each_effect(
                             }
                         }
                     }
+                    let fallback_legal = vec![vec![Target::Player(payer)]];
+                    let eff_legal = if legal.is_empty() { &fallback_legal[..] } else { legal };
                     if paid {
                         if !otherwise.is_empty() {
-                            apply_effects(game, d, item, otherwise, legal, source);
+                            apply_effects(game, d, item, otherwise, eff_legal, source);
                         }
                     } else {
-                        apply_effects(game, d, item, effects, legal, source);
+                        apply_effects(game, d, item, effects, eff_legal, source);
                     }
                 }
             }

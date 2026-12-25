@@ -1594,9 +1594,6 @@ def declared_filters_into(out, source, subtypes):
     # predicate fields and static-block locals (`[static final] [X]Predicate<...> name = ...;`), by name
     preds = {m.group(1): canonical(m.group(2))
              for m in re.finditer(r'(?:static\s+final\s+|final\s+)?\w*Predicate(?:<[\w<>, ?]*>)?\s+(\w+)\s*=\s*(.*?);', source, re.S)}
-    # top-level classes: a field's `add`s are read from its own class (two classes may both have a `filter`; the
-    # first, the card's, wins)
-    starts = [m.start() for m in re.finditer(r'^(?:public |final |abstract )*(?:class|enum) ', source, re.M)] + [len(source)]
     whole = source
     # handle `static final FilterX name;` followed by `name = new FilterY(...);` in a static initializer
     whole = re.sub(
@@ -1616,6 +1613,8 @@ def declared_filters_into(out, source, subtypes):
         if names:
             or_expr = 'Predicates.or(' + ','.join(f'new NamePredicate("{n}")' for n in names) + ')'
             whole = whole.replace(f'Predicates.or({lm.group(3)})', or_expr)
+    # top-level classes: a field's `add`s are read from its own class (computed after `whole` rewrites!)
+    starts = [m.start() for m in re.finditer(r'^(?:public |final |abstract )*(?:class|enum) ', whole, re.M)] + [len(whole)]
     # (a wildcard type too: `FilterObject<?>`, Argentum Masticore and Spectrum Sentinel)
     matches = list(re.finditer(r'(?:(?:static|final|private|public|protected) )*(?:\w+(?:<[\w<>?, ]*>)?) (\w+)\s*=\s*new ((?:Filter\w+|\w+Filter))(?:<[\w<>?, ]*>)?\((.*?)\);', whole, re.S))
     first_decls = set()
@@ -6470,11 +6469,11 @@ class Translator:
                 return {'class': 'CreateCopyNextSpellDelayedEffect', 'filter': self.filter(f),
                         'rule': 'When you next cast %s this turn, copy that spell. You may choose new targets for the '
                                 'copy.' % msg}
-            # "at the beginning of the next combat, …" (Legion's Initiative)
+            # "at the beginning of the next combat, …" (Legion's Initiative; XMage AtTheBeginOfCombatDelayedTriggeredAbility has leading space)
             m = re.fullmatch(r'new AtTheBeginOfCombatDelayedTriggeredAbility\((.*)\)', canonical(args[0].strip()), re.S)
             if m and balanced('x(' + m.group(1) + ')') and len(args) == 1:
                 return {'class': 'CreateNextCombatDelayedEffect', 'effects': [self.effect(m.group(1))],
-                        'rule': RULE_FROM + 'At the beginning of the next combat, >'}
+                        'rule': RULE_FROM + ' At the beginning of the next combat, >'}
             # "sacrifice it at end of combat" (Mardu Blazebringer): decayed's delayed sacrifice, "At end of combat,
             # sacrifice {this}."
             if canonical(args[0].strip()) == 'new AtTheEndOfCombatDelayedTriggeredAbility(new SacrificeSourceEffect())':
@@ -14858,9 +14857,10 @@ def ability_statement(t, st, added):
     if m and isinstance(t.vars.get(m.group(1)), dict):
         v, adj_name = m.group(1), m.group(2) or 'ColfenorTheLastYewTargetAdjuster'
         if adj_name == 'ColfenorTheLastYewTargetAdjuster':
+            # XMage ColfenorTheLastYew.java:70-76 builds filterCard but never assigns it to newTarget, so the target
+            # stays unfiltered TargetCardInYourGraveyard(0, 1, FILTER_CARD_CREATURE_YOUR_GRAVEYARD).
             t.vars[v]['targets'] = [{'class': 'TargetCardInGraveyard', 'min': 0, 'max': 1,
-                                     'filter': [{'p': 'owner', 'who': 'you'}, CREATURE,
-                                                {'p': 'toughness_less_than_died'}, {'p': 'not_died_creature'}]}]
+                                     'filter': [{'p': 'owner', 'who': 'you'}, CREATURE]}]
         elif adj_name == 'ConfusionInTheRanksAdjuster':
             t.vars[v]['targets'] = [{'class': 'TargetEnteringControllerChoicePermanent',
                                      'filter': [{'p': 'shares_card_type_with_entering'}]}]
