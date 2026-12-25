@@ -1032,6 +1032,7 @@ Arachnoid Adaptation
 Arachnus Spinner
 Arachnus Web
 Aradara Express
+Aradesh, the Founder
 Aragorn and Arwen, Wed
 Aragorn, Hornburg Hero
 Aragorn, King of Gondor
@@ -1248,6 +1249,7 @@ Arixmethes, Slumbering Isle
 Arjun, the Shifting Flame
 Ark of Blight
 Ark of Hunger
+Arlinn Kord
 Arlinn's Wolf
 Arlinn, Voice of the Pack
 Arlinn, the Pack's Hope
@@ -1599,6 +1601,7 @@ Aurora Champion
 Aurora Eidolon
 Aurora Griffin
 Aurora Phoenix
+Aurora Shifter
 Auroral Procession
 Aurra Sing, Bane of Jedi
 Auspicious Ancestor
@@ -2141,6 +2144,7 @@ Battlewing Mystic
 Battlewise Aven
 Battlewise Hoplite
 Battlewise Valor
+Batwing Brume
 Baxter Building
 Baxter Stockman
 Baxter, Fly in the Ointment
@@ -2348,6 +2352,7 @@ Betrayal
 Betrayal at the Vault
 Betrayal of Flesh
 Betrayer's Bargain
+Betrothed of Fire
 Beverly Crusher, Ship's Doctor
 Bewilder
 Bewildering Blizzard
@@ -2445,6 +2450,7 @@ Biting Tether
 Biting-Palm Ninja
 Bitter Chill
 Bitter Downfall
+Bitter Feud
 Bitter Ordeal
 Bitter Reunion
 Bitter Revelation
@@ -3643,6 +3649,7 @@ Caged Zombie
 Cagemail
 Cairn Wanderer
 Cait Sith, Fortune Teller
+Cait, Cage Brawler
 Calamitous Cave-In
 Calamitous Tide
 Calamity Bearer
@@ -5819,6 +5826,7 @@ Damning Verdict
 Damocles Base, Sword of Kang
 Dampen Thought
 Dampening Pulse
+Damping Field
 Damping Matrix
 Damping Sphere
 Dan Lewis
@@ -6224,6 +6232,7 @@ Decimator of the Provinces
 Decision Paralysis
 Decisive Denial
 Declaration in Stone
+Declaration of Naught
 Declare Dominance
 Decoction Module
 Decode Transmissions
@@ -6279,6 +6288,7 @@ Deeproot Wayfinder
 Deeptread Merrow
 Deepwater Hypnotist
 Deepway Navigator
+Deepwood Denizen
 Deepwood Drummer
 Deepwood Elder
 Deepwood Ghoul
@@ -6725,6 +6735,7 @@ Disallow
 Disappear
 Disappearing Act
 Disarm
+Disaster Radius
 Discerning Financier
 Discerning Peddler
 Discerning Taste
@@ -6872,6 +6883,7 @@ Diviner of Mist
 Diviner of Victory
 Diviner's Lockbox
 Diviner's Portent
+Diviner's Wand
 Diving Griffin
 Divining Duelist
 Divining Witch
@@ -7632,6 +7644,7 @@ Eccentric Apprentice
 Eccentric Farmer
 Eccentric Pestfinder
 Echo Base Commando
+Echo Chamber
 Echo Inspector
 Echo Mage
 Echo Storm
@@ -8471,6 +8484,7 @@ Ewok Ambush
 Ewok Firedancers
 Ewok Village
 Exalted Angel
+Exalted Dragon
 Exalted Flamer of Tzeentch
 Exalted Sunborn
 Exava, Rakdos Blood Witch
@@ -10156,6 +10170,7 @@ Gamorrean Prison Guard
 Ganax, Astral Hunter
 Gandalf the Grey
 Gandalf the White
+Gandalf's Sanction
 Gandalf, Friend of the Shire
 Gandalf, Goblins' Bane
 Gandalf, Party Guest
@@ -10284,6 +10299,7 @@ Geistflame
 Geistflame Reservoir
 Geistlight Snare
 Geistwave
+Gelatinous Cube
 Gelatinous Genesis
 Gelectrode
 Gelid Shackles
@@ -11351,6 +11367,7 @@ Greater Realm of Preservation
 Greater Sandwurm
 Greater Stone Spirit
 Greater Tanuki
+Greater Werewolf
 Greatsword
 Greatsword of Tyr
 Greed
@@ -12768,6 +12785,7 @@ Hunting Pack
 Hunting Triad
 Huntmaster Liger
 Huntmaster of the Fells
+Hurkyl's Final Meditation
 Hurkyl's Recall
 Hurkyl, Master Wizard
 Hurl Through Hell
@@ -14312,6 +14330,7 @@ Kemba's Skyguard
 Kemba, Kha Enduring
 Kemba, Kha Regent
 Kemuri-Onna
+Kenku Artificer
 Kenrith's Transformation
 Kenrith, the Returned King
 Keral Keep Disciples
@@ -15519,6 +15538,7 @@ Locust Spray
 Locust Swarm
 Locutus of Borg
 Locutus, the One Who Speaks
+Lodestone Bauble
 Lodestone Golem
 Lodestone Myr
 Lodestone Needle
@@ -15854,6 +15874,7 @@ Madblind Mountain
 Madcap Experiment
 Madcap Skills
 Maddening Cacophony
+Maddening Imp
 Maddening Wind
 Madrush Cyclops
 Maelstrom Archangel
@@ -17015,6 +17036,7 @@ Mistform Shrieker
 Mistform Skyreaver
 Mistform Sliver
 Mistform Stalker
+Mistform Ultimus
 Mistform Wakecaster
 Mistform Wall
 Mistform Warchief
@@ -17818,6 +17840,7 @@ Necrotic Sliver
 Necrotic Wound
 Nectar Faerie
 Need for Speed
+Needle Drop
 Needle Specter
 Needle Spires
 Needle Storm
@@ -18042,6 +18065,7 @@ Nikko-Onna
 Niko Aris
 Niko, Light of Hope
 Nikya of the Old Ways
+Nils, Discipline Enforcer
 Nim Abomination
 Nim Deathmantle
 Nim Devourer
@@ -18332,6 +18356,7 @@ Oath of Kaya
 Oath of Liliana
 Oath of Lim-Dul
 Oath of Nissa
+Oath of Scholars
 Oath of Teferi
 Oath of the Ancient Wood
 Oath of the Grey Host
@@ -18785,6 +18810,7 @@ Orphans of the Wheat
 Orthion, Hero of Lavabrink
 Orthodoxy Enforcer
 Ortolan Keyboardist
+Orvar, the All-Form
 Orysa, Tide Choreographer
 Orzhov Advokist
 Orzhov Basilica
@@ -19311,6 +19337,7 @@ Petrahydrox
 Petravark
 Petrified Field
 Petrified Hamlet
+Petrified Plating
 Petrified Wood-Kin
 Petrify
 Petrifying Meddler
@@ -20120,6 +20147,7 @@ Proud Mentor
 Proud Pack-Rhino
 Proud Wildbonder
 Proven Combatant
+Providence
 Provisions Merchant
 Provoke
 Provoke the Trolls
@@ -20839,6 +20867,7 @@ Ravenous Skirge
 Ravenous Slime
 Ravenous Squirrel
 Ravenous Trap
+Ravenous Tyrannosaurus
 Ravenous Vampire
 Ravine Raider
 Raving Dead
@@ -20998,6 +21027,7 @@ Reckoner's Bargain
 Reclaim
 Reclaim the Wastes
 Reclaiming Vines
+Reclamation
 Reclamation Sage
 Reclamation Specialist
 Reclusive Artificer
@@ -23478,6 +23508,7 @@ Sheltering Light
 Sheltering Prayers
 Sheltering Word
 Shenanigans
+Sheoldred
 Sheoldred's Edict
 Sheoldred's Headcleaver
 Sheoldred's Restoration
@@ -23803,6 +23834,7 @@ Silburlind Snapper
 Silence
 Silence the Believers
 Silence the Echo
+Silent Arbiter
 Silent Artisan
 Silent Assassin
 Silent Attendant
@@ -24344,6 +24376,7 @@ Sloppity Bilepiper
 Slow Motion
 Sludge Crawler
 Sludge Monster
+Sludge Titan
 Sluggishness
 Sluiceway Scorpion
 Slum Reaper
@@ -24384,6 +24417,7 @@ Smiting Helix
 Smitten Swordmaster
 Smog Elemental
 Smogsteed Rider
+Smoke
 Smoke Bomb
 Smoke Shroud
 Smoke Spirits' Aid
@@ -25364,6 +25398,7 @@ Stasis Field
 Stasis Snare
 Statecraft
 Static Net
+Static Orb
 Static Prison
 Static Snare
 Station Monitor
@@ -25520,6 +25555,7 @@ Stock Up
 Stocking the Pantry
 Stockman, Mad Fly-entist
 Stockpiling Celebrant
+Stoic Angel
 Stoic Builder
 Stoic Champion
 Stoic Ephemera
@@ -26234,6 +26270,7 @@ Sword of Truth and Justice
 Sword of Vengeance
 Sword of War and Peace
 Sword of Wealth and Power
+Sword of the Ages
 Sword of the Animist
 Sword of the Chosen
 Sword of the Paruns
@@ -27136,6 +27173,7 @@ The Raven's Warning
 The Reality Chip
 The Reaper, King No More
 The Reaver Cleaver
+The Red Terror
 The Regalia
 The Restoration of Eiganjo
 The Revelations of Ezio
@@ -27253,6 +27291,7 @@ Thief of Existence
 Thief of Hope
 Thief of Sanity
 Thief's Knife
+Thieves' Auction
 Thieves' Fortune
 Thieves' Guild Enforcer
 Thieves' Tools
@@ -28502,6 +28541,7 @@ Umara Wizard
 Umaro, Raging Yeti
 Umbilicus
 Umbra Mystic
+Umbra Stalker
 Umbral Collar Zealot
 Umbral Expanse
 Umbral Juke
@@ -28894,6 +28934,7 @@ Valiant Knight
 Valiant Rescuer
 Valiant Veteran
 Valki, God of Lies
+Valko Indorian
 Valkyrie Aerial Unit
 Valkyrie Harbinger
 Valkyrie's Call
@@ -29058,6 +29099,7 @@ Veil of Summer
 Veilborn Ghoul
 Veiled Apparition
 Veiled Ascension
+Veiled Crocodile
 Veiled Sentry
 Veiled Serpent
 Veiled Shade
@@ -29292,9 +29334,11 @@ Vigilant Drake
 Vigilant Martyr
 Vigilant Sentry
 Vigilante Justice
+Vigor
 Vigorbloom Annex
 Vigorbloom Charm
 Vigorbloom Vanguard
+Vigorous Charge
 Vigorspore Wurm
 Vihaan, Goldwaker
 Vikya, Scorching Stalwart
@@ -29840,6 +29884,7 @@ War Room
 War Room (Star Wars)
 War Screecher
 War Squeak
+War Tax
 War of the Last Alliance
 War-Name Aspirant
 War-Spike Changeling
@@ -29918,6 +29963,7 @@ Warren Weirding
 Warren-Scourge Elf
 Warrior Angel
 Warrior en-Kor
+Warrior's Blades
 Warrior's Charge
 Warrior's Honor
 Warrior's Oath
@@ -30445,6 +30491,7 @@ Winnowing
 Winota, Joiner of Forces
 Winter Blast
 Winter Eladrin
+Winter Orb
 Winter Sky
 Winter Soldier, Bucky Barnes
 Winter Soldier, Icy Assassin
@@ -30590,6 +30637,7 @@ Womp Rat
 Wonder
 Wonder Man, Hollywood Hero
 Wonderscape Sage
+Wondrous Crucible
 Wondrous Revival
 Wood Elemental
 Wood Elves
@@ -30771,6 +30819,7 @@ Xande, Dark Mage
 Xander's Lounge
 Xander's Pact
 Xanthic Statue
+Xantid Swarm
 Xathrid Demon
 Xathrid Gorgon
 Xathrid Necromancer
@@ -30857,6 +30906,7 @@ Yisan, the Wanderer Bard
 Yoke of the Damned
 Yoked Ox
 Yoked Plowbeast
+Yomiji, Who Bars the Way
 Yore-Tiller Nephilim
 Yorion, Sky Nomad
 Yorvo, Lord of Garenbrig
