@@ -17,8 +17,9 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     };
     let o = game.obj(attacker);
-    let target = if let Some(pw) = o.attacking_pw {
-        if game.obj(pw).zone == Zone::Battlefield {
+    let target = if let Some((pw, zcc)) = o.attacking_pw {
+        let pwo = game.obj(pw);
+        if pwo.zone == Zone::Battlefield && pwo.zcc == zcc {
             Target::Obj(pw)
         } else {
             return Some(());
