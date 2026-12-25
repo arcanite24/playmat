@@ -7503,7 +7503,12 @@ class Translator:
                     elif p0 == 'new KeeperOfTheFlamePredicate()' and is_opp:
                         kind = 'more_life_opponent'
                     elif re.fullmatch(r'new AnotherTargetPredicate\(\d+(?:,(?:true|false))?\)', p0) and not is_opp:
-                        kind = 'another_player'
+                        # `AnotherTargetPredicate` only excludes targets whose `targetTag > 0` (`setTargetTag(...)`);
+                        # cards that omit `setTargetTag` (Donnie & April) don't restrict repeated player targets in XMage
+                        if 'setTargetTag(' in src:
+                            kind = 'another_player'
+                        else:
+                            return {'class': 'TargetPlayer', 'min': lo, 'max': hi} if (lo, hi) != (1, 1) else {'class': 'TargetPlayer'}
                     if kind is not None:
                         if kind == 'opponent' and (lo, hi) == (1, 1):
                             return {'class': 'TargetOpponent'}
@@ -8633,9 +8638,12 @@ class Translator:
             inner = self.ability(args[0].strip())
             if inner.get('class') == 'TriggeredAbility':
                 return {'class': 'UntilYourNextTurnDelayed', 'ability': inner}
-        if cls == 'EnchantedPlayerAttackedTriggeredAbility' and len(args) == 1:
-            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
-                    'on': {'e': 'enchanted_player_attacked'}, 'effects': [self.effect(args[0].strip())]}
+        if cls == 'EnchantedPlayerAttackedTriggeredAbility' and len(args) in (1, 2):
+            out = {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                   'on': {'e': 'enchanted_player_attacked'}, 'effects': [self.effect(args[0].strip())]}
+            if len(args) == 2:
+                out['targets'] = [self.target(args[1].strip())]
+            return out
         if cls == 'CommanderStormAbility' and len(args) == 1 and args[0].strip() in ('true', 'false'):
             return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
                     'on': {'e': 'cast_this'}, 'effects': [{'class': 'CommanderStormEffect'}]}

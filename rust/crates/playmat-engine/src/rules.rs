@@ -6295,7 +6295,11 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
     if zone == Zone::Exile && (game.obj(id).plotted_turn.is_some() || game.obj(id).foretold_turn.is_some()) {
         let Some((def, free)) = exile_cast(game, seat, id) else { return };
         // `lookAtFaceDownCard`: a foretold card is face down, so its owner is asked whether to only look at it
-        if game.obj(id).foretold_turn.is_some() {
+        // (`ForetellAddAbilityEffect` / Dream Devourer only grants `ForetellAbility` + `ForetellLookAtCardEffect` in
+        // `Zone.HAND`, so cards without printed foretell and not exiled via `doExileBecomesForetold` don't ask)
+        if game.obj(id).foretold_turn.is_some()
+            && (game.obj(id).def.foretold().is_some() || game.obj(id).exiled_face_down)
+        {
             let q = Query::YesNo { message: format!("Look at {}", game.obj(id).def.name) };
             let look = loop {
                 match ask(game, d, seat, &q) {
@@ -39702,10 +39706,23 @@ pub fn state_based_actions(game: &mut Game) -> bool {
             if follows.iter().any(|(a, to)| *a == id && game.obj(*to).zone == Zone::Battlefield) {
                 continue;
             }
-            // lethal damage destroys (a regeneration shield replaces that); 0 toughness doesn't
+            // lethal damage destroys (a regeneration shield or `EventType::DestroyPermanent` replacement replaces that);
+            // 0 toughness doesn't
             let creature = game.has_type(id, CardType::Creature);
             let lethal = creature && game.power_toughness(id).1 > 0;
-            if !(lethal && (shield(game, id) || umbra_armor(game, id) || regenerate(game, id))) {
+            let replaced = lethal
+                && (shield(game, id)
+                    || umbra_armor(game, id)
+                    || regenerate(game, id)
+                    || (cards::any_replacement(game, cards::EventType::DestroyPermanent) && {
+                        let mut ev = cards::Event {
+                            target: Some(id),
+                            amount: 0,
+                            ..cards::Event::new(cards::EventType::DestroyPermanent, game.obj(id).controller)
+                        };
+                        cards::replace_event(game, &mut ev, 0)
+                    }));
+            if !replaced {
                 let token = game.obj(id).token;
                 game.move_to(id, Zone::Graveyard);
                 if log::kept(game) && creature && !token && game.obj(id).zone == Zone::Graveyard {
