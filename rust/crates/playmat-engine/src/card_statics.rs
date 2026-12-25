@@ -694,11 +694,30 @@ fn visit(
             let cx = StaticCx { source, controller, timestamp, args, effects, filters, abilities, targets };
             f(handler.hook(), &cx, e);
         }
-        // the condition only for a handler's effect: a condition can ask the queries the handlers answer
-        EffectDef::ConditionalContinuousEffect { effect, condition }
-            if has_card_static(effect) && game.condition_holds(Some(condition), controller, source) =>
-        {
-            visit(game, effect, source, controller, timestamp, targets, f);
+        // the condition only for a handler's effect: a condition can ask the queries the handlers answer. Guard
+        // against re-entering the same conditional effect (e.g. Galactus checking Pred::Name -> set_name ->
+        // each_static -> Galactus).
+        EffectDef::ConditionalContinuousEffect { effect, condition } if has_card_static(effect) => {
+            thread_local!(static IN_COND: std::cell::RefCell<Vec<(ObjId, u64, usize)>> = const { std::cell::RefCell::new(Vec::new()) });
+            let key = (source, timestamp, e as *const EffectDef as usize);
+            let entered = IN_COND.with(|s| {
+                let mut v = s.borrow_mut();
+                if v.contains(&key) {
+                    false
+                } else {
+                    v.push(key);
+                    true
+                }
+            });
+            if entered {
+                let holds = game.condition_holds(Some(condition), controller, source);
+                IN_COND.with(|s| {
+                    s.borrow_mut().pop();
+                });
+                if holds {
+                    visit(game, effect, source, controller, timestamp, targets, f);
+                }
+            }
         }
         _ => {}
     }
@@ -986,6 +1005,10 @@ pub(crate) fn set_subtypes(game: &Game, id: ObjId) -> Option<Vec<String>> {
 
 /// Layer 3: the latest name-changing effect that affects `id`
 pub(crate) fn set_name(game: &Game, id: ObjId) -> Option<String> {
+    thread_local!(static INSIDE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    if INSIDE.with(|x| x.replace(true)) {
+        return None;
+    }
     let mut out: Option<(u64, String)> = None;
     each_static(game, &mut |h, cx, _| {
         let Hook::Continuous(c) = h else { return };
@@ -1001,6 +1024,7 @@ pub(crate) fn set_name(game: &Game, id: ObjId) -> Option<String> {
             }
         }
     });
+    INSIDE.with(|x| x.set(false));
     out.map(|(_, name)| name)
 }
 
