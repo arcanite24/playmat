@@ -251,10 +251,9 @@ fn convert_scryfall_card(card: ScryfallCard) -> Option<PrintingRecord> {
     let back_face = has_two_faces.then(|| &card.card_faces[1]);
 
     // XMage names DFCs, flip cards, and adventures by their front face; splits keep "A // B".
-    let name = if (is_dfc || is_flip || is_adventure) && front_face.is_some() {
-        front_face.unwrap().name.clone()
-    } else {
-        card.name.clone()
+    let name = match front_face {
+        Some(f) if is_dfc || is_flip || is_adventure => f.name.clone(),
+        _ => card.name.clone(),
     };
     let display_full_name = card.name.clone();
 
@@ -1057,7 +1056,7 @@ pub fn compress_view(view: &[u8], dictionary: &[u8]) -> Result<Vec<u8>> {
     if !dictionary.is_empty() {
         deflater.set_dictionary(dictionary)?;
     }
-    let mut out = Vec::with_capacity(view.len().min(4096).max(256));
+    let mut out = Vec::with_capacity(view.len().clamp(256, 4096));
     loop {
         out.reserve(4096);
         let in_pos = deflater.total_in() as usize;
