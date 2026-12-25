@@ -2992,6 +2992,8 @@ pub enum Value {
     NonlandsEntered,
     /// permanent cards put into the controller's graveyard this turn (descend, `DescendedWatcher`)
     Descended,
+    /// half the highest life total among opponents, rounded up (`Malignus`'s `HighestLifeTotalAmongOpponentsCount`)
+    HalfHighestOpponentLife,
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -4317,12 +4319,13 @@ pub enum EffectDef {
         #[serde(skip)]
         target: Option<(crate::state::ObjId, u32)>,
     },
-    /// "the next spell you cast this turn can't be countered" (Mistrise Village's and Theorist's Proxy's own
-    /// `ContinuousEffectImpl`, started by `AddContinuousEffectToGame`): resolving, it keeps how many spells its
-    /// controller had cast this turn (`nth`), and the spell cast after them gets "can't be countered"
+    /// "the next spell you cast this turn can't be countered" (Mistrise Village, Theorist's Proxy, Insist, Overmaster):
+    /// with empty `filter`, the next spell after `nth`; with non-empty `filter`, the next matching spell you cast
     NextSpellCantBeCounteredEffect {
         #[serde(default)]
         nth: Option<u32>,
+        #[serde(default)]
+        filter: Filter,
     },
     /// your maximum hand size is `size` (`MaximumHandSizeControllerEffect(size, WhileOnBattlefield, SET)`), a
     /// number or a `DynamicValue` worked out as hands are checked (Midnight Oil's hour counters)
@@ -5131,9 +5134,15 @@ pub enum EffectDef {
     PutOnLibrarySourceEffect {
         top: bool,
     },
-    /// damage can't be prevented (the engine has no prevention yet, so nothing to do)
+    /// damage can't be prevented (`DamageCantBePreventedEffect`, `Leyline of Punishment`, `Malignus`):
+    /// by default (when `all` and `source_only` are false), combat damage from sources you control;
+    /// with `all`, all damage; with `source_only`, damage from the static's source
     DamageCantBePreventedEffect {
         duration: Duration,
+        #[serde(default)]
+        all: bool,
+        #[serde(default)]
+        source_only: bool,
     },
     /// exiles the targets
     ExileTargetEffect,
@@ -6146,6 +6155,16 @@ pub enum EffectDef {
         #[serde(default)]
         attached: bool,
     },
+    /// spells matching `filter` (any controller's) can't be countered (`Gaea's Herald`, `Leyline of Lifeforce`,
+    /// `Root Sliver`)
+    CantBeCounteredFilterAllEffect {
+        filter: Filter,
+    },
+    /// spells and abilities your opponents control can't cause you to sacrifice permanents (`Sigarda, Host of Herons`,
+    /// `Tajuru Preserver`)
+    CantSacrificeOpponentsSourcesEffect,
+    /// attached permanent can't be sacrificed (`Assault Suit`)
+    CantBeSacrificedAttachedEffect,
     /// mill four; you may put a permanent card from among them into your hand; then a Food if you control a
     /// Squirrel or returned one
     CacheGrabEffect {

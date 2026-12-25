@@ -8779,11 +8779,21 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             p.instants_sorceries_cast += 1;
         }
         // "the next spell you cast this turn can't be countered": `addOtherAbility(spell's card,
-        // new CantBeCounteredSourceAbility())` for the spell cast after the ones counted as it resolved
+        // new CantBeCounteredSourceAbility())` for the spell cast after the ones counted as it resolved,
+        // or the next matching spell (Insist, Overmaster)
         let nth = game.player(seat).spells_cast - 1;
-        if game.eot_effects.iter().any(|(e, you, _)| {
-            *you == seat && matches!(e, EffectDef::NextSpellCantBeCounteredEffect { nth: Some(k) } if *k == nth)
-        }) {
+        let unfiltered_hit = game.eot_effects.iter().any(|(e, you, _)| {
+            *you == seat
+                && matches!(e, EffectDef::NextSpellCantBeCounteredEffect { nth: Some(k), filter } if filter.0.is_empty() && *k == nth)
+        });
+        let filtered_hit = game.eot_effects.iter().position(|(e, you, src)| {
+            *you == seat
+                && matches!(e, EffectDef::NextSpellCantBeCounteredEffect { nth: None, filter } if !filter.0.is_empty() && game.filter_matches(filter, seat, Some(*src), spell))
+        });
+        if let Some(idx) = filtered_hit {
+            game.eot_effects.remove(idx);
+        }
+        if unfiltered_hit || filtered_hit.is_some() {
             game.obj_mut(spell).uncounterable = true;
         }
     }
@@ -13450,8 +13460,15 @@ fn cant_be_countered(game: &Game, spell: ObjId) -> bool {
         }
         _ => false,
     });
-    // Lier, Disciple of the Drowned's "spells can't be countered"
-    let all = game.any_static(|_, _, e| matches!(e, EffectDef::CantBeCounteredAllEffect));
+    // Lier, Disciple of the Drowned's "spells can't be countered", plus filter-based all-players effects
+    // (Gaea's Herald, Leyline of Lifeforce, Root Sliver) and `Rule::CantBeCountered` handlers
+    let all = game.any_static(|g, src, e| match e {
+        EffectDef::CantBeCounteredAllEffect => true,
+        EffectDef::CantBeCounteredFilterAllEffect { filter } => {
+            g.filter_matches(filter, g.obj(src).controller, Some(src), spell)
+        }
+        _ => false,
+    }) || cards::card_cant_be_countered(game, spell);
     by_static
         || this_turn
         || all
@@ -14077,14 +14094,27 @@ fn cant_be_targeted_attached(game: &Game, seat: Seat, id: ObjId, src: Option<Obj
     })
 }
 
-/// Checks `CantBeSacrificedSourceEffect` on `id`.
+/// Checks `CantBeSacrificedSourceEffect` and `CantBeSacrificedAttachedEffect` on `id`.
 fn cant_be_sacrificed(game: &Game, id: ObjId) -> bool {
     game.obj(id).def.abilities.iter().chain(game.granted_abilities(id).iter()).any(|a| match a {
         AbilityDef::SimpleStaticAbility { effects, .. } => {
             effects.iter().any(|e| matches!(e, EffectDef::CantBeSacrificedSourceEffect))
         }
         _ => false,
-    })
+    }) || game
+        .any_static(|g, src, e| matches!(e, EffectDef::CantBeSacrificedAttachedEffect) && g.attached(src) == Some(id))
+}
+
+/// Checks `SACRIFICE_PERMANENT` rule-modifying effects (`Sigarda, Host of Herons`, `Tajuru Preserver`,
+/// and `Rule::CantSacrifice` handlers).
+fn cant_sacrifice_permanent(game: &Game, id: ObjId) -> bool {
+    let cause = game.resolving_item.as_ref().map(|i| i.controller);
+    let perm_ctrl = game.obj(id).controller;
+    let by_opponent_rule = cause.is_some_and(|c| c != perm_ctrl)
+        && game.any_static(|g, src, e| {
+            matches!(e, EffectDef::CantSacrificeOpponentsSourcesEffect) && g.obj(src).controller == perm_ctrl
+        });
+    by_opponent_rule || cards::card_cant_sacrifice(game, id, cause)
 }
 
 /// Checks `CantPayLifeOrSacrificeAbility` statics preventing players from paying life for costs.
@@ -22536,7 +22566,10 @@ fn apply_each_effect(
                     }
                 }
             }
-            EffectDef::DamageCantBePreventedEffect { .. } => game.no_prevention_turn = Some(game.turn),
+            EffectDef::DamageCantBePreventedEffect { duration: Duration::EndOfTurn, .. } => {
+                game.no_prevention_turn = Some(game.turn);
+            }
+            EffectDef::DamageCantBePreventedEffect { .. } => {}
             EffectDef::CantGainLifeThisTurnEffect => game.no_lifegain_turn = Some(game.turn),
             EffectDef::CastAsThoughItHadFlashUntilYourNextTurnEffect { filter } => {
                 game.flash_until_next_turn.push((controller, filter.clone(), source.0))
@@ -28273,6 +28306,9 @@ fn apply_each_effect(
             | EffectDef::RestrictionUntapNotMoreThanEffect { .. }
             | EffectDef::PayCostToAttackBlockEffect { until_eot: false, .. }
             | EffectDef::BlockLandwalkEffect { .. }
+            | EffectDef::CantBeCounteredFilterAllEffect { .. }
+            | EffectDef::CantSacrificeOpponentsSourcesEffect
+            | EffectDef::CantBeSacrificedAttachedEffect
             | EffectDef::PetrifiedHamletCostEffect
             | EffectDef::PithingNeedleEffect
             | EffectDef::PhyrexianRevokerEffect
@@ -28365,9 +28401,13 @@ fn apply_each_effect(
                     }
                 }
             }
-            EffectDef::NextSpellCantBeCounteredEffect { .. } => {
-                let nth = Some(game.player(controller).spells_cast);
-                game.eot_effects.push((EffectDef::NextSpellCantBeCounteredEffect { nth }, controller, source.0));
+            EffectDef::NextSpellCantBeCounteredEffect { filter, .. } => {
+                let nth = if filter.0.is_empty() { Some(game.player(controller).spells_cast) } else { None };
+                game.eot_effects.push((
+                    EffectDef::NextSpellCantBeCounteredEffect { nth, filter: filter.clone() },
+                    controller,
+                    source.0,
+                ));
             }
             EffectDef::AttacksIfAbleAllEffect { this_turn: true, .. }
             // resolved, it lasts for the turn (`Duration.EndOfTurn`: Kaya, Geist Hunter's -2)
@@ -30212,8 +30252,12 @@ fn explore_once(game: &mut Game, d: &mut dyn Decider, seat: Seat, explorer: ObjI
 /// Sacrifices a permanent: it goes to its owner's graveyard (dies), then `SACRIFICED_PERMANENT` for "whenever
 /// you sacrifice" triggers.
 fn sacrifice(game: &mut Game, id: ObjId) {
-    // (`PermanentImpl.sacrifice`: only a phased-in permanent that can be sacrificed)
-    if game.obj(id).zone != Zone::Battlefield || game.obj(id).phased_out || cant_be_sacrificed(game, id) {
+    // (`PermanentImpl.sacrifice`: only a phased-in permanent that can be sacrificed, not blocked by `SACRIFICE_PERMANENT`)
+    if game.obj(id).zone != Zone::Battlefield
+        || game.obj(id).phased_out
+        || cant_be_sacrificed(game, id)
+        || cant_sacrifice_permanent(game, id)
+    {
         return;
     }
     let who = game.obj(id).controller;
@@ -33845,6 +33889,20 @@ fn note_combat_damage_source(game: &mut Game, source: ObjId, combat: bool) {
     }
 }
 
+/// Whether damage from `source` to `to` (`combat`) can't be prevented (`DamageCantBePreventedEffect`,
+/// `no_prevention_turn`, `Rule::CantPreventDamage`).
+fn damage_cant_be_prevented(game: &Game, source: ObjId, to: Target, combat: bool, no_prevent: bool) -> bool {
+    let you = game.obj(source).controller;
+    no_prevent
+        || game.any_static(|g, src, e| match e {
+            EffectDef::DamageCantBePreventedEffect { all: true, .. } => true,
+            EffectDef::DamageCantBePreventedEffect { source_only: true, .. } => src == source,
+            EffectDef::DamageCantBePreventedEffect { .. } => combat && g.obj(src).controller == you,
+            _ => false,
+        })
+        || cards::card_cant_prevent_damage(game, source, to, combat)
+}
+
 pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bool) -> i32 {
     deal_damage_with(game, None, source, to, amount, combat, false)
 }
@@ -33934,11 +33992,7 @@ fn deal_damage_with(
     if let Target::Obj(o) = to {
         if game.obj(o).zone == Zone::Battlefield && game.obj(o).counter("shield") > 0 {
             game.obj_mut(o).add_counters("shield", -1);
-            let unpreventable = no_prevent
-                || combat
-                    && game.any_static(|g, src, e| {
-                        matches!(e, EffectDef::DamageCantBePreventedEffect { .. }) && g.obj(src).controller == you
-                    });
+            let unpreventable = damage_cant_be_prevented(game, source, to, combat, no_prevent);
             if !unpreventable {
                 return 0;
             }
@@ -34001,11 +34055,7 @@ fn deal_damage_with(
         }
     }
     // prevention effects (`PreventionEffectImpl`): until end of turn, statics, shields on targets
-    let unpreventable = no_prevent
-        || combat
-            && game.any_static(|g, src, e| {
-                matches!(e, EffectDef::DamageCantBePreventedEffect { .. }) && g.obj(src).controller == you
-            });
+    let unpreventable = damage_cant_be_prevented(game, source, to, combat, no_prevent);
     // static handlers' (`card_statics.rs`): `DAMAGE_PLAYER` and `DAMAGE_PERMANENT` replacements and preventions,
     // before the engine's own, with those counted for the "which first" question
     let kind = match to {
@@ -34058,11 +34108,7 @@ fn deal_damage_with(
         Target::Player(p) => game.player_protected_from(p, source),
     };
     if protected {
-        let unpreventable = no_prevent
-            || combat
-                && game.any_static(|g, src, e| {
-                    matches!(e, EffectDef::DamageCantBePreventedEffect { .. }) && g.obj(src).controller == you
-                });
+        let unpreventable = damage_cant_be_prevented(game, source, to, combat, no_prevent);
         if !unpreventable {
             return 0;
         }

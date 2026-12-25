@@ -560,11 +560,20 @@ pub(crate) enum Rule {
     AttackTax(AttackTaxFn),
     /// `PayCostToAttackBlockEffectImpl` on `DECLARE_BLOCKER`: `(blocker, attacker)`
     BlockTax(BlockTaxFn),
+    /// `COUNTER`: spell `id` on the stack can't be countered
+    CantBeCountered(CantBeCounteredFn),
+    /// `SACRIFICE_PERMANENT`: permanent `id` can't be sacrificed (with optional resolving spell/ability controller)
+    CantSacrifice(CantSacrificeFn),
+    /// `PREVENT_DAMAGE`: damage from `source` to `to` (`combat`) can't be prevented
+    CantPreventDamage(CantPreventDamageFn),
 }
 
 pub(crate) type UntapLimitFn = fn(&Game, &StaticCx, Seat) -> Option<(usize, crate::card::Filter)>;
 pub(crate) type AttackTaxFn = fn(&Game, &StaticCx, ObjId, Seat, Option<(ObjId, u32)>) -> Option<AttackBlockTax>;
 pub(crate) type BlockTaxFn = fn(&Game, &StaticCx, ObjId, Option<ObjId>) -> Option<AttackBlockTax>;
+pub(crate) type CantBeCounteredFn = fn(&Game, &StaticCx, ObjId) -> bool;
+pub(crate) type CantSacrificeFn = fn(&Game, &StaticCx, ObjId, Option<Seat>) -> bool;
+pub(crate) type CantPreventDamageFn = fn(&Game, &StaticCx, ObjId, Target, bool) -> bool;
 
 /// A cost to declare an attacker or blocker (`PayCostToAttackBlockEffectImpl`)
 #[allow(dead_code)]
@@ -2180,4 +2189,43 @@ pub(crate) fn card_block_taxes(game: &Game, blocker: ObjId, attacker: Option<Obj
         }
     });
     out
+}
+
+/// Whether a `Rule::CantBeCountered` handler stops `spell` from being countered
+pub(crate) fn card_cant_be_countered(game: &Game, spell: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::CantBeCountered(f) = r {
+                yes = yes || f(game, cx, spell);
+            }
+        }
+    });
+    yes
+}
+
+/// Whether a `Rule::CantSacrifice` handler stops `id` from being sacrificed
+pub(crate) fn card_cant_sacrifice(game: &Game, id: ObjId, cause_controller: Option<Seat>) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::CantSacrifice(f) = r {
+                yes = yes || f(game, cx, id, cause_controller);
+            }
+        }
+    });
+    yes
+}
+
+/// Whether a `Rule::CantPreventDamage` handler stops damage from `source` to `to` from being prevented
+pub(crate) fn card_cant_prevent_damage(game: &Game, source: ObjId, to: Target, combat: bool) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::CantPreventDamage(f) = r {
+                yes = yes || f(game, cx, source, to, combat);
+            }
+        }
+    });
+    yes
 }

@@ -2216,6 +2216,8 @@ class Translator:
             return {'v': 'controller_life'}
         if (m := re.fullmatch(r'new ControllerLifeDividedValue\((\d+)\)', arg)) and int(m.group(1)) > 0:
             return {'v': 'controller_life_divided', 'divisor': int(m.group(1))}
+        if arg == 'new HighestLifeTotalAmongOpponentsCount()':
+            return {'v': 'half_highest_opponent_life'}
         if arg in COUNT_FILTERS:
             return {'v': 'permanents', 'filter': [dict(p) for p in COUNT_FILTERS[arg]]}
         if arg == 'CardTypesInGraveyardCount.ALL':
@@ -5516,6 +5518,24 @@ class Translator:
                     return {'class': 'BlockLandwalkEffect', 'land': land_map[sm.group(1)]}
                 if 'getAttachedTo()' in applies_body:
                     return {'class': 'BlockLandwalkEffect', 'land': land_map[sm.group(1)], 'attached': True}
+        # Core CantBeCountered / CantSacrifice / CantPreventDamage effects
+        if not args and cls in ('CantCounterEffect', 'LeylineOfLifeforceEffect'):
+            return {'class': 'CantBeCounteredFilterAllEffect', 'filter': [CREATURE]}
+        if not args and cls == 'RootSliverEffect':
+            return {'class': 'CantBeCounteredFilterAllEffect', 'filter': [{'p': 'subtype', 's': 'Sliver'}]}
+        if not args and cls == 'LeylineOfPunishmentEffect2':
+            return {'class': 'DamageCantBePreventedEffect', 'duration': 'WhileOnBattlefield', 'all': True}
+        if not args and cls == 'MalignusEffect':
+            return {'class': 'DamageCantBePreventedEffect', 'duration': 'WhileOnBattlefield', 'source_only': True}
+        if not args and cls in ('SigardaHostOfHeronsEffect', 'TajuruPreserverEffect'):
+            return {'class': 'CantSacrificeOpponentsSourcesEffect'}
+        if not args and cls == 'AssaultSuitCantBeSacrificed':
+            return {'class': 'CantBeSacrificedAttachedEffect'}
+        if not args and cls == 'InsistEffect':
+            return {'class': 'NextSpellCantBeCounteredEffect', 'filter': [CREATURE]}
+        if not args and cls == 'OvermasterEffect':
+            return {'class': 'NextSpellCantBeCounteredEffect',
+                    'filter': [{'p': 'or', 'xs': [{'p': 'type', 't': 'INSTANT'}, {'p': 'type', 't': 'SORCERY'}]}]}
         # "it gains your choice of …": the choice is each ability's rule text
         # (a target description and whether the text has the duration: text only, Argivian Avenger)
         if cls == 'GainsChoiceOfAbilitiesEffect' and len(args) >= 5 and args[0].strip() == 'GainsChoiceOfAbilitiesEffect.TargetType.Source' \
