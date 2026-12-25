@@ -3325,6 +3325,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             .filter(|p| game.obj(**p).controller == seat)
             .all(|p| !cant_be_sacrificed(game, *p) && !cant_sacrifice_for_cost(game, *p)),
         CostDef::SacrificeAnyNumberCopyCost { .. }
+        | CostDef::SacrificeAnyNumberCost { .. }
         | CostDef::TapXTargetCost { .. }
         | CostDef::RemoveXCountersSourceCost { .. }
         | CostDef::PayVariableLifeCost { .. }
@@ -7811,12 +7812,30 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     }
     // X: `announceX` (AMOUNT) asks until an answer is in range; X's mana is then generic
     if cost.x > 0 {
-        let q = Query::Amount { min: 0, max: i32::MAX };
-        let x = loop {
-            match ask(game, d, seat, &q) {
-                Answer::Int(n) if n >= 0 => break n,
-                Answer::Bool(false) | Answer::Stop => return false,
-                _ => {}
+        let max_x = def
+            .abilities
+            .iter()
+            .find_map(|a| match a {
+                AbilityDef::DiscardXCardsCostAdjusterAbility { filter, .. } => Some(
+                    game.player(seat)
+                        .hand
+                        .iter()
+                        .filter(|c| **c != id && game.filter_matches(filter, seat, Some(id), **c))
+                        .count() as i32,
+                ),
+                _ => None,
+            })
+            .unwrap_or(i32::MAX);
+        let x = if max_x == 0 {
+            0
+        } else {
+            let q = Query::Amount { min: 0, max: max_x };
+            loop {
+                match ask(game, d, seat, &q) {
+                    Answer::Int(n) if (0..=max_x).contains(&n) => break n,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
             }
         };
         cost.generic += x as u32 * cost.x;
@@ -7880,6 +7899,17 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         if n == min && !repeat && max_paws == 0 {
             modes = (0..n).filter(|k| possible(game, *k)).collect();
         } else {
+            let mode_chooser = if def.spell.opponent_chooses_modes {
+                game.choosing_player = true;
+                let chosen = choose_target(game, d, seat, &TargetDef::TargetOpponent, Some(id), "", false);
+                game.choosing_player = false;
+                let Some(Target::Player(opp)) = chosen.and_then(|v| v.first().copied()) else {
+                    return false;
+                };
+                opp
+            } else {
+                seat
+            };
             let mut paws_used: u32 = 0;
             while (max_paws == 0 && modes.len() < max) || (max_paws > 0 && paws_used < max_paws) {
                 let available: Vec<usize> = (0..n)
@@ -7895,7 +7925,6 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 let can_end = modes.len() >= min && (max_paws == 0 || paws_used <= max_paws);
                 game.mode_prompt =
                     Some(crate::state::ModePrompt { selected: modes.len(), min, max, can_end, max_paws, paws_used });
-                let mode_chooser = if def.spell.opponent_chooses_modes { game.opponent(seat) } else { seat };
                 let answer = ask(game, d, mode_chooser, &Query::ChooseMode { modes: available.clone() });
                 game.mode_prompt = None;
                 match answer {
@@ -9431,6 +9460,7 @@ fn spell_rule_with_costs(rule: &str, costs: &[CostDef]) -> String {
             | CostDef::SacrificeAttachmentCost
             | CostDef::SacrificeTargetCost { .. }
             | CostDef::SacrificeAnyNumberCopyCost { .. }
+            | CostDef::SacrificeAnyNumberCost { .. }
             | CostDef::SacrificeXTargetCost { .. }
             | CostDef::SacrificeAllCost { .. } => Some("sacrifice"),
             CostDef::ExileSourceCost
@@ -11038,10 +11068,7 @@ fn pay_cost_att(
                     .into_iter()
                     .filter(|p| game.obj(*p).controller == seat && !game.obj(*p).tapped)
                     .collect();
-                if possible.len() < x {
-                    return false;
-                }
-                let Some(chosen) = choose_cards(game, d, seat, &possible, &possible, x, x, "tap") else {
+                let Some(chosen) = choose_cards_with(game, d, seat, &possible, &possible, x, x, "tap", true) else {
                     return false;
                 };
                 if chosen.len() < x {
@@ -11482,10 +11509,13 @@ fn pay_cost_att(
                 None => return false,
             }
         }
-        CostDef::SacrificeTargetCost { .. } | CostDef::SacrificeAnyNumberCopyCost { .. } => {
-            let (filter, amount, copies) = match c {
-                CostDef::SacrificeTargetCost { filter, amount } => (filter, *amount, false),
-                CostDef::SacrificeAnyNumberCopyCost { filter } => (filter, 0, true),
+        CostDef::SacrificeTargetCost { .. }
+        | CostDef::SacrificeAnyNumberCopyCost { .. }
+        | CostDef::SacrificeAnyNumberCost { .. } => {
+            let (filter, amount, any_number, copies) = match c {
+                CostDef::SacrificeTargetCost { filter, amount } => (filter, *amount, false, false),
+                CostDef::SacrificeAnyNumberCopyCost { filter } => (filter, 0, true, true),
+                CostDef::SacrificeAnyNumberCost { filter } => (filter, 0, true, false),
                 _ => return false,
             };
             let possible: Vec<ObjId> = matching(game, filter, seat, id)
@@ -11504,9 +11534,9 @@ fn pay_cost_att(
             } else {
                 "sacrifice".to_string()
             };
-            let max = if copies { possible.len() } else { amount };
-            // Plumb the Forbidden with no creatures: Java still asks for "any number" ("selected 0"), and it's done
-            if copies
+            let max = if any_number { possible.len() } else { amount };
+            // Plumb the Forbidden / TargetSacrifice(0, MAX) with no matches: Java still asks for "any number"
+            if any_number
                 && possible.is_empty()
                 && matches!(ask(game, d, seat, &Query::Cards { objs: vec![], required: false }), Answer::Stop)
             {
@@ -11516,9 +11546,8 @@ fn pay_cost_att(
             else {
                 return false;
             };
-            // any number (Plumb the Forbidden): `TargetImpl.choose`, a round that ended with Done after choosing
-            // something asks again, as crewing does
-            while copies && !chosen.is_empty() && chosen.len() < possible.len() {
+            // any number: `TargetImpl.choose`, a round that ended with Done after choosing something asks again
+            while any_number && !chosen.is_empty() && chosen.len() < possible.len() {
                 let left: Vec<ObjId> = possible.iter().copied().filter(|c| !chosen.contains(c)).collect();
                 let Some(more) = choose_cards_with(game, d, seat, &left, &left, 0, left.len(), &rule, true) else {
                     return false;
@@ -11805,11 +11834,12 @@ fn pay_cost_att(
                 return false;
             }
             let cmc: u32 = chosen.iter().map(|o| game.obj(*o).def.mana_value()).sum();
-            for o in chosen {
+            for &o in &chosen {
                 game.move_to(o, Zone::Exile);
             }
-            if *set_x_from_cmc {
-                if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            if let Some(top) = game.resolving_item.as_mut().or_else(|| Arc::make_mut(&mut game.stack).last_mut()) {
+                top.cost_exiled.extend(chosen.iter().copied());
+                if *set_x_from_cmc {
                     top.x = cmc as i32;
                 }
             }
@@ -12393,6 +12423,9 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::TapSourceCost => "tap it".into(),
         CostDef::TapAttachedCost => "tap enchanted creature".into(),
         CostDef::TapVariableTargetCost { filter } => format!("tap X {}", filter_phrase(filter, 2, false)),
+        CostDef::SacrificeAnyNumberCost { filter } => {
+            format!("sacrifice any number of {}", filter_phrase(filter, 2, false))
+        }
         CostDef::UntapSourceCost => "untap it".into(),
         CostDef::TapTargetCost { filter, amount } => format!("tap {}", filter_phrase(filter, *amount, false)),
         CostDef::UntapTargetCost { filter, amount } => format!("untap {}", filter_phrase(filter, *amount, false)),
@@ -13819,7 +13852,8 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                         if !spendable {
                             // tapped for mana this payment can't use: it stays in the pool for one that can (its
                             // life paid too, and its mana cost; Lord of the Forsaken's "Pay 1 life" doesn't tap it)
-                            let taps = game.obj(id).def.abilities[i].taps_source();
+                            let ability = game.obj(id).def.abilities[i].clone();
+                            let taps = ability.taps_source();
                             if taps {
                                 tap(game, id);
                             }
@@ -13827,7 +13861,6 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                             // {1}) is asked for, not taken from what's floating
                             stock = game.player(seat).mana_pool;
                             game.player_mut(seat).mana_stock = stock;
-                            let ability = game.obj(id).def.abilities[i].clone();
                             match pay_mana_ability_cost(game, d, seat, id, i, &ability) {
                                 Some(true) => {
                                     let p = game.player_mut(seat);
@@ -13844,7 +13877,7 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                                 }
                                 None => return false,
                             }
-                            for c in game.obj(id).def.abilities[i].mana_costs().to_vec() {
+                            for c in ability.mana_costs().to_vec() {
                                 if let CostDef::PayLifeCost { amount } = c {
                                     lose_life(game, seat, amount);
                                 }
@@ -13862,15 +13895,14 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                             // of any color: `ManaUtil.tryToAutoSelectAManaColor` picks it, as the mana is made
                             let mut m = m;
                             if matches!(
-                                game.obj(id).def.abilities[i],
+                                ability,
                                 AbilityDef::ConditionalManaAbility { color: None, colorless: false, mana: None, .. }
                                     | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
                             ) {
-                                let n = match &game.obj(id).def.abilities[i] {
+                                let n = match &ability {
                                     AbilityDef::ConditionalManaAbility { amount, .. } => *amount,
                                     _ => 1,
                                 };
-                                let ability = game.obj(id).def.abilities[i].clone();
                                 m = match mana_combination(game, d, seat, &ability) {
                                     Some(Some(m)) => m,
                                     Some(None) => return false,
@@ -13892,7 +13924,7 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                             }
                             game.player_mut(seat).conditional_pool.push((m, id, i));
                             fresh_conditional += 1;
-                            let effects = game.obj(id).def.abilities[i].mana_effects().to_vec();
+                            let effects = ability.mana_effects().to_vec();
                             if !effects.is_empty() {
                                 let zcc = game.obj(id).zcc;
                                 apply_effects(game, d, &StackItem::spell(id, seat), &effects, &[], (id, zcc));
@@ -16707,11 +16739,19 @@ fn refresh_land_types(game: &mut Game) {
         }
     }
     // a handler's layer 6 grant of a mana ability (Territory Forge's "has all activated abilities of the exiled
-    // card": the exiled land's "{T}: Add {G}"), tapped for mana like its own
+    // card": the exiled land's "{T}: Add {G}"), tapped for mana like its own. Evaluate against `land_type_base`'s
+    // pre-grant def so handlers checking `o.def.abilities` (Ashaya's `add_green_mana`) don't see their own grant
+    // and oscillate on every refresh.
     let ids: Vec<ObjId> = game.battlefield.iter().copied().collect();
     for id in ids {
         let lost_at = game.abilities_lost_at(id);
-        for a in cards::abilities(game, id, lost_at) {
+        let base = game.obj(id).land_type_base.as_ref().map(|(b, _, _)| b.clone());
+        let saved_def = base.map(|b| std::mem::replace(&mut game.obj_mut(id).def, b));
+        let extra = cards::abilities(game, id, lost_at);
+        if let Some(prev) = saved_def {
+            game.obj_mut(id).def = prev;
+        }
+        for a in extra {
             if (a.mana().is_some() || a.activated().is_some() || matches!(a, AbilityDef::SimpleStaticAbility { .. }))
                 && (matches!(a, AbilityDef::SimpleStaticAbility { .. })
                     || !granted.iter().any(|(t, x, _)| *t == id && *x == a))
@@ -25629,6 +25669,25 @@ fn apply_each_effect(
                     game.looked_at.push(look);
                 }
             }
+            // Visions: look at the top N cards of target player's library; optionally have that player shuffle
+            EffectDef::LookLibraryTopCardsTargetPlayerEffect { amount, may_shuffle } => {
+                let Some(Target::Player(p)) = target else { continue };
+                let cards: Vec<ObjId> = game.player(p).library.iter().take(*amount).copied().collect();
+                if !cards.is_empty() {
+                    let zcc = game.obj(source.0).zcc;
+                    let look = crate::state::LookedAt { viewer: controller, source: source.0, zcc, bare: true, cards };
+                    game.looked_at.push(look);
+                }
+                if *may_shuffle {
+                    let msg =
+                        if controller == p { "Shuffle your library?" } else { "Have the chosen player shuffle?" };
+                    if choose_use(game, d, controller, msg).unwrap_or(false) {
+                        let mut library = game.player(p).library.clone();
+                        game.rng.shuffle(&mut library);
+                        game.player_mut(p).library = library;
+                    }
+                }
+            }
             EffectDef::ExpressiveIterationEffect => {
                 let mut cards: Vec<ObjId> = game.player(controller).library.iter().take(3).copied().collect();
                 if cards.is_empty() {
@@ -30918,6 +30977,19 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             break;
         };
         ran_enters += 1;
+        if let AbilityDef::EntersBattlefieldTappedAbility { effects, .. } = &a {
+            if !effects.is_empty() {
+                let mut item = StackItem::spell(id, controller);
+                item.x = game.obj(id).cast_x;
+                item.kicked = kicked;
+                item.kicked_costs = game.obj(id).kicked_costs.clone();
+                apply_effects(game, d, &item, effects, &[], (id, zcc));
+                if d.stopped() {
+                    return;
+                }
+            }
+            continue;
+        }
         if let AbilityDef::EntersBattlefieldAbility { effects, condition, optional, .. } = &a {
             // `enter_as_copy` already prompted and applied these
             if effects.iter().any(|e| matches!(e, EffectDef::CopyPermanentEffect { .. } | EffectDef::MockingbirdEffect))

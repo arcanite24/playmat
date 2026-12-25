@@ -3049,7 +3049,7 @@ class Translator:
         if cls == 'SacrificeTargetCost' and len(args) == 1:
             n_any = re.fullmatch(r'new TargetSacrifice\(0,Integer\.MAX_VALUE,([^,]+)\)', canonical(args[0]))
             if n_any:
-                return {'class': 'SacrificeXTargetCost', 'filter': self.filter(n_any.group(1))}
+                return {'class': 'SacrificeAnyNumberCost', 'filter': self.filter(n_any.group(1))}
             n_sac = re.fullmatch(r'new TargetSacrifice\((\d+),([^,]+)\)', canonical(args[0]))
             if n_sac:
                 return {'class': cls, 'filter': self.filter(n_sac.group(2)), 'amount': int(n_sac.group(1))}
@@ -5404,8 +5404,11 @@ class Translator:
             return {'class': 'ConditionalOneShotEffect', 'effect': self.effect(args[0]),
                     'otherwise': self.effect(args[1]), 'condition': self.condition(args[2])}
         if cls == 'LookLibraryTopCardTargetPlayerEffect' and len(args) == 3 and re.fullmatch(r'\d+', args[0].strip()) \
-                and args[1].strip() in ('true', 'false') and args[2].strip() in ('true', 'false'):
-            return {'class': 'LookLibraryTopCardTargetPlayerEffect'}
+                and args[1].strip() == 'false' and args[2].strip() in ('true', 'false'):
+            out = {'class': 'LookLibraryTopCardsTargetPlayerEffect', 'amount': int(args[0].strip())}
+            if args[2].strip() == 'true':
+                out['may_shuffle'] = True
+            return out
         if cls == 'AddCountersPlayersEffect' and len(args) == 3 \
                 and args[2].strip() in ('TargetController.OPPONENT', 'TargetController.EACH_PLAYER', 'TargetController.ANY', 'TargetController.YOU'):
             c = self.value('counter', args[0])
@@ -8260,23 +8263,24 @@ class Translator:
                     'effects': [{'class': 'CastFromGraveyardOnceEffect', 'filter': self.filter(args[0])}]}
         if cls == 'PoisonousAbility' and len(args) == 1 and args[0].strip().isdigit():
             n_p = int(args[0].strip())
+            cnt = 'a poison counter' if n_p == 1 else f'{n_p} poison counters'
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'combat_damage_to_player'},
                     'effects': [{'class': 'AddCountersTargetEffect', 'counter': {'name': 'poison', 'amount': n_p}}],
                     'set_target_pointer_player': True, 'optional': False,
-                    'rule': f'Poisonous {n_p} <i>(Whenever this creature deals combat damage to a player, that player gets {n_p} poison counter{"s" if n_p != 1 else ""}.)</i>'}
+                    'rule': f'Poisonous {n_p} <i>(Whenever {{this}} deals combat damage to a player, that player gets {cnt}.)</i>'}
         if cls == 'TapUntappedPermanentTriggeredAbility' and len(args) in (2, 3):
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'you_tap_untapped_permanent', 'filter': self.filter(args[1])},
                     'effects': [self.effect(args[0])], 'optional': len(args) == 3 and args[2].strip() == 'true'}
         if cls == 'PutIntoLibraryOneOrMoreTriggeredAbility' and len(args) in (1, 2, 3):
-            who = 'you'
+            who = 'any'
             filt = []
             if len(args) >= 2 and args[1].strip().startswith('TargetController.'):
                 who = self.value('target_controller', args[1].strip())
             elif len(args) >= 2 and args[1].strip() not in ('true', 'false'):
                 filt = self.filter(args[1])
             return {'class': 'TriggeredAbility', 'java': cls,
-                    'on': {'e': 'put_into_library', 'filter': filt, 'who': who},
+                    'on': {'e': 'zone_batch', 'from': '', 'to': 'library', 'filter': filt, 'who': who, 'cards': True},
                     'effects': [self.effect(args[0])], 'optional': args[-1].strip() == 'true'}
         if cls == 'BecomesMonstrousTriggeredAbility' and len(args) in (1, 2):
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'becomes_monstrous'},
@@ -14716,7 +14720,7 @@ def granted_keyword_rule(g):
             if cu[0].get('class') == 'ManaCost':
                 return 'Cumulative upkeep ' + cu[0]['cost']
             if cu[0].get('class') == 'PayLifeCost':
-                return 'Cumulative upkeep&mdash;Pay %d life' % cu[0]['amount']
+                return 'Cumulative upkeep&mdash;Pay %d life.' % cu[0]['amount']
     return None
 
 

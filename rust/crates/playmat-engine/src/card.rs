@@ -2329,6 +2329,11 @@ pub enum CostDef {
     SacrificeAnyNumberCopyCost {
         filter: Filter,
     },
+    /// (`new SacrificeTargetCost(new TargetSacrifice(0, Integer.MAX_VALUE, filter))`): sacrifice any number without
+    /// announcing X first (Devouring Rage, Corpse Cobble, Devouring Greed, Sword of the Ages)
+    SacrificeAnyNumberCost {
+        filter: Filter,
+    },
     /// an additional cost: sacrifice any number (X, announced as the spell is cast) of the filter's permanents
     SacrificeXTargetCost {
         filter: Filter,
@@ -3897,6 +3902,12 @@ pub enum EffectDef {
     ExpressiveIterationEffect,
     /// look at the top card of target player's library (only its controller sees it)
     LookLibraryTopCardTargetPlayerEffect,
+    /// look at the top `amount` cards of target player's library; optionally have that player shuffle (`Visions`)
+    LookLibraryTopCardsTargetPlayerEffect {
+        amount: usize,
+        #[serde(default)]
+        may_shuffle: bool,
+    },
     /// "when you next cast a creature spell this turn, that creature enters with `amount` additional +1/+1
     /// counters" (`AddCounterNextSpellDelayedTriggeredAbility`)
     CreateNextCreatureSpellDelayedEffect {

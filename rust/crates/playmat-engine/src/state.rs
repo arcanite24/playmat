@@ -4994,6 +4994,7 @@ impl Game {
                 };
                 when && (f.is_empty() || f == fz)
                     && (tt.is_empty() || tt == tz)
+                    && !(tt == "library" && from == Zone::Library)
                     && !(*cards && token)
                     && !(*not_dying && to == Zone::Graveyard)
                     && Game::whose(who, you, seat)
@@ -6803,7 +6804,7 @@ impl Game {
             });
             self.pending.extend(fired);
         }
-        if zone == Zone::Library && from != Zone::Library {
+        if zone == Zone::Library && from != Zone::Library && !self.obj(id).token {
             let owner = self.obj(id).owner;
             let sources = self.trigger_sources();
             let fired = self.triggers(sources, |g, src, you, t| match t {
