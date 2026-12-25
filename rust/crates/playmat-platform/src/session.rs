@@ -7046,7 +7046,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&empty_dir);
     }
 
-    async fn spawn_mock_http(status: u16, body: &'static str) -> (String, tokio::sync::oneshot::Receiver<String>) {
+    async fn spawn_static_mock_http(
+        status: u16,
+        body: &'static str,
+    ) -> (String, tokio::sync::oneshot::Receiver<String>) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -7089,7 +7092,7 @@ mod tests {
 
     #[tokio::test]
     async fn turnstile_verification_enforced_on_register_and_access_request() {
-        let (ok_url, ok_rx) = spawn_mock_http(200, r#"{"success":true}"#).await;
+        let (ok_url, ok_rx) = spawn_static_mock_http(200, r#"{"success":true}"#).await;
         let cfg = ServerConfig {
             accounts: true,
             turnstile_site_key: Some("site-key-1".into()),
@@ -7146,7 +7149,7 @@ mod tests {
 
         // Failed Turnstile response refuses accessRequest
         let (fail_url, _fail_rx) =
-            spawn_mock_http(200, r#"{"success":false,"error-codes":["invalid-input-response"]}"#).await;
+            spawn_static_mock_http(200, r#"{"success":false,"error-codes":["invalid-input-response"]}"#).await;
         let mgr_fail = SessionManager::in_memory(ServerConfig {
             accounts: true,
             turnstile_site_key: Some("site-key-1".into()),
@@ -7187,7 +7190,7 @@ mod tests {
             "https://api.eu.mailgun.net/v3/mg.example.com/messages"
         );
 
-        let (base_url, rx) = spawn_mock_http(200, r#"{"id":"<msg@mg.example.com>","message":"Queued"}"#).await;
+        let (base_url, rx) = spawn_static_mock_http(200, r#"{"id":"<msg@mg.example.com>","message":"Queued"}"#).await;
         let mgr = SessionManager::in_memory(ServerConfig {
             mail_configured: true,
             mailgun_api_key: Some("key-secret-123".into()),
@@ -7209,7 +7212,7 @@ mod tests {
         assert!(raw_req.contains("text=Code%3A%20123456"));
 
         // Non-2xx status surfaces an error
-        let (err_base, _err_rx) = spawn_mock_http(401, "Forbidden").await;
+        let (err_base, _err_rx) = spawn_static_mock_http(401, "Forbidden").await;
         let mgr_err = SessionManager::in_memory(ServerConfig {
             mail_configured: true,
             mailgun_api_key: Some("bad-key".into()),

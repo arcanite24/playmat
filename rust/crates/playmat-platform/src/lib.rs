@@ -646,7 +646,7 @@ fn default_tournament_bot_deck(seat_idx: usize) -> Vec<String> {
             out.push(name.to_string());
         }
     };
-    if seat_idx % 2 == 0 {
+    if seat_idx.is_multiple_of(2) {
         push_n(&mut cards, "Mountain", 24);
         push_n(&mut cards, "Raging Goblin", 4);
         push_n(&mut cards, "Goblin Piker", 4);

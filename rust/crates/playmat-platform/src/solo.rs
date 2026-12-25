@@ -264,6 +264,8 @@ struct SoloRuntime {
     cancel_flags: HashMap<String, Arc<AtomicBool>>,
 }
 
+type ReloadHook = Arc<dyn Fn() -> Vec<crate::career_content::ContentPackReport> + Send + Sync>;
+
 pub struct SoloManager {
     pool: SqlitePool,
     sessions: Arc<SessionManager>,
@@ -274,7 +276,7 @@ pub struct SoloManager {
     runtime: Arc<Mutex<SoloRuntime>>,
     games_in_flight: Arc<AtomicUsize>,
     host_runtime: RwLock<Option<Arc<dyn HostRuntime>>>,
-    reload_hooks: Mutex<Vec<Arc<dyn Fn() -> Vec<crate::career_content::ContentPackReport> + Send + Sync>>>,
+    reload_hooks: Mutex<Vec<ReloadHook>>,
 }
 
 impl SoloManager {

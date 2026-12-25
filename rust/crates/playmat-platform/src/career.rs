@@ -144,9 +144,7 @@ impl CareerViews {
                     return views.get(name).cloned();
                 }
             }
-            if self.content_dir.is_none() {
-                return None;
-            }
+            self.content_dir.as_ref()?;
         }
         let guard = self.computed.read().unwrap();
         if let Some(views) = guard.as_ref() {

@@ -97,6 +97,7 @@ impl Role {
 }
 
 /// Why a call isn't answered with a result.
+#[derive(Debug)]
 pub(crate) enum Stop {
     Error(i64, String),
     /// a case left to Java (a parameter of an unusual type, a database error)
