@@ -21,6 +21,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         let o = game.obj_mut(blocker);
         o.attacking = None;
         o.attacking_pw = None;
+        o.blocks = 0;
         o.blocked_by.clear();
     }
     for atk in was_blocking {
@@ -63,7 +64,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     )?;
     if let Some(&atk) = chosen.first() {
         if game.obj(atk).zone == Zone::Battlefield && game.obj(blocker).zone == Zone::Battlefield {
-            game.obj_mut(blocker).blocking.push(atk);
+            let b = game.obj_mut(blocker);
+            b.blocking.push(atk);
+            b.blocks += 1;
             if !game.obj(atk).blocked_by.contains(&blocker) {
                 game.obj_mut(atk).blocked_by.push(blocker);
             }

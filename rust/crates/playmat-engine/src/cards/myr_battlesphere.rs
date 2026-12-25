@@ -8,7 +8,7 @@ use crate::card::Amount;
 pub const HANDLERS: &[Handler] = &[
     Handler::trigger(
         "MyrBattlesphere.MyrBattlesphereTriggeredAbility",
-        r#"new AttacksTriggeredAbility(new MyrBattlesphereEffect(), false, "", SetTargetPointer.PLAYER)"#,
+        r#"new AttacksTriggeredAbility(new MyrBattlesphereEffect(), true, "", SetTargetPointer.PLAYER)"#,
         any_batch,
     ),
     Handler::effect("MyrBattlesphere.MyrBattlesphereEffect", apply),

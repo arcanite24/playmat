@@ -20,13 +20,27 @@ pub const HANDLERS: &[Handler] = &[
 fn choose_players(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let id = cx.source_id();
-    let mut remaining: Vec<Seat> = (0..game.seats()).filter(|&p| !game.player(p).lost).collect();
-    if remaining.len() < 2 {
+    let living = (0..game.seats()).filter(|&p| !game.player(p).lost).count();
+    if living < 2 {
         return Some(());
     }
-    let p1 = pick_player(game, d, you, &remaining)?;
-    remaining.retain(|&p| p != p1);
-    let p2 = pick_player(game, d, you, &remaining)?;
+    let tdef = crate::card::TargetDef::TargetPlayer { min: 2, max: 2 };
+    let chosen = choose_target(game, d, you, &tdef, Some(id), "choose two players", false);
+    if d.stopped() {
+        return None;
+    }
+    let players: Vec<Seat> = chosen
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|t| match t {
+            Target::Player(p) => Some(p),
+            Target::Obj(_) => None,
+        })
+        .collect();
+    if players.len() < 2 {
+        return Some(());
+    }
+    let (p1, p2) = (players[0], players[1]);
     let zcc = game.obj(id).zcc;
     game.set_game_watch(&format!("{PLAYER1_KEY}.{zcc}"), id, p1 as i32 + 1);
     game.set_game_watch(&format!("{PLAYER2_KEY}.{zcc}"), id, p2 as i32 + 1);
@@ -47,20 +61,6 @@ fn choose_players(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option
         &format!("Chosen players: {}, {}", log::player(p1), log::player(p2)),
     );
     Some(())
-}
-
-fn pick_player(game: &mut Game, d: &mut dyn Decider, you: Seat, players: &[Seat]) -> Option<Seat> {
-    let q = Query::Target { players: players.to_vec(), objs: Vec::new(), required: true };
-    loop {
-        match ask(game, d, you, &q) {
-            Answer::Player(p) if players.contains(&p) => return Some(p),
-            Answer::Stop => return None,
-            _ => {}
-        }
-        if d.stopped() {
-            return None;
-        }
-    }
 }
 
 fn chosen_pair(game: &Game, source: ObjId) -> Option<(Seat, Seat)> {

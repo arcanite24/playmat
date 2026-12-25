@@ -26,7 +26,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             if perms.len() < min_perm {
                 to_keep.extend(perms.iter().copied());
             } else {
-                let chosen = choose_cards_rounds(game, d, p, &perms, min_perm, min_perm)?;
+                let chosen = choose_cards_rounds_rule(game, d, p, &perms, min_perm, min_perm, "sacrifice")?;
                 to_keep.extend(chosen);
                 for &perm in &perms {
                     if to_keep.len() >= min_perm {
@@ -65,7 +65,7 @@ fn discard_effect(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option
             if hand.len() < min_hand {
                 to_keep.extend(hand.iter().copied());
             } else {
-                let chosen = choose_cards_rounds(game, d, p, &hand, min_hand, min_hand)?;
+                let chosen = choose_cards_rounds_rule(game, d, p, &hand, min_hand, min_hand, "discard")?;
                 to_keep.extend(chosen);
                 for &c in &hand {
                     if to_keep.len() >= min_hand {

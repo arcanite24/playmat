@@ -62,15 +62,15 @@ fn apply_tax(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
         true
     } else {
         let cost = ManaCost { generic: amount, text: format!("{{{amount}}}"), ..ManaCost::default() };
-        if can_pay(game, opp, &cost) {
-            let paid = pay_mana(game, d, opp, &cost);
-            if d.stopped() {
-                return None;
-            }
-            paid
-        } else {
-            false
+        let before = game.clone();
+        let paid = pay_mana(game, d, opp, &cost);
+        if d.stopped() {
+            return None;
         }
+        if !paid {
+            *game = before;
+        }
+        paid
     };
     if !paid {
         let attack_effect: EffectDef =

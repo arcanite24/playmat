@@ -13,11 +13,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if result <= 0 {
         return Some(());
     }
+    let (src, zcc) = cx.source;
+    let bf_zcc = if cx.source_on_battlefield(game) { zcc } else { zcc.saturating_sub(1) };
     let exiled: Vec<ObjId> = game
         .exile
         .iter()
         .copied()
-        .filter(|&id| game.obj(id).exiled_with == Some(cx.source))
+        .filter(|&id| game.obj(id).exiled_with.is_some_and(|(s, z)| s == src && (z == bf_zcc || z == zcc)))
         .collect();
     if exiled.is_empty() {
         return Some(());

@@ -39,9 +39,7 @@ fn search(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
     }
     game.exiled_for_source.extend(pile.iter().copied().map(|card| (src, zcc, card)));
-    let mut library = std::mem::take(&mut game.player_mut(you).library);
-    game.rng.shuffle(&mut library);
-    game.player_mut(you).library = library;
+    // XMage's `MangarasTomeSearchEffect` calls `controller.searchLibrary` without `shuffleLibrary`.
     Some(())
 }
 

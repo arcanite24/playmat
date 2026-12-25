@@ -49,7 +49,9 @@ fn start(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx) -> Option<Vec<(Tar
         .filter(|i| i.ability.is_none() && i.controller == you)
         .map(|i| i.card)
         .collect();
-    can.extend(game.battlefield.iter().copied().filter(|&o| game.obj(o).controller == you));
+    // In Java, the resolving spell is still on the stack during `TargetSource.possibleTargets`.
+    can.push(cx.source);
+    can.extend(game.battlefield.iter().copied().filter(|&o| !game.obj(o).phased_out && game.obj(o).controller == you));
     for &c in &game.player(you).graveyard {
         can.push(c);
     }

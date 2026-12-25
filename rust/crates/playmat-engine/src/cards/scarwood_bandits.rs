@@ -25,7 +25,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let mut prevented = false;
     for k in 1..seats {
         let p = (you + k) % seats;
-        if game.player(p).lost || !can_pay(game, p, &cost) {
+        if game.player(p).lost {
             continue;
         }
         if !choose_use(game, d, p, &message)? {
