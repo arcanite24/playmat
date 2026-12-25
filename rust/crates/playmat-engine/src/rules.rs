@@ -11296,6 +11296,11 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
                     // of an artifact or creature (Crackdown Construct), or an artifact, creature or land (Immolation
                     // Shaman): `getPermanentOrLKIBattlefield`, which finds one its cost exiled too (Harsh Mentor on
                     // an "{2}, Exile this: …" artifact)
+                    "permanent" => {
+                        g.obj(id).zone == Zone::Battlefield
+                            || g.short_lki.contains(&id)
+                            || on_battlefield && g.obj(id).zone == Zone::Exile
+                    }
                     "artifact_or_creature" | "artifact_creature_or_land" => {
                         (g.obj(id).zone == Zone::Battlefield
                             || g.short_lki.contains(&id)
@@ -21748,7 +21753,7 @@ fn apply_each_effect(
                         let cz = game.obj(c).zcc;
                         grant(game, c, &AbilityDef::HasteAbility);
                         let delayed = Delayed {
-                            rule: "Sacrifice it at the beginning of the next end step.".into(),
+                            rule: "At the beginning of the next end step, sacrifice it.".into(),
                             sacrifice: vec![(c, cz)],
                             warp_exile: Vec::new(),
                             effects: Vec::new(),
@@ -24178,6 +24183,10 @@ fn apply_each_effect(
                 }
             }
             EffectDef::AddCountersSourceCardEffect { counter } => {
+                if game.obj(source.0).zone == Zone::Stack && game.obj(source.0).flashback {
+                    game.obj_mut(source.0).flashback = false;
+                    game.move_to(source.0, Zone::Exile);
+                }
                 if counter.amount > 0 {
                     put_counters(game, source.0, &counter.name, counter.amount, controller);
                 }
@@ -36032,6 +36041,7 @@ fn damaged_batch_triggers(game: &mut Game) {
         let attached: Vec<ObjId> = game.battlefield.iter().copied().filter(|a| game.attached(*a) == Some(o)).collect();
         for mut t in game.triggers(attached, |_, _, _, t| matches!(t, Trigger::DealtDamageAttached)) {
             t.x = n;
+            t.entering = Some(o);
             if set_target_pointer(game, &t) {
                 t.targets = vec![vec![Target::Obj(o)]];
                 t.target_zcc = vec![vec![game.obj(o).zcc]];

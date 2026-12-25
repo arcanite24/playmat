@@ -12703,6 +12703,13 @@ class Translator:
                     'new DamageTargetEffect(1)')
             a['set_target_pointer_player'] = True
             return a
+        # Wizened Mentor: "whenever an opponent activates an ability of a permanent that isn't a mana ability,
+        # you create a 1/1 white Zombie creature token. This ability triggers only once each turn."
+        if cls == 'WizenedMentorTriggeredAbility' and n == 0:
+            a = out({'e': 'ability_activated', 'kind': 'permanent', 'opponent': True},
+                    'new CreateTokenEffect(new ZombieWhiteToken())')
+            a['limit_per_turn'] = 1
+            return a
         # Titanbones, Towering Heart: "when you discard this card" (`DISCARDED_CARD` of the card itself, `Zone.ALL`),
         # the one part of an "or" trigger, which the discarded card itself triggers (Bartered Cow's)
         if cls == 'TitanbonesToweringHeartTriggeredAbility' and n == 0:
