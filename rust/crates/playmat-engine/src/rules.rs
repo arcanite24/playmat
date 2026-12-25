@@ -2414,35 +2414,11 @@ fn pass(game: &mut Game, seat: Seat) {
 /// `HumanPlayer.passWithManaPoolCheck`: passing with mana in the pool asks first, unless all of it is of kinds a
 /// `YouDontLoseManaEffect` keeps (`ManaPool.canLostManaOnEmpty`). False: the player didn't pass.
 fn pass_with_mana_pool_check(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
-    let p = game.player(seat);
-    let pool = p.mana_pool;
-    let end_phase = matches!(game.step, Some(Step::EndTurn | Step::Cleanup));
-    let in_combat = matches!(
-        game.step,
-        Some(
-            Step::BeginCombat
-                | Step::DeclareAttackers
-                | Step::DeclareBlockers
-                | Step::FirstCombatDamage
-                | Step::CombatDamage
-        )
-    );
-    let fire_keep = if in_combat { p.combat_red.min(pool.colored[Color::R.index()]) } else { 0 };
-    let eot = p.eot_mana;
+    let pool = game.player(seat).mana_pool;
     let lost = pool.total() > 0 && cards::mana_becomes(game, seat).is_none() && {
         let kept = cards::kept_mana_kinds(game, seat);
-        let kept_n: u32 = (0..6)
-            .map(|k| {
-                let (have, until_eot) =
-                    if k < 5 { (pool.colored[k], eot.colored[k]) } else { (pool.colorless, eot.colorless) };
-                let fire = if k == Color::R.index() { fire_keep } else { 0 };
-                if kept[k] {
-                    have
-                } else {
-                    have.min(fire + if end_phase { 0 } else { until_eot })
-                }
-            })
-            .sum();
+        let kept_n: u32 =
+            (0..6).filter(|k| kept[*k]).map(|k| if k < 5 { pool.colored[k] } else { pool.colorless }).sum();
         pool.total() > kept_n
     };
     if game.stack.is_empty() && lost && !game.player(seat).no_pool_check {
