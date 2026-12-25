@@ -33624,10 +33624,10 @@ fn apply_copy_applier(
         }
     }
     if let Some(p) = ap.power {
-        copy.power = Some(p);
+        copy.power = p;
     }
     if let Some(t) = ap.toughness {
-        copy.toughness = Some(t);
+        copy.toughness = t;
     }
     copy.abilities.extend(ap.abilities.iter().cloned());
     if let Some(k) = ap.vanishing_if_missing {
