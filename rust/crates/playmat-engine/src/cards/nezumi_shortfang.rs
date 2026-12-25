@@ -9,7 +9,7 @@ pub const HANDLERS: &[Handler] = &[
 ];
 
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let Some(opponent) = cx.player(0) else { return Some(()) };
+    let Some(opponent) = cx.player(0).or(game.active) else { return Some(()) };
     let lose = 3 - game.player(opponent).hand.len() as i32;
     if lose > 0 {
         lose_life_by(game, opponent, lose, Some(cx.source_id()), false);
