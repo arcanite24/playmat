@@ -1553,6 +1553,8 @@ pub struct Game {
     pub base_pt_sets: Vec<BasePtSet>,
     /// `SetBasePtEffect` lasting until a player's next turn (`Duration::UntilYourNextTurn`)
     pub base_pt_sets_until_turn: Vec<(Seat, BasePtSet)>,
+    /// `SetBasePtEffect` lasting until a player's next upkeep (`Duration::UntilYourNextUpkeepStep`, `Cycle of Life`)
+    pub base_pt_sets_until_upkeep: Vec<(Seat, BasePtSet)>,
     /// "prevent the next N damage that would be dealt to target …" this turn: the target, its zone change count,
     /// what's left to prevent (`i32::MAX`: all), combat damage only, the effect's source
     pub prevent_to_target: Vec<(Target, u32, i32, bool, ObjId)>,
@@ -2486,6 +2488,7 @@ impl Game {
             base_pt_until_eot: Vec::new(),
             base_pt_sets: Vec::new(),
             base_pt_sets_until_turn: Vec::new(),
+            base_pt_sets_until_upkeep: Vec::new(),
             prevent_to_target: Vec::new(),
             eot_spell_reductions: Vec::new(),
             redirect_from_source: Vec::new(),
@@ -7597,7 +7600,12 @@ impl Game {
         let mut power_only: Option<(u64, i32)> = None;
         let mut toughness_only: Option<(u64, i32)> = None;
         let mut dynamic: Vec<(u64, Option<i32>, Option<i32>)> = Vec::new();
-        for b in self.base_pt_sets.iter().chain(self.base_pt_sets_until_turn.iter().map(|(_, b)| b)) {
+        for b in self
+            .base_pt_sets
+            .iter()
+            .chain(self.base_pt_sets_until_turn.iter().map(|(_, b)| b))
+            .chain(self.base_pt_sets_until_upkeep.iter().map(|(_, b)| b))
+        {
             if b.id == id && b.zcc == o.zcc {
                 let v =
                     |a: &Option<crate::card::Amount>| a.as_ref().map(|a| self.value(a, b.controller, b.source, b.x));

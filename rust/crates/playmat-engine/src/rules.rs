@@ -1672,6 +1672,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             let name = match step {
                 Step::Upkeep => {
                     game.cant_phase_out_until_next_upkeep.retain(|(_, _, seat)| *seat != active);
+                    game.base_pt_sets_until_upkeep.retain(|(seat, _)| *seat != active);
                     "upkeep"
                 }
                 Step::Draw => "draw",
@@ -5652,6 +5653,18 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             })
             .filter_map(|(i, a)| {
                 a.mana().map(|m| match a {
+                    // Squandered Resources: `getNetMana` advertises only the mana types controlled lands could produce
+                    AbilityDef::ConditionalManaAbility { sacrificed_land_mana: true, .. } => {
+                        let (cols, cl) = lands_could_produce(game, seat, *id, false, None);
+                        let mut m = Mana::default();
+                        for c in cols {
+                            m.colored[c.index()] = 1;
+                        }
+                        if cl {
+                            m.colorless = 1;
+                        }
+                        (i, m, ManaKind::AnyColor)
+                    }
                     // Heritage Druid: `getNetMana` while checking what's playable, its mana for each three it can tap
                     AbilityDef::ColoredManaAbility { color, amount, cost, no_tap: true, net, .. } => {
                         let counted = net.as_ref().map(|n| game.value(n, seat, *id, 0).max(0) as usize);
@@ -6475,6 +6488,27 @@ fn mana_options(
         }
         for _ in 0..pool.colorless {
             options.push(vec![Mana { colorless: 1, ..Mana::default() }]);
+        }
+    }
+    // `SpendWhiteAsRedEffect` (`Sunglasses of Urza`): white mana in pool or from sources can also pay red
+    if game.any_static(|g, src, e| matches!(e, EffectDef::SpendWhiteAsRedEffect) && g.obj(src).controller == seat) {
+        let w = Color::W.index();
+        let r = Color::R.index();
+        for opt in &mut options {
+            let mut extra_m = Vec::new();
+            for m in opt.iter() {
+                if m.colored[w] > 0 {
+                    for k in 1..=m.colored[w] {
+                        let mut alt = *m;
+                        alt.colored[w] -= k;
+                        alt.colored[r] += k;
+                        if !opt.contains(&alt) && !extra_m.contains(&alt) {
+                            extra_m.push(alt);
+                        }
+                    }
+                }
+            }
+            opt.extend(extra_m);
         }
     }
     (options, devotions)
@@ -16885,8 +16919,22 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                     }
                 }
                 if let Some((_, abilities)) = offered.filter(|(_, a)| !a.is_empty()) {
-                    let choices =
-                        if game.pool_mode(seat).0 { abilities } else { auto_pay_abilities(&abilities, &unpaid) };
+                    let choices = if game.pool_mode(seat).0 {
+                        abilities
+                    } else {
+                        let spend_w_as_r = unpaid.colored[Color::R.index()] > 0
+                            && !abilities.iter().any(|(_, m, _)| m.colored[Color::R.index()] > 0)
+                            && game.any_static(|g, src, e| {
+                                matches!(e, EffectDef::SpendWhiteAsRedEffect) && g.obj(src).controller == seat
+                            });
+                        if spend_w_as_r {
+                            let mut eff_unpaid = unpaid.clone();
+                            eff_unpaid.colored[Color::W.index()] += eff_unpaid.colored[Color::R.index()];
+                            auto_pay_abilities(&abilities, &eff_unpaid)
+                        } else {
+                            auto_pay_abilities(&abilities, &unpaid)
+                        }
+                    };
                     let chosen = if choices.len() == 1 {
                         Some(choices[0])
                     } else {
@@ -16939,6 +16987,7 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                             }
                             let mut x_paid: Option<i32> = None;
                             let mut mana_sac_stats = [0i32; 3];
+                            let mut mana_sac_objs: Vec<ObjId> = Vec::new();
                             let mut sac_cancelled = false;
                             for c in ability.mana_costs().to_vec() {
                                 if let CostDef::TapTargetCost { filter, amount } = c.clone() {
@@ -16973,6 +17022,7 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                                         for k in 0..3 {
                                             mana_sac_stats[k] += tmp.sacrificed_stats[k];
                                         }
+                                        mana_sac_objs.extend(tmp.sacrificed);
                                     }
                                     if !ok {
                                         if taps {
@@ -17025,7 +17075,29 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                             mana_spent_riders(game, id, i, None);
                             // of any color: `ManaUtil.tryToAutoSelectAManaColor` picks it, as the mana is made
                             let mut m = m;
-                            if let AbilityDef::ConditionalManaAbility { two_different_colors: true, .. } = &ability {
+                            if let AbilityDef::ConditionalManaAbility { sacrificed_land_mana: true, .. } = &ability {
+                                let mut cols = [false; 5];
+                                let mut cl = false;
+                                for &land in &mana_sac_objs {
+                                    let (lc, lcl) = permanent_mana_types(game, land);
+                                    for (slot, has) in cols.iter_mut().zip(lc) {
+                                        *slot |= has;
+                                    }
+                                    cl |= lcl;
+                                }
+                                let allowed: Vec<Color> = Color::ALL.into_iter().filter(|c| cols[c.index()]).collect();
+                                m = if allowed.is_empty() && !cl {
+                                    Mana::default()
+                                } else {
+                                    match mana_type_among(game, d, seat, &unpaid, &allowed, cl, true) {
+                                        Some(Some(c)) => Mana::of(c, 1),
+                                        Some(None) => Mana { colorless: 1, ..Mana::default() },
+                                        None => return false,
+                                    }
+                                };
+                            } else if let AbilityDef::ConditionalManaAbility { two_different_colors: true, .. } =
+                                &ability
+                            {
                                 let all = Color::ALL.to_vec();
                                 let Some(a) = pick_color(game, d, seat, &unpaid, &all, "Choose color 1") else {
                                     return false;
@@ -17478,6 +17550,7 @@ fn activate_mana_paying(
     }
     // "tap an untapped permanent you control": asked, unless only enough are left
     let mut mana_sac_stats = [0i32; 3];
+    let mut mana_sac_objs: Vec<ObjId> = Vec::new();
     for c in def.abilities[i].mana_costs().to_vec() {
         if let CostDef::TapTargetCost { filter, amount } = c.clone() {
             let possible = if taps {
@@ -17514,6 +17587,7 @@ fn activate_mana_paying(
                 for k in 0..3 {
                     mana_sac_stats[k] += tmp.sacrificed_stats[k];
                 }
+                mana_sac_objs.extend(tmp.sacrificed);
             }
             if !ok {
                 if taps {
@@ -17822,13 +17896,35 @@ fn activate_mana_paying(
         cost,
         two_different_colors,
         per_turn,
+        sacrificed_land_mana,
         ..
     } = def.abilities[i].clone()
     {
         if per_turn.is_some() {
             game.activated_this_turn.push((id, i));
         }
-        if two_different_colors {
+        if sacrificed_land_mana {
+            let mut cols = [false; 5];
+            let mut cl = false;
+            for &land in &mana_sac_objs {
+                let (lc, lcl) = permanent_mana_types(game, land);
+                for (slot, has) in cols.iter_mut().zip(lc) {
+                    *slot |= has;
+                }
+                cl |= lcl;
+            }
+            let allowed: Vec<Color> = Color::ALL.into_iter().filter(|c| cols[c.index()]).collect();
+            m = if allowed.is_empty() && !cl {
+                Mana::default()
+            } else {
+                match mana_type_among(game, d, seat, choosing, &allowed, cl, true) {
+                    Some(Some(c)) => Mana::of(c, 1),
+                    Some(None) => Mana { colorless: 1, ..Mana::default() },
+                    None => return false,
+                }
+            };
+            handled_conditional = true;
+        } else if two_different_colors {
             let all = Color::ALL.to_vec();
             let Some(a) = pick_color(game, d, seat, choosing, &all, "Choose color 1") else { return false };
             let rest: Vec<Color> = all.into_iter().filter(|c| *c != a).collect();
@@ -35222,6 +35318,8 @@ fn apply_each_effect(
                     };
                     if *duration == Duration::UntilYourNextTurn {
                         game.base_pt_sets_until_turn.push((controller, b));
+                    } else if *duration == Duration::UntilYourNextUpkeepStep {
+                        game.base_pt_sets_until_upkeep.push((controller, b));
                     } else {
                         game.base_pt_sets.push(b);
                     }

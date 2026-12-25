@@ -555,6 +555,7 @@ pub enum Duration {
     WhileOnBattlefield,
     WhileOnStack,
     UntilYourNextTurn,
+    UntilYourNextUpkeepStep,
     UntilEndOfYourNextTurn,
     UntilSourceLeaves,
 }

@@ -8194,7 +8194,7 @@ class Translator:
                 and args[2] in ('Duration.UntilYourNextTurn', 'Duration.UntilYourNextUpkeepStep'):
             return {'class': 'SetBasePtEffect', 'target': True,
                     'power': self.amount(args[0]), 'toughness': self.amount(args[1]),
-                    'duration': 'UntilYourNextTurn'}
+                    'duration': 'UntilYourNextUpkeepStep' if args[2] == 'Duration.UntilYourNextUpkeepStep' else 'UntilYourNextTurn'}
         if cls == 'SetBasePowerToughnessSourceEffect' and len(args) == 3 and re.fullmatch(pt, args[0]) \
                 and re.fullmatch(pt, args[1]) and args[2] in ('Duration.EndOfTurn', 'Duration.WhileOnBattlefield'):
             return {'class': 'SetBasePowerToughness7bSourceEffect', 'power': int(args[0]), 'toughness': int(args[1]),
