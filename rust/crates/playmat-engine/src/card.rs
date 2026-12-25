@@ -9792,7 +9792,10 @@ impl AbilityDef {
             | AbilityDef::ExhaustAbility { effects, targets, modes, .. }
                 if !modes.is_empty() =>
             {
-                let mut all: Vec<(&[EffectDef], &[TargetDef])> = vec![(effects, targets)];
+                let mut all: Vec<(&[EffectDef], &[TargetDef])> = Vec::new();
+                if !(effects.is_empty() && targets.is_empty()) {
+                    all.push((effects, targets));
+                }
                 all.extend(modes.iter().map(|m| (&m.effects[..], &m.targets[..])));
                 all
             }

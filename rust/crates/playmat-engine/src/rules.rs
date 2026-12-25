@@ -33,6 +33,13 @@ pub fn play_from_priority_question(game: &mut Game, d: &mut dyn Decider, stop_on
 }
 
 fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: bool) {
+    if game.turn == 1 {
+        if let Some(active) = game.active {
+            if game.player(active).turns_begun == 0 {
+                game.player_mut(active).turns_begun = 1;
+            }
+        }
+    }
     let mut first = true;
     let mut step_iters: u32 = 0;
     while !game.over && !d.stopped() {
@@ -76,10 +83,19 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
             Some(mut s) => {
                 if s == Step::Draw {
                     let active = game.active.unwrap_or(0);
-                    let has_fasting = game.any_static(|g, src, e| {
-                        matches!(e, EffectDef::FastingReplacementEffect) && g.obj(src).controller == active
-                    });
-                    if has_fasting {
+                    let fasting_count = game
+                        .battlefield
+                        .iter()
+                        .filter(|&&src| {
+                            game.obj(src).controller == active
+                                && game.obj(src).def.abilities.iter().any(|a| {
+                                    matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
+                                        if effects.iter().any(|e| matches!(e, EffectDef::FastingReplacementEffect)))
+                                })
+                        })
+                        .count();
+                    let mut skipped = false;
+                    for _ in 0..fasting_count {
                         let q = Query::YesNo { message: "Skip your draw step to gain 2 life?".into() };
                         let skip = loop {
                             match ask(game, d, active, &q) {
@@ -93,8 +109,11 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                         };
                         if skip {
                             gain_life(game, active, 2);
-                            s = Step::PrecombatMain;
+                            skipped = true;
                         }
+                    }
+                    if skipped {
+                        s = Step::PrecombatMain;
                     }
                 }
                 game.step = Some(s);
@@ -4423,7 +4442,6 @@ fn foretell(game: &Game, seat: Seat, id: ObjId) -> Option<usize> {
         return can_pay(game, seat, &foretell_cost(game, seat, id, k)).then_some(k);
     }
     if !o.def.is(CardType::Land)
-        && !o.def.cost.unpayable
         && game.any_static(|g, src, e| matches!(e, EffectDef::AddForetellToHandEffect) && g.obj(src).controller == seat)
     {
         let k = o.def.abilities.len();
@@ -4506,6 +4524,7 @@ fn exile_cast(game: &Game, seat: Seat, id: ObjId) -> Option<(CardDef, bool)> {
             return castable(game, seat, id, &def).then_some((def, false));
         }
         let mut cost = o.def.cost.clone();
+        cost.unpayable = false;
         cost.generic = cost.generic.saturating_sub(2);
         let def = CardDef { cost, printed_cost: Some(o.def.printed().clone()), ..(*o.def).clone() };
         return castable(game, seat, id, &def).then_some((def, false));
@@ -7755,7 +7774,13 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
     {
         let abilities = activatable(game, seat, id);
         if !abilities.is_empty() {
-            let chosen = if abilities.len() == 1 {
+            let chosen = if abilities.len() == 1
+                && game
+                    .ability_at(id, abilities[0])
+                    .as_ref()
+                    .and_then(|a| a.activated())
+                    .is_some_and(|(_, _, _, costs, _)| ability_mana_cost(costs).mana_value() > 0)
+            {
                 Some(abilities[0])
             } else {
                 match ask(game, d, seat, &Query::ChooseAbility { source: id, abilities: abilities.clone() }) {
@@ -9791,6 +9816,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             g.obj(src).zone == Zone::Battlefield && g.obj(spell).cast_from == Some(Zone::Exile)
         }
         Trigger::CommittedCrime { graveyard: false } => you == seat && crime,
+        Trigger::OpponentCommitsCrime => you != seat && crime,
         // (heroic: not once it was sacrificed to cast the spell, War-Wing Siren to Bone Splinters)
         Trigger::SpellCastTargetingThis => {
             you == seat && targeted.contains(&src) && g.obj(src).zone == Zone::Battlefield
@@ -10613,8 +10639,15 @@ fn choose_ability_modes(
     };
     let mut selected: Vec<usize> = Vec::new();
     let unused: Vec<usize> = (0..modes.len()).filter(|k| !used.contains(k)).collect();
+    let moding_kicked = game.moding.as_ref().is_some_and(|i| i.kicked) || game.obj(src).kicked;
+    let moding_kicked_costs = game
+        .moding
+        .as_ref()
+        .map(|i| i.kicked_costs.clone())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| game.obj(src).kicked_costs.clone());
     let min_modes = if let (Some(mm), Some(cond)) = (count.more_min, count.more_condition.as_ref()) {
-        if game.condition_holds(Some(cond), seat, src) {
+        if condition_with_kicker(game, cond, seat, src, moding_kicked, &moding_kicked_costs) {
             mm
         } else {
             count.min
@@ -10627,7 +10660,7 @@ fn choose_ability_modes(
     } else if count.max_x {
         (game.obj(src).cast_x.max(0) as usize).min(modes.len())
     } else if let (Some(mm), Some(cond)) = (count.more_max, count.more_condition.as_ref()) {
-        if game.condition_holds(Some(cond), seat, src) {
+        if condition_with_kicker(game, cond, seat, src, moding_kicked, &moding_kicked_costs) {
             mm
         } else {
             count.max
@@ -16728,6 +16761,7 @@ fn activate_mana_paying(
             c,
             CostDef::DiscardCardCost { .. }
                 | CostDef::DiscardHandCost
+                | CostDef::ExileFromHandCost { .. }
                 | CostDef::ExileFromGraveCost { .. }
                 | CostDef::ForageCost
                 | CostDef::CollectEvidenceCost { .. }
@@ -22629,19 +22663,28 @@ fn apply_each_effect(
                     .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
             }
             EffectDef::ChooseCardTypeEffect { excluded } => {
-                let all = [
-                    (CardType::Artifact, "Artifact"),
-                    (CardType::Battle, "Battle"),
-                    (CardType::Creature, "Creature"),
-                    (CardType::Enchantment, "Enchantment"),
-                    (CardType::Instant, "Instant"),
-                    (CardType::Kindred, "Kindred"),
-                    (CardType::Land, "Land"),
-                    (CardType::Planeswalker, "Planeswalker"),
-                    (CardType::Sorcery, "Sorcery"),
+                let all: [(Option<CardType>, &str); 15] = [
+                    (Some(CardType::Artifact), "Artifact"),
+                    (Some(CardType::Battle), "Battle"),
+                    (None, "Conspiracy"),
+                    (Some(CardType::Creature), "Creature"),
+                    (None, "Dungeon"),
+                    (Some(CardType::Enchantment), "Enchantment"),
+                    (Some(CardType::Instant), "Instant"),
+                    (Some(CardType::Kindred), "Kindred"),
+                    (Some(CardType::Land), "Land"),
+                    (None, "Phenomenon"),
+                    (None, "Plane"),
+                    (Some(CardType::Planeswalker), "Planeswalker"),
+                    (None, "Scheme"),
+                    (Some(CardType::Sorcery), "Sorcery"),
+                    (None, "Vanguard"),
                 ];
-                let choices: Vec<String> =
-                    all.iter().filter(|(t, _)| !excluded.contains(t)).map(|(_, s)| (*s).to_string()).collect();
+                let choices: Vec<String> = all
+                    .iter()
+                    .filter(|(t, _)| t.is_none_or(|ct| !excluded.contains(&ct)))
+                    .map(|(_, s)| (*s).to_string())
+                    .collect();
                 if !choices.is_empty() {
                     let q = Query::Choice { message: "Choose a card type".into(), choices: choices.clone() };
                     let chosen = match ask(game, d, controller, &q) {
@@ -33156,6 +33199,13 @@ fn apply_each_effect(
                         counters_removed_triggers(game, src, &counter.name, n);
                         if counter.name == "time" {
                             time_counter_removed_trigger(game);
+                            if game.obj(src).zone == Zone::Exile
+                                && game.obj(src).suspended
+                                && game.obj(src).counter("time") == 0
+                            {
+                                let fired = game.triggers([src], |_, _, _, t| matches!(t, Trigger::SuspendLastCounter));
+                                game.pending.extend(fired);
+                            }
                         }
                     }
                 }
@@ -38448,7 +38498,10 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     let found =
                         modes.iter().filter(|m| m.1.iter().all(|x| target_possible(game, seat, x, Some(card)))).count();
                     let eff_min = if let (Some(mm), Some(cond)) = (count.more_min, count.more_condition.as_ref()) {
-                        if game.condition_holds(Some(cond), seat, card) {
+                        let k = t.kicked || game.obj(card).kicked;
+                        let kc =
+                            if !t.kicked_costs.is_empty() { &t.kicked_costs } else { &game.obj(card).kicked_costs };
+                        if condition_with_kicker(game, cond, seat, card, k, kc) {
                             mm
                         } else {
                             count.min
