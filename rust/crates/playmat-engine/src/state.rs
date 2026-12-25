@@ -945,6 +945,8 @@ pub struct StackItem {
     pub sacrificed_stats: [i32; 3],
     /// the permanents its `SacrificeTargetCost`s sacrificed, in the order chosen (`SacrificeTargetCost.getPermanents`)
     pub sacrificed: Vec<ObjId>,
+    /// copiable card definition of the first permanent sacrificed as a cost (`The Ever-Changing 'Dane`)
+    pub sacrificed_def: Option<Arc<CardDef>>,
     /// the permanents its station cost tapped (`TapTargetCost`'s "tappedPermanents")
     pub tapped_for_cost: Vec<ObjId>,
     /// a divided target's share for each of its first target group's targets, in order
@@ -1110,6 +1112,7 @@ impl StackItem {
             sacrificed_toughness: None,
             sacrificed_stats: [0; 3],
             sacrificed: Vec::new(),
+            sacrificed_def: None,
             tapped_for_cost: Vec::new(),
             target_amounts: Vec::new(),
             delayed: None,
@@ -5422,6 +5425,25 @@ impl Game {
                             .sum()
                     })
                 }
+                Value::CursesOnActivePlayer => self.active.map_or(0, |active| {
+                    self.battlefield
+                        .iter()
+                        .filter(|id| self.has_subtype(**id, "Curse") && self.attached_player(**id) == Some(active))
+                        .count() as i32
+                }),
+                Value::OpponentsCorrupted => (0..self.seats())
+                    .filter(|p| {
+                        *p != you
+                            && self
+                                .player(*p)
+                                .counters
+                                .iter()
+                                .filter(|(k, _)| k == "poison")
+                                .map(|(_, c)| *c)
+                                .sum::<i32>()
+                                >= 3
+                    })
+                    .count() as i32,
                 Value::TargetManaValue => self
                     .resolving_item
                     .as_ref()
@@ -6226,6 +6248,20 @@ impl Game {
                 p != you
                     && self.player(p).counters.iter().filter(|(k, _)| k == "poison").map(|(_, c)| *c).sum::<i32>() >= *n
             }),
+            Condition::AnotherFlyingEnteredThisTurn => self.watch.entered_permanents.iter().any(|(id, _, ctrl)| {
+                *ctrl == you
+                    && *id != source
+                    && self.has_type(*id, CardType::Creature)
+                    && self.has_ability(*id, &AbilityDef::FlyingAbility)
+            }),
+            Condition::AttackedWithSubtypeThisTurn { subtype } => self
+                .watch
+                .attacked_this_turn
+                .iter()
+                .any(|(id, _)| self.obj(*id).controller == you && self.has_subtype(*id, subtype)),
+            Condition::StartingDeckAtLeast { n } => {
+                self.objs.iter().filter(|o| o.owner == you && !o.token && o.zone != Zone::Outside).count() >= *n
+            }
             Condition::OpponentGraveyard { n } => {
                 (0..self.seats()).any(|p| p != you && self.player(p).graveyard.len() >= *n)
             }

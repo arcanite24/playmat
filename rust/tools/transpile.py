@@ -2275,6 +2275,8 @@ class Translator:
                         'n': int(pa[1].strip())}
         if arg == 'OfficiousInterrogationCount.instance':
             return {'v': 'targeted_players_creature_count'}
+        if arg == 'CurseOfSurveillanceValue.instance':
+            return {'v': 'curses_on_active_player'}
         # (`TargetManaValue.CARD` since the 23 Nov upstream merge: the first target card's own mana value, Reanimate)
         if arg in ('TargetManaValue.instance', 'TargetManaValue.CARD', 'TargetManaValue.CREATURE'):
             return {'v': 'target_mana_value'}
@@ -3618,6 +3620,13 @@ class Translator:
                 simple_cond = {'class': 'ConditionalManaAbility', 'colorless': True, 'amount': 1,
                                'dynamic_amount': {'v': 'source_counters', 'counter': 'charge'},
                                'filter': [], 'x_cost_only': True}
+            elif eff_c == 'new BrassInfiniscopeManaEffect()':
+                return {'class': 'ColorlessManaAbility', 'java': cls, 'amount': 2,
+                        'effects': [{'class': 'CreateNextSpellDelayedEffect',
+                                     'filter': [{'p': 'card', 'handler': 'VariableManaCostPredicate'}],
+                                     'effects': [{'class': 'GainLifeHalfSpellXEffect'}],
+                                     'rule': 'When you next cast a spell with {X} in its mana cost this turn, '
+                                             'you draw a card and gain half X life, rounded down.'}]}
             elif re.fullmatch(r'new HelgaSkittishSeerManaEffect\([^)]*\)', eff_c):
                 simple_cond = {'class': 'ConditionalManaAbility', 'amount': 1,
                                'dynamic_amount': {'v': 'source_power'}, 'filter': [dict(CREATURE)],
@@ -6092,6 +6101,20 @@ class Translator:
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1:
             if args[0].strip() == 'new CopyNextSpellDelayedTriggeredAbility()':
                 return {'class': 'CreateCopyNextSpellDelayedEffect'}
+            m = re.fullmatch(r'new CastNextSpellDelayedTriggeredAbility\(new (ThunderclapDrakeEffect|SolarArrayEffect)\(\),(StaticFilters\.\w+),true\)',
+                             canonical(args[0].strip()))
+            if m:
+                ename, f = m.group(1), self.filter(m.group(2))
+                if ename == 'ThunderclapDrakeEffect':
+                    return {'class': 'CreateNextSpellDelayedEffect', 'filter': f,
+                            'effects': [{'class': 'CopyTargetSpellCommanderCastsEffect'}],
+                            'rule': "When you cast your next instant or sorcery spell this turn, copy it for each "
+                                    "time you've cast your commander from the command zone this game. You may choose "
+                                    "new targets for the copies."}
+                if ename == 'SolarArrayEffect':
+                    return {'class': 'CreateNextSpellDelayedEffect', 'filter': f,
+                            'effects': [{'class': 'GrantSpellSunburstEffect'}],
+                            'rule': 'When you next cast an artifact spell this turn, that spell gains sunburst.'}
             # Sea Gate Stormcaller's: the next instant or sorcery spell with mana value 2 or less this turn, copied
             # once, or twice (kicked)
             m = re.fullmatch(r'new SeaGateStormcallerDelayedTriggeredAbility\((true|false)\)', args[0].strip())
@@ -7755,8 +7778,53 @@ class Translator:
                 return a
         if re.fullmatch(r'PartnerVariantType\.\w+\.makeAbility\(\)', expr.strip()):
             return {'class': 'PartnerAbility', 'java': 'PartnerVariantAbility'}
-        if re.fullmatch(r'RulebreakerAbility\.subtypeRuleBreaker\(SubType\.\w+\)', expr.strip()):
+        if re.fullmatch(r'RulebreakerAbility\.subtypeRuleBreaker\(SubType\.\w+\)', expr.strip()) \
+                or re.fullmatch(r'new RulebreakerAbility\(null,false,false\)', canonical(expr.strip())):
             return {'class': 'RulebreakerAbility', 'java': 'RulebreakerAbility'}
+        if expr.strip() in ('makeAbility()', 'createAbility()') and getattr(self, 'source', None):
+            src = self.source
+            if 'class ArtisanOfForms ' in src:
+                return {'class': 'TriggeredAbility', 'java': 'HeroicAbility',
+                        'on': {'e': 'spell_cast_targeting_this'}, 'optional': False, 'set_target_pointer': False,
+                        'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE)]}],
+                        'effects': [{'class': 'BecomeCopyKeepAbilityEffect', 'optional': True}],
+                        'rule': '<i>Heroic</i> &mdash; Whenever you cast a spell that targets {this}, you may have {this} become a copy of target creature, except it has this ability.'}
+            if 'class ProteanThaumaturge ' in src:
+                return {'class': 'TriggeredAbility', 'java': 'ConstellationAbility',
+                        'on': {'e': 'enters_all', 'filter': [type_pred('ENCHANTMENT'), dict(YOU)]},
+                        'optional': False, 'set_target_pointer': False,
+                        'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE), {'p': 'another'}]}],
+                        'effects': [{'class': 'BecomeCopyKeepAbilityEffect', 'optional': True}],
+                        'rule': '<i>Constellation</i> &mdash; Whenever an enchantment you control enters, you may have {this} become a copy of another target creature, except it has this ability.'}
+            if 'class TheEverChangingDane ' in src:
+                return {'class': 'SimpleActivatedAbility', 'java': 'SimpleActivatedAbility',
+                        'cost': [{'class': 'ManaCost', 'cost': '{1}'},
+                                 {'class': 'SacrificeTargetCost', 'filter': [dict(CREATURE), {'p': 'another'}], 'amount': 1}],
+                        'targets': [],
+                        'effects': [{'class': 'BecomeCopyKeepAbilityEffect', 'from_sacrificed': True}],
+                        'rule': '{1}, Sacrifice another creature: {this} becomes a copy of the sacrificed creature, except it has this ability.'}
+            if 'class CourtOfVantress ' in src:
+                return {'class': 'TriggeredAbility', 'java': 'BeginningOfUpkeepTriggeredAbility',
+                        'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'you'},
+                        'optional': False, 'set_target_pointer': False,
+                        'targets': [{'class': 'TargetPermanent', 'min': 0, 'max': 1,
+                                     'filter': [{'p': 'or', 'xs': [type_pred('ARTIFACT'), type_pred('ENCHANTMENT')]},
+                                                {'p': 'another'}]}],
+                        'effects': [{'class': 'BecomeCopyKeepAbilityEffect', 'optional': True, 'if_monarch_token': True}],
+                        'rule': "At the beginning of your upkeep, choose up to one other target enchantment or artifact. If you're the monarch, you may create a token that's a copy of it. If you're not the monarch, you may have {this} become a copy of it, except it has this ability."}
+            if 'class KimahriValiantGuardian ' in src:
+                return {'class': 'TriggeredAbility', 'java': 'BeginningOfCombatTriggeredAbility',
+                        'on': {'e': 'step_begins', 'step': 'begin_combat', 'who': 'you'},
+                        'optional': False, 'set_target_pointer': False,
+                        'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE), dict(OPPONENT)]}],
+                        'effects': [
+                            {'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 1}},
+                            {'class': 'TapTargetEffect'},
+                            {'class': 'BecomeCopyKeepAbilityEffect', 'optional': True,
+                             'keep_name': 'Kimahri, Valiant Guardian',
+                             'extra_ability': {'class': 'VigilanceAbility'}},
+                        ],
+                        'rule': '<i>Ronso Rage</i> &mdash; At the beginning of combat on your turn, put a +1/+1 counter on {this} and tap target creature an opponent controls. Then you may have {this} become a copy of that creature, except its name is Kimahri, Valiant Guardian and it has vigilance and this ability.'}
         if re.fullmatch(r'new DevotionCount\.IncreaseDevotionAbility\(\)', self.strip_setters(expr)):
             return {'class': 'SimpleStaticAbility', 'java': 'IncreaseDevotionAbility',
                     'effects': [{'class': 'IncreaseDevotionEffect'}]}
@@ -8546,6 +8614,12 @@ class Translator:
                     'effects': [{'class': 'StackSpellTargetTaxEffect', 'amount': 2}]}
         if cls == 'SimpleStaticAbility' and args == ['Zone.STACK', 'new OfficiousInterrogationCostIncreasingEffect()']:
             return {'class': 'StriveAbility', 'java': cls, 'cost': '{W}{U}'}
+        if cls == 'SimpleStaticAbility' and args == ['Zone.ALL', 'new PrimalPlasmaReplacementEffect()']:
+            is_art = bool(getattr(self, 'source', None) and 'a 3/3 artifact creature' in self.source)
+            return {'class': 'AsEntersBattlefieldAbility', 'java': cls,
+                    'effects': [{'class': 'PrimalPlasmaReplacementEffect', 'artifact': is_art}],
+                    'rule': 'As {this} enters, it becomes your choice of a 3/3 %screature, a 2/2 %screature with flying, or a 1/6 %screature with defender.'
+                            % (('artifact ',) * 3 if is_art else ('',) * 3)}
         if cls == 'SimpleStaticAbility' and len(args) == 2 and (args[0] in ('Zone.ALL', 'Zone.BATTLEFIELD', 'Zone.COMMAND') or (args[0] == 'Zone.STACK' and ('CantBeCounteredSourceEffect' in args[1] or 'CantBeCopiedSourceEffect' in args[1] or 'CascadeAbility' in args[1] or args[1].strip() == 'new BanefireCantCounterEffect()' or(self.vars.get(args[1].strip()) or {}).get('class') == 'CantBeCounteredSourceEffect' or ((self.vars.get(args[1].strip()) or {}).get('effect') or {}).get('class') == 'CantBeCounteredSourceEffect'))):
             args = args[1:]
         # "you may cast this from exile / your graveyard" (`Zone.EXILED`, `Zone.GRAVEYARD`): an as-though handler of
@@ -10075,6 +10149,12 @@ class Translator:
         if cls == 'GainAbilitySourceEffect' and n in (2, 3) and args[1].strip() == 'Duration.WhileInGraveyard' \
                 and (fm := re.fullmatch(r'new FlashbackAbility\(this,new ManaCostsImpl<>\("([^"]+)"\)\)', canonical(args[0]))):
             return {'class': 'GraveyardGainFlashbackSourceEffect', 'cost': fm.group(1)}
+        # Wave 20 shared effects
+        if cls in ('OathOfLiegesEffect', 'OathOfMagesEffect', 'LeyLineEffect', 'OpenTheWayEffect',
+                   'ReleaseSacrificeEffect') and n == 0:
+            return {'class': cls}
+        if cls == 'VincentsLimitBreakEffect' and n == 2 and args[0].isdigit() and args[1].isdigit():
+            return {'class': cls, 'power': int(args[0]), 'toughness': int(args[1])}
         if cls == 'RollDiceEffect' and n == 1 and args[0].isdigit():
             return {'class': 'RollDiceEffect', 'sides': int(args[0])}
         if cls == 'GroundPounderEffect' and n == 0:
@@ -12582,6 +12662,9 @@ def aftermath_card(card_name, subtypes, facts, cls, source):
         # a local the halves use (`Target target = new TargetArtifactPermanent()`)
         if re.fullmatch(r'Ability \w+', st):
             continue
+        # Catch // Release: XMage adds UntapTargetEffect to both `this.getSpellAbility()` and `getLeftHalfCard()`
+        if st == 'this.getSpellAbility().addEffect(effect)' and 'class CatchRelease ' in source:
+            continue
         m = re.fullmatch(r'(?:final )?\w+ (\w+)=(.*)', st) or re.fullmatch(r'(\w+)=(new .*)', st)
         if m:
             t.assign(m.group(1), m.group(2))
@@ -13063,6 +13146,9 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             spell.setdefault('costs', []).append({'class': 'CostAdjusterIncrease', 'amount': 3,
                                                   'condition': {'c': 'not', 'x': {'c': 'my_turn'}}})
             return
+        if st == 'this.getSpellAbility().setCostAdjuster(OpenTheWayCostAdjuster.instance)':
+            spell.setdefault('costs', []).append({'class': 'MaxXPlayers'})
+            return
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setCostAdjuster\((IceOut|HamletGlutton|JohannsStopgap)Adjuster\.instance\)', st)
         if m:
             bargain = [a for a in added if a.get('class') == 'BargainAbility']
@@ -13108,7 +13194,7 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             return
         # the modes' texts (a "choose" text that only says what the min and max modes do, or what the more
         # condition does; a mode's flavor word; a spell's flavor word)
-        if re.fullmatch(r'this\.getSpellAbility\(\)\.(?:withFlavorWord\("[^"]*"\)|getModes\(\)\.(?:setChooseText\((?:"[^"]*"\s*\+?\s*)+\)|getMode\(\)\.withFlavorWord\("[^"]*"\)))', st):
+        if re.fullmatch(r'this\.getSpellAbility\(\)\.(?:withFlavorWord\("(?:[^"\\]|\\.)*"\)|getModes\(\)\.(?:setChooseText\((?:"(?:[^"\\]|\\.)*"\s*\+?\s*)+\)|getMode\(\)\.withFlavorWord\("(?:[^"\\]|\\.)*"\)))', st):
             return
         # "choose one. If <condition>, you may choose both (one or more) instead": up to `n` modes while it holds
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.getModes\(\)\.setMoreCondition\((\d+),(.*)\)', st)
@@ -13736,6 +13822,56 @@ def ability_statement(t, st, added):
             t.vars[v]['targets'] = [{'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'oath_ghouls'}]
         elif adj_name == 'OathOfScholarsAdjuster':
             t.vars[v]['targets'] = [{'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'oath_scholars'}]
+        return True
+    # Wave 20 shared target and cost adjusters on ability variables
+    m = re.fullmatch(r'(\w+)\.setTargetAdjuster\((TheAbyssTargetAdjuster|MagusOfTheAbyssTargetAdjuster|LeyLineAdjuster|OathOfLiegesAdjuster|OathOfMagesAdjuster|CurseOfSurveillanceTargetAdjuster|ErithizonAdjuster|CuombajjWitchesAdjuster|MausoleumTurnkeyAdjuster|GlissasRetrieverAdjuster|NecropolisFiendTargetAdjuster)\.instance\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        v, adj_name = m.group(1), m.group(2)
+        if adj_name in ('TheAbyssTargetAdjuster', 'MagusOfTheAbyssTargetAdjuster'):
+            t.vars[v]['targets'] = [{'class': 'TargetActiveChoicePermanent',
+                                     'filter': [dict(CREATURE), {'p': 'not', 'x': type_pred('ARTIFACT')}, dict(YOU)]}]
+            t.vars[v].pop('set_target_pointer', None)
+            t.vars[v].pop('set_target_pointer_player', None)
+        elif adj_name == 'LeyLineAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetActiveChoicePermanent', 'filter': [dict(CREATURE)]}]
+        elif adj_name == 'OathOfLiegesAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'oath_lieges'}]
+        elif adj_name == 'OathOfMagesAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'oath_mages'}]
+        elif adj_name == 'CurseOfSurveillanceTargetAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetFilteredPlayer', 'min': 0, 'max': 99, 'kind': 'not_enchanted_player'}]
+            t.__dict__.setdefault('locked_targets', set()).add(id(t.vars[v]))
+        elif adj_name == 'ErithizonAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetDefendingChoicePermanent', 'filter': [dict(CREATURE)]}]
+        elif adj_name == 'CuombajjWitchesAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetAnyTarget'}, {'class': 'TargetOpponentsChoiceAnyTarget'}]
+        elif adj_name == 'MausoleumTurnkeyAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetOpponentsChoiceCardInYourGraveyard', 'filter': [dict(CREATURE)]}]
+        elif adj_name == 'GlissasRetrieverAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetCardInGraveyard', 'min': 0, 'max': 99,
+                                     'filter': [{'p': 'owner', 'who': 'you'}],
+                                     'count': {'v': 'opponents_corrupted'}}]
+        elif adj_name == 'NecropolisFiendTargetAdjuster':
+            t.vars[v]['cost'] = [
+                {'class': 'ExileXFromYourGraveCost', 'filter': []} if c.get('class') == 'ExileFromGraveCost' else c
+                for c in t.vars[v].get('cost', [])
+            ]
+        return True
+    m = re.fullmatch(r'(\w+)\.setCostAdjuster\((NecropolisFiendCostAdjuster|VoodooDollAdjuster|FlyingDroneAdjuster|ThaumatonTorpedoAdjuster|WhtzTheBibliophileAdjuster)\.instance\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        v, adj_name = m.group(1), m.group(2)
+        if adj_name == 'VoodooDollAdjuster':
+            t.vars[v].setdefault('cost', []).append({'class': 'PinCountersXXCost'})
+        elif adj_name == 'FlyingDroneAdjuster':
+            t.vars[v].setdefault('cost', []).append({'class': 'CostAdjusterManaReduction', 'mana': '{1}{U}',
+                                                     'condition': {'c': 'another_flying_entered_this_turn'}})
+        elif adj_name == 'ThaumatonTorpedoAdjuster':
+            t.vars[v].setdefault('cost', []).append({'class': 'CostAdjusterReduction', 'amount': 3,
+                                                     'condition': {'c': 'attacked_with_subtype_this_turn',
+                                                                   'subtype': 'Spacecraft'}})
+        elif adj_name == 'WhtzTheBibliophileAdjuster':
+            t.vars[v].setdefault('cost', []).append({'class': 'CostAdjusterReduction', 'amount': 3,
+                                                     'condition': {'c': 'starting_deck_at_least', 'n': 200}})
         return True
     # a card's own target adjuster with a target handler (`Handler::target` named `Outer.XAdjuster`): its base
     # target, with the handler as a predicate, in place of the ability's targets

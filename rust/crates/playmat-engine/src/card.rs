@@ -270,6 +270,22 @@ pub enum TargetDef {
         #[serde(default = "one")]
         max: usize,
     },
+    /// a permanent chosen by the defending player (`Erithizon`: `target.setTargetController(defendingPlayer)`)
+    TargetDefendingChoicePermanent {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
+    /// any target chosen by an opponent (`Cuombajj Witches`)
+    TargetOpponentsChoiceAnyTarget,
+    /// a card in your graveyard chosen by an opponent (`Mausoleum Turnkey`)
+    TargetOpponentsChoiceCardInYourGraveyard {
+        #[serde(default)]
+        filter: Filter,
+    },
     /// a spell on the stack, of the filter
     TargetSpell {
         #[serde(default)]
@@ -435,6 +451,7 @@ impl TargetDef {
             | TargetDef::TargetPermanent { min, max, .. }
             | TargetDef::TargetOpponentsChoicePermanent { min, max, .. }
             | TargetDef::TargetActiveChoicePermanent { min, max, .. }
+            | TargetDef::TargetDefendingChoicePermanent { min, max, .. }
             | TargetDef::TargetSpell { min, max, .. }
             | TargetDef::TargetSpellOrPermanent { min, max, .. }
             | TargetDef::TargetPermanentOrPlayer { min, max, .. }
@@ -2227,6 +2244,16 @@ pub enum Condition {
     OpponentPoison {
         n: i32,
     },
+    /// another creature with flying entered the battlefield under your control this turn (`Flying Drone`)
+    AnotherFlyingEnteredThisTurn,
+    /// you attacked with a creature of `subtype` this turn (`Thaumaton Torpedo`)
+    AttackedWithSubtypeThisTurn {
+        subtype: String,
+    },
+    /// your starting deck has at least `n` cards (`Whtz, the Bibliophile`)
+    StartingDeckAtLeast {
+        n: usize,
+    },
     /// an opponent has `n` or more cards in their graveyard (`CardsInOpponentGraveyardCondition`)
     OpponentGraveyard {
         n: usize,
@@ -2577,6 +2604,10 @@ pub enum CostDef {
     },
     /// `ImprintedManaValueXCostAdjuster`: sets X to the mana value of the card exiled with `{this}` (unpayable if none)
     ImprintedManaValueXCost,
+    /// `VoodooDollAdjuster`: sets `{X}{X}` mana cost to `{2 * pin counters on source}`
+    PinCountersXXCost,
+    /// `OpenTheWayCostAdjuster`: caps X to the number of living players in the game
+    MaxXPlayers,
     /// `RemoveCountersSourceCost(amount)`: remove `amount` counters of any kinds from the source
     RemoveAnyCountersSourceCost {
         amount: i32,
@@ -2976,6 +3007,10 @@ pub enum Value {
     },
     /// total creatures controlled by all targeted players in target group 0 (`OfficiousInterrogationCount`)
     TargetedPlayersCreatureCount,
+    /// number of Curses attached to the active player (`CurseOfSurveillanceValue`)
+    CursesOnActivePlayer,
+    /// number of opponents with three or more poison counters (`GlissasRetrieverAdjuster`)
+    OpponentsCorrupted,
     /// opponents who lost life this turn (`PlayerLostLifeWatcher`)
     OpponentsLostLife,
     /// maximum life lost by an opponent this turn (`OpponentLostLifeCondition`)
@@ -4230,6 +4265,58 @@ pub enum EffectDef {
     GraveyardGainFlashbackSourceEffect {
         cost: String,
     },
+    /// `OathOfLiegesEffect`: active player may search their library for a basic land card and put it onto the
+    /// battlefield, then shuffle
+    OathOfLiegesEffect,
+    /// `OathOfMagesEffect`: active player may have source deal 1 damage to target player
+    OathOfMagesEffect,
+    /// `LeyLineEffect`: active player may put a +1/+1 counter on target creature
+    LeyLineEffect,
+    /// `OpenTheWayEffect`: reveal cards from top of library until X lands, put them onto BF tapped, rest bottom random
+    OpenTheWayEffect,
+    /// `VincentsLimitBreakEffect`: until EOT, target creature gains "when this creature dies, return it to the
+    /// battlefield tapped under its owner's control" and has base P/T `power/toughness`
+    VincentsLimitBreakEffect {
+        power: i32,
+        toughness: i32,
+    },
+    /// `ReleaseSacrificeEffect`: each player sacrifices an artifact, a creature, an enchantment, a land, and a
+    /// planeswalker
+    ReleaseSacrificeEffect,
+    /// `PrimalPlasmaReplacementEffect`: as it enters, choose 3/3, 2/2 with flying, or 1/6 with defender
+    PrimalPlasmaReplacementEffect {
+        #[serde(default)]
+        artifact: bool,
+    },
+    /// become a copy of a target (or sacrificed) permanent, keeping the resolving ability (and optionally `keep_name` /
+    /// `extra_ability`; when `if_monarch_token` and controller is monarch, create a token copy instead)
+    BecomeCopyKeepAbilityEffect {
+        #[serde(default)]
+        optional: bool,
+        #[serde(default)]
+        from_sacrificed: bool,
+        #[serde(default)]
+        if_monarch_token: bool,
+        #[serde(default)]
+        keep_name: Option<String>,
+        #[serde(default)]
+        extra_ability: Option<Box<AbilityDef>>,
+    },
+    /// `CreateDelayedTriggeredAbilityEffect(CastNextSpellDelayedTriggeredAbility(...))`: when you next cast a spell
+    /// matching `filter` this turn, run `effects` with that spell as fixed target
+    CreateNextSpellDelayedEffect {
+        #[serde(default)]
+        filter: Option<Filter>,
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        rule: Option<String>,
+    },
+    /// `ThunderclapDrakeEffect`: copy target spell on stack once for each time you cast your commander this game
+    CopyTargetSpellCommanderCastsEffect,
+    /// `BrassInfiniscopeDelayedEffect`: draw 1 card and gain floor(X / 2) life where X is the cast spell's X
+    GainLifeHalfSpellXEffect,
+    /// `SolarArrayEffect`: target spell on stack gains sunburst
+    GrantSpellSunburstEffect,
     /// a static: the cards of the filter you own outside the battlefield (any card in exile) and the spells of it you
     /// control have the ability (`GainAbilityControlledSpellsEffect`: convoke, improvise, delve, lifelink, deathtouch)
     GainAbilityControlledSpellsEffect {
