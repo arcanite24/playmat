@@ -252,6 +252,7 @@ Aegis of the Heavens
 Aegis of the Meek
 Aeolipile
 Aeon Chronicler
+Aeon Engine
 Aerathi Berserker
 Aerial Assault
 Aerial Boost
@@ -593,6 +594,7 @@ Alirios, Enraptured
 Alisaie Leveilleur
 Alistair, the Brigadier
 Alive // Well
+All Hallow's Eve
 All Is Dust
 All Suns' Dawn
 All That Glitters
@@ -3510,6 +3512,7 @@ Brutalizer Exarch
 Brute Force
 Brute Strength
 Brute Suit
+Bruvac the Grandiloquent
 Bubble Matrix
 Bubble Smuggler
 Bubble Snare
@@ -4470,6 +4473,7 @@ Chitin Gravestalker
 Chitinous Cloak
 Chitinous Graspling
 Chittering Dispatcher
+Chittering Doom
 Chittering Harvester
 Chittering Host
 Chittering Rats
@@ -4838,6 +4842,7 @@ Cobalt Golem
 Cobblebrute
 Cobbled Lancer
 Cobbled Wings
+Cobra Trap
 Cockatrice
 Cocoon
 Code Slice
@@ -5071,6 +5076,7 @@ Confounding Conundrum
 Confounding Riddle
 Confront the Assault
 Confront the Unknown
+Confusion in the Ranks
 Confusticate and Bebother
 Congregate
 Congregation Gryff
@@ -5253,6 +5259,7 @@ Corpse Connoisseur
 Corpse Cur
 Corpse Dance
 Corpse Explosion
+Corpse Harvester
 Corpse Hauler
 Corpse Knight
 Corpse Lunge
@@ -5657,6 +5664,7 @@ Crystal Barricade
 Crystal Carapace
 Crystal Chimes
 Crystal Dragon
+Crystal Fragments
 Crystal Golem
 Crystal Grotto
 Crystal Quarry
@@ -8550,11 +8558,13 @@ Evasive Maneuvers
 Evelyn, the Covetous
 Even the Odds
 Even the Score
+Evendo Brushrazer
 Evendo, Waking Haven
 Eventide's Shadow
 Ever After
 Ever-Watching Threshold
 Everbark Shaman
+Evercoat Ursine
 Everdawn Champion
 Everdream
 Evereth, Viceroy of Plunder
@@ -8763,6 +8773,7 @@ Eye of Singularity
 Eye of Ugin
 Eye of Vecna
 Eye of Yawgmoth
+Eye of the Storm
 Eyeblight Assassin
 Eyeblight Cullers
 Eyeblight Massacre
@@ -8908,6 +8919,7 @@ Falling Timber
 Fallow Earth
 Fallow Wurm
 Fallowsage
+False Cure
 False Defeat
 False Demise
 False Floor
@@ -9266,6 +9278,7 @@ Fiend Hunter
 Fiend of the Shadows
 Fiendish Duo
 Fiendish Panda
+Fiendlash
 Fiendslayer Paladin
 Fierce Empath
 Fierce Guardianship
@@ -9293,6 +9306,7 @@ Fifty Feet of Rope
 Fight On!
 Fight Rigging
 Fight as One
+Fight for the Throne
 Fight or Flight
 Fight to the Death
 Fight with Fire
@@ -9610,6 +9624,7 @@ Flesh Allergy
 Flesh Burrower
 Flesh Carver
 Flesh Duplicate
+Flesh Reaver
 Flesh to Dust
 Flesh-Eater Imp
 Fleshbag Marauder
@@ -12799,6 +12814,7 @@ Hostile Realm
 Hostile Takeover
 Hostility
 Hot Dog Cart
+Hot Pursuit
 Hot Pursuit (Star Wars)
 Hot Soup
 Hot Springs
@@ -13517,6 +13533,7 @@ Inspired Fire
 Inspired Idea
 Inspired Insurgent
 Inspired Inventor
+Inspired Skypainter
 Inspired Sphinx
 Inspired Sprite
 Inspired Tethermage
@@ -13685,6 +13702,7 @@ Invocation of Saint Traft
 Invoke Calamity
 Invoke Despair
 Invoke Justice
+Invoke Prejudice
 Invoke the Ancients
 Invoke the Divine
 Invoke the Firemind
@@ -13925,6 +13943,7 @@ Jaded Response
 Jaded Sell-Sword
 Jadelight Ranger
 Jadelight Spelunker
+Jadzi, Oracle of Arcavios
 Jadzi, Steward of Fate
 Jagged Barrens
 Jagged Lightning
@@ -13948,6 +13967,7 @@ Jangling Automaton
 Jango Fett
 Janjeet Sentry
 Jar Jar Binks
+Jar of Eyeballs
 Jar'Kai Battle Stance
 Jarad's Orders
 Jared Carthalion
@@ -14422,6 +14442,7 @@ Kavu Howler
 Kavu Lair
 Kavu Mauler
 Kavu Monarch
+Kavu Predator
 Kavu Primarch
 Kavu Recluse
 Kavu Runner
@@ -15784,6 +15805,7 @@ Long Feng, Grand Secretariat
 Long Goodbye
 Long Lake Nuisance
 Long List of the Ents
+Long Rest
 Long River Lurker
 Long River's Pull
 Long Road Home
@@ -16292,6 +16314,7 @@ Malicious Eclipse
 Malicious Intent
 Malicious Malfunction
 Malignant Growth
+Malignus
 Malik, Grim Manipulator
 Malleable Impostor
 Mammoth Bellow
@@ -16339,6 +16362,7 @@ Manakin
 Manalith
 Manamorphose
 Manaplasm
+Manascape Refractor
 Manaweft Sliver
 Mandate of Abaddon
 Mandate of Peace
@@ -16409,6 +16433,7 @@ Marble Gargoyle
 Marble Priest
 Marble Titan
 March from Velis Vel
+March from the Black Gate
 March from the Tomb
 March of Otherworldly Light
 March of Progress
@@ -17202,6 +17227,7 @@ Mirrorform
 Mirrorhall Mimic
 Mirrormade
 Mirrormere Guardian
+Mirrormind Crown
 Mirrorpool
 Mirrorshell Crab
 Mirrorweave
@@ -17598,6 +17624,7 @@ Morophon, the Boundless
 Morphic Pool
 Morphling
 Morsel Theft
+Morselhoarder
 Morska, Undersea Sleuth
 Mortal Combat
 Mortal Obstinacy
@@ -17872,6 +17899,7 @@ Mystic Might
 Mystic Monastery
 Mystic Penitent
 Mystic Redaction
+Mystic Reflection
 Mystic Remora
 Mystic Repeal
 Mystic Restraints
@@ -18645,6 +18673,7 @@ Ob Nixilis, the Ascended
 Ob Nixilis, the Fallen
 Ob Nixilis, the Hate-Twisted
 Obeka, Brute Chronologist
+Obeka, Splitter of Seconds
 Obelisk Spider
 Obelisk of Alara
 Obelisk of Bant
@@ -18765,6 +18794,7 @@ Oildeep Gearhulk
 Oin the Brave
 Ojer Axonil, Deepest Might
 Ojer Kaslem, Deepest Growth
+Ojer Pakpatiq, Deepest Epoch
 Ojer Taq, Deepest Foundation
 Oji, the Exquisite Blade
 Ojutai Exemplars
@@ -19110,6 +19140,7 @@ Orzhov Racketeers
 Orzhov Signet
 Orzhova, the Church of Deals
 Osai Vultures
+Oscorp Industries
 Oscorp Research Team
 Osgir, the Reconstructor
 Osgood, Operation Double
@@ -19321,6 +19352,7 @@ Pale Wayfarer
 Paleoloth
 Palinchron
 Palisade Giant
+Palladia-Mors
 Palladia-Mors, the Ruiner
 Palladium Myr
 Palliation Accord
@@ -19391,6 +19423,7 @@ Parch
 Pardic Arsonist
 Pardic Collaborator
 Pardic Dragon
+Pardic Firecat
 Pardic Lancer
 Pardic Miner
 Pardic Swordsmith
@@ -20550,6 +20583,7 @@ Puncturing Blow
 Puncturing Light
 Punish Ignorance
 Punish the Enemy
+Punishing Fire
 Punishing Punch
 Punk Frogs
 Puppet Conjurer
@@ -20897,6 +20931,7 @@ Raiders' Spoils
 Raiders' Wake
 Raiding Nightstalker
 Raiding Party
+Raiding Schemes
 Railway Brawler
 Rain of Blades
 Rain of Daggers
@@ -21494,6 +21529,7 @@ Release to Memory
 Release to the Wind
 Relentless Advance
 Relentless Assault
+Relentless Dead
 Relentless Drednok
 Relentless Hunter
 Relentless Pursuit
@@ -22262,6 +22298,7 @@ Rootha, Mercurial Artist
 Rooting Kavu
 Rooting Moloch
 Rootless Yew
+Rootpath Purifier
 Rootrider Faun
 Rootrunner
 Roots
@@ -23340,6 +23377,7 @@ Secluded Starforge
 Secluded Steppe
 Second Breakfast
 Second Chance
+Second Guess
 Second Harvest
 Second Sight
 Second Sunrise
@@ -24764,6 +24802,7 @@ Smash to Dust
 Smash to Smithereens
 Smashing Spree
 Smashing Success
+Smaug the Impenetrable
 Smaug the Magnificent
 Smaug's Fury
 Smaug, Wicked Worm
@@ -24976,6 +25015,7 @@ Song of the Worldsoul
 Song-Mad Treachery
 Songbird, Sonic Screamer
 Songbirds' Blessing
+Songcrafter Mage
 Songs of the Damned
 Songstitcher
 Sonic Assault
@@ -25108,6 +25148,7 @@ Souldrinker
 Soulfire Grand Master
 Soulflayer
 Soulgorger Orgg
+Soulherder
 Soulhunter Rakshasa
 Soulknife Spy
 Soulless Jailer
@@ -25178,6 +25219,7 @@ Sparring Mummy
 Sparring Regimen
 Spartan Veteran
 Spatial Anomaly
+Spatial Binding
 Spatial Contortion
 Spawn of Mayhem
 Spawn of Rix Maadi
@@ -25471,6 +25513,7 @@ Spiritual Asylum
 Spiritual Guardian
 Spiritual Sanctuary
 Spiritual Visit
+Spiritualize
 Spit Flame
 Spite // Malice
 Spite of Mogis
@@ -25852,6 +25895,7 @@ Steeple Creeper
 Steeple Roc
 Steer Clear
 Stegron the Dinosaur Man
+Stella Lee, Wild Card
 Stench of Decay
 Stench of Evil
 Stenchskipper
@@ -25891,6 +25935,7 @@ Stigma Lasher
 Still Life
 Stillmoon Cavalier
 Stillness in Motion
+Stilt-Man, Towering Terror
 Stiltzkin, Moogle Merchant
 Stimulus Package
 Sting, Bilbo's Sword
@@ -26901,6 +26946,7 @@ Tamiyo's Logbook
 Tamiyo's Safekeeping
 Tamiyo, Compleated Sage
 Tamiyo, Field Researcher
+Tamiyo, Inquisitive Student
 Tamiyo, Upriser Crowned
 Tamiyo, the Moon Sage
 Tana, the Bloodsower
@@ -26913,6 +26959,7 @@ Tangle Angler
 Tangle Asp
 Tangle Golem
 Tangle Hulk
+Tangle Kelp
 Tangle Mantis
 Tangle Spider
 Tangle Tumbler
@@ -27459,6 +27506,7 @@ The Eleventh Doctor
 The Emperor of Palamecia
 The End
 The Endstone
+The Eternity Elevator
 The Ever-Changing 'Dane
 The Everflowing Well
 The Everforger
@@ -27544,6 +27592,7 @@ The Master of Lake-town
 The Master, Formed Anew
 The Master, Gallifrey's End
 The Master, Mesmerist
+The Master, Multiplied
 The Master, Transcendent
 The Masters of Evil
 The Meathook Massacre
@@ -27603,6 +27652,7 @@ The Scarlet Witch
 The Scorpion God
 The Second Doctor
 The Seedcore
+The Sentry, Golden Guardian
 The Seriema
 The Serpent Society
 The Seventh Doctor
@@ -28285,6 +28335,7 @@ Toph, the First Metalbender
 Topiary Lecturer
 Topiary Panther
 Topiary Stomper
+Topography Tracker
 Topple
 Topple the Statue
 Topplegeist
@@ -28353,6 +28404,7 @@ Touch of Darkness
 Touch of Death
 Touch of Invisibility
 Touch of Moonglove
+Touch of Vitae
 Touch of the Eternal
 Touch of the Void
 Touch the Spirit Realm
@@ -28900,6 +28952,7 @@ Tyrox, Saurid Tyrant
 Tyrranax
 Tyrranax Atrocity
 Tyrranax Rex
+Tyvar Kell
 Tyvar's Stand
 Tyvar, Jubilant Brawler
 Tyvar, the Pummeler
@@ -29290,6 +29343,7 @@ Urborg, Tomb of Yawgmoth
 Urdnan, Dromoka Warrior
 Ureni of the Unwritten
 Ureni's Rebuff
+Ureni, the Song Unending
 Urge to Feed
 Urgent Exorcism
 Urgoros, the Empty One
@@ -29717,6 +29771,7 @@ Vexing Beetle
 Vexing Devil
 Vexing Drone
 Vexing Gull
+Vexing Puzzlebox
 Vexing Radgull
 Vexing Scuttler
 Vexing Shusher
@@ -30489,6 +30544,7 @@ Watchful Automaton
 Watchful Blisterzoa
 Watchful Giant
 Watchful Naga
+Watchful Radstag
 Watchwing Scarecrow
 Watchwolf
 Water Elemental
