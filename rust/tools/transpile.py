@@ -1845,7 +1845,7 @@ TEXT_SETTERS = {'setText', 'withTextThatCard', 'withText', 'withShowSacText', 's
                 'setOutcome', 'setRuleAtTheTop', 'withRuleTextReplacement', 'withDurationRuleAtStart', 'withTargetDescription',
                 'withTextOptions', 'setTargetTag', 'setRuleVisible', 'setIdentifier', 'withForceQuotes', 'withQuotes',
                 'withConditionText', 'withConditionTextAtEnd', 'hideCondition', 'setModeTag', 'setOtherwiseText',
-                'addCustomOutcome', 'appendToRule', 'withFirstModeFlavorWord', 'withAdditionalRules'}
+                'addCustomOutcome', 'appendToRule', 'withFirstModeFlavorWord', 'withAdditionalRules', 'withTargetName'}
 
 # watchers whose bookkeeping the engine keeps (`Game::watch`, the players' turn counters): adding one to an ability
 # changes nothing the engine reads
@@ -1857,7 +1857,7 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'CompletedDungeonWatcher', 'LandfallWatcher', 'BlockedThisTurnWatcher', 'NoncombatDamageToPlayersWatcher',
                  'CreatureLeftBattlefieldWatcher', 'CreaturePutIntoGraveyardWatcher',
                  'PlayerAttackedStepWatcher', 'PlayersAttackedThisTurnWatcher', 'DamagedByWatcher',
-                 'CardsAmountDrawnThisTurnWatcher', 'WasBlockedThisTurnWatcher'}
+                 'CardsAmountDrawnThisTurnWatcher', 'WasBlockedThisTurnWatcher', 'EnergySpentOrLostWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -2142,6 +2142,10 @@ class Translator:
         # the number of times the source has mutated (the cards merged with it)
         if arg == 'SourceMutatedCount.instance':
             return {'v': 'source_mutated_count'}
+        if arg == 'EnergySpentOrLostThisTurnCount.instance':
+            return {'v': 'energy_spent_or_lost_this_turn'}
+        if arg == 'TargetPermanentToughnessMinus1Value.instance':
+            return {'v': 'target_toughness_minus_one'}
         if arg == 'ControllerLifeCount.instance':
             return {'v': 'controller_life'}
         if (m := re.fullmatch(r'new ControllerLifeDividedValue\((\d+)\)', arg)) and int(m.group(1)) > 0:
@@ -2192,7 +2196,12 @@ class Translator:
         if arg in sacrificed:
             return {'v': sacrificed[arg]}
         if (m := re.fullmatch(r'new PermanentsTargetOpponentControlsCount\((.*)\)', arg)) and balanced(arg[4:]):
-            return {'v': 'target_player_permanents', 'filter': self.filter(m.group(1))}
+            pa = split_args(m.group(1))
+            if len(pa) == 1:
+                return {'v': 'target_player_permanents', 'filter': self.filter(pa[0])}
+            if len(pa) == 2 and re.fullmatch(r'\d+', pa[1].strip()):
+                return {'v': 'times', 'of': {'v': 'target_player_permanents', 'filter': self.filter(pa[0])},
+                        'n': int(pa[1].strip())}
         # (`TargetManaValue.CARD` since the 23 Nov upstream merge: the first target card's own mana value, Reanimate)
         if arg in ('TargetManaValue.instance', 'TargetManaValue.CARD', 'TargetManaValue.CREATURE'):
             return {'v': 'target_mana_value'}
@@ -2458,6 +2467,9 @@ class Translator:
             return {'c': 'opponent_controls_more', 'filter': self.filter(m.group(1))}
         if (m := re.fullmatch(r'new EnchantedSourceCondition\((\d+)\)', arg)):
             return {'c': 'value', 'of': {'v': 'auras_attached'}, 'cmp': 'OR_GREATER', 'n': int(m.group(1))}
+        if (m := re.fullmatch(r'new EnchantedSourceCondition\((\d+),ComparisonType\.(\w+),(?:true|false)\)', arg)) \
+                and m.group(2) in COMPARISONS:
+            return {'c': 'value', 'of': {'v': 'auras_attached'}, 'cmp': m.group(2), 'n': int(m.group(1))}
         if (m := re.fullmatch(r'new FixedCondition\((true|false)\)', arg)):
             return {'c': 'not', 'x': {'c': 'never'}} if m.group(1) == 'true' else {'c': 'never'}
         if (m := re.fullmatch(r'new SourceHasCounterCondition\((CounterType\.\w+),ComparisonType\.MORE_THAN,(\d+)\)', arg)) \
@@ -2600,6 +2612,8 @@ class Translator:
             found = [CREATURE, {'p': 'power', 'cmp': 'OR_LESS', 'n': 2}]
         if arg in ('FilterLandPermanent.nonbasicLands()', 'FilterLandPermanent.nonbasicLand()', 'StaticFilters.FILTER_LANDS_NONBASIC'):
             found = [dict(LAND), {'p': 'not', 'x': {'p': 'supertype', 's': 'BASIC'}}]
+        if re.fullmatch(r'new FilterCreatureAttackingYou\(true\)', arg):
+            found = [CREATURE, {'p': 'attacking'}, {'p': 'attacking_you_or_planeswalker'}]
         if found is None and re.fullmatch(r'FILTER_\w+', name):
             found = static_filters(self.subtypes).get(name)
         if found is None and (m := re.fullmatch(r'new (Filter\w+)\((.*)\)', arg, re.S)):
@@ -2613,7 +2627,7 @@ class Translator:
     @staticmethod
     def strip_setters(expr):
         """chained setters that only change texts or hints: `….setText("…")`, `….addHint(x.getHint())`"""
-        expr = re.sub(r'\.\s+(setText|withFlavorWord|withFirstModeFlavorWord)\(', r'.\1(', expr.strip())
+        expr = re.sub(r'\.\s+(setText|withFlavorWord|withFirstModeFlavorWord|withKeepPriorTypes|withKeepPriorColors|withDurationRuleAtStart)\(', r'.\1(', expr.strip())
         while expr.endswith(')'):
             depth, i = 0, len(expr) - 1
             while i >= 0:
@@ -2828,9 +2842,9 @@ class Translator:
                 out = token('OozeToken')
                 out['power'], out['toughness'] = int(om.group(1)), int(om.group(2))
                 return out
-            # static token field (`private static [final] FooToken foo = new FooToken();`)
+            # static or local token field (`[private static final] Token|FooToken foo = new FooToken();`)
             if re.fullmatch(r'[a-z]\w*', arg) and getattr(self, 'source', None):
-                fm = re.search(r'\b(\w+Token)\s+' + re.escape(arg) + r'\s*=\s*new\s+\1\(\s*\)\s*;', self.source)
+                fm = re.search(r'\b(?:Token|\w+Token)\s+' + re.escape(arg) + r'\s*=\s*new\s+(\w+Token)\(\s*\)\s*;', self.source)
                 if fm:
                     return token(fm.group(1))
         raise Unsupported('argument ' + arg)
@@ -3472,6 +3486,13 @@ class Translator:
             amount = self.amount(args[1])
             k = {'k': 'any_one_color', 'amount': amount} if one else {'k': 'combination', 'amount': amount, 'colors': any5, 'dynamic': True}
             return {'class': 'ManaAbility', 'make': k, 'cost': costs, 'no_tap': no_tap}
+        # (mana, amount, (String) null) (Urza's Workshop)
+        if cls == 'DynamicManaAbility' and len(args) == 3 and canonical(args[2]) in ('(String)null', 'null') \
+                and (n := re.fullmatch(r'Mana\.(White|Blue|Black|Red|Green|Colorless)Mana\(1\)', canonical(args[0]))):
+            out = {'class': 'DynamicManaAbility', 'amount': self.amount(args[1])}
+            if n.group(1) != 'Colorless':
+                out['color'] = COLOR_LETTERS[n.group(1)]
+            return out
         # (mana, amount, cost): Evendo's "{G}" (its {T} added after)
         if cls == 'DynamicManaAbility' and len(args) == 3 and not args[2].strip().startswith('"') \
                 and (n := re.fullmatch(r'Mana\.(White|Blue|Black|Red|Green)Mana\(1\)', canonical(args[0]))):
@@ -3774,6 +3795,24 @@ class Translator:
         # in its usable zone whatever the duration (`ContinuousEffects.getLayeredEffects`), and no objects are fixed
         # (`initAffectedObjectsSet` only for non-static abilities), so it's a "while on the battlefield" boost
         expr = re.sub(r'^(\s*new BoostControlledEffect\(\d+,\d+,)Duration\.WhileInGraveyard,', r'\1Duration.WhileOnBattlefield,', expr)
+        # `new PlayFromTopOfLibraryEffect(filter).setDuration(Duration.EndOfTurn)` (The Belligerent)
+        if (m := re.fullmatch(r'new PlayFromTopOfLibraryEffect\((.*)\)\.setDuration\(Duration\.EndOfTurn\)',
+                              canonical(self.strip_setters(expr)), re.S)) and balanced('x(' + m.group(1) + ')'):
+            a = split_args(m.group(1))
+            if len(a) == 1:
+                return {'class': 'PlayFromTopOfLibraryThisTurnEffect', 'filter': self.filter(a[0])}
+        # `new SpellsCostIncreasingAllEffect(n, filter, who).setDuration(Duration.UntilYourNextTurn)` (Tax Collector)
+        if (m := re.fullmatch(r'new SpellsCostIncreasingAllEffect\((.*)\)\.setDuration\(Duration\.UntilYourNextTurn\)',
+                              canonical(self.strip_setters(expr)), re.S)) and balanced('x(' + m.group(1) + ')'):
+            a = split_args(m.group(1))
+            if len(a) == 3 and re.fullmatch(r'\d+', a[0].strip()) and a[2].strip() in TARGET_CONTROLLERS:
+                return {'class': 'SpellsCostIncreasingUntilYourNextTurnEffect', 'amount': int(a[0].strip()),
+                        'filter': self.filter(a[1]), 'who': TARGET_CONTROLLERS[a[2].strip()]}
+        # `ProtectionChosenColorAttachedEffect(bool).setNotRemoveControlled(true)` (Benevolent Blessing)
+        if (m := re.fullmatch(r'new ProtectionChosenColorAttachedEffect\((true|false)\)\.setNotRemoveControlled\(true\)',
+                              canonical(self.strip_setters(expr)))):
+            return {'class': 'ProtectionChosenColorAttachedEffect', 'not_remove_itself': m.group(1) == 'true',
+                    'not_remove_controlled': True}
         # `BecomesCreatureTargetEffect(…).withLoseOtherCardTypes(true)` of a `CreatureToken` that isn't "still a
         # land": the token sets the card types, so its types replace the old ones either way (`applyTypes`)
         se = self.strip_setters(expr)
@@ -3784,7 +3823,7 @@ class Translator:
         # `BecomesCreatureTargetEffect(...).withKeepPriorTypes(true).withKeepPriorColors(true)` (Phantasmal Form)
         se2 = self.strip_setters(expr)
         m = re.fullmatch(r'\s*(new BecomesCreatureTargetEffect\((.*)\)\.withKeepPriorTypes\(true\))\.withKeepPriorColors\(true\)\s*', se2, re.S)
-        if m and balanced(m.group(1)):
+        if m and closed(m.group(1)):
             expr = m.group(1)
         # `BecomesCreatureSourceEffect(...).andLoseAbilities(true)` / `.andNotEquipment(true)`
         se3 = self.strip_setters(expr)
@@ -3966,13 +4005,19 @@ class Translator:
                 raise Unsupported('effect ' + expr)
             e['p1p1'] = int(m.group(2) or 1)
             return e
-        # the ability's second target (`SecondTargetPointer`): counters put on it
+        # the ability's second target (`SecondTargetPointer`): counters or boost on it
         m = re.fullmatch(r'(new AddCountersTargetEffect\(.*\))\.setTargetPointer\(new SecondTargetPointer\(\)\)', canonical(self.strip_setters(expr)), re.S)
         if m:
             e = self.effect(m.group(1))
             if e.get('class') == 'AddCountersTargetEffect':
                 e['second'] = True
                 return e
+        m = re.fullmatch(r'(new BoostTargetEffect\(.*\))\.setTargetPointer\(new SecondTargetPointer\(\)\)',
+                         canonical(self.strip_setters(expr)), re.S)
+        if m:
+            inner_e = self.effect(m.group(1))
+            if inner_e.get('class') == 'BoostTargetEffect':
+                return {'class': 'TargetPointerEffect', 'target': 1, 'effect': inner_e}
         # any other effect on the ability's second target: the same effect, pointed at it
         # (a `concatBy` before the pointer only joins the texts)
         # (and one after it: Unstable Experiment's ", then")
@@ -4027,11 +4072,16 @@ class Translator:
                     e['additional_tokens'] = tokens[1:]
                 return e
             raise Unsupported('CreateTokenEffect with unsupported additional tokens')
-        # `new DoIfCostPaid(…).addEffect(…)`: more effects if it's paid
+        # `new DoIfCostPaid(…).addEffect(…)` / `.addOtherwiseEffect(…)`: more effects on either branch
         m = re.fullmatch(r'(new DoIfCostPaid\(.*\))\.addEffect\((new .*)\)', self.strip_setters(expr), re.S)
         if m and balanced(m.group(1)):
             e = self.effect(m.group(1))
             e.setdefault('also', []).append(self.effect(m.group(2)))
+            return e
+        m = re.fullmatch(r'(new DoIfCostPaid\(.*\))\.addOtherwiseEffect\((new .*)\)', self.strip_setters(expr), re.S)
+        if m and balanced(m.group(1)):
+            e = self.effect(m.group(1))
+            e.setdefault('otherwise', []).append(self.effect(m.group(2)))
             return e
         # attacks each combat if able (while a condition holds)
         m = re.fullmatch(r'new ConditionalRequirementEffect\(new AttacksIfAbleSourceEffect\(Duration\.WhileOnBattlefield(?:,(?:true|false))?\),(.*?)(?:,"[^"]*")?\)', canonical(self.strip_setters(expr)), re.S)
@@ -4128,8 +4178,12 @@ class Translator:
         if cls == 'DoIfCostPaid' and len(args) == 4 and args[1].strip() == 'null' and args[3].strip() in ('true', 'false'):
             return {'class': cls, 'effect': self.effect(args[0]), 'cost': [self.cost(args[2])],
                     'optional': args[3].strip() == 'true'}
-        if cls == 'DoIfCostPaid' and len(args) == 3 and args[0].strip() == 'null':
-            return {'class': cls, 'cost': [self.cost(args[2])], 'otherwise': [self.effect(args[1])]}
+        if cls == 'DoIfCostPaid' and len(args) in (3, 4) and args[0].strip() == 'null' \
+                and (len(args) == 3 or args[3].strip() in ('true', 'false')):
+            out = {'class': cls, 'cost': [self.cost(args[2])], 'otherwise': [self.effect(args[1])]}
+            if len(args) == 4:
+                out['optional'] = args[3].strip() == 'true'
+            return out
         # `new DoIfCostPaid(effect, cost, message|null[, optional])`
         if cls == 'DoIfCostPaid' and (len(args) == 4 and args[3].strip() in ('true', 'false') or len(args) == 3) \
                 and re.fullmatch(r'null|"[^"]*"(?:\+"[^"]*")*', args[2].strip()) and args[0].strip() != 'null':
@@ -4390,6 +4444,9 @@ class Translator:
         if cls == 'TapSourceUnlessPaysEffect' and len(args) == 2 and args[1].strip() == 'false' and (
                 m := re.fullmatch(r'new PayLifeCost\((\d+)\)', canonical(args[0]))):
             return {'class': 'TapSourceUnlessPaysEffect', 'life': int(m.group(1))}
+        if cls == 'TapSourceUnlessPaysEffect' and len(args) == 2 and args[1].strip() == 'false' \
+                and args[0].strip().startswith('new PayEnergyCost('):
+            return {'class': 'TapSourceUnlessPaysCostEffect', 'cost': self.cost(args[0])}
         if cls == 'TapSourceUnlessPaysEffect' and len(args) == 1 and (
                 m := re.fullmatch(r'new BeholdCost\(SubType\.(\w+)\)', args[0].strip())):
             return {'class': 'TapSourceUnlessBeholdEffect', 'subtype': subtype_names()[m.group(1)]}
@@ -4428,6 +4485,9 @@ class Translator:
         if cls == 'CantAttackBlockUnlessPaysSourceEffect' and len(args) == 2 \
                 and (mc := re.fullmatch(r'new ManaCostsImpl<?>?\("(\{[^"]*\})"\)', args[0].strip())):
             return {'class': cls, 'cost': mc.group(1), 'attack': True, 'block': True}
+        if cls == 'CantAttackBlockUnlessPaysSourceEffect' and len(args) == 2 \
+                and args[1].strip() == 'PayCostToAttackBlockEffectImpl.RestrictType.ATTACK':
+            return {'class': 'CantAttackUnlessPaysCostSourceEffect', 'cost': self.cost(args[0])}
         # "enchanted creature can't attack or block unless its controller pays {3}" (Oppressive Rays)
         if cls == 'CantAttackBlockUnlessPaysAttachedEffect' and len(args) == 2 \
                 and args[1].strip() == 'AttachmentType.AURA' \
@@ -4522,7 +4582,8 @@ class Translator:
         # (or a rule handler's, Gideon of the Trials' emblem: the condition is read around handlers' effects)
         if cls == 'ConditionalContinuousRuleModifyingEffect' and len(args) == 2 \
                 and not args[1].strip().startswith('new LockedInCondition('):
-            inner = self.effect(args[0])
+            a0 = re.sub(r'^\s*\([A-Z]\w+\)\s*', '', args[0].strip())
+            inner = self.effect(a0)
             if inner.get('class') not in ('CantBeCounteredSourceEffect', 'DontUntapInControllersUntapStepSourceEffect',
                                           'CardStatic'):
                 raise Unsupported('effect ' + cls)
@@ -4676,6 +4737,8 @@ class Translator:
             return {'class': 'DistributeCountersEffect'}
         if cls == 'PreventDamageByChosenSourceEffect' and len(args) == 2 and args[1].strip() == 'true':
             return {'class': 'PreventCombatDamageByChosenEffect', 'filter': self.filter(args[0])}
+        if cls == 'PreventDamageByChosenSourceEffect' and len(args) == 1:
+            return {'class': 'PreventAllDamageByChosenEffect', 'filter': self.filter(args[0])}
         if cls == 'PreventAllDamageToSourceEffect' and [a.strip() for a in args] == ['Duration.EndOfTurn']:
             return {'class': cls}
         if cls == 'RevealHandTargetEffect' and len(args) <= 1:
@@ -4691,6 +4754,10 @@ class Translator:
         if cls == 'RevealCardsFromLibraryUntilEffect' and len(args) == 3 \
                 and [a.strip() for a in args[1:]] == ['PutCards.HAND', 'PutCards.BOTTOM_RANDOM']:
             return {'class': 'RevealUntilToHandEffect', 'filter': self.filter(args[0])}
+        if cls == 'RevealCardsFromLibraryUntilEffect' and len(args) == 3 \
+                and [a.strip() for a in args[1:]] == ['PutCards.BATTLEFIELD_TAPPED_ATTACKING', 'PutCards.BOTTOM_RANDOM']:
+            return {'class': 'RevealUntilToBattlefieldEffect', 'filter': self.filter(args[0]),
+                    'tapped_and_attacking': True}
         if cls == 'GainControlAllControlledTargetEffect' and len(args) == 1:
             return {'class': cls, 'filter': self.filter(args[0])}
         if cls == 'CantAttackTargetEffect' and len(args) == 1 \
@@ -4730,9 +4797,6 @@ class Translator:
         if cls == 'GainAbilitySourceEffect' and len(args) == 3 and args[1].strip() == 'Duration.WhileOnStack' \
                 and args[2].strip() == 'true':
             return {'class': 'GainAbilitySourceEffect', 'ability': self.ability(args[0]), 'duration': 'WhileOnStack'}
-        # (the engine's enchanted-loses-all is unconditional)
-        if cls == 'ConditionalContinuousEffect' and args and 'LoseAllAbilitiesAttachedEffect' in args[0]:
-            raise Unsupported('conditional LoseAllAbilitiesAttachedEffect')
         # a static "prevent all damage that would be dealt to {this} during your turn" (Gideon Blackblade)
         if cls == 'ConditionalPreventionEffect' and len(args) == 3 \
                 and canonical(args[0].strip()) == 'new PreventAllDamageToSourceEffect(Duration.WhileOnBattlefield)' \
@@ -4777,7 +4841,8 @@ class Translator:
             return {'class': cls, 'amount': self.value('amount', args[0])}
         if cls == 'ExileTopXMayPlayUntilEffect' and len(args) in (2, 3) \
                 and args[-1].strip() in ('Duration.EndOfTurn', 'Duration.UntilEndOfYourNextTurn',
-                                         'Duration.UntilYourNextEndStep', 'Duration.WhileControlled'):
+                                         'Duration.UntilYourNextEndStep', 'Duration.WhileControlled',
+                                         'Duration.UntilEndCombatOfYourNextTurn'):
             return {'class': cls, 'amount': self.value('amount', args[0]),
                     'choose_one': len(args) == 3 and args[1].strip() == 'true',
                     'duration': args[-1].strip().split('.')[1]}
@@ -5164,9 +5229,13 @@ class Translator:
                 n = re.fullmatch(r'(\w+)Ability\.getInstance\(\)', a.strip())
                 # (menace without its reminder: its rule is "menace", Wingnut)
                 n = n or re.fullmatch(r'new (Menace)Ability\(false\)', a.strip())
-                if not n:
+                pn = re.fullmatch(r'ProtectionAbility\.from\(ObjectColor\.(WHITE|BLUE|BLACK|RED|GREEN)\)', a.strip())
+                if n:
+                    names.append(re.sub(r'(?<!^)([A-Z])', r' \1', n.group(1)).lower())
+                elif pn:
+                    names.append('protection from ' + pn.group(1).lower())
+                else:
                     raise Unsupported('choice of ' + a)
-                names.append(re.sub(r'(?<!^)([A-Z])', r' \1', n.group(1)).lower())
             return {'class': cls, 'abilities': abilities, 'names': names}
         if cls == 'ChooseCreatureEffect' and not args:
             return {'class': cls, 'filter': [{'p': 'type', 't': 'CREATURE'}, {'p': 'controller', 'who': 'you'},
@@ -5308,6 +5377,32 @@ class Translator:
                 and re.fullmatch(r'\d+', args[1].strip()):
             return {'class': 'SpellsCostReductionChosenCardTypeEffect', 'amount': int(args[1].strip()),
                     'you_only': len(args) == 3 and args[2].strip() == 'true'}
+        if cls == 'CantBeTargetedAllEffect' and len(args) == 3 and args[2].strip() == 'Duration.EndOfTurn':
+            return {'class': 'CantBeTargetedAllThisTurnEffect', 'filter': self.filter(args[0]),
+                    'source_filter': self.filter(args[1])}
+        if cls == 'DiscardCardYouChooseTargetEffect' and len(args) == 2 \
+                and re.fullmatch(r'\d+', args[0].strip()) and re.fullmatch(r'\d+', args[1].strip()):
+            return {'class': 'DiscardYouChooseFromRevealedEffect', 'choose': int(args[0].strip()),
+                    'reveal': int(args[1].strip())}
+        if cls == 'AttachEffect' and len(args) == 2 and args[0].strip().startswith('Outcome.'):
+            return {'class': 'AttachEffect'}
+        if cls == 'LoseAllAbilitiesAllEffect' and len(args) == 2 and args[1].strip() == 'Duration.WhileOnBattlefield':
+            return {'class': 'LoseAllAbilitiesAllStaticEffect', 'filter': self.filter(args[0])}
+        if cls == 'CantBeCounteredControlledEffect' and len(args) == 3 \
+                and args[2].strip() in ('Duration.EndOfTurn', 'Duration.WhileOnBattlefield'):
+            return {'class': 'CantBeCounteredBySourceControlledEffect', 'filter': self.filter(args[0]),
+                    'source_filter': self.filter(args[1]), 'duration': args[2].strip()[9:]}
+        if cls == 'CantBeBlockedByCreaturesAllEffect' and len(args) == 3 and args[2].strip() == 'Duration.EndOfTurn':
+            return {'class': 'CantBeBlockedByAllThisTurnEffect', 'attacker_filter': self.filter(args[0]),
+                    'blocker_filter': self.filter(args[1])}
+        if cls == 'SpellsCostModificationThatTargetSourceEffect' and len(args) == 3 \
+                and re.fullmatch(r'-?\d+', args[0].strip()) \
+                and args[2].strip() in ('TargetController.YOU', 'TargetController.ANY'):
+            return {'class': 'SpellsCostModTargetingSourceEffect', 'amount': int(args[0].strip()),
+                    'filter': self.filter(args[1]), 'who': TARGET_CONTROLLERS[args[2].strip()]}
+        if cls == 'ConditionalContinuousEffect' and len(args) == 4 and args[1].strip() != 'null':
+            return {'class': 'ConditionalOneShotEffect', 'effect': self.effect(args[0]),
+                    'otherwise': self.effect(args[1]), 'condition': self.condition(args[2])}
         if cls == 'LookLibraryTopCardTargetPlayerEffect' and len(args) == 3 and re.fullmatch(r'\d+', args[0].strip()) \
                 and args[1].strip() in ('true', 'false') and args[2].strip() in ('true', 'false'):
             return {'class': 'LookLibraryTopCardTargetPlayerEffect'}
@@ -5599,9 +5694,13 @@ class Translator:
             m = re.fullmatch(r'new CopyNextSpellDelayedTriggeredAbility\(([^,()]+|StaticFilters\.\w+)\)', canonical(args[0].strip()))
             if m:
                 f = m.group(1).strip()
+                try:
+                    msg = self.filter_message(f)
+                except Unsupported:
+                    msg = 'an instant or sorcery spell'
                 return {'class': 'CreateCopyNextSpellDelayedEffect', 'filter': self.filter(f),
                         'rule': 'When you next cast %s this turn, copy that spell. You may choose new targets for the '
-                                'copy.' % self.filter_message(f)}
+                                'copy.' % msg}
             # "sacrifice it at end of combat" (Mardu Blazebringer): decayed's delayed sacrifice, "At end of combat,
             # sacrifice {this}."
             if canonical(args[0].strip()) == 'new AtTheEndOfCombatDelayedTriggeredAbility(new SacrificeSourceEffect())':
@@ -5798,6 +5897,10 @@ class Translator:
         if cls == 'InfoEffect' and len(args) == 1 \
                 and re.fullmatch(r'DevotionCount\.[WUBRG]+\.getReminder\(\)', args[0].strip()):
             return {'class': cls}
+        if cls == 'GainAbilityAllEffect' and len(args) == 4 and re.fullmatch(r'[a-z]\w*', args[3].strip()) \
+                and args[3].strip() not in ('true', 'false'):
+            return {'class': cls, 'ability': self.ability(args[0]), 'duration': self.value('duration', args[1]),
+                    'filter': self.filter(args[2]), 'exclude_source': False}
         if cls == 'GainAbilityAllEffect' and len(args) == 4 and args[3].strip().startswith('"'):
             # (the text names the granted ability in quotes: a `LimitedTimesPerTurnActivatedAbility` without a rule of
             # its own takes it, joining concatenated Java strings: Dementia Sliver)
@@ -7158,6 +7261,13 @@ class Translator:
                 if re.fullmatch(r'"[^"]*"', a1):
                     return {'class': 'SimpleStaticAbility', 'java': 'SimpleStaticAbility',
                             'effects': [{'class': 'GainMiracleAllEffect', 'filter': filt, 'fixed_cost': a1[1:-1]}]}
+        # `new DynamicManaAbility(...).setCondition(cond)` (Urza's Workshop Metalcraft)
+        if (m := re.fullmatch(r'(new DynamicManaAbility\(.*\))\.setCondition\((.*)\)', self.strip_setters(expr), re.S)) \
+                and balanced(m.group(1)) and balanced('x(' + m.group(2) + ')'):
+            a = self.ability(m.group(1))
+            if a.get('class') == 'DynamicManaAbility':
+                a['condition'] = self.condition(m.group(2))
+                return a
         if re.fullmatch(r'PartnerVariantType\.\w+\.makeAbility\(\)', expr.strip()):
             return {'class': 'PartnerAbility', 'java': 'PartnerVariantAbility'}
         if re.fullmatch(r'RulebreakerAbility\.subtypeRuleBreaker\(SubType\.\w+\)', expr.strip()):
@@ -7299,7 +7409,7 @@ class Translator:
                 elif a.get('class') in KEYWORDS and len(a) == 1:
                     keywords.append(a)
                 elif a.get('class') in ('SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility',
-                                        'DynamicManaAbility') and not rest and not keywords and not effects \
+                                        'DynamicManaAbility', 'ManaAbility') and not rest and not keywords and not effects \
                         and pt is None:
                     # an activated level ability alone (Evendo, Waking Haven; Susur Secundi): gained while it has
                     # the counters, its rule the level's text after "STATION N+<br>" (`in_java_order`)
@@ -7309,7 +7419,7 @@ class Translator:
                                          'effect': {'class': 'GainAbilitySourceEffect', 'ability': a,
                                                     'duration': 'WhileOnBattlefield'}}]}
                 elif a.get('class') in ('SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility',
-                                        'DynamicManaAbility', 'TriggeredAbility', 'SimpleStaticAbility'):
+                                        'DynamicManaAbility', 'ManaAbility', 'TriggeredAbility', 'SimpleStaticAbility'):
                     a.pop('java', None)
                     effects.append({'class': 'GainAbilitySourceEffect', 'ability': a,
                                     'duration': 'WhileOnBattlefield'})
@@ -7580,7 +7690,7 @@ class Translator:
                     'cost': [self.cost(args[1])], 'limit': 4294967295, 'condition': self.condition(args[2])}
         # Mobilize N: whenever this attacks, N 1/1 red Warriors tapped and attacking, sacrificed at the next end step
         # (or a `DynamicValue` many, worked out as it attacks: Avenger of the Fallen)
-        if cls == 'MobilizeAbility' and len(args) == 1 and (args[0].strip().isdigit() or re.fullmatch(r'\w+', args[0].strip())):
+        if cls == 'MobilizeAbility' and len(args) == 1 and (args[0].strip().isdigit() or re.fullmatch(r'[\w.]+', args[0].strip())):
             a = self.ability('new AttacksTriggeredAbility(new CreateTokenEffect(new RedWarriorToken(),'
                              + args[0].strip() + ',true,true),false)')
             a['java'] = cls
@@ -8188,6 +8298,10 @@ class Translator:
         if cls == 'SimpleStaticAbility' and len(args) == 2 and args[0].strip() == 'Zone.STACK' \
                 and self.strip_setters(args[1]).startswith('SplitSecondAbility.getSplitSecondEffectWithCondition('):
             return {'class': 'SimpleStaticAbility', 'java': cls, 'effects': [{'class': 'SplitSecondIfKickedEffect'}]}
+        if cls == 'AnyColorCardInYourGraveyardManaAbility' and len(args) == 1:
+            return {'class': 'AnyColorGraveyardCardsManaAbility', 'java': cls, 'filter': self.filter(args[0])}
+        if cls == 'DevoidAbility' and len(args) == 1:
+            return {'class': 'DevoidAbility', 'java': cls}
         if cls == 'HexproofFromArtifactsCreaturesAndEnchantments' and not args:
             return {'class': 'HexproofFromAbility', 'java': cls, 'from': 'artifacts_creatures_enchantments'}
         if cls == 'ConspireAbility' and len(args) == 1 and args[0].strip().startswith('ConspireAbility.ConspireTargets.'):
@@ -8250,7 +8364,7 @@ class Translator:
                 e = self.effect(inner)
                 # a boost or ability grant the level adds: active while the class is at that level
                 if e.get('class') in ('BoostControlledEffect', 'LookAtTopCardOfLibraryAnyTimeEffect',
-                                      'GainAbilityControlledEffect'):
+                                      'GainAbilityControlledEffect', 'PlayAdditionalLandsControllerEffect'):
                     return {'class': 'SimpleStaticAbility', 'java': cls,
                             'effects': [{'class': 'ConditionalContinuousEffect', 'effect': e, 'condition': gate}]}
                 # a static handler the level adds (Fighter Class's equip cost reduction): read while the class is
@@ -8265,7 +8379,16 @@ class Translator:
                     raise Unsupported('class level effect ' + inner)
                 e['condition'] = gate
                 return {'class': 'SimpleStaticAbility', 'java': cls, 'effects': [e]}
-            a = self.ability(inner)
+            a = copy.deepcopy(self.vars[inner.strip()]) if isinstance(self.vars.get(inner.strip()), dict) else self.ability(inner)
+            if a.get('class') == 'SimpleStaticAbility' and a.get('effects'):
+                wrapped = []
+                for ef in a['effects']:
+                    if ef.get('class') == 'ConditionalContinuousEffect':
+                        wrapped.append({'class': 'ConditionalContinuousEffect', 'effect': ef['effect'],
+                                        'condition': {'c': 'and', 'xs': [gate, ef['condition']]}})
+                    else:
+                        wrapped.append({'class': 'ConditionalContinuousEffect', 'effect': ef, 'condition': gate})
+                return {'class': 'SimpleStaticAbility', 'java': cls, 'effects': wrapped}
             if a.get('class') != 'TriggeredAbility' or a.get('trigger_condition'):
                 raise Unsupported('class level ability ' + inner)
             a['trigger_condition'] = gate
@@ -8613,7 +8736,9 @@ class Translator:
         if cls == 'AnyColorManaAbility' and [a.strip() for a in args] == ['new TapSourceCost()']:
             return {'class': cls, 'java': cls}
         # "{T}: Add {G} for each …"
-        if cls == 'DynamicManaAbility' and len(args) == 3 and re.fullmatch(r'"[^"]*"(?:\s*\+\s*[\w.]+\(\))?', args[2].strip()):
+        if cls == 'DynamicManaAbility' and len(args) == 3 and (
+                re.fullmatch(r'"[^"]*"(?:\s*\+\s*[\w.]+\(\))?', args[2].strip())
+                or canonical(args[2]) in ('(String)null', 'null')):
             args = args[:2]
         if cls == 'DynamicManaAbility' and len(args) in (2, 3) \
                 and (n := re.fullmatch(r'Mana\.(White|Blue|Black|Red|Green|Colorless)Mana\(1\)', args[0].strip())):
@@ -9218,7 +9343,7 @@ class Translator:
                         else:
                             a['rule'] = 'Bushido'
                     elif a.get('class') == 'WardAbility' and a['effects'][0]['cost'][0]['class'] == 'ManaCost' \
-                            and len(split_args(arg[len('new WardAbility('):-1])) == 1:
+                            and len(split_args(arg[len('new WardAbility('):-1])) in (1, 2):
                         # `WardAbility.getRule` with its hint
                         c = a['effects'][0]['cost'][0]['cost']
                         a['rule'] = ('ward ' + c + ' <i>(Whenever this creature becomes the target of a spell or ability'
@@ -9905,9 +10030,10 @@ class Translator:
             return out({'e': ev}, args[1], flag(args[2]))
         if cls == 'TheRingTemptsYouChooseAnotherTriggeredAbility' and n in (1, 2):
             return out({'e': 'tempted_by_ring_choose_another'}, args[0], n == 2 and flag(args[1]))
-        if cls == 'SacrificeSourceTriggeredAbility' and n in (1, 2) and (n == 1 or args[1] in ('true', 'false')):
+        if cls == 'SacrificeSourceTriggeredAbility' and n in (1, 2, 3) \
+                and (n == 1 or args[1] in ('true', 'false')) and (n < 3 or args[2] in ('true', 'false')):
             return out({'e': 'sacrificed', 'filter': [{'p': 'not', 'x': {'p': 'another'}}], 'who': 'you'}, args[0],
-                       n == 2 and flag(args[1]))
+                       n >= 2 and flag(args[1]), n == 3 and flag(args[2]))
         if cls == 'SacrificePermanentTriggeredAbility':
             # from its card in its owner's graveyard (Curious Cadaver)
             if n == 6 and args[0] == 'Zone.GRAVEYARD' and args[4] == 'SetTargetPointer.NONE':
@@ -10643,8 +10769,12 @@ class Translator:
             filt = self.filter(args[3]) if n == 4 else []
             return out({'e': 'discards_one_or_more', 'filter': filt}, args[1] if n == 4 else args[0],
                        n > 1 and flag(args[2] if n == 4 else args[1]))
-        if cls == 'FirstSpellOpponentsTurnTriggeredAbility' and n == 2:
-            return out({'e': 'first_spell_opponents_turn'}, args[0], flag(args[1]))
+        if cls == 'FirstSpellOpponentsTurnTriggeredAbility' and n in (2, 3) \
+                and (n == 2 or args[2] == 'SetTargetPointer.PLAYER'):
+            a = out({'e': 'first_spell_opponents_turn'}, args[0], flag(args[1]))
+            if n == 3:
+                a['set_target_pointer_player'] = True
+            return a
         # "when this dies, return it …": its target is the card in the graveyard
         if cls == 'DiesSourceTriggeredAbility' and n == 3 and args[2] in ('SetTargetPointer.CARD', 'SetTargetPointer.NONE'):
             return out({'e': 'dies'}, args[0], flag(args[1]), args[2] == 'SetTargetPointer.CARD')
@@ -11264,6 +11394,9 @@ class Translator:
             self.vars[var] = obj
             return
         cls = obj[0]
+        # a `Token` local (`Token token = new SoldierToken();`): read where it's used
+        if cls.endswith('Token') and cls != 'CreatureToken':
+            return
         # a `CreatureToken` local (`CreatureToken token = new CreatureToken(…).withColor("G")`): read where it's used
         if cls == 'CreatureToken':
             try:
@@ -12390,8 +12523,6 @@ def static_type_changes(card):
                 x['effect'] = {'class': 'BecomesCreatureSourceEffect', 'retain': True, 'duration': 'WhileOnBattlefield',
                                'token': {'name': '', 'types': ['CREATURE'], 'subtypes': [], 'colors': [],
                                          'power': card['power'], 'toughness': card['toughness'], 'abilities': []}}
-            if static and x.get('class') == 'AddCardTypeSourceEffect' and x.get('duration') == 'WhileOnBattlefield':
-                raise Unsupported('static AddCardTypeSourceEffect')
             for v in x.values():
                 walk(v, static)
         elif isinstance(x, list):
@@ -12433,6 +12564,8 @@ def mode_expr(t, arg):
         arg, paw_print = n.group(1).strip(), int(n.group(2))
     if (n := re.fullmatch(r'(.*)\.withCost\((.*)\)', arg, re.S)) and split_args(n.group(2)) == [n.group(2).strip()]:
         arg, cost = n.group(1).strip(), mode_cost(n.group(2))
+    while (n := re.fullmatch(r'(.*)\.(?:withFlavorWord|setModeTag)\("[^"]*"\)', arg, re.S)):
+        arg = n.group(1).strip()
     while True:
         n = re.fullmatch(r'(new Mode\(.*\))\s*\.add(Target|Effect)\((.*)\)', arg, re.S)
         # (the mode's own `addEffect`, not one inside its effect: Lord Skitter's Butcher's
@@ -13518,6 +13651,11 @@ def ability_statement(t, st, added):
                           'costs': [{'class': 'ManaCost', 'cost': mc}], 'condition': {'c': 'freerunning'},
                           'rule': f'Freerunning {mc}, you may pay {mc} rather than pay this spell\'s mana cost'})
             return True
+        if (e := re.fullmatch(r'new FreerunningAbility\((new .*)\)', ','.join(args).strip(), re.S)):
+            added.append({'class': 'AlternativeCostSourceAbility', 'java': 'FreerunningAbility',
+                          'costs': [t.cost(e.group(1))], 'condition': {'c': 'freerunning'},
+                          'rule': 'Freerunning'})
+            return True
         if (e := re.fullmatch(r'new ProwlAbility\("((?:\{[^"]*\})+)"\)', ','.join(args).strip())):
             mc = e.group(1)
             added.append({'class': 'AlternativeCostSourceAbility', 'java': 'ProwlAbility',
@@ -13905,14 +14043,14 @@ def in_java_order(java_abilities, added):
 def card_values(source):
     """`DynamicValue` fields (`private static final DynamicValue xValue = new …;`) -> their texts, by name"""
     return {m.group(1): canonical(m.group(2))
-            for m in re.finditer(r'static final \w*(?:Value|Count) (\w+)\s*=\s*(.*?);', source, re.S)}
+            for m in re.finditer(r'(?:static final|final static|static) \w*(?:Value|Count) (\w+)\s*=\s*(.*?);', source, re.S)}
 
 
 def card_conditions(source):
     """condition fields (`private static final Condition condition = new …;`) -> their texts, by name"""
     # (a line comment inside one is left out: Mind Meanderer's "// Jace subtype is only valid on a Planeswalker")
     return {m.group(1): canonical(re.sub(r'//[^\n"]*\n', '\n', m.group(2)))
-            for m in re.finditer(r'static final \w*Condition (\w+)\s*=\s*(.*?);', source, re.S)}
+            for m in re.finditer(r'(?:static final|final static|static) \w*Condition (\w+)\s*=\s*(.*?);', source, re.S)}
 
 
 def split_statements(text):
@@ -14048,6 +14186,8 @@ def token(cls):
         elif re.fullmatch(r'(?:this\.)?addAbility\(new ChangelingAbility\(\)\)', st):
             out['all_creature_types'] = True
             added.append({'class': 'ChangelingAbility'})
+        elif (n := re.fullmatch(r'(?:this\.)?abilities\.add\((\w+)\.getInstance\(\)\)', st)) and n.group(1) in KEYWORDS:
+            added.append({'class': n.group(1)})
         elif not ability_statement(t, st, added):
             raise Unsupported('token statement ' + st)
     if added:
@@ -14519,6 +14659,8 @@ def granted_keyword_rule(g):
     """the `getRule` of a keyword ability the transpiler wrote as an engine ability, given by an effect (Java's
     granted keyword keeps its own text); None for another ability"""
     java, effects = g.get('java'), g.get('effects', [])
+    if java == 'MobilizeAbility':
+        return 'Mobilize X'
     amount = effects[0].get('amount') if len(effects) == 1 else None
     if java == 'FirebendingAbility' and isinstance(amount, int):
         return ('firebending %d <i>(Whenever this creature attacks, add %s. This mana lasts until end of combat.)</i>'
@@ -14599,6 +14741,8 @@ def granted_rules(card):
             return
         # the nth granted ability without a text of the rule's: its nth quoted part (Swashbuckler's Whip's two)
         quotes = list(re.finditer(r'"([^"]*)"', rule or ''))
+        if not quotes:
+            quotes = list(re.finditer(r"(?:^|[\s\"])'([^']*:[^']*)'", rule or ''))
         quoted = quotes[nth] if nth < len(quotes) else (quotes[0] if quotes else None)
         cost = [c.get('cost') for x in g.get('effects', []) for c in x.get('cost', [])
                 if isinstance(c, dict) and c.get('class') == 'ManaCost']

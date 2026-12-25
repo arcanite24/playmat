@@ -409,6 +409,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 p.instants_sorceries_cast = 0;
                 p.sacrificed = 0;
                 p.expended = 0;
+                p.energy_spent_this_turn = 0;
                 p.lands_entered = 0;
                 p.nonlands_entered = 0;
                 p.descended = 0;
@@ -422,6 +423,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             game.max_hand_mods.retain(|(_, _, _, s)| *s != active);
             game.enter_tapped_until_turn.retain(|(s, ..)| *s != active);
             game.cant_attack_you_until_turn.retain(|(s, ..)| *s != active);
+            game.cost_increases_until_turn.retain(|(s, ..)| *s != active);
             game.player_abilities_until_next_turn.retain(|(s, _, _)| *s != active);
             game.goaded.retain(|(_, _, goader)| *goader != active);
             game.attacks_if_able_next.retain(|(s, _, _)| *s != active);
@@ -3972,6 +3974,13 @@ fn top_of_library_permits(game: &Game, seat: Seat, id: ObjId, face: &CardDef) ->
         }
         false
     });
+    for (e, you, src) in &game.eot_effects {
+        if let EffectDef::PlayFromTopOfLibraryThisTurnEffect { filter } = e {
+            if *you == seat && face_matches(game, filter, seat, *src, id, face) && !out.iter().any(|(s, _)| s == src) {
+                out.push((*src, false));
+            }
+        }
+    }
     out
 }
 
@@ -4758,6 +4767,13 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                         }
                         (i, m, a.mana_kind())
                     }
+                    AbilityDef::AnyColorGraveyardCardsManaAbility { filter, .. } => {
+                        let mut m = Mana::default();
+                        for c in colors_in_graveyard(game, seat, *id, filter) {
+                            m.colored[c.index()] = 1;
+                        }
+                        (i, m, a.mana_kind())
+                    }
                     // its handler's `getNetMana`
                     AbilityDef::CardManaAbility { handler, args, filters, .. } => {
                         let cx = cards::ManaCx { seat, source: *id, args, filters, unpaid: &ManaCost::default() };
@@ -5418,6 +5434,20 @@ fn colors_among(game: &Game, seat: Seat, source: ObjId, filter: &crate::card::Fi
         for c in game.colors(o) {
             if !out.contains(&c) {
                 out.push(c);
+            }
+        }
+    }
+    out
+}
+
+fn colors_in_graveyard(game: &Game, seat: Seat, source: ObjId, filter: &crate::card::Filter) -> Vec<Color> {
+    let mut out = Vec::new();
+    for &c_id in game.player(seat).graveyard.iter() {
+        if game.filter_matches(filter, seat, Some(source), c_id) {
+            for c in game.colors(c_id) {
+                if !out.contains(&c) {
+                    out.push(c);
+                }
             }
         }
     }
@@ -9100,6 +9130,23 @@ fn modified_cost_of_inner(
                             reduce += *amount;
                         }
                     }
+                    if let EffectDef::SpellsCostModTargetingSourceEffect { amount, filter, who } = e {
+                        let targets_src = game.stack.last().is_some_and(|st| {
+                            st.card == id
+                                && st.ability.is_none()
+                                && st.targets.iter().flatten().any(|t| *t == Target::Obj(*src))
+                        });
+                        if targets_src
+                            && Game::whose(who, s.controller, seat)
+                            && face_matches(game, filter, seat, *src, id, face)
+                        {
+                            if *amount < 0 {
+                                reduce += (-*amount) as u32;
+                            } else {
+                                cost.generic += *amount as u32;
+                            }
+                        }
+                    }
                     if let EffectDef::SpellsCostReductionControllerEffect {
                         amount,
                         filter,
@@ -9141,6 +9188,11 @@ fn modified_cost_of_inner(
         }
     }
     // static handlers' (`card_statics.rs`), each kind after the engine's own
+    for (you, amount, filter, who, src) in &game.cost_increases_until_turn {
+        if Game::whose(who, *you, seat) && face_matches(game, filter, *you, *src, id, face) {
+            cost.generic += *amount;
+        }
+    }
     let of = cards::CostCx { seat, card: id, face, ability: None };
     cards::change_cost(game, cards::CostKind::Increase, &of, &mut cost);
     // its own increases (a condition that only works on the stack doesn't count while checking what's playable)
@@ -12648,6 +12700,13 @@ fn cant_be_countered(game: &Game, spell: ObjId) -> bool {
         EffectDef::CantBeCounteredControlledEffect { filter, .. } => {
             Some(*you) == controller && game.filter_matches(filter, *you, Some(*src), spell)
         }
+        EffectDef::CantBeCounteredBySourceControlledEffect { filter, source_filter, .. } => {
+            Some(*you) == controller
+                && game.filter_matches(filter, *you, Some(*src), spell)
+                && game.resolving_item.as_ref().is_some_and(|ri| {
+                    ri.ability.is_none() && game.filter_matches(source_filter, *you, Some(*src), ri.card)
+                })
+        }
         _ => false,
     });
     // Lier, Disciple of the Drowned's "spells can't be countered"
@@ -13199,6 +13258,15 @@ fn targetable(game: &Game, seat: Seat, id: ObjId, src: Option<ObjId>) -> bool {
 /// Checks `CantBeTargetedAttachedEffect` on Auras/Equipment attached to `id`.
 fn cant_be_targeted_attached(game: &Game, seat: Seat, id: ObjId, src: Option<ObjId>) -> bool {
     let Some(s) = src else { return false };
+    if game.eot_effects.iter().any(|(e, you, esrc)| match e {
+        EffectDef::CantBeTargetedAllThisTurnEffect { filter, source_filter } => {
+            game.filter_matches(filter, *you, Some(*esrc), id)
+                && game.filter_matches(source_filter, *you, Some(*esrc), s)
+        }
+        _ => false,
+    }) {
+        return true;
+    }
     game.battlefield.iter().any(|&att| {
         if game.attached(att) != Some(id) {
             return false;
@@ -13349,12 +13417,16 @@ fn energy(game: &Game, seat: Seat) -> i32 {
 /// Gives a player energy counters, or takes them (a negative amount); getting one or more fires "whenever you get
 /// one or more {E}" (`COUNTERS_ADDED`)
 fn add_energy(game: &mut Game, seat: Seat, n: i32) {
+    let before = energy(game, seat).max(0);
     let counters = &mut game.player_mut(seat).counters;
     match counters.iter_mut().find(|(c, _)| c == "energy") {
         Some((_, k)) => *k += n,
         None => counters.push(("energy".to_string(), n)),
     }
     counters.retain(|(_, k)| *k != 0);
+    if n < 0 {
+        game.player_mut(seat).energy_spent_this_turn += (-n).min(before);
+    }
     if n > 0 {
         let fired =
             game.triggers(game.trigger_sources(), |_, _, you, t| matches!(t, Trigger::YouGetEnergy) && you == seat);
@@ -14378,6 +14450,14 @@ fn activate_mana_paying(
     // Mox Amber: one of the colors among them (`AnyColorPermanentTypesManaEffect.produceMana`); none, no mana
     if let AbilityDef::AnyColorPermanentTypesManaAbility { filter, .. } = def.abilities[i].clone() {
         let allowed = colors_among(game, seat, id, &filter);
+        m = Mana::default();
+        if !allowed.is_empty() {
+            let Some(c) = color_among(game, d, seat, choosing, &allowed) else { return false };
+            m = Mana::of(c, 1);
+        }
+    }
+    if let AbilityDef::AnyColorGraveyardCardsManaAbility { filter, .. } = def.abilities[i].clone() {
+        let allowed = colors_in_graveyard(game, seat, id, &filter);
         m = Mana::default();
         if !allowed.is_empty() {
             let Some(c) = color_among(game, d, seat, choosing, &allowed) else { return false };
@@ -15918,18 +15998,54 @@ fn refresh_control(game: &mut Game) {
 /// `LoseAllAbilitiesAttachedEffect`: what an Aura with it is attached to loses all abilities until the Aura leaves
 /// (`lose_all_abilities`)
 fn enchanted_loses_all(game: &mut Game) {
+    let aura_loses = |g: &Game, src: ObjId| -> bool {
+        let s = g.obj(src);
+        s.zone == Zone::Battlefield
+            && s.def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
+                    EffectDef::LoseAllAbilitiesAttachedEffect => true,
+                    EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                        matches!(**effect, EffectDef::LoseAllAbilitiesAttachedEffect)
+                            && g.condition_holds(Some(condition), s.controller, src)
+                    }
+                    _ => false,
+                }),
+                _ => false,
+            })
+    };
+    let mut restore = Vec::new();
+    for id in game.battlefield.iter() {
+        let o = game.obj(*id);
+        if let Some((src, zcc, _)) = &o.lost_abilities {
+            let s = game.obj(*src);
+            let has_cond_lose = s.def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| {
+                    matches!(e, EffectDef::ConditionalContinuousEffect { effect, .. }
+                        if matches!(**effect, EffectDef::LoseAllAbilitiesAttachedEffect))
+                }),
+                _ => false,
+            });
+            if has_cond_lose
+                && (s.zone != Zone::Battlefield
+                    || s.zcc != *zcc
+                    || game.attached(*src) != Some(*id)
+                    || !aura_loses(game, *src))
+            {
+                restore.push(*id);
+            }
+        }
+    }
+    for id in restore {
+        if let Some((_, _, old)) = game.obj_mut(id).lost_abilities.take() {
+            game.obj_mut(id).def = old;
+        }
+    }
     let mut lose = Vec::new();
     for src in game.battlefield.iter() {
-        let s = game.obj(*src);
-        let loses = s.def.abilities.iter().any(|a| match a {
-            AbilityDef::SimpleStaticAbility { effects, .. } => {
-                effects.iter().any(|e| matches!(e, EffectDef::LoseAllAbilitiesAttachedEffect))
-            }
-            _ => false,
-        });
-        if !loses {
+        if !aura_loses(game, *src) {
             continue;
         }
+        let s = game.obj(*src);
         if let Some(t) = game.attached(*src).filter(|t| {
             let o = game.obj(*t);
             o.zone == Zone::Battlefield && o.lost_abilities.is_none()
@@ -21413,6 +21529,9 @@ fn apply_each_effect(
             | EffectDef::IncreaseDevotionEffect
             | EffectDef::SpellsCostReductionChosenCardTypeEffect { .. }
             | EffectDef::SpellsCostReductionAllEffect { .. }
+            | EffectDef::LoseAllAbilitiesAllStaticEffect { .. }
+            | EffectDef::SpellsCostModTargetingSourceEffect { .. }
+            | EffectDef::CantAttackUnlessPaysCostSourceEffect { .. }
             | EffectDef::PlayerCanOnlyAttackInDirectionRestrictionEffect
             | EffectDef::MustBeBlockedByFilterAttachedEffect { .. }
             | EffectDef::AddForetellToHandEffect
@@ -22591,6 +22710,141 @@ fn apply_each_effect(
                 }
                 let revealed: Vec<ObjId> =
                     revealed.into_iter().filter(|c| game.obj(*c).zone == Zone::Library).collect();
+                if !put_on_library(game, d, controller, &revealed, false, false) {
+                    return;
+                }
+            }
+            EffectDef::CantBeTargetedAllThisTurnEffect { filter, source_filter } => {
+                game.eot_effects.push((
+                    EffectDef::CantBeTargetedAllThisTurnEffect {
+                        filter: filter.clone(),
+                        source_filter: source_filter.clone(),
+                    },
+                    controller,
+                    source.0,
+                ));
+            }
+            EffectDef::PlayFromTopOfLibraryThisTurnEffect { filter } => {
+                game.eot_effects.push((
+                    EffectDef::PlayFromTopOfLibraryThisTurnEffect { filter: filter.clone() },
+                    controller,
+                    source.0,
+                ));
+            }
+            EffectDef::SpellsCostIncreasingUntilYourNextTurnEffect { amount, filter, who } => {
+                game.cost_increases_until_turn.push((controller, *amount, filter.clone(), who.clone(), source.0));
+            }
+            EffectDef::DiscardYouChooseFromRevealedEffect { reveal, choose } => {
+                if let Some(Target::Player(p)) = legal.first().and_then(|ts| ts.first()).copied() {
+                    let hand = game.player(p).hand.clone();
+                    let revealed = if hand.len() <= *reveal {
+                        hand
+                    } else {
+                        let Some(picked) =
+                            choose_cards(game, d, p, &hand, &hand, *reveal, *reveal, "reveal from your hand")
+                        else {
+                            return;
+                        };
+                        picked
+                    };
+                    let n = (*choose).min(revealed.len());
+                    if n > 0 {
+                        let to_discard = if revealed.len() <= n {
+                            revealed
+                        } else {
+                            let Some(picked) =
+                                choose_cards(game, d, controller, &revealed, &revealed, n, n, "discard")
+                            else {
+                                return;
+                            };
+                            picked
+                        };
+                        for c in to_discard {
+                            if game.obj(c).zone == Zone::Hand {
+                                discard_card(game, p, c);
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::PreventAllDamageByChosenEffect { filter } => {
+                let can: Vec<ObjId> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .chain(game.stack.iter().filter(|s| s.ability.is_none()).map(|s| s.card))
+                    .filter(|c| game.filter_matches(filter, controller, Some(source.0), *c))
+                    .collect();
+                if can.is_empty() {
+                    continue;
+                }
+                let Some(chosen) = choose_cards(game, d, controller, &can, &can, 1, 1, "source of your choice") else {
+                    return;
+                };
+                let turn = game.turn;
+                game.prevent_all_from.retain(|(_, _, t)| *t == turn);
+                for c in chosen {
+                    let zcc = game.obj(c).zcc;
+                    game.prevent_all_from.push((c, zcc, turn));
+                }
+            }
+            EffectDef::CantBeCounteredBySourceControlledEffect { filter, source_filter, duration } => {
+                if *duration == Duration::EndOfTurn {
+                    game.eot_effects.push((
+                        EffectDef::CantBeCounteredBySourceControlledEffect {
+                            filter: filter.clone(),
+                            source_filter: source_filter.clone(),
+                            duration: *duration,
+                        },
+                        controller,
+                        source.0,
+                    ));
+                }
+            }
+            EffectDef::CantBeBlockedByAllThisTurnEffect { attacker_filter, blocker_filter } => {
+                game.eot_effects.push((
+                    EffectDef::CantBeBlockedByAllThisTurnEffect {
+                        attacker_filter: attacker_filter.clone(),
+                        blocker_filter: blocker_filter.clone(),
+                    },
+                    controller,
+                    source.0,
+                ));
+            }
+            EffectDef::TapSourceUnlessPaysCostEffect { cost } => {
+                if game.obj(source.0).zone == Zone::Battlefield && game.obj(source.0).zcc == source.1 {
+                    match pay_unless(game, d, controller, source.0, std::slice::from_ref(cost.as_ref()), None) {
+                        Some(true) => {}
+                        Some(false) => tap(game, source.0),
+                        None => return,
+                    }
+                }
+            }
+            EffectDef::RevealUntilToBattlefieldEffect { filter, tapped_and_attacking } => {
+                let mut revealed = Vec::new();
+                let mut hit = None;
+                for c in game.player(controller).library.clone() {
+                    if game.filter_matches(filter, controller, Some(source.0), c) {
+                        hit = Some(c);
+                        break;
+                    }
+                    revealed.push(c);
+                }
+                if let Some(c) = hit {
+                    enter_battlefield(game, d, c, controller, false);
+                    if d.stopped() {
+                        return;
+                    }
+                    if *tapped_and_attacking && game.obj(c).zone == Zone::Battlefield {
+                        game.obj_mut(c).tapped = true;
+                        let def_seat = game.obj(source.0).attacking.or_else(|| {
+                            game.attackable_opponents(controller).into_iter().next()
+                        });
+                        if let Some(ds) = def_seat {
+                            game.obj_mut(c).attacking = Some(ds);
+                        }
+                    }
+                }
                 if !put_on_library(game, d, controller, &revealed, false, false) {
                     return;
                 }
@@ -32325,6 +32579,13 @@ fn deal_damage_with(
             }
         }
     }
+    // "prevent all damage a source of your choice would deal this turn" (`Burrenton Forge-Tender`)
+    if !no_prevent {
+        let (zcc, turn) = (game.obj(source).zcc, game.turn);
+        if game.prevent_all_from.contains(&(source, zcc, turn)) {
+            return 0;
+        }
+    }
     // "prevent all combat damage a source of your choice would deal this turn" (Ajani's Aid)
     if combat && !no_prevent {
         let (zcc, turn) = (game.obj(source).zcc, game.turn);
@@ -33677,6 +33938,7 @@ fn form_bands(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
 enum AttackTax {
     Mana(String),
     Life(i32),
+    Cost(Box<CostDef>),
 }
 
 /// The costs to attack `defender` (or its planeswalker `pw`) with `id`: `CantAttackYouUnlessPayAllEffect`s of the
@@ -33729,6 +33991,11 @@ fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>
                 out.push(AttackTax::Mana(cost.clone()));
             }
         }
+        if let EffectDef::CantAttackUnlessPaysCostSourceEffect { cost } = e {
+            if src == id {
+                out.push(AttackTax::Cost(cost.clone()));
+            }
+        }
         false
     });
     for (you, cost, life, planeswalkers, only_planeswalkers, filter, src) in &game.attack_taxes_until_your_next_turn {
@@ -33775,6 +34042,16 @@ fn pay_attack_taxes(
                     return Some(false);
                 }
                 lose_life(game, seat, amount);
+            }
+            AttackTax::Cost(cost) => {
+                if !can_pay_cost(game, seat, id, &cost) {
+                    return Some(false);
+                }
+                match pay_unless(game, d, seat, id, std::slice::from_ref(cost.as_ref()), None) {
+                    Some(true) => {}
+                    Some(false) => return Some(false),
+                    None => return None,
+                }
             }
             AttackTax::Mana(cost) => {
                 let mana = ability_mana_cost(&[CostDef::ManaCost { cost }]);
@@ -34097,6 +34374,10 @@ pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
         || game.eot_effects.iter().any(|(e, c, src)| match e {
             EffectDef::CantBeBlockedByAllSourceThisCombatEffect { filter } => {
                 *src == attacker && game.filter_matches(filter, *c, Some(*src), blocker)
+            }
+            EffectDef::CantBeBlockedByAllThisTurnEffect { attacker_filter, blocker_filter } => {
+                game.filter_matches(attacker_filter, *c, Some(*src), attacker)
+                    && game.filter_matches(blocker_filter, *c, Some(*src), blocker)
             }
             _ => false,
         })
