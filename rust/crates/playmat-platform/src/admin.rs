@@ -402,14 +402,13 @@ impl AdminStores {
                 None => json!({}),
             }),
             "adminStaff" => {
-                // `accounts` is XMAGE_AUTH, which the console's connection doesn't show
-                if caller.admin {
-                    return Err(Stop::Decline);
-                }
                 self.require(caller, db, Role::Owner).await?;
                 let rows = sqlx::query("SELECT * FROM `admin_staff` ORDER BY `name` ").fetch_all(&mut *db).await?;
                 let members: Vec<Value> = rows.iter().map(staff_json).collect();
-                Ok(json!({"owner": self.owner, "members": members, "accounts": true}))
+                let accounts = std::env::var("XMAGE_AUTH")
+                    .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1" | "on" | "yes"))
+                    .unwrap_or(!caller.admin);
+                Ok(json!({"owner": self.owner, "members": members, "accounts": accounts}))
             }
             "adminAudit" => {
                 self.require(caller, db, Role::Moderator).await?;
@@ -1115,6 +1114,8 @@ mod tests {
         let staff = result(stores.call(&caller("boss"), &request("adminStaff", json!([])), true).await);
         assert_eq!(staff["owner"], "Boss");
         assert_eq!(staff["members"][0]["key"], "mod");
+        let console_staff = result(stores.call(&console(), &request("adminStaff", json!([])), true).await);
+        assert_eq!(console_staff["owner"], "Boss");
         std::fs::remove_dir_all(dir).ok();
     }
 

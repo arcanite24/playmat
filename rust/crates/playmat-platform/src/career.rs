@@ -399,7 +399,7 @@ impl AdminStores {
                 // `CareerLadder.nemesis`: Java's solo.db keeps it under the name as signed in
                 let nemesis = match &self.solo {
                     Some(solo) => nemesis(solo, caller.user.as_deref().unwrap_or_default()).await?,
-                    None => return Err(Stop::Decline),
+                    None => None,
                 };
                 opponents(roster, &wins, nemesis.as_deref()).ok_or(Stop::Decline)
             }
@@ -1407,10 +1407,11 @@ pub(crate) fn opponents(
 }
 
 pub(crate) async fn career_user(caller: &Caller, admin: &mut SqliteConnection) -> Result<String, Stop> {
-    // without accounts Java says there's no Career; names outside ASCII lower differently in Rust
-    let (true, false, Some(user)) = (caller.account, caller.admin, &caller.user) else { return Err(Stop::Decline) };
-    if !user.is_ascii() || std::env::var("XMAGE_CAREER").is_ok_and(|v| v.trim().eq_ignore_ascii_case("off")) {
-        return Err(Stop::Decline);
+    let (true, false, Some(user)) = (caller.account, caller.admin, &caller.user) else {
+        return Err(Stop::Error(NOT_AUTHORIZED, "Sign in with a player account to use Career".into()));
+    };
+    if std::env::var("XMAGE_CAREER").is_ok_and(|v| v.trim().eq_ignore_ascii_case("off")) {
+        return Err(Stop::Error(NOT_AUTHORIZED, "This server doesn't offer Career".into()));
     }
     let setting: Option<Option<String>> = sqlx::query_scalar("SELECT `value` FROM `admin_setting` WHERE `name` = ?")
         .bind("runtime.career")
@@ -2006,5 +2007,27 @@ mod tests {
             Some(json!({"name": "Mono red", "cards": []}))
         );
         assert!(matches!(stored(Some("{".into())), Err(Stop::Decline)));
+    }
+
+    #[tokio::test]
+    async fn non_ascii_username_works_in_career() {
+        let dir = std::env::temp_dir().join(format!("playmat-career-unicode-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut admin = SqliteConnectOptions::new()
+            .filename(dir.join("web_admin.db"))
+            .create_if_missing(true)
+            .connect()
+            .await
+            .unwrap();
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS `admin_setting` (`name` VARCHAR, `value` VARCHAR, `changedBy` VARCHAR, `changedAt` BIGINT, PRIMARY KEY (`name`))",
+        )
+        .execute(&mut admin)
+        .await
+        .unwrap();
+        let rene = Caller { user: Some("René".into()), account: true, ..Caller::default() };
+        let key = career_user(&rene, &mut admin).await.unwrap();
+        assert_eq!(key, "rené");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

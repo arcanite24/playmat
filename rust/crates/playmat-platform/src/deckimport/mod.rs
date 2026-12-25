@@ -345,7 +345,11 @@ impl DeckImports {
             Some(Err((reason, message))) => {
                 Outcome::Error { code: DECK_IMPORT_FAILED, message, data: Some(json!({"reason": reason.wire_name()})) }
             }
-            None => Outcome::Declined,
+            None => Outcome::Error {
+                code: DECK_IMPORT_FAILED,
+                message: "Not a deck link the server reads".into(),
+                data: Some(json!({"reason": Reason::Unsupported.wire_name()})),
+            },
         }
     }
 
@@ -569,7 +573,7 @@ mod tests {
             "https://archidekt.com/decks/1#a#b",
             "https://archidekt.com/decks/é",
         ] {
-            assert_eq!(imports.import(unsure, "s").await, Outcome::Declined, "{unsure}");
+            assert_eq!(reason(&imports.import(unsure, "s").await).as_deref(), Some("unsupported"), "{unsure}");
         }
         let long = format!("https://archidekt.com/decks/1?{}", "a".repeat(2048));
         assert_eq!(reason(&imports.import(&long, "s").await).as_deref(), Some("unsupported"));

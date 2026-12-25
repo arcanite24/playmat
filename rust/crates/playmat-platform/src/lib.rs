@@ -561,9 +561,11 @@ impl Handlers for Platform {
         match request.method.as_str() {
             "deckImportSources" => return Outcome::Result(self.imports.sources()),
             "deckImportFromUrl" => {
-                // a session call: before login, Java says so
-                let (Some(_), Some(Value::String(link))) = (&caller.user, request.params.first()) else {
-                    return Outcome::Declined;
+                if caller.user.is_none() {
+                    return Outcome::error(playmat_protocol::jsonrpc::NOT_AUTHORIZED, "Not connected. Log in first");
+                }
+                let Some(Value::String(link)) = request.params.first() else {
+                    return Outcome::error(INVALID_PARAMS, "Parameter 1 (url) must be a string");
                 };
                 return self.imports.import(link, &caller.connection.to_string()).await;
             }
@@ -586,15 +588,13 @@ impl Handlers for Platform {
                 catalog.lookup(&entries).await.map(Value::Array)
             }
             "deckValidate" => {
-                // `call.string(0)`, `call.object(1, DeckCardLists.class)`: anything unusual is left to Java's messages
                 let (Some(Value::String(deck_type)), Some(deck @ Value::Object(_))) =
                     (request.params.first(), request.params.get(1))
                 else {
-                    return Outcome::Declined;
+                    return Outcome::error(INVALID_PARAMS, "deckValidate requires (deckType: string, deck: object)");
                 };
                 match catalog.validate(deck_type, deck).await {
-                    Ok(Ok(Some(result))) => Ok(result),
-                    Ok(Ok(None)) => return Outcome::Declined,
+                    Ok(Ok(result)) => Ok(result),
                     Ok(Err(message)) => return Outcome::error(INVALID_PARAMS, message),
                     Err(e) => Err(e),
                 }
@@ -608,8 +608,9 @@ impl Handlers for Platform {
                     Some(criteria) => criteria,
                 };
                 match catalog.search(criteria, request.params.get(1)).await {
-                    Ok(None) => return Outcome::Declined,
-                    other => other.map(|views| Value::Array(views.unwrap_or_default())),
+                    Ok(Ok(views)) => Ok(Value::Array(views)),
+                    Ok(Err(message)) => return Outcome::error(INVALID_PARAMS, message),
+                    Err(e) => Err(e),
                 }
             }
             _ => return Outcome::error(playmat_protocol::jsonrpc::METHOD_NOT_FOUND, "Not a platform method"),
