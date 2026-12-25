@@ -226,6 +226,10 @@ pub struct Obj {
     pub zone: Zone,
     pub tapped: bool,
     pub damage: i32,
+    /// number of creatures devoured as this entered the battlefield (`DevouredCreaturesCount`)
+    pub devoured: i32,
+    /// creatures tapped to convoke this spell (`ConvokedSourcePredicate`, `ConvokedSourceCount`)
+    pub convoked: Vec<ObjId>,
     pub counters: Vec<(String, i32)>,
     /// its counters as it last left the battlefield
     pub lki_counters: Vec<(String, i32)>,
@@ -698,6 +702,8 @@ pub struct Player {
     /// the maximum hand size reduced by this for the rest of the game (`MaximumHandSizeControllerEffect(n,
     /// Duration.EndOfGame, REDUCE)`: Inspired Idea)
     pub max_hand_reduction: u32,
+    /// number of upcoming draw steps this player must skip (`SkipNextDrawStepControllerEffect`)
+    pub skip_next_draws: u32,
     /// declared an attacker this turn (`PlayerAttackedWatcher`)
     pub attacked: bool,
     /// the attackers declared this turn, over every combat (`PlayerAttackedWatcher.getNumberOfAttackersCurrentTurn`)
@@ -1244,6 +1250,19 @@ pub struct ModePrompt {
     pub paws_used: u32,
 }
 
+/// A spell that resolved with Epic (`EpicEffect`): copied at the beginning of each of its controller's upkeeps,
+/// preserving original targets, X, and modes.
+#[derive(Clone, Debug)]
+pub struct EpicSpell {
+    pub controller: Seat,
+    pub card: ObjId,
+    pub zcc: u32,
+    pub targets: Vec<Vec<Target>>,
+    pub target_zcc: Vec<Vec<u32>>,
+    pub x: i32,
+    pub modes: Vec<usize>,
+}
+
 /// Transient progress for an open `Query::Target` or `Query::Cards` prompt so `playmat-host` can expose
 /// `chosenTargets` and `"UI.right.btn.text": "Done"` when the player has met the minimum and may stop.
 #[derive(Clone, Debug, Default)]
@@ -1339,8 +1358,8 @@ pub struct Game {
     pub haunting: Vec<(ObjId, u32, ObjId, u32)>,
     /// `NextSpellCastHasAbilityEffect`: (player, source, ability, filter), cleared on matching spell cast or cleanup
     pub next_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
-    /// `EpicEffect`: (player, spell card, zcc) for spells copied at the beginning of that player's upkeep
-    pub epic_spells: Vec<(Seat, ObjId, u32)>,
+    /// `EpicEffect`: spells copied at the beginning of that player's upkeep
+    pub epic_spells: Vec<EpicSpell>,
     /// per-card game-scoped watcher counters (`get_game_watch` / `inc_game_watch`)
     pub game_watch: Vec<(String, ObjId, i32)>,
     /// "at the beginning of the next turn's upkeep" delayed triggers
@@ -1356,8 +1375,8 @@ pub struct Game {
     pub rebound: Vec<(ObjId, u32, Seat)>,
     /// first resolved paradigm spell per (controller, card name): (card, its exile zcc, controller, name)
     pub paradigm: Vec<(ObjId, u32, Seat, String)>,
-    /// "when you next cast a creature spell this turn" delayed triggers: whose, the turn, and the trigger
-    pub next_creature_spell: Vec<(Seat, u32, StackItem)>,
+    /// "when you next cast a creature spell this turn" delayed triggers: whose, the turn, the trigger, and optional filter
+    pub next_creature_spell: Vec<(Seat, u32, StackItem, crate::card::Filter)>,
     /// "when you next cast an instant or sorcery spell this turn": the player, the turn, the delayed trigger, and the
     /// spells it waits for when they aren't instants and sorceries (`CastNextSpellDelayedTriggeredAbility`'s filter)
     pub next_instant_sorcery: Vec<(Seat, u32, StackItem, Option<crate::card::Filter>)>,
@@ -1483,6 +1502,12 @@ pub struct Game {
     pub skip_combat: Vec<(Seat, bool)>,
     /// `CastAsThoughItHadFlashAllEffect(Duration.EndOfTurn, filter)`: `(seat, filter, source)`
     pub flash_eot: Vec<(Seat, Filter, ObjId)>,
+    /// `PermanentsEnterBattlefieldTappedEffect(Duration.UntilYourNextTurn)`: `(controller, filter, source)`
+    pub enter_tapped_until_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
+    /// counters to remove at end of turn (`DistributeCountersEffect.withRemoveAtEndOfTurn`): `(obj, zcc, counter, n)`
+    pub remove_counters_at_eot: Vec<(ObjId, u32, String, i32)>,
+    /// delayed triggers waiting for a player's next draw step (`UnlessPaysDelayedEffect`)
+    pub at_next_draw: Vec<(Option<Seat>, StackItem)>,
     /// `MaximumHandSizeControllerEffect(Duration.UntilYourNextTurn)`: `(affected, mod_kind, amount, source_controller)`
     pub max_hand_mods: Vec<(Seat, String, i32, Seat)>,
     /// "players can't gain life this turn" (Skullcrack): the turn it was said
@@ -2136,6 +2161,9 @@ impl Game {
             skip_turns: Vec::new(),
             skip_combat: Vec::new(),
             flash_eot: Vec::new(),
+            enter_tapped_until_turn: Vec::new(),
+            remove_counters_at_eot: Vec::new(),
+            at_next_draw: Vec::new(),
             max_hand_mods: Vec::new(),
             no_lifegain_turn: None,
             attach_entering: None,
@@ -2405,6 +2433,22 @@ impl Game {
         if opps.len() <= 1 {
             return opps;
         }
+        for &src in self.battlefield.iter() {
+            let o = self.obj(src);
+            if o.def.abilities.iter().any(|a| {
+                matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
+                    if effects.iter().any(|e| matches!(e, EffectDef::PlayerCanOnlyAttackInDirectionRestrictionEffect)))
+            }) {
+                if let Some(mode) = o.chosen_mode.as_deref() {
+                    if mode.eq_ignore_ascii_case("Left") {
+                        return vec![opps[0]];
+                    }
+                    if mode.eq_ignore_ascii_case("Right") {
+                        return vec![*opps.last().unwrap()];
+                    }
+                }
+            }
+        }
         match self.attack_option {
             MultiplayerAttackOption::Multiple => opps,
             MultiplayerAttackOption::Left => vec![opps[0]],
@@ -2436,6 +2480,11 @@ impl Game {
                 }
             }
             for &c in &mc.mono {
+                if c < 5 {
+                    ci[c] = true;
+                }
+            }
+            for &c in &mc.colorless_hybrid {
                 if c < 5 {
                     ci[c] = true;
                 }
@@ -2581,6 +2630,8 @@ impl Game {
             harmonize_tap: None,
             tapped: false,
             damage: 0,
+            devoured: 0,
+            convoked: Vec::new(),
             counters: Vec::new(),
             lki_counters: Vec::new(),
             lki_keywords: Vec::new(),
@@ -2839,6 +2890,7 @@ impl Game {
                 };
                 cmp.unwrap_or(crate::card::Cmp::EqualTo).holds(o.def.mana_value() as i32, n)
             }),
+            Pred::ConvokedSource => source.is_some_and(|src| self.obj(src).convoked.contains(&id)),
             Pred::AuraAttached => self
                 .battlefield
                 .iter()
@@ -4081,7 +4133,7 @@ impl Game {
         let Some((to, zcc)) = self.obj_mut(id).attached_to.take() else {
             return;
         };
-        if self.obj(id).zone == Zone::Battlefield && self.obj(to).zone == Zone::Battlefield && self.obj(to).zcc == zcc {
+        if self.obj(id).zone == Zone::Battlefield {
             let fired = self.triggers([id], |_, _, _, t| matches!(t, Trigger::Unattached));
             for mut t in fired {
                 t.targets = vec![vec![Target::Obj(to)]];
@@ -4514,8 +4566,28 @@ impl Game {
     pub fn flashbacks(&self, id: ObjId) -> Vec<(usize, CardDef)> {
         let o = self.obj(id);
         let mut out = Vec::new();
-        if let Some(f) = o.def.flashback() {
+        if let Some(mut f) = o.def.flashback() {
             let k = o.def.abilities.iter().position(|a| matches!(a, AbilityDef::FlashbackAbility { .. }));
+            if k.is_some_and(|idx| {
+                matches!(
+                    o.def.abilities.get(idx),
+                    Some(AbilityDef::FlashbackAbility { commander_mv_discount: true, .. })
+                )
+            }) {
+                let owner = o.owner;
+                let max_mv = self
+                    .battlefield
+                    .iter()
+                    .chain(self.command.iter())
+                    .filter(|c| {
+                        let co = self.obj(**c);
+                        co.is_commander && co.owner == owner
+                    })
+                    .map(|c| self.obj(*c).def.mana_value())
+                    .max()
+                    .unwrap_or(0);
+                f.cost.generic = f.cost.generic.saturating_sub(max_mv);
+            }
             out.push((k.unwrap_or(1), f));
         }
         if o.flashback_turn == Some(self.turn) {
@@ -4881,6 +4953,18 @@ impl Game {
             Amount::Of(v) => match v {
                 Value::Card { handler } => handler.f()(self, you, source, x),
                 Value::X => x,
+                Value::DevouredCreatures { factor } => self.obj(source).devoured * *factor,
+                Value::ConvokedCount => self.obj(source).convoked.len() as i32,
+                Value::Parley => self
+                    .players
+                    .iter()
+                    .filter(|p| !p.lost)
+                    .filter_map(|p| p.library.first())
+                    .filter(|c| !self.obj(**c).is(CardType::Land))
+                    .count() as i32,
+                Value::AttackersCount => {
+                    self.battlefield.iter().filter(|id| self.obj(**id).attacking.is_some()).count() as i32
+                }
                 Value::Permanents { filter } => {
                     self.battlefield.iter().filter(|id| self.filter_matches(filter, you, Some(source), **id)).count()
                         as i32
@@ -6006,9 +6090,13 @@ impl Game {
         }
         // +1/+1 counters change only a creature's power and toughness (a Vehicle's, while it's crewed)
         if self.has_type(id, CardType::Creature) {
-            let counters = o.counter("+1/+1") - o.counter("-1/-1") + 2 * o.counter("+2/+2");
-            p += counters + o.counter("+1/+0");
-            t += counters + o.counter("+0/+1") - o.counter("-0/-1");
+            let counters = o.counter("+1/+1") - o.counter("-1/-1") + 2 * o.counter("+2/+2") - 2 * o.counter("-2/-2");
+            p += counters + o.counter("+1/+0") + 2 * o.counter("+2/+0") + o.counter("+1/+2")
+                - o.counter("-1/-0")
+                - 2 * o.counter("-2/-1");
+            t += counters + o.counter("+0/+1") + 2 * o.counter("+0/+2") + 2 * o.counter("+1/+2")
+                - o.counter("-0/-1")
+                - o.counter("-2/-1");
         }
         // hone counters: each Equipment's give the creature it equips +1/+0 apiece (`ApplyStatusEffect`, layer 7c)
         if self.has_type(id, CardType::Creature) {
@@ -6476,7 +6564,7 @@ impl Game {
             && zone == Zone::Graveyard
             && self.has_type(id, CardType::Creature)
             && !self.damaged_by_source.is_empty()
-            && self.battlefield.iter().any(|src| {
+            && (self.battlefield.iter().any(|src| {
                 self.damaged_by_source.iter().any(|(s, c, cz)| *s == *src && *c == id && *cz == self.obj(id).zcc)
                     && self.obj(*src).def.abilities.iter().any(|a| match a {
                         AbilityDef::SimpleStaticAbility { effects, .. } => {
@@ -6484,7 +6572,10 @@ impl Game {
                         }
                         _ => false,
                     })
-            });
+            }) || self.eot_effects.iter().any(|(e, _, src)| {
+                matches!(e, EffectDef::ExileDealtDamageBySourceThisTurnEffect)
+                    && self.damaged_by_source.iter().any(|(s, c, cz)| *s == *src && *c == id && *cz == self.obj(id).zcc)
+            }));
         let zone = if from == Zone::Battlefield
             && zone == Zone::Graveyard
             && (etching
@@ -6523,6 +6614,19 @@ impl Game {
                 counters: o.counters.iter().filter(|(_, n)| *n > 0).map(|(c, n)| (c.clone(), *n)).collect(),
             };
             self.watch.left_battlefield.push(left);
+            if let Some((to, to_zcc)) = self.obj(id).attached_to {
+                if self.obj(to).zone == Zone::Battlefield
+                    && self.obj(to).zcc == to_zcc
+                    && self.abilities_lost_at(id).is_none()
+                {
+                    let fired = self.triggers([id], |_, _, _, t| matches!(t, Trigger::Unattached));
+                    for mut t in fired {
+                        t.targets = vec![vec![Target::Obj(to)]];
+                        t.target_zcc = vec![vec![to_zcc]];
+                        self.pending.push(t);
+                    }
+                }
+            }
         }
         if from == Zone::Battlefield && zone == Zone::Graveyard {
             let seen = (
@@ -6540,6 +6644,36 @@ impl Game {
         }
         if from == Zone::Battlefield && zone == Zone::Graveyard && self.has_subtype(id, "Zubera") {
             self.watch.zuberas_died += 1;
+        }
+        if from != zone {
+            let zname = |z: Zone| match z {
+                Zone::Battlefield => "BATTLEFIELD",
+                Zone::Graveyard => "GRAVEYARD",
+                Zone::Hand => "HAND",
+                Zone::Exile => "EXILED",
+                Zone::Library => "LIBRARY",
+                Zone::Stack => "STACK",
+                Zone::Command => "COMMAND",
+                Zone::Outside => "OUTSIDE",
+            };
+            let fnm = zname(from);
+            let tnm = zname(zone);
+            let fired = self.triggers([id], |_, _, _, t| match t {
+                Trigger::SourceZoneChange { from: f, to: tz } => (f == "ALL" || f == fnm) && (tz == "ALL" || tz == tnm),
+                _ => false,
+            });
+            self.pending.extend(fired);
+        }
+        if zone == Zone::Library && from != Zone::Library {
+            let owner = self.obj(id).owner;
+            let sources = self.trigger_sources();
+            let fired = self.triggers(sources, |g, src, you, t| match t {
+                Trigger::PutIntoLibrary { filter, who } => {
+                    (who.is_empty() || Game::whose(who, you, owner)) && g.filter_matches(filter, you, Some(src), id)
+                }
+                _ => false,
+            });
+            self.pending.extend(fired);
         }
         if zone == Zone::Exile {
             self.watch.exiled += 1;
@@ -7091,9 +7225,16 @@ impl Game {
         };
         {
             let o = self.obj_mut(id);
+            if zone == Zone::Battlefield && from != Zone::Battlefield {
+                o.counters.clear();
+            }
             if zone != Zone::Battlefield {
                 o.tapped = false;
                 o.damage = 0;
+                o.devoured = 0;
+                if from != Zone::Stack {
+                    o.convoked.clear();
+                }
                 if from == Zone::Battlefield {
                     o.lki_counters = std::mem::take(&mut o.counters);
                 }

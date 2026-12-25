@@ -59,6 +59,8 @@ pub struct ManaCost {
     pub hybrid_phyrexian: Vec<(usize, usize)>,
     /// monocolored hybrid symbols (`{2/R}`, `MonoHybridManaCost`): each paid with its color or two generic mana
     pub mono: Vec<usize>,
+    /// colorless hybrid symbols (`{C/W}`, `ColorlessHybridManaCost`): each paid with `{C}` or its color
+    pub colorless_hybrid: Vec<usize>,
     /// of a payment's unpaid part, the monocolored hybrid symbols with one generic mana paid: still paid in full by
     /// their color, or by one more generic (a `MonoHybridManaCost` is unpaid until its color or two generic)
     pub mono_half: Vec<usize>,
@@ -96,6 +98,9 @@ impl ManaCost {
                 p if p.len() == 3 && p.starts_with("2/") && "WUBRG".contains(&p[2..]) => {
                     cost.mono.push("WUBRG".find(&p[2..]).unwrap());
                 }
+                p if p.len() == 3 && p.starts_with("C/") && "WUBRG".contains(&p[2..]) => {
+                    cost.colorless_hybrid.push("WUBRG".find(&p[2..]).unwrap());
+                }
                 p if p.len() == 5
                     && &p[1..2] == "/"
                     && p.ends_with("/P")
@@ -125,6 +130,7 @@ impl ManaCost {
             + self.colored.iter().sum::<u32>()
             + self.colorless
             + self.hybrid.len() as u32
+            + self.colorless_hybrid.len() as u32
             + self.snow
             + 2 * self.mono.len() as u32
             + self.mono_half.len() as u32
@@ -147,6 +153,7 @@ impl ManaCost {
                 self.colored[c.index()] > 0
                     || self.hybrid.iter().any(|(a, b)| *a == c.index() || *b == c.index())
                     || self.mono.contains(&c.index())
+                    || self.colorless_hybrid.contains(&c.index())
             })
             .collect()
     }
@@ -159,12 +166,14 @@ impl ManaCost {
             + if i == j { 0 } else { self.colored[j] }
             + self.hybrid.iter().filter(|(a, b)| [*a, *b].iter().any(|x| *x == i || *x == j)).count() as u32
             + self.mono.iter().filter(|m| **m == i || **m == j).count() as u32
+            + self.colorless_hybrid.iter().filter(|m| **m == i || **m == j).count() as u32
     }
 
     pub fn symbols_of(&self, c: Color) -> u32 {
         self.colored[c.index()]
             + self.hybrid.iter().filter(|(a, b)| *a == c.index() || *b == c.index()).count() as u32
             + self.mono.iter().filter(|m| **m == c.index()).count() as u32
+            + self.colorless_hybrid.iter().filter(|m| **m == c.index()).count() as u32
     }
 
     pub fn is_empty(&self) -> bool {
@@ -186,6 +195,7 @@ impl ManaCost {
         c.hybrid.extend(other.hybrid.iter().copied());
         c.hybrid_phyrexian.extend(other.hybrid_phyrexian.iter().copied());
         c.mono.extend(other.mono.iter().copied());
+        c.colorless_hybrid.extend(other.colorless_hybrid.iter().copied());
         c.mono_half.extend(other.mono_half.iter().copied());
         c.snow += other.snow;
         c.text.push_str(&other.text);
@@ -526,6 +536,8 @@ pub enum Pred {
         #[serde(default)]
         cmp: Option<Cmp>,
     },
+    /// this creature convoked the source spell (`ConvokedSourcePredicate`)
+    ConvokedSource,
     /// `ManaValueLessThanOrEqualToSourcePowerPredicate`: mana value at most the source's power (as it last was)
     ManaValueAtMostSourcePower,
     /// `TargetCardWithDifferentNameInLibrary`: a card not named as one already chosen in the library search going on
@@ -785,6 +797,24 @@ pub enum Trigger {
     SiegeDefeated,
     /// this becomes monstrous (`BecomesMonstrousSourceTriggeredAbility`, `BECOMES_MONSTROUS`)
     BecomesMonstrous,
+    /// you foretell a card (`ForetellSourceControllerTriggeredAbility`)
+    Foretell,
+    /// this object moves from `from` zone to `to` zone (`ZoneChangeTriggeredAbility`)
+    SourceZoneChange {
+        from: String,
+        to: String,
+    },
+    /// you tap an untapped permanent matching `filter` (`TapUntappedPermanentTriggeredAbility`)
+    YouTapUntappedPermanent {
+        filter: Filter,
+    },
+    /// one or more cards are put into a library (`PutIntoLibraryOneOrMoreTriggeredAbility`)
+    PutIntoLibrary {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        who: String,
+    },
     /// this exploits a creature (`ExploitCreatureTriggeredAbility`, `EXPLOITED_CREATURE`): it triggers even when it
     /// sacrificed itself
     Exploits,
@@ -2386,6 +2416,24 @@ pub enum CostDef {
         #[serde(default)]
         filter: Filter,
     },
+    /// sacrifice one creature of each color in `colors` (`TargetSacrificeCreatureEachColor`, Alara Heralds)
+    SacrificeCreatureEachColorCost {
+        colors: Vec<Color>,
+    },
+    /// remove X counters of `counter` (or any kind if empty) from among controlled permanents matching `filter`
+    RemoveVariableCountersTargetCost {
+        filter: Filter,
+        #[serde(default)]
+        counter: String,
+        #[serde(default)]
+        min: usize,
+    },
+    /// exile `amount` cards of the filter from a single graveyard (`ExileFromGraveCost(TargetCardInASingleGraveyard)`)
+    ExileFromSingleGraveCost {
+        amount: usize,
+        #[serde(default)]
+        filter: Filter,
+    },
     /// exile the top `amount` cards of your library (`ExileFromTopOfLibraryCost`)
     ExileFromTopOfLibraryCost {
         amount: usize,
@@ -2573,6 +2621,17 @@ pub enum Value {
     EachTwoSpent {
         color: Color,
     },
+    /// the number of creatures devoured as the source entered, multiplied by `factor` (`DevouredCreaturesCount`)
+    DevouredCreatures {
+        #[serde(default = "one_i32")]
+        factor: i32,
+    },
+    /// the number of creatures that convoked the source spell (`ConvokedSourceCount`)
+    ConvokedCount,
+    /// the number of nonland cards revealed from the top of each player's library (`ParleyCount`)
+    Parley,
+    /// the number of attacking creatures (`AttacksWithCreaturesTriggeredAbility.VALUEKEY_NUMBER_ATTACKERS`)
+    AttackersCount,
     /// permanents of the filter (`PermanentsOnBattlefieldCount`, `CreaturesYouControlCount`…)
     Permanents {
         filter: Filter,
@@ -3808,6 +3867,8 @@ pub enum EffectDef {
     CreateNextCreatureSpellDelayedEffect {
         amount: i32,
         rule: String,
+        #[serde(default)]
+        filter: Filter,
     },
     /// the target spell enters with `amount` additional +1/+1 counters
     AddCounterNextSpellEffect {
@@ -4155,6 +4216,8 @@ pub enum EffectDef {
     ProliferateEffect,
     /// populate: a token that's a copy of a creature token the controller chooses among theirs
     PopulateEffect,
+    /// populate tapped and attacking (`PopulateEffect(true)`: Ghired, Conclave Exile)
+    PopulateTappedAndAttackingEffect,
     /// as long as `amount` is less than `less_than`, this isn't a creature (a Theros god's devotion)
     /// reconfigure's static (`ReconfigureTypeEffect`): while attached to a permanent, it isn't a creature and has no
     /// creature types
@@ -4242,6 +4305,10 @@ pub enum EffectDef {
     /// a static: all creatures able to block the attacking creature this is attached to do so
     /// (`MustBeBlockedByAllAttachedEffect`: Noble Quarry)
     MustBeBlockedByAllAttachedEffect,
+    /// the creature this is attached to must be blocked by a creature matching `filter` if able
+    MustBeBlockedByFilterAttachedEffect {
+        filter: Filter,
+    },
     /// the creature this is attached to must be blocked if able (`MustBeBlockedByAtLeastOneAttachedEffect`)
     MustBeBlockedByAtLeastOneAttachedEffect,
     /// flip a coin, calling it (`PlayerImpl.flipCoin`, winnable): `won` if you win the flip, else `lost`
@@ -4495,7 +4562,9 @@ pub enum EffectDef {
     },
     /// adds mana to the controller's pool (WUBRG, then colorless)
     BasicManaEffect {
+        #[serde(default)]
         colored: [u32; 5],
+        #[serde(default)]
         colorless: u32,
         /// it stays in the pool until end of turn (`UntilEndOfTurnManaEffect`: "until end of turn, you don't lose
         /// this mana as steps and phases end")
@@ -4669,6 +4738,46 @@ pub enum EffectDef {
     PermanentsEnterBattlefieldTappedEffect {
         filter: Filter,
     },
+    /// spell/ability effect: permanents of the filter enter tapped this turn (`PermanentsEnterBattlefieldTappedEffect(..., Duration.EndOfTurn / Duration.UntilYourNextTurn)`)
+    PermanentsEnterBattlefieldTappedThisTurnEffect {
+        filter: Filter,
+        #[serde(default)]
+        until_next_turn: bool,
+    },
+    /// static: each nonland card in your hand without foretell has foretell ({2} less) (`ForetellAbility.makeAddForetellEffect`)
+    AddForetellToHandEffect,
+    /// static: each creature card in your graveyard has scavenge equal to its mana cost (`GiveScavengeContinuousEffect`)
+    GiveScavengeEffect,
+    /// static: Sagas you control have read ahead (`SagaAbility.makeGainReadAheadAbility`)
+    GainReadAheadEffect,
+    /// you may cast this card from your graveyard as an Adventure (`MayCastFromGraveyardAsAdventureEffect`)
+    MayCastFromGraveyardAsAdventureEffect,
+    /// add `amount` mana in any combination of `colors` (or any colors if empty) (`AddManaInAnyCombinationEffect`)
+    AddManaInAnyCombinationEffect {
+        amount: Amount,
+        #[serde(default)]
+        colors: Vec<Color>,
+    },
+    /// delayed trigger at next `step` (upkeep/draw): run `effect` unless affected player pays `cost` (`UnlessPaysDelayedEffect`)
+    UnlessPaysDelayedEffect {
+        cost: Box<CostDef>,
+        effect: Box<EffectDef>,
+        step: String,
+        #[serde(default)]
+        affected_player_step: bool,
+        #[serde(default)]
+        rule: String,
+    },
+    /// static: at most `max` creatures can attack you each combat (`ChangeMaxNumberThatCanAttackSourceEffect`)
+    ChangeMaxNumberThatCanAttackSourceEffect {
+        max: u32,
+    },
+    /// static: each player may attack only the nearest opponent in the chosen direction (`PlayerCanOnlyAttackInDirectionRestrictionEffect`)
+    PlayerCanOnlyAttackInDirectionRestrictionEffect,
+    /// controller skips their next draw step (`SkipNextDrawStepControllerEffect`)
+    SkipNextDrawStepControllerEffect,
+    /// source can't be regenerated this turn (`CantBeRegeneratedSourceEffect(Duration.EndOfTurn)`)
+    CantBeRegeneratedSourceEffect,
     /// a static ability's effect: players can't gain life
     CantGainLifeAllEffect,
     /// players can't gain life this turn (`CantGainLifeAllEffect(Duration.EndOfTurn)` as a spell's effect)
@@ -4949,6 +5058,20 @@ pub enum EffectDef {
         /// (`game.setEnterWithCounters`, Daydream)
         #[serde(default)]
         p1p1: i32,
+    },
+    /// `PutCardFromHandOntoBattlefieldEffect(..., true)`: target/active player may put a card of `filter` from hand onto bf
+    PutCardFromTargetHandOntoBattlefieldEffect {
+        filter: Filter,
+    },
+    /// spell/ability effect: if a creature dealt damage by source this turn would die, exile it instead
+    ExileDealtDamageBySourceThisTurnEffect,
+    /// static: cards matching `filter` in your hand have miracle (cost reduced by `reduction`, or fixed cost)
+    GainMiracleAllEffect {
+        filter: Filter,
+        #[serde(default)]
+        reduction: u32,
+        #[serde(default)]
+        fixed_cost: Option<String>,
     },
     /// `PutCardFromHandOntoBattlefieldEffect`: you may (always asked) put a card of `filter` from your hand onto the
     /// battlefield, tapped or attacking
@@ -5698,6 +5821,12 @@ pub enum EffectDef {
     DistributeCountersEffect,
     /// -1/-1 counters, divided as the targets were chosen (Splendid Agony)
     DistributeM1M1CountersEffect,
+    /// -2/-1 counters, divided as the targets were chosen (Contagion)
+    DistributeM2M1CountersEffect,
+    /// distributed counters that are removed at end of turn (`DistributeCountersEffect(...).withRemoveAtEndOfTurn()`)
+    DistributeCountersRemoveAtEotEffect {
+        counter: String,
+    },
     /// damage divided as the targets were chosen (`DamageMultiEffect`)
     DamageMultiEffect,
     /// each nonland permanent you control is all colors
@@ -6217,11 +6346,19 @@ pub struct ModeCount {
     /// each mode only once while the object stays where it is ("game") or each turn ("turn")
     #[serde(default)]
     pub once: Option<String>,
+    /// `getModes().setRandom(true)`: choose a legal mode at random (`Outlaws' Merriment`)
+    #[serde(default)]
+    pub random: bool,
+    /// `getModes().setMoreCondition(n, cond)`: when `more_condition` holds, max modes increases to `more_max`
+    #[serde(default)]
+    pub more_max: Option<usize>,
+    #[serde(default)]
+    pub more_condition: Option<Condition>,
 }
 
 impl Default for ModeCount {
     fn default() -> Self {
-        ModeCount { min: 1, max: 1, none: false, once: None }
+        ModeCount { min: 1, max: 1, none: false, once: None, random: false, more_max: None, more_condition: None }
     }
 }
 
@@ -6494,6 +6631,9 @@ pub enum AbilityDef {
         /// a cost that isn't mana (Lava Dart's "Sacrifice a Mountain")
         #[serde(default)]
         costs: Vec<CostDef>,
+        /// `CommanderManaValueAdjuster`: costs {X} less where X is greatest MV of a commander you own on bf/command
+        #[serde(default)]
+        commander_mv_discount: bool,
         rule: String,
     },
     /// cast from the graveyard for this cost, which tapping a creature reduces by its power, then exiled
@@ -6822,6 +6962,12 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// `DiscardXCardsCostAdjuster`: as an additional cost, discard X cards matching `filter`
+    DiscardXCardsCostAdjusterAbility {
+        filter: Filter,
+        #[serde(default)]
+        rule: String,
+    },
     /// `ExileCardsFromHandAdjuster`: as it's cast, you may exile any number of cards of the filter from your hand; it
     /// costs less for each (Java takes {4} off per card: it doubles the reduction twice)
     ExileCardsFromHandAdjusterAbility {
@@ -6858,6 +7004,8 @@ pub enum AbilityDef {
     SkipExtraTurnsAbility {
         #[serde(default)]
         only_opponents: bool,
+        #[serde(default)]
+        rule: String,
     },
     /// "You may reveal this card from your opening hand. If you do, at the beginning of your first upkeep, look at
     /// the top four cards …" (Devourer of Destiny's `ChancellorAbility`; the host asks it before the first turn)
@@ -7467,9 +7615,11 @@ pub enum AbilityDef {
         condition: Condition,
         rule: String,
     },
-    /// `{T}[, other costs]: Add one mana of any color. Activate only if …` (Spire of Industry)
+    /// `{T}[, other costs]: Add one (or `amount`) mana of any color. Activate only if …` (Spire of Industry, Abyssal Lotus)
     ActivateIfConditionAnyColorManaAbility {
         condition: Condition,
+        #[serde(default = "one_u32")]
+        amount: u32,
         #[serde(default)]
         cost: Vec<CostDef>,
         rule: String,
@@ -7853,8 +8003,8 @@ impl AbilityDef {
             // one of each: whichever is needed
             AbilityDef::AnyColorManaAbility { amount, .. } => Some(Mana { colored: [*amount; 5], ..Mana::default() }),
             AbilityDef::ActivateIfConditionManaAbility { color, .. } => Some(Mana::of(*color, 1)),
-            AbilityDef::ActivateIfConditionAnyColorManaAbility { .. } => {
-                Some(Mana { colored: [1; 5], ..Mana::default() })
+            AbilityDef::ActivateIfConditionAnyColorManaAbility { amount, .. } => {
+                Some(Mana { colored: [*amount; 5], ..Mana::default() })
             }
             // counted by the game (devotion)
             AbilityDef::NykthosShrineToNyxManaAbility { .. } => Some(Mana { colored: [1; 5], ..Mana::default() }),
