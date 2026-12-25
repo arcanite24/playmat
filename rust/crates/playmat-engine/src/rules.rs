@@ -1302,7 +1302,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             let fired = game.triggers(sources, |g, src, you, t| {
                 let suspended_card = g.obj(src).zone == Zone::Exile && g.obj(src).suspended;
                 matches!(t, Trigger::StepBegins { step, who, graveyard, suspended, command }
-                    if step == name
+                    if (step == name || (step == "begin_combat" && name == "combat"))
                         && if who == "attached_controller" {
                             g.obj(src).zone == Zone::Battlefield
                                 && g.attached(src).is_some_and(|a| {
@@ -1587,10 +1587,10 @@ fn end_step(game: &mut Game, step: Step) {
     // `ManaPool.emptyPool`: mana added until end of turn stays until the end phase, and the kinds a
     // `YouDontLoseManaEffect` names stay (`doNotEmptyManaTypes`)
     let end_phase = matches!(step, Step::EndTurn | Step::Cleanup);
-    // (every conditional pool empties below, so no entry names an effect's mana any more)
-    if !game.effect_mana.is_empty() {
-        game.effect_mana = Arc::new(Vec::new());
+    if end_phase {
+        game.eot_conditional_mana.clear();
     }
+    let eot_cond = game.eot_conditional_mana.clone();
     for s in 0..game.seats() {
         let kept_kinds = cards::kept_mana_kinds(game, s);
         let becomes = cards::mana_becomes(game, s);
@@ -1602,7 +1602,11 @@ fn end_step(game: &mut Game, step: Step) {
             p.mana_pool = Mana::default();
         }
         p.combat_red = keep;
-        p.conditional_pool.clear();
+        if end_phase || eot_cond.is_empty() {
+            p.conditional_pool.clear();
+        } else {
+            p.conditional_pool.retain(|(_, _, idx)| eot_cond.contains(idx));
+        }
         p.mana_stock = Mana::default();
         p.eot_mana = Mana::default();
         // (each kind on its own: what stays keeps its stock, as Java's pool items do)
@@ -1635,6 +1639,11 @@ fn end_step(game: &mut Game, step: Step) {
                 p.mana_pool.colorless += lost;
             }
         }
+    }
+    if !game.effect_mana.is_empty()
+        && game.players.iter().all(|p| p.conditional_pool.iter().all(|(_, _, idx)| *idx < EFFECT_MANA))
+    {
+        game.effect_mana = Arc::new(Vec::new());
     }
     if step == Step::EndCombat {
         game.first_strike_step = false;
@@ -2836,7 +2845,11 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                 } else {
                     let spell = index(def, &AbilityDef::SpellAbility);
                     let normal = match o.zone {
-                        Zone::Hand => castable(game, seat, id, def) || !play_ways_now(game, seat, id, def).is_empty(),
+                        Zone::Hand => {
+                            castable(game, seat, id, def)
+                                || offering(game, seat, id).is_some()
+                                || !play_ways_now(game, seat, id, def).is_empty()
+                        }
                         Zone::Graveyard => {
                             (game.may_play_now(id, seat)
                                 || !graveyard_once_permits(game, seat, id, def).is_empty()
@@ -2896,7 +2909,6 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                         web_slinging(game, seat, id).map(|x| x.0),
                         sneak(game, seat, id).map(|x| x.0),
                         emerge(game, seat, id).map(|x| x.0),
-                        offering(game, seat, id).map(|x| x.0),
                         disturb(game, seat, id).map(|x| x.0),
                         warp(game, seat, id).map(|x| x.0),
                         cleave(game, seat, id).map(|x| x.0),
@@ -4569,7 +4581,7 @@ fn reduce_offering_cost(base: &mut ManaCost, sac_cost: &ManaCost) {
     base.colorless = base.colorless.saturating_sub(sac_cost.colorless);
 }
 
-fn offering(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef, Vec<ObjId>)> {
+fn offering_candidates(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef, Vec<ObjId>)> {
     if game.obj(id).zone != Zone::Hand {
         return None;
     }
@@ -4581,6 +4593,11 @@ fn offering(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef, Vec<O
     if possible.is_empty() {
         return None;
     }
+    Some((k, def, possible))
+}
+
+fn offering(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef, Vec<ObjId>)> {
+    let (k, def, possible) = offering_candidates(game, seat, id)?;
     let any = possible.iter().any(|p| {
         let mut d = def.clone();
         reduce_offering_cost(&mut d.cost, game.obj(*p).def.printed());
@@ -6502,10 +6519,6 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         if let Some((k, _, _)) = &emerge {
             options.push(*k);
         }
-        let offering = offering(game, seat, id);
-        if let Some((k, _, _)) = &offering {
-            options.push(*k);
-        }
         let warp = warp(game, seat, id);
         if let Some((k, _)) = &warp {
             options.push(*k);
@@ -6579,7 +6592,11 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
             }
             // (a prepare card's creature is a1)
             let spell = prepare_spell_index(&def);
-            if if def.is(CardType::Land) { can_play_land(game, seat) } else { castable(game, seat, id, &def) } {
+            if if def.is(CardType::Land) {
+                can_play_land(game, seat)
+            } else {
+                castable(game, seat, id, &def) || offering(game, seat, id).is_some()
+            } {
                 options.insert(0, spell);
             }
             // (a modal double-faced card's faces always show the picker, one choice or two)
@@ -6689,37 +6706,6 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                 sacrifice(game, sac);
                 // (Java sacrifices inside `activate`, before `SPELL_CAST` is fired: the sacrifice's triggers wait
                 // ahead of the cast's, Distended Mindbender's cast trigger after an outlaw's dies trigger)
-                if game.pending.len() > cast_triggers {
-                    game.pending[waiting..].rotate_left(cast_triggers - waiting);
-                }
-                return;
-            }
-            if let Some((k, mut def, possible)) = offering.filter(|(k, _, _)| *k == index) {
-                let before = game.clone();
-                let rule = match game.obj(id).def.abilities.get(k) {
-                    Some(AbilityDef::OfferingAbility { rule, .. }) => rule.clone(),
-                    _ => String::new(),
-                };
-                let Some(chosen) = choose_cards(game, d, seat, &possible, &possible, 1, 1, &rule) else {
-                    return;
-                };
-                let Some(&sac) = chosen.first() else {
-                    *game = before;
-                    return;
-                };
-                let sac_cost = game.obj(sac).def.printed().clone();
-                reduce_offering_cost(&mut def.cost, &sac_cost);
-                let full = game.obj(id).def.clone();
-                let o = game.obj_mut(id);
-                o.adventurer = Some(full);
-                o.def = Arc::new(def);
-                let waiting = game.pending.len();
-                if !cast(game, d, seat, id) {
-                    *game = before;
-                    return;
-                }
-                let cast_triggers = game.pending.len().max(waiting);
-                sacrifice(game, sac);
                 if game.pending.len() > cast_triggers {
                     game.pending[waiting..].rotate_left(cast_triggers - waiting);
                 }
@@ -7361,6 +7347,43 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         }
         let _ = cards::cast_this_way(game, d, seat, src, id);
         return;
+    }
+    if !free && game.obj(id).zone == Zone::Hand {
+        if let Some((k, mut offer_def, possible)) = offering_candidates(game, seat, id) {
+            let rule = match game.obj(id).def.abilities.get(k) {
+                Some(AbilityDef::OfferingAbility { rule, .. }) => rule.clone(),
+                _ => String::new(),
+            };
+            let msg = rule.split(" offering").next().unwrap_or("permanent");
+            let q = format!("Offer a {} to cast {}?", msg, game.obj(id).name());
+            match choose_use(game, d, seat, &q) {
+                None => return,
+                Some(true) => {
+                    let Some(chosen) = choose_cards(game, d, seat, &possible, &possible, 1, 1, &rule) else {
+                        return;
+                    };
+                    let Some(&sac) = chosen.first() else {
+                        return;
+                    };
+                    let sac_cost = game.obj(sac).def.printed().clone();
+                    reduce_offering_cost(&mut offer_def.cost, &sac_cost);
+                    let full = game.obj(id).def.clone();
+                    let o = game.obj_mut(id);
+                    o.adventurer = Some(full);
+                    o.def = Arc::new(offer_def);
+                    sacrifice(game, sac);
+                    if !cast(game, d, seat, id) {
+                        *game = before;
+                    }
+                    return;
+                }
+                Some(false) => {
+                    if !castable(game, seat, id, &game.obj(id).def.clone()) {
+                        return;
+                    }
+                }
+            }
+        }
     }
     if !(if free { cast_free(game, d, seat, id) } else { cast(game, d, seat, id) }) {
         // `PlayerImpl.cast` restores the game as it was before the cast
@@ -14048,7 +14071,7 @@ fn choose_target_in(
                 own_player.filter(|_| !feel_bad).or_else(|| {
                     objs.iter()
                         .copied()
-                        .find(|o| !(ability(*o) || feel_bad && owns_target(game, asker, *o)))
+                        .find(|o| !(ability(*o) || feel_bad && owns_target(game, seat, *o)))
                         .map(Target::Obj)
                 })
             };
@@ -39569,6 +39592,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.next_spell_grants.clear();
     game.turn_spell_grants.clear();
     game.mana_paid_sources.clear();
+    game.eot_conditional_mana.clear();
     game.unattach_on_lose_control.clear();
     game.delayed_leaves_sac.clear();
     game.choose_blockers_eot = None;

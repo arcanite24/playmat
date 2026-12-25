@@ -8666,7 +8666,22 @@ impl AbilityDef {
             AbilityDef::TriggeredAbility { effects, targets, optional, rule, .. } => {
                 Some((rule, effects, targets, *optional))
             }
-            AbilityDef::WardAbility { effects, rule } => Some((rule, effects, &[], false)),
+            AbilityDef::WardAbility { effects, rule } => {
+                let r = if rule.is_empty()
+                    && effects.iter().any(|e| {
+                        matches!(
+                            e,
+                            EffectDef::CounterUnlessPaysEffect { cost, .. }
+                                if matches!(cost.as_slice(), [CostDef::SacrificeTargetCost { filter, .. }] if filter.0.is_empty())
+                        )
+                    })
+                {
+                    "ward&mdash;Sacrifice a permanent."
+                } else {
+                    rule.as_str()
+                };
+                Some((r, effects, &[], false))
+            }
             AbilityDef::CascadeAbility { rule } => {
                 const CASCADE: &[EffectDef] = &[EffectDef::CascadeEffect];
                 let rule = if rule.is_empty() { "cascade" } else { rule.as_str() };

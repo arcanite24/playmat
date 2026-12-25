@@ -1675,6 +1675,9 @@ pub struct Game {
     /// what conditional mana an effect made can be spent on (`AddConditionalManaEffect`'s ability): a
     /// `conditional_pool` entry names it by `rules::EFFECT_MANA` plus its place here
     pub effect_mana: Arc<Vec<AbilityDef>>,
+    /// `conditional_pool` indices (`rules::EFFECT_MANA + k`) that aren't lost as steps and phases end until end of turn
+    /// (`Karn, Legacy Reforged`)
+    pub eot_conditional_mana: Vec<usize>,
     /// abilities lost until end of turn: (permanent, its zcc, the ability, the turn)
     pub lost_until_eot: Vec<(ObjId, u32, AbilityDef, u32)>,
     /// abilities lost until a player's next turn (`LoseAbilityTargetEffect(…, Duration.UntilYourNextTurn)`: Mu
@@ -2292,6 +2295,7 @@ impl Game {
             chancellor_annex: Vec::new(),
             grants: Arc::new(Vec::new()),
             effect_mana: Arc::new(Vec::new()),
+            eot_conditional_mana: Vec::new(),
             lost_until_eot: Vec::new(),
             lost_until_turn_of: Vec::new(),
             lost_while_on_bf: Vec::new(),

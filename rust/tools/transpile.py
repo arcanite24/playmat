@@ -7830,7 +7830,7 @@ class Translator:
                         'rule': "At the beginning of your upkeep, choose up to one other target enchantment or artifact. If you're the monarch, you may create a token that's a copy of it. If you're not the monarch, you may have {this} become a copy of it, except it has this ability."}
             if 'class KimahriValiantGuardian ' in src:
                 return {'class': 'TriggeredAbility', 'java': 'BeginningOfCombatTriggeredAbility',
-                        'on': {'e': 'step_begins', 'step': 'begin_combat', 'who': 'you'},
+                        'on': {'e': 'step_begins', 'step': 'combat', 'who': 'you'},
                         'optional': False, 'set_target_pointer': False,
                         'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE), dict(OPPONENT)]}],
                         'effects': [
@@ -8753,6 +8753,8 @@ class Translator:
         if cls == 'UntilYourNextTurnDelayedTriggeredAbility' and len(args) == 1:
             inner = self.ability(args[0].strip())
             if inner.get('class') == 'TriggeredAbility':
+                if inner.get('on', {}).get('e') == 'becomes_tapped_all':
+                    inner['delayed_phrase'] = 'Until your next turn, '
                 return {'class': 'UntilYourNextTurnDelayed', 'ability': inner}
         if cls == 'EnchantedPlayerAttackedTriggeredAbility' and len(args) in (1, 2):
             out = {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
@@ -16009,6 +16011,13 @@ def granted_rules(card):
             if g.get('hint'):
                 g['rule'] += (' <i>(Whenever this creature becomes the target of a spell or ability an opponent'
                               ' controls, counter it unless that player pays %d life.)</i>' % life[0]['amount'])
+        elif g.get('class') == 'WardAbility' and not cost and len(sac := [
+                c for x in g.get('effects', []) for c in x.get('cost', [])]) == 1 \
+                and sac[0].get('class') == 'SacrificeTargetCost' and not sac[0].get('filter'):
+            g['rule'] = 'ward&mdash;Sacrifice a permanent.'
+            if g.get('hint'):
+                g['rule'] += (' <i>(Whenever this creature becomes the target of a spell or ability an opponent'
+                              ' controls, counter it unless that player sacrifices a permanent.)</i>')
         elif g.get('class') in ('SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility',
                                  'LoyaltyAbility', 'ExhaustAbility') and quoted:
             # an activated ability's rule ends with its effect's sentence; its costs read as the cost classes
