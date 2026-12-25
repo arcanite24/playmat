@@ -1731,6 +1731,7 @@ Awakening Zone
 Awakening of Vitu-Ghazi
 Awe Strike
 Awe for the Guilds
+Awesome Presence
 Axebane Beast
 Axebane Ferox
 Axebane Guardian
@@ -4320,6 +4321,7 @@ Charging Tuskodon
 Charging War Boar
 Chariot of Victory
 Chariot of the Sun
+Charisma
 Charisma Bobblehead
 Charismatic Conqueror
 Charismatic Vanguard
@@ -5249,6 +5251,7 @@ Counsel of the Soratami
 Count Nefaria
 Count on Luck
 Counterbalance
+Counterbore
 Counterflux
 Counterintelligence
 Counterlash
@@ -6383,6 +6386,7 @@ Demand Answers
 Demanding Dragon
 Dematerialize
 Dementia Bat
+Dementia Sliver
 Demigod of Revenge
 Demilich
 Demogorgon's Clutches
@@ -11352,6 +11356,7 @@ Great Teacher's Decree
 Great Train Heist
 Great Ugly-Looking Goblin
 Great Unclean One
+Great Wall
 Great Whale
 Great-Horn Krushok
 Greataxe
@@ -12480,6 +12485,7 @@ Hollow One
 Hollow Scavenger
 Hollow Specter
 Hollow Trees
+Hollow Warrior
 Hollowborn Barghest
 Hollowhead Sliver
 Hollowhenge Beast
@@ -12997,6 +13003,7 @@ Images of the Past
 Imaginary Pet
 Imaginary Threats
 Imaryll, Elfhame Elite
+Imi Statue
 Immaculate Magistrate
 Immard, the Stormcleaver
 Immersturm Predator
@@ -13315,6 +13322,7 @@ Insatiable Skittermaw
 Insatiable Souleater
 Inscribed Tablet
 Inscription of Abundance
+Inscription of Insight
 Inscription of Ruin
 Insectoid Exterminator
 Inside Information
@@ -14706,6 +14714,7 @@ Koth, the Geomancer
 Kothophed, Soul Hoarder
 Kotis, the Fangkeeper
 Kotori, Pilot Prodigy
+Kotose, the Silent Spider
 Koya, Death from Above
 Kozilek's Channeler
 Kozilek's Command
@@ -14848,6 +14857,7 @@ Kykar, Zephyr Awakener
 Kyler, Sigardian Emissary
 Kylo Ren
 Kylox's Voltstrider
+Kylox, Visionary Inventor
 Kynaios and Tiro of Meletis
 Kyodai, Soul of Kamigawa
 Kyoki, Sanity's Eclipse
@@ -16662,6 +16672,7 @@ Meteor Blast
 Meteor Golem
 Meteor Shower
 Meteor Storm
+Meteor Swarm
 Meteor Sword
 Meteoric Mace
 Meteorite
@@ -17165,6 +17176,7 @@ Molten Collapse
 Molten Disaster
 Molten Duplication
 Molten Echoes
+Molten Firebird
 Molten Frame
 Molten Gatekeeper
 Molten Influence
@@ -17886,6 +17898,7 @@ Nephalia Seakite
 Nephalia Smuggler
 Nephilim Epochal
 Nerd Rage
+Nerf Herder
 Neriv, Crackling Vanguard
 Neriv, Heart of the Storm
 Nervous Gardener
@@ -21628,6 +21641,7 @@ Ring of Valkas
 Ring of Xathrid
 Ring of the Lucii
 Ringing Strike Mastery
+Rings of Brighthearth
 Ringsight
 Ringskipper
 Ringwarden Owl
@@ -21920,6 +21934,7 @@ Root Greevil
 Root Manipulation
 Root Maze
 Root Out
+Root Sliver
 Root Snare
 Root Spider
 Root-Kin Ally
@@ -23563,6 +23578,7 @@ Shiko, Paragon of the Way
 Shilgengar, Sire of Famine
 Shimatsu the Bloodcloaked
 Shimian Night Stalker
+Shimian Specter
 Shimmer Dragon
 Shimmer Myr
 Shimmer of Possibility
@@ -25751,6 +25767,7 @@ Stream of Thought
 Stream of Unconsciousness
 Streambed Aquitects
 Street Riot
+Street Savvy
 Street Spasm
 Street Sweeper
 Street Urchin
@@ -26498,6 +26515,7 @@ Tam, Observant Sequencer
 Tam, the Possibility
 Tamanoa
 Tameshi, Reality Architect
+Tamiyo Meets the Story Circle
 Tamiyo's Compleation
 Tamiyo's Epiphany
 Tamiyo's Immobilizer
@@ -26871,6 +26889,7 @@ Terror of the Peaks
 Terrus Wurm
 Tersa Lightshatter
 Tervigon
+Tesak, Judith's Hellhound
 Teshar, Ancestor's Apostle
 Test of Conviction
 Test of Courage
@@ -27227,6 +27246,7 @@ The Torment of Gollum
 The Toymaker's Trap
 The Traveler
 The Triumph of Anax
+The Unagi of Kyoshi Island
 The Unbeatable Squirrel Girl
 The Underworld Cookbook
 The Unicomplex
@@ -27471,6 +27491,7 @@ Three Tree Mascot
 Three Tree Rootweaver
 Three Tree Scribe
 Three Visits
+Three Wishes
 Threefold Thunderhulk
 Threnody Singer
 Thresher Beast
@@ -27686,6 +27707,7 @@ Timecrafting
 Timeless Dragon
 Timeless Lotus
 Timeless Witness
+Timeline Culler
 Timeline Inquiry
 Timely Hordemate
 Timely Interference
@@ -28091,6 +28113,7 @@ Treacherous Greed
 Treacherous Link
 Treacherous Pit-Dweller
 Treacherous Terrain
+Treacherous Urge
 Treacherous Vampire
 Treacherous Werewolf
 Treachery
@@ -28245,6 +28268,7 @@ Tropical Island
 Tropical Storm
 Trostani Discordant
 Trostani's Judgment
+Trostani's Summoner
 Trostani, Selesnya's Voice
 Trostani, Three Whispers
 Troubled Healer
@@ -28438,6 +28462,7 @@ Type-2 Phaser
 Typhoid Mary, Fractured
 Typhoid Rats
 Typhoon
+Tyranid Harridan
 Tyranid Invasion
 Tyrannical Pitlord
 Tyrannize
@@ -28635,6 +28660,7 @@ Undermountain Adventurer
 Underrealm Lich
 Undersea Invader
 Undertaker
+Undertow
 Underwater Tunnel // Slimy Aquarium
 Underworld Breach
 Underworld Cerberus
@@ -29177,6 +29203,7 @@ Venser's Sliver
 Venser, Corpse Puppet
 Venser, Fervent Forger
 Venser, Shaper Savant
+Venser, the Sojourner
 Vent Sentinel
 Ventifact Bottle
 Venture Forth
@@ -29431,6 +29458,7 @@ Virtus's Maneuver
 Virulent Emissary
 Virulent Plague
 Virulent Silencer
+Virulent Sliver
 Virulent Swipe
 Virulent Wound
 Virus Beetle
@@ -29643,6 +29671,7 @@ Voracious Wurm
 Vorapede
 Vorel of the Hull Clade
 Vorinclex
+Vorinclex, Monstrous Raider
 Vorinclex, Voice of Hunger
 Vorosh, the Hunter
 Vorpal Sword
@@ -31030,6 +31059,7 @@ Zephyr Singer
 Zephyr Spirit
 Zephyr Sprite
 Zephyr Winder
+Zephyrim
 Zerapa Minotaur
 Zeriam, Golden Wind
 Zero Point Ballad
@@ -31048,6 +31078,7 @@ Zhang He, Wei General
 Zhang Liao, Hero of Hefei
 Zhao Zilong, Tiger General
 Zhao, Ruthless Admiral
+Zhao, the Moon Slayer
 Zhao, the Seething Flame
 Zhentarim Bandit
 Zhou Yu, Chief Commander
