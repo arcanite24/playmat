@@ -4,7 +4,26 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("ArcaneBombardment.ArcaneBombardmentEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("ArcaneBombardment.ArcaneBombardmentEffect", apply),
+    Handler::predicate("ArcaneBombardment.ArcaneBombardmentWatcher.checkSpell", first_instant_or_sorcery),
+];
+
+/// Matches `ArcaneBombardmentWatcher.checkSpell`: true while the spell's controller has cast fewer than two instant
+/// or sorcery spells this turn (so the first one cast triggers).
+fn first_instant_or_sorcery(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    let caster = game.obj(id).controller;
+    let count = game
+        .watch
+        .spells
+        .iter()
+        .filter(|s| {
+            s.caster == caster
+                && (game.obj(s.card).def.is(CardType::Instant) || game.obj(s.card).def.is(CardType::Sorcery))
+        })
+        .count();
+    count < 2
+}
 
 /// Exile an instant or sorcery card at random from your graveyard (stopping if there is none, matching Java), mark
 /// it as exiled with this source, copy every card still exiled with this source, then let you choose any number of
