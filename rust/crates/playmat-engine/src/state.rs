@@ -6445,6 +6445,23 @@ impl Game {
     /// Resolves stack-only rule placeholders (`ThatPlayerControlsTargetAdjuster` and `{attached}` for
     /// `GainAbilityWithAttachmentEffect`).
     pub fn stack_rule(&self, item: &StackItem, rule: &str) -> String {
+        // `TargetsCountAdjuster` on `CycleTriggeredAbility(DestroyTargetEffect)`: when count <= 0 Java clears the
+        // target so `DestroyTargetEffect.getText` falls back to "that creature"; when count > 0 it appends the count
+        if let Some(AbilityDef::TriggeredAbility { on: Trigger::Cycled, effects, targets, .. }) =
+            item.ability.and_then(|(i, _)| self.item_def(item).abilities.get(i))
+        {
+            if let (
+                [EffectDef::DestroyTargetEffect { no_regen: false, .. }],
+                [TargetDef::TargetPermanent { min: 0, count: Some(a), .. }],
+            ) = (effects.as_slice(), targets.as_slice())
+            {
+                let n = self.value(a, item.controller, item.card, item.x);
+                if n <= 0 {
+                    return "When you cycle this card, destroy that creature.".to_string();
+                }
+                return format!("{} (up to {n} targets).", rule.trim_end_matches('.'));
+            }
+        }
         let rule = self.that_player_rule(item, rule);
         let rule = if self.has_type(item.card, CardType::Creature) {
             rule.replace(

@@ -1607,12 +1607,12 @@ def declared_filters_into(out, source, subtypes):
         if cls == 'FilterPermanentOrSuspendedCard' and len(args) <= 1 \
                 and not re.search(r'\b' + name + r'\.(?!add\(|getPermanentFilter\(\)\.add|getCardFilter\(\)\.add)\w', source):
             try:
-                common = [predicate(preds.get(canonical(x), canonical(x)), subtypes)
-                          for x in re.findall(r'\b' + name + r'\.add\((.*?)\);', source, re.S)]
-                perm = common + [predicate(preds.get(canonical(x), canonical(x)), subtypes)
-                                 for x in re.findall(r'\b' + name + r'\.getPermanentFilter\(\)\.add\((.*?)\);', source, re.S)]
-                card_f = common + [predicate(preds.get(canonical(x), canonical(x)), subtypes)
-                                   for x in re.findall(r'\b' + name + r'\.getCardFilter\(\)\.add\((.*?)\);', source, re.S)]
+                # `FilterPermanentOrSuspendedCard.match` checks only `permanentFilter` and `cardFilter` and never calls
+                # `super.match`, so top-level `filter.add(...)` predicates (Venser's Diffusion) are ignored in XMage
+                perm = [predicate(preds.get(canonical(x), canonical(x)), subtypes)
+                        for x in re.findall(r'\b' + name + r'\.getPermanentFilter\(\)\.add\((.*?)\);', source, re.S)]
+                card_f = [predicate(preds.get(canonical(x), canonical(x)), subtypes)
+                          for x in re.findall(r'\b' + name + r'\.getCardFilter\(\)\.add\((.*?)\);', source, re.S)]
                 out[name] = PermanentOrSuspendedFilter(perm, card_f)
             except Unsupported as e:
                 out[name] = e
@@ -14992,6 +14992,12 @@ def granted_rules(card):
                                    g['rule'], count=1)
             if [e.get('handler') for e in g.get('effects', [])] == ['DamageTargetAndSelfEffect']:
                 g['rule'] = re.sub(r'\bThis creature deals\b', '{this} deals', g['rule'])
+            if [e.get('handler') for e in g.get('effects', [])] == ['DamageEverythingEffect'] \
+                    and not re.search(r'new DamageEverythingEffect\([^;]*\)\s*\.setText', card_source(card.get('name'))):
+                g['rule'] = re.sub(r': (?:[Tt]his (?:artifact|creature|land|permanent|planeswalker)|[Ii]t) deals ',
+                                   ': {this} deals ', g['rule'], count=1)
+            if effects == ['DiscardTargetEffect'] and not g.get('targets'):
+                g['rule'] = re.sub(r': Target player discards ', ': That player discards ', g['rule'], count=1)
             if effects == ['DamageEachOtherEffect']:
                 g['rule'] = re.sub(r'\bThis creature deals\b', '{this} deals', g['rule'])
                 g['rule'] = re.sub(r'\bto this creature\.', 'to {this}.', g['rule'])
