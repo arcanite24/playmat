@@ -590,7 +590,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             game.player_mut(active).turns_begun += 1;
             note(game, EventKind::Turn, Some(active), None, None, 0);
             // `BEGINNING_PHASE_PRE` (`Power Surge`, `Mindstorm Crown`): active player's untapped lands and hand size
-            game.watch.untapped_lands_at_turn_start = game
+            let untapped_lands_at_turn_start = game
                 .battlefield
                 .iter()
                 .filter(|&&b| {
@@ -598,7 +598,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     o.controller == active && !o.tapped && game.has_type(b, CardType::Land)
                 })
                 .count() as i32;
-            game.watch.active_hand_at_turn_start = game.player(active).hand.len();
+            let active_hand_at_turn_start = game.player(active).hand.len();
             // `UndiscoveredParadiseEffect`: return to owner's hand at beginning of active player's untap step
             if !game.return_at_next_untap.is_empty() {
                 let mut due = Vec::new();
@@ -745,6 +745,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     .map(|(e, p)| (e.0, e.2, p.0))
                     .collect(),
                 started_untapped,
+                untapped_lands_at_turn_start,
+                active_hand_at_turn_start,
                 ..Default::default()
             };
             game.creature_died = false;
@@ -970,7 +972,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             for (cid, czcc, ctrl, _) in ready {
                 if game.obj(cid).zone == Zone::Exile && game.obj(cid).zcc == czcc {
                     let delayed = Delayed {
-                        rule: "Return {this} to the battlefield under your control tapped and attacking.".into(),
+                        rule: "At the beginning of the declare attackers step on your next turn, ".into(),
                         sacrifice: Vec::new(),
                         warp_exile: Vec::new(),
                         effects: vec![EffectDef::MeanderingTowershellReturnEffect],
@@ -37344,12 +37346,7 @@ fn apply_each_effect(
                     let x = game.player(opp).hand.len() as u32;
                     let cost = ManaCost { generic: x, ..ManaCost::default() };
                     let paid = if can_pay(game, opp, &cost) {
-                        let msg = format!("Pay to be able to attack {} this combat?", log::player(controller));
-                        match choose_use(game, d, opp, &msg) {
-                            Some(true) => pay_mana(game, d, opp, &cost),
-                            Some(false) => false,
-                            None => return,
-                        }
+                        pay_mana(game, d, opp, &cost)
                     } else {
                         false
                     };
@@ -44278,7 +44275,7 @@ fn deal_damage_with<'a>(
                     game.harsh_justice_eot.iter().copied().filter(|&(_, ctrl)| ctrl == p).collect();
                 for (hj_src, hj_ctrl) in hjs {
                     let delayed = Delayed {
-                        rule: "It deals that much damage to its controller.".into(),
+                        rule: "This turn, whenever an attacking creature deals combat damage to you, it deals that much damage to its controller.".into(),
                         sacrifice: Vec::new(),
                         warp_exile: Vec::new(),
                         effects: vec![EffectDef::HarshJusticeDamageEffect],

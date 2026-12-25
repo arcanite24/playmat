@@ -6691,6 +6691,8 @@ class Translator:
                     text = '{this} deals X damage to target creature an opponent controls for each attacking creature'
                 elif inner_args[0].strip() == 'new UntapAllEffect(StaticFilters.FILTER_CONTROLLED_CREATURE)':
                     text = 'untap each creature you control'
+                elif (um := re.fullmatch(r'new UntapAllControllerEffect\([^,]+,"([^"]+)"\)', inner_args[0].strip())):
+                    text = um.group(1)
                 once = len(inner_args) == 3 and inner_args[2].strip() == 'true'
                 prefix = 'When you next attack this turn' if once else 'Whenever you attack this turn'
                 rule = (prefix + ', ' + text + '.') if text else (prefix + '.')
