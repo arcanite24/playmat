@@ -10,13 +10,20 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let you = cx.controller();
     let names = ["White", "Blue", "Black", "Red", "Green"];
+    let choices: Vec<String> = names.iter().map(|s| (*s).to_string()).collect();
+    let q = Query::Choice { message: "Choose color".into(), choices };
     let mut colors: Vec<Color> = Vec::new();
-    let mut choices: Vec<String> = names.iter().map(|s| (*s).to_string()).collect();
-    while !choices.is_empty() {
-        let q = Query::Choice { message: "Choose a color".into(), choices: choices.clone() };
+    for i in 0..5 {
+        if i > 0 && !choose_use(game, d, you, "Choose another color?")? {
+            break;
+        }
         let pick = loop {
             match ask(game, d, you, &q) {
-                Answer::Text(t) if choices.contains(&t) => break t,
+                Answer::Text(t) => {
+                    if let Some(idx) = names.iter().position(|n| *n == t) {
+                        break idx;
+                    }
+                }
                 Answer::Stop => return None,
                 _ => {}
             }
@@ -24,12 +31,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 return None;
             }
         };
-        if let Some(idx) = names.iter().position(|n| *n == pick) {
-            colors.push(Color::ALL[idx]);
-        }
-        choices.retain(|c| *c != pick);
-        if choices.is_empty() || !choose_use(game, d, you, "Choose another color?")? {
-            break;
+        let c = Color::ALL[pick];
+        if !colors.contains(&c) {
+            colors.push(c);
         }
     }
     let src = cx.source_id();
