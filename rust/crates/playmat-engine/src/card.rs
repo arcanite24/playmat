@@ -1026,6 +1026,8 @@ pub enum Trigger {
         #[serde(default)]
         filter: Filter,
         who: String,
+        #[serde(default)]
+        include_tokens: bool,
     },
     /// while this card is in `zone` ("graveyard" or "exile"), a card of `filter` is put into `who`'s graveyard from anywhere
     PutIntoGraveyardAllInZone {

@@ -1628,11 +1628,11 @@ pub(crate) fn activate_haste(game: &Game, id: ObjId) -> bool {
     out
 }
 
-/// The as-though handlers that let `seat` play `id` as `face` from where it is (a graveyard or exile): each source
-/// with the way it allows, the statics in play first, then the card's own
+/// The as-though handlers that let `seat` play `id` as `face` from where it is (`AsThough::Play` / `PlayThen`):
+/// each source with the way it allows, the statics in play first, then the card's own
 pub(crate) fn play_ways(game: &Game, seat: Seat, id: ObjId, face: &CardDef) -> Vec<(ObjId, PlayWay)> {
     let mut out: Vec<(ObjId, PlayWay)> = Vec::new();
-    if !matches!(game.obj(id).zone, Zone::Graveyard | Zone::Exile | Zone::Library) {
+    if !matches!(game.obj(id).zone, Zone::Hand | Zone::Graveyard | Zone::Exile | Zone::Library) {
         return out;
     }
     let mut check = |h: &'static Hook, cx: &StaticCx, _: &EffectDef| {

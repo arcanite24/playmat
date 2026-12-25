@@ -2490,7 +2490,8 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
             {
                 out.push(*id);
             }
-        } else if (o.def.room.is_empty() && castable(game, seat, *id, &o.def))
+        } else if (o.def.room.is_empty()
+            && (castable(game, seat, *id, &o.def) || !play_ways_now(game, seat, *id, &o.def).is_empty()))
             || o.def.room.iter().enumerate().any(|(k, h)| (!o.def.aftermath || k == 0) && castable(game, seat, *id, h))
             || o.def.adventure.as_ref().is_some_and(|a| castable(game, seat, *id, a))
             || spectacle(game, seat, *id).is_some()
@@ -2803,7 +2804,7 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                 } else {
                     let spell = index(def, &AbilityDef::SpellAbility);
                     let normal = match o.zone {
-                        Zone::Hand => castable(game, seat, id, def),
+                        Zone::Hand => castable(game, seat, id, def) || !play_ways_now(game, seat, id, def).is_empty(),
                         Zone::Graveyard => {
                             (game.may_play_now(id, seat)
                                 || !graveyard_once_permits(game, seat, id, def).is_empty()
@@ -7138,7 +7139,9 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         }
     }
     let free = game.obj(id).zone == Zone::Exile && game.obj(id).play_free;
-    let ways = if game.obj(id).zone == Zone::Exile && !free && !game.may_play_now(id, seat) {
+    let ways = if (game.obj(id).zone == Zone::Exile && !free && !game.may_play_now(id, seat))
+        || game.obj(id).zone == Zone::Hand
+    {
         play_ways_now(game, seat, id, &game.obj(id).def.clone())
     } else {
         Vec::new()
@@ -13706,7 +13709,10 @@ fn choose_target_in(
             let auto = if game.player(asker).auto_target_all {
                 players.first().map(|p| Target::Player(*p)).or_else(|| objs.first().map(|o| Target::Obj(*o)))
             } else {
-                let own_player = players.iter().find(|p| **p == asker).map(|p| Target::Player(*p));
+                // `TargetImpl.chooseTarget` passes `playerId` (the ability's controller, `seat`) to
+                // `tryToAutoChoose`, so when `asker != seat` (e.g. Oath of Druids / Oath of Ghouls on an opponent's
+                // upkeep) `possibleChooseId == abilityControllerId` matches `seat`, not `asker`
+                let own_player = players.iter().find(|p| **p == seat).map(|p| Target::Player(*p));
                 // an ability on the stack is no permanent, card or spell: never chosen for them
                 let ability = |o: ObjId| match def {
                     TargetDef::TargetStackAbility { .. } => true,
@@ -18887,19 +18893,28 @@ fn apply_each_effect(
             EffectDef::DamageTargetEffect { amount } => {
                 let amount = &v!(amount);
                 for t in legal.first().cloned().unwrap_or_default() {
-                    deal_damage(game, source.0, t, *amount, false);
+                    deal_damage_d(game, d, source.0, t, *amount, false);
+                    if d.stopped() {
+                        return;
+                    }
                 }
             }
             EffectDef::DamageTargetUnpreventableEffect { amount } => {
                 let amount = &v!(amount);
                 for t in legal.first().cloned().unwrap_or_default() {
-                    deal_damage_with(game, source.0, t, *amount, false, true);
+                    deal_damage_with(game, Some(d), source.0, t, *amount, false, true);
+                    if d.stopped() {
+                        return;
+                    }
                 }
             }
             EffectDef::DamageTargetFromAttachedEffect { amount } => {
                 let att = item.attached_source.map_or(source.0, |(id, _)| id);
                 for t in legal.first().cloned().unwrap_or_default() {
-                    deal_damage(game, att, t, *amount, false);
+                    deal_damage_d(game, d, att, t, *amount, false);
+                    if d.stopped() {
+                        return;
+                    }
                 }
             }
             EffectDef::DrawCardSourceControllerEffect { amount } => {
@@ -33830,11 +33845,24 @@ fn note_combat_damage_source(game: &mut Game, source: ObjId, combat: bool) {
 }
 
 pub(crate) fn deal_damage(game: &mut Game, source: ObjId, to: Target, amount: i32, combat: bool) -> i32 {
-    deal_damage_with(game, source, to, amount, combat, false)
+    deal_damage_with(game, None, source, to, amount, combat, false)
+}
+
+#[allow(dead_code)]
+pub(crate) fn deal_damage_d(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    source: ObjId,
+    to: Target,
+    amount: i32,
+    combat: bool,
+) -> i32 {
+    deal_damage_with(game, Some(d), source, to, amount, combat, false)
 }
 
 fn deal_damage_with(
     game: &mut Game,
+    mut d: Option<&mut dyn Decider>,
     source: ObjId,
     to: Target,
     amount: i32,
@@ -33892,7 +33920,7 @@ fn deal_damage_with(
                     game.redirect_from_source[idx].4 -= take;
                 }
                 amount -= take;
-                total_dealt += deal_damage(game, source, target, take, combat);
+                total_dealt += deal_damage_with(game, d.as_deref_mut(), source, target, take, combat, false);
             }
             if amount <= 0 {
                 return total_dealt;
@@ -34001,7 +34029,14 @@ fn deal_damage_with(
             ..cards::Event::new(kind, player)
         };
         let others = if unpreventable { 0 } else { preventions(game, source, to, combat).3 };
-        if cards::replace_event(game, &mut ev, others) {
+        let replaced = match d.as_deref_mut() {
+            Some(dec) => match cards::replace_event_d(game, dec, &mut ev, others) {
+                Some(r) => r,
+                None => return 0,
+            },
+            None => cards::replace_event(game, &mut ev, others),
+        };
+        if replaced {
             return 0;
         }
         amount = ev.amount;
@@ -37396,7 +37431,10 @@ fn combat_damage(game: &mut Game, d: &mut dyn Decider, first: bool) {
             if let Some(to) = attacked {
                 hits.push((a, to, damage));
             }
-            deal_hits(game, hits, &mut gains);
+            deal_hits(game, d, hits, &mut gains);
+            if d.stopped() {
+                return;
+            }
             settle_owed(game, d);
             continue;
         }
@@ -37430,7 +37468,10 @@ fn combat_damage(game: &mut Game, d: &mut dyn Decider, first: bool) {
                 if let Some(to) = attacked {
                     hits.push((a, to, damage));
                 }
-                deal_hits(game, hits, &mut gains);
+                deal_hits(game, d, hits, &mut gains);
+                if d.stopped() {
+                    return;
+                }
                 settle_owed(game, d);
                 continue;
             }
@@ -37492,7 +37533,10 @@ fn combat_damage(game: &mut Game, d: &mut dyn Decider, first: bool) {
                 }
             }
         }
-        deal_hits(game, hits, &mut gains);
+        deal_hits(game, d, hits, &mut gains);
+        if d.stopped() {
+            return;
+        }
         settle_owed(game, d);
     }
     let mut hits: Vec<(ObjId, Target, i32)> = Vec::new();
@@ -37547,7 +37591,10 @@ fn combat_damage(game: &mut Game, d: &mut dyn Decider, first: bool) {
             hits.push((b, Target::Obj(*a), power));
         }
     }
-    deal_hits(game, hits, &mut gains);
+    deal_hits(game, d, hits, &mut gains);
+    if d.stopped() {
+        return;
+    }
     game.combat_keywords.clear();
     // combat lifelink: each source's damage is gained at once, in the order the sources dealt it
     for (_, seat, amount) in gains {
@@ -37556,9 +37603,17 @@ fn combat_damage(game: &mut Game, d: &mut dyn Decider, first: bool) {
 }
 
 /// Deals combat damage, adding up what each source dealt (for lifelink)
-fn deal_hits(game: &mut Game, hits: Vec<(ObjId, Target, i32)>, gains: &mut Vec<(ObjId, Seat, i32)>) {
+fn deal_hits(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    hits: Vec<(ObjId, Target, i32)>,
+    gains: &mut Vec<(ObjId, Seat, i32)>,
+) {
     for (src, to, n) in hits {
-        let amount = deal_damage(game, src, to, n, true) + game.redirected_life.drain(..).sum::<i32>();
+        let amount = deal_damage_d(game, d, src, to, n, true) + game.redirected_life.drain(..).sum::<i32>();
+        if d.stopped() {
+            return;
+        }
         if amount > 0 {
             let seat = game.obj(src).controller;
             match gains.iter_mut().find(|g| g.0 == src) {

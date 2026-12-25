@@ -9536,6 +9536,9 @@ class Translator:
             if cls == 'IncrementAbility':
                 h['rule'] = ('Increment <i>(Whenever you cast a spell, if the amount of mana you spent is greater than'
                              " this creature's power or toughness, put a +1/+1 counter on this creature.)</i>")
+            if h.get('check') == 'UltronTheAnnihilator.UltronTheAnnihilatorTriggeredAbility' \
+                    and isinstance(h.get('on'), dict) and h['on'].get('e') == 'put_into_graveyard_all':
+                h['on']['include_tokens'] = True
             return h
         if cls not in ABILITIES and not args and (h := self.own_mana_ability(cls)) is not None:
             return h

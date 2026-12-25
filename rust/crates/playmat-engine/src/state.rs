@@ -7001,10 +7001,10 @@ impl Game {
         // battlefield now, or a delayed trigger's holder ("… this turn": Duskmantle Guildmage), a card (not a token)
         // of the filter whose owner is `who`
         let into_graveyard = |g: &Game, src: ObjId, you: Seat, t: &Trigger| match t {
-            Trigger::PutIntoGraveyardAll { filter, who } => {
+            Trigger::PutIntoGraveyardAll { filter, who, include_tokens } => {
                 src != id
                     && (g.obj(src).zone == Zone::Battlefield || g.delayed_holders().any(|h| h == src))
-                    && !g.obj(id).token
+                    && (!g.obj(id).token || *include_tokens)
                     && Game::whose(who, you, g.obj(id).owner)
                     && g.filter_matches(filter, you, Some(src), id)
             }
