@@ -540,6 +540,7 @@ pub enum Duration {
     WhileOnBattlefield,
     WhileOnStack,
     UntilYourNextTurn,
+    UntilEndOfYourNextTurn,
     UntilSourceLeaves,
 }
 
@@ -855,6 +856,12 @@ pub enum Pred {
     Blocking,
     /// `BlockedPredicate`: an attacking creature that's blocked (`Permanent.isBlocked`)
     Blocked,
+    /// `FilterSuspendedCard`: a suspended card in exile
+    Suspended,
+    /// mana value at most a dynamic `Amount` (Kodama of the Center Tree's Soulshift X)
+    MvAtMostDynamic {
+        of: Box<Amount>,
+    },
     /// `ManaSpentToCastPredicate`: the mana spent to cast it compared with `n`
     ManaSpent {
         cmp: Cmp,
@@ -1667,6 +1674,8 @@ pub enum Trigger {
         #[serde(default)]
         who: String,
     },
+    /// `Fastbond` (`PlayALandTriggeredAbility`): whenever you play a land, if it wasn't the first land you played this turn
+    NonFirstLandPlayed,
     /// an opponent draws a card except the first one in each of their draw steps (`Orcish Bowmasters`)
     OpponentDrawsExtra,
     /// a player rolls a numerical die (`DIE_ROLLED`), setting `t.x = result`
@@ -2063,6 +2072,10 @@ pub enum Condition {
     NoSpellsLastTurn,
     /// `TwoOrMoreSpellsWereCastLastTurnCondition`
     TwoSpellsLastTurn,
+    /// `EzioAuditoreDaFirenzeCondition`: target player has `n` or less life
+    TargetPlayerLifeAtMost {
+        n: i32,
+    },
     /// a permanent you controlled left the battlefield this turn
     Revolt,
     /// `CitysBlessingCondition`: you have the city's blessing
@@ -2410,6 +2423,9 @@ pub struct CopyApplierDef {
     /// add vanishing N if the blueprint does not already have vanishing (`FleshDuplicateCopyApplier`)
     #[serde(default)]
     pub vanishing_if_missing: Option<i32>,
+    /// set base P/T to `(proto, full)` based on whether the entering permanent is prototyped (`HulkingMetamorph`)
+    #[serde(default)]
+    pub prototype_pt: Option<(i32, i32)>,
 }
 
 /// An applier's "enters with" counters: `counter` (or the X it was cast with of them), if the copy is of
@@ -2921,6 +2937,12 @@ pub enum CostDef {
     },
     /// `ThroneOfEldraineAdjuster`: spend only mana of the source permanent's chosen color
     ManaChosenColorOnlyCost,
+    /// `SacrificeAttachedCost`: sacrifice the permanent this aura/equipment is attached to (`Curse Artifact`)
+    SacrificeAttachedCost,
+    /// `PayEnergyCost(TargetManaValue.CARD, ...)`: pay energy equal to the target card's mana value (`Jolted Awake`)
+    PayEnergyTargetMvCost,
+    /// `DynamicValueGenericManaCost(TargetManaValue.CARD, "{X}")`: pay generic mana equal to the target card's mana value (`Relentless Dead`)
+    PayManaTargetMvCost,
 }
 
 fn put_hand() -> PutCards {
@@ -2986,6 +3008,8 @@ pub enum Value {
     ManaSpent,
     /// the number of times the source was kicked (`MultikickerCount`)
     KickedCount,
+    /// number of other spells cast this turn (`ThrastaDynamicValue`)
+    OtherSpellsCastThisTurn,
     /// for each two mana of this color spent to cast the source (`EachTwoManaSpentToCastValue`)
     EachTwoSpent {
         color: Color,
@@ -6898,6 +6922,8 @@ pub enum EffectDef {
         source: bool,
         #[serde(default)]
         target: bool,
+        #[serde(default)]
+        until_your_next_upkeep: bool,
     },
     /// creates one token with power and toughness `amount` (`new SharkToken(xValue)`)
     CreateXXTokenEffect {
@@ -7107,6 +7133,49 @@ pub enum EffectDef {
     AddCountersSourceCardEffect {
         counter: CounterDef,
     },
+    /// `AssignNoCombatDamageTargetEffect`: target creature assigns no combat damage this turn/combat (`Laccolith Rig`)
+    AssignNoCombatDamageTargetEffect {
+        #[serde(default)]
+        end_of_combat: bool,
+    },
+    /// `GainControlAllEffect(Duration.WhileControlled, filter)` (`The Wretched`)
+    GainControlAllWhileControlledEffect {
+        filter: Filter,
+    },
+    /// `BecomesCreatureTypeTargetEffect(Duration.EndOfGame, SubType.X)` (`Gornog, the Red Reaper`): permanently replace creature subtypes
+    BecomesCreatureTypeTargetEffect {
+        subtype: String,
+    },
+    /// `HideawayPlayEffect(true)` (`Evercoat Ursine`): play up to one card from source's linked exile zone without paying its mana cost
+    HideawayPlayOneEffect,
+    /// `FortifyAbility`: attach this fortification to target land you control (`Darksteel Garrison`)
+    FortifyAttachEffect,
+    /// `CastFromHandWithoutPayingManaCostEffect(..., Duration.EndOfTurn)` (`Chandra, Flame's Catalyst`)
+    CastFromHandFreeThisTurnEffect {
+        filter: Filter,
+        #[serde(default = "yes")]
+        from_hand: bool,
+    },
+    /// `AuraSwapAbility`: exchange this Aura with an Aura card in your hand (`Arcanum Wings`)
+    AuraSwapEffect,
+    /// `SkipUpkeepStepEffect` (`Eon Hub`): players skip their upkeep steps
+    SkipUpkeepStepEffect,
+    /// `SkipDrawStepThisTurn` (`Elfhame Sanctuary`): skip your draw step this turn
+    SkipDrawStepThisTurnEffect,
+    /// `CantBeEquippedSourceEffect` (`Goblin Brawler`): this creature can't be equipped
+    CantBeEquippedSourceEffect,
+    /// `CanAttackAsThoughItHadHasteEnchantedEffect` (`Instill Energy`): enchanted creature can attack as though it had haste
+    CanAttackAsThoughItHadHasteEnchantedEffect,
+    /// `BlockTappedEffect` (`Masako the Humorless`): tapped creatures you control can block as though they were untapped
+    BlockTappedEffect,
+    /// `CantAttackIfAttackedLastTurnEffect` (`Giant Turtle`): this creature can't attack if it attacked during your last turn
+    CantAttackIfAttackedLastTurnEffect,
+    /// `CantAttackIfAttackedLastTurnAllEffect` (`Halls of Mist`): creatures that attacked during their controller's last turn can't attack
+    CantAttackIfAttackedLastTurnAllEffect,
+    /// `DontUntapIfAttackedLastTurnSourceEffect` (`Goblin Rock Sled`): doesn't untap during your untap step if it attacked during your last turn
+    DontUntapIfAttackedLastTurnSourceEffect,
+    /// `DontUntapIfAttackedLastTurnEnchantedEffect` (`Tangle Kelp`): enchanted creature doesn't untap during its controller's untap step if it attacked during their last turn
+    DontUntapIfAttackedLastTurnEnchantedEffect,
     /// `SubTypeAssignment` library searches (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`)
     SearchLibraryDistinctSubtypesPutInHandEffect {
         subtypes: Vec<String>,
@@ -7625,6 +7694,8 @@ pub enum AbilityDef {
     EscapeAbility {
         cost: String,
         exile: usize,
+        #[serde(default)]
+        extra_costs: Vec<CostDef>,
         rule: String,
     },
     /// mayhem: cast from your graveyard for `cost` if you discarded it this turn (`MayhemAbility`)
@@ -7724,7 +7795,10 @@ pub enum AbilityDef {
     /// cast from hand as though it had flash for its mana cost plus `cost` (a second spell ability, instant timing:
     /// `PayMoreToCastAsThoughtItHadFlashAbility`)
     PayMoreToCastAsThoughtItHadFlashAbility {
+        #[serde(default)]
         cost: String,
+        #[serde(default)]
+        extra_costs: Vec<CostDef>,
         rule: String,
     },
     /// cast from hand for `cost` instead if an opponent lost life this turn (a second spell ability)
@@ -7957,6 +8031,8 @@ pub enum AbilityDef {
     /// "as an additional cost to cast this spell, you may collect evidence `n`" (the spell is then kicked)
     CollectEvidenceAbility {
         n: i32,
+        #[serde(default)]
+        discount: u32,
         #[serde(default)]
         rule: String,
     },
@@ -8348,6 +8424,19 @@ pub enum AbilityDef {
     },
     /// this can't block
     CantBlockAbility,
+    /// `MuscleBurst.CountAsMuscleBurstAbility` (`Diligent Farmhand`)
+    CountAsMuscleBurstAbility,
+    /// `FlameBurst.CountAsFlameBurstAbility` (`Pardic Firecat`)
+    CountAsFlameBurstAbility,
+    /// `VanishingAbility(N)` granted to a permanent (`Maelstrom Djinn`)
+    VanishingAbility {
+        #[serde(default)]
+        amount: i32,
+    },
+    /// `MayhemLandAbility` (`Oscorp Industries`): may play this land from your graveyard if you discarded it this turn
+    MayhemLandAbility,
+    /// `TrampleOverPlaneswalkersAbility` (`Thrasta, Tempest's Roar`)
+    TrampleOverPlaneswalkersAbility,
     /// this can't be blocked by creatures with power 2 or less
     DauntAbility,
     /// emerge: cast from hand by sacrificing a permanent of the filter (a creature) and paying `cost` reduced by its
@@ -9937,8 +10026,9 @@ impl CardDef {
 
     pub fn escape(&self) -> Option<CardDef> {
         self.abilities.iter().find_map(|a| match a {
-            AbilityDef::EscapeAbility { cost, exile, .. } => {
+            AbilityDef::EscapeAbility { cost, exile, extra_costs, .. } => {
                 let mut spell = self.spell.clone();
+                spell.costs.extend(extra_costs.iter().cloned());
                 spell.costs.push(CostDef::ExileFromGraveCost { amount: *exile, filter: Filter(vec![Pred::Another]) });
                 Some(CardDef {
                     cost: ManaCost::parse(cost).ok()?,
@@ -10126,14 +10216,20 @@ impl CardDef {
     /// The "pay more to cast it as though it had flash" ability's index and the card with its cost plus that more.
     pub fn pay_more_flash(&self) -> Option<(usize, CardDef)> {
         self.abilities.iter().enumerate().find_map(|(k, a)| match a {
-            AbilityDef::PayMoreToCastAsThoughtItHadFlashAbility { cost, .. } => Some((
-                k,
-                CardDef {
-                    cost: self.cost.plus(&ManaCost::parse(cost).ok()?),
-                    printed_cost: Some(self.printed().clone()),
-                    ..self.clone()
-                },
-            )),
+            AbilityDef::PayMoreToCastAsThoughtItHadFlashAbility { cost, extra_costs, .. } => {
+                let mut spell = self.spell.clone();
+                spell.costs.extend(extra_costs.iter().cloned());
+                let extra_mana = if cost.is_empty() { ManaCost::default() } else { ManaCost::parse(cost).ok()? };
+                Some((
+                    k,
+                    CardDef {
+                        cost: self.cost.plus(&extra_mana),
+                        printed_cost: Some(self.printed().clone()),
+                        spell,
+                        ..self.clone()
+                    },
+                ))
+            }
             _ => None,
         })
     }
