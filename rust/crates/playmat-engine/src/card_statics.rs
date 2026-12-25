@@ -2041,10 +2041,13 @@ fn replace_event_inner(
         if found.is_empty() {
             return Some(false);
         }
-        let mut distinct: Vec<(ObjId, &EffectDef)> = Vec::new();
+        // `HumanPlayer.chooseReplacementEffect` (GH #645): identical copies (same card name and effect, ignoring
+        // object short ids) collapse to one choice and do not prompt
+        let mut distinct: Vec<(&str, &EffectDef)> = Vec::new();
         for (e, src, _, _, _) in &found {
-            if !distinct.iter().any(|(s, eff)| *s == *src && *eff == e) {
-                distinct.push((*src, e));
+            let name = game.obj(*src).def.name.as_str();
+            if !distinct.iter().any(|(n, eff)| *n == name && *eff == e) {
+                distinct.push((name, e));
             }
         }
         if distinct.len() + others > 1 {

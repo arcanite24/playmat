@@ -1620,6 +1620,9 @@ pub struct Game {
     pub redirected_life: Vec<i32>,
     /// the turn a resolving `ExileUncastCreaturesEffect` works until its end (Mistcaller)
     pub exile_uncast_turn: Option<u32>,
+    /// target an Aura spell is entering attached to (CR 303.4f), consumed right after `move_to(Battlefield)` so
+    /// ETB triggers with `Condition::AttachedMatches` (e.g. `Ray of Frost`) see the attachment
+    pub entering_attach: Option<Target>,
     /// a card entering whose replacement effects see it as it was (Enduring Glimmer's return: Java's type effect
     /// applies once it's there, so "creatures enter tapped" still taps it)
     pub enters_as: Option<(ObjId, Arc<CardDef>)>,
@@ -2241,6 +2244,7 @@ impl Game {
             damage_applied: None,
             redirected_life: Vec::new(),
             exile_uncast_turn: None,
+            entering_attach: None,
             enters_as: None,
             extra_turns: Vec::new(),
             graveyard_statics: Vec::new(),

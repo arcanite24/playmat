@@ -2578,10 +2578,7 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
             || blitz(game, seat, *id).is_some()
             || disturb(game, seat, *id).is_some()
             || !activatable(game, seat, *id).is_empty()
-            || def.abilities.iter().any(|a| {
-                matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. })
-                    && a.mana_costs().iter().all(|c| can_pay_cost(game, seat, *id, c))
-            })
+            || def.abilities.iter().any(|a| can_activate_gy_mana(game, seat, *id, a))
         {
             out.push(*id);
         }
@@ -2944,9 +2941,7 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                 }
                 if o.zone == Zone::Graveyard {
                     for (k, a) in def.abilities.iter().enumerate() {
-                        if matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. })
-                            && a.mana_costs().iter().all(|c| can_pay_cost(game, seat, id, c))
-                        {
+                        if can_activate_gy_mana(game, seat, id, a) {
                             out.push((id, k, PlayKind::Other, None));
                         }
                     }
@@ -4714,6 +4709,25 @@ fn alternative_mana_sources(game: &Game, seat: Seat) -> Vec<(ObjId, Vec<usize>)>
 /// A permanent's mana abilities: index, mana and kind
 type ManaAbilities = Vec<(usize, Mana, ManaKind)>;
 
+/// Whether a graveyard mana ability (`GraveyardAnyColorManaAbility`) can be activated right now, excluding the card
+/// itself from paying its own mana cost.
+fn can_activate_gy_mana(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef) -> bool {
+    if !matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. }) {
+        return false;
+    }
+    if CHECKING_MANA_COST.with(|f| f.borrow().contains(&id)) {
+        return false;
+    }
+    let outer = CHECKING_MANA_COST.with(|f| {
+        let mut next = f.borrow().clone();
+        next.push(id);
+        std::mem::replace(&mut *f.borrow_mut(), next)
+    });
+    let ok = a.mana_costs().iter().all(|c| can_pay_cost(game, seat, id, c));
+    CHECKING_MANA_COST.with(|f| *f.borrow_mut() = outer);
+    ok
+}
+
 /// Untapped permanents with a mana ability their controller can activate, and those abilities.
 fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities)> {
     let mut out = Vec::new();
@@ -4736,6 +4750,7 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             .abilities
             .iter()
             .enumerate()
+            .filter(|(_, a)| !matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. }))
             .filter(|(_, a)| can_tap || (a.mana().is_some() && !a.taps_source()))
             .filter(|(_, a)| a.mana_condition().is_none_or(|c| game.condition_holds(Some(c), seat, *id)))
             // `LimitedTimesPerTurnActivatedManaAbility`: not once it's been activated its times this turn
@@ -5020,7 +5035,9 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
         }
     }
     for id in game.player(seat).graveyard.iter() {
-        if game.activating_mana_abilities.iter().any(|(s, _)| s == id) {
+        if game.activating_mana_abilities.iter().any(|(s, _)| s == id)
+            || CHECKING_MANA_COST.with(|f| f.borrow().contains(id))
+        {
             continue;
         }
         let abilities: Vec<(usize, Mana, ManaKind)> = game
@@ -5030,7 +5047,14 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             .iter()
             .enumerate()
             .filter(|(_, a)| matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. }))
-            .filter(|(_, a)| a.mana_costs().iter().all(|c| can_pay_cost(game, seat, *id, c)))
+            .filter(|(_, a)| {
+                a.mana_costs().iter().all(|c| match c {
+                    // `ManaCost` is checked by `pay_with_costly` (calling `can_pay_cost` here recurses back into
+                    // `mana_sources_with_kinds`)
+                    CostDef::ManaCost { .. } => true,
+                    _ => can_pay_cost(game, seat, *id, c),
+                })
+            })
             .filter_map(|(i, a)| a.mana().map(|m| (i, m, a.mana_kind())))
             .collect();
         if !abilities.is_empty() {
@@ -6925,9 +6949,7 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         // an ability that works from the graveyard (Dread Wanderer, Jack-o'-Lantern): with mana in its cost, activated directly
         let mut abilities = activatable(game, seat, id);
         for (k, a) in game.obj(id).def.abilities.iter().enumerate() {
-            if matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. })
-                && a.mana_costs().iter().all(|c| can_pay_cost(game, seat, id, c))
-            {
+            if can_activate_gy_mana(game, seat, id, a) {
                 abilities.push(k);
             }
         }
@@ -14720,7 +14742,8 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                 let o = game.obj(*id);
                 o.controller == seat
                     && o.def.abilities.iter().any(|a| {
-                        a.mana().is_some()
+                        !matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. })
+                            && a.mana().is_some()
                             && (!o.tapped || !a.taps_source())
                             && a.mana_condition()
                                 .is_none_or(|c| !matches!(c, Condition::InstantSpeed | Condition::SorcerySpeed))
@@ -16688,7 +16711,9 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
                 }
             }
             game.obj_mut(id).kicked_costs = item.kicked_costs.clone();
+            game.entering_attach = legal.first().and_then(|t| t.first()).copied();
             enter_battlefield(game, d, id, item.controller, item.kicked);
+            game.entering_attach = None;
             match legal.first().and_then(|t| t.first()).copied() {
                 Some(Target::Obj(to))
                     if game.obj(id).zone == Zone::Battlefield && game.obj(to).zone == Zone::Battlefield =>
@@ -31962,6 +31987,20 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         game.player_mut(controller).lands_entered += 1;
     }
     enter_as_copy(game, d, id, controller, cast);
+    // CR 303.4f: an Aura spell enters the battlefield already attached to its target so ETB triggers with
+    // `Condition::AttachedMatches` (e.g. `Ray of Frost`) see the attachment
+    if let Some(target) = game.entering_attach.take() {
+        match target {
+            Target::Obj(to) if game.obj(id).zone == Zone::Battlefield && game.obj(to).zone == Zone::Battlefield => {
+                let zcc = game.obj(to).zcc;
+                game.attach_to(id, to, zcc);
+            }
+            Target::Player(seat) if game.obj(id).zone == Zone::Battlefield => {
+                game.attach_to_player(id, seat);
+            }
+            _ => {}
+        }
+    }
     // `BecomeDayAsEntersAbility`: if it's neither day nor night, it becomes day as this enters (no event: Java's
     // `setDaytime` fires `BECOMES_DAY_NIGHT` only when one becomes the other)
     if game.day.is_none() && game.obj(id).def.has(&AbilityDef::BecomeDayAsEntersAbility) {
