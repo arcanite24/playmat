@@ -1901,6 +1901,7 @@ Balduvian Bears
 Balduvian Berserker
 Balduvian Conjurer
 Balduvian Dead
+Balduvian Fallen
 Balduvian Frostwaker
 Balduvian Horde
 Balduvian Hydra
@@ -2591,6 +2592,7 @@ Bladed Bracers
 Bladed Pinions
 Bladed Sentinel
 Bladegraft Aspirant
+Bladegriff Prototype
 Bladehold War-Whip
 Blademane Baku
 Blades of Velis Vel
@@ -25026,6 +25028,7 @@ Slithermuse
 Slitherwisp
 Slithery Stalker
 Sliver Construct
+Sliver Gravemother
 Sliver Hive
 Sliver Hivelord
 Sliver Overlord
@@ -30447,6 +30450,7 @@ Volcanic Upheaval
 Volcanic Villain
 Volcanic Vision
 Volcanic Wind
+Volcano Hellion
 Volcano Imp
 Voldaren Ambusher
 Voldaren Bloodcaster
