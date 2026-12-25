@@ -15,7 +15,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let seats = game.seats();
     let mut counts = vec![0i32; seats];
     for &p in game.battlefield.iter() {
-        if game.has_type(p, CardType::Land) {
+        if !game.obj(p).phased_out && game.has_type(p, CardType::Land) {
             let ctrl = game.obj(p).controller;
             if ctrl < seats {
                 counts[ctrl] += 1;

@@ -80,19 +80,10 @@ fn reanimate_with_lose_trigger(game: &mut Game, d: &mut dyn Decider, cx: &Effect
         return Some(());
     }
     let msg = "Put a creature card from any graveyard onto the battlefield under your control.";
-    game.set_card_prompt(msg, &candidates);
-    let q = Query::Cards { objs: candidates.clone(), required: true };
-    let chosen = loop {
-        match ask(game, d, you, &q) {
-            Answer::Obj(o) if candidates.contains(&o) => break o,
-            Answer::Stop => {
-                game.card_prompt = None;
-                return None;
-            }
-            _ => {}
-        }
+    let picked = choose_cards(game, d, you, &candidates, &candidates, 1, 1, msg)?;
+    let Some(&chosen) = picked.first() else {
+        return Some(());
     };
-    game.card_prompt = None;
     enter_battlefield(game, d, chosen, you, false);
     if d.stopped() {
         return None;
@@ -137,7 +128,9 @@ fn is_that_creature(game: &Game, item: &StackItem) -> bool {
         return false;
     };
     let Some((dying, _)) = item.died else { return false };
-    dying == target && game.obj(dying).zcc == zcc
+    let o = game.obj(dying);
+    let bf_zcc = if o.token { o.zcc } else { o.zcc.saturating_sub(1) };
+    dying == target && bf_zcc == zcc
 }
 
 /// Makes the dying creature's owner lose the game (honoring "can't lose the game").

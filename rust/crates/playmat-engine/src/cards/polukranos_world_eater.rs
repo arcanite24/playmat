@@ -36,7 +36,9 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if cx.source_on_battlefield(game) {
         for o in dealt {
             let power = game.power_toughness(o).0;
-            deal_damage(game, o, Target::Obj(src), power, false);
+            if power > 0 {
+                deal_damage(game, o, Target::Obj(src), power, false);
+            }
         }
     }
     Some(())

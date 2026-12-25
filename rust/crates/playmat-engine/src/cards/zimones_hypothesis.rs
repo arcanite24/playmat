@@ -14,7 +14,7 @@ fn maybe_put_counter(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opt
         .battlefield
         .iter()
         .copied()
-        .filter(|&id| game.has_type(id, CardType::Creature))
+        .filter(|&id| !game.obj(id).phased_out && game.has_type(id, CardType::Creature))
         .collect();
     if creatures.is_empty() {
         return Some(());
@@ -36,7 +36,11 @@ fn bounce_parity(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<
         .battlefield
         .iter()
         .copied()
-        .filter(|&id| game.has_type(id, CardType::Creature) && game.power_toughness(id).0.rem_euclid(2) == rem)
+        .filter(|&id| {
+            !game.obj(id).phased_out
+                && game.has_type(id, CardType::Creature)
+                && game.power_toughness(id).0.rem_euclid(2) == rem
+        })
         .collect();
     for id in to_bounce {
         if game.obj(id).zone == Zone::Battlefield {

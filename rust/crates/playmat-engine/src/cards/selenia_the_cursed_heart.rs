@@ -27,7 +27,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         let t = game.obj_mut(id);
         t.token = true;
         t.trigger_order = (1 << 32) + id.0 as u64;
-        game.attach_to_player(id, opp);
         enter_battlefield(game, d, id, you, false);
         if game.obj(id).zone == Zone::Battlefield {
             game.attach_to_player(id, opp);
@@ -38,7 +37,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
 
 fn curse_applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
     let o = game.obj(cx.source);
-    o.zone == Zone::Battlefield && o.attached_to_player == Some(ev.player)
+    ev.amount > 0 && o.zone == Zone::Battlefield && !o.phased_out && o.attached_to_player == Some(ev.player)
 }
 
 fn curse_replace(_game: &mut Game, _cx: &StaticCx, ev: &mut Event) -> bool {
