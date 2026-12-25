@@ -73,9 +73,9 @@ think time, which these board states never use up. Tier 3 also had a weak deck: 
    roughly 1000 points. Won or lost games are never blurred, and skill 4 and above search exactly as before.
    Measured for tier 1 (starter score): ±600 gave 49%, ±1500 gave 62%, ±2500 gave 65% (192 games) and ±3000
    gave 67%. Skills 2 and 3 are interpolated; Career doesn't use them.
-2. **Deck:** Mirela now plays `rakdos-aristocrats.dck`, a copy of
-   `Mage.Client/release/sample-decks/Decks to Beat/BR Zombies TDtB ST Dec 2012.mwDeck.dck` (Blood Artist,
-   Falkenrath Aristocrat, Gravecrawler). It comes from the same folder and source as the other tier-3 decks.
+2. **Deck:** Mirela now plays `rakdos-aristocrats.dck`, based on the Decks to Beat BR Zombies
+   (December 2012) list (Blood Artist, Falkenrath Aristocrat, Gravecrawler). It comes from the same
+   source as the other tier-3 decks.
    The candidates scored as follows at skill 7, 24 games each:
 
    | candidate | starter score |

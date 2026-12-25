@@ -14,7 +14,7 @@
 # - use simple name for the emblem like Gideon
 # - all names must be different in one set
 # - xmage do not support various arts for the emblems (e.g. must be one emblem's image per set)
-# - download images must be setup in ScryfallImageSupportTokens
+# - download images must be setup in Mage.Web.Client/public/data/scryfall-links.json (via rust/tools/scryfall_links.py)
 
 # Schema:
 # Currently defines 4 columns:
@@ -167,7 +167,7 @@
 
 # ALL PLANES
 # Usage hints:
-# - download images must be setup in ScryfallImageSupportTokens
+# - download images must be setup in Mage.Web.Client/public/data/scryfall-links.json (via rust/tools/scryfall_links.py)
 |PLANE:PCA|Plane - Academy at Tolaria West||AcademyAtTolariaWestPlane|
 |PLANE:PCA|Plane - Agyrem||AgyremPlane|
 |PLANE:PCA|Plane - Akoum||AkoumPlane|
@@ -192,7 +192,7 @@
 
 # ALL DUNGEONS
 # Usage hints:
-# - download images must be setup in ScryfallImageSupportTokens
+# - download images must be setup in Mage.Web.Client/public/data/scryfall-links.json (via rust/tools/scryfall_links.py)
 |DUNGEON:AFR|Tomb of Annihilation||TombOfAnnihilationDungeon|
 |DUNGEON:AFR|Lost Mine of Phandelver||LostMineOfPhandelverDungeon|
 |DUNGEON:AFR|Dungeon of the Mad Mage||DungeonOfTheMadMageDungeon|
@@ -200,7 +200,7 @@
 
 # ALL TOKENS
 # Usage hints:
-# - download images must be setup in ScryfallImageSupportTokens
+# - download images must be setup in Mage.Web.Client/public/data/scryfall-links.json (via rust/tools/scryfall_links.py)
 
 # 10E
 |TOK:10E|Dragon||Dragon55Token|

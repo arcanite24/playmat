@@ -8,7 +8,7 @@ engine:
 
 client:
   - changed-files:
-    - any-glob-to-any-file: [ 'Mage.Client/**', 'Mage.Common/**', 'Mage.Plugins/**' ]
+    - any-glob-to-any-file: [ 'Mage.Web.Client/**', 'Mage.Common/**', 'Mage.Plugins/**' ]
 
 server:
   - changed-files:
@@ -16,7 +16,7 @@ server:
 
 tests:
   - changed-files:
-    - any-glob-to-any-file: [ 'Mage.Verify/**', 'Mage.Tests/**', 'Mage.Reports/**', '**/src/test/**' ]
+    - any-glob-to-any-file: [ 'Mage.Verify/**', 'Mage.Tests/**', '**/src/test/**' ]
 
 cards:
   - changed-files:

@@ -2,9 +2,9 @@
  * Card image addressing for Scryfall.
  *
  * Printings are identified by XMage set code + collector number (Scryfall uses the same codes, lower case).
- * Exceptions (special sets, tokens) come from the desktop client's lists, exported to /data/scryfall-links.json
- * by Mage.Client's WebClientImageLinksExportTest. The rules below mirror the desktop client's ScryfallImageSource
- * and CardImageUtils.buildImagePathToCardView, so both clients pick the same picture.
+ * Exceptions (special sets, tokens) live in /data/scryfall-links.json (canonical file at
+ * Mage.Web.Client/public/data/scryfall-links.json, maintained via rust/tools/scryfall_links.py). The rules
+ * below mirror XMage's Scryfall image resolution so cards and tokens resolve consistently.
  */
 
 export type ImageSize = 'small' | 'normal' | 'large' | 'art_crop' | 'png';

@@ -2,26 +2,26 @@
 
 Use this checklist before declaring the web client feature-complete against the Java client. The goal is not to make the web UI look like Swing; it is to prove every desktop capability remains reachable while the web app presents it through the Arena-style shell.
 
-## Reference Sources
+## Reference Areas (Historical Desktop Parity)
 
-Use these Java client files as the source of truth when resolving behavior questions:
+The desktop Swing client (`Mage.Client`) was retired in `#647`. The table below maps each historical desktop capability area to the legacy Swing class names for reference when checking web client workflows:
 
-| Area | Java source |
+| Area | Historical desktop class |
 | --- | --- |
-| App shell, menus, panel switching | `Mage.Client/src/main/java/mage/client/MageFrame.java` |
-| Session actions and callbacks | `Mage.Client/src/main/java/mage/client/SessionHandler.java` |
-| Login and server connection | `Mage.Client/src/main/java/mage/client/dialog/ConnectDialog.java` |
-| Preferences | `Mage.Client/src/main/java/mage/client/dialog/PreferencesDialog.java` |
-| Lobby tables | `Mage.Client/src/main/java/mage/client/table/TablesPanel.java` |
-| Create table | `Mage.Client/src/main/java/mage/client/dialog/NewTableDialog.java` |
-| Create tournament | `Mage.Client/src/main/java/mage/client/dialog/NewTournamentDialog.java` |
-| Match screen | `Mage.Client/src/main/java/mage/client/game/GamePanel.java` |
-| Battlefield/player panels | `Mage.Client/src/main/java/mage/client/game/PlayAreaPanel.java`, `Mage.Client/src/main/java/mage/client/game/PlayerPanelExt.java` |
-| Deck editing | `Mage.Client/src/main/java/mage/client/deckeditor/DeckEditorPanel.java` |
-| Card viewer | `Mage.Client/src/main/java/mage/client/deckeditor/collection/viewer/CollectionViewerPanel.java` |
-| Chat | `Mage.Client/src/main/java/mage/client/chat/ChatPanelBasic.java` |
-| Tournament view | `Mage.Client/src/main/java/mage/client/tournament/TournamentPanel.java` |
-| Draft view | `Mage.Client/src/main/java/mage/client/draft/DraftPanel.java` |
+| App shell, menus, panel switching | `mage.client.MageFrame` |
+| Session actions and callbacks | `mage.client.SessionHandler` |
+| Login and server connection | `mage.client.dialog.ConnectDialog` |
+| Preferences | `mage.client.dialog.PreferencesDialog` |
+| Lobby tables | `mage.client.table.TablesPanel` |
+| Create table | `mage.client.dialog.NewTableDialog` |
+| Create tournament | `mage.client.dialog.NewTournamentDialog` |
+| Match screen | `mage.client.game.GamePanel` |
+| Battlefield/player panels | `mage.client.game.PlayAreaPanel`, `mage.client.game.PlayerPanelExt` |
+| Deck editing | `mage.client.deckeditor.DeckEditorPanel` |
+| Card viewer | `mage.client.deckeditor.collection.viewer.CollectionViewerPanel` |
+| Chat | `mage.client.chat.ChatPanelBasic` |
+| Tournament view | `mage.client.tournament.TournamentPanel` |
+| Draft view | `mage.client.draft.DraftPanel` |
 
 ## Entry Gates
 
