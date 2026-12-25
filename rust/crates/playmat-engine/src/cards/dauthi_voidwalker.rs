@@ -31,13 +31,15 @@ fn rep_applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
     !o.token && o.owner != cx.controller
 }
 
-fn rep_replace(game: &mut Game, _cx: &StaticCx, ev: &mut Event) -> bool {
+fn rep_replace(game: &mut Game, cx: &StaticCx, ev: &mut Event) -> bool {
+    ev.to = Some(Zone::Exile);
     if let Some(id) = ev.target {
-        game.move_to(id, Zone::Exile);
-        if game.obj(id).zone == Zone::Exile {
-            game.obj_mut(id).add_counters("void", 1);
+        if !game.obj(id).token {
+            let zcc = game.obj(cx.source).zcc;
+            if !game.exiled_for_source.iter().any(|&(s, z, c)| s == cx.source && z == zcc && c == id) {
+                game.exiled_for_source.push((cx.source, zcc, id));
+            }
         }
-        return true;
     }
     false
 }
@@ -60,7 +62,12 @@ fn play_effect(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()
         .into_iter()
         .filter(|&id| {
             let o = game.obj(id);
-            o.owner != you && o.counter("void") >= 1
+            let void_exiled = o.counter("void") >= 1
+                || game
+                    .exiled_for_source
+                    .iter()
+                    .any(|&(s, _, c)| c == id && (s == cx.source_id() || game.obj(s).def.name == "Dauthi Voidwalker"));
+            o.owner != you && void_exiled
         })
         .collect();
     if candidates.is_empty() {

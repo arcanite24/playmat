@@ -72,7 +72,7 @@ fn exile_top_three(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Opti
             "check": UPKEEP_TRIGGER,
             "effects": [{"class": "CardEffect", "handler": PUT_GY}],
             "optional": false,
-            "rule": "At the beginning of your next upkeep, put any of those cards you didn't play into your graveyard."
+            "rule": "At the beginning of your next upkeep, At the beginning of your next upkeep, put any of those cards you didn't play into your graveyard."
         }))
         .ok()?;
         let mut def = (*game.obj(src).def).clone();
