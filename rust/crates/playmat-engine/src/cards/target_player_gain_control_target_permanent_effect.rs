@@ -10,7 +10,7 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("TargetPlayerGainControlTarge
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(p) = cx.player(0) else { return Some(()) };
     let Some(o) = cx.obj(1) else { return Some(()) };
-    if game.obj(o).zone != Zone::Battlefield || game.player(p).lost {
+    if game.obj(o).zone != Zone::Battlefield || game.obj(o).phased_out || game.player(p).lost {
         return Some(());
     }
     let before = game.obj(o).controller;

@@ -6,13 +6,19 @@ use super::*;
 const CARD_TYPES: &[&str] = &[
     "Artifact",
     "Battle",
+    "Conspiracy",
     "Creature",
+    "Dungeon",
     "Enchantment",
     "Instant",
     "Kindred",
     "Land",
+    "Phenomenon",
+    "Plane",
     "Planeswalker",
+    "Scheme",
     "Sorcery",
+    "Vanguard",
 ];
 
 pub const HANDLERS: &[Handler] = &[Handler::effect("ChooseCardTypeEffect", apply).args(&[
@@ -24,13 +30,19 @@ fn card_type_display(java_name: &str) -> Option<&'static str> {
     match java_name {
         "ARTIFACT" => Some("Artifact"),
         "BATTLE" => Some("Battle"),
+        "CONSPIRACY" => Some("Conspiracy"),
         "CREATURE" => Some("Creature"),
+        "DUNGEON" => Some("Dungeon"),
         "ENCHANTMENT" => Some("Enchantment"),
         "INSTANT" => Some("Instant"),
         "KINDRED" => Some("Kindred"),
         "LAND" => Some("Land"),
+        "PHENOMENON" => Some("Phenomenon"),
+        "PLANE" => Some("Plane"),
         "PLANESWALKER" => Some("Planeswalker"),
+        "SCHEME" => Some("Scheme"),
         "SORCERY" => Some("Sorcery"),
+        "VANGUARD" => Some("Vanguard"),
         _ => None,
     }
 }
