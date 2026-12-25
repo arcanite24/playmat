@@ -24604,7 +24604,7 @@ fn apply_each_effect(
                     // type change (Hidden Stag alternating between creature and enchantment)
                     game.card_statics.retain(|r| {
                         !(r.source == src
-                            && matches!(&r.effect, EffectDef::CardStatic { handler, .. } if handler.0.java == "BecomesEnchantmentSourceEffect"))
+                            && matches!(&r.effect, EffectDef::CardStatic { handler, .. } if handler.java() == "BecomesEnchantmentSourceEffect"))
                     });
                     let old = game.obj(src).def.clone();
                     let def = becomes_creature(&old, token, *retain);

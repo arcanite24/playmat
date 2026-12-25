@@ -6471,8 +6471,8 @@ impl Game {
             item.ability.and_then(|(i, _)| self.item_def(item).abilities.get(i))
         {
             if let (
-                [EffectDef::DestroyTargetEffect { no_regen: false, .. }],
-                [TargetDef::TargetPermanent { min: 0, count: Some(a), .. }],
+                [EffectDef::DestroyTargetEffect],
+                [crate::card::TargetDef::TargetPermanent { min: 0, count: Some(a), .. }],
             ) = (effects.as_slice(), targets.as_slice())
             {
                 let n = self.value(a, item.controller, item.card, item.x);
