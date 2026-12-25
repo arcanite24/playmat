@@ -1137,7 +1137,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::HorsemanshipAbility => "Horsemanship",
             A::SpaceflightAbility => "Spaceflight",
             A::CanBlockSpaceflightAbility => "Can block creatures with spaceflight",
-            A::ProtectionFromChosenPlayerAbility => "Protection from the chosen player",
+            A::ProtectionFromChosenPlayerAbility { .. } => "Protection from the chosen player",
             A::SplitSecondAbility => "Split second",
             A::PartnerAbility { .. } => "Partner",
             A::FlankingAbility => "Flanking",

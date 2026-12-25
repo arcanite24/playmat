@@ -3916,7 +3916,7 @@ impl Game {
                     && (!*permanent_only || self.obj(source).zone == Zone::Battlefield)
                     && self.filter_matches(filter, self.obj(id).controller, Some(id), source)
             }
-            AbilityDef::ProtectionFromChosenPlayerAbility => {
+            AbilityDef::ProtectionFromChosenPlayerAbility { .. } => {
                 has_prot(a)
                     && self.obj(id).chosen_player.is_some_and(|chosen| {
                         let s = self.obj(source);

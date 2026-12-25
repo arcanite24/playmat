@@ -9371,7 +9371,10 @@ pub enum AbilityDef {
         limit_filter: Filter,
     },
     /// `ProtectionFromPlayerAbility` (`True-Name Nemesis`): protection from `obj.chosen_player`
-    ProtectionFromChosenPlayerAbility,
+    ProtectionFromChosenPlayerAbility {
+        #[serde(default)]
+        rule: String,
+    },
     /// `CanBlockSpaceflightAbility` (`Exogorth`): can block creatures with spaceflight
     CanBlockSpaceflightAbility,
 }

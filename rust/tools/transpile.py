@@ -12387,11 +12387,11 @@ class Translator:
                     {'class': 'ConditionalContinuousEffect', 'condition': cond,
                      'effect': self.effect('new BoostSourceEffect(2,1,Duration.WhileOnBattlefield)')},
                     {'class': 'ConditionalContinuousEffect', 'condition': cond,
-                     'effect': {'class': 'BoostControlledEffect', 'power': 2, 'toughness': 1, 'filter': vamp, 'exclude_source': True}},
+                     'effect': {'class': 'BoostControlledEffect', 'power': 2, 'toughness': 1, 'duration': 'WhileOnBattlefield', 'filter': vamp, 'exclude_source': True}},
                     {'class': 'ConditionalContinuousEffect', 'condition': cond,
                      'effect': self.effect('new GainAbilitySourceEffect(FlyingAbility.getInstance())')},
                     {'class': 'ConditionalContinuousEffect', 'condition': cond,
-                     'effect': {'class': 'GainAbilityControlledEffect', 'ability': {'class': 'FlyingAbility'}, 'filter': vamp, 'exclude_source': True}},
+                     'effect': {'class': 'GainAbilityControlledEffect', 'ability': {'class': 'FlyingAbility'}, 'duration': 'WhileOnBattlefield', 'filter': vamp, 'exclude_source': True}},
                 ],
                 'rule': 'As long as the top card of your library is black, {this} and other Vampire creatures you control get +2/+1 and have flying.',
             }
@@ -12663,7 +12663,7 @@ class Translator:
         if cls == 'PawpatchRecruitTriggeredAbility' and n == 0:
             return {
                 'class': 'TriggeredAbility', 'java': cls,
-                'on': {'e': 'becomes_target_any', 'target': [dict(YOU), dict(CREATURE)], 'filter': [dict(OPPONENT)], 'abilities': True},
+                'on': {'e': 'becomes_target_any', 'target': [dict(YOU), dict(CREATURE)], 'filter': [dict(OPPONENT)], 'abilities': True, 'at': ''},
                 'effects': [{'class': 'AddCountersTargetEffect', 'counter': {'name': '+1/+1', 'amount': 1}}],
                 'targets': [{'class': 'TargetPermanent', 'filter': [dict(YOU), dict(CREATURE), {'p': 'not_trigger_entering'}]}],
                 'optional': False,
@@ -12689,7 +12689,7 @@ class Translator:
             return {
                 'class': 'TriggeredAbility', 'java': cls,
                 'on': {'e': 'source_mana_ability_resolves'},
-                'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 0}, 'value': {'v': 'x'}}],
+                'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 0}, 'amount': {'v': 'x'}}],
                 'optional': False,
                 'limit_per_turn': 1,
                 'rule': 'Whenever a mana ability of this creature resolves, put a number of +1/+1 counters on it equal to the amount of mana this creature produced. This ability triggers only once each turn.',
