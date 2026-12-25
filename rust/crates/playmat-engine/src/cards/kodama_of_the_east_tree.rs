@@ -11,7 +11,7 @@ pub const HANDLERS: &[Handler] = &[
 
 fn not_put_with_this(game: &Game, _you: Seat, source: ObjId) -> bool {
     let item = game.checking_item.as_ref().or(game.resolving_item.as_ref());
-    let Some(entering) = item.and_then(|i| i.entering) else { return false };
+    let Some(entering) = item.and_then(|i| i.entering) else { return true };
     let src_zcc = item.and_then(|i| i.ability.map(|(_, z)| z)).unwrap_or_else(|| game.obj(source).zcc);
     let ent_zcc = game.obj(entering).zcc;
     let key = format!("kodama:{}:{src_zcc}:{ent_zcc}", source.0);
