@@ -19,6 +19,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         game.move_to(c, Zone::Exile);
         if game.obj(c).zone == Zone::Exile {
             game.obj_mut(c).exiled_with = Some(cx.source);
+            game.exiled_for_source.push((cx.source.0, cx.source.1, c));
         }
     }
     Some(())
@@ -44,7 +45,8 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
     if cards.is_empty() {
         return Some(false);
     }
-    let chosen = choose_cards(game, d, cx.seat, &cards, &cards, 1, 1, "creature card exiled with this permanent")?;
+    let rule = cost_source_rule(game, cx.source);
+    let chosen = choose_cards(game, d, cx.seat, &cards, &cards, 1, 1, &rule)?;
     let Some(&card) = chosen.first() else {
         return Some(false);
     };

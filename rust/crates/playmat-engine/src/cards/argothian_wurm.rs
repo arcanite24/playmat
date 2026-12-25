@@ -8,6 +8,7 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("ArgothianWurm.ArgothianWurmE
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let src = cx.source_id();
+    let rule = item_rule(game, cx.item);
     let mut paid = false;
     for offset in 0..game.seats() {
         let p = (you + offset) % game.seats();
@@ -26,7 +27,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if !choose_use(game, d, p, "Sacrifice a land?")? {
             continue;
         }
-        let chosen = pick_objects(game, d, p, &lands, 1, 1)?;
+        let chosen = choose_cards(game, d, p, &lands, &lands, 1, 1, &rule)?;
         if let Some(&land) = chosen.first() {
             if game.obj(land).zone == Zone::Battlefield {
                 sacrifice(game, land);

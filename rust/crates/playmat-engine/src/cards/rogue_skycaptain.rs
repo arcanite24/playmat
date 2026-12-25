@@ -37,7 +37,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             }
         }
         // XMage calls `permanent.changeControllerId` directly without a Layer-2 continuous control effect, so
-        // `PermanentImpl.resetControl()` restores the previous controller on the next `applyEffects`.
+        // `PermanentImpl.resetControl()` restores the previous controller on the next `applyEffects`, while leaving
+        // `controlledFromStartOfControllerTurn = false` (summoning sickness for the rest of the turn).
+        game.obj_mut(src).sick = true;
     }
     Some(())
 }
