@@ -159,6 +159,9 @@ pub fn call_json(c: &Call) -> Value {
         Call::Quit => json!({"quit": true}),
         Call::Advise(skill, _) => json!({"advise": skill}),
         Call::Practice(tool, card, amount, _) => json!({"practice": tool, "card": card, "amount": amount}),
+        Call::ExportPuzzle { name, text, objective, .. } => {
+            json!({"exportPuzzle": true, "name": name, "text": text, "objective": objective})
+        }
     }
 }
 
@@ -185,6 +188,14 @@ pub fn call_of(v: &Value) -> Option<Call> {
     } else if let Some(s) = o.get("advise") {
         let (tx, _) = std::sync::mpsc::channel();
         Call::Advise(u32::try_from(s.as_u64()?).ok()?, tx)
+    } else if o.contains_key("exportPuzzle") {
+        let (tx, _) = std::sync::mpsc::channel();
+        Call::ExportPuzzle {
+            name: o.get("name").and_then(Value::as_str).map(str::to_string),
+            text: o.get("text").and_then(Value::as_str).map(str::to_string),
+            objective: o.get("objective").and_then(Value::as_str).map(str::to_string),
+            reply: tx,
+        }
     } else {
         Call::Practice(
             o.get("practice")?.as_str()?.to_string(),
@@ -222,7 +233,7 @@ pub fn read(path: &Path) -> Result<Recorded, String> {
             start = Some(start_of(s).ok_or(format!("line {}: a start without its fields", i + 1))?);
         } else if let Some(c) = v.get("call") {
             let call = call_of(c).ok_or(format!("line {}: an unknown call", i + 1))?;
-            if !matches!(call, Call::Advise(..)) {
+            if !matches!(call, Call::Advise(..) | Call::ExportPuzzle { .. }) {
                 calls.push((v["seat"].as_u64().map(|s| s as usize), call));
             }
         } else if let Some(l) = v.get("log").and_then(Value::as_str) {
@@ -287,6 +298,7 @@ mod tests {
     #[test]
     fn call_round_trips_every_variant() {
         let (tx, _rx) = channel();
+        let (export_tx, _export_rx) = channel();
         let cases = [
             Call::Join,
             Call::Uuid(Some("obj-1".into())),
@@ -300,6 +312,12 @@ mod tests {
             Call::Quit,
             Call::Advise(5, tx),
             Call::Practice("DRAW".into(), Some("Forest".into()), 2, None),
+            Call::ExportPuzzle {
+                name: Some("Bolt".into()),
+                text: None,
+                objective: Some("win".into()),
+                reply: export_tx,
+            },
         ];
         for c in &cases {
             let v = call_json(c);
@@ -320,6 +338,14 @@ mod tests {
                     assert_eq!(*ta, tb);
                     assert_eq!(*ca, cb);
                     assert_eq!(*na, nb);
+                }
+                (
+                    Call::ExportPuzzle { name: na, text: ta, objective: oa, .. },
+                    Call::ExportPuzzle { name: nb, text: tb, objective: ob, .. },
+                ) => {
+                    assert_eq!(*na, nb);
+                    assert_eq!(*ta, tb);
+                    assert_eq!(*oa, ob);
                 }
                 (expected, got) => panic!("mismatch: expected {expected:?}, got {got:?}"),
             }
@@ -364,10 +390,17 @@ mod tests {
             lines: false,
         };
         let (tx, _rx) = channel();
+        let (export_tx, _export_rx) = channel();
         {
             let mut rec = Recorder::create(&path, &start).unwrap();
             rec.call(0, &Call::Join, 1, None);
             rec.call(0, &Call::Advise(4, tx), 1, None);
+            rec.call(
+                0,
+                &Call::ExportPuzzle { name: Some("Test".into()), text: None, objective: None, reply: export_tx },
+                1,
+                None,
+            );
             rec.call(0, &Call::Bool(true), 1, None);
         }
         let recorded = read(&path).expect("record with advise call should be readable");

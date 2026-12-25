@@ -1051,6 +1051,14 @@ pub enum Call {
     /// `gamePractice`: a practice tool (`HAND`, `BATTLEFIELD`, `DRAW`, `UNTAP_ALL`, `LIFE`) with its card and
     /// amount, run at the player's next priority; the reply says why not (empty: queued)
     Practice(String, Option<String>, i32, Option<Sender<String>>),
+    /// `gamePuzzleExport`: snapshot the live board (`PuzzleKit.capture`) for a seat, including the opponent's hidden
+    /// hand and top three library cards; nothing in the game changes
+    ExportPuzzle {
+        name: Option<String>,
+        text: Option<String>,
+        objective: Option<String>,
+        reply: Sender<Result<Value, String>>,
+    },
 }
 
 /// A callback for the client: `{objectId, data, method}`; the gateway numbers it (`messageId`)
@@ -1900,7 +1908,7 @@ impl Host {
         if self.replaying.is_some() {
             return;
         }
-        if matches!(call, Call::Join | Call::Resync | Call::Advise(..)) {
+        if matches!(call, Call::Join | Call::Resync | Call::Advise(..) | Call::ExportPuzzle { .. }) {
             if let Some(r) = self.record.as_mut() {
                 r.call(from, call, self.game.turn, None);
             }
@@ -2020,6 +2028,10 @@ impl Host {
             }
             Call::Advise(_, reply) => {
                 let _ = reply.send(advice_none("Ask while the game waits for you."));
+            }
+            Call::ExportPuzzle { name, text, objective, reply } => {
+                let res = self.export_puzzle(from, name.as_deref(), text.as_deref(), objective.as_deref());
+                let _ = reply.send(res);
             }
             Call::Practice(tool, card, amount, reply) => {
                 let problem = self.queue_practice(from, tool, card, amount);
@@ -2154,6 +2166,11 @@ impl Host {
                 Call::Advise(skill, reply) => {
                     let advice = self.advise(seat, *skill);
                     let _ = reply.send(advice);
+                    continue;
+                }
+                Call::ExportPuzzle { name, text, objective, reply } => {
+                    let res = self.export_puzzle(seat, name.as_deref(), text.as_deref(), objective.as_deref());
+                    let _ = reply.send(res);
                     continue;
                 }
                 Call::Practice(tool, card, amount, reply) => {
@@ -2614,6 +2631,122 @@ impl Host {
             advice["hintsLeft"] = json!(*left);
         }
         advice
+    }
+
+    /// `gamePuzzleExport`: snapshot the live board (`PuzzleKit.capture`) for `seat`, including the opponent's hidden
+    /// hand and top three library cards for both sides.
+    fn export_puzzle(
+        &self,
+        seat: Seat,
+        name: Option<&str>,
+        text: Option<&str>,
+        objective: Option<&str>,
+    ) -> Result<Value, String> {
+        const LIBRARY_TOP: usize = 3;
+        let n = self.game.players.len();
+        if seat >= n {
+            return Err("You are not seated in that game.".into());
+        }
+        let opp_seat = (0..n).find(|&s| s != seat && !self.game.player(s).lost).or_else(|| (0..n).find(|&s| s != seat));
+
+        let side = |target: Option<Seat>, left: &mut Vec<String>, whose: &str| -> Value {
+            let Some(s) = target else {
+                return json!({
+                    "life": 20,
+                    "hand": [],
+                    "battlefield": [],
+                    "graveyard": [],
+                    "library": [],
+                });
+            };
+            let p = self.game.player(s);
+            let card_names = |ids: &[ObjId]| -> Vec<String> {
+                ids.iter()
+                    .filter_map(|&id| {
+                        let card_name = self.game.obj(id).name().trim();
+                        (!card_name.is_empty()).then(|| card_name.to_string())
+                    })
+                    .collect()
+            };
+            let hand = card_names(&p.hand);
+            let graveyard = card_names(&p.graveyard);
+            let top = p.library.len().min(LIBRARY_TOP);
+            let library = card_names(&p.library[..top]);
+            let mut battlefield = Vec::new();
+            for &id in self.game.battlefield.iter() {
+                let o = self.game.obj(id);
+                if o.controller != s {
+                    continue;
+                }
+                let card_name = o.name().trim();
+                if card_name.is_empty() {
+                    continue;
+                }
+                if o.token {
+                    left.push(format!("a {card_name} token ({whose})"));
+                    continue;
+                }
+                if o.transformed_in_place || o.front.is_some() || o.face_down || o.flipped {
+                    left.push(format!("{card_name}, transformed or face down ({whose})"));
+                    continue;
+                }
+                if self.game.has_subtype(id, "Aura") {
+                    left.push(format!("{card_name}, an aura ({whose})"));
+                    continue;
+                }
+                if o.counters.iter().any(|(_, count)| *count > 0) {
+                    left.push(format!("counters on {card_name} ({whose})"));
+                }
+                if o.tapped {
+                    battlefield.push(format!("{card_name}|tapped"));
+                } else {
+                    battlefield.push(card_name.to_string());
+                }
+            }
+            json!({
+                "life": p.life,
+                "hand": hand,
+                "battlefield": battlefield,
+                "graveyard": graveyard,
+                "library": library,
+            })
+        };
+
+        let mut left = Vec::new();
+        let you_side = side(Some(seat), &mut left, "your");
+        let opp_side = side(opp_seat, &mut left, "the opponent's");
+        let opp_life = opp_side.get("life").and_then(Value::as_i64).unwrap_or(20);
+        let obj = if objective == Some("survive") { "survive" } else { "win" };
+        let puzzle_name = name.map(str::trim).filter(|s| !s.is_empty()).unwrap_or("Puzzle");
+        let puzzle_text = text.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).unwrap_or_else(|| {
+            if obj == "survive" {
+                "Survive their turn.".into()
+            } else {
+                format!("Your opponent is at {opp_life} life. Win this turn.")
+            }
+        });
+        let hash_input = json!([obj, &you_side, &opp_side]).to_string();
+        let mut fnv: u64 = 0xcbf29ce484222325;
+        for b in hash_input.as_bytes() {
+            fnv ^= u64::from(*b);
+            fnv = fnv.wrapping_mul(0x100000001b3);
+        }
+        let id = format!("p-{:012x}", fnv & 0x0000_ffff_ffff_ffff);
+        let mut puzzle = json!({
+            "id": id,
+            "name": puzzle_name,
+            "text": puzzle_text,
+            "objective": obj,
+            "you": you_side,
+            "opponent": opp_side,
+        });
+        if obj == "survive" {
+            puzzle["firstTurn"] = json!("opponent");
+        }
+        Ok(json!({
+            "puzzle": puzzle,
+            "left": left,
+        }))
     }
 
     fn play(&mut self, db: &CardDb) -> Ended {
@@ -3726,5 +3859,132 @@ mod tests {
         // patience 40: with the defender able to hit back, the weakest of two attackers stays home
         let patient = Personality { aggression: 100, risk: 200, patience: 40 };
         assert_eq!(lean(&game, 0, &[bear, elves], patient, &mut rng), vec![bear]);
+    }
+
+    #[test]
+    fn export_puzzle_captures_opponent_hand_and_top_libraries() {
+        use super::{Call, Event, Host, HostDecider, SeatStart, Start};
+        use playmat_engine::state::Step;
+        use std::sync::mpsc::channel;
+        use std::time::Duration;
+
+        let seat = |name: &str, human: bool| SeatStart {
+            player_id: format!("00000000-0000-0000-0000-00000000001{}", u8::from(!human)),
+            name: name.into(),
+            human,
+            deck: vec!["Mountain".to_string(); 20],
+            printings: Vec::new(),
+            user_data: None,
+            ..SeatStart::default()
+        };
+        let start = Start {
+            game_id: "pu221e00-0000-0000-0000-000000000000".into(),
+            seed: 9,
+            seats: vec![seat("Me", true), seat("Computer", false)],
+            rules: TableRules::default(),
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+        };
+        let db = playmat_engine::cards();
+        let (calls, calls_in) = channel();
+        let (events_out, events) = channel::<Event>();
+        let thread = std::thread::spawn(move || {
+            let mut h = Host::new(start, &db, "chat".into(), calls_in, events_out, Default::default());
+            let mut game = h.game.clone();
+            game.player_mut(0).life = 14;
+            game.player_mut(1).life = 5;
+            game.player_mut(0).hand.clear();
+            game.player_mut(1).hand.clear();
+            game.player_mut(0).graveyard.clear();
+            game.player_mut(1).graveyard.clear();
+            game.player_mut(0).library.clear();
+            game.player_mut(1).library.clear();
+
+            let bolt = game.create_obj(db.get("Lightning Bolt").unwrap().clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(bolt);
+            let shock = game.create_obj(db.get("Shock").unwrap().clone(), 0, Zone::Graveyard);
+            game.player_mut(0).graveyard.push(shock);
+            for card_name in ["Mountain", "Plains", "Island", "Swamp"] {
+                let id = game.create_obj(db.get(card_name).unwrap().clone(), 0, Zone::Library);
+                game.player_mut(0).library.push(id);
+            }
+            let _mtn = creature(&mut game, &db, "Mountain", 0);
+            let bear = creature(&mut game, &db, "Grizzly Bears", 0);
+            let bear_zcc = game.obj(bear).zcc;
+            game.obj_mut(bear).tapped = true;
+            game.obj_mut(bear).add_counters("+1/+1", 1);
+            let tok = creature(&mut game, &db, "Raging Goblin", 0);
+            game.obj_mut(tok).token = true;
+
+            for card_name in ["Opt", "Wind Drake"] {
+                let id = game.create_obj(db.get(card_name).unwrap().clone(), 1, Zone::Hand);
+                game.player_mut(1).hand.push(id);
+            }
+            let growth = game.create_obj(db.get("Giant Growth").unwrap().clone(), 1, Zone::Graveyard);
+            game.player_mut(1).graveyard.push(growth);
+            for card_name in ["Forest", "Swamp", "Mountain", "Island"] {
+                let id = game.create_obj(db.get(card_name).unwrap().clone(), 1, Zone::Library);
+                game.player_mut(1).library.push(id);
+            }
+            let aura = creature(&mut game, &db, "Pacifism", 1);
+            game.obj_mut(aura).attached_to = Some((bear, bear_zcc));
+            let facedown = creature(&mut game, &db, "Runeclaw Bear", 1);
+            game.obj_mut(facedown).face_down = true;
+
+            game.turn = 3;
+            game.active = Some(0);
+            game.priority = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            h.game = game.clone();
+            let mut d = HostDecider { host: &mut h };
+            playmat_engine::rules::play_from_priority(&mut game, &mut d, 0);
+            game
+        });
+        calls.send((0, Call::Join)).unwrap();
+        for _ in 0..50 {
+            let e = events.recv_timeout(Duration::from_secs(60)).expect("host event");
+            if e.method == "GAME_SELECT" {
+                break;
+            }
+        }
+        let (reply_tx, reply_rx) = channel();
+        calls
+            .send((
+                0,
+                Call::ExportPuzzle {
+                    name: Some("Hidden Check".into()),
+                    text: None,
+                    objective: Some("win".into()),
+                    reply: reply_tx,
+                },
+            ))
+            .unwrap();
+        let exported = reply_rx.recv_timeout(Duration::from_secs(10)).expect("puzzle reply").expect("export ok");
+        assert_eq!(exported["puzzle"]["name"], json!("Hidden Check"));
+        assert_eq!(exported["puzzle"]["you"]["life"], json!(14));
+        assert_eq!(exported["puzzle"]["you"]["hand"], json!(["Lightning Bolt"]));
+        assert_eq!(exported["puzzle"]["you"]["graveyard"], json!(["Shock"]));
+        assert_eq!(exported["puzzle"]["you"]["library"], json!(["Mountain", "Plains", "Island"]));
+        assert_eq!(exported["puzzle"]["opponent"]["life"], json!(5));
+        assert_eq!(exported["puzzle"]["opponent"]["hand"], json!(["Opt", "Wind Drake"]));
+        assert_eq!(exported["puzzle"]["opponent"]["graveyard"], json!(["Giant Growth"]));
+        assert_eq!(exported["puzzle"]["opponent"]["library"], json!(["Forest", "Swamp", "Mountain"]));
+        let bf = exported["puzzle"]["you"]["battlefield"].as_array().unwrap();
+        assert!(bf.contains(&json!("Mountain")));
+        assert!(bf.contains(&json!("Grizzly Bears|tapped")));
+        let left = exported["left"].as_array().unwrap();
+        assert!(left.iter().any(|x| x.as_str().is_some_and(|s| s.contains("Raging Goblin token"))));
+        assert!(left.iter().any(|x| x.as_str().is_some_and(|s| s.contains("counters on Grizzly Bears"))));
+        assert!(left.iter().any(|x| x.as_str().is_some_and(|s| s.contains("Pacifism, an aura"))));
+        assert!(left.iter().any(|x| x.as_str().is_some_and(|s| s.contains("transformed or face down"))));
+
+        calls.send((0, Call::Quit)).unwrap();
+        let _ = thread.join().unwrap();
     }
 }
