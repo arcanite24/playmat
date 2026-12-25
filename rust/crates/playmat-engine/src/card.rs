@@ -795,6 +795,17 @@ pub enum Trigger {
     SiegeDefeated,
     /// this becomes monstrous (`BecomesMonstrousSourceTriggeredAbility`, `BECOMES_MONSTROUS`)
     BecomesMonstrous,
+    /// you tap an untapped permanent matching `filter` (`TapUntappedPermanentTriggeredAbility`)
+    YouTapUntappedPermanent {
+        filter: Filter,
+    },
+    /// one or more cards are put into a library (`PutIntoLibraryOneOrMoreTriggeredAbility`)
+    PutIntoLibrary {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        who: String,
+    },
     /// this exploits a creature (`ExploitCreatureTriggeredAbility`, `EXPLOITED_CREATURE`): it triggers even when it
     /// sacrificed itself
     Exploits,
@@ -2396,6 +2407,18 @@ pub enum CostDef {
         #[serde(default)]
         filter: Filter,
     },
+    /// sacrifice one creature of each color in `colors` (`TargetSacrificeCreatureEachColor`, Alara Heralds)
+    SacrificeCreatureEachColorCost {
+        colors: Vec<Color>,
+    },
+    /// remove X counters of `counter` (or any kind if empty) from among controlled permanents matching `filter`
+    RemoveVariableCountersTargetCost {
+        filter: Filter,
+        #[serde(default)]
+        counter: String,
+        #[serde(default)]
+        min: usize,
+    },
     /// exile `amount` cards of the filter from a single graveyard (`ExileFromGraveCost(TargetCardInASingleGraveyard)`)
     ExileFromSingleGraveCost {
         amount: usize,
@@ -2594,6 +2617,8 @@ pub enum Value {
         #[serde(default = "one_i32")]
         factor: i32,
     },
+    /// the number of nonland cards revealed from the top of each player's library (`ParleyCount`)
+    Parley,
     /// the number of attacking creatures (`AttacksWithCreaturesTriggeredAbility.VALUEKEY_NUMBER_ATTACKERS`)
     AttackersCount,
     /// permanents of the filter (`PermanentsOnBattlefieldCount`, `CreaturesYouControlCount`…)
@@ -3831,6 +3856,8 @@ pub enum EffectDef {
     CreateNextCreatureSpellDelayedEffect {
         amount: i32,
         rule: String,
+        #[serde(default)]
+        filter: Filter,
     },
     /// the target spell enters with `amount` additional +1/+1 counters
     AddCounterNextSpellEffect {
@@ -4700,9 +4727,35 @@ pub enum EffectDef {
     PermanentsEnterBattlefieldTappedEffect {
         filter: Filter,
     },
-    /// spell/ability effect: permanents of the filter enter tapped this turn (`PermanentsEnterBattlefieldTappedEffect(..., Duration.EndOfTurn)`)
+    /// spell/ability effect: permanents of the filter enter tapped this turn (`PermanentsEnterBattlefieldTappedEffect(..., Duration.EndOfTurn / Duration.UntilYourNextTurn)`)
     PermanentsEnterBattlefieldTappedThisTurnEffect {
         filter: Filter,
+        #[serde(default)]
+        until_next_turn: bool,
+    },
+    /// static: each nonland card in your hand without foretell has foretell ({2} less) (`ForetellAbility.makeAddForetellEffect`)
+    AddForetellToHandEffect,
+    /// static: each creature card in your graveyard has scavenge equal to its mana cost (`GiveScavengeContinuousEffect`)
+    GiveScavengeEffect,
+    /// static: Sagas you control have read ahead (`SagaAbility.makeGainReadAheadAbility`)
+    GainReadAheadEffect,
+    /// you may cast this card from your graveyard as an Adventure (`MayCastFromGraveyardAsAdventureEffect`)
+    MayCastFromGraveyardAsAdventureEffect,
+    /// add `amount` mana in any combination of `colors` (or any colors if empty) (`AddManaInAnyCombinationEffect`)
+    AddManaInAnyCombinationEffect {
+        amount: Amount,
+        #[serde(default)]
+        colors: Vec<Color>,
+    },
+    /// delayed trigger at next `step` (upkeep/draw): run `effect` unless affected player pays `cost` (`UnlessPaysDelayedEffect`)
+    UnlessPaysDelayedEffect {
+        cost: Box<CostDef>,
+        effect: Box<EffectDef>,
+        step: String,
+        #[serde(default)]
+        affected_player_step: bool,
+        #[serde(default)]
+        rule: String,
     },
     /// static: at most `max` creatures can attack you each combat (`ChangeMaxNumberThatCanAttackSourceEffect`)
     ChangeMaxNumberThatCanAttackSourceEffect {
@@ -5745,6 +5798,10 @@ pub enum EffectDef {
     DistributeM1M1CountersEffect,
     /// -2/-1 counters, divided as the targets were chosen (Contagion)
     DistributeM2M1CountersEffect,
+    /// distributed counters that are removed at end of turn (`DistributeCountersEffect(...).withRemoveAtEndOfTurn()`)
+    DistributeCountersRemoveAtEotEffect {
+        counter: String,
+    },
     /// damage divided as the targets were chosen (`DamageMultiEffect`)
     DamageMultiEffect,
     /// each nonland permanent you control is all colors

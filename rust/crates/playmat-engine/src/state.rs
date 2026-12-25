@@ -1373,8 +1373,8 @@ pub struct Game {
     pub rebound: Vec<(ObjId, u32, Seat)>,
     /// first resolved paradigm spell per (controller, card name): (card, its exile zcc, controller, name)
     pub paradigm: Vec<(ObjId, u32, Seat, String)>,
-    /// "when you next cast a creature spell this turn" delayed triggers: whose, the turn, and the trigger
-    pub next_creature_spell: Vec<(Seat, u32, StackItem)>,
+    /// "when you next cast a creature spell this turn" delayed triggers: whose, the turn, the trigger, and optional filter
+    pub next_creature_spell: Vec<(Seat, u32, StackItem, crate::card::Filter)>,
     /// "when you next cast an instant or sorcery spell this turn": the player, the turn, the delayed trigger, and the
     /// spells it waits for when they aren't instants and sorceries (`CastNextSpellDelayedTriggeredAbility`'s filter)
     pub next_instant_sorcery: Vec<(Seat, u32, StackItem, Option<crate::card::Filter>)>,
@@ -1500,6 +1500,12 @@ pub struct Game {
     pub skip_combat: Vec<(Seat, bool)>,
     /// `CastAsThoughItHadFlashAllEffect(Duration.EndOfTurn, filter)`: `(seat, filter, source)`
     pub flash_eot: Vec<(Seat, Filter, ObjId)>,
+    /// `PermanentsEnterBattlefieldTappedEffect(Duration.UntilYourNextTurn)`: `(controller, filter, source)`
+    pub enter_tapped_until_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
+    /// counters to remove at end of turn (`DistributeCountersEffect.withRemoveAtEndOfTurn`): `(obj, zcc, counter, n)`
+    pub remove_counters_at_eot: Vec<(ObjId, u32, String, i32)>,
+    /// delayed triggers waiting for a player's next draw step (`UnlessPaysDelayedEffect`)
+    pub at_next_draw: Vec<(Option<Seat>, StackItem)>,
     /// `MaximumHandSizeControllerEffect(Duration.UntilYourNextTurn)`: `(affected, mod_kind, amount, source_controller)`
     pub max_hand_mods: Vec<(Seat, String, i32, Seat)>,
     /// "players can't gain life this turn" (Skullcrack): the turn it was said
@@ -2153,6 +2159,9 @@ impl Game {
             skip_turns: Vec::new(),
             skip_combat: Vec::new(),
             flash_eot: Vec::new(),
+            enter_tapped_until_turn: Vec::new(),
+            remove_counters_at_eot: Vec::new(),
+            at_next_draw: Vec::new(),
             max_hand_mods: Vec::new(),
             no_lifegain_turn: None,
             attach_entering: None,
@@ -4941,6 +4950,13 @@ impl Game {
                 Value::Card { handler } => handler.f()(self, you, source, x),
                 Value::X => x,
                 Value::DevouredCreatures { factor } => self.obj(source).devoured * *factor,
+                Value::Parley => self
+                    .players
+                    .iter()
+                    .filter(|p| !p.lost)
+                    .filter_map(|p| p.library.first())
+                    .filter(|c| !self.obj(**c).is(CardType::Land))
+                    .count() as i32,
                 Value::AttackersCount => {
                     self.battlefield.iter().filter(|id| self.obj(**id).attacking.is_some()).count() as i32
                 }
@@ -6620,6 +6636,17 @@ impl Game {
         }
         if from == Zone::Battlefield && zone == Zone::Graveyard && self.has_subtype(id, "Zubera") {
             self.watch.zuberas_died += 1;
+        }
+        if zone == Zone::Library && from != Zone::Library {
+            let owner = self.obj(id).owner;
+            let sources = self.trigger_sources();
+            let fired = self.triggers(sources, |g, src, you, t| match t {
+                Trigger::PutIntoLibrary { filter, who } => {
+                    (who.is_empty() || Game::whose(who, you, owner)) && g.filter_matches(filter, you, Some(src), id)
+                }
+                _ => false,
+            });
+            self.pending.extend(fired);
         }
         if zone == Zone::Exile {
             self.watch.exiled += 1;
