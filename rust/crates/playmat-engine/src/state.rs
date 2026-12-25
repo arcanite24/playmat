@@ -780,6 +780,8 @@ pub struct Player {
     pub combat_damaged_since_last_turn: bool,
     /// `BlockedOrBeenBlockedSinceYourLastUpkeepWatcher`: permanents (id, zcc) that blocked or were blocked since this player's last upkeep
     pub blocked_or_been_blocked_since_upkeep: Vec<(ObjId, u32)>,
+    /// `AttackedOrBlockedSinceYourLastUpkeepWatcher` (`Shape of the Wiitigo`): permanents (id, zcc) that attacked or blocked since this player's last upkeep
+    pub attacked_or_blocked_since_upkeep: Vec<(ObjId, u32)>,
     /// `PerchProtectionEffect`: this player's life total can't change until their next turn
     pub life_cant_change_until_next_turn: bool,
     /// lands that entered under their control this turn (`LandfallWatcher`)
@@ -1632,6 +1634,15 @@ pub struct Game {
     /// `PreventNextDamageFromSourceToSourceEffect` (`Torrent of Lava`): `(src, src_zcc, target, target_zcc, remaining, turn)`
     #[allow(clippy::type_complexity)]
     pub prevent_next_n_from_to: Vec<(ObjId, u32, ObjId, u32, i32, u32)>,
+    /// `ShieldmageAdvocateEffect`: prevent all damage from `(src, src_zcc)` to `(target, target_zcc)` during `turn`
+    #[allow(clippy::type_complexity)]
+    pub prevent_all_from_to: Vec<(ObjId, u32, Target, u32, u32)>,
+    /// `UndiscoveredParadiseEffect`: return `(obj, zcc)` to owner's hand during `seat`'s next untap step
+    pub return_at_next_untap: Vec<(ObjId, u32, Seat)>,
+    /// `ArcumsWeathervane`: permanent supertype changes `(obj, zcc, supertype, add)`
+    pub supertype_changes: Vec<(ObjId, u32, String, bool)>,
+    /// `HuntingWildsEffect`: permanents put onto the battlefield by the most recent `SearchLibraryEffect`
+    pub last_searched_into_play: Vec<ObjId>,
     /// `SkipNextTurnSourceEffect`: seats whose next turn is skipped (one entry per turn)
     pub skip_turns: Vec<Seat>,
     /// `SkipCombatStepEffect`: `(seat, end_of_turn)` whose next combat phase is skipped
@@ -2110,6 +2121,12 @@ pub struct TurnWatch {
     pub attacked_by_assassin: Vec<(Seat, Seat)>,
     /// `ParadoxHazeWatcher`: whether an upkeep step has already ended this turn
     pub had_upkeep: bool,
+    /// `PowerSurgeWatcher`: number of untapped lands active player controlled at the beginning of this turn
+    pub untapped_lands_at_turn_start: i32,
+    /// `MindstormCrownWatcher`: number of cards active player had in hand at the beginning of this turn
+    pub active_hand_at_turn_start: usize,
+    /// `SpiderMan2099Watcher`: seats that played a land or cast a spell from a non-hand zone this turn
+    pub played_from_non_hand: Vec<Seat>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2351,6 +2368,13 @@ impl Game {
                 has = false;
             }
         }
+        if o.zone == Zone::Battlefield && !self.supertype_changes.is_empty() {
+            for (tid, tz, st, add) in &self.supertype_changes {
+                if *tid == id && *tz == o.zcc && st == s {
+                    has = *add;
+                }
+            }
+        }
         SUPERTYPE_BUSY.with(|b| b.set(false));
         has
     }
@@ -2474,6 +2498,10 @@ impl Game {
             prevent_next_from_chosen: Vec::new(),
             prevent_next_from_chosen_to: Vec::new(),
             prevent_next_n_from_to: Vec::new(),
+            prevent_all_from_to: Vec::new(),
+            return_at_next_untap: Vec::new(),
+            supertype_changes: Vec::new(),
+            last_searched_into_play: Vec::new(),
             skip_turns: Vec::new(),
             skip_combat: Vec::new(),
             flash_eot: Vec::new(),
@@ -6774,6 +6802,11 @@ impl Game {
                 let zcc = self.obj(source).zcc;
                 self.player(you).blocked_or_been_blocked_since_upkeep.contains(&(source, zcc))
             }
+            Condition::AttachedAttackedOrBlockedSinceLastUpkeep => self.attached(source).is_some_and(|att| {
+                let zcc = self.obj(att).zcc;
+                self.player(you).attacked_or_blocked_since_upkeep.contains(&(att, zcc))
+            }),
+            Condition::PlayedOrCastFromNonHandThisTurn => self.watch.played_from_non_hand.contains(&you),
             // a permanent that was cast kicked ("when this enters, if it was kicked")
             Condition::Kicked => {
                 self.obj(source).kicked

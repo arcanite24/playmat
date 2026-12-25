@@ -477,6 +477,13 @@ pub enum TargetDef {
         #[serde(default)]
         filter: Filter,
     },
+    /// `DeathMatchAdjuster` / `PandemoniumAdjuster`: permanent or any target chosen by the entering permanent's controller
+    TargetEnteringControllerChoice {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        any_target: bool,
+    },
 }
 
 impl TargetDef {
@@ -2056,6 +2063,8 @@ pub enum Trigger {
     },
     /// `EchoAbility`: at the beginning of your upkeep, if echo hasn't been paid under your control since ETB
     EchoUpkeep,
+    /// `ShahOfNaarIsleTriggeredAbility`: when `{this}`'s echo cost is paid
+    EchoPaid,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2698,6 +2707,10 @@ pub enum Condition {
     },
     /// `MirkwoodTrapperCondition`: no attacking creature is attacking you
     NoCreatureAttackingYou,
+    /// `AttachedAttackedOrBlockedSinceYourLastUpkeepCondition` (`Shape of the Wiitigo`)
+    AttachedAttackedOrBlockedSinceLastUpkeep,
+    /// `SpiderMan2099Condition`: you played a land or cast a spell this turn from anywhere other than your hand
+    PlayedOrCastFromNonHandThisTurn,
 }
 
 /// Which objects a filter takes: those every predicate holds for. An empty filter takes everything.
@@ -3292,6 +3305,11 @@ pub enum CostDef {
     /// `SacrificeXManaValueCost`: announce X and sacrifice a controlled permanent matching `filter` with mana value X (`Nahiri's Sacrifice`)
     SacrificeXManaValueCost {
         filter: Filter,
+    },
+    /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
+    ChooseNumberAdditionalCost {
+        min: i32,
+        max: i32,
     },
     /// `BackFromTheBrinkCost`: exile a creature card from your graveyard and pay its mana cost, setting target pointer to it
     BackFromTheBrinkCost,
@@ -7903,6 +7921,54 @@ pub enum EffectDef {
     SpendWhiteAsRedEffect,
     /// `StromgaldSpyEffect`: reveal target player's hand while source remains on the battlefield
     StromgaldSpyEffect,
+    /// `DeathMatchEffect`: entering creature's controller may give target creature -3/-3 until end of turn
+    DeathMatchEffect,
+    /// `PandemoniumEffect`: entering creature deals damage equal to its power to target
+    PandemoniumEffect,
+    /// `ShieldmageAdvocateEffect`: prevent all damage to second target this turn by a source of your choice
+    PreventAllFromChosenSourceToSecondTargetEffect,
+    /// `PowerSurgeDamageEffect`: deal damage equal to untapped lands active player controlled at beginning of turn
+    PowerSurgeDamageEffect,
+    /// `MindstormCrownEffect`: draw a card if active player had 0 cards in hand at beginning of turn, else deal 1 to you
+    MindstormCrownEffect,
+    /// `HuntingWildsEffect`: untap Forests put onto battlefield by SearchLibraryEffect and animate as 3/3 green haste lands
+    HuntingWildsKickedEffect,
+    /// `UndiscoveredParadiseEffect`: return `{this}` to owner's hand during your next untap step
+    ReturnSourceAtNextUntapEffect,
+    /// `TheFallenEffect`: `{this}` deals 1 damage to each opponent it has dealt damage to this game
+    TheFallenEffect,
+    /// `ShahOfNaarIsleEffect`: each opponent may draw up to `max` cards
+    EachOpponentMayDrawUpToEffect {
+        max: i32,
+    },
+    /// `MusicianEffect`: target creature gains upkeep pay {1} per music counter or destroy if it doesn't already have it
+    MusicianGrantUpkeepEffect,
+    /// `MusicianTriggeredAbility` upkeep body: destroy `{this}` unless controller pays `{1}` per music counter on `{this}`
+    MusicianUpkeepEffect,
+    /// `ArcumsWeathervane`: target permanent gains or loses a supertype (`add: true/false`) permanently
+    ChangeSupertypeTargetEffect {
+        supertype: String,
+        add: bool,
+    },
+    /// `TomikOrzhovLawmageEffect`: no more than one creature can attack this planeswalker each combat
+    MaxOneAttackerPlaneswalkerEffect,
+    /// `TomikDistinguishedAdvokistTargetEffect`: lands on battlefield and in graveyards can't be targeted by opponents
+    LandsCantBeTargetedByOpponentsEffect,
+    /// `TomikDistinguishedAdvokistRestrictionEffect`: opponents can't play land cards from graveyards
+    OpponentsCantPlayLandsFromGraveyardEffect,
+    /// `LiquidFireEffect`: deal X damage to target creature and 5 - X damage to that creature's controller
+    LiquidFireEffect,
+    /// `SearchLibraryPutInHandOrOnBattlefieldEffect`: search library for `filter`; if named `named`, put onto battlefield, else hand
+    SearchLibraryHandOrNamedToBattlefieldEffect {
+        filter: Filter,
+        #[serde(default = "yes")]
+        reveal: bool,
+        named: String,
+    },
+    /// `GainAllCreatureTypesTargetEffect(Duration.Custom)` (`Oko, Lorwyn Liege`)
+    GainAllCreatureTypesTargetPermanentEffect,
+    /// `OkoShadowmoorScionEffect`: choose a creature type; create Oko emblem giving +3/+3, vigilance, hexproof
+    OkoShadowmoorScionEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9774,6 +9840,8 @@ pub enum ManaMake {
     TwoDifferent,
     /// one mana of one of `colors` (`AddManaFromColorChoicesEffect`)
     OneOf { colors: Vec<Color> },
+    /// choose a player; that player adds 1 mana of any color they choose (`Spectral Searchlight`) or `{C}` (`Victory Chimes`)
+    ChoosePlayer { any_color: bool },
 }
 
 /// An activated ability's parts: rule text, effects, targets, costs, sorcery speed.
@@ -10051,6 +10119,8 @@ impl AbilityDef {
                     }
                     m
                 }
+                ManaMake::ChoosePlayer { any_color: true } => Mana { colored: [1; 5], ..Mana::default() },
+                ManaMake::ChoosePlayer { any_color: false } => Mana { colorless: 1, ..Mana::default() },
             }),
             AbilityDef::ConditionalManaAbility { colorless: true, amount, .. } => {
                 Some(Mana { colorless: *amount, ..Mana::default() })

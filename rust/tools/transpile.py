@@ -2579,6 +2579,12 @@ class Translator:
             return {'c': 'jace_loyalty_at_least', 'n': 25}
         if arg == 'MirkwoodTrapperCondition.instance':
             return {'c': 'no_creature_attacking_you'}
+        if arg == 'KuonOgreAscendantCondition.instance':
+            return {'c': 'creatures_died_this_turn_at_least', 'n': 3}
+        if arg == 'new AttachedAttackedOrBlockedSinceYourLastUpkeepCondition()':
+            return {'c': 'attached_attacked_or_blocked_since_last_upkeep'}
+        if arg == 'SpiderMan2099Condition.instance':
+            return {'c': 'played_or_cast_from_non_hand_this_turn'}
         if arg == 'new SourceRemainsInZoneCondition(Zone.BATTLEFIELD)':
             return {'c': 'source_on_battlefield'}
         if (m := re.fullmatch(r'new KineticOozeXOrMoreCondition\((\d+)\)', arg)):
@@ -3187,6 +3193,8 @@ class Translator:
             return {'class': 'SacrificeXManaValueCost', 'filter': self.filter(m.group(1))}
         if canonical(expr) == 'new BackFromTheBrinkCost()':
             return {'class': 'BackFromTheBrinkCost'}
+        if canonical(expr) == 'new LiquidFireAdditionalCost()':
+            return {'class': 'ChooseNumberAdditionalCost', 'min': 0, 'max': 5}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
             c = self.cost('new DiscardXTargetCost(' + m.group(1) + ')')
             c['random'] = True
@@ -3855,8 +3863,15 @@ class Translator:
         # Card-specific `SimpleManaAbility` `ManaEffect`s using shared `ConditionalManaAbility` / `DynamicManaAbility`
         if cls == 'SimpleManaAbility' and len(args) == 2:
             eff_c = canonical(args[0])
+            eff_v = self.vars.get(args[0].strip())
             cost, no_tap = self.mana_cost_part(args[1])
             simple_cond = None
+            if eff_c == 'new SpectralSearchlightManaEffect()' or (isinstance(eff_v, dict) and eff_v.get('class') == '_ChoosePlayerMana' and eff_v.get('any_color')):
+                return {'class': 'ManaAbility', 'make': {'k': 'choose_player', 'any_color': True},
+                        'cost': cost, 'no_tap': no_tap}
+            if re.fullmatch(r'new VictoryChimesManaEffect\([^)]*\)', eff_c) or (isinstance(eff_v, dict) and eff_v.get('class') == '_ChoosePlayerMana' and not eff_v.get('any_color')):
+                return {'class': 'ManaAbility', 'make': {'k': 'choose_player', 'any_color': False},
+                        'cost': cost, 'no_tap': no_tap}
             if eff_c == 'new ImmortusMasterOfEternityManaEffect()':
                 simple_cond = {'class': 'ConditionalManaAbility', 'color': 'U', 'amount': 1,
                                'dynamic_amount': {'v': 'cards_drawn'}, 'filter': [{'p': 'not', 'x': dict(CREATURE)}]}
@@ -5875,6 +5890,21 @@ class Translator:
                              'rule': 'Creatures you control have flying.'},
                         ],
                     }
+                elif tcls == 'KuonsEssenceToken':
+                    tok = {
+                        'name': "Kuon's Essence",
+                        'supertypes': ['LEGENDARY'],
+                        'types': ['ENCHANTMENT'],
+                        'colors': ['B'],
+                        'abilities': [
+                            {'class': 'TriggeredAbility',
+                             'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'any'},
+                             'effects': [{'class': 'SacrificeEffect', 'amount': 1, 'filter': [dict(CREATURE)]}],
+                             'optional': False,
+                             'set_target_pointer_player': True,
+                             'rule': "At the beginning of each player's upkeep, that player sacrifices a creature."},
+                        ],
+                    }
                 elif getattr(self, 'source', None) and re.search(r'\bclass\s+' + re.escape(tcls) + r'\s+extends\s+TokenImpl\b', self.source):
                     raise Unsupported('effect FlipSourceEffect ' + tcls)
                 else:
@@ -7068,6 +7098,10 @@ class Translator:
         if cls == 'ExchangeControlTargetEffect' and args and args[0].strip() == 'EndOfGame' \
                 and 'import static mage.constants.Duration.EndOfGame;' in (getattr(self, 'source', None) or ''):
             args = ['Duration.EndOfGame'] + args[1:]
+        if cls == 'CantCastDuringFirstThreeTurnsEffect' and len(args) == 1:
+            return {'class': 'CardStatic', 'handler': 'CantCastDuringFirstThreeTurnsEffect'}
+        if cls == 'GainAllCreatureTypesTargetEffect' and len(args) == 1 and args[0].strip() == 'Duration.Custom':
+            return {'class': 'GainAllCreatureTypesTargetPermanentEffect'}
         # a class written by hand in Rust (src/cards/, card_handlers.py)
         if cls not in EFFECTS and (h := card_handlers.effect(self, cls, args)) is not None:
             return h
@@ -7344,6 +7378,51 @@ class Translator:
             return {'class': 'SpendWhiteAsRedEffect'}
         if cls == 'StromgaldSpyEffect' and not args:
             return {'class': 'StromgaldSpyEffect'}
+        if cls == 'DeathMatchEffect' and not args:
+            return {'class': 'DeathMatchEffect'}
+        if cls == 'PandemoniumEffect' and not args:
+            return {'class': 'PandemoniumEffect'}
+        if cls == 'ShieldmageAdvocateEffect' and not args:
+            return {'class': 'PreventAllFromChosenSourceToSecondTargetEffect'}
+        if cls == 'PowerSurgeDamageEffect' and not args:
+            return {'class': 'PowerSurgeDamageEffect'}
+        if cls == 'MindstormCrownEffect' and not args:
+            return {'class': 'MindstormCrownEffect'}
+        if cls == 'HuntingWildsEffect' and not args:
+            return {'class': 'HuntingWildsKickedEffect'}
+        if cls == 'UndiscoveredParadiseEffect' and not args:
+            return {'class': 'ReturnSourceAtNextUntapEffect'}
+        if cls == 'TheFallenEffect' and not args:
+            return {'class': 'TheFallenEffect'}
+        if cls == 'MusicianEffect' and not args:
+            return {'class': 'MusicianGrantUpkeepEffect'}
+        if cls == 'ArcumsWeatherwaneNoLongerSnowEffect' and not args:
+            return {'class': 'ChangeSupertypeTargetEffect', 'supertype': 'SNOW', 'add': False}
+        if cls == 'ArcumsWeatherwaneBecomeSnowEffect' and not args:
+            return {'class': 'ChangeSupertypeTargetEffect', 'supertype': 'SNOW', 'add': True}
+        if cls == 'TomikOrzhovLawmageEffect' and not args:
+            return {'class': 'MaxOneAttackerPlaneswalkerEffect'}
+        if cls == 'TomikDistinguishedAdvokistTargetEffect' and not args:
+            return {'class': 'LandsCantBeTargetedByOpponentsEffect'}
+        if cls == 'TomikDistinguishedAdvokistRestrictionEffect' and not args:
+            return {'class': 'OpponentsCantPlayLandsFromGraveyardEffect'}
+        if cls == 'LiquidFireEffect' and len(args) == 1:
+            return {'class': 'LiquidFireEffect'}
+        if cls == 'SearchLibraryPutInHandOrOnBattlefieldEffect' and len(args) == 3 \
+                and re.fullmatch(r'"([^"]+)"', args[2].strip()):
+            tgt = self.target(args[0].strip())
+            return {'class': 'SearchLibraryHandOrNamedToBattlefieldEffect',
+                    'filter': tgt.get('filter', []),
+                    'reveal': args[1].strip() != 'false',
+                    'named': args[2].strip()[1:-1]}
+        if cls == 'NazahnTapEffect' and not args:
+            return {'class': 'TapTargetEffect'}
+        if cls == 'OkoShadowmoorScionEffect' and not args:
+            return {'class': 'OkoShadowmoorScionEffect'}
+        if cls == 'SpectralSearchlightManaEffect' and not args:
+            return {'class': '_ChoosePlayerMana', 'any_color': True}
+        if cls == 'VictoryChimesManaEffect' and len(args) <= 1:
+            return {'class': '_ChoosePlayerMana', 'any_color': False}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -9706,6 +9785,19 @@ class Translator:
                                        'rule': 'Prevent all damage that would be dealt to creatures you control.'}],
                     }}],
                     'rule': 'When you have 30 or more life, flip {this}.'}
+        if cls == 'SosukeSonOfSeshiroTriggeredAbility' and len(args) == 1:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'damaged_permanent', 'of': 'source_to', 'combat': True,
+                           'source_filter': [dict(YOU), {'p': 'subtype', 's': 'Warrior'}],
+                           'filter': [dict(CREATURE)]},
+                    'set_target_pointer': True,
+                    'effects': [self.effect(args[0].strip())],
+                    'rule': 'Whenever a Warrior you control deals combat damage to a creature, destroy that creature at end of combat.'}
+        if cls == 'ShahOfNaarIsleTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'echo_paid'},
+                    'effects': [{'class': 'EachOpponentMayDrawUpToEffect', 'max': 3}],
+                    'rule': "When {this}'s echo cost is paid, each opponent may draw up to three cards."}
         if cls == 'MirkwoodTrapperTriggerAttackYou' and not args:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'player_attacks_you'},
@@ -16745,6 +16837,21 @@ def ability_statement(t, st, added):
         ]
         t.vars[m.group(1)]['set_target_pointer'] = False
         t.vars[m.group(1)].pop('set_target_pointer_player', None)
+        return True
+    if m and m.group(1) in t.vars and (m.group(2) or m.group(3)) == 'DeathMatchAdjuster':
+        t.vars[m.group(1)]['targets'] = [{'class': 'TargetEnteringControllerChoice', 'filter': [dict(CREATURE)]}]
+        t.vars[m.group(1)]['set_target_pointer'] = False
+        t.vars[m.group(1)].pop('set_target_pointer_player', None)
+        return True
+    if m and m.group(1) in t.vars and (m.group(2) or m.group(3)) == 'PandemoniumAdjuster':
+        t.vars[m.group(1)]['targets'] = [{'class': 'TargetEnteringControllerChoice', 'any_target': True}]
+        t.vars[m.group(1)]['set_target_pointer'] = False
+        t.vars[m.group(1)].pop('set_target_pointer_player', None)
+        return True
+    if m and m.group(1) in t.vars and (m.group(2) or m.group(3)) == 'NazahnReveredBladesmithAdjuster':
+        t.vars[m.group(1)]['targets'] = [
+            {'class': 'TargetPermanent', 'filter': [dict(CREATURE), dict(OPPONENT)]}
+        ]
         return True
     m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new XManaValueTargetAdjuster\(\)\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') == 'LoyaltyAbility' \
