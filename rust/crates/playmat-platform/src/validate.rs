@@ -759,6 +759,22 @@ impl Formats {
             }
         }
 
+        // Per-companion deck-construction legality check (AbstractCommander.java / Brawl.java)
+        if let Some(comp) = companion {
+            let starting_deck: Vec<&Card> =
+                cards.iter().filter(|c| !c.extra_deck).chain(commanders.iter().copied()).collect();
+            let min_deck_size = if format.deck_min > 0 { format.deck_min } else { target_size };
+            if let Some(rule) = companion_violation(comp, &starting_deck, min_deck_size) {
+                let prefix = if kind == CommanderKind::Brawl {
+                    "Brawl companion illegal"
+                } else {
+                    "Commander companion illegal"
+                };
+                errors.push(Error::new("PRIMARY", &comp.name, format!("{prefix}: {rule}"), true));
+                valid = false;
+            }
+        }
+
         self.result(deck_type, format, errors, valid, cards, sideboard)
     }
 
@@ -966,6 +982,104 @@ impl Error {
 /// `String.compareTo`: by UTF-16 code unit
 pub fn java_cmp(a: &str, b: &str) -> Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
+}
+
+fn card_types(card: &Card) -> Vec<String> {
+    let mut out: Vec<String> =
+        card.types.split([',', ' ']).map(|s| s.trim().to_ascii_uppercase()).filter(|s| !s.is_empty()).collect();
+    if out.is_empty() {
+        if card.commander_flags & cmd_flags::CREATURE != 0 {
+            out.push("CREATURE".into());
+        }
+        if card.commander_flags & cmd_flags::PLANESWALKER != 0 {
+            out.push("PLANESWALKER".into());
+        }
+        if card.commander_flags & cmd_flags::BACKGROUND != 0 {
+            out.push("ENCHANTMENT".into());
+        }
+        if card.commander_flags & cmd_flags::VEHICLE != 0 {
+            out.push("ARTIFACT".into());
+        }
+        if out.is_empty() && card.rarity.eq_ignore_ascii_case("LAND") {
+            out.push("LAND".into());
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+fn is_land_card(card: &Card) -> bool {
+    card_types(card).iter().any(|t| t == "LAND")
+}
+
+fn is_permanent_card(card: &Card) -> bool {
+    card_types(card)
+        .iter()
+        .any(|t| matches!(t.as_str(), "ARTIFACT" | "BATTLE" | "CREATURE" | "ENCHANTMENT" | "LAND" | "PLANESWALKER"))
+}
+
+/// Checks per-companion deck-construction restrictions (`CompanionCondition.isLegal`) against the starting deck
+/// (maindeck + commanders, excluding the companion itself). Returns `Some(rule)` when violated, `None` when legal.
+///
+/// Kaheera (creature subtypes), Jegantha (mana cost symbols), and Zirda (activated abilities) require extra card
+/// metadata not yet carried on `validate::Card` and are skipped until `catalog.rs` exports those fields.
+fn companion_violation(companion: &Card, starting_deck: &[&Card], min_deck_size: usize) -> Option<&'static str> {
+    match companion.name.as_str() {
+        "Gyruda, Doom of Depths" => {
+            let ok = starting_deck.iter().copied().all(|c| c.mana_value.unsigned_abs().is_multiple_of(2));
+            (!ok).then_some("Your starting deck contains only cards with even mana values.")
+        }
+        "Obosh, the Preypiercer" => {
+            let ok = starting_deck
+                .iter()
+                .copied()
+                .all(|c| is_land_card(c) || !c.mana_value.unsigned_abs().is_multiple_of(2));
+            (!ok).then_some("Your starting deck contains only cards with odd mana values and land cards.")
+        }
+        "Keruga, the Macrosage" => {
+            let ok = starting_deck.iter().copied().all(|c| is_land_card(c) || c.mana_value >= 3);
+            (!ok).then_some("Your starting deck contains only cards with mana value 3 or greater and land cards.")
+        }
+        "Lurrus of the Dream-Den" => {
+            let ok = starting_deck.iter().copied().filter(|c| is_permanent_card(c)).all(|c| c.mana_value <= 2);
+            (!ok).then_some("Each permanent card in your starting deck has mana value 2 or less.")
+        }
+        "Lutri, the Spellchaser" => {
+            let mut seen = HashSet::new();
+            let ok = starting_deck.iter().copied().filter(|c| !is_land_card(c)).all(|c| seen.insert(c.name.as_str()));
+            (!ok).then_some("Each nonland card in your starting deck has a different name.")
+        }
+        "Umori, the Collector" => {
+            let mut shared: Option<HashSet<String>> = None;
+            let mut ok = true;
+            for card in starting_deck.iter().copied().filter(|c| !is_land_card(c)) {
+                let types: HashSet<String> = card_types(card).into_iter().collect();
+                match &mut shared {
+                    None => {
+                        if types.is_empty() {
+                            ok = false;
+                            break;
+                        }
+                        shared = Some(types);
+                    }
+                    Some(acc) => {
+                        acc.retain(|t| types.contains(t));
+                        if acc.is_empty() {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+            }
+            (!ok).then_some("Each nonland card in your starting deck shares a card type.")
+        }
+        "Yorion, Sky Nomad" => {
+            let ok = starting_deck.len() >= min_deck_size + 20;
+            (!ok).then_some("Your starting deck contains at least twenty cards more than the minimum deck size.")
+        }
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -1331,6 +1445,179 @@ mod tests {
             formats.validate("Variant Magic - Commander", &cmd, &cmd_main, &[p1, p2, comp], &printings).unwrap()
                 ["valid"],
             json!(true)
+        );
+    }
+
+    #[test]
+    fn companion_deck_construction_rules_enforced_in_commander_and_brawl() {
+        let formats = Formats {
+            formats: HashMap::new(),
+            game_changers: HashSet::new(),
+            fast_mana_game_changers: HashSet::new(),
+            combos: vec![],
+        };
+        let printings = HashMap::new();
+        let mk_fmt = |name: &str, deck_min: usize| Format {
+            plain: false,
+            simple: Simple::of(name),
+            commander: CommanderKind::of(name),
+            title: name.into(),
+            short_name: name.into(),
+            deck_min,
+            set_codes: vec![],
+            banned: vec![],
+            restricted: vec![],
+            single: HashSet::new(),
+            rarities: vec![],
+            banned_commander: vec![],
+            banned_partner: vec![],
+            banned_companion: vec![],
+        };
+        let typed = |name: &str, mv: i32, types: &str, identity: u8, flags: u32| Card {
+            mana_value: mv,
+            types: types.into(),
+            identity,
+            commander_flags: flags,
+            ..card(name, "IKO", "RARE")
+        };
+        let lands = |name: &str, identity: u8, count: usize| -> Vec<Card> {
+            (0..count).map(|_| typed(name, 0, "LAND", identity, 0)).collect()
+        };
+
+        let cmd = mk_fmt("Variant Magic - Commander", 98);
+        let brawl = mk_fmt("Variant Magic - Brawl", 60);
+        let cmdr_flags = cmd_flags::LEGENDARY | cmd_flags::CREATURE;
+        let comp_flags = cmd_flags::LEGENDARY | cmd_flags::CREATURE | cmd_flags::COMPANION;
+
+        // 1. Gyruda: even mana values only (lands MV 0 allowed; odd MV rejected)
+        let gyruda = typed("Gyruda, Doom of Depths", 6, "CREATURE", 2 | 4, comp_flags);
+        let even_cmdr = typed("Lazav, Dimir Mastermind", 4, "CREATURE", 2 | 4, cmdr_flags);
+        let mut deck = lands("Swamp", 4, 98);
+        deck.push(typed("Sign in Blood", 2, "SORCERY", 4, 0));
+        assert_eq!(
+            formats
+                .validate("Variant Magic - Commander", &cmd, &deck, &[even_cmdr.clone(), gyruda.clone()], &printings)
+                .unwrap()["valid"],
+            json!(true)
+        );
+        deck[0] = typed("Dark Ritual", 1, "INSTANT", 4, 0);
+        let res = formats.validate("Variant Magic - Commander", &cmd, &deck, &[even_cmdr, gyruda], &printings).unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert!(res["errors"][0]["message"].as_str().unwrap().contains("even mana values"));
+
+        // 2. Obosh: odd mana values + lands (MV 0 nonland and MV 2 nonland rejected)
+        let obosh = typed("Obosh, the Preypiercer", 5, "CREATURE", 4 | 8, comp_flags);
+        let odd_cmdr = typed("Judith, the Scourge Diva", 3, "CREATURE", 4 | 8, cmdr_flags);
+        let mut deck = lands("Mountain", 8, 98);
+        deck.push(typed("Lightning Bolt", 1, "INSTANT", 8, 0));
+        assert_eq!(
+            formats
+                .validate("Variant Magic - Commander", &cmd, &deck, &[odd_cmdr.clone(), obosh.clone()], &printings)
+                .unwrap()["valid"],
+            json!(true)
+        );
+        deck[0] = typed("Ornithopter", 0, "ARTIFACT,CREATURE", 0, 0);
+        let res = formats.validate("Variant Magic - Commander", &cmd, &deck, &[odd_cmdr, obosh], &printings).unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert!(res["errors"][0]["message"].as_str().unwrap().contains("odd mana values"));
+
+        // 3. Keruga: MV >= 3 + lands (MV 2 commander rejected)
+        let keruga = typed("Keruga, the Macrosage", 5, "CREATURE", 2 | 16, comp_flags);
+        let big_cmdr = typed("Tatyova, Benthic Druid", 5, "CREATURE", 2 | 16, cmdr_flags);
+        let mut deck = lands("Forest", 16, 98);
+        deck.push(typed("Cultivate", 3, "SORCERY", 16, 0));
+        assert_eq!(
+            formats
+                .validate("Variant Magic - Commander", &cmd, &deck, &[big_cmdr, keruga.clone()], &printings)
+                .unwrap()["valid"],
+            json!(true)
+        );
+        let small_cmdr = typed("Kinnan, Bonder Prodigy", 2, "CREATURE", 2 | 16, cmdr_flags);
+        let res =
+            formats.validate("Variant Magic - Commander", &cmd, &deck, &[small_cmdr, keruga], &printings).unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert!(res["errors"][0]["message"].as_str().unwrap().contains("mana value 3 or greater"));
+
+        // 4. Lurrus: permanents MV <= 2 (MV 4 sorcery allowed; MV 3 permanent rejected)
+        let lurrus = typed("Lurrus of the Dream-Den", 3, "CREATURE", 1 | 4, comp_flags);
+        let cheap_cmdr = typed("Ayli, Eternal Pilgrim", 2, "CREATURE", 1 | 4, cmdr_flags);
+        let mut deck = lands("Plains", 1, 97);
+        deck.push(typed("Wrath of God", 4, "SORCERY", 1, 0));
+        deck.push(typed("Sol Ring", 1, "ARTIFACT", 0, 0));
+        assert_eq!(
+            formats
+                .validate("Variant Magic - Commander", &cmd, &deck, &[cheap_cmdr.clone(), lurrus.clone()], &printings)
+                .unwrap()["valid"],
+            json!(true)
+        );
+        deck[0] = typed("Phyrexian Arena", 3, "ENCHANTMENT", 4, 0);
+        let res =
+            formats.validate("Variant Magic - Commander", &cmd, &deck, &[cheap_cmdr, lurrus], &printings).unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert!(res["errors"][0]["message"].as_str().unwrap().contains("mana value 2 or less"));
+
+        // 5. Lutri: each nonland has a different name (duplicate Relentless Rats rejected even though MAX_COPIES allows it)
+        let lutri = typed("Lutri, the Spellchaser", 3, "CREATURE", 2 | 8, comp_flags);
+        let freeform_cmd = mk_fmt("Variant Magic - Freeform Commander", 98);
+        let ur_cmdr = typed("Niv-Mizzet, Parun", 6, "CREATURE", 2 | 4 | 8, cmdr_flags);
+        let mut deck = lands("Swamp", 4, 97);
+        deck.push(typed("Relentless Rats", 3, "CREATURE", 4, 0));
+        deck.push(typed("Dark Ritual", 1, "INSTANT", 4, 0));
+        assert_eq!(
+            formats
+                .validate(
+                    "Variant Magic - Freeform Commander",
+                    &freeform_cmd,
+                    &deck,
+                    &[ur_cmdr.clone(), lutri.clone()],
+                    &printings,
+                )
+                .unwrap()["valid"],
+            json!(true)
+        );
+        deck[98] = typed("Relentless Rats", 3, "CREATURE", 4, 0);
+        let res = formats
+            .validate("Variant Magic - Freeform Commander", &freeform_cmd, &deck, &[ur_cmdr, lutri], &printings)
+            .unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert!(res["errors"][0]["message"].as_str().unwrap().contains("different name"));
+
+        // 6. Umori: each nonland shares a card type (CREATURE + ARTIFACT,CREATURE ok; adding INSTANT fails)
+        let umori = typed("Umori, the Collector", 4, "CREATURE", 4 | 16, comp_flags);
+        let bg_cmdr = typed("Meren of Clan Nel Toth", 4, "CREATURE", 4 | 16, cmdr_flags);
+        let mut deck = lands("Forest", 16, 97);
+        deck.push(typed("Solemn Simulacrum", 4, "ARTIFACT,CREATURE", 0, 0));
+        deck.push(typed("Llanowar Elves", 1, "CREATURE", 16, 0));
+        assert_eq!(
+            formats
+                .validate("Variant Magic - Commander", &cmd, &deck, &[bg_cmdr.clone(), umori.clone()], &printings)
+                .unwrap()["valid"],
+            json!(true)
+        );
+        deck[0] = typed("Dark Ritual", 1, "INSTANT", 4, 0);
+        let res = formats.validate("Variant Magic - Commander", &cmd, &deck, &[bg_cmdr, umori], &printings).unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert!(res["errors"][0]["message"].as_str().unwrap().contains("shares a card type"));
+
+        // 7. Yorion: needs >= min_deck_size + 20 cards, so rejected in 100-card Commander and 60-card Brawl
+        let yorion = typed("Yorion, Sky Nomad", 5, "CREATURE", 1 | 2, comp_flags);
+        let wu_cmdr = typed("Brago, King Eternal", 4, "CREATURE", 1 | 2, cmdr_flags);
+        let cmd_deck = lands("Island", 2, 99);
+        let res = formats
+            .validate("Variant Magic - Commander", &cmd, &cmd_deck, &[wu_cmdr.clone(), yorion.clone()], &printings)
+            .unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert_eq!(
+            res["errors"][0]["message"],
+            json!("Commander companion illegal: Your starting deck contains at least twenty cards more than the minimum deck size.")
+        );
+        let brawl_deck = lands("Island", 2, 59);
+        let res =
+            formats.validate("Variant Magic - Brawl", &brawl, &brawl_deck, &[wu_cmdr, yorion], &printings).unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert_eq!(
+            res["errors"][0]["message"],
+            json!("Brawl companion illegal: Your starting deck contains at least twenty cards more than the minimum deck size.")
         );
     }
 }
