@@ -188,6 +188,7 @@ Active Volcano
 Ad Nauseam
 Adagia, Windswept Bastion
 Adamant Will
+Adamaro, First to Desire
 Adanto Vanguard
 Adaptive Automaton
 Adaptive Gemguard
@@ -342,6 +343,7 @@ Aethertow
 Aetherwind Basker
 Aetherworks Marvel
 Aettir and Priwen
+Aeve, Progenitor Ooze
 Affa Guard Hound
 Affa Protector
 Affectionate Indrik
@@ -732,6 +734,7 @@ Amulet of Kroog
 Amulet of Safekeeping
 Amulet of Unmaking
 Amulet of Vigor
+Amy Pond
 Amy Rose
 An Offer You Can't Refuse
 An Unearthly Child
@@ -1664,6 +1667,7 @@ Avaricious Dragon
 Avatar Destiny
 Avatar Enthusiasts
 Avatar Kyoshi, Earthbender
+Avatar Roku, Firebender
 Avatar of Burgeoning Echoes
 Avatar of Discord
 Avatar of Fury
@@ -7807,6 +7811,7 @@ Edgewall Inn
 Edgewall Innkeeper
 Edgewall Pack
 Edifice of Authority
+Edric, Spymaster of Trest
 Edward Kenway
 Eel Umbra
 Eel-Hounds
@@ -8310,6 +8315,7 @@ Ensouled Scimitar
 Ent's Fury
 Ent-Draught Basin
 Entangler
+Entangling Trap
 Entangling Vines
 Enter the Avatar State
 Enter the Enigma
@@ -8458,6 +8464,7 @@ Esperzoa
 Esquire of the King
 Essence Anchor
 Essence Backlash
+Essence Bottle
 Essence Burn
 Essence Capture
 Essence Channeler
@@ -10223,6 +10230,7 @@ Fyndhorn Pollen
 Fynn, the Fangbearer
 G'raha Tia
 G'raha Tia, Scion Reborn
+Gabriel Angelfire
 Gaddock Teeg
 Gadget Technician
 Gadrak, the Crown-Scourge
@@ -11050,6 +11058,7 @@ Goblin Boarders
 Goblin Bomb
 Goblin Bombardment
 Goblin Boom Keg
+Goblin Brawler
 Goblin Brigand
 Goblin Bruiser
 Goblin Bully
@@ -12549,6 +12558,7 @@ High Score
 High Seas
 High Sentinels of Arashin
 High Stride
+High Tide
 High-Flying Ace
 High-Rise Sawjack
 High-Society Hunter
@@ -14501,6 +14511,7 @@ Keeper of Progenitus
 Keeper of Secrets
 Keeper of Tresserhorn
 Keeper of the Accord
+Keeper of the Beasts
 Keeper of the Cadence
 Keeper of the Dead
 Keeper of the Flame
@@ -15271,6 +15282,7 @@ Lavaspur Boots
 Lavastep Raider
 Lavinia of the Tenth
 Lavinia, Azorius Renegade
+Lavinia, Foil to Conspiracy
 Law-Rune Enforcer
 Lawbringer
 Lawless Broker
@@ -16022,6 +16034,7 @@ Lunar Avenger
 Lunar Convocation
 Lunar Force
 Lunar Frenzy
+Lunar Hatchling
 Lunar Insight
 Lunar Mystic
 Lunar Rejection
@@ -19809,6 +19822,7 @@ Phyrexian Totem
 Phyrexian Tower
 Phyrexian Tribute
 Phyrexian Triniform
+Phyrexian Tyranny
 Phyrexian Unlife
 Phyrexian Vatmother
 Phyrexian Vault
@@ -20649,6 +20663,7 @@ Pyramid of the Pantheon
 Pyramids
 Pyre Charger
 Pyre Hound
+Pyre Rhymer
 Pyre Spawn
 Pyre Zombie
 Pyre of Heroes
@@ -22636,12 +22651,14 @@ Safehold Elite
 Safehold Sentry
 Safewright Cavalry
 Safewright Quest
+Saffi Eriksdotter
 Sage Aven
 Sage Owl
 Sage of Ancient Lore
 Sage of Days
 Sage of Epityr
 Sage of Fables
+Sage of Hours
 Sage of Lat-Nam
 Sage of Mysteries
 Sage of Shaila's Claim
@@ -27192,6 +27209,7 @@ Temporal Anomaly
 Temporal Aperture
 Temporal Cascade
 Temporal Cleansing
+Temporal Distortion
 Temporal Eddy
 Temporal Extortion
 Temporal Fissure
@@ -27304,6 +27322,7 @@ Territorial Baloth
 Territorial Boar
 Territorial Bruntar
 Territorial Dispute
+Territorial Gorger
 Territorial Hammerskull
 Territorial Kavu
 Territorial Maro
@@ -27692,6 +27711,7 @@ The Thirteenth Doctor
 The Torment of Gollum
 The Toymaker's Trap
 The Traveler
+The Trickster-God's Heist
 The Triumph of Anax
 The Unagi of Kyoshi Island
 The Unbeatable Squirrel Girl
@@ -27859,6 +27879,7 @@ Thought Nibbler
 Thought Prison
 Thought Reflection
 Thought Scour
+Thought Shucker
 Thought Sponge
 Thought Vessel
 Thought-Knot Seer
@@ -29296,6 +29317,7 @@ Unwilling Ingredient
 Unwilling Recruit
 Unwilling Vessel
 Unwind
+Unwinding Clock
 Unworthy Dead
 Unyaro Bee Sting
 Unyaro Bees
@@ -29311,6 +29333,7 @@ Upriser Renegade
 Uproot
 Upsilon-class Shuttle
 Upwelling
+Ur-Drago
 Ur-Golem's Eye
 Urabrask
 Urabrask the Hidden
@@ -29727,6 +29750,7 @@ Vernal Equinox
 Vernal Fen
 Vernal Sovereign
 Veronica, Dissident Scribe
+Verrak, Warped Sengir
 Vertigo
 Vertigo Spawn
 Vesper Ghoul
