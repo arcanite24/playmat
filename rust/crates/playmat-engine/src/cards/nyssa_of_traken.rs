@@ -50,10 +50,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         EffectDef::DrawCardSourceControllerEffect { amount: Amount::Fixed(count as i32) },
     ];
     let word = if count == 1 { "one".to_string() } else { log::number(count) };
+    let draw_word = if count == 1 { "a".to_string() } else { log::number(count) };
     let creature_word = if count == 1 { "creature" } else { "creatures" };
     let card_word = if count == 1 { "card" } else { "cards" };
     let delayed = Delayed {
-        rule: format!("tap up to {word} target {creature_word} and draw {word} {card_word}."),
+        rule: format!("tap up to {word} target {creature_word} and draw {draw_word} {card_word}."),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects,

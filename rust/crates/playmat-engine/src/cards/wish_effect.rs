@@ -10,6 +10,11 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("WishEffect", apply).args(&["
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
+    // AFR's `Wish` declares an inner `WishEffect()` with no filter/args that does nothing without prompting
+    // when the controller's sideboard is empty.
+    if cx.filters.is_empty() {
+        return Some(());
+    }
     let flag = |i: usize| cx.args.get(i).is_some_and(|a| a.trim() == "true");
     let (from_exile, top) = (flag(1), flag(2));
     let message = if top {

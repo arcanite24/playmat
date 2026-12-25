@@ -18,19 +18,15 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if opps.is_empty() {
         return Some(());
     }
-    let chosen_opp = if opps.len() == 1 {
-        opps[0]
-    } else {
-        let q = Query::Target { players: opps.clone(), objs: Vec::new(), required: true };
-        loop {
-            match ask(game, d, you, &q) {
-                Answer::Player(p) if opps.contains(&p) => break p,
-                Answer::Stop => return None,
-                _ => {}
-            }
-            if d.stopped() {
-                return None;
-            }
+    let q = Query::Target { players: opps.clone(), objs: Vec::new(), required: true };
+    let chosen_opp = loop {
+        match ask(game, d, you, &q) {
+            Answer::Player(p) if opps.contains(&p) => break p,
+            Answer::Stop => return None,
+            _ => {}
+        }
+        if d.stopped() {
+            return None;
         }
     };
     if game.obj(src).zone == Zone::Exile && !put_cards(game, d, chosen_opp, &[src], PutCards::Battlefield) {

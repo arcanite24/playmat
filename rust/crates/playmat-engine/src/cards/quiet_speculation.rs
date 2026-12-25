@@ -33,22 +33,55 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             .filter(|&c| game.filter_matches(filter, you, Some(source), c))
             .collect();
         game.searching = Some((shown, Vec::new()));
-        let chosen = if eligible.is_empty() {
-            Some(Vec::new())
-        } else {
-            choose_cards(
-                game,
-                d,
-                you,
-                &eligible,
-                &eligible,
-                min.min(eligible.len()),
-                max.min(eligible.len()),
-                "cards with flashback",
-            )
-        };
+        let max_pick = max.min(eligible.len());
+        let min_pick = min.min(eligible.len());
+        let mut chosen: Vec<ObjId> = Vec::new();
+        let mut cancelled = false;
+        loop {
+            let before = chosen.len();
+            let mut complete = false;
+            loop {
+                if let Some((_, so_far)) = &mut game.searching {
+                    so_far.clone_from(&chosen);
+                }
+                let left: Vec<ObjId> = eligible.iter().copied().filter(|c| !chosen.contains(c)).collect();
+                match ask(game, d, you, &Query::Cards { objs: left.clone(), required: false }) {
+                    Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
+                    Answer::Obj(o) if left.contains(&o) => {
+                        chosen.push(o);
+                        if chosen.len() >= max_pick || eligible.iter().all(|c| chosen.contains(c)) {
+                            complete = true;
+                            break;
+                        }
+                    }
+                    Answer::Stop => {
+                        cancelled = true;
+                        break;
+                    }
+                    Answer::Bool(_) => break,
+                    _ => {}
+                }
+                if d.stopped() {
+                    cancelled = true;
+                    break;
+                }
+            }
+            if cancelled || complete || chosen.is_empty() || chosen.len() < min_pick || chosen.len() == before {
+                break;
+            }
+        }
         game.searching = None;
-        let chosen = chosen?;
+        if cancelled {
+            return None;
+        }
+        if chosen.len() < min_pick {
+            chosen.clear();
+        }
+        let sources = game.trigger_sources();
+        let fired = game.triggers(sources, |_, _, p, t| {
+            matches!(t, Trigger::OpponentSearchesLibrary) && p != you
+        });
+        game.pending.extend(fired);
         if !chosen.is_empty() {
             let zcc = game.obj(source).zcc;
             let shown_cards = chosen.iter().map(|&c| (c, Zone::Library)).collect();

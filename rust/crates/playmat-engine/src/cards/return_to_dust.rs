@@ -4,15 +4,30 @@
 use super::*;
 
 pub const HANDLERS: &[Handler] = &[
+    Handler::effect("ReturnToDust.ReturnToDustExileEffect", exile_first),
     Handler::effect("ReturnToDust.ReturnToDustConditionalExileEffect", apply),
     Handler::condition("ReturnToDust.ReturnToDustCondition", cast_during_main_phase),
 ];
+
+fn exile_first(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let Some(first) = cx.obj(0) else {
+        return Some(());
+    };
+    if game.obj(first).zone == Zone::Battlefield {
+        game.move_to(first, Zone::Exile);
+    }
+    Some(())
+}
 
 fn cast_during_main_phase(game: &Game, you: Seat, source: ObjId) -> bool {
     if game.active != Some(you) || !matches!(game.step, Some(Step::PrecombatMain | Step::PostcombatMain)) {
         return false;
     }
-    game.stack.iter().any(|it| it.card == source && it.ability.is_none() && !game.obj(it.card).token)
+    game.resolving_item
+        .as_ref()
+        .filter(|it| it.card == source)
+        .or_else(|| game.stack.iter().find(|it| it.card == source))
+        .is_some_and(|it| it.ability.is_none() && !game.obj(it.card).token)
 }
 
 /// Optionally exiles the second targeted artifact or enchantment if it is still a legal target on the battlefield.
