@@ -2289,7 +2289,7 @@ class Translator:
         if arg == 'OfficiousInterrogationCount.instance':
             return {'v': 'targeted_players_creature_count'}
         if arg == 'TappedCreaturesControlledByTargetCount.instance':
-            return {'v': 'target_player_permanents', 'filter': [CREATURE, {'p': 'tapped'}]}
+            return {'v': 'target_player_permanents', 'filter': [CREATURE, {'p': 'tapped', 'v': True}]}
         if arg == 'CurseOfSurveillanceValue.instance':
             return {'v': 'curses_on_active_player'}
         # (`TargetManaValue.CARD` since the 23 Nov upstream merge: the first target card's own mana value, Reanimate)
