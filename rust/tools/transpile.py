@@ -9503,7 +9503,7 @@ class Translator:
                     'on': {'e': 'or', 'ts': [
                         {'e': 'dies_all', 'filter': spirit_flt, 'this_unfiltered': True},
                         {'e': 'deals_damage_to_opponent', 'only_combat': True, 'any': True},
-                        {'e': 'combat_damage_to_player_all', 'filter': spirit_flt},
+                        {'e': 'combat_damage_to_player_all', 'filter': spirit_flt + [{'p': 'another'}]},
                     ]},
                     'effects': [{'class': 'CreateTokenEffect', 'token': {
                         'name': 'Spirit Token', 'types': ['CREATURE'], 'subtypes': ['Spirit'],
@@ -16735,7 +16735,9 @@ def ability_statement(t, st, added):
             and len(t.vars[m.group(1)].get('targets', [])) == 1 \
             and t.vars[m.group(1)]['targets'][0].get('class') == 'TargetPermanent':
         tgt = t.vars[m.group(1)]['targets'][0]
-        t.vars[m.group(1)]['targets'] = [{'class': 'TargetOpponentsChoicePermanent', 'filter': tgt['filter']}]
+        t.vars[m.group(1)]['targets'] = [
+            {'class': 'TargetOpponentsChoicePermanent', 'filter': tgt['filter'], 'keep_controller_auto': True}
+        ]
         t.vars[m.group(1)]['set_target_pointer'] = False
         t.vars[m.group(1)].pop('set_target_pointer_player', None)
         return True
@@ -17359,7 +17361,9 @@ def ability_statement(t, st, added):
         if len(args) == 2 and t.vars.get(args[1].strip()) == 'UrzasMiterWatcher':
             ab = t.vars.get(args[0].strip())
             if isinstance(ab, dict) and ab.get('class') == 'TriggeredAbility':
-                ab['on'] = {'e': 'artifact_dies_not_sacrificed'}
+                # `UrzasMiter.java:36-73`: `ZoneChangeAllTriggeredAbility` sets no target, so
+                # `!watcher.cards.contains(source.getFirstTarget())` (`null`) is always true in XMage.
+                ab['on'] = {'e': 'dies_all', 'filter': [dict(YOU), type_pred('ARTIFACT')], 'include_self': True}
                 added.append(ab)
                 return True
         if ','.join(args).strip() == 'new FugitiveCodebreakerDisguiseAbility(this)':

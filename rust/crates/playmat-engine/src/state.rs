@@ -4400,6 +4400,7 @@ impl Game {
                 }
                 if self.granted_embalm_eot.contains(&(id, o.zcc)) && !o.def.cost.unpayable {
                     let cost_str = crate::rules::unpaid_text(&o.def.cost);
+                    let subtypes: String = o.def.subtypes.iter().map(|s| format!("{s} ")).collect();
                     out.push(AbilityDef::GraveyardActivatedAbility {
                         effects: vec![EffectDef::EmbalmEffect { eternalize: false }],
                         cost: vec![
@@ -4407,7 +4408,11 @@ impl Game {
                             crate::card::CostDef::ExileSourceFromGraveCost,
                         ],
                         targets: Vec::new(),
-                        rule: format!("Embalm {cost_str}"),
+                        rule: format!(
+                            "Embalm {cost_str} <i>({cost_str}, Exile this card from your graveyard: Create a token \
+                             that's a copy of it, except it's a white Zombie {subtypes}with no mana cost. Embalm only \
+                             as a sorcery.)</i>"
+                        ),
                         sorcery: true,
                         condition: None,
                         zones: Vec::new(),

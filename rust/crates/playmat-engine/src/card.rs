@@ -262,6 +262,10 @@ pub enum TargetDef {
         min: usize,
         #[serde(default = "one")]
         max: usize,
+        /// `setTargetController(opponent)` on a regular `TargetPermanent` (`Bladegriff Prototype`): auto-choose checks
+        /// the ability's controller (`seat`), not `asker`
+        #[serde(default)]
+        keep_controller_auto: bool,
     },
     /// a permanent chosen by the active/attacking player (`target.setTargetController(activePlayer)`, e.g. Curse of Inertia)
     TargetActiveChoicePermanent {

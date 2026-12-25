@@ -14485,9 +14485,8 @@ fn pay_cost_att(
             game.pending.extend(fired);
         }
         CostDef::ExileFromTopOfLibraryCost { amount } => {
-            if game.player(seat).library.len() < *amount {
-                return false;
-            }
+            // `ExileFromTopOfLibraryCost.pay`: exiles up to `amount` cards and always sets `paid = true`,
+            // even on a short or empty library (e.g. `CumulativeUpkeepEffect` on `Thought Lash`, which skips `canPay`).
             let top: Vec<ObjId> = game.player(seat).library.iter().take(*amount).copied().collect();
             for c in top {
                 game.move_to(c, Zone::Exile);
@@ -15359,7 +15358,7 @@ fn choose_target_in(
                 // passing `asker` as `abilityControllerId`.
                 let owner_seat = if matches!(
                     def,
-                    TargetDef::TargetOpponentsChoicePermanent { .. }
+                    TargetDef::TargetOpponentsChoicePermanent { keep_controller_auto: false, .. }
                         | TargetDef::TargetOpponentsChoiceAnyTarget
                         | TargetDef::TargetOpponentsChoiceCardInYourGraveyard { .. }
                 ) {
@@ -33508,6 +33507,15 @@ fn apply_each_effect(
                 if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
                     if matches!(duration, Some(Duration::WhileOnBattlefield)) {
                         game.lost_while_on_bf.push((src, zcc, (**ability).clone()));
+                        let p = game.obj_mut(src);
+                        if p.def.abilities.contains(ability) {
+                            let mut def = (*p.def).clone();
+                            def.abilities.retain(|a| *a != **ability);
+                            if p.printed_def.is_none() {
+                                p.printed_def = Some(p.def.clone());
+                            }
+                            p.def = Arc::new(def);
+                        }
                     } else {
                         let turn = game.turn;
                         game.lost_until_eot.retain(|(_, _, _, t)| *t == turn);
