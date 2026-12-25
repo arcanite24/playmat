@@ -1426,8 +1426,9 @@ pub struct Game {
     pub tap_on_lose_control: Vec<(ObjId, u32, Seat, String)>,
     /// delayed lose-control unattach this turn (`Stolen Uniform`): `(equipment, zcc, former_controller)`
     pub unattach_on_lose_control: Vec<(ObjId, u32, Seat)>,
-    /// delayed leaves-BF sacrifice this turn (`Heart Wolf`): `(watched, watched_zcc, sac_source, sac_zcc, controller)`
-    pub delayed_leaves_sac: Vec<(ObjId, u32, ObjId, u32, Seat)>,
+    /// delayed leaves-BF sacrifice (`Heart Wolf` EOT=true, `Animate Dead`/`Dance of the Dead` EOT=false):
+    /// `(watched, watched_zcc, sac_target, sac_zcc, controller, eot)`
+    pub delayed_leaves_sac: Vec<(ObjId, u32, ObjId, u32, Seat, bool)>,
     /// `ChooseBlockersEffect` until end of turn / end of combat: seat choosing blockers
     pub choose_blockers_eot: Option<Seat>,
     pub choose_blockers_eoc: Option<Seat>,
@@ -6751,7 +6752,7 @@ impl Game {
             }
             Condition::SourceCounter { name, n } => {
                 let o = self.obj(source);
-                o.zone == Zone::Battlefield && o.counter(name) >= *n
+                matches!(o.zone, Zone::Battlefield | Zone::Exile) && o.counter(name) >= *n
             }
             Condition::Value { of, cmp, n } => cmp.holds(self.value(of, you, source, 0), *n),
             Condition::CastFrom { zone } => {
@@ -7768,27 +7769,36 @@ impl Game {
             if !self.delayed_leaves_sac.is_empty() {
                 let zcc = self.obj(id).zcc;
                 let mut fired_sacs = Vec::new();
-                self.delayed_leaves_sac.retain(|&(w, wz, wolf, wolf_z, ctrl)| {
+                self.delayed_leaves_sac.retain(|&(w, wz, wolf, wolf_z, ctrl, eot)| {
                     if w == id && wz == zcc {
-                        fired_sacs.push((wolf, wolf_z, ctrl));
+                        fired_sacs.push((wolf, wolf_z, ctrl, eot));
                         false
                     } else {
                         true
                     }
                 });
-                for (wolf, wolf_z, ctrl) in fired_sacs {
+                for (wolf, wolf_z, ctrl, eot) in fired_sacs {
+                    let (rule, src_id, src_zcc) = if eot {
+                        ("When that creature leaves the battlefield this turn, sacrifice it.".into(), wolf, wolf_z)
+                    } else {
+                        (
+                            "When {this} leaves the battlefield, that creature's controller sacrifices it.".into(),
+                            id,
+                            zcc,
+                        )
+                    };
                     let delayed = Delayed {
-                        rule: "When that creature leaves the battlefield this turn, sacrifice it.".into(),
+                        rule,
                         sacrifice: vec![(wolf, wolf_z)],
                         warp_exile: Vec::new(),
                         effects: Vec::new(),
-                        source_zcc: wolf_z,
+                        source_zcc: src_zcc,
                         fixed: Vec::new(),
                         return_tapped: Vec::new(),
                         targets: Vec::new(),
                         condition: None,
                     };
-                    self.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(wolf, ctrl) });
+                    self.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src_id, ctrl) });
                 }
             }
             if let Some((to, to_zcc)) = self.obj(id).attached_to {

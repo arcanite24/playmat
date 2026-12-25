@@ -3437,7 +3437,7 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             Some("NOT_YOU") | Some("OPPONENT") => o.controller != seat,
             Some("OWNER") => o.owner == seat,
             Some("CONTROLLER_ATTACHED_TO") => o.attached_to.is_some_and(|(att, _)| game.obj(att).controller == seat),
-            Some("YOU") | None => o.zone == Zone::Graveyard || o.controller == seat,
+            Some("YOU") | None => matches!(o.zone, Zone::Graveyard | Zone::Exile) || o.controller == seat,
             Some(_) => o.controller == seat,
         };
         if !allowed_seat {
@@ -3548,7 +3548,7 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             let used = game.activated_this_turn.iter().filter(|x| **x == (id, i)).count() as u32;
             let lim = game.battlefield.iter().filter(|&&b| game.filter_matches(limit_filter, seat, Some(id), b)).count()
                 as u32;
-            if used >= cards::max_activations(game, seat, id, i, lim) {
+            if used > 0 && used >= cards::max_activations(game, seat, id, i, lim) {
                 continue;
             }
         }
@@ -9920,7 +9920,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     let spell_kicked = spell_item.is_some_and(|i| i.kicked);
     let spell_kicked_costs = spell_item.map(|i| i.kicked_costs.clone()).unwrap_or_default();
     for t in fired.iter_mut() {
-        t.x = spell_mv;
+        t.x = if matches!(game.trigger_of(t), Some(Trigger::CastThis { .. })) { spell_x } else { spell_mv };
         t.cast_spell = Some(spell);
         // a cast trigger of the spell itself: whether it was kicked (Sowing Mycospawn); others: "five or more mana"
         let has_kicker = game.obj(spell).def.abilities.iter().any(|a| matches!(a, AbilityDef::KickerAbility { .. }));
@@ -22259,7 +22259,7 @@ fn apply_each_effect(
                 for &o in &objs {
                     if game.obj(o).zone == Zone::Battlefield {
                         let oz = game.obj(o).zcc;
-                        game.delayed_leaves_sac.push((o, oz, source.0, source.1, controller));
+                        game.delayed_leaves_sac.push((o, oz, source.0, source.1, controller, true));
                     }
                 }
             }
@@ -24786,7 +24786,7 @@ fn apply_each_effect(
                         if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
                             let cz = game.obj(card).zcc;
                             game.attach_to(src, card, cz);
-                            game.delayed_leaves_sac.push((src, zcc, card, cz, controller));
+                            game.delayed_leaves_sac.push((src, zcc, card, cz, controller, false));
                         }
                     }
                 }
@@ -43070,7 +43070,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.mana_paid_sources.clear();
     game.eot_conditional_mana.clear();
     game.unattach_on_lose_control.clear();
-    game.delayed_leaves_sac.clear();
+    game.delayed_leaves_sac.retain(|x| !x.5);
     game.choose_blockers_eot = None;
     game.choose_blockers_eoc = None;
     game.melee_delayed.clear();
