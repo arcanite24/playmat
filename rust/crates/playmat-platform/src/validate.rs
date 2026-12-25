@@ -207,6 +207,10 @@ pub struct Card {
     pub commander_flags: u32,
     pub mana_value: i32,
     pub types: String,
+    pub subtypes: String,
+    pub changeling: bool,
+    pub mana_cost_symbols: Vec<String>,
+    pub has_activated_ability: bool,
 }
 
 /// A deck list entry (`DeckCardInfo`) as Gson reads it.
@@ -1013,17 +1017,24 @@ fn is_land_card(card: &Card) -> bool {
     card_types(card).iter().any(|t| t == "LAND")
 }
 
+fn is_creature_card(card: &Card) -> bool {
+    card_types(card).iter().any(|t| t == "CREATURE")
+}
+
 fn is_permanent_card(card: &Card) -> bool {
     card_types(card)
         .iter()
         .any(|t| matches!(t.as_str(), "ARTIFACT" | "BATTLE" | "CREATURE" | "ENCHANTMENT" | "LAND" | "PLANESWALKER"))
 }
 
+fn has_kaheera_subtype(card: &Card) -> bool {
+    card.subtypes.split([',', ' ']).any(|s| {
+        matches!(s.trim().to_ascii_uppercase().as_str(), "CAT" | "ELEMENTAL" | "NIGHTMARE" | "DINOSAUR" | "BEAST")
+    })
+}
+
 /// Checks per-companion deck-construction restrictions (`CompanionCondition.isLegal`) against the starting deck
 /// (maindeck + commanders, excluding the companion itself). Returns `Some(rule)` when violated, `None` when legal.
-///
-/// Kaheera (creature subtypes), Jegantha (mana cost symbols), and Zirda (activated abilities) require extra card
-/// metadata not yet carried on `validate::Card` and are skipped until `catalog.rs` exports those fields.
 fn companion_violation(companion: &Card, starting_deck: &[&Card], min_deck_size: usize) -> Option<&'static str> {
     match companion.name.as_str() {
         "Gyruda, Doom of Depths" => {
@@ -1078,6 +1089,27 @@ fn companion_violation(companion: &Card, starting_deck: &[&Card], min_deck_size:
             let ok = starting_deck.len() >= min_deck_size + 20;
             (!ok).then_some("Your starting deck contains at least twenty cards more than the minimum deck size.")
         }
+        "Kaheera, the Orphanguard" => {
+            let ok = starting_deck
+                .iter()
+                .copied()
+                .filter(|c| is_creature_card(c))
+                .all(|c| c.changeling || has_kaheera_subtype(c));
+            (!ok).then_some(
+                "Each creature card in your starting deck is a Cat, Elemental, Nightmare, Dinosaur, or Beast card.",
+            )
+        }
+        "Jegantha, the Wellspring" => {
+            let ok = starting_deck.iter().copied().all(|c| {
+                let mut seen = HashSet::new();
+                c.mana_cost_symbols.iter().all(|sym| seen.insert(sym.as_str()))
+            });
+            (!ok).then_some("No card in your starting deck has more than one of the same mana symbol in its mana cost.")
+        }
+        "Zirda, the Dawnwaker" => {
+            let ok = starting_deck.iter().copied().filter(|c| is_permanent_card(c)).all(|c| c.has_activated_ability);
+            (!ok).then_some("Each permanent card in your starting deck has an activated ability.")
+        }
         _ => None,
     }
 }
@@ -1098,6 +1130,10 @@ mod tests {
             commander_flags: 0,
             mana_value: 0,
             types: String::new(),
+            subtypes: String::new(),
+            changeling: false,
+            mana_cost_symbols: Vec::new(),
+            has_activated_ability: false,
         }
     }
 
@@ -1427,12 +1463,15 @@ mod tests {
         let cmd = mk_fmt("Variant Magic - Commander");
         let mut p1 = card("Pir, Imaginative Rascal", "BBD", "RARE");
         p1.identity = 16;
+        p1.mana_value = 3;
         p1.commander_flags = cmd_flags::LEGENDARY | cmd_flags::CREATURE | cmd_flags::PARTNER_WITH;
         let mut p2 = card("Toothy, Imaginary Friend", "BBD", "RARE");
         p2.identity = 2;
+        p2.mana_value = 4;
         p2.commander_flags = cmd_flags::LEGENDARY | cmd_flags::CREATURE | cmd_flags::PARTNER_WITH;
-        let mut comp = card("Kaheera, the Orphanguard", "IKO", "RARE");
-        comp.identity = 16;
+        let mut comp = card("Keruga, the Macrosage", "IKO", "RARE");
+        comp.identity = 2 | 16;
+        comp.mana_value = 5;
         comp.commander_flags = cmd_flags::LEGENDARY | cmd_flags::CREATURE | cmd_flags::COMPANION;
         let cmd_main: Vec<Card> = (0..98)
             .map(|_| {
@@ -1618,6 +1657,125 @@ mod tests {
         assert_eq!(
             res["errors"][0]["message"],
             json!("Brawl companion illegal: Your starting deck contains at least twenty cards more than the minimum deck size.")
+        );
+
+        // 8. Kaheera: each creature is Cat/Elemental/Nightmare/Dinosaur/Beast (or Changeling); noncreatures allowed
+        let kaheera = typed("Kaheera, the Orphanguard", 3, "CREATURE", 1 | 16, comp_flags);
+        let mut cat_cmdr = typed("Arahbo, Roar of the World", 5, "CREATURE", 1 | 16, cmdr_flags);
+        cat_cmdr.subtypes = "Cat,Avatar".into();
+        let mut deck = lands("Forest", 16, 96);
+        let mut beast = typed("Questing Beast", 4, "CREATURE", 16, 0);
+        beast.subtypes = "Beast".into();
+        let mut changeling = typed("Universal Automaton", 1, "ARTIFACT,CREATURE", 0, 0);
+        changeling.subtypes = "Shapeshifter".into();
+        changeling.changeling = true;
+        deck.push(beast);
+        deck.push(changeling);
+        deck.push(typed("Swords to Plowshares", 1, "INSTANT", 1, 0));
+        assert_eq!(
+            formats
+                .validate("Variant Magic - Commander", &cmd, &deck, &[cat_cmdr.clone(), kaheera.clone()], &printings)
+                .unwrap()["valid"],
+            json!(true)
+        );
+        let mut elf = typed("Llanowar Elves", 1, "CREATURE", 16, 0);
+        elf.subtypes = "Elf,Druid".into();
+        deck[96] = elf;
+        let res = formats.validate("Variant Magic - Commander", &cmd, &deck, &[cat_cmdr, kaheera], &printings).unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert_eq!(
+            res["errors"][0]["message"],
+            json!(
+                "Commander companion illegal: Each creature card in your starting deck is a Cat, Elemental, Nightmare, Dinosaur, or Beast card."
+            )
+        );
+
+        // 9. Jegantha: no duplicate mana symbol in any card's mana cost (distinct hybrid + mono ok; {W}{W} or split {1}+{1} fails)
+        let jegantha = typed("Jegantha, the Wellspring", 5, "CREATURE", 1 | 2 | 4 | 8 | 16, comp_flags);
+        let mut wubrg_cmdr = typed("Niv-Mizzet Reborn", 5, "CREATURE", 1 | 2 | 4 | 8 | 16, cmdr_flags);
+        wubrg_cmdr.mana_cost_symbols = vec!["{W}".into(), "{U}".into(), "{B}".into(), "{R}".into(), "{G}".into()];
+        let mut deck = lands("Plains", 1, 98);
+        let mut hybrid = typed("Boros Reckoner", 2, "CREATURE", 1 | 8, 0);
+        hybrid.mana_cost_symbols = vec!["{1}".into(), "{R/W}".into(), "{R}".into()];
+        deck.push(hybrid);
+        assert_eq!(
+            formats
+                .validate(
+                    "Variant Magic - Commander",
+                    &cmd,
+                    &deck,
+                    &[wubrg_cmdr.clone(), jegantha.clone()],
+                    &printings,
+                )
+                .unwrap()["valid"],
+            json!(true)
+        );
+        let mut wrath = typed("Wrath of God", 4, "SORCERY", 1, 0);
+        wrath.mana_cost_symbols = vec!["{2}".into(), "{W}".into(), "{W}".into()];
+        deck[0] = wrath;
+        let res = formats
+            .validate("Variant Magic - Commander", &cmd, &deck, &[wubrg_cmdr.clone(), jegantha.clone()], &printings)
+            .unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert_eq!(
+            res["errors"][0]["message"],
+            json!(
+                "Commander companion illegal: No card in your starting deck has more than one of the same mana symbol in its mana cost."
+            )
+        );
+        let mut split = typed("Fire // Ice", 4, "INSTANT", 2 | 8, 0);
+        split.mana_cost_symbols = vec!["{1}".into(), "{R}".into(), "{1}".into(), "{U}".into()];
+        deck[0] = split;
+        let res =
+            formats.validate("Variant Magic - Commander", &cmd, &deck, &[wubrg_cmdr, jegantha], &printings).unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert!(res["errors"][0]["message"].as_str().unwrap().contains("more than one of the same mana symbol"));
+
+        // 10. Zirda: each permanent card has an activated ability (non-permanent sorcery exempt; vanilla permanent fails)
+        let zirda = typed("Zirda, the Dawnwaker", 3, "CREATURE", 1 | 8, comp_flags);
+        let mut wr_cmdr = typed("Kenrith, the Returned King", 5, "CREATURE", 1 | 8, cmdr_flags);
+        wr_cmdr.has_activated_ability = true;
+        let mut deck: Vec<Card> = (0..97)
+            .map(|_| {
+                let mut m = typed("Mountain", 0, "LAND", 8, 0);
+                m.subtypes = "Mountain".into();
+                m.has_activated_ability = true;
+                m
+            })
+            .collect();
+        let mut sol = typed("Sol Ring", 1, "ARTIFACT", 0, 0);
+        sol.has_activated_ability = true;
+        deck.push(sol);
+        deck.push(typed("Wrath of God", 4, "SORCERY", 1, 0));
+        assert_eq!(
+            formats
+                .validate("Variant Magic - Commander", &cmd, &deck, &[wr_cmdr.clone(), zirda.clone()], &printings)
+                .unwrap()["valid"],
+            json!(true)
+        );
+        deck[97] = typed("Savannah Lions", 1, "CREATURE", 1, 0);
+        let res = formats
+            .validate("Variant Magic - Commander", &cmd, &deck, &[wr_cmdr.clone(), zirda.clone()], &printings)
+            .unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert_eq!(
+            res["errors"][0]["message"],
+            json!("Commander companion illegal: Each permanent card in your starting deck has an activated ability.")
+        );
+        let mut brawl_deck: Vec<Card> = (0..58)
+            .map(|_| {
+                let mut m = typed("Mountain", 0, "LAND", 8, 0);
+                m.has_activated_ability = true;
+                m
+            })
+            .collect();
+        brawl_deck.push(typed("Savannah Lions", 1, "CREATURE", 1, 0));
+        let res =
+            formats.validate("Variant Magic - Brawl", &brawl, &brawl_deck, &[wr_cmdr, zirda], &printings).unwrap();
+        assert_eq!(res["valid"], json!(false));
+        assert_eq!(
+            res["errors"][0]["message"],
+            json!("Brawl companion illegal: Each permanent card in your starting deck has an activated ability.")
         );
     }
 }
