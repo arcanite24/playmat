@@ -25,12 +25,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .battlefield
         .iter()
         .copied()
-        .filter(|&id| game.has_type(id, CardType::Creature))
+        .filter(|&id| !game.obj(id).phased_out && game.has_type(id, CardType::Creature))
         .collect();
-    if creatures.is_empty() {
-        return Some(());
-    }
-    let max = creatures.len();
+    // `HumanPlayer.choose(Outcome.Benefit, new TargetCreaturePermanent(0, Integer.MAX_VALUE))` still prompts once
+    // with an empty candidate list (`required == false`) when there are no creatures on the battlefield.
+    let max = creatures.len().max(1);
     let chosen = choose_cards(game, d, you, &creatures, &creatures, 0, max, "creatures that block if able")?;
     if chosen.is_empty() {
         return Some(());

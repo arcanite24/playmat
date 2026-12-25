@@ -8,7 +8,7 @@ pub const HANDLERS: &[Handler] = &[Handler::mana("TarnationVista.TarnationVistaE
 fn compute(game: &Game, cx: &ManaCx) -> Mana {
     let mut mana = Mana::default();
     for &id in game.battlefield.iter() {
-        if game.obj(id).controller != cx.seat {
+        if game.obj(id).phased_out || game.obj(id).controller != cx.seat {
             continue;
         }
         let cols = game.colors(id);

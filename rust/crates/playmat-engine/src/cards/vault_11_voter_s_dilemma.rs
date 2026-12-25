@@ -12,8 +12,12 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let n = game.seats();
     let players: Vec<Seat> = (0..n).map(|i| (you + i) % n).filter(|&s| !game.player(s).lost).collect();
-    let creatures: Vec<ObjId> =
-        game.battlefield.iter().copied().filter(|&p| game.has_type(p, CardType::Creature)).collect();
+    let creatures: Vec<ObjId> = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&p| !game.obj(p).phased_out && game.has_type(p, CardType::Creature))
+        .collect();
     let mut tallies: Vec<(ObjId, usize)> = Vec::new();
     for &p in &players {
         let chosen = choose_cards(game, d, p, &creatures, &creatures, 0, 1, "Vote for up to one creature (to exile)")?;

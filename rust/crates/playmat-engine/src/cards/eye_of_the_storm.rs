@@ -80,7 +80,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         Arc::make_mut(&mut game.exile).push(copy_id);
         let copy_name = game.obj(copy_id).def.name.clone();
         if choose_use(game, d, spell_controller, &format!("Cast {copy_name} without paying mana cost?"))? {
-            let cast = cast_free(game, d, spell_controller, copy_id);
+            let cast = cast_allowed_with(game, d, spell_controller, copy_id, true);
             if d.stopped() {
                 return None;
             }
