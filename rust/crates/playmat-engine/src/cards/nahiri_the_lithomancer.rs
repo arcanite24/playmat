@@ -30,9 +30,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             .copied()
             .filter(|&o| game.obj(o).controller == you && game.has_subtype(o, "Equipment"))
             .collect();
-        if equips.is_empty() {
-            continue;
-        }
         let message = format!("Attach an Equipment you control to the created {}?", log::object(game, tok));
         if !choose_use(game, d, you, &message)? {
             continue;

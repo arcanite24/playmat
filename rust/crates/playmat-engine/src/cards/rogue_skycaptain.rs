@@ -3,7 +3,6 @@
 //! control of it."
 
 use super::*;
-use crate::state::{ControlChange, ControlUntil};
 
 pub const HANDLERS: &[Handler] = &[Handler::effect("RogueSkycaptain.RogueSkycaptainEffect", apply)];
 
@@ -18,47 +17,29 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     add_counters_by(game, src, "wage", 1, Some(you));
     let wages = game.obj(src).counter("wage");
     let cost = ManaCost::parse(&format!("{{{}}}", 2 * wages.max(0))).unwrap_or_default();
+    let before = game.clone();
     if !pay_mana(game, d, you, &cost) {
         if d.stopped() {
             return None;
         }
+        *game = before;
         game.obj_mut(src).counters.retain(|(k, _)| k != "wage");
         let opps = game.opponents_of(you);
-        let opp = if opps.is_empty() {
-            None
-        } else if opps.len() == 1 {
-            Some(opps[0])
-        } else {
+        if opps.len() > 1 {
             let q = Query::Target { players: opps.clone(), objs: Vec::new(), required: true };
-            let chosen = loop {
+            loop {
                 match ask(game, d, you, &q) {
-                    Answer::Player(p) if opps.contains(&p) => break p,
+                    Answer::Player(p) if opps.contains(&p) => break,
                     Answer::Stop => return None,
                     _ => {}
                 }
                 if d.stopped() {
                     return None;
                 }
-            };
-            Some(chosen)
-        };
-        if let Some(opp) = opp {
-            if cx.source_on_battlefield(game) {
-                let before = game.obj(src).controller;
-                let zcc = game.obj(src).zcc;
-                game.control_changes.push(ControlChange {
-                    target: src,
-                    zcc,
-                    to: opp,
-                    before,
-                    until: ControlUntil::Forever,
-                });
-                if before != opp {
-                    set_controller(game, src, opp);
-                }
-                refresh_control(game);
             }
         }
+        // XMage calls `permanent.changeControllerId` directly without a Layer-2 continuous control effect, so
+        // `PermanentImpl.resetControl()` restores the previous controller on the next `applyEffects`.
     }
     Some(())
 }

@@ -38,19 +38,17 @@ fn copy_exiled(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()
         .copied()
         .filter(|&c| game.has_type(c, CardType::Creature) && game.obj(c).counter("takeover") > 0)
         .collect();
-    if cands.is_empty() {
-        return Some(());
-    }
     let chosen = choose_cards(game, d, you, &cands, &cands, 0, 1, &item_rule(game, cx.item))?;
     let Some(&card) = chosen.first() else { return Some(()) };
     if game.obj(card).zone != Zone::Exile {
         return Some(());
     }
-    let def = game.obj(card).def.clone();
+    let copy = game.obj(card).copiable();
     let o = game.obj_mut(src);
     if o.printed_def.is_none() {
         o.printed_def = Some(o.def.clone());
     }
-    o.def = def;
+    o.copied_def = Some(copy.clone());
+    o.def = copy;
     Some(())
 }

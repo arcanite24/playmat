@@ -45,7 +45,7 @@ fn give_control(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<
         second: false,
     });
     let delayed = Delayed {
-        rule: "When they do, you draw two cards and put a quest counter on Yes Man.".into(),
+        rule: "When they do, you draw two cards and put a quest counter on Yes Man..".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects,

@@ -81,7 +81,11 @@ fn can_pay_reveal(game: &Game, cx: &PayCostCx) -> bool {
 }
 
 fn pay_reveal(game: &mut Game, _d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
-    let zcc = game.obj(cx.source).zcc;
+    let zcc = if game.obj(cx.source).zone == Zone::Battlefield {
+        game.obj(cx.source).zcc
+    } else {
+        game.obj(cx.source).zcc.saturating_sub(1)
+    };
     let (t, owner) = secret_for(game, cx.source, zcc);
     if owner != Some(cx.seat) {
         return Some(false);
@@ -106,6 +110,7 @@ fn apply_reveal(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<(
         return Some(());
     }
     let (t, _) = secret_for(game, cx.source.0, cx.source.1);
+    let t = t.or_else(|| secret_for(game, cx.source.0, cx.source.1.saturating_sub(1)).0);
     let Some(subtype) = t else { return Some(()) };
     if game.has_subtype(creature, subtype) {
         let counters = EffectDef::AddCountersTargetEffect {
