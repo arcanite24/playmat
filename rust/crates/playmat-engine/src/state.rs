@@ -1069,6 +1069,8 @@ pub struct StackItem {
     pub damaged_player: Option<Seat>,
     /// `AbilityImpl.sourcePermanentTransformCount`: the source permanent's transform count when activated or triggered
     pub source_transform_count: Option<u32>,
+    /// 5-bit WUBRG mask of colored mana spent to pay this activation's cost (`Protective Sphere`)
+    pub spent_colors: u8,
 }
 
 /// An ability a resolved effect gave one object.
@@ -1218,6 +1220,7 @@ impl StackItem {
             attached_source: None,
             combat_damager: None,
             source_transform_count: None,
+            spent_colors: 0,
             damaged_player: None,
         }
     }
@@ -1659,6 +1662,22 @@ pub struct Game {
     pub cant_attack_player_eoc: Vec<(Seat, Seat)>,
     /// `JaredCarthalionTrueHeirMonarchEffect`: seats that can't become the monarch this turn
     pub cant_become_monarch_eot: Vec<Seat>,
+    /// `ChaosDragonRestrictionEffect`: `(attacker, zcc, defender_seat)` that `attacker` can't attack (nor their planeswalkers) this combat
+    pub cant_attack_player_by_obj_eoc: Vec<(ObjId, u32, Seat)>,
+    /// `FatespinnerSkipEffect`: `(seat, kind)` to skip this turn (0 = draw, 1 = main, 2 = combat)
+    pub fatespinner_skip_eot: Vec<(Seat, u8)>,
+    /// `MeanderingTowershellEffect`: `(card_id, exile_zcc, controller, exiled_turn)` returning tapped and attacking next declare attackers
+    pub meandering_return: Vec<(ObjId, u32, Seat, u32)>,
+    /// `GideonJuraEffect`: `(opponent_seat, gideon_id, gideon_zcc, created_turn)` creatures opponent controls must attack Gideon on their next turn
+    pub gideon_must_attack: Vec<(Seat, ObjId, u32, u32)>,
+    /// `BiomancersFamiliarReplacementEffect`: `(creature, zcc)` adapting as though no +1/+1 counters once this turn
+    pub adapt_ignore_counters_eot: Vec<(ObjId, u32)>,
+    /// `SirensCallMustAttackEffect`: active player's creatures must attack this turn if able
+    pub active_must_attack_eot: bool,
+    /// `HarshJusticeTriggeredAbility`: `(source_card, controller)` delayed triggers active this turn
+    pub harsh_justice_eot: Vec<(ObjId, Seat)>,
+    /// `AladdinsLampEffect`: `(seat, x)` next draw replacement active this turn
+    pub aladdins_lamp_eot: Vec<(Seat, usize)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2517,6 +2536,14 @@ impl Game {
             cant_attack_you_until_turn: Vec::new(),
             cant_attack_player_eoc: Vec::new(),
             cant_become_monarch_eot: Vec::new(),
+            cant_attack_player_by_obj_eoc: Vec::new(),
+            fatespinner_skip_eot: Vec::new(),
+            meandering_return: Vec::new(),
+            gideon_must_attack: Vec::new(),
+            adapt_ignore_counters_eot: Vec::new(),
+            active_must_attack_eot: false,
+            harsh_justice_eot: Vec::new(),
+            aladdins_lamp_eot: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -4703,7 +4730,7 @@ impl Game {
                         && g.has_type(id, CardType::Creature)
                         && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
                 }
-                EffectDef::LoseAbilityAllEffect { ability: lost, filter } => {
+                EffectDef::LoseAbilityAllStaticEffect { ability: lost, filter } => {
                     **lost == *ability && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
                 }
                 _ => false,
@@ -5569,6 +5596,14 @@ impl Game {
                 .attacks_if_able_next
                 .iter()
                 .any(|(you, filter, src)| self.filter_matches(filter, *you, Some(*src), id))
+            || (self.active_must_attack_eot && self.active == Some(o.controller))
+            || self.gideon_must_attack.iter().any(|&(opp, gid, gz, created)| {
+                opp == o.controller
+                    && self.active == Some(opp)
+                    && self.turn > created
+                    && self.obj(gid).zone == Zone::Battlefield
+                    && self.obj(gid).zcc == gz
+            })
     }
 
     pub fn cant_attack_or_block(&self, id: ObjId) -> bool {
@@ -6917,6 +6952,12 @@ impl Game {
                         self.step,
                         Some(Step::Untap | Step::Upkeep | Step::Draw | Step::PrecombatMain | Step::BeginCombat)
                     )
+            }
+            Condition::BeforeAttackersDeclared => {
+                matches!(
+                    self.step,
+                    Some(Step::Untap | Step::Upkeep | Step::Draw | Step::PrecombatMain | Step::BeginCombat)
+                )
             }
             Condition::IsStep { step, only_yours } => {
                 self.step.is_some_and(|st| st.name() == step.as_str()) && (!*only_yours || self.active == Some(you))

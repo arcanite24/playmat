@@ -1445,8 +1445,6 @@ def predicate(text, subtypes):
         return {'p': 'attached_to', 'filter': [{'p': 'type', 't': m.group(1)}]}
     if (m := re.fullmatch(r'new SpellZonePredicate\(Zone\.(GRAVEYARD|EXILED|HAND)\)', text)):
         return {'p': 'cast_from', 'zone': {'GRAVEYARD': 'graveyard', 'EXILED': 'exile', 'HAND': 'hand'}[m.group(1)]}
-    if text == 'ToughnessGreaterThanPowerPredicate.instance':
-        return {'p': 'toughness_greater_than_power'}
     # a predicate class written by hand in Rust (src/cards/, card_handlers.py)
     if (h := card_handlers.predicate(text)) is not None:
         return h
@@ -6723,6 +6721,16 @@ class Translator:
             if c0 == 'new MagusOfTheUnseenDelayedTriggeredAbility()':
                 return {'class': 'TapOnLoseControlTargetEffect',
                         'rule': 'When you lose control of the artifact, tap it'}
+            if c0 == 'new HarshJusticeTriggeredAbility()':
+                return {'class': 'HarshJusticeCreateDelayedEffect'}
+            if c0 == 'new PathOfAncestryTriggeredAbility()':
+                return {'class': 'PathOfAncestryRiderEffect'}
+            if c0 == 'new StudyHallTriggeredAbility()':
+                return {'class': 'StudyHallRiderEffect'}
+            if c0 == 'new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new SirensCallDestroyEffect())':
+                return {'class': 'CreateNextEndStepDelayedEffect',
+                        'effects': [{'class': 'SirensCallDestroyEffect'}],
+                        'rule': "At the beginning of the next end step, destroy all non-Wall creatures that player controls that didn't attack this turn. Ignore this effect for each creature the player didn't control continuously since the beginning of the turn."}
             if c0 == 'new HeartWolfDelayedTriggeredAbility()':
                 return {'class': 'HeartWolfDelayedSacrificeEffect'}
             if c0 == 'new TheGirlInTheFireplaceTriggeredAbility()':
@@ -7466,12 +7474,8 @@ class Translator:
                     'amount': {'v': 'permanents', 'filter': [dict(CREATURE), dict(YOU), {'p': 'another'}]}}
         if cls == 'MeliraSylvokOutcastEffect' and not args:
             return {'class': 'CantGetPoisonCountersControllerEffect'}
-        if cls == 'CantHaveCountersAllEffect' and len(args) in (1, 2):
-            ctr = '' if len(args) == 1 else COUNTERS.get(args[1].strip(), '')
-            if len(args) == 1 or ctr:
-                return {'class': 'CantHaveCountersAllEffect', 'filter': self.filter(args[0].strip()), 'counter': ctr}
         if cls == 'MeliraSylvokOutcastEffect3' and not args:
-            return {'class': 'LoseAbilityAllEffect', 'ability': {'class': 'InfectAbility'},
+            return {'class': 'LoseAbilityAllStaticEffect', 'ability': {'class': 'InfectAbility'},
                     'filter': [dict(CREATURE), {'p': 'controller', 'who': 'opponent'}]}
         if cls == 'YurlokOfScorchThrashRuleEffect' and not args:
             return {'class': 'ManaBurnEffect'}
@@ -7491,6 +7495,62 @@ class Translator:
             return {'class': 'CantDiscardOrSacrificeOpponentsSourcesEffect'}
         if cls == 'TamiyoCollectorOfTalesEffect' and not args:
             return {'class': 'TamiyoCollectorOfTalesEffect'}
+        if cls == 'VeyranVoiceOfDualityEffect' and not args:
+            return {'class': 'VeyranAdditionalTriggersEffect'}
+        if cls == 'FelixFiveBootsEffect' and not args:
+            return {'class': 'FelixFiveBootsAdditionalTriggersEffect'}
+        if cls == 'KrangTheAllPowerfulEffect' and not args:
+            return {'class': 'KrangAdditionalTriggersEffect'}
+        if cls == 'TwinningStaffEffect' and not args:
+            return {'class': 'TwinningStaffEffect'}
+        if cls == 'GuardianBeastConditionalEffect' and not args:
+            return {'class': 'GuardianBeastEffect'}
+        if cls == 'CantBeBlockedUnlessAllEffect' and not args:
+            return {'class': 'CantBeBlockedUnlessAllEffect'}
+        if cls == 'HeartOfBogardanEffect' and not args:
+            return {'class': 'HeartOfBogardanEffect'}
+        if cls == 'GethsSummonsEffect' and not args:
+            return {'class': 'GethsSummonsEffect'}
+        if cls == 'ChaosDragonEffect' and not args:
+            return {'class': 'ChaosDragonEffect'}
+        if cls == 'WarsTollTapEffect' and not args:
+            return {'class': 'WarsTollTapEffect'}
+        if cls == 'WarsTollAttackRestrictionEffect' and not args:
+            return {'class': 'WarsTollAttackRestrictionEffect'}
+        if cls == 'ManaWebeffect' and not args:
+            return {'class': 'ManaWebEffect'}
+        if cls == 'RiverSongDrawFromBottomEffect' and not args:
+            return {'class': 'DrawFromBottomEffect'}
+        if cls == 'AetherRefineryEffect' and not args:
+            return {'class': 'AetherRefineryDoubleEnergyEffect'}
+        if cls == 'AetherRefineryTokenEffect' and not args:
+            return {'class': 'AetherRefineryTokenEffect'}
+        if cls == 'TwistsAndTurnsReplacementEffect' and not args:
+            return {'class': 'TwistsAndTurnsScryOnExploreEffect'}
+        if cls == 'FatespinnerChooseEffect' and not args:
+            return {'class': 'FatespinnerChooseEffect'}
+        if cls == 'MeanderingTowershellEffect' and not args:
+            return {'class': 'MeanderingTowershellEffect'}
+        if cls == 'GideonJuraEffect' and not args:
+            return {'class': 'GideonJuraEffect'}
+        if cls == 'CurseOfShakenFaithEffect' and not args:
+            return {'class': 'DamageAttachedPlayerEffect', 'amount': 2}
+        if cls == 'BiomancersFamiliarCostReductionEffect' and not args:
+            return {'class': 'BiomancersFamiliarCostReductionEffect'}
+        if cls == 'BiomancersFamiliarReplacementEffect' and not args:
+            return {'class': 'BiomancersFamiliarAdaptEffect'}
+        if cls == 'CorruptedShapeshifterReplacementEffect' and not args:
+            return {'class': 'CorruptedShapeshifterEffect'}
+        if cls == 'SirensCallMustAttackEffect' and not args:
+            return {'class': 'SirensCallMustAttackEffect'}
+        if cls == 'SirensCallDestroyEffect' and not args:
+            return {'class': 'SirensCallDestroyEffect'}
+        if cls == 'FatalLoreEffect' and not args:
+            return {'class': 'OpponentMayDrawUpToEffect', 'max': 3}
+        if cls == 'ProtectiveSphereEffect' and not args:
+            return {'class': 'ProtectiveSphereEffect'}
+        if cls == 'AladdinsLampEffect' and not args:
+            return {'class': 'AladdinsLampEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -9887,6 +9947,28 @@ class Translator:
                     'effects': [{'class': 'DiscardTargetEffect', 'amount': 1, 'random': True},
                                 {'class': 'AssignNoCombatDamageAttachedEffect'}],
                     'rule': "Whenever enchanted creature attacks and isn't blocked, you may have it assign no combat damage this turn. If you do, defending player discards a card at random."}
+        if cls == 'HeartOfBogardanTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'didnt_pay_cumulative_upkeep_source'},
+                    'targets': [{'class': 'TargetPlayerOrPlaneswalker'}],
+                    'effects': [{'class': 'HeartOfBogardanEffect'}],
+                    'rule': "When a player doesn't pay {this}'s cumulative upkeep, {this} deals X damage to target player or planeswalker and each creature that player or that planeswalker's controller controls, where X is twice the number of age counters on {this} minus 2."}
+        if cls == 'ManaWebTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'opponent_taps_land_for_mana'},
+                    'effects': [{'class': 'ManaWebEffect'}],
+                    'rule': 'Whenever a land an opponent controls is tapped for mana, tap all lands that player controls that could produce any type of mana that land could produce.'}
+        if cls == 'RiverSongTriggeredAbility' and len(args) == 1:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'opponent_scries_surveils_or_searches'},
+                    'set_target_pointer_player': True,
+                    'effects': [self.effect(args[0].strip())],
+                    'rule': 'Whenever an opponent scries, surveils, or searches their library, put a +1/+1 counter on {this}. Then {this} deals damage to that player equal to its power.'}
+        if cls == 'CurseOfShakenFaithTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'curse_of_shaken_faith'},
+                    'effects': [{'class': 'DamageAttachedPlayerEffect', 'amount': 2}],
+                    'rule': 'Whenever enchanted player casts a spell other than the first spell they cast each turn or copies a spell, {this} deals 2 damage to them.'}
         if cls == 'MirkwoodTrapperTriggerAttackYou' and not args:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'player_attacks_you'},
@@ -16041,6 +16123,19 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
                                     for e in spell.get('effects', [])]
             return
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\((?:(\w+)\.instance|new (\w+)\(\))\)', st)
+        if m and (m.group(1) or m.group(2)) == 'GethsSummonsAdjuster':
+            spell['targets'] = [
+                {'class': 'TargetCardInGraveyard', 'min': 0, 'max': 1,
+                 'filter': [dict(CREATURE), {'p': 'owner', 'who': 'you'}]},
+                {'class': 'TargetCorruptedOpponentsGraveyardCreature'},
+            ]
+            return
+        if m and (m.group(1) or m.group(2)) == 'FatalLoreAdjuster':
+            modes = spell.get('modes') or []
+            if len(modes) >= 2:
+                modes[1]['targets'] = [{'class': 'TargetPermanent', 'min': 0, 'max': 2,
+                                        'filter': [dict(CREATURE), {'p': 'controller', 'who': 'opponent'}]}]
+            return
         if m and card_handlers.own_kind(t, m.group(1) or m.group(2)) == 'target' \
                 and (adj := card_handlers.target(t, m.group(1) or m.group(2), [])) is not None:
             spell['targets'] = [adj]
@@ -17103,6 +17198,16 @@ def ability_statement(t, st, added):
     m = re.fullmatch(r'(\w+)\.setWorksFaceDown\(true\)', st)
     if m and m.group(1) in t.vars and any(
             e.get('class') == 'EntersOrTurnedFaceUpWithCountersEffect'
+            for e in (t.vars[m.group(1)].get('effects') or [])):
+        return True
+    m = re.fullmatch(r'(\w+)\.setCostAdjuster\(AladdinsLampCostAdjuster\.instance\)', st)
+    if m and m.group(1) in t.vars and any(
+            e.get('class') == 'AladdinsLampEffect'
+            for e in (t.vars[m.group(1)].get('effects') or [])):
+        return True
+    m = re.fullmatch(r'(\w+)\.setUndoPossible\(false\)', st)
+    if m and m.group(1) in t.vars and any(
+            e.get('class') == 'StudyHallRiderEffect'
             for e in (t.vars[m.group(1)].get('effects') or [])):
         return True
     m = re.fullmatch(r'(\w+)\.setCanFizzle\(false\)', st)

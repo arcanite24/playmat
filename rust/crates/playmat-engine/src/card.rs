@@ -484,6 +484,8 @@ pub enum TargetDef {
         #[serde(default)]
         any_target: bool,
     },
+    /// `GethsSummonsAdjuster`: up to one target creature card from an opponent's graveyard if that opponent has >=3 poison counters
+    TargetCorruptedOpponentsGraveyardCreature,
 }
 
 impl TargetDef {
@@ -2071,6 +2073,12 @@ pub enum Trigger {
     CreatureWithP1P1CountersDiesOrCommandZone,
     /// `CloakOfConfusionTriggeredAbility`: whenever enchanted creature attacks and isn't blocked (target pointer = defending player)
     EnchantedAttacksUnblocked,
+    /// `ManaWebTriggeredAbility`: whenever a land an opponent controls is tapped for mana (`entering` = tapped land)
+    OpponentTapsLandForMana,
+    /// `RiverSongTriggeredAbility`: whenever an opponent scries, surveils, or searches their library
+    OpponentScriesSurveilsOrSearches,
+    /// `CurseOfShakenFaithTriggeredAbility`: whenever enchanted player casts a 2nd+ spell this turn or copies a spell
+    CurseOfShakenFaith,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2451,6 +2459,8 @@ pub enum Condition {
     CastFromHand,
     /// `MyTurnBeforeAttackersDeclaredCondition`: your turn during beginning, precombat main, or beginning of combat
     MyTurnBeforeAttackersDeclared,
+    /// `BeforeAttackersAreDeclaredCondition`: during beginning, precombat main, or beginning of combat on any turn
+    BeforeAttackersDeclared,
     /// `IsStepCondition`: current step matches `step` (and active player is you when `only_yours`)
     IsStep {
         step: String,
@@ -8021,8 +8031,8 @@ pub enum EffectDef {
         #[serde(default)]
         counter: String,
     },
-    /// `MeliraSylvokOutcastEffect3`: matching permanents lose `ability`
-    LoseAbilityAllEffect {
+    /// `MeliraSylvokOutcastEffect3`: matching permanents lose `ability` (static)
+    LoseAbilityAllStaticEffect {
         ability: Box<AbilityDef>,
         filter: Filter,
     },
@@ -8042,6 +8052,76 @@ pub enum EffectDef {
     CantDiscardOrSacrificeOpponentsSourcesEffect,
     /// `TamiyoCollectorOfTalesEffect`: choose nonland card name, reveal top 4, put chosen-name cards into hand and rest into graveyard
     TamiyoCollectorOfTalesEffect,
+    /// `VeyranVoiceOfDualityEffect`: casting/copying instant or sorcery doubles triggers of permanents you control
+    VeyranAdditionalTriggersEffect,
+    /// `FelixFiveBootsEffect`: creature you control dealing combat damage to a player doubles triggers of permanents you control
+    FelixFiveBootsAdditionalTriggersEffect,
+    /// `KrangTheAllPowerfulEffect`: player drawing a card doubles triggers of permanents you control
+    KrangAdditionalTriggersEffect,
+    /// `TwinningStaffEffect`: copying a spell copies it an additional time
+    TwinningStaffEffect,
+    /// `GuardianBeastConditionalEffect`: while untapped, noncreature artifacts you control can't be enchanted or change control
+    GuardianBeastEffect,
+    /// `CantBeBlockedUnlessAllEffect` (`Tromokratis`): can't be blocked unless all creatures defending player controls block it
+    CantBeBlockedUnlessAllEffect,
+    /// `HeartOfBogardanEffect`: deal `2 * item.x - 2` damage to target player/pw's controller and each creature they control
+    HeartOfBogardanEffect,
+    /// `GethsSummonsEffect`: return all chosen target creature cards from graveyards to battlefield under your control
+    GethsSummonsEffect,
+    /// `ChaosDragonEffect`: each player rolls d20; opponents with max result (and their planeswalkers) can't be attacked by `{this}` this combat
+    ChaosDragonEffect,
+    /// `WarsTollTapEffect`: tap all lands target player controls
+    WarsTollTapEffect,
+    /// `WarsTollAttackRestrictionEffect`: if an opponent attacks with a creature, all creatures they control attack if able
+    WarsTollAttackRestrictionEffect,
+    /// `ManaWebeffect`: tap all lands controller of `item.entering` controls that could produce any mana type it could produce
+    ManaWebEffect,
+    /// `RiverSongDrawFromBottomEffect`: draw from the bottom of your library instead of the top
+    DrawFromBottomEffect,
+    /// `AetherRefineryEffect`: double energy counters you get
+    AetherRefineryDoubleEnergyEffect,
+    /// `AetherRefineryTokenEffect`: may pay 1+ energy to create X/X black Aetherborn token
+    AetherRefineryTokenEffect,
+    /// `TwistsAndTurnsReplacementEffect`: before a creature you control explores, scry 1
+    TwistsAndTurnsScryOnExploreEffect,
+    /// `FatespinnerChooseEffect`: target player chooses Draw step, Main phase, or Combat phase to skip this turn
+    FatespinnerChooseEffect,
+    /// `MeanderingTowershellEffect`: exile `{this}`; return tapped and attacking at declare attackers on your next turn
+    MeanderingTowershellEffect,
+    /// `MeanderingTowershellReturnEffect`: return `{this}` from exile tapped and attacking
+    MeanderingTowershellReturnEffect,
+    /// `GideonJuraEffect`: during target opponent's next turn, creatures they control attack `{this}` if able
+    GideonJuraEffect,
+    /// `CurseOfShakenFaithEffect`: deal `amount` damage to enchanted player
+    DamageAttachedPlayerEffect {
+        amount: i32,
+    },
+    /// `BiomancersFamiliarCostReductionEffect`: activated abilities of creatures you control cost `{2}` less (min 1 mana)
+    BiomancersFamiliarCostReductionEffect,
+    /// `BiomancersFamiliarReplacementEffect`: next time target creature adapts this turn, adapts as though no +1/+1 counters
+    BiomancersFamiliarAdaptEffect,
+    /// `CorruptedShapeshifterReplacementEffect`: as `{this}` enters face up, choose 3/3 flying, 2/5 vigilance, or 0/12 defender
+    CorruptedShapeshifterEffect,
+    /// `SirensCallMustAttackEffect`: creatures active player controls attack this turn if able
+    SirensCallMustAttackEffect,
+    /// `SirensCallDestroyEffect`: destroy non-Wall creatures active player controlled since start of turn that didn't attack
+    SirensCallDestroyEffect,
+    /// `FatalLoreEffect`: opponent chooses 0..=`max` cards to draw
+    OpponentMayDrawUpToEffect {
+        max: i32,
+    },
+    /// `HarshJustice`: this turn whenever an attacking creature deals combat damage to you, it deals that much to its controller
+    HarshJusticeCreateDelayedEffect,
+    /// `HarshJusticeEffect`: `item.entering` deals `item.x` damage to its controller
+    HarshJusticeDamageEffect,
+    /// `ProtectiveSphereEffect`: choose a source; prevent all damage it deals to you this turn if it shares a color with spent mana
+    ProtectiveSphereEffect,
+    /// `PathOfAncestryTriggeredAbility`: when this mana is spent on a creature spell sharing a creature type with your commander, scry 1
+    PathOfAncestryRiderEffect,
+    /// `StudyHallTriggeredAbility`: when this mana is spent to cast your commander, scry X (times cast from command zone)
+    StudyHallRiderEffect,
+    /// `AladdinsLampEffect`: next time you would draw this turn, look at top X, put all but 1 on bottom randomly, then draw 1
+    AladdinsLampEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9809,6 +9889,8 @@ pub enum AbilityDef {
     /// `{T}: Add one mana of any color in your commander's color identity` (Command Tower). Duels have no
     /// commander: Java still lets it be activated, and it makes nothing.
     CommanderColorIdentityManaAbility {
+        #[serde(default)]
+        effects: Vec<EffectDef>,
         #[serde(default)]
         rule: String,
     },
