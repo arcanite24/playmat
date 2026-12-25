@@ -1715,6 +1715,8 @@ pub struct Game {
     pub animated_until_turn_of: Vec<AnimatedUntil>,
     /// permanents transformed by `BecomesCreatureTargetEffect(..., Duration::UntilSourceLeaves)` (Kitesail Larcenist)
     pub animated_until_source_leaves: Vec<AnimatedUntilSourceLeaves>,
+    /// game-long record of `(source, player_seat)` where `source` dealt damage to `player_seat` (`DiseasedVerminWatcher`)
+    pub damaged_players_ever: Vec<(ObjId, Seat)>,
     /// what made a permanent block this turn if able, with the permanent's zone change count (its hint names it)
     pub must_block_from: Vec<(ObjId, u32, ObjId)>,
     /// the game log's lines as Java writes them (`informPlayers`), while it's kept (replays and the AI's copy compare
@@ -2118,6 +2120,8 @@ pub struct LeftSeen {
     pub counters: Vec<(String, i32)>,
     /// whether it was attacking as it left the battlefield (`TargetWasAttackingCondition`)
     pub attacking: bool,
+    /// its toughness as it left the battlefield (`ColfenorTheLastYewTargetAdjuster`)
+    pub toughness: i32,
 }
 
 impl Game {
@@ -2343,6 +2347,7 @@ impl Game {
             blocks_if_able_eot: Vec::new(),
             animated_until_turn_of: Vec::new(),
             animated_until_source_leaves: Vec::new(),
+            damaged_players_ever: Vec::new(),
             must_block_from: Vec::new(),
             log: None,
             events: None,
@@ -3366,6 +3371,83 @@ impl Game {
             Pred::AttackedOrBlockedAlone => {
                 (self.watch.attackers_combat.len() == 1 && self.watch.attackers_combat[0] == id)
                     || (self.watch.blockers_combat.len() == 1 && self.watch.blockers_combat[0] == id)
+            }
+            Pred::DifferentManaValue => !self
+                .chosen_before
+                .iter()
+                .any(|t| matches!(t, Target::Obj(prev) if self.obj(*prev).def.mana_value() == o.def.mana_value())),
+            Pred::TotalManaValueAtMostX => {
+                let x = self
+                    .checking_item
+                    .as_ref()
+                    .or(self.resolving_item.as_ref())
+                    .map(|i| i.x)
+                    .filter(|&v| v > 0)
+                    .or_else(|| source.map(|s| self.obj(s).cast_x))
+                    .unwrap_or(0);
+                let used: i32 = self
+                    .chosen_before
+                    .iter()
+                    .filter_map(|t| match t {
+                        Target::Obj(prev) => Some(self.obj(*prev).def.mana_value() as i32),
+                        Target::Player(_) => None,
+                    })
+                    .sum();
+                used + o.def.mana_value() as i32 <= x
+            }
+            Pred::ToughnessLessThanDied => {
+                let died = self.checking_item.as_ref().or(self.resolving_item.as_ref()).and_then(|i| i.died);
+                died.is_some_and(|(d, _)| {
+                    let died_t = self
+                        .watch
+                        .left_battlefield
+                        .iter()
+                        .rev()
+                        .find(|l| l.id == d)
+                        .map_or_else(|| self.power_toughness(d).1, |l| l.toughness);
+                    self.power_toughness(id).1 < died_t
+                })
+            }
+            Pred::NotDiedCreature => self
+                .checking_item
+                .as_ref()
+                .or(self.resolving_item.as_ref())
+                .and_then(|i| i.died)
+                .is_none_or(|(d, _)| d != id),
+            Pred::OtherSpellTypeThanCast => {
+                let cast = self.checking_item.as_ref().or(self.resolving_item.as_ref()).and_then(|i| i.cast_spell);
+                cast.is_some_and(|cs| {
+                    if self.has_type(cs, CardType::Sorcery) {
+                        self.has_type(id, CardType::Instant)
+                    } else {
+                        self.has_type(id, CardType::Sorcery)
+                    }
+                })
+            }
+            Pred::SameNameAsCastSpell => {
+                let cast = self.checking_item.as_ref().or(self.resolving_item.as_ref()).and_then(|i| i.cast_spell);
+                cast.is_some_and(|cs| {
+                    let cn = self.obj(cs).name();
+                    !cn.is_empty() && cn == o.name()
+                })
+            }
+            Pred::SharesCardTypeWithEntering => {
+                let ent = self.checking_item.as_ref().or(self.resolving_item.as_ref()).and_then(|i| i.entering);
+                ent.is_some_and(|e| {
+                    [
+                        CardType::Artifact,
+                        CardType::Battle,
+                        CardType::Creature,
+                        CardType::Enchantment,
+                        CardType::Instant,
+                        CardType::Kindred,
+                        CardType::Land,
+                        CardType::Planeswalker,
+                        CardType::Sorcery,
+                    ]
+                    .iter()
+                    .any(|&t| self.has_type(e, t) && self.has_type(id, t))
+                })
             }
             Pred::Card { handler } => (handler.f())(self, you, source, id),
             Pred::Not { x } => !self.pred_holds(x, you, source, id),
@@ -5836,6 +5918,7 @@ impl Game {
                     }
                 }
                 Value::Sum { xs } => xs.iter().map(|a| self.value(a, you, source, x)).sum(),
+                Value::ControllerLifeDiv { d } => (self.player(you).life / (*d).max(1)).max(0),
                 Value::Devotion { c, c2 } => {
                     let base: i32 = self
                         .battlefield
@@ -6620,6 +6703,16 @@ impl Game {
                             let n = self.player(o.controller).life;
                             p = n;
                             t = n;
+                        } else if count == "chosen_creature_type" {
+                            if let Some(ct) = o.chosen_type.as_deref() {
+                                let n = self
+                                    .battlefield
+                                    .iter()
+                                    .filter(|b| self.has_type(**b, CardType::Creature) && self.has_subtype(**b, ct))
+                                    .count() as i32;
+                                p = n;
+                                t = n;
+                            }
                         }
                         // Harmonious Grovestrider: the lands you control
                         let counted = match count.as_str() {
@@ -6987,6 +7080,13 @@ impl Game {
             let named = format!("{name} ({how} by {})", crate::log::player(them));
             return rule.replacen(name, &named, 1);
         }
+        if let Some(AbilityDef::TriggeredAbility { targets, .. }) = ability {
+            if targets.iter().any(|t| matches!(t, TargetDef::TargetDefendingChoicePermanent { .. }))
+                && rule.contains("target creature of defending player's choice")
+            {
+                return rule.replacen("target creature of defending player's choice", "target creature", 1);
+            }
+        }
         rule.to_string()
     }
 
@@ -7331,6 +7431,7 @@ impl Game {
                 died: zone == Zone::Graveyard,
                 counters: o.counters.iter().filter(|(_, n)| *n > 0).map(|(c, n)| (c.clone(), *n)).collect(),
                 attacking: o.attacking.is_some(),
+                toughness: self.power_toughness(id).1,
             };
             self.watch.left_battlefield.push(left);
             if !self.delayed_leaves_sac.is_empty() {

@@ -459,6 +459,18 @@ pub enum TargetDef {
         #[serde(default)]
         x_count: bool,
     },
+    /// `AphettoDredgingAdjuster`: choose a creature type as you cast this, then target min..=max creature cards of that type in your graveyard
+    TargetChosenCreatureTypeCardInYourGraveyard {
+        #[serde(default)]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
+    /// `ConfusionInTheRanksAdjuster`: the entering permanent's controller chooses target permanent another player controls matching `filter`
+    TargetEnteringControllerChoicePermanent {
+        #[serde(default)]
+        filter: Filter,
+    },
 }
 
 impl TargetDef {
@@ -476,6 +488,7 @@ impl TargetDef {
             | TargetDef::TargetPermanentOrPlayer { min, max, .. }
             | TargetDef::TargetPermanentOrSuspendedCard { min, max, .. }
             | TargetDef::TargetCardInGraveyardBattlefieldOrStack { min, max, .. }
+            | TargetDef::TargetChosenCreatureTypeCardInYourGraveyard { min, max }
             | TargetDef::TargetStackObject { min, max, .. }
             | TargetDef::TargetCardInGraveyard { min, max, .. }
             | TargetDef::TargetCardInExile { min, max, .. }
@@ -859,6 +872,20 @@ pub enum Pred {
     SameNameAsSource,
     /// `WasAttackBlockAlonePredicate`: was attacking alone or blocking alone this combat
     AttackedOrBlockedAlone,
+    /// `LongRestTarget`: mana value distinct from already chosen targets in `chosen_before`
+    DifferentManaValue,
+    /// `OrcusPrinceOfUndeathTarget`: mana value plus sum of `chosen_before` mana values <= X
+    TotalManaValueAtMostX,
+    /// `ColfenorTheLastYewTargetAdjuster`: creature card with toughness less than the creature that died
+    ToughnessLessThanDied,
+    /// `ColfenorTheLastYewTargetAdjuster`: not the creature that died
+    NotDiedCreature,
+    /// `GaleWaterdeepProdigyAdjuster`: sorcery if the cast spell was an instant, else instant
+    OtherSpellTypeThanCast,
+    /// `HarnessTheStormAdjuster`: same name as the spell that triggered the cast ability
+    SameNameAsCastSpell,
+    /// `ConfusionInTheRanksAdjuster`: shares a card type with the entering permanent
+    SharesCardTypeWithEntering,
     /// a predicate class a card declares for itself (or a framework one), written in Rust (`src/cards/`)
     Card {
         handler: crate::rules::cards::PredicateHandler,
@@ -2880,6 +2907,20 @@ pub enum CostDef {
     ManaSourceFilterCost {
         filter: Filter,
     },
+    /// `CallerOfTheHuntAdjuster`: as an additional cost to cast, choose a creature type (stored in `chosen_type`)
+    ChooseCreatureTypeCost,
+    /// `PhyrexianPurgeCostAdjuster`: pay `per` life for each chosen target
+    PayLifePerTargetCost {
+        per: i32,
+    },
+    /// `UrgentNecropsyAdjuster`: collect evidence equal to the total mana value of the chosen target permanents
+    CollectEvidenceTargetsTotalMvCost,
+    /// `TargetSacrifice(0, 1, filter)` (Voltage Surge): optionally sacrifice a matching permanent you control
+    OptionalSacrificeTargetCost {
+        filter: Filter,
+    },
+    /// `ThroneOfEldraineAdjuster`: spend only mana of the source permanent's chosen color
+    ManaChosenColorOnlyCost,
 }
 
 fn put_hand() -> PutCards {
@@ -3183,6 +3224,10 @@ pub enum Value {
     Descended,
     /// half the highest life total among opponents, rounded up (`Malignus`'s `HighestLifeTotalAmongOpponentsCount`)
     HalfHighestOpponentLife,
+    /// controller's life total divided by `d`, floored at 0 (`PhyrexianPurgeTargetAdjuster`)
+    ControllerLifeDiv {
+        d: i32,
+    },
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -3625,6 +3670,9 @@ pub enum EffectDef {
         /// what its `CopyApplier` changes in the copy (`CopyApplierDef`)
         #[serde(default)]
         applier: Option<Box<CopyApplierDef>>,
+        /// optional duration (`Duration::EndOfTurn` for Cursed Mirror)
+        #[serde(default)]
+        duration: Option<Duration>,
     },
     /// until your next turn, creatures attacking your opponents get +2/+2 and trample
     GarrukCurseBreakerEffect,
@@ -7029,6 +7077,40 @@ pub enum EffectDef {
     BloodTributeGainLifeEffect,
     /// `ThievingSkydiverEffect`: if the first target is an Equipment on the battlefield, attach it to source
     AttachTargetEquipmentToSourceEffect,
+    /// `LongRestEffect`: return target cards from your graveyard to hand; if 8+ returned, life becomes 20
+    LongRestEffect,
+    /// `OrcusPrinceOfUndeathBoostEffect`: each other creature gets -X/-X until EOT, controller loses X life
+    OrcusBoostEffect,
+    /// `AnimateDeadTriggeredAbility` (Animate Dead, Dance of the Dead, Necromancy)
+    AnimateDeadEtbEffect {
+        #[serde(default)]
+        becomes_aura: bool,
+        #[serde(default)]
+        tapped: bool,
+    },
+    /// `DanceOfTheDeadDoIfCostPaidEffect`: enchanted creature's controller may pay {1}{B} to untap it
+    DanceOfTheDeadUpkeepEffect,
+    /// `SerumPowderReplaceEffect`: mulligan replacement static (no-op post-mulligan)
+    SerumPowderReplaceEffect,
+    /// `TorrentOfLavaGainAbilityEffect`: while on stack, creatures have `{T}: prevent 1 damage from this spell`
+    TorrentOfLavaStaticEffect,
+    /// `UrzaPlaneswalkerEffect`: activate loyalty abilities of this permanent twice each turn
+    LoyaltyAbilitiesTwiceSourceEffect,
+    /// `VoltageSurgeEffect`: deal 2 damage to target, or 4 if additional sacrifice cost was paid
+    VoltageSurgeEffect,
+    /// `TheEleventhHour` chapter III: `CreateTokenCopyTargetEffect` then rename created tokens to `name`
+    CreateTokenCopyNamedTargetEffect {
+        base: Box<EffectDef>,
+        name: String,
+    },
+    /// `SubTypeAssignment` library searches (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`)
+    SearchLibraryDistinctSubtypesPutInHandEffect {
+        subtypes: Vec<String>,
+        #[serde(default)]
+        basic_only: bool,
+        #[serde(default = "yes")]
+        reveal: bool,
+    },
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -8694,6 +8776,12 @@ pub enum AbilityDef {
         /// spend only on spells matching `filter` with mana value >= N or `{X}` in their mana cost (`Helga, Skittish Seer`)
         #[serde(default)]
         mv_at_least_or_x: Option<u32>,
+        /// `RosheenRoaringProphetManaEffect`: reveal any number of cards with `{X}` in hand, add `{C}{C}` per card
+        #[serde(default)]
+        reveal_x_hand: bool,
+        /// `SquanderedResourcesEffect`: add 1 mana of any type the sacrificed land could produce
+        #[serde(default)]
+        sacrificed_land_mana: bool,
         #[serde(default)]
         rule: String,
     },
@@ -8780,6 +8868,9 @@ pub enum AbilityDef {
         amount: u32,
         #[serde(default)]
         land_abilities: bool,
+        /// `ThroneOfEldraineManaEffect`: spend this mana only to cast monocolored spells of the chosen color
+        #[serde(default)]
+        monocolored_chosen_only: bool,
         #[serde(default)]
         rule: String,
     },
@@ -9149,6 +9240,9 @@ impl AbilityDef {
 
     /// whether activating this mana ability taps its source
     pub fn taps_source(&self) -> bool {
+        if self.mana_costs().iter().any(|c| matches!(c, CostDef::TapSourceCost)) {
+            return true;
+        }
         !matches!(
             self,
             AbilityDef::ColoredManaAbility { no_tap: true, .. }
