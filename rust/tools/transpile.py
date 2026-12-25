@@ -541,6 +541,7 @@ CUSTOM = {
     'LearnEffect': lambda: {'class': 'LearnEffect'},
     'AvenInterrupterEffect': lambda: {'class': 'AvenInterrupterEffect'},
     'CavernOfSoulsCantCounterEffect': lambda: {'class': 'CavernOfSoulsCantCounterEffect'},
+    'DelightedHalflingCantCounterEffect': lambda: {'class': 'CavernOfSoulsCantCounterEffect'},
     'GiadaFontOfHopeEntersBattlefieldEffect': lambda: {'class': 'GiadaFontOfHopeEntersBattlefieldEffect'},
     'SpellQuellerEntersEffect': lambda: {'class': 'SpellQuellerEntersEffect'},
     'ChandraTorchOfDefianceEffect': lambda: {'class': 'ChandraTorchOfDefianceEffect'},
@@ -3288,6 +3289,21 @@ class Translator:
             return {'filter': self.filter(b.group(1))}
         if expr == 'new InstantOrSorcerySpellManaBuilder()':
             return {'filter': [{'p': 'or', 'xs': [type_pred('INSTANT'), type_pred('SORCERY')]}]}
+        if expr == 'new ArtifactManaBuilder()':
+            return {'filter': [type_pred('ARTIFACT')], 'filter_abilities': True}
+        if expr == 'new CommodoreGuffTokenManaBuilder()':
+            return {'filter': [type_pred('PLANESWALKER')]}
+        if expr == 'new SorcererClassManaBuilder()':
+            return {'filter': [{'p': 'or', 'xs': [type_pred('INSTANT'), type_pred('SORCERY')]}],
+                    'class_level_abilities': True}
+        if expr == 'new DelightedHalflingManaBuilder()':
+            return {'filter': [{'p': 'supertype', 's': 'LEGENDARY'}], 'cant_counter': True}
+        if expr == 'new CrucibleOfTheSpiritDragonManaBuilder()':
+            return {'filter': [{'p': 'subtype', 's': 'Dragon'}], 'filter_abilities': True}
+        if expr == 'new WoodlandWeavemasterManaBuilder()':
+            return {'filter': [{'p': 'subtype', 's': 'Elf'}], 'filter_abilities': True}
+        if expr == 'new InterplanarBeaconManaBuilder()':
+            return {'filter': [type_pred('PLANESWALKER')]}
         if (b := re.fullmatch(r'new (\w+)\(\)', expr)) and b.group(1) in MANA_BUILDERS:
             return dict(MANA_BUILDERS[b.group(1)])
         if canonical(expr) in MANA_BUILDERS_MORE:
@@ -3537,6 +3553,85 @@ class Translator:
                 return {'k': 'fixed_x', 'color': COLOR_LETTERS[m.group(1)], 'amount': self.amount(m.group(2))}
             return None
 
+        # `ConditionalAnyColorManaAbility(cost, DynamicValue amount, DynamicValue netAmount, builder, oneChoice)`
+        # (Crucible of the Spirit Dragon, Woodland Weavemaster)
+        if cls == 'ConditionalAnyColorManaAbility' and len(args) == 5 and args[4] in ('true', 'false'):
+            cost, no_tap = self.mana_cost_part(args[0])
+            out = {'class': 'ConditionalManaAbility', 'amount': 1, 'dynamic_amount': self.amount(args[1])}
+            if args[4] == 'false':
+                out['combination'] = True
+            if no_tap:
+                out['cost'], out['no_tap'] = cost, True
+            out.update(self.mana_builder(args[3]))
+            return out
+        # `ConditionalAddManaOfTwoDifferentColorsAbility(cost, builder)` (Interplanar Beacon)
+        if cls == 'ConditionalAddManaOfTwoDifferentColorsAbility' and len(args) == 2:
+            cost, no_tap = self.mana_cost_part(args[0])
+            out = {'class': 'ConditionalManaAbility', 'amount': 2, 'two_different_colors': True}
+            if no_tap:
+                out['cost'], out['no_tap'] = cost, True
+            out.update(self.mana_builder(args[1]))
+            return out
+        # `AnyColorManaAbility(Zone.GRAVEYARD, cost, StaticValue.get(n), ...)` (Jack-o'-Lantern)
+        if cls == 'AnyColorManaAbility' and len(args) in (3, 4) and args[0].strip() == 'Zone.GRAVEYARD':
+            amt_m = re.fullmatch(r'StaticValue\.get\((\d+)\)|(\d+)', canonical(args[2]))
+            if amt_m:
+                n = int(amt_m.group(1) or amt_m.group(2))
+                cost, _ = self.mana_cost_part(args[1])
+                return {'class': 'GraveyardAnyColorManaAbility', 'amount': n, 'cost': cost}
+        # `ExhaustManaAbility(effect, cost)` (Loot, the Pathfinder)
+        if cls == 'ExhaustManaAbility' and len(args) == 2 and (k := make(args[0])):
+            if k['k'] != 'fixed_x':
+                cost, no_tap = self.mana_cost_part(args[1])
+                return {'class': 'ExhaustManaAbility', 'make': k, 'cost': cost, 'no_tap': no_tap}
+        # Card-specific `SimpleManaAbility` `ManaEffect`s using shared `ConditionalManaAbility` / `DynamicManaAbility`
+        if cls == 'SimpleManaAbility' and len(args) == 2:
+            eff_c = canonical(args[0])
+            cost, no_tap = self.mana_cost_part(args[1])
+            simple_cond = None
+            if eff_c == 'new ImmortusMasterOfEternityManaEffect()':
+                simple_cond = {'class': 'ConditionalManaAbility', 'color': 'U', 'amount': 1,
+                               'dynamic_amount': {'v': 'cards_drawn'}, 'filter': [{'p': 'not', 'x': dict(CREATURE)}]}
+            elif eff_c == 'new NardoleResourcefulCyborgManaEffect()':
+                simple_cond = {'class': 'ConditionalManaAbility', 'color': 'U', 'amount': 1,
+                               'dynamic_amount': {'v': 'source_counters_any'}, 'filter': [{'p': 'not', 'x': dict(CREATURE)}]}
+            elif eff_c == 'new SlobadIronGoblinManaEffect()':
+                simple_cond = {'class': 'ConditionalManaAbility', 'color': 'R', 'amount': 1,
+                               'dynamic_amount': {'v': 'sacrificed_mana_value'},
+                               'filter': [type_pred('ARTIFACT')], 'filter_abilities': True}
+            elif eff_c == 'new SeanceBoardManaEffect()':
+                simple_cond = {'class': 'ConditionalManaAbility', 'amount': 1,
+                               'dynamic_amount': {'v': 'source_counters', 'counter': 'soul'},
+                               'filter': [{'p': 'or', 'xs': [type_pred('INSTANT'), type_pred('SORCERY'),
+                                                             {'p': 'subtype', 's': 'Demon'},
+                                                             {'p': 'subtype', 's': 'Spirit'}]}]}
+            elif eff_c == 'new RedshiftRocketeerChiefManaEffect()':
+                simple_cond = {'class': 'ConditionalManaAbility', 'amount': 1,
+                               'dynamic_amount': {'v': 'source_power'}, 'filter': [],
+                               'spend': 'ActivatedAbilityManaBuilder'}
+            elif eff_c == 'new VhalCandlekeepResearcherManaEffect()':
+                simple_cond = {'class': 'ConditionalManaAbility', 'colorless': True, 'amount': 1,
+                               'dynamic_amount': {'v': 'source_toughness'}, 'filter': [], 'not_from_hand': True}
+            elif eff_c == 'new ElementalistsPaletteManaEffect()':
+                simple_cond = {'class': 'ConditionalManaAbility', 'colorless': True, 'amount': 1,
+                               'dynamic_amount': {'v': 'source_counters', 'counter': 'charge'},
+                               'filter': [], 'x_cost_only': True}
+            elif re.fullmatch(r'new HelgaSkittishSeerManaEffect\([^)]*\)', eff_c):
+                simple_cond = {'class': 'ConditionalManaAbility', 'amount': 1,
+                               'dynamic_amount': {'v': 'source_power'}, 'filter': [dict(CREATURE)],
+                               'mv_at_least_or_x': 4}
+            elif eff_c == 'new KyrenToyManaEffect()':
+                simple_cond = {'class': 'DynamicManaAbility', 'amount': {'v': 'plus', 'of': {'v': 'x'}, 'n': 1}}
+            elif eff_c == 'new QueensDiamondManaEffect()':
+                simple_cond = {'class': 'ConditionalManaAbility', 'amount': 1,
+                               'dynamic_amount': {'v': 'source_counters', 'counter': 'charge'},
+                               'filter': [{'p': 'commander'}, {'p': 'owner', 'who': 'you'}]}
+            elif eff_c == 'new MeteorCraterEffect()':
+                simple_cond = {'class': 'AnyColorPermanentTypesManaAbility', 'filter': []}
+            if simple_cond is not None:
+                if no_tap:
+                    simple_cond['cost'], simple_cond['no_tap'] = cost, True
+                return simple_cond
         if cls == 'AnyColorManaAbility' and len(args) == 2 and args[1].strip() == 'true':
             cost, no_tap = self.mana_cost_part(args[0])
             return {'class': 'ManaAbility', 'make': {'k': 'any_one_color', 'amount': 1}, 'cost': cost, 'no_tap': no_tap}
@@ -3577,17 +3672,17 @@ class Translator:
             return {'class': 'ManaAbility', 'make': {'k': 'fixed', 'mana': mana}, 'cost': cost, 'no_tap': no_tap,
                     'condition': {'c': 'sorcery_speed'}}
         # "{T}: Add X mana of any one color" / "in any combination of colors"
-        # (`new Mana(0, 0, 0, 0, 0, 0, 1, 0)` is one mana of any color too: Azor's Gateway's Sanctum of the Sun)
-        if cls == 'DynamicManaAbility' and 3 <= len(args) <= 5 \
+        # (`new Mana(0, 0, 0, 0, 0, 0, 1, 0)` is one mana of any color too: Azor's Gateway's Sanctum of the Sun, Petalmane Baku)
+        if cls == 'DynamicManaAbility' and 3 <= len(args) <= 6 \
                 and canonical(args[0]) in ('Mana.AnyMana(1)', 'new Mana(0,0,0,0,0,0,1,0)'):
-            # (mana, amount, cost, text[, oneChoice]) or (mana, amount, text)
+            # (mana, amount, cost, text[, oneChoice[, netAmount]]) or (mana, amount, text)
             if len(args) == 3 and re.fullmatch(r'".*"', args[2], re.S):
                 cost, one = 'new TapSourceCost()', False
             elif len(args) >= 4 and re.fullmatch(r'"(?:[^"]|"\s*\+\s*")*"', args[3], re.S):
-                cost, one = args[2], len(args) == 5 and args[4] == 'true'
+                cost, one = args[2], len(args) >= 5 and args[4] == 'true'
             else:
                 return None
-            if len(args) == 5 and args[4] not in ('true', 'false'):
+            if len(args) >= 5 and args[4] not in ('true', 'false'):
                 return None
             costs, no_tap = self.mana_cost_part(cost)
             amount = self.amount(args[1])
@@ -5536,6 +5631,11 @@ class Translator:
         if not args and cls == 'OvermasterEffect':
             return {'class': 'NextSpellCantBeCounteredEffect',
                     'filter': [{'p': 'or', 'xs': [{'p': 'type', 't': 'INSTANT'}, {'p': 'type', 't': 'SORCERY'}]}]}
+        if cls == 'BasicManaEffect' and len(args) == 1 and canonical(args[0]) == 'new GeosurgeConditionalMana()':
+            return {'class': 'AddConditionalManaEffect', 'ability': {
+                'class': 'ConditionalManaAbility', 'color': 'R', 'amount': 7,
+                'filter': [{'p': 'or', 'xs': [type_pred('ARTIFACT'), dict(CREATURE)]}],
+            }}
         # "it gains your choice of …": the choice is each ability's rule text
         # (a target description and whether the text has the duration: text only, Argivian Avenger)
         if cls == 'GainsChoiceOfAbilitiesEffect' and len(args) >= 5 and args[0].strip() == 'GainsChoiceOfAbilitiesEffect.TargetType.Source' \
@@ -9586,6 +9686,10 @@ class Translator:
                     and isinstance(h.get('on'), dict) and h['on'].get('e') == 'put_into_graveyard_all':
                 h['on']['include_tokens'] = True
             return h
+        if cls == 'GrandArchitectManaAbility' and len(args) == 1:
+            return {'class': 'ConditionalManaAbility', 'java': cls, 'colorless': True, 'amount': 2, 'no_tap': True,
+                    'cost': [{'class': 'TapTargetCost', 'filter': self.filter(args[0]), 'amount': 1}],
+                    'filter': [type_pred('ARTIFACT')], 'filter_abilities': True}
         if cls not in ABILITIES and not args and (h := self.own_mana_ability(cls)) is not None:
             return h
         if (m := self.conditional_mana(cls, args)) is not None:
@@ -9606,6 +9710,24 @@ class Translator:
     def own_mana_ability(self, cls):
         """a card's own `ActivatedManaAbilityImpl` (`super(Zone.BATTLEFIELD, new XManaEffect(), cost)`, then
         `this.addCost(…)`) whose mana effect has a mana handler: a `CardManaAbility`; None if not one"""
+        if cls == 'RosheenMeandererManaAbility':
+            return {'class': 'ConditionalManaAbility', 'java': cls, 'colorless': True, 'amount': 4,
+                    'filter': [], 'x_cost_only': True}
+        if cls == 'NexosManaAbility':
+            return {'class': 'ConditionalManaAbility', 'java': cls, 'colorless': True, 'amount': 2,
+                    'filter': [], 'x_cost_only': True}
+        if cls == 'DiamondLionAbility':
+            return {'class': 'ManaAbility', 'java': cls, 'make': {'k': 'any_one_color', 'amount': 3},
+                    'cost': [{'class': 'DiscardHandCost'}, {'class': 'SacrificeSourceCost'}],
+                    'condition': {'c': 'instant_speed'}}
+        if cls == 'LionsEyeDiamondAbility':
+            return {'class': 'ManaAbility', 'java': cls, 'make': {'k': 'any_one_color', 'amount': 3},
+                    'cost': [{'class': 'DiscardHandCost'}, {'class': 'SacrificeSourceCost'}],
+                    'no_tap': True, 'condition': {'c': 'instant_speed'}}
+        if cls == 'RoninShadowStalkerManaAbility':
+            return {'class': 'ConditionalManaAbility', 'java': cls, 'amount': 2, 'no_tap': True, 'per_turn': 1,
+                    'cost': [{'class': 'PayLifeCost', 'amount': 2}],
+                    'filter': [{'p': 'subtype', 's': 'Equipment'}], 'equip_abilities': True}
         body = re.search(r'class ' + cls + r' extends ActivatedManaAbilityImpl \{(.*?)\n\}', self.source or '', re.S)
         ctor = body and re.search(r'\n    (?:public )?' + cls + r'\(\)\s*\{(.*?)\n    \}', body.group(1), re.S)
         if not ctor:
@@ -10563,6 +10685,9 @@ class Translator:
         # "whenever enchanted land is tapped for mana, its controller adds …"
         if cls == 'EnchantedTappedTriggeredManaAbility' and n in (1, 2):
             e = self.strip_setters(args[0])
+            if (dm := re.fullmatch(r'new DynamicManaEffect\(Mana\.(White|Blue|Black|Red|Green)Mana\(1\),(.*)\)', canonical(e))):
+                return {'class': cls, 'java': cls, 'color': COLOR_LETTERS[dm.group(1)], 'amount': 1,
+                        'dynamic_amount': self.amount(dm.group(2))}
             if e == 'new AddManaAnyColorAttachedControllerEffect()':
                 return {'class': cls, 'java': cls, 'color': 'any', 'amount': 1}
             if e == 'new DawnsReflectionManaEffect()':
@@ -13807,7 +13932,8 @@ def ability_statement(t, st, added):
     # spell, it gains haste until end of turn" (Arena of Glory)
     m = re.fullmatch(r'(\w+)\.add(Effect|Cost)\((.*)\)', st)
     if m and t.vars.get(m.group(1), {}).get('class') in ('ColoredManaAbility', 'AnyColorManaAbility', 'ColorlessManaAbility',
-                                                         'DynamicManaAbility', 'ManaAbility', 'ConditionalManaAbility') \
+                                                         'DynamicManaAbility', 'ManaAbility', 'ConditionalManaAbility',
+                                                         'ExhaustManaAbility') \
             and t.vars[m.group(1)].get('no_tap'):
         holder = t.vars[m.group(1)]
         if m.group(2) == 'Cost' and m.group(3).strip() == 'new TapSourceCost()':

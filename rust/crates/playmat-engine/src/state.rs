@@ -2543,6 +2543,11 @@ impl Game {
                     if !matches!(
                         a,
                         AbilityDef::AnyColorManaAbility { .. }
+                            | AbilityDef::GraveyardAnyColorManaAbility { .. }
+                            | AbilityDef::ExhaustManaAbility {
+                                make: crate::card::ManaMake::AnyOneColor { .. } | crate::card::ManaMake::TwoDifferent,
+                                ..
+                            }
                             | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
                             | AbilityDef::NykthosShrineToNyxManaAbility { .. }
                             | AbilityDef::CommanderColorIdentityManaAbility { .. }
@@ -2871,6 +2876,7 @@ impl Game {
             Pred::Colorless => self.colors(id).is_empty(),
             Pred::NoManaSpent => self.obj(id).mana_spent == 0,
             Pred::KickedSpell => self.stack.iter().any(|i| i.card == id && i.ability.is_none() && i.kicked),
+            Pred::Commander => self.obj(id).is_commander,
             Pred::Paired { v } => self.obj(id).paired_with.is_some() == *v,
             Pred::RingBearer => self.obj(id).ring_bearer,
             Pred::TargetsPermanent { filter } => self.stack.iter().any(|i| {
@@ -5944,6 +5950,7 @@ impl Game {
                     && self.stack.is_empty()
                     && !self.paying_mana
             }
+            Condition::InstantSpeed => !self.paying_mana,
             Condition::FirstCombatPhase => !self.combat_phase_done,
             Condition::AfterBlockersAreDeclared => {
                 !matches!(self.step, Some(Step::BeginCombat | Step::DeclareAttackers))

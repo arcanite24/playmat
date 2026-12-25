@@ -1150,6 +1150,8 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             | A::CascadeAbility { rule }
             | A::ColoredManaAbility { rule, .. }
             | A::HandManaAbility { rule, .. }
+            | A::GraveyardAnyColorManaAbility { rule, .. }
+            | A::ExhaustManaAbility { rule, .. }
             | A::ManaAbilityWithRider { rule, .. }
             | A::ChancellorRevealAbility { rule, .. }
             | A::OfferingAbility { rule, .. }

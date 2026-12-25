@@ -2563,6 +2563,10 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
             || blitz(game, seat, *id).is_some()
             || disturb(game, seat, *id).is_some()
             || !activatable(game, seat, *id).is_empty()
+            || def.abilities.iter().any(|a| {
+                matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. })
+                    && a.mana_costs().iter().all(|c| can_pay_cost(game, seat, *id, c))
+            })
         {
             out.push(*id);
         }
@@ -2917,6 +2921,15 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                 if o.zone == Zone::Hand {
                     for (k, a) in def.abilities.iter().enumerate() {
                         if matches!(a, AbilityDef::HandManaAbility { .. })
+                            && a.mana_costs().iter().all(|c| can_pay_cost(game, seat, id, c))
+                        {
+                            out.push((id, k, PlayKind::Other, None));
+                        }
+                    }
+                }
+                if o.zone == Zone::Graveyard {
+                    for (k, a) in def.abilities.iter().enumerate() {
+                        if matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. })
                             && a.mana_costs().iter().all(|c| can_pay_cost(game, seat, id, c))
                         {
                             out.push((id, k, PlayKind::Other, None));
@@ -4711,35 +4724,20 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             .filter(|(_, a)| can_tap || (a.mana().is_some() && !a.taps_source()))
             .filter(|(_, a)| a.mana_condition().is_none_or(|c| game.condition_holds(Some(c), seat, *id)))
             // `LimitedTimesPerTurnActivatedManaAbility`: not once it's been activated its times this turn
+            // `ExhaustManaAbility`: once per object
             .filter(|(i, a)| match a {
-                AbilityDef::ManaAbility { per_turn: Some(n), .. } => {
+                AbilityDef::ManaAbility { per_turn: Some(n), .. }
+                | AbilityDef::ConditionalManaAbility { per_turn: Some(n), .. } => {
                     (game.activated_this_turn.iter().filter(|x| **x == (*id, *i)).count() as u32) < *n
                 }
+                AbilityDef::ExhaustManaAbility { .. } => !o.marks.contains(&format!("exhaust{i}")),
                 _ => true,
             })
             .filter(|(_, a)| match a {
-                AbilityDef::ConditionalManaAbility { land_abilities: true, .. } => game
+                AbilityDef::ConditionalManaAbility { .. } => game
                     .paying_for
                     .get()
-                    .is_some_and(|s| s == ANY_SPELL || (game.paying_ability.get() && game.has_type(s, CardType::Land))),
-                AbilityDef::ConditionalManaAbility { spend: Some(h), .. } => {
-                    game.paying_for.get().is_some_and(|s| s == ANY_SPELL || spend_allowed(game, seat, *id, *h, s))
-                }
-                AbilityDef::ConditionalManaAbility {
-                    filter,
-                    chosen_type,
-                    creature_abilities,
-                    filter_abilities,
-                    any_abilities,
-                    ..
-                } => game.paying_for.get().is_some_and(|s| {
-                    s == ANY_SPELL
-                        || *any_abilities && game.paying_ability.get()
-                        || *creature_abilities && game.paying_ability.get() && game.has_type(s, CardType::Creature)
-                        || (*filter_abilities || !game.paying_ability.get())
-                            && game.filter_matches(filter, seat, Some(*id), s)
-                            && (!*chosen_type || o.chosen_type.as_ref().is_some_and(|t| game.has_subtype(s, t)))
-                }),
+                    .is_some_and(|s| s == ANY_SPELL || conditional_mana_allows(game, seat, *id, a, s)),
                 _ => true,
             })
             .filter(|(_, a)| {
@@ -4823,6 +4821,11 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                         make: ManaMake::AnyOneColor { amount } | ManaMake::Combination { amount, .. },
                         cost,
                         ..
+                    }
+                    | AbilityDef::ExhaustManaAbility {
+                        make: ManaMake::AnyOneColor { amount } | ManaMake::Combination { amount, .. },
+                        cost,
+                        ..
                     } => {
                         let x = cost
                             .iter()
@@ -4837,6 +4840,27 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                             *c *= n;
                         }
                         (i, m, a.mana_kind())
+                    }
+                    AbilityDef::ConditionalManaAbility {
+                        color,
+                        amount,
+                        colorless,
+                        dynamic_amount: Some(dyn_amt),
+                        cost,
+                        ..
+                    } => {
+                        let n = conditional_mana_amount(game, seat, *id, *amount, Some(dyn_amt), cost, None, 0);
+                        let mana = if *colorless {
+                            Mana { colorless: n, ..Mana::default() }
+                        } else if let Some(c) = color {
+                            Mana::of(*c, n)
+                        } else {
+                            Mana { colored: [n; 5], ..Mana::default() }
+                        };
+                        (i, mana, a.mana_kind())
+                    }
+                    AbilityDef::ConditionalManaAbility { two_different_colors: true, .. } => {
+                        (i, Mana { colored: [1; 5], ..Mana::default() }, a.mana_kind())
                     }
                     AbilityDef::DynamicManaAbility { color, amount, cost, .. } => {
                         let n = if matches!(amount, Amount::Of(crate::card::Value::SacrificedManaValue)) {
@@ -4980,6 +5004,24 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             out.push((*id, abilities));
         }
     }
+    for id in game.player(seat).graveyard.iter() {
+        if game.activating_mana_abilities.iter().any(|(s, _)| s == id) {
+            continue;
+        }
+        let abilities: Vec<(usize, Mana, ManaKind)> = game
+            .obj(*id)
+            .def
+            .abilities
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. }))
+            .filter(|(_, a)| a.mana_costs().iter().all(|c| can_pay_cost(game, seat, *id, c)))
+            .filter_map(|(i, a)| a.mana().map(|m| (i, m, a.mana_kind())))
+            .collect();
+        if !abilities.is_empty() {
+            out.push((*id, abilities));
+        }
+    }
     out
 }
 
@@ -5084,7 +5126,10 @@ fn enchanted_tapped_extra(game: &Game, id: ObjId) -> Vec<(ObjId, Vec<Mana>)> {
             continue;
         }
         for a in &game.obj(*b).def.abilities {
-            if let AbilityDef::EnchantedTappedTriggeredManaAbility { color, amount, .. } = a {
+            if let AbilityDef::EnchantedTappedTriggeredManaAbility { color, amount, dynamic_amount, .. } = a {
+                let n = dynamic_amount
+                    .as_ref()
+                    .map_or(*amount, |amt| game.value(amt, game.obj(*b).controller, *b, 0).max(0) as u32);
                 let kinds: Vec<Mana> = if color == "any" {
                     Color::ALL.iter().map(|c| Mana::of(*c, 1)).collect()
                 } else if color == "chosen" {
@@ -5092,7 +5137,7 @@ fn enchanted_tapped_extra(game: &Game, id: ObjId) -> Vec<(ObjId, Vec<Mana>)> {
                 } else {
                     vec![Mana::of(Color::ALL["WUBRG".find(color.as_str()).unwrap_or(4)], 1)]
                 };
-                out.extend((0..*amount).map(|_| (*b, kinds.clone())));
+                out.extend((0..n).map(|_| (*b, kinds.clone())));
             }
         }
     }
@@ -5270,7 +5315,12 @@ fn pay_with_costly(
                     // two mana of different colors (Guild Globe): the second, of any other color, pays too
                     let m = costly.iter().find(|(s, ..)| s == c).map(|(_, m, _)| *m).unwrap_or_default();
                     let two_different = game.obj(*c).def.abilities.iter().any(|a| {
-                        a.mana() == Some(m) && matches!(a, AbilityDef::ManaAbility { make: ManaMake::TwoDifferent, .. })
+                        a.mana() == Some(m)
+                            && matches!(
+                                a,
+                                AbilityDef::ManaAbility { make: ManaMake::TwoDifferent, .. }
+                                    | AbilityDef::ConditionalManaAbility { two_different_colors: true, .. }
+                            )
                     });
                     if two_different && *k < 5 {
                         options.push(Color::ALL.iter().filter(|o| o.index() != *k).map(|o| Mana::of(*o, 1)).collect());
@@ -5324,6 +5374,7 @@ fn mana_options(
                     let is_choose_one = matches!(
                         ab,
                         AbilityDef::AnyColorManaAbility { .. }
+                            | AbilityDef::GraveyardAnyColorManaAbility { .. }
                             | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
                             | AbilityDef::CommanderColorIdentityManaAbility { .. }
                             | AbilityDef::AnyColorPermanentTypesManaAbility { .. }
@@ -5331,6 +5382,12 @@ fn mana_options(
                             | AbilityDef::AnyColorLandsProduceManaAbility { .. }
                             | AbilityDef::NykthosShrineToNyxManaAbility { .. }
                             | AbilityDef::ManaAbility {
+                                make: ManaMake::AnyOneColor { .. }
+                                    | ManaMake::Combination { .. }
+                                    | ManaMake::TwoDifferent,
+                                ..
+                            }
+                            | AbilityDef::ExhaustManaAbility {
                                 make: ManaMake::AnyOneColor { .. }
                                     | ManaMake::Combination { .. }
                                     | ManaMake::TwoDifferent,
@@ -5430,12 +5487,15 @@ fn mana_options(
         if let [(i, m)] = taps[..] {
             match &game.obj(id).def.abilities[i] {
                 AbilityDef::ManaAbility { make: ManaMake::Fixed { .. }, .. }
+                | AbilityDef::ExhaustManaAbility { make: ManaMake::Fixed { .. }, .. }
                 | AbilityDef::AddEachControlledColorManaAbility { .. }
                 | AbilityDef::ConditionalManaAbility { mana: Some(_), .. } => {
                     push_split_mana(&mut options, m);
                     handled_taps = true;
                 }
-                AbilityDef::ManaAbility { make: ManaMake::TwoDifferent, .. } => {
+                AbilityDef::ManaAbility { make: ManaMake::TwoDifferent, .. }
+                | AbilityDef::ExhaustManaAbility { make: ManaMake::TwoDifferent, .. }
+                | AbilityDef::ConditionalManaAbility { two_different_colors: true, .. } => {
                     options.extend([vec![m], vec![m]]);
                     handled_taps = true;
                 }
@@ -5887,10 +5947,17 @@ fn mana_type_among(
 /// `AddConditionalManaOfAnyColorEffect.produceMana` for more than one mana in any combination of colors: the player
 /// divides it among W, U, B, R and G (`getMultiAmount`, all on white by default). None: not such an ability; Some(None):
 /// stopped.
-fn mana_combination(game: &mut Game, d: &mut dyn Decider, seat: Seat, ability: &AbilityDef) -> Option<Option<Mana>> {
+fn mana_combination(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    ability: &AbilityDef,
+    amount_override: Option<u32>,
+) -> Option<Option<Mana>> {
     let AbilityDef::ConditionalManaAbility { amount, combination: true, .. } = *ability else {
         return None;
     };
+    let amount = amount_override.unwrap_or(amount);
     if amount < 2 {
         return None;
     }
@@ -6836,15 +6903,25 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
     }
     // flashback: cast with its flashback cost (the whole card comes back as it leaves the stack)
     if game.obj(id).zone == Zone::Graveyard {
-        // an ability that works from the graveyard (Dread Wanderer): with mana in its cost, activated directly
-        let abilities = activatable(game, seat, id);
+        // an ability that works from the graveyard (Dread Wanderer, Jack-o'-Lantern): with mana in its cost, activated directly
+        let mut abilities = activatable(game, seat, id);
+        for (k, a) in game.obj(id).def.abilities.iter().enumerate() {
+            if matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. })
+                && a.mana_costs().iter().all(|c| can_pay_cost(game, seat, id, c))
+            {
+                abilities.push(k);
+            }
+        }
         if !abilities.is_empty() {
             // the picker is suppressed only for one ability with mana in its cost (Cauldron Familiar's is shown)
             let index = if abilities.len() == 1
-                && game.obj(id).def.abilities[abilities[0]]
+                && (game.obj(id).def.abilities[abilities[0]]
                     .activated()
                     .is_some_and(|(_, _, _, costs, _)| ability_mana_cost(costs).mana_value() > 0)
-            {
+                    || matches!(
+                        &game.obj(id).def.abilities[abilities[0]],
+                        AbilityDef::GraveyardAnyColorManaAbility { cost, .. } if ability_mana_cost(cost).mana_value() > 0
+                    )) {
                 abilities[0]
             } else {
                 match ask(game, d, seat, &Query::ChooseAbility { source: id, abilities: abilities.clone() }) {
@@ -6852,7 +6929,27 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                     _ => return,
                 }
             };
-            if !activate(game, d, seat, id, index) {
+            if let Some(AbilityDef::GraveyardAnyColorManaAbility { amount, .. }) =
+                game.obj(id).def.abilities.get(index).cloned()
+            {
+                let owed = ManaCost { colored: [1; 5], ..ManaCost::default() };
+                if activate_mana(
+                    game,
+                    d,
+                    seat,
+                    id,
+                    index,
+                    Mana { colored: [amount; 5], ..Mana::default() },
+                    ManaKind::Other,
+                    &owed,
+                ) {
+                    for s in 0..game.seats() {
+                        game.player_mut(s).passed = false;
+                    }
+                } else {
+                    *game = before;
+                }
+            } else if !activate(game, d, seat, id, index) {
                 *game = before;
             }
             return;
@@ -14603,8 +14700,16 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
             .filter(|id| {
                 let o = game.obj(*id);
                 o.controller == seat
-                    && o.def.abilities.iter().any(|a| a.mana().is_some() && (!o.tapped || !a.taps_source()))
+                    && o.def.abilities.iter().any(|a| {
+                        a.mana().is_some()
+                            && (!o.tapped || !a.taps_source())
+                            && a.mana_condition()
+                                .is_none_or(|c| !matches!(c, Condition::InstantSpeed | Condition::SorcerySpeed))
+                    })
             })
+            .chain(game.player(seat).graveyard.iter().copied().filter(|id| {
+                game.obj(*id).def.abilities.iter().any(|a| matches!(a, AbilityDef::GraveyardAnyColorManaAbility { .. }))
+            }))
             .collect();
         // after a special payment the spell's mana abilities can't be activated (`ActivationManaAbilityStep.AFTER`)
         let sources = if special_used { Vec::new() } else { sources };
@@ -14628,7 +14733,9 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                 // a payment offers a source's conditional mana too, even what it can't spend
                 let paying = game.paying_for.get();
                 game.paying_for.set(Some(ANY_SPELL));
+                game.paying_mana = true;
                 let mut offered = mana_sources_with_kinds(game, seat).into_iter().find(|(s, _)| *s == id);
+                game.paying_mana = false;
                 game.paying_for.set(paying);
                 // (`getUseableManaAbilities` lists a handler's mana ability with no mana now beside the others:
                 // Three Tree City's "{2}, {T}: Choose a color. Add …" with its {T}: Add {C})
@@ -14695,7 +14802,29 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                                 }
                                 None => return false,
                             }
+                            let mut x_paid: Option<i32> = None;
+                            let mut mana_sac_stats = [0i32; 3];
+                            let mut sac_cancelled = false;
                             for c in ability.mana_costs().to_vec() {
+                                if let CostDef::SacrificeTargetCost { .. } = c {
+                                    Arc::make_mut(&mut game.stack).push(StackItem::spell(id, seat));
+                                    let ok = pay_cost(game, d, seat, id, &c);
+                                    if let Some(tmp) = Arc::make_mut(&mut game.stack).pop() {
+                                        for k in 0..3 {
+                                            mana_sac_stats[k] += tmp.sacrificed_stats[k];
+                                        }
+                                    }
+                                    if !ok {
+                                        if taps {
+                                            untap_undo(game, id);
+                                        }
+                                        if d.stopped() {
+                                            return false;
+                                        }
+                                        sac_cancelled = true;
+                                        break;
+                                    }
+                                }
                                 if let CostDef::PayLifeCost { amount } = c {
                                     lose_life(game, seat, amount);
                                 }
@@ -14705,14 +14834,87 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                                 if let CostDef::RemoveCountersSourceCost { ref counter } = c {
                                     game.obj_mut(id).add_counters(&counter.name, -counter.amount);
                                 }
+                                if let CostDef::RemoveXCountersSourceCost { ref counter, min } = c {
+                                    let max = game.obj(id).counter(counter).max(0);
+                                    let x = if max <= min {
+                                        min
+                                    } else {
+                                        loop {
+                                            match ask(game, d, seat, &Query::Amount { min, max }) {
+                                                Answer::Int(n) if (min..=max).contains(&n) => break n,
+                                                Answer::Stop => return false,
+                                                _ => {}
+                                            }
+                                        }
+                                    };
+                                    if x > 0 {
+                                        game.obj_mut(id).add_counters(counter, -x);
+                                    }
+                                    x_paid = Some(x);
+                                }
                                 if matches!(c, CostDef::UntapSourceCost) {
                                     untap_permanent(game, id);
                                 }
                             }
+                            if sac_cancelled {
+                                continue;
+                            }
+                            if matches!(ability, AbilityDef::ConditionalManaAbility { per_turn: Some(_), .. }) {
+                                game.activated_this_turn.push((id, i));
+                            }
                             mana_spent_riders(game, id, i, None);
                             // of any color: `ManaUtil.tryToAutoSelectAManaColor` picks it, as the mana is made
                             let mut m = m;
-                            if matches!(
+                            if let AbilityDef::ConditionalManaAbility { two_different_colors: true, .. } = &ability {
+                                let all = Color::ALL.to_vec();
+                                let Some(a) = pick_color(game, d, seat, &unpaid, &all, "Choose color 1") else {
+                                    return false;
+                                };
+                                let rest: Vec<Color> = all.into_iter().filter(|c| *c != a).collect();
+                                let Some(b) = pick_color(game, d, seat, &unpaid, &rest, "Choose color 2") else {
+                                    return false;
+                                };
+                                m = Mana::of(a, 1);
+                                m.colored[b.index()] += 1;
+                            } else if let AbilityDef::ConditionalManaAbility {
+                                color,
+                                amount,
+                                colorless,
+                                dynamic_amount: Some(dyn_amt),
+                                cost,
+                                ..
+                            } = &ability
+                            {
+                                let n = conditional_mana_amount(
+                                    game,
+                                    seat,
+                                    id,
+                                    *amount,
+                                    Some(dyn_amt),
+                                    cost,
+                                    Some(x_paid.unwrap_or(0)),
+                                    mana_sac_stats[2],
+                                );
+                                if n == 0 {
+                                    m = Mana::default();
+                                } else if *colorless {
+                                    m = Mana { colorless: n, ..Mana::default() };
+                                } else if let Some(c) = color {
+                                    m = Mana::of(*c, n);
+                                } else {
+                                    m = match mana_combination(game, d, seat, &ability, Some(n)) {
+                                        Some(Some(m)) => m,
+                                        Some(None) => return false,
+                                        None => {
+                                            let message = format!("Select a color of mana to add {n} of it");
+                                            let Some(c) = any_color_owed(game, d, seat, None, &message) else {
+                                                return false;
+                                            };
+                                            Mana::of(c, n)
+                                        }
+                                    };
+                                }
+                            } else if matches!(
                                 ability,
                                 AbilityDef::ConditionalManaAbility { color: None, colorless: false, mana: None, .. }
                                     | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
@@ -14721,7 +14923,7 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                                     AbilityDef::ConditionalManaAbility { amount, .. } => *amount,
                                     _ => 1,
                                 };
-                                m = match mana_combination(game, d, seat, &ability) {
+                                m = match mana_combination(game, d, seat, &ability, None) {
                                     Some(Some(m)) => m,
                                     Some(None) => return false,
                                     None => {
@@ -15161,6 +15363,7 @@ fn activate_mana_paying(
         } else if matches!(
             c,
             CostDef::DiscardCardCost { .. }
+                | CostDef::DiscardHandCost
                 | CostDef::ExileFromGraveCost { .. }
                 | CostDef::ForageCost
                 | CostDef::CollectEvidenceCost { .. }
@@ -15182,8 +15385,10 @@ fn activate_mana_paying(
     for c in def.abilities[i].mana_costs().to_vec() {
         match c {
             CostDef::SacrificeSourceCost => sacrifice(game, id),
-            // "{T}, Exile Ether: Add {U}."
-            CostDef::ExileSourceCost | CostDef::ExileSourceFromHandCost => game.move_to(id, Zone::Exile),
+            // "{T}, Exile Ether: Add {U}." / "{1}, Exile Jack-o'-Lantern from your graveyard: Add one mana of any color."
+            CostDef::ExileSourceCost | CostDef::ExileSourceFromHandCost | CostDef::ExileSourceFromGraveCost => {
+                game.move_to(id, Zone::Exile)
+            }
             CostDef::PayLifeCost { amount } => lose_life(game, seat, amount),
             CostDef::PayEnergyCost { amount } => add_energy(game, seat, -amount),
             CostDef::RemoveCountersSourceCost { counter } => {
@@ -15334,11 +15539,21 @@ fn activate_mana_paying(
             m.colored[c.index()] = 1;
         }
     }
-    // `ManaAbility`: what it makes, asked as its Java effect asks
-    if let AbilityDef::ManaAbility { make, per_turn, .. } = def.abilities[i].clone() {
-        if per_turn.is_some() {
-            game.activated_this_turn.push((id, i));
+    // `ManaAbility` and `ExhaustManaAbility`: what it makes, asked as its Java effect asks
+    let make_opt = match def.abilities[i].clone() {
+        AbilityDef::ManaAbility { make, per_turn, .. } => {
+            if per_turn.is_some() {
+                game.activated_this_turn.push((id, i));
+            }
+            Some(make)
         }
+        AbilityDef::ExhaustManaAbility { make, .. } => {
+            game.obj_mut(id).marks.push(format!("exhaust{i}"));
+            Some(make)
+        }
+        _ => None,
+    };
+    if let Some(make) = make_opt {
         m = match make {
             ManaMake::Fixed { mana } => mana,
             // `ChoiceColor`, autoselected while paying (`DynamicManaEffect`: nothing when X is 0)
@@ -15395,20 +15610,82 @@ fn activate_mana_paying(
         let Some(made) = (handler.fns().produce)(game, d, &cx) else { return false };
         m = made;
     }
-    let conditional_any = matches!(
-        def.abilities[i],
-        AbilityDef::ConditionalManaAbility { color: None, colorless: false, mana: None, .. }
-            | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
-    );
-    if k == ManaKind::AnyColor || conditional_any || matches!(def.abilities[i], AbilityDef::AnyColorManaAbility { .. })
+    // `ConditionalManaAbility` with `per_turn`, `two_different_colors`, or `dynamic_amount`
+    let mut handled_conditional = false;
+    if let AbilityDef::ConditionalManaAbility {
+        color,
+        amount,
+        colorless,
+        dynamic_amount,
+        cost,
+        two_different_colors,
+        per_turn,
+        ..
+    } = def.abilities[i].clone()
+    {
+        if per_turn.is_some() {
+            game.activated_this_turn.push((id, i));
+        }
+        if two_different_colors {
+            let all = Color::ALL.to_vec();
+            let Some(a) = pick_color(game, d, seat, choosing, &all, "Choose color 1") else { return false };
+            let rest: Vec<Color> = all.into_iter().filter(|c| *c != a).collect();
+            let Some(b) = pick_color(game, d, seat, choosing, &rest, "Choose color 2") else { return false };
+            m = Mana::of(a, 1);
+            m.colored[b.index()] += 1;
+            handled_conditional = true;
+        } else if let Some(dyn_amt) = dynamic_amount {
+            let n = conditional_mana_amount(
+                game,
+                seat,
+                id,
+                amount,
+                Some(&dyn_amt),
+                &cost,
+                Some(x_paid.unwrap_or(0)),
+                mana_sac_stats[2],
+            );
+            if n == 0 {
+                m = Mana::default();
+            } else if colorless {
+                m = Mana { colorless: n, ..Mana::default() };
+            } else if let Some(c) = color {
+                m = Mana::of(c, n);
+            } else {
+                m = match mana_combination(game, d, seat, &def.abilities[i], Some(n)) {
+                    Some(Some(m)) => m,
+                    Some(None) => return false,
+                    None => {
+                        let Some(c) = any_color(game, d, seat, choosing, n) else { return false };
+                        Mana::of(c, n)
+                    }
+                };
+            }
+            handled_conditional = true;
+        }
+    }
+    let conditional_any = !handled_conditional
+        && matches!(
+            def.abilities[i],
+            AbilityDef::ConditionalManaAbility { color: None, colorless: false, mana: None, .. }
+                | AbilityDef::ActivateIfConditionAnyColorManaAbility { .. }
+        );
+    if !handled_conditional
+        && (k == ManaKind::AnyColor
+            || conditional_any
+            || matches!(
+                def.abilities[i],
+                AbilityDef::AnyColorManaAbility { .. } | AbilityDef::GraveyardAnyColorManaAbility { .. }
+            ))
     {
         let n = match &def.abilities[i] {
             AbilityDef::AnyColorManaAbility { amount, .. }
+            | AbilityDef::GraveyardAnyColorManaAbility { amount, .. }
             | AbilityDef::ActivateIfConditionAnyColorManaAbility { amount, .. }
             | AbilityDef::ConditionalManaAbility { amount, .. } => *amount,
             _ => 1,
         };
-        m = match mana_combination(game, d, seat, &def.abilities[i]) {
+        m = match mana_combination(game, d, seat, &def.abilities[i], None) {
             Some(Some(m)) => m,
             Some(None) => return false,
             None => {
@@ -15457,14 +15734,24 @@ fn activate_mana_paying(
             seen.push(aura);
             let def = game.obj(aura).def.clone();
             for a in &def.abilities {
-                let AbilityDef::EnchantedTappedTriggeredManaAbility { color, amount, aura_controller, .. } = a else {
+                let AbilityDef::EnchantedTappedTriggeredManaAbility {
+                    color,
+                    amount,
+                    dynamic_amount,
+                    aura_controller,
+                    ..
+                } = a
+                else {
                     continue;
                 };
+                let n = dynamic_amount
+                    .as_ref()
+                    .map_or(*amount, |amt| game.value(amt, game.obj(aura).controller, aura, 0).max(0) as u32);
                 let who = if *aura_controller { game.obj(aura).controller } else { game.obj(id).controller };
-                for j in 0..*amount {
+                for j in 0..n {
                     let c = if color == "any" {
                         let message =
-                            if *amount > 1 { format!("Choose color {}", j + 1) } else { "Choose color".to_string() };
+                            if n > 1 { format!("Choose color {}", j + 1) } else { "Choose color".to_string() };
                         // (`HumanPlayer.choose` picks an owed color itself only for `Outcome.PutManaInPool`, the
                         // player paying: Market Festival's `ManaChoice.chooseAnyColor` asks with `Outcome.Benefit`,
                         // so always)
@@ -15902,15 +16189,97 @@ fn conditional_def(game: &Game, src: ObjId, j: usize) -> Option<&AbilityDef> {
     }
 }
 
-/// Whether conditional mana made by `src`'s ability `j` can be spent on the spell being paid for.
-fn conditional_usable(game: &Game, seat: Seat, src: ObjId, j: usize) -> bool {
-    conditional_def(game, src, j).is_some_and(|a| match a {
-        AbilityDef::ConditionalManaAbility { land_abilities: true, .. } => {
-            game.paying_ability.get()
-                && game.paying_for.get().is_some_and(|s| s != ANY_SPELL && game.has_type(s, CardType::Land))
+/// Computes the amount of mana a `ConditionalManaAbility` produces (handling `dynamic_amount`).
+#[allow(clippy::too_many_arguments)]
+fn conditional_mana_amount(
+    game: &Game,
+    seat: Seat,
+    src: ObjId,
+    amount: u32,
+    dynamic_amount: Option<&Amount>,
+    cost: &[CostDef],
+    x_paid: Option<i32>,
+    sac_mv: i32,
+) -> u32 {
+    let Some(dyn_amt) = dynamic_amount else {
+        return amount;
+    };
+    if matches!(dyn_amt, Amount::Of(crate::card::Value::SacrificedManaValue)) {
+        if x_paid.is_some() {
+            return sac_mv.max(0) as u32;
         }
-        AbilityDef::ConditionalManaAbility { spend: Some(h), .. } => {
-            game.paying_for.get().is_some_and(|s| s != ANY_SPELL && spend_allowed(game, seat, src, *h, s))
+        return cost
+            .iter()
+            .find_map(|c| match c {
+                CostDef::SacrificeTargetCost { filter, .. } => Some(
+                    matching(game, filter, seat, src)
+                        .into_iter()
+                        .filter(|p| game.obj(*p).controller == seat && !cant_be_sacrificed(game, *p))
+                        .map(|p| game.obj(p).def.mana_value())
+                        .max()
+                        .unwrap_or(0),
+                ),
+                _ => None,
+            })
+            .unwrap_or(0);
+    }
+    let x = x_paid.unwrap_or_else(|| {
+        let o = game.obj(src);
+        cost.iter()
+            .find_map(|c| match c {
+                CostDef::RemoveXCountersSourceCost { counter, .. } => Some(o.counter(counter).max(0)),
+                _ => None,
+            })
+            .unwrap_or(0)
+    });
+    game.value(dyn_amt, seat, src, x).max(0) as u32
+}
+
+/// Whether `ability` (a `ConditionalManaAbility` of `src`) can be spent on `s` (the spell or ability being paid for).
+fn conditional_mana_allows(game: &Game, seat: Seat, src: ObjId, ability: &AbilityDef, s: ObjId) -> bool {
+    match ability {
+        AbilityDef::ConditionalManaAbility { land_abilities: true, .. } => {
+            game.paying_ability.get() && game.has_type(s, CardType::Land)
+        }
+        AbilityDef::ConditionalManaAbility { spend: Some(h), .. } => spend_allowed(game, seat, src, *h, s),
+        AbilityDef::ConditionalManaAbility { filter, equip_abilities: true, .. } => {
+            (game.paying_ability.get()
+                && game
+                    .paying_index
+                    .get()
+                    .and_then(|idx| game.obj(s).def.abilities.get(idx))
+                    .is_some_and(|ab| matches!(ab, AbilityDef::EquipAbility { .. })))
+                || (!game.paying_ability.get() && game.filter_matches(filter, seat, Some(src), s))
+        }
+        AbilityDef::ConditionalManaAbility { x_cost_only: true, .. } => {
+            if game.paying_ability.get() {
+                game.paying_index
+                    .get()
+                    .and_then(|idx| game.obj(s).def.abilities.get(idx))
+                    .is_some_and(|ab| {
+                        ab.activated().is_some_and(|(_, _, _, costs, _)| ability_mana_cost(costs).x > 0)
+                            || matches!(ab, AbilityDef::EquipAbility { cost, .. } if ManaCost::parse(cost).is_ok_and(|m| m.x > 0))
+                    })
+            } else {
+                game.obj(s).def.cost.x > 0
+            }
+        }
+        AbilityDef::ConditionalManaAbility { not_from_hand: true, .. } => {
+            game.paying_ability.get() || (game.obj(s).zone != Zone::Hand && game.obj(s).cast_from != Some(Zone::Hand))
+        }
+        AbilityDef::ConditionalManaAbility { filter, class_level_abilities: true, .. } => {
+            (game.paying_ability.get()
+                && game
+                    .paying_index
+                    .get()
+                    .and_then(|idx| game.obj(s).def.abilities.get(idx))
+                    .is_some_and(|ab| matches!(ab, AbilityDef::ClassLevelAbility { .. })))
+                || (!game.paying_ability.get() && game.filter_matches(filter, seat, Some(src), s))
+        }
+        AbilityDef::ConditionalManaAbility { filter, mv_at_least_or_x: Some(min_mv), .. } => {
+            !game.paying_ability.get()
+                && game.filter_matches(filter, seat, Some(src), s)
+                && (game.obj(s).def.mana_value() >= *min_mv || game.obj(s).def.cost.x > 0)
         }
         AbilityDef::ConditionalManaAbility {
             filter,
@@ -15919,18 +16288,21 @@ fn conditional_usable(game: &Game, seat: Seat, src: ObjId, j: usize) -> bool {
             filter_abilities,
             any_abilities,
             ..
-        } => game.paying_for.get().is_some_and(|s| {
-            s != ANY_SPELL && *any_abilities && game.paying_ability.get()
-                || s != ANY_SPELL
-                    && *creature_abilities
-                    && game.paying_ability.get()
-                    && game.has_type(s, CardType::Creature)
-                || s != ANY_SPELL
-                    && (*filter_abilities || !game.paying_ability.get())
+        } => {
+            *any_abilities && game.paying_ability.get()
+                || *creature_abilities && game.paying_ability.get() && game.has_type(s, CardType::Creature)
+                || (*filter_abilities || !game.paying_ability.get())
                     && game.filter_matches(filter, seat, Some(src), s)
                     && (!*chosen_type || game.obj(src).chosen_type.as_ref().is_some_and(|t| game.has_subtype(s, t)))
-        }),
+        }
         _ => false,
+    }
+}
+
+/// Whether conditional mana made by `src`'s ability `j` can be spent on the spell being paid for.
+fn conditional_usable(game: &Game, seat: Seat, src: ObjId, j: usize) -> bool {
+    conditional_def(game, src, j).is_some_and(|a| {
+        game.paying_for.get().is_some_and(|s| s != ANY_SPELL && conditional_mana_allows(game, seat, src, a, s))
     })
 }
 
@@ -18899,7 +19271,7 @@ fn apply_each_effect(
                 } else if let Some(c) = color {
                     Mana::of(*c, *amount)
                 } else {
-                    match mana_combination(game, d, controller, ability) {
+                    match mana_combination(game, d, controller, ability, None) {
                         Some(Some(m)) => m,
                         Some(None) => return,
                         None => {
@@ -32085,6 +32457,14 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                                     no_tap: false,
                                     spend: None,
                                     condition: None,
+                                    dynamic_amount: None,
+                                    equip_abilities: false,
+                                    per_turn: None,
+                                    x_cost_only: false,
+                                    not_from_hand: false,
+                                    class_level_abilities: false,
+                                    two_different_colors: false,
+                                    mv_at_least_or_x: None,
                                     rule: rule.clone(),
                                 }
                             } else {

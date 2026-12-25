@@ -635,6 +635,8 @@ pub enum Pred {
     NoManaSpent,
     /// a kicked spell (Elfhame Druid's mana)
     KickedSpell,
+    /// `CommanderPredicate`: the object is a commander (`Queen's Diamond`)
+    Commander,
     /// `ChosenNamePredicate`: named the source's chosen name
     ChosenName,
     /// `AdventurePredicate`: a card with an Adventure
@@ -1953,6 +1955,9 @@ pub enum Condition {
     MyMainPhase,
     /// `ActivateAsSorceryManaAbility`: your turn, main phase, empty stack, and not while paying a mana cost
     SorcerySpeed,
+    /// `ActivatedManaAbilityImpl` with `!player.isInPayManaMode()`: usable only at priority as an instant, not while
+    /// paying a mana cost (`Diamond Lion`, `Lion's Eye Diamond`)
+    InstantSpeed,
     /// `SourceInGraveyardCondition`: the source is a card in a graveyard
     SourceInGraveyard,
     /// `FirstCombatPhaseCondition`: this turn's own combat phase isn't over (extra ones before it don't count)
@@ -7186,6 +7191,8 @@ pub enum AbilityDef {
         color: String,
         amount: u32,
         #[serde(default)]
+        dynamic_amount: Option<Amount>,
+        #[serde(default)]
         aura_controller: bool,
         rule: String,
     },
@@ -8063,6 +8070,25 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// A mana ability activated from the player's graveyard (`AnyColorManaAbility(Zone.GRAVEYARD, ...)`, `Jack-o'-Lantern`)
+    GraveyardAnyColorManaAbility {
+        #[serde(default = "one_u32")]
+        amount: u32,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        rule: String,
+    },
+    /// An exhaust mana ability (`ExhaustManaAbility`, usable once per object: `Loot, the Pathfinder`)
+    ExhaustManaAbility {
+        make: ManaMake,
+        #[serde(default)]
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        no_tap: bool,
+        #[serde(default)]
+        rule: String,
+    },
     /// A mana ability with a mana-spent trigger or grant (`ManaSpentDelayedTriggeredAbility`,
     /// `ManaSpentOnSpellGainsAbilityEffect`)
     ManaAbilityWithRider {
@@ -8204,6 +8230,31 @@ pub enum AbilityDef {
         /// "activate only if" (`ActivateIfConditionManaAbility`, Shrine of the Forsaken Gods)
         #[serde(default)]
         condition: Option<Condition>,
+        /// dynamic amount evaluated on activation (`Crucible of the Spirit Dragon`, `Woodland Weavemaster`, `Immortus`,
+        /// `Nardole`, `Slobad`, `Seance Board`, `Redshift`, `Vhal`, `Elementalist's Palette`, `Helga`)
+        #[serde(default)]
+        dynamic_amount: Option<Amount>,
+        /// spend on `EquipAbility` activations as well as spells matching `filter` (`Ronin, Shadow Stalker`)
+        #[serde(default)]
+        equip_abilities: bool,
+        /// activations each turn (`Ronin, Shadow Stalker`: once)
+        #[serde(default)]
+        per_turn: Option<u32>,
+        /// spend only on costs that contain `{X}` (`XCostManaCondition`: `Rosheen Meanderer`, `Nexos`, `Elementalist's Palette`)
+        #[serde(default)]
+        x_cost_only: bool,
+        /// can't be spent to cast spells from your hand (`Vhal, Candlekeep Researcher`)
+        #[serde(default)]
+        not_from_hand: bool,
+        /// spend on `ClassLevelAbility` activations as well as spells matching `filter` (`Sorcerer Class`)
+        #[serde(default)]
+        class_level_abilities: bool,
+        /// add two mana of different colors (`ConditionalAddManaOfTwoDifferentColorsAbility`: `Interplanar Beacon`)
+        #[serde(default)]
+        two_different_colors: bool,
+        /// spend only on spells matching `filter` with mana value >= N or `{X}` in their mana cost (`Helga, Skittish Seer`)
+        #[serde(default)]
+        mv_at_least_or_x: Option<u32>,
         #[serde(default)]
         rule: String,
     },
@@ -8541,7 +8592,10 @@ impl AbilityDef {
                 Some(Mana::of(*otherwise, *otherwise_amount))
             }
             // one of each: whichever is needed
-            AbilityDef::AnyColorManaAbility { amount, .. } => Some(Mana { colored: [*amount; 5], ..Mana::default() }),
+            AbilityDef::AnyColorManaAbility { amount, .. }
+            | AbilityDef::GraveyardAnyColorManaAbility { amount, .. } => {
+                Some(Mana { colored: [*amount; 5], ..Mana::default() })
+            }
             AbilityDef::ActivateIfConditionManaAbility { color, .. } => Some(Mana::of(*color, 1)),
             AbilityDef::ActivateIfConditionAnyColorManaAbility { amount, .. } => {
                 Some(Mana { colored: [*amount; 5], ..Mana::default() })
@@ -8558,7 +8612,7 @@ impl AbilityDef {
             AbilityDef::ConditionalManaAbility { mana: Some(m), .. } => Some(*m),
             // (counted by the game, the colors among them)
             AbilityDef::AddEachControlledColorManaAbility { .. } => Some(Mana { colored: [1; 5], ..Mana::default() }),
-            AbilityDef::ManaAbility { make, .. } => Some(match make {
+            AbilityDef::ManaAbility { make, .. } | AbilityDef::ExhaustManaAbility { make, .. } => Some(match make {
                 ManaMake::Fixed { mana } => *mana,
                 // (counted by the game, `mana_sources_with_kinds`)
                 ManaMake::AnyOneColor { .. } | ManaMake::TwoDifferent => Mana { colored: [1; 5], ..Mana::default() },
@@ -8616,6 +8670,8 @@ impl AbilityDef {
             | AbilityDef::ConditionalManaAbility { .. }
             | AbilityDef::ConditionalColorManaAbility { .. }
             | AbilityDef::ManaAbility { .. }
+            | AbilityDef::ExhaustManaAbility { .. }
+            | AbilityDef::GraveyardAnyColorManaAbility { .. }
             | AbilityDef::CardManaAbility { .. }
             | AbilityDef::AddEachControlledColorManaAbility { .. }
             | AbilityDef::DynamicManaAbility { .. }
@@ -8643,6 +8699,8 @@ impl AbilityDef {
             self,
             AbilityDef::ColoredManaAbility { no_tap: true, .. }
                 | AbilityDef::HandManaAbility { .. }
+                | AbilityDef::GraveyardAnyColorManaAbility { .. }
+                | AbilityDef::ExhaustManaAbility { no_tap: true, .. }
                 | AbilityDef::ColorlessManaAbility { no_tap: true, .. }
                 | AbilityDef::AnyColorManaAbility { no_tap: true, .. }
                 | AbilityDef::DynamicManaAbility { no_tap: true, .. }
@@ -8676,6 +8734,8 @@ impl AbilityDef {
             | AbilityDef::ColorlessManaAbility { cost, .. }
             | AbilityDef::ColoredManaAbility { cost, .. }
             | AbilityDef::HandManaAbility { cost, .. }
+            | AbilityDef::GraveyardAnyColorManaAbility { cost, .. }
+            | AbilityDef::ExhaustManaAbility { cost, .. }
             | AbilityDef::ManaAbilityWithRider { cost, .. }
             | AbilityDef::ConditionalManaAbility { cost, .. }
             | AbilityDef::DynamicManaAbility { cost, .. }
