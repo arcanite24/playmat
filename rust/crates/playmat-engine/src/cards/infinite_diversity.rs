@@ -32,7 +32,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             continue;
         }
         if game.obj(copy).zone == Zone::Exile {
-            cast_free(game, d, ctrl, copy);
+            let cast = cast_allowed_with(game, d, ctrl, copy, true);
+            if d.stopped() {
+                return None;
+            }
+            if cast {
+                game.obj_mut(copy).token = true;
+            }
         }
     }
     Some(())

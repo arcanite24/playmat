@@ -10,35 +10,63 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("EmergentUltimatum.EmergentUl
 /// chosen opponent pick one to shuffle into the library, then lets the controller cast the remaining cards for free.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let library = game.player(you).library.clone();
+    let src = cx.source_id();
+    let searched = !cards::cant_search_library(game, you, you, src);
     let mut chosen: Vec<ObjId> = Vec::new();
-    let mut chosen_names: Vec<String> = Vec::new();
 
-    for _ in 0..3 {
-        let eligible: Vec<ObjId> = library
-            .iter()
-            .copied()
-            .filter(|&c| game.colors(c).len() == 1 && !chosen_names.iter().any(|n| n == game.obj(c).name()))
-            .collect();
-        if eligible.is_empty() {
-            break;
+    if searched {
+        let mut library = game.player(you).library.clone();
+        if let Some(limit) = cards::search_limit(game, you, you) {
+            library.truncate(limit);
         }
-        let picked = choose_cards_with(
-            game,
-            d,
-            you,
-            &library,
-            &eligible,
-            0,
-            1,
-            "search your library for a monocolored card with a different name",
-            true,
-        )?;
-        let Some(&card) = picked.first() else {
-            break;
+        let mut shown = library.clone();
+        shown.sort_by(|a, b| game.obj(*a).name().cmp(game.obj(*b).name()));
+        game.searching = Some((shown, Vec::new()));
+        let eligible_left = |game: &Game, chosen: &[ObjId]| -> Vec<ObjId> {
+            library
+                .iter()
+                .copied()
+                .filter(|&c| {
+                    !chosen.contains(&c)
+                        && game.colors(c).len() == 1
+                        && !chosen.iter().any(|&x| game.obj(x).name() == game.obj(c).name())
+                })
+                .collect()
         };
-        chosen_names.push(game.obj(card).name().to_string());
-        chosen.push(card);
+        loop {
+            let left = eligible_left(game, &chosen);
+            let prev_progress = game.target_progress.take();
+            game.target_progress = Some(crate::state::TargetProgress {
+                chosen_players: Vec::new(),
+                chosen_objs: chosen.clone(),
+                can_done: true,
+            });
+            let answer = ask(game, d, you, &Query::Cards { objs: left.clone(), required: false });
+            game.target_progress = prev_progress;
+            match answer {
+                Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
+                Answer::Obj(o) if left.contains(&o) => {
+                    chosen.push(o);
+                    if chosen.len() >= 3 || eligible_left(game, &chosen).is_empty() {
+                        break;
+                    }
+                }
+                Answer::Stop => {
+                    game.searching = None;
+                    return None;
+                }
+                Answer::Obj(_) | Answer::Player(_) | Answer::Unknown => {}
+                _ => break,
+            }
+            if d.stopped() {
+                game.searching = None;
+                return None;
+            }
+        }
+        game.searching = None;
+        let sources = game.trigger_sources();
+        let fired = game.triggers(sources, |_, _, p, t| matches!(t, Trigger::OpponentSearchesLibrary) && p != you);
+        game.pending.extend(fired);
     }
 
     for &c in &chosen {
@@ -47,17 +75,17 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let mut exiled: Vec<ObjId> = chosen.into_iter().filter(|&c| game.obj(c).zone == Zone::Exile).collect();
 
     if exiled.is_empty() {
-        let mut lib = game.player(you).library.clone();
-        game.rng.shuffle(&mut lib);
-        game.player_mut(you).library = lib;
+        if searched {
+            shuffle_library(game, you);
+        }
         return Some(());
     }
 
     let opponents: Vec<Seat> = (0..game.seats()).filter(|&p| p != you && !game.player(p).lost).collect();
     if opponents.is_empty() {
-        let mut lib = game.player(you).library.clone();
-        game.rng.shuffle(&mut lib);
-        game.player_mut(you).library = lib;
+        if searched {
+            shuffle_library(game, you);
+        }
         return Some(());
     }
 
@@ -73,24 +101,14 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
     };
 
-    let to_shuffle = choose_cards(
-        game,
-        d,
-        opponent,
-        &exiled,
-        &exiled,
-        1,
-        1,
-        "choose a card to shuffle into its owner's library",
-    )?
-    .first()
-    .copied();
+    let to_shuffle =
+        choose_cards(game, d, opponent, &exiled, &exiled, 1, 1, "choose a card to shuffle into its owner's library")?
+            .first()
+            .copied();
 
     if let Some(card) = to_shuffle {
         to_library(game, card, false);
-        let mut lib = game.player(you).library.clone();
-        game.rng.shuffle(&mut lib);
-        game.player_mut(you).library = lib;
+        shuffle_library(game, you);
         exiled.retain(|&c| c != card);
     }
 
@@ -119,7 +137,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             if let Some(card) = card {
                 let message = format!("Cast spell without paying its mana cost ({})?", log::object(game, card));
                 if choose_use(game, d, you, &message)? {
-                    cast = cast_free(game, d, you, card);
+                    cast = cast_allowed_with(game, d, you, card, true);
                     if d.stopped() {
                         return None;
                     }

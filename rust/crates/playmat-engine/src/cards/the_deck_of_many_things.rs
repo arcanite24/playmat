@@ -55,7 +55,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             }
         }
         10..=19 => {
-            draw(game, you, 2);
+            dredge_or_draw(game, d, you, 2);
+            if d.stopped() {
+                return None;
+            }
         }
         20 => {
             reanimate_with_lose_trigger(game, d, cx, you)?;
@@ -137,11 +140,7 @@ fn is_that_creature(game: &Game, item: &StackItem) -> bool {
 fn lose_owner(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let perm = cx.item.died.map(|(o, _)| o).or_else(|| cx.obj(0))?;
     let owner = game.obj(perm).owner;
-    if !game.player(owner).lost
-        && !game.player(owner).won
-        && !game.over
-        && !cant_lose_or_win(game, owner, false)
-    {
+    if !game.player(owner).lost && !game.player(owner).won && !game.over && !cant_lose_or_win(game, owner, false) {
         game.player_mut(owner).lost = true;
         if crate::log::kept(game) {
             let line = format!("{} has lost the game", crate::log::player(owner));
