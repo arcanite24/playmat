@@ -8951,6 +8951,9 @@ pub enum AbilityDef {
         sorcery: bool,
         #[serde(default)]
         condition: Option<Condition>,
+        /// `SpecialAction` from hand (`Circling Vultures`): discards source immediately without using the stack
+        #[serde(default)]
+        special_action: bool,
     },
     SimpleActivatedAbility {
         effects: Vec<EffectDef>,

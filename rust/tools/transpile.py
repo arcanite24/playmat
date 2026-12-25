@@ -6648,7 +6648,11 @@ class Translator:
                     text = class_static_text(getattr(self, 'source', None), c.group(1))
                 elif inner_args[0].strip() == 'new DamageTargetEffect(new AttackingCreatureCount())':
                     text = '{this} deals X damage to target creature an opponent controls for each attacking creature'
-                rule = ('Whenever you attack this turn, ' + text + '.') if text else 'Whenever you attack this turn.'
+                elif inner_args[0].strip() == 'new UntapAllEffect(StaticFilters.FILTER_CONTROLLED_CREATURE)':
+                    text = 'untap each creature you control'
+                once = len(inner_args) == 3 and inner_args[2].strip() == 'true'
+                prefix = 'When you next attack this turn' if once else 'Whenever you attack this turn'
+                rule = (prefix + ', ' + text + '.') if text else (prefix + '.')
                 out = {'class': 'CreateDelayedTriggerEffect', 'end_of_turn': True, 'ability': {
                     'class': 'TriggeredAbility',
                     'on': {'e': 'attacks_with', 'min': 1, 'filter': [CREATURE]},
@@ -6656,7 +6660,7 @@ class Translator:
                     'optional': False,
                     'rule': rule,
                 }}
-                if len(inner_args) == 3 and inner_args[2].strip() == 'true':
+                if once:
                     out['once'] = True
                 return out
         # "at the beginning of the next end step, …": its effects then
@@ -6795,7 +6799,7 @@ class Translator:
             if (cm := re.fullmatch(r'new CastNextSpellDelayedTriggeredAbility\(new CopyTargetStackObjectEffect\(false,true,false,1,new RemoveTypeCopyApplier\(SuperType\.LEGENDARY\)\)\.setText\([^)]*\),(StaticFilters\.\w+),true\)', canonical(args[0].strip()))):
                 return {'class': 'CreateNextSpellDelayedEffect', 'filter': self.filter(cm.group(1)),
                         'effects': [{'class': 'CopyTargetSpellEffect', 'keep_targets': False, 'not_legendary': True}],
-                        'rule': "When you cast your next creature spell this turn, copy it, except the copy isn't legendary."}
+                        'rule': "When you next cast a creature spell this turn, copy it, except the copy isn't legendary."}
             # `CopyNextSpellDelayedTriggeredAbility(filter)`: the next spell of the filter this turn
             m = re.fullmatch(r'new CopyNextSpellDelayedTriggeredAbility\(([^,()]+|StaticFilters\.\w+)\)', canonical(args[0].strip()))
             if m:
@@ -9674,7 +9678,7 @@ class Translator:
                 and canonical(self.strip_setters(args[0].strip())) == 'new CopyTargetStackObjectEffect(false,true,false,1,new RemoveTypeCopyApplier(SuperType.LEGENDARY))':
             return {'class': 'CastNextSpellDelayed', 'filter': self.filter(args[1].strip()),
                     'effects': [{'class': 'CopyTargetSpellEffect', 'keep_targets': False, 'not_legendary': True}],
-                    'rule': "When you cast your next creature spell this turn, copy it, except the copy isn't legendary."}
+                    'rule': "When you next cast a creature spell this turn, copy it, except the copy isn't legendary."}
         if cls == 'AstralDriftTriggeredAbility' and not args:
             return {'class': 'TriggeredAbility', 'java': cls, 'optional': True,
                     'on': {'e': 'or', 'ts': [{'e': 'cycled'}, {'e': 'you_cycle'}]},
@@ -13487,9 +13491,10 @@ class Translator:
         if cls == 'CirclingVulturesSpecialAction' and n == 0:
             return {
                 'class': 'ChannelAbility', 'java': cls,
-                'cost': [{'class': 'DiscardSourceCost'}],
+                'cost': [],
                 'effects': [{'class': 'InfoEffect'}],
                 'targets': [],
+                'special_action': True,
                 'rule': 'You may discard {this} any time you could cast an instant.',
             }
         if cls == 'AgentMariaHillTriggeredAbility' and n == 0:

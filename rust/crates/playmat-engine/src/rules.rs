@@ -11466,6 +11466,10 @@ fn targeted(game: &mut Game, fired: Vec<StackItem>) {
 /// `PlayerImpl.playAbility`: the ability goes on the stack, then its targets, then mana, then other costs.
 /// False: cancelled.
 fn activate(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, index: usize) -> bool {
+    if matches!(game.ability_at(id, index), Some(AbilityDef::ChannelAbility { special_action: true, .. })) {
+        discard_card(game, seat, id);
+        return true;
+    }
     let outer = game.unpaid.replace(game.stack.len());
     let done = activate_paying(game, d, seat, id, index);
     game.unpaid = outer;
@@ -15281,7 +15285,16 @@ fn choose_target_in(
                 matches!(game.obj(i.card).def.abilities.get(idx), Some(AbilityDef::EquipAbility { .. }))
             })
         });
-    let feel_bad = is_equip || ["discard", "sacrifice", "destroy", "exile"].iter().any(|w| rule.contains(w));
+    let feel_bad_rule = if game.targeting_trigger
+        && (rule.starts_with("when ") || rule.starts_with("whenever ") || rule.starts_with("at "))
+    {
+        // `TargetImpl.tryToAutoChoose` calls `source.getRule(true)` (`AbilityImpl.getRule(true)`),
+        // which omits `TriggeredAbilityImpl.triggerPhrase` (e.g. Rocco, Street Chef's "... from exile, ").
+        rule.split_once(", ").map_or(rule.as_str(), |(_, rest)| rest)
+    } else {
+        rule.as_str()
+    };
+    let feel_bad = is_equip || ["discard", "sacrifice", "destroy", "exile"].iter().any(|w| feel_bad_rule.contains(w));
     let mut chosen: Vec<Target> = Vec::new();
     let mut selected = false;
     let mut added_in_prompt = false;
@@ -35154,6 +35167,11 @@ fn apply_each_effect(
                 game.entering_together = saved;
             }
             EffectDef::GameIsDrawEffect => {
+                let p = game.player_mut(controller);
+                p.lost = true;
+                p.hand.clear();
+                p.library.clear();
+                p.graveyard.clear();
                 game.over = true;
             }
             EffectDef::RegenerationsRestoredEffect => {
@@ -37502,6 +37520,20 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
     // returning any card)
     if !game.obj(id).token && !game.obj(id).def.is_permanent_card() {
         return;
+    }
+    // CR 303.4g (`ZonesHandler`): an Aura put onto the battlefield without being cast remains in its current zone
+    // if there is no legal object or player for it to enchant (unless an effect explicitly specifies attachment).
+    if !matches!(game.obj(id).zone, Zone::Stack | Zone::Battlefield)
+        && !game.obj(id).token
+        && game.obj(id).def.has_subtype("Aura")
+        && !game.attach_entering.is_some_and(|(a, _, _)| a == id)
+    {
+        if let Some(target) = game.obj(id).def.spell.targets.first().cloned() {
+            let (players, objs) = possible_targets(game, controller, &target, Some(id));
+            if players.is_empty() && !objs.iter().any(|&o| o != id) {
+                return;
+            }
+        }
     }
     // Weathered Runestone: nonland permanent cards in graveyards and libraries can't enter (a token isn't a card:
     // Java's `game.getCard` doesn't find it)
