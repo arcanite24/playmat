@@ -7907,6 +7907,7 @@ pub enum AbilityDef {
     /// (its effect, a `CounterUnlessPaysEffect`)
     WardAbility {
         effects: Vec<EffectDef>,
+        #[serde(default)]
         rule: String,
     },
     /// cascade: when you cast this spell, exile cards from the top of your library until you exile a nonland card
