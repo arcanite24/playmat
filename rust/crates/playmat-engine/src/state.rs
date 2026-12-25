@@ -5801,7 +5801,7 @@ impl Game {
             Condition::AfterBlockersAreDeclared => {
                 !matches!(self.step, Some(Step::BeginCombat | Step::DeclareAttackers))
             }
-            Condition::AfterCombat => matches!(self.step, Some(Step::PostcombatMain | Step::End | Step::Cleanup)),
+            Condition::AfterCombat => matches!(self.step, Some(Step::PostcombatMain | Step::EndTurn | Step::Cleanup)),
             Condition::Morbid => self.creature_died,
             Condition::CompletedDungeon => !self.player(you).completed_dungeons.is_empty(),
             Condition::Landfall => self.player(you).lands_entered > 0,

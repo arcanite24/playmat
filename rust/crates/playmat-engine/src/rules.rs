@@ -25737,7 +25737,7 @@ fn apply_each_effect(
                 }
             }
             EffectDef::NoFizzleEffect { effect } => {
-                apply_effects(game, d, item, std::slice::from_ref(effect.as_ref()), targets, source);
+                apply_effects(game, d, item, std::slice::from_ref(effect.as_ref()), legal, source);
             }
             EffectDef::ExpressiveIterationEffect => {
                 let mut cards: Vec<ObjId> = game.player(controller).library.iter().take(3).copied().collect();
