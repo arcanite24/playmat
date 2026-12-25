@@ -38,16 +38,39 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         tapped_and_attacking: false,
         tapped: false,
         attacking: true,
-        sacrifice_at_end_of_combat: true,
+        sacrifice_at_end_of_combat: false,
         sacrifice_at_next_end_step: false,
         haste_until_end_of_turn: false,
         also: None,
         additional_tokens: Vec::new(),
         attach_source: None,
     };
+    let before: Vec<ObjId> = game.battlefield.iter().copied().collect();
     cx.run(game, d, &[effect]);
     if d.stopped() {
         return None;
+    }
+    let created: Vec<(ObjId, u32)> = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|id| !before.contains(id) && game.obj(*id).token && game.obj(*id).def.name == "Twin")
+        .map(|id| (id, game.obj(id).zcc))
+        .collect();
+    if !created.is_empty() {
+        let delayed = Delayed {
+            rule: "At end of combat, sacrifice Twin.".into(),
+            sacrifice: created,
+            warp_exile: Vec::new(),
+            effects: Vec::new(),
+            source_zcc: 0,
+            fixed: Vec::new(),
+            return_tapped: Vec::new(),
+            targets: Vec::new(),
+            condition: None,
+        };
+        game.at_end_of_combat
+            .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, cx.controller()) });
     }
     Some(())
 }

@@ -27,7 +27,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             }
         }
     }
-    if paid && cx.source_on_battlefield(game) && !put_on_library(game, d, you, &[src], true, false) {
+    let owner = game.obj(src).owner;
+    if paid && cx.source_on_battlefield(game) && !put_on_library(game, d, owner, &[src], true, false) {
         return None;
     }
     Some(())

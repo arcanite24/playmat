@@ -30,7 +30,6 @@ fn exile_top(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
     game.move_to(card, Zone::Exile);
     if game.obj(card).zone == Zone::Exile {
         let o = game.obj_mut(card);
-        o.face_down = true;
         o.exiled_face_down = true;
         o.exiled_with = Some((src, zcc));
         game.exiled_for_source.push((src, zcc, card));

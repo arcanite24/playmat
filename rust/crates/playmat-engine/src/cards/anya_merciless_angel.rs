@@ -8,9 +8,10 @@ pub const HANDLERS: &[Handler] = &[
 ];
 
 fn low_life_opponents(game: &Game, you: Seat, _source: ObjId, _x: i32) -> i32 {
-    (game.opponents_of(you)
-        .into_iter()
-        .filter(|opponent| game.player(*opponent).life < game.starting_life / 2)
+    ((0..game.seats())
+        .filter(|&opponent| {
+            opponent != you && !game.is_ally(you, opponent) && game.player(opponent).life < game.starting_life / 2
+        })
         .count() as i32)
         * 3
 }
