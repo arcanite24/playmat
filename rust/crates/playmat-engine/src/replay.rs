@@ -1,6 +1,6 @@
 //! Shadow games (docs/rust/Engine.md): a game Java played, replayed here from the same start with the same answers.
 
-use crate::card::CardDb;
+use crate::card::{AbilityDef, CardDb, EffectDef};
 use crate::decide::{Answer, Decider, Query};
 use crate::fingerprint;
 use crate::state::{Game, ObjId, Seat, Step, Zone};
@@ -227,13 +227,17 @@ impl ShadowGame {
                 Arc::make_mut(&mut game.exile).push(id);
             }
         }
-        // Devourer of Destiny revealed from an opening hand: its first-upkeep trigger (from the start's `revealed`, or
-        // from the answers of a game recorded without it)
+        // Devourer of Destiny and ChancellorRevealAbility revealed from an opening hand (from the start's `revealed`,
+        // or from the answers of a game recorded without it)
         if let Some(revealed) = &self.start.revealed {
             for (seat, k) in revealed {
                 let card = game.players.get(*seat).and_then(|p| p.hand.get(*k)).copied();
-                if let Some(card) = card.filter(|c| game.obj(*c).def.name == "Devourer of Destiny") {
-                    crate::rules::devourer_first_upkeep(&mut game, card, *seat);
+                if let Some(card) = card {
+                    if game.obj(card).def.name == "Devourer of Destiny" {
+                        crate::rules::devourer_first_upkeep(&mut game, card, *seat);
+                    } else if let Some((kind, effect, rule)) = chancellor_reveal_ability(&game, card) {
+                        crate::rules::chancellor_reveal(&mut game, card, *seat, &kind, effect, rule);
+                    }
                 }
             }
         }
@@ -244,12 +248,30 @@ impl ShadowGame {
             .take(self.start.decision)
             .filter(|_| self.start.revealed.is_none())
         {
-            if q.starts_with("ASK Reveal Devourer of Destiny") && a.bool == Some(true) {
-                let card = game.player(a.seat).hand.iter().copied().find(|c| {
-                    game.obj(*c).def.name == "Devourer of Destiny" && !game.at_first_upkeep.iter().any(|i| i.card == *c)
-                });
-                if let Some(card) = card {
-                    crate::rules::devourer_first_upkeep(&mut game, card, a.seat);
+            if q.starts_with("ASK Reveal ") && a.bool == Some(true) {
+                if q.starts_with("ASK Reveal Devourer of Destiny") {
+                    let card = game.player(a.seat).hand.iter().copied().find(|c| {
+                        game.obj(*c).def.name == "Devourer of Destiny"
+                            && !game.at_first_upkeep.iter().any(|i| i.card == *c)
+                    });
+                    if let Some(card) = card {
+                        crate::rules::devourer_first_upkeep(&mut game, card, a.seat);
+                    }
+                } else {
+                    let card = game.player(a.seat).hand.iter().copied().find(|c| {
+                        let def = &game.obj(*c).def;
+                        q.starts_with(&format!("ASK Reveal {}", def.name))
+                            && def.abilities.iter().any(|ab| matches!(ab, AbilityDef::ChancellorRevealAbility { .. }))
+                            && !game.at_first_upkeep.iter().any(|i| i.card == *c)
+                            && !game.at_next_upkeep.iter().any(|i| i.card == *c)
+                            && !game.at_next_main.iter().any(|(_, _, i)| i.card == *c)
+                            && !game.chancellor_annex.iter().any(|(_, _, id, _)| *id == *c)
+                    });
+                    if let Some(card) = card {
+                        if let Some((kind, effect, rule)) = chancellor_reveal_ability(&game, card) {
+                            crate::rules::chancellor_reveal(&mut game, card, a.seat, &kind, effect, rule);
+                        }
+                    }
                 }
             }
         }
@@ -275,9 +297,20 @@ impl ShadowGame {
                 std::mem::take(&mut game.at_first_upkeep).into_iter().partition(|i| Some(i.controller) == active);
             game.at_first_upkeep = rest;
             Arc::make_mut(&mut game.stack).extend(mine);
+            let next_upkeep = std::mem::take(&mut game.at_next_upkeep);
+            Arc::make_mut(&mut game.stack).extend(next_upkeep);
         }
         Ok(game)
     }
+}
+
+fn chancellor_reveal_ability(game: &Game, card: ObjId) -> Option<(String, Option<EffectDef>, String)> {
+    game.obj(card).def.abilities.iter().find_map(|a| match a {
+        AbilityDef::ChancellorRevealAbility { kind, effect, rule } => {
+            Some((kind.clone(), effect.as_deref().cloned(), rule.clone()))
+        }
+        _ => None,
+    })
 }
 
 fn set_printing(game: &mut Game, id: ObjId, printing: Option<&String>) {

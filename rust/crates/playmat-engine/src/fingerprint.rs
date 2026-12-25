@@ -80,7 +80,7 @@ pub fn text(game: &Game) -> String {
             format!(
                 "{} {}{}{} {}/{} dmg {}{}{} counters {}",
                 seat(Some(o.controller)),
-                o.name(),
+                game.name(*id),
                 if o.tapped { " T" } else { " U" },
                 if o.face_down { " facedown" } else { "" },
                 p,

@@ -21,15 +21,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if game.player(p).lost || (who == "TargetController.OPPONENT" && p == you) || (who == "TargetController.YOU" && p != you) {
             continue;
         }
-        if name == "poison" {
-            add_poison(game, p, n);
-        } else {
-            let counters = &mut game.player_mut(p).counters;
-            match counters.iter_mut().find(|(c, _)| *c == name) {
-                Some((_, k)) => *k += n,
-                None => counters.push((name.clone(), n)),
-            }
-        }
+        add_player_counters(game, p, &name, n);
     }
     Some(())
 }
