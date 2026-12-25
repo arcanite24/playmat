@@ -3311,14 +3311,31 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             continue;
         }
         let attached = o.granted_attachments.iter().find(|(k, _, _)| *k == i).map(|&(_, s, z)| (s, z));
+        let min_x = match a {
+            AbilityDef::SimpleActivatedAbility { min_x, .. } => *min_x,
+            AbilityDef::ActivateAsSorceryActivatedAbility { rule, .. } if rule.contains("X can't be 0") => 1,
+            _ => 0,
+        };
         let payable = costs.iter().all(|c| match c {
             CostDef::ManaCost { .. } => {
                 // the playable check counts conditional mana here too (the payment then enforces it)
                 let paying = game.paying_for.get();
                 game.paying_for.set(Some(ANY_SPELL));
-                let ok = can_pay(game, seat, &adjusted_mana_cost(game, seat, id, a, costs));
+                let mut m = adjusted_mana_cost(game, seat, id, a, costs);
+                if min_x > 0 && m.x > 0 {
+                    m.generic += min_x as u32 * m.x;
+                }
+                let ok = can_pay(game, seat, &m);
                 game.paying_for.set(paying);
                 ok
+            }
+            CostDef::ExileXFromYourGraveCost { filter } if min_x > 0 => {
+                game.player(seat)
+                    .graveyard
+                    .iter()
+                    .filter(|c| **c != id && game.filter_matches(filter, seat, Some(id), **c))
+                    .count()
+                    >= min_x as usize
             }
             _ => can_pay_cost_att(game, seat, id, c, attached),
         });
@@ -10627,6 +10644,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     if mana.x > 0 {
         let min = match def.abilities[index] {
             AbilityDef::SimpleActivatedAbility { min_x, .. } => min_x,
+            AbilityDef::ActivateAsSorceryActivatedAbility { ref rule, .. } if rule.contains("X can't be 0") => 1,
             _ => 0,
         };
         let max = costs
@@ -17552,17 +17570,17 @@ fn lost_control_triggers(game: &mut Game, id: ObjId, prev: Seat, now: Seat) {
     }
     if !game.tap_on_lose_control.is_empty() {
         let mut to_tap = Vec::new();
-        game.tap_on_lose_control.retain(|&(o, oz, who)| {
-            if o == id && oz == zcc && who == prev {
-                to_tap.push(who);
+        game.tap_on_lose_control.retain(|(o, oz, who, rule)| {
+            if *o == id && *oz == zcc && *who == prev {
+                to_tap.push((*who, rule.clone()));
                 false
             } else {
                 true
             }
         });
-        for ctrl in to_tap {
+        for (ctrl, rule) in to_tap {
             let delayed = Delayed {
-                rule: "When you lose control of it, tap it.".into(),
+                rule: if rule.is_empty() { "When you lose control of it, tap it.".into() } else { rule },
                 sacrifice: Vec::new(),
                 warp_exile: Vec::new(),
                 effects: vec![EffectDef::TapTargetEffect],
@@ -20759,17 +20777,17 @@ fn apply_each_effect(
                                     .copied()
                                     .filter(|c| game.filter_matches(&filter, controller, Some(source.0), *c))
                                     .collect();
-                                if !possible.is_empty()
-                                    && ask(
-                                        game,
-                                        d,
-                                        controller,
-                                        &Query::YesNo {
-                                            message: "Put a Construct, Robot, or Vehicle card from your hand onto the \
-                                                      battlefield?"
-                                                .into(),
-                                        },
-                                    ) == Answer::Bool(true)
+                                if ask(
+                                    game,
+                                    d,
+                                    controller,
+                                    &Query::YesNo {
+                                        message: "Put a Construct, Robot, or Vehicle card from your hand onto the \
+                                                  battlefield?"
+                                            .into(),
+                                    },
+                                ) == Answer::Bool(true)
+                                    && !possible.is_empty()
                                 {
                                     let Some(chosen) = choose_cards_with(
                                         game,
@@ -20797,18 +20815,18 @@ fn apply_each_effect(
                                     if game.obj(top).zone == Zone::Exile && !game.obj(top).def.is(CardType::Land) {
                                         let free_def =
                                             CardDef { cost: ManaCost::default(), ..(*game.obj(top).def).clone() };
-                                        if castable(game, controller, top, &free_def)
-                                            && ask(
-                                                game,
-                                                d,
-                                                controller,
-                                                &Query::YesNo {
-                                                    message: format!(
-                                                        "Cast {} without paying its mana cost?",
-                                                        game.obj(top).name()
-                                                    ),
-                                                },
-                                            ) == Answer::Bool(true)
+                                        if ask(
+                                            game,
+                                            d,
+                                            controller,
+                                            &Query::YesNo {
+                                                message: format!(
+                                                    "Cast {} without paying its mana cost?",
+                                                    game.obj(top).name()
+                                                ),
+                                            },
+                                        ) == Answer::Bool(true)
+                                            && castable(game, controller, top, &free_def)
                                         {
                                             cast_free(game, d, controller, top);
                                         }
@@ -21028,16 +21046,39 @@ fn apply_each_effect(
                 ob.becomes_base = None;
                 refresh_becomes(game);
                 if game.obj(target_c).zone == Zone::Battlefield {
-                    tap(game, target_c);
                     let tzcc = game.obj(target_c).zcc;
-                    game.dont_untap_while.push((target_c, tzcc, src, zcc, Some(controller)));
+                    let delayed = Delayed {
+                        rule: "Tap the copied creature and it doesn't untap during its controller's untap step for as \
+                               long as you control {this}."
+                            .into(),
+                        sacrifice: Vec::new(),
+                        warp_exile: Vec::new(),
+                        effects: vec![EffectDef::TapAndDontUntapWhileControlledTargetEffect],
+                        source_zcc: zcc,
+                        fixed: vec![(target_c, tzcc)],
+                        return_tapped: Vec::new(),
+                        targets: Vec::new(),
+                        condition: None,
+                    };
+                    game.pending
+                        .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, controller) });
                 }
             }
-            EffectDef::TapOnLoseControlTargetEffect => {
+            EffectDef::TapAndDontUntapWhileControlledTargetEffect => {
+                let (src, zcc) = source;
+                for &o in &objs {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        tap(game, o);
+                        let oz = game.obj(o).zcc;
+                        game.dont_untap_while.push((o, oz, src, zcc, Some(controller)));
+                    }
+                }
+            }
+            EffectDef::TapOnLoseControlTargetEffect { rule } => {
                 for &o in &objs {
                     if game.obj(o).zone == Zone::Battlefield {
                         let oz = game.obj(o).zcc;
-                        game.tap_on_lose_control.push((o, oz, controller));
+                        game.tap_on_lose_control.push((o, oz, controller, rule.clone()));
                     }
                 }
             }
@@ -21074,7 +21115,7 @@ fn apply_each_effect(
                 let delayed = Delayed {
                     rule: "At the beginning of the next end step, if any of those cards remain exiled, put them into \
                            your graveyard, then create a 0/1 colorless Eldrazi Spawn creature token for each card put \
-                           into your graveyard this way."
+                           into your graveyard this way. Those tokens have \"Sacrifice this creature: Add {C}.\""
                         .into(),
                     sacrifice: Vec::new(),
                     warp_exile: Vec::new(),
@@ -21682,8 +21723,7 @@ fn apply_each_effect(
                     that_player_name: None,
                     that_player_owned: false,
                     check: None,
-                    rule: "When this creature dies, return it to the battlefield tapped under its owner's control."
-                        .into(),
+                    rule: "When {this} dies, return it to the battlefield tapped under its owner's control.".into(),
                 };
                 for &o in &objs {
                     if game.obj(o).zone == Zone::Battlefield {
@@ -38800,6 +38840,38 @@ fn block_triggers(game: &mut Game) {
                 t.targets = vec![vec![Target::Player(game.opponent(game.obj(a).controller))]];
                 t.target_zcc = vec![vec![0]];
             }
+            if matches!(
+                t.ability.and_then(|(i, _)| game.item_def(&t).abilities.get(i)),
+                Some(AbilityDef::TriggeredAbility { check: Some(ch), .. })
+                    if ch.java() == "DreadWight.DreadWightTriggeredAbility"
+            ) {
+                let Some((i, zcc)) = t.ability else { continue };
+                if let Some(AbilityDef::TriggeredAbility { effects, .. }) = game.item_def(&t).abilities.get(i).cloned()
+                {
+                    if let Some(EffectDef::CreateEndOfCombatDelayedEffect { effects: deffs, rule, .. }) =
+                        effects.first()
+                    {
+                        for &bl in &blockers {
+                            let delayed = Delayed {
+                                rule: rule.clone(),
+                                sacrifice: Vec::new(),
+                                warp_exile: Vec::new(),
+                                effects: deffs.clone(),
+                                source_zcc: zcc,
+                                fixed: vec![(bl, game.obj(bl).zcc)],
+                                return_tapped: Vec::new(),
+                                targets: Vec::new(),
+                                condition: None,
+                            };
+                            game.at_end_of_combat.push(StackItem {
+                                delayed: Some(Arc::new(delayed)),
+                                ..StackItem::spell(t.card, t.controller)
+                            });
+                        }
+                    }
+                }
+                continue;
+            }
             game.pending.push(t);
         }
         // The Ring (level 3): whenever your Ring-bearer becomes blocked by a creature, that creature's controller
@@ -38850,6 +38922,38 @@ fn block_triggers(game: &mut Game) {
             if set_target_pointer_player(game, &t) {
                 t.targets = vec![vec![Target::Player(game.obj(b).controller)]];
                 t.target_zcc = vec![vec![0]];
+            }
+            if matches!(
+                t.ability.and_then(|(i, _)| game.item_def(&t).abilities.get(i)),
+                Some(AbilityDef::TriggeredAbility { check: Some(ch), .. })
+                    if ch.java() == "DreadWight.DreadWightTriggeredAbility"
+            ) {
+                let Some((i, zcc)) = t.ability else { continue };
+                if let Some(AbilityDef::TriggeredAbility { effects, .. }) = game.item_def(&t).abilities.get(i).cloned()
+                {
+                    if let Some(EffectDef::CreateEndOfCombatDelayedEffect { effects: deffs, rule, .. }) =
+                        effects.first()
+                    {
+                        for &att in &blocked_attackers {
+                            let delayed = Delayed {
+                                rule: rule.clone(),
+                                sacrifice: Vec::new(),
+                                warp_exile: Vec::new(),
+                                effects: deffs.clone(),
+                                source_zcc: zcc,
+                                fixed: vec![(att, game.obj(att).zcc)],
+                                return_tapped: Vec::new(),
+                                targets: Vec::new(),
+                                condition: None,
+                            };
+                            game.at_end_of_combat.push(StackItem {
+                                delayed: Some(Arc::new(delayed)),
+                                ..StackItem::spell(t.card, t.controller)
+                            });
+                        }
+                    }
+                }
+                continue;
             }
             game.pending.push(t);
         }

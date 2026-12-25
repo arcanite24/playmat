@@ -1387,8 +1387,8 @@ pub struct Game {
     pub turn_spell_grants: Vec<(Seat, ObjId, AbilityDef, crate::card::Filter)>,
     /// mana sources tapped/activated to pay for a spell on the stack: `(spell, mana_source)`
     pub mana_paid_sources: Vec<(ObjId, ObjId)>,
-    /// delayed lose-control tap (`Magus of the Unseen`, `Ray of Command`): `(permanent, zcc, former_controller)`
-    pub tap_on_lose_control: Vec<(ObjId, u32, Seat)>,
+    /// delayed lose-control tap (`Magus of the Unseen`, `Ray of Command`): `(permanent, zcc, former_controller, rule)`
+    pub tap_on_lose_control: Vec<(ObjId, u32, Seat, String)>,
     /// delayed lose-control unattach this turn (`Stolen Uniform`): `(equipment, zcc, former_controller)`
     pub unattach_on_lose_control: Vec<(ObjId, u32, Seat)>,
     /// delayed leaves-BF sacrifice this turn (`Heart Wolf`): `(watched, watched_zcc, sac_source, sac_zcc, controller)`

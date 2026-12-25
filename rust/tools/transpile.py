@@ -6113,8 +6113,12 @@ class Translator:
             copy_targets = True
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) in (1, 2):
             c0 = canonical(args[0].strip())
-            if c0 in ('new MagusOfTheUnseenDelayedTriggeredAbility()', 'new RayOfCommandDelayedTriggeredAbility()'):
-                return {'class': 'TapOnLoseControlTargetEffect'}
+            if c0 == 'new RayOfCommandDelayedTriggeredAbility()':
+                return {'class': 'TapOnLoseControlTargetEffect',
+                        'rule': 'When you lose control of the creature, tap it.'}
+            if c0 == 'new MagusOfTheUnseenDelayedTriggeredAbility()':
+                return {'class': 'TapOnLoseControlTargetEffect',
+                        'rule': 'When you lose control of the artifact, tap it'}
             if c0 == 'new HeartWolfDelayedTriggeredAbility()':
                 return {'class': 'HeartWolfDelayedSacrificeEffect'}
             if c0 == 'new MeleeTriggeredAbility()':
@@ -16567,6 +16571,9 @@ OTHERWISE_TEXTS = {
     # Firewake Sliver's targetSliverFilter message is "Sliver", so Java prints "Target Sliver gets"
     'Firewake Sliver': [('Target Sliver creature gets', 'Target Sliver gets')],
     'Quicksilver Dagger': [('. You draw a card.', '. Draw a card.')],
+    'Blind Worship': [('each other creature you control gets +X/+X', 'other creature you control get +X/+X')],
+    'Havengul Lich': [('You may cast target creature card in a graveyard this turn.',
+                       'You may cast target creature card in a graveyard this turn. When you cast that card this turn, {this} gains all activated abilities of that card until end of turn.')],
 }
 
 

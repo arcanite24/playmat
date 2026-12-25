@@ -4378,11 +4378,16 @@ pub enum EffectDef {
         #[serde(default)]
         extra_ability: Option<Box<AbilityDef>>,
     },
-    /// `WallOfStolenIdentityCopyEffect`: optional enter as copy of any creature (Wall + defender), tap copied
-    /// creature and it doesn't untap as long as you control this
+    /// `WallOfStolenIdentityCopyEffect`: optional enter as copy of any creature (Wall + defender), fire reflexive
+    /// trigger to tap copied creature and it doesn't untap while you control this
     WallOfStolenIdentityCopyEffect,
+    /// reflexive trigger resolution for `WallOfStolenIdentityCopyEffect`
+    TapAndDontUntapWhileControlledTargetEffect,
     /// delayed trigger: when you lose control of target permanent, tap it (`Magus of the Unseen`, `Ray of Command`)
-    TapOnLoseControlTargetEffect,
+    TapOnLoseControlTargetEffect {
+        #[serde(default)]
+        rule: String,
+    },
     /// `StolenUniformAttachEffect`: attach target 1 (Equipment) to target 0 (creature)
     StolenUniformAttachEffect,
     /// `StolenUniformTriggerEffect`: when you lose control of target 1 this turn, if attached to a creature you
