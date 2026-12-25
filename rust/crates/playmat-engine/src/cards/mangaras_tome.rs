@@ -38,7 +38,6 @@ fn search(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             }
         }
     }
-    game.rng.shuffle(&mut pile);
     game.exiled_for_source.extend(pile.iter().copied().map(|card| (src, zcc, card)));
     let mut library = std::mem::take(&mut game.player_mut(you).library);
     game.rng.shuffle(&mut library);

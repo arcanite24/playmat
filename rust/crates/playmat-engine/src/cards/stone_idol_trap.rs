@@ -4,6 +4,8 @@
 use super::*;
 use crate::card::ManaCost;
 
+const SACRIFICE_TOKEN: &str = "StoneIdolTrap.StoneIdolTrapSacrificeTokenEffect";
+
 pub const HANDLERS: &[Handler] = &[
     Handler::cost(
         "StoneIdolTrap.StoneIdolTrapCostReductionEffect",
@@ -13,6 +15,7 @@ pub const HANDLERS: &[Handler] = &[
     )
     .in_any_zone(),
     Handler::effect("StoneIdolTrap.StoneIdolTrapEffect", apply).tokens(&["StoneIdolToken"]),
+    Handler::effect(SACRIFICE_TOKEN, sacrifice_token),
 ];
 
 fn is_this_spell(_game: &Game, cx: &StaticCx, of: &CostCx) -> bool {
@@ -46,8 +49,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         let ability: AbilityDef = serde_json::from_value(serde_json::json!({
             "class": "TriggeredAbility",
             "on": {"e": "step_begins", "step": "end", "who": "you"},
-            "effects": [{"class": "ExileTargetEffect"}],
-            "rule": "Exile it at the beginning of your next end step."
+            "effects": [{"class": "CardEffect", "handler": SACRIFICE_TOKEN}],
+            "rule": "At the beginning of your next end step, sacrifice those tokens."
         }))
         .expect("StoneIdolTrap delayed trigger");
         let mut def = (*game.obj(cx.source_id()).def).clone();
@@ -64,6 +67,15 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             until_your_next_turn: None,
             once: true,
         });
+    }
+    Some(())
+}
+
+fn sacrifice_token(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    for tok in cx.objs(0) {
+        if game.obj(tok).zone == Zone::Battlefield {
+            sacrifice(game, tok);
+        }
     }
     Some(())
 }
