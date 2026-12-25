@@ -7,7 +7,7 @@ use super::*;
 pub const HANDLERS: &[Handler] = &[Handler::effect("SandsOfTime.SandsOfTimeEffect", apply)];
 
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let Some(player) = cx.player(0) else {
+    let Some(player) = cx.player(0).or(game.active) else {
         return Some(());
     };
     let perms: Vec<ObjId> = game
