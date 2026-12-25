@@ -1784,6 +1784,8 @@ fn end_step(game: &mut Game, step: Step) {
         game.effect_mana = Arc::new(Vec::new());
     }
     if step == Step::EndCombat {
+        let post_delayed = std::mem::take(&mut game.at_end_of_combat_post);
+        game.pending.extend(post_delayed);
         game.first_strike_step = false;
         game.first_strikers.clear();
         game.combat_groups.clear();
@@ -5163,7 +5165,11 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                                 CostDef::SacrificeTargetCost { filter, amount: n } if *n > 0 => Some(
                                     matching(game, filter, seat, *id)
                                         .into_iter()
-                                        .filter(|p| game.obj(*p).controller == seat)
+                                        .filter(|p| {
+                                            game.obj(*p).controller == seat
+                                                && !cant_be_sacrificed(game, *p)
+                                                && !cant_sacrifice_for_cost(game, *p)
+                                        })
                                         .count()
                                         / *n,
                                 ),
@@ -5225,7 +5231,9 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                                         matching(game, filter, seat, *id)
                                             .into_iter()
                                             .filter(|p| {
-                                                game.obj(*p).controller == seat && !cant_be_sacrificed(game, *p)
+                                                game.obj(*p).controller == seat
+                                                    && !cant_be_sacrificed(game, *p)
+                                                    && !cant_sacrifice_for_cost(game, *p)
                                             })
                                             .map(|p| game.obj(p).def.mana_value())
                                             .max()
@@ -12912,7 +12920,11 @@ fn pay_cost_att(
             };
             let possible: Vec<ObjId> = matching(game, filter, seat, id)
                 .into_iter()
-                .filter(|p| game.obj(*p).controller == seat && !cant_be_sacrificed(game, *p))
+                .filter(|p| {
+                    game.obj(*p).controller == seat
+                        && !cant_be_sacrificed(game, *p)
+                        && !cant_sacrifice_for_cost(game, *p)
+                })
                 .collect();
             // not enough left (the mana paid first used them): `canPay` fails, nothing asked
             if possible.len() < amount {
@@ -13212,6 +13224,12 @@ fn pay_cost_att(
                     if possible.is_empty() {
                         break;
                     }
+                    if *min == *max && possible.len() == *min - picked.len() {
+                        let c = possible[0];
+                        picked.push(c);
+                        game.chosen_before.push(Target::Obj(c));
+                        continue;
+                    }
                     let need = usize::from(picked.len() < *min);
                     let Some(one) = choose_cards_with(game, d, seat, &hand, &possible, need, 1, "reveal", true) else {
                         ok = false;
@@ -13456,6 +13474,12 @@ fn pay_cost_att(
                 .filter(|c| game.filter_matches(filter, seat, Some(id), *c))
                 .collect();
             if pool.len() < *min {
+                return false;
+            }
+            if *min == 0
+                && pool.is_empty()
+                && matches!(ask(game, d, seat, &Query::Cards { objs: vec![], required: false }), Answer::Stop)
+            {
                 return false;
             }
             let hi = (*max).min(pool.len());
@@ -13746,9 +13770,17 @@ fn pay_cost_att(
         CostDef::OptionalSacrificeTargetCost { filter } => {
             let possible: Vec<ObjId> = matching(game, filter, seat, id)
                 .into_iter()
-                .filter(|p| game.obj(*p).controller == seat && !cant_be_sacrificed(game, *p))
+                .filter(|p| {
+                    game.obj(*p).controller == seat
+                        && !cant_be_sacrificed(game, *p)
+                        && !cant_sacrifice_for_cost(game, *p)
+                })
                 .collect();
-            if !possible.is_empty() {
+            if possible.is_empty() {
+                if matches!(ask(game, d, seat, &Query::Cards { objs: vec![], required: false }), Answer::Stop) {
+                    return false;
+                }
+            } else {
                 let rule = cost_source_rule(game, id);
                 let Some(chosen) = choose_cards_with(game, d, seat, &possible, &possible, 0, 1, &rule, true) else {
                     return false;
@@ -15010,17 +15042,20 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
                 .filter(|c| game.filter_matches(filter, seat, src, *c))
                 .collect(),
         ),
-        TargetDef::TargetSpell { filter, .. } => (
-            Vec::new(),
-            game.stack
-                .iter()
-                .rev()
-                // a spell is an illegal target for itself (rule 114.4)
-                .filter(|i| i.ability.is_none() && i.delayed.is_none() && Some(i.card) != src)
-                .map(|i| i.card)
-                .filter(|c| game.filter_matches(filter, seat, src, *c))
-                .collect(),
-        ),
+        TargetDef::TargetSpell { filter, .. } => {
+            let mut objs: Vec<ObjId> = Vec::new();
+            for i in game.resolving_item.iter().chain(game.stack.iter().rev()) {
+                if i.ability.is_none()
+                    && i.delayed.is_none()
+                    && Some(i.card) != src
+                    && game.filter_matches(filter, seat, src, i.card)
+                    && !objs.contains(&i.card)
+                {
+                    objs.push(i.card);
+                }
+            }
+            (Vec::new(), objs)
+        }
         TargetDef::TargetTriggeredAbilityOrColorlessSpell => (
             Vec::new(),
             game.stack
@@ -15943,8 +15978,13 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                                         Some(Some(m)) => m,
                                         Some(None) => return false,
                                         None => {
+                                            let asked = ability.mana_costs().iter().any(|c| {
+                                                matches!(c, CostDef::ManaCost { cost }
+                                                    if ManaCost::parse(cost).is_ok_and(|m| m.mana_value() > 0))
+                                            });
                                             let message = format!("Select a color of mana to add {n} of it");
-                                            let Some(c) = any_color_owed(game, d, seat, None, &message) else {
+                                            let owed = if asked { None } else { Some(&unpaid) };
+                                            let Some(c) = any_color_owed(game, d, seat, owed, &message) else {
                                                 return false;
                                             };
                                             Mana::of(c, n)
@@ -17761,8 +17801,10 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
                                     Some(TargetDef::TargetCardInGraveyard { .. })
                                 ))) =>
                 {
-                    let zcc = game.obj(to).zcc;
-                    game.attach_to(id, to, zcc);
+                    if game.obj(to).zone != Zone::Battlefield || can_attach_to(game, id, to) {
+                        let zcc = game.obj(to).zcc;
+                        game.attach_to(id, to, zcc);
+                    }
                 }
                 Some(Target::Player(seat)) if game.obj(id).zone == Zone::Battlefield => {
                     game.attach_to_player(id, seat);
@@ -18889,6 +18931,7 @@ fn refresh_land_types(game: &mut Game) {
                         **ability,
                         AbilityDef::SimpleActivatedAbility { .. }
                             | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                            | AbilityDef::LoyaltyAbility { .. }
                             | AbilityDef::TriggeredAbility { .. }
                     ))
             }),
@@ -18942,6 +18985,7 @@ fn refresh_land_types(game: &mut Game) {
                                     **ability,
                                     AbilityDef::SimpleActivatedAbility { .. }
                                         | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                        | AbilityDef::LoyaltyAbility { .. }
                                         | AbilityDef::TriggeredAbility { .. }
                                         | AbilityDef::WardAbility { .. }
                                 ) =>
@@ -18970,6 +19014,7 @@ fn refresh_land_types(game: &mut Game) {
                                     **ability,
                                     AbilityDef::SimpleActivatedAbility { .. }
                                         | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                        | AbilityDef::LoyaltyAbility { .. }
                                         | AbilityDef::TriggeredAbility { .. }
                                 ) =>
                         {
@@ -31221,7 +31266,7 @@ fn apply_each_effect(
                 game.at_end_of_combat
                     .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(o, controller) });
             }
-            EffectDef::CreateEndOfCombatDelayedEffect { effects, rule, copy_targets } => {
+            EffectDef::CreateEndOfCombatDelayedEffect { effects, rule, copy_targets, post_end_combat } => {
                 let fixed: Vec<(ObjId, u32)> = if *copy_targets {
                     if !objs.is_empty() {
                         objs.iter().map(|o| (*o, game.obj(*o).zcc)).collect()
@@ -31247,8 +31292,12 @@ fn apply_each_effect(
                     targets: Vec::new(),
                     condition: None,
                 };
-                game.at_end_of_combat
-                    .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
+                let stack_item = StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) };
+                if *post_end_combat {
+                    game.at_end_of_combat_post.push(stack_item);
+                } else {
+                    game.at_end_of_combat.push(stack_item);
+                }
             }
             EffectDef::UnleashEffect => {
                 let (o, _) = source;
@@ -35559,7 +35608,14 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             })
             .count();
         game.obj_mut(id).controller = was;
-        for _ in 1..tappers.max(1) {
+        let own_as_enters = game
+            .obj(id)
+            .def
+            .abilities
+            .iter()
+            .filter(|a| matches!(a, AbilityDef::AsEntersBattlefieldAbility { .. }))
+            .count();
+        for _ in 1..(tappers + own_as_enters).max(1) {
             game.owed_choices.push(controller);
         }
     }

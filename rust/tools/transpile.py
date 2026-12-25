@@ -4374,11 +4374,11 @@ class Translator:
                     return {'class': 'EachTargetEffect', 'effect': e}
         # an ability given to each target of the ability's several targets (Arm the Cathars' "Those creatures gain
         # vigilance": its three target slots)
-        m = re.fullmatch(r'(new GainAbilityTargetEffect\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))'
+        m = re.fullmatch(r'(new GainAbilityTargetEffect\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))((?:\.setText\(.*\))?)'
                          r'\.setTargetPointer\(new EachTargetPointer\(\)\)((?:\.setText\(.*\))?)',
                          canonical(expr.strip()), re.S)
         if m and len(re.findall(r'\.addTarget\(', getattr(self, 'source', None) or '')) > 1:
-            e = self.effect(m.group(1) + m.group(2))
+            e = self.effect(m.group(1) + m.group(2) + m.group(3))
             if e.get('class') == 'GainAbilityTargetEffect':
                 return {'class': 'EachTargetEffect', 'effect': e}
         # every target (the one target a duel's "for each opponent" adjuster leaves)
@@ -6376,6 +6376,7 @@ class Translator:
                     'effects': [{'class': 'GainControlTargetEffect', 'duration': 'EndOfGame'}],
                     'rule': 'gain control of that creature at end of combat',
                     'copy_targets': True,
+                    'post_end_combat': True,
                 }
         # `WhenYouAttackDelayedTriggeredAbility(effect)`: "Whenever you attack this turn, <effect>" (Dalkovan Encampment)
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1 \

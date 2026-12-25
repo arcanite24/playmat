@@ -1376,6 +1376,8 @@ pub struct Game {
     pub pending: Vec<StackItem>,
     /// delayed triggers waiting for the end of combat
     pub at_end_of_combat: Vec<StackItem>,
+    /// delayed triggers waiting for `END_COMBAT_STEP_POST` (after end of combat priority: Tolarian Entrancer)
+    pub at_end_of_combat_post: Vec<StackItem>,
     /// "at the beginning of the next end step" delayed triggers
     pub at_next_end_step: Vec<StackItem>,
     /// "at the beginning of your next end step" delayed triggers: each waits for its controller's end step
@@ -2270,6 +2272,7 @@ impl Game {
             eoc_defs: Vec::new(),
             pending: Vec::new(),
             at_end_of_combat: Vec::new(),
+            at_end_of_combat_post: Vec::new(),
             at_next_end_step: Vec::new(),
             at_your_next_end_step: Vec::new(),
             at_next_cleanup: Vec::new(),

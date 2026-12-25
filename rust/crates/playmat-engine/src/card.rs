@@ -5202,6 +5202,9 @@ pub enum EffectDef {
         /// targets, as fixed targets: Scrappy Bruiser's "return that creature")
         #[serde(default)]
         copy_targets: bool,
+        /// `END_COMBAT_STEP_POST`: fires when the end of combat step ends (`TolarianEntrancerDelayedTriggeredAbility`)
+        #[serde(default)]
+        post_end_combat: bool,
     },
     /// unleash: it may enter with a +1/+1 counter (`UnleashReplacementEffect`); with one, it can't block
     UnleashEffect,
