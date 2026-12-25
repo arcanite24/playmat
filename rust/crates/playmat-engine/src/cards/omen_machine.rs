@@ -14,7 +14,7 @@ fn always(_game: &Game, _cx: &StaticCx, _seat: Seat) -> bool {
 }
 
 fn exile_top_play(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let Some(p) = cx.player(0) else { return Some(()) };
+    let Some(p) = cx.player(0).or(game.active) else { return Some(()) };
     let Some(card) = game.player(p).library.first().copied() else {
         return Some(());
     };
