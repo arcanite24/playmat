@@ -20710,8 +20710,7 @@ fn apply_each_effect(
                         }
                         "ensnared_by_the_mara" => {
                             if chose_first {
-                                loop {
-                                    let Some(&top) = game.player(opp).library.first() else { break };
+                                while let Some(&top) = game.player(opp).library.first() {
                                     game.move_to(top, Zone::Exile);
                                     if game.obj(top).zone == Zone::Exile && !game.obj(top).def.is(CardType::Land) {
                                         let free_def =
