@@ -420,10 +420,10 @@ impl Catalog {
         let mut unique: Vec<i64> = ids.iter().map(|(_, id)| *id).collect();
         unique.sort_unstable();
         unique.dedup();
-        let mut card_meta: HashMap<i64, (i32, String)> = HashMap::new();
+        let mut card_meta: HashMap<i64, (i32, String, String, String)> = HashMap::new();
         for chunk in unique.chunks(500) {
             let sql = format!(
-                "SELECT printing, mana_value, types FROM cards WHERE printing IN ({})",
+                "SELECT printing, mana_value, types, subtypes, search_rules FROM cards WHERE printing IN ({})",
                 vec!["?"; chunk.len()].join(", ")
             );
             let mut query = sqlx::query(&sql);
@@ -432,7 +432,12 @@ impl Catalog {
             }
             for row in query.fetch_all(&self.pool).await? {
                 card_meta.entry(row.get(0)).or_insert_with(|| {
-                    (row.get::<i64, _>(1) as i32, row.get::<Option<String>, _>(2).unwrap_or_default())
+                    (
+                        row.get::<i64, _>(1) as i32,
+                        row.get::<Option<String>, _>(2).unwrap_or_default(),
+                        row.get::<Option<String>, _>(3).unwrap_or_default(),
+                        row.get::<Option<String>, _>(4).unwrap_or_default(),
+                    )
                 });
             }
         }
@@ -450,7 +455,11 @@ impl Catalog {
             }
             for row in query.fetch_all(&self.pool).await? {
                 let id: i64 = row.get(0);
-                let (mana_value, types) = card_meta.get(&id).cloned().unwrap_or((0, String::new()));
+                let (mana_value, types, subtypes, search_rules) =
+                    card_meta.get(&id).cloned().unwrap_or((0, String::new(), String::new(), String::new()));
+                let changeling = search_rules.split('@').any(is_changeling_rule);
+                let has_activated_ability =
+                    has_basic_land_subtype(&subtypes) || rules_have_activated_ability(search_rules.split('@'));
                 info.insert(
                     id,
                     Card {
@@ -464,8 +473,25 @@ impl Catalog {
                         commander_flags: row.get::<i64, _>(8) as u32,
                         mana_value,
                         types,
+                        subtypes,
+                        changeling,
+                        mana_cost_symbols: Vec::new(),
+                        has_activated_ability,
                     },
                 );
+            }
+        }
+        // Only inflate CardView payloads when a sideboard companion needs front-face mana symbols / rules
+        let has_companion = ids.iter().filter(|(side, _)| *side).any(|(_, id)| {
+            info.get(id).is_some_and(|c| c.commander_flags & crate::validate::cmd_flags::COMPANION != 0)
+        });
+        if has_companion {
+            if let Ok(views) = self.views(&unique).await {
+                for (id, card) in &mut info {
+                    if let Some(view) = views.get(id) {
+                        enrich_card_from_view(card, view);
+                    }
+                }
             }
         }
         let (mut cards, mut sideboard) = (Vec::new(), Vec::new());
@@ -653,6 +679,158 @@ fn fresh_ids(view: &Value) -> Value {
     walk(view, &mut HashMap::new())
 }
 
+fn enrich_card_from_view(card: &mut crate::validate::Card, view: &Value) {
+    if card.subtypes.is_empty() {
+        if let Some(arr) = view.get("subTypes").and_then(Value::as_array) {
+            let joined: Vec<&str> = arr.iter().filter_map(Value::as_str).collect();
+            if !joined.is_empty() {
+                card.subtypes = joined.join(",");
+            }
+        }
+    }
+    let mut symbols: Vec<String> = view
+        .get("manaCostLeftStr")
+        .and_then(Value::as_array)
+        .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect())
+        .unwrap_or_default();
+    if view.get("isSplitCard").and_then(Value::as_bool).unwrap_or(false) {
+        if let Some(arr) = view.get("manaCostRightStr").and_then(Value::as_array) {
+            symbols.extend(arr.iter().filter_map(Value::as_str).map(str::to_string));
+        }
+    }
+    card.mana_cost_symbols = symbols;
+    if let Some(arr) = view.get("rules").and_then(Value::as_array) {
+        let rules: Vec<&str> = arr.iter().filter_map(Value::as_str).collect();
+        card.changeling = rules.iter().copied().any(is_changeling_rule);
+        card.has_activated_ability =
+            has_basic_land_subtype(&card.subtypes) || rules_have_activated_ability(rules.into_iter());
+    } else if has_basic_land_subtype(&card.subtypes) {
+        card.has_activated_ability = true;
+    }
+}
+
+fn strip_html_tags(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_tag = false;
+    for ch in text.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn strip_parens_and_quotes(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut paren_depth: u32 = 0;
+    let mut in_quote = false;
+    for ch in text.chars() {
+        if ch == '"' {
+            in_quote = !in_quote;
+            continue;
+        }
+        if in_quote {
+            continue;
+        }
+        match ch {
+            '(' => paren_depth = paren_depth.saturating_add(1),
+            ')' => paren_depth = paren_depth.saturating_sub(1),
+            _ if paren_depth == 0 => out.push(ch),
+            _ => {}
+        }
+    }
+    out
+}
+
+fn has_basic_land_subtype(subtypes: &str) -> bool {
+    subtypes.split([',', ' ']).any(|s| {
+        matches!(s.trim().to_ascii_uppercase().as_str(), "PLAINS" | "ISLAND" | "SWAMP" | "MOUNTAIN" | "FOREST")
+    })
+}
+
+fn starts_with_keyword(seg: &str, keyword: &str) -> bool {
+    seg.strip_prefix(keyword).is_some_and(|rest| rest.is_empty() || !rest.as_bytes()[0].is_ascii_alphabetic())
+}
+
+fn is_changeling_rule(rule: &str) -> bool {
+    let clean = strip_parens_and_quotes(&strip_html_tags(rule)).to_ascii_lowercase();
+    let trimmed = clean.trim();
+    trimmed.contains("is every creature type")
+        || trimmed.split(',').any(|seg| starts_with_keyword(seg.trim(), "changeling"))
+}
+
+fn is_activated_keyword_line(clean_lower: &str) -> bool {
+    const KEYWORDS: [&str; 22] = [
+        "equip",
+        "reconfigure",
+        "crew",
+        "saddle",
+        "station",
+        "fortify",
+        "level up",
+        "craft",
+        "unearth",
+        "ninjutsu",
+        "commander ninjutsu",
+        "embalm",
+        "eternalize",
+        "encore",
+        "scavenge",
+        "outlast",
+        "transfigure",
+        "transmute",
+        "reinforce",
+        "aura swap",
+        "meditate",
+        "power up",
+    ];
+    for seg in clean_lower.split(',') {
+        let seg = seg.trim();
+        if seg.is_empty() {
+            continue;
+        }
+        if KEYWORDS.iter().any(|kw| starts_with_keyword(seg, kw)) {
+            return true;
+        }
+        let mut words = seg.split(|c: char| !c.is_ascii_alphabetic()).filter(|w| !w.is_empty());
+        if let Some(first) = words.next() {
+            if first.ends_with("cycling") {
+                return true;
+            }
+            if first == "basic" && words.next() == Some("landcycling") {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn rule_is_activated_ability(rule: &str) -> bool {
+    let clean = strip_parens_and_quotes(&strip_html_tags(rule));
+    let trimmed = clean.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    if let Some((before, after)) = trimmed.split_once(':') {
+        let before = before.trim();
+        let after = after.trim();
+        if !before.is_empty() && !after.is_empty() {
+            let bl = before.to_ascii_lowercase();
+            if !bl.starts_with("choose ") && bl != "note" && bl != "hint" {
+                return true;
+            }
+        }
+    }
+    is_activated_keyword_line(&trimmed.to_ascii_lowercase())
+}
+
+fn rules_have_activated_ability<'a>(mut rules: impl Iterator<Item = &'a str>) -> bool {
+    rules.any(rule_is_activated_ability)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -678,5 +856,109 @@ mod tests {
         assert_eq!(fresh["cardId"], fresh["second"]["cardId"]);
         assert_eq!(fresh["second"]["parentId"], "x");
         assert_eq!(fresh["name"], "Shock");
+    }
+
+    #[test]
+    fn companion_metadata_extraction_handles_activated_abilities_mana_costs_and_changeling() {
+        let base_card = |name: &str, subtypes: &str| crate::validate::Card {
+            name: name.into(),
+            set_code: "IKO".into(),
+            rarity: "RARE".into(),
+            extra_deck: false,
+            mass_land_destruction: false,
+            extra_turn: false,
+            identity: 0,
+            commander_flags: 0,
+            mana_value: 2,
+            types: "CREATURE".into(),
+            subtypes: subtypes.into(),
+            changeling: false,
+            mana_cost_symbols: Vec::new(),
+            has_activated_ability: false,
+        };
+
+        // Basic land subtype implies mana activated ability even when rules are empty
+        let mut mountain = base_card("Mountain", "Mountain");
+        enrich_card_from_view(&mut mountain, &serde_json::json!({"rules": [], "manaCostLeftStr": []}));
+        assert!(mountain.has_activated_ability);
+
+        // Explicit activated ability, loyalty ability, and keyword activated abilities
+        for rule in [
+            "{T}: Add {C}.",
+            "+1: Draw a card.",
+            "Cycling {2} ({2}, Discard this card: Draw a card.)",
+            "Basic landcycling {2}",
+            "Equip {2}",
+            "Crew 3",
+            "Saddle 2",
+            "Unearth {2}{B}",
+            "Commander ninjutsu {U}{B}",
+            "<i>Channel</i> &mdash; {1}{G}, Discard this card: Draw a card.",
+        ] {
+            assert!(rule_is_activated_ability(rule), "expected activated ability for: {rule}");
+        }
+
+        // Non-activated rules, quoted granted abilities, and special actions
+        for rule in [
+            "Flying",
+            "Morph {3} (You may cast this card face down as a 2/2 creature for {3}.)",
+            "Equipped creature gets +2/+2 and has \"{T}: Draw a card.\"",
+            "Enchanted creature has \"{1}: Regenerate this creature.\"",
+            "Ward {2}",
+            "Choose one:",
+        ] {
+            assert!(!rule_is_activated_ability(rule), "did not expect activated ability for: {rule}");
+        }
+
+        // Split card combines both halves' mana symbols; Adventure keeps only left (main) cost
+        let mut split = base_card("Fire // Ice", "");
+        enrich_card_from_view(
+            &mut split,
+            &serde_json::json!({
+                "isSplitCard": true,
+                "manaCostLeftStr": ["{1}", "{R}"],
+                "manaCostRightStr": ["{1}", "{U}"],
+                "rules": []
+            }),
+        );
+        assert_eq!(split.mana_cost_symbols, vec!["{1}", "{R}", "{1}", "{U}"]);
+
+        let mut adv = base_card("Bonecrusher Giant", "Giant");
+        enrich_card_from_view(
+            &mut adv,
+            &serde_json::json!({
+                "isSplitCard": false,
+                "manaCostLeftStr": ["{2}", "{R}"],
+                "manaCostRightStr": ["{1}", "{R}"],
+                "rules": ["Whenever Bonecrusher Giant becomes the target of a spell, it deals 2 damage to that spell's controller."]
+            }),
+        );
+        assert_eq!(adv.mana_cost_symbols, vec!["{2}", "{R}"]);
+        assert!(!adv.has_activated_ability);
+
+        // Changeling detection + DFC front-face override
+        let mut dfc = base_card("Delver of Secrets", "Human,Wizard");
+        dfc.has_activated_ability = true; // simulated back-face search_rules hit
+        enrich_card_from_view(
+            &mut dfc,
+            &serde_json::json!({
+                "manaCostLeftStr": ["{U}"],
+                "rules": ["At the beginning of your upkeep, look at the top card of your library."]
+            }),
+        );
+        assert!(!dfc.has_activated_ability);
+
+        let mut automaton = base_card("Universal Automaton", "");
+        enrich_card_from_view(
+            &mut automaton,
+            &serde_json::json!({
+                "subTypes": ["Shapeshifter"],
+                "manaCostLeftStr": ["{1}"],
+                "rules": ["Changeling (This card is every creature type.)"]
+            }),
+        );
+        assert!(automaton.changeling);
+        assert_eq!(automaton.subtypes, "Shapeshifter");
+        assert!(!is_changeling_rule("Target creature gains changeling until end of turn."));
     }
 }
