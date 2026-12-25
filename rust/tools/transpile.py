@@ -5498,6 +5498,24 @@ class Translator:
                     out['scope'] = 'filter'
                     out['filter'] = [CREATURE, {'p': 'color', 'c': COLORS[cm.group(1).upper()]}]
                     return out
+        # Landwalk blocking (`AsThoughEffectType.BLOCK_LANDWALK` / `BLOCK_*WALK`)
+        if not args and (src := getattr(self, 'source', '') or '') \
+                and (bm := re.search(r'class ' + re.escape(cls) + r' extends AsThoughEffectImpl\b[^{]*\{(.*?)\n\}', src, re.S)):
+            body = bm.group(1)
+            sm = re.search(
+                r'\bsuper\(\s*AsThoughEffectType\.BLOCK_(LANDWALK|PLAINSWALK|ISLANDWALK|SWAMPWALK|MOUNTAINWALK|FORESTWALK)\s*,\s*Duration\.WhileOnBattlefield\b',
+                body)
+            if sm:
+                land_map = {
+                    'LANDWALK': 'any', 'PLAINSWALK': 'Plains', 'ISLANDWALK': 'Island',
+                    'SWAMPWALK': 'Swamp', 'MOUNTAINWALK': 'Mountain', 'FORESTWALK': 'Forest',
+                }
+                am = re.search(r'public boolean applies\([^{]*\{(.*?)\n    \}', body, re.S)
+                applies_body = am.group(1).strip() if am else ''
+                if applies_body == 'return true;':
+                    return {'class': 'BlockLandwalkEffect', 'land': land_map[sm.group(1)]}
+                if 'getAttachedTo()' in applies_body:
+                    return {'class': 'BlockLandwalkEffect', 'land': land_map[sm.group(1)], 'attached': True}
         # "it gains your choice of …": the choice is each ability's rule text
         # (a target description and whether the text has the duration: text only, Argivian Avenger)
         if cls == 'GainsChoiceOfAbilitiesEffect' and len(args) >= 5 and args[0].strip() == 'GainsChoiceOfAbilitiesEffect.TargetType.Source' \

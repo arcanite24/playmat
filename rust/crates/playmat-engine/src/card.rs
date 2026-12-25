@@ -6138,6 +6138,14 @@ pub enum EffectDef {
         #[serde(default)]
         prompt: String,
     },
+    /// `AsThoughEffectType.BLOCK_LANDWALK` / `BLOCK_PLAINSWALK` / `BLOCK_ISLANDWALK` / `BLOCK_SWAMPWALK` /
+    /// `BLOCK_MOUNTAINWALK` / `BLOCK_FORESTWALK`: creatures (or enchanted creature if `attached`) can block creatures
+    /// with the matching landwalk (`land`: `"any"` or basic land subtype) as though they didn't have it
+    BlockLandwalkEffect {
+        land: String,
+        #[serde(default)]
+        attached: bool,
+    },
     /// mill four; you may put a permanent card from among them into your hand; then a Food if you control a
     /// Squirrel or returned one
     CacheGrabEffect {

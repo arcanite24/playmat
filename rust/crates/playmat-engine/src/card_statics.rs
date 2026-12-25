@@ -611,6 +611,9 @@ pub(crate) enum AsThough {
     PlayThen(fn(&Game, &StaticCx, Seat, ObjId, &CardDef) -> Option<PlayWay>, CastThisWayFn),
     /// `BLOCK_DRAGON`: the creature `id` can block Dragons with flying as though it had reach (`FlyingAbility`)
     BlockDragon(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `BLOCK_LANDWALK` / `BLOCK_*WALK`: `blocker` can block creatures with `land` (`Some("Island")` etc., or `None`
+    /// for non-basic landwalk) as though they didn't have it
+    BlockLandwalk(fn(&Game, &StaticCx, ObjId, Option<&str>) -> bool),
     /// `ACTIVATE_AS_INSTANT`: `seat` may activate the ability at `index` of `id` any time they could cast an
     /// instant (Teferi, Master of Time's loyalty abilities)
     ActivateAsInstant(fn(&Game, &StaticCx, Seat, ObjId, usize) -> bool),
@@ -1601,6 +1604,17 @@ pub(crate) fn block_dragon(game: &Game, id: ObjId) -> bool {
     each_static(game, &mut |h, cx, _| {
         if let Hook::AsThough(AsThough::BlockDragon(f)) = h {
             out = out || f(game, cx, id);
+        }
+    });
+    out
+}
+
+/// Whether an as-though handler lets `blocker` ignore landwalk of `land` (`AsThough::BlockLandwalk`)
+pub(crate) fn block_landwalk(game: &Game, blocker: ObjId, land: Option<&str>) -> bool {
+    let mut out = false;
+    each_static(game, &mut |h, cx, _| {
+        if let Hook::AsThough(AsThough::BlockLandwalk(f)) = h {
+            out = out || f(game, cx, blocker, land);
         }
     });
     out

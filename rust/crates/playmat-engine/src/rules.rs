@@ -28272,6 +28272,7 @@ fn apply_each_effect(
             | EffectDef::AbilitiesCostReductionControllerEffect { .. }
             | EffectDef::RestrictionUntapNotMoreThanEffect { .. }
             | EffectDef::PayCostToAttackBlockEffect { until_eot: false, .. }
+            | EffectDef::BlockLandwalkEffect { .. }
             | EffectDef::PetrifiedHamletCostEffect
             | EffectDef::PithingNeedleEffect
             | EffectDef::PhyrexianRevokerEffect
@@ -35993,6 +35994,18 @@ fn tap_as(game: &mut Game, id: ObjId, attacking: bool) {
     }
 }
 
+/// Whether an effect or handler lets `blocker` ignore `land` landwalk (`AsThoughEffectType.BLOCK_*WALK`).
+fn can_block_landwalk(game: &Game, blocker: ObjId, land: Option<&str>) -> bool {
+    game.any_static(|g, src, e| {
+        if let EffectDef::BlockLandwalkEffect { land: kind, attached } = e {
+            let applies = if *attached { g.attached(src) == Some(blocker) } else { true };
+            applies && (kind == "any" || land.is_some_and(|l| kind == l))
+        } else {
+            false
+        }
+    }) || cards::block_landwalk(game, blocker, land)
+}
+
 pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
     if let Some(defender) = game.obj(attacker).attacking {
         if !game.is_ally(defender, game.obj(blocker).controller) {
@@ -36022,17 +36035,19 @@ pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
         ]
         .iter()
         .any(|(walk, land)| {
-            game.has_ability(attacker, walk) && {
+            game.has_ability(attacker, walk) && !can_block_landwalk(game, blocker, Some(land)) && {
                 let defender = game.obj(blocker).controller;
                 game.battlefield.iter().any(|l| game.obj(*l).controller == defender && game.has_subtype(*l, land))
             }
         })
         || game.obj(attacker).def.abilities.iter().any(|a| match a {
             AbilityDef::LandwalkAbility { filter, .. } => {
-                let defender = game.obj(blocker).controller;
-                game.battlefield.iter().any(|l| {
-                    game.obj(*l).controller == defender && game.filter_matches(filter, defender, Some(attacker), *l)
-                })
+                !can_block_landwalk(game, blocker, None) && {
+                    let defender = game.obj(blocker).controller;
+                    game.battlefield.iter().any(|l| {
+                        game.obj(*l).controller == defender && game.filter_matches(filter, defender, Some(attacker), *l)
+                    })
+                }
             }
             _ => false,
         })
