@@ -287,6 +287,12 @@ pub struct Obj {
     pub jade_orb_hexproof: bool,
     /// cast with Domri, Chaos Bringer mana: enters with riot
     pub domri_riot: bool,
+    /// cast with Abstruse Appropriation: colorless mana may be spent as any color
+    pub colorless_as_any_color: bool,
+    /// marked by Gandalf of the Secret Fire: exile with 3 time counters and suspend instead of graveyard on resolution
+    pub gandalf_suspend: bool,
+    /// marked by Mavinda, Students' Advocate: costs {8} more if not targeting a creature you control
+    pub mavinda_cast: bool,
     /// it entered the battlefield by resolving as a spell
     pub cast: bool,
     /// `cast` as it last left the battlefield (an ability of it that resolves later looks back)
@@ -1735,6 +1741,10 @@ pub struct Game {
     pub feral_encounter_combat: Vec<(ObjId, u32, Seat)>,
     /// `CarpetOfFlowersTriggeredAbility`: `(source, source_zcc)` that added mana this turn
     pub carpet_used_this_turn: Vec<(ObjId, u32)>,
+    /// `Suncleanser`: `(source, source_zcc, target_perm, target_zcc)` creature can't have counters put on it
+    pub suncleanser_perms: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `Suncleanser`: `(source, source_zcc, target_seat)` player can't get counters
+    pub suncleanser_players: Vec<(ObjId, u32, Seat)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2225,6 +2235,14 @@ pub struct TurnWatch {
     pub instants_sorceries_cast: i32,
     /// `Dargo`: seats that sacrificed an artifact or creature this turn (one entry per sacrifice)
     pub artifacts_or_creatures_sacrificed: Vec<Seat>,
+    /// `TaleOfKataraAndTophWatcher`: `(creature, zcc)` tapped this turn
+    pub tapped_creatures: Vec<(ObjId, u32)>,
+    /// `ElvishRefuelerWatcher`: seats that activated an exhaust ability this turn
+    pub exhaust_activated: Vec<Seat>,
+    /// `AnheloThePainterWatcher`: seats that cast an instant or sorcery spell this turn
+    pub instant_or_sorcery_cast_by: Vec<Seat>,
+    /// `AdvancingTheSpiritWatcher`: seats that activated a power-up ability this turn
+    pub powerup_activated: Vec<Seat>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2635,6 +2653,8 @@ impl Game {
             gollum_damaged_opponents: Vec::new(),
             feral_encounter_combat: Vec::new(),
             carpet_used_this_turn: Vec::new(),
+            suncleanser_perms: Vec::new(),
+            suncleanser_players: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3167,6 +3187,9 @@ impl Game {
             kicked_discard_mv: 0,
             jade_orb_hexproof: false,
             domri_riot: false,
+            colorless_as_any_color: false,
+            gandalf_suspend: false,
+            mavinda_cast: false,
             cast: false,
             cast_lki: false,
             suspected_lki: false,
@@ -3541,6 +3564,17 @@ impl Game {
             Pred::PowerAtMostSource => {
                 source.is_some_and(|src| self.power_toughness(id).0 <= self.power_toughness(src).0)
             }
+            Pred::ManaValueXPlusOne => {
+                let x = self.checking_item.as_ref().or(self.resolving_item.as_ref()).map_or(0, |i| i.x);
+                (o.def.mana_value() as i32) == x + 1
+            }
+            Pred::TargetsOnlySource => source.is_some_and(|src| {
+                let sz = self.obj(src).zcc;
+                self.stack.iter().rev().find(|st| st.card == id).is_some_and(|st| {
+                    let all: Vec<Target> = st.targets.iter().flatten().copied().collect();
+                    all.len() == 1 && all[0] == Target::Obj(src) && self.obj(src).zcc == sz
+                })
+            }),
             Pred::InCombat => o.attacking.is_some() || !o.blocking.is_empty(),
             Pred::Token { v } => o.token == *v,
             Pred::FaceDown => o.face_down,
@@ -4493,6 +4527,13 @@ impl Game {
                     if let EffectDef::GainAbilityControlledSpellsEffect { ability, filter } = e {
                         if self.filter_matches(filter, seat, Some(*src), id) {
                             push_grant(ability, &mut out);
+                        }
+                    }
+                    if let EffectDef::AnheloGrantCasualtyEffect = e {
+                        if !self.watch.instant_or_sorcery_cast_by.contains(&seat)
+                            && (o.def.is(CardType::Instant) || o.def.is(CardType::Sorcery))
+                        {
+                            push_grant(&AbilityDef::CasualtyAbility { n: 2, rule: "Casualty 2".into() }, &mut out);
                         }
                     }
                     if let EffectDef::GainAbilityFirstSpellEffect { ability, from_exile } = e {
@@ -7084,6 +7125,7 @@ impl Game {
                     .filter(|&s| s != you && !self.player(s).lost)
                     .any(|s| self.battlefield.iter().filter(|&&o| self.obj(o).controller == s).count() == mine)
             }
+            Condition::NotActivatedExhaustThisTurn => !self.watch.exhaust_activated.contains(&you),
             Condition::IsStep { step, only_yours } => {
                 self.step.is_some_and(|st| st.name() == step.as_str()) && (!*only_yours || self.active == Some(you))
             }

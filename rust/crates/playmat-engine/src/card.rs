@@ -777,6 +777,10 @@ pub enum Pred {
     PowerLessThanSource,
     /// `OldManOfTheSeaPredicate`: power less than or equal to the source's
     PowerAtMostSource,
+    /// `SidisiRegentOfTheMireAdjuster`: mana value equal to `item.x + 1`
+    ManaValueXPlusOne,
+    /// `BillPottsPredicate` / `BillPottsAbilityPredicate`: spell or ability targets only source
+    TargetsOnlySource,
     /// attacking or blocking
     InCombat,
     /// face down (`FaceDownPredicate`): a face-down permanent or spell
@@ -2128,6 +2132,24 @@ pub enum Trigger {
     YourMainPhaseCarpet,
     /// `RanarTheEverWatchfulTriggeredAbility`: whenever you exile cards from hand or permanents from battlefield
     RanarExiled,
+    /// `AbolethSpawnTriggeredAbility`: whenever an opponent's creature enters and triggers one of its own abilities
+    OpponentCreatureEntersTriggers,
+    /// `TaleOfKataraAndTophTriggeredAbility`: whenever this creature becomes tapped for the first time on your turn
+    FirstTapOnYourTurn,
+    /// `AragornCompanyLeaderTriggeredAbility`: whenever you put one or more counters on `{this}`
+    CountersPutOnSource,
+    /// `FirebenderAscensionTriggeredAbility`: whenever a creature you control attacking triggers one of its abilities
+    ControlledCreatureAttackTriggers,
+    /// `KharnTheBetrayerTriggeredAbility`: when you lose control of `{this}`
+    LoseControlOfSource,
+    /// `GandalfOfTheSecretFireTriggeredAbility`: whenever you cast an instant/sorcery from hand on opponent's turn
+    CastInstantOrSorceryFromHandOpponentTurn,
+    /// `StruggleForProjectRadCountersTriggeredAbility`: whenever a player attacks you with one or more creatures
+    PlayerAttacksYouWithOneOrMore,
+    /// `SaviorOfOllenbockTriggeredAbility`: whenever `{this}` trains
+    SourceTrains,
+    /// `BreechesBrazenPlundererTriggeredAbility`: whenever one or more Pirates you control deal damage to an opponent
+    PiratesDealDamageToOpponents,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2512,6 +2534,8 @@ pub enum Condition {
     BeforeAttackersDeclared,
     /// `ChaosLordTriggeredAbility`: you control the same number of permanents as an opponent
     EqualPermanentsAsOpponent,
+    /// `ActivatedExhaustCondition`: you haven't activated an exhaust ability this turn
+    NotActivatedExhaustThisTurn,
     /// `IsStepCondition`: current step matches `step` (and active player is you when `only_yours`)
     IsStep {
         step: String,
@@ -3381,6 +3405,10 @@ pub enum CostDef {
     ReturnXSwampsCost,
     /// `WeightOfConscienceTarget`: tap two untapped creatures you control that share a creature type
     TapTwoSharedCreatureTypeCost,
+    /// `RevealVariableBlackCardsFromHandCost` (`Martyr of Bones`): reveal X black cards from hand
+    RevealXBlackCardsFromHandCost,
+    /// `SidisiRegentOfTheMireCost`: announce X and sacrifice another creature you control with mana value X
+    SacrificeOtherCreatureXCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -8378,6 +8406,48 @@ pub enum EffectDef {
     FeralEncounterEffect,
     /// `FeralEncounterDelayedTriggeredAbility`: target controlled creature deals power damage to up to 1 non-controlled creature
     FeralEncounterCombatEffect,
+    /// `GiftOfDoomEffect`: as `{this}` is turned face up, may attach it to a creature
+    AsTurnedFaceUpAttachEffect,
+    /// `LucyMacLeanPositivelyArmedEffect`: target player creates a token copy of entering token; if opponent, you draw 1
+    LucyMacLeanEffect,
+    /// `UnpredictableCycloneReplacementEffect`: cycling draw replacement (exile until share card type, cast free, rest bottom random)
+    UnpredictableCycloneEffect,
+    /// `AdvancingTheSpiritCostEffect`: first power-up ability activated during your turn may cost `{0}`
+    AdvancingTheSpiritCostEffect,
+    /// `AragornCompanyLeaderTriggeredAbility`: put one of `item.counter_name` counter on up to one other target creature
+    AragornCopyCounterEffect,
+    /// `FirebenderAscensionTriggeredAbility`: add quest counter; if 4+, may copy triggering ability
+    FirebenderAscensionEffect,
+    /// `KharnTheBetrayerPreventionEffect`: prevent damage to `{this}` and an opponent of controller's choice gains control
+    KharnPreventionEffect,
+    /// `AbstruseAppropriationEffect`: exile target nonland permanent; castable as long as exiled, colorless mana spends as any color
+    AbstruseAppropriationEffect,
+    /// `GandalfOfTheSecretFireTriggeredAbility`: mark spell to exile with 3 time counters and suspend on resolution
+    GandalfSuspendSpellEffect,
+    /// `MavindaStudentsAdvocateEffect`: target instant/sorcery in your graveyard may be cast this turn (+{8} if not targeting your creature, exile if gy)
+    MavindaEffect,
+    /// `AnheloThePainterGainCausalityEffect`: first instant or sorcery spell you cast each turn has casualty 2
+    AnheloGrantCasualtyEffect,
+    /// `OpalPalaceEntersBattlefieldEffect`: when Opal Palace mana is spent on your commander, enters with +1/+1 counters = commander casts
+    OpalPalaceRiderEffect,
+    /// `StruggleForProjectDrawEffect`: each opponent draws 1, you draw 1 for each drawn
+    StruggleForProjectDrawEffect,
+    /// `StruggleForProjectRadCountersTriggeredAbility`: target player gets `2 * item.x` rad counters
+    GiveRadCountersTwiceXEffect,
+    /// `SaviorOfOllenbockEffect`: exile up to one target creature or creature card from graveyard linked to source
+    SaviorOfOllenbockExileEffect,
+    /// `SaviorOfOllenbockReturnEffect`: put cards exiled with source onto battlefield under owners' control
+    SaviorOfOllenbockReturnEffect,
+    /// `SuncleanserPreventCountersPermanentEffect`: target creature can't have counters put on it while source on battlefield
+    SuncleanserPreventPermanentEffect,
+    /// `SuncleanserRemoveCountersPlayerEffect`: target opponent loses all counters
+    SuncleanserRemovePlayerCountersEffect,
+    /// `SuncleanserPreventCountersPlayerEffect`: target opponent can't get counters while source on battlefield
+    SuncleanserPreventPlayerCountersEffect,
+    /// `ElvishRefuelerEffect`: during your turn while no exhaust activated, may activate exhaust abilities again
+    ElvishRefuelerEffect,
+    /// `BreechesBrazenPlundererTriggeredAbility`: exile top card of damaged opponent's library, playable this turn with any color mana
+    BreechesExileTopEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -10159,6 +10229,8 @@ pub enum AbilityDef {
     /// commander: Java still lets it be activated, and it makes nothing.
     CommanderColorIdentityManaAbility {
         #[serde(default)]
+        cost: Vec<CostDef>,
+        #[serde(default)]
         effects: Vec<EffectDef>,
         #[serde(default)]
         rule: String,
@@ -10657,6 +10729,7 @@ impl AbilityDef {
     pub fn mana_costs(&self) -> &[CostDef] {
         match self {
             AbilityDef::AnyColorManaAbility { cost, .. }
+            | AbilityDef::CommanderColorIdentityManaAbility { cost, .. }
             | AbilityDef::WhiteManaAbility { cost, .. }
             | AbilityDef::BlueManaAbility { cost, .. }
             | AbilityDef::BlackManaAbility { cost, .. }
