@@ -4,7 +4,27 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("TheWarInHeaven.TheWarInHeavenEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("TheWarInHeaven.TheWarInHeavenEffect", apply),
+    Handler::target(
+        "TheWarInHeaven.TheWarInHeavenTarget",
+        "new TargetCardInYourGraveyard(0, 3, StaticFilters.FILTER_CARD_CREATURE, false)",
+        can_target,
+    ),
+];
+
+/// Enforces total mana value 8 or less across the already-chosen targets and `id`.
+fn can_target(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
+    let mut total = game.obj(id).def.mana_value();
+    for t in &game.chosen_before {
+        if let Target::Obj(o) = t {
+            if *o != id {
+                total += game.obj(*o).def.mana_value();
+            }
+        }
+    }
+    total <= 8
+}
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();

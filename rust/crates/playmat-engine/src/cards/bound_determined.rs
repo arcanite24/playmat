@@ -1,9 +1,19 @@
 //! Bound // Determined (Bound): "Sacrifice a creature. Return up to X cards from your graveyard to your hand, where X
 //! is the number of colors that creature was. Exile this card."
+//! Determined: "Other spells you control can't be countered this turn. Draw a card."
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("BoundDetermined.BoundEffect", apply)];
+pub const HANDLERS: &[Handler] = &[
+    Handler::effect("BoundDetermined.BoundEffect", apply),
+    Handler::rule("BoundDetermined.DeterminedEffect", Rule::CantBeCountered(other_your_spell)),
+];
+
+/// Other spells controlled by Determined's controller can't be countered this turn.
+fn other_your_spell(game: &Game, cx: &StaticCx, spell: ObjId) -> bool {
+    spell != cx.source
+        && game.stack.iter().any(|i| i.card == spell && i.ability.is_none() && i.controller == cx.controller)
+}
 
 /// Sacrifices a creature you control, then returns up to X cards from your graveyard to your hand where X is the
 /// sacrificed creature's color count.
