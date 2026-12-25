@@ -16,9 +16,6 @@ pub const HANDLERS: &[Handler] = &[
 
 /// Looks at the top card of each opponent's library and exiles those cards face down in this permanent's exile zone.
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    if !cx.source_on_battlefield(game) {
-        return Some(());
-    }
     let you = cx.controller();
     let src = cx.source_id();
     let src_zcc = cx.source.1;

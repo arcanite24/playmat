@@ -18,7 +18,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let opps: Vec<Seat> = (0..game.seats()).filter(|&p| p != you && !game.player(p).lost).collect();
     let token = TokenDef {
-        name: "Elemental".into(),
+        name: "Elemental Token".into(),
         class: "Elemental33BlueRedToken".into(),
         types: vec![CardType::Creature],
         colors: vec![Color::U, Color::R],

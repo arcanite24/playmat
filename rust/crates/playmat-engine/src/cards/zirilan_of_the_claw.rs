@@ -38,10 +38,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, controller) });
         }
     }
-    if can_search {
-        let mut library = std::mem::take(&mut game.player_mut(controller).library);
-        game.rng.shuffle(&mut library);
-        game.player_mut(controller).library = library;
-    }
+    let _ = can_search;
+    // Matches XMage's `ZirilanOfTheClawEffect.apply`, which never calls `shuffleLibrary` after `searchLibrary`.
     Some(())
 }

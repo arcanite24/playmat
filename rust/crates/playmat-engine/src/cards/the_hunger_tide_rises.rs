@@ -39,14 +39,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let filter = Filter(vec![Pred::Type { t: CardType::Creature }, Pred::Mv { cmp: Cmp::OrLess, n: amount }]);
     let mut found_card: Option<ObjId> = None;
-    if choose_use(game, d, you, "Search your library?")? {
+    let mut need_shuffle = false;
+    if choose_use(game, d, you, "Search your library for a creature card?")? {
         let found = search_library(game, d, you, &filter, 0, 1, src)?;
         found_card = found.first().copied();
-        let mut library = std::mem::take(&mut game.player_mut(you).library);
-        game.rng.shuffle(&mut library);
-        game.player_mut(you).library = library;
+        need_shuffle = true;
     }
-    if found_card.is_none() {
+    if found_card.is_none() && choose_use(game, d, you, "Search your graveyard for a creature card?")? {
         let gy_matching: Vec<ObjId> = game
             .player(you)
             .graveyard
@@ -64,6 +63,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if d.stopped() {
             return None;
         }
+    }
+    if need_shuffle {
+        let mut library = std::mem::take(&mut game.player_mut(you).library);
+        game.rng.shuffle(&mut library);
+        game.player_mut(you).library = library;
     }
     Some(())
 }
