@@ -382,6 +382,7 @@ Agency Outfitter
 Agent 13, Sharon Carter
 Agent Bishop, Man in Black
 Agent Frank Horrigan
+Agent Maria Hill
 Agent Phil Coulson
 Agent Venom
 Agent of Acquisitions
@@ -3096,6 +3097,7 @@ Bontu the Glorified
 Bontu's Last Reckoning
 Bontu's Monument
 Bonus Round
+Booby Trap
 Book Burning
 Book Devourer
 Book of Mazarbul
@@ -3740,6 +3742,7 @@ Calamitous Cave-In
 Calamitous Tide
 Calamity Bearer
 Calamity of Cinders
+Calamity of the Titans
 Calamity's Wake
 Calamity, Galloping Inferno
 Calciderm
@@ -3905,6 +3908,7 @@ Captain Kirk, Boldly Going
 Captain Lannery Storm
 Captain Mar-Vell, Space-Born
 Captain Marvel, Earth's Protector
+Captain Marvel, Shooting Star
 Captain Michael Burnham
 Captain Phasma
 Captain Pike, Fullness of Time
@@ -3996,6 +4000,7 @@ Carrion Wurm
 Carrionette
 Carrot Cake
 Cartel Aristocrat
+Carth the Lion
 Cartographer
 Cartographer's Companion
 Cartographer's Hawk
@@ -4033,6 +4038,7 @@ Cass, Hand of Vengeance
 Cast Away Doubt
 Cast Down
 Cast Out
+Cast Through Time
 Cast into Darkness
 Cast into the Fire
 Castaway's Despair
@@ -4340,6 +4346,7 @@ Chandra, Awakened Inferno
 Chandra, Bold Pyromancer
 Chandra, Chill of Compliance
 Chandra, Dressed to Kill
+Chandra, Fire Artisan
 Chandra, Fire of Kaladesh
 Chandra, Flame's Catalyst
 Chandra, Flame's Fury
@@ -4591,6 +4598,7 @@ Chub Toad
 Chulane, Teller of Tales
 Chupacabra Echo
 Churning Eddy
+Churning Reservoir
 Cid, Freeflier Pilot
 Cid, Timeless Artificer
 Cinder Barrens
@@ -5130,6 +5138,7 @@ Congregation at Dawn
 Conifer Strider
 Conifer Wurm
 Conjured Currency
+Conjurer's Ban
 Conjurer's Bauble
 Conjurer's Closet
 Conjurer's Mantle
@@ -7925,6 +7934,7 @@ Eladamri, Lord of Leaves
 Eland Umbra
 Elanor Gardner
 Elas il-Kor, Sadistic Pilgrim
+Elda, Conjurer of Spectacle
 Elder Arthur Maxson
 Elder Auntie
 Elder Brain
@@ -8022,6 +8032,7 @@ Elfhame Wurm
 Elfsworn Giant
 Elgaud Inquisitor
 Elgaud Shieldmate
+Eligeth, Crossroads Augur
 Eliminate
 Eliminate the Competition
 Eliminate the Impossible
@@ -8734,6 +8745,7 @@ Exiled Doomsayer
 Exit Specialist
 Exocomp
 Exocrine
+Exogorth
 Exorcise
 Exorcist
 Exoskeletal Armor
@@ -8974,6 +8986,7 @@ Falkenrath Pit Fighter
 Falkenrath Reaver
 Falkenrath Torturer
 Fall from Favor
+Fall of Cair Andros
 Fall of Gil-galad
 Fall of the First Civilization
 Fall of the Gavel
@@ -9531,6 +9544,7 @@ Fires of Yavimaya
 Firescreamer
 Fireshrieker
 Fireslinger
+Firesong and Sunspeaker
 Firespitter Whelp
 Firespout
 Firestorm
@@ -9718,6 +9732,7 @@ Fleshless Gladiator
 Fleshmad Steed
 Fleshpulper Giant
 Fleshtaker
+Fleshwrither
 Flexible Waterbender
 Flick a Coin
 Flicker
@@ -10215,6 +10230,7 @@ Fruition
 Fry
 Fuel for the Cause
 Fuel the Flames
+Fugitive Codebreaker
 Fugitive Droid
 Fugitive Druid
 Fugitive Listener
@@ -10683,6 +10699,7 @@ Ghor-Clan Bloodscale
 Ghor-Clan Rampager
 Ghor-Clan Savage
 Ghor-Clan Wrecker
+Ghost Ark
 Ghost Council of Orzhova
 Ghost Hounds
 Ghost Lantern
@@ -10736,6 +10753,7 @@ Ghoulraiser
 Ghouls' Night Out
 Ghoulsteed
 Ghoultree
+Ghyrson Starn, Kelermorph
 Giada, Font of Hope
 Giant Adephage
 Giant Albatross
@@ -10787,6 +10805,7 @@ Gibbering Hyenas
 Gibbering Kami
 Gideon Blackblade
 Gideon of the Trials
+Gideon the Oathless
 Gideon's Avenger
 Gideon's Battle Cry
 Gideon's Company
@@ -10828,6 +10847,7 @@ Gigantic Big Bear
 Gigantiform
 Gigantoad
 Gigantomancer
+Gigantoplasm
 Gigantosaurus
 Gigapede
 Gigastorm Titan
@@ -11588,6 +11608,7 @@ Gray Slaad
 Graypelt Hunter
 Graypelt Refuge
 Grayscaled Gharial
+Graywater's Fixer
 Grazilaxx, Illithid Scholar
 Grazing Gladehart
 Grazing Kelpie
@@ -13107,6 +13128,7 @@ Hutt Palace
 Hyalopterous Lemure
 Hydra Broodmaster
 Hydra Omnivore
+Hydra Trainer
 Hydra's Growth
 Hydradoodle
 Hydraulic Helper
@@ -13753,6 +13775,7 @@ Invasion of Belenon
 Invasion of Dominaria
 Invasion of Eldraine
 Invasion of Ergamon
+Invasion of Fiora
 Invasion of Gobakhan
 Invasion of Ikoria
 Invasion of Innistrad
@@ -14628,6 +14651,7 @@ Keeper of the Cadence
 Keeper of the Dead
 Keeper of the Flame
 Keeper of the Lens
+Keeper of the Light
 Keeper of the Nine Gales
 Keeper of the Quiet Hour
 Keepers of the Faith
@@ -14781,6 +14805,7 @@ Kindred Dominance
 Kindred Judgment
 Kindred Summons
 Kinetic Augur
+Kinetic Ooze
 King Cheetah
 King Crab
 King Darien XLVIII
@@ -15086,6 +15111,7 @@ Krang & Shredder
 Krang, Master Mind
 Krang, Utrom Warlord
 Kranioceros
+Krark's Thumb
 Krark, the Thumbless
 Krark-Clan Engineers
 Krark-Clan Grunt
@@ -15657,6 +15683,7 @@ Lifesmith
 Lifespark Spellbomb
 Lifespinner
 Lifespring Druid
+Lifestream's Blessing
 Lifetap
 Lifted by Clouds
 Light 'Em Up
@@ -17366,6 +17393,7 @@ Mirror of Galadriel
 Mirror of Life Trapping
 Mirror of the Forebears
 Mirror-Mad Phantasm
+Mirror-Shield Hoplite
 Mirror-Sigil Sergeant
 Mirror-Style Master
 Mirrorform
@@ -18099,6 +18127,7 @@ Nahiri's Binding
 Nahiri's Lithoforming
 Nahiri's Machinations
 Nahiri's Resolve
+Nahiri's Sacrifice
 Nahiri's Stoneblades
 Nahiri's Warcrafting
 Nahiri's Wrath
@@ -18472,6 +18501,7 @@ Nightmare Sower
 Nightmare Unmaking
 Nightmare Void
 Nightmare's Thirst
+Nightmares and Daydreams
 Nightmarish End
 Nightpack Ambusher
 Nightscape Apprentice
@@ -18713,6 +18743,7 @@ Nucklavee
 Nuclear Fallout
 Nuisance Engine
 Nuka-Cola Vending Machine
+Nuka-Nuke Launcher
 Null Brooch
 Null Caller
 Null Chamber
@@ -19537,6 +19568,7 @@ Paradise Mantle
 Paradise Plume
 Paradox Engine
 Paradox Gardens
+Paradox Haze
 Paradox Shaper
 Paradox Surveyor
 Paradox Zone
@@ -19869,6 +19901,7 @@ Pharika's Cure
 Pharika's Disciple
 Pharika's Libation
 Pharika's Mender
+Pharika's Spawn
 Pharika, God of Affliction
 Phase Dolphin
 Phelddagrif
@@ -21657,6 +21690,7 @@ Regal Unicorn
 Regathan Firecat
 Regenerate
 Regeneration
+Regenerations Restored
 Regenesis
 Regent's Authority
 Regisaur Alpha
@@ -21681,6 +21715,7 @@ Reinterpret
 Reiterating Bolt
 Reito Lantern
 Reito Sentinel
+Reiver Demon
 Reject
 Reject Imperfection
 Rejoin the Fight
@@ -22610,6 +22645,7 @@ Ruinous Minotaur
 Ruinous Path
 Ruinous Rampage
 Ruinous Ultimatum
+Ruinous Waterbending
 Ruins Recluse
 Ruins of Oran-Rief
 Ruins of Trokair
@@ -22664,6 +22700,7 @@ Rune-Brand Juggler
 Rune-Cervin Rider
 Rune-Scarred Demon
 Rune-Sealed Wall
+Rune-Tail, Kitsune Ascendant
 Runeboggle
 Runebound Wolf
 Runechanter's Pike
@@ -23664,6 +23701,7 @@ Seize the Secrets
 Seize the Soul
 Seize the Spoils
 Seize the Spotlight
+Seize the Storm
 Seized from Slumber
 Seizures
 Sejiri Merfolk
@@ -25656,6 +25694,7 @@ Spinneret and Spiderling
 Spinning Darkness
 Spinning Wheel
 Spinning Wheel Kick
+Spiny Starfish
 Spiral into Solitude
 Spiraling Duelist
 Spiraling Embers
@@ -27009,6 +27048,7 @@ Syr Gwyn, Hero of Ashvale
 Syr Konrad, the Grim
 Syr Vondam, Sunstar Exemplar
 Syr Vondam, the Lucent
+Syrix, Carrier of the Flame
 Systems Override
 Sythis, Harvest's Hand
 Szadek, Lord of Secrets
@@ -27753,6 +27793,7 @@ The Frightful Four
 The Fugitive Doctor
 The Gaffer
 The Ghoul, Gunslinger
+The Girl in the Fireplace
 The Gitrog Monster
 The Gitrog, Ravenous Ride
 The Gold Saucer
@@ -27817,6 +27858,7 @@ The Meep
 The Mending of Dominaria
 The Mightstone and Weakstone
 The Mighty Thor, Jane Foster
+The Millennium Calendar
 The Mimeoplasm
 The Mind Stone
 The Mindskinner
@@ -30208,6 +30250,7 @@ Viscerid Deepwalker
 Viscerid Drone
 Viscid Lemures
 Viseling
+Vish Kal, Blood Arbiter
 Vishgraz, the Doomhive
 Vision Charm
 Vision Quest
@@ -30398,6 +30441,7 @@ Voq, Torchbearer
 Voracious Bibliophile
 Voracious Brood
 Voracious Cobra
+Voracious Dragon
 Voracious Fell Beast
 Voracious Greatshark
 Voracious Hatchling
@@ -31303,6 +31347,7 @@ Winternight Stories
 Winterthorn Blessing
 Wipe Away
 Wipe Clean
+Wire Surgeons
 Wirecat
 Wirefly Hive
 Wiretapping
@@ -31371,6 +31416,7 @@ Withering Curse
 Withering Gaze
 Withering Hex
 Withering Torment
+Withering Wisps
 Witherscale Wurm
 Within Range
 Without Weakness
@@ -31471,6 +31517,7 @@ Woodwork Prodigy
 Woodwraith Corrupter
 Woodwraith Strangler
 Wookiee Bounty Hunter
+Wookiee Mystic
 Wookiee Raidleader
 Woolly Loxodon
 Woolly Mammoths
