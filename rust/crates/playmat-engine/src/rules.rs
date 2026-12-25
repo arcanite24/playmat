@@ -17222,7 +17222,7 @@ fn singleton_keyword(a: &AbilityDef) -> bool {
             | AbilityDef::ShadowAbility
             | AbilityDef::HorsemanshipAbility
             | AbilityDef::SpaceflightAbility
-            | AbilityDef::PartnerAbility
+            | AbilityDef::PartnerAbility { .. }
             | AbilityDef::FlankingAbility
             | AbilityDef::IntimidateAbility
             | AbilityDef::VigilanceAbility
@@ -35454,7 +35454,7 @@ fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>
             }
         }
     }
-    out.extend(cards::attack_taxes(game, id, defender, pw));
+    out.extend(cards::card_attack_taxes(game, id, defender, pw));
     out
 }
 
@@ -35642,7 +35642,7 @@ fn block_taxes(game: &Game, blocker: ObjId, attacker: Option<ObjId>) -> Vec<card
             }
         }
     }
-    out.extend(cards::block_taxes(game, blocker, attacker));
+    out.extend(cards::card_block_taxes(game, blocker, attacker));
     out
 }
 

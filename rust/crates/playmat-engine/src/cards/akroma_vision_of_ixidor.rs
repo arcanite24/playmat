@@ -18,8 +18,18 @@ const UNIT_KEYWORDS: &[AbilityDef] = &[
     AbilityDef::ReachAbility,
     AbilityDef::TrampleAbility,
     AbilityDef::VigilanceAbility,
-    AbilityDef::PartnerAbility,
 ];
+
+/// Returns true if `id` has any partner variant ability.
+fn has_any_partner(game: &Game, id: ObjId) -> bool {
+    let o = game.obj(id);
+    if o.def.abilities.iter().any(|a| matches!(a, AbilityDef::PartnerAbility { .. })) {
+        return true;
+    }
+    game.grants
+        .iter()
+        .any(|g| g.target == id && g.zcc == o.zcc && matches!(g.ability, AbilityDef::PartnerAbility { .. }))
+}
 
 /// Returns true if `id` has hexproof or any hexproof-from variant.
 fn has_any_hexproof(game: &Game, id: ObjId) -> bool {
@@ -30,9 +40,9 @@ fn has_any_hexproof(game: &Game, id: ObjId) -> bool {
     if o.def.abilities.iter().any(|a| matches!(a, AbilityDef::HexproofFromAbility { .. })) {
         return true;
     }
-    game.grants.iter().any(|g| {
-        g.target == id && g.zcc == o.zcc && matches!(g.ability, AbilityDef::HexproofFromAbility { .. })
-    })
+    game.grants
+        .iter()
+        .any(|g| g.target == id && g.zcc == o.zcc && matches!(g.ability, AbilityDef::HexproofFromAbility { .. }))
 }
 
 /// Returns true if `id` has any protection ability (printed, granted, or from an active battlefield static).
@@ -55,9 +65,7 @@ fn has_any_protection(game: &Game, id: ObjId) -> bool {
         let ctrl = s.controller;
         s.def.abilities.iter().any(|a| match a {
             AbilityDef::SimpleStaticAbility { effects, graveyard: false, .. } => effects.iter().any(|e| match e {
-                EffectDef::GainAbilityAllEffect { ability, filter, .. }
-                    if is_prot(ability) =>
-                {
+                EffectDef::GainAbilityAllEffect { ability, filter, .. } if is_prot(ability) => {
                     game.filter_matches(filter, ctrl, Some(src), id)
                 }
                 EffectDef::GainAbilityAttachedEffect { ability, .. }
@@ -93,6 +101,9 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             count += 1;
         }
         if has_any_protection(game, creature) {
+            count += 1;
+        }
+        if has_any_partner(game, creature) {
             count += 1;
         }
         if count > 0 {

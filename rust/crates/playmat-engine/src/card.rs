@@ -7685,7 +7685,10 @@ pub enum AbilityDef {
     /// while this spell is on the stack, players can't cast spells or activate non-mana abilities (`SplitSecondAbility`)
     SplitSecondAbility,
     /// commander marker keyword (`PartnerAbility`)
-    PartnerAbility,
+    PartnerAbility {
+        #[serde(default)]
+        rule: String,
+    },
     /// commander deckbuilding marker (`RulebreakerAbility`)
     RulebreakerAbility {
         #[serde(default)]

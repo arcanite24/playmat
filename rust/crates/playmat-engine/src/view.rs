@@ -1137,7 +1137,7 @@ fn ability_rule(a: &crate::card::AbilityDef) -> Option<String> {
             A::HorsemanshipAbility => "Horsemanship",
             A::SpaceflightAbility => "Spaceflight",
             A::SplitSecondAbility => "Split second",
-            A::PartnerAbility => "Partner",
+            A::PartnerAbility { .. } => "Partner",
             A::FlankingAbility => "Flanking",
             A::DefenderAbility => "Defender",
             A::MenaceAbility => "Menace",

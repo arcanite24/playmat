@@ -2134,7 +2134,7 @@ pub(crate) fn untap_limits(game: &Game, seat: Seat) -> Vec<(ObjId, usize, crate:
 }
 
 /// All `Rule::AttackTax` costs applying to `attacker` attacking `defender` (or planeswalker `pw`)
-pub(crate) fn attack_taxes(
+pub(crate) fn card_attack_taxes(
     game: &Game,
     attacker: ObjId,
     defender: Seat,
@@ -2154,7 +2154,7 @@ pub(crate) fn attack_taxes(
 }
 
 /// All `Rule::BlockTax` costs applying to `blocker` blocking `attacker`
-pub(crate) fn block_taxes(game: &Game, blocker: ObjId, attacker: Option<ObjId>) -> Vec<AttackBlockTax> {
+pub(crate) fn card_block_taxes(game: &Game, blocker: ObjId, attacker: Option<ObjId>) -> Vec<AttackBlockTax> {
     let mut out = Vec::new();
     each_static(game, &mut |h, cx, _| {
         for r in rule_parts(h) {
