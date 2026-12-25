@@ -1254,7 +1254,13 @@ def predicate(text, subtypes):
     if text == 'new EldaFirstCastCreatureSpellPredicate()':
         return {'p': 'first_nonlegendary_creature_spell_this_turn'}
     if text == 'CaptainNghathrodWatcher::checkCard':
-        return {'p': 'put_into_gy_from_library_this_turn'}
+        return {
+            'p': 'and',
+            'xs': [
+                {'p': 'or', 'xs': [type_pred('CREATURE'), type_pred('ARTIFACT')]},
+                {'p': 'put_into_gy_from_library_this_turn'},
+            ],
+        }
     if text == 'GhostOfRamirezDePietroPredicate.instance':
         return {'p': 'discarded_or_milled_this_turn'}
     if text == 'TheLordOfPainPredicate.instance':
@@ -6582,7 +6588,7 @@ class Translator:
                 return {
                     'class': 'CreateNextEndStepDelayedEffect',
                     'effects': [{'class': 'DestroySourceEffect'}],
-                    'rule': 'Destroy {this} at the beginning of the next end step.',
+                    'rule': 'Destroy {this} at the beginning of the next end step',
                 }
             if inner0 == 'new ApheliaViperWhispererTriggeredAbility()':
                 return {
@@ -6878,9 +6884,10 @@ class Translator:
                 elif aargs:
                     amt = None
                 if amt is not None:
+                    words = {1: 'an', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten'}
                     out = {'class': 'CreateNextCreatureSpellDelayedEffect', 'amount': amt,
                            'rule': 'When you next cast a creature spell this turn, that creature enters with %s additional +1/+1 counter%s on it.' % (
-                               'an' if amt == 1 else str(amt), '' if amt == 1 else 's')}
+                               words.get(amt, str(amt)), '' if amt == 1 else 's')}
                     if filt:
                         out['filter'] = filt
                     return out
@@ -15681,7 +15688,8 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             filt = t.filter(m.group(1))
             eff = {'class': 'SpellManaSourceFilterEffect', 'filter': filt}
             if added and added[-1].get('class') == 'SimpleStaticAbility':
-                added[-1].setdefault('effects', []).append(eff)
+                if eff not in added[-1].setdefault('effects', []):
+                    added[-1]['effects'].append(eff)
             else:
                 added.append({'class': 'SimpleStaticAbility', 'java': 'SimpleStaticAbility',
                               'effects': [eff], 'graveyard': True, 'rule': ''})

@@ -1916,6 +1916,7 @@ fn end_step(game: &mut Game, step: Step) {
                 p.mana_pool.colorless += lost;
             }
         }
+        p.sync_pool_units();
     }
     if !game.effect_mana.is_empty()
         && game.players.iter().all(|p| p.conditional_pool.iter().all(|(_, _, idx)| *idx < EFFECT_MANA))
@@ -5302,9 +5303,10 @@ fn can_activate_gy_mana(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef) -> b
     ok
 }
 
-/// Untapped permanents with a mana ability their controller can activate, and those abilities.
-fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities)> {
-    let source_filter = game.paying_for.get().filter(|&s| s != ANY_SPELL && !game.paying_ability.get()).and_then(|s| {
+/// Active mana-source filter for the spell currently being paid for (`Imperiosaur`, `Myr Superion`,
+/// `Hogaak`, `Security Rhox`).
+fn spell_mana_source_filter(game: &Game) -> Option<(ObjId, &crate::card::Filter)> {
+    game.paying_for.get().filter(|&s| s != ANY_SPELL && !game.paying_ability.get()).and_then(|s| {
         let obj = game.obj(s);
         obj.def.abilities.iter().find_map(|a| match a {
             AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().find_map(|e| {
@@ -5325,7 +5327,31 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             }
             _ => None,
         })
-    });
+    })
+}
+
+/// Whether a floating mana pool unit `(kind, snow, treasure)` with `pool_source_flags` satisfies a
+/// spell's mana-source filter. Special-payment mana (Delve/Improvise/Convoke, bit 32) always passes.
+fn pool_unit_matches_filter(u: (u8, bool, bool), fl: u8, filter: &crate::card::Filter) -> bool {
+    if (fl & 32) != 0 {
+        return true;
+    }
+    filter.0.iter().all(|p| match p {
+        crate::card::Pred::Type { t: CardType::Land } => (fl & 16) != 0 || (fl & 64) != 0,
+        crate::card::Pred::Supertype { s } if s == "BASIC" => (fl & 16) != 0,
+        crate::card::Pred::Type { t: CardType::Creature } => (fl & 8) != 0,
+        crate::card::Pred::Type { t: CardType::Artifact } => (fl & 4) != 0,
+        crate::card::Pred::Subtype { s } if s == "Treasure" => u.2,
+        crate::card::Pred::Subtype { s } if s == "Desert" => (fl & 1) != 0,
+        crate::card::Pred::Subtype { s } if s == "Cave" => (fl & 2) != 0,
+        // Hogaak (`Mv < -1`) and any other predicate cannot be satisfied by normal pool mana.
+        _ => false,
+    })
+}
+
+/// Untapped permanents with a mana ability their controller can activate, and those abilities.
+fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities)> {
+    let source_filter = spell_mana_source_filter(game);
     let mut out = Vec::new();
     for id in game.battlefield.iter() {
         let o = game.obj(*id);
@@ -5375,12 +5401,18 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                             + usize::from(game.filter_matches(filter, seat, Some(*id), *id))
                             >= *amount
                     }
-                    CostDef::PayLifeCost { amount } => game.player(seat).life >= *amount,
+                    CostDef::PayLifeCost { amount } => {
+                        game.player(seat).life >= *amount && (*amount <= 0 || !cant_pay_life_for_mana_cost(game))
+                    }
                     CostDef::PayLifeDynamicCost { amount } => {
-                        game.player(seat).life >= game.value(amount, seat, *id, 0).max(0)
+                        let n = game.value(amount, seat, *id, 0).max(0);
+                        game.player(seat).life >= n && (n == 0 || !cant_pay_life_for_mana_cost(game))
                     }
                     CostDef::PayEnergyCost { amount } => energy(game, seat) >= *amount,
                     CostDef::RemoveXCountersSourceCost { counter, min } => game.obj(*id).counter(counter) >= *min,
+                    CostDef::SacrificeSourceCost => {
+                        !cant_be_sacrificed(game, *id) && !cant_sacrifice_for_mana_cost(game, *id)
+                    }
                     CostDef::SacrificeTargetCost { .. }
                     | CostDef::DiscardCardCost { .. }
                     | CostDef::RemoveCountersSourceCost { .. }
@@ -6193,13 +6225,31 @@ fn mana_options(
         }
     }
     let pool = game.player(seat).mana_pool;
-    for c in Color::ALL {
-        for _ in 0..pool.colored[c.index()] {
-            options.push(vec![Mana::of(c, 1)]);
+    if let Some((_, filt)) = spell_mana_source_filter(game) {
+        let p = game.player(seat);
+        let mut cap =
+            [pool.colored[0], pool.colored[1], pool.colored[2], pool.colored[3], pool.colored[4], pool.colorless];
+        for (idx, u) in p.pool_units.iter().enumerate() {
+            let k = u.0 as usize;
+            if k >= 6 || cap[k] == 0 {
+                continue;
+            }
+            let fl = p.pool_source_flags.get(idx).copied().unwrap_or(0);
+            if pool_unit_matches_filter(*u, fl, filt) {
+                cap[k] -= 1;
+                let m = if k < 5 { Mana::of(Color::ALL[k], 1) } else { Mana { colorless: 1, ..Mana::default() } };
+                options.push(vec![m]);
+            }
         }
-    }
-    for _ in 0..pool.colorless {
-        options.push(vec![Mana { colorless: 1, ..Mana::default() }]);
+    } else {
+        for c in Color::ALL {
+            for _ in 0..pool.colored[c.index()] {
+                options.push(vec![Mana::of(c, 1)]);
+            }
+        }
+        for _ in 0..pool.colorless {
+            options.push(vec![Mana { colorless: 1, ..Mana::default() }]);
+        }
     }
     (options, devotions)
 }
@@ -15817,10 +15867,25 @@ fn cant_pay_life_for_cost(game: &Game) -> bool {
     game.any_static(|_, _, e| matches!(e, EffectDef::CantPayLifeOrSacrificeEffect { .. }))
 }
 
+/// Checks `CantPayLifeOrSacrificeAbility` statics that also apply to mana abilities (`!non_mana_only`).
+fn cant_pay_life_for_mana_cost(game: &Game) -> bool {
+    game.any_static(|_, _, e| matches!(e, EffectDef::CantPayLifeOrSacrificeEffect { non_mana_only: false, .. }))
+}
+
 /// Checks `CantPayLifeOrSacrificeAbility` statics preventing sacrificing `id` for a cost.
 fn cant_sacrifice_for_cost(game: &Game, id: ObjId) -> bool {
     game.any_static(|g, src, e| match e {
         EffectDef::CantPayLifeOrSacrificeEffect { sacrifice_filter: Some(f), .. } => {
+            g.filter_matches(f, g.obj(src).controller, Some(src), id)
+        }
+        _ => false,
+    })
+}
+
+/// Checks `CantPayLifeOrSacrificeAbility` statics preventing sacrificing `id` for a mana ability (`!non_mana_only`).
+fn cant_sacrifice_for_mana_cost(game: &Game, id: ObjId) -> bool {
+    game.any_static(|g, src, e| match e {
+        EffectDef::CantPayLifeOrSacrificeEffect { non_mana_only: false, sacrifice_filter: Some(f) } => {
             g.filter_matches(f, g.obj(src).controller, Some(src), id)
         }
         _ => false,
@@ -16449,7 +16514,11 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                         let spendable = mana_sources_with_kinds(game, seat)
                             .iter()
                             .any(|(s, a)| *s == id && a.iter().any(|(j, _, _)| *j == i));
-                        if !spendable {
+                        let is_conditional = matches!(
+                            game.obj(id).def.abilities.get(i),
+                            Some(AbilityDef::ConditionalManaAbility { .. })
+                        );
+                        if !spendable && is_conditional {
                             // tapped for mana this payment can't use: it stays in the pool for one that can (its
                             // life paid too, and its mana cost; Lord of the Forsaken's "Pay 1 life" doesn't tap it)
                             let ability = game.obj(id).def.abilities[i].clone();
@@ -16882,11 +16951,7 @@ fn special_mana_payment(
         _ => return Some(false),
     };
     let add = |game: &mut Game, m: Mana| {
-        let p = game.player_mut(seat);
-        for c in 0..5 {
-            p.mana_pool.colored[c] += m.colored[c];
-        }
-        p.mana_pool.colorless += m.colorless;
+        game.player_mut(seat).add_pool_mana_flagged(m, false, false, 1 << 5);
     };
     match spell_abilities(game, spell)[k] {
         AbilityDef::DelveAbility => {
@@ -17444,7 +17509,9 @@ fn activate_mana_paying(
     let source_flags = u8::from(game.has_subtype(id, "Desert"))
         | (u8::from(game.has_subtype(id, "Cave")) << 1)
         | (u8::from(game.has_type(id, CardType::Artifact)) << 2)
-        | (u8::from(game.has_type(id, CardType::Creature)) << 3);
+        | (u8::from(game.has_type(id, CardType::Creature)) << 3)
+        | (u8::from(game.has_type(id, CardType::Land) && game.has_supertype(id, "BASIC")) << 4)
+        | (u8::from(game.has_type(id, CardType::Land)) << 6);
     game.player_mut(seat).add_pool_mana_flagged(m, snow, treasure, source_flags);
     let extra = tap_for_mana_extra(game, seat, id, &[m], taps);
     if taps {
@@ -17786,6 +17853,7 @@ fn pay_from_pool(
         // (all of the pool pays, what was there before too)
         *stock = Mana::default();
     }
+    let source_filter = spell_mana_source_filter(game).map(|(sp, f)| (sp, f.clone()));
     let mut conditional = std::mem::take(&mut game.player_mut(seat).conditional_pool);
     let mut tally = [0u32; 6];
     // the mana a Treasure made among it (`ManaPaidSourceWatcher`)
@@ -17799,6 +17867,12 @@ fn pay_from_pool(
     // `snow`: a snow symbol's source filter, only mana a snow permanent made pays it
     let mut spend = |pool: &mut Mana, stock: &mut Mana, unlocked: &mut Mana, k: usize, want: u32, snow: bool| -> u32 {
         let mut paid = 0;
+        let unit_ok = |idx: usize, u: (u8, bool, bool), fls: &[u8]| -> bool {
+            (!snow || u.1)
+                && source_filter
+                    .as_ref()
+                    .is_none_or(|(_, f)| pool_unit_matches_filter(u, fls.get(idx).copied().unwrap_or(0), f))
+        };
         while paid < want {
             // (`ManaPool.pay`: with automatic payment off, only an unlocked type pays)
             let fresh = !manual && ((0..6).any(|k| *kind(pool, k) > *kind(stock, k)) || *fresh_conditional > 0);
@@ -17811,6 +17885,9 @@ fn pay_from_pool(
                         (if k < 5 { m.colored[k] } else { m.colorless }) > 0
                             && conditional_usable(game, seat, *src, *j)
                             && (!snow || game.is_snow(*src))
+                            && source_filter
+                                .as_ref()
+                                .is_none_or(|(sp, f)| game.filter_matches(f, seat, Some(*sp), *src))
                     })
                 })
                 .flatten();
@@ -17822,9 +17899,13 @@ fn pay_from_pool(
                 .enumerate()
                 .filter(|(_, u)| u.0 as usize == k)
                 .skip(stale)
-                .find(|(_, u)| !snow || u.1)
+                .find(|(i, u)| unit_ok(*i, **u, &source_flags))
                 .map(|(i, _)| i);
-            let any_unit = units.iter().position(|u| u.0 as usize == k && (!snow || u.1));
+            let any_unit = units
+                .iter()
+                .enumerate()
+                .find(|(i, u)| u.0 as usize == k && unit_ok(*i, **u, &source_flags))
+                .map(|(i, _)| i);
             if let Some(c) = usable {
                 // one mana of it (Sunken Citadel's two are one entry; one of any color is all of them)
                 // Cormela's {U}{B}{R} is three mana, each spent on its own (`ConditionalManaAbility` with `mana`)
@@ -17870,7 +17951,7 @@ fn pay_from_pool(
                         snow_colors_paid[k] += 1;
                     }
                 }
-            } else if fresh && (!snow || fresh_unit.is_some()) && *kind(pool, k) > *kind(stock, k) {
+            } else if fresh && fresh_unit.is_some() && *kind(pool, k) > *kind(stock, k) {
                 *kind(pool, k) -= 1;
                 if let Some(u) = fresh_unit {
                     let unit = units.remove(u);
@@ -17885,7 +17966,7 @@ fn pay_from_pool(
                     }
                     treasure += u32::from(unit.2);
                 }
-            } else if (!snow || any_unit.is_some()) && *kind(unlocked, k) > 0 && *kind(pool, k) > 0 {
+            } else if any_unit.is_some() && *kind(unlocked, k) > 0 && *kind(pool, k) > 0 {
                 *kind(unlocked, k) -= 1;
                 *kind(stock, k) = kind(stock, k).saturating_sub(1);
                 *kind(pool, k) -= 1;
@@ -25442,6 +25523,12 @@ fn apply_each_effect(
             EffectDef::SerumPowderReplaceEffect
             | EffectDef::TorrentOfLavaStaticEffect
             | EffectDef::LoyaltyAbilitiesTwiceSourceEffect => {}
+            EffectDef::PreventNextDamageFromSourceToSourceEffect { from_id, from_zcc, amount } => {
+                if *amount > 0 && game.obj(source.0).zone == Zone::Battlefield && game.obj(source.0).zcc == source.1 {
+                    let turn = game.turn;
+                    game.prevent_next_n_from_to.push((ObjId(*from_id), *from_zcc, source.0, source.1, *amount, turn));
+                }
+            }
             EffectDef::VoltageSurgeEffect => {
                 let dmg = if !item.sacrificed.is_empty() { 4 } else { 2 };
                 if let Some(tg) = target {
@@ -40633,6 +40720,31 @@ fn deal_damage_with<'a>(
         }
     }
     if !unpreventable {
+        if let Target::Obj(o) = to {
+            if !game.prevent_next_n_from_to.is_empty() {
+                let (src_zcc, o_zcc, turn) = (game.obj(source).zcc, game.obj(o).zcc, game.turn);
+                for entry in &mut game.prevent_next_n_from_to {
+                    if amount <= 0 {
+                        break;
+                    }
+                    if entry.0 == source
+                        && entry.1 == src_zcc
+                        && entry.2 == o
+                        && entry.3 == o_zcc
+                        && entry.5 == turn
+                        && entry.4 > 0
+                    {
+                        let used = amount.min(entry.4);
+                        amount -= used;
+                        entry.4 -= used;
+                    }
+                }
+                game.prevent_next_n_from_to.retain(|e| e.4 > 0 && e.5 == turn);
+                if amount <= 0 {
+                    return 0;
+                }
+            }
+        }
         let before_prev = amount;
         amount = prevented(game, source, to, amount, combat);
         if before_prev > amount {
@@ -44814,6 +44926,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.base_pt_sets.retain(|b| !b.until_eot);
     game.prevent_to_target.clear();
     game.prevent_next_from_chosen_to.clear();
+    game.prevent_next_n_from_to.clear();
     game.eot_spell_reductions.clear();
     game.redirect_from_source.clear();
     game.next_spell_grants.clear();

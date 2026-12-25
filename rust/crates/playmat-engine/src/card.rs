@@ -7539,6 +7539,12 @@ pub enum EffectDef {
     SerumPowderReplaceEffect,
     /// `TorrentOfLavaGainAbilityEffect`: while on stack, creatures have `{T}: prevent 1 damage from this spell`
     TorrentOfLavaStaticEffect,
+    /// `TorrentOfLavaPreventionEffect`: prevent the next `amount` damage dealt to `{this}` by `(from_id, from_zcc)` this turn
+    PreventNextDamageFromSourceToSourceEffect {
+        from_id: u32,
+        from_zcc: u32,
+        amount: i32,
+    },
     /// `UrzaPlaneswalkerEffect`: activate loyalty abilities of this permanent twice each turn
     LoyaltyAbilitiesTwiceSourceEffect,
     /// `VoltageSurgeEffect`: deal 2 damage to target, or 4 if additional sacrifice cost was paid

@@ -709,7 +709,8 @@ pub struct Player {
     /// source a snow symbol's filter checks. Kept in line with `mana_pool` by `sync_pool_units`
     /// (and, third, whether a Treasure made it: `ManaPaidSourceWatcher`'s treasure count)
     pub pool_units: Vec<(u8, bool, bool)>,
-    /// parallel source-type bitmask per unit in `pool_units`: 1=Desert, 2=Cave, 4=Artifact, 8=Creature
+    /// parallel source-type bitmask per unit in `pool_units`:
+    /// 1=Desert, 2=Cave, 4=Artifact, 8=Creature, 16=BasicLand, 32=SpecialPayment, 64=Land
     pub pool_source_flags: Vec<u8>,
     /// how much of the pool's {R} lasts until end of combat (firebending)
     pub combat_red: u32,
@@ -1628,6 +1629,9 @@ pub struct Game {
     /// `PreventNextDamageFromChosenSourceToTargetEffect`: `(src, src_zcc, target, target_zcc, only_combat, turn)`
     #[allow(clippy::type_complexity)]
     pub prevent_next_from_chosen_to: Vec<(ObjId, u32, Target, u32, bool, u32)>,
+    /// `PreventNextDamageFromSourceToSourceEffect` (`Torrent of Lava`): `(src, src_zcc, target, target_zcc, remaining, turn)`
+    #[allow(clippy::type_complexity)]
+    pub prevent_next_n_from_to: Vec<(ObjId, u32, ObjId, u32, i32, u32)>,
     /// `SkipNextTurnSourceEffect`: seats whose next turn is skipped (one entry per turn)
     pub skip_turns: Vec<Seat>,
     /// `SkipCombatStepEffect`: `(seat, end_of_turn)` whose next combat phase is skipped
@@ -2469,6 +2473,7 @@ impl Game {
             prevent_all_from: Vec::new(),
             prevent_next_from_chosen: Vec::new(),
             prevent_next_from_chosen_to: Vec::new(),
+            prevent_next_n_from_to: Vec::new(),
             skip_turns: Vec::new(),
             skip_combat: Vec::new(),
             flash_eot: Vec::new(),
@@ -4512,6 +4517,44 @@ impl Game {
                                 }
                             }
                         }
+                    }
+                }
+            }
+            Zone::Battlefield => {
+                if self.has_type(id, CardType::Creature) {
+                    let lost_at = self.abilities_lost_at(id);
+                    for item in self.stack.iter() {
+                        if item.ability.is_some() || item.delayed.is_some() {
+                            continue;
+                        }
+                        let s = self.obj(item.card);
+                        let has_torrent = s.def.abilities.iter().any(|a| match a {
+                            AbilityDef::SimpleStaticAbility { effects, .. } => {
+                                effects.iter().any(|e| matches!(e, EffectDef::TorrentOfLavaStaticEffect))
+                            }
+                            _ => false,
+                        });
+                        if !has_torrent || lost_at.is_some_and(|at| self.static_at(item.card) < at) {
+                            continue;
+                        }
+                        out.push(AbilityDef::SimpleActivatedAbility {
+                            effects: vec![EffectDef::PreventNextDamageFromSourceToSourceEffect {
+                                from_id: item.card.0,
+                                from_zcc: s.zcc,
+                                amount: 1,
+                            }],
+                            cost: vec![crate::card::CostDef::TapSourceCost],
+                            targets: Vec::new(),
+                            rule: format!(
+                                "{{T}}: Prevent the next 1 damage that would be dealt to {{this}} by {} this turn.",
+                                s.def.name
+                            ),
+                            min_x: 0,
+                            cant_be_copied: false,
+                            modes: Vec::new(),
+                            mode_count: None,
+                            may_activate: None,
+                        });
                     }
                 }
             }
