@@ -25,7 +25,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     if !created.is_empty() {
         let delayed = Delayed {
-            rule: "At the beginning of the next end step, sacrifice them.".into(),
+            rule: "At the beginning of the next end step, sacrifice the token copies.".into(),
             sacrifice: created,
             warp_exile: Vec::new(),
             effects: Vec::new(),
