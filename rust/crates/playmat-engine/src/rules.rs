@@ -9305,7 +9305,7 @@ fn choose_ability_modes(
         count.max
     };
     let is_random =
-        count.random || count.random_unless.as_ref().is_some_and(|cond| !game.condition_holds(Some(cond), seat, src));
+        count.random || count.random_unless.as_deref().is_some_and(|cond| !game.condition_holds(Some(cond), seat, src));
     if unused.is_empty() {
         // (nothing asked)
     } else if is_random {

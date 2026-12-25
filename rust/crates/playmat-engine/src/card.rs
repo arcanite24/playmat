@@ -6455,7 +6455,7 @@ pub struct ModeCount {
     pub random: bool,
     /// `getModes().setRandom(cond)`: choose a legal mode at random unless `cond` holds (`Typhoid Mary`)
     #[serde(default)]
-    pub random_unless: Option<Condition>,
+    pub random_unless: Option<Box<Condition>>,
     /// `getModes().setMoreCondition(n, cond)`: when `more_condition` holds, max modes increases to `more_max`
     #[serde(default)]
     pub more_max: Option<usize>,
