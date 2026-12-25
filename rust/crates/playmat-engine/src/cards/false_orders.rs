@@ -50,13 +50,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if attackers.is_empty() {
         return Some(());
     }
-    // `FalseOrders.java` calls `controller.chooseTarget(outcome, target, source, game)` directly, bypassing
-    // `TargetImpl.tryToAutoChoose`.
-    let prev = game.player(you).auto_target_off;
-    game.player_mut(you).auto_target_off = true;
-    let chosen = choose_cards(game, d, you, &attackers, &attackers, 1, 1, "an attacking creature to block");
-    game.player_mut(you).auto_target_off = prev;
-    let chosen = chosen?;
+    let rule = item_rule(game, cx.item);
+    let chosen = choose_cards(game, d, you, &attackers, &attackers, 1, 1, &rule)?;
     if let Some(&atk) = chosen.first() {
         if game.obj(atk).zone == Zone::Battlefield && game.obj(blocker).zone == Zone::Battlefield {
             let b = game.obj_mut(blocker);

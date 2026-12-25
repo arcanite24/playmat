@@ -38,25 +38,28 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     if game.obj(perm).zone != Zone::Battlefield {
         let amount = power.max(0);
-        let delayed = Delayed {
-            rule: "Distribute X +1/+1 counters among any number of target creatures, where X is the exiled creature's power.".into(),
-            sacrifice: Vec::new(),
-            warp_exile: Vec::new(),
-            effects: vec![EffectDef::DistributeCountersEffect],
-            source_zcc: zcc,
-            fixed: Vec::new(),
-            return_tapped: Vec::new(),
-            targets: vec![TargetDef::TargetPermanent {
-                filter: Filter(vec![Pred::Type { t: CardType::Creature }]),
-                min: 0,
-                max: amount as usize,
-                distribute: Some(Amount::Fixed(amount)),
-                x_count: false,
-                count: None,
-            }],
-            condition: None,
-        };
-        game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, you) });
+        // `TargetCreaturePermanentAmount(0, 0, 0)` has no targetable amount, so Java removes the reflexive trigger.
+        if amount > 0 {
+            let delayed = Delayed {
+                rule: "distribute X +1/+1 counters among any number of target creatures, where X is the exiled creature's power.".into(),
+                sacrifice: Vec::new(),
+                warp_exile: Vec::new(),
+                effects: vec![EffectDef::DistributeCountersEffect],
+                source_zcc: zcc,
+                fixed: Vec::new(),
+                return_tapped: Vec::new(),
+                targets: vec![TargetDef::TargetPermanent {
+                    filter: Filter(vec![Pred::Type { t: CardType::Creature }]),
+                    min: 0,
+                    max: amount as usize,
+                    distribute: Some(Amount::Fixed(amount)),
+                    x_count: false,
+                    count: None,
+                }],
+                condition: None,
+            };
+            game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, you) });
+        }
     }
     Some(())
 }

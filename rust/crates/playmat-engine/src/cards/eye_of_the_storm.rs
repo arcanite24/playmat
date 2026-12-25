@@ -40,7 +40,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if game.obj(spell).zone == Zone::Stack {
             game.move_to(spell, Zone::Exile);
         }
-        if game.obj(spell).zone == Zone::Exile {
+        // In `EyeOfTheStorm.java:118,125`, an MDFC spell's `spell.getCard()` is a `ModalDoubleFacedCardHalf` whose
+        // half UUID is not in `gameCards`, so `game.getCard(uuid)` returns null and it is never added to `copiedCards`.
+        let is_mdfc = game.obj(spell).def.back.is_some();
+        if game.obj(spell).zone == Zone::Exile && !is_mdfc {
             game.obj_mut(spell).exiled_with = Some(cx.source);
             if !game.exiled_for_source.contains(&(cx.source.0, cx.source.1, spell)) {
                 game.exiled_for_source.push((cx.source.0, cx.source.1, spell));

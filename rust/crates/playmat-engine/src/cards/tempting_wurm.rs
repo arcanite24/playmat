@@ -39,12 +39,55 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if chosen_all.is_empty() {
         return Some(());
     }
-    game.entering_together = chosen_all.clone();
-    let pending_before = game.pending.len();
+    // MTG 303.4f/g: an Aura entering the battlefield without being cast can only attach to a permanent already on the
+    // battlefield (not one entering simultaneously); if no legal permanent exists, it stays in hand.
+    let existing: Vec<ObjId> = game.battlefield.iter().copied().collect();
+    let mut aura_targets: Vec<(ObjId, ObjId)> = Vec::new();
+    let mut entering: Vec<ObjId> = Vec::with_capacity(chosen_all.len());
     for &c in &chosen_all {
+        if game.obj(c).zone != Zone::Hand {
+            continue;
+        }
+        if game.has_subtype(c, "Aura") {
+            let owner = game.obj(c).owner;
+            let fits: Vec<ObjId> = existing
+                .iter()
+                .copied()
+                .filter(|&p| {
+                    game.obj(p).zone == Zone::Battlefield
+                        && !game.obj(p).phased_out
+                        && !game.protected_from(p, c)
+                        && can_attach(game, owner, c, p)
+                })
+                .collect();
+            if fits.is_empty() {
+                continue;
+            }
+            let Some(&to) = choose_cards(game, d, owner, &fits, &fits, 1, 1, "")?.first() else {
+                continue;
+            };
+            aura_targets.push((c, to));
+        }
+        entering.push(c);
+    }
+    if entering.is_empty() {
+        return Some(());
+    }
+    game.entering_together = entering.clone();
+    let pending_before = game.pending.len();
+    for &c in &entering {
         if game.obj(c).zone == Zone::Hand {
             let owner = game.obj(c).owner;
+            if let Some(&(_, to)) = aura_targets.iter().find(|&&(a, _)| a == c) {
+                if game.obj(to).zone == Zone::Battlefield {
+                    let to_zcc = game.obj(to).zcc;
+                    game.attach_entering = Some((c, to, to_zcc));
+                }
+            }
             enter_battlefield(game, d, c, owner, false);
+            if game.attach_entering.is_some_and(|(a, _, _)| a == c) {
+                game.attach_entering = None;
+            }
         }
     }
     game.entering_together.clear();
@@ -52,7 +95,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         let mut fired = game.pending.split_off(pending_before);
         let key = |g: &Game, t: &StackItem| {
             let event = t.entering.unwrap_or(t.card);
-            let at = chosen_all.iter().position(|c| *c == event).unwrap_or(chosen_all.len());
+            let at = entering.iter().position(|c| *c == event).unwrap_or(entering.len());
             (at, g.trigger_key(t))
         };
         fired.sort_by_key(|t| key(game, t));
@@ -62,4 +105,15 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return None;
     }
     Some(())
+}
+
+/// Checks whether an Aura enchantment card's spell target filter matches `to`.
+fn can_attach(game: &Game, you: Seat, card: ObjId, to: ObjId) -> bool {
+    if !game.obj(card).is(CardType::Enchantment) {
+        return false;
+    }
+    game.obj(card).def.spell.targets.iter().any(|t| match t {
+        TargetDef::TargetPermanent { filter, .. } => game.filter_matches(filter, you, Some(card), to),
+        t => possible_targets(game, you, t, Some(card)).1.contains(&to),
+    })
 }

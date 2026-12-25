@@ -19,12 +19,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, _cx: &EffectCx) -> Option<()> {
     if !choose_use(game, d, active, "Return a creature card from your graveyard to your hand?")? {
         return Some(());
     }
-    // `OathOfGhouls.java` calls `firstPlayer.chooseTarget(...)` directly, bypassing `TargetImpl.tryToAutoChoose`.
-    let prev = game.player(active).auto_target_off;
-    game.player_mut(active).auto_target_off = true;
-    let picked = choose_cards(game, d, active, &creatures, &creatures, 1, 1, "");
-    game.player_mut(active).auto_target_off = prev;
-    let Some(&card) = picked?.first() else {
+    let Some(&card) = choose_cards(game, d, active, &creatures, &creatures, 1, 1, "")?.first() else {
         return Some(());
     };
     if game.obj(card).zone == Zone::Graveyard {
