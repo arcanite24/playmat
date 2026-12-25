@@ -4520,42 +4520,40 @@ impl Game {
                     }
                 }
             }
-            Zone::Battlefield => {
-                if self.has_type(id, CardType::Creature) {
-                    let lost_at = self.abilities_lost_at(id);
-                    for item in self.stack.iter() {
-                        if item.ability.is_some() || item.delayed.is_some() {
-                            continue;
-                        }
-                        let s = self.obj(item.card);
-                        let has_torrent = s.def.abilities.iter().any(|a| match a {
-                            AbilityDef::SimpleStaticAbility { effects, .. } => {
-                                effects.iter().any(|e| matches!(e, EffectDef::TorrentOfLavaStaticEffect))
-                            }
-                            _ => false,
-                        });
-                        if !has_torrent || lost_at.is_some_and(|at| self.static_at(item.card) < at) {
-                            continue;
-                        }
-                        out.push(AbilityDef::SimpleActivatedAbility {
-                            effects: vec![EffectDef::PreventNextDamageFromSourceToSourceEffect {
-                                from_id: item.card.0,
-                                from_zcc: s.zcc,
-                                amount: 1,
-                            }],
-                            cost: vec![crate::card::CostDef::TapSourceCost],
-                            targets: Vec::new(),
-                            rule: format!(
-                                "{{T}}: Prevent the next 1 damage that would be dealt to {{this}} by {} this turn.",
-                                s.def.name
-                            ),
-                            min_x: 0,
-                            cant_be_copied: false,
-                            modes: Vec::new(),
-                            mode_count: None,
-                            may_activate: None,
-                        });
+            Zone::Battlefield if self.has_type(id, CardType::Creature) => {
+                let lost_at = self.abilities_lost_at(id);
+                for item in self.stack.iter() {
+                    if item.ability.is_some() || item.delayed.is_some() {
+                        continue;
                     }
+                    let s = self.obj(item.card);
+                    let has_torrent = s.def.abilities.iter().any(|a| match a {
+                        AbilityDef::SimpleStaticAbility { effects, .. } => {
+                            effects.iter().any(|e| matches!(e, EffectDef::TorrentOfLavaStaticEffect))
+                        }
+                        _ => false,
+                    });
+                    if !has_torrent || lost_at.is_some_and(|at| self.static_at(item.card) < at) {
+                        continue;
+                    }
+                    out.push(AbilityDef::SimpleActivatedAbility {
+                        effects: vec![EffectDef::PreventNextDamageFromSourceToSourceEffect {
+                            from_id: item.card.0,
+                            from_zcc: s.zcc,
+                            amount: 1,
+                        }],
+                        cost: vec![crate::card::CostDef::TapSourceCost],
+                        targets: Vec::new(),
+                        rule: format!(
+                            "{{T}}: Prevent the next 1 damage that would be dealt to {{this}} by {} this turn.",
+                            s.def.name
+                        ),
+                        min_x: 0,
+                        cant_be_copied: false,
+                        modes: Vec::new(),
+                        mode_count: None,
+                        may_activate: None,
+                    });
                 }
             }
             _ => {}
