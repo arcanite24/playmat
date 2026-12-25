@@ -13765,10 +13765,9 @@ fn choose_target_in(
             Answer::Player(s) if chosen.contains(&Target::Player(s)) => chosen.retain(|t| *t != Target::Player(s)),
             Answer::Obj(o) if chosen.contains(&Target::Obj(o)) => chosen.retain(|t| *t != Target::Obj(o)),
             // `TargetImpl.chooseTarget`: a prompt that added a target and ended with "done" is followed by one more
-            // (its loop goes round again when the count changed)
-            Answer::Bool(_) if chosen.len() >= min && divided => {
-                return if game.targeting_trigger && chosen.is_empty() { None } else { Some(chosen) };
-            }
+            // (its loop goes round again when the count changed); `Targets.makeChoice` checks `TargetAmount.isChosen`
+            // which returns true for `min == 0 && targets.isEmpty()` once `prepareAmount` ran (Dragonlord Atarka)
+            Answer::Bool(_) if chosen.len() >= min && divided => return Some(chosen),
             Answer::Bool(_) if chosen.len() >= min && added_in_prompt => added_in_prompt = false,
             Answer::Bool(_) if chosen.len() >= min => return Some(chosen),
             Answer::Bool(_) if cancellable => return None,
