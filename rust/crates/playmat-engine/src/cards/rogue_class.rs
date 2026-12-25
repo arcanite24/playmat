@@ -8,6 +8,7 @@ use super::*;
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("RogueClass.RogueClassExileEffect", exile_top),
     Handler::as_though("RogueClass.RogueClassPlayEffect", AsThough::Play(play_exiled)),
+    Handler::as_though("RogueClass.RogueClassManaEffect", AsThough::SpendManaAsAnyColor(mana_for_exiled)),
 ];
 
 /// Exiles the top card of the damaged player's library face down into Rogue Class's exile zone.
@@ -40,4 +41,19 @@ fn play_exiled(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, _: &CardDef) -
         .iter()
         .any(|(s, z, c)| *s == cx.source && *z == zcc && *c == id)
         .then(PlayWay::default)
+}
+
+/// Level 3 static: you may spend mana as though it were mana of any color to cast spells exiled with Rogue Class.
+fn mana_for_exiled(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId) -> bool {
+    if seat != cx.controller {
+        return false;
+    }
+    let src = game.obj(cx.source);
+    if src.zone != Zone::Battlefield || src.class_level < 3 {
+        return false;
+    }
+    let zcc = src.zcc;
+    game.exiled_for_source
+        .iter()
+        .any(|(s, z, c)| *s == cx.source && *z == zcc && *c == id)
 }
