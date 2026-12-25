@@ -253,6 +253,8 @@ pub enum TargetDef {
         max: usize,
     },
     TargetOpponent,
+    /// `TheLordOfPainTargetAdjuster`: target player other than the controller of the triggering `cast_spell`
+    TargetOtherPlayer,
     /// a permanent chosen by an opponent (`TargetOpponentsChoicePermanent`)
     TargetOpponentsChoicePermanent {
         filter: Filter,
@@ -917,6 +919,26 @@ pub enum Pred {
     CastByYouThisTurn,
     /// `PawpatchRecruit`: permanent is not `checking_item`/`resolving_item`'s `entering` object
     NotTriggerEntering,
+    /// `ShadowTheHedgehogPredicate`: spell had mana from an artifact spent to cast it
+    ArtifactManaPaid,
+    /// `IngaAndEsikaPredicate`: spell had at least `n` mana from creatures spent to cast it
+    CreatureManaPaidAtLeast {
+        n: u32,
+    },
+    /// `EverythingComesToDustPredicate`: artifact, enchantment, or creature sharing no creature type with any convoking creature
+    EverythingComesToDust,
+    /// `JandorsRingPredicate`: card was drawn this turn
+    DrawnThisTurn,
+    /// `JabarisInfluencePredicate`: creature attacked `you` this turn
+    AttackedYouThisTurn,
+    /// `EldaFirstCastCreatureSpellPredicate`: nonlegendary creature and `you` haven't cast a nonlegendary creature spell this turn
+    FirstNonlegendaryCreatureSpellThisTurn,
+    /// `CaptainNghathrodWatcher`: artifact or creature card put into a graveyard from a library this turn
+    PutIntoGyFromLibraryThisTurn,
+    /// `GhostOfRamirezDePietroPredicate`: card discarded or put into a graveyard from a library this turn
+    DiscardedOrMilledThisTurn,
+    /// `TheLordOfPainPredicate`: spell is the first spell its controller cast this turn
+    FirstSpellCastThisTurn,
 }
 
 /// A die-roll table's row: results `min` to `max`, and what's done on one (`RollDieWithResultTableEffect.TableEntry`)
@@ -2117,6 +2139,8 @@ pub enum Trigger {
     SourceManaAbilityResolves,
     /// `AegisOfTheLegionTriggeredAbility`: equipped creature mentors a creature
     AttachedMentors,
+    /// `VaziKeenNegotiatorOpponentCastsOrActivatesTriggeredAbility`: opponent casts a spell or activates an ability using Treasure mana
+    OpponentCastsOrActivatesTreasurePaid,
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -2552,6 +2576,34 @@ pub enum Condition {
     AttachedGreatestPower,
     /// `ThirstingAxeCondition`: attached creature dealt combat damage to a creature this turn (matches XMage)
     AttachedDealtCombatDamageToCreatureThisTurn,
+    /// `ChecksAndBalancesCondition`: at least `n` living players in the game
+    PlayersInGameAtLeast {
+        n: usize,
+    },
+    /// `RasputinDreamweaverCondition`: source permanent started this turn untapped
+    SourceStartedTurnUntapped,
+    /// `ChurningReservoirCondition`: an oil counter was removed or a permanent you controlled with an oil counter died this turn
+    OilRemovedOrDiedThisTurn,
+    /// `SyrixCarrierOfTheFlameCondition`: a creature card left your graveyard this turn
+    CreatureCardLeftYourGyThisTurn,
+    /// `AvengeCondition`: a player attacked you during their last turn
+    PlayerAttackedYouLastTurn,
+    /// `KagachiVengefulKamiCondition`: the opponent dealt combat damage attacked you during their last turn
+    DamagedPlayerAttackedYouLastTurn,
+    /// `MarchesaResoluteMonarchCondition`: you haven't been dealt combat damage since your last turn
+    NotCombatDamagedSinceLastTurn,
+    /// `TheSpaceFamilyGoblinsonCondition`: you rolled at least `n` dice this turn
+    DiceRolledThisTurnAtLeast {
+        n: usize,
+    },
+    /// `AlchemistsTalentCondition`: triggering `cast_spell` had Treasure mana spent to cast it
+    CastSpellPaidByTreasure,
+    /// `SpinyStarfishCondition`: source permanent regenerated at least once this turn
+    SourceRegeneratedThisTurn,
+    /// `KeeperOfTheMindCondition`: an opponent has at least `diff` more cards in hand than `you`
+    OpponentHasMoreCardsInHand {
+        diff: usize,
+    },
 }
 
 /// Which objects a filter takes: those every predicate holds for. An empty filter takes everything.
@@ -3453,6 +3505,34 @@ pub enum Value {
     },
     /// `SarkhansScornValue`: number of turns `you` have begun this game
     TurnsBegun,
+    /// `TheMotherlodeExcavatorCount`: count of permanents matching `filter` controlled by first target player
+    TargetPlayerPermanents {
+        filter: Filter,
+    },
+    /// `SpinyStarfishValue`: number of times source permanent regenerated this turn
+    SourceRegeneratedCount,
+    /// `LifestreamsBlessingValue`: greatest power among creatures controlled when source spell was cast (times `mult`, optionally only if cast from exile)
+    CastGreatestPower {
+        #[serde(default = "one_i32")]
+        mult: i32,
+        #[serde(default)]
+        require_exile: bool,
+    },
+    /// `CataclysmicProspectingValue`: amount of mana from Deserts spent to cast source
+    DesertManaSpent,
+    /// `BatColonyValue`: amount of mana from Caves spent to cast source
+    CaveManaSpent,
+    /// `SnowblindValue`: `-X` or `-min(X, toughness-1)` where X is snow lands of defending player (if attacking) or controller
+    Snowblind {
+        #[serde(default)]
+        is_y: bool,
+    },
+    /// `ScarletSpiderBenReillyValue`: mana value of creature returned for web-slinging
+    WebSlungMv,
+    /// `VaziKeenNegotiatorNumberOfTokensCreated`: number of tokens with `subtype` you created this turn
+    TokensCreatedSubtypeThisTurn {
+        subtype: String,
+    },
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -7564,6 +7644,12 @@ pub enum EffectDef {
     ActivePlayerCreatesTokenAttackingTargetEffect {
         token: TokenDef,
     },
+    /// `ChecksAndBalancesEffect`: each opponent of target spell's controller may discard a card; if all do, counter it
+    ChecksAndBalancesEffect,
+    /// `SyrixCarrierOfTheFlameCastEffect`: you may cast source from your graveyard
+    MayCastSourceFromGraveyardEffect,
+    /// `AvengeEffect`: destroy all creatures; you gain 1 life for each creature destroyed this way
+    DestroyAllCreaturesGainLifeEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9112,6 +9198,17 @@ pub enum AbilityDef {
         effects: Vec<EffectDef>,
         #[serde(default)]
         trigger_rule: String,
+        #[serde(default)]
+        cant_be_countered: bool,
+        #[serde(default)]
+        enter_p1p1: bool,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `CantHaveMoreThanAmountCountersSourceAbility`: source permanent can't have more than `max` counters of `counter`
+    CantHaveMoreThanCountersSourceAbility {
+        counter: String,
+        max: i32,
         #[serde(default)]
         rule: String,
     },

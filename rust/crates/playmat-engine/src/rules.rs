@@ -595,6 +595,9 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 Arc::make_mut(&mut game.boosts).retain(|b| b.until_turn_of != Some(active));
             }
             game.triggered_this_turn.clear();
+            let started_untapped: Vec<ObjId> =
+                game.battlefield.iter().copied().filter(|&id| !game.obj(id).tapped).collect();
+            game.player_mut(active).combat_damaged_since_last_turn = false;
             let last = std::mem::take(&mut game.watch);
             game.watch = crate::state::TurnWatch {
                 entered_last_turn: last
@@ -603,6 +606,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     .zip(last.entered_permanents.iter())
                     .map(|(e, p)| (e.0, e.2, p.0))
                     .collect(),
+                started_untapped,
                 ..Default::default()
             };
             game.creature_died = false;
@@ -817,6 +821,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 }
                 if let (Some(p), None) = (game.obj(a).attacking, game.obj(a).attacking_pw) {
                     game.watch.attacked_players.push((a, at.1, p));
+                    game.watch.attacked_player.push((a, at.1, p));
                     let ctrl = game.obj(a).controller;
                     if p != ctrl {
                         game.watch.attacked_players_combat.push((ctrl, p));
@@ -2153,6 +2158,8 @@ fn draw_one_d<'a>(game: &mut Game, mut d: Option<&mut (dyn Decider + 'a)>, seat:
                     game.player_mut(seat).drawn_in_draw_step += 1;
                 }
                 game.move_to(id, Zone::Hand);
+                let drawn_zcc = game.obj(id).zcc;
+                game.watch.drawn_cards.push((id, drawn_zcc));
                 game.record(GameEvent {
                     target: Some(Target::Obj(id)),
                     player: Some(seat),
@@ -7960,6 +7967,10 @@ fn pay_spell_mana(
     let tally = game.spent_tally;
     let nested = game.nested_spent;
     let treasure = game.spent_treasure;
+    let desert = game.spent_desert;
+    let cave = game.spent_cave;
+    let artifact = game.spent_artifact;
+    let creature = game.spent_creature;
     let snow = game.spent_snow;
     let snow_colors = game.spent_snow_colors;
     if phyrexian_life > 0 {
@@ -7978,6 +7989,10 @@ fn pay_spell_mana(
     }
     game.obj_mut(id).spent_colors = spent;
     game.obj_mut(id).treasure_spent = game.spent_treasure - treasure;
+    game.obj_mut(id).desert_spent = game.spent_desert - desert;
+    game.obj_mut(id).cave_spent = game.spent_cave - cave;
+    game.obj_mut(id).artifact_spent = game.spent_artifact - artifact;
+    game.obj_mut(id).creature_spent = game.spent_creature - creature;
     game.obj_mut(id).snow_spent = game.spent_snow - snow;
     let snow_delta = std::array::from_fn(|k| game.spent_snow_colors[k] - snow_colors[k]);
     game.obj_mut(id).snow_spent_colors = snow_delta;
@@ -9513,6 +9528,17 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             let zcc = game.obj(spell).zcc;
             game.watch.modified_at_cast.push((spell, zcc, mod_count));
         }
+        let greatest_power = game
+            .battlefield
+            .iter()
+            .filter(|&&o| game.obj(o).controller == seat && game.has_type(o, CardType::Creature))
+            .map(|&o| game.power_toughness(o).0)
+            .max()
+            .unwrap_or(0);
+        game.obj_mut(spell).cast_greatest_power = greatest_power;
+        if def.is(CardType::Creature) && !def.supertypes.iter().any(|s| s == "LEGENDARY") {
+            game.watch.nonlegendary_creatures_cast.push(seat);
+        }
         let cast_from_exile = game.obj(spell).cast_from == Some(Zone::Exile);
         let spell_zcc = game.obj(spell).zcc;
         let p = game.player_mut(seat);
@@ -9718,6 +9744,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         }
         Trigger::OpponentCastsOnYourTurnOrDies => {
             you != seat && g.active == Some(you) && g.obj(src).zone == Zone::Battlefield
+        }
+        Trigger::OpponentCastsOrActivatesTreasurePaid => {
+            you != seat && g.obj(src).zone == Zone::Battlefield && g.obj(spell).treasure_spent > 0
         }
         Trigger::CommittedCrime { graveyard: false } => you == seat && crime,
         // (heroic: not once it was sacrificed to cast the spell, War-Wing Siren to Bone Splinters)
@@ -11582,6 +11611,9 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         act_sources.extend(p.graveyard.iter().copied());
     }
     let fired = game.triggers(act_sources, |g, src, you, t| match t {
+        Trigger::OpponentCastsOrActivatesTreasurePaid => {
+            you != seat && g.obj(src).zone == Zone::Battlefield && g.obj(id).treasure_spent > 0
+        }
         Trigger::AbilityActivated { kind, opponent, graveyard, command, any_player, .. } => {
             let zone_ok = if *graveyard {
                 g.obj(src).zone == Zone::Graveyard
@@ -12764,6 +12796,9 @@ fn pay_cost_att(
                     1
                 };
                 game.obj_mut(c).add_counters(&kind, -n);
+                if kind == "oil" && n > 0 {
+                    game.watch.oil_removed = true;
+                }
                 removed += n;
                 if removed == *amount {
                     break;
@@ -12783,11 +12818,17 @@ fn pay_cost_att(
                 return false;
             }
             o.add_counters(&counter.name, -counter.amount);
+            if counter.name == "oil" && counter.amount > 0 {
+                game.watch.oil_removed = true;
+            }
         }
         CostDef::RemoveAllCountersSourceCost { counter } => {
             let n = game.obj(id).counter(counter).max(0);
             if n > 0 {
                 game.obj_mut(id).add_counters(counter, -n);
+                if counter == "oil" {
+                    game.watch.oil_removed = true;
+                }
             }
             if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
                 top.x = n;
@@ -13004,6 +13045,10 @@ fn pay_cost_att(
             };
             if chosen.len() < *amount {
                 return false;
+            }
+            if let Some(&first) = chosen.first() {
+                let mv = game.obj(first).def.mana_value() as i32;
+                game.obj_mut(id).web_slung_mv = mv;
             }
             for c in chosen {
                 game.move_to(c, Zone::Hand);
@@ -14370,6 +14415,8 @@ fn discard_card(game: &mut Game, seat: Seat, c: ObjId) {
     }
     let by_opponent = game.resolving_item.as_ref().is_some_and(|i| i.controller != seat);
     game.move_to(c, Zone::Graveyard);
+    let dz = game.obj(c).zcc;
+    game.watch.discarded_cards.push((c, dz));
     if by_opponent {
         let fired = game.triggers([c], |_, _, _, t| matches!(t, Trigger::DiscardedByOpponent));
         game.pending.extend(fired);
@@ -15053,6 +15100,7 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
                         };
                         s != seat && count(s) >= count(seat)
                     }
+                    "keeper_of_mind" => s != seat && game.player(s).hand.len() >= game.player(seat).hand.len() + 2,
                     "oath_ghouls" => {
                         let active = game.active.unwrap_or(seat);
                         let count = |p: Seat| {
@@ -15085,6 +15133,15 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
             (filtered, Vec::new())
         }
         TargetDef::TargetOpponent => (players.into_iter().filter(|s| *s != seat).collect(), Vec::new()),
+        TargetDef::TargetOtherPlayer => {
+            let caster = game
+                .checking_item
+                .as_ref()
+                .or(game.resolving_item.as_ref())
+                .and_then(|i| i.cast_spell)
+                .map(|sp| game.obj(sp).controller);
+            (players.into_iter().filter(|s| Some(*s) != caster).collect(), Vec::new())
+        }
         TargetDef::TargetPlayerOrPlaneswalker => (players, permanents(&|id| game.has_type(id, CardType::Planeswalker))),
         TargetDef::TargetPermanentOrPlayer { filter, opponents, .. } => (
             players.into_iter().filter(|s| !*opponents || *s != seat).collect(),
@@ -16955,7 +17012,11 @@ fn activate_mana_paying(
     let snow = game.is_snow(id);
     // (a Treasure sacrificed for its mana: what it was as it was sacrificed)
     let treasure = game.has_subtype(id, "Treasure");
-    game.player_mut(seat).add_pool_mana(m, snow, treasure);
+    let source_flags = u8::from(game.has_subtype(id, "Desert"))
+        | (u8::from(game.has_subtype(id, "Cave")) << 1)
+        | (u8::from(game.has_type(id, CardType::Artifact)) << 2)
+        | (u8::from(game.has_type(id, CardType::Creature)) << 3);
+    game.player_mut(seat).add_pool_mana_flagged(m, snow, treasure, source_flags);
     let extra = tap_for_mana_extra(game, seat, id, &[m], taps);
     let mut made = m.total() as i32 + extra.len() as i32;
     for kinds in extra {
@@ -17114,7 +17175,18 @@ fn mana_spent_riders(game: &mut Game, id: ObjId, i: usize, unpaid: Option<&ManaC
             }
         }
     }
-    if let AbilityDef::ManaAbilityWithRider { color, filter, grant, grant_eot, effects, trigger_rule, .. } = ability {
+    if let AbilityDef::ManaAbilityWithRider {
+        color,
+        filter,
+        grant,
+        grant_eot,
+        effects,
+        trigger_rule,
+        cant_be_countered,
+        enter_p1p1,
+        ..
+    } = ability
+    {
         let usable = unpaid.is_some_and(|u| match color {
             Some(c) => u.generic > 0 || u.colored[c.index()] > 0,
             None => u.generic > 0 || u.colorless > 0,
@@ -17128,6 +17200,12 @@ fn mana_spent_riders(game: &mut Game, id: ObjId, i: usize, unpaid: Option<&ManaC
                 && game.obj(s).zone == Zone::Stack
                 && game.filter_matches(&filter, controller, Some(id), s)
             {
+                if cant_be_countered {
+                    game.obj_mut(s).uncounterable = true;
+                }
+                if enter_p1p1 {
+                    game.obj_mut(s).enter_p1p1 = true;
+                }
                 if let Some(ab) = grant {
                     let zcc = game.obj(s).zcc + 1;
                     Arc::make_mut(&mut game.grants).push(Grant {
@@ -17246,6 +17324,10 @@ fn pay_from_pool(
     game.player_mut(seat).sync_pool_units();
     let mut pool = game.player(seat).mana_pool;
     let mut units = std::mem::take(&mut game.player_mut(seat).pool_units);
+    let mut source_flags = std::mem::take(&mut game.player_mut(seat).pool_source_flags);
+    if source_flags.len() < units.len() {
+        source_flags.resize(units.len(), 0);
+    }
     let (manual, unrestricted) = game.pool_mode(seat);
     if unrestricted {
         // (all of the pool pays, what was there before too)
@@ -17255,6 +17337,10 @@ fn pay_from_pool(
     let mut tally = [0u32; 6];
     // the mana a Treasure made among it (`ManaPaidSourceWatcher`)
     let mut treasure = 0u32;
+    let mut desert = 0u32;
+    let mut cave = 0u32;
+    let mut artifact = 0u32;
+    let mut creature = 0u32;
     let mut snow_paid = 0u32;
     let mut snow_colors_paid = [0u32; 5];
     // `snow`: a snow symbol's source filter, only mana a snow permanent made pays it
@@ -17296,7 +17382,20 @@ fn pay_from_pool(
                 if !fresh {
                     *kind(unlocked, k) -= 1;
                 }
-                let c_snow = game.is_snow(conditional[c].1);
+                let c_src = conditional[c].1;
+                let c_snow = game.is_snow(c_src);
+                if game.has_subtype(c_src, "Desert") {
+                    desert += 1;
+                }
+                if game.has_subtype(c_src, "Cave") {
+                    cave += 1;
+                }
+                if game.has_type(c_src, CardType::Artifact) {
+                    artifact += 1;
+                }
+                if game.has_type(c_src, CardType::Creature) {
+                    creature += 1;
+                }
                 let m = &mut conditional[c].0;
                 let colors = if several { 1 } else { m.colored.iter().filter(|n| **n > 0).count() };
                 if k < 5 {
@@ -17322,6 +17421,11 @@ fn pay_from_pool(
                 *kind(pool, k) -= 1;
                 if let Some(u) = fresh_unit {
                     let unit = units.remove(u);
+                    let fl = if u < source_flags.len() { source_flags.remove(u) } else { 0 };
+                    desert += u32::from(fl & 1 != 0);
+                    cave += u32::from(fl & 2 != 0);
+                    artifact += u32::from(fl & 4 != 0);
+                    creature += u32::from(fl & 8 != 0);
                     snow_paid += u32::from(unit.1);
                     if unit.1 && k < 5 {
                         snow_colors_paid[k] += 1;
@@ -17334,6 +17438,11 @@ fn pay_from_pool(
                 *kind(pool, k) -= 1;
                 if let Some(u) = any_unit {
                     let unit = units.remove(u);
+                    let fl = if u < source_flags.len() { source_flags.remove(u) } else { 0 };
+                    desert += u32::from(fl & 1 != 0);
+                    cave += u32::from(fl & 2 != 0);
+                    artifact += u32::from(fl & 4 != 0);
+                    creature += u32::from(fl & 8 != 0);
                     snow_paid += u32::from(unit.1);
                     if unit.1 && k < 5 {
                         snow_colors_paid[k] += 1;
@@ -17421,6 +17530,10 @@ fn pay_from_pool(
         game.spent_tally[k] += n;
     }
     game.spent_treasure += treasure;
+    game.spent_desert += desert;
+    game.spent_cave += cave;
+    game.spent_artifact += artifact;
+    game.spent_creature += creature;
     game.spent_snow += snow_paid;
     for (k, n) in snow_colors_paid.iter().enumerate() {
         game.spent_snow_colors[k] += n;
@@ -17428,6 +17541,7 @@ fn pay_from_pool(
     let p = game.player_mut(seat);
     p.mana_pool = pool;
     p.pool_units = units;
+    p.pool_source_flags = source_flags;
     p.conditional_pool = conditional;
 }
 
@@ -18611,6 +18725,9 @@ fn library_shuffled_triggers(game: &mut Game, seat: Seat) {
 fn counters_removed_triggers(game: &mut Game, id: ObjId, name: &str, removed: i32) {
     if removed <= 0 {
         return;
+    }
+    if name == "oil" {
+        game.watch.oil_removed = true;
     }
     let remaining = game.obj(id).counter(name);
     let in_gy = game.obj(id).zone == Zone::Graveyard;
@@ -21137,6 +21254,9 @@ fn apply_each_effect(
                         let ob = game.obj_mut(*o);
                         ob.add_counters(counter, -1);
                         ob.counters.retain(|(_, k)| *k > 0);
+                        if counter == "oil" {
+                            game.watch.oil_removed = true;
+                        }
                         if counter == "time" {
                             time_counter_removed_trigger(game);
                         }
@@ -33936,6 +34056,110 @@ fn apply_each_effect(
                 }
             }
             EffectDef::PreventDamageByColorEffect { .. } => {}
+            EffectDef::ChecksAndBalancesEffect => {
+                let Some(Target::Obj(spell)) = target else { continue };
+                if game.obj(spell).zone != Zone::Stack {
+                    continue;
+                }
+                let spell_ctrl = game
+                    .stack
+                    .iter()
+                    .rev()
+                    .find(|i| i.card == spell && i.ability.is_none() && i.delayed.is_none())
+                    .map(|i| i.controller)
+                    .unwrap_or_else(|| game.obj(spell).controller);
+                let opps: Vec<Seat> = (0..game.seats()).filter(|&s| s != spell_ctrl && !game.player(s).lost).collect();
+                if opps.iter().any(|&p| game.player(p).hand.is_empty()) {
+                    continue;
+                }
+                let spell_name = game.obj(spell).def.name.clone();
+                let mut all_agreed = true;
+                for &p in &opps {
+                    let q = Query::YesNo { message: format!("Discard a card to counter {spell_name}?") };
+                    let yes = loop {
+                        match ask(game, d, p, &q) {
+                            Answer::Bool(b) => break b,
+                            Answer::Stop => return,
+                            _ => {}
+                        }
+                    };
+                    if !yes {
+                        all_agreed = false;
+                        break;
+                    }
+                }
+                if !all_agreed {
+                    continue;
+                }
+                let mut all_discarded = true;
+                for &p in &opps {
+                    let hand = game.player(p).hand.clone();
+                    if hand.is_empty() {
+                        all_discarded = false;
+                        break;
+                    }
+                    let Some(chosen) = choose_cards_with(game, d, p, &hand, &hand, 1, 1, "Discard a card", false)
+                    else {
+                        return;
+                    };
+                    if let Some(&c) = chosen.first() {
+                        discard_card(game, p, c);
+                    } else {
+                        all_discarded = false;
+                        break;
+                    }
+                }
+                if all_discarded && game.obj(spell).zone == Zone::Stack && !cant_be_countered(game, spell) {
+                    let lki = countered_spell_lki(game, spell);
+                    note_countered(game, spell, item.card, item.controller);
+                    Arc::make_mut(&mut game.stack)
+                        .retain(|i| i.card != spell || i.ability.is_some() || i.delayed.is_some());
+                    game.move_to(spell, Zone::Graveyard);
+                    game.obj_mut(spell).countered_spell_lki = lki;
+                }
+            }
+            EffectDef::MayCastSourceFromGraveyardEffect => {
+                let card = source.0;
+                if game.obj(card).zone != Zone::Graveyard {
+                    continue;
+                }
+                let q = Query::YesNo {
+                    message: format!("Cast {} from your graveyard?", game.obj(card).def.name),
+                };
+                let yes = loop {
+                    match ask(game, d, controller, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return,
+                        _ => {}
+                    }
+                };
+                if !yes {
+                    continue;
+                }
+                cast_allowed_with(game, d, controller, card, false);
+                if d.stopped() {
+                    return;
+                }
+            }
+            EffectDef::DestroyAllCreaturesGainLifeEffect => {
+                let creatures: Vec<ObjId> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|&o| game.has_type(o, CardType::Creature))
+                    .collect();
+                let mut destroyed = 0i32;
+                for o in creatures {
+                    let before_zcc = game.obj(o).zcc;
+                    destroy(game, o);
+                    if game.obj(o).zone != Zone::Battlefield || game.obj(o).zcc != before_zcc {
+                        destroyed += 1;
+                    }
+                }
+                if destroyed > 0 {
+                    gain_life(game, controller, destroyed);
+                }
+            }
         }
     }
 }
@@ -34744,7 +34968,16 @@ fn counters_to_add(game: &mut Game, o: ObjId, name: &str, n: i32, by: Option<Sea
 /// Puts `n` counters on `o` (what an effect of `by`'s, or of no one known, would put, after replacement effects);
 /// how many it put
 fn add_counters_by(game: &mut Game, o: ObjId, name: &str, n: i32, by: Option<Seat>) -> i32 {
-    let n = counters_to_add(game, o, name, n, by, true);
+    let mut n = counters_to_add(game, o, name, n, by, true);
+    if game.obj(o).zone == Zone::Battlefield {
+        let cap = game.obj(o).def.abilities.iter().find_map(|a| match a {
+            AbilityDef::CantHaveMoreThanCountersSourceAbility { counter, max } if counter == name => Some(*max),
+            _ => None,
+        });
+        if let Some(max) = cap {
+            n = n.min((max - game.obj(o).counter(name)).max(0));
+        }
+    }
     game.obj_mut(o).add_counters(name, n);
     counters_put_triggers(game, o, name, n, by);
     n
@@ -35141,6 +35374,7 @@ fn regenerate(game: &mut Game, id: ObjId) -> bool {
         (a, std::mem::take(&mut o.blocking))
     };
     let id_zcc = game.obj(id).zcc;
+    game.watch.regenerated.push((id, id_zcc));
     if let Some(pos) = game.regen_reflexives.iter().position(|r| r.0 == id && r.1 == id_zcc) {
         let (_, zcc, ctrl, effects, targets, target_zcc, rule) = game.regen_reflexives.remove(pos);
         let delayed = Delayed {
@@ -35682,6 +35916,10 @@ fn enter_battlefield(game: &mut Game, d: &mut dyn Decider, id: ObjId, controller
 /// "Whenever a token of the filter is created under `who`'s control" (`TokenCreated`), for the token `id`
 fn token_created_triggers(game: &mut Game, id: ObjId) {
     let seat = game.obj(id).controller;
+    let subtypes: Vec<String> = game.obj(id).def.subtypes.clone();
+    for st in subtypes {
+        game.watch.tokens_created_subtypes.push((seat, st));
+    }
     let sources = game.trigger_sources();
     let is_clue = game.obj(id).def.name == "Clue";
     if is_clue {
@@ -36106,6 +36344,10 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                     entering.push(("+1/+1", *counters));
                 }
             }
+        }
+        if o.enter_p1p1 {
+            entering.push(("+1/+1", 1));
+            o.enter_p1p1 = false;
         }
         o.zcc
     };
@@ -39155,6 +39397,9 @@ fn deal_damage_with<'a>(
             if combat && amount > 0 && !game.combat_damaged_players.contains(&(source, s)) {
                 game.combat_damaged_players.push((source, s));
             }
+            if combat && amount > 0 {
+                game.player_mut(s).combat_damaged_since_last_turn = true;
+            }
             if combat && amount > 0 && game.commander_rules.enabled && game.obj(source).is_commander {
                 game.record_commander_damage(s, source, amount);
             }
@@ -39632,6 +39877,7 @@ fn roll_die(game: &mut Game, seat: Seat, sides: i32, source: ObjId) -> i32 {
     for _ in 0..rolls {
         best = best.max(game.rng.next_int_bound(sides) + 1);
     }
+    game.watch.dice_rolled.push(seat);
     let mut sources = game.trigger_sources();
     let gy_dice: Vec<ObjId> = (0..game.seats())
         .flat_map(|s| game.player(s).graveyard.iter().copied())
@@ -43092,6 +43338,8 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     if let Some(active) = game.active {
         game.attacked_last_turn.retain(|(s, _)| *s != active);
         game.attacked_last_turn.push((active, game.attacked_this_turn.clone()));
+        let attacked_defenders: Vec<Seat> = game.watch.attacked_player.iter().map(|&(_, _, p)| p).collect();
+        game.player_mut(active).attacked_players_last_turn = attacked_defenders;
     }
     game.attacked_this_turn.clear();
     game.p1p1_put_this_turn.clear();

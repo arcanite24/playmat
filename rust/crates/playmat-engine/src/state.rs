@@ -494,6 +494,17 @@ pub struct Obj {
     pub mana_spent: u32,
     /// of it, the mana a Treasure made (`ManaPaidSourceWatcher.getTreasurePaid`)
     pub treasure_spent: u32,
+    /// mana from Desert / Cave / Artifact / Creature sources spent to cast this spell
+    pub desert_spent: u32,
+    pub cave_spent: u32,
+    pub artifact_spent: u32,
+    pub creature_spent: u32,
+    /// greatest power among creatures controlled as this spell was cast (`LifestreamsBlessingWatcher`)
+    pub cast_greatest_power: i32,
+    /// mana value of creature returned for web-slinging (`ScarletSpiderBenReillyValue`)
+    pub web_slung_mv: i32,
+    /// extra +1/+1 counters granted when entering from a mana rider (`Wookiee Mystic`)
+    pub enter_p1p1: i32,
     /// of it, the mana a snow source made (`ManaPaidSourceWatcher.getSnowPaid`)
     pub snow_spent: u32,
     /// of it, the snow mana spent by color WUBRG (`ManaPaidSourceWatcher.checkSnowColor`)
@@ -694,6 +705,8 @@ pub struct Player {
     /// source a snow symbol's filter checks. Kept in line with `mana_pool` by `sync_pool_units`
     /// (and, third, whether a Treasure made it: `ManaPaidSourceWatcher`'s treasure count)
     pub pool_units: Vec<(u8, bool, bool)>,
+    /// parallel source-type bitmask per unit in `pool_units`: 1=Desert, 2=Cave, 4=Artifact, 8=Creature
+    pub pool_source_flags: Vec<u8>,
     /// how much of the pool's {R} lasts until end of combat (firebending)
     pub combat_red: u32,
     /// how much of each kind of the pool's mana lasts until end of turn (`UntilEndOfTurnManaEffect`: mana added with
@@ -756,6 +769,10 @@ pub struct Player {
     pub energy_spent_this_turn: i32,
     /// number of turns this player has begun this game (`SarkhansScornWatcher`)
     pub turns_begun: i32,
+    /// players this player attacked during their most recent turn (`AvengeWatcher`, `OKagachiVengefulKamiWatcher`)
+    pub attacked_players_last_turn: Vec<Seat>,
+    /// whether this player was dealt combat damage since their last turn ended (`MarchesaResoluteMonarchWatcher`)
+    pub combat_damaged_since_last_turn: bool,
     /// lands that entered under their control this turn (`LandfallWatcher`)
     pub lands_entered: u32,
     /// can't cast noncreature spells during this turn (an opponent's Ranger-Captain of Eos)
@@ -810,28 +827,40 @@ impl Player {
     /// `pool_units` in line with `mana_pool`: mana added without a unit (an effect's) comes last and isn't snow;
     /// mana gone without one (undone, emptied) leaves from the last units of its kind
     pub fn sync_pool_units(&mut self) {
+        while self.pool_source_flags.len() < self.pool_units.len() {
+            self.pool_source_flags.push(0);
+        }
+        self.pool_source_flags.truncate(self.pool_units.len());
         for k in 0..6u8 {
             let have = if k < 5 { self.mana_pool.colored[k as usize] } else { self.mana_pool.colorless } as usize;
             let mut n = self.pool_units.iter().filter(|u| u.0 == k).count();
             while n > have {
                 if let Some(at) = self.pool_units.iter().rposition(|u| u.0 == k) {
                     self.pool_units.remove(at);
+                    self.pool_source_flags.remove(at);
                 }
                 n -= 1;
             }
             for _ in n..have {
                 self.pool_units.push((k, false, false));
+                self.pool_source_flags.push(0);
             }
         }
     }
 
     /// mana made by a source, snow or not, a Treasure or not, into the pool
     pub fn add_pool_mana(&mut self, m: Mana, snow: bool, treasure: bool) {
+        self.add_pool_mana_flagged(m, snow, treasure, 0);
+    }
+
+    /// mana made by a source with source-type bitmask (`1=Desert, 2=Cave, 4=Artifact, 8=Creature`)
+    pub fn add_pool_mana_flagged(&mut self, m: Mana, snow: bool, treasure: bool, flags: u8) {
         self.sync_pool_units();
         for k in 0..6u8 {
             let n = if k < 5 { m.colored[k as usize] } else { m.colorless };
             for _ in 0..n {
                 self.pool_units.push((k, snow, treasure));
+                self.pool_source_flags.push(flags);
             }
         }
         for c in 0..5 {
@@ -1560,6 +1589,10 @@ pub struct Game {
     pub spent_tally: [u32; 6],
     /// of `spent_tally`, the mana a Treasure made
     pub spent_treasure: u32,
+    pub spent_desert: u32,
+    pub spent_cave: u32,
+    pub spent_artifact: u32,
+    pub spent_creature: u32,
     pub spent_snow: u32,
     pub spent_snow_colors: [u32; 5],
     /// of `spent_tally`, what paid a mana ability's own mana cost while paying for something else (Guild Globe's
@@ -2050,6 +2083,28 @@ pub struct TurnWatch {
     pub scried: Vec<Seat>,
     /// `InvestigatedWatcher`: who investigated this turn (`Erdwal Illuminator`)
     pub investigated: Vec<Seat>,
+    /// `RasputinDreamweaverWatcher`: permanents that started this turn untapped
+    pub started_untapped: Vec<ObjId>,
+    /// `ChurningReservoirWatcher`: an oil counter was removed this turn, or a permanent with an oil counter died
+    pub oil_removed: bool,
+    pub oil_died: Vec<Seat>,
+    /// `SyrixCarrierOfTheFlameCondition`: owners whose creature card left their graveyard this turn
+    pub creature_left_gy: Vec<Seat>,
+    /// `TheSpaceFamilyGoblinsonWatcher`: who rolled a die this turn (one entry per roll)
+    pub dice_rolled: Vec<Seat>,
+    /// `SpinyStarfishWatcher`: `(obj, zcc)` each time a permanent regenerated this turn
+    pub regenerated: Vec<(ObjId, u32)>,
+    /// `JandorsRingWatcher`: cards drawn this turn
+    pub drawn_cards: Vec<ObjId>,
+    /// `JabarisInfluenceWatcher`: `(attacker, zcc, defender)` declared attacking this turn
+    pub attacked_player: Vec<(ObjId, u32, Seat)>,
+    /// `EldaConjurerofSpectacleWatcher`: who cast a nonlegendary creature spell this turn
+    pub nonlegendary_creatures_cast: Vec<Seat>,
+    /// `CaptainNghathrodWatcher` / `GhostOfRamirezDePietroWatcher`: `(card, zcc)` put into graveyard from library or discarded this turn
+    pub library_to_gy_cards: Vec<(ObjId, u32)>,
+    pub discarded_cards: Vec<(ObjId, u32)>,
+    /// `CreatedTokenWatcher`: `(controller, subtype)` for tokens created this turn
+    pub tokens_created_subtypes: Vec<(Seat, String)>,
     /// `CardsPutIntoGraveyardWatcher`: each card put into a graveyard, its zone-change count there, and whether it
     /// came from the battlefield
     pub to_graveyard: Vec<(ObjId, u32, bool)>,
@@ -2367,6 +2422,10 @@ impl Game {
             cumulative_upkeep: std::cell::Cell::new(false),
             spent_tally: [0; 6],
             spent_treasure: 0,
+            spent_desert: 0,
+            spent_cave: 0,
+            spent_artifact: 0,
+            spent_creature: 0,
             spent_snow: 0,
             spent_snow_colors: [0; 5],
             nested_spent: [0; 6],
@@ -3004,6 +3063,13 @@ impl Game {
             warp_from: None,
             mana_spent: 0,
             treasure_spent: 0,
+            desert_spent: 0,
+            cave_spent: 0,
+            artifact_spent: 0,
+            creature_spent: 0,
+            cast_greatest_power: 0,
+            web_slung_mv: 0,
+            enter_p1p1: 0,
             snow_spent: 0,
             snow_spent_colors: [0; 5],
             entered_turn: 0,
@@ -3596,6 +3662,55 @@ impl Game {
             }
             Pred::NotTriggerEntering => {
                 self.checking_item.as_ref().or(self.resolving_item.as_ref()).and_then(|i| i.entering) != Some(id)
+            }
+            Pred::ArtifactManaPaid => o.zone == Zone::Stack && o.artifact_spent > 0,
+            Pred::CreatureManaPaidAtLeast { n } => o.creature_spent >= *n,
+            Pred::EverythingComesToDust => {
+                if self.has_type(id, CardType::Artifact) || self.has_type(id, CardType::Enchantment) {
+                    true
+                } else if !self.has_type(id, CardType::Creature) {
+                    false
+                } else {
+                    let convoked = source.map(|s| &self.obj(s).convoked[..]).unwrap_or(&[]);
+                    !convoked.iter().any(|&c| {
+                        let co = self.obj(c);
+                        let p_all = o.def.all_creature_types;
+                        let c_all = co.def.all_creature_types;
+                        if p_all || c_all {
+                            return self.has_type(c, CardType::Creature) || !co.def.subtypes.is_empty();
+                        }
+                        let c_types = co.creature_types.as_deref().unwrap_or(&co.def.subtypes);
+                        c_types.iter().any(|st| {
+                            !crate::card::NON_CREATURE_TYPES.contains(&st.as_str()) && self.has_subtype(id, st)
+                        })
+                    })
+                }
+            }
+            Pred::DrawnThisTurn => self.watch.drawn_cards.contains(&id),
+            Pred::AttackedYouThisTurn => {
+                self.watch.attacked_player.iter().any(|&(a, az, def)| a == id && az == o.zcc && def == you)
+            }
+            Pred::FirstNonlegendaryCreatureSpellThisTurn => {
+                self.has_type(id, CardType::Creature)
+                    && !self.has_supertype(id, "LEGENDARY")
+                    && !self.watch.nonlegendary_creatures_cast.contains(&you)
+            }
+            Pred::PutIntoGyFromLibraryThisTurn => {
+                (self.has_type(id, CardType::Creature) || self.has_type(id, CardType::Artifact))
+                    && self.watch.library_to_gy_cards.contains(&(id, o.zcc))
+            }
+            Pred::DiscardedOrMilledThisTurn => {
+                self.watch.library_to_gy_cards.contains(&(id, o.zcc))
+                    || self.watch.discarded_cards.contains(&(id, o.zcc))
+            }
+            Pred::FirstSpellCastThisTurn => {
+                let caster = self
+                    .stack
+                    .iter()
+                    .rev()
+                    .find(|i| i.card == id && i.ability.is_none() && i.delayed.is_none())
+                    .map_or(o.controller, |i| i.controller);
+                self.player(caster).spells_cast == 1
             }
         }
     }
@@ -6192,6 +6307,58 @@ impl Game {
                         * *factor
                 }
                 Value::TurnsBegun => self.player(you).turns_begun,
+                Value::TargetPlayerPermanents { filter } => self
+                    .resolving_item
+                    .as_ref()
+                    .and_then(|i| i.targets.first().and_then(|ts| ts.first()))
+                    .and_then(|t| if let Target::Player(p) = t { Some(*p) } else { None })
+                    .map_or(0, |p| {
+                        self.battlefield
+                            .iter()
+                            .filter(|b| {
+                                self.obj(**b).controller == p && self.filter_matches(filter, you, Some(source), **b)
+                            })
+                            .count() as i32
+                    }),
+                Value::SourceRegeneratedCount => {
+                    let zcc = self.obj(source).zcc;
+                    self.watch.regenerated.iter().filter(|&&(o, z)| o == source && z == zcc).count() as i32
+                }
+                Value::CastGreatestPower { mult, require_exile } => {
+                    let o = self.obj(source);
+                    if *require_exile && o.cast_from != Some(Zone::Exile) {
+                        0
+                    } else {
+                        o.cast_greatest_power * *mult
+                    }
+                }
+                Value::DesertManaSpent => self.obj(source).desert_spent as i32,
+                Value::CaveManaSpent => self.obj(source).cave_spent as i32,
+                Value::Snowblind { is_y } => {
+                    let Some(c) = self.attached(source) else { return 0 };
+                    let count_for = if let Some(def) = self.obj(c).attacking { def } else { self.obj(c).controller };
+                    let x_val = self
+                        .battlefield
+                        .iter()
+                        .filter(|b| {
+                            self.obj(**b).controller == count_for
+                                && self.has_type(**b, CardType::Land)
+                                && self.has_supertype(**b, "SNOW")
+                        })
+                        .count() as i32;
+                    if *is_y {
+                        -(x_val.min(self.power_toughness(c).1 - 1))
+                    } else {
+                        -x_val
+                    }
+                }
+                Value::WebSlungMv => self.obj(source).web_slung_mv,
+                Value::TokensCreatedSubtypeThisTurn { subtype } => self
+                    .watch
+                    .tokens_created_subtypes
+                    .iter()
+                    .filter(|(s, st)| *s == you && st.eq_ignore_ascii_case(subtype))
+                    .count() as i32,
                 Value::Devotion { c, c2 } => {
                     let base: i32 = self
                         .battlefield
@@ -6381,6 +6548,36 @@ impl Game {
                     let cz = self.obj(c).zcc;
                     self.watch.damage.iter().any(|d| d.combat && d.to_creature && d.source == c && d.source_zcc == cz)
                 })
+            }
+            Condition::PlayersInGameAtLeast { n } => self.players.iter().filter(|p| !p.lost).count() >= *n,
+            Condition::SourceStartedTurnUntapped => self.watch.started_untapped.contains(&source),
+            Condition::OilRemovedOrDiedThisTurn => self.watch.oil_removed || self.watch.oil_died.contains(&you),
+            Condition::CreatureCardLeftYourGyThisTurn => self.watch.creature_left_gy.contains(&you),
+            Condition::PlayerAttackedYouLastTurn => {
+                self.players.iter().any(|p| !p.lost && p.attacked_players_last_turn.contains(&you))
+            }
+            Condition::DamagedPlayerAttackedYouLastTurn => {
+                let opp = self.opponent(you);
+                self.player(opp).attacked_players_last_turn.contains(&you)
+            }
+            Condition::NotCombatDamagedSinceLastTurn => !self.player(you).combat_damaged_since_last_turn,
+            Condition::DiceRolledThisTurnAtLeast { n } => {
+                self.watch.dice_rolled.iter().filter(|&&s| s == you).count() >= *n
+            }
+            Condition::CastSpellPaidByTreasure => self
+                .checking_item
+                .as_ref()
+                .or(self.resolving_item.as_ref())
+                .and_then(|i| i.cast_spell)
+                .is_some_and(|sp| self.obj(sp).treasure_spent > 0),
+            Condition::SourceRegeneratedThisTurn => {
+                let zcc = self.obj(source).zcc;
+                self.watch.regenerated.iter().any(|&(o, z)| o == source && z == zcc)
+            }
+            Condition::OpponentHasMoreCardsInHand { diff } => {
+                let my_hand = self.player(you).hand.len();
+                (0..self.seats())
+                    .any(|s| s != you && !self.player(s).lost && self.player(s).hand.len() >= my_hand + *diff)
             }
             // a permanent that was cast kicked ("when this enters, if it was kicked")
             Condition::Kicked => {
@@ -7823,6 +8020,17 @@ impl Game {
                 self.obj(id).token,
             );
             self.watch.dies.push(seen);
+        }
+        if from == Zone::Battlefield && zone == Zone::Graveyard && self.obj(id).counter("oil") > 0 {
+            self.watch.oil_died.push(died_controller);
+        }
+        if from == Zone::Graveyard && zone != Zone::Graveyard && self.has_type(id, CardType::Creature) {
+            let owner = self.obj(id).owner;
+            self.watch.creature_left_gy.push(owner);
+        }
+        if from == Zone::Library && zone == Zone::Graveyard {
+            let zcc = self.obj(id).zcc + 1;
+            self.watch.library_to_gy_cards.push((id, zcc));
         }
         if from == Zone::Battlefield && zone == Zone::Graveyard && self.has_type(id, CardType::Creature) {
             self.creature_died = true;

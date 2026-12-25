@@ -1241,6 +1241,24 @@ def predicate(text, subtypes):
         return {'p': 'targets_player'}
     if text == 'new TargetsOnlyOnePlayerPredicate()':
         return {'p': 'targets_only_one_player'}
+    if text == 'ShadowTheHedgehogPredicate.instance':
+        return {'p': 'artifact_mana_paid'}
+    if text == 'IngaAndEsikaPredicate.instance':
+        return {'p': 'creature_mana_paid_at_least', 'n': 3}
+    if text == 'EverythingComesToDustPredicate.instance':
+        return {'p': 'everything_comes_to_dust'}
+    if text == 'JandorsRingPredicate.instance':
+        return {'p': 'drawn_this_turn'}
+    if text == 'JabarisInfluencePredicate.instance':
+        return {'p': 'attacked_you_this_turn'}
+    if text == 'new EldaFirstCastCreatureSpellPredicate()':
+        return {'p': 'first_nonlegendary_creature_spell_this_turn'}
+    if text == 'CaptainNghathrodWatcher::checkCard':
+        return {'p': 'put_into_gy_from_library_this_turn'}
+    if text == 'GhostOfRamirezDePietroPredicate.instance':
+        return {'p': 'discarded_or_milled_this_turn'}
+    if text == 'TheLordOfPainPredicate.instance':
+        return {'p': 'first_spell_cast_this_turn'}
     if (m := re.fullmatch(r'CardType\.(\w+)\.getPredicate\(\)', text)):
         return type_pred(m.group(1))
     if (m := re.fullmatch(r'SubType\.(\w+)\s*\.getPredicate\(\)', text)) and m.group(1) in subtypes:
@@ -1806,6 +1824,7 @@ MANA_BUILDERS_MORE = {
     'new LordOfTheForsakenManaBuilder()': {'filter': [{'p': 'cast_from', 'zone': 'graveyard'}]},
     # `KickedCondition.ONCE` (Throne of Makindi)
     'new ThroneOfMakindiManaBuilder()': {'filter': [{'p': 'kicked_spell'}]},
+    'new IngaAndEsikaManaBuilder()': {'filter': [{'p': 'type', 't': 'CREATURE'}]},
 }
 MANA_BUILDERS = {
     # "a creature spell of the chosen type"
@@ -1969,7 +1988,14 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'PermanentWasCastWatcher', 'CreatureAttackedWhichPlayerWatcher', 'CastFromGraveyardWatcher',
                  'OnceUponATimeWatcher', 'ArchiveTrapWatcher', 'CobraTrapWatcher', 'SummoningTrapWatcher',
                  'AttackingBlockingDelayedWatcher', 'SarkhansScornWatcher', 'ThirstingAxeWatcher',
-                 'CardsDrawnDuringDrawStepWatcher', 'PlayLandWatcher'}
+                 'CardsDrawnDuringDrawStepWatcher', 'PlayLandWatcher',
+                 'RasputinDreamweaverWatcher', 'ChurningReservoirWatcher', 'AvengeWatcher',
+                 'OKagachiVengefulKamiWatcher', 'MarchesaResoluteMonarchWatcher',
+                 'TheSpaceFamilyGoblinsonWatcher', 'SpinyStarfishWatcher', 'LifestreamsBlessingWatcher',
+                 'CataclysmicProspectingWatcher', 'BatColonyWatcher', 'JandorsRingWatcher',
+                 'JabarisInfluenceWatcher', 'EldaConjurerofSpectacleWatcher', 'CaptainNghathrodWatcher',
+                 'GhostOfRamirezDePietroWatcher', 'BoseijuWhoSheltersAllWatcher', 'WookieeMysticWatcher',
+                 'CreatedTokenWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -2230,8 +2256,31 @@ class Translator:
                    'SavedMilledValue.MUCH', 'SavedMilledValue.MANY',
                    'VexingPuzzleboxValue.instance', 'RelicAmuletValue.instance', 'JarOfEyeballsValue.instance',
                    'MoltenHydraDynamicValue.instance',
-                   'GeometricNexusMVValue.instance', 'GeometricNexusRemovedCounterValue.instance'):
+                   'GeometricNexusMVValue.instance', 'GeometricNexusRemovedCounterValue.instance',
+                   'TevalArbiterOfVirtueValue.instance', 'CattiBrieRemovedCounterValue.instance',
+                   'AlchemistsTalentValue.instance', 'TheLordOfPainValue.instance'):
             return {'v': 'x'}
+        if arg == 'TheMotherlodeExcavatorCount.instance':
+            return {'v': 'target_player_permanents', 'filter': [
+                type_pred('LAND'), {'p': 'not', 'x': {'p': 'supertype', 's': 'BASIC'}}]}
+        if arg == 'SpinyStarfishValue.instance':
+            return {'v': 'source_regenerated_count'}
+        if arg == 'LifestreamsBlessingValue.POWER_VALUE':
+            return {'v': 'cast_greatest_power', 'mult': 1}
+        if arg == 'LifestreamsBlessingValue.EXILE_VALUE':
+            return {'v': 'cast_greatest_power', 'mult': 2, 'require_exile': True}
+        if arg == 'CataclysmicProspectingValue.instance':
+            return {'v': 'desert_mana_spent'}
+        if arg == 'BatColonyValue.instance':
+            return {'v': 'cave_mana_spent'}
+        if arg == 'SnowblindValue.instanceX':
+            return {'v': 'snowblind', 'is_y': False}
+        if arg == 'SnowblindValue.instanceY':
+            return {'v': 'snowblind', 'is_y': True}
+        if arg == 'ScarletSpiderBenReillyValue.instance':
+            return {'v': 'web_slung_mv'}
+        if arg == 'VaziKeenNegotiatorNumberOfTokensCreated.instance':
+            return {'v': 'tokens_created_subtype_this_turn', 'subtype': 'Treasure'}
         if arg == 'StoneDrakeDynamicValue.instance':
             return {'v': 'controller_spells_cast_this_turn'}
         if arg == 'VishKalBloodArbiterDynamicValue.instance':
@@ -2688,6 +2737,28 @@ class Translator:
             return {'c': 'attached_greatest_power'}
         if arg == 'ThirstingAxeCondition.instance':
             return {'c': 'attached_dealt_combat_damage_to_creature_this_turn'}
+        if arg == 'ChecksAndBalancesCondition.instance':
+            return {'c': 'players_in_game_at_least', 'n': 3}
+        if arg == 'RasputinDreamweaverCondition.instance':
+            return {'c': 'source_started_turn_untapped'}
+        if arg == 'ChurningReservoirCondition.instance':
+            return {'c': 'oil_removed_or_died_this_turn'}
+        if arg == 'SyrixCarrierOfTheFlameCondition.instance':
+            return {'c': 'creature_card_left_your_gy_this_turn'}
+        if arg == 'AvengeCondition.instance':
+            return {'c': 'player_attacked_you_last_turn'}
+        if arg == 'KagachiVengefulKamiCondition.instance':
+            return {'c': 'damaged_player_attacked_you_last_turn'}
+        if arg == 'MarchesaResoluteMonarchCondition.instance':
+            return {'c': 'not_combat_damaged_since_last_turn'}
+        if arg == 'TheSpaceFamilyGoblinsonCondition.instance':
+            return {'c': 'dice_rolled_this_turn_at_least', 'n': 3}
+        if arg == 'AlchemistsTalentCondition.instance':
+            return {'c': 'cast_spell_paid_by_treasure'}
+        if arg == 'SpinyStarfishCondition.instance':
+            return {'c': 'source_regenerated_this_turn'}
+        if arg == 'KeeperOfTheMindCondition.instance':
+            return {'c': 'opponent_has_more_cards_in_hand', 'diff': 2}
         if arg == 'MonumentToPerfectionCondition.instance':
             return {'c': 'value',
                     'of': {'v': 'different_names', 'filter': [
@@ -4577,6 +4648,14 @@ class Translator:
         if isinstance(obj, dict):
             return obj
         cls, args = obj
+        if cls == 'ChecksAndBalancesEffect' and not args:
+            return {'class': 'ChecksAndBalancesEffect'}
+        if cls == 'SyrixCarrierOfTheFlameCastEffect' and not args:
+            return {'class': 'MayCastSourceFromGraveyardEffect'}
+        if cls == 'AvengeEffect' and not args:
+            return {'class': 'DestroyAllCreaturesGainLifeEffect'}
+        if cls == 'BoseijuWhoSheltersAllCantCounterEffect' and not args:
+            return {'class': 'InfoEffect'}
         if (e := self.static_continuous(cls, [a.strip() for a in args])) is not None:
             return e
         # "if a permanent dealt damage by {this} would die this turn, exile it instead": a single-target damage spell's
@@ -9795,6 +9874,12 @@ class Translator:
         if cls == 'EntersBattlefieldAbility' and len(args) == 2 and re.fullmatch(r'\w+', args[1].strip()) \
                 and re.search(r'static final String ' + args[1].strip() + r'\s*=\s*"[^"]*";', self.source or ''):
             return {'class': cls, 'effects': [self.effect(args[0])]}
+        if cls == 'EntersBattlefieldAbility' and len(args) == 4 \
+                and isinstance(self.vars.get(args[2].strip()), dict) and 'str_val' in self.vars[args[2].strip()]:
+            out = {'class': cls, 'effects': [self.effect(args[0])]}
+            if args[1].strip() != 'null':
+                out['condition'] = self.condition(args[1])
+            return out
         if cls == 'EntersBattlefieldTappedUnlessAbility' and len(args) in (1, 2):
             return {'class': 'EntersBattlefieldAbility', 'java': cls, 'effects': [
                 {'class': 'ConditionalOneShotEffect', 'otherwise': {'class': 'TapSourceEffect'},
@@ -12711,6 +12796,10 @@ class Translator:
                 'set_target_pointer': True,
                 'rule': 'Whenever this creature deals damage to a planeswalker, destroy that planeswalker.',
             }
+        if cls == 'CantHaveMoreThanAmountCountersSourceAbility' and len(args) == 2 \
+                and args[0].strip() in COUNTERS and re.fullmatch(r'\d+', args[1].strip()):
+            return {'class': 'CantHaveMoreThanCountersSourceAbility', 'java': cls,
+                    'counter': COUNTERS[args[0].strip()], 'max': int(args[1].strip())}
         if cls == 'AegisOfTheLegionTriggeredAbility' and n == 0:
             return {
                 'class': 'TriggeredAbility', 'java': cls,
@@ -12718,6 +12807,26 @@ class Translator:
                 'effects': [{'class': 'AddCountersTargetEffect', 'counter': {'name': 'shield', 'amount': 1}}],
                 'optional': False,
                 'rule': 'Whenever equipped creature mentors a creature, put a shield counter on that creature.',
+            }
+        if cls == 'TheSpaceFamilyGoblinsonTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'die_rolled', 'who': 'you'},
+                'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 1}}],
+                'optional': False,
+                'rule': 'Whenever you roll a die, put a +1/+1 counter on this creature.',
+            }
+        if cls == 'VaziKeenNegotiatorOpponentCastsOrActivatesTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'opponent_casts_or_activates_treasure_paid'},
+                'effects': [
+                    {'class': 'AddCountersTargetEffect', 'counter': {'name': '+1/+1', 'amount': 1}},
+                    {'class': 'DrawCardSourceControllerEffect', 'amount': 1},
+                ],
+                'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE)]}],
+                'optional': False,
+                'rule': 'Whenever an opponent casts a spell or activates an ability, if mana from a Treasure was spent to cast it or activate it, put a +1/+1 counter on target creature, then draw a card.',
             }
         if cls == 'CircleOfAfflictionTriggeredAbility' and n == 0:
             return {
@@ -15559,6 +15668,53 @@ def ability_statement(t, st, added):
     if (m := re.fullmatch(r'(\w+Token) (\w+)=new \1\(\)', st)):
         t.vars[m.group(2)] = {'token_expr': 'new ' + m.group(1) + '()'}
         return True
+    # `String ruleText = CardUtil.italicizeWithEmDash("...") + "..."` (Scarlet Spider, Ben Reilly)
+    if (m := re.fullmatch(r'String (\w+)=CardUtil\.italicizeWithEmDash\("([^"]*)"\)\+((?:"[^"]*"\+)*"[^"]*")', st)):
+        parts = re.findall(r'"([^"]*)"', m.group(3))
+        t.vars[m.group(1)] = {'str_val': m.group(2) + ' - ' + ''.join(parts)}
+        return True
+    # Flagged Mana locals (Boseiju, Who Shelters All; Wookiee Mystic)
+    if (m := re.fullmatch(r'(?:Mana )?(\w+)=Mana\.(Colorless|White|Blue|Black|Red|Green)Mana\((\d+)\)', st)):
+        col_map = {'Colorless': None, 'White': 'W', 'Blue': 'U', 'Black': 'B', 'Red': 'R', 'Green': 'G'}
+        t.vars[m.group(1)] = {'mana_color': col_map[m.group(2)], 'mana_amount': int(m.group(3)), 'flag': False}
+        return True
+    if (m := re.fullmatch(r'(\w+)\.setFlag\(true\)', st)) and isinstance(t.vars.get(m.group(1)), dict) \
+            and 'mana_amount' in t.vars[m.group(1)]:
+        t.vars[m.group(1)]['flag'] = True
+        return True
+    if (m := re.fullmatch(r'(?:ManaEffect )?(\w+)=new BasicManaEffect\((\w+)\)', st)) \
+            and isinstance(t.vars.get(m.group(2)), dict) and 'mana_amount' in t.vars[m.group(2)]:
+        t.vars[m.group(1)] = {'basic_mana': dict(t.vars[m.group(2)]), 'text': ''}
+        return True
+    if (m := re.fullmatch(r'(\w+)\.setText\("([^"]*)"\)', st)) \
+            and isinstance(t.vars.get(m.group(1)), dict) and 'basic_mana' in t.vars[m.group(1)]:
+        t.vars[m.group(1)]['text'] = m.group(2)
+        return True
+    if (m := re.fullmatch(r'(?:(?:SimpleManaAbility|Ability) )?(\w+)=new SimpleManaAbility\(Zone\.BATTLEFIELD,(\w+),new TapSourceCost\(\)\)', st)) \
+            and isinstance(t.vars.get(m.group(2)), dict) and ('mana_amount' in t.vars[m.group(2)] or 'basic_mana' in t.vars[m.group(2)]):
+        info = t.vars[m.group(2)]
+        bm = info['basic_mana'] if 'basic_mana' in info else info
+        txt = info.get('text', '')
+        ab = {
+            'class': 'ManaAbilityWithRider', 'java': 'SimpleManaAbility',
+            **({'color': bm['mana_color']} if bm['mana_color'] else {}),
+            'amount': bm['mana_amount'],
+            'cost': [{'class': 'TapSourceCost'}],
+            'filter': [dict(CREATURE)] if 'creature spell' in txt else [
+                {'p': 'or', 'xs': [type_pred('INSTANT'), type_pred('SORCERY')]}],
+            **({'enter_p1p1': True} if 'enters with a +1/+1 counter' in txt else {}),
+            **({'cant_be_countered': True} if "can't be countered" in txt else {}),
+        }
+        t.vars[m.group(1)] = ab
+        return True
+    if (m := re.fullmatch(r'(\w+)\.getEffects\(\)\.get\(0\)\.setText\("([^"]*)"\)', st)) \
+            and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') == 'ManaAbilityWithRider':
+        txt = m.group(2)
+        if "can't be countered" in txt:
+            t.vars[m.group(1)]['cant_be_countered'] = True
+        if 'enters with a +1/+1 counter' in txt:
+            t.vars[m.group(1)]['enter_p1p1'] = True
+        return True
     # a Saga: its lore counter as it enters (added to the card first), then a chapter ability per chapter
     # (`SagaAbility(this, maxChapter[, readAhead])`: read ahead enters with the lore counters chosen)
     m = re.fullmatch(
@@ -15841,6 +15997,14 @@ def ability_statement(t, st, added):
             t.vars[m.group(1)].pop('set_target_pointer_player', None)
         return True
     # a -X loyalty ability's "target … with mana value X" (`XManaValueTargetAdjuster`): X the ability's own
+    if m and m.group(1) in t.vars and (m.group(2) or m.group(3)) == 'TheLordOfPainTargetAdjuster':
+        t.vars[m.group(1)]['targets'] = [{'class': 'TargetOtherPlayer'}]
+        t.vars[m.group(1)]['set_target_pointer'] = False
+        t.vars[m.group(1)].pop('set_target_pointer_player', None)
+        return True
+    if m and m.group(1) in t.vars and (m.group(2) or m.group(3)) == 'KeeperOfTheMindAdjuster':
+        t.vars[m.group(1)]['targets'] = [{'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'keeper_of_mind'}]
+        return True
     m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new XManaValueTargetAdjuster\(\)\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') == 'LoyaltyAbility' \
             and t.vars[m.group(1)]['cost'] == [{'class': 'PayVariableLoyaltyCost'}] \
