@@ -23,11 +23,7 @@ fn with_another_attacker(game: &Game, item: &StackItem) -> bool {
     {
         return true;
     }
-    let total_attackers = game
-        .battlefield
-        .iter()
-        .filter(|&&id| game.obj(id).attacking.is_some())
-        .count();
+    let total_attackers = game.battlefield.iter().filter(|&&id| game.obj(id).attacking.is_some()).count();
     total_attackers >= 2 && game.obj(item.card).attacking.is_some()
 }
 
@@ -50,7 +46,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             join_combat(game, card);
             let card_zcc = game.obj(card).zcc;
             let delayed = Delayed {
-                rule: "Return that creature to its owner's hand at end of combat.".into(),
+                rule: "At end of combat, return that creature to its owner's hand.".into(),
                 sacrifice: Vec::new(),
                 warp_exile: Vec::new(),
                 effects: vec![EffectDef::ReturnToHandTargetEffect],
@@ -60,10 +56,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 targets: Vec::new(),
                 condition: None,
             };
-            game.at_end_of_combat.push(StackItem {
-                delayed: Some(Arc::new(delayed)),
-                ..StackItem::spell(cx.source_id(), you)
-            });
+            game.at_end_of_combat
+                .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), you) });
             if d.stopped() {
                 return None;
             }

@@ -13,12 +13,12 @@ fn play_exiled(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, _face: &CardDe
         return None;
     }
     let src_zcc = game.obj(cx.source).zcc;
-    let exiled_here =
-        game.exiled_for_source.iter().any(|&(s, z, c)| s == cx.source && z == src_zcc && c == id);
+    let exiled_here = game.exiled_for_source.iter().any(|&(s, z, c)| s == cx.source && z == src_zcc && c == id);
     if !exiled_here {
         return None;
     }
-    let sacrificed_nontoken =
-        game.watch.sacrificed_objs.iter().any(|&(who, o, _)| who == seat && !game.obj(o).token);
-    sacrificed_nontoken.then(PlayWay::default)
+    // XMage's EvendoBrushrazerEffect negates anyMatch(p -> !p.isToken()), allowing play only when no nontoken
+    // permanent has been sacrificed this turn.
+    let sacrificed_nontoken = game.watch.sacrificed_objs.iter().any(|&(who, o, _)| who == seat && !game.obj(o).token);
+    (!sacrificed_nontoken).then(PlayWay::default)
 }

@@ -5,8 +5,7 @@
 use super::*;
 
 pub const HANDLERS: &[Handler] = &[
-    Handler::effect("ParallelThoughts.ParallelThoughtsSearchEffect", search_and_exile)
-        .filters(&["new FilterCard()"]),
+    Handler::effect("ParallelThoughts.ParallelThoughtsSearchEffect", search_and_exile).filters(&["new FilterCard()"]),
     Handler::replacement_d(
         "ParallelThoughts.ParallelThoughtsReplacementEffect",
         &[EventType::DrawCard],
@@ -30,13 +29,10 @@ fn search_and_exile(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opti
                 let o = game.obj_mut(card);
                 o.exiled_with = Some(cx.source);
                 o.exiled_face_down = true;
-                o.face_down = true;
             }
         }
     }
-    let mut library = game.player(you).library.clone();
-    game.rng.shuffle(&mut library);
-    game.player_mut(you).library = library;
+    shuffle_library(game, you);
     Some(())
 }
 
@@ -45,28 +41,20 @@ fn applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
         return false;
     }
     let zcc = game.obj(cx.source).zcc;
-    game.exile
-        .iter()
-        .any(|&id| game.obj(id).exiled_with == Some((cx.source, zcc)))
+    game.exile.iter().any(|&id| game.obj(id).exiled_with == Some((cx.source, zcc)))
 }
 
 fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, ev: &mut Event) -> Option<bool> {
     let zcc = game.obj(cx.source).zcc;
-    let Some(&top) = game
-        .exile
-        .iter()
-        .find(|&&id| game.obj(id).exiled_with == Some((cx.source, zcc)))
-    else {
+    let Some(&top) = game.exile.iter().find(|&&id| game.obj(id).exiled_with == Some((cx.source, zcc))) else {
         return Some(false);
     };
-    if !choose_use(
-        game,
-        d,
-        ev.player,
-        "Draw a card from the pile you exiled instead of drawing from your library?",
-    )? {
+    if !choose_use(game, d, ev.player, "Draw a card from the pile you exiled instead of drawing from your library?")? {
         return Some(false);
     }
+    let o = game.obj_mut(top);
+    o.face_down = false;
+    o.exiled_face_down = false;
     game.move_to(top, Zone::Hand);
     Some(true)
 }
