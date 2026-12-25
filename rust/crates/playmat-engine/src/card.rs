@@ -729,7 +729,10 @@ pub enum Pred {
     AnotherTarget,
     /// a mana value none of this target's choices so far has (Agadeem's Awakening's "that each have a different
     /// mana value": its target's `possibleTargets` leaves out the chosen cards' mana values)
+    /// `ManaValueUnlikeChosen`: mana value differs from any previously chosen target
     ManaValueUnlikeChosen,
+    /// `SameCastingCostPredicate` (`Salvage Trader`): mana value equals the first chosen target's mana value
+    SameManaValueAsFirstTarget,
     /// `BlockingOrBlockedBySourcePredicate`: blocking the source (`BLOCKING`), blocked by it (`BLOCKED_BY`), or
     /// either
     BlockingOrBlockedBySource {
@@ -1621,8 +1624,6 @@ pub enum Trigger {
     PlayerActivatesNonManaAbility,
     /// an opponent searches their own library (`ArchivistOfOghmaTriggeredAbility`)
     OpponentSearchesOwnLibrary,
-    /// you get one or more energy counters (`TerritorialGorgerTriggeredAbility`)
-    YouGetEnergy,
     /// this enters the battlefield OR a permanent matching `filter` attacks (`MarchFromTheBlackGateTriggeredAbility`)
     EntersOrFilterAttacks {
         filter: Filter,
@@ -2791,6 +2792,10 @@ pub enum CostDef {
     RemoveAnyCountersSourceCost {
         amount: i32,
     },
+    /// `RemoveAllCountersSourceCost`: remove all counters of `counter` from source; X is the count removed
+    RemoveAllCountersSourceCost {
+        counter: String,
+    },
     /// put counters on the source (Mazemind Tome's page counters)
     PutCountersSourceCost {
         counter: CounterDef,
@@ -3308,6 +3313,8 @@ pub enum Value {
     ControllerLifeDiv {
         d: i32,
     },
+    /// total mana value of cards exiled to pay this ability's `ExileFromGraveCost` (`NecropolisValue`)
+    ExiledCostManaValue,
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -7294,10 +7301,34 @@ pub enum EffectDef {
     LoseLifeTargetDoubleXEffect,
     /// `EntanglingTrap`: if X > 0 (you won the clash), target permanent doesn't untap during controller's next untap step
     DontUntapTargetIfXEffect,
-    /// `TolarianEntrancer`: at end of combat, apply `effects` pointing at this ability's targets
-    CreateEndOfCombatDelayedEffect {
-        effects: Vec<EffectDef>,
-        rule: String,
+    /// `EssenceBottleEffect`: controller gains twice X life
+    GainLifeDoubleXEffect,
+    /// `SageOfHoursEffect`: controller takes floor(X / 5) extra turns after this one
+    ExtraTurnsPerFiveXEffect,
+    /// `BruvacTheGrandiloquentReplacementEffect`: if an opponent would mill N cards, they mill 2*N instead
+    DoubleOpponentMillEffect,
+    /// `EligethCrossroadsAugurReplacementEffect`: if you would scry N cards, draw N cards instead
+    ScryInsteadDrawEffect,
+    /// `TopographyTrackerEffect`: if a creature you control would explore, it explores twice instead
+    ExploreTwiceEffect,
+    /// `LethalThrowdownEffect`: draw a card if `OrCost` branch `branch` was paid
+    DrawIfOrCostBranchEffect {
+        branch: usize,
+    },
+    /// `AeonEngineEffect`: reverse the game's turn order
+    ReverseTurnOrderEffect,
+    /// `GoblinTraprunner`: flip `flips` coins and create a token for each flip you win
+    CreateTokenFlipCoinsEffect {
+        token: TokenDef,
+        flips: u32,
+        #[serde(default)]
+        tapped_and_attacking: bool,
+    },
+    /// `TheNinthDoctorEffect` / `ObekaSplitterOfSecondsEffect`: take `amount` additional upkeep steps
+    ExtraUpkeepStepEffect {
+        amount: Amount,
+        #[serde(default)]
+        after_phase: bool,
     },
 }
 

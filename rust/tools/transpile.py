@@ -1227,6 +1227,8 @@ def predicate(text, subtypes):
             return {'p': 'ability_class', 'class': 'CyclingAbility'}
     if text == 'ConvokedSourcePredicate.instance':
         return {'p': 'convoked_source'}
+    if text == 'new SameCastingCostPredicate()':
+        return {'p': 'same_mana_value_as_first_target'}
     if text == 'new TargetsPlayerPredicate(new FilterPlayer())':
         return {'p': 'targets_player'}
     if text == 'new TargetsOnlyOnePlayerPredicate()':
@@ -2217,8 +2219,11 @@ class Translator:
                    'ExileFromHandCostCardConvertedMana.instance',
                    'SavedGainedLifeValue.MUCH', 'SavedGainedLifeValue.MANY', 'TheOozeValue.instance', 'SavedDamageValue.MUCH', 'SavedDamageValue.MANY', 'SavedDamageValue.AMOUNT',
                    'SavedLifeLossValue.MUCH', 'SavedLifeLossValue.MANY', 'SavedDiscardValue.MANY', 'SavedDiscardValue.MUCH',
-                   'SavedMilledValue.MUCH', 'SavedMilledValue.MANY'):
+                   'SavedMilledValue.MUCH', 'SavedMilledValue.MANY',
+                   'VexingPuzzleboxValue.instance', 'RelicAmuletValue.instance', 'JarOfEyeballsValue.instance'):
             return {'v': 'x'}
+        if arg == 'new NecropolisValue()':
+            return {'v': 'exiled_cost_mana_value'}
         if (m := re.fullmatch(r'new CountersSourceCount\((CounterType\.\w+)\)', arg)) and m.group(1) in COUNTERS:
             return {'v': 'source_counters', 'counter': COUNTERS[m.group(1)]}
         if arg == 'UnlicensedHearseValue.instance':
@@ -3159,6 +3164,8 @@ class Translator:
             return {'class': 'RemoveAnyCountersSourceCost', 'amount': int(args[0])}
         if cls == 'RemoveCountersSourceCost' and len(args) == 1:
             return {'class': cls, 'counter': self.value('counter', args[0].strip())}
+        if cls == 'RemoveAllCountersSourceCost' and len(args) == 1 and args[0].strip() in COUNTERS:
+            return {'class': 'RemoveAllCountersSourceCost', 'counter': COUNTERS[args[0].strip()]}
         # "{2}, Pay 2 life" (`CompositeCost`): both, the first first; spliced into the cost list it's in
         # (`flatten_composite_costs`)
         if cls == 'CompositeCost' and len(args) == 3 and re.fullmatch(r'(?:"(?:[^"\\]|\\.)*"(?:\s*\+\s*)?)+', args[2].strip()):
@@ -6345,6 +6352,7 @@ class Translator:
                     'class': 'CreateEndOfCombatDelayedEffect',
                     'effects': [{'class': 'GainControlTargetEffect', 'duration': 'EndOfGame'}],
                     'rule': 'gain control of that creature at end of combat',
+                    'copy_targets': True,
                 }
         # `WhenYouAttackDelayedTriggeredAbility(effect)`: "Whenever you attack this turn, <effect>" (Dalkovan Encampment)
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1 \
@@ -6892,7 +6900,7 @@ class Translator:
         if cls == 'RootpathPurifierEffect' and not args:
             return {'class': 'LandsAndLibraryLandsBasicEffect'}
         if cls == 'GibberingDescentSkipUpkeepEffect' and not args:
-            return {'class': 'SkipUpkeepControllerEffect', 'condition': {'c': 'hellbent'}}
+            return {'class': 'SkipUpkeepControllerEffect', 'condition': self.condition('HellbentCondition.instance')}
         if cls == 'GainConspireEffect' and not args:
             return {'class': 'GainAbilityControlledSpellsEffect',
                     'ability': {'class': 'ConspireAbility', 'java': 'ConspireAbility'},
@@ -6914,6 +6922,30 @@ class Translator:
             return {'class': 'GainHarmonizeTargetEffect'}
         if cls == 'FrenziedSaddlebruteEffect' and not args:
             return {'class': 'CanAttackOpponentsAsThoughHasteEffect'}
+        if cls == 'CreateTokenEffect' and len(args) == 4 \
+                and canonical(args[0]) == 'new GoblinToken()' \
+                and args[1].strip() == 'GoblinTraprunnerValue.instance' \
+                and args[2].strip() == 'true' and args[3].strip() == 'true':
+            return {'class': 'CreateTokenFlipCoinsEffect', 'token': token('GoblinToken'),
+                    'flips': 3, 'tapped_and_attacking': True}
+        if cls == 'EssenceBottleEffect' and not args:
+            return {'class': 'GainLifeDoubleXEffect'}
+        if cls == 'SageOfHoursEffect' and not args:
+            return {'class': 'ExtraTurnsPerFiveXEffect'}
+        if cls == 'BruvacTheGrandiloquentReplacementEffect' and not args:
+            return {'class': 'DoubleOpponentMillEffect'}
+        if cls == 'EligethCrossroadsAugurReplacementEffect' and not args:
+            return {'class': 'ScryInsteadDrawEffect'}
+        if cls == 'TopographyTrackerEffect' and not args:
+            return {'class': 'ExploreTwiceEffect'}
+        if cls == 'LethalThrowdownEffect' and not args:
+            return {'class': 'DrawIfOrCostBranchEffect', 'branch': 1}
+        if cls == 'AeonEngineEffect' and not args:
+            return {'class': 'ReverseTurnOrderEffect'}
+        if cls == 'TheNinthDoctorEffect' and not args:
+            return {'class': 'ExtraUpkeepStepEffect', 'amount': 1, 'after_phase': False}
+        if cls == 'ObekaSplitterOfSecondsEffect' and not args:
+            return {'class': 'ExtraUpkeepStepEffect', 'amount': {'v': 'x'}, 'after_phase': True}
         if cls == 'SkipDrawStepThisTurn' and not args:
             return {'class': 'SkipDrawStepThisTurnEffect'}
         if cls == 'CantBeEquippedSourceEffect' and not args:
@@ -7800,7 +7832,8 @@ class Translator:
         elif args[0] == 'DomainValue.REGULAR':
             # "look at the top X cards, where X is the number of basic land types among lands you control"
             out['look_count'] = 'domain'
-        elif args[0] in ('SavedDamageValue.MANY', 'SavedDamageValue.MUCH', 'GetXValue.instance'):
+        elif args[0] in ('SavedDamageValue.MANY', 'SavedDamageValue.MUCH', 'GetXValue.instance',
+                         'JarOfEyeballsValue.instance'):
             # (the X a trigger saw, or the X paid: Heroes' Podium's "look at the top X cards")
             out['look_count'] = 'x'
         else:
@@ -7837,6 +7870,8 @@ class Translator:
         if isinstance(obj, dict):
             return obj
         cls, args = obj
+        if cls == 'KeeperOfTheBeastsTarget' and not args:
+            return {'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'keeper_of_beasts'}
         if cls == 'TargetPermanentSameController' and len(args) == 2 and re.fullmatch(r'\d+', args[0].strip()) \
                 and args[1].strip() == 'StaticFilters.FILTER_OPPONENTS_PERMANENT_CREATURES':
             n = int(args[0].strip())
@@ -12076,6 +12111,28 @@ class Translator:
                     'effects': [self.effect('new AddCountersSourceEffect(CounterType.P1P1.createInstance())')],
                     'optional': False,
                     'rule': 'Whenever a creature is exiled from the battlefield, put a +1/+1 counter on {this}.'}
+        if cls == 'LaviniaFoilToConspiracyAbility' and n == 0:
+            return {'class': 'DynamicManaAbility', 'java': cls, 'amount': 2,
+                    'condition': self.condition('NotMyTurnCondition.instance'),
+                    'rule': "{T}: Add {C}{C}. Activate only during an opponent's turn."}
+        if cls == 'MorselhoarderAbility' and n == 0:
+            return {'class': 'AnyColorManaAbility', 'java': cls, 'no_tap': True, 'amount': 1,
+                    'cost': [self.cost('new RemoveCountersSourceCost(CounterType.M1M1.createInstance())')],
+                    'rule': 'Remove a -1/-1 counter from {this}: Add one mana of any color.'}
+        if cls == 'ThoughtShuckerActivatedAbility' and n == 0:
+            return {'class': 'ExhaustAbility', 'java': cls, 'once': True,
+                    'condition': self.condition('ThresholdCondition.instance'),
+                    'cost': [self.cost('new ManaCostsImpl<>("{1}{U}")')],
+                    'effects': [self.effect('new AddCountersSourceEffect(CounterType.P1P1.createInstance())'),
+                                self.effect('new DrawCardSourceControllerEffect(1)')],
+                    'rule': '<i>Threshold</i> &mdash; {1}{U}: Put a +1/+1 counter on {this} and draw a card. Activate only if seven or more cards are in your graveyard and only once.'}
+        if cls == 'WellOfKnowledgeActivatedAbility' and n == 0:
+            return {'class': 'LimitedTimesPerTurnActivatedAbility', 'java': cls, 'limit': 4294967295,
+                    'may_activate': 'ACTIVE',
+                    'condition': {'c': 'is_step', 'step': 'DRAW', 'only_yours': True},
+                    'cost': [self.cost('new GenericManaCost(2)')],
+                    'effects': [self.effect('new DrawCardSourceControllerEffect(1)')],
+                    'rule': '{2}: Draw a card. Any player may activate this ability but only during their draw step.'}
         if cls == 'DealsCombatDamageTriggeredAbility' and n == 2:
             return out({'e': 'deals_damage', 'only_combat': True}, args[0], flag(args[1]))
         # "whenever a creature you control deals (combat) damage": the permanent or its controller is the pointer

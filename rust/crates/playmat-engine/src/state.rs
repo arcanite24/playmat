@@ -1609,6 +1609,14 @@ pub struct Game {
     pub cant_phase_out_until_next_upkeep: Vec<(ObjId, u32, Seat)>,
     /// `ConspireAbility` granted by static effects: `(spell_id, zcc)` pairs paid as conspire
     pub conspired_granted: Vec<(ObjId, u32)>,
+    /// `AeonEngineEffect`: turn order proceeds counterclockwise when true
+    pub reverse_turn_order: bool,
+    /// `OrCost` branch index chosen when paying a spell/ability's `OrCost`: `(source_id, zcc, branch_index)`
+    pub or_cost_chosen: Vec<(ObjId, u32, usize)>,
+    /// `TheNinthDoctorEffect`: extra upkeep steps queued after the current upkeep step
+    pub extra_upkeeps_after_step: Vec<Seat>,
+    /// `ObekaSplitterOfSecondsEffect`: extra upkeep phases queued after `phase`
+    pub extra_upkeeps_after_phase: Vec<(Seat, Step)>,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -2361,6 +2369,10 @@ impl Game {
             delayed_mana_triggers: Vec::new(),
             cant_phase_out_until_next_upkeep: Vec::new(),
             conspired_granted: Vec::new(),
+            reverse_turn_order: false,
+            or_cost_chosen: Vec::new(),
+            extra_upkeeps_after_step: Vec::new(),
+            extra_upkeeps_after_phase: Vec::new(),
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -2608,12 +2620,16 @@ impl Game {
             return 0;
         }
         for offset in 1..=n {
-            let s = (after + offset) % n;
+            let s = if self.reverse_turn_order { (after + n - (offset % n)) % n } else { (after + offset) % n };
             if !self.player(s).lost {
                 return s;
             }
         }
-        (after + 1) % n
+        if self.reverse_turn_order {
+            (after + n - 1) % n
+        } else {
+            (after + 1) % n
+        }
     }
 
     /// All living opponents of `seat` in turn order starting after `seat`
@@ -3176,6 +3192,10 @@ impl Game {
                 let mv = o.def.mana_value();
                 !self.chosen_before.iter().any(|t| matches!(t, Target::Obj(c) if self.obj(*c).def.mana_value() == mv))
             }
+            Pred::SameManaValueAsFirstTarget => match self.chosen_before.first() {
+                Some(Target::Obj(c)) => self.obj(*c).def.mana_value() == o.def.mana_value(),
+                _ => true,
+            },
             Pred::BlockingOrBlockedBySource { blocking, blocked_by } => source.is_some_and(|src| {
                 (*blocking && o.blocking.contains(&src)) || (*blocked_by && self.obj(src).blocking.contains(&id))
             }),
@@ -6032,6 +6052,10 @@ impl Game {
                 }
                 Value::Sum { xs } => xs.iter().map(|a| self.value(a, you, source, x)).sum(),
                 Value::ControllerLifeDiv { d } => (self.player(you).life / (*d).max(1)).max(0),
+                Value::ExiledCostManaValue => self
+                    .resolving_item
+                    .as_ref()
+                    .map_or(0, |it| it.cost_exiled.iter().map(|&c| self.obj(c).def.mana_value() as i32).sum()),
                 Value::Devotion { c, c2 } => {
                     let base: i32 = self
                         .battlefield
