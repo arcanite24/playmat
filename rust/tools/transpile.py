@@ -1303,6 +1303,8 @@ def predicate(text, subtypes):
         return {'p': 'mana_value_equal_source_counters', 'counter': COUNTERS[m.group(1)], 'cmp': m.group(2)}
     if text == 'ManaValueLessThanOrEqualToSourcePowerPredicate.instance':
         return {'p': 'mana_value_at_most_source_power'}
+    if text == 'OldManOfTheSeaPredicate.instance':
+        return {'p': 'power_at_most_source'}
     if text == 'GreatestPowerControlledPredicate.instance':
         return {'p': 'greatest_power_controlled'}
     if text == 'UrzasSagaPredicate.instance':
@@ -3198,6 +3200,12 @@ class Translator:
             return {'class': 'BackFromTheBrinkCost'}
         if canonical(expr) == 'new SacrificeTargetCost(new JaradGolgariLichLordTarget())':
             return {'class': 'SacrificeSwampAndForestCost'}
+        if canonical(expr) == 'new ScrapWelderCost()':
+            return {'class': 'SacrificeArtifactXCost'}
+        if canonical(expr) == 'new InfernalHarvestAdditionalCost()':
+            return {'class': 'ReturnXSwampsCost'}
+        if canonical(expr) == 'new TapTargetCost(new WeightOfConscienceTarget())':
+            return {'class': 'TapTwoSharedCreatureTypeCost'}
         if canonical(expr) == 'new LiquidFireAdditionalCost()':
             return {'class': 'ChooseNumberAdditionalCost', 'min': 0, 'max': 5}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
@@ -7657,6 +7665,44 @@ class Translator:
             return {'class': 'ExplosiveSingularityCostReductionEffect'}
         if cls == 'HierophantBioTitanCostReductionEffect' and not args:
             return {'class': 'HierophantBioTitanCostReductionEffect'}
+        if cls == 'TannukSteadfastSecondEffect' and not args:
+            return {'class': 'GrantWarpHandEffect', 'cost': '{2}{R}'}
+        if cls == 'KentaroTheSmilingCatCastingEffect' and not args:
+            return {'class': 'KentaroAlternativeCostEffect'}
+        if cls == 'MarshlandBloodcasterEffect' and not args:
+            return {'class': 'MarshlandBloodcasterEffect'}
+        if cls == 'ScrapWelderEffect' and not args:
+            return {'class': 'ScrapWelderEffect'}
+        if cls == 'CommanderLiaraPortyrCostEffect' and not args:
+            return {'class': 'CommanderLiaraPortyrCostEffect'}
+        if cls == 'CommanderLiaraPortyrExileEffect' and not args:
+            return {'class': 'CommanderLiaraPortyrExileEffect'}
+        if cls == 'SkywayRobberCastForFreeEffect' and not args:
+            return {'class': 'SkywayRobberCastForFreeEffect'}
+        if cls == 'HaldanAvidArcanistCastFromExileEffect' and not args:
+            return {'class': 'HaldanCastFromExileEffect'}
+        if cls == 'HaldanAvidArcanistSpendAnyManaEffect' and not args:
+            return {'class': 'HaldanSpendAnyManaEffect'}
+        if cls == 'OldManOfTheSeaEffect' and not args:
+            return {'class': 'OldManOfTheSeaEffect'}
+        if cls == 'KenessosPriestOfThassaReplacementEffect' and not args:
+            return {'class': 'ScryPlusOneEffect'}
+        if cls == 'KenessosPriestOfThassaActivatedEffect' and not args:
+            return {'class': 'KenessosActivatedEffect'}
+        if cls == 'CombatCalligrapherEffect' and not args:
+            return {'class': 'CombatCalligrapherEffect'}
+        if cls == 'LethalSchemeEffect' and not args:
+            return {'class': 'LethalSchemeEffect'}
+        if cls == 'CoffinQueenCreateDelayedTriggerEffect' and not args:
+            return {'class': 'CoffinQueenCreateDelayedEffect'}
+        if cls == 'ExtraplanarLensImprintEffect' and not args:
+            return {'class': 'ExtraplanarLensImprintEffect'}
+        if cls == 'WeddingRingEffect' and not args:
+            return {'class': 'WeddingRingCreateCopyEffect'}
+        if cls == 'RipplesOfPotentialEffect' and not args:
+            return {'class': 'RipplesOfPotentialEffect'}
+        if cls == 'DetectivesPhoenixEffect' and not args:
+            return {'class': 'BestowFromGraveyardEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -13769,6 +13815,14 @@ class Translator:
                     dict(CREATURE), {'p': 'not', 'x': {'p': 'subtype', 's': 'Gorgon'}}]}],
                 'rule': 'When it enters the battlefield this way, each opponent sacrifices a non-Gorgon creature.',
             }
+        if cls == 'EscapesWithAbility' and n == 2 and args[0].strip().isdigit():
+            ab = self.vars.get(args[1].strip())
+            if isinstance(ab, dict) and ab.get('class'):
+                return {
+                    'class': 'EscapesWithAbilityGranted', 'java': cls,
+                    'counters': int(args[0].strip()),
+                    'ability': ab,
+                }
         if cls == 'StubbornBurrowfiendTriggeredAbility' and n == 1:
             return {
                 'class': 'TriggeredAbility', 'java': cls,
@@ -14240,6 +14294,47 @@ class Translator:
                     'effects': [{'class': 'DamagePlayersEffect', 'amount': {'v': 'x'}, 'controller': 'OPPONENT'}],
                     'optional': False,
                     'rule': 'Whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature, {this} deals that much damage to each opponent.'}
+        if cls == 'PopularEntertainerAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'popular_entertainer'},
+                    'effects': [{'class': 'GoadTargetEffect'}],
+                    'targets': [{'class': 'TargetPermanent', 'filter': [CREATURE, {'p': 'controller', 'who': 'damaged_player'}]}],
+                    'optional': False,
+                    'rule': 'Whenever one or more creatures you control deal combat damage to a player, goad target creature that player controls.'}
+        if cls == 'DeathKissAdjusterTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_creature_attacks_opponent'},
+                    'effects': [{'class': 'DoubleTargetPowerEotEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever a creature an opponent controls attacks one of your opponents, double its power until end of turn.'}
+        if cls == 'CombatCalligrapherTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'player_attacks_your_opponent'},
+                    'effects': [{'class': 'CombatCalligrapherTokenEffect'}],
+                    'optional': False,
+                    'rule': "Whenever a player attacks one of your opponents, that attacking player creates a tapped 2/1 white and black Inkling creature token with flying that's attacking that opponent."}
+        if cls == 'ExtraplanarLensTriggeredAbility' and n == 0:
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'ExtraplanarLensManaEffect'}],
+                    'rule': 'Whenever a land with the same name as the exiled card is tapped for mana, its controller adds one mana of any type that land produced.'}
+        if cls == 'WeddingRingTriggeredAbility' and n == 1 and args[0] in ('true', 'false'):
+            if args[0] == 'true':
+                return {'class': 'TriggeredAbility', 'java': cls,
+                        'on': {'e': 'opponent_with_wedding_ring_draws'},
+                        'effects': [self.effect('new DrawCardSourceControllerEffect(1)')],
+                        'optional': False,
+                        'rule': 'Whenever an opponent who controls an artifact named Wedding Ring draws a card during their turn, you draw a card.'}
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_with_wedding_ring_gains_life'},
+                    'effects': [{'class': 'GainLifeEffect', 'amount': {'v': 'x'}}],
+                    'optional': False,
+                    'rule': 'Whenever an opponent who controls an artifact named Wedding Ring gains life during their turn, you gain that much life.'}
+        if cls == 'HeroOfBretagardTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'hero_of_bretagard_exiled'},
+                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 1}, 'amount': {'v': 'x'}}],
+                    'optional': False,
+                    'rule': 'Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, put that many +1/+1 counters on {this}.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -17732,7 +17827,7 @@ def ability_statement(t, st, added):
         elif m.group(2) == 'Target':
             if id(holder) not in getattr(t, 'locked_targets', ()) and holder.get('java') != 'CephalidConstableTriggeredAbility':
                 holder.setdefault('targets', []).append(t.target(m.group(3)))
-        elif holder['class'] in ('AlternativeCostSourceAbility', 'FlashbackAbility', 'WarpAbility') or (
+        elif holder['class'] in ('AlternativeCostSourceAbility', 'FlashbackAbility', 'WarpAbility', 'BestowAbility') or (
                 holder['class'] == 'BuybackAbility' and not holder.get('cost')):
             c = t.cost(m.group(3))
             if holder['class'] == 'FlashbackAbility' and c.get('class') == 'ManaCost':
@@ -17832,7 +17927,8 @@ def ability_statement(t, st, added):
         if len(args) == 2 and re.fullmatch(r'new \w+Watcher\((ability\.getOriginalId\(\)|true|false)?\)', args[1].strip()):
             args = args[:1]
         # (`PreventDamageAndRemoveCountersWatcher`: its handler keeps that, `Game::counter_removed_batch`)
-        if len(args) == 2 and args[1].strip() == 'PreventDamageAndRemoveCountersEffect.createWatcher()':
+        if len(args) == 2 and args[1].strip() in (
+                'PreventDamageAndRemoveCountersEffect.createWatcher()', 'PakoArcaneRetriever.createWatcher()'):
             args = args[:1]
         # splice onto Arcane or instant/sorcery: mana cost or general Cost
         if (e := re.fullmatch(r'new SpliceAbility\(SpliceAbility\.(ARCANE|INSTANT_OR_SORCERY),(.*)\)', ','.join(args).strip(), re.S)):

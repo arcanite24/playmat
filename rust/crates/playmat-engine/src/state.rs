@@ -132,6 +132,8 @@ pub enum ControlUntil {
     UntilEndOfYourNextTurn(Seat, u32),
     /// while the target permanent has at least one counter of the named kind (`Shield Broker`: `"shield"`)
     WhileHasCounter(&'static str),
+    /// `OldManOfTheSeaEffect`: while source stays on battlefield tapped and target's power <= source's power
+    WhileTappedAndPowerAtMost(ObjId, u32),
 }
 
 /// A permanent's control change: who controls it, until when, and who controlled it before
@@ -1712,6 +1714,14 @@ pub struct Game {
     pub pending_combat_restrictions: Vec<Option<Vec<(ObjId, u32)>>>,
     /// active combat attacker restriction (`Some(None)` = land creatures only; `Some(Some(objs))` = only those objs)
     pub active_combat_restriction: Option<Option<Vec<(ObjId, u32)>>>,
+    /// `MarshlandBloodcasterEffect`: seats that may pay life equal to MV for their next spell this turn
+    pub marshland_bloodcaster_eot: Vec<Seat>,
+    /// `CommanderLiaraPortyrCostEffect`: `(seat, amount)` spells cast from exile cost less until EOT
+    pub exile_cost_reduction_eot: Vec<(Seat, u32)>,
+    /// `CoffinQueenCreateDelayedTriggerEffect`: `(queen, queen_zcc, controller, creature, creature_zcc)`
+    pub coffin_queen_links: Vec<(ObjId, u32, Seat, ObjId, u32)>,
+    /// `RipplesOfPotentialEffect`: permanents given a counter during the most recent `proliferate`
+    pub last_proliferated: Vec<(ObjId, u32)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2595,6 +2605,10 @@ impl Game {
             repeated_reverb_eot: Vec::new(),
             pending_combat_restrictions: Vec::new(),
             active_combat_restriction: None,
+            marshland_bloodcaster_eot: Vec::new(),
+            exile_cost_reduction_eot: Vec::new(),
+            coffin_queen_links: Vec::new(),
+            last_proliferated: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3298,6 +3312,9 @@ impl Game {
                     source.and_then(|s| self.attached_player(s)) == Some(c)
                 } else if who == "active" {
                     self.active == Some(c)
+                } else if who == "damaged_player" {
+                    self.checking_item.as_ref().or(self.resolving_item.as_ref()).and_then(|i| i.damaged_player)
+                        == Some(c)
                 } else {
                     (c == you) == (who == "you")
                 }
@@ -3492,6 +3509,9 @@ impl Game {
             Pred::Attacking => o.attacking.is_some(),
             Pred::PowerLessThanSource => {
                 source.is_some_and(|src| self.power_toughness(id).0 < self.power_toughness(src).0)
+            }
+            Pred::PowerAtMostSource => {
+                source.is_some_and(|src| self.power_toughness(id).0 <= self.power_toughness(src).0)
             }
             Pred::InCombat => o.attacking.is_some() || !o.blocking.is_empty(),
             Pred::Token { v } => o.token == *v,
@@ -5521,6 +5541,12 @@ impl Game {
             let s = self.obj(src);
             s.zone == Zone::Battlefield && s.zcc == zcc && s.controller == seat
         }) && o.may_play_if.is_none_or(|f| f(self, seat))
+            || (o.zone == Zone::Exile
+                && !o.def.is(CardType::Creature)
+                && o.counter("fetch") > 0
+                && self.any_static(|g, src, e| {
+                    matches!(e, EffectDef::HaldanCastFromExileEffect) && g.obj(src).controller == seat
+                }))
     }
 
     pub fn any_static(&self, mut f: impl FnMut(&Game, ObjId, &EffectDef) -> bool) -> bool {
@@ -8476,6 +8502,20 @@ impl Game {
             self.pending.extend(fired);
         }
         if zone == Zone::Exile {
+            if from == Zone::Hand || from == Zone::Battlefield {
+                let owner = self.obj(id).owner;
+                let res_ctrl = self.resolving_item.as_ref().map(|i| i.controller);
+                let hb_sources = self.trigger_sources();
+                let hb_fired = self.triggers(hb_sources, |_, _, you, t| {
+                    matches!(t, Trigger::HeroOfBretagardExiled)
+                        && ((from == Zone::Hand && owner == you)
+                            || (from == Zone::Battlefield && res_ctrl == Some(you)))
+                });
+                for mut t in hb_fired {
+                    t.x = 1;
+                    self.pending.push(t);
+                }
+            }
             self.watch.exiled += 1;
         }
         // "whenever a card is put into a graveyard from anywhere" (`ZONE_CHANGE` to a graveyard): its source on the

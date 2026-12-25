@@ -775,6 +775,8 @@ pub enum Pred {
     Attacking,
     /// mentor: power less than the source's (`MentorAbilityPredicate`)
     PowerLessThanSource,
+    /// `OldManOfTheSeaPredicate`: power less than or equal to the source's
+    PowerAtMostSource,
     /// attacking or blocking
     InCombat,
     /// face down (`FaceDownPredicate`): a face-down permanent or spell
@@ -2100,6 +2102,18 @@ pub enum Trigger {
     YouCopyInstantSpell,
     /// `ImodaneThePyrohammerTriggeredAbility`: whenever an instant/sorcery you control targeting only a single creature deals damage to it
     ImodaneSingleCreatureSpellDamage,
+    /// `PopularEntertainerAbility`: whenever one or more creatures you control deal combat damage to a player
+    PopularEntertainer,
+    /// `DeathKissAdjusterTriggeredAbility`: whenever a creature an opponent controls attacks one of your opponents
+    OpponentCreatureAttacksOpponent,
+    /// `CombatCalligrapherTriggeredAbility`: whenever a player attacks one of your opponents
+    PlayerAttacksYourOpponent,
+    /// `WeddingRingTriggeredAbility(true)`: whenever an opponent who controls a Wedding Ring draws a card on their turn
+    OpponentWithWeddingRingDraws,
+    /// `WeddingRingTriggeredAbility(false)`: whenever an opponent who controls a Wedding Ring gains life on their turn
+    OpponentWithWeddingRingGainsLife,
+    /// `HeroOfBretagardTriggeredAbility`: whenever cards are exiled from your hand or permanents are exiled by your spell/ability
+    HeroOfBretagardExiled,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -3347,6 +3361,12 @@ pub enum CostDef {
     },
     /// `JaradGolgariLichLordTarget`: sacrifice a Swamp and a Forest
     SacrificeSwampAndForestCost,
+    /// `ScrapWelderCost`: announce X and sacrifice an artifact with mana value X
+    SacrificeArtifactXCost,
+    /// `InfernalHarvestAdditionalCost`: announce X and return X Swamps you control to their owner's hand
+    ReturnXSwampsCost,
+    /// `WeightOfConscienceTarget`: tap two untapped creatures you control that share a creature type
+    TapTwoSharedCreatureTypeCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -8248,6 +8268,52 @@ pub enum EffectDef {
     ExplosiveSingularityCostReductionEffect,
     /// `HierophantBioTitanCostReductionEffect`: costs {2} less for each counter removed with `RemoveVariableCountersTargetCost`
     HierophantBioTitanCostReductionEffect,
+    /// `TannukSteadfastSecondEffect`: artifact cards and red creature cards in your hand have warp `cost`
+    GrantWarpHandEffect {
+        cost: String,
+    },
+    /// `KentaroTheSmilingCatCastingEffect`: may pay `{X}` generic (equal to MV) for Samurai spells you cast
+    KentaroAlternativeCostEffect,
+    /// `MarshlandBloodcasterEffect`: next spell you cast this turn may be paid with life equal to its MV
+    MarshlandBloodcasterEffect,
+    /// `ScrapWelderEffect`: return target artifact from graveyard to battlefield with haste until EOT
+    ScrapWelderEffect,
+    /// `CommanderLiaraPortyrCostEffect`: spells you cast from exile this turn cost `{X}` less (X = attacked players)
+    CommanderLiaraPortyrCostEffect,
+    /// `CommanderLiaraPortyrExileEffect`: exile top X cards (X = attacked players), may cast them until EOT
+    CommanderLiaraPortyrExileEffect,
+    /// `SkywayRobberCastForFreeEffect`: may cast an artifact/instant/sorcery from among cards exiled with source free
+    SkywayRobberCastForFreeEffect,
+    /// `HaldanAvidArcanistCastFromExileEffect`: may play noncreature cards from exile with fetch counters
+    HaldanCastFromExileEffect,
+    /// `HaldanAvidArcanistSpendAnyManaEffect`: spend mana as any color for fetch-countered exiled spells
+    HaldanSpendAnyManaEffect,
+    /// `OldManOfTheSeaEffect`: gain control of target creature while source stays tapped and target power <= source power
+    OldManOfTheSeaEffect,
+    /// `KenessosPriestOfThassaReplacementEffect`: if you would scry N, scry N + 1 instead
+    ScryPlusOneEffect,
+    /// `KenessosPriestOfThassaActivatedEffect`: look at top card; if Kraken/Leviathan/Octopus/Serpent creature, may put on bf, else may bottom
+    KenessosActivatedEffect,
+    /// `CombatCalligrapherEffect`: Inklings can't attack you or planeswalkers you control
+    CombatCalligrapherEffect,
+    /// `CombatCalligrapherTriggeredAbility`: attacking player creates tapped 2/1 W/B Inkling with flying attacking that opponent
+    CombatCalligrapherTokenEffect,
+    /// `LethalSchemeEffect`: each creature that convoked this spell connives
+    LethalSchemeEffect,
+    /// `CoffinQueenCreateDelayedTriggerEffect`: when source untaps or you lose control of it, exile that creature
+    CoffinQueenCreateDelayedEffect,
+    /// `ExtraplanarLensImprintEffect`: exile target land you control imprinted on source
+    ExtraplanarLensImprintEffect,
+    /// `ExtraplanarLensTriggeredAbility`: whenever a land sharing a name with imprinted card taps for mana, add 1 extra mana of that type
+    ExtraplanarLensManaEffect,
+    /// `WeddingRingEffect`: target opponent creates a token copy of source
+    WeddingRingCreateCopyEffect,
+    /// `RipplesOfPotentialEffect`: choose any number of controlled permanents proliferated this way and phase them out
+    RipplesOfPotentialEffect,
+    /// `DeathKissAdjusterTriggeredAbility`: double target/attacking creature's power until end of turn
+    DoubleTargetPowerEotEffect,
+    /// `DetectivesPhoenixEffect`: you may cast `{this}` from your graveyard using its bestow ability
+    BestowFromGraveyardEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -8614,6 +8680,8 @@ pub enum AbilityDef {
     /// Aura while attached, a creature again once not (`BestowAbility`, its `BestowTypeEffect` static listed after it)
     BestowAbility {
         cost: String,
+        #[serde(default)]
+        costs: Vec<CostDef>,
         #[serde(default)]
         rule: String,
     },
@@ -9827,6 +9895,13 @@ pub enum AbilityDef {
     EscapesWithTriggerAbility {
         counters: i32,
         effects: Vec<EffectDef>,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `EscapesWithAbility(counters, ability)`: escapes with counters and granted ability (`Skyway Robber`)
+    EscapesWithAbilityGranted {
+        counters: i32,
+        ability: Box<AbilityDef>,
         #[serde(default)]
         rule: String,
     },
@@ -11496,18 +11571,17 @@ impl CardDef {
     /// bestow cost (`BestowAbility.becomeAura`)
     pub fn bestow(&self) -> Option<(usize, CardDef)> {
         self.abilities.iter().enumerate().find_map(|(k, a)| match a {
-            AbilityDef::BestowAbility { cost, .. } => {
+            AbilityDef::BestowAbility { cost, costs, .. } => {
                 let target: TargetDef =
                     serde_json::from_str(r#"{"class":"TargetPermanent","filter":[{"p":"type","t":"CREATURE"}]}"#)
                         .ok()?;
+                let mut spell =
+                    SpellDef { effects: vec![EffectDef::AttachEffect], targets: vec![target], ..self.spell.clone() };
+                spell.costs.extend(costs.iter().cloned());
                 let mut def = CardDef {
                     cost: ManaCost::parse(cost).ok()?,
                     printed_cost: Some(self.printed().clone()),
-                    spell: SpellDef {
-                        effects: vec![EffectDef::AttachEffect],
-                        targets: vec![target],
-                        ..self.spell.clone()
-                    },
+                    spell,
                     ..self.clone()
                 };
                 def.become_aura();
