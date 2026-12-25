@@ -1814,6 +1814,34 @@ COST_ADJUSTERS = {
         {'p': 'type', 't': 'CREATURE'}, {'p': 'controller', 'who': 'opponent'},
         {'p': 'power', 'cmp': 'MORE_THAN', 'n': 3}]}, None),
     'NemesisOfMortalsAdjuster': ('new CardsInControllerGraveyardCount(StaticFilters.FILTER_CARD_CREATURE)', None),
+    'AstuteTerraformerAdjuster': ('new DifferentlyNamedPermanentCount(StaticFilters.FILTER_CONTROLLED_PERMANENT_LANDS)',
+                                  None),
+    'WarpSpeedAdjuster': ('new DifferentlyNamedPermanentCount(StaticFilters.FILTER_CONTROLLED_PERMANENT_LANDS)', None),
+    'EsquireOfTheKingAdjuster': (2, {'c': 'permanents', 'filter': [
+        {'p': 'type', 't': 'CREATURE'}, {'p': 'supertype', 's': 'LEGENDARY'}, _YOU], 'cmp': 'OR_GREATER', 'n': 1}),
+    'EtheriumPteramanderAdjuster': ({'v': 'permanents', 'filter': [{'p': 'type', 't': 'ARTIFACT'}, _YOU,
+                                                                   {'p': 'another'}]}, None),
+    'MirrorOfGaladrielAdjuster': ({'v': 'permanents', 'filter': [
+        {'p': 'type', 't': 'CREATURE'}, {'p': 'supertype', 's': 'LEGENDARY'}, _YOU]}, None),
+    'MariposaMilitaryBaseAdjuster': ('SourceControllerCountersCount.RAD', None),
+    'ExplodingBarrelAdjuster': ('new CountersSourceCount(CounterType.PRESSURE)', None),
+    'QuestForTheNecropolisAdjuster': ('new CountersSourceCount(CounterType.QUEST)', None),
+    'ArmMountedAnchorAdjuster': (2, 'HeckbentCondition.instance'),
+    'CrownOfGondorAdjuster': (3, 'MonarchIsSourceControllerCondition.instance'),
+    'BaruWurmspeakerAdjuster': ({'v': 'greatest_power', 'filter': [{'p': 'subtype', 's': 'Wurm'}, _YOU]}, None),
+    'DeepwoodDenizenAdjuster': ({'v': 'counters_on_permanents', 'filter': [{'p': 'type', 't': 'CREATURE'}, _YOU],
+                                 'counter': '+1/+1'}, None),
+    'TheDominionBraceletAdjuster': ({'v': 'source_power'}, None),
+}
+COST_ADJUSTERS_EXTRA = {
+    'LoreseekersStoneAdjuster': {'class': 'CostAdjusterIncrease', 'amount': {'v': 'cards_in_hand'}},
+    'KamiOfJealousThirstAdjuster': {'class': 'CostAdjusterManaReduction', 'mana': '{4}{B}',
+                                    'condition': {'c': 'drew_cards', 'n': 3}},
+    'BeltOfGiantStrengthCostAdjuster': {'class': 'CostAdjusterTargetReduction', 'kind': 'target_power'},
+    'DragonfireBladeCostAdjuster': {'class': 'CostAdjusterTargetReduction', 'kind': 'target_colors'},
+    'WarriorsBladesCostAdjuster': {'class': 'CostAdjusterTargetReduction', 'kind': 'target_p1p1'},
+    'RaftSecurityOfficerAdjuster': {'class': 'CostAdjusterTargetReduction', 'kind': 'target_power_le_3'},
+    'WaytaTrainerProdigyAdjuster': {'class': 'CostAdjusterTargetReduction', 'kind': 'two_controlled_targets'},
 }
 
 # a `FilterSpellOrPermanent` of any spell or a creature
@@ -1873,7 +1901,7 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'CreatureLeftBattlefieldWatcher', 'CreaturePutIntoGraveyardWatcher',
                  'PlayerAttackedStepWatcher', 'PlayersAttackedThisTurnWatcher', 'DamagedByWatcher',
                  'CardsAmountDrawnThisTurnWatcher', 'WasBlockedThisTurnWatcher', 'EnergySpentOrLostWatcher',
-                 'PermanentWasCastWatcher', 'CreatureAttackedWhichPlayerWatcher'}
+                 'PermanentWasCastWatcher', 'CreatureAttackedWhichPlayerWatcher', 'CastFromGraveyardWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -6262,10 +6290,16 @@ class Translator:
                     consumer = rest[0]
                 rest = rest[1:]
             sorcery = False
+            extra_adjusters = []
             if consumer:
                 if 'TimingRule.SORCERY' in consumer:
                     sorcery = True
                 cleaned = re.sub(r'\w+\.setTiming\(TimingRule\.SORCERY\)\s*;?', '', consumer)
+                for adj_m in re.finditer(r'\w+\.setCostAdjuster\((\w+)\.instance\)\s*;?', cleaned):
+                    if adj_m.group(1) in COST_ADJUSTERS:
+                        extra_adjusters.append(self.cost_adjuster(adj_m.group(1)))
+                cleaned = re.sub(r'\w+\.setCostAdjuster\((\w+)\.instance\)\s*;?',
+                                 lambda mm: '' if mm.group(1) in COST_ADJUSTERS else mm.group(0), cleaned)
                 cleaned = re.sub(r'^\w+\s*->\s*\{?\s*\}?$', '', cleaned.strip(), flags=re.S)
                 if cleaned.strip():
                     raise Unsupported('GainAbilityWithAttachmentEffect consumer ' + consumer)
@@ -6303,6 +6337,7 @@ class Translator:
             for c_expr in rest:
                 if c_expr != 'null':
                     costs.append(self.cost(c_expr))
+            costs.extend(extra_adjusters)
             ab_cls = 'ActivateAsSorceryActivatedAbility' if sorcery else 'SimpleActivatedAbility'
             return {'class': 'GainAbilityAttachedEffect',
                     'with_attachment': True,
@@ -12444,6 +12479,13 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
         # {2} less
         if re.fullmatch(r'this\.getSpellAbility\(\)\.addEffect\(new InfoEffect\("this spell costs \{[12]\} less to cast if it\'s bargained"\)\)', st):
             return
+        if st == 'this.getSpellAbility().setCostAdjuster(SkeletalScryingAdjuster.instance)':
+            spell.setdefault('costs', []).append({'class': 'ExileXFromYourGraveCost', 'filter': []})
+            return
+        if st == 'this.getSpellAbility().setCostAdjuster(HurkylsFinalMeditationAdjuster.instance)':
+            spell.setdefault('costs', []).append({'class': 'CostAdjusterIncrease', 'amount': 3,
+                                                  'condition': {'c': 'not', 'x': {'c': 'my_turn'}}})
+            return
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setCostAdjuster\((IceOut|HamletGlutton|JohannsStopgap)Adjuster\.instance\)', st)
         if m:
             bargain = [a for a in added if a.get('class') == 'BargainAbility']
@@ -12579,6 +12621,43 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             tg = t.target('new TargetPermanent(StaticFilters.FILTER_PERMANENT_ARTIFACT_OR_ENCHANTMENT)')
             tg['x_count'] = True
             spell['targets'].append(tg)
+            return
+        # Dance of the Manse: up to X target artifact and/or non-Aura enchantment cards each with mana value X or less
+        # from your graveyard
+        if st == 'this.getSpellAbility().setTargetAdjuster(DanceOfTheManseAdjuster.instance)' and not spell['targets']:
+            spell['targets'].append({'class': 'TargetCardInGraveyard', 'filter': [
+                {'p': 'or', 'xs': [type_pred('ARTIFACT'), {'p': 'and', 'xs': [
+                    type_pred('ENCHANTMENT'), {'p': 'not', 'x': {'p': 'subtype', 's': 'Aura'}}]}]},
+                {'p': 'owner', 'who': 'you'}, {'p': 'mana_value_x', 'cmp': 'OR_LESS'}],
+                'min': 0, 'max': 1, 'x_count': True})
+            return
+        # Spinning Wheel Kick: target creature you control, then X target creatures and/or planeswalkers
+        if st == 'this.getSpellAbility().setTargetAdjuster(SpinningWheelKickAdjuster.instance)' and not spell['targets']:
+            spell['targets'].append({'class': 'TargetPermanent', 'filter': [CREATURE, YOU]})
+            spell['targets'].append({'class': 'TargetPermanent',
+                                     'filter': [{'p': 'or', 'xs': [CREATURE, type_pred('PLANESWALKER')]}],
+                                     'min': 1, 'max': 1, 'x_count': True})
+            return
+        # Klauth's Will: Smash Relics mode destroys up to X target artifacts and/or enchantments
+        if st == 'this.getSpellAbility().setTargetAdjuster(KlauthsWillAdjuster.instance)':
+            for mode in [spell] + modes:
+                if any(e.get('class') == 'DestroyTargetEffect' for e in mode.get('effects', [])):
+                    tg = t.target('new TargetPermanent(0,1,StaticFilters.FILTER_PERMANENT_ARTIFACT_OR_ENCHANTMENT)')
+                    tg['x_count'] = True
+                    mode['targets'] = [tg]
+            return
+        # Erebos's Intervention: exile up to twice X target cards from graveyards
+        if st == 'this.getSpellAbility().setTargetAdjuster(ErebossInterventionAdjuster.instance)':
+            for mode in [spell] + modes:
+                if any(e.get('class') == 'ExileTargetEffect' for e in mode.get('effects', [])):
+                    mode['targets'] = [{'class': 'TargetCardInGraveyard', 'filter': [], 'min': 0, 'max': 1,
+                                        'count': {'v': 'times', 'of': {'v': 'x'}, 'n': 2}}]
+            return
+        # Confront the Past: return target planeswalker card with mana value X or less from your graveyard
+        if st == 'this.getSpellAbility().setTargetAdjuster(ConfrontThePastAdjuster.instance)' and not spell['targets']:
+            spell['targets'].append({'class': 'TargetCardInGraveyard', 'filter': [
+                type_pred('PLANESWALKER'), {'p': 'owner', 'who': 'you'},
+                {'p': 'mana_value_x', 'cmp': 'OR_LESS'}]})
             return
         # "with power (toughness) X or less": the spell's last target
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new (Power|Toughness)TargetAdjuster\(ComparisonType\.(OR_LESS|OR_GREATER|EQUAL_TO|FEWER_THAN)\)\)', st)
@@ -13259,8 +13338,12 @@ def ability_statement(t, st, added):
         return True
     m = re.fullmatch(r'(\w+)\.setCostAdjuster\((\w+)\.instance\)', st)
     if m and m.group(2) in COST_ADJUSTERS and isinstance(t.vars.get(m.group(1)), dict) \
-            and isinstance(t.vars[m.group(1)].get('cost'), list) and t.vars[m.group(1)].get('class') != 'EquipAbility':
+            and isinstance(t.vars[m.group(1)].get('cost'), list):
         t.vars[m.group(1)]['cost'].append(t.cost_adjuster(m.group(2)))
+        return True
+    if m and m.group(2) in COST_ADJUSTERS_EXTRA and isinstance(t.vars.get(m.group(1)), dict) \
+            and isinstance(t.vars[m.group(1)].get('cost'), list):
+        t.vars[m.group(1)]['cost'].append(dict(COST_ADJUSTERS_EXTRA[m.group(2)]))
         return True
     m = re.fullmatch(r'(\w+)\.setCostAdjuster\(GhostfireBladeAdjuster\.instance\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') == 'EquipAbility':

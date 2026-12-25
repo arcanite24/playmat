@@ -2475,6 +2475,25 @@ pub enum CostDef {
         #[serde(default)]
         condition: Option<Condition>,
     },
+    /// `CostAdjuster` increasing generic mana cost by `amount` while `condition` holds (`Loreseeker's Stone`,
+    /// `Hurkyl's Final Meditation`); nothing to pay
+    CostAdjusterIncrease {
+        amount: Amount,
+        #[serde(default)]
+        condition: Option<Condition>,
+    },
+    /// `CostAdjuster` reducing mana cost by `mana` (colored + generic) while `condition` holds (`Kami of Jealous Thirst`)
+    CostAdjusterManaReduction {
+        mana: String,
+        #[serde(default)]
+        condition: Option<Condition>,
+    },
+    /// target-dependent `CostAdjuster` reducing generic mana cost based on chosen targets (or max over legal targets
+    /// when checking playable: `Belt of Giant Strength`, `Dragonfire Blade`, `Warrior's Blades`, `Raft Security Officer`,
+    /// `Wayta, Trainer Prodigy`)
+    CostAdjusterTargetReduction {
+        kind: String,
+    },
     /// `ImprintedManaValueXCostAdjuster`: sets X to the mana value of the card exiled with `{this}` (unpayable if none)
     ImprintedManaValueXCost,
     /// `RemoveCountersSourceCost(amount)`: remove `amount` counters of any kinds from the source
@@ -2754,6 +2773,15 @@ pub enum Value {
     TargetToughnessMinusOne,
     /// `TargetPermanentToughnessCount`: first target creature's toughness (`World War Hulk`)
     TargetToughness,
+    /// greatest power among permanents on the battlefield matching `filter` (`Baru, Wurmspeaker`)
+    GreatestPower {
+        filter: Filter,
+    },
+    /// total number of `counter` counters on permanents matching `filter` (`Deepwood Denizen`)
+    CountersOnPermanents {
+        filter: Filter,
+        counter: String,
+    },
     /// cards in the controller's hand
     CardsInHand,
     /// cards in the active player's hand (`CardsInHandCondition` with `TargetController.ACTIVE`)
