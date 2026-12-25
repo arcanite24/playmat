@@ -248,6 +248,7 @@ Aegis of the Gods
 Aegis of the Heavens
 Aegis of the Meek
 Aeolipile
+Aeon Chronicler
 Aerathi Berserker
 Aerial Assault
 Aerial Boost
@@ -2149,6 +2150,7 @@ Battleground Geist
 Battlegrowth
 Battlemage's Bracers
 Battlesong Berserker
+Battletide Alchemist
 Battlewand Oak
 Battlewing Mystic
 Battlewise Aven
@@ -2558,6 +2560,7 @@ Blasphemous Edict
 Blast Zone
 Blast from the Past
 Blast of Genius
+Blast-Furnace Hellkite
 Blasted Landscape
 Blaster Mage
 Blastfire Bolt
@@ -3236,6 +3239,7 @@ Brass Man
 Brass Secretary
 Brass Squire
 Brass's Bounty
+Brass's Tunnel-Grinder
 Brass-Talon Chimera
 Brassclaw Orcs
 Braulios of Pheres Band
@@ -4094,6 +4098,7 @@ Celestine, the Living Saint
 Celestus Sanctifier
 Cellar Door
 Cement Shoes
+Cemetery Desecrator
 Cemetery Gate
 Cemetery Illuminator
 Cemetery Protector
@@ -5243,6 +5248,7 @@ Corsair Captain
 Corsairs of Umbar
 Coruscation Mage
 Cosi's Ravager
+Cosi's Trickster
 Cosima, God of the Voyage
 Cosmic Cube
 Cosmic Epiphany
@@ -5311,6 +5317,7 @@ Court of Embereth
 Court of Garenbrig
 Court of Grace
 Court of Ire
+Court of Locthwain
 Courtly Provocateur
 Covenant of Blood
 Covenant of Minds
@@ -5437,6 +5444,7 @@ Crested Craghorn
 Crested Herdcaller
 Crested Sunmare
 Cresting Mosasaurus
+Crevasse
 Crew Captain
 Crib Swap
 Crime // Punishment
@@ -6762,6 +6770,7 @@ Dirge of Dread
 Dirgur Focusmage
 Dirgur Island Dragon
 Dirgur Nemesis
+Dirtcowl Wurm
 Dirtwater Wraith
 Dirty Wererat
 Disa the Restless
@@ -7242,6 +7251,7 @@ Dread Summons
 Dread Tiller
 Dread Wanderer
 Dread Warlock
+Dread Wight
 Dread of Night
 Dreadbore
 Dreadbringer Lampads
@@ -8838,6 +8848,7 @@ False Demise
 False Floor
 False Memories
 False Mourning
+False Orders
 False Peace
 False Prophet
 False Summoning
@@ -9934,6 +9945,7 @@ Frenzied Rage
 Frenzied Raider
 Frenzied Raptor
 Frenzied Tilling
+Frenzy Sliver
 Fresh Meat
 Fresh Start
 Fresh Volunteers
@@ -10696,6 +10708,7 @@ Give No Ground
 Giver of Runes
 Gix's Caress
 Gix's Command
+Gix, Yawgmoth Praetor
 Gixian Infiltrator
 Gixian Puppeteer
 Gixian Skullflayer
@@ -10805,6 +10818,7 @@ Glintwing Invoker
 Glissa Sunseeker
 Glissa Sunslayer
 Glissa's Courier
+Glissa's Retriever
 Glissa's Scorn
 Glissa, Herald of Predation
 Glissa, the Traitor
@@ -12476,6 +12490,7 @@ Hired Hexblade
 Hired Muscle
 Hired Poisoner
 Hired Torturer
+Hish of the Snake Cult
 Hisoka's Guard
 Hisoka, Minamo Sensei
 Hissing Iguanar
@@ -13447,6 +13462,7 @@ Intercessor's Arrest
 Interdict
 Interdimensional Web Watch
 Interdisciplinary Mascot
+Interdisciplinary Studies
 Interface Ace
 Interjection
 Intermediate Chirography
@@ -13784,6 +13800,7 @@ Jackdaw
 Jackdaw Savior
 Jacked Rabbit
 Jackhammer
+Jacob Frye
 Jacob Hauken, Inspector
 Jacques le Vert
 Jadar, Ghoulcaller of Nephalia
@@ -14012,6 +14029,7 @@ Journey of Discovery
 Journey to Eternity
 Journey to Nowhere
 Journey to Oblivion
+Journey to the Lost City
 Journeyer's Kite
 Joust
 Joust Through
@@ -15495,6 +15513,7 @@ Lion Heart
 Lion Sash
 Lion Umbra
 Lion Vulture
+Lion's Eye Diamond
 Lionheart Glimmer
 Lionheart Maverick
 Liquify
@@ -15597,6 +15616,7 @@ Lobber Crew
 Lobe Lobber
 Lobelia Sackville-Baggins
 Lobelia, Defender of Bag End
+Lobotomy
 Localized Destruction
 Loch Dragon
 Loch Korrigan
@@ -15668,6 +15688,7 @@ Loot Dispute
 Loot, Exuberant Explorer
 Loot, the Key to Everything
 Loot, the Nexus
+Loot, the Pathfinder
 Looter il-Kor
 Loporrit Scout
 Loran of the Third Path
@@ -15676,6 +15697,7 @@ Loran, Disciple of History
 Lorcan, Warlock Collector
 Lord Dregg, Insect Invader
 Lord Jyscal Guado
+Lord Magnus
 Lord Skitter's Blessing
 Lord Skitter's Butcher
 Lord Skitter, Sewer King
@@ -16567,6 +16589,7 @@ Melancholy
 Melded Moxite
 Meldweb Curator
 Meldweb Strider
+Melee
 Melek, Izzet Paragon
 Melek, Reforged Researcher
 Melesse Spirit
@@ -17747,6 +17770,7 @@ Nadier, Agent of the Duskenel
 Nadir Kraken
 Nadu, Winged Wisdom
 Nael, Avizoa Aeronaut
+Nafs Asp
 Naga Eternal
 Naga Fleshcrafter
 Naga Oracle
@@ -18152,6 +18176,7 @@ Nightwind Glider
 Nightwing Shade
 Nihil Spellbomb
 Nihilistic Glee
+Nihilith
 Nihiloor
 Nikara, Lair Scavenger
 Nikko-Onna
@@ -18450,6 +18475,7 @@ Oath of Jace
 Oath of Kaya
 Oath of Liliana
 Oath of Lim-Dul
+Oath of Mages
 Oath of Nissa
 Oath of Scholars
 Oath of Teferi
@@ -18754,6 +18780,7 @@ Open the Gates
 Open the Graves
 Open the Omenpaths
 Open the Vaults
+Open the Way
 Opera Love Song
 Operations Officer
 Ophidian
@@ -18851,6 +18878,7 @@ Order of the White Shield
 Ordered Migration
 Ordinary Bear
 Ordruun Commando
+Ordruun Mentor
 Ordruun Veteran
 Ore Gorger
 Ore-Scale Guardian
@@ -19431,6 +19459,7 @@ Pestilent Wolf
 Pests of Honor
 Pet Avengers
 Pet Sehlat
+Petalmane Baku
 Petals of Insight
 Peter Parker's Camera
 Petra Sphinx
@@ -19558,6 +19587,7 @@ Phyrexian Ironfoot
 Phyrexian Ironworks
 Phyrexian Juggernaut
 Phyrexian Lens
+Phyrexian Marauder
 Phyrexian Metamorph
 Phyrexian Missionary
 Phyrexian Monitor
@@ -19861,6 +19891,7 @@ Pollywog Prodigy
 Pollywog Symbiote
 Polukranos Reborn
 Polukranos, Unchained
+Polukranos, World Eater
 Polygoyf
 Polygraph Orb
 Polymorph
@@ -20347,6 +20378,7 @@ Puncture Blast
 Puncture Bolt
 Puncturing Blow
 Puncturing Light
+Punish Ignorance
 Punish the Enemy
 Punishing Punch
 Punk Frogs
@@ -21149,6 +21181,7 @@ Reconnaissance Mission
 Reconnaissance Partition
 Reconstruct History
 Reconstructed Thopter
+Reconstruction
 Recoup
 Recover
 Recross the Paths
@@ -21575,6 +21608,7 @@ Reverent Howl
 Reverent Hunter
 Reverent Mantra
 Reverent Silence
+Reversal of Fortune
 Reverse Damage
 Reverse Engineer
 Reverse Polarity
@@ -21610,6 +21644,7 @@ Rey's Lightsaber
 Reya Dawnbringer
 Reyav, Master Smith
 Rhet-Crop Spearmaster
+Rhet-Tomb Mystic
 Rhino's Rampage
 Rhino, Barreling Brute
 Rhino, Terrible Trampler
@@ -22133,6 +22168,7 @@ Rowen
 Roxanne, Starfall Savant
 Roxxon Brutes
 Royal Assassin
+Royal Decree
 Royal Falcon
 Royal Herbalist
 Royal Talon Fighter Jet
@@ -24037,6 +24073,7 @@ Silverquill Apprentice
 Silverquill Campus
 Silverquill Charm
 Silverquill Command
+Silverquill Lecturer
 Silverquill Pledgemage
 Silverquill Silencer
 Silverquill, the Disputant
@@ -24654,6 +24691,7 @@ Sol Ring
 Sol Talisman
 Sol'Kanar the Tainted
 Sol'kanar the Swamp King
+Solar Array
 Solar Blast
 Solar Blaze
 Solar Tide
@@ -24897,6 +24935,7 @@ Sower of Chaos
 Sower of Temptation
 Sowing Mycospawn
 Sozin's Comet
+Space Marine Devastator
 Space Marine Scout
 Space-Time Anomaly
 Spaceshift
@@ -25172,6 +25211,7 @@ Spinneret Sliver
 Spinneret and Spiderling
 Spinning Darkness
 Spinning Wheel
+Spinning Wheel Kick
 Spiral into Solitude
 Spiraling Duelist
 Spiraling Embers
@@ -26012,6 +26052,7 @@ Succumb to the Cold
 Sudden Breakthrough
 Sudden Death
 Sudden Demise
+Sudden Disappearance
 Sudden Edict
 Sudden Impact
 Sudden Insight
@@ -26615,6 +26656,7 @@ Talisman of Resilience
 Talisman of Unity
 Tall as a Beanstalk
 Tallowisp
+Talon Gates of Madara
 Talon Sliver
 Talon Trooper
 Talonrend
@@ -27102,6 +27144,7 @@ That's Rough Buddy
 Thatcher Revolt
 Thaumatic Compass
 Thaumatog
+Thaumaton Torpedo
 Thaumaturge's Familiar
 Thawbringer
 The Akroan War
@@ -27163,6 +27206,7 @@ The Crowd Goes Wild
 The Cruelty of Gix
 The Crystal's Chosen
 The Curse of Fenric
+The Dalek Emperor
 The Darkhold
 The Darkness Crystal
 The Dawning Archaic
@@ -27235,6 +27279,7 @@ The Hive
 The Horus Heresy
 The Howling Abomination
 The Howling Commandos
+The Hunger Tide Rises
 The Hunter Maze
 The Huntsman's Redemption
 The Ice Dancer
@@ -27403,6 +27448,7 @@ Theater of Horrors
 Theft of Dreams
 Their Name Is Death
 Their Number Is Legion
+Thelon of Havenwood
 Thelon's Chant
 Thelon's Curse
 Thelonite Druid
@@ -27555,6 +27601,7 @@ Thoughtweft Lieutenant
 Thoughtweft Trio
 Thousand Moons Crackshot
 Thousand Moons Infantry
+Thousand Moons Smithy
 Thousand Winds
 Thousand-Faced Shadow
 Thousand-Year Elixir
@@ -28072,6 +28119,7 @@ Touch of Darkness
 Touch of Death
 Touch of Invisibility
 Touch of Moonglove
+Touch of the Eternal
 Touch of the Void
 Touch the Spirit Realm
 Touchstone
@@ -28682,6 +28730,7 @@ Ultimo, Civilization's End
 Ultra Magnus, Tactician
 Ultramarines Honour Guard
 Ultron Drone
+Ultron the Annihilator
 Ultron's Auxiliary
 Ultron, Artificial Malevolence
 Ultron, Machine Overlord
@@ -29198,6 +29247,7 @@ Varchild, Betrayer of Kjeldor
 Variable Chaser
 Varina, Lich Queen
 Varis, Silverymoon Ranger
+Varolz, the Scar-Striped
 Varragoth, Bloodsky Sire
 Vash, Freelance Archaeologist
 Vashta Nerada
@@ -29537,6 +29587,7 @@ Villainous Syndication
 Villainous Wealth
 Villainous Wrath
 Vincent Valentine
+Vincent's Limit Break
 Vincent, Vengeful Atoner
 Vindicate
 Vindictive Flamestoker
@@ -29896,6 +29947,7 @@ Wakandan Tusker
 Wake of Destruction
 Wake of Vultures
 Wake the Dragon
+Wake the Past
 Wake the Reflections
 Wake to Slaughter
 Wakedancer
@@ -30445,6 +30497,7 @@ White Plume Adventurer
 White Scarab
 White Shield Crusader
 White Sun's Twilight
+White Sun's Zenith
 White Tiger, Amulet Keeper
 White Tiger, Ava Ayala
 White Ward
@@ -30455,6 +30508,7 @@ Whiteout
 Whitesun's Passage
 Whitewater Naiads
 Whoosh!
+Whtz, the Bibliophile
 Wibbly-wobbly, Timey-wimey
 Wiccan, Rising Magician
 Wiccan, Young Avenger
@@ -30731,6 +30785,7 @@ Witch's Oven
 Witch's Vengeance
 Witch's Web
 Witch-Maw Nephilim
+Witch-king of Angmar
 Witch-king, Bringer of Ruin
 Witch-king, Sky Scourge
 Witchbane Orb
