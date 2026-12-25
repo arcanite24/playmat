@@ -1707,6 +1707,9 @@ pub struct Game {
     /// source (its zone change count) stays on the battlefield under the controller it had (`Some`,
     /// `WhileControlled`), or (None, `DontUntapAsLongAsSourceTappedEffect`) while the source stays tapped
     pub dont_untap_while: Vec<(ObjId, u32, ObjId, u32, Option<Seat>)>,
+    /// `DontUntapInControllersUntapStepTargetEffect(Duration.WhileOnBattlefield)`: target doesn't untap while its
+    /// source remains on the battlefield regardless of tapped state or controller (Neko-Te, Somnophore, Origin of Iron Man)
+    pub dont_untap_while_bf: Vec<(ObjId, u32, ObjId, u32)>,
     /// `CanBlockAdditionalCreatureTargetEffect` this turn: the creature, its zone change count, how many more it can
     /// block (0: any number)
     pub extra_blocks: Vec<(ObjId, u32, i32)>,
@@ -2259,6 +2262,7 @@ impl Game {
             skip_next_untap: Vec::new(),
             skip_untap_steps: Vec::new(),
             dont_untap_while: Vec::new(),
+            dont_untap_while_bf: Vec::new(),
             extra_blocks: Vec::new(),
             requirements: Vec::new(),
             extra_phases: Vec::new(),
@@ -4994,6 +4998,7 @@ impl Game {
                 };
                 when && (f.is_empty() || f == fz)
                     && (tt.is_empty() || tt == tz)
+                    && !(tt == "library" && from == Zone::Library)
                     && !(*cards && token)
                     && !(*not_dying && to == Zone::Graveyard)
                     && Game::whose(who, you, seat)
@@ -5796,6 +5801,7 @@ impl Game {
             Condition::AfterBlockersAreDeclared => {
                 !matches!(self.step, Some(Step::BeginCombat | Step::DeclareAttackers))
             }
+            Condition::AfterCombat => matches!(self.step, Some(Step::PostcombatMain | Step::End | Step::Cleanup)),
             Condition::Morbid => self.creature_died,
             Condition::CompletedDungeon => !self.player(you).completed_dungeons.is_empty(),
             Condition::Landfall => self.player(you).lands_entered > 0,
@@ -6803,7 +6809,7 @@ impl Game {
             });
             self.pending.extend(fired);
         }
-        if zone == Zone::Library && from != Zone::Library {
+        if zone == Zone::Library && from != Zone::Library && !self.obj(id).token {
             let owner = self.obj(id).owner;
             let sources = self.trigger_sources();
             let fired = self.triggers(sources, |g, src, you, t| match t {
