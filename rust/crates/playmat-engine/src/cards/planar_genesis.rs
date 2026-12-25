@@ -13,11 +13,20 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if cards.is_empty() {
         return Some(());
     }
+    let zcc = game.obj(cx.source_id()).zcc;
+    game.looked_at.push(crate::state::LookedAt {
+        viewer: you,
+        source: cx.source_id(),
+        zcc,
+        bare: false,
+        cards: cards.clone(),
+    });
+    let rule = item_rule(game, cx.item);
     let lands: Vec<ObjId> = cards.iter().copied().filter(|&c| game.has_type(c, CardType::Land)).collect();
-    let picked = if lands.is_empty() {
-        Vec::new()
+    let picked = if !lands.is_empty() && choose_use(game, d, you, "Put a land card onto the battlefield tapped?")? {
+        choose_cards(game, d, you, &cards, &lands, 1, 1, &rule)?
     } else {
-        choose_cards(game, d, you, &cards, &lands, 0, 1, "a land card to put onto the battlefield tapped")?
+        Vec::new()
     };
     if !picked.is_empty() {
         if !put_cards(game, d, you, &picked, PutCards::BattlefieldTapped) {
@@ -26,16 +35,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     } else {
         let rest: Vec<ObjId> = cards.iter().copied().filter(|&c| game.obj(c).zone == Zone::Library).collect();
         if !rest.is_empty() {
-            let to_hand = choose_cards(
-                game,
-                d,
-                you,
-                &rest,
-                &rest,
-                0,
-                1,
-                "a card to put into your hand",
-            )?;
+            let to_hand = choose_cards(game, d, you, &rest, &rest, 0, 1, &rule)?;
             if !to_hand.is_empty() && !put_cards(game, d, you, &to_hand, PutCards::Hand) {
                 return None;
             }

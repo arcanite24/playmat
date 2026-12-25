@@ -17,12 +17,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             continue;
         }
         for _ in 0..3 {
-            let left: Vec<ObjId> = game
-                .battlefield
-                .iter()
-                .copied()
-                .filter(|&o| game.obj(o).controller == p && !chosen.contains(&o))
-                .collect();
+            let left: Vec<ObjId> = game.battlefield.iter().copied().filter(|&o| game.obj(o).controller == p).collect();
             if left.is_empty() {
                 break;
             }

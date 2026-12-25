@@ -16,13 +16,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let g_cost = ManaCost::parse("{G}").ok()?;
     let mut paid = 0usize;
     for _ in 0..3 {
-        let before = game.clone();
         if pay_mana(game, d, you, &g_cost) {
             paid += 1;
         } else if d.stopped() {
             return None;
         } else {
-            *game = before;
             break;
         }
     }

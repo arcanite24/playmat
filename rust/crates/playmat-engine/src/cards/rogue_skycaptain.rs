@@ -17,12 +17,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     add_counters_by(game, src, "wage", 1, Some(you));
     let wages = game.obj(src).counter("wage");
     let cost = ManaCost::parse(&format!("{{{}}}", 2 * wages.max(0))).unwrap_or_default();
-    let before = game.clone();
     if !pay_mana(game, d, you, &cost) {
         if d.stopped() {
             return None;
         }
-        *game = before;
         game.obj_mut(src).counters.retain(|(k, _)| k != "wage");
         let opps = game.opponents_of(you);
         if opps.len() > 1 {

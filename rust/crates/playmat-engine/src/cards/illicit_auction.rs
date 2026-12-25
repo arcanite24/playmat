@@ -58,13 +58,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if game.obj(target).zone == Zone::Battlefield {
         let zcc = game.obj(target).zcc;
         let before = game.obj(target).controller;
-        game.control_changes.push(ControlChange {
-            target,
-            zcc,
-            to: winner,
-            before,
-            until: ControlUntil::Forever,
-        });
+        game.control_changes.push(ControlChange { target, zcc, to: winner, before, until: ControlUntil::Forever });
+        if before != winner {
+            set_controller(game, target, winner);
+        }
+        refresh_control(game);
     }
     Some(())
 }

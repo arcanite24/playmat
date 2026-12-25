@@ -21,11 +21,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .copied()
         .filter(|&id| game.obj(id).exiled_with.is_some_and(|(s, z)| s == src && (z == bf_zcc || z == zcc)))
         .collect();
-    if exiled.is_empty() {
-        return Some(());
-    }
-    let max = (result as usize).min(exiled.len());
-    let chosen = choose_cards(game, d, you, &exiled, &exiled, 0, max, "to return to hand")?;
+    let chosen = choose_cards(game, d, you, &exiled, &exiled, 0, result as usize, "to return to hand")?;
     for card in chosen {
         if game.obj(card).zone == Zone::Exile {
             game.move_to(card, Zone::Hand);

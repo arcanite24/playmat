@@ -8,20 +8,12 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("PatronOfTheMoon.PatronOfTheM
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let hand = game.player(you).hand.clone();
-    let lands: Vec<ObjId> = hand.iter().copied().filter(|&id| game.has_type(id, CardType::Land)).collect();
-    if lands.is_empty() {
+    if hand.is_empty() {
         return Some(());
     }
-    let chosen = choose_cards(
-        game,
-        d,
-        you,
-        &hand,
-        &lands,
-        0,
-        2,
-        "up to two land cards to put onto the battlefield tapped",
-    )?;
+    let lands: Vec<ObjId> = hand.iter().copied().filter(|&id| game.has_type(id, CardType::Land)).collect();
+    let chosen =
+        choose_cards(game, d, you, &hand, &lands, 0, 2, "up to two land cards to put onto the battlefield tapped")?;
     for id in chosen {
         if game.obj(id).zone == Zone::Hand {
             game.entering_tapped = true;

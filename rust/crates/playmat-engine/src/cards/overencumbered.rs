@@ -9,8 +9,11 @@ use crate::state::ResolvedStatic;
 const CANT_ATTACK: &str = "Overencumbered.CantAttackThisCombat";
 
 pub const HANDLERS: &[Handler] = &[
-    Handler::effect("Overencumbered.OverencumberedTokenEffect", apply)
-        .tokens(&["ClueArtifactToken", "FoodToken", "JunkToken"]),
+    Handler::effect("Overencumbered.OverencumberedTokenEffect", apply).tokens(&[
+        "ClueArtifactToken",
+        "FoodToken",
+        "JunkToken",
+    ]),
     Handler::effect("Overencumbered.OverencumberedEffect", apply_tax),
     Handler::restriction(
         "Overencumbered.CantAttackThisCombat",
@@ -50,7 +53,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
 
 /// Enchanted opponent may pay {1} for each artifact they control; if they don't, creatures can't attack this combat.
 fn apply_tax(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let Some(opp) = cx.player(0) else {
+    let src = cx.source_id();
+    let o = game.obj(src);
+    let attached = if o.zone == Zone::Battlefield { o.attached_to_player } else { o.lki_attached_to_player };
+    let Some(opp) = cx.player(0).or(attached) else {
         return Some(());
     };
     let amount = game
@@ -62,13 +68,9 @@ fn apply_tax(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
         true
     } else {
         let cost = ManaCost { generic: amount, text: format!("{{{amount}}}"), ..ManaCost::default() };
-        let before = game.clone();
         let paid = pay_mana(game, d, opp, &cost);
         if d.stopped() {
             return None;
-        }
-        if !paid {
-            *game = before;
         }
         paid
     };

@@ -17,9 +17,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     };
     let name = game.obj(attached).name().to_string();
-    if !can_pay(game, paying, &cost) {
-        return Some(());
-    }
     if choose_use(game, d, paying, &format!("Pay {{4}} to untap {name}?"))? {
         let before = game.clone();
         let paid = pay_mana(game, d, paying, &cost);

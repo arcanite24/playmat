@@ -48,10 +48,7 @@ fn play_free(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, _face: &CardDef)
     if seat != cx.controller || game.obj(id).zone != Zone::Exile {
         return None;
     }
-    let matches = cx
-        .targets
-        .iter()
-        .any(|(t, zcc)| matches!(t, Target::Obj(o) if *o == id && game.obj(*o).zcc == *zcc));
+    let matches = cx.targets.iter().any(|(t, zcc)| matches!(t, Target::Obj(o) if *o == id && game.obj(*o).zcc == *zcc));
     matches.then(|| PlayWay { mana: Some(ManaCost::default()), costs: Vec::new() })
 }
 
@@ -70,9 +67,6 @@ fn play_effect(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()
             o.owner != you && void_exiled
         })
         .collect();
-    if candidates.is_empty() {
-        return Some(());
-    }
     let chosen = choose_cards(
         game,
         d,

@@ -18,7 +18,8 @@ fn your_source_deals_damage_to_you(game: &Game, item: &StackItem) -> bool {
         return true;
     }
     let you = item.controller;
-    let damaged_you = item.targets.first().and_then(|g| g.first()).copied() == Some(Target::Player(you));
+    let damaged_you = item.targets.first().and_then(|g| g.first()).copied() == Some(Target::Player(you))
+        || game.player_damage_batch.last().is_some_and(|&(_, p, _, _)| p == you);
     damaged_you && item.entering.is_some_and(|src| game.obj(src).controller == you)
 }
 
