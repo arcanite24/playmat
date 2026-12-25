@@ -19,6 +19,7 @@ fn return_aegis(game: &mut Game, d: &mut dyn Decider, _cx: &EffectCx) -> Option<
     for card in cards {
         if game.obj(card).zone == Zone::Exile {
             let owner = game.obj(card).owner;
+            game.obj_mut(card).counters.clear();
             put_onto_battlefield(game, d, card, owner);
             if d.stopped() {
                 return None;
