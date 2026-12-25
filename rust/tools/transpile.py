@@ -18189,17 +18189,18 @@ def ability_statement(t, st, added):
                               'effects': []})
                 return True
         if ','.join(args).strip() == 'new KeranosGodOfStormsTriggeredAbility()':
+            keranos_rule = 'Reveal the first card you draw on each of your turns. Whenever you reveal a land card this way, draw a card. Whenever you reveal a nonland card this way, {this} deals 3 damage to any target.'
             added.append({'class': 'TriggeredAbility', 'java': 'KeranosGodOfStormsTriggeredAbility',
                           'on': {'e': 'keranos_draw_land'},
                           'effects': [{'class': 'DrawCardSourceControllerEffect', 'amount': 1}],
                           'optional': False,
-                          'rule': 'Reveal the first card you draw on each of your turns. Whenever you reveal a land card this way, draw a card.'})
+                          'rule': keranos_rule})
             added.append({'class': 'TriggeredAbility', 'java': 'KeranosGodOfStormsTriggeredAbility',
                           'on': {'e': 'keranos_draw_nonland'},
                           'effects': [{'class': 'DamageTargetEffect', 'amount': 3}],
                           'targets': [{'class': 'TargetAnyTarget'}],
                           'optional': False,
-                          'rule': 'Whenever you reveal a nonland card this way, {this} deals 3 damage to any target.'})
+                          'rule': keranos_rule})
             return True
         if len(args) == 2 and t.vars.get(args[1].strip()) == 'UrzasMiterWatcher':
             ab = t.vars.get(args[0].strip())

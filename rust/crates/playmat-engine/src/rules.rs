@@ -6906,7 +6906,52 @@ fn mana_options(
             }
         }
         for (i, m) in own {
-            if matches!(&game.obj(id).def.abilities[i], AbilityDef::ManaAbility { make: ManaMake::Fixed { .. }, .. }) {
+            if matches!(
+                &game.obj(id).def.abilities[i],
+                AbilityDef::ConditionalManaAbility { sacrificed_land_mana: true, .. }
+            ) {
+                for &land in game.battlefield.iter() {
+                    if game.obj(land).controller == seat
+                        && game.has_type(land, CardType::Land)
+                        && !cant_be_sacrificed(game, land)
+                        && !cant_sacrifice_for_cost(game, land)
+                    {
+                        let mut lm = Mana::default();
+                        for a in &game.obj(land).def.abilities {
+                            if let AbilityDef::AnyColorLandsProduceManaAbility {
+                                opponent: opp2,
+                                any_type: any2,
+                                filter: filter2,
+                                ..
+                            } = a
+                            {
+                                let (cols, cl) = lands_could_produce(game, seat, land, *opp2, filter2.as_ref());
+                                for c in cols {
+                                    lm.colored[c.index()] = 1;
+                                }
+                                if *any2 && cl {
+                                    lm.colorless = 1;
+                                }
+                            } else if let Some(am) = a.mana() {
+                                for c in Color::ALL {
+                                    if am.colored[c.index()] > 0 {
+                                        lm.colored[c.index()] = 1;
+                                    }
+                                }
+                                if am.colorless > 0 {
+                                    lm.colorless = 1;
+                                }
+                            }
+                        }
+                        if lm.total() > 0 {
+                            options.push(vec![lm]);
+                        }
+                    }
+                }
+            } else if matches!(
+                &game.obj(id).def.abilities[i],
+                AbilityDef::ManaAbility { make: ManaMake::Fixed { .. }, .. }
+            ) {
                 push_split_mana(&mut options, m);
             } else {
                 let n = m.colored.iter().copied().max().unwrap_or(0).max(m.colorless).max(1);
@@ -9223,7 +9268,10 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         // a creature. ?"
         if let AbilityDef::KickerAbility { costs, rule, .. } = a {
             if !costs.is_empty() {
-                if !costs.iter().all(|c| can_pay_cost(game, seat, id, c)) {
+                if !costs.iter().all(|c| match c {
+                    CostDef::ManaCost { .. } => true,
+                    _ => can_pay_cost(game, seat, id, c),
+                }) {
                     continue;
                 }
                 let text = rule.split(" <i>").next().unwrap_or("").trim();
@@ -9236,7 +9284,14 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                     }
                 };
                 if pay {
-                    kicker_costs.extend(costs.iter().cloned());
+                    for c in costs {
+                        if let CostDef::ManaCost { cost: k_str } = c {
+                            let Ok(k) = ManaCost::parse(k_str) else { return false };
+                            cost = cost.plus(&k);
+                        } else {
+                            kicker_costs.push(c.clone());
+                        }
+                    }
                     if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
                         top.kicked = true;
                     }
@@ -38080,7 +38135,11 @@ fn apply_each_effect(
             EffectDef::PowerSurgeDamageEffect => {
                 let dmg = game.watch.untapped_lands_at_turn_start;
                 if dmg > 0 {
-                    if let Some(Target::Player(p)) = target {
+                    let target_seat = match target {
+                        Some(Target::Player(p)) => Some(p),
+                        _ => game.active,
+                    };
+                    if let Some(p) = target_seat {
                         deal_damage(game, source.0, Target::Player(p), dmg, false);
                     }
                 }
@@ -38991,13 +39050,12 @@ fn apply_each_effect(
                     })
                     .map(|(o, _)| o)
                     .collect();
-                if !cands.is_empty() {
-                    if let Some(chosen) = choose_cards(game, d, controller, &cands, &cands, 0, cands.len(), "to phase out")
-                    {
-                        for o in chosen {
-                            if game.obj(o).zone == Zone::Battlefield {
-                                phase_out(game, o);
-                            }
+                if let Some(chosen) =
+                    choose_cards(game, d, controller, &cands, &cands, 0, cands.len().max(1), "to phase out")
+                {
+                    for o in chosen {
+                        if game.obj(o).zone == Zone::Battlefield {
+                            phase_out(game, o);
                         }
                     }
                 }
@@ -39396,7 +39454,9 @@ fn apply_each_effect(
             }
             EffectDef::ChaosDragonEffect => {
                 let mut rolls: Vec<(Seat, i32)> = Vec::new();
-                for s in 0..game.seats() {
+                let seats = game.seats();
+                for off in 0..seats {
+                    let s = (controller + off) % seats;
                     if !game.player(s).lost {
                         let r = roll_die(game, s, 20, source.0);
                         rolls.push((s, r));
