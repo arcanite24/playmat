@@ -915,6 +915,8 @@ pub enum Pred {
     ManaPaidLessThanMv,
     /// `CycleOfLifePredicate`: permanent cast as a spell by `you` this turn (`spell.zcc + 1 == perm.zcc`)
     CastByYouThisTurn,
+    /// `PawpatchRecruit`: permanent is not `checking_item`/`resolving_item`'s `entering` object
+    NotTriggerEntering,
 }
 
 /// A die-roll table's row: results `min` to `max`, and what's done on one (`RollDieWithResultTableEffect.TableEntry`)
@@ -1339,6 +1341,9 @@ pub enum Trigger {
         /// not into a graveyard (`OneOrMoreLeaveWithoutDyingTriggeredAbility`)
         #[serde(default)]
         not_dying: bool,
+        /// not played as a land (`DeepGnomeTerramancerTriggeredAbility`)
+        #[serde(default)]
+        not_played_land: bool,
     },
     /// you commit a crime: a spell or ability of yours targets an opponent, something of theirs or a card in their
     /// graveyard (`CommittedCrimeTriggeredAbility`)
@@ -1429,6 +1434,8 @@ pub enum Trigger {
     /// one or more cards matching `filter` are milled (`OneOrMoreMilledTriggeredAbility`)
     OneOrMoreMilled {
         filter: Filter,
+        #[serde(default)]
+        who: String,
     },
     /// you draw your `n`th card this turn (`DrawNthCardTriggeredAbility`); `who` another `TargetController`
     /// ("opponent": an opponent draws their `n`th card, "any": a player does)
@@ -1960,6 +1967,8 @@ pub enum Trigger {
         graveyard: bool,
         #[serde(default)]
         command: bool,
+        #[serde(default)]
+        any_player: bool,
     },
     /// the final chapter ability of a Saga you control resolves (`FinalChapterAbilityResolvesTriggeredAbility`:
     /// Tom Bombadil, Narci, Fable Singer)
@@ -2076,6 +2085,38 @@ pub enum Trigger {
     SourceHasAbility {
         ability: Box<AbilityDef>,
     },
+    /// `WoodenStake` / `Venom`: attached creature blocks or becomes blocked by a creature matching `filter`
+    BlocksOrBlockedAttachedFilter {
+        filter: Filter,
+    },
+    /// `GuardianOfNewBenaliaTriggeredAbility`: whenever source enlists a creature
+    SourceEnlists,
+    /// `StaffOfTheStorytellerTriggeredAbility`: whenever you create one or more tokens matching `filter`
+    CreatedTokensBatch {
+        filter: Filter,
+    },
+    /// `VengefulPharaohTriggeredAbility`: combat damage dealt to you or your planeswalker while source is in graveyard
+    YouOrYourPwCombatDamagedInGy,
+    /// `FallOfCairAndrosTriggeredAbility`: opponent's creature dealt excess noncombat damage (X = total excess)
+    OpponentCreatureExcessNoncombatDamage,
+    /// `FiresongAndSunspeakerTriggeredAbility`: a spell matching `filter` causes you to gain life
+    SpellCausesLifeGain {
+        filter: Filter,
+    },
+    /// `CovetedJewelTriggeredAbility`: one or more opponent creatures attack you and aren't blocked
+    OpponentAttacksYouUnblocked,
+    /// `BloodletterStateTriggeredAbility`: three or more nonland permanents share the same starting letter
+    ThreeNonlandSameInitial,
+    /// `EllieBrickMasterTriggeredAbility`: a player attacks one of your opponents
+    DefenderAttackedOpponent,
+    /// `ErdwalIlluminatorTriggeredAbility`: whenever you investigate for the first time each turn
+    FirstInvestigateThisTurn,
+    /// `MalcolmKeenEyedNavigatorTriggeredAbility`: one or more Pirates you control deal damage to opponents (X = distinct opponents)
+    PiratesDamageOpponentsBatch,
+    /// `TyvarTheBellicoseTriggeredAbility`: a mana ability of source resolves (X = amount of mana produced)
+    SourceManaAbilityResolves,
+    /// `AegisOfTheLegionTriggeredAbility`: equipped creature mentors a creature
+    AttachedMentors,
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -4400,6 +4441,12 @@ pub enum EffectDef {
         /// intervening-if condition on the delayed trigger (`FightForTheThrone`)
         #[serde(default)]
         condition: Option<Condition>,
+        /// `XiraTheGoldenSting`: lasts past end of turn (until watched object leaves battlefield)
+        #[serde(default)]
+        permanent_duration: bool,
+        /// `XiraTheGoldenSting`: watched creature must have at least one counter of this type when it dies
+        #[serde(default)]
+        require_counter: Option<String>,
     },
     /// `CreateDelayedTriggeredAbilityEffect` (or a handler's `game.addDelayedTriggeredAbility`) of a card's own
     /// `DelayedTriggeredAbility` class with an event trigger: `ability` is it as a triggered ability (a trigger
@@ -7507,6 +7554,16 @@ pub enum EffectDef {
     AlmsCollectorReplacementEffect,
     /// `DestroySourceEffect`: destroy source permanent if still on battlefield with matching zcc
     DestroySourceEffect,
+    /// `TargetPlayerGainControlSourceEffect` (`Coveted Jewel`): target player permanently gains control of source
+    TargetPlayerGainControlSourceEffect,
+    /// `BloodletterEffect`: sacrifice source; if you do, it deals `amount` damage to each creature and each player
+    SacrificeSourceThenDamageAllEffect {
+        amount: i32,
+    },
+    /// `EllieBrickMasterEffect`: active player creates a tapped `token` attacking target opponent
+    ActivePlayerCreatesTokenAttackingTargetEffect {
+        token: TokenDef,
+    },
 }
 
 /// A number an `Effects` sequence works out before its effects

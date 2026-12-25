@@ -236,6 +236,8 @@ pub struct Obj {
     pub devoured_subtypes: Vec<String>,
     /// toughness of the creature sacrificed to emerge this spell (`AdiposeOffspringValue`)
     pub emerged_toughness: Option<i32>,
+    /// whether this land entered by being played (`PlayLandWatcher`: `Deep Gnome Terramancer`)
+    pub played_as_land: bool,
     /// creatures tapped to convoke this spell (`ConvokedSourcePredicate`, `ConvokedSourceCount`)
     pub convoked: Vec<ObjId>,
     pub counters: Vec<(String, i32)>,
@@ -1410,6 +1412,8 @@ pub struct Game {
     pub when_dies_card: Vec<(ObjId, ObjId, u32)>,
     /// the `when_dies` triggers with `SetTargetPointer.PERMANENT` (points at the permanent's LKI)
     pub when_dies_perm: Vec<(ObjId, ObjId, u32)>,
+    /// the `when_dies` triggers requiring a counter type on the dying creature (`Xira, the Golden Sting`)
+    pub when_dies_counter: Vec<(ObjId, ObjId, u32, String)>,
     /// haunted links (`HauntAbility`): (haunting_card, exile_zcc, haunted_creature, creature_zcc)
     pub haunting: Vec<(ObjId, u32, ObjId, u32)>,
     /// `NextSpellCastHasAbilityEffect`: (player, source, ability, filter), cleared on matching spell cast or cleanup
@@ -1884,9 +1888,9 @@ pub struct Game {
     /// cards to return now: their exiling permanent left (`OnLeaveReturnExiledAbility`, which uses no stack), with
     /// the seat whose trigger that is
     pub returning: Vec<(Seat, ObjId)>,
-    /// damage permanents were dealt since triggers were last checked, in order, and whether it was combat damage
+    /// damage permanents were dealt since triggers were last checked, in order, combat flag, and excess damage
     /// (`DAMAGED_BATCH_FOR_ONE_PERMANENT`)
-    pub damaged_batch: Vec<(ObjId, i32, bool)>,
+    pub damaged_batch: Vec<(ObjId, i32, bool, i32)>,
     /// damage players were dealt since triggers were last checked: source, player, amount, combat
     /// (`DAMAGED_BATCH_FOR_ONE_PLAYER`)
     pub player_damage_batch: Vec<(ObjId, Seat, i32, bool)>,
@@ -2043,6 +2047,8 @@ pub struct TurnWatch {
     pub discard_batches: Vec<Seat>,
     /// `ScryOrSurveilWatcher`: who scried or surveilled
     pub scried: Vec<Seat>,
+    /// `InvestigatedWatcher`: who investigated this turn (`Erdwal Illuminator`)
+    pub investigated: Vec<Seat>,
     /// `CardsPutIntoGraveyardWatcher`: each card put into a graveyard, its zone-change count there, and whether it
     /// came from the battlefield
     pub to_graveyard: Vec<(ObjId, u32, bool)>,
@@ -2294,6 +2300,7 @@ impl Game {
             when_dies_owned: Vec::new(),
             when_dies_card: Vec::new(),
             when_dies_perm: Vec::new(),
+            when_dies_counter: Vec::new(),
             haunting: Vec::new(),
             next_spell_grants: Vec::new(),
             turn_spell_grants: Vec::new(),
@@ -2878,6 +2885,7 @@ impl Game {
             devoured: 0,
             devoured_subtypes: Vec::new(),
             emerged_toughness: None,
+            played_as_land: false,
             convoked: Vec::new(),
             counters: Vec::new(),
             lki_counters: Vec::new(),
@@ -3584,6 +3592,9 @@ impl Game {
             }
             Pred::CastByYouThisTurn => {
                 self.watch.spells.iter().any(|s| s.caster == you && s.card == id && s.card_zcc + 1 == o.zcc)
+            }
+            Pred::NotTriggerEntering => {
+                self.checking_item.as_ref().or(self.resolving_item.as_ref()).and_then(|i| i.entering) != Some(id)
             }
         }
     }
@@ -5649,7 +5660,7 @@ impl Game {
         }
         sources.extend(self.battlefield.iter().copied());
         let fired = self.triggers(sources, |g, src, you, t| match t {
-            Trigger::ZoneBatch { from: f, to: tt, filter, who, cards, not_dying } => {
+            Trigger::ZoneBatch { from: f, to: tt, filter, who, cards, not_dying, not_played_land } => {
                 let when = match at {
                     ZoneBatchAt::Left => !*cards,
                     ZoneBatchAt::Moved => *cards || from != Zone::Battlefield,
@@ -5660,6 +5671,7 @@ impl Game {
                     && !(tt == "library" && from == Zone::Library)
                     && !(*cards && token)
                     && !(*not_dying && to == Zone::Graveyard)
+                    && !(*not_played_land && g.obj(id).played_as_land)
                     && Game::whose(who, you, seat)
                     && g.filter_matches(filter, you, Some(src), id)
             }
@@ -8138,9 +8150,13 @@ impl Game {
             }
         }
         // "when that creature dies this turn" (delayed triggers are checked before the others, in the order made)
+        if from == Zone::Battlefield && zone != Zone::Graveyard && !self.when_dies.is_empty() {
+            let zcc = self.obj(id).zcc;
+            self.when_dies.retain(|w| !(w.0 == id && w.1 == zcc));
+        }
         if from == Zone::Battlefield && zone == Zone::Graveyard && !self.when_dies.is_empty() {
             let (zcc, turn) = (self.obj(id).zcc, self.turn);
-            self.when_dies.retain(|w| w.2 == turn);
+            self.when_dies.retain(|w| w.2 == 0 || w.2 == turn);
             let (now, rest): (Vec<_>, Vec<_>) =
                 std::mem::take(&mut self.when_dies).into_iter().partition(|w| w.0 == id && w.1 == zcc);
             self.when_dies = rest;
@@ -8149,7 +8165,14 @@ impl Game {
             let now: Vec<_> = now
                 .into_iter()
                 .filter(|w| {
-                    (died_controller == w.4.controller || !self.when_dies_controlled.contains(&(w.4.card, w.0, w.1)))
+                    let counter_ok = self
+                        .when_dies_counter
+                        .iter()
+                        .filter(|(s, o, z, _)| *s == w.4.card && *o == w.0 && *z == w.1)
+                        .all(|(_, _, _, c)| self.obj(id).counter(c) > 0);
+                    counter_ok
+                        && (died_controller == w.4.controller
+                            || !self.when_dies_controlled.contains(&(w.4.card, w.0, w.1)))
                         && (died_owner == w.4.controller || !self.when_dies_owned.contains(&(w.4.card, w.0, w.1)))
                         && w.4
                             .delayed
@@ -8426,6 +8449,7 @@ impl Game {
                 o.transform_count = 0;
                 o.devoured = 0;
                 o.devoured_subtypes.clear();
+                o.played_as_land = false;
                 if !(from == Zone::Stack && zone == Zone::Battlefield) && zone != Zone::Stack {
                     o.emerged_toughness = None;
                 }
