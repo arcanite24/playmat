@@ -11,7 +11,12 @@ fn applies(game: &Game, cx: &StaticCx, permanent: ObjId) -> bool {
         return false;
     }
     !game.battlefield.iter().any(|&o| {
-        if o == cx.source || game.obj(o).attacking.is_none() || !game.has_type(o, CardType::Creature) {
+        let obj = game.obj(o);
+        if o == cx.source
+            || obj.phased_out
+            || (obj.attacking.is_none() && obj.attacking_pw.is_none())
+            || !game.has_type(o, CardType::Creature)
+        {
             return false;
         }
         let colors = game.colors(o);

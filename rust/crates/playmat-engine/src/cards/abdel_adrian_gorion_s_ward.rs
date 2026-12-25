@@ -4,11 +4,8 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect(
-    "AbdelAdrianGorionsWard.AbdelAdrianGorionsWardEffect",
-    apply,
-)
-.tokens(&["SoldierToken"])];
+pub const HANDLERS: &[Handler] =
+    &[Handler::effect("AbdelAdrianGorionsWard.AbdelAdrianGorionsWardEffect", apply).tokens(&["SoldierToken"])];
 
 /// With Abdel Adrian still on the battlefield, lets you choose any number of other nonland permanents you control,
 /// exiles them into its exile zone until it leaves the battlefield, and creates a 1/1 white Soldier token for each
@@ -23,7 +20,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .battlefield
         .iter()
         .copied()
-        .filter(|&o| o != src && game.obj(o).controller == you && !game.has_type(o, CardType::Land))
+        .filter(|&o| {
+            o != src && !game.obj(o).phased_out && game.obj(o).controller == you && !game.has_type(o, CardType::Land)
+        })
         .collect();
     let rule = item_rule(game, cx.item);
     let chosen = choose_cards_rounds_rule(game, d, you, &possible, 0, usize::MAX, &rule)?;

@@ -34,7 +34,7 @@ fn permanent_or_player_targets(game: &Game, _you: Seat, _src: Option<ObjId>, id:
         any = true;
         match t {
             Target::Player(_) => {}
-            Target::Obj(o) if game.obj(o).zone == Zone::Battlefield => {}
+            Target::Obj(o) if game.obj(o).zone == Zone::Battlefield && !game.obj(o).phased_out => {}
             Target::Obj(_) => return false,
         }
     }
