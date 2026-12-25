@@ -253,6 +253,7 @@ Aegis Turtle
 Aegis of Honor
 Aegis of the Gods
 Aegis of the Heavens
+Aegis of the Legion
 Aegis of the Meek
 Aeolipile
 Aeon Chronicler
@@ -921,6 +922,7 @@ Animal Magnetism
 Animal Sanctuary
 Animar, Soul of Elements
 Animate Artifact
+Animate Dead
 Animate Land
 Animating Faerie
 Animation Module
@@ -973,6 +975,7 @@ Anthousa, Setessan Hero
 Anthropede
 Anthroplasm
 Anthropological Mission
+Anti-Magic Aura
 Anti-Venom, Horrifying Healer
 Anticausal Vestige
 Anticipate
@@ -1668,6 +1671,7 @@ Avacynian Priest
 Avalanche Caller
 Avalanche Riders
 Avalanche Tusker
+Avalanche of Sector 7
 Avarax
 Avarice Amulet
 Avarice Totem
@@ -2830,6 +2834,7 @@ Bloodhaze Wolverine
 Bloodhunter Bat
 Bloodhusk Ritualist
 Bloodied Ghost
+Bloodletter
 Bloodletter Quill
 Bloodletter of Aclazotz
 Bloodline Bidding
@@ -5395,11 +5400,13 @@ Court of Vantress
 Courtly Provocateur
 Covenant of Blood
 Covenant of Minds
+Cover of Darkness
 Cover of Winter
 Covert Cutpurse
 Covert Operative
 Covert Technician
 Coveted Falcon
+Coveted Jewel
 Coveted Peacock
 Coveted Prize
 Covetous Castaway
@@ -8526,6 +8533,7 @@ Essence Pulse
 Essence Reliquary
 Essence Scatter
 Essence Sliver
+Essence Symbiote
 Essence Vortex
 Essence Warden
 Essence of Antiquity
@@ -10082,6 +10090,7 @@ Frenzied Gorespawn
 Frenzied Rage
 Frenzied Raider
 Frenzied Raptor
+Frenzied Saddlebrute
 Frenzied Tilling
 Frenzy Sliver
 Fresh Meat
@@ -10126,6 +10135,7 @@ From Beyond
 From Father to Son
 From Under the Floorboards
 From the Ashes
+From the Catacombs
 From the Rubble
 Frondland Felidar
 Front Porch Sentries
@@ -11036,6 +11046,7 @@ Glowstone Recluse
 Gluntch, the Bestower
 Gluttonous Cyclops
 Gluttonous Guest
+Gluttonous Hellkite
 Gluttonous Slime
 Gluttonous Slug
 Gluttonous Troll
@@ -11820,6 +11831,7 @@ Guard Dogs
 Guard Duty
 Guard Gomazoa
 Guarded Heir
+Guardian Archon
 Guardian Augmenter
 Guardian Automaton
 Guardian Gladewalker
@@ -12963,11 +12975,13 @@ Hulking Ogre
 Hulking Raptor
 Hulkling, Burgeoning Bruiser
 Hull Breach
+Hullbreacher
 Hullbreaker Horror
 Hullcarver
 Hulldrifter
 Hum of the Radix
 Human Frailty
+Human Torch
 Human Torch, Johnny Storm
 Humble
 Humble Budoka
@@ -13946,6 +13960,7 @@ Izzet Charm
 Izzet Chemister
 Izzet Chronarch
 Izzet Cluestone
+Izzet Generatorium
 Izzet Guildgate
 Izzet Guildmage
 Izzet Keyrune
@@ -14368,6 +14383,7 @@ Kaleidostone
 Kalemne's Captain
 Kalemne, Disciple of Iroas
 Kalevan Star Yacht
+Kalitas, Bloodchief of Ghet
 Kalitas, Traitor of Ghet
 Kalonian Behemoth
 Kalonian Hydra
@@ -16381,6 +16397,7 @@ Malboro
 Malcator's Watcher
 Malcator, Purity Overseer
 Malcolm, Alluring Scoundrel
+Malcolm, Keen-Eyed Navigator
 Malcolm, the Eyes
 Malefic Scythe
 Malevolent Awakening
@@ -18363,6 +18380,7 @@ Nezumi Linkbreaker
 Nezumi Prowler
 Nezumi Ronin
 Nezumi Shadow-Watcher
+Nezumi Shortfang
 Ni'Var Science Academy
 Niall Silvain
 Niambi, Esteemed Speaker
@@ -18547,6 +18565,7 @@ No Escape
 No Mercy
 No More Lies
 No One Left Behind
+No Quarter
 No Rest for the Wicked
 No Way Out
 No Witnesses
@@ -19433,6 +19452,7 @@ Paladin Danse, Steel Maverick
 Paladin Elizabeth Taggerdy
 Paladin en-Vec
 Paladin of Atonement
+Paladin of Prahv
 Paladin of Predation
 Paladin of the Bloodstained
 Paladin's Arms
@@ -20812,6 +20832,7 @@ Quagmire Druid
 Quagmire Lamprey
 Quagnoth
 Quake, Agent of S.H.I.E.L.D.
+Quakebringer
 Quakefoot Cyclops
 Quakestrider Ceratops
 Quaketusk Boar
@@ -22712,6 +22733,7 @@ Sacred Cat
 Sacred Excavation
 Sacred Fire
 Sacred Foundry
+Sacred Ground
 Sacred Guide
 Sacred Knight
 Sacred Mesa
@@ -23926,6 +23948,7 @@ Shapers' Sanctuary
 Shapesharer
 Shapeshifter
 Shapeshifter's Marrow
+Sharae of Numbing Depths
 Shard Convergence
 Shard Phoenix
 Shard Volley
@@ -24535,6 +24558,7 @@ Sith Magic
 Sith Manipulator
 Sith Marauder
 Sith Mindseer
+Sith Ravager
 Sith Ruins
 Sith Sorcerer
 Sith Thoughtseeker
@@ -25192,6 +25216,7 @@ Soul Conduit
 Soul Diviner
 Soul Echo
 Soul Enervation
+Soul Exchange
 Soul Feast
 Soul Foundry
 Soul Kiss
@@ -26126,6 +26151,7 @@ Stomping Slabs
 Stone Calendar
 Stone Catapult
 Stone Docent
+Stone Drake
 Stone Giant
 Stone Golem
 Stone Haven Medic
@@ -26354,6 +26380,7 @@ Stromkirk Noble
 Stromkirk Occultist
 Stromkirk Patrol
 Strong Back
+Strong, the Brutish Thespian
 Strongarm Monk
 Strongarm Tactics
 Strongarm Thug
@@ -27886,6 +27913,7 @@ Thermopod
 Thespian's Stage
 They Came from the Pipes
 They Went This Way
+Thick-Skinned Goblin
 Thickest in the Thicket
 Thicket Basilisk
 Thicket Crasher
@@ -28884,6 +28912,7 @@ Troublesome Spirit
 Troubling Tribbles
 Trove Tracker
 Trove Warden
+Trove of Temptation
 Troyan, Gutsy Explorer
 Truce
 Truck Toss
@@ -29788,6 +29817,7 @@ Vengeance
 Vengeance Mission
 Vengeant Earth
 Vengeant Vampire
+Vengeful Ancestor
 Vengeful Archon
 Vengeful Bloodwitch
 Vengeful Creeper
@@ -29795,6 +29825,7 @@ Vengeful Dead
 Vengeful Devil
 Vengeful Dreams
 Vengeful Firebrand
+Vengeful Pharaoh
 Vengeful Possession
 Vengeful Reaper
 Vengeful Rebel
@@ -30246,6 +30277,7 @@ Volatile Rig
 Volatile Wanderglyph
 Volcanic Awakening
 Volcanic Dragon
+Volcanic Eruption
 Volcanic Fallout
 Volcanic Geyser
 Volcanic Hammer
