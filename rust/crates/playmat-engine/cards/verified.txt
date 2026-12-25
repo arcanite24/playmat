@@ -1077,6 +1077,7 @@ Arcane Artisan
 Arcane Bombardment
 Arcane Denial
 Arcane Encyclopedia
+Arcane Endeavor
 Arcane Epiphany
 Arcane Flight
 Arcane Heist
@@ -4034,6 +4035,7 @@ Cazur, Ruthless Stalker
 Cease // Desist
 Cease-Fire
 Ceaseless Conflict
+Cecil, Dark Knight
 Cecily, Haunted Mage
 Celeborn the Wise
 Celebr-8000
@@ -4379,6 +4381,7 @@ Chilling Shade
 Chilling Trap
 Chime of Night
 Chimeric Coils
+Chimeric Egg
 Chimeric Idol
 Chimeric Mass
 Chimeric Sphere
@@ -5038,6 +5041,7 @@ Consulate Surveillance
 Consulate Turret
 Consult the Necrosages
 Consult the Star Charts
+Consume Spirit
 Consume Strength
 Consume the Meek
 Consumed by Greed
@@ -8234,6 +8238,7 @@ Erase
 Erdwal Ripper
 Erebor Flamesmith
 Erebos's Emissary
+Erebos's Intervention
 Erebos, Bleak-Hearted
 Erebos, God of the Dead
 Erg Raiders
@@ -8537,6 +8542,7 @@ Experimental Lab // Staff Room
 Experimental Overload
 Experimental Synthesizer
 Expert-Level Safe
+Exploding Barrel
 Exploding Borders
 Exploration
 Explore
@@ -9182,6 +9188,7 @@ Final-Word Phantom
 Finale of Devastation
 Finale of Eternity
 Finale of Glory
+Finale of Promise
 Finale of Revelation
 Finch Formation
 Find // Finality
@@ -10064,6 +10071,7 @@ Gaea's Touch
 Gaea's Will
 Gaelicat
 Gagh Slinger
+Gahiji, Honored One
 Gainsay
 Gaius van Baelsar
 Gala Greeters
@@ -10271,6 +10279,7 @@ Gempalm Polluter
 Gempalm Sorcerer
 Gempalm Strider
 Gemrazer
+Gemstone Array
 Gemstone Caverns
 Gemstone Mine
 Genasi Enforcers
@@ -11637,6 +11646,7 @@ Gustcloak Sentinel
 Gustcloak Skirmisher
 Gustrider Exuberant
 Gut Shot
+Gut, True Soul Zealot
 Gutless Ghoul
 Gutless Plunderer
 Gutsplitter Gang
@@ -13127,6 +13137,7 @@ Inevitable Defeat
 Inevitable End
 Inexorable Blob
 Inexorable Tide
+Infantry Shield
 Infantry Veteran
 Infected Defector
 Infected Vermin
@@ -13407,6 +13418,7 @@ Invasion of Moag
 Invasion of Muraganda
 Invasion of New Capenna
 Invasion of New Phyrexia
+Invasion of Pyrulea
 Invasion of Ravnica
 Invasion of Regatha
 Invasion of Segovia
@@ -13514,6 +13526,7 @@ Iron Man, Modern Marvel
 Iron Man, Titan of Innovation
 Iron Man, Tony Stark
 Iron Mastiff
+Iron Monger, Sadistic Tycoon
 Iron Myr
 Iron Spider, Stark Upgrade
 Iron Star
@@ -13748,6 +13761,7 @@ Jedi Instructor
 Jedi Knight
 Jedi Mind Trick
 Jedi Sentinel
+Jedi Starfighter
 Jedi Temple
 Jedit Ojanen
 Jedit Ojanen of Efrava
@@ -15014,6 +15028,7 @@ Leadership Vacuum
 Leaf Arrow
 Leaf Dancer
 Leaf Gilder
+Leaf-Crowned Elder
 Leaf-Crowned Visionary
 Leafcrown Dryad
 Leafdrake Roost
@@ -16720,6 +16735,7 @@ Mind Extraction
 Mind Flayer
 Mind Funeral
 Mind Games
+Mind Grind
 Mind Harness
 Mind Knives
 Mind Maggots
@@ -16992,6 +17008,7 @@ Mistvault Bridge
 Mistveil Plains
 Mistvein Borderpost
 Mistwalker
+Mistway Spy
 Misty Knight, Hero for Hire
 Misty Mountains Raider
 Misty Palms Oasis
@@ -17128,6 +17145,7 @@ Moment of Heroism
 Moment of Reckoning
 Moment of Silence
 Moment of Triumph
+Moment of Truth
 Moment of Valor
 Moment's Peace
 Momentary Blink
@@ -18085,6 +18103,7 @@ Nivix, Aerie of the Firemind
 Nivmagus Elemental
 Nix
 No Admittance
+No Contest
 No Escape
 No Mercy
 No More Lies
@@ -19102,6 +19121,7 @@ Patron of the Akki
 Patron of the Arts
 Patron of the Kitsune
 Patron of the Moon
+Patron of the Nezumi
 Patron of the Orochi
 Patron of the Valiant
 Patron of the Vein
@@ -19397,6 +19417,7 @@ Phyrexian Rebirth
 Phyrexian Reclamation
 Phyrexian Revoker
 Phyrexian Scriptures
+Phyrexian Scuta
 Phyrexian Slayer
 Phyrexian Snowcrusher
 Phyrexian Soulgorger
@@ -20017,6 +20038,7 @@ Projektor Inspector
 Prologue to Phyresis
 Promise of Aclazotz
 Promise of Bunrei
+Promise of Loyalty
 Promise of Power
 Promise of Tomorrow
 Promised Kannushi
@@ -20679,6 +20701,7 @@ Rank and File
 Rankle and Torbran
 Rankle's Prank
 Rankle, Master of Pranks
+Ransack
 Ransack the Lab
 Ransom Note
 Rapacious Dragon
@@ -21777,6 +21800,7 @@ Rogue's Passage
 Rogues' Gallery
 Rohgahh of Kher Keep
 Rohgahh, Kher Keep Overlord
+Rohirrim Chargers
 Rohirrim Lancer
 Roil Cartographer
 Roil Elemental
@@ -22525,6 +22549,7 @@ Sawblade Skinripper
 Sawblade Slinger
 Sawhorn Nemesis
 Sawtooth Loon
+Sawtooth Ogre
 Sawtooth Thresher
 Sawtusk Demolisher
 Say Its Name
@@ -22780,6 +22805,7 @@ Scryb Sprites
 Scrying Glass
 Scrying Sheets
 Sculpted Perfection
+Sculpted Sunburst
 Sculpting Steel
 Sculptor of Winter
 Scurrid Colony
@@ -25032,6 +25058,7 @@ Splendid Reclamation
 Splendor Mare
 Splicer's Skill
 Splinter
+Splinter & Leo, Father & Son
 Splinter Twin
 Splinter's Technique
 Splinter, Aging Champion
@@ -25996,6 +26023,7 @@ Suppression Field
 Suppressor Skyguard
 Supreme Exemplar
 Supreme Inquisitor
+Supreme Leader Snoke
 Supreme Phantom
 Supreme Verdict
 Supreme Will
@@ -26671,6 +26699,7 @@ Temur Monument
 Temur Runemark
 Temur Sabertooth
 Temur Tawnyback
+Temur War Shaman
 Tenacious Dead
 Tenacious Drone
 Tenacious Hunter
@@ -26878,6 +26907,7 @@ The Battle of Yavin
 The Beacon of Kahless
 The Beamtown Bullies
 The Bears of Littjara
+The Beast, Deathless Prince
 The Belligerent
 The Biblioplex
 The Binding of the Titans
@@ -28813,6 +28843,7 @@ Valiant Guard
 Valiant Knight
 Valiant Rescuer
 Valiant Veteran
+Valki, God of Lies
 Valkyrie Aerial Unit
 Valkyrie Harbinger
 Valkyrie's Call
@@ -28906,6 +28937,7 @@ Vapor Snare
 Vaporkin
 Vaporous Djinn
 Varchild's Crusader
+Varchild's War-Riders
 Varchild, Betrayer of Kjeldor
 Variable Chaser
 Varina, Lich Queen
@@ -29001,6 +29033,7 @@ Venerable Kumo
 Venerable Lammasu
 Venerable Monk
 Venerable Warsinger
+Venerated Loxodon
 Venerated Rotpriest
 Venerated Stormsinger
 Venerated Teacher
@@ -29873,6 +29906,7 @@ Watcher Sliver
 Watcher for Tomorrow
 Watcher in the Mist
 Watcher in the Web
+Watcher of Hours
 Watcher of the Roost
 Watcher of the Spheres
 Watcher of the Wayside
@@ -30308,6 +30342,7 @@ Winds of Change
 Winds of Qal Sisma
 Winds of Rath
 Winds of Rebuke
+Windscouter
 Windseeker Centaur
 Windshaper Planetar
 Windstorm
