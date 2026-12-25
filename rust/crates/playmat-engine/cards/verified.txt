@@ -1785,6 +1785,7 @@ Axebane Ferox
 Axebane Guardian
 Axebane Stag
 Axegrinder Giant
+Axelrod Gunnarson
 Axgard Armory
 Axgard Artisan
 Axgard Braggart
@@ -4054,6 +4055,7 @@ Cat-Gator
 Cat-Owl
 Cataclysm
 Cataclysmic Gearhulk
+Cataclysmic Prospecting
 Catacomb Crocodile
 Catacomb Dragon
 Catacomb Sifter
@@ -4208,6 +4210,7 @@ Central Elevator // Promising Stairs
 Cephalid Aristocrat
 Cephalid Broker
 Cephalid Coliseum
+Cephalid Constable
 Cephalid Facetaker
 Cephalid Illusionist
 Cephalid Inkmage
@@ -6414,6 +6417,7 @@ Deep Spawn
 Deep Water
 Deep Wood
 Deep-Cavern Bat
+Deep-Sea Kraken
 Deep-Sea Serpent
 Deep-Sea Terror
 Deep-Slumber Titan
@@ -6597,6 +6601,7 @@ Deny Existence
 Deny Reality
 Deny the Divine
 Deny the Witch
+Denying Wind
 Denzilore Fatehold
 Depala, Pilot Exemplar
 Depart the Realm
@@ -8040,6 +8045,7 @@ Elixir of Vitality
 Elkin Bottle
 Elkin Lair
 Ellie and Alan, Paleontologists
+Ellie, Brick Master
 Ellie, Vengeful Hunter
 Ellivere of the Wild Court
 Ellyn Harbreeze, Busybody
@@ -9077,6 +9083,7 @@ Fascination
 Fast // Furious
 Fast Forward
 Fastbond
+Fasting
 Fatal Attraction
 Fatal Blow
 Fatal Fissure
@@ -10686,6 +10693,7 @@ Ghost Town
 Ghost Vacuum
 Ghost Warden
 Ghost of Illyria
+Ghost of Ramirez DePietro
 Ghost, Spectral Saboteur
 Ghost-Lit Drifter
 Ghost-Lit Nourisher
@@ -11044,6 +11052,7 @@ Glorious End
 Glorious Enforcer
 Glorious Gale
 Glorious Protector
+Glorious Purpose
 Glorious Sunrise
 Glory
 Glory Bearers
@@ -14466,6 +14475,7 @@ Karametra's Acolyte
 Karametra's Blessing
 Karametra's Favor
 Karametra, God of Harvests
+Karazikar, the Eye Tyrant
 Kardur's Vicious Return
 Kardur, Doomscourge
 Karfell Harbinger
@@ -16107,6 +16117,7 @@ Ludevic, Necrogenius
 Luke Cage, Hero for Hire
 Luke Cage, Power Man
 Luke Skywalker
+Luke Skywalker, the Last Jedi
 Luke's Lightsaber
 Lukka, Bound to Ruin
 Lukka, Coppercoat Outcast
@@ -16284,6 +16295,7 @@ Mage's Guile
 Mage-Ring Bully
 Mage-Ring Network
 Mage-Ring Responder
+Magebane Armor
 Magebane Lizard
 Magefire Wings
 Mages' Contest
@@ -20489,6 +20501,7 @@ Princess Leia
 Princess Lucrezia
 Princess Yue
 Printlifter Ooze
+Priority Boarding
 Prishe's Wanderings
 Prism Array
 Prism Ring
@@ -20654,6 +20667,7 @@ Pseudodragon Familiar
 Psionic Blast
 Psionic Entity
 Psionic Gift
+Psionic Ritual
 Psionic Sliver
 Psionic Snoop
 Psychatog
@@ -21380,6 +21394,7 @@ Ravnica at War
 Ravos, Soultender
 Ray Fillet, Man Ray
 Ray Fillet, Wave Warrior
+Ray of Command
 Ray of Dissolution
 Ray of Distortion
 Ray of Enfeeblement
@@ -21407,6 +21422,7 @@ Razor Rings
 Razor Swine
 Razorclaw Bear
 Razorfield Rhino
+Razorfield Ripper
 Razorfield Thresher
 Razorfin Abolisher
 Razorfin Hunter
@@ -23204,6 +23220,7 @@ Scarecrow
 Scarecrow Guide
 Scaretiller
 Scarland Thrinax
+Scarlet Spider, Ben Reilly
 Scarlet Spider, Kaine
 Scarlet Witch, Chaotic Avenger
 Scarlet Witch, Wanda Maximoff
@@ -23604,6 +23621,7 @@ Seek the Wilds
 Seeker
 Seeker of Insight
 Seeker of Skybreak
+Seeker of Slaanesh
 Seeker of Sunlight
 Seeker of the Way
 Seeker's Folly
@@ -25684,6 +25702,7 @@ Spiritcall Enthusiast
 Spirited Companion
 Spiritmonger
 Spiritual Asylum
+Spiritual Focus
 Spiritual Guardian
 Spiritual Sanctuary
 Spiritual Visit
@@ -26051,6 +26070,7 @@ Steel Leaf Paladin
 Steel Overseer
 Steel Sabotage
 Steel Seraph
+Steel Squirrel
 Steel Wall
 Steel Wrecking Ball
 Steel of the Godhead
@@ -26436,6 +26456,7 @@ Structural Distortion
 Struggle // Survive
 Struggle for Sanity
 Struggle for Skemfar
+Stubborn Burrowfiend
 Stubborn Denial
 Stuck in Summoner's Sanctum
 Student of Elements
@@ -26486,6 +26507,7 @@ Subtle Strike
 Subtlety
 Suburban Sanctuary
 Subversion
+Subversive Acolyte
 Subway Train
 Succumb to Temptation
 Succumb to the Cold
@@ -27677,6 +27699,7 @@ The Dawning Archaic
 The Day of the Doctor
 The Death Star
 The Death of Gwen Stacy
+The Deck of Many Things
 The Destined Black Mage
 The Destined Thief
 The Destined Warrior
@@ -27909,6 +27932,7 @@ The Warring Triad
 The Wasp, Janet Van Dyne
 The Wasp, Winsome Avenger
 The Watcher in the Water
+The Water Crystal
 The Weatherseed Treaty
 The Wedding of River Song
 The Whizzer, Classic Speedster
@@ -27985,6 +28009,7 @@ Thirst for Discovery
 Thirst for Identity
 Thirst for Knowledge
 Thirst for Meaning
+Thirsting Axe
 Thirsting Bloodlord
 Thirsting Roots
 Thirsting Shade
@@ -28009,6 +28034,7 @@ Thor, God of Thunder
 Thor, Guardian of Midgard
 Thorin Oakenshield
 Thorin's Last Stand
+Thorin, Company's Leader
 Thorin, King of Durin's Folk
 Thorin, Mountain-king
 Thorn Elemental
@@ -30754,6 +30780,7 @@ Wasteland Viper
 Wastes
 Wastescape Battlemage
 Wastewood Verge
+Watchdog
 Watcher Sliver
 Watcher for Tomorrow
 Watcher in the Mist
