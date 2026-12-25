@@ -16,7 +16,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
         seen.push(t);
         if let Target::Obj(id) = t {
-            if game.obj(id).zone != Zone::Battlefield {
+            if game.obj(id).zone != Zone::Battlefield || game.obj(id).phased_out {
                 continue;
             }
         }

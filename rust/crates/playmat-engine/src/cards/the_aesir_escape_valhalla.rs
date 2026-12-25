@@ -45,7 +45,7 @@ fn chapter_two(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<(
     }
     let mv: i32 = exiled.iter().map(|&c| game.obj(c).def.mana_value() as i32).sum();
     if let Some(target) = cx.obj(0) {
-        if game.obj(target).zone == Zone::Battlefield && mv > 0 {
+        if game.obj(target).zone == Zone::Battlefield && !game.obj(target).phased_out && mv > 0 {
             put_counters(game, target, "+1/+1", mv, you);
         }
     }

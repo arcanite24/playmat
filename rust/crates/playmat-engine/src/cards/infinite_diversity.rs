@@ -24,6 +24,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let mut copies = Vec::with_capacity(federation_count);
     for _ in 0..federation_count {
         let copy = game.create_obj(copy_def.clone(), ctrl, Zone::Exile);
+        game.obj_mut(copy).token = true;
         Arc::make_mut(&mut game.exile).push(copy);
         copies.push(copy);
     }
@@ -32,12 +33,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             continue;
         }
         if game.obj(copy).zone == Zone::Exile {
-            let cast = cast_allowed_with(game, d, ctrl, copy, true);
+            cast_allowed_with(game, d, ctrl, copy, true);
             if d.stopped() {
                 return None;
-            }
-            if cast {
-                game.obj_mut(copy).token = true;
             }
         }
     }
@@ -49,7 +47,7 @@ fn count_federation_types(game: &Game, ctrl: Seat) -> usize {
     let mut types: HashSet<String> = HashSet::new();
     for id in game.battlefield.iter().copied() {
         let ob = game.obj(id);
-        if ob.controller != ctrl || !game.has_type(id, CardType::Creature) {
+        if ob.phased_out || ob.controller != ctrl || !game.has_type(id, CardType::Creature) {
             continue;
         }
         if game.has_subtype(id, "Borg") || ob.def.all_creature_types {
@@ -60,12 +58,12 @@ fn count_federation_types(game: &Game, ctrl: Seat) -> usize {
             None => &ob.def.subtypes,
         };
         for s in base {
-            if !crate::card::NON_CREATURE_TYPES.contains(&s.as_str()) {
+            if !crate::card::NON_CREATURE_TYPES.contains(&s.as_str()) && game.has_subtype(id, s) {
                 types.insert(s.clone());
             }
         }
         for s in game.added_subtypes(id) {
-            if !crate::card::NON_CREATURE_TYPES.contains(&s) {
+            if !crate::card::NON_CREATURE_TYPES.contains(&s) && game.has_subtype(id, s) {
                 types.insert(s.to_string());
             }
         }

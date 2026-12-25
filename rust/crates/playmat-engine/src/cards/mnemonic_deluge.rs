@@ -5,8 +5,8 @@ use super::*;
 
 pub const HANDLERS: &[Handler] = &[Handler::effect("MnemonicDeluge.MnemonicDelugeEffect", apply)];
 
-/// Exiles the targeted instant or sorcery card from a graveyard, creates three copies of it in exile, offers to cast
-/// each copy without paying its mana cost, and removes uncast copies from exile.
+/// Exiles the targeted instant or sorcery card from a graveyard, creates three copies of it in exile, and offers to
+/// cast each copy without paying its mana cost.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let Some(card) = cx.obj(0) else {
@@ -26,12 +26,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     for &copy in &copies {
         if choose_use(game, d, you, "Cast the copied card?")? {
-            cast_free_face(game, d, you, copy);
+            cast_allowed_with(game, d, you, copy, true);
             if d.stopped() {
                 return None;
             }
         }
     }
-    Arc::make_mut(&mut game.exile).retain(|id| !copies.contains(id));
     Some(())
 }
