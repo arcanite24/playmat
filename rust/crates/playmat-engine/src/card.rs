@@ -6942,6 +6942,7 @@ pub enum AbilityDef {
     /// casualty `n`: as it's cast, you may sacrifice a creature with power `n` or greater; when you do, copy the spell
     CasualtyAbility {
         n: i32,
+        #[serde(default)]
         rule: String,
     },
     /// teamwork `n`: as it's cast, you may tap creatures you control with total power `n` or more (the spell is then
