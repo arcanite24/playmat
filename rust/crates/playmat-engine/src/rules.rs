@@ -3353,10 +3353,16 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             game.player(seat).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
                 >= *amount
         }
-        CostDef::ExileFromSingleGraveCost { amount, filter } => (0..game.seats()).any(|s| {
-            game.player(s).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
+        CostDef::ExileFromSingleGraveCost { amount, filter } => {
+            // XMage `TargetCardInASingleGraveyard.possibleTargets` inspects `source.getFirstTarget()`, which is always
+            // `null` on a cost target (Night Soil), so any player's graveyard cards are pooled together.
+            (0..game.seats())
+                .map(|s| {
+                    game.player(s).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
+                })
+                .sum::<usize>()
                 >= *amount
-        }),
+        }
         CostDef::ExileRangeFromGraveCost { min, filter, .. } => {
             game.player(seat).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
                 >= *min
@@ -12805,39 +12811,18 @@ fn pay_cost_att(
             }
         }
         CostDef::ExileFromSingleGraveCost { amount, filter } => {
-            let eligible_seats: Vec<Seat> = (0..game.seats())
-                .filter(|s| {
-                    game.player(*s)
-                        .graveyard
-                        .iter()
-                        .filter(|c| game.filter_matches(filter, seat, Some(id), **c))
-                        .count()
-                        >= *amount
-                })
+            let pool: Vec<ObjId> = (0..game.seats())
+                .flat_map(|s| game.player(s).graveyard.iter().copied())
+                .filter(|c| game.filter_matches(filter, seat, Some(id), *c))
                 .collect();
-            if eligible_seats.is_empty() {
+            if pool.len() < *amount {
                 return false;
             }
-            let mut chosen: Vec<ObjId> = Vec::new();
-            let mut locked_owner: Option<Seat> = None;
-            while chosen.len() < *amount {
-                let possible: Vec<ObjId> = eligible_seats
-                    .iter()
-                    .filter(|s| locked_owner.is_none_or(|lo| lo == **s))
-                    .flat_map(|s| game.player(*s).graveyard.iter().copied())
-                    .filter(|c| !chosen.contains(c) && game.filter_matches(filter, seat, Some(id), *c))
-                    .collect();
-                if possible.is_empty() {
-                    return false;
-                }
-                let Some(picked) = choose_cards(game, d, seat, &possible, &possible, 1, 1, "exile") else {
-                    return false;
-                };
-                let Some(&c) = picked.first() else {
-                    return false;
-                };
-                locked_owner = Some(game.obj(c).owner);
-                chosen.push(c);
+            let Some(chosen) = choose_cards(game, d, seat, &pool, &pool, *amount, *amount, "exile") else {
+                return false;
+            };
+            if chosen.len() < *amount {
+                return false;
             }
             if let Some(top) = game.resolving_item.as_mut().or_else(|| Arc::make_mut(&mut game.stack).last_mut()) {
                 top.cost_exiled.extend(chosen.iter().copied());
@@ -24905,6 +24890,11 @@ fn apply_each_effect(
                 ));
             }
             EffectDef::ChooseModeEffect { modes } => {
+                // `ChooseModeEffect.apply`: requires the source permanent to still be on the battlefield (e.g. Teyo
+                // dying to its -2 loyalty cost skips the prompt)
+                if game.obj(source.0).zone != Zone::Battlefield || game.obj(source.0).zcc != source.1 {
+                    continue;
+                }
                 let message = format!("{}? ({})", modes.join(" or "), game.obj(source.0).name());
                 let q = Query::Choice { message, choices: modes.clone() };
                 let chosen = loop {

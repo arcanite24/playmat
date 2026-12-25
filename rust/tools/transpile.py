@@ -10521,9 +10521,13 @@ class Translator:
                         'not_attacking': True}, args[0], flag(args[1]))
         # "whenever a <filter> becomes tapped" ([Zone.BATTLEFIELD,] effect, optional[, filter[, setTargetPointer]])
         if cls == 'BecomesTappedTriggeredAbility' and n in (2, 3, 4):
-            return out({'e': 'becomes_tapped_all',
-                        'filter': self.filter(args[2] if n >= 3 else 'StaticFilters.FILTER_PERMANENT_A')},
-                       args[0], flag(args[1]), n == 4 and flag(args[3]))
+            ptr_player = n == 4 and args[3].strip() == 'SetTargetPointer.PLAYER'
+            a = out({'e': 'becomes_tapped_all',
+                     'filter': self.filter(args[2] if n >= 3 else 'StaticFilters.FILTER_PERMANENT_A')},
+                    args[0], flag(args[1]), n == 4 and not ptr_player and flag(args[3]))
+            if ptr_player:
+                a['set_target_pointer_player'] = True
+            return a
         if cls == 'BecomesTappedTriggeredAbility' and n == 5 and args[0] in ('Zone.BATTLEFIELD', 'Zone.COMMAND'):
             return out({'e': 'becomes_tapped_all', 'filter': self.filter(args[3])},
                        args[1], flag(args[2]), flag(args[4]))
@@ -13970,6 +13974,13 @@ def ability_statement(t, st, added):
         raise Unsupported('ThatPlayerControlsTargetAdjuster on a reflexive ability')
     if m and m.group(1) in t.vars and len(t.vars[m.group(1)].get('targets', [])) == 1 \
             and t.vars[m.group(1)]['targets'][0]['class'] == 'TargetPermanent':
+        # 2-arg `AttacksTriggeredAbility` uses `SetTargetPointer.NONE` (Cyclops Gladiator), so XMage's
+        # `ThatPlayerControlsTargetAdjuster` sees opponent == null and leaves the trigger with no targets.
+        if t.vars[m.group(1)].get('on') == {'e': 'attacks'} \
+                and not t.vars[m.group(1)].get('set_target_pointer_player'):
+            t.vars[m.group(1)]['targets'] = []
+            t.vars[m.group(1)]['set_target_pointer'] = False
+            return True
         target = t.vars[m.group(1)]['targets'][0]
         target['filter'] = [dict(p) for p in target['filter']] + [dict(OPPONENT)]
         t.vars[m.group(1)]['set_target_pointer'] = False

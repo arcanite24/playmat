@@ -3858,7 +3858,11 @@ impl Game {
                                         effects: vec![EffectDef::UnearthEffect],
                                         cost: vec![crate::card::CostDef::ManaCost { cost: cost.clone() }],
                                         targets: Vec::new(),
-                                        rule: format!("Unearth {cost}"),
+                                        rule: format!(
+                                            "Unearth {cost} <i>({cost}: Return this card from your graveyard to the \
+                                             battlefield. It gains haste. Exile it at the beginning of the next end \
+                                             step or if it would leave the battlefield. Unearth only as a sorcery.)</i>"
+                                        ),
                                         sorcery: true,
                                         condition: None,
                                         zones: Vec::new(),
@@ -3900,6 +3904,15 @@ impl Game {
                                         },
                                     };
                                     let kind = if label.is_empty() { "Cycling" } else { label.as_str() };
+                                    let rule = if search_filter.is_some() {
+                                        let kind_noun = kind.strip_suffix("cycling").unwrap_or("card");
+                                        format!(
+                                            "{kind} {cost} <i>({cost}, Discard this card: Search your library for a \
+                                             {kind_noun} card, reveal it, put it into your hand, then shuffle.)</i>"
+                                        )
+                                    } else {
+                                        format!("{kind} {cost} <i>({cost}, Discard this card: Draw a card.)</i>")
+                                    };
                                     out.push(AbilityDef::CyclingAbility {
                                         effects: vec![eff],
                                         cost: vec![
@@ -3907,7 +3920,7 @@ impl Game {
                                             crate::card::CostDef::DiscardSourceCost,
                                         ],
                                         targets: Vec::new(),
-                                        rule: format!("{kind} {cost}"),
+                                        rule,
                                     });
                                 }
                             }
