@@ -283,6 +283,10 @@ pub struct Obj {
     pub kicked_costs: Vec<String>,
     /// mana value of creature card discarded for kicker cost (`Dralnu's Pet`)
     pub kicked_discard_mv: i32,
+    /// cast with Jade Orb of Dragonkind mana: enters with hexproof until controller's next turn
+    pub jade_orb_hexproof: bool,
+    /// cast with Domri, Chaos Bringer mana: enters with riot
+    pub domri_riot: bool,
     /// it entered the battlefield by resolving as a spell
     pub cast: bool,
     /// `cast` as it last left the battlefield (an ability of it that resolves later looks back)
@@ -1721,6 +1725,16 @@ pub struct Game {
     pub coffin_queen_links: Vec<(ObjId, u32, Seat, ObjId, u32)>,
     /// `RipplesOfPotentialEffect`: permanents given a counter during the most recent `proliferate`
     pub last_proliferated: Vec<(ObjId, u32)>,
+    /// `DomriChaosBringerEffect`: seats whose next creature spell cast this turn gains riot
+    pub domri_riot_eot: Vec<Seat>,
+    /// `RevelInSilenceEffect`: seats whose opponents can't cast spells or activate loyalty abilities this turn
+    pub revel_in_silence_eot: Vec<Seat>,
+    /// `GollumObsessedStalkerWatcher`: `(gollum_controller, damaged_opponent)` pairs for this game
+    pub gollum_damaged_opponents: Vec<(Seat, Seat)>,
+    /// `FeralEncounterDelayedTriggeredAbility`: `(source, source_zcc, controller)` at beginning of next combat this turn
+    pub feral_encounter_combat: Vec<(ObjId, u32, Seat)>,
+    /// `CarpetOfFlowersTriggeredAbility`: `(source, source_zcc)` that added mana this turn
+    pub carpet_used_this_turn: Vec<(ObjId, u32)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2203,6 +2217,14 @@ pub struct TurnWatch {
     pub exploited_creatures: Vec<(ObjId, u32)>,
     /// `Kalamax`: instant spells cast this turn, one entry per cast
     pub instants_cast: Vec<Seat>,
+    /// `StaticAlternativeCostEffect { once_each_turn: true }`: `(source, zcc)` used this turn
+    pub used_alt_cost_sources: Vec<(ObjId, u32)>,
+    /// `ForetoldWatcher`: seats that foretold a card this turn
+    pub foretold_this_turn: Vec<Seat>,
+    /// `SentinelTowerWatcher`: total instant and sorcery spells cast this turn
+    pub instants_sorceries_cast: i32,
+    /// `Dargo`: seats that sacrificed an artifact or creature this turn (one entry per sacrifice)
+    pub artifacts_or_creatures_sacrificed: Vec<Seat>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2608,6 +2630,11 @@ impl Game {
             exile_cost_reduction_eot: Vec::new(),
             coffin_queen_links: Vec::new(),
             last_proliferated: Vec::new(),
+            domri_riot_eot: Vec::new(),
+            revel_in_silence_eot: Vec::new(),
+            gollum_damaged_opponents: Vec::new(),
+            feral_encounter_combat: Vec::new(),
+            carpet_used_this_turn: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3138,6 +3165,8 @@ impl Game {
             kicked: false,
             kicked_costs: Vec::new(),
             kicked_discard_mv: 0,
+            jade_orb_hexproof: false,
+            domri_riot: false,
             cast: false,
             cast_lki: false,
             suspected_lki: false,
@@ -7936,6 +7965,13 @@ impl Game {
             {
                 (2, 2)
             }
+            EffectDef::CagedSunBoostEffect
+                if self.obj(id).controller == you
+                    && self.has_type(id, CardType::Creature)
+                    && self.obj(src).chosen_color.is_some_and(|c| self.colors(id).contains(&c)) =>
+            {
+                (1, 1)
+            }
             _ => (0, 0),
         }
     }
@@ -8514,6 +8550,13 @@ impl Game {
                     t.x = 1;
                     self.pending.push(t);
                 }
+                let rn_sources = self.trigger_sources();
+                let rn_fired = self.triggers(rn_sources, |_, _, you, t| {
+                    matches!(t, Trigger::RanarExiled)
+                        && ((from == Zone::Hand && owner == you)
+                            || (from == Zone::Battlefield && res_ctrl == Some(you)))
+                });
+                self.pending.extend(rn_fired);
             }
             self.watch.exiled += 1;
         }

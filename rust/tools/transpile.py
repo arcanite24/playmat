@@ -35,7 +35,7 @@ BASIC_LANDS = {
 
 # abilities used as X.getInstance() or new X() with no arguments
 KEYWORDS = {
-    'FlyingAbility', 'ReachAbility', 'HasteAbility', 'VigilanceAbility', 'JohanVigilanceAbility', 'TrampleAbility', 'FirstStrikeAbility',
+    'FlyingAbility', 'ReachAbility', 'HasteAbility', 'VigilanceAbility', 'JohanVigilanceAbility', 'CanAttackOnlyAloneAbility', 'TrampleAbility', 'FirstStrikeAbility',
     'TrampleOverPlaneswalkersAbility',
     'CantBeCounteredSourceAbility', 'DoubleStrikeAbility', 'LifelinkAbility', 'DeathtouchAbility', 'DefenderAbility', 'MenaceAbility', 'FlashAbility', 'ReboundAbility', 'ParadigmAbility', 'ImproviseAbility', 'DevoidAbility',
     'HexproofAbility', 'ShroudAbility', 'IndestructibleAbility', 'WhiteManaAbility', 'BlueManaAbility', 'BlackManaAbility',
@@ -3206,6 +3206,8 @@ class Translator:
             return {'class': 'ReturnXSwampsCost'}
         if canonical(expr) == 'new TapTargetCost(new WeightOfConscienceTarget())':
             return {'class': 'TapTwoSharedCreatureTypeCost'}
+        if re.fullmatch(r'new TalonOfPainRemoveVariableCountersSourceCost\(CounterType\.CHARGE\.createInstance\(\)\)', canonical(expr)):
+            return {'class': 'RemoveXCountersSourceCost', 'counter': 'charge', 'min': 0}
         if canonical(expr) == 'new LiquidFireAdditionalCost()':
             return {'class': 'ChooseNumberAdditionalCost', 'min': 0, 'max': 5}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
@@ -6757,6 +6759,12 @@ class Translator:
                 return {'class': 'DynaheirDelayedEffect'}
             if c0 == 'new RepeatedReverberationTriggeredAbility()':
                 return {'class': 'RepeatedReverberationDelayedEffect'}
+            if re.fullmatch(r'new PrimalWellspringTriggeredAbility\(.*\)', c0, re.S):
+                return {'class': 'PrimalWellspringRiderEffect'}
+            if c0 in self.vars and self.vars[c0].get('class') == '_JadeOrbRider':
+                return {'class': 'JadeOrbRiderEffect'}
+            if c0 in self.vars and self.vars[c0].get('class') == '_FeralEncounterDelayed':
+                return {'class': 'Effects', 'effects': []}
             if c0 == 'new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new SirensCallDestroyEffect())':
                 return {'class': 'CreateNextEndStepDelayedEffect',
                         'effects': [{'class': 'SirensCallDestroyEffect'}],
@@ -7703,6 +7711,48 @@ class Translator:
             return {'class': 'RipplesOfPotentialEffect'}
         if cls == 'DetectivesPhoenixEffect' and not args:
             return {'class': 'BestowFromGraveyardEffect'}
+        if cls == 'BrokkosMutateFromGraveyardEffect' and not args:
+            return {'class': 'MutateFromGraveyardEffect'}
+        if cls == 'DarksteelMonolithAddAltCostEffect' and not args:
+            return {'class': 'StaticAlternativeCostEffect',
+                    'filter': [{'p': 'colorless'}], 'costs': [], 'from_zone': 'HAND', 'once_each_turn': True,
+                    'rule': 'Once each turn, you may pay {0} rather than pay the mana cost for a colorless spell that you cast from your hand'}
+        if cls == 'WarpedSpaceAddAltCostEffect' and not args:
+            return {'class': 'StaticAlternativeCostEffect',
+                    'filter': [], 'costs': [], 'from_zone': 'EXILE', 'once_each_turn': True,
+                    'rule': 'Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast from exile'}
+        if cls == 'AsForetoldAddAltCostEffect' and not args:
+            return {'class': 'StaticAlternativeCostEffect',
+                    'filter': [], 'costs': [], 'once_each_turn': True, 'mv_le_source_counters': 'time',
+                    'rule': 'Once each turn, you may pay {0} rather than pay the mana cost for a spell you cast with mana value X or less, where X is the number of time counters on {this}'}
+        if cls == 'DreamHallsEffect' and not args:
+            return {'class': 'DreamHallsEffect'}
+        if cls == 'CagedSunEffect2' and not args:
+            return {'class': 'CagedSunBoostEffect'}
+        if cls == 'PrimalAmuletEffect' and not args:
+            return {'class': 'PrimalAmuletEffect'}
+        if cls == 'DomriChaosBringerEffect' and not args:
+            return {'class': 'DomriChaosBringerEffect'}
+        if cls == 'DargoTheShipwreckerEffect' and not args:
+            return {'class': 'DargoCostReductionEffect'}
+        if cls == 'GorexTheTombshellCostReductionEffect' and not args:
+            return {'class': 'GorexCostReductionEffect'}
+        if cls == 'GorexTheTombshellReturnEffect' and not args:
+            return {'class': 'GorexReturnEffect'}
+        if cls == 'RevelInSilenceEffect' and not args:
+            return {'class': 'RevelInSilenceEffect'}
+        if cls == 'GollumObsessedStalkerEffect' and not args:
+            return {'class': 'GollumObsessedStalkerEffect'}
+        if cls == 'ForgeAnewCostEffect' and not args:
+            return {'class': 'ForgeAnewCostEffect'}
+        if cls == 'RanarTheEverWatchfulCostReductionEffect' and not args:
+            return {'class': 'RanarCostReductionEffect'}
+        if cls == 'VolatileStormdrakeEffect' and not args:
+            return {'class': 'VolatileStormdrakeEffect'}
+        if cls == 'FeralEncounterEffect' and not args:
+            return {'class': 'FeralEncounterEffect'}
+        if cls in ('JadeOrbAdditionalCounterEffect', 'JadeOrbGainHexproofEffect') and not args:
+            return {'class': 'JadeOrbRiderEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -7924,6 +7974,7 @@ class Translator:
                 return {'class': 'ConditionalContinuousEffect', 'effect': inner, 'condition': self.condition(args[1])}
             if inner.get('class') in ('CastAsThoughItHadFlashAllEffect', 'CastAsThoughItHadFlashSourceEffect',
                                       'PlayFromTopOfLibraryEffect', 'PlayFromGraveyardControllerEffect',
+                                      'ActivateAbilitiesAnyTimeYouCouldCastInstantEffect',
                                       'CardStatic'):
                 return {'class': 'ConditionalAsThoughEffect', 'effect': inner, 'condition': self.condition(args[1])}
             raise Unsupported('conditional as-though ' + inner.get('class', ''))
@@ -9526,6 +9577,9 @@ class Translator:
         if cls == 'CompanionAbility' and len(args) == 1:
             return {'class': cls}
         # hexproof from a color, monocolored or multicolored, each color
+        if cls == 'VolatileStormdrakeHexproofAbility' and not args:
+            return {'class': 'HexproofFromAbility', 'java': cls, 'from': 'abilities',
+                    'rule': 'Hexproof from activated and triggered abilities'}
         if (m := re.fullmatch(r'HexproofFrom(White|Blue|Black|Red|Green|Monocolored|Multicolored|EachColor|Planeswalkers|Instants)Ability', cls)) \
                 and not args:
             return {'class': 'HexproofFromAbility', 'java': cls, 'from': {'EachColor': 'each_color'}.get(m.group(1), m.group(1).lower())}
@@ -14335,6 +14389,73 @@ class Translator:
                     'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 1}, 'amount': {'v': 'x'}}],
                     'optional': False,
                     'rule': 'Whenever one or more cards are put into exile from your hand or a spell or ability you control exiles one or more permanents from the battlefield, put that many +1/+1 counters on {this}.'}
+        if cls == 'CagedSunTriggeredAbility' and n == 0:
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'CagedSunManaEffect'}],
+                    'rule': "Whenever a land's ability causes you to add one or more mana of the chosen color, add one additional mana of that color."}
+        if cls == 'GauntletOfPowerTapForManaAllTriggeredAbility' and n == 0:
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'GauntletOfPowerManaEffect'}],
+                    'rule': 'Whenever a basic land is tapped for mana of the chosen color, its controller adds an additional one mana of that color.'}
+        if cls == 'ManaSpentDelayedTriggeredAbility' and n == 2 \
+                and canonical(args[0]) == 'new JadeOrbAdditionalCounterEffect()':
+            return {'class': '_JadeOrbRider'}
+        if cls == 'FeralEncounterDelayedTriggeredAbility' and n == 0:
+            return {'class': '_FeralEncounterDelayed'}
+        if cls == 'MasterOfCrueltiesTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'attacks_unblocked'}, 'set_target_pointer_player': True,
+                    'effects': [{'class': 'MasterOfCrueltiesEffect'}],
+                    'optional': False,
+                    'rule': "Whenever {this} attacks a player and isn't blocked, that player's life total becomes 1. {this} assigns no combat damage this combat."}
+        if cls == 'SentinelTowerTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'instant_or_sorcery_cast_your_turn'},
+                    'effects': [{'class': 'DamageTargetEffect', 'amount': {'v': 'x'}}],
+                    'targets': [{'class': 'TargetAnyTarget'}],
+                    'optional': False,
+                    'rule': 'Whenever an instant or sorcery spell is cast during your turn, {this} deals damage to any target equal to 1 plus the number of instant and sorcery spells cast before that spell this turn.'}
+        if cls == 'TalonOfPainTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'other_controlled_source_damages_opponent'},
+                    'effects': [self.effect('new AddCountersSourceEffect(CounterType.CHARGE.createInstance())')],
+                    'optional': False,
+                    'rule': 'Whenever a source you control other than {this} deals damage to an opponent, put a charge counter on {this}.'}
+        if cls == 'CurseOfVengeanceTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'enchanted_player_casts_spell'},
+                    'effects': [self.effect('new AddCountersSourceEffect(CounterType.SPITE.createInstance())')],
+                    'optional': False,
+                    'rule': 'Whenever enchanted player casts a spell, put a spite counter on {this}.'}
+        if cls == 'CurseOfVengeancePlayerLosesTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'enchanted_player_loses_game'},
+                    'effects': [{'class': 'CurseOfVengeanceLoseEffect'}],
+                    'optional': False,
+                    'rule': 'When enchanted player loses the game, you gain X life and draw X cards, where X is the number of spite counters on {this}.'}
+        if cls == 'FlamescrollCelebrantTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_activates_non_mana_ability'},
+                    'effects': [{'class': 'DamageTargetEffect', 'amount': 1}],
+                    'optional': False,
+                    'rule': "Whenever an opponent activates an ability that isn't a mana ability, {this} deals 1 damage to that player."}
+        if cls == 'CarpetOfFlowersTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'your_main_phase_carpet'},
+                    'effects': [{'class': 'CarpetOfFlowersEffect'}],
+                    'targets': [{'class': 'TargetOpponent'}],
+                    'optional': False,
+                    'rule': "At the beginning of each of your main phases, if you haven't added mana with this ability this turn, you may add up to X mana of any one color, where X is the number of Islands target opponent controls."}
+        if cls == 'RanarTheEverWatchfulTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'ranar_exiled'},
+                    'effects': [{'class': 'CreateTokenEffect', 'amount': 1, 'token': {
+                        'name': 'Spirit Token', 'types': ['CREATURE'], 'subtypes': ['Spirit'],
+                        'colors': ['W'], 'power': 1, 'toughness': 1,
+                        'abilities': [{'class': 'FlyingAbility'}],
+                    }}],
+                    'optional': False,
+                    'rule': 'Whenever you exile one or more cards from your hand and/or permanents from the battlefield, create a 1/1 white Spirit creature token with flying.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},

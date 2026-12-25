@@ -2114,6 +2114,20 @@ pub enum Trigger {
     OpponentWithWeddingRingGainsLife,
     /// `HeroOfBretagardTriggeredAbility`: whenever cards are exiled from your hand or permanents are exiled by your spell/ability
     HeroOfBretagardExiled,
+    /// `SentinelTowerTriggeredAbility`: whenever an instant or sorcery spell is cast during your turn
+    InstantOrSorceryCastYourTurn,
+    /// `TalonOfPainTriggeredAbility`: whenever another source you control deals damage to an opponent
+    OtherControlledSourceDamagesOpponent,
+    /// `CurseOfVengeanceTriggeredAbility`: whenever enchanted player casts a spell
+    EnchantedPlayerCastsSpell,
+    /// `CurseOfVengeancePlayerLosesTriggeredAbility`: when enchanted player loses the game
+    EnchantedPlayerLosesGame,
+    /// `FlamescrollCelebrantTriggeredAbility`: whenever an opponent activates an ability that isn't a mana ability
+    OpponentActivatesNonManaAbility,
+    /// `CarpetOfFlowersTriggeredAbility`: at the beginning of each of your main phases, if not used this turn
+    YourMainPhaseCarpet,
+    /// `RanarTheEverWatchfulTriggeredAbility`: whenever you exile cards from hand or permanents from battlefield
+    RanarExiled,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -8184,6 +8198,12 @@ pub enum EffectDef {
         #[serde(default)]
         active_first_spell_only: bool,
         #[serde(default)]
+        from_zone: String,
+        #[serde(default)]
+        once_each_turn: bool,
+        #[serde(default)]
+        mv_le_source_counters: String,
+        #[serde(default)]
         rule: String,
     },
     /// `Kadena, Slinking Sorcerer`: first face-down creature spell you cast each turn costs `amount` less
@@ -8314,6 +8334,50 @@ pub enum EffectDef {
     DoubleTargetPowerEotEffect,
     /// `DetectivesPhoenixEffect`: you may cast `{this}` from your graveyard using its bestow ability
     BestowFromGraveyardEffect,
+    /// `BrokkosMutateFromGraveyardEffect`: you may cast `{this}` from your graveyard using its mutate ability
+    MutateFromGraveyardEffect,
+    /// `DreamHallsEffect`: rather than pay the mana cost for a spell, its controller may discard a card sharing a color with it
+    DreamHallsEffect,
+    /// `CagedSunEffect2`: creatures you control of the chosen color get +1/+1
+    CagedSunBoostEffect,
+    /// `CagedSunTriggeredAbility`: whenever a land's ability adds mana of the chosen color, add one additional mana of that color
+    CagedSunManaEffect,
+    /// `GauntletOfPowerTapForManaAllTriggeredAbility`: whenever a basic land is tapped for mana of the chosen color, add one additional mana
+    GauntletOfPowerManaEffect,
+    /// `PrimalAmuletEffect`: if 4+ charge counters on source, may remove them and transform source
+    PrimalAmuletEffect,
+    /// `PrimalWellspringTriggeredAbility`: when mana is spent on an instant or sorcery spell, copy it
+    PrimalWellspringRiderEffect,
+    /// `Jade Orb of Dragonkind`: when mana is spent on a Dragon creature spell, +1/+1 counter and hexproof until next turn
+    JadeOrbRiderEffect,
+    /// `DomriChaosBringerEffect`: add `{R}` or `{G}`; if spent on a creature spell, it gains riot
+    DomriChaosBringerEffect,
+    /// `DargoTheShipwreckerEffect`: costs `{2}` less per artifact/creature sacrificed with cost or earlier this turn
+    DargoCostReductionEffect,
+    /// `GorexTheTombshellCostReductionEffect`: costs `{2}` less per creature card exiled with cost
+    GorexCostReductionEffect,
+    /// `GorexTheTombshellReturnEffect`: return a random card exiled with source to its owner's hand
+    GorexReturnEffect,
+    /// `MasterOfCrueltiesEffect`: defending player's life becomes 1 and source assigns no combat damage this combat
+    MasterOfCrueltiesEffect,
+    /// `CurseOfVengeancePlayerLosesTriggeredAbility`: gain X life and draw X cards where X is spite counters on source
+    CurseOfVengeanceLoseEffect,
+    /// `RevelInSilenceEffect`: opponents can't cast spells or activate planeswalkers' loyalty abilities this turn
+    RevelInSilenceEffect,
+    /// `GollumObsessedStalkerEffect`: each opponent dealt combat damage by Gollum this game loses life equal to life gained this turn
+    GollumObsessedStalkerEffect,
+    /// `CarpetOfFlowersTriggeredAbility`: may add up to X mana of any one color where X is Islands target opponent controls
+    CarpetOfFlowersEffect,
+    /// `ForgeAnewCostEffect`: first equip ability you activate during each of your turns may cost `{0}`
+    ForgeAnewCostEffect,
+    /// `RanarTheEverWatchfulCostReductionEffect`: first card you foretell each turn costs `{0}`
+    RanarCostReductionEffect,
+    /// `VolatileStormdrakeEffect`: exchange control with target opponent's creature, get 4 energy, sac it unless pay energy equal to MV
+    VolatileStormdrakeEffect,
+    /// `FeralEncounterEffect`: look at top 5, may exile a creature card castable this turn, rest bottom random, plus next combat damage trigger
+    FeralEncounterEffect,
+    /// `FeralEncounterDelayedTriggeredAbility`: target controlled creature deals power damage to up to 1 non-controlled creature
+    FeralEncounterCombatEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9460,6 +9524,8 @@ pub enum AbilityDef {
     BlocksIfAbleAbility,
     /// it can attack as though it didn't have defender (`CanAttackAsThoughItDidntHaveDefenderSourceEffect`)
     CanAttackAsThoughNoDefenderAbility,
+    /// `CanAttackOnlyAloneAbility` (`Master of Cruelties`): can only attack alone
+    CanAttackOnlyAloneAbility,
     /// it must be blocked this turn if able (`MustBeBlockedByAtLeastOneTargetEffect`, granted until end of turn)
     MustBeBlockedIfAbleAbility,
     HasteAbility,
