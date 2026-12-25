@@ -26,13 +26,14 @@ fn types_of(game: &Game, id: ObjId) -> Vec<CardType> {
 }
 
 fn nonbasic_noncreature_sharing_type(game: &Game, _you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
-    if game.obj(id).zone != Zone::Battlefield {
+    if game.obj(id).zone != Zone::Battlefield || game.obj(id).phased_out {
         return false;
     }
-    if game.obj(id).def.supertypes.iter().any(|s| s == "BASIC") || game.has_type(id, CardType::Creature) {
+    if game.has_supertype(id, "BASIC") || game.has_type(id, CardType::Creature) {
         return false;
     }
-    let Some(first) = game.chosen_before.first().and_then(|t| if let Target::Obj(o) = *t { Some(o) } else { None }) else {
+    let Some(first) = game.chosen_before.first().and_then(|t| if let Target::Obj(o) = *t { Some(o) } else { None })
+    else {
         return true;
     };
     let t1 = types_of(game, first);
