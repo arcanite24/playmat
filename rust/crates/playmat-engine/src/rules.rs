@@ -33452,7 +33452,8 @@ fn unblocked_triggers(game: &mut Game) {
         for mut t in fired {
             if matches!(game.trigger_of(&t), Some(Trigger::AttacksUnblockedAll { .. })) && set_target_pointer(game, &t)
             {
-                point(game, &mut t, a);
+                t.targets = vec![vec![Target::Obj(a)]];
+                t.target_zcc = vec![vec![game.obj(a).zcc]];
             }
             if set_target_pointer_player(game, &t) {
                 let def = game.obj(a).attacking.unwrap_or_else(|| game.opponent(game.obj(a).controller));
@@ -33470,7 +33471,8 @@ fn unblocked_triggers(game: &mut Game) {
         });
         for mut t in fired_ex {
             if set_target_pointer(game, &t) {
-                point(game, &mut t, a);
+                t.targets = vec![vec![Target::Obj(a)]];
+                t.target_zcc = vec![vec![game.obj(a).zcc]];
             }
             game.pending.push(t);
         }
@@ -37050,7 +37052,8 @@ mod tests {
         game.log = Some(Vec::new());
         let ogre = on_battlefield(&mut game, &db, "Hoarding Ogre", 0);
         let item = StackItem::spell(ogre, 0);
-        let effect = EffectDef::RollDieWithResultTableEffect { sides: 20, table: vec![] };
+        let effect =
+            EffectDef::RollDieWithResultTableEffect { sides: 20, table: vec![], modifier: None, ignore_lowest: 0 };
         apply_effects(&mut game, &mut Passer, &item, &[effect], &[], (ogre, 0));
         let lines = game.log.as_ref().unwrap();
         assert!(lines.iter().any(|l| l.starts_with("[Roll a die]") && l.contains("rolled a d20, result:")));
