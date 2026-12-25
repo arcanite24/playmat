@@ -1,0 +1,18 @@
+[package]
+name = "playmat-desktop"
+description = "Pure-Rust desktop launcher for Playmat: spawns standalone playmat-gateway, serves the web client, and opens the browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "playmat-desktop"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+axum = "0.8"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
