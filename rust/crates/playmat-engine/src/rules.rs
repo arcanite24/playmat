@@ -11550,7 +11550,8 @@ fn modified_cost_of_inner(
         }
     }
     // `CommanderLiaraPortyrCostEffect`: spells cast from exile cost less until EOT
-    if from == Zone::Exile {
+    let o_ex = game.obj(id);
+    if o_ex.zone == Zone::Exile || (o_ex.zone == Zone::Stack && o_ex.cast_from == Some(Zone::Exile)) {
         for &(s, amt) in &game.exile_cost_reduction_eot {
             if s == seat {
                 reduce += amt;
@@ -38238,7 +38239,7 @@ fn apply_each_effect(
                     ..crate::card::TokenDef::default()
                 };
                 let token_def = Arc::new(tok.card());
-                for _ in 0..tokens_to_create(game, atk, &token_def, 1) {
+                for _ in 0..token_copies(game, atk, &token_def) {
                     let tid = game.create_obj(Arc::clone(&token_def), atk, Zone::Library);
                     let o = game.obj_mut(tid);
                     o.token = true;

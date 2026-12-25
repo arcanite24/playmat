@@ -1194,7 +1194,6 @@ impl StackItem {
             ability: None,
             kicked: false,
             kicked_costs: Vec::new(),
-            kicked_discard_mv: 0,
             buyback: false,
             lki_power: None,
             lki_toughness: None,
