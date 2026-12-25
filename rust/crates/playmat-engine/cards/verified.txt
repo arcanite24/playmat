@@ -2826,6 +2826,7 @@ Bloodcrazed Socialite
 Bloodcrusher of Khorne
 Bloodcurdler
 Bloodcurdling Scream
+Bloodfeather Phoenix
 Bloodfell Caves
 Bloodfire Colossus
 Bloodfire Dwarf
@@ -3520,6 +3521,7 @@ Brotherhood Scribe
 Brotherhood Spy
 Brotherhood Vertibird
 Brotherhood's End
+Brothers Yamazaki
 Brothers of Fire
 Brought Back
 Browbeat
@@ -4284,6 +4286,7 @@ Chalice of Life
 Chalice of the Void
 Chalk Outline
 Challenger Troll
+Chamber Sentry
 Chamber of Manipulation
 Chambered Nautilus
 Chameleon Blur
@@ -5851,6 +5854,7 @@ Curse of the Werefox
 Curse-Marred Demon
 Cursebreak
 Cursecatcher
+Cursecloth Wrappings
 Cursed Courtier
 Cursed Flesh
 Cursed Land
@@ -9847,6 +9851,7 @@ Focus Fire
 Focus the Mind
 Fodder Cannon
 Fodder Tosser
+Foe-Razer Regent
 Foe-liage
 Fog
 Fog Bank
@@ -10465,6 +10470,7 @@ Garruk's Horde
 Garruk's Packleader
 Garruk's Uprising
 Garruk's Warsteed
+Garruk, Apex Predator
 Garruk, Caller of Beasts
 Garruk, Curse Breaker
 Garruk, Cursed Huntsman
@@ -17177,6 +17183,7 @@ Migrating Ketradon
 Migration Path
 Migratory Greathorn
 Migratory Route
+Miirym, Sentinel Wyrm
 Mijae Djinn
 Mikaeus, the Lunarch
 Mikaeus, the Unhallowed
@@ -18042,6 +18049,7 @@ Myr Turbine
 Myr Welder
 Myrel, Shield of Argive
 Myriad Construct
+Myriad Landscape
 Myrkul's Edict
 Myrkul's Invoker
 Myrkul, Lord of Bones
@@ -18318,6 +18326,7 @@ Needletooth Raptor
 Needleverge Pathway
 Neelix, Moral Support
 Neera, Wild Mage
+Neerdiv, Devious Diver
 Nef-Crop Entangler
 Nefarious Imp
 Nefarox, Overlord of Grixis
@@ -19770,6 +19779,7 @@ Penumbra Wurm
 People of the Woods
 Peppersmoke
 Perception Bobblehead
+Perch Protection
 Peregrin Took
 Peregrination
 Peregrine Drake
@@ -20642,6 +20652,7 @@ Prophetic Bolt
 Prophetic Flamespeaker
 Prophetic Prism
 Prophetic Ravings
+Prophetic Titan
 Prosper, Tome-Bound
 Prosperity
 Prosperity Tycoon
@@ -20790,6 +20801,7 @@ Puppeteer
 Puppeteer Clique
 Pure // Simple
 Pure Energy
+Pure Intentions
 Pure Reflection
 Purelace
 Puresight Merrow
@@ -21276,6 +21288,7 @@ Rampart Hunter
 Rampart Smasher
 Ramroller
 Ramses Overdark
+Ramses, Assassin Lord
 Ramunap Excavator
 Ramunap Hydra
 Ramunap Ruins
@@ -23108,6 +23121,7 @@ Sarkhan's Catharsis
 Sarkhan's Dragonfire
 Sarkhan's Rage
 Sarkhan's Resolve
+Sarkhan's Scorn
 Sarkhan's Triumph
 Sarkhan's Unsealing
 Sarkhan's Whelp
@@ -23866,6 +23880,7 @@ Serra the Benevolent
 Serra's Blessing
 Serra's Boon
 Serra's Embrace
+Serra's Emissary
 Serra's Guardian
 Serra's Hymn
 Serra's Liturgy
@@ -25010,6 +25025,7 @@ Sloppity Bilepiper
 Slow Motion
 Sludge Crawler
 Sludge Monster
+Sludge Strider
 Sludge Titan
 Sluggishness
 Sluiceway Scorpion
@@ -25321,6 +25337,7 @@ Soul Read
 Soul Reap
 Soul Rend
 Soul Salvage
+Soul Scourge
 Soul Sear
 Soul Search
 Soul Seizer
@@ -26465,6 +26482,7 @@ Stroke of Genius
 Stroke of Midnight
 Stromgald Cabal
 Stromgald Crusader
+Stromgald Spy
 Stromkirk Bloodthief
 Stromkirk Captain
 Stromkirk Condemned
@@ -26856,6 +26874,7 @@ Susurian Voidborn
 Sutina, Speaker of the Tajuru
 Suture Priest
 Suture Spirit
+Sutured Ghoul
 Suurok-Class Science Vessel
 Suus Mahna Practitioner
 Svella, Ice Shaper
@@ -27138,6 +27157,7 @@ Takenuma, Abandoned Mire
 Tal Shiar Analyst
 Tal Shiar Operative
 Talara's Bane
+Talara's Battalion
 Talarian Hook Spider
 Talas Air Ship
 Talas Explorer
@@ -29854,6 +29874,7 @@ Vaultborn Tyrant
 Vaultbreaker
 Vaultguard Trooper
 Vayne's Treachery
+Vazi, Keen Negotiator
 Vebulid
 Vec Townships
 Vectis Agents
@@ -30304,6 +30325,7 @@ Vivien's Crocodile
 Vivien's Grizzly
 Vivien's Invocation
 Vivien's Jaguar
+Vivien's Stampede
 Vivien, Arkbow Ranger
 Vivien, Champion of the Wilds
 Vivien, Monsters' Advocate
