@@ -33,6 +33,7 @@ fn give_control(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<
         before,
         until: ControlUntil::Forever,
     });
+    set_controller(game, src, opp);
     refresh_control(game);
     let mut effects = Vec::new();
     if let Some(draw_eff) = cx.effects.first() {

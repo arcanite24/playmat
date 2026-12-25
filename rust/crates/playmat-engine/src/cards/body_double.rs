@@ -17,20 +17,16 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if possible.is_empty() {
         return Some(());
     }
-    let copy_from = if possible.len() == 1 && !game.player(you).auto_target_off {
-        possible[0]
-    } else {
-        let q = Query::Cards { objs: possible.clone(), required: true };
-        loop {
-            match ask(game, d, you, &q) {
-                Answer::Obj(o) if possible.contains(&o) => break o,
-                Answer::Obj(_) => {}
-                Answer::Stop => return None,
-                _ => {}
-            }
-            if d.stopped() {
-                return None;
-            }
+    let q = Query::Cards { objs: possible.clone(), required: true };
+    let copy_from = loop {
+        match ask(game, d, you, &q) {
+            Answer::Obj(o) if possible.contains(&o) => break o,
+            Answer::Obj(_) => {}
+            Answer::Stop => return None,
+            _ => {}
+        }
+        if d.stopped() {
+            return None;
         }
     };
     let copy = game.obj(copy_from).copiable();
