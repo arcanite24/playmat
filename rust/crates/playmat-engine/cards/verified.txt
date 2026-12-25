@@ -39,6 +39,7 @@ Abbey Griffin
 Abbey Matron
 Abbot of Keral Keep
 Abby, Merciless Soldier
+Abdel Adrian, Gorion's Ward
 Abduction
 Aberrant
 Aberrant Manawurm
@@ -212,6 +213,7 @@ Adeliz, the Cinder Wind
 Adept Watershaper
 Adewale, Breaker of Chains
 Adherent of Hope
+Adipose Offspring
 Admiral Ackbar
 Admiral Beckett Brass
 Admiral Brass, Unsinkable
@@ -318,6 +320,7 @@ Aether Tide
 Aether Tradewinds
 Aether Tunnel
 Aether Vial
+Aether Web
 Aetherblade Agent
 Aetherborn Marauder
 Aetherflame Wall
@@ -994,6 +997,7 @@ Apex Devastator
 Apex Hawks
 Apex Witchstalker
 Apex of Power
+Aphelia, Viper Whisperer
 Aphemia, the Cacophony
 Aphetto Alchemist
 Aphetto Dredging
@@ -3531,6 +3535,7 @@ Bubble Smuggler
 Bubble Snare
 Bubbling Beebles
 Bubbling Cauldron
+Bubbling Muck
 Buccaneer's Bravado
 Bucknard's Everfull Purse
 Bucky Barnes, Eager Ally
@@ -3747,6 +3752,7 @@ Call of the Death-Dweller
 Call of the Full Moon
 Call of the Herd
 Call of the Nightwing
+Call of the Ring
 Call of the Wild
 Call the Bloodline
 Call the Cavalry
@@ -4120,6 +4126,7 @@ Cazur, Ruthless Stalker
 Cease // Desist
 Cease-Fire
 Ceaseless Conflict
+Ceaseless Searblades
 Cecil, Dark Knight
 Cecily, Haunted Mage
 Celeborn the Wise
@@ -4587,6 +4594,7 @@ Cinderheart Giant
 Cindering Cutthroat
 Cinderslash Ravager
 Cindervines
+Circle of Affliction
 Circle of Confinement
 Circle of Despair
 Circle of Dreams Druid
@@ -5522,6 +5530,7 @@ Crimson Acolyte
 Crimson Caravaneer
 Crimson Cowl, Master of Evil
 Crimson Fleet Commodore
+Crimson Hellkite
 Crimson Honor Guard
 Crimson Kobolds
 Crimson Mage
@@ -5590,6 +5599,7 @@ Crown-Hunter Hireling
 Crowned Ceratok
 Crucible of Fire
 Crucible of Worlds
+Crucible of the Spirit Dragon
 Crude Bent Blade
 Crude Rampart
 Cruel Administrator
@@ -5944,6 +5954,7 @@ Damping Sphere
 Dan Lewis
 Dance of Many
 Dance of Shadows
+Dance of the Dead
 Dance of the Manse
 Dance of the Skywise
 Dance of the Tumbleweeds
@@ -6375,6 +6386,7 @@ Deem Worthy
 Deep Analysis
 Deep Forest Hermit
 Deep Freeze
+Deep Gnome Terramancer
 Deep Goblin Skulltaker
 Deep Reconnaissance
 Deep Space 9
@@ -6630,6 +6642,7 @@ Deserter's Disciple
 Deserter's Quarters
 Desertion
 Desiccated Naga
+Desmond Miles
 Desolate Lighthouse
 Desolate Mire
 Desolation Angel
@@ -6683,6 +6696,7 @@ Detention Vortex
 Determined Iteration
 Detonate
 Detritivore
+Deus of Calamity
 Devastate
 Devastating Dreams
 Devastating Mastery
@@ -7362,6 +7376,7 @@ Dream Beavers
 Dream Cache
 Dream Chisel
 Dream Coat
+Dream Devourer
 Dream Eater
 Dream Fighter
 Dream Fracture
@@ -8013,6 +8028,7 @@ Eloise, Nephalia Sleuth
 Elrond of the White Council
 Elrond, Lord of Rivendell
 Elrond, Master of Healing
+Elrond, Moon-Reader
 Elsewhere Flask
 Elsha of the Infinite
 Elsha, Threefold Master
@@ -8064,6 +8080,7 @@ Elvish Dreadlord
 Elvish Eulogist
 Elvish Farmer
 Elvish Fury
+Elvish Guidance
 Elvish Handservant
 Elvish Harbinger
 Elvish Healer
@@ -8409,10 +8426,12 @@ Era of Innovation
 Eradicate
 Eradicator Valkyrie
 Erase
+Erdwal Illuminator
 Erdwal Ripper
 Erebor Flamesmith
 Erebos's Emissary
 Erebos's Intervention
+Erebos's Titan
 Erebos, Bleak-Hearted
 Erebos, God of the Dead
 Erestor of the Council
@@ -9033,6 +9052,7 @@ Farsight Ritual
 Fascination
 Fast // Furious
 Fast Forward
+Fastbond
 Fatal Attraction
 Fatal Blow
 Fatal Fissure
@@ -9105,6 +9125,7 @@ Fear of Infinity
 Fear of Isolation
 Fear of Lost Teeth
 Fear of Missing Out
+Fear of Sleep Paralysis
 Fear of Surveillance
 Fear of the Dark
 Fear, Fire, Foes!
@@ -10481,6 +10502,7 @@ Gelatinous Cube
 Gelatinous Genesis
 Gelectrode
 Gelid Shackles
+Gem of Becoming
 Gemcutter Buccaneer
 Gemhide Sliver
 Gemini Engine
@@ -10546,6 +10568,7 @@ Geological Appraiser
 Geology Enthusiast
 Geomancer's Gambit
 Geometer's Arthropod
+Geometric Nexus
 Geordi La Forge, Innovator
 Georgiou, Terran Emperor
 Geosurge
@@ -11622,6 +11645,7 @@ Grid Monitor
 Gridlock
 Grief
 Grief Tyrant
+Grievous Wound
 Griffin Aerie
 Griffin Canyon
 Griffin Dreamfinder
@@ -11812,6 +11836,7 @@ Guardian Zendikon
 Guardian of Cloverdell
 Guardian of Faith
 Guardian of Ghirapur
+Guardian of New Benalia
 Guardian of Pilgrims
 Guardian of Solitude
 Guardian of Tazeem
@@ -14309,6 +14334,7 @@ Kabira Evangel
 Kabira Outrider
 Kabira Takedown
 Kabira Vindicator
+Kaboom!
 Kabuto Moth
 Kadena's Silencer
 Kaervek the Merciless
@@ -15157,6 +15183,7 @@ La Forge, Perceptive Engineer
 La'An Noonien-Singh, Security
 Lab Rats
 Laboratory Brute
+Laboratory Drudge
 Laboratory Maniac
 Labyrinth Adversary
 Labyrinth Champion
@@ -15335,6 +15362,7 @@ Lay Claim
 Lay Down Arms
 Lay Waste
 Lay of the Land
+Layla Hassan
 Lazav, Dimir Mastermind
 Lazav, Familiar Stranger
 Lazav, Wearer of Faces
@@ -15796,6 +15824,7 @@ Llanowar Wastes
 Llawan, Cephalid Empress
 Lluwen, Exchange Student
 Lluwen, Imperfect Naturalist
+Lo and Li, Royal Advisors
 Lo and Li, Twin Tutors
 Loading Zone
 Loafing Giant
@@ -16375,6 +16404,7 @@ Malik, Grim Manipulator
 Malleable Impostor
 Mammoth Bellow
 Mammoth Growth
+Mammoth Harness
 Mammoth Spider
 Mammoth Umbra
 Man-o'-War
@@ -16706,6 +16736,7 @@ Matca Rioters
 Match the Odds
 Mathas, Fiend Seeker
 Mathemagics
+Mathise, Surge Channeler
 Matopi Golem
 Matoya, Archon Elder
 Matsu-Tribe Birdstalker
@@ -16817,6 +16848,7 @@ Melira, the Living Cure
 Meloku the Clouded Mirror
 Melt Terrain
 Meltdown
+Melting
 Meltstrider Eulogist
 Meltstrider's Gear
 Meltstrider's Resolve
@@ -16949,6 +16981,7 @@ Mesa Lynx
 Mesa Pegasus
 Mesa Unicorn
 Mesmeric Fiend
+Mesmeric Orb
 Mesmeric Sliver
 Mesmeric Trance
 Mesmerizing Benthid
@@ -17239,6 +17272,7 @@ Miriam, Herd Whisperer
 Mirko Vosk, Mind Drinker
 Mirko, Obsessive Theorist
 Mirkwood
+Mirkwood Bats
 Mirkwood Channeler
 Mirkwood Elk
 Mirkwood Meditator
@@ -18172,6 +18206,7 @@ Necron Overlord
 Necropanther
 Necropede
 Necroplasm
+Necropolis
 Necropolis Regent
 Necropotence
 Necropouncer
@@ -18465,6 +18500,7 @@ Ninth Bridge Patrol
 Nip Gwyllion
 Nirkana Assassin
 Nirkana Cutthroat
+Nirkana Revenant
 Nishoba Brawler
 Nissa Revane
 Nissa of Shadowed Boughs
@@ -19370,6 +19406,7 @@ Pain // Suffering
 Pain 101
 Pain Distributor
 Pain Kami
+Pain Magnification
 Pain Seer
 Pain for All
 Pain's Reward
@@ -19572,6 +19609,7 @@ Pause for Reflection
 Pavel Maliki
 Pawn of Ulamog
 Pawpatch Formation
+Pawpatch Recruit
 Pay No Heed
 Peace Strider
 Peace Talks
@@ -21268,6 +21306,7 @@ Ravenous Daggertooth
 Ravenous Demon
 Ravenous Giant
 Ravenous Gigamole
+Ravenous Gigantotherium
 Ravenous Harpy
 Ravenous Intruder
 Ravenous Leucrocota
@@ -21501,6 +21540,7 @@ Redeem
 Redeem the Lost
 Redemption Arc
 Redemption Choir
+Redemptor Dreadnought
 Redirect
 Redirect Lightning
 Rediscover the Way
@@ -21644,6 +21684,7 @@ Remove Soul
 Renari, Merchant of Marvels
 Renata, Called to the Hunt
 Rend Flesh
+Rend Spirit
 Rendclaw Trow
 Render Inert
 Render Silent
@@ -23019,6 +23060,7 @@ Savage Land Dinosaur
 Savage Lands
 Savage Mansion
 Savage Offensive
+Savage Order
 Savage Punch
 Savage Silhouette
 Savage Smash
@@ -23721,6 +23763,7 @@ Serra's Sanctum
 Serrated Arrows
 Serrated Biskelion
 Serrated Scorpion
+Serum Powder
 Serum Raker
 Serum Snare
 Serum Sovereign
@@ -25776,6 +25819,7 @@ Staff of the Ages
 Staff of the Death Magus
 Staff of the Flame Magus
 Staff of the Mind Magus
+Staff of the Storyteller
 Staff of the Sun Magus
 Staff of the Wild Magus
 Stag Beetle
@@ -26277,6 +26321,7 @@ Strength of the Coalition
 Strength of the Harvest
 Strength of the Pack
 Strength of the Tajuru
+Strength-Testing Hammer
 Stress Dream
 Strict Proctor
 Stridehangar Automaton
@@ -26332,6 +26377,7 @@ Struggle for Sanity
 Struggle for Skemfar
 Stubborn Denial
 Stuck in Summoner's Sanctum
+Student of Elements
 Student of Ojutai
 Student of Warfare
 Studious First-Year
@@ -28831,6 +28877,7 @@ Trostani's Judgment
 Trostani's Summoner
 Trostani, Selesnya's Voice
 Trostani, Three Whispers
+Trouble in Pairs
 Troubled Healer
 Troublemaker Ouphe
 Troublesome Spirit
@@ -29141,6 +29188,7 @@ Umezawa's Charm
 Umezawa's Jitte
 Umori, the Collector
 Una Chin-Riley, Number One
+Unable to Scream
 Unagi's Spray
 Unassuming Sage
 Unauthorized Exit
@@ -29438,6 +29486,7 @@ Ureni's Rebuff
 Ureni, the Song Unending
 Urge to Feed
 Urgent Exorcism
+Urgent Necropsy
 Urgoros, the Empty One
 Urianger Augurelt
 Uril, the Miststalker
@@ -29573,6 +29622,7 @@ Vampire Lacerator
 Vampire Neonate
 Vampire Nighthawk
 Vampire Noble
+Vampire Nocturnus
 Vampire Opportunist
 Vampire Outcasts
 Vampire Revenant
@@ -30302,6 +30352,7 @@ Vraska, Regal Gorgon
 Vraska, Relic Seeker
 Vraska, Scheming Gorgon
 Vraska, Soul of Stone
+Vraska, Swarm's Eminence
 Vraska, the Cutting Glare
 Vraska, the Silencer
 Vren, the Relentless
@@ -31292,6 +31343,7 @@ Wooded Foothills
 Wooded Ridgeline
 Wooden Cane
 Wooden Sphere
+Wooden Stake
 Woodfall Primus
 Woodland Acolyte
 Woodland Bellower
@@ -31307,6 +31359,7 @@ Woodland Patrol
 Woodland Sleuth
 Woodland Stream
 Woodland Wanderer
+Woodland Weavemaster
 Woodlot Crawler
 Woodlurker Mimic
 Woodripper
@@ -31375,6 +31428,7 @@ Worry Beads
 Worship
 Worst Fears
 Wort, Boggart Auntie
+Wort, the Raidmother
 Worthy Cause
 Worthy Cost
 Worthy Knight
@@ -31477,6 +31531,7 @@ Xerex Strobe-Knight
 Xiahou Dun, the One-Eyed
 Xindi Surveyors
 Xira Arien
+Xira, the Golden Sting
 Xolatoyac, the Smiling Flood
 Xorn
 Xu-Ifit, Osteoharmonist
