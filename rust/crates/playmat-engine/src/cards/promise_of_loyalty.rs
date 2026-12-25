@@ -18,6 +18,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let seats = game.seats();
     let mut kept: Vec<ObjId> = Vec::new();
+    let rule = item_rule(game, cx.item);
     for k in 0..seats {
         let p = (you + k) % seats;
         if game.player(p).lost {
@@ -32,7 +33,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if controlled.is_empty() {
             continue;
         }
-        let chosen = choose_cards(game, d, p, &controlled, &controlled, 1, 1, "creature you control")?;
+        let chosen = choose_cards(game, d, p, &controlled, &controlled, 1, 1, &rule)?;
         if let Some(&creature) = chosen.first() {
             if game.obj(creature).zone == Zone::Battlefield {
                 kept.push(creature);
