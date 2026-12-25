@@ -8,7 +8,7 @@ const RETURN: &str = "LegionsInitiative.LegionsInitiativeReturnFromExileEffect";
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("LegionsInitiative.LegionsInitiativeExileEffect", exile_all),
-    Handler::effect(RETURN, return_all),
+    Handler::effect("LegionsInitiative.LegionsInitiativeReturnFromExileEffect", return_all),
 ];
 
 /// Exiles all creatures the controller controls and schedules a one-shot delayed trigger at the beginning of the next
