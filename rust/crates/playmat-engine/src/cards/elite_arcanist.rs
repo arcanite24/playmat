@@ -42,10 +42,12 @@ fn apply_copy(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()>
         return Some(());
     };
     let def = game.obj(card).def.clone();
-    let copy = game.create_obj(def, you, Zone::Exile);
+    let copy = game.create_obj(def.clone(), you, Zone::Exile);
     Arc::make_mut(&mut game.exile).push(copy);
     game.obj_mut(copy).token = true;
-    if choose_use(game, d, you, "Cast the copied card without paying mana cost?")? {
+    if choose_use(game, d, you, "Cast the copied card without paying mana cost?")?
+        && cast_phase_step_allowed(game, you, copy, &def)
+    {
         cast_free_face(game, d, you, copy);
         if d.stopped() {
             return None;
