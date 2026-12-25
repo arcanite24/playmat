@@ -8146,9 +8146,9 @@ class Translator:
                         ],
                         'rule': '<i>Ronso Rage</i> &mdash; At the beginning of combat on your turn, put a +1/+1 counter on {this} and tap target creature an opponent controls. Then you may have {this} become a copy of that creature, except its name is Kimahri, Valiant Guardian and it has vigilance and this ability.'}
         if re.fullmatch(r'mage\.cards\.m\.MuscleBurst\.getCountAsAbility\(\)', expr.strip()):
-            return {'class': 'CountAsMuscleBurstAbility', 'java': 'CountAsMuscleBurstAbility'}
+            return {'class': 'CountAsMuscleBurstAbility'}
         if re.fullmatch(r'mage\.cards\.f\.FlameBurst\.getCountAsAbility\(\)', expr.strip()):
-            return {'class': 'CountAsFlameBurstAbility', 'java': 'CountAsFlameBurstAbility'}
+            return {'class': 'CountAsFlameBurstAbility'}
         if (m_van := re.fullmatch(r'new VanishingAbility\((\d+)\)', canonical(expr.strip()))):
             return {'class': 'VanishingAbility', 'java': 'VanishingAbility', 'amount': int(m_van.group(1))}
         if re.fullmatch(r'new DevotionCount\.IncreaseDevotionAbility\(\)', self.strip_setters(expr)):
@@ -9045,7 +9045,7 @@ class Translator:
                 and (dm := re.fullmatch(r'"This spell costs \{(\d+)\} less to cast if evidence was collected"', args[1].strip())):
             return {'class': cls, 'java': cls, 'n': int(args[0].strip()), 'discount': int(dm.group(1))}
         if cls == 'MayhemLandAbility' and not args:
-            return {'class': 'MayhemLandAbility', 'java': 'MayhemLandAbility'}
+            return {'class': 'MayhemLandAbility'}
         if cls == 'PlanCounterThresholdTriggeredAbility' and len(args) == 1 and args[0].strip().isdigit():
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'counter_added_source', 'counter': 'plan', 'threshold': int(args[0].strip())},
@@ -9755,14 +9755,14 @@ class Translator:
         if cls == 'EscapeAbility' and len(args) == 4 and args[0].strip() == 'this' \
                 and re.fullmatch(r'"(\{[^"]*\})+"', args[1].strip()) and args[3].strip().isdigit():
             ec = self.vars.get(args[2].strip())
-            if isinstance(ec, dict) and ec.get('class') == 'CostsList':
+            if isinstance(ec, dict) and ec.get('class') == 'CompositeCost':
                 return {'class': 'EscapeAbility', 'java': cls, 'cost': args[1].strip()[1:-1],
                         'exile': int(args[3].strip()), 'extra_costs': list(ec['costs'])}
         # PayMoreToCastAsThoughtItHadFlashAbility(this, nonManaCost[, text]) (Molten Exhale, Tegwyll's Scouring)
         if cls == 'PayMoreToCastAsThoughtItHadFlashAbility' and len(args) in (2, 3) and args[0].strip() == 'this':
             c_arg = args[1].strip()
             ec = self.vars.get(c_arg)
-            if isinstance(ec, dict) and ec.get('class') == 'CostsList':
+            if isinstance(ec, dict) and ec.get('class') == 'CompositeCost':
                 return {'class': cls, 'java': cls, 'cost': '', 'extra_costs': list(ec['costs'])}
             if not re.fullmatch(r'new ManaCostsImpl(?:<>)?\(.*\)', canonical(c_arg)):
                 return {'class': cls, 'java': cls, 'cost': '', 'extra_costs': [self.cost(c_arg)]}
@@ -14384,14 +14384,6 @@ def ability_statement(t, st, added):
     """A constructor statement that builds or adds an ability (cards and tokens alike); False if it isn't one"""
     # `ability.setAdditionalCostsRuleVisible(false)` (Molten Exhale): rule text visibility only
     if re.fullmatch(r'\w+\.setAdditionalCostsRuleVisible\((?:true|false)\)', st):
-        return True
-    # `CostsImpl<Cost> costs = new CostsImpl<>()[.setText(...)]; costs.add(...);` (Lunar Hatchling, Tegwyll's Scouring)
-    if (m := re.fullmatch(r'CostsImpl(?:<Cost>)? (\w+)=new CostsImpl(?:<>)?\(\)(?:\.setText\([^)]*\))?', st)):
-        t.vars[m.group(1)] = {'class': 'CostsList', 'costs': []}
-        return True
-    if (m := re.fullmatch(r'(\w+)\.add\((.*)\)', st, re.S)) \
-            and isinstance(cl := t.vars.get(m.group(1)), dict) and cl.get('class') == 'CostsList':
-        cl['costs'].append(t.cost(t.strip_setters(m.group(2))))
         return True
     # `CopyApplier x = new CopyApplier() { ... }`: parsed directly from source by `copy_applier()`
     if re.fullmatch(r'CopyApplier \w+=new CopyApplier\(\)\{.*\}', st, re.S):
