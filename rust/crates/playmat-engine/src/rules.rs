@@ -17604,7 +17604,7 @@ fn end_control(game: &mut Game, end_of_turn: bool) {
                     crate::state::ControlUntil::UntilEndOfYourNextTurn(seat, cast_turn) => {
                         !(end_of_turn && game.active == Some(seat) && game.turn > cast_turn)
                     }
-                    crate::state::ControlUntil::WhileHasCounter(ref name) => game.obj(c.target).counter(name) > 0,
+                    crate::state::ControlUntil::WhileHasCounter(name) => game.obj(c.target).counter(name) > 0,
                 }
         })
         .collect();
@@ -20799,7 +20799,7 @@ fn apply_each_effect(
                                     haste_until_end_of_turn: false,
                                     also: None,
                                     additional_tokens: Vec::new(),
-                                    attach_source: false,
+                                    attach_source: None,
                                 };
                                 apply_effects(game, d, item, std::slice::from_ref(&e), legal, source);
                             }
@@ -21033,7 +21033,7 @@ fn apply_each_effect(
                         haste_until_end_of_turn: false,
                         also: None,
                         additional_tokens: Vec::new(),
-                        attach_source: false,
+                        attach_source: None,
                     };
                     apply_effects(game, d, item, std::slice::from_ref(&e), legal, source);
                 }
@@ -25695,7 +25695,7 @@ fn apply_each_effect(
                             (crate::state::ControlUntil::UntilEndOfYourNextTurn(controller, game.turn), true)
                         }
                         "WhileHasShield" => (
-                            crate::state::ControlUntil::WhileHasCounter("shield".into()),
+                            crate::state::ControlUntil::WhileHasCounter("shield"),
                             game.obj(o).counter("shield") > 0,
                         ),
                         "WhileControlled" => (

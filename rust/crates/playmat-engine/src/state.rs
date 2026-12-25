@@ -131,7 +131,7 @@ pub enum ControlUntil {
     /// until the cleanup step of `seat`'s next turn after `cast_turn` (`Duration.UntilEndOfYourNextTurn`)
     UntilEndOfYourNextTurn(Seat, u32),
     /// while the target permanent has at least one counter of the named kind (`Shield Broker`: `"shield"`)
-    WhileHasCounter(String),
+    WhileHasCounter(&'static str),
 }
 
 /// A permanent's control change: who controls it, until when, and who controlled it before
