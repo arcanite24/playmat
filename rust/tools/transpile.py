@@ -754,6 +754,10 @@ CUSTOM = {
         'class': 'TapForManaAllTriggeredManaAbility', 'java': 'CryptGhastTriggeredAbility',
         'filter': [{'p': 'subtype', 's': 'Swamp'}, YOU], 'color': 'B',
         'rule': 'Whenever you tap a Swamp for mana, add an additional {B}.'},
+    'NirkanaRevenantTriggeredAbility': lambda: {
+        'class': 'TapForManaAllTriggeredManaAbility', 'java': 'NirkanaRevenantTriggeredAbility',
+        'filter': [{'p': 'subtype', 's': 'Swamp'}, YOU], 'color': 'B',
+        'rule': 'Whenever you tap a Swamp for mana, add an additional {B}.'},
     # "whenever you tap a permanent for {C}, add an additional {C}" (what the tapping made has {C})
     'ForsakenMonumentTriggeredManaAbility': lambda: {
         'class': 'TapForManaAllTriggeredManaAbility', 'java': 'ForsakenMonumentTriggeredManaAbility',
@@ -8168,7 +8172,11 @@ class Translator:
                 and balanced(m_lim.group(1)):
             a = self.ability(m_lim.group(1))
             if a.get('class') == 'TriggeredAbility':
-                a['limit_per_turn'] = int(m_lim.group(2))
+                lim = {'c': 'triggers_limit_each_game', 'n': int(m_lim.group(2))}
+                if a.get('trigger_condition'):
+                    a['trigger_condition'] = {'c': 'and', 'xs': [a['trigger_condition'], lim]}
+                else:
+                    a['trigger_condition'] = lim
                 return a
         # zero-arg static helper returning an ability (`private static Ability makeAbility() { return ...; }`)
         if (m_fn := re.fullmatch(r'(\w+)\(\)', expr.strip())) and getattr(self, 'source', None):

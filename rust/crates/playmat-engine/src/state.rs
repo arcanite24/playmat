@@ -1806,6 +1806,8 @@ pub struct Game {
     pub attacks_if_able_next: Vec<(Seat, Filter, ObjId)>,
     /// triggered abilities with a limit each turn that triggered this turn: source, its zone changes, ability index
     pub triggered_this_turn: Vec<(ObjId, u32, usize)>,
+    /// triggered abilities with a limit each game that triggered: source, its zone changes, ability index
+    pub triggered_this_game: Vec<(ObjId, u32, usize)>,
     /// the Career timed twists that have triggered (`crate::career`, once each game): their source and ability index
     pub career_fired: Vec<(ObjId, usize)>,
     /// while triggered abilities go on the stack: what their targets trigger (ward, valiant), which Java's
@@ -2388,6 +2390,7 @@ impl Game {
             dont_untap_next: Vec::new(),
             attacks_if_able_next: Vec::new(),
             triggered_this_turn: Vec::new(),
+            triggered_this_game: Vec::new(),
             career_fired: Vec::new(),
             targeted_later: None,
             sac_insert: None,
@@ -5219,7 +5222,7 @@ impl Game {
                 t.ability = Some((moved(i), z));
             }
         }
-        for (o, _, i) in self.triggered_this_turn.iter_mut() {
+        for (o, _, i) in self.triggered_this_turn.iter_mut().chain(self.triggered_this_game.iter_mut()) {
             if *o == id {
                 *i = moved(*i);
             }
@@ -6181,6 +6184,7 @@ impl Game {
                 .and_then(|it| it.targets.first().and_then(|ts| ts.first()))
                 .and_then(|t| if let Target::Player(p) = t { Some(*p) } else { None })
                 .is_some_and(|p| self.player(p).life <= *n),
+            Condition::TriggersLimitEachGame { .. } => true,
             Condition::Revolt => self.player(you).permanent_left,
             Condition::MyTurnBeforeAttackersDeclared => {
                 self.active == Some(you)
