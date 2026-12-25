@@ -1253,6 +1253,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                                 })
                         } else if who == "enchanted" {
                             g.obj(src).zone == Zone::Battlefield && g.attached_player(src) == Some(active)
+                        } else if who == "monarch" {
+                            g.monarch == Some(active)
                         } else {
                             Game::whose(who, you, active)
                         }
@@ -1303,6 +1305,10 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     std::mem::take(&mut game.at_your_next_end_step).into_iter().partition(|i| i.controller == active);
                 game.at_your_next_end_step = rest;
                 game.pending.extend(mine);
+            }
+            if step == Step::BeginCombat {
+                let delayed = std::mem::take(&mut game.at_next_combat);
+                game.pending.extend(delayed);
             }
             if step == Step::Upkeep {
                 let delayed = std::mem::take(&mut game.at_next_upkeep);
@@ -3287,6 +3293,10 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             game.player(s).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
                 >= *amount
         }),
+        CostDef::ExileRangeFromGraveCost { min, filter, .. } => {
+            game.player(seat).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
+                >= *min
+        }
         CostDef::SacrificeCreatureEachColorCost { colors } => {
             let creatures: Vec<ObjId> = game
                 .battlefield
@@ -12333,6 +12343,31 @@ fn pay_cost_att(
                 game.move_to(c, Zone::Exile);
             }
         }
+        CostDef::ExileRangeFromGraveCost { min, max, filter } => {
+            let pool: Vec<ObjId> = game
+                .player(seat)
+                .graveyard
+                .iter()
+                .copied()
+                .filter(|c| game.filter_matches(filter, seat, Some(id), *c))
+                .collect();
+            if pool.len() < *min {
+                return false;
+            }
+            let hi = (*max).min(pool.len());
+            let Some(chosen) = choose_cards(game, d, seat, &pool, &pool, *min, hi, "exile") else {
+                return false;
+            };
+            if chosen.len() < *min {
+                return false;
+            }
+            if let Some(top) = game.resolving_item.as_mut().or_else(|| Arc::make_mut(&mut game.stack).last_mut()) {
+                top.cost_exiled.extend(chosen.iter().copied());
+            }
+            for c in chosen {
+                game.move_to(c, Zone::Exile);
+            }
+        }
         CostDef::SacrificeCreatureEachColorCost { colors } => {
             let mut chosen: Vec<ObjId> = Vec::new();
             for &col in colors {
@@ -12788,6 +12823,9 @@ fn cost_text(c: &CostDef) -> String {
         }
         CostDef::ExileFromSingleGraveCost { amount, filter } => {
             format!("exile {} from a single graveyard", filter_phrase(filter, *amount, true))
+        }
+        CostDef::ExileRangeFromGraveCost { min, filter, .. } => {
+            format!("exile {} from your graveyard", filter_phrase(filter, (*min).max(1), true))
         }
         CostDef::SacrificeCreatureEachColorCost { .. } => "sacrifice creatures of those colors".into(),
         CostDef::RemoveVariableCountersTargetCost { counter, .. } => {
@@ -26241,6 +26279,24 @@ fn apply_each_effect(
                     ..StackItem::spell(source.0, controller)
                 });
             }
+            EffectDef::CreateNextCombatDelayedEffect { effects, rule } => {
+                let delayed = Delayed {
+                    rule: rule.clone(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: effects.clone(),
+                    source_zcc: source.1,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.at_next_combat
+                    .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) });
+            }
+            EffectDef::LegendRuleDoesntApplyUntilEotEffect { filter } => {
+                game.legend_rule_off_eot.push((controller, source.0, filter.clone()));
+            }
             EffectDef::CreateNextUpkeepDelayedWithTargetsEffect { effects, rule } => {
                 let fixed: Vec<(ObjId, u32)> = legal
                     .iter()
@@ -36793,6 +36849,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         refresh_land_types(game);
     }
     game.subtypes_until_eot.clear();
+    game.legend_rule_off_eot.clear();
     for (id, zcc, prev) in std::mem::take(&mut game.creature_types_until_eot) {
         if game.obj(id).zone == Zone::Battlefield && game.obj(id).zcc == zcc {
             game.obj_mut(id).creature_types = prev;
@@ -36866,6 +36923,7 @@ fn legend_rule(game: &mut Game, d: &mut dyn Decider) -> bool {
                 matches!(e, EffectDef::LegendRuleDoesntApplyEffect { filter }
                     if g.filter_matches(filter, g.obj(src).controller, Some(src), id))
             })
+            && !g.legend_rule_off_eot.iter().any(|(c, src, f)| g.filter_matches(f, *c, Some(*src), id))
     };
     let bf: Vec<ObjId> = game.battlefield.iter().copied().collect();
     for &legend in &bf {

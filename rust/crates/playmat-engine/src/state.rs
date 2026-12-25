@@ -1374,6 +1374,10 @@ pub struct Game {
     pub game_watch: Vec<(String, ObjId, i32)>,
     /// "at the beginning of the next turn's upkeep" delayed triggers
     pub at_next_upkeep: Vec<StackItem>,
+    /// "at the beginning of the next combat" delayed triggers (`AtTheBeginOfCombatDelayedTriggeredAbility`)
+    pub at_next_combat: Vec<StackItem>,
+    /// "the legend rule doesn't apply to <filter>" until end of turn (`LegendRuleDoesntApplyUntilEotEffect`)
+    pub legend_rule_off_eot: Vec<(Seat, ObjId, crate::card::Filter)>,
     /// `PreventDamageAndRemoveCountersWatcher`: the sources whose `PreventDamageAndRemoveCountersEffect` removed a
     /// counter in this damage batch (cleared as the simultaneous events are handled,
     /// `DAMAGED_BATCH_COULD_HAVE_FIRED`)
@@ -2124,6 +2128,8 @@ impl Game {
             epic_spells: Vec::new(),
             game_watch: Vec::new(),
             at_next_upkeep: Vec::new(),
+            at_next_combat: Vec::new(),
+            legend_rule_off_eot: Vec::new(),
             at_next_main: Vec::new(),
             counter_removed_batch: Vec::new(),
             rebound: Vec::new(),
@@ -2926,6 +2932,14 @@ impl Game {
                 .iter()
                 .find(|s| s.card == id && s.ability.is_none() && s.delayed.is_none())
                 .is_some_and(|s| s.targets.iter().flatten().any(|t| matches!(t, Target::Player(_)))),
+            Pred::TargetsOnlyOnePlayer => {
+                self.stack.iter().find(|s| s.card == id && s.ability.is_none() && s.delayed.is_none()).is_some_and(
+                    |s| {
+                        let mut it = s.targets.iter().flatten();
+                        matches!(it.next(), Some(Target::Player(_))) && it.next().is_none()
+                    },
+                )
+            }
             Pred::AttackingYouOrPlaneswalker => {
                 o.attacking == Some(you)
                     || o.attacking_pw.is_some_and(|(pw, z)| {
