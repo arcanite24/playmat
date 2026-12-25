@@ -4680,7 +4680,7 @@ class Translator:
             return {'class': 'PerchProtectionEffect'}
         if cls == 'PhantasmalSphereEffect' and not args:
             return {'class': 'PhantasmalSphereEffect', 'token': {
-                'class': 'CreatureToken', 'name': 'Orb', 'power': 0, 'toughness': 0,
+                'class': 'CreatureToken', 'name': 'Orb', 'types': ['CREATURE'], 'power': 0, 'toughness': 0,
                 'colors': ['U'], 'subtypes': ['Orb'], 'abilities': [{'class': 'FlyingAbility'}]}}
         if cls == 'RavenousWampaEffect' and not args:
             return {'class': 'GainLifeSacrificedToughnessEffect'}
