@@ -538,6 +538,8 @@ pub enum Pred {
     },
     /// this creature convoked the source spell (`ConvokedSourcePredicate`)
     ConvokedSource,
+    /// this spell on the stack targets a player (`TargetsPlayerPredicate`)
+    TargetsPlayer,
     /// `ManaValueLessThanOrEqualToSourcePowerPredicate`: mana value at most the source's power (as it last was)
     ManaValueAtMostSourcePower,
     /// `TargetCardWithDifferentNameInLibrary`: a card not named as one already chosen in the library search going on
@@ -804,6 +806,8 @@ pub enum Trigger {
         from: String,
         to: String,
     },
+    /// this creature attacks while saddled (`AttacksWhileSaddledTriggeredAbility`)
+    AttacksWhileSaddled,
     /// you tap an untapped permanent matching `filter` (`TapUntappedPermanentTriggeredAbility`)
     YouTapUntappedPermanent {
         filter: Filter,
@@ -1819,6 +1823,15 @@ pub enum Condition {
     ProwlCostWasPaid,
     /// `SourceOnBattlefieldCondition`: the source permanent is still on the battlefield
     SourceOnBattlefield,
+    /// `SourceOnBattlefieldOrCommandZoneCondition`: source is on the battlefield or in the command zone
+    SourceOnBattlefieldOrCommandZone,
+    /// `DevouredCreaturesCondition`: source devoured `cmp n` creatures
+    DevouredCreatures {
+        cmp: Cmp,
+        n: i32,
+    },
+    /// `MadnessAbility.getCondition()`: this spell was cast for its madness cost
+    Madness,
     /// `TwoOfManaColorSpentCondition`: at least `n` mana of the color was spent to cast it
     ManaColorSpent {
         color: Color,
@@ -2520,6 +2533,11 @@ pub enum CostDef {
     BeholdCost {
         subtype: String,
     },
+    /// `BeholdCost(subtype, amount)`: behold `amount` permanents/cards of `subtype` (`Kindle the Inner Flame`)
+    BeholdMultipleCost {
+        subtype: String,
+        amount: usize,
+    },
     /// `BeholdAndExileCost`: behold a permanent or card of a subtype, then exile it into the spell's exile zone (the
     /// permanent it becomes: its cards come back with `ReturnFromExileForSourceEffect`)
     BeholdAndExileCost {
@@ -2544,6 +2562,17 @@ pub enum CostDef {
     /// waterbend N: {N}, each untapped artifact or creature you tap paying {1} of it (`WaterbendCost`)
     WaterbendCost {
         amount: u32,
+    },
+    /// waterbend {X}: choose X >= min, tap up to X artifacts/creatures, pay remaining generic (`WaterbendXCost`)
+    WaterbendXCost {
+        #[serde(default)]
+        min: usize,
+    },
+    /// return `amount` cards matching `filter` from your graveyard to your hand (`ReturnToHandFromGraveyardCost`)
+    ReturnToHandFromGraveyardCost {
+        filter: Filter,
+        #[serde(default = "one")]
+        amount: usize,
     },
     /// return `amount` permanents of the filter you control to their owner's hand
     /// (`ReturnToHandChosenControlledPermanentCost`, chosen, not targeted)
@@ -4776,6 +4805,81 @@ pub enum EffectDef {
     PlayerCanOnlyAttackInDirectionRestrictionEffect,
     /// controller skips their next draw step (`SkipNextDrawStepControllerEffect`)
     SkipNextDrawStepControllerEffect,
+    /// target player skips their next draw step (`SkipNextDrawStepTargetEffect`)
+    SkipNextDrawStepTargetEffect,
+    /// static: players skip their untap steps (`SkipUntapStepEffect`)
+    SkipUntapStepEffect,
+    /// static: planeswalkers matching `filter` don't die from 0 loyalty (`ZeroLoyaltyRuleDoesntApplyEffect`)
+    ZeroLoyaltyRuleDoesntApplyEffect {
+        filter: Filter,
+    },
+    /// static on Aura: enchanted creature can only attack alone (`CanAttackOnlyAloneEffect`)
+    CanAttackOnlyAloneEffect,
+    /// matching creatures can't attack this turn (`CantAttackAllEffect(Duration.EndOfTurn, filter)`)
+    CantAttackAllThisTurnEffect {
+        filter: Filter,
+    },
+    /// matching creatures can't attack you until your next turn (`CantAttackYouAllEffect(Duration.UntilYourNextTurn, filter)`)
+    CantAttackYouAllUntilNextTurnEffect {
+        filter: Filter,
+    },
+    /// source can't be blocked by matching creatures this combat (`CantBeBlockedByAllSourceEffect(filter, Duration.EndOfCombat)`)
+    CantBeBlockedByAllSourceThisCombatEffect {
+        filter: Filter,
+    },
+    /// target creature can't attack or block for as long as you control source (`CantAttackBlockTargetEffect(Duration.WhileControlled)`)
+    CantAttackBlockTargetWhileControlledEffect,
+    /// prevent the next `amount` damage that would be dealt to attached creature this turn (`PreventDamageToAttachedEffect`)
+    PreventDamageToAttachedThisTurnEffect {
+        amount: i32,
+    },
+    /// give players matching `controller` `amount` counters of `counter` (`AddCountersPlayersEffect` dynamic / attached)
+    AddCountersPlayersDynamicEffect {
+        counter: String,
+        amount: Amount,
+        controller: String,
+    },
+    /// static in Stack zone: spell has split second if kicked (`Molten Disaster`)
+    SplitSecondIfKickedEffect,
+    /// static: your devotion to each color is increased by 1 (`DevotionCount.IncreaseDevotionAbility`)
+    IncreaseDevotionEffect,
+    /// until end of turn, creatures matching `filter` lose `ability` and can't have or gain it (`CreaturesCantGetOrHaveAbilityEffect`)
+    CreaturesCantGetOrHaveAbilityThisTurnEffect {
+        ability: Box<AbilityDef>,
+        filter: Filter,
+    },
+    /// until end of turn, creatures you control matching `filter` assign combat damage by toughness (`CombatDamageByToughnessControlledEffect`)
+    CombatDamageByToughnessControlledThisTurnEffect {
+        filter: Filter,
+    },
+    /// until end of turn, permanents matching `filter` with source's chosen subtype gain `ability` (`GainAbilityAllOfChosenSubtypeEffect`)
+    GainAbilityAllOfChosenSubtypeThisTurnEffect {
+        ability: Box<AbilityDef>,
+        filter: Filter,
+    },
+    /// counter each spell matching `filter` (`OverloadAbility` of `CounterTargetEffect`)
+    CounterAllSpellsEffect {
+        filter: Filter,
+    },
+    /// deal `amount` damage to target creature; excess damage is dealt to its controller (`DamageWithExcessEffect`)
+    DamageWithExcessDynamicEffect {
+        amount: Amount,
+    },
+    /// deal `amount` damage to the permanent this Aura/Equipment is attached to (`DamageAttachedEffect`)
+    DamageAttachedDynamicEffect {
+        amount: Amount,
+    },
+    /// static: spells of source's chosen card type cost `amount` less (`SpellsCostReductionAllOfChosenCardTypeEffect`)
+    SpellsCostReductionChosenCardTypeEffect {
+        amount: u32,
+        #[serde(default)]
+        you_only: bool,
+    },
+    /// static: spells matching `filter` cost `amount` less for all players (`SpellsCostReductionAllEffect`)
+    SpellsCostReductionAllEffect {
+        filter: Filter,
+        amount: u32,
+    },
     /// source can't be regenerated this turn (`CantBeRegeneratedSourceEffect(Duration.EndOfTurn)`)
     CantBeRegeneratedSourceEffect,
     /// a static ability's effect: players can't gain life
@@ -6349,6 +6453,9 @@ pub struct ModeCount {
     /// `getModes().setRandom(true)`: choose a legal mode at random (`Outlaws' Merriment`)
     #[serde(default)]
     pub random: bool,
+    /// `getModes().setRandom(cond)`: choose a legal mode at random unless `cond` holds (`Typhoid Mary`)
+    #[serde(default)]
+    pub random_unless: Option<Condition>,
     /// `getModes().setMoreCondition(n, cond)`: when `more_condition` holds, max modes increases to `more_max`
     #[serde(default)]
     pub more_max: Option<usize>,
@@ -6358,7 +6465,16 @@ pub struct ModeCount {
 
 impl Default for ModeCount {
     fn default() -> Self {
-        ModeCount { min: 1, max: 1, none: false, once: None, random: false, more_max: None, more_condition: None }
+        ModeCount {
+            min: 1,
+            max: 1,
+            none: false,
+            once: None,
+            random: false,
+            random_unless: None,
+            more_max: None,
+            more_condition: None,
+        }
     }
 }
 

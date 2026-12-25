@@ -1509,6 +1509,10 @@ pub struct Game {
     pub flash_eot: Vec<(Seat, Filter, ObjId)>,
     /// `PermanentsEnterBattlefieldTappedEffect(Duration.UntilYourNextTurn)`: `(controller, filter, source)`
     pub enter_tapped_until_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
+    /// `CantAttackYouAllEffect(Duration.UntilYourNextTurn)`: `(defender, filter, source)`
+    pub cant_attack_you_until_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
+    /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
+    pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// counters to remove at end of turn (`DistributeCountersEffect.withRemoveAtEndOfTurn`): `(obj, zcc, counter, n)`
     pub remove_counters_at_eot: Vec<(ObjId, u32, String, i32)>,
     /// delayed triggers waiting for a player's next draw step (`UnlessPaysDelayedEffect`)
@@ -2167,6 +2171,8 @@ impl Game {
             skip_combat: Vec::new(),
             flash_eot: Vec::new(),
             enter_tapped_until_turn: Vec::new(),
+            cant_attack_you_until_turn: Vec::new(),
+            cant_attack_block_while_controlled: Vec::new(),
             remove_counters_at_eot: Vec::new(),
             at_next_draw: Vec::new(),
             max_hand_mods: Vec::new(),
@@ -2897,6 +2903,11 @@ impl Game {
                 cmp.unwrap_or(crate::card::Cmp::EqualTo).holds(o.def.mana_value() as i32, n)
             }),
             Pred::ConvokedSource => source.is_some_and(|src| self.obj(src).convoked.contains(&id)),
+            Pred::TargetsPlayer => self
+                .stack
+                .iter()
+                .find(|s| s.card == id && s.ability.is_none() && s.delayed.is_none())
+                .is_some_and(|s| s.targets.iter().flatten().any(|t| matches!(t, Target::Player(_)))),
             Pred::AuraAttached => self
                 .battlefield
                 .iter()
@@ -3695,6 +3706,14 @@ impl Game {
                     **lost == *ability
                         && g.has_type(id, CardType::Creature)
                         && g.filter_matches(filter, g.obj(src).controller, Some(src), id)
+                }
+                _ => false,
+            })
+            || self.eot_effects.iter().any(|(e, you, src)| match e {
+                EffectDef::CreaturesCantGetOrHaveAbilityThisTurnEffect { ability: lost, filter } => {
+                    **lost == *ability
+                        && self.has_type(id, CardType::Creature)
+                        && self.filter_matches(filter, *you, Some(*src), id)
                 }
                 _ => false,
             })
@@ -4529,6 +4548,15 @@ impl Game {
         }) {
             return true;
         }
+        if self.cant_attack_block_while_controlled.iter().any(|(t, tz, src, sz, ctrl)| {
+            *t == id
+                && *tz == o.zcc
+                && self.obj(*src).zone == Zone::Battlefield
+                && self.obj(*src).zcc == *sz
+                && self.obj(*src).controller == *ctrl
+        }) {
+            return true;
+        }
         if o.def.abilities.iter().any(|a| match a {
             AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
                 EffectDef::CantAttackBlockUnlessConditionSourceEffect { condition } => {
@@ -5310,22 +5338,38 @@ impl Game {
                     }
                 }
                 Value::Sum { xs } => xs.iter().map(|a| self.value(a, you, source, x)).sum(),
-                Value::Devotion { c, c2 } => self
-                    .battlefield
-                    .iter()
-                    // a transformed permanent's back face has no mana symbols (its mana value is still its front's)
-                    .filter(|b| {
-                        let o = self.obj(**b);
-                        o.controller == you && o.front.as_ref().is_none_or(|f| f.transform_back.is_none())
-                    })
-                    .map(|b| {
-                        let cost = &self.obj(*b).def.cost;
-                        (match c2 {
-                            Some(c2) => cost.symbols_of_either(*c, *c2),
-                            None => cost.symbols_of(*c),
-                        }) as i32
-                    })
-                    .sum(),
+                Value::Devotion { c, c2 } => {
+                    let base: i32 = self
+                        .battlefield
+                        .iter()
+                        // a transformed permanent's back face has no mana symbols (its mana value is still its front's)
+                        .filter(|b| {
+                            let o = self.obj(**b);
+                            o.controller == you && o.front.as_ref().is_none_or(|f| f.transform_back.is_none())
+                        })
+                        .map(|b| {
+                            let cost = &self.obj(*b).def.cost;
+                            (match c2 {
+                                Some(c2) => cost.symbols_of_either(*c, *c2),
+                                None => cost.symbols_of(*c),
+                            }) as i32
+                        })
+                        .sum();
+                    let extra = self
+                        .battlefield
+                        .iter()
+                        .filter(|b| {
+                            let o = self.obj(**b);
+                            o.controller == you
+                                && self.abilities_lost_at(**b).is_none()
+                                && o.def.abilities.iter().any(|a| {
+                                    matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
+                                        if effects.iter().any(|e| matches!(e, EffectDef::IncreaseDevotionEffect)))
+                                })
+                        })
+                        .count() as i32;
+                    base + extra
+                }
                 Value::TotalPermanentsManaValue { filter } => self
                     .battlefield
                     .iter()
@@ -5423,6 +5467,14 @@ impl Game {
             Condition::Evoked => self.obj(source).evoked,
             Condition::ProwlCostWasPaid => self.obj(source).prowled,
             Condition::SourceOnBattlefield => self.obj(source).zone == Zone::Battlefield,
+            Condition::SourceOnBattlefieldOrCommandZone => {
+                matches!(self.obj(source).zone, Zone::Battlefield | Zone::Command)
+            }
+            Condition::DevouredCreatures { cmp, n } => cmp.holds(self.obj(source).devoured, *n),
+            Condition::Madness => {
+                let o = self.obj(source);
+                (o.cast || o.zone == Zone::Stack) && o.cast_from == Some(Zone::Exile)
+            }
             Condition::Impending => self.obj(source).impending,
             Condition::ManaColorSpent { color, n } => {
                 let o = self.obj(source);
@@ -6103,6 +6155,7 @@ impl Game {
                 - 2 * o.counter("-2/-1");
             t += counters + o.counter("+0/+1") + 2 * o.counter("+0/+2") + 2 * o.counter("+1/+2")
                 - o.counter("-0/-1")
+                - 2 * o.counter("-0/-2")
                 - o.counter("-2/-1");
         }
         // hone counters: each Equipment's give the creature it equips +1/+0 apiece (`ApplyStatusEffect`, layer 7c)
