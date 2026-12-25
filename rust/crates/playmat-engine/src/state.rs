@@ -293,6 +293,8 @@ pub struct Obj {
     pub flashback_turn: Option<u32>,
     /// that flashback costs {0} instead of its mana cost (Archmage's Newt while saddled)
     pub flashback_free: bool,
+    /// it has harmonize for its mana cost this turn (Songcrafter Mage), while it stays in the graveyard
+    pub harmonize_turn: Option<u32>,
     /// a Case that was solved
     pub solved: bool,
     /// what it was before an effect changed its characteristics (`def`) until end of turn
@@ -1597,6 +1599,14 @@ pub struct Game {
     pub color_overrides: Vec<(ObjId, u32, Vec<crate::card::Color>, bool, bool)>,
     /// `GoadTargetEffect`: `(target, zcc, goader_seat)` — expires at start of `goader_seat`'s next turn
     pub goaded: Vec<(ObjId, u32, Seat)>,
+    /// `GoadTargetUntilSourceLeavesEffect`: `(target, target_zcc, source, source_zcc, goader_seat)`
+    pub goaded_until_source_leaves: Vec<(ObjId, u32, ObjId, u32, Seat)>,
+    /// `CreateDelayedManaTriggerEffect`: `(subtype, color, only_controller)` until end of turn
+    pub delayed_mana_triggers: Vec<(String, String, Option<Seat>)>,
+    /// `CantPhaseOutTargetUntilYourNextUpkeepEffect`: `(target, zcc, controller)` until controller's next upkeep
+    pub cant_phase_out_until_next_upkeep: Vec<(ObjId, u32, Seat)>,
+    /// `ConspireAbility` granted by static effects: `(spell_id, zcc)` pairs paid as conspire
+    pub conspired_granted: Vec<(ObjId, u32)>,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -1860,6 +1870,8 @@ pub struct Game {
     /// damage dealt since triggers were last checked: source, amount, combat, and the controller of the source when
     /// it's a spell (`DAMAGED_BATCH_BY_SOURCE`)
     pub source_damage_batch: Vec<(ObjId, i32, bool, Option<Seat>)>,
+    /// damage dealt to creatures since triggers were last checked: source, amount, combat (`DealsDamageToOneOrMoreCreatures`)
+    pub source_creature_damage_batch: Vec<(ObjId, i32, bool)>,
     /// mana abilities activated so far: each one's damage is its own batch (`processManaAction`)
     pub mana_batch: u64,
     /// "opponents are dealt noncombat damage" sources that triggered, with the mana batch they triggered in
@@ -2069,6 +2081,8 @@ pub struct TurnWatch {
     pub surveiled: Vec<Seat>,
     /// `SACRIFICED_PERMANENT`: who sacrificed, and the permanent as it was (the card or token it became, its count)
     pub sacrificed_objs: Vec<(Seat, ObjId, u32)>,
+    /// `SACRIFICED_PERMANENT`: who sacrificed, and the subtypes it had on the battlefield (Briarbridge Patrol)
+    pub sacrificed_subtypes: Vec<(Seat, Vec<String>)>,
     /// `ACTIVATED_ABILITY` of a loyalty ability: who activated it, once each (Kiora of Salt and Sand's watcher)
     pub loyalty_activated: Vec<Seat>,
     /// `ACTIVATED_ABILITY` of a cycling ability: who cycled which card, in order (Valiant Rescuer's watcher)
@@ -2170,13 +2184,49 @@ impl Game {
     }
 
     pub fn has_supertype(&self, id: ObjId, s: &str) -> bool {
+        thread_local! {
+            static SUPERTYPE_BUSY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        }
         let o = self.obj(id);
-        o.def.supertypes.iter().any(|x| x == s)
+        let mut has = o.def.supertypes.iter().any(|x| x == s)
             || (s == "LEGENDARY"
                 && o.zone == Zone::Battlefield
                 && o.ring_bearer
                 && self.player(o.controller).tempted_count >= 1)
-            || (o.zone == Zone::Battlefield && crate::rules::cards::has_supertype(self, id, s))
+            || (o.zone == Zone::Battlefield && crate::rules::cards::has_supertype(self, id, s));
+        if SUPERTYPE_BUSY.with(|b| b.get()) {
+            return has;
+        }
+        SUPERTYPE_BUSY.with(|b| b.set(true));
+        if s == "BASIC"
+            && !has
+            && ((o.zone == Zone::Battlefield
+                && self.has_type(id, CardType::Land)
+                && self.any_static(|g, src, e| {
+                    matches!(e, EffectDef::LandsAndLibraryLandsBasicEffect) && g.obj(src).controller == o.controller
+                }))
+                || (o.zone == Zone::Library
+                    && o.def.is(CardType::Land)
+                    && self.any_static(|g, src, e| {
+                        matches!(e, EffectDef::LandsAndLibraryLandsBasicEffect) && g.obj(src).controller == o.owner
+                    })))
+        {
+            has = true;
+        }
+        if has && o.zone == Zone::Battlefield {
+            let removed = self.any_static(|g, src, e| match e {
+                EffectDef::RemoveSupertypeAllEffect { filter, supertype } if supertype == s => {
+                    g.filter_matches(filter, g.obj(src).controller, Some(src), id)
+                }
+                EffectDef::RemoveSupertypeSourceIfTokenEffect { supertype } if supertype == s => src == id && o.token,
+                _ => false,
+            });
+            if removed {
+                has = false;
+            }
+        }
+        SUPERTYPE_BUSY.with(|b| b.set(false));
+        has
     }
 
     pub fn new(seats: usize, seed_state: i64) -> Game {
@@ -2304,6 +2354,10 @@ impl Game {
             player_abilities_until_next_turn: Vec::new(),
             color_overrides: Vec::new(),
             goaded: Vec::new(),
+            goaded_until_source_leaves: Vec::new(),
+            delayed_mana_triggers: Vec::new(),
+            cant_phase_out_until_next_upkeep: Vec::new(),
+            conspired_granted: Vec::new(),
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -2417,6 +2471,7 @@ impl Game {
             damaged_batch: Vec::new(),
             player_damage_batch: Vec::new(),
             source_damage_batch: Vec::new(),
+            source_creature_damage_batch: Vec::new(),
             mana_batch: 0,
             noncombat_fired: Vec::new(),
             batch_pending: Vec::new(),
@@ -2807,6 +2862,7 @@ impl Game {
             p1p1_added: false,
             flashback_turn: None,
             flashback_free: false,
+            harmonize_turn: None,
             solved: false,
             until_end_of_turn_def: None,
             lost_all: 0,
@@ -3150,6 +3206,9 @@ impl Game {
             Pred::FaceDown => o.face_down,
             Pred::Goaded => {
                 self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
+                    || self.goaded_until_source_leaves.iter().any(|&(t, tz, src, sz, _)| {
+                        t == id && tz == o.zcc && self.obj(src).zone == Zone::Battlefield && self.obj(src).zcc == sz
+                    })
                     || self.any_static(|g, src, e| {
                         matches!(e, EffectDef::GoadAttachedEffect) && g.attached(src) == Some(id)
                     })
@@ -5038,6 +5097,9 @@ impl Game {
             _ => false,
         }) || crate::rules::cards::must_attack(self, id)
             || self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
+            || self.goaded_until_source_leaves.iter().any(|&(t, tz, src, sz, _)| {
+                t == id && tz == o.zcc && self.obj(src).zone == Zone::Battlefield && self.obj(src).zcc == sz
+            })
             || self.eot_effects.iter().any(|(e, you, src)| match e {
                 // "attack this turn if able" (Bident of Thassa): `AttackedThisTurnWatcher`'s creatures are done
                 EffectDef::AttacksIfAbleAllEffect { filter, this_turn: true } => {
@@ -5156,6 +5218,19 @@ impl Game {
                 CardDef { cost, printed_cost: Some(o.def.printed().clone()), ..(*o.def).clone() },
             ));
         }
+        if o.harmonize_turn == Some(self.turn) {
+            let mut spell = o.def.spell.clone();
+            spell.costs.push(crate::card::CostDef::HarmonizeCost);
+            out.push((
+                o.def.abilities.len() + usize::from(o.flashback_turn == Some(self.turn)),
+                CardDef {
+                    cost: o.def.cost.clone(),
+                    printed_cost: Some(o.def.printed().clone()),
+                    spell,
+                    ..(*o.def).clone()
+                },
+            ));
+        }
         // a static that gives the cards of its filter in its controller's graveyard flashback (Lier's, Iroh's own
         // layer 6 effects: `addOtherAbility` of a `FlashbackAbility`, for the card's mana cost or `cost`), after
         // what it gained this turn
@@ -5190,7 +5265,9 @@ impl Game {
                 }
                 false
             });
-            let first = o.def.abilities.len() + usize::from(o.flashback_turn == Some(self.turn));
+            let first = o.def.abilities.len()
+                + usize::from(o.flashback_turn == Some(self.turn))
+                + usize::from(o.harmonize_turn == Some(self.turn));
             for (k, c) in granted.into_iter().enumerate() {
                 let cost = match c {
                     Some(c) => crate::card::ManaCost::parse(&c).unwrap_or_default(),
@@ -6185,6 +6262,16 @@ impl Game {
                 .and_then(|t| if let Target::Player(p) = t { Some(*p) } else { None })
                 .is_some_and(|p| self.player(p).life <= *n),
             Condition::TriggersLimitEachGame { .. } => true,
+            Condition::CreaturesDiedThisTurnAtLeast { n } => self.creatures_died >= *n,
+            Condition::PlayersLostGameAtLeast { n } => self.players.iter().filter(|p| p.lost).count() as u32 >= *n,
+            Condition::SacrificedSubtypeThisTurnAtLeast { subtype, n } => {
+                self.watch
+                    .sacrificed_subtypes
+                    .iter()
+                    .filter(|(s, subs)| *s == you && subs.iter().any(|x| x.eq_ignore_ascii_case(subtype)))
+                    .count() as u32
+                    >= *n
+            }
             Condition::Revolt => self.player(you).permanent_left,
             Condition::MyTurnBeforeAttackersDeclared => {
                 self.active == Some(you)

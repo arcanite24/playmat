@@ -1603,6 +1603,11 @@ pub enum Trigger {
         #[serde(default)]
         only_combat: bool,
     },
+    /// this deals (combat) damage to one or more creatures (`DealsDamageToOneOrMoreCreaturesTriggeredAbility`)
+    DealsDamageToCreatures {
+        #[serde(default)]
+        only_combat: bool,
+    },
     /// a permanent of the filter is dealt damage (`DealtDamageAnyTriggeredAbility`, once for each permanent's
     /// `DAMAGED_BATCH_FOR_ONE_PERMANENT`, X the damage); `at`: its effects point at "permanent", its "player"
     /// (controller), or "none"
@@ -2078,6 +2083,19 @@ pub enum Condition {
     },
     /// `.setTriggersLimitEachGame(n)` (Acrobatic Cheerleader, Emerald Collector, Ruby Collector)
     TriggersLimitEachGame {
+        n: u32,
+    },
+    /// `TallymanOfNurgleCondition`: at least `n` creatures died this turn
+    CreaturesDiedThisTurnAtLeast {
+        n: u32,
+    },
+    /// `HotPursuitCondition`: at least `n` players have lost the game
+    PlayersLostGameAtLeast {
+        n: u32,
+    },
+    /// `BriarbridgePatrolCondition`: you sacrificed at least `n` permanents of `subtype` this turn
+    SacrificedSubtypeThisTurnAtLeast {
+        subtype: String,
         n: u32,
     },
     /// a permanent you controlled left the battlefield this turn
@@ -7180,7 +7198,7 @@ pub enum EffectDef {
     DontUntapIfAttackedLastTurnSourceEffect,
     /// `DontUntapIfAttackedLastTurnEnchantedEffect` (`Tangle Kelp`): enchanted creature doesn't untap during its controller's untap step if it attacked during their last turn
     DontUntapIfAttackedLastTurnEnchantedEffect,
-    /// `SubTypeAssignment` library searches (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`)
+    /// `SearchLibraryDistinctSubtypesPutInHandEffect` (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`)
     SearchLibraryDistinctSubtypesPutInHandEffect {
         subtypes: Vec<String>,
         #[serde(default)]
@@ -7188,6 +7206,47 @@ pub enum EffectDef {
         #[serde(default = "yes")]
         reveal: bool,
     },
+    /// `EchoCircletEffect`: equipped/attached creature can block `amount` additional creatures each combat
+    CanBlockAdditionalCreatureAttachedEffect {
+        amount: i32,
+    },
+    /// `MeltingEffect`: matching permanents on battlefield lose `supertype`
+    RemoveSupertypeAllEffect {
+        filter: Filter,
+        supertype: String,
+    },
+    /// `AeveProgenitorOozeNonLegendaryEffect`: source permanent loses `supertype` as long as it's a token
+    RemoveSupertypeSourceIfTokenEffect {
+        supertype: String,
+    },
+    /// `RootpathPurifierEffect`: lands you control and land cards in your library are basic
+    LandsAndLibraryLandsBasicEffect,
+    /// `GibberingDescentSkipUpkeepEffect`: skip your upkeep step if `condition` holds
+    SkipUpkeepControllerEffect {
+        condition: Condition,
+    },
+    /// `HotPursuit`: target creature is goaded as long as source remains on battlefield
+    GoadTargetUntilSourceLeavesEffect,
+    /// `BubblingMuck` / `HighTide` / `PyreRhymer`: until EOT, whenever a permanent of `subtype` is tapped for mana,
+    /// add 1 mana of `color` (any player unless `only_you`)
+    CreateDelayedManaTriggerEffect {
+        subtype: String,
+        color: String,
+        #[serde(default)]
+        only_you: bool,
+    },
+    /// `ConsecrateLandRuleEffect` / `AntiMagicAuraRuleEffect`: attached permanent can't be enchanted by other Auras
+    CantBeEnchantedByOtherAurasAttachedEffect,
+    /// `UnableToScreamPreventingEffect`: attached face-down permanent can't be turned face up
+    CantTurnFaceUpAttachedEffect,
+    /// `SpatialBindingReplacementEffect`: target permanent can't phase out until your next upkeep
+    CantPhaseOutTargetUntilYourNextUpkeepEffect,
+    /// `ThickSkinnedGoblinCostModificationEffect`: you may pay {0} rather than pay echo costs for permanents you control
+    PayZeroEchoEffect,
+    /// `SongcrafterMageEffect`: target card in your graveyard gains harmonize until EOT for its mana cost
+    GainHarmonizeTargetEffect,
+    /// `FrenziedSaddlebruteEffect`: all creatures can attack your opponents and their planeswalkers as though they had haste
+    CanAttackOpponentsAsThoughHasteEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
