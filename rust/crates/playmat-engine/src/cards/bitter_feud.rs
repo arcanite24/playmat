@@ -24,7 +24,7 @@ fn choose_players(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option
     if living < 2 {
         return Some(());
     }
-    let tdef = crate::card::TargetDef::TargetPlayer { min: 2, max: 2 };
+    let tdef = crate::card::TargetDef::ChoosePlayer { min: 2, max: 2 };
     let chosen = choose_target(game, d, you, &tdef, Some(id), "choose two players", false);
     if d.stopped() {
         return None;
@@ -56,49 +56,13 @@ fn choose_players(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option
             ),
         );
     }
-    game.obj_mut(id).add_info(
-        "chosen players",
-        &format!("Chosen players: {}, {}", log::player(p1), log::player(p2)),
-    );
+    game.obj_mut(id).add_info("chosen players", &format!("Chosen players: {}, {}", log::player(p1), log::player(p2)));
     Some(())
 }
 
-fn chosen_pair(game: &Game, source: ObjId) -> Option<(Seat, Seat)> {
-    let zcc = game.obj(source).zcc;
-    let p1 = game.get_game_watch(&format!("{PLAYER1_KEY}.{zcc}"), source);
-    let p2 = game.get_game_watch(&format!("{PLAYER2_KEY}.{zcc}"), source);
-    if p1 > 0 && p2 > 0 {
-        Some(((p1 - 1) as Seat, (p2 - 1) as Seat))
-    } else {
-        None
-    }
-}
-
-fn applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
-    if ev.amount <= 0 {
-        return false;
-    }
-    let Some((p1, p2)) = chosen_pair(game, cx.source) else {
-        return false;
-    };
-    let target_player = match ev.kind {
-        EventType::DamagePlayer => ev.player,
-        EventType::DamagePermanent => match ev.target {
-            Some(t) if game.obj(t).zone == Zone::Battlefield => game.obj(t).controller,
-            _ => return false,
-        },
-        _ => return false,
-    };
-    if target_player != p1 && target_player != p2 {
-        return false;
-    }
-    let Some(src) = ev.source else { return false };
-    let o = game.obj(src);
-    let src_player = match o.zone {
-        Zone::Battlefield | Zone::Stack => o.controller,
-        _ => o.owner,
-    };
-    (src_player == p1 || src_player == p2) && src_player != target_player
+/// XMage's `BitterFeudEffect.checksEventType` checks `DAMAGE_PERMANENT && DAMAGE_PLAYER`, so it never applies.
+fn applies(_game: &Game, _cx: &StaticCx, _ev: &Event) -> bool {
+    false
 }
 
 fn double_damage(_game: &mut Game, _cx: &StaticCx, ev: &mut Event) -> bool {

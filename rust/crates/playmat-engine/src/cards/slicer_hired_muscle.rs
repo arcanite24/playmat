@@ -19,7 +19,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     let controller = game.obj(src).controller;
-    let Some(new_controller) = cx.player(0) else { return Some(()) };
+    let Some(new_controller) = cx.player(0).or(game.active) else { return Some(()) };
     if choose_use(game, d, controller, &item_rule(game, cx.item))? {
         let zcc = game.obj(src).zcc;
         game.control_changes.push(ControlChange {
@@ -29,6 +29,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             before: controller,
             until: ControlUntil::EndOfTurn,
         });
+        if controller != new_controller {
+            set_controller(game, src, new_controller);
+        }
         refresh_control(game);
         untap(game.obj_mut(src));
         game.goaded.push((src, zcc, controller));

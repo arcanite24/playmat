@@ -23,10 +23,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     tap(game, src);
     let filter = Filter::of(vec![Pred::Type { t: CardType::Creature }, Pred::Power { cmp: Cmp::FewerThan, n: 5 }]);
-    let target =
-        TargetDef::TargetPermanent { filter, min: 1, max: 1, distribute: None, x_count: false, count: None };
+    let target = TargetDef::TargetPermanent { filter, min: 1, max: 1, distribute: None, x_count: false, count: None };
     let delayed = Delayed {
-        rule: "Destroy target creature with power 4 or less.".into(),
+        rule: "destroy target creature with power 4 or less.".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![EffectDef::DestroyTargetEffect],

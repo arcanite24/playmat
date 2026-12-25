@@ -16,7 +16,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if mine.is_empty() {
         return Some(());
     }
-    let chosen = choose_cards(game, d, you, &mine, &mine, 1, 1, "")?;
+    let rule = item_rule(game, cx.item);
+    let chosen = choose_cards(game, d, you, &mine, &mine, 1, 1, &rule)?;
     let Some(&my_creature) = chosen.first() else { return Some(()) };
     if game.obj(my_creature).zone != Zone::Battlefield {
         return Some(());
@@ -37,7 +38,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if cands.is_empty() {
             continue;
         }
-        let pick = choose_cards(game, d, opp, &cands, &cands, 1, 1, "")?;
+        let pick = choose_cards(game, d, opp, &cands, &cands, 1, 1, &rule)?;
         keep.extend(pick);
     }
     let to_exile: Vec<ObjId> = game

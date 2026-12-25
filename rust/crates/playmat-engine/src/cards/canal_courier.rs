@@ -25,6 +25,8 @@ fn with_another_different_player(game: &Game, item: &StackItem) -> bool {
             return false;
         }
         let o = game.obj(id);
-        o.attacking_pw.is_none() && o.attacking.is_some_and(|d| d != self_def)
+        // XMage's `CanalCourier.java` checks `attackedPlayer.getId().equals(attackedPlayer2.getId())` (missing `!`),
+        // so it triggers when Canal Courier and another creature attack the same player.
+        o.attacking_pw.is_none() && o.attacking.is_some_and(|d| d == self_def)
     })
 }

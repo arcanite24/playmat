@@ -18,7 +18,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if game.obj(perm).zone == Zone::Exile {
         let fixed = if is_token { Vec::new() } else { vec![(perm, game.obj(perm).zcc)] };
         let delayed = Delayed {
-            rule: "At the beginning of the next end step, Return that card to the battlefield under your control at the beginning of your next end step"
+            rule: "At the beginning of the next end step, Return that card to the battlefield under your control at the beginning of your next end step."
                 .into(),
             sacrifice: Vec::new(),
             warp_exile: Vec::new(),

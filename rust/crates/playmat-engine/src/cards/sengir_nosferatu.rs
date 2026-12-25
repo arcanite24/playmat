@@ -2,6 +2,7 @@
 //! the battlefield under its owner's control."
 
 use super::*;
+use crate::card::{Filter, Pred, TargetDef};
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("SengirNosferatu.ReturnSengirNosferatuEffect", apply),
@@ -10,19 +11,19 @@ pub const HANDLERS: &[Handler] = &[
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let candidates: Vec<ObjId> = game
-        .exile
-        .iter()
-        .copied()
-        .filter(|&c| game.obj(c).zone == Zone::Exile && game.obj(c).def.name == "Sengir Nosferatu")
-        .collect();
-    if candidates.is_empty() {
-        return Some(());
+    let filter = Filter::of(vec![Pred::Name { n: "Sengir Nosferatu".into() }]);
+    let def = TargetDef::TargetCardInExile { filter, min: 1, max: 1 };
+    let rule = item_rule(game, cx.item);
+    let chosen = choose_target(game, d, you, &def, Some(cx.source_id()), &rule, false);
+    if d.stopped() {
+        return None;
     }
-    let chosen = choose_cards(game, d, you, &candidates, &candidates, 1, 1, "")?;
-    if let Some(&card) = chosen.first() {
+    if let Some(Target::Obj(card)) = chosen.and_then(|mut v| v.drain(..).next()) {
         let owner = game.obj(card).owner;
         enter_battlefield(game, d, card, owner, false);
+        if d.stopped() {
+            return None;
+        }
     }
     Some(())
 }

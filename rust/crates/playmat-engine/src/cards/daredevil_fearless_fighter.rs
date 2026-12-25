@@ -14,7 +14,9 @@ pub const HANDLERS: &[Handler] = &[
 ];
 
 fn your_source_deals_damage_to_you(game: &Game, item: &StackItem) -> bool {
-    if game.resolving_item.as_ref().is_some_and(|r| r.card == item.card && r.ability == item.ability) {
+    if game.checking_item.is_some()
+        || game.resolving_item.as_ref().is_some_and(|r| r.card == item.card && r.ability == item.ability)
+    {
         return true;
     }
     let you = item.controller;

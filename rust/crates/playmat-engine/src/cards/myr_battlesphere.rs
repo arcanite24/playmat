@@ -29,10 +29,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                     && !game.obj(o).tapped
             })
             .collect();
-        if candidates.is_empty() {
-            break;
-        }
-        let chosen = choose_cards_rounds(game, d, you, &candidates, 0, 1)?;
+        // XMage uses `new TargetPermanent(0, 1, filter, true)` + `controller.choose(...)` in a loop: with min=0,
+        // `canChoose` is always true, so Java still prompts once even with 0 untapped Myr until the player picks Done.
+        let chosen = choose_cards(game, d, you, &candidates, &candidates, 0, 1, "")?;
         let Some(&myr) = chosen.first() else {
             break;
         };
