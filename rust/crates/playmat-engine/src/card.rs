@@ -729,7 +729,10 @@ pub enum Pred {
     AnotherTarget,
     /// a mana value none of this target's choices so far has (Agadeem's Awakening's "that each have a different
     /// mana value": its target's `possibleTargets` leaves out the chosen cards' mana values)
+    /// `ManaValueUnlikeChosen`: mana value differs from any previously chosen target
     ManaValueUnlikeChosen,
+    /// `SameCastingCostPredicate` (`Salvage Trader`): mana value equals the first chosen target's mana value
+    SameManaValueAsFirstTarget,
     /// `BlockingOrBlockedBySourcePredicate`: blocking the source (`BLOCKING`), blocked by it (`BLOCKED_BY`), or
     /// either
     BlockingOrBlockedBySource {
@@ -1603,6 +1606,43 @@ pub enum Trigger {
         #[serde(default)]
         only_combat: bool,
     },
+    /// this deals (combat) damage to one or more creatures (`DealsDamageToOneOrMoreCreaturesTriggeredAbility`)
+    DealsDamageToCreatures {
+        #[serde(default)]
+        only_combat: bool,
+    },
+    /// an opponent gains life (`PunishingFireTriggeredAbility`, `KavuPredatorTriggeredAbility`)
+    OpponentGainsLife {
+        #[serde(default)]
+        graveyard: bool,
+    },
+    /// any player gains life (`FalseCureTriggeredAbility`)
+    AnyPlayerGainsLife,
+    /// any permanent becomes untapped (`MesmericOrbTriggeredAbility`); target pointer is that permanent's controller
+    BecomesUntappedAny,
+    /// any player activates a non-mana ability (`BurningTreeShamanTriggeredAbility`); target pointer is that player
+    PlayerActivatesNonManaAbility,
+    /// an opponent searches their own library (`ArchivistOfOghmaTriggeredAbility`)
+    OpponentSearchesOwnLibrary,
+    /// this enters the battlefield OR a permanent matching `filter` attacks (`MarchFromTheBlackGateTriggeredAbility`)
+    EntersOrFilterAttacks {
+        filter: Filter,
+    },
+    /// a permanent matching `filter` transforms or enters transformed (`CorruptionOfTowashiTriggeredAbility`)
+    TransformsOrEntersTransformed {
+        filter: Filter,
+    },
+    /// you clash (`SylvanEchoesTriggeredAbility`, `EntanglingTrapTriggeredAbility`); X is 1 if won else 0
+    Clashed {
+        #[serde(default)]
+        only_won: bool,
+    },
+    /// a permanent matching `filter` is exiled from the battlefield (`SoulherderTriggeredAbility`)
+    ExiledFromBattlefield {
+        filter: Filter,
+    },
+    /// delayed trigger (`SpiritualizeTriggeredAbility`): the targeted creature deals damage (batch); X is damage dealt
+    TargetCreatureDealsDamage,
     /// a permanent of the filter is dealt damage (`DealtDamageAnyTriggeredAbility`, once for each permanent's
     /// `DAMAGED_BATCH_FOR_ONE_PERMANENT`, X the damage); `at`: its effects point at "permanent", its "player"
     /// (controller), or "none"
@@ -2078,6 +2118,19 @@ pub enum Condition {
     },
     /// `.setTriggersLimitEachGame(n)` (Acrobatic Cheerleader, Emerald Collector, Ruby Collector)
     TriggersLimitEachGame {
+        n: u32,
+    },
+    /// `TallymanOfNurgleCondition`: at least `n` creatures died this turn
+    CreaturesDiedThisTurnAtLeast {
+        n: u32,
+    },
+    /// `HotPursuitCondition`: at least `n` players have lost the game
+    PlayersLostGameAtLeast {
+        n: u32,
+    },
+    /// `BriarbridgePatrolCondition`: you sacrificed at least `n` permanents of `subtype` this turn
+    SacrificedSubtypeThisTurnAtLeast {
+        subtype: String,
         n: u32,
     },
     /// a permanent you controlled left the battlefield this turn
@@ -2739,6 +2792,10 @@ pub enum CostDef {
     RemoveAnyCountersSourceCost {
         amount: i32,
     },
+    /// `RemoveAllCountersSourceCost`: remove all counters of `counter` from source; X is the count removed
+    RemoveAllCountersSourceCost {
+        counter: String,
+    },
     /// put counters on the source (Mazemind Tome's page counters)
     PutCountersSourceCost {
         counter: CounterDef,
@@ -3256,6 +3313,8 @@ pub enum Value {
     ControllerLifeDiv {
         d: i32,
     },
+    /// total mana value of cards exiled to pay this ability's `ExileFromGraveCost` (`NecropolisValue`)
+    ExiledCostManaValue,
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -4235,6 +4294,15 @@ pub enum EffectDef {
         /// `SetTargetPointer.PERMANENT`: target pointer points at the permanent's LKI
         #[serde(default)]
         to_permanent: bool,
+        /// `SaffiEriksdotter`: only when the creature is put into its owner's graveyard who is this ability's controller
+        #[serde(default)]
+        only_owned: bool,
+        /// `FightForTheThrone`: which target group index to watch (default 0)
+        #[serde(default)]
+        target_index: usize,
+        /// intervening-if condition on the delayed trigger (`FightForTheThrone`)
+        #[serde(default)]
+        condition: Option<Condition>,
     },
     /// `CreateDelayedTriggeredAbilityEffect` (or a handler's `game.addDelayedTriggeredAbility`) of a card's own
     /// `DelayedTriggeredAbility` class with an event trigger: `ability` is it as a triggered ability (a trigger
@@ -7180,13 +7248,87 @@ pub enum EffectDef {
     DontUntapIfAttackedLastTurnSourceEffect,
     /// `DontUntapIfAttackedLastTurnEnchantedEffect` (`Tangle Kelp`): enchanted creature doesn't untap during its controller's untap step if it attacked during their last turn
     DontUntapIfAttackedLastTurnEnchantedEffect,
-    /// `SubTypeAssignment` library searches (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`)
+    /// `SearchLibraryDistinctSubtypesPutInHandEffect` (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`)
     SearchLibraryDistinctSubtypesPutInHandEffect {
         subtypes: Vec<String>,
         #[serde(default)]
         basic_only: bool,
         #[serde(default = "yes")]
         reveal: bool,
+    },
+    /// `EchoCircletEffect`: equipped/attached creature can block `amount` additional creatures each combat
+    CanBlockAdditionalCreatureAttachedEffect {
+        amount: i32,
+    },
+    /// `MeltingEffect`: matching permanents on battlefield lose `supertype`
+    RemoveSupertypeAllEffect {
+        filter: Filter,
+        supertype: String,
+    },
+    /// `AeveProgenitorOozeNonLegendaryEffect`: source permanent loses `supertype` as long as it's a token
+    RemoveSupertypeSourceIfTokenEffect {
+        supertype: String,
+    },
+    /// `RootpathPurifierEffect`: lands you control and land cards in your library are basic
+    LandsAndLibraryLandsBasicEffect,
+    /// `GibberingDescentSkipUpkeepEffect`: skip your upkeep step if `condition` holds
+    SkipUpkeepControllerEffect {
+        condition: Condition,
+    },
+    /// `HotPursuit`: target creature is goaded as long as source remains on battlefield
+    GoadTargetUntilSourceLeavesEffect,
+    /// `BubblingMuck` / `HighTide` / `PyreRhymer`: until EOT, whenever a permanent of `subtype` is tapped for mana,
+    /// add 1 mana of `color` (any player unless `only_you`)
+    CreateDelayedManaTriggerEffect {
+        subtype: String,
+        color: String,
+        #[serde(default)]
+        only_you: bool,
+    },
+    /// `ConsecrateLandRuleEffect` / `AntiMagicAuraRuleEffect`: attached permanent can't be enchanted by other Auras
+    CantBeEnchantedByOtherAurasAttachedEffect,
+    /// `UnableToScreamPreventingEffect`: attached face-down permanent can't be turned face up
+    CantTurnFaceUpAttachedEffect,
+    /// `SpatialBindingReplacementEffect`: target permanent can't phase out until your next upkeep
+    CantPhaseOutTargetUntilYourNextUpkeepEffect,
+    /// `ThickSkinnedGoblinCostModificationEffect`: you may pay {0} rather than pay echo costs for permanents you control
+    PayZeroEchoEffect,
+    /// `SongcrafterMageEffect`: target card in your graveyard gains harmonize until EOT for its mana cost
+    GainHarmonizeTargetEffect,
+    /// `FrenziedSaddlebruteEffect`: all creatures can attack your opponents and their planeswalkers as though they had haste
+    CanAttackOpponentsAsThoughHasteEffect,
+    /// `FalseCure`: target player loses twice X life
+    LoseLifeTargetDoubleXEffect,
+    /// `EntanglingTrap`: if X > 0 (you won the clash), target permanent doesn't untap during controller's next untap step
+    DontUntapTargetIfXEffect,
+    /// `EssenceBottleEffect`: controller gains twice X life
+    GainLifeDoubleXEffect,
+    /// `SageOfHoursEffect`: controller takes floor(X / 5) extra turns after this one
+    ExtraTurnsPerFiveXEffect,
+    /// `BruvacTheGrandiloquentReplacementEffect`: if an opponent would mill N cards, they mill 2*N instead
+    DoubleOpponentMillEffect,
+    /// `EligethCrossroadsAugurReplacementEffect`: if you would scry N cards, draw N cards instead
+    ScryInsteadDrawEffect,
+    /// `TopographyTrackerEffect`: if a creature you control would explore, it explores twice instead
+    ExploreTwiceEffect,
+    /// `LethalThrowdownEffect`: draw a card if `OrCost` branch `branch` was paid
+    DrawIfOrCostBranchEffect {
+        branch: usize,
+    },
+    /// `AeonEngineEffect`: reverse the game's turn order
+    ReverseTurnOrderEffect,
+    /// `GoblinTraprunner`: flip `flips` coins and create a token for each flip you win
+    CreateTokenFlipCoinsEffect {
+        token: TokenDef,
+        flips: u32,
+        #[serde(default)]
+        tapped_and_attacking: bool,
+    },
+    /// `TheNinthDoctorEffect` / `ObekaSplitterOfSecondsEffect`: take `amount` additional upkeep steps
+    ExtraUpkeepStepEffect {
+        amount: Amount,
+        #[serde(default)]
+        after_phase: bool,
     },
 }
 
