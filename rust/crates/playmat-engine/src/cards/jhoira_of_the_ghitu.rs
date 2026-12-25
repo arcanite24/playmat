@@ -1,0 +1,71 @@
+//! Jhoira of the Ghitu: "{2}, Exile a nonland card from your hand: Put four time counters on the exiled card. If it
+//! doesn't have suspend, it gains suspend."
+
+use super::*;
+
+pub const HANDLERS: &[Handler] = &[Handler::effect("JhoiraOfTheGhitu.JhoiraOfTheGhituSuspendEffect", apply)];
+
+fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let Some(&card) = cx.item.cost_exiled.first() else {
+        return Some(());
+    };
+    if game.obj(card).zone != Zone::Exile || game.obj(card).token {
+        return Some(());
+    }
+    let o = game.obj_mut(card);
+    o.add_counters("time", 4);
+    o.suspended = true;
+    if !o.def.abilities.iter().any(|a| matches!(a.trigger(), Some(Trigger::StepBegins { suspended: true, .. }))) {
+        let old = o.def.clone();
+        let mut def = (*old).clone();
+        def.abilities.push(AbilityDef::TriggeredAbility {
+            on: Trigger::StepBegins {
+                step: "upkeep".into(),
+                who: "you".into(),
+                graveyard: false,
+                suspended: true,
+                command: false,
+            },
+            effects: vec![EffectDef::SuspendRemoveTimeCounterEffect],
+            targets: Vec::new(),
+            optional: false,
+            condition: None,
+            trigger_condition: None,
+            set_target_pointer: false,
+            set_target_pointer_player: false,
+            limit_per_turn: None,
+            once_each_turn: false,
+            modes: Vec::new(),
+            mode_count: None,
+            that_player_controls: false,
+            that_player_name: None,
+            that_player_owned: false,
+            check: None,
+            rule: "At the beginning of your upkeep, if this card is suspended, remove a time counter from it.".into(),
+        });
+        def.abilities.push(AbilityDef::TriggeredAbility {
+            on: Trigger::SuspendLastCounter,
+            effects: vec![EffectDef::SuspendPlayCardEffect],
+            targets: Vec::new(),
+            optional: false,
+            condition: None,
+            trigger_condition: None,
+            set_target_pointer: false,
+            set_target_pointer_player: false,
+            limit_per_turn: None,
+            once_each_turn: false,
+            modes: Vec::new(),
+            mode_count: None,
+            that_player_controls: false,
+            that_player_name: None,
+            that_player_owned: false,
+            check: None,
+            rule: "When the last time counter is removed from {this}, if it's exiled, ".into(),
+        });
+        if o.printed_def.is_none() {
+            o.printed_def = Some(old);
+        }
+        o.def = Arc::new(def);
+    }
+    Some(())
+}
