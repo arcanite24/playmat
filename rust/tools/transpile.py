@@ -9256,7 +9256,7 @@ class Translator:
                         'rule': phrase + m.group(1) + '.', 'you': you}
             if (v := eff_expr) in self.vars and self.vars[v].get('class') == 'FlipCoinEffect' \
                     and '.setTriggerPhrase("")' in expr \
-                    and (m := re.search(r'\b' + v + r'\s*=[^;]*?\.setText\("([^"\\]*)"\)', getattr(self, 'source', None) or '', re.S)):
+                    and (m := re.search(r'\b' + v + r'\s*=[^;]*\.setText\("([^"\\]*)"\)', getattr(self, 'source', None) or '', re.S)):
                 return {'class': 'NextEndStepDelayed', 'effects': [self.vars[v]],
                         'rule': m.group(1).rstrip('.') + '.', 'you': you}
             e = self.effect(eff_expr)
@@ -10943,9 +10943,11 @@ class Translator:
                 filt = self.filter(args[2]) if args[2].strip() != 'null' else []
                 at = 'spell' if args[3].strip() == 'SetTargetPointer.SPELL' else 'none'
                 opt = args[4].strip() == 'true'
+                has_perm = args[1].strip() != 'null' and args[3].strip() == 'SetTargetPointer.SPELL'
+                tgt = self.filter(args[1]) if has_perm else []
                 return triggered({'class': 'TriggeredAbility', 'java': cls,
-                                  'on': {'e': 'becomes_target_any', 'target': [], 'filter': filt,
-                                         'players': 'you', 'player_only': True, 'abilities': True, 'at': at},
+                                  'on': {'e': 'becomes_target_any', 'target': tgt, 'filter': filt,
+                                         'players': 'you', 'player_only': not has_perm, 'abilities': True, 'at': at},
                                   'effects': [self.effect(args[0])],
                                   'optional': opt,
                                   'set_target_pointer': at == 'spell'})
@@ -15025,7 +15027,8 @@ def granted_keyword_rule(g):
     granted keyword keeps its own text); None for another ability"""
     java, effects = g.get('java'), g.get('effects', [])
     if java == 'MobilizeAbility':
-        return 'Mobilize X'
+        return ("Mobilize X, where X is {this}'s power. <i>(Whenever this creature attacks, create X tapped and"
+                " attacking 1/1 red Warrior creature tokens. Sacrifice them at the beginning of the next end step.)</i>")
     amount = effects[0].get('amount') if len(effects) == 1 else None
     if java == 'FirebendingAbility' and isinstance(amount, int):
         return ('firebending %d <i>(Whenever this creature attacks, add %s. This mana lasts until end of combat.)</i>'
@@ -15265,6 +15268,8 @@ def granted_rules(card):
                 text = re.sub(r'\b[Tt]his creature\b', '{this}', text)
                 if g.get('java') == 'EntersBattlefieldTriggeredAbility' and not phrases:
                     text = re.sub(r'^When this permanent enters(?: the battlefield)?,', 'When {this} enters,', text)
+                if [e.get('class') for e in g.get('effects', [])] == ['DamageControllerEffect']:
+                    text = re.sub(r'\bthis permanent deals ', '{this} deals ', text, count=1)
                 for k, t in enumerate(kept):
                     text = text.replace('\x00%d\x00' % k, t)
                 # the trigger's own text ends its sentence (White Mage's Staff's quote ends with a comma, Red Mage's

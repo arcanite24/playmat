@@ -3145,14 +3145,17 @@ impl Game {
                         _ => true,
                     }
             }),
-            Pred::CombatDamagedPlayerThisTurn { who } => self.combat_damaged_players.iter().any(|(s, p)| {
-                *s == id
-                    && match who.as_str() {
-                        "you" => *p == you,
-                        "opponent" => *p != you,
-                        _ => true,
-                    }
-            }),
+            Pred::CombatDamagedPlayerThisTurn { who } => {
+                let ctrl = source.map_or(you, |src| self.obj(src).controller);
+                self.combat_damaged_players.iter().any(|(s, p)| {
+                    *s == id
+                        && match who.as_str() {
+                            "you" => *p == ctrl,
+                            "opponent" => *p != ctrl,
+                            _ => true,
+                        }
+                })
+            }
             Pred::ManaValueParity { even } => o.def.mana_value().is_multiple_of(2) == *even,
             Pred::ControlledFromStartOfTurn => !o.sick,
             Pred::MilledThisTurn => self.milled_this_turn.contains(&(id, o.zcc)),
@@ -6528,6 +6531,10 @@ impl Game {
         }) = ability
         {
             let them = (item.controller + 1) % self.seats();
+            if that_player_name.is_none() && rule.contains("tap target land that player controls") {
+                let named = format!("tap target land (controlled by {})", crate::log::player(them));
+                return rule.replacen("tap target land that player controls", &named, 1);
+            }
             let name = that_player_name.as_deref().unwrap_or("that player controls");
             let how = if *that_player_owned { "owned" } else { "controlled" };
             let named = format!("{name} ({how} by {})", crate::log::player(them));
@@ -7744,7 +7751,12 @@ impl Game {
                 match zone {
                     Zone::Library => self.player_mut(owner).library.push(h),
                     Zone::Hand => self.player_mut(owner).hand.push(h),
-                    Zone::Graveyard => self.player_mut(owner).graveyard.push(h),
+                    Zone::Graveyard => {
+                        let gy = &mut self.player_mut(owner).graveyard;
+                        if !gy.contains(&h) {
+                            gy.push(h);
+                        }
+                    }
                     Zone::Exile => Arc::make_mut(&mut self.exile).push(h),
                     Zone::Command => Arc::make_mut(&mut self.command).push(h),
                     Zone::Outside => self.player_mut(owner).outside.push(h),
@@ -7787,7 +7799,10 @@ impl Game {
                     let zcc = self.obj(id).zcc;
                     self.watch.to_graveyard_this_combat.push((id, zcc));
                 }
-                self.player_mut(owner).graveyard.push(id)
+                let gy = &mut self.player_mut(owner).graveyard;
+                if !gy.contains(&id) {
+                    gy.push(id);
+                }
             }
             Zone::Battlefield => {
                 if !self.has_type(id, CardType::Land) {

@@ -34664,12 +34664,16 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         |g: &Game| -> Vec<ObjId> { g.battlefield.iter().copied().filter(|id| can_attack(g, seat, *id)).collect() };
     // `checkAttackRequirements`, before the player is asked: what must attack does (not with a cost to attack)
     for id in possible(game) {
-        if game.must_attack(id)
+        if can_attack(game, seat, id)
+            && game.must_attack(id)
             && !cant_attack_defender(game, id, attackable[0])
             && attack_taxes(game, id, attackable[0], None).is_empty()
         {
             let Some((defender, pw)) = choose_attack_defender(game, d, seat) else { return };
-            if !cant_attack_defender(game, id, defender) && attack_taxes(game, id, defender, pw).is_empty() {
+            if can_attack(game, seat, id)
+                && !cant_attack_defender(game, id, defender)
+                && attack_taxes(game, id, defender, pw).is_empty()
+            {
                 attack(game, id, defender, pw);
             }
         }
@@ -34692,9 +34696,13 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         match ask(game, d, seat, &Query::Attackers { creatures: creatures.clone() }) {
             Answer::Text(s) if s == "special" => {
                 let Some((defender, pw)) = choose_attack_defender(game, d, seat) else { return };
-                // the All button leaves out what has a cost to attack (`checkIfThereArePayCostToAttackBlockEffects`)
+                // the All button leaves out what has a cost to attack (`checkIfThereArePayCostToAttackBlockEffects`),
+                // and re-checks `can_attack` as attackers are added (Silent Arbiter / Dueling Grounds)
                 for id in creatures {
-                    if !cant_attack_defender(game, id, defender) && attack_taxes(game, id, defender, pw).is_empty() {
+                    if can_attack(game, seat, id)
+                        && !cant_attack_defender(game, id, defender)
+                        && attack_taxes(game, id, defender, pw).is_empty()
+                    {
                         attack(game, id, defender, pw);
                     }
                 }
