@@ -7103,6 +7103,10 @@ pub enum EffectDef {
         base: Box<EffectDef>,
         name: String,
     },
+    /// `AddCountersSourceEffect(counter, null, true)` (`putOnCard = true`, All Hallow's Eve): put counters on source in any zone
+    AddCountersSourceCardEffect {
+        counter: CounterDef,
+    },
     /// `SubTypeAssignment` library searches (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`)
     SearchLibraryDistinctSubtypesPutInHandEffect {
         subtypes: Vec<String>,
