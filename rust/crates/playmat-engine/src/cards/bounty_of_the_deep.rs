@@ -6,19 +6,19 @@ use super::*;
 pub const HANDLERS: &[Handler] = &[Handler::effect("BountyOfTheDeep.BountyOfTheDeepEffect", apply)
     .filters(&["StaticFilters.FILTER_CARD_LAND", "StaticFilters.FILTER_CARD_NON_LAND"])];
 
-fn seek_one(game: &mut Game, you: Seat, source: ObjId, filter: &Filter) {
+fn seek_pick(game: &mut Game, you: Seat, source: ObjId, filter: &Filter, already: &[ObjId]) -> Option<ObjId> {
     let matches: Vec<ObjId> = game
         .player(you)
         .library
         .iter()
         .copied()
-        .filter(|&id| game.filter_matches(filter, you, Some(source), id))
+        .filter(|id| !already.contains(id) && game.filter_matches(filter, you, Some(source), *id))
         .collect();
     if matches.is_empty() {
-        return;
+        return None;
     }
-    let idx = game.rng.next_int_bound(matches.len() as i32) as usize;
-    game.move_to(matches[idx], Zone::Hand);
+    let idx = if matches.len() > 1 { game.rng.next_int_bound(matches.len() as i32) as usize } else { 0 };
+    Some(matches[idx])
 }
 
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -27,11 +27,16 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     };
     let has_land = game.player(you).hand.iter().any(|&c| game.obj(c).def.is(CardType::Land));
-    if !has_land {
-        seek_one(game, you, cx.source_id(), land_filter);
-    } else {
-        seek_one(game, you, cx.source_id(), nonland_filter);
+    let first_filter = if has_land { nonland_filter } else { land_filter };
+    let mut sought = Vec::new();
+    if let Some(c) = seek_pick(game, you, cx.source_id(), first_filter, &sought) {
+        sought.push(c);
     }
-    seek_one(game, you, cx.source_id(), nonland_filter);
+    if let Some(c) = seek_pick(game, you, cx.source_id(), nonland_filter, &sought) {
+        sought.push(c);
+    }
+    for card in sought {
+        game.move_to(card, Zone::Hand);
+    }
     Some(())
 }
