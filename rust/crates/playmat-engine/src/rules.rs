@@ -35385,7 +35385,7 @@ fn add_counters_by(game: &mut Game, o: ObjId, name: &str, n: i32, by: Option<Sea
     let mut n = counters_to_add(game, o, name, n, by, true);
     if game.obj(o).zone == Zone::Battlefield {
         let cap = game.obj(o).def.abilities.iter().find_map(|a| match a {
-            AbilityDef::CantHaveMoreThanCountersSourceAbility { counter, max } if counter == name => Some(*max),
+            AbilityDef::CantHaveMoreThanCountersSourceAbility { counter, max, .. } if counter == name => Some(*max),
             _ => None,
         });
         if let Some(max) = cap {
