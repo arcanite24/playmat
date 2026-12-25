@@ -3,18 +3,8 @@
 use super::*;
 
 pub const HANDLERS: &[Handler] = &[
-    Handler::cost(
-        "CatalystStone.CatalystStoneCostReductionEffect",
-        CostKind::Reduce,
-        applies_you,
-        reduce_two,
-    ),
-    Handler::cost(
-        "CatalystStone.CatalystStoneCostRaiseEffect",
-        CostKind::Increase,
-        applies_opp,
-        increase_two,
-    ),
+    Handler::cost("CatalystStone.CatalystStoneCostReductionEffect", CostKind::Reduce, applies_you, reduce_two),
+    Handler::cost("CatalystStone.CatalystStoneCostRaiseEffect", CostKind::Increase, applies_opp, increase_two),
 ];
 
 fn applies_you(game: &Game, cx: &StaticCx, cost_cx: &CostCx) -> bool {

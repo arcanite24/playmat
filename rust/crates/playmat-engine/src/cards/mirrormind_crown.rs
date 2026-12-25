@@ -3,25 +3,18 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::replacement_d(
-    "MirrormindCrown.MirrormindCrownEffect",
-    &[EventType::CreateToken],
-    applies,
-    replace_d,
-)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::replacement_d("MirrormindCrown.MirrormindCrownEffect", &[EventType::CreateToken], applies, replace_d)];
 
 fn created_token_this_turn(game: &Game, seat: Seat) -> bool {
-    game.battlefield
+    game.battlefield.iter().any(|&id| {
+        let o = game.obj(id);
+        o.token && o.controller == seat && o.entered_turn == game.turn
+    }) || game
+        .watch
+        .left_battlefield
         .iter()
-        .any(|&id| {
-            let o = game.obj(id);
-            o.token && o.controller == seat && o.entered_turn == game.turn
-        })
-        || game
-            .watch
-            .left_battlefield
-            .iter()
-            .any(|l| l.token && l.controller == seat && game.obj(l.id).entered_turn == game.turn)
+        .any(|l| l.token && l.controller == seat && game.obj(l.id).entered_turn == game.turn)
 }
 
 fn applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
@@ -46,11 +39,7 @@ fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, ev: &mut Event
     if !choose_use(game, d, you, "Have the tokens be copies of the equipped creature?")? {
         return Some(false);
     }
-    let copy_def = game
-        .obj(equipped)
-        .copied_def
-        .clone()
-        .unwrap_or_else(|| game.obj(equipped).def.clone());
+    let copy_def = game.obj(equipped).copied_def.clone().unwrap_or_else(|| game.obj(equipped).def.clone());
     let amount = ev.amount.max(0);
     for _ in 0..amount {
         let id = game.create_obj(copy_def.clone(), you, Zone::Library);

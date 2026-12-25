@@ -22,26 +22,12 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         let chosen = if eligible.is_empty() {
             Vec::new()
         } else {
-            choose_cards(
-                game,
-                d,
-                you,
-                &top,
-                &eligible,
-                0,
-                2,
-                "creature cards with mana value X or less",
-            )?
+            choose_cards(game, d, you, &top, &eligible, 0, 2, "creature cards with mana value X or less")?
         };
         if !chosen.is_empty() {
             let zcc = game.obj(cx.source_id()).zcc;
             let revealed = chosen.iter().map(|&c| (c, Zone::Library)).collect();
-            game.revealed.push(crate::state::Revealed {
-                source: cx.source_id(),
-                zcc,
-                paren: false,
-                cards: revealed,
-            });
+            game.revealed.push(crate::state::Revealed { source: cx.source_id(), zcc, paren: false, cards: revealed });
             for c in chosen {
                 if game.obj(c).zone == Zone::Library {
                     game.move_to(c, Zone::Hand);

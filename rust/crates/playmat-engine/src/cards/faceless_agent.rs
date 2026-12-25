@@ -48,15 +48,13 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         any_typed
     } else {
         let max = counts.values().copied().max().unwrap_or(0);
-        let top_types: Vec<String> =
-            counts.into_iter().filter_map(|(k, v)| (v == max).then_some(k)).collect();
+        let top_types: Vec<String> = counts.into_iter().filter_map(|(k, v)| (v == max).then_some(k)).collect();
         library
             .iter()
             .copied()
             .filter(|&id| {
                 game.has_type(id, CardType::Creature)
-                    && (game.obj(id).def.all_creature_types
-                        || top_types.iter().any(|t| game.has_subtype(id, t)))
+                    && (game.obj(id).def.all_creature_types || top_types.iter().any(|t| game.has_subtype(id, t)))
             })
             .collect()
     };

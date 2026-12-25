@@ -3,12 +3,9 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::continuous(
-    "Biotransference.BiotransferenceEffect",
-    is_affected,
-    Layer::CardType(add_artifact),
-)
-.in_any_zone()];
+pub const HANDLERS: &[Handler] =
+    &[Handler::continuous("Biotransference.BiotransferenceEffect", is_affected, Layer::CardType(add_artifact))
+        .in_any_zone()];
 
 fn is_affected(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
     let o = game.obj(id);

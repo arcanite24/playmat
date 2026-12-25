@@ -36,10 +36,8 @@ fn schedule_destroy(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Opt
         targets: Vec::new(),
         condition: None,
     };
-    game.at_next_end_step.push(StackItem {
-        delayed: Some(Arc::new(delayed)),
-        ..StackItem::spell(cx.source_id(), cx.controller())
-    });
+    game.at_next_end_step
+        .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), cx.controller()) });
     Some(())
 }
 

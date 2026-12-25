@@ -7,8 +7,12 @@ use super::*;
 const MOUNT_SUBTYPES: [&str; 5] = ["Beast", "Camel", "Horse", "Elephant", "Wolf"];
 
 pub const HANDLERS: &[Handler] = &[
-    Handler::continuous("JandorFortunedTraveler.JandorFortunedTravelerEffect", is_matching_creature, Layer::Type(add_mount))
-        .and_layers(&[Layer::Ability(saddle_two)]),
+    Handler::continuous(
+        "JandorFortunedTraveler.JandorFortunedTravelerEffect",
+        is_matching_creature,
+        Layer::Type(add_mount),
+    )
+    .and_layers(&[Layer::Ability(saddle_two)]),
     Handler::predicate("SaddledPredicate", is_saddled),
 ];
 

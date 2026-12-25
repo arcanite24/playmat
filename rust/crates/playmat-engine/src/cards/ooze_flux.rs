@@ -3,9 +3,8 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::effect("OozeFlux.OozeFluxCreateTokenEffect", apply)
-    .args(&["text"])
-    .tokens(&["OozeToken"])];
+pub const HANDLERS: &[Handler] =
+    &[Handler::effect("OozeFlux.OozeFluxCreateTokenEffect", apply).args(&["text"]).tokens(&["OozeToken"])];
 
 /// Creates an X/X green Ooze token where X is the number of +1/+1 counters removed to pay the cost.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {

@@ -3,13 +3,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::continuous(
-    "MarshCasualties.MarshCasualtiesEffect",
-    affects,
-    Layer::ModifyPt(modify_pt),
-)
-.args(&["int", "int"])
-.on_start(capture_creatures)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::continuous("MarshCasualties.MarshCasualtiesEffect", affects, Layer::ModifyPt(modify_pt))
+        .args(&["int", "int"])
+        .on_start(capture_creatures)];
 
 fn capture_creatures(game: &mut Game, _d: &mut dyn Decider, cx: &StaticCx) -> Option<Vec<(Target, u32)>> {
     let Some(p) = cx.target_player(0) else {

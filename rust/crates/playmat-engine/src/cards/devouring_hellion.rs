@@ -3,14 +3,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::replacement_d(
-    "DevouringHellion.DevourEffect",
-    &[EventType::EntersBattlefield],
-    applies,
-    replace_d,
-)
-.args(&["int", "filter"])
-.in_any_zone()];
+pub const HANDLERS: &[Handler] =
+    &[Handler::replacement_d("DevouringHellion.DevourEffect", &[EventType::EntersBattlefield], applies, replace_d)
+        .args(&["int", "filter"])
+        .in_any_zone()];
 
 fn applies(_game: &Game, cx: &StaticCx, ev: &Event) -> bool {
     ev.target == Some(cx.source)

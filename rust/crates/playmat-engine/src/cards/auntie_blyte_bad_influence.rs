@@ -19,7 +19,8 @@ fn your_source_damaged_you(game: &Game, item: &StackItem) -> bool {
     if item.x <= 0 || game.obj(src).controller != you {
         return false;
     }
-    game.watch.damage.last().is_some_and(|d| {
-        d.source == src && d.source_controller == you && d.to == Target::Player(you)
-    })
+    game.watch
+        .damage
+        .last()
+        .is_some_and(|d| d.source == src && d.source_controller == you && d.to == Target::Player(you))
 }

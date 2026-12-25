@@ -4,13 +4,10 @@
 use super::*;
 use crate::state::{ControlChange, ControlUntil};
 
-pub const HANDLERS: &[Handler] = &[Handler::continuous(
-    "CaptivatingVampire.CaptivatingVampireEffect",
-    affects,
-    Layer::Type(add_vampire),
-)
-.lasting()
-.on_start(gain_control)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::continuous("CaptivatingVampire.CaptivatingVampireEffect", affects, Layer::Type(add_vampire))
+        .lasting()
+        .on_start(gain_control)];
 
 fn gain_control(game: &mut Game, _d: &mut dyn Decider, cx: &StaticCx) -> Option<Vec<(Target, u32)>> {
     let Some(target) = cx.target_obj(game, 0) else {
@@ -21,13 +18,7 @@ fn gain_control(game: &mut Game, _d: &mut dyn Decider, cx: &StaticCx) -> Option<
     }
     let before = game.obj(target).controller;
     let zcc = game.obj(target).zcc;
-    game.control_changes.push(ControlChange {
-        target,
-        zcc,
-        to: cx.controller,
-        before,
-        until: ControlUntil::Forever,
-    });
+    game.control_changes.push(ControlChange { target, zcc, to: cx.controller, before, until: ControlUntil::Forever });
     if before != cx.controller {
         set_controller(game, target, cx.controller);
     }

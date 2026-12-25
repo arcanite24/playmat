@@ -19,10 +19,5 @@ fn noncreature_artifact_sacrificed_or_destroyed(game: &Game, item: &StackItem) -
     if seen.creature {
         return false;
     }
-    seen.died
-        || game
-            .watch
-            .sacrificed_objs
-            .iter()
-            .any(|&(_, sid, sz)| sid == seen.id && sz == seen.zcc)
+    seen.died || game.watch.sacrificed_objs.iter().any(|&(_, sid, sz)| sid == seen.id && sz == seen.zcc)
 }

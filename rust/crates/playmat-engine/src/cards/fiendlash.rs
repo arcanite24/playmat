@@ -19,11 +19,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     };
     let (src, src_zcc) = cx.source;
     let src_obj = game.obj(src);
-    let attached = if src_obj.zcc == src_zcc {
-        src_obj.attached_to
-    } else {
-        src_obj.lki_attached_to
-    };
+    let attached = if src_obj.zcc == src_zcc { src_obj.attached_to } else { src_obj.lki_attached_to };
     let Some((creature, _)) = attached else {
         return Some(());
     };

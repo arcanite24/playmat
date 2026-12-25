@@ -29,10 +29,7 @@ fn riot_applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
 /// As the Spider enters, its controller chooses either a +1/+1 counter or haste.
 fn riot_replace(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, ev: &mut Event) -> Option<bool> {
     let Some(id) = ev.target else { return Some(false) };
-    let msg = format!(
-        "Have {} enter the battlefield with a +1/+1 counter on it or with haste?",
-        game.obj(id).name()
-    );
+    let msg = format!("Have {} enter the battlefield with a +1/+1 counter on it or with haste?", game.obj(id).name());
     if choose_use(game, d, cx.controller, &msg)? {
         put_counters(game, id, "+1/+1", 1, cx.controller);
     } else {

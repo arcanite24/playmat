@@ -23,15 +23,7 @@ fn life_paid_for(game: &Game, item: &StackItem) -> i32 {
     let Some((_, _, _, cs, _)) = ab.activated() else {
         return 0;
     };
-    cs.iter()
-        .filter_map(|c| {
-            if let CostDef::PayLifeCost { amount } = c {
-                Some(*amount)
-            } else {
-                None
-            }
-        })
-        .sum()
+    cs.iter().filter_map(|c| if let CostDef::PayLifeCost { amount } = c { Some(*amount) } else { None }).sum()
 }
 
 fn activated_with_life_paid(game: &Game, item: &StackItem) -> bool {
@@ -52,12 +44,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(target_obj) = cx.obj(0) else {
         return Some(());
     };
-    let Some(stack_item) = game
-        .stack
-        .iter()
-        .rev()
-        .find(|s| s.card == target_obj && s.ability.is_some())
-        .cloned()
+    let Some(stack_item) = game.stack.iter().rev().find(|s| s.card == target_obj && s.ability.is_some()).cloned()
     else {
         return Some(());
     };

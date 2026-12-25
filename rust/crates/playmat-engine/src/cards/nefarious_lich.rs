@@ -32,16 +32,7 @@ fn damage_replace(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, ev: &mut 
     let chosen = if gy.len() == need {
         gy
     } else {
-        choose_cards(
-            game,
-            d,
-            cx.controller,
-            &gy,
-            &gy,
-            need,
-            need,
-            "cards from your graveyard to exile",
-        )?
+        choose_cards(game, d, cx.controller, &gy, &gy, need, need, "cards from your graveyard to exile")?
     };
     for card in chosen {
         if game.obj(card).zone == Zone::Graveyard {

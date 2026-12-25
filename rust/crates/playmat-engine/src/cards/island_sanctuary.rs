@@ -3,13 +3,9 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::replacement_d(
-    "IslandSanctuary.IslandSanctuaryEffect",
-    &[EventType::DrawCard],
-    applies,
-    replace_d,
-)
-.filters(&["notFlyingorIslandwalkCreatures"])];
+pub const HANDLERS: &[Handler] =
+    &[Handler::replacement_d("IslandSanctuary.IslandSanctuaryEffect", &[EventType::DrawCard], applies, replace_d)
+        .filters(&["notFlyingorIslandwalkCreatures"])];
 
 fn applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
     ev.kind == EventType::DrawCard
@@ -26,7 +22,6 @@ fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, _ev: &mut Even
     let Some(filter) = cx.filters.first() else {
         return Some(false);
     };
-    game.cant_attack_you_until_turn
-        .push((cx.controller, filter.clone(), cx.source));
+    game.cant_attack_you_until_turn.push((cx.controller, filter.clone(), cx.source));
     Some(true)
 }

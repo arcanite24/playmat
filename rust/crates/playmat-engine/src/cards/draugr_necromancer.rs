@@ -11,10 +11,7 @@ pub const HANDLERS: &[Handler] = &[
         dies_applies,
         dies_replace,
     ),
-    Handler::as_though(
-        "DraugrNecromancer.DraugrNecromancerCastFromExileEffect",
-        AsThough::Play(cast_exiled),
-    ),
+    Handler::as_though("DraugrNecromancer.DraugrNecromancerCastFromExileEffect", AsThough::Play(cast_exiled)),
     Handler::as_though(
         "DraugrNecromancer.DraugrNecromancerSpendAnyManaEffect",
         AsThough::SpendManaAsAnyColor(spend_any),

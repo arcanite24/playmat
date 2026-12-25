@@ -3,17 +3,11 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::replacement_d(
-    "PursuitOfKnowledge.PursuitOfKnowledgeEffect",
-    &[EventType::DrawCard],
-    applies,
-    replace,
-)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::replacement_d("PursuitOfKnowledge.PursuitOfKnowledgeEffect", &[EventType::DrawCard], applies, replace)];
 
 fn applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
-    ev.kind == EventType::DrawCard
-        && ev.player == cx.controller
-        && game.obj(cx.source).zone == Zone::Battlefield
+    ev.kind == EventType::DrawCard && ev.player == cx.controller && game.obj(cx.source).zone == Zone::Battlefield
 }
 
 fn replace(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, _ev: &mut Event) -> Option<bool> {

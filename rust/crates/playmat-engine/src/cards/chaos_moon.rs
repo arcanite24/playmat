@@ -10,12 +10,7 @@ const EVEN_HANDLER: &str = "ChaosMoon.ChaosMoonEvenReplacementEffect";
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("ChaosMoon.ChaosMoonEffect", apply),
-    Handler::replacement(
-        EVEN_HANDLER,
-        &[EventType::TappedForMana],
-        mountain_tapped,
-        to_colorless,
-    ),
+    Handler::replacement(EVEN_HANDLER, &[EventType::TappedForMana], mountain_tapped, to_colorless),
 ];
 
 fn mountain_tapped(game: &Game, _cx: &StaticCx, ev: &Event) -> bool {
@@ -40,9 +35,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             boost(game, id, 1, 1, crate::card::Duration::EndOfTurn);
         }
         let ability = AbilityDef::TriggeredAbility {
-            on: Trigger::TapForManaAll {
-                filter: Filter::of(vec![Pred::Subtype { s: "Mountain".into() }]),
-            },
+            on: Trigger::TapForManaAll { filter: Filter::of(vec![Pred::Subtype { s: "Mountain".into() }]) },
             effects: vec![EffectDef::AddManaToManaPoolTargetControllerEffect {
                 colored: [0, 0, 0, 1, 0],
                 colorless: 0,

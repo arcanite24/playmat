@@ -27,7 +27,15 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let mut defaults = vec![0; 5];
     defaults[0] = total_power;
-    let values = multi_amount(game, d, you, defaults, vec![(0, total_power); 5], (total_power, total_power), (None, Vec::new()))?;
+    let values = multi_amount(
+        game,
+        d,
+        you,
+        defaults,
+        vec![(0, total_power); 5],
+        (total_power, total_power),
+        (None, Vec::new()),
+    )?;
     let mut colored = [0u32; 5];
     for (k, v) in values.into_iter().enumerate().take(5) {
         colored[k] = v.max(0) as u32;

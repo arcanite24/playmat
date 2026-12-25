@@ -3,14 +3,16 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::rule(
-    "TheMasterMultiplied.TheMasterMultipliedEffect",
-    Rule::CantSacrifice(cant_sacrifice),
-)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::rule("TheMasterMultiplied.TheMasterMultipliedEffect", Rule::CantSacrifice(cant_sacrifice))];
 
 fn cant_sacrifice(game: &Game, cx: &StaticCx, id: ObjId, cause_controller: Option<Seat>) -> bool {
     let o = game.obj(id);
-    if o.zone != Zone::Battlefield || o.controller != cx.controller || !o.token || !game.has_type(id, CardType::Creature) {
+    if o.zone != Zone::Battlefield
+        || o.controller != cx.controller
+        || !o.token
+        || !game.has_type(id, CardType::Creature)
+    {
         return false;
     }
     if cause_controller != Some(cx.controller) {

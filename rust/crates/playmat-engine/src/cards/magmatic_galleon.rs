@@ -24,8 +24,5 @@ fn excess_noncombat_to_opp_creature(game: &Game, item: &StackItem) -> bool {
         return false;
     }
     let target = Target::Obj(damaged);
-    game.watch
-        .damage
-        .iter()
-        .any(|d| d.to == target && d.to_zcc == damaged_zcc && !d.combat && d.excess >= 1)
+    game.watch.damage.iter().any(|d| d.to == target && d.to_zcc == damaged_zcc && !d.combat && d.excess >= 1)
 }
