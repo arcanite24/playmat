@@ -7081,7 +7081,7 @@ impl Game {
             return rule.replacen(name, &named, 1);
         }
         if let Some(AbilityDef::TriggeredAbility { targets, .. }) = ability {
-            if targets.iter().any(|t| matches!(t, TargetDef::TargetDefendingChoicePermanent { .. }))
+            if targets.iter().any(|t| matches!(t, crate::card::TargetDef::TargetDefendingChoicePermanent { .. }))
                 && rule.contains("target creature of defending player's choice")
             {
                 return rule.replacen("target creature of defending player's choice", "target creature", 1);
