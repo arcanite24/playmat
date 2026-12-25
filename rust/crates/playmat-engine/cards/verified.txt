@@ -255,6 +255,7 @@ Aerial Boost
 Aerial Caravan
 Aerial Doombot
 Aerial Engineer
+Aerial Extortionist
 Aerial Formation
 Aerial Guide
 Aerial Maneuver
@@ -476,6 +477,7 @@ Ajani, Wise Counselor
 Ajani, the Greathearted
 Akal Pakal, First Among Equals
 Akawalli, the Seething Tower
+Akim, the Soaring Wind
 Akiri, Fearless Voyager
 Akiri, Line-Slinger
 Akki Avalanchers
@@ -551,6 +553,7 @@ Albino Troll
 Alchemax Slayer-Bots
 Alchemist's Apprentice
 Alchemist's Assistant
+Alchemist's Gambit
 Alchemist's Gift
 Alchemist's Greeting
 Alchemist's Refuge
@@ -1774,6 +1777,7 @@ Azog, Moria's Ruin
 Azor's Elocutors
 Azor's Gateway
 Azor, the Lawbringer
+Azorius Aethermage
 Azorius Arrester
 Azorius Chancery
 Azorius Charm
@@ -2895,6 +2899,7 @@ Boartusk Liege
 Bob, Reluctant HYDRA Agent
 Boba Fett
 Body Count
+Body Double
 Body Dropper
 Body Launderer
 Body Snatcher
@@ -3416,6 +3421,7 @@ Brokers Hideout
 Brokers Initiate
 Brokers Veteran
 Brontotherium
+Bronze Bombshell
 Bronze Cudgels
 Bronze Guardian
 Bronze Horse
@@ -3678,6 +3684,7 @@ Calciderm
 Calciform Pools
 Calcite Snapper
 Calculated Dismissal
+Calculating Lich
 Caldaia Guardian
 Caldaia Strongarm
 Caldera Hellion
@@ -5318,6 +5325,7 @@ Court of Garenbrig
 Court of Grace
 Court of Ire
 Court of Locthwain
+Court of Vantress
 Courtly Provocateur
 Covenant of Blood
 Covenant of Minds
@@ -5712,6 +5720,7 @@ Curse of Disturbance
 Curse of Echoes
 Curse of Exhaustion
 Curse of Hospitality
+Curse of Inertia
 Curse of Leeches
 Curse of Marit Lage
 Curse of Misfortunes
@@ -5887,6 +5896,7 @@ Danitha, Benalia's Hope
 Danitha, New Benalia's Light
 Danitha, Spear of Agony
 Danitha, Sword of Hope
+Danny Pink
 Danse Macabre
 Dapper Shieldmate
 Daraja Griffin
@@ -7087,6 +7097,7 @@ Dowsing Dagger
 Dowsing Device
 Dowsing Shaman
 Dr. Beverly Crusher
+Dr. Eggman
 Dr. Joseph M'Benga
 Dr. Julius Jumblemorph
 Dr. Madison Li
@@ -7324,6 +7335,7 @@ Dreg Mangler
 Dreg Reaver
 Dreg Recycler
 Dregs of Sorrow
+Dregscape Sliver
 Dregscape Zombie
 Drekavac
 Drelnoch
@@ -8111,6 +8123,7 @@ Emrakul's Evangel
 Emrakul's Hatcher
 Emrakul's Influence
 Emrakul's Messenger
+Emrakul, the Aeons Torn
 Emrakul, the Exigent Doom
 Emrakul, the Promised End
 Emrakul, the World Anew
@@ -8455,6 +8468,7 @@ Ethereal Guidance
 Ethereal Haze
 Ethereal Investigator
 Ethereal Usher
+Ethereal Valkyrie
 Ethereal Whiskergill
 Etherium Abomination
 Etherium Astrolabe
@@ -10801,6 +10815,7 @@ Glimpse of Tomorrow
 Glimpse the Core
 Glimpse the Cosmos
 Glimpse the Future
+Glimpse the Impossible
 Glimpse the Sun God
 Glimpse the Unthinkable
 Glint
@@ -11619,6 +11634,7 @@ Growth-Chamber Guardian
 Grozoth
 Grub's Command
 Grub, Storied Matriarch
+Grudge Keeper
 Gruesome Deformity
 Gruesome Discovery
 Gruesome Encore
@@ -13974,6 +13990,7 @@ Jinxed Ring
 Jirina Kudro
 Jirina, Dauntless General
 Jiwari, the Earth Aflame
+Jo Grant
 Jocasta, Automaton Avenger
 Jodah's Avenger
 Jodah's Codex
@@ -14246,6 +14263,8 @@ Karn's Temporal Sundering
 Karn's Touch
 Karn, Argent Defender
 Karn, Gilded Guardian
+Karn, Legacy Reforged
+Karn, Living Legacy
 Karn, Scion of Urza
 Karn, Silver Golem
 Karn, the Great Creator
@@ -14701,6 +14720,7 @@ Knockout Maneuver
 Knollspine Dragon
 Knotvine Mystic
 Knotvine Paladin
+Knowledge Exploitation
 Knowledge Is Power
 Knowledge Pool
 Knowledge Seeker
@@ -15287,6 +15307,7 @@ Leveler
 Levitating Statue
 Levitation
 Ley Druid
+Ley Line
 Ley Weaver
 Leyline Axe
 Leyline Binding
@@ -15303,6 +15324,7 @@ Leyline of Hope
 Leyline of Lifeforce
 Leyline of Lightning
 Leyline of Mutation
+Leyline of Punishment
 Leyline of Resonance
 Leyline of Sanctity
 Leyline of Singularity
@@ -15934,6 +15956,7 @@ Lys Alana Huntmaster
 Lys Alana Informant
 Lys Alana Scarblade
 Lyse Hext
+Lyzolda, the Blood Witch
 M'Baku, Jabari Chieftain
 M'Ress, Crew Coordinator
 M.O.D.O.K.
@@ -16066,6 +16089,7 @@ Magnigoth Treefolk
 Magnivore
 Magnus the Red
 Magosi, the Waterveil
+Magus of the Abyss
 Magus of the Arena
 Magus of the Balance
 Magus of the Bazaar
@@ -17578,6 +17602,7 @@ Mulldrifter
 Multani's Acolyte
 Multani's Decree
 Multani's Harmony
+Multani's Presence
 Multani, Maro-Sorcerer
 Multani, Yavimaya's Avatar
 Multiclass Baldric
@@ -17750,6 +17775,7 @@ Mystical Tether
 Mystical Tutor
 Mystifying Maze
 Myth Realized
+Myth Unbound
 Mythic Proportions
 Mythos of Brokkos
 Mythos of Illuna
@@ -18076,6 +18102,7 @@ New Horizons
 New Perspectives
 New Prahv Guildmage
 News Helicopter
+Nexos
 Next of Kin
 Nexu Stalker
 Nexus Mentality
@@ -18707,6 +18734,7 @@ Omnipresence
 Omniscience
 Omnispell Adept
 Omnivorous Flytrap
+Omo, Queen of Vesuva
 On Serra's Wings
 On Wings of Gold
 On the Job
@@ -18953,6 +18981,7 @@ Orzhov Signet
 Orzhova, the Church of Deals
 Osai Vultures
 Oscorp Research Team
+Osgir, the Reconstructor
 Osgood, Operation Double
 Oskar, Rubbish Reclaimer
 Osseous Exhale
@@ -18986,6 +19015,7 @@ Out Cold
 Out of Air
 Out of Bounds
 Out of Time
+Out of the Tombs
 Out of the Way
 Outbreak
 Outcaster Greenblade
@@ -20103,6 +20133,7 @@ Primal Huntbeast
 Primal Instinct
 Primal Might
 Primal Order
+Primal Plasma
 Primal Rage
 Primal Surge
 Primal Vigor
@@ -20260,6 +20291,7 @@ Prossh, Skyraider of Kher
 Prosthetic Injector
 Protean Hydra
 Protean Raider
+Protean Thaumaturge
 Protect // Serve
 Protect the Negotiators
 Protection Magic
@@ -20452,6 +20484,7 @@ Pyreheart Wolf
 Pyreswipe Hawk
 Pyretic Charge
 Pyretic Prankster
+Pyretic Rebirth
 Pyretic Ritual
 Pyrewild Shaman
 Pyrewood Gearhulk
@@ -20670,6 +20703,7 @@ Raffine's Silencer
 Raffine's Tower
 Raffine, Scheming Seer
 Rafiq of the Many
+Raft Security Officer
 Rafter Demon
 Rag Dealer
 Rag Man
@@ -21019,6 +21053,7 @@ Ray of Dissolution
 Ray of Distortion
 Ray of Enfeeblement
 Ray of Erasure
+Ray of Frost
 Ray of Revelation
 Ray of Ruin
 Rayami, First of the Fallen
@@ -22542,6 +22577,7 @@ Sanctifier en-Vec
 Sanctifier of Souls
 Sanctify
 Sanctimony
+Sanctuary Blade
 Sanctuary Cat
 Sanctuary Lockdown
 Sanctuary Raptor
@@ -22690,6 +22726,7 @@ Saruman the White
 Saruman's Trickery
 Saruman, the White Hand
 Saryth, the Viper's Fang
+Saskia the Unyielding
 Satoru, the Infiltrator
 Satsuki, the Living Lore
 Satya, Aetherflux Genius
@@ -23181,6 +23218,7 @@ Sedge Troll
 Sedgemoor Witch
 Sedraxis Alchemist
 Sedraxis Specter
+Sedris, the Traitor King
 See Beyond
 See Double
 See Red
@@ -23763,6 +23801,7 @@ Shipwreck Singer
 Shire Scarecrow
 Shire Shirriff
 Shire Terrace
+Shirei, Shizo's Caretaker
 Shisato, Whispering Hunter
 Shiv's Embrace
 Shivan Branch-Burner
@@ -24214,6 +24253,7 @@ Skeletal Changeling
 Skeletal Crocodile
 Skeletal Grimace
 Skeletal Kathari
+Skeletal Scrying
 Skeletal Snake
 Skeletal Swarming
 Skeletal Vampire
@@ -24912,6 +24952,7 @@ Soulreaper of Mogis
 Souls of the Faultless
 Souls of the Lost
 Soulshriek
+Soulstealer Axe
 Soulstinger
 Soulstone Sanctuary
 Soulsurge Elemental
@@ -26459,6 +26500,7 @@ Swordwise Centaur
 Sworn Companions
 Sworn Defender
 Sworn Guardian
+Sycorax Commander
 Sydri, Galvanic Genius
 Sygg's Command
 Sygg, River Cutthroat
@@ -26603,6 +26645,7 @@ Tajuru Beastmaster
 Tajuru Blightblade
 Tajuru Paragon
 Tajuru Pathwarden
+Tajuru Preserver
 Tajuru Snarecaster
 Tajuru Stalwart
 Tajuru Warcaller
@@ -27235,6 +27278,7 @@ The Eleventh Doctor
 The Emperor of Palamecia
 The End
 The Endstone
+The Everflowing Well
 The Everforger
 The Fabulous Frog-Man
 The Face of Boe
@@ -27577,6 +27621,7 @@ Thought Hemorrhage
 Thought Monitor
 Thought Nibbler
 Thought Prison
+Thought Reflection
 Thought Scour
 Thought Sponge
 Thought Vessel
@@ -27816,6 +27861,7 @@ Tidal Wave
 Tide Drifter
 Tide Shaper
 Tide Skimmer
+Tide of War
 Tidebinder Mage
 Tidecaller Mentor
 Tideforce Elemental
@@ -28287,6 +28333,7 @@ Trawler Drake
 Traxos, Academy Guardian
 Traxos, Scourge Eternal
 Traxos, Scourge of Kroog
+Trazyn the Infinite
 Treacherous Blessing
 Treacherous Greed
 Treacherous Link
@@ -30088,6 +30135,7 @@ Wanted Scoundrels
 War Balloon
 War Barge
 War Behemoth
+War Cadence
 War Chariot
 War Dance
 War Effort
@@ -30575,6 +30623,7 @@ Wild Wanderer
 Wild Wasteland
 Wild Wurm
 Wild-Field Scarecrow
+Wild-Magic Sorcerer
 Wildborn Preserver
 Wildcall
 Wilderland Scrounger
@@ -31223,6 +31272,7 @@ Zap
 Zar Ojanen, Scion of Efrava
 Zara, Renegade Recruiter
 Zarda, the Power Princess
+Zareth San, the Trickster
 Zarichi Tiger
 Zariel, Archduke of Avernus
 Zask, Skittering Swarmlord
@@ -31371,6 +31421,7 @@ Zulaport Duelist
 Zulaport Enforcer
 Zuo Ci, the Mocking Sage
 Zur the Enchanter
+Zur's Weirding
 Zur, Eternal Schemer
 Zuran Enchanter
 Zuran Orb
