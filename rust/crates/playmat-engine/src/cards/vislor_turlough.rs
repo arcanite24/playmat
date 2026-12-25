@@ -38,19 +38,16 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if opps.is_empty() {
         return Some(());
     }
-    let opp = if opps.len() == 1 && !game.player(you).auto_target_off {
-        opps[0]
-    } else {
-        let q = Query::Target { players: opps.clone(), objs: Vec::new(), required: true };
-        loop {
-            match ask(game, d, you, &q) {
-                Answer::Player(p) if opps.contains(&p) => break p,
-                Answer::Stop => return None,
-                _ => {}
-            }
-            if d.stopped() {
-                return None;
-            }
+    let q = Query::Target { players: opps.clone(), objs: Vec::new(), required: false };
+    let opp = loop {
+        match ask(game, d, you, &q) {
+            Answer::Player(p) if opps.contains(&p) => break p,
+            Answer::Stop => return None,
+            Answer::Bool(_) => return Some(()),
+            _ => {}
+        }
+        if d.stopped() {
+            return None;
         }
     };
     let zcc = game.obj(src).zcc;
