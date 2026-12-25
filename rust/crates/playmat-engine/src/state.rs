@@ -1645,6 +1645,11 @@ pub struct Game {
     pub p1p1_put_this_turn: Vec<(Seat, ObjId, u32)>,
     /// the cards discarded this turn, as the cards they became in the graveyard (`MayhemWatcher`)
     pub discarded_this_turn: Vec<(ObjId, u32)>,
+    /// cards milled into a graveyard this turn (`CardsMilledWatcher`, `MilledThisTurnPredicate`)
+    pub milled_this_turn: Vec<(ObjId, u32)>,
+    /// reflexive triggers attached to active regeneration shields (`RegenerateSourceWithReflexiveEffect`)
+    #[allow(clippy::type_complexity)]
+    pub regen_reflexives: Vec<(ObjId, u32, Seat, Vec<EffectDef>, Vec<Vec<Target>>, Vec<Vec<u32>>, String)>,
     /// the players whose lands have all basic land types until end of turn (Energybending)
     pub all_basics_until_eot: Vec<Seat>,
     /// subtypes permanents have until end of turn (Sarkhan, Dragon Ascendant's "becomes a Dragon"): the permanent,
@@ -2198,6 +2203,8 @@ impl Game {
             attacked_this_turn: Vec::new(),
             p1p1_put_this_turn: Vec::new(),
             discarded_this_turn: Vec::new(),
+            milled_this_turn: Vec::new(),
+            regen_reflexives: Vec::new(),
             all_basics_until_eot: Vec::new(),
             subtypes_until_eot: Vec::new(),
             creature_types_until_eot: Vec::new(),
@@ -2322,6 +2329,13 @@ impl Game {
             .copied()
             .filter(|a| self.obj(*a).phased_indirect && self.obj(*a).attached_to.is_some_and(|(t, _)| t == id))
             .collect();
+        let sources = self.trigger_sources();
+        let fired = self.triggers(sources, |g, src, you, t| match t {
+            Trigger::SourcePhaseIn => src == id,
+            Trigger::PhaseInAll { filter } => g.filter_matches(filter, you, Some(src), id),
+            _ => false,
+        });
+        self.pending.extend(fired);
         for a in attached {
             self.phase_in(a);
         }
@@ -2991,6 +3005,30 @@ impl Game {
                         _ => true,
                     }
             }),
+            Pred::CombatDamagedPlayerThisTurn { who } => self.combat_damaged_players.iter().any(|(s, p)| {
+                *s == id
+                    && match who.as_str() {
+                        "you" => *p == you,
+                        "opponent" => *p != you,
+                        _ => true,
+                    }
+            }),
+            Pred::ManaValueParity { even } => (o.def.mana_value() % 2 == 0) == *even,
+            Pred::ControlledFromStartOfTurn => !o.sick,
+            Pred::MilledThisTurn => self.milled_this_turn.contains(&(id, o.zcc)),
+            Pred::DefendingPlayerControls => {
+                matches!(
+                    self.step,
+                    Some(
+                        Step::BeginCombat
+                            | Step::DeclareAttackers
+                            | Step::DeclareBlockers
+                            | Step::FirstCombatDamage
+                            | Step::CombatDamage
+                            | Step::EndCombat
+                    )
+                ) && self.active.is_some_and(|a| o.controller != a)
+            }
             Pred::Blocking => !o.blocking.is_empty(),
             Pred::Blocked => o.attacking.is_some() && o.blocked,
             Pred::ManaSpent { cmp, n } => cmp.holds(o.mana_spent as i32, *n),
@@ -4087,6 +4125,7 @@ impl Game {
                     who.is_empty() || Game::whose(who, you, att_controller)
                 }
             }
+            Trigger::AuraAttached => src == to && g.has_subtype(id, "Aura"),
             _ => false,
         });
         for mut t in fired {
@@ -4913,6 +4952,38 @@ impl Game {
                 Value::OpponentsLostLife => {
                     (0..self.seats()).filter(|p| *p != you && self.player(*p).life_lost > 0).count() as i32
                 }
+                Value::OpponentLifeLost => {
+                    (0..self.seats()).filter(|p| *p != you).map(|p| self.player(p).life_lost).max().unwrap_or(0)
+                }
+                Value::CountersOnPermanents { counter, filter } => self
+                    .battlefield
+                    .iter()
+                    .filter(|id| self.filter_matches(filter, you, Some(source), **id))
+                    .map(|id| self.obj(*id).counter(counter).max(0))
+                    .sum(),
+                Value::TargetPlayerGraveyardCards { filter } => {
+                    match self.resolving_item.as_ref().and_then(|i| i.targets.first()?.first().copied()) {
+                        Some(Target::Player(p)) => self
+                            .player(p)
+                            .graveyard
+                            .iter()
+                            .filter(|id| self.filter_matches(filter, you, Some(source), **id))
+                            .count() as i32,
+                        _ => 0,
+                    }
+                }
+                Value::Max { a, b } => self.value(a, you, source, x).max(self.value(b, you, source, x)),
+                Value::ManaInPool { color } => {
+                    let pool = &self.player(you).mana_pool;
+                    match color {
+                        Some(crate::card::Color::W) => pool.colored[0] as i32,
+                        Some(crate::card::Color::U) => pool.colored[1] as i32,
+                        Some(crate::card::Color::B) => pool.colored[2] as i32,
+                        Some(crate::card::Color::R) => pool.colored[3] as i32,
+                        Some(crate::card::Color::G) => pool.colored[4] as i32,
+                        None => pool.colorless as i32,
+                    }
+                }
                 Value::CardsInGraveyard { filter, all } => (0..self.seats())
                     .filter(|s| *all || *s == you)
                     .flat_map(|s| self.player(s).graveyard.iter())
@@ -5536,8 +5607,28 @@ impl Game {
             Condition::SourceEnteredThisTurn => self.obj(source).entered_turn == self.turn,
             Condition::StartingTown => self.active == Some(you) && self.turn.div_ceil(self.seats() as u32) <= 3,
             Condition::LifeCompare { who, cmp, n } => (0..self.seats())
-                .filter(|s| if who == "you" { *s == you } else { *s != you })
+                .filter(|s| {
+                    if who == "active" {
+                        self.active == Some(*s)
+                    } else if who == "you" {
+                        *s == you
+                    } else {
+                        *s != you
+                    }
+                })
                 .any(|s| cmp.holds(self.player(s).life, *n)),
+            Condition::Suspended => self.obj(source).suspended && self.obj(source).zone == Zone::Exile,
+            Condition::TopLibraryCardType { card_type } => {
+                self.player(you).library.first().is_some_and(|c| self.has_type(*c, *card_type))
+            }
+            Condition::EachPlayerCardsInHand { cmp, n } => {
+                (0..self.seats()).all(|s| cmp.holds(self.player(s).hand.len() as i32, *n))
+            }
+            Condition::ColorlessManaSpent { n } => {
+                let o = self.obj(source);
+                (o.zone == Zone::Stack || o.cast || (o.zone != Zone::Battlefield && o.cast_lki))
+                    && o.mana_spent.saturating_sub(o.spent_colors.iter().sum::<u32>()) >= *n
+            }
             Condition::Permanents { filter, cmp, n, all } => {
                 let count = self
                     .battlefield
@@ -6466,6 +6557,17 @@ impl Game {
             }
             _ => false,
         };
+        let into_graveyard_zone = |g: &Game, src: ObjId, you: Seat, t: &Trigger| match t {
+            Trigger::PutIntoGraveyardAllInZone { filter, who, zone } => {
+                src != id
+                    && ((zone == "graveyard" && g.obj(src).zone == Zone::Graveyard)
+                        || (zone == "exile" && g.obj(src).zone == Zone::Exile))
+                    && !g.obj(id).token
+                    && Game::whose(who, you, g.obj(id).owner)
+                    && g.filter_matches(filter, you, Some(src), id)
+            }
+            _ => false,
+        };
         if from == Zone::Battlefield {
             self.zone_batch(id, from, zone, ZoneBatchAt::Left);
         }
@@ -6582,6 +6684,12 @@ impl Game {
                 };
                 fired.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, died_controller) });
             }
+            let grave_exile: Vec<ObjId> = (0..self.seats())
+                .flat_map(|p| self.player(p).graveyard.iter().copied())
+                .chain(self.exile.iter().copied())
+                .filter(|o| *o != id)
+                .collect();
+            fired.extend(self.triggers(grave_exile, |g, src, you, t| into_graveyard_zone(g, src, you, t)));
             fired
         } else if from == Zone::Battlefield && zone != Zone::Battlefield {
             let mut sources: Vec<ObjId> =
@@ -6600,10 +6708,17 @@ impl Game {
             fired
         } else if zone == Zone::Graveyard && from != Zone::Graveyard {
             let sources: Vec<ObjId> = self.battlefield.iter().copied().chain(self.delayed_holders()).collect();
-            self.triggers(sources, |g, src, you, t| {
+            let mut fired = self.triggers(sources, |g, src, you, t| {
                 into_graveyard(g, src, you, t)
                     || matches!(t, Trigger::SyrKonrad) && !g.obj(id).token && g.has_type(id, CardType::Creature)
-            })
+            });
+            let grave_exile: Vec<ObjId> = (0..self.seats())
+                .flat_map(|p| self.player(p).graveyard.iter().copied())
+                .chain(self.exile.iter().copied())
+                .filter(|o| *o != id)
+                .collect();
+            fired.extend(self.triggers(grave_exile, |g, src, you, t| into_graveyard_zone(g, src, you, t)));
+            fired
         } else if from == Zone::Graveyard && zone != Zone::Graveyard {
             let sources: Vec<ObjId> = self.battlefield.iter().copied().collect();
             self.triggers(sources, |g, src, you, t| match t {
@@ -6662,14 +6777,22 @@ impl Game {
             }
             if zone == Zone::Graveyard
                 && from != Zone::Graveyard
-                && matches!(self.trigger_of(t), Some(Trigger::PutIntoGraveyardAll { .. }))
                 && matches!(
-                    t.ability.and_then(|(i, _)| self.item_def(t).abilities.get(i)),
-                    Some(crate::card::AbilityDef::TriggeredAbility { set_target_pointer: true, .. })
+                    self.trigger_of(t),
+                    Some(Trigger::PutIntoGraveyardAll { .. } | Trigger::PutIntoGraveyardAllInZone { .. })
                 )
             {
-                t.targets = vec![vec![Target::Obj(id)]];
-                t.target_zcc = vec![vec![self.obj(id).zcc + 1]];
+                match t.ability.and_then(|(i, _)| self.item_def(t).abilities.get(i)) {
+                    Some(crate::card::AbilityDef::TriggeredAbility { set_target_pointer: true, .. }) => {
+                        t.targets = vec![vec![Target::Obj(id)]];
+                        t.target_zcc = vec![vec![self.obj(id).zcc + 1]];
+                    }
+                    Some(crate::card::AbilityDef::TriggeredAbility { set_target_pointer_player: true, .. }) => {
+                        t.targets = vec![vec![Target::Player(self.obj(id).owner)]];
+                        t.target_zcc = vec![vec![0]];
+                    }
+                    _ => {}
+                }
             }
             if matches!(self.trigger_of(t), Some(Trigger::LeavesAll { .. })) {
                 t.x = p1p1;

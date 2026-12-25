@@ -376,6 +376,18 @@ pub enum TargetDef {
         #[serde(default = "one")]
         max: usize,
     },
+    /// wrapper around any target with `target.setRandom(true)`: chooses legal targets at random
+    RandomTarget {
+        inner: Box<TargetDef>,
+    },
+    /// a player matching a named player-filter predicate (`TargetPlayer(min, max, false, filter)`)
+    TargetFilteredPlayer {
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+        kind: String,
+    },
 }
 
 impl TargetDef {
@@ -392,9 +404,13 @@ impl TargetDef {
             | TargetDef::TargetPermanentOrSuspendedCard { min, max, .. }
             | TargetDef::TargetStackObject { min, max, .. }
             | TargetDef::TargetCardInGraveyard { min, max, .. }
-            | TargetDef::TargetCardInExile { min, max, .. } => {
+            | TargetDef::TargetCardInExile { min, max, .. }
+            | TargetDef::TargetFilteredPlayer { min, max, .. } => {
                 *min = 1;
                 *max = 1;
+            }
+            TargetDef::RandomTarget { inner } => {
+                **inner = inner.single();
             }
             _ => {}
         }
@@ -704,6 +720,20 @@ pub enum Pred {
     DamagedPlayerThisTurn {
         who: String,
     },
+    /// `DamagedPlayerThisTurnPredicate(who, true)`: dealt combat damage this turn to `who`
+    CombatDamagedPlayerThisTurn {
+        who: String,
+    },
+    /// `ManaValueParityPredicate`: mana value is even (`even: true`) or odd (`even: false`)
+    ManaValueParity {
+        even: bool,
+    },
+    /// `ControlledFromStartOfControllerTurnPredicate`: controlled continuously since turn began (`!sick`)
+    ControlledFromStartOfTurn,
+    /// `MilledThisTurnPredicate`: card was milled into its graveyard this turn
+    MilledThisTurn,
+    /// `DefendingPlayerControlsNoSourcePredicate`: controlled by a defending player during combat
+    DefendingPlayerControls,
     /// `BlockingPredicate`
     Blocking,
     /// `BlockedPredicate`: an attacking creature that's blocked (`Permanent.isBlocked`)
@@ -918,6 +948,13 @@ pub enum Trigger {
         #[serde(default)]
         filter: Filter,
         who: String,
+    },
+    /// while this card is in `zone` ("graveyard" or "exile"), a card of `filter` is put into `who`'s graveyard from anywhere
+    PutIntoGraveyardAllInZone {
+        #[serde(default)]
+        filter: Filter,
+        who: String,
+        zone: String,
     },
     /// you discard one or more cards of the filter (`DiscardOneOrMoreCardsTriggeredAbility`, `DISCARDED_CARDS`): X is
     /// how many
@@ -1481,6 +1518,67 @@ pub enum Trigger {
         #[serde(default)]
         target_creature: bool,
     },
+    /// an Aura becomes attached to this permanent (`AuraAttachedTriggeredAbility`)
+    AuraAttached,
+    /// `who` becomes the monarch (`BecomesMonarchSourceControllerTriggeredAbility`)
+    BecomesMonarch {
+        #[serde(default)]
+        who: String,
+    },
+    /// attached creature blocks (`BlocksAttachedTriggeredAbility`); with `target_blocked`, points at each blocked attacker
+    BlocksAttached {
+        #[serde(default)]
+        target_blocked: bool,
+    },
+    /// attached creature blocks or becomes blocked (`BlocksOrBlockedAttachedTriggeredAbility`,
+    /// `BlocksOrBlockedByCreatureAttachedTriggeredAbility`); with `target_other`, points at each blocking/blocked creature
+    BlocksOrBlockedAttached {
+        #[serde(default)]
+        target_other: bool,
+    },
+    /// a permanent matching `filter` attacks and isn't blocked (`AttacksAndIsNotBlockedAllTriggeredAbility`)
+    AttacksUnblockedAll {
+        filter: Filter,
+        #[serde(default)]
+        exiled: bool,
+    },
+    /// while this card is exiled, `who` casts a spell of the filter (`SpellCastOpponentTriggeredAbility(Zone.EXILED, ...)`)
+    SpellCastInExile {
+        filter: Filter,
+        who: String,
+    },
+    /// while this card is in a graveyard, a permanent of the filter deals combat damage to a player
+    CombatDamageToPlayerAllInGraveyard {
+        filter: Filter,
+    },
+    /// a permanent of the filter enters the battlefield or attacks (`EntersBattlefieldOrAttacksAllTriggeredAbility`)
+    EntersOrAttacksAll {
+        filter: Filter,
+        #[serde(default)]
+        graveyard: bool,
+    },
+    /// while this card is in a graveyard, day becomes night or night becomes day
+    DayNightChangesInGraveyard,
+    /// while this card is in a graveyard, a source you control deals noncombat damage to an opponent
+    SourceDealsNoncombatDamageToOpponentInGraveyard,
+    /// this permanent phases in (`SourcePhaseInTriggeredAbility`)
+    SourcePhaseIn,
+    /// this permanent phases out (`SourcePhaseOutTriggeredAbility`)
+    SourcePhaseOut,
+    /// a permanent of the filter phases in (`PhaseInTriggeredAbility`)
+    PhaseInAll {
+        filter: Filter,
+    },
+    /// a card matching `filter` is milled by `who` (`MillTriggeredAbility`), once per card
+    CardMilled {
+        filter: Filter,
+        #[serde(default)]
+        who: String,
+        #[serde(default)]
+        graveyard: bool,
+    },
+    /// any player wins a coin flip (`WinsCoinFlipTriggeredAbility`)
+    WonCoinFlipAny,
     /// you discover (`DISCOVERED`)
     Discovered {
         #[serde(default)]
@@ -1887,6 +1985,21 @@ pub enum Condition {
     ControlCommander,
     /// `FreerunningAbility`: you dealt combat damage to a player this turn with an Assassin
     Freerunning,
+    /// `SuspendedCondition`: source is suspended in exile
+    Suspended,
+    /// `TopLibraryCardTypeCondition`: top card of your library has `card_type`
+    TopLibraryCardType {
+        card_type: CardType,
+    },
+    /// `CardsInHandCondition(..., TargetController.EACH_PLAYER)`: every player's hand size compares to `n`
+    EachPlayerCardsInHand {
+        cmp: Cmp,
+        n: i32,
+    },
+    /// `AdamantCondition.COLORLESS`: at least `n` colorless mana was spent to cast the source
+    ColorlessManaSpent {
+        n: u32,
+    },
     /// `ProwlAbility`: you dealt combat damage to a player this turn with a creature sharing a subtype with source
     Prowl,
     /// `PairedCondition`: whether this permanent is paired via soulbond
@@ -2368,6 +2481,12 @@ pub enum CostDef {
     DiscardSourceCost,
     /// `DiscardHandCost`: discard your hand (always payable, even with none)
     DiscardHandCost,
+    /// `ExileHandCost`: exile your hand (always payable, even with none)
+    ExileHandCost,
+    /// `SacrificeAllCost`: sacrifice all permanents you control matching `filter`
+    SacrificeAllCost {
+        filter: Filter,
+    },
     /// forage: exile three cards from your graveyard or sacrifice a Food, then "whenever you forage" triggers
     ForageCost,
     /// blight N: N -1/-1 counters on a creature you control (`BlightCost`, chosen, not targeted)
@@ -2580,6 +2699,27 @@ pub enum Value {
     },
     /// opponents who lost life this turn (`PlayerLostLifeWatcher`)
     OpponentsLostLife,
+    /// maximum life lost by an opponent this turn (`OpponentLostLifeCondition`)
+    OpponentLifeLost,
+    /// total counters of `counter` across permanents matching `filter` (`CountersCount`, `CountersOnPermanentsCondition`)
+    CountersOnPermanents {
+        counter: String,
+        filter: Filter,
+    },
+    /// cards matching `filter` in the first target player's graveyard (`CardsInTargetPlayersGraveyardCount`)
+    TargetPlayerGraveyardCards {
+        filter: Filter,
+    },
+    /// maximum of two dynamic values (`MaximumDynamicValue`)
+    Max {
+        a: Box<Amount>,
+        b: Box<Amount>,
+    },
+    /// amount of mana of `color` (or colorless when None) in controller's mana pool (`ManaTypeInManaPoolCount`)
+    ManaInPool {
+        #[serde(default)]
+        color: Option<Color>,
+    },
     /// the controller's devotion to a color (and `c2`, for two): its mana symbols among the mana costs of permanents
     /// they control, a hybrid symbol of both counted once
     Devotion {
@@ -2695,6 +2835,10 @@ pub enum EffectDef {
         sides: i32,
         #[serde(default)]
         table: Vec<DieTableEntry>,
+        #[serde(default)]
+        modifier: Option<Amount>,
+        #[serde(default)]
+        ignore_lowest: u32,
     },
     /// `FractalToken.getEffect`: `amount` 0/0 Fractal tokens, then `value` +1/+1 counters on each one made
     FractalTokenEffect {
@@ -3513,6 +3657,17 @@ pub enum EffectDef {
         #[serde(default)]
         from_hand: bool,
     },
+    /// `WUBRGInsteadEffect`: you may pay {W}{U}{B}{R}{G} rather than pay the mana cost for spells you cast
+    WubrgInsteadEffect,
+    /// `CantPayLifeOrSacrificeAbility`: players can't pay life (or sacrifice permanents of `sacrifice_filter`) to cast spells or activate abilities
+    CantPayLifeOrSacrificeEffect {
+        #[serde(default)]
+        non_mana_only: bool,
+        #[serde(default)]
+        sacrifice_filter: Option<Filter>,
+    },
+    /// `TargetsHaveToTargetPermanentIfAbleEffect`: opponents must target a Flagbearer if able
+    TargetsHaveToTargetPermanentIfAbleEffect,
     /// `CastFromGraveyardOnceDuringEachOfYourTurnAbility`'s effect: once during each of your turns, you may cast a
     /// spell of the filter from your graveyard
     CastFromGraveyardOnceEffect {
@@ -4094,6 +4249,8 @@ pub enum EffectDef {
         won: Vec<EffectDef>,
         lost: Vec<EffectDef>,
     },
+    /// flip a coin until you lose a flip (`FlipUntilLoseEffect`)
+    FlipUntilLoseEffect,
     /// after this phase, `amount` additional combat phases (`AdditionalCombatPhaseEffect`)
     AdditionalCombatPhaseEffect {
         amount: u32,
@@ -4567,6 +4724,8 @@ pub enum EffectDef {
     /// a static: the creature this is attached to assigns combat damage equal to its toughness
     /// (`CombatDamageByToughnessAttachedEffect`, Gauntlets of Light)
     CombatDamageByToughnessAttachedEffect,
+    /// a static: each creature assigns combat damage equal to its toughness (`CombatDamageByToughnessAllEffect`)
+    CombatDamageByToughnessAllEffect,
     /// backup: +1/+1 counters on the target creature; another creature gains these abilities until end of turn
     BackupEffect {
         amount: i32,
@@ -5132,6 +5291,8 @@ pub enum EffectDef {
     },
     /// exile the target player's graveyard
     ExileGraveyardAllTargetPlayerEffect,
+    /// exile the target player's graveyard into the source's exile zone (`ExileGraveyardAllTargetPlayerEffect(true)`)
+    ExileGraveyardAllTargetPlayerForSourceEffect,
     /// exile all cards from all graveyards
     ExileGraveyardAllPlayersEffect,
     /// exile the target into this permanent's exile zone (Skyclave Apparition)
@@ -5683,6 +5844,14 @@ pub enum EffectDef {
     EvolveEffect,
     /// a regeneration shield on the source until end of turn
     RegenerateSourceEffect,
+    /// regenerate {this}; when it regenerates this way, fire a reflexive trigger (`RegenerateSourceWithReflexiveEffect`)
+    RegenerateSourceWithReflexiveEffect {
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        copy_targets: bool,
+        #[serde(default)]
+        rule: String,
+    },
     /// Greasefang: the target Vehicle card returns with haste, back to hand at the next end step
     GreasefangOkibaBossEffect,
     /// pay `cost` any number of times, then `effects` with X the times paid (a reflexive trigger with that rule)
@@ -6025,6 +6194,9 @@ pub struct SpellDef {
     /// `Modes.setMaxPawPrints`: pawprint budget across chosen modes (Season of the Bold)
     #[serde(default)]
     pub max_paw_prints: u32,
+    /// `getModes().setChooseController(TargetController.OPPONENT)`: an opponent chooses the spell's modes
+    #[serde(default)]
+    pub opponent_chooses_modes: bool,
     /// `Modes.setMayChooseSameModeMoreThanOnce`: the same mode can be chosen multiple times
     #[serde(default)]
     pub repeat_modes: bool,
