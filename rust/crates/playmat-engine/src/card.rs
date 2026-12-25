@@ -2026,6 +2026,48 @@ pub enum Trigger {
     CreatureMeditates {
         filter: Filter,
     },
+    /// an opponent commits a crime (`PatrollingPeacemakerTriggeredAbility`)
+    OpponentCommitsCrime,
+    /// a creature you control mutates (`EssenceSymbioteTriggeredAbility`, `CREATURE_MUTATED`)
+    CreatureMutates,
+    /// an opponent loses life from a source other than combat damage (`SithRavagerTriggeredAbility`)
+    OpponentLosesNoncombatLife,
+    /// `NoQuarterTriggeredAbility`: blocker declared with lesser (`destroy_blocker = true`) or greater power
+    BlockerDeclaredPowerCmp {
+        destroy_blocker: bool,
+    },
+    /// you investigate (`ValMaroonedSurveyorTriggeredAbility`, `INVESTIGATED`)
+    Investigated,
+    /// another source you control deals exactly `amount` damage to a permanent or player (`GhyrsonStarnKelermorphTriggeredAbility`)
+    AnotherSourceDealsExactDamage {
+        amount: i32,
+    },
+    /// an instant or sorcery spell you control deals damage to an opponent (`SatyrFiredancerTriggeredAbility`)
+    InstantOrSorceryDamagesOpponent,
+    /// `QuakebringerTriggeredAbility`: upkeep trigger on battlefield, or in your graveyard while you control `filter`
+    UpkeepBattlefieldOrGyWithFilter {
+        filter: Filter,
+    },
+    /// `ErebossTitanTriggeredAbility`: while in your graveyard, a card matching `filter` leaves an opponent's graveyard
+    CardLeavesOpponentGraveyard {
+        filter: Filter,
+    },
+    /// `AllWillBeOneTriggeredAbility`: you put one or more counters on a permanent or player
+    YouPutCountersOnPermOrPlayer,
+    /// `SelflessSquireTriggeredAbility`: damage that would be dealt to you is prevented
+    DamageToYouPrevented,
+    /// `HistoriansBoonTriggeredAbility`: final chapter ability of a Saga you control triggers
+    FinalChapterTriggers,
+    /// `StrictProctorTriggeredAbility`: a permanent entering the battlefield causes a triggered ability to trigger
+    EtbAbilityTriggered,
+    /// `SacredGroundTriggeredAbility`: an opponent's spell or ability causes a land you own to die
+    OpponentCausesYourLandToDie,
+    /// `KarmicJusticeTriggeredAbility`: an opponent's spell or ability destroys a noncreature permanent you control
+    OpponentDestroysYourNoncreature,
+    /// `FoulEmissaryTriggeredAbility`: sacrificed while casting a spell with emerge
+    SacrificedForEmerge,
+    /// `MarketGnomeTriggeredAbility`: exiled from the battlefield while activating a craft ability
+    ExiledWhileCrafting,
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -7383,6 +7425,10 @@ pub enum EffectDef {
     MillTargetCastSpellMvEffect,
     /// `LethalExploitEffect`: target creature gets -2/-2 plus -1/-1 per modified creature controlled when cast, until EOT
     LethalExploitEffect,
+    /// `VengefulAncestorEffect`: the attacking creature deals `amount` damage to its controller
+    AttackerDealsDamageToControllerEffect {
+        amount: i32,
+    },
 }
 
 /// A number an `Effects` sequence works out before its effects

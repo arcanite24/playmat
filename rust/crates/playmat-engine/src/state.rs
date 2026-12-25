@@ -7804,6 +7804,11 @@ impl Game {
                 Trigger::DiesOwner => src == id && g.obj(id).owner == you,
                 Trigger::ModularDies => src == id && g.obj(id).counter("+1/+1") > 0,
                 Trigger::DiesIfCreature => src == id && g.has_type(id, CardType::Creature),
+                Trigger::OpponentCausesYourLandToDie => {
+                    g.has_type(id, CardType::Land)
+                        && g.obj(id).owner == you
+                        && g.resolving_item.as_ref().is_some_and(|i| i.controller != you)
+                }
                 // the source counts too unless it says "another", but it must match like the others
                 // (Bishop of Wings, a Human, isn't "an Angel you control")
                 Trigger::DiesAll {
@@ -7942,7 +7947,7 @@ impl Game {
             fired
         } else if from == Zone::Graveyard && zone != Zone::Graveyard {
             let sources: Vec<ObjId> = self.battlefield.iter().copied().collect();
-            self.triggers(sources, |g, src, you, t| match t {
+            let mut fired = self.triggers(sources, |g, src, you, t| match t {
                 Trigger::SyrKonrad => g.obj(id).owner == you && g.has_type(id, CardType::Creature),
                 Trigger::CardLeavesYourGraveyard { filter, your_turn } => {
                     g.obj(id).owner == you
@@ -7950,7 +7955,18 @@ impl Game {
                         && g.filter_matches(filter, you, Some(src), id)
                 }
                 _ => false,
-            })
+            });
+            let grave_sources: Vec<ObjId> =
+                (0..self.seats()).flat_map(|p| self.player(p).graveyard.iter().copied()).filter(|o| *o != id).collect();
+            fired.extend(self.triggers(grave_sources, |g, src, you, t| match t {
+                Trigger::CardLeavesOpponentGraveyard { filter } => {
+                    g.obj(src).zone == Zone::Graveyard
+                        && g.obj(id).owner != you
+                        && g.filter_matches(filter, you, Some(src), id)
+                }
+                _ => false,
+            }));
+            fired
         } else {
             Vec::new()
         };
@@ -7982,7 +7998,7 @@ impl Game {
             }
             if from == Zone::Battlefield
                 && zone == Zone::Graveyard
-                && matches!(self.trigger_of(t), Some(Trigger::DiesAll { .. }))
+                && matches!(self.trigger_of(t), Some(Trigger::DiesAll { .. } | Trigger::OpponentCausesYourLandToDie))
             {
                 match t.ability.and_then(|(i, _)| self.item_def(t).abilities.get(i)) {
                     Some(crate::card::AbilityDef::TriggeredAbility { set_target_pointer: true, .. }) => {

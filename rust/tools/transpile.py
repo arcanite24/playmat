@@ -6993,6 +6993,8 @@ class Translator:
             return {'class': 'MillTargetCastSpellMvEffect'}
         if cls == 'LethalExploitEffect' and not args:
             return {'class': 'LethalExploitEffect'}
+        if cls == 'VengefulAncestorEffect' and not args:
+            return {'class': 'AttackerDealsDamageToControllerEffect', 'amount': 1}
         if cls == 'SkipDrawStepThisTurn' and not args:
             return {'class': 'SkipDrawStepThisTurnEffect'}
         if cls == 'CantBeEquippedSourceEffect' and not args:
@@ -12016,6 +12018,242 @@ class Translator:
                 'optional': False,
                 'rule': 'Whenever a Jedi creature you control meditates, scry 1.',
             }
+        if cls == 'SpitefulVisionsTriggeredAbility' and n == 2:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'draws', 'who': 'any'},
+                'effects': [self.effect(args[0])],
+                'optional': flag(args[1]),
+                'set_target_pointer': True,
+                'rule': 'Whenever a player draws a card, {this} deals 1 damage to that player.',
+            }
+        if cls == 'BrotherhoodScribeAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'you_get_energy'},
+                'trigger_condition': {'c': 'my_turn'},
+                'effects': [self.effect('new BoostControlledEffect(1, 1, Duration.EndOfTurn)')],
+                'optional': False,
+                'rule': 'Whenever you get one or more {E} during your turn, creatures you control get +1/+1 until end of turn.',
+            }
+        if cls == 'GhyrsonStarnKelermorphTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'another_source_deals_exact_damage', 'amount': 1},
+                'effects': [self.effect('new DamageTargetEffect(2)')],
+                'optional': False,
+                'rule': 'Whenever another source you control deals exactly 1 damage to a permanent or player, {this} deals 2 damage to that permanent or player.',
+            }
+        if cls == 'MirkwoodBatsTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'or', 'ts': [
+                    {'e': 'token_created', 'filter': [], 'who': 'you'},
+                    {'e': 'sacrificed', 'filter': [{'p': 'token', 'v': True}], 'who': 'you'},
+                ]},
+                'effects': [self.effect('new LoseLifeOpponentsEffect(1)')],
+                'optional': False,
+                'rule': 'Whenever you create or sacrifice a token, each opponent loses 1 life.',
+            }
+        if cls == 'ValMaroonedSurveyorTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'or', 'ts': [
+                    {'e': 'discovered', 'who': 'you'},
+                    {'e': 'you_scry_or_surveil'},
+                    {'e': 'investigated'},
+                ]},
+                'effects': [
+                    self.effect('new DamagePlayersEffect(2, TargetController.OPPONENT)'),
+                    self.effect('new GainLifeEffect(2)'),
+                ],
+                'optional': False,
+                'rule': 'Whenever you discover, investigate, scry, surveil, or seek one or more cards, {this} deals 2 damage to each opponent and you gain 2 life.',
+            }
+        if cls == 'SithRavagerTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'opponent_loses_noncombat_life'},
+                'effects': [
+                    self.effect('new BoostSourceEffect(1, 0, Duration.EndOfTurn)'),
+                    self.effect('new GainAbilitySourceEffect(HasteAbility.getInstance(), Duration.EndOfTurn)'),
+                    self.effect('new GainAbilitySourceEffect(TrampleAbility.getInstance(), Duration.EndOfTurn)'),
+                ],
+                'optional': False,
+                'rule': 'Hate - Whenever an opponent loses life from a source other than combat damage, {this} gets +1/+0 and gains haste and trample until end of turn.',
+            }
+        if cls == 'EssenceSymbioteTriggeredAbility' and n == 2 and args[0].strip() == 'Zone.BATTLEFIELD':
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'creature_mutates'},
+                'effects': [self.effect(args[1])],
+                'optional': False,
+                'rule': 'Whenever a creature you control mutates, put a +1/+1 counter on that creature and you gain 2 life.',
+            }
+        if cls == 'NoQuarterTriggeredAbility' and n == 1:
+            db = flag(args[0])
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'blocker_declared_power_cmp', 'destroy_blocker': db},
+                'effects': [self.effect('new DestroyTargetEffect()')],
+                'optional': False,
+                'rule': ('Whenever a creature becomes blocked by a creature with lesser power, destroy the blocking creature.'
+                         if db else 'Whenever a creature blocks a creature with lesser power, destroy the attacking creature.'),
+            }
+        if cls == 'CeaselessSearbladesTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'ability_activated', 'kind': 'elemental_any'},
+                'effects': [self.effect('new BoostSourceEffect(1, 0, Duration.EndOfTurn)')],
+                'optional': False,
+                'rule': 'Whenever you activate an ability of an Elemental, {this} gets +1/+0 until end of turn.',
+            }
+        if cls == 'ElrondMoonReaderTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'ability_activated', 'kind': 'creature_any'},
+                'effects': [self.effect('new DrawCardSourceControllerEffect(1)')],
+                'optional': False,
+                'rule': 'Whenever you activate an ability of a creature, draw a card.',
+            }
+        if cls == 'PowerleechTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'or', 'ts': [
+                    {'e': 'becomes_tapped_all', 'filter': [type_pred('ARTIFACT'), OPPONENT]},
+                    {'e': 'ability_activated', 'kind': 'artifact_non_tap', 'opponent': True},
+                ]},
+                'effects': [self.effect('new GainLifeEffect(1)')],
+                'optional': False,
+                'rule': "Whenever an artifact an opponent controls becomes tapped or an opponent activates an artifact's ability without {T} in its activation cost, you gain 1 life.",
+            }
+        if cls == 'QuakebringerTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'upkeep_battlefield_or_gy_with_filter', 'filter': [YOU, {'p': 'subtype', 's': 'Giant'}]},
+                'effects': [self.effect('new DamagePlayersEffect(2, TargetController.OPPONENT)')],
+                'optional': False,
+                'rule': 'At the beginning of your upkeep, {this} deals 2 damage to each opponent. This ability triggers only if {this} is on the battlefield or if {this} is in your graveyard and you control a Giant.',
+            }
+        if cls == 'ErebossTitanTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'card_leaves_opponent_graveyard', 'filter': [dict(CREATURE)]},
+                'effects': [self.effect('new DoIfCostPaid(new ReturnSourceFromGraveyardToHandEffect(), new DiscardCardCost())')],
+                'optional': False,
+                'rule': "Whenever a creature card leaves an opponent's graveyard, you may discard a card. If you do, return {this} from your graveyard to your hand.",
+            }
+        if cls == 'RobotDominationTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'zone_batch', 'from': '', 'to': 'graveyard', 'filter': [dict(CREATURE)], 'who': 'you', 'cards': True},
+                'effects': [
+                    self.effect('new DrawCardSourceControllerEffect(1)'),
+                    self.effect('new LoseLifeSourceControllerEffect(1)'),
+                    self.effect('new AddCountersSourceEffect(CounterType.PLAN.createInstance())'),
+                ],
+                'optional': False,
+                'rule': 'Whenever one or more creature cards are put into your graveyard from anywhere, you draw a card, lose 1 life, and put a plan counter on this enchantment.',
+            }
+        if cls == 'AllWillBeOneTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'you_put_counters_on_perm_or_player'},
+                'effects': [{'class': 'DamageTargetEffect', 'amount': {'v': 'x'}}],
+                'targets': [{'class': 'TargetPermanentOrPlayer',
+                             'filter': [OPPONENT, {'p': 'or', 'xs': [dict(CREATURE), type_pred('PLANESWALKER')]}],
+                             'opponents': True}],
+                'optional': False,
+                'rule': 'Whenever you put one or more counters on a permanent or player, {this} deals that much damage to target opponent, creature an opponent controls, or planeswalker an opponent controls.',
+            }
+        if cls == 'SelflessSquireTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'damage_to_you_prevented'},
+                'effects': [{'class': 'AddCountersSourceEffect',
+                             'counter': {'name': '+1/+1', 'amount': 1}, 'amount': {'v': 'x'}}],
+                'optional': False,
+                'rule': 'Whenever damage that would be dealt to you is prevented, put that many +1/+1 counters on {this}.',
+            }
+        if cls == 'SatyrFiredancerTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'instant_or_sorcery_damages_opponent'},
+                'effects': [{'class': 'DamageTargetEffect', 'amount': {'v': 'x'}}],
+                'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE), OPPONENT], 'min': 1, 'max': 1}],
+                'optional': False,
+                'rule': 'Whenever an instant or sorcery spell you control deals damage to an opponent, {this} deals that much damage to target creature that player controls.',
+            }
+        if cls == 'PatrollingPeacemakerTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'opponent_commits_crime'},
+                'effects': [self.effect('new ProliferateEffect(false)')],
+                'optional': False,
+                'rule': 'Whenever an opponent commits a crime, proliferate.',
+            }
+        if cls == 'HistoriansBoonTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'final_chapter_triggers'},
+                'effects': [self.effect('new CreateTokenEffect(new AngelVigilanceToken())')],
+                'optional': False,
+                'rule': 'Whenever the final chapter ability of a Saga you control triggers, create a 4/4 white Angel creature token with flying and vigilance.',
+            }
+        if cls == 'StrictProctorTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'etb_ability_triggered'},
+                'effects': [self.effect('new CounterUnlessPaysEffect(new GenericManaCost(2))')],
+                'optional': False,
+                'rule': 'Whenever a permanent entering the battlefield causes a triggered ability to trigger, counter that ability unless its controller pays {2}.',
+            }
+        if cls == 'SacredGroundTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'opponent_causes_your_land_to_die'},
+                'effects': [self.effect('new ReturnFromGraveyardToBattlefieldTargetEffect()')],
+                'set_target_pointer': True,
+                'optional': False,
+                'rule': 'Whenever a spell or ability an opponent controls causes a land to be put into your graveyard from the battlefield, return that card to the battlefield.',
+            }
+        if cls == 'KarmicJusticeTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'opponent_destroys_your_noncreature'},
+                'effects': [self.effect('new DestroyTargetEffect()')],
+                'targets': [{'class': 'TargetPermanent', 'filter': [OPPONENT], 'min': 1, 'max': 1}],
+                'optional': True,
+                'rule': 'Whenever a spell or ability an opponent controls destroys a noncreature permanent you control, you may destroy target permanent that opponent controls.',
+            }
+        if cls == 'CephalidConstableTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'combat_damage_to_player'},
+                'effects': [self.effect('new ReturnToHandTargetEffect()')],
+                'targets': [{'class': 'TargetPermanent', 'filter': [OPPONENT], 'min': 0, 'max': 1, 'count': {'v': 'x'}}],
+                'optional': False,
+                'rule': "Whenever {this} deals combat damage to a player, return up to that many target permanents that player controls to their owner's hand.",
+            }
+        if cls == 'FoulEmissaryTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'sacrificed_for_emerge'},
+                'effects': [self.effect('new CreateTokenEffect(new EldraziHorrorToken())')],
+                'optional': False,
+                'rule': 'When you sacrifice {this} while casting a spell with emerge, create a 3/2 colorless Eldrazi Horror creature token.',
+            }
+        if cls == 'MarketGnomeTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'exiled_while_crafting'},
+                'effects': [
+                    self.effect('new GainLifeEffect(1)'),
+                    self.effect('new DrawCardSourceControllerEffect(1)'),
+                ],
+                'optional': False,
+                'rule': "When {this} is exiled from the battlefield while you're activating a craft ability, you gain 1 life and draw a card.",
+            }
         if cls == 'CollectEvidenceTriggeredAbility' and n in (1, 2):
             return out({'e': 'collect_evidence'}, args[0], n == 2 and flag(args[1]))
         if cls == 'ForageTriggeredAbility' and n == 1:
@@ -12644,7 +12882,8 @@ class Translator:
             on = {'e': 'attacks_all', 'filter': filt + ([OPPONENT] if you else [])}
             if controller and pointer == 'SetTargetPointer.PLAYER':
                 on['attacker_controller'] = True
-            a = out(on, args[0], flag(args[1]), pointer == 'SetTargetPointer.PERMANENT')
+            a = out(on, args[0], flag(args[1]),
+                    pointer == 'SetTargetPointer.PERMANENT' or canonical(args[0]) == 'new VengefulAncestorEffect()')
             if pointer == 'SetTargetPointer.PLAYER':
                 a['set_target_pointer_player'] = True
             return a
@@ -15616,7 +15855,7 @@ def ability_statement(t, st, added):
                     if tm:
                         holder['rule'] = (holder.get('rule', '') + ' ' + tm.group(1)).strip()
         elif m.group(2) == 'Target':
-            if id(holder) not in getattr(t, 'locked_targets', ()):
+            if id(holder) not in getattr(t, 'locked_targets', ()) and holder.get('java') != 'CephalidConstableTriggeredAbility':
                 holder.setdefault('targets', []).append(t.target(m.group(3)))
         elif holder['class'] in ('AlternativeCostSourceAbility', 'FlashbackAbility', 'WarpAbility') or (
                 holder['class'] == 'BuybackAbility' and not holder.get('cost')):
