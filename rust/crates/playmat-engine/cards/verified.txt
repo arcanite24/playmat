@@ -1118,6 +1118,7 @@ Arcbound Hybrid
 Arcbound Javelineer
 Arcbound Lancer
 Arcbound Mouser
+Arcbound Overseer
 Arcbound Prototype
 Arcbound Ravager
 Arcbound Reclaimer
@@ -4693,6 +4694,7 @@ Cliffhaven Sell-Sword
 Cliffhaven Vampire
 Cliffrunner Behemoth
 Cliffside Lookout
+Cliffside Rescuer
 Clifftop Lookout
 Clifftop Retreat
 Cling to Dust
@@ -5614,6 +5616,7 @@ Crypt Rats
 Crypt Ripper
 Crypt Sliver
 Crypt of Agadeem
+Crypt of the Eternals
 Cryptborn Horror
 Cryptbreaker
 Cryptcaller Chariot
@@ -6667,6 +6670,7 @@ Devourer of Destiny
 Devourer of Memory
 Devouring Deep
 Devouring Greed
+Devouring Hellion
 Devouring Light
 Devouring Rage
 Devouring Strossus
@@ -9362,6 +9366,7 @@ Fire Sprites
 Fire Tempest
 Fire Urchin
 Fire Whip
+Fire and Brimstone
 Fire at Will
 Fire of Orthanc
 Fire-Belly Changeling
@@ -12021,6 +12026,7 @@ Harmonized Trio
 Harmony of Nature
 Harness Infinity
 Harness by Force
+Harness the Storm
 Harnessed Lightning
 Harnessed Snubhorn
 Harnesser of Storms
@@ -13757,6 +13763,7 @@ Ishkanah, Grafwidow
 Isildur's Fateful Strike
 Island
 Island Fish Jasconius
+Island Sanctuary
 Island of Wak-Wak
 Isleback Spawn
 Isochron Scepter
@@ -14434,6 +14441,7 @@ Keeper of Secrets
 Keeper of Tresserhorn
 Keeper of the Accord
 Keeper of the Cadence
+Keeper of the Dead
 Keeper of the Flame
 Keeper of the Lens
 Keeper of the Nine Gales
@@ -15025,6 +15033,7 @@ Kyren Glider
 Kyren Legate
 Kyren Negotiations
 Kyren Sniper
+Kyren Toy
 Kyscu Drake
 Kytheon's Irregulars
 Kytheon's Tactics
@@ -16122,6 +16131,7 @@ Magmatic Channeler
 Magmatic Chasm
 Magmatic Core
 Magmatic Force
+Magmatic Galleon
 Magmatic Hellkite
 Magmatic Insight
 Magmatic Sinkhole
@@ -16435,6 +16445,7 @@ Marrow Chomper
 Marrow Shards
 Marrow-Gnawer
 Marsh Boa
+Marsh Casualties
 Marsh Crocodile
 Marsh Flats
 Marsh Flitter
@@ -18011,6 +18022,7 @@ Necromancer's Covenant
 Necromancer's Familiar
 Necromancer's Magemark
 Necromancer's Stockpile
+Necromancy
 Necromantic Selection
 Necromantic Summons
 Necromantic Thirst
@@ -18207,6 +18219,7 @@ Night Market Lookout
 Night Nurse, Healer of Heroes
 Night Revelers
 Night Scythe
+Night Soil
 Night Terrors
 Night of Souls' Betrayal
 Night of the Sweets' Revenge
@@ -21014,6 +21027,7 @@ Raphael's Technique
 Raphael, Fiendish Savior
 Raphael, Most Attitude
 Raphael, Ninja Destroyer
+Raphael, Tag Team Tough
 Raphael, Tough Turtle
 Raphael, the Muscle
 Raphael, the Nightwatcher
@@ -22646,6 +22660,7 @@ Samut, the Driving Force
 Samut, the Tested
 Samwise Gamgee
 Samwise the Stouthearted
+Sanar, Innovative First-Year
 Sanar, Unfinished Genius
 Sanctified Charge
 Sanctifier en-Vec
@@ -22995,6 +23010,7 @@ Scion of Calamity
 Scion of Darkness
 Scion of Draco
 Scion of Glaciers
+Scion of Halaster
 Scion of Oona
 Scion of Opulence
 Scion of Stygia
@@ -23069,6 +23085,7 @@ Scouting Trek
 Scrabbling Claws
 Scrabbling Skullcrab
 Scragnoth
+Scrambleverse
 Scrap
 Scrap Compactor
 Scrap Mastery
@@ -23748,6 +23765,7 @@ Shatterwing Pegasus
 Shauku's Minion
 Shauku, Endbringer
 Shaun & Rebecca, Agents
+Shaun, Father of Synths
 Shay Cormac
 She-Hulk, Attorney-at-Law
 She-Hulk, Jade Defender
@@ -23797,6 +23815,7 @@ Sheriff of Safe Passage
 Shessra, Death's Whisper
 Shi'ar Soldier
 Shield Bearer
+Shield Broker
 Shield Dancer
 Shield Mare
 Shield Mate
@@ -26863,6 +26882,7 @@ Tariff
 Tarkir Duneshaper
 Tarmogoyf
 Tarmogoyf Nest
+Tarnation Vista
 Tarnished Citadel
 Tarox Bladewing
 Tarpan
@@ -29233,6 +29253,7 @@ Urza's Tower
 Urza's Workshop
 Urza, Chief Artificer
 Urza, Lord High Artificer
+Urza, Lord Protector
 Urza, Powerstone Prodigy
 Urza, Prince of Kroog
 Usher of the Fallen
@@ -29406,6 +29427,7 @@ Vastwood Zendikon
 Vat Emergence
 Vat of Rebirth
 Vault 112: Sadistic Simulation
+Vault 11: Voter's Dilemma
 Vault 21: House Gambit
 Vault 75: Middle School
 Vault 87: Forced Evolution
@@ -29734,6 +29756,7 @@ Vincent's Limit Break
 Vincent, Vengeful Atoner
 Vindicate
 Vindictive Flamestoker
+Vindictive Lich
 Vindictive Mob
 Vindictive Triumph
 Vindictive Vampire
@@ -29991,6 +30014,7 @@ Volunteer Militia
 Volunteer Reserves
 Vona's Hunger
 Vona, Butcher of Magan
+Voodoo Doll
 Voq, Torchbearer
 Voracious Bibliophile
 Voracious Brood
@@ -30409,6 +30433,7 @@ Waterlogged Teachings
 Waterspout Djinn
 Waterspout Elemental
 Waterspout Warden
+Waterspout Weavers
 Watertrap Weaver
 Waterveil Cavern
 Waterwhirl
@@ -31269,6 +31294,7 @@ Yawgmoth's Vile Offering
 Yawgmoth's Will
 Yawgmoth, Thran Physician
 Yawning Fissure
+Ydwen Efreet
 Year of Hell
 Yedora, Grave Gardener
 Yellow Scarves Cavalry
