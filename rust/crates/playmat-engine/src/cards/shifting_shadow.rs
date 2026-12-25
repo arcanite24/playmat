@@ -18,8 +18,21 @@ fn attached_creature(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
     game.obj(cx.source).zone == Zone::Battlefield && game.attached(cx.source) == Some(id)
 }
 
-fn granted(_game: &Game, cx: &StaticCx, _id: ObjId) -> Vec<AbilityDef> {
-    cx.abilities.to_vec()
+fn granted(game: &Game, cx: &StaticCx, _id: ObjId) -> Vec<AbilityDef> {
+    let aura_name = game.obj(cx.source).name();
+    let rule = format!(
+        "At the beginning of your upkeep, destroy this creature. Reveal cards from the top of your library until you reveal a creature card. Put that card onto the battlefield and attach {aura_name} to it, then put all other cards revealed this way on the bottom of your library in a random order."
+    );
+    cx.abilities
+        .iter()
+        .cloned()
+        .map(|mut a| {
+            if let AbilityDef::TriggeredAbility { rule: r, .. } = &mut a {
+                *r = rule.clone();
+            }
+            a
+        })
+        .collect()
 }
 
 /// Destroys the creature, reveals from top until a creature card, puts it onto the battlefield, attaches Shifting
@@ -31,7 +44,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .battlefield
         .iter()
         .copied()
-        .find(|&a| game.obj(a).attached_to == Some((creature, creature_zcc)) && game.obj(a).name() == "Shifting Shadow");
+        .find(|&a| game.obj(a).attached_to == Some((creature, creature_zcc)) && game.obj(a).name() == "Shifting Shadow")
+        .map(|a| (a, game.obj(a).zcc));
 
     if game.obj(creature).zone == Zone::Battlefield && game.obj(creature).zcc == creature_zcc {
         destroy(game, creature);
@@ -57,8 +71,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if !put_cards(game, d, you, &[c], crate::card::PutCards::Battlefield) {
             return None;
         }
-        if let Some(aura_id) = aura {
-            if game.obj(aura_id).zone == Zone::Battlefield && game.obj(c).zone == Zone::Battlefield {
+        if let Some((aura_id, aura_zcc)) = aura {
+            if game.obj(aura_id).zone == Zone::Battlefield
+                && game.obj(aura_id).zcc == aura_zcc
+                && game.obj(c).zone == Zone::Battlefield
+            {
                 let tz = game.obj(c).zcc;
                 game.attach_to(aura_id, c, tz);
             }
