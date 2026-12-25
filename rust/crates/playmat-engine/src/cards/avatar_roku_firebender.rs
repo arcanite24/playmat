@@ -6,7 +6,7 @@ use super::*;
 pub const HANDLERS: &[Handler] = &[
     Handler::trigger(
         "AvatarRokuFirebender.AvatarRokuFirebenderTriggeredAbility",
-        "new AttacksAllTriggeredAbility(new AvatarRokuFirebenderEffect(), false, StaticFilters.FILTER_PERMANENT_CREATURE, SetTargetPointer.NONE, false)",
+        "new PlayerAttacksTriggeredAbility(new AvatarRokuFirebenderEffect(), false)",
         any_attacker,
     ),
     Handler::effect("AvatarRokuFirebender.AvatarRokuFirebenderEffect", add_combat_red),
