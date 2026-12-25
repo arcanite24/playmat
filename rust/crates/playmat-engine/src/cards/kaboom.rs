@@ -35,22 +35,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 deal_damage(game, src, target, dmg, false);
             }
         }
-        if !revealed.is_empty() {
-            let mut rest = revealed;
-            let mut ordered: Vec<ObjId> = Vec::new();
-            while rest.len() > 1 {
-                let chosen =
-                    choose_cards(game, d, you, &rest, &rest, 1, 1, "card to put on the bottom of your library")?;
-                let Some(&c) = chosen.first() else {
-                    break;
-                };
-                rest.retain(|&x| x != c);
-                ordered.push(c);
-            }
-            ordered.extend(rest);
-            let lib = &mut game.player_mut(you).library;
-            lib.retain(|c| !ordered.contains(c));
-            lib.extend(ordered);
+        if !revealed.is_empty() && !put_on_library(game, d, you, &revealed, false, true) {
+            return None;
         }
     }
     Some(())

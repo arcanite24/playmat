@@ -6,8 +6,7 @@ use crate::state::AnimatedUntil;
 
 const EFFECT: &str = "VolrathTheShapestealer.VolrathTheShapestealerEffect";
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("VolrathTheShapestealer.VolrathTheShapestealerEffect", apply)];
+pub const HANDLERS: &[Handler] = &[Handler::effect("VolrathTheShapestealer.VolrathTheShapestealerEffect", apply)];
 
 /// Until the controller's next turn begins, turns Volrath into a copy of the targeted creature except it is 7/5 and
 /// keeps this activated ability.
@@ -30,7 +29,10 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(ability) = game.obj(src).def.abilities.iter().find(|a| mine(a)).cloned() else {
         return Some(());
     };
-    let mut copy = (*game.obj(target).copiable()).clone();
+    let target_zcc = game.obj(target).zcc;
+    let target_is_animated = game.animated_until_turn_of.iter().any(|a| a.obj == target && a.zcc == target_zcc);
+    let base = if target_is_animated { game.obj(target).def.clone() } else { game.obj(target).copiable() };
+    let mut copy = (*base).clone();
     copy.abilities.push(ability);
     copy.remove_pt_cda();
     copy.power = 7;
