@@ -560,11 +560,20 @@ pub(crate) enum Rule {
     AttackTax(AttackTaxFn),
     /// `PayCostToAttackBlockEffectImpl` on `DECLARE_BLOCKER`: `(blocker, attacker)`
     BlockTax(BlockTaxFn),
+    /// `COUNTER`: spell `id` on the stack can't be countered
+    CantBeCountered(CantBeCounteredFn),
+    /// `SACRIFICE_PERMANENT`: permanent `id` can't be sacrificed (with optional resolving spell/ability controller)
+    CantSacrifice(CantSacrificeFn),
+    /// `PREVENT_DAMAGE`: damage from `source` to `to` (`combat`) can't be prevented
+    CantPreventDamage(CantPreventDamageFn),
 }
 
 pub(crate) type UntapLimitFn = fn(&Game, &StaticCx, Seat) -> Option<(usize, crate::card::Filter)>;
 pub(crate) type AttackTaxFn = fn(&Game, &StaticCx, ObjId, Seat, Option<(ObjId, u32)>) -> Option<AttackBlockTax>;
 pub(crate) type BlockTaxFn = fn(&Game, &StaticCx, ObjId, Option<ObjId>) -> Option<AttackBlockTax>;
+pub(crate) type CantBeCounteredFn = fn(&Game, &StaticCx, ObjId) -> bool;
+pub(crate) type CantSacrificeFn = fn(&Game, &StaticCx, ObjId, Option<Seat>) -> bool;
+pub(crate) type CantPreventDamageFn = fn(&Game, &StaticCx, ObjId, Target, bool) -> bool;
 
 /// A cost to declare an attacker or blocker (`PayCostToAttackBlockEffectImpl`)
 #[allow(dead_code)]
@@ -611,6 +620,9 @@ pub(crate) enum AsThough {
     PlayThen(fn(&Game, &StaticCx, Seat, ObjId, &CardDef) -> Option<PlayWay>, CastThisWayFn),
     /// `BLOCK_DRAGON`: the creature `id` can block Dragons with flying as though it had reach (`FlyingAbility`)
     BlockDragon(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `BLOCK_LANDWALK` / `BLOCK_*WALK`: `blocker` can block creatures with `land` (`Some("Island")` etc., or `None`
+    /// for non-basic landwalk) as though they didn't have it
+    BlockLandwalk(fn(&Game, &StaticCx, ObjId, Option<&str>) -> bool),
     /// `ACTIVATE_AS_INSTANT`: `seat` may activate the ability at `index` of `id` any time they could cast an
     /// instant (Teferi, Master of Time's loyalty abilities)
     ActivateAsInstant(fn(&Game, &StaticCx, Seat, ObjId, usize) -> bool),
@@ -1606,6 +1618,17 @@ pub(crate) fn block_dragon(game: &Game, id: ObjId) -> bool {
     out
 }
 
+/// Whether an as-though handler lets `blocker` ignore landwalk of `land` (`AsThough::BlockLandwalk`)
+pub(crate) fn block_landwalk(game: &Game, blocker: ObjId, land: Option<&str>) -> bool {
+    let mut out = false;
+    each_static(game, &mut |h, cx, _| {
+        if let Hook::AsThough(AsThough::BlockLandwalk(f)) = h {
+            out = out || f(game, cx, blocker, land);
+        }
+    });
+    out
+}
+
 /// Whether an as-though handler lets `seat` foretell cards on any player's turn
 pub(crate) fn foretell_any_time(game: &Game, seat: Seat) -> bool {
     let mut out = false;
@@ -1628,11 +1651,11 @@ pub(crate) fn activate_haste(game: &Game, id: ObjId) -> bool {
     out
 }
 
-/// The as-though handlers that let `seat` play `id` as `face` from where it is (a graveyard or exile): each source
-/// with the way it allows, the statics in play first, then the card's own
+/// The as-though handlers that let `seat` play `id` as `face` from where it is (`AsThough::Play` / `PlayThen`):
+/// each source with the way it allows, the statics in play first, then the card's own
 pub(crate) fn play_ways(game: &Game, seat: Seat, id: ObjId, face: &CardDef) -> Vec<(ObjId, PlayWay)> {
     let mut out: Vec<(ObjId, PlayWay)> = Vec::new();
-    if !matches!(game.obj(id).zone, Zone::Graveyard | Zone::Exile | Zone::Library) {
+    if !matches!(game.obj(id).zone, Zone::Hand | Zone::Graveyard | Zone::Exile | Zone::Library) {
         return out;
     }
     let mut check = |h: &'static Hook, cx: &StaticCx, _: &EffectDef| {
@@ -2166,4 +2189,43 @@ pub(crate) fn card_block_taxes(game: &Game, blocker: ObjId, attacker: Option<Obj
         }
     });
     out
+}
+
+/// Whether a `Rule::CantBeCountered` handler stops `spell` from being countered
+pub(crate) fn card_cant_be_countered(game: &Game, spell: ObjId) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::CantBeCountered(f) = r {
+                yes = yes || f(game, cx, spell);
+            }
+        }
+    });
+    yes
+}
+
+/// Whether a `Rule::CantSacrifice` handler stops `id` from being sacrificed
+pub(crate) fn card_cant_sacrifice(game: &Game, id: ObjId, cause_controller: Option<Seat>) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::CantSacrifice(f) = r {
+                yes = yes || f(game, cx, id, cause_controller);
+            }
+        }
+    });
+    yes
+}
+
+/// Whether a `Rule::CantPreventDamage` handler stops damage from `source` to `to` from being prevented
+pub(crate) fn card_cant_prevent_damage(game: &Game, source: ObjId, to: Target, combat: bool) -> bool {
+    let mut yes = false;
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::CantPreventDamage(f) = r {
+                yes = yes || f(game, cx, source, to, combat);
+            }
+        }
+    });
+    yes
 }
