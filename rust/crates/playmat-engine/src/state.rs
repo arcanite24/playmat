@@ -1617,6 +1617,8 @@ pub struct Game {
     pub extra_upkeeps_after_step: Vec<Seat>,
     /// `ObekaSplitterOfSecondsEffect`: extra upkeep phases queued after `phase`
     pub extra_upkeeps_after_phase: Vec<(Seat, Step)>,
+    /// `GluttonousHellkiteDynamicValue`: number of permanents sacrificed by source's `SacrificeAllEffect`
+    pub sacrificed_by_source: Vec<(ObjId, i32)>,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -2113,6 +2115,10 @@ pub struct TurnWatch {
     pub blockers_combat: Vec<ObjId>,
     /// life lost via `BloodTributeLoseLifeEffect`, keyed by source `ObjId`
     pub blood_tribute_lost: Vec<(ObjId, i32)>,
+    /// players who cast a spell from a graveyard or activated an ability of a card in a graveyard this turn (`LaboratoryDrudgeWatcher`)
+    pub used_graveyard: Vec<Seat>,
+    /// controlled modified creature count as spell `(id, zcc)` was cast (`ControlledModifiedCreatureAsSpellCastWatcher`)
+    pub modified_at_cast: Vec<(ObjId, u32, i32)>,
 }
 
 /// One damage event a `TurnWatch` keeps: the source as it was and its controller then, what was dealt damage (a
@@ -2373,6 +2379,7 @@ impl Game {
             or_cost_chosen: Vec::new(),
             extra_upkeeps_after_step: Vec::new(),
             extra_upkeeps_after_phase: Vec::new(),
+            sacrificed_by_source: Vec::new(),
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -3142,6 +3149,7 @@ impl Game {
                             && self.obj(pw).controller == you
                     })
             }
+            Pred::AttackingYou => o.attacking == Some(you),
             Pred::AuraAttached => self
                 .battlefield
                 .iter()
@@ -3899,6 +3907,25 @@ impl Game {
                     _ => false,
                 })
             }))
+            || (self.obj(id).zone == Zone::Battlefield
+                && self.has_type(id, CardType::Creature)
+                && self.any_static(|g, src, e| {
+                    matches!(e, EffectDef::ProtectionFromChosenCardTypeControllerAndCreaturesEffect)
+                        && g.obj(src).controller == g.obj(id).controller
+                        && g.abilities_lost_at(id).is_none_or(|t| t <= g.obj(src).entered_at)
+                        && g.obj(src).chosen_type.as_deref().is_some_and(|ct| match ct {
+                            "Artifact" => g.has_type(source, CardType::Artifact),
+                            "Battle" => g.has_type(source, CardType::Battle),
+                            "Creature" => g.has_type(source, CardType::Creature),
+                            "Enchantment" => g.has_type(source, CardType::Enchantment),
+                            "Instant" => g.has_type(source, CardType::Instant),
+                            "Kindred" => g.has_type(source, CardType::Kindred),
+                            "Land" => g.has_type(source, CardType::Land),
+                            "Planeswalker" => g.has_type(source, CardType::Planeswalker),
+                            "Sorcery" => g.has_type(source, CardType::Sorcery),
+                            _ => false,
+                        })
+                }))
     }
 
     /// The abilities a permanent has that it doesn't print, in the order they apply: its counters' keywords, resolved
@@ -4216,8 +4243,29 @@ impl Game {
         self.obj(id).has(ability) || self.spell_grants(id).contains(ability)
     }
 
+    /// `BloodSunEffect`: all lands lose all abilities except mana abilities
+    pub fn land_loses_non_mana_abilities(&self, id: ObjId) -> bool {
+        let o = self.obj(id);
+        o.zone == Zone::Battlefield
+            && self.has_type(id, CardType::Land)
+            && self.battlefield.iter().any(|&src| {
+                let s = self.obj(src);
+                !s.phased_out
+                    && self.abilities_lost_at(src).is_none()
+                    && s.def.abilities.iter().any(|a| match a {
+                        AbilityDef::SimpleStaticAbility { effects, graveyard: false, .. } => {
+                            effects.iter().any(|e| matches!(e, EffectDef::LandsLoseNonManaAbilitiesEffect))
+                        }
+                        _ => false,
+                    })
+            })
+    }
+
     pub fn has_ability(&self, id: ObjId, ability: &AbilityDef) -> bool {
         let o = self.obj(id);
+        if o.zone == Zone::Battlefield && ability.mana().is_none() && self.land_loses_non_mana_abilities(id) {
+            return false;
+        }
         if !self.lost_until_eot.is_empty()
             && self.lost_until_eot.iter().any(|(x, z, a, t)| *x == id && *z == o.zcc && a == ability && *t == self.turn)
         {
@@ -4477,8 +4525,9 @@ impl Game {
             } else {
                 None
             };
+            let land_lost_non_mana = o.zone == Zone::Battlefield && self.land_loses_non_mana_abilities(src);
             for (i, a) in lki.unwrap_or(&o.def).abilities.iter().enumerate() {
-                if lost_base.is_some_and(|n| i < n) {
+                if lost_base.is_some_and(|n| i < n) || (land_lost_non_mana && a.mana().is_none()) {
                     continue;
                 }
                 if let Some(t) = a.trigger() {
@@ -5767,7 +5816,13 @@ impl Game {
                     .battlefield
                     .iter()
                     .filter(|id| self.filter_matches(filter, you, Some(source), **id))
-                    .map(|id| self.obj(*id).counter(counter).max(0))
+                    .map(|id| {
+                        if counter.is_empty() {
+                            self.obj(*id).counters.iter().map(|(_, n)| (*n).max(0)).sum::<i32>()
+                        } else {
+                            self.obj(*id).counter(counter).max(0)
+                        }
+                    })
                     .sum(),
                 Value::TargetPlayerGraveyardCards { filter } => {
                     match self.resolving_item.as_ref().and_then(|i| i.targets.first()?.first().copied()) {
@@ -6056,6 +6111,12 @@ impl Game {
                     .resolving_item
                     .as_ref()
                     .map_or(0, |it| it.cost_exiled.iter().map(|&c| self.obj(c).def.mana_value() as i32).sum()),
+                Value::SacrificedAllCount { mult } => self
+                    .sacrificed_by_source
+                    .iter()
+                    .rev()
+                    .find(|(s, _)| *s == source)
+                    .map_or(0, |(_, n)| (*n) * (*mult)),
                 Value::Devotion { c, c2 } => {
                     let base: i32 = self
                         .battlefield
@@ -6218,6 +6279,15 @@ impl Game {
             Condition::CreatureSpellCounteredByOpponentThisTurn => {
                 self.watch.creature_spell_countered_by_opponent.contains(&you)
             }
+            Condition::SourcePowerParity { odd } => {
+                let p = if self.obj(source).zone == Zone::Battlefield { self.power_toughness(source).0 } else { 0 };
+                if *odd {
+                    p.rem_euclid(2) == 1
+                } else {
+                    p.rem_euclid(2) == 0
+                }
+            }
+            Condition::UsedGraveyardThisTurn => self.watch.used_graveyard.contains(&you),
             // a permanent that was cast kicked ("when this enters, if it was kicked")
             Condition::Kicked => {
                 self.obj(source).kicked
@@ -6726,6 +6796,20 @@ impl Game {
                 },
                 EffectDef::ConditionalContinuousEffect { effect, condition } => {
                     g.condition_holds(Some(condition), you, src) && gives(g, effect, src, you, source)
+                }
+                EffectDef::ProtectionFromChosenCardTypeControllerAndCreaturesEffect => {
+                    g.obj(src).chosen_type.as_deref().is_some_and(|ct| match ct {
+                        "Artifact" => g.has_type(source, CardType::Artifact),
+                        "Battle" => g.has_type(source, CardType::Battle),
+                        "Creature" => g.has_type(source, CardType::Creature),
+                        "Enchantment" => g.has_type(source, CardType::Enchantment),
+                        "Instant" => g.has_type(source, CardType::Instant),
+                        "Kindred" => g.has_type(source, CardType::Kindred),
+                        "Land" => g.has_type(source, CardType::Land),
+                        "Planeswalker" => g.has_type(source, CardType::Planeswalker),
+                        "Sorcery" => g.has_type(source, CardType::Sorcery),
+                        _ => false,
+                    })
                 }
                 _ => false,
             }

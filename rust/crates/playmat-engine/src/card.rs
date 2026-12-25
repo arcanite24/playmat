@@ -624,6 +624,8 @@ pub enum Pred {
     TargetsOnlyOnePlayer,
     /// attacking you or a planeswalker you control (`FilterCreatureAttackingYou(true)`)
     AttackingYouOrPlaneswalker,
+    /// attacking you specifically (`WatchdogFilter`)
+    AttackingYou,
     /// `ManaValueLessThanOrEqualToSourcePowerPredicate`: mana value at most the source's power (as it last was)
     ManaValueAtMostSourcePower,
     /// `TargetCardWithDifferentNameInLibrary`: a card not named as one already chosen in the library search going on
@@ -2018,6 +2020,12 @@ pub enum Trigger {
         seat: usize,
         card: String,
     },
+    /// enchanted player is dealt damage (`GrievousWoundTriggeredAbility`, `DAMAGED_BATCH_FOR_ONE_PLAYER`)
+    EnchantedPlayerDealtDamage,
+    /// a permanent matching `filter` you control meditates (`JediTrainingTriggeredAbility`, `MEDITATED`)
+    CreatureMeditates {
+        filter: Filter,
+    },
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -2435,6 +2443,12 @@ pub enum Condition {
     NoncreatureDestroyedByOpponentThisTurn,
     /// `SummoningTrapCondition`: a creature spell you cast this turn was countered by an opponent's spell or ability
     CreatureSpellCounteredByOpponentThisTurn,
+    /// `KianneCorruptedMemoryOddCondition` / `EvenCondition`: source permanent's power is odd (`odd = true`) or even
+    SourcePowerParity {
+        odd: bool,
+    },
+    /// `LaboratoryDrudgeCondition`: you cast a spell from a graveyard or activated an ability of a card in a graveyard this turn
+    UsedGraveyardThisTurn,
 }
 
 /// Which objects a filter takes: those every predicate holds for. An empty filter takes everything.
@@ -3315,6 +3329,11 @@ pub enum Value {
     },
     /// total mana value of cards exiled to pay this ability's `ExileFromGraveCost` (`NecropolisValue`)
     ExiledCostManaValue,
+    /// `GluttonousHellkiteDynamicValue`: number of permanents sacrificed by source's `SacrificeAllEffect`, times `mult`
+    SacrificedAllCount {
+        #[serde(default = "one_i32")]
+        mult: i32,
+    },
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -7248,13 +7267,15 @@ pub enum EffectDef {
     DontUntapIfAttackedLastTurnSourceEffect,
     /// `DontUntapIfAttackedLastTurnEnchantedEffect` (`Tangle Kelp`): enchanted creature doesn't untap during its controller's untap step if it attacked during their last turn
     DontUntapIfAttackedLastTurnEnchantedEffect,
-    /// `SearchLibraryDistinctSubtypesPutInHandEffect` (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`)
+    /// `SearchLibraryDistinctSubtypesPutInHandEffect` (`Yasharn`, `Gem of Becoming`, `Shard Convergence`, `Corpse Harvester`, `Gaea's Balance`)
     SearchLibraryDistinctSubtypesPutInHandEffect {
         subtypes: Vec<String>,
         #[serde(default)]
         basic_only: bool,
         #[serde(default = "yes")]
         reveal: bool,
+        #[serde(default)]
+        to_battlefield: bool,
     },
     /// `EchoCircletEffect`: equipped/attached creature can block `amount` additional creatures each combat
     CanBlockAdditionalCreatureAttachedEffect {
@@ -7330,6 +7351,38 @@ pub enum EffectDef {
         #[serde(default)]
         after_phase: bool,
     },
+    /// `KembasLegionEffect`: source can block an additional creature each combat for each Equipment attached to it
+    CanBlockAdditionalCreaturePerEquipmentSourceEffect,
+    /// `AetherWebEffect`: enchanted/attached creature can block creatures with shadow as though they didn't have shadow
+    CanBlockAsThoughtItHadShadowAttachedEffect,
+    /// `TheWaterCrystalEffect`: if an opponent would mill one or more cards, they mill that many plus `plus` instead
+    AddOpponentMillEffect {
+        plus: u32,
+    },
+    /// `KarlovWatchdogEffect`: permanents your opponents control can't be turned face up during your turn
+    CantTurnFaceUpOpponentsYourTurnEffect,
+    /// `MagebaneArmorPreventionEffect`: prevent all noncombat damage that would be dealt to attached creature
+    PreventNoncombatDamageAttachedEffect,
+    /// `ConfluxTarget`: search your library for up to one card of each listed color, reveal and put into hand
+    SearchLibraryDistinctColorsPutInHandEffect {
+        colors: Vec<Color>,
+        #[serde(default = "yes")]
+        reveal: bool,
+    },
+    /// `SerrasEmissaryEffect`: you and creatures you control have protection from the chosen card type
+    ProtectionFromChosenCardTypeControllerAndCreaturesEffect,
+    /// `BloodSunEffect`: all lands lose all abilities except mana abilities
+    LandsLoseNonManaAbilitiesEffect,
+    /// `FastingReplacementEffect`: if you would begin your draw step, you may skip that step instead and gain 2 life
+    FastingReplacementEffect,
+    /// `CantGainLifeAllEffect(Duration.WhileOnBattlefield, TargetController.ENCHANTED)`: enchanted player can't gain life
+    CantGainLifeEnchantedEffect,
+    /// `LoseHalfLifeTargetEffect`: target player loses half their life, rounded up
+    LoseHalfLifeTargetEffect,
+    /// `CloudhoofKirinEffect`: target player mills cards equal to the cast spell's mana value
+    MillTargetCastSpellMvEffect,
+    /// `LethalExploitEffect`: target creature gets -2/-2 plus -1/-1 per modified creature controlled when cast, until EOT
+    LethalExploitEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -7533,8 +7586,14 @@ pub struct ModeCount {
     /// `getModes().setMoreCondition(n, cond)`: when `more_condition` holds, max modes increases to `more_max`
     #[serde(default)]
     pub more_max: Option<usize>,
+    /// when `more_condition` holds, min modes also increases to `more_min` (`Prophetic Titan`, `Depth Defiler`)
+    #[serde(default)]
+    pub more_min: Option<usize>,
     #[serde(default)]
     pub more_condition: Option<Condition>,
+    /// `The Ruinous Wrecking Crew`: max modes is `min(modes.len(), source.cast_x)`
+    #[serde(default)]
+    pub max_x: bool,
 }
 
 impl Default for ModeCount {
@@ -7547,7 +7606,9 @@ impl Default for ModeCount {
             random: false,
             random_unless: None,
             more_max: None,
+            more_min: None,
             more_condition: None,
+            max_x: false,
         }
     }
 }
@@ -9114,6 +9175,16 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// `WitheringWispsActivatedAbility`: activated ability limited per turn to the count of battlefield permanents matching `limit_filter`
+    FilterLimitActivatedAbility {
+        effects: Vec<EffectDef>,
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        #[serde(default)]
+        rule: String,
+        limit_filter: Filter,
+    },
 }
 
 /// What a `ManaAbility` makes.
@@ -9268,6 +9339,9 @@ impl AbilityDef {
             AbilityDef::GraveyardActivatedAbility { effects, cost, targets, rule, sorcery, .. }
             | AbilityDef::CommandZoneActivatedAbility { effects, cost, targets, rule, sorcery } => {
                 Some((rule, effects, targets, cost, *sorcery))
+            }
+            AbilityDef::FilterLimitActivatedAbility { effects, cost, targets, rule, .. } => {
+                Some((rule, effects, targets, cost, false))
             }
             _ => None,
         }

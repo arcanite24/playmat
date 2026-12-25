@@ -773,6 +773,10 @@ CUSTOM = {
         'class': 'TapForManaAllTriggeredManaAbility', 'java': 'GroundchuckAndDirtbagTriggeredAbility',
         'filter': [{'p': 'type', 't': 'LAND'}, YOU], 'color': 'G',
         'rule': 'Whenever you tap a land for mana, add {G}.'},
+    'RegalBehemothTriggeredManaAbility': lambda: {
+        'class': 'TapForManaAllTriggeredManaAbility', 'java': 'RegalBehemothTriggeredManaAbility',
+        'filter': [{'p': 'type', 't': 'LAND'}, YOU], 'color': 'any', 'condition': {'c': 'you_are_monarch'},
+        'rule': "Whenever you tap a land for mana while you're the monarch, add an additional one mana of any color."},
     # "you may cast this card from your graveyard" (`MayCastFromGraveyardSourceAbility`, its own mana cost): its
     # `MayCastFromGraveyardEffect` as a static handler that works from the graveyard (Hundred-Battle Veteran)
     'MayCastFromGraveyardSourceAbility': lambda: {
@@ -1949,7 +1953,7 @@ TEXT_SETTERS = {'setText', 'withTextThatCard', 'withText', 'withShowSacText', 's
 # watchers whose bookkeeping the engine keeps (`Game::watch`, the players' turn counters): adding one to an ability
 # changes nothing the engine reads
 KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrificedWatcher', 'CardsLeftGraveyardWatcher',
-                 'ControlCombatRedundancyWatcher',
+                 'ControlCombatRedundancyWatcher', 'LaboratoryDrudgeWatcher', 'ControlledModifiedCreatureAsSpellCastWatcher',
                  'DiscardedCardWatcher', 'PlayerLostLifeWatcher', 'AttackedThisTurnWatcher', 'CrewedVehicleWatcher',
                  'CardsPutIntoGraveyardWatcher', 'CommittedCrimeWatcher', 'DamagedPlayerThisCombatWatcher',
                  'CreaturesDiedWatcher', 'ArtifactEnteredControllerWatcher', 'CreatureEnteredControllerWatcher',
@@ -2219,8 +2223,13 @@ class Translator:
                    'SavedGainedLifeValue.MUCH', 'SavedGainedLifeValue.MANY', 'TheOozeValue.instance', 'SavedDamageValue.MUCH', 'SavedDamageValue.MANY', 'SavedDamageValue.AMOUNT',
                    'SavedLifeLossValue.MUCH', 'SavedLifeLossValue.MANY', 'SavedDiscardValue.MANY', 'SavedDiscardValue.MUCH',
                    'SavedMilledValue.MUCH', 'SavedMilledValue.MANY',
-                   'VexingPuzzleboxValue.instance', 'RelicAmuletValue.instance', 'JarOfEyeballsValue.instance'):
+                   'VexingPuzzleboxValue.instance', 'RelicAmuletValue.instance', 'JarOfEyeballsValue.instance',
+                   'MoltenHydraDynamicValue.instance'):
             return {'v': 'x'}
+        if arg == 'HydraTrainerValue.instance':
+            return {'v': 'counters_on_permanents', 'counter': '', 'filter': [YOU]}
+        if arg == 'GluttonousHellkiteDynamicValue.instance':
+            return {'v': 'sacrificed_all_count', 'mult': 2}
         if arg == 'new NecropolisValue()':
             return {'v': 'exiled_cost_mana_value'}
         if (m := re.fullmatch(r'new CountersSourceCount\((CounterType\.\w+)\)', arg)) and m.group(1) in COUNTERS:
@@ -2647,6 +2656,12 @@ class Translator:
             return {'c': 'noncreature_destroyed_by_opponent_this_turn'}
         if arg == 'SummoningTrapCondition.instance':
             return {'c': 'creature_spell_countered_by_opponent_this_turn'}
+        if arg == 'KianneCorruptedMemoryOddCondition.instance':
+            return {'c': 'source_power_parity', 'odd': True}
+        if arg == 'KianneCorruptedMemoryEvenCondition.instance':
+            return {'c': 'source_power_parity', 'odd': False}
+        if arg == 'LaboratoryDrudgeCondition.instance':
+            return {'c': 'used_graveyard_this_turn'}
         if arg == 'MonumentToPerfectionCondition.instance':
             return {'c': 'value',
                     'of': {'v': 'different_names', 'filter': [
@@ -2772,6 +2787,10 @@ class Translator:
             found = [CREATURE, {'p': 'attacking'}, {'p': 'attacking_you_or_planeswalker'}]
         if arg == 'new WallOfVipersFilter()':
             found = [dict(CREATURE), {'p': 'blocking_or_blocked_by_source', 'blocking': False, 'blocked_by': True}]
+        if arg == 'new DoomCannonFilter()':
+            found = [YOU, dict(CREATURE), {'p': 'chosen_subtype', 'v': True}]
+        if arg == 'new WatchdogFilter()':
+            found = [dict(CREATURE), {'p': 'attacking'}, {'p': 'attacking_you'}]
         if found is None and re.fullmatch(r'FILTER_\w+', name):
             found = static_filters(self.subtypes).get(name)
         if found is None and (m := re.fullmatch(r'new (Filter\w+)\((.*)\)', arg, re.S)):
@@ -5343,6 +5362,9 @@ class Translator:
             if args[2].strip() == 'true':
                 out['any_player'] = True
             return out
+        if cls == 'CastAsThoughItHadFlashAllEffect' and len(args) == 2 \
+                and args[0].strip() in ('Duration.WhileOnBattlefield', 'Duration.Custom'):
+            return {'class': cls, 'filter': self.filter(args[1])}
         if cls == 'BlocksIfAbleAllEffect' and len(args) in (1, 2):
             out = {'class': cls, 'filter': self.filter(args[0])}
             if len(args) == 2:
@@ -5745,9 +5767,11 @@ class Translator:
         if cls == 'SpellsCostReductionControllerEffect' and len(args) == 2 and args[1].strip() == 'ControllerSpeedCount.instance':
             return {'class': cls, 'filter': self.filter(args[0].strip()), 'amount': 0, 'dynamic': {'v': 'speed'}}
         if cls == 'AbilitiesCostReductionControllerEffect' and len(args) in (1, 2) \
-                and args[0].strip() == 'filterMonstrosity' \
+                and args[0].strip() in ('filterMonstrosity', 'filterMeditate') \
                 and (len(args) == 1 or re.fullmatch(r'\d+', args[1].strip())):
-            return {'class': cls, 'filter': 'monstrosity', 'amount': int(args[1].strip()) if len(args) == 2 else 1}
+            return {'class': cls,
+                    'filter': 'monstrosity' if args[0].strip() == 'filterMonstrosity' else 'meditate',
+                    'amount': int(args[1].strip()) if len(args) == 2 else 1}
         # `RestrictionUntapNotMoreThanEffect` subclasses (Static Orb, Winter Orb, Winter Moon, Smoke, Stoic Angel,
         # Damping Field, Imi Statue, Mungha Wurm, Dovin Baan's emblem)
         if not args and (src := getattr(self, 'source', '') or '') \
@@ -6945,6 +6969,30 @@ class Translator:
             return {'class': 'ExtraUpkeepStepEffect', 'amount': 1, 'after_phase': False}
         if cls == 'ObekaSplitterOfSecondsEffect' and not args:
             return {'class': 'ExtraUpkeepStepEffect', 'amount': {'v': 'x'}, 'after_phase': True}
+        if cls in ('IonasBlessingEffect', 'VanguardsShieldEffect') and not args:
+            return {'class': 'CanBlockAdditionalCreatureAttachedEffect', 'amount': 1}
+        if cls == 'ChirrutImweEffect' and not args:
+            return {'class': 'CanBlockAdditionalCreatureEffect', 'amount': 2, 'duration': 'WhileOnBattlefield'}
+        if cls == 'KembasLegionEffect' and not args:
+            return {'class': 'CanBlockAdditionalCreaturePerEquipmentSourceEffect'}
+        if cls == 'AetherWebEffect' and not args:
+            return {'class': 'CanBlockAsThoughtItHadShadowAttachedEffect'}
+        if cls == 'TheWaterCrystalEffect' and not args:
+            return {'class': 'AddOpponentMillEffect', 'plus': 4}
+        if cls == 'KarlovWatchdogEffect' and not args:
+            return {'class': 'CantTurnFaceUpOpponentsYourTurnEffect'}
+        if cls == 'MagebaneArmorPreventionEffect' and not args:
+            return {'class': 'PreventNoncombatDamageAttachedEffect'}
+        if cls == 'SerrasEmissaryEffect' and not args:
+            return {'class': 'ProtectionFromChosenCardTypeControllerAndCreaturesEffect'}
+        if cls == 'BloodSunEffect' and len(args) == 1 and args[0].strip() == 'Duration.WhileOnBattlefield':
+            return {'class': 'LandsLoseNonManaAbilitiesEffect'}
+        if cls == 'FastingReplacementEffect' and not args:
+            return {'class': 'FastingReplacementEffect'}
+        if cls == 'CloudhoofKirinEffect' and not args:
+            return {'class': 'MillTargetCastSpellMvEffect'}
+        if cls == 'LethalExploitEffect' and not args:
+            return {'class': 'LethalExploitEffect'}
         if cls == 'SkipDrawStepThisTurn' and not args:
             return {'class': 'SkipDrawStepThisTurnEffect'}
         if cls == 'CantBeEquippedSourceEffect' and not args:
@@ -7308,6 +7356,8 @@ class Translator:
             return {'class': 'LoseLifeTargetEffect', 'amount': int(args[0])}
         if cls == 'CantGainLifeAllEffect' and args == ['Duration.WhileOnBattlefield', 'TargetController.OPPONENT']:
             return {'class': 'CantGainLifeOpponentsEffect'}
+        if cls == 'CantGainLifeAllEffect' and args == ['Duration.WhileOnBattlefield', 'TargetController.ENCHANTED']:
+            return {'class': 'CantGainLifeEnchantedEffect'}
         if cls == 'RemoveCounterSourceEffect' and len(args) == 1:
             return {'class': cls, 'counter': self.value('counter', args[0])}
         # "remove those counters": every counter of the kind (`removeAllCounters`)
@@ -7803,6 +7853,13 @@ class Translator:
                 sts, basic_only = sub_map[c0]
                 return {'class': 'SearchLibraryDistinctSubtypesPutInHandEffect', 'subtypes': sts,
                         'basic_only': basic_only, 'reveal': args[1] == 'true'}
+            if c0 == 'new ConfluxTarget()':
+                return {'class': 'SearchLibraryDistinctColorsPutInHandEffect',
+                        'colors': ['W', 'U', 'B', 'R', 'G'], 'reveal': args[1] == 'true'}
+        if cls == 'SearchLibraryPutInPlayEffect' and len(args) == 1 and canonical(args[0]) == 'new GaeasBalanceTarget()':
+            return {'class': 'SearchLibraryDistinctSubtypesPutInHandEffect',
+                    'subtypes': ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'],
+                    'basic_only': False, 'reveal': False, 'to_battlefield': True}
         out['filter'], out['min'], out['max'] = self.library_target(args[0])
         flags = [a == 'true' for a in args[1:]]
         if cls == 'SearchLibraryPutInPlayEffect':
@@ -10082,6 +10139,12 @@ class Translator:
             a = self.ability('new SpellCastControllerTriggeredAbility(' + ','.join(args[1:4]) + ')')
             a['set_target_pointer'] = True
             return a
+        if cls == 'SpellCastControllerTriggeredAbility' and len(args) == 5 and args[0].strip() == 'Zone.BATTLEFIELD' \
+                and args[4].strip() == 'SetTargetPointer.SPELL':
+            a = self.ability('new SpellCastControllerTriggeredAbility(' + ','.join(args[1:4]) + ')')
+            if canonical(args[1]) != 'new CloudhoofKirinEffect()':
+                a['set_target_pointer'] = True
+            return a
         # "whenever you cast a spell from exile" (`fromZone`): the spell's filter, cast from there
         if cls == 'SpellCastControllerTriggeredAbility' and len(args) == 6 and args[0].strip() == 'Zone.BATTLEFIELD' \
                 and args[4].strip() == 'SetTargetPointer.NONE' \
@@ -11845,6 +11908,114 @@ class Translator:
             a['limit_per_turn'] = 1
             a['trigger_condition'] = {'c': 'my_turn'}
             return a
+        if cls == 'GroundlingPouncerAbility' and n == 0:
+            return {
+                'class': 'LimitedTimesPerTurnActivatedAbility', 'java': cls,
+                'effects': [
+                    self.effect('new BoostSourceEffect(1, 3, Duration.EndOfTurn)'),
+                    self.effect('new GainAbilitySourceEffect(FlyingAbility.getInstance(), Duration.EndOfTurn)'),
+                ],
+                'cost': [{'class': 'ManaCost', 'cost': '{G/U}'}],
+                'limit': 1,
+                'condition': {'c': 'permanents',
+                              'filter': [dict(CREATURE), {'p': 'ability', 'a': {'class': 'FlyingAbility'}}, OPPONENT],
+                              'cmp': 'OR_GREATER', 'n': 1, 'all': True},
+                'rule': '{G/U}: {this} gets +1/+3 and gains flying until end of turn. Activate only once each turn and only if an opponent controls a creature with flying.',
+            }
+        if cls == 'MagebaneArmorAbility' and n == 0:
+            return {
+                'class': 'SimpleStaticAbility', 'java': cls,
+                'effects': [
+                    self.effect('new BoostEquippedEffect(2, 4)'),
+                    self.effect('new LoseAbilityAttachedEffect(FlyingAbility.getInstance(), AttachmentType.EQUIPMENT)'),
+                ],
+                'rule': 'Equipped creature gets +2/+4 and loses flying.',
+            }
+        if cls == 'WitheringWispsActivatedAbility' and n == 0:
+            return {
+                'class': 'FilterLimitActivatedAbility', 'java': cls,
+                'effects': [self.effect('new DamageEverythingEffect(1)')],
+                'cost': [{'class': 'ManaCost', 'cost': '{B}'}],
+                'limit_filter': [YOU, {'p': 'subtype', 's': 'Swamp'}, {'p': 'supertype', 's': 'SNOW'}],
+                'rule': '{B}: {this} deals 1 damage to each creature and each player. Activate no more times each turn than the number of snow Swamps you control.',
+            }
+        if cls == 'GreaterGargadonAbility' and n == 0:
+            return {
+                'class': 'GraveyardActivatedAbility', 'java': cls,
+                'zones': ['EXILED'],
+                'effects': [self.effect('new RemoveCounterSourceEffect(CounterType.TIME.createInstance())')],
+                'cost': [{'class': 'SacrificeTargetCost', 'filter': [YOU, {'p': 'or', 'xs': [
+                    type_pred('ARTIFACT'), dict(CREATURE), dict(LAND)]}]}],
+                'condition': {'c': 'source_counter', 'name': 'time', 'n': 1},
+                'rule': 'Sacrifice an artifact, creature, or land: Remove a time counter from {this}. Activate only if {this} is suspended.',
+            }
+        if cls == 'GrievousWoundTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'enchanted_player_dealt_damage'},
+                'effects': [{'class': 'LoseHalfLifeTargetEffect'}],
+                'optional': False,
+                'rule': 'Whenever enchanted player is dealt damage, they lose half their life, rounded up.',
+            }
+        if cls == 'PropheticTitanTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'enters'},
+                'effects': [],
+                'modes': [
+                    {'effects': [self.effect('new DamageTargetEffect(4)')],
+                     'targets': [self.target('new TargetAnyTarget()')]},
+                    {'effects': [self.effect('new LookLibraryAndPickControllerEffect(4, 1, PutCards.HAND, PutCards.BOTTOM_RANDOM)')],
+                     'targets': []},
+                ],
+                'mode_count': {'min': 1, 'max': 1, 'more_min': 2, 'more_max': 2, 'more_condition': {'c': 'delirium'}},
+                'optional': False,
+                'rule': 'Delirium - When {this} enters, choose one. If there are four or more card types among cards in your graveyard, choose both instead.',
+            }
+        if cls == 'DepthDefilerTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'cast_this'},
+                'effects': [],
+                'modes': [
+                    {'effects': [self.effect('new ReturnToHandTargetEffect()')],
+                     'targets': [self.target('new TargetCreaturePermanent()')]},
+                    {'effects': [self.effect('new DrawCardTargetEffect(2)'),
+                                 self.effect('new DiscardTargetEffect(1)')],
+                     'targets': [self.target('new TargetPlayer()')]},
+                ],
+                'mode_count': {'min': 1, 'max': 1, 'more_min': 2, 'more_max': 2, 'more_condition': {'c': 'kicked'}},
+                'optional': False,
+                'rule': 'When you cast this spell, choose one. If it was kicked, choose both instead.',
+            }
+        if cls == 'TheRuinousWreckingCrewTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'enters'},
+                'effects': [],
+                'modes': [
+                    {'effects': [self.effect('new DiscardControllerEffect(1)'),
+                                 self.effect('new DrawCardSourceControllerEffect(1)')],
+                     'targets': []},
+                    {'effects': [self.effect('new LoseLifeTargetEffect(2)')],
+                     'targets': [self.target('new TargetOpponent()')]},
+                    {'effects': [self.effect('new DestroyTargetEffect()')],
+                     'targets': [self.target('new TargetPermanent(StaticFilters.FILTER_PERMANENT_TOKEN)')]},
+                    {'effects': [self.effect('new SacrificeAllEffect(StaticFilters.FILTER_PERMANENT_CREATURE)')],
+                     'targets': []},
+                ],
+                'mode_count': {'min': 0, 'max': 4, 'max_x': True},
+                'optional': False,
+                'rule': 'When {this} enters, choose up to X:',
+            }
+        if cls == 'JediTrainingTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'creature_meditates', 'filter': [{'p': 'subtype', 's': 'Jedi'}]},
+                'effects': [self.effect('new ScryEffect(1, false)')],
+                'optional': False,
+                'rule': 'Whenever a Jedi creature you control meditates, scry 1.',
+            }
         if cls == 'CollectEvidenceTriggeredAbility' and n in (1, 2):
             return out({'e': 'collect_evidence'}, args[0], n == 2 and flag(args[1]))
         if cls == 'ForageTriggeredAbility' and n == 1:
@@ -15999,7 +16170,7 @@ def ability_statement(t, st, added):
             added.append(a)
             return True
         # exert: the static ability, then its "when you do" trigger
-        if (e := re.fullmatch(r'new ExertAbility\((\w+|new BecomesExertSourceTriggeredAbility\(.*\))(?:,\s*(true|false))?\)', ','.join(args).strip(), re.S)):
+        if (e := re.fullmatch(r'new ExertAbility\((\w+|new BecomesExertSourceTriggeredAbility\(.*\))(?:,\s*(true|false))?\)(?:\.addHint\(.*\))?', ','.join(args).strip(), re.S)):
             # (`true`: only if it hasn't been exerted this turn, Combat Celebrant)
             added.append({'class': 'ExertOnceAbility', 'java': 'ExertAbility'} if e.group(2) == 'true'
                          else {'class': 'ExertAbility'})
