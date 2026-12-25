@@ -23977,9 +23977,9 @@ fn apply_each_effect(
                 }
             }
             EffectDef::UnlessPaysDelayedEffect { cost, effect, step, affected_player_step, rule } => {
-                let target_seat = legal.first().and_then(|ts| ts.first()).and_then(|t| match t {
-                    Target::Player(p) => Some(*p),
-                    Target::Obj(o) => Some(game.obj(*o).controller),
+                let target_seat = legal.first().and_then(|ts| ts.first()).map(|t| match t {
+                    Target::Player(p) => *p,
+                    Target::Obj(o) => game.obj(*o).controller,
                 });
                 let delayed_eff = EffectDef::DoUnlessControllerPaysEffect {
                     effect: effect.clone(),
