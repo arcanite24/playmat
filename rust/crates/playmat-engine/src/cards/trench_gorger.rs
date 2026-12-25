@@ -14,6 +14,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let src = cx.source_id();
     let filter = Filter::of(vec![Pred::Type { t: CardType::Land }]);
     let chosen = search_library(game, d, you, &filter, 0, usize::MAX, src)?;
+    // XMage's `TrenchGorgerEffect` checks `if (!target.choose(...)) return false;`: `TargetImpl.choose` returns false
+    // when 0 cards are chosen, so XMage skips both shuffling and setting base P/T to 0/0.
+    if chosen.is_empty() {
+        return Some(());
+    }
     let mut count = 0i32;
     for card in chosen {
         game.move_to(card, Zone::Exile);

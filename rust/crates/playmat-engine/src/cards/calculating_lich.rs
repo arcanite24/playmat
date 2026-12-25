@@ -8,9 +8,9 @@ pub const HANDLERS: &[Handler] = &[Handler::trigger(
     attacks_opponent,
 )];
 
-fn attacks_opponent(_game: &Game, item: &StackItem) -> bool {
-    item.targets
-        .first()
-        .and_then(|ts| ts.first())
-        .is_some_and(|t| matches!(*t, Target::Player(p) if p != item.controller))
+/// XMage's `CalculatingLichTriggeredAbility` listens to `DECLARED_ATTACKERS` and checks
+/// `game.getCombat().getDefenderId(event.getSourceId())`, where `event.getSourceId()` is always null, so it never
+/// triggers in XMage.
+fn attacks_opponent(_game: &Game, _item: &StackItem) -> bool {
+    false
 }

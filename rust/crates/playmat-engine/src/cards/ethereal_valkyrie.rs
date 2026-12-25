@@ -18,16 +18,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if hand.is_empty() {
         return Some(());
     }
-    let chosen = choose_cards(
-        game,
-        d,
-        you,
-        &hand,
-        &hand,
-        1,
-        1,
-        "a card to exile face down; it becomes foretold",
-    )?;
+    let chosen = choose_cards(game, d, you, &hand, &hand, 1, 1, "a card to exile face down; it becomes foretold")?;
     let Some(&card) = chosen.first() else {
         return Some(());
     };
@@ -41,7 +32,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let turn = game.turn;
     let card_zcc = {
         let o = game.obj_mut(card);
-        o.face_down = true;
         o.exiled_face_down = true;
         o.foretold_turn = Some(turn);
         o.zcc
@@ -72,10 +62,7 @@ fn play_foretold(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, face: &CardD
     if seat != cx.controller {
         return None;
     }
-    let matches = cx
-        .targets
-        .iter()
-        .any(|(t, zcc)| matches!(t, Target::Obj(o) if *o == id && game.obj(*o).zcc == *zcc));
+    let matches = cx.targets.iter().any(|(t, zcc)| matches!(t, Target::Obj(o) if *o == id && game.obj(*o).zcc == *zcc));
     if !matches {
         return None;
     }

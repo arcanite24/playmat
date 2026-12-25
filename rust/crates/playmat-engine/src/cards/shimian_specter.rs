@@ -21,57 +21,70 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if nonlands.is_empty() {
         return Some(());
     }
-    let chosen = choose_cards(game, d, you, &hand, &nonlands, 1, 1, "nonland card")?;
+    let rule = item_rule(game, cx.item);
+    let chosen = choose_cards(game, d, you, &hand, &nonlands, 1, 1, &rule)?;
     let Some(&picked) = chosen.first() else {
         return Some(());
     };
     let card_name = game.obj(picked).name().to_string();
-    let gy_matches: Vec<ObjId> = game
-        .player(target_player)
-        .graveyard
-        .iter()
-        .copied()
-        .filter(|&id| game.obj(id).name() == card_name)
-        .collect();
+
+    // Matches `SearchTargetGraveyardHandLibraryForCardNameAndExileEffect.applySearchAndExile`:
+    // - Graveyard: only prompts when matching cards exist (required count = gy_count).
+    // - Hand and Library: prompt whenever the zone is non-empty, even with 0 matches (min = 0).
+    let choose_or_empty = |game: &mut Game,
+                           d: &mut dyn Decider,
+                           shown: &[ObjId],
+                           matched: &[ObjId],
+                           prompt: &str|
+     -> Option<Vec<ObjId>> {
+        if shown.is_empty() {
+            return Some(Vec::new());
+        }
+        if !matched.is_empty() {
+            return choose_cards(game, d, you, shown, matched, 0, matched.len(), prompt);
+        }
+        loop {
+            match ask(game, d, you, &Query::Cards { objs: Vec::new(), required: false }) {
+                Answer::Stop => return None,
+                Answer::Obj(_) | Answer::Player(_) | Answer::Unknown => {}
+                _ => return Some(Vec::new()),
+            }
+            if d.stopped() {
+                return None;
+            }
+        }
+    };
+
+    let gy = game.player(target_player).graveyard.clone();
+    let gy_matches: Vec<ObjId> = gy.iter().copied().filter(|&id| game.obj(id).name() == card_name).collect();
     let gy_count = gy_matches.len();
-    let gy_chosen = if gy_count == 0 {
-        Vec::new()
-    } else {
-        choose_cards_rounds(game, d, you, &gy_matches, gy_count, gy_count)?
-    };
-    for c in gy_chosen {
-        game.move_to(c, Zone::Exile);
+    if gy_count > 0 {
+        let gy_chosen = choose_cards(game, d, you, &gy, &gy_matches, gy_count, gy_count, &rule)?;
+        for c in gy_chosen {
+            game.move_to(c, Zone::Exile);
+        }
     }
-    let hand_matches: Vec<ObjId> = game
-        .player(target_player)
-        .hand
-        .iter()
-        .copied()
-        .filter(|&id| game.obj(id).name() == card_name)
-        .collect();
-    let hand_chosen = if hand_matches.is_empty() {
-        Vec::new()
-    } else {
-        choose_cards_rounds(game, d, you, &hand_matches, 0, hand_matches.len())?
-    };
+
+    let cur_hand = game.player(target_player).hand.clone();
+    let hand_matches: Vec<ObjId> = cur_hand.iter().copied().filter(|&id| game.obj(id).name() == card_name).collect();
+    let hand_chosen = choose_or_empty(game, d, &cur_hand, &hand_matches, &rule)?;
     for c in hand_chosen {
         game.move_to(c, Zone::Exile);
     }
-    let lib_matches: Vec<ObjId> = if cards::cant_search_library(game, you, target_player, cx.source_id()) {
-        Vec::new()
-    } else {
+
+    let lib = game.player(target_player).library.clone();
+    if !lib.is_empty() && !cards::cant_search_library(game, you, target_player, cx.source_id()) {
         let limit = cards::search_limit(game, you, target_player);
-        let lib = &game.player(target_player).library;
         let len = limit.map_or(lib.len(), |n| n.min(lib.len()));
-        lib[..len].iter().copied().filter(|&id| game.obj(id).name() == card_name).collect()
-    };
-    let lib_chosen = if lib_matches.is_empty() {
-        Vec::new()
-    } else {
-        choose_cards_rounds(game, d, you, &lib_matches, 0, lib_matches.len())?
-    };
-    for c in lib_chosen {
-        game.move_to(c, Zone::Exile);
+        let mut shown = lib[..len].to_vec();
+        shown.sort_by(|a, b| game.obj(*a).name().cmp(game.obj(*b).name()));
+        let lib_matches: Vec<ObjId> = shown.iter().copied().filter(|&id| game.obj(id).name() == card_name).collect();
+        game.searching = Some((shown.clone(), Vec::new()));
+        let lib_chosen = choose_or_empty(game, d, &shown, &lib_matches, &rule);
+        game.searching = None;
+        for c in lib_chosen? {
+            game.move_to(c, Zone::Exile);
+        }
     }
     let mut library = std::mem::take(&mut game.player_mut(target_player).library);
     game.rng.shuffle(&mut library);

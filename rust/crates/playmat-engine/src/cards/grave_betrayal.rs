@@ -31,7 +31,8 @@ fn schedule_return(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Optio
         serde_json::from_value(serde_json::json!({"class": "CardEffect", "handler": RETURN_HANDLER})).ok()?;
     let e = EffectDef::CreateNextEndStepDelayedEffect {
         effects: vec![return_effect],
-        rule: "At the beginning of the next end step, return the creature to the battlefield under your control with \
+        // XMage's `GraveBetrayalEffect.staticText` starts with a leading space, yielding two spaces after the comma.
+        rule: "At the beginning of the next end step,  return the creature to the battlefield under your control with \
                an additional +1/+1 counter. That creature is a black Zombie in addition to its other colors and types."
             .into(),
         fixed_targets: true,

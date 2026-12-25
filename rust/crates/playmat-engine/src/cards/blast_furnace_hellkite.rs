@@ -3,11 +3,10 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::predicate(
-    "BlastFurnaceHellkite.BlastFurnaceHellkitePredicate",
-    attacking_opponent,
-)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::predicate("BlastFurnaceHellkite.BlastFurnaceHellkitePredicate", attacking_opponent)];
 
 fn attacking_opponent(game: &Game, you: Seat, _source: Option<ObjId>, id: ObjId) -> bool {
-    game.obj(id).attacking.is_some_and(|def| def != you)
+    let o = game.obj(id);
+    o.attacking_pw.is_none() && o.attacking.is_some_and(|def| def != you)
 }

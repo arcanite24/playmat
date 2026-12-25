@@ -18,12 +18,8 @@ pub const HANDLERS: &[Handler] = &[
         is_your_upkeep,
     ),
     Handler::as_though(PLAY_HANDLER, AsThough::Play(play_exiled)),
-    Handler::continuous(
-        "ThreeWishes.ThreeWishesLookAtCardEffect",
-        never_affects,
-        Layer::Ability(no_abilities),
-    )
-    .in_any_zone(),
+    Handler::continuous("ThreeWishes.ThreeWishesLookAtCardEffect", never_affects, Layer::Ability(no_abilities))
+        .in_any_zone(),
 ];
 
 fn exile_top_three(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -36,7 +32,6 @@ fn exile_top_three(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Opti
         if game.obj(card).zone == Zone::Exile {
             let zcc = {
                 let o = game.obj_mut(card);
-                o.face_down = true;
                 o.exiled_face_down = true;
                 o.exiled_with = Some((src, src_zcc));
                 o.zcc
@@ -97,9 +92,7 @@ fn play_exiled(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, _face: &CardDe
     if seat != cx.controller || game.obj(id).zone != Zone::Exile {
         return None;
     }
-    (0..cx.targets.len())
-        .any(|i| cx.target_obj(game, i) == Some(id))
-        .then(PlayWay::default)
+    (0..cx.targets.len()).any(|i| cx.target_obj(game, i) == Some(id)).then(PlayWay::default)
 }
 
 fn is_your_upkeep(game: &Game, item: &StackItem) -> bool {
