@@ -2090,6 +2090,16 @@ pub enum Trigger {
     OpponentPutsCountersOnOwnCreature,
     /// `ParnesseTheSubtleBrushCopySpellTriggeredAbility`: whenever you copy a spell
     YouCopySpell,
+    /// `MistbindCliqueAbility`: when a permanent is championed with `{this}`
+    ChampionedSource,
+    /// `SatoruUmezawaTriggeredAbility`: whenever you activate a ninjutsu ability
+    YouActivateNinjutsu,
+    /// `KalamaxTheStormsireSpellCastAbility`: whenever you cast your first instant spell each turn while `{this}` is tapped
+    KalamaxFirstInstant,
+    /// `KalamaxTheStormsireCopyTriggeredAbility`: whenever you copy an instant spell
+    YouCopyInstantSpell,
+    /// `ImodaneThePyrohammerTriggeredAbility`: whenever an instant/sorcery you control targeting only a single creature deals damage to it
+    ImodaneSingleCreatureSpellDamage,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -3335,6 +3345,8 @@ pub enum CostDef {
     SacrificeXManaValueCost {
         filter: Filter,
     },
+    /// `JaradGolgariLichLordTarget`: sacrifice a Swamp and a Forest
+    SacrificeSwampAndForestCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -3702,6 +3714,8 @@ pub enum Value {
     PlayersDealtCombatDamageThisTurn,
     /// `SeizeTheStormValue`: instant/sorcery cards in your graveyard plus flashback cards you own in exile
     SeizeTheStorm,
+    /// `WolfOfDevilsBreachDiscardCostCardConvertedManaCount`: mana value of card discarded to pay the cost
+    DiscardedCostManaValue,
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -5568,6 +5582,10 @@ pub enum EffectDef {
     },
     /// tap every permanent of the filter
     TapAllEffect {
+        filter: Filter,
+    },
+    /// tap every permanent of `filter` controlled by target player (`Mistbind Clique`)
+    TapAllTargetPlayerControlsEffect {
         filter: Filter,
     },
     /// an overloaded spell's target effect (`OverloadedEffect`): once, on every permanent of the target's filter
@@ -8186,6 +8204,50 @@ pub enum EffectDef {
     GatherSpecimensEffect,
     /// `Foggy Swamp Visions`: exile target creature cards from graveyards, create token copy of each, sacrifice at next your end step
     FoggySwampVisionsEffect,
+    /// `DroughtAdditionalCostEffect`: spells (`spells=true`) or activated abilities (`spells=false`) cost additional Sacrifice a Swamp per `{B}`
+    DroughtAdditionalCostEffect {
+        spells: bool,
+    },
+    /// `BrutalSuppressionAdditionalCostEffect`: activated abilities of nontoken Rebels cost an additional Sacrifice a land
+    BrutalSuppressionAdditionalCostEffect,
+    /// `ClashTargetEffect`: clash with target player (`Marvo, Deep Operative`)
+    ClashTargetEffect,
+    /// `GuileReplacementEffect`: if a spell or ability you control would counter a spell, exile it and you may cast it free
+    GuileReplacementEffect,
+    /// `InallaArchmageRitualistEffect`: create a hasty token copy of the entering Wizard, exile it at beginning of next end step
+    InallaArchmageRitualistEffect,
+    /// `TheNecrobloomDredgeEffect`: land cards in your graveyard have dredge 2
+    TheNecrobloomDredgeEffect,
+    /// `SatoruUmezawaEffect`: creature cards in your hand have ninjutsu `cost`
+    GrantNinjutsuHandEffect {
+        cost: String,
+    },
+    /// `FalseDawnManaAddEffect`: until EOT, colored mana you add becomes white instead
+    FalseDawnManaAddEffect,
+    /// `FalseDawnManaSpendEffect`: until EOT, you may spend white mana as though it were mana of any color
+    FalseDawnManaSpendEffect,
+    /// `LibraryOfLengEffect`: if an effect causes you to discard a card, you may put it on top of your library instead
+    LibraryOfLengEffect,
+    /// `NephaliaAcademyEffect`: if a spell or ability an opponent controls causes you to discard a card, may reveal and put on top of library
+    NephaliaAcademyEffect,
+    /// `StorageMatrixRestrictionEffect`: while untapped, active player chooses artifact, creature, or land during untap step
+    StorageMatrixRestrictionEffect,
+    /// `DynaheirInvokerAdeptHasteEffect`: you may activate abilities of other creatures you control as though they had haste
+    DynaheirHasteEffect,
+    /// `DynaheirInvokerAdeptTriggeredAbility`: next nonmana activated ability with 4+ mana spent this turn is copied
+    DynaheirDelayedEffect,
+    /// `BumiUnleashedEffect`: after this phase, an additional combat phase where only land creatures can attack
+    BumiUnleashedEffect,
+    /// `LastNightTogetherEffect`: if in main phase, additional combat phase where only target creatures can attack
+    LastNightTogetherEffect,
+    /// `RepeatedReverberationTriggeredAbility`: next instant/sorcery cast or loyalty ability activated this turn is copied twice
+    RepeatedReverberationDelayedEffect,
+    /// `DralnusPetEffect`: enters with X +1/+1 counters where X is the discarded creature card's mana value
+    DralnusPetEffect,
+    /// `ExplosiveSingularityCostReductionEffect`: costs {1} less for each creature tapped with `TapVariableTargetCost`
+    ExplosiveSingularityCostReductionEffect,
+    /// `HierophantBioTitanCostReductionEffect`: costs {2} less for each counter removed with `RemoveVariableCountersTargetCost`
+    HierophantBioTitanCostReductionEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9334,6 +9396,8 @@ pub enum AbilityDef {
     MustBeBlockedIfAbleAbility,
     HasteAbility,
     VigilanceAbility,
+    /// `JohanVigilanceAbility`: attacking doesn't cause this creature to tap
+    JohanVigilanceAbility,
     /// "You may choose not to untap {this} during your untap step" (`SkipUntapOptionalAbility`)
     SkipUntapOptionalAbility,
     TrampleAbility,

@@ -35,7 +35,7 @@ BASIC_LANDS = {
 
 # abilities used as X.getInstance() or new X() with no arguments
 KEYWORDS = {
-    'FlyingAbility', 'ReachAbility', 'HasteAbility', 'VigilanceAbility', 'TrampleAbility', 'FirstStrikeAbility',
+    'FlyingAbility', 'ReachAbility', 'HasteAbility', 'VigilanceAbility', 'JohanVigilanceAbility', 'TrampleAbility', 'FirstStrikeAbility',
     'TrampleOverPlaneswalkersAbility',
     'CantBeCounteredSourceAbility', 'DoubleStrikeAbility', 'LifelinkAbility', 'DeathtouchAbility', 'DefenderAbility', 'MenaceAbility', 'FlashAbility', 'ReboundAbility', 'ParadigmAbility', 'ImproviseAbility', 'DevoidAbility',
     'HexproofAbility', 'ShroudAbility', 'IndestructibleAbility', 'WhiteManaAbility', 'BlueManaAbility', 'BlackManaAbility',
@@ -103,7 +103,7 @@ EFFECTS = {
     'SacrificeSourceEffect': [],
     'DoIfCostPaid': [('effect', 'effect'), ('cost', 'cost')],
     'GainAbilityControllerEffect': [('ability', 'ability'), (None, 'while_on_battlefield')],
-    'GainAbilityControlledEffect': [('ability', 'ability'), ('duration', 'duration'), ('filter', 'filter'),
+    'GainAbilityControlledEffect': [('ability', 'ability'), ('duration', 'duration_eoc'), ('filter', 'filter'),
                                     ('exclude_source', 'bool')],
     'GainAbilityTargetEffect': [('ability', 'ability'), ('duration', 'duration')],
     'GainAbilitySourceEffect': [('ability', 'ability'), ('duration', 'duration_eoc')],
@@ -2245,6 +2245,8 @@ class Translator:
             return {'v': 'players_dealt_combat_damage_this_turn'}
         if arg == 'SeizeTheStormValue.instance':
             return {'v': 'seize_the_storm'}
+        if arg == 'new WolfOfDevilsBreachDiscardCostCardConvertedManaCount()':
+            return {'v': 'discarded_cost_mana_value'}
         if (m := re.fullmatch(r'new GreatestAmongPermanentsValue\((?:GreatestAmongPermanentsValue\.)?Quality\.(ManaValue|Power|Toughness),(.*)\)', arg)):
             v = {'ManaValue': 'greatest_mana_value', 'Power': 'greatest_power', 'Toughness': 'greatest_toughness'}
             return {'v': v[m.group(1)], 'filter': self.filter(m.group(2))}
@@ -3194,6 +3196,8 @@ class Translator:
             return {'class': 'SacrificeXManaValueCost', 'filter': self.filter(m.group(1))}
         if canonical(expr) == 'new BackFromTheBrinkCost()':
             return {'class': 'BackFromTheBrinkCost'}
+        if canonical(expr) == 'new SacrificeTargetCost(new JaradGolgariLichLordTarget())':
+            return {'class': 'SacrificeSwampAndForestCost'}
         if canonical(expr) == 'new LiquidFireAdditionalCost()':
             return {'class': 'ChooseNumberAdditionalCost', 'min': 0, 'max': 5}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
@@ -6739,6 +6743,10 @@ class Translator:
                 return {'class': 'GazeOfPainCreateDelayedEffect'}
             if c0 == 'new GlyphOfLifeTriggeredAbility()':
                 return {'class': 'GlyphOfLifeCreateDelayedEffect'}
+            if c0 == 'new DynaheirInvokerAdeptTriggeredAbility()':
+                return {'class': 'DynaheirDelayedEffect'}
+            if c0 == 'new RepeatedReverberationTriggeredAbility()':
+                return {'class': 'RepeatedReverberationDelayedEffect'}
             if c0 == 'new AtTheBeginOfNextEndStepDelayedTriggeredAbility(new SirensCallDestroyEffect())':
                 return {'class': 'CreateNextEndStepDelayedEffect',
                         'effects': [{'class': 'SirensCallDestroyEffect'}],
@@ -7611,6 +7619,42 @@ class Translator:
             return {'class': 'GatherSpecimensEffect'}
         if cls == 'FoggySwampVisionsEffect' and not args:
             return {'class': 'FoggySwampVisionsEffect'}
+        if cls == 'DroughtAdditionalCostEffect' and len(args) == 1 and args[0].strip() in ('true', 'false'):
+            return {'class': 'DroughtAdditionalCostEffect', 'spells': args[0].strip() == 'true'}
+        if cls == 'BrutalSuppressionAdditionalCostEffect' and not args:
+            return {'class': 'BrutalSuppressionAdditionalCostEffect'}
+        if cls == 'ClashTargetEffect' and not args:
+            return {'class': 'ClashTargetEffect'}
+        if cls == 'GuileReplacementEffect' and not args:
+            return {'class': 'GuileReplacementEffect'}
+        if cls == 'InallaArchmageRitualistEffect' and not args:
+            return {'class': 'InallaArchmageRitualistEffect'}
+        if cls == 'TheNecrobloomDredgeEffect' and not args:
+            return {'class': 'TheNecrobloomDredgeEffect'}
+        if cls == 'SatoruUmezawaEffect' and not args:
+            return {'class': 'GrantNinjutsuHandEffect', 'cost': '{2}{U}{B}'}
+        if cls == 'FalseDawnManaAddEffect' and not args:
+            return {'class': 'FalseDawnManaAddEffect'}
+        if cls == 'FalseDawnManaSpendEffect' and not args:
+            return {'class': 'FalseDawnManaSpendEffect'}
+        if cls == 'LibraryOfLengEffect' and not args:
+            return {'class': 'LibraryOfLengEffect'}
+        if cls == 'NephaliaAcademyEffect' and not args:
+            return {'class': 'NephaliaAcademyEffect'}
+        if cls == 'StorageMatrixRestrictionEffect' and not args:
+            return {'class': 'StorageMatrixRestrictionEffect'}
+        if cls == 'DynaheirInvokerAdeptHasteEffect' and not args:
+            return {'class': 'DynaheirHasteEffect'}
+        if cls == 'BumiUnleashedEffect' and not args:
+            return {'class': 'BumiUnleashedEffect'}
+        if cls == 'LastNightTogetherEffect' and not args:
+            return {'class': 'LastNightTogetherEffect'}
+        if cls == 'DralnusPetEffect' and not args:
+            return {'class': 'DralnusPetEffect'}
+        if cls == 'ExplosiveSingularityCostReductionEffect' and not args:
+            return {'class': 'ExplosiveSingularityCostReductionEffect'}
+        if cls == 'HierophantBioTitanCostReductionEffect' and not args:
+            return {'class': 'HierophantBioTitanCostReductionEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -7935,6 +7979,8 @@ class Translator:
             return gains('GainAbilitySourceEffect', {'class': 'CantBeBlockedSourceAbility'})
         if cls == 'CantAttackSourceEffect' and args == ['Duration.WhileOnBattlefield']:
             return gains('GainAbilitySourceEffect', {'class': 'CantAttackAbility'})
+        if cls == 'CantAttackSourceEffect' and args == ['Duration.EndOfCombat']:
+            return {'class': 'GainAbilitySourceEffect', 'ability': {'class': 'CantAttackAbility'}, 'duration': 'EndOfCombat'}
         # "this creature can block only creatures with flying" (a static, Faerie tokens)
         if cls == 'CanBlockOnlyFlyingEffect' and args == ['Duration.WhileOnBattlefield']:
             return gains('GainAbilitySourceEffect', {'class': 'CanBlockOnlyFlyingAbility'})
@@ -10789,7 +10835,7 @@ class Translator:
                 self.trigger_zone = None
             a['on']['graveyard'] = True
             return a
-        if cls == 'EntersBattlefieldAllTriggeredAbility' and len(args) == 5 and args[0].strip() in ('Zone.BATTLEFIELD', 'Zone.GRAVEYARD') \
+        if cls == 'EntersBattlefieldAllTriggeredAbility' and len(args) == 5 and args[0].strip() in ('Zone.BATTLEFIELD', 'Zone.GRAVEYARD', 'Zone.ALL') \
                 and args[4].strip() in ('SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER', 'SetTargetPointer.NONE') \
                 and args[3].strip() in ('true', 'false'):
             a = triggered({'class': cls, 'effects': [self.effect(args[1])], 'filter': self.filter(args[2]),
@@ -14154,6 +14200,44 @@ class Translator:
                     'targets': [{'class': 'TargetFilteredPlayer', 'min': 0, 'max': 1, 'kind': 'opponent'}],
                     'optional': False,
                     'rule': 'Whenever you copy a spell, up to one target opponent may also copy that spell. They may choose new targets for that copy.'}
+        if cls == 'MistbindCliqueAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'championed_source'},
+                    'effects': [{'class': 'TapAllTargetPlayerControlsEffect', 'filter': [LAND]}],
+                    'targets': [{'class': 'TargetPlayer'}],
+                    'optional': False,
+                    'rule': 'When a Faerie is championed with {this}, tap all lands target player controls.'}
+        if cls == 'MarvoDeepOperativeTriggeredAbility' and n == 1:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'clashed', 'only_won': True},
+                    'effects': [self.effect(args[0])],
+                    'optional': False,
+                    'rule': 'Whenever you win a clash, draw a card. Then you may cast a spell from your hand with mana value 8 or less without paying its mana cost.'}
+        if cls == 'SatoruUmezawaTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'you_activate_ninjutsu'},
+                    'effects': [{'class': 'LookLibraryAndPickControllerEffect', 'look': 3, 'pick': 1,
+                                 'filter': [], 'picked': 'HAND', 'looked': 'BOTTOM_ANY'}],
+                    'optional': False, 'once_each_turn': True,
+                    'rule': 'Whenever you activate a ninjutsu ability, look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order. This ability triggers only once each turn.'}
+        if cls == 'KalamaxTheStormsireSpellCastAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'kalamax_first_instant'},
+                    'effects': [{'class': 'CopyTargetSpellEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever you cast your first instant spell each turn, if {this} is tapped, copy that spell. You may choose new targets for the copy.'}
+        if cls == 'KalamaxTheStormsireCopyTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'you_copy_instant_spell'},
+                    'effects': [self.effect('new AddCountersSourceEffect(CounterType.P1P1.createInstance())')],
+                    'optional': False,
+                    'rule': 'Whenever you copy an instant spell, put a +1/+1 counter on {this}.'}
+        if cls == 'ImodaneThePyrohammerTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'imodane_single_creature_spell_damage'},
+                    'effects': [{'class': 'DamagePlayersEffect', 'amount': {'v': 'x'}, 'controller': 'OPPONENT'}],
+                    'optional': False,
+                    'rule': 'Whenever an instant or sorcery spell you control that targets only a single creature deals damage to that creature, {this} deals that much damage to each opponent.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -15378,7 +15462,7 @@ def copies_spells_only(card):
                     mark_abilities(x['effects'])
             # a spell or an ability (`TargetStackObject`): the engine copies whichever it is
             if x.get('class') == 'CreateNextSpellDelayedEffect' or on.get('e') in (
-                    'creature_targeted_by_backup', 'ashnod_activated_sacrifice'):
+                    'creature_targeted_by_backup', 'ashnod_activated_sacrifice', 'kalamax_first_instant'):
                 spell_trigger = True
             if len(targets) == 1 and targets[0].get('class') == 'TargetStackObject':
                 mark_abilities(x['effects'])
@@ -16934,7 +17018,7 @@ def ability_statement(t, st, added):
     if re.fullmatch(r'(?:Ability|AlternativeCostSourceAbility|SimpleStaticAbility|SimpleActivatedAbility|ActivatedAbility|TriggeredAbility|StaticAbility|ContinuousEffect|OneShotEffect|Effect|Cost|Target|TargetPermanent|TargetPlayer|TargetCard|TargetCardInHand|TargetCardInGraveyard) \w+', st):
         return True
     # `Costs<Cost> costs = new CostsImpl<>()` + `costs.add(...)`: a local composite cost
-    m = re.fullmatch(r'Costs(?:Impl)?<Cost> (\w+)=new CostsImpl(?:<>)?\(\)(?:\.setText\("[^"]*"\))?', st)
+    m = re.fullmatch(r'Costs(?:Impl)?(?:<Cost>)? (\w+)=new CostsImpl(?:<>)?\(\)(?:\.setText\("[^"]*"\))?', st)
     if m:
         t.vars[m.group(1)] = {'class': 'CompositeCost', 'costs': []}
         return True

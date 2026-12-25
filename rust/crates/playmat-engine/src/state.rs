@@ -279,6 +279,8 @@ pub struct Obj {
     pub kicked: bool,
     /// specific kicker mana cost strings paid as it was cast (e.g. `["{B}", "{R}"]`)
     pub kicked_costs: Vec<String>,
+    /// mana value of creature card discarded for kicker cost (`Dralnu's Pet`)
+    pub kicked_discard_mv: i32,
     /// it entered the battlefield by resolving as a spell
     pub cast: bool,
     /// `cast` as it last left the battlefield (an ability of it that resolves later looks back)
@@ -1073,6 +1075,10 @@ pub struct StackItem {
     pub spent_colors: u8,
     /// counter name carried by a counter-added trigger (`Bold Plagiarist`)
     pub counter_name: Option<String>,
+    /// mana value of card discarded as part of a cost (`Wolf of Devil's Breach`, `Dralnu's Pet`)
+    pub discarded_cost_mv: i32,
+    /// single creature target of an instant/sorcery spell (`Imodane, the Pyrohammer`)
+    pub single_creature_target: Option<(ObjId, u32)>,
 }
 
 /// An ability a resolved effect gave one object.
@@ -1186,6 +1192,7 @@ impl StackItem {
             ability: None,
             kicked: false,
             kicked_costs: Vec::new(),
+            kicked_discard_mv: 0,
             buyback: false,
             lki_power: None,
             lki_toughness: None,
@@ -1224,6 +1231,8 @@ impl StackItem {
             source_transform_count: None,
             spent_colors: 0,
             counter_name: None,
+            discarded_cost_mv: 0,
+            single_creature_target: None,
             damaged_player: None,
         }
     }
@@ -1691,6 +1700,18 @@ pub struct Game {
     pub glyph_of_life_eot: Vec<(ObjId, u32, ObjId, Seat)>,
     /// `GatherSpecimensReplacementEffect`: controllers taking creatures entering under opponents' control this turn
     pub gather_specimens_eot: Vec<Seat>,
+    /// `FalseDawnManaAddEffect`: seats whose colored mana additions become white until EOT
+    pub false_dawn_add_eot: Vec<Seat>,
+    /// `FalseDawnManaSpendEffect`: seats that can spend white mana as any color until EOT
+    pub false_dawn_spend_eot: Vec<Seat>,
+    /// `DynaheirInvokerAdeptTriggeredAbility`: `(source, zcc, controller)` next 4+-mana activated ability copied this turn
+    pub dynaheir_eot: Vec<(ObjId, u32, Seat)>,
+    /// `RepeatedReverberationTriggeredAbility`: `(source, zcc, controller)` next instant/sorcery/loyalty copied twice this turn
+    pub repeated_reverb_eot: Vec<(ObjId, u32, Seat)>,
+    /// queued extra-combat attacker restrictions (`Bumi, Unleashed` = None -> land creatures only; `Last Night Together` = Some(objs))
+    pub pending_combat_restrictions: Vec<Option<Vec<(ObjId, u32)>>>,
+    /// active combat attacker restriction (`Some(None)` = land creatures only; `Some(Some(objs))` = only those objs)
+    pub active_combat_restriction: Option<Option<Vec<(ObjId, u32)>>>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2171,6 +2192,8 @@ pub struct TurnWatch {
     pub cast_face_down_creature: Vec<Seat>,
     /// `SilumgarScavengerExploitedWatcher`: `(creature, zcc)` exploited this turn
     pub exploited_creatures: Vec<(ObjId, u32)>,
+    /// `Kalamax`: instant spells cast this turn, one entry per cast
+    pub instants_cast: Vec<Seat>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2566,6 +2589,12 @@ impl Game {
             gaze_of_pain_eot: Vec::new(),
             glyph_of_life_eot: Vec::new(),
             gather_specimens_eot: Vec::new(),
+            false_dawn_add_eot: Vec::new(),
+            false_dawn_spend_eot: Vec::new(),
+            dynaheir_eot: Vec::new(),
+            repeated_reverb_eot: Vec::new(),
+            pending_combat_restrictions: Vec::new(),
+            active_combat_restriction: None,
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3095,6 +3124,7 @@ impl Game {
             loyalty_used: 0,
             kicked: false,
             kicked_costs: Vec::new(),
+            kicked_discard_mv: 0,
             cast: false,
             cast_lki: false,
             suspected_lki: false,
@@ -4568,6 +4598,18 @@ impl Game {
                     for a in &s.def.abilities {
                         let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
                         for e in effects {
+                            if let EffectDef::GrantNinjutsuHandEffect { cost } = e {
+                                if s.controller == o.owner && o.def.is(CardType::Creature) {
+                                    out.push(AbilityDef::NinjutsuAbility {
+                                        effects: vec![EffectDef::NinjutsuEffect],
+                                        cost: vec![
+                                            crate::card::CostDef::ManaCost { cost: cost.clone() },
+                                            crate::card::CostDef::ReturnAttackerToHandTargetCost,
+                                        ],
+                                        rule: format!("Ninjutsu {cost}"),
+                                    });
+                                }
+                            }
                             if let EffectDef::GrantCyclingInHandEffect {
                                 filter,
                                 cost,
@@ -6657,6 +6699,7 @@ impl Game {
                         .count() as i32;
                     gy + ex
                 }
+                Value::DiscardedCostManaValue => self.resolving_item.as_ref().map_or(0, |i| i.discarded_cost_mv),
                 Value::Devotion { c, c2 } => {
                     let base: i32 = self
                         .battlefield
