@@ -2209,8 +2209,7 @@ fn draw_one_d<'a>(game: &mut Game, mut d: Option<&mut (dyn Decider + 'a)>, seat:
                     game.player_mut(seat).drawn_in_draw_step += 1;
                 }
                 game.move_to(id, Zone::Hand);
-                let drawn_zcc = game.obj(id).zcc;
-                game.watch.drawn_cards.push((id, drawn_zcc));
+                game.watch.drawn_cards.push(id);
                 game.record(GameEvent {
                     target: Some(Target::Obj(id)),
                     player: Some(seat),
@@ -12689,7 +12688,7 @@ fn pay_cost_att(
             let Some(&sac) = chosen.first() else { return false };
             let tough = game.power_toughness(sac).1;
             game.obj_mut(id).sacrificed_toughness = tough;
-            sacrifice(game, seat, sac);
+            sacrifice(game, sac);
         }
         CostDef::SacrificeAttachedCost => {
             let Some(target) = game.attached(id) else { return false };

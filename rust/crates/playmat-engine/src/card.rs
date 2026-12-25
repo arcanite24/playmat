@@ -3541,10 +3541,6 @@ pub enum Value {
     },
     /// `SarkhansScornValue`: number of turns `you` have begun this game
     TurnsBegun,
-    /// `TheMotherlodeExcavatorCount`: count of permanents matching `filter` controlled by first target player
-    TargetPlayerPermanents {
-        filter: Filter,
-    },
     /// `SpinyStarfishValue`: number of times source permanent regenerated this turn
     SourceRegeneratedCount,
     /// `LifestreamsBlessingValue`: greatest power among creatures controlled when source spell was cast (times `mult`, optionally only if cast from exile)

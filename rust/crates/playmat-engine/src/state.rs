@@ -6328,19 +6328,6 @@ impl Game {
                         * *factor
                 }
                 Value::TurnsBegun => self.player(you).turns_begun,
-                Value::TargetPlayerPermanents { filter } => self
-                    .resolving_item
-                    .as_ref()
-                    .and_then(|i| i.targets.first().and_then(|ts| ts.first()))
-                    .and_then(|t| if let Target::Player(p) = t { Some(*p) } else { None })
-                    .map_or(0, |p| {
-                        self.battlefield
-                            .iter()
-                            .filter(|b| {
-                                self.obj(**b).controller == p && self.filter_matches(filter, you, Some(source), **b)
-                            })
-                            .count() as i32
-                    }),
                 Value::SourceRegeneratedCount => {
                     let zcc = self.obj(source).zcc;
                     self.watch.regenerated.iter().filter(|&&(o, z)| o == source && z == zcc).count() as i32
