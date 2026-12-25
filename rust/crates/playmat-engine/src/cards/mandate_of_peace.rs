@@ -15,7 +15,7 @@ fn opponents_cant_cast(_game: &Game, cx: &StaticCx, seat: Seat, _id: ObjId, _fac
     cx.opponent(seat)
 }
 
-fn end_combat(game: &mut Game, _d: &mut dyn Decider, _cx: &EffectCx) -> Option<()> {
+fn end_combat(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let ids: Vec<ObjId> = game
         .battlefield
         .iter()
@@ -32,6 +32,9 @@ fn end_combat(game: &mut Game, _d: &mut dyn Decider, _cx: &EffectCx) -> Option<(
             game.move_to(item.card, Zone::Exile);
         }
     }
-    game.step = Some(Step::EndCombat);
+    // Mandate of Peace is still on the stack in Java when it exiles all spells on the stack, so it exiles itself.
+    if game.obj(cx.source_id()).zone == Zone::Stack {
+        game.move_to(cx.source_id(), Zone::Exile);
+    }
     Some(())
 }
