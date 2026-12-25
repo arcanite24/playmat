@@ -90,8 +90,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
     }
 
-    let mut lib = std::mem::take(&mut game.player_mut(target).library);
-    game.rng.shuffle(&mut lib);
-    game.player_mut(target).library = lib;
+    shuffle_library(game, target);
     Some(())
 }

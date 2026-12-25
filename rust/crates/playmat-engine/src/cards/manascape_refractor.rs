@@ -28,11 +28,26 @@ fn land_activated_abilities(game: &Game, cx: &StaticCx, _id: ObjId) -> Vec<Abili
     let mut out = Vec::new();
     let self_abilities = &game.obj(cx.source).def.abilities;
     for &land in game.battlefield.iter() {
-        if land == cx.source || !game.has_type(land, CardType::Land) {
+        if land == cx.source || game.obj(land).phased_out || !game.has_type(land, CardType::Land) {
             continue;
         }
         for ab in &game.obj(land).def.abilities {
-            if ab.activated().is_some() && !self_abilities.contains(ab) && !out.contains(ab) {
+            let elsewhere = matches!(
+                ab,
+                AbilityDef::CyclingAbility { .. }
+                    | AbilityDef::ChannelAbility { .. }
+                    | AbilityDef::NinjutsuAbility { .. }
+                    | AbilityDef::TurnFaceUpAbility { .. }
+                    | AbilityDef::GraveyardActivatedAbility { .. }
+                    | AbilityDef::CommandZoneActivatedAbility { .. }
+                    | AbilityDef::HandManaAbility { .. }
+                    | AbilityDef::GraveyardAnyColorManaAbility { .. }
+            );
+            if !elsewhere
+                && (ab.activated().is_some() || ab.mana().is_some())
+                && !self_abilities.contains(ab)
+                && !out.contains(ab)
+            {
                 out.push(ab.clone());
             }
         }

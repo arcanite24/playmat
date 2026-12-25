@@ -1,5 +1,5 @@
-//! The Three Seasons: "I — Mill three cards. II — Return up to two target snow permanent cards from your graveyard
-//! to your hand. III — Choose three cards in each graveyard. Their owners shuffle those cards into their libraries."
+//! The Three Seasons: "I: Mill three cards. II: Return up to two target snow permanent cards from your graveyard
+//! to your hand. III: Choose three cards in each graveyard. Their owners shuffle those cards into their libraries."
 
 use super::*;
 
@@ -36,10 +36,4 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         shuffle_library(game, p);
     }
     Some(())
-}
-
-fn shuffle_library(game: &mut Game, p: Seat) {
-    let mut library = game.player(p).library.clone();
-    game.rng.shuffle(&mut library);
-    game.player_mut(p).library = library;
 }

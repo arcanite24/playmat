@@ -24,7 +24,7 @@ fn fight_on_third_resolution(game: &mut Game, _: &mut dyn Decider, cx: &EffectCx
     }
     let filter = Filter::of(vec![Pred::Type { t: CardType::Creature }, Pred::Controller { who: "opponent".into() }]);
     let delayed = crate::state::Delayed {
-        rule: "When this ability resolves for the third time this turn, Gimli fights up to one target creature you don't control.".into(),
+        rule: "{this} fights up to one target creature you don't control.".into(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![EffectDef::FightTargetSourceEffect],

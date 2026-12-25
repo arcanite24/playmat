@@ -29,14 +29,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             for c in to_lib {
                 to_library(game, c, true);
             }
-            let mut library = std::mem::take(&mut game.player_mut(p).library);
-            game.rng.shuffle(&mut library);
-            game.player_mut(p).library = library;
+            shuffle_library(game, p);
         }
     }
     for s in 0..seats {
         let pl = game.player_mut(s);
         pl.mana_pool = Mana::default();
+        pl.eot_mana = Mana::default();
         pl.conditional_pool.clear();
     }
     Some(())

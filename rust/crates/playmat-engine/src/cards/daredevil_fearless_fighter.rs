@@ -14,14 +14,18 @@ pub const HANDLERS: &[Handler] = &[
 ];
 
 fn your_source_deals_damage_to_you(game: &Game, item: &StackItem) -> bool {
-    if game.checking_item.is_some()
-        || game.resolving_item.as_ref().is_some_and(|r| r.card == item.card && r.ability == item.ability)
+    let same = |r: &StackItem| r.card == item.card && r.ability == item.ability;
+    // `waiting()` checks `checking_item` after fire-time check already passed; `resolve_stack_item` re-checks
+    // `resolving_item` once targets are already chosen. A fresh trigger fired during our own resolution has empty
+    // `item.targets`, so do not bypass via `resolving_item` when Daredevil deals damage to an opponent.
+    if game.checking_item.as_ref().is_some_and(same)
+        || (!item.targets.is_empty() && game.resolving_item.as_ref().is_some_and(same))
     {
         return true;
     }
     let you = item.controller;
     let damaged_you = item.targets.first().and_then(|g| g.first()).copied() == Some(Target::Player(you))
-        || game.player_damage_batch.last().is_some_and(|&(_, p, _, _)| p == you);
+        || game.player_damage_batch.last().is_some_and(|&(src, p, _, _)| p == you && Some(src) == item.entering);
     damaged_you && item.entering.is_some_and(|src| game.obj(src).controller == you)
 }
 
