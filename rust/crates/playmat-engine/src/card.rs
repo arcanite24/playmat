@@ -2665,6 +2665,8 @@ pub enum Value {
     Permanents {
         filter: Filter,
     },
+    /// `EnergySpentOrLostThisTurnCount`: total energy you paid or lost this turn (`Blaster Hulk`)
+    EnergySpentOrLostThisTurn,
     /// cards in the controller's hand
     CardsInHand,
     /// cards in the active player's hand (`CardsInHandCondition` with `TargetController.ACTIVE`)
@@ -4879,6 +4881,45 @@ pub enum EffectDef {
     SpellsCostReductionAllEffect {
         filter: Filter,
         amount: u32,
+    },
+    /// static: permanents matching `filter` lose all abilities (`LoseAllAbilitiesAllEffect(Duration.WhileOnBattlefield)`)
+    LoseAllAbilitiesAllStaticEffect {
+        filter: Filter,
+    },
+    /// spells matching `filter` you control can't be countered by spells matching `source_filter` (`Autumn's Veil`)
+    CantBeCounteredBySourceControlledEffect {
+        filter: Filter,
+        source_filter: Filter,
+        duration: Duration,
+    },
+    /// matching attackers can't be blocked by matching blockers this turn (`CantBeBlockedByCreaturesAllEffect`)
+    CantBeBlockedByAllThisTurnEffect {
+        attacker_filter: Filter,
+        blocker_filter: Filter,
+    },
+    /// prevent all damage a source of your choice matching `filter` would deal this turn (`Burrenton Forge-Tender`)
+    PreventAllDamageByChosenEffect {
+        filter: Filter,
+    },
+    /// tap source unless you pay `cost` (`TapSourceUnlessPaysEffect(cost, false)`)
+    TapSourceUnlessPaysCostEffect {
+        cost: Box<CostDef>,
+    },
+    /// reveal cards from top of library until matching `filter`, put onto battlefield (`Raph & Mikey`)
+    RevealUntilToBattlefieldEffect {
+        filter: Filter,
+        #[serde(default)]
+        tapped_and_attacking: bool,
+    },
+    /// static: spells matching `filter` cast by `who` that target source cost `amount` more/less (`Elderwood Scion`, `Spellwild Ouphe`)
+    SpellsCostModTargetingSourceEffect {
+        amount: i32,
+        filter: Filter,
+        who: String,
+    },
+    /// static: source can't attack unless you pay `cost` (`Floodtide Serpent`)
+    CantAttackUnlessPaysCostSourceEffect {
+        cost: Box<CostDef>,
     },
     /// source can't be regenerated this turn (`CantBeRegeneratedSourceEffect(Duration.EndOfTurn)`)
     CantBeRegeneratedSourceEffect,
@@ -7744,6 +7785,12 @@ pub enum AbilityDef {
         cost: Vec<CostDef>,
         rule: String,
     },
+    /// `{T}: Add one mana of any color among cards matching `filter` in your graveyard` (`The Grey Havens`)
+    AnyColorGraveyardCardsManaAbility {
+        filter: Filter,
+        #[serde(default)]
+        rule: String,
+    },
     /// `{T}: Add {color}` (or `amount` of any one color, with no color). Spend this mana only to cast a spell of the
     /// filter (`ConditionalSpellManaBuilder`)
     ConditionalManaAbility {
@@ -8131,7 +8178,8 @@ impl AbilityDef {
             // no commander: no mana
             AbilityDef::CommanderColorIdentityManaAbility { .. } => Some(Mana::default()),
             // counted by the game (the colors among them)
-            AbilityDef::AnyColorPermanentTypesManaAbility { .. } => Some(Mana { colored: [1; 5], ..Mana::default() }),
+            AbilityDef::AnyColorPermanentTypesManaAbility { .. }
+            | AbilityDef::AnyColorGraveyardCardsManaAbility { .. } => Some(Mana { colored: [1; 5], ..Mana::default() }),
             // (counted by the game, what the lands could make)
             AbilityDef::AnyColorLandsProduceManaAbility { .. } => Some(Mana { colored: [1; 5], ..Mana::default() }),
             AbilityDef::ConditionalManaAbility { mana: Some(m), .. } => Some(*m),
@@ -8190,6 +8238,7 @@ impl AbilityDef {
             | AbilityDef::NykthosShrineToNyxManaAbility { .. }
             | AbilityDef::CommanderColorIdentityManaAbility { .. }
             | AbilityDef::AnyColorPermanentTypesManaAbility { .. }
+            | AbilityDef::AnyColorGraveyardCardsManaAbility { .. }
             | AbilityDef::AnyColorLandsProduceManaAbility { .. }
             | AbilityDef::ConditionalManaAbility { .. }
             | AbilityDef::ConditionalColorManaAbility { .. }

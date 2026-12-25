@@ -736,6 +736,8 @@ pub struct Player {
     pub sacrificed: u32,
     /// mana spent on spells this turn (`ExpendWatcher`)
     pub expended: u32,
+    /// energy counters paid or lost this turn (`EnergySpentOrLostWatcher`)
+    pub energy_spent_this_turn: i32,
     /// lands that entered under their control this turn (`LandfallWatcher`)
     pub lands_entered: u32,
     /// can't cast noncreature spells during this turn (an opponent's Ranger-Captain of Eos)
@@ -1495,6 +1497,8 @@ pub struct Game {
     /// "prevent all combat damage a source of your choice would deal this turn": the source, its zone-change count,
     /// the turn
     pub prevent_combat_from: Vec<(ObjId, u32, u32)>,
+    /// "prevent all damage a source of your choice would deal this turn" (`Burrenton Forge-Tender`)
+    pub prevent_all_from: Vec<(ObjId, u32, u32)>,
     /// `PreventNextDamageFromChosenSourceEffect`: `(src, zcc, only_to_seat, only_combat, gain_life, controller, turn)`
     #[allow(clippy::type_complexity)]
     pub prevent_next_from_chosen: Vec<(ObjId, u32, Option<Seat>, bool, bool, Seat, u32)>,
@@ -2165,6 +2169,7 @@ impl Game {
             no_prevention_turn: None,
             prevent_all_to: Vec::new(),
             prevent_combat_from: Vec::new(),
+            prevent_all_from: Vec::new(),
             prevent_next_from_chosen: Vec::new(),
             prevent_next_from_chosen_to: Vec::new(),
             skip_turns: Vec::new(),
@@ -3841,7 +3846,41 @@ impl Game {
         let own = (o.lost_all_at > 0 && o.zone == Zone::Battlefield).then_some(o.lost_all_at);
         let static_lost =
             (o.zone == Zone::Battlefield).then(|| crate::rules::cards::abilities_lost_at(self, id)).flatten();
-        let own = own.max(static_lost);
+        let all_lost = if o.zone == Zone::Battlefield {
+            thread_local!(static IN_ALL_LOST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+            if IN_ALL_LOST.with(|x| x.replace(true)) {
+                None
+            } else {
+                let mut ts: Option<u64> = None;
+                for src in self.battlefield.iter() {
+                    let s = self.obj(*src);
+                    let applies = s.def.abilities.iter().any(|a| match a {
+                        AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
+                            EffectDef::LoseAllAbilitiesAllStaticEffect { filter } => {
+                                self.filter_matches(filter, s.controller, Some(*src), id)
+                            }
+                            EffectDef::ConditionalContinuousEffect { effect, condition } => matches!(
+                                &**effect,
+                                EffectDef::LoseAllAbilitiesAllStaticEffect { filter }
+                                    if self.condition_holds(Some(condition), s.controller, *src)
+                                        && self.filter_matches(filter, s.controller, Some(*src), id)
+                            ),
+                            _ => false,
+                        }),
+                        _ => false,
+                    });
+                    if applies {
+                        let at = self.static_at(*src);
+                        ts = Some(ts.map_or(at, |t| t.max(at)));
+                    }
+                }
+                IN_ALL_LOST.with(|x| x.set(false));
+                ts
+            }
+        } else {
+            None
+        };
+        let own = own.max(static_lost).max(all_lost);
         if o.becomes_auras.is_empty() {
             return own;
         }
@@ -5026,6 +5065,7 @@ impl Game {
                     self.battlefield.iter().filter(|id| self.filter_matches(filter, you, Some(source), **id)).count()
                         as i32
                 }
+                Value::EnergySpentOrLostThisTurn => self.player(you).energy_spent_this_turn,
                 Value::CardsInHand => self.player(you).hand.len() as i32,
                 Value::ActivePlayerCardsInHand => self.active.map_or(0, |a| self.player(a).hand.len() as i32),
                 Value::CardsInAllHands => self.players.iter().map(|p| p.hand.len() as i32).sum(),
