@@ -918,6 +918,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     Trigger::EntersOrAttacksAll { filter, graveyard: false } => {
                         g.filter_matches(filter, you, Some(src), a)
                     }
+                    Trigger::EntersOrFilterAttacks { filter } => g.filter_matches(filter, you, Some(src), a),
                     Trigger::AttacksAloneAll { filter, player } => {
                         (if *player { alone_at_player && g.obj(a).attacking_pw.is_none() } else { alone })
                             && g.filter_matches(filter, you, Some(src), a)
@@ -10845,6 +10846,17 @@ fn activate(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, index: 
     let done = activate_paying(game, d, seat, id, index);
     game.unpaid = outer;
     game.mana_paid = None;
+    if done {
+        let sources = game.trigger_sources();
+        let fired = game.triggers(sources, |_, _, _, t| matches!(t, Trigger::PlayerActivatesNonManaAbility));
+        for mut t in fired {
+            if set_target_pointer(game, &t) {
+                t.targets = vec![vec![Target::Player(seat)]];
+                t.target_zcc = vec![vec![0]];
+            }
+            game.pending.push(t);
+        }
+    }
     if done && log::kept(game) {
         if let Some(top) = game.stack.last().filter(|t| t.card == id && t.ability.is_some_and(|(k, _)| k == index)) {
             let line = log::activates(game, seat, top);
@@ -14055,7 +14067,7 @@ fn search_library_of(
         return Some(Vec::new());
     }
     if seat == owner {
-        game.watch.searched_own_library.push(seat);
+        note_searched_own_library(game, seat);
     }
     let mut shown = game.player(owner).library.clone();
     // `SEARCH_LIBRARY`'s amount (Aven Mindcensor): only the top cards are searched
@@ -15092,6 +15104,10 @@ fn add_energy(game: &mut Game, seat: Seat, n: i32) {
     counters.retain(|(_, k)| *k != 0);
     if n < 0 {
         game.player_mut(seat).energy_spent_this_turn += (-n).min(before);
+    } else if n > 0 {
+        let sources = game.trigger_sources();
+        let fired = game.triggers(sources, |_, _, you, t| you == seat && matches!(t, Trigger::YouGetEnergy));
+        game.pending.extend(fired);
     }
     if n > 0 {
         let fired =
@@ -17267,6 +17283,9 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
             return;
         }
         if !delayed.effects.is_empty() {
+            if !game.condition_holds(delayed.condition.as_ref(), item.controller, item.card) {
+                return;
+            }
             let effects = delayed.effects.clone();
             let fixed: Vec<Target> = delayed
                 .fixed
@@ -23984,7 +24003,7 @@ fn apply_each_effect(
             }
             EffectDef::SearchLibraryAndOrPutInHandEffect { type1, type2, reveal } => {
                 if !cards::cant_search_library(game, controller, controller, source.0) {
-                    game.watch.searched_own_library.push(controller);
+                    note_searched_own_library(game, controller);
                     let mut library = game.player(controller).library.clone();
                     if let Some(n) = cards::search_limit(game, controller, controller) {
                         library.truncate(n);
@@ -24063,7 +24082,7 @@ fn apply_each_effect(
             }
             EffectDef::SearchBasicLandsSharingTypeTappedEffect { max } => {
                 if !cards::cant_search_library(game, controller, controller, source.0) {
-                    game.watch.searched_own_library.push(controller);
+                    note_searched_own_library(game, controller);
                     let mut library = game.player(controller).library.clone();
                     if let Some(n) = cards::search_limit(game, controller, controller) {
                         library.truncate(n);
@@ -24444,7 +24463,7 @@ fn apply_each_effect(
             }
             EffectDef::SearchLibraryDistinctSubtypesPutInHandEffect { subtypes, basic_only, reveal } => {
                 if !cards::cant_search_library(game, controller, controller, source.0) {
-                    game.watch.searched_own_library.push(controller);
+                    note_searched_own_library(game, controller);
                     let mut library = game.player(controller).library.clone();
                     if let Some(n) = cards::search_limit(game, controller, controller) {
                         library.truncate(n);
@@ -29812,10 +29831,13 @@ fn apply_each_effect(
                 only_controlled,
                 to_card,
                 to_permanent,
+                only_owned,
+                target_index,
+                condition,
             } => {
-                // `init`: the first target, as the object it is now
-                let first = item.targets.first().and_then(|ts| ts.first()).copied();
-                if let Some(Target::Obj(o)) = first {
+                // `init`: the watched target (index 0 by default), as the object it is now
+                let watched = item.targets.get(*target_index).and_then(|ts| ts.first()).copied();
+                if let Some(Target::Obj(o)) = watched {
                     let delayed = Delayed {
                         rule: rule.clone(),
                         sacrifice: Vec::new(),
@@ -29825,13 +29847,16 @@ fn apply_each_effect(
                         fixed: Vec::new(),
                         return_tapped: Vec::new(),
                         targets: Vec::new(),
-                        condition: None,
+                        condition: condition.clone(),
                     };
                     let zcc = game.obj(o).zcc;
                     let turn = game.turn;
                     let t = StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(source.0, controller) };
                     if *only_controlled {
                         game.when_dies_controlled.push((source.0, o, zcc));
+                    }
+                    if *only_owned {
+                        game.when_dies_owned.push((source.0, o, zcc));
                     }
                     if *to_card {
                         game.when_dies_card.push((source.0, o, zcc));
@@ -32293,6 +32318,45 @@ fn apply_each_effect(
                     target_zcc: zccs,
                     ..StackItem::spell(source.0, controller)
                 });
+            }
+            EffectDef::CreateEndOfCombatDelayedEffect { effects, rule } => {
+                let targets = if !legal.is_empty() { legal.to_vec() } else { item.targets.clone() };
+                let zccs = item.target_zcc.clone();
+                let delayed = Delayed {
+                    rule: rule.clone(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: effects.clone(),
+                    source_zcc: source.1,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.at_end_of_combat.push(StackItem {
+                    delayed: Some(Arc::new(delayed)),
+                    targets,
+                    target_zcc: zccs,
+                    ..StackItem::spell(source.0, controller)
+                });
+            }
+            EffectDef::LoseLifeTargetDoubleXEffect => {
+                let amt = item.x.saturating_mul(2);
+                if amt > 0 {
+                    for &p in &players {
+                        lose_life(game, p, amt);
+                    }
+                }
+            }
+            EffectDef::DontUntapTargetIfXEffect => {
+                if item.x > 0 {
+                    for o in &objs {
+                        if game.obj(*o).zone == Zone::Battlefield {
+                            let zcc = game.obj(*o).zcc;
+                            game.skip_next_untap.push((*o, zcc));
+                        }
+                    }
+                }
             }
             EffectDef::GraftMoveCounterEffect => {
                 let (src, zcc) = source;
@@ -35882,8 +35946,13 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         | Trigger::EntersOrDies
         | Trigger::EntersOrLeaves
         | Trigger::EntersOrAttacks
+        | Trigger::EntersOrFilterAttacks { .. }
         | Trigger::TransformsOrEnters
         | Trigger::EntersOrUpkeep => src == id && g.obj(src).zone == Zone::Battlefield,
+        Trigger::TransformsOrEntersTransformed { filter } => {
+            g.obj(id).front.as_ref().and_then(|f| f.transform_back.as_ref()).is_some()
+                && g.filter_matches(filter, you, Some(src), id)
+        }
         Trigger::ControlledByNonOwner => {
             src == id && g.obj(src).zone == Zone::Battlefield && g.obj(src).controller != g.obj(src).owner
         }
@@ -36111,9 +36180,16 @@ fn fire_untapped(game: &mut Game, id: ObjId) {
     game.pending.extend(fired);
     let ctrl = game.obj(id).controller;
     let sources = game.trigger_sources();
-    let fired_all =
-        game.triggers(sources, |_, _, you, t| matches!(t, Trigger::BecomesUntappedControlled) && you == ctrl);
-    game.pending.extend(fired_all);
+    let fired_all = game.triggers(sources, |_, _, you, t| {
+        matches!(t, Trigger::BecomesUntappedAny) || (matches!(t, Trigger::BecomesUntappedControlled) && you == ctrl)
+    });
+    for mut t in fired_all {
+        if matches!(game.trigger_of(&t), Some(Trigger::BecomesUntappedAny)) && set_target_pointer(game, &t) {
+            t.targets = vec![vec![Target::Player(ctrl)]];
+            t.target_zcc = vec![vec![0]];
+        }
+        game.pending.push(t);
+    }
 }
 
 fn untap(o: &mut crate::state::Obj) {
@@ -36212,6 +36288,7 @@ fn damaged_permanent_triggers(game: &mut Game, source: ObjId, to: Target, amount
                         && g.filter_matches(filter, you, Some(src), o)
                 }
                 "this_to" => src == source && g.filter_matches(filter, you, Some(src), o),
+                "this_to_creature_or_opponent" => src == source && g.has_type(o, CardType::Creature),
                 "attached_to" => g.attached(src) == Some(source) && g.filter_matches(filter, you, Some(src), o),
                 "to_you_or_yours" => {
                     from != you && g.obj(o).controller == you && g.filter_matches(filter, you, Some(src), o)
@@ -36222,6 +36299,8 @@ fn damaged_permanent_triggers(game: &mut Game, source: ObjId, to: Target, amount
         (Trigger::DamagedPermanent { of, combat: only, .. }, Target::Player(p)) if combat || !*only => {
             matches!(of.as_str(), "to_you" | "to_you_or_yours") && p == you && from != you
                 || of == "to_you_any" && p == you
+                || of == "to_opponent_at_least_3" && p != you && amount >= 3
+                || of == "this_to_creature_or_opponent" && src == source && p != you
         }
         _ => false,
     });
@@ -36234,6 +36313,9 @@ fn damaged_permanent_triggers(game: &mut Game, source: ObjId, to: Target, amount
         } else if let (true, Target::Obj(o)) = (set_target_pointer(game, &t), to) {
             t.targets = vec![vec![Target::Obj(o)]];
             t.target_zcc = vec![vec![game.obj(o).zcc]];
+        } else if let (true, Target::Player(p)) = (set_target_pointer(game, &t), to) {
+            t.targets = vec![vec![Target::Player(p)]];
+            t.target_zcc = vec![vec![0]];
         } else if set_target_pointer_player(game, &t) {
             t.targets = vec![vec![Target::Player(from)]];
             t.target_zcc = vec![vec![0]];
@@ -36271,6 +36353,11 @@ fn source_damage_batch_triggers(game: &mut Game) {
             Trigger::AttachedDealsDamage { only_combat } => {
                 (combat || !*only_combat) && g.attached(src) == Some(source)
             }
+            Trigger::TargetCreatureDealsDamage => g.delayed_triggers.iter().any(|dt| {
+                dt.holder == src
+                    && dt.targets.first().and_then(|ts| ts.first()) == Some(&Target::Obj(source))
+                    && dt.target_zcc.first().and_then(|zs| zs.first()) == Some(&g.obj(source).zcc)
+            }),
             _ => false,
         });
         for mut t in fired {
@@ -38639,39 +38726,49 @@ pub fn gain_life(game: &mut Game, seat: Seat, amount: i32) {
     game.player_mut(seat).life_gained += amount;
     let first = game.player(seat).life_gains == 1;
     let mut sources: Vec<ObjId> = game.trigger_sources();
-    // (with the cards in the player's graveyard whose first-time trigger works there)
-    let graveyard: Vec<ObjId> = if first {
-        game.player(seat)
-            .graveyard
-            .iter()
-            .copied()
-            .filter(|c| {
-                game.obj(*c)
-                    .def
-                    .abilities
-                    .iter()
-                    .any(|a| matches!(a.trigger(), Some(Trigger::YouGainLifeFirstTime { graveyard: true })))
+    // (with the cards in graveyards whose life-gain trigger works there)
+    let graveyard: Vec<ObjId> = (0..game.seats())
+        .flat_map(|s| game.player(s).graveyard.iter().copied())
+        .filter(|c| {
+            let own = game.obj(*c).owner;
+            game.obj(*c).def.abilities.iter().any(|a| match a.trigger() {
+                Some(Trigger::YouGainLifeFirstTime { graveyard: true }) => first && own == seat,
+                Some(Trigger::OpponentGainsLife { graveyard: true }) => own != seat,
+                _ => false,
             })
-            .collect()
-    } else {
-        Vec::new()
-    };
+        })
+        .collect();
     sources.extend(graveyard.iter().copied());
     // what caused them, for the `NUMBER_OF_TRIGGERS` replacements (Dr. Beverly Crusher's)
     let cause = game.trigger_cause.replace(TriggerCause::GainedLife(seat));
-    let fired = game.triggers(sources, |_, src, you, t| {
-        you == seat
-            && match t {
-                Trigger::YouGainLife => !graveyard.contains(&src),
-                Trigger::YouGainLifeFirstTime { graveyard: from_graveyard } => {
-                    first && *from_graveyard == graveyard.contains(&src)
-                }
-                _ => false,
-            }
+    let fired = game.triggers(sources, |_, src, you, t| match t {
+        Trigger::YouGainLife => you == seat && !graveyard.contains(&src),
+        Trigger::YouGainLifeFirstTime { graveyard: from_graveyard } => {
+            you == seat && first && *from_graveyard == graveyard.contains(&src)
+        }
+        Trigger::OpponentGainsLife { graveyard: from_graveyard } => {
+            you != seat && *from_graveyard == graveyard.contains(&src)
+        }
+        Trigger::AnyPlayerGainsLife => !graveyard.contains(&src),
+        _ => false,
     });
     game.trigger_cause = cause;
     // the life gained is the trigger's "that much" (`SavedGainedLifeValue`), read as its X
-    game.pending.extend(fired.into_iter().map(|t| StackItem { x: amount, ..t }));
+    for mut t in fired {
+        t.x = amount;
+        if matches!(game.trigger_of(&t), Some(Trigger::AnyPlayerGainsLife)) && set_target_pointer(game, &t) {
+            t.targets = vec![vec![Target::Player(seat)]];
+            t.target_zcc = vec![vec![0]];
+        }
+        game.pending.push(t);
+    }
+}
+
+fn note_searched_own_library(game: &mut Game, seat: Seat) {
+    game.watch.searched_own_library.push(seat);
+    let sources = game.trigger_sources();
+    let fired = game.triggers(sources, |_, _, you, t| you != seat && matches!(t, Trigger::OpponentSearchesOwnLibrary));
+    game.pending.extend(fired);
 }
 
 // ------------------------------------------------------------------------------------------------------------ combat
@@ -41950,7 +42047,9 @@ fn transform(game: &mut Game, id: ObjId) {
     let fired = game.triggers(sources, |g, src, you, t| match t {
         Trigger::TransformsInto => src == id && g.obj(src).zone == Zone::Battlefield,
         Trigger::TransformsAny { attached: true, .. } => g.attached(src) == Some(id),
-        Trigger::TransformsAny { filter, attached: false } => g.filter_matches(filter, you, Some(src), id),
+        Trigger::TransformsAny { filter, attached: false } | Trigger::TransformsOrEntersTransformed { filter } => {
+            g.filter_matches(filter, you, Some(src), id)
+        }
         _ => false,
     });
     for mut t in fired {
@@ -42785,7 +42884,16 @@ fn do_clash(game: &mut Game, d: &mut dyn Decider, controller: Seat, source: (Obj
             lib.push(c);
         }
     }
-    Some((cmc_ctrl > cmc_opp, opp))
+    let won = cmc_ctrl > cmc_opp;
+    let sources = game.trigger_sources();
+    let fired = game.triggers(sources, |_, _, you, t| {
+        you == controller && matches!(t, Trigger::Clashed { only_won } if !*only_won || won)
+    });
+    for mut t in fired {
+        t.x = i32::from(won);
+        game.pending.push(t);
+    }
+    Some((won, opp))
 }
 
 /// `VanishingTriggeredAbility.checkTrigger`: fires on any `COUNTERS_REMOVED` event for `"time"` counters whenever a

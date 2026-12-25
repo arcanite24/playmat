@@ -1608,6 +1608,40 @@ pub enum Trigger {
         #[serde(default)]
         only_combat: bool,
     },
+    /// an opponent gains life (`PunishingFireTriggeredAbility`, `KavuPredatorTriggeredAbility`)
+    OpponentGainsLife {
+        #[serde(default)]
+        graveyard: bool,
+    },
+    /// any player gains life (`FalseCureTriggeredAbility`)
+    AnyPlayerGainsLife,
+    /// any permanent becomes untapped (`MesmericOrbTriggeredAbility`); target pointer is that permanent's controller
+    BecomesUntappedAny,
+    /// any player activates a non-mana ability (`BurningTreeShamanTriggeredAbility`); target pointer is that player
+    PlayerActivatesNonManaAbility,
+    /// an opponent searches their own library (`ArchivistOfOghmaTriggeredAbility`)
+    OpponentSearchesOwnLibrary,
+    /// you get one or more energy counters (`TerritorialGorgerTriggeredAbility`)
+    YouGetEnergy,
+    /// this enters the battlefield OR a permanent matching `filter` attacks (`MarchFromTheBlackGateTriggeredAbility`)
+    EntersOrFilterAttacks {
+        filter: Filter,
+    },
+    /// a permanent matching `filter` transforms or enters transformed (`CorruptionOfTowashiTriggeredAbility`)
+    TransformsOrEntersTransformed {
+        filter: Filter,
+    },
+    /// you clash (`SylvanEchoesTriggeredAbility`, `EntanglingTrapTriggeredAbility`); X is 1 if won else 0
+    Clashed {
+        #[serde(default)]
+        only_won: bool,
+    },
+    /// a permanent matching `filter` is exiled from the battlefield (`SoulherderTriggeredAbility`)
+    ExiledFromBattlefield {
+        filter: Filter,
+    },
+    /// delayed trigger (`SpiritualizeTriggeredAbility`): the targeted creature deals damage (batch); X is damage dealt
+    TargetCreatureDealsDamage,
     /// a permanent of the filter is dealt damage (`DealtDamageAnyTriggeredAbility`, once for each permanent's
     /// `DAMAGED_BATCH_FOR_ONE_PERMANENT`, X the damage); `at`: its effects point at "permanent", its "player"
     /// (controller), or "none"
@@ -4253,6 +4287,15 @@ pub enum EffectDef {
         /// `SetTargetPointer.PERMANENT`: target pointer points at the permanent's LKI
         #[serde(default)]
         to_permanent: bool,
+        /// `SaffiEriksdotter`: only when the creature is put into its owner's graveyard who is this ability's controller
+        #[serde(default)]
+        only_owned: bool,
+        /// `FightForTheThrone`: which target group index to watch (default 0)
+        #[serde(default)]
+        target_index: usize,
+        /// intervening-if condition on the delayed trigger (`FightForTheThrone`)
+        #[serde(default)]
+        condition: Option<Condition>,
     },
     /// `CreateDelayedTriggeredAbilityEffect` (or a handler's `game.addDelayedTriggeredAbility`) of a card's own
     /// `DelayedTriggeredAbility` class with an event trigger: `ability` is it as a triggered ability (a trigger
@@ -7247,6 +7290,15 @@ pub enum EffectDef {
     GainHarmonizeTargetEffect,
     /// `FrenziedSaddlebruteEffect`: all creatures can attack your opponents and their planeswalkers as though they had haste
     CanAttackOpponentsAsThoughHasteEffect,
+    /// `FalseCure`: target player loses twice X life
+    LoseLifeTargetDoubleXEffect,
+    /// `EntanglingTrap`: if X > 0 (you won the clash), target permanent doesn't untap during controller's next untap step
+    DontUntapTargetIfXEffect,
+    /// `TolarianEntrancer`: at end of combat, apply `effects` pointing at this ability's targets
+    CreateEndOfCombatDelayedEffect {
+        effects: Vec<EffectDef>,
+        rule: String,
+    },
 }
 
 /// A number an `Effects` sequence works out before its effects

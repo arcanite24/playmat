@@ -1393,6 +1393,8 @@ pub struct Game {
     /// the `when_dies` triggers that only trigger when it dies under their controller's control ("when that
     /// creature dies under your control this turn"), by the trigger's source and the creature
     pub when_dies_controlled: Vec<(ObjId, ObjId, u32)>,
+    /// the `when_dies` triggers that only trigger when put into their controller's (owner's) graveyard (`Saffi Eriksdotter`)
+    pub when_dies_owned: Vec<(ObjId, ObjId, u32)>,
     /// the `when_dies` triggers with `SetTargetPointer.CARD` (points at the card in the graveyard)
     pub when_dies_card: Vec<(ObjId, ObjId, u32)>,
     /// the `when_dies` triggers with `SetTargetPointer.PERMANENT` (points at the permanent's LKI)
@@ -2261,6 +2263,7 @@ impl Game {
             damage_doubled_to: Vec::new(),
             when_dies: Vec::new(),
             when_dies_controlled: Vec::new(),
+            when_dies_owned: Vec::new(),
             when_dies_card: Vec::new(),
             when_dies_perm: Vec::new(),
             haunting: Vec::new(),
@@ -7809,6 +7812,9 @@ impl Game {
                 Trigger::LeavesAll { filter, to_hand } => {
                     (!*to_hand || zone == Zone::Hand) && g.filter_matches(filter, you, Some(src), id)
                 }
+                Trigger::ExiledFromBattlefield { filter } => {
+                    zone == Zone::Exile && g.filter_matches(filter, you, Some(src), id)
+                }
                 _ => false,
             });
             self.trigger_cause = None;
@@ -7933,10 +7939,16 @@ impl Game {
                 std::mem::take(&mut self.when_dies).into_iter().partition(|w| w.0 == id && w.1 == zcc);
             self.when_dies = rest;
             // ("under your control": `onlyControlled` leaves out one that died under another player's control)
+            let died_owner = self.obj(id).owner;
             let now: Vec<_> = now
                 .into_iter()
                 .filter(|w| {
-                    died_controller == w.4.controller || !self.when_dies_controlled.contains(&(w.4.card, w.0, w.1))
+                    (died_controller == w.4.controller || !self.when_dies_controlled.contains(&(w.4.card, w.0, w.1)))
+                        && (died_owner == w.4.controller || !self.when_dies_owned.contains(&(w.4.card, w.0, w.1)))
+                        && w.4
+                            .delayed
+                            .as_ref()
+                            .is_none_or(|d| self.condition_holds(d.condition.as_ref(), w.4.controller, w.4.card))
                 })
                 .collect();
             for (k, (_, _, _, to_player, mut item)) in now.into_iter().enumerate() {
