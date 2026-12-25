@@ -51,14 +51,11 @@ test-ai-games-run: test-ai-games-build
 
 .PHONY: package
 package:
-	# Packaging Mage.Client to zip
-	cd Mage.Client && mvn package assembly:single
 	# Packaging Mage.Server to zip
 	cd Mage.Server && mvn package assembly:single
 	# Copying the files to the target directory
 	mkdir -p $(TARGET_DIR)
 	cp ./Mage.Server/target/mage-server.zip $(TARGET_DIR)
-	cp ./Mage.Client/target/mage-client.zip $(TARGET_DIR)
 
 # Note that the proper install script is located under ./Utils/build-and-package.pl
 # and that should be used instead. This script is purely for convenience.

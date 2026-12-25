@@ -48,7 +48,6 @@ Arena-quality interaction on top of XMage's unrestricted card pool and formats: 
 ## Evidence on Hand
 
 - Real card data and images (server card database, Scryfall).
-- Sample decks shipped with the desktop client: `../Mage.Client/release/sample-decks`.
 - No users, testimonials, ratings or press exist; do not invent any.
 
 ## Product Principles

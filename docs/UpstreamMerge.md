@@ -16,7 +16,7 @@ git merge --no-ff origin/master          # a real merge commit, never a rebase
 cp -c -R ~/.m2/repository ~/.m2/repository-upstream
 M="-Dmaven.repo.local=$HOME/.m2/repository-upstream"
 
-mvn $M -T 1C -pl '!Mage.Client,!Mage.Server.Console,!Mage.Tests,!Mage.Verify,!Mage.Reports' clean install -DskipTests
+mvn $M -T 1C -pl '!Mage.Tests,!Mage.Verify' clean install -DskipTests
 
 # The web bridge tests (CI runs them with every Mage.Server test in maven.yml)
 mvn $M -pl Mage.Server test -Dtest='mage/server/websocket/**/*Test' \
@@ -45,11 +45,10 @@ Each `upstream/*` branch is a local branch off `origin/master` with only that fi
 | `Mage.Common/.../view/TournamentView.java` | Null guard: tournaments without `LimitedOptions` (constructed tournaments) threw an NPE. | Candidate: `upstream/tournament-view-npe` |
 | `Mage.Server/.../record/UserStatsRepository.java` | The server keeps running with user stats disabled if sqlite can't load (`LinkageError`). | Candidate: `upstream/user-stats-optional` |
 | `Mage/.../cards/decks/Deck.java` | Looks cards up by name when the set code or card number is missing. Imported web decks need this. | Candidate (weaker): `upstream/deck-load-by-name` |
-| `Mage/.../cards/decks/CommanderBrackets.java` (new), `Mage.Client/.../BracketLegalityLabel.java` | Moves the bracket rules out of the Swing label so the server can use them. Upstream edits the label's card lists, so this is the most likely conflict. | Candidate: `upstream/commander-brackets-shared`. On conflict, apply upstream's list changes to `CommanderBrackets`. |
+| `Mage/.../cards/decks/CommanderBrackets.java` (new) | Moves the bracket rules out of the retired Swing label so the server can use them. Upstream edits `BracketLegalityLabel.java` with card list changes; apply those list changes to `CommanderBrackets`. | Candidate: `upstream/commander-brackets-shared`. |
 | `Mage/.../cards/repository/CardCriteria.java` | Extra fields read by the bridge's `CardSearchService` (text search, color match, format). | Fork-only. Could move into the bridge. |
 | `Mage/.../players/net/UserData.java` | No-arg constructor for JSON deserialization. | Fork-only |
 | `Mage.Common/.../view/{CardView,GameView}.java`, `.../callback/ClientCallback.java` | Extra view fields and callback serialization for the bridge. | Fork-only |
 | `Mage.Server/{pom.xml,Main,MageServerImpl,Session,TableController,TableManager*,GameController,Tournament*,ConfigWrapper}`, `Config.xsd` | WebSocket bridge wiring and config. | Fork-only |
-| `Mage.Client/.../ScryfallImageSupportTokens.java` | `getTokenLinks()` for the web client's image export. | Fork-only |
 
 Dropped in 2026-10: the `BoostAllEffect(FilterCreaturePermanent)` and `TargetHasSubtypeCondition(SubType)` overloads. They restored signatures upstream had removed and were unused.

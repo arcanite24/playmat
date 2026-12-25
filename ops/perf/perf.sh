@@ -228,7 +228,7 @@ cmd=${1:-help}; shift || true
 case "$cmd" in
   dist)
     if [ "${1:-}" != "--no-build" ]; then
-      (cd "$ROOT" && mvn -B -T 1C -pl '!Mage.Client,!Mage.Server.Console,!Mage.Tests,!Mage.Verify,!Mage.Reports' clean install -DskipTests -q)
+      (cd "$ROOT" && mvn -B -T 1C -pl '!Mage.Tests,!Mage.Verify' clean install -DskipTests -q)
       (cd "$ROOT/Mage.Server" && mvn -B -q package assembly:single -DskipTests)
     fi
     zip="$ROOT/Mage.Server/target/mage-server.zip"
