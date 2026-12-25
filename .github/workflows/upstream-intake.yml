@@ -1,0 +1,136 @@
+name: Upstream Intake
+
+# Staged M6 post-Java upstream card and rules intake workflow (#647, docs/rust/UpstreamIntake.md).
+# Checks out upstream magefree/mage into an ephemeral directory outside Playmat's git tree,
+# scans new and changed cards/engine files into rust/upstream/ledger.toml via
+# `upstream_ledger.py scan --upstream-dir`, documents the 3-file Java facts shim hook for
+# `transpile.py --upstream-dir`, summarizes results, and optionally opens a draft PR.
+on:
+  workflow_dispatch:
+    inputs:
+      from_sha:
+        description: "Upstream base SHA (defaults to `synced` in rust/upstream/ledger.toml)"
+        required: false
+        default: ""
+        type: string
+      to_ref:
+        description: "Upstream ref or SHA to scan up to"
+        required: false
+        default: "master"
+        type: string
+      open_pr:
+        description: "Open a draft PR with updated rust/upstream/ledger.toml"
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    # Weekly Monday 07:00 UTC dry-run intake summary (no PR opened on schedule).
+    - cron: "0 7 * * 1"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-intake
+  cancel-in-progress: true
+
+jobs:
+  intake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Playmat
+        uses: actions/checkout@v5
+
+      - name: Checkout ephemeral upstream magefree/mage
+        env:
+          TO_REF: ${{ github.event.inputs.to_ref || 'master' }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/upstream-mage
+          git clone --no-tags --single-branch --branch "$TO_REF" \
+            https://github.com/magefree/mage.git /tmp/upstream-mage
+          echo "UPSTREAM_HEAD=$(git -C /tmp/upstream-mage rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "UPSTREAM_SHORT=$(git -C /tmp/upstream-mage rev-parse --short=11 HEAD)" >> "$GITHUB_ENV"
+
+      - name: Scan upstream delta into ledger
+        env:
+          INPUT_FROM: ${{ github.event.inputs.from_sha || '' }}
+        run: |
+          set -euo pipefail
+          FROM_SHA="$INPUT_FROM"
+          if [ -z "$FROM_SHA" ]; then
+            FROM_SHA=$(sed -n 's/^synced = "\(.*\)"/\1/p' rust/upstream/ledger.toml)
+          fi
+          if [ -z "$FROM_SHA" ]; then
+            echo "ERROR: could not determine base SHA from input or rust/upstream/ledger.toml" >&2
+            exit 1
+          fi
+          echo "FROM_SHA=$FROM_SHA" >> "$GITHUB_ENV"
+          python3 rust/tools/upstream_ledger.py scan \
+            --upstream-dir /tmp/upstream-mage \
+            --from "$FROM_SHA" \
+            --to "$UPSTREAM_HEAD"
+
+      - name: Check optional transpile --upstream-dir intake hook
+        run: |
+          set -euo pipefail
+          if python3 rust/tools/transpile.py --help 2>&1 | grep -q -- '--upstream-dir'; then
+            echo "transpile.py supports --upstream-dir; ready for M6 3-file Java facts shim + delta transpile."
+          else
+            echo "transpile.py --upstream-dir not yet enabled (M6 follow-up); ledger scan completed without transpiling."
+          fi
+
+      - name: Write intake summary
+        run: |
+          set -euo pipefail
+          {
+            echo "## Upstream Intake Summary"
+            echo
+            echo "- Upstream range: \`${FROM_SHA:0:11}..${UPSTREAM_SHORT}\`"
+            echo "- Ephemeral checkout: \`/tmp/upstream-mage\` (detached from Playmat git history)"
+            echo
+            python3 - <<'PY'
+          import collections, tomllib
+
+          data = tomllib.load(open("rust/upstream/ledger.toml", "rb"))
+          changes = data.get("change", [])
+          counts = collections.Counter((c.get("kind", "?"), c.get("scope", "?")) for c in changes)
+          print("| Kind | Scope | Count |")
+          print("|------|-------|-------|")
+          for (kind, scope), n in sorted(counts.items()):
+              print(f"| {kind} | {scope} | {n} |")
+          verified = [c for c in changes if c.get("scope") == "verified"]
+          if verified:
+              print()
+              print(f"### Verified cards touched ({len(verified)})")
+              for c in verified[:100]:
+                  names = ", ".join(c.get("names", [])) or c.get("class", "?")
+                  print(f"- `{names}` ({c.get('commit', '')}: {c.get('subject', '')})")
+          PY
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open draft intake PR
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.open_pr == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet rust/upstream/ledger.toml; then
+            echo "No ledger changes to commit."
+            exit 0
+          fi
+          BRANCH="upstream-intake/${UPSTREAM_SHORT}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add rust/upstream/ledger.toml
+          git commit -m "Update upstream ledger through ${UPSTREAM_SHORT}"
+          git push -u origin "$BRANCH"
+          gh pr create \
+            --draft \
+            --base master \
+            --head "$BRANCH" \
+            --title "Upstream intake: magefree/mage ${UPSTREAM_SHORT}" \
+            --body "Automated upstream intake scan covering \`${FROM_SHA:0:11}..${UPSTREAM_SHORT}\` from an ephemeral \`magefree/mage\` checkout. See \`docs/rust/UpstreamIntake.md\` for next steps (3-file facts shim, delta transpile, and catalog sync)."
