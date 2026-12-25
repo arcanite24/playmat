@@ -28,18 +28,19 @@ fn exile_target(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<
 fn return_exiled(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let (src, zcc) = cx.source;
     let prev_zcc = zcc.saturating_sub(1);
+    let cast_zcc = zcc.saturating_sub(2);
+    let matches_zcc = |z: u32| z == zcc || z == prev_zcc || z == cast_zcc;
     let mut to_return: Vec<ObjId> = game
         .exile
         .iter()
         .copied()
         .filter(|&c| {
             let o = game.obj(c);
-            o.zone == Zone::Exile
-                && (o.exiled_with == Some((src, zcc)) || o.exiled_with == Some((src, prev_zcc)))
+            o.zone == Zone::Exile && o.exiled_with.is_some_and(|(s, z)| s == src && matches_zcc(z))
         })
         .collect();
     for &(s, z, c) in &game.exiled_for_source {
-        if s == src && (z == zcc || z == prev_zcc) && game.obj(c).zone == Zone::Exile && !to_return.contains(&c) {
+        if s == src && matches_zcc(z) && game.obj(c).zone == Zone::Exile && !to_return.contains(&c) {
             to_return.push(c);
         }
     }

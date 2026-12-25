@@ -14,18 +14,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let hand = game.player(opp).hand.clone();
     if !hand.is_empty() {
         let cards = hand.iter().map(|&c| (c, Zone::Hand)).collect();
-        game.revealed.push(crate::state::Revealed {
-            source: cx.source_id(),
-            zcc: cx.source.1,
-            paren: false,
-            cards,
-        });
+        game.revealed.push(crate::state::Revealed { source: cx.source_id(), zcc: cx.source.1, paren: false, cards });
     }
     let creatures: Vec<ObjId> = hand.iter().copied().filter(|&c| game.obj(c).def.is(CardType::Creature)).collect();
     if creatures.is_empty() {
         return Some(());
     }
-    let chosen = choose_cards(game, d, you, &hand, &creatures, 0, 1, &item_rule(game, cx.item))?;
+    let chosen = choose_cards(game, d, you, &hand, &creatures, 1, 1, &item_rule(game, cx.item))?;
     let Some(&card) = chosen.first() else {
         return Some(());
     };

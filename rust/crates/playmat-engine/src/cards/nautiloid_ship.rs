@@ -28,19 +28,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             candidates.push(c);
         }
     }
-    if candidates.is_empty() {
-        return Some(());
-    }
-    let chosen = choose_cards(
-        game,
-        d,
-        you,
-        &candidates,
-        &candidates,
-        0,
-        1,
-        "a creature card exiled with Nautiloid Ship",
-    )?;
+    let chosen =
+        choose_cards(game, d, you, &candidates, &candidates, 0, 1, "a creature card exiled with Nautiloid Ship")?;
     if let Some(&card) = chosen.first() {
         if game.obj(card).zone == Zone::Exile {
             enter_battlefield(game, d, card, you, false);

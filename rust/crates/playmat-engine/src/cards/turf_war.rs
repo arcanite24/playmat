@@ -44,12 +44,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         let o = game.obj(damager);
         if o.zone == Zone::Battlefield && o.zcc == damager_zcc {
             o.controller
-        } else if let Some(seen) = game
-            .watch
-            .left_battlefield
-            .iter()
-            .rev()
-            .find(|l| l.id == damager && l.zcc == damager_zcc)
+        } else if let Some(seen) =
+            game.watch.left_battlefield.iter().rev().find(|l| l.id == damager && l.zcc == damager_zcc)
         {
             seen.controller
         } else {
@@ -73,6 +69,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         before,
         until: ControlUntil::Forever,
     });
+    if before != damager_ctrl {
+        set_controller(game, land, damager_ctrl);
+    }
+    refresh_control(game);
     game.obj_mut(land).tapped = false;
     Some(())
 }

@@ -24,14 +24,8 @@ fn play_from_tibalt(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, _face: &C
         return None;
     }
     let (src, zcc) = game.obj(id).exiled_with?;
-    let exiled_by_tibalt = game
-        .exiled_for_source
-        .iter()
-        .any(|&(s, z, c)| s == src && z == zcc && c == id)
-        && matches!(
-            game.obj(src).def.name.as_str(),
-            "Valki, God of Lies" | "Tibalt, Cosmic Impostor"
-        )
+    let exiled_by_tibalt = game.exiled_for_source.iter().any(|&(s, z, c)| s == src && z == zcc && c == id)
+        && matches!(game.obj(src).def.name.as_str(), "Valki, God of Lies" | "Tibalt, Cosmic Impostor")
         && game.obj(src).owner == cx.controller;
     exiled_by_tibalt.then(PlayWay::default)
 }
@@ -79,22 +73,18 @@ fn copy_exiled(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()
         return Some(());
     }
     let want_mv = cx.item.x.max(0) as u32;
-    let candidates: Vec<ObjId> = game
+    let all_exiled: Vec<ObjId> = game
         .exiled_until_leaves
         .iter()
-        .filter(|&&(s, z, c)| {
-            s == src
-                && z == zcc
-                && game.obj(c).zone == Zone::Exile
-                && game.has_type(c, CardType::Creature)
-                && game.obj(c).def.mana_value() == want_mv
-        })
+        .filter(|&&(s, z, c)| s == src && z == zcc && game.obj(c).zone == Zone::Exile)
         .map(|&(_, _, c)| c)
         .collect();
-    if candidates.is_empty() {
+    if all_exiled.is_empty() {
         return Some(());
     }
-    let chosen = choose_cards(game, d, you, &candidates, &candidates, 1, 1, "creature card exiled with Valki")?;
+    let candidates: Vec<ObjId> =
+        all_exiled.iter().copied().filter(|&c| game.obj(c).def.mana_value() == want_mv).collect();
+    let chosen = choose_cards(game, d, you, &all_exiled, &candidates, 1, 1, "creature card exiled with Valki")?;
     let Some(&card) = chosen.first() else {
         return Some(());
     };
