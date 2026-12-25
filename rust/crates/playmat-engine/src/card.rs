@@ -7103,6 +7103,8 @@ pub enum AbilityDef {
     /// later turn
     WarpAbility {
         cost: String,
+        #[serde(default)]
+        costs: Vec<CostDef>,
         rule: String,
     },
     /// an optional additional cost asked for as the spell is cast
@@ -9675,14 +9677,19 @@ impl CardDef {
     /// The warp ability's index and the card with its warp cost.
     pub fn warp(&self) -> Option<(usize, CardDef)> {
         self.abilities.iter().enumerate().find_map(|(k, a)| match a {
-            AbilityDef::WarpAbility { cost, .. } => Some((
-                k,
-                CardDef {
-                    cost: ManaCost::parse(cost).ok()?,
-                    printed_cost: Some(self.printed().clone()),
-                    ..self.clone()
-                },
-            )),
+            AbilityDef::WarpAbility { cost, costs, .. } => {
+                let mut spell = self.spell.clone();
+                spell.costs.extend(costs.iter().cloned());
+                Some((
+                    k,
+                    CardDef {
+                        cost: ManaCost::parse(cost).ok()?,
+                        printed_cost: Some(self.printed().clone()),
+                        spell,
+                        ..self.clone()
+                    },
+                ))
+            }
             _ => None,
         })
     }

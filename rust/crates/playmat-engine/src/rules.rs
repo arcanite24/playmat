@@ -8114,7 +8114,13 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 }
             }
         };
-        cost.generic += x as u32 * cost.x;
+        if let Some(CostDef::ColoredXCost { color }) =
+            def.spell.costs.iter().find(|c| matches!(c, CostDef::ColoredXCost { .. }))
+        {
+            cost.colored[color.index()] += x as u32 * cost.x;
+        } else {
+            cost.generic += x as u32 * cost.x;
+        }
         cost.x = 0;
         if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
             top.x = x;

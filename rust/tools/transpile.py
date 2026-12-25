@@ -812,7 +812,7 @@ ABILITIES = {
     'ToxicAbility': [('amount', 'int')],
     # cast for the cleave cost instead, with the effect without the bracketed words
     'CleaveAbility': [(None, 'this'), ('effect', 'effect'), ('cost', 'cost_text')],
-    'WarpAbility': [(None, 'this'), ('cost', 'cost_text')],
+    'WarpAbility': [(None, 'this'), ('cost', 'cost_text'), (None, 'bool')],
     # enters with an effect applied, if the condition holds (a replacement effect, not a trigger)
     'EntersBattlefieldAbility': [('effect', 'effect'), ('condition', 'condition'), (None, 'string'), (None, 'string')],
     'EntersBattlefieldAllTriggeredAbility': [('effect', 'effect'), ('filter', 'filter'), ('optional', 'bool')],
@@ -1154,6 +1154,7 @@ FILTER_CLASSES = {
     'FilterArtifactCreaturePermanent': [type_pred('ARTIFACT'), CREATURE],
     'FilterPermanent': [], 'FilterCreaturePermanent': [CREATURE], 'FilterControlledPermanent': [YOU],
     'FilterTeamPermanent': [YOU],
+    'FilterTeamCreaturePermanent': [CREATURE, YOU],
     'FilterControlledCreaturePermanent': [CREATURE, YOU], 'FilterLandPermanent': [LAND],
     'FilterControlledLandPermanent': [LAND, YOU], 'FilterNonlandPermanent': [{'p': 'not', 'x': LAND}],
     'FilterArtifactPermanent': [type_pred('ARTIFACT')], 'FilterControlledArtifactPermanent': [type_pred('ARTIFACT'), YOU],
@@ -1528,10 +1529,11 @@ def filter_copies(source):
         decl = re.search(r'static (?:final |private |public |protected )*(\w+(?:<[\w<>?, ]*>)?) ' + b + r';', source)
         made = re.search(r'static (?:final |private |public |protected )*\w+(?:<[\w<>?, ]*>)? ' + a
                          + r'\s*=\s*(new Filter\w+(?:<[\w<>?, ]*>)?\(.*?\));', source, re.S)
-        first_add = re.search(r'\b' + a + r'\.add\(', source)
-        if not decl or not made or (first_add and first_add.start() < m.start()):
+        if not decl or not made:
             continue
-        source = source.replace(m.group(0), '', 1)
+        pre_adds = [x.group(0) for x in re.finditer(r'\b' + a + r'\.add\([^;]*\);', source[:m.start()])]
+        again = ' '.join(b + x[len(a):] for x in pre_adds)
+        source = source.replace(m.group(0), ('\n' + m.group(1) + again) if again else '', 1)
         source = source.replace(decl.group(0), 'static final ' + decl.group(1) + ' ' + b + ' = ' + made.group(1) + ';', 1)
     # `static final FilterX b = a.copy();` after `a`'s adds, whose only change is its message (`b.setMessage("…")`:
     # Labyrinth Raptor's "creatures you control with menace"): `b` declared as `a`'s constructor with `a`'s adds again
@@ -1568,9 +1570,16 @@ def declared_filters_into(out, source, subtypes):
         flags=re.S,
     )
     # (a wildcard type too: `FilterObject<?>`, Argentum Masticore and Spectrum Sentinel)
-    for m in re.finditer(r'(?:(?:static|final|private|public|protected) )*(?:\w+(?:<[\w<>?, ]*>)?) (\w+)\s*=\s*new ((?:Filter\w+|\w+Filter))(?:<[\w<>?, ]*>)?\((.*?)\);', whole, re.S):
+    matches = list(re.finditer(r'(?:(?:static|final|private|public|protected) )*(?:\w+(?:<[\w<>?, ]*>)?) (\w+)\s*=\s*new ((?:Filter\w+|\w+Filter))(?:<[\w<>?, ]*>)?\((.*?)\);', whole, re.S))
+    first_decls = set()
+    for _pass in range(2):
+      for m in matches:
         name, cls, args = m.group(1), m.group(2), split_args(canonical(m.group(3)))
-        if name in out:
+        if _pass == 0:
+            if name in out:
+                continue
+            first_decls.add(m.start())
+        elif m.start() not in first_decls or type(out.get(name)) is not Unsupported:
             continue
         source = whole[max([0] + [x for x in starts if x <= m.start()]):min(x for x in starts if x > m.start())]
         # "any other target": a creature, planeswalker, battle or player, not the source
@@ -1852,6 +1861,7 @@ def static_filters(subtypes):
     global _static_filters
     if _static_filters is None:
         _static_filters = declared_filters(open(STATIC_FILTERS).read(), subtypes)
+        _static_filters.setdefault('FILTER_OPPONENTS_PERMANENT_LAND', [dict(LAND), dict(OPPONENT)])
     return _static_filters
 
 
@@ -11080,6 +11090,10 @@ class Translator:
                 n = len(args)
             if n == 2 and args[1] in ('true', 'false'):
                 args = [args[0], 'StaticFilters.FILTER_SPELL_A', args[1]]
+            if n == 3 and args[1] in ('true', 'false') and args[2] in ('true', 'false'):
+                filt = [{'p': 'not', 'x': {'p': 'cast_from', 'zone': 'hand'}}] if args[2] == 'true' else []
+                ev = 'spell_cast_in_exile' if exiled else 'spell_cast'
+                return out({'e': ev, 'filter': filt, 'who': 'opponent'}, args[0], flag(args[1]), False)
             if len(args) != 3 or pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PLAYER', 'SetTargetPointer.SPELL'):
                 raise Unsupported(cls + ' overload')
             ev = 'spell_cast_in_exile' if exiled else 'spell_cast'
@@ -12465,6 +12479,20 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             t.vars[m.group(1)] = {'class': 'AddCountersTargetEffect', 'counter': {'name': '+1/+1', 'amount': 1}}
             spell['targets'].append({'class': 'TargetPermanent', 'filter': [CREATURE], 'min': 0, 'max': int(m.group(2))})
             return
+        m = re.fullmatch(r'VariableCost (\w+)=this\.getSpellAbility\(\)\.getManaCostsToPay\(\)\.getVariableCosts\(\)\.get\(0\)', st)
+        if m:
+            t.vars[m.group(1)] = {'spell_variable_cost': True}
+            return
+        m = re.fullmatch(r'if\((\w+) instanceof VariableManaCost\)\{\(\(VariableManaCost\)\1\)\.setColorFilter\((\w+)\);\}(.*)', st, re.S)
+        if m and t.vars.get(m.group(1), {}).get('spell_variable_cost'):
+            cm = re.search(r'\b' + re.escape(m.group(2)) + r'\.set(White|Blue|Black|Red|Green)\(true\)',
+                           getattr(t, 'source', '') or '')
+            if cm:
+                spell.setdefault('costs', []).append({'class': 'ColoredXCost', 'color': COLOR_LETTERS[cm.group(1)]})
+                rest = m.group(3).strip().rstrip(';')
+                if rest:
+                    card_statement(t, rest, card, added, spell, modes, subtypes)
+                return
         before = len(added)
         if ability_statement(t, st, added):
             # sneak and awaken copy the spell ability as it is when they're made: what the card adds to it after
@@ -12687,6 +12715,26 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
                 if any(e.get('class') == 'ExileTargetEffect' for e in mode.get('effects', [])):
                     mode['targets'] = [{'class': 'TargetCardInGraveyard', 'filter': [], 'min': 0, 'max': 1,
                                         'count': {'v': 'times', 'of': {'v': 'x'}, 'n': 2}}]
+            return
+        if st == 'this.getSpellAbility().setTargetAdjuster(FinaleOfPromiseAdjuster.instance)':
+            spell['targets'] = [
+                {'class': 'TargetCardInGraveyard', 'filter': [
+                    {'p': 'owner', 'who': 'you'}, type_pred('INSTANT'), {'p': 'mana_value_x', 'cmp': 'OR_LESS'}],
+                 'min': 0, 'max': 1},
+                {'class': 'TargetCardInGraveyard', 'filter': [
+                    {'p': 'owner', 'who': 'you'}, type_pred('SORCERY'), {'p': 'mana_value_x', 'cmp': 'OR_LESS'}],
+                 'min': 0, 'max': 1},
+            ]
+            return
+        if st == 'this.getSpellAbility().setTargetAdjuster(VolcanicOfferingAdjuster.instance)':
+            nonbasic_opp = [dict(LAND), {'p': 'not', 'x': {'p': 'supertype', 's': 'BASIC'}}, dict(OPPONENT)]
+            crea_opp = [dict(CREATURE), dict(OPPONENT)]
+            spell['targets'] = [
+                {'class': 'TargetPermanent', 'filter': nonbasic_opp},
+                {'class': 'TargetOpponentsChoicePermanent', 'filter': nonbasic_opp},
+                {'class': 'TargetPermanent', 'filter': crea_opp},
+                {'class': 'TargetOpponentsChoicePermanent', 'filter': crea_opp},
+            ]
             return
         m = re.fullmatch(r'for\(VariableCost cost : this\.getSpellAbility\(\)\.getManaCosts\(\)\.getVariableCosts\(\)\)\{if\(cost instanceof VariableManaCost\)\{\(\(VariableManaCost\)cost\)\.setMinX\((\d+)\);\s*break;\}\}', st)
         if m:
@@ -13144,13 +13192,13 @@ def ability_statement(t, st, added):
             and t.vars[m.group(1)].get('class') in ('GraveyardActivatedAbility', 'LimitedTimesPerTurnActivatedAbility'):
         t.vars[m.group(1)]['sorcery'] = True
         return True
-    # Dino DNA / Gelatinous Cube / Bronzebeak Foragers / Declaration of Naught target adjusters
-    m = re.fullmatch(r'(\w+)\.setTargetAdjuster\((DinoDNACopyAdjuster|GelatinousCubeAdjuster|BronzebeakForagerDissolveAdjuster|DeclarationOfNaughtAdjuster)\.instance\)', st)
+    # Dino DNA / Gelatinous Cube / Bronzebeak Foragers / Shelob / Declaration of Naught / Living Inferno target adjusters
+    m = re.fullmatch(r'(\w+)\.setTargetAdjuster\((DinoDNACopyAdjuster|GelatinousCubeAdjuster|BronzebeakForagerDissolveAdjuster|ShelobDreadWeaverAdjuster|DeclarationOfNaughtAdjuster|LivingInfernoAdjuster)\.instance\)', st)
     if m and isinstance(t.vars.get(m.group(1)), dict):
         v, adj_name = m.group(1), m.group(2)
         if adj_name == 'DinoDNACopyAdjuster':
             t.vars[v]['targets'] = [{'class': 'TargetCardInExile', 'filter': [CREATURE, {'p': 'exiled_with_source'}]}]
-        elif adj_name == 'GelatinousCubeAdjuster':
+        elif adj_name in ('GelatinousCubeAdjuster', 'ShelobDreadWeaverAdjuster'):
             t.vars[v]['targets'] = [{'class': 'TargetCardInExile', 'filter': [
                 CREATURE, {'p': 'exiled_with_source'}, {'p': 'mana_value_x', 'cmp': 'EQUAL_TO', 'ability': True}]}]
         elif adj_name == 'BronzebeakForagerDissolveAdjuster':
@@ -13159,6 +13207,9 @@ def ability_statement(t, st, added):
         elif adj_name == 'DeclarationOfNaughtAdjuster':
             t.vars[v]['targets'] = [{'class': 'TargetSpell', 'filter': [{'p': 'chosen_name'}]}]
             t.__dict__.setdefault('locked_targets', set()).add(id(t.vars[v]))
+        elif adj_name == 'LivingInfernoAdjuster':
+            t.vars[v]['targets'] = [{'class': 'TargetPermanent', 'filter': [CREATURE], 'min': 0, 'max': 99,
+                                     'distribute': {'v': 'source_power'}}]
         return True
     # a card's own target adjuster with a target handler (`Handler::target` named `Outer.XAdjuster`): its base
     # target, with the handler as a predicate, in place of the ability's targets
@@ -13639,7 +13690,7 @@ def ability_statement(t, st, added):
         elif m.group(2) == 'Target':
             if id(holder) not in getattr(t, 'locked_targets', ()):
                 holder.setdefault('targets', []).append(t.target(m.group(3)))
-        elif holder['class'] in ('AlternativeCostSourceAbility', 'FlashbackAbility') or (
+        elif holder['class'] in ('AlternativeCostSourceAbility', 'FlashbackAbility', 'WarpAbility') or (
                 holder['class'] == 'BuybackAbility' and not holder.get('cost')):
             c = t.cost(m.group(3))
             if holder['class'] == 'FlashbackAbility' and c.get('class') == 'ManaCost':
