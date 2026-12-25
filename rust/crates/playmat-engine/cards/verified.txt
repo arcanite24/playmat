@@ -3737,6 +3737,7 @@ Campus Crier
 Campus Guide
 Campus Renovation
 Can't Stay Away
+Canal Courier
 Canal Dredger
 Canal Monitor
 Cancel
@@ -4220,6 +4221,7 @@ Chance-Met Elves
 Chancellor Gorkon
 Chancellor of Tales
 Chancellor of the Annex
+Chancellor of the Dross
 Chancellor of the Forge
 Chancellor of the Spires
 Chancellor of the Tangle
@@ -4641,6 +4643,7 @@ Clement, the Worrywort
 Cleon, Merry Champion
 Cleopatra, Exiled Pharaoh
 Clergy en-Vec
+Clergy of the Holy Nimbus
 Cleric Class
 Cleric of Chill Depths
 Cleric of Life's Bond
@@ -5450,6 +5453,7 @@ Crippling Chill
 Crippling Fatigue
 Crippling Fear
 Crisis of Conscience
+Critical Hit
 Croaking Counterpart
 Crocanura
 Crocodile of the Crossing
@@ -5684,6 +5688,7 @@ Currency Converter
 Curse of Bloodletting
 Curse of Bounty
 Curse of Chains
+Curse of Chaos
 Curse of Clinging Webs
 Curse of Conformity
 Curse of Death's Hold
@@ -6938,6 +6943,7 @@ Doctor Jane Foster
 Doctor Octopus, Master Planner
 Doctor Spectrum
 Doctor Strange, Surgeon
+Dodecapod
 Dodgy Jalopy
 Does Machines
 Dog Umbra
@@ -8783,6 +8789,7 @@ Falkenrath Aristocrat
 Falkenrath Celebrants
 Falkenrath Exterminator
 Falkenrath Forebear
+Falkenrath Gorger
 Falkenrath Marauders
 Falkenrath Noble
 Falkenrath Perforator
@@ -10540,6 +10547,7 @@ Giant Dustwasp
 Giant Fly
 Giant Growth
 Giant Harbinger
+Giant Inheritance
 Giant Killer
 Giant Koi
 Giant Ladybug
@@ -14096,6 +14104,7 @@ Kaervek the Merciless
 Kaervek's Hex
 Kaervek's Purge
 Kaervek's Spite
+Kaervek's Torch
 Kaervek, the Punisher
 Kaervek, the Spiteful
 Kagemaro's Clutch
@@ -14236,6 +14245,7 @@ Kassandra, Eagle Bearer
 Kastral, the Windcrested
 Katabatic Winds
 Kataki, War's Wage
+Katara's Reversal
 Katara, Bending Prodigy
 Katara, Heroic Healer
 Katara, Seeking Revenge
@@ -14649,6 +14659,7 @@ Knightly Valor
 Knights of Dol Amroth
 Knights of Ren
 Knights of Thorn
+Knights of the Black Rose
 Knights' Charge
 Knockout Blow
 Knockout Maneuver
@@ -15984,6 +15995,7 @@ Magma Opus
 Magma Phoenix
 Magma Pummeler
 Magma Rift
+Magma Sliver
 Magma Spray
 Magma Vein
 Magmablood Archaic
@@ -16542,6 +16554,7 @@ Melesse Spirit
 Meletis Astronomer
 Meletis Charlatan
 Melira's Keepers
+Melira, the Living Cure
 Meloku the Clouded Mirror
 Melt Terrain
 Meltdown
@@ -18784,6 +18797,7 @@ Orcish Librarian
 Orcish Lumberjack
 Orcish Mechanics
 Orcish Medicine
+Orcish Mine
 Orcish Oriflamme
 Orcish Settlers
 Orcish Siegemaster
@@ -18995,6 +19009,7 @@ Overwhelmed Apprentice
 Overwhelmed Archivist
 Overwhelming Denial
 Overwhelming Encounter
+Overwhelming Forces
 Overwhelming Instinct
 Overwhelming Remorse
 Overwhelming Splendor
@@ -20190,6 +20205,7 @@ Prosperous Pirates
 Prosperous Thief
 Prossh, Skyraider of Kher
 Prosthetic Injector
+Protean Hydra
 Protean Raider
 Protect // Serve
 Protect the Negotiators
@@ -21774,6 +21790,7 @@ Risk Factor
 Risky Research
 Risky Shortcut
 Risona, Asari Commander
+Rite of Ascension
 Rite of Belzenlok
 Rite of Consumption
 Rite of Flame
@@ -22035,6 +22052,7 @@ Rosemane Centaur
 Rosethorn Acolyte
 Rosethorn Halberd
 Roshan, Hidden Magister
+Rosheen Meanderer
 Rosie Cotton of South Lane
 Rosnakht, Heir of Rohgahh
 Rot Farm Mortipede
@@ -22076,6 +22094,7 @@ Rover Blades
 Roving Actuator
 Roving Harper
 Roving Keep
+Rowan Kenrith
 Rowan Treefolk
 Rowan's Battleguard
 Rowan's Grim Search
@@ -22606,6 +22625,7 @@ Sarulf's Packmate
 Sarulf, Realm Eater
 Saruli Caretaker
 Saruli Gatekeepers
+Saruman of Many Colors
 Saruman the White
 Saruman's Trickery
 Saruman, the White Hand
@@ -22692,6 +22712,7 @@ Sazh Katzroy
 Sazh's Chocobo
 Scab-Clan Berserker
 Scab-Clan Charger
+Scab-Clan Giant
 Scab-Clan Mauler
 Scabland
 Scald
@@ -24084,6 +24105,7 @@ Sister Hospitaller
 Sister Repentia
 Sister of Silence
 Sisterhood of Karn
+Sisters of Stone Death
 Sisters of the Flame
 Sith Assassin
 Sith Citadel
@@ -24137,6 +24159,7 @@ Skeletal Wurm
 Skeleton Archer
 Skeleton Crew
 Skeleton Key
+Skeleton Scavengers
 Skeleton Shard
 Skeleton Ship
 Skeletonize
@@ -24627,6 +24650,7 @@ Soldier Replica
 Soldier of Fortune
 Soldier of the Grey Host
 Soldier of the Pantheon
+Solemn Doomguide
 Solemn Offering
 Solemn Recruit
 Solemn Simulacrum
@@ -24927,6 +24951,7 @@ Spectral Cloak
 Spectral Deluge
 Spectral Denial
 Spectral Flight
+Spectral Force
 Spectral Gateguards
 Spectral Grasp
 Spectral Guardian
@@ -25355,6 +25380,7 @@ Staff of Eden, Vault's Key
 Staff of Nin
 Staff of Titania
 Staff of Zegon
+Staff of the Ages
 Staff of the Death Magus
 Staff of the Flame Magus
 Staff of the Mind Magus
@@ -26335,6 +26361,7 @@ Switcheroo
 Swooping Lookout
 Swooping Protector
 Swooping Pteranodon
+Swooping Talon
 Sword Coast Sailor
 Sword Coast Serpent
 Sword Dancer
@@ -27121,6 +27148,7 @@ The Destined Warrior
 The Destined White Mage
 The Destruction of Praxis
 The Doctor, EMH
+The Dominion Bracelet
 The Dragon-Kami Reborn
 The Dross Pits
 The Duke, Rebel Sentry
@@ -27245,6 +27273,7 @@ The Odd Acorn Gang
 The One Ring
 The Ooze
 The Ozolith
+The Parting of the Ways
 The Peregrine Dynamo
 The Phasing of Zhalfir
 The Pride of Hull Clade
@@ -27386,6 +27415,7 @@ Thieves' Auction
 Thieves' Fortune
 Thieves' Guild Enforcer
 Thieves' Tools
+Thieving Amalgam
 Thieving Magpie
 Thieving Otter
 Thieving Sprite
@@ -28235,6 +28265,7 @@ Trelane, Squire of Gothos
 Trelasarra, Moon Dancer
 Tremble
 Tremor
+Trench Behemoth
 Trench Stalker
 Trench Wurm
 Trenching Steed
@@ -28954,6 +28985,7 @@ Ursine Monstrosity
 Urtet, Remnant of Memnarch
 Uruk-hai Berserker
 Urza Assembles the Titans
+Urza's Armor
 Urza's Avenger
 Urza's Bauble
 Urza's Blueprints
@@ -29505,6 +29537,7 @@ Violent Outburst
 Violent Urge
 Violet Pall
 Viper's Kiss
+Viper, Cruel Conspirator
 Viral Drake
 Viridescent Bog
 Viridescent Wisps
@@ -31014,6 +31047,7 @@ Ygra, Eater of All
 Yidaro, Wandering Monster
 Yip Yip!
 Yisan, the Wanderer Bard
+Yixlid Jailer
 Yoda, Jedi Master
 Yoke of the Damned
 Yoked Ox
@@ -31191,6 +31225,7 @@ Zndrsplt, Eye of Wisdom
 Zo-Zu the Punisher
 Zoanthrope
 Zodiac Dog
+Zodiac Dragon
 Zodiac Goat
 Zodiac Horse
 Zodiac Monkey
