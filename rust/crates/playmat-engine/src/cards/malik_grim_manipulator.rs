@@ -20,8 +20,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     let msg = format!("creature controlled by {}", log::player(opp));
+    let opp_msg = format!("destroy creature controlled by {}", log::player(opp));
     let you_choice = choose_cards(game, d, you, &pool, &pool, 1, 1, &msg)?.first().copied();
-    let opp_choice = choose_cards(game, d, opp, &pool, &pool, 1, 1, &msg)?.first().copied();
+    let opp_choice = choose_cards(game, d, opp, &pool, &pool, 1, 1, &opp_msg)?.first().copied();
     let mut choices: Vec<ObjId> = Vec::new();
     if let Some(id) = you_choice {
         choices.push(id);

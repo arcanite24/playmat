@@ -49,7 +49,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
         let zcc = game.obj(t).zcc;
         let delayed = Delayed {
-            rule: "Exile the token at the end of combat.".into(),
+            rule: "At end of combat, exile that permanent.".into(),
             sacrifice: Vec::new(),
             warp_exile: Vec::new(),
             effects: vec![EffectDef::ExileTargetEffect],
