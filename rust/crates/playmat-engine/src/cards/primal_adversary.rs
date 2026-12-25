@@ -5,8 +5,8 @@
 use super::*;
 use crate::card::ManaCost;
 
-const REFLEXIVE_RULE: &str = "put that many +1/+1 counters on {this}, \
-    then up to that many target lands you control become 3/3 Wolf creatures with haste that are still lands";
+const REFLEXIVE_RULE: &str = "Put that many +1/+1 counters on {this}, \
+    then up to that many target lands you control become 3/3 Wolf creatures with haste that are still lands.";
 
 pub const HANDLERS: &[Handler] = &[
     Handler::effect("PrimalAdversary.DoIfAnyNumberCostPaid", apply).effects(&[

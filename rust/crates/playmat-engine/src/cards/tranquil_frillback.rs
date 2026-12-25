@@ -16,7 +16,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let g_cost = ManaCost::parse("{G}").ok()?;
     let mut paid = 0usize;
     for _ in 0..3 {
-        if !choose_use(game, d, you, "Pay {G} for Tranquil Frillback?")? {
+        if !can_pay(game, you, &g_cost) {
             break;
         }
         let before = game.clone();
