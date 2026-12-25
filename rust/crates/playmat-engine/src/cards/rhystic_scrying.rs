@@ -15,9 +15,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let players: Vec<Seat> = (0..n).map(|i| (you + i) % n).filter(|&p| !game.player(p).lost).collect();
     let mut paid = false;
     for p in players {
-        if !can_pay(game, p, &cost) {
-            continue;
-        }
         let message = format!("Pay {{2}} for {}?", log::object(game, src));
         if !choose_use(game, d, p, &message)? {
             continue;

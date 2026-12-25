@@ -32,9 +32,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             if let Some((_, so_far)) = &mut game.searching {
                 so_far.clone_from(&chosen);
             }
-            match ask(game, d, you, &Query::Cards { objs: left.clone(), required: false }) {
+            match ask(game, d, you, &Query::Cards { objs: left.clone(), required: true }) {
+                Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
                 Answer::Obj(o) if left.contains(&o) => chosen.push(o),
-                Answer::Bool(_) => break,
                 Answer::Stop => {
                     cancelled = true;
                     break;

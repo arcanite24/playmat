@@ -9,6 +9,7 @@ fn can_pay(game: &Game, _: &PayCostCx) -> bool {
 }
 
 fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
+    let all_gy: Vec<ObjId> = (0..game.seats()).flat_map(|p| game.player(p).graveyard.iter().copied()).collect();
     let eligible: Vec<ObjId> = (0..game.seats())
         .flat_map(|p| {
             let gy = &game.player(p).graveyard;
@@ -18,41 +19,50 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
     if eligible.is_empty() {
         return Some(false);
     }
-    let first = choose_cards(
-        game,
-        d,
-        cx.seat,
-        &eligible,
-        &eligible,
-        1,
-        1,
-        "Choose a first card from a graveyard to put on the bottom of its owner's library",
-    )?;
-    let Some(&c1) = first.first() else {
-        return Some(false);
-    };
-    if game.obj(c1).zone != Zone::Graveyard {
-        return Some(false);
+    // Java's `TargetCardInASingleGraveyard(2, 2)` auto-chooses both cards only when exactly 2 total cards
+    // exist across all graveyards; once card 1 is picked, `possibleTargets` still sees other graveyards when
+    // `all_gy.len() > 2`, so card 2 is not auto-chosen.
+    if eligible.len() == 2 && all_gy.len() == 2 && !game.player(cx.seat).auto_target_off {
+        let (c1, c2) = (eligible[0], eligible[1]);
+        if game.obj(c1).zone != Zone::Graveyard || game.obj(c2).zone != Zone::Graveyard {
+            return Some(false);
+        }
+        to_library(game, c1, false);
+        to_library(game, c2, false);
+        return Some(true);
     }
-    let owner = game.obj(c1).owner;
-    let rest: Vec<ObjId> = game.player(owner).graveyard.iter().copied().filter(|&c| c != c1).collect();
-    if rest.is_empty() {
-        return Some(false);
+    let mut chosen: Vec<ObjId> = Vec::new();
+    while chosen.len() < 2 {
+        let left: Vec<ObjId> = if let Some(&first) = chosen.first() {
+            let owner = game.obj(first).owner;
+            game.player(owner).graveyard.iter().copied().filter(|&c| c != first).collect()
+        } else {
+            eligible.clone()
+        };
+        if left.is_empty() {
+            return Some(false);
+        }
+        let prev_progress = game.target_progress.take();
+        game.target_progress = Some(crate::state::TargetProgress {
+            chosen_players: Vec::new(),
+            chosen_objs: chosen.clone(),
+            can_done: false,
+        });
+        let ans = ask(game, d, cx.seat, &Query::Cards { objs: left.clone(), required: true });
+        game.target_progress = prev_progress;
+        match ans {
+            Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
+            Answer::Obj(o) if left.contains(&o) => chosen.push(o),
+            Answer::Stop => return None,
+            Answer::Bool(false) => return Some(false),
+            _ => {}
+        }
+        if d.stopped() {
+            return None;
+        }
     }
-    let second = choose_cards(
-        game,
-        d,
-        cx.seat,
-        &rest,
-        &rest,
-        1,
-        1,
-        "Choose a second card from that graveyard to put on the bottom of its owner's library",
-    )?;
-    let Some(&c2) = second.first() else {
-        return Some(false);
-    };
-    if game.obj(c2).zone != Zone::Graveyard {
+    let (c1, c2) = (chosen[0], chosen[1]);
+    if game.obj(c1).zone != Zone::Graveyard || game.obj(c2).zone != Zone::Graveyard {
         return Some(false);
     }
     to_library(game, c1, false);

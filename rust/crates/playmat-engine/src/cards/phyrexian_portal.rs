@@ -50,12 +50,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
     }
     if !chosen_pile.is_empty() {
-        let picked = choose_cards(game, d, you, &chosen_pile, &chosen_pile, 1, 1, "card to put into your hand")?;
-        if let Some(&card) = picked.first() {
-            if game.obj(card).zone == Zone::Library {
-                game.move_to(card, Zone::Hand);
-            }
-        }
+        // Java uses `new TargetCard(Zone.HAND, ...)` against cards in `Zone.LIBRARY`, so
+        // `possibleTargets` is empty; `HumanPlayer.choose` still prompts once with no
+        // selectable targets and exits on Done without moving a card to hand.
+        let _ = choose_cards(game, d, you, &chosen_pile, &[], 1, 1, "card to put into your hand")?;
     }
     let mut library = std::mem::take(&mut game.player_mut(you).library);
     game.rng.shuffle(&mut library);

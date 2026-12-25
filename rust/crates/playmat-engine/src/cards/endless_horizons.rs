@@ -24,9 +24,6 @@ fn return_exiled_card(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Op
             }
         })
         .collect();
-    if cands.is_empty() {
-        return Some(());
-    }
     let chosen = choose_cards(game, d, you, &cands, &cands, 0, 1, "card you own exiled with Endless Horizons")?;
     if let Some(&card) = chosen.first() {
         if game.obj(card).zone == Zone::Exile {

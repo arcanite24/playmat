@@ -22,7 +22,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         &gy,
         1,
         1,
-        "put a card from your graveyard on the bottom of your library",
+        "sacrifice unless you put a card from your graveyard on the bottom of your library",
     )?;
     let Some(&card) = chosen.first() else {
         return Some(false);

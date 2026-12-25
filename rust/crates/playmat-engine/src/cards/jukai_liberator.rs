@@ -24,7 +24,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if matches.is_empty() {
         return Some(());
     }
-    let idx = game.rng.next_int_bound(matches.len() as i32) as usize;
+    let idx = if matches.len() > 1 { game.rng.next_int_bound(matches.len() as i32) as usize } else { 0 };
     let card = matches[idx];
     game.move_to(card, Zone::Hand);
     Some(())

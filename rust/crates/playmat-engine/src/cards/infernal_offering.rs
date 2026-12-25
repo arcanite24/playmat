@@ -18,18 +18,14 @@ fn return_creatures(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opti
     if opps.is_empty() {
         return Some(());
     }
-    let opp = if opps.len() == 1 && !game.player(ctrl).auto_target_off {
-        opps[0]
-    } else {
-        loop {
-            match ask(game, d, ctrl, &Query::Target { players: opps.clone(), objs: Vec::new(), required: true }) {
-                Answer::Player(p) if opps.contains(&p) => break p,
-                Answer::Stop => return None,
-                _ => {}
-            }
-            if d.stopped() {
-                return None;
-            }
+    let opp = loop {
+        match ask(game, d, ctrl, &Query::Target { players: opps.clone(), objs: Vec::new(), required: true }) {
+            Answer::Player(p) if opps.contains(&p) => break p,
+            Answer::Stop => return None,
+            _ => {}
+        }
+        if d.stopped() {
+            return None;
         }
     };
     for p in [ctrl, opp] {
@@ -67,18 +63,14 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if opps.is_empty() {
         return Some(());
     }
-    let opp = if opps.len() == 1 && !game.player(ctrl).auto_target_off {
-        opps[0]
-    } else {
-        loop {
-            match ask(game, d, ctrl, &Query::Target { players: opps.clone(), objs: Vec::new(), required: true }) {
-                Answer::Player(p) if opps.contains(&p) => break p,
-                Answer::Stop => return None,
-                _ => {}
-            }
-            if d.stopped() {
-                return None;
-            }
+    let opp = loop {
+        match ask(game, d, ctrl, &Query::Target { players: opps.clone(), objs: Vec::new(), required: true }) {
+            Answer::Player(p) if opps.contains(&p) => break p,
+            Answer::Stop => return None,
+            _ => {}
+        }
+        if d.stopped() {
+            return None;
         }
     };
     let rule = item_rule(game, cx.item);

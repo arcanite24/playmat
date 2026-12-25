@@ -28,7 +28,7 @@ fn exile_and_search(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opti
         let in_grave: Vec<ObjId> = grave.iter().copied().filter(|c| game.obj(*c).def.name == name).collect();
         if !in_grave.is_empty() {
             let n = in_grave.len();
-            let chosen = choose_cards(game, d, cx.controller(), &grave, &in_grave, n, n, "exile")?;
+            let chosen = choose_cards(game, d, cx.controller(), &grave, &in_grave, n, n, "search and exile")?;
             for c in chosen {
                 game.move_to(c, Zone::Exile);
             }
@@ -58,7 +58,7 @@ fn counter_and_search(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Op
         let in_grave: Vec<ObjId> = grave.iter().copied().filter(|c| game.obj(*c).def.name == name).collect();
         if !in_grave.is_empty() {
             let n = in_grave.len();
-            let chosen = choose_cards(game, d, cx.controller(), &grave, &in_grave, n, n, "exile")?;
+            let chosen = choose_cards(game, d, cx.controller(), &grave, &in_grave, n, n, "search and exile")?;
             for c in chosen {
                 game.move_to(c, Zone::Exile);
             }

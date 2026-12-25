@@ -22,13 +22,14 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .battlefield
         .iter()
         .copied()
-        .filter(|&o| o != src && game.obj(o).controller == you && game.has_type(o, CardType::Creature))
+        .filter(|&o| {
+            o != src
+                && !game.obj(o).phased_out
+                && game.obj(o).controller == you
+                && game.has_type(o, CardType::Creature)
+        })
         .collect();
-    let chosen = if others.is_empty() {
-        Vec::new()
-    } else {
-        choose_cards_rounds(game, d, you, &others, 0, others.len())?
-    };
+    let chosen = choose_cards(game, d, you, &others, &others, 0, usize::MAX, "sacrifice")?;
     let x_value: i32 = chosen
         .iter()
         .filter(|&&p| game.obj(p).zone == Zone::Battlefield)
