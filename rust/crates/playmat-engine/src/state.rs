@@ -3226,6 +3226,7 @@ impl Game {
             Pred::ExiledWithSource => source.is_some_and(|src| {
                 let zcc = self.obj(src).zcc;
                 self.exiled_for_source.iter().any(|&(s, z, c)| s == src && z == zcc && c == id)
+                    || self.exiled_until_leaves.iter().any(|&(s, z, c)| s == src && z == zcc && c == id)
             }),
             Pred::TappedAsCast => {
                 if self.resolving_item.is_some() || source.is_some_and(|s| self.obj(s).zone == Zone::Battlefield) {

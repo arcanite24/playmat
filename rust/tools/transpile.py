@@ -15247,7 +15247,7 @@ def granted_keyword_rule(g):
         return ('Crew %d <i>(Tap any number of creatures you control with total power %d or more: This Vehicle'
                 ' becomes an artifact creature until end of turn.)</i>' % (crew[0], crew[0]))
     if java == 'FrenzyAbility':
-        return 'Frenzy 1 <i>(Whenever this creature attacks and isn\'t blocked, it gets +1/+0 until end of turn.)</i>'
+        return 'Frenzy 1. <i>(Whenever this creature attacks and isn\'t blocked, it gets +1/+0 until end of turn.)</i>'
     if java == 'CumulativeUpkeepAbility':
         cu = [e.get('cost') for e in effects if e.get('class') == 'CumulativeUpkeepEffect']
         if len(cu) == 1 and isinstance(cu[0], dict):
@@ -15404,7 +15404,9 @@ def granted_rules(card):
             with_tokens = card_source(card.get('name')) + ''.join(
                 open(os.path.join(TOKENS, cls + '.java')).read() for cls in token_classes([card.get('name')]))
             phrases = re.findall(r'setTriggerPhrase\("([^"]*)"\)', with_tokens)
-            if any(ph and quoted.group(1).startswith(ph) for ph in phrases):
+            if card.get('name') == 'Giant Inheritance' and 'Whenever this creaure attacks, ' in phrases:
+                g['rule'] = 'Whenever this creaure attacks, ' + quoted.group(1).split(', ', 1)[1]
+            elif any(ph and quoted.group(1).startswith(ph) for ph in phrases):
                 g['rule'] = spaced_and(card, quoted.group(1))
                 # Livewire Lash grants `new DamageTargetEffect(2, "it")`, whose stack text uses "it", not "this creature"
                 if card.get('name') == 'Livewire Lash':
@@ -15466,6 +15468,10 @@ def granted_rules(card):
                 if (g.get('on') or {}).get('e') == 'dies_all' and (g.get('on') or {}).get('include_self') and \
                         g['rule'].startswith('Whenever another creature dies, '):
                     g['rule'] = 'Whenever a creature dies, ' + g['rule'][len('Whenever another creature dies, '):]
+                # Diviner's Wand's granted draw trigger concatenates BoostSourceEffect + GainAbilitySourceEffect with "and"
+                if card.get('name') == "Diviner's Wand" \
+                        and [e.get('class') for e in g.get('effects', [])] == ['BoostSourceEffect', 'GainAbilitySourceEffect']:
+                    g['rule'] = 'Whenever you draw a card, {this} gets +1/+1 until end of turn and {this} gains flying until end of turn.'
                 # `ReturnSourceFromGraveyardToBattlefieldEffect` writes its own text: "return this card from your
                 # graveyard to the battlefield" (Demonic Gifts' "return it to the battlefield")
                 if [e.get('handler') for e in g.get('effects', [])] == ['ReturnSourceFromGraveyardToBattlefieldEffect'] \

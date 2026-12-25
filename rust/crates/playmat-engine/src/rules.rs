@@ -695,7 +695,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     }
                     // BECOMES_EXERTED: this one's own triggers, and "whenever you exert a creature"
                     let seat = game.obj(a).controller;
-                    let fired = if game.battlefield.iter().any(|b| {
+                    let a_zcc = game.obj(a).zcc;
+                    let mut fired = if game.battlefield.iter().any(|b| {
                         game.obj(*b)
                             .def
                             .abilities
@@ -710,6 +711,19 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     } else {
                         game.triggers([a], |_, _, _, t| matches!(t, Trigger::Exerted))
                     };
+                    for t in fired.iter_mut() {
+                        if matches!(
+                            t.ability.and_then(|(i, _)| game.item_def(t).abilities.get(i)),
+                            Some(AbilityDef::TriggeredAbility {
+                                on: Trigger::ExertedCreatureYou,
+                                set_target_pointer: true,
+                                ..
+                            })
+                        ) {
+                            t.targets = vec![vec![Target::Obj(a)]];
+                            t.target_zcc = vec![vec![a_zcc]];
+                        }
+                    }
                     let n = fired.len();
                     match game.attack_taps.iter().find(|(x, _)| *x == a).map(|(_, at)| *at) {
                         Some(at) => {
@@ -14302,6 +14316,17 @@ fn target_possible(game: &Game, seat: Seat, def: &TargetDef, src: Option<ObjId>)
     if matches!(def, TargetDef::TargetPermanent { distribute: Some(crate::card::Amount::Of(_)), .. }) {
         return true;
     }
+    // target-adjuster abilities (Bronzebeak Foragers, Gelatinous Cube, Shelob, Dino DNA) have empty base targets
+    // at `canActivate` time in Java and only add `TargetCardInExile` during activation after X is announced
+    if game.checking_activatable.get()
+        && matches!(
+            def,
+            TargetDef::TargetCardInExile { filter, .. }
+                if filter.0.iter().any(|p| matches!(p, crate::card::Pred::ExiledWithSource))
+        )
+    {
+        return true;
+    }
     // `Target.canChooseFromPossibleTargets`: as many choices as the fewest number
     let (players, objs) = possible_targets(game, seat, def, src);
     let min = target_counts(def).0;
@@ -19100,6 +19125,9 @@ fn apply_each_effect(
                         let ob = game.obj_mut(*o);
                         ob.add_counters(counter, -1);
                         ob.counters.retain(|(_, k)| *k > 0);
+                        if counter == "time" {
+                            time_counter_removed_trigger(game);
+                        }
                     }
                 }
             }
@@ -22135,7 +22163,10 @@ fn apply_each_effect(
                     }
                 }
                 for &c in &to_rem {
-                    game.obj_mut(c).add_counters("time", -1);
+                    let ob = game.obj_mut(c);
+                    ob.add_counters("time", -1);
+                    ob.counters.retain(|(_, k)| *k > 0);
+                    time_counter_removed_trigger(game);
                     if game.obj(c).zone == Zone::Exile
                         && game.obj(c).suspended
                         && game.obj(c).counter("time") == 0
@@ -25619,6 +25650,7 @@ fn apply_each_effect(
                     let o = game.obj_mut(card);
                     o.add_counters("time", -1);
                     o.counters.retain(|(n, k)| n != "time" || *k > 0);
+                    time_counter_removed_trigger(game);
                     let fired = game.triggers([card], |_, _, _, t| {
                         matches!(t, Trigger::CounterRemovedWhileExiled { counter } if counter == "time")
                     });
@@ -25686,11 +25718,8 @@ fn apply_each_effect(
                 // with no time counter left it isn't suspended any more, cast or not (702.62b)
                 game.obj_mut(card).suspended = false;
                 let owner = game.obj(card).owner;
-                // `CardUtil.castSpellWithAttributes`: only a card that can be cast now is offered
-                let free = CardDef { cost: ManaCost::default(), ..(*game.obj(card).def).clone() };
-                if !has_targets(game, owner, card, &free) {
-                    continue;
-                }
+                // `CardUtil.castSpellWithAttributesForFree` does not pre-check targets before prompting (even an Aura
+                // with no legal creature is offered, and casting it then fails, leaving it in exile)
                 let message = format!("Cast spell without paying its mana cost ({})?", log::object(game, card));
                 let yes = loop {
                     match ask(game, d, owner, &Query::YesNo { message: message.clone() }) {
@@ -28446,8 +28475,8 @@ fn apply_each_effect(
                         let o = game.obj_mut(src);
                         o.add_counters(&counter.name, -n);
                         o.counters.retain(|(_, k)| *k > 0);
-                        if counter.name == "time" && game.obj(src).counter("time") == 0 {
-                            time_counter_removed_trigger(game, src);
+                        if counter.name == "time" {
+                            time_counter_removed_trigger(game);
                         }
                     }
                 }
@@ -33151,6 +33180,12 @@ fn take_seat(game: &mut Game, seat: Seat) -> Vec<StackItem> {
 fn waiting(game: &mut Game, pending: Vec<StackItem>) -> Vec<StackItem> {
     let mut kept = Vec::with_capacity(pending.len());
     for t in pending {
+        let prev_cause = game.trigger_cause.take();
+        game.trigger_cause = t
+            .entering
+            .map(TriggerCause::Entered)
+            .or_else(|| t.died.map(|(d, _)| TriggerCause::Died(d)))
+            .or_else(|| t.left.map(TriggerCause::Left));
         game.checking_item = Some(t.clone());
         let ability = t.ability.and_then(|(i, _)| game.item_def(&t).abilities.get(i));
         let holds = game.condition_holds(ability.and_then(|a| a.intervening_if()), t.controller, t.card)
@@ -33158,6 +33193,7 @@ fn waiting(game: &mut Game, pending: Vec<StackItem>) -> Vec<StackItem> {
             && game.trigger_check_holds(&t)
             && game.condition_holds(t.delayed.as_ref().and_then(|dl| dl.condition.as_ref()), t.controller, t.card);
         game.checking_item = None;
+        game.trigger_cause = prev_cause;
         if holds {
             kept.push(t);
         }
@@ -38160,11 +38196,15 @@ fn do_clash(game: &mut Game, d: &mut dyn Decider, controller: Seat, source: (Obj
     Some((cmc_ctrl > cmc_opp, opp))
 }
 
-fn time_counter_removed_trigger(game: &mut Game, src: ObjId) {
-    if game.obj(src).zone != Zone::Battlefield {
+/// `VanishingTriggeredAbility.checkTrigger`: fires on any `COUNTERS_REMOVED` event for `"time"` counters whenever a
+/// vanishing permanent on the battlefield has 0 time counters left.
+fn time_counter_removed_trigger(game: &mut Game) {
+    let sources: Vec<ObjId> =
+        game.battlefield.iter().copied().filter(|&id| game.obj(id).counter("time") == 0).collect();
+    if sources.is_empty() {
         return;
     }
-    let fired = game.triggers([src], |_, s, _, t| s == src && matches!(t, Trigger::LastTimeCounterRemoved));
+    let fired = game.triggers(sources, |_, _, _, t| matches!(t, Trigger::LastTimeCounterRemoved));
     game.pending.extend(fired);
 }
 
