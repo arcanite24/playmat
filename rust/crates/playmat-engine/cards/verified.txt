@@ -742,6 +742,7 @@ Analyze the Pollen
 Anara, Wolvid Familiar
 Anarchist
 Anarchy
+Anathemancer
 Anavolver
 Anax and Cymede
 Anax, Hardened in the Forge
@@ -1013,6 +1014,7 @@ April O'Neil, Live on the Scene
 April, Reporter of the Weird
 Aqualish Bounty Hunter
 Aquamoeba
+Aquastrand Spider
 Aquatic Alchemist
 Aquatic Incursion
 Aqueous Form
@@ -1142,6 +1144,7 @@ Archfiend of Depravity
 Archfiend of Despair
 Archfiend of Ifnir
 Archfiend of Sorrows
+Archfiend of Spite
 Archfiend of the Dross
 Archfiend's Vessel
 Archghoul of Thraben
@@ -1231,6 +1234,7 @@ Argothian Pixies
 Argothian Sprite
 Argothian Swine
 Argothian Treefolk
+Argothian Wurm
 Arguel's Blood Fast
 Aria of Flame
 Arid Archway
@@ -1476,6 +1480,7 @@ Astrid Peth
 Astrolabe
 Astrologian's Planisphere
 Astromech Droid
+Astute Terraformer
 Asylum Visitor
 At Knifepoint
 Atalan Jackal
@@ -1596,6 +1601,7 @@ Auspicious Ancestor
 Auspicious Arrival
 Auspicious Starrix
 Austere Command
+Autarch Mammoth
 Author of Shadows
 Authority of the Consuls
 Automated Artificer
@@ -2351,6 +2357,7 @@ Biblioplex Kraken
 Biblioplex Tomekeeper
 Bident of Thassa
 Bifurcate
+Big Apple, 3 a.m.
 Big Bertha
 Big Game Hunter
 Big Mother Mouser
@@ -3175,6 +3182,7 @@ Brainwash
 Brallin, Skyshark Rider
 Bramble Armor
 Bramble Creeper
+Bramble Elemental
 Bramble Familiar
 Bramble Sovereign
 Bramble Wurm
@@ -3910,6 +3918,7 @@ Case of the Stashed Skeleton
 Case of the Trampled Garden
 Case of the Uneaten Feast
 Case the Joint
+Casey & Raph, Hotheads
 Casey Jones, Asphalt Hooligan
 Casey Jones, Back Alley Brute
 Casey Jones, Jury-Rig Justiciar
@@ -4179,6 +4188,7 @@ Champion's Helm
 Champion's Victory
 Champions from Beyond
 Champions of the Perfect
+Champions of the Shoal
 Chance Encounter
 Chance for Glory
 Chance-Met Elves
@@ -4722,6 +4732,7 @@ Coal Stoker
 Coalborn Entity
 Coalhauler Swine
 Coalition Flag
+Coalition Honor Guard
 Coalition Relic
 Coalition Skyknight
 Coalition Warbrute
@@ -5044,6 +5055,7 @@ Consuming Vapors
 Consuming Vortex
 Consumptive Goo
 Contact Other Plane
+Contagion
 Contagion Clasp
 Contagion Engine
 Contagious Nim
@@ -5164,6 +5176,7 @@ Corpseberry Cultivator
 Corpsehatch
 Corpsejack Menace
 Corpses of the Lost
+Corpseweft
 Corpulent Corpse
 Corridor Monitor
 Corroding Dragonstorm
@@ -5345,6 +5358,7 @@ Crawling Chorus
 Crawling Filth
 Crawling Infestation
 Crawling Sensation
+Crawlspace
 Crazed Firecat
 Crazed Goblin
 Crazed Skirge
@@ -6225,6 +6239,7 @@ Deep Freeze
 Deep Goblin Skulltaker
 Deep Reconnaissance
 Deep Space 9
+Deep Space Scan
 Deep Spawn
 Deep Water
 Deep Wood
@@ -6361,6 +6376,7 @@ Demon of Wailing Agonies
 Demon's Disciple
 Demon's Due
 Demon's Grasp
+Demon's Herald
 Demon's Horn
 Demon's Jester
 Demonfire
@@ -6642,6 +6658,7 @@ Dina, Soul Steeper
 Dingus Egg
 Dingus Staff
 Dining Room
+Dino DNA
 Dinosaur Egg
 Dinosaur Hunter
 Dinosaur Stampede
@@ -7072,6 +7089,7 @@ Dragonborn Champion
 Dragonborn Looter
 Dragonbroods' Relic
 Dragonclaw Strike
+Dragonfire Blade
 Dragonfly Suit
 Dragonfly Swarm
 Dragonhawk, Fate's Tempest
@@ -7186,6 +7204,7 @@ Dream Eater
 Dream Fighter
 Dream Fracture
 Dream Harvest
+Dream Leash
 Dream Pillager
 Dream Prowler
 Dream Salvage
@@ -7310,6 +7329,7 @@ Drowned Secrets
 Drowner Initiate
 Drowner of Hope
 Drowner of Secrets
+Drowner of Truth
 Drownyard Amalgam
 Drownyard Behemoth
 Drownyard Explorers
@@ -7744,6 +7764,7 @@ Electrostatic Bolt
 Electrostatic Field
 Electrostatic Infantry
 Electrostatic Pummeler
+Electrozoa
 Electryte
 Elegant Edgecrafters
 Elegant Entourage
@@ -8148,6 +8169,7 @@ Enter the God-Eternals
 Enter the Unknown
 Enterprise NX-01
 Enterprising Scallywag
+Enthralling Hold
 Enthralling Victor
 Enthusiastic Mechanaut
 Enthusiastic Study
@@ -8380,6 +8402,7 @@ Evangel of Synthesis
 Evaporate
 Evasive Action
 Evasive Maneuvers
+Evelyn, the Covetous
 Even the Odds
 Even the Score
 Evendo, Waking Haven
@@ -8452,6 +8475,7 @@ Exclusion Mage
 Exclusion Ritual
 Excommunicate
 Excoriate
+Excruciator
 Exdeath, Void Warlock
 Executioner's Capsule
 Executioner's Hood
@@ -9948,6 +9972,7 @@ Fuming Effigy
 Fumulus, the Infestation
 Funeral Charm
 Funeral Longboat
+Funeral March
 Funeral Pyre
 Funeral Rites
 Funeral Room // Awakening Hall
@@ -10931,6 +10956,7 @@ Goblin Settler
 Goblin Sharpshooter
 Goblin Shortcutter
 Goblin Shrine
+Goblin Ski Patrol
 Goblin Sky Raider
 Goblin Skycutter
 Goblin Sledder
@@ -11142,6 +11168,7 @@ Grafted Exoskeleton
 Grafted Growth
 Grafted Identity
 Grafted Skullcap
+Grafted Wargear
 Graham O'Brien
 Grakk the Pacifist
 Grakmaw, Skyclave Ravager
@@ -12022,6 +12049,7 @@ Heartwood Crafter
 Heartwood Dryad
 Heartwood Giant
 Heartwood Shard
+Heartwood Storyteller
 Heartwood Treefolk
 Heat Ray
 Heat Shimmer
@@ -12036,6 +12064,7 @@ Heavenly Blademaster
 Heavenly Qilin
 Heavy Arbalest
 Heavy Ballista
+Heavy Fog
 Heavy Infantry
 Heavy Mattock
 Heavy Trooper
@@ -12118,6 +12147,7 @@ Hellkite Punisher
 Hellkite Tyrant
 Hellkite Whelp
 Hellraiser Goblin
+Hellrider
 Hellspark Elemental
 Hellspur Brute
 Hellspur Posse Boss
@@ -12424,6 +12454,7 @@ Holy Justiciar
 Holy Light
 Holy Mantle
 Holy Strength
+Homarid
 Homarid Explorer
 Homarid Shaman
 Homarid Spawning Bed
@@ -12926,6 +12957,7 @@ Immersturm Skullcairn
 Immerwolf
 Imminent Doom
 Immobilizer Eldrazi
+Immobilizing Ink
 Immolating Glare
 Immolating Gyre
 Immolating Souleater
@@ -14451,6 +14483,7 @@ Kjeldoran Gargoyle
 Kjeldoran Guard
 Kjeldoran Home Guard
 Kjeldoran Javelineer
+Kjeldoran Knight
 Kjeldoran Outpost
 Kjeldoran Outrider
 Kjeldoran Phalanx
@@ -14648,6 +14681,7 @@ Krark-Clan Shaman
 Krark-Clan Stoker
 Krasis Incubation
 Kratos, God of War
+Kratos, Stoic Father
 Kraul Foragers
 Kraul Harpooner
 Kraul Raider
@@ -15358,6 +15392,7 @@ Living Artifact
 Living Brain, Mechanical Marvel
 Living Conundrum
 Living Death
+Living Destiny
 Living End
 Living History
 Living Hive
@@ -15378,6 +15413,7 @@ Living Tsunami
 Living Twister
 Living Wall
 Living Wish
+Livio, Oathsworn Sentinel
 Livonya Silone
 Lizard Blades
 Lizard Warrior
@@ -15962,6 +15998,7 @@ Malicious Eclipse
 Malicious Intent
 Malicious Malfunction
 Malignant Growth
+Malik, Grim Manipulator
 Malleable Impostor
 Mammoth Bellow
 Mammoth Growth
@@ -16096,6 +16133,7 @@ Marchesa's Emissary
 Marchesa's Infiltrator
 Marchesa's Smuggler
 Marchesa, Dealer of Death
+Marchesa, the Black Rose
 Marching Duodrone
 Marcus, Mutant Mayor
 Mardu Ascendancy
@@ -16154,6 +16192,7 @@ Markov Warlord
 Marneus Calgar
 Maro
 Marrow Bats
+Marrow Chomper
 Marrow Shards
 Marrow-Gnawer
 Marsh Boa
@@ -17165,6 +17204,7 @@ Moonglove Changeling
 Moonglove Extract
 Moonglove Extractor
 Moonglove Winnower
+Moonhold
 Moonlace
 Moonlight Bargain
 Moonlight Geist
@@ -17323,6 +17363,7 @@ Mox Poison
 Mox Ruby
 Mox Sapphire
 Mox Tantalite
+Moxite Refinery
 Mr. Foxglove
 Mr. Orfeo, the Boulder
 Mr. Spock, Science Officer
@@ -18443,6 +18484,7 @@ Omega Myr
 Omega, Heartless Evolution
 Omen
 Omen Hawker
+Omen Machine
 Omen of Fire
 Omen of the Dead
 Omen of the Forge
@@ -19466,6 +19508,7 @@ Pirate Ship
 Pirate's Cutlass
 Pirate's Pillage
 Pirate's Prize
+Piru, the Volatile
 Piston Sledge
 Piston-Fist Cyclops
 Pistus Strike
@@ -19886,6 +19929,7 @@ Prince of Thralls
 Princess Irulan Corrino
 Princess Leia
 Princess Lucrezia
+Princess Yue
 Printlifter Ooze
 Prishe's Wanderings
 Prism Array
@@ -19942,6 +19986,7 @@ Prodigal Pyromancer
 Prodigal Sorcerer
 Prodigious Growth
 Prodigy's Prototype
+Profane Command
 Profane Memento
 Profane Prayers
 Profane Procession
@@ -20280,9 +20325,11 @@ Quest for Ancient Secrets
 Quest for Pure Flame
 Quest for Renewal
 Quest for Ula's Temple
+Quest for the Gemblades
 Quest for the Goblin Lord
 Quest for the Gravelord
 Quest for the Holy Relic
+Quest for the Necropolis
 Quest for the Nihil Stone
 Questing Beast
 Questing Druid
@@ -20663,6 +20710,7 @@ Rashka the Slayer
 Rashmi and Ragavan
 Rashmi, Eternities Crafter
 Rasputin, the Oneiromancer
+Rassilon, the War President
 Rat Colony
 Rat King, Pale Piper
 Rat King, Verminister
@@ -22534,6 +22582,7 @@ Scarred Vinebreeder
 Scarring Memories
 Scars of the Veteran
 Scarscale Ritual
+Scarwood Bandits
 Scarwood Goblins
 Scarwood Hag
 Scarwood Treefolk
@@ -23026,6 +23075,7 @@ Send to Sleep
 Sengir Autocrat
 Sengir Bats
 Sengir Connoisseur
+Sengir Nosferatu
 Sengir Vampire
 Sensational Spider-Man
 Sensei Golden-Tail
@@ -23426,6 +23476,7 @@ Shimmercreep
 Shimmerdrift Vale
 Shimmering Barrier
 Shimmering Citadel
+Shimmering Efreet
 Shimmering Glasskite
 Shimmering Grotto
 Shimmering Mirage
@@ -23587,6 +23638,7 @@ Shuriken
 Shuttle Ace
 Shuttle Crew
 Shuttlecraft Galileo
+Shyft
 Siani, Eye of the Storm
 Sibilant Spirit
 Sibling Rivalry
@@ -24296,6 +24348,7 @@ Smuggler's Share
 Smuggler's Surprise
 Snag
 Snake Basket
+Snake Cult Initiation
 Snake Pit
 Snake Umbra
 Snake of the Golden Grove
@@ -25834,6 +25887,7 @@ Sunblade Samurai
 Sunblast Angel
 Sunbond
 Sunbringer's Touch
+Suncrusher
 Sunder
 Sunder Shaman
 Sunder from Within
@@ -26282,6 +26336,7 @@ Take Up the Shield
 Take Vengeance
 Take for a Ride
 Take into Custody
+Take the Bait
 Take the Fall
 Take to the Streets
 Taken by Nightmares
@@ -26899,6 +26954,7 @@ The Fifth Doctor
 The Filigree Sylex
 The Final Days
 The Fire Crystal
+The Fire Nation Drill
 The First Doctor
 The First Eruption
 The First Iroan Games
@@ -27031,6 +27087,7 @@ The Sixth Doctor
 The Skullspore Nexus
 The Soul Stone
 The Sound of Drums
+The Spear of Bashenga
 The Spear of Leonidas
 The Speed Demon
 The Spirit Oasis
@@ -27039,6 +27096,7 @@ The Spot, Living Portal
 The Squadron Sinister
 The Stasis Coffin
 The Stone Brain
+The Super Hero Civil War
 The Surgical Bay
 The Swarmlord
 The Swarmweaver
@@ -27848,6 +27906,7 @@ Tramway Station
 Tranquil Cove
 Tranquil Domain
 Tranquil Expanse
+Tranquil Frillback
 Tranquil Garden
 Tranquil Grove
 Tranquil Landscape
@@ -28396,6 +28455,7 @@ Unchained Berserker
 Uncharted Haven
 Uncharted Voyage
 Unchecked Growth
+Uncivil Unrest
 Unclaimed Territory
 Uncle Iroh
 Uncle Istvan
@@ -28645,6 +28705,7 @@ Urborg Emissary
 Urborg Justice
 Urborg Lhurgoyf
 Urborg Mindsucker
+Urborg Panther
 Urborg Phantom
 Urborg Repossession
 Urborg Scavengers
@@ -28706,6 +28767,7 @@ Uthros Scanship
 Uthros, Titanic Godcore
 Utility Knife
 Utopia Mycon
+Utopia Sprawl
 Utopia Tree
 Utopia Vow
 Utrom Monitor
@@ -29271,6 +29333,7 @@ Visions of Dread
 Visions of Duplicity
 Visions of Glory
 Visions of Phyrexia
+Visions of Ruin
 Visions of Villainy
 Vislor Turlough
 Vital Splicer
@@ -29576,6 +29639,7 @@ Wall of Deceit
 Wall of Denial
 Wall of Diffusion
 Wall of Distortion
+Wall of Dust
 Wall of Earth
 Wall of Essence
 Wall of Faith
@@ -29928,12 +29992,14 @@ Web of Life and Destiny
 Web-Shooters
 Web-Warriors
 Webspinner Cuff
+Webstrike Elite
 Webweaver Changeling
 Wedding Announcement
 Wedding Invitation
 Wedding Security
 Wedgelight Rammer
 Wee Dragonauts
+Weed Strangle
 Weed-Pruner Poplar
 Weeping Angel
 Weftblade Enhancer
@@ -30856,6 +30922,7 @@ Ziatora, the Incinerator
 Zilortha, Strength Incarnate
 Zimone and Dina
 Zimone's Experiment
+Zimone's Hypothesis
 Zimone, All-Questioning
 Zimone, Infinite Analyst
 Zimone, Mystery Unraveler
