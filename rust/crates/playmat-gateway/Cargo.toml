@@ -16,6 +16,7 @@ playmat-statediff = { path = "../playmat-statediff" }
 playmat-platform = { path = "../playmat-platform" }
 playmat-engine = { path = "../playmat-engine" }
 playmat-host = { path = "../playmat-host" }
+playmat-ai = { path = "../playmat-ai" }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

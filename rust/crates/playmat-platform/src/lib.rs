@@ -83,6 +83,8 @@ pub struct Platform {
     pub career_modes: Option<Arc<career_modes::CareerModesManager>>,
     /// Live Admin moderation, broadcast, stats, updater, self-play, and test helpers (Stage 3C)
     pub admin_live: Option<Arc<admin_live::AdminLiveManager>>,
+    /// Host runtime (AI game simulation and live board puzzle export), wired by `playmat-gateway`.
+    host_runtime: RwLock<Option<Arc<dyn solo::HostRuntime>>>,
 }
 
 impl Platform {
@@ -149,7 +151,15 @@ impl Platform {
             ladder,
             career_modes,
             admin_live,
+            host_runtime: RwLock::new(None),
         })
+    }
+
+    pub fn set_host_runtime(&self, runtime: Arc<dyn solo::HostRuntime>) {
+        *self.host_runtime.write().unwrap() = Some(runtime.clone());
+        if let Some(solo) = &self.solo {
+            solo.set_host_runtime(runtime);
+        }
     }
 
     pub fn catalog(&self) -> Option<Arc<Catalog>> {

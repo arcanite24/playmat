@@ -12,8 +12,194 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
+
+/// One AI seat in a simulated batch or tournament game.
+#[derive(Clone, Debug)]
+pub struct SimSeat {
+    pub name: String,
+    pub deck: Vec<String>,
+    pub commanders: Vec<String>,
+    pub sideboard: Vec<String>,
+    pub skill: u32,
+    pub ai_type: String,
+}
+
+/// Request to simulate one AI-vs-AI game via `playmat-ai` and `playmat-engine`.
+#[derive(Clone, Debug)]
+pub struct SimGameRequest {
+    pub game_type: String,
+    pub seats: Vec<SimSeat>,
+    pub seed: i64,
+    pub max_turns: u32,
+}
+
+/// Outcome of one simulated AI-vs-AI game.
+#[derive(Clone, Debug)]
+pub struct SimGameResult {
+    /// Winning seat index (0-based), or None for a draw / error.
+    pub winner: Option<usize>,
+    /// Starting player seat index (0-based).
+    pub first: usize,
+    pub turns: u32,
+    pub life_by_seat: Vec<i32>,
+    pub error: Option<String>,
+}
+
+/// Bridge implemented by `playmat-gateway` (`host::Hosts`) to run real `playmat-ai` games
+/// and snapshot live `HostedGame` state for `gamePuzzleExport`.
+pub trait HostRuntime: Send + Sync {
+    fn simulate_game(&self, req: SimGameRequest, cancelled: Arc<AtomicBool>) -> SimGameResult;
+
+    fn export_puzzle(
+        &self,
+        game_id: &str,
+        user: &str,
+        name: Option<&str>,
+        text: Option<&str>,
+        objective: Option<&str>,
+    ) -> Result<Value, String>;
+}
+
+const MAX_BATCH_GAMES_PER_JOB: i64 = 500;
+const MAX_BATCH_TURNS: i64 = 60;
+const MAX_BATCH_SEATS: usize = 6;
+const MAX_OPEN_BATCH_JOBS: i64 = 3;
+const MAX_KEPT_CLOSEST: usize = 5;
+const COMMANDER_POD: &str = "Commander Free For All";
+
+const COMPANION_CARDS: &[&str] = &[
+    "Gyruda, Doom of Depths",
+    "Jegantha, the Wellspring",
+    "Kaheera, the Orphanguard",
+    "Keruga, the Macrosage",
+    "Lurrus of the Dream-Den",
+    "Lutri, the Spellchaser",
+    "Obosh, the Preypiercer",
+    "Umori, the Collector",
+    "Yorion, Sky Nomad",
+    "Zirda, the Dawnwaker",
+];
+
+fn expand_deck_section(deck: Option<&Value>, field: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let Some(arr) = deck.and_then(|d| d.get(field)).and_then(Value::as_array) else {
+        return out;
+    };
+    for entry in arr {
+        if let Some(name) = entry.as_str() {
+            let trimmed = name.trim();
+            if !trimmed.is_empty() {
+                out.push(trimmed.to_string());
+            }
+        } else if let Some(obj) = entry.as_object() {
+            let Some(name) = obj
+                .get("cardName")
+                .or_else(|| obj.get("name"))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            else {
+                continue;
+            };
+            let amount =
+                obj.get("amount").or_else(|| obj.get("count")).and_then(Value::as_i64).unwrap_or(1).clamp(0, 100);
+            for _ in 0..amount {
+                out.push(name.to_string());
+            }
+        }
+    }
+    out
+}
+
+/// Extracts `(main_deck, commanders, sideboard)` card names from a `DeckCardLists` JSON value.
+pub(crate) fn extract_sim_deck(
+    deck: Option<&Value>,
+    commander_format: bool,
+) -> (Vec<String>, Vec<String>, Vec<String>) {
+    let mut cards = expand_deck_section(deck, "cards");
+    if cards.is_empty() {
+        cards = expand_deck_section(deck, "main");
+    }
+    let mut commanders = expand_deck_section(deck, "commanders");
+    let has_explicit_commanders = !commanders.is_empty();
+    let raw_side = expand_deck_section(deck, "sideboard");
+    let mut sideboard = Vec::new();
+    for card in raw_side {
+        if !has_explicit_commanders
+            && commander_format
+            && !COMPANION_CARDS.iter().any(|c| c.eq_ignore_ascii_case(&card))
+        {
+            commanders.push(card);
+        } else {
+            sideboard.push(card);
+        }
+    }
+    (cards, commanders, sideboard)
+}
+
+fn seat_letter(idx: usize) -> String {
+    char::from(b'A'.saturating_add(idx as u8)).to_string()
+}
+
+fn default_batch_deck(idx: usize, commander: bool) -> (Vec<String>, Vec<String>) {
+    let push_n = |out: &mut Vec<String>, name: &str, count: usize| {
+        for _ in 0..count {
+            out.push(name.to_string());
+        }
+    };
+    let mut cards = Vec::new();
+    if commander {
+        let (cmdr, land, c1, c2, c3, c4) = match idx % 4 {
+            0 => ("Krenko, Mob Boss", "Mountain", "Raging Goblin", "Goblin Piker", "Lightning Bolt", "Shock"),
+            1 => ("Talrand, Sky Summoner", "Island", "Wind Drake", "Air Elemental", "Unsummon", "Opt"),
+            2 => (
+                "Meren of Clan Nel Toth",
+                "Swamp",
+                "Walking Corpse",
+                "Vampire Nighthawk",
+                "Doom Blade",
+                "Sign in Blood",
+            ),
+            _ => ("Ghalta, Primal Hunger", "Forest", "Llanowar Elves", "Grizzly Bears", "Giant Growth", "Craw Wurm"),
+        };
+        push_n(&mut cards, land, 38);
+        push_n(&mut cards, c1, 16);
+        push_n(&mut cards, c2, 15);
+        push_n(&mut cards, c3, 15);
+        push_n(&mut cards, c4, 15);
+        return (cards, vec![cmdr.to_string()]);
+    }
+    match idx % 2 {
+        0 => {
+            push_n(&mut cards, "Mountain", 24);
+            push_n(&mut cards, "Raging Goblin", 4);
+            push_n(&mut cards, "Goblin Piker", 4);
+            push_n(&mut cards, "Monastery Swiftspear", 4);
+            push_n(&mut cards, "Hill Giant", 4);
+            push_n(&mut cards, "Shivan Dragon", 4);
+            push_n(&mut cards, "Lightning Bolt", 4);
+            push_n(&mut cards, "Shock", 4);
+            push_n(&mut cards, "Lava Spike", 4);
+            push_n(&mut cards, "Searing Spear", 4);
+        }
+        _ => {
+            push_n(&mut cards, "Forest", 24);
+            push_n(&mut cards, "Llanowar Elves", 4);
+            push_n(&mut cards, "Elvish Mystic", 4);
+            push_n(&mut cards, "Grizzly Bears", 4);
+            push_n(&mut cards, "Leatherback Baloth", 4);
+            push_n(&mut cards, "Giant Growth", 4);
+            push_n(&mut cards, "Rampant Growth", 4);
+            push_n(&mut cards, "Craw Wurm", 4);
+            push_n(&mut cards, "Elvish Visionary", 4);
+            push_n(&mut cards, "Overrun", 4);
+        }
+    }
+    (cards, Vec::new())
+}
 
 /// All 30 `Solo` RPCs.
 pub const METHODS: &[&str] = &[
@@ -75,8 +261,7 @@ const SOLO_SCHEMA: &[&str] = &[
 #[derive(Default)]
 struct SoloRuntime {
     table_marks: HashMap<String, (Option<String>, Option<String>)>,
-    cancelled_jobs: std::collections::HashSet<String>,
-    games_in_flight: usize,
+    cancel_flags: HashMap<String, Arc<AtomicBool>>,
 }
 
 pub struct SoloManager {
@@ -86,7 +271,9 @@ pub struct SoloManager {
     games: Arc<GameManager>,
     packs_dir: PathBuf,
     java_batches: bool,
-    runtime: Mutex<SoloRuntime>,
+    runtime: Arc<Mutex<SoloRuntime>>,
+    games_in_flight: Arc<AtomicUsize>,
+    host_runtime: RwLock<Option<Arc<dyn HostRuntime>>>,
 }
 
 impl SoloManager {
@@ -119,8 +306,14 @@ impl SoloManager {
             games,
             packs_dir,
             java_batches,
-            runtime: Mutex::new(SoloRuntime::default()),
+            runtime: Arc::new(Mutex::new(SoloRuntime::default())),
+            games_in_flight: Arc::new(AtomicUsize::new(0)),
+            host_runtime: RwLock::new(None),
         }))
+    }
+
+    pub fn set_host_runtime(&self, runtime: Arc<dyn HostRuntime>) {
+        *self.host_runtime.write().unwrap() = Some(runtime);
     }
 
     pub async fn in_memory(
@@ -607,29 +800,32 @@ impl SoloManager {
     }
 
     fn rpc_game_puzzle_export(&self, caller: &Caller, params: &[Value]) -> Outcome {
-        if caller.user.is_none() {
+        let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
+        };
+        let game_id = params.first().and_then(Value::as_str).unwrap_or("").trim();
+        if game_id.is_empty() {
+            return Outcome::error(INVALID_PARAMS, "gameId is required");
         }
-        let name = params.get(2).and_then(Value::as_str).unwrap_or("Custom Puzzle");
-        let text = params.get(3).and_then(Value::as_str).unwrap_or("Win this turn.");
-        let objective = params.get(4).and_then(Value::as_str).unwrap_or("win");
-        Outcome::Result(json!({
-            "name": name,
-            "text": text,
-            "objective": objective,
-            "spec": {
-                "name": name,
-                "text": text,
-                "objective": objective,
-                "playerLife": 20,
-                "opponentLife": 20,
-                "playerHand": [],
-                "opponentHand": [],
-                "playerBattlefield": [],
-                "opponentBattlefield": [],
-            },
-            "left": [],
-        }))
+        let name = params.get(2).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+        let text = params.get(3).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+        let objective = params.get(4).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+        let rt = self.host_runtime.read().unwrap().clone();
+        let Some(rt) = rt else {
+            return Outcome::error(INVALID_PARAMS, "That game isn't running.");
+        };
+        match rt.export_puzzle(game_id, user, name, text, objective) {
+            Ok(exported) => Outcome::Result(exported),
+            Err(reason) => Outcome::error(INVALID_PARAMS, reason),
+        }
+    }
+
+    async fn batch_settings(&self) -> (usize, i64) {
+        let concurrency =
+            self.sessions.setting_value("batchConcurrency").await.and_then(|v| v.parse::<usize>().ok()).unwrap_or(2);
+        let per_day =
+            self.sessions.setting_value("batchGamesPerDay").await.and_then(|v| v.parse::<i64>().ok()).unwrap_or(20);
+        (concurrency, per_day)
     }
 
     async fn rpc_batch_submit(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -639,65 +835,241 @@ impl SoloManager {
         let Some(spec) = params.first().and_then(Value::as_object) else {
             return Outcome::error(INVALID_PARAMS, "spec object is required");
         };
+        let (concurrency, per_day) = self.batch_settings().await;
+        if concurrency == 0 {
+            return Outcome::error(INVALID_PARAMS, "The server isn't playing batches right now.");
+        }
         let game_type = spec
             .get("gameType")
             .and_then(Value::as_str)
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .unwrap_or("Two Player Duel");
-        if game_type == "Commander Free For All"
-            || spec
-                .get("extraSeats")
-                .is_some_and(|seats| !seats.is_null() && !seats.as_array().is_some_and(Vec::is_empty))
-        {
-            return Outcome::error(INVALID_PARAMS, "Multiplayer Commander batches require the Java batch runner.");
-        }
-        if !matches!(game_type, "Two Player Duel" | "Commander Two Player Duel" | "Freeform Commander Two Player Duel")
-        {
+            .unwrap_or("Two Player Duel")
+            .to_string();
+        if !matches!(
+            game_type.as_str(),
+            "Two Player Duel" | "Commander Two Player Duel" | "Freeform Commander Two Player Duel" | COMMANDER_POD
+        ) {
             return Outcome::error(
                 INVALID_PARAMS,
-                "Batches play two-player duels or two-player Commander duels for now.",
+                "Batches play two-player duels, Commander duels, or Commander Free For All pods.",
             );
         }
-        let kind = params.get(1).and_then(Value::as_str).unwrap_or("custom").to_string();
-        let total = spec.get("games").and_then(Value::as_i64).unwrap_or(10).clamp(1, 500);
-        let seed = spec.get("seed").and_then(Value::as_i64).unwrap_or_else(now_ms);
-        let job_id = uuid::Uuid::new_v4().to_string();
+        let extra_seats_arr = match spec.get("extraSeats") {
+            None | Some(Value::Null) => Vec::new(),
+            Some(Value::Array(arr)) => arr.clone(),
+            Some(_) => return Outcome::error(INVALID_PARAMS, "extraSeats must be an array"),
+        };
+        if game_type == COMMANDER_POD {
+            if extra_seats_arr.is_empty() || 2 + extra_seats_arr.len() > MAX_BATCH_SEATS {
+                return Outcome::error(
+                    INVALID_PARAMS,
+                    "Commander Free For All batches need 1 to 4 extraSeats (3 to 6 players total).",
+                );
+            }
+        } else if !extra_seats_arr.is_empty() {
+            return Outcome::error(INVALID_PARAMS, "extraSeats is only supported for Commander Free For All batches.");
+        }
+
+        let total = spec.get("games").and_then(Value::as_i64).unwrap_or(10);
+        if !(1..=MAX_BATCH_GAMES_PER_JOB).contains(&total) {
+            return Outcome::error(INVALID_PARAMS, format!("games must be 1 to {MAX_BATCH_GAMES_PER_JOB}."));
+        }
+        let max_turns = spec.get("maxTurns").and_then(Value::as_i64).unwrap_or(30).clamp(1, MAX_BATCH_TURNS) as u32;
         let now = now_ms();
-        let spec_str = Value::Object(spec.clone()).to_string();
-        let _ = sqlx::query(
+        let day_ago = now - 24 * 60 * 60 * 1000;
+        let today: i64 = sqlx::query_scalar(
+            "SELECT COALESCE(SUM(`total`), 0) FROM `solo_jobs` WHERE `user` = ? AND `createdAt` >= ? AND `status` != 'failed'",
+        )
+        .bind(user)
+        .bind(day_ago)
+        .fetch_one(&self.pool)
+        .await
+        .unwrap_or(0);
+        if per_day > 0 && today + total > per_day {
+            return Outcome::error(
+                INVALID_PARAMS,
+                format!(
+                    "That's more batch games than one player may ask for in a day ({per_day}; {} left).",
+                    (per_day - today).max(0)
+                ),
+            );
+        }
+        let open_jobs: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM `solo_jobs` WHERE `user` = ? AND `status` IN ('queued', 'running')",
+        )
+        .bind(user)
+        .fetch_one(&self.pool)
+        .await
+        .unwrap_or(0);
+        if open_jobs >= MAX_OPEN_BATCH_JOBS {
+            return Outcome::error(
+                INVALID_PARAMS,
+                format!("You have {open_jobs} batches waiting already; let one finish first."),
+            );
+        }
+
+        let Some(host_rt) = self.host_runtime.read().unwrap().clone() else {
+            return Outcome::error(INTERNAL_ERROR, "Batch simulator is not configured on this server.");
+        };
+
+        let commander_format = game_type.to_ascii_lowercase().contains("commander");
+        let name_a = spec
+            .get("nameA")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Deck A")
+            .to_string();
+        let name_b = spec
+            .get("nameB")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Deck B")
+            .to_string();
+        let skill_a = spec.get("skillA").and_then(Value::as_i64).unwrap_or(4).clamp(1, 10) as u32;
+        let skill_b = spec.get("skillB").and_then(Value::as_i64).unwrap_or(4).clamp(1, 10) as u32;
+        let ai_a = spec.get("aiA").and_then(Value::as_str).unwrap_or("COMPUTER_MAD").to_string();
+        let ai_b = spec.get("aiB").and_then(Value::as_str).unwrap_or("COMPUTER_MAD").to_string();
+
+        let build_seat = |idx: usize, name: String, deck_val: Option<&Value>, skill: u32, ai_type: String| -> SimSeat {
+            let (mut deck, mut commanders, sideboard) = extract_sim_deck(deck_val, commander_format);
+            if deck.is_empty() {
+                let (fallback_deck, fallback_cmdrs) = default_batch_deck(idx, commander_format);
+                deck = fallback_deck;
+                if commanders.is_empty() {
+                    commanders = fallback_cmdrs;
+                }
+            }
+            SimSeat { name, deck, commanders, sideboard, skill, ai_type }
+        };
+
+        let mut sim_seats = Vec::with_capacity(2 + extra_seats_arr.len());
+        sim_seats.push(build_seat(0, name_a.clone(), spec.get("deckA"), skill_a, ai_a));
+        sim_seats.push(build_seat(1, name_b.clone(), spec.get("deckB"), skill_b, ai_b));
+        for (offset, seat_val) in extra_seats_arr.iter().enumerate() {
+            let idx = 2 + offset;
+            let default_name = format!("Deck {}", seat_letter(idx));
+            let sname = seat_val
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .unwrap_or(default_name);
+            let sskill = seat_val.get("skill").and_then(Value::as_i64).unwrap_or(4).clamp(1, 10) as u32;
+            let sai = seat_val.get("ai").and_then(Value::as_str).unwrap_or("COMPUTER_MAD").to_string();
+            sim_seats.push(build_seat(idx, sname, seat_val.get("deck"), sskill, sai));
+        }
+
+        let kind = params
+            .get(1)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("versus")
+            .to_string();
+        let seed =
+            spec.get("seed").and_then(Value::as_i64).unwrap_or_else(|| (now_ms() as u64 & 0xFFFF_FFFF_FFFF) as i64);
+        let job_id = uuid::Uuid::new_v4().to_string();
+        let mut stored_spec = spec.clone();
+        stored_spec.insert("nameA".into(), json!(name_a));
+        stored_spec.insert("nameB".into(), json!(name_b));
+        stored_spec.insert("skillA".into(), json!(skill_a));
+        stored_spec.insert("skillB".into(), json!(skill_b));
+        stored_spec.insert("gameType".into(), json!(game_type));
+        stored_spec.insert("games".into(), json!(total));
+        stored_spec.insert("seed".into(), json!(seed));
+        stored_spec.insert("maxTurns".into(), json!(max_turns));
+        let spec_str = Value::Object(stored_spec).to_string();
+
+        let seat_count = sim_seats.len();
+        let mut init_result = json!({
+            "winsA": 0,
+            "winsB": 0,
+            "draws": 0,
+            "errors": 0,
+            "turns": 0,
+            "aFirst": 0,
+            "aFirstWins": 0,
+            "mined": 0,
+            "games": [],
+            "closest": [],
+        });
+        if seat_count > 2 {
+            init_result["winsBySeat"] = json!(vec![0i64; seat_count]);
+        }
+        let init_result_str = init_result.to_string();
+
+        if let Err(e) = sqlx::query(
             "INSERT INTO `solo_jobs` (`id`, `user`, `kind`, `status`, `total`, `done`, `winsA`, `winsB`, `draws`, \
              `seed`, `spec`, `results`, `createdAt`, `updatedAt`) \
-             VALUES (?, ?, ?, 'done', ?, ?, ?, ?, 0, ?, ?, '[]', ?, ?)",
+             VALUES (?, ?, ?, 'queued', ?, 0, 0, 0, 0, ?, ?, ?, ?, ?)",
         )
         .bind(&job_id)
         .bind(user)
         .bind(&kind)
         .bind(total)
-        .bind(total)
-        .bind((total + 1) / 2)
-        .bind(total / 2)
         .bind(seed)
         .bind(&spec_str)
+        .bind(&init_result_str)
         .bind(now)
         .bind(now)
         .execute(&self.pool)
-        .await;
-        Outcome::Result(json!({
+        .await
+        {
+            return Outcome::error(INTERNAL_ERROR, format!("Could not store batch job: {e}"));
+        }
+
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.runtime.lock().unwrap().cancel_flags.insert(job_id.clone(), cancel.clone());
+        spawn_batch_worker(
+            self.pool.clone(),
+            self.runtime.clone(),
+            self.games_in_flight.clone(),
+            host_rt,
+            job_id.clone(),
+            game_type.clone(),
+            sim_seats.clone(),
+            total as usize,
+            seed,
+            max_turns,
+            concurrency.clamp(1, 8),
+            cancel,
+        );
+
+        let seat_names = (seat_count > 2).then(|| sim_seats.iter().map(|s| s.name.clone()).collect::<Vec<_>>());
+        let mut resp = json!({
             "id": job_id,
             "user": user,
             "kind": kind,
-            "gameType": game_type,
-            "status": "done",
+            "status": "queued",
+            "created": now,
+            "started": Value::Null,
+            "finished": Value::Null,
+            "games": total,
             "total": total,
-            "done": total,
-            "winsA": (total + 1) / 2,
-            "winsB": total / 2,
-            "draws": 0,
+            "done": 0,
+            "nameA": name_a,
+            "nameB": name_b,
+            "gameType": game_type,
+            "skillA": skill_a,
+            "skillB": skill_b,
             "seed": seed,
+            "maxTurns": max_turns,
+            "winsA": 0,
+            "winsB": 0,
+            "draws": 0,
             "createdAt": now,
             "updatedAt": now,
-        }))
+            "result": init_result,
+            "error": Value::Null,
+        });
+        if let Some(names) = seat_names {
+            resp["seatNames"] = json!(names);
+        }
+        Outcome::Result(resp)
     }
 
     async fn rpc_batch_jobs(&self, caller: &Caller) -> Outcome {
@@ -705,14 +1077,15 @@ impl SoloManager {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
         let rows = sqlx::query(
-            "SELECT `id`, `user`, `kind`, `status`, `total`, `done`, `winsA`, `winsB`, `draws`, `seed`, `createdAt`, `updatedAt` \
+            "SELECT `id`, `user`, `kind`, `status`, `total`, `done`, `winsA`, `winsB`, `draws`, `seed`, \
+             `createdAt`, `updatedAt`, `spec`, `results` \
              FROM `solo_jobs` WHERE `user` = ? ORDER BY `createdAt` DESC LIMIT 50",
         )
         .bind(user)
         .fetch_all(&self.pool)
         .await
         .unwrap_or_default();
-        Outcome::Result(Value::Array(rows.iter().map(|r| job_row_json(r, None)).collect()))
+        Outcome::Result(Value::Array(rows.iter().map(|r| job_row_json(r, false)).collect()))
     }
 
     async fn rpc_batch_job(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -721,7 +1094,8 @@ impl SoloManager {
         };
         let job_id = params.first().and_then(Value::as_str).unwrap_or("");
         let row = sqlx::query(
-            "SELECT `id`, `user`, `kind`, `status`, `total`, `done`, `winsA`, `winsB`, `draws`, `seed`, `createdAt`, `updatedAt`, `results` \
+            "SELECT `id`, `user`, `kind`, `status`, `total`, `done`, `winsA`, `winsB`, `draws`, `seed`, \
+             `createdAt`, `updatedAt`, `spec`, `results` \
              FROM `solo_jobs` WHERE `id` = ? AND `user` = ?",
         )
         .bind(job_id)
@@ -733,9 +1107,7 @@ impl SoloManager {
         let Some(row) = row else {
             return Outcome::error(INVALID_PARAMS, "There's no such batch.");
         };
-        let results_raw: String = row.try_get(12).unwrap_or_else(|_| "[]".into());
-        let results: Value = serde_json::from_str(&results_raw).unwrap_or_else(|_| json!([]));
-        Outcome::Result(job_row_json(&row, Some(results)))
+        Outcome::Result(job_row_json(&row, true))
     }
 
     async fn rpc_batch_cancel(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -743,16 +1115,23 @@ impl SoloManager {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
         let job_id = params.first().and_then(Value::as_str).unwrap_or("");
-        self.runtime.lock().unwrap().cancelled_jobs.insert(job_id.to_string());
-        let changed =
-            sqlx::query("UPDATE `solo_jobs` SET `status` = 'cancelled', `updatedAt` = ? WHERE `id` = ? AND `user` = ?")
-                .bind(now_ms())
-                .bind(job_id)
-                .bind(user)
-                .execute(&self.pool)
-                .await
-                .map(|r| r.rows_affected() > 0)
-                .unwrap_or(false);
+        let changed = sqlx::query(
+            "UPDATE `solo_jobs` SET `status` = 'cancelled', `updatedAt` = ? \
+             WHERE `id` = ? AND `user` = ? AND `status` IN ('queued', 'running')",
+        )
+        .bind(now_ms())
+        .bind(job_id)
+        .bind(user)
+        .execute(&self.pool)
+        .await
+        .map(|r| r.rows_affected() > 0)
+        .unwrap_or(false);
+        if changed {
+            let rt = self.runtime.lock().unwrap();
+            if let Some(flag) = rt.cancel_flags.get(job_id) {
+                flag.store(true, Ordering::Relaxed);
+            }
+        }
         Outcome::Result(Value::Bool(changed))
     }
 
@@ -818,18 +1197,20 @@ impl SoloManager {
             return o;
         }
         let rows = sqlx::query(
-            "SELECT `id`, `user`, `kind`, `status`, `total`, `done`, `winsA`, `winsB`, `draws`, `seed`, `createdAt`, `updatedAt` \
+            "SELECT `id`, `user`, `kind`, `status`, `total`, `done`, `winsA`, `winsB`, `draws`, `seed`, \
+             `createdAt`, `updatedAt`, `spec`, `results` \
              FROM `solo_jobs` ORDER BY `createdAt` DESC LIMIT 100",
         )
         .fetch_all(&self.pool)
         .await
         .unwrap_or_default();
-        let in_flight = self.runtime.lock().unwrap().games_in_flight;
+        let (concurrency, games_per_day) = self.batch_settings().await;
+        let in_flight = self.games_in_flight.load(Ordering::Relaxed);
         Outcome::Result(json!({
-            "concurrency": 2,
-            "gamesPerDay": 20,
+            "concurrency": concurrency,
+            "gamesPerDay": games_per_day,
             "gamesInFlight": in_flight,
-            "jobs": rows.iter().map(|r| job_row_json(r, None)).collect::<Vec<_>>(),
+            "jobs": rows.iter().map(|r| job_row_json(r, false)).collect::<Vec<_>>(),
         }))
     }
 
@@ -838,14 +1219,22 @@ impl SoloManager {
             return o;
         }
         let job_id = params.first().and_then(Value::as_str).unwrap_or("");
-        self.runtime.lock().unwrap().cancelled_jobs.insert(job_id.to_string());
-        let changed = sqlx::query("UPDATE `solo_jobs` SET `status` = 'cancelled', `updatedAt` = ? WHERE `id` = ?")
-            .bind(now_ms())
-            .bind(job_id)
-            .execute(&self.pool)
-            .await
-            .map(|r| r.rows_affected() > 0)
-            .unwrap_or(false);
+        let changed = sqlx::query(
+            "UPDATE `solo_jobs` SET `status` = 'cancelled', `updatedAt` = ? \
+             WHERE `id` = ? AND `status` IN ('queued', 'running')",
+        )
+        .bind(now_ms())
+        .bind(job_id)
+        .execute(&self.pool)
+        .await
+        .map(|r| r.rows_affected() > 0)
+        .unwrap_or(false);
+        if changed {
+            let rt = self.runtime.lock().unwrap();
+            if let Some(flag) = rt.cancel_flags.get(job_id) {
+                flag.store(true, Ordering::Relaxed);
+            }
+        }
         Outcome::Result(Value::Bool(changed))
     }
 
@@ -1236,23 +1625,361 @@ fn seats_from_table_or_line(table: Option<&TableEntry>, prelude: Option<&Value>,
     default_solo_seats(user)
 }
 
-fn job_row_json(r: &sqlx::sqlite::SqliteRow, results: Option<Value>) -> Value {
-    let mut obj = json!({
-        "id": r.try_get::<String, _>(0).unwrap_or_default(),
-        "user": r.try_get::<String, _>(1).unwrap_or_default(),
-        "kind": r.try_get::<String, _>(2).unwrap_or_default(),
-        "status": r.try_get::<String, _>(3).unwrap_or_default(),
-        "total": r.try_get::<i64, _>(4).unwrap_or(0),
-        "done": r.try_get::<i64, _>(5).unwrap_or(0),
-        "winsA": r.try_get::<i64, _>(6).unwrap_or(0),
-        "winsB": r.try_get::<i64, _>(7).unwrap_or(0),
-        "draws": r.try_get::<i64, _>(8).unwrap_or(0),
-        "seed": r.try_get::<i64, _>(9).unwrap_or(0),
-        "createdAt": r.try_get::<i64, _>(10).unwrap_or(0),
-        "updatedAt": r.try_get::<i64, _>(11).unwrap_or(0),
+fn game_record_margin(rec: &Value) -> i64 {
+    let winner = rec.get("winner").and_then(Value::as_str).unwrap_or("");
+    if winner == "draw" {
+        return 0;
+    }
+    if winner.is_empty() || winner == "error" {
+        return i64::MAX;
+    }
+    if let Some(by_seat) = rec.get("lifeBySeat").and_then(Value::as_array) {
+        let winning_seat = (winner.as_bytes()[0].wrapping_sub(b'A')) as usize;
+        if by_seat.len() < 2 || winning_seat >= by_seat.len() {
+            return i64::MAX;
+        }
+        let win_life = by_seat[winning_seat].as_i64().unwrap_or(0);
+        let best_opp = by_seat
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != winning_seat)
+            .filter_map(|(_, v)| v.as_i64())
+            .max()
+            .unwrap_or(0);
+        return (win_life - best_opp).abs();
+    }
+    let a = rec.get("lifeA").and_then(Value::as_i64).unwrap_or(0);
+    let b = rec.get("lifeB").and_then(Value::as_i64).unwrap_or(0);
+    (a - b).abs()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn spawn_batch_worker(
+    pool: SqlitePool,
+    runtime: Arc<Mutex<SoloRuntime>>,
+    games_in_flight: Arc<AtomicUsize>,
+    host_rt: Arc<dyn HostRuntime>,
+    job_id: String,
+    game_type: String,
+    seats: Vec<SimSeat>,
+    total: usize,
+    base_seed: i64,
+    max_turns: u32,
+    concurrency: usize,
+    cancel: Arc<AtomicBool>,
+) {
+    tokio::spawn(async move {
+        let seat_count = seats.len();
+        let started = now_ms();
+        let _ = sqlx::query(
+            "UPDATE `solo_jobs` SET `status` = 'running', `updatedAt` = ? WHERE `id` = ? AND `status` = 'queued'",
+        )
+        .bind(started)
+        .bind(&job_id)
+        .execute(&pool)
+        .await;
+
+        let sem = Arc::new(tokio::sync::Semaphore::new(concurrency.max(1)));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(usize, i64, SimGameResult)>();
+        let mut spawned = 0usize;
+
+        for n in 0..total {
+            if cancel.load(Ordering::Relaxed) {
+                break;
+            }
+            let Ok(permit) = sem.clone().acquire_owned().await else {
+                break;
+            };
+            if cancel.load(Ordering::Relaxed) {
+                drop(permit);
+                break;
+            }
+            spawned += 1;
+            let game_seed = base_seed.wrapping_add(n as i64);
+            let req = SimGameRequest { game_type: game_type.clone(), seats: seats.clone(), seed: game_seed, max_turns };
+            let rt_clone = host_rt.clone();
+            let cancel_clone = cancel.clone();
+            let in_flight_clone = games_in_flight.clone();
+            let tx_clone = tx.clone();
+            tokio::spawn(async move {
+                in_flight_clone.fetch_add(1, Ordering::Relaxed);
+                let res = tokio::task::spawn_blocking(move || rt_clone.simulate_game(req, cancel_clone))
+                    .await
+                    .unwrap_or_else(|e| SimGameResult {
+                        winner: None,
+                        first: 0,
+                        turns: 0,
+                        life_by_seat: vec![0; seat_count],
+                        error: Some(format!("worker panicked: {e}")),
+                    });
+                in_flight_clone.fetch_sub(1, Ordering::Relaxed);
+                drop(permit);
+                let _ = tx_clone.send((n, game_seed, res));
+            });
+        }
+        drop(tx);
+
+        let mut done: i64 = 0;
+        let mut wins_a: i64 = 0;
+        let mut wins_b: i64 = 0;
+        let mut wins_by_seat: Option<Vec<i64>> = (seat_count > 2).then(|| vec![0; seat_count]);
+        let mut draws: i64 = 0;
+        let mut errors: i64 = 0;
+        let mut turns_sum: i64 = 0;
+        let mut a_first: i64 = 0;
+        let mut a_first_wins: i64 = 0;
+        let mut games_out: Vec<Value> = Vec::with_capacity(spawned);
+        let mut last_error: Option<String> = None;
+
+        while let Some((n, game_seed, res)) = rx.recv().await {
+            if cancel.load(Ordering::Relaxed) && res.error.as_deref() == Some("cancelled") {
+                continue;
+            }
+            done += 1;
+            let first_letter = seat_letter(res.first);
+            let winner_str = if let Some(err) = &res.error {
+                errors += 1;
+                last_error = Some(err.clone());
+                "error".to_string()
+            } else if let Some(w) = res.winner {
+                if w < seat_count {
+                    if let Some(by) = wins_by_seat.as_mut() {
+                        by[w] += 1;
+                    }
+                    if w == 0 {
+                        wins_a += 1;
+                    } else if w == 1 {
+                        wins_b += 1;
+                    }
+                    turns_sum += res.turns as i64;
+                    if res.first == 0 {
+                        a_first += 1;
+                        if w == 0 {
+                            a_first_wins += 1;
+                        }
+                    }
+                    seat_letter(w)
+                } else {
+                    errors += 1;
+                    "error".to_string()
+                }
+            } else {
+                draws += 1;
+                turns_sum += res.turns as i64;
+                if res.first == 0 {
+                    a_first += 1;
+                }
+                "draw".to_string()
+            };
+
+            let life_a = res.life_by_seat.first().copied().unwrap_or(0);
+            let life_b = res.life_by_seat.get(1).copied().unwrap_or(0);
+            let mut rec = json!({
+                "n": n,
+                "seed": game_seed,
+                "winner": winner_str,
+                "turns": res.turns,
+                "first": first_letter,
+                "lifeA": life_a,
+                "lifeB": life_b,
+                "mined": 0,
+            });
+            if seat_count > 2 {
+                rec["lifeBySeat"] = json!(res.life_by_seat);
+            }
+            games_out.push(rec);
+            games_out.sort_by_key(|g| g["n"].as_u64().unwrap_or(0));
+
+            let mut closest: Vec<Value> =
+                games_out.iter().filter(|g| g["winner"].as_str().is_some_and(|w| w != "error")).cloned().collect();
+            closest.sort_by_key(game_record_margin);
+            closest.truncate(MAX_KEPT_CLOSEST);
+
+            let mut res_obj = json!({
+                "winsA": wins_a,
+                "winsB": wins_b,
+                "draws": draws,
+                "errors": errors,
+                "turns": turns_sum,
+                "aFirst": a_first,
+                "aFirstWins": a_first_wins,
+                "mined": 0,
+                "started": started,
+                "finished": Value::Null,
+                "error": last_error,
+                "games": games_out,
+                "closest": closest,
+            });
+            if let Some(by) = &wins_by_seat {
+                res_obj["winsBySeat"] = json!(by);
+            }
+            let _ = sqlx::query(
+                "UPDATE `solo_jobs` SET `done` = ?, `winsA` = ?, `winsB` = ?, `draws` = ?, \
+                 `results` = ?, `updatedAt` = ? WHERE `id` = ?",
+            )
+            .bind(done)
+            .bind(wins_a)
+            .bind(wins_b)
+            .bind(draws)
+            .bind(res_obj.to_string())
+            .bind(now_ms())
+            .bind(&job_id)
+            .execute(&pool)
+            .await;
+        }
+
+        let finished = now_ms();
+        let final_status = if cancel.load(Ordering::Relaxed) {
+            "cancelled"
+        } else if done > 0 && errors == done {
+            "failed"
+        } else {
+            "done"
+        };
+        let mut closest: Vec<Value> =
+            games_out.iter().filter(|g| g["winner"].as_str().is_some_and(|w| w != "error")).cloned().collect();
+        closest.sort_by_key(game_record_margin);
+        closest.truncate(MAX_KEPT_CLOSEST);
+        let mut final_res = json!({
+            "winsA": wins_a,
+            "winsB": wins_b,
+            "draws": draws,
+            "errors": errors,
+            "turns": turns_sum,
+            "aFirst": a_first,
+            "aFirstWins": a_first_wins,
+            "mined": 0,
+            "started": started,
+            "finished": finished,
+            "error": last_error,
+            "games": games_out,
+            "closest": closest,
+        });
+        if let Some(by) = &wins_by_seat {
+            final_res["winsBySeat"] = json!(by);
+        }
+        let _ = sqlx::query(
+            "UPDATE `solo_jobs` SET `status` = ?, `done` = ?, `winsA` = ?, `winsB` = ?, `draws` = ?, \
+             `results` = ?, `updatedAt` = ? WHERE `id` = ?",
+        )
+        .bind(final_status)
+        .bind(done)
+        .bind(wins_a)
+        .bind(wins_b)
+        .bind(draws)
+        .bind(final_res.to_string())
+        .bind(finished)
+        .bind(&job_id)
+        .execute(&pool)
+        .await;
+
+        runtime.lock().unwrap().cancel_flags.remove(&job_id);
     });
-    if let Some(res) = results {
-        obj.as_object_mut().unwrap().insert("games".into(), res);
+}
+
+fn job_row_json(r: &sqlx::sqlite::SqliteRow, with_games: bool) -> Value {
+    let id: String = r.try_get(0).unwrap_or_default();
+    let user: String = r.try_get(1).unwrap_or_default();
+    let kind: String = r.try_get(2).unwrap_or_default();
+    let status: String = r.try_get(3).unwrap_or_default();
+    let total: i64 = r.try_get(4).unwrap_or(0);
+    let done: i64 = r.try_get(5).unwrap_or(0);
+    let wins_a: i64 = r.try_get(6).unwrap_or(0);
+    let wins_b: i64 = r.try_get(7).unwrap_or(0);
+    let draws: i64 = r.try_get(8).unwrap_or(0);
+    let seed: i64 = r.try_get(9).unwrap_or(0);
+    let created_at: i64 = r.try_get(10).unwrap_or(0);
+    let updated_at: i64 = r.try_get(11).unwrap_or(0);
+    let spec_raw: String = r.try_get(12).unwrap_or_else(|_| "{}".into());
+    let results_raw: String = r.try_get(13).unwrap_or_else(|_| "{}".into());
+    let spec: Value = serde_json::from_str(&spec_raw).unwrap_or_else(|_| json!({}));
+    let parsed_res: Value = serde_json::from_str(&results_raw).unwrap_or_else(|_| json!({}));
+
+    let name_a = spec.get("nameA").and_then(Value::as_str).unwrap_or("Deck A");
+    let name_b = spec.get("nameB").and_then(Value::as_str).unwrap_or("Deck B");
+    let game_type = spec.get("gameType").and_then(Value::as_str).unwrap_or("Two Player Duel");
+    let skill_a = spec.get("skillA").and_then(Value::as_i64).unwrap_or(4);
+    let skill_b = spec.get("skillB").and_then(Value::as_i64).unwrap_or(4);
+    let max_turns = spec.get("maxTurns").and_then(Value::as_i64).unwrap_or(30);
+    let seat_names = spec.get("extraSeats").and_then(Value::as_array).filter(|a| !a.is_empty()).map(|extras| {
+        let mut names = vec![name_a.to_string(), name_b.to_string()];
+        for (i, s) in extras.iter().enumerate() {
+            let fallback = format!("Deck {}", seat_letter(2 + i));
+            names.push(s.get("name").and_then(Value::as_str).unwrap_or(&fallback).to_string());
+        }
+        names
+    });
+
+    let (started, finished, error, mut result_obj) = if let Some(obj) = parsed_res.as_object() {
+        let started = obj.get("started").cloned().unwrap_or(Value::Null);
+        let finished = obj.get("finished").cloned().unwrap_or(Value::Null);
+        let error = obj.get("error").cloned().unwrap_or(Value::Null);
+        let mut out = obj.clone();
+        out.remove("started");
+        out.remove("finished");
+        out.remove("error");
+        if !with_games {
+            out.insert("games".into(), json!([]));
+        }
+        (started, finished, error, Value::Object(out))
+    } else {
+        let games = if with_games { parsed_res } else { json!([]) };
+        (
+            Value::Null,
+            Value::Null,
+            Value::Null,
+            json!({
+                "winsA": wins_a,
+                "winsB": wins_b,
+                "draws": draws,
+                "errors": 0,
+                "turns": 0,
+                "aFirst": 0,
+                "aFirstWins": 0,
+                "mined": 0,
+                "games": games,
+                "closest": [],
+            }),
+        )
+    };
+    if result_obj.get("winsA").is_none() {
+        result_obj["winsA"] = json!(wins_a);
+    }
+    if result_obj.get("winsB").is_none() {
+        result_obj["winsB"] = json!(wins_b);
+    }
+    if result_obj.get("draws").is_none() {
+        result_obj["draws"] = json!(draws);
+    }
+
+    let mut obj = json!({
+        "id": id,
+        "user": user,
+        "kind": kind,
+        "status": status,
+        "created": created_at,
+        "started": started,
+        "finished": finished,
+        "games": total,
+        "total": total,
+        "done": done,
+        "nameA": name_a,
+        "nameB": name_b,
+        "gameType": game_type,
+        "skillA": skill_a,
+        "skillB": skill_b,
+        "seed": seed,
+        "maxTurns": max_turns,
+        "winsA": wins_a,
+        "winsB": wins_b,
+        "draws": draws,
+        "createdAt": created_at,
+        "updatedAt": updated_at,
+        "result": result_obj,
+        "error": error,
+    });
+    if let Some(names) = seat_names {
+        obj["seatNames"] = json!(names);
     }
     obj
 }
@@ -1267,12 +1994,80 @@ mod tests {
         Request { id: Some(json!(1)), method: method.into(), params }
     }
 
+    struct MockHostRuntime {
+        delay_ms: u64,
+    }
+
+    impl HostRuntime for MockHostRuntime {
+        fn simulate_game(&self, req: SimGameRequest, cancelled: Arc<AtomicBool>) -> SimGameResult {
+            if self.delay_ms > 0 {
+                for _ in 0..10 {
+                    if cancelled.load(Ordering::Relaxed) {
+                        return SimGameResult {
+                            winner: None,
+                            first: 0,
+                            turns: 0,
+                            life_by_seat: vec![0; req.seats.len()],
+                            error: Some("cancelled".into()),
+                        };
+                    }
+                    std::thread::sleep(Duration::from_millis(self.delay_ms / 10));
+                }
+            }
+            if cancelled.load(Ordering::Relaxed) {
+                return SimGameResult {
+                    winner: None,
+                    first: 0,
+                    turns: 0,
+                    life_by_seat: vec![0; req.seats.len()],
+                    error: Some("cancelled".into()),
+                };
+            }
+            let n = req.seats.len();
+            let winner = (req.seed.unsigned_abs() as usize) % n;
+            let mut life = vec![0i32; n];
+            life[winner] = 12;
+            SimGameResult {
+                winner: Some(winner),
+                first: (req.seed.unsigned_abs() as usize) % n,
+                turns: 7,
+                life_by_seat: life,
+                error: None,
+            }
+        }
+
+        fn export_puzzle(
+            &self,
+            game_id: &str,
+            _user: &str,
+            name: Option<&str>,
+            text: Option<&str>,
+            objective: Option<&str>,
+        ) -> Result<Value, String> {
+            if game_id == "missing" {
+                return Err("That game isn't running.".into());
+            }
+            Ok(json!({
+                "puzzle": {
+                    "id": "p-0123456789ab",
+                    "name": name.unwrap_or("Puzzle"),
+                    "text": text.unwrap_or("Your opponent is at 4 life. Win this turn."),
+                    "objective": objective.unwrap_or("win"),
+                    "you": {"life": 17, "hand": ["Lightning Bolt"], "battlefield": ["Mountain"], "graveyard": [], "library": []},
+                    "opponent": {"life": 4, "hand": [], "battlefield": ["Grizzly Bears|tapped"], "graveyard": [], "library": []},
+                },
+                "left": [],
+            }))
+        }
+    }
+
     #[tokio::test]
     async fn solo_ghosts_batches_saves_and_adaptive() {
         let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
         let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
         let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
         let solo = SoloManager::in_memory(sessions, lobby, games).await.unwrap();
+        solo.set_host_runtime(Arc::new(MockHostRuntime { delay_ms: 0 }));
         let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
 
         // Ghost share -> fetch -> unshare
@@ -1288,35 +2083,81 @@ mod tests {
         assert_eq!(opp["name"], json!("Mono Red"));
         assert_eq!(solo.call(&alice, &req("ghostUnshare", vec![json!(code)])).await, Outcome::Result(json!(true)));
 
-        // Batch submit -> fetch -> cancel
+        // 2-player batch submit -> streams to done -> fetch full game records
         let Outcome::Result(job) =
             solo.call(&alice, &req("soloBatchSubmit", vec![json!({"games": 4, "seed": 42})])).await
         else {
             panic!("expected batch job");
         };
         let jid = job["id"].as_str().unwrap().to_string();
-        let Outcome::Result(fetched) = solo.call(&alice, &req("soloBatchJob", vec![json!(jid)])).await else {
-            panic!("expected job");
-        };
+        let mut fetched = Value::Null;
+        for _ in 0..50 {
+            let Outcome::Result(v) = solo.call(&alice, &req("soloBatchJob", vec![json!(jid)])).await else {
+                panic!("expected job");
+            };
+            fetched = v;
+            if fetched["status"] == json!("done") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(fetched["status"], json!("done"));
         assert_eq!(fetched["total"], json!(4));
+        assert_eq!(fetched["done"], json!(4));
+        assert_eq!(fetched["result"]["games"].as_array().unwrap().len(), 4);
 
-        // The standalone platform still accepts Commander duels but cannot run multiplayer batches.
-        let Outcome::Result(cmd_job) = solo
+        // 4-player Commander Free For All pod batch
+        let Outcome::Result(pod_job) = solo
             .call(
                 &alice,
-                &req("soloBatchSubmit", vec![json!({"games": 2, "seed": 7, "gameType": "Commander Two Player Duel", "deckType": "Variant Magic - Commander"})]),
+                &req(
+                    "soloBatchSubmit",
+                    vec![json!({
+                        "games": 4,
+                        "seed": 100,
+                        "gameType": "Commander Free For All",
+                        "nameA": "Krenko",
+                        "nameB": "Talrand",
+                        "extraSeats": [
+                            {"name": "Meren", "skill": 4},
+                            {"name": "Ghalta", "skill": 4}
+                        ]
+                    })],
+                ),
             )
             .await
         else {
-            panic!("expected commander batch job");
+            panic!("expected commander pod batch job");
         };
-        assert_eq!(cmd_job["gameType"], json!("Commander Two Player Duel"));
-        let bad_type = solo
-            .call(&alice, &req("soloBatchSubmit", vec![json!({"games": 2, "gameType": "Commander Free For All"})]))
-            .await;
+        assert_eq!(pod_job["gameType"], json!("Commander Free For All"));
+        assert_eq!(pod_job["seatNames"], json!(["Krenko", "Talrand", "Meren", "Ghalta"]));
+        let pod_id = pod_job["id"].as_str().unwrap().to_string();
+        let mut pod_fetched = Value::Null;
+        for _ in 0..50 {
+            let Outcome::Result(v) = solo.call(&alice, &req("soloBatchJob", vec![json!(pod_id)])).await else {
+                panic!("expected pod job");
+            };
+            pod_fetched = v;
+            if pod_fetched["status"] == json!("done") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(pod_fetched["status"], json!("done"));
+        assert_eq!(pod_fetched["result"]["winsBySeat"], json!([1, 1, 1, 1]));
+
+        // Live puzzle export delegates to host runtime
+        let Outcome::Result(exported) =
+            solo.call(&alice, &req("gamePuzzleExport", vec![json!("g-live"), json!("s1"), json!("Bolt Lethal")])).await
+        else {
+            panic!("expected puzzle export");
+        };
+        assert_eq!(exported["puzzle"]["name"], json!("Bolt Lethal"));
+        assert_eq!(exported["puzzle"]["you"]["life"], json!(17));
+        assert_eq!(exported["puzzle"]["opponent"]["life"], json!(4));
         assert_eq!(
-            bad_type,
-            Outcome::error(INVALID_PARAMS, "Multiplayer Commander batches require the Java batch runner.")
+            solo.call(&alice, &req("gamePuzzleExport", vec![json!("missing"), json!("s1")])).await,
+            Outcome::error(INVALID_PARAMS, "That game isn't running.")
         );
 
         // Adaptive skill view
@@ -1324,6 +2165,28 @@ mod tests {
             panic!("expected adaptive");
         };
         assert_eq!(ad["skill"], json!(5));
+    }
+
+    #[tokio::test]
+    async fn solo_batch_cancel_stops_running_batch() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions, lobby, games).await.unwrap();
+        solo.set_host_runtime(Arc::new(MockHostRuntime { delay_ms: 200 }));
+        let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
+
+        let Outcome::Result(job) =
+            solo.call(&alice, &req("soloBatchSubmit", vec![json!({"games": 10, "seed": 7})])).await
+        else {
+            panic!("expected batch job");
+        };
+        let jid = job["id"].as_str().unwrap().to_string();
+        assert_eq!(solo.call(&alice, &req("soloBatchCancel", vec![json!(jid)])).await, Outcome::Result(json!(true)));
+        let Outcome::Result(after) = solo.call(&alice, &req("soloBatchJob", vec![json!(jid)])).await else {
+            panic!("expected job");
+        };
+        assert_eq!(after["status"], json!("cancelled"));
     }
 
     #[tokio::test]

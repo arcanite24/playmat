@@ -4608,7 +4608,7 @@ impl SessionManager {
         true
     }
 
-    async fn setting_value(&self, name: &str) -> Option<String> {
+    pub async fn setting_value(&self, name: &str) -> Option<String> {
         sqlx::query_scalar("SELECT `value` FROM `admin_setting` WHERE `name` = ?")
             .bind(name)
             .fetch_optional(&self.admin)

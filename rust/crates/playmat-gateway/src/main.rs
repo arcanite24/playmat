@@ -147,6 +147,7 @@ async fn main() {
     tokio::spawn(platform.clone().watch());
     let hosts =
         Arc::new(host::Hosts::with_platform(config.rust_host, platform.clone()).with_replays(standalone_replays));
+    platform.set_host_runtime(hosts.clone());
     let counters = Metrics::default();
     let totals = std::env::var_os("XMAGE_GATEWAY_TOTALS").filter(|v| !v.is_empty()).map(|path| {
         let path = std::path::PathBuf::from(path);
