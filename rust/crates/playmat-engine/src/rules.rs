@@ -15918,18 +15918,47 @@ fn refresh_control(game: &mut Game) {
 /// `LoseAllAbilitiesAttachedEffect`: what an Aura with it is attached to loses all abilities until the Aura leaves
 /// (`lose_all_abilities`)
 fn enchanted_loses_all(game: &mut Game) {
+    let aura_loses = |g: &Game, src: ObjId| -> bool {
+        let s = g.obj(src);
+        s.zone == Zone::Battlefield
+            && s.def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
+                    EffectDef::LoseAllAbilitiesAttachedEffect => true,
+                    EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                        matches!(**effect, EffectDef::LoseAllAbilitiesAttachedEffect)
+                            && g.condition_holds(Some(condition), s.controller, src)
+                    }
+                    _ => false,
+                }),
+                _ => false,
+            })
+    };
+    let mut restore = Vec::new();
+    for id in game.battlefield.iter() {
+        let o = game.obj(*id);
+        if let Some((src, zcc, _)) = &o.lost_abilities {
+            let s = game.obj(*src);
+            if s.def.has_subtype("Aura")
+                && (s.zone != Zone::Battlefield
+                    || s.zcc != *zcc
+                    || game.attached(*src) != Some(*id)
+                    || !aura_loses(game, *src))
+            {
+                restore.push(*id);
+            }
+        }
+    }
+    for id in restore {
+        if let Some((_, _, old)) = game.obj_mut(id).lost_abilities.take() {
+            game.obj_mut(id).def = old;
+        }
+    }
     let mut lose = Vec::new();
     for src in game.battlefield.iter() {
-        let s = game.obj(*src);
-        let loses = s.def.abilities.iter().any(|a| match a {
-            AbilityDef::SimpleStaticAbility { effects, .. } => {
-                effects.iter().any(|e| matches!(e, EffectDef::LoseAllAbilitiesAttachedEffect))
-            }
-            _ => false,
-        });
-        if !loses {
+        if !aura_loses(game, *src) {
             continue;
         }
+        let s = game.obj(*src);
         if let Some(t) = game.attached(*src).filter(|t| {
             let o = game.obj(*t);
             o.zone == Zone::Battlefield && o.lost_abilities.is_none()

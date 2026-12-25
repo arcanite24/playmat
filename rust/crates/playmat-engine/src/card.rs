@@ -7708,6 +7708,9 @@ pub enum AbilityDef {
         cost: Vec<CostDef>,
         #[serde(default)]
         no_tap: bool,
+        /// "activate only if" (`setCondition`, e.g. Urza's Workshop Metalcraft)
+        #[serde(default)]
+        condition: Option<Condition>,
         #[serde(default)]
         rule: String,
     },
@@ -8268,9 +8271,9 @@ impl AbilityDef {
         match self {
             AbilityDef::ActivateIfConditionManaAbility { condition, .. }
             | AbilityDef::ActivateIfConditionAnyColorManaAbility { condition, .. } => Some(condition),
-            AbilityDef::ManaAbility { condition, .. } | AbilityDef::ConditionalManaAbility { condition, .. } => {
-                condition.as_ref()
-            }
+            AbilityDef::ManaAbility { condition, .. }
+            | AbilityDef::ConditionalManaAbility { condition, .. }
+            | AbilityDef::DynamicManaAbility { condition, .. } => condition.as_ref(),
             _ => None,
         }
     }

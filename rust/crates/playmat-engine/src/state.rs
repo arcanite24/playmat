@@ -3222,6 +3222,24 @@ impl Game {
             if let Some(types) = crate::rules::cards::card_types(self, id) {
                 return types.contains(&t);
             }
+            if self.abilities_lost_at(id).is_none()
+                && o.def.abilities.iter().any(|a| match a {
+                    AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
+                        EffectDef::AddCardTypeSourceEffect { types, duration: Duration::WhileOnBattlefield } => {
+                            types.contains(&t)
+                        }
+                        EffectDef::ConditionalContinuousEffect { effect, condition } => matches!(
+                            &**effect,
+                            EffectDef::AddCardTypeSourceEffect { types, duration: Duration::WhileOnBattlefield }
+                                if types.contains(&t) && self.condition_holds(Some(condition), o.controller, id)
+                        ),
+                        _ => false,
+                    }),
+                    _ => false,
+                })
+            {
+                return true;
+            }
         } else if crate::rules::cards::has_type_any_zone(self, id, t) {
             return true;
         }
@@ -3682,12 +3700,16 @@ impl Game {
                         match b {
                     // (not what the same static gives it after: Stasis Field's "has defender, and loses all
                     // other abilities", `removeAllAbilities` then `addAbility`)
-                    AbilityDef::SimpleStaticAbility { effects, .. } => effects
-                        .iter()
-                        .any(|e| matches!(e, EffectDef::LoseAllAbilitiesAttachedEffect))
-                        && !effects.iter().any(
-                            |e| matches!(e, EffectDef::GainAbilityAttachedEffect { ability: g, .. } if **g == *ability),
-                        ),
+                    AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
+                        EffectDef::LoseAllAbilitiesAttachedEffect => true,
+                        EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                            matches!(**effect, EffectDef::LoseAllAbilitiesAttachedEffect)
+                                && self.condition_holds(Some(condition), a.controller, *s)
+                        }
+                        _ => false,
+                    }) && !effects.iter().any(
+                        |e| matches!(e, EffectDef::GainAbilityAttachedEffect { ability: g, .. } if **g == *ability),
+                    ),
                     _ => false,
                 }
                     })
