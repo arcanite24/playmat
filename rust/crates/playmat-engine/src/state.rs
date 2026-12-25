@@ -5151,6 +5151,21 @@ impl Game {
                         _ => 0,
                     }
                 }
+                Value::GreatestPower { filter } => self
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|id| self.filter_matches(filter, you, Some(source), *id))
+                    .map(|id| self.power_toughness(id).0)
+                    .max()
+                    .unwrap_or(0),
+                Value::CountersOnPermanents { filter, counter } => self
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|id| self.filter_matches(filter, you, Some(source), *id))
+                    .map(|id| self.obj(id).counter(counter).max(0))
+                    .sum(),
                 Value::CardsInHand => self.player(you).hand.len() as i32,
                 Value::ActivePlayerCardsInHand => self.active.map_or(0, |a| self.player(a).hand.len() as i32),
                 Value::CardsInAllHands => self.players.iter().map(|p| p.hand.len() as i32).sum(),

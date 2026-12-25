@@ -3475,7 +3475,10 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             game.player(seat).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
                 >= *amount
         }
-        CostDef::CostAdjusterReduction { .. } => true,
+        CostDef::CostAdjusterReduction { .. }
+        | CostDef::CostAdjusterIncrease { .. }
+        | CostDef::CostAdjusterManaReduction { .. }
+        | CostDef::CostAdjusterTargetReduction { .. } => true,
         CostDef::ImprintedManaValueXCost => {
             let zcc = game.obj(id).zcc;
             game.exiled_for_source.iter().any(|&(s, z, c)| s == id && z == zcc && game.obj(c).zone == Zone::Exile)
@@ -9461,6 +9464,13 @@ fn modified_cost_of_inner(
         }
     }
     let of = cards::CostCx { seat, card: id, face, ability: None };
+    for c in &face.spell.costs {
+        if let CostDef::CostAdjusterIncrease { amount, condition } = c {
+            if game.condition_holds(condition.as_ref(), seat, id) {
+                cost.generic += game.value(amount, seat, id, 0).max(0) as u32;
+            }
+        }
+    }
     cards::change_cost(game, cards::CostKind::Increase, &of, &mut cost);
     // its own increases (a condition that only works on the stack doesn't count while checking what's playable)
     for a in &game.obj(id).def.abilities {
@@ -11210,7 +11220,25 @@ fn adjusted_mana_cost_own(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, co
     // static handlers' (`card_statics.rs`), by `CostModificationType`; the ability's own cost adjuster
     // (`adjustCostsModify`) before the effects of each type
     let of = cards::CostCx { seat, card: id, face: &game.obj(id).def, ability: Some(a) };
+    let chosen_targets = game
+        .stack
+        .last()
+        .filter(|t| {
+            t.card == id
+                && t.ability.is_some_and(|(k, _)| game.obj(id).def.abilities.get(k).is_some_and(|b| std::ptr::eq(a, b)))
+                && !t.targets.is_empty()
+        })
+        .map(|t| t.targets.clone());
     for kind in [cards::CostKind::Increase, cards::CostKind::Reduce, cards::CostKind::Set] {
+        if kind == cards::CostKind::Increase {
+            for c in costs {
+                if let CostDef::CostAdjusterIncrease { amount, condition } = c {
+                    if game.condition_holds(condition.as_ref(), seat, id) {
+                        cost.generic += game.value(amount, seat, id, 0).max(0) as u32;
+                    }
+                }
+            }
+        }
         if kind == cards::CostKind::Reduce {
             for c in costs {
                 if let CostDef::CostAdjusterReduction { amount, condition } = c {
@@ -11218,6 +11246,98 @@ fn adjusted_mana_cost_own(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, co
                         let n = game.value(amount, seat, id, 0).max(0) as u32;
                         cost.generic = cost.generic.saturating_sub(n);
                     }
+                } else if let CostDef::CostAdjusterManaReduction { mana, condition } = c {
+                    if game.condition_holds(condition.as_ref(), seat, id) {
+                        if let Ok(less) = ManaCost::parse(mana) {
+                            reduce_by_mana(&mut cost, &less);
+                        }
+                    }
+                } else if let CostDef::CostAdjusterTargetReduction { kind: tkind } = c {
+                    let first_obj = chosen_targets.as_ref().and_then(|ts| ts.first()).and_then(|g| g.first()).and_then(
+                        |t| match t {
+                            Target::Obj(o) => Some(*o),
+                            _ => None,
+                        },
+                    );
+                    let n: u32 = match tkind.as_str() {
+                        "target_power" => match first_obj {
+                            Some(o) => game.power_toughness(o).0.max(0) as u32,
+                            None => game
+                                .battlefield
+                                .iter()
+                                .copied()
+                                .filter(|b| game.obj(*b).controller == seat && game.has_type(*b, CardType::Creature))
+                                .map(|b| game.power_toughness(b).0.max(0) as u32)
+                                .max()
+                                .unwrap_or(0),
+                        },
+                        "target_colors" => match first_obj {
+                            Some(o) => game.colors(o).len() as u32,
+                            None => game
+                                .battlefield
+                                .iter()
+                                .copied()
+                                .filter(|b| game.obj(*b).controller == seat && game.has_type(*b, CardType::Creature))
+                                .map(|b| game.colors(b).len() as u32)
+                                .max()
+                                .unwrap_or(0),
+                        },
+                        "target_p1p1" => match first_obj {
+                            Some(o) => game.obj(o).counter("+1/+1").max(0) as u32,
+                            None => game
+                                .battlefield
+                                .iter()
+                                .copied()
+                                .filter(|b| game.obj(*b).controller == seat && game.has_type(*b, CardType::Creature))
+                                .map(|b| game.obj(b).counter("+1/+1").max(0) as u32)
+                                .max()
+                                .unwrap_or(0),
+                        },
+                        "target_power_le_3" => match first_obj {
+                            Some(o) if game.power_toughness(o).0 <= 3 => 1,
+                            Some(_) => 0,
+                            None => u32::from(
+                                game.battlefield
+                                    .iter()
+                                    .copied()
+                                    .any(|b| game.has_type(b, CardType::Creature) && game.power_toughness(b).0 <= 3),
+                            ),
+                        },
+                        "two_controlled_targets" => match &chosen_targets {
+                            Some(ts) => {
+                                let objs: Vec<ObjId> = ts
+                                    .iter()
+                                    .flatten()
+                                    .filter_map(|t| match t {
+                                        Target::Obj(o) => Some(*o),
+                                        _ => None,
+                                    })
+                                    .collect();
+                                if objs.len() >= 2 && objs.iter().all(|o| game.obj(*o).controller == seat) {
+                                    2
+                                } else {
+                                    0
+                                }
+                            }
+                            None => {
+                                let mine = game
+                                    .battlefield
+                                    .iter()
+                                    .copied()
+                                    .filter(|b| {
+                                        game.obj(*b).controller == seat && game.has_type(*b, CardType::Creature)
+                                    })
+                                    .count();
+                                if mine >= 2 {
+                                    2
+                                } else {
+                                    0
+                                }
+                            }
+                        },
+                        _ => 0,
+                    };
+                    cost.generic = cost.generic.saturating_sub(n);
                 }
             }
         }
@@ -11648,7 +11768,11 @@ fn pay_cost_att(
             counters_put_triggers(game, id, "loyalty", -x, Some(seat));
         }
         // (it changes the mana cost: `adjusted_mana_cost_own`)
-        CostDef::CostAdjusterReduction { .. } | CostDef::ImprintedManaValueXCost => {}
+        CostDef::CostAdjusterReduction { .. }
+        | CostDef::CostAdjusterIncrease { .. }
+        | CostDef::CostAdjusterManaReduction { .. }
+        | CostDef::CostAdjusterTargetReduction { .. }
+        | CostDef::ImprintedManaValueXCost => {}
         // any kinds: `getMultiAmount` over the kinds on it, in the order Java's `Counters` (a `HashMap`) lists them;
         // with one kind there is nothing to ask
         CostDef::RemoveAnyCountersSourceCost { amount } => {
