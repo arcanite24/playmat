@@ -24,7 +24,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
 
-    let idx = game.rng.next_int_bound(matches.len() as i32) as usize;
+    let idx = if matches.len() > 1 { game.rng.next_int_bound(matches.len() as i32) as usize } else { 0 };
     let card = matches[idx];
     if log::kept(game) {
         log::inform(game, format!("{} puts a random card from their library into their graveyard.", log::player(you)));
