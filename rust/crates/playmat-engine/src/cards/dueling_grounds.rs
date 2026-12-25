@@ -23,7 +23,10 @@ fn is_creature(game: &Game, _cx: &StaticCx, id: ObjId) -> bool {
 fn cant_attack(game: &Game, _cx: &StaticCx, _attacker: ObjId) -> bool {
     game.battlefield
         .iter()
-        .any(|&id| game.obj(id).attacking.is_some())
+        .any(|&id| {
+            let o = game.obj(id);
+            o.attacking.is_some() || o.attacking_pw.is_some()
+        })
 }
 
 fn cant_block(game: &Game, _cx: &StaticCx, blocker: ObjId, attacker: ObjId) -> bool {

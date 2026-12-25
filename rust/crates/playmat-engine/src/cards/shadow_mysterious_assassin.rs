@@ -25,8 +25,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if game.obj(perm).zone != Zone::Battlefield {
         return Some(());
     }
+    let zcc = game.obj(perm).zcc;
     let mv = game.obj(perm).def.mana_value() as i32;
     sacrifice(game, perm);
+    let after = game.obj(perm);
+    if after.zone == Zone::Battlefield && after.zcc == zcc {
+        return Some(());
+    }
     draw(game, you, 2);
     if mv < 1 {
         return Some(());

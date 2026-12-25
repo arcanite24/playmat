@@ -13,7 +13,6 @@ fn in_range(game: &Game, you: Seat) -> Vec<Seat> {
 
 /// Each player chooses one land they control of each basic land type they have, then all other lands are sacrificed.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let rule = item_rule(game, cx.item);
     let mut keep: Vec<ObjId> = Vec::new();
     for p in in_range(game, cx.controller()) {
         for sub in ["Plains", "Island", "Swamp", "Mountain", "Forest"] {
@@ -31,7 +30,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             if possible.is_empty() {
                 continue;
             }
-            let picked = choose_cards(game, d, p, &possible, &possible, 1, 1, &rule)?;
+            let msg = format!("Select a {sub} you control");
+            let picked = choose_cards(game, d, p, &possible, &possible, 1, 1, &msg)?;
             if let Some(&o) = picked.first() {
                 if game.obj(o).zone == Zone::Battlefield {
                     keep.push(o);
