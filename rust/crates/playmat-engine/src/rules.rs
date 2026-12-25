@@ -21305,7 +21305,7 @@ fn apply_each_effect(
                             effects: effects.clone(),
                             targets: targets.clone(),
                             cost: None,
-                            paw_print: None,
+                            paw_print: 0,
                         });
                         all_modes.extend(modes.iter().cloned());
                         let mc = mode_count.as_deref().cloned().unwrap_or_default();
