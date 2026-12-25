@@ -804,6 +804,8 @@ pub enum Trigger {
         from: String,
         to: String,
     },
+    /// this permanent is sacrificed (`SacrificeSourceTriggeredAbility`)
+    SacrificeSource,
     /// you tap an untapped permanent matching `filter` (`TapUntappedPermanentTriggeredAbility`)
     YouTapUntappedPermanent {
         filter: Filter,
@@ -1824,6 +1826,8 @@ pub enum Condition {
         cmp: Cmp,
         n: i32,
     },
+    /// `MadnessAbility.getCondition()`: this spell was cast for its madness cost
+    Madness,
     /// `TwoOfManaColorSpentCondition`: at least `n` mana of the color was spent to cast it
     ManaColorSpent {
         color: Color,
@@ -2524,6 +2528,11 @@ pub enum CostDef {
     /// behold a permanent or card of a subtype: choose one you control, or reveal one from your hand
     BeholdCost {
         subtype: String,
+    },
+    /// `BeholdCost(subtype, amount)`: behold `amount` permanents/cards of `subtype` (`Kindle the Inner Flame`)
+    BeholdMultipleCost {
+        subtype: String,
+        amount: usize,
     },
     /// `BeholdAndExileCost`: behold a permanent or card of a subtype, then exile it into the spell's exile zone (the
     /// permanent it becomes: its cards come back with `ReturnFromExileForSourceEffect`)
@@ -4809,6 +4818,34 @@ pub enum EffectDef {
     PreventDamageToAttachedThisTurnEffect {
         amount: i32,
     },
+    /// give players matching `controller` `amount` counters of `counter` (`AddCountersPlayersEffect` dynamic / attached)
+    AddCountersPlayersDynamicEffect {
+        counter: String,
+        amount: Amount,
+        controller: String,
+    },
+    /// static in Stack zone: spell has split second if kicked (`Molten Disaster`)
+    SplitSecondIfKickedEffect,
+    /// static: your devotion to each color is increased by 1 (`DevotionCount.IncreaseDevotionAbility`)
+    IncreaseDevotionEffect,
+    /// until end of turn, creatures matching `filter` lose `ability` and can't have or gain it (`CreaturesCantGetOrHaveAbilityEffect`)
+    CreaturesCantGetOrHaveAbilityThisTurnEffect {
+        ability: Box<AbilityDef>,
+        filter: Filter,
+    },
+    /// until end of turn, creatures you control matching `filter` assign combat damage by toughness (`CombatDamageByToughnessControlledEffect`)
+    CombatDamageByToughnessControlledThisTurnEffect {
+        filter: Filter,
+    },
+    /// until end of turn, permanents matching `filter` with source's chosen subtype gain `ability` (`GainAbilityAllOfChosenSubtypeEffect`)
+    GainAbilityAllOfChosenSubtypeThisTurnEffect {
+        ability: Box<AbilityDef>,
+        filter: Filter,
+    },
+    /// counter each spell matching `filter` (`OverloadAbility` of `CounterTargetEffect`)
+    CounterAllSpellsEffect {
+        filter: Filter,
+    },
     /// source can't be regenerated this turn (`CantBeRegeneratedSourceEffect(Duration.EndOfTurn)`)
     CantBeRegeneratedSourceEffect,
     /// a static ability's effect: players can't gain life
@@ -6382,6 +6419,9 @@ pub struct ModeCount {
     /// `getModes().setRandom(true)`: choose a legal mode at random (`Outlaws' Merriment`)
     #[serde(default)]
     pub random: bool,
+    /// `getModes().setRandom(cond)`: choose a legal mode at random unless `cond` holds (`Typhoid Mary`)
+    #[serde(default)]
+    pub random_unless: Option<Condition>,
     /// `getModes().setMoreCondition(n, cond)`: when `more_condition` holds, max modes increases to `more_max`
     #[serde(default)]
     pub more_max: Option<usize>,
@@ -6391,7 +6431,16 @@ pub struct ModeCount {
 
 impl Default for ModeCount {
     fn default() -> Self {
-        ModeCount { min: 1, max: 1, none: false, once: None, random: false, more_max: None, more_condition: None }
+        ModeCount {
+            min: 1,
+            max: 1,
+            none: false,
+            once: None,
+            random: false,
+            random_unless: None,
+            more_max: None,
+            more_condition: None,
+        }
     }
 }
 

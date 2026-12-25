@@ -3704,6 +3704,14 @@ impl Game {
                 }
                 _ => false,
             })
+            || self.eot_effects.iter().any(|(e, you, src)| match e {
+                EffectDef::CreaturesCantGetOrHaveAbilityThisTurnEffect { ability: lost, filter } => {
+                    **lost == *ability
+                        && self.has_type(id, CardType::Creature)
+                        && self.filter_matches(filter, *you, Some(*src), id)
+                }
+                _ => false,
+            })
         {
             return false;
         }
@@ -5325,22 +5333,38 @@ impl Game {
                     }
                 }
                 Value::Sum { xs } => xs.iter().map(|a| self.value(a, you, source, x)).sum(),
-                Value::Devotion { c, c2 } => self
-                    .battlefield
-                    .iter()
-                    // a transformed permanent's back face has no mana symbols (its mana value is still its front's)
-                    .filter(|b| {
-                        let o = self.obj(**b);
-                        o.controller == you && o.front.as_ref().is_none_or(|f| f.transform_back.is_none())
-                    })
-                    .map(|b| {
-                        let cost = &self.obj(*b).def.cost;
-                        (match c2 {
-                            Some(c2) => cost.symbols_of_either(*c, *c2),
-                            None => cost.symbols_of(*c),
-                        }) as i32
-                    })
-                    .sum(),
+                Value::Devotion { c, c2 } => {
+                    let base: i32 = self
+                        .battlefield
+                        .iter()
+                        // a transformed permanent's back face has no mana symbols (its mana value is still its front's)
+                        .filter(|b| {
+                            let o = self.obj(**b);
+                            o.controller == you && o.front.as_ref().is_none_or(|f| f.transform_back.is_none())
+                        })
+                        .map(|b| {
+                            let cost = &self.obj(*b).def.cost;
+                            (match c2 {
+                                Some(c2) => cost.symbols_of_either(*c, *c2),
+                                None => cost.symbols_of(*c),
+                            }) as i32
+                        })
+                        .sum();
+                    let extra = self
+                        .battlefield
+                        .iter()
+                        .filter(|b| {
+                            let o = self.obj(**b);
+                            o.controller == you
+                                && self.abilities_lost_at(**b).is_none()
+                                && o.def.abilities.iter().any(|a| {
+                                    matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
+                                        if effects.iter().any(|e| matches!(e, EffectDef::IncreaseDevotionEffect)))
+                                })
+                        })
+                        .count() as i32;
+                    base + extra
+                }
                 Value::TotalPermanentsManaValue { filter } => self
                     .battlefield
                     .iter()
@@ -5439,6 +5463,10 @@ impl Game {
             Condition::ProwlCostWasPaid => self.obj(source).prowled,
             Condition::SourceOnBattlefield => self.obj(source).zone == Zone::Battlefield,
             Condition::DevouredCreatures { cmp, n } => cmp.holds(self.obj(source).devoured, *n),
+            Condition::Madness => {
+                let o = self.obj(source);
+                (o.cast || o.zone == Zone::Stack) && o.cast_from == Some(Zone::Exile)
+            }
             Condition::Impending => self.obj(source).impending,
             Condition::ManaColorSpent { color, n } => {
                 let o = self.obj(source);
