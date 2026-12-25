@@ -15,6 +15,13 @@ pub const HANDLERS: &[Handler] = &[
 
 /// Matches this permanent or another Ally you control entering the battlefield.
 fn check_ally_enters(game: &Game, item: &StackItem) -> bool {
+    if game
+        .resolving_item
+        .as_ref()
+        .is_some_and(|r| r.card == item.card && r.ability == item.ability && r.from_delayed == item.from_delayed)
+    {
+        return true;
+    }
     let Some(entering) = item.entering else {
         return false;
     };

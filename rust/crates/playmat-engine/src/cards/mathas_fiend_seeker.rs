@@ -34,6 +34,7 @@ fn register_bounty(game: &mut Game, _d: &mut dyn Decider, cx: &StaticCx) -> Opti
     else {
         return Some(Vec::new());
     };
+    let target_ctrl = game.obj(target).controller;
     let target_zcc = game.obj(target).zcc;
     let src = cx.source;
     let src_zcc = game.obj(src).zcc;
@@ -61,11 +62,11 @@ fn register_bounty(game: &mut Game, _d: &mut dyn Decider, cx: &StaticCx) -> Opti
         that_player_name: None,
         that_player_owned: false,
         check: Some(check),
-        rule: "When this creature dies, each opponent draws a card and gains 2 life.".into(),
+        rule: "When {this} dies, each opponent draws a card and gains 2 life.".into(),
     };
     let mut def = (*game.obj(src).def).clone();
     def.abilities = vec![ability];
-    let holder = game.create_obj(Arc::new(def), cx.controller, Zone::Command);
+    let holder = game.create_obj(Arc::new(def), target_ctrl, Zone::Command);
     game.obj_mut(holder).trigger_order = (1 << 32) + holder.0 as u64;
     game.delayed_triggers.push(DelayedTrigger {
         holder,

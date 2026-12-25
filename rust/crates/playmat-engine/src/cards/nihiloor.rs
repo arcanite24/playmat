@@ -44,7 +44,7 @@ fn apply_control(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<
             Pred::Power { cmp: Cmp::OrLess, n: power },
         ]);
         let delayed = Delayed {
-            rule: "gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control {this}".into(),
+            rule: "Gain control of target creature that player controls with power less than or equal to the tapped creature's power for as long as you control {this}.".into(),
             sacrifice: Vec::new(),
             warp_exile: Vec::new(),
             effects: vec![EffectDef::GainControlTargetEffect { duration: "WhileControlled".into() }],

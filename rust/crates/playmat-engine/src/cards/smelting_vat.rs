@@ -48,6 +48,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                         && def.mana_value() as i32 + sum <= max_mv
                 })
                 .collect();
+            if left.is_empty() && chosen.is_empty() {
+                break;
+            }
             let prev = game.target_progress.take();
             game.target_progress = Some(crate::state::TargetProgress {
                 chosen_players: Vec::new(),

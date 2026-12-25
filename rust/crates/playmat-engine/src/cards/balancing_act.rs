@@ -23,7 +23,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             game.battlefield.iter().copied().filter(|&o| game.obj(o).controller == p).collect();
         let mut to_keep = Vec::new();
         if min_perm > 0 {
-            if perms.len() <= min_perm {
+            if perms.len() < min_perm {
                 to_keep.extend(perms.iter().copied());
             } else {
                 let chosen = choose_cards_rounds(game, d, p, &perms, min_perm, min_perm)?;
@@ -62,7 +62,7 @@ fn discard_effect(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option
         let hand = game.player(p).hand.clone();
         let mut to_keep = Vec::new();
         if min_hand > 0 {
-            if hand.len() <= min_hand {
+            if hand.len() < min_hand {
                 to_keep.extend(hand.iter().copied());
             } else {
                 let chosen = choose_cards_rounds(game, d, p, &hand, min_hand, min_hand)?;
