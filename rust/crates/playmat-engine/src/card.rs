@@ -806,8 +806,6 @@ pub enum Trigger {
         from: String,
         to: String,
     },
-    /// this permanent is sacrificed (`SacrificeSourceTriggeredAbility`)
-    SacrificeSource,
     /// this creature attacks while saddled (`AttacksWhileSaddledTriggeredAbility`)
     AttacksWhileSaddled,
     /// you tap an untapped permanent matching `filter` (`TapUntappedPermanentTriggeredAbility`)
@@ -1825,6 +1823,8 @@ pub enum Condition {
     ProwlCostWasPaid,
     /// `SourceOnBattlefieldCondition`: the source permanent is still on the battlefield
     SourceOnBattlefield,
+    /// `SourceOnBattlefieldOrCommandZoneCondition`: source is on the battlefield or in the command zone
+    SourceOnBattlefieldOrCommandZone,
     /// `DevouredCreaturesCondition`: source devoured `cmp n` creatures
     DevouredCreatures {
         cmp: Cmp,
@@ -2567,6 +2567,12 @@ pub enum CostDef {
     WaterbendXCost {
         #[serde(default)]
         min: usize,
+    },
+    /// return `amount` cards matching `filter` from your graveyard to your hand (`ReturnToHandFromGraveyardCost`)
+    ReturnToHandFromGraveyardCost {
+        filter: Filter,
+        #[serde(default = "one")]
+        amount: usize,
     },
     /// return `amount` permanents of the filter you control to their owner's hand
     /// (`ReturnToHandChosenControlledPermanentCost`, chosen, not targeted)
@@ -4869,8 +4875,11 @@ pub enum EffectDef {
         #[serde(default)]
         you_only: bool,
     },
-    /// static: activate matching abilities as though they had flash (`ActivateAbilitiesAnyTimeYouCouldCastInstantEffect`)
-    ActivateAbilitiesAsInstantEffect,
+    /// static: spells matching `filter` cost `amount` less for all players (`SpellsCostReductionAllEffect`)
+    SpellsCostReductionAllEffect {
+        filter: Filter,
+        amount: u32,
+    },
     /// source can't be regenerated this turn (`CantBeRegeneratedSourceEffect(Duration.EndOfTurn)`)
     CantBeRegeneratedSourceEffect,
     /// a static ability's effect: players can't gain life

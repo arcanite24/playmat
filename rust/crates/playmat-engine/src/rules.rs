@@ -3096,7 +3096,9 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
                 };
                 matches!(inner, EffectDef::ActivateAbilitiesAnyTimeYouCouldCastInstantEffect { ability_class }
                     if (ability_class == "EquipAbility" && matches!(a, AbilityDef::EquipAbility { .. }))
-                        || (ability_class == "LoyaltyAbility" && matches!(a, AbilityDef::LoyaltyAbility { .. })))
+                        || (ability_class == "LoyaltyAbility" && matches!(a, AbilityDef::LoyaltyAbility { .. }))
+                        || (ability_class == "MeditateAbility"
+                            && matches!(a, AbilityDef::ActivateAsSorceryActivatedAbility { rule, .. } if rule.starts_with("Meditate "))))
             });
         if sorcery && !flash && !sorcery_speed(game, seat) && !cards::activate_as_instant(game, seat, id, i) {
             continue;
@@ -3395,6 +3397,10 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         CostDef::BlightCost { .. } => !controlled_creatures(game, seat).is_empty(),
         // its options are {0} to {N-1} generic (`WaterbendCost`): `canPay` holds with nothing to tap or pay
         CostDef::WaterbendCost { .. } | CostDef::WaterbendXCost { .. } => true,
+        CostDef::ReturnToHandFromGraveyardCost { filter, amount } => {
+            game.player(seat).graveyard.iter().filter(|c| game.filter_matches(filter, seat, Some(id), **c)).count()
+                >= *amount
+        }
         CostDef::CostAdjusterReduction { .. } => true,
         CostDef::ImprintedManaValueXCost => {
             let zcc = game.obj(id).zcc;
@@ -5803,7 +5809,9 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                     let (_, _, _, costs, _) = game.obj(id).def.abilities[abilities[0]].activated().unwrap();
                     // (waterbend is a mana cost in Java: `WaterbendCost` is among `getManaCosts`)
                     ability_mana_cost(costs).mana_value() > 0
-                        || costs.iter().any(|c| matches!(c, CostDef::WaterbendCost { .. }))
+                        || costs
+                            .iter()
+                            .any(|c| matches!(c, CostDef::WaterbendCost { .. } | CostDef::WaterbendXCost { .. }))
                 });
         let index = if direct {
             abilities[0]
@@ -9087,6 +9095,11 @@ fn modified_cost_of_inner(
                             reduce += *amount;
                         }
                     }
+                    if let EffectDef::SpellsCostReductionAllEffect { filter, amount } = e {
+                        if face_matches(game, filter, seat, *src, id, face) {
+                            reduce += *amount;
+                        }
+                    }
                     if let EffectDef::SpellsCostReductionControllerEffect {
                         amount,
                         filter,
@@ -10076,6 +10089,19 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         if let CostDef::WaterbendCost { amount } = c {
             let Some(tapped) = waterbend(game, d, seat, *amount) else { return false };
             mana.generic += amount - tapped;
+        } else if let CostDef::WaterbendXCost { min } = c {
+            let x = loop {
+                match ask(game, d, seat, &Query::Amount { min: *min as i32, max: i32::MAX }) {
+                    Answer::Int(n) if n >= *min as i32 => break n as u32,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
+            };
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.x = x as i32;
+            }
+            let Some(tapped) = waterbend(game, d, seat, x) else { return false };
+            mana.generic += x - tapped;
         }
     }
     // a modal ability: its modes, after X and before the targets (`AbilityImpl.activate`); each mode's targets
@@ -10161,8 +10187,13 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     game.obj_mut(id).treasure_spent = game.spent_treasure - treasure;
     game.mana_paid = game.unpaid;
     for c in costs {
-        if !matches!(c, CostDef::ManaCost { .. } | CostDef::ColoredXCost { .. } | CostDef::WaterbendCost { .. })
-            && !pay_cost_att(game, d, seat, id, c, attached)
+        if !matches!(
+            c,
+            CostDef::ManaCost { .. }
+                | CostDef::ColoredXCost { .. }
+                | CostDef::WaterbendCost { .. }
+                | CostDef::WaterbendXCost { .. }
+        ) && !pay_cost_att(game, d, seat, id, c, attached)
         {
             return false;
         }
@@ -11731,6 +11762,29 @@ fn pay_cost_att(
                 }
             }
         }
+        CostDef::ReturnToHandFromGraveyardCost { filter, amount } => {
+            let possible: Vec<ObjId> = game
+                .player(seat)
+                .graveyard
+                .iter()
+                .copied()
+                .filter(|c| game.filter_matches(filter, seat, Some(id), *c))
+                .collect();
+            if possible.len() < *amount {
+                return false;
+            }
+            let rule = cost_source_rule(game, id);
+            let Some(chosen) = choose_cards_with(game, d, seat, &possible, &possible, *amount, *amount, &rule, true)
+            else {
+                return false;
+            };
+            if chosen.len() < *amount {
+                return false;
+            }
+            for c in chosen {
+                game.move_to(c, Zone::Hand);
+            }
+        }
         CostDef::WaterbendXCost { min } => {
             let x = loop {
                 match ask(game, d, seat, &Query::Amount { min: *min as i32, max: i32::MAX }) {
@@ -12279,6 +12333,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::BeholdCost { subtype } => format!("behold {} {subtype}", article_for(subtype)),
         CostDef::BeholdMultipleCost { subtype, amount } => format!("behold {amount} {subtype}s"),
         CostDef::WaterbendXCost { .. } => "waterbend {X}".into(),
+        CostDef::ReturnToHandFromGraveyardCost { .. } => "return a card from your graveyard to your hand".into(),
         CostDef::BeholdAndExileCost { subtype } => format!("behold {} {subtype} and exile it", article_for(subtype)),
         CostDef::BlightCost { amount } => format!("blight {amount}"),
         CostDef::ForageCost => "forage".into(),
@@ -21354,7 +21409,7 @@ fn apply_each_effect(
             | EffectDef::SplitSecondIfKickedEffect
             | EffectDef::IncreaseDevotionEffect
             | EffectDef::SpellsCostReductionChosenCardTypeEffect { .. }
-            | EffectDef::ActivateAbilitiesAsInstantEffect
+            | EffectDef::SpellsCostReductionAllEffect { .. }
             | EffectDef::PlayerCanOnlyAttackInDirectionRestrictionEffect
             | EffectDef::MustBeBlockedByFilterAttachedEffect { .. }
             | EffectDef::AddForetellToHandEffect
@@ -28695,7 +28750,6 @@ fn sacrifice(game: &mut Game, id: ObjId) {
     game.short_lki.push(id);
     let fired = game.triggers(sources.clone(), |g, src, you, t| {
         matches!(t, Trigger::Sacrificed { filter, who: w, graveyard: false, .. } if Game::whose(w, you, who) && g.filter_matches(filter, you, Some(src), id))
-            || (src == id && matches!(t, Trigger::SacrificeSource))
     });
     // "when you sacrifice …" of a card in its owner's graveyard (Curious Cadaver)
     let grave: Vec<ObjId> = (0..game.seats())

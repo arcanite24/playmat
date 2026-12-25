@@ -996,7 +996,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'ManaWasSpentCondition.RED': {'c': 'mana_color_spent', 'color': 'R', 'n': 1},
               'ManaWasSpentCondition.GREEN': {'c': 'mana_color_spent', 'color': 'G', 'n': 1},
               'ManaWasSpentCondition.COLORLESS': {'c': 'colorless_mana_spent', 'n': 1},
-              'SourceOnBattlefieldOrCommandZoneCondition.instance': {'c': 'always'},
+              'SourceOnBattlefieldOrCommandZoneCondition.instance': {'c': 'source_on_battlefield_or_command_zone'},
               'CitysBlessingCondition.instance': {'c': 'citys_blessing'},
               'EnduringStoryCondition.instance': {'c': 'enduring_story'},
               # cast using web-slinging: the engine keeps it as the spell's kicked flag, as surge's
@@ -4596,10 +4596,6 @@ class Translator:
         # `BecomesCreatureTypeTargetEffect(duration, subtype, false)`: "it becomes a Vampire in addition to its other
         # types" (Olivia, Mobilized for War). `WhileOnBattlefield` from a resolving ability ends only when the source
         # is gone from the game (`ContinuousEffectsList.removeInactiveEffects`), so it lasts as long as the target stays
-        if cls == 'BecomesCreatureTypeTargetEffect' and len(args) == 2 and re.fullmatch(r'SubType\.\w+', args[1].strip()) \
-                and args[0].strip() in ('Duration.EndOfTurn', 'Duration.Custom', 'Duration.WhileOnBattlefield', 'Duration.EndOfGame'):
-            return {'class': 'AddCardSubTypeTargetEffect', 'subtype': subtype_names()[args[1].strip()[8:]],
-                    'duration': 'EndOfTurn' if args[0].strip() == 'Duration.EndOfTurn' else 'WhileOnBattlefield'}
         if cls == 'BecomesCreatureTypeTargetEffect' and len(args) == 3 and re.fullmatch(r'SubType\.\w+', args[1].strip()) \
                 and args[2].strip() == 'false' \
                 and args[0].strip() in ('Duration.EndOfTurn', 'Duration.Custom', 'Duration.WhileOnBattlefield', 'Duration.EndOfGame'):
@@ -4819,7 +4815,7 @@ class Translator:
             return {'class': cls, 'subtypes': [subtype_names()[a.strip()[8:]] for a in args[2:]]}
         if cls == 'ActivateAbilitiesAnyTimeYouCouldCastInstantEffect' and len(args) in (1, 2):
             ac = args[0].strip()
-            if ac in ('EquipAbility.class', 'LoyaltyAbility.class'):
+            if ac in ('EquipAbility.class', 'LoyaltyAbility.class', 'MeditateAbility.class'):
                 return {'class': cls, 'ability_class': ac[:-6]}
         if cls == 'CastAsThoughItHadFlashAllEffect' and len(args) == 2 and args[0].strip() == 'Duration.UntilYourNextTurn':
             return {'class': 'CastAsThoughItHadFlashUntilYourNextTurnEffect', 'filter': self.filter(args[1])}
@@ -5305,8 +5301,6 @@ class Translator:
                 and re.fullmatch(r'\d+', args[1].strip()):
             return {'class': 'SpellsCostReductionChosenCardTypeEffect', 'amount': int(args[1].strip()),
                     'you_only': len(args) == 3 and args[2].strip() == 'true'}
-        if cls == 'ActivateAbilitiesAnyTimeYouCouldCastInstantEffect' and len(args) in (1, 2):
-            return {'class': 'ActivateAbilitiesAsInstantEffect'}
         if cls == 'LookLibraryTopCardTargetPlayerEffect' and len(args) == 3 and re.fullmatch(r'\d+', args[0].strip()) \
                 and args[1].strip() in ('true', 'false') and args[2].strip() in ('true', 'false'):
             return {'class': 'LookLibraryTopCardTargetPlayerEffect'}
@@ -5398,7 +5392,7 @@ class Translator:
                     or (len(args) == 5 and args[4].strip() not in ('true', 'false')):
                 raise Unsupported('becomes creature target ' + ','.join(a.strip() for a in args[1:]))
             tok = args[0].strip()
-            if tok in getattr(self, 'sources', {}) and tok not in self.vars and 'CreatureToken(' in self.sources[tok]:
+            if tok in getattr(self, 'sources', {}) and 'CreatureToken(' in self.sources[tok]:
                 tok = self.sources[tok]
             made = self.creature_token(tok) if 'CreatureToken(' in tok else self.value('token', tok)
             if any(t not in ('CREATURE', 'ARTIFACT') for t in made['types']):
@@ -5422,7 +5416,7 @@ class Translator:
             if len(args) == 7 and (args[5].strip() not in ('true', 'false') or args[6].strip() not in ('true', 'false')):
                 raise Unsupported('becomes creature all flags')
             tok = args[0].strip()
-            if tok in getattr(self, 'sources', {}) and tok not in self.vars and 'CreatureToken(' in self.sources[tok]:
+            if tok in getattr(self, 'sources', {}) and 'CreatureToken(' in self.sources[tok]:
                 tok = self.sources[tok]
             made = self.creature_token(tok) if 'CreatureToken(' in tok else self.value('token', tok)
             out = {
@@ -8194,29 +8188,18 @@ class Translator:
         if cls == 'ProwlAbility' and len(args) == 1 and re.fullmatch(r'"((?:\{[^"]*\})+)"', args[0].strip()):
             return {'class': 'ProwlAbility', 'java': cls, 'cost': args[0].strip()[1:-1]}
         if cls == 'SimpleStaticAbility' and len(args) == 2 and args[0].strip() == 'Zone.GRAVEYARD':
-            return {'class': 'SimpleStaticAbility', 'java': cls, 'zone': 'GRAVEYARD', 'effects': [self.effect(args[1])]}
+            return {'class': 'SimpleStaticAbility', 'java': cls, 'graveyard': True, 'effects': [self.effect(args[1])]}
         if cls == 'ChannelAbility' and len(args) == 3 and re.fullmatch(r'"((?:\{[^"]*\})+)"', args[0].strip()) \
                 and args[2].strip() == 'TimingRule.SORCERY':
             return {'class': 'ChannelAbility', 'java': cls, 'sorcery': True,
                     'cost': [{'class': 'ManaCost', 'cost': args[0].strip()[1:-1]}, {'class': 'DiscardSourceCost'}],
                     'effects': [self.effect(args[1])]}
-        if cls == 'SacrificeSourceTriggeredAbility' and len(args) in (1, 2):
-            return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'sacrifice_source'},
-                    'effects': [self.effect(args[0])], 'optional': len(args) == 2 and args[1].strip() == 'true'}
         if cls == 'ControllerPlaysLandTriggeredAbility' and len(args) in (1, 2):
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'land_played', 'who': 'you'},
                     'effects': [self.effect(args[0])], 'optional': len(args) == 2 and args[1].strip() == 'true'}
         if cls == 'ControllerPlaysLandTriggeredAbility' and len(args) == 3 and args[0].strip() == 'Zone.BATTLEFIELD':
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'land_played', 'who': 'you'},
                     'effects': [self.effect(args[1])], 'optional': args[2].strip() == 'true'}
-        if cls == 'ScryTriggeredAbility' and len(args) in (2, 3) and args[0].strip() == 'Zone.GRAVEYARD':
-            return {'class': 'TriggeredAbility', 'java': cls,
-                    'on': {'e': 'you_surveil_or_scry', 'surveil': False, 'graveyard': True},
-                    'effects': [self.effect(args[1])], 'optional': len(args) == 3 and args[2].strip() == 'true'}
-        if cls == 'ScryTriggeredAbility' and len(args) in (1, 2) and args[0].strip() != 'Zone.GRAVEYARD':
-            return {'class': 'TriggeredAbility', 'java': cls,
-                    'on': {'e': 'you_surveil_or_scry', 'surveil': False},
-                    'effects': [self.effect(args[0])], 'optional': len(args) == 2 and args[1].strip() == 'true'}
         if cls == 'LeylineAbility' and not args:
             return {'class': cls, 'java': cls}
         if cls == 'ClassReminderAbility' and not args:
@@ -11207,6 +11190,9 @@ class Translator:
         # (Zone.GRAVEYARD, effect, optional): a card in its owner's graveyard (Forsaken Miner)
         if cls == 'CommittedCrimeTriggeredAbility' and n == 3 and args[0].strip() == 'Zone.GRAVEYARD':
             return out({'e': 'committed_crime', 'graveyard': True}, args[1], flag(args[2]))
+        if cls == 'ScryTriggeredAbility' and n in (2, 3) and args[0].strip() == 'Zone.GRAVEYARD':
+            return out({'e': 'you_surveil_or_scry', 'surveil': False, 'graveyard': True}, args[1],
+                       n == 3 and flag(args[2]))
         if cls in ('SurveilTriggeredAbility', 'ScryTriggeredAbility') and n in (1, 2):
             # (Zone.GRAVEYARD, effect): from its card in its owner's graveyard (Blood Operative)
             if n == 2 and cls == 'SurveilTriggeredAbility' and args[0].strip() == 'Zone.GRAVEYARD':

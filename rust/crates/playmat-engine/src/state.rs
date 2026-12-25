@@ -5467,6 +5467,9 @@ impl Game {
             Condition::Evoked => self.obj(source).evoked,
             Condition::ProwlCostWasPaid => self.obj(source).prowled,
             Condition::SourceOnBattlefield => self.obj(source).zone == Zone::Battlefield,
+            Condition::SourceOnBattlefieldOrCommandZone => {
+                matches!(self.obj(source).zone, Zone::Battlefield | Zone::Command)
+            }
             Condition::DevouredCreatures { cmp, n } => cmp.holds(self.obj(source).devoured, *n),
             Condition::Madness => {
                 let o = self.obj(source);
