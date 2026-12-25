@@ -1870,6 +1870,20 @@ pub fn mode_texts(game: &Game, item: &crate::state::StackItem) -> Vec<String> {
     if !item.delayed_modes.is_empty() {
         return item.delayed_modes.iter().map(|(s, _)| s.clone()).collect();
     }
+    if let Some(rm) = &item.reflexive_modes {
+        let o = game.obj(item.card);
+        let name = o.printed_def.as_ref().map_or(&o.def.name, |p| &p.name);
+        if let Some(arr) = item
+            .ability
+            .and_then(|(k, _)| templates().get(&format!("modes:{}", name))?.get(k.to_string())?.as_array().cloned())
+        {
+            let texts: Vec<String> = arr.iter().filter_map(|t| t.as_str().map(str::to_string)).collect();
+            if texts.len() == rm.0.len() {
+                return texts;
+            }
+        }
+        return (0..rm.0.len()).map(|i| format!("Mode {}", i + 1)).collect();
+    }
     let o = game.obj(item.card);
     let name = o.printed_def.as_ref().map_or(&o.def.name, |p| &p.name);
     let k = item.ability.map(|(k, _)| k).or_else(|| {

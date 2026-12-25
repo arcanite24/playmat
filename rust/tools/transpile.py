@@ -970,6 +970,7 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'KickedCondition.TWICE': {'c': 'kicked_twice'},
               'ProwlCostWasPaidCondition.instance': {'c': 'prowl_cost_was_paid'},
               'SourceOnBattlefieldCondition.instance': {'c': 'source_on_battlefield'},
+              'FiremaneAngelCondition.instance': {'c': 'source_in_zones', 'zones': ['BATTLEFIELD', 'GRAVEYARD']},
               'TreasureSpentToCastCondition.instance': {'c': 'treasure_spent'},
               'MetalcraftCondition.instance': {'c': 'permanents', 'filter': [{'p': 'type', 't': 'ARTIFACT'}, {'p': 'controller', 'who': 'you'}], 'cmp': 'OR_GREATER', 'n': 3}, 'PlayLandCondition.instance': {'c': 'played_land'}, 'DeliriumCondition.instance': {'c': 'delirium'},
               # a bargained spell is kicked (`BargainAbility`)
@@ -2017,15 +2018,17 @@ def delayed_class(source, cls):
 def statements(body):
     body = re.sub(r'//[^\n]*', '', body)
     body = re.sub(r'/\*.*?\*/', '', body, flags=re.S)
-    out, depth, start, quote, escaped = [], 0, 0, False, False
+    out, depth, start, quote, ch_quote, escaped = [], 0, 0, False, False, False
     for i, c in enumerate(body):
         if escaped:
             escaped = False
-        elif quote and c == '\\':
+        elif (quote or ch_quote) and c == '\\':
             escaped = True
-        elif c == '"':
+        elif not ch_quote and c == '"':
             quote = not quote
-        elif quote:
+        elif not quote and c == "'":
+            ch_quote = not ch_quote
+        elif quote or ch_quote:
             continue
         elif c in '({[':
             depth += 1
@@ -4182,6 +4185,13 @@ class Translator:
             msg = args[2].strip()[1:-1].replace('\\"', '"')
             # the reflexive trigger's text: its own, else what follows "when you do," in the ability's (filled in
             # by `in_java_order`)
+            if r.get('modes'):
+                out = {'class': 'DoWhenCostPaidModal', 'cost': [self.cost(args[1])], 'message': msg,
+                       'rule': r.get('rule', WHEN_YOU_DO), 'targets': r['targets'], 'effects': r['effects'],
+                       'modes': r['modes']}
+                if 'mode_count' in r:
+                    out['mode_count'] = r['mode_count']
+                return out
             return {'class': cls, 'cost': [self.cost(args[1])], 'message': msg,
                     'rule': r.get('rule', WHEN_YOU_DO), 'targets': r['targets'], 'effects': r['effects']}
         # `new DoWhenCostPaid(reflexive, cost, message|null|"", optional)`: its rule is read from the card's text
@@ -4193,6 +4203,13 @@ class Translator:
                 raise Unsupported('reflexive ability ' + args[0])
             msg = args[2].strip()[1:-1].replace('\\"', '"') if args[2].strip() != 'null' else ''
             # (a reflexive made with its own text keeps it: `getRule`, capitalized, Death to Our Enemies)
+            if r.get('modes'):
+                out = {'class': 'DoWhenCostPaidModal', 'cost': [self.cost(args[1])], 'message': msg,
+                       'rule': r.get('rule', WHEN_YOU_DO), 'targets': r['targets'], 'effects': r['effects'],
+                       'modes': r['modes'], 'optional': args[3].strip() == 'true'}
+                if 'mode_count' in r:
+                    out['mode_count'] = r['mode_count']
+                return out
             return {'class': cls, 'cost': [self.cost(args[1])], 'message': msg, 'rule': r.get('rule', WHEN_YOU_DO),
                     'targets': r['targets'], 'effects': r['effects'], 'optional': args[3].strip() == 'true'}
         # `new DoIfCostPaid(null, otherwise, cost)`: only what's done when it isn't paid
@@ -7696,6 +7713,9 @@ class Translator:
             return out
         if cls == 'SimpleActivatedAbility' and len(args) == 3 and args[0].strip() == 'Zone.BATTLEFIELD':
             return self.ability('new SimpleActivatedAbility(' + args[1] + ', ' + args[2] + ')')
+        if cls == 'SimpleActivatedAbility' and len(args) == 3 and args[0].strip() == 'Zone.COMMAND':
+            return {'class': 'CommandZoneActivatedAbility', 'java': cls, 'effects': [self.effect(args[1])],
+                    'cost': [self.cost(args[2])]}
         # "{cost}: …" from your graveyard, at any time
         if cls == 'SimpleActivatedAbility' and len(args) == 3 and args[0].strip() == 'Zone.GRAVEYARD':
             return {'class': 'GraveyardActivatedAbility', 'java': cls, 'effects': [self.effect(args[1])],
@@ -8313,6 +8333,17 @@ class Translator:
                 and (len(args) == 1 or args[1].strip().startswith('MageIdentifier.')):
             return {'class': 'SimpleStaticAbility', 'java': cls,
                     'effects': [{'class': 'CastFromGraveyardOnceEffect', 'filter': self.filter(args[0])}]}
+        if cls == 'CastFromGraveyardOnceDuringEachOfYourTurnAbility' and len(args) == 2 \
+                and not args[1].strip().startswith('MageIdentifier.'):
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'CastFromGraveyardOnceWithCostEffect', 'filter': self.filter(args[0]),
+                                 'cost': [self.cost(args[1])]}]}
+        if cls == 'FinalChapterAbilityResolvesTriggeredAbility' and len(args) in (1, 2) \
+                and (len(args) == 1 or args[1].strip() in ('true', 'false')):
+            on = {'e': 'final_chapter_resolves'}
+            if len(args) == 2 and args[1].strip() == 'true':
+                on['remember_saga'] = True
+            return {'class': 'TriggeredAbility', 'java': cls, 'on': on, 'effects': [self.effect(args[0])]}
         if cls == 'PoisonousAbility' and len(args) == 1 and args[0].strip().isdigit():
             n_p = int(args[0].strip())
             cnt = 'a poison counter' if n_p == 1 else f'{n_p} poison counters'
@@ -8498,6 +8529,22 @@ class Translator:
             return {'class': 'EntersBattlefieldAbility', 'java': cls, 'effects': [
                 {'class': 'ConditionalOneShotEffect', 'otherwise': {'class': 'TapSourceEffect'},
                  'condition': self.condition(args[0])}]}
+        if cls in STEP_TRIGGERS and len(args) == 4 and args[0].strip() in ('Zone.EXILED', 'Zone.ALL') \
+                and args[3].strip() in ('true', 'false'):
+            who = {'TargetController.EACH_PLAYER': 'any', **TARGET_CONTROLLERS}.get(args[1].strip())
+            if who:
+                z = args[0].strip().split('.')[-1]
+                return {'class': 'TriggeredAbility', 'java': cls,
+                        'on': {'e': 'step_begins_zone', 'step': STEP_TRIGGERS[cls], 'who': who, 'zones': [z]},
+                        'effects': [self.effect(args[2])], 'optional': args[3].strip() == 'true'}
+        if cls in STEP_TRIGGERS and len(args) == 5 and args[1].strip() in ('Zone.EXILED', 'Zone.ALL') \
+                and args[4].strip() in ('true', 'false'):
+            who = {'TargetController.EACH_PLAYER': 'any', **TARGET_CONTROLLERS}.get(args[2].strip())
+            if who:
+                z = args[1].strip().split('.')[-1]
+                return {'class': 'TriggeredAbility', 'java': cls,
+                        'on': {'e': 'step_begins_zone', 'step': STEP_TRIGGERS[cls], 'who': who, 'zones': [z]},
+                        'effects': [self.effect(args[3])], 'optional': args[4].strip() == 'true'}
         if cls in STEP_TRIGGERS and len(args) == 4 and args[0].strip() in ('Zone.BATTLEFIELD', 'Zone.COMMAND'):
             cmd = args[0].strip() == 'Zone.COMMAND'
             args = args[1:]
@@ -11265,6 +11312,18 @@ class Translator:
         if cls == 'ActivateAbilityTriggeredAbility' and n == 3 and args[2].strip() == 'SetTargetPointer.SPELL':
             return copies_abilities(out({'e': 'ability_activated', 'kind': self.stack_filter_kind(args[1]),
                                          'pointer': True}, args[0]))
+        if cls == 'ActivateAbilityTriggeredAbility' and n == 4 \
+                and args[0].strip() in ('Zone.GRAVEYARD', 'Zone.COMMAND', 'Zone.BATTLEFIELD') \
+                and args[3].strip() in ('SetTargetPointer.NONE', 'SetTargetPointer.SPELL'):
+            on = {'e': 'ability_activated', 'kind': self.stack_filter_kind(args[2])}
+            if args[0].strip() == 'Zone.GRAVEYARD':
+                on['graveyard'] = True
+            elif args[0].strip() == 'Zone.COMMAND':
+                on['command'] = True
+            if args[3].strip() == 'SetTargetPointer.SPELL':
+                on['pointer'] = True
+                return copies_abilities(out(on, args[1]))
+            return out(on, args[1])
         # Fabrication Module: "whenever you get one or more {E}, put a +1/+1 counter on target creature you control"
         # (`COUNTERS_ADDED` of energy on you; the target is added after)
         if cls == 'FabricationModuleTriggeredAbility' and n == 0:
@@ -13165,7 +13224,7 @@ def ability_statement(t, st, added):
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') in (
             'TriggeredAbility', 'SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility',
             'ModalSorceryActivatedAbility', 'LimitedTimesPerTurnActivatedAbility',
-            'ModalLimitedActivatedAbility', 'ReflexiveTriggeredAbility', 'HauntAbility'):
+            'ModalLimitedActivatedAbility', 'Reflexive', 'ReflexiveTriggeredAbility', 'HauntAbility'):
         mode = mode_expr(t, m.group(2))
         if 'cost' in mode:
             raise Unsupported('statement ' + st)
@@ -13180,9 +13239,12 @@ def ability_statement(t, st, added):
     m = re.fullmatch(r'(\w+)\.getModes\(\)\.(setMinModes|setMaxModes|setLimitUsageByOnce|setMayChooseNone)\((\d+|Integer\.MAX_VALUE|true|false)\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') in (
             'TriggeredAbility', 'SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility',
-            'ModalSorceryActivatedAbility', 'ReflexiveTriggeredAbility'):
+            'ModalSorceryActivatedAbility', 'LimitedTimesPerTurnActivatedAbility',
+            'ModalLimitedActivatedAbility', 'Reflexive', 'ReflexiveTriggeredAbility'):
         if t.vars[m.group(1)].get('class') == 'ActivateAsSorceryActivatedAbility':
             t.vars[m.group(1)]['class'] = 'ModalSorceryActivatedAbility'
+        elif t.vars[m.group(1)].get('class') == 'LimitedTimesPerTurnActivatedAbility':
+            t.vars[m.group(1)]['class'] = 'ModalLimitedActivatedAbility'
         count = t.vars[m.group(1)].setdefault('mode_count', {'min': 1, 'max': 1})
         key, v = m.group(2), m.group(3)
         if key == 'setMinModes':
@@ -14066,7 +14128,7 @@ def flatten_composite_costs(x):
     doesn't read it)"""
     if isinstance(x, dict):
         # "you may pay {1} and exile a card": the mana is paid first (`CompositeCost.pay`)
-        if x.get('class') in ('DoIfCostPaid', 'DoWhenCostPaid') and any(
+        if x.get('class') in ('DoIfCostPaid', 'DoWhenCostPaid', 'DoWhenCostPaidModal') and any(
                 isinstance(c, dict) and c.get('class') == 'CompositeCost' and c['costs'][0].get('class') == 'ManaCost'
                 for c in x.get('cost', [])):
             x['mana_first'] = True
@@ -14185,15 +14247,17 @@ def split_statements(text):
 
 def closed(text):
     """whether every parenthesis opened in `text` (outside quotes) closes in it"""
-    depth, quoted, escaped = 0, False, False
+    depth, quoted, ch_quoted, escaped = 0, False, False, False
     for ch in text:
         if escaped:
             escaped = False
-        elif quoted and ch == '\\':
+        elif (quoted or ch_quoted) and ch == '\\':
             escaped = True
-        elif ch == '"':
+        elif not ch_quoted and ch == '"':
             quoted = not quoted
-        elif not quoted and ch in '()':
+        elif not quoted and ch == "'":
+            ch_quoted = not ch_quoted
+        elif not quoted and not ch_quoted and ch in '()':
             depth += 1 if ch == '(' else -1
             if depth < 0:
                 return False
@@ -14202,18 +14266,20 @@ def closed(text):
 
 def balanced(call):
     """whether `new X(…)`'s first parenthesis closes at its end (the text is one call, not a chain)"""
-    depth, quoted, escaped = 0, False, False
+    depth, quoted, ch_quoted, escaped = 0, False, False, False
     start = call.index('(')
     for i, ch in enumerate(call[start:], start):
         if escaped:
             escaped = False
-        elif quoted and ch == '\\':
+        elif (quoted or ch_quoted) and ch == '\\':
             escaped = True
-        elif ch == '"':
+        elif not ch_quoted and ch == '"':
             quoted = not quoted
-        elif not quoted and ch == '(':
+        elif not quoted and ch == "'":
+            ch_quoted = not ch_quoted
+        elif not quoted and not ch_quoted and ch == '(':
             depth += 1
-        elif not quoted and ch == ')':
+        elif not quoted and not ch_quoted and ch == ')':
             depth -= 1
             if depth == 0:
                 return i == len(call) - 1
@@ -15263,11 +15329,11 @@ def reflexive_rules(card):
     def walk(x, rule):
         if isinstance(x, dict):
             own = isinstance(x.get('rule'), str) and x['rule'] != ''
-            if x.get('class') == 'DoWhenCostPaid' and not own \
+            if x.get('class') in ('DoWhenCostPaid', 'DoWhenCostPaidModal') and not own \
                     and (m := re.search(r'[Ww]hen you do, ([^.]*\.)', rule)):
                 x['rule'] = m.group(1)
             for k, v in x.items():
-                walk(v, x['rule'] if k != 'rule' and isinstance(x.get('rule'), str) and x.get('class') != 'DoWhenCostPaid'
+                walk(v, x['rule'] if k != 'rule' and isinstance(x.get('rule'), str) and x.get('class') not in ('DoWhenCostPaid', 'DoWhenCostPaidModal')
                      else rule)
         elif isinstance(x, list):
             for v in x:

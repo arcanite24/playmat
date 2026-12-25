@@ -1727,6 +1727,23 @@ pub enum Trigger {
         opponent: bool,
         #[serde(default)]
         pointer: bool,
+        #[serde(default)]
+        graveyard: bool,
+        #[serde(default)]
+        command: bool,
+    },
+    /// the final chapter ability of a Saga you control resolves (`FinalChapterAbilityResolvesTriggeredAbility`:
+    /// Tom Bombadil, Narci, Fable Singer)
+    FinalChapterResolves {
+        #[serde(default)]
+        remember_saga: bool,
+    },
+    /// step-begins trigger active in specific zones (`Zone.EXILED`, `Zone.ALL`, etc.: Darigaaz Reincarnated,
+    /// Curse of the Cabal, Firemane Angel)
+    StepBeginsZone {
+        step: String,
+        who: String,
+        zones: Vec<String>,
     },
     /// you activate a loyalty ability of a planeswalker (of `subtype`, when it's set)
     /// (`ActivatePlaneswalkerLoyaltyAbilityTriggeredAbility`); with `pointer`, the trigger points at that ability
@@ -1846,6 +1863,10 @@ pub enum Condition {
     ProwlCostWasPaid,
     /// `SourceOnBattlefieldCondition`: the source permanent is still on the battlefield
     SourceOnBattlefield,
+    /// the source is in one of the listed zones (`FiremaneAngelCondition`: battlefield or graveyard)
+    SourceInZones {
+        zones: Vec<String>,
+    },
     /// `SourceOnBattlefieldOrCommandZoneCondition`: source is on the battlefield or in the command zone
     SourceOnBattlefieldOrCommandZone,
     /// `DevouredCreaturesCondition`: source devoured `cmp n` creatures
@@ -3795,6 +3816,12 @@ pub enum EffectDef {
     },
     /// `TargetsHaveToTargetPermanentIfAbleEffect`: opponents must target a Flagbearer if able
     TargetsHaveToTargetPermanentIfAbleEffect,
+    /// `CastFromGraveyardOnceDuringEachOfYourTurnAbility` with an additional cost (Exploration Broodship,
+    /// Kotis, Sibsig Champion)
+    CastFromGraveyardOnceWithCostEffect {
+        filter: Filter,
+        cost: Vec<CostDef>,
+    },
     /// `CastFromGraveyardOnceDuringEachOfYourTurnAbility`'s effect: once during each of your turns, you may cast a
     /// spell of the filter from your graveyard
     CastFromGraveyardOnceEffect {
@@ -4719,6 +4746,24 @@ pub enum EffectDef {
     TemporaryLockdownEffect,
     /// exile all artifacts and creatures with mana value 2 or less until this leaves
     PinnacleStarcageExileEffect,
+    /// modal reflexive trigger (`DoWhenCostPaid` with `ReflexiveTriggeredAbility` modes: Caesar, Legion's Emperor,
+    /// Hylda of the Icy Crown, Voltstorm Angel)
+    DoWhenCostPaidModal {
+        cost: Vec<CostDef>,
+        message: String,
+        rule: String,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        modes: Vec<ModeDef>,
+        #[serde(default)]
+        mode_count: Option<Box<ModeCount>>,
+        #[serde(default = "yes")]
+        optional: bool,
+        #[serde(default)]
+        mana_first: bool,
+    },
     /// the controller may pay `cost` (asked with `message`); when they do, a reflexive trigger (`DoWhenCostPaid`)
     DoWhenCostPaid {
         cost: Vec<CostDef>,
@@ -7403,6 +7448,17 @@ pub enum AbilityDef {
         #[serde(default)]
         may_activate: Option<String>,
     },
+    /// an activated ability of an emblem or object in the command zone (`SimpleActivatedAbility(Zone.COMMAND, ...)`:
+    /// Karn, Living Legacy, Ob Nixilis of the Black Oath)
+    CommandZoneActivatedAbility {
+        effects: Vec<EffectDef>,
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        rule: String,
+        #[serde(default)]
+        sorcery: bool,
+    },
     /// an activated ability of a card in your graveyard (`ActivateIfConditionActivatedAbility` with
     /// `Zone.GRAVEYARD`), only while the condition holds, at sorcery speed when `sorcery`
     GraveyardActivatedAbility {
@@ -8183,7 +8239,8 @@ impl AbilityDef {
             AbilityDef::NinjutsuAbility { effects, cost, rule } => Some((rule, effects, &[], cost, false)),
             // a special action (no stack): `rules::play` turns it face up
             AbilityDef::TurnFaceUpAbility { costs, .. } => Some(("", &[], &[], costs, false)),
-            AbilityDef::GraveyardActivatedAbility { effects, cost, targets, rule, sorcery, .. } => {
+            AbilityDef::GraveyardActivatedAbility { effects, cost, targets, rule, sorcery, .. }
+            | AbilityDef::CommandZoneActivatedAbility { effects, cost, targets, rule, sorcery } => {
                 Some((rule, effects, targets, cost, *sorcery))
             }
             _ => None,
