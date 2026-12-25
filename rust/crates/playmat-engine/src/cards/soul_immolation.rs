@@ -14,7 +14,7 @@ fn max_toughness(game: &Game, seat: Seat) -> i32 {
     game.battlefield
         .iter()
         .copied()
-        .filter(|&c| game.obj(c).controller == seat && game.has_type(c, CardType::Creature))
+        .filter(|&c| !game.obj(c).phased_out && game.obj(c).controller == seat && game.has_type(c, CardType::Creature))
         .map(|c| game.power_toughness(c).1)
         .max()
         .unwrap_or(0)
@@ -48,7 +48,8 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         .iter()
         .copied()
         .filter(|&c| {
-            game.obj(c).controller == cx.seat
+            !game.obj(c).phased_out
+                && game.obj(c).controller == cx.seat
                 && game.has_type(c, CardType::Creature)
                 && !cant_have_counters(game, c, "-1/-1")
         })

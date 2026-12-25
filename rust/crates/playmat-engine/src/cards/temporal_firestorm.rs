@@ -20,11 +20,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .battlefield
         .iter()
         .copied()
-        .filter(|o| game.filter_matches(filter, you, Some(cx.source_id()), *o))
+        .filter(|&o| !game.obj(o).phased_out && game.filter_matches(filter, you, Some(cx.source_id()), o))
         .collect();
-    if can.is_empty() {
-        return Some(());
-    }
+    // `OneShotNonTargetEffect` uses `Targets.choose` -> `HumanPlayer.choose` with `TargetPermanent(0, count)`, which
+    // still prompts once with an empty candidate list when `count >= 1` (`required == false`).
     let rule = item_rule(game, cx.item);
     let chosen = choose_in_rounds(game, d, you, &can, 0, max, &rule)?;
     for o in chosen {

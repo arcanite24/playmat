@@ -8,18 +8,17 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("Scrambleverse.ScrambleverseE
 
 /// For each nonland permanent on the battlefield, picks a player at random, permanently gives them control of it, and
 /// untaps it.
-fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let you = cx.controller();
+fn apply(game: &mut Game, _d: &mut dyn Decider, _cx: &EffectCx) -> Option<()> {
     let count = game.players.len();
-    let mut players = Vec::with_capacity(count);
-    for i in 0..count {
-        players.push((you + i) % count);
-    }
+    // `GameState.getPlayersInRange` adds players in seat order into `PlayerList` (`CircularList`), whose `add(e)`
+    // inserts at index 0; `setCurrent` does not reorder the backing list, so `players.get(i)` indexes reverse seat
+    // order.
+    let players: Vec<Seat> = (0..count).rev().collect();
     let permanents: Vec<ObjId> = game
         .battlefield
         .iter()
         .copied()
-        .filter(|o| !game.has_type(*o, CardType::Land))
+        .filter(|&o| !game.obj(o).phased_out && !game.has_type(o, CardType::Land))
         .collect();
     for perm in permanents {
         if game.obj(perm).zone != Zone::Battlefield {
@@ -29,13 +28,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         let to = players[idx];
         let zcc = game.obj(perm).zcc;
         let before = game.obj(perm).controller;
-        game.control_changes.push(ControlChange {
-            target: perm,
-            zcc,
-            to,
-            before,
-            until: ControlUntil::Forever,
-        });
+        game.control_changes.push(ControlChange { target: perm, zcc, to, before, until: ControlUntil::Forever });
         set_controller(game, perm, to);
         untap_permanent(game, perm);
     }
