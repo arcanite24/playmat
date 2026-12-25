@@ -21,10 +21,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     for c in &top {
         game.move_to(*c, Zone::Graveyard);
     }
-    let creatures: Vec<ObjId> = top
-        .into_iter()
-        .filter(|c| game.obj(*c).zone == Zone::Graveyard && game.has_type(*c, CardType::Creature))
-        .collect();
+    // XMage's `RandomEncounterEffect` filters milled creature cards without checking `Zone.GRAVEYARD`, so cards
+    // whose graveyard replacement moved them elsewhere (e.g. Blightsteel Colossus) are still put onto the battlefield.
+    let creatures: Vec<ObjId> = top.into_iter().filter(|c| game.obj(*c).def.is(CardType::Creature)).collect();
     if !creatures.is_empty() && !put_cards(game, d, you, &creatures, crate::card::PutCards::Battlefield) {
         return None;
     }

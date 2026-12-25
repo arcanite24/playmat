@@ -8,7 +8,7 @@ const MODE_DRAW: &str = "Draw a card.";
 const MODE_TREASURE: &str = "Create a Treasure token.";
 
 pub const HANDLERS: &[Handler] = &[
-    Handler::effect("GorbagOfMinasMorgul.GorbagOfMinasMorgulEffect", apply),
+    Handler::effect("GorbagOfMinasMorgul.GorbagOfMinasMorgulEffect", apply).tokens(&["TreasureToken"]),
     Handler::effect(REFLEXIVE_HANDLER, reflexive).tokens(&["TreasureToken"]),
 ];
 
@@ -28,11 +28,14 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if game.obj(perm).zone == Zone::Battlefield && game.obj(perm).zcc == zcc {
         return Some(());
     }
-    let effect: EffectDef = serde_json::from_value(serde_json::json!({
-        "class": "CardEffect",
-        "handler": REFLEXIVE_HANDLER,
-    }))
-    .ok()?;
+    let handler = serde_json::from_value(serde_json::json!(REFLEXIVE_HANDLER)).ok()?;
+    let effect = EffectDef::CardEffect {
+        handler,
+        args: Vec::new(),
+        tokens: cx.tokens.to_vec(),
+        effects: Vec::new(),
+        filters: Vec::new(),
+    };
     let rule = format!("choose one &mdash;<br>&bull {MODE_DRAW}<br>&bull {MODE_TREASURE}<br>");
     let delayed = Delayed {
         rule,
@@ -59,8 +62,21 @@ fn reflexive(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> 
     let you = cx.controller();
     if cx.item.modes.first().copied().unwrap_or(0) == 0 {
         draw(game, you, 1);
-    } else {
-        cx.create_tokens(game, d, &cx.tokens[0], 1);
+    } else if let Some(token) = cx.tokens.first() {
+        cx.create_tokens(game, d, token, 1);
+    } else if let Ok(token) = serde_json::from_value::<crate::card::TokenDef>(serde_json::json!({
+        "class": "TreasureToken",
+        "name": "Treasure Token",
+        "types": ["ARTIFACT"],
+        "subtypes": ["Treasure"],
+        "colors": [],
+        "abilities": [{
+            "class": "AnyColorManaAbility",
+            "cost": [{"class": "SacrificeSourceCost"}],
+            "rule": "{T}, Sacrifice this artifact: Add one mana of any color."
+        }]
+    })) {
+        cx.create_tokens(game, d, &token, 1);
     }
     Some(())
 }

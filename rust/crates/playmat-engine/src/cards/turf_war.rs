@@ -26,18 +26,36 @@ fn contested_lands(game: &Game, player: Seat) -> Vec<ObjId> {
         .collect()
 }
 
+/// `DealsDamageToAPlayerAllTriggeredAbility` with `affectController=false` puts the damager's controller in
+/// `item.targets`; recover the actual damaged player from `game.watch.damage`.
+fn combat_damaged_player(game: &Game, damager: ObjId) -> Option<Seat> {
+    game.watch.damage.iter().rev().find_map(|d| {
+        if d.source == damager && d.combat {
+            match d.to {
+                Target::Player(p) => Some(p),
+                Target::Obj(_) => None,
+            }
+        } else {
+            None
+        }
+    })
+}
+
 fn damaged_has_contested(game: &Game, item: &StackItem) -> bool {
-    let Some(Target::Player(damaged)) = item.targets.first().and_then(|ts| ts.first()).copied() else {
+    let Some((damager, _)) = item.combat_damager else {
+        return false;
+    };
+    let Some(damaged) = combat_damaged_player(game, damager) else {
         return false;
     };
     !contested_lands(game, damaged).is_empty()
 }
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let Some(damaged) = cx.player(0) else {
+    let Some((damager, damager_zcc)) = cx.item.combat_damager else {
         return Some(());
     };
-    let Some((damager, damager_zcc)) = cx.item.combat_damager else {
+    let Some(damaged) = combat_damaged_player(game, damager) else {
         return Some(());
     };
     let damager_ctrl = {

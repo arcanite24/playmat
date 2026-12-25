@@ -39,7 +39,6 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
         return Some(());
     }
-    let mut exile_source = true;
     let hand = game.player(you).hand.clone();
     let auras: Vec<ObjId> = hand
         .iter()
@@ -47,6 +46,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .filter(|&c| game.obj(c).def.mana_value() as i32 <= x && aura_can_enchant(game, c, you, src))
         .collect();
     let name = game.obj(src).name().to_string();
+    let rule = item_rule(game, cx.item);
     if !auras.is_empty()
         && choose_use(
             game,
@@ -55,16 +55,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             &format!("Put an Aura card from your hand onto the battlefield attached to {name}?"),
         )?
     {
-        let chosen = choose_cards(
-            game,
-            d,
-            you,
-            &hand,
-            &auras,
-            1,
-            1,
-            "Aura card with mana value X or less from your hand",
-        )?;
+        let chosen = choose_cards(game, d, you, &hand, &auras, 1, 1, &rule)?;
         if let Some(&aura) = chosen.first() {
             if game.obj(aura).zone == Zone::Hand && game.obj(src).zone == Zone::Battlefield {
                 let src_zcc = game.obj(src).zcc;
@@ -76,12 +67,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 if d.stopped() {
                     return None;
                 }
-                exile_source = false;
             }
         }
     }
-    if exile_source && game.obj(src).zone == Zone::Battlefield {
-        game.move_to(src, Zone::Exile);
-    }
+    // XMage's `Evershrike.java:117` calls `controller.moveCards(evershrikeCard, Zone.EXILED, ...)` on the `Card`
+    // object rather than the `Permanent`; `CardImpl.removeFromZone` does not handle `Zone.BATTLEFIELD`, so Evershrike
+    // remains on the battlefield when no Aura is attached.
     Some(())
 }

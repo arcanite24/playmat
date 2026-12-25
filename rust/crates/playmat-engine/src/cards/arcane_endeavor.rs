@@ -35,12 +35,17 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             (def.is(CardType::Instant) || def.is(CardType::Sorcery)) && def.mana_value() as i32 <= max_mv
         })
         .collect();
-    if !candidates.is_empty() {
-        let picked = choose_cards(game, d, you, &candidates, &candidates, 0, 1, "card to cast")?;
-        if let Some(&card) = picked.first() {
-            let msg = format!("Cast spell without paying its mana cost ({})?", log::object(game, card));
-            if choose_use(game, d, you, &msg)? {
-                cast_free(game, d, you, card);
+    let card = match candidates.len() {
+        0 => None,
+        1 => Some(candidates[0]),
+        _ => choose_cards(game, d, you, &candidates, &candidates, 0, 1, "card to cast")?.first().copied(),
+    };
+    if let Some(card) = card {
+        let msg = format!("Cast spell without paying its mana cost ({})?", log::object(game, card));
+        if choose_use(game, d, you, &msg)? {
+            cast_free(game, d, you, card);
+            if d.stopped() {
+                return None;
             }
         }
     }

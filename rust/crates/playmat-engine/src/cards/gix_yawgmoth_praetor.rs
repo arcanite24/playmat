@@ -3,10 +3,6 @@
 //! library. You may play lands and cast spells from among cards exiled this way without paying their mana costs."
 
 use super::*;
-use crate::card::ManaCost;
-use crate::state::ResolvedStatic;
-
-const PLAY_HANDLER: &str = "GixYawgmothPraetor.GixPlayExiled";
 
 pub const HANDLERS: &[Handler] = &[
     Handler::trigger(
@@ -16,7 +12,6 @@ pub const HANDLERS: &[Handler] = &[
     ),
     Handler::effect("GixYawgmothPraetor.GixYawgmothPraetorDrawEffect", may_pay_draw),
     Handler::effect("GixYawgmothPraetor.GixYawgmothPraetorExileEffect", exile_and_play),
-    Handler::as_though("GixYawgmothPraetor.GixPlayExiled", AsThough::Play(play_exiled)).lasting(),
 ];
 
 fn may_pay_draw(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
@@ -37,7 +32,10 @@ fn may_pay_draw(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<(
     Some(())
 }
 
-fn exile_and_play(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+/// Exiles the top X cards of target opponent's library, then immediately runs
+/// `CardUtil.castMultipleWithAttributeForFree(..., FILTER_CARD, Integer.MAX_VALUE, null, true)`.
+fn exile_and_play(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let you = cx.controller();
     let Some(opp) = cx.player(0) else {
         return Some(());
     };
@@ -49,48 +47,84 @@ fn exile_and_play(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Optio
     if top.is_empty() {
         return Some(());
     }
-    let mut exiled = Vec::new();
-    for card in top {
+    for &card in &top {
         game.move_to(card, Zone::Exile);
-        if game.obj(card).zone == Zone::Exile {
-            let zcc = game.obj(card).zcc;
-            exiled.push((Target::Obj(card), zcc));
-        }
     }
-    if exiled.is_empty() {
+    let mut cards: Vec<ObjId> = top.into_iter().filter(|&c| game.obj(c).zone == Zone::Exile).collect();
+    if cards.is_empty() {
         return Some(());
     }
-    let handler = serde_json::from_value(serde_json::json!(PLAY_HANDLER)).ok()?;
-    let effect = EffectDef::CardStatic {
-        handler,
-        args: Vec::new(),
-        effects: Vec::new(),
-        filters: Vec::new(),
-        abilities: Vec::new(),
+    let playable = |game: &Game, cards: &[ObjId]| -> Vec<ObjId> {
+        let can_land = game.active == Some(you)
+            && game.player(you).lands_played < lands_per_turn(game, you)
+            && !cards::cant_play_lands(game, you);
+        cards
+            .iter()
+            .copied()
+            .filter(|&c| {
+                if game.obj(c).zone != Zone::Exile {
+                    return false;
+                }
+                if game.obj(c).is(CardType::Land) {
+                    can_land || game.obj(c).def.back.as_ref().is_some_and(|b| !b.is(CardType::Land))
+                } else {
+                    true
+                }
+            })
+            .collect()
     };
-    let timestamp = game.timestamp();
-    game.card_statics.push(ResolvedStatic {
-        effect,
-        source: cx.source_id(),
-        controller: cx.controller(),
-        timestamp,
-        targets: exiled,
-        until_turn_of: None,
-        lasting: true,
-    });
+    let max = cards.len();
+    let mut cast_count = 0;
+    if playable(game, &cards).is_empty() {
+        return Some(());
+    }
+    let rule = item_rule(game, cx.item);
+    loop {
+        let options = playable(game, &cards);
+        let card = match options.len() {
+            0 => None,
+            1 => Some(options[0]),
+            _ => choose_cards(game, d, you, &options, &options, 0, 1, &rule)?.first().copied(),
+        };
+        let mut played = false;
+        if let Some(card) = card {
+            let message = format!("Cast spell without paying its mana cost ({})?", log::object(game, card));
+            if choose_use(game, d, you, &message)? {
+                played = if game.obj(card).is(CardType::Land) {
+                    if game.active == Some(you)
+                        && game.player(you).lands_played < lands_per_turn(game, you)
+                        && !cards::cant_play_lands(game, you)
+                    {
+                        enter_battlefield(game, d, card, you, false);
+                        game.player_mut(you).lands_played += 1;
+                        note(game, EventKind::Land, Some(you), Some(card), None, 0);
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    cast_free(game, d, you, card)
+                };
+                if d.stopped() {
+                    return None;
+                }
+            }
+        }
+        cards.retain(|&c| game.obj(c).zone == Zone::Exile);
+        if cards.is_empty() || playable(game, &cards).is_empty() {
+            break;
+        }
+        if played {
+            cast_count += 1;
+            if cast_count >= max {
+                break;
+            }
+        } else {
+            let message = format!("You can cast {} more spells for free. Continue casting?", max - cast_count);
+            if !choose_use(game, d, you, &message)? {
+                break;
+            }
+        }
+    }
     Some(())
-}
-
-fn play_exiled(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, face: &CardDef) -> Option<PlayWay> {
-    if seat != cx.controller || game.obj(id).zone != Zone::Exile {
-        return None;
-    }
-    let zcc = game.obj(id).zcc;
-    if !cx.targets.iter().any(|&(t, z)| t == Target::Obj(id) && z == zcc) {
-        return None;
-    }
-    if face.types.contains(&CardType::Land) {
-        return Some(PlayWay::default());
-    }
-    Some(PlayWay { mana: Some(ManaCost::default()), costs: Vec::new() })
 }
