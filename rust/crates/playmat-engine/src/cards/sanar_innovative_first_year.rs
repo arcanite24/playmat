@@ -47,45 +47,60 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let shown = cards.iter().map(|c| (*c, Zone::Library)).collect();
     game.revealed.push(crate::state::Revealed { source: cx.source_id(), zcc, paren: false, cards: shown });
 
+    // Matches `SanarInnovativeFirstYearTarget` (`TargetCardInLibrary(0, count)` + `HumanPlayer.choose`):
+    // - When `chosen` is empty, any non-colorless revealed card is legal (`canTarget` returns true before role check).
+    // - Once 1+ cards are chosen, `ColorAssignment.getRoleCount(chosen + c) >= chosen.len() + 1` must hold.
+    // - Supports toggling already-chosen cards and the `TargetImpl.choose` outer confirmation round.
     let mut chosen: Vec<ObjId> = Vec::new();
-    let mut chosen_colors: Vec<Vec<Color>> = Vec::new();
-    while chosen.len() < count {
-        let possible: Vec<ObjId> = cards
-            .iter()
-            .copied()
-            .filter(|c| {
-                if chosen.contains(c) {
-                    return false;
-                }
-                let cols = game.colors(*c);
-                if cols.is_empty() {
-                    return false;
-                }
-                chosen_colors.push(cols);
-                let ok = can_assign(&chosen_colors, &colors, 0, 0);
-                chosen_colors.pop();
-                ok
-            })
-            .collect();
-        if possible.is_empty() {
-            break;
-        }
-        let q = Query::Cards { objs: possible.clone(), required: false };
-        let picked = loop {
-            match ask(game, d, you, &q) {
-                Answer::Obj(o) if possible.contains(&o) => break Some(o),
-                Answer::Obj(_) => {}
-                Answer::Bool(_) | Answer::ModeDone | Answer::ModeCancel => break None,
+    let mut asked = false;
+    'choose: loop {
+        let before = chosen.len();
+        loop {
+            let left: Vec<ObjId> = cards
+                .iter()
+                .copied()
+                .filter(|c| {
+                    if chosen.contains(c) {
+                        return false;
+                    }
+                    let cols = game.colors(*c);
+                    if cols.is_empty() {
+                        return false;
+                    }
+                    if chosen.is_empty() {
+                        return true;
+                    }
+                    let mut cand_colors: Vec<Vec<Color>> = chosen.iter().map(|&id| game.colors(id)).collect();
+                    cand_colors.push(cols);
+                    can_assign(&cand_colors, &colors, 0, 0)
+                })
+                .collect();
+            if asked && (chosen.len() >= count || left.is_empty()) {
+                break 'choose;
+            }
+            asked = true;
+            let prev_progress = game.target_progress.take();
+            game.target_progress = Some(crate::state::TargetProgress {
+                chosen_players: Vec::new(),
+                chosen_objs: chosen.clone(),
+                can_done: true,
+            });
+            let answer = ask(game, d, you, &Query::Cards { objs: left.clone(), required: false });
+            game.target_progress = prev_progress;
+            match answer {
+                Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
+                Answer::Obj(o) if left.contains(&o) => chosen.push(o),
                 Answer::Stop => return None,
-                _ => {}
+                Answer::Obj(_) | Answer::Player(_) | Answer::Unknown => {}
+                _ => break,
             }
             if d.stopped() {
                 return None;
             }
-        };
-        let Some(c) = picked else { break };
-        chosen_colors.push(game.colors(c));
-        chosen.push(c);
+        }
+        if chosen.len() == before {
+            break;
+        }
     }
 
     let mut exiled: Vec<ObjId> = Vec::new();

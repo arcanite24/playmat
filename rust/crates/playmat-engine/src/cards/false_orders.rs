@@ -4,8 +4,7 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] =
-    &[Handler::effect("FalseOrders.FalseOrdersUnblockEffect", apply)];
+pub const HANDLERS: &[Handler] = &[Handler::effect("FalseOrders.FalseOrdersUnblockEffect", apply)];
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(blocker) = cx.obj(0) else {
@@ -26,10 +25,17 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     for atk in was_blocking {
         if game.obj(atk).zone == Zone::Battlefield {
-            game.obj_mut(atk).blocked_by.retain(|&b| b != blocker);
+            let a = game.obj_mut(atk);
+            a.blocked_by.retain(|&b| b != blocker);
+            if a.blocked_by.is_empty() {
+                a.blocked = false;
+            }
         }
     }
     if !game.has_type(blocker, CardType::Creature) {
+        return Some(());
+    }
+    if !choose_use(game, d, you, &format!("Have {} block an attacking creature?", game.obj(blocker).name()))? {
         return Some(());
     }
     let attackers: Vec<ObjId> = game
@@ -44,32 +50,23 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if attackers.is_empty() {
         return Some(());
     }
-    if !choose_use(
-        game,
-        d,
-        you,
-        &format!("Have {} block an attacking creature?", game.obj(blocker).name()),
-    )? {
-        return Some(());
-    }
-    let chosen = choose_cards(
-        game,
-        d,
-        you,
-        &attackers,
-        &attackers,
-        1,
-        1,
-        "an attacking creature to block",
-    )?;
+    // `FalseOrders.java` calls `controller.chooseTarget(outcome, target, source, game)` directly, bypassing
+    // `TargetImpl.tryToAutoChoose`.
+    let prev = game.player(you).auto_target_off;
+    game.player_mut(you).auto_target_off = true;
+    let chosen = choose_cards(game, d, you, &attackers, &attackers, 1, 1, "an attacking creature to block");
+    game.player_mut(you).auto_target_off = prev;
+    let chosen = chosen?;
     if let Some(&atk) = chosen.first() {
         if game.obj(atk).zone == Zone::Battlefield && game.obj(blocker).zone == Zone::Battlefield {
             let b = game.obj_mut(blocker);
             b.blocking.push(atk);
             b.blocks += 1;
-            if !game.obj(atk).blocked_by.contains(&blocker) {
-                game.obj_mut(atk).blocked_by.push(blocker);
+            let a = game.obj_mut(atk);
+            if !a.blocked_by.contains(&blocker) {
+                a.blocked_by.push(blocker);
             }
+            a.blocked = true;
         }
     }
     Some(())

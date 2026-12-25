@@ -31,8 +31,13 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             if possible.is_empty() {
                 continue;
             }
-            // Pass the spell rule text so "sacrifices" triggers feel-bad auto-target avoidance as in Java.
-            let picked = choose_cards(game, d, p, &possible, &possible, 1, 1, &rule)?;
+            // `GlobalRuin.java` calls `player.chooseTarget(outcome, target, source, game)` directly, bypassing
+            // `TargetImpl.tryToAutoChoose`, so even a single land of a basic land type must be prompted.
+            let prev = game.player(p).auto_target_off;
+            game.player_mut(p).auto_target_off = true;
+            let picked = choose_cards(game, d, p, &possible, &possible, 1, 1, &rule);
+            game.player_mut(p).auto_target_off = prev;
+            let picked = picked?;
             if let Some(&o) = picked.first() {
                 if game.obj(o).zone == Zone::Battlefield {
                     keep.push(o);

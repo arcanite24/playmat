@@ -30,8 +30,14 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 })
                 .collect();
             if !candidates.is_empty() {
+                // `PlanarOverlay.java` calls `player.chooseTarget(outcome, target, source, game)` directly, bypassing
+                // `TargetImpl.tryToAutoChoose`, so even a single basic land must be prompted.
                 let prompt = format!("{land_type} to return to hand");
-                let picked = choose_cards(game, d, p, &candidates, &candidates, 1, 1, &prompt)?;
+                let prev = game.player(p).auto_target_off;
+                game.player_mut(p).auto_target_off = true;
+                let picked = choose_cards(game, d, p, &candidates, &candidates, 1, 1, &prompt);
+                game.player_mut(p).auto_target_off = prev;
+                let picked = picked?;
                 if let Some(&land) = picked.first() {
                     if !lands.contains(&land) {
                         lands.push(land);
