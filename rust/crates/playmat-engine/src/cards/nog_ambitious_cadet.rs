@@ -15,13 +15,9 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if !cx.source_on_battlefield(game) || !game.has_subtype(src, "Rogue") {
         return Some(());
     }
-    for sub in ["Ferengi", "Scout"] {
-        if !game.has_subtype(src, sub) {
-            game.subtypes_while_there.push((src, zcc, sub.into()));
-        }
-    }
     let at = game.timestamp();
     let o = game.obj_mut(src);
+    o.creature_types = Some(["Ferengi", "Scout"].map(String::from).to_vec());
     o.base_pt = Some((3, 4));
     o.base_pt_at = at;
     let ability = AbilityDef::TriggeredAbility {
@@ -41,7 +37,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         that_player_name: None,
         that_player_owned: false,
         check: None,
-        rule: "Whenever {this} becomes tapped, surveil 2.".into(),
+        rule: "Whenever {this} becomes tapped, surveil 2. <i>(Look at the top two cards of your library, then put any number of them into your graveyard and the rest on top in any order.)</i>".into(),
     };
     Arc::make_mut(&mut game.grants).push(Grant {
         target: src,
@@ -60,11 +56,7 @@ fn officer(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if !cx.source_on_battlefield(game) || !game.has_subtype(src, "Scout") {
         return Some(());
     }
-    for sub in ["Ferengi", "Officer"] {
-        if !game.has_subtype(src, sub) {
-            game.subtypes_while_there.push((src, zcc, sub.into()));
-        }
-    }
+    game.obj_mut(src).creature_types = Some(["Ferengi", "Officer"].map(String::from).to_vec());
     let play_lands = AbilityDef::SimpleStaticAbility {
         effects: vec![EffectDef::PlayLandsFromGraveyardControllerEffect],
         graveyard: false,

@@ -14,16 +14,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     let lands: Vec<ObjId> = cards.iter().copied().filter(|&c| game.has_type(c, CardType::Land)).collect();
-    let picked = choose_cards(
-        game,
-        d,
-        you,
-        &cards,
-        &lands,
-        0,
-        1,
-        "a land card to put onto the battlefield tapped",
-    )?;
+    let picked = if lands.is_empty() {
+        Vec::new()
+    } else {
+        choose_cards(game, d, you, &cards, &lands, 0, 1, "a land card to put onto the battlefield tapped")?
+    };
     if !picked.is_empty() {
         if !put_cards(game, d, you, &picked, PutCards::BattlefieldTapped) {
             return None;

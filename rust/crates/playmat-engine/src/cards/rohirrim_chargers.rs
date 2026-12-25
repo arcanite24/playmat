@@ -14,7 +14,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let mut revealed: Vec<ObjId> = Vec::new();
     let mut found: Option<ObjId> = None;
-    for &card in lib.iter().rev() {
+    for &card in &lib {
         revealed.push(card);
         if game.obj(card).def.subtypes.iter().any(|s| s == "Equipment") {
             found = Some(card);

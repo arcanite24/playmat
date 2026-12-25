@@ -22,8 +22,18 @@ fn other_nonbasic_entered(game: &Game, item: &StackItem) -> bool {
 }
 
 fn destroy_same_name(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let Some(etb) = cx.obj(0) else { return Some(()) };
-    let name = game.obj(etb).name().to_string();
+    let Some(etb) = cx.obj(0).or_else(|| match cx.item.targets.first().and_then(|v| v.first()) {
+        Some(Target::Obj(id)) => Some(*id),
+        _ => None,
+    }) else {
+        return Some(());
+    };
+    let o = game.obj(etb);
+    let name = if o.zone == Zone::Battlefield {
+        o.name().to_string()
+    } else {
+        o.lki_def.as_ref().unwrap_or(&o.def).name.clone()
+    };
     if name.is_empty() {
         return Some(());
     }
@@ -31,7 +41,9 @@ fn destroy_same_name(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Op
         .battlefield
         .iter()
         .copied()
-        .filter(|&id| id != etb && !game.has_supertype(id, "BASIC") && game.obj(id).name() == name)
+        .filter(|&id| {
+            id != etb && !game.obj(id).phased_out && !game.has_supertype(id, "BASIC") && game.obj(id).name() == name
+        })
         .collect();
     for id in to_destroy {
         if game.obj(id).zone == Zone::Battlefield {

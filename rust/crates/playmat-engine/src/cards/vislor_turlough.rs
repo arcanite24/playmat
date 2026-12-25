@@ -59,6 +59,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         before,
         until: ControlUntil::Forever,
     });
+    if before != opp {
+        set_controller(game, src, opp);
+    }
     refresh_control(game);
     if let Ok(handler) = serde_json::from_value::<StaticHandler>(serde_json::json!(GOAD_HANDLER)) {
         let effect = EffectDef::CardStatic {

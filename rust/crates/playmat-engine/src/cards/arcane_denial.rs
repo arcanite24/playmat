@@ -10,7 +10,12 @@ pub const HANDLERS: &[Handler] = &[
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let spell = cx.obj(0);
-    let spell_controller = spell.map(|s| game.obj(s).controller);
+    let spell_controller = spell.map(|s| {
+        game.stack
+            .iter()
+            .find(|i| i.card == s && i.ability.is_none() && i.delayed.is_none())
+            .map_or(game.obj(s).controller, |i| i.controller)
+    });
     if let Some(s) = spell {
         cx.run_on(game, d, &[EffectDef::CounterTargetEffect], vec![Target::Obj(s)]);
     }
@@ -42,11 +47,22 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
 
 fn upkeep_draw(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(target_player) = cx.player(0) else { return Some(()) };
-    if choose_use(game, d, target_player, "Draw a card? (up to 2)")? {
-        draw(game, target_player, 1);
-        if choose_use(game, d, target_player, "Draw another card? (1 remaining)")? {
-            draw(game, target_player, 1);
+    if game.player(target_player).lost {
+        return Some(());
+    }
+    // Java's `DrawCardTargetEffect(StaticValue.get(2), false, true)` calls `player.getAmount(0, 2, ...)`.
+    let n = loop {
+        match ask(game, d, target_player, &Query::Amount { min: 0, max: 2 }) {
+            Answer::Int(n) if (0..=2).contains(&n) => break n as usize,
+            Answer::Stop => return None,
+            _ => {}
         }
+        if d.stopped() {
+            return None;
+        }
+    };
+    if n > 0 {
+        draw(game, target_player, n);
     }
     Some(())
 }

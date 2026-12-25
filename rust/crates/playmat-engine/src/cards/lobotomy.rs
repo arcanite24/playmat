@@ -24,70 +24,49 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let chosen_name = if eligible.is_empty() {
         None
     } else {
-        let picked = choose_cards(
-            game,
-            d,
-            you,
-            &hand,
-            &eligible,
-            1,
-            1,
-            "a card other than a basic land card",
-        )?;
+        let picked = choose_cards_rounds_rule(game, d, you, &eligible, 1, 1, "search")?;
         picked.first().map(|&c| game.obj(c).def.name.clone()).filter(|n| !n.is_empty())
     };
-    let mut to_exile: Vec<ObjId> = Vec::new();
-    if let Some(name) = chosen_name.as_deref() {
-        let gy = game.player(target).graveyard.clone();
-        let gy_match: Vec<ObjId> =
-            gy.iter().copied().filter(|&c| game.obj(c).def.name.eq_ignore_ascii_case(name)).collect();
-        if !gy_match.is_empty() {
-            to_exile.extend(choose_cards(
-                game,
-                d,
-                you,
-                &gy,
-                &gy_match,
-                0,
-                gy_match.len(),
-                "cards with that name in graveyard",
-            )?);
-        }
-        let h = game.player(target).hand.clone();
-        let h_match: Vec<ObjId> =
-            h.iter().copied().filter(|&c| game.obj(c).def.name.eq_ignore_ascii_case(name)).collect();
-        if !h_match.is_empty() {
-            to_exile.extend(choose_cards(
-                game,
-                d,
-                you,
-                &h,
-                &h_match,
-                0,
-                h_match.len(),
-                "cards with that name in hand",
-            )?);
-        }
-        if !cards::cant_search_library(game, you, target, src) {
-            let lib = game.player(target).library.clone();
-            let lib_match: Vec<ObjId> =
-                lib.iter().copied().filter(|&c| game.obj(c).def.name.eq_ignore_ascii_case(name)).collect();
-            if !lib.is_empty() && !lib_match.is_empty() {
-                to_exile.extend(choose_cards(
-                    game,
-                    d,
-                    you,
-                    &lib,
-                    &lib_match,
-                    0,
-                    lib_match.len(),
-                    "cards with that name in library",
-                )?);
-            }
+    let Some(name) = chosen_name.as_deref() else {
+        return Some(());
+    };
+    let gy_match: Vec<ObjId> = game
+        .player(target)
+        .graveyard
+        .iter()
+        .copied()
+        .filter(|&c| game.obj(c).def.name.eq_ignore_ascii_case(name))
+        .collect();
+    if !gy_match.is_empty() {
+        let gy_count = gy_match.len();
+        for card in choose_cards_rounds_rule(game, d, you, &gy_match, gy_count, gy_count, "search")? {
+            game.move_to(card, Zone::Exile);
         }
     }
-    for card in to_exile {
-        game.move_to(card, Zone::Exile);
+    let h_match: Vec<ObjId> = game
+        .player(target)
+        .hand
+        .iter()
+        .copied()
+        .filter(|&c| game.obj(c).def.name.eq_ignore_ascii_case(name))
+        .collect();
+    if !h_match.is_empty() {
+        for card in choose_cards_rounds(game, d, you, &h_match, 0, h_match.len())? {
+            game.move_to(card, Zone::Exile);
+        }
+    }
+    let lib_match: Vec<ObjId> = if cards::cant_search_library(game, you, target, src) {
+        Vec::new()
+    } else {
+        let limit = cards::search_limit(game, you, target);
+        let lib = &game.player(target).library;
+        let len = limit.map_or(lib.len(), |n| n.min(lib.len()));
+        lib[..len].iter().copied().filter(|&c| game.obj(c).def.name.eq_ignore_ascii_case(name)).collect()
+    };
+    if !lib_match.is_empty() {
+        for card in choose_cards_rounds(game, d, you, &lib_match, 0, lib_match.len())? {
+            game.move_to(card, Zone::Exile);
+        }
     }
     let mut lib = std::mem::take(&mut game.player_mut(target).library);
     game.rng.shuffle(&mut lib);

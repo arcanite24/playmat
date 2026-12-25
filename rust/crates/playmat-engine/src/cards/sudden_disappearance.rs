@@ -6,12 +6,14 @@ use super::*;
 pub const HANDLERS: &[Handler] = &[Handler::effect("SuddenDisappearance.SuddenDisappearanceEffect", apply)];
 
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let Some(p) = cx.player(0) else { return Some(()) };
+    let Some(_p) = cx.player(0) else { return Some(()) };
+    // XMage's `SuddenDisappearanceEffect` passes `StaticFilters.FILTER_PERMANENTS_NON_LAND` (no controller
+    // predicate) to `getActivePermanents`, exiling all phased-in nonland permanents on the battlefield.
     let gone: Vec<ObjId> = game
         .battlefield
         .iter()
         .copied()
-        .filter(|&id| !game.obj(id).phased_out && game.obj(id).controller == p && !game.has_type(id, CardType::Land))
+        .filter(|&id| !game.obj(id).phased_out && !game.has_type(id, CardType::Land))
         .collect();
     if gone.is_empty() {
         return Some(());

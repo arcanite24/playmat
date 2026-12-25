@@ -36,7 +36,11 @@ fn destructive_force(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opt
         .iter()
         .copied()
         .filter(|&p| {
-            p != src && !game.obj(p).phased_out && game.obj(p).controller == you && game.has_type(p, CardType::Artifact)
+            p != src
+                && !game.obj(p).phased_out
+                && game.obj(p).controller == you
+                && game.has_type(p, CardType::Artifact)
+                && !cant_be_sacrificed(game, p)
         })
         .collect();
     if arts.is_empty() {
@@ -78,11 +82,14 @@ fn destructive_force(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Opt
 }
 
 fn reflexive_damage(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let amount = cx.arg_int(0)?;
+    if amount < 1 {
+        return Some(());
+    }
     let target = cx.obj(0)?;
     if game.obj(target).zone != Zone::Battlefield {
         return Some(());
     }
-    let amount = cx.arg_int(0)?;
     let target_ctrl = game.obj(target).controller;
     let excess = super::damage_with_excess_effect::damage_with_excess(game, cx.source_id(), target, amount);
     if excess > 0 {
