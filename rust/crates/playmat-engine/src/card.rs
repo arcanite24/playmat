@@ -8712,6 +8712,7 @@ pub enum AbilityDef {
         /// more than one of any color: in any combination of colors (`getMultiAmount`), not all of one
         #[serde(default)]
         combination: bool,
+        #[serde(default)]
         filter: Filter,
         /// and of the source's chosen creature type (Unclaimed Territory)
         #[serde(default)]

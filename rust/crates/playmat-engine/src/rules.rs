@@ -28056,10 +28056,6 @@ fn apply_each_effect(
                     if m == 0 {
                         continue;
                     }
-                    if hand.len() <= m {
-                        chosen_all.extend(hand.into_iter().map(|c| (p, c)));
-                        continue;
-                    }
                     match choose_cards(game, d, p, &hand, &hand, m, m, "discard") {
                         Some(cs) => chosen_all.extend(cs.into_iter().map(|c| (p, c))),
                         None => return,
