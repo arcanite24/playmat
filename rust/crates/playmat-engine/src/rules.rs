@@ -21551,56 +21551,50 @@ fn apply_each_effect(
                 }
             }
             EffectDef::PutCardIntoPlayWithHasteAndSacrificeEffect { filter } => {
-                // `PutCardFromHandOntoBattlefieldEffect.apply` asks `chooseUse` unconditionally before checking hand
-                match choose_use(game, d, controller, "Put a card from your hand onto the battlefield?") {
-                    Some(true) => {}
-                    Some(false) => continue,
-                    None => return,
-                }
+                // `PutCardIntoPlayWithHasteAndSacrificeEffect.apply` directly calls
+                // `player.choose(outcome, new TargetCardInHand(0, 1, filter), source, game)` without `chooseUse`
                 let hand = game.player(controller).hand.clone();
                 let possible: Vec<ObjId> = hand
                     .iter()
                     .copied()
                     .filter(|c| game.filter_matches(filter, controller, Some(source.0), *c))
                     .collect();
-                if !possible.is_empty() {
-                    let Some(chosen) = choose_cards_with(
-                        game,
-                        d,
-                        controller,
-                        &hand,
-                        &possible,
-                        0,
-                        1,
-                        "put onto the battlefield",
-                        true,
-                    ) else {
+                let Some(chosen) = choose_cards_with(
+                    game,
+                    d,
+                    controller,
+                    &hand,
+                    &possible,
+                    0,
+                    1,
+                    "put onto the battlefield",
+                    true,
+                ) else {
+                    return;
+                };
+                for c in chosen {
+                    enter_battlefield(game, d, c, controller, false);
+                    if d.stopped() {
                         return;
-                    };
-                    for c in chosen {
-                        enter_battlefield(game, d, c, controller, false);
-                        if d.stopped() {
-                            return;
-                        }
-                        if game.obj(c).zone == Zone::Battlefield {
-                            let cz = game.obj(c).zcc;
-                            grant(game, c, &AbilityDef::HasteAbility);
-                            let delayed = Delayed {
-                                rule: "Sacrifice it at the beginning of the next end step.".into(),
-                                sacrifice: vec![(c, cz)],
-                                warp_exile: Vec::new(),
-                                effects: Vec::new(),
-                                source_zcc: source.1,
-                                fixed: Vec::new(),
-                                return_tapped: Vec::new(),
-                                targets: Vec::new(),
-                                condition: None,
-                            };
-                            game.at_next_end_step.push(StackItem {
-                                delayed: Some(Arc::new(delayed)),
-                                ..StackItem::spell(source.0, controller)
-                            });
-                        }
+                    }
+                    if game.obj(c).zone == Zone::Battlefield {
+                        let cz = game.obj(c).zcc;
+                        grant(game, c, &AbilityDef::HasteAbility);
+                        let delayed = Delayed {
+                            rule: "Sacrifice it at the beginning of the next end step.".into(),
+                            sacrifice: vec![(c, cz)],
+                            warp_exile: Vec::new(),
+                            effects: Vec::new(),
+                            source_zcc: source.1,
+                            fixed: Vec::new(),
+                            return_tapped: Vec::new(),
+                            targets: Vec::new(),
+                            condition: None,
+                        };
+                        game.at_next_end_step.push(StackItem {
+                            delayed: Some(Arc::new(delayed)),
+                            ..StackItem::spell(source.0, controller)
+                        });
                     }
                 }
             }
@@ -23989,6 +23983,11 @@ fn apply_each_effect(
                     let mut nd = (*cur).clone();
                     nd.name = name.clone();
                     game.obj_mut(c).def = Arc::new(nd);
+                }
+            }
+            EffectDef::AddCountersSourceCardEffect { counter } => {
+                if counter.amount > 0 {
+                    put_counters(game, source.0, &counter.name, counter.amount, controller);
                 }
             }
             EffectDef::SearchLibraryDistinctSubtypesPutInHandEffect { subtypes, basic_only, reveal } => {
@@ -38246,11 +38245,12 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         let attacking: Vec<ObjId> =
             game.battlefield.iter().copied().filter(|a| game.obj(*a).attacking.is_some()).collect();
         let Some(&alone) = attacking.iter().find(|a| {
-            attacking.len() == 1
+            (attacking.len() == 1
                 && (has_static(game, **a, |e| matches!(e, EffectDef::CantAttackAloneSourceEffect))
                     || game
                         .attachments(**a)
-                        .any(|s| has_static(game, s, |e| matches!(e, EffectDef::CantAttackAloneAttachedEffect))))
+                        .any(|s| has_static(game, s, |e| matches!(e, EffectDef::CantAttackAloneAttachedEffect)))))
+                || cards::cant_attack_check_after(game, **a, &attacking)
         }) else {
             break;
         };

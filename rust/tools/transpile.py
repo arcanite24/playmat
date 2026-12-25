@@ -5500,6 +5500,8 @@ class Translator:
             return {'class': cls, 'counter': self.value('counter', args[0].strip()), 'amount': self.amount(args[1])}
         if cls == 'AddCountersSourceEffect' and len(args) == 3 and args[1].strip() == 'null' \
                 and args[2].strip() in ('true', 'false'):
+            if args[2].strip() == 'true':
+                return {'class': 'AddCountersSourceCardEffect', 'counter': self.value('counter', args[0].strip())}
             return {'class': cls, 'counter': self.value('counter', args[0].strip())}
         if cls == 'ReturnFromGraveyardAtRandomEffect' and len(args) in (2, 3) \
                 and args[1].strip() in ('Zone.HAND', 'Zone.BATTLEFIELD') \
@@ -16815,7 +16817,7 @@ def granted_rules(card):
         elif g.get('class') == 'SimpleActivatedAbility' and not quotes \
                 and g.get('cost') == [{'class': 'ManaCost', 'cost': '{B}'}] \
                 and g.get('effects') == [{'class': 'BoostSourceEffect', 'power': 1, 'toughness': 1, 'duration': 'EndOfTurn'}]:
-            g['rule'] = '{B}: {this} gets +1/+1 until end of turn.'
+            g['rule'] = '{B}: This creature gets +1/+1 until end of turn.'
         elif g.get('class') in ('SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility', 'LoyaltyAbility',
                                 'ExhaustAbility', 'TriggeredAbility', 'SimpleStaticAbility'):
             raise Unsupported('granted ' + g['class'] + ' without its rule text')

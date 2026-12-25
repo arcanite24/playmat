@@ -454,6 +454,9 @@ pub(crate) enum Restrict {
     CantBlock(fn(&Game, &StaticCx, ObjId, ObjId) -> bool),
     /// `canAttack` is false
     CantAttack(fn(&Game, &StaticCx, ObjId) -> bool),
+    /// `canAttackCheckAfter` is false (`(game, cx, attacker, all_attackers)` -> true means cannot attack)
+    #[allow(dead_code)]
+    CantAttackCheckAfter(fn(&Game, &StaticCx, ObjId, &[ObjId]) -> bool),
     /// `canTransform` is false (`PermanentImpl.checkTransformRestrictionEffects`)
     CantTransform(fn(&Game, &StaticCx, ObjId) -> bool),
 }
@@ -1285,7 +1288,7 @@ pub(crate) fn cant_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
             out = restrict.iter().any(|r| match r {
                 Restrict::CantBeBlocked(f) => applies(game, cx, attacker) && f(game, cx, attacker, blocker),
                 Restrict::CantBlock(f) => applies(game, cx, blocker) && f(game, cx, blocker, attacker),
-                Restrict::CantAttack(_) | Restrict::CantTransform(_) => false,
+                Restrict::CantAttack(_) | Restrict::CantAttackCheckAfter(_) | Restrict::CantTransform(_) => false,
             });
         }
     });
@@ -1303,6 +1306,26 @@ pub(crate) fn cant_attack(game: &Game, attacker: ObjId) -> bool {
             out = restrict
                 .iter()
                 .any(|r| matches!(r, Restrict::CantAttack(f) if applies(game, cx, attacker) && f(game, cx, attacker)));
+        }
+    });
+    out
+}
+
+/// Whether a handler's `canAttackCheckAfter` restriction removes `attacker` given `attackers`
+pub(crate) fn cant_attack_check_after(game: &Game, attacker: ObjId, attackers: &[ObjId]) -> bool {
+    let mut out = false;
+    each_static(game, &mut |h, cx, _| {
+        if out {
+            return;
+        }
+        if let Hook::Restriction(Restriction { applies, restrict }) = h {
+            out = restrict.iter().any(|r| {
+                matches!(
+                    r,
+                    Restrict::CantAttackCheckAfter(f)
+                        if applies(game, cx, attacker) && f(game, cx, attacker, attackers)
+                )
+            });
         }
     });
     out
