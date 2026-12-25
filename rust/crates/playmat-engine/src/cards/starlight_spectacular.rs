@@ -20,7 +20,17 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if count < 1 {
         return Some(());
     }
-    let chosen = choose_cards(game, d, you, &all, &all, count, count, "the first creature you choose gets +0/+0")?;
+    let mut remaining = all;
+    let mut chosen: Vec<ObjId> = Vec::with_capacity(count);
+    while !remaining.is_empty() {
+        let picked =
+            choose_cards(game, d, you, &remaining, &remaining, 1, 1, "the first creature you choose gets +0/+0")?;
+        let Some(&id) = picked.first() else {
+            break;
+        };
+        remaining.retain(|&c| c != id);
+        chosen.push(id);
+    }
     for (idx, id) in chosen.into_iter().enumerate() {
         let b = idx as i32;
         if b > 0 && game.obj(id).zone == Zone::Battlefield {

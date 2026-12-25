@@ -32,5 +32,12 @@ fn red_source_you_control(game: &Game, t: &StackItem) -> bool {
             .map_or(o.controller, |i| i.controller),
         _ => o.controller,
     };
-    source_controller == t.controller && game.colors(source).contains(&Color::R)
+    let is_red = if matches!(o.zone, Zone::Battlefield | Zone::Stack) {
+        game.colors(source).contains(&Color::R)
+    } else if let Some(lki) = o.lki_def.as_ref() {
+        lki.colors.contains(&Color::R)
+    } else {
+        game.colors(source).contains(&Color::R)
+    };
+    source_controller == t.controller && is_red
 }
