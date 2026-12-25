@@ -1720,7 +1720,7 @@ fn draw_one(game: &mut Game, seat: Seat, applied: &[ObjId]) {
     draw_one_d(game, None, seat, applied);
 }
 
-fn draw_one_d(game: &mut Game, mut d: Option<&mut dyn Decider>, seat: Seat, applied: &[ObjId]) {
+fn draw_one_d<'a>(game: &mut Game, mut d: Option<&mut (dyn Decider + 'a)>, seat: Seat, applied: &[ObjId]) {
     {
         if cards::cant_draw(game, seat) {
             return;
@@ -3210,7 +3210,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
                 .filter(|c| {
                     game.obj(*c).controller == seat
                         && game.has_type(*c, CardType::Creature)
-                        && !cards::cant_be_sacrificed(game, *c)
+                        && !cant_be_sacrificed(game, *c)
                 })
                 .collect();
             fn can_match(game: &Game, creatures: &[ObjId], colors: &[Color], used: &mut Vec<ObjId>) -> bool {
@@ -8214,7 +8214,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                     return false;
                 }
                 for c in chosen {
-                    discard_card(game, d, seat, c);
+                    discard_card(game, seat, c);
                 }
             }
         }
@@ -8660,7 +8660,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     let granted_cast_this: Vec<AbilityDef> = game
         .spell_grants(spell)
         .into_iter()
-        .filter(|a| matches!(a, AbilityDef::TriggeredAbility { on: Trigger::CastThis, .. }))
+        .filter(|a| matches!(a, AbilityDef::TriggeredAbility { on: Trigger::CastThis { .. }, .. }))
         .collect();
     if !granted_cast_this.is_empty() {
         let base_len = game.obj(spell).def.abilities.len();
@@ -11796,7 +11796,7 @@ fn pay_cost_att(
                             && game.obj(*c).controller == seat
                             && game.has_type(*c, CardType::Creature)
                             && game.colors(*c).contains(&col)
-                            && !cards::cant_be_sacrificed(game, *c)
+                            && !cant_be_sacrificed(game, *c)
                     })
                     .collect();
                 if pool.is_empty() {

@@ -2439,7 +2439,7 @@ impl Game {
                 matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
                     if effects.iter().any(|e| matches!(e, EffectDef::PlayerCanOnlyAttackInDirectionRestrictionEffect)))
             }) {
-                if let Some(mode) = o.chosen_mode.as_deref() {
+                if let Some(mode) = o.marks.iter().find_map(|m| m.strip_prefix("mode:")) {
                     if mode.eq_ignore_ascii_case("Left") {
                         return vec![opps[0]];
                     }
