@@ -1,0 +1,96 @@
+name: Catalog Sync
+
+# Pure-Rust card catalog build workflow (staged M5 replacement for Java CatalogExport).
+# Downloads Scryfall bulk card data, builds catalog.sqlite v5 via playmat-catalog-build using
+# declarative data/{formats,boosters,cubes} and engine cards.json, verifies schema integrity,
+# and uploads the compressed catalog as a workflow artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      bulk_type:
+        description: "Scryfall bulk-data type (default_cards or oracle_cards)"
+        required: false
+        default: "default_cards"
+        type: choice
+        options:
+          - default_cards
+          - oracle_cards
+  schedule:
+    # Weekly Monday 06:00 UTC catalog refresh check.
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-sync
+  cancel-in-progress: true
+
+jobs:
+  build-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: ${{ runner.os }}-catalog-build-${{ hashFiles('rust/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-catalog-build-
+
+      - name: Build playmat-catalog-build
+        working-directory: rust
+        run: cargo build --release --locked -p playmat-catalog-build --bin playmat-catalog-build
+
+      - name: Download Scryfall bulk JSON
+        env:
+          BULK_TYPE: ${{ github.event.inputs.bulk_type || 'default_cards' }}
+        run: |
+          set -euo pipefail
+          UA="PlaymatCatalogSync/1.0 (+https://github.com/arcanite24/playmat)"
+          URL=$(curl -fsSL -A "$UA" "https://api.scryfall.com/bulk-data/${BULK_TYPE}" \
+            | python3 -c "import json, sys; print(json.load(sys.stdin)['download_uri'])")
+          echo "Downloading ${BULK_TYPE} from ${URL}"
+          curl -fsSL -A "$UA" "$URL" -o /tmp/scryfall.json
+          ls -lh /tmp/scryfall.json
+
+      - name: Build catalog.sqlite v5
+        run: |
+          set -euo pipefail
+          ./rust/target/release/playmat-catalog-build \
+            --scryfall /tmp/scryfall.json \
+            --cards rust/crates/playmat-engine/cards/cards.json \
+            --data data \
+            --out catalog.sqlite
+          rm -f /tmp/scryfall.json
+          ls -lh catalog.sqlite
+
+      - name: Verify catalog.sqlite v5 schema and counts
+        run: |
+          set -euo pipefail
+          sqlite3 catalog.sqlite "SELECT key, substr(CAST(value AS TEXT), 1, 80) FROM meta WHERE key IN ('stamp', 'exportedAt');"
+          for tbl in printings exact names sets results cards enums formats format_sets format_cards brackets booster_sets cubes; do
+            cnt=$(sqlite3 catalog.sqlite "SELECT count(*) FROM ${tbl};")
+            echo "${tbl}: ${cnt}"
+            if [ "$cnt" -le 0 ]; then
+              echo "ERROR: table ${tbl} is empty" >&2
+              exit 1
+            fi
+          done
+          gzip -9 -k catalog.sqlite
+          ls -lh catalog.sqlite.gz
+
+      - name: Upload catalog artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog-sqlite-v5
+          path: catalog.sqlite.gz
+          retention-days: 14

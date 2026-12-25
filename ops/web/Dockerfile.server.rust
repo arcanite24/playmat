@@ -1,0 +1,90 @@
+# Pure-Rust Playmat server image (staged M5 replacement for ops/web/Dockerfile.server).
+# Zero JRE, zero Maven, zero H2: runs playmat-gateway standalone with SQLite and catalog.sqlite v5.
+# Build context: repository root.
+#   docker build -f ops/web/Dockerfile.server.rust -t playmat-server-rust:local .
+#   docker build -f ops/web/Dockerfile.server.rust --build-arg SCRYFALL_BULK_URL=<url> -t playmat-server-rust:local .
+
+FROM rust:1.94-slim-bookworm AS build
+WORKDIR /src
+COPY rust/ .
+COPY data/ /src/data/
+
+ARG SCRYFALL_BULK_URL=
+ARG REVISION=unknown
+
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    CARGO_BUILD_JOBS=2 cargo build --release --locked \
+      -p playmat-gateway \
+      -p playmat-catalog-build \
+      --bin playmat-gateway \
+      --bin playmat-catalog-build \
+ && cp target/release/playmat-gateway target/release/playmat-catalog-build /usr/local/bin/
+
+RUN mkdir -p /opt/xmage/cards-prebuilt \
+ && if [ -n "$SCRYFALL_BULK_URL" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends curl ca-certificates \
+      && rm -rf /var/lib/apt/lists/* \
+      && curl -fsSL -A "PlaymatCatalogBuild/1.0 (+https://github.com/arcanite24/playmat)" \
+           "$SCRYFALL_BULK_URL" -o /tmp/scryfall.json \
+      && /usr/local/bin/playmat-catalog-build \
+           --scryfall /tmp/scryfall.json \
+           --cards /src/crates/playmat-engine/cards/cards.json \
+           --data /src/data \
+           --out /opt/xmage/cards-prebuilt/catalog.sqlite \
+      && rm -f /tmp/scryfall.json; \
+    else \
+      /usr/local/bin/playmat-catalog-build \
+        --cards /src/crates/playmat-engine/cards/cards.json \
+        --data /src/data \
+        --out /opt/xmage/cards-prebuilt/catalog.sqlite; \
+    fi \
+ && date -u +%Y%m%dT%H%M%S%N > /opt/xmage/.build-id \
+ && printf '%s\n' "$REVISION" > /opt/xmage/.commit
+
+FROM debian:bookworm-slim
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates sqlite3 \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/xmage
+COPY --from=build /usr/local/bin/playmat-gateway /usr/local/bin/playmat-gateway
+COPY --from=build /usr/local/bin/playmat-catalog-build /usr/local/bin/playmat-catalog-build
+COPY --from=build /opt/xmage/cards-prebuilt /opt/xmage/cards-prebuilt
+COPY --from=build /opt/xmage/.build-id /opt/xmage/.build-id
+COPY --from=build /opt/xmage/.commit /opt/xmage/.commit
+
+# Career content and declarative format/booster/cube data shipped directly from data/
+COPY data/career /opt/xmage/career-content
+COPY data/formats /opt/xmage/data/formats
+COPY data/boosters /opt/xmage/data/boosters
+COPY data/cubes /opt/xmage/data/cubes
+
+COPY ops/web/server-entrypoint.rust.sh /usr/local/bin/xmage-server
+COPY ops/web/backup.rust.sh /usr/local/bin/xmage-backup
+
+RUN sed -i "s/\r$//" /usr/local/bin/xmage-server /usr/local/bin/xmage-backup \
+ && chmod +x /usr/local/bin/xmage-server /usr/local/bin/xmage-backup \
+ && useradd --system --home /opt/xmage xmage \
+ && mkdir -p db cards-db logs saved updates selfplay /backups \
+ && chown -R xmage:xmage /opt/xmage /backups
+
+COPY ops/web/docker-compose.yml ops/web/docker-compose.proxy.yml ops/web/docker-compose.external-host.yml ops/web/imgcache.conf.template /opt/xmage/deploy-kit/
+
+ARG PLAYMAT_VERSION=
+ARG PLAYMAT_CHANNEL=
+ARG PLAYMAT_IMAGES=
+ARG PLAYMAT_REPO=
+ENV XMAGE_IMAGE_VERSION=${PLAYMAT_VERSION} \
+    XMAGE_IMAGE_CHANNEL=${PLAYMAT_CHANNEL} \
+    XMAGE_IMAGE_NAMES=${PLAYMAT_IMAGES} \
+    XMAGE_SOURCE_REPO=${PLAYMAT_REPO}
+
+USER xmage
+EXPOSE 17180
+VOLUME ["/opt/xmage/db", "/opt/xmage/cards-db", "/opt/xmage/logs", "/opt/xmage/saved"]
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=30s \
+  CMD ["playmat-gateway", "health"]
+
+ENTRYPOINT ["xmage-server"]
