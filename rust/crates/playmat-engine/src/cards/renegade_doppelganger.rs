@@ -16,10 +16,17 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if !cx.source_on_battlefield(game) {
         return Some(());
     }
-    let Some(target) = cx.obj(0) else {
+    let Some(target) = cx.obj(0).or(cx.item.entering) else {
         return Some(());
     };
-    let copy = game.obj(target).copiable();
+    let o = game.obj(target);
+    let copy = if o.zone == Zone::Battlefield {
+        o.copiable()
+    } else if let Some(lki) = &o.lki_def {
+        lki.clone()
+    } else {
+        o.copiable()
+    };
     become_copy_until_end_of_turn(game, cx.source_id(), copy);
     Some(())
 }

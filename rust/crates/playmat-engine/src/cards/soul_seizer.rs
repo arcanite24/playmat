@@ -14,6 +14,26 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     transform(game, src);
+    if !game.has_type(src, CardType::Creature) {
+        let blocked_attackers: Vec<ObjId> = game
+            .battlefield
+            .iter()
+            .copied()
+            .filter(|&id| game.obj(id).blocked_by.contains(&src))
+            .collect();
+        for att in blocked_attackers {
+            let ao = game.obj_mut(att);
+            ao.blocked_by.retain(|&b| b != src);
+            if ao.blocked_by.is_empty() {
+                ao.blocked = false;
+            }
+        }
+        let o = game.obj_mut(src);
+        o.attacking = None;
+        o.attacking_pw = None;
+        o.blocking.clear();
+        o.blocked_by.clear();
+    }
     let Some(target) = cx.obj(0) else { return Some(()) };
     if game.obj(target).zone == Zone::Battlefield {
         let zcc = game.obj(target).zcc;

@@ -22,23 +22,24 @@ fn is_ally(game: &Game, t: &StackItem) -> bool {
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    if choose_use(game, d, you, "Have Allies you control gain lifelink until end of turn?")? {
-        let allies: Vec<ObjId> = game
-            .battlefield
-            .iter()
-            .copied()
-            .filter(|&id| game.obj(id).controller == you && game.has_subtype(id, "Ally"))
-            .collect();
-        for id in allies {
-            let zcc = game.obj(id).zcc;
-            Arc::make_mut(&mut game.grants).push(crate::state::Grant {
-                target: id,
-                zcc,
-                ability: AbilityDef::LifelinkAbility,
-                until_end_of_turn: true,
-                until_turn_of: None,
-            });
-        }
+    if !choose_use(game, d, you, "Have Allies you control gain lifelink until end of turn?")? {
+        return Some(());
+    }
+    let allies: Vec<ObjId> = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&id| game.obj(id).controller == you && game.has_subtype(id, "Ally"))
+        .collect();
+    for id in allies {
+        let zcc = game.obj(id).zcc;
+        Arc::make_mut(&mut game.grants).push(crate::state::Grant {
+            target: id,
+            zcc,
+            ability: AbilityDef::LifelinkAbility,
+            until_end_of_turn: true,
+            until_turn_of: None,
+        });
     }
     if cx.source_on_battlefield(game) && choose_use(game, d, you, "Put a +1/+1 counter on Talus Paladin?")? {
         let src = cx.source_id();
