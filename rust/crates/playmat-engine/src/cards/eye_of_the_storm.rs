@@ -1,0 +1,95 @@
+//! Eye of the Storm: "Whenever a player casts an instant or sorcery card, exile it. Then that player copies each
+//! instant or sorcery card exiled with Eye of the Storm. For each copy, the player may cast the copy without paying
+//! its mana cost."
+
+use super::*;
+
+pub const HANDLERS: &[Handler] = &[
+    Handler::trigger(
+        "EyeOfTheStorm.EyeOfTheStormAbility",
+        "new SpellCastAllTriggeredAbility(new EyeOfTheStormEffect1(), StaticFilters.FILTER_SPELL_AN_INSTANT_OR_SORCERY, false, SetTargetPointer.SPELL)",
+        is_card_spell,
+    ),
+    Handler::effect("EyeOfTheStorm.EyeOfTheStormEffect1", apply),
+];
+
+fn is_card_spell(game: &Game, item: &StackItem) -> bool {
+    if game
+        .resolving_item
+        .as_ref()
+        .is_some_and(|r| r.card == item.card && r.ability == item.ability)
+    {
+        return true;
+    }
+    let Some(Target::Obj(spell)) = item.targets.iter().flatten().find_map(|t| match *t {
+        Target::Obj(o) => Some(Target::Obj(o)),
+        Target::Player(_) => None,
+    }) else {
+        return false;
+    };
+    !game.obj(spell).token
+}
+
+fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+    let Some(spell) = cx.obj(0) else {
+        return Some(());
+    };
+    let spell_controller = game
+        .stack
+        .iter()
+        .find(|i| i.card == spell && i.ability.is_none())
+        .map(|i| i.controller)
+        .unwrap_or_else(|| game.obj(spell).controller);
+    if game.obj(spell).zone == Zone::Stack && !game.obj(spell).token {
+        game.move_to(spell, Zone::Exile);
+        if game.obj(spell).zone == Zone::Exile {
+            game.obj_mut(spell).exiled_with = Some(cx.source);
+            game.exiled_for_source.push((cx.source.0, cx.source.1, spell));
+        }
+    }
+    let mut remaining: Vec<ObjId> = game
+        .exile
+        .iter()
+        .copied()
+        .filter(|&id| game.obj(id).exiled_with == Some(cx.source))
+        .collect();
+    while !remaining.is_empty() {
+        let card = if remaining.len() == 1 {
+            remaining.remove(0)
+        } else {
+            let chosen = choose_cards(
+                game,
+                d,
+                spell_controller,
+                &remaining,
+                &remaining,
+                1,
+                1,
+                "an exiled instant or sorcery card to copy",
+            )?;
+            let Some(&c) = chosen.first() else {
+                break;
+            };
+            remaining.retain(|&x| x != c);
+            c
+        };
+        if !choose_use(
+            game,
+            d,
+            spell_controller,
+            &format!("Cast a copy of {} without paying its mana cost?", game.obj(card).def.name),
+        )? {
+            continue;
+        }
+        let def = game.obj(card).def.clone();
+        let copy_id = game.create_obj(def, spell_controller, Zone::Exile);
+        game.obj_mut(copy_id).token = true;
+        let e = EffectDef::MayCastTargetCardEffect { any_mana: false, free: true, then_exile: true };
+        let item = StackItem { controller: spell_controller, ..cx.item.clone() };
+        apply_each_effect(game, d, &item, &[e], &[vec![Target::Obj(copy_id)]], cx.source);
+        if d.stopped() {
+            return None;
+        }
+    }
+    Some(())
+}
