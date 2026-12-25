@@ -321,6 +321,8 @@ pub struct Obj {
     pub chosen_type: Option<String>,
     /// the player chosen as it entered (`ChoosePlayerEffect`)
     pub chosen_player: Option<Seat>,
+    /// secretly chosen opponent and whether they have been revealed (`ChooseSecretOpponentEffect`)
+    pub secret_opponent: Option<(Seat, bool)>,
     /// the card name chosen as it entered (Petrified Hamlet), while it's on the battlefield
     pub chosen_name: Option<String>,
     /// the lines a permanent adds to its rules in a view, by key (`Permanent.addInfo`: "Chosen color: Black")
@@ -1360,6 +1362,8 @@ pub struct Game {
     pub at_next_end_step: Vec<StackItem>,
     /// "at the beginning of your next end step" delayed triggers: each waits for its controller's end step
     pub at_your_next_end_step: Vec<StackItem>,
+    /// "at the beginning of the next cleanup step" delayed triggers (`Thawing Glaciers`)
+    pub at_next_cleanup: Vec<StackItem>,
     /// cards' own delayed triggered abilities waiting for their events, in the order they were created
     pub delayed_triggers: Vec<DelayedTrigger>,
     /// "until your next turn, if a source would deal damage to that player or a permanent that player controls, it
@@ -1660,6 +1664,10 @@ pub struct Game {
     pub extra_turn_lose: Vec<(usize, ObjId, u32)>,
     /// set for the current turn if it was an extra turn with `lose_at_end` (`AddExtraTurnControllerEffect(true)`)
     pub current_turn_lose: Option<(ObjId, u32)>,
+    /// extra-turn modifier tags (`(index in extra_turns, tag)`): `"no_damage_prevention"`, `"no_power_up"`
+    pub extra_turn_mods: Vec<(usize, String)>,
+    /// active extra-turn modifier tags for the current turn
+    pub active_extra_turn_mods: Vec<String>,
     /// while extra turns are taken, the player whose turn in the normal order they came after: the normal order goes
     /// on from them (`GameImpl.playExtraTurns`, then `playerList.getNext`)
     pub extra_turns_after: Option<Seat>,
@@ -2157,6 +2165,7 @@ impl Game {
             at_end_of_combat: Vec::new(),
             at_next_end_step: Vec::new(),
             at_your_next_end_step: Vec::new(),
+            at_next_cleanup: Vec::new(),
             delayed_triggers: Vec::new(),
             damage_doubled_to: Vec::new(),
             when_dies: Vec::new(),
@@ -2288,6 +2297,8 @@ impl Game {
             graveyard_statics: Vec::new(),
             extra_turn_lose: Vec::new(),
             current_turn_lose: None,
+            extra_turn_mods: Vec::new(),
+            active_extra_turn_mods: Vec::new(),
             extra_turns_after: None,
             control_next_turn: Vec::new(),
             controlled_by: Vec::new(),
@@ -2764,6 +2775,7 @@ impl Game {
             chosen_type: None,
             banded_cards: Vec::new(),
             chosen_player: None,
+            secret_opponent: None,
             info: Vec::new(),
             chosen_name: None,
             prepared_copy: None,
@@ -2923,6 +2935,9 @@ impl Game {
             Pred::NoManaSpent => self.obj(id).mana_spent == 0,
             Pred::KickedSpell => self.stack.iter().any(|i| i.card == id && i.ability.is_none() && i.kicked),
             Pred::Commander => self.obj(id).is_commander,
+            Pred::ChosenCardType => source
+                .and_then(|s| self.obj(s).chosen_type.as_deref())
+                .is_some_and(|ct| o.def.types.iter().any(|t| format!("{t:?}").eq_ignore_ascii_case(ct))),
             Pred::Paired { v } => self.obj(id).paired_with.is_some() == *v,
             Pred::RingBearer => self.obj(id).ring_bearer,
             Pred::TargetsPermanent { filter } => self.stack.iter().any(|i| {
@@ -3112,6 +3127,8 @@ impl Game {
                     format!("{a:?}").split([' ', '{', '(']).next() == Some(class.as_str())
                         || (class == "DoctorsCompanionAbility"
                             && matches!(a, AbilityDef::PartnerAbility { rule } if rule.starts_with("Doctor's companion")))
+                        || (class == "ModularAbility"
+                            && matches!(a, AbilityDef::TriggeredAbility { on: Trigger::ModularDies, .. }))
                 };
                 // (its own and those resolved effects gave it: a static's would loop back here, Slaughter Singer's
                 // "creatures you control with toxic")
@@ -6314,6 +6331,14 @@ impl Game {
                         | Step::DeclareAttackers
                 )
             ),
+            Condition::SacrificedCostMatches { filter } => self.resolving_item.as_ref().is_some_and(|i| {
+                i.sacrificed.first().is_some_and(|&o| self.filter_matches(filter, you, Some(source), o))
+            }),
+            Condition::AttackedPlayerPoisoned => self.combat_groups.iter().filter(|g| g.left.is_none()).any(|g| {
+                self.obj(g.attacker).attacking.is_some_and(|def| {
+                    self.player(def).counters.iter().filter(|(k, _)| k == "poison").map(|(_, c)| *c).sum::<i32>() > 0
+                })
+            }),
             Condition::OpponentGraveyard { n } => {
                 (0..self.seats()).any(|p| p != you && self.player(p).graveyard.len() >= *n)
             }
@@ -7822,6 +7847,7 @@ impl Game {
             o.exiled_face_down = false;
             o.cast_only = false;
             o.chosen_name = None;
+            o.secret_opponent = None;
             o.info.clear();
             o.exiled_with = None;
             o.transformed_in_place = false;

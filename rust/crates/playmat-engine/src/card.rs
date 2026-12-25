@@ -654,6 +654,8 @@ pub enum Pred {
     KickedSpell,
     /// `CommanderPredicate`: the object is a commander (`Queen's Diamond`)
     Commander,
+    /// `ChosenCardTypePredicate`: matches a card type stored in source's `chosen_type` (`Arachne, Psionic Weaver`)
+    ChosenCardType,
     /// `ChosenNamePredicate`: named the source's chosen name
     ChosenName,
     /// `AdventurePredicate`: a card with an Adventure
@@ -1663,6 +1665,16 @@ pub enum Trigger {
         #[serde(default)]
         filter: Filter,
     },
+    /// a permanent you control becomes untapped (`BecomesUntappedControlledPermanentTriggeredAbility`: `Wake Thrasher`)
+    BecomesUntappedControlled,
+    /// players finish voting (`FinishVotingTriggeredAbility`: `Erestor of the Council`, `Grudge Keeper`, `Model of Unity`)
+    FinishVoting,
+    /// a player attacks (`PlayerAttacksTriggeredAbility`: `Norn's Decree`)
+    PlayerAttacks,
+    /// a player other than `{this}`'s owner controls it (`LoseControlTriggeredAbility`: `Bronze Bombshell`)
+    ControlledByNonOwner,
+    /// one or more creatures block (`BlocksTriggeredAbility`: `Tide of War`)
+    OneOrMoreBlock,
     /// you roll one or more dice (`OneOrMoreDiceRolledTriggeredAbility`)
     OneOrMoreDiceRolled {
         #[serde(default)]
@@ -2261,6 +2273,12 @@ pub enum Condition {
     },
     /// before combat or during combat before blockers are declared (`BerserkersFrenzyCondition`)
     BeforeBlockersOrBeforeCombat,
+    /// the creature sacrificed to pay this ability's cost matches `filter` (`SacrificedWasCondition`: `Lyzolda`)
+    SacrificedCostMatches {
+        filter: Filter,
+    },
+    /// one or more players being attacked are poisoned (`NornsDecreeCondition`: `Norn's Decree`)
+    AttackedPlayerPoisoned,
     /// an opponent has `n` or more cards in their graveyard (`CardsInOpponentGraveyardCondition`)
     OpponentGraveyard {
         n: usize,
@@ -2577,6 +2595,8 @@ pub enum CostDef {
     ExileSourceFromHandCost,
     /// reveal this card from your hand (`RevealSourceFromYourHandCost`)
     RevealSourceFromHandCost,
+    /// reveal the secretly chosen opponent (`RevealSecretOpponentCost`: `Emissary of Grudges`, `Guardian Archon`, `Stalking Leonin`)
+    RevealSecretOpponentCost,
     /// put a card an opponent owns from exile into its owner's graveyard (the processors' `Ingest` payoff)
     ExileOpponentsCardFromExileToGraveyardCost,
     /// remove counters from the source
@@ -2817,6 +2837,7 @@ pub enum PutCards {
     Graveyard,
     Battlefield,
     BattlefieldTapped,
+    BattlefieldTappedAttacking,
     Exiled,
     TopAny,
     BottomAny,
@@ -4396,6 +4417,49 @@ pub enum EffectDef {
     },
     /// `MeleeTriggeredAbility`: this combat, whenever a creature attacks and isn't blocked, untap and remove from combat
     MeleeDelayedTriggerEffect,
+    /// `PutCardIntoPlayWithHasteAndSacrificeEffect(..., Duration.EndOfTurn)` (`Incandescent Soulstoke`)
+    PutCardIntoPlayWithHasteAndSacrificeEffect {
+        filter: Filter,
+    },
+    /// `Ghoulish Impetus`: at the beginning of the next end step, return source from GY to BF under your control
+    ReturnSourceAtNextEndStepEffect,
+    /// delayed resolution for `ReturnSourceAtNextEndStepEffect`
+    ReturnSourceFromGyEffect,
+    /// `Thawing Glaciers`: at the beginning of the next cleanup step, return source to owner's hand
+    ReturnSourceAtNextCleanupEffect,
+    /// `ChooseCardTypeEffect`: choose a card type (excluding `excluded`), stored in `source.chosen_type`
+    ChooseCardTypeEffect {
+        #[serde(default)]
+        excluded: Vec<CardType>,
+    },
+    /// `OneShotNonTargetEffect(LookAtTargetPlayerHandEffect, TargetOpponent)`: look at an opponent's hand
+    LookAtOpponentHandEffect,
+    /// static: mana spent to cast this spell must come from sources matching `filter` (`Hogaak`, `Myr Superion`)
+    SpellManaSourceFilterEffect {
+        filter: Filter,
+    },
+    /// `FinishVotingTriggeredAbility` payoffs (`Erestor of the Council`, `Grudge Keeper`, `Model of Unity`)
+    FinishVotingEffect {
+        kind: String,
+        #[serde(default)]
+        token: Option<TokenDef>,
+    },
+    /// `ChooseSecretOpponentEffect`: secretly choose an opponent (`Emissary of Grudges`, `Guardian Archon`, `Stalking Leonin`)
+    ChooseSecretOpponentEffect,
+    /// secret-opponent reveal payoffs (`Emissary of Grudges`, `Guardian Archon`, `Stalking Leonin`)
+    SecretOpponentEffect {
+        kind: String,
+    },
+    /// `BronzeBombshellEffect`: controller sacrifices it; if they do, it deals 7 damage to them
+    BronzeBombshellEffect,
+    /// `TideOfWarEffect`: flip a coin; win -> sac each blocking creature, lose -> sac each blocked creature
+    TideOfWarEffect,
+    /// `SitaVarmaMaskedRacerMayEffect`: may set base P/T of other creatures you control to source's power until EOT
+    SitaVarmaMayEffect,
+    /// `RedemptorDreadnoughtEffect`: if a card is exiled with source, +X/+X until EOT where X is total power
+    RedemptorDreadnoughtEffect,
+    /// delayed cleanup resolution for `DistributeCountersRemoveAtEotEffect` (`Bounty of the Hunt`, `Shambling Swarm`)
+    RemoveCountersAtCleanupEffect,
     /// a static: the cards of the filter you own outside the battlefield (any card in exile) and the spells of it you
     /// control have the ability (`GainAbilityControlledSpellsEffect`: convoke, improvise, delve, lifelink, deathtouch)
     GainAbilityControlledSpellsEffect {
@@ -6087,6 +6151,8 @@ pub enum EffectDef {
     AddExtraTurnControllerEffect {
         #[serde(default)]
         lose_at_end: bool,
+        #[serde(default)]
+        applier: Option<String>,
     },
     /// the spell is exiled as it resolves, instead of going to the graveyard
     ExileSpellEffect,
