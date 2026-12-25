@@ -147,6 +147,7 @@ async fn main() {
     tokio::spawn(platform.clone().watch());
     let hosts =
         Arc::new(host::Hosts::with_platform(config.rust_host, platform.clone()).with_replays(standalone_replays));
+    platform.set_host_runtime(hosts.clone());
     let counters = Metrics::default();
     let totals = std::env::var_os("XMAGE_GATEWAY_TOTALS").filter(|v| !v.is_empty()).map(|path| {
         let path = std::path::PathBuf::from(path);
@@ -231,10 +232,11 @@ async fn app_admin() -> Option<playmat_platform::admin::AdminStores> {
                     Err(e) => warn!("Support {} can't be opened, support stays with Java: {e}", support.display()),
                 }
             }
-            // `XMAGE_PLATFORM_CAREER`: db/career.db; `XMAGE_PLATFORM_CAREER_CONTENT`: the copy of Java's resources/career
+            // `XMAGE_PLATFORM_CAREER`: db/career.db; `XMAGE_PLATFORM_CAREER_CONTENT`: data/career/ (or resources/career)
             if let Some(career) = set("XMAGE_PLATFORM_CAREER") {
-                let content = set("XMAGE_PLATFORM_CAREER_CONTENT");
-                // `XMAGE_CAREER_EXPORT`: the content views Java writes
+                let content =
+                    set("XMAGE_PLATFORM_CAREER_CONTENT").or_else(playmat_platform::career_content::resolve_career_dir);
+                // `XMAGE_CAREER_EXPORT`: optional career-views.json written by Java; when absent, views compute in-memory
                 if let Some(views) = set("XMAGE_CAREER_EXPORT") {
                     stores.add_career_views(&views);
                 }

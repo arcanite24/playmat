@@ -331,38 +331,42 @@ impl Catalog {
             .collect()
     }
 
-    /// `CardSearchService.search`: the views of what the criteria find, or None for a case left to Java
-    pub async fn search(&self, criteria: &Value, filters: Option<&Value>) -> anyhow::Result<Option<Vec<Value>>> {
+    /// `CardSearchService.search`: returns views or a domain validation error message.
+    pub async fn search(
+        &self,
+        criteria: &Value,
+        filters: Option<&Value>,
+    ) -> anyhow::Result<Result<Vec<Value>, String>> {
         let ids = match self.cards.search(criteria, filters) {
             crate::search::Found::Printings(ids) => ids,
-            crate::search::Found::Declined(why) => {
-                tracing::debug!("searchCards left to Java: {why}");
-                return Ok(None);
+            crate::search::Found::Error(why) => {
+                return Ok(Err(why.to_string()));
             }
         };
         let mut unique = ids.clone();
         unique.sort_unstable();
         unique.dedup();
         let views = self.views(&unique).await?;
-        ids.iter()
+        let out: Vec<Value> = ids
+            .iter()
             .map(|id| views.get(id).map(fresh_ids).ok_or_else(|| anyhow::anyhow!("printing {id} has no view")))
-            .collect::<anyhow::Result<Vec<_>>>()
-            .map(Some)
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        Ok(Ok(out))
     }
 
-    /// `DeckValidationService.validate`: Ok(None) for a case left to Java, Err(message) for an unknown format
-    pub async fn validate(&self, deck_type: &str, deck: &Value) -> anyhow::Result<Result<Option<Value>, String>> {
+    /// `DeckValidationService.validate`: validates decks natively across Constructed, Simple, and Commander variants,
+    /// returning explicit domain error messages for unknown formats or unknown cards instead of declining.
+    pub async fn validate(&self, deck_type: &str, deck: &Value) -> anyhow::Result<Result<Value, String>> {
         use crate::validate::{deck_lists, Card};
         let Some(format) = self.formats.get(deck_type) else {
             return Ok(Err(format!("Unknown deck type: {deck_type}")));
         };
-        if !format.plain && format.simple.is_none() && (format.commander.is_none() || !self.has_commander_cols) {
-            return Ok(Ok(None));
-        }
-        let Some((main, side)) = deck_lists(deck) else { return Ok(Ok(None)) };
+        let Some((main, side)) = deck_lists(deck) else {
+            return Ok(Err("Invalid deck payload".into()));
+        };
         // `Deck.load`: each copy, the printing a set and number name, else the one preferred for the name
         let mut total = 0usize;
-        let mut wanted: Vec<(bool, i64)> = Vec::new();
+        let mut wanted: Vec<(bool, i64, String)> = Vec::new();
         let mut keys: Vec<(String, String)> = Vec::new();
         let mut names: Vec<String> = Vec::new();
         for (sideboard, list) in [(false, &main), (true, &side)] {
@@ -374,12 +378,20 @@ impl Catalog {
                     let set = entry.set_code.as_deref().unwrap_or("");
                     let number = entry.number.as_deref().unwrap_or("");
                     if !set.is_empty() && !number.is_empty() {
+                        let label = entry
+                            .name
+                            .as_deref()
+                            .filter(|n| !n.trim().is_empty())
+                            .map(|n| format!("{n} [{set}:{number}]"))
+                            .unwrap_or_else(|| format!("[{set}:{number}]"));
                         keys.push((lower(set), lower(number)));
-                        wanted.push((sideboard, -(keys.len() as i64)));
+                        wanted.push((sideboard, -(keys.len() as i64), label));
                     } else {
-                        let Some(name) = entry.name.as_deref() else { return Ok(Ok(None)) };
+                        let Some(name) = entry.name.as_deref().filter(|n| !n.trim().is_empty()) else {
+                            return Ok(Err("Deck contains a card without a name".into()));
+                        };
                         names.push(lower(name));
-                        wanted.push((sideboard, names.len() as i64));
+                        wanted.push((sideboard, names.len() as i64, name.to_string()));
                     }
                     total += 1;
                 }
@@ -394,19 +406,36 @@ impl Catalog {
         unique_names.dedup();
         let preferred = self.names(&unique_names, 2).await?;
         let mut ids = Vec::with_capacity(wanted.len());
-        for (sideboard, at) in &wanted {
+        for (sideboard, at, label) in &wanted {
             let id = if *at < 0 {
                 exact.get(&keys[(-at - 1) as usize]).copied()
             } else {
                 preferred.get(&names[(*at - 1) as usize]).and_then(|found| found.first()).map(|(id, _)| *id)
             };
-            // an unknown card: Java's Deck.load refuses the deck, with its own message
-            let Some(id) = id else { return Ok(Ok(None)) };
+            let Some(id) = id else {
+                return Ok(Err(format!("Could not find card: '{label}'")));
+            };
             ids.push((*sideboard, id));
         }
         let mut unique: Vec<i64> = ids.iter().map(|(_, id)| *id).collect();
         unique.sort_unstable();
         unique.dedup();
+        let mut card_meta: HashMap<i64, (i32, String)> = HashMap::new();
+        for chunk in unique.chunks(500) {
+            let sql = format!(
+                "SELECT printing, mana_value, types FROM cards WHERE printing IN ({})",
+                vec!["?"; chunk.len()].join(", ")
+            );
+            let mut query = sqlx::query(&sql);
+            for id in chunk {
+                query = query.bind(id);
+            }
+            for row in query.fetch_all(&self.pool).await? {
+                card_meta.entry(row.get(0)).or_insert_with(|| {
+                    (row.get::<i64, _>(1) as i32, row.get::<Option<String>, _>(2).unwrap_or_default())
+                });
+            }
+        }
         let mut info: HashMap<i64, Card> = HashMap::new();
         for chunk in unique.chunks(500) {
             let cols = if self.has_commander_cols {
@@ -420,8 +449,10 @@ impl Catalog {
                 query = query.bind(id);
             }
             for row in query.fetch_all(&self.pool).await? {
+                let id: i64 = row.get(0);
+                let (mana_value, types) = card_meta.get(&id).cloned().unwrap_or((0, String::new()));
                 info.insert(
-                    row.get(0),
+                    id,
                     Card {
                         name: row.get(1),
                         set_code: row.get(2),
@@ -431,6 +462,8 @@ impl Catalog {
                         extra_turn: row.get::<i64, _>(6) != 0,
                         identity: row.get::<i64, _>(7) as u8,
                         commander_flags: row.get::<i64, _>(8) as u32,
+                        mana_value,
+                        types,
                     },
                 );
             }
@@ -472,7 +505,10 @@ impl Catalog {
                 }
             }
         }
-        Ok(Ok(self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of)))
+        match self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of) {
+            Some(v) => Ok(Ok(v)),
+            None => Ok(Err(format!("Unsupported deck format: {deck_type}"))),
+        }
     }
 
     /// `CardRepository.findCard(set, number)` for the Career: the printing's name, set, number, rarity (the

@@ -33,6 +33,14 @@ pub const MAX_MAINTENANCE_MINUTES: i64 = 24 * 60;
 const MAX_NOTICE_CHARS: usize = 300;
 const DEFAULT_SUPPORT_GOAL_CENTS: i64 = 4000;
 const DEFAULT_SUPPORT_COSTS: &str = "Server hosting, domain, and backups";
+const TURNSTILE_VERIFY_URL: &str = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const TURNSTILE_TIMEOUT: Duration = Duration::from_secs(5);
+const TURNSTILE_MISSING: &str = "Complete the check that you're a person first.";
+const TURNSTILE_FAILED: &str = "The check that you're a person didn't pass. Try it again.";
+const TURNSTILE_UNREACHABLE: &str =
+    "The check that you're a person can't be confirmed right now. Try again in a minute.";
+const DEFAULT_MAILGUN_BASE_URL: &str = "https://api.mailgun.net/v3";
+const MAILGUN_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// All RPC methods handled by `SessionManager` (77 methods across Session, Account,
 /// MyAccount, Access, Staff, Accounts, Settings, Support).
@@ -134,6 +142,7 @@ pub struct ServerConfig {
     pub contact_email: Option<String>,
     pub turnstile_site_key: Option<String>,
     pub turnstile_secret: Option<String>,
+    pub turnstile_verify_url: Option<String>,
     pub github_client_id: Option<String>,
     pub github_client_secret: Option<String>,
     pub github_repo: String,
@@ -161,6 +170,9 @@ pub struct ServerConfig {
     pub mail_password: Option<String>,
     pub mail_from: Option<String>,
     pub mail_smtp_starttls: bool,
+    pub mailgun_api_key: Option<String>,
+    pub mailgun_domain: Option<String>,
+    pub mailgun_base_url: Option<String>,
 }
 
 impl Default for ServerConfig {
@@ -178,6 +190,7 @@ impl Default for ServerConfig {
             contact_email: None,
             turnstile_site_key: None,
             turnstile_secret: None,
+            turnstile_verify_url: None,
             github_client_id: None,
             github_client_secret: None,
             github_repo: String::new(),
@@ -205,6 +218,9 @@ impl Default for ServerConfig {
             mail_password: None,
             mail_from: None,
             mail_smtp_starttls: false,
+            mailgun_api_key: None,
+            mailgun_domain: None,
+            mailgun_base_url: None,
         }
     }
 }
@@ -223,7 +239,10 @@ impl ServerConfig {
         let mail_password = env("XMAGE_MAIL_PASSWORD");
         let mail_from = env("XMAGE_MAIL_FROM");
         let mail_smtp_starttls = env_bool("XMAGE_MAIL_SMTP_STARTTLS", false);
-        let mail_configured = mail_smtp_host.is_some() || env("XMAGE_MAILGUN_API_KEY").is_some();
+        let mailgun_api_key = env("XMAGE_MAILGUN_API_KEY");
+        let mailgun_domain = env("XMAGE_MAILGUN_DOMAIN");
+        let mailgun_base_url = env("XMAGE_MAILGUN_BASE_URL");
+        let mail_configured = mail_smtp_host.is_some() || mailgun_api_key.is_some();
         let passwords_off = env("XMAGE_PASSWORD_SIGNIN")
             .map(|v| matches!(v.to_ascii_lowercase().as_str(), "false" | "0" | "no" | "off"))
             .unwrap_or_else(|| env_bool("XMAGE_PASSWORDS_OFF", false));
@@ -240,6 +259,7 @@ impl ServerConfig {
             contact_email: env("XMAGE_CONTACT_EMAIL"),
             turnstile_site_key: env("XMAGE_TURNSTILE_SITE_KEY"),
             turnstile_secret: env("XMAGE_TURNSTILE_SECRET"),
+            turnstile_verify_url: env("XMAGE_TURNSTILE_VERIFY_URL"),
             github_client_id: env("XMAGE_GITHUB_CLIENT_ID"),
             github_client_secret: env("XMAGE_GITHUB_CLIENT_SECRET"),
             github_repo: env("XMAGE_GITHUB_REPO").unwrap_or_default(),
@@ -267,6 +287,9 @@ impl ServerConfig {
             mail_password,
             mail_from,
             mail_smtp_starttls,
+            mailgun_api_key,
+            mailgun_domain,
+            mailgun_base_url,
         }
     }
 }
@@ -1348,11 +1371,14 @@ impl SessionManager {
         let mut password = p_str(params, 2).to_string();
         let email = p_str(params, 3).trim().to_string();
         let invite_code = p_opt_str(params, 4);
-        let _turnstile = p_opt_str(params, 5);
+        let turnstile = p_opt_str(params, 5);
 
         let now = now_ms();
         if !self.take_rate_slot(&format!("register:{}", caller.ip), now, REGISTER_PER_HOUR) {
             return Outcome::error(RATE_LIMITED, "Too many registrations from this address. Try again later.");
+        }
+        if let Err(problem) = self.verify_turnstile(turnstile.as_deref(), &caller.ip).await {
+            return Outcome::error(INVALID_PARAMS, problem);
         }
 
         if name.len() < self.config.min_user_name_length as usize
@@ -1731,8 +1757,10 @@ impl SessionManager {
         obj.insert("gamesRunning".into(), json!(0));
         obj.insert("maxGames".into(), json!(64));
         obj.insert("gamesWaiting".into(), json!(0));
-        if let Some(k) = &self.config.turnstile_site_key {
-            obj.insert("turnstileSiteKey".into(), json!(k));
+        if let (Some(k), Some(secret)) = (&self.config.turnstile_site_key, &self.config.turnstile_secret) {
+            if !k.trim().is_empty() && !secret.trim().is_empty() {
+                obj.insert("turnstileSiteKey".into(), json!(k));
+            }
         }
         if let Some(e) = &self.config.contact_email {
             obj.insert("contactEmail".into(), json!(e));
@@ -3357,12 +3385,16 @@ impl SessionManager {
         let name = p_str(params, 0).trim();
         let email = p_str(params, 1).trim();
         let note = p_str(params, 2).trim();
+        let turnstile = p_opt_str(params, 3);
         if email.is_empty() || !email.contains('@') {
             return Outcome::error(INVALID_PARAMS, "A valid email address is required");
         }
         let now = now_ms();
         if !self.take_rate_slot(&format!("access_req:{}", caller.ip), now, REGISTER_PER_HOUR) {
             return Outcome::error(RATE_LIMITED, "Too many requests from this address");
+        }
+        if let Err(problem) = self.verify_turnstile(turnstile.as_deref(), &caller.ip).await {
+            return Outcome::error(INVALID_PARAMS, problem);
         }
         let _ = sqlx::query(
             "INSERT INTO `access_request` (`name`, `email`, `note`, `createdAt`, `status`) VALUES (?, ?, ?, ?, 'open')",
@@ -4576,7 +4608,7 @@ impl SessionManager {
         true
     }
 
-    async fn setting_value(&self, name: &str) -> Option<String> {
+    pub async fn setting_value(&self, name: &str) -> Option<String> {
         sqlx::query_scalar("SELECT `value` FROM `admin_setting` WHERE `name` = ?")
             .bind(name)
             .fetch_optional(&self.admin)
@@ -5140,36 +5172,136 @@ impl SessionManager {
         }
     }
 
-    async fn send_email(&self, to: &str, subject: &str, body: &str) -> Result<bool, String> {
-        let Some(host) = self.config.mail_smtp_host.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
-            return Ok(false);
+    async fn verify_turnstile(&self, token: Option<&str>, remote_ip: &str) -> Result<(), &'static str> {
+        let Some(secret) = self.config.turnstile_secret.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            return Ok(());
         };
+        let Some(token) = token.map(str::trim).filter(|s| !s.is_empty()) else {
+            return Err(TURNSTILE_MISSING);
+        };
+        let url = self
+            .config
+            .turnstile_verify_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(TURNSTILE_VERIFY_URL);
+        let mut form = format!("secret={}&response={}", url_encode(secret), url_encode(token));
+        let ip = remote_ip.trim();
+        if !ip.is_empty() {
+            form.push_str("&remoteip=");
+            form.push_str(&url_encode(ip));
+        }
+        let client = reqwest::Client::builder().timeout(TURNSTILE_TIMEOUT).build().map_err(|e| {
+            warn!("Turnstile HTTP client could not be built, refusing: {e}");
+            TURNSTILE_UNREACHABLE
+        })?;
+        let resp = client
+            .post(url)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(form)
+            .send()
+            .await
+            .map_err(|e| {
+                warn!("Turnstile can't be reached, refusing: {e}");
+                TURNSTILE_UNREACHABLE
+            })?;
+        if resp.status() != reqwest::StatusCode::OK {
+            warn!("Turnstile returned HTTP {}, refusing", resp.status());
+            return Err(TURNSTILE_UNREACHABLE);
+        }
+        let body = resp.text().await.map_err(|e| {
+            warn!("Turnstile response could not be read, refusing: {e}");
+            TURNSTILE_UNREACHABLE
+        })?;
+        parse_turnstile_response(&body)
+    }
+
+    async fn send_email(&self, to: &str, subject: &str, body: &str) -> Result<bool, String> {
         let to = to.trim();
         if to.is_empty() {
             return Err("Recipient email address is empty".into());
         }
-        let port = self.config.mail_smtp_port.unwrap_or(if self.config.mail_smtp_starttls { 587 } else { 465 });
+        if let Some(host) = self.config.mail_smtp_host.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let port = self.config.mail_smtp_port.unwrap_or(if self.config.mail_smtp_starttls { 587 } else { 465 });
+            let from = self
+                .config
+                .mail_from
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .or_else(|| self.config.mail_user.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+                .unwrap_or("noreply@localhost");
+            let cfg = SmtpRequest {
+                host,
+                port,
+                starttls: self.config.mail_smtp_starttls,
+                user: self.config.mail_user.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+                password: self.config.mail_password.as_deref().unwrap_or(""),
+                from,
+                to,
+                subject,
+                body,
+            };
+            smtp_send(&cfg).await?;
+            return Ok(true);
+        }
+        if let Some(api_key) = self.config.mailgun_api_key.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let domain = self.config.mailgun_domain.as_deref().unwrap_or("");
+            return self.mailgun_send(api_key, domain, to, subject, body).await;
+        }
+        Ok(false)
+    }
+
+    async fn mailgun_send(
+        &self,
+        api_key: &str,
+        domain: &str,
+        to: &str,
+        subject: &str,
+        body: &str,
+    ) -> Result<bool, String> {
+        let domain = domain.trim();
+        if domain.is_empty() {
+            return Err("XMAGE_MAILGUN_DOMAIN is not configured".into());
+        }
+        let url = mailgun_messages_url(self.config.mailgun_base_url.as_deref(), domain);
         let from = self
             .config
             .mail_from
             .as_deref()
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .or_else(|| self.config.mail_user.as_deref().map(str::trim).filter(|s| !s.is_empty()))
-            .unwrap_or("noreply@localhost");
-        let cfg = SmtpRequest {
-            host,
-            port,
-            starttls: self.config.mail_smtp_starttls,
-            user: self.config.mail_user.as_deref().map(str::trim).filter(|s| !s.is_empty()),
-            password: self.config.mail_password.as_deref().unwrap_or(""),
-            from,
-            to,
-            subject,
-            body,
-        };
-        smtp_send(&cfg).await?;
-        Ok(true)
+            .map(str::to_string)
+            .unwrap_or_else(|| format!("XMage <postmaster@{domain}>"));
+        let form = format!(
+            "from={}&to={}&subject={}&text={}",
+            url_encode(&from),
+            url_encode(to),
+            url_encode(subject),
+            url_encode(body),
+        );
+        let auth = format!("Basic {}", base64_encode(format!("api:{api_key}").as_bytes()));
+        let client = reqwest::Client::builder()
+            .timeout(MAILGUN_TIMEOUT)
+            .build()
+            .map_err(|e| format!("Mailgun HTTP client error: {e}"))?;
+        let resp = client
+            .post(&url)
+            .header("Authorization", auth)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(form)
+            .send()
+            .await
+            .map_err(|e| format!("Mailgun can't be reached: {e}"))?;
+        if resp.status().is_success() {
+            Ok(true)
+        } else {
+            let status = resp.status();
+            let detail = resp.text().await.unwrap_or_default();
+            let snippet: String = detail.chars().take(200).collect();
+            Err(format!("Mailgun returned HTTP {status}: {snippet}"))
+        }
     }
 
     async fn build_settings_json(&self) -> Value {
@@ -5242,6 +5374,28 @@ impl SessionManager {
             "maintenance": self.maintenance_plan().map(|m| m.to_json()),
         })
     }
+}
+
+// =============================================================================
+// Turnstile & Mailgun Helpers
+// =============================================================================
+
+fn parse_turnstile_response(body: &str) -> Result<(), &'static str> {
+    let answer: Value = serde_json::from_str(body).map_err(|_| {
+        warn!("Turnstile answered something unreadable, refusing");
+        TURNSTILE_UNREACHABLE
+    })?;
+    if answer.get("success").and_then(Value::as_bool) == Some(true) {
+        return Ok(());
+    }
+    info!("Turnstile refused a token: {:?}", answer.get("error-codes"));
+    Err(TURNSTILE_FAILED)
+}
+
+fn mailgun_messages_url(base_url: Option<&str>, domain: &str) -> String {
+    let base =
+        base_url.map(str::trim).filter(|s| !s.is_empty()).unwrap_or(DEFAULT_MAILGUN_BASE_URL).trim_end_matches('/');
+    format!("{base}/{}/messages", domain.trim())
 }
 
 // =============================================================================
@@ -6890,5 +7044,182 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&empty_dir);
+    }
+
+    async fn spawn_mock_http(status: u16, body: &'static str) -> (String, tokio::sync::oneshot::Receiver<String>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            if let Ok((mut sock, _)) = listener.accept().await {
+                let mut raw = Vec::new();
+                let mut buf = [0u8; 4096];
+                loop {
+                    let n = match tokio::time::timeout(Duration::from_secs(2), sock.read(&mut buf)).await {
+                        Ok(Ok(n)) if n > 0 => n,
+                        _ => break,
+                    };
+                    raw.extend_from_slice(&buf[..n]);
+                    if let Some(pos) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let headers = String::from_utf8_lossy(&raw[..pos]);
+                        let content_len: usize = headers
+                            .lines()
+                            .find_map(|line| {
+                                let (k, v) = line.split_once(':')?;
+                                k.trim().eq_ignore_ascii_case("content-length").then(|| v.trim().parse().ok())?
+                            })
+                            .unwrap_or(0);
+                        if raw.len() >= pos + 4 + content_len {
+                            break;
+                        }
+                    }
+                }
+                let _ = tx.send(String::from_utf8_lossy(&raw).to_string());
+                let resp = format!(
+                    "HTTP/1.1 {status} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = sock.write_all(resp.as_bytes()).await;
+                let _ = sock.shutdown().await;
+            }
+        });
+        (format!("http://{addr}"), rx)
+    }
+
+    #[tokio::test]
+    async fn turnstile_verification_enforced_on_register_and_access_request() {
+        let (ok_url, ok_rx) = spawn_mock_http(200, r#"{"success":true}"#).await;
+        let cfg = ServerConfig {
+            accounts: true,
+            turnstile_site_key: Some("site-key-1".into()),
+            turnstile_secret: Some("secret-key-1".into()),
+            turnstile_verify_url: Some(ok_url),
+            ..ServerConfig::default()
+        };
+        let mgr = SessionManager::in_memory(cfg).await.unwrap();
+        let caller = Caller { ip: "203.0.113.5".into(), connection: 1, ..Caller::default() };
+
+        // serverInfo exposes turnstileSiteKey when both site key and secret are set
+        let Outcome::Result(info) = mgr.call(&caller, &req("serverInfo", vec![])).await else {
+            panic!("expected serverInfo");
+        };
+        assert_eq!(info["turnstileSiteKey"], json!("site-key-1"));
+
+        // Missing token is rejected before hitting the remote endpoint
+        assert_eq!(
+            mgr.call(
+                &caller,
+                &req("authRegister", vec![json!("s1"), json!("Alice"), json!("password123"), json!("a@example.com")])
+            )
+            .await,
+            Outcome::error(INVALID_PARAMS, TURNSTILE_MISSING)
+        );
+        assert_eq!(
+            mgr.call(&caller, &req("accessRequest", vec![json!("Alice"), json!("a@example.com"), json!("hi")])).await,
+            Outcome::error(INVALID_PARAMS, TURNSTILE_MISSING)
+        );
+
+        // Valid token passes and sends secret, response, and remoteip
+        assert_eq!(
+            mgr.call(
+                &caller,
+                &req(
+                    "authRegister",
+                    vec![
+                        json!("s1"),
+                        json!("Alice"),
+                        json!("password123"),
+                        json!("a@example.com"),
+                        Value::Null,
+                        json!("tok-valid"),
+                    ]
+                )
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        let raw_req = ok_rx.await.unwrap();
+        assert!(raw_req.contains("secret=secret-key-1"));
+        assert!(raw_req.contains("response=tok-valid"));
+        assert!(raw_req.contains("remoteip=203.0.113.5"));
+
+        // Failed Turnstile response refuses accessRequest
+        let (fail_url, _fail_rx) =
+            spawn_mock_http(200, r#"{"success":false,"error-codes":["invalid-input-response"]}"#).await;
+        let mgr_fail = SessionManager::in_memory(ServerConfig {
+            accounts: true,
+            turnstile_site_key: Some("site-key-1".into()),
+            turnstile_secret: Some("secret-key-1".into()),
+            turnstile_verify_url: Some(fail_url),
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            mgr_fail
+                .call(
+                    &caller,
+                    &req("accessRequest", vec![json!("Bob"), json!("b@example.com"), json!("note"), json!("bad-tok")])
+                )
+                .await,
+            Outcome::error(INVALID_PARAMS, TURNSTILE_FAILED)
+        );
+
+        // Site key without secret does not advertise turnstileSiteKey
+        let mgr_half = SessionManager::in_memory(ServerConfig {
+            turnstile_site_key: Some("site-only".into()),
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        let Outcome::Result(info_half) = mgr_half.call(&caller, &req("serverInfo", vec![])).await else {
+            panic!("expected serverInfo");
+        };
+        assert!(info_half.get("turnstileSiteKey").is_none());
+    }
+
+    #[tokio::test]
+    async fn mailgun_http_rest_delivery_sends_basic_auth_and_form() {
+        assert_eq!(mailgun_messages_url(None, "mg.example.com"), "https://api.mailgun.net/v3/mg.example.com/messages");
+        assert_eq!(
+            mailgun_messages_url(Some("https://api.eu.mailgun.net/v3/"), "mg.example.com"),
+            "https://api.eu.mailgun.net/v3/mg.example.com/messages"
+        );
+
+        let (base_url, rx) = spawn_mock_http(200, r#"{"id":"<msg@mg.example.com>","message":"Queued"}"#).await;
+        let mgr = SessionManager::in_memory(ServerConfig {
+            mail_configured: true,
+            mailgun_api_key: Some("key-secret-123".into()),
+            mailgun_domain: Some("mg.example.com".into()),
+            mailgun_base_url: Some(base_url),
+            mail_from: Some("Playmat <noreply@mg.example.com>".into()),
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        let sent = mgr.send_email("player@example.com", "Verify account", "Code: 123456").await.unwrap();
+        assert!(sent);
+        let raw_req = rx.await.unwrap();
+        assert!(raw_req.starts_with("POST /mg.example.com/messages "));
+        let expected_auth = format!("Basic {}", base64_encode(b"api:key-secret-123"));
+        assert!(raw_req.contains(&expected_auth));
+        assert!(raw_req.contains("to=player%40example.com"));
+        assert!(raw_req.contains("subject=Verify%20account"));
+        assert!(raw_req.contains("text=Code%3A%20123456"));
+
+        // Non-2xx status surfaces an error
+        let (err_base, _err_rx) = spawn_mock_http(401, "Forbidden").await;
+        let mgr_err = SessionManager::in_memory(ServerConfig {
+            mail_configured: true,
+            mailgun_api_key: Some("bad-key".into()),
+            mailgun_domain: Some("mg.example.com".into()),
+            mailgun_base_url: Some(err_base),
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        let err = mgr_err.send_email("player@example.com", "Test", "Hi").await.unwrap_err();
+        assert!(err.contains("401"));
     }
 }

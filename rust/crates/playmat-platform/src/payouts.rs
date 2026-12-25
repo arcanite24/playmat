@@ -96,10 +96,9 @@ pub struct Moment {
 }
 
 impl Event {
-    /// `CareerPayouts.rustPays`: roster duels and every game outside Career tables, for ASCII names
+    /// `CareerPayouts.rustPays`: roster duels and every game outside Career tables (Unicode usernames included).
     pub fn rust_pays(&self) -> bool {
-        let known = self.event == "gameEnded" || self.career.as_ref().is_some_and(|c| c.kind == "duel");
-        known && self.users().iter().all(|user| user.is_ascii())
+        self.event == "gameEnded" || self.career.as_ref().is_some_and(|c| c.kind == "duel")
     }
 
     pub fn users(&self) -> Vec<String> {
@@ -2026,5 +2025,30 @@ mod tests {
         assert_eq!(base64(b"ab"), "YWI=");
         assert_eq!(base64(b"abc"), "YWJj");
         assert_eq!(base64(b"a"), "YQ==");
+    }
+
+    #[test]
+    fn rust_pays_accepts_non_ascii_usernames() {
+        let ev = Event {
+            event: "matchEnded".into(),
+            key: "unicode-1".into(),
+            at: 1_700_000_000_000,
+            day: "2026-12-07".into(),
+            xp_percent: 100,
+            coin_percent: 100,
+            career: Some(CareerTable {
+                user: "René".into(),
+                kind: "duel".into(),
+                opponent: Some("wren".into()),
+                tier: 1,
+                assisted: None,
+            }),
+            finished: None,
+            won: true,
+            turns: 5,
+            counters: Default::default(),
+            moments: Vec::new(),
+        };
+        assert!(ev.rust_pays());
     }
 }

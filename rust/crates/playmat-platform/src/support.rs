@@ -219,18 +219,22 @@ async fn signed_in(caller: &Caller, accounts: Option<&mut SqliteConnection>) -> 
     }
 }
 
-/// `AuthorizedUserRepository.getByName`: the account's name as stored, in any case. Without the SQLite accounts (a
-/// server on H2, or without accounts) Java answers.
+/// `AuthorizedUserRepository.getByName`: the account's name as stored, in any case (ASCII and Unicode).
 async fn account_name(accounts: Option<&mut SqliteConnection>, name: &str) -> Result<Option<String>, Stop> {
     let Some(accounts) = accounts else { return Err(Stop::Decline) };
-    // H2's IGNORECASE folds any letter; SQLite's NOCASE only ASCII ones, so other names are left to Java
-    if !name.is_ascii() {
-        return Err(Stop::Decline);
-    }
-    Ok(sqlx::query_scalar("SELECT name FROM authorized_user WHERE name = ?")
+    if let Some(found) = sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE name = ?")
         .bind(name)
         .fetch_optional(&mut *accounts)
-        .await?)
+        .await?
+    {
+        return Ok(Some(found));
+    }
+    if name.is_ascii() {
+        return Ok(None);
+    }
+    let wanted = name.to_lowercase();
+    let all: Vec<String> = sqlx::query_scalar("SELECT name FROM authorized_user").fetch_all(&mut *accounts).await?;
+    Ok(all.into_iter().find(|n| n.to_lowercase() == wanted))
 }
 
 /// `Support.you`: the code (made on the first ask), perks, supporter status, wall and thank-you
@@ -734,7 +738,7 @@ mod tests {
         .execute(&mut accounts)
         .await
         .unwrap();
-        sqlx::query("INSERT INTO authorized_user (name) VALUES ('Alice'), ('bob'), ('boss')")
+        sqlx::query("INSERT INTO authorized_user (name) VALUES ('Alice'), ('bob'), ('boss'), ('René')")
             .execute(&mut accounts)
             .await
             .unwrap();
@@ -778,6 +782,10 @@ mod tests {
         assert_eq!(granted["perks"].as_array().unwrap().len(), 6);
         assert_eq!(granted["notice"], json!(true));
         assert_eq!(result(call("bob", "supportNoticeSeen", json!([])).await), json!(true));
+
+        // Non-ASCII username resolves Unicode case-insensitively without declining
+        let rene = result(call("RENÉ", "supportPerks", json!([])).await);
+        assert!(rene["code"].as_str().is_some_and(|c| c.starts_with("PM-")));
         assert_eq!(result(call("boss", "adminContributorGrant", json!(["BOB", "bug reports"])).await), json!(true));
         assert_eq!(result(call("boss", "adminContributorGrant", json!(["bob", "again"])).await), json!(false));
         assert_eq!(result(call("bob", "supportPerks", json!([])).await)["perks"].as_array().unwrap().len(), 7);

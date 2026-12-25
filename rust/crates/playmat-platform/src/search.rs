@@ -66,11 +66,11 @@ pub struct Cards {
     format_sets: HashMap<String, Vec<String>>,
 }
 
-/// What a search answers: the printings to send, in order, or a case left to Java.
+/// What a search answers: the printings to send, in order, or a validation error.
 #[derive(Debug, PartialEq)]
 pub enum Found {
     Printings(Vec<i64>),
-    Declined(&'static str),
+    Error(&'static str),
 }
 
 impl Cards {
@@ -153,7 +153,11 @@ impl Cards {
     }
 
     fn constant(&self, kind: &str, name: &str) -> Option<&Constant> {
-        self.enums.get(kind)?.iter().find(|(n, _)| n == name).map(|(_, c)| c)
+        let list = self.enums.get(kind)?;
+        list.iter()
+            .find(|(n, _)| n == name)
+            .or_else(|| list.iter().find(|(n, c)| n.eq_ignore_ascii_case(name) || c.text.eq_ignore_ascii_case(name)))
+            .map(|(_, c)| c)
     }
 
     fn all(&self, kind: &str) -> Vec<&str> {
@@ -164,19 +168,25 @@ impl Cards {
     pub fn search(&self, criteria: &Value, filters: Option<&Value>) -> Found {
         let mut c = match Criteria::from_json(criteria, self) {
             Ok(c) => c,
-            Err(why) => return Found::Declined(why),
+            Err(why) => return Found::Error(why),
         };
         let identity = match filters {
             None | Some(Value::Null) => None,
             Some(Value::Object(f)) => match f.get("colorIdentity") {
                 None | Some(Value::Null) => None,
                 Some(Value::String(letters)) => Some(identity_of(letters)),
-                Some(_) => return Found::Declined("filters.colorIdentity isn't text"),
+                Some(_) => return Found::Error("filters.colorIdentity must be a string"),
             },
-            Some(_) => return Found::Declined("filters isn't an object"),
+            Some(_) => return Found::Error("filters must be an object"),
         };
+        if c.night_card == Some(true) {
+            return Found::Printings(Vec::new());
+        }
         let start = c.start.map(|s| s.max(0)).unwrap_or(0);
         let count = c.count.map(|n| n.clamp(0, MAX_PAGE)).unwrap_or(DEFAULT_PAGE);
+        if count == 0 {
+            return Found::Printings(Vec::new());
+        }
 
         let text_search = c.search_text.as_deref().is_some_and(|t| !java_trim(t).is_empty())
             && (c.search_names || c.search_types || c.search_rules);
@@ -189,9 +199,6 @@ impl Cards {
             || !c.web_excluded_colors.is_empty()
             || !c.excluded_rarities.is_empty()
             || (mana_value.is_some() && operator.as_deref().is_some_and(|o| o != "eq"));
-        if !refinements && count == 0 {
-            return Found::Declined("a database page of 0");
-        }
 
         if let Some(format) = c.format.as_deref().filter(|f| !f.is_empty()) {
             if self.formats.contains(format) {
@@ -213,15 +220,24 @@ impl Cards {
         }
         let query = match c.query(self) {
             Ok(q) => q,
-            Err(why) => return Found::Declined(why),
+            Err(why) => return Found::Error(why),
         };
 
         let mut rows: Vec<&Row> = self.rows.iter().filter(|r| query.matches(self, r)).collect();
         match c.sort_by.as_deref() {
             Some("name") => rows.sort_by_key(|r| r.name_rank),
-            Some("manaValue") => rows.sort_by_key(|r| (r.mana_value, r.name_rank)),
+            Some("manaValue") | Some("cmc") => rows.sort_by_key(|r| (r.mana_value, r.name_rank)),
             Some("rarity") => rows.sort_by_key(|r| (self.str(r.rarity), r.name_rank)),
-            _ => {}
+            Some("setCode") | Some("expansionSetCode") => {
+                rows.sort_by_key(|r| (self.str(r.set_code), r.card_number_int, r.name_rank));
+            }
+            Some("cardNumber") | Some("cardNumberAsInt") => {
+                rows.sort_by_key(|r| (r.card_number_int, r.name_rank));
+            }
+            Some("color") | Some("colors") => rows.sort_by_key(|r| (r.colors, r.name_rank)),
+            Some("type") | Some("types") => rows.sort_by_key(|r| (self.str(r.types), r.name_rank)),
+            Some(_) => rows.sort_by_key(|r| r.name_rank),
+            None => {}
         }
         if !refinements {
             return Found::Printings(
@@ -239,9 +255,6 @@ impl Cards {
         } else {
             None
         };
-        if text.as_ref().is_some_and(|t| t.tokens.iter().any(|token| token.contains('@'))) {
-            return Found::Declined("a search token with @");
-        }
         let web_colors = normalize(&c.web_colors);
         let excluded_colors = normalize(&c.web_excluded_colors);
         let mut seen_text: HashSet<&str> = HashSet::new();
@@ -304,6 +317,7 @@ struct Criteria {
     various_art: Option<bool>,
     double_faced: Option<bool>,
     modal_double_faced: Option<bool>,
+    night_card: Option<bool>,
     rules: Option<String>,
     black: bool,
     blue: bool,
@@ -384,38 +398,42 @@ impl Criteria {
                 Some(_) => Err("a list field that isn't a list"),
             }
         };
-        let constants = |key: &str, kind: &str| -> Result<Vec<String>, Why> {
-            texts(key)?
-                .into_iter()
-                .map(|name| cards.constant(kind, &name).map(|c| c.text.clone()).ok_or("an unknown enum constant"))
-                .collect()
+        let constants = |key: &str, kind: &str, keep_unknown: bool| -> Result<Vec<String>, Why> {
+            let mut out = Vec::new();
+            for name in texts(key)? {
+                if let Some(c) = cards.constant(kind, &name) {
+                    out.push(c.text.clone());
+                } else if keep_unknown {
+                    let trimmed = name.trim();
+                    if !trimmed.is_empty() {
+                        out.push(trimmed.to_string());
+                    }
+                }
+            }
+            Ok(out)
         };
         // a primitive keeps its default when the JSON has null
         let flag = |key: &str, default: bool| boolean(key).map(|v| v.unwrap_or(default));
-        if o.get("nightCard") != Some(&Value::Bool(false)) && o.contains_key("nightCard") {
-            return Err("nightCard other than false (night faces aren't exported)");
-        }
+        let night_card = boolean("nightCard")?;
         let sort_by = string("sortBy")?;
-        if sort_by.as_deref().is_some_and(|s| !matches!(s, "name" | "manaValue" | "rarity")) {
-            return Err("an unsupported sortBy column");
-        }
         Ok(Criteria {
             name_contains: string("nameContains")?,
             name: string("name")?,
             set_codes: texts("setCodes")?,
             ignore_set_codes: texts("ignoreSetCodes")?,
-            types: constants("types", "CardType")?,
-            not_types: constants("notTypes", "CardType")?,
-            supertypes: constants("supertypes", "SuperType")?,
-            not_supertypes: constants("notSupertypes", "SuperType")?,
-            subtypes: constants("subtypes", "SubType")?,
-            rarities: constants("rarities", "Rarity")?,
-            excluded_rarities: constants("excludedRarities", "Rarity")?,
+            types: constants("types", "CardType", true)?,
+            not_types: constants("notTypes", "CardType", false)?,
+            supertypes: constants("supertypes", "SuperType", true)?,
+            not_supertypes: constants("notSupertypes", "SuperType", false)?,
+            subtypes: constants("subtypes", "SubType", true)?,
+            rarities: constants("rarities", "Rarity", true)?,
+            excluded_rarities: constants("excludedRarities", "Rarity", false)?,
             web_colors: optional_texts("webColors")?,
             web_excluded_colors: optional_texts("webExcludedColors")?,
             various_art: boolean("variousArt")?,
             double_faced: boolean("doubleFaced")?,
             modal_double_faced: boolean("modalDoubleFaced")?,
+            night_card,
             rules: string("rules")?,
             black: flag("black", true)?,
             blue: flag("blue", true)?,
@@ -633,7 +651,18 @@ impl TextPredicate {
         if self.tokens.is_empty() {
             return true;
         }
+        let has_at = self.tokens.iter().any(|t| t.contains('@'));
         let has_all = |text: &str| {
+            if has_at {
+                // Split on internal `@@@` delimiters so tokens with `@` never match across field separators.
+                let segments: Vec<&str> = text.split("@@@").collect();
+                return self.tokens.iter().all(|t| {
+                    segments.iter().any(|seg| {
+                        seg.contains(t.as_str())
+                            || (spaced && seg.contains(", ") && seg.replace(", ", " ").contains(t.as_str()))
+                    })
+                });
+            }
             self.tokens.iter().all(|t| text.contains(t.as_str()))
                 || (spaced && text.contains(", ") && {
                     let spaced = text.replace(", ", " ");
@@ -833,5 +862,89 @@ mod tests {
         assert!(matches_colors(&colors_of(0), &want(&["colorless"]), None));
         assert!(!matches_colors(&card, &want(&["colorless"]), None));
         assert_eq!(identity_of("wu"), WHITE | BLUE);
+    }
+
+    #[test]
+    fn search_handles_exotic_sorts_night_card_page_zero_unknown_enums_and_at_tokens() {
+        let mut text = String::new();
+        let mut put = |s: &str| -> Text {
+            let start = text.len() as u32;
+            text.push_str(s);
+            Text { start, len: s.len() as u32 }
+        };
+        let row1 = Row {
+            printing: 101,
+            name_rank: 2,
+            name: put("Lightning Bolt"),
+            set_code: put("M10"),
+            card_number_int: 146,
+            rarity: put("COMMON"),
+            types: put("INSTANT"),
+            subtypes: put(""),
+            supertypes: put(""),
+            mana_value: 1,
+            colors: RED,
+            identity: RED,
+            various_art: false,
+            double_faced: false,
+            modal_double_faced: false,
+            search_names: put("lightning bolt"),
+            search_rules: put("lightning bolt deals 3 damage to any target.@@@email@example"),
+            search_types: put("instant"),
+        };
+        let row2 = Row {
+            printing: 102,
+            name_rank: 1,
+            name: put("Emeria's Call"),
+            set_code: put("ZNR"),
+            card_number_int: 12,
+            rarity: put("MYTHIC"),
+            types: put("SORCERY"),
+            subtypes: put(""),
+            supertypes: put(""),
+            mana_value: 7,
+            colors: WHITE,
+            identity: WHITE,
+            various_art: false,
+            double_faced: true,
+            modal_double_faced: true,
+            search_names: put("emeria's call"),
+            search_rules: put("create two 4/4 white angel warrior creature tokens."),
+            search_types: put("sorcery"),
+        };
+        let cards = Cards {
+            rows: vec![row1, row2],
+            text,
+            enums: HashMap::from([(
+                "CardType".to_string(),
+                vec![
+                    ("INSTANT".into(), Constant { text: "INSTANT".into(), include_in_search: true }),
+                    ("SORCERY".into(), Constant { text: "SORCERY".into(), include_in_search: true }),
+                ],
+            )]),
+            formats: HashSet::new(),
+            format_sets: HashMap::new(),
+        };
+
+        // Non-name sort (setCode / cardNumber)
+        assert_eq!(cards.search(&serde_json::json!({"sortBy": "cardNumber"}), None), Found::Printings(vec![102, 101]));
+        assert_eq!(cards.search(&serde_json::json!({"sortBy": "setCode"}), None), Found::Printings(vec![101, 102]));
+        // modalDoubleFaced
+        assert_eq!(cards.search(&serde_json::json!({"modalDoubleFaced": true}), None), Found::Printings(vec![102]));
+        // nightCard = true returns empty (not declined)
+        assert_eq!(cards.search(&serde_json::json!({"nightCard": true}), None), Found::Printings(vec![]));
+        // page count 0 returns empty (not declined)
+        assert_eq!(cards.search(&serde_json::json!({"count": 0}), None), Found::Printings(vec![]));
+        // unknown enum does not decline
+        assert_eq!(cards.search(&serde_json::json!({"types": ["NONEXISTENT"]}), None), Found::Printings(vec![]));
+        // `@` search token matches inside segment without crossing `@@@`
+        assert_eq!(
+            cards.search(&serde_json::json!({"searchText": "email@example", "searchRules": true}), None),
+            Found::Printings(vec![101])
+        );
+        assert_eq!(
+            cards.search(&serde_json::json!({"searchText": "@@@", "searchRules": true}), None),
+            Found::Printings(vec![])
+        );
     }
 }

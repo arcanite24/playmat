@@ -11,6 +11,7 @@ pub mod admin;
 pub mod admin_live;
 pub mod capsules;
 pub mod career;
+pub mod career_content;
 pub mod career_modes;
 pub mod catalog;
 pub mod deckimport;
@@ -83,6 +84,10 @@ pub struct Platform {
     pub career_modes: Option<Arc<career_modes::CareerModesManager>>,
     /// Live Admin moderation, broadcast, stats, updater, self-play, and test helpers (Stage 3C)
     pub admin_live: Option<Arc<admin_live::AdminLiveManager>>,
+    /// Host runtime (AI game simulation and live board puzzle export), wired by `playmat-gateway`.
+    host_runtime: RwLock<Option<Arc<dyn solo::HostRuntime>>>,
+    /// Active bot-vs-bot tournament pairings being simulated in background tasks.
+    bot_matches_in_flight: Arc<Mutex<std::collections::HashSet<String>>>,
 }
 
 impl Platform {
@@ -134,6 +139,24 @@ impl Platform {
         if let (Some(lad), Some(cm)) = (&ladder, &career_modes) {
             lad.set_career(cm.pool().clone());
         }
+        if let Some(s) = &solo {
+            let packs_dir = s.packs_dir().to_path_buf();
+            if let Some(cm) = &career_modes {
+                cm.set_packs_dir(packs_dir.clone());
+                let cm_clone = cm.clone();
+                s.add_content_reload_hook(Arc::new(move || cm_clone.reload_content()));
+            }
+            if let Some(adm) = &admin {
+                if let Some(views) = adm.career_views() {
+                    views.set_packs_dir(packs_dir);
+                    let views_clone = views.clone();
+                    s.add_content_reload_hook(Arc::new(move || {
+                        views_clone.reload();
+                        Vec::new()
+                    }));
+                }
+            }
+        }
         Arc::new(Platform {
             catalog_path: catalog,
             catalog: RwLock::new(None),
@@ -149,7 +172,16 @@ impl Platform {
             ladder,
             career_modes,
             admin_live,
+            host_runtime: RwLock::new(None),
+            bot_matches_in_flight: Arc::new(Mutex::new(std::collections::HashSet::new())),
         })
+    }
+
+    pub fn set_host_runtime(&self, runtime: Arc<dyn solo::HostRuntime>) {
+        *self.host_runtime.write().unwrap() = Some(runtime.clone());
+        if let Some(solo) = &self.solo {
+            solo.set_host_runtime(runtime);
+        }
     }
 
     pub fn catalog(&self) -> Option<Arc<Catalog>> {
@@ -158,106 +190,17 @@ impl Platform {
 
     /// Drains queued `EventManager` callbacks, forwarding tournament/draft events to `SessionManager`
     /// and launching real `LobbyManager` tables for active `TOURNAMENT_PAIRING` matches.
+    /// Bot-vs-bot pairings are simulated with `playmat-ai` when a `HostRuntime` is registered.
     /// Returns `(table_id, game_id)` for every hosted tournament pairing launched.
     pub fn flush_event_callbacks(&self) -> Vec<(String, String)> {
-        let mut launched = Vec::new();
-        for _ in 0..16 {
-            let callbacks = self.events.drain_callbacks();
-            if callbacks.is_empty() {
-                break;
-            }
-            for cb in callbacks {
-                if cb.method == "TOURNAMENT_PAIRING" {
-                    let data = &cb.data;
-                    let tid = data["tournamentId"].as_str().unwrap_or(&cb.object_id);
-                    let match_id = data["matchId"].as_str().unwrap_or("");
-                    if match_id.is_empty() || !self.events.is_pairing_open(tid, match_id) {
-                        continue;
-                    }
-                    let tname = data["tournamentName"].as_str().unwrap_or("Tournament");
-                    let round = data["round"].as_u64().unwrap_or(1);
-                    let wins_needed = data["winsNeeded"].as_u64().unwrap_or(2).clamp(1, 5);
-                    let limited = data["limited"].as_bool().unwrap_or(false);
-                    let p1 = &data["player1"];
-                    let p2 = &data["player2"];
-                    let p1_name = p1["name"].as_str().unwrap_or("Player 1").to_string();
-                    let p2_name = p2["name"].as_str().unwrap_or("Player 2").to_string();
-                    let p1_human = p1["human"].as_bool().unwrap_or(false);
-                    let p2_human = p2["human"].as_bool().unwrap_or(false);
-                    let p1_skill = p1["skill"].as_i64().unwrap_or(5);
-                    let p2_skill = p2["skill"].as_i64().unwrap_or(5);
-                    let p1_deck = p1["deck"].clone();
-                    let p2_deck = p2["deck"].clone();
-
-                    if p1_human || p2_human {
-                        if let Some(lobby) = &self.lobby {
-                            let owner = if p1_human { p1_name.clone() } else { p2_name.clone() };
-                            let table_name = format!("{tname} R{round}: {p1_name} vs {p2_name}");
-                            let deck_type = if limited { "Limited" } else { "Constructed - Freeform" };
-                            let options = serde_json::json!({
-                                "tournamentId": tid,
-                                "tournamentMatchId": match_id,
-                                "matchId": match_id,
-                                "winsNeeded": wins_needed,
-                                "limited": limited,
-                                "rollbackTurnsAllowed": false,
-                            });
-                            let seats = vec![
-                                lobby::SeatLaunch {
-                                    name: p1_name,
-                                    player_type: if p1_human { "HUMAN".into() } else { "COMPUTER_MAD".into() },
-                                    skill: p1_skill,
-                                    deck: p1_deck,
-                                },
-                                lobby::SeatLaunch {
-                                    name: p2_name,
-                                    player_type: if p2_human { "HUMAN".into() } else { "COMPUTER_MAD".into() },
-                                    skill: p2_skill,
-                                    deck: p2_deck,
-                                },
-                            ];
-                            match lobby.create_and_start_match(
-                                &owner,
-                                &table_name,
-                                "Two Player Duel",
-                                deck_type,
-                                options,
-                                seats,
-                            ) {
-                                Ok(ids) => launched.push(ids),
-                                Err(e) => warn!("Tournament pairing {match_id} could not start: {e}"),
-                            }
-                        }
-                    } else {
-                        // Bot-vs-bot pairing: resolve deterministically so the round can advance
-                        let p1_id = p1["playerId"].as_str().unwrap_or("");
-                        let p2_id = p2["playerId"].as_str().unwrap_or("");
-                        let hash = match_id.bytes().fold(0u64, |acc, b| acc.wrapping_mul(31).wrapping_add(b as u64));
-                        let (winner, w1, w2) = if hash.is_multiple_of(2) {
-                            (p1_id, wins_needed as i32, 0)
-                        } else {
-                            (p2_id, 0, wins_needed as i32)
-                        };
-                        self.events.record_match_result(Some(tid), match_id, Some(winner), w1, w2);
-                    }
-                    continue;
-                }
-                if let Some(sessions) = &self.sessions {
-                    let event = serde_json::json!({
-                        "method": cb.method,
-                        "objectId": cb.object_id,
-                        "data": cb.data,
-                    });
-                    match cb.user.as_deref() {
-                        Some(user) => {
-                            let _ = sessions.push_to_user(user, event);
-                        }
-                        None => sessions.broadcast(event),
-                    }
-                }
-            }
-        }
-        launched
+        let rt = self.host_runtime.read().unwrap().clone();
+        flush_event_callbacks_inner(
+            &self.events,
+            self.sessions.as_ref(),
+            self.lobby.as_ref(),
+            rt.as_ref(),
+            &self.bot_matches_in_flight,
+        )
     }
 
     async fn catalog_meta_call(&self, method: &str) -> Outcome {
@@ -618,9 +561,11 @@ impl Handlers for Platform {
         match request.method.as_str() {
             "deckImportSources" => return Outcome::Result(self.imports.sources()),
             "deckImportFromUrl" => {
-                // a session call: before login, Java says so
-                let (Some(_), Some(Value::String(link))) = (&caller.user, request.params.first()) else {
-                    return Outcome::Declined;
+                if caller.user.is_none() {
+                    return Outcome::error(playmat_protocol::jsonrpc::NOT_AUTHORIZED, "Not connected. Log in first");
+                }
+                let Some(Value::String(link)) = request.params.first() else {
+                    return Outcome::error(INVALID_PARAMS, "Parameter 1 (url) must be a string");
                 };
                 return self.imports.import(link, &caller.connection.to_string()).await;
             }
@@ -643,15 +588,13 @@ impl Handlers for Platform {
                 catalog.lookup(&entries).await.map(Value::Array)
             }
             "deckValidate" => {
-                // `call.string(0)`, `call.object(1, DeckCardLists.class)`: anything unusual is left to Java's messages
                 let (Some(Value::String(deck_type)), Some(deck @ Value::Object(_))) =
                     (request.params.first(), request.params.get(1))
                 else {
-                    return Outcome::Declined;
+                    return Outcome::error(INVALID_PARAMS, "deckValidate requires (deckType: string, deck: object)");
                 };
                 match catalog.validate(deck_type, deck).await {
-                    Ok(Ok(Some(result))) => Ok(result),
-                    Ok(Ok(None)) => return Outcome::Declined,
+                    Ok(Ok(result)) => Ok(result),
                     Ok(Err(message)) => return Outcome::error(INVALID_PARAMS, message),
                     Err(e) => Err(e),
                 }
@@ -665,8 +608,9 @@ impl Handlers for Platform {
                     Some(criteria) => criteria,
                 };
                 match catalog.search(criteria, request.params.get(1)).await {
-                    Ok(None) => return Outcome::Declined,
-                    other => other.map(|views| Value::Array(views.unwrap_or_default())),
+                    Ok(Ok(views)) => Ok(Value::Array(views)),
+                    Ok(Err(message)) => return Outcome::error(INVALID_PARAMS, message),
+                    Err(e) => Err(e),
                 }
             }
             _ => return Outcome::error(playmat_protocol::jsonrpc::METHOD_NOT_FOUND, "Not a platform method"),
@@ -693,6 +637,271 @@ impl Handlers for Platform {
             _ => self.call(caller, request).await,
         }
     }
+}
+
+fn default_tournament_bot_deck(seat_idx: usize) -> Vec<String> {
+    let mut cards = Vec::with_capacity(60);
+    let push_n = |out: &mut Vec<String>, name: &str, count: usize| {
+        for _ in 0..count {
+            out.push(name.to_string());
+        }
+    };
+    if seat_idx % 2 == 0 {
+        push_n(&mut cards, "Mountain", 24);
+        push_n(&mut cards, "Raging Goblin", 4);
+        push_n(&mut cards, "Goblin Piker", 4);
+        push_n(&mut cards, "Monastery Swiftspear", 4);
+        push_n(&mut cards, "Hill Giant", 4);
+        push_n(&mut cards, "Shivan Dragon", 4);
+        push_n(&mut cards, "Lightning Bolt", 4);
+        push_n(&mut cards, "Shock", 4);
+        push_n(&mut cards, "Lava Spike", 4);
+        push_n(&mut cards, "Searing Spear", 4);
+    } else {
+        push_n(&mut cards, "Forest", 24);
+        push_n(&mut cards, "Llanowar Elves", 4);
+        push_n(&mut cards, "Elvish Mystic", 4);
+        push_n(&mut cards, "Grizzly Bears", 4);
+        push_n(&mut cards, "Leatherback Baloth", 4);
+        push_n(&mut cards, "Giant Growth", 4);
+        push_n(&mut cards, "Rampant Growth", 4);
+        push_n(&mut cards, "Craw Wurm", 4);
+        push_n(&mut cards, "Elvish Visionary", 4);
+        push_n(&mut cards, "Overrun", 4);
+    }
+    cards
+}
+
+fn run_bot_tournament_match(
+    rt: &dyn solo::HostRuntime,
+    p1_seat: solo::SimSeat,
+    p2_seat: solo::SimSeat,
+    wins_needed: i32,
+    base_seed: i64,
+) -> (Option<usize>, i32, i32) {
+    let max_games = (wins_needed.max(1) * 3 + 2) as usize;
+    let mut w1 = 0i32;
+    let mut w2 = 0i32;
+    let mut life1 = 0i64;
+    let mut life2 = 0i64;
+    for g in 0..max_games {
+        if w1 >= wins_needed || w2 >= wins_needed {
+            break;
+        }
+        let req = solo::SimGameRequest {
+            game_type: "Two Player Duel".into(),
+            seats: vec![p1_seat.clone(), p2_seat.clone()],
+            seed: base_seed.wrapping_add(g as i64),
+            max_turns: 40,
+        };
+        let res = rt.simulate_game(req, Arc::new(std::sync::atomic::AtomicBool::new(false)));
+        if res.error.is_none() {
+            life1 += i64::from(res.life_by_seat.first().copied().unwrap_or(0));
+            life2 += i64::from(res.life_by_seat.get(1).copied().unwrap_or(0));
+            match res.winner {
+                Some(0) => w1 += 1,
+                Some(1) => w2 += 1,
+                _ => {}
+            }
+        }
+    }
+    let winner = if w1 > w2 {
+        Some(0)
+    } else if w2 > w1 {
+        Some(1)
+    } else if life1 > life2 {
+        Some(0)
+    } else if life2 > life1 {
+        Some(1)
+    } else {
+        None
+    };
+    (winner, w1, w2)
+}
+
+fn flush_event_callbacks_inner(
+    events: &Arc<event::EventManager>,
+    sessions: Option<&Arc<session::SessionManager>>,
+    lobby: Option<&Arc<lobby::LobbyManager>>,
+    host_runtime: Option<&Arc<dyn solo::HostRuntime>>,
+    bot_matches_in_flight: &Arc<Mutex<std::collections::HashSet<String>>>,
+) -> Vec<(String, String)> {
+    let mut launched = Vec::new();
+    for _ in 0..16 {
+        let callbacks = events.drain_callbacks();
+        if callbacks.is_empty() {
+            break;
+        }
+        for cb in callbacks {
+            if cb.method == "TOURNAMENT_PAIRING" {
+                let data = &cb.data;
+                let tid = data["tournamentId"].as_str().unwrap_or(&cb.object_id);
+                let match_id = data["matchId"].as_str().unwrap_or("");
+                if match_id.is_empty() || !events.is_pairing_open(tid, match_id) {
+                    continue;
+                }
+                let tname = data["tournamentName"].as_str().unwrap_or("Tournament");
+                let round = data["round"].as_u64().unwrap_or(1);
+                let wins_needed = data["winsNeeded"].as_u64().unwrap_or(2).clamp(1, 5);
+                let limited = data["limited"].as_bool().unwrap_or(false);
+                let p1 = &data["player1"];
+                let p2 = &data["player2"];
+                let p1_name = p1["name"].as_str().unwrap_or("Player 1").to_string();
+                let p2_name = p2["name"].as_str().unwrap_or("Player 2").to_string();
+                let p1_human = p1["human"].as_bool().unwrap_or(false);
+                let p2_human = p2["human"].as_bool().unwrap_or(false);
+                let p1_skill = p1["skill"].as_i64().unwrap_or(5);
+                let p2_skill = p2["skill"].as_i64().unwrap_or(5);
+                let p1_deck = p1["deck"].clone();
+                let p2_deck = p2["deck"].clone();
+
+                if p1_human || p2_human {
+                    if let Some(lobby) = lobby {
+                        let owner = if p1_human { p1_name.clone() } else { p2_name.clone() };
+                        let table_name = format!("{tname} R{round}: {p1_name} vs {p2_name}");
+                        let deck_type = if limited { "Limited" } else { "Constructed - Freeform" };
+                        let options = serde_json::json!({
+                            "tournamentId": tid,
+                            "tournamentMatchId": match_id,
+                            "matchId": match_id,
+                            "winsNeeded": wins_needed,
+                            "limited": limited,
+                            "rollbackTurnsAllowed": false,
+                        });
+                        let seats = vec![
+                            lobby::SeatLaunch {
+                                name: p1_name,
+                                player_type: if p1_human { "HUMAN".into() } else { "COMPUTER_MAD".into() },
+                                skill: p1_skill,
+                                deck: p1_deck,
+                            },
+                            lobby::SeatLaunch {
+                                name: p2_name,
+                                player_type: if p2_human { "HUMAN".into() } else { "COMPUTER_MAD".into() },
+                                skill: p2_skill,
+                                deck: p2_deck,
+                            },
+                        ];
+                        match lobby.create_and_start_match(
+                            &owner,
+                            &table_name,
+                            "Two Player Duel",
+                            deck_type,
+                            options,
+                            seats,
+                        ) {
+                            Ok(ids) => launched.push(ids),
+                            Err(e) => warn!("Tournament pairing {match_id} could not start: {e}"),
+                        }
+                    }
+                } else {
+                    let p1_id = p1["playerId"].as_str().unwrap_or("").to_string();
+                    let p2_id = p2["playerId"].as_str().unwrap_or("").to_string();
+                    let base_seed =
+                        match_id.bytes().fold(0u64, |acc, b| acc.wrapping_mul(31).wrapping_add(b as u64)) as i64;
+                    if let Some(rt) = host_runtime {
+                        let key = format!("{tid}:{match_id}");
+                        {
+                            let mut inflight = bot_matches_in_flight.lock().unwrap();
+                            if !inflight.insert(key.clone()) {
+                                continue;
+                            }
+                        }
+                        let (mut d1, c1, s1) = solo::extract_sim_deck(Some(&p1_deck), false);
+                        if d1.is_empty() {
+                            d1 = default_tournament_bot_deck(0);
+                        }
+                        let (mut d2, c2, s2) = solo::extract_sim_deck(Some(&p2_deck), false);
+                        if d2.is_empty() {
+                            d2 = default_tournament_bot_deck(1);
+                        }
+                        let seat1 = solo::SimSeat {
+                            name: p1_name,
+                            deck: d1,
+                            commanders: c1,
+                            sideboard: s1,
+                            skill: p1_skill.clamp(1, 10) as u32,
+                            ai_type: "COMPUTER_MAD".into(),
+                        };
+                        let seat2 = solo::SimSeat {
+                            name: p2_name,
+                            deck: d2,
+                            commanders: c2,
+                            sideboard: s2,
+                            skill: p2_skill.clamp(1, 10) as u32,
+                            ai_type: "COMPUTER_MAD".into(),
+                        };
+                        let rt_owned = rt.clone();
+                        let events_owned = events.clone();
+                        let sessions_owned = sessions.cloned();
+                        let lobby_owned = lobby.cloned();
+                        let inflight_owned = bot_matches_in_flight.clone();
+                        let tid_owned = tid.to_string();
+                        let match_id_owned = match_id.to_string();
+                        let needed = wins_needed as i32;
+                        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+                            handle.spawn(async move {
+                                let rt_sim = rt_owned.clone();
+                                let (winner_idx, w1, w2) = tokio::task::spawn_blocking(move || {
+                                    run_bot_tournament_match(rt_sim.as_ref(), seat1, seat2, needed, base_seed)
+                                })
+                                .await
+                                .unwrap_or((None, 0, 0));
+                                let winner_id = match winner_idx {
+                                    Some(0) => Some(p1_id.as_str()),
+                                    Some(1) => Some(p2_id.as_str()),
+                                    _ => None,
+                                };
+                                events_owned.record_match_result(Some(&tid_owned), &match_id_owned, winner_id, w1, w2);
+                                inflight_owned.lock().unwrap().remove(&key);
+                                flush_event_callbacks_inner(
+                                    &events_owned,
+                                    sessions_owned.as_ref(),
+                                    lobby_owned.as_ref(),
+                                    Some(&rt_owned),
+                                    &inflight_owned,
+                                );
+                            });
+                        } else {
+                            let (winner_idx, w1, w2) =
+                                run_bot_tournament_match(rt_owned.as_ref(), seat1, seat2, needed, base_seed);
+                            let winner_id = match winner_idx {
+                                Some(0) => Some(p1_id.as_str()),
+                                Some(1) => Some(p2_id.as_str()),
+                                _ => None,
+                            };
+                            events.record_match_result(Some(tid), match_id, winner_id, w1, w2);
+                            bot_matches_in_flight.lock().unwrap().remove(&key);
+                        }
+                    } else {
+                        // No HostRuntime attached (isolated playmat-platform unit tests only)
+                        let hash = match_id.bytes().fold(0u64, |acc, b| acc.wrapping_mul(31).wrapping_add(b as u64));
+                        let (winner, w1, w2) = if hash.is_multiple_of(2) {
+                            (p1_id.as_str(), wins_needed as i32, 0)
+                        } else {
+                            (p2_id.as_str(), 0, wins_needed as i32)
+                        };
+                        events.record_match_result(Some(tid), match_id, Some(winner), w1, w2);
+                    }
+                }
+                continue;
+            }
+            if let Some(sessions) = sessions {
+                let event = serde_json::json!({
+                    "method": cb.method,
+                    "objectId": cb.object_id,
+                    "data": cb.data,
+                });
+                match cb.user.as_deref() {
+                    Some(user) => {
+                        let _ = sessions.push_to_user(user, event);
+                    }
+                    None => sessions.broadcast(event),
+                }
+            }
+        }
+    }
+    launched
 }
 
 #[cfg(test)]
@@ -1034,5 +1243,133 @@ mod coverage_tests {
             panic!("expected soloTurns");
         };
         assert_eq!(sturns[0]["turn"], 3);
+    }
+
+    #[tokio::test]
+    async fn bot_vs_bot_tournament_pairings_use_host_runtime_simulation() {
+        use serde_json::json;
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        struct Seat1WinsRuntime {
+            calls: AtomicUsize,
+        }
+
+        impl solo::HostRuntime for Seat1WinsRuntime {
+            fn simulate_game(&self, req: solo::SimGameRequest, _cancelled: Arc<AtomicBool>) -> solo::SimGameResult {
+                self.calls.fetch_add(1, Ordering::Relaxed);
+                assert_eq!(req.seats.len(), 2);
+                assert!(!req.seats[0].deck.is_empty());
+                assert!(!req.seats[1].deck.is_empty());
+                solo::SimGameResult { winner: Some(1), first: 0, turns: 6, life_by_seat: vec![0, 15], error: None }
+            }
+
+            fn export_puzzle(
+                &self,
+                _game_id: &str,
+                _user: &str,
+                _name: Option<&str>,
+                _text: Option<&str>,
+                _objective: Option<&str>,
+            ) -> Result<Value, String> {
+                Err("unused".into())
+            }
+        }
+
+        let sessions = session::SessionManager::in_memory(session::ServerConfig::default()).await.unwrap();
+        let events = event::EventManager::new();
+        let lobby = lobby::LobbyManager::in_memory(sessions.clone(), events.clone()).await.unwrap();
+        let games = game_api::GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = solo::SoloManager::in_memory(sessions.clone(), lobby.clone(), games.clone()).await.unwrap();
+        let platform = Platform::with_services(
+            None,
+            None,
+            None,
+            events.clone(),
+            Some(sessions.clone()),
+            Some(lobby.clone()),
+            Some(games),
+            Some(solo),
+        );
+        let sim = Arc::new(Seat1WinsRuntime { calls: AtomicUsize::new(0) });
+        platform.set_host_runtime(sim.clone());
+
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(1)),
+                    method: "connectUser".into(),
+                    params: vec![json!("Alice"), json!(""), json!("s1")],
+                },
+            )
+            .await;
+
+        let Outcome::Result(tview) = platform
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(2)),
+                    method: "roomCreateTournament".into(),
+                    params: vec![
+                        json!("s1"),
+                        json!(lobby::MAIN_ROOM_ID),
+                        json!({
+                            "name": "Bot Sim Cup",
+                            "tournamentType": "Constructed Swiss",
+                            "numberSeats": 4,
+                            "numberRounds": 2,
+                            "winsNeeded": 2,
+                        }),
+                    ],
+                },
+            )
+            .await
+        else {
+            panic!("expected tournament");
+        };
+        let t_table = tview["tableId"].as_str().unwrap().to_string();
+        for (name, ptype) in
+            [("Alice", "HUMAN"), ("Bot1", "COMPUTER_MAD"), ("Bot2", "COMPUTER_MAD"), ("Bot3", "COMPUTER_MAD")]
+        {
+            platform
+                .call(
+                    &alice,
+                    &Request {
+                        id: Some(json!(3)),
+                        method: "roomJoinTournament".into(),
+                        params: vec![
+                            json!("s1"),
+                            json!(lobby::MAIN_ROOM_ID),
+                            json!(t_table),
+                            json!(name),
+                            json!(ptype),
+                            json!(5),
+                        ],
+                    },
+                )
+                .await;
+        }
+        platform
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(4)),
+                    method: "tournamentStart".into(),
+                    params: vec![json!("s1"), json!(lobby::MAIN_ROOM_ID), json!(t_table)],
+                },
+            )
+            .await;
+
+        // Wait for the background best-of-3 bot-vs-bot simulation (2 wins needed -> 2 simulated games)
+        for _ in 0..50 {
+            if sim.calls.load(Ordering::Relaxed) >= 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(sim.calls.load(Ordering::Relaxed), 2);
     }
 }
