@@ -2475,6 +2475,7 @@ Bishop's Soldier
 Bismuth Mindrender
 Bison Whistle
 Bite Down
+Bite Down on Crime
 Bite of the Black Rose
 Biting Rain
 Biting Tether
@@ -4020,6 +4021,7 @@ Catacomb Sifter
 Catacomb Slug
 Catalog
 Catalyst Elemental
+Catalyst Stone
 Catapult Fodder
 Catapult Master
 Catapult Squad
@@ -4295,6 +4297,7 @@ Chandra, Bold Pyromancer
 Chandra, Chill of Compliance
 Chandra, Dressed to Kill
 Chandra, Fire of Kaladesh
+Chandra, Flame's Catalyst
 Chandra, Flame's Fury
 Chandra, Flamecaller
 Chandra, Flameshaper
@@ -8774,6 +8777,7 @@ Eyes of the Watcher
 Eyes of the Wisent
 Eyetwitch
 Ezekiel Sims, Spider-Totem
+Ezio Auditore da Firenze
 Ezio, Blade of Vengeance
 Ezio, Brash Novice
 Ezrim, Agency Chief
@@ -11129,6 +11133,7 @@ Goblin Replica
 Goblin Researcher
 Goblin Rimerunner
 Goblin Ringleader
+Goblin Rock Sled
 Goblin Roughrider
 Goblin Ruinblaster
 Goblin Sappers
@@ -13559,6 +13564,7 @@ Interdisciplinary Studies
 Interface Ace
 Interjection
 Intermediate Chirography
+Interplanar Beacon
 Interpret the Signs
 Interrogation
 Interstellar Effigy
@@ -13888,6 +13894,7 @@ Jace, the Living Guildpact
 Jace, the Mind Sculptor
 Jace, the Perfected Mind
 Jack of Hearts, Volatile Hero
+Jack-o'-Lantern
 Jackal Familiar
 Jackal Pup
 Jackal, Genius Geneticist
@@ -15845,6 +15852,7 @@ Lorehold Excavation
 Lorehold Pledgemage
 Lorehold, the Historian
 Lorescale Coatl
+Loreseeker's Stone
 Lorien Revealed
 Lorthos, the Tidemaker
 Los Diablos Missile Base
@@ -16325,6 +16333,7 @@ Manabond
 Manacles of Decay
 Manaforce Mace
 Manaforge Cinder
+Manaform Hellkite
 Managorger Hydra
 Manakin
 Manalith
@@ -16975,6 +16984,7 @@ Migratory Route
 Mijae Djinn
 Mikaeus, the Lunarch
 Mikaeus, the Unhallowed
+Mikey & Don, Party Planners
 Mikey & Leo, Chaos & Order
 Mikokoro, Center of the Sea
 Mila, Crafty Companion
@@ -17401,6 +17411,7 @@ Molten Collapse
 Molten Disaster
 Molten Duplication
 Molten Echoes
+Molten Exhale
 Molten Firebird
 Molten Frame
 Molten Gatekeeper
@@ -18458,12 +18469,14 @@ Noose Constrictor
 Noosegraf Mob
 Nori, Teller of Tales
 Norika Yamazaki, the Poet
+Norin the Wary
 Norin, Swift Survivalist
 Norn's Annex
 Norn's Choirmaster
 Norn's Decree
 Norn's Inquisitor
 Norn's Wellspring
+Norritt
 North Pole Gates
 North Pole Patrol
 North Wind Avatar
@@ -21407,6 +21420,7 @@ Reed Richards, Smartest Man
 Reef Pirates
 Reef Roads
 Reef Shaman
+Reef Worm
 Reenact the Crime
 Referee Squad
 Reflect Damage
@@ -23352,6 +23366,7 @@ Security Blockade
 Security Bypass
 Security Detail
 Security Droid
+Security Rhox
 Sedge Scorpion
 Sedge Sliver
 Sedge Troll
@@ -26693,6 +26708,7 @@ Sylvok Lifestaff
 Sylvok Replica
 Symbiosis
 Symbiote Spawn
+Symbiote Spider-Man
 Symbiotic Beast
 Symbiotic Deployment
 Symbiotic Elf
@@ -27655,6 +27671,7 @@ The Witch's Vanity
 The Wondrous Wasp
 The World Spell
 The World Tree
+The Wretched
 Theater of Horrors
 Theft of Dreams
 Their Name Is Death
@@ -30002,6 +30019,7 @@ Void Beckoner
 Void Extrapolator
 Void Grafter
 Void Helix
+Void Maw
 Void Mirror
 Void Rend
 Void Shatter
@@ -30324,6 +30342,7 @@ War Cadence
 War Chariot
 War Dance
 War Effort
+War Elemental
 War Elephant
 War Falcon
 War Flare
