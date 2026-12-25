@@ -7453,9 +7453,9 @@ class Translator:
             return {'class': 'LiquidFireEffect'}
         if cls == 'SearchLibraryPutInHandOrOnBattlefieldEffect' and len(args) == 3 \
                 and re.fullmatch(r'"([^"]+)"', args[2].strip()):
-            tgt = self.target(args[0].strip())
+            filt, _, _ = self.library_target(args[0].strip())
             return {'class': 'SearchLibraryHandOrNamedToBattlefieldEffect',
-                    'filter': tgt.get('filter', []),
+                    'filter': filt,
                     'reveal': args[1].strip() != 'false',
                     'named': args[2].strip()[1:-1]}
         if cls == 'NazahnTapEffect' and not args:

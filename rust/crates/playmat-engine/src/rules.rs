@@ -9983,6 +9983,19 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 top.x = n;
             }
         }
+        if let CostDef::ChooseNumberAdditionalCost { min, max } = c {
+            let q = Query::Amount { min: *min, max: *max };
+            let n = loop {
+                match ask(game, d, seat, &q) {
+                    Answer::Int(n) if (*min..=*max).contains(&n) => break n,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
+            };
+            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+                top.x = n;
+            }
+        }
     }
     // a fused split card: both halves' mana is paid as the card's spell ability is activated, before the halves'
     // targets (`Spell.activate`)
@@ -15535,19 +15548,7 @@ fn pay_cost_att(
             tap(game, a);
             tap(game, b);
         }
-        CostDef::ChooseNumberAdditionalCost { min, max } => {
-            let q = Query::Amount { min: *min, max: *max };
-            let chosen = loop {
-                match ask(game, d, seat, &q) {
-                    Answer::Int(n) if n >= *min && n <= *max => break n,
-                    Answer::Stop => return false,
-                    _ => {}
-                }
-            };
-            if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
-                top.x = chosen;
-            }
-        }
+        CostDef::ChooseNumberAdditionalCost { .. } => {}
         CostDef::BackFromTheBrinkCost => {
             let gy: Vec<ObjId> =
                 game.player(seat).graveyard.iter().copied().filter(|&c| game.has_type(c, CardType::Creature)).collect();
@@ -37390,7 +37391,7 @@ fn apply_each_effect(
                 }
             }
             EffectDef::PreventAllFromChosenSourceToSecondTargetEffect => {
-                if let Some(tg) = legal_target(1) {
+                if let Some(tg) = legal_target(1).or(target) {
                     let sources: Vec<ObjId> = game
                         .battlefield
                         .iter()
