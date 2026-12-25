@@ -740,6 +740,7 @@ Anaconda
 Anafenza, Kin-Tree Spirit
 Anafenza, Unyielding Lineage
 Anafenza, the Foremost
+Anakin Skywalker
 Analyze the Pollen
 Anara, Wolvid Familiar
 Anarchist
@@ -787,6 +788,7 @@ Ancient Grudge
 Ancient Hellkite
 Ancient Holocron
 Ancient Hydra
+Ancient Imperiosaur
 Ancient Kavu
 Ancient Lumberknot
 Ancient Ooze
@@ -2022,6 +2024,7 @@ Barrin's Unmaking
 Barrin, Master Wizard
 Barrin, Tolarian Archmage
 Barroom Brawl
+Barrow Ghoul
 Barrow Naughty
 Barrow Witches
 Barrow-Blade
@@ -2732,6 +2735,7 @@ Blood Servitor
 Blood Spatter Analysis
 Blood Speaker
 Blood Tithe
+Blood Tyrant
 Blood Vassal
 Blood for Bones
 Blood of the Martyr
@@ -6330,6 +6334,7 @@ Defiant Salvager
 Defiant Stand
 Defiant Strike
 Defiant Survivor
+Defiant Vanguard
 Defibrillating Current
 Defile
 Defiled Crypt // Cadaver Lab
@@ -6970,6 +6975,7 @@ Donatello, Way with Machines
 Donatello, the Brains
 Dong Zhou, the Tyrant
 Donna Noble
+Donnie & April, Adorkable Duo
 Doom Blade
 Doom Foretold
 Doom Reigns Supreme
@@ -7049,6 +7055,7 @@ Dr. Joseph M'Benga
 Dr. Julius Jumblemorph
 Dr. Madison Li
 Dr. Pulaski, Cynical Clinician
+Drach'Nyen
 Dracogenesis
 Draconautics Engineer
 Draconian Cylix
@@ -7152,6 +7159,7 @@ Dragonstorm Globe
 Dragonwing Glider
 Dragoon's Lance
 Dragoon's Wyvern
+Drain Life
 Drain Power
 Drain the Well
 Draining Whelk
@@ -7373,6 +7381,7 @@ Drudge Reavers
 Drudge Sentinel
 Drudge Skeletons
 Drudge Spell
+Druid Class
 Druid Lyrist
 Druid of Horns
 Druid of Purification
@@ -7820,6 +7829,7 @@ Elemental Summoning
 Elemental Teachings
 Elemental Uprising
 Elementalist Adept
+Elementalist's Palette
 Elena, Turk Recruit
 Elenda and Azor
 Elenda's Hierophant
@@ -8434,6 +8444,7 @@ Evacuation
 Evanescent Intellect
 Evangel of Heliod
 Evangel of Synthesis
+Evangelize
 Evaporate
 Evasive Action
 Evasive Maneuvers
@@ -10561,6 +10572,7 @@ Gideon's Resolve
 Gideon's Sacrifice
 Gideon's Triumph
 Gideon, Ally of Zendikar
+Gideon, Champion of Justice
 Gideon, Martial Paragon
 Gideon, the Oathsworn
 Gift of Compleation
@@ -10956,6 +10968,7 @@ Goblin Instigator
 Goblin Javelineer
 Goblin Kaboomist
 Goblin King
+Goblin Kites
 Goblin Lackey
 Goblin Legionnaire
 Goblin Locksmith
@@ -12415,6 +12428,7 @@ Hinterland Harbor
 Hinterland Hermit
 Hinterland Logger
 Hinterland Sanctifier
+Hipparion
 Hippo-Cows
 Hire a Crew
 Hired Blade
@@ -13023,6 +13037,7 @@ Immortal Coil
 Immortal Obligation
 Immortal Phoenix
 Immortal Servitude
+Immortus, Master of Eternity
 Immovable Rod
 Imodane's Recruiter
 Imoen, Mystic Trickster
@@ -15216,6 +15231,7 @@ Leyline of Abundance
 Leyline of Anticipation
 Leyline of Combustion
 Leyline of Hope
+Leyline of Lifeforce
 Leyline of Lightning
 Leyline of Mutation
 Leyline of Resonance
@@ -15464,6 +15480,7 @@ Living Destiny
 Living End
 Living History
 Living Hive
+Living Inferno
 Living Lands
 Living Laser
 Living Lectern
@@ -18873,6 +18890,7 @@ Oust
 Out Cold
 Out of Air
 Out of Bounds
+Out of Time
 Out of the Way
 Outbreak
 Outcaster Greenblade
@@ -18929,6 +18947,7 @@ Overlord of the Boilerbilges
 Overlord of the Floodpits
 Overlord of the Hauntwoods
 Overlord of the Mistmoors
+Overmaster
 Overpowering Attack
 Overprotect
 Overrule
@@ -21885,6 +21904,7 @@ Roil Spout
 Roil's Retribution
 Roiling Canopy
 Roiling Dragonstorm
+Roiling Horror
 Roiling Regrowth
 Roiling Terrain
 Roiling Vortex
@@ -21971,6 +21991,7 @@ Rope
 Rorix Bladewing
 Rory Williams
 Rosa, Resolute White Mage
+Rose Noble
 Rose Room Treasurer
 Rose Tyler
 Rose, Cutthroat Raider
@@ -22958,6 +22979,7 @@ Sealed Fate
 Sealock Monster
 Seam Rip
 Seance
+Seance Board
 Sear
 Search Party Captain
 Search Warrant
@@ -23389,6 +23411,7 @@ Shadowspear
 Shadowstorm
 Shadowstorm Vizier
 Shadowy Backstreet
+Shadrix Silverquill
 Shady Informant
 Shady Traveler
 Shagrat, Loot Bearer
@@ -26113,6 +26136,7 @@ Supportive Parents
 Suppress
 Suppression Bonds
 Suppression Field
+Suppression Ray
 Suppressor Skyguard
 Supreme Exemplar
 Supreme Inquisitor
@@ -26593,6 +26617,8 @@ Taste of Blood
 Taste of Death
 Taster of Wares
 Tataru Taru
+Tato Farmer
+Tatsumasa, the Dragon's Fang
 Tatsunari, Toad Rider
 Tattered Apparition
 Tattered Drake
@@ -26785,6 +26811,7 @@ Tempted by the Oriq
 Tempting Contract
 Tempting Licid
 Tempting Witch
+Tempting Wurm
 Temur Ascendancy
 Temur Banner
 Temur Battle Rage
@@ -26853,6 +26880,7 @@ Terra Eternal
 Terra Ravager
 Terra Stomper
 Terra, Herald of Hope
+Terra, Magical Adept
 Terraformer
 Terrain Elemental
 Terrain Generator
@@ -27267,6 +27295,7 @@ The Weatherseed Treaty
 The Wedding of River Song
 The Whizzer, Classic Speedster
 The Wind Crystal
+The Wise Mothman
 The Witch's Vanity
 The Wondrous Wasp
 The World Spell
@@ -29291,6 +29320,7 @@ Vexing Scuttler
 Vexing Shusher
 Vexing Sphinx
 Vexis
+Vhal, Candlekeep Researcher
 Vhati il-Dal
 Vial Smasher the Fierce
 Vial Smasher, Gleeful Grenadier
@@ -30520,6 +30550,7 @@ Winnowing
 Winota, Joiner of Forces
 Winter Blast
 Winter Eladrin
+Winter Moon
 Winter Orb
 Winter Sky
 Winter Soldier, Bucky Barnes
