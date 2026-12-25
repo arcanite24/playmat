@@ -1995,7 +1995,7 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'CataclysmicProspectingWatcher', 'BatColonyWatcher', 'JandorsRingWatcher',
                  'JabarisInfluenceWatcher', 'EldaConjurerofSpectacleWatcher', 'CaptainNghathrodWatcher',
                  'GhostOfRamirezDePietroWatcher', 'BoseijuWhoSheltersAllWatcher', 'WookieeMysticWatcher',
-                 'CreatedTokenWatcher'}
+                 'CreatedTokenWatcher', 'StubbornBurrowFiendWatcher', 'BlockedOrBeenBlockedSinceYourLastUpkeepWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -2281,6 +2281,10 @@ class Translator:
             return {'v': 'web_slung_mv'}
         if arg == 'VaziKeenNegotiatorNumberOfTokensCreated.instance':
             return {'v': 'tokens_created_subtype_this_turn', 'subtype': 'Treasure'}
+        if arg == 'ChongAndLilyNomadsValue.instance':
+            return {'v': 'counters_on_permanents', 'counter': 'lore', 'filter': [YOU, {'p': 'subtype', 's': 'Saga'}]}
+        if arg == 'MaesterSeymourValue.instance':
+            return {'v': 'counters_on_permanents', 'counter': '', 'filter': [YOU, dict(CREATURE)]}
         if arg == 'StoneDrakeDynamicValue.instance':
             return {'v': 'controller_spells_cast_this_turn'}
         if arg == 'VishKalBloodArbiterDynamicValue.instance':
@@ -2759,6 +2763,8 @@ class Translator:
             return {'c': 'source_regenerated_this_turn'}
         if arg == 'KeeperOfTheMindCondition.instance':
             return {'c': 'opponent_has_more_cards_in_hand', 'diff': 2}
+        if arg == 'new BlockedOrBeenBlockedSinceYourLastUpkeepCondition()':
+            return {'c': 'source_blocked_or_been_blocked_since_last_upkeep'}
         if arg == 'MonumentToPerfectionCondition.instance':
             return {'c': 'value',
                     'of': {'v': 'different_names', 'filter': [
@@ -2888,6 +2894,8 @@ class Translator:
             found = [YOU, dict(CREATURE), {'p': 'chosen_subtype', 'v': True}]
         if arg == 'new WatchdogFilter()':
             found = [dict(CREATURE), {'p': 'attacking'}, {'p': 'attacking_you'}]
+        if arg == 'ChongAndLilyNomadsValue.getFilter()':
+            found = [YOU, {'p': 'subtype', 's': 'Saga'}]
         if found is None and re.fullmatch(r'FILTER_\w+', name):
             found = static_filters(self.subtypes).get(name)
         if found is None and (m := re.fullmatch(r'new (Filter\w+)\((.*)\)', arg, re.S)):
@@ -4656,6 +4664,10 @@ class Translator:
             return {'class': 'DestroyAllCreaturesGainLifeEffect'}
         if cls == 'BoseijuWhoSheltersAllCantCounterEffect' and not args:
             return {'class': 'InfoEffect'}
+        if cls == 'ElbrusTheBindingBladeEffect' and not args:
+            return {'class': 'UnattachSourceEffect'}
+        if cls == 'RoccoStreetChefEffect' and not args:
+            return {'class': 'RoccoStreetChefEffect'}
         if (e := self.static_continuous(cls, [a.strip() for a in args])) is not None:
             return e
         # "if a permanent dealt damage by {this} would die this turn, exile it instead": a single-target damage spell's
@@ -11232,10 +11244,15 @@ class Translator:
                         condition={'c': 'not', 'x': {'c': 'source_renowned'}})
         # monstrosity N: an activated ability ({X} paid: N is X); "when this becomes monstrous" is a trigger of its own
         if cls == 'MonstrosityAbility' and n in (2, 4) and re.fullmatch(r'"(\{[^"]*\})+"', args[0].strip()) \
-                and (args[1].strip().isdigit() or args[1].strip() == 'Integer.MAX_VALUE') \
+                and (args[1].strip().isdigit() or args[1].strip() in ('Integer.MAX_VALUE', 'MaesterSeymourValue.instance')) \
                 and (n == 2 or args[2].strip() == 'null' or (
                     (adj := re.fullmatch(r'(\w+)\.instance', args[2].strip())) and adj.group(1) in COST_ADJUSTERS)):
-            amount = {'v': 'x'} if args[1].strip() == 'Integer.MAX_VALUE' else int(args[1])
+            if args[1].strip() == 'Integer.MAX_VALUE':
+                amount = {'v': 'x'}
+            elif args[1].strip().isdigit():
+                amount = int(args[1])
+            else:
+                amount = self.amount(args[1].strip())
             costs = [{'class': 'ManaCost', 'cost': args[0].strip()[1:-1]}]
             if n == 4 and args[2].strip() != 'null':
                 costs.append(self.cost_adjuster(re.fullmatch(r'(\w+)\.instance', args[2].strip()).group(1)))
@@ -12828,6 +12845,156 @@ class Translator:
                 'optional': False,
                 'rule': 'Whenever an opponent casts a spell or activates an ability, if mana from a Treasure was spent to cast it or activate it, put a +1/+1 counter on target creature, then draw a card.',
             }
+        if cls == 'WithengarUnboundTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'player_loses'},
+                'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 13}}],
+                'optional': False,
+                'rule': 'Whenever a player loses the game, put thirteen +1/+1 counters on {this}.',
+            }
+        if cls == 'SteelSquirrelTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'die_rolled', 'who': 'you', 'min_result': 5},
+                'effects': [{'class': 'BoostSourceEffect', 'power': {'v': 'x'}, 'toughness': {'v': 'x'}, 'duration': 'EndOfTurn'}],
+                'optional': False,
+                'rule': 'Whenever you roll a 5 or higher on a die, {this} gets +X/+X until end of turn, where X is the result.',
+            }
+        if cls == 'PriorityBoardingTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'die_rolled', 'who': 'you'},
+                'effects': [{'class': 'PriorityBoardingEffect'}],
+                'optional': True,
+                'limit_per_turn': 1,
+                'rule': 'Whenever you roll a die, you may reveal the top card of your library. Do this only once each turn. Whenever you reveal a card with mana value less than the result this way, you may exile it. If you do, you may play it this turn.',
+            }
+        if cls == 'KarazikarTheEyeTyrantSecondTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'opponent_attacks_opponent'},
+                'effects': [
+                    {'class': 'DrawCardSourceControllerEffect', 'amount': 1},
+                    {'class': 'LoseLifeSourceControllerEffect', 'amount': 1},
+                    {'class': 'DrawCardTargetEffect', 'amount': 1},
+                    {'class': 'LoseLifeTargetEffect', 'amount': 1},
+                ],
+                'optional': False,
+                'set_target_pointer_player': True,
+                'rule': 'Whenever an opponent attacks another one of your opponents, you and the attacking player each draw a card and lose 1 life.',
+            }
+        if cls == 'CaptainMarvelShootingStarTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'exiled_from_battlefield', 'filter': [dict(CREATURE), {'p': 'another'}]},
+                'effects': [{'class': 'GainLifeEffect', 'amount': {'v': 'x'}}],
+                'optional': False,
+                'rule': 'Whenever a creature other than {this} is exiled from the battlefield, you gain life equal to its power.',
+            }
+        if cls == 'ScrapTrawlerTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'artifact_dies_to_gy_with_mv'},
+                'effects': [{'class': 'ReturnToHandTargetEffect'}],
+                'targets': [{'class': 'TargetCardInGraveyard', 'filter': [
+                    {'p': 'owner', 'who': 'you'}, type_pred('ARTIFACT'), {'p': 'mana_value_x', 'cmp': 'FEWER_THAN'}]}],
+                'optional': False,
+                'rule': 'Whenever {this} or another artifact you control is put into a graveyard from the battlefield, return to your hand target artifact card in your graveyard with lesser mana value.',
+            }
+        if cls == 'EscapesWithAbility' and n == 2 and args[0].strip().isdigit() \
+                and canonical(args[1].strip()) == 'new PharikasSpawnDelayedTriggeredAbility()':
+            return {
+                'class': 'EscapesWithTriggerAbility', 'java': cls,
+                'counters': int(args[0].strip()),
+                'effects': [{'class': 'SacrificeOpponentsEffect', 'amount': 1, 'filter': [
+                    dict(CREATURE), {'p': 'not', 'x': {'p': 'subtype', 's': 'Gorgon'}}]}],
+                'rule': '{this} escapes with two +1/+1 counters on it. When it enters this way, each opponent sacrifices a non-Gorgon creature.',
+            }
+        if cls == 'StubbornBurrowfiendTriggeredAbility' and n == 1:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'becomes_saddled_source'},
+                'effects': [self.effect(args[0])],
+                'optional': False,
+                'limit_per_turn': 1,
+                'rule': 'Whenever {this} becomes saddled for the first time each turn, ',
+            }
+        if cls == 'NeerdivDeviousDiverTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'cast_or_activate_from_graveyard'},
+                'effects': [
+                    {'class': 'DrawCardSourceControllerEffect', 'amount': 1},
+                    {'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 1}},
+                ],
+                'optional': False,
+                'rule': 'Whenever you cast a spell from your graveyard or activate an ability of a card in your graveyard, draw a card and put a +1/+1 counter on {this}.',
+            }
+        if cls == 'RoccoStreetChefTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'play_or_cast_from_exile'},
+                'effects': [
+                    {'class': 'AddCountersTargetEffect', 'counter': {'name': '+1/+1', 'amount': 1}},
+                    {'class': 'CreateTokenEffect', 'token': token('FoodToken'), 'amount': 1},
+                ],
+                'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE)]}],
+                'optional': False,
+                'rule': 'Whenever a player plays a land from exile or casts a spell from exile, you put a +1/+1 counter on target creature and create a Food token.',
+            }
+        if cls in ('LaquatussChampionEntersBattlefieldTriggeredAbility', 'SoulScourgeEntersBattlefieldTriggeredAbility') and n == 1:
+            amt = 6 if cls.startswith('Laquatus') else 3
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'enters'},
+                'effects': [{'class': 'LoseLifeTargetAndRememberEffect', 'amount': amt}],
+                'optional': False,
+                'rule': f'When {{this}} enters, target player loses {amt} life.',
+            }
+        if cls in ('LaquatussChampionLeavesBattlefieldTriggeredAbility', 'SoulScourgeLeavesBattlefieldTriggeredAbility') and n == 0:
+            amt = 6 if cls.startswith('Laquatus') else 3
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'leaves_battlefield'},
+                'effects': [{'class': 'GainLifeLinkedPlayerEffect', 'amount': amt}],
+                'optional': False,
+                'rule': f'When {{this}} leaves the battlefield, that player gains {amt} life.',
+            }
+        if cls == 'SpiritualFocusTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'discarded_by_opponent_spell_or_ability'},
+                'effects': [
+                    {'class': 'GainLifeEffect', 'amount': 2},
+                    {'class': 'MayDrawCardEffect', 'amount': 1},
+                ],
+                'optional': False,
+                'rule': 'Whenever a spell or ability an opponent controls causes you to discard a card, you gain 2 life and you may draw a card.',
+            }
+        if cls == 'WidespreadPanicTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'library_shuffled_by_controller'},
+                'effects': [{'class': 'PutCardFromHandOnTopTargetPlayerEffect'}],
+                'optional': False,
+                'set_target_pointer_player': True,
+                'rule': 'Whenever a spell or ability causes its controller to shuffle their library, that player puts a card from their hand on top of their library.',
+            }
+        if cls == 'PsychicSurgeryTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'library_shuffled', 'who': 'opponent'},
+                'effects': [{'class': 'PsychicSurgeryEffect'}],
+                'optional': True,
+                'set_target_pointer_player': True,
+                'rule': 'Whenever an opponent shuffles their library, you may look at the top two cards of that library. You may exile one of those cards. Then put the rest on top of that library in any order.',
+            }
+        if cls == 'EmptyShrineKannushiProtectionAbility' and n == 0:
+            return {
+                'class': 'ProtectionFromControlledColorsAbility', 'java': cls,
+                'rule': '{this} has protection from the colors of permanents you control.',
+            }
         if cls == 'CircleOfAfflictionTriggeredAbility' and n == 0:
             return {
                 'class': 'TriggeredAbility', 'java': cls,
@@ -14190,7 +14357,7 @@ class Translator:
             self.vars[var] = {'library_target': self.library_target(expr)}
         elif cls == 'TargetCardInHand' and len(obj[1]) == 1:
             self.vars[var] = {'hand_target': obj[1][0].strip()}
-        elif cls in TARGET_CLASSES or cls in PLAYER_TARGETS or cls in ('TargetPermanentOrPlayer', 'TargetTappedPermanentAsYouCast'):
+        elif cls in TARGET_CLASSES or cls in PLAYER_TARGETS or cls in ('TargetPermanentOrPlayer', 'TargetTappedPermanentAsYouCast', 'TargetSpellOrPermanent'):
             self.vars[var] = self.target(expr)
         else:
             self.vars[var] = self.ability(expr)

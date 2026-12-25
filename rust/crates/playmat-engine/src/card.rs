@@ -2141,6 +2141,20 @@ pub enum Trigger {
     AttachedMentors,
     /// `VaziKeenNegotiatorOpponentCastsOrActivatesTriggeredAbility`: opponent casts a spell or activates an ability using Treasure mana
     OpponentCastsOrActivatesTreasurePaid,
+    /// `KarazikarTheEyeTyrantSecondTriggeredAbility`: an opponent attacks another one of your opponents
+    OpponentAttacksOpponent,
+    /// `ScrapTrawlerTriggeredAbility`: this or another artifact you control dies, setting `x` to its mana value
+    ArtifactDiesToGyWithMv,
+    /// `StubbornBurrowfiendTriggeredAbility`: this permanent becomes saddled
+    BecomesSaddledSource,
+    /// `NeerdivDeviousDiverTriggeredAbility`: you cast a spell from your graveyard or activate an ability of a card in your graveyard
+    CastOrActivateFromGraveyard,
+    /// `RoccoStreetChefTriggeredAbility`: a player plays a land from exile or casts a spell from exile
+    PlayOrCastFromExile,
+    /// `SpiritualFocusTriggeredAbility`: a spell or ability an opponent controls causes you to discard a card
+    DiscardedByOpponentSpellOrAbility,
+    /// `WidespreadPanicTriggeredAbility`: a spell or ability causes its controller to shuffle their library
+    LibraryShuffledByController,
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -2604,6 +2618,8 @@ pub enum Condition {
     OpponentHasMoreCardsInHand {
         diff: usize,
     },
+    /// `BlockedOrBeenBlockedSinceYourLastUpkeepCondition`: source blocked or was blocked since your last upkeep
+    SourceBlockedOrBeenBlockedSinceLastUpkeep,
 }
 
 /// Which objects a filter takes: those every predicate holds for. An empty filter takes everything.
@@ -7650,6 +7666,28 @@ pub enum EffectDef {
     MayCastSourceFromGraveyardEffect,
     /// `AvengeEffect`: destroy all creatures; you gain 1 life for each creature destroyed this way
     DestroyAllCreaturesGainLifeEffect,
+    /// `ElbrusTheBindingBladeEffect`: unattach source permanent
+    UnattachSourceEffect,
+    /// `PriorityBoardingEffect`: reveal top card of library; if MV < X, may exile and play it this turn
+    PriorityBoardingEffect,
+    /// `RoccoStreetChefEffect`: each player exiles top card of library and may play it until your next end step
+    RoccoStreetChefEffect,
+    /// `LaquatussChampion` / `SoulScourge`: target player loses `amount` life (player remembered on source)
+    LoseLifeTargetAndRememberEffect {
+        amount: i32,
+    },
+    /// `LaquatussChampion` / `SoulScourge`: remembered target player gains `amount` life
+    GainLifeLinkedPlayerEffect {
+        amount: i32,
+    },
+    /// `SpiritualFocusDrawCardEffect`: controller may draw `amount` cards
+    MayDrawCardEffect {
+        amount: i32,
+    },
+    /// `WidespreadPanicEffect`: target player puts a card from their hand on top of their library
+    PutCardFromHandOnTopTargetPlayerEffect,
+    /// `PsychicSurgeryEffect`: look at top 2 cards of target player's library, may exile 1, put rest on top in any order
+    PsychicSurgeryEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9209,6 +9247,18 @@ pub enum AbilityDef {
     CantHaveMoreThanCountersSourceAbility {
         counter: String,
         max: i32,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `EscapesWithAbility` with a delayed ETB trigger (Pharika's Spawn)
+    EscapesWithTriggerAbility {
+        counters: i32,
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `EmptyShrineKannushiProtectionAbility`: protection from the colors of permanents you control
+    ProtectionFromControlledColorsAbility {
         #[serde(default)]
         rule: String,
     },

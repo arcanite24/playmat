@@ -505,6 +505,8 @@ pub struct Obj {
     pub web_slung_mv: i32,
     /// extra +1/+1 counters granted when entering from a mana rider (`Wookiee Mystic`)
     pub enter_p1p1: i32,
+    /// Laquatus's Champion / Soul Scourge: target player remembered by ETB trigger for LTB trigger
+    pub linked_player: Option<Seat>,
     /// of it, the mana a snow source made (`ManaPaidSourceWatcher.getSnowPaid`)
     pub snow_spent: u32,
     /// of it, the snow mana spent by color WUBRG (`ManaPaidSourceWatcher.checkSnowColor`)
@@ -773,6 +775,8 @@ pub struct Player {
     pub attacked_players_last_turn: Vec<Seat>,
     /// whether this player was dealt combat damage since their last turn ended (`MarchesaResoluteMonarchWatcher`)
     pub combat_damaged_since_last_turn: bool,
+    /// `BlockedOrBeenBlockedSinceYourLastUpkeepWatcher`: permanents (id, zcc) that blocked or were blocked since this player's last upkeep
+    pub blocked_or_been_blocked_since_upkeep: Vec<(ObjId, u32)>,
     /// lands that entered under their control this turn (`LandfallWatcher`)
     pub lands_entered: u32,
     /// can't cast noncreature spells during this turn (an opponent's Ranger-Captain of Eos)
@@ -3070,6 +3074,7 @@ impl Game {
             cast_greatest_power: 0,
             web_slung_mv: 0,
             enter_p1p1: 0,
+            linked_player: None,
             snow_spent: 0,
             snow_spent_colors: [0; 5],
             entered_turn: 0,
@@ -4049,6 +4054,16 @@ impl Game {
                         };
                         who == chosen
                     })
+            }
+            AbilityDef::ProtectionFromControlledColorsAbility { .. } => {
+                has_prot(a) && {
+                    let you = self.obj(id).controller;
+                    let src_colors = self.colors(source);
+                    !src_colors.is_empty()
+                        && self.battlefield.iter().any(|&b| {
+                            self.obj(b).controller == you && self.colors(b).iter().any(|c| src_colors.contains(c))
+                        })
+                }
             }
             _ => false,
         }) || (!src_colors.is_empty()
@@ -6579,6 +6594,10 @@ impl Game {
                 (0..self.seats())
                     .any(|s| s != you && !self.player(s).lost && self.player(s).hand.len() >= my_hand + *diff)
             }
+            Condition::SourceBlockedOrBeenBlockedSinceLastUpkeep => {
+                let zcc = self.obj(source).zcc;
+                self.player(you).blocked_or_been_blocked_since_upkeep.contains(&(source, zcc))
+            }
             // a permanent that was cast kicked ("when this enters, if it was kicked")
             Condition::Kicked => {
                 self.obj(source).kicked
@@ -8024,6 +8043,8 @@ impl Game {
         if from == Zone::Battlefield && zone == Zone::Graveyard && self.obj(id).counter("oil") > 0 {
             self.watch.oil_died.push(died_controller);
         }
+        let lki_power = if from == Zone::Battlefield { self.power_toughness(id).0 } else { 0 };
+        let lki_mv = self.obj(id).def.mana_value() as i32;
         if from == Zone::Graveyard && zone != Zone::Graveyard && self.has_type(id, CardType::Creature) {
             let owner = self.obj(id).owner;
             self.watch.creature_left_gy.push(owner);
@@ -8134,6 +8155,7 @@ impl Game {
                         || (src != id || *include_self) && g.filter_matches(filter, you, Some(src), id))
                         && (!*only_to_controller_graveyard || g.obj(id).owner == you)
                 }
+                Trigger::ArtifactDiesToGyWithMv => died_controller == you && g.has_type(id, CardType::Artifact),
                 Trigger::PeltCollector => src != id && died_controller == you,
                 Trigger::SyrKonrad => src != id && g.has_type(id, CardType::Creature),
                 Trigger::DiesAttached { .. } => g.obj(src).attached_to.is_some_and(|(a, _)| a == id),
@@ -8917,6 +8939,12 @@ impl Game {
             if t.card != id && self.trigger_of(&t) == Some(&Trigger::DiesAttached { no_card: false }) {
                 t.targets = vec![vec![Target::Obj(id)]];
                 t.target_zcc = vec![vec![self.obj(id).zcc]];
+            }
+            if matches!(self.trigger_of(&t), Some(Trigger::ArtifactDiesToGyWithMv)) {
+                t.x = lki_mv;
+            }
+            if matches!(self.trigger_of(&t), Some(Trigger::ExiledFromBattlefield { .. })) {
+                t.x = lki_power;
             }
             self.pending.push(t);
         }
