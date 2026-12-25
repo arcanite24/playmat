@@ -41936,11 +41936,12 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     }
     game.eot_effects.clear();
     game.delayed_mana_triggers.clear();
+    let objs = &game.objects;
     game.goaded_until_source_leaves.retain(|&(t, tz, src, sz, _)| {
-        game.obj(t).zone == Zone::Battlefield
-            && game.obj(t).zcc == tz
-            && game.obj(src).zone == Zone::Battlefield
-            && game.obj(src).zcc == sz
+        objs[t.0].zone == Zone::Battlefield
+            && objs[t.0].zcc == tz
+            && objs[src.0].zone == Zone::Battlefield
+            && objs[src.0].zcc == sz
     });
     game.blocks_if_able_eot.clear();
     game.color_overrides.retain(|(_, _, _, _, eot)| !*eot);
