@@ -3055,6 +3055,29 @@ impl Game {
                 let name = self.name(id);
                 name.is_empty() || chosen.iter().all(|c| *c == id || self.name(*c) != name)
             }),
+            Pred::AndOr { a, b } => {
+                let ma = self.pred_holds(a, you, source, id);
+                let mb = self.pred_holds(b, you, source, id);
+                if !ma && !mb {
+                    return false;
+                }
+                match self.searching.as_ref().map(|(_, chosen)| chosen.as_slice()) {
+                    None | Some([]) => true,
+                    Some([prev]) if *prev == id => true,
+                    Some([prev]) => {
+                        let pa = self.pred_holds(a, you, source, *prev);
+                        let pb = self.pred_holds(b, you, source, *prev);
+                        if pa && !pb {
+                            mb
+                        } else if pb && !pa {
+                            ma
+                        } else {
+                            true
+                        }
+                    }
+                    Some(_) => false,
+                }
+            }
             Pred::ToGraveyardThisTurn { battlefield } => {
                 o.zone == Zone::Graveyard
                     && self
@@ -3485,6 +3508,12 @@ impl Game {
         }) || self.obj(id).def.abilities.iter().chain(granted.iter()).any(|a| match a {
             AbilityDef::ProtectionAbility { filter, permanent_only } => {
                 has_prot(a)
+                    && (!*permanent_only || self.obj(source).zone == Zone::Battlefield)
+                    && self.filter_matches(filter, self.obj(id).controller, Some(id), source)
+            }
+            AbilityDef::ProtectionKeepAurasAbility { filter, permanent_only } => {
+                !(self_aura && self.has_subtype(source, "Aura"))
+                    && has_prot(a)
                     && (!*permanent_only || self.obj(source).zone == Zone::Battlefield)
                     && self.filter_matches(filter, self.obj(id).controller, Some(id), source)
             }

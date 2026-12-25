@@ -565,6 +565,12 @@ pub enum Pred {
     /// `TargetCardWithDifferentNameInLibrary`: a card not named as one already chosen in the library search going on
     /// (`Game::searching`)
     DifferentName,
+    /// `TargetCardAndOrCardInLibrary`: at most one card matching `a` and/or at most one card matching `b`
+    /// (`Aang's Journey`, `Invert // Invent`)
+    AndOr {
+        a: Box<Pred>,
+        b: Box<Pred>,
+    },
     /// `GreatestPowerControlledPredicate`: a permanent with the greatest power among the creatures its controller
     /// controls
     GreatestPowerControlled,
@@ -7746,6 +7752,12 @@ pub enum AbilityDef {
     ProtectionAbility {
         filter: Filter,
         /// `FilterPermanent`: matches permanents only, not spells on the stack (`ProtectionAbility.java:canTarget`)
+        #[serde(default)]
+        permanent_only: bool,
+    },
+    /// protection that does not remove Auras (`ProtectionAbility.setRemovesAuras(false)`: Spectra Ward)
+    ProtectionKeepAurasAbility {
+        filter: Filter,
         #[serde(default)]
         permanent_only: bool,
     },

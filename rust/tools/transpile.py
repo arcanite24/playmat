@@ -3974,11 +3974,12 @@ class Translator:
                     rest['effect'] = {'class': 'EachTargetEffect', 'effect': inner}
                     return rest
         # damage to each of the ability's targets (Dragonspark Reactor's player and creature), or each destroyed
-        # (Spiteful Blow's creature and land), or counters / exile across multiple target groups (Turf War, The Spot)
+        # (Spiteful Blow's creature and land, Diaochan's two creatures), or counters / exile across multiple target groups
         m = re.fullmatch(r'(new (?:Damage|Destroy)TargetEffect\((?:[^()]|\([^()]*\))*\))((?:\.setText\(.*\))?)'
-                         r'\.setTargetPointer\(new EachTargetPointer\(\)\)', canonical(expr.strip()), re.S)
+                         r'\.setTargetPointer\(new EachTargetPointer\(\)\)((?:\.setText\(.*\))?)',
+                         canonical(expr.strip()), re.S)
         if m:
-            e = self.effect(m.group(1) + m.group(2))
+            e = self.effect(m.group(1) + m.group(2) + m.group(3))
             if e.get('class') in ('DamageTargetEffect', 'DestroyTargetEffect', 'DestroyNoRegenerateTargetEffect'):
                 return {'class': 'EachTargetEffect', 'effect': e}
         m = re.fullmatch(r'(new (?:AddCountersTargetEffect|ExileTargetForSourceEffect)\((?:[^()]|\([^()]*\))*\))'
@@ -6904,6 +6905,8 @@ class Translator:
                 return predicate(x, subs)
             q1, q2 = _to_pred(p1), _to_pred(p2)
             if q1 is not None and q2 is not None:
+                if len(obj[1]) == 3 or (q1 == type_pred('INSTANT') and q2 == type_pred('SORCERY')):
+                    return [{'p': 'and_or', 'a': q1, 'b': q2}], 0, 2
                 return [{'p': 'or', 'xs': [q1, q2]}], 0, 2
         if isinstance(obj, dict) or obj[0] != 'TargetCardInLibrary':
             if not isinstance(obj, dict) and (ht := card_handlers.target(self, obj[0], obj[1])) is not None:
@@ -13434,7 +13437,10 @@ def ability_statement(t, st, added):
     if m and m.group(2) != 'false' and isinstance(t.vars.get(m.group(1)), dict):
         t.vars[m.group(1)].setdefault('mode_count', {'min': 1, 'max': 1})['random_unless'] = t.condition(m.group(2))
         return True
-    if re.fullmatch(r'\w+\.setRemovesAuras\(false\)', st):
+    m_ra = re.fullmatch(r'(\w+)\.setRemovesAuras\(false\)', st)
+    if m_ra:
+        if m_ra.group(1) in t.vars and t.vars[m_ra.group(1)].get('class') == 'ProtectionAbility':
+            t.vars[m_ra.group(1)]['class'] = 'ProtectionKeepAurasAbility'
         return True
     m = re.fullmatch(r'(\w+)\.getModes\(\)\.setMoreCondition\((\d+),(.*)\)', st, re.S)
     if m and isinstance(t.vars.get(m.group(1)), dict):

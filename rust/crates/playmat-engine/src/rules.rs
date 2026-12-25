@@ -10243,6 +10243,41 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
             top.x = x;
         }
     }
+    // "remove X counters from among ...": announced with the other X costs before targets
+    // (`RemoveVariableCountersTargetCost.getMaxValue`: Retribution of the Ancients)
+    if let Some(CostDef::RemoveVariableCountersTargetCost { filter, counter, min }) =
+        costs.iter().find(|c| matches!(c, CostDef::RemoveVariableCountersTargetCost { .. }))
+    {
+        let max: i32 = game
+            .battlefield
+            .iter()
+            .copied()
+            .filter(|c| game.obj(*c).controller == seat && game.filter_matches(filter, seat, Some(id), *c))
+            .map(|c| {
+                let o = game.obj(c);
+                if counter.is_empty() {
+                    o.counters.iter().map(|(_, n)| (*n).max(0)).sum::<i32>()
+                } else {
+                    o.counter(counter).max(0)
+                }
+            })
+            .sum();
+        let min_i = *min as i32;
+        let x = if max <= min_i {
+            min_i
+        } else {
+            loop {
+                match ask(game, d, seat, &Query::Amount { min: min_i, max }) {
+                    Answer::Int(n) if (min_i..=max).contains(&n) => break n,
+                    Answer::Bool(false) | Answer::Stop => return false,
+                    _ => {}
+                }
+            }
+        };
+        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            top.x = x;
+        }
+    }
     // -X: announced with the other X costs, up to the loyalty it has (`PayVariableLoyaltyCost.getMaxValue`)
     if costs.iter().any(|c| matches!(c, CostDef::PayVariableLoyaltyCost)) {
         let max = game.obj(id).counter("loyalty").max(0);
@@ -12330,6 +12365,73 @@ fn pay_cost_att(
                     }
                 })
                 .sum();
+            let is_ability = game.stack.last().is_some_and(|i| i.ability.is_some());
+            if is_ability {
+                let x = game.stack.last().map_or(0, |i| i.x).max(0) as usize;
+                if x == 0 {
+                    return true;
+                }
+                if total < x {
+                    return false;
+                }
+                let pool: Vec<ObjId> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|c| {
+                        game.obj(*c).controller == seat
+                            && game.filter_matches(filter, seat, Some(id), *c)
+                            && if counter.is_empty() {
+                                game.obj(*c).counters.iter().any(|(_, n)| *n > 0)
+                            } else {
+                                game.obj(*c).counter(counter) > 0
+                            }
+                    })
+                    .collect();
+                if pool.is_empty() {
+                    return false;
+                }
+                // `RemoveCounterCost.pay`: choose permanents (`minValue..=MAX`), then remove counters from each
+                let Some(picked) = choose_cards(game, d, seat, &pool, &pool, *min, usize::MAX, "remove a counter from")
+                else {
+                    return false;
+                };
+                let mut removed = 0usize;
+                for perm in picked {
+                    let left = x - removed;
+                    if left == 0 {
+                        break;
+                    }
+                    let cname = if counter.is_empty() {
+                        game.obj(perm).counters.iter().find(|(_, n)| *n > 0).map(|(k, _)| k.clone())
+                    } else {
+                        Some(counter.clone())
+                    };
+                    let Some(cn) = cname else { continue };
+                    let on_perm = game.obj(perm).counter(&cn).max(0) as usize;
+                    if on_perm == 0 {
+                        continue;
+                    }
+                    let take = if left > 1 && on_perm > 1 {
+                        let cap = left.min(on_perm) as i32;
+                        loop {
+                            match ask(game, d, seat, &Query::Amount { min: 1, max: cap }) {
+                                Answer::Int(n) if (1..=cap).contains(&n) => break n as usize,
+                                Answer::Bool(false) | Answer::Stop => return false,
+                                _ => {}
+                            }
+                        }
+                    } else {
+                        1
+                    };
+                    game.obj_mut(perm).add_counters(&cn, -(take as i32));
+                    removed += take;
+                    if removed == x {
+                        break;
+                    }
+                }
+                return removed == x;
+            }
             if total < *min {
                 return false;
             }
@@ -13273,7 +13375,7 @@ fn choose_target_in(
             let auto = if game.player(asker).auto_target_all {
                 players.first().map(|p| Target::Player(*p)).or_else(|| objs.first().map(|o| Target::Obj(*o)))
             } else {
-                let own_player = players.iter().find(|p| **p == seat).map(|p| Target::Player(*p));
+                let own_player = players.iter().find(|p| **p == asker).map(|p| Target::Player(*p));
                 // an ability on the stack is no permanent, card or spell: never chosen for them
                 let ability = |o: ObjId| match def {
                     TargetDef::TargetStackAbility { .. } => true,
@@ -13289,7 +13391,7 @@ fn choose_target_in(
                 own_player.filter(|_| !feel_bad).or_else(|| {
                     objs.iter()
                         .copied()
-                        .find(|o| !(ability(*o) || feel_bad && owns_target(game, seat, *o)))
+                        .find(|o| !(ability(*o) || feel_bad && owns_target(game, asker, *o)))
                         .map(Target::Obj)
                 })
             };
@@ -17092,12 +17194,26 @@ fn refresh_land_types(game: &mut Game) {
     // combat damage to a player, draw a card"): Java adds it to the permanent, so it triggers like its own (an
     // activated one too, activated like its own: Retraction Helix's "{T}: Return target nonland permanent …")
     // (a mana ability too: Song of Freyalise's "{T}: Add one mana of any color" until your next turn)
+    // When a target also got an earlier keyword grant (Touch of Vitae's haste + "{0}: Untap {this}"), include that
+    // keyword ahead of the activated/triggered/mana ability so Java's ability indices (`a{N+1}`) match.
+    let grant_is_active = |a: &AbilityDef| {
+        matches!(a, AbilityDef::TriggeredAbility { .. }) || a.activated().is_some() || a.mana().is_some()
+    };
+    let active_grant_targets: Vec<(ObjId, u32)> = game
+        .grants
+        .iter()
+        .chain(game.grants_eoc.iter())
+        .filter(|g| {
+            grant_is_active(&g.ability)
+                && game.obj(g.target).zone == Zone::Battlefield
+                && game.obj(g.target).zcc == g.zcc
+        })
+        .map(|g| (g.target, g.zcc))
+        .collect();
     for g in game.grants.iter().chain(game.grants_eoc.iter()) {
-        if (matches!(g.ability, AbilityDef::TriggeredAbility { .. })
-            || g.ability.activated().is_some()
-            || g.ability.mana().is_some())
-            && game.obj(g.target).zone == Zone::Battlefield
+        if game.obj(g.target).zone == Zone::Battlefield
             && game.obj(g.target).zcc == g.zcc
+            && (grant_is_active(&g.ability) || active_grant_targets.contains(&(g.target, g.zcc)))
         {
             granted.push((g.target, g.ability.clone(), None));
         }
@@ -24484,6 +24600,12 @@ fn apply_each_effect(
                 // the source as it is now, even once it has left and come back (`MageObjectReference(sourceId, game)`)
                 let (src, _) = source;
                 if game.obj(src).zone == Zone::Battlefield {
+                    // discard any older `BecomesEnchantmentSourceEffect` on `src` superseded by this newer Layer 4
+                    // type change (Hidden Stag alternating between creature and enchantment)
+                    game.card_statics.retain(|r| {
+                        !(r.source == src
+                            && matches!(&r.effect, EffectDef::CardStatic { handler, .. } if handler.0.java == "BecomesEnchantmentSourceEffect"))
+                    });
                     let old = game.obj(src).def.clone();
                     let def = becomes_creature(&old, token, *retain);
                     if *duration == Duration::EndOfCombat && !game.eoc_defs.iter().any(|(x, _)| *x == src) {
@@ -24926,8 +25048,14 @@ fn apply_each_effect(
                     effect: effect.clone(),
                     cost: cost.as_ref().clone(),
                 };
+                let delayed_rule = match effect.as_ref() {
+                    EffectDef::LoseLifeTargetEffect { amount: Amount::Fixed(n) } => {
+                        format!("that player loses {n} life.")
+                    }
+                    _ => rule.clone(),
+                };
                 let delayed = Delayed {
-                    rule: rule.clone(),
+                    rule: delayed_rule,
                     sacrifice: Vec::new(),
                     warp_exile: Vec::new(),
                     effects: vec![delayed_eff],
