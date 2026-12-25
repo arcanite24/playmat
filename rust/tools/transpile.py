@@ -2236,6 +2236,8 @@ class Translator:
             return int(m.group(1))
         if arg == 'ViviensStampedeValue.instance':
             return {'v': 'players_dealt_combat_damage_this_turn'}
+        if arg == 'SeizeTheStormValue.instance':
+            return {'v': 'seize_the_storm'}
         if (m := re.fullmatch(r'new GreatestAmongPermanentsValue\((?:GreatestAmongPermanentsValue\.)?Quality\.(ManaValue|Power|Toughness),(.*)\)', arg)):
             v = {'ManaValue': 'greatest_mana_value', 'Power': 'greatest_power', 'Toughness': 'greatest_toughness'}
             return {'v': v[m.group(1)], 'filter': self.filter(m.group(2))}
@@ -2569,6 +2571,10 @@ class Translator:
             return {'c': 'source_doesnt_have_defender'}
         if arg == 'JaceRealitySculptorLoyaltyCondition.instance':
             return {'c': 'jace_loyalty_at_least', 'n': 25}
+        if arg == 'MirkwoodTrapperCondition.instance':
+            return {'c': 'no_creature_attacking_you'}
+        if arg == 'new SourceRemainsInZoneCondition(Zone.BATTLEFIELD)':
+            return {'c': 'source_on_battlefield'}
         if (m := re.fullmatch(r'new KineticOozeXOrMoreCondition\((\d+)\)', arg)):
             return {'c': 'cast_x_at_least', 'n': int(m.group(1))}
         if (m := re.fullmatch(r'new SacrificedWasCondition\((.+)\)', arg)):
@@ -3173,6 +3179,8 @@ class Translator:
             return {'class': 'RemoveXCountersSourceCost', 'counter': '+1/+1', 'min': 0}
         if (m := re.fullmatch(r'new SacrificeXManaValueCost\(([^,]+),(?:true|false)\)', canonical(expr))):
             return {'class': 'SacrificeXManaValueCost', 'filter': self.filter(m.group(1))}
+        if canonical(expr) == 'new BackFromTheBrinkCost()':
+            return {'class': 'BackFromTheBrinkCost'}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
             c = self.cost('new DiscardXTargetCost(' + m.group(1) + ')')
             c['random'] = True
@@ -7290,6 +7298,58 @@ class Translator:
             return {'class': 'VolcanoHellionEffect'}
         if cls == 'UrzasMiterDoIfCostPaid' and len(args) == 2:
             return {'class': 'DoIfCostPaid', 'cost': [self.cost(args[1])], 'effect': self.effect(args[0])}
+        if cls == 'GraywatersFixerEffect' and not args:
+            outlaw = {'p': 'or', 'xs': [{'p': 'subtype', 's': st} for st in ('Assassin', 'Mercenary', 'Pirate', 'Rogue', 'Warlock')]}
+            return {'class': 'GrantEncoreInGraveyardEffect', 'filter': [dict(CREATURE), outlaw], 'generic_mv': True}
+        if cls == 'SliverGravemotherEffect' and not args:
+            return {'class': 'GrantEncoreInGraveyardEffect',
+                    'filter': [dict(CREATURE), {'p': 'subtype', 's': 'Sliver'}], 'generic_mv': True}
+        if cls == 'WireSurgeonsEffect' and not args:
+            return {'class': 'GrantEncoreInGraveyardEffect',
+                    'filter': [{'p': 'type', 't': 'ARTIFACT'}, dict(CREATURE)], 'generic_mv': False}
+        if cls == 'CurseClothWrappingsEffect' and not args:
+            return {'class': 'GrantEmbalmTargetEotEffect'}
+        if cls == 'FealtyToTheRealmEffect' and not args:
+            return {'class': 'MonarchControlsEnchantedEffect'}
+        if cls == 'AutumnWillowEffect' and not args:
+            return {'class': 'IgnoreShroudTargetPlayerEotEffect'}
+        if cls == 'KindredDenialEffect' and not args:
+            return {'class': 'KindredDenialEffect'}
+        if cls == 'ObsessiveCollectorEffect' and not args:
+            return {'class': 'ObsessiveCollectorEffect'}
+        if cls == 'ConjurersBanEffect' and not args:
+            return {'class': 'ConjurersBanEffect'}
+        if cls == 'BallotBrokerReplacementEffect' and not args:
+            return {'class': 'ExtraVoteEffect', 'optional': True}
+        if cls == 'BragosRepresentativeReplacementEffect' and not args:
+            return {'class': 'ExtraVoteEffect', 'optional': False}
+        if cls == 'KrarksThumbEffect' and not args:
+            return {'class': 'KrarksThumbEffect'}
+        if cls == 'MirkwoodTrapperEffect' and not args:
+            return {'class': 'MirkwoodTrapperEffect'}
+        if cls == 'RinoaAngelWingEffect' and not args:
+            return {'class': 'RinoaAngelWingEffect'}
+        if cls == 'SunglassesOfUrzaManaAsThoughtEffect' and not args:
+            return {'class': 'SpendWhiteAsRedEffect'}
+        if cls == 'StromgaldSpyEffect' and not args:
+            return {'class': 'StromgaldSpyEffect'}
+        if cls == 'CreateTokenEffect' and len(args) == 1 \
+                and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
+            return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
+                'name': 'Elemental Token',
+                'types': ['CREATURE'],
+                'subtypes': ['Elemental'],
+                'colors': ['R'],
+                'power': 0,
+                'toughness': 0,
+                'abilities': [
+                    {'class': 'TrampleAbility'},
+                    {'class': 'SimpleStaticAbility',
+                     'effects': [{'class': 'SetBasePowerToughnessAmountSourceEffect',
+                                  'amount': {'v': 'seize_the_storm'}}],
+                     'rule': "This creature's power and toughness are each equal to the number of instant and sorcery cards in your graveyard plus the number of cards with flashback you own in exile."},
+                ],
+            }}
         if cls == 'ObekaSplitterOfSecondsEffect' and not args:
             return {'class': 'ExtraUpkeepStepEffect', 'amount': {'v': 'x'}, 'after_phase': True}
         if cls in ('IonasBlessingEffect', 'VanguardsShieldEffect') and not args:
@@ -8425,6 +8485,8 @@ class Translator:
         # a spell or ability on the stack (`TargetStackObject()` is any)
         # (`TargetActivatedOrTriggeredAbility(filter)` is a `TargetStackObject` of that filter alone: a plain
         # `FilterStackObject` "you control" lets Java choose a spell too, Lithoform Engine's)
+        if cls == 'KeeperOfTheLightTarget' and not args:
+            return {'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'keeper_of_light'}
         if cls == 'TargetActivatedOrTriggeredAbility' and len(args) == 1:
             return {'class': 'TargetStackObject', 'filter': self.filter(args[0])}
         if cls == 'TargetActivatedAbility' and len(args) <= 1:
@@ -9633,6 +9695,18 @@ class Translator:
                                        'rule': 'Prevent all damage that would be dealt to creatures you control.'}],
                     }}],
                     'rule': 'When you have 30 or more life, flip {this}.'}
+        if cls == 'MirkwoodTrapperTriggerAttackYou' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'player_attacks_you'},
+                    'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE), {'p': 'attacking'}]}],
+                    'effects': [{'class': 'BoostTargetEffect', 'power': -2, 'toughness': 0, 'duration': 'EndOfTurn'}],
+                    'rule': 'Whenever a player attacks you, target attacking creature gets -2/-0 until end of turn.'}
+        if cls == 'MirrorShieldHopliteTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'creature_targeted_by_backup'},
+                    'limit_per_turn': 1,
+                    'effects': [{'class': 'CopyTargetSpellEffect', 'abilities': True}],
+                    'rule': 'Whenever a creature you control becomes the target of a backup ability, copy that ability. You may choose new targets for the copy. This ability triggers only once each turn.'}
         if cls == 'EntersBattlefieldAbility' and len(args) == 4 and args[1].strip() == 'null' and args[3].strip() == 'null' \
                 and (cm := re.fullmatch(r'new ChooseColorEffect\(Outcome\.\w+(?:,"(White|Blue|Black|Red|Green)")?\)', canonical(args[0].strip()))) \
                 and not card_handlers.find(getattr(self, 'source', None), 'ChooseColorEffect', 'effect', own_only=True):
@@ -11232,6 +11306,17 @@ class Translator:
                         ab = self.ability(a_expr)
                         ab.pop('java', None)
                     ap.setdefault('abilities', []).append(ab)
+                    continue
+                if st == 'Effect effect=new SetBasePowerToughnessSourceEffect(GetXValue.instance,Duration.Custom)':
+                    self.vars['effect'] = {'class': 'SetBasePtXSourcePermanentEffect'}
+                    continue
+                if re.fullmatch(r'effect\.setText\(.*\)', st):
+                    continue
+                if st == 'Ability ability=new SimpleActivatedAbility(effect,new ManaCostsImpl<>("{X}"))':
+                    self.vars['ability'] = {'class': 'SimpleActivatedAbility',
+                                            'cost': [{'class': 'ManaCost', 'cost': '{X}'}],
+                                            'effects': [{'class': 'SetBasePtXSourcePermanentEffect'}],
+                                            'rule': '{X}: This creature has base power and toughness X/X.'}
                     continue
                 raise Unsupported('copy applier statement ' + st[:60])
         finally:
@@ -14671,7 +14756,7 @@ class Translator:
             on = {'e': 'zone_batch', 'from': 'battlefield', 'filter': self.filter(args[1]), 'not_dying': True}
             return out(on, args[0])
         # "whenever one or more creatures of the filter die": once a batch
-        if cls == 'DiesOneOrMoreTriggeredAbility' and (n == 3 or (n == 4 and args[3].strip() == 'false')):
+        if cls == 'DiesOneOrMoreTriggeredAbility' and (n == 3 or (n == 4 and args[3].strip() in ('true', 'false'))):
             return out({'e': 'dies_all', 'filter': self.filter(args[1]), 'batch': True}, args[0], flag(args[2]))
         if cls == 'LeavesBattlefieldAllTriggeredAbility' and n == 2:
             return out({'e': 'leaves_all', 'filter': self.filter(args[1])}, args[0])
@@ -14867,6 +14952,8 @@ def copies_spells_only(card):
         for e in effects or []:
             if not isinstance(e, dict):
                 continue
+            if e.get('class') == 'CreateNextSpellDelayedEffect':
+                continue
             if e.get('class') == 'CopyTargetSpellEffect':
                 return True
             if has_copy([e.get('effect')]) or has_copy(e.get('also')) or has_copy(e.get('effects')) \
@@ -14877,6 +14964,8 @@ def copies_spells_only(card):
     def mark_abilities(effects):
         for e in effects or []:
             if not isinstance(e, dict):
+                continue
+            if e.get('class') == 'CreateNextSpellDelayedEffect':
                 continue
             if e.get('class') == 'CopyTargetSpellEffect':
                 e['abilities'] = True
@@ -14917,7 +15006,7 @@ def copies_spells_only(card):
                 if any(t.get('e') in ('ability_activated', 'loyalty_activated') for t in on['ts']):
                     mark_abilities(x['effects'])
             # a spell or an ability (`TargetStackObject`): the engine copies whichever it is
-            if x.get('class') == 'CreateNextSpellDelayedEffect':
+            if x.get('class') == 'CreateNextSpellDelayedEffect' or on.get('e') == 'creature_targeted_by_backup':
                 spell_trigger = True
             if len(targets) == 1 and targets[0].get('class') == 'TargetStackObject':
                 mark_abilities(x['effects'])
@@ -16936,6 +17025,9 @@ def ability_statement(t, st, added):
     m = re.fullmatch(r'(\w+)\.addEffect\(new ElvenPassageUntapLandEffect\(\)\)', st)
     if m and m.group(1) in t.vars:
         return True
+    if (bm := re.fullmatch(r'(\w+)\.addEffect\(new BarbflareGremlinEffect\(\)\)', st)) and isinstance(t.vars.get(bm.group(1)), dict):
+        t.vars[bm.group(1)]['damage_controller'] = True
+        return True
     # `ability.appendToRule("…")` on a "you may cast this card from your graveyard" ability: more of its rule text, and
     # `ability.addSubAbility(a)`: a, listed after it (Hundred-Battle Veteran's "if you do, it enters with a finality
     # counter on it", an `EntersBattlefieldAbility` with `CastFromGraveyardSourceCondition`)
@@ -17249,6 +17341,13 @@ def ability_statement(t, st, added):
                               'extra_cost': t.cost(c_raw)})
             return True
         # morph, megamorph and disguise: the face-down spell ability, then its face-down static (listed on its own)
+        if ','.join(args).strip() == 'CrystallineResonance.createAbility()':
+            added.append({'class': 'TriggeredAbility', 'java': 'CycleControllerTriggeredAbility',
+                          'on': {'e': 'you_cycle'}, 'optional': True,
+                          'targets': [{'class': 'TargetPermanent', 'filter': [{'p': 'another'}]}],
+                          'effects': [{'class': 'CrystallineResonanceCopyEffect'}],
+                          'rule': 'Whenever you cycle a card, you may have {this} become a copy of another target permanent until your next turn, except it has this ability.'})
+            return True
         if len(args) == 2 and t.vars.get(args[1].strip()) == 'UrzasMiterWatcher':
             ab = t.vars.get(args[0].strip())
             if isinstance(ab, dict) and ab.get('class') == 'TriggeredAbility':

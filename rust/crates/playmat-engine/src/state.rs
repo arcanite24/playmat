@@ -1673,6 +1673,12 @@ pub struct Game {
     pub granted_unearth_eot: Vec<(ObjId, u32, String)>,
     /// `NukaNukeLauncherDelayedTriggeredAbility`: `(src, src_zcc, controller, victim, victim_turn_seen)`
     pub nuka_nuke_traps: Vec<(ObjId, u32, Seat, Seat, bool)>,
+    /// `CurseClothWrappingsEffect`: `(card_id, zcc)` cards in graveyard granted embalm until end of turn
+    pub granted_embalm_eot: Vec<(ObjId, u32)>,
+    /// `AutumnWillowEffect`: `(permanent, zcc, allowed_player)` may target as though without shroud until EOT
+    pub shroud_ignored_for: Vec<(ObjId, u32, Seat)>,
+    /// `ConjurersBanEffect`: `(until_turn_of_seat, card_name)` cannot be cast or played
+    pub cant_play_or_cast_named_until_turn: Vec<(Seat, String)>,
     /// `CreateDelayedManaTriggerEffect`: `(subtype, color, only_controller)` until end of turn
     pub delayed_mana_triggers: Vec<(String, String, Option<Seat>)>,
     /// `CantPhaseOutTargetUntilYourNextUpkeepEffect`: `(target, zcc, controller)` until controller's next upkeep
@@ -2484,6 +2490,9 @@ impl Game {
             goaded_forever: Vec::new(),
             granted_unearth_eot: Vec::new(),
             nuka_nuke_traps: Vec::new(),
+            granted_embalm_eot: Vec::new(),
+            shroud_ignored_for: Vec::new(),
+            cant_play_or_cast_named_until_turn: Vec::new(),
             delayed_mana_triggers: Vec::new(),
             cant_phase_out_until_next_upkeep: Vec::new(),
             conspired_granted: Vec::new(),
@@ -4384,6 +4393,21 @@ impl Game {
                         });
                     }
                 }
+                if self.granted_embalm_eot.contains(&(id, o.zcc)) && !o.def.cost.unpayable {
+                    let cost_str = crate::rules::unpaid_text(&o.def.cost);
+                    out.push(AbilityDef::GraveyardActivatedAbility {
+                        effects: vec![EffectDef::EmbalmEffect { eternalize: false }],
+                        cost: vec![
+                            crate::card::CostDef::ManaCost { cost: cost_str.clone() },
+                            crate::card::CostDef::ExileSourceFromGraveCost,
+                        ],
+                        targets: Vec::new(),
+                        rule: format!("Embalm {cost_str}"),
+                        sorcery: true,
+                        condition: None,
+                        zones: Vec::new(),
+                    });
+                }
                 for src in self.battlefield.iter() {
                     let s = self.obj(*src);
                     if s.controller != o.owner {
@@ -4392,6 +4416,29 @@ impl Game {
                     for a in &s.def.abilities {
                         let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
                         for e in effects {
+                            if let EffectDef::GrantEncoreInGraveyardEffect { filter, generic_mv } = e {
+                                if self.filter_matches(filter, s.controller, Some(*src), id)
+                                    && (*generic_mv || !o.def.cost.unpayable)
+                                {
+                                    let cost_str = if *generic_mv {
+                                        format!("{{{}}}", o.def.mana_value())
+                                    } else {
+                                        crate::rules::unpaid_text(&o.def.cost)
+                                    };
+                                    out.push(AbilityDef::GraveyardActivatedAbility {
+                                        effects: vec![EffectDef::EncoreEffect],
+                                        cost: vec![
+                                            crate::card::CostDef::ManaCost { cost: cost_str.clone() },
+                                            crate::card::CostDef::ExileSourceFromGraveCost,
+                                        ],
+                                        targets: Vec::new(),
+                                        rule: format!("Encore {cost_str}"),
+                                        sorcery: true,
+                                        condition: None,
+                                        zones: Vec::new(),
+                                    });
+                                }
+                            }
                             if let EffectDef::GrantUnearthInGraveyardEffect { filter, cost } = e {
                                 if self.filter_matches(filter, s.controller, Some(*src), id) {
                                     out.push(AbilityDef::GraveyardActivatedAbility {
@@ -6435,6 +6482,28 @@ impl Game {
                     }
                     players.len() as i32
                 }
+                Value::SeizeTheStorm => {
+                    let gy = self
+                        .player(you)
+                        .graveyard
+                        .iter()
+                        .filter(|&&c| self.has_type(c, CardType::Instant) || self.has_type(c, CardType::Sorcery))
+                        .count() as i32;
+                    let ex = self
+                        .exile
+                        .iter()
+                        .filter(|&&c| {
+                            self.obj(c).owner == you
+                                && self
+                                    .obj(c)
+                                    .def
+                                    .abilities
+                                    .iter()
+                                    .any(|a| matches!(a, AbilityDef::FlashbackAbility { .. }))
+                        })
+                        .count() as i32;
+                    gy + ex
+                }
                 Value::Devotion { c, c2 } => {
                     let base: i32 = self
                         .battlefield
@@ -7133,6 +7202,10 @@ impl Game {
                     .sum();
                 total >= *n
             }
+            Condition::NoCreatureAttackingYou => !self
+                .battlefield
+                .iter()
+                .any(|&b| self.obj(b).attacking == Some(you) && self.obj(b).attacking_pw.is_none()),
         }
     }
 
@@ -8993,11 +9066,21 @@ impl Game {
         for mut t in dies {
             // "whenever one or more … die": once a batch, after the batch's other triggers
             if matches!(self.trigger_of(&t), Some(Trigger::DiesAll { batch: true, .. })) {
-                if !self
+                let entry = t.died.map(|(d_id, _)| (d_id, self.obj(d_id).zcc, Zone::Graveyard));
+                if let Some(existing) = self
                     .batch_pending
-                    .iter()
-                    .any(|b| b.card == t.card && b.ability == t.ability && b.from_delayed == t.from_delayed)
+                    .iter_mut()
+                    .find(|b| b.card == t.card && b.ability == t.ability && b.from_delayed == t.from_delayed)
                 {
+                    if let Some(e) = entry {
+                        if !existing.batch.contains(&e) {
+                            existing.batch.push(e);
+                        }
+                    }
+                } else {
+                    if let Some(e) = entry {
+                        t.batch.push(e);
+                    }
                     self.batch_pending.push(t);
                 }
                 continue;

@@ -2213,6 +2213,10 @@ pub enum Trigger {
     YourLifeAtLeast {
         n: i32,
     },
+    /// `MirkwoodTrapperTriggerAttackYou`: a player attacks you (`DEFENDER_ATTACKED` where defender == you)
+    PlayerAttacksYou,
+    /// `MirrorShieldHopliteTriggeredAbility`: a creature you control becomes the target of a backup ability
+    CreatureTargetedByBackup,
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -2692,6 +2696,8 @@ pub enum Condition {
     JaceLoyaltyAtLeast {
         n: i32,
     },
+    /// `MirkwoodTrapperCondition`: no attacking creature is attacking you
+    NoCreatureAttackingYou,
 }
 
 /// Which objects a filter takes: those every predicate holds for. An empty filter takes everything.
@@ -3287,6 +3293,8 @@ pub enum CostDef {
     SacrificeXManaValueCost {
         filter: Filter,
     },
+    /// `BackFromTheBrinkCost`: exile a creature card from your graveyard and pay its mana cost, setting target pointer to it
+    BackFromTheBrinkCost,
 }
 
 fn put_hand() -> PutCards {
@@ -3645,6 +3653,8 @@ pub enum Value {
     },
     /// `ViviensStampedeValue`: number of distinct players dealt combat damage this turn
     PlayersDealtCombatDamageThisTurn,
+    /// `SeizeTheStormValue`: instant/sorcery cards in your graveyard plus flashback cards you own in exile
+    SeizeTheStorm,
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -7855,6 +7865,43 @@ pub enum EffectDef {
     VolcanoHellionEffect,
     /// `ForagingWickermawManaEffect`: source becomes the color of mana just produced until end of turn
     BecomesAnyColorMadeEotEffect,
+    /// `GraywatersFixerEffect` / `SliverGravemotherEffect` / `WireSurgeonsEffect`: matching cards in your graveyard have encore
+    GrantEncoreInGraveyardEffect {
+        filter: Filter,
+        #[serde(default)]
+        generic_mv: bool,
+    },
+    /// `CurseClothWrappingsEffect`: target creature card in your graveyard gains embalm equal to its mana cost until EOT
+    GrantEmbalmTargetEotEffect,
+    /// `FealtyToTheRealmEffect`: the monarch controls enchanted creature
+    MonarchControlsEnchantedEffect,
+    /// `AutumnWillowEffect`: until EOT, target player may target source as though it didn't have shroud
+    IgnoreShroudTargetPlayerEotEffect,
+    /// `KindredDenialEffect`: counter target spell and seek a card with the same mana value
+    KindredDenialEffect,
+    /// `ObsessiveCollectorEffect`: seek a card with mana value equal to the number of cards in your hand
+    ObsessiveCollectorEffect,
+    /// `ConjurersBanEffect`: until your next turn, spells with the chosen name can't be cast and lands with it can't be played
+    ConjurersBanEffect,
+    /// `BallotBrokerReplacementEffect` / `BragosRepresentativeReplacementEffect`: extra vote while voting
+    ExtraVoteEffect {
+        #[serde(default)]
+        optional: bool,
+    },
+    /// `KrarksThumbEffect`: flip an extra coin and ignore one when you would flip a coin
+    KrarksThumbEffect,
+    /// `GigantoplasmCopyApplier`: permanently sets source's base power and toughness to X/X while on BF
+    SetBasePtXSourcePermanentEffect,
+    /// `CrystallineResonance`: become a copy of target permanent until your next turn, keeping source's own abilities
+    CrystallineResonanceCopyEffect,
+    /// `MirkwoodTrapperEffect`: target attacking player chooses an attacking creature; it gets +2/+0 until EOT
+    MirkwoodTrapperEffect,
+    /// `RinoaAngelWingEffect`: choose up to one died card from batch, return tapped under owner's control with a flying counter
+    RinoaAngelWingEffect,
+    /// `SunglassesOfUrzaManaAsThoughtEffect`: you may spend white mana as though it were red mana
+    SpendWhiteAsRedEffect,
+    /// `StromgaldSpyEffect`: reveal target player's hand while source remains on the battlefield
+    StromgaldSpyEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -8461,6 +8508,9 @@ pub enum AbilityDef {
         any_player: bool,
         #[serde(default)]
         condition: Option<Condition>,
+        /// `BarbflareGremlinEffect`: after adding the extra mana, the tapped permanent deals 1 damage to its controller
+        #[serde(default)]
+        damage_controller: bool,
     },
     /// "whenever enchanted land is tapped for mana, its controller adds …" (`EnchantedTappedTriggeredManaAbility`, a
     /// mana ability that triggers, resolved at once): `amount` mana of `color` ("any": each asked, as
