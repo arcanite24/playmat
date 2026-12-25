@@ -2163,6 +2163,30 @@ pub enum Trigger {
     DelayedTargetUnblocked,
     /// `AgentMariaHillTriggeredAbility`: this creature becomes tapped to pay a teamwork cost
     TappedForTeamwork,
+    /// `GideonTheOathlessLoyaltyAbility`: an opponent activates a loyalty ability
+    OpponentLoyaltyActivated,
+    /// `SengirTheDarkBaronTriggeredAbility`: another player loses the game (X = their start-of-turn life)
+    AnotherPlayerLoses,
+    /// `RamsesAssassinLordTriggeredAbility`: a player attacked this turn by your Assassin loses the game
+    OpponentAttackedByAssassinLoses,
+    /// `BloodfeatherPhoenixTriggeredAbility`: from graveyard, an instant or sorcery spell you control deals damage to an opponent or battle
+    InstantOrSorceryDamagesOpponentOrBattle,
+    /// `ChandraFireArtisanTriggeredAbility` / `RegenerationsRestoredTriggeredAbility`: one or more counters of `counter` removed from source (X = removed)
+    CountersRemovedSource {
+        counter: String,
+    },
+    /// `JusticeTriggeredAbility`: a red creature or spell deals damage (X = amount, player pointer = controller)
+    RedCreatureOrSpellDealsDamage,
+    /// `ParadoxHazeTriggeredAbility`: beginning of enchanted player's first upkeep each turn
+    EnchantedFirstUpkeep,
+    /// `FoeRazerRegentTriggeredAbility`: a creature you control fights (target pointer = that creature)
+    ControlledCreatureFights,
+    /// `RendmawCreakingNestTriggeredAbility`: this enters or you play a card with two or more card types
+    RendmawEntersOrPlayMultiType,
+    /// `BreenaTheDemagogueTriggeredAbility`: a player attacks an opponent with more life than another opponent
+    AttackOpponentMoreLife,
+    /// `TheMillenniumCalendarTriggeredAbility`: you untap one or more permanents during your untap step (X = count)
+    UntappedDuringUntapStepBatch,
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -7722,6 +7746,34 @@ pub enum EffectDef {
     GainLifeSacrificedToughnessEffect,
     /// `CosmiumCatalystEffect`: choose a random exiled card used to craft source and may cast it free
     CosmiumCatalystEffect,
+    /// `CarthTheLionLoyaltyCostEffect`: planeswalkers' loyalty abilities you activate cost an additional +1
+    CarthTheLionLoyaltyCostEffect,
+    /// `BloodfeatherPhoenixEffect`: return source from graveyard to battlefield with haste until end of turn
+    BloodfeatherPhoenixEffect,
+    /// `DeadIronSledgeDestroyEffect`: destroy both the equipped creature and the blocking/blocked creature
+    DeadIronSledgeDestroyEffect,
+    /// `InfiniteAuthorityEffect`: destroy target creature; if destroyed, delayed next end step +1/+1 counter on enchanted creature
+    InfiniteAuthorityEffect,
+    /// `LilianasTalentEffect`: put all creature cards from all graveyards onto the battlefield under your control
+    PutAllGraveyardCreaturesUnderYourControlEffect,
+    /// `DivineInterventionDrawEffect`: the game is a draw
+    GameIsDrawEffect,
+    /// `RegenerationsRestoredEffect`: exile source; when you do, reflexive trigger to take an extra turn
+    RegenerationsRestoredEffect,
+    /// `ParadoxHazeEffect`: target player gets an additional upkeep step after this step
+    ExtraUpkeepTargetPlayerEffect,
+    /// `GrandMoffTarkinEffect`: destroy target creature unless its controller pays 2 life; if paid, draw a card
+    GrandMoffTarkinEffect,
+    /// `RendmawCreakingNestEffect`: each player creates a tapped token that is goaded for the rest of the game
+    RendmawEffect {
+        token: TokenDef,
+    },
+    /// `BreenaTheDemagogueEffect`: if attacked opponent still has more life than another opponent, target player draws 1 and you put two +1/+1 counters on a creature you control
+    BreenaTheDemagogueEffect,
+    /// `GhostArkEffect`: each artifact creature card currently in your graveyard gains unearth {3} until end of turn
+    GhostArkEffect,
+    /// `FroghemothEffect`: exile target graveyard cards, +1/+1 counter per creature, gain 1 life per noncreature
+    FroghemothEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects

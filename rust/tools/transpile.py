@@ -7226,6 +7226,13 @@ class Translator:
             return {'class': 'ReverseTurnOrderEffect'}
         if cls == 'TheNinthDoctorEffect' and not args:
             return {'class': 'ExtraUpkeepStepEffect', 'amount': 1, 'after_phase': False}
+        if cls == 'CarthTheLionLoyaltyCostEffect' and not args:
+            return {'class': 'CarthTheLionLoyaltyCostEffect'}
+        if cls == 'LilianasTalentEffect' and not args:
+            return {'class': 'PutAllGraveyardCreaturesUnderYourControlEffect'}
+        if cls == 'ChandraFireArtisanEffect' and len(args) == 1:
+            return {'class': 'ExileTopXMayPlayUntilEffect', 'amount': 7 if args[0].strip() == 'true' else 1,
+                    'duration': 'EndOfTurn'}
         if cls == 'ObekaSplitterOfSecondsEffect' and not args:
             return {'class': 'ExtraUpkeepStepEffect', 'amount': {'v': 'x'}, 'after_phase': True}
         if cls in ('IonasBlessingEffect', 'VanguardsShieldEffect') and not args:
@@ -9333,6 +9340,169 @@ class Translator:
             return {'class': 'TriggeredAbility', 'java': cls, 'on': {'e': 'player_loses'},
                     'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 5}}],
                     'rule': 'Whenever a player loses the game, put five +1/+1 counters on {this}.'}
+        if cls == 'GideonTheOathlessCreatureAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'enters_all', 'filter': [dict(CREATURE), dict(OPPONENT)]},
+                    'set_target_pointer_player': True,
+                    'effects': [{'class': 'DamageTargetEffect', 'amount': 1}],
+                    'rule': 'Whenever a creature an opponent controls enters, {this} deals 1 damage to that player.'}
+        if cls == 'GideonTheOathlessLoyaltyAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_loyalty_activated'},
+                    'effects': [{'class': 'DamageTargetEffect', 'amount': 1}],
+                    'rule': 'Whenever an opponent activates a loyalty ability, {this} deals 1 damage to that player.'}
+        if cls == 'SludgeStriderTriggeredAbility' and not args:
+            flt = [{'p': 'type', 't': 'ARTIFACT'}, dict(YOU), {'p': 'another'}]
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'or', 'ts': [{'e': 'enters_all', 'filter': flt}, {'e': 'leaves_all', 'filter': flt}]},
+                    'effects': [{'class': 'DoIfCostPaid',
+                                 'cost': [{'class': 'ManaCost', 'cost': '{1}'}],
+                                 'effect': {'class': 'LoseLifeTargetEffect', 'amount': 1},
+                                 'also': [{'class': 'GainLifeEffect', 'amount': 1}]}],
+                    'rule': 'Whenever another artifact you control enters or another artifact you control leaves the battlefield, you may pay {1}. If you do, target player loses 1 life and you gain 1 life.'}
+        if cls == 'CarthTheLionTriggeredAbility' and not args:
+            pw_t = {'p': 'type', 't': 'PLANESWALKER'}
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'or', 'ts': [{'e': 'enters'}, {'e': 'dies_all', 'filter': [pw_t, dict(YOU)]}]},
+                    'effects': [{'class': 'LookLibraryAndPickControllerEffect', 'look': 7, 'pick': 1,
+                                 'filter': [pw_t], 'picked': 'HAND', 'looked': 'BOTTOM_RANDOM'}],
+                    'rule': 'Whenever {this} enters or a planeswalker you control dies, look at the top seven cards of your library. You may reveal a planeswalker card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.'}
+        if cls == 'MillicentRestlessRevenantTriggeredAbility' and not args:
+            spirit_flt = [dict(YOU), {'p': 'subtype', 's': 'Spirit'}, {'p': 'token', 'v': False}]
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'or', 'ts': [
+                        {'e': 'dies_all', 'filter': spirit_flt, 'this_unfiltered': True},
+                        {'e': 'deals_damage_to_opponent', 'only_combat': True, 'any': True},
+                        {'e': 'combat_damage_to_player_all', 'filter': spirit_flt},
+                    ]},
+                    'effects': [{'class': 'CreateTokenEffect', 'token': {
+                        'name': 'Spirit Token', 'types': ['CREATURE'], 'subtypes': ['Spirit'],
+                        'colors': ['W'], 'power': 1, 'toughness': 1,
+                        'abilities': [{'class': 'FlyingAbility'}],
+                    }, 'amount': 1}],
+                    'rule': 'Whenever {this} or another nontoken Spirit you control dies or deals combat damage to a player, create a 1/1 white Spirit creature token with flying.'}
+        if cls == 'SengirTheDarkBaronTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'another_player_loses'},
+                    'effects': [{'class': 'GainLifeEffect', 'amount': {'v': 'x'}}],
+                    'rule': "Whenever another player loses the game, you gain life equal to that player's life total as the turn began."}
+        if cls == 'RamsesAssassinLordTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_attacked_by_assassin_loses'},
+                    'effects': [{'class': 'WinGameSourceControllerEffect'}],
+                    'rule': 'Whenever a player loses the game, if they were attacked this turn by an Assassin you controlled, you win the game.'}
+        if cls == 'BloodfeatherPhoenixTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'instant_or_sorcery_damages_opponent_or_battle'},
+                    'effects': [{'class': 'DoIfCostPaid',
+                                 'cost': [{'class': 'ManaCost', 'cost': '{R}'}],
+                                 'effect': {'class': 'BloodfeatherPhoenixEffect'}}],
+                    'rule': 'Whenever an instant or sorcery spell you control deals damage to an opponent or battle, you may pay {R}. If you do, return {this} from your graveyard to the battlefield. It gains haste until end of turn.'}
+        if cls == 'DeadIronSledgeTriggeredAbility' and len(args) == 2:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'blocks_or_blocked_attached', 'target_other': True},
+                    'effects': [{'class': 'DeadIronSledgeDestroyEffect'}],
+                    'rule': 'Whenever equipped creature blocks or becomes blocked by a creature, destroy both creatures.'}
+        if cls == 'InfiniteAuthorityTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'blocks_or_blocked_attached_filter',
+                           'filter': [dict(CREATURE), {'p': 'toughness', 'cmp': 'OR_LESS', 'n': 3}]},
+                    'effects': [{'class': 'CreateEndOfCombatDelayedEffect',
+                                 'effects': [{'class': 'InfiniteAuthorityEffect'}],
+                                 'rule': 'Destroy the other creature at end of combat. At the beginning of the next end step, if that creature was destroyed this way, put a +1/+1 counter on the first creature.',
+                                 'copy_targets': True}],
+                    'rule': 'Whenever enchanted creature blocks or becomes blocked by a creature with toughness 3 or less, destroy the other creature at end of combat. At the beginning of the next end step, if that creature was destroyed this way, put a +1/+1 counter on the first creature.'}
+        if cls == 'LilianasTalentTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'damaged_permanent', 'of': 'creature_to_attached', 'target_source': True},
+                    'effects': [{'class': 'DestroyTargetEffect'}],
+                    'rule': 'Whenever a creature deals damage to enchanted planeswalker, destroy that creature.'}
+        if cls == 'ChandraFireArtisanTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'counters_removed_source', 'counter': 'loyalty'},
+                    'targets': [{'class': 'TargetOpponentOrPlaneswalker'}],
+                    'effects': [{'class': 'DamageTargetEffect', 'amount': {'v': 'x'}}],
+                    'rule': 'Whenever one or more loyalty counters are removed from {this}, she deals that much damage to target opponent or planeswalker.'}
+        if cls == 'DivineInterventionAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'counter_removed_source', 'counter': 'intervention', 'last': True},
+                    'effects': [{'class': 'GameIsDrawEffect'}],
+                    'rule': 'When you remove the last intervention counter from {this}, the game is a draw.'}
+        if cls == 'RegenerationsRestoredTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'counters_removed_source', 'counter': 'time'},
+                    'effects': [
+                        {'class': 'ScryEffect', 'amount': 1},
+                        {'class': 'GainLifeEffect', 'amount': 1},
+                        {'class': 'ConditionalOneShotEffect',
+                         'condition': {'c': 'not', 'x': {'c': 'source_counter', 'name': 'time', 'n': 1}},
+                         'effect': {'class': 'RegenerationsRestoredEffect'}},
+                    ],
+                    'rule': 'Whenever one or more time counters are removed from {this}, scry 1 and you gain 1 life. Then if {this} has no time counters on it, exile it. When you do, take an extra turn after this one.'}
+        if cls == 'JusticeTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'red_creature_or_spell_deals_damage'},
+                    'set_target_pointer_player': True,
+                    'effects': [{'class': 'DamageTargetEffect', 'amount': {'v': 'x'}}],
+                    'rule': "Whenever a red creature or spell deals damage, {this} deals that much damage to that creature's or spell's controller."}
+        if cls == 'ParadoxHazeTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'enchanted_first_upkeep'},
+                    'effects': [{'class': 'ExtraUpkeepTargetPlayerEffect'}],
+                    'rule': "At the beginning of enchanted player's first upkeep each turn, that player gets an additional upkeep step after this step."}
+        if cls == 'GrandMoffTarkinTriggeredAbility' and len(args) == 2:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'step_begins', 'step': 'upkeep', 'who': 'opponent'},
+                    'targets': [{'class': 'TargetPermanent', 'filter': [dict(CREATURE), {'p': 'controller', 'who': 'active'}]}],
+                    'effects': [{'class': 'GrandMoffTarkinEffect'}],
+                    'rule': "At the beginning of each opponent's upkeep, destroy target creature that that player controls unless that player pays 2 life. If a player pays life this way, draw a card."}
+        if cls == 'FoeRazerRegentTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'controlled_creature_fights'},
+                    'effects': [{'class': 'CreateNextEndStepDelayedEffect',
+                                 'effects': [{'class': 'AddCountersTargetEffect', 'counter': {'name': '+1/+1', 'amount': 2}}],
+                                 'rule': 'put two +1/+1 counters on it at the beginning of the next end step',
+                                 'fixed_targets': True}],
+                    'rule': 'Whenever a creature you control fights, put two +1/+1 counters on it at the beginning of the next end step.'}
+        if cls == 'RendmawCreakingNestTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'rendmaw_enters_or_play_multi_type'},
+                    'effects': [{'class': 'RendmawEffect', 'token': {
+                        'name': 'Bird Token', 'types': ['CREATURE'], 'subtypes': ['Bird'],
+                        'colors': ['B'], 'power': 2, 'toughness': 2,
+                        'abilities': [{'class': 'FlyingAbility'}],
+                    }}],
+                    'rule': 'When {this} enters and whenever you play a card with two or more card types, each player creates a tapped 2/2 black Bird creature token with flying. The tokens are goaded for the rest of the game.'}
+        if cls == 'BreenaTheDemagogueTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'attack_opponent_more_life'},
+                    'effects': [{'class': 'BreenaTheDemagogueEffect'}],
+                    'rule': 'Whenever a player attacks one of your opponents, if that opponent has more life than another of your opponents, that attacking player draws a card and you put two +1/+1 counters on a creature you control.'}
+        if cls == 'GhostArkTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'becomes_crewed'},
+                    'effects': [{'class': 'GhostArkEffect'}],
+                    'rule': 'Whenever {this} becomes crewed, each artifact creature card in your graveyard gains unearth {3} until end of turn.'}
+        if cls == 'TheMillenniumCalendarTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'untapped_during_untap_step_batch'},
+                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': 'time', 'amount': 1}, 'amount': {'v': 'x'}}],
+                    'rule': 'Whenever you untap one or more permanents during your untap step, put that many time counters on {this}.'}
+        if cls == 'TheMillenniumCalendarStateTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'source_counters_at_least', 'counter': 'time', 'n': 1000},
+                    'effects': [
+                        {'class': 'SacrificeSourceEffect'},
+                        {'class': 'LoseLifeOpponentsEffect', 'amount': 1000},
+                    ],
+                    'rule': 'When there are 1,000 or more time counters on {this}, sacrifice it and each opponent loses 1,000 life.'}
+        if cls == 'FroghemothTriggeredAbility' and not args:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'deals_damage_to_opponent', 'only_combat': True, 'any': True},
+                    'targets': [{'class': 'TargetCardInGraveyard', 'min': 0, 'max': 1, 'max_x': True,
+                                 'filter': [{'p': 'owner', 'who': 'damaged_player'}]}],
+                    'effects': [{'class': 'FroghemothEffect'}],
+                    'rule': 'Whenever {this} deals combat damage to a player, exile up to that many target cards from their graveyard. Put a +1/+1 counter on {this} for each creature card exiled this way. You gain 1 life for each noncreature card exiled this way.'}
         if cls == 'EntersBattlefieldAbility' and len(args) == 4 and args[1].strip() == 'null' and args[3].strip() == 'null' \
                 and (cm := re.fullmatch(r'new ChooseColorEffect\(Outcome\.\w+(?:,"(White|Blue|Black|Red|Green)")?\)', canonical(args[0].strip()))) \
                 and not card_handlers.find(getattr(self, 'source', None), 'ChooseColorEffect', 'effect', own_only=True):

@@ -618,6 +618,10 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 game.battlefield.iter().copied().filter(|&id| !game.obj(id).tapped).collect();
             game.player_mut(active).combat_damaged_since_last_turn = false;
             game.player_mut(active).life_cant_change_until_next_turn = false;
+            for s in 0..game.seats() {
+                let life = game.player(s).life;
+                game.player_mut(s).start_of_turn_life = life;
+            }
             let last = std::mem::take(&mut game.watch);
             game.watch = crate::state::TurnWatch {
                 entered_last_turn: last
@@ -683,6 +687,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             }
             let untap_limits = collect_untap_limits(game, active);
             let mut can_be_untapped: Vec<ObjId> = Vec::new();
+            let mut untapped_during_untap: i32 = 0;
             for id in Arc::clone(&game.battlefield).iter().copied() {
                 if game.obj(id).controller == active {
                     // `SkipUntapOptionalSourceEffect`, a restriction asked before the untap itself: "Untap X?"
@@ -752,6 +757,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         }
                         o.sick = false;
                         if was && !o.tapped {
+                            untapped_during_untap += 1;
                             fire_untapped(game, id);
                         }
                     } else {
@@ -790,9 +796,19 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 }
             }
             if !untap_limits.is_empty() {
-                untap_with_limits(game, d, active, &can_be_untapped, &untap_limits);
+                untapped_during_untap += untap_with_limits(game, d, active, &can_be_untapped, &untap_limits);
                 if d.stopped() {
                     return;
+                }
+            }
+            if untapped_during_untap > 0 {
+                let sources = game.trigger_sources();
+                let fired = game.triggers(sources, |_, _, you, t| {
+                    you == active && matches!(t, Trigger::UntappedDuringUntapStepBatch)
+                });
+                for mut t in fired {
+                    t.x = untapped_during_untap;
+                    game.pending.push(t);
                 }
             }
             // "during your next untap step": used up by this one (`UntapStep` applies effects after untapping)
@@ -847,6 +863,9 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     let ctrl = game.obj(a).controller;
                     if p != ctrl {
                         game.watch.attacked_players_combat.push((ctrl, p));
+                    }
+                    if game.has_subtype(a, "Assassin") && !game.watch.attacked_by_assassin.contains(&(p, ctrl)) {
+                        game.watch.attacked_by_assassin.push((p, ctrl));
                     }
                 }
             }
@@ -1329,6 +1348,24 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                             t.target_zcc = vec![at_def.iter().map(|(_, z)| *z).collect()];
                             game.pending.push(t);
                         }
+                        let breena_sources = game.trigger_sources();
+                        let breena_fired = game.triggers(breena_sources, |g, _, you, t| {
+                            if !matches!(t, Trigger::AttackOpponentMoreLife) || defender == you {
+                                return false;
+                            }
+                            let min_opp = (0..g.seats())
+                                .filter(|&s| s != you && !g.player(s).lost)
+                                .map(|s| g.player(s).life)
+                                .min()
+                                .unwrap_or(i32::MAX);
+                            g.player(defender).life > min_opp
+                        });
+                        for mut t in breena_fired {
+                            t.targets = vec![vec![Target::Player(active)]];
+                            t.target_zcc = vec![vec![0]];
+                            t.x = defender as i32;
+                            game.pending.push(t);
+                        }
                     }
                 }
                 let sources = game.trigger_sources();
@@ -1504,7 +1541,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 o.suspended
                     || o.def.abilities.iter().any(|a| matches!(a.trigger(), Some(Trigger::StepBeginsZone { .. })))
             }));
-            let fired = game.triggers(sources, |g, src, you, t| {
+            let mut fired = game.triggers(sources, |g, src, you, t| {
                 let suspended_card = g.obj(src).zone == Zone::Exile && g.obj(src).suspended;
                 matches!(t, Trigger::StepBegins { step, who, graveyard, suspended, command }
                     if (step == name || (step == "begin_combat" && name == "combat"))
@@ -1558,11 +1595,21 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         && you == active
                         && g.obj(src).zone == Zone::Battlefield
                         && g.obj(src).echo_paid != Some(you))
+                    // `ParadoxHazeTriggeredAbility`: enchanted player's first upkeep each turn
+                    || (matches!(t, Trigger::EnchantedFirstUpkeep)
+                        && name == "upkeep"
+                        && g.obj(src).zone == Zone::Battlefield
+                        && g.attached_player(src) == Some(active)
+                        && !g.watch.had_upkeep)
             });
             if step == Step::Upkeep {
-                for t in &fired {
+                for t in fired.iter_mut() {
                     if matches!(game.trigger_of(t), Some(Trigger::EchoUpkeep)) {
                         game.obj_mut(t.card).echo_paid = Some(t.controller);
+                    }
+                    if matches!(game.trigger_of(t), Some(Trigger::EnchantedFirstUpkeep)) {
+                        t.targets = vec![vec![Target::Player(active)]];
+                        t.target_zcc = vec![vec![0]];
                     }
                 }
             }
@@ -1801,6 +1848,7 @@ fn end_step(game: &mut Game, step: Step) {
     // `YouDontLoseManaEffect` names stay (`doNotEmptyManaTypes`)
     let end_phase = matches!(step, Step::EndTurn | Step::Cleanup);
     if step == Step::Upkeep {
+        game.watch.had_upkeep = true;
         if let Some(active) = game.active {
             game.player_mut(active).blocked_or_been_blocked_since_upkeep.clear();
         }
@@ -3802,7 +3850,8 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         CostDef::StationCost => !station_candidates(game, seat, id).is_empty(),
         CostDef::CraftCost { filter, min, .. } => craft_candidates(game, seat, id, filter).len() >= *min,
         CostDef::PayLoyaltyCost { amount } => {
-            o.loyalty_used < loyalty_activations_for(game, id, o.controller) && o.counter("loyalty") + amount >= 0
+            let adj = amount + carth_loyalty_bonus(game, seat);
+            o.loyalty_used < loyalty_activations_for(game, id, o.controller) && o.counter("loyalty") + adj >= 0
         }
         CostDef::PayVariableLoyaltyCost => o.loyalty_used < loyalty_activations_for(game, id, o.controller),
         CostDef::RemoveCountersSourceCost { counter } => o.counter(&counter.name) >= counter.amount,
@@ -9816,6 +9865,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         Trigger::PlayOrCastFromExile => {
             g.obj(src).zone == Zone::Battlefield && g.obj(spell).cast_from == Some(Zone::Exile)
         }
+        Trigger::RendmawEntersOrPlayMultiType => {
+            g.obj(src).zone == Zone::Battlefield && you == seat && card_type_count(g, spell) >= 2
+        }
         Trigger::CommittedCrime { graveyard: false } => you == seat && crime,
         Trigger::OpponentCommitsCrime => you != seat && crime,
         // (heroic: not once it was sacrificed to cast the spell, War-Wing Siren to Bone Splinters)
@@ -11800,6 +11852,9 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
                 && g.has_type(id, CardType::Planeswalker)
                 && (subtype.is_empty() || g.has_subtype(id, subtype))
         }
+        Trigger::OpponentLoyaltyActivated => {
+            g.obj(src).zone != Zone::Graveyard && you != seat && loyalty && g.has_type(id, CardType::Planeswalker)
+        }
         _ => false,
     });
     // `SetTargetPointer.SPELL`: a fixed target, the ability activated (by its source)
@@ -11812,7 +11867,10 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
                 Trigger::AbilityActivated { pointer: true, .. } | Trigger::LoyaltyActivated { pointer: true, .. }
             )
         };
-        if game.trigger_of(t).is_some_and(|tr| match tr {
+        if game.trigger_of(t).is_some_and(|tr| matches!(tr, Trigger::OpponentLoyaltyActivated)) {
+            t.targets = vec![vec![Target::Player(seat)]];
+            t.target_zcc = vec![vec![0]];
+        } else if game.trigger_of(t).is_some_and(|tr| match tr {
             Trigger::Or { ts } => ts.iter().any(has_pointer),
             _ => has_pointer(tr),
         }) {
@@ -13037,12 +13095,18 @@ fn pay_cost_att(
             }
         }
         CostDef::PayLoyaltyCost { amount } => {
+            let adj = *amount + carth_loyalty_bonus(game, seat);
+            let removed = if adj < 0 { (-adj).min(game.obj(id).counter("loyalty")) } else { 0 };
             let o = game.obj_mut(id);
-            o.add_counters("loyalty", *amount);
+            o.add_counters("loyalty", adj);
             o.loyalty_used = o.loyalty_used.saturating_add(1);
             note(game, EventKind::Loyalty, Some(seat), Some(id), None, 0);
             game.watch.loyalty_activated.push(seat);
-            counters_put_triggers(game, id, "loyalty", *amount, Some(seat));
+            if adj > 0 {
+                counters_put_triggers(game, id, "loyalty", adj, Some(seat));
+            } else if removed > 0 {
+                counters_removed_triggers(game, id, "loyalty", removed);
+            }
         }
         CostDef::TapTargetCost { filter, amount } => {
             let possible: Vec<ObjId> =
@@ -14911,9 +14975,14 @@ fn choose_target_in(
         }
     }
     if let TargetDef::TargetCardInGraveyard { max_x: true, .. } = def {
-        let x = source
-            .and_then(|s| game.stack.iter().rev().find(|i| i.card == s && i.ability.is_none()))
-            .map_or(0, |i| i.x);
+        let x = game
+            .checking_item
+            .as_ref()
+            .map(|i| i.x)
+            .or_else(|| {
+                source.and_then(|s| game.stack.iter().rev().find(|i| i.card == s && i.ability.is_none())).map(|i| i.x)
+            })
+            .unwrap_or(0);
         // X of 0: no targets, and nothing asked (as Java's adjusted `TargetCardInGraveyard(0, 0)` plays)
         if x <= 0 {
             return Some(Vec::new());
@@ -18868,6 +18937,14 @@ fn counters_removed_triggers(game: &mut Game, id: ObjId, name: &str, removed: i3
     let in_gy = game.obj(id).zone == Zone::Graveyard;
     let owner = game.obj(id).owner;
     let is_creature = game.has_type(id, CardType::Creature);
+    let batch = game.triggers([id], |_, _, _, t| match t {
+        Trigger::CountersRemovedSource { counter } => counter == name,
+        _ => false,
+    });
+    for mut t in batch {
+        t.x = removed;
+        game.pending.push(t);
+    }
     for step in 0..removed {
         let is_last = remaining == 0 && step + 1 == removed;
         let each = game.triggers([id], |_, _, _, t| match t {
@@ -34594,8 +34671,291 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::CarthTheLionLoyaltyCostEffect => {}
+            EffectDef::BloodfeatherPhoenixEffect => {
+                let (s, zcc) = source;
+                if game.obj(s).zone == Zone::Graveyard && game.obj(s).zcc == zcc {
+                    enter_battlefield(game, d, s, controller, false);
+                    if d.stopped() {
+                        return;
+                    }
+                    if game.obj(s).zone == Zone::Battlefield {
+                        grant(game, s, &AbilityDef::HasteAbility);
+                    }
+                }
+            }
+            EffectDef::DeadIronSledgeDestroyEffect => {
+                let attached = game.attached(source.0);
+                for &o in &objs {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        destroy(game, o);
+                    }
+                }
+                if let Some(eq) = attached {
+                    if game.obj(eq).zone == Zone::Battlefield && !objs.contains(&eq) {
+                        destroy(game, eq);
+                    }
+                }
+            }
+            EffectDef::InfiniteAuthorityEffect => {
+                let enchanted = game.attached(source.0).or(game.obj(source.0).attached_to);
+                if let (Some(ench), Some(&other)) = (enchanted, objs.first()) {
+                    if game.obj(other).zone == Zone::Battlefield {
+                        let zcc_before = game.obj(other).zcc;
+                        destroy(game, other);
+                        if game.obj(other).zone != Zone::Battlefield || game.obj(other).zcc != zcc_before {
+                            let ench_zcc = game.obj(ench).zcc;
+                            let delayed = Delayed {
+                                rule: "At the beginning of the next end step, put a +1/+1 counter on that creature."
+                                    .into(),
+                                sacrifice: Vec::new(),
+                                warp_exile: Vec::new(),
+                                effects: vec![EffectDef::AddCountersTargetEffect {
+                                    counter: crate::card::CounterDef { name: "+1/+1".into(), amount: 1 },
+                                    value: None,
+                                    second: false,
+                                }],
+                                source_zcc: source.1,
+                                fixed: vec![(ench, ench_zcc)],
+                                return_tapped: Vec::new(),
+                                targets: Vec::new(),
+                                condition: None,
+                            };
+                            game.at_next_end_step.push(StackItem {
+                                delayed: Some(Arc::new(delayed)),
+                                ..StackItem::spell(source.0, controller)
+                            });
+                        }
+                    }
+                }
+            }
+            EffectDef::PutAllGraveyardCreaturesUnderYourControlEffect => {
+                let mut cards: Vec<ObjId> = Vec::new();
+                for i in 0..game.seats() {
+                    let s = (controller + i) % game.seats();
+                    for &c in &game.player(s).graveyard {
+                        if game.has_type(c, CardType::Creature) {
+                            cards.push(c);
+                        }
+                    }
+                }
+                let saved = std::mem::replace(&mut game.entering_together, cards.clone());
+                for c in cards {
+                    if game.obj(c).zone == Zone::Graveyard {
+                        enter_battlefield(game, d, c, controller, false);
+                        if d.stopped() {
+                            game.entering_together = saved;
+                            return;
+                        }
+                    }
+                }
+                game.entering_together = saved;
+            }
+            EffectDef::GameIsDrawEffect => {
+                game.over = true;
+            }
+            EffectDef::RegenerationsRestoredEffect => {
+                let (s, zcc) = source;
+                if game.obj(s).zone == Zone::Battlefield && game.obj(s).zcc == zcc {
+                    game.move_to(s, Zone::Exile);
+                    if game.obj(s).zone == Zone::Exile {
+                        let delayed = Delayed {
+                            rule: "When you do, take an extra turn after this one.".into(),
+                            sacrifice: Vec::new(),
+                            warp_exile: Vec::new(),
+                            effects: vec![EffectDef::AddExtraTurnControllerEffect {
+                                lose_at_end: false,
+                                applier: None,
+                            }],
+                            source_zcc: zcc,
+                            fixed: Vec::new(),
+                            return_tapped: Vec::new(),
+                            targets: Vec::new(),
+                            condition: None,
+                        };
+                        game.pending.push(StackItem {
+                            delayed: Some(Arc::new(delayed)),
+                            ..StackItem::spell(s, controller)
+                        });
+                    }
+                }
+            }
+            EffectDef::ExtraUpkeepTargetPlayerEffect => {
+                if let Some(Target::Player(p)) = target {
+                    game.extra_upkeeps_after_step.push(p);
+                }
+            }
+            EffectDef::GrandMoffTarkinEffect => {
+                if let Some(&o) = objs.first() {
+                    if game.obj(o).zone == Zone::Battlefield {
+                        let victim = game.obj(o).controller;
+                        let paid = game.player(victim).life > 2
+                            && match choose_use(
+                                game,
+                                d,
+                                victim,
+                                &format!("Pay 2 life? If you don't, {} will be destroyed", game.obj(o).name()),
+                            ) {
+                                Some(yes) => yes,
+                                None => return,
+                            };
+                        if paid {
+                            lose_life(game, victim, 2);
+                            draw(game, controller, 1);
+                        } else {
+                            destroy(game, o);
+                        }
+                    }
+                }
+            }
+            EffectDef::RendmawEffect { token } => {
+                let def = Arc::new(token.card());
+                for i in 0..game.seats() {
+                    let p = (controller + i) % game.seats();
+                    if game.player(p).lost {
+                        continue;
+                    }
+                    let n = token_copies(game, p, &def) as i32;
+                    if n > 0 {
+                        token_image(game, token, source.0);
+                    }
+                    for _ in 0..n {
+                        let token_def = made_token(game, p, def.clone());
+                        let id = game.create_obj(token_def, p, Zone::Library);
+                        let o = game.obj_mut(id);
+                        o.token = true;
+                        o.tapped = true;
+                        o.trigger_order = (1 << 32) + id.0 as u64;
+                        enter_battlefield(game, d, id, p, false);
+                        if d.stopped() {
+                            return;
+                        }
+                        if game.obj(id).zone == Zone::Battlefield {
+                            game.obj_mut(id).tapped = true;
+                            let zcc = game.obj(id).zcc;
+                            game.goaded_forever.push((id, zcc, controller));
+                        }
+                    }
+                }
+            }
+            EffectDef::BreenaTheDemagogueEffect => {
+                let attacked = item.x as Seat;
+                let min_opp = (0..game.seats())
+                    .filter(|&s| s != controller && !game.player(s).lost)
+                    .map(|s| game.player(s).life)
+                    .min()
+                    .unwrap_or(i32::MAX);
+                if attacked < game.seats() && !game.player(attacked).lost && game.player(attacked).life > min_opp {
+                    if let Some(Target::Player(att)) = target {
+                        draw(game, att, 1);
+                    }
+                    let creatures: Vec<ObjId> = game
+                        .battlefield
+                        .iter()
+                        .copied()
+                        .filter(|&b| game.obj(b).controller == controller && game.has_type(b, CardType::Creature))
+                        .collect();
+                    if !creatures.is_empty() {
+                        let chosen = choose_cards(
+                            game,
+                            d,
+                            controller,
+                            &creatures,
+                            &creatures,
+                            1,
+                            1,
+                            "creature you control",
+                        );
+                        if let Some(list) = chosen {
+                            if let Some(&c) = list.first() {
+                                if game.obj(c).zone == Zone::Battlefield {
+                                    add_counters_by(game, c, "+1/+1", 2, Some(controller));
+                                }
+                            }
+                        } else if d.stopped() {
+                            return;
+                        }
+                    }
+                }
+            }
+            EffectDef::GhostArkEffect => {
+                let gy: Vec<(ObjId, u32)> = game
+                    .player(controller)
+                    .graveyard
+                    .iter()
+                    .copied()
+                    .filter(|&c| game.has_type(c, CardType::Artifact) && game.has_type(c, CardType::Creature))
+                    .map(|c| (c, game.obj(c).zcc))
+                    .collect();
+                for (c, zcc) in gy {
+                    game.granted_unearth_eot.push((c, zcc, "{3}".to_string()));
+                }
+            }
+            EffectDef::FroghemothEffect => {
+                let mut exiled_creatures = 0;
+                let mut exiled_noncreatures = 0;
+                let mut seen: Vec<ObjId> = Vec::new();
+                for &c in &objs {
+                    if game.obj(c).zone == Zone::Graveyard && !seen.contains(&c) {
+                        seen.push(c);
+                        let is_crea = game.has_type(c, CardType::Creature);
+                        game.move_to(c, Zone::Exile);
+                        if is_crea {
+                            exiled_creatures += 1;
+                        } else {
+                            exiled_noncreatures += 1;
+                        }
+                    }
+                }
+                if exiled_creatures > 0 {
+                    let (s, zcc) = source;
+                    if game.obj(s).zone == Zone::Battlefield && game.obj(s).zcc == zcc {
+                        add_counters_by(game, s, "+1/+1", exiled_creatures, Some(controller));
+                    }
+                }
+                if exiled_noncreatures > 0 {
+                    gain_life(game, controller, exiled_noncreatures);
+                }
+            }
         }
     }
+}
+
+fn carth_loyalty_bonus(game: &Game, seat: Seat) -> i32 {
+    let mut bonus = 0;
+    for &b in game.battlefield.iter() {
+        let o = game.obj(b);
+        if o.phased_out || o.controller != seat {
+            continue;
+        }
+        for a in &o.def.abilities {
+            if let AbilityDef::SimpleStaticAbility { effects, graveyard: false, .. } = a {
+                for e in effects {
+                    if matches!(e, EffectDef::CarthTheLionLoyaltyCostEffect) {
+                        bonus += 1;
+                    }
+                }
+            }
+        }
+    }
+    bonus
+}
+
+fn card_type_count(game: &Game, id: ObjId) -> usize {
+    [
+        CardType::Artifact,
+        CardType::Battle,
+        CardType::Creature,
+        CardType::Enchantment,
+        CardType::Instant,
+        CardType::Kindred,
+        CardType::Land,
+        CardType::Planeswalker,
+        CardType::Sorcery,
+    ]
+    .iter()
+    .filter(|t| game.has_type(id, **t))
+    .count()
 }
 
 /// A spell's or ability's rule text (auto-targeting reads it).
@@ -37577,7 +37937,8 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         | Trigger::EntersOrAttacks
         | Trigger::EntersOrFilterAttacks { .. }
         | Trigger::TransformsOrEnters
-        | Trigger::EntersOrUpkeep => src == id && g.obj(src).zone == Zone::Battlefield,
+        | Trigger::EntersOrUpkeep
+        | Trigger::RendmawEntersOrPlayMultiType => src == id && g.obj(src).zone == Zone::Battlefield,
         Trigger::TransformsOrEntersTransformed { filter } => {
             g.obj(id).front.as_ref().and_then(|f| f.transform_back.as_ref()).is_some()
                 && g.filter_matches(filter, you, Some(src), id)
@@ -37960,6 +38321,11 @@ fn damaged_permanent_triggers(game: &mut Game, source: ObjId, to: Target, amount
                 "source_to_player_or_battle" => {
                     g.has_type(o, CardType::Battle) && g.filter_matches(source_filter, you, Some(src), source)
                 }
+                "creature_to_attached" => {
+                    g.attached(src) == Some(o)
+                        && g.obj(source).zone == Zone::Battlefield
+                        && g.has_type(source, CardType::Creature)
+                }
                 _ => false,
             }
         }
@@ -38028,6 +38394,11 @@ fn source_damage_batch_triggers(game: &mut Game) {
             // a spell of the filter you control (`getSpellOrLKIStack`: as it was cast)
             Trigger::SpellDealsDamage { filter } => {
                 spell == Some(you) && g.filter_matches(filter, you, Some(src), source)
+            }
+            Trigger::RedCreatureOrSpellDealsDamage => {
+                g.colors(source).contains(&Color::R)
+                    && (spell.is_some()
+                        || (g.obj(source).zone == Zone::Battlefield && g.has_type(source, CardType::Creature)))
             }
             // the creature this Equipment or Aura is attached to
             Trigger::AttachedDealsDamage { only_combat } => {
@@ -39972,9 +40343,11 @@ fn deal_damage_with<'a>(
                 }
             }
             // damage to a planeswalker removes that many loyalty counters
+            let mut pw_removed = 0;
             if planeswalker {
                 let n = amount.min(t.counter("loyalty"));
                 t.add_counters("loyalty", -n);
+                pw_removed = n;
             }
             // a battle, defense counters; the last one removed triggers a Siege
             if battle {
@@ -39984,6 +40357,9 @@ fn deal_damage_with<'a>(
                     let fired = game.triggers([o], |_, _, _, t| matches!(t, Trigger::SiegeDefeated));
                     game.pending.extend(fired);
                 }
+            }
+            if pw_removed > 0 {
+                counters_removed_triggers(game, o, "loyalty", pw_removed);
             }
             if wither {
                 add_counters_by(game, o, "-1/-1", amount, Some(you));
@@ -40004,6 +40380,23 @@ fn deal_damage_with<'a>(
         game.source_damage_batch.push((source, amount, combat, spell));
         if matches!(to, Target::Obj(o) if game.has_type(o, CardType::Creature)) {
             game.source_creature_damage_batch.push((source, amount, combat));
+        }
+        if let Some(spell_ctrl) = spell {
+            if game.has_type(source, CardType::Instant) || game.has_type(source, CardType::Sorcery) {
+                let hit_battle = matches!(to, Target::Obj(o) if game.has_type(o, CardType::Battle));
+                let hit_player = match to {
+                    Target::Player(p) => Some(p),
+                    Target::Obj(_) => None,
+                };
+                let graveyards: Vec<ObjId> = game.players.iter().flat_map(|pl| pl.graveyard.iter().copied()).collect();
+                let bp_fired = game.triggers(graveyards, |g, s, you, t| {
+                    g.obj(s).zone == Zone::Graveyard
+                        && you == spell_ctrl
+                        && (hit_battle || hit_player.is_some_and(|p| p != you))
+                        && matches!(t, Trigger::InstantOrSorceryDamagesOpponentOrBattle)
+                });
+                game.pending.extend(bp_fired);
+            }
         }
     }
     if src_lifelink {
@@ -40108,6 +40501,7 @@ fn deal_damage_with<'a>(
             }
             // the damage dealt (`SavedDamageValue.MUCH`)
             t.x = amount;
+            t.damaged_player = Some(p);
             game.pending.push(t);
         }
         // Monarch: whenever a creature deals combat damage to the monarch, its controller becomes the monarch
@@ -40437,6 +40831,7 @@ fn land_played_triggers(game: &mut Game, seat: Seat, id: ObjId, from_exile: bool
         Trigger::NonFirstLandPlayed => seat == you && g.player(seat).lands_played > 1,
         Trigger::PlayCard { who } => Game::whose(who, you, seat),
         Trigger::PlayOrCastFromExile => from_exile,
+        Trigger::RendmawEntersOrPlayMultiType => seat == you && card_type_count(g, id) >= 2,
         _ => false,
     });
     for mut t in fired {
@@ -42621,6 +43016,17 @@ pub fn fire_fight_triggers(game: &mut Game, a: ObjId, b: ObjId) {
     let fired =
         game.triggers(sources, |_, _, you, t| matches!(t, Trigger::FightOrBecomesBlocked) && (ca == you || cb == you));
     game.pending.extend(fired);
+    for (creature, ctrl) in [(a, ca), (b, cb)] {
+        let zcc = game.obj(creature).zcc;
+        let f_sources = game.trigger_sources();
+        let f_fired =
+            game.triggers(f_sources, |_, _, you, t| you == ctrl && matches!(t, Trigger::ControlledCreatureFights));
+        for mut t in f_fired {
+            t.targets = vec![vec![Target::Obj(creature)]];
+            t.target_zcc = vec![vec![zcc]];
+            game.pending.push(t);
+        }
+    }
 }
 
 /// Collects all `RestrictionUntapNotMoreThanEffect` and `Rule::UntapLimit` limits applying during `active`'s untap step.
@@ -42673,7 +43079,7 @@ fn untap_with_limits(
     active: Seat,
     can_be_untapped: &[ObjId],
     limits: &[(ObjId, usize, crate::card::Filter)],
-) {
+) -> i32 {
     let mut remaining: Vec<usize> = limits.iter().map(|(_, n, _)| *n).collect();
     let mut selected: Vec<ObjId> = Vec::new();
     for _ in 0..100 {
@@ -42717,7 +43123,7 @@ fn untap_with_limits(
                         match ask(game, d, active, &q) {
                             Answer::Obj(o) if choices.contains(&o) => break Some(o),
                             Answer::Bool(false) => break None,
-                            Answer::Stop => return,
+                            Answer::Stop => return 0,
                             _ => {}
                         }
                     }
@@ -42748,6 +43154,7 @@ fn untap_with_limits(
             log::inform(game, line);
         }
     }
+    let mut untapped_count: i32 = 0;
     for &id in can_be_untapped {
         let do_untap = selected.contains(&id)
             || !limits.iter().any(|(src, _, filter)| game.filter_matches(filter, active, Some(*src), id));
@@ -42756,10 +43163,12 @@ fn untap_with_limits(
             let no_stun_rm = cant_remove_stun_counters(game, id);
             untap_with(game.obj_mut(id), no_stun_rm);
             if was && !game.obj(id).tapped {
+                untapped_count += 1;
                 fire_untapped(game, id);
             }
         }
     }
+    untapped_count
 }
 
 /// Runs `AsBecomesAttachedToCreatureSourceAbility` replacement effects (e.g. Sanctuary Blade's color choice)
@@ -43776,6 +44185,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         }
     }
     game.eot_effects.clear();
+    game.granted_unearth_eot.clear();
     game.delayed_mana_triggers.clear();
     let mut goaded = std::mem::take(&mut game.goaded_until_source_leaves);
     goaded.retain(|&(t, tz, src, sz, _)| {
@@ -45118,8 +45528,19 @@ pub fn state_based_actions(game: &mut Game) -> bool {
                     eliminate_player(game, s);
                 }
                 let sources = game.trigger_sources();
-                let fired = game.triggers(sources, |_, _, _, t| matches!(t, Trigger::PlayerLoses));
-                game.pending.extend(fired);
+                let start_life = game.player(s).start_of_turn_life.max(0);
+                let fired = game.triggers(sources, |g, _, you, t| match t {
+                    Trigger::PlayerLoses => true,
+                    Trigger::AnotherPlayerLoses => s != you,
+                    Trigger::OpponentAttackedByAssassinLoses => g.watch.attacked_by_assassin.contains(&(s, you)),
+                    _ => false,
+                });
+                for mut t in fired {
+                    if matches!(game.trigger_of(&t), Some(Trigger::AnotherPlayerLoses)) {
+                        t.x = start_life;
+                    }
+                    game.pending.push(t);
+                }
                 any = true;
             }
         }

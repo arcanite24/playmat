@@ -829,6 +829,8 @@ pub struct Player {
     pub companion: Option<ObjId>,
     /// whether this player has already used the {3} companion special action this game
     pub companion_used: bool,
+    /// this player's life total as the current turn began (`SengirTheDarkBaronWatcher`)
+    pub start_of_turn_life: i32,
 }
 
 impl Player {
@@ -1058,6 +1060,8 @@ pub struct StackItem {
     /// the creature (and its zone-change count) that dealt combat damage to a player for
     /// `Trigger::CombatDamageToPlayerAll`
     pub combat_damager: Option<(ObjId, u32)>,
+    /// the player dealt combat damage by a `DealsDamageToOpponent` trigger (`Froghemoth`)
+    pub damaged_player: Option<Seat>,
     /// `AbilityImpl.sourcePermanentTransformCount`: the source permanent's transform count when activated or triggered
     pub source_transform_count: Option<u32>,
 }
@@ -1209,6 +1213,7 @@ impl StackItem {
             attached_source: None,
             combat_damager: None,
             source_transform_count: None,
+            damaged_player: None,
         }
     }
 }
@@ -1660,6 +1665,10 @@ pub struct Game {
     pub goaded: Vec<(ObjId, u32, Seat)>,
     /// `GoadTargetUntilSourceLeavesEffect`: `(target, target_zcc, source, source_zcc, goader_seat)`
     pub goaded_until_source_leaves: Vec<(ObjId, u32, ObjId, u32, Seat)>,
+    /// `RendmawCreakingNestEffect`: `(target, zcc, goader_seat)` goaded for the rest of the game
+    pub goaded_forever: Vec<(ObjId, u32, Seat)>,
+    /// `GhostArkEffect`: `(card_id, zcc, cost)` cards in graveyard granted unearth until end of turn
+    pub granted_unearth_eot: Vec<(ObjId, u32, String)>,
     /// `CreateDelayedManaTriggerEffect`: `(subtype, color, only_controller)` until end of turn
     pub delayed_mana_triggers: Vec<(String, String, Option<Seat>)>,
     /// `CantPhaseOutTargetUntilYourNextUpkeepEffect`: `(target, zcc, controller)` until controller's next upkeep
@@ -2083,6 +2092,10 @@ pub struct TurnWatch {
     pub sacrificed: Vec<(Seat, bool)>,
     /// `CardsLeftGraveyardWatcher`: the owner of each card that left a graveyard
     pub left_graveyard: Vec<Seat>,
+    /// `RamsesAssassinLordWatcher`: `(defending_player, attacker_controller)` pairs attacked by an Assassin this turn
+    pub attacked_by_assassin: Vec<(Seat, Seat)>,
+    /// `ParadoxHazeWatcher`: whether an upkeep step has already ended this turn
+    pub had_upkeep: bool,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2339,7 +2352,9 @@ impl Game {
             step: None,
             active: None,
             priority: None,
-            players: Arc::new((0..seats).map(|_| Player { life: 20, ..Player::default() }).collect()),
+            players: Arc::new(
+                (0..seats).map(|_| Player { life: 20, start_of_turn_life: 20, ..Player::default() }).collect(),
+            ),
             objs: Arc::new(Vec::new()),
             battlefield: Arc::new(Vec::new()),
             phased: Arc::new(Vec::new()),
@@ -2461,6 +2476,8 @@ impl Game {
             color_overrides: Vec::new(),
             goaded: Vec::new(),
             goaded_until_source_leaves: Vec::new(),
+            goaded_forever: Vec::new(),
+            granted_unearth_eot: Vec::new(),
             delayed_mana_triggers: Vec::new(),
             cant_phase_out_until_next_upkeep: Vec::new(),
             conspired_granted: Vec::new(),
@@ -3141,6 +3158,8 @@ impl Game {
                 };
                 if who == "enchanted" {
                     source.and_then(|s| self.attached_player(s)) == Some(c)
+                } else if who == "active" {
+                    self.active == Some(c)
                 } else {
                     (c == you) == (who == "you")
                 }
@@ -3148,6 +3167,9 @@ impl Game {
             Pred::Owner { who } => {
                 if who == "enchanted" {
                     source.and_then(|s| self.attached_player(s)) == Some(o.owner)
+                } else if who == "damaged_player" {
+                    self.checking_item.as_ref().or(self.resolving_item.as_ref()).and_then(|i| i.damaged_player)
+                        == Some(o.owner)
                 } else {
                     (o.owner == you) == (who == "you")
                 }
@@ -3338,6 +3360,7 @@ impl Game {
             Pred::FaceDown => o.face_down,
             Pred::Goaded => {
                 self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
+                    || self.goaded_forever.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
                     || self.goaded_until_source_leaves.iter().any(|&(t, tz, src, sz, _)| {
                         t == id && tz == o.zcc && self.obj(src).zone == Zone::Battlefield && self.obj(src).zcc == sz
                     })
@@ -4335,6 +4358,23 @@ impl Game {
             Zone::Graveyard => {
                 if self.graveyard_loses_abilities() {
                     return out;
+                }
+                for (gid, gzcc, cost) in &self.granted_unearth_eot {
+                    if *gid == id && *gzcc == o.zcc {
+                        out.push(AbilityDef::GraveyardActivatedAbility {
+                            effects: vec![EffectDef::UnearthEffect],
+                            cost: vec![crate::card::CostDef::ManaCost { cost: cost.clone() }],
+                            targets: Vec::new(),
+                            rule: format!(
+                                "Unearth {cost} <i>({cost}: Return this card from your graveyard to the \
+                                 battlefield. It gains haste. Exile it at the beginning of the next end \
+                                 step or if it would leave the battlefield. Unearth only as a sorcery.)</i>"
+                            ),
+                            sorcery: true,
+                            condition: None,
+                            zones: Vec::new(),
+                        });
+                    }
                 }
                 for src in self.battlefield.iter() {
                     let s = self.obj(*src);
@@ -5366,6 +5406,7 @@ impl Game {
             _ => false,
         }) || crate::rules::cards::must_attack(self, id)
             || self.goaded.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
+            || self.goaded_forever.iter().any(|(t, z, _)| *t == id && *z == o.zcc)
             || self.goaded_until_source_leaves.iter().any(|&(t, tz, src, sz, _)| {
                 t == id && tz == o.zcc && self.obj(src).zone == Zone::Battlefield && self.obj(src).zcc == sz
             })
