@@ -25,7 +25,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         })
         .collect();
     let rule = item_rule(game, cx.item);
-    let chosen = choose_cards_rounds_rule(game, d, you, &possible, 0, usize::MAX, &rule)?;
+    let chosen = choose_cards(game, d, you, &possible, &possible, 0, usize::MAX, &rule)?;
     let mut exiled = 0i32;
     for o in chosen {
         if game.obj(o).zone == Zone::Battlefield {

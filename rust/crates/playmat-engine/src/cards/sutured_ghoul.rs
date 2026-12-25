@@ -24,6 +24,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let creatures: Vec<ObjId> =
         game.player(you).graveyard.iter().copied().filter(|&c| game.has_type(c, CardType::Creature)).collect();
+    if creatures.is_empty() {
+        return Some(());
+    }
     let rule = item_rule(game, cx.item);
     let chosen = choose_cards(game, d, you, &creatures, &creatures, 0, usize::MAX, &rule)?;
     let mut count = 0usize;
