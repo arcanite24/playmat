@@ -558,6 +558,8 @@ pub enum Pred {
     ConvokedSource,
     /// this spell on the stack targets a player (`TargetsPlayerPredicate`)
     TargetsPlayer,
+    /// this spell on the stack targets only a single player (`TargetsOnlyOnePlayerPredicate`: Rebound)
+    TargetsOnlyOnePlayer,
     /// attacking you or a planeswalker you control (`FilterCreatureAttackingYou(true)`)
     AttackingYouOrPlaneswalker,
     /// `ManaValueLessThanOrEqualToSourcePowerPredicate`: mana value at most the source's power (as it last was)
@@ -2521,6 +2523,13 @@ pub enum CostDef {
         #[serde(default)]
         filter: Filter,
     },
+    /// exile between `min` and `max` cards of the filter from your graveyard (`ExileFromGraveCost` with range target)
+    ExileRangeFromGraveCost {
+        min: usize,
+        max: usize,
+        #[serde(default)]
+        filter: Filter,
+    },
     /// exile the top `amount` cards of your library (`ExileFromTopOfLibraryCost`)
     ExileFromTopOfLibraryCost {
         amount: usize,
@@ -3954,6 +3963,11 @@ pub enum EffectDef {
         effects: Vec<EffectDef>,
         rule: String,
     },
+    /// "at the beginning of the next combat, …" (`AtTheBeginOfCombatDelayedTriggeredAbility`: Legion's Initiative)
+    CreateNextCombatDelayedEffect {
+        effects: Vec<EffectDef>,
+        rule: String,
+    },
     /// same, copying the creating ability's targets (Sapphire Charm)
     CreateNextUpkeepDelayedWithTargetsEffect {
         effects: Vec<EffectDef>,
@@ -4633,6 +4647,11 @@ pub enum EffectDef {
     /// the "legend rule" doesn't apply to permanents of the filter (a static's `LegendRuleDoesntApplyEffect`: their
     /// `setLegendRuleApplies(false)`)
     LegendRuleDoesntApplyEffect {
+        filter: Filter,
+    },
+    /// the "legend rule" doesn't apply to permanents of the filter until end of turn (`LegendRuleDoesntApplyEffect`
+    /// with `.setDuration(Duration.EndOfTurn)`: Hall of Echoes)
+    LegendRuleDoesntApplyUntilEotEffect {
         filter: Filter,
     },
     /// this can't be blocked except by `amount` or more creatures (a static's `CantBeBlockedByOneEffect`: its

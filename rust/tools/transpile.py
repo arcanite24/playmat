@@ -1208,6 +1208,8 @@ def predicate(text, subtypes):
         return {'p': 'convoked_source'}
     if text == 'new TargetsPlayerPredicate(new FilterPlayer())':
         return {'p': 'targets_player'}
+    if text == 'new TargetsOnlyOnePlayerPredicate()':
+        return {'p': 'targets_only_one_player'}
     if (m := re.fullmatch(r'CardType\.(\w+)\.getPredicate\(\)', text)):
         return type_pred(m.group(1))
     if (m := re.fullmatch(r'SubType\.(\w+)\s*\.getPredicate\(\)', text)) and m.group(1) in subtypes:
@@ -2789,6 +2791,8 @@ class Translator:
                 return 'attached_controller'
             if arg == 'TargetController.ENCHANTED':
                 return 'enchanted'
+            if arg == 'TargetController.MONARCH':
+                return 'monarch'
         elif kind == 'condition':
             # (`EntersBattlefieldAbility(effect, null, …)`: none)
             return None if arg == 'null' else self.condition(arg)
@@ -2907,6 +2911,13 @@ class Translator:
         if (m := re.fullmatch(r'new ExileFromGraveCost\(new TargetCardInYourGraveyard\((\d+)(?:,\1)?\)\)(?:\.withSourceExileZone\(false\))?',
                               canonical(expr))):
             return {'class': 'ExileFromGraveCost', 'amount': int(m.group(1))}
+        # "exile min..max cards of the filter from your graveyard" (Corpseweft: 1..Integer.MAX_VALUE)
+        if (m := re.fullmatch(r'new ExileFromGraveCost\(new TargetCardInYourGraveyard\((\d+),(\d+|Integer\.MAX_VALUE),(.*?)\)(?:,"[^"]*")?(?:,(?:true|false))?\)'
+                              r'(?:\.withSourceExileZone\((?:true|false)\))?', canonical(expr))) \
+                and m.group(2) != m.group(1):
+            hi = 99 if m.group(2) == 'Integer.MAX_VALUE' else int(m.group(2))
+            filt = [p for p in self.filter(m.group(3)) if p != {'p': 'owner', 'who': 'you'}]
+            return {'class': 'ExileRangeFromGraveCost', 'min': int(m.group(1)), 'max': hi, 'filter': filt}
         # "exile N cards of the filter from your graveyard" ((n, n, filter): exactly n; a text argument only names
         # the cost in the rule)
         if (m := re.fullmatch(r'new ExileFromGraveCost\(new TargetCardInYourGraveyard\((?:(\d+),(?:(\d+),)?)?(.*?)\)(?:,"[^"]*")?(?:,(?:true|false))?\)'
@@ -3966,6 +3977,11 @@ class Translator:
                          r'\.withKeepCreatureSubtypes\(true\)', self.strip_setters(expr.strip()), re.S)
         if m and balanced(m.group(1)):
             return self.effect(m.group(1))
+        # Hall of Echoes: "The legend rule doesn't apply to permanents you control this turn."
+        if (m := re.fullmatch(r'new LegendRuleDoesntApplyEffect\((.*)\)\.setDuration\(Duration\.EndOfTurn\)',
+                              self.strip_setters(canonical(expr.strip())), re.S)) and balanced('x(' + m.group(1) + ')'):
+            return {'class': 'LegendRuleDoesntApplyUntilEotEffect',
+                    'filter': self.filter(m.group(1)) if m.group(1).strip() else []}
         # untap every target's permanents (Nissa, Genesis Mage's creatures and lands)
         if re.fullmatch(r'new UntapTargetEffect\((?:"[^"]*")?\)\.setTargetPointer\(new EachTargetPointer\(\)\)', canonical(expr.strip())):
             return {'class': 'UntapEachTargetEffect'}
@@ -4525,7 +4541,9 @@ class Translator:
             return out
         if cls == 'MaximumHandSizeControllerEffect' and [a.strip() for a in args] in ([
                 'Integer.MAX_VALUE', 'Duration.WhileOnBattlefield', 'MaximumHandSizeControllerEffect.HandSizeModification.SET'], [
-                'Integer.MAX_VALUE', 'Duration.WhileOnBattlefield', 'HandSizeModification.SET']):
+                'Integer.MAX_VALUE', 'Duration.WhileOnBattlefield', 'HandSizeModification.SET'], [
+                'Integer.MAX_VALUE', 'Duration.Custom', 'MaximumHandSizeControllerEffect.HandSizeModification.SET'], [
+                'Integer.MAX_VALUE', 'Duration.Custom', 'HandSizeModification.SET']):
             return {'class': 'NoMaximumHandSizeEffect'}
         if cls == 'MaximumHandSizeControllerEffect' and [a.strip() for a in args] in ([
                 'Integer.MAX_VALUE', 'Duration.WhileOnBattlefield', 'MaximumHandSizeControllerEffect.HandSizeModification.SET',
@@ -4877,8 +4895,24 @@ class Translator:
         if cls == 'SacrificeSourceUnlessConditionEffect' and len(args) == 1:
             return {'class': 'ConditionalOneShotEffect', 'condition': self.condition(args[0]),
                     'otherwise': {'class': 'SacrificeSourceEffect'}}
-        if cls == 'CantBlockTargetEffect' and [a.strip() for a in args] == ['Duration.EndOfTurn']:
-            return {'class': 'GainAbilityTargetEffect', 'ability': {'class': 'CantBlockAbility'}, 'duration': 'EndOfTurn'}
+        if cls == 'CantBlockTargetEffect' and [a.strip() for a in args] in (['Duration.EndOfTurn'], ['Duration.UntilYourNextTurn']):
+            dur = 'UntilYourNextTurn' if args[0].strip() == 'Duration.UntilYourNextTurn' else 'EndOfTurn'
+            return {'class': 'GainAbilityTargetEffect', 'ability': {'class': 'CantBlockAbility'}, 'duration': dur}
+        # `LoseAbilityAllEffect(new CompoundAbility(a1, a2, ...), dur, filter)` (The Fire Nation Drill)
+        if cls == 'LoseAbilityAllEffect' and len(args) == 3 \
+                and (cm := re.fullmatch(r'new CompoundAbility\((.*)\)', canonical(args[0].strip()), re.S)):
+            dur = self.value('duration', args[1])
+            filt = self.filter(args[2])
+            return {'class': 'Effects', 'effects': [
+                {'class': 'LoseAbilityAllEffect', 'ability': self.ability(a), 'duration': dur, 'filter': filt}
+                for a in split_args(cm.group(1))]}
+        # emblem statics with `Duration.EndOfGame` (Yoda, Jedi Master)
+        if cls == 'GainAbilityControllerEffect' and len(args) == 2 and args[1].strip() == 'Duration.EndOfGame':
+            return {'class': 'GainAbilityControllerEffect', 'ability': self.ability(args[0])}
+        if cls == 'GainAbilityControlledEffect' and len(args) in (3, 4) and args[1].strip() == 'Duration.EndOfGame':
+            return {'class': 'GainAbilityControlledEffect', 'ability': self.ability(args[0]),
+                    'duration': 'WhileOnBattlefield', 'filter': self.filter(args[2]),
+                    'exclude_source': len(args) == 4 and args[3].strip() == 'true'}
         # "target creature can't attack or block until your next turn" (Spara's Adjudicators; the end-of-turn one is
         # a handler, cant_attack_block_target_effect.rs): the engine's "can't attack" and "can't block" until then
         if cls == 'CantAttackBlockTargetEffect' and [a.strip() for a in args] == ['Duration.UntilYourNextTurn']:
@@ -5762,6 +5796,11 @@ class Translator:
                 return {'class': 'CreateCopyNextSpellDelayedEffect', 'filter': self.filter(f),
                         'rule': 'When you next cast %s this turn, copy that spell. You may choose new targets for the '
                                 'copy.' % msg}
+            # "at the beginning of the next combat, …" (Legion's Initiative)
+            m = re.fullmatch(r'new AtTheBeginOfCombatDelayedTriggeredAbility\((.*)\)', canonical(args[0].strip()), re.S)
+            if m and balanced('x(' + m.group(1) + ')') and len(args) == 1:
+                return {'class': 'CreateNextCombatDelayedEffect', 'effects': [self.effect(m.group(1))],
+                        'rule': RULE_FROM + 'At the beginning of the next combat, >'}
             # "sacrifice it at end of combat" (Mardu Blazebringer): decayed's delayed sacrifice, "At end of combat,
             # sacrifice {this}."
             if canonical(args[0].strip()) == 'new AtTheEndOfCombatDelayedTriggeredAbility(new SacrificeSourceEffect())':
@@ -5797,7 +5836,7 @@ class Translator:
                 elif canonical(inner) in std_texts:
                     text = std_texts[canonical(inner)]
                 elif (dm := re.fullmatch(r'new DamageTargetEffect\((\d+)\)(?:\.withTargetDescription\("([^"]*)"\))?', canonical(inner))):
-                    text = '{this} deals %s damage to %s' % (dm.group(1), dm.group(2) or 'it')
+                    text = '{this} deals %s damage to %s' % (dm.group(1), dm.group(2) or 'that target')
                     inner = 'new DamageTargetEffect(%s)' % dm.group(1)
                 elif (c := re.fullmatch(r'new PutOnLibrarySourceEffect\((?:true|false),"([^"]*)"\)', canonical(inner))):
                     text = c.group(1)
@@ -5845,12 +5884,13 @@ class Translator:
                 return {'class': 'CreateDelayedTriggerEffect', 'ability': d['ability'],
                         'until_your_next_turn': True, 'once': False}
             if d.get('class') == 'WhenTargetDiesDelayed':
-                # its own trigger phrase (`.setTriggerPhrase("When it dies this turn, ")`: Turn Inside Out): the
-                # sentence of the spell's rule that starts with it
+                # its own trigger phrase (`.setTriggerPhrase("When it dies this turn, ")`: Turn Inside Out, Melira):
+                # the sentence of the spell's rule that starts with it
+                joined_a0 = re.sub(r'"\s*\+\s*"', '', canonical(args[0].strip()))
                 tp = re.fullmatch(r'new WhenTargetDiesDelayedTriggeredAbility\(.*\)\.setTriggerPhrase\("([^"]+)"\)',
-                                  canonical(args[0].strip()), re.S)
+                                  joined_a0, re.S)
                 rule = d['rule']
-                if tp and rule == RULE_FROM + 'When that creature dies this turn, >':
+                if tp and rule.startswith(RULE_FROM):
                     rule = RULE_FROM + tp.group(1) + '>'
                 out = {'class': 'CreateWhenTargetDiesDelayedEffect', 'effects': d['effects'], 'rule': rule,
                        'to_player': d['to_player']}
@@ -10024,7 +10064,9 @@ class Translator:
         if cls == 'DiesAttachedTriggeredAbility' and n in (3, 4) and args[0] == 'new ReturnToHandAttachedEffect()' \
                 and args[2:] in (['false'], ['false', 'false']):
             return out({'e': 'dies_attached'}, 'new ReturnToHandTargetEffect()', False)
-        # whenever a permanent of the filter leaves the battlefield
+        # whenever a permanent of the filter leaves the battlefield (including Zone.COMMAND for emblems)
+        if cls == 'LeavesBattlefieldAllTriggeredAbility' and n == 4 and args[0] == 'Zone.COMMAND' and args[3] in ('true', 'false'):
+            return out({'e': 'leaves_all', 'filter': self.filter(args[2])}, args[1], flag(args[3]))
         if cls == 'LeavesBattlefieldAllTriggeredAbility' and n == 3 and args[2] in ('true', 'false'):
             return out({'e': 'leaves_all', 'filter': self.filter(args[1])}, args[0], flag(args[2]))
         if cls == 'LeavesBattlefieldAllTriggeredAbility' and n == 2:
@@ -10634,6 +10676,8 @@ class Translator:
         if cls == 'ObNixilisEmblemTriggeredAbility' and n == 2 \
                 and 'class ObNixilisEmblemTriggeredAbility' in (getattr(self, 'source', None) or ''):
             return out({'e': 'draws', 'who': 'any'}, args[0], flag(args[1]))
+        if cls == 'DrawCardOpponentTriggeredAbility' and n == 4 and args[0] == 'Zone.COMMAND':
+            return out({'e': 'draws', 'who': 'opponent'}, args[1], flag(args[2]), flag(args[3]))
         if cls == 'DrawCardOpponentTriggeredAbility' and n == 3:
             return out({'e': 'draws', 'who': 'opponent'}, args[0], flag(args[1]), flag(args[2]))
         # "whenever a source deals damage to this": the source's controller the player pointer (`DAMAGED_PERMANENT`)
@@ -12950,6 +12994,13 @@ def ability_statement(t, st, added):
     if m and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') == 'TriggeredAbility':
         t.vars[m.group(1)]['optional'] = m.group(2) == 'true'
         return True
+    # local Filter declaration / .add(...) already parsed by `declared_filters` into `t.filters` (Rebound, Invasion of Pyrulea)
+    m = re.fullmatch(r'(?:final )?Filter\w* (\w+)=new Filter\w*\(.*\)', st, re.S)
+    if m and m.group(1) in t.filters:
+        return True
+    m = re.fullmatch(r'(\w+)\.add\(.*\)', st, re.S)
+    if m and m.group(1) in t.filters and m.group(1) not in t.vars:
+        return True
     m = re.fullmatch(r'(?:final )?\w+ (\w+)=(.*)', st) or re.fullmatch(r'(\w+)=(new .*)', st)
     if m:
         t.assign(m.group(1), m.group(2))
@@ -13067,7 +13118,7 @@ def ability_statement(t, st, added):
         src = getattr(t, 'source', '') or ''
         effects = t.vars[m.group(1)].get('effects', [])
         has_static = bool(effects and all(e.get('handler') and re.search(
-            r'\nclass ' + re.escape(e['handler'].split('.')[-1]) + r'\b(?:(?!\nclass ).)*?this\.staticText = "',
+            r'\nclass ' + re.escape(e['handler'].split('.')[-1]) + r'\b(?:(?!\nclass ).)*?(?:this\.)?staticText = "',
             src, re.S) for e in effects))
         has_set_text = bool(re.search(
             r'\.setText\("(?:(?!\\").)*target [^"]*(?:that|defending) player controls',
