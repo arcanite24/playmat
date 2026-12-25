@@ -5797,7 +5797,7 @@ class Translator:
                 elif canonical(inner) in std_texts:
                     text = std_texts[canonical(inner)]
                 elif (dm := re.fullmatch(r'new DamageTargetEffect\((\d+)\)(?:\.withTargetDescription\("([^"]*)"\))?', canonical(inner))):
-                    text = '{this} deals %s damage to %s' % (dm.group(1), dm.group(2) or 'it')
+                    text = '{this} deals %s damage to %s' % (dm.group(1), dm.group(2) or 'that target')
                     inner = 'new DamageTargetEffect(%s)' % dm.group(1)
                 elif (c := re.fullmatch(r'new PutOnLibrarySourceEffect\((?:true|false),"([^"]*)"\)', canonical(inner))):
                     text = c.group(1)

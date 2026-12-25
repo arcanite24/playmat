@@ -181,6 +181,18 @@ fn advance(game: &mut Game, step: Step) -> Option<Step> {
     }
     let next = next_step(game, step);
     let phase = phase_of(step);
+    // extra end steps scheduled after `Step::EndTurn` (Y'shtola Rhul) happen before `Step::Cleanup`
+    if step == Step::EndTurn {
+        let active = game.active.unwrap_or(0);
+        if let Some(i) = game.extra_phases.iter().rposition(|(s, extra, _, _)| *s == active && *extra == Step::EndTurn)
+        {
+            game.extra_phases.remove(i);
+            if !game.extra_end_step_done {
+                game.extra_end_step_done = true;
+                return Some(Step::EndTurn);
+            }
+        }
+    }
     if next.is_some_and(|n| phase_of(n) == phase) || step == Step::Cleanup {
         return next;
     }
@@ -418,6 +430,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 p.descended = 0;
             }
             game.combat_phase_done = false;
+            game.extra_end_step_done = false;
             // "until your next turn" ends as it begins
             game.attacks_opponent.retain(|(s, _)| *s != active);
             game.delayed_triggers.retain(|t| t.until_your_next_turn != Some(active));
@@ -16903,8 +16916,13 @@ fn refresh_land_types(game: &mut Game) {
                 // `CompoundAbility`: Tony Stark's mana ability is `a4`)
                 let gives_controlled = effects.iter().any(|e| {
                     matches!(e, EffectDef::GainAbilityControlledEffect { ability, .. }
-                        if ability.mana().is_some()
-                            || matches!(**ability, AbilityDef::SimpleActivatedAbility { .. } | AbilityDef::TriggeredAbility { .. }))
+                    if ability.mana().is_some()
+                        || matches!(
+                            **ability,
+                            AbilityDef::SimpleActivatedAbility { .. }
+                                | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                | AbilityDef::TriggeredAbility { .. }
+                        ))
                 });
                 for e in effects {
                     match e {
@@ -16914,6 +16932,7 @@ fn refresh_land_types(game: &mut Game) {
                                 && !matches!(
                                     **ability,
                                     AbilityDef::SimpleActivatedAbility { .. }
+                                        | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
                                         | AbilityDef::LoyaltyAbility { .. }
                                         | AbilityDef::TriggeredAbility { .. }
                                         | AbilityDef::WardAbility { .. }
@@ -16998,7 +17017,12 @@ fn refresh_land_types(game: &mut Game) {
                         // Constricting Sliver: Slivers you control have "When this creature enters, …"
                         // (Way of the Pyromancer: planeswalkers you control have "+1: Add {R}.")
                         EffectDef::GainAbilityControlledEffect { ability, filter, exclude_source, .. }
-                            if matches!(**ability, AbilityDef::SimpleActivatedAbility { .. } | AbilityDef::LoyaltyAbility { .. })
+                            if matches!(
+                                **ability,
+                                AbilityDef::SimpleActivatedAbility { .. }
+                                    | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                    | AbilityDef::LoyaltyAbility { .. }
+                            )
                                 || matches!(**ability, AbilityDef::TriggeredAbility { .. })
                                 // Great Divide Guide: each land and Ally you control has "{T}: Add one mana of any color."
                                 || ability.mana().is_some() =>
@@ -25039,15 +25063,12 @@ fn apply_each_effect(
                     game.obj_mut(src).may_play = Some((controller, next_turn));
                 }
             }
-            EffectDef::UnlessPaysDelayedEffect { cost, effect, step, affected_player_step, rule } => {
+            EffectDef::UnlessPaysDelayedEffect { cost: _, effect, step, affected_player_step, rule } => {
                 let target_seat = legal.first().and_then(|ts| ts.first()).map(|t| match t {
                     Target::Player(p) => *p,
                     Target::Obj(o) => game.obj(*o).controller,
                 });
-                let delayed_eff = EffectDef::DoUnlessControllerPaysEffect {
-                    effect: effect.clone(),
-                    cost: cost.as_ref().clone(),
-                };
+                let delayed_eff = effect.as_ref().clone();
                 let delayed_rule = match effect.as_ref() {
                     EffectDef::LoseLifeTargetEffect { amount: Amount::Fixed(n) } => {
                         format!("that player loses {n} life.")
@@ -25222,8 +25243,11 @@ fn apply_each_effect(
                         if game.obj(o).zone == Zone::Battlefield {
                             let lethal = lethal_damage(game, o, source.0).max(0);
                             let excess = (amt - lethal).max(0);
+                            let to_creature = amt - excess;
                             let opp = game.obj(o).controller;
-                            deal_damage(game, source.0, Target::Obj(o), amt, false);
+                            if to_creature > 0 {
+                                deal_damage(game, source.0, Target::Obj(o), to_creature, false);
+                            }
                             if excess > 0 {
                                 deal_damage(game, source.0, Target::Player(opp), excess, false);
                             }
@@ -32564,10 +32588,10 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     if available.len() < min_need {
                         continue;
                     }
-                    let mut remaining = available;
+                    let mut remaining = available.clone();
                     let mut chosen: Vec<usize> = Vec::new();
                     let mut aborted = false;
-                    while chosen.len() < max_pick && !remaining.is_empty() {
+                    'rm_choose: while chosen.len() < max_pick && !remaining.is_empty() {
                         if chosen.len() < min_need && remaining.len() == min_need - chosen.len() {
                             chosen.append(&mut remaining);
                             break;
@@ -32578,12 +32602,27 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                             if asked > 100 {
                                 break None;
                             }
+                            let can_end = chosen.len() >= min_need;
                             game.moding = Some(t.clone());
+                            game.mode_prompt = Some(crate::state::ModePrompt {
+                                selected: chosen.len(),
+                                min: min_need,
+                                max: max_pick,
+                                can_end,
+                                max_paws: 0,
+                                paws_used: 0,
+                            });
                             let answer = ask(game, d, seat, &Query::ChooseMode { modes: remaining.clone() });
+                            game.mode_prompt = None;
                             game.moding = None;
                             match answer {
                                 Answer::Mode(k) if remaining.contains(&k) => break Some(Some(k)),
-                                Answer::Bool(false) if chosen.len() >= min_need => break Some(None),
+                                Answer::ModeDone | Answer::Bool(false) if can_end => break Some(None),
+                                Answer::ModeCancel => {
+                                    chosen.clear();
+                                    remaining = available.clone();
+                                    continue 'rm_choose;
+                                }
                                 Answer::Stop => return happened,
                                 _ => {}
                             }
@@ -32603,6 +32642,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     if aborted || chosen.len() < min_need {
                         continue;
                     }
+                    chosen.sort();
                     let mut mode_targets: Vec<TargetDef> = Vec::new();
                     for &k in &chosen {
                         mode_targets.extend(all_modes[k].targets.iter().cloned());

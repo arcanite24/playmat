@@ -1727,6 +1727,8 @@ pub struct Game {
     pub resume_step: Option<Step>,
     /// this turn's own combat phase is over (`FirstCombatPhaseCondition`: an extra one doesn't count)
     pub combat_phase_done: bool,
+    /// an additional end step has already been entered this turn (Y'shtola Rhul: "if it's the first end step")
+    pub extra_end_step_done: bool,
     /// `DontUntapInControllersUntapStepAllEffect` until your next turn: its controller, "you" or "any", the filter,
     /// the source and the turn it resolved; it applies in the next untap step of that player's turn
     pub dont_untap_next: Vec<(Seat, String, Filter, ObjId, u32)>,
@@ -2271,6 +2273,7 @@ impl Game {
             extra_phases: Vec::new(),
             resume_step: None,
             combat_phase_done: false,
+            extra_end_step_done: false,
             dont_untap_next: Vec::new(),
             attacks_if_able_next: Vec::new(),
             triggered_this_turn: Vec::new(),
