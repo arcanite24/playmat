@@ -22,12 +22,16 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         })
         .collect();
     let max = available.len() as i32;
-    let x = loop {
-        match ask(game, d, cx.seat, &Query::Amount { min: 0, max }) {
-            Answer::Int(n) if (0..=max).contains(&n) => break n,
-            Answer::Bool(false) => return Some(false),
-            Answer::Stop => return None,
-            _ => {}
+    let x = if max <= 0 {
+        0
+    } else {
+        loop {
+            match ask(game, d, cx.seat, &Query::Amount { min: 0, max }) {
+                Answer::Int(n) if (0..=max).contains(&n) => break n,
+                Answer::Bool(false) => return Some(false),
+                Answer::Stop => return None,
+                _ => {}
+            }
         }
     };
     if let Some(item) = Arc::make_mut(&mut game.stack).last_mut() {

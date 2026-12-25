@@ -30,6 +30,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         loop {
             match ask(game, d, cx.seat, &q) {
                 Answer::Int(n) if (0..=max_t).contains(&n) => break n,
+                Answer::Bool(false) => return Some(false),
                 Answer::Stop => return None,
                 _ => {}
             }
@@ -38,24 +39,30 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
             }
         }
     };
-    if x > 0 {
-        let creatures: Vec<ObjId> = game
-            .battlefield
-            .iter()
-            .copied()
-            .filter(|&c| game.obj(c).controller == cx.seat && game.has_type(c, CardType::Creature))
-            .collect();
-        if creatures.is_empty() {
-            return Some(false);
-        }
-        let chosen = choose_cards(game, d, cx.seat, &creatures, &creatures, 1, 1, "creature to blight")?;
-        let Some(&target) = chosen.first() else {
-            return Some(false);
-        };
-        let n = counters_to_add(game, target, "-1/-1", x, Some(cx.seat), false);
-        game.obj_mut(target).add_counters("-1/-1", n);
-        counters_put_triggers(game, target, "-1/-1", n, Some(cx.seat));
+    // Match BlightCost.doBlight: amount < 1 or no creature that can have -1/-1 counters returns paid = false.
+    if x < 1 {
+        return Some(false);
     }
+    let creatures: Vec<ObjId> = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&c| {
+            game.obj(c).controller == cx.seat
+                && game.has_type(c, CardType::Creature)
+                && !cant_have_counters(game, c, "-1/-1")
+        })
+        .collect();
+    if creatures.is_empty() {
+        return Some(false);
+    }
+    let chosen = choose_cards(game, d, cx.seat, &creatures, &creatures, 1, 1, "creature to blight")?;
+    let Some(&target) = chosen.first() else {
+        return Some(false);
+    };
+    let n = counters_to_add(game, target, "-1/-1", x, Some(cx.seat), false);
+    game.obj_mut(target).add_counters("-1/-1", n);
+    counters_put_triggers(game, target, "-1/-1", n, Some(cx.seat));
     if let Some(top) = Arc::make_mut(&mut game.stack).last_mut().filter(|t| t.card == cx.source) {
         top.x = x;
     }
