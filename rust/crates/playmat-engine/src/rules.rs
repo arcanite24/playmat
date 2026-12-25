@@ -722,7 +722,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         o.sick = false;
                     } else if untap_limits.is_empty() {
                         if !stays_tapped && !skipped {
-                            untap(o, no_stun_rm);
+                            untap_with(o, no_stun_rm);
                         }
                         o.sick = false;
                         if was && !o.tapped {
@@ -756,7 +756,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     let was = game.obj(id).tapped;
                     if !cards::cant_untap(game, id) {
                         let no_stun_rm = cant_remove_stun_counters(game, id);
-                        untap(game.obj_mut(id), no_stun_rm);
+                        untap_with(game.obj_mut(id), no_stun_rm);
                     }
                     if was && !game.obj(id).tapped {
                         fire_untapped(game, id);
@@ -37084,7 +37084,7 @@ fn untap_permanent(game: &mut Game, id: ObjId) {
     }
     let was = game.obj(id).tapped;
     let no_stun_rm = cant_remove_stun_counters(game, id);
-    untap(game.obj_mut(id), no_stun_rm);
+    untap_with(game.obj_mut(id), no_stun_rm);
     if was && !game.obj(id).tapped {
         fire_untapped(game, id);
     }
@@ -37128,7 +37128,11 @@ fn cant_remove_stun_counters(game: &Game, id: ObjId) -> bool {
         })
 }
 
-fn untap(o: &mut crate::state::Obj, no_stun_rm: bool) {
+fn untap(o: &mut crate::state::Obj) {
+    untap_with(o, false);
+}
+
+fn untap_with(o: &mut crate::state::Obj, no_stun_rm: bool) {
     if o.tapped && o.counter("stun") > 0 {
         if !no_stun_rm {
             o.add_counters("stun", -1);
@@ -42021,7 +42025,7 @@ fn untap_with_limits(
         if do_untap {
             let was = game.obj(id).tapped;
             let no_stun_rm = cant_remove_stun_counters(game, id);
-            untap(game.obj_mut(id), no_stun_rm);
+            untap_with(game.obj_mut(id), no_stun_rm);
             if was && !game.obj(id).tapped {
                 fire_untapped(game, id);
             }
