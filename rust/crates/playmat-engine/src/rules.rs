@@ -34081,7 +34081,7 @@ fn deal_damage_with<'a>(
             ..cards::Event::new(kind, player)
         };
         let others = if unpreventable { 0 } else { preventions(game, source, to, combat).3 };
-        let replaced = match d.as_deref_mut() {
+        let replaced = match d {
             Some(dec) => match cards::replace_event_d(game, dec, &mut ev, others) {
                 Some(r) => r,
                 None => return 0,
