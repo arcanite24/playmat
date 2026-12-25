@@ -345,6 +345,9 @@ fn dont_untap_now(game: &Game, id: ObjId, active: Seat) -> bool {
                 Some(c) => s.controller == *c,
                 None => s.tapped,
             }
+    }) || game.dont_untap_while_bf.iter().any(|(t, tz, src, sz)| {
+        let s = game.obj(*src);
+        *t == id && *tz == zcc && s.zone == Zone::Battlefield && s.zcc == *sz
     }) || game.dont_untap_next.iter().any(|(you, controller, filter, src, at)| {
         *you == active
             && *at < game.turn
@@ -875,7 +878,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             let all = attackers(game);
             if !all.is_empty() {
                 let mut sources: Vec<ObjId> = game.trigger_sources();
-                // (with the graveyard cards whose "whenever you attack with" works there)
+                // (with the graveyard cards whose "whenever you attack with" works there; `trigger_sources` already
+                // includes `Zone::Command` for emblems and eminence commanders)
                 for s in 0..game.seats() {
                     sources.extend(game.player(s).graveyard.iter().copied().filter(|c| {
                         game.obj(*c)
@@ -887,7 +891,14 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 }
                 let fired = game.triggers(sources, |g, src, you, t| match t {
                     _ if g.obj(src).zone == Zone::Graveyard => match t {
-                        Trigger::AttacksWith { min, filter, who, graveyard: true } => {
+                        Trigger::AttacksWith { min, filter, who, graveyard: true, .. } => {
+                            (if who.is_empty() { you == active } else { Game::whose(who, you, active) })
+                                && all.iter().filter(|a| g.filter_matches(filter, you, Some(src), **a)).count() >= *min
+                        }
+                        _ => false,
+                    },
+                    _ if g.obj(src).zone == Zone::Command && g.obj(src).is_commander => match t {
+                        Trigger::AttacksWith { min, filter, who, command_zone: true, .. } => {
                             (if who.is_empty() { you == active } else { Game::whose(who, you, active) })
                                 && all.iter().filter(|a| g.filter_matches(filter, you, Some(src), **a)).count() >= *min
                         }
@@ -3292,6 +3303,9 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         }
         CostDef::ExileTargetCost { filter } => {
             matching(game, filter, seat, id).iter().any(|p| game.obj(*p).controller == seat)
+        }
+        CostDef::ExileTargetsCost { filter, amount } => {
+            matching(game, filter, seat, id).iter().filter(|p| game.obj(**p).controller == seat).count() >= *amount
         }
         // you can only sacrifice your own permanents
         CostDef::SacrificeTargetCost { filter, amount } => {
@@ -9471,6 +9485,8 @@ fn spell_rule_with_costs(rule: &str, costs: &[CostDef]) -> String {
             | CostDef::ExileFromGraveCost { .. }
             | CostDef::ExileXFromYourGraveCost { .. }
             | CostDef::ExileFromHandCost { .. }
+            | CostDef::ExileTargetCost { .. }
+            | CostDef::ExileTargetsCost { .. }
             | CostDef::BeholdAndExileCost { .. } => Some("exile"),
             _ => None,
         })
@@ -9611,6 +9627,7 @@ fn ability_targeted(game: &mut Game) {
         if matches!(game.trigger_of(t), Some(Trigger::BecomesTargetOfSpell { at_spell: true, .. })) {
             t.targets = vec![vec![Target::Obj(top.card)]];
             t.target_zcc = vec![vec![game.obj(top.card).zcc]];
+            t.ward_of = Some((top.card, top.ability.unwrap_or((WARD_DELAYED, 0))));
         }
     }
     let any = becomes_target_any(game, &sources, &hit, &players, top.card, top.controller, true);
@@ -11650,6 +11667,32 @@ fn pay_cost_att(
             game.move_to(o, Zone::Exile);
             let zcc = game.obj(id).zcc;
             game.exiled_for_source.push((id, zcc, o));
+            if let Some(top) = game.resolving_item.as_mut().or_else(|| Arc::make_mut(&mut game.stack).last_mut()) {
+                top.cost_exiled.push(o);
+            }
+        }
+        CostDef::ExileTargetsCost { filter, amount } => {
+            let possible: Vec<ObjId> =
+                matching(game, filter, seat, id).into_iter().filter(|p| game.obj(*p).controller == seat).collect();
+            if possible.len() < *amount {
+                return false;
+            }
+            let rule = cost_source_rule(game, id);
+            let Some(chosen) = choose_cards_with(game, d, seat, &possible, &possible, *amount, *amount, &rule, true)
+            else {
+                return false;
+            };
+            if chosen.len() < *amount {
+                return false;
+            }
+            for &o in &chosen {
+                game.move_to(o, Zone::Exile);
+                let zcc = game.obj(id).zcc;
+                game.exiled_for_source.push((id, zcc, o));
+            }
+            if let Some(top) = game.resolving_item.as_mut().or_else(|| Arc::make_mut(&mut game.stack).last_mut()) {
+                top.cost_exiled.extend(chosen.iter().copied());
+            }
         }
         // spells announce and pay as a `SacrificeTargetCost` in `cast_with`; activated abilities pay X here
         CostDef::SacrificeXTargetCost { filter, .. } => {
@@ -12410,6 +12453,7 @@ fn cost_text(c: &CostDef) -> String {
             format!("exile {} from your hand", filter_phrase(filter, *amount, true))
         }
         CostDef::ExileTargetCost { filter } => format!("exile {}", filter_phrase(filter, 1, false)),
+        CostDef::ExileTargetsCost { filter, amount } => format!("exile {}", filter_phrase(filter, *amount, false)),
         CostDef::ExileSourceFromGraveCost => "exile it from your graveyard".into(),
         CostDef::ExileSourceFromHandCost => "exile it from your hand".into(),
         CostDef::BeholdCost { subtype } => format!("behold {} {subtype}", article_for(subtype)),
@@ -15351,9 +15395,13 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
             Some(k) if *k < modes.len() => modes[*k],
             _ => (effects, targets),
         };
-        // with every target gone it doesn't resolve, and asks nothing (`StackAbility.resolve`)
-        let Some(legal) = legal_targets(game, &item, targets) else {
-            return;
+        // with every target gone it doesn't resolve, and asks nothing (`StackAbility.resolve`), unless `setCanFizzle(false)`
+        let legal = match legal_targets(game, &item, targets) {
+            Some(l) => l,
+            None if effects.iter().any(|e| matches!(e, EffectDef::NoFizzleEffect { .. })) => {
+                vec![Vec::new(); targets.len()]
+            }
+            None => return,
         };
         // "may" abilities ask at resolution (`TriggeredAbilityImpl.resolve`); "do this only once each turn": not again
         let once = matches!(def.abilities.get(index), Some(AbilityDef::TriggeredAbility { once_each_turn: true, .. }));
@@ -25688,6 +25736,9 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::NoFizzleEffect { effect } => {
+                apply_effects(game, d, item, std::slice::from_ref(effect.as_ref()), targets, source);
+            }
             EffectDef::ExpressiveIterationEffect => {
                 let mut cards: Vec<ObjId> = game.player(controller).library.iter().take(3).copied().collect();
                 if cards.is_empty() {
@@ -26793,11 +26844,20 @@ fn apply_each_effect(
             }
             EffectDef::DontUntapInControllersUntapStepTargetEffect { duration } => {
                 let (src, szcc) = source;
-                let seat = (duration == "WhileControlled").then_some(controller);
-                for o in &objs {
-                    if game.obj(*o).zone == Zone::Battlefield {
-                        let zcc = game.obj(*o).zcc;
-                        game.dont_untap_while.push((*o, zcc, src, szcc, seat));
+                if duration == "WhileOnBattlefield" {
+                    for o in &objs {
+                        if game.obj(*o).zone == Zone::Battlefield {
+                            let zcc = game.obj(*o).zcc;
+                            game.dont_untap_while_bf.push((*o, zcc, src, szcc));
+                        }
+                    }
+                } else {
+                    let seat = (duration == "WhileControlled").then_some(controller);
+                    for o in &objs {
+                        if game.obj(*o).zone == Zone::Battlefield {
+                            let zcc = game.obj(*o).zcc;
+                            game.dont_untap_while.push((*o, zcc, src, szcc, seat));
+                        }
                     }
                 }
             }
@@ -29474,7 +29534,14 @@ fn phase_out(game: &mut Game, id: ObjId) -> bool {
     for o in all {
         remove_from_combat(game, o);
     }
-    let fired = game.triggers([id], |_, src, _, t| src == id && matches!(t, Trigger::SourcePhaseOut));
+    let fired = game.triggers([id], |_, src, _, t| {
+        src == id
+            && match t {
+                Trigger::SourcePhaseOut => true,
+                Trigger::Or { ts } => ts.iter().any(|u| matches!(u, Trigger::SourcePhaseOut)),
+                _ => false,
+            }
+    });
     game.pending.extend(fired);
     game.phase_out(id, false)
 }

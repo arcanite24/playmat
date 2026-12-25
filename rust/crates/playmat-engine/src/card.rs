@@ -1091,6 +1091,9 @@ pub enum Trigger {
         /// from its card in its owner's graveyard (`Zone.GRAVEYARD`: Warcry Phoenix)
         #[serde(default)]
         graveyard: bool,
+        /// also triggers from the command zone (`Zone.ALL`: Sidar Jabari of Zhalfir eminence)
+        #[serde(default)]
+        command_zone: bool,
     },
     /// you attack a player with `min` or more creatures of the filter (`AttacksPlayerWithCreaturesTriggeredAbility`,
     /// `DEFENDER_ATTACKED`: a planeswalker attacked doesn't count)
@@ -1877,6 +1880,8 @@ pub enum Condition {
     FirstCombatPhase,
     /// `AfterBlockersAreDeclaredCondition`: not in begin combat or declare attackers
     AfterBlockersAreDeclared,
+    /// `AfterCombatCondition`: after the end of combat step (postcombat main, end, cleanup)
+    AfterCombat,
     /// `CastFromEverywhereSourceCondition`: this permanent was cast
     CastFromEverywhere,
     /// `LifeCompareCondition`: your life (or an opponent's) compared with `n`
@@ -2323,6 +2328,11 @@ pub enum CostDef {
     /// the cost is paid; not into the source's exile zone: `withSourceExileZone(false)`)
     ExileTargetCost {
         filter: Filter,
+    },
+    /// exile `amount` permanents of the filter you control (`ExileTargetCost` of `TargetControlledPermanent(n, n, filter)`)
+    ExileTargetsCost {
+        filter: Filter,
+        amount: usize,
     },
     /// an additional cost: you may sacrifice any number of the filter's permanents, chosen as it's paid
     /// (`TargetSacrifice(0, MAX)`); when you do, copy the spell for each (Plumb the Forbidden's own cost class)
@@ -3907,6 +3917,10 @@ pub enum EffectDef {
         amount: usize,
         #[serde(default)]
         may_shuffle: bool,
+    },
+    /// wraps an effect on a triggered ability with `setCanFizzle(false)` (Gilded Drake)
+    NoFizzleEffect {
+        effect: Box<EffectDef>,
     },
     /// "when you next cast a creature spell this turn, that creature enters with `amount` additional +1/+1
     /// counters" (`AddCounterNextSpellDelayedTriggeredAbility`)
