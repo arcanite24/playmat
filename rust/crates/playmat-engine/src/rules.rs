@@ -487,6 +487,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
     }
     match step {
         Step::Untap => {
+            game.player_mut(active).turns_begun += 1;
             note(game, EventKind::Turn, Some(active), None, None, 0);
             // 726.2: the previous turn's active player cast no spells: day becomes night; two or more: night
             // becomes day (`UntapStep.handleDayNight`, before untapping)
@@ -713,6 +714,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     if skipped {
                         game.skip_next_untap.retain(|x| *x != (id, zcc));
                     }
+                    let no_stun_rm = cant_remove_stun_counters(game, id);
                     let o = game.obj_mut(id);
                     let was = o.tapped;
                     if o.exerted {
@@ -720,7 +722,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         o.sick = false;
                     } else if untap_limits.is_empty() {
                         if !stays_tapped && !skipped {
-                            untap(o);
+                            untap(o, no_stun_rm);
                         }
                         o.sick = false;
                         if was && !o.tapped {
@@ -753,7 +755,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     // "untap this during each other player's untap step" (a rules effect, once each untap step)
                     let was = game.obj(id).tapped;
                     if !cards::cant_untap(game, id) {
-                        untap(game.obj_mut(id));
+                        let no_stun_rm = cant_remove_stun_counters(game, id);
+                        untap(game.obj_mut(id), no_stun_rm);
                     }
                     if was && !game.obj(id).tapped {
                         fire_untapped(game, id);
@@ -1829,6 +1832,22 @@ pub fn draw(game: &mut Game, seat: Seat, n: usize) {
 /// Draw with Dredge replacement: before each draw, if `seat` has a card with Dredge N in graveyard and N+ cards in
 /// library, ask whether to dredge it instead.
 fn dredge_or_draw(game: &mut Game, d: &mut dyn Decider, seat: Seat, n: usize) {
+    // Alms Collector: if an opponent would draw two or more cards, instead you and that player each draw a card
+    if n >= 2 {
+        let mut alms: Option<Seat> = None;
+        game.any_static(|g, src, e| {
+            if matches!(e, EffectDef::AlmsCollectorReplacementEffect) && g.obj(src).controller != seat {
+                alms = Some(g.obj(src).controller);
+                return true;
+            }
+            false
+        });
+        if let Some(ctrl) = alms {
+            dredge_or_draw(game, d, ctrl, 1);
+            dredge_or_draw(game, d, seat, 1);
+            return;
+        }
+    }
     for _ in 0..n {
         let mut remaining: Vec<(ObjId, usize, String)> = game
             .player(seat)
@@ -1947,6 +1966,26 @@ fn dredge_or_draw(game: &mut Game, d: &mut dyn Decider, seat: Seat, n: usize) {
 /// `PlayerImpl.drawCards(n, source, game, event)`: `draw`, inside a replacement effect of a `DRAW_CARD` event (its
 /// `applied` effects don't apply again). The line it logs counts the cards drawn inside it too, as Java's does.
 fn draw_applied(game: &mut Game, seat: Seat, n: usize, applied: &[ObjId]) {
+    if n >= 2 {
+        let mut alms: Option<(ObjId, Seat)> = None;
+        game.any_static(|g, src, e| {
+            if matches!(e, EffectDef::AlmsCollectorReplacementEffect)
+                && g.obj(src).controller != seat
+                && !applied.contains(&src)
+            {
+                alms = Some((src, g.obj(src).controller));
+                return true;
+            }
+            false
+        });
+        if let Some((src, ctrl)) = alms {
+            let mut next = applied.to_vec();
+            next.push(src);
+            draw_applied(game, ctrl, 1, &next);
+            draw_applied(game, seat, 1, &next);
+            return;
+        }
+    }
     let before = game.player(seat).drawn;
     for _ in 0..n {
         draw_one(game, seat, applied);
@@ -2002,6 +2041,42 @@ fn draw_one_d<'a>(game: &mut Game, mut d: Option<&mut (dyn Decider + 'a)>, seat:
             })
         {
             return;
+        }
+        // Hullbreacher: if an opponent would draw a card except the first one they draw in each of their draw steps,
+        // instead you create a Treasure token
+        let first_in_own_draw =
+            game.active == Some(seat) && game.step == Some(Step::Draw) && game.player(seat).drawn_in_draw_step == 0;
+        if !first_in_own_draw {
+            let mut hull: Option<(ObjId, Seat, crate::card::TokenDef)> = None;
+            game.any_static(|g, src, e| {
+                if let EffectDef::HullbreacherReplacementEffect { token } = e {
+                    if g.obj(src).controller != seat && !applied.contains(&src) {
+                        hull = Some((src, g.obj(src).controller, token.clone()));
+                        return true;
+                    }
+                }
+                false
+            });
+            if let Some((src, ctrl, tok)) = hull {
+                let def = Arc::new(tok.card());
+                let count = token_copies(game, ctrl, &def);
+                if count > 0 {
+                    token_image(game, &tok, src);
+                }
+                for _ in 0..count {
+                    let token_def = made_token(game, ctrl, def.clone());
+                    let tid = game.create_obj(token_def, ctrl, Zone::Library);
+                    let o = game.obj_mut(tid);
+                    o.token = true;
+                    o.trigger_order = (1 << 32) + tid.0 as u64;
+                    if let Some(dec) = d.as_deref_mut() {
+                        enter_battlefield(game, dec, tid, ctrl, false);
+                    } else {
+                        game.move_to(tid, Zone::Battlefield);
+                    }
+                }
+                return;
+            }
         }
         // static handlers' replacements (`card_statics.rs`), with the Quantum Riddlers that apply
         let riddlers = if game.player(seat).hand.len() <= 1 {
@@ -6974,8 +7049,10 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                     return;
                 };
                 def.cost.generic = def.cost.generic.saturating_sub(game.obj(sac).def.mana_value());
+                let sac_tough = game.power_toughness(sac).1;
                 let full = game.obj(id).def.clone();
                 let o = game.obj_mut(id);
+                o.emerged_toughness = Some(sac_tough);
                 o.adventurer = Some(full);
                 o.def = Arc::new(def);
                 let waiting = game.pending.len();
@@ -9371,6 +9448,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         let seen = crate::state::SpellSeen {
             caster: seat,
             card: spell,
+            card_zcc: game.obj(spell).zcc,
             from: game.obj(spell).cast_from,
             creature: game.has_type(spell, CardType::Creature),
             historic,
@@ -10445,7 +10523,9 @@ fn choose_ability_modes(
     } else {
         count.min
     };
-    let max_modes = if count.max_x {
+    let max_modes = if let Some(mv) = count.max_value.as_deref() {
+        (game.value(mv, seat, src, 0).max(0) as usize).min(modes.len())
+    } else if count.max_x {
         (game.obj(src).cast_x.max(0) as usize).min(modes.len())
     } else if let (Some(mm), Some(cond)) = (count.more_max, count.more_condition.as_ref()) {
         if game.condition_holds(Some(cond), seat, src) {
@@ -15321,6 +15401,18 @@ fn energy(game: &Game, seat: Seat) -> i32 {
 /// Gives a player energy counters, or takes them (a negative amount); getting one or more fires "whenever you get
 /// one or more {E}" (`COUNTERS_ADDED`)
 fn add_energy(game: &mut Game, seat: Seat, n: i32) {
+    let n = if n > 0 {
+        let mut bonus = 0i32;
+        game.any_static(|g, src, e| {
+            if matches!(e, EffectDef::AddEnergyPlusOneEffect) && g.obj(src).controller == seat {
+                bonus += 1;
+            }
+            false
+        });
+        n + bonus
+    } else {
+        n
+    };
     let before = energy(game, seat).max(0);
     let counters = &mut game.player_mut(seat).counters;
     match counters.iter_mut().find(|(c, _)| c == "energy") {
@@ -18895,6 +18987,7 @@ fn singleton_keyword(a: &AbilityDef) -> bool {
             | AbilityDef::ShadowAbility
             | AbilityDef::HorsemanshipAbility
             | AbilityDef::SpaceflightAbility
+            | AbilityDef::CanBlockSpaceflightAbility
             | AbilityDef::PartnerAbility { .. }
             | AbilityDef::FlankingAbility
             | AbilityDef::IntimidateAbility
@@ -20643,6 +20736,12 @@ fn apply_each_effect(
                     destroy(game, *o);
                 }
             }
+            EffectDef::DestroySourceEffect => {
+                let (src, zcc) = source;
+                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
+                    destroy(game, src);
+                }
+            }
             EffectDef::CounterTargetExileEffect => {
                 if let Some(Target::Obj(o)) = target {
                     if game.obj(o).zone == Zone::Stack && !cant_be_countered(game, o) {
@@ -20933,7 +21032,7 @@ fn apply_each_effect(
             }
             EffectDef::RemoveCounterTargetEffect { counter } => {
                 for o in &objs {
-                    if game.obj(*o).counter(counter) > 0 {
+                    if game.obj(*o).counter(counter) > 0 && (counter != "stun" || !cant_remove_stun_counters(game, *o)) {
                         let ob = game.obj_mut(*o);
                         ob.add_counters(counter, -1);
                         ob.counters.retain(|(_, k)| *k > 0);
@@ -25938,7 +26037,14 @@ fn apply_each_effect(
                 let top = mill_cards(game, controller, amount as usize);
                 let nonland = top.iter().filter(|c| !game.obj(**c).def.is(CardType::Land)).count() as i32;
                 if nonland > 0 {
-                    lose_life(game, controller, nonland);
+                    let gain = game.any_static(|g, src, e| {
+                        matches!(e, EffectDef::RadiationGainLifeEffect) && g.obj(src).controller == controller
+                    });
+                    if gain {
+                        gain_life(game, controller, nonland);
+                    } else {
+                        lose_life(game, controller, nonland);
+                    }
                     let counters = &mut game.player_mut(controller).counters;
                     if let Some(entry) = counters.iter_mut().find(|(n, _)| n == "rad") {
                         entry.1 = (entry.1 - nonland).max(0);
@@ -26407,6 +26513,12 @@ fn apply_each_effect(
                 if let Some(att) = item.entering.or_else(|| objs.first().copied()) {
                     let ctrl = game.obj(att).controller;
                     deal_damage_with(game, Some(d), att, Target::Player(ctrl), *amount, false, false);
+                }
+            }
+            EffectDef::RollDieBoostEquippedEffect { sides } => {
+                let result = roll_die(game, controller, *sides, source.0);
+                if let Some(c) = game.attached(source.0) {
+                    boost(game, c, result, 0, Duration::EndOfTurn);
                 }
             }
             EffectDef::ChoosePlayerEffect => {
@@ -30572,14 +30684,28 @@ fn apply_each_effect(
                 });
             }
             // (`at_first_upkeep` waits for its controller's upkeep, after the next upkeep's delayed triggers)
-            EffectDef::CreateYourNextUpkeepDelayedEffect { effects, rule } => {
+            EffectDef::CreateYourNextUpkeepDelayedEffect { effects, rule, copy_targets } => {
+                let fixed: Vec<(ObjId, u32)> = if *copy_targets {
+                    legal
+                        .iter()
+                        .flatten()
+                        .filter_map(|t| if let Target::Obj(o) = t { Some((*o, game.obj(*o).zcc)) } else { None })
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                let targets = if *copy_targets && fixed.is_empty() && !legal.is_empty() {
+                    legal.to_vec()
+                } else {
+                    Vec::new()
+                };
                 let delayed = Delayed {
                     rule: rule.clone(),
                     sacrifice: Vec::new(),
                     warp_exile: Vec::new(),
                     effects: effects.clone(),
                     source_zcc: source.1,
-                    fixed: Vec::new(),
+                    fixed,
                     return_tapped: Vec::new(),
                     targets: Vec::new(),
                     condition: None,
@@ -30590,6 +30716,7 @@ fn apply_each_effect(
                 game.at_first_upkeep.push(StackItem {
                     delayed: Some(Arc::new(delayed)),
                     def,
+                    targets,
                     ..StackItem::spell(source.0, controller)
                 });
             }
@@ -32160,6 +32287,16 @@ fn apply_each_effect(
             | EffectDef::CantAttackAloneSourceEffect
             | EffectDef::CantAttackAloneAttachedEffect
             | EffectDef::CantBlockAloneSourceEffect
+            | EffectDef::AddEnergyPlusOneEffect
+            | EffectDef::RadiationGainLifeEffect
+            | EffectDef::CantRemoveStunCountersOpponentsEffect
+            | EffectDef::IgnoreLegendRuleIfExactlyTwoEffect { .. }
+            | EffectDef::CanBlockOnlySpaceflightEffect
+            | EffectDef::OpponentsMustAttackWithAtLeastOneEffect { .. }
+            | EffectDef::CantAttackUnlessOthersEffect { .. }
+            | EffectDef::CantBlockUnlessOthersEffect { .. }
+            | EffectDef::HullbreacherReplacementEffect { .. }
+            | EffectDef::AlmsCollectorReplacementEffect
             | EffectDef::DontUntapInControllersUntapStepEnchantedEffect
             | EffectDef::ControlEnchantedEffect
             | EffectDef::LoseAllAbilitiesAttachedEffect
@@ -32591,7 +32728,7 @@ fn apply_each_effect(
             }
             EffectDef::RemoveCounterSourceEffect { counter } => {
                 let (src, zcc) = source;
-                if game.obj(src).zcc == zcc {
+                if game.obj(src).zcc == zcc && (counter.name != "stun" || !cant_remove_stun_counters(game, src)) {
                     let n = counter.amount.min(game.obj(src).counter(&counter.name));
                     if n > 0 {
                         let o = game.obj_mut(src);
@@ -35883,6 +36020,18 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         if n > 0 {
             game.obj_mut(id).devoured += n;
             for c in chosen {
+                let mut sts = game.obj(c).def.subtypes.clone();
+                if let Some(ct) = game.obj(c).creature_types.clone() {
+                    for s in ct {
+                        if !sts.contains(&s) {
+                            sts.push(s);
+                        }
+                    }
+                }
+                if game.has_subtype(c, "Goblin") && !sts.iter().any(|s| s == "Goblin") {
+                    sts.push("Goblin".to_string());
+                }
+                game.obj_mut(id).devoured_subtypes.extend(sts);
                 sacrifice(game, c);
             }
             if log::kept(game) {
@@ -36726,7 +36875,8 @@ fn untap_permanent(game: &mut Game, id: ObjId) {
         return;
     }
     let was = game.obj(id).tapped;
-    untap(game.obj_mut(id));
+    let no_stun_rm = cant_remove_stun_counters(game, id);
+    untap(game.obj_mut(id), no_stun_rm);
     if was && !game.obj(id).tapped {
         fire_untapped(game, id);
     }
@@ -36762,9 +36912,19 @@ fn fire_untapped(game: &mut Game, id: ObjId) {
     }
 }
 
-fn untap(o: &mut crate::state::Obj) {
+fn cant_remove_stun_counters(game: &Game, id: ObjId) -> bool {
+    game.obj(id).zone == Zone::Battlefield
+        && game.any_static(|g, src, e| {
+            matches!(e, EffectDef::CantRemoveStunCountersOpponentsEffect)
+                && g.obj(src).controller != g.obj(id).controller
+        })
+}
+
+fn untap(o: &mut crate::state::Obj, no_stun_rm: bool) {
     if o.tapped && o.counter("stun") > 0 {
-        o.add_counters("stun", -1);
+        if !no_stun_rm {
+            o.add_counters("stun", -1);
+        }
     } else {
         o.tapped = false;
     }
@@ -37094,6 +37254,7 @@ fn state_triggers(game: &mut Game) {
                 .count() as i32;
             cmp.holds(count, *n)
         }
+        Trigger::SourceHasAbility { ability } => g.has_ability(src, ability),
         _ => false,
     });
     for t in fired {
@@ -38697,6 +38858,7 @@ fn deal_damage_with<'a>(
                     to_zcc: 0,
                     amount,
                     combat,
+                    to_creature: false,
                     excess: 0,
                 };
                 game.watch.damage.push(seen);
@@ -38787,6 +38949,7 @@ fn deal_damage_with<'a>(
                     to_zcc: game.obj(o).zcc,
                     amount,
                     combat,
+                    to_creature: creature,
                     excess: amount.saturating_sub(lethal),
                 };
                 game.watch.damage.push(seen);
@@ -39667,6 +39830,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         }
         game.combat_groups.retain(|g| !(g.attacker == id && g.left.is_none()));
     };
+    let mut req_rejects = 0u32;
     loop {
         let creatures = possible(game);
         match ask(game, d, seat, &Query::Attackers { creatures: creatures.clone() }) {
@@ -39710,7 +39874,35 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                     remove_attacker(game, id);
                 }
             }
-            _ => break,
+            _ => {
+                let has_attacker = game.battlefield.iter().any(|id| game.obj(*id).attacking.is_some());
+                let must_any = !has_attacker && req_rejects < 10 && {
+                    let mut need = false;
+                    game.any_static(|g, src, e| {
+                        if let EffectDef::OpponentsMustAttackWithAtLeastOneEffect { attack_controller } = e {
+                            let ctrl = g.obj(src).controller;
+                            if ctrl != seat {
+                                let can_any = creatures.iter().any(|&c| {
+                                    let def_seat = if *attack_controller { ctrl } else { attackable[0] };
+                                    !cant_attack_defender(g, c, def_seat)
+                                        && attack_taxes(g, c, def_seat, None).is_empty()
+                                });
+                                if can_any {
+                                    need = true;
+                                    return true;
+                                }
+                            }
+                        }
+                        false
+                    });
+                    need
+                };
+                if must_any {
+                    req_rejects += 1;
+                    continue;
+                }
+                break;
+            }
         }
         if d.stopped() {
             return;
@@ -39726,6 +39918,11 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                     || game
                         .attachments(**a)
                         .any(|s| has_static(game, s, |e| matches!(e, EffectDef::CantAttackAloneAttachedEffect)))))
+                || has_static(
+                    game,
+                    **a,
+                    |e| matches!(e, EffectDef::CantAttackUnlessOthersEffect { min_others } if attacking.len() <= *min_others),
+                )
                 || cards::cant_attack_check_after(game, **a, &attacking)
         }) else {
             break;
@@ -40738,9 +40935,14 @@ pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
     {
         return false;
     }
-    // spaceflight: can only block or be blocked by creatures with spaceflight
-    if game.has_ability(attacker, &AbilityDef::SpaceflightAbility)
-        != game.has_ability(blocker, &AbilityDef::SpaceflightAbility)
+    // spaceflight: can only block or be blocked by creatures with spaceflight (or CanBlockSpaceflightAbility)
+    let att_space = game.has_ability(attacker, &AbilityDef::SpaceflightAbility);
+    let blk_space = game.has_ability(blocker, &AbilityDef::SpaceflightAbility);
+    let blk_can_space = blk_space || game.has_ability(blocker, &AbilityDef::CanBlockSpaceflightAbility);
+    if att_space && !blk_can_space {
+        return false;
+    }
+    if !att_space && (blk_space || has_static(game, blocker, |e| matches!(e, EffectDef::CanBlockOnlySpaceflightEffect)))
     {
         return false;
     }
@@ -40943,19 +41145,27 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             }
         }
         // `checkBlockRestrictionsAfter`: one that can't block alone, blocking alone, is removed
-        let blocking: Vec<ObjId> = game
-            .battlefield
-            .iter()
-            .copied()
-            .filter(|b| game.obj(*b).controller == seat && !game.obj(*b).blocking.is_empty())
-            .collect();
-        if blocking.len() == 1 && has_static(game, blocking[0], |e| matches!(e, EffectDef::CantBlockAloneSourceEffect))
-        {
-            let b = blocking[0];
-            for a in std::mem::take(&mut game.obj_mut(b).blocking) {
-                game.obj_mut(a).blocked_by.retain(|x| *x != b);
+        loop {
+            let blocking: Vec<ObjId> = game
+                .battlefield
+                .iter()
+                .copied()
+                .filter(|b| game.obj(*b).controller == seat && !game.obj(*b).blocking.is_empty())
+                .collect();
+            let Some(&bad) = blocking.iter().find(|&&b| {
+                (blocking.len() == 1 && has_static(game, b, |e| matches!(e, EffectDef::CantBlockAloneSourceEffect)))
+                    || has_static(
+                        game,
+                        b,
+                        |e| matches!(e, EffectDef::CantBlockUnlessOthersEffect { min_others } if blocking.len() <= *min_others),
+                    )
+            }) else {
+                break;
+            };
+            for a in std::mem::take(&mut game.obj_mut(bad).blocking) {
+                game.obj_mut(a).blocked_by.retain(|x| *x != bad);
             }
-            game.obj_mut(b).blocks = 0;
+            game.obj_mut(bad).blocks = 0;
             refresh_blocked(game);
         }
         if legal {
@@ -41492,7 +41702,8 @@ fn untap_with_limits(
             || !limits.iter().any(|(src, _, filter)| game.filter_matches(filter, active, Some(*src), id));
         if do_untap {
             let was = game.obj(id).tapped;
-            untap(game.obj_mut(id));
+            let no_stun_rm = cant_remove_stun_counters(game, id);
+            untap(game.obj_mut(id), no_stun_rm);
             if was && !game.obj(id).tapped {
                 fire_untapped(game, id);
             }
@@ -42644,9 +42855,15 @@ fn legend_rule(game: &mut Game, d: &mut dyn Decider) -> bool {
     // (not those a `LegendRuleDoesntApplyEffect` covers: `legendRuleApplies`)
     let legendary = |g: &Game, id: ObjId| {
         g.has_supertype(id, "LEGENDARY")
-            && !g.any_static(|g, src, e| {
-                matches!(e, EffectDef::LegendRuleDoesntApplyEffect { filter }
-                    if g.filter_matches(filter, g.obj(src).controller, Some(src), id))
+            && !g.any_static(|g, src, e| match e {
+                EffectDef::LegendRuleDoesntApplyEffect { filter } => {
+                    g.filter_matches(filter, g.obj(src).controller, Some(src), id)
+                }
+                EffectDef::IgnoreLegendRuleIfExactlyTwoEffect { name } => {
+                    g.obj(id).def.name == *name
+                        && g.battlefield.iter().filter(|b| g.obj(**b).def.name == *name).count() == 2
+                }
+                _ => false,
             })
             && !g.legend_rule_off_eot.iter().any(|(c, src, f)| g.filter_matches(f, *c, Some(*src), id))
     };

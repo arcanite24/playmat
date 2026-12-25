@@ -41,7 +41,7 @@ KEYWORDS = {
     'HexproofAbility', 'ShroudAbility', 'IndestructibleAbility', 'WhiteManaAbility', 'BlueManaAbility', 'BlackManaAbility',
     'RedManaAbility', 'GreenManaAbility', 'ColorlessManaAbility', 'CanBlockOnlyFlyingAbility', 'CantBeBlockedSourceAbility', 'CantBlockAbility', 'DauntAbility',
     'IslandwalkAbility', 'PlainswalkAbility', 'SwampwalkAbility', 'MountainwalkAbility', 'ForestwalkAbility', 'SkulkAbility', 'IntimidateAbility', 'DecayedAbility', 'WitherAbility', 'InfectAbility',
-    'FearAbility', 'ShadowAbility', 'HorsemanshipAbility', 'SpaceflightAbility', 'SplitSecondAbility', 'PartnerAbility', 'FlankingAbility', 'BandingAbility', 'PhasingAbility', 'LivingMetalAbility',
+    'FearAbility', 'ShadowAbility', 'HorsemanshipAbility', 'SpaceflightAbility', 'CanBlockSpaceflightAbility', 'SplitSecondAbility', 'PartnerAbility', 'FlankingAbility', 'BandingAbility', 'PhasingAbility', 'LivingMetalAbility',
     'UmbraArmorAbility', 'CompleatedAbility', 'DamageAsThoughNotBlockedAbility',
     'ConvokeAbility', 'DayboundAbility', 'NightboundAbility', 'AscendAbility',
     'StartYourEnginesAbility', 'StoriedAbility', 'BecomeDayAsEntersAbility',
@@ -1231,6 +1231,10 @@ def predicate(text, subtypes):
             return {'p': 'ability_class', 'class': 'CyclingAbility'}
     if text == 'ConvokedSourcePredicate.instance':
         return {'p': 'convoked_source'}
+    if text == 'AncientCellarspawnPredicate.instance':
+        return {'p': 'mana_paid_less_than_mv'}
+    if text == 'CycleOfLifePredicate.instance':
+        return {'p': 'cast_by_you_this_turn'}
     if text == 'new SameCastingCostPredicate()':
         return {'p': 'same_mana_value_as_first_target'}
     if text == 'new TargetsPlayerPredicate(new FilterPlayer())':
@@ -1964,7 +1968,8 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'CardsAmountDrawnThisTurnWatcher', 'WasBlockedThisTurnWatcher', 'EnergySpentOrLostWatcher',
                  'PermanentWasCastWatcher', 'CreatureAttackedWhichPlayerWatcher', 'CastFromGraveyardWatcher',
                  'OnceUponATimeWatcher', 'ArchiveTrapWatcher', 'CobraTrapWatcher', 'SummoningTrapWatcher',
-                 'AttackingBlockingDelayedWatcher'}
+                 'AttackingBlockingDelayedWatcher', 'SarkhansScornWatcher', 'ThirstingAxeWatcher',
+                 'CardsDrawnDuringDrawStepWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -2224,8 +2229,23 @@ class Translator:
                    'SavedLifeLossValue.MUCH', 'SavedLifeLossValue.MANY', 'SavedDiscardValue.MANY', 'SavedDiscardValue.MUCH',
                    'SavedMilledValue.MUCH', 'SavedMilledValue.MANY',
                    'VexingPuzzleboxValue.instance', 'RelicAmuletValue.instance', 'JarOfEyeballsValue.instance',
-                   'MoltenHydraDynamicValue.instance'):
+                   'MoltenHydraDynamicValue.instance',
+                   'GeometricNexusMVValue.instance', 'GeometricNexusRemovedCounterValue.instance'):
             return {'v': 'x'}
+        if arg == 'StoneDrakeDynamicValue.instance':
+            return {'v': 'controller_spells_cast_this_turn'}
+        if arg == 'VishKalBloodArbiterDynamicValue.instance':
+            return {'v': 'times', 'of': {'v': 'x'}, 'n': -1}
+        if arg == 'SarkhansScornValue.instance':
+            return {'v': 'turns_begun'}
+        if arg == 'AncientCellarspawnValue.instance':
+            return {'v': 'cast_spell_mv_minus_mana_paid'}
+        if arg == 'AdiposeOffspringValue.instance':
+            return {'v': 'emerge_sacrificed_toughness'}
+        if arg == 'YunaGrandSummonerValue.instance':
+            return {'v': 'died_counters_total'}
+        if arg == 'TwiceDevouredGoblins.instance':
+            return {'v': 'devoured_subtype_count', 'subtype': 'Goblin', 'factor': 2}
         if arg == 'HydraTrainerValue.instance':
             return {'v': 'counters_on_permanents', 'counter': '', 'filter': [YOU]}
         if arg == 'GluttonousHellkiteDynamicValue.instance':
@@ -2662,6 +2682,12 @@ class Translator:
             return {'c': 'source_power_parity', 'odd': False}
         if arg == 'LaboratoryDrudgeCondition.instance':
             return {'c': 'used_graveyard_this_turn'}
+        if arg == 'new IzzetGeneratoriumCondition()':
+            return {'c': 'energy_spent_or_lost_this_turn_at_least', 'n': 4}
+        if arg == 'StrengthTestingHammerCondition.instance':
+            return {'c': 'attached_greatest_power'}
+        if arg == 'ThirstingAxeCondition.instance':
+            return {'c': 'attached_dealt_combat_damage_to_creature_this_turn'}
         if arg == 'MonumentToPerfectionCondition.instance':
             return {'c': 'value',
                     'of': {'v': 'different_names', 'filter': [
@@ -5673,6 +5699,21 @@ class Translator:
                              'rule': 'If a red source would deal damage to a player, it deals that much damage plus 1 to that player instead.'},
                         ],
                     }
+                elif tcls == 'TobitaMasterOfWinds':
+                    tok = {
+                        'name': 'Tobita, Master of Winds',
+                        'supertypes': ['LEGENDARY'],
+                        'types': ['CREATURE'],
+                        'colors': ['U'],
+                        'subtypes': ['Human', 'Wizard'],
+                        'power': 3,
+                        'toughness': 3,
+                        'abilities': [
+                            {'class': 'SimpleStaticAbility',
+                             'effects': [self.effect('new GainAbilityControlledEffect(FlyingAbility.getInstance(),Duration.WhileOnBattlefield,new FilterCreaturePermanent())')],
+                             'rule': 'Creatures you control have flying.'},
+                        ],
+                    }
                 elif getattr(self, 'source', None) and re.search(r'\bclass\s+' + re.escape(tcls) + r'\s+extends\s+TokenImpl\b', self.source):
                     raise Unsupported('effect FlipSourceEffect ' + tcls)
                 else:
@@ -6370,6 +6411,24 @@ class Translator:
                         'rule': 'Until end of turn, whenever target creature deals damage, you gain that much life.',
                     },
                 }
+            if inner0 == 'new PaladinOfPrahvTriggeredAbility()':
+                return {
+                    'class': 'CreateDelayedTriggerEffect',
+                    'end_of_turn': True,
+                    'ability': {
+                        'class': 'TriggeredAbility',
+                        'on': {'e': 'target_creature_deals_damage'},
+                        'effects': [{'class': 'GainLifeEffect', 'amount': {'v': 'x'}}],
+                        'optional': False,
+                        'rule': 'Whenever target creature deals damage this turn, you gain that much life.',
+                    },
+                }
+            if inner0 == 'new CrazedArmodonDelayedTriggeredAbility()':
+                return {
+                    'class': 'CreateNextEndStepDelayedEffect',
+                    'effects': [{'class': 'DestroySourceEffect'}],
+                    'rule': 'Destroy {this} at the beginning of the next end step.',
+                }
             if inner0 == 'new TolarianEntrancerDelayedTriggeredAbility()':
                 return {
                     'class': 'CreateEndOfCombatDelayedEffect',
@@ -6413,10 +6472,10 @@ class Translator:
         copy_targets = False
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) in (2, 3) and args[1].strip() == 'true' \
                 and (len(args) == 2 or re.fullmatch(r'"[^"]*"', args[2].strip())) \
-                and (re.match(r'new (WhenTargetDiesDelayedTriggeredAbility|AtTheEndOfCombatDelayedTriggeredAbility|AtTheBeginOfNextEndStepDelayedTriggeredAbility|AtTheBeginOfNextUpkeepDelayedTriggeredAbility)\(',
+                and (re.match(r'new (WhenTargetDiesDelayedTriggeredAbility|AtTheEndOfCombatDelayedTriggeredAbility|AtTheBeginOfNextEndStepDelayedTriggeredAbility|AtTheBeginOfNextUpkeepDelayedTriggeredAbility|AtTheBeginOfYourNextUpkeepDelayedTriggeredAbility)\(',
                               args[0].strip())
                      or (args[0].strip() in self.vars and self.vars[args[0].strip()].get('class') in (
-                         'EndOfCombatDelayed', 'NextEndStepDelayed', 'NextUpkeepDelayed'))):
+                         'EndOfCombatDelayed', 'NextEndStepDelayed', 'NextUpkeepDelayed', 'YourNextUpkeepDelayed'))):
             args = args[:1]
             copy_targets = True
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) in (1, 2):
@@ -6612,7 +6671,10 @@ class Translator:
                     return {'class': 'CreateNextUpkeepDelayedWithTargetsEffect', 'effects': d['effects'], 'rule': d['rule']}
                 return {'class': 'CreateNextUpkeepDelayedEffect', 'effects': d['effects'], 'rule': d['rule']}
             if d.get('class') == 'YourNextUpkeepDelayed':
-                return {'class': 'CreateYourNextUpkeepDelayedEffect', 'effects': d['effects'], 'rule': d['rule']}
+                out = {'class': 'CreateYourNextUpkeepDelayedEffect', 'effects': d['effects'], 'rule': d['rule']}
+                if copy_targets:
+                    out['copy_targets'] = True
+                return out
             if d.get('class') == 'NextMainDelayed':
                 return {'class': 'CreateNextMainPhaseDelayedEffect', 'effects': d['effects'], 'rule': d['rule'],
                         'phase': d['phase']}
@@ -6996,6 +7058,30 @@ class Translator:
             return {'class': 'LethalExploitEffect'}
         if cls == 'VengefulAncestorEffect' and not args:
             return {'class': 'AttackerDealsDamageToControllerEffect', 'amount': 1}
+        if cls == 'DesmondMilesEffect' and len(args) == 2:
+            return {'class': 'SurveilEffect', 'amount': self.amount(args[0])}
+        if cls == 'IzzetGeneratoriumReplacementEffect' and not args:
+            return {'class': 'AddEnergyPlusOneEffect'}
+        if cls == 'StrongTheBrutishThespianHealEffect' and not args:
+            return {'class': 'RadiationGainLifeEffect'}
+        if cls == 'FearOfSleepParalysisEffect' and not args:
+            return {'class': 'CantRemoveStunCountersOpponentsEffect'}
+        if cls == 'BrothersYamazakiIgnoreLegendRuleEffectEffect' and not args:
+            return {'class': 'IgnoreLegendRuleIfExactlyTwoEffect', 'name': 'Brothers Yamazaki'}
+        if cls == 'SeekerOfSlaaneshForceAttackEffect' and len(args) == 1 and args[0].strip() == 'Duration.WhileOnBattlefield':
+            return {'class': 'OpponentsMustAttackWithAtLeastOneEffect'}
+        if cls == 'TroveOfTemptationForceAttackEffect' and len(args) == 1 and args[0].strip() == 'Duration.WhileOnBattlefield':
+            return {'class': 'OpponentsMustAttackWithAtLeastOneEffect', 'attack_controller': True}
+        if cls == 'OrcishConscriptsAttackEffect' and not args:
+            return {'class': 'CantAttackUnlessOthersEffect', 'min_others': 2}
+        if cls == 'OrcishConscriptsBlockEffect' and not args:
+            return {'class': 'CantBlockUnlessOthersEffect', 'min_others': 2}
+        if cls == 'StrengthTestingHammerEffect' and not args:
+            return {'class': 'RollDieBoostEquippedEffect', 'sides': 6}
+        if cls == 'HullbreacherReplacementEffect' and not args:
+            return {'class': 'HullbreacherReplacementEffect', 'token': token('TreasureToken')}
+        if cls == 'AlmsCollectorReplacementEffect' and not args:
+            return {'class': 'AlmsCollectorReplacementEffect'}
         if cls == 'SkipDrawStepThisTurn' and not args:
             return {'class': 'SkipDrawStepThisTurnEffect'}
         if cls == 'CantBeEquippedSourceEffect' and not args:
@@ -7566,7 +7652,7 @@ class Translator:
             return {'class': cls, 'power': self.amount(args[0]), 'toughness': self.amount(args[1]),
                     **({'permanent': True} if args[2] in ('Duration.EndOfGame', 'Duration.Custom') else {})}
         if cls == 'SetBasePowerToughnessTargetEffect' and len(args) == 3 \
-                and args[2] == 'Duration.UntilYourNextTurn':
+                and args[2] in ('Duration.UntilYourNextTurn', 'Duration.UntilYourNextUpkeepStep'):
             return {'class': 'SetBasePtEffect', 'target': True,
                     'power': self.amount(args[0]), 'toughness': self.amount(args[1]),
                     'duration': 'UntilYourNextTurn'}
@@ -12255,6 +12341,56 @@ class Translator:
                 'optional': False,
                 'rule': "When {this} is exiled from the battlefield while you're activating a craft ability, you gain 1 life and draw a card.",
             }
+        if cls == 'VampireNocturnusAbility' and n == 0:
+            cond = {'c': 'top_library_card_has_color', 'color': 'B'}
+            vamp = [dict(CREATURE), {'p': 'subtype', 's': 'Vampire'}]
+            return {
+                'class': 'SimpleStaticAbility', 'java': cls,
+                'effects': [
+                    {'class': 'ConditionalContinuousEffect', 'condition': cond,
+                     'effect': self.effect('new BoostSourceEffect(2,1,Duration.WhileOnBattlefield)')},
+                    {'class': 'ConditionalContinuousEffect', 'condition': cond,
+                     'effect': {'class': 'BoostControlledEffect', 'power': 2, 'toughness': 1, 'filter': vamp, 'exclude_source': True}},
+                    {'class': 'ConditionalContinuousEffect', 'condition': cond,
+                     'effect': self.effect('new GainAbilitySourceEffect(FlyingAbility.getInstance())')},
+                    {'class': 'ConditionalContinuousEffect', 'condition': cond,
+                     'effect': {'class': 'GainAbilityControlledEffect', 'ability': {'class': 'FlyingAbility'}, 'filter': vamp, 'exclude_source': True}},
+                ],
+                'rule': 'As long as the top card of your library is black, {this} and other Vampire creatures you control get +2/+1 and have flying.',
+            }
+        if cls == 'ProtectionFromPlayerAbility' and n == 0:
+            return {'class': 'ProtectionFromChosenPlayerAbility', 'java': cls}
+        if cls == 'CanBlockOnlySpaceflightAbility' and n == 0:
+            return {
+                'class': 'SimpleStaticAbility', 'java': cls,
+                'effects': [{'class': 'CanBlockOnlySpaceflightEffect'}],
+                'rule': '{this} can block only creatures with spaceflight.',
+            }
+        if cls == 'BumiKingOfThreeTrialsTriggeredAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'enters'},
+                'effects': [self.effect('new AddCountersSourceEffect(CounterType.P1P1.createInstance(3))')],
+                'optional': False,
+                'modes': [
+                    {'effects': [self.effect('new AddCountersSourceEffect(CounterType.P1P1.createInstance(3))')], 'targets': []},
+                    {'effects': [self.effect('new ScryTargetEffect(3)')], 'targets': [self.target('new TargetPlayer()')]},
+                    {'effects': [self.effect('new EarthbendTargetEffect(3)')], 'targets': [self.target('new TargetControlledLandPermanent()')]},
+                ],
+                'mode_count': {
+                    'min': 0, 'max': 3,
+                    'max_value': {'v': 'cards_in_graveyard', 'filter': [{'p': 'subtype', 's': 'Lesson'}]},
+                },
+                'rule': 'When {this} enters, choose up to X, where X is the number of Lesson cards in your graveyard -- Put three +1/+1 counters on {this}; Target player scries 3; Earthbend 3.',
+            }
+        if cls == 'StudentOfElementsHasFlyingAbility' and n == 0:
+            return {
+                'class': 'TriggeredAbility', 'java': cls,
+                'on': {'e': 'source_has_ability', 'ability': {'class': 'FlyingAbility'}},
+                'effects': [self.effect('new FlipSourceEffect(new TobitaMasterOfWinds())')],
+                'optional': False,
+                'rule': 'When {this} has flying, flip it.',
+            }
         if cls == 'CollectEvidenceTriggeredAbility' and n in (1, 2):
             return out({'e': 'collect_evidence'}, args[0], n == 2 and flag(args[1]))
         if cls == 'ForageTriggeredAbility' and n == 1:
@@ -16694,8 +16830,15 @@ def in_java_order(java_abilities, added):
 
 def card_values(source):
     """`DynamicValue` fields (`private static final DynamicValue xValue = new …;`) -> their texts, by name"""
-    return {m.group(1): canonical(m.group(2))
-            for m in re.finditer(r'(?:static final|final static|static) \w*(?:Value|Count) (\w+)\s*=\s*(.*?);', source, re.S)}
+    out = {m.group(1): canonical(m.group(2))
+           for m in re.finditer(r'(?:static final|final static|static) \w*(?:Value|Count) (\w+)\s*=\s*(.*?);', source, re.S)}
+    for m in re.finditer(r'(?:static final|final static|static) \w*(?:Value|Count) (\w+)\s*;', source):
+        name = m.group(1)
+        if name not in out:
+            am = re.search(r'\b' + re.escape(name) + r'\s*=\s*(new \w+(?:Value|Count)\(.*?\));', source, re.S)
+            if am:
+                out[name] = canonical(am.group(1))
+    return out
 
 
 def card_conditions(source):

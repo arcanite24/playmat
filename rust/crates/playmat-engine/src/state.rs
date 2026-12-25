@@ -232,6 +232,10 @@ pub struct Obj {
     pub transform_count: u32,
     /// number of creatures devoured as this entered the battlefield (`DevouredCreaturesCount`)
     pub devoured: i32,
+    /// subtypes of creatures devoured as this entered (`TwiceDevouredGoblins`)
+    pub devoured_subtypes: Vec<String>,
+    /// toughness of the creature sacrificed to emerge this spell (`AdiposeOffspringValue`)
+    pub emerged_toughness: Option<i32>,
     /// creatures tapped to convoke this spell (`ConvokedSourcePredicate`, `ConvokedSourceCount`)
     pub convoked: Vec<ObjId>,
     pub counters: Vec<(String, i32)>,
@@ -748,6 +752,8 @@ pub struct Player {
     pub expended: u32,
     /// energy counters paid or lost this turn (`EnergySpentOrLostWatcher`)
     pub energy_spent_this_turn: i32,
+    /// number of turns this player has begun this game (`SarkhansScornWatcher`)
+    pub turns_begun: i32,
     /// lands that entered under their control this turn (`LandfallWatcher`)
     pub lands_entered: u32,
     /// can't cast noncreature spells during this turn (an opponent's Ranger-Captain of Eos)
@@ -983,6 +989,8 @@ pub struct StackItem {
     /// `WhenTargetDiesDelayedTriggeredAbility`): the permanent that died and its
     /// controller as it died (`getValue("creatureDied")`, its last known information)
     pub died: Option<(ObjId, Seat)>,
+    /// total counters on `died` as it left the battlefield (`YunaGrandSummonerValue`)
+    pub died_counters: i32,
     /// a "whenever a permanent of the filter leaves the battlefield" trigger: the permanent that left (Java's
     /// `getValue("permanentLeftBattlefield")`), as the object it became
     pub left: Option<ObjId>,
@@ -1148,6 +1156,7 @@ impl StackItem {
             spliced: Vec::new(),
             cast_spell: None,
             died: None,
+            died_counters: 0,
             left: None,
             sacrificed_permanent: None,
             cost_discarded: Vec::new(),
@@ -1950,6 +1959,7 @@ pub struct Game {
 pub struct SpellSeen {
     pub caster: Seat,
     pub card: ObjId,
+    pub card_zcc: u32,
     pub from: Option<Zone>,
     pub creature: bool,
     /// artifact, legendary or Saga (`HistoricPredicate`)
@@ -2134,6 +2144,7 @@ pub struct DamageSeen {
     pub to_zcc: u32,
     pub amount: i32,
     pub combat: bool,
+    pub to_creature: bool,
     /// damage to a permanent beyond what was lethal to it as it was dealt (`DamagedEvent.getExcess`: past its
     /// toughness less its damage, 1 from a deathtouch source, its loyalty or defense); 0 or less for none, and for
     /// a player
@@ -2865,6 +2876,8 @@ impl Game {
             damage: 0,
             transform_count: 0,
             devoured: 0,
+            devoured_subtypes: Vec::new(),
+            emerged_toughness: None,
             convoked: Vec::new(),
             counters: Vec::new(),
             lki_counters: Vec::new(),
@@ -3558,6 +3571,20 @@ impl Game {
             Pred::Not { x } => !self.pred_holds(x, you, source, id),
             Pred::Or { xs } => xs.iter().any(|x| self.pred_holds(x, you, source, id)),
             Pred::And { xs } => xs.iter().all(|x| self.pred_holds(x, you, source, id)),
+            Pred::ManaPaidLessThanMv => {
+                let c = o.def.printed();
+                let sx = self
+                    .stack
+                    .iter()
+                    .rev()
+                    .find(|i| i.card == id && i.ability.is_none() && i.delayed.is_none())
+                    .map_or(o.cast_x, |i| i.x);
+                let mv = c.mana_value() as i32 + sx * c.x as i32;
+                (o.mana_spent as i32) < mv
+            }
+            Pred::CastByYouThisTurn => {
+                self.watch.spells.iter().any(|s| s.caster == you && s.card == id && s.card_zcc + 1 == o.zcc)
+            }
         }
     }
 
@@ -3876,6 +3903,25 @@ impl Game {
                     && has_prot(a)
                     && (!*permanent_only || self.obj(source).zone == Zone::Battlefield)
                     && self.filter_matches(filter, self.obj(id).controller, Some(id), source)
+            }
+            AbilityDef::ProtectionFromChosenPlayerAbility => {
+                has_prot(a)
+                    && self.obj(id).chosen_player.is_some_and(|chosen| {
+                        let s = self.obj(source);
+                        let who = match s.zone {
+                            Zone::Battlefield => s.controller,
+                            Zone::Stack => self
+                                .stack
+                                .iter()
+                                .rev()
+                                .find(|i| i.card == source && i.ability.is_none())
+                                .map(|i| i.controller)
+                                .or(self.resolving_controller.filter(|(c, _)| *c == source).map(|(_, seat)| seat))
+                                .unwrap_or(s.controller),
+                            _ => s.owner,
+                        };
+                        who == chosen
+                    })
             }
             _ => false,
         }) || (!src_colors.is_empty()
@@ -6120,6 +6166,19 @@ impl Game {
                     .rev()
                     .find(|(s, _)| *s == source)
                     .map_or(0, |(_, n)| (*n) * (*mult)),
+                Value::ControllerSpellsCastThisTurn => self.player(you).spells_cast as i32,
+                Value::CastSpellMvMinusManaPaid => self
+                    .resolving_item
+                    .as_ref()
+                    .and_then(|i| i.cast_spell)
+                    .map_or(0, |sp| (x - self.obj(sp).mana_spent as i32).abs()),
+                Value::EmergeSacrificedToughness => self.obj(source).emerged_toughness.unwrap_or(1),
+                Value::DiedCountersTotal => self.resolving_item.as_ref().map_or(0, |i| i.died_counters),
+                Value::DevouredSubtypeCount { subtype, factor } => {
+                    self.obj(source).devoured_subtypes.iter().filter(|s| s.eq_ignore_ascii_case(subtype)).count() as i32
+                        * *factor
+                }
+                Value::TurnsBegun => self.player(you).turns_begun,
                 Value::Devotion { c, c2 } => {
                     let base: i32 = self
                         .battlefield
@@ -6291,6 +6350,25 @@ impl Game {
                 }
             }
             Condition::UsedGraveyardThisTurn => self.watch.used_graveyard.contains(&you),
+            Condition::TopLibraryCardHasColor { color } => {
+                self.player(you).library.first().is_some_and(|c| self.colors(*c).contains(color))
+            }
+            Condition::EnergySpentOrLostThisTurnAtLeast { n } => self.player(you).energy_spent_this_turn >= *n,
+            Condition::AttachedGreatestPower => {
+                self.attached(source).filter(|c| self.obj(*c).zone == Zone::Battlefield).is_some_and(|c| {
+                    let p = self.power_toughness(c).0;
+                    !self
+                        .battlefield
+                        .iter()
+                        .any(|b| self.has_type(*b, CardType::Creature) && self.power_toughness(*b).0 > p)
+                })
+            }
+            Condition::AttachedDealtCombatDamageToCreatureThisTurn => {
+                self.attached(source).or_else(|| self.obj(source).lki_attached_to.map(|(a, _)| a)).is_some_and(|c| {
+                    let cz = self.obj(c).zcc;
+                    self.watch.damage.iter().any(|d| d.combat && d.to_creature && d.source == c && d.source_zcc == cz)
+                })
+            }
             // a permanent that was cast kicked ("when this enters, if it was kicked")
             Condition::Kicked => {
                 self.obj(source).kicked
@@ -7867,6 +7945,7 @@ impl Game {
                 };
                 if is_dies_all {
                     t.died = Some((id, died_controller));
+                    t.died_counters = self.obj(id).counters.iter().map(|(_, n)| *n).sum();
                 }
                 if matches!(self.trigger_of(t), Some(Trigger::ModularDies)) {
                     t.x = self.obj(id).counter("+1/+1");
@@ -8346,6 +8425,10 @@ impl Game {
                 o.damage = 0;
                 o.transform_count = 0;
                 o.devoured = 0;
+                o.devoured_subtypes.clear();
+                if !(from == Zone::Stack && zone == Zone::Battlefield) && zone != Zone::Stack {
+                    o.emerged_toughness = None;
+                }
                 if from != Zone::Stack {
                     o.convoked.clear();
                 }

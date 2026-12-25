@@ -911,6 +911,10 @@ pub enum Pred {
     And {
         xs: Vec<Pred>,
     },
+    /// `AncientCellarspawnPredicate`: total mana spent to cast this spell is less than its mana value
+    ManaPaidLessThanMv,
+    /// `CycleOfLifePredicate`: permanent cast as a spell by `you` this turn (`spell.zcc + 1 == perm.zcc`)
+    CastByYouThisTurn,
 }
 
 /// A die-roll table's row: results `min` to `max`, and what's done on one (`RollDieWithResultTableEffect.TableEntry`)
@@ -2068,6 +2072,10 @@ pub enum Trigger {
     SacrificedForEmerge,
     /// `MarketGnomeTriggeredAbility`: exiled from the battlefield while activating a craft ability
     ExiledWhileCrafting,
+    /// `StudentOfElementsHasFlyingAbility`: state trigger firing while source has `ability`
+    SourceHasAbility {
+        ability: Box<AbilityDef>,
+    },
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -2491,6 +2499,18 @@ pub enum Condition {
     },
     /// `LaboratoryDrudgeCondition`: you cast a spell from a graveyard or activated an ability of a card in a graveyard this turn
     UsedGraveyardThisTurn,
+    /// `VampireNocturnusCondition`: top card of your library has `color`
+    TopLibraryCardHasColor {
+        color: Color,
+    },
+    /// `IzzetGeneratoriumCondition`: you paid or lost at least `n` energy this turn
+    EnergySpentOrLostThisTurnAtLeast {
+        n: i32,
+    },
+    /// `StrengthTestingHammerCondition`: attached creature has greatest power (or tied) among creatures on battlefield
+    AttachedGreatestPower,
+    /// `ThirstingAxeCondition`: attached creature dealt combat damage to a creature this turn (matches XMage)
+    AttachedDealtCombatDamageToCreatureThisTurn,
 }
 
 /// Which objects a filter takes: those every predicate holds for. An empty filter takes everything.
@@ -3376,6 +3396,22 @@ pub enum Value {
         #[serde(default = "one_i32")]
         mult: i32,
     },
+    /// `StoneDrakeDynamicValue`: number of spells `you` have cast this turn
+    ControllerSpellsCastThisTurn,
+    /// `AncientCellarspawnValue`: `|cast_spell.mana_value - cast_spell.mana_spent|`
+    CastSpellMvMinusManaPaid,
+    /// `AdiposeOffspringValue`: sacrificed creature's toughness if emerged, else 1
+    EmergeSacrificedToughness,
+    /// `YunaGrandSummonerValue`: total counters on the permanent that died
+    DiedCountersTotal,
+    /// `TwiceDevouredGoblins`: count of devoured creatures with `subtype` times `factor`
+    DevouredSubtypeCount {
+        subtype: String,
+        #[serde(default = "one_i32")]
+        factor: i32,
+    },
+    /// `SarkhansScornValue`: number of turns `you` have begun this game
+    TurnsBegun,
 }
 
 /// One-shot effects, named after the Java effect classes.
@@ -4421,6 +4457,8 @@ pub enum EffectDef {
     CreateYourNextUpkeepDelayedEffect {
         effects: Vec<EffectDef>,
         rule: String,
+        #[serde(default)]
+        copy_targets: bool,
     },
     /// "… at the beginning of your next main phase" (`AtTheBeginOfMainPhaseDelayedTriggeredAbility` with
     /// `TargetController.YOU`): `phase` "main", "main_this_turn", "precombat" or "postcombat"
@@ -7432,6 +7470,43 @@ pub enum EffectDef {
     AttackerDealsDamageToControllerEffect {
         amount: i32,
     },
+    /// `IzzetGeneratoriumReplacementEffect`: if you would get one or more {E}, get that many plus one instead
+    AddEnergyPlusOneEffect,
+    /// `StrongTheBrutishThespianHealEffect`: you gain life rather than lose life from radiation
+    RadiationGainLifeEffect,
+    /// `FearOfSleepParalysisEffect`: stun counters can't be removed from permanents your opponents control
+    CantRemoveStunCountersOpponentsEffect,
+    /// `BrothersYamazakiIgnoreLegendRuleEffectEffect`: if there are exactly two permanents named `name`, legend rule doesn't apply
+    IgnoreLegendRuleIfExactlyTwoEffect {
+        name: String,
+    },
+    /// `CanBlockOnlySpaceflightEffect`: source can block only creatures with spaceflight
+    CanBlockOnlySpaceflightEffect,
+    /// `SeekerOfSlaaneshForceAttackEffect` / `TroveOfTemptationForceAttackEffect`: opponents must attack with at least one creature if able
+    OpponentsMustAttackWithAtLeastOneEffect {
+        #[serde(default)]
+        attack_controller: bool,
+    },
+    /// `OrcishConscriptsAttackEffect`: source can't attack unless at least `min_others` other creatures attack
+    CantAttackUnlessOthersEffect {
+        min_others: usize,
+    },
+    /// `OrcishConscriptsBlockEffect`: source can't block unless at least `min_others` other creatures block
+    CantBlockUnlessOthersEffect {
+        min_others: usize,
+    },
+    /// `StrengthTestingHammerEffect`: roll a `sides`-sided die; equipped creature gets +result/+0 until EOT
+    RollDieBoostEquippedEffect {
+        sides: i32,
+    },
+    /// `HullbreacherReplacementEffect`: opponent's extra card draw replaced with creating a Treasure token
+    HullbreacherReplacementEffect {
+        token: TokenDef,
+    },
+    /// `AlmsCollectorReplacementEffect`: if opponent would draw 2+ cards, you and they each draw 1 instead
+    AlmsCollectorReplacementEffect,
+    /// `DestroySourceEffect`: destroy source permanent if still on battlefield with matching zcc
+    DestroySourceEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -7643,6 +7718,9 @@ pub struct ModeCount {
     /// `The Ruinous Wrecking Crew`: max modes is `min(modes.len(), source.cast_x)`
     #[serde(default)]
     pub max_x: bool,
+    /// `BumiKingOfThreeTrialsTriggeredAbility`: dynamic max modes expression
+    #[serde(default)]
+    pub max_value: Option<Box<Amount>>,
 }
 
 impl Default for ModeCount {
@@ -7658,6 +7736,7 @@ impl Default for ModeCount {
             more_min: None,
             more_condition: None,
             max_x: false,
+            max_value: None,
         }
     }
 }
@@ -9234,6 +9313,10 @@ pub enum AbilityDef {
         rule: String,
         limit_filter: Filter,
     },
+    /// `ProtectionFromPlayerAbility` (`True-Name Nemesis`): protection from `obj.chosen_player`
+    ProtectionFromChosenPlayerAbility,
+    /// `CanBlockSpaceflightAbility` (`Exogorth`): can block creatures with spaceflight
+    CanBlockSpaceflightAbility,
 }
 
 /// What a `ManaAbility` makes.
