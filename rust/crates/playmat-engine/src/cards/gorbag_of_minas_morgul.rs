@@ -45,26 +45,19 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         targets: Vec::new(),
         condition: None,
     };
-    game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cx.source_id(), you) });
+    let modes = vec![(MODE_DRAW.to_string(), Vec::new()), (MODE_TREASURE.to_string(), Vec::new())];
+    game.pending.push(StackItem {
+        delayed: Some(Arc::new(delayed)),
+        delayed_modes: modes,
+        ..StackItem::spell(cx.source_id(), you)
+    });
     Some(())
 }
 
 /// Resolves the reflexive modal choice: draw a card or create a Treasure token.
 fn reflexive(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let choices = vec![MODE_DRAW.to_string(), MODE_TREASURE.to_string()];
-    let q = Query::Choice { message: "Choose one".into(), choices: choices.clone() };
-    let pick = loop {
-        match ask(game, d, you, &q) {
-            Answer::Text(t) if choices.contains(&t) => break t,
-            Answer::Stop => return None,
-            _ => {}
-        }
-        if d.stopped() {
-            return None;
-        }
-    };
-    if pick == choices[0] {
+    if cx.item.modes.first().copied().unwrap_or(0) == 0 {
         draw(game, you, 1);
     } else {
         cx.create_tokens(game, d, &cx.tokens[0], 1);

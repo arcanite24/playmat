@@ -21,7 +21,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let gy_chosen = if gy_count == 0 {
         Vec::new()
     } else {
-        choose_cards_rounds(game, d, cx.controller(), &gy_matches, gy_count, gy_count)?
+        choose_cards_rounds_rule(game, d, cx.controller(), &gy_matches, gy_count, gy_count, "search")?
     };
     for c in gy_chosen {
         game.move_to(c, Zone::Exile);

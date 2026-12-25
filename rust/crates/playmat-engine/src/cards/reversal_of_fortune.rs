@@ -45,5 +45,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             return None;
         }
     }
+    if game.obj(copy).zone == Zone::Exile {
+        Arc::make_mut(&mut game.exile).retain(|&id| id != copy);
+        game.obj_mut(copy).zone = Zone::Outside;
+    }
     Some(())
 }
