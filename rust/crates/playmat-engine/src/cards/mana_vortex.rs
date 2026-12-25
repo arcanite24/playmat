@@ -33,10 +33,11 @@ fn counter_unless_sac_land(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) 
             sacrifice(game, land);
             return Some(());
         }
-    }
-    if spell_idx < game.stack.len() && game.stack[spell_idx].card == src && !cant_be_countered(game, src) {
-        note_countered(game, src, src, you);
-        Arc::make_mut(&mut game.stack).retain(|it| it.card != src || it.ability.is_some() || it.delayed.is_some());
+        // Match ManaVortex.java: counter only if the player chose yes and then failed to pay the sacrifice cost.
+        if spell_idx < game.stack.len() && game.stack[spell_idx].card == src && !cant_be_countered(game, src) {
+            note_countered(game, src, src, you);
+            Arc::make_mut(&mut game.stack).retain(|it| it.card != src || it.ability.is_some() || it.delayed.is_some());
+        }
     }
     Some(())
 }

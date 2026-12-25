@@ -56,6 +56,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 if before != opp {
                     set_controller(game, src, opp);
                 }
+                refresh_control(game);
             }
         }
     }
