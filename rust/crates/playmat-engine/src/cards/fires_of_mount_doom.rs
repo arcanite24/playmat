@@ -53,7 +53,17 @@ fn can_play(game: &Game, cx: &StaticCx, seat: Seat, id: ObjId, _face: &CardDef) 
     Some(PlayWay::default())
 }
 
-fn on_play(game: &mut Game, _d: &mut dyn Decider, source: ObjId, controller: Seat, _spell: ObjId) -> Option<()> {
+fn on_play(game: &mut Game, _d: &mut dyn Decider, source: ObjId, controller: Seat, spell: ObjId) -> Option<()> {
+    let idx = game.card_statics.iter().position(|r| {
+        r.source == source
+            && r.controller == controller
+            && matches!(&r.effect, EffectDef::CardStatic { handler, .. } if handler.java() == PLAY_HANDLER)
+            && r.targets.first().is_some_and(|(t, _)| *t == Target::Obj(spell))
+    });
+    let Some(idx) = idx else {
+        return Some(());
+    };
+    game.card_statics.remove(idx);
     let delayed = Delayed {
         rule: "When you play a card this way, {this} deals 2 damage to each player".into(),
         sacrifice: Vec::new(),

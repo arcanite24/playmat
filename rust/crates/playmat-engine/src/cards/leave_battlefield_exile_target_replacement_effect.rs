@@ -3,17 +3,14 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::replacement(
-    "LeaveBattlefieldExileTargetReplacementEffect",
-    &[EventType::ZoneChange],
-    applies,
-    replace,
-)
-.args(&["text"])];
+pub const HANDLERS: &[Handler] =
+    &[Handler::replacement("LeaveBattlefieldExileTargetReplacementEffect", &[EventType::ZoneChange], applies, replace)
+        .lasting()
+        .args(&["text"])];
 
 /// The target pointer as the effect started (the permanent the returned card became: `FirstTargetPointer.init` after
-/// the return) leaving the battlefield for anywhere but exile. (Java's lasts for one use; this one until the turn's
-/// cleanup, which the next end step's exile comes before.)
+/// the return) leaving the battlefield for anywhere but exile. Java uses `Duration.OneUse`, so this must persist past
+/// cleanup; once the permanent leaves, its `zcc` advances and `target_obj` stops matching.
 fn applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
     ev.target.is_some()
         && ev.target == cx.target_obj(game, 0)
