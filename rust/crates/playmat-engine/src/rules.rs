@@ -3984,6 +3984,17 @@ fn free_cast_sources(game: &Game, seat: Seat, id: ObjId, face: &CardDef, from: Z
         }
         false
     });
+    for (e, you, src) in &game.eot_effects {
+        if let EffectDef::CastFromHandFreeThisTurnEffect { filter, from_hand } = e {
+            if *you == seat
+                && (!from_hand || from == Zone::Hand)
+                && face_matches(game, filter, seat, *src, id, face)
+                && !out.contains(src)
+            {
+                out.push(*src);
+            }
+        }
+    }
     out
 }
 
@@ -3996,17 +4007,6 @@ fn wubrg_cast_sources(game: &Game, seat: Seat) -> Vec<ObjId> {
         }
         false
     });
-    for (e, you, src) in &game.eot_effects {
-        if let EffectDef::CastFromHandFreeThisTurnEffect { filter, from_hand } = e {
-            if *you == seat
-                && (!from_hand || from == Zone::Hand)
-                && face_matches(game, filter, seat, *src, id, face)
-                && !out.contains(src)
-            {
-                out.push(*src);
-            }
-        }
-    }
     out
 }
 
@@ -12965,7 +12965,7 @@ fn pay_cost_att(
         CostDef::PayEnergyCost { amount } => add_energy(game, seat, -*amount),
         CostDef::RevealTargetFromHandCost { filter, min, max } => {
             let hand = game.player(seat).hand.clone();
-            let has_card_pred = filter.iter().any(|p| matches!(p, Pred::Card { .. }));
+            let has_card_pred = filter.0.iter().any(|p| matches!(p, Pred::Card { .. }));
             let chosen = if has_card_pred && *max > 1 {
                 let prev = std::mem::take(&mut game.chosen_before);
                 let mut picked: Vec<ObjId> = Vec::new();
@@ -19786,7 +19786,7 @@ fn bind_slot(
                         .flat_map(|i| game.player((who + i) % game.seats()).graveyard.clone())
                         .collect(),
                     Some("battlefield") => game.battlefield.to_vec(),
-                    Some("exile") => game.exile.clone(),
+                    Some("exile") => game.exile.to_vec(),
                     Some("stack") => game.stack.iter().map(|i| i.card).collect(),
                     _ => return None,
                 }
@@ -23258,7 +23258,7 @@ fn apply_each_effect(
                             | CostDef::PayManaTargetMvCost
                     )
                 }) {
-                    let target_mv = objs.first().map_or(0, |o| game.obj(*o).def.cost.mv() as i32);
+                    let target_mv = objs.first().map_or(0, |o| game.obj(*o).def.mana_value() as i32);
                     as_mana = cost
                         .iter()
                         .map(|c| match c {
@@ -34502,7 +34502,7 @@ fn apply_copy_applier(
         }
     }
     if let Some((proto, full)) = ap.prototype_pt {
-        let pt = if game.obj(id).face_down_card.is_some() { proto } else { full };
+        let pt = if game.obj(id).face_up.is_some() && !game.obj(id).face_down { proto } else { full };
         copy.power = pt;
         copy.toughness = pt;
     }
