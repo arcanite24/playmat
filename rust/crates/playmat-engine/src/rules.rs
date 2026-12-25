@@ -33920,9 +33920,9 @@ pub(crate) fn deal_damage_d(
     deal_damage_with(game, Some(d), source, to, amount, combat, false)
 }
 
-fn deal_damage_with(
+fn deal_damage_with<'a>(
     game: &mut Game,
-    mut d: Option<&mut dyn Decider>,
+    mut d: Option<&mut (dyn Decider + 'a)>,
     source: ObjId,
     to: Target,
     amount: i32,

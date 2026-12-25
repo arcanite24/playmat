@@ -48,6 +48,6 @@ fn replace(game: &mut Game, cx: &StaticCx, ev: &mut Event) -> bool {
     ev.amount -= redirected;
     cx.set_left(game, left - redirected);
     let dmg_src = ev.source.unwrap_or(cx.source);
-    deal_damage_with(game, dmg_src, to, redirected, ev.combat, !ev.preventable);
+    deal_damage_with(game, None, dmg_src, to, redirected, ev.combat, !ev.preventable);
     ev.amount == 0
 }
