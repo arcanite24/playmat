@@ -2024,6 +2024,7 @@ Barbed Sliver
 Barbed Spike
 Barbed Wire
 Barbed-Back Wurm
+Barbflare Gremlin
 Barbtooth Wurm
 Bard Class
 Bard the Bowman
@@ -3370,6 +3371,7 @@ Breeches, Eager Pillager
 Breeches, the Blastmaker
 Breeding Pit
 Breeding Pool
+Breena, the Demagogue
 Breezekeeper
 Brenard, Ginger Sculptor
 Bretagard Stronghold
@@ -4702,6 +4704,7 @@ Clara Oswald
 Clarion Cathars
 Clarion Conqueror
 Clarion Spirit
+Clarion Ultimatum
 Clash of Elements
 Clash of Realities
 Clash of Titans
@@ -4843,6 +4846,7 @@ Cloudfin Raptor
 Cloudform
 Cloudgoat Ranger
 Cloudheath Drake
+Cloudhoof Kirin
 Cloudkill
 Cloudkin Seer
 Cloudpiercer
@@ -5519,6 +5523,7 @@ Crawling Filth
 Crawling Infestation
 Crawling Sensation
 Crawlspace
+Crazed Armodon
 Crazed Firecat
 Crazed Goblin
 Crazed Skirge
@@ -5744,6 +5749,7 @@ Crystalline Crawler
 Crystalline Entity
 Crystalline Giant
 Crystalline Nautilus
+Crystalline Resonance
 Crystalline Sliver
 Crystallization
 Cuboid Colony
@@ -6244,6 +6250,7 @@ Dead Revels
 Dead Ringers
 Dead Weight
 Dead of Winter
+Dead-Iron Sledge
 Deadapult
 Deadbridge Chant
 Deadbridge Goliath
@@ -7938,6 +7945,7 @@ Eladamri, Lord of Leaves
 Eland Umbra
 Elanor Gardner
 Elas il-Kor, Sadistic Pilgrim
+Elbrus, the Binding Blade
 Elda, Conjurer of Spectacle
 Elder Arthur Maxson
 Elder Auntie
@@ -10170,6 +10178,7 @@ Frodo, Sauron's Bane
 Frog Butler
 Frog Tongue
 Frog-Squirrels
+Froghemoth
 Frogify
 Frogmite
 Frogmyr Enforcer
@@ -15732,6 +15741,7 @@ Lightning Javelin
 Lightning Mare
 Lightning Mauler
 Lightning Phoenix
+Lightning Prowess
 Lightning Reaver
 Lightning Reflexes
 Lightning Rift
@@ -16307,6 +16317,7 @@ Maelstrom Muse
 Maelstrom Pulse
 Maelstrom Wanderer
 Maelstrom of the Spirit Dragon
+Maester Seymour
 Maestros Ascendancy
 Maestros Charm
 Maestros Confluence
@@ -18298,6 +18309,7 @@ Necropanther
 Necropede
 Necroplasm
 Necropolis
+Necropolis Fiend
 Necropolis Regent
 Necropotence
 Necropouncer
@@ -19883,6 +19895,7 @@ Phantasmal Form
 Phantasmal Image
 Phantasmal Mount
 Phantasmal Shieldback
+Phantasmal Sphere
 Phantasmal Terrain
 Phantatog
 Phantom Beast
@@ -25298,6 +25311,7 @@ Sorceress Queen
 Sorceress's Schemes
 Sorcerous Sight
 Sorcerous Spyglass
+Sorcerous Squall
 Sorin Markov
 Sorin of House Markov
 Sorin the Mirthless
@@ -26805,6 +26819,7 @@ Sure-Footed Infiltrator
 Sureshot Sower
 Surestrike Trident
 Surge Conductor
+Surge Engine
 Surge Mare
 Surge Node
 Surge of Brilliance
@@ -27744,6 +27759,7 @@ The Chief Warg
 The Cinematic Phoenix
 The Circle of Loyalty
 The City on the Edge of Forever
+The Clone Saga
 The Cloning of Shredder
 The Coming of Galactus
 The Council of Four
@@ -27853,10 +27869,12 @@ The Last Ronin's Technique
 The Legend of Kuruk
 The Legend of Kyoshi
 The Legend of Roku
+The Legend of Yangchen
 The Lion-Turtle
 The Locust God
 The Lonely Mountain
 The Long Reach of Night
+The Lord of Pain
 The Lord of the Eagles
 The Lost and the Damned
 The Lunar Whale
@@ -28140,6 +28158,7 @@ Thought Erasure
 Thought Gorger
 Thought Harvester
 Thought Hemorrhage
+Thought Lash
 Thought Monitor
 Thought Nibbler
 Thought Prison
@@ -28671,6 +28690,7 @@ Torpor Orb
 Torrent Elemental
 Torrent Sculptor
 Torrent of Fire
+Torrent of Lava
 Torrent of Souls
 Torrent of Stone
 Torrential Gearhulk
@@ -29229,6 +29249,7 @@ Typhoid Rats
 Typhoon
 Tyranid Harridan
 Tyranid Invasion
+Tyranid Prime
 Tyrannical Pitlord
 Tyrannize
 Tyrant Guard
@@ -31161,6 +31182,7 @@ Wielding the Green Dragon
 Wight
 Wight of Precinct Six
 Wight of the Reliquary
+Wiitigo
 Wild Aesthir
 Wild Beastmaster
 Wild Cantor
