@@ -3,7 +3,7 @@
 
 use super::*;
 
-const BASIC_LAND_TYPES: [&str; 5] = ["Plains", "Island", "Swamp", "Mountain", "Forest"];
+const BASIC_LAND_TYPES: [&str; 5] = ["Forest", "Island", "Mountain", "Plains", "Swamp"];
 
 pub const HANDLERS: &[Handler] = &[Handler::effect("SunderingTitan.SunderingTitanDestroyLandEffect", apply)];
 
