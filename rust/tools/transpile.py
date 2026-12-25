@@ -6342,7 +6342,7 @@ class Translator:
                     'ability': {
                         'class': 'TriggeredAbility',
                         'on': {'e': 'target_creature_deals_damage'},
-                        'effects': [{'class': 'GainLifeEffect', 'amount': 'x'}],
+                        'effects': [{'class': 'GainLifeEffect', 'amount': {'v': 'x'}}],
                         'optional': False,
                         'rule': 'Until end of turn, whenever target creature deals damage, you gain that much life.',
                     },
