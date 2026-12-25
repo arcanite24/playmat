@@ -440,6 +440,25 @@ pub enum TargetDef {
         #[serde(default)]
         opponents: bool,
     },
+    /// a card in a graveyard, a permanent on the battlefield, or a spell on the stack
+    /// (`TargetCardInGraveyardBattlefieldOrStack`: Endless Detour)
+    TargetCardInGraveyardBattlefieldOrStack {
+        #[serde(default)]
+        gy_filter: Filter,
+        #[serde(default)]
+        bf_filter: Filter,
+        #[serde(default)]
+        stack_filter: Filter,
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
+    /// `SelectiveSnareAdjuster`: choose a creature type as you cast this, then target X creatures of that type
+    TargetChosenCreatureTypePermanent {
+        #[serde(default)]
+        x_count: bool,
+    },
 }
 
 impl TargetDef {
@@ -456,6 +475,7 @@ impl TargetDef {
             | TargetDef::TargetSpellOrPermanent { min, max, .. }
             | TargetDef::TargetPermanentOrPlayer { min, max, .. }
             | TargetDef::TargetPermanentOrSuspendedCard { min, max, .. }
+            | TargetDef::TargetCardInGraveyardBattlefieldOrStack { min, max, .. }
             | TargetDef::TargetStackObject { min, max, .. }
             | TargetDef::TargetCardInGraveyard { min, max, .. }
             | TargetDef::TargetCardInExile { min, max, .. }
@@ -507,6 +527,7 @@ pub enum Duration {
     WhileOnBattlefield,
     WhileOnStack,
     UntilYourNextTurn,
+    UntilSourceLeaves,
 }
 
 /// How long a `BecomesBasicLandTargetEffect` lasts.
@@ -834,6 +855,10 @@ pub enum Pred {
     SameManaValueAsEntering,
     /// `TargetTappedPermanentAsYouCast`: must be tapped while choosing targets on cast, ignored on resolve / SBA
     TappedAsCast,
+    /// `EvilTwinPredicate` / `CallidusAssassinPredicate`: same name as the source permanent
+    SameNameAsSource,
+    /// `WasAttackBlockAlonePredicate`: was attacking alone or blocking alone this combat
+    AttackedOrBlockedAlone,
     /// a predicate class a card declares for itself (or a framework one), written in Rust (`src/cards/`)
     Card {
         handler: crate::rules::cards::PredicateHandler,
@@ -2303,6 +2328,16 @@ pub enum Condition {
     ControlledCreatureFoughtThisTurn,
     /// `AradeshEnlistedCondition`: the attacking creature enlisted a creature this combat
     AttackerEnlistedThisCombat,
+    /// `TargetWasAttackingCondition`: the first target (or its LKI on the battlefield) was attacking
+    TargetWasAttacking,
+    /// `OnceUponATimeCondition`: you have cast no spells this game yet
+    FirstSpellCastGame,
+    /// `OpponentSearchesLibCondition`: an opponent searched their own library this turn
+    OpponentSearchedLibraryThisTurn,
+    /// `CobraTrapCondition`: a noncreature permanent you controlled was destroyed this turn by an opponent's spell or ability
+    NoncreatureDestroyedByOpponentThisTurn,
+    /// `SummoningTrapCondition`: a creature spell you cast this turn was countered by an opponent's spell or ability
+    CreatureSpellCounteredByOpponentThisTurn,
 }
 
 /// Which objects a filter takes: those every predicate holds for. An empty filter takes everything.
@@ -2330,6 +2365,24 @@ pub struct CopyApplierDef {
     /// unless it copies a copy: it enters with these counters (`EntersBattlefieldAbility(AddCountersSourceEffect)`)
     #[serde(default)]
     pub counters: Vec<CopyCounterDef>,
+    /// remove characteristic-defining power/toughness abilities (`blueprint.removePTCDA()`)
+    #[serde(default)]
+    pub remove_ptcda: bool,
+    /// modified base power (`blueprint.getPower().setModifiedBaseValue(n)`)
+    #[serde(default)]
+    pub power: Option<i32>,
+    /// modified base toughness (`blueprint.getToughness().setModifiedBaseValue(n)`)
+    #[serde(default)]
+    pub toughness: Option<i32>,
+    /// clear all card types before adding `add_card_types` (`blueprint.removeAllCardTypes()`)
+    #[serde(default)]
+    pub remove_all_card_types: bool,
+    /// remove all subtypes that are not artifact subtypes (`MachineGodsEffigyApplier`)
+    #[serde(default)]
+    pub keep_only_artifact_subtypes: bool,
+    /// add vanishing N if the blueprint does not already have vanishing (`FleshDuplicateCopyApplier`)
+    #[serde(default)]
+    pub vanishing_if_missing: Option<i32>,
 }
 
 /// An applier's "enters with" counters: `counter` (or the X it was cast with of them), if the copy is of
@@ -2822,6 +2875,10 @@ pub enum CostDef {
         filter: Filter,
         #[serde(default = "one")]
         amount: usize,
+    },
+    /// mana source filter attached to an alternative mana cost (`cost.setSourceFilter(filter)`: Security Rhox)
+    ManaSourceFilterCost {
+        filter: Filter,
     },
 }
 
@@ -5145,10 +5202,12 @@ pub enum EffectDef {
         #[serde(default = "one")]
         max: usize,
     },
-    /// a spell costs `per` less for each of `amount` (`SpellCostReductionForEachSourceEffect`)
+    /// a spell costs `per` less (or `mana` less) for each of `amount` (`SpellCostReductionForEachSourceEffect`)
     SpellCostReductionForEachSourceEffect {
         per: i32,
         amount: Amount,
+        #[serde(default)]
+        mana: Option<String>,
     },
     /// `RippleEffect`: reveal top `n` cards, optionally cast same-name cards for free, bottom the rest
     RippleEffect {
@@ -6950,6 +7009,26 @@ pub enum EffectDef {
     },
     /// `GoadTargetEffect`: target creature is goaded until your next turn (must attack each combat if able)
     GoadTargetEffect,
+    /// `BloodLust`: +4/-4 if target creature's toughness is 5 or greater, otherwise +4/-(toughness - 1) until EOT
+    BloodLustEffect,
+    /// `SearchLibraryPutInHandEffect(new TargetCardAndOrCardInLibrary(type1, type2), reveal)` (Invent)
+    SearchLibraryAndOrPutInHandEffect {
+        type1: CardType,
+        type2: CardType,
+        #[serde(default = "yes")]
+        reveal: bool,
+    },
+    /// `SearchLibraryPutInPlayEffect(new TargetCardInLibrarySharingLandType(0, max), true)` (Myriad Landscape)
+    SearchBasicLandsSharingTypeTappedEffect {
+        #[serde(default = "one")]
+        max: usize,
+    },
+    /// `BloodTributeLoseLifeEffect`: target opponent loses half their life rounded up, recorded for gain-life follow-up
+    BloodTributeLoseLifeEffect,
+    /// `BloodTributeGainLifeEffect`: controller gains life equal to the life lost by `BloodTributeLoseLifeEffect`
+    BloodTributeGainLifeEffect,
+    /// `ThievingSkydiverEffect`: if the first target is an Equipment on the battlefield, attach it to source
+    AttachTargetEquipmentToSourceEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -7715,6 +7794,9 @@ pub enum AbilityDef {
         /// `KickerWithAnyNumberModesAbility`: if kicked, choose any number of modes (0..=modes.len())
         #[serde(default)]
         any_number_modes: bool,
+        /// minimum X when the kicker cost includes `{X}` (`cost.setMinimumCost(1)`: Thieving Skydiver)
+        #[serde(default)]
+        min_x: i32,
     },
     /// "Entwine <cost>": as you cast it, you may pay the cost to choose all modes
     EntwineAbility {

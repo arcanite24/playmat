@@ -1076,6 +1076,20 @@ pub struct AnimatedUntil {
     pub base_pt_at: u64,
 }
 
+/// A permanent transformed by `BecomesCreatureTargetEffect(..., Duration::UntilSourceLeaves)` (Kitesail Larcenist)
+#[derive(Clone, Debug)]
+pub struct AnimatedUntilSourceLeaves {
+    pub obj: ObjId,
+    pub zcc: u32,
+    pub source: ObjId,
+    pub source_zcc: u32,
+    pub def: Arc<CardDef>,
+    pub printed_def: Option<Arc<CardDef>>,
+    pub base_pt: Option<(i32, i32)>,
+    pub base_pt_at: u64,
+    pub lost_all: u8,
+}
+
 /// A delayed triggered ability a resolved effect set up: "sacrifice that token at end of combat".
 #[derive(Clone, Debug, PartialEq)]
 pub struct Delayed {
@@ -1699,6 +1713,8 @@ pub struct Game {
     /// zcc, the player whose turn ends it, and what it was before: its card, the card it goes back to as it leaves,
     /// its base power and toughness and their timestamp)
     pub animated_until_turn_of: Vec<AnimatedUntil>,
+    /// permanents transformed by `BecomesCreatureTargetEffect(..., Duration::UntilSourceLeaves)` (Kitesail Larcenist)
+    pub animated_until_source_leaves: Vec<AnimatedUntilSourceLeaves>,
     /// what made a permanent block this turn if able, with the permanent's zone change count (its hint names it)
     pub must_block_from: Vec<(ObjId, u32, ObjId)>,
     /// the game log's lines as Java writes them (`informPlayers`), while it's kept (replays and the AI's copy compare
@@ -2053,6 +2069,18 @@ pub struct TurnWatch {
     pub fought_this_turn: Vec<ObjId>,
     /// attackers that enlisted a creature this combat (`AradeshEnlistWatcher`)
     pub enlisted_this_combat: Vec<(ObjId, u32)>,
+    /// players who searched their own library this turn (`ArchiveTrapWatcher`)
+    pub searched_own_library: Vec<Seat>,
+    /// players whose noncreature permanent was destroyed this turn by an opponent's spell or ability (`CobraTrapWatcher`)
+    pub noncreature_destroyed_by_opponent: Vec<Seat>,
+    /// players whose creature spell was countered this turn by an opponent's spell or ability (`SummoningTrapWatcher`)
+    pub creature_spell_countered_by_opponent: Vec<Seat>,
+    /// attackers declared in the most recent combat (`AttackingBlockingDelayedWatcher`)
+    pub attackers_combat: Vec<ObjId>,
+    /// blockers declared in the most recent combat (`AttackingBlockingDelayedWatcher`)
+    pub blockers_combat: Vec<ObjId>,
+    /// life lost via `BloodTributeLoseLifeEffect`, keyed by source `ObjId`
+    pub blood_tribute_lost: Vec<(ObjId, i32)>,
 }
 
 /// One damage event a `TurnWatch` keeps: the source as it was and its controller then, what was dealt damage (a
@@ -2088,6 +2116,8 @@ pub struct LeftSeen {
     pub died: bool,
     /// the counters it had, by name
     pub counters: Vec<(String, i32)>,
+    /// whether it was attacking as it left the battlefield (`TargetWasAttackingCondition`)
+    pub attacking: bool,
 }
 
 impl Game {
@@ -2312,6 +2342,7 @@ impl Game {
             lost_while_on_bf: Vec::new(),
             blocks_if_able_eot: Vec::new(),
             animated_until_turn_of: Vec::new(),
+            animated_until_source_leaves: Vec::new(),
             must_block_from: Vec::new(),
             log: None,
             events: None,
@@ -3327,6 +3358,14 @@ impl Game {
                 } else {
                     o.tapped
                 }
+            }
+            Pred::SameNameAsSource => source.is_some_and(|s| {
+                let sn = self.obj(s).name();
+                !sn.is_empty() && sn == o.name()
+            }),
+            Pred::AttackedOrBlockedAlone => {
+                (self.watch.attackers_combat.len() == 1 && self.watch.attackers_combat[0] == id)
+                    || (self.watch.blockers_combat.len() == 1 && self.watch.blockers_combat[0] == id)
             }
             Pred::Card { handler } => (handler.f())(self, you, source, id),
             Pred::Not { x } => !self.pred_holds(x, you, source, id),
@@ -5933,6 +5972,32 @@ impl Game {
                     self.watch.enlisted_this_combat.contains(&(a, zcc))
                 })
             }
+            Condition::TargetWasAttacking => {
+                let target_obj = self
+                    .resolving_item
+                    .as_ref()
+                    .or(self.checking_item.as_ref())
+                    .and_then(|t| t.targets.first()?.first())
+                    .and_then(|t| match t {
+                        Target::Obj(id) => Some(*id),
+                        _ => None,
+                    });
+                target_obj.is_some_and(|id| {
+                    if self.obj(id).zone == Zone::Battlefield {
+                        self.obj(id).attacking.is_some()
+                    } else {
+                        self.watch.left_battlefield.iter().rev().find(|l| l.id == id).is_some_and(|l| l.attacking)
+                    }
+                })
+            }
+            Condition::FirstSpellCastGame => self.player(you).cast_this_game.is_empty(),
+            Condition::OpponentSearchedLibraryThisTurn => self.watch.searched_own_library.iter().any(|&s| s != you),
+            Condition::NoncreatureDestroyedByOpponentThisTurn => {
+                self.watch.noncreature_destroyed_by_opponent.contains(&you)
+            }
+            Condition::CreatureSpellCounteredByOpponentThisTurn => {
+                self.watch.creature_spell_countered_by_opponent.contains(&you)
+            }
             // a permanent that was cast kicked ("when this enters, if it was kicked")
             Condition::Kicked => {
                 self.obj(source).kicked
@@ -7265,6 +7330,7 @@ impl Game {
                 subtypes: o.def.subtypes.iter().filter(|t| self.has_subtype(id, t)).cloned().collect(),
                 died: zone == Zone::Graveyard,
                 counters: o.counters.iter().filter(|(_, n)| *n > 0).map(|(c, n)| (c.clone(), *n)).collect(),
+                attacking: o.attacking.is_some(),
             };
             self.watch.left_battlefield.push(left);
             if !self.delayed_leaves_sac.is_empty() {
