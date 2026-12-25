@@ -13,7 +13,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let src = cx.source_id();
     for creature in cx.objs(0) {
-        if game.obj(creature).zone != Zone::Battlefield {
+        if game.obj(creature).zone != Zone::Battlefield || game.obj(creature).phased_out {
             continue;
         }
         let power = game.power_toughness(creature).0;

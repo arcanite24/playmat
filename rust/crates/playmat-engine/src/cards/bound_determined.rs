@@ -12,7 +12,11 @@ pub const HANDLERS: &[Handler] = &[
 /// Other spells controlled by Determined's controller can't be countered this turn.
 fn other_your_spell(game: &Game, cx: &StaticCx, spell: ObjId) -> bool {
     spell != cx.source
-        && game.stack.iter().any(|i| i.card == spell && i.ability.is_none() && i.controller == cx.controller)
+        && game
+            .resolving_item
+            .iter()
+            .chain(game.stack.iter())
+            .any(|i| i.card == spell && i.ability.is_none() && i.delayed.is_none() && i.controller == cx.controller)
 }
 
 /// Sacrifices a creature you control, then returns up to X cards from your graveyard to your hand where X is the
@@ -23,7 +27,12 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .battlefield
         .iter()
         .copied()
-        .filter(|&p| game.obj(p).controller == you && game.has_type(p, CardType::Creature))
+        .filter(|&p| {
+            !game.obj(p).phased_out
+                && game.obj(p).controller == you
+                && game.has_type(p, CardType::Creature)
+                && !cant_be_sacrificed(game, p)
+        })
         .collect();
     if creatures.is_empty() {
         return Some(());

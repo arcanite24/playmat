@@ -11,7 +11,7 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("MarchOfBurgeoningLife.MarchO
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let Some(perm) = cx.obj(0) else { return Some(()) };
-    if game.obj(perm).zone != Zone::Battlefield {
+    if game.obj(perm).zone != Zone::Battlefield || game.obj(perm).phased_out {
         return Some(());
     }
     let name = game.obj(perm).name().to_string();
@@ -19,17 +19,12 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let found = search_library(game, d, you, &filter, 0, 1, cx.source_id())?;
     if let Some(&card) = found.first() {
         if game.obj(card).zone == Zone::Library {
-            enter_battlefield(game, d, card, you, false);
-            if game.obj(card).zone == Zone::Battlefield {
-                game.obj_mut(card).tapped = true;
-            }
+            enter_battlefield(game, d, card, you, true);
             if d.stopped() {
                 return None;
             }
         }
     }
-    let mut library = std::mem::take(&mut game.player_mut(you).library);
-    game.rng.shuffle(&mut library);
-    game.player_mut(you).library = library;
+    shuffle_library(game, you);
     Some(())
 }
