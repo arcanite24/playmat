@@ -57,7 +57,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
         &second_opts,
         1,
         1,
-        "second nonland card with the same name",
+        "second nonland card with the same name to discard",
     )?;
     let Some(&second) = second_pick.first() else {
         return Some(false);
