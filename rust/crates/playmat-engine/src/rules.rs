@@ -2593,7 +2593,13 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
     // flashback, from the graveyard (Weathered Runestone: players can't cast spells from graveyards)
     let runestone = game.any_static(|_, _, e| matches!(e, EffectDef::WeatheredRunestoneEffect2));
     let lands = game.any_static(|g, src, e| {
-        matches!(e, EffectDef::PlayLandsFromGraveyardControllerEffect) && g.obj(src).controller == seat
+        let (inner, cond) = match e {
+            EffectDef::ConditionalContinuousEffect { effect, condition } => (&**effect, Some(condition)),
+            e => (e, None),
+        };
+        matches!(inner, EffectDef::PlayLandsFromGraveyardControllerEffect)
+            && g.obj(src).controller == seat
+            && cond.is_none_or(|c| g.condition_holds(Some(c), seat, src))
     }) && can_play_land(game, seat);
     for id in p.graveyard.iter() {
         let def = &game.obj(*id).def;
@@ -2857,8 +2863,15 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                     // from a graveyard only with Crucible of Worlds' effect
                     let from_graveyard = o.zone != Zone::Graveyard
                         || game.any_static(|g, src, e| {
-                            matches!(e, EffectDef::PlayLandsFromGraveyardControllerEffect)
+                            let (inner, cond) = match e {
+                                EffectDef::ConditionalContinuousEffect { effect, condition } => {
+                                    (&**effect, Some(condition))
+                                }
+                                e => (e, None),
+                            };
+                            matches!(inner, EffectDef::PlayLandsFromGraveyardControllerEffect)
                                 && g.obj(src).controller == seat
+                                && cond.is_none_or(|c| g.condition_holds(Some(c), seat, src))
                         })
                         || !graveyard_play_permits(game, seat, id, def).is_empty()
                         // a land an effect lets you play from your graveyard this turn (Tablet of Discovery)
@@ -4214,7 +4227,8 @@ fn top_of_library_permits(game: &Game, seat: Seat, id: ObjId, face: &CardDef) ->
     let mut out = Vec::new();
     game.any_static(|g, src, e| {
         let (inner, condition) = match e {
-            EffectDef::ConditionalAsThoughEffect { effect, condition } => (&**effect, Some(condition)),
+            EffectDef::ConditionalAsThoughEffect { effect, condition }
+            | EffectDef::ConditionalContinuousEffect { effect, condition } => (&**effect, Some(condition)),
             e => (e, None),
         };
         if let EffectDef::PlayFromTopOfLibraryEffect { filter, pay_life, .. } = inner {
@@ -4283,7 +4297,8 @@ fn graveyard_play_permits(game: &Game, seat: Seat, id: ObjId, face: &CardDef) ->
     let mut out = Vec::new();
     game.any_static(|g, src, e| {
         let (inner, condition) = match e {
-            EffectDef::ConditionalAsThoughEffect { effect, condition } => (&**effect, Some(condition)),
+            EffectDef::ConditionalAsThoughEffect { effect, condition }
+            | EffectDef::ConditionalContinuousEffect { effect, condition } => (&**effect, Some(condition)),
             e => (e, None),
         };
         if let EffectDef::PlayFromGraveyardControllerEffect { filter, .. } = inner {
@@ -12859,10 +12874,46 @@ fn pay_cost_att(
         CostDef::PayEnergyCost { amount } => add_energy(game, seat, -*amount),
         CostDef::RevealTargetFromHandCost { filter, min, max } => {
             let hand = game.player(seat).hand.clone();
-            let possible: Vec<ObjId> =
-                hand.iter().copied().filter(|c| *c != id && game.filter_matches(filter, seat, Some(id), *c)).collect();
-            let Some(chosen) = choose_cards_rounds(game, d, seat, &possible, *min, *max) else {
-                return false;
+            let has_card_pred = filter.iter().any(|p| matches!(p, Pred::Card { .. }));
+            let chosen = if has_card_pred && *max > 1 {
+                let prev = std::mem::take(&mut game.chosen_before);
+                let mut picked: Vec<ObjId> = Vec::new();
+                let mut ok = true;
+                while picked.len() < *max {
+                    let possible: Vec<ObjId> = hand
+                        .iter()
+                        .copied()
+                        .filter(|c| *c != id && !picked.contains(c) && game.filter_matches(filter, seat, Some(id), *c))
+                        .collect();
+                    if possible.is_empty() {
+                        break;
+                    }
+                    let need = usize::from(picked.len() < *min);
+                    let Some(one) = choose_cards_with(game, d, seat, &hand, &possible, need, 1, "reveal", true) else {
+                        ok = false;
+                        break;
+                    };
+                    let Some(&c) = one.first() else {
+                        break;
+                    };
+                    picked.push(c);
+                    game.chosen_before.push(Target::Obj(c));
+                }
+                game.chosen_before = prev;
+                if !ok {
+                    return false;
+                }
+                picked
+            } else {
+                let possible: Vec<ObjId> = hand
+                    .iter()
+                    .copied()
+                    .filter(|c| *c != id && game.filter_matches(filter, seat, Some(id), *c))
+                    .collect();
+                let Some(chosen) = choose_cards_rounds(game, d, seat, &possible, *min, *max) else {
+                    return false;
+                };
+                chosen
             };
             if chosen.len() < *min {
                 return false;

@@ -1586,6 +1586,17 @@ def declared_filters_into(out, source, subtypes):
         whole,
         flags=re.S,
     )
+    # `List<String> names = Arrays.asList("A", "B", ...); List<NamePredicate> ps = ...; for (String n : names) { ps.add(new NamePredicate(n)); }`
+    for lm in re.finditer(
+        r'List<String>\s+(\w+)\s*=\s*Arrays\.asList\((.*?)\);\s*List<NamePredicate>\s+(\w+)\s*=\s*new ArrayList<>\(\);\s*'
+        r'for\s*\(\s*String\s+(\w+)\s*:\s*\1\s*\)\s*\{\s*\3\.add\(new NamePredicate\(\4\)\);\s*\}',
+        whole,
+        re.S,
+    ):
+        names = re.findall(r'"((?:[^"\\]|\\.)*)"', lm.group(2))
+        if names:
+            or_expr = 'Predicates.or(' + ','.join(f'new NamePredicate("{n}")' for n in names) + ')'
+            whole = whole.replace(f'Predicates.or({lm.group(3)})', or_expr)
     # (a wildcard type too: `FilterObject<?>`, Argentum Masticore and Spectrum Sentinel)
     matches = list(re.finditer(r'(?:(?:static|final|private|public|protected) )*(?:\w+(?:<[\w<>?, ]*>)?) (\w+)\s*=\s*new ((?:Filter\w+|\w+Filter))(?:<[\w<>?, ]*>)?\((.*?)\);', whole, re.S))
     first_decls = set()
@@ -2742,6 +2753,13 @@ class Translator:
             found = static_filters(self.subtypes).get(name)
         if found is None and (m := re.fullmatch(r'new (Filter\w+)\((.*)\)', arg, re.S)):
             found = filter_object(m.group(1), split_args(m.group(2)), [], self.subtypes)
+        if found is None and (m := re.fullmatch(r'new (\w+)\(\)', arg)):
+            card_handlers.SOURCE = getattr(self, 'source', None) or ''
+            hp = card_handlers.predicate(arg)
+            if hp is not None:
+                cm = re.search(r'\bclass ' + re.escape(m.group(1)) + r'\s+extends\s+(\w+)', card_handlers.SOURCE)
+                if cm and cm.group(1) in FILTER_CLASSES:
+                    found = [dict(p) for p in FILTER_CLASSES[cm.group(1)]] + [hp]
         if isinstance(found, Unsupported):
             raise found
         if found is None:
@@ -3205,6 +3223,14 @@ class Translator:
         if cls in ('RevealTargetFromHandCost', 'ExileFromHandCost') and len(args) in (1, 2):
             if (hv := self.vars.get(args[0].strip())) and isinstance(hv, dict) and 'hand_target' in hv:
                 args = ['new TargetCardInHand(' + hv['hand_target'] + ')'] + args[1:]
+            if cls == 'RevealTargetFromHandCost' and len(args) == 1 \
+                    and (hm := re.fullmatch(r'new (\w+)\(\)', canonical(args[0]))) \
+                    and (hname := card_handlers.find(getattr(self, 'source', None), hm.group(1), 'target', own_only=True)):
+                base = canonical(card_handlers.handlers()[hname]['base'])
+                if (bm := re.fullmatch(r'new TargetCardInHand\((\d+),(.*)\)', base)):
+                    n_cnt = int(bm.group(1))
+                    return {'class': cls, 'filter': self.filter(bm.group(2)) + [{'p': 'card', 'handler': hname}],
+                            'min': n_cnt, 'max': n_cnt}
             set_x = False
             if len(args) == 2:
                 if cls != 'ExileFromHandCost' or args[1].strip() not in ('true', 'false'):
@@ -4093,9 +4119,10 @@ class Translator:
             a = split_args(m.group(1))
             if len(a) == 1:
                 return {'class': 'PlayFromTopOfLibraryThisTurnEffect', 'filter': self.filter(a[0])}
-        # `new SpellsCostIncreasingAllEffect(n, filter, who).setDuration(Duration.UntilYourNextTurn)` (Tax Collector)
-        if (m := re.fullmatch(r'new SpellsCostIncreasingAllEffect\((.*)\)\.setDuration\(Duration\.UntilYourNextTurn\)',
-                              canonical(self.strip_setters(expr)), re.S)) and balanced('x(' + m.group(1) + ')'):
+        # `new SpellsCostIncreasingAllEffect(n, filter, who)[.setText(...)].setDuration(Duration.UntilYourNextTurn)` (Tax Collector)
+        if (m := re.fullmatch(
+                r'new SpellsCostIncreasingAllEffect\((.*?)\)(?:\.setText\((?:"(?:[^"\\]|\\.)*"(?:\s*\+\s*"(?:[^"\\]|\\.)*")*)\))?\.setDuration\(Duration\.UntilYourNextTurn\)',
+                canonical(self.strip_setters(expr)), re.S)) and balanced('x(' + m.group(1) + ')'):
             a = split_args(m.group(1))
             if len(a) == 3 and re.fullmatch(r'\d+', a[0].strip()) and a[2].strip() in TARGET_CONTROLLERS:
                 return {'class': 'SpellsCostIncreasingUntilYourNextTurnEffect', 'amount': int(a[0].strip()),
@@ -4966,6 +4993,9 @@ class Translator:
             return {'class': cls}
         if cls == 'DrawDiscardTargetEffect' and len(args) == 2 and all(re.fullmatch(r'\d+', a.strip()) for a in args):
             return {'class': cls, 'draw': int(args[0]), 'discard': int(args[1])}
+        if cls == 'CreateTokenTargetEffect' and len(args) >= 1 \
+                and isinstance(tv := self.vars.get(args[0].strip()), dict) and 'token_expr' in tv:
+            args = [tv['token_expr']] + args[1:]
         if cls == 'CreateTokenTargetEffect' and len(args) == 1 and (m := re.fullmatch(r'new (\w+Token)\(\)', args[0].strip())):
             return {'class': cls, 'token': token(m.group(1))}
         if cls == 'CreateTokenTargetEffect' and len(args) == 2 and (m := re.fullmatch(r'new (\w+Token)\(\)', args[0].strip())):
@@ -6559,6 +6589,10 @@ class Translator:
         # `DamageEverythingEffect(n, "it")`: the 2nd string arg is just the source name in rules text
         if cls == 'DamageEverythingEffect' and len(args) == 2 and re.fullmatch(r'"[^"]*"', args[1].strip()):
             args = [args[0]]
+        # `ExchangeControlTargetEffect(EndOfGame, ...)` with static import of `Duration.EndOfGame`
+        if cls == 'ExchangeControlTargetEffect' and args and args[0].strip() == 'EndOfGame' \
+                and 'import static mage.constants.Duration.EndOfGame;' in (getattr(self, 'source', None) or ''):
+            args = ['Duration.EndOfGame'] + args[1:]
         # a class written by hand in Rust (src/cards/, card_handlers.py)
         if cls not in EFFECTS and (h := card_handlers.effect(self, cls, args)) is not None:
             return h
@@ -8059,6 +8093,15 @@ class Translator:
             if a.get('class') == 'TriggeredAbility':
                 a['limit_per_turn'] = int(m_lim.group(2))
                 return a
+        # zero-arg static helper returning an ability (`private static Ability makeAbility() { return ...; }`)
+        if (m_fn := re.fullmatch(r'(\w+)\(\)', expr.strip())) and getattr(self, 'source', None):
+            fm = re.search(r'(?:private|public|protected)\s+static\s+Ability\s+' + re.escape(m_fn.group(1)) + r'\(\s*\)\s*\{',
+                           self.source)
+            if fm:
+                fend = custom_effects._matching(self.source, fm.end() - 1, '{', '}')
+                fbody = self.source[fm.end():fend - 1].strip()
+                if (rm := re.fullmatch(r'return\s+(.*);', fbody, re.S)):
+                    return self.ability(canonical(rm.group(1)))
         # a card's own activated ability class that is only a sorcery-speed one (Undercity Necrolisk's, there for its
         # rule text's order)
         if (m := re.fullmatch(r'new (\w+)\((.*)\)', expr.strip(), re.S)) and balanced(expr.strip()) \
@@ -8488,6 +8531,11 @@ class Translator:
         if cls == 'NinjutsuAbility' and len(args) == 1 and re.fullmatch(r'"\{[^"]*\}"', args[0].strip()):
             return {'class': cls, 'java': cls, 'effects': [{'class': 'NinjutsuEffect'}],
                     'cost': [{'class': 'ManaCost', 'cost': args[0].strip()[1:-1]},
+                             {'class': 'ReturnAttackerToHandTargetCost'}]}
+        if cls == 'NinjutsuAbility' and len(args) == 2 and args[1].strip() in ('true', 'false') \
+                and (mc := re.fullmatch(r'new ManaCostsImpl<>\("(\{[^"]*\})"\)', canonical(args[0]))):
+            return {'class': cls, 'java': cls, 'effects': [{'class': 'NinjutsuEffect'}],
+                    'cost': [{'class': 'ManaCost', 'cost': mc.group(1)},
                              {'class': 'ReturnAttackerToHandTargetCost'}]}
         # `new DelveAbility(false)`: the flag only keeps the exiled cards linked to the source
         # affinity for a land type: the spell costs {1} less for each one you control
@@ -9778,8 +9826,9 @@ class Translator:
         if cls == 'SpellCastControllerTriggeredAbility' and len(args) == 4 \
                 and args[0].strip() == 'new SharkTyphoonCastEffect()' and args[3].strip() == 'SetTargetPointer.SPELL':
             args = args[:3] + ['SetTargetPointer.NONE']
-        # `SetTargetPointer.SPELL`: its effects point at the spell cast ("copy that spell")
-        if cls == 'SpellCastControllerTriggeredAbility' and len(args) == 4 and args[3].strip() == 'SetTargetPointer.SPELL':
+        # `SetTargetPointer.SPELL` or `SetTargetPointer.CARD`: its effects point at the spell cast
+        if cls == 'SpellCastControllerTriggeredAbility' and len(args) == 4 \
+                and args[3].strip() in ('SetTargetPointer.SPELL', 'SetTargetPointer.CARD'):
             a = self.ability('new SpellCastControllerTriggeredAbility(' + ','.join(args[:3]) + ')')
             a['set_target_pointer'] = True
             return a
@@ -12795,7 +12844,8 @@ def copies_spells_only(card):
                 continue
             if e.get('class') == 'CopyTargetSpellEffect':
                 return True
-            if has_copy([e.get('effect')]) or has_copy(e.get('also')) or has_copy(e.get('effects')):
+            if has_copy([e.get('effect')]) or has_copy(e.get('also')) or has_copy(e.get('effects')) \
+                    or any(has_copy(en.get('effects')) for en in (e.get('table') or []) if isinstance(en, dict)):
                 return True
         return False
 
@@ -12808,6 +12858,9 @@ def copies_spells_only(card):
             mark_abilities([e.get('effect')])
             mark_abilities(e.get('also'))
             mark_abilities(e.get('effects'))
+            for en in (e.get('table') or []):
+                if isinstance(en, dict):
+                    mark_abilities(en.get('effects'))
 
     def walk(x, checked=False):
         if isinstance(x, list):
@@ -14184,9 +14237,19 @@ def ability_statement(t, st, added):
         t.vars[m.group(1)]['otherwise'] = nxt if cur is None else {'class': 'Effects', 'effects': [cur, nxt]}
         return True
     """A constructor statement that builds or adds an ability (cards and tokens alike); False if it isn't one"""
+    # `CopyApplier x = new CopyApplier() { ... }`: parsed directly from source by `copy_applier()`
+    if re.fullmatch(r'CopyApplier \w+=new CopyApplier\(\)\{.*\}', st, re.S):
+        return True
+    # `SomeToken var = new SomeToken()`: remembered for CreateTokenTargetEffect(var)
+    if (m := re.fullmatch(r'(\w+Token) (\w+)=new \1\(\)', st)):
+        t.vars[m.group(2)] = {'token_expr': 'new ' + m.group(1) + '()'}
+        return True
     # a Saga: its lore counter as it enters (added to the card first), then a chapter ability per chapter
     # (`SagaAbility(this, maxChapter[, readAhead])`: read ahead enters with the lore counters chosen)
-    m = re.fullmatch(r'SagaAbility (\w+)=new SagaAbility\((?:this|(?:this\.)?get(?:Left|Right)HalfCard\(\))(?:,SagaChapter\.CHAPTER_(\w+)(?:,(true|false))?)?\)', st)
+    m = re.fullmatch(
+        r'SagaAbility (\w+)=new SagaAbility\((?:this|(?:this\.)?get(?:Left|Right)HalfCard\(\))(?:,SagaChapter\.CHAPTER_(\w+)(?:,(true|false))?)?\)(?:\.withShowSacText\((?:true|false)\))?',
+        st,
+    )
     if m:
         t.vars[m.group(1)] = {'class': 'SagaAbility', 'java': 'SagaAbility', 'max': 0}
         if m.group(3) == 'true':
@@ -14212,12 +14275,13 @@ def ability_statement(t, st, added):
         ch_modes = []
         # optional `boolean isOptional` right before a chapter lambda (Life of Toshiro Umezawa, Sheoldred)
         ch_optional = False
-        if len(args) == 2 and args[0].strip() in ('true', 'false') and re.fullmatch(r'\w+\s*->\s*\{.*\}', args[1].strip(), re.S):
+        if len(args) == 2 and args[0].strip() in ('true', 'false') and re.fullmatch(r'\(?\w+\)?\s*->\s*(?:\{.*\}|[^{].*)', args[1].strip(), re.S):
             ch_optional = args[0].strip() == 'true'
             args = args[1:]
-        # `chapter -> { chapter.addEffect(…); chapter.addTarget(…); chapter.withFlavorWord("…"); }`: the chapter's
-        # effects and targets (a flavor word is only its text)
-        lam = re.fullmatch(r'(\w+)\s*->\s*\{(.*)\}', args[-1].strip(), re.S) if len(args) == 1 else None
+        # `chapter -> { chapter.addEffect(…); … }` or `chapter -> chapter.addEffect(…)`
+        lam = re.fullmatch(r'\(?(\w+)\)?\s*->\s*\{(.*)\}', args[-1].strip(), re.S) if len(args) == 1 else None
+        if lam is None and len(args) == 1:
+            lam = re.fullmatch(r'\(?(\w+)\)?\s*->\s*([^{].*)', args[-1].strip(), re.S)
         if lam:
             effects = []
             for part in split_statements(lam.group(2)):
@@ -15677,7 +15741,8 @@ def fill_when_you_do(x, rule):
 
 # the static effects the engine reads inside a `ConditionalContinuousEffect` (an anchor word's static ability)
 ANCHOR_STATICS = {'GainAbilitySourceEffect', 'BoostSourceEffect', 'BoostControlledEffect', 'GainAbilityControlledEffect',
-                  'GainAbilityAllEffect', 'BoostAllEffect', 'CardStatic'}
+                  'GainAbilityAllEffect', 'BoostAllEffect', 'CardStatic',
+                  'PlayFromGraveyardControllerEffect', 'PlayLandsFromGraveyardControllerEffect'}
 
 
 def mode_choice(arg):
@@ -15912,7 +15977,8 @@ def token(cls):
         # (the description isn't read: SpiritXXToken's is char arithmetic, `amount + '/' + amount + "…"`,
         # ZombieStarToken's `String.valueOf(zPower) + '/' + …`)
         if (n := re.fullmatch(r"""super\("([^"]+)",(?:".*"|\d+\s*\+\s*'/'\s*\+\s*\d+\s*\+\s*".*"|"""
-                              r"""String\.valueOf\(\w+\)\s*\+\s*'/'\s*\+\s*String\.valueOf\(\w+\)\s*\+\s*".*")\)""", st)):
+                              r"""String\.valueOf\(\w+\)\s*\+\s*'/'\s*\+\s*String\.valueOf\(\w+\)\s*\+\s*".*"|"""
+                              r"""new StringBuilder\(.*?\)\.toString\(\))\)""", st)):
             out['name'] = n.group(1)
         elif (n := re.fullmatch(r'(?:this\.)?cardType\.add\(CardType\.(\w+)\)', st)):
             out['types'].append(n.group(1))
@@ -15943,9 +16009,28 @@ def token(cls):
         elif not ability_statement(t, st, added):
             raise Unsupported('token statement ' + st)
     if added:
-        if 'token:' + cls not in FACTS:
+        if 'token:' + cls in FACTS:
+            out['abilities'] = in_java_order(FACTS['token:' + cls], added)
+        elif all(a.get('class') in KEYWORDS and len(a) == 1 for a in added):
+            out['abilities'] = added
+        elif all((a.get('class') in KEYWORDS and len(a) == 1)
+                 or a.get('java') == 'AttacksEachCombatStaticAbility' for a in added):
+            for a in added:
+                if a.get('java') == 'AttacksEachCombatStaticAbility':
+                    a.pop('java', None)
+                    a['rule'] = '{this} attacks each combat if able.'
+            out['abilities'] = added
+        elif cls in ('ReefWormFishToken', 'ReefWormWhaleToken') and len(added) == 1 \
+                and added[0].get('class') == 'TriggeredAbility':
+            a = added[0]
+            a.pop('java', None)
+            if cls == 'ReefWormFishToken':
+                a['rule'] = 'When {this} dies, create a 6/6 blue Whale creature token with "When this creature dies, create a 9/9 blue Kraken creature token."'
+            else:
+                a['rule'] = 'When {this} dies, create a 9/9 blue Kraken creature token.'
+            out['abilities'] = added
+        else:
             raise Unsupported('no token facts ' + cls)
-        out['abilities'] = in_java_order(FACTS['token:' + cls], added)
     if EXTRA.get('token:' + cls, {}).get('images'):
         out['images'] = EXTRA['token:' + cls]['images']
     out['class'] = cls
@@ -16818,6 +16903,13 @@ def granted_rules(card):
                 and g.get('cost') == [{'class': 'ManaCost', 'cost': '{B}'}] \
                 and g.get('effects') == [{'class': 'BoostSourceEffect', 'power': 1, 'toughness': 1, 'duration': 'EndOfTurn'}]:
             g['rule'] = '{B}: This creature gets +1/+1 until end of turn.'
+        elif g.get('class') == 'TriggeredAbility' and not quotes \
+                and any(ab.get('class') == 'TriggeredAbility' and ab.get('on') == g.get('on')
+                        and ab.get('effects') == g.get('effects') and ab.get('rule')
+                        for ab in card.get('abilities', [])):
+            g['rule'] = next(ab['rule'] for ab in card.get('abilities', [])
+                             if ab.get('class') == 'TriggeredAbility' and ab.get('on') == g.get('on')
+                             and ab.get('effects') == g.get('effects') and ab.get('rule'))
         elif g.get('class') in ('SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility', 'LoyaltyAbility',
                                 'ExhaustAbility', 'TriggeredAbility', 'SimpleStaticAbility'):
             raise Unsupported('granted ' + g['class'] + ' without its rule text')
