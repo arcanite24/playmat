@@ -528,6 +528,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             for id in phasing_out {
                 phase_out(game, id);
             }
+            let untap_limits = collect_untap_limits(game, active);
+            let mut can_be_untapped: Vec<ObjId> = Vec::new();
             for id in Arc::clone(&game.battlefield).iter().copied() {
                 if game.obj(id).controller == active {
                     // `SkipUntapOptionalSourceEffect`, a restriction asked before the untap itself: "Untap X?"
@@ -579,12 +581,20 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     let was = o.tapped;
                     if o.exerted {
                         o.exerted = false;
-                    } else if !stays_tapped && !skipped {
-                        untap(o);
-                    }
-                    o.sick = false;
-                    if was && !o.tapped {
-                        fire_untapped(game, id);
+                        o.sick = false;
+                    } else if untap_limits.is_empty() {
+                        if !stays_tapped && !skipped {
+                            untap(o);
+                        }
+                        o.sick = false;
+                        if was && !o.tapped {
+                            fire_untapped(game, id);
+                        }
+                    } else {
+                        o.sick = false;
+                        if !stays_tapped && !skipped {
+                            can_be_untapped.push(id);
+                        }
                     }
                 } else if has_static(game, id, |e| {
                     matches!(e, EffectDef::UntapSourceDuringEachOtherPlayersUntapStepEffect)
@@ -612,6 +622,12 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     if was && !game.obj(id).tapped {
                         fire_untapped(game, id);
                     }
+                }
+            }
+            if !untap_limits.is_empty() {
+                untap_with_limits(game, d, active, &can_be_untapped, &untap_limits);
+                if d.stopped() {
+                    return;
                 }
             }
             // "during your next untap step": used up by this one (`UntapStep` applies effects after untapping)
@@ -28240,6 +28256,7 @@ fn apply_each_effect(
             | EffectDef::AddCardSubtypeAllEffect { .. }
             | EffectDef::RottenmouthViperCostReductionEffect
             | EffectDef::AbilitiesCostReductionControllerEffect { .. }
+            | EffectDef::RestrictionUntapNotMoreThanEffect { .. }
             | EffectDef::PetrifiedHamletCostEffect
             | EffectDef::PithingNeedleEffect
             | EffectDef::PhyrexianRevokerEffect
@@ -36299,6 +36316,144 @@ pub fn fire_fight_triggers(game: &mut Game, a: ObjId, b: ObjId) {
     let fired =
         game.triggers(sources, |_, _, you, t| matches!(t, Trigger::FightOrBecomesBlocked) && (ca == you || cb == you));
     game.pending.extend(fired);
+}
+
+/// Collects all `RestrictionUntapNotMoreThanEffect` and `Rule::UntapLimit` limits applying during `active`'s untap step.
+fn collect_untap_limits(game: &Game, active: Seat) -> Vec<(ObjId, usize, crate::card::Filter)> {
+    let mut out = Vec::new();
+    let who_ok = |who: &str, ctrl: Seat| match who {
+        "you" => ctrl == active,
+        "opponent" => ctrl != active,
+        _ => true,
+    };
+    for &src in game.battlefield.iter() {
+        let ob = game.obj(src);
+        if ob.phased_out {
+            continue;
+        }
+        for ab in &ob.def.abilities {
+            if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {
+                for e in effects {
+                    if let EffectDef::RestrictionUntapNotMoreThanEffect { amount, filter, who, source_untapped } = e {
+                        if (!*source_untapped || !ob.tapped) && who_ok(who, ob.controller) {
+                            out.push((src, *amount, filter.clone()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for &src in game.command.iter() {
+        let ob = game.obj(src);
+        for ab in &ob.def.abilities {
+            if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {
+                for e in effects {
+                    if let EffectDef::RestrictionUntapNotMoreThanEffect { amount, filter, who, .. } = e {
+                        if who_ok(who, ob.controller) {
+                            out.push((src, *amount, filter.clone()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out.extend(cards::untap_limits(game, active));
+    out
+}
+
+/// Runs `PlayerImpl.untap` selection when one or more `RestrictionUntapNotMoreThanEffect` restrictions apply.
+fn untap_with_limits(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    active: Seat,
+    can_be_untapped: &[ObjId],
+    limits: &[(ObjId, usize, crate::card::Filter)],
+) {
+    let mut remaining: Vec<usize> = limits.iter().map(|(_, n, _)| *n).collect();
+    let mut selected: Vec<ObjId> = Vec::new();
+    for _ in 0..100 {
+        let mut canceled = false;
+        for (idx, (src, _, filter)) in limits.iter().enumerate() {
+            let mut rejected: Vec<ObjId> = Vec::new();
+            while remaining[idx] > 0 {
+                let left: Vec<ObjId> = can_be_untapped
+                    .iter()
+                    .copied()
+                    .filter(|&id| {
+                        !selected.contains(&id)
+                            && game.filter_matches(filter, active, Some(*src), id)
+                            && limits.iter().enumerate().all(|(j, (jsrc, _, jf))| {
+                                remaining[j] > 0 || !game.filter_matches(jf, active, Some(*jsrc), id)
+                            })
+                    })
+                    .collect();
+                if left.is_empty() {
+                    break;
+                }
+                let choices: Vec<ObjId> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|&id| {
+                        game.obj(id).controller == active
+                            && !selected.contains(&id)
+                            && !rejected.contains(&id)
+                            && game.filter_matches(filter, active, Some(*src), id)
+                    })
+                    .collect();
+                if choices.is_empty() {
+                    break;
+                }
+                let chosen = if choices.len() == 1 {
+                    Some(choices[0])
+                } else {
+                    let q = Query::Target { players: Vec::new(), objs: choices.clone(), required: false };
+                    loop {
+                        match ask(game, d, active, &q) {
+                            Answer::Obj(o) if choices.contains(&o) => break Some(o),
+                            Answer::Bool(false) => break None,
+                            Answer::Stop => return,
+                            _ => {}
+                        }
+                    }
+                };
+                let Some(perm) = chosen else {
+                    canceled = true;
+                    break;
+                };
+                if left.contains(&perm) {
+                    selected.push(perm);
+                    for (j, (jsrc, _, jf)) in limits.iter().enumerate() {
+                        if remaining[j] > 0 && game.filter_matches(jf, active, Some(*jsrc), perm) {
+                            remaining[j] -= 1;
+                        }
+                    }
+                } else {
+                    rejected.push(perm);
+                }
+            }
+        }
+        if !canceled {
+            break;
+        }
+    }
+    if log::kept(game) {
+        for &id in &selected {
+            let line = format!("{} untapped {}", log::player(active), log::object(game, id));
+            log::inform(game, line);
+        }
+    }
+    for &id in can_be_untapped {
+        let do_untap = selected.contains(&id)
+            || !limits.iter().any(|(src, _, filter)| game.filter_matches(filter, active, Some(*src), id));
+        if do_untap {
+            let was = game.obj(id).tapped;
+            untap(game.obj_mut(id));
+            if was && !game.obj(id).tapped {
+                fire_untapped(game, id);
+            }
+        }
+    }
 }
 
 /// Runs `AsBecomesAttachedToCreatureSourceAbility` replacement effects (e.g. Sanctuary Blade's color choice)

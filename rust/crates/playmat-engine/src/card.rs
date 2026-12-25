@@ -6099,6 +6099,18 @@ pub enum EffectDef {
         #[serde(default = "one_u32")]
         amount: u32,
     },
+    /// `RestrictionUntapNotMoreThanEffect`: during their untap step, affected players can't untap more than `amount`
+    /// permanents matching `filter` (Static Orb, Winter Orb, Winter Moon, Smoke, Stoic Angel, Damping Field,
+    /// Imi Statue, Mungha Wurm, Dovin Baan's emblem)
+    RestrictionUntapNotMoreThanEffect {
+        amount: usize,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        who: String,
+        #[serde(default)]
+        source_untapped: bool,
+    },
     /// mill four; you may put a permanent card from among them into your hand; then a Food if you control a
     /// Squirrel or returned one
     CacheGrabEffect {

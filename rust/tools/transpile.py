@@ -5415,6 +5415,32 @@ class Translator:
                 and args[0].strip() == 'filterMonstrosity' \
                 and (len(args) == 1 or re.fullmatch(r'\d+', args[1].strip())):
             return {'class': cls, 'filter': 'monstrosity', 'amount': int(args[1].strip()) if len(args) == 2 else 1}
+        # `RestrictionUntapNotMoreThanEffect` subclasses (Static Orb, Winter Orb, Winter Moon, Smoke, Stoic Angel,
+        # Damping Field, Imi Statue, Mungha Wurm, Dovin Baan's emblem)
+        if not args and (src := getattr(self, 'source', '') or '') \
+                and (bm := re.search(r'class ' + re.escape(cls) + r' extends RestrictionUntapNotMoreThanEffect\b[^{]*\{(.*?)\n\}', src, re.S)):
+            body = bm.group(1)
+            sm = re.search(r'\bsuper\(\s*Duration\.WhileOnBattlefield\s*,\s*(\d+)\s*,\s*([^)]+)\)', body)
+            if sm:
+                n = int(sm.group(1))
+                fexpr = sm.group(2).strip()
+                inner_filters = declared_filters(body, self.subtypes)
+                saved_filters = self.filters
+                try:
+                    self.filters = {**saved_filters, **inner_filters}
+                    flt = self.filter(fexpr)
+                finally:
+                    self.filters = saved_filters
+                am = re.search(r'public boolean applies\([^{]*\{(.*?)\n    \}', body, re.S)
+                applies_body = am.group(1) if am else ''
+                who = 'opponent' if 'getOpponents' in applies_body else (
+                    'you' if 'getControllerId' in applies_body else 'any')
+                out = {'class': 'RestrictionUntapNotMoreThanEffect', 'amount': n, 'filter': flt}
+                if who != 'any':
+                    out['who'] = who
+                if 'isTapped' in applies_body:
+                    out['source_untapped'] = True
+                return out
         # "it gains your choice of …": the choice is each ability's rule text
         # (a target description and whether the text has the duration: text only, Argivian Avenger)
         if cls == 'GainsChoiceOfAbilitiesEffect' and len(args) >= 5 and args[0].strip() == 'GainsChoiceOfAbilitiesEffect.TargetType.Source' \

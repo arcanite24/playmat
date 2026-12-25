@@ -553,6 +553,9 @@ pub(crate) enum Rule {
     CantDraw(fn(&Game, &StaticCx, Seat) -> bool),
     /// `GAIN_LIFE`: `seat` can't gain life
     CantGainLife(fn(&Game, &StaticCx, Seat) -> bool),
+    /// `RestrictionUntapNotMoreThanEffect`: during `seat`'s untap step, `seat` can't untap more than `n` permanents
+    /// matching `filter`
+    UntapLimit(fn(&Game, &StaticCx, Seat) -> Option<(usize, crate::card::Filter)>),
 }
 
 /// The rules a rule-modifying handler's hook has (`Rule::Several`'s, or its one); none for another kind
@@ -2096,4 +2099,19 @@ pub(crate) fn spend_mana_as_any_color(game: &Game, seat: Seat, id: ObjId) -> boo
         yes = yes || matches!(h, Hook::AsThough(AsThough::SpendManaAsAnyColor(f)) if f(game, cx, seat, id));
     });
     yes
+}
+
+/// All `Rule::UntapLimit` restrictions applying during `seat`'s untap step: `(source, limit, filter)`
+pub(crate) fn untap_limits(game: &Game, seat: Seat) -> Vec<(ObjId, usize, crate::card::Filter)> {
+    let mut out = Vec::new();
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::UntapLimit(f) = r {
+                if let Some((n, filter)) = f(game, cx, seat) {
+                    out.push((cx.source, n, filter));
+                }
+            }
+        }
+    });
+    out
 }
