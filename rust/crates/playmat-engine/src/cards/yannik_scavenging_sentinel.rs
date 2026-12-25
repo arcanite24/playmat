@@ -41,7 +41,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         // `TargetCreaturePermanentAmount(0, 0, 0)` has no targetable amount, so Java removes the reflexive trigger.
         if amount > 0 {
             let delayed = Delayed {
-                rule: "distribute X +1/+1 counters among any number of target creatures, where X is the exiled creature's power.".into(),
+                rule: "Distribute X +1/+1 counters among any number of target creatures, where X is the exiled creature's power.".into(),
                 sacrifice: Vec::new(),
                 warp_exile: Vec::new(),
                 effects: vec![EffectDef::DistributeCountersEffect],
