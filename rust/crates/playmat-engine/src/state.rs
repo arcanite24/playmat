@@ -3056,7 +3056,11 @@ impl Game {
             Pred::Counter { name, n } => o.counter(name) >= (*n).max(1) as i32,
             Pred::Ability { a } => self.has_ability(id, a),
             Pred::AbilityClass { class } => {
-                let named = |a: &AbilityDef| format!("{a:?}").split([' ', '{', '(']).next() == Some(class.as_str());
+                let named = |a: &AbilityDef| {
+                    format!("{a:?}").split([' ', '{', '(']).next() == Some(class.as_str())
+                        || (class == "DoctorsCompanionAbility"
+                            && matches!(a, AbilityDef::PartnerAbility { rule } if rule.starts_with("Doctor's companion")))
+                };
                 // (its own and those resolved effects gave it: a static's would loop back here, Slaughter Singer's
                 // "creatures you control with toxic")
                 let o = self.obj(id);

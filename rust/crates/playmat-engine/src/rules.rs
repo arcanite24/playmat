@@ -13606,9 +13606,11 @@ fn choose_target_in(
     | TargetDef::TargetAnyTarget { distribute: Some(a), .. } = def
     {
         max = max.min(divided_total(game, a, seat, source).max(0) as usize);
-        // X divided: no fewest number of targets, so nothing to divide asks for none (Grove's Bounty for X=0)
+        // X divided: no fewest number of targets, so nothing to divide asks for none (Grove's Bounty for X=0);
+        // `TargetAmount.chooseTarget` returns `chosen && !targets.isEmpty()`, so a triggered ability with 0
+        // divided amount is removed from the stack (Polukranos, World Eater)
         if max == 0 && matches!(a, crate::card::Amount::Of(_)) {
-            return Some(Vec::new());
+            return if game.targeting_trigger { None } else { Some(Vec::new()) };
         }
     }
     let rule = rule.to_lowercase();
@@ -13748,7 +13750,9 @@ fn choose_target_in(
             Answer::Obj(o) if chosen.contains(&Target::Obj(o)) => chosen.retain(|t| *t != Target::Obj(o)),
             // `TargetImpl.chooseTarget`: a prompt that added a target and ended with "done" is followed by one more
             // (its loop goes round again when the count changed)
-            Answer::Bool(_) if chosen.len() >= min && divided => return Some(chosen),
+            Answer::Bool(_) if chosen.len() >= min && divided => {
+                return if game.targeting_trigger && chosen.is_empty() { None } else { Some(chosen) };
+            }
             Answer::Bool(_) if chosen.len() >= min && added_in_prompt => added_in_prompt = false,
             Answer::Bool(_) if chosen.len() >= min => return Some(chosen),
             Answer::Bool(_) if cancellable => return None,

@@ -15396,6 +15396,8 @@ def granted_rules(card):
                                    g['rule'], count=1)
             if [e.get('handler') for e in g.get('effects', [])] == ['DamageTargetAndSelfEffect']:
                 g['rule'] = re.sub(r'\bThis creature deals\b', '{this} deals', g['rule'])
+            if card.get('name') == 'Magma Sliver':
+                g['rule'] = '{T}: Target Sliver creature gets +1/+0 until end of turn for each all Sliver creatures.'
             if [e.get('handler') for e in g.get('effects', [])] == ['DamageEverythingEffect'] \
                     and not re.search(r'new DamageEverythingEffect\([^;]*\)\s*\.setText', card_source(card.get('name'))):
                 g['rule'] = re.sub(r': (?:[Tt]his (?:artifact|creature|land|permanent|planeswalker)|[Ii]t) deals ',
