@@ -2548,9 +2548,13 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
             out.push(*id);
         }
     }
-    // a card an as-though handler lets you play from exile (Squee, the Immortal)
+    // a card an as-though handler lets you play from exile (Squee, the Immortal) or with an exile-zone activated
+    // ability (Torrent Elemental)
     for id in game.exile.iter() {
-        if !out.contains(id) && !play_ways_now(game, seat, *id, &game.obj(*id).def).is_empty() {
+        if !out.contains(id)
+            && (!play_ways_now(game, seat, *id, &game.obj(*id).def).is_empty()
+                || !activatable(game, seat, *id).is_empty())
+        {
             out.push(*id);
         }
     }
@@ -2984,8 +2988,8 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
     // a card in a graveyard is its owner's; on the battlefield, an ability with `may_activate` may be activated by
     // another player (`ActivatedAbilityImpl.checkTargetController`)
     let non_controller_bf = o.zone == Zone::Battlefield && o.controller != seat;
-    if (o.zone == Zone::Graveyard && o.owner != seat)
-        || (o.zone != Zone::Graveyard && o.zone != Zone::Battlefield && o.controller != seat)
+    if (matches!(o.zone, Zone::Graveyard | Zone::Exile) && o.owner != seat)
+        || (!matches!(o.zone, Zone::Graveyard | Zone::Exile | Zone::Battlefield) && o.controller != seat)
         || (non_controller_bf && !o.def.abilities.iter().any(|a| a.may_activate().is_some()))
     {
         return Vec::new();
@@ -3060,7 +3064,10 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             AbilityDef::GraveyardActivatedAbility { zones, .. } if !zones.is_empty() => zones.iter().any(|z| {
                 matches!(
                     (z.as_str(), o.zone),
-                    ("BATTLEFIELD", Zone::Battlefield) | ("GRAVEYARD", Zone::Graveyard) | ("EXILED", Zone::Exile)
+                    ("BATTLEFIELD", Zone::Battlefield)
+                        | ("GRAVEYARD", Zone::Graveyard)
+                        | ("EXILED", Zone::Exile)
+                        | ("HAND", Zone::Hand)
                 )
             }),
             _ => a.from_hand() == (o.zone == Zone::Hand) && a.from_graveyard() == (o.zone == Zone::Graveyard),
@@ -3121,7 +3128,9 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
                 continue;
             }
         }
-        if let AbilityDef::LimitedTimesPerTurnActivatedAbility { limit, condition, .. } = a {
+        if let AbilityDef::LimitedTimesPerTurnActivatedAbility { limit, condition, .. }
+        | AbilityDef::ModalLimitedActivatedAbility { limit, condition, .. } = a
+        {
             let used = game.activated_this_turn.iter().filter(|x| **x == (id, i)).count() as u32;
             if used >= cards::max_activations(game, seat, id, i, *limit)
                 || !game.condition_holds(condition.as_ref(), seat, id)
@@ -6838,6 +6847,33 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
     if !game.obj(id).def.room.is_empty() {
         let full = game.obj(id).def.clone();
         // (from exile without paying its mana cost: Release to the Wind)
+        // a card in exile with its own activated ability there (Torrent Elemental) when it isn't being cast from exile
+        if game.obj(id).zone == Zone::Exile
+            && !game.obj(id).on_adventure
+            && game.obj(id).foretold_turn.is_none()
+            && game.obj(id).plotted_turn.is_none()
+            && !game.may_play_now(id, seat)
+            && play_ways_now(game, seat, id, &game.obj(id).def.clone()).is_empty()
+        {
+            let abilities = activatable(game, seat, id);
+            if !abilities.is_empty() {
+                let chosen = if abilities.len() == 1 {
+                    Some(abilities[0])
+                } else {
+                    match ask(game, d, seat, &Query::ChooseAbility { source: id, abilities: abilities.clone() }) {
+                        Answer::Ability(o, i) if o == id && abilities.contains(&i) => Some(i),
+                        _ => None,
+                    }
+                };
+                if let Some(i) = chosen {
+                    let before = game.clone();
+                    if !activate(game, d, seat, id, i) {
+                        *game = before;
+                    }
+                }
+                return;
+            }
+        }
         let free = game.obj(id).zone == Zone::Exile && game.obj(id).play_free;
         let mut options: Vec<usize> =
             (0..full.room.len()).filter(|k| castable(game, seat, id, &free_half(&full.room[*k], free))).collect();
@@ -6909,6 +6945,33 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
     // played from exile without paying its mana cost (Oracle's Vault)
     // a prepare card (`CardWithSpellOption`) off the battlefield never hides it either: its creature (a1), the
     // prepare spell not being castable (`PrepareCardSpellAbility.spellCanBeActivatedNow`, upstream 31c3adcc8cf)
+    // a card in exile with its own activated ability there (Torrent Elemental) when it isn't being cast from exile
+    if game.obj(id).zone == Zone::Exile
+        && !game.obj(id).on_adventure
+        && game.obj(id).foretold_turn.is_none()
+        && game.obj(id).plotted_turn.is_none()
+        && !game.may_play_now(id, seat)
+        && play_ways_now(game, seat, id, &game.obj(id).def.clone()).is_empty()
+    {
+        let abilities = activatable(game, seat, id);
+        if !abilities.is_empty() {
+            let chosen = if abilities.len() == 1 {
+                Some(abilities[0])
+            } else {
+                match ask(game, d, seat, &Query::ChooseAbility { source: id, abilities: abilities.clone() }) {
+                    Answer::Ability(o, i) if o == id && abilities.contains(&i) => Some(i),
+                    _ => None,
+                }
+            };
+            if let Some(i) = chosen {
+                let before = game.clone();
+                if !activate(game, d, seat, id, i) {
+                    *game = before;
+                }
+            }
+            return;
+        }
+    }
     let free = game.obj(id).zone == Zone::Exile && game.obj(id).play_free;
     let ways = if game.obj(id).zone == Zone::Exile && !free && !game.may_play_now(id, seat) {
         play_ways_now(game, seat, id, &game.obj(id).def.clone())
@@ -9583,6 +9646,7 @@ fn choose_targets_of_modes(
             return false;
         }
         if matches!(t, TargetDef::TargetAnyTarget { not_first: true, .. })
+            || matches!(t, TargetDef::TargetPermanentOrPlayerNotFirst { .. })
             || matches!(t, TargetDef::TargetFilteredPlayer { kind, .. } if kind == "another_player")
             || matches!(t, TargetDef::TargetPermanent { filter, .. } | TargetDef::TargetCardInGraveyard { filter, .. }
                 | TargetDef::TargetCardInExile { filter, .. }
@@ -10012,7 +10076,9 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     let on_battlefield = game.obj(id).zone == Zone::Battlefield;
     if matches!(
         def.abilities[index],
-        AbilityDef::LimitedTimesPerTurnActivatedAbility { .. } | AbilityDef::ForecastAbility { .. }
+        AbilityDef::LimitedTimesPerTurnActivatedAbility { .. }
+            | AbilityDef::ModalLimitedActivatedAbility { .. }
+            | AbilityDef::ForecastAbility { .. }
     ) {
         game.activated_this_turn.push((id, index));
     }
@@ -13265,6 +13331,24 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
             }),
         ),
         TargetDef::TargetPlayer { .. } => (players, Vec::new()),
+        TargetDef::ChoosePlayer { .. } => ((0..game.seats()).filter(|s| !game.player(*s).lost).collect(), Vec::new()),
+        TargetDef::TargetDamagedAnyTarget => (
+            players.into_iter().filter(|&s| game.damaged_players.iter().any(|(_, _, p)| *p == s)).collect(),
+            permanents(&|id| {
+                let zcc = game.obj(id).zcc;
+                [CardType::Creature, CardType::Planeswalker, CardType::Battle].iter().any(|t| game.has_type(id, *t))
+                    && game.damaged_by_source.iter().any(|(_, o, z)| *o == id && *z == zcc)
+            }),
+        ),
+        TargetDef::TargetPermanentOrPlayerNotFirst { filter, opponents } => (
+            players
+                .into_iter()
+                .filter(|s| (!*opponents || *s != seat) && !game.chosen_before.contains(&Target::Player(*s)))
+                .collect(),
+            permanents(&|id| {
+                game.filter_matches(filter, seat, src, id) && !game.chosen_before.contains(&Target::Obj(id))
+            }),
+        ),
         TargetDef::RandomTarget { inner } => possible_targets_all(game, seat, inner, src),
         TargetDef::TargetFilteredPlayer { kind, .. } => {
             let filtered = players
@@ -13750,6 +13834,7 @@ fn target_counts(def: &TargetDef) -> (usize, usize) {
         | TargetDef::TargetPermanentOrSuspendedCard { min, max, .. }
         | TargetDef::TargetStackObject { min, max, .. }
         | TargetDef::TargetPlayer { min, max }
+        | TargetDef::ChoosePlayer { min, max }
         | TargetDef::TargetFilteredPlayer { min, max, .. }
         | TargetDef::TargetAnyTarget { min, max, .. } => (*min, *max),
         TargetDef::RandomTarget { inner } => target_counts(inner),
@@ -21675,6 +21760,15 @@ fn apply_each_effect(
                 if game.obj(o).zone == Zone::Graveyard && game.obj(o).zcc == zcc {
                     enter_battlefield(game, d, o, controller, false);
                     if *tapped {
+                        game.obj_mut(o).tapped = true;
+                    }
+                }
+            }
+            EffectDef::ReturnSourceFromExileToBattlefieldEffect { tapped } => {
+                let (o, zcc) = source;
+                if game.obj(o).zone == Zone::Exile && game.obj(o).zcc == zcc {
+                    enter_battlefield(game, d, o, controller, false);
+                    if *tapped && game.obj(o).zone == Zone::Battlefield {
                         game.obj_mut(o).tapped = true;
                     }
                 }

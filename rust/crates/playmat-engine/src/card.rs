@@ -398,6 +398,23 @@ pub enum TargetDef {
         max: usize,
         kind: String,
     },
+    /// a player chosen without targeting (`TargetPlayer(min, max, true)`: Lodestone Bauble)
+    ChoosePlayer {
+        #[serde(default = "one")]
+        min: usize,
+        #[serde(default = "one")]
+        max: usize,
+    },
+    /// any target that was dealt damage this turn (`TargetPermanentOrPlayer` with `DamagedThisTurnPredicate`: Needle Drop)
+    TargetDamagedAnyTarget,
+    /// another permanent of `filter` or player distinct from an earlier target (`FilterCreaturePlayerOrPlaneswalker`
+    /// with `AnotherTargetPredicate`: Captain's Maneuver)
+    TargetPermanentOrPlayerNotFirst {
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        opponents: bool,
+    },
 }
 
 impl TargetDef {
@@ -415,7 +432,8 @@ impl TargetDef {
             | TargetDef::TargetStackObject { min, max, .. }
             | TargetDef::TargetCardInGraveyard { min, max, .. }
             | TargetDef::TargetCardInExile { min, max, .. }
-            | TargetDef::TargetFilteredPlayer { min, max, .. } => {
+            | TargetDef::TargetFilteredPlayer { min, max, .. }
+            | TargetDef::ChoosePlayer { min, max } => {
                 *min = 1;
                 *max = 1;
             }
@@ -4981,6 +4999,12 @@ pub enum EffectDef {
         #[serde(default)]
         tapped: bool,
     },
+    /// return `{this}` from exile to the battlefield under your control (`ReturnSourceFromExileToBattlefieldEffect`:
+    /// Torrent Elemental)
+    ReturnSourceFromExileToBattlefieldEffect {
+        #[serde(default)]
+        tapped: bool,
+    },
     /// put the source card (a dies trigger's graveyard card) on top of or under its owner's library
     PutOnLibrarySourceEffect {
         top: bool,
@@ -7275,6 +7299,26 @@ pub enum AbilityDef {
         #[serde(default)]
         mode_count: Option<Box<ModeCount>>,
     },
+    /// modal limited/conditional activated ability (`ActivateIfConditionActivatedAbility` or
+    /// `LimitedTimesPerTurnActivatedAbility` with `addMode`: Triassic Egg)
+    ModalLimitedActivatedAbility {
+        effects: Vec<EffectDef>,
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        rule: String,
+        limit: u32,
+        #[serde(default)]
+        condition: Option<Condition>,
+        #[serde(default)]
+        sorcery: bool,
+        #[serde(default)]
+        may_activate: Option<String>,
+        #[serde(default)]
+        modes: Vec<ModeDef>,
+        #[serde(default)]
+        mode_count: Option<Box<ModeCount>>,
+    },
     /// a planeswalker's `+N:`/`-N:` ability: sorcery speed, one loyalty ability per permanent each turn; its cost
     /// is a `PayLoyaltyCost`
     LoyaltyAbility {
@@ -8128,7 +8172,8 @@ impl AbilityDef {
             AbilityDef::GiveManaAbilityAndCastSourceAbility { effects, cost, targets, rule } => {
                 Some((rule, effects, targets, cost, false))
             }
-            AbilityDef::LimitedTimesPerTurnActivatedAbility { effects, cost, targets, rule, sorcery, .. } => {
+            AbilityDef::LimitedTimesPerTurnActivatedAbility { effects, cost, targets, rule, sorcery, .. }
+            | AbilityDef::ModalLimitedActivatedAbility { effects, cost, targets, rule, sorcery, .. } => {
                 Some((rule, effects, targets, cost, *sorcery))
             }
             AbilityDef::ChannelAbility { effects, cost, targets, rule, sorcery, .. } => {
@@ -8151,7 +8196,8 @@ impl AbilityDef {
             AbilityDef::SimpleActivatedAbility { may_activate, .. }
             | AbilityDef::ActivateAsSorceryActivatedAbility { may_activate, .. }
             | AbilityDef::ModalSorceryActivatedAbility { may_activate, .. }
-            | AbilityDef::LimitedTimesPerTurnActivatedAbility { may_activate, .. } => may_activate.as_deref(),
+            | AbilityDef::LimitedTimesPerTurnActivatedAbility { may_activate, .. }
+            | AbilityDef::ModalLimitedActivatedAbility { may_activate, .. } => may_activate.as_deref(),
             _ => None,
         }
     }
@@ -8203,6 +8249,7 @@ impl AbilityDef {
             | AbilityDef::HauntAbility { effects, targets, modes, .. }
             | AbilityDef::SimpleActivatedAbility { effects, targets, modes, .. }
             | AbilityDef::ModalSorceryActivatedAbility { effects, targets, modes, .. }
+            | AbilityDef::ModalLimitedActivatedAbility { effects, targets, modes, .. }
                 if !modes.is_empty() =>
             {
                 let mut all: Vec<(&[EffectDef], &[TargetDef])> = vec![(effects, targets)];
@@ -8218,7 +8265,8 @@ impl AbilityDef {
         match self {
             AbilityDef::TriggeredAbility { mode_count: Some(c), .. }
             | AbilityDef::SimpleActivatedAbility { mode_count: Some(c), .. }
-            | AbilityDef::ModalSorceryActivatedAbility { mode_count: Some(c), .. } => c.as_ref().clone(),
+            | AbilityDef::ModalSorceryActivatedAbility { mode_count: Some(c), .. }
+            | AbilityDef::ModalLimitedActivatedAbility { mode_count: Some(c), .. } => c.as_ref().clone(),
             _ => ModeCount::default(),
         }
     }

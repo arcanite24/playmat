@@ -169,6 +169,7 @@ EFFECTS = {
     'PermanentsEnterBattlefieldTappedEffect': [('filter', 'filter')],
     'CantGainLifeAllEffect': [],
     'ReturnSourceFromGraveyardToBattlefieldEffect': [('tapped', 'bool'), (None, 'false')],
+    'ReturnSourceFromExileToBattlefieldEffect': [('tapped', 'bool')],
     'GainPlusOneLifeReplacementEffect': [],
     'ReturnToHandFromBattlefieldAllEffect': [('filter', 'filter')],
     'CantBeCounteredControlledEffect': [('filter', 'filter'), ('duration', 'duration')],
@@ -935,7 +936,7 @@ OR_PARTS = {'enters', 'attacks', 'dies', 'spell_cast', 'step_begins', 'becomes_t
             'attacks_attached', 'transforms_into', 'sacrificed', 'expend', 'draws_nth', 'turned_face_up_all',
             'cycled', 'becomes_tapped', 'becomes_tapped_all', 'becomes_tapped_attached', 'dealt_damage_attached',
             'you_gain_life', 'attacks_or_blocks', 'becomes_monstrous', 'play_card', 'one_or_more_milled', 'creature_connives',
-            'leaves_battlefield', 'draws', 'attacks_all', 'blocks_all', 'source_phase_out'}
+            'leaves_battlefield', 'draws', 'attacks_all', 'blocks_all', 'source_phase_out', 'ability_activated'}
 
 TARGET_CONTROLLERS = {'TargetController.YOU': 'you', 'TargetController.NEXT': 'any', 'TargetController.ANY': 'any',
                       'TargetController.OPPONENT': 'opponent', 'TargetController.NOT_YOU': 'opponent', 'TargetController.TEAM': 'you'}
@@ -1581,11 +1582,21 @@ def declared_filters_into(out, source, subtypes):
             out[name] = ANY_TARGET_NOT_FIRST
             continue
         # "any other target": `AnotherTargetPredicate(n)` on both its permanent and player filters, nothing else
-        if cls == 'FilterAnyTarget' and len(args) <= 1 \
+        if cls in ('FilterAnyTarget', 'FilterCreaturePlayerOrPlaneswalker') and len(args) <= 1 \
                 and (pa := re.findall(r'\b' + name + r'\.getPermanentFilter\(\)\.add\(new AnotherTargetPredicate\(([2-9])(?:,\s*true)?\)\);', source)) \
                 and re.findall(r'\b' + name + r'\.getPlayerFilter\(\)\.add\(new AnotherTargetPredicate\(([2-9])(?:,\s*true)?\)\);', source) == pa \
                 and len(pa) == 1 and len(re.findall(r'\b' + name + r'\.', source)) == 2:
-            out[name] = ANY_TARGET_NOT_FIRST
+            if cls == 'FilterAnyTarget':
+                out[name] = ANY_TARGET_NOT_FIRST
+            else:
+                out[name] = {'not_first_pop': [{'p': 'or', 'xs': [CREATURE, type_pred('PLANESWALKER')]}]}
+            continue
+        # "any target that was dealt damage this turn" (`Needle Drop`): `DamagedThisTurnPredicate` on both filters
+        if cls == 'FilterAnyTarget' and len(args) <= 1 \
+                and re.search(r'\b' + name + r'\.getPlayerFilter\(\)\.add\(DamagedThisTurnPredicate\.instance\);', source) \
+                and re.search(r'\b' + name + r'\.getPermanentFilter\(\)\.add\(DamagedThisTurnPredicate\.instance\);', source) \
+                and len(re.findall(r'\b' + name + r'\.', source)) == 2:
+            out[name] = {'damaged_any_target': True}
             continue
         # any target, nothing added (Callous Sell-Sword's "any other target" checks nothing more)
         if cls == 'FilterAnyTarget' and len(args) <= 1 and not re.search(r'\b' + name + r'\.', source):
@@ -2006,9 +2017,13 @@ def delayed_class(source, cls):
 def statements(body):
     body = re.sub(r'//[^\n]*', '', body)
     body = re.sub(r'/\*.*?\*/', '', body, flags=re.S)
-    out, depth, start, quote = [], 0, 0, False
+    out, depth, start, quote, escaped = [], 0, 0, False, False
     for i, c in enumerate(body):
-        if c == '"':
+        if escaped:
+            escaped = False
+        elif quote and c == '\\':
+            escaped = True
+        elif c == '"':
             quote = not quote
         elif quote:
             continue
@@ -4160,22 +4175,23 @@ class Translator:
         if cls == 'DealtDamageToCreatureBySourceDies' and [a.strip() for a in args] == ['this', 'Duration.WhileOnBattlefield']:
             return {'class': 'ExileDealtDamageBySourceEffect'}
         # `new DoWhenCostPaid(reflexive, cost, "Forage?")`
-        if cls == 'DoWhenCostPaid' and len(args) == 3 and re.fullmatch(r'"[^"]*"', args[2].strip()):
+        if cls == 'DoWhenCostPaid' and len(args) == 3 and re.fullmatch(r'"(?:\\.|[^"\\])*"', args[2].strip()):
             r = self.vars.get(args[0].strip()) or self.ability(args[0])
             if r.get('class') != 'Reflexive':
                 raise Unsupported('reflexive ability ' + args[0])
+            msg = args[2].strip()[1:-1].replace('\\"', '"')
             # the reflexive trigger's text: its own, else what follows "when you do," in the ability's (filled in
             # by `in_java_order`)
-            return {'class': cls, 'cost': [self.cost(args[1])], 'message': args[2].strip()[1:-1],
+            return {'class': cls, 'cost': [self.cost(args[1])], 'message': msg,
                     'rule': r.get('rule', WHEN_YOU_DO), 'targets': r['targets'], 'effects': r['effects']}
         # `new DoWhenCostPaid(reflexive, cost, message|null|"", optional)`: its rule is read from the card's text
         # after "When you do, " (`fill_when_you_do`)
         if cls == 'DoWhenCostPaid' and len(args) == 4 and args[3].strip() in ('true', 'false') \
-                and re.fullmatch(r'null|"[^"]*"', args[2].strip()):
+                and re.fullmatch(r'null|"(?:\\.|[^"\\])*"', args[2].strip()):
             r = self.vars.get(args[0].strip()) or self.ability(args[0])
             if r.get('class') != 'Reflexive':
                 raise Unsupported('reflexive ability ' + args[0])
-            msg = args[2].strip()[1:-1] if args[2].strip() != 'null' else ''
+            msg = args[2].strip()[1:-1].replace('\\"', '"') if args[2].strip() != 'null' else ''
             # (a reflexive made with its own text keeps it: `getRule`, capitalized, Death to Our Enemies)
             return {'class': cls, 'cost': [self.cost(args[1])], 'message': msg, 'rule': r.get('rule', WHEN_YOU_DO),
                     'targets': r['targets'], 'effects': r['effects'], 'optional': args[3].strip() == 'true'}
@@ -5041,6 +5057,9 @@ class Translator:
         # yours only, tokens too (Hades)
         if cls == 'GraveyardFromAnywhereExileReplacementEffect' and [a.strip() for a in args] == ['true', 'true']:
             return {'class': cls, 'only_you': True}
+        # yours only, cards only (Forbidden Crypt, Yawgmoth's Agenda)
+        if cls == 'GraveyardFromAnywhereExileReplacementEffect' and [a.strip() for a in args] == ['true', 'false']:
+            return {'class': cls, 'only_you': True, 'cards_only': True}
         # yours only, cards only, this turn (Forgotten Cellar)
         if cls == 'GraveyardFromAnywhereExileReplacementEffect' and [a.strip() for a in args] == ['Duration.EndOfTurn']:
             return {'class': cls, 'only_you': True, 'cards_only': True, 'duration': 'EndOfTurn'}
@@ -6986,6 +7005,12 @@ class Translator:
                 and (len(args) == 2 or args[2].strip() == 'false'):
             lo, hi = int(args[0]), 99 if args[1].strip() == 'Integer.MAX_VALUE' else int(args[1])
             return {'class': cls} if (lo, hi) == (1, 1) else {'class': cls, 'min': lo, 'max': hi}
+        # `TargetPlayer(min, max, true)`: choose a player without targeting (`notTarget = true`: Lodestone Bauble)
+        if cls == 'TargetPlayer' and len(args) == 3 and re.fullmatch(r'\d+', args[0].strip()) \
+                and (re.fullmatch(r'\d+', args[1].strip()) or args[1].strip() == 'Integer.MAX_VALUE') \
+                and args[2].strip() == 'true':
+            lo, hi = int(args[0]), 99 if args[1].strip() == 'Integer.MAX_VALUE' else int(args[1])
+            return {'class': 'ChoosePlayer'} if (lo, hi) == (1, 1) else {'class': 'ChoosePlayer', 'min': lo, 'max': hi}
         # "two target players": `TargetPlayer(2)` (Gleaming Splendor)
         if cls == 'TargetPlayer' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
             n = int(args[0])
@@ -7159,6 +7184,12 @@ class Translator:
             return {'class': 'TargetAnyTarget'}
         if cls == 'TargetPermanentOrPlayer' and len(args) == 1 and self.filters.get(args[0].strip()) == ANY_TARGET_NOT_FIRST:
             return {'class': 'TargetAnyTarget', 'not_first': True}
+        if cls == 'TargetPermanentOrPlayer' and len(args) == 1 \
+                and isinstance(f := self.filters.get(args[0].strip()), dict) and 'not_first_pop' in f:
+            return {'class': 'TargetPermanentOrPlayerNotFirst', 'filter': [dict(p) for p in f['not_first_pop']]}
+        if cls == 'TargetPermanentOrPlayer' and len(args) == 1 \
+                and isinstance(f := self.filters.get(args[0].strip()), dict) and f.get('damaged_any_target'):
+            return {'class': 'TargetDamagedAnyTarget'}
         # `TargetPermanentOrPlayer()`: any permanent or player (`FilterPermanentOrPlayer()`, Skyship Plunderer)
         if cls == 'TargetPermanentOrPlayer' and not [a for a in args if a.strip()]:
             return {'class': cls, 'filter': []}
@@ -7682,6 +7713,10 @@ class Translator:
         if cls == 'UnearthAbility' and len(args) == 1:
             return {'class': 'GraveyardActivatedAbility', 'java': cls, 'effects': [{'class': 'UnearthEffect'}],
                     'cost': [self.cost(args[0])], 'sorcery': True}
+        if cls == 'ActivateAsSorceryActivatedAbility' and len(args) == 3 \
+                and args[0].strip() in ('Zone.EXILED', 'Zone.HAND'):
+            return {'class': 'GraveyardActivatedAbility', 'java': cls, 'effects': [self.effect(args[1])],
+                    'cost': [self.cost(args[2])], 'sorcery': True, 'zones': [args[0].strip().split('.')[-1]]}
         # "{cost}: … Activate only if …", from your graveyard
         if cls == 'ActivateIfConditionActivatedAbility' and len(args) == 4 and args[0].strip() == 'Zone.GRAVEYARD':
             return {'class': 'GraveyardActivatedAbility', 'java': cls, 'effects': [self.effect(args[1])],
@@ -9894,10 +9929,15 @@ class Translator:
             damaged = {'p': 'card', 'handler': 'DealtDamageAndDiedTriggeredAbility'}
             return out({'e': 'dies_all', 'filter': [CREATURE, damaged], 'include_self': True}, args[0],
                        n == 2 and flag(args[1]), True)
-        if cls == 'DealtDamageAndDiedTriggeredAbility' and n == 4 and args[3] == 'SetTargetPointer.CARD':
+        if cls == 'DealtDamageAndDiedTriggeredAbility' and n == 3:
             damaged = {'p': 'card', 'handler': 'DealtDamageAndDiedTriggeredAbility'}
             return out({'e': 'dies_all', 'filter': self.filter(args[2]) + [damaged], 'include_self': True},
                        args[0], flag(args[1]), True)
+        if cls == 'DealtDamageAndDiedTriggeredAbility' and n == 4 \
+                and args[3] in ('SetTargetPointer.CARD', 'SetTargetPointer.NONE'):
+            damaged = {'p': 'card', 'handler': 'DealtDamageAndDiedTriggeredAbility'}
+            return out({'e': 'dies_all', 'filter': self.filter(args[2]) + [damaged], 'include_self': True},
+                       args[0], flag(args[1]), args[3] == 'SetTargetPointer.CARD')
         # whenever a permanent of the filter deals combat damage to a player
         if cls == 'DealsDamageToAPlayerAllTriggeredAbility' and n == 5 and args[3] == 'SetTargetPointer.NONE' \
                 and args[4] == 'true':
@@ -9974,6 +10014,9 @@ class Translator:
                     a['set_target_pointer_player'] = True
                 return a
         if cls == 'AttacksCreatureYouControlTriggeredAbility':
+            if n == 5 and args[0].strip() == 'Zone.BATTLEFIELD':
+                args = args[1:]
+                n -= 1
             filt, pointer = [CREATURE, YOU], False
             if n == 3 and args[2] in ('true', 'false'):
                 pointer = flag(args[2])
@@ -11139,12 +11182,15 @@ class Translator:
         if not re.search(r'(?:FilterStackObject|FilterAbility)\s+' + re.escape(name) + r'\s*=\s*new (?:FilterStackObject|FilterActivatedOrTriggeredAbility|FilterAbility)\("[^"]*"\)', src):
             raise Unsupported('ActivateAbilityTriggeredAbility filter ' + name)
         preds = re.findall(r'\b' + re.escape(name) + r'\.add\(([^;]*)\);', src)
-        kinds = {'ExhaustAbilityPredicate.instance': 'exhaust', 'PowerUpAbilityPredicate.instance': 'power_up'}
+        kinds = {'ExhaustAbilityPredicate.instance': 'exhaust', 'PowerUpAbilityPredicate.instance': 'power_up',
+                 'new AbilityClassPredicate(PowerUpAbility.class)': 'power_up'}
         if len(preds) == 1 and preds[0].strip() in kinds:
             return kinds[preds[0].strip()]
         # (copy triggers: "an ability of an artifact" / "of equipped creature", "if it isn't a mana ability"; "an
         # ability that targets a creature or player"; the engine's site only sees abilities that aren't mana abilities)
         rest = sorted(canonical(x) for x in preds if x.strip() != 'NotManaAbilityPredicate.instance')
+        if not rest and preds:
+            return 'any'
         more = {'ArtifactSourcePredicate.instance': 'artifact', 'KurkeshOnakkeAncientPredicate.instance': 'artifact',
 'AbilitySourceAttachedPredicate.instance': 'attached',
                 'new TargetsPermanentOrPlayerPredicate(StaticFilters.FILTER_PERMANENT_CREATURE,new FilterPlayer())':
@@ -12712,13 +12758,19 @@ def ability_statement(t, st, added):
         if len(chapters) != 2 or not args:
             raise Unsupported('statement ' + st)
         targets = []
+        ch_modes = []
+        # optional `boolean isOptional` right before a chapter lambda (Life of Toshiro Umezawa, Sheoldred)
+        ch_optional = False
+        if len(args) == 2 and args[0].strip() in ('true', 'false') and re.fullmatch(r'\w+\s*->\s*\{.*\}', args[1].strip(), re.S):
+            ch_optional = args[0].strip() == 'true'
+            args = args[1:]
         # `chapter -> { chapter.addEffect(…); chapter.addTarget(…); chapter.withFlavorWord("…"); }`: the chapter's
         # effects and targets (a flavor word is only its text)
         lam = re.fullmatch(r'(\w+)\s*->\s*\{(.*)\}', args[-1].strip(), re.S) if len(args) == 1 else None
         if lam:
             effects = []
             for part in split_statements(lam.group(2)):
-                c = re.fullmatch(re.escape(lam.group(1)) + r'\.(addEffect|addTarget|withFlavorWord|addHint|setTargetAdjuster|getEffects)\((.*)\)', part.strip(), re.S)
+                c = re.fullmatch(re.escape(lam.group(1)) + r'\.(addEffect|addTarget|addMode|withFlavorWord|addHint|setTargetAdjuster|getEffects)\((.*)\)', part.strip(), re.S)
                 if not c or not balanced(part.strip()):
                     # allow ability.getEffects().setTargetPointer(new EachTargetPointer())
                     if re.fullmatch(re.escape(lam.group(1)) + r'\.getEffects\(\)\.setTargetPointer\(new EachTargetPointer\(\)\)', part.strip()):
@@ -12726,9 +12778,15 @@ def ability_statement(t, st, added):
                         continue
                     raise Unsupported('statement ' + st)
                 if c.group(1) == 'addEffect':
-                    effects.append(t.effect(c.group(2)))
+                    eff_arg = re.sub(r'\.setTargetPointer\(new EachTargetPointer\(\)\)', '', c.group(2))
+                    effects.append(t.effect(eff_arg))
                 elif c.group(1) == 'addTarget':
                     targets.append(t.target(c.group(2)))
+                elif c.group(1) == 'addMode':
+                    mode = mode_expr(t, c.group(2))
+                    if 'cost' in mode:
+                        raise Unsupported('statement ' + st)
+                    ch_modes.append(mode)
                 elif c.group(1) == 'setTargetAdjuster':
                     am = re.fullmatch(r'new ForEachPlayerTargetsAdjuster\((true|false),(true|false)\)', c.group(2).strip())
                     if not am or len(targets) != 1:
@@ -12758,8 +12816,13 @@ def ability_statement(t, st, added):
         else:
             effects = [t.effect(a) for a in args]
         for n in range(chapters[0], chapters[1] + 1):
-            added.append({'class': 'TriggeredAbility', 'java': 'ChapterTriggeredAbility', 'on': {'e': 'chapter', 'n': n},
-                          'effects': effects, 'targets': targets})
+            ch_ab = {'class': 'TriggeredAbility', 'java': 'ChapterTriggeredAbility', 'on': {'e': 'chapter', 'n': n},
+                     'effects': effects, 'targets': targets}
+            if ch_optional:
+                ch_ab['optional'] = True
+            if ch_modes:
+                ch_ab['modes'] = ch_modes
+            added.append(ch_ab)
         t.vars[m.group(1)]['max'] = max(t.vars[m.group(1)]['max'], chapters[1])
         return True
     # a die-roll table's row (`effect.addTableEntry(1, 9, new DrawCardSourceControllerEffect(1))`)
@@ -13101,12 +13164,15 @@ def ability_statement(t, st, added):
     m = re.fullmatch(r'(\w+)\.addMode\((.*)\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') in (
             'TriggeredAbility', 'SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility',
-            'ModalSorceryActivatedAbility', 'ReflexiveTriggeredAbility', 'HauntAbility'):
+            'ModalSorceryActivatedAbility', 'LimitedTimesPerTurnActivatedAbility',
+            'ModalLimitedActivatedAbility', 'ReflexiveTriggeredAbility', 'HauntAbility'):
         mode = mode_expr(t, m.group(2))
         if 'cost' in mode:
             raise Unsupported('statement ' + st)
         if t.vars[m.group(1)].get('class') == 'ActivateAsSorceryActivatedAbility':
             t.vars[m.group(1)]['class'] = 'ModalSorceryActivatedAbility'
+        elif t.vars[m.group(1)].get('class') == 'LimitedTimesPerTurnActivatedAbility':
+            t.vars[m.group(1)]['class'] = 'ModalLimitedActivatedAbility'
         t.vars[m.group(1)].setdefault('modes', []).append(mode)
         return True
     # how many modes a modal triggered or activated ability chooses ("choose up to one", "choose two"), and "choose
@@ -14119,9 +14185,13 @@ def split_statements(text):
 
 def closed(text):
     """whether every parenthesis opened in `text` (outside quotes) closes in it"""
-    depth, quoted = 0, False
+    depth, quoted, escaped = 0, False, False
     for ch in text:
-        if ch == '"':
+        if escaped:
+            escaped = False
+        elif quoted and ch == '\\':
+            escaped = True
+        elif ch == '"':
             quoted = not quoted
         elif not quoted and ch in '()':
             depth += 1 if ch == '(' else -1
@@ -14132,10 +14202,14 @@ def closed(text):
 
 def balanced(call):
     """whether `new X(…)`'s first parenthesis closes at its end (the text is one call, not a chain)"""
-    depth, quoted = 0, False
+    depth, quoted, escaped = 0, False, False
     start = call.index('(')
     for i, ch in enumerate(call[start:], start):
-        if ch == '"':
+        if escaped:
+            escaped = False
+        elif quoted and ch == '\\':
+            escaped = True
+        elif ch == '"':
             quoted = not quoted
         elif not quoted and ch == '(':
             depth += 1
