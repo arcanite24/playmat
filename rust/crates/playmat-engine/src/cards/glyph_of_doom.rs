@@ -20,8 +20,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }))
     .ok()?;
     let delayed = crate::state::Delayed {
-        rule: "At this turn's next end of combat, destroy all creatures that were blocked by that creature this turn"
-            .to_string(),
+        rule: "At end of combat, ".to_string(),
         sacrifice: Vec::new(),
         warp_exile: Vec::new(),
         effects: vec![effect],
