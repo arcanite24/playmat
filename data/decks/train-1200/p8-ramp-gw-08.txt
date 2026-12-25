@@ -1,0 +1,21 @@
+# name: Train1200 p8-ramp-gw-08
+# archetype: bigmana_ramp
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Agility Bobblehead
+2 Battle Hurda
+2 Bull Hippo
+4 Crop Rotation
+4 Highland Game
+2 Mossbeard Ancient
+4 Planar Ally
+1 Pledge of Unity
+4 Reclaiming Vines
+2 Runic Armasaur
+3 Treetop Sentries
+2 Turntimber Ascetic
+4 Canopy Vista
+14 Forest
+4 Horizon Canopy
+2 Plains
+2 Vigorbloom Annex

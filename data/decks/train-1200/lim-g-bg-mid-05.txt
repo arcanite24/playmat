@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-bg-mid-05
+# archetype: limited_mid
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aberrant Manawurm
+1 Aggressive Urge
+1 Bebop & Rocksteady
+2 Boggart Prankster
+1 Briarhorn
+1 Citanul Stalwart
+2 Cursed Wombat
+2 Disruptive Stormbrood
+2 Energybending
+1 Gingerbread Hunter
+1 Great Divide Guide
+1 Grim Javelineer
+1 Inspired Tethermage
+1 Korozda Gorgon
+1 Lluwen, Exchange Student
+1 Lurking Roper
+2 Mabel, Bitter Recluse
+2 Mutual Destruction
+1 Naga Vitalist
+2 Omnivorous Flytrap
+1 Oracle's Restoration
+1 Outland Colossus
+2 Overwhelming Remorse
+1 Plague Nurse
+1 Ravenous Necrotitan
+1 Treeshaker Chimera
+1 Vash, Freelance Archaeologist
+1 Blooming Marsh
+12 Forest
+2 Llanowar Wastes
+2 Strangled Cemetery
+7 Swamp

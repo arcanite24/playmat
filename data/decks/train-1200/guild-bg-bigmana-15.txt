@@ -1,0 +1,25 @@
+# name: Train1200 guild-bg-bigmana-15
+# archetype: bigmana
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Burly Breaker
+3 Camellia, the Seedmiser
+4 Culber and Stamets, Star-Crossed
+2 Deadly Dispute
+3 Deathsprout
+2 Dragon's Hoard
+2 Heir of the Wilds
+2 Murmuring Volume
+2 Pounce
+1 Sagittars' Volley
+2 Shopkeeper's Bane
+2 Stoic Grove-Guide
+3 Tenured Concocter
+3 The Gitrog Monster
+1 The Weatherseed Treaty
+1 Tomakul Honor Guard
+2 Deathcap Glade
+13 Forest
+4 Formidable Commons
+4 Llanowar Wastes
+3 Swamp

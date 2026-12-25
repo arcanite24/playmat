@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-ubr-02
+# archetype: hard_control
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ambitious Assault
+1 Amphin Cutthroat
+1 Annul
+4 Barrage of Boulders
+2 Cosmos Elixir
+2 Ice Out
+3 Nicol Bolas, the Ravager
+4 Reasonable Doubt
+3 Rune-Brand Juggler
+3 Scalding Viper
+2 Seekers' Squire
+3 Sol'Kanar the Tainted
+3 Stormclaw Rager
+2 Wind-Kin Raiders
+4 Crosis's Catacombs
+4 Crumbling Necropolis
+5 Island
+4 Mountain
+2 Sulfur Falls
+2 Swamp
+4 Xander's Lounge

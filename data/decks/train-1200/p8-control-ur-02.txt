@@ -1,0 +1,23 @@
+# name: Train1200 p8-control-ur-02
+# archetype: hard_control
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abstruse Interference
+3 Anticognition
+2 Atog
+3 Balloon Peddler
+1 Data, Professor of Humanities
+2 Essence Capture
+2 Kavaron Skywarden
+2 Mental Modulation
+4 Sarkhan's Unsealing
+3 Steel Exemplar
+4 Structural Assault
+3 Trial of Agony
+2 Waterbending Lesson
+2 Wizard's Lightning
+7 Island
+8 Mountain
+4 Stormcarved Coast
+4 Sulfur Falls
+2 Temple of Epiphany

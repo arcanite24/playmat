@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-b-aggro-01
+# archetype: brawl_aggro
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arc Spitter
+1 Arrogant Outlaw
+1 Arrogant Poet
+1 Bane Alley Blackguard
+1 Blessing of Belzenlok
+1 Bloodtracker
+1 Chrome Companion
+1 Clackbridge Troll
+1 Daring Fiendbonder
+1 Dockside Chef
+1 Dominator Drone
+1 Dreg Recycler
+1 Dune Beetle
+1 Dune Mover
+1 Eject the Warp Core
+1 Felhide Minotaur
+1 Festering Newt
+1 Foot Mystic
+1 Great Fierce Bee
+1 Grimdancer
+1 Hagra Mauling
+1 Inner Demons Gangsters
+1 Junji, the Midnight Sky
+1 Kami of Terrible Secrets
+1 Liliana the Repentant
+1 Misery's Shadow
+1 Ozai's Cruelty
+1 Pitiless Vizier
+1 Ragged Recluse
+1 Stromkirk Condemned
+1 Subtle Strike
+1 Swordsman, Sharp Scoundrel
+1 Temple Thief
+1 The Speed Demon
+1 The Vision
+1 Thornbow Archer
+24 Swamp

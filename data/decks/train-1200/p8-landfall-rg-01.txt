@@ -1,0 +1,24 @@
+# name: Train1200 p8-landfall-rg-01
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aether Chaser
+4 Bristling Boar
+2 Call the Mountain Chocobo
+3 Chocobo Racetrack
+2 Destructive Revelry
+4 Domri, Anarch of Bolas
+2 Escape to the Wilds
+2 Flamespeaker Adept
+2 Koth, the Geomancer
+1 Peer Past the Veil
+2 Scrapyard Mongrel
+3 Searing Blaze
+1 Sudden Breakthrough
+4 Virulent Emissary
+4 Forest
+3 Hobbit Hole
+8 Mountain
+4 Rockfall Vale
+2 Rootbound Crag
+4 Stomping Ground

@@ -1,0 +1,23 @@
+# name: Train1200 p8-angels-gw-01
+# archetype: tribal_big (Angel)
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Atzocan Seer
+4 Bruna, the Fading Light
+1 Cleansing Nova
+2 Collective Resistance
+2 Enduring Innocence
+2 Lantern Scout
+4 Light of the Legion
+2 Polukranos Reborn
+4 Ruin-Lurker Bat
+4 Shalai, Voice of Plenty
+2 Sigarda, Champion of Light
+2 Thoughtweft Lieutenant
+1 Wall of Forgotten Pharaohs
+2 Wing Snare
+2 Etched Cornfield
+2 Forest
+4 Grove of the Guardian
+13 Plains
+4 Razorverge Thicket

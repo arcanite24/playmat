@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-rwb-03
+# archetype: vehicles
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bhaal's Invoker
+3 Broadcast Rambler
+4 Fleetwheel Cruiser
+4 Frilled Deathspitter
+1 Goblin Surveyor
+2 Necropanther
+4 Qutrub Forayer
+2 Rakdos, the Muscle
+2 Raptor Companion
+2 Rotten Reunion
+3 Underworld Rage-Hound
+4 Vanguard of the Rose
+1 Witty Roastmaster
+2 Cinder Marsh
+2 Mountain
+4 Nomad Outpost
+4 Plains
+4 Razortrap Gorge
+4 Sunbaked Canyon
+4 Swamp

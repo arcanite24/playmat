@@ -1,0 +1,39 @@
+# name: Train1200 p8-lim-ramp-gu-10
+# archetype: limited_ramp
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Barrin, Tolarian Archmage
+1 Battle Mammoth
+1 Campus Composer
+1 Cavalier of Thorns
+2 Cerebral Download
+1 Charisma Bobblehead
+1 Drover of the Mighty
+1 Elven Raft-Steerer
+1 Firdoch Core
+2 Flycatcher Giraffid
+1 Garenbrig Squire
+1 Gargoyle Sentinel
+1 Golden Hind
+1 Gust of Wind
+1 House Cartographer
+1 Into the Roil
+1 Ironscale Hydra
+2 Jaddi Offshoot
+1 Malevolent Chandelier
+2 Proctor's Gaze
+1 Professional Wrestler
+1 Rampaging Baloths
+1 Reptil, Dinomorpher
+1 Scourge of Fleets
+2 Selfcraft Mechan
+1 Skyrider Patrol
+1 Snarling Wolf
+1 Sprouting Renewal
+2 Tenacious Tomeseeker
+2 Dreamroot Cascade
+12 Forest
+6 Island
+1 Lakeside Shack
+2 Transformative Commons
+2 Vibrant Cityscape

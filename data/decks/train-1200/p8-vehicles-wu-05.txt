@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-wu-05
+# archetype: vehicles
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Battle Menu
+4 Cloud Spirit
+3 Command Subadjunct
+2 Cunning Breezedancer
+3 Dromoka Warrior
+2 Harbin, Vanguard Aviator
+1 Kasmina, Enigmatic Mentor
+1 Nanoform Sentinel
+3 Raiders' Karve
+4 Stockpiling Celebrant
+4 Subterranean Schooner
+3 Syr Ginger, the Meal Ender
+1 Tethmos High Priest
+2 Tolarian Geyser
+4 Fortified Beachhead
+5 Island
+8 Plains
+4 Prairie Stream
+2 Seachrome Coast

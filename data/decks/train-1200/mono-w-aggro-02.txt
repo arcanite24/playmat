@@ -1,0 +1,22 @@
+# name: Train1200 mono-w-aggro-02
+# archetype: aggro
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Archon of Sun's Grace
+2 Aura Blast
+2 Banishing Slash
+1 Blessed Defiance
+3 Break the Spell
+3 Countless Gears Renegade
+2 Dust Animus
+1 Elaborate Firecannon
+3 Farsight Adept
+4 Giant Killer
+4 Goldmeadow Nomad
+1 Halvar, God of Battle
+2 Herald of Anafenza
+2 Rebellious Strike
+1 Stiltzkin, Moogle Merchant
+3 Sunpearl Kirin
+3 The Filigree Sylex
+20 Plains

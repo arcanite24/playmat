@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-wb-ctrl-08
+# archetype: brawl_ctrl
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alharu, Solemn Ritualist
+1 Archetype of Courage
+1 Beckon Apparition
+1 Bone Dragon
+1 Brightmare
+1 Caretaker's Talent
+1 Consume the Meek
+1 Cut of the Profits
+1 Devastating Mastery
+1 Devoted Paladin
+1 Douse in Gloom
+1 Dutiful Thrull
+1 Exquisite Archangel
+1 General Kudro of Drannith
+1 Grisly Spectacle
+1 Honor
+1 Impossible Choice
+1 Ion Cannon
+1 Kambal, Consul of Allocation
+1 Knight of Obligation
+1 Legions to Ashes
+1 Light of Hope
+1 Maalfeld Twins
+1 My Precious
+1 Nita, Forum Conciliator
+1 Radiant Strike
+1 Sergeant-at-Arms
+1 Starfall Invocation
+1 Sterling Keykeeper
+1 Ulamog's Despoiler
+1 Unfortunate Accident
+1 Vampire Slayer
+1 Wanderer's Strike
+1 Wandering Archaic
+1 Wicked Visitor
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+12 Plains
+1 Shambling Vent
+1 Shattered Sanctum
+1 Shineshadow Snarl
+4 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-bg-02
+# archetype: bigmana_ramp
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agent Frank Horrigan
+2 Birds of Paradise
+2 Blood Glutton
+2 Boomerang, Blade Flinger
+2 Davvol, Evincar of Rath
+1 Deadly Cover-Up
+3 Deathbloom Ritualist
+1 Deathcap Cultivator
+4 Feed the Cycle
+3 Golgari Locket
+2 Insatiable Harpy
+2 Leyline Prowler
+4 Malakir Rebirth
+3 Nimraiser Paladin
+2 Waste Not
+4 Deathcap Glade
+2 Forest
+2 Strangled Cemetery
+13 Swamp
+4 Woodland Cemetery

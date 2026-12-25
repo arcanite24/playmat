@@ -1,0 +1,23 @@
+# name: Train1200 p8-landfall-gw-08
+# archetype: landfall
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Accomplished Alchemist
+2 Bring to Trial
+2 Changeling Sentinel
+1 Dutiful Griffin
+3 Eclipsed Kithkin
+3 Fearless Fledgling
+1 Feather of Flight
+4 Imperial Aerosaur
+2 Jaspera Sentinel
+4 Makindi Ox
+3 Solemn Offering
+2 Stormfront Pegasus
+4 Weather Maker
+4 Brushland
+4 Etched Cornfield
+2 Forest
+4 Maestros Theater
+9 Plains
+2 Sunpetal Grove

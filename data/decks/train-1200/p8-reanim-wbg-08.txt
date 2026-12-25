@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-wbg-08
+# archetype: reanimator
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ancient Brontodon
+2 Boot Nipper
+2 Cache Grab
+2 Collective Nightmare
+1 Crypt Cobra
+4 Dire Tactics
+3 Foot Ninjas
+2 Generous Revival
+2 On the Job
+3 Refurbish
+1 Rise to Glory
+1 Ritual of Soot
+3 Town Greeter
+3 Vastwood Gorger
+4 Victor, Valgavoth's Seneschal
+6 Forest
+4 Great Arashin City
+2 Isolated Chapel
+4 Neglected Manor
+3 Plains
+4 Sandsteppe Citadel
+2 Swamp

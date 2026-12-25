@@ -1,0 +1,41 @@
+# name: Train1200 lim-t-wub-mid-03
+# archetype: limited_mid
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Amazing Spider-Girl
+1 Animating Faerie
+1 Basal Thrull
+1 Benalish Honor Guard
+2 Benthic Djinn
+1 Bitter Triumph
+1 Black Widow, Super Spy
+1 Clairvoyance
+1 Daring Thunder-Thief
+1 Falcon Abomination
+1 Harbin, Vanguard Aviator
+1 Heron-Blessed Geist
+1 Join Forces
+2 Lazav, Wearer of Faces
+1 Metropolis Reformer
+1 Moment of Heroism
+1 Nimble Thopterist
+2 Pristine Skywise
+1 Ride's End
+1 Searing Light
+1 Shackle Slinger
+1 Sokka, Lateral Strategist
+1 Stinging Cave Crawler
+1 Technodrome
+2 The Ancient One
+1 Threadbind Clique
+2 True Love's Kiss
+1 Unyielding Krumar
+1 Vren, the Relentless
+1 Wingblade Disciple
+2 Abandoned Campground
+4 Island
+5 Plains
+2 Prairie Stream
+2 Raffine's Tower
+2 Seachrome Coast
+7 Swamp

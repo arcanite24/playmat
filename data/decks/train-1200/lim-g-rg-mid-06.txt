@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-rg-mid-06
+# archetype: limited_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Apes of Rath
+1 Archdruid's Charm
+1 Bounding Wolf
+2 Captain Jonathan Archer
+1 Crossroads Watcher
+1 Demolisher Spawn
+1 Fangblade Brigand
+2 Fungal Plots
+2 Germinating Wurm
+1 Go Nuts!
+1 Greenbelt Rampager
+1 Gruul Ragebeast
+1 Junkblade Bruiser
+2 Might of the Masses
+2 Old-Growth Dryads
+1 Overgrown Armasaur
+2 Patchwork Beastie
+1 Photon Blast Barrage
+1 Picnic Ruiner
+1 Rust-Shield Rampager
+1 Ruthless Predation
+2 She-Hulk, Jade Defender
+1 Temur Charger
+1 Tender Wildguide
+1 Three Bowls of Porridge
+1 Tigra, Feline Fury
+1 War Historian
+2 Woodland Patrol
+1 Copperline Gorge
+17 Forest
+2 Karplusan Forest
+2 Mountain
+2 Stomping Ground

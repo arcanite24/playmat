@@ -1,0 +1,36 @@
+# name: Train1200 p8-lim-ramp-urw-17
+# archetype: limited_ramp
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Avenging Huntbonder
+1 Bloodshot Cyclops
+2 Boros Keyrune
+2 Consul's Lieutenant
+1 Daggersail Aeronaut
+1 Devour in Flames
+1 Disposal Mummy
+1 Drownyard Explorers
+2 Ertha Jo, Frontier Mentor
+1 Fireborn Knight
+1 Friendly Ghost
+2 Glacial Grasp
+1 Henge Walker
+2 Inti, Seneschal of the Sun
+1 Jeskai Devotee
+2 Mardu Heart-Piercer
+1 Mystic Skull
+1 Phoenix of Ash
+2 Pillar of Light
+2 Shatterskull Recruit
+2 Shock Brigade
+2 Stormrider Spirit
+1 Swathcutter Giant
+1 Torrent Sculptor
+2 Battlefield Forge
+2 Escape Tunnel
+2 Inspiring Vantage
+4 Island
+7 Mountain
+4 Plains
+2 Sunbaked Canyon
+2 Sundown Pass

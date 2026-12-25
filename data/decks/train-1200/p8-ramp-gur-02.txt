@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-gur-02
+# archetype: bigmana_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bonny Pall, Clearcutter
+2 Crossover Collaboration
+4 Fading Hope
+1 Fuel the Flames
+3 Herald of Kozilek
+2 Kiora's Follower
+3 Kogla and Yidaro
+3 Niv-Mizzet, Visionary
+1 Overlord of the Hauntwoods
+2 Saheeli, the Sun's Brilliance
+1 Shaman of the Great Hunt
+2 Tablet of Discovery
+2 The Royal Scions
+2 Way of the Pyromancer
+3 Weary Prisoner
+3 Forest
+4 Frontier Bivouac
+3 Island
+4 Ketria Triome
+6 Mountain
+4 Shivan Reef
+2 Sulfur Falls

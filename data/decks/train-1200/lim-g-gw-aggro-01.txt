@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-gw-aggro-01
+# archetype: limited_aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aeolipile
+1 Agent of Atlas
+2 Aggressive Urge
+1 Alpine Watchdog
+2 Artisan's Sorrow
+1 Ascendant Packleader
+1 Baffling End
+1 Branchsnap Lorian
+2 Celestial Unicorn
+1 Darling of the Masses
+1 Defiant Elf
+1 Generous Gift
+2 Ghalta and Mavren
+1 Guardian of Ghirapur
+1 Guardian of Pilgrims
+1 Joined Researchers
+1 Kazandu Nectarpot
+1 Loam Larva
+1 Lumaret's Favor
+1 Miriam, Herd Whisperer
+1 Monument to Endurance
+1 Selfless Samurai
+1 Shattered Acolyte
+2 Sparkhunter Masticore
+2 Sun Sentinel
+1 Take Vengeance
+2 Twinblade Paladin
+1 Untamed Kavu
+1 Vengeful Townsfolk
+1 Veteran Beastrider
+8 Forest
+2 Grove of the Guardian
+2 Horizon Canopy
+1 Overgrown Farmland
+10 Plains

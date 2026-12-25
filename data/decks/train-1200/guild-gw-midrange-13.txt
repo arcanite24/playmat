@@ -1,0 +1,26 @@
+# name: Train1200 guild-gw-midrange-13
+# archetype: midrange
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Angelic Ascension
+2 Champions from Beyond
+2 Defiler of Vigor
+2 Deicide
+2 Fungal Plots
+1 Goblin Boom Keg
+3 Jazal Goldmane
+3 Kazandu Mammoth
+2 Loam Dryad
+3 Naturalize
+2 Resolute Watchdog
+1 Surrak, Elusive Hunter
+2 Thrashing Brontodon
+2 Vaultborn Tyrant
+4 Vitu-Ghazi Guildmage
+3 Volatile Rig
+1 Wylie Duke, Atiin Hero
+4 Etched Cornfield
+9 Forest
+2 Grove of the Guardian
+4 Horizon Canopy
+4 Plains

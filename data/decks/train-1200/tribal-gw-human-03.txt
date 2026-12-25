@@ -1,0 +1,25 @@
+# name: Train1200 tribal-gw-human-03
+# archetype: tribal (Human)
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Banisher Priest
+2 Captain America, Skybound
+2 Crowd of True Believers
+1 Crumb and Get It
+2 Harsh Annotation
+3 Hyrax Tower Scout
+1 Kyoshi Warriors
+3 Prosperity Tycoon
+1 Puresteel Paladin
+1 Relic Vial
+1 Repurposed Enforcer
+4 Spectacular Spider-Man
+4 Steward of Solidarity
+3 Syr Faren, the Hengehammer
+2 Tenth District Guard
+4 The Boulder, Ready to Rumble
+4 Canopy Vista
+2 Forest
+4 Horizon Canopy
+2 Overgrown Farmland
+11 Plains

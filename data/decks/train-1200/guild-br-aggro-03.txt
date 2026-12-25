@@ -1,0 +1,25 @@
+# name: Train1200 guild-br-aggro-03
+# archetype: aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Akki Ronin
+4 Akul the Unrepentant
+2 Ancestors' Aid
+1 Ancestral Anger
+2 Chandra, Novice Pyromancer
+2 Echo of Dusk
+3 Giant Cindermaw
+2 Goblin Picker
+3 Masked Meower
+1 Plasma Cascade
+3 Reality Hemorrhage
+2 Searing Spear
+2 Tokka & Rahzar, Terrible Twos
+4 Vicious Conquistador
+2 Wild Slash
+2 Zoyowa Lava-Tongue
+4 Dragonskull Summit
+4 Haunted Ridge
+9 Mountain
+2 Smoldering Marsh
+2 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 guild-wu-midrange-12
+# archetype: midrange
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Arrester's Admonition
+4 Containment Priest
+3 Heliod, God of the Sun
+3 Hullbreaker Horror
+1 Informed Inkwright
+3 Jace, Cunning Castaway
+1 Jace, Memory Adept
+4 Linden, the Steadfast Queen
+1 Nadaar, Selfless Paladin
+3 Outlaw Medic
+2 Spell Queller
+1 Sphinx of Magosi
+4 Test of Priorities
+1 The Filigree Sylex
+2 Traxos, Scourge of Kroog
+4 Cloudcrest Lake
+2 Deserted Beach
+7 Island
+7 Plains
+4 Seachrome Coast

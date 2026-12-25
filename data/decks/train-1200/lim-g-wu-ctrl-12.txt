@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-wu-ctrl-12
+# archetype: limited_ctrl
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Baneslayer Angel
+1 Black Panther, Claws of Bast
+1 Claim Jumper
+1 Condescend
+2 Cruel Witness
+1 Devastating Mastery
+2 Emeritus of Ideation
+1 Geyser Leaper
+1 Gideon's Battle Cry
+2 Gran-Gran
+1 Invasive Surgery
+1 Kykar, Zephyr Awakener
+1 Magnificent End
+1 Mon Calamari Cruiser
+2 Murdock's Crusade
+2 Nyxborn Courser
+1 Ojutai, Soul of Winter
+1 Ori, Keeper of Songs
+1 Ormos, Archive Keeper
+1 Pillar of War
+2 Sanctify
+2 Savannah Sage
+1 Sea-Dasher Octopus
+1 Silkwrap
+1 Stern Lesson
+1 Vexing Drone
+1 Whoosh!
+2 Glacial Fortress
+8 Island
+12 Plains
+2 Prairie Stream
+1 Seachrome Coast

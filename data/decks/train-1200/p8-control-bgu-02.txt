@@ -1,0 +1,26 @@
+# name: Train1200 p8-control-bgu-02
+# archetype: hard_control
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Blessed Reincarnation
+1 Bloodletter Quill
+2 Circular Logic
+2 Director Krennic
+1 Go-Shintai of Hidden Cruelty
+1 Lifecraft Cavalry
+1 Ojutai Interceptor
+4 Quandrix Command
+1 Saw It Coming
+2 Sidisi, Brood Tyrant
+4 Silumgar Assassin
+2 Stalactite Stalker
+2 Sundering Archaic
+3 Tam's Resistance
+4 Villainous Wrath
+4 Darkslick Shores
+4 Forest
+2 Island
+2 Murky Sewer
+4 Shipwreck Marsh
+6 Swamp
+4 Zagoth Triome

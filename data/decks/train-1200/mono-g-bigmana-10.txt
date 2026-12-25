@@ -1,0 +1,20 @@
+# name: Train1200 mono-g-bigmana-10
+# archetype: bigmana
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agonasaur Rex
+4 Bejeweled Warg
+4 Elder Gargaroth
+3 Fear of Exposure
+3 Groundchuck & Dirtbag
+2 Herd Heirloom
+3 Jewel Thief
+1 Khalni Ambush
+2 Meteorite
+1 Pawpatch Formation
+2 Prizefight
+3 Professional Wrestler
+1 Sagittars' Volley
+2 Weather Maker
+2 Wrenn and Realmbreaker
+26 Forest

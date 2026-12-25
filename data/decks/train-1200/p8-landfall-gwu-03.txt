@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-gwu-03
+# archetype: landfall
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Chains of Custody
+4 Cloud Pirates
+4 Daring Archaeologist
+4 Dorothea, Vengeful Victim
+4 Druid of the Cowl
+1 Exclusion Mage
+3 Okoye, Dora Milaje Leader
+3 Patron of the Valiant
+1 Pearl of Wisdom
+2 Roalesk, Apex Hybrid
+3 Sandsteppe Outcast
+2 Selesnya Locket
+3 Shoot Down
+4 Abandoned Campground
+2 Adarkar Wastes
+4 Deserted Beach
+5 Forest
+4 Fortified Beachhead
+1 Island
+2 Plains
+3 Promising Vein

@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-urw-ctrl-06
+# archetype: brawl_ctrl
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adult Gold Dragon
+1 Arcanis the Omnipotent
+1 Blessed Reincarnation
+1 Bloodpyre Elemental
+1 Boggart Brute
+1 Bring the Ending
+1 Castle Raptors
+1 Chaos Charm
+1 Cloud Sprite
+1 Defabricate
+1 Dewdrop Spy
+1 Disenchant
+1 Encounter the Unknown
+1 Essence Capture
+1 Fire Prophecy
+1 Furnace Skullbomb
+1 Goblin Racketeer
+1 Jace's Triumph
+1 Jeskai Shrinekeeper
+1 Kargan Warleader
+1 Nahiri's Warcrafting
+1 Nyxborn Rollicker
+1 Pinecone Strike
+1 Pull from Tomorrow
+1 Reckless Rage
+1 Sage of Lat-Nam
+1 Saiba Trespassers
+1 Seismic Rupture
+1 Shocker, Unshakable
+1 Splatter Technique
+1 Sun-Blessed Guardian
+1 Supreme Will
+1 Treasure Keeper
+1 Valley Floodcaller
+1 Veteran Guardmouse
+1 Caldera Lake
+5 Island
+1 Molten Tributary
+4 Mountain
+1 Mystic Monastery
+1 Peculiar Lighthouse
+3 Plains
+1 Raugrin Triome
+1 Restless Spire
+1 Shivan Reef
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sulfur Falls
+1 TCRI Building
+1 Volatile Fjord
+1 Wandering Fumarole

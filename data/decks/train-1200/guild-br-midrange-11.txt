@@ -1,0 +1,23 @@
+# name: Train1200 guild-br-midrange-11
+# archetype: midrange
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bold Impaler
+3 Chandra, Torch of Defiance
+3 Curse-Marred Demon
+4 Ember Beast
+2 Endrider Catalyzer
+2 Ozai, the Phoenix King
+2 Rile
+3 Shadow Urchin
+2 Shake the Foundations
+4 Shrapnel Blast
+2 Smaug, Wicked Worm
+2 Stingerback Terror
+3 Vial Smasher, Gleeful Grenadier
+1 Weaponize the Monsters
+2 Cinder Marsh
+4 Dragonskull Summit
+4 Haunted Ridge
+12 Mountain
+2 Swamp

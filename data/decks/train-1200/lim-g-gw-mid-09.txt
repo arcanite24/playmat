@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-gw-mid-09
+# archetype: limited_mid
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerith, Last Ancient
+2 Arashi, the Sky Asunder
+1 Archers of Qarsi
+1 Benalish Knight
+1 Bugenhagen, Wise Elder
+1 Carven Caryatid
+1 Consul's Shieldguard
+1 Decoction Module
+1 Devout Decree
+1 Finneas, Ace Archer
+2 G'raha Tia
+1 Galactic Wayfarer
+2 Goblin Firebomb
+1 High-Flying Ace
+1 Jukai Naturalist
+2 Kitesail Cleric
+1 Lay Down Arms
+1 Leonin Surveyor
+1 Master Trinketeer
+1 Might of the Masses
+1 Patient Naturalist
+1 Pollen-Shield Hare
+2 Resolute Watchdog
+1 Saru, Unthreatened
+1 Silverback Elder
+2 Soul of Zendikar
+1 Survive the Night
+1 Tenacious Hunter
+1 Tenth District Veteran
+1 Wandermare
+2 Brushland
+1 Etched Cornfield
+11 Forest
+2 Horizon Canopy
+8 Plains

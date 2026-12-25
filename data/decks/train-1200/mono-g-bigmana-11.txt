@@ -1,0 +1,20 @@
+# name: Train1200 mono-g-bigmana-11
+# archetype: bigmana
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Become the Avalanche
+2 Bramble Familiar
+2 Chromatic Sphere
+2 Giant's Boulder
+2 Hulking Raptor
+1 Karametra's Favor
+4 Lurking Roper
+2 Pack Guardian
+2 Scale the Heights
+4 Summon: Titan
+2 Tender Wildguide
+3 Terra Stomper
+2 Warden of the Woods
+2 Wrenn and Realmbreaker
+3 You Find a Cursed Idol
+26 Forest

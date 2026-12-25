@@ -1,0 +1,23 @@
+# name: Train1200 guild-wu-bigmana-17
+# archetype: bigmana
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archangel of Tithes
+1 Azorius Locket
+2 Chandra, Chill of Compliance
+2 Clarion Spirit
+1 Collective Effort
+4 Contested Game Ball
+3 Guardians of Oboro
+3 Isperia, Supreme Judge
+2 Leonin Surveyor
+4 Linvala, the Preserver
+3 Mite Overseer
+2 Ojer Taq, Deepest Foundation
+1 Sink into Stupor
+4 Teferi, Hero of Dominaria
+4 Adarkar Wastes
+2 Cloudcrest Lake
+4 Glacial Fortress
+2 Island
+14 Plains

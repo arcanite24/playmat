@@ -1,0 +1,40 @@
+# name: Train1200 lim-t-rgw-ctrl-05
+# archetype: limited_ctrl
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aang, A Lot to Learn
+1 Afterlife
+1 Agrus Kos, Spirit of Justice
+1 Avacyn's Pilgrim
+1 Beast in Show
+1 Boil
+2 Cadira, Caller of the Small
+1 Chivalric Alliance
+1 Cori Mountain Stalwart
+1 Crested Herdcaller
+1 Fiery Impulse
+2 Hero of the Nyxborn
+1 Howling Giant
+1 Huatli, Radiant Champion
+1 Incandescent Aria
+1 Matzalantli, the Great Door
+1 Mtenda Herder
+2 Nori, Teller of Tales
+1 Pacesetter Paragon
+1 Ravager Wurm
+1 Shock Brigade
+2 Sigarda, Font of Blessings
+1 Springsage Ritual
+1 Starfall
+1 Svella, Ice Shaper
+1 Swift Kick
+2 Una Chin-Riley, Number One
+2 Unforgiving Aim
+1 Voja, Jaws of the Conclave
+2 Canopy Vista
+5 Forest
+2 Grove of the Guardian
+9 Mountain
+3 Plains
+2 Razorverge Thicket
+2 Vigorbloom Annex

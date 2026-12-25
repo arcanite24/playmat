@@ -1,0 +1,23 @@
+# name: Train1200 p8-vehicles-br-03
+# archetype: vehicles
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Battered Golem
+3 Blacklance Paragon
+2 Cavalier of Night
+4 Fireblade Artist
+2 Heart-Piercer Bow
+1 Lava Spike
+4 Liliana's Scrounger
+1 Liliana's Standard Bearer
+4 Makeshift Munitions
+3 Phantom Train
+4 Skemfar Avenger
+2 Surgehacker Mech
+2 Thresher Lizard
+2 Tundra Tank
+4 Blackcleave Cliffs
+4 Dragonskull Summit
+2 Mountain
+2 Sulfurous Springs
+11 Swamp

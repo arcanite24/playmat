@@ -1,0 +1,26 @@
+# name: Train1200 p8-angels-wbg-02
+# archetype: tribal_big (Angel)
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Anafenza, the Foremost
+2 Angel of Mercy
+1 Armageddon
+4 Felidar Sovereign
+3 Gutterbones
+1 Opaline Unicorn
+2 Ratadrabik of Urborg
+2 Ravenous Chupacabra
+2 Resourceful Return
+2 Sage of the Skies
+2 Subjugator Angel
+4 Sunmane Pegasus
+4 Suspension Field
+3 Valentin, Dean of the Vein
+1 Wispdrinker Vampire
+4 Caves of Koilos
+2 Forest
+2 Great Arashin City
+4 Neglected Manor
+7 Plains
+4 Shattered Sanctum
+2 Swamp

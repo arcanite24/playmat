@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-r-mid-02
+# archetype: brawl_mid
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Boulderfoot
+1 Akoum Stonewaker
+1 Anje's Ravager
+1 Barrage Tyrant
+1 Belligerent Guest
+1 Bonded Construct
+1 Chaos Terminator Lord
+1 Cobblebrute
+1 Dahar Master
+1 Dark-Dweller Oracle
+1 Defiler of Instinct
+1 Desert Cerodon
+1 Fiery Temper
+1 Firedrinker Satyr
+1 Garrison Excavator
+1 Goro-Goro, Disciple of Ryusei
+1 Harsh Mentor
+1 Impractical Joke
+1 Key to the Side-Door
+1 Lunatic Pandora
+1 Magmatic Sprinter
+1 Marauding Mako
+1 Onakke Ogre
+1 Ordeal of Purphoros
+1 Ragefire Hellkite
+1 Raging Goblinoids
+1 Ravenous Giant
+1 Razorkin Hordecaller
+1 Sarkhan's Whelp
+1 Shrapnel Blast
+1 Smoldering Egg
+1 Sulfur Elemental
+1 Trading Post
+1 Wildfire Howl
+1 Yavimaya Steelcrusher
+1 Zookeeper Mechan
+24 Mountain

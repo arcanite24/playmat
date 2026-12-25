@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-gw-ctrl-11
+# archetype: limited_ctrl
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ageless Guardian
+2 Angelic Ascension
+1 Angelic Sleuth
+2 Archangel of Tithes
+1 Armored Wolf-Rider
+1 Atraxi Warden
+1 Bamboo Grove Archer
+2 Blunt the Assault
+1 Colossapede
+2 Consign to Dust
+1 Curious Altisaur
+1 Cut Short
+1 Defiant Survivor
+1 Extraction Specialist
+1 Fate of the Sun-Cryst
+1 Fecund Greenshell
+2 Flourishing Hunter
+1 Flumph
+1 Gisela, the Broken Blade
+1 Light of the Legion
+2 Llanowar Loamspeaker
+1 Oltec Matterweaver
+1 Owlin Historian
+2 Pride Sovereign
+1 Prismite
+1 Summon: Fat Chocobo
+1 Thror's Map
+1 Titanic Brawl
+1 Brushland
+9 Forest
+2 Grove of the Guardian
+2 Overgrown Farmland
+11 Plains

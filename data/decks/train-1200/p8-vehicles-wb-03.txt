@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-wb-03
+# archetype: vehicles
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Benalish Sleeper
+1 Charred Graverobber
+1 Circle of Power
+4 Despoiler of Souls
+2 Eerie Soultender
+2 Fracture
+4 Grim Wanderer
+4 Mobile Homestead
+3 Mukotai Soulripper
+2 Necropanther
+4 Qutrub Forayer
+3 Retched Wretch
+3 Ruthless Knave
+1 Sephiroth, Fabled SOLDIER
+2 Syr Ginger, the Meal Ender
+2 Concealed Courtyard
+4 Great Arashin City
+2 Plains
+4 Shattered Sanctum
+11 Swamp

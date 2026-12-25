@@ -1,0 +1,24 @@
+# name: Train1200 p8-landfall-bg-02
+# archetype: landfall
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Boggart Trawler
+2 Desperate Castaways
+3 Drana, the Last Bloodchief
+2 Epicure of Blood
+2 Narnam Cobra
+4 Nissa of Shadowed Boughs
+3 Reaver Ambush
+2 Retreat to Hagra
+4 Squirrelanoids
+4 Syphon Sliver
+1 Transmogrant's Crown
+3 Treasure Dredger
+2 Vayne's Treachery
+1 Wrenn and Realmbreaker
+4 Bayou
+2 Forest
+2 Strangled Cemetery
+9 Swamp
+4 Vibrant Cityscape
+4 Woodland Cemetery

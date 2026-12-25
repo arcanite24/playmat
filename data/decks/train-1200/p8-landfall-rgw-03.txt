@@ -1,0 +1,29 @@
+# name: Train1200 p8-landfall-rgw-03
+# archetype: landfall
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Airbending Lesson
+2 Belligerent Whiptail
+3 Boros Keyrune
+3 Dain, Lord of the Iron Hills
+2 Dori, Bearer of Friends
+1 Furnace Reins
+2 Gearsmith Guardian
+1 Inferno Fist
+2 Justiciar's Portal
+2 Legion Extruder
+1 Oketra's Avenger
+2 Pah-Wraith
+2 Reckless Reveler
+4 Resolute Survivors
+1 Sentinel of the Eternal Watch
+2 Stone Docent
+4 Summit Prowler
+4 Clifftop Retreat
+4 Dedicated Commons
+1 Forest
+5 Mountain
+1 Plains
+4 Promising Vein
+4 Raucous Carnival
+2 Sundown Pass

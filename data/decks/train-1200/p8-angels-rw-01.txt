@@ -1,0 +1,24 @@
+# name: Train1200 p8-angels-rw-01
+# archetype: tribal_big (Angel)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Angel of the Dawn
+1 Angel of the God-Pharaoh
+2 Aurelia, Exemplar of Justice
+2 Aurelia, the Warleader
+1 Chandra's Revolution
+3 Exhibition Magician
+1 Explosive Getaway
+4 Giott, King of the Dwarves
+3 Jaya's Firenado
+4 Joshua, Phoenix's Dominant
+2 Lava Coil
+2 Prairie Dog
+3 Resolute Archangel
+4 Startled Relic Sloth
+1 Tibalt, Rakish Instigator
+4 Battlefield Forge
+4 Inspiring Vantage
+7 Mountain
+8 Plains
+2 Sacred Foundry

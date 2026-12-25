@@ -1,0 +1,24 @@
+# name: Train1200 tri-rgw-control-11
+# archetype: control
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Black Panther, Most Dangerous
+4 Close Quarters
+2 Dragon's Eye Sentry
+3 Dreadmaw's Ire
+3 Fear of Exposure
+4 Hungry Flames
+2 Incinerator of the Guilty
+2 Mary Jane Watson
+2 Pinecone Strike
+3 Raze the Effigy
+3 Scale Blessing
+3 Sigarda, Heron's Grace
+2 Sram, Senior Edificer
+4 Clifftop Retreat
+4 Dedicated Commons
+4 Forest
+5 Mountain
+2 Plains
+4 Sunbaked Canyon
+2 Sundown Pass

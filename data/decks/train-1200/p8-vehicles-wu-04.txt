@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-wu-04
+# archetype: vehicles
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Astelli Reclaimer
+1 Blasting Station
+2 Chrome Prowler
+4 Cobbled Lancer
+1 Fear of Falling
+2 Futurist Sentinel
+3 Gadwick, the Wizened
+4 Lavabrink Venturer
+2 Loch Mare
+1 Midnight Mangler
+2 Shepherd of the Flock
+2 Soothsayer Adept
+3 Soul Separator
+3 Temporal Machinations
+1 Tezzeret, Artifice Master
+4 Thopter Fabricator
+4 Abandoned Campground
+4 Deserted Beach
+2 Fortified Beachhead
+11 Island
+2 Plains

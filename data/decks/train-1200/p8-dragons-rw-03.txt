@@ -1,0 +1,23 @@
+# name: Train1200 p8-dragons-rw-03
+# archetype: tribal_big (Dragon)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ajani, Nacatl Pariah
+1 Anaba Shaman
+3 Buy Your Silence
+1 Demanding Dragon
+4 Dragonback Lancer
+3 Dragonstorm Globe
+4 Goldspan Dragon
+3 Makindi Patrol
+4 Pack Leader
+3 Salvation Swan
+1 Seismic Rupture
+3 Spawn of Thraxes
+1 Stoke the Flames
+2 Study Break
+4 Battlefield Forge
+8 Mountain
+7 Plains
+2 Sunbaked Canyon
+4 Sundown Pass

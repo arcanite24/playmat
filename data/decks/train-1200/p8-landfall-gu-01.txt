@@ -1,0 +1,23 @@
+# name: Train1200 p8-landfall-gu-01
+# archetype: landfall
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aven Fisher
+2 Bull Aurochs
+4 Eidolon of Blossoms
+3 Fogwalker
+2 Hermitic Herbalist
+2 Just the Wind
+1 Kiora, the Crashing Wave
+3 Planar Incision
+3 Primal Druid
+4 Simic Cluestone
+4 Thranduil, Sindarin Liege
+3 Urban Evolution
+2 Zendikar's Roil
+4 Botanical Sanctum
+8 Forest
+3 Island
+2 Transformative Commons
+4 Unexplored Territory
+4 Yavimaya Coast

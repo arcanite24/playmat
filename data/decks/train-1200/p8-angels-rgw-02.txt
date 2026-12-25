@@ -1,0 +1,27 @@
+# name: Train1200 p8-angels-rgw-02
+# archetype: tribal_big (Angel)
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ajani, Nacatl Pariah
+1 Ambitious Farmhand
+2 Angel of Sanctions
+3 Avacyn, Guardian Angel
+3 Aya of Alexandria
+2 Electric Revelation
+3 Feline Sovereign
+1 Flame Sweep
+1 Herald of the Host
+2 Hurloon Battle Hymn
+1 Kor Bladewhirl
+2 Quicksmith Rebel
+4 Seraph of the Suns
+1 Tectonic Hazard
+3 Three Tree Rootweaver
+4 Wojek Investigator
+4 Clifftop Retreat
+2 Forest
+4 Inspiring Vantage
+2 Mountain
+7 Plains
+4 Raucous Carnival
+2 Sundown Pass

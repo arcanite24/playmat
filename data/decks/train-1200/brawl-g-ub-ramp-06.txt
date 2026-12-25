@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-ub-ramp-06
+# archetype: brawl_ramp
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bala Ged Scorpion
+1 Barrels of Blasting Jelly
+1 Beyeen Veil
+1 Blood Pet
+1 Bloodghast
+1 Body Count
+1 Boneyard Desecrator
+1 Bumbleflower's Sharepot
+1 Carrier Thrall
+1 Carrion Imp
+1 Caustic Crawler
+1 Compleated Huntmaster
+1 Darkwater Egg
+1 Demon of Catastrophes
+1 Drainpipe Vermin
+1 Dreamtail Heron
+1 Geyserfield Stalker
+1 Gilt-Leaf Winnower
+1 Gorging Vulture
+1 Greedy Freebooter
+1 Guardian of Tazeem
+1 Hagra Mauling
+1 Harvester of Misery
+1 Jwari Disruption
+1 Mage Hunters' Onslaught
+1 Mechan Assembler
+1 Meteorite
+1 Sephiroth, Fabled SOLDIER
+1 Sheoldred's Headcleaver
+1 Skaab Goliath
+1 Skyclave Shade
+1 Starting Column
+1 Sure-Footed Infiltrator
+1 Vulture, Scheming Scavenger
+1 Waste Not
+1 Contaminated Aquifer
+1 Darkslick Shores
+1 Drowned Catacomb
+1 Ice Tunnel
+2 Island
+1 Murky Sewer
+1 Riveteers Overlook
+1 Shipwreck Marsh
+1 Submerged Boneyard
+1 Sunken Hollow
+13 Swamp
+1 Underground River

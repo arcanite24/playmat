@@ -1,0 +1,38 @@
+# name: Train1200 lim-t-wbg-mid-03
+# archetype: limited_mid
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Airbender's Reversal
+1 Auriok Glaivemaster
+1 Bitterbow Sharpshooters
+2 Blazing Hope
+1 Blood-Cursed Knight
+1 Bloodletter of Aclazotz
+1 Catacomb Crocodile
+1 Daru Mender
+1 Dauntless Onslaught
+2 Discerning Financier
+1 Dreaded Bat-Cloud
+1 Emiel the Blessed
+1 Final Payment
+2 Glissa, Herald of Predation
+2 Hired Poisoner
+1 Leonin of the Lost Pride
+1 Llanowar Visionary
+2 Lolth, Spider Queen
+2 Namazu Trader
+1 Neighborhood Guardian
+2 Prideful Feastling
+1 Reclusive Taxidermist
+1 Riveteers Decoy
+1 Satsuki, the Living Lore
+1 Siege Rhino
+1 Swift Justice
+2 Unforgiving One
+2 Caves of Koilos
+2 Concealed Courtyard
+6 Forest
+2 Great Arashin City
+2 Meticulous Commons
+5 Plains
+5 Swamp

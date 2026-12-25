@@ -1,0 +1,27 @@
+# name: Train1200 p8-vehicles-rg-05
+# archetype: vehicles
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anje's Ravager
+3 Belligerent Yearling
+2 Bonebreaker Giant
+2 Careening Mine Cart
+3 Casey Jones, Jury-Rig Justiciar
+2 Dismissive Pyromancer
+2 Frenzied Raptor
+1 Irascible Wolverine
+3 Krenko, Baron of Tin Street
+2 Molten Birth
+3 Ordeal of Purphoros
+2 Roc Hunter
+1 Satyr Rambler
+3 The Regalia
+1 Tweeze
+3 Ty Lee, Artful Acrobat
+1 Valakut Invoker
+2 War Balloon
+4 Bleeding Woods
+4 Copperline Gorge
+2 Forest
+2 Karplusan Forest
+11 Mountain

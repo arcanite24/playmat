@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-rg-mid-09
+# archetype: limited_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aggressive Mammoth
+1 Anep, Vizier of Hazoret
+2 Arbor Colossus
+1 Bloodhaze Wolverine
+1 Bloom Hulk
+1 Bristlepack Sentry
+2 Cantankerous Captain
+1 Cliffrunner Behemoth
+1 Colossodon Yearling
+2 Consuming Sinkhole
+1 Curator Beastie
+1 Destructive Digger
+1 Dwarven Forge-Chanter
+1 Earthshaker Khenra
+1 Electric Revelation
+2 Fierce Witchstalker
+1 Keral Keep Disciples
+1 Might of the Masses
+1 Might of the Old Ways
+2 Mongoose Lizard
+1 Nessian Courser
+1 Noggle Robber
+2 Pestilent Wolf
+2 Rampart Smasher
+1 Rust Harvester
+1 Tyrant of Valakut
+1 Undergrowth Leopard
+1 Wandertale Mentor
+1 Wizard's Lightning
+2 Bleeding Woods
+2 Cinder Glade
+11 Forest
+8 Mountain
+1 Rockfall Vale

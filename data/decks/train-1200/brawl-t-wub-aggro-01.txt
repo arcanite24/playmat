@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-wub-aggro-01
+# archetype: brawl_aggro
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alela, Artful Provocateur
+1 Anguished Unmaking
+1 Asylum Visitor
+1 Auriok Transfixer
+1 Azorius Arrester
+1 Basim Ibn Ishaq
+1 Bile-Vial Boggart
+1 Citizen V, Helmut Zemo
+1 Cloak of Feathers
+1 Curio Vendor
+1 Deanna Troi, Psychic Counsel
+1 Defacing Duskmage
+1 Dire Tactics
+1 Diregraf Horde
+1 Eliminate
+1 Enemy of Enlightenment
+1 Fell Stinger
+1 Foundry Hornet
+1 Hama Pashar, Ruin Seeker
+1 Labyrinth Guardian
+1 Lazav, Wearer of Faces
+1 Loch Mare
+1 Mistfire Adept
+1 Phalanx Vanguard
+1 Pious Wayfarer
+1 Queza, Augur of Agonies
+1 Resolute Strike
+1 Rona, Sheoldred's Faithful
+1 Shadewing Laureate
+1 Soulreaper of Mogis
+1 Stoneforge Acolyte
+1 Tar Snare
+1 Tomik, Wielder of Law
+1 Venerated Stormsinger
+1 Wind Drake
+1 Wretched Doll
+1 Arcane Sanctum
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Darkslick Shores
+1 Drowned Catacomb
+1 Great Arashin City
+3 Island
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+3 Plains
+1 Raffine's Tower
+1 Shattered Sanctum
+1 Shipwreck Marsh
+1 Sunken Hollow
+5 Swamp

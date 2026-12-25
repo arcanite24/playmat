@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-rgw-01
+# archetype: landfall
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Appa, Loyal Sky Bison
+4 Barrage of Expendables
+1 Blade Instructor
+2 Boros Signet
+1 Chivalric Alliance
+1 Compleat Devotion
+4 Dawnbringer Cleric
+1 Invoke the Divine
+2 Meddling Youths
+4 Solemn Recruit
+4 Spiked Pit Trap
+4 Venerable Warsinger
+4 Wanderbrine Trapper
+4 Battlefield Forge
+4 Brokers Hideout
+2 Clifftop Retreat
+4 Dalkovan Encampment
+1 Forest
+2 Mountain
+4 Plains
+4 Sundown Pass

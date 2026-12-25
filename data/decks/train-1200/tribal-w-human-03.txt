@@ -1,0 +1,20 @@
+# name: Train1200 tribal-w-human-03
+# archetype: tribal (Human)
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Astral Steel
+2 Captain America, Liberator
+4 Champion of the Parish
+1 Dynavolt Tower
+2 Giant Killer
+3 Mardu Woe-Reaper
+4 Norika Yamazaki, the Poet
+2 Resistance Squad
+2 Ritual Guardian
+3 Savior of the Sleeping
+1 South Pole Voyager
+3 Sunstar Expansionist
+3 Swordsworn Cavalier
+4 Trueheart Duelist
+2 Venerable Knight
+22 Plains

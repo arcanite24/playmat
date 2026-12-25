@@ -1,0 +1,31 @@
+[
+  {
+    "id": "full-art",
+    "wave": 1,
+    "archived": true
+  },
+  {
+    "id": "commander-vault",
+    "wave": 2,
+    "archived": true
+  },
+  {
+    "id": "planar-horizons",
+    "wave": 3,
+    "archived": true
+  },
+  {
+    "id": "tabletop-atelier",
+    "wave": 4,
+    "archived": true
+  },
+  {
+    "id": "legends-showcase",
+    "wave": 5,
+    "archived": true
+  },
+  {
+    "id": "atelier-press",
+    "wave": 6
+  }
+]

@@ -1,0 +1,34 @@
+# name: Train1200 lim-g-ur-mid-09
+# archetype: limited_mid
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ambling Stormshell
+2 Aquamoeba
+1 Archwing Dragon
+1 Atemsis, All-Seeing
+1 Brazen Collector
+1 Cogwork Wrestler
+2 Deep-Slumber Titan
+1 Dual Shot
+1 Flame Spill
+2 Gila Courser
+2 Goblin Chainwhirler
+2 Khenra Scrapper
+2 Lava Coil
+1 Mouser Mark III
+2 Oreplate Pangolin
+2 Ovika, Enigma Goliath
+2 Oxidda Finisher
+1 Quicksmith Genius
+1 Red Death, Shipwrecker
+1 Regathan Firecat
+1 Sarkhan's Dragonfire
+2 Silvergill Peddler
+2 Stolen Vitality
+1 Storm Caller
+1 Unblinking Observer
+3 Island
+16 Mountain
+1 Peculiar Lighthouse
+2 Shivan Reef
+2 Spirebluff Canal

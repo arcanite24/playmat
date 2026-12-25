@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-wub-06
+# archetype: hard_control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Admiral's Order
+2 Bloodchief's Thirst
+2 Celestial Regulator
+4 Crumbling Ashes
+2 Deny the Divine
+2 Diregraf Horde
+3 Henrika Domnathi
+4 Mindstatic
+2 Patient Instructor
+3 Soul Enervation
+2 Spider-Woman, Stunning Savior
+1 Starfall Invocation
+3 Summon: Primal Odin
+3 Time Wipe
+4 Arcane Sanctum
+4 Drowned Catacomb
+2 Island
+3 Plains
+4 Raffine's Tower
+2 Sunken Hollow
+7 Swamp

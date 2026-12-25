@@ -1,0 +1,25 @@
+# name: Train1200 p8-ramp-gu-10
+# archetype: bigmana_ramp
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alirios, Enraptured
+2 Burdened Aerialist
+1 Buzz Bots
+4 Chandra, Chill of Compliance
+4 Colossal Skyturtle
+2 Hadana's Climb
+2 Mm'menon, the Right Hand
+2 Nylea's Forerunner
+1 Scampering Surveyor
+2 Search for Azcanta
+1 Serum Snare
+3 Thassa's Oracle
+2 Unexpected Assistance
+1 Winged Portent
+2 Yargle, Goliath of Otaria
+3 Zulaport Duelist
+4 Dreamroot Cascade
+2 Forest
+14 Island
+2 Transformative Commons
+4 Yavimaya Coast

@@ -1,0 +1,24 @@
+# name: Train1200 tri-bgu-midrange-08
+# archetype: midrange
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ahriman
+3 Applied Biomancy
+2 Faerie Formation
+1 Gonti's Machinations
+2 Kaito, Bane of Nightmares
+2 Lord of the Forsaken
+4 Pain Seer
+4 Roadside Blowout
+4 Skycoach Conductor
+2 Venus, Torn Between Worlds
+4 Wanted Scoundrels
+2 Wickerfolk Thresher
+4 Zegana, Utopian Speaker
+4 Darkslick Shores
+2 Drowned Catacomb
+6 Forest
+2 Island
+4 Shipwreck Marsh
+4 Sunken Hollow
+2 Swamp

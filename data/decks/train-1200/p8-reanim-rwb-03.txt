@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-rwb-03
+# archetype: reanimator
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ashen Firebeast
+1 Balefire Dragon
+3 Cleric Class
+3 Emptiness
+4 Eriette of the Charmed Apple
+2 Expressive Firedancer
+2 Festerleech
+2 Hardened Tactician
+4 Matzalantli, the Great Door
+3 Miasma Demon
+3 Molten Collapse
+1 Scarlet Spider, Kaine
+2 Silverclad Ferocidons
+1 Solar Blaze
+2 Tymaret Calls the Dead
+4 Cinder Marsh
+2 Mountain
+4 Nomad Outpost
+4 Plains
+2 Savai Triome
+4 Smoldering Marsh
+5 Swamp

@@ -1,0 +1,20 @@
+# name: Train1200 p8-landfall-g-02
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Canopy Spider
+4 Case of the Locked Hothouse
+4 Dissenter's Deliverance
+2 Eumidian Terrabotanist
+3 Eusocial Engineering
+1 Fade into Antiquity
+3 Ghirapur Orrery
+3 Prismatic Undercurrents
+1 Scale the Heights
+2 Sidequest: Raise a Chocobo
+2 Tifa Lockhart
+4 Way of the Paradox
+1 Willow Geist
+2 Zendikar's Roil
+21 Forest
+4 Unexplored Territory

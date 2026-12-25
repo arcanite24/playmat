@@ -1,0 +1,24 @@
+# name: Train1200 p8-dragons-rg-01
+# archetype: tribal_big (Dragon)
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Armored Kincaller
+2 Bloomvine Regent
+1 Boiling Seas
+3 Caldera Pyremaw
+3 Chelonian Tackle
+1 Elvish Archdruid
+1 Fateful End
+3 Forge Devil
+3 Herdchaser Dragon
+4 Itzquinth, Firstborn of Gishath
+2 Regal Imperiosaur
+2 Risk Factor
+2 Shocking Sharpshooter
+2 Thicket Crasher
+2 Wartime Protestors
+4 Bleeding Woods
+9 Forest
+6 Mountain
+2 Rockfall Vale
+4 Rootbound Crag

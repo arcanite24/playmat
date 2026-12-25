@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-ur-ramp-06
+# archetype: brawl_ramp
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Hellkite
+1 Astonishing Spider-Man
+1 Atarka Pummeler
+1 Captain Michael Burnham
+1 Cornered Crook
+1 Crackling Triton
+1 Culmination of Studies
+1 Dirgur Island Dragon
+1 Embodiment of Fury
+1 Flamekin Gildweaver
+1 Fleet Swallower
+1 Galazeth Prismari
+1 Havoc Jester
+1 Izzet Keyrune
+1 Izzet Locket
+1 Makindi Sliderunner
+1 Manticore Eternal
+1 Oblivion Sower
+1 Pillar of War
+1 Pirate's Prize
+1 Planetary Patrol
+1 Purple Dragon Punks
+1 Reckless Air Strike
+1 Scion of Ugin
+1 Seize the Spoils
+1 Skirk Prospector
+1 Soulbright Seeker
+1 Sparktongue Dragon
+1 Splatter Technique
+1 The Misty Mountains Cold
+1 Tunneling Geopede
+1 Vance's Blasting Cannons
+1 Vestige of Emrakul
+1 Volcanic Upheaval
+1 Zog, Triceraton Castaway
+1 Andoria
+1 Frostboil Snarl
+2 Island
+1 Maestros Theater
+13 Mountain
+1 Peculiar Lighthouse
+1 Shivan Reef
+1 Spectacle Summit
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Volatile Fjord

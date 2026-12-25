@@ -1,0 +1,23 @@
+# name: Train1200 guild-gw-bigmana-16
+# archetype: bigmana
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Adept Watershaper
+3 Cloudthresher
+1 Collective Unconscious
+1 Frontier Siege
+2 Giant's Boulder
+2 Gleaming Splendor
+3 Jiang Yanggu, Wildcrafter
+2 Khalni Ambush
+3 Lasyd Prowler
+2 Meteorite
+3 Migratory Greathorn
+2 Soul of Zendikar
+4 Soul of the Harvest
+4 Unlucky Cabbage Merchant
+2 Etched Cornfield
+14 Forest
+2 Plains
+4 Razorverge Thicket
+4 Vigorbloom Annex

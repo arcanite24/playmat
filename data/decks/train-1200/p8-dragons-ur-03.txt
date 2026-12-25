@@ -1,0 +1,25 @@
+# name: Train1200 p8-dragons-ur-03
+# archetype: tribal_big (Dragon)
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alchemist's Greeting
+1 Bathe in Dragonfire
+4 Belltoll Dragon
+4 Cogwork Wrestler
+3 Dreamcaller Siren
+2 Frolicking Familiar
+3 Hoarding Dragon
+1 Hydraulic Helper
+3 Jaded Sell-Sword
+4 Loch Dragon
+2 Master of the Pearl Trident
+1 Reckless Handling
+2 Red Death, Shipwrecker
+1 Red Dragon
+1 Slagstorm
+2 Talion's Messenger
+10 Island
+5 Mountain
+4 Shivan Reef
+2 Stormcarved Coast
+4 Sulfur Falls

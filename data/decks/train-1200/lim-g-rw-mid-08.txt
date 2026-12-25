@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-rw-mid-08
+# archetype: limited_mid
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Altar's Light
+1 Angel of Retribution
+1 Argivian Avenger
+1 Bloodmad Vampire
+1 Bloodrock Cyclops
+2 Boros Charm
+1 Brion Stoutarm
+1 Bruse Tarl, Boorish Herder
+1 Burn Away
+2 Conduit Goblin
+1 Crimson Wisps
+1 Deicide
+1 Embermaw Hellion
+2 Form a Posse
+1 Haazda Officer
+1 Hall Monitor
+2 Heart-Piercer Manticore
+2 Horned Stoneseeker
+2 Ichorplate Golem
+1 Kari Zev, Skyship Raider
+1 Legion Guildmage
+1 Love Song of Night and Day
+1 Ornitharch
+1 Risona, Asari Commander
+1 Rubblebelt Braggart
+1 Scrawling Crawler
+1 Smaug the Magnificent
+1 Thresher Lizard
+2 Wojek Halberdiers
+2 Inspiring Vantage
+12 Mountain
+7 Plains
+1 Sunbaked Canyon
+2 Sundown Pass

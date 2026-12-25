@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-rgw-01
+# archetype: bigmana_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Angel of the Ruins
+4 Baylen, the Haymaker
+2 Blooming Blast
+2 Boros Cluestone
+3 Desperate Ritual
+2 Gideon's Memorial
+3 Gloin the Mighty
+4 Moorland Drifter
+3 Nova Hellkite
+1 Radiant Flames
+4 Relic Sloth
+2 Starfall
+1 Sticky Fingers
+4 Battlefield Forge
+4 Forest
+6 Mountain
+2 Plains
+4 Raucous Carnival
+4 Sacred Foundry
+2 Sundown Pass

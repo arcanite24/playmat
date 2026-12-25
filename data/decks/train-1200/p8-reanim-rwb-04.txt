@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-rwb-04
+# archetype: reanimator
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Alesha, Who Smiles at Death
+4 Ancient Hellkite
+1 Banewhip Punisher
+1 Cabal Patriarch
+3 Elite Headhunter
+2 Excoriate
+4 Highborn Vampire
+2 Honor the God-Pharaoh
+3 Kroxa and Kunoros
+1 Lithobraking
+3 Perpetual Timepiece
+3 Reluctant Role Model
+2 Tithe Drinker
+3 Twinmaw Stormbrood
+2 Haunted Ridge
+7 Mountain
+4 Nomad Outpost
+2 Plains
+4 Razortrap Gorge
+4 Savai Triome
+2 Swamp

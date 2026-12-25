@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-wb-04
+# archetype: vehicles
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Angelheart Protector
+1 Black Widow, Deadly Hunter
+2 Daggerfang Duo
+1 Etched Familiar
+2 Getaway Car
+4 Graf Reaver
+3 Graveyard Marshal
+1 Loxodon Line Breaker
+2 Oblivion Strike
+2 Reaping Willow
+2 Shredder, Unrelenting
+4 Spiteful Hexmage
+3 Spotcycle Scouter
+2 Tundra Tank
+2 Unfortunate Accident
+3 Watcher of the Wayside
+2 Caves of Koilos
+4 Meticulous Commons
+4 Neglected Manor
+2 Plains
+11 Swamp

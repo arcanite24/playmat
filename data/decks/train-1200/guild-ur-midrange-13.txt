@@ -1,0 +1,24 @@
+# name: Train1200 guild-ur-midrange-13
+# archetype: midrange
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Balduvian Horde
+2 Cathodion
+2 Dragonhawk, Fate's Tempest
+1 Firemind's Research
+3 Glitch Ghost Surveyor
+2 Heartfire
+1 Hungry Flames
+2 Katara, Bending Prodigy
+2 Lathliss, Dragon Queen
+2 Magma Jet
+4 Moat Piranhas
+4 Oin the Brave
+4 Ral, Izzet Viceroy
+2 Release the Gremlins
+3 Two-Headed Giant
+2 Island
+12 Mountain
+4 Peculiar Lighthouse
+2 Spirebluff Canal
+4 Sulfur Falls

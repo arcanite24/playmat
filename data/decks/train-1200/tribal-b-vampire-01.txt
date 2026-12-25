@@ -1,0 +1,21 @@
+# name: Train1200 tribal-b-vampire-01
+# archetype: tribal (Vampire)
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Cordial Vampire
+2 Desperate Bloodseeker
+1 High-Society Hunter
+3 Indulgent Aristocrat
+2 Kalastria Highborn
+3 Lightless Evangel
+1 Long Goodbye
+2 Markov Baron
+3 Qarsi Revenant
+2 Queen's Bay Paladin
+4 Rooftop Assassin
+3 Stromkirk Mentor
+1 Supernatural Stamina
+3 Thirsting Bloodlord
+3 Vampire Cutthroat
+1 Vicious Conquistador
+23 Swamp

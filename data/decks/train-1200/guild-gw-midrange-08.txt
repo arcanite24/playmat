@@ -1,0 +1,23 @@
+# name: Train1200 guild-gw-midrange-08
+# archetype: midrange
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherflux Reservoir
+2 Gargos, Vicious Watcher
+2 Ghalta and Mavren
+4 Hivespine Wolverine
+2 Humble the Brute
+2 Miriam, Herd Whisperer
+4 Murasa Rootgrazer
+2 Nissa, Vital Force
+2 Prehistoric Pet
+3 Ripjaw Raptor
+2 Selvala, Eager Trailblazer
+3 Teachings of the Kirin
+3 Veteran Beastrider
+4 Wildwood Patrol
+4 Brushland
+2 Canopy Vista
+12 Forest
+2 Plains
+4 Sunpetal Grove

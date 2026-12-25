@@ -1,0 +1,20 @@
+# name: Train1200 mono-w-gowide-04
+# archetype: gowide
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Battlefield Raptor
+3 Bishop of Wings
+2 Black Widow, Intel Expert
+1 Break the Spell
+3 Command Subadjunct
+2 Explosive Apparatus
+2 Gideon Blackblade
+3 Haliya, Guided by Light
+4 Heliod, God of the Sun
+2 Mortarpod
+1 Personify
+4 Strength of Arms
+4 Swooping Lookout
+3 Thunderous Orator
+2 Vanguard of Brimaz
+21 Plains

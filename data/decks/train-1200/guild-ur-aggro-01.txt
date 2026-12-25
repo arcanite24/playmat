@@ -1,0 +1,24 @@
+# name: Train1200 guild-ur-aggro-01
+# archetype: aggro
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Firemind's Research
+3 Frostbite Pyromental
+3 Hand That Feeds
+2 Hulking Bugbear
+4 Izzet Charm
+4 League Guildmage
+3 Lightning Stormkin
+4 Malcolm, the Eyes
+2 Nivix Guildmage
+1 Precise Strike
+4 Prismari Charm
+2 Skyswimmer Koi
+1 Slick Sequence
+3 Stormchaser Mage
+2 Sudden Breakthrough
+3 Island
+8 Mountain
+2 Spirebluff Canal
+4 Stormcarved Coast
+4 Sulfur Falls

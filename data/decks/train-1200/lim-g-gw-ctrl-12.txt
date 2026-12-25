@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-gw-ctrl-12
+# archetype: limited_ctrl
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abomination, Irradiated Brute
+1 Arashin Sovereign
+1 Brigid, Clachan's Heart
+1 Bristly Bill, Spine Sower
+1 Bygone Bishop
+1 Circle of Confinement
+1 Creeping Corrosion
+2 Crush Contraband
+1 Daydream
+1 Doomskar
+2 Doomskar Warrior
+1 Extruder
+1 Gaea's Courser
+1 Garruk's Horde
+1 Gigantosaurus
+1 Greater Tanuki
+1 Intrepid Outlander
+1 Kaheera, the Orphanguard
+1 Leaf Gilder
+1 Mistmeadow Council
+1 Nessian Wilds Ravager
+1 Novice Knight
+1 Owlbear
+2 Pulse of Murasa
+1 Ruric Thar, Magecrusher
+1 Sarulf's Packmate
+2 Savage Punch
+2 Silk, Web Weaver
+1 Sudden Strike
+1 Topplegeist
+2 Etched Cornfield
+16 Forest
+1 Overgrown Farmland
+4 Plains
+2 Vigorbloom Annex

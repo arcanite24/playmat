@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-bg-02
+# archetype: reanimator
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ancient Adamantoise
+3 Back for More
+2 Bookwurm
+3 Cauldron of Essence
+1 Crawling Sensation
+1 Daggerfang Duo
+1 Fade from History
+3 Leaves from the Vine
+1 Nocturnal Hunger
+2 Roots of Wisdom
+4 Seedship Broodtender
+2 Skarrg Goliath
+2 Skysovereign, Consul Flagship
+2 Smuggler's Copter
+4 Sylvia Tilly, Joy of Discovery
+2 Verdant Force
+4 Blooming Marsh
+13 Forest
+4 Formidable Commons
+2 Overgrown Tomb
+2 Swamp

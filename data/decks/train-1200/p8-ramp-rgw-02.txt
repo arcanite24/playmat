@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-rgw-02
+# archetype: bigmana_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aragorn and Arwen, Wed
+4 Bladegraft Aspirant
+3 Drover of the Mighty
+2 Exalted Sunborn
+4 Furnace Reins
+1 Incandescent Aria
+1 Jeering Instigator
+4 Kami's Flare
+2 Pursue the Past
+3 Quartzwood Crasher
+1 Raphael, the Nightwatcher
+2 Riftburst Hellion
+4 The Misty Mountains Cold
+4 Bleeding Woods
+4 Dalkovan Encampment
+4 Dedicated Commons
+3 Forest
+2 Inspiring Vantage
+7 Mountain
+2 Plains

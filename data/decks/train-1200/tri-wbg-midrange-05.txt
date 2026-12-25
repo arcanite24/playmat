@@ -1,0 +1,26 @@
+# name: Train1200 tri-wbg-midrange-05
+# archetype: midrange
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Battle Mammoth
+3 Candy Grapple
+3 Clarion Spirit
+1 Corpse Knight
+1 Craven Knight
+4 Dark Leo & Shredder
+3 Dauntless Cathar
+3 Dromoka, the Eternal
+2 Erode
+2 Final Flourish
+3 Ion Cannon
+3 Midnight Reaper
+1 Ruin Processor
+4 Soaring Stoneglider
+2 Titania, Rugged Rumbler
+4 Caves of Koilos
+2 Concealed Courtyard
+4 Forest
+4 Great Arashin City
+4 Neglected Manor
+4 Plains
+2 Swamp

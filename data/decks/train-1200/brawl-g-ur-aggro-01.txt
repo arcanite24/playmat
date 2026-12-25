@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-ur-aggro-01
+# archetype: brawl_aggro
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abandon Attachments
+1 Aeronaut Tinkerer
+1 Akki Raider
+1 Annihilating Fire
+1 Avaricious Dragon
+1 Bloodwater Entity
+1 Corridor Monitor
+1 Geier Reach Bandit
+1 Harvesttide Infiltrator
+1 Hulking Bugbear
+1 Hungry Flames
+1 Ilharg, the Raze-Boar
+1 Intruding Soulrager
+1 Jace, the Perfected Mind
+1 League Guildmage
+1 Maulfist Doorbuster
+1 Mayhem Patrol
+1 Muse Seeker
+1 Nivix Guildmage
+1 Prismari Charm
+1 Reckless Ransacking
+1 Relic Runner
+1 Scab-Clan Berserker
+1 Sprite Dragon
+1 Storm Fleet Sprinter
+1 Svyelun of Sea and Sky
+1 Taxi Driver
+1 Thran Spider
+1 Touch of the Void
+1 Viashino Pyromancer
+1 Vibrant Outburst
+1 Voldaren Epicure
+1 Warkite Marauder
+1 Waterkin Shaman
+1 Welder Automaton
+1 Witness of Tomorrows
+4 Island
+1 Izzet Guildgate
+11 Mountain
+1 Peculiar Lighthouse
+1 Prismari Campus
+1 Shivan Reef
+1 Spirebluff Canal
+1 Stark Industries
+1 Stormcarved Coast
+1 Sulfur Falls
+1 Temple of Epiphany

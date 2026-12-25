@@ -1,0 +1,26 @@
+# name: Train1200 guild-wu-gowide-06
+# archetype: gowide
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arm the Cathars
+4 Bard, Heir of Girion
+4 Battlefield Raptor
+1 Bewilder
+2 Blur
+3 Crystalline Nautilus
+2 Defiant Strike
+2 Kor Castigator
+2 Monument to Endurance
+2 Multiple Choice
+2 Pilfering Hawk
+2 Runaway Carriage
+2 Shacklegeist
+2 Staunch Shieldmate
+1 Teferi, Hero of Dominaria
+3 Usher of the Fallen
+3 Wanderbrine Trapper
+4 Abandoned Campground
+2 Cloudcrest Lake
+4 Deserted Beach
+2 Island
+9 Plains

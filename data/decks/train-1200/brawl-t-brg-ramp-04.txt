@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-brg-ramp-04
+# archetype: brawl_ramp
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Armus, Skin of Evil
+1 Blitz Hellion
+1 Bloodtithe Collector
+1 Boltwing Marauder
+1 Brushfire Elemental
+1 Captain Kathryn Janeway
+1 Dal R'El, Augment Orphan
+1 Darigaaz's Attendant
+1 Deathsprout
+1 Despoil
+1 Dryad of the Ilysian Grove
+1 Flaxen Intruder
+1 Frenzied Tilling
+1 Front Porch Sentries
+1 Frontier Siege
+1 Gladiolus Amicitia
+1 Grove Rumbler
+1 Icetill Explorer
+1 Insidious Roots
+1 Instrument of the Bards
+1 Invasion of Ergamon
+1 Jolene, Plundering Pugilist
+1 Kazandu Mammoth
+1 Mina and Denn, Wildborn
+1 Mole Man, Moloid Master
+1 Omnath, Locus of Rage
+1 Oran-Rief Hydra
+1 Paradise Druid
+1 Phylath, World Sculptor
+1 Saurian Explorer
+1 Scythe Leopard
+1 Slagstorm
+1 The Gitrog Monster
+1 The Weatherseed Treaty
+1 Thieves' Tools
+1 Bayou
+1 Bleeding Woods
+1 Blooming Marsh
+1 Cabaretti Courtyard
+1 Cinder Glade
+1 Copperline Gorge
+1 Darigaaz's Caldera
+1 Deathcap Glade
+7 Forest
+1 Karplusan Forest
+1 Llanowar Wastes
+2 Mountain
+1 Rockfall Vale
+1 Stomping Ground
+2 Swamp
+1 Woodland Cemetery
+1 Ziatora's Proving Ground

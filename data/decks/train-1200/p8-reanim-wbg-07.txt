@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-wbg-07
+# archetype: reanimator
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Beloved Princess
+2 Elas il-Kor, Sadistic Pilgrim
+2 Grisly Salvage
+3 Helping Hand
+3 Killing Glare
+3 Necropanther
+1 Rakshasa's Secret
+2 Rufus Shinra
+4 Scaled Behemoth
+2 Smuggler's Copter
+2 Sylvia Tilly, Joy of Discovery
+3 The Restoration of Eiganjo
+1 Twisted Fates
+4 Witherbloom, the Balancer
+5 Forest
+2 Great Arashin City
+4 Isolated Chapel
+2 Plains
+4 Razorverge Thicket
+4 Sandsteppe Citadel
+4 Swamp

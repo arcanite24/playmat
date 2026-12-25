@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rw-ctrl-08
+# archetype: brawl_ctrl
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avengers Disassembled
+1 Berserkers of Blood Ridge
+1 Blaze Commando
+1 Boilerbilges Ripper
+1 Bruenor Battlehammer
+1 Brutal Cathar
+1 Cast into the Fire
+1 Cloudsteel Kirin
+1 Cybermat
+1 Fierce Retribution
+1 Flame Lash
+1 Gargadon
+1 Implement of Improvement
+1 Into the Fire
+1 Magitek Infantry
+1 Magnetic Snuffler
+1 Maze Sentinel
+1 Nahiri, the Harbinger
+1 Pet Sehlat
+1 Photon Blast Barrage
+1 Preeminent Captain
+1 Ragost, Deft Gastronaut
+1 Refute Destiny
+1 Shatterskull Minotaur
+1 Siege Smash
+1 Sozin's Comet
+1 Strangle
+1 Street Sweeper
+1 Sungold Sentinel
+1 Thalia, the Survivor
+1 The Flame of Keld
+1 Tori D'Avenant, Fury Rider
+1 Treasure Chest
+1 Twinblade Paladin
+1 Wizard's Lightning
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Inspiring Vantage
+12 Mountain
+4 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Sunbaked Canyon
+1 Sundown Pass

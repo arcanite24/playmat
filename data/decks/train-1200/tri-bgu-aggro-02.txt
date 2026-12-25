@@ -1,0 +1,26 @@
+# name: Train1200 tri-bgu-aggro-02
+# archetype: aggro
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Anara, Wolvid Familiar
+2 Bramblewood Paragon
+1 Compelling Deterrence
+3 Dread Presence
+4 Floodpits Drowner
+3 Greenbelt Guardian
+2 Jade Avenger
+2 Keen-Eyed Curator
+2 Massive Might
+2 Nashi, Moon's Legacy
+3 Old-Growth Educator
+3 Runeclaw Bear
+3 Sporecrown Thallid
+4 Tribute to Urborg
+2 Witherbloom Apprentice
+4 Bayou
+2 Deathcap Glade
+4 Forest
+4 Formidable Commons
+2 Island
+4 Llanowar Wastes
+2 Swamp

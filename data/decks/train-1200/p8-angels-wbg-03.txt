@@ -1,0 +1,26 @@
+# name: Train1200 p8-angels-wbg-03
+# archetype: tribal_big (Angel)
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aegis Angel
+3 Basal Thrull
+2 Betor, Kin to All
+2 Blood Researcher
+4 Brigid's Command
+2 Captain Marvel, Earth's Protector
+4 Dina, Soul Steeper
+1 Fairgrounds Warden
+2 Grovetender Druids
+3 Kalastria Nightwatch
+4 Prideful Feastling
+1 Silverflame Ritual
+2 Teysa, Opulent Oligarch
+2 Vizkopa Guildmage
+2 Wispweaver Angel
+2 Caves of Koilos
+5 Forest
+4 Isolated Chapel
+3 Plains
+4 Sandsteppe Citadel
+4 Shattered Sanctum
+3 Swamp

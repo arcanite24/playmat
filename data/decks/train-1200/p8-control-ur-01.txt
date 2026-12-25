@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-ur-01
+# archetype: hard_control
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Adarkar Windform
+2 Cinder Hellion
+2 Dreams of Laguna
+3 Essence Backlash
+2 Fateful Discovery
+2 Lacerate Flesh
+2 Mage-Ring Bully
+2 Mindswipe
+3 Mizzium Mortars
+3 Nimble Innovator
+2 Overwhelming Surge
+2 Precision Bolt
+3 Shake the Foundations
+2 Spider-Sense
+1 Sweltering Suns
+1 Wonder Man, Hollywood Hero
+5 Island
+11 Mountain
+2 Peculiar Lighthouse
+4 Stormcarved Coast
+4 Sulfur Falls

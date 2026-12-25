@@ -1,0 +1,22 @@
+# name: Train1200 guild-rg-bigmana-15
+# archetype: bigmana
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Artistic Process
+4 Black Market Tycoon
+3 Bloodroot Apothecary
+2 Chandra, Torch of Defiance
+3 Domri, Anarch of Bolas
+4 Dragonlord Atarka
+2 Flick a Coin
+1 Gloin, Dwarf Emissary
+2 Hydra Broodmaster
+2 Improvised Weaponry
+3 Prophetic Prism
+3 Rampaging Baloths
+4 Tin Street Gossip
+4 Cinder Glade
+9 Forest
+7 Mountain
+4 Rockfall Vale
+2 Rootbound Crag

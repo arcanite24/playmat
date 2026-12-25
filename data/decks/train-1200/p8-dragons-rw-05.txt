@@ -1,0 +1,25 @@
+# name: Train1200 p8-dragons-rw-05
+# archetype: tribal_big (Dragon)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Attended Healer
+2 Binding Mummy
+3 Champion of the Path
+2 Dain's Company
+2 Gloryheath Lynx
+1 Invasion of Kaldheim
+3 Lightning Shrieker
+3 Long-Bodied Grey Dog
+3 Nadaar, Selfless Paladin
+2 Nova Hellkite
+3 Ran and Shaw
+2 Shieldhide Dragon
+1 Spectacular Pileup
+2 Sunpearl Kirin
+2 Turn to Slag
+2 Two-Headed Giant
+4 Dedicated Commons
+11 Mountain
+4 Plains
+4 Sunbaked Canyon
+2 Sundown Pass

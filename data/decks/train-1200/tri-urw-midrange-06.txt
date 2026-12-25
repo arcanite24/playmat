@@ -1,0 +1,28 @@
+# name: Train1200 tri-urw-midrange-06
+# archetype: midrange
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Attended Knight
+2 Barret Wallace
+2 Bloodfire Enforcers
+2 Bolt of Keranos
+1 Clear
+1 Exultant Skymarcher
+1 Gust of Wind
+2 Kargan Dragonrider
+3 Kasmina, Enigmatic Mentor
+4 Koll, the Forgemaster
+1 Narset of the Ancient Way
+3 Redcap Gutter-Dweller
+2 Shiko, Paragon of the Way
+2 Stolen by the Fae
+2 Tyrant of Kher Ridges
+2 Underworld Rage-Hound
+2 Warleader's Helix
+4 Inspiring Vantage
+5 Island
+3 Mountain
+2 Plains
+4 Raucous Carnival
+4 Sunbaked Canyon
+2 Sundown Pass

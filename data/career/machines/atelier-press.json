@@ -1,0 +1,624 @@
+{
+  "id": "atelier-press",
+  "wave": 6,
+  "name": "Atelier Press",
+  "es": "Prensa del Taller",
+  "blurb": "Fifty framed and layered collector printings across ten series: crisp matte M15 and 1997 Retro frames, selective foil finishes, 3D Pop-Outs, and 4-layer Dioramas.",
+  "blurbEs": "Cincuenta impresiones de colección con marco y capas en diez series: marcos M15 y Retro 1997 mate, acabados foil selectivos, Relieve 3D y Dioramas de 4 capas.",
+  "kind": "cardstyle",
+  "cabinet": {
+    "body": "#1b2832",
+    "trim": "#d6b064"
+  },
+  "reward": {
+    "kind": "pet",
+    "id": "foil-automaton"
+  },
+  "title": {
+    "kind": "title",
+    "id": "master-printer"
+  },
+  "sets": [
+    {
+      "id": "gilded-relics",
+      "name": "Gilded Relics",
+      "es": "Reliquias doradas",
+      "capsule": "#c49a3c",
+      "style": "intimate Renaissance artificer oil painting on warm oak workbenches, burnished brass filigree, amber lantern light, and crisp technical drafting sketches",
+      "items": [
+        {
+          "id": "gilded-relics-sol-ring",
+          "card": "Sol Ring",
+          "subject": "an ornate brass finger ring cradling a radiant miniature sun above scattered watchmaker gears and blueprints",
+          "rarity": "rare",
+          "treatment": "m15",
+          "finish": "gilded",
+          "foilPrompt": "engraved brass ring band, miniature sun corona, and golden clockwork gears",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "gilded-relics-arcane-signet",
+          "card": "Arcane Signet",
+          "subject": "a five-faceted jeweled guild signet ring resting on dark velvet beside five glowing mana prism shards",
+          "rarity": "uncommon",
+          "treatment": "m15",
+          "finish": "coldfoil",
+          "foilPrompt": "faceted five-color signet stone and gold bezel",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "gilded-relics-mana-vault",
+          "card": "Mana Vault",
+          "subject": "a heavy cylindrical bronze vault chamber cracking open with arcs of compressed sapphire and gold energy",
+          "rarity": "rare",
+          "treatment": "extended",
+          "finish": "goldleaf",
+          "foilPrompt": "bronze vault seams, interlocking lock rings, and arcing mana conduits",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "gilded-relics-chromatic-lantern",
+          "card": "Chromatic Lantern",
+          "subject": "an intricate wrought-brass lantern with five stained-glass panes casting rainbow prisms across stone cobbles",
+          "rarity": "uncommon",
+          "treatment": "m15",
+          "finish": "prismatic",
+          "foilPrompt": "five-color stained glass panes and polished brass lantern frame",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "gilded-relics-mox-opal",
+          "card": "Mox Opal",
+          "subject": "a levitating iridescent fire opal locked inside delicate golden gyroscope rings above a mirrored plinth",
+          "rarity": "mythic",
+          "treatment": "popout",
+          "finish": "gilded",
+          "foilPrompt": "iridescent opal facets and concentric golden gyroscope rings",
+          "fgPrompt": "levitating fire opal gemstone and interlocking golden gyroscope rings in foreground",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        }
+      ]
+    },
+    {
+      "id": "retro-burn",
+      "name": "1997 Storm Press",
+      "es": "Imprenta de tormenta 1997",
+      "capsule": "#c83e2b",
+      "style": "classic late-1990s acrylic and gouache fantasy illustration with dramatic storm clouds, sharp ink highlights, and painterly ember glow",
+      "items": [
+        {
+          "id": "retro-burn-lightning-bolt",
+          "card": "Lightning Bolt",
+          "subject": "a jagged crimson-white bolt of lightning tearing out of bruised indigo storm clouds onto rocky mountain spires",
+          "rarity": "rare",
+          "treatment": "retro",
+          "finish": "foil",
+          "foilPrompt": "jagged lightning bolt core, electric forks, and metallic frame border",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "retro-burn-chain-lightning",
+          "card": "Chain Lightning",
+          "subject": "three branching arcs of white-gold electricity leaping between weathered bronze lightning rods across a canyon",
+          "rarity": "uncommon",
+          "treatment": "retro",
+          "finish": "matte",
+          "foilPrompt": "branching lightning arcs and bronze spire tips",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "retro-burn-lava-spike",
+          "card": "Lava Spike",
+          "subject": "a volcanic spear of molten obsidian and magma erupting upward from a cracked basalt fissure",
+          "rarity": "uncommon",
+          "treatment": "retro",
+          "finish": "halftone",
+          "foilPrompt": "molten magma core and glowing volcanic cracks",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "retro-burn-monastery-swiftspear",
+          "card": "Monastery Swiftspear",
+          "subject": "a disciplined red-robed warrior monk vaulting through wind-whipped temple banners with a blazing bronze spear",
+          "rarity": "rare",
+          "treatment": "retro",
+          "finish": "starlight",
+          "foilPrompt": "blazing spear tip, trailing ember ribbons, and glowing monastery runes",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "retro-burn-goblin-guide",
+          "card": "Goblin Guide",
+          "subject": "a grinning mountain scout goblin sprinting along a crumbling cliff trail clutching a sputtering brass flare and map",
+          "rarity": "mythic",
+          "treatment": "retro",
+          "finish": "confetti",
+          "foilPrompt": "flaring torch sparks, brass compass, and rugged mountain horizon",
+          "layers": { "fx": true, "foilMask": true }
+        }
+      ]
+    },
+    {
+      "id": "astral-study",
+      "name": "Astral Observatory",
+      "es": "Observatorio astral",
+      "capsule": "#294c8a",
+      "style": "luminous celestial oil painting with midnight Prussian blue vaults, antique gold-leaf astrolabe diagrams, and fine starlight glints",
+      "items": [
+        {
+          "id": "astral-study-rhystic-study",
+          "card": "Rhystic Study",
+          "subject": "a quiet scholar tracing glowing constellation charts beneath a suspended brass armillary sphere in a towering library",
+          "rarity": "rare",
+          "treatment": "extended",
+          "finish": "fingerprint",
+          "foilPrompt": "brass armillary rings, gold-leaf star charts, and lantern light",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "astral-study-mystic-remora",
+          "card": "Mystic Remora",
+          "subject": "a translucent celestial sea spirit drifting through starlit tidal currents with trailing silver mana filaments",
+          "rarity": "uncommon",
+          "treatment": "m15",
+          "finish": "matte",
+          "foilPrompt": "luminous silver fins and starlit current trails",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "astral-study-ponder",
+          "card": "Ponder",
+          "subject": "three drifting glass spheres containing miniature storm, forest, and comet visions hovering above an open tome",
+          "rarity": "uncommon",
+          "treatment": "extended",
+          "finish": "confetti",
+          "foilPrompt": "three glass vision spheres and luminous star rings",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "astral-study-brainstorm",
+          "card": "Brainstorm",
+          "subject": "a spiral vortex of sapphire runes and shooting stars orbiting a serene mage in a domed observatory",
+          "rarity": "rare",
+          "treatment": "borderless",
+          "finish": "prismmosaic",
+          "foilPrompt": "cosmic spiral nebula, shooting stars, and orbiting sapphire runes",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "astral-study-cyclonic-rift",
+          "card": "Cyclonic Rift",
+          "subject": "a colossal spiraling maelstrom of cobalt sea spray and astral lightning tearing open above ancient harbor towers",
+          "rarity": "mythic",
+          "treatment": "diorama",
+          "finish": "shattered",
+          "foilPrompt": "spiraling cyclone eye, astral lightning bolts, and glowing tidecrest",
+          "fgPrompt": "surging foreground sea wave crest and shattered harbor lantern spire",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        }
+      ]
+    },
+    {
+      "id": "shattered-cathedral",
+      "name": "Shattered Cathedral",
+      "es": "Catedral quebrada",
+      "capsule": "#7a508f",
+      "style": "monumental gothic cathedral oil painting with towering stained-glass rose windows, vaulted limestone ribs, and sculptural chiaroscuro",
+      "items": [
+        {
+          "id": "shattered-cathedral-atraxa-praetors-voice",
+          "card": "Atraxa, Praetors' Voice",
+          "subject": "the iconic four-armed Phyrexian angel with porcelain plating, crescent headdress, dark sweeping wings, and ornate halberd before a radiant stained-glass rose window",
+          "rarity": "mythic",
+          "treatment": "popout",
+          "finish": "gilded",
+          "foilPrompt": "stained-glass rose window rays, gilded frame crown, porcelain armor highlights, and halberd blade",
+          "fgPrompt": "Atraxa four-armed winged Phyrexian angel figure, crescent crown, sweeping wings, and halberd",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        },
+        {
+          "id": "shattered-cathedral-avacyn-angel-of-hope",
+          "card": "Avacyn, Angel of Hope",
+          "subject": "the silver-haired guardian archangel descending in white feathered wings brandishing her twin-pronged silver spear over a moonlit gothic nave",
+          "rarity": "mythic",
+          "treatment": "popout",
+          "finish": "foil",
+          "foilPrompt": "moonlit halo, twin-pronged silver spear, and feathered wing highlights",
+          "fgPrompt": "Avacyn archangel in dark armor with sweeping white wings and silver spear",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        },
+        {
+          "id": "shattered-cathedral-sheoldred-the-apocalypse",
+          "card": "Sheoldred, the Apocalypse",
+          "subject": "the horned obsidian Phyrexian praetor rising from a throne of skeletal steel tendrils beneath fractured crimson-violet cathedral glass",
+          "rarity": "rare",
+          "treatment": "borderless",
+          "finish": "etched",
+          "foilPrompt": "obsidian horned crown, metallic carapace plates, and crimson glass glints",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "shattered-cathedral-elesh-norn-grand-cenobite",
+          "card": "Elesh Norn, Grand Cenobite",
+          "subject": "the imposing porcelain-crested white Phyrexian praetor standing on a grand alabaster dais with crimson sinew vestments",
+          "rarity": "rare",
+          "treatment": "extended",
+          "finish": "ghost",
+          "foilPrompt": "wide porcelain headdress edges, alabaster colonnade light, and gilded filigree",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "shattered-cathedral-teysa-karlov",
+          "card": "Teysa Karlov",
+          "subject": "a poised Orzhov guild aristocrat in black-and-gold brocade holding a cane inside a candlelit stained-glass hall with faint spirit wisps",
+          "rarity": "uncommon",
+          "treatment": "m15",
+          "finish": "matte",
+          "foilPrompt": "gold brocade trim, stained-glass sunbeams, and drifting spirit wisps",
+          "layers": { "fx": true, "foilMask": true }
+        }
+      ]
+    },
+    {
+      "id": "shadowbox-realms",
+      "name": "Shadowbox Realms",
+      "es": "Reinos diorama",
+      "capsule": "#246b6e",
+      "style": "sweeping atmospheric fantasy landscape painting with layered foreground framing, crisp architectural silhouettes, and luminous horizon depth",
+      "items": [
+        {
+          "id": "shadowbox-realms-command-tower",
+          "card": "Command Tower",
+          "subject": "a soaring stone citadel spire on a cliffside where five colored starlight beams converge above a twilight valley",
+          "rarity": "mythic",
+          "treatment": "diorama",
+          "finish": "prismmosaic",
+          "foilPrompt": "five colored starlight beams, glowing spire crown, and starry zenith",
+          "fgPrompt": "central stone observatory spire tower and glowing crown in foreground",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        },
+        {
+          "id": "shadowbox-realms-reliquary-tower",
+          "card": "Reliquary Tower",
+          "subject": "a slender marble archive tower rising from a mirrored mountain lake filled with floating lantern scrolls",
+          "rarity": "uncommon",
+          "treatment": "borderless",
+          "finish": "matte",
+          "foilPrompt": "floating lantern scrolls and mirrored water reflections",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "shadowbox-realms-ancient-tomb",
+          "card": "Ancient Tomb",
+          "subject": "a sunken desert monolith temple carved with glowing amber glyphs beneath a vast star-strewn canyon sky",
+          "rarity": "rare",
+          "treatment": "diorama",
+          "finish": "goldleaf",
+          "foilPrompt": "carved amber glyphs, weathered sandstone monoliths, and sunlit dust motes",
+          "fgPrompt": "carved sandstone entryway pillars and floating amber rune obelisk",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        },
+        {
+          "id": "shadowbox-realms-urborg-tomb-of-yawgmoth",
+          "card": "Urborg, Tomb of Yawgmoth",
+          "subject": "a mist-shrouded bog of colossal sunken iron ribs and pale swamp moonlight reflecting off still black pools",
+          "rarity": "rare",
+          "treatment": "extended",
+          "finish": "oilslick",
+          "foilPrompt": "moonlit swamp reflections, iron rib silhouettes, and pale spectral mist",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "shadowbox-realms-cavern-of-souls",
+          "card": "Cavern of Souls",
+          "subject": "a cathedral-like subterranean crystal grotto illuminated by iridescent turquoise and violet spirit streams",
+          "rarity": "mythic",
+          "treatment": "diorama",
+          "finish": "galaxy",
+          "foilPrompt": "iridescent crystal stalactites and glowing turquoise spirit streams",
+          "fgPrompt": "framing foreground crystal arches and shimmering cavern stalagmites",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        }
+      ]
+    },
+    {
+      "id": "retro-control",
+      "name": "1997 Arcane Folio",
+      "es": "Folio arcano 1997",
+      "capsule": "#31678f",
+      "style": "classic late-1990s fine-art fantasy watercolor and oil glaze in slate cerulean, antique parchment tones, and crisp arcane geometry",
+      "items": [
+        {
+          "id": "retro-control-counterspell",
+          "card": "Counterspell",
+          "subject": "a cloaked wizard raising one palm to shatter an incoming bolt of crimson fire into glittering azure shards",
+          "rarity": "rare",
+          "treatment": "retro",
+          "finish": "shattered",
+          "foilPrompt": "shattering azure spell shield, flying sparks, and retro frame border",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "retro-control-force-of-will",
+          "card": "Force of Will",
+          "subject": "a fierce spellcaster surrounded by a roaring ring of cobalt-and-crimson energy warding off an unseen storm",
+          "rarity": "mythic",
+          "treatment": "retro",
+          "finish": "surge",
+          "foilPrompt": "surging energy halo, wind-swept aura rings, and vintage frame bevel",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "retro-control-daze",
+          "card": "Daze",
+          "subject": "a disoriented spellcaster watching shimmering indigo ripples scatter a half-formed incantation into mist",
+          "rarity": "uncommon",
+          "treatment": "retro",
+          "finish": "matte",
+          "foilPrompt": "shimmering indigo ripples and dissolving rune sparks",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "retro-control-preordain",
+          "card": "Preordain",
+          "subject": "a quiet seer gazing into a shallow silver scrying basin reflecting twin silver moons and golden threads",
+          "rarity": "uncommon",
+          "treatment": "retro",
+          "finish": "starlight",
+          "foilPrompt": "silver scrying basin reflections and twin moons",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "retro-control-snapcaster-mage",
+          "card": "Snapcaster Mage",
+          "subject": "a swift trench-coated arcane duelist snapping fingers that ignite a crackling ribbon of cerulean runes across a rainy stone alley",
+          "rarity": "rare",
+          "treatment": "retro",
+          "finish": "neon",
+          "foilPrompt": "crackling cerulean rune ribbon and bright electric arc at fingertips",
+          "layers": { "fx": true, "foilMask": true }
+        }
+      ]
+    },
+    {
+      "id": "vermilion-wrath",
+      "name": "Vermilion Edict",
+      "es": "Edicto bermellón",
+      "capsule": "#9c2d3b",
+      "style": "high-contrast heroic oil painting with ivory sunlight, deep charcoal shadow, and selective crimson-and-gold heraldic accents",
+      "items": [
+        {
+          "id": "vermilion-wrath-swords-to-plowshares",
+          "card": "Swords to Plowshares",
+          "subject": "a weary knight laying down a gleaming longsword onto sun-warmed wheat furrows as golden light washes over the valley",
+          "rarity": "rare",
+          "treatment": "m15",
+          "finish": "gilded",
+          "foilPrompt": "sunlit steel sword blade, golden wheat sheen, and sunlit valley horizon",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "vermilion-wrath-path-to-exile",
+          "card": "Path to Exile",
+          "subject": "a silhouetted warrior dissolving into bright shafts of golden sunlight along a white stone mountain road",
+          "rarity": "uncommon",
+          "treatment": "extended",
+          "finish": "ghost",
+          "foilPrompt": "radiant golden light shafts and drifting dust motes",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "vermilion-wrath-fatal-push",
+          "card": "Fatal Push",
+          "subject": "a dramatic cliffside silhouette at dusk as a gilded marble balustrade crumbles into deep misty chasms below",
+          "rarity": "uncommon",
+          "treatment": "m15",
+          "finish": "matte",
+          "foilPrompt": "dusk rim light along cliff edge and falling stone fragments",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "vermilion-wrath-thoughtseize",
+          "card": "Thoughtseize",
+          "subject": "an eerie nocturnal faerie spirit plucking a glowing pearl memory from a sleeping traveler beneath weeping willows",
+          "rarity": "rare",
+          "treatment": "extended",
+          "finish": "oilslick",
+          "foilPrompt": "glowing pearl memory orb, gossamer wings, and moonlit willow leaves",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "vermilion-wrath-teferis-protection",
+          "card": "Teferi's Protection",
+          "subject": "the iconic chronomancer lifting a swirling golden-blue temporal dome that shields a citadel from a raging storm",
+          "rarity": "mythic",
+          "treatment": "popout",
+          "finish": "lenticular",
+          "foilPrompt": "translucent golden-blue temporal dome, chrono runes, and Teferi staff glow",
+          "fgPrompt": "Teferi chronomancer figure with staff and swirling temporal barrier arc",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        }
+      ]
+    },
+    {
+      "id": "emerald-titans",
+      "name": "Verdant Conservatory",
+      "es": "Conservatorio esmeralda",
+      "capsule": "#2c7344",
+      "style": "lush botanical wildlife painting in sunlit moss greens, warm dappled canopy gold, and crisp natural history detail",
+      "items": [
+        {
+          "id": "emerald-titans-birds-of-paradise",
+          "card": "Birds of Paradise",
+          "subject": "a dazzling five-colored tropical bird of paradise perched on an ancient mossy branch with iridescent fanned tail plumes",
+          "rarity": "rare",
+          "treatment": "retro",
+          "finish": "foil",
+          "foilPrompt": "iridescent five-color tail plumes, golden sunlight shafts, and retro frame border",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "emerald-titans-llanowar-elves",
+          "card": "Llanowar Elves",
+          "subject": "a poised woodland elf ranger perched among giant pine boughs drawing green mana light into a carved oak bow",
+          "rarity": "uncommon",
+          "treatment": "m15",
+          "finish": "matte",
+          "foilPrompt": "emerald mana glow along carved bow and sunlit canopy leaves",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "emerald-titans-heroic-intervention",
+          "card": "Heroic Intervention",
+          "subject": "a radiant emerald-gold shield of interwoven roots and starlight curving over a woodland guardian standing firm against falling meteors",
+          "rarity": "rare",
+          "treatment": "extended",
+          "finish": "prismatic",
+          "foilPrompt": "curving emerald-gold energy dome and deflecting meteor sparks",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "emerald-titans-eternal-witness",
+          "card": "Eternal Witness",
+          "subject": "a serene elven druid kneeling beside an ancient moss-covered stone monument surrounded by floating emerald memory wisps",
+          "rarity": "uncommon",
+          "treatment": "m15",
+          "finish": "fingerprint",
+          "foilPrompt": "floating emerald memory wisps and sunlit stone runes",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "emerald-titans-craterhoof-behemoth",
+          "card": "Craterhoof Behemoth",
+          "subject": "a colossal moss-armored forest titan charging out of towering redwoods with splintered earth and glowing green spores flying skyward",
+          "rarity": "mythic",
+          "treatment": "popout",
+          "finish": "goldleaf",
+          "foilPrompt": "sunlit canopy shafts, mossy horn crown, and glowing emerald spore clouds",
+          "fgPrompt": "charging Craterhoof Behemoth head, towering horned crest, and massive forelegs",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        }
+      ]
+    },
+    {
+      "id": "elder-dragons",
+      "name": "Elder Wyrms",
+      "es": "Sierpes ancestrales",
+      "capsule": "#a85124",
+      "style": "epic panoramic fantasy oil painting with majestic dragon anatomy, shimmering metallic scales, volumetric cloud lighting, and dramatic depth",
+      "items": [
+        {
+          "id": "elder-dragons-the-ur-dragon",
+          "card": "The Ur-Dragon",
+          "subject": "the primordial five-colored elder dragon spreading vast iridescent wings across a cosmic storm sky above mountain peaks",
+          "rarity": "mythic",
+          "treatment": "diorama",
+          "finish": "galaxy",
+          "foilPrompt": "iridescent five-color wing membranes, cosmic storm nebula, and horned crest",
+          "fgPrompt": "The Ur-Dragon majestic horned head, sweeping iridescent wings, and clawed silhouette",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        },
+        {
+          "id": "elder-dragons-niv-mizzet-parun",
+          "card": "Niv-Mizzet, Parun",
+          "subject": "the regal crimson-and-indigo dragon genius perched atop a copper-and-glass Ravnican spire crackling with arcane lightning",
+          "rarity": "mythic",
+          "treatment": "popout",
+          "finish": "neon",
+          "foilPrompt": "crackling arcane lightning arcs, copper guild conduits, and glowing eyes",
+          "fgPrompt": "Niv-Mizzet sleek horned dragon figure perched on copper spire pinnacle",
+          "layers": { "fg": true, "mg": true, "bg": true, "vfx": true, "frame": true, "fx": true, "foilMask": true, "popoutBleed": 0.08 }
+        },
+        {
+          "id": "elder-dragons-old-gnawbone",
+          "card": "Old Gnawbone",
+          "subject": "an ancient emerald dragon coiled around a glittering cavern hoard of gilded chalices, crowns, and amber gems",
+          "rarity": "rare",
+          "treatment": "borderless",
+          "finish": "goldleaf",
+          "foilPrompt": "glittering gold coin hoard, jeweled crowns, and metallic emerald scales",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "elder-dragons-terror-of-the-peaks",
+          "card": "Terror of the Peaks",
+          "subject": "a ferocious crimson mountain dragon roaring from a snow-capped volcanic ridge as molten embers stream across the clouds",
+          "rarity": "rare",
+          "treatment": "extended",
+          "finish": "coldfoil",
+          "foilPrompt": "molten breath embers, sunlit crimson wings, and volcanic sky glow",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "elder-dragons-dragon-tempest",
+          "card": "Dragon Tempest",
+          "subject": "a swirling vortex of fire-lit storm clouds where five distant dragon silhouettes bank through golden lightning",
+          "rarity": "uncommon",
+          "treatment": "m15",
+          "finish": "matte",
+          "foilPrompt": "golden storm lightning and sunlit cloud spiral",
+          "layers": { "fx": true, "foilMask": true }
+        }
+      ]
+    },
+    {
+      "id": "dark-grimoire",
+      "name": "Obsidian Grimoire",
+      "es": "Grimorio obsidiana",
+      "capsule": "#433159",
+      "style": "moody gothic engraving and velvet oil painting in charcoal plum, tarnished silver leaf, and eerie violet candlelight",
+      "items": [
+        {
+          "id": "dark-grimoire-dark-ritual",
+          "card": "Dark Ritual",
+          "subject": "three hooded acolytes encircling a carved obsidian altar as three ribbons of violet-black flame spiral upward",
+          "rarity": "rare",
+          "treatment": "retro",
+          "finish": "oilslick",
+          "foilPrompt": "spiraling violet flames, silver altar sigils, and classic black retro border",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "dark-grimoire-demonic-tutor",
+          "card": "Demonic Tutor",
+          "subject": "a shadowy horned scholar whispering forbidden geometry over a brass-clasped leather grimoire lit by floating candles",
+          "rarity": "mythic",
+          "treatment": "retro",
+          "finish": "etched",
+          "foilPrompt": "brass grimoire clasps, floating candle flames, and glowing arcane pentacle",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "dark-grimoire-reanimate",
+          "card": "Reanimate",
+          "subject": "a spectral gauntlet rising through cracked marble flagstones wreathed in pale emerald-violet necromantic mist",
+          "rarity": "rare",
+          "treatment": "extended",
+          "finish": "neon",
+          "foilPrompt": "glowing necromantic runes and pale emerald-violet spirit flames",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "dark-grimoire-necropotence",
+          "card": "Necropotence",
+          "subject": "a crowned obsidian skull floating above a silver scale overflowing with swirling violet shadow smoke",
+          "rarity": "rare",
+          "treatment": "m15",
+          "finish": "ghost",
+          "foilPrompt": "tarnished silver crown, balance scales, and luminous violet smoke",
+          "layers": { "fx": true, "foilMask": true }
+        },
+        {
+          "id": "dark-grimoire-phyrexian-arena",
+          "card": "Phyrexian Arena",
+          "subject": "a sunken iron amphitheater ringed by biomechanical arches and flickering brazier fires under an oil-dark sky",
+          "rarity": "uncommon",
+          "treatment": "m15",
+          "finish": "matte",
+          "foilPrompt": "flickering iron braziers and metallic amphitheater rings",
+          "layers": { "fx": true, "foilMask": true }
+        }
+      ]
+    }
+  ]
+}

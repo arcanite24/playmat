@@ -1,0 +1,26 @@
+# name: Train1200 tri-bgu-midrange-07
+# archetype: midrange
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Benthic Djinn
+4 Cut Down
+2 Departed Deckhand
+1 Doom Reigns Supreme
+3 Drag Under
+4 Fleshless Gladiator
+2 Gnarled Professor
+3 Harvester of Misery
+2 Jake Sisko, War Correspondent
+1 Loxodon Surveyor
+3 Nadir Kraken
+3 Oculus Whelp
+1 Spring-Leaf Avenger
+3 Tainted Observer
+2 Witchstalker
+2 Bayou
+4 Botanical Sanctum
+6 Forest
+2 Island
+4 Murky Sewer
+4 Sunken Hollow
+2 Swamp

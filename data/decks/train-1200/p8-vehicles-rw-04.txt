@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-rw-04
+# archetype: vehicles
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Astelli Reclaimer
+4 Dance with Devils
+2 Emeritus of Truce
+2 Firion, Wild Rose Warrior
+4 Hoard Hauler
+4 Honored Crop-Captain
+3 Kutzil's Flanker
+1 Rescue Leopard
+1 Rimrock Knight
+4 Stonebound Mentor
+1 Tangle Tumbler
+2 Unlicensed Hearse
+3 Unyielding Gatekeeper
+3 Wandering Champion
+1 Zariel, Archduke of Avernus
+4 Inspiring Vantage
+6 Mountain
+8 Plains
+4 Raucous Carnival
+2 Sundown Pass

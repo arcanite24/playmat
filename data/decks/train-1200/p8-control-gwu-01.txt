@@ -1,0 +1,26 @@
+# name: Train1200 p8-control-gwu-01
+# archetype: hard_control
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aang, at the Crossroads
+2 Armageddon
+3 Coastal Piracy
+3 Concerted Defense
+3 Consider the Prime Directive
+3 Crushing Canopy
+2 Failed Fording
+2 Fang-Druid Summoner
+1 Mana Sculpt
+2 Pledge of Unity
+4 Plummet
+1 Quicken
+1 Salt Road Packbeast
+2 Shambleshark
+2 Wreck Remover
+4 Dreamroot Cascade
+2 Forest
+4 Hinterland Harbor
+5 Island
+4 Plains
+2 Spara's Headquarters
+4 Transformative Commons

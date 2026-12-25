@@ -1,0 +1,24 @@
+# name: Train1200 guild-ur-midrange-12
+# archetype: midrange
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Anep, Vizier of Hazoret
+1 Blood Rites
+2 Boundary Lands Ranger
+4 Colorstorm Stallion
+4 Glacial Dragonhunt
+2 Hypothesizzle
+1 Ill-Timed Explosion
+1 Karsus Depthguard
+4 Kraum, Ludevic's Opus
+2 Prismari Pledgemage
+4 Rubble Rouser
+3 Saheeli, Filigree Master
+2 Seacoast Drake
+2 Steelclad Spirit
+1 Vibrant Outburst
+5 Island
+9 Mountain
+4 Peculiar Lighthouse
+2 Stormcarved Coast
+4 Sulfur Falls

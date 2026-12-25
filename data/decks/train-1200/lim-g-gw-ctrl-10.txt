@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-gw-ctrl-10
+# archetype: limited_ctrl
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Auspicious Starrix
+1 Basri's Lieutenant
+1 Bilbo's Gambit
+1 Blessed Light
+1 Codespell Cleric
+1 Courser of Kruphix
+1 Damning Verdict
+1 Fierce Retribution
+1 Icetill Explorer
+1 Militia Rallier
+2 Natural End
+1 Perimeter Patrol
+2 Portable Hole
+1 Professor of Zoomancy
+1 Riling Dawnbreaker
+1 Runic Armasaur
+1 Savage Land Dinosaur
+2 Sigarda, Champion of Light
+2 Sky Crier
+1 Sowing Mycospawn
+2 Stockpiling Celebrant
+1 Sumala Sentry
+1 Thraben Inspector
+1 Titania's Command
+1 Tovolar's Huntmaster
+2 Unswerving Sloth
+2 Vitu-Ghazi Inspector
+1 Vorstclaw
+10 Forest
+2 Overgrown Farmland
+10 Plains
+1 Sunpetal Grove
+2 Vigorbloom Annex

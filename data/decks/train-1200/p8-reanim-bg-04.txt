@@ -1,0 +1,25 @@
+# name: Train1200 p8-reanim-bg-04
+# archetype: reanimator
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ambulatory Edifice
+1 Ancient Adamantoise
+4 Back for More
+1 Body Count
+1 Broodspinner
+2 Cavalier of Night
+3 Crawling Infestation
+4 Crystalline Entity
+3 Ghalta, Stampede Tyrant
+3 Lluwen, Imperfect Naturalist
+1 Pothole Mole
+2 Return Upon the Tide
+2 Roots of Wisdom
+2 Swarm Guildmage
+3 Teachings of the Kirin
+2 Tyvar, Jubilant Brawler
+4 Bayou
+4 Blooming Marsh
+11 Forest
+2 Overgrown Tomb
+4 Swamp

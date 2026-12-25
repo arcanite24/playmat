@@ -1,0 +1,27 @@
+# name: Train1200 tri-gwu-midrange-05
+# archetype: midrange
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arcades, the Strategist
+3 Circuit Mender
+4 Cloudshift
+4 Defiler of Dreams
+3 Dust Animus
+4 Kobayashi Maru Scenario
+2 Little Bear
+2 Mardu Hordechief
+1 Mesmerizing Benthid
+2 Raff, Weatherlight Stalwart
+1 Repel Calamity
+3 Shanna, Purifying Blade
+1 Starfield Mystic
+2 Sundering Growth
+1 Throwing Knife
+2 Vernadi Shieldmate
+4 Abandoned Campground
+4 Cloudcrest Lake
+4 Deserted Beach
+5 Forest
+2 Fortified Beachhead
+2 Island
+2 Plains

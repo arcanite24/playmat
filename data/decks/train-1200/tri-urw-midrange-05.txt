@@ -1,0 +1,24 @@
+# name: Train1200 tri-urw-midrange-05
+# archetype: midrange
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Cunning Strike
+1 Daggermaw Megalodon
+3 Dracosaur Auxiliary
+4 Insatiable Gorgers
+2 Martyr for the Cause
+1 Narset of the Ancient Way
+3 Narset, Jeskai Waymaster
+3 Ondu War Cleric
+4 Shiko, Paragon of the Way
+2 Third Path Savant
+3 Timely Interference
+3 Vengeful Tracker
+3 Vraska, Soul of Stone
+2 Island
+4 Mountain
+4 Mystic Monastery
+4 Peculiar Lighthouse
+4 Plains
+4 Shivan Reef
+2 Sulfur Falls

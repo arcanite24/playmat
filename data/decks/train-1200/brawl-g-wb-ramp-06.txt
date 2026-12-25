@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-wb-ramp-06
+# archetype: brawl_ramp
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Absolving Lammasu
+1 Altar's Light
+1 Amazing Spider-Girl
+1 Asphyxiate
+1 Astrid Peth
+1 Aven Skirmisher
+1 Desecrated Earth
+1 Dokuchi Shadow-Walker
+1 Doomsday Excruciator
+1 Dungeon Crawler
+1 Elesh Norn
+1 Gideon's Memorial
+1 Girder Goons
+1 Gold Pan
+1 Goldmaw Champion
+1 Grim Bounty
+1 Guild Globe
+1 Kinzu of the Bleak Coven
+1 Kitesail Scout
+1 Lord Skitter's Butcher
+1 Malakir Familiar
+1 Mindwrack Harpy
+1 Norika Yamazaki, the Poet
+1 Noxious Gearhulk
+1 Olivia's Dragoon
+1 Ondu Greathorn
+1 Orzhov Locket
+1 Path of Peril
+1 Profane Procession
+1 Prophetic Prism
+1 Prowling Felidar
+1 Sanguine Savior
+1 Silent Sentinel
+1 The Celestus
+1 Wispweaver Angel
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Forlorn Flats
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+5 Plains
+1 Riveteers Overlook
+1 Shambling Vent
+1 Shattered Sanctum
+10 Swamp

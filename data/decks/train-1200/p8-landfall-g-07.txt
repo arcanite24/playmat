@@ -1,0 +1,20 @@
+# name: Train1200 p8-landfall-g-07
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aggressive Urge
+1 Armored Scrapgorger
+3 Attercop
+1 Budding Insurgent
+4 Case of the Locked Hothouse
+3 Dancing from Dark to Dawn
+2 Decanter of Endless Water
+2 Eusocial Engineering
+2 Farseek
+4 Frontier Siege
+2 Grazing Whiptail
+4 Lotus Cobra
+4 Territorial Scythecat
+2 Way of the Paradox
+22 Forest
+3 Promising Vein

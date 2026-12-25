@@ -1,0 +1,25 @@
+# name: Train1200 tribal-wu-soldier-02
+# archetype: tribal (Soldier)
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Air Marshal
+2 Archon's Glory
+2 Captain Mar-Vell, Space-Born
+3 Deepchannel Duelist
+4 Dramatic Rescue
+3 Favored Hoplite
+4 Hardened Escort
+3 Lavabrink Venturer
+2 Martyr of Dusk
+1 Skystrike Officer
+1 Test of Priorities
+1 Thalia, Heretic Cathar
+1 The Black Arrow
+2 Valiant Rescuer
+2 Vanguard of Brimaz
+3 Yotian Tactician
+4 Adarkar Wastes
+4 Deserted Beach
+2 Island
+10 Plains
+2 Prairie Stream

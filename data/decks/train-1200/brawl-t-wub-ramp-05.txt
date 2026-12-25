@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-wub-ramp-05
+# archetype: brawl_ramp
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abigale, Poet Laureate
+1 Akroma's Vengeance
+1 Aven Sentry
+1 Charisma Bobblehead
+1 Delivery Moogle
+1 Demystify
+1 Drogskol Shieldmate
+1 Fetid Imp
+1 Gisa, Glorious Resurrector
+1 Glass Casket
+1 Gleaming Splendor
+1 Guul Draz Overseer
+1 Gyruda, Doom of Depths
+1 Hightide Hermit
+1 Icingdeath, Frost Tyrant
+1 Lake-town Mariners
+1 Nightmare Shepherd
+1 Orzhov Cluestone
+1 Poison the Cup
+1 Pyramid of the Pantheon
+1 Raff Capashen, Ship's Mage
+1 Renet, Temporal Apprentice
+1 Search for Azcanta
+1 Seized from Slumber
+1 Senate Griffin
+1 Skyclave Shade
+1 Spin Out
+1 Sun Ce, Young Conquerer
+1 Tactical Officer
+1 Tome of the Guildpact
+1 Underworld Coinsmith
+1 Valkyrie Aerial Unit
+1 Whitewater Naiads
+1 Wishful Merfolk
+1 Yorion, Sky Nomad
+1 Abandoned Campground
+1 Adarkar Wastes
+1 Arcane Sanctum
+1 Caves of Koilos
+1 Concealed Courtyard
+1 Deserted Beach
+1 Escape Tunnel
+1 Glacial Fortress
+4 Island
+1 Isolated Chapel
+1 Murky Sewer
+1 Neglected Manor
+2 Plains
+1 Prairie Stream
+1 Raffine's Tower
+1 Seachrome Coast
+5 Swamp

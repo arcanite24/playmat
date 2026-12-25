@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-brg-06
+# archetype: bigmana_ramp
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Archenemy's Charm
+1 Barrage of Boulders
+2 Blight Herder
+2 Craterclaw Colossus
+2 Jiang Yanggu, Alone
+2 Lurching Rotbeast
+2 Manticore of the Gauntlet
+2 Mirrodin Avenged
+2 Salt Road Ambushers
+4 Sanguinary Mage
+1 Smelt-Ward Minotaur
+4 Twitching Doll
+3 Vraska, the Cutting Glare
+2 Zhur-Taa Ancient
+1 Zhur-Taa Druid
+2 Badlands
+4 Darigaaz's Caldera
+4 Dragonskull Summit
+2 Forest
+2 Mountain
+8 Swamp
+4 Ziatora's Proving Ground

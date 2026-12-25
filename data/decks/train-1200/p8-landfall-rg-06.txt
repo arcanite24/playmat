@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-rg-06
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Branching Bolt
+4 Call the Mountain Chocobo
+2 Craven Giant
+1 Damage Control Crew
+4 Feldon, Ronom Excavator
+2 Goblin Glasswright
+2 Keral Keep Disciples
+1 Rydia, Summoner of Mist
+2 Slash, Reptile Rampager
+3 Supportive Parents
+2 Thornweald Archer
+1 Unnatural Moonrise
+3 Wrecking Crew
+4 Zariel, Archduke of Avernus
+3 Zookeeper Mechan
+4 Brokers Hideout
+4 Copperline Gorge
+2 Forest
+9 Mountain
+2 Rockfall Vale
+4 Stomping Ground

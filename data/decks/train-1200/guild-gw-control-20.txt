@@ -1,0 +1,25 @@
+# name: Train1200 guild-gw-control-20
+# archetype: control
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Action News Crew
+3 Arbor Colossus
+2 Bilbo's Gambit
+3 Briar Hydra
+2 Cursebreak
+2 Gnarlback Rhino
+2 Lys Alana Dignitary
+2 Mikey & Leo, Chaos & Order
+2 Moonlit Lamenter
+2 Orator of Ojutai
+2 Outland Colossus
+2 Rhonas the Indomitable
+3 Shamanic Revelation
+2 Smite
+3 Spirit of the Hunt
+1 The Wandering Emperor
+4 Canopy Vista
+13 Forest
+4 Overgrown Farmland
+2 Plains
+2 Razorverge Thicket

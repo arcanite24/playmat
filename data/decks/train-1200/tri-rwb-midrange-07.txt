@@ -1,0 +1,25 @@
+# name: Train1200 tri-rwb-midrange-07
+# archetype: midrange
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bloodfray Giant
+2 Feral Deathgorger
+2 Firion, Wild Rose Warrior
+2 Grave Birthing
+4 Incendiary Flow
+3 Lightning Wolf
+1 Mardu Charm
+2 Plargg, Dean of Chaos
+2 Quaketusk Boar
+4 Skirk Prospector
+2 Snooping Page
+2 Syndic of Tithes
+3 The Last Agni Kai
+3 Wanted Griffin
+2 Dedicated Commons
+6 Mountain
+2 Plains
+4 Raucous Carnival
+4 Sacred Foundry
+4 Sunbaked Canyon
+2 Swamp

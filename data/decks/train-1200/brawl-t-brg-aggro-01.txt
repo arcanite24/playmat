@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-brg-aggro-01
+# archetype: brawl_aggro
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Accursed Horde
+1 Arcane Teachings
+1 Arena Athlete
+1 Ash Zealot
+1 Ashenmoor Gouger
+1 Binding the Old Gods
+1 Bolt of Keranos
+1 Bull Rush
+1 Carnophage
+1 Coiling Stalker
+1 Deadapult
+1 Demigod of Revenge
+1 Devoted Duelist
+1 Dire Fleet Captain
+1 Eddie Brock
+1 Flameblade Adept
+1 Furnace Punisher
+1 Gallia of the Endless Dance
+1 Ghor-Clan Rampager
+1 Gundabad Opportunist
+1 Hall Monitor
+1 Heir of the Wilds
+1 Henchfiend of Ukor
+1 Infirmary Healer
+1 Korvold, Fae-Cursed King
+1 Nyx Weaver
+1 Ognis, the Dragon's Lash
+1 Rabbit Battery
+1 Searing Barb
+1 Sneaking Guide
+1 Splatter Goblin
+1 Uncle Iroh
+1 Vulturous Aven
+1 Weigh Down
+1 Winter, Misanthropic Guide
+1 Witherbloom Apprentice
+1 Badlands
+1 Blackcleave Cliffs
+1 Bleeding Woods
+1 Cinder Marsh
+1 Darigaaz's Caldera
+1 Dragonskull Summit
+2 Forest
+1 Haunted Ridge
+1 Karplusan Forest
+7 Mountain
+1 Razortrap Gorge
+1 Rootbound Crag
+1 Smoldering Marsh
+1 Sulfurous Springs
+2 Swamp
+1 Ziatora's Proving Ground

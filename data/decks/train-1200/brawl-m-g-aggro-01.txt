@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-g-aggro-01
+# archetype: brawl_aggro
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aether Herder
+1 Atraxa's Fall
+1 Axebane Stag
+1 Baloth Gorger
+1 Barkweave Crusher
+1 Blasting Station
+1 Blisterpod
+1 Bounding Wolf
+1 Bristlebane Battler
+1 Bushmaster, Coiled Henchman
+1 Desecration Plague
+1 Dragonsguard Elite
+1 Druid of the Spade
+1 Go Nuts!
+1 Greenbelt Rampager
+1 Harrier Naga
+1 Herald of the Pantheon
+1 Hope Tender
+1 Kapow!
+1 Keen-Eyed Curator
+1 Keeper of the Lens
+1 Malamet Brawler
+1 Marwyn, the Preserver
+1 Massive Might
+1 Meltstrider Eulogist
+1 Mild-Mannered Librarian
+1 Predation Steward
+1 Predatory Wurm
+1 Relic Vial
+1 Rustvine Cultivator
+1 Saru, Unthreatened
+1 Saryth, the Viper's Fang
+1 Scythe Leopard
+1 Tea, Earl Grey, Hot
+1 Tireless Tracker
+1 West Wind Avatar
+24 Forest

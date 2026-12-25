@@ -1,0 +1,22 @@
+# name: Train1200 p8-landfall-g-08
+# archetype: landfall
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Argentum Masticore
+4 Azusa's Many Journeys
+2 Bullwhip
+2 Dryad of the Ilysian Grove
+3 Guardian of the Halls
+3 Icecave Crasher
+2 Knight of the Stampede
+3 Longtusk Cub
+1 Owlbear
+1 Primeval Bounty
+3 Spore Crawler
+4 Sporemound
+1 Taoist Mystic
+2 Torgal, A Fine Hound
+1 Wear Down
+1 Wildsize
+21 Forest
+4 Obscura Storefront

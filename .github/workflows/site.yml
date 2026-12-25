@@ -15,7 +15,7 @@ on:
       - "rust/crates/playmat-engine/shadow/**"
       - "rust/crates/playmat-engine/shadow-decks/**"
       - "Mage.Web.Client/public/meta-decks/**"
-      - "Mage.Server/career-src/**"
+      - "data/decks/**"
       # the AI benchmarks page (site/benchmarks/) counts these
       - "archbench/**"
       - "rust/tools/benchmarks*"

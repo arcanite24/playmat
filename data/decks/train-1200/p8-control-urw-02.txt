@@ -1,0 +1,27 @@
+# name: Train1200 p8-control-urw-02
+# archetype: hard_control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bria, Riptide Rogue
+2 Cleansing Wildfire
+3 Cleaving Skyrider
+3 Deface
+2 Disallow
+2 Encounter the Unknown
+2 Ionize
+2 Mysterious Tome
+2 Scrounging Skyray
+3 Spell Shrivel
+2 Splatter Technique
+2 Swift Kick
+2 Thunderhead Squadron
+2 Ureni's Rebuff
+2 Whirlwind of Thought
+3 Windstorm Drake
+7 Island
+2 Mountain
+2 Plains
+2 Prismari Campus
+4 Raugrin Triome
+4 Shivan Reef
+4 Stormcarved Coast

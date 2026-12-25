@@ -1,0 +1,26 @@
+# name: Train1200 tri-ubr-bigmana-10
+# archetype: bigmana
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Blighted Blackthorn
+4 Blue Dragon
+1 Chandra's Flame Wave
+2 Dimir Cluestone
+1 Grim Haruspex
+2 Izzet Cluestone
+2 Plundering Pirate
+3 Purple Dragon Punks
+3 Rakdos Locket
+3 Rakdos, Lord of Riots
+2 Redrock Sentinel
+1 Riveteers Requisitioner
+3 Seismic Monstrosaur
+1 Stoke the Flames
+4 Volcanic Spite
+4 Cinder Marsh
+4 Crosis's Catacombs
+4 Dragonskull Summit
+2 Island
+8 Mountain
+2 Smoldering Marsh
+2 Swamp

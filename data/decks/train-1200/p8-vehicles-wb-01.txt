@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-wb-01
+# archetype: vehicles
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arrogant Outlaw
+2 Bessie, the Doctor's Roadster
+2 Brotherhood Outcast
+3 Cursed Courtier
+4 Dependable Quinjet
+1 Harvestrite Host
+3 Iron-Shield Elf
+3 Kaya, Orzhov Usurper
+1 Knight of the Pilgrim's Road
+3 Lassoed by the Law
+2 Moonshadow
+1 Sky Skiff
+4 Spectacular Spider-Man
+2 Squall, SeeD Mercenary
+3 Stinging Hivemaster
+2 Tangled Colony
+4 Caves of Koilos
+2 Isolated Chapel
+4 Meticulous Commons
+7 Plains
+6 Swamp

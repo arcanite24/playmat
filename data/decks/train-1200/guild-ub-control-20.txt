@@ -1,0 +1,26 @@
+# name: Train1200 guild-ub-control-20
+# archetype: control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Body Count
+1 Canyon Crawler
+2 Consider the Prime Directive
+4 Drown in the Loch
+1 Eject
+4 High-Society Hunter
+2 Hunt for Specimens
+2 Iron Golem
+2 Jace, Mirror Mage
+1 Jace, Unraveler of Secrets
+2 Shamble Back
+2 Shocking Grasp
+2 Skullport Merchant
+2 The Mightstone and Weakstone
+2 Thoughtbound Phantasm
+2 Turn into a Pumpkin
+1 Vren, the Relentless
+4 Drowned Catacomb
+6 Island
+2 Shipwreck Marsh
+9 Swamp
+4 Underground River

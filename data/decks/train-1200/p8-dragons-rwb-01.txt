@@ -1,0 +1,26 @@
+# name: Train1200 p8-dragons-rwb-01
+# archetype: tribal_big (Dragon)
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Black Dragon
+3 Cleric of Life's Bond
+4 Fear of Lost Teeth
+1 Hour of Revelation
+3 Neheb, the Worthy
+1 Noxious Dragon
+1 Noxious Groodion
+2 Rise of the Deathbringer
+2 Severed Strands
+3 Sonic Shrieker
+3 South Pole Voyager
+2 Tenth District Veteran
+3 Ticket Tortoise
+1 Wayward Servant
+2 Xathrid Necromancer
+4 Caves of Koilos
+2 Concealed Courtyard
+4 Isolated Chapel
+2 Mountain
+4 Neglected Manor
+2 Plains
+7 Swamp

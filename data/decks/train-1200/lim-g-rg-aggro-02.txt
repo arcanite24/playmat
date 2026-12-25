@@ -1,0 +1,38 @@
+# name: Train1200 lim-g-rg-aggro-02
+# archetype: limited_aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arasta of the Endless Web
+1 Beastbond Outcaster
+1 Blizzard Brawl
+2 Bold Impaler
+2 Breakneck Berserker
+1 Bull's Strength
+1 Cactusfolk Sureshot
+2 Chainbreaker
+1 Cheering Crowd
+1 Citanul Centaurs
+1 Colossal Heroics
+1 Death-Hood Cobra
+1 Flamewake Phoenix
+1 Flowstone Infusion
+1 Grand Warlord Radha
+1 Harvesttide Infiltrator
+1 Hope Tender
+1 Initiate's Companion
+2 Kappa Tech-Wrecker
+1 Nettle Sentinel
+1 Pheres-Band Raiders
+1 Plummet
+2 Processor Assault
+2 Rampaging Geoderm
+2 Scaleguard Sentinels
+1 Sparkmage's Gambit
+2 Sudden Shock
+1 Thragtusk
+1 Viashino Branchrider
+11 Forest
+2 Karplusan Forest
+7 Mountain
+2 Rootbound Crag
+1 Stomping Ground

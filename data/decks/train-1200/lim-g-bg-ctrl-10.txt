@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-bg-ctrl-10
+# archetype: limited_ctrl
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Badgey, Malicious Glitch
+1 Brambleguard Veteran
+1 Brushwagg
+2 Custodian of the Trove
+1 Deadly Alliance
+2 Death Stroke
+1 Defile
+1 Devour in Shadow
+1 Fanatical Offering
+1 Found Footage
+2 Gutterbones
+2 Hazard of the Dunes
+1 High Fae Negotiator
+2 Krosan Grip
+2 Large Bear
+1 Merciless Resolve
+2 Mossbeard Ancient
+1 Nezumi Bladeblesser
+1 Paradise Druid
+1 Phyrexian Rager
+1 Professor Dellian Fel
+2 Shigeki, Jukai Visionary
+1 Skysnare Spider
+2 Strength of the Pack
+1 The Swarmweaver
+1 Transcendent Archaic
+2 Deathcap Glade
+11 Forest
+1 Formidable Commons
+2 Strangled Cemetery
+9 Swamp

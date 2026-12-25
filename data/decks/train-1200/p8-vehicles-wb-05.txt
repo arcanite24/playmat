@@ -1,0 +1,26 @@
+# name: Train1200 p8-vehicles-wb-05
+# archetype: vehicles
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abyssal Harvester
+2 Beckon Apparition
+2 Brimaz, King of Oreskos
+4 Crooked Custodian
+4 Death's Shadow
+1 Digsite Engineer
+3 Funeral Longboat
+2 Furious Forebear
+1 Graveyard Trespasser
+1 Grim Haruspex
+2 Guardian of Faith
+2 Heliod, Sun-Crowned
+2 Mardu Strike Leader
+2 Ruthless Lawbringer
+1 Toxic Abomination
+4 Weatherlight
+2 Zoraline, Cosmos Caller
+4 Isolated Chapel
+2 Neglected Manor
+5 Plains
+4 Shattered Sanctum
+8 Swamp

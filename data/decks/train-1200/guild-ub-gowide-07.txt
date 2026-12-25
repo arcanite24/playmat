@@ -1,0 +1,26 @@
+# name: Train1200 guild-ub-gowide-07
+# archetype: gowide
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agonizing Syphon
+2 Bearer of Silence
+3 Black Widow, Deadly Hunter
+4 Drifter il-Dal
+2 General Chang, Cold Warrior
+2 Graveyard Marshal
+2 Kalakscion, Hunger Tyrant
+4 Moment of Defiance
+1 Multiple Choice
+3 Nashi, Searcher in the Dark
+2 Nightmare Shepherd
+2 Proft, Sinister Mastermind
+3 Shamble Back
+3 Skullsnap Nuisance
+1 The Theorist, Jace Beleren
+2 Triskaidekaphile
+1 Vile Rebirth
+2 Island
+4 Murky Sewer
+2 Sunken Hollow
+9 Swamp
+4 Underground River

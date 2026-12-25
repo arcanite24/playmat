@@ -1,0 +1,23 @@
+# name: Train1200 p8-dragons-br-05
+# archetype: tribal_big (Dragon)
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Anchovy & Banana Pizza
+4 Belle of the Brawl
+3 Bolg's Company
+3 Bone Picker
+1 Brotherhood's End
+2 Costly Plunder
+1 Crossway Vampire
+3 Dubious Delicacy
+2 Karumonix, the Rat King
+1 Rakdos Charm
+3 Scourge of Nel Toth
+3 Steel Hellkite
+2 Swift Warkite
+4 Thieves' Guild Enforcer
+2 Badlands
+4 Blackcleave Cliffs
+2 Mountain
+4 Razortrap Gorge
+13 Swamp

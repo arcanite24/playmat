@@ -1,0 +1,25 @@
+# name: Train1200 guild-br-tempo-09
+# archetype: tempo
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Boulder Dash
+2 Chandra, the Firebrand
+3 Chaos Spewer
+3 Fire Prophecy
+2 Fireblade Artist
+2 Fleeting Effigy
+3 Heartfire
+1 Impetuous Devils
+2 Irreverent Gremlin
+2 Magma Jet
+3 Spark Jolt
+4 Spinneret and Spiderling
+3 Sunset Saboteur
+1 Tweeze
+2 Unsparing Boltcaster
+4 Wild Slash
+4 Badlands
+4 Cinder Marsh
+2 Dragonskull Summit
+9 Mountain
+2 Swamp

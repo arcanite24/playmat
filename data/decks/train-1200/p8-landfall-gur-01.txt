@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-gur-01
+# archetype: landfall
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aether Channeler
+4 Dal R'El, Augment Orphan
+1 Dragonback Assault
+1 Empyreal Voyager
+4 Faerie Impostor
+2 Hobblefiend
+2 Ketria Crystal
+2 Lightning Axe
+1 Sarkhan Unbroken
+2 Song of Creation
+4 Sun-Crowned Hunters
+3 Untimely Malfunction
+4 Wildfire Elemental
+2 Yavimaya Iconoclast
+2 Forest
+1 Island
+4 Mountain
+4 Obscura Storefront
+2 Peculiar Lighthouse
+4 Spirebluff Canal
+4 Stormcarved Coast
+4 Sulfur Falls

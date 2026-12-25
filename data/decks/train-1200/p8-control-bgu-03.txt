@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-bgu-03
+# archetype: hard_control
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ana Disciple
+2 Atemsis, All-Seeing
+3 Battle at the Bridge
+2 Bay Falcon
+2 Fade from History
+2 Hieroglyphic Illumination
+2 Jhessian Thief
+2 Joraga Invocation
+4 Plasm Capture
+3 Reject
+2 Tasigur, the Golden Fang
+3 Undercity Eliminator
+2 Varragoth, Bloodsky Sire
+2 Wildheart Invoker
+4 Botanical Sanctum
+5 Forest
+5 Island
+4 Opulent Palace
+2 Swamp
+2 Yavimaya Coast
+4 Zagoth Triome

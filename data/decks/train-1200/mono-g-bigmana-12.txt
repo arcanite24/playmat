@@ -1,0 +1,23 @@
+# name: Train1200 mono-g-bigmana-12
+# archetype: bigmana
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Arbor Colossus
+3 Battle Mammoth
+1 Collective Unconscious
+1 Cryptex
+2 Deconstruct
+3 Enduring Vitality
+1 Karametra's Favor
+1 Kodama of the West Tree
+2 Nissa, Voice of Zendikar
+1 Oashra Cultivator
+2 Ojer Kaslem, Deepest Growth
+2 Pet Avengers
+1 Prizefight
+3 Staff of Compleation
+3 Twitching Doll
+2 Tyrranax Rex
+2 Wayward Swordtooth
+2 You Find a Cursed Idol
+26 Forest

@@ -1,0 +1,21 @@
+# name: Train1200 guild-ub-midrange-13
+# archetype: midrange
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ashiok, Nightmare Muse
+3 Coral Colony
+3 Desperate Castaways
+4 Etrata, the Silencer
+2 Heirloom Auntie
+4 Kaito, Bane of Nightmares
+3 Leave in the Dust
+4 Lochmere Serpent
+4 Lord Skitter's Butcher
+1 Soul Enervation
+2 Tidecaller Mentor
+2 Treasure Dredger
+4 Drowned Catacomb
+5 Island
+4 Shipwreck Marsh
+2 Sunken Hollow
+9 Swamp

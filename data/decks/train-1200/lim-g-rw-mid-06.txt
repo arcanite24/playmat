@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-rw-mid-06
+# archetype: limited_mid
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Akoum Warrior
+1 Arana, Heart of the Spider
+2 Boundary Lands Ranger
+2 Chaplain of Alms
+1 DOT-7 Repair Squad
+1 Defiant Strike
+2 Dual-Sun Technique
+1 Flamespeaker Adept
+2 Galvanize
+2 Goblin Picker
+1 High Noon
+2 Honorbound Page
+1 Inquisitor's Ox
+1 Judgment Bolt
+1 Nettle Guard
+1 Odric, Blood-Cursed
+1 Punish the Enemy
+1 Rescue Leopard
+1 Show of Valor
+1 Stampede Rider
+1 Steel Exemplar
+1 Summon: Primal Garuda
+2 Survivor of Korlis
+1 Thor, God of Thunder
+2 Traxos, Scourge Eternal
+1 Zealot of the God-Pharaoh
+1 Zog, Triceraton Castaway
+2 Battlefield Forge
+2 Clifftop Retreat
+1 Dedicated Commons
+10 Mountain
+9 Plains

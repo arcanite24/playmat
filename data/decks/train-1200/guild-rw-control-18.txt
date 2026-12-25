@@ -1,0 +1,26 @@
+# name: Train1200 guild-rw-control-18
+# archetype: control
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Brion Stoutarm
+3 Channeled Dragonfire
+1 Close Quarters
+1 Collective Effort
+3 Combustible Gearhulk
+2 Direct Current
+2 Draconic Visitor
+1 Iroh's Demonstration
+2 Knowledge and Power
+2 Makeshift Munitions
+1 Myrel, Shield of Argive
+2 Night Nurse, Healer of Heroes
+2 Playful Shove
+2 Radiating Lightning
+2 Release the Gremlins
+3 Sarkhan's Unsealing
+2 Take Out the Trash
+4 Inspiring Vantage
+13 Mountain
+2 Plains
+4 Raucous Carnival
+2 Sunbaked Canyon

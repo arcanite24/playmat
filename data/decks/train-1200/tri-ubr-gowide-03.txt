@@ -1,0 +1,28 @@
+# name: Train1200 tri-ubr-gowide-03
+# archetype: gowide
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Afterthought Sentry
+2 Auger Spree
+3 Benthic Biomancer
+1 Capital Guard
+2 Full Bore
+3 Greasewrench Goblin
+3 Harmonized Trio
+1 Molten Birth
+2 Mouser Foundry
+3 Nicol Bolas, the Ravager
+3 Ogre-Head Helm
+3 Onakke Ogre
+2 Prismari Charm
+1 Saheeli, Filigree Master
+2 Slick Sequence
+2 Thrashing Frontliner
+3 Volcanic Villain
+4 Crosis's Catacombs
+2 Island
+4 Mountain
+2 Spirebluff Canal
+4 Stormcarved Coast
+4 Sulfur Falls
+1 Swamp

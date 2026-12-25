@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-wub-01
+# archetype: reanimator
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Absolute Virtue
+3 Anthropological Mission
+2 Bespoke Battlewagon
+4 Colossus of Akros
+3 Dakkon, Shadow Slayer
+1 Deceit
+1 Does Machines
+3 Facet Reader
+3 Locke Cole
+2 Ojutai's Command
+1 One Last Job
+3 Proft, Sinister Mastermind
+2 Soothsayer Adept
+2 Soulcipher Board
+2 Tethmos High Priest
+4 Abandoned Campground
+4 Adarkar Wastes
+2 Deserted Beach
+4 Fortified Beachhead
+4 Island
+2 Plains
+5 Swamp

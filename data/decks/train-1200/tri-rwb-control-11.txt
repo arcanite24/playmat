@@ -1,0 +1,27 @@
+# name: Train1200 tri-rwb-control-11
+# archetype: control
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bloodvial Purveyor
+3 Cathartic Pyre
+2 Deathknell Berserker
+1 Despark
+1 Draconic Intervention
+3 Glorybringer
+2 Hellspur Brute
+3 Humble Defector
+1 Isshin, Two Heavens as One
+2 Koth, Fire of Resistance
+2 Makeshift Munitions
+1 Mangara, the Diplomat
+2 Revenge of the Rats
+3 Scorching Dragonfire
+4 Searing Blood
+1 Smash to Smithereens
+4 Blackcleave Cliffs
+2 Cinder Marsh
+4 Dragonskull Summit
+7 Mountain
+2 Plains
+4 Smoldering Marsh
+2 Swamp

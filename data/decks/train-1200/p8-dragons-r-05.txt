@@ -1,0 +1,21 @@
+# name: Train1200 p8-dragons-r-05
+# archetype: tribal_big (Dragon)
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Battlefield Scavenger
+2 Belligerent Yearling
+2 Champion of the Path
+1 Chardalyn Dragon
+2 Dragon Whelp
+1 Dragon's Approach
+2 Gadrak, the Crown-Scourge
+2 Goblin Blast-Runner
+3 Lathliss, Dragon Queen
+1 Leyline Tyrant
+4 Magmatic Hellkite
+2 Nova Hellkite
+4 Scourge of Valkas
+1 Stark Industries Executive
+2 Stormshriek Feral
+4 Wild Slash
+25 Mountain

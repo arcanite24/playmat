@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-gu-mid-08
+# archetype: limited_mid
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Absorb Identity
+1 Ainok Artillerist
+1 Ant-Man's Army
+1 Buzz Bots
+1 Coral Colony
+2 Draugr Thought-Thief
+2 Elvish Reclaimer
+2 Gadwick, the Wizened
+2 Gust of Wind
+1 Kellan, Inquisitive Prodigy
+1 Kiora of Salt and Sand
+1 Lashwhip Predator
+1 Mammoth Growth
+1 Might of the Old Ways
+1 Oaken Siren
+1 Outcaster Trailblazer
+2 Overlord of the Floodpits
+2 Pack Guardian
+1 Pine Walker
+1 Quandrix Cultivator
+1 Rampaging Baloths
+2 Sleep-Cursed Faerie
+1 Slogurk, the Overslime
+2 Ticket Tortoise
+1 Wipe Away
+2 Wistfulness
+7 Forest
+1 Hinterland Harbor
+12 Island
+2 Lakeside Shack
+2 Yavimaya Coast

@@ -1,0 +1,26 @@
+# name: Train1200 p8-reanim-ub-04
+# archetype: reanimator
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Candlestick
+1 Coerced Confession
+1 Coiling Rebirth
+4 Crystalline Entity
+3 Don't Make a Sound
+4 Emet-Selch, Unsundered
+1 Locke Cole
+2 Mechan Navigator
+2 No One Left Behind
+1 Oracle of Tragedy
+3 Pharika's Cure
+2 Rangers' Refueler
+2 Return Upon the Tide
+2 Shipwreck Sifters
+2 Stormtide Leviathan
+2 The Modern Age
+2 Vile Mutilator
+4 Darkslick Shores
+9 Island
+4 Shipwreck Marsh
+2 Sunken Hollow
+6 Swamp

@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-br-mid-06
+# archetype: limited_mid
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alicia Masters, Skilled Sculptor
+1 Chaos Imps
+1 Charging Strifeknight
+1 Craven Hulk
+2 Cruel Finality
+2 Dwarven Mauler
+2 Ember Beast
+1 Enemy of Enlightenment
+1 Fear of Missing Out
+2 Fearless Pup
+1 Festival Crasher
+1 Grim Draugr
+2 Hellkite Punisher
+1 Heroes of the Revel
+1 Laughing Jasper Flint
+1 Magmaroth
+1 Mishra's Command
+1 Nightmare Shepherd
+1 Ogre Errant
+1 Osteomancer Adept
+1 Pugnacious Pugilist
+2 Pyromancer's Assault
+1 Pyrotechnic Performer
+1 Rise to the Challenge
+2 Skyclave Sentinel
+1 Vision of Love
+2 Wicked Guardian
+1 You Are Already Dead
+2 Badlands
+1 Dragonskull Summit
+16 Mountain
+2 Smoldering Marsh
+3 Swamp

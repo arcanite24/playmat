@@ -1,0 +1,25 @@
+# name: Train1200 tribal-wu-spirit-01
+# archetype: tribal (Spirit)
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Apothecary Geist
+1 Compleat Devotion
+2 Drogskol Reaver
+4 East Wind Avatar
+3 Ghostly Pilferer
+1 Glitch Ghost Surveyor
+1 Goblin Boom Keg
+3 Lantern Bearer
+2 Mausoleum Wanderer
+1 Nebelgast Herald
+2 Patrician Geist
+4 Rattlechains
+2 Rookie Mistake
+2 Spectral Shepherd
+4 Supreme Phantom
+3 Thraben Exorcism
+4 Adarkar Wastes
+2 Fortified Beachhead
+11 Island
+2 Plains
+4 Seachrome Coast

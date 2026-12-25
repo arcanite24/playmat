@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-gw-aggro-01
+# archetype: brawl_aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ambitious Augmenter
+1 Antagonist Incorporator
+1 Baffling End
+1 Brigid's Command
+1 Burdened Stoneback
+1 Chastise
+1 Conclave Mentor
+1 Dawnhart Wardens
+1 Deranged Outcast
+1 Digsite Engineer
+1 Duskwatch Recruiter
+1 Flowerfoot Swordmaster
+1 Gnarled Sage
+1 Graf Mole
+1 Joined Researchers
+1 Jolly Gerbils
+1 Lion Heart
+1 Lumaret's Favor
+1 Mardu Hordechief
+1 Oran-Rief Invoker
+1 Rhys, the Evermore
+1 River Herald Guide
+1 Rumbling Baloth
+1 Siegehorn Ceratops
+1 Slaughter Singer
+1 Spring-Leaf Avenger
+1 Sungold Barrage
+1 Sunspire Griffin
+1 Swooping Lookout
+1 Tenacious Hunter
+1 Trostani, Three Whispers
+1 Tuinvale Guide
+1 Vine Gecko
+1 Warriors' Lesson
+1 Weather Maker
+1 Wilt-Leaf Liege
+1 Brushland
+1 Canopy Vista
+1 Etched Cornfield
+8 Forest
+1 Grove of the Guardian
+1 Horizon Canopy
+1 Overgrown Farmland
+7 Plains
+1 Razorverge Thicket
+1 Sunpetal Grove
+1 Vigorbloom Annex

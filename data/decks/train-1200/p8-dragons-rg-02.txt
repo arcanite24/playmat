@@ -1,0 +1,25 @@
+# name: Train1200 p8-dragons-rg-02
+# archetype: tribal_big (Dragon)
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Bloomvine Regent
+1 Chandra, Pyromaster
+2 Creeping Trailblazer
+2 Dragonlord Atarka
+2 Embereth Skyblazer
+2 Exuberant Wolfbear
+2 Herdchaser Dragon
+4 Itzquinth, Firstborn of Gishath
+2 Laughing Mad
+1 Noggle Robber
+4 Pugnacious Hammerskull
+3 Rending Flame
+2 Spider Manifestation
+1 Storm's Wrath
+1 Violent Impact
+2 Wandering Troubadour
+4 Copperline Gorge
+9 Forest
+4 Karplusan Forest
+6 Mountain
+2 Rootbound Crag

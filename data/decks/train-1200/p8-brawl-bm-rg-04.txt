@@ -1,0 +1,50 @@
+# name: Train1200 p8-brawl-bm-rg-04
+# archetype: brawl_bigmana
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agility Bobblehead
+1 Alacrian Jaguar
+1 Anger of the Gods
+1 Arlinn's Wolf
+1 Aurora Awakener
+1 Barging Sergeant
+1 Child of the Volcano
+1 Cinderslash Ravager
+1 Crumble to Dust
+1 Experiment One
+1 Farideh's Fireball
+1 Fissure Wizard
+1 Gaea's Revenge
+1 Goblin Freerunner
+1 Gruul Spellbreaker
+1 Honey Mammoth
+1 Human Torch, Johnny Storm
+1 Immolation Shaman
+1 Iron-Fist Pulverizer
+1 Kulrath Zealot
+1 Molt Tender
+1 Palladium Myr
+1 Path to the Festival
+1 Person of Interest
+1 Prophetic Prism
+1 Quarry Beetle
+1 Rageblood Shaman
+1 Ravager Wurm
+1 Repulsor Blast
+1 Roxanne, Starfall Savant
+1 Skewer the Critics
+1 Stable Wormhole
+1 Tilonalli's Summoner
+1 Track Down
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+6 Forest
+1 Game Trail
+1 Highland Forest
+1 Los Diablos Missile Base
+10 Mountain
+1 Riveteers Overlook
+1 Rootbound Crag
+1 Stomping Ground
+1 Wooded Ridgeline

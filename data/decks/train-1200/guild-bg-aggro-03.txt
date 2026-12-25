@@ -1,0 +1,23 @@
+# name: Train1200 guild-bg-aggro-03
+# archetype: aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Banehound
+3 Chevill, Bane of Monsters
+2 Dathon and Picard at El-Adrel
+1 Embraal Bruiser
+3 Glissa Sunslayer
+3 Hired Hexblade
+4 Kraven the Hunter
+2 Professor Dellian Fel
+1 Rakish Crew
+4 Sorin the Mirthless
+4 Undergrowth Leopard
+2 Valentin, Dean of the Vein
+4 Vinereap Mentor
+3 Witherbloom Charm
+4 Deathcap Glade
+3 Forest
+4 Formidable Commons
+2 Overgrown Tomb
+9 Swamp

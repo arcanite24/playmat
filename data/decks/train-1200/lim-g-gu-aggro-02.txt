@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-gu-aggro-02
+# archetype: limited_aggro
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Anthropede
+1 Assert Perfection
+1 Beast Mode
+1 Big Play
+1 Bounding Krasis
+1 Cuboid Colony
+2 Doc Aurlock, Grizzled Genius
+1 Furtive Courier
+1 Graf Mole
+1 Jade Avenger
+2 Jolrael, Voice of Zhalfir
+2 Kiora's Follower
+1 Lost in a Labyrinth
+1 Mistbreath Elder
+1 Nicanzil, Current Conductor
+1 Over the Edge
+1 Overcharged Amalgam
+1 Placid Rottentail
+1 Pompous Gadabout
+1 Ravenous Amulet
+1 Relic Vial
+1 Silverfur Partisan
+1 Skyclave Aerialist
+2 Stolen by the Fae
+2 Stratus Dancer
+2 Surtland Elementalist
+1 Tetsuko Umezawa, Fugitive
+1 Uthros Psionicist
+1 Voracious Wurm
+1 You Come to a River
+1 Botanical Sanctum
+2 Dreamroot Cascade
+7 Forest
+11 Island
+2 Lakeside Shack

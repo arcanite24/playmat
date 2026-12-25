@@ -1,0 +1,23 @@
+# name: Train1200 guild-ub-bigmana-16
+# archetype: bigmana
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Abhorrent Overlord
+3 Alpharael, Dreaming Acolyte
+4 Boneyard Desecrator
+4 Deadly Derision
+3 Energy Refractor
+3 Faerie Formation
+1 Gruesome Fate
+1 Guild Globe
+1 Hagra Mauling
+3 Junji, the Midnight Sky
+1 Sink into Stupor
+1 Soulstinger
+4 Undercity Dire Rat
+2 Waste Not
+4 Drowned Catacomb
+2 Island
+4 Murky Sewer
+2 Shipwreck Marsh
+14 Swamp

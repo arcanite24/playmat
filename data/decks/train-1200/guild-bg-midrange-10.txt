@@ -1,0 +1,23 @@
+# name: Train1200 guild-bg-midrange-10
+# archetype: midrange
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bastion of Remembrance
+2 Bloated Contaminator
+3 Cast Down
+3 Fatal Push
+2 Guardian of the Halls
+3 Kraul Whipcracker
+1 Pestilent Cauldron
+4 Predatory Wurm
+3 Skull Prophet
+2 Summon: Fenrir
+1 Tear Asunder
+4 Ulvenwald Observer
+4 Vraska, the Cutting Glare
+4 Witherbloom Charm
+4 Bayou
+8 Forest
+2 Overgrown Tomb
+4 Strangled Cemetery
+5 Swamp

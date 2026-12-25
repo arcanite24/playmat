@@ -1,0 +1,24 @@
+# name: Train1200 tri-rwb-bigmana-10
+# archetype: bigmana
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Anticausal Vestige
+2 Arguel's Blood Fast
+4 Blaze Commando
+1 Cryptex
+3 Doom Blade
+4 Electro, Assaulting Battery
+1 Explosive Getaway
+4 Flamecache Gecko
+4 Improvised Weaponry
+2 Odric, Lunarch Marshal
+2 Play with Fire
+3 Ranger-Captain of Eos
+2 Wonder Man, Hollywood Hero
+4 Battlefield Forge
+4 Inspiring Vantage
+6 Mountain
+2 Plains
+4 Sacred Foundry
+2 Sunbaked Canyon
+3 Swamp

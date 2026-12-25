@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-urw-mid-03
+# archetype: brawl_mid
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 A.I.M. Scientists
+1 Anaba Bodyguard
+1 Aquatic Alchemist
+1 Augur il-Vec
+1 Auriok Windwalker
+1 Cloudheath Drake
+1 Combustion Man
+1 Conduit Goblin
+1 Essence Channeler
+1 Exultant Skymarcher
+1 Faithbearer Paladin
+1 Flourishing Fox
+1 Gadget Technician
+1 Harnessed Snubhorn
+1 Incorrigible Youths
+1 Iroas, God of Victory
+1 Jeskai Charm
+1 Johann's Stopgap
+1 Lithobraking
+1 Lorehold Apprentice
+1 Lumbering Battlement
+1 Make Disappear
+1 Mugging
+1 Narset, Enlightened Exile
+1 Nyxborn Triton
+1 Powerstone Engineer
+1 Raiyuu, Storm's Edge
+1 Relic of Progenitus
+1 Rip Apart
+1 Searing Barrage
+1 Searing Spear Askari
+1 Seeker of the Way
+1 Shimmerscale Drake
+1 Teeterpeak Ambusher
+1 Tocasia's Welcome
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Fortified Beachhead
+1 Inspiring Vantage
+4 Island
+4 Mountain
+1 Mystic Monastery
+4 Plains
+1 Raucous Carnival
+1 Raugrin Triome
+1 Sacred Foundry
+1 Seachrome Coast
+1 Sunbaked Canyon
+1 Sundown Pass

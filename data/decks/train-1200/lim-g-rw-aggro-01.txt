@@ -1,0 +1,41 @@
+# name: Train1200 lim-g-rw-aggro-01
+# archetype: limited_aggro
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aang, the Last Airbender
+1 Agent Phil Coulson
+2 Ash, Party Crasher
+1 Astor, Bearer of Blades
+1 Balduvian Barbarians
+1 Balefire Dragon
+1 Coordinated Assault
+1 Dauntless Onslaught
+2 Galvanic Blast
+1 Gore Swine
+1 Guide of Souls
+1 Hinterland Sanctifier
+1 Hopeful Eidolon
+1 Inspiring Cleric
+1 Iroas, God of Victory
+1 Kindled Heroism
+1 Kirk, Commanding Officer
+2 Knight of Dawn's Light
+1 Memorial Team Leader
+1 Molten Nursery
+1 Ollenbock Escort
+1 Paired Tactician
+1 Prickly Marmoset
+1 Ragefire
+1 Raptor Companion
+1 Savai Thundermane
+1 Shore Lurker
+2 Stingcaster Mage
+2 Sunshot Militia
+1 Vandalblast
+1 Velomachus Lorehold
+1 Warleader's Helix
+1 Dalkovan Encampment
+11 Mountain
+7 Plains
+2 Raucous Carnival
+2 Sacred Foundry

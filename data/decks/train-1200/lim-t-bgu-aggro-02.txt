@@ -1,0 +1,37 @@
+# name: Train1200 lim-t-bgu-aggro-02
+# archetype: limited_aggro
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Augmenter Pugilist
+1 Awaken the Bear
+1 Collective Nightmare
+1 Cruel Sadist
+1 Dawnhand Eulogist
+1 Diminisher Witch
+1 Dream Strix
+2 Emil, Vastlands Roamer
+1 Ixalli's Keeper
+2 Kraven's Cats
+1 Landscape Painter
+2 Leaping Ambush
+2 Lecturing Scornmage
+2 Llanowar Greenwidow
+1 Otter-Penguin
+1 Rhonas's Stalwart
+2 Shredder's Technique
+1 Sidisi, Brood Tyrant
+1 Skeleton Archer
+1 Spark Reaper
+2 Sporeback Wolf
+1 Tenured Oilcaster
+1 Undercity Troll
+2 Venser, Corpse Puppet
+2 Wring Flesh
+2 Yargle and Multani
+2 Bayou
+6 Forest
+5 Island
+2 Overgrown Tomb
+2 Strangled Cemetery
+4 Swamp
+2 Woodland Cemetery

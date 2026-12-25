@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-wbg-mid-03
+# archetype: brawl_mid
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alaborn Zealot
+1 Archon of Justice
+1 Argivian Avenger
+1 Bebop & Rocksteady
+1 Bloodbriar
+1 Compound Fracture
+1 Demon's Due
+1 Desperate Farmer
+1 Devoted Retainer
+1 Devouring Light
+1 Dragonloft Idol
+1 Eager Glyphmage
+1 Eaten Alive
+1 Evolved Sleeper
+1 Excalbian Gamemaster
+1 Felothar, Dawn of the Abzan
+1 General's Enforcer
+1 Golden-Tail Disciple
+1 Kaya's Wrath
+1 Liliana's Steward
+1 Night Market Lookout
+1 Novice Occultist
+1 Owlin Historian
+1 Pillar of Light
+1 Restoration Specialist
+1 Rinoa Heartilly
+1 Tajuru Pathwarden
+1 Teysa, Envoy of Ghosts
+1 Tribute to Horobi
+1 Undercity Scrounger
+1 Unraveling Mummy
+1 Vash, Freelance Archaeologist
+1 Vona, Butcher of Magan
+1 Wary Watchdog
+1 Yenna, Redtooth Regent
+1 Caves of Koilos
+1 Concealed Courtyard
+4 Forest
+1 Forsaken Sanctuary
+1 Great Arashin City
+1 Isolated Chapel
+1 Meticulous Commons
+1 Neglected Manor
+4 Plains
+1 Sandsteppe Citadel
+1 Shambling Vent
+1 Shattered Sanctum
+1 Snowfield Sinkhole
+1 Sunlit Marsh
+1 Sunpetal Grove
+4 Swamp

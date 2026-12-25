@@ -1,0 +1,24 @@
+# name: Train1200 tri-brg-control-12
+# archetype: control
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Annihilating Fire
+1 Atarka, World Render
+2 Barkhide Troll
+3 Chaos Charm
+2 Claws of Wirewood
+4 Cloudpiercer
+3 Farideh's Fireball
+2 Fateful End
+2 Flame-Blessed Bolt
+2 Goblin Chainwhirler
+2 Sorin's Thirst
+3 Totentanz, Swarm Piper
+4 Workshop Warchief
+2 Cinder Glade
+4 Darigaaz's Caldera
+2 Forest
+8 Mountain
+4 Rootbound Crag
+4 Stomping Ground
+2 Swamp

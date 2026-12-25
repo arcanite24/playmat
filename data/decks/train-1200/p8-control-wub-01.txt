@@ -1,0 +1,28 @@
+# name: Train1200 p8-control-wub-01
+# archetype: hard_control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aphetto Alchemist
+3 Aura Finesse
+1 Chained to the Rocks
+2 Collective Effort
+2 Defabricate
+2 Desecrated Earth
+2 Final Vengeance
+2 Great Hart
+1 Knight of the Last Breath
+2 Locutus, the One Who Speaks
+2 Odric's Outrider
+1 Phyrexian Espionage
+4 Regal Caracal
+2 Reject Imperfection
+3 Render Silent
+2 Twisted Fates
+2 Unnerving Grasp
+2 Adarkar Wastes
+4 Cloudcrest Lake
+4 Fortified Beachhead
+4 Glacial Fortress
+2 Island
+3 Plains
+6 Swamp

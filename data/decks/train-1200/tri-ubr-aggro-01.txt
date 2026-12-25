@@ -1,0 +1,27 @@
+# name: Train1200 tri-ubr-aggro-01
+# archetype: aggro
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Asylum Visitor
+1 Atarka Efreet
+2 Battlefield Scavenger
+1 Borrowed Hostility
+1 Chase Inspiration
+1 Collateral Damage
+2 Deathbellow Raider
+4 Dragon Whisperer
+2 Far Fortune, End Boss
+4 Gastal Thrillseeker
+4 Goro-Goro, Disciple of Ryusei
+4 Kolaghan's Command
+2 Maestros Charm
+4 Mogis, God of Slaughter
+1 Piper of the Swarm
+3 Prismari Command
+2 Badlands
+4 Blackcleave Cliffs
+4 Crosis's Catacombs
+2 Island
+4 Mountain
+4 Smoldering Marsh
+2 Swamp

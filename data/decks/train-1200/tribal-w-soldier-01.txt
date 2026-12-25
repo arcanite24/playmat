@@ -1,0 +1,20 @@
+# name: Train1200 tribal-w-soldier-01
+# archetype: tribal (Soldier)
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aeronaut Cavalry
+2 Cosmogrand Zenith
+2 Daysquad Marshal
+2 Dusk Legion Duelist
+2 Flamecast Wheel
+2 Join Forces
+4 Kor Bladewhirl
+1 Mentor of the Meek
+1 Mortarpod
+3 Path to Exile
+4 Steadfast Sentry
+3 Taranika, Akroan Veteran
+3 Triceraton Commander
+4 Valiant Veteran
+3 Warden of the Inner Sky
+22 Plains

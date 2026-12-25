@@ -1,0 +1,158 @@
+[
+  {
+    "file": "ajani-valiant-protector.dck",
+    "name": "Ajani, Valiant Protector",
+    "cards": 60,
+    "cover": {
+      "name": "Ajani, Valiant Protector",
+      "setCode": "AER",
+      "cardNumber": "185"
+    }
+  },
+  {
+    "file": "chandra-bold-pyromancer.dck",
+    "name": "Chandra, Bold Pyromancer",
+    "cards": 60,
+    "cover": {
+      "name": "Chandra, Bold Pyromancer",
+      "setCode": "DOM",
+      "cardNumber": "275"
+    }
+  },
+  {
+    "file": "chandra-pyrogenius.dck",
+    "name": "Chandra, Pyrogenius",
+    "cards": 60,
+    "cover": {
+      "name": "Chandra, Pyrogenius",
+      "setCode": "KLD",
+      "cardNumber": "265"
+    }
+  },
+  {
+    "file": "gideon-martial-paragon.dck",
+    "name": "Gideon, Martial Paragon",
+    "cards": 60,
+    "cover": {
+      "name": "Gideon, Martial Paragon",
+      "setCode": "AKH",
+      "cardNumber": "270"
+    }
+  },
+  {
+    "file": "huatli-dinosaur-knight.dck",
+    "name": "Huatli, Dinosaur Knight",
+    "cards": 60,
+    "cover": {
+      "name": "Huatli, Dinosaur Knight",
+      "setCode": "XLN",
+      "cardNumber": "285"
+    }
+  },
+  {
+    "file": "liliana-death-wielder.dck",
+    "name": "Liliana, Death Wielder",
+    "cards": 60,
+    "cover": {
+      "name": "Liliana, Death Wielder",
+      "setCode": "AKH",
+      "cardNumber": "275"
+    }
+  },
+  {
+    "file": "nissa-genesis-mage.dck",
+    "name": "Nissa, Genesis Mage",
+    "cards": 60,
+    "cover": {
+      "name": "Nissa, Genesis Mage",
+      "setCode": "HOU",
+      "cardNumber": "200"
+    }
+  },
+  {
+    "file": "nissa-nature-s-artisan.dck",
+    "name": "Nissa, Nature's Artisan",
+    "cards": 60,
+    "cover": {
+      "name": "Nissa, Nature's Artisan",
+      "setCode": "KLD",
+      "cardNumber": "270"
+    }
+  },
+  {
+    "file": "tezzeret-master-of-metal.dck",
+    "name": "Tezzeret, Master of Metal",
+    "cards": 60,
+    "cover": {
+      "name": "Tezzeret, Master of Metal",
+      "setCode": "AER",
+      "cardNumber": "190"
+    }
+  },
+  {
+    "file": "krenko-goblin-horde.dck",
+    "name": "Krenko's Goblin Horde",
+    "cards": 100,
+    "format": "Variant Magic - Commander",
+    "cover": {
+      "name": "Krenko, Mob Boss",
+      "setCode": "FDN",
+      "cardNumber": "204"
+    }
+  },
+  {
+    "file": "talrand-spellstorm.dck",
+    "name": "Talrand's Spellstorm",
+    "cards": 100,
+    "format": "Variant Magic - Commander",
+    "cover": {
+      "name": "Talrand, Sky Summoner",
+      "setCode": "M13",
+      "cardNumber": "72"
+    }
+  },
+  {
+    "file": "trostani-selesnya-swarm.dck",
+    "name": "Trostani's Selesnya Swarm",
+    "cards": 100,
+    "format": "Variant Magic - Commander",
+    "cover": {
+      "name": "Trostani, Selesnya's Voice",
+      "setCode": "RTR",
+      "cardNumber": "206"
+    }
+  },
+  {
+    "file": "ghalta-primal-stampede.dck",
+    "name": "Ghalta's Primal Stampede",
+    "cards": 100,
+    "format": "Variant Magic - Commander",
+    "cover": {
+      "name": "Ghalta, Primal Hunger",
+      "setCode": "CMM",
+      "cardNumber": "292"
+    }
+  },
+  {
+    "file": "teysa-orzhov-tribute.dck",
+    "name": "Teysa's Orzhov Tribute",
+    "cards": 100,
+    "format": "Variant Magic - Commander",
+    "cover": {
+      "name": "Teysa Karlov",
+      "setCode": "CMM",
+      "cardNumber": "359"
+    }
+  },
+  {
+    "file": "meren-grave-cycle.dck",
+    "name": "Meren's Grave Cycle",
+    "cards": 100,
+    "format": "Variant Magic - Commander",
+    "cover": {
+      "name": "Meren of Clan Nel Toth",
+      "setCode": "C15",
+      "cardNumber": "49"
+    }
+  }
+]

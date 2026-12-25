@@ -1,0 +1,21 @@
+# name: Train1200 p8-reanim-bg-01
+# archetype: reanimator
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Back for More
+3 Cauldron of Essence
+2 Conqueror's Galleon
+3 End-Raze Forerunners
+1 Ghalta, Stampede Tyrant
+2 Mire Triton
+3 Rubblebelt Maverick
+4 Skarrg Goliath
+4 Teachings of the Kirin
+4 Trystan, Callous Cultivator
+3 Tyvar, Jubilant Brawler
+3 Wild Hypothesis
+4 Deathcap Glade
+13 Forest
+4 Formidable Commons
+2 Swamp
+2 Woodland Cemetery

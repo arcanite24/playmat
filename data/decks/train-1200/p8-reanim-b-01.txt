@@ -1,0 +1,20 @@
+# name: Train1200 p8-reanim-b-01
+# archetype: reanimator
+# colors: B
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Armaggon, Future Shark
+2 Conqueror's Galleon
+4 Grave Strength
+2 Gravewaker
+4 Isareth the Awakener
+2 Liliana, Death's Majesty
+4 Liliana, the Last Hope
+4 Live or Die
+1 Nullpriest of Oblivion
+2 Razaketh, the Foulblooded
+2 Resistance Is Futile
+1 Tymaret Calls the Dead
+1 Unforgiving One
+3 Void Beckoner
+2 Wreckage Wickerfolk
+25 Swamp

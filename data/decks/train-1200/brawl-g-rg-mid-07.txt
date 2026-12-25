@@ -1,0 +1,50 @@
+# name: Train1200 brawl-g-rg-mid-07
+# archetype: brawl_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abbot of Keral Keep
+1 Aggressive Mammoth
+1 Bloodcrusher of Khorne
+1 Chandra's Regulator
+1 Destiny Spinner
+1 Elegant Entourage
+1 Gloin, Dwarf Emissary
+1 Hana Kami
+1 Harbinger of the Hunt
+1 Kozilek's Return
+1 Kraul Warrior
+1 Leyline Tyrant
+1 Lightning Visionary
+1 Llanowar Envoy
+1 Llanowar Stalker
+1 MACO Strike Team
+1 Migloz, Maze Crusher
+1 Ornery Kudu
+1 Pitchburn Devils
+1 Primal Might
+1 Quicksmith Rebel
+1 Raubahn, Bull of Ala Mhigo
+1 Roil Eruption
+1 Roughshod Duo
+1 Sabertooth Outrider
+1 Saw
+1 Sin Prodder
+1 Spider-Bot
+1 Stormkeld Vanguard
+1 Suspicious Detonation
+1 Vandalblast
+1 Vibrance
+1 Witchstalker
+1 Xenagos, God of Revels
+1 Zhur-Taa Swine
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+8 Forest
+1 Game Trail
+1 Highland Forest
+1 Karplusan Forest
+8 Mountain
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground

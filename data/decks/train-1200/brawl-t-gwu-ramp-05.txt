@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-gwu-ramp-05
+# archetype: brawl_ramp
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerial Guide
+1 Alabaster Dragon
+1 Atraxi Warden
+1 Azorius Signet
+1 Azusa's Many Journeys
+1 Byrke, Long Ear of the Law
+1 Captain Kirk, Boldly Going
+1 Cavalry Master
+1 Channeler Initiate
+1 Chief Kyle, Transporter Tech
+1 Conclave Naturalists
+1 Crossroads Candleguide
+1 Deconstruct
+1 Depths of Desire
+1 Embodiment of Insight
+1 Gold-Forged Thopteryx
+1 Halo-Charged Skaab
+1 Into the Flood Maw
+1 Ixalli's Lorekeeper
+1 Lilysplash Mentor
+1 Master of Predicaments
+1 Mikey & Leo, Chaos & Order
+1 No Witnesses
+1 Pine Walker
+1 Private Eye
+1 Raff, Weatherlight Stalwart
+1 Reenact the Crime
+1 Reprisal
+1 Righteous Valkyrie
+1 Selesnya Cluestone
+1 Senate Guildmage
+1 Shadow Glider
+1 Sigarda, Heron's Grace
+1 Simic Cluestone
+1 Tend the Sprigs
+1 Abandoned Campground
+1 Brushland
+1 Canopy Vista
+1 Cloudcrest Lake
+1 Deserted Beach
+1 Escape Tunnel
+1 Etched Cornfield
+4 Forest
+1 Fortified Beachhead
+1 Glacial Fortress
+4 Island
+3 Plains
+1 Prairie Stream
+1 Seachrome Coast
+1 Spara's Headquarters
+1 Sunpetal Grove
+1 Vigorbloom Annex

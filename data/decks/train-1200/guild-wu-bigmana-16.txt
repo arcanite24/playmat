@@ -1,0 +1,23 @@
+# name: Train1200 guild-wu-bigmana-16
+# archetype: bigmana
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 All-Seeing Arbiter
+3 Ao, the Dawn Sky
+2 Befuddle
+3 Chandra, Chill of Compliance
+4 Ezrim, Agency Chief
+2 Faerie Miscreant
+2 Golden Egg
+1 Moogles' Valor
+4 Oltec Matterweaver
+3 Out of the Way
+2 Precinct Captain
+1 Sphinx of New Prahv
+2 Urn of Godfire
+4 Wojek Investigator
+4 Abandoned Campground
+4 Adarkar Wastes
+6 Island
+10 Plains
+2 Seachrome Coast

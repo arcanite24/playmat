@@ -1,0 +1,21 @@
+# name: Train1200 p8-ramp-g-12
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aerial Volley
+4 Bramble Familiar
+2 Craw Wurm
+3 Explore
+1 Full Steam Ahead
+1 Gaea's Courser
+4 Gnarlback Rhino
+2 Krosan Grip
+2 Letter of Acceptance
+1 Llanowar Envoy
+2 Manalith
+3 Old Gnawbone
+1 Sheltering Boughs
+3 Temur Sabertooth
+1 Veteran Adventurer
+2 Wilderland Scrounger
+26 Forest

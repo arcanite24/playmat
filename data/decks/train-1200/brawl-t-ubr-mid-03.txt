@@ -1,0 +1,55 @@
+# name: Train1200 brawl-t-ubr-mid-03
+# archetype: brawl_mid
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Agony Warp
+1 Appendage Amalgam
+1 Barrage Ogre
+1 Chain Reaction
+1 Chainwhip Cyclops
+1 Champion of Dusk
+1 Contract Hero
+1 Crushing Disappointment
+1 Deep-Sea Terror
+1 Devious Cover-Up
+1 Disciple of the Vault
+1 Duskmantle Seer
+1 Glamermite
+1 HYDRA Troopers
+1 Hired Claw
+1 Hypnotic Grifter
+1 Lore, Positronic Provocateur
+1 Mercurial Spelldancer
+1 Nightmarish End
+1 Ormos, Archive Keeper
+1 Overlord of the Floodpits
+1 Piston-Fist Cyclops
+1 Rowan, Scion of War
+1 Sarkhan's Dragonfire
+1 Scalding Viper
+1 Scuzzback Scrounger
+1 Spontaneous Artist
+1 Steelclad Spirit
+1 Tangled Colony
+1 The Modern Age
+1 Thorin, Mountain-king
+1 Tragic Trajectory
+1 Ultimate Green Goblin
+1 Vial Smasher, Gleeful Grenadier
+1 Wasp of the Bitter End
+1 Badlands
+1 Blackcleave Cliffs
+1 Cinder Marsh
+1 Crosis's Catacombs
+1 Crumbling Necropolis
+1 Darkslick Shores
+1 Dragonskull Summit
+6 Island
+3 Mountain
+1 Razortrap Gorge
+1 Shipwreck Marsh
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sulfur Falls
+3 Swamp
+1 Xander's Lounge

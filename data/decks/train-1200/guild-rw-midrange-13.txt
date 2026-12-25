@@ -1,0 +1,24 @@
+# name: Train1200 guild-rw-midrange-13
+# archetype: midrange
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Barrage of Expendables
+2 Ben Solo
+3 Blood Age General
+2 Crawling Chorus
+2 Hazoret the Fervent
+4 Ilharg, the Raze-Boar
+3 Implement of Combustion
+3 Leonin Lightscribe
+1 Lightning Javelin
+4 Minecart Daredevil
+1 Molten Nursery
+1 Neonate's Rush
+2 Plasma Bolt
+4 Risona, Asari Commander
+1 Searing Blaze
+4 Inspiring Vantage
+11 Mountain
+2 Plains
+4 Raucous Carnival
+2 Sacred Foundry

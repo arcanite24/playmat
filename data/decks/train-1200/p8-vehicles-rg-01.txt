@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-rg-01
+# archetype: vehicles
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ahn-Crop Crasher
+2 Amethyst Dragon
+4 Baloth Pup
+3 Gastal Thrillroller
+3 Giant Cindermaw
+1 Heartfire
+2 Honeymoon Hearse
+1 Invasion of Mercadia
+2 Lys Alana Informant
+2 Oath of Chandra
+3 River Herald Guide
+2 Rocketeer Boostbuggy
+2 Thunderdrum Soloist
+4 Weapons Manufacturing
+3 Wildfire Wickerfolk
+2 Copperline Gorge
+2 Forest
+11 Mountain
+4 Rockfall Vale
+4 Rootbound Crag

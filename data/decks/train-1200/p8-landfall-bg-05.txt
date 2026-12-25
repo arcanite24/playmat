@@ -1,0 +1,23 @@
+# name: Train1200 p8-landfall-bg-05
+# archetype: landfall
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aetherborn Marauder
+2 Channeler Initiate
+3 Creeperhulk
+2 Drag to the Roots
+4 Glowspore Shaman
+4 Hapatra, Vizier of Poisons
+1 Implement of Malice
+4 Insidious Roots
+2 Rampart Hunter
+3 Syphon Fuel
+2 Undercity Scavenger
+2 Woe Strider
+2 Zodiark, Umbral God
+4 Bayou
+4 Brokers Hideout
+4 Deathcap Glade
+2 Forest
+2 Formidable Commons
+9 Swamp

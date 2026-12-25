@@ -1,0 +1,24 @@
+# name: Train1200 guild-bg-aggro-09
+# archetype: aggro
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aerial Volley
+4 Aphemia, the Cacophony
+4 Ashnod's Harvester
+1 Avenger of the Fallen
+1 Boggart Mischief
+4 Daemogoth Titan
+3 Frenzied Baloth
+2 Graveyard Marshal
+2 Grotesque Mutation
+2 Hexhaven Invigorator
+2 Liliana, Untouched by Death
+2 Redtooth Vanguard
+2 Soul Enervation
+4 Sunbathing Rootwalla
+2 Vraska, the Cutting Glare
+4 Blooming Marsh
+2 Deathcap Glade
+7 Forest
+4 Overgrown Tomb
+5 Swamp

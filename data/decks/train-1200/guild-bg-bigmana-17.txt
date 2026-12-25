@@ -1,0 +1,24 @@
+# name: Train1200 guild-bg-bigmana-17
+# archetype: bigmana
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ant-Man's Army
+1 Become the Avalanche
+2 Carnage Tyrant
+1 Chevill, Bane of Monsters
+2 Cloudthresher
+3 Deathsprout
+3 Golgari Locket
+2 Hill Giant Herdgorger
+2 Insidious Roots
+2 Kami of Terrible Secrets
+3 Ordinary Bear
+3 Spinewoods Armadillo
+2 Terrarion
+3 Warehouse Tabby
+2 Weather Maker
+2 Blooming Marsh
+14 Forest
+4 Overgrown Tomb
+4 Strangled Cemetery
+2 Swamp

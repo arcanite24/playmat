@@ -1,0 +1,36 @@
+# name: Train1200 lim-t-ubr-mid-03
+# archetype: limited_mid
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Concentrated Fire
+1 Dreams of Laguna
+2 Embereth Skyblazer
+2 Final Flare
+1 Furnace Host Charger
+1 Gadrak, the Crown-Scourge
+1 Hardened Berserker
+2 Hellkite Whelp
+1 Iron Man, Master of Machines
+2 Kroxa, Titan of Death's Hunger
+2 Madame Hydra
+2 Meldweb Curator
+1 Mishra, Excavation Prodigy
+1 Mutant Surveyor
+2 Nicol Bolas, the Ravager
+1 Oathsworn Vampire
+1 Oildeep Gearhulk
+1 Piper of the Swarm
+1 Sol'Kanar the Tainted
+1 Stormfist Crusader
+1 Swarming Goblins
+2 The Duras Sisters
+2 Turn Inside Out
+2 Ulcerate
+2 Vadmir, New Blood
+2 Crosis's Catacombs
+2 Dragonskull Summit
+2 Haunted Ridge
+4 Island
+7 Mountain
+2 Smoldering Marsh
+5 Swamp

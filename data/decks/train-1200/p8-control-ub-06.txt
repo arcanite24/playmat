@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-ub-06
+# archetype: hard_control
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aether Syphon
+2 Annihilating Glare
+2 Cavern Harpy
+2 Deadly Embrace
+2 Deadly Visit
+3 Destroy the Evidence
+3 Docent of Perfection
+2 Gix's Command
+2 Goblin Firebomb
+3 Gutter Skulker
+1 Jwar Isle Avenger
+3 Psychic Strike
+1 Shark Shredder, Killer Clone
+4 Spell Shrivel
+2 Zhalfirin Shapecraft
+8 Island
+4 Murky Sewer
+2 Sunken Hollow
+8 Swamp
+4 Underground River

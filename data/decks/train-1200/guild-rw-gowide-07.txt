@@ -1,0 +1,23 @@
+# name: Train1200 guild-rw-gowide-07
+# archetype: gowide
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Angry Rabble
+4 Belligerent Hatchling
+2 Dance with Devils
+2 Firemane Avenger
+4 Frontline Rush
+2 Immolation Shaman
+2 Knight of New Benalia
+3 Krenko's Buzzcrusher
+1 Lorehold Command
+3 Skyblade of the Legion
+4 Solitary Cell
+4 Territorial Roc
+2 Unyielding Gatekeeper
+3 Weapons Trainer
+2 Clifftop Retreat
+4 Dalkovan Encampment
+6 Mountain
+6 Plains
+4 Sundown Pass

@@ -1,0 +1,24 @@
+# name: Train1200 guild-gw-gowide-06
+# archetype: gowide
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Break the Spell
+1 Calix, Destiny's Hand
+4 Chronicler of Heroes
+2 Elaborate Firecannon
+3 Emmara, Soul of the Accord
+1 Giant Killer
+2 Guide of Souls
+4 Healer of the Glade
+2 Hidden Dragonslayer
+1 Huatli, Radiant Champion
+3 Sandstalker Moloch
+3 Sunpearl Kirin
+3 Terrain Elemental
+4 Vow to Erebor
+2 Wickerfolk Thresher
+5 Forest
+4 Grove of the Guardian
+2 Horizon Canopy
+6 Plains
+4 Sunpetal Grove

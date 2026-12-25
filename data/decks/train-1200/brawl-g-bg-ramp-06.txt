@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-bg-ramp-06
+# archetype: brawl_ramp
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avenger of Zendikar
+1 Beorn, Reluctant Host
+1 Boon Satyr
+1 Bristly Bill, Spine Sower
+1 Canopy Baloth
+1 Chromatic Sphere
+1 Crack Open
+1 Deadly Embrace
+1 Deadly Visit
+1 Deathsprout
+1 Eumidian Terrabotanist
+1 Garruk's Gorehorn
+1 Gyre Sage
+1 Insidious Roots
+1 Iridescent Vinelasher
+1 Liturgy of Blood
+1 Lotus Cobra
+1 Maelstrom Pulse
+1 Mightform Harmonizer
+1 Murasa Ranger
+1 Nessian Asp
+1 Nissa, Resurgent Animist
+1 Nissa, Vastwood Seer
+1 Nyxborn Colossus
+1 Rosethorn Acolyte
+1 Scaled Behemoth
+1 Tend the Sprigs
+1 Territorial Baloth
+1 The Gitrog Monster
+1 The Sackville-Bagginses
+1 Timberland Ancient
+1 Tireless Tracker
+1 Vein Ripper
+1 Wayward Swordtooth
+1 Xindi Surveyors
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+13 Forest
+1 Formidable Commons
+1 Llanowar Wastes
+1 Overgrown Tomb
+1 Restless Cottage
+1 Strangled Cemetery
+2 Swamp
+1 Vibrant Cityscape
+1 Woodland Cemetery

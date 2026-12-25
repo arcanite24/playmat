@@ -1,0 +1,25 @@
+# name: Train1200 tri-wub-aggro-02
+# archetype: aggro
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Basim Ibn Ishaq
+3 Benalish Faithbonder
+2 Canyon Vaulter
+4 Cliffhaven Sell-Sword
+2 Dive Down
+2 Divide by Zero
+2 Elenda, Saint of Dusk
+3 Force Away
+4 Gremlin Tamer
+3 Josu Vess, Lich Knight
+3 Sinister Monolith
+4 Snooping Newsie
+2 Underworld Coinsmith
+2 Wojek Investigator
+4 Arcane Sanctum
+2 Cloudcrest Lake
+5 Island
+4 Isolated Chapel
+2 Plains
+4 Shattered Sanctum
+1 Swamp

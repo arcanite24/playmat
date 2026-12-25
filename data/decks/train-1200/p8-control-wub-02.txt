@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-wub-02
+# archetype: hard_control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Akroma's Vengeance
+1 Austere Command
+3 Crush Dissent
+3 Eliminate the Competition
+2 Fell
+3 Karai's Technique
+2 Long River's Pull
+4 Necromaster Dragon
+1 Ominous Sphinx
+4 Plumb the Forbidden
+2 Scolding Administrator
+4 Tunnel Surveyor
+2 Twist Reality
+4 Arcane Sanctum
+4 Darkslick Shores
+2 Drowned Catacomb
+6 Island
+4 Plains
+4 Raffine's Tower
+2 Swamp

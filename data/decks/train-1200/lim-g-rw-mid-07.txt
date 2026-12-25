@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-rw-mid-07
+# archetype: limited_mid
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Anointed Peacekeeper
+1 Arbaaz Mir
+1 Armory Mice
+1 Artful Maneuver
+1 Ben Solo
+1 Black Widow, Agile Avenger
+2 Boros Guildmage
+2 Boros Recruit
+1 Bronze Walrus
+1 Brutal Cathar
+1 Captain Lannery Storm
+1 Cloudshift
+1 Duel Tactics
+2 Frontline Rebel
+1 Go for Blood
+1 Herald of Dromoka
+2 Jor Kadeen, First Goldwarden
+1 Keldon Strike Team
+1 Knight of the Pilgrim's Road
+2 Lumbering Battlement
+1 Mishra's Juggernaut
+1 Pia, Determined Rebuilder
+1 Scrapyard Steelbreaker
+1 Shredded Sails
+1 Smite the Monstrous
+1 Tectonic Giant
+1 Uncaged Fury
+1 Volcanic Rambler
+1 Watchful Giant
+1 Wedding Announcement
+9 Mountain
+10 Plains
+1 Raucous Carnival
+2 Sacred Foundry
+2 Sundown Pass

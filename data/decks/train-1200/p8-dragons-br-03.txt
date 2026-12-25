@@ -1,0 +1,25 @@
+# name: Train1200 p8-dragons-br-03
+# archetype: tribal_big (Dragon)
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bladewing the Risen
+2 Boggart Cursecrafter
+2 Boltwing Marauder
+2 Bone Devourer
+2 Bone Dragon
+1 Chandra's Fury
+2 Fathom Fleet Boarder
+4 Feed the Swarm
+3 Freya Crescent
+2 Hellkite Whelp
+3 Karumonix, the Rat King
+1 Rakdos Charm
+1 Restless Bloodseeker
+3 Shadow-Rite Priest
+3 Skyship Stalker
+1 Smaug, Wicked Worm
+4 Haunted Ridge
+4 Mountain
+2 Smoldering Marsh
+4 Sulfurous Springs
+11 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 guild-bg-midrange-14
+# archetype: midrange
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Blood Burglar
+2 Burrowing Razormaw
+2 Dissenter's Deliverance
+3 Gemrazer
+1 Great Forest Druid
+3 Hoard Robber
+3 Hound Tamer
+4 Nissa, Vital Force
+2 Old Rutstein
+2 Professor of Zoomancy
+1 Raven Eagle
+2 Skulduggery
+3 Subtle Strike
+4 Vorinclex, Monstrous Raider
+2 Wary Watchdog
+4 Bayou
+12 Forest
+4 Llanowar Wastes
+2 Swamp
+2 Woodland Cemetery

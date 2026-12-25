@@ -1,0 +1,55 @@
+# name: Train1200 p8-brawl-bm-bgu-18
+# archetype: brawl_bigmana
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Adventurous Eater
+1 Aether Helix
+1 Aethersnipe
+1 Ambitious Aetherborn
+1 Asinine Antics
+1 Bloom Tender
+1 Blor the Impervious
+1 Briarberry Cohort
+1 Cabal Archon
+1 Cartographer
+1 Charnel Troll
+1 Concentrate
+1 Cuboid Colony
+1 Deathcap Cultivator
+1 Deathsprout
+1 Drag to the Roots
+1 Fangkeeper's Familiar
+1 Festering Newt
+1 Golgari Keyrune
+1 Krumar Bond-Kin
+1 Lluwen, Exchange Student
+1 Lotuslight Dancers
+1 Night Market Aeronaut
+1 Palace Familiar
+1 Rabid Bloodsucker
+1 Sultai Banner
+1 Taken by Nightmares
+1 Test of Courage
+1 Thousand Winds
+1 Tower Geist
+1 Voldaren Pariah
+1 Wiretapping
+1 Witness of the Ages
+1 Zopandrel, Hunger Dominus
+1 Blooming Marsh
+1 Brokers Hideout
+1 Darkslick Shores
+1 Deathcap Glade
+4 Forest
+1 Formidable Commons
+6 Island
+1 Llanowar Wastes
+1 Murky Sewer
+1 Opulent Palace
+1 Overgrown Tomb
+1 Strangled Cemetery
+1 Sunken Hollow
+2 Swamp
+1 Underground River
+1 Woodland Cemetery
+1 Zagoth Triome

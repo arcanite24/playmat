@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-rg-ctrl-12
+# archetype: limited_ctrl
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Audience with Trostani
+1 Barret, Avalanche Leader
+1 Bolrac-Clan Crusher
+2 Broken Bond
+1 Budding Insurgent
+1 Burning-Tree Emissary
+2 Cast into the Fire
+1 Frost Bite
+1 Glade Watcher
+1 Jaspera Sentinel
+1 Lambholt Pacifist
+1 Loathsome Chimera
+2 Michelangelo, Game Master
+1 Millennium Falcon
+2 Pouncing Cheetah
+1 Purple Worm
+2 Skyscythe Engulfer
+1 Targ Nar, Demon-Fang Gnoll
+1 Territorial Bruntar
+1 Thorn Elemental
+2 Treeguard Duo
+2 Unfriendly Fire
+1 Urza's Tome
+2 Voracious Typhon
+2 Wild Onslaught
+1 Wilt
+2 Bleeding Woods
+17 Forest
+3 Mountain
+1 Rockfall Vale
+2 Rootbound Crag

@@ -1,0 +1,21 @@
+# name: Train1200 mono-w-aggro-03
+# archetype: aggro
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Action News Crew
+1 Aura Blast
+3 Battle Menu
+4 Brimaz, King of Oreskos
+2 Dust Animus
+2 Elaborate Firecannon
+3 Mardu Woe-Reaper
+3 Precinct Captain
+3 Soaring Stoneglider
+1 Strength of Arms
+2 Survive the Night
+2 The Filigree Sylex
+2 The Wanderer
+3 Triceraton Commander
+2 Usher of the Fallen
+2 Valiant Rescuer
+21 Plains

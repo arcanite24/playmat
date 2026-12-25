@@ -1,0 +1,26 @@
+# name: Train1200 p8-control-urw-08
+# archetype: hard_control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agate Assault
+3 Avacynian Missionaries
+2 Blue Marvel, Adam Brashear
+3 Boil
+4 Cerulean Wisps
+1 Chain Reaction
+1 Courier Griffin
+3 Duel Tactics
+2 Feisty Spikeling
+2 Insidious Will
+3 Isolation Zone
+4 Ooze Spill
+1 Out of Air
+1 Sarkhan's Rage
+3 Warchief Giant
+6 Island
+2 Mountain
+2 Mystic Monastery
+3 Plains
+4 Raugrin Triome
+4 Shivan Reef
+4 Spirebluff Canal

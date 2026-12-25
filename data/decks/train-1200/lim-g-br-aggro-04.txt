@@ -1,0 +1,41 @@
+# name: Train1200 lim-g-br-aggro-04
+# archetype: limited_aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Angry Rabble
+1 Antagonize
+1 Armor of Shadows
+1 Ash Zealot
+1 Avaricious Dragon
+1 Bomat Courier
+1 Burning Hands
+2 Call In a Professional
+1 Chandra's Phoenix
+1 Demigod of Revenge
+1 Ember Swallower
+1 Fateful End
+1 Flame-Chain Mauler
+1 Fleeting Effigy
+1 Furnace Punisher
+1 Goblin Patrol
+1 Lavaleaper
+2 Moonveil Regent
+1 Nova Hellkite
+1 Provoke the Trolls
+2 Rabbit Battery
+1 Raphael, Ninja Destroyer
+1 Sangromancer
+1 Scales of Shale
+1 Scarblade Scout
+2 Shrapnel Slinger
+1 Soul-Scar Mage
+1 Subira, Tulzidi Caravanner
+1 Sulfur Elemental
+1 Tinybones, Trinket Thief
+2 Vile Rebirth
+1 Wasp of the Bitter End
+16 Mountain
+2 Razortrap Gorge
+2 Smoldering Marsh
+1 Sulfurous Springs
+2 Swamp

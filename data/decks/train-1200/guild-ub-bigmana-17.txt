@@ -1,0 +1,23 @@
+# name: Train1200 guild-ub-bigmana-17
+# archetype: bigmana
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Black Market Connections
+1 Coerced Confession
+2 Deadly Dispute
+2 Dimir Cluestone
+3 Fear of the Dark
+4 Karfell Harbinger
+4 Locke Cole
+2 Ob Nixilis, the Hate-Twisted
+3 Sire of Stagnation
+1 Siren's Ruse
+4 Smothering Abomination
+2 Terrarion
+3 Toxrill, the Corrosive
+2 Urn of Godfire
+4 Drowned Catacomb
+2 Island
+2 Murky Sewer
+4 Shipwreck Marsh
+14 Swamp

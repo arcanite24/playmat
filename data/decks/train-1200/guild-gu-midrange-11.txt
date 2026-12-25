@@ -1,0 +1,25 @@
+# name: Train1200 guild-gu-midrange-11
+# archetype: midrange
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Atemsis, All-Seeing
+2 Befuddle
+3 Colossal Skyturtle
+1 Cryptolith Fragment
+2 Dazzling Lights
+2 Donatello, Turtle Techie
+2 Goobbue Gardener
+2 Kiora, Behemoth Beckoner
+4 Platypus-Bear
+2 Primordial Pachyderm
+1 Rhonas the Indomitable
+2 Sab-Sunen, Luxa Embodied
+3 Siren's Ruse
+4 The Lion-Turtle
+3 The Unbeatable Squirrel Girl
+2 Three Tree Scribe
+4 Botanical Sanctum
+4 Dreamroot Cascade
+9 Forest
+5 Island
+2 Yavimaya Coast

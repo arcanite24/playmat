@@ -1,0 +1,19 @@
+# name: Train1200 mono-r-aggro-01
+# archetype: aggro
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Blistering Firecat
+3 Casey Jones, Vigilante
+2 Flick a Coin
+2 Goblin Guide
+3 Kessig Wolfrider
+2 Munitions Enthusiast
+3 Playful Shove
+3 Reckless Lackey
+3 Reckless Ransacking
+3 Reinforced Ronin
+3 Slagdrill Scrapper
+2 Tibalt, Rakish Instigator
+3 Wayward Guide-Beast
+3 Zariel, Archduke of Avernus
+21 Mountain

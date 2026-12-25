@@ -1,0 +1,26 @@
+# name: Train1200 tri-urw-midrange-07
+# archetype: midrange
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ashling, Rekindled
+3 Bastion Protector
+2 Bruenor Battlehammer
+4 Dark-Dweller Oracle
+3 Deadapult
+4 Dinotomaton
+2 Goblin Barrage
+2 Guardian of Tazeem
+2 Hypothesizzle
+3 Mondrak, Glory Dominus
+1 Narset of the Ancient Way
+2 Narset's Rebuke
+1 Ragost, Deft Gastronaut
+3 Sky Terror
+2 Torrential Gearhulk
+4 Dalkovan Encampment
+4 Dedicated Commons
+6 Island
+2 Mountain
+2 Plains
+2 Sunbaked Canyon
+4 Sundown Pass

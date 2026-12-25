@@ -1,0 +1,25 @@
+# name: Train1200 guild-bg-gowide-06
+# archetype: gowide
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ambitious Augmenter
+2 Bog Badger
+2 Broodspinner
+2 Cornered by Black Mages
+3 Cruel Feeding
+3 Gas Guzzler
+2 Greta, Sweettooth Scourge
+2 Hateful Eidolon
+2 Keen-Eyed Curator
+3 Moonshadow
+3 Nezumi Bladeblesser
+1 Professor Dellian Fel
+2 Reaper of the Wilds
+1 Storrev, Devkarin Lich
+4 Vraska, Golgari Queen
+4 Wren's Run Vanquisher
+4 Forest
+2 Llanowar Wastes
+4 Overgrown Tomb
+8 Swamp
+4 Woodland Cemetery

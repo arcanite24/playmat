@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-bg-mid-06
+# archetype: limited_mid
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aphetto Exterminator
+1 Boon Satyr
+1 Candlelit Cavalry
+1 Channeler Initiate
+1 Charging Badger
+2 Corpsejack Menace
+2 Darkheart Sliver
+1 Dire Fleet Poisoner
+1 Eliminate
+1 Gather Courage
+1 Gnarled Professor
+2 Grave Bramble
+1 Hunted Bonebrute
+1 Jungle Creeper
+1 Kalonian Tusker
+1 King Harald's Revenge
+1 Kitesail Freebooter
+1 Pest Mascot
+2 Resurrected Cultist
+2 Rocksteady, Crash Courser
+1 Scurrid Colony
+1 Shady Traveler
+1 Sifter of Skulls
+2 Stampeding Elk Herd
+1 Stampeding Scurryfoot
+2 The Chief Warg
+2 Throttle
+1 Vanquish the Weak
+14 Forest
+1 Formidable Commons
+2 Llanowar Wastes
+2 Strangled Cemetery
+5 Swamp

@@ -1,0 +1,20 @@
+# name: Train1200 p8-ramp-g-08
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ambush Krotiq
+3 Archers of Qarsi
+2 Bala Ged Recovery
+4 Bassara Tower Archer
+2 Bosco, Just a Bear
+3 Bridgeworks Battle
+1 Creeping Corrosion
+2 Guild Globe
+1 Guy in the Chair
+1 Kapow!
+2 Path to the Festival
+2 Portcullis Vine
+4 Silverback Shaman
+2 Skyclave Relic
+3 Walltop Sentries
+26 Forest

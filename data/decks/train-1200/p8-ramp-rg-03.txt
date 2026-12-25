@@ -1,0 +1,24 @@
+# name: Train1200 p8-ramp-rg-03
+# archetype: bigmana_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Ancient Greenwarden
+1 Burn Down the House
+2 Burning Sun's Avatar
+4 Desperate Ritual
+2 Fiery Conclusion
+2 Gruul Cluestone
+2 Lashwhip Predator
+3 Ragefire Hellkite
+2 Rubble Slinger
+1 Satyr Hedonist
+2 Scorchmark
+2 Spelunking
+3 Spider Manifestation
+3 Thunderbreak Regent
+2 Vessel of Volatility
+4 Cinder Glade
+2 Forest
+14 Mountain
+4 Rootbound Crag
+2 Stomping Ground

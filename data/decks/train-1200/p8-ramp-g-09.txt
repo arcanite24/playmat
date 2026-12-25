@@ -1,0 +1,17 @@
+# name: Train1200 p8-ramp-g-09
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Badgermole
+1 Become the Avalanche
+3 Bejeweled Warg
+4 Crack Open
+2 Fungal Plots
+2 Orochi Merge-Keeper
+3 Pardic Wanderer
+3 Professor of Zoomancy
+4 Rishkar, Peema Renegade
+1 Studious First-Year
+4 Vaultborn Tyrant
+4 Way of the Paradox
+26 Forest

@@ -1,0 +1,39 @@
+# name: Train1200 lim-g-br-aggro-02
+# archetype: limited_aggro
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Firebird
+1 Ancient Hellkite
+2 Ball Lightning
+1 Blood Burglar
+1 Blood Curdle
+1 Blood-Chin Rager
+1 Brass Gnat
+2 Cult Guildmage
+2 Daring Buccaneer
+2 Darklight Phoenix
+1 Desecration Demon
+2 Emberhorn Minotaur
+1 Free from Flesh
+1 Frenzied Raider
+1 Geier Reach Bandit
+1 Gnarlbark Elm
+1 Hand That Feeds
+1 Herald of Torment
+1 Hexgold Slash
+1 Idol of the Deep King
+1 Implement of Combustion
+1 Karplusan Hound
+1 Pharika's Chosen
+2 Quick Draw
+1 Reinforced Ronin
+1 Roast
+1 Skizzik
+1 Tokka & Rahzar, Terrible Twos
+2 Tyrox, Saurid Tyrant
+1 Volatile Arsonist
+2 Haunted Ridge
+15 Mountain
+2 Razortrap Gorge
+1 Smoldering Marsh
+3 Swamp

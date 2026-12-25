@@ -1,0 +1,24 @@
+# name: Train1200 guild-wb-midrange-12
+# archetype: midrange
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Deathbloom Thallid
+3 Dire Fleet Poisoner
+3 Edgar, Charmed Groom
+4 God-Eternal Bontu
+3 Kaya, Orzhov Usurper
+4 Kinscaer Sentry
+1 Lassoed by the Law
+1 Markov Purifier
+2 Rictus Robber
+4 Rotten Reunion
+2 Seraph of the Scales
+1 Silverquill Charm
+1 Stonewise Fortifier
+2 Technodrome
+2 You Are Already Dead
+4 Caves of Koilos
+2 Isolated Chapel
+4 Neglected Manor
+2 Plains
+11 Swamp

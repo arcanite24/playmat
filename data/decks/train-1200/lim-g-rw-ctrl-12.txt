@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-rw-ctrl-12
+# archetype: limited_ctrl
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Abolish
+2 Apostle of Invasion
+2 Belligerent Hatchling
+1 Colossus of the Blood Age
+1 Cone of Flame
+1 Dire Fleet Daredevil
+1 Drogskol Cavalry
+1 Fated Conflagration
+1 Gloin the Mighty
+1 Go Ninja Go
+1 Goblin Barrage
+1 Hixus, Prison Warden
+1 Hour of Devastation
+2 Humble the Brute
+1 Ire Shaman
+1 Jennika's Technique
+1 Mabel, Heir to Cragflame
+1 Mangara, the Diplomat
+1 Meanders Guide
+1 Nearheath Chaplain
+1 Null Group Biological Assets
+2 Phalanx Vanguard
+2 Searing Blood
+2 Skyraker Giant
+1 Sparktongue Dragon
+1 Speed, Young Avenger
+1 Warlord's Fury
+1 Witchstalker Frenzy
+1 Battlefield Forge
+2 Inspiring Vantage
+12 Mountain
+8 Plains
+2 Sacred Foundry

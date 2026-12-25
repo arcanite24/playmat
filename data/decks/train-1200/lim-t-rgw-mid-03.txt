@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-rgw-mid-03
+# archetype: limited_mid
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Anzrag, the Quake-Mole
+2 Bearer of Glory
+1 Blur of Blades
+1 Bre of Clan Stoutarm
+1 Captain America, Steve Rogers
+1 Centaur Archer
+1 Colorful Feiyi Sparrow
+1 Famished Foragers
+2 Frenzied Raptor
+2 Honored Crop-Captain
+2 Indoctrination Attendant
+2 Kessig Wolfrider
+2 Long Road Home
+1 Mandible Justiciar
+2 Nurturing Bristleback
+1 Palladia-Mors, the Ruiner
+2 Pillar of Light
+1 Redcap Gutter-Dweller
+1 Rin and Seri, Inseparable
+1 Riverguard's Reflexes
+1 Selesnya Sentry
+1 Strength of the Coalition
+1 Surtland Flinger
+1 Transcendent Envoy
+1 Trostani, Three Whispers
+1 Turret Ogre
+1 Union of the Third Path
+1 Venerable Warsinger
+2 Battlefield Forge
+2 Dalkovan Encampment
+7 Forest
+3 Mountain
+6 Plains
+2 Raucous Carnival
+2 Sacred Foundry

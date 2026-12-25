@@ -1,0 +1,26 @@
+# name: Train1200 guild-rw-control-19
+# archetype: control
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Astelli Reclaimer
+1 Atsushi, the Blazing Sky
+2 Boulder Dash
+4 Cleansing Screech
+2 Gleeful Demolition
+2 Grasping Giant
+2 Lorehold Command
+2 Marauding Maulhorn
+2 Nori, Teller of Tales
+1 Rift Bolt
+2 Rubblebelt Recluse
+1 Shake the Foundations
+2 Solitary Cell
+2 Structural Assault
+2 Tackle Artist
+2 Virtue of Courage
+4 Volt Charge
+2 Battlefield Forge
+14 Mountain
+2 Plains
+4 Raucous Carnival
+4 Sundown Pass

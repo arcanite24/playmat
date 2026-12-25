@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-rw-aggro-03
+# archetype: limited_aggro
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alpine Houndmaster
+1 Aziza, Mage Tower Captain
+2 Boros Challenger
+1 Bruse Tarl, Roving Rancher
+1 Caparocti Sunborn
+1 Collective Defiance
+1 Deadeye Duelist
+1 Devoted Hero
+1 Disenchant
+2 Dracosaur Auxiliary
+2 Duelist of Deep Faith
+1 Flameblade Adept
+1 Heartfire
+1 Human Torch, Johnny Storm
+1 Huntmaster Liger
+2 Keldon Overseer
+1 Make Your Mark
+2 Okoye, Dora Milaje Leader
+1 Oreskos Sun Guide
+1 Protective Parents
+2 Ranger's Hawk
+1 Resistance Reunited
+1 Ride Down
+1 Righteousness
+1 Silverstrike
+2 Solitary Cell
+2 Tajic, Legion's Edge
+2 Voldaren Stinger
+2 Dalkovan Encampment
+9 Mountain
+9 Plains
+1 Raucous Carnival
+2 Sacred Foundry

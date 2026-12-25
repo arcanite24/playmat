@@ -1,0 +1,26 @@
+# name: Train1200 tri-wbg-aggro-02
+# archetype: aggro
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Abzan Charm
+1 Death Wind
+3 Drover Grizzly
+3 Fallen Askari
+2 Garenbrig Squire
+2 Indulging Patrician
+2 Ixalli's Keeper
+1 Liliana the Repentant
+4 Phyrexian Missionary
+4 Renowned Weaver
+3 Ronom Unicorn
+1 Severance Priest
+2 Shed Weakness
+3 Siege Rhino
+3 Thalia and The Gitrog Monster
+1 Forest
+2 Plains
+4 Razorverge Thicket
+2 Strangled Cemetery
+4 Sunpetal Grove
+5 Swamp
+4 Vigorbloom Annex

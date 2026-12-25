@@ -1,0 +1,24 @@
+# name: Train1200 p8-control-urw-07
+# archetype: hard_control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aang, Swift Savior
+2 Aether Swooper
+2 Blood Rites
+3 Celestial Ancient
+4 Desert Sandstorm
+2 Flip the Switch
+4 Geistlight Snare
+2 Jeskai Ascendancy
+2 Ornitharch
+2 Refocus
+1 Revolutionary Rebuff
+4 Separatist Voidmage
+3 Solitary Cell
+4 Glacial Fortress
+4 Island
+4 Mountain
+4 Mystic Monastery
+3 Plains
+2 Prairie Stream
+4 Raugrin Triome

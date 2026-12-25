@@ -1,0 +1,25 @@
+# name: Train1200 guild-br-midrange-14
+# archetype: midrange
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Bladewing, Deathless Tyrant
+3 Bloodsworn Steward
+2 Byway Barterer
+2 Flamebraider
+2 Hellkite Tyrant
+2 Jaya, Venerated Firemage
+1 Manhole Missile
+1 Pillar of Flame
+2 Purple Dragon Punks
+1 Rekindling Phoenix
+4 Roil Eruption
+4 Scuzzback Scrounger
+1 Searing Blaze
+2 Ultimate Green Goblin
+4 Urabrask
+3 Volcanic Spite
+2 Blackcleave Cliffs
+4 Dragonskull Summit
+12 Mountain
+4 Sulfurous Springs
+2 Swamp

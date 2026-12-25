@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-rwb-aggro-01
+# archetype: brawl_aggro
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ancestors' Aid
+1 Armory Veteran
+1 Arni Brokenbrow
+1 Artificer's Dragon
+1 Blazing Specter
+1 Bloodsworn Squire
+1 Boros Guildmage
+1 Caligo Skin-Witch
+1 Cao Ren, Wei Commander
+1 Chandra's Phoenix
+1 Deal Gone Bad
+1 Drannith Magistrate
+1 Duskborne Skymarcher
+1 Federation Field Medic
+1 Flash Thompson, Spider-Fan
+1 Ghirapur Gearcrafter
+1 Goblin Guide
+1 Hardened Academic
+1 Infernal Grasp
+1 Kitesail Cleric
+1 Mardu Charm
+1 Mardu Siegebreaker
+1 Practiced Scrollsmith
+1 Prehistoric Pet
+1 Radha's Firebrand
+1 Reckless Handling
+1 Selfless Samurai
+1 Skemfar Avenger
+1 Snapdax, Apex of the Hunt
+1 Tablet of Compleation
+1 Tenth District Legionnaire
+1 The Queen of Dale
+1 Thraben Charm
+1 Wax-Wane Witness
+1 Wilt in the Heat
+1 Zurgo Helmsmasher
+1 Badlands
+1 Battlefield Forge
+1 Clifftop Retreat
+1 Dalkovan Encampment
+1 Dedicated Commons
+1 Inspiring Vantage
+2 Mountain
+1 Nomad Outpost
+4 Plains
+1 Raucous Carnival
+1 Sacred Foundry
+1 Savai Triome
+1 Sulfurous Springs
+1 Sunbaked Canyon
+1 Sundown Pass
+5 Swamp

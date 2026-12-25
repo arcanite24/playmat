@@ -1,0 +1,42 @@
+# name: Train1200 lim-t-urw-ctrl-06
+# archetype: limited_ctrl
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akoum Flameseeker
+1 Axegrinder Giant
+2 Boros Charm
+1 Boulder Dash
+1 Brothers of Fire
+1 Chain Lightning
+1 Commander Eesha
+1 Crystal Dragon
+1 Danitha Capashen, Paragon
+1 Deranged Whelp
+1 Elvenking's Harper
+1 Free Borg Revolutionaries
+1 Giantfall
+1 Innocent Bystander
+1 Jace, Mirror Mage
+1 Lathnu Sailback
+1 Long River's Pull
+1 Marauding Looter
+1 Marketwatch Phantom
+2 Perils of the Past
+1 Phyrexian Censor
+1 Possibility Technician
+1 Purifying Dragon
+1 Sanar, Unfinished Genius
+1 Spider-Gwen, Free Spirit
+1 Sprinting Warbrute
+2 Sweltering Suns
+1 Syphon Essence
+2 Teferi, Temporal Pilgrim
+1 Winota, Joiner of Forces
+1 Zirda, the Dawnwaker
+2 Battlefield Forge
+2 Clifftop Retreat
+2 Dedicated Commons
+7 Island
+8 Mountain
+2 Plains
+2 Sunbaked Canyon

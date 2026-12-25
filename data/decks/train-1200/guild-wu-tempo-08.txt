@@ -1,0 +1,26 @@
+# name: Train1200 guild-wu-tempo-08
+# archetype: tempo
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archon of the Wild Rose
+3 Black Widow, Intel Expert
+4 Bone to Ash
+2 Chandra, Chill of Compliance
+2 Code of Constraint
+3 Depower
+2 Dynavolt Tower
+2 Eject
+3 Faerie Impostor
+3 Gearsmith Prodigy
+3 Harbin, Vanguard Aviator
+1 Leonin Warleader
+2 Spellgyre
+1 Springjaw Trap
+1 Surgical Skullbomb
+2 Triton Shorethief
+2 Zulaport Duelist
+4 Abandoned Campground
+2 Cloudcrest Lake
+10 Island
+2 Plains
+4 Seachrome Coast

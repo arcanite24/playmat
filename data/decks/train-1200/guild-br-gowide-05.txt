@@ -1,0 +1,24 @@
+# name: Train1200 guild-br-gowide-05
+# archetype: gowide
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Avatar of Discord
+3 Charging Strifeknight
+2 Emeritus of Conflict
+4 Fear of Missing Out
+1 Fire Prophecy
+4 Gnarled Scarhide
+4 Greasewrench Goblin
+1 Legion Extruder
+4 Otherworldly Outburst
+3 Ratcatcher Trainee
+2 Rekindling Phoenix
+3 Stensia Uprising
+1 Tibalt, Rakish Instigator
+1 Unwilling Ingredient
+2 Zariel, Archduke of Avernus
+2 Cinder Marsh
+9 Mountain
+4 Razortrap Gorge
+4 Sulfurous Springs
+2 Swamp

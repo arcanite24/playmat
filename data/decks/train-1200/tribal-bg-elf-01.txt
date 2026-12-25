@@ -1,0 +1,23 @@
+# name: Train1200 tribal-bg-elf-01
+# archetype: tribal (Elf)
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Allosaurus Shepherd
+4 Creakwood Safewright
+2 Depressurize
+2 Drider
+4 Dwynen's Elite
+3 Elvish Vatkeeper
+4 Elvish Warmaster
+1 Growth Cycle
+4 High Perfect Morcant
+1 Miara, Thorn of the Glade
+1 Morcant's Loyalist
+1 Plague Belcher
+3 Safewright Cavalry
+3 Storrev, Devkarin Lich
+2 Deathcap Glade
+7 Forest
+4 Formidable Commons
+4 Strangled Cemetery
+6 Swamp

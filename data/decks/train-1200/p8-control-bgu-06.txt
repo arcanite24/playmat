@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-bgu-06
+# archetype: hard_control
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Become the Avalanche
+3 Complicate
+2 Cryogenic Stasis
+2 Damnation
+4 Dazzling Denial
+3 Rhox Maulers
+2 Skullsnap Nuisance
+3 Skyway Sniper
+3 Spider Food
+2 Spring-Leaf Avenger
+2 Thirst for Identity
+2 Vesuvan Drifter
+3 Yawgmoth's Vile Offering
+2 Zimone and Dina
+4 Botanical Sanctum
+4 Forest
+2 Island
+4 Opulent Palace
+5 Swamp
+4 Yavimaya Coast
+2 Zagoth Triome

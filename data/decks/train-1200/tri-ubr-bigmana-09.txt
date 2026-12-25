@@ -1,0 +1,25 @@
+# name: Train1200 tri-ubr-bigmana-09
+# archetype: bigmana
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Avatar of Discord
+4 Bladewing, Deathless Tyrant
+2 Gilded Ghoda
+4 Gloin, Dwarf Emissary
+1 Izzet Keyrune
+1 Jaya, Venerated Firemage
+2 Marang River Regent
+2 Namazu Trader
+4 Omni-Cheese Pizza
+3 Ruric Thar, Biomagus
+2 Sarkhan, Dragon Ascendant
+4 Season of the Bold
+2 The Bloodsky Massacre
+1 Wildfire Howl
+2 Badlands
+4 Crosis's Catacombs
+2 Island
+8 Mountain
+4 Smoldering Marsh
+4 Sulfurous Springs
+2 Swamp

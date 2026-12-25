@@ -1,0 +1,26 @@
+# name: Train1200 tri-rgw-bigmana-09
+# archetype: bigmana
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bridgeworks Battle
+2 Challenger Troll
+3 Crossroads Candleguide
+3 Cult Healer
+3 Deconstruct
+2 Domri, Anarch of Bolas
+4 Goldspan Dragon
+3 Indoctrination Attendant
+2 Invasion of Ergamon
+1 Karametra's Favor
+1 Murmuring Volume
+3 Rith, Liberated Primeval
+2 Spider Manifestation
+2 Vance's Blasting Cannons
+2 Voice of the Blessed
+2 Clifftop Retreat
+8 Forest
+2 Mountain
+2 Plains
+4 Raucous Carnival
+4 Rockfall Vale
+4 Sundown Pass

@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-wu-mid-08
+# archetype: limited_mid
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Admonition Angel
+2 Archipelagore
+1 Auspicious Arrival
+1 Backstreet Bruiser
+1 Battlewise Hoplite
+1 Captain's Defense
+2 Co-Option Adjutant
+1 Coordinated Maneuver
+2 Faerie Duelist
+2 Forsake the Worldly
+1 Geist-Fueled Scarecrow
+1 Gideon's Triumph
+2 Glider Kids
+2 Halo Scarab
+1 Immolating Glare
+1 Into the Fae Court
+2 Kemba, Kha Enduring
+1 Lake-town Mariners
+1 Mage's Attendant
+1 Make It So
+2 Pride of the Road
+1 Silverbeak Griffin
+1 Soaring Drake
+1 Spiritcall Enthusiast
+1 Squad Commander
+1 Vega, the Watcher
+1 Volatile Rig
+2 Cloudcrest Lake
+2 Deserted Beach
+6 Island
+13 Plains
+1 Seachrome Coast

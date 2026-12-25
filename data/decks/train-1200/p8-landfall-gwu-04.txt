@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-gwu-04
+# archetype: landfall
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Borg Scout Sphere
+2 Canyon Vaulter
+4 Choco, Seeker of Paradise
+2 Deft Duelist
+3 Dragon Sniper
+3 Driftgloom Coyote
+3 Edgar, Moonlit Sovereign
+1 Enlightened Confidant
+2 Harmonious Archon
+2 Immolating Glare
+3 Myrel, Shield of Argive
+3 Ojutai Monument
+3 Tanufel Rimespeaker
+3 Terrarion
+4 Canopy Vista
+4 Etched Cornfield
+2 Forest
+4 Island
+3 Obscura Storefront
+2 Plains
+4 Razorverge Thicket
+2 Sunpetal Grove

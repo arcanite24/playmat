@@ -1,0 +1,27 @@
+# name: Train1200 p8-reanim-br-06
+# archetype: reanimator
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Akul the Unrepentant
+1 Alesha, Who Laughs at Fate
+2 Bearer of the Heavens
+2 Beckett Mariner, Impetuous Ensign
+2 Big Wheel
+2 Bitter Triumph
+3 Brimstone Dragon
+1 Crimson Muckwader
+3 Cryptex
+2 Diresight
+1 Faithless Looting
+2 Get the Point
+2 Inferno of the Star Mounts
+3 It Doesn't Add Up
+2 Kardur's Vicious Return
+1 Live or Die
+1 Razaketh, the Foulblooded
+1 Structural Assault
+2 Dragonskull Summit
+4 Haunted Ridge
+9 Mountain
+4 Sulfurous Springs
+6 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 guild-wu-aggro-02
+# archetype: aggro
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Act of Heroism
+4 Aetherflux Reservoir
+3 Alquist Proft, Master Sleuth
+3 Arcane Subtraction
+4 Baral, Chief of Compliance
+3 Bard, Heir of Girion
+2 Cloistered Telepath
+2 Dorothea, Vengeful Victim
+2 Jace's Scrutiny
+2 Kemba, Kha Enduring
+1 Kykar, Zephyr Awakener
+4 Loyal Warhound
+2 Rebellious Strike
+2 Rustwing Falcon
+3 Sygg, Wanderwine Wisdom
+4 Glacial Fortress
+7 Island
+5 Plains
+2 Prairie Stream
+4 Seachrome Coast

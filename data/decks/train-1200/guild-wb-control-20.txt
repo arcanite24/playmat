@@ -1,0 +1,24 @@
+# name: Train1200 guild-wb-control-20
+# archetype: control
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Cleanfall
+4 Dark Nourishment
+4 Deathless Behemoth
+1 Eirdu, Carrier of Dawn
+2 Gideon's Triumph
+1 Grave Birthing
+2 Halo Fountain
+3 Hellish Sideswipe
+4 Humble the Brute
+1 Love Song of Night and Day
+2 Loyal Pegasus
+1 Pestilent Spirit
+2 Shark Shredder, Killer Clone
+2 Soulreaper of Mogis
+3 Spectacular Tactics
+2 Caves of Koilos
+4 Neglected Manor
+10 Plains
+4 Shattered Sanctum
+6 Swamp

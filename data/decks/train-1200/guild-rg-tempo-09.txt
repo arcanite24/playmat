@@ -1,0 +1,24 @@
+# name: Train1200 guild-rg-tempo-09
+# archetype: tempo
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bloated Contaminator
+3 Colossal Rattlewurm
+3 Death-Hood Cobra
+2 Domri, Anarch of Bolas
+4 Fiery Temper
+1 Gold Rush
+4 Gristle Glutton
+3 Harried Spearguard
+1 Invasion of Tarkir
+1 Moonrager's Slash
+4 Raze to the Ground
+4 Searing Spear
+2 Shrapnel Blast
+2 Territorial Boar
+1 Tilonalli's Knight
+2 Forest
+4 Karplusan Forest
+10 Mountain
+4 Rockfall Vale
+2 Rootbound Crag

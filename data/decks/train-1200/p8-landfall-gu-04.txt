@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-gu-04
+# archetype: landfall
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Acid Web Spider
+3 Avatar of Burgeoning Echoes
+3 Bender's Waterskin
+2 Desculpting Blast
+3 Eject
+1 Finale of Revelation
+2 Growing Rites of Itlimoc
+3 Hapatra, the Desert Frost
+2 Humbling Elder
+2 Kiora, the Crashing Wave
+1 Longshot Squad
+1 Manalith
+4 Republic Frigate
+3 Steelswarm Operator
+3 Urban Evolution
+2 Dreamroot Cascade
+2 Forest
+4 Hobbit Hole
+9 Island
+4 Transformative Commons
+4 Yavimaya Coast

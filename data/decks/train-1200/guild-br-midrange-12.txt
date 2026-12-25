@@ -1,0 +1,23 @@
+# name: Train1200 guild-br-midrange-12
+# archetype: midrange
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aku Djinn
+3 Barrage of Expendables
+4 Bloodtithe Harvester
+4 Champion of the Weird
+4 Chandra, Novice Pyromancer
+4 Crag Saurian
+2 Decadent Dragon
+2 Flamekin Gildweaver
+2 Grab the Prize
+2 Igneous Inspiration
+3 Sarkhan, Dragon Ascendant
+2 Stone-Giant of High Pass
+1 Thraben Gargoyle
+1 Wildfire Howl
+2 Dragonskull Summit
+4 Haunted Ridge
+12 Mountain
+4 Smoldering Marsh
+2 Swamp

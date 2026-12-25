@@ -1,0 +1,24 @@
+# name: Train1200 guild-ur-control-18
+# archetype: control
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Chandra's Fury
+1 Cone of Flame
+3 Effortless Master
+2 Faerie Mastermind
+1 Farideh's Fireball
+2 Frenzied Raptor
+1 Kairi, the Swirling Sky
+2 Melded Moxite
+2 Moonrager's Slash
+4 Niv-Mizzet, Parun
+3 Skewer the Critics
+3 Swan Song
+3 Test of Talents
+2 Timely Interference
+3 Transporter Malfunction
+6 Island
+9 Mountain
+2 Peculiar Lighthouse
+4 Stormcarved Coast
+4 Sulfur Falls

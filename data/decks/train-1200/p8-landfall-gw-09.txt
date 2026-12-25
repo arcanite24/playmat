@@ -1,0 +1,25 @@
+# name: Train1200 p8-landfall-gw-09
+# archetype: landfall
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Agent Phil Coulson
+4 Alert Shu Infantry
+2 Bastion Mastodon
+2 Blazing Hope
+2 Heritage Druid
+2 Hot Dog Cart
+3 Knight of the Tusk
+1 Laid to Rest
+3 Loyal Pegasus
+2 Magic Pot
+2 Miriam, Herd Whisperer
+3 Pharika's Disciple
+3 Ray of Dissolution
+3 Splendor Mare
+1 Warclamp Mastiff
+2 Forest
+2 Grove of the Guardian
+4 Horizon Canopy
+10 Plains
+3 Terramorphic Expanse
+4 Vigorbloom Annex

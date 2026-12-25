@@ -1,0 +1,24 @@
+# name: Train1200 p8-angels-gw-03
+# archetype: tribal_big (Angel)
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerial Predation
+2 Angel of Condemnation
+1 Angelic Guardian
+3 Atzocan Seer
+3 Brittle Effigy
+1 Depopulate
+3 Linvala, the Preserver
+3 Sawblade Slinger
+2 Seraphic Steed
+2 Sigarda, Font of Blessings
+4 Sigarda, Heron's Grace
+1 Stocking the Pantry
+4 Tigra, Feline Fury
+3 Twinblade Paladin
+2 Vizier of Deferment
+4 Forest
+4 Grove of the Guardian
+11 Plains
+4 Razorverge Thicket
+2 Sunpetal Grove

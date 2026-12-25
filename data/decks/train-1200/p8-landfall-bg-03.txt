@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-bg-03
+# archetype: landfall
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Archfiend of Sorrows
+3 Camellia, the Seedmiser
+1 Conifer Wurm
+2 Feed the Cauldron
+2 Foul Renewal
+1 Grasping Shadows
+4 Great Divide Guide
+1 Hour of Defeat
+3 Intrepid Trufflesnout
+2 Iridescent Vinelasher
+4 Nissa of Shadowed Boughs
+3 Old-Growth Educator
+1 Ruthless Ripper
+2 Scrounger of Souls
+2 Shambling Ghast
+2 Wailing Ghoul
+4 Blooming Marsh
+4 Deathcap Glade
+2 Forest
+4 Hobbit Hole
+2 Overgrown Tomb
+9 Swamp

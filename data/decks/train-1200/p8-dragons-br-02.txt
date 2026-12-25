@@ -1,0 +1,23 @@
+# name: Train1200 p8-dragons-br-02
+# archetype: tribal_big (Dragon)
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Acid-Spewer Dragon
+2 Akul the Unrepentant
+1 Anje, Maid of Dishonor
+4 Barrow Naughty
+4 Bladewing the Risen
+1 Devastate
+4 Ebondeath, Dracolich
+2 Falkenrath Aristocrat
+3 Flamecache Gecko
+1 Glorybringer
+3 Lash of the Whip
+3 Ray of Ruin
+2 Splinter, Hamato Yoshi
+2 Vampiric Rites
+2 Dragonskull Summit
+4 Haunted Ridge
+3 Mountain
+4 Razortrap Gorge
+12 Swamp

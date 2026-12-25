@@ -1,0 +1,19 @@
+# name: Train1200 p8-ramp-g-05
+# archetype: bigmana_ramp
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Caller of the Pack
+3 City of Death
+3 Druid of the Cowl
+2 Esper Origins
+2 Herd Heirloom
+1 Joraga Invocation
+1 Naga Vitalist
+3 Salvaged Manaworker
+1 Sarkhan's Resolve
+3 Setessan Tactics
+2 Somberwald Stag
+1 Summon: Fenrir
+4 Wildwood Patrol
+4 Wolfkin Outcast
+26 Forest

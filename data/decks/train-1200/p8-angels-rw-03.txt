@@ -1,0 +1,24 @@
+# name: Train1200 p8-angels-rw-03
+# archetype: tribal_big (Angel)
+# colors: RW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Angelic Curator
+4 Angelic Quartermaster
+3 Apostle of Invasion
+1 Attended Healer
+2 Bearer of Glory
+3 Brazen Collector
+2 Inspiring Overseer
+2 Ironwright's Cleansing
+1 Moogles' Valor
+1 Moonrager's Slash
+3 Ojutai Exemplars
+1 Sigardian Savior
+4 Sigiled Contender
+2 Valiant Knight
+4 Vandalblast
+4 Clifftop Retreat
+4 Inspiring Vantage
+2 Mountain
+13 Plains
+2 Raucous Carnival

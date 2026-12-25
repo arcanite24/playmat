@@ -1,0 +1,26 @@
+# name: Train1200 tri-ubr-control-12
+# archetype: control
+# colors: UBR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Archfiend of Ifnir
+4 Blazing Hellhound
+1 Captain of Umbar
+2 Coalstoke Gearhulk
+3 Dakmor Plague
+2 Dungeon Crawler
+3 Essence Capture
+4 Glacial Dragonhunt
+1 Improbable Alliance
+4 Invasion of Kaldheim
+3 Jace, Cunning Castaway
+1 Nullify
+1 Omen of the Forge
+1 Rift Bolt
+2 Thassa's Intervention
+4 Crosis's Catacombs
+2 Crumbling Necropolis
+6 Island
+3 Mountain
+4 Shipwreck Marsh
+2 Swamp
+4 Xander's Lounge

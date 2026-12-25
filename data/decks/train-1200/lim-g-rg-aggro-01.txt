@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-rg-aggro-01
+# archetype: limited_aggro
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Axebane Ferox
+1 Basking Capybara
+1 Bristlebane Outrider
+1 Clan Guildmage
+1 Excavation Explosion
+2 Gaea's Revenge
+1 Gloomwidow
+1 Kavaron Harrier
+2 Kraul Harpooner
+2 Masked Vandal
+1 Murasa Sproutling
+2 Nightpack Ambusher
+2 Nissa's Defeat
+2 Ranger's Guile
+1 Rush of Adrenaline
+1 Sagu Pummeler
+1 Sin Prodder
+1 Skarrg Guildmage
+1 Spinneret and Spiderling
+1 Spirit of the Hunt
+2 Stoke the Flames
+1 Terrain Elemental
+2 Thrashing Frontliner
+2 Traveling Botanist
+1 Two-Headed Giant
+1 Ultron, Artificial Malevolence
+2 Zariel, Archduke of Avernus
+12 Forest
+2 Karplusan Forest
+6 Mountain
+1 Rockfall Vale
+2 Stomping Ground

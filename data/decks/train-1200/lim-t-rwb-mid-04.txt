@@ -1,0 +1,39 @@
+# name: Train1200 lim-t-rwb-mid-04
+# archetype: limited_mid
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alchemist's Greeting
+1 Alesha, Who Smiles at Death
+2 Appa, Aang's Companion
+1 Avatar of Discord
+1 Blight Herder
+1 Chase Stein, Runaway
+1 Cursebreak
+2 Doom Blade
+1 Exalted Sunborn
+1 Felidar Cub
+1 Feral Deathgorger
+1 First Day of Class
+1 Goblin Arsonist
+1 Herald of Anguish
+1 Hive Mind Coprocessor
+1 Inferno Hellion
+1 Judge Magister Gabranth
+2 Loxodon Line Breaker
+1 Miasmic Mummy
+1 Mishra's Command
+2 Neriv, Heart of the Storm
+1 Path to Exile
+2 Rakdos Firewheeler
+2 Renegade Wheelsmith
+1 Terror Ballista
+2 Unassuming Sage
+2 Vexing Drone
+1 Wild Ride
+2 Inspiring Vantage
+4 Mountain
+4 Plains
+2 Raucous Carnival
+2 Savai Triome
+2 Sundown Pass
+8 Swamp

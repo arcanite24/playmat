@@ -1,0 +1,23 @@
+# name: Train1200 guild-gw-aggro-03
+# archetype: aggro
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aura Blast
+1 Bee Sting
+2 Cadira, Caller of the Small
+2 Confidence from Strength
+2 Emmara, Soul of the Accord
+4 Finneas, Ace Archer
+3 Llanowar Greenwidow
+1 Personify
+4 Prairie Dog
+4 Rod of Ruin
+2 Selvala, Eager Trailblazer
+3 Seraphic Steed
+2 Sram, Senior Edificer
+4 Sundial, Dawn Tyrant
+2 Brushland
+3 Forest
+4 Grove of the Guardian
+9 Plains
+4 Razorverge Thicket

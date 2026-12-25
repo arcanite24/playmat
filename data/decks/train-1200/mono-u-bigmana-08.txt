@@ -1,0 +1,18 @@
+# name: Train1200 mono-u-bigmana-08
+# archetype: bigmana
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ambling Stormshell
+4 Bazaar Trademage
+3 Chandra, Chill of Compliance
+3 Iymrith, Desert Doom
+4 Jaded Analyst
+2 Jadzi, Steward of Fate
+2 Monument to Endurance
+3 Multiple Choice
+3 Reservoir Kraken
+4 Shimmer Dragon
+2 Staff of Compleation
+2 Take the Fall
+1 Unity of Purpose
+25 Island

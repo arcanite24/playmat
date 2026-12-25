@@ -1,0 +1,41 @@
+# name: Train1200 lim-g-ub-aggro-04
+# archetype: limited_aggro
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bear Trap
+2 Braids, Arisen Nightmare
+1 Brotherhood Spy
+1 Cabal Patriarch
+2 Chill to the Bone
+2 Darkblade Agent
+1 Deepcavern Imp
+1 Djinni Windseer
+1 Dockside Chef
+1 Durable Coilbug
+1 Eager Construct
+1 Finale of Eternity
+1 Gingerbrute
+1 Give In to Violence
+1 Joo Dee, One of Many
+1 Lightfoot Rogue
+1 Malevolent Noble
+1 Oroku Saki, Shredder Rising
+1 Passwall Adept
+1 Persistent Petitioners
+1 Pilfering Hawk
+1 Raven of Fell Omens
+1 Returned Reveler
+1 Rush of Vitality
+2 Scrapskin Drake
+1 Snare Thopter
+1 Soul Enervation
+1 Sugar Rush
+1 Thousand Winds
+1 Tragic Lesson
+1 Voracious Tome-Skimmer
+2 Yellowjacket, Heartless Marauder
+4 Island
+1 Murky Sewer
+2 Shipwreck Marsh
+14 Swamp
+2 Underground River

@@ -1,0 +1,25 @@
+# name: Train1200 p8-control-urw-05
+# archetype: hard_control
+# colors: URW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Avengers Disassembled
+2 Ben Solo
+2 Blinding Mage
+1 Bulwark Giant
+3 Hazardous Blast
+2 Jeskai Brushmaster
+3 Lucky Offering
+1 Metallic Rebuke
+3 Pugnacious Pugilist
+3 Roast
+3 Sprinting Warbrute
+4 Tale's End
+4 Teo, Spirited Glider
+2 Thought Collapse
+2 Island
+6 Mountain
+4 Mystic Monastery
+4 Plains
+4 Raugrin Triome
+2 Shivan Reef
+4 Spirebluff Canal

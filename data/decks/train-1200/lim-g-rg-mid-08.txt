@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-rg-mid-08
+# archetype: limited_mid
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Caldaia Guardian
+1 Cleansing Screech
+1 Cyclops of One-Eyed Pass
+2 Edge Rover
+2 Fiery Temper
+2 Flesh Burrower
+2 Get a Leg Up
+1 Glorious Decay
+2 Irreverent Gremlin
+1 Jewel Thief
+1 Khenra Charioteer
+1 Kolvori, God of Kinship
+2 Mugato
+2 Obstinate Baloth
+1 Precision Bolt
+1 Price of Freedom
+1 Qal Sisma Behemoth
+1 Ruination Wurm
+1 Ruric Thar, the Unbowed
+2 Rustvine Cultivator
+1 Samut, Vizier of Naktamun
+1 Skullknocker Ogre
+1 Spider-Ham, Peter Porker
+2 Surrak, the Hunt Caller
+1 Tireless Hauler
+2 Vestige of Emrakul
+2 Cinder Glade
+13 Forest
+6 Mountain
+2 Rockfall Vale
+1 Rootbound Crag

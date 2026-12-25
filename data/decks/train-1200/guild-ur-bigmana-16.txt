@@ -1,0 +1,23 @@
+# name: Train1200 guild-ur-bigmana-16
+# archetype: bigmana
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Artistic Process
+2 Bandit's Haul
+2 Culmination of Studies
+2 Dragon's Hoard
+2 Galazeth Prismari
+4 Havoc Jester
+3 Jaya, Venerated Firemage
+1 Jwari Disruption
+2 Olivia's Attendants
+3 Qal Sisma Behemoth
+4 Riptide Chimera
+2 Smashing Success
+2 Sphinx of Clear Skies
+4 The Emperor of Palamecia
+5 Island
+11 Mountain
+4 Peculiar Lighthouse
+2 Stormcarved Coast
+4 Sulfur Falls

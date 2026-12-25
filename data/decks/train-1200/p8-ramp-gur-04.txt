@@ -1,0 +1,26 @@
+# name: Train1200 p8-ramp-gur-04
+# archetype: bigmana_ramp
+# colors: GUR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Borborygmos and Fblthp
+3 Chandra's Embercat
+3 Clockwork Droid
+3 Death to Our Enemies
+2 Era of Innovation
+1 Flameblade Angel
+1 Gran Pulse Ochu
+2 Izzet Keyrune
+1 Jennika's Technique
+4 La'An Noonien-Singh, Security
+1 Oasis Gardener
+2 Scorching Dragonfire
+3 Silburlind Snapper
+2 Turn into a Pumpkin
+4 Whirlwing Stormbrood
+3 Forest
+2 Island
+7 Mountain
+4 Peculiar Lighthouse
+4 Shivan Reef
+4 Spirebluff Canal
+2 Sulfur Falls

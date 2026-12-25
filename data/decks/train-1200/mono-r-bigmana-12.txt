@@ -1,0 +1,21 @@
+# name: Train1200 mono-r-bigmana-12
+# archetype: bigmana
+# colors: R
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Artistic Process
+3 Combustible Gearhulk
+3 Dance with Devils
+2 Dori, Bearer of Friends
+1 Enterprising Scallywag
+4 Flick a Coin
+2 Gadrak, the Crown-Scourge
+2 Howlsquad Heavy
+2 Ilharg, the Raze-Boar
+2 Inferno Hellion
+2 Lightning Shrieker
+2 Olivia's Attendants
+2 Playful Shove
+3 Prompto Argentum
+1 Sarkhan, Fireblood
+2 Spikefield Hazard
+26 Mountain

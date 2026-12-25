@@ -1,0 +1,27 @@
+# name: Train1200 tri-wub-control-12
+# archetype: control
+# colors: WUB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bitter Triumph
+2 Body Count
+3 Chivalric Alliance
+1 Cloudsteel Kirin
+1 Coveted Falcon
+2 Cult Conscript
+2 Disfigure
+4 Duskmantle Seer
+1 Eirdu, Carrier of Dawn
+2 Highly Illogical
+3 Noxious Grasp
+4 Protect the Negotiators
+1 Ritual of Soot
+1 Shimmer Dragon
+4 Yargle, Goliath of Otaria
+1 You're Ambushed on the Road
+4 Darkslick Shores
+2 Drowned Catacomb
+2 Island
+4 Murky Sewer
+7 Plains
+4 Sunken Hollow
+2 Swamp

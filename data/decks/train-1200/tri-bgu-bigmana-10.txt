@@ -1,0 +1,26 @@
+# name: Train1200 tri-bgu-bigmana-10
+# archetype: bigmana
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Accomplished Alchemist
+2 All-Fates Scroll
+2 Bebop, Warthog Warrior
+1 Blood Pet
+3 Chandra, Chill of Compliance
+3 Consuming Vortex
+1 Deadly Embrace
+2 Enter the God-Eternals
+1 Evolved Spinoderm
+2 Glorious Sunrise
+3 Marauding Sphinx
+3 Serpent of Yawning Depths
+3 Skull Prophet
+4 Tanglespan Lookout
+2 Troyan, Gutsy Explorer
+2 Botanical Sanctum
+4 Dreamroot Cascade
+2 Forest
+4 Island
+4 Lakeside Shack
+6 Swamp
+4 Transformative Commons

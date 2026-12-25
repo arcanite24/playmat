@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-gw-02
+# archetype: vehicles
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aeolipile
+3 Alpine Grizzly
+1 Anti-Venom, Horrifying Healer
+3 Branchblight Stalker
+2 Containment Breach
+2 Cultivator's Caravan
+3 Dawnhart Wardens
+2 Galactic Wayfarer
+1 Ghirapur Guide
+2 Gnoll Hunter
+1 Love Song of Night and Day
+2 Miriam, Herd Whisperer
+4 Portable Hole
+4 Skyblade of the Legion
+2 Thunderous Velocipede
+3 Thundersteel Colossus
+4 Canopy Vista
+8 Forest
+4 Overgrown Farmland
+6 Plains
+2 Sunpetal Grove

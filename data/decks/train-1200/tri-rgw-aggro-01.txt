@@ -1,0 +1,25 @@
+# name: Train1200 tri-rgw-aggro-01
+# archetype: aggro
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Dance with Devils
+2 Ghired, Mirror of the Wilds
+2 Huatli's Final Strike
+3 Huatli's Raptor
+2 Jetmir, Nexus of Revels
+4 Outland Liberator
+3 Park Heights Pegasus
+4 Sarkhan's Unsealing
+3 Sigardian Paladin
+4 Slaughter Singer
+4 Spider-Girl, Legacy Hero
+2 Tome Blast
+1 Valorous Stance
+1 Wildfire Wickerfolk
+4 Etched Cornfield
+2 Forest
+4 Grove of the Guardian
+5 Mountain
+4 Overgrown Farmland
+1 Plains
+2 Razorverge Thicket

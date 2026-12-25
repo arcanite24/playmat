@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-wb-ctrl-11
+# archetype: limited_ctrl
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alabaster Host Sanctifier
+2 Ardbert, Warrior of Darkness
+1 Auriok Edgewright
+1 Bag of Holding
+1 Bastion Mastodon
+1 Bloodline Culling
+1 Culling Sun
+1 Defenestrate
+1 Defiler of Faith
+1 Demon Wall
+1 Denethor, Ruling Steward
+2 Divine Smite
+1 Fumigate
+1 Greasefang, Okiba Boss
+1 Grim Haruspex
+1 Noxious Grasp
+1 Savanti Romero, Time's Exile
+2 Seer of Stolen Sight
+1 Soul of New Phyrexia
+2 Spider-UK
+1 Study Break
+1 Sungold Barrage
+1 Test of Conviction
+2 Teysa, Opulent Oligarch
+1 Tragic Trajectory
+1 Withering Torment
+2 Yargle, Glutton of Urborg
+2 Zahur, Glory's Past
+1 Concealed Courtyard
+2 Great Arashin City
+2 Neglected Manor
+11 Plains
+9 Swamp

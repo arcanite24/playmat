@@ -1,0 +1,37 @@
+# name: Train1200 p8-lim-ramp-ur-07
+# archetype: limited_ramp
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aeromoeba
+2 Baxter Stockman
+1 Brilliant Spectrum
+1 Crackling Triton
+2 Dakra Mystic
+1 Depths of Desire
+1 Falcon Abomination
+1 Filigree Familiar
+1 Forensic Gadgeteer
+1 Grotag Bug-Catcher
+2 Hawkeye, Young Avenger
+2 Izzet Locket
+1 Kumena's Awakening
+1 Landscape Painter
+1 Merchant of the Vale
+1 Panicked Altisaur
+1 Prismite
+2 Pyroconvergence
+2 Raubahn, Bull of Ala Mhigo
+1 Rooting Moloch
+1 Sea-Dasher Octopus
+1 Seismic Wave
+1 Skophos Warleader
+1 Sudden Breakthrough
+1 Vaan, Street Thief
+1 Voda Sea Scavenger
+2 Will-Forged Golem
+10 Island
+8 Mountain
+2 Obscura Storefront
+2 Peculiar Lighthouse
+2 Shivan Reef
+1 Sulfur Falls

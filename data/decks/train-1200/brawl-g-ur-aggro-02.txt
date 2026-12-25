@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-ur-aggro-02
+# archetype: brawl_aggro
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Bewilder
+1 Cackling Flames
+1 Call In a Professional
+1 Chandra's Magmutt
+1 Chimney Rabble
+1 Coalition Warbrute
+1 Crimson Mage
+1 Daybreak Combatants
+1 Diversion Unit
+1 Dwarven Mauler
+1 Dynacharge
+1 Enraged Flamecaster
+1 Frolicking Familiar
+1 Frostbite Pyromental
+1 Geistblast
+1 Goblin Maskmaker
+1 Harmonized Trio
+1 Jeong Jeong, the Deserter
+1 Lambholt Harrier
+1 Lavastep Raider
+1 Merchant's Dockhand
+1 Mindreaver
+1 Moonveil Regent
+1 Overwhelmed Apprentice
+1 Phoenix Chick
+1 Saheeli, Filigree Master
+1 Sanitation Automaton
+1 Scorch Rider
+1 Sear
+1 Siegebreaker Giant
+1 Soothsayer Adept
+1 Thundering Giant
+1 Tony Stark
+1 Trial of Agony
+1 Vicious Clown
+1 Weldfast Monitor
+1 Airship Engine Room
+1 Coastal Peak
+2 Island
+1 Izzet Guildgate
+13 Mountain
+1 Peculiar Lighthouse
+1 Restless Spire
+1 Shivan Reef
+1 Spirebluff Canal
+1 Stormcarved Coast
+1 Sulfur Falls

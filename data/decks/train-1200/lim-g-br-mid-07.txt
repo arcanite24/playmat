@@ -1,0 +1,42 @@
+# name: Train1200 lim-g-br-mid-07
+# archetype: limited_mid
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Akroan Crusader
+1 Alley Strangler
+1 Ancestral Anger
+1 Byway Barterer
+1 Cinder Giant
+1 Culling Drone
+1 Despotic Scepter
+1 Dire Fleet Warmonger
+1 Drill Too Deep
+1 Drown in Ichor
+1 Embraal Bruiser
+1 Everquill Phoenix
+1 Fire Prophecy
+1 Flowstone Kavu
+1 Garland, Knight of Cornelia
+1 Gumdrop Poisoner
+1 Hearthborn Battler
+1 Hidetsugu, Devouring Chaos
+1 Howlsquad Heavy
+1 Kindled Fury
+2 Kree Sentinel
+1 Oath of Chandra
+1 Rageblood Shaman
+1 Raging Kronch
+1 Rampaging Cyclops
+2 Reckless Rage
+1 Red Hulk
+1 Runebound Wolf
+2 Siegebreaker Giant
+1 Storm Fleet Swashbuckler
+1 Tymaret, the Murder King
+1 Unstoppable Slasher
+1 Zurgo Bellstriker
+1 Haunted Ridge
+16 Mountain
+2 Smoldering Marsh
+2 Sulfurous Springs
+2 Swamp

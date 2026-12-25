@@ -1,0 +1,24 @@
+# name: Train1200 tribal-ur-wizard-02
+# archetype: tribal (Wizard)
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Aether Adept
+1 Aspirant's Ascent
+3 Battlewing Mystic
+3 Coruscation Mage
+2 Emeritus of Conflict
+1 Expedition Diviner
+2 Ghitu Journeymage
+4 Glamer Gifter
+3 Harbinger of the Tides
+2 Niv-Mizzet, Visionary
+1 Rockslide Sorcerer
+3 Sage of Days
+3 Siren Stormtamer
+3 Unsparing Boltcaster
+2 Wanderwine Distracter
+11 Island
+2 Mountain
+4 Peculiar Lighthouse
+2 Stormcarved Coast
+4 Sulfur Falls

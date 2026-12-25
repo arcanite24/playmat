@@ -1,0 +1,42 @@
+# name: Train1200 lim-t-bgu-mid-03
+# archetype: limited_mid
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Archenemy's Charm
+1 Archmage's Newt
+1 Attendant of Vraska
+1 Aven Wind Mage
+2 Bonny Pall, Clearcutter
+1 Boreal Druid
+1 Cradle Guard
+2 Cursed Minotaur
+1 Departed Deckhand
+1 Desperate Measures
+1 Enter the God-Eternals
+1 First Order Dreadnought
+2 Growth Spiral
+2 Khenra Eternal
+1 Kheru Goldkeeper
+1 Maulfist Revolutionary
+1 Migrating Ketradon
+1 Molt Tender
+1 Old-Growth Educator
+1 Prismabasher
+1 Prosperous Thief
+1 Rakish Scoundrel
+1 Ritual of the Returned
+1 Shipwreck Singer
+2 Silumgar's Command
+1 Stickytongue Sentinel
+1 Sultai Devotee
+1 Vampire Spawn
+1 Whisper Squad
+1 Whispering Wizard
+1 Wolf Strike
+2 Bayou
+5 Forest
+6 Island
+2 Opulent Palace
+2 Strangled Cemetery
+5 Swamp
+2 Zagoth Triome

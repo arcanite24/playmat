@@ -1,0 +1,55 @@
+# name: Train1200 p8-brawl-bm-wbg-16
+# archetype: brawl_bigmana
+# colors: WBG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abzan Devotee
+1 Adorned Crocodile
+1 Ajani's Response
+1 Archon of Justice
+1 Audacious Thief
+1 Basilica Screecher
+1 Beast Within
+1 Blanchwood Treefolk
+1 Checkpoint Officer
+1 Clattering Skeletons
+1 Contract Killing
+1 Creakwood Liege
+1 Daru Lancer
+1 Deathless Knight
+1 Decimator Beetle
+1 Dramatist's Puppet
+1 Drana's Chosen
+1 Elturgard Ranger
+1 Falconer Adept
+1 Jadar, Ghoulcaller of Nephalia
+1 Nethroi, Apex of Death
+1 Old Rutstein
+1 Orzhov Cluestone
+1 Owlin Shieldmage
+1 Ragamuffin Raptor
+1 Sejiri Shelter
+1 Severance Priest
+1 Thieves' Tools
+1 Underdark Basilisk
+1 Wedding Invitation
+1 Whack
+1 Wild Onslaught
+1 Woodborn Behemoth
+1 Yuna, Hope of Spira
+1 Bayou
+1 Blooming Marsh
+1 Deathcap Glade
+1 Foggy Bottom Swamp
+2 Forest
+1 Formidable Commons
+1 Foul Orchard
+1 Great Arashin City
+1 Illegitimate Business
+1 Llanowar Wastes
+1 Overgrown Tomb
+7 Plains
+1 Riveteers Overlook
+1 Sandsteppe Citadel
+1 Strangled Cemetery
+3 Swamp
+1 Woodland Cemetery

@@ -1,0 +1,23 @@
+# name: Train1200 guild-ur-midrange-14
+# archetype: midrange
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Ambling Stormshell
+1 Consuming Sinkhole
+4 Culmination of Studies
+3 Dahar Master
+1 Fear of Being Hunted
+4 Marauding Looter
+2 Nivix Guildmage
+2 Purphoros, God of the Forge
+1 Radiating Lightning
+2 Rampaging Ferocidon
+3 Starfleet Spanner Jockey
+3 Weaponize the Monsters
+3 Weapons Manufacturing
+3 Wishful Merfolk
+6 Island
+8 Mountain
+4 Shivan Reef
+2 Stormcarved Coast
+4 Sulfur Falls

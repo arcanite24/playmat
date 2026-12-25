@@ -1,0 +1,25 @@
+# name: Train1200 guild-wb-bigmana-17
+# archetype: bigmana
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Battle Brawler
+2 Deadly Derision
+2 Deathpact Angel
+2 Decode Transmissions
+3 Goremand
+2 HYDRA Troopers
+1 Iridescent Vinelasher
+1 Legion's Landing
+2 Liturgy of Blood
+1 Naomi, Pillar of Order
+4 Prophetic Prism
+1 Rally for the Throne
+3 Savanti Romero, Time's Exile
+4 Sephiroth, Fabled SOLDIER
+2 Swarm Culler
+1 Whisper of the Dross
+4 Concealed Courtyard
+4 Great Arashin City
+2 Meticulous Commons
+2 Plains
+14 Swamp

@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-gw-mid-08
+# archetype: limited_mid
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Accorder Paladin
+1 Anurid Brushhopper
+1 Armory Guard
+2 Boros Mastiff
+2 Bridled Bighorn
+1 Bumbleflower's Sharepot
+1 Burdened Stoneback
+1 Chastise
+2 Citanul Woodreaders
+1 Cliffhaven Sell-Sword
+2 Confront the Unknown
+1 Defend the Campus
+1 Fateful Absence
+1 Hercules, Prince of Power
+1 Linden, the Steadfast Queen
+1 Loot, Exuberant Explorer
+2 Loxodon Smiter
+1 Oakhame Adversary
+1 Orazca Frillback
+1 Ossification
+1 Rampaging Hippo
+2 Scaled Behemoth
+1 Sea Gate Banneret
+2 Serpent Specialist
+1 Shepherd of the Flock
+2 Surrak and Goreclaw
+1 Wayspeaker Bodyguard
+1 Wylie Duke, Atiin Hero
+2 Etched Cornfield
+10 Forest
+2 Grove of the Guardian
+9 Plains
+1 Razorverge Thicket

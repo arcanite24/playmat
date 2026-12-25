@@ -1,0 +1,23 @@
+# name: Train1200 guild-wu-control-18
+# archetype: control
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Chilling Trap
+2 Confusticate and Bebother
+2 Cursed Courtier
+3 Divide by Zero
+1 Jace, Wielder of Mysteries
+2 Lady of Laughter
+3 Lunar Rejection
+4 Protect the Negotiators
+2 Puresteel Paladin
+3 Soul of Theros
+3 Spectacular Pileup
+1 Tezzeret, Artifice Master
+4 Tragic Lesson
+3 Xerex Strobe-Knight
+4 Abandoned Campground
+4 Cloudcrest Lake
+8 Island
+7 Plains
+2 Prairie Stream

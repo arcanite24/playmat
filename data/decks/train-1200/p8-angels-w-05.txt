@@ -1,0 +1,19 @@
+# name: Train1200 p8-angels-w-05
+# archetype: tribal_big (Angel)
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Angel of Flight Alabaster
+1 Angelic Skirmisher
+3 Baneslayer Angel
+2 Bruna, the Fading Light
+3 Champion of Arashin
+1 Explosive Apparatus
+3 Gravestone Strider
+4 Leonin Warleader
+4 Mardu Woe-Reaper
+3 Metropolis Reformer
+2 Night Nurse, Healer of Heroes
+2 Outlaw Medic
+1 Starfall Invocation
+4 Worthy Knight
+25 Plains

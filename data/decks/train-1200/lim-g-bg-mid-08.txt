@@ -1,0 +1,36 @@
+# name: Train1200 lim-g-bg-mid-08
+# archetype: limited_mid
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Baleful Ammit
+1 Camellia, the Seedmiser
+2 Centaur Nurturer
+1 Circuit Mender
+1 Cleanup Crew
+2 Containment Breach
+1 Crypt Lurker
+1 Dissenter's Deliverance
+1 Garruk's Gorehorn
+1 Head of the Hunt
+1 Iron-Shield Elf
+1 Leyline Prowler
+1 Phyrexian Obliterator
+2 Plow Through
+1 Preacher of the Schism
+2 Reckless Amplimancer
+1 Saber-Tooth Moose-Lion
+2 Spinewoods Armadillo
+1 Thornweald Archer
+1 Thoughtweft Charge
+2 Tinybones, the Pickpocket
+2 Wasteland Strangler
+2 Whispering Snitch
+1 Wildgrowth Walker
+2 Wildheart Invoker
+1 Witherbloom Charm
+1 Woodcutter's Grit
+12 Forest
+2 Formidable Commons
+1 Llanowar Wastes
+7 Swamp
+2 Woodland Cemetery

@@ -1,0 +1,24 @@
+# name: Train1200 p8-vehicles-gw-01
+# archetype: vehicles
+# colors: GW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Aerial Assault
+4 Bayou Groff
+4 Benalish Marshal
+2 Brute Suit
+3 Cadira, Caller of the Small
+2 Cast Out
+1 Chronicler of Heroes
+1 Dynavolt Tower
+3 Earthrumbler
+3 Exemplar of Strength
+2 Huatli's Raptor
+2 Jibbirik Omnivore
+2 Renegade Rallier
+2 Social Climber
+2 Veloheart Bike
+4 Brushland
+2 Etched Cornfield
+6 Forest
+4 Horizon Canopy
+8 Plains

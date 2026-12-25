@@ -1,0 +1,35 @@
+# name: Train1200 lim-g-br-mid-09
+# archetype: limited_mid
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Abyssal Gorestalker
+1 Ares, God of War
+2 Artillerize
+1 Axgard Artisan
+1 Battle at the Bridge
+1 Bone Miser
+2 Cobblebrute
+1 Darkstar Augur
+1 Diversion Specialist
+1 Dread Shade
+1 Fear of the Dark
+1 Immersturm Raider
+1 Longhorn Sharpshooter
+2 Mai, Scornful Striker
+2 Might of the Meek
+2 Monoist Sentry
+2 Ob Nixilis, Captive Kingpin
+1 Overlord of the Boilerbilges
+1 Possibility Technician
+1 Rile
+2 Rumbling Ruin
+2 Searing Barb
+1 Shambling Ghast
+2 Superior Foes of Spider-Man
+2 Swordsman, Sharp Scoundrel
+1 Valley Flamecaller
+2 Badlands
+2 Blackcleave Cliffs
+1 Haunted Ridge
+10 Mountain
+9 Swamp

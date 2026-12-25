@@ -1,0 +1,25 @@
+# name: Train1200 p8-vehicles-rwb-02
+# archetype: vehicles
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Alesha, Who Smiles at Death
+2 Archangel Avacyn
+4 Bloodhall Priest
+2 Clear a Path
+2 Concordia Pegasus
+4 Dog Walker
+2 Gilded Assault Cart
+1 Indulging Patrician
+4 Mage's Attendant
+1 Mardu Scout
+2 Phantom Train
+4 Relentless Raptor
+4 Shadow Urchin
+3 Spider-Mobile
+4 Dedicated Commons
+4 Mountain
+2 Plains
+4 Sacred Foundry
+2 Savai Triome
+4 Sundown Pass
+3 Swamp

@@ -1,0 +1,24 @@
+# name: Train1200 guild-wb-gowide-07
+# archetype: gowide
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 A Good Day to Die
+4 Ayara's Oathsworn
+4 Crowd of True Believers
+1 Cynical Loner
+2 Denethor, Ruling Steward
+4 Encumbered Reejerey
+2 Firja's Retribution
+1 Invoke Despair
+3 Isareth the Awakener
+2 Lunar Convocation
+4 Splendor Mare
+2 Steward of Solidarity
+3 Triceraton Commander
+2 Vile Rebirth
+1 Vito, Fanatic of Aclazotz
+2 Caves of Koilos
+4 Isolated Chapel
+4 Meticulous Commons
+6 Plains
+5 Swamp

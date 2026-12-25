@@ -132,8 +132,8 @@ def build():
     # less the verified cards upstream changed since (rust/tools/upstream_ledger.py): the gate leaves them out too
     have = (name_list('verified.txt') - name_list('upstream-pending.txt')) & in_engine
     pioneer = name_list('pioneer-pool.txt')
-    school = glob.glob(path('Mage.Server', 'career-src', 'pioneer', '*.txt')) + \
-        glob.glob(path('Mage.Server', 'career-src', 'standard', '*.txt'))
+    school = glob.glob(path('data', 'decks', 'pioneer', '*.txt')) + \
+        glob.glob(path('data', 'decks', 'standard', '*.txt'))
     meta = [f for f in glob.glob(path('Mage.Web.Client', 'public', 'meta-decks', '*.dck'))
             if re.match(r'(pioneer|standard)-', os.path.basename(f))]
     t = tiers()

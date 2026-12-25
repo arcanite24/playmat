@@ -1,0 +1,25 @@
+# name: Train1200 tri-gwu-control-11
+# archetype: control
+# colors: GWU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Absorb Identity
+3 Annul
+1 Brackish Blunder
+3 Consign to Memory
+3 Duel for Dominance
+2 Garruk's Horde
+4 Horizon Chimera
+3 Joraga Invocation
+3 Owlbear
+2 Spider-Girl, Legacy Hero
+1 Tenured Concocter
+4 Test of Courage
+3 Valkyrie Harbinger
+1 Vine Mare
+4 Botanical Sanctum
+6 Forest
+2 Hinterland Harbor
+2 Island
+4 Lakeside Shack
+3 Plains
+4 Yavimaya Coast

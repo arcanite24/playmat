@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-gu-aggro-01
+# archetype: brawl_aggro
+# colors: GU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Ainok Artillerist
+1 Bakersbane Duo
+1 Blink of an Eye
+1 Carnassid
+1 Curious Pair
+1 Decisive Denial
+1 Delver of Secrets
+1 Doc Aurlock, Grizzled Genius
+1 Dr. Joseph M'Benga
+1 Evolved Spinoderm
+1 Explosive Apparatus
+1 Faerie Miscreant
+1 Fierce Witchstalker
+1 Force Away
+1 Healer of the Glade
+1 Horizon Chimera
+1 Kiora, Master of the Depths
+1 Kishla Skimmer
+1 Oko's Accomplices
+1 Oko, the Ringleader
+1 Omen Hawker
+1 Profaner of the Dead
+1 Proven Combatant
+1 Quarry Hauler
+1 Raucous Entertainer
+1 Rogue Refiner
+1 Rust-Shield Rampager
+1 Sage's Row Savant
+1 Shacklegeist
+1 Sorcerer's Wand
+1 Spidery Grasp
+1 Surly Farrier
+1 Towering-Wave Mystic
+1 Verdant Kraken
+1 Volatile Rig
+1 White Tiger, Ava Ayala
+1 Botanical Sanctum
+1 Dreamroot Cascade
+11 Forest
+1 Hinterland Harbor
+4 Island
+1 Lakeside Shack
+1 Lumbering Falls
+1 Pym Technologies
+1 Simic Guildgate
+1 Transformative Commons
+1 Yavimaya Coast

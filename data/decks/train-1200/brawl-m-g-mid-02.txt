@@ -1,0 +1,40 @@
+# name: Train1200 brawl-m-g-mid-02
+# archetype: brawl_mid
+# colors: G
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerial Predation
+1 Arbor Colossus
+1 Argothian Sprite
+1 Argothian Swine
+1 Beast Whisperer
+1 Brambleweft Behemoth
+1 Brightcap Badger
+1 Bristly Bill, Spine Sower
+1 Byway Courier
+1 Collective Unconscious
+1 Demolisher Spawn
+1 Earth Rumble
+1 Evolution Sage
+1 Formidable Speaker
+1 Growth-Chamber Guardian
+1 House Cartographer
+1 Icehide Troll
+1 Intrepid Outlander
+1 Invasion of Ravnica
+1 Iridescent Blademaster
+1 Irresistible Prey
+1 Lantern of the Lost
+1 Linebreaker Baloth
+1 Little Bear
+1 Michelangelo, Game Master
+1 Pestilent Wolf
+1 Powerful Broker
+1 Resilient Khenra
+1 Scalding Cauldron
+1 Silver Bolt
+1 Skystinger
+1 Spider-Ham, Peter Porker
+1 Spider-Man, Brooklyn Visionary
+1 Syndicate Liquidators
+1 Thriving Rhino
+25 Forest

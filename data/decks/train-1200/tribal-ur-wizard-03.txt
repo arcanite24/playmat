@@ -1,0 +1,24 @@
+# name: Train1200 tribal-ur-wizard-03
+# archetype: tribal (Wizard)
+# colors: UR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ancestors' Aid
+2 Arni, Humble Scribe
+1 Captain of the Mists
+4 Coralhelm Chronicler
+3 Dismissive Pyromancer
+4 Erratic Visionary
+1 Expedition Diviner
+2 Gandalf, Wandering Wizard
+3 Goblin Electromancer
+2 Grim Lavamancer
+3 Kaza, Roil Chaser
+4 Naru Meha, Master Wizard
+3 Silvergill Mentor
+3 Sleep-Cursed Faerie
+1 Volt Charge
+10 Island
+2 Mountain
+4 Peculiar Lighthouse
+4 Shivan Reef
+2 Stormcarved Coast

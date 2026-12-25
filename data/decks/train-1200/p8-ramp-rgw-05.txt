@@ -1,0 +1,27 @@
+# name: Train1200 p8-ramp-rgw-05
+# archetype: bigmana_ramp
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Armada Wurm
+1 Black Market Tycoon
+1 Copper Myr
+3 Darksteel Ingot
+1 Depopulate
+4 Dragonhawk, Fate's Tempest
+4 Flick a Coin
+2 Gleeful Demolition
+2 Go Ninja Go
+1 Guardians of Koilos
+2 Haazda Marshal
+2 Loxodon Smiter
+2 Reverberating Summons
+2 Tyrant of Kher Ridges
+3 Urabrask
+2 Vaan, Street Thief
+4 Clifftop Retreat
+4 Dedicated Commons
+3 Forest
+2 Jetmir's Garden
+6 Mountain
+2 Plains
+4 Sunbaked Canyon

@@ -1,0 +1,24 @@
+# name: Train1200 guild-wu-midrange-13
+# archetype: midrange
+# colors: WU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Black Bolt, Inhuman King
+1 Bladed Ambassador
+1 Blur
+2 Boomerang Basics
+4 Cavalier of Gales
+2 Flash Thompson, Spider-Fan
+4 Keen Buccaneer
+2 Knight of Grace
+1 Mortarpod
+3 Sunstar Chaplain
+2 Surgical Skullbomb
+4 Tezzeret, Artifice Master
+2 Turn into a Pumpkin
+2 Vesuvan Drifter
+3 Wall of Swords
+4 Deserted Beach
+4 Fortified Beachhead
+12 Island
+2 Plains
+2 Prairie Stream

@@ -1,0 +1,37 @@
+# name: Train1200 p8-lim-ramp-bg-08
+# archetype: limited_ramp
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aetherjacket
+1 Avenger of the Fallen
+2 Binding the Old Gods
+1 Bushmaster, Coiled Henchman
+1 Caustic Hound
+2 Defiant Bloodlord
+1 Dreadwurm
+2 Erebos, Bleak-Hearted
+2 Gilt-Leaf Winnower
+2 Herd Heirloom
+1 Hullcarver
+1 Kraul Swarm
+2 Krosan Druid
+1 Lizard, Connors's Curse
+1 Malakir Rebirth
+1 Mirrodin Avenged
+1 Mogis's Marauder
+1 Plague Nurse
+2 Rebellious Captives
+1 Screaming Phantom
+1 Seymour Flux
+1 Slimefoot, the Stowaway
+1 Soulreaper of Mogis
+1 The Gitrog Monster
+2 Toadstool Admirer
+1 Vampire Champion
+1 Vraska, the Cutting Glare
+2 Bayou
+1 Blooming Marsh
+2 Deathcap Glade
+6 Forest
+2 Riveteers Overlook
+12 Swamp

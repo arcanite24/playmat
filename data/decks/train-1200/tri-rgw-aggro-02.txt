@@ -1,0 +1,28 @@
+# name: Train1200 tri-rgw-aggro-02
+# archetype: aggro
+# colors: RGW
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Cabaretti Initiate
+3 Collateral Damage
+3 Deathleaper, Terror Weapon
+3 Dwarven Provisioner
+4 Falkenrath Reaver
+2 Fanatical Strength
+2 Garnet, Princess of Alexandria
+1 Ghitu Lavarunner
+1 Idol of the Deep King
+2 Kinsbaile Skirmisher
+2 Makindi Aeronaut
+2 Oreskos Sun Guide
+2 Pillar of Flame
+1 Polis Crusher
+3 Rin and Seri, Inseparable
+4 Seismic Wave
+1 Turn Inside Out
+4 Clifftop Retreat
+2 Dedicated Commons
+4 Forest
+4 Inspiring Vantage
+2 Mountain
+1 Plains
+4 Sundown Pass

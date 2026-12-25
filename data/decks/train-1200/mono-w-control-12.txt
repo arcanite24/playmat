@@ -1,0 +1,18 @@
+# name: Train1200 mono-w-control-12
+# archetype: control
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Archon of Sun's Grace
+1 Baneslayer Angel
+4 Banishing Slash
+4 Captain Marvel, Earth's Protector
+2 Command Decision
+2 Goblin Boom Keg
+2 Guardian of Faith
+3 Lassoed by the Law
+3 Rally for the Throne
+2 Retributive Wand
+4 Test of Conviction
+3 True Love's Kiss
+2 Trusty Companion
+25 Plains

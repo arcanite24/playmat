@@ -1,0 +1,23 @@
+# name: Train1200 p8-reanim-bg-03
+# archetype: reanimator
+# colors: BG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Ancient Brontodon
+4 Back for More
+3 Burrowing Razormaw
+3 Clash of the Eikons
+2 Daredevil Dragster
+2 Gravewaker
+2 Malevolent Rumble
+2 Necromancer's Assistant
+3 Necrotic Wound
+2 Scout the City
+2 Skull Prophet
+2 Su-Chi Cave Guard
+4 Verdant Force
+2 Wild Hypothesis
+4 Bayou
+2 Blooming Marsh
+4 Deathcap Glade
+13 Forest
+2 Swamp

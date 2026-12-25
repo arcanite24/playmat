@@ -1,0 +1,56 @@
+# name: Train1200 brawl-t-rwb-ramp-05
+# archetype: brawl_ramp
+# colors: RWB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Arborea Pegasus
+1 Automated Artificer
+1 Beatrix, Loyal General
+1 Blitzball
+1 Blood-Cursed Knight
+1 Bog Rats
+1 Boros Signet
+1 Charcoal Diamond
+1 Close Quarters
+1 Closing Statement
+1 Cryptex
+1 Culling Sun
+1 Deadeye Tracker
+1 Death Bomb
+1 Demon's Disciple
+1 Diamond Pick-Axe
+1 Elesh Norn, Mother of Machines
+1 Enduring Courage
+1 Firemane Avenger
+1 Foulmire Knight
+1 Garna, Bloodfist of Keld
+1 Gnarled Scarhide
+1 Grabby Giant
+1 Mardu Warshrieker
+1 Mounted Dreadknight
+1 Obzedat, Ghost Council
+1 Purging Stormbrood
+1 Red Dragon
+1 Sentry of the Underworld
+1 Set Phasers to . . .
+1 Sun-Blessed Mount
+1 Thunder of Unity
+1 Weapons Vendor
+1 Yuan-Ti Fang-Blade
+1 Zalto, Fire Giant Duke
+1 Badlands
+1 Battlefield Forge
+1 Blackcleave Cliffs
+1 Brokers Hideout
+1 Cinder Marsh
+1 Dedicated Commons
+1 Dragonskull Summit
+1 Haunted Ridge
+2 Mountain
+1 Nomad Outpost
+5 Plains
+1 Razortrap Gorge
+1 Sacred Foundry
+1 Savai Triome
+1 Shattered Sanctum
+1 Sunbaked Canyon
+4 Swamp

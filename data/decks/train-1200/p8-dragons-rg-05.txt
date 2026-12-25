@@ -1,0 +1,26 @@
+# name: Train1200 p8-dragons-rg-05
+# archetype: tribal_big (Dragon)
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aethertorch Renegade
+1 Beastrider Vanguard
+1 Chandra's Flame Wave
+3 Destructor Dragon
+3 Dragon Mage
+3 Electro's Bolt
+1 Elvish Visionary
+1 Font of Ire
+2 Goblin Kaboomist
+3 Kumena's Speaker
+3 Momentum Rumbler
+3 Outcaster Trailblazer
+2 Pugnacious Hammerskull
+2 Rapacious Dragon
+1 Reach for the Sky
+3 Thrash of Raptors
+2 Turret Ogre
+5 Forest
+4 Karplusan Forest
+10 Mountain
+4 Rockfall Vale
+2 Stomping Ground

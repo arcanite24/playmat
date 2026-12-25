@@ -1,0 +1,41 @@
+# name: Train1200 brawl-m-w-aggro-01
+# archetype: brawl_aggro
+# colors: W
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Aerial Maneuver
+1 Agents of S.H.I.E.L.D.
+1 Ardent Soldier
+1 Barbed Sextant
+1 Beloved Princess
+1 Bounding Felidar
+1 Candlegrove Witch
+1 Crawling Chorus
+1 Crib Swap
+1 Cryptolith Fragment
+1 Dust Animus
+1 Emeritus of Truce
+1 Explosive Apparatus
+1 Farsight Adept
+1 Femeref Knight
+1 Flicker of Fate
+1 Flock Impostor
+1 Forum Familiar
+1 Gavony Dawnguard
+1 Hanweir Militia Captain
+1 Huatli's Snubhorn
+1 Impassioned Orator
+1 Kutzil's Flanker
+1 Lagonna-Band Storyteller
+1 Majestic Auricorn
+1 Ocelot Pride
+1 Resplendent Angel
+1 Runed Servitor
+1 Sanctify
+1 Shield Mare
+1 Slumbering Keepguard
+1 Sram, Senior Edificer
+1 Sunmane Pegasus
+1 Thraben Inspector
+1 Unholy Officiant
+1 Welcoming Vampire
+24 Plains

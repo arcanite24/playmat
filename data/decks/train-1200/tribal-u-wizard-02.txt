@@ -1,0 +1,21 @@
+# name: Train1200 tribal-u-wizard-02
+# archetype: tribal (Wizard)
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Aerial Formation
+3 Aether Spellbomb
+3 Alandra, Sky Dreamer
+2 Archmage of Echoes
+1 Furtive Analyst
+2 Into the Roil
+2 Kulrath Mystic
+2 Landscape Painter
+3 Lyra, Tolarian Archangel
+2 Merfolk Trickster
+4 Omenspeaker
+4 Overwhelmed Apprentice
+3 Overwhelmed Archivist
+2 Soothsayer Adept
+1 The Filigree Sylex
+2 Vodalian Arcanist
+22 Island

@@ -1,0 +1,42 @@
+# name: Train1200 lim-t-brg-aggro-02
+# archetype: limited_aggro
+# colors: BRG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Akawalli, the Seething Tower
+2 Almighty Brushwagg
+1 Avatar of the Resolute
+2 Boggart Ram-Gang
+1 Burning Sun Cavalry
+1 Child of the Pack
+1 Crocodile of the Crossing
+1 Destructive Revelry
+1 Dreg Mangler
+1 Gift of Strength
+2 Grasping Scoundrel
+1 HULK SMASH!
+1 Item Shopkeep
+2 Magma Spray
+1 Mister Hyde, Monster Within
+1 Moss Viper
+1 Poison the Cup
+1 Presumed Dead
+1 Radha's Firebrand
+1 Reptil, Dinomorpher
+1 Skullcrack
+2 Slave I
+2 Soul of Windgrace
+1 Sylvan Advocate
+1 Thrull Parasite
+1 Tilonalli's Knight
+1 Tymaret, the Murder King
+1 Unnatural Moonrise
+1 Volcanic Villain
+1 Wild Slash
+2 Ziatora, the Incinerator
+2 Bleeding Woods
+2 Copperline Gorge
+2 Darigaaz's Caldera
+5 Forest
+5 Mountain
+4 Swamp
+2 Ziatora's Proving Ground

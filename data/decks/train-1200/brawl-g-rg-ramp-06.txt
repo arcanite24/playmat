@@ -1,0 +1,51 @@
+# name: Train1200 brawl-g-rg-ramp-06
+# archetype: brawl_ramp
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Amanda Grayson, Logic's Link
+1 Bandit's Haul
+1 Barrage of Boulders
+1 Beanstalk Wurm
+1 Beorn, Reluctant Host
+1 Bramble Familiar
+1 Chandra, Novice Pyromancer
+1 Chromatic Star
+1 Cleveland Booker, Empath
+1 Dal R'El, Augment Orphan
+1 Domri, Anarch of Bolas
+1 Dryad of the Ilysian Grove
+1 Embodiment of Insight
+1 Evolution Sage
+1 Genesis Effect
+1 Gladiolus Amicitia
+1 Gruul Locket
+1 Hugs, Grisly Guardian
+1 Icetill Explorer
+1 Jake Sisko, War Correspondent
+1 Kazandu Mammoth
+1 Lotus Cobra
+1 Nissa, Resurgent Animist
+1 Omnath, Locus of Rage
+1 Prizefight
+1 Pyrewood Gearhulk
+1 Rydia, Summoner of Mist
+1 Sarinth Greatwurm
+1 Snapping Gnarlid
+1 Sorceress's Schemes
+1 Summon: Fat Chocobo
+1 Syndicate Liquidators
+1 Tannuk, Memorial Ensign
+1 Tender Wildguide
+1 Wrenn and Realmbreaker
+1 Bleeding Woods
+1 Cinder Glade
+1 Copperline Gorge
+13 Forest
+1 Gruul Guildgate
+1 Karplusan Forest
+1 Maestros Theater
+2 Mountain
+1 Orion
+1 Rockfall Vale
+1 Rootbound Crag
+1 Stomping Ground

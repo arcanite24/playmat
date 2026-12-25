@@ -1,0 +1,37 @@
+# name: Train1200 lim-g-rg-ctrl-11
+# archetype: limited_ctrl
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Albino Troll
+2 Arborback Stomper
+1 Argentum Masticore
+1 Attuned Hunter
+1 Boiling Seas
+1 Bramble Familiar
+1 Desert Sandstorm
+2 Dragonlord Atarka
+1 Dryad of the Ilysian Grove
+1 Earth-Cult Elemental
+1 Flame Lash
+2 Gangly Stompling
+1 Ghirapur Aether Grid
+1 Grumgully, the Generous
+2 Heritage Reclamation
+1 Icecave Crasher
+1 Jiang Yanggu, Alone
+1 Kessig Naturalist
+1 Klothys, God of Destiny
+1 Knowledge and Power
+1 Oashra Cultivator
+1 Oil-Gorger Troll
+1 Roots of Wisdom
+2 Skophos Warleader
+1 Start from Scratch
+2 Venomous Brutalizer
+1 Vulpine Goliath
+1 Wary Okapi
+14 Forest
+2 Karplusan Forest
+6 Mountain
+1 Rockfall Vale
+2 Rootbound Crag

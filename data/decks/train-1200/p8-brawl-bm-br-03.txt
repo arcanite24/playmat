@@ -1,0 +1,50 @@
+# name: Train1200 p8-brawl-bm-br-03
+# archetype: brawl_bigmana
+# colors: BR
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Archdemon of Paliano
+1 Arno Dorian
+1 Black Carriage
+1 Bladewing, Deathless Tyrant
+1 Blazing Hellhound
+1 Bog Naughty
+1 Bonecache Overseer
+1 Chittering Harvester
+1 Destructive Tampering
+1 Goblin Motivator
+1 Gurmag Angler
+1 Hour of Devastation
+1 Igneous Cur
+1 King Macar, the Gold-Cursed
+1 Kolaghan Monument
+1 Manticore
+1 Manticore Eternal
+1 Open the Omenpaths
+1 Outpost Siege
+1 Pyre Spawn
+1 Rakdos Ragemutt
+1 Rakdos Roustabout
+1 Reckoner's Bargain
+1 Red Tiger Mechan
+1 Redcap Heelslasher
+1 Shimmercreep
+1 Skinbrand Goblin
+1 Spinning Wheel
+1 Stegron the Dinosaur Man
+1 Stensia Innkeeper
+1 Sticky Fingers
+1 Supply Drop
+1 Touch of the Void
+1 Urn of Godfire
+1 Badlands
+1 Blackcleave Cliffs
+1 Canyon Slough
+1 Cinder Marsh
+1 Dragonskull Summit
+1 Haunted Ridge
+10 Mountain
+1 Promising Vein
+1 Razortrap Gorge
+1 Smoldering Marsh
+1 Sulfurous Springs
+6 Swamp

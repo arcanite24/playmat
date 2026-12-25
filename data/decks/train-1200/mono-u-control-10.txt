@@ -1,0 +1,20 @@
+# name: Train1200 mono-u-control-10
+# archetype: control
+# colors: U
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Asinine Antics
+4 Concerted Defense
+2 Deny Entry
+3 Dragon Turtle
+3 Force Away
+3 Jace's Scrutiny
+3 Jace, Unraveler of Secrets
+2 Marang River Regent
+2 Nezahal, Primal Tide
+2 Redrock Sentinel
+3 Shocking Grasp
+1 Teferi, Temporal Pilgrim
+1 Test of Priorities
+2 Ticket Tortoise
+1 V'Ger, the Intruder
+25 Island

@@ -1,0 +1,25 @@
+# name: Train1200 p8-angels-wb-06
+# archetype: tribal_big (Angel)
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+1 Alloy Myr
+3 Angel of Glory's Rise
+4 Angel of Retribution
+2 Baleful Ammit
+1 Blood Operative
+3 Daggerdrome Imp
+2 Death Stroke
+3 Heron of Hope
+1 Indulging Patrician
+2 Journey to Oblivion
+2 Murderous Rider
+1 Planar Ally
+1 Planar Outburst
+4 Rosa, Resolute White Mage
+3 Scheming Silvertongue
+2 Spider-UK
+4 Great Arashin City
+4 Neglected Manor
+8 Plains
+2 Shattered Sanctum
+7 Swamp

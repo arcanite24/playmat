@@ -1,0 +1,26 @@
+# name: Train1200 p8-landfall-rg-09
+# archetype: landfall
+# colors: RG
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+3 Bash to Bits
+1 Beastcaller Savant
+3 Burning-Tree Emissary
+2 Ezekiel Sims, Spider-Totem
+3 Fearless Pup
+2 Hexgold Slash
+1 Junkblade Bruiser
+2 Lava Serpent
+3 Nissa, Resurgent Animist
+2 Riot Piker
+3 Signpost Scarecrow
+2 Sourbread Auntie
+1 Tapestry of the Ages
+1 Valakut Predator
+4 Xindi Surveyors
+2 Yuyan Archers
+4 Bleeding Woods
+2 Forest
+10 Mountain
+4 Rockfall Vale
+2 Rootbound Crag
+3 Vibrant Cityscape

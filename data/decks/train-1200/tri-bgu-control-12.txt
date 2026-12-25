@@ -1,0 +1,25 @@
+# name: Train1200 tri-bgu-control-12
+# archetype: control
+# colors: BGU
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Alchemist's Retrieval
+2 Angler Drake
+4 Automated Warfare System
+2 Balduvian Bears
+2 Blackbloom Rogue
+3 Cyclonic Rift
+3 Deadly Cover-Up
+1 Eternal Scourge
+2 Greenbelt Radical
+2 Keep Safe
+2 Silumgar's Command
+4 Tale's End
+3 Ulvenwald Observer
+1 Yargle and Multani
+4 Darkslick Shores
+2 Drowned Catacomb
+7 Forest
+2 Island
+4 Murky Sewer
+4 Sunken Hollow
+2 Swamp

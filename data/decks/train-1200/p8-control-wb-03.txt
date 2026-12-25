@@ -1,0 +1,21 @@
+# name: Train1200 p8-control-wb-03
+# archetype: hard_control
+# colors: WB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+4 Arcane Spyglass
+1 Aurora Griffin
+4 Carrion Crow
+2 Debtors' Transport
+2 Demon Wall
+2 Douser of Lights
+2 Drown in Ichor
+4 Expel the Interlopers
+3 Grasping Thrull
+3 Hooded Assassin
+3 Night Clubber
+4 Vraska's Final Mercy
+2 Caves of Koilos
+4 Concealed Courtyard
+4 Neglected Manor
+2 Plains
+14 Swamp

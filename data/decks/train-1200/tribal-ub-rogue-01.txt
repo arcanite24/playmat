@@ -1,0 +1,25 @@
+# name: Train1200 tribal-ub-rogue-01
+# archetype: tribal (Rogue)
+# colors: UB
+# source: synthetic-train-1200 (strictly OOD-card-disjoint & C2-deck-disjoint, Karsten manabase)
+2 Boon of Erebos
+3 Butch DeLoria, Tunnel Snake
+2 Clackbridge Troll
+2 Covert Cutpurse
+3 Expedition Skulker
+1 Faerie Miscreant
+1 Glamermite
+3 Hostile Investigator
+3 Nimana Skitter-Sneak
+1 Nimble Trapfinder
+1 Pulse Tracker
+4 Satoru, the Infiltrator
+2 Soaring Thought-Thief
+3 Thieves' Guild Enforcer
+4 Varragoth, Bloodsky Sire
+3 Zulaport Duelist
+4 Darkslick Shores
+4 Drowned Catacomb
+2 Island
+2 Murky Sewer
+10 Swamp
