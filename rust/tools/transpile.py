@@ -10522,6 +10522,10 @@ class Translator:
                 and (args[2] == 'null' or re.fullmatch(r'(?:"(?:[^"\\]|\\.)*"(?:\s*\+\s*)?)+', args[2])):
             a = out({'e': 'attacks'}, args[0], flag(args[1]))
             a['set_target_pointer_player'] = True
+            if args[2] != 'null':
+                txt = ''.join(re.findall(r'"((?:[^"\\]|\\.)*)"', args[2]))
+                if txt:
+                    a['rule'] = txt
             return a
         # whenever a creature of the filter attacks alone; with a target pointer at it
         if cls == 'AttacksAloneControlledTriggeredAbility' and 1 <= n <= 4:
@@ -11360,7 +11364,7 @@ def translate(card_name, subtypes, facts):
         if 'first_mode_paw_print' in spell:
             first['paw_print'] = spell['first_mode_paw_print']
         card['spell'] = {'modes': [first] + modes, 'rule': rule}
-        for k in ('min_modes', 'max_modes', 'more_modes', 'max_paw_prints', 'repeat_modes', 'costs'):
+        for k in ('min_modes', 'max_modes', 'more_modes', 'max_paw_prints', 'opponent_chooses_modes', 'repeat_modes', 'costs'):
             if k in spell:
                 card['spell'][k] = spell[k]
     elif spell['effects'] or spell['targets'] or spell.get('costs'):
@@ -14527,6 +14531,16 @@ def granted_rules(card):
                                        'sacrifice {this} unless you', g['rule'])
                 if [e.get('handler') for e in g.get('effects', [])] == ['DamageTargetAndSelfEffect']:
                     g['rule'] = re.sub(r'\bThis creature deals\b', '{this} deals', g['rule'])
+                # `BoostSourceEffect(new AttackingCreatureCount(), ...)` without `.setText` writes
+                # "+X/+X until end of turn, where X is attacking creature." (Veteran's Armaments)
+                if [e.get('class') for e in g.get('effects', [])] == ['BoostSourceEffect'] \
+                        and 'new AttackingCreatureCount()' in with_tokens \
+                        and not re.search(r'new BoostSourceEffect\([^;]*\)\s*\.setText', with_tokens):
+                    g['rule'] = re.sub(
+                        r'\+1/\+1 until end of turn for each attacking creature\.$',
+                        '+X/+X until end of turn, where X is attacking creature.',
+                        g['rule'],
+                    )
             # `InvestigateEffect()` writes its reminder text after "investigate."
             if g['rule'].endswith('investigate.') and 'new InvestigateEffect()' in card_source(card.get('name')):
                 g['rule'] += (' <i>(Create a Clue token. It\'s an artifact with "{2}, Sacrifice this artifact: Draw a'

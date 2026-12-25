@@ -4262,9 +4262,11 @@ fn overload(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef)> {
     castable(game, seat, id, &def).then_some((k, def))
 }
 
-/// More Than Meets the Eye: cast the card's back face from hand for its alternate mana cost.
+/// More Than Meets the Eye: cast the card's back face from hand (or from exile while an effect lets its owner play
+/// it) for its alternate mana cost.
 fn more_than_meets_the_eye(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef)> {
-    if game.obj(id).zone != Zone::Hand {
+    let zone = game.obj(id).zone;
+    if zone != Zone::Hand && !(zone == Zone::Exile && game.may_play_now(id, seat)) {
         return None;
     }
     let (k, def) = game.obj(id).def.more_than_meets_the_eye()?;
@@ -9797,10 +9799,12 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         game.obj_mut(id).marks.push(format!("exhaust{index}"));
     }
     // the face it was activated from: an ability an Aura grants is gone from a land sacrificed to pay for it
+    let source_transform_count = (game.obj(id).zone == Zone::Battlefield).then_some(game.obj(id).transform_count);
     Arc::make_mut(&mut game.stack).push(StackItem {
         ability: Some((index, zcc)),
         def: Some(def.clone()),
         attached_source: attached,
+        source_transform_count,
         ..StackItem::spell(id, seat)
     });
     // X: announced before the targets (`AbilityImpl.handleManaXCosts`)
@@ -13219,9 +13223,8 @@ pub fn poison(game: &Game, seat: Seat) -> i32 {
     game.player(seat).counters.iter().filter(|(n, _)| n == "poison").map(|(_, k)| *k).sum()
 }
 
-/// Gives a player poison counters (infect or toxic damage to a player, `Player.addCounters`); 704.5c makes them lose
-/// at ten
-pub fn add_poison(game: &mut Game, seat: Seat, n: i32) {
+/// Gives a player `n` counters of `name` (`Player.addCounters`), running `EventType::AddCounters` replacement effects
+pub fn add_player_counters(game: &mut Game, seat: Seat, name: &str, n: i32) {
     if n <= 0 {
         return;
     }
@@ -13230,7 +13233,7 @@ pub fn add_poison(game: &mut Game, seat: Seat, n: i32) {
         let mut ev = cards::Event {
             target: None,
             amount,
-            counter: Some("poison".to_string()),
+            counter: Some(name.to_string()),
             ..cards::Event::new(cards::EventType::AddCounters, seat)
         };
         if cards::replace_event(game, &mut ev, 0) {
@@ -13242,10 +13245,16 @@ pub fn add_poison(game: &mut Game, seat: Seat, n: i32) {
         return;
     }
     let counters = &mut game.player_mut(seat).counters;
-    match counters.iter_mut().find(|(c, _)| c == "poison") {
+    match counters.iter_mut().find(|(c, _)| c == name) {
         Some((_, k)) => *k += amount,
-        None => counters.push(("poison".to_string(), amount)),
+        None => counters.push((name.to_string(), amount)),
     }
+}
+
+/// Gives a player poison counters (infect or toxic damage to a player, `Player.addCounters`); 704.5c makes them lose
+/// at ten
+pub fn add_poison(game: &mut Game, seat: Seat, n: i32) {
+    add_player_counters(game, seat, "poison", n);
 }
 
 /// The controller scries `amount`: the cards to put on the bottom, then the rest on top. False: the decider stopped.
@@ -19433,10 +19442,11 @@ fn apply_each_effect(
             }
             EffectDef::TransformSourceEffect => {
                 let (src, zcc) = source;
-                // `checkTransformCount`: not if it transformed since this ability was activated or triggered (the
-                // ability keeps the face it came from)
+                // `checkTransformCount` (CR 701.28f): not if it transformed since this ability was activated or
+                // triggered
+                let same_count = item.source_transform_count.is_none_or(|c| c == game.obj(src).transform_count);
                 let same_face = item.def.as_ref().is_none_or(|f| f.name == game.obj(src).def.name);
-                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc && same_face {
+                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc && same_count && same_face {
                     transform(game, src);
                 }
             }
@@ -34852,11 +34862,7 @@ fn proliferate_once(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> bool {
                 let kinds: Vec<String> =
                     game.player(p).counters.iter().filter(|(_, k)| *k > 0).map(|(n, _)| n.clone()).collect();
                 for name in java_hash_order(kinds) {
-                    if name == "poison" {
-                        add_poison(game, p, 1);
-                    } else if let Some(c) = game.player_mut(p).counters.iter_mut().find(|(c, _)| *c == name) {
-                        c.1 += 1;
-                    }
+                    add_player_counters(game, p, &name, 1);
                 }
             }
         }
@@ -35523,6 +35529,7 @@ fn transform(game: &mut Game, id: ObjId) {
         Some(front) => {
             o.becomes_base = None;
             o.def = front;
+            o.transform_count += 1;
         }
         None => {
             // a modal double-faced card transforms when both its faces are permanents
@@ -35533,6 +35540,7 @@ fn transform(game: &mut Game, id: ObjId) {
                     o.becomes_base = None;
                     o.front = Some(std::mem::replace(&mut o.def, back));
                     o.transformed_in_place = true;
+                    o.transform_count += 1;
                 }
                 None => {
                     if merged.is_some() {
