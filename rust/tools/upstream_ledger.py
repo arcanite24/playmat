@@ -2,8 +2,9 @@
 """The upstream ledger (#191, docs/rust/Upstream.md): what upstream XMage changed in cards and the engine since the
 Rust cards were last translated, and what each change means for Rust.
 
-    python3 rust/tools/upstream_ledger.py scan --from <upstream sha> --to <upstream sha>
-        records every card and engine file the range changed in rust/upstream/ledger.toml
+    python3 rust/tools/upstream_ledger.py scan --from <upstream sha> --to <upstream sha> [--upstream-dir <path>]
+        records every card and engine file the range changed in rust/upstream/ledger.toml; pass --upstream-dir to
+        diff an external or ephemeral magefree/mage checkout when Mage.Sets is not in-tree
     python3 rust/tools/upstream_ledger.py check --facts <facts.json>
         re-translates the changed cards in the engine with the facts Java writes for them now (CardFactsTest, below):
         a card whose translation is the same is `ported` (nothing for Rust to do), one that differs or no longer
@@ -38,14 +39,16 @@ CARD_DIR = 'Mage.Sets/src/mage/cards/'
 ENGINE_DIR = 'Mage/src/main/java/'
 
 
-def git(*args):
-    return subprocess.run(['git', '-C', ROOT] + list(args), check=True, capture_output=True, text=True).stdout
+def git(*args, repo=ROOT):
+    return subprocess.run(['git', '-C', repo] + list(args), check=True, capture_output=True, text=True).stdout
 
 
-def names_by_class():
+def names_by_class(upstream_dir=ROOT):
     """each card class (mage.cards.a.AcademyDrake) and the names the sets print it under"""
     found = {}
-    sets = os.path.join(ROOT, 'Mage.Sets', 'src', 'mage', 'sets')
+    sets = os.path.join(upstream_dir, 'Mage.Sets', 'src', 'mage', 'sets')
+    if not os.path.isdir(sets):
+        sys.exit(f'cannot find {sets}; pass --upstream-dir pointing to a magefree/mage checkout')
     pattern = re.compile(r'SetCardInfo\("((?:[^"\\]|\\.)*)",[^;]*?(mage\.cards\.[a-z0-9]\.\w+)\.class')
     for f in os.listdir(sets):
         if f.endswith('.java'):
@@ -104,19 +107,19 @@ def read_ledger():
 
 # --- scan ---------------------------------------------------------------------------------------------------------
 
-def scan(base, head):
+def scan(base, head, upstream_dir=ROOT):
     pool = engine_pool()
     verified = lines(os.path.join(CARDS, 'verified.txt'))
     in_engine = {c['name'] for c in json.load(open(os.path.join(CARDS, 'cards.json')))}
-    by_class = names_by_class()
+    by_class = names_by_class(upstream_dir)
     entries = []
-    status = git('diff', '--name-status', base, head, '--', CARD_DIR, ENGINE_DIR)
+    status = git('diff', '--name-status', base, head, '--', CARD_DIR, ENGINE_DIR, repo=upstream_dir)
     for row in status.splitlines():
         parts = row.split('\t')
         change, path = parts[0][0], parts[-1]
         if not path.endswith('.java'):
             continue
-        log = git('log', '-1', '--format=%h%x09%s', base + '..' + head, '--', path).strip().split('\t', 1)
+        log = git('log', '-1', '--format=%h%x09%s', base + '..' + head, '--', path, repo=upstream_dir).strip().split('\t', 1)
         commit, subject = (log + ['', ''])[:2]
         entry = {'file': path, 'commit': commit, 'subject': subject[:120]}
         if path.startswith(CARD_DIR):
@@ -246,10 +249,21 @@ def requeue():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument(
+        '--upstream-dir',
+        default=None,
+        help='path to an external magefree/mage checkout (defaults to the repository root)',
+    )
     sub = parser.add_subparsers(dest='cmd', required=True)
     s = sub.add_parser('scan')
     s.add_argument('--from', dest='base', required=True)
     s.add_argument('--to', dest='head', required=True)
+    s.add_argument(
+        '--upstream-dir',
+        dest='scan_upstream_dir',
+        default=None,
+        help='path to an external magefree/mage checkout (defaults to the repository root)',
+    )
     p = sub.add_parser('facts-pool')
     p.add_argument('out')
     c = sub.add_parser('check')
@@ -257,7 +271,12 @@ def main():
     sub.add_parser('requeue')
     args = parser.parse_args()
     if args.cmd == 'scan':
-        scan(git('rev-parse', args.base).strip(), git('rev-parse', args.head).strip())
+        upstream_dir = os.path.abspath(args.scan_upstream_dir or args.upstream_dir or ROOT)
+        scan(
+            git('rev-parse', args.base, repo=upstream_dir).strip(),
+            git('rev-parse', args.head, repo=upstream_dir).strip(),
+            upstream_dir=upstream_dir,
+        )
     elif args.cmd == 'facts-pool':
         facts_pool(args.out)
     elif args.cmd == 'requeue':
