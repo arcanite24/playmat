@@ -308,6 +308,7 @@ Aether Meltdown
 Aether Membrane
 Aether Mutation
 Aether Poisoner
+Aether Revolt
 Aether Rift
 Aether Shockwave
 Aether Snap
@@ -1849,6 +1850,7 @@ Baba Lysaga, Night Witch
 Baboon Spirit
 Back for More
 Back for Seconds
+Back from the Brink
 Back on Track
 Back to Basics
 Back to Nature
@@ -1927,6 +1929,7 @@ Ballista Charger
 Ballista Squad
 Ballista Watcher
 Balloon Peddler
+Ballot Broker
 Ballroom
 Ballroom Brawlers
 Ballynock Cohort
@@ -3592,6 +3595,7 @@ Bumbleflower's Sharepot
 Bumi Bash
 Bumi's Feast Lecture
 Bumi, Eclectic Earthbender
+Bumi, King of Three Trials
 Bump in the Night
 Buoyancy
 Burakos, Party Leader
@@ -4021,6 +4025,7 @@ Casal, Lurkwood Pathfinder
 Cascade Bluffs
 Cascade Seer
 Cascading Cataracts
+Case File Auditor
 Case of the Burning Masks
 Case of the Crimson Pulse
 Case of the Filched Falcon
@@ -4646,6 +4651,7 @@ Circle of Protection: White
 Circle of Solace
 Circle of the Land Druid
 Circle of the Moon Druid
+Circling Vultures
 Circu, Dimir Lobotomist
 Circuit Mender
 Circuitous Route
@@ -5623,6 +5629,7 @@ Crowd Favorites
 Crowd of Cinders
 Crowd of True Believers
 Crowd's Favor
+Crowd-Control Warden
 Crowded Crypt
 Crown of Ascension
 Crown of Awe
@@ -5833,6 +5840,7 @@ Curse of Death's Hold
 Curse of Disturbance
 Curse of Echoes
 Curse of Exhaustion
+Curse of Fool's Wisdom
 Curse of Hospitality
 Curse of Inertia
 Curse of Leeches
@@ -6952,6 +6960,7 @@ Discovery // Dispersal
 Discreet Retreat
 Disdainful Stroke
 Disease Carriers
+Diseased Vermin
 Disembowel
 Disempower
 Disenchant
@@ -9918,6 +9927,7 @@ For the Ancestors
 For the Common Good
 For the Emperor!
 For the Family
+Foraging Wickermaw
 Foratog
 Foray of Orcs
 Forbid
@@ -10821,6 +10831,7 @@ Gibbering Fiend
 Gibbering Hyenas
 Gibbering Kami
 Gideon Blackblade
+Gideon Jura
 Gideon of the Trials
 Gideon the Oathless
 Gideon's Avenger
@@ -11523,6 +11534,7 @@ Grand Crescendo
 Grand Entryway // Elegant Rotunda
 Grand Master of Flowers
 Grand Melee
+Grand Moff Tarkin
 Grand Nagus Zek
 Grand Warlord Radha
 Grandmother Goby
@@ -12373,6 +12385,7 @@ Heaped Harvest
 Heart Sliver
 Heart Warden
 Heart Wolf
+Heart of Bogardan
 Heart of Kiran
 Heart of Light
 Heart of Ramos
@@ -12640,6 +12653,7 @@ Hexplate Wallbreaker
 Hezrou
 Hibernation
 Hibernation Sliver
+Hibernation's End
 Hickory Woodlot
 Hidden Ancients
 Hidden Base
@@ -13585,6 +13599,7 @@ Infuse with Vitality
 Infuse with the Elements
 Infused Arrows
 Inga Rune-Eyes
+Inga and Esika
 Ingenious Artillerist
 Ingenious Infiltrator
 Ingenious Leonin
@@ -14127,6 +14142,7 @@ Jar of Eyeballs
 Jar'Kai Battle Stance
 Jarad's Orders
 Jared Carthalion
+Jared Carthalion, True Heir
 Jareth, Leonine Titan
 Jarl of the Forsaken
 Jarvis, Earth's Mightiest Butler
@@ -15127,6 +15143,7 @@ Krakilin
 Krang & Shredder
 Krang, Master Mind
 Krang, Utrom Warlord
+Krang, the All-Powerful
 Kranioceros
 Krark's Thumb
 Krark, the Thumbless
@@ -16536,6 +16553,7 @@ Mana Tithe
 Mana Vapors
 Mana Vault
 Mana Vortex
+Mana Web
 Mana-Charged Dragon
 Manabarbs
 Manabond
@@ -17892,6 +17910,7 @@ Mouth of Ronom
 Mouth of the Storm
 Mowu, Loyal Companion
 Mox Amber
+Mox Diamond
 Mox Emerald
 Mox Jasper
 Mox Jet
@@ -19670,6 +19689,7 @@ Patchwork Banner
 Patchwork Beastie
 Patchwork Crawler
 Patchwork Gnomes
+Path of Ancestry
 Path of Anger's Flame
 Path of Annihilation
 Path of Bravery
@@ -22228,6 +22248,7 @@ Ringskipper
 Ringwarden Owl
 Ringwraiths
 Rinoa Heartilly
+Rinoa, Angel Wing
 Rionya, Fire Dancer
 Riot Control
 Riot Devils
@@ -22417,6 +22438,7 @@ Roc Hatchling
 Roc Hunter
 Roc of Kher Ridges
 Rocco, Cabaretti Caterer
+Rocco, Street Chef
 Rock Badger
 Rock Basilisk
 Rock Hydra
@@ -23462,6 +23484,7 @@ Screaming Swarm
 Screamreach Brawler
 Screams from Within
 Screams of the Damned
+Screeching Bat
 Screeching Buzzard
 Screeching Drake
 Screeching Griffin
@@ -23804,6 +23827,7 @@ Sengir Bats
 Sengir Connoisseur
 Sengir Nosferatu
 Sengir Vampire
+Sengir, the Dark Baron
 Sensation Gorger
 Sensational Spider-Man
 Sensei Golden-Tail
@@ -24225,6 +24249,7 @@ Shimmering Grotto
 Shimmering Mirage
 Shimmering Wings
 Shimmerscale Drake
+Shimmerwilds Growth
 Shimmerwing Chimera
 Shinechaser
 Shinen of Fear's Chill
@@ -24654,6 +24679,7 @@ Siren Song Lyre
 Siren Stormtamer
 Siren of the Fanged Coast
 Siren of the Silent Song
+Siren's Call
 Siren's Ruse
 Sirocco
 Sisay's Ingenuity
@@ -25329,6 +25355,7 @@ Sorin, Vampire Lord
 Sorin, Vengeful Bloodlord
 Sorrow's Path
 Sosuke's Summons
+Sosuke, Son of Seshiro
 Sothera, the Supervoid
 Soul Barrier
 Soul Bleed
@@ -25518,6 +25545,7 @@ Spectacular Skywhale
 Spectacular Spider-Man
 Spectacular Tactics
 Spectator Seating
+Specter of Mortality
 Specter of the Fens
 Specter's Shriek
 Specter's Shroud
@@ -27109,6 +27137,7 @@ Tablet of Epityr
 Tablet of the Guilds
 Taborax, Hope's Demise
 Tackle Artist
+Tactical Advantage
 Tactical Officer
 Tadeas, Juniper Ascendant
 Taeko, the Patient Avalanche
@@ -27419,6 +27448,7 @@ Tel-Jilad Lifebreather
 Tel-Jilad Outrider
 Tel-Jilad Stylus
 Tel-Jilad Wolf
+Telekinesis
 Telekinetic Bonds
 Telekinetic Sliver
 Telemin Performance
@@ -27811,6 +27841,7 @@ The Fair Basilica
 The Falcon, Airship Restored
 The Falcon, Sam Wilson
 The Fall of Lord Konda
+The Fallen
 The Fantastic Four
 The Fantasticar
 The Fifteenth Doctor
@@ -29208,6 +29239,7 @@ Twining Twins
 Twinmaw Stormbrood
 Twinned Vision
 Twinning Glass
+Twinning Staff
 Twins of Discord
 Twins of Maurer Estate
 Twinscroll Shaman
@@ -29991,6 +30023,7 @@ Vengeful Vampire
 Vengeful Villagers
 Vengeful Warchief
 Vengevine
+Venom
 Venom Blast
 Venom Connoisseur
 Venom Sliver
