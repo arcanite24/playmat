@@ -6111,6 +6111,31 @@ pub enum EffectDef {
         #[serde(default)]
         source_untapped: bool,
     },
+    /// `PayCostToAttackBlockEffectImpl` / `CantAttackBlockUnlessPaysSourceEffect` / `CantAttackYouUnlessPayAllEffect`:
+    /// attack and/or block tax with mana, dynamic mana, or non-mana cost
+    PayCostToAttackBlockEffect {
+        #[serde(default)]
+        attack: bool,
+        #[serde(default)]
+        block: bool,
+        scope: String,
+        #[serde(default)]
+        filter: Filter,
+        #[serde(default)]
+        cost: String,
+        #[serde(default)]
+        generic: Option<Amount>,
+        #[serde(default)]
+        attacker_counters: bool,
+        #[serde(default)]
+        non_mana_cost: Option<Box<CostDef>>,
+        #[serde(default)]
+        attacker_min_power: Option<i32>,
+        #[serde(default)]
+        until_eot: bool,
+        #[serde(default)]
+        prompt: String,
+    },
     /// mill four; you may put a permanent card from among them into your hand; then a Food if you control a
     /// Squirrel or returned one
     CacheGrabEffect {

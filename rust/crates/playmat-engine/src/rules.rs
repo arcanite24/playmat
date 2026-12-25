@@ -28257,6 +28257,7 @@ fn apply_each_effect(
             | EffectDef::RottenmouthViperCostReductionEffect
             | EffectDef::AbilitiesCostReductionControllerEffect { .. }
             | EffectDef::RestrictionUntapNotMoreThanEffect { .. }
+            | EffectDef::PayCostToAttackBlockEffect { until_eot: false, .. }
             | EffectDef::PetrifiedHamletCostEffect
             | EffectDef::PithingNeedleEffect
             | EffectDef::PhyrexianRevokerEffect
@@ -28290,6 +28291,46 @@ fn apply_each_effect(
             | EffectDef::CantBlockCreaturesSourceEffect { .. }
             | EffectDef::CantAttackIfDefenderControlsPermanent { .. }
             | EffectDef::SetBasePowerToughnessAttachedEffect { .. } => {}
+            EffectDef::PayCostToAttackBlockEffect {
+                attack,
+                block,
+                scope,
+                filter,
+                cost,
+                generic,
+                attacker_counters,
+                non_mana_cost,
+                attacker_min_power,
+                until_eot: true,
+                prompt,
+            } => {
+                let resolved_cost = match generic {
+                    Some(a) => {
+                        let n = v!(a);
+                        if n > 0 { format!("{{{n}}}") } else { String::new() }
+                    }
+                    None => cost.clone(),
+                };
+                if !resolved_cost.is_empty() || non_mana_cost.is_some() || *attacker_counters {
+                    game.eot_effects.push((
+                        EffectDef::PayCostToAttackBlockEffect {
+                            attack: *attack,
+                            block: *block,
+                            scope: scope.clone(),
+                            filter: filter.clone(),
+                            cost: resolved_cost,
+                            generic: None,
+                            attacker_counters: *attacker_counters,
+                            non_mana_cost: non_mana_cost.clone(),
+                            attacker_min_power: *attacker_min_power,
+                            until_eot: true,
+                            prompt: prompt.clone(),
+                        },
+                        controller,
+                        source.0,
+                    ));
+                }
+            }
             // resolving, until end of turn (as statics they're `can_block`'s, `prevented`'s and
             // `Game::power_toughness`'s)
             EffectDef::CantBlockAllEffect { duration, .. }
@@ -35245,21 +35286,53 @@ fn form_bands(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     }
 }
 
-enum AttackTax {
-    Mana(String),
-    Life(i32),
-    Cost(Box<CostDef>),
+/// Builds an `AttackBlockTax` from a matching `EffectDef::PayCostToAttackBlockEffect`.
+#[allow(clippy::too_many_arguments)]
+fn build_pay_attack_block_tax(
+    game: &Game,
+    src: ObjId,
+    you: Seat,
+    subject: ObjId,
+    cost: &str,
+    generic: Option<&crate::card::Amount>,
+    attacker_counters: bool,
+    non_mana_cost: Option<&CostDef>,
+    prompt: &str,
+) -> Option<cards::AttackBlockTax> {
+    let custom_prompt = (!prompt.is_empty()).then(|| prompt.to_string());
+    if let Some(c) = non_mana_cost {
+        return Some(cards::AttackBlockTax::Cost(Box::new(c.clone())));
+    }
+    if attacker_counters {
+        let n: i32 = game.obj(subject).counters.iter().map(|(_, k)| (*k).max(0)).sum();
+        return (n > 0).then(|| cards::AttackBlockTax::Mana(format!("{{{n}}}"), custom_prompt));
+    }
+    if let Some(a) = generic {
+        let n = game.value(a, you, src, 0);
+        return (n > 0).then(|| cards::AttackBlockTax::Mana(format!("{{{n}}}"), custom_prompt));
+    }
+    (!cost.is_empty()).then(|| cards::AttackBlockTax::Mana(cost.to_string(), custom_prompt))
 }
 
 /// The costs to attack `defender` (or its planeswalker `pw`) with `id`: `CantAttackYouUnlessPayAllEffect`s of the
-/// defending player's permanents that apply, in battlefield order, plus floating `UntilYourNextTurn` taxes.
-fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>) -> Vec<AttackTax> {
+/// defending player's permanents that apply, in battlefield order, plus floating `UntilYourNextTurn` / EOT taxes.
+fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>) -> Vec<cards::AttackBlockTax> {
     let mut out = Vec::new();
     let applies = |pw: Option<(ObjId, u32)>, planeswalkers: bool, only_planeswalkers: bool| {
         if only_planeswalkers {
             pw.is_some()
         } else {
             pw.is_none() || planeswalkers
+        }
+    };
+    let matches_scope = |g: &Game, src: ObjId, you: Seat, scope: &str, filter: &crate::card::Filter| -> bool {
+        match scope {
+            "source" => src == id,
+            "attached" => g.attached(src) == Some(id),
+            "all" => true,
+            "attacking_you_or_pw" => you == defender,
+            "filter" => g.filter_matches(filter, you, Some(src), id),
+            _ => false,
         }
     };
     game.any_static(|g, src, e| {
@@ -35281,14 +35354,14 @@ fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>
                 && g.condition_holds(condition.as_ref(), you, src)
             {
                 if *life > 0 {
-                    out.push(AttackTax::Life(*life));
+                    out.push(cards::AttackBlockTax::Life(*life));
                 } else {
                     match generic {
-                        None => out.push(AttackTax::Mana(cost.clone())),
+                        None => out.push(cards::AttackBlockTax::Mana(cost.clone(), None)),
                         Some(a) => {
                             let n = g.value(a, you, src, 0);
                             if n > 0 {
-                                out.push(AttackTax::Mana(format!("{{{n}}}")));
+                                out.push(cards::AttackBlockTax::Mana(format!("{{{n}}}"), None));
                             }
                         }
                     }
@@ -35298,12 +35371,42 @@ fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>
         // its own "can't attack unless you pay" (Qal Sisma Behemoth)
         if let EffectDef::CantAttackBlockUnlessPaysSourceEffect { cost, attack: true, attached, .. } = e {
             if if *attached { g.attached(src) == Some(id) } else { src == id } {
-                out.push(AttackTax::Mana(cost.clone()));
+                out.push(cards::AttackBlockTax::Mana(cost.clone(), None));
             }
         }
         if let EffectDef::CantAttackUnlessPaysCostSourceEffect { cost } = e {
             if src == id {
-                out.push(AttackTax::Cost(cost.clone()));
+                out.push(cards::AttackBlockTax::Cost(cost.clone()));
+            }
+        }
+        if let EffectDef::PayCostToAttackBlockEffect {
+            attack: true,
+            scope,
+            filter,
+            cost,
+            generic,
+            attacker_counters,
+            non_mana_cost,
+            until_eot: false,
+            prompt,
+            ..
+        } = e
+        {
+            let you = g.obj(src).controller;
+            if matches_scope(g, src, you, scope, filter) {
+                if let Some(tax) = build_pay_attack_block_tax(
+                    g,
+                    src,
+                    you,
+                    id,
+                    cost,
+                    generic.as_ref(),
+                    *attacker_counters,
+                    non_mana_cost.as_deref(),
+                    prompt,
+                ) {
+                    out.push(tax);
+                }
             }
         }
         false
@@ -35314,12 +35417,44 @@ fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>
             && (filter.0.is_empty() || game.filter_matches(filter, *you, Some(*src), id))
         {
             if *life > 0 {
-                out.push(AttackTax::Life(*life));
+                out.push(cards::AttackBlockTax::Life(*life));
             } else {
-                out.push(AttackTax::Mana(cost.clone()));
+                out.push(cards::AttackBlockTax::Mana(cost.clone(), None));
             }
         }
     }
+    for (e, you, src) in &game.eot_effects {
+        if let EffectDef::PayCostToAttackBlockEffect {
+            attack: true,
+            scope,
+            filter,
+            cost,
+            generic,
+            attacker_counters,
+            non_mana_cost,
+            until_eot: true,
+            prompt,
+            ..
+        } = e
+        {
+            if matches_scope(game, *src, *you, scope, filter) {
+                if let Some(tax) = build_pay_attack_block_tax(
+                    game,
+                    *src,
+                    *you,
+                    id,
+                    cost,
+                    generic.as_ref(),
+                    *attacker_counters,
+                    non_mana_cost.as_deref(),
+                    prompt,
+                ) {
+                    out.push(tax);
+                }
+            }
+        }
+    }
+    out.extend(cards::attack_taxes(game, id, defender, pw));
     out
 }
 
@@ -35336,7 +35471,7 @@ fn pay_attack_taxes(
 ) -> Option<bool> {
     for tax in attack_taxes(game, id, defender, pw) {
         match tax {
-            AttackTax::Life(amount) => {
+            cards::AttackBlockTax::Life(amount) => {
                 if game.player(seat).life < amount {
                     return Some(false);
                 }
@@ -35353,19 +35488,33 @@ fn pay_attack_taxes(
                 }
                 lose_life(game, seat, amount);
             }
-            AttackTax::Cost(cost) => {
+            cards::AttackBlockTax::Cost(cost) => {
                 if !can_pay_cost(game, seat, id, &cost) {
                     return Some(false);
                 }
-                match pay_unless(game, d, seat, id, std::slice::from_ref(cost.as_ref()), None) {
-                    Some(true) => {}
-                    Some(false) => return Some(false),
-                    None => return None,
+                let q = Query::YesNo { message: with_pay_reason(capitalize(&cost_text(&cost)), Some("to attack")) };
+                let yes = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return None,
+                        _ => {}
+                    }
+                };
+                let paid = yes && pay_cost(game, d, seat, id, &cost);
+                if d.stopped() {
+                    return None;
+                }
+                if !paid {
+                    return Some(false);
                 }
             }
-            AttackTax::Mana(cost) => {
+            cards::AttackBlockTax::Mana(cost, custom_prompt) => {
                 let mana = ability_mana_cost(&[CostDef::ManaCost { cost }]);
-                let q = Query::YesNo { message: format!("Pay {} to attack?", mana.text) };
+                let message = match custom_prompt {
+                    Some(p) => p.replace("{cost}", &mana.text),
+                    None => format!("Pay {} to attack?", mana.text),
+                };
+                let q = Query::YesNo { message };
                 let yes = loop {
                     match ask(game, d, seat, &q) {
                         Answer::Bool(b) => break b,
@@ -35391,51 +35540,187 @@ fn pay_attack_taxes(
     Some(true)
 }
 
-/// The costs to declare a blocker: `CantBlockUnlessPayManaAllEffect`s of every permanent that apply, in battlefield
-/// order
-fn block_taxes(game: &Game, blocker: ObjId) -> Vec<String> {
+/// The costs to declare a blocker: `CantBlockUnlessPayManaAllEffect`s, `PayCostToAttackBlockEffect`s, EOT taxes, and
+/// `Rule::BlockTax` handlers that apply, in battlefield order.
+fn block_taxes(game: &Game, blocker: ObjId, attacker: Option<ObjId>) -> Vec<cards::AttackBlockTax> {
     let mut out = Vec::new();
+    let matches_scope = |g: &Game,
+                         src: ObjId,
+                         you: Seat,
+                         scope: &str,
+                         filter: &crate::card::Filter,
+                         attacker_min_power: Option<i32>|
+     -> bool {
+        if let Some(min_p) = attacker_min_power {
+            let Some(a) = attacker else { return false };
+            if g.power_toughness(a).0 < min_p {
+                return false;
+            }
+        }
+        match scope {
+            "source" => src == blocker,
+            "attached" => g.attached(src) == Some(blocker),
+            "all" => true,
+            "filter" => g.filter_matches(filter, you, Some(src), blocker),
+            _ => false,
+        }
+    };
     game.any_static(|g, src, e| {
         if let EffectDef::CantBlockUnlessPayManaAllEffect { cost, condition } = e {
             if g.condition_holds(condition.as_ref(), g.obj(src).controller, src) {
-                out.push(cost.clone());
+                out.push(cards::AttackBlockTax::Mana(cost.clone(), None));
             }
         }
         // its own "can't block unless you pay" (Qal Sisma Behemoth)
         if let EffectDef::CantAttackBlockUnlessPaysSourceEffect { cost, block: true, attached, .. } = e {
             if if *attached { g.attached(src) == Some(blocker) } else { src == blocker } {
-                out.push(cost.clone());
+                out.push(cards::AttackBlockTax::Mana(cost.clone(), None));
+            }
+        }
+        if let EffectDef::PayCostToAttackBlockEffect {
+            block: true,
+            scope,
+            filter,
+            cost,
+            generic,
+            attacker_counters,
+            non_mana_cost,
+            attacker_min_power,
+            until_eot: false,
+            prompt,
+            ..
+        } = e
+        {
+            let you = g.obj(src).controller;
+            if matches_scope(g, src, you, scope, filter, *attacker_min_power) {
+                if let Some(tax) = build_pay_attack_block_tax(
+                    g,
+                    src,
+                    you,
+                    blocker,
+                    cost,
+                    generic.as_ref(),
+                    *attacker_counters,
+                    non_mana_cost.as_deref(),
+                    prompt,
+                ) {
+                    out.push(tax);
+                }
             }
         }
         false
     });
+    for (e, you, src) in &game.eot_effects {
+        if let EffectDef::PayCostToAttackBlockEffect {
+            block: true,
+            scope,
+            filter,
+            cost,
+            generic,
+            attacker_counters,
+            non_mana_cost,
+            attacker_min_power,
+            until_eot: true,
+            prompt,
+            ..
+        } = e
+        {
+            if matches_scope(game, *src, *you, scope, filter, *attacker_min_power) {
+                if let Some(tax) = build_pay_attack_block_tax(
+                    game,
+                    *src,
+                    *you,
+                    blocker,
+                    cost,
+                    generic.as_ref(),
+                    *attacker_counters,
+                    non_mana_cost.as_deref(),
+                    prompt,
+                ) {
+                    out.push(tax);
+                }
+            }
+        }
+    }
+    out.extend(cards::block_taxes(game, blocker, attacker));
     out
 }
 
 /// `PayCostToAttackBlockEffectImpl.replaceEvent` on `DECLARE_BLOCKER`: each cost to block, "Pay {1} to block?" and
 /// paid then. Some(false): not paid, it doesn't block; None: stopped.
-fn pay_block_taxes(game: &mut Game, d: &mut dyn Decider, seat: Seat, blocker: ObjId) -> Option<bool> {
-    for cost in block_taxes(game, blocker) {
-        let mana = ability_mana_cost(&[CostDef::ManaCost { cost }]);
-        let q = Query::YesNo { message: format!("Pay {} to block?", mana.text) };
-        let yes = loop {
-            match ask(game, d, seat, &q) {
-                Answer::Bool(b) => break b,
-                Answer::Stop => return None,
-                _ => {}
+fn pay_block_taxes(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    blocker: ObjId,
+    attacker: Option<ObjId>,
+) -> Option<bool> {
+    for tax in block_taxes(game, blocker, attacker) {
+        match tax {
+            cards::AttackBlockTax::Life(amount) => {
+                if game.player(seat).life < amount {
+                    return Some(false);
+                }
+                let q = Query::YesNo { message: format!("Pay {amount} life to block?") };
+                let yes = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return None,
+                        _ => {}
+                    }
+                };
+                if !yes {
+                    return Some(false);
+                }
+                lose_life(game, seat, amount);
             }
-        };
-        // `payOrRollback`: a payment given up part way is undone (the lands tapped for it untap)
-        let before = yes.then(|| game.clone());
-        let paid = yes && pay_mana(game, d, seat, &mana);
-        if d.stopped() {
-            return None;
-        }
-        if !paid {
-            if let Some(before) = before {
-                *game = before;
+            cards::AttackBlockTax::Cost(cost) => {
+                if !can_pay_cost(game, seat, blocker, &cost) {
+                    return Some(false);
+                }
+                let q = Query::YesNo { message: with_pay_reason(capitalize(&cost_text(&cost)), Some("to block")) };
+                let yes = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return None,
+                        _ => {}
+                    }
+                };
+                let paid = yes && pay_cost(game, d, seat, blocker, &cost);
+                if d.stopped() {
+                    return None;
+                }
+                if !paid {
+                    return Some(false);
+                }
             }
-            return Some(false);
+            cards::AttackBlockTax::Mana(cost, custom_prompt) => {
+                let mana = ability_mana_cost(&[CostDef::ManaCost { cost }]);
+                let message = match custom_prompt {
+                    Some(p) => p.replace("{cost}", &mana.text),
+                    None => format!("Pay {} to block?", mana.text),
+                };
+                let q = Query::YesNo { message };
+                let yes = loop {
+                    match ask(game, d, seat, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return None,
+                        _ => {}
+                    }
+                };
+                // `payOrRollback`: a payment given up part way is undone (the lands tapped for it untap)
+                let before = yes.then(|| game.clone());
+                let paid = yes && pay_mana(game, d, seat, &mana);
+                if d.stopped() {
+                    return None;
+                }
+                if !paid {
+                    if let Some(before) = before {
+                        *game = before;
+                    }
+                    return Some(false);
+                }
+            }
         }
     }
     Some(true)
@@ -36575,7 +36860,7 @@ fn forced_blockers(game: &mut Game, seat: Seat) -> Vec<(ObjId, Vec<ObjId>)> {
         }
         // one with a cost to block isn't forced (`checkIfThereArePayCostToAttackBlockEffects`: Qal Sisma Behemoth
         // under Impetuous Devils' "blocks it this combat if able")
-        if !block_taxes(game, b).is_empty() {
+        if !block_taxes(game, b, None).is_empty() {
             continue;
         }
         let forcing = forcing_attackers(game, b);
@@ -36797,7 +37082,7 @@ fn select_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             refresh_blocked(game);
         } else if let Some(a) = chosen {
             // `CombatGroup.addBlocker`: the costs to block (`DECLARE_BLOCKER`), asked and paid first
-            let Some(paid) = pay_block_taxes(game, d, seat, blocker) else { return };
+            let Some(paid) = pay_block_taxes(game, d, seat, blocker, Some(a)) else { return };
             if !paid {
                 continue;
             }

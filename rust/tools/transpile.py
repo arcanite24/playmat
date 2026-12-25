@@ -5441,6 +5441,63 @@ class Translator:
                 if 'isTapped' in applies_body:
                     out['source_untapped'] = True
                 return out
+        # Attack/block tax effects (`PayCostToAttackBlockEffectImpl`, `CantAttackYouUnlessPayAllEffect`,
+        # `CantAttackBlockUnlessPaysSourceEffect`)
+        if not args and cls == 'CollectiveRestraintPayManaToAttackAllEffect':
+            return {'class': 'CantAttackYouUnlessPayAllEffect', 'cost': '', 'generic': {'v': 'domain'}}
+        if not args and cls == 'NilsDisciplineEnforcerEffect':
+            return {'class': 'PayCostToAttackBlockEffect', 'attack': True, 'scope': 'attacking_you_or_pw',
+                    'attacker_counters': True}
+        if not args and cls == 'MyrPrototypeCantAttackUnlessYouPayEffect':
+            return {'class': 'PayCostToAttackBlockEffect', 'attack': True, 'block': True, 'scope': 'source',
+                    'generic': {'v': 'source_counters', 'counter': '+1/+1'}}
+        if not args and cls == 'PhyrexianMarauderCantAttackUnlessYouPayEffect':
+            return {'class': 'PayCostToAttackBlockEffect', 'attack': True, 'scope': 'source',
+                    'generic': {'v': 'source_counters', 'counter': '+1/+1'}}
+        if not args and cls == 'CowedByWisdomayCostToAttackBlockEffect':
+            return {'class': 'PayCostToAttackBlockEffect', 'attack': True, 'block': True, 'scope': 'attached',
+                    'generic': {'v': 'cards_in_hand'}}
+        if not args and cls == 'WarTaxCantAttackUnlessPaysEffect':
+            return {'class': 'PayCostToAttackBlockEffect', 'attack': True, 'scope': 'all',
+                    'generic': {'v': 'x'}, 'until_eot': True}
+        if not args and cls == 'WarCadenceReplacementEffect':
+            return {'class': 'PayCostToAttackBlockEffect', 'block': True, 'scope': 'all',
+                    'generic': {'v': 'x'}, 'until_eot': True, 'prompt': 'Pay {cost} to declare blocker?'}
+        if not args and cls == 'HipparionEffect':
+            return {'class': 'PayCostToAttackBlockEffect', 'block': True, 'scope': 'source',
+                    'cost': '{1}', 'attacker_min_power': 3,
+                    'prompt': 'Pay {1} to block creature with power 3 or greater?'}
+        if not args and (src := getattr(self, 'source', '') or '') \
+                and (bm := re.search(r'class ' + re.escape(cls) + r' extends PayCostToAttackBlockEffectImpl\b[^{]*\{(.*?)\n\}', src, re.S)):
+            body = bm.group(1)
+            sm = re.search(
+                r'\bsuper\(\s*Duration\.WhileOnBattlefield\s*,\s*Outcome\.\w+\s*,\s*RestrictType\.(ATTACK|BLOCK|ATTACK_AND_BLOCK)\s*,\s*(new [^;]+?)\s*\)\s*;',
+                body, re.S)
+            if sm:
+                rt = sm.group(1)
+                cost_expr = canonical(sm.group(2))
+                inner_filters = declared_filters(body, self.subtypes)
+                saved_filters = self.filters
+                try:
+                    self.filters = {**saved_filters, **inner_filters}
+                    cdef = self.cost(cost_expr)
+                finally:
+                    self.filters = saved_filters
+                am = re.search(r'public boolean applies\([^{]*\{(.*?)\n    \}', body, re.S)
+                applies_body = am.group(1) if am else ''
+                out = {'class': 'PayCostToAttackBlockEffect',
+                       'attack': rt in ('ATTACK', 'ATTACK_AND_BLOCK'),
+                       'block': rt in ('BLOCK', 'ATTACK_AND_BLOCK'),
+                       'non_mana_cost': cdef}
+                if 'source.getSourceId().equals(event.getSourceId())' in applies_body \
+                        or 'event.getSourceId().equals(source.getSourceId())' in applies_body:
+                    out['scope'] = 'source'
+                    return out
+                cm = re.search(r'getColor\(game\)\.is(White|Blue|Black|Red|Green)\(\)', applies_body)
+                if cm and 'isCreature(game)' in applies_body:
+                    out['scope'] = 'filter'
+                    out['filter'] = [CREATURE, {'p': 'color', 'c': COLORS[cm.group(1).upper()]}]
+                    return out
         # "it gains your choice of …": the choice is each ability's rule text
         # (a target description and whether the text has the duration: text only, Argivian Avenger)
         if cls == 'GainsChoiceOfAbilitiesEffect' and len(args) >= 5 and args[0].strip() == 'GainsChoiceOfAbilitiesEffect.TargetType.Source' \

@@ -555,7 +555,24 @@ pub(crate) enum Rule {
     CantGainLife(fn(&Game, &StaticCx, Seat) -> bool),
     /// `RestrictionUntapNotMoreThanEffect`: during `seat`'s untap step, `seat` can't untap more than `n` permanents
     /// matching `filter`
-    UntapLimit(fn(&Game, &StaticCx, Seat) -> Option<(usize, crate::card::Filter)>),
+    UntapLimit(UntapLimitFn),
+    /// `PayCostToAttackBlockEffectImpl` on `DECLARE_ATTACKER`: `(attacker, defender, attacking_pw)`
+    AttackTax(AttackTaxFn),
+    /// `PayCostToAttackBlockEffectImpl` on `DECLARE_BLOCKER`: `(blocker, attacker)`
+    BlockTax(BlockTaxFn),
+}
+
+pub(crate) type UntapLimitFn = fn(&Game, &StaticCx, Seat) -> Option<(usize, crate::card::Filter)>;
+pub(crate) type AttackTaxFn = fn(&Game, &StaticCx, ObjId, Seat, Option<(ObjId, u32)>) -> Option<AttackBlockTax>;
+pub(crate) type BlockTaxFn = fn(&Game, &StaticCx, ObjId, Option<ObjId>) -> Option<AttackBlockTax>;
+
+/// A cost to declare an attacker or blocker (`PayCostToAttackBlockEffectImpl`)
+#[allow(dead_code)]
+#[derive(Clone, Debug)]
+pub(crate) enum AttackBlockTax {
+    Mana(String, Option<String>),
+    Life(i32),
+    Cost(Box<crate::card::CostDef>),
 }
 
 /// The rules a rule-modifying handler's hook has (`Rule::Several`'s, or its one); none for another kind
@@ -2109,6 +2126,41 @@ pub(crate) fn untap_limits(game: &Game, seat: Seat) -> Vec<(ObjId, usize, crate:
             if let Rule::UntapLimit(f) = r {
                 if let Some((n, filter)) = f(game, cx, seat) {
                     out.push((cx.source, n, filter));
+                }
+            }
+        }
+    });
+    out
+}
+
+/// All `Rule::AttackTax` costs applying to `attacker` attacking `defender` (or planeswalker `pw`)
+pub(crate) fn attack_taxes(
+    game: &Game,
+    attacker: ObjId,
+    defender: Seat,
+    pw: Option<(ObjId, u32)>,
+) -> Vec<AttackBlockTax> {
+    let mut out = Vec::new();
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::AttackTax(f) = r {
+                if let Some(tax) = f(game, cx, attacker, defender, pw) {
+                    out.push(tax);
+                }
+            }
+        }
+    });
+    out
+}
+
+/// All `Rule::BlockTax` costs applying to `blocker` blocking `attacker`
+pub(crate) fn block_taxes(game: &Game, blocker: ObjId, attacker: Option<ObjId>) -> Vec<AttackBlockTax> {
+    let mut out = Vec::new();
+    each_static(game, &mut |h, cx, _| {
+        for r in rule_parts(h) {
+            if let Rule::BlockTax(f) = r {
+                if let Some(tax) = f(game, cx, blocker, attacker) {
+                    out.push(tax);
                 }
             }
         }
