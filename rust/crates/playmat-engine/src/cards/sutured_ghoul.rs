@@ -22,13 +22,8 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
         return Some(());
     }
-    let creatures: Vec<ObjId> = game
-        .player(you)
-        .graveyard
-        .iter()
-        .copied()
-        .filter(|&c| game.has_type(c, CardType::Creature))
-        .collect();
+    let creatures: Vec<ObjId> =
+        game.player(you).graveyard.iter().copied().filter(|&c| game.has_type(c, CardType::Creature)).collect();
     let rule = item_rule(game, cx.item);
     let chosen = choose_cards(game, d, you, &creatures, &creatures, 0, usize::MAX, &rule)?;
     let mut count = 0usize;
@@ -49,22 +44,23 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     Some(())
 }
 
-/// Sums the power of all creature cards currently exiled and imprinted on `source`.
+/// Sums the power of all creature cards imprinted on `source` (matches `SuturedGhoulPowerCount`, which iterates
+/// `permanent.getImprinted()` without requiring the card to remain in exile).
 fn total_power(game: &Game, _you: Seat, source: ObjId, _x: i32) -> i32 {
     let zcc = game.obj(source).zcc;
     game.exiled_for_source
         .iter()
-        .filter(|&&(s, sz, card)| s == source && sz == zcc && game.obj(card).zone == Zone::Exile)
+        .filter(|&&(s, sz, _)| s == source && sz == zcc)
         .map(|&(_, _, card)| game.power_toughness(card).0)
         .sum()
 }
 
-/// Sums the toughness of all creature cards currently exiled and imprinted on `source`.
+/// Sums the toughness of all creature cards imprinted on `source`.
 fn total_toughness(game: &Game, _you: Seat, source: ObjId, _x: i32) -> i32 {
     let zcc = game.obj(source).zcc;
     game.exiled_for_source
         .iter()
-        .filter(|&&(s, sz, card)| s == source && sz == zcc && game.obj(card).zone == Zone::Exile)
+        .filter(|&&(s, sz, _)| s == source && sz == zcc)
         .map(|&(_, _, card)| game.power_toughness(card).1)
         .sum()
 }

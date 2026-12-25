@@ -5,13 +5,8 @@
 use super::*;
 
 pub const HANDLERS: &[Handler] = &[
-    Handler::cost(
-        "SaheeliTheGifted.SaheeliTheGiftedCostReductionEffect",
-        CostKind::Reduce,
-        applies,
-        apply_cost,
-    )
-    .on_start(save_spell_count),
+    Handler::cost("SaheeliTheGifted.SaheeliTheGiftedCostReductionEffect", CostKind::Reduce, applies, apply_cost)
+        .on_start(save_spell_count),
     Handler::effect("SaheeliTheGifted.SaheeliTheGiftedTokenEffect", apply_tokens),
 ];
 
@@ -35,7 +30,11 @@ fn apply_cost(game: &Game, cx: &StaticCx, _cost: &CostCx, mana: &mut ManaCost) {
         .battlefield
         .iter()
         .copied()
-        .filter(|&id| game.obj(id).controller == cx.controller && game.has_type(id, CardType::Artifact))
+        .filter(|&id| {
+            !game.obj(id).phased_out
+                && game.obj(id).controller == cx.controller
+                && game.has_type(id, CardType::Artifact)
+        })
         .count() as u32;
     mana.generic = mana.generic.saturating_sub(artifacts);
 }
@@ -46,7 +45,9 @@ fn apply_tokens(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<(
         .battlefield
         .iter()
         .copied()
-        .filter(|&id| game.obj(id).controller == you && game.has_type(id, CardType::Artifact))
+        .filter(|&id| {
+            !game.obj(id).phased_out && game.obj(id).controller == you && game.has_type(id, CardType::Artifact)
+        })
         .collect();
     let first = game.objs.len();
     for art in artifacts {

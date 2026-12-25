@@ -23,14 +23,15 @@ fn dies_applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
         && ev.player != cx.controller
 }
 
-/// Exiles the creature instead and puts a hit counter on it.
+/// Exiles the creature instead and puts a hit counter on it. Sets `ev.to = ev.from` so `Game::move_to` returns
+/// immediately after our nested exile move instead of moving `id` a second time and clearing its hit counter.
 fn dies_replace(game: &mut Game, cx: &StaticCx, ev: &mut Event) -> bool {
     let Some(id) = ev.target else { return false };
     game.move_to(id, Zone::Exile);
     if game.obj(id).zone == Zone::Exile {
         add_counters_by(game, id, "hit", 1, Some(cx.controller));
     }
-    ev.to = Some(Zone::Exile);
+    ev.to = ev.from;
     true
 }
 
