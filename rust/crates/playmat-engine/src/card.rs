@@ -6705,7 +6705,7 @@ pub enum AbilityDef {
         modes: Vec<ModeDef>,
         /// how many of its modes are chosen, when it isn't exactly one
         #[serde(default)]
-        mode_count: Option<ModeCount>,
+        mode_count: Option<Box<ModeCount>>,
         /// its target is "… that player controls" (`ThatPlayerControlsTargetAdjuster`): on the stack its text names
         /// the player, "(controlled by B)"
         #[serde(default)]
@@ -7240,7 +7240,7 @@ pub enum AbilityDef {
         #[serde(default)]
         modes: Vec<ModeDef>,
         #[serde(default)]
-        mode_count: Option<ModeCount>,
+        mode_count: Option<Box<ModeCount>>,
         #[serde(default)]
         may_activate: Option<String>,
     },
@@ -8090,7 +8090,7 @@ impl AbilityDef {
     pub fn mode_count(&self) -> ModeCount {
         match self {
             AbilityDef::TriggeredAbility { mode_count: Some(c), .. }
-            | AbilityDef::SimpleActivatedAbility { mode_count: Some(c), .. } => c.clone(),
+            | AbilityDef::SimpleActivatedAbility { mode_count: Some(c), .. } => c.as_ref().clone(),
             _ => ModeCount::default(),
         }
     }
