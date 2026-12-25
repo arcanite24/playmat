@@ -671,13 +671,15 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     !o.phased_out && o.controller == active && game.has_ability(*id, &AbilityDef::PhasingAbility)
                 })
                 .collect();
+            // `PlayerImpl.phasing`: phase out first, then phase in (matches trigger stacking order for
+            // SourcePhaseOut / SourcePhaseIn)
+            for id in phasing_out {
+                phase_out(game, id);
+            }
             for id in phasing_in {
                 if !cards::cant_phase_in(game, id) {
                     game.phase_in(id);
                 }
-            }
-            for id in phasing_out {
-                phase_out(game, id);
             }
             let untap_limits = collect_untap_limits(game, active);
             let mut can_be_untapped: Vec<ObjId> = Vec::new();
@@ -15009,8 +15011,20 @@ fn choose_target_in(
             } else {
                 // `TargetImpl.chooseTarget` passes `playerId` (the ability's controller, `seat`) to
                 // `tryToAutoChoose`, so when `asker != seat` (e.g. Oath of Druids / Oath of Ghouls on an opponent's
-                // upkeep) `possibleChooseId == abilityControllerId` matches `seat`, not `asker`
-                let own_player = players.iter().find(|p| **p == seat).map(|p| Target::Player(*p));
+                // upkeep) `possibleChooseId == abilityControllerId` matches `seat`, not `asker`.
+                // `TargetOpponentsChoice*` instead calls `super.chooseTarget(outcome, opponentId, source, game)`,
+                // passing `asker` as `abilityControllerId`.
+                let owner_seat = if matches!(
+                    def,
+                    TargetDef::TargetOpponentsChoicePermanent { .. }
+                        | TargetDef::TargetOpponentsChoiceAnyTarget
+                        | TargetDef::TargetOpponentsChoiceCardInYourGraveyard { .. }
+                ) {
+                    asker
+                } else {
+                    seat
+                };
+                let own_player = players.iter().find(|p| **p == owner_seat).map(|p| Target::Player(*p));
                 // an ability on the stack is no permanent, card or spell: never chosen for them
                 let ability = |o: ObjId| match def {
                     TargetDef::TargetStackAbility { .. } => true,
@@ -15026,7 +15040,7 @@ fn choose_target_in(
                 own_player.filter(|_| !feel_bad).or_else(|| {
                     objs.iter()
                         .copied()
-                        .find(|o| !(ability(*o) || feel_bad && owns_target(game, seat, *o)))
+                        .find(|o| !(ability(*o) || feel_bad && owns_target(game, owner_seat, *o)))
                         .map(Target::Obj)
                 })
             };
@@ -24903,31 +24917,37 @@ fn apply_each_effect(
                         ts.iter().any(|t| chosen.iter().all(|&prev| game.has_subtype(prev, t)))
                     };
                     loop {
-                        if let Some((_, so_far)) = &mut game.searching {
-                            so_far.clone_from(&chosen);
-                        }
-                        let left: Vec<ObjId> =
-                            library.iter().copied().filter(|&c| can_pick(game, &chosen, c)).collect();
-                        match ask(game, d, controller, &Query::Cards { objs: left.clone(), required: false }) {
-                            Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
-                            Answer::Obj(o) if left.contains(&o) => {
-                                chosen.push(o);
-                                if chosen.len() >= *max
-                                    || !library.iter().any(|&c| can_pick(game, &chosen, c))
-                                {
-                                    break;
-                                }
+                        let before = chosen.len();
+                        let mut complete = false;
+                        loop {
+                            if let Some((_, so_far)) = &mut game.searching {
+                                so_far.clone_from(&chosen);
                             }
-                            Answer::Stop => {
+                            let left: Vec<ObjId> =
+                                library.iter().copied().filter(|&c| can_pick(game, &chosen, c)).collect();
+                            match ask(game, d, controller, &Query::Cards { objs: left.clone(), required: false }) {
+                                Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
+                                Answer::Obj(o) if left.contains(&o) => {
+                                    chosen.push(o);
+                                    if chosen.len() >= *max || !library.iter().any(|&c| can_pick(game, &chosen, c)) {
+                                        complete = true;
+                                        break;
+                                    }
+                                }
+                                Answer::Stop => {
+                                    game.searching = None;
+                                    return;
+                                }
+                                Answer::Bool(_) => break,
+                                _ => {}
+                            }
+                            if d.stopped() {
                                 game.searching = None;
                                 return;
                             }
-                            Answer::Bool(_) => break,
-                            _ => {}
                         }
-                        if d.stopped() {
-                            game.searching = None;
-                            return;
+                        if complete || chosen.is_empty() || chosen.len() == before {
+                            break;
                         }
                     }
                     game.searching = None;
