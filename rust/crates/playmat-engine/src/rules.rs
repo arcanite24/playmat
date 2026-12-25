@@ -8716,7 +8716,15 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 if let Some(k) = &mana {
                     cost = cost.plus(k);
                 }
-                alternative_costs.extend(extra_costs.iter().cloned());
+                for c in extra_costs {
+                    if let CostDef::ManaCost { cost: m } = c {
+                        if let Ok(parsed) = ManaCost::parse(m) {
+                            cost = cost.plus(&parsed);
+                        }
+                    } else {
+                        alternative_costs.push(c.clone());
+                    }
+                }
             }
             if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
                 top.squad = times;
@@ -9930,6 +9938,8 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     }
     // (a permanent that was targeted and then left as a cost is a source only for TARGETED: The Vision sacrificed to
     // Heartfire doesn't see the spell cast)
+    let prev_checking =
+        game.checking_item.replace(StackItem { cast_spell: Some(spell), ..StackItem::spell(spell, seat) });
     let fired = game.triggers(sources.clone(), |g, src, you, t| match t {
         Trigger::SpellCast { filter, who, from_exile } => {
             matches!(g.obj(src).zone, Zone::Battlefield | Zone::Command)
@@ -9991,6 +10001,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         _ => false,
     });
     let mut fired = fired;
+    game.checking_item = prev_checking;
     let spell_mv = game.obj(spell).def.mana_value() as i32;
     for t in fired.iter_mut() {
         if matches!(game.trigger_of(t), Some(Trigger::SpellCastWithMv { .. })) {
@@ -25438,9 +25449,10 @@ fn apply_each_effect(
                 }
             }
             EffectDef::CreateTokenCopyNamedTargetEffect { base, name } => {
-                let before = game.battlefield.len();
+                let before: Vec<ObjId> = game.battlefield.iter().copied().collect();
                 apply_each_effect(game, d, item, std::slice::from_ref(base), legal, source);
-                let created: Vec<ObjId> = game.battlefield.iter().skip(before).copied().collect();
+                let created: Vec<ObjId> =
+                    game.battlefield.iter().copied().filter(|id| !before.contains(id)).collect();
                 for c in created {
                     let cur = game.obj(c).def.clone();
                     let mut nd = (*cur).clone();
@@ -34912,7 +34924,13 @@ fn apply_each_effect(
             }
             EffectDef::PhantasmalSphereEffect { token } => {
                 if let Some(Target::Player(opp)) = target {
-                    let x = game.obj(source.0).counter("+1/+1").max(0);
+                    let s = game.obj(source.0);
+                    let x = if s.zone == Zone::Battlefield && s.zcc == source.1 {
+                        s.counter("+1/+1")
+                    } else {
+                        s.lki_counters.iter().filter(|(k, _)| k == "+1/+1").map(|(_, n)| *n).sum()
+                    }
+                    .max(0);
                     let mut def = token.card();
                     def.power = x;
                     def.toughness = x;

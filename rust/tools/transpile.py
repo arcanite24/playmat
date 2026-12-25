@@ -1260,7 +1260,7 @@ def predicate(text, subtypes):
     if text == 'TheLordOfPainPredicate.instance':
         return {'p': 'first_spell_cast_this_turn'}
     if text == 'BladegriffSourceOpponentControlsPredicate.instance':
-        return dict(OPPONENT)
+        return dict(YOU)
     if (m := re.fullmatch(r'CardType\.(\w+)\.getPredicate\(\)', text)):
         return type_pred(m.group(1))
     if (m := re.fullmatch(r'SubType\.(\w+)\s*\.getPredicate\(\)', text)) and m.group(1) in subtypes:
@@ -4703,7 +4703,7 @@ class Translator:
             return {'class': 'PerchProtectionEffect'}
         if cls == 'PhantasmalSphereEffect' and not args:
             return {'class': 'PhantasmalSphereEffect', 'token': {
-                'class': 'CreatureToken', 'name': 'Orb', 'types': ['CREATURE'], 'power': 0, 'toughness': 0,
+                'class': 'CreatureToken', 'name': 'Orb Token', 'types': ['CREATURE'], 'power': 0, 'toughness': 0,
                 'colors': ['U'], 'subtypes': ['Orb'], 'abilities': [{'class': 'FlyingAbility'}]}}
         if cls == 'RavenousWampaEffect' and not args:
             return {'class': 'GainLifeSacrificedToughnessEffect'}
@@ -4717,7 +4717,7 @@ class Translator:
                 {'class': 'GainAbilitySourceEffect', 'ability': {
                     'class': 'TriggeredAbility', 'on': {'e': 'dealt_damage'},
                     'effects': [{'class': 'SacrificeControllerEffect', 'filter': [], 'amount': {'v': 'x'}}],
-                    'optional': False, 'rule': 'Whenever this creature is dealt damage, sacrifice that many permanents.'},
+                    'optional': False, 'rule': 'Whenever {this} is dealt damage, sacrifice that many permanents.'},
                  'duration': 'WhileOnBattlefield'},
             ]}
         if cls == 'DoIfCostPaid' and len(args) == 4 and args[2].strip() == 'null' and args[3].strip() in ('true', 'false'):
@@ -13383,7 +13383,7 @@ class Translator:
                 'counters': int(args[0].strip()),
                 'effects': [{'class': 'SacrificeOpponentsEffect', 'amount': 1, 'filter': [
                     dict(CREATURE), {'p': 'not', 'x': {'p': 'subtype', 's': 'Gorgon'}}]}],
-                'rule': '{this} escapes with two +1/+1 counters on it. When it enters this way, each opponent sacrifices a non-Gorgon creature.',
+                'rule': 'When it enters the battlefield this way, each opponent sacrifices a non-Gorgon creature.',
             }
         if cls == 'StubbornBurrowfiendTriggeredAbility' and n == 1:
             return {
