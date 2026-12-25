@@ -939,7 +939,7 @@ OR_PARTS = {'enters', 'attacks', 'dies', 'spell_cast', 'step_begins', 'becomes_t
             'attacks_attached', 'transforms_into', 'sacrificed', 'expend', 'draws_nth', 'turned_face_up_all',
             'cycled', 'becomes_tapped', 'becomes_tapped_all', 'becomes_tapped_attached', 'dealt_damage_attached',
             'you_gain_life', 'attacks_or_blocks', 'becomes_monstrous', 'play_card', 'one_or_more_milled', 'creature_connives',
-            'leaves_battlefield', 'draws', 'attacks_all', 'blocks_all', 'source_phase_out', 'ability_activated'}
+            'leaves_battlefield', 'draws', 'opponent_draws_extra', 'attacks_all', 'blocks_all', 'source_phase_out', 'ability_activated'}
 
 TARGET_CONTROLLERS = {'TargetController.YOU': 'you', 'TargetController.NEXT': 'any', 'TargetController.ANY': 'any',
                       'TargetController.OPPONENT': 'opponent', 'TargetController.NOT_YOU': 'opponent', 'TargetController.TEAM': 'you'}
@@ -10014,6 +10014,15 @@ class Translator:
         # (`CardUtil.castSpellWithAttributesForFree` over the hand)
         if cls == 'CastFromHandForFreeEffect' and n == 1:
             return {'class': cls, 'filter': self.filter(args[0])}
+        if cls == 'RollDiceEffect' and n == 1 and args[0].isdigit():
+            return {'class': 'RollDiceEffect', 'sides': int(args[0])}
+        if cls == 'GroundPounderEffect' and n == 0:
+            return {'class': 'RollDiceAndRunEffect', 'sides': 6,
+                    'effects': [{'class': 'BoostSourceEffect', 'power': {'v': 'x'}, 'toughness': {'v': 'x'},
+                                 'duration': 'EndOfTurn'}]}
+        if cls == 'NetheresePuzzleWardEffect' and n == 0:
+            return {'class': 'RollDiceAndRunEffect', 'sides': 4,
+                    'effects': [{'class': 'ScryEffect', 'amount': {'v': 'x'}}]}
         # roll a dN: its table's rows come from `effect.addTableEntry(min, max, effects…)` statements
         if cls == 'RollDieWithResultTableEffect' and (n == 0 or (n in (1, 2) and args[0].isdigit())) \
                 and (n < 2 or re.fullmatch(r'"[^"]*"(?:\+"[^"]*")*', args[1])):
@@ -11557,6 +11566,10 @@ class Translator:
                     ons.append({'e': 'attacks_while_saddled'})
                     stps.append(False)
                     continue
+                if m.group(1) == 'OpponentDrawCardExceptFirstCardDrawStepTriggeredAbility':
+                    ons.append({'e': 'opponent_draws_extra'})
+                    stps.append(False)
+                    continue
                 a = self.ability('new ' + m.group(1) + '(' + (m.group(2) or '') + effect + m.group(3))
                 on = a.get('on')
                 if a.get('class') != 'TriggeredAbility' or a.get('targets') \
@@ -11780,6 +11793,96 @@ class Translator:
         # "whenever a spell or ability you control counters a spell" (`COUNTERED`, effect[, optional]: Baral)
         if cls == 'SpellCounteredControllerTriggeredAbility' and n in (1, 2):
             return out({'e': 'spell_countered_you'}, args[0], n == 2 and flag(args[1]))
+        # Multani's Presence: "Whenever a spell you've cast is countered, draw a card."
+        if cls == 'MultanisPresenceTriggeredAbility' and n == 0:
+            return out({'e': 'your_spell_countered'}, 'new DrawCardSourceControllerEffect(1)')
+        # LAND_PLAYED triggers: Burgeoning, Dirtcowl Wurm, Horn of Greed, Pangosaur, Hidden Herd
+        if cls == 'BurgeoningTriggeredAbility' and n == 0:
+            return out({'e': 'land_played', 'who': 'opponent'},
+                       'new PutCardFromHandOntoBattlefieldEffect(StaticFilters.FILTER_CARD_LAND_A)')
+        if cls == 'DirtcowlWurmTriggeredAbility' and n == 0:
+            return out({'e': 'land_played', 'who': 'opponent'},
+                       'new AddCountersSourceEffect(CounterType.P1P1.createInstance(1))')
+        if cls == 'HornOfGreedAbility' and n == 0:
+            a = out({'e': 'land_played', 'who': 'any'}, 'new DrawCardTargetEffect(1)')
+            a['set_target_pointer_player'] = True
+            return a
+        if cls == 'PangosaurTriggeredAbility' and n == 0:
+            return out({'e': 'land_played', 'who': 'any'}, 'new ReturnToHandSourceEffect()')
+        if cls == 'HiddenHerdAbility' and n == 0:
+            a = out({'e': 'nonbasic_land_played', 'who': 'opponent'},
+                    'new BecomesCreatureSourceEffect(new CreatureToken(3, 3, "3/3 Beast creature", SubType.BEAST), null, Duration.WhileOnBattlefield)')
+            a['condition'] = {'c': 'source_is_enchantment'}
+            return a
+        # BECOMES_MONARCH trigger: Knights of the Black Rose
+        if cls == 'KnightsOfTheBlackRoseTriggeredAbility' and n == 1:
+            a = out({'e': 'becomes_monarch', 'who': 'opponent'}, args[0])
+            a['set_target_pointer_player'] = True
+            a['condition'] = {'c': 'was_monarch_at_turn_start'}
+            return a
+        # DIE_ROLLED triggers: As Luck Would Have It, Atomwheel Acrobats, Chicken a la King, Chittering Doom,
+        # Critical Hit, Ground Pounder, Netherese Puzzle-Ward, Willing Test Subject
+        if cls == 'AsLuckWouldHaveItTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'die_rolled', 'who': 'you'},
+                    'effects': [
+                        {'class': 'AddCountersSourceEffect', 'counter': {'name': 'luck', 'amount': 1}, 'amount': {'v': 'x'}},
+                        {'class': 'ConditionalOneShotEffect',
+                         'condition': {'c': 'source_counter', 'name': 'luck', 'n': 100},
+                         'effect': {'class': 'WinGameSourceControllerEffect'}},
+                    ]}
+        if cls == 'AtomwheelAcrobatsTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'die_rolled', 'who': 'you', 'min_result': 1, 'max_result': 2},
+                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 1}, 'amount': {'v': 'x'}}]}
+        if cls == 'ChickenALaKingTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'die_rolled', 'who': 'you', 'sides': 6, 'min_result': 6, 'max_result': 6},
+                    'effects': [{'class': 'AddCountersAllEffect', 'counter': {'name': '+1/+1', 'amount': 1},
+                                 'filter': [CREATURE, {'p': 'subtype', 's': 'Bird'}]}]}
+        if cls == 'ChitteringDoomTriggeredAbility' and n == 0:
+            return out({'e': 'die_rolled', 'who': 'you', 'min_result': 4}, 'new CreateTokenEffect(new SquirrelToken())')
+        if cls == 'CriticalHitTriggeredAbility' and n == 0:
+            return out({'e': 'die_rolled', 'who': 'you', 'natural_exact': 20, 'graveyard': True},
+                       'new ReturnSourceFromGraveyardToHandEffect()')
+        if cls == 'GroundPounderTriggeredAbility' and n == 0:
+            return out({'e': 'die_rolled', 'who': 'you', 'min_result': 5},
+                       'new GainAbilitySourceEffect(TrampleAbility.getInstance(), Duration.EndOfTurn)')
+        if cls == 'NetheresePuzzleWardTriggeredAbility' and n == 0:
+            return out({'e': 'die_rolled', 'who': 'you', 'natural_max': True},
+                       'new DrawCardSourceControllerEffect(1)')
+        if cls == 'WillingTestSubjectTriggeredAbility' and n == 0:
+            return out({'e': 'die_rolled', 'who': 'you', 'min_result': 4},
+                       'new AddCountersSourceEffect(CounterType.P1P1.createInstance())')
+        # COUNTER_REMOVED triggers: Orcish Mine, Protean Hydra, AAT-1
+        if cls == 'OrcishMineAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'counter_removed_source', 'counter': 'ore', 'last': True},
+                    'effects': [{'class': 'DestroyAttachedToEffect', 'no_regen': False},
+                                {'class': 'DamageAttachedControllerEffect', 'amount': 2}]}
+        if cls == 'ProteanHydraAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls, 'optional': False,
+                    'on': {'e': 'counter_removed_source', 'counter': '+1/+1'},
+                    'effects': [{'class': 'CreateDelayedTriggerEffect',
+                                 'ability': {'class': 'TriggeredAbility', 'optional': False,
+                                             'on': {'e': 'step_begins', 'step': 'end', 'who': 'any'},
+                                             'effects': [{'class': 'AddCountersSourceEffect',
+                                                          'counter': {'name': '+1/+1', 'amount': 2}}],
+                                             'rule': 'Put two +1/+1 counters on {this} at the beginning of the next end step'},
+                                 'once': True}]}
+        if cls == 'AAT1TriggeredAbility' and n == 1:
+            return out({'e': 'counter_removed_graveyard', 'counter': 'repair', 'creature': True}, args[0])
+        # LOST_CONTROL trigger: Zidane, Tantalus Thief
+        if cls == 'ZidaneTantalusThiefTriggeredAbility' and n == 0:
+            return out({'e': 'lost_control', 'to_opponent': True}, 'new CreateTokenEffect(new TreasureToken())')
+        # LIBRARY_SHUFFLED triggers: Cosi's Trickster, Psychogenic Probe
+        if cls == 'CosisTricksterTriggeredAbility' and n == 0:
+            return out({'e': 'library_shuffled', 'who': 'opponent'},
+                       'new AddCountersSourceEffect(CounterType.P1P1.createInstance())', True)
+        if cls == 'PsychogenicProbeTriggeredAbility' and n == 0:
+            a = out({'e': 'library_shuffled', 'who': 'any'}, 'new DamageTargetEffect(2)')
+            a['set_target_pointer_player'] = True
+            return a
         # a card's own `GAVE_GIFT` trigger (effect[, optional]): "whenever you give a gift" (Jolly Gerbils)
         if cls == 'GaveGiftTriggeredAbility' and n in (1, 2):
             return out({'e': 'gave_gift'}, args[0], n == 2 and flag(args[1]))

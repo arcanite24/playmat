@@ -1316,6 +1316,8 @@ pub struct Game {
     pub day: Option<bool>,
     /// the current monarch, if anyone has become the monarch
     pub monarch: Option<Seat>,
+    /// who was the monarch as the current turn began (`KnightsOfTheBlackRoseWatcher`)
+    pub monarch_at_turn_start: Option<Seat>,
     /// the player who currently has the initiative, if anyone has taken it
     pub initiative: Option<Seat>,
     /// creatures assigning no combat damage: `(ObjId, zcc, end_of_combat)`
@@ -2310,6 +2312,7 @@ impl Game {
             returning: Vec::new(),
             day: None,
             monarch: None,
+            monarch_at_turn_start: None,
             initiative: None,
             no_combat_damage: Vec::new(),
             damaged_batch: Vec::new(),
@@ -5879,6 +5882,7 @@ impl Game {
                 self.players.iter().enumerate().any(|(i, p)| i != you && p.noncombat_damaged_last_turn)
             }
             Condition::YouAreMonarch => self.monarch == Some(you),
+            Condition::WasMonarchAtTurnStart => self.monarch_at_turn_start == Some(you),
             Condition::MonarchIsNotSet => self.monarch.is_none(),
             Condition::CardsInAnyLibrary { cmp, n } => {
                 self.players.iter().any(|p| cmp.holds(p.library.len() as i32, *n))

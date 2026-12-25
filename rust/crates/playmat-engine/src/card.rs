@@ -1591,6 +1591,54 @@ pub enum Trigger {
         #[serde(default)]
         from_exile: bool,
     },
+    /// a player plays a nonbasic land (`LAND_PLAYED`, `HiddenHerdAbility`)
+    NonbasicLandPlayed {
+        #[serde(default)]
+        who: String,
+    },
+    /// an opponent draws a card except the first one in each of their draw steps (`Orcish Bowmasters`)
+    OpponentDrawsExtra,
+    /// a player rolls a numerical die (`DIE_ROLLED`), setting `t.x = result`
+    DieRolled {
+        #[serde(default)]
+        who: String,
+        #[serde(default)]
+        sides: Option<i32>,
+        #[serde(default)]
+        min_result: Option<i32>,
+        #[serde(default)]
+        max_result: Option<i32>,
+        #[serde(default)]
+        natural_exact: Option<i32>,
+        #[serde(default)]
+        natural_max: bool,
+        #[serde(default)]
+        graveyard: bool,
+    },
+    /// a spell you cast is countered (`COUNTERED`: `Multani's Presence`)
+    YourSpellCountered,
+    /// a counter of `counter` is removed from this permanent (`COUNTER_REMOVED`: `Orcish Mine`, `Protean Hydra`)
+    CounterRemovedSource {
+        counter: String,
+        #[serde(default)]
+        last: bool,
+    },
+    /// a counter of `counter` is removed from a card in your graveyard (`COUNTER_REMOVED`: `AAT-1`)
+    CounterRemovedGraveyard {
+        counter: String,
+        #[serde(default)]
+        creature: bool,
+    },
+    /// a player loses control of a permanent (`LOST_CONTROL`: `Zidane, Tantalus Thief`)
+    LostControl {
+        #[serde(default)]
+        to_opponent: bool,
+    },
+    /// a player shuffles their library (`LIBRARY_SHUFFLED`: `Cosi's Trickster`, `Psychogenic Probe`)
+    LibraryShuffled {
+        #[serde(default)]
+        who: String,
+    },
     /// you roll one or more dice (`OneOrMoreDiceRolledTriggeredAbility`)
     OneOrMoreDiceRolled {
         #[serde(default)]
@@ -2092,6 +2140,8 @@ pub enum Condition {
     OpponentDealtNoncombatDamageLastTurn,
     /// `YouAreMonarch` / `MonarchIsSourceControllerCondition`
     YouAreMonarch,
+    /// `KnightsOfTheBlackRoseWatcher`: you were the monarch as the current turn began
+    WasMonarchAtTurnStart,
     /// `MonarchIsNotSetCondition`: nobody is the monarch yet
     MonarchIsNotSet,
     /// `CardsInAnyLibraryCondition`: any player's library size compares to `n`
@@ -3058,6 +3108,15 @@ pub enum EffectDef {
     EncoreEffect,
     /// scavenge: +1/+1 counters equal to the source card's power on the target creature
     ScavengeEffect,
+    /// roll a d`sides` (`RollDiceEffect`)
+    RollDiceEffect {
+        sides: i32,
+    },
+    /// roll a d`sides` and run `effects` with `item.x = result` (`Ground Pounder`, `Netherese Puzzle-Ward`)
+    RollDiceAndRunEffect {
+        sides: i32,
+        effects: Vec<EffectDef>,
+    },
     /// roll a d`sides` (`RollDieWithResultTableEffect`): the result is `RandomUtil.nextInt(sides) + 1` from the
     /// game's random numbers, and the table's matching row's effects are done
     RollDieWithResultTableEffect {

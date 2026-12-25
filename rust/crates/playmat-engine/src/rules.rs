@@ -140,6 +140,7 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                     game.controlled_by.push(c);
                 }
                 game.step = Some(Step::Untap);
+                game.monarch_at_turn_start = game.monarch;
             }
         }
     }
@@ -327,10 +328,14 @@ fn note(
 fn note_countered(game: &mut Game, spell: ObjId, source: ObjId, by: Seat) {
     let player = Some(game.obj(spell).controller);
     note(game, EventKind::Countered, player, Some(source), Some(Target::Obj(spell)), 0);
-    // `COUNTERED`: "whenever a spell or ability you control counters a spell", the controller of the stack object
-    // that countered it
+    // `COUNTERED`: "whenever a spell or ability you control counters a spell" (`by`), or
+    // "whenever a spell you've cast is countered" (`player`: Multani's Presence)
     let sources = game.trigger_sources();
-    let fired = game.triggers(sources, |_, _, you, t| matches!(t, Trigger::SpellCounteredYou) && you == by);
+    let fired = game.triggers(sources, |_, _, you, t| match t {
+        Trigger::SpellCounteredYou => you == by,
+        Trigger::YourSpellCountered => player == Some(you),
+        _ => false,
+    });
     game.pending.extend(fired);
 }
 
@@ -883,13 +888,17 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     // at the defending player (in a duel, the attacker's controller's opponent), or the controller
                     if at_attacker && set_target_pointer_player(game, &t) {
                         let controller = game.obj(a).controller;
-                        let p = if matches!(
-                            all,
-                            Some(
+                        let is_att_ctrl = |tr: &Trigger| {
+                            matches!(
+                                tr,
                                 Trigger::AttacksAll { attacker_controller: true, .. }
                                     | Trigger::AttackedByCreature { attacker_controller: true, .. }
                             )
-                        ) {
+                        };
+                        let p = if all.as_ref().is_some_and(|tr| match tr {
+                            Trigger::Or { ts } => ts.iter().any(is_att_ctrl),
+                            _ => is_att_ctrl(tr),
+                        }) {
                             controller
                         } else {
                             game.opponent(controller)
@@ -1919,6 +1928,12 @@ fn draw_one_d<'a>(game: &mut Game, mut d: Option<&mut (dyn Decider + 'a)>, seat:
                         _ => false,
                     },
                     Trigger::Draws { who } => Game::whose(who, you, seat),
+                    Trigger::OpponentDrawsExtra => {
+                        seat != you
+                            && !(g.active == Some(seat)
+                                && g.step == Some(Step::Draw)
+                                && g.player(seat).drawn_in_draw_step <= 1)
+                    }
                     Trigger::DrawsNth { n, who, graveyard: false } => {
                         let ok = if who.as_deref() == Some("active") {
                             g.active == Some(seat)
@@ -16800,9 +16815,7 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
             if def.omen && game.obj(id).zone == Zone::Stack {
                 let owner = game.obj(id).owner;
                 to_library(game, id, true);
-                let mut library = game.player(owner).library.clone();
-                game.rng.shuffle(&mut library);
-                game.player_mut(owner).library = library;
+                shuffle_library(game, owner);
             }
         }
     }
@@ -17210,12 +17223,83 @@ fn unattach_equipment(game: &mut Game) -> bool {
 /// controller's control since their turn began
 fn set_controller(game: &mut Game, id: ObjId, to: Seat) {
     remove_from_combat(game, id);
+    let prev = game.obj(id).controller;
+    let on_bf = game.obj(id).zone == Zone::Battlefield;
     let o = game.obj_mut(id);
-    if o.controller != to {
+    if prev != to {
         o.ring_bearer = false;
     }
     o.controller = to;
     o.sick = true;
+    if on_bf && prev != to {
+        lost_control_triggers(game, id, prev, to);
+    }
+}
+
+fn lost_control_triggers(game: &mut Game, id: ObjId, prev: Seat, now: Seat) {
+    let sources = game.trigger_sources();
+    let fired = game.triggers(sources, |_, _, you, t| match t {
+        Trigger::LostControl { to_opponent } => you == prev && (!*to_opponent || now != you),
+        _ => false,
+    });
+    let zcc = game.obj(id).zcc;
+    for mut t in fired {
+        if set_target_pointer(game, &t) {
+            t.targets = vec![vec![Target::Obj(id)]];
+            t.target_zcc = vec![vec![zcc]];
+        }
+        game.pending.push(t);
+    }
+}
+
+fn shuffle_library(game: &mut Game, seat: Seat) {
+    let mut library = std::mem::take(&mut game.player_mut(seat).library);
+    game.rng.shuffle(&mut library);
+    game.player_mut(seat).library = library;
+    library_shuffled_triggers(game, seat);
+}
+
+fn library_shuffled_triggers(game: &mut Game, seat: Seat) {
+    let sources = game.trigger_sources();
+    let fired = game.triggers(sources, |_, _, you, t| match t {
+        Trigger::LibraryShuffled { who } => Game::whose(who, you, seat),
+        _ => false,
+    });
+    for mut t in fired {
+        if set_target_pointer_player(game, &t) {
+            t.targets = vec![vec![Target::Player(seat)]];
+            t.target_zcc = vec![vec![0]];
+        }
+        game.pending.push(t);
+    }
+}
+
+fn counters_removed_triggers(game: &mut Game, id: ObjId, name: &str, removed: i32) {
+    if removed <= 0 {
+        return;
+    }
+    let remaining = game.obj(id).counter(name);
+    let in_gy = game.obj(id).zone == Zone::Graveyard;
+    let owner = game.obj(id).owner;
+    let is_creature = game.has_type(id, CardType::Creature);
+    for step in 0..removed {
+        let is_last = remaining == 0 && step + 1 == removed;
+        let each = game.triggers([id], |_, _, _, t| match t {
+            Trigger::CounterRemovedSource { counter, last } => counter == name && (!*last || is_last),
+            _ => false,
+        });
+        game.pending.extend(each);
+        if in_gy {
+            let sources = game.trigger_sources();
+            let gy_fired = game.triggers(sources, |_, _, you, t| match t {
+                Trigger::CounterRemovedGraveyard { counter, creature } => {
+                    you == owner && counter == name && (!*creature || is_creature)
+                }
+                _ => false,
+            });
+            game.pending.extend(gy_fired);
+        }
+    }
 }
 
 /// Ends the control changes that are over (`ContinuousEffectImpl.isInactive`; at cleanup, `end_of_turn` ends the
@@ -21596,16 +21680,12 @@ fn apply_each_effect(
                 let who =
                     if matches!(e, EffectDef::ShuffleLibrarySourceEffect) { vec![controller] } else { players.clone() };
                 for p in who {
-                    let mut library = game.player(p).library.clone();
-                    game.rng.shuffle(&mut library);
-                    game.player_mut(p).library = library;
+                    shuffle_library(game, p);
                 }
             }
             EffectDef::ShuffleLibrarySourceOptionalEffect => {
                 if choose_use(game, d, controller, "Shuffle your library?").unwrap_or(false) {
-                    let mut library = game.player(controller).library.clone();
-                    game.rng.shuffle(&mut library);
-                    game.player_mut(controller).library = library;
+                    shuffle_library(game, controller);
                 }
             }
             EffectDef::PartnerWithSearchEffect { name } => {
@@ -21621,9 +21701,7 @@ fn apply_each_effect(
                             game.move_to(c, Zone::Hand);
                         }
                     }
-                    let mut library = game.player(p).library.clone();
-                    game.rng.shuffle(&mut library);
-                    game.player_mut(p).library = library;
+                    shuffle_library(game, p);
                 }
             }
             EffectDef::MyriadEffect => {
@@ -22817,6 +22895,41 @@ fn apply_each_effect(
                     return;
                 }
             }
+            EffectDef::RollDiceEffect { sides } => {
+                let result = roll_die(game, controller, *sides, source.0);
+                if crate::log::kept(game) {
+                    let from = format!(" (source: {})", crate::log::object(game, source.0));
+                    crate::log::inform(
+                        game,
+                        format!(
+                            "[Roll a die] {} rolled a d{}, result: {}{}",
+                            crate::log::player(controller),
+                            sides,
+                            result,
+                            from
+                        ),
+                    );
+                }
+            }
+            EffectDef::RollDiceAndRunEffect { sides, effects: sub } => {
+                let result = roll_die(game, controller, *sides, source.0);
+                if crate::log::kept(game) {
+                    let from = format!(" (source: {})", crate::log::object(game, source.0));
+                    crate::log::inform(
+                        game,
+                        format!(
+                            "[Roll a die] {} rolled a d{}, result: {}{}",
+                            crate::log::player(controller),
+                            sides,
+                            result,
+                            from
+                        ),
+                    );
+                }
+                let mut sub_item = item.clone();
+                sub_item.x = result;
+                apply_effects(game, d, &sub_item, sub, legal, source);
+            }
             // `PlayerImpl.rollDieResult`: one die, `RandomUtil.nextInt(sides) + 1`; the first row it falls in
             EffectDef::RollDieWithResultTableEffect { sides, table, modifier, ignore_lowest } => {
                 let mut result = roll_die(game, controller, *sides, source.0);
@@ -23490,9 +23603,7 @@ fn apply_each_effect(
             }
             EffectDef::SearchLibraryPutOnLibraryEffect { filter, min, max } => {
                 let Some(found) = search_library(game, d, controller, filter, *min, *max, source.0) else { return };
-                let mut library = game.player(controller).library.clone();
-                game.rng.shuffle(&mut library);
-                game.player_mut(controller).library = library;
+                shuffle_library(game, controller);
                 // (`putCardsOnTopOfLibrary`: in any order when they were revealed)
                 if !put_on_library(game, d, controller, &found, true, true) {
                     return;
@@ -23641,9 +23752,7 @@ fn apply_each_effect(
                         }
                         to_library(game, c, true);
                     }
-                    let mut library = game.player(owner).library.clone();
-                    game.rng.shuffle(&mut library);
-                    game.player_mut(owner).library = library;
+                    shuffle_library(game, owner);
                 }
             }
             EffectDef::ExileAllEffect { filter } => {
@@ -23732,9 +23841,7 @@ fn apply_each_effect(
                 }
                 let owner = game.obj(o).owner;
                 to_library(game, o, true);
-                let mut library = game.player(owner).library.clone();
-                game.rng.shuffle(&mut library);
-                game.player_mut(owner).library = library;
+                shuffle_library(game, owner);
             }
             EffectDef::ShuffleYourGraveyardIntoLibraryEffect => {
                 let cards = game.player(controller).graveyard.clone();
@@ -23744,9 +23851,7 @@ fn apply_each_effect(
                 for c in cards {
                     to_library(game, c, true);
                 }
-                let mut library = game.player(controller).library.clone();
-                game.rng.shuffle(&mut library);
-                game.player_mut(controller).library = library;
+                shuffle_library(game, controller);
             }
             EffectDef::CreateTokenAllEffect { who, effect } => {
                 for k in 0..game.seats() {
@@ -23997,9 +24102,7 @@ fn apply_each_effect(
                         game.move_to(c, Zone::Hand);
                     }
                 }
-                let mut library = game.player(controller).library.clone();
-                game.rng.shuffle(&mut library);
-                game.player_mut(controller).library = library;
+                shuffle_library(game, controller);
             }
             EffectDef::BountyOfTheLuxaEffect => {
                 let (id, zcc) = source;
@@ -24806,9 +24909,7 @@ fn apply_each_effect(
                     game.move_to(c, Zone::Hand);
                 }
                 if shuffle {
-                    let mut library = game.player(controller).library.clone();
-                    game.rng.shuffle(&mut library);
-                    game.player_mut(controller).library = library;
+                    shuffle_library(game, controller);
                 }
             }
             EffectDef::GetEnergyCountersControllerEffect { amount } => {
@@ -25668,9 +25769,7 @@ fn apply_each_effect(
             EffectDef::FabledPassageSearchForLandEffect { filter } => {
                 let Some(found) = search_library(game, d, controller, filter, 1, 1, source.0) else { return };
                 // it shuffles with the land still in the library
-                let mut library = game.player(controller).library.clone();
-                game.rng.shuffle(&mut library);
-                game.player_mut(controller).library = library;
+                shuffle_library(game, controller);
                 if let Some(&c) = found.first() {
                     if !put_cards(game, d, controller, &[c], crate::card::PutCards::BattlefieldTapped) {
                         return;
@@ -25703,9 +25802,7 @@ fn apply_each_effect(
                             add_counters_by(game, c, "stun", 1, Some(controller));
                         }
                     }
-                    let mut library = game.player(player).library.clone();
-                    game.rng.shuffle(&mut library);
-                    game.player_mut(player).library = library;
+                    shuffle_library(game, player);
                 }
             }
             // `GainProtectionFromColorAllEffect.init`: the color (CHOOSE_CHOICE), then the permanents it affects
@@ -25741,9 +25838,7 @@ fn apply_each_effect(
                 ]);
                 let Some(found) = search_library(game, d, controller, &basic, 1, 1, source.0) else { return };
                 // Java shuffles before the land leaves the library
-                let mut library = game.player(controller).library.clone();
-                game.rng.shuffle(&mut library);
-                game.player_mut(controller).library = library;
+                shuffle_library(game, controller);
                 let Some(land) = found.first().copied() else { continue };
                 if !put_cards(game, d, controller, &[land], crate::card::PutCards::BattlefieldTapped) {
                     return;
@@ -26200,9 +26295,7 @@ fn apply_each_effect(
                     for c in cards {
                         to_library(game, c, true);
                     }
-                    let mut library = game.player(owner).library.clone();
-                    game.rng.shuffle(&mut library);
-                    game.player_mut(owner).library = library;
+                    shuffle_library(game, owner);
                 }
             }
             EffectDef::SuspendRemoveTimeCounterEffect => {
@@ -26641,6 +26734,7 @@ fn apply_each_effect(
                     && game.obj(card).counter("repair") > 0
                 {
                     game.obj_mut(card).add_counters("repair", -1);
+                    counters_removed_triggers(game, card, "repair", 1);
                     if game.obj(card).counter("repair") == 0 {
                         let fired = game.triggers([card], |_, _, _, t| matches!(t, Trigger::RepairLastCounter));
                         game.pending.extend(fired);
@@ -27204,9 +27298,7 @@ fn apply_each_effect(
                     let msg =
                         if controller == p { "Shuffle your library?" } else { "Have the chosen player shuffle?" };
                     if choose_use(game, d, controller, msg).unwrap_or(false) {
-                        let mut library = game.player(p).library.clone();
-                        game.rng.shuffle(&mut library);
-                        game.player_mut(p).library = library;
+                        shuffle_library(game, p);
                     }
                 }
             }
@@ -27516,9 +27608,7 @@ fn apply_each_effect(
                 if !found.is_empty() && !put_cards(game, d, searcher, &found, *to) {
                     return;
                 }
-                let mut library = game.player(searcher).library.clone();
-                game.rng.shuffle(&mut library);
-                game.player_mut(searcher).library = library;
+                shuffle_library(game, searcher);
             }
             EffectDef::CacheGrabEffect { token } => {
                 let milled: Vec<ObjId> = game.player(controller).library.iter().take(4).copied().collect();
@@ -29088,6 +29178,7 @@ fn apply_each_effect(
                         let o = game.obj_mut(src);
                         o.add_counters(&counter.name, -n);
                         o.counters.retain(|(_, k)| *k > 0);
+                        counters_removed_triggers(game, src, &counter.name, n);
                         if counter.name == "time" {
                             time_counter_removed_trigger(game);
                         }
@@ -29334,9 +29425,7 @@ fn apply_each_effect(
                         }
                     }
                 }
-                let mut library = std::mem::take(&mut game.player_mut(controller).library);
-                game.rng.shuffle(&mut library);
-                game.player_mut(controller).library = library;
+                shuffle_library(game, controller);
             }
             EffectDef::DoUnlessTargetPlayerOrTargetsControllerPaysEffect {
                 effects,
@@ -29517,9 +29606,7 @@ fn apply_each_effect(
                 if game.obj(o).zone == Zone::Stack && game.obj(o).zcc == zcc {
                     let owner = game.obj(o).owner;
                     to_library(game, o, true);
-                    let mut library = std::mem::take(&mut game.player_mut(owner).library);
-                    game.rng.shuffle(&mut library);
-                    game.player_mut(owner).library = library;
+                    shuffle_library(game, owner);
                 }
             }
             EffectDef::BecomesChosenCreatureTypeSourceEffect { .. } => {
@@ -29719,9 +29806,7 @@ fn apply_each_effect(
                         game.move_to(c, Zone::Exile);
                     }
                 }
-                let mut library = std::mem::take(&mut game.player_mut(target_p).library);
-                game.rng.shuffle(&mut library);
-                game.player_mut(target_p).library = library;
+                shuffle_library(game, target_p);
             }
             EffectDef::CastAsThoughItHadFlashThisTurnEffect { filter } => {
                 game.flash_eot.push((controller, filter.clone(), source.0));
@@ -29872,9 +29957,7 @@ fn apply_each_effect(
                             });
                         }
                     }
-                    let mut library = std::mem::take(&mut game.player_mut(controller).library);
-                    game.rng.shuffle(&mut library);
-                    game.player_mut(controller).library = library;
+                    shuffle_library(game, controller);
                 }
             }
             EffectDef::TheRingTemptsYouEffect => {
@@ -30531,9 +30614,7 @@ fn put_cards(game: &mut Game, d: &mut dyn Decider, seat: Seat, cards: &[ObjId], 
             for c in cards {
                 to_library(game, *c, true);
             }
-            let mut library = game.player(seat).library.clone();
-            game.rng.shuffle(&mut library);
-            game.player_mut(seat).library = library;
+            shuffle_library(game, seat);
             true
         }
         P::Hand => {
@@ -34479,6 +34560,10 @@ fn deal_damage_with<'a>(
             ..cards::Event::new(kind, player)
         };
         let others = if unpreventable { 0 } else { preventions(game, source, to, combat).3 };
+        let before_p1p1 = match to {
+            Target::Obj(o) => game.obj(o).counter("+1/+1"),
+            Target::Player(_) => 0,
+        };
         let replaced = match d {
             Some(dec) => match cards::replace_event_d(game, dec, &mut ev, others) {
                 Some(r) => r,
@@ -34486,6 +34571,12 @@ fn deal_damage_with<'a>(
             },
             None => cards::replace_event(game, &mut ev, others),
         };
+        if let Target::Obj(o) = to {
+            let after_p1p1 = game.obj(o).counter("+1/+1");
+            if before_p1p1 > after_p1p1 {
+                counters_removed_triggers(game, o, "+1/+1", before_p1p1 - after_p1p1);
+            }
+        }
         if replaced {
             return 0;
         }
@@ -35129,9 +35220,55 @@ fn roll_die(game: &mut Game, seat: Seat, sides: i32, source: ObjId) -> i32 {
     for _ in 0..rolls {
         best = best.max(game.rng.next_int_bound(sides) + 1);
     }
-    let sources = game.trigger_sources();
-    let fired = game.triggers(sources, |_, _, you, t| match t {
+    let mut sources = game.trigger_sources();
+    let gy_dice: Vec<ObjId> = (0..game.seats())
+        .flat_map(|s| game.player(s).graveyard.iter().copied())
+        .filter(|c| {
+            game.obj(*c)
+                .def
+                .abilities
+                .iter()
+                .any(|a| matches!(a.trigger(), Some(Trigger::DieRolled { graveyard: true, .. })))
+        })
+        .collect();
+    sources.extend(gy_dice.iter().copied());
+    let fired = game.triggers(sources, |_, src, you, t| match t {
+        _ if gy_dice.contains(&src) => match t {
+            Trigger::DieRolled {
+                who,
+                sides: want_sides,
+                min_result,
+                max_result,
+                natural_exact,
+                natural_max,
+                graveyard: true,
+            } => {
+                Game::whose(who, you, seat)
+                    && want_sides.is_none_or(|s| s == sides)
+                    && min_result.is_none_or(|m| best >= m)
+                    && max_result.is_none_or(|m| best <= m)
+                    && natural_exact.is_none_or(|n| best == n)
+                    && (!*natural_max || best == sides)
+            }
+            _ => false,
+        },
         Trigger::OneOrMoreDiceRolled { who } => Game::whose(who, you, seat),
+        Trigger::DieRolled {
+            who,
+            sides: want_sides,
+            min_result,
+            max_result,
+            natural_exact,
+            natural_max,
+            graveyard: false,
+        } => {
+            Game::whose(who, you, seat)
+                && want_sides.is_none_or(|s| s == sides)
+                && min_result.is_none_or(|m| best >= m)
+                && max_result.is_none_or(|m| best <= m)
+                && natural_exact.is_none_or(|n| best == n)
+                && (!*natural_max || best == sides)
+        }
         _ => false,
     });
     for mut t in fired {
@@ -35162,8 +35299,9 @@ pub(crate) fn suspect(game: &mut Game, id: ObjId) -> bool {
 
 fn land_played_triggers(game: &mut Game, seat: Seat, id: ObjId, from_exile: bool) {
     let sources: Vec<ObjId> = game.trigger_sources();
-    let fired = game.triggers(sources, |_, _, you, t| match t {
+    let fired = game.triggers(sources, |g, _, you, t| match t {
         Trigger::LandPlayed { who, from_exile: ex } => Game::whose(who, you, seat) && (!*ex || from_exile),
+        Trigger::NonbasicLandPlayed { who } => Game::whose(who, you, seat) && !g.has_supertype(id, "BASIC"),
         Trigger::PlayCard { who } => Game::whose(who, you, seat),
         _ => false,
     });
@@ -35172,6 +35310,9 @@ fn land_played_triggers(game: &mut Game, seat: Seat, id: ObjId, from_exile: bool
         if set_target_pointer(game, &t) {
             t.targets = vec![vec![Target::Obj(id)]];
             t.target_zcc = vec![vec![game.obj(id).zcc]];
+        } else if set_target_pointer_player(game, &t) {
+            t.targets = vec![vec![Target::Player(seat)]];
+            t.target_zcc = vec![vec![0]];
         }
         game.pending.push(t);
     }
@@ -39073,7 +39214,13 @@ pub fn set_monarch(game: &mut Game, seat: Seat) {
         Trigger::BecomesMonarch { who } => Game::whose(who, you, seat),
         _ => false,
     });
-    game.pending.extend(fired);
+    for mut t in fired {
+        if set_target_pointer_player(game, &t) {
+            t.targets = vec![vec![Target::Player(seat)]];
+            t.target_zcc = vec![vec![0]];
+        }
+        game.pending.push(t);
+    }
 }
 
 pub fn initiative_def() -> Arc<CardDef> {
