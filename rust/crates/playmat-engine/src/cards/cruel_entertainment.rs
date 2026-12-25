@@ -7,8 +7,15 @@ use super::*;
 pub const HANDLERS: &[Handler] = &[Handler::effect("CruelEntertainment.CruelEntertainmentEffect", control_next_turns)];
 
 fn control_next_turns(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let (Some(first), Some(second)) = (cx.player(0), cx.player(1)) else { return Some(()) };
-    game.control_next_turn.push((second, first));
+    let players: Vec<Seat> = cx
+        .legal
+        .first()
+        .map(|ts| ts.iter().filter_map(|t| if let Target::Player(p) = *t { Some(p) } else { None }).collect())
+        .unwrap_or_default();
+    let (Some(&first), Some(second)) = (players.first(), players.get(1).copied().or_else(|| cx.player(1))) else {
+        return Some(());
+    };
     game.control_next_turn.push((first, second));
+    game.control_next_turn.push((second, first));
     Some(())
 }
