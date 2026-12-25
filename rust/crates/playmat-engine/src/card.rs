@@ -2150,6 +2150,20 @@ pub enum Trigger {
     SourceTrains,
     /// `BreechesBrazenPlundererTriggeredAbility`: whenever one or more Pirates you control deal damage to an opponent
     PiratesDealDamageToOpponents,
+    /// `RikuOfManyPathsTriggeredAbility`: whenever you cast a modal spell (`item.x = modes_chosen`)
+    CastModalSpell,
+    /// `ZinniaOffspringTriggeredAbility`: whenever a creature enters under your control whose offspring cost was paid
+    OffspringCreatureEnters,
+    /// `CaptainMarvelApexAvengerTriggeredAbility`: whenever you put one or more counters on another non-Kree creature
+    PutCountersOnAnotherNonKreeCreature,
+    /// `VoltaicVisionaryTriggeredAbility`: whenever you play a card exiled with `{this}`
+    PlayCardExiledWithSource,
+    /// `TravelingPlagueTriggeredAbility`: when enchanted creature leaves battlefield, return `{this}` from graveyard
+    EnchantedLeavesReturnFromGraveyard,
+    /// `MightyServantOfLeukOTriggeredAbility`: first time `{this}` is crewed this turn by exact `count` creatures
+    FirstCrewedByExactCount {
+        count: usize,
+    },
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -3409,6 +3423,20 @@ pub enum CostDef {
     RevealXBlackCardsFromHandCost,
     /// `SidisiRegentOfTheMireCost`: announce X and sacrifice another creature you control with mana value X
     SacrificeOtherCreatureXCost,
+    /// `SpoilsOfWarXCost`: choose opponent, X = artifact/creature cards in their graveyard
+    SpoilsOfWarXCost,
+    /// `BargainingTableXCost`: choose opponent, X = cards in their hand
+    BargainingTableXCost,
+    /// `MossbridgeTrollCost`: tap any number of other untapped creatures you control with total power >= `min_power`
+    TapOtherCreaturesPowerAtLeastCost {
+        min_power: i32,
+    },
+    /// `KnollspineInvocationDiscardCost`: choose a card in hand, X = its mana value, discard it
+    DiscardCardWithManaValueXCost,
+    /// `TransmutationFontTarget`: sacrifice three artifact tokens you control with different names
+    SacrificeThreeDifferentNameArtifactTokensCost,
+    /// `NethergoyfTarget`: exile any number of other cards from your graveyard with 4+ card types among them
+    ExileGraveFourCardTypesCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -8448,6 +8476,41 @@ pub enum EffectDef {
     ElvishRefuelerEffect,
     /// `BreechesBrazenPlundererTriggeredAbility`: exile top card of damaged opponent's library, playable this turn with any color mana
     BreechesExileTopEffect,
+    /// `JubilantSkybonder`: spells opponents cast targeting a creature you control with flying cost `{2}` more
+    JubilantSkybonderTaxEffect,
+    /// `PygmyHippoEffect`: defending player taps lands for mana and loses unspent mana; no combat damage; next main phase add `{C}`
+    PygmyHippoEffect,
+    /// `RikuOfManyPathsTriggeredAbility`: choose up to `item.x` distinct modes from exile-top / +1/+1+trample / 1/1 Bird
+    RikuOfManyPathsEffect,
+    /// `DrawDiscardTargetEffect(..., true)`: target player draws `draw` cards then discards `discard` cards at random
+    DrawDiscardRandomTargetEffect {
+        draw: i32,
+        discard: i32,
+    },
+    /// `BalorEffect`: deals damage to target player equal to cards in their hand
+    BalorHandDamageEffect,
+    /// `CaptainMarvelApexAvengerEffect`: put `item.x` of `item.counter_name` counters on source
+    CopyPutCountersToSourceEffect,
+    /// `GoliathDaydreamerExileEffect`: mark resolving instant/sorcery to exile with a dream counter instead of graveyard
+    GoliathExileEffect,
+    /// `GoliathDaydreamerCastEffect`: cast an instant/sorcery card you own in exile with a dream counter without paying its mana cost
+    GoliathCastEffect,
+    /// `MossbridgeTrollReplacementEffect`: if `{this}` would be destroyed, regenerate it
+    MossbridgeRegenEffect,
+    /// `PalaceJailerExileEffect`: exile target creature an opponent controls until an opponent becomes monarch
+    PalaceJailerExileEffect,
+    /// `SeasonOfTheWitchEffect`: destroy all untapped creatures that didn't attack this turn and could have attacked
+    SeasonOfTheWitchEffect,
+    /// `TravelingPlagueEffect`: return `{this}` from owner's graveyard to battlefield attached to a creature chosen by leaving creature's controller
+    TravelingPlagueReturnEffect,
+    /// `AcidicDaggerDestroyNonWallAbility`: until EOT, whenever target creature deals combat damage to a non-Wall creature, destroy it
+    AcidicDaggerDestroyNonWallEffect,
+    /// `AcidicDaggerSacrificeSourceAbility`: until EOT, when target creature leaves battlefield, sacrifice `{this}`
+    AcidicDaggerSacrificeSourceEffect,
+    /// `TransmutationFontEffect`: create your choice of a Blood, Clue, or Food token
+    TransmutationFontTokenEffect,
+    /// `HawkeyeMasterMarksmanEffect`: pay `{1}` up to 3 times; choose that many distinct modes (Net / Explosive / Boomerang)
+    HawkeyeTrickArrowsEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects

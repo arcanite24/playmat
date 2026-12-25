@@ -293,6 +293,8 @@ pub struct Obj {
     pub gandalf_suspend: bool,
     /// marked by Mavinda, Students' Advocate: costs {8} more if not targeting a creature you control
     pub mavinda_cast: bool,
+    /// marked by Goliath Daydreamer: exile with a dream counter instead of graveyard on resolution
+    pub goliath_dream: bool,
     /// it entered the battlefield by resolving as a spell
     pub cast: bool,
     /// `cast` as it last left the battlefield (an ability of it that resolves later looks back)
@@ -357,6 +359,8 @@ pub struct Obj {
     pub prepared_for: Option<(ObjId, u32)>,
     /// in exile, in the zone of the source (and its zone change count) that exiled it (`CardUtil.getExileZoneId`)
     pub exiled_with: Option<(ObjId, u32)>,
+    /// previous `exiled_with` preserved across moving out of exile (for `VoltaicVisionaryTriggeredAbility`)
+    pub last_exiled_with: Option<(ObjId, u32)>,
     /// it transformed on the battlefield (not entered transformed): its card's other face is a card of its own
     pub transformed_in_place: bool,
     /// it flipped on the battlefield (`PermanentImpl.flip`)
@@ -1745,6 +1749,14 @@ pub struct Game {
     pub suncleanser_perms: Vec<(ObjId, u32, ObjId, u32)>,
     /// `Suncleanser`: `(source, source_zcc, target_seat)` player can't get counters
     pub suncleanser_players: Vec<(ObjId, u32, Seat)>,
+    /// `PygmyHippoEffect`: `(seat, amount)` colorless mana to add at next main phase this turn
+    pub pygmy_hippo_mana: Vec<(Seat, u32)>,
+    /// `PalaceJailerExileEffect`: `(source, source_zcc, controller)` whose exiled cards return when an opponent becomes monarch
+    pub palace_jailer_exiles: Vec<(ObjId, u32, Seat)>,
+    /// `AcidicDagger`: creatures whose combat damage to non-Wall creatures destroys them this turn
+    pub acidic_dagger_damage: Vec<(ObjId, u32)>,
+    /// `AcidicDagger`: `(target, target_zcc, source, source_zcc)` sacrifice source when target leaves this turn
+    pub acidic_dagger_leave: Vec<(ObjId, u32, ObjId, u32)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2243,6 +2255,8 @@ pub struct TurnWatch {
     pub instant_or_sorcery_cast_by: Vec<Seat>,
     /// `AdvancingTheSpiritWatcher`: seats that activated a power-up ability this turn
     pub powerup_activated: Vec<Seat>,
+    /// `MightyServantOfLeukOWatcher`: `(vehicle, zcc)` already crewed this turn
+    pub crewed_vehicles: Vec<(ObjId, u32)>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2655,6 +2669,10 @@ impl Game {
             carpet_used_this_turn: Vec::new(),
             suncleanser_perms: Vec::new(),
             suncleanser_players: Vec::new(),
+            pygmy_hippo_mana: Vec::new(),
+            palace_jailer_exiles: Vec::new(),
+            acidic_dagger_damage: Vec::new(),
+            acidic_dagger_leave: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3190,6 +3208,7 @@ impl Game {
             colorless_as_any_color: false,
             gandalf_suspend: false,
             mavinda_cast: false,
+            goliath_dream: false,
             cast: false,
             cast_lki: false,
             suspected_lki: false,
@@ -3220,6 +3239,7 @@ impl Game {
             prepared_copy: None,
             prepared_for: None,
             exiled_with: None,
+            last_exiled_with: None,
             transformed_in_place: false,
             flipped: false,
             paired_with: None,
@@ -8832,6 +8852,46 @@ impl Game {
         let p1p1 = self.obj(id).counters.iter().find(|(c, _)| c == "+1/+1").map_or(0, |c| c.1);
         let (power, toughness) = self.power_toughness(id);
         let mut dies = dies;
+        if from == Zone::Battlefield && zone != Zone::Battlefield {
+            let leaving_ctrl = self.obj(id).controller;
+            let leaving_zcc = self.obj(id).zcc;
+            let attached_auras: Vec<ObjId> =
+                self.battlefield.iter().copied().filter(|&a| self.obj(a).attached_to == Some(id)).collect();
+            if !attached_auras.is_empty() {
+                let tp_fired = self
+                    .triggers(attached_auras, |_, _, _, t| matches!(t, Trigger::EnchantedLeavesReturnFromGraveyard));
+                for mut t in tp_fired {
+                    t.targets = vec![vec![Target::Player(leaving_ctrl)]];
+                    t.target_zcc = vec![vec![0]];
+                    dies.push(t);
+                }
+            }
+            let dagger_hits: Vec<(ObjId, u32, Seat)> = self
+                .acidic_dagger_leave
+                .iter()
+                .filter(|(tgt, tz, src, sz)| {
+                    *tgt == id
+                        && *tz == leaving_zcc
+                        && self.obj(*src).zone == Zone::Battlefield
+                        && self.obj(*src).zcc == *sz
+                })
+                .map(|&(_, _, src, sz)| (src, sz, self.obj(src).controller))
+                .collect();
+            for (src, sz, ctrl) in dagger_hits {
+                let delayed = Delayed {
+                    rule: "Sacrifice Acidic Dagger.".into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::SacrificeSourceEffect],
+                    source_zcc: sz,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                dies.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, ctrl) });
+            }
+        }
         for t in dies.iter_mut() {
             if matches!(self.trigger_of(t), Some(Trigger::CreatureWithP1P1CountersDiesOrCommandZone)) {
                 t.x = p1p1;
@@ -9153,6 +9213,7 @@ impl Game {
             o.chosen_color = None;
             o.secret_opponent = None;
             o.info.clear();
+            o.last_exiled_with = if from == Zone::Exile { o.exiled_with } else { None };
             o.exiled_with = None;
             o.transformed_in_place = false;
             o.flipped = false;
